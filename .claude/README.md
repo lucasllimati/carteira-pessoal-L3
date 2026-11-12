@@ -31,7 +31,7 @@ Configuração versionada e compartilhada (a pessoal fica em `settings.local.jso
 
 | Arquivo | O que faz |
 |---|---|
-| `format_file.py` | Lê o JSON do hook no stdin, pega `tool_input.file_path` e formata **só aquele arquivo**: `.py` → `ruff format` + `ruff check --fix`; `.sql` → `sqlfluff fix`; arquivos de `apps/web` → `prettier --write`. Ignora caminhos fora do repositório. Nunca bloqueia: erros vão para stderr e o exit é 0. |
+| `format_file.py` | Lê o JSON do hook no stdin, pega `tool_input.file_path` e formata **só aquele arquivo**: `.py` → `ruff format` + `ruff check --fix`; `.sql` → `sqlfluff fix`; arquivos de `apps/web` → `prettier --write` chamado direto pelo `node` (no Windows o `pnpm` é um `.cmd`, que o subprocess não executa sem shell). Ignora caminhos fora do repositório. Nunca bloqueia: executável ausente ou erro vão para stderr e o exit é 0. |
 
 ## rules/ (carregadas por caminho)
 

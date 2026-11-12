@@ -11,11 +11,18 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 WEB = ROOT / "apps" / "web"
+# Chamado direto pelo node: no Windows o `pnpm` é um .cmd, que o subprocess não
+# executa sem shell (e passar argumentos a um .cmd os expõe ao parser do cmd.exe).
+PRETTIER_BIN = WEB / "node_modules" / "prettier" / "bin" / "prettier.cjs"
 PRETTIER_EXT = {".ts", ".tsx", ".js", ".mjs", ".json", ".css", ".md"}
 
 
 def _run(cmd: list[str], cwd: Path) -> None:
-    result = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, check=False)
+    try:
+        result = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, check=False)
+    except OSError as exc:  # executável ausente: avisa e segue, nunca bloqueia
+        print(f"[format hook] {cmd[0]}: {exc}", file=sys.stderr)
+        return
     if result.returncode != 0:
         print(f"[format hook] {' '.join(cmd[:4])}: {result.stderr.strip()[:300]}", file=sys.stderr)
 
@@ -38,8 +45,8 @@ def main() -> None:
         _run(["uv", "run", "--frozen", "ruff", "check", "--fix", "--quiet", str(path)], ROOT)
     elif suffix == ".sql":
         _run(["uv", "run", "--frozen", "sqlfluff", "fix", "--quiet", str(path)], ROOT)
-    elif WEB in path.parents and suffix in PRETTIER_EXT:
-        _run(["pnpm", "exec", "prettier", "--write", str(path)], WEB)
+    elif WEB in path.parents and suffix in PRETTIER_EXT and PRETTIER_BIN.is_file():
+        _run(["node", str(PRETTIER_BIN), "--write", str(path)], WEB)
 
 
 if __name__ == "__main__":
