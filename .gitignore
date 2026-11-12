@@ -1,0 +1,65 @@
+# --- Referências locais com dados pessoais (nunca versionar) ---
+img-exemplo/
+images-exemplo/
+
+# --- Dados locais / arquivos importados (OFX, notas, planilhas B3) ---
+data/
+uploads/
+*.ofx
+*.qfx
+# exceção: fixtures sintéticas/anonimizadas de teste
+!apps/api/tests/fixtures/**/*.ofx
+backups/
+*.dump
+*.sql.gz
+*.age
+
+# --- Segredos ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+.claude/settings.local.json
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+dist/
+build/
+
+# --- Node / Next.js ---
+node_modules/
+.next/
+out/
+.turbo/
+*.tsbuildinfo
+next-env.d.ts
+playwright-report/
+test-results/
+coverage/
+.pnpm-store/
+
+# --- Notebooks de análise local ---
+*.ipynb
+.ipynb_checkpoints/
+
+# --- SO / IDE ---
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json

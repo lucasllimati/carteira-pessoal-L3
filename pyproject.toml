@@ -1,0 +1,95 @@
+[project]
+name = "carteira-pessoal"
+version = "0.0.0"
+description = "Workspace raiz: ferramentas de qualidade e membros Python."
+requires-python = ">=3.12,<3.13"
+dependencies = ["carteira-api"]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["apps/api"]
+
+[tool.uv.sources]
+carteira-api = { workspace = true }
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.16.0",
+    "hypothesis>=6.170.15",
+    "mypy>=2.4.1",
+    "pip-audit>=2.10.1",
+    "pre-commit>=4.7.0",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.5",
+    "sqlfluff>=4.5.0",
+]
+
+# ---------------------------------------------------------------- ruff
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["apps/api/src", "apps/api/tests"]
+extend-exclude = ["apps/web", "**/migrations/versions"]
+
+[tool.ruff.lint]
+select = [
+  "E", "W", "F", "I", "N", "UP", "B", "A", "C4", "DTZ", "T20", "SIM", "RET",
+  "PTH", "ERA", "PL", "RUF", "S", "ANN", "TRY", "LOG", "G", "FBT", "PT",
+]
+ignore = [
+  "TRY003",   # mensagens longas em exceções são aceitáveis
+  "PLR0913",  # muitos argumentos: tratado em review
+]
+
+[tool.ruff.lint.per-file-ignores]
+"apps/api/tests/**" = ["S101", "ANN", "PLR2004", "FBT"]
+".claude/hooks/**" = ["T20", "S603", "S607"]
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.ruff.format]
+quote-style = "double"
+docstring-code-format = true
+
+# ---------------------------------------------------------------- mypy
+[tool.mypy]
+python_version = "3.12"
+strict = true
+mypy_path = "apps/api/src"
+packages = ["carteira"]
+plugins = ["pydantic.mypy"]
+warn_unreachable = true
+
+# ---------------------------------------------------------------- pytest
+[tool.pytest.ini_options]
+testpaths = ["apps/api/tests"]
+addopts = "-ra --strict-markers --strict-config"
+markers = [
+  "integration: precisa de Postgres (testcontainers)",
+  "fiscal: casos de regra fiscal documentados em docs/fiscal",
+]
+filterwarnings = ["error"]
+
+[tool.coverage.run]
+source = ["carteira"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+fail_under = 80
+
+# ---------------------------------------------------------------- sqlfluff
+[tool.sqlfluff.core]
+dialect = "postgres"
+max_line_length = 100
+
+[tool.sqlfluff.rules.capitalisation.keywords]
+capitalisation_policy = "upper"
+
+[tool.sqlfluff.rules.ambiguous.column_references]
+group_by_and_order_by_style = "explicit"
