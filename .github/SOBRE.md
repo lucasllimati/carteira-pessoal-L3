@@ -9,6 +9,15 @@
 | `dependabot.yml` | Atualizações automáticas: dependências Python (uv) e JS (npm/pnpm) semanais e agrupadas; GitHub Actions e imagem Docker da API mensais. Mantém os SHAs fixados das actions atualizados. |
 | `pull_request_template.md` | Checklist preenchido em todo PR: testes, isolamento entre usuários, ausência de PII, idempotência, `Decimal`, regras fiscais com fonte, segurança, documentação e UX. |
 
+## Configurações do repositório (já aplicadas)
+
+| Configuração | Valor | Efeito |
+|---|---|---|
+| Visibilidade | privado | Só você (e quem convidar) vê o código |
+| Automatically delete head branches (`delete_branch_on_merge`) | ligado | A branch do PR é apagada no GitHub assim que o PR é mergeado na `main`; não ficam branches antigas acumuladas |
+
+No clone local, `git config fetch.prune true` faz o `git fetch`/`git pull` remover as referências de branches apagadas no GitHub. A branch local você remove com `git branch -d <branch>` (ou a skill `commit-commands:clean_gone`, que apaga todas as locais cuja remota sumiu).
+
 ## Proteções recomendadas na `main` (configurar no GitHub)
 
 - Exigir PR, com os checks `ci` e `security` passando.

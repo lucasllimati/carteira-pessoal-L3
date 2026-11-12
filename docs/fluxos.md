@@ -28,8 +28,12 @@ flowchart TD
   PR --> CI[CI: ci.yml + security.yml]
   CI -->|falhou| TDD
   CI --> MG[squash merge na main]
+  MG --> DEL[GitHub apaga a branch do PR automaticamente]
   MG --> RL[release-please: changelog + versão]
+  DEL --> LOC["local: git switch main; git pull (prune); git branch -d branch"]
 ```
+
+Depois do merge não sobram versões paralelas: o GitHub apaga a branch remota (`delete_branch_on_merge`), o `git pull` com `fetch.prune` limpa a referência e a branch local é removida com `git branch -d` (ou `commit-commands:clean_gone` para todas de uma vez).
 
 | Etapa | Ferramenta | Onde está definida |
 |---|---|---|
