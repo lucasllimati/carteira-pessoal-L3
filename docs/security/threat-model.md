@@ -1,17 +1,21 @@
 # Threat model (STRIDE)
 
-Atualize a cada feature que mude a superfície de ataque (rota pública, upload, conector, acesso remoto).
+Atualize a cada feature que mude a superfície de ataque (rota pública, upload, conector, acesso remoto, permissões do agente, CI).
 
 ## Ativos protegidos
-- Credenciais (senha, TOTP, tokens de conectores); PII (CPF, contas, cartões); dados financeiros de cada familiar; chave mestra.
+
+- Credenciais (senha, TOTP, tokens de conectores); PII (CPF, contas, cartões); dados financeiros de cada familiar; chave mestra; segredos do `.env`.
 
 ## Fronteiras de confiança
+
 ```mermaid
 flowchart LR
   U[Navegador/PWA] -->|HTTPS| CF[Cloudflare Access] --> W[Next.js] --> A[API FastAPI] --> DB[(PostgreSQL)]
   A -->|HTTPS| EXT[brapi / Yahoo / Tesouro / BCB]
   A -.->|opt-in| PL[Pluggy]
   A -.->|opt-in| LLM[Claude API]
+  DOCS[Documentos de terceiros: notas, OFX, páginas] -.->|lidos pelo agente| CC[Claude Code no repositório]
+  CC -->|comandos auto-aprovados| REPO[(repo + .env + banco local)]
 ```
 
 ## Ameaças e mitigações
@@ -22,12 +26,24 @@ flowchart LR
 | Tampering | Alterar lançamentos de outro usuário | `user_id` só da sessão, filtro no repositório, teste de isolamento por endpoint |
 | Tampering | Arquivo malicioso no upload (XXE, zip bomb, PDF) | Limite de tamanho, magic bytes, `defusedxml`, parse fora do request |
 | Repudiation | Familiar nega alteração | Auditoria de mutações (quem, quando, o quê) |
-| Info disclosure | Vazamento de PII por log/erro/backup | Redação de PII no log, erros genéricos, AES-GCM, backups com `age` |
+| Info disclosure | Vazamento de PII por log/erro/backup | Redação de PII no formatter (inclui tracebacks e uvicorn), erros genéricos, AES-GCM, backups com `age` |
+| Info disclosure | Documentação da API exposta em produção | `/docs`, `/redoc`, `/openapi.json` desligados em staging/prod |
+| Info disclosure | Subir em produção com segredo vazio/fraco | Fail-fast em `Settings` para staging/prod (chave de 32 bytes, segredo ≥ 32, senha do banco) |
 | Info disclosure | Dados enviados a terceiros | Pluggy/LLM desligados por padrão, opt-in por usuário, mínimo necessário |
 | Info disclosure | Segredo commitado | gitleaks (pre-commit + CI), `.env` ignorado, deny de leitura para o Claude |
+| Elevation | Prompt injection em documento de terceiro faz o agente rodar comando auto-aprovado com flags perigosas (`git log --output`, `git diff --no-index`, `uv sync --index-url`) | Allowlist sem prefixos abertos para git/uv (**pendente**, ver revisão 2026-11-12); hook com `uv run --no-sync`; deny de segredos; revisão humana de comandos |
 | DoS | Importações enormes / brute force | Limites de upload, rate limit, jobs em background |
 | Elevation | Usuário comum acessando visão familiar sem convite | Permissão explícita, só leitura, auditada |
-| Supply chain | Dependência comprometida | Lockfiles, pip-audit, pnpm audit, Dependabot, Trivy |
+| Supply chain | Dependência ou action comprometida | Lockfiles, pip-audit, pnpm audit, Dependabot, Trivy, actions fixadas por SHA de commit, imagens por digest |
 
 ## Riscos aceitos
+
 - Valores monetários não cifrados campo a campo (necessários para agregação); mitigados por disco cifrado e isolamento.
+- `minimatch` com GHSA-g3hv-75wg-m249 (moderado, ReDoS) só na cadeia de dev do ESLint; abaixo do limite `high` do CI.
+- Redação de log não mascara números de conta com menos de 12 dígitos; a regra principal é não logar PII.
+
+## Histórico de revisões
+
+| Data | Escopo | Resultado |
+|---|---|---|
+| 2026-11-12 | `/security-review` do projeto inteiro (fundação) + CI de segurança | 1 achado **médio**: allowlist do `.claude/settings.json` com prefixos `git diff/log/show` e `uv sync` permite escrita/leitura arbitrária e build remoto sem confirmação → **pendente de aplicação pelo dono** (o agente não altera as próprias permissões). Corrigidos: CVEs HIGH do zlib na imagem, pins de actions por SHA de commit, imagem do semgrep por digest, hook com `--no-sync`, `.dockerignore` em todos os níveis, fail-fast de segredos, `/docs` só em local, redação de tracebacks e logs do uvicorn. |

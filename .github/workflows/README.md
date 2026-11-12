@@ -8,7 +8,9 @@
 
 ## Políticas
 
-- **Actions fixadas por SHA de commit**, com a versão em comentário (`uses: org/action@<sha> # vX.Y.Z`). Tags podem ser movidas ou apagadas (aconteceu com `aquasecurity/trivy-action`). O Dependabot propõe as atualizações.
+- **Actions fixadas por SHA de commit**, com a versão em comentário (`uses: org/action@<sha> # vX.Y.Z`). Tags podem ser movidas ou apagadas (aconteceu com `aquasecurity/trivy-action`, GHSA-69fq-xp46-6x23). O Dependabot propõe as atualizações.
+  - Em tags **anotadas** o SHA da tag não é o do commit: use o valor desreferenciado, `git ls-remote https://github.com/<org>/<action> 'refs/tags/<tag>^{}'`.
+- **Imagens de container fixadas por versão + digest** (ex.: `semgrep/semgrep:1.184.0@sha256:...`).
 - **Permissões mínimas:** `contents: read` por padrão; só o job gitleaks recebe `pull-requests: read` e só o release recebe escrita.
 - Nada de `pull_request_target` nem de interpolar texto controlado por terceiros (título/branch do PR) em `run:`.
 - Ferramentas instaladas no CI têm versão fixa (ex.: `conventional-pre-commit==4.5.0`).

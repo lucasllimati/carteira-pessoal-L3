@@ -1,3 +1,4 @@
+# Padrões com **/ valem em qualquer nível (sem eles, só casam na raiz do contexto).
 **/.venv
 **/node_modules
 **/.next
@@ -6,10 +7,15 @@
 **/.mypy_cache
 **/.ruff_cache
 .git
-.env
-.env.*
-data/
-uploads/
-backups/
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/secrets
+**/data
+**/uploads
+**/backups
+**/*.ofx
+**/*.age
 img-exemplo/
 apps/web
