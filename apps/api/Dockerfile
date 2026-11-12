@@ -8,7 +8,12 @@ COPY apps/api ./apps/api
 RUN uv sync --frozen --no-dev --no-editable
 
 FROM python:3.12-slim
-RUN useradd --create-home --uid 10001 app
+# Aplica as correções de segurança do Debian publicadas depois da imagem base
+# (ex.: zlib1g CVE-2026-76844/85091 apontadas pelo Trivy) e cria usuário sem root.
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --create-home --uid 10001 app
 WORKDIR /app
 COPY --from=build --chown=app:app /app/.venv /app/.venv
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1
