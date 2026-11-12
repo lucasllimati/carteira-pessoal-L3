@@ -46,7 +46,9 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "apps/api/tests/**" = ["S101", "ANN", "PLR2004", "FBT"]
+# Ferramentas do repositório: subprocess com argumentos fixos (sem entrada externa).
 ".claude/hooks/**" = ["T20", "S603", "S607"]
+"scripts/**" = ["T20", "S603", "S607"]
 
 [tool.ruff.lint.flake8-tidy-imports]
 ban-relative-imports = "all"

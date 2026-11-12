@@ -1,0 +1,7 @@
+# Placeholder: troque pelo seu usuário do GitHub (ex.: @seu-usuario).
+# Áreas críticas exigem revisão explícita.
+*                                   @OWNER
+/apps/api/src/carteira/domain/tax/  @OWNER
+/apps/api/src/carteira/core/        @OWNER
+/docs/fiscal/                       @OWNER
+/.github/                           @OWNER

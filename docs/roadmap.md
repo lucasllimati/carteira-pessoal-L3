@@ -1,0 +1,31 @@
+# Roadmap
+
+## Fase 0: Fundação ✅
+Estrutura, qualidade, segurança de pipeline, configuração do Claude Code (ADR 0001).
+
+## Fase 1: MVP de investimentos + finanças básicas
+- Auth (Argon2id + TOTP), usuários isolados, criptografia de PII.
+- Cadastro de ativos e ledger de lançamentos.
+- Importação: Excel B3, template próprio (BR/exterior), OFX.
+- Posições e preço médio por classe; cotações (brapi, Yahoo, Tesouro), PTAX, CDI/IPCA.
+- Proventos automáticos (recebidos e a receber).
+- Patrimônio e rentabilidade vs CDI/IBOV.
+- Central financeira: contas, categorias, categorização por regras, transferências, patrimônio líquido consolidado.
+
+## Fase 2: Fiscal + finanças avançadas
+- Apuração mensal de IR por categoria, prejuízo a compensar, DARF.
+- IRPF anual: Bens e Direitos e rendimentos, com "copiar descrição".
+- Notas de corretagem SINACOR (taxas exatas).
+- Cartão: faturas e parcelamentos; recorrências; orçamento com alertas; fluxo de caixa projetado; tags; conciliação.
+- Categorização com LLM opt-in.
+
+## Fase 3: Família e planejamento
+- Grupo familiar (visão consolidada, só leitura).
+- Pluggy/Open Finance (opt-in).
+- Metas (reserva, objetivos) e rebalanceamento (% ideal, "comprar?").
+- Despesas dedutíveis no IRPF; anexos de comprovantes; simulador de independência financeira.
+- LGPD: exportar/apagar dados. Acesso remoto via Cloudflare Tunnel + Access.
+
+## Fase 4: Inteligência
+- Insights (variação de gastos, assinaturas esquecidas, concentração da carteira).
+- Notificações push no PWA (data-com, pagamento, DARF, vencimentos).

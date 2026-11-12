@@ -1,0 +1,134 @@
+# Fluxos do projeto
+
+Visão ponta a ponta de como as peças se conectam. Cada seção aponta para o documento detalhado.
+
+1. [Desenvolvimento](#1-desenvolvimento): da ideia ao merge
+2. [Claude Code](#2-claude-code): o que é carregado, quando e por quê
+3. [Dados](#3-dados): do arquivo/provedor até a tela
+4. [Fiscal](#4-fiscal): do lançamento ao DARF e ao IRPF
+5. [Segurança](#5-segurança): as camadas de proteção
+6. [Documentação](#6-documentação): como ela se mantém atualizada
+
+---
+
+## 1. Desenvolvimento
+
+```mermaid
+flowchart TD
+  I[Ideia / bug] --> NF["/new-feature (ou branch fix/...)"]
+  NF --> BR[brainstorming → plano em docs/plans]
+  BR --> TDD[TDD: teste falhando → código → refatorar]
+  TDD --> HK[Hook do Claude formata o arquivo editado]
+  HK --> DOC[Atualiza README da pasta + docs afetados]
+  DOC --> VER[verification: lint, tipos, testes com saída]
+  VER --> REV["/review (+ /security-check, /tax-check)"]
+  REV --> CM["/commit → pre-commit"]
+  CM -->|falhou| TDD
+  CM --> PR[push + PR com template]
+  PR --> CI[CI: ci.yml + security.yml]
+  CI -->|falhou| TDD
+  CI --> MG[squash merge na main]
+  MG --> RL[release-please: changelog + versão]
+```
+
+| Etapa | Ferramenta | Onde está definida |
+|---|---|---|
+| Planejar | `superpowers:brainstorming`, `writing-plans` | `.claude/commands/new-feature.md` |
+| Implementar | TDD, skills do projeto | `.claude/skills/`, `.claude/rules/` |
+| Formatar | Hook PostToolUse | `.claude/hooks/format_file.py` |
+| Commitar | pre-commit (14 hooks) | `.pre-commit-config.yaml` |
+| Integrar | GitHub Actions | `.github/workflows/` |
+| Versionar | release-please | `.github/workflows/release.yml` |
+
+## 2. Claude Code
+
+```mermaid
+flowchart LR
+  S[Início da sessão] --> C[CLAUDE.md + settings.json]
+  E[Editar arquivo X] --> R[rules/ cujo paths casa com X]
+  T[Tarefa casa com descrição] --> SK[skill: SKILL.md → references/ se preciso]
+  D[Busca ampla / review / testes] --> AG[agent em contexto isolado → só a conclusão]
+  U["Você digita /comando"] --> CO[commands/*.md]
+  W[Edit/Write] --> HO[hook formata o arquivo]
+```
+
+Princípio: **contexto mínimo fixo, conhecimento sob demanda**. Detalhes em [.claude/README.md](../.claude/README.md).
+
+## 3. Dados
+
+```mermaid
+flowchart LR
+  subgraph Fontes
+    B3[Excel Área do Investidor B3]
+    NT[Notas SINACOR: XP, Rico, Nubank]
+    TP[Template próprio: Nomad e exterior]
+    OFX[OFX bancário]
+    PL[Pluggy, opt-in]
+    MK[brapi, Yahoo, Tesouro, BCB]
+  end
+  B3 & NT & TP & OFX & PL --> RAW[raw: arquivo cifrado + hash]
+  RAW --> PAR[parsed: linhas validadas + erros]
+  PAR --> PRE[pré-visualização: novas / duplicadas / erros]
+  PRE -->|usuário confirma| LED[(ledger: lançamentos canônicos)]
+  MK --> REF[(referência: cotações, proventos, índices, PTAX)]
+  LED & REF --> DER[derivados: posição, PM, proventos elegíveis, patrimônio, rentabilidade]
+  DER --> API[API] --> WEB[Web]
+```
+
+- **Ledger é a fonte da verdade**; tudo o mais é recalculável (`recompute(user, since=data)`).
+- **Idempotência:** `dedupe_key` + hash do arquivo, então reimportar não duplica.
+- Prioridade dos conectores e formato por corretora: [ADR 0002](adr/0002-conectores-por-corretora.md).
+- Regras: `.claude/rules/pipelines.md`. Diagrama de sequência: [architecture/overview.md](architecture/overview.md).
+
+## 4. Fiscal
+
+```mermaid
+flowchart LR
+  LED[(ledger)] --> PM[preço médio com custos]
+  PM --> VEN[vendas do mês por categoria]
+  VEN --> ISE{isenção aplicável?}
+  ISE -->|sim| ISEN[rendimento isento]
+  ISE -->|não| RES[resultado − prejuízo acumulado]
+  RES --> IR[IR devido − IRRF]
+  IR --> DARF{≥ mínimo?}
+  DARF -->|sim| GUIA[demonstrativo DARF]
+  DARF -->|não| ACU[acumula para o mês seguinte]
+  LED --> POS31[posição em 31/12 a custo] --> BD[IRPF: Bens e Direitos]
+  ISEN & GUIA --> REN[IRPF: rendimentos e renda variável]
+```
+
+- Cada regra tem vigência e fonte legal; enquanto estiver `confirmar` na skill `tax-rules`, não vira código.
+- Casos documentados em `docs/fiscal/casos/`, cada um com teste `@pytest.mark.fiscal`; o agente `tax-validator` revisa.
+
+## 5. Segurança
+
+```mermaid
+flowchart TD
+  A[Claude: deny de segredos e comandos destrutivos] --> B[pre-commit: gitleaks, ruff S, chave privada, pip-audit]
+  B --> C[PR: gitleaks, pip-audit, pnpm audit, semgrep, Trivy]
+  C --> D[Semanal: OWASP ZAP baseline]
+  D --> E[Revisões: /security-check, security-auditor, /security-review]
+  E --> F[Runtime: authz por usuário, Argon2id+TOTP, AES-GCM, redação de PII]
+```
+
+- Achado **crítico/alto bloqueia o merge**.
+- Toda mudança de superfície de ataque atualiza o [threat model](security/threat-model.md), que também guarda o histórico das revisões.
+- Detalhes em [security/README.md](security/README.md).
+
+## 6. Documentação
+
+```mermaid
+flowchart LR
+  M[Mudança em arquivo] --> RD[README da pasta]
+  M --> DD{tipo de mudança}
+  DD -->|decisão| ADR[docs/adr]
+  DD -->|tabela/coluna| DATA[docs/data]
+  DD -->|regra fiscal| FIS[docs/fiscal]
+  DD -->|superfície de ataque| SEC[docs/security]
+  DD -->|processo/ferramenta| FLX[docs/fluxos.md]
+  RD & ADR & DATA & FIS & SEC & FLX --> CK[scripts/check_docs.py no pre-commit e no CI]
+```
+
+- **Regra:** a documentação é atualizada no mesmo commit da mudança.
+- `check_docs.py` garante que cada pasta tem README citando todos os seus arquivos e subpastas. O conteúdo é conferido no review (`code-reviewer`).
+- Exceções: `.github/SOBRE.md` (o GitHub usaria `.github/README.md` como página do repositório) e `.claude/README.md` único (README dentro de `rules/`, `commands/` ou `agents/` seria carregado como regra, comando ou agente).
