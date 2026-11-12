@@ -1,0 +1,13 @@
+{
+  "name": "carteira-pessoal",
+  "private": true,
+  "packageManager": "pnpm@10.34.9",
+  "scripts": {
+    "dev:web": "pnpm --filter @carteira/web dev",
+    "lint": "pnpm --filter @carteira/web lint",
+    "typecheck": "pnpm --filter @carteira/web typecheck",
+    "format": "pnpm --filter @carteira/web format",
+    "test": "pnpm --filter @carteira/web test",
+    "build": "pnpm --filter @carteira/web build"
+  }
+}
