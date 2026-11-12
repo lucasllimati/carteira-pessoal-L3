@@ -59,6 +59,8 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - run: docker build -f apps/api/Dockerfile -t carteira-api:ci .
+      - name: smoke test (a imagem final importa a aplicação)
+        run: docker run --rm --entrypoint python carteira-api:ci -c "import carteira.api.main"
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: carteira-api:ci
