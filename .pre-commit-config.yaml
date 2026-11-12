@@ -42,6 +42,12 @@ repos:
         language: system
         types: [python]
         pass_filenames: false
+      - id: pip-audit-lock
+        name: pip-audit (uv.lock)
+        entry: uv run --frozen python scripts/pip_audit_lock.py
+        language: system
+        files: ^(uv\.lock|pyproject\.toml|apps/api/pyproject\.toml)$
+        pass_filenames: false
       - id: sqlfluff-lint
         name: sqlfluff lint
         entry: uv run --frozen sqlfluff lint

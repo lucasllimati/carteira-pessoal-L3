@@ -4,7 +4,7 @@ description: Roda a bateria local de segurança (gitleaks, pip-audit, pnpm audit
 
 1. Rode e resuma (só falhas/achados):
    - `uv run pre-commit run gitleaks --all-files`
-   - `uv run pip-audit --strict --skip-editable`
+   - `uv run python scripts/pip_audit_lock.py` (audita o `uv.lock`, sem o código local editável)
    - `pnpm audit --audit-level high`
    - `uv run ruff check --select S .`
 2. Delegue ao agente `security-auditor` com os arquivos alterados vs `main`.
