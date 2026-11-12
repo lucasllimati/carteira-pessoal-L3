@@ -3,14 +3,23 @@
 from fastapi import FastAPI
 
 from carteira import __version__
-from carteira.core.config import get_settings
+from carteira.core.config import Settings, get_settings
 from carteira.core.logging import configure_logging
 
 
-def create_app() -> FastAPI:
-    settings = get_settings()
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings if settings is not None else get_settings()
     configure_logging(settings.app_log_level)
-    app = FastAPI(title="Carteira Pessoal API", version=__version__)
+
+    # Documentação interativa só fora de ambientes com dados reais.
+    docs_enabled = not settings.is_protected_env
+    app = FastAPI(
+        title="Carteira Pessoal API",
+        version=__version__,
+        docs_url="/docs" if docs_enabled else None,
+        redoc_url="/redoc" if docs_enabled else None,
+        openapi_url="/openapi.json" if docs_enabled else None,
+    )
 
     @app.get("/health", tags=["infra"])
     def health() -> dict[str, str]:

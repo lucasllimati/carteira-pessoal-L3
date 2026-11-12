@@ -1,6 +1,9 @@
+import io
+import logging
+
 import pytest
 
-from carteira.core.logging import redact
+from carteira.core.logging import configure_logging, redact
 
 
 @pytest.mark.parametrize(
@@ -15,3 +18,31 @@ from carteira.core.logging import redact
 )
 def test_redact_masks_pii(raw: str, expected: str) -> None:
     assert redact(raw) == expected
+
+
+def test_exception_traceback_and_args_are_redacted() -> None:
+    stream = io.StringIO()
+    configure_logging("INFO", stream=stream)
+    logger = logging.getLogger("carteira.tests")
+
+    try:
+        raise ValueError("cpf 123.456.789-09")  # noqa: TRY301
+    except ValueError:
+        logger.exception("falhou para %s", "98765432100")
+
+    output = stream.getvalue()
+    assert "123.456.789-09" not in output
+    assert "98765432100" not in output
+    assert "***CPF***" in output
+
+
+@pytest.mark.parametrize("name", ["uvicorn", "uvicorn.error", "uvicorn.access"])
+def test_uvicorn_loggers_are_redacted(name: str) -> None:
+    stream = io.StringIO()
+    configure_logging("INFO", stream=stream)
+
+    logging.getLogger(name).info("GET /x?cpf=12345678909")
+
+    output = stream.getvalue()
+    assert "12345678909" not in output
+    assert "***CPF***" in output
