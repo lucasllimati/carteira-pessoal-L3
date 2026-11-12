@@ -2,7 +2,7 @@
 
 Plataforma pessoal (e familiar) para controlar **todos os investimentos e as finanças** num só lugar:
 
-- **Investimentos:** ações, FIIs/Fiagro, ETFs nacionais e internacionais, stocks, REITs, BDRs, Tesouro Direto, renda fixa e fundos.
+- **Investimentos:** ações, FIIs/Fiagro, ETFs nacionais e internacionais, stocks, REITs, BDRs, Tesouro Direto, renda fixa e fundos (corretoras: XP, Rico, Nubank, Nomad).
 - **Proventos automáticos:** recebidos e a receber, calculados a partir da posição na data-com.
 - **Imposto de renda:** apuração mensal por categoria, DARF, compensação de prejuízo e relatório de IRPF (Bens e Direitos, rendimentos).
 - **Central financeira:** contas, cartões, importação de OFX, categorização de gastos, orçamento e fluxo de caixa.
@@ -11,13 +11,15 @@ Plataforma pessoal (e familiar) para controlar **todos os investimentos e as fin
 
 ## Stack
 
-| Camada | Tecnologia |
-|---|---|
-| API e motor de cálculo | Python 3.12, FastAPI, SQLAlchemy 2, Alembic, Pydantic v2 |
-| Banco | PostgreSQL 16 |
-| Web | Next.js 16 (App Router, PWA), React 19, TypeScript, Tailwind 4, shadcn/ui |
-| Qualidade | uv, pnpm, ruff, mypy strict, pytest + hypothesis, Vitest, Playwright, pre-commit |
-| Segurança | Argon2id, AES-256-GCM (envelope), gitleaks, semgrep, pip-audit, Trivy, OWASP ZAP |
+| Camada | Tecnologia | Situação |
+|---|---|---|
+| API e motor de cálculo | Python 3.12, FastAPI, SQLAlchemy 2, Alembic, Pydantic v2 | instalado |
+| Banco | PostgreSQL 16 (Docker) | instalado |
+| Web | Next.js 16 (App Router), React 19, TypeScript, Tailwind 4 | instalado |
+| Web (próximos) | shadcn/ui, PWA, Playwright | planejado |
+| Qualidade | uv, pnpm, ruff, mypy strict, pytest + hypothesis, Vitest, pre-commit | instalado |
+| Segurança | gitleaks, semgrep, pip-audit, pnpm audit, Trivy, OWASP ZAP | instalado (CI) |
+| Segurança (app) | Argon2id, AES-256-GCM (envelope), TOTP | planejado (Fase 1) |
 
 Os motivos de cada escolha estão em [docs/adr/0001-estrutura-inicial.md](docs/adr/0001-estrutura-inicial.md).
 
@@ -36,7 +38,7 @@ uv run uvicorn carteira.api.main:app --reload   # API em http://localhost:8000
 pnpm dev:web                                     # Web em http://localhost:3000
 ```
 
-Verificação completa (mesma do CI):
+Verificação completa (a mesma do CI):
 
 ```bash
 uv run pre-commit run --all-files && uv run pytest && pnpm test && pnpm build
@@ -44,23 +46,46 @@ uv run pre-commit run --all-files && uv run pytest && pnpm test && pnpm build
 
 ## Estrutura
 
-```
-apps/
-  api/        API + domínio (Python)
-  web/        Frontend (Next.js)
-docs/         ADRs, regras fiscais, segurança, glossário, dados, runbooks
-.claude/      regras, skills, agentes e comandos para o Claude Code
-.github/      CI, segurança, release, templates
-```
+Cada pasta tem um README explicando seus arquivos. Visão ponta a ponta em **[docs/fluxos.md](docs/fluxos.md)**.
+
+| Pasta | Conteúdo |
+|---|---|
+| `apps` | Aplicações: `api` (Python) e `web` (Next.js) |
+| `docs` | Fluxos, ADRs, regras fiscais, segurança, glossário, dados, runbooks, roadmap |
+| `scripts` | Ferramentas do repositório (verificação de docs, audit de dependências) |
+| `.claude` | Regras, skills, agentes, comandos e hooks do Claude Code ([.claude/README.md](.claude/README.md)) |
+| `.github` | CI, segurança, release, Dependabot, templates ([.github/SOBRE.md](.github/SOBRE.md)) |
+| `.vscode` | Configuração e extensões recomendadas do editor |
+
+## Arquivos da raiz
+
+| Arquivo | Para que serve |
+|---|---|
+| `CLAUDE.md` | Instruções carregadas pelo Claude Code em toda sessão (comandos, mapa, regras inegociáveis) |
+| `pyproject.toml` | Raiz do workspace uv: dependências de dev e configuração de ruff, mypy, pytest, coverage e sqlfluff |
+| `uv.lock` | Versões travadas das dependências Python (gerado pelo uv; não editar à mão) |
+| `package.json` | Raiz do workspace pnpm: scripts que repassam para `apps/web` (`dev:web`, `lint`, `typecheck`, `test`, `build`) |
+| `pnpm-workspace.yaml` | Pacotes do workspace pnpm e dependências com build nativo ignorado |
+| `pnpm-lock.yaml` | Versões travadas das dependências JS (gerado pelo pnpm) |
+| `docker-compose.yml` | Stack local: PostgreSQL 16 só em `127.0.0.1` e a API no perfil `full` |
+| `.dockerignore` | Mantém segredos, dados locais, prints, `.venv` e a web fora da imagem Docker |
+| `.pre-commit-config.yaml` | Hooks de commit: higiene, gitleaks, ruff, mypy, pip-audit, sqlfluff, prettier, eslint, verificação de docs e Conventional Commits |
+| `.env.example` | Todas as variáveis de ambiente, sem valores reais (copie para `.env`) |
+| `.gitignore` | O que nunca vai para o git: segredos, dados locais, extratos, prints, builds e caches |
+| `.gitattributes` | Normaliza fim de linha (LF) e marca binários |
+| `.editorconfig` | Indentação, charset e fim de linha comuns a todos os editores |
+| `.markdownlint.json` | Desliga regras do markdownlint que conflitam com o padrão do projeto (frontmatter no topo, tabelas compactas, rótulos em negrito) |
+| `LICENSE` | Licença MIT |
 
 ## Como contribuir
 
 1. Crie uma branch a partir da `main` (`feat/...`, `fix/...`); a `main` é protegida.
 2. Teste antes do código para domínio e correções (TDD).
-3. Commits em [Conventional Commits](https://www.conventionalcommits.org/), com descrição detalhada.
-4. Abra o PR seguindo o template; o CI (lint, tipos, testes e segurança) precisa passar.
-5. Decisões de arquitetura viram ADR em `docs/adr/`.
-6. Nunca inclua dados reais, PII ou segredos em código, testes ou commits.
+3. **Atualize a documentação da pasta que mudou** no mesmo commit; o pre-commit verifica.
+4. Commits em [Conventional Commits](https://www.conventionalcommits.org/), com descrição detalhada.
+5. Abra o PR seguindo o template; o CI (lint, tipos, testes, docs e segurança) precisa passar.
+6. Decisões de arquitetura viram ADR em `docs/adr/`.
+7. Nunca inclua dados reais, PII ou segredos em código, testes ou commits.
 
 Com o Claude Code: `/new-feature`, `/review`, `/commit`, `/security-check` e `/tax-check` (ver [CLAUDE.md](CLAUDE.md)).
 

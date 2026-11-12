@@ -15,5 +15,7 @@
 - [ ] Valores monetários em `Decimal`/`NUMERIC`, nunca float
 - [ ] Regra fiscal nova/alterada documentada em `docs/fiscal/` com fonte legal e vigência
 - [ ] `/security-check` rodado (ou não se aplica: ___)
-- [ ] Docs/ADR atualizados se houve decisão de arquitetura
+- [ ] README da(s) pasta(s) alterada(s) atualizado (`scripts/check_docs.py` passa) e docs relacionados revisados
+- [ ] ADR criado se houve decisão de arquitetura
+- [ ] Nenhum achado crítico/alto de segurança em aberto (threat model atualizado se a superfície mudou)
 - [ ] Telas novas: estados vazio/carregando/erro, mobile e modo "ocultar valores"

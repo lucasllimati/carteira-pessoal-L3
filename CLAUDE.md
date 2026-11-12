@@ -16,12 +16,13 @@ Idioma: docs, UI e conversa em pt-BR; código, nomes de arquivo e commits em ing
 | Formatar | `uv run ruff format .` · `pnpm format` |
 | Testes | `uv run pytest` · `uv run pytest -m fiscal` · `pnpm test` |
 | Tudo (gate) | `uv run pre-commit run --all-files && uv run pytest` |
+| Docs / audit | `uv run python scripts/check_docs.py` · `uv run python scripts/pip_audit_lock.py` |
 | Build | `pnpm build` · `docker build -f apps/api/Dockerfile .` |
 | Deploy | Não existe deploy automatizado. **Nunca** faça deploy em prod. |
 
 ## Mapa
 
-```
+```text
 apps/api/src/carteira/
   domain/        regras puras (posição, PM, proventos, IR); sem I/O
   application/   casos de uso (importar, apurar, recalcular)
@@ -30,9 +31,12 @@ apps/api/src/carteira/
   core/          config, logging com redação de PII, crypto
 apps/api/tests/  espelha src/; fixtures/ só sintéticas
 apps/web/        Next.js 16 (App Router, PWA), lib/format.ts p/ dinheiro
-docs/            adr/, fiscal/, security/, domain/, data/, architecture/, runbooks/, plans/
-.claude/         rules/ (por caminho), skills/, agents/, commands/, hooks/
+docs/            fluxos.md (comece aqui), adr/, fiscal/, security/, domain/, data/, architecture/, runbooks/, plans/
+scripts/         check_docs.py, pip_audit_lock.py
+.claude/         rules/ (por caminho), skills/, agents/, commands/, hooks/ (índice em .claude/README.md)
 ```
+
+Cada pasta tem README com o papel de cada arquivo: leia o da pasta antes de mexer nela.
 
 ## Regras inegociáveis
 
@@ -45,6 +49,8 @@ docs/            adr/, fiscal/, security/, domain/, data/, architecture/, runboo
 - PII (CPF, contas, tokens) cifrada e nunca logada. Dados a terceiros (Pluggy, LLM) só com opt-in.
 - Testes só com dados sintéticos/anonimizados. TDD para domínio e bug fix.
 - Commits pequenos em Conventional Commits com corpo detalhado (`/commit`); nunca direto na `main`.
+- **Documentação viva:** toda mudança atualiza, no mesmo commit, o README da pasta afetada e os docs relacionados (fluxos, ADR, dados, fiscal, threat model). `scripts/check_docs.py` bloqueia pasta/arquivo sem documentação.
+- **Segurança sempre:** antes de todo PR, rode `/security-check`; ao tocar auth, API, upload, conectores, cripto, Docker ou CI, delegue também ao `security-auditor`. Achado crítico ou alto bloqueia: corrija antes de seguir e registre no threat model.
 
 ## Skills por situação
 
@@ -68,7 +74,8 @@ docs/            adr/, fiscal/, security/, domain/, data/, architecture/, runboo
 ## Onde buscar mais
 
 - Regras por tipo de arquivo: `.claude/rules/` (carregadas automaticamente pelo caminho).
-- Decisões: `docs/adr/` (comece por `0001`). Roadmap e fases: `docs/roadmap.md`.
+- Fluxos ponta a ponta: `docs/fluxos.md`. Configuração do Claude: `.claude/README.md`.
+- Decisões: `docs/adr/` (0001 estrutura, 0002 conectores por corretora). Roadmap e fases: `docs/roadmap.md`.
 - Fiscal: `docs/fiscal/` + skill `tax-rules`. Segurança: `docs/security/threat-model.md`.
 - Glossário PT-BR ↔ código: `docs/domain/glossario.md`.
 

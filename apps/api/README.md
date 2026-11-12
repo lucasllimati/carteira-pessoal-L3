@@ -1,0 +1,40 @@
+# apps/api: API e motor de cálculo
+
+Pacote Python `carteira-api` (import `carteira`), membro do workspace uv da raiz.
+
+| Item | Para que serve |
+|---|---|
+| `src` | Código-fonte em *src layout*: `src/carteira/` (ver [src/carteira/README.md](src/carteira/README.md)). |
+| `tests` | Testes pytest espelhando `src/` (ver [tests/README.md](tests/README.md)). |
+| `pyproject.toml` | Metadados do pacote e dependências de runtime (build com hatchling). Ferramentas e dependências de dev ficam no `pyproject.toml` da raiz. |
+| `Dockerfile` | Imagem de produção em dois estágios: **build** instala dependências com uv a partir do `uv.lock` (sem dev); **runtime** aplica atualizações de segurança do Debian, roda como usuário sem root (uid 10001) e sobe o uvicorn na porta 8000. |
+
+## Dependências de runtime e por quê
+
+| Pacote | Uso |
+|---|---|
+| fastapi, uvicorn | Servidor HTTP e rotas |
+| pydantic-settings | Configuração tipada lida do ambiente |
+| sqlalchemy, alembic, psycopg | ORM, migrações e driver PostgreSQL |
+| argon2-cffi | Hash de senha (Argon2id) |
+| cryptography | Cifra de campos sensíveis (AES-256-GCM) |
+| httpx | Chamadas a provedores externos |
+
+## Rodar
+
+```bash
+uv sync                                          # na raiz
+uv run uvicorn carteira.api.main:app --reload    # http://localhost:8000/health
+uv run pytest                                    # testes
+```
+
+## Camadas (regra de dependência)
+
+```mermaid
+flowchart LR
+  api --> application --> domain
+  adapters --> domain
+  application --> adapters
+```
+
+`domain` não importa nada de fora (nem FastAPI, nem SQLAlchemy); ver `.claude/rules/python.md`.

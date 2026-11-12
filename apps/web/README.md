@@ -1,5 +1,26 @@
-# @carteira/web
+# apps/web: frontend (@carteira/web)
 
-Frontend Next.js (App Router, PWA). Veja o [README raiz](../../README.md) para setup.
+Interface web responsiva, futura PWA, em Next.js 16 (App Router) + React 19 + TypeScript + Tailwind 4. Setup geral no [README raiz](../../README.md).
 
-Next.js 16 tem APIs diferentes das versões antigas: consulte `node_modules/next/dist/docs/` antes de usar uma API nova (ver [AGENTS.md](AGENTS.md)).
+> Next.js 16 tem APIs diferentes das versões antigas: antes de usar uma API nova, consulte `node_modules/next/dist/docs/` (ver `AGENTS.md`).
+
+| Item                | Para que serve                                                                                                                                                                                                                 |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src`               | Código da aplicação: rotas em `src/app`, utilitários em `src/lib` (ver [src/README.md](src/README.md)).                                                                                                                        |
+| `package.json`      | Dependências e scripts: `dev`, `build`, `start`, `lint` (eslint), `typecheck` (`next typegen` + `tsc`, porque o Next 16 gera tipos globais de rota como `LayoutProps`), `format` / `format:check` (prettier), `test` (vitest). |
+| `next.config.ts`    | Configuração do Next: `cacheComponents`, `partialPrefetching` e o loader do Tailwind no Turbopack.                                                                                                                             |
+| `tsconfig.json`     | TypeScript estrito, alias `@/*` → `src/*`, plugin do Next.                                                                                                                                                                     |
+| `eslint.config.mjs` | ESLint com as regras `core-web-vitals` e `typescript` do Next; ignora `.next/`, `out/`, `build/`.                                                                                                                              |
+| `.prettierrc.json`  | Prettier com 100 colunas e ordenação de classes Tailwind.                                                                                                                                                                      |
+| `.prettierignore`   | Arquivos fora da formatação (build, deps, lockfile, tipos gerados).                                                                                                                                                            |
+| `.gitignore`        | Ignorados específicos do Next (gerado pelo create-next-app).                                                                                                                                                                   |
+| `AGENTS.md`         | Aviso gerado pelo Next para agentes de IA lerem a documentação da versão instalada. Mantido versionado porque o `next dev` o recria.                                                                                           |
+
+## Comandos (da raiz)
+
+```bash
+pnpm dev:web      # http://localhost:3000
+pnpm lint && pnpm typecheck && pnpm test && pnpm build
+```
+
+Regras: `.claude/rules/frontend.md`. Telas novas: skill `ui-component`.

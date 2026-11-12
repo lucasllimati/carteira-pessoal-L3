@@ -1,0 +1,21 @@
+# carteira: pacote principal da API
+
+| Item | Camada | Responsabilidade |
+|---|---|---|
+| `domain` | Domínio | Regras puras: dinheiro, ativos, lançamentos, posição, preço médio, proventos, IR. Sem I/O. |
+| `application` | Casos de uso | Orquestra o domínio e as portas: importar arquivo, recalcular posições, apurar IR. |
+| `adapters` | Adaptadores | Implementações de I/O: banco (persistence), conectores de importação, provedores de mercado. |
+| `api` | Entrada HTTP | FastAPI: criação do app, rotas, schemas, autenticação. |
+| `core` | Transversal | Configuração, logging com redação de PII, (em breve) criptografia e segurança. |
+| `__init__.py` | — | Define `__version__`, exibida no `/health`. |
+| `py.typed` | — | Marca o pacote como tipado (PEP 561) para o mypy. |
+
+## Regra de dependência
+
+- `domain` → não importa nenhum outro pacote do projeto nem framework.
+- `application` → importa `domain` e as **portas** (Protocols) definidas no domínio.
+- `adapters` → implementam as portas; podem importar `domain` e `core`.
+- `api` → importa `application`, `core` e schemas; nunca acessa o banco diretamente.
+- `core` → não importa `api`, `application` nem `adapters`.
+
+Cada subpasta tem o próprio README com o detalhe dos arquivos.

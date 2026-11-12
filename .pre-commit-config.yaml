@@ -42,6 +42,12 @@ repos:
         language: system
         types: [python]
         pass_filenames: false
+      - id: check-docs
+        name: documentação por pasta
+        entry: uv run --frozen python scripts/check_docs.py
+        language: system
+        always_run: true
+        pass_filenames: false
       - id: pip-audit-lock
         name: pip-audit (uv.lock)
         entry: uv run --frozen python scripts/pip_audit_lock.py

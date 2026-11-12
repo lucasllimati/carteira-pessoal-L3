@@ -1,0 +1,90 @@
+# .claude/: configuração do Claude Code
+
+Ensina o Claude Code a trabalhar neste projeto gastando o mínimo de contexto: o essencial fica no `CLAUDE.md` da raiz, e o resto é carregado só quando for útil.
+
+> Esta pasta tem **um único README**. Um `README.md` dentro de `rules/`, `commands/` ou `agents/` seria carregado pelo Claude Code como regra, comando ou agente. O `scripts/check_docs.py` exige que todo arquivo daqui seja citado neste documento.
+
+## Como o Claude carrega cada parte
+
+| Parte | Quando entra no contexto | Custo |
+|---|---|---|
+| `CLAUDE.md` (raiz) | Sempre, no início da sessão | Fixo; por isso é curto |
+| `settings.json` | Sempre (lido pelo harness, não pelo modelo) | Zero |
+| `rules/*.md` | Automaticamente quando o arquivo em edição casa com o `paths:` da regra | Só a regra relevante |
+| `skills/<nome>/SKILL.md` | Quando a tarefa casa com a `description` ou você pede a skill | Só o corpo curto; `references/` sob demanda |
+| `agents/*.md` | Quando o Claude delega; roda em contexto isolado e devolve só a conclusão | Fora do contexto principal |
+| `commands/*.md` | Quando você digita `/<nome>` | Só ao usar |
+| `hooks/` | Executado pelo harness após Edit/Write; o modelo não lê | Zero |
+
+## settings.json
+
+Configuração versionada e compartilhada (a pessoal fica em `settings.local.json`, ignorado pelo git).
+
+- `permissions.allow`: comandos seguros que rodam sem pedir confirmação (pytest, ruff, mypy, sqlfluff lint, pre-commit, pip-audit, uv sync/tree, pnpm lint/typecheck/test/build/audit, git status/diff/log/show/branch).
+- `permissions.deny`, que vence qualquer `allow`:
+  - **segredos:** leitura/escrita de `.env*`, `secrets/`, `*.pem`, `*.key`, `*.age` (isso inclui o `.env.example`, que deve ser editado à mão);
+  - **economia de tokens:** `data/`, `uploads/`, `backups/`, `node_modules`, `.venv`, `.next`, builds, coverage, caches, notebooks e lockfiles;
+  - **destrutivos:** `rm -rf`, force push, `--no-verify`, `git reset --hard`, `cat .env`, qualquer deploy para prod.
+- `hooks.PostToolUse`: após `Edit|Write|MultiEdit`, roda `hooks/format_file.py`.
+
+## hooks/
+
+| Arquivo | O que faz |
+|---|---|
+| `format_file.py` | Lê o JSON do hook no stdin, pega `tool_input.file_path` e formata **só aquele arquivo**: `.py` → `ruff format` + `ruff check --fix`; `.sql` → `sqlfluff fix`; arquivos de `apps/web` → `prettier --write`. Ignora caminhos fora do repositório. Nunca bloqueia: erros vão para stderr e o exit é 0. |
+
+## rules/ (carregadas por caminho)
+
+| Arquivo | Vale para | Conteúdo |
+|---|---|---|
+| `python.md` | `apps/api/**/*.py` | Camadas, tipagem estrita, erros, logging sem PII |
+| `money-and-dates.md` | código da API, migrações, web | `Decimal`, `NUMERIC`, moeda, câmbio datado, fuso horário |
+| `sql.md` | `*.sql`, migrações, persistência | Nomes, `user_id`, colunas obrigatórias, proibido `SELECT *`, upsert, migrações |
+| `pipelines.md` | conectores, market data, imports, jobs | raw → parsed → ledger, idempotência, recompute, qualidade de dados |
+| `testing.md` | testes da API e da web | O que testar, propriedades, golden files, isolamento, dados sintéticos |
+| `fiscal.md` | `domain/tax`, testes fiscais, `docs/fiscal` | Regras versionadas, fonte legal, compensação, DARF, revisão fiscal |
+| `security.md` | API, core, adapters, web, Docker | Authz, auth, criptografia, upload, LGPD |
+| `frontend.md` | `apps/web/**` | Next 16, dinheiro, estados de tela, mobile, a11y |
+
+## skills/ (sob demanda)
+
+Cada skill é uma pasta com `SKILL.md` (quando usar + passos) e, se precisar, `references/` com detalhes carregados só quando necessário.
+
+| Skill | Use quando |
+|---|---|
+| `tax-rules` | Criar/alterar cálculo de IR, DARF, IRPF; regras por categoria com status `confirmar` |
+| `new-connector` | Nova fonte de dados (B3, OFX, notas, template, Pluggy, provedores de mercado) |
+| `new-endpoint` | Criar/alterar rota HTTP com authz e teste de isolamento |
+| `pii-handling` | Campo/tabela com dado pessoal, logs, exportar/apagar dados, serviço externo |
+| `ui-component` | Tela ou componente novo (padrões de tela, checklist de UX) |
+| `migration` | Alterar modelo SQLAlchemy / schema do banco |
+| `data-doc` | Dicionário de dados, ER em Mermaid, README de conector |
+| `sql-review` | Query lenta ou agregação nova (EXPLAIN, índices) |
+| `adr` | Registrar decisão de arquitetura |
+
+## agents/ (contexto isolado)
+
+| Arquivo | Ferramentas | Delegue quando |
+|---|---|---|
+| `code-reviewer.md` | só leitura | Revisar diff antes do PR |
+| `test-writer.md` | leitura + escrita + bash | Escrever testes para código existente |
+| `security-auditor.md` | só leitura | Mudanças em auth, rotas, uploads, conectores, cripto, infra |
+| `tax-validator.md` | só leitura | Mudanças no motor fiscal |
+| `explorer.md` | só leitura | Perguntas amplas sobre o código |
+
+## commands/ (atalhos `/nome`)
+
+| Arquivo | Comando | Faz |
+|---|---|---|
+| `review.md` | `/review` | Revisão do diff com os agentes certos |
+| `commit.md` | `/commit` | Mensagem Conventional Commits detalhada + commit |
+| `doc-connector.md` | `/doc-connector <nome>` | README do conector + dicionário de dados |
+| `security-check.md` | `/security-check` | gitleaks, pip-audit, pnpm audit, ruff S + auditor |
+| `new-feature.md` | `/new-feature <descrição>` | Branch + fluxo superpowers (plano, TDD, verificação) |
+| `tax-check.md` | `/tax-check [categoria]` | Testes fiscais + validador fiscal |
+
+## Como alterar
+
+1. Edite ou crie o arquivo na subpasta certa (frontmatter obrigatório em rules, skills, agents e commands).
+2. Atualize **este README** (tabela correspondente); `uv run python scripts/check_docs.py` valida.
+3. Commit com escopo `claude` (ex.: `docs(claude): add migration skill`).

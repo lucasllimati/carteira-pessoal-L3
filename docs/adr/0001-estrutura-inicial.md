@@ -59,6 +59,6 @@ Projeto pessoal para consolidar investimentos (BR e exterior), proventos, IR/DAR
 
 ## Pendências registradas
 
-- Lista de corretoras usadas (BR e exterior) para priorizar os parsers de nota.
+- ~~Lista de corretoras usadas (BR e exterior) para priorizar os parsers de nota.~~ Resolvido no [ADR 0002](0002-conectores-por-corretora.md).
 - Validar termos e limites atuais do Pluggy para uso pessoal.
 - Validar contra a fonte oficial todas as regras marcadas `confirmar` na skill `tax-rules`.

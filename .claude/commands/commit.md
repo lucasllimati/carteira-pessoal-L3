@@ -10,7 +10,7 @@ argument-hint: "[escopo ou dica opcional]"
    - Escopos usuais: api, web, tax, import, finance, ui, db, claude, deps.
    - Corpo detalhado: por quê da mudança; o que mudou agrupado em bullets por área; decisões/trade-offs; impactos (migração, breaking change com `BREAKING CHANGE:`).
    - Rodapé de coautoria, se configurado.
-4. Confirme que o diff não contém segredo, PII ou dado real.
+4. Confirme que o diff não contém segredo, PII ou dado real, e que a documentação acompanha a mudança: README da pasta alterada e docs afetados (rode `uv run python scripts/check_docs.py`; se faltar, atualize antes de commitar).
 5. Faça o commit com a mensagem via heredoc. Se o hook do pre-commit falhar, corrija a causa e crie um commit novo (nunca `--no-verify`, nunca `--amend` em commit já enviado).
 6. Mostre `git log --oneline -1`.
 

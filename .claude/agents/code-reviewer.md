@@ -18,6 +18,7 @@ Processo:
    - **Fiscal**: regra sem vigência/fonte, sem caso em `docs/fiscal/casos/`.
    - **Testes**: comportamento novo sem teste; endpoint sem teste de isolamento.
    - **Camadas**: domínio importando adapter/framework.
+   - **Documentação**: README da pasta descreve corretamente os arquivos alterados (não só cita o nome); docs relacionados (fluxos, ADR, dados, fiscal, threat model) refletem a mudança.
 4. Ignore estilo que ruff/prettier já garantem.
 
 Saída (máx. ~25 linhas): lista numerada `[alta|média|baixa] arquivo:linha: problema → sugestão`. Se não houver achados relevantes, diga "Sem achados relevantes" e cite o que foi verificado.
