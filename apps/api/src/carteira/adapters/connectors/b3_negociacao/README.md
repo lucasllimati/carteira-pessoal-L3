@@ -14,6 +14,13 @@ Cobre compras e vendas em bolsa de todas as corretoras brasileiras (XP, Rico, Nu
 
 `Data do Negócio`, `Tipo de Movimentação` (Compra/Venda), `Mercado`, `Código de Negociação`, `Quantidade`, `Preço`. As demais (`Prazo/Vencimento`, `Instituição`, `Valor`) são ignoradas. A busca é sem acento e sem maiúsculas.
 
+## Defesas contra arquivo hostil
+
+- Zip inspecionado antes de abrir: até 20 MB descomprimidos, razão de compressão até 100, até 200 membros.
+- Lê no máximo 50 mil linhas (aviso no resultado) e 40 colunas.
+- XML via `defusedxml` (DTD/entidades recusadas); qualquer falha de leitura descarta o arquivo inteiro com erro genérico.
+- Ticker validado (letras, números, ponto, hífen; até 12 caracteres).
+
 ## Limitações conhecidas
 
 - **Sem custos:** a B3 não informa corretagem/emolumentos; o preço médio fica sem eles até existir o leitor de notas de corretagem. Para incluí-los agora, use o modelo CSV.

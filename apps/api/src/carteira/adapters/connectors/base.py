@@ -1,11 +1,17 @@
 """Tipos e funções comuns aos leitores de arquivo (CSV, Excel)."""
 
+import re
 import unicodedata
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
 from carteira.domain.ledger import Trade, TradeSide
+
+# Limites contra números absurdos (evitam overflow e valores sem sentido financeiro).
+MAX_SIGNIFICANT_DIGITS = 20
+MAX_ABS_EXPONENT = 15
+_TICKER = re.compile(r"[A-Z0-9][A-Z0-9.\-]{0,11}")
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,4 +78,17 @@ def parse_decimal(raw: object, *, decimal_comma: bool) -> Decimal:
         raise RowError("Número inválido.") from None
     if not value.is_finite():
         raise RowError("Número inválido.")
+    if (
+        len(value.as_tuple().digits) > MAX_SIGNIFICANT_DIGITS
+        or abs(value.adjusted()) > MAX_ABS_EXPONENT
+    ):
+        raise RowError("Número fora do intervalo aceito.")
     return value
+
+
+def parse_ticker(raw: object) -> str:
+    """Código de negociação: 1 a 12 caracteres, letras, números, ponto ou hífen."""
+    ticker = str(raw or "").strip().upper()
+    if not _TICKER.fullmatch(ticker):
+        raise RowError("Ticker inválido (use só letras, números, ponto ou hífen).")
+    return ticker

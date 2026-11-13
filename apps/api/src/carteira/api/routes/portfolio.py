@@ -101,8 +101,10 @@ def _quantity(value: Decimal) -> str:
 
 
 @router.post("/preview")
-async def preview(file: Annotated[UploadFile, File()]) -> PreviewOut:
-    content = await file.read(MAX_UPLOAD_BYTES + 1)
+def preview(file: Annotated[UploadFile, File()]) -> PreviewOut:
+    # `def` (não async): o FastAPI roda no threadpool, então um arquivo pesado não
+    # trava o event loop (nem o /health) enquanto é lido e calculado.
+    content = file.file.read(MAX_UPLOAD_BYTES + 1)
     if len(content) > MAX_UPLOAD_BYTES:
         raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Arquivo maior que 2 MB.")
     try:
@@ -111,6 +113,10 @@ async def preview(file: Annotated[UploadFile, File()]) -> PreviewOut:
         raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, str(exc)) from None
     except DomainError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
+    except ArithmeticError:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "Valores do arquivo fora do intervalo aceito."
+        ) from None
 
     positions = sorted(result.state.positions.values(), key=lambda p: p.ticker)
     return PreviewOut(

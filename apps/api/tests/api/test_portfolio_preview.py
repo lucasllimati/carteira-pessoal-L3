@@ -161,3 +161,23 @@ def test_preview_summarizes_totals_per_currency() -> None:
         {"currency": "BRL", "total_cost": "750.00", "realized_profit": "100.00"},
         {"currency": "USD", "total_cost": "500.00", "realized_profit": "0.00"},
     ]
+
+
+def test_arithmetic_errors_become_422(monkeypatch: pytest.MonkeyPatch) -> None:
+    from carteira.api.routes import portfolio  # noqa: PLC0415
+
+    def explode(filename: str, content: bytes) -> None:
+        raise ArithmeticError
+
+    monkeypatch.setattr(portfolio, "preview_portfolio", explode)
+
+    response = upload(make_client(), b"data;ticker\n")
+
+    assert response.status_code == 422  # type: ignore[attr-defined]
+
+
+def test_oversized_upload_is_rejected_by_the_middleware_before_parsing() -> None:
+    response = upload(make_client(), b"a" * (MAX_UPLOAD_BYTES + 200 * 1024))
+
+    assert response.status_code == 413  # type: ignore[attr-defined]
+    assert "limite" in response.json()["detail"]  # type: ignore[attr-defined]

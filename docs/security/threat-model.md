@@ -25,7 +25,11 @@ flowchart LR
 | Spoofing | Roubo de sessão/credencial | Argon2id, TOTP, cookie HttpOnly/Secure/SameSite, rate limit, Cloudflare Access |
 | Tampering | Alterar lançamentos de outro usuário | `user_id` só da sessão, filtro no repositório, teste de isolamento por endpoint |
 | Tampering | Arquivo malicioso no upload (XXE, zip bomb, PDF) | Limite de tamanho, magic bytes, `defusedxml`, parse fora do request |
-| Tampering | Upload da prévia da carteira (`POST /portfolio/preview`) sem login | Rota registrada só em `local`/`test` (404 em staging/prod, testado); limite de 2 MB; tipo pelo conteúdo (`PK` do .xlsx) e extensão; openpyxl somente leitura com `defusedxml`; arquivo só em memória, nunca gravado nem logado |
+| Tampering | Upload da prévia da carteira (`POST /portfolio/preview`) sem login | Rota registrada só em `local`/`test` (404 em staging/prod, testado); tipo pelo conteúdo (`PK` do .xlsx) e extensão; openpyxl somente leitura com `defusedxml` (verificado por teste); números e tickers validados; qualquer falha de leitura vira erro genérico, sem trecho do arquivo em log ou resposta; nada é gravado pela aplicação (o Starlette pode usar arquivo temporário acima de 1 MB, descartado ao fim do request) |
+| DoS | Corpo enorme ou chunked no upload | `BodySizeLimitMiddleware` recusa com 413 pelo `Content-Length` e pela contagem do stream, antes do parse (testado) |
+| DoS | .xlsx zip bomb / planilha com milhões de linhas | Inspeção do zip antes de abrir (≤ 20 MB descomprimidos, razão ≤ 100, ≤ 200 membros); máximo de 50 mil linhas e 40 colunas lidas |
+| DoS | Parse pesado travando a API | Handler síncrono (`def`) roda no threadpool, fora do event loop |
+| Info disclosure | API inteira exposta pela origem web | Rewrite do Next só para `/api/portfolio/*`; web e API escutam só em 127.0.0.1; CSP e headers de segurança na web |
 | Repudiation | Familiar nega alteração | Auditoria de mutações (quem, quando, o quê) |
 | Info disclosure | Vazamento de PII por log/erro/backup | Redação de PII no formatter (inclui tracebacks e uvicorn), erros genéricos, AES-GCM, backups com `age` |
 | Info disclosure | Documentação da API exposta em produção | `/docs`, `/redoc`, `/openapi.json` desligados em staging/prod |
@@ -33,11 +37,14 @@ flowchart LR
 | Info disclosure | Dados enviados a terceiros | Pluggy/LLM desligados por padrão, opt-in por usuário, mínimo necessário |
 | Info disclosure | Segredo commitado | gitleaks (pre-commit + CI), `.env` ignorado, deny de leitura para o Claude |
 | Elevation | Prompt injection em documento de terceiro faz o agente rodar comando auto-aprovado com flags perigosas (`git log --output`, `git diff --no-index`, `uv sync --index-url`) | Allowlist sem prefixos abertos para git/uv (**pendente**, ver revisão 2026-11-12); hook com `uv run --no-sync`; deny de segredos; revisão humana de comandos |
-| DoS | Importações enormes / brute force | Limites de upload, rate limit, jobs em background |
+| DoS | Brute force e importações em massa | Rate limit e jobs em background (quando houver login e importação persistida) |
 | Elevation | Usuário comum acessando visão familiar sem convite | Permissão explícita, só leitura, auditada |
 | Supply chain | Dependência ou action comprometida | Lockfiles, pip-audit, pnpm audit, Dependabot, Trivy, actions fixadas por SHA de commit, imagens por digest |
 
 ## Riscos aceitos
+
+- `APP_ENV` tem padrão `local`: uma instância exposta (ex.: túnel) sem `APP_ENV=prod` deixaria a prévia sem login acessível. Mitigação pendente: definir `APP_ENV` explicitamente no deploy (runbook do túnel) e no `.env.example` (edição manual do dono; o agente não lê nem edita `.env*`).
+- Sem rate limit na prévia enquanto ela for só local.
 
 - Valores monetários não cifrados campo a campo (necessários para agregação); mitigados por disco cifrado e isolamento.
 - `minimatch` com GHSA-g3hv-75wg-m249 (moderado, ReDoS) só na cadeia de dev do ESLint; abaixo do limite `high` do CI.
@@ -47,4 +54,5 @@ flowchart LR
 
 | Data | Escopo | Resultado |
 |---|---|---|
+| 2026-11-13 | `security-auditor` na prévia da carteira (upload CSV/Excel) | 0 crítico/alto; 4 médios corrigidos (limite de corpo antes do parse, zip bomb, parse fora do event loop, exceções que viravam 500 e logavam trecho do arquivo) e 4 baixos corrigidos (ticker validado, rewrite em allowlist + bind em 127.0.0.1, teste do defusedxml, headers de segurança). Pendente: `APP_ENV` explícito no deploy. |
 | 2026-11-12 | `/security-review` do projeto inteiro (fundação) + CI de segurança | 1 achado **médio**: allowlist do `.claude/settings.json` com prefixos `git diff/log/show` e `uv sync` permite escrita/leitura arbitrária e build remoto sem confirmação → **pendente de aplicação pelo dono** (o agente não altera as próprias permissões). Corrigidos: CVEs HIGH do zlib na imagem, pins de actions por SHA de commit, imagem do semgrep por digest, hook com `--no-sync`, `.dockerignore` em todos os níveis, fail-fast de segredos, `/docs` só em local, redação de tracebacks e logs do uvicorn. |
