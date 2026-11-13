@@ -3,6 +3,8 @@
 from fastapi import FastAPI
 
 from carteira import __version__
+from carteira.api.middleware import BodySizeLimitMiddleware
+from carteira.api.routes import portfolio
 from carteira.core.config import Settings, get_settings
 from carteira.core.logging import configure_logging
 
@@ -24,6 +26,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/health", tags=["infra"])
     def health() -> dict[str, str]:
         return {"status": "ok", "version": __version__}
+
+    # Prévia de carteira sem login: só em local/test até existir autenticação.
+    if not settings.is_protected_env:
+        app.include_router(portfolio.router)
+
+    # Corta corpos grandes antes do parse do multipart (margem para os cabeçalhos).
+    app.add_middleware(BodySizeLimitMiddleware, max_bytes=portfolio.MAX_UPLOAD_BYTES + 64 * 1024)
 
     return app
 

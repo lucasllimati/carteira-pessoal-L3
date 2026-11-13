@@ -44,6 +44,16 @@ Verificação completa (a mesma do CI):
 uv run pre-commit run --all-files && uv run pytest && pnpm test && pnpm build
 ```
 
+## Testar agora
+
+Com a API e a web rodando (comandos acima), abra **http://localhost:3000/carteira**:
+
+1. Clique em **Baixe o modelo CSV**, preencha suas compras e vendas (uma por linha) ou use o Excel de Negociação da Área do Investidor B3 (Extratos → Negociação).
+2. Arraste o arquivo para a área de envio.
+3. Veja o resumo por moeda, as posições com preço médio e as vendas com lucro/prejuízo. O botão **Ocultar valores** esconde os números.
+
+Nada é gravado: cada envio recalcula a carteira. Detalhes dos formatos em `apps/api/src/carteira/adapters/connectors/`.
+
 ## Estrutura
 
 Cada pasta tem um README explicando seus arquivos. Visão ponta a ponta em **[docs/fluxos.md](docs/fluxos.md)**.

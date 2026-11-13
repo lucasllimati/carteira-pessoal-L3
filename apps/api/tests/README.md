@@ -5,6 +5,8 @@
 | `test_health.py` | `GET /health` responde 200 com `status: ok`; `/docs`, `/redoc` e `/openapi.json` respondem em `local` e dão 404 em staging/prod |
 | `test_config.py` | Em staging/prod, `Settings` rejeita chave mestra ausente/curta/não-base64, segredo de sessão curto e senha de banco vazia; em `local` aceita segredos vazios |
 | `test_logging.py` | `redact()` mascara CPF, CNPJ e números de cartão e preserva valores comuns; o traceback de exceções e os loggers do uvicorn saem redigidos |
+| `adapters` | Conectores: `test_base.py` (datas e números), `test_template_csv.py` (formatos BR/internacional, codificações, erros por linha) `test_b3_negociacao.py` (planilhas B3 sintéticas geradas no teste, fracionário, arquivo corrompido) e `test_hardening.py` (arquivos hostis: zip bomb, XML malformado, DTD, limite de linhas, números absurdos, campo CSV gigante, tickers inválidos, `defusedxml` ativo) |
+| `api` | Rotas e middleware: `test_body_limit.py` (413 antes do parse, por `Content-Length` e por stream) e `test_portfolio_preview.py` (resposta com strings decimais, resumo por moeda, erros 413/415/422, modelo CSV, Excel B3 e rota desligada em staging/prod) |
 | `domain` | Testes do domínio (espelham `src/carteira/domain`): `test_money.py` (aritmética e validações de `Money`), `test_ledger.py` (validações de `Trade`/`Split`, conversão de `side`, datas), `test_position.py` (compra, venda, reabertura, desdobramento/grupamento 3:1, data-ex, day trade recusado, moedas, contexto decimal, imutabilidade, mensagens sem valores) e `test_position_properties.py` (invariantes com hypothesis sobre sequências de compras, vendas e eventos) |
 
 ## Organização
