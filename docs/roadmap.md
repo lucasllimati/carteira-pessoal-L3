@@ -4,8 +4,9 @@
 Estrutura, qualidade, segurança de pipeline, configuração do Claude Code (ADR 0001).
 
 ## Fase 1: MVP de investimentos + finanças básicas
+- ✅ Núcleo do domínio: `Money`, lançamentos (`Trade`, `Split`), posição e preço médio com resultado realizado (puro, sem persistência).
 - Auth (Argon2id + TOTP), usuários isolados, criptografia de PII.
-- Cadastro de ativos e ledger de lançamentos.
+- Cadastro de ativos (classe de ativo) e persistência do ledger (PostgreSQL + Alembic).
 - Importação: Excel B3, template próprio (BR/exterior), OFX.
 - Posições e preço médio por classe; cotações (brapi, Yahoo, Tesouro), PTAX, CDI/IPCA.
 - Proventos automáticos (recebidos e a receber).

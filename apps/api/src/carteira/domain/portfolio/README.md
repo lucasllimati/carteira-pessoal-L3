@@ -1,0 +1,28 @@
+# carteira.domain.portfolio: carteira derivada do ledger
+
+| Arquivo | Para que serve |
+|---|---|
+| `position.py` | `build_portfolio(lançamentos)` processa o ledger e devolve `PortfolioState` com as posições abertas (`Position`: quantidade, custo total e `average_cost`) e os resultados realizados (`SaleResult`: quantidade, valor líquido da venda `proceeds`, custo baixado `cost_basis` e `profit`). |
+
+## Regras do `build_portfolio`
+
+| Lançamento | Efeito |
+|---|---|
+| Compra | Quantidade += q; custo total += preço × q + custos da operação |
+| Venda | Exige posição suficiente (venda a descoberto não é suportada). O preço médio **não muda**: baixa o custo proporcional (custo total × q ÷ quantidade) e registra o resultado = (preço × q − custos) − custo baixado. Vender tudo baixa o custo exato e fecha a posição. |
+| Desdobramento/grupamento | Quantidade × `to_quantity` ÷ `from_quantity` (multiplica antes de dividir: exato quando divisível; 300 ações em grupamento 3:1 viram exatamente 100); custo total mantido. Sem posição, é ignorado. |
+
+- **Ordem:** por data; na mesma data, eventos corporativos (data-ex) vêm antes das negociações, então uma compra na data-ex não é multiplicada.
+- **Day trade recusado:** compra e venda do mesmo ticker no mesmo dia disparam `UnsupportedOperationError`. Sem isso o resultado dependeria da ordem de importação (a B3 não informa a sequência intradiária). Várias compras, ou várias vendas, no mesmo dia são aceitas em qualquer ordem.
+- **Moeda:** enquanto a posição está aberta, compras e vendas precisam estar na moeda dela (`CurrencyMismatchError`); depois de zerada, a posição pode reabrir em outra moeda.
+- **Precisão:** contas em `DOMAIN_DECIMAL_CONTEXT` (34 dígitos significativos, arredondamento bancário), independente do contexto de quem chama; arredondamento para centavos só na exibição.
+- **Imutável:** `PortfolioState` guarda uma cópia somente leitura das posições.
+
+## Invariantes verificadas por teste de propriedade
+
+Cenários gerados: compras em dias distintos, depois uma sequência de vendas parciais e desdobramentos/grupamentos com proporções inteiras quaisquer (inclusive inexatas, como 3:1 e 7:3) e, no fim, a venda do saldo.
+
+- A quantidade acompanha o modelo: compras − vendas, escalada pelos eventos.
+- O preço médio nunca é negativo e só muda com desdobramentos/grupamentos, nunca com vendas.
+- Vender o saldo fecha a posição, e a soma do custo baixado em todas as vendas é igual ao custo comprado.
+- A ordem das compras no mesmo dia não muda a posição.
