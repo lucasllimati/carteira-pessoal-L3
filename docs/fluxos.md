@@ -101,7 +101,7 @@ flowchart LR
   ISEN & GUIA --> REN[IRPF: rendimentos e renda variável]
 ```
 
-- Cada regra tem vigência e fonte legal; enquanto estiver `confirmar` na skill `tax-rules`, não vira código.
+- Cada regra tem vigência e fonte legal; enquanto estiver `confirmar` na skill `tax-rules`, não vira código **fiscal** (`domain/tax`). O motor de posição já calcula preço médio e resultado realizado, mas o IR só passa a usá-los depois de validar as dúvidas 4 a 6 de [fiscal/duvidas.md](fiscal/duvidas.md).
 - Casos documentados em `docs/fiscal/casos/`, cada um com teste `@pytest.mark.fiscal`; o agente `tax-validator` revisa.
 
 ## 5. Segurança

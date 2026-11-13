@@ -4,9 +4,9 @@ Coração do sistema. Código **sem I/O**: não acessa banco, rede, arquivo nem 
 
 | Item | Para que serve |
 |---|---|
-| `errors.py` | Hierarquia de erros de domínio: `DomainError` (base), `InvalidAmountError`, `CurrencyMismatchError`, `InvalidTransactionError`, `InsufficientPositionError`. Mensagens em pt-BR (vão ao usuário), sem PII. |
-| `money.py` | `Currency` (BRL, USD) e `Money(amount, currency)`: valor sempre `Decimal` finito (float, int e str são rejeitados); soma/subtração só na mesma moeda; multiplicação só por `Decimal`; `Money.zero(moeda)`. |
-| `ledger.py` | Lançamentos canônicos, a fonte da verdade: `Trade` (compra/venda com quantidade, preço unitário e custos da operação, validados; ticker normalizado) e `Split` (desdobramento/grupamento por fator, com efeito na data-ex). `LedgerEntry` = `Trade` ou `Split`. |
+| `errors.py` | Hierarquia de erros de domínio: `DomainError` (base), `InvalidAmountError`, `CurrencyMismatchError`, `InvalidTransactionError`, `InsufficientPositionError` (atributos `ticker`, `requested`, `held`) e `UnsupportedOperationError` (operação real que o domínio ainda não calcula; atributos `ticker`, `trade_date`). Mensagens em pt-BR e genéricas: sem PII e sem valores/quantidades (esses dados ficam nos atributos). |
+| `money.py` | `Currency` (BRL, USD) e `Money(amount, currency)`: valor sempre `Decimal` finito (float, int e str são rejeitados); soma/subtração só na mesma moeda; multiplicação só por `Decimal`; `Money.zero(moeda)`. Moeda em texto (`USD`) é convertida para o enum; moeda desconhecida é rejeitada. `DOMAIN_DECIMAL_CONTEXT` (34 dígitos, arredondamento bancário, erro em divisão por zero e overflow) é o contexto de todas as contas do domínio, então o resultado não depende do contexto decimal de quem chama. |
+| `ledger.py` | Lançamentos canônicos, a fonte da verdade: `Trade` (compra/venda com quantidade, preço unitário e custos da operação, validados; ticker normalizado; `side` em texto, vindo de banco/JSON, é convertido para `TradeSide`) e `Split` (desdobramento/grupamento como proporção **inteira** `from_quantity` → `to_quantity`, exata até em grupamentos 3:1, com efeito na data-ex). Datas são `date`; um `datetime` é rejeitado. `LedgerEntry` = `Trade` ou `Split`. |
 | `portfolio` | Carteira derivada do ledger: posições abertas, preço médio e resultados realizados (ver [portfolio/README.md](portfolio/README.md)). |
 
 ## Exemplo
@@ -32,9 +32,9 @@ state.realized[0].profit  # R$ 192,00 (596,00 líquido − 404,00 de custo)
 ## Ainda não coberto (próximas etapas)
 
 - Bonificação, amortização, subscrição e leilão de frações.
-- Separação de day trade (o preço médio do swing trade exclui operações de day trade).
+- Day trade: compra e venda do mesmo ticker no mesmo dia são **recusadas** (`UnsupportedOperationError`) até existir a separação de day trade (o preço médio do swing trade exclui essas operações).
 - `AssetClass`/`Asset` (classe de ativo para regras fiscais).
 
-> Os custos da operação entram no preço médio, convenção das plataformas e base do cálculo de IR. Antes de o motor fiscal usar este valor, a regra deve ser validada na fonte (skill `tax-rules`, status `confirmar`).
+> Os custos da operação entram no preço médio, convenção das plataformas e base do cálculo de IR. Antes de o motor fiscal usar `SaleResult.profit`, a regra deve ser validada na fonte (skill `tax-rules`, status `confirmar`; pendências em `docs/fiscal/duvidas.md`).
 
 Regras de código: `.claude/rules/python.md` e `.claude/rules/money-and-dates.md`.

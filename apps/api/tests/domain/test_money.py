@@ -1,4 +1,4 @@
-from decimal import Decimal
+from decimal import Context, Decimal, localcontext
 
 import pytest
 
@@ -55,3 +55,19 @@ def test_rejects_non_finite_amount(amount: str) -> None:
 def test_rejects_float_factor() -> None:
     with pytest.raises(InvalidAmountError):
         brl("1") * 1.5  # type: ignore[operator]
+
+
+def test_currency_given_as_string_is_coerced_to_enum() -> None:
+    assert Money(Decimal("1"), "USD").currency is Currency.USD  # type: ignore[arg-type]
+
+
+def test_rejects_unknown_currency() -> None:
+    with pytest.raises(InvalidAmountError):
+        Money(Decimal("1"), "XYZ")  # type: ignore[arg-type]
+
+
+def test_arithmetic_does_not_depend_on_the_callers_decimal_context() -> None:
+    with localcontext(Context(prec=2)):
+        result = brl("1234.56") * Decimal("1") + brl("0.01")
+
+    assert result == brl("1234.57")

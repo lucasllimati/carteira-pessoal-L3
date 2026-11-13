@@ -4,7 +4,7 @@ Posições, preço médio, proventos e IR são sempre derivados destes lançamen
 """
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
 
@@ -24,9 +24,20 @@ def normalize_ticker(raw: str) -> str:
     return ticker
 
 
-def _require_positive(value: Decimal, field: str) -> None:
+def _require_business_date(value: object, field: str) -> None:
+    # datetime é subclasse de date; aceitar misturaria instantes com datas de negócio.
+    if isinstance(value, datetime) or not isinstance(value, date):
+        raise InvalidTransactionError(f"{field} deve ser uma data, sem horário.")
+
+
+def _require_positive_decimal(value: object, field: str) -> None:
     if not isinstance(value, Decimal) or not value.is_finite() or value <= 0:
         raise InvalidTransactionError(f"{field} deve ser um Decimal positivo.")
+
+
+def _require_positive_int(value: object, field: str) -> None:
+    if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
+        raise InvalidTransactionError(f"{field} deve ser um inteiro positivo.")
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,8 +52,14 @@ class Trade:
     fees: Money
 
     def __post_init__(self) -> None:
+        _require_business_date(self.trade_date, "Data da negociação")
         object.__setattr__(self, "ticker", normalize_ticker(self.ticker))
-        _require_positive(self.quantity, "Quantidade")
+        try:
+            # Valores vindos de banco/JSON chegam como str; normaliza para o enum.
+            object.__setattr__(self, "side", TradeSide(self.side))
+        except ValueError:
+            raise InvalidTransactionError("Tipo de negociação desconhecido.") from None
+        _require_positive_decimal(self.quantity, "Quantidade")
         if self.unit_price.amount < 0:
             raise InvalidTransactionError("Preço unitário não pode ser negativo.")
         if self.fees.amount < 0:
@@ -58,18 +75,24 @@ class Trade:
 
 @dataclass(frozen=True, slots=True)
 class Split:
-    """Desdobramento (ratio > 1) ou grupamento (ratio < 1), com efeito na data-ex.
+    """Desdobramento ou grupamento, com efeito na data-ex.
 
-    Ex.: desdobramento 1:2 → ratio 2; grupamento 10:1 → ratio 0.1.
+    Guardado como proporção inteira para ser exato: cada `from_quantity` ações viram
+    `to_quantity`. Desdobramento 1:2 → (1, 2); grupamento 3:1 → (3, 1).
     """
 
     ex_date: date
     ticker: str
-    ratio: Decimal
+    from_quantity: int
+    to_quantity: int
 
     def __post_init__(self) -> None:
+        _require_business_date(self.ex_date, "Data-ex")
         object.__setattr__(self, "ticker", normalize_ticker(self.ticker))
-        _require_positive(self.ratio, "Fator de desdobramento/grupamento")
+        _require_positive_int(self.from_quantity, "Quantidade de origem")
+        _require_positive_int(self.to_quantity, "Quantidade de destino")
+        if self.from_quantity == self.to_quantity:
+            raise InvalidTransactionError("Desdobramento/grupamento com proporção 1:1.")
 
 
 type LedgerEntry = Trade | Split
