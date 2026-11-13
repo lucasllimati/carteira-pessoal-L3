@@ -13,7 +13,9 @@ A tela da carteira precisa de cotação atual para mostrar valor de mercado e re
 - Porta `QuoteProvider` no domínio; implementação padrão `YahooQuoteProvider` (endpoint `v8/finance/chart`), sem chave.
 - Buscar cotações é **opt-in** por envio (caixa na tela, lembrada só no navegador); sem opt-in, nenhum dado sai da máquina.
 - Só o ticker é enviado. Falha de cotação nunca derruba a tela: o ativo aparece como "indisponível".
-- Cache de 60 s, timeout de 5 s, limites de resposta e de paralelismo.
+- Limites por envio: até 100 tickers e prazo total de 8 s; resposta lida em stream até 1 MB; 6 requisições em paralelo; cache de 60 s para sucesso e para falha.
+- Resposta do terceiro validada (números finitos e plausíveis, horário em faixa) antes de entrar no cálculo; cookies do provedor descartados.
+- Enquanto não há login, o opt-in vem do cliente; a rota exige header próprio contra CSRF. Com a família, o opt-in passa a ser por usuário no servidor.
 
 ## Alternativas consideradas
 

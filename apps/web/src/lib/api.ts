@@ -60,7 +60,12 @@ export async function previewPortfolio(
   let response: Response;
   try {
     const query = options.quotes ? "?quotes=true" : "";
-    response = await fetch(`/api/portfolio/preview${query}`, { method: "POST", body });
+    // Header customizado: força preflight em requisições de outros sites (anti-CSRF).
+    response = await fetch(`/api/portfolio/preview${query}`, {
+      method: "POST",
+      body,
+      headers: { "X-Carteira-Client": "web" },
+    });
   } catch {
     throw new ApiError("Não foi possível falar com a API. Ela está rodando na porta 8000?");
   }

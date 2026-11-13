@@ -22,7 +22,11 @@ def make_client(env: AppEnv = AppEnv.LOCAL) -> TestClient:
 
 
 def upload(client: TestClient, content: bytes, filename: str = "carteira.csv") -> object:
-    return client.post("/portfolio/preview", files={"file": (filename, content, "text/csv")})
+    return client.post(
+        "/portfolio/preview",
+        files={"file": (filename, content, "text/csv")},
+        headers={"x-carteira-client": "web"},
+    )
 
 
 def test_preview_returns_positions_and_realized_sales_as_decimal_strings() -> None:
@@ -252,7 +256,9 @@ def test_with_opt_in_positions_get_market_values() -> None:
     client, fake = client_with_fake_quotes()
 
     response = client.post(
-        "/portfolio/preview?quotes=true", files={"file": ("c.csv", QUOTED_CSV, "text/csv")}
+        "/portfolio/preview?quotes=true",
+        files={"file": ("c.csv", QUOTED_CSV, "text/csv")},
+        headers={"x-carteira-client": "web"},
     )
 
     body = response.json()
@@ -269,3 +275,40 @@ def test_with_opt_in_positions_get_market_values() -> None:
     assert body["summary"][0]["market_value"] == "1200.00"
     assert body["summary"][0]["unrealized_profit"] == "200.00"
     assert body["summary"][0]["positions_without_quote"] == 1
+
+
+def test_preview_requires_the_web_client_header_against_csrf() -> None:
+    client = make_client()
+
+    response = client.post(
+        "/portfolio/preview",
+        files={"file": ("c.csv", QUOTED_CSV, "text/csv")},
+        headers={"x-carteira-client": ""},
+    )
+
+    assert response.status_code == 403
+
+
+def test_cross_site_requests_are_rejected() -> None:
+    client = make_client()
+
+    response = client.post(
+        "/portfolio/preview",
+        files={"file": ("c.csv", QUOTED_CSV, "text/csv")},
+        headers={"x-carteira-client": "web", "sec-fetch-site": "cross-site"},
+    )
+
+    assert response.status_code == 403
+
+
+def test_errors_while_building_the_response_become_422(monkeypatch: pytest.MonkeyPatch) -> None:
+    from carteira.api.routes import portfolio  # noqa: PLC0415
+
+    def explode(*args: object, **kwargs: object) -> None:
+        raise ArithmeticError
+
+    monkeypatch.setattr(portfolio, "_build_response", explode)
+
+    response = upload(make_client(), "\n".join([HEADER, "10/01/2026;ITSA4;compra;1;10;0"]).encode())
+
+    assert response.status_code == 422  # type: ignore[attr-defined]

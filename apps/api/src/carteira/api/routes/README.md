@@ -14,6 +14,9 @@
 
 ## Segurança
 
+- **Anti-CSRF (até existir login):** `POST /portfolio/preview` exige o header `X-Carteira-Client: web` (força preflight, que a API não aceita de outras origens) e recusa `Sec-Fetch-Site: cross-site` (403). A web envia o header pelo `lib/api.ts`.
+- Erro de cálculo ao montar a resposta (ex.: valor absurdo) → 422, nunca 500.
+
 - O handler é síncrono (`def`): o FastAPI o executa no threadpool, sem travar o event loop durante a leitura.
 - O tamanho é barrado antes do parse pelo `BodySizeLimitMiddleware` (`api/middleware.py`).
 
