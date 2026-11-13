@@ -2,20 +2,27 @@
 
 Só é registrada fora de staging/prod (ver `create_app`): ainda não há login, e o
 arquivo é processado em memória e descartado. Nada do conteúdo é logado.
+
+Cotações são opcionais (`?quotes=true`): só então os tickers são enviados ao
+provedor de mercado (opt-in exigido para dados que saem da máquina).
 """
 
-from datetime import date
+from datetime import date, datetime
 from decimal import ROUND_HALF_EVEN, Decimal, localcontext
+from functools import lru_cache
 from typing import Annotated
 
-from fastapi import APIRouter, File, HTTPException, Response, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
 from pydantic import BaseModel
 
 from carteira.adapters.connectors.template_csv.parser import TEMPLATE_HEADER
+from carteira.adapters.market_data.yahoo import YahooQuoteProvider
 from carteira.application.portfolio_preview import UnsupportedFileTypeError, preview_portfolio
 from carteira.domain.errors import DomainError
+from carteira.domain.market import QuoteProvider
 from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency, Money
 from carteira.domain.portfolio.position import PortfolioState
+from carteira.domain.portfolio.valuation import ValuedPosition, value_positions
 
 MAX_UPLOAD_BYTES = 2 * 1024 * 1024
 _CENTS = Decimal("0.01")
@@ -39,6 +46,12 @@ class PositionOut(BaseModel):
     average_cost: str
     total_cost: str
     currency: str
+    market_price: str | None = None
+    market_value: str | None = None
+    unrealized_profit: str | None = None
+    unrealized_pct: str | None = None
+    day_change_pct: str | None = None
+    quote_as_of: datetime | None = None
 
 
 class SaleOut(BaseModel):
@@ -60,24 +73,44 @@ class CurrencySummaryOut(BaseModel):
     currency: str
     total_cost: str
     realized_profit: str
+    market_value: str | None = None
+    unrealized_profit: str | None = None
+    positions_without_quote: int = 0
 
 
 class PreviewOut(BaseModel):
     source: str
     trades_read: int
+    quotes_requested: bool
     errors: list[LineErrorOut]
     summary: list[CurrencySummaryOut]
     positions: list[PositionOut]
     realized: list[SaleOut]
 
 
-def _summary(state: PortfolioState) -> list[CurrencySummaryOut]:
+@lru_cache(maxsize=1)
+def get_quote_provider() -> QuoteProvider:
+    """Provedor padrão (um por processo, para aproveitar o cache de cotações)."""
+    return YahooQuoteProvider()
+
+
+def _summary(state: PortfolioState, valued: list[ValuedPosition]) -> list[CurrencySummaryOut]:
     """Totais por moeda (somas em Decimal no servidor; a web só exibe)."""
     costs: dict[Currency, Money] = {}
     profits: dict[Currency, Money] = {}
-    for position in state.positions.values():
-        currency = position.total_cost.currency
-        costs[currency] = costs.get(currency, Money.zero(currency)) + position.total_cost
+    market: dict[Currency, Money] = {}
+    unrealized: dict[Currency, Money] = {}
+    missing: dict[Currency, int] = {}
+    for item in valued:
+        currency = item.position.total_cost.currency
+        costs[currency] = costs.get(currency, Money.zero(currency)) + item.position.total_cost
+        if item.market_value is None or item.unrealized_profit is None:
+            missing[currency] = missing.get(currency, 0) + 1
+            continue
+        market[currency] = market.get(currency, Money.zero(currency)) + item.market_value
+        unrealized[currency] = (
+            unrealized.get(currency, Money.zero(currency)) + item.unrealized_profit
+        )
     for sale in state.realized:
         currency = sale.cost_basis.currency
         profits[currency] = profits.get(currency, Money.zero(currency)) + sale.profit
@@ -86,6 +119,9 @@ def _summary(state: PortfolioState) -> list[CurrencySummaryOut]:
             currency=currency,
             total_cost=_amount(costs.get(currency, Money.zero(currency))),
             realized_profit=_amount(profits.get(currency, Money.zero(currency))),
+            market_value=_optional_amount(market.get(currency)),
+            unrealized_profit=_optional_amount(unrealized.get(currency)),
+            positions_without_quote=missing.get(currency, 0),
         )
         for currency in sorted(costs.keys() | profits.keys())
     ]
@@ -96,12 +132,28 @@ def _amount(money: Money) -> str:
         return str(money.amount.quantize(_CENTS, rounding=ROUND_HALF_EVEN))
 
 
+def _optional_amount(money: Money | None) -> str | None:
+    return None if money is None else _amount(money)
+
+
+def _optional_pct(value: Decimal | None) -> str | None:
+    if value is None:
+        return None
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        return str(value.quantize(_CENTS, rounding=ROUND_HALF_EVEN))
+
+
 def _quantity(value: Decimal) -> str:
     return format(value.normalize(), "f")
 
 
 @router.post("/preview")
-def preview(file: Annotated[UploadFile, File()]) -> PreviewOut:
+def preview(
+    *,
+    file: Annotated[UploadFile, File()],
+    provider: Annotated[QuoteProvider, Depends(get_quote_provider)],
+    quotes: Annotated[bool, Query(description="Busca cotações (envia só os tickers)")] = False,
+) -> PreviewOut:
     # `def` (não async): o FastAPI roda no threadpool, então um arquivo pesado não
     # trava o event loop (nem o /health) enquanto é lido e calculado.
     content = file.file.read(MAX_UPLOAD_BYTES + 1)
@@ -119,21 +171,19 @@ def preview(file: Annotated[UploadFile, File()]) -> PreviewOut:
         ) from None
 
     positions = sorted(result.state.positions.values(), key=lambda p: p.ticker)
+    market_quotes = (
+        provider.get_quotes({p.ticker: p.total_cost.currency for p in positions})
+        if quotes and positions
+        else {}
+    )
+    valued = value_positions(positions, market_quotes)
     return PreviewOut(
         source=result.source,
         trades_read=result.trades_read,
+        quotes_requested=quotes,
         errors=[LineErrorOut(line=e.line, message=e.message) for e in result.errors],
-        summary=_summary(result.state),
-        positions=[
-            PositionOut(
-                ticker=p.ticker,
-                quantity=_quantity(p.quantity),
-                average_cost=_amount(p.average_cost),
-                total_cost=_amount(p.total_cost),
-                currency=p.total_cost.currency,
-            )
-            for p in positions
-        ],
+        summary=_summary(result.state, valued),
+        positions=[_position_out(item) for item in valued],
         realized=[
             SaleOut(
                 trade_date=s.trade_date,
@@ -146,6 +196,23 @@ def preview(file: Annotated[UploadFile, File()]) -> PreviewOut:
             )
             for s in result.state.realized
         ],
+    )
+
+
+def _position_out(item: ValuedPosition) -> PositionOut:
+    position, quote = item.position, item.quote
+    return PositionOut(
+        ticker=position.ticker,
+        quantity=_quantity(position.quantity),
+        average_cost=_amount(position.average_cost),
+        total_cost=_amount(position.total_cost),
+        currency=position.total_cost.currency,
+        market_price=None if quote is None else _amount(quote.price),
+        market_value=_optional_amount(item.market_value),
+        unrealized_profit=_optional_amount(item.unrealized_profit),
+        unrealized_pct=_optional_pct(item.unrealized_pct),
+        day_change_pct=None if quote is None else _optional_pct(quote.day_change_pct),
+        quote_as_of=None if quote is None else quote.as_of,
     )
 
 

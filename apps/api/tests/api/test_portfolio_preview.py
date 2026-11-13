@@ -44,6 +44,12 @@ def test_preview_returns_positions_and_realized_sales_as_decimal_strings() -> No
             "average_cost": "10.10",
             "total_cost": "606.00",
             "currency": "BRL",
+            "market_price": None,
+            "market_value": None,
+            "unrealized_profit": None,
+            "unrealized_pct": None,
+            "day_change_pct": None,
+            "quote_as_of": None,
         }
     ]
     assert body["realized"][0]["profit"] == "192.00"
@@ -157,9 +163,22 @@ def test_preview_summarizes_totals_per_currency() -> None:
 
     body = upload(make_client(), content).json()  # type: ignore[attr-defined]
 
+    no_quotes = {"market_value": None, "unrealized_profit": None}
     assert body["summary"] == [
-        {"currency": "BRL", "total_cost": "750.00", "realized_profit": "100.00"},
-        {"currency": "USD", "total_cost": "500.00", "realized_profit": "0.00"},
+        {
+            "currency": "BRL",
+            "total_cost": "750.00",
+            "realized_profit": "100.00",
+            **no_quotes,
+            "positions_without_quote": 2,
+        },
+        {
+            "currency": "USD",
+            "total_cost": "500.00",
+            "realized_profit": "0.00",
+            **no_quotes,
+            "positions_without_quote": 1,
+        },
     ]
 
 
@@ -181,3 +200,72 @@ def test_oversized_upload_is_rejected_by_the_middleware_before_parsing() -> None
 
     assert response.status_code == 413  # type: ignore[attr-defined]
     assert "limite" in response.json()["detail"]  # type: ignore[attr-defined]
+
+
+class FakeQuotes:
+    def __init__(self) -> None:
+        self.requested: dict[str, object] = {}
+
+    def get_quotes(self, tickers: dict[str, object]) -> dict[str, object]:
+        from datetime import UTC, datetime  # noqa: PLC0415
+        from decimal import Decimal  # noqa: PLC0415
+
+        from carteira.domain.market import Quote  # noqa: PLC0415
+        from carteira.domain.money import Currency, Money  # noqa: PLC0415
+
+        self.requested = dict(tickers)
+        return {
+            "ITSA4": Quote(
+                ticker="ITSA4",
+                price=Money(Decimal("12.00"), Currency.BRL),
+                day_change_pct=Decimal("0.5"),
+                as_of=datetime(2026, 11, 13, 18, tzinfo=UTC),
+            )
+        }
+
+
+def client_with_fake_quotes() -> tuple[TestClient, FakeQuotes]:
+    from carteira.api.routes.portfolio import get_quote_provider  # noqa: PLC0415
+
+    client = make_client()
+    fake = FakeQuotes()
+    client.app.dependency_overrides[get_quote_provider] = lambda: fake  # type: ignore[attr-defined]
+    return client, fake
+
+
+QUOTED_CSV = "\n".join(
+    [HEADER, "10/01/2026;ITSA4;compra;100;10,00;0", "11/01/2026;XPTO3;compra;10;5,00;0"]
+).encode()
+
+
+def test_without_opt_in_no_quote_is_requested() -> None:
+    client, fake = client_with_fake_quotes()
+
+    body = upload(client, QUOTED_CSV).json()  # type: ignore[attr-defined]
+
+    assert fake.requested == {}
+    assert body["quotes_requested"] is False
+    assert body["positions"][0]["market_value"] is None
+
+
+def test_with_opt_in_positions_get_market_values() -> None:
+    client, fake = client_with_fake_quotes()
+
+    response = client.post(
+        "/portfolio/preview?quotes=true", files={"file": ("c.csv", QUOTED_CSV, "text/csv")}
+    )
+
+    body = response.json()
+    assert set(fake.requested) == {"ITSA4", "XPTO3"}
+    assert body["quotes_requested"] is True
+    itsa4, xpto3 = body["positions"]
+    assert itsa4["market_price"] == "12.00"
+    assert itsa4["market_value"] == "1200.00"
+    assert itsa4["unrealized_profit"] == "200.00"
+    assert itsa4["unrealized_pct"] == "20.00"
+    assert itsa4["day_change_pct"] == "0.50"
+    assert itsa4["quote_as_of"] == "2026-11-13T18:00:00Z"
+    assert xpto3["market_value"] is None
+    assert body["summary"][0]["market_value"] == "1200.00"
+    assert body["summary"][0]["unrealized_profit"] == "200.00"
+    assert body["summary"][0]["positions_without_quote"] == 1

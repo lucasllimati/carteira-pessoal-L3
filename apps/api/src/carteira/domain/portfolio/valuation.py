@@ -1,0 +1,43 @@
+"""Valorização das posições a preço de mercado (resultado não realizado)."""
+
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+from decimal import Decimal, localcontext
+
+from carteira.domain.market import Quote
+from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Money
+from carteira.domain.portfolio.position import Position
+
+_HUNDRED = Decimal(100)
+
+
+@dataclass(frozen=True, slots=True)
+class ValuedPosition:
+    position: Position
+    quote: Quote | None
+    market_value: Money | None
+    unrealized_profit: Money | None
+    unrealized_pct: Decimal | None
+
+
+def value_positions(
+    positions: Iterable[Position], quotes: Mapping[str, Quote]
+) -> list[ValuedPosition]:
+    """Valor de mercado = quantidade x cotação; resultado = valor de mercado - custo.
+
+    Cotação ausente ou em moeda diferente da posição: posição fica sem dados de mercado.
+    Percentual só existe quando o custo é positivo.
+    """
+    valued: list[ValuedPosition] = []
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        for position in positions:
+            quote = quotes.get(position.ticker)
+            if quote is None or quote.price.currency != position.total_cost.currency:
+                valued.append(ValuedPosition(position, None, None, None, None))
+                continue
+            market_value = quote.price * position.quantity
+            profit = market_value - position.total_cost
+            cost = position.total_cost.amount
+            pct = profit.amount / cost * _HUNDRED if cost > 0 else None
+            valued.append(ValuedPosition(position, quote, market_value, profit, pct))
+    return valued

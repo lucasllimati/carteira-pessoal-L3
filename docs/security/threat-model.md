@@ -35,6 +35,7 @@ flowchart LR
 | Info disclosure | Documentação da API exposta em produção | `/docs`, `/redoc`, `/openapi.json` desligados em staging/prod |
 | Info disclosure | Subir em produção com segredo vazio/fraco | Fail-fast em `Settings` para staging/prod (chave de 32 bytes, segredo ≥ 32, senha do banco) |
 | Info disclosure | Dados enviados a terceiros | Pluggy/LLM desligados por padrão, opt-in por usuário, mínimo necessário |
+| Info disclosure | Composição da carteira revelada ao buscar cotações | Opt-in por envio (`?quotes=true`, caixa desmarcada por padrão); só o ticker sai, sem quantidade nem valor; host fixo, ticker validado na URL, timeout, resposta limitada (ADR 0003) |
 | Info disclosure | Segredo commitado | gitleaks (pre-commit + CI), `.env` ignorado, deny de leitura para o Claude |
 | Elevation | Prompt injection em documento de terceiro faz o agente rodar comando auto-aprovado com flags perigosas (`git log --output`, `git diff --no-index`, `uv sync --index-url`) | Allowlist sem prefixos abertos para git/uv (**pendente**, ver revisão 2026-11-12); hook com `uv run --no-sync`; deny de segredos; revisão humana de comandos |
 | DoS | Brute force e importações em massa | Rate limit e jobs em background (quando houver login e importação persistida) |

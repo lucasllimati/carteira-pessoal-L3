@@ -2,7 +2,7 @@
 
 | Arquivo | Para que serve |
 |---|---|
-| `portfolio.py` | `POST /portfolio/preview`: recebe um arquivo (multipart, campo `file`, até 2 MB) e devolve a carteira calculada: `summary` (custo e lucro realizado por moeda), `positions`, `realized` e `errors` por linha; valores como string decimal com 2 casas. `GET /portfolio/template.csv`: baixa o modelo CSV. |
+| `portfolio.py` | `POST /portfolio/preview[?quotes=true]`: recebe um arquivo (multipart, campo `file`, até 2 MB) e devolve a carteira calculada: `summary` por moeda (custo, lucro realizado e, com cotações, valor de mercado, resultado não realizado e quantos ativos ficaram sem cotação), `positions` (com cotação, variação do dia, valor de mercado e resultado quando `quotes=true`), `realized`, `errors` por linha e `quotes_requested`; valores como string decimal com 2 casas. O provedor vem da dependência `get_quote_provider` (Yahoo por padrão; substituível nos testes). `GET /portfolio/template.csv`: baixa o modelo CSV. |
 
 ## Respostas de erro (`detail` em pt-BR)
 

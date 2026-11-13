@@ -4,6 +4,8 @@
 |---|---|
 | `position.py` | `build_portfolio(lançamentos)` processa o ledger e devolve `PortfolioState` com as posições abertas (`Position`: quantidade, custo total e `average_cost`) e os resultados realizados (`SaleResult`: quantidade, valor líquido da venda `proceeds`, custo baixado `cost_basis` e `profit`). |
 
+| `valuation.py` | `value_positions(posições, cotações)` → `ValuedPosition` com valor de mercado (quantidade × cotação), resultado não realizado (valor de mercado − custo) e percentual (só com custo positivo). Sem cotação, ou cotação em outra moeda, a posição fica sem dados de mercado. |
+
 ## Regras do `build_portfolio`
 
 | Lançamento | Efeito |
