@@ -30,6 +30,18 @@ export function formatDate(isoDate: string): string {
   return dateFormatter.format(new Date(`${isoDate}T00:00:00Z`));
 }
 
+const percentFormatter = new Intl.NumberFormat("pt-BR", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+  signDisplay: "exceptZero",
+});
+
+/** "20" → "+20,00%"; recebe o percentual já multiplicado por 100 (vem da API). */
+export function formatPercent(value: string, hidden = false): string {
+  if (hidden) return HIDDEN;
+  return `${percentFormatter.format(Number(value))}%`;
+}
+
 export function isNegative(amount: string): boolean {
   return amount.trim().startsWith("-") && Number(amount) !== 0;
 }

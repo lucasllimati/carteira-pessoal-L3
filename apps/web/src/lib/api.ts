@@ -10,6 +10,12 @@ export type Position = {
   average_cost: string;
   total_cost: string;
   currency: CurrencyCode;
+  market_price: string | null;
+  market_value: string | null;
+  unrealized_profit: string | null;
+  unrealized_pct: string | null;
+  day_change_pct: string | null;
+  quote_as_of: string | null;
 };
 
 export type Sale = {
@@ -26,11 +32,15 @@ export type CurrencySummary = {
   currency: CurrencyCode;
   total_cost: string;
   realized_profit: string;
+  market_value: string | null;
+  unrealized_profit: string | null;
+  positions_without_quote: number;
 };
 
 export type PortfolioPreview = {
   source: "template_csv" | "b3_negociacao";
   trades_read: number;
+  quotes_requested: boolean;
   errors: { line: number; message: string }[];
   summary: CurrencySummary[];
   positions: Position[];
@@ -41,12 +51,16 @@ export const TEMPLATE_URL = "/api/portfolio/template.csv";
 
 export class ApiError extends Error {}
 
-export async function previewPortfolio(file: File): Promise<PortfolioPreview> {
+export async function previewPortfolio(
+  file: File,
+  options: { quotes: boolean } = { quotes: false },
+): Promise<PortfolioPreview> {
   const body = new FormData();
   body.append("file", file);
   let response: Response;
   try {
-    response = await fetch("/api/portfolio/preview", { method: "POST", body });
+    const query = options.quotes ? "?quotes=true" : "";
+    response = await fetch(`/api/portfolio/preview${query}`, { method: "POST", body });
   } catch {
     throw new ApiError("Não foi possível falar com a API. Ela está rodando na porta 8000?");
   }
