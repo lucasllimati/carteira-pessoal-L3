@@ -54,6 +54,7 @@ def test_preview_returns_positions_and_realized_sales_as_decimal_strings() -> No
             "unrealized_pct": None,
             "day_change_pct": None,
             "quote_as_of": None,
+            "weight_pct": "100.00",
         }
     ]
     assert body["realized"][0]["profit"] == "192.00"
@@ -175,6 +176,7 @@ def test_preview_summarizes_totals_per_currency() -> None:
             "realized_profit": "100.00",
             **no_quotes,
             "positions_without_quote": 2,
+            "current_value": "750.00",
         },
         {
             "currency": "USD",
@@ -182,6 +184,7 @@ def test_preview_summarizes_totals_per_currency() -> None:
             "realized_profit": "0.00",
             **no_quotes,
             "positions_without_quote": 1,
+            "current_value": "500.00",
         },
     ]
 
@@ -312,3 +315,26 @@ def test_errors_while_building_the_response_become_422(monkeypatch: pytest.Monke
     response = upload(make_client(), "\n".join([HEADER, "10/01/2026;ITSA4;compra;1;10;0"]).encode())
 
     assert response.status_code == 422  # type: ignore[attr-defined]
+
+
+def test_allocation_weights_and_current_value_use_market_value_when_available() -> None:
+    client, _ = client_with_fake_quotes()
+
+    body = client.post(
+        "/portfolio/preview?quotes=true",
+        files={"file": ("c.csv", QUOTED_CSV, "text/csv")},
+        headers={"x-carteira-client": "web"},
+    ).json()
+
+    # ITSA4 cotado: 1200,00; XPTO3 sem cotação: custo 50,00 → total estimado 1250,00
+    assert body["summary"][0]["current_value"] == "1250.00"
+    itsa4, xpto3 = body["positions"]
+    assert itsa4["weight_pct"] == "96.00"
+    assert xpto3["weight_pct"] == "4.00"
+
+
+def test_without_quotes_weights_use_cost() -> None:
+    body = upload(make_client(), QUOTED_CSV).json()  # type: ignore[attr-defined]
+
+    assert body["summary"][0]["current_value"] == "1050.00"
+    assert [p["weight_pct"] for p in body["positions"]] == ["95.24", "4.76"]

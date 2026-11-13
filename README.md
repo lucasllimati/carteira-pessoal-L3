@@ -46,11 +46,12 @@ uv run pre-commit run --all-files && uv run pytest && pnpm test && pnpm build
 
 ## Testar agora
 
-Com a API e a web rodando (comandos acima), abra **http://localhost:3000/carteira**:
+Com a API e a web rodando (comandos acima), abra **http://localhost:3000** e vá em **Importar** (menu lateral no computador, barra inferior no celular):
 
 1. Clique em **Baixe o modelo CSV**, preencha suas compras e vendas (uma por linha) ou use o Excel de Negociação da Área do Investidor B3 (Extratos → Negociação).
 2. Arraste o arquivo para a área de envio.
-3. Veja o resumo por moeda, as posições com preço médio e as vendas com lucro/prejuízo. O botão **Ocultar valores** esconde os números.
+3. Marque **Buscar cotações atuais** se quiser valor de mercado e rentabilidade (só os códigos dos ativos são enviados ao Yahoo Finance).
+4. Veja a **Visão geral** (patrimônio, alocação, variações do dia) e **Posições** (tabela completa e vendas). O botão do olho esconde os números.
 
 Nada é gravado: cada envio recalcula a carteira. Detalhes dos formatos em `apps/api/src/carteira/adapters/connectors/`.
 

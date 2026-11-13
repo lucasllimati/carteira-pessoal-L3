@@ -37,7 +37,11 @@ from carteira.domain.errors import DomainError
 from carteira.domain.market import Quote, QuoteProvider
 from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency, Money
 from carteira.domain.portfolio.position import PortfolioState
-from carteira.domain.portfolio.valuation import ValuedPosition, value_positions
+from carteira.domain.portfolio.valuation import (
+    ValuedPosition,
+    allocation_weights,
+    value_positions,
+)
 
 MAX_UPLOAD_BYTES = 2 * 1024 * 1024
 _CENTS = Decimal("0.01")
@@ -67,6 +71,7 @@ class PositionOut(BaseModel):
     unrealized_pct: str | None = None
     day_change_pct: str | None = None
     quote_as_of: datetime | None = None
+    weight_pct: str
 
 
 class SaleOut(BaseModel):
@@ -91,6 +96,7 @@ class CurrencySummaryOut(BaseModel):
     market_value: str | None = None
     unrealized_profit: str | None = None
     positions_without_quote: int = 0
+    current_value: str
 
 
 class PreviewOut(BaseModel):
@@ -130,11 +136,13 @@ def _summary(state: PortfolioState, valued: list[ValuedPosition]) -> list[Curren
     costs: dict[Currency, Money] = {}
     profits: dict[Currency, Money] = {}
     market: dict[Currency, Money] = {}
+    current: dict[Currency, Money] = {}
     unrealized: dict[Currency, Money] = {}
     missing: dict[Currency, int] = {}
     for item in valued:
         currency = item.position.total_cost.currency
         costs[currency] = costs.get(currency, Money.zero(currency)) + item.position.total_cost
+        current[currency] = current.get(currency, Money.zero(currency)) + item.current_value
         if item.market_value is None or item.unrealized_profit is None:
             missing[currency] = missing.get(currency, 0) + 1
             continue
@@ -153,6 +161,7 @@ def _summary(state: PortfolioState, valued: list[ValuedPosition]) -> list[Curren
             market_value=_optional_amount(market.get(currency)),
             unrealized_profit=_optional_amount(unrealized.get(currency)),
             positions_without_quote=missing.get(currency, 0),
+            current_value=_amount(current.get(currency, Money.zero(currency))),
         )
         for currency in sorted(costs.keys() | profits.keys())
     ]
@@ -220,13 +229,14 @@ def _build_response(
 ) -> PreviewOut:
     positions = sorted(result.state.positions.values(), key=lambda p: p.ticker)
     valued = value_positions(positions, market_quotes)
+    weights = allocation_weights(valued)
     return PreviewOut(
         source=result.source,
         trades_read=result.trades_read,
         quotes_requested=quotes,
         errors=[LineErrorOut(line=e.line, message=e.message) for e in result.errors],
         summary=_summary(result.state, valued),
-        positions=[_position_out(item) for item in valued],
+        positions=[_position_out(item, weights[item.position.ticker]) for item in valued],
         realized=[
             SaleOut(
                 trade_date=s.trade_date,
@@ -242,7 +252,7 @@ def _build_response(
     )
 
 
-def _position_out(item: ValuedPosition) -> PositionOut:
+def _position_out(item: ValuedPosition, weight: Decimal) -> PositionOut:
     position, quote = item.position, item.quote
     return PositionOut(
         ticker=position.ticker,
@@ -256,6 +266,7 @@ def _position_out(item: ValuedPosition) -> PositionOut:
         unrealized_pct=_optional_pct(item.unrealized_pct),
         day_change_pct=None if quote is None else _optional_pct(quote.day_change_pct),
         quote_as_of=None if quote is None else quote.as_of,
+        weight_pct=_optional_pct(weight) or "0.00",
     )
 
 

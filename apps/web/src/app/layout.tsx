@@ -1,26 +1,30 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { IBM_Plex_Sans } from "next/font/google";
+
+import { AppShell } from "@/components/app-shell";
+import { PortfolioProvider } from "@/components/portfolio-provider";
+
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const plex = IBM_Plex_Sans({
+  variable: "--font-plex",
   subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
 });
 
 export const metadata: Metadata = {
-  title: "Carteira Pessoal",
-  description: "Investimentos, finanças pessoais e IR",
+  title: { default: "Carteira Pessoal", template: "%s · Carteira Pessoal" },
+  description: "Investimentos, proventos, imposto de renda e finanças num só lugar",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="pt-BR" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
-      <body className="flex min-h-full flex-col">{children}</body>
+    <html lang="pt-BR" className={`${plex.variable} h-full antialiased`}>
+      <body className="min-h-full font-sans">
+        <PortfolioProvider>
+          <AppShell>{children}</AppShell>
+        </PortfolioProvider>
+      </body>
     </html>
   );
 }

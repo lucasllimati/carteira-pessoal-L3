@@ -16,6 +16,8 @@ export type Position = {
   unrealized_pct: string | null;
   day_change_pct: string | null;
   quote_as_of: string | null;
+  /** % do ativo no valor atual estimado da sua moeda. */
+  weight_pct: string;
 };
 
 export type Sale = {
@@ -35,6 +37,8 @@ export type CurrencySummary = {
   market_value: string | null;
   unrealized_profit: string | null;
   positions_without_quote: number;
+  /** Valor de mercado quando há cotação, senão o custo. */
+  current_value: string;
 };
 
 export type PortfolioPreview = {

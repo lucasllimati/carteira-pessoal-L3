@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from decimal import Decimal, localcontext
 
 from carteira.domain.market import Quote
-from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Money
+from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency, Money
 from carteira.domain.portfolio.position import Position
 
 _HUNDRED = Decimal(100)
@@ -18,6 +18,11 @@ class ValuedPosition:
     market_value: Money | None
     unrealized_profit: Money | None
     unrealized_pct: Decimal | None
+
+    @property
+    def current_value(self) -> Money:
+        """Valor atual estimado: valor de mercado quando há cotação, senão o custo."""
+        return self.market_value if self.market_value is not None else self.position.total_cost
 
 
 def value_positions(
@@ -41,3 +46,24 @@ def value_positions(
             pct = profit.amount / cost * _HUNDRED if cost > 0 else None
             valued.append(ValuedPosition(position, quote, market_value, profit, pct))
     return valued
+
+
+def allocation_weights(valued: Iterable[ValuedPosition]) -> dict[str, Decimal]:
+    """Peso (%) de cada ativo no valor atual estimado da sua moeda.
+
+    Moedas não se misturam (sem câmbio aqui): BRL e USD somam 100% cada uma.
+    """
+    items = list(valued)
+    totals: dict[Currency, Decimal] = {}
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        for item in items:
+            value = item.current_value
+            totals[value.currency] = totals.get(value.currency, Decimal(0)) + value.amount
+        return {
+            item.position.ticker: (
+                item.current_value.amount / totals[item.current_value.currency] * _HUNDRED
+                if totals[item.current_value.currency] > 0
+                else Decimal(0)
+            )
+            for item in items
+        }
