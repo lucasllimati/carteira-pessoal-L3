@@ -4,10 +4,18 @@
 |---|---|---|
 | Ativo | `Asset` | Instrumento negociável (ticker, título, fundo) |
 | Classe de ativo | `AssetClass` | `stock_br`, `fii`, `fiagro`, `etf_br`, `etf_fixed_income`, `bdr`, `stock_us`, `reit`, `etf_foreign`, `treasury`, `fixed_income`, `fund` |
-| Lançamento | `Transaction` | Compra, venda, subscrição, transferência de custódia |
+| Lançamento | `LedgerEntry` | Qualquer registro do ledger: negociação (`Trade`) ou evento corporativo (`Split`, futuros: bonificação, amortização, subscrição) |
+| Negociação (compra/venda) | `Trade` / `TradeSide` (`buy`, `sell`) | Operação executada com data, ticker, quantidade, preço unitário e custos |
+| Valor bruto | `gross_value` | Preço unitário × quantidade, sem custos |
+| Custos da operação | `fees` | Corretagem + emolumentos + taxa de liquidação (somados ao custo na compra, abatidos na venda) |
+| Desdobramento / grupamento | `Split` (`ratio`) | Multiplica a quantidade pelo fator (1:2 → 2; 10:1 → 0,1) mantendo o custo total |
+| Data-ex | `ex_date` | Primeiro dia em que o ativo negocia já sem o direito/na nova quantidade |
 | Ledger | `ledger` | Conjunto de lançamentos canônicos; fonte da verdade |
 | Posição | `Position` | Quantidade e custo de um ativo numa data (derivado) |
 | Preço médio (PM) | `average_cost` | Custo médio por unidade, com custos de aquisição |
+| Carteira calculada | `PortfolioState` | Posições abertas + resultados realizados, derivados do ledger por `build_portfolio` |
+| Resultado realizado | `SaleResult` (`profit`) | Lucro/prejuízo de uma venda = valor líquido (`proceeds`) − custo baixado (`cost_basis`) |
+| Dinheiro / moeda | `Money` / `Currency` | Valor `Decimal` sempre acompanhado da moeda (BRL, USD) |
 | Provento | `IncomeEvent` | Dividendo, JCP, rendimento, amortização |
 | Data-com | `record_date` | Último dia com direito ao provento |
 | Data de pagamento | `payment_date` | Dia do crédito |

@@ -6,6 +6,8 @@
 | `test_config.py` | Em staging/prod, `Settings` rejeita chave mestra ausente/curta/não-base64, segredo de sessão curto e senha de banco vazia; em `local` aceita segredos vazios |
 | `test_logging.py` | `redact()` mascara CPF, CNPJ e números de cartão e preserva valores comuns; o traceback de exceções e os loggers do uvicorn saem redigidos |
 
+| `domain` | Testes do domínio (espelham `src/carteira/domain`): `test_money.py` (aritmética e validações de `Money`), `test_ledger.py` (validações de `Trade`/`Split`), `test_position.py` (cenários de compra, venda, desdobramento, ordem e erros) e `test_position_properties.py` (invariantes com hypothesis) |
+
 ## Organização
 
 - Subpastas **espelham** `src/carteira/` (`tests/domain/...`, `tests/api/...`) e não precisam de README próprio; o comportamento está documentado no README da pasta de código correspondente.
