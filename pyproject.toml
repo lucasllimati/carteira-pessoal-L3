@@ -45,7 +45,8 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"apps/api/tests/**" = ["S101", "ANN", "PLR2004", "FBT"]
+# Testes usam só credenciais sintéticas (regra do projeto), daí S105/S106.
+"apps/api/tests/**" = ["S101", "S105", "S106", "ANN", "PLR2004", "FBT"]
 # Ferramentas do repositório: subprocess com argumentos fixos (sem entrada externa).
 ".claude/hooks/**" = ["T20", "S603", "S607"]
 "scripts/**" = ["T20", "S603", "S607"]

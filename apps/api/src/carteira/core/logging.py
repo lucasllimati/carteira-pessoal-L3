@@ -1,14 +1,19 @@
-"""Logging estruturado com mascaramento de PII (CPF, CNPJ, números longos)."""
+"""Logging com redação de PII (CPF, CNPJ, números longos de conta/cartão)."""
 
 import logging
 import re
-from typing import override
+import sys
+from typing import TextIO, override
 
 _PII_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b"), "***CPF***"),
     (re.compile(r"\b\d{2}\.?\d{3}\.?\d{3}/?\d{4}-?\d{2}\b"), "***CNPJ***"),
     (re.compile(r"\b\d{12,19}\b"), "***NUM***"),
 )
+
+# O uvicorn instala handlers próprios e não propaga para a raiz.
+UVICORN_LOGGERS = ("uvicorn", "uvicorn.error", "uvicorn.access")
+LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s %(message)s"
 
 
 def redact(text: str) -> str:
@@ -18,20 +23,27 @@ def redact(text: str) -> str:
     return text
 
 
-class PiiRedactingFilter(logging.Filter):
+class RedactingFormatter(logging.Formatter):
+    """Formata o registro inteiro e só então redige.
+
+    Cobre a mensagem, os argumentos, o traceback de exceções e o stack info,
+    que um filtro sobre `record.msg` deixaria passar.
+    """
+
     @override
-    def filter(self, record: logging.LogRecord) -> bool:
-        record.msg = redact(record.getMessage())
-        record.args = None
-        return True
+    def format(self, record: logging.LogRecord) -> str:
+        return redact(super().format(record))
 
 
-def configure_logging(level: str = "INFO") -> None:
-    handler = logging.StreamHandler()
-    handler.addFilter(PiiRedactingFilter())
-    handler.setFormatter(
-        logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s"),
-    )
+def configure_logging(level: str = "INFO", stream: TextIO | None = None) -> None:
+    handler = logging.StreamHandler(stream if stream is not None else sys.stderr)
+    handler.setFormatter(RedactingFormatter(LOG_FORMAT))
+
     root = logging.getLogger()
     root.handlers = [handler]
     root.setLevel(level)
+
+    for name in UVICORN_LOGGERS:
+        uvicorn_logger = logging.getLogger(name)
+        uvicorn_logger.handlers = [handler]
+        uvicorn_logger.propagate = False

@@ -2,8 +2,9 @@
 
 | Arquivo | O que verifica |
 |---|---|
-| `test_health.py` | `GET /health` responde 200 com `status: ok` |
-| `test_logging.py` | `redact()` mascara CPF (com/sem pontuação), CNPJ e números de cartão, e preserva valores comuns |
+| `test_health.py` | `GET /health` responde 200 com `status: ok`; `/docs`, `/redoc` e `/openapi.json` respondem em `local` e dão 404 em staging/prod |
+| `test_config.py` | Em staging/prod, `Settings` rejeita chave mestra ausente/curta/não-base64, segredo de sessão curto e senha de banco vazia; em `local` aceita segredos vazios |
+| `test_logging.py` | `redact()` mascara CPF, CNPJ e números de cartão e preserva valores comuns; o traceback de exceções e os loggers do uvicorn saem redigidos |
 
 ## Organização
 

@@ -3,10 +3,25 @@
 | Arquivo | Para que serve |
 |---|---|
 | `config.py` | `Settings` (pydantic-settings) lê as variáveis do ambiente/`.env`: ambiente (`AppEnv`), log, fuso, PostgreSQL, chave mestra e segredo de sessão (como `SecretStr`, nunca impressos). `get_settings()` devolve uma instância única em cache. |
-| `logging.py` | Logging da aplicação com **redação de PII**: `redact()` troca CPF, CNPJ e números longos (conta/cartão) por marcadores; `PiiRedactingFilter` aplica isso a toda mensagem; `configure_logging()` instala o handler na raiz. |
+| `logging.py` | Logging com **redação de PII**: `redact()` troca CPF, CNPJ e números de 12 a 19 dígitos (conta/cartão) por marcadores; `RedactingFormatter` aplica a redação ao registro **já formatado** (mensagem, argumentos, traceback e stack); `configure_logging()` instala o handler na raiz e nos loggers do uvicorn. |
 
-## Regras
+## config.py em detalhe
 
-- Segredos só via ambiente; nunca default real no código.
-- A redação de PII é **rede de segurança**: o código não deve logar PII de propósito (ver `.claude/rules/python.md`).
-- Próximos módulos: `crypto.py` (AES-256-GCM com envelope por usuário), `security.py` (Argon2id, TOTP, sessão).
+- `AppEnv`: `local`, `test`, `staging`, `prod`. `PROTECTED_ENVS` = staging e prod (ambientes com dados reais).
+- `Settings.is_protected_env`: usado para esconder `/docs` e para exigir segredos fortes.
+- **Fail-fast:** em staging/prod a aplicação não sobe (erro de validação na inicialização) se:
+  - `APP_MASTER_KEY` não for base64 de exatamente 32 bytes (chave AES-256);
+  - `APP_SESSION_SECRET` tiver menos de 32 caracteres;
+  - `POSTGRES_PASSWORD` estiver vazio.
+- Em `local`/`test` os segredos podem ficar vazios para facilitar o desenvolvimento.
+
+## logging.py em detalhe
+
+- A redação acontece no `format()` do formatter, então cobre também tracebacks de exceções (um filtro sobre `record.msg` deixaria passar).
+- Os loggers `uvicorn`, `uvicorn.error` e `uvicorn.access` têm handlers próprios e não propagam; `configure_logging()` os aponta para o mesmo handler com redação.
+- Limitação conhecida: números de conta com menos de 12 dígitos não são mascarados (mascarar todo número curto apagaria valores e datas). A defesa principal continua sendo **não logar PII** (`.claude/rules/python.md`).
+- `configure_logging(level, stream)` aceita um stream para testes.
+
+## Próximos módulos
+
+`crypto.py` (AES-256-GCM com envelope por usuário) e `security.py` (Argon2id, TOTP, sessão).

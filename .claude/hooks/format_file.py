@@ -41,10 +41,10 @@ def main() -> None:
 
     suffix = path.suffix.lower()
     if suffix == ".py":
-        _run(["uv", "run", "--frozen", "ruff", "format", str(path)], ROOT)
-        _run(["uv", "run", "--frozen", "ruff", "check", "--fix", "--quiet", str(path)], ROOT)
+        _run(["uv", "run", "--no-sync", "ruff", "format", str(path)], ROOT)
+        _run(["uv", "run", "--no-sync", "ruff", "check", "--fix", "--quiet", str(path)], ROOT)
     elif suffix == ".sql":
-        _run(["uv", "run", "--frozen", "sqlfluff", "fix", "--quiet", str(path)], ROOT)
+        _run(["uv", "run", "--no-sync", "sqlfluff", "fix", "--quiet", str(path)], ROOT)
     elif WEB in path.parents and suffix in PRETTIER_EXT and PRETTIER_BIN.is_file():
         _run(["node", str(PRETTIER_BIN), "--write", str(path)], WEB)
 

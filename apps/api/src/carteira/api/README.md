@@ -2,13 +2,14 @@
 
 | Arquivo | Para que serve |
 |---|---|
-| `main.py` | `create_app()` monta a aplicação: lê a configuração, configura o logging com redação de PII e registra as rotas. Expõe `app` para o uvicorn (`carteira.api.main:app`). |
+| `main.py` | `create_app(settings=None)` monta a aplicação: usa as `Settings` recebidas (testes) ou `get_settings()`, configura o logging com redação de PII, liga a documentação interativa só fora de staging/prod e registra as rotas. Expõe `app` para o uvicorn (`carteira.api.main:app`); em staging/prod com segredos fracos, a importação falha (fail-fast). |
 
 ## Rotas atuais
 
-| Método | Caminho | Auth | Resposta |
-|---|---|---|---|
-| GET | `/health` | Não | `{"status": "ok", "version": "<versão>"}`, usado por healthcheck e pelo DAST |
+| Método | Caminho | Auth | Ambientes | Resposta |
+|---|---|---|---|---|
+| GET | `/health` | Não | todos | `{"status": "ok", "version": "<versão>"}`, usado por healthcheck e DAST |
+| GET | `/docs`, `/redoc`, `/openapi.json` | Não | só `local` e `test` | Documentação interativa e esquema OpenAPI (404 em staging/prod) |
 
 ## Como crescer (skill `new-endpoint`)
 

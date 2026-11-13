@@ -7,7 +7,7 @@ Pacote Python `carteira-api` (import `carteira`), membro do workspace uv da raiz
 | `src` | Código-fonte em *src layout*: `src/carteira/` (ver [src/carteira/README.md](src/carteira/README.md)). |
 | `tests` | Testes pytest espelhando `src/` (ver [tests/README.md](tests/README.md)). |
 | `pyproject.toml` | Metadados do pacote e dependências de runtime (build com hatchling). Ferramentas e dependências de dev ficam no `pyproject.toml` da raiz. |
-| `Dockerfile` | Imagem de produção em dois estágios: **build** instala dependências com uv a partir do `uv.lock` (sem dev); **runtime** aplica atualizações de segurança do Debian, roda como usuário sem root (uid 10001) e sobe o uvicorn na porta 8000. |
+| `Dockerfile` | Imagem de produção em dois estágios, com `python:3.12-slim` e `uv` fixados por versão + digest: **build** instala dependências com uv a partir do `uv.lock` (sem dev) e com `UV_PYTHON_DOWNLOADS=never`, para falhar se o Python da imagem não bater com o `requires-python` (em vez de baixar outro interpretador que não iria para a imagem final); **runtime** aplica atualizações de segurança do Debian, roda como usuário sem root (uid 10001) e sobe o uvicorn na porta 8000. |
 
 ## Dependências de runtime e por quê
 
