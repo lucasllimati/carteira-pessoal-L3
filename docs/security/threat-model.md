@@ -25,6 +25,7 @@ flowchart LR
 | Spoofing | Roubo de sessão/credencial | Argon2id, TOTP, cookie HttpOnly/Secure/SameSite, rate limit, Cloudflare Access |
 | Tampering | Alterar lançamentos de outro usuário | `user_id` só da sessão, filtro no repositório, teste de isolamento por endpoint |
 | Tampering | Arquivo malicioso no upload (XXE, zip bomb, PDF) | Limite de tamanho, magic bytes, `defusedxml`, parse fora do request |
+| Tampering | Upload da prévia da carteira (`POST /portfolio/preview`) sem login | Rota registrada só em `local`/`test` (404 em staging/prod, testado); limite de 2 MB; tipo pelo conteúdo (`PK` do .xlsx) e extensão; openpyxl somente leitura com `defusedxml`; arquivo só em memória, nunca gravado nem logado |
 | Repudiation | Familiar nega alteração | Auditoria de mutações (quem, quando, o quê) |
 | Info disclosure | Vazamento de PII por log/erro/backup | Redação de PII no formatter (inclui tracebacks e uvicorn), erros genéricos, AES-GCM, backups com `age` |
 | Info disclosure | Documentação da API exposta em produção | `/docs`, `/redoc`, `/openapi.json` desligados em staging/prod |
