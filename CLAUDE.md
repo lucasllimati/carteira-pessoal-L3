@@ -75,7 +75,7 @@ Cada pasta tem README com o papel de cada arquivo: leia o da pasta antes de mexe
 
 - Regras por tipo de arquivo: `.claude/rules/` (carregadas automaticamente pelo caminho).
 - Fluxos ponta a ponta: `docs/fluxos.md`. Configuração do Claude: `.claude/README.md`.
-- Decisões: `docs/adr/` (0001 estrutura, 0002 conectores por corretora). Roadmap e fases: `docs/roadmap.md`.
+- Decisões: `docs/adr/` (0001 estrutura, 0002 conectores por corretora, 0003 cotações). Roadmap e fases: `docs/roadmap.md`.
 - Fiscal: `docs/fiscal/` + skill `tax-rules`. Segurança: `docs/security/threat-model.md`.
 - Glossário PT-BR ↔ código: `docs/domain/glossario.md`.
 

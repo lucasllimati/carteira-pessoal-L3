@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatDate, formatMoney, formatQuantity, isNegative } from "./format";
+import { formatDate, formatMoney, formatPercent, formatQuantity, isNegative } from "./format";
 
 const plain = (text: string) => text.replace(/\s/g, " ");
 
@@ -41,5 +41,17 @@ describe("isNegative", () => {
     expect(isNegative("0.00")).toBe(false);
     expect(isNegative("-0.00")).toBe(false);
     expect(isNegative("5")).toBe(false);
+  });
+});
+
+describe("formatPercent", () => {
+  it("mostra sinal e duas casas", () => {
+    expect(formatPercent("20")).toBe("+20,00%");
+    expect(formatPercent("-3.5")).toBe("-3,50%");
+    expect(formatPercent("0")).toBe("0,00%");
+  });
+
+  it("oculta no modo privacidade", () => {
+    expect(formatPercent("20", true)).toBe("•••••");
   });
 });

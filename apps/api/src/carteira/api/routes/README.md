@@ -2,7 +2,7 @@
 
 | Arquivo | Para que serve |
 |---|---|
-| `portfolio.py` | `POST /portfolio/preview`: recebe um arquivo (multipart, campo `file`, até 2 MB) e devolve a carteira calculada: `summary` (custo e lucro realizado por moeda), `positions`, `realized` e `errors` por linha; valores como string decimal com 2 casas. `GET /portfolio/template.csv`: baixa o modelo CSV. |
+| `portfolio.py` | `POST /portfolio/preview[?quotes=true]`: recebe um arquivo (multipart, campo `file`, até 2 MB) e devolve a carteira calculada: `summary` por moeda (custo, lucro realizado e, com cotações, valor de mercado, resultado não realizado e quantos ativos ficaram sem cotação), `positions` (com cotação, variação do dia, valor de mercado e resultado quando `quotes=true`), `realized`, `errors` por linha e `quotes_requested`; valores como string decimal com 2 casas. O provedor vem da dependência `get_quote_provider` (Yahoo por padrão; substituível nos testes). `GET /portfolio/template.csv`: baixa o modelo CSV. |
 
 ## Respostas de erro (`detail` em pt-BR)
 
@@ -13,6 +13,9 @@
 | 422 | Regra de domínio (venda maior que a posição, day trade, moedas misturadas) ou valores fora do intervalo aceito |
 
 ## Segurança
+
+- **Anti-CSRF (até existir login):** `POST /portfolio/preview` exige o header `X-Carteira-Client: web` (força preflight, que a API não aceita de outras origens) e recusa `Sec-Fetch-Site: cross-site` (403). A web envia o header pelo `lib/api.ts`.
+- Erro de cálculo ao montar a resposta (ex.: valor absurdo) → 422, nunca 500.
 
 - O handler é síncrono (`def`): o FastAPI o executa no threadpool, sem travar o event loop durante a leitura.
 - O tamanho é barrado antes do parse pelo `BodySizeLimitMiddleware` (`api/middleware.py`).

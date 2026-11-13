@@ -35,6 +35,10 @@ flowchart LR
 | Info disclosure | Documentação da API exposta em produção | `/docs`, `/redoc`, `/openapi.json` desligados em staging/prod |
 | Info disclosure | Subir em produção com segredo vazio/fraco | Fail-fast em `Settings` para staging/prod (chave de 32 bytes, segredo ≥ 32, senha do banco) |
 | Info disclosure | Dados enviados a terceiros | Pluggy/LLM desligados por padrão, opt-in por usuário, mínimo necessário |
+| Info disclosure | Composição da carteira revelada ao buscar cotações | Opt-in por envio (`?quotes=true`, caixa desmarcada por padrão); só o ticker sai, sem quantidade nem valor; cookies do provedor descartados (sem correlação entre consultas), `trust_env=False`, User-Agent genérico (ADR 0003) |
+| DoS / abuso | Upload com milhares de tickers dispara chamadas ao Yahoo (bloqueio do IP, request preso) | Máximo de 100 tickers por envio, prazo total de 8 s, cache de falhas, executor compartilhado de 6 threads |
+| Tampering | Resposta hostil ou absurda do provedor (NaN, Infinity, preço negativo/gigante, gzip bomb) | JSON com `parse_float=Decimal` e constantes recusadas; preço em (0, 10^9), horário plausível; leitura em stream limitada a 1 MB; falha vira "sem cotação"; rota converte erro de cálculo em 422 |
+| Elevation | Site de terceiros dispara a prévia/cotações no localhost (CSRF) | Header `X-Carteira-Client` obrigatório (preflight) e recusa de `Sec-Fetch-Site: cross-site` |
 | Info disclosure | Segredo commitado | gitleaks (pre-commit + CI), `.env` ignorado, deny de leitura para o Claude |
 | Elevation | Prompt injection em documento de terceiro faz o agente rodar comando auto-aprovado com flags perigosas (`git log --output`, `git diff --no-index`, `uv sync --index-url`) | Allowlist sem prefixos abertos para git/uv (**pendente**, ver revisão 2026-11-12); hook com `uv run --no-sync`; deny de segredos; revisão humana de comandos |
 | DoS | Brute force e importações em massa | Rate limit e jobs em background (quando houver login e importação persistida) |
@@ -54,5 +58,6 @@ flowchart LR
 
 | Data | Escopo | Resultado |
 |---|---|---|
+| 2026-11-13 | `security-auditor` nas cotações (Yahoo, opt-in) | 0 crítico/alto; 4 médios corrigidos (limite de tickers, prazo total, validação da resposta do terceiro, CSRF) e 5 baixos corrigidos (cookies, User-Agent, leitura em stream, cache LRU, Decimal sem passar por float). |
 | 2026-11-13 | `security-auditor` na prévia da carteira (upload CSV/Excel) | 0 crítico/alto; 4 médios corrigidos (limite de corpo antes do parse, zip bomb, parse fora do event loop, exceções que viravam 500 e logavam trecho do arquivo) e 4 baixos corrigidos (ticker validado, rewrite em allowlist + bind em 127.0.0.1, teste do defusedxml, headers de segurança). Pendente: `APP_ENV` explícito no deploy. |
 | 2026-11-12 | `/security-review` do projeto inteiro (fundação) + CI de segurança | 1 achado **médio**: allowlist do `.claude/settings.json` com prefixos `git diff/log/show` e `uv sync` permite escrita/leitura arbitrária e build remoto sem confirmação → **pendente de aplicação pelo dono** (o agente não altera as próprias permissões). Corrigidos: CVEs HIGH do zlib na imagem, pins de actions por SHA de commit, imagem do semgrep por digest, hook com `--no-sync`, `.dockerignore` em todos os níveis, fail-fast de segredos, `/docs` só em local, redação de tracebacks e logs do uvicorn. |
