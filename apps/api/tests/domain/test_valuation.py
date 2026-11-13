@@ -70,3 +70,21 @@ def test_zero_cost_position_has_no_percentage() -> None:
 
     assert valued.unrealized_profit == brl("50.00")
     assert valued.unrealized_pct is None
+
+
+def test_allocation_is_per_currency_and_uses_market_value_when_quoted() -> None:
+    from carteira.domain.portfolio.valuation import allocation_weights  # noqa: PLC0415
+
+    valued = value_positions(
+        [
+            Position("ITSA4", Decimal("100"), brl("1000.00")),
+            Position("XPTO3", Decimal("10"), brl("50.00")),
+            Position("VOO", Decimal("1"), Money(Decimal("500"), Currency.USD)),
+        ],
+        {"ITSA4": quote("ITSA4", brl("12.00"))},
+    )
+
+    weights = allocation_weights(valued)
+
+    assert valued[1].current_value == brl("50.00")
+    assert weights == {"ITSA4": Decimal("96"), "XPTO3": Decimal("4"), "VOO": Decimal("100")}
