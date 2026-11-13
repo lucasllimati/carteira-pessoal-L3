@@ -7,7 +7,8 @@ Estrutura, qualidade, segurança de pipeline, configuração do Claude Code (ADR
 - ✅ Núcleo do domínio: `Money`, lançamentos (`Trade`, `Split`), posição e preço médio com resultado realizado (puro, sem persistência).
 - Auth (Argon2id + TOTP), usuários isolados, criptografia de PII.
 - Cadastro de ativos (classe de ativo) e persistência do ledger (PostgreSQL + Alembic).
-- Importação: Excel B3, template próprio (BR/exterior), OFX.
+- ✅ Prévia da carteira sem login e sem banco: upload do modelo CSV ou do Excel de Negociação da B3 → tela `/carteira` com posições, preço médio, vendas e resumo por moeda (só no ambiente local).
+- Importação persistida e idempotente: Excel B3, template próprio (BR/exterior), OFX.
 - Posições e preço médio por classe; cotações (brapi, Yahoo, Tesouro), PTAX, CDI/IPCA.
 - Proventos automáticos (recebidos e a receber).
 - Patrimônio e rentabilidade vs CDI/IBOV.
