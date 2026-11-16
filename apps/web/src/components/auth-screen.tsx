@@ -39,7 +39,10 @@ export function AuthScreen() {
   const signup = mode === "signup";
   return (
     <main className="bg-bg grid min-h-screen lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-      <aside className="bg-panel text-on-panel relative hidden overflow-hidden p-12 lg:flex lg:flex-col lg:justify-between">
+      <aside
+        aria-label="Sobre a Carteira"
+        className="bg-panel text-on-panel relative hidden overflow-hidden p-12 lg:flex lg:flex-col lg:justify-between"
+      >
         {/* O ipê da marca, grande e cortado pela borda: o único enfeite da tela. */}
         <span
           aria-hidden="true"

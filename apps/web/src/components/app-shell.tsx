@@ -110,7 +110,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         Pular para o conteúdo
       </a>
 
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col px-4 py-6 lg:flex">
+      <aside
+        aria-label="Menu lateral"
+        className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col px-4 py-6 lg:flex"
+      >
         <Link href="/" className="mb-8 px-2" aria-label="Carteira: visão geral">
           <Wordmark />
         </Link>

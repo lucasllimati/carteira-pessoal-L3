@@ -24,6 +24,7 @@ const ROW =
 export default function MaisPage() {
   return (
     <nav aria-label="Outras seções" className="flex flex-col gap-6">
+      <h1 className="sr-only">Mais</h1>
       <section aria-labelledby="mais-conta" className="flex flex-col gap-2">
         <h2 id="mais-conta" className="text-muted px-1 text-sm">
           Sua conta

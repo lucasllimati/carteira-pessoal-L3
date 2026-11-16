@@ -110,7 +110,7 @@ export function ImportView() {
         <ImportHistory imports={imports} onUndo={(id) => void undoImport(id)} />
       </div>
 
-      <aside className="flex flex-col gap-4 text-sm">
+      <aside aria-label="Como obter os arquivos" className="flex flex-col gap-4 text-sm">
         <section className="bg-surface rounded-2xl p-5">
           <h2 className="font-semibold">Excel da B3</h2>
           <ol className="text-muted mt-2 list-decimal space-y-1.5 pl-5">
