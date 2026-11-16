@@ -15,7 +15,7 @@ Regras:
 """
 
 from collections import defaultdict
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal, localcontext
@@ -77,24 +77,56 @@ class PortfolioState:
         object.__setattr__(self, "realized", tuple(self.realized))
 
 
-def build_portfolio(entries: Iterable[LedgerEntry]) -> PortfolioState:
-    ordered = sorted(enumerate(entries), key=_processing_order)
-    _reject_same_day_buy_and_sell(entry for _, entry in ordered)
-    positions: dict[str, Position] = {}
-    realized: list[SaleResult] = []
-    with localcontext(DOMAIN_DECIMAL_CONTEXT):
-        for _, entry in ordered:
+@dataclass(frozen=True, slots=True)
+class ReplayStep:
+    """Um lançamento já aplicado, com o resultado da venda quando for uma venda."""
+
+    entry: LedgerEntry
+    sale: SaleResult | None
+
+
+class _Engine:
+    """Aplica lançamentos em ordem; cada passo roda no contexto decimal do domínio."""
+
+    def __init__(self) -> None:
+        self.positions: dict[str, Position] = {}
+
+    def apply(self, entry: LedgerEntry) -> SaleResult | None:
+        with localcontext(DOMAIN_DECIMAL_CONTEXT):
             if isinstance(entry, Split):
-                _apply_split(positions, entry)
-                continue
+                _apply_split(self.positions, entry)
+                return None
             match entry.side:
                 case TradeSide.BUY:
-                    _apply_buy(positions, entry)
+                    _apply_buy(self.positions, entry)
+                    return None
                 case TradeSide.SELL:
-                    realized.append(_apply_sell(positions, entry))
+                    return _apply_sell(self.positions, entry)
                 case _:  # pragma: no cover - checagem de exaustividade (mypy)
                     assert_never(entry.side)
-    return PortfolioState(positions=positions, realized=tuple(realized))
+
+
+def _ordered(entries: Iterable[LedgerEntry]) -> list[LedgerEntry]:
+    ordered = [entry for _, entry in sorted(enumerate(entries), key=_processing_order)]
+    _reject_same_day_buy_and_sell(ordered)
+    return ordered
+
+
+def build_portfolio(entries: Iterable[LedgerEntry]) -> PortfolioState:
+    engine = _Engine()
+    realized = [sale for entry in _ordered(entries) if (sale := engine.apply(entry)) is not None]
+    return PortfolioState(positions=engine.positions, realized=tuple(realized))
+
+
+def replay(entries: Iterable[LedgerEntry]) -> Iterator[ReplayStep]:
+    """Reproduz o ledger na ordem de processamento, um passo por lançamento.
+
+    Base das séries no tempo (aportes, valor aplicado). Valida day trade antes de
+    começar, como `build_portfolio`.
+    """
+    engine = _Engine()
+    for entry in _ordered(entries):
+        yield ReplayStep(entry, engine.apply(entry))
 
 
 def _processing_order(item: tuple[int, LedgerEntry]) -> tuple[date, int, int]:

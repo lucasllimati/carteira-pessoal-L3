@@ -1,0 +1,102 @@
+"""Proventos: validação e agregações por mês, ativo e janela de 12 meses."""
+
+from datetime import date
+from decimal import Decimal
+
+import pytest
+
+from carteira.domain.calendar import YearMonth
+from carteira.domain.errors import InvalidTransactionError
+from carteira.domain.income import (
+    IncomeEvent,
+    IncomeKind,
+    income_by_month,
+    income_by_ticker,
+    income_summary,
+    yield_on_cost,
+)
+from carteira.domain.money import Currency, Money
+
+
+def brl(amount: str) -> Money:
+    return Money(Decimal(amount), Currency.BRL)
+
+
+def event(
+    pay: date,
+    ticker: str = "ITSA4",
+    amount: str = "10",
+    kind: IncomeKind = IncomeKind.DIVIDEND,
+    currency: Currency = Currency.BRL,
+) -> IncomeEvent:
+    return IncomeEvent(pay, ticker, kind, Money(Decimal(amount), currency))
+
+
+def test_income_event_normalizes_ticker_and_kind() -> None:
+    item = IncomeEvent(date(2026, 1, 5), " itsa4 ", "jcp", brl("1.5"))  # type: ignore[arg-type]
+
+    assert item.ticker == "ITSA4"
+    assert item.kind is IncomeKind.JCP
+
+
+@pytest.mark.parametrize("amount", ["0", "-1"])
+def test_income_must_be_positive(amount: str) -> None:
+    with pytest.raises(InvalidTransactionError):
+        event(date(2026, 1, 5), amount=amount)
+
+
+def test_ex_date_cannot_come_after_payment() -> None:
+    with pytest.raises(InvalidTransactionError):
+        IncomeEvent(
+            date(2026, 1, 5), "ITSA4", IncomeKind.DIVIDEND, brl("1"), ex_date=date(2026, 2, 1)
+        )
+
+
+def test_income_by_month_sums_per_currency() -> None:
+    totals = income_by_month(
+        [
+            event(date(2026, 1, 5), amount="10"),
+            event(date(2026, 1, 20), "MXRF11", "2.5", IncomeKind.FII_INCOME),
+            event(date(2026, 2, 1), "VOO", "3", currency=Currency.USD),
+        ]
+    )
+
+    assert totals == {
+        (YearMonth(2026, 1), Currency.BRL): brl("12.5"),
+        (YearMonth(2026, 2), Currency.USD): Money(Decimal(3), Currency.USD),
+    }
+
+
+def test_summary_uses_the_last_12_calendar_months() -> None:
+    events = [
+        event(date(2025, 11, 30), amount="100"),  # fora: 13 meses atrás
+        event(date(2025, 12, 1), amount="10"),
+        event(date(2026, 10, 15), amount="20"),
+        event(date(2026, 11, 2), amount="30"),
+    ]
+
+    summary = income_summary(events, today=date(2026, 11, 16))[Currency.BRL]
+
+    assert summary.last_12_months == brl("60")
+    assert summary.monthly_average == brl("5")
+    assert summary.total == brl("160")
+    assert summary.this_month == brl("30")
+    assert summary.previous_month == brl("20")
+
+
+def test_income_by_ticker_since_a_date() -> None:
+    totals = income_by_ticker(
+        [
+            event(date(2026, 1, 5), "ITSA4", "10"),
+            event(date(2026, 2, 5), "ITSA4", "5"),
+            event(date(2025, 1, 5), "MXRF11", "7"),
+        ],
+        since=date(2026, 1, 1),
+    )
+
+    assert totals == {("ITSA4", Currency.BRL): brl("15")}
+
+
+def test_yield_on_cost() -> None:
+    assert yield_on_cost(brl("12"), brl("100")) == Decimal(12)
+    assert yield_on_cost(brl("12"), brl("0")) is None

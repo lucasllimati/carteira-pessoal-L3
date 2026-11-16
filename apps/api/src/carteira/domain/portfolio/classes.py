@@ -1,0 +1,113 @@
+"""Classes de ativo e a sugestão automática pelo código de negociação.
+
+A sugestão é só um ponto de partida: a pessoa pode reclassificar qualquer ativo, e a
+escolha dela (guardada fora do domínio) sempre vence. As listas de ETFs, units e
+REITs conhecidos são curtas de propósito; o que não está nelas segue a regra geral.
+
+Reais e dólares não se misturam: cada classe pertence a uma moeda (exceto "Outros",
+que existe nas duas), e as metas de alocação são definidas por moeda.
+"""
+
+import re
+from enum import StrEnum
+
+from carteira.domain.errors import InvalidTransactionError
+from carteira.domain.money import Currency
+
+
+class AssetClass(StrEnum):
+    ACOES = "acoes"
+    FIIS = "fiis"
+    ETFS = "etfs"
+    BDRS = "bdrs"
+    STOCKS = "stocks"
+    ETFS_EXTERIOR = "etfs_exterior"
+    REITS = "reits"
+    OUTROS = "outros"
+
+
+_BY_CURRENCY: dict[Currency, tuple[AssetClass, ...]] = {
+    Currency.BRL: (
+        AssetClass.ACOES,
+        AssetClass.FIIS,
+        AssetClass.ETFS,
+        AssetClass.BDRS,
+        AssetClass.OUTROS,
+    ),
+    Currency.USD: (
+        AssetClass.STOCKS,
+        AssetClass.ETFS_EXTERIOR,
+        AssetClass.REITS,
+        AssetClass.OUTROS,
+    ),
+}
+
+# ETFs da B3 e units (ações) que terminam em 11 e seriam confundidos com FIIs.
+_BR_ETFS = frozenset(
+    {
+        "BOVA11", "BOVV11", "BOVB11", "BOVX11", "BRAX11", "PIBB11", "SMAL11", "SMAC11",
+        "IVVB11", "SPXI11", "NASD11", "ACWI11", "WRLD11", "EURP11", "XINA11", "HASH11",
+        "QBTC11", "ETHE11", "BITH11", "GOLD11", "DIVO11", "FIND11", "MATB11", "ECOO11",
+        "ISUS11", "IMAB11", "IRFM11", "FIXA11", "B5P211", "DEBB11", "BBSD11", "TECK11",
+    }
+)  # fmt: skip
+_BR_UNITS = frozenset(
+    {
+        "TAEE11", "ALUP11", "SAPR11", "KLBN11", "SANB11", "BPAC11", "ENGI11", "IGTI11",
+        "CPLE11", "BRBI11", "RNEW11", "AESB11",
+    }
+)  # fmt: skip
+_US_ETFS = frozenset(
+    {
+        "VOO", "VTI", "IVV", "SPY", "QQQ", "QQQM", "VT", "VXUS", "VEA", "VWO", "SCHD",
+        "VIG", "VYM", "VUG", "VTV", "DIA", "IWM", "BND", "AGG", "TLT", "IEF", "SHY",
+        "GLD", "IAU", "XLK", "SOXX", "SMH", "JEPI", "JEPQ", "VNQ", "SCHH", "ARKK",
+    }
+)  # fmt: skip
+_US_REITS = frozenset(
+    {
+        "O", "EQIX", "PLD", "AMT", "SPG", "VICI", "DLR", "PSA", "WELL", "AVB", "EQR",
+        "CCI", "ARE", "STAG", "MAA", "INVH", "EXR", "WPC", "NNN", "ADC",
+    }
+)  # fmt: skip
+
+# Final 11 é FII por padrão; estas exceções são ETFs ou units (ações).
+_ELEVEN_EXCEPTIONS = {
+    **dict.fromkeys(_BR_ETFS, AssetClass.ETFS),
+    **dict.fromkeys(_BR_UNITS, AssetClass.ACOES),
+}
+
+_BR_STOCK = re.compile(r"[A-Z0-9]{4}[345678]")
+_BR_BDR = re.compile(r"[A-Z0-9]{4}3[23459]")
+_BR_ELEVEN = re.compile(r"[A-Z0-9]{4}11")
+
+
+def classes_for(currency: Currency) -> tuple[AssetClass, ...]:
+    """Classes possíveis para ativos negociados nesta moeda, na ordem de exibição."""
+    return _BY_CURRENCY[currency]
+
+
+def require_class_for_currency(asset_class: AssetClass, currency: Currency) -> None:
+    if asset_class not in _BY_CURRENCY[currency]:
+        raise InvalidTransactionError("Classe não combina com a moeda do ativo.")
+
+
+def suggest_asset_class(ticker: str, currency: Currency) -> AssetClass:
+    code = ticker.strip().upper()
+    return _suggest_foreign(code) if currency is Currency.USD else _suggest_brazilian(code)
+
+
+def _suggest_foreign(code: str) -> AssetClass:
+    if code in _US_ETFS:
+        return AssetClass.ETFS_EXTERIOR
+    return AssetClass.REITS if code in _US_REITS else AssetClass.STOCKS
+
+
+def _suggest_brazilian(code: str) -> AssetClass:
+    if _BR_BDR.fullmatch(code):
+        return AssetClass.BDRS
+    if _BR_STOCK.fullmatch(code):
+        return AssetClass.ACOES
+    if _BR_ELEVEN.fullmatch(code):
+        return _ELEVEN_EXCEPTIONS.get(code, AssetClass.FIIS)
+    return AssetClass.OUTROS
