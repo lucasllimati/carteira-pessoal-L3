@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.2.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.1.0...v1.2.0) (2026-11-16)
+
+
+### Features
+
+* **web:** handle an unavailable server without misleading screens ([2bd9c06](https://github.com/lucasllimati/carteira-pessoal-L3/commit/2bd9c06d0293429eb934e7ba00c9e079268bbee7))
+* **web:** handle an unavailable server without misleading screens ([715c6e0](https://github.com/lucasllimati/carteira-pessoal-L3/commit/715c6e0577c0b9d863be5a72a48640a6364bb091))
+
+
+### Bug Fixes
+
+* stop sign-up from hanging when the database is unreachable ([a32fa2c](https://github.com/lucasllimati/carteira-pessoal-L3/commit/a32fa2c4b1aafc4fb1f118fd949ce0b2a1f611cc))
+
 ## [1.1.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.0.0...v1.1.0) (2026-11-16)
 
 
