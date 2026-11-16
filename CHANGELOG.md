@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.1.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.0.0...v1.1.0) (2026-11-16)
+
+
+### Features
+
+* **web:** sign in and use the saved portfolio ([b1abd99](https://github.com/lucasllimati/carteira-pessoal-L3/commit/b1abd9957ba2dcb71e5761ab93f0436e512d699d))
+* **web:** sign in and use the saved portfolio ([5bfb008](https://github.com/lucasllimati/carteira-pessoal-L3/commit/5bfb00890380d480ce2a88f4fecc6dab4b8bf513))
+
 ## 1.0.0 (2026-11-16)
 
 
