@@ -1,59 +1,64 @@
 @import "tailwindcss";
 
 /*
- * Tokens "petróleo e latão". Cores semânticas só por token (regra frontend.md).
- * Séries categóricas: paleta validada pela skill dataviz (fixa, nunca reciclada),
- * com degraus próprios para o tema escuro.
+ * Identidade "mata e ipê": verde-mata profundo como marca e painel de patrimônio,
+ * amarelo-ipê só como acento (seleção, item ativo, marca). Cores semânticas só por
+ * token (regra frontend.md). Ganho/perda sempre com sinal ▲▼ e texto, nunca só cor.
+ * Gráficos: uma cor por gráfico (barras ranqueadas), validada pela skill dataviz.
  */
 :root {
-  --bg: #f5f7f6;
+  --bg: #f1f3ef;
   --surface: #ffffff;
-  --mist: #eaf1ef;
-  --line: #d7e2df;
-  --ink: #10232b;
-  --muted: #4b6168;
-  --petrol: #0f5257;
-  --petrol-strong: #0a3d41;
-  --on-petrol: #ffffff;
-  --brass: #8a6416;
-  --gain: #1e7b4f;
+  --mist: #e6ebe5;
+  --line: #d6ded6;
+  --ink: #0f1d16;
+  --muted: #55675c;
+  --brand: #0f4d3a;
+  --brand-strong: #0a3a2b;
+  --on-brand: #f4f8f3;
+  /* Painel do patrimônio: o único bloco escuro da tela. */
+  --panel: #0f4d3a;
+  --on-panel: #f4f8f3;
+  --on-panel-muted: #b5cdbf;
+  --panel-line: #2b6852;
+  --gain-on-panel: #8fe3b5;
+  --loss-on-panel: #ffb3a7;
+  /* Ipê: preenchimentos e indicadores; texto em fundo claro usa o --accent-ink. */
+  --accent: #f2b705;
+  --accent-ink: #7a5800;
+  --on-accent: #1f1600;
+  --chart: #0f4d3a;
+  --gain: #17784b;
   --loss: #b3261e;
-  --warn-bg: #fdf3dd;
-  --warn-ink: #6b4a0a;
-  --series-1: #2a78d6;
-  --series-2: #eb6834;
-  --series-3: #1baf7a;
-  --series-4: #eda100;
-  --series-5: #e87ba4;
-  --series-6: #008300;
-  --series-7: #6250d6;
-  --series-8: #8b9a97;
+  --warn-bg: #fdf1d2;
+  --warn-ink: #6b4a00;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0d1b20;
-    --surface: #13262c;
-    --mist: #1a3038;
-    --line: #24414a;
-    --ink: #e6eeec;
-    --muted: #9fb3b0;
-    --petrol: #5fb3b3;
-    --petrol-strong: #7cc7c4;
-    --on-petrol: #0d1b20;
-    --brass: #d9a441;
-    --gain: #4cc38a;
+    --bg: #0b130f;
+    --surface: #121c17;
+    --mist: #1a2720;
+    --line: #253529;
+    --ink: #e5eee8;
+    --muted: #9aaea2;
+    --brand: #74d3a2;
+    --brand-strong: #93dfb8;
+    --on-brand: #06231a;
+    --panel: #123f2f;
+    --on-panel: #eef6f0;
+    --on-panel-muted: #a9c6b5;
+    --panel-line: #2a5c48;
+    --gain-on-panel: #8fe3b5;
+    --loss-on-panel: #ffb3a7;
+    --accent: #f5c542;
+    --accent-ink: #f5c542;
+    --on-accent: #1f1600;
+    --chart: #74d3a2;
+    --gain: #5fcf96;
     --loss: #f0857d;
-    --warn-bg: #3a2e12;
+    --warn-bg: #352a0c;
     --warn-ink: #f3d18a;
-    --series-1: #3987e5;
-    --series-2: #d95926;
-    --series-3: #199e70;
-    --series-4: #c98500;
-    --series-5: #d55181;
-    --series-6: #008300;
-    --series-7: #9085e9;
-    --series-8: #6f817e;
   }
 }
 
@@ -64,21 +69,37 @@
   --color-line: var(--line);
   --color-ink: var(--ink);
   --color-muted: var(--muted);
-  --color-petrol: var(--petrol);
-  --color-petrol-strong: var(--petrol-strong);
-  --color-on-petrol: var(--on-petrol);
-  --color-brass: var(--brass);
+  --color-brand: var(--brand);
+  --color-brand-strong: var(--brand-strong);
+  --color-on-brand: var(--on-brand);
+  --color-panel: var(--panel);
+  --color-on-panel: var(--on-panel);
+  --color-on-panel-muted: var(--on-panel-muted);
+  --color-panel-line: var(--panel-line);
+  --color-gain-on-panel: var(--gain-on-panel);
+  --color-loss-on-panel: var(--loss-on-panel);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-on-accent: var(--on-accent);
+  --color-chart: var(--chart);
   --color-gain: var(--gain);
   --color-loss: var(--loss);
   --color-warn-bg: var(--warn-bg);
   --color-warn-ink: var(--warn-ink);
   --font-sans: var(--font-plex);
+  --font-display: var(--font-bricolage);
 }
 
 body {
   background: var(--bg);
   color: var(--ink);
   font-feature-settings: "tnum" 1;
+}
+
+/* Títulos e o número do patrimônio: a tipografia carrega a personalidade. */
+.font-display {
+  font-feature-settings: "tnum" 0;
+  letter-spacing: -0.02em;
 }
 
 @media (prefers-reduced-motion: reduce) {

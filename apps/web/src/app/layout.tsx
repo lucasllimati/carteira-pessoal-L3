@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Sans } from "next/font/google";
+import { Bricolage_Grotesque, IBM_Plex_Sans } from "next/font/google";
 
 import { AppShell } from "@/components/app-shell";
 import { PortfolioProvider } from "@/components/portfolio-provider";
@@ -12,6 +12,12 @@ const plex = IBM_Plex_Sans({
   weight: ["400", "500", "600", "700"],
 });
 
+// Títulos e o número do patrimônio; o texto e as tabelas seguem em Plex (algarismos tabulares).
+const bricolage = Bricolage_Grotesque({
+  variable: "--font-bricolage",
+  subsets: ["latin"],
+});
+
 export const metadata: Metadata = {
   title: { default: "Carteira Pessoal", template: "%s · Carteira Pessoal" },
   description: "Investimentos, proventos, imposto de renda e finanças num só lugar",
@@ -19,7 +25,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="pt-BR" className={`${plex.variable} h-full antialiased`}>
+    <html lang="pt-BR" className={`${plex.variable} ${bricolage.variable} h-full antialiased`}>
       <body className="min-h-full font-sans">
         <PortfolioProvider>
           <AppShell>{children}</AppShell>

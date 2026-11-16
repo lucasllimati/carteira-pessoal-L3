@@ -11,14 +11,19 @@ export function SignedMoney({
   currency,
   hidden,
   className = "",
+  onPanel = false,
 }: {
   amount: string;
   currency: CurrencyCode;
   hidden: boolean;
   className?: string;
+  /** Sobre o painel verde do patrimônio: tons claros com contraste AA. */
+  onPanel?: boolean;
 }) {
   const negative = isNegative(amount);
-  const tone = hidden ? "" : negative ? "text-loss" : "text-gain";
+  const gain = onPanel ? "text-gain-on-panel" : "text-gain";
+  const loss = onPanel ? "text-loss-on-panel" : "text-loss";
+  const tone = hidden ? "" : negative ? loss : gain;
   return (
     <span className={`font-semibold tabular-nums ${tone} ${className}`}>
       {!hidden && <span aria-hidden="true">{negative ? "▼ " : "▲ "}</span>}
@@ -48,15 +53,17 @@ export function SignedPercent({
 
 export function EmptyPortfolio() {
   return (
-    <section className="border-line bg-surface rounded-2xl border border-dashed px-6 py-12 text-center sm:px-12">
-      <h1 className="text-2xl font-semibold tracking-tight">Sua carteira ainda está vazia</h1>
-      <p className="text-muted mx-auto mt-3 max-w-prose">
-        Importe o Excel de Negociação da B3 ou o modelo CSV para ver patrimônio, preço médio,
-        rentabilidade e o resultado das vendas.
+    <section className="bg-panel text-on-panel rounded-[28px] px-6 py-12 sm:px-12 sm:py-16">
+      <h1 className="font-display max-w-xl text-3xl font-semibold sm:text-4xl">
+        Sua carteira começa com o primeiro arquivo
+      </h1>
+      <p className="text-on-panel-muted mt-4 max-w-prose">
+        Importe o Excel de Negociação da B3 ou o modelo CSV. Em seguida aparecem patrimônio, preço
+        médio, rentabilidade e o resultado de cada venda.
       </p>
       <Link
         href="/importar"
-        className="bg-petrol text-on-petrol hover:bg-petrol-strong focus-visible:outline-petrol mt-6 inline-flex items-center gap-2 rounded-lg px-5 py-2.5 font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
+        className="bg-accent text-on-accent focus-visible:outline-accent mt-8 inline-flex items-center gap-2 rounded-full px-5 py-3 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
       >
         <ImportIcon className="size-4" />
         Importar lançamentos

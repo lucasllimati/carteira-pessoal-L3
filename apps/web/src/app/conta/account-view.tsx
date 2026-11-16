@@ -9,9 +9,9 @@ import * as api from "@/lib/api";
 type Outcome = { kind: "idle" } | { kind: "busy" } | { kind: "done" | "error"; message: string };
 
 const BUTTON =
-  "border-line bg-surface hover:bg-mist focus-visible:outline-petrol rounded-lg border px-4 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60";
+  "border-line bg-surface hover:bg-mist focus-visible:outline-brand rounded-full border px-4 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60";
 const INPUT =
-  "border-line bg-bg focus-visible:outline-petrol w-full rounded-lg border px-3 py-2 text-base focus-visible:outline-2 sm:text-sm";
+  "border-line bg-bg focus-visible:outline-brand w-full rounded-xl border px-3.5 py-2.5 text-base focus-visible:outline-2 sm:text-sm";
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : "Erro inesperado.";
@@ -54,7 +54,7 @@ function Card({ children, danger = false }: { children: React.ReactNode; danger?
   return (
     <section
       className={`bg-surface flex flex-col gap-3 rounded-2xl border p-5 sm:p-6 ${
-        danger ? "border-loss/50" : "border-line"
+        danger ? "border-loss/50" : "border-transparent"
       }`}
     >
       {children}
@@ -212,7 +212,7 @@ function DeleteCard() {
           type="submit"
           disabled={!ready}
           aria-describedby={`${id}-hint`}
-          className="border-loss text-loss hover:bg-loss/10 focus-visible:outline-loss mt-1 self-start rounded-lg border px-4 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+          className="border-loss text-loss hover:bg-loss/10 focus-visible:outline-loss mt-1 self-start rounded-full border px-4 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {outcome.kind === "busy" ? "Apagando…" : "Apagar minha conta para sempre"}
         </button>
@@ -228,9 +228,9 @@ export function AccountView() {
   return (
     <div className="flex max-w-2xl flex-col gap-5">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Conta e privacidade</h1>
+        <h1 className="sr-only">Conta e privacidade</h1>
         {session.kind === "signed-in" && (
-          <p className="text-muted mt-1">Conectado como {session.account.email}</p>
+          <p className="text-muted">Conectado como {session.account.email}</p>
         )}
       </div>
       <ExportCard />
