@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.3.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.2.0...v1.3.0) (2026-11-16)
+
+
+### Features
+
+* LGPD account controls (export, delete account, sign out other devices) ([7845fd9](https://github.com/lucasllimati/carteira-pessoal-L3/commit/7845fd995f839d248f90421aae19f892952567a2))
+* **web:** "mata e ipê" visual identity and a less generic layout ([58909e5](https://github.com/lucasllimati/carteira-pessoal-L3/commit/58909e55c9756dae98631c1fabd60a972d11844f))
+* **web:** visual identity "mata e ipê" and a less generic layout ([1d14d93](https://github.com/lucasllimati/carteira-pessoal-L3/commit/1d14d9380af23ba1b2209b574b88590a13b70188))
+
 ## [1.2.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.1.0...v1.2.0) (2026-11-16)
 
 
