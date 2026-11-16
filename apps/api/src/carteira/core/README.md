@@ -3,6 +3,7 @@
 | Arquivo | Para que serve |
 |---|---|
 | `config.py` | `Settings` (pydantic-settings) lê as variáveis do ambiente/`.env`: ambiente (`AppEnv`), log, fuso, PostgreSQL, chave mestra e segredo de sessão (como `SecretStr`, nunca impressos). `get_settings()` devolve uma instância única em cache. |
+| `security.py` | Senhas e sessões: `validate_password` (mínimo de 12 caracteres, recusa senhas óbvias), `hash_password`/`verify_password` (Argon2id, no máximo 4 simultâneos; acima disso `HashingBusyError` → 503, para não estourar memória), `new_session_token` (256 bits) e `hash_token` (SHA-256; só isso vai ao banco). |
 | `logging.py` | Logging com **redação de PII**: `redact()` troca CPF, CNPJ e números de 12 a 19 dígitos (conta/cartão) por marcadores; `RedactingFormatter` aplica a redação ao registro **já formatado** (mensagem, argumentos, traceback e stack); `configure_logging()` instala o handler na raiz e nos loggers do uvicorn. |
 
 ## config.py em detalhe
@@ -14,6 +15,7 @@
   - `APP_SESSION_SECRET` tiver menos de 32 caracteres;
   - `POSTGRES_PASSWORD` estiver vazio.
 - Em `local`/`test` os segredos podem ficar vazios para facilitar o desenvolvimento.
+- `allow_registration` (`ALLOW_REGISTRATION`, padrão `false`): sem ela, só a primeira conta pode ser criada no local; fora do local o cadastro é sempre fechado.
 
 ## logging.py em detalhe
 

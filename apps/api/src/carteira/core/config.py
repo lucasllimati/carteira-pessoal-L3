@@ -46,6 +46,10 @@ class Settings(BaseSettings):
     app_master_key: SecretStr = Field(default=SecretStr(""))
     app_session_secret: SecretStr = Field(default=SecretStr(""))
 
+    # Cadastro de novas contas (fora de staging/prod). Sem a flag, só a primeira conta
+    # pode ser criada; depois, contas novas exigem ALLOW_REGISTRATION=true.
+    allow_registration: bool = False
+
     @property
     def is_protected_env(self) -> bool:
         """Ambientes com dados reais: exigem segredos fortes e escondem /docs."""

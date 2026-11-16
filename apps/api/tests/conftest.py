@@ -1,0 +1,95 @@
+"""Fixtures compartilhadas. Banco real (PostgreSQL via testcontainers) só para quem pede.
+
+O contêiner sobe uma vez por sessão de testes e só se algum teste usar `database_url`;
+as migrações do Alembic são aplicadas nele, e as tabelas são esvaziadas após cada teste.
+"""
+
+import base64
+import os
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+from alembic import command
+from alembic.config import Config
+from fastapi.testclient import TestClient
+from sqlalchemy import Engine, text
+from sqlalchemy.orm import Session, sessionmaker
+
+from carteira.adapters.persistence.db import make_engine, make_session_factory
+from carteira.core.config import AppEnv, Settings
+
+ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
+WEB_HEADERS = {"x-carteira-client": "web"}
+
+
+def alembic_config(url: str) -> Config:
+    config = Config(str(ALEMBIC_INI))
+    config.attributes["database_url"] = url
+    return config
+
+
+@pytest.fixture(scope="session")
+def database_url() -> Iterator[str]:
+    try:
+        from testcontainers.community.postgres import PostgresContainer  # noqa: PLC0415
+
+        container = PostgresContainer("postgres:16-alpine", driver="psycopg")
+        container.start()
+    except Exception as exc:
+        pytest.skip(f"PostgreSQL de teste indisponível (Docker?): {type(exc).__name__}")
+    url = container.get_connection_url()
+    previous = os.environ.get("CARTEIRA_DATABASE_URL")
+    os.environ["CARTEIRA_DATABASE_URL"] = url
+    try:
+        command.upgrade(alembic_config(url), "head")
+        yield url
+    finally:
+        if previous is None:
+            os.environ.pop("CARTEIRA_DATABASE_URL", None)
+        else:
+            os.environ["CARTEIRA_DATABASE_URL"] = previous
+        container.stop()
+
+
+@pytest.fixture
+def migrations(database_url: str) -> Config:
+    """Configuração do Alembic apontando para o banco de teste."""
+    return alembic_config(database_url)
+
+
+@pytest.fixture
+def engine(database_url: str) -> Iterator[Engine]:
+    engine = make_engine(database_url)
+    yield engine
+    with engine.begin() as connection:
+        connection.execute(text("TRUNCATE users, sessions, imports, trades CASCADE"))
+    engine.dispose()
+
+
+@pytest.fixture
+def session_factory(engine: Engine) -> sessionmaker[Session]:
+    return make_session_factory(engine)
+
+
+def make_settings(env: AppEnv = AppEnv.LOCAL) -> Settings:
+    return Settings(
+        _env_file=None,
+        app_env=env,
+        app_master_key=base64.b64encode(b"k" * 32).decode(),
+        app_session_secret="s" * 32,
+        postgres_password="db-password",
+        allow_registration=True,
+    )
+
+
+@pytest.fixture
+def api(session_factory: sessionmaker[Session]) -> Iterator[TestClient]:
+    """Cliente HTTP da API ligado ao banco de teste."""
+    from carteira.api.deps import get_session_factory  # noqa: PLC0415
+    from carteira.api.main import create_app  # noqa: PLC0415
+
+    app = create_app(make_settings())
+    app.dependency_overrides[get_session_factory] = lambda: session_factory
+    with TestClient(app) as client:
+        yield client

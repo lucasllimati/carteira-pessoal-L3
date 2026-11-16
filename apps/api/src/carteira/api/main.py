@@ -4,7 +4,8 @@ from fastapi import FastAPI
 
 from carteira import __version__
 from carteira.api.middleware import BodySizeLimitMiddleware
-from carteira.api.routes import portfolio
+from carteira.api.routes import auth, ledger, portfolio
+from carteira.api.throttle import LoginThrottle
 from carteira.core.config import Settings, get_settings
 from carteira.core.logging import configure_logging
 
@@ -23,11 +24,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         openapi_url="/openapi.json" if docs_enabled else None,
     )
 
+    app.state.settings = settings
+    app.state.login_throttle = LoginThrottle()
+
     @app.get("/health", tags=["infra"])
     def health() -> dict[str, str]:
         return {"status": "ok", "version": __version__}
 
-    # Prévia de carteira sem login: só em local/test até existir autenticação.
+    app.include_router(auth.router)
+    app.include_router(ledger.router)
+
+    # Prévia de carteira sem login: só em local/test.
     if not settings.is_protected_env:
         app.include_router(portfolio.router)
 

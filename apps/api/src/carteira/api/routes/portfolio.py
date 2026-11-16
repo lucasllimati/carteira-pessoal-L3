@@ -17,7 +17,6 @@ from fastapi import (
     APIRouter,
     Depends,
     File,
-    Header,
     HTTPException,
     Query,
     Response,
@@ -28,6 +27,7 @@ from pydantic import BaseModel
 
 from carteira.adapters.connectors.template_csv.parser import TEMPLATE_HEADER
 from carteira.adapters.market_data.yahoo import YahooQuoteProvider
+from carteira.api.deps import require_web_client
 from carteira.application.portfolio_preview import (
     PortfolioPreview,
     UnsupportedFileTypeError,
@@ -107,22 +107,6 @@ class PreviewOut(BaseModel):
     summary: list[CurrencySummaryOut]
     positions: list[PositionOut]
     realized: list[SaleOut]
-
-
-WEB_CLIENT_HEADER_VALUE = "web"
-
-
-def require_web_client(
-    x_carteira_client: Annotated[str | None, Header()] = None,
-    sec_fetch_site: Annotated[str | None, Header()] = None,
-) -> None:
-    """Defesa contra CSRF enquanto não há login/sessão.
-
-    Um header customizado obriga o navegador a fazer preflight, que a API não aceita
-    de outras origens; e `Sec-Fetch-Site: cross-site` é recusado explicitamente.
-    """
-    if x_carteira_client != WEB_CLIENT_HEADER_VALUE or sec_fetch_site == "cross-site":
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Requisição não permitida.")
 
 
 @lru_cache(maxsize=1)
@@ -210,6 +194,13 @@ def preview(
             status.HTTP_422_UNPROCESSABLE_CONTENT, "Valores do arquivo fora do intervalo aceito."
         ) from None
 
+    return build_portfolio_response(result, quotes=quotes, provider=provider)
+
+
+def build_portfolio_response(
+    result: PortfolioPreview, *, quotes: bool, provider: QuoteProvider
+) -> PreviewOut:
+    """Busca cotações (só com opt-in) e monta a resposta; erro de cálculo vira 422."""
     positions = sorted(result.state.positions.values(), key=lambda p: p.ticker)
     market_quotes = (
         provider.get_quotes({p.ticker: p.total_cost.currency for p in positions})

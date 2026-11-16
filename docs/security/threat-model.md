@@ -30,7 +30,15 @@ flowchart LR
 | DoS | .xlsx zip bomb / planilha com milhões de linhas | Inspeção do zip antes de abrir (≤ 20 MB descomprimidos, razão ≤ 100, ≤ 200 membros); máximo de 50 mil linhas e 40 colunas lidas |
 | DoS | Parse pesado travando a API | Handler síncrono (`def`) roda no threadpool, fora do event loop |
 | Info disclosure | API inteira exposta pela origem web | Rewrite do Next só para `/api/portfolio/*`; web e API escutam só em 127.0.0.1; CSP e headers de segurança na web |
-| Repudiation | Familiar nega alteração | Auditoria de mutações (quem, quando, o quê) |
+| Spoofing | Força bruta / enumeração no login | Argon2id; mensagem única e tempo constante para e-mail inexistente; limite atômico de 5 tentativas por (e-mail, IP) e 20 por IP em 15 min (spraying), com no máximo 10 mil chaves em memória; login certo de outro lugar não fica bloqueado (sem lockout direcionado). Pendente: 2FA TOTP; ao expor pelo túnel, usar o IP real (`CF-Connecting-IP`) e rate limit no Cloudflare |
+| DoS | Logins em massa esgotando memória (Argon2 ~64 MiB por hash) | No máximo 4 hashes simultâneos; excedente recebe 503 em até 2 s |
+| Spoofing | Roubo ou reuso de sessão | Token de 256 bits só em cookie HttpOnly + SameSite=Lax (Secure fora do local); banco guarda só o SHA-256; logout apaga a sessão; expira em 30 dias |
+| Elevation | Usuário lendo/alterando dados de outro | `user_id` só da sessão; repositórios sempre filtram por `user_id`; recurso alheio = 404; testes de isolamento com banco real |
+| Elevation | Cadastro aberto quando exposto | Fechado por padrão: 403 em staging/prod; no local só a primeira conta, ou todas com `ALLOW_REGISTRATION=true`; limite por IP; contas da família virão por convite |
+| Tampering | Importações concorrentes deixando o ledger inconsistente | Advisory lock por usuário durante importar/desfazer (`pg_advisory_xact_lock`) |
+| Info disclosure | Valores em erro do banco/log | Engine com `hide_parameters`; erros de domínio genéricos; corridas de cadastro e de valores fora das colunas tratadas antes do banco (o `DETAIL` de violação de constraint não é coberto por `hide_parameters`) |
+| Info disclosure | Site externo abrindo `/portfolio?quotes=true` com o cookie (envia tickers sem opt-in) | `quotes=true` exige o header anti-CSRF |
+| Repudiation | Familiar nega alteração | **Pendente:** auditoria de mutações (quem, quando, o quê) e log estruturado de importar/desfazer |
 | Info disclosure | Vazamento de PII por log/erro/backup | Redação de PII no formatter (inclui tracebacks e uvicorn), erros genéricos, AES-GCM, backups com `age` |
 | Info disclosure | Documentação da API exposta em produção | `/docs`, `/redoc`, `/openapi.json` desligados em staging/prod |
 | Info disclosure | Subir em produção com segredo vazio/fraco | Fail-fast em `Settings` para staging/prod (chave de 32 bytes, segredo ≥ 32, senha do banco) |
@@ -41,11 +49,14 @@ flowchart LR
 | Elevation | Site de terceiros dispara a prévia/cotações no localhost (CSRF) | Header `X-Carteira-Client` obrigatório (preflight) e recusa de `Sec-Fetch-Site: cross-site` |
 | Info disclosure | Segredo commitado | gitleaks (pre-commit + CI), `.env` ignorado, deny de leitura para o Claude |
 | Elevation | Prompt injection em documento de terceiro faz o agente rodar comando auto-aprovado com flags perigosas (`git log --output`, `git diff --no-index`, `uv sync --index-url`) | Allowlist sem prefixos abertos para git/uv (**pendente**, ver revisão 2026-11-12); hook com `uv run --no-sync`; deny de segredos; revisão humana de comandos |
-| DoS | Brute force e importações em massa | Rate limit e jobs em background (quando houver login e importação persistida) |
+| DoS | Importações em massa | Upload ≤ 2 MB e ≤ 50 mil linhas, inserção em lotes. Pendente: rate limit de importação por usuário |
 | Elevation | Usuário comum acessando visão familiar sem convite | Permissão explícita, só leitura, auditada |
 | Supply chain | Dependência ou action comprometida | Lockfiles, pip-audit, pnpm audit, Dependabot, Trivy, actions fixadas por SHA de commit, imagens por digest |
 
 ## Riscos aceitos
+
+- **LGPD pendente:** ainda não existem `exportar meus dados` e `apagar minha conta` (o `ON DELETE CASCADE` já prepara a exclusão), nem "sair de todos os dispositivos"/revogação de sessões. Obrigatório antes de liberar para a família.
+- `APP_ENV` padrão `local`: o cadastro já é fechado por padrão, mas `/docs`, a prévia sem login e o cookie sem `Secure` (sem proxy https) dependem de `APP_ENV=prod` no deploy.
 
 - `APP_ENV` tem padrão `local`: uma instância exposta (ex.: túnel) sem `APP_ENV=prod` deixaria a prévia sem login acessível. Mitigação pendente: definir `APP_ENV` explicitamente no deploy (runbook do túnel) e no `.env.example` (edição manual do dono; o agente não lê nem edita `.env*`).
 - Sem rate limit na prévia enquanto ela for só local.
@@ -58,6 +69,7 @@ flowchart LR
 
 | Data | Escopo | Resultado |
 |---|---|---|
+| 2026-11-16 | `security-auditor` no login e na persistência | 0 crítico/alto; 4 médios corrigidos (DoS de memória pelo Argon2, limitador sem teto, cadastro aberto por padrão, lockout direcionado/spraying) e 7 de 8 baixos corrigidos (corrida no limitador, cotações via GET sem anti-CSRF, corridas de importação/cadastro, importações concorrentes, lotes no INSERT, limites das colunas, caracteres de controle). Pendente: LGPD (exportar/apagar), revogação de sessões e auditoria de mutações. |
 | 2026-11-13 | `security-auditor` nas cotações (Yahoo, opt-in) | 0 crítico/alto; 4 médios corrigidos (limite de tickers, prazo total, validação da resposta do terceiro, CSRF) e 5 baixos corrigidos (cookies, User-Agent, leitura em stream, cache LRU, Decimal sem passar por float). |
 | 2026-11-13 | `security-auditor` na prévia da carteira (upload CSV/Excel) | 0 crítico/alto; 4 médios corrigidos (limite de corpo antes do parse, zip bomb, parse fora do event loop, exceções que viravam 500 e logavam trecho do arquivo) e 4 baixos corrigidos (ticker validado, rewrite em allowlist + bind em 127.0.0.1, teste do defusedxml, headers de segurança). Pendente: `APP_ENV` explícito no deploy. |
 | 2026-11-12 | `/security-review` do projeto inteiro (fundação) + CI de segurança | 1 achado **médio**: allowlist do `.claude/settings.json` com prefixos `git diff/log/show` e `uv sync` permite escrita/leitura arbitrária e build remoto sem confirmação → **pendente de aplicação pelo dono** (o agente não altera as próprias permissões). Corrigidos: CVEs HIGH do zlib na imagem, pins de actions por SHA de commit, imagem do semgrep por digest, hook com `--no-sync`, `.dockerignore` em todos os níveis, fail-fast de segredos, `/docs` só em local, redação de tracebacks e logs do uvicorn. |
