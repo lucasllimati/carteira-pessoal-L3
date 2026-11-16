@@ -136,11 +136,12 @@ describe("cliente da API", () => {
   it("encerra as outras sessões e devolve quantas caíram", async () => {
     const fetchMock = mockFetch(200, { revoked: 2 });
 
-    await expect(revokeOtherSessions()).resolves.toBe(2);
+    await expect(revokeOtherSessions("minha senha")).resolves.toBe(2);
 
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe("/api/account/sessions/revoke-others");
     expect(init.method).toBe("POST");
+    expect(JSON.parse(init.body as string)).toEqual({ password: "minha senha" });
   });
 
   it("apaga a conta enviando senha e confirmação", async () => {

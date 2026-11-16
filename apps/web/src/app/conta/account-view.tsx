@@ -102,24 +102,44 @@ function ExportCard() {
 
 function SessionsCard() {
   const { outcome, run } = useAction();
+  const id = useId();
+  const [password, setPassword] = useState("");
+  const busy = outcome.kind === "busy";
+
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!password || busy) return;
+    void run(async () => {
+      const message = revokedMessage(await api.revokeOtherSessions(password));
+      setPassword("");
+      return message;
+    });
+  };
+
   return (
     <Card>
       <h2 className="text-lg font-semibold">Sair dos outros dispositivos</h2>
       <p className="text-muted text-sm">
         Encerra o acesso em todos os outros navegadores e celulares, como um aparelho perdido ou
-        emprestado. Este aqui continua conectado.
+        emprestado. Este aqui continua conectado. Pedimos a senha para que só você possa fazer isso.
       </p>
-      <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          className={BUTTON}
-          disabled={outcome.kind === "busy"}
-          onClick={() => void run(async () => revokedMessage(await api.revokeOtherSessions()))}
-        >
-          {outcome.kind === "busy" ? "Desconectando…" : "Sair dos outros dispositivos"}
+      <form onSubmit={submit} className="flex flex-col gap-3 sm:max-w-sm">
+        <label htmlFor={`${id}-password`} className="text-sm font-medium">
+          Senha atual
+        </label>
+        <input
+          id={`${id}-password`}
+          type="password"
+          autoComplete="current-password"
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          className={INPUT}
+        />
+        <button type="submit" className={`${BUTTON} self-start`} disabled={!password || busy}>
+          {busy ? "Desconectando…" : "Sair dos outros dispositivos"}
         </button>
         <Feedback outcome={outcome} />
-      </div>
+      </form>
     </Card>
   );
 }

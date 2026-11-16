@@ -45,8 +45,8 @@ Hoje só existe o logout da sessão atual.
 | Rota | O que faz |
 |---|---|
 | `GET /account/export` | JSON `carteira-export-AAAA-MM-DD.json` (`Content-Disposition: attachment`, `Cache-Control: no-store`). Exige o header anti-CSRF, para que outro site não dispare o download por navegação. |
-| `POST /account/sessions/revoke-others` | Apaga as sessões do usuário, menos a do cookie atual. Devolve `{"revoked": n}`. |
-| `POST /account/delete` | Corpo `{password, confirmation: "APAGAR"}`. Exige a senha de novo, com limite de tentativas próprio: 5 por usuário em 15 min, mesmo `LoginThrottle`. Apaga o `users` (o `ON DELETE CASCADE` leva sessões, importações e lançamentos), apaga o cookie e devolve 204. |
+| `POST /account/sessions/revoke-others` | Corpo `{password}`. Apaga as sessões do usuário, menos a do cookie atual. Devolve `{"revoked": n}`. A senha foi incluída depois da auditoria de segurança: só o cookie roubado não pode expulsar o dono em loop. |
+| `POST /account/delete` | Corpo `{password, confirmation: "APAGAR"}`. Exige a senha de novo. As duas rotas com senha somam 5 tentativas por usuário em 15 min, num limitador separado do login. Apaga o `users` (o `ON DELETE CASCADE` leva sessões, importações e lançamentos), apaga o cookie e devolve 204. |
 
 Regras comuns às três rotas:
 

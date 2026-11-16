@@ -89,10 +89,28 @@ def export_data(
     }
 
 
+def verify_current_password(users: UserRepository, user_id: uuid.UUID, password: str) -> None:
+    """Senha pedida de novo: só o cookie (que pode ter sido roubado) não basta."""
+    user = users.get(user_id)
+    if user is None or not verify_password(user.password_hash, password):
+        raise WrongPasswordError("Senha incorreta.")
+
+
 def revoke_other_sessions(
-    sessions: SessionRepository, user_id: uuid.UUID, current_token: str
+    users: UserRepository,
+    sessions: SessionRepository,
+    *,
+    user_id: uuid.UUID,
+    current_token: str,
+    password: str,
+    now: datetime,
 ) -> int:
-    """Encerra as sessões dos outros aparelhos; a atual continua. Devolve quantas caíram."""
+    """Encerra as sessões dos outros aparelhos; a atual continua. Devolve quantas caíram.
+
+    Exige a senha: com só o cookie, um invasor poderia derrubar o dono em loop.
+    """
+    verify_current_password(users, user_id, password)
+    sessions.remove_expired(now)  # a contagem mostra só aparelhos que ainda tinham acesso
     return sessions.remove_all_except(user_id, hash_token(current_token))
 
 
@@ -102,11 +120,16 @@ def check_delete_confirmation(confirmation: str) -> None:
 
 
 def delete_account(
-    users: UserRepository, user_id: uuid.UUID, password: str, confirmation: str
+    users: UserRepository,
+    ledger: LedgerRepository,
+    *,
+    user_id: uuid.UUID,
+    password: str,
+    confirmation: str,
 ) -> None:
     """Apaga a conta e tudo o que é dela (LGPD art. 18, VI), após senha e confirmação."""
     check_delete_confirmation(confirmation)
-    user = users.get(user_id)
-    if user is None or not verify_password(user.password_hash, password):
-        raise WrongPasswordError("Senha incorreta.")
+    verify_current_password(users, user_id, password)
+    # Espera importações/exclusões em andamento do mesmo usuário (evita FK quebrada → 500).
+    ledger.lock_user(user_id)
     users.delete(user_id)

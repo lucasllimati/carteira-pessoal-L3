@@ -189,10 +189,10 @@ export async function exportData(): Promise<ExportedFile> {
   return { blob: await response.blob(), fileName: attachmentName(response) };
 }
 
-/** Encerra as sessões dos outros aparelhos; devolve quantas caíram. */
-export async function revokeOtherSessions(): Promise<number> {
-  const result = await request<{ revoked: number }>("/account/sessions/revoke-others", {
-    method: "POST",
+/** Encerra as sessões dos outros aparelhos (pede a senha); devolve quantas caíram. */
+export async function revokeOtherSessions(password: string): Promise<number> {
+  const result = await postJson<{ revoked: number }>("/account/sessions/revoke-others", {
+    password,
   });
   return result.revoked;
 }

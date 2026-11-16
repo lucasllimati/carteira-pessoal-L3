@@ -42,6 +42,11 @@ def import_csv(api: TestClient) -> None:
     assert response.status_code == 201, response.text
 
 
+def revoke_others(api: TestClient, password: str = PASSWORD) -> tuple[int, object]:
+    response = api.post("/account/sessions/revoke-others", json={"password": password}, headers=WEB)
+    return response.status_code, response.json() if response.content else None
+
+
 def delete_account(api: TestClient, password: str = PASSWORD, confirmation: str = "APAGAR") -> int:
     response = api.post(
         "/account/delete",
@@ -116,9 +121,8 @@ def test_revoke_others_keeps_this_device_and_drops_the_rest(api: TestClient) -> 
     laptop = sign_in(api, "ana@example.com")
     here = sign_in(api, "ana@example.com")
 
-    response = api.post("/account/sessions/revoke-others", headers=WEB)
+    assert revoke_others(api) == (200, {"revoked": 2})
 
-    assert response.json() == {"revoked": 2}
     assert api.get("/auth/me").status_code == 200
     for other in (phone, laptop):
         use_session(api, other)
@@ -131,10 +135,54 @@ def test_revoke_others_never_touches_another_users_sessions(api: TestClient) -> 
     bia = sign_up(api, "bia@example.com")
     sign_up(api, "ana@example.com")
 
-    assert api.post("/account/sessions/revoke-others", headers=WEB).json() == {"revoked": 0}
+    assert revoke_others(api) == (200, {"revoked": 0})
 
     use_session(api, bia)
     assert api.get("/auth/me").status_code == 200
+
+
+def test_revoke_others_requires_the_password(api: TestClient) -> None:
+    other_device = sign_up(api, "ana@example.com")
+    here = sign_in(api, "ana@example.com")
+
+    status, _ = revoke_others(api, password="senha errada demais")
+
+    # Só o cookie (ex.: roubado) não basta para expulsar o dono dos outros aparelhos.
+    assert status == 403
+    use_session(api, other_device)
+    assert api.get("/auth/me").status_code == 200
+    use_session(api, here)
+
+
+def test_password_checks_share_one_limit_per_user(api: TestClient) -> None:
+    sign_up(api, "ana@example.com")
+    for _ in range(3):
+        assert delete_account(api, password="senha errada demais") == 403
+    for _ in range(2):
+        assert revoke_others(api, password="senha errada demais")[0] == 403
+
+    assert revoke_others(api)[0] == 429
+    assert delete_account(api) == 429
+
+
+def test_login_flood_cannot_reset_the_password_check_limit(
+    api: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from carteira.api import throttle  # noqa: PLC0415
+
+    monkeypatch.setattr(throttle, "MAX_TRACKED_KEYS", 3)
+    token = sign_up(api, "ana@example.com")
+    for _ in range(5):
+        assert delete_account(api, password="senha errada demais") == 403
+    for index in range(10):  # chaves novas no limitador de login (descarta as antigas)
+        api.post(
+            "/auth/login",
+            json={"email": f"x{index}@example.com", "password": "y" * 20},
+            headers=WEB,
+        )
+    use_session(api, token)
+
+    assert delete_account(api) == 429
 
 
 # --- apagar conta -----------------------------------------------------------------------

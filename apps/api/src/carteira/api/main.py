@@ -28,6 +28,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.state.settings = settings
     app.state.login_throttle = LoginThrottle()
+    # Separada do login: um flood de logins não descarta o contador de senha de /account.
+    app.state.reauth_throttle = LoginThrottle()
 
     @app.exception_handler(OperationalError)
     def database_unavailable(_request: Request, _exc: OperationalError) -> JSONResponse:
