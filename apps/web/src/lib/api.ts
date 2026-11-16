@@ -83,6 +83,15 @@ export class ApiError extends Error {}
 /** Sessão ausente ou expirada: a interface mostra a tela de login. */
 export class UnauthorizedError extends ApiError {}
 
+/** API fora do ar ou inalcançável: a interface avisa e tenta de novo, sem apagar dados. */
+export class ServiceUnavailableError extends ApiError {
+  constructor() {
+    super("Servidor indisponível no momento. Seus dados continuam salvos.");
+  }
+}
+
+const GATEWAY_STATUSES = new Set([500, 502, 503, 504]);
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   // Header próprio: força preflight em chamadas de outros sites (anti-CSRF).
@@ -91,10 +100,17 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   try {
     response = await fetch(`/api${path}`, { ...init, headers, credentials: "same-origin" });
   } catch {
-    throw new ApiError("Não foi possível falar com a API. Ela está rodando na porta 8000?");
+    throw new ServiceUnavailableError();
   }
   if (response.status === 401) throw new UnauthorizedError(await errorMessage(response));
-  if (!response.ok) throw new ApiError(await errorMessage(response));
+  if (!response.ok) {
+    const detail = await apiDetail(response);
+    // 5xx sem corpo da API = o proxy não alcançou o servidor (fora do ar).
+    if (detail === null && GATEWAY_STATUSES.has(response.status)) {
+      throw new ServiceUnavailableError();
+    }
+    throw new ApiError(detail ?? `Não foi possível concluir (erro ${response.status}).`);
+  }
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }
@@ -107,17 +123,27 @@ function postJson<T>(path: string, body: unknown): Promise<T> {
   });
 }
 
-async function errorMessage(response: Response): Promise<string> {
+async function apiDetail(response: Response): Promise<string | null> {
   try {
     const data = (await response.json()) as { detail?: unknown };
-    if (typeof data.detail === "string") return data.detail;
+    return typeof data.detail === "string" ? data.detail : null;
   } catch {
-    // resposta sem JSON (ex.: proxy sem a API no ar)
+    return null; // resposta sem JSON (ex.: proxy sem a API no ar)
   }
-  if (response.status >= 500) {
-    return "A API não respondeu. Verifique se ela e o banco estão rodando.";
+}
+
+async function errorMessage(response: Response): Promise<string> {
+  return (await apiDetail(response)) ?? `Não foi possível concluir (erro ${response.status}).`;
+}
+
+/** true se a API respondeu ao /health (usado para reconectar sozinho). */
+export async function checkHealth(): Promise<boolean> {
+  try {
+    const response = await fetch("/api/health", { cache: "no-store" });
+    return response.ok;
+  } catch {
+    return false;
   }
-  return `Não foi possível concluir (erro ${response.status}).`;
 }
 
 export const me = () => request<Account>("/auth/me");

@@ -16,12 +16,13 @@ const SOURCE_LABEL = {
 const dateTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
 
 export function ImportView() {
-  const { status, quotes, setQuotes, importFile, lastImport, imports, undoImport } = usePortfolio();
+  const { status, quotes, setQuotes, importFile, lastImport, imports, undoImport, offline } =
+    usePortfolio();
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   function handle(file: File | undefined) {
-    if (!file) return;
+    if (!file || offline) return;
     void importFile(file);
     if (inputRef.current) inputRef.current.value = "";
   }
@@ -37,7 +38,14 @@ export function ImportView() {
           </p>
         </div>
 
+        {offline && (
+          <p className="bg-warn-bg text-warn-ink rounded-xl p-4 text-sm">
+            Importar está indisponível enquanto o servidor estiver fora do ar.
+          </p>
+        )}
+
         <label
+          aria-disabled={offline}
           onDragOver={(event) => {
             event.preventDefault();
             setDragging(true);
@@ -64,6 +72,7 @@ export function ImportView() {
             type="file"
             accept=".csv,.txt,.xlsx"
             className="sr-only"
+            disabled={offline}
             onChange={(event) => handle(event.target.files?.[0])}
           />
         </label>
@@ -72,6 +81,7 @@ export function ImportView() {
           <input
             type="checkbox"
             checked={quotes}
+            disabled={offline}
             onChange={(event) => setQuotes(event.target.checked)}
             className="mt-0.5 size-4 accent-[var(--petrol)]"
           />

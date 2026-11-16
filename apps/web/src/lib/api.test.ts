@@ -1,6 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ApiError, getPortfolio, importFile, login, me, UnauthorizedError } from "./api";
+import {
+  checkHealth,
+  getPortfolio,
+  importFile,
+  login,
+  me,
+  ServiceUnavailableError,
+  UnauthorizedError,
+} from "./api";
 
 function mockFetch(status: number, body: unknown) {
   // Uma resposta nova por chamada: o corpo de um Response só pode ser lido uma vez.
@@ -51,13 +59,42 @@ describe("cliente da API", () => {
     );
   });
 
-  it("explica quando a API está fora do ar", async () => {
+  it("rede indisponível vira ServiceUnavailableError", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
 
     const error = await getPortfolio(false).catch((e: unknown) => e);
 
-    expect(error).toBeInstanceOf(ApiError);
-    expect((error as Error).message).toMatch(/API/);
+    expect(error).toBeInstanceOf(ServiceUnavailableError);
+    expect((error as Error).message).toMatch(/indisponível/);
+  });
+
+  it.each([500, 502, 503, 504])(
+    "%i sem resposta da API vira ServiceUnavailableError",
+    async (status) => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockImplementation(async () => new Response("Internal Server Error", { status })),
+      );
+
+      await expect(me()).rejects.toBeInstanceOf(ServiceUnavailableError);
+    },
+  );
+
+  it("erro 5xx com mensagem da API continua sendo erro comum", async () => {
+    mockFetch(500, { detail: "Valores fora do intervalo aceito." });
+
+    const error = await me().catch((e: unknown) => e);
+
+    expect(error).not.toBeInstanceOf(ServiceUnavailableError);
+    expect((error as Error).message).toBe("Valores fora do intervalo aceito.");
+  });
+
+  it("checkHealth diz se a API respondeu", async () => {
+    mockFetch(200, { status: "ok" });
+    await expect(checkHealth()).resolves.toBe(true);
+
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
+    await expect(checkHealth()).resolves.toBe(false);
   });
 
   it("pede cotações só com opt-in", async () => {

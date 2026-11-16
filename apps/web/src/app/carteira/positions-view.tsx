@@ -2,11 +2,13 @@
 
 import { EmptyPortfolio, SignedMoney, SignedPercent } from "@/components/finance";
 import { usePortfolio } from "@/components/portfolio-provider";
+import { PortfolioUnavailable } from "@/components/service-status";
 import type { Position, Sale } from "@/lib/api";
 import { formatDate, formatMoney, formatPercent, formatQuantity } from "@/lib/format";
 
 export function PositionsView() {
-  const { data, hidden } = usePortfolio();
+  const { data, hidden, offline } = usePortfolio();
+  if (!data && offline) return <PortfolioUnavailable />;
   if (!data || (data.positions.length === 0 && data.realized.length === 0)) {
     return <EmptyPortfolio />;
   }
