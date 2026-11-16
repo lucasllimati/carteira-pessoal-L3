@@ -82,22 +82,31 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
   const [quotes, setQuotesState] = useState(false);
   const quotesRef = useRef(false);
 
-  const handleError = useCallback((error: unknown) => {
-    if (error instanceof api.ServiceUnavailableError) {
-      // Mantém os dados já carregados na tela; só avisa e tenta de novo depois.
-      setOffline(true);
-      setStatus({ kind: "idle" });
-      return;
-    }
-    if (error instanceof api.UnauthorizedError) {
-      setSession({ kind: "anonymous" });
-      setData(null);
-      setImports([]);
-      setStatus({ kind: "idle" });
-      return;
-    }
-    setStatus({ kind: "error", message: messageOf(error) });
+  /** Volta para a tela de login sem deixar nada da conta anterior na memória da página. */
+  const signedOut = useCallback(() => {
+    setSession({ kind: "anonymous" });
+    setData(null);
+    setImports([]);
+    setLastImport(null);
+    setStatus({ kind: "idle" });
   }, []);
+
+  const handleError = useCallback(
+    (error: unknown) => {
+      if (error instanceof api.ServiceUnavailableError) {
+        // Mantém os dados já carregados na tela; só avisa e tenta de novo depois.
+        setOffline(true);
+        setStatus({ kind: "idle" });
+        return;
+      }
+      if (error instanceof api.UnauthorizedError) {
+        signedOut();
+        return;
+      }
+      setStatus({ kind: "error", message: messageOf(error) });
+    },
+    [signedOut],
+  );
 
   const reload = useCallback(
     async (withQuotes: boolean) => {
@@ -189,12 +198,16 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       signOut: async () => {
         try {
           await api.logout();
-        } finally {
-          setSession({ kind: "anonymous" });
-          setData(null);
-          setImports([]);
-          setLastImport(null);
+        } catch (error) {
+          if (error instanceof api.ServiceUnavailableError) {
+            // O cookie é HttpOnly: só o servidor encerra a sessão. Fingir que saiu
+            // deixaria a sessão válida e a pessoa logada de novo ao recarregar.
+            setOffline(true);
+            return;
+          }
+          // 401 = sessão já tinha acabado; qualquer outro erro também cai no login.
         }
+        signedOut();
       },
       importFile: async (file) => {
         setStatus({ kind: "loading", message: `Importando ${file.name}…` });
@@ -240,6 +253,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       enter,
       reload,
       handleError,
+      signedOut,
     ],
   );
 
