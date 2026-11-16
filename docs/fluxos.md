@@ -81,6 +81,7 @@ flowchart LR
 
 - **Ledger é a fonte da verdade**; tudo o mais é recalculável (`recompute(user, since=data)`).
 - **Idempotência:** `dedupe_key` + hash do arquivo, então reimportar não duplica.
+- **LGPD:** cada pessoa exporta tudo o que é dela em JSON (`GET /account/export`) e pode apagar a conta, com senha e a palavra `APAGAR`; o `ON DELETE CASCADE` leva sessões, importações e lançamentos. Também pode sair dos outros dispositivos. Plano: [plans/2026-11-16-lgpd-account.md](plans/2026-11-16-lgpd-account.md).
 - Cotações: só com opt-in do usuário, enviando apenas os tickers ([ADR 0003](adr/0003-provedor-de-cotacoes.md)).
 - Prioridade dos conectores e formato por corretora: [ADR 0002](adr/0002-conectores-por-corretora.md).
 - Regras: `.claude/rules/pipelines.md`. Diagrama de sequência: [architecture/overview.md](architecture/overview.md).

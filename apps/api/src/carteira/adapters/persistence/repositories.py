@@ -37,6 +37,10 @@ class UserRepository:
     def count(self) -> int:
         return self._session.scalar(select(func.count()).select_from(UserRow)) or 0
 
+    def delete(self, user_id: uuid.UUID) -> None:
+        """Apaga a conta; o `ON DELETE CASCADE` leva sessões, importações e lançamentos."""
+        self._session.execute(delete(UserRow).where(UserRow.id == user_id))
+
 
 class SessionRepository:
     def __init__(self, session: Session) -> None:
@@ -58,6 +62,22 @@ class SessionRepository:
 
     def remove_expired(self, now: datetime) -> None:
         self._session.execute(delete(SessionRow).where(SessionRow.expires_at <= now))
+
+    def list_active(self, user_id: uuid.UUID, now: datetime) -> Sequence[SessionRow]:
+        return self._session.scalars(
+            select(SessionRow)
+            .where(SessionRow.user_id == user_id, SessionRow.expires_at > now)
+            .order_by(SessionRow.created_at)
+        ).all()
+
+    def remove_all_except(self, user_id: uuid.UUID, keep_token_hash: str) -> int:
+        """Encerra as outras sessões do usuário. Devolve quantas existiam."""
+        removed = self._session.scalars(
+            delete(SessionRow)
+            .where(SessionRow.user_id == user_id, SessionRow.token_hash != keep_token_hash)
+            .returning(SessionRow.token_hash)
+        ).all()
+        return len(removed)
 
 
 _LOCK_SPACE = 2**63 - 1  # chave do advisory lock precisa caber em bigint
@@ -163,12 +183,15 @@ class LedgerRepository:
         return inserted
 
     def list_trades(self, user_id: uuid.UUID) -> list[Trade]:
-        rows = self._session.scalars(
+        return [_to_trade(row) for row in self.list_trade_rows(user_id)]
+
+    def list_trade_rows(self, user_id: uuid.UUID) -> Sequence[TradeRow]:
+        """Lançamentos como estão gravados (com id e importação), para a exportação."""
+        return self._session.scalars(
             select(TradeRow)
             .where(TradeRow.user_id == user_id)
             .order_by(TradeRow.trade_date, TradeRow.created_at, TradeRow.id)
-        )
-        return [_to_trade(row) for row in rows]
+        ).all()
 
     def delete_import(self, user_id: uuid.UUID, import_id: uuid.UUID) -> None:
         self._session.execute(
