@@ -48,6 +48,15 @@ def app_settings(request: Request) -> Settings:
     return settings
 
 
+def client_ip(request: Request) -> str:
+    """IP de quem chamou, para o limite de tentativas.
+
+    Usa só o endereço da conexão: headers como X-Forwarded-For são forjáveis. Atrás do
+    Cloudflare Tunnel, trocar por `CF-Connecting-IP` quando a origem for o túnel.
+    """
+    return request.client.host if request.client else "desconhecido"
+
+
 def require_web_client(
     x_carteira_client: Annotated[str | None, Header()] = None,
     sec_fetch_site: Annotated[str | None, Header()] = None,

@@ -1,6 +1,7 @@
 """Casos de uso de conta e sessão (senha + cookie de sessão; 2FA virá depois)."""
 
 import re
+import unicodedata
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -34,7 +35,8 @@ class InvalidCredentialsError(DomainError):
 
 def normalize_email(raw: str) -> str:
     email = raw.strip().lower()
-    if not _EMAIL.fullmatch(email):
+    has_control = any(unicodedata.category(char).startswith("C") for char in email)
+    if has_control or not _EMAIL.fullmatch(email):
         raise InvalidEmailError("E-mail inválido.")
     return email
 
@@ -55,6 +57,8 @@ def register(
     if users.get_by_email(email) is not None:
         raise EmailInUseError("Já existe uma conta com este e-mail.")
     user = users.add(email, hash_password(password))
+    if user is None:  # outro cadastro com o mesmo e-mail venceu a corrida
+        raise EmailInUseError("Já existe uma conta com este e-mail.")
     return email, _start_session(sessions, user.id, datetime.now(UTC))
 
 

@@ -79,6 +79,7 @@ def make_settings(env: AppEnv = AppEnv.LOCAL) -> Settings:
         app_master_key=base64.b64encode(b"k" * 32).decode(),
         app_session_secret="s" * 32,
         postgres_password="db-password",
+        allow_registration=True,
     )
 
 

@@ -4,7 +4,17 @@ import uuid
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Header,
+    HTTPException,
+    Query,
+    Response,
+    UploadFile,
+    status,
+)
 from pydantic import BaseModel
 
 from carteira.adapters.persistence.repositories import LedgerRepository
@@ -116,7 +126,13 @@ def portfolio(
     repo: Ledger,
     provider: Annotated[QuoteProvider, Depends(get_quote_provider)],
     quotes: Annotated[bool, Query(description="Busca cotações (envia só os tickers)")] = False,
+    x_carteira_client: Annotated[str | None, Header()] = None,
+    sec_fetch_site: Annotated[str | None, Header()] = None,
 ) -> PreviewOut:
+    if quotes:
+        # Buscar cotações envia dados a terceiro: exige o mesmo anti-CSRF das mutações,
+        # para um site externo não disparar isso abrindo a URL com o cookie da sessão.
+        require_web_client(x_carteira_client, sec_fetch_site)
     try:
         result = imports.load_portfolio(repo, user_id)
     except DomainError as exc:  # pragma: no cover - o ledger é validado em cada importação

@@ -4,8 +4,9 @@ import uuid
 from collections.abc import Iterable, Sequence
 from datetime import datetime
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from carteira.adapters.persistence.models import ImportRow, SessionRow, TradeRow, UserRow
@@ -23,11 +24,18 @@ class UserRepository:
     def get(self, user_id: uuid.UUID) -> UserRow | None:
         return self._session.get(UserRow, user_id)
 
-    def add(self, email: str, password_hash: str) -> UserRow:
+    def add(self, email: str, password_hash: str) -> UserRow | None:
+        """Cria a conta; None se o e-mail já existir (corrida com outro cadastro)."""
         row = UserRow(email=email, password_hash=password_hash)
-        self._session.add(row)
-        self._session.flush()
+        try:
+            with self._session.begin_nested():
+                self._session.add(row)
+        except IntegrityError:
+            return None
         return row
+
+    def count(self) -> int:
+        return self._session.scalar(select(func.count()).select_from(UserRow)) or 0
 
 
 class SessionRepository:
@@ -52,11 +60,22 @@ class SessionRepository:
         self._session.execute(delete(SessionRow).where(SessionRow.expires_at <= now))
 
 
+_LOCK_SPACE = 2**63 - 1  # chave do advisory lock precisa caber em bigint
+INSERT_BATCH_SIZE = 1000  # 11 parâmetros por linha; o Postgres aceita até 65.535
+
+
 class LedgerRepository:
     """Importações e lançamentos de um usuário."""
 
     def __init__(self, session: Session) -> None:
         self._session = session
+
+    def lock_user(self, user_id: uuid.UUID) -> None:
+        """Serializa importações/exclusões do mesmo usuário até o fim da transação.
+
+        Sem isso, duas importações simultâneas validariam o ledger sem ver uma à outra.
+        """
+        self._session.execute(select(func.pg_advisory_xact_lock(user_id.int % _LOCK_SPACE)))
 
     def find_import_by_hash(self, user_id: uuid.UUID, file_sha256: str) -> ImportRow | None:
         return self._session.scalar(
@@ -132,13 +151,16 @@ class LedgerRepository:
             }
             for trade, key in trades
         ]
-        statement = (
-            insert(TradeRow)
-            .values(rows)
-            .on_conflict_do_nothing(index_elements=["user_id", "dedupe_key"])
-            .returning(TradeRow.id)
-        )
-        return len(self._session.scalars(statement).all())
+        inserted = 0
+        for start in range(0, len(rows), INSERT_BATCH_SIZE):
+            statement = (
+                insert(TradeRow)
+                .values(rows[start : start + INSERT_BATCH_SIZE])
+                .on_conflict_do_nothing(index_elements=["user_id", "dedupe_key"])
+                .returning(TradeRow.id)
+            )
+            inserted += len(self._session.scalars(statement).all())
+        return inserted
 
     def list_trades(self, user_id: uuid.UUID) -> list[Trade]:
         rows = self._session.scalars(

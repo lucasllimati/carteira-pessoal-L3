@@ -155,3 +155,34 @@ def test_import_arithmetic_errors_become_422(
     response = api.post("/imports", files={"file": ("c.csv", FILE_1, "text/csv")}, headers=WEB)
 
     assert response.status_code == 422
+
+
+def test_quotes_on_portfolio_require_the_web_client_header(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+
+    assert api.get("/portfolio?quotes=true").status_code == 403
+    assert api.get("/portfolio").status_code == 200
+
+
+def test_large_history_is_inserted_in_batches(api: TestClient) -> None:
+    from datetime import date, timedelta  # noqa: PLC0415
+
+    login_as(api, "ana@example.com")
+    start = date(2000, 1, 3)
+    lines = [HEADER] + [
+        f"{(start + timedelta(days=i)).strftime('%d/%m/%Y')};ITSA4;compra;1;10,00;0"
+        for i in range(6500)
+    ]
+
+    result = send(api, "\n".join(lines).encode())
+
+    assert result["inserted"] == 6500
+
+
+def test_values_beyond_column_limits_are_rejected_with_422(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    content = "\n".join([HEADER, "10/01/2026;ITSA4;compra;1;9999999999999;0"]).encode()
+
+    response = api.post("/imports", files={"file": ("c.csv", content, "text/csv")}, headers=WEB)
+
+    assert response.status_code == 422

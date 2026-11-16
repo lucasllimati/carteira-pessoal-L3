@@ -150,3 +150,87 @@ def test_default_session_factory_is_built_from_settings() -> None:
         assert isinstance(get_session_factory(), sessionmaker)
     finally:
         get_session_factory.cache_clear()
+
+
+def test_first_account_can_register_without_the_flag_but_not_a_second(
+    session_factory: object,
+) -> None:
+    from carteira.api.deps import get_session_factory  # noqa: PLC0415
+    from carteira.api.main import create_app  # noqa: PLC0415
+    from conftest import make_settings  # noqa: PLC0415
+
+    settings = make_settings()
+    settings.allow_registration = False
+    app = create_app(settings)
+    app.dependency_overrides[get_session_factory] = lambda: session_factory
+    client = TestClient(app)
+    first = {"email": "ana@example.com", "password": PASSWORD}
+    second = {"email": "bia@example.com", "password": PASSWORD}
+
+    assert client.post("/auth/register", json=first, headers=WEB).status_code == 201
+    client.cookies.clear()
+    assert client.post("/auth/register", json=second, headers=WEB).status_code == 403
+
+
+def test_lockout_is_per_email_and_ip_so_others_can_still_log_in(api: TestClient) -> None:
+    from carteira.api.deps import client_ip  # noqa: PLC0415
+
+    register(api)
+    api.cookies.clear()
+    wrong = {"email": "ana@example.com", "password": "x" * 20}
+    api.app.dependency_overrides[client_ip] = lambda: "203.0.113.9"  # type: ignore[attr-defined]
+    for _ in range(6):
+        api.post("/auth/login", json=wrong, headers=WEB)
+
+    api.app.dependency_overrides[client_ip] = lambda: "198.51.100.7"  # type: ignore[attr-defined]
+    ok = api.post(
+        "/auth/login", json={"email": "ana@example.com", "password": PASSWORD}, headers=WEB
+    )
+
+    assert ok.status_code == 200
+
+
+def test_password_spraying_from_one_ip_is_throttled(api: TestClient) -> None:
+    from carteira.api.throttle import MAX_FAILURES_PER_IP  # noqa: PLC0415
+
+    statuses = [
+        api.post(
+            "/auth/login", json={"email": f"user{i}@example.com", "password": "x" * 20}, headers=WEB
+        ).status_code
+        for i in range(MAX_FAILURES_PER_IP + 1)
+    ]
+
+    assert statuses[-1] == 429
+
+
+def test_password_hashing_concurrency_is_bounded(
+    api: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from carteira.core import security  # noqa: PLC0415
+
+    monkeypatch.setattr(security, "HASH_WAIT_SECONDS", 0.05)
+    monkeypatch.setattr(security, "_hash_slots", __import__("threading").BoundedSemaphore(1))
+    security._hash_slots.acquire()
+    try:
+        response = api.post(
+            "/auth/login", json={"email": "ana@example.com", "password": "x" * 20}, headers=WEB
+        )
+    finally:
+        security._hash_slots.release()
+
+    assert response.status_code == 503
+
+
+def test_session_cookie_is_secure_behind_an_https_proxy(api: TestClient) -> None:
+    header = api.post(
+        "/auth/register",
+        json={"email": "ana@example.com", "password": PASSWORD},
+        headers={**WEB, "x-forwarded-proto": "https"},
+    ).headers["set-cookie"]
+
+    assert "secure" in header.lower()
+
+
+@pytest.mark.parametrize("email", ["ana\x00@example.com", "ana\u202e@example.com"])
+def test_control_characters_in_email_are_rejected(api: TestClient, email: str) -> None:
+    assert register(api, email=email).status_code == 422  # type: ignore[attr-defined]

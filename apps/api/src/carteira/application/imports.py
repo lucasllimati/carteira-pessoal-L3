@@ -15,6 +15,7 @@ inteira é desfeita.
 """
 
 import hashlib
+import unicodedata
 import uuid
 from collections import Counter
 from collections.abc import Sequence
@@ -39,6 +40,16 @@ class ImportNotFoundError(DomainError):
 
 class ImportInUseError(DomainError):
     """Desfazer a importação deixaria o ledger inconsistente."""
+
+
+class ValueOutOfRangeError(DomainError):
+    """Valor que não cabe nas colunas do banco."""
+
+
+# Limites das colunas NUMERIC (ver models.py): parte inteira de cada uma.
+_MAX_QUANTITY = Decimal(10) ** 18
+_MAX_UNIT_PRICE = Decimal(10) ** 12
+_MAX_FEES = Decimal(10) ** 18
 
 
 @dataclass(frozen=True, slots=True)
@@ -76,6 +87,21 @@ def dedupe_keys(trades: Sequence[Trade]) -> list[str]:
     return keys
 
 
+def _clean_file_name(raw: str) -> str:
+    cleaned = "".join(c for c in raw if not unicodedata.category(c).startswith("C"))
+    return cleaned.strip()[-255:] or "arquivo"
+
+
+def _check_ranges(trades: Sequence[Trade]) -> None:
+    for trade in trades:
+        if (
+            trade.quantity >= _MAX_QUANTITY
+            or trade.unit_price.amount >= _MAX_UNIT_PRICE
+            or trade.fees.amount >= _MAX_FEES
+        ):
+            raise ValueOutOfRangeError("Valores do arquivo fora do intervalo aceito.")
+
+
 def import_file(
     repo: LedgerRepository, user_id: uuid.UUID, file_name: str, content: bytes
 ) -> ImportResult:
@@ -83,9 +109,11 @@ def import_file(
     if not parsed.trades:
         first = parsed.errors[0].message if parsed.errors else "Arquivo vazio."
         raise EmptyImportError(f"Nenhum lançamento válido no arquivo. {first}")
+    _check_ranges(parsed.trades)
     file_hash = hashlib.sha256(content).hexdigest()
-    safe_name = file_name[-255:] or "arquivo"
+    safe_name = _clean_file_name(file_name)
 
+    repo.lock_user(user_id)
     existing = repo.find_import_by_hash(user_id, file_hash)
     if existing is not None:
         return ImportResult(
@@ -126,6 +154,7 @@ def import_file(
 
 
 def delete_import(repo: LedgerRepository, user_id: uuid.UUID, import_id: uuid.UUID) -> None:
+    repo.lock_user(user_id)
     if repo.get_import(user_id, import_id) is None:
         raise ImportNotFoundError("Importação não encontrada.")
     repo.delete_import(user_id, import_id)
