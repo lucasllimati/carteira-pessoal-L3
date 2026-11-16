@@ -5,18 +5,20 @@ import Link from "next/link";
 import { AllocationBar } from "@/components/allocation-bar";
 import { CURRENCY_NAME, EmptyPortfolio, SignedMoney, SignedPercent } from "@/components/finance";
 import { usePortfolio } from "@/components/portfolio-provider";
-import type { CurrencySummary, PortfolioPreview, Position } from "@/lib/api";
+import type { CurrencySummary, Portfolio, Position } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
 
 export function Overview() {
   const { data, hidden, quotes, status } = usePortfolio();
 
   if (!data) {
-    if (status.kind === "loading") {
-      return <p className="text-muted animate-pulse">Calculando a carteira…</p>;
-    }
-    return <EmptyPortfolio />;
+    return status.kind === "loading" ? (
+      <p className="text-muted animate-pulse">{status.message}</p>
+    ) : (
+      <EmptyPortfolio />
+    );
   }
+  if (data.positions.length === 0 && data.realized.length === 0) return <EmptyPortfolio />;
 
   return (
     <div className="flex flex-col gap-10">
@@ -50,7 +52,7 @@ function CurrencySection({
 }: {
   summary: CurrencySummary;
   positions: Position[];
-  data: PortfolioPreview;
+  data: Portfolio;
   hidden: boolean;
 }) {
   const { currency } = summary;

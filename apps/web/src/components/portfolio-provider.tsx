@@ -1,38 +1,37 @@
 "use client";
 
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
-import { ApiError, type PortfolioPreview, previewPortfolio } from "@/lib/api";
+import * as api from "@/lib/api";
+import type { Account, ImportResult, ImportSummary, Portfolio } from "@/lib/api";
+
+type Session =
+  { kind: "checking" } | { kind: "anonymous" } | { kind: "signed-in"; account: Account };
 
 type Status =
-  | { kind: "empty" }
-  | { kind: "loading"; fileName: string }
-  | { kind: "error"; message: string }
-  | { kind: "ready"; fileName: string; data: PortfolioPreview };
+  { kind: "idle" } | { kind: "loading"; message: string } | { kind: "error"; message: string };
 
 type PortfolioContextValue = {
+  session: Session;
   status: Status;
-  /** Último resultado válido, mantido durante um novo envio ou erro. */
-  data: PortfolioPreview | null;
-  fileName: string | null;
+  /** Carteira salva do usuário logado (null até carregar). */
+  data: Portfolio | null;
+  imports: ImportSummary[];
+  lastImport: ImportResult | null;
   hidden: boolean;
   quotes: boolean;
+  signIn: (email: string, password: string) => Promise<void>;
+  signUp: (email: string, password: string) => Promise<void>;
+  signOut: () => Promise<void>;
   importFile: (file: File) => Promise<void>;
+  undoImport: (id: string) => Promise<void>;
   setQuotes: (enabled: boolean) => void;
   toggleHidden: () => void;
 };
 
 const PortfolioContext = createContext<PortfolioContextValue | null>(null);
 
-// Só preferências de interface ficam no navegador; os dados da carteira ficam em memória.
+// Só preferências de interface ficam no navegador; os dados vêm da API a cada visita.
 const QUOTES_KEY = "carteira:quotes-opt-in";
 const HIDDEN_KEY = "carteira:hide-values";
 
@@ -52,47 +51,124 @@ function writeFlag(key: string, value: boolean): void {
   }
 }
 
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : "Erro inesperado.";
+}
+
 export function PortfolioProvider({ children }: { children: React.ReactNode }) {
-  const [status, setStatus] = useState<Status>({ kind: "empty" });
-  const [data, setData] = useState<PortfolioPreview | null>(null);
-  const [fileName, setFileName] = useState<string | null>(null);
+  const [session, setSession] = useState<Session>({ kind: "checking" });
+  const [status, setStatus] = useState<Status>({ kind: "idle" });
+  const [data, setData] = useState<Portfolio | null>(null);
+  const [imports, setImports] = useState<ImportSummary[]>([]);
+  const [lastImport, setLastImport] = useState<ImportResult | null>(null);
   const [hidden, setHidden] = useState(false);
   const [quotes, setQuotesState] = useState(false);
-  const lastFile = useRef<File | null>(null);
+
+  const handleError = useCallback((error: unknown) => {
+    if (error instanceof api.UnauthorizedError) {
+      setSession({ kind: "anonymous" });
+      setData(null);
+      setImports([]);
+      return;
+    }
+    setStatus({ kind: "error", message: messageOf(error) });
+  }, []);
+
+  const reload = useCallback(
+    async (withQuotes: boolean) => {
+      setStatus({
+        kind: "loading",
+        message: withQuotes ? "Carregando a carteira e as cotações…" : "Carregando a carteira…",
+      });
+      try {
+        const [portfolio, history] = await Promise.all([
+          api.getPortfolio(withQuotes),
+          api.listImports(),
+        ]);
+        setData(portfolio);
+        setImports(history);
+        setStatus({ kind: "idle" });
+      } catch (error) {
+        handleError(error);
+      }
+    },
+    [handleError],
+  );
 
   useEffect(() => {
+    const withQuotes = readFlag(QUOTES_KEY);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- preferências lidas após montar (evita divergência com o HTML do servidor)
     setHidden(readFlag(HIDDEN_KEY));
-    setQuotesState(readFlag(QUOTES_KEY));
-  }, []);
+    setQuotesState(withQuotes);
+    api
+      .me()
+      .then((account) => {
+        setSession({ kind: "signed-in", account });
+        return reload(withQuotes);
+      })
+      .catch((error: unknown) => {
+        if (error instanceof api.UnauthorizedError) setSession({ kind: "anonymous" });
+        else {
+          setSession({ kind: "anonymous" });
+          setStatus({ kind: "error", message: messageOf(error) });
+        }
+      });
+  }, [reload]);
 
-  const run = useCallback(async (file: File, withQuotes: boolean) => {
-    lastFile.current = file;
-    setStatus({ kind: "loading", fileName: file.name });
-    try {
-      const result = await previewPortfolio(file, { quotes: withQuotes });
-      setData(result);
-      setFileName(file.name);
-      setStatus({ kind: "ready", fileName: file.name, data: result });
-    } catch (error) {
-      const message =
-        error instanceof ApiError ? error.message : "Erro inesperado ao ler o arquivo.";
-      setStatus({ kind: "error", message });
-    }
-  }, []);
+  const enter = useCallback(
+    async (action: typeof api.login, email: string, password: string) => {
+      const account = await action(email, password);
+      setSession({ kind: "signed-in", account });
+      setStatus({ kind: "idle" });
+      await reload(quotes);
+    },
+    [quotes, reload],
+  );
 
   const value = useMemo<PortfolioContextValue>(
     () => ({
+      session,
       status,
       data,
-      fileName,
+      imports,
+      lastImport,
       hidden,
       quotes,
-      importFile: (file) => run(file, quotes),
+      signIn: (email, password) => enter(api.login, email, password),
+      signUp: (email, password) => enter(api.register, email, password),
+      signOut: async () => {
+        try {
+          await api.logout();
+        } finally {
+          setSession({ kind: "anonymous" });
+          setData(null);
+          setImports([]);
+          setLastImport(null);
+        }
+      },
+      importFile: async (file) => {
+        setStatus({ kind: "loading", message: `Importando ${file.name}…` });
+        try {
+          setLastImport(await api.importFile(file));
+          await reload(quotes);
+        } catch (error) {
+          handleError(error);
+        }
+      },
+      undoImport: async (id) => {
+        setStatus({ kind: "loading", message: "Desfazendo a importação…" });
+        try {
+          await api.deleteImport(id);
+          setLastImport(null);
+          await reload(quotes);
+        } catch (error) {
+          handleError(error);
+        }
+      },
       setQuotes: (enabled) => {
         setQuotesState(enabled);
         writeFlag(QUOTES_KEY, enabled);
-        if (lastFile.current) void run(lastFile.current, enabled);
+        void reload(enabled);
       },
       toggleHidden: () =>
         setHidden((current) => {
@@ -100,7 +176,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
           return !current;
         }),
     }),
-    [status, data, fileName, hidden, quotes, run],
+    [session, status, data, imports, lastImport, hidden, quotes, enter, reload, handleError],
   );
 
   return <PortfolioContext.Provider value={value}>{children}</PortfolioContext.Provider>;

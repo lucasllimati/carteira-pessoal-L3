@@ -14,6 +14,7 @@ import {
   PositionsIcon,
   TaxIcon,
 } from "./icons";
+import { AuthScreen } from "./auth-screen";
 import { usePortfolio } from "./portfolio-provider";
 
 type NavItem = {
@@ -45,8 +46,17 @@ function isActive(pathname: string, href: string): boolean {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { hidden, toggleHidden, fileName } = usePortfolio();
+  const { hidden, toggleHidden, session, signOut } = usePortfolio();
   const current = [...NAV, MOBILE_NAV[3]].find((item) => isActive(pathname, item.href));
+
+  if (session.kind === "checking") {
+    return (
+      <p className="text-muted grid min-h-screen place-items-center" aria-live="polite">
+        Abrindo sua carteira…
+      </p>
+    );
+  }
+  if (session.kind === "anonymous") return <AuthScreen />;
 
   return (
     <div className="flex min-h-screen">
@@ -105,19 +115,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <header className="border-line bg-bg/90 sticky top-0 z-20 flex items-center justify-between gap-3 border-b px-4 py-3 backdrop-blur sm:px-8">
           <div className="min-w-0">
             <p className="truncate text-base font-semibold">{current?.label ?? "Carteira"}</p>
-            {fileName && <p className="text-muted truncate text-xs">Arquivo atual: {fileName}</p>}
+            <p className="text-muted truncate text-xs">{session.account.email}</p>
           </div>
-          <button
-            type="button"
-            onClick={toggleHidden}
-            aria-pressed={hidden}
-            className="border-line bg-surface hover:bg-mist focus-visible:outline-petrol flex shrink-0 items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
-          >
-            {hidden ? <EyeOffIcon className="size-4" /> : <EyeIcon className="size-4" />}
-            <span className="sr-only sm:not-sr-only">
-              {hidden ? "Mostrar valores" : "Ocultar valores"}
-            </span>
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleHidden}
+              aria-pressed={hidden}
+              className="border-line bg-surface hover:bg-mist focus-visible:outline-petrol flex shrink-0 items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              {hidden ? <EyeOffIcon className="size-4" /> : <EyeIcon className="size-4" />}
+              <span className="sr-only sm:not-sr-only">
+                {hidden ? "Mostrar valores" : "Ocultar valores"}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void signOut()}
+              className="text-muted hover:bg-mist hover:text-ink focus-visible:outline-petrol rounded-lg px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              Sair
+            </button>
+          </div>
         </header>
 
         <main
