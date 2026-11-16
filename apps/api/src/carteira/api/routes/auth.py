@@ -75,9 +75,16 @@ def register(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
     session_repo: Sessions,
     ip: ClientIp,
 ) -> AccountOut:
-    # Fechado por padrão: fora do local nunca (contas da família virão por convite);
-    # no local, só a primeira conta, ou todas com ALLOW_REGISTRATION=true.
-    if settings.is_protected_env or not (settings.allow_registration or user_repo.count() == 0):
+    if settings.is_protected_env:
+        # Fora do local nunca (contas da família virão por convite).
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Cadastro fechado.")
+    try:
+        # Entrada inválida é recusada antes de qualquer acesso ao banco.
+        auth.check_registration(body.email, body.password)
+    except (auth.InvalidEmailError, WeakPasswordError) as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
+    # No local, só a primeira conta, ou todas com ALLOW_REGISTRATION=true.
+    if not (settings.allow_registration or user_repo.count() == 0):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Cadastro fechado.")
     if not _throttle(request).attempt([f"ip:{ip}"], MAX_FAILURES_PER_IP):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, _TOO_MANY)

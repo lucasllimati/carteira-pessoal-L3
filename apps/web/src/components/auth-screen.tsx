@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 
+import { credentialsError, MIN_PASSWORD_LENGTH } from "@/lib/credentials";
+
 import { usePortfolio } from "./portfolio-provider";
 
 type Mode = "signin" | "signup";
-
-const MIN_PASSWORD = 12;
 
 /** Entrar ou criar conta. Mostrada no lugar do app quando não há sessão. */
 export function AuthScreen() {
@@ -19,6 +19,11 @@ export function AuthScreen() {
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const invalid = credentialsError(email, password, mode);
+    if (invalid) {
+      setError(invalid);
+      return;
+    }
     setError(null);
     setBusy(true);
     try {
@@ -71,7 +76,7 @@ export function AuthScreen() {
               type="password"
               autoComplete={signup ? "new-password" : "current-password"}
               required
-              minLength={signup ? MIN_PASSWORD : undefined}
+              minLength={signup ? MIN_PASSWORD_LENGTH : undefined}
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               aria-describedby={signup ? "dica-senha" : undefined}
@@ -79,8 +84,8 @@ export function AuthScreen() {
             />
             {signup && (
               <span id="dica-senha" className="text-muted text-xs font-normal">
-                Pelo menos {MIN_PASSWORD} caracteres. Uma frase com várias palavras é mais segura e
-                fácil de lembrar.
+                Pelo menos {MIN_PASSWORD_LENGTH} caracteres. Uma frase com várias palavras é mais
+                segura e fácil de lembrar.
               </span>
             )}
           </label>

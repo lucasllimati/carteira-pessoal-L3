@@ -1,12 +1,24 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import * as api from "@/lib/api";
 import type { Account, ImportResult, ImportSummary, Portfolio } from "@/lib/api";
 
 type Session =
-  { kind: "checking" } | { kind: "anonymous" } | { kind: "signed-in"; account: Account };
+  | { kind: "checking" }
+  /** Não deu para saber se há sessão: o servidor não respondeu. */
+  | { kind: "unavailable" }
+  | { kind: "anonymous" }
+  | { kind: "signed-in"; account: Account };
 
 type Status =
   { kind: "idle" } | { kind: "loading"; message: string } | { kind: "error"; message: string };
@@ -14,12 +26,15 @@ type Status =
 type PortfolioContextValue = {
   session: Session;
   status: Status;
+  /** true quando a última chamada não alcançou o servidor; os dados exibidos são os últimos carregados. */
+  offline: boolean;
   /** Carteira salva do usuário logado (null até carregar). */
   data: Portfolio | null;
   imports: ImportSummary[];
   lastImport: ImportResult | null;
   hidden: boolean;
   quotes: boolean;
+  retry: () => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -34,6 +49,7 @@ const PortfolioContext = createContext<PortfolioContextValue | null>(null);
 // Só preferências de interface ficam no navegador; os dados vêm da API a cada visita.
 const QUOTES_KEY = "carteira:quotes-opt-in";
 const HIDDEN_KEY = "carteira:hide-values";
+const RECONNECT_EVERY_MS = 10_000;
 
 function readFlag(key: string): boolean {
   try {
@@ -58,17 +74,26 @@ function messageOf(error: unknown): string {
 export function PortfolioProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session>({ kind: "checking" });
   const [status, setStatus] = useState<Status>({ kind: "idle" });
+  const [offline, setOffline] = useState(false);
   const [data, setData] = useState<Portfolio | null>(null);
   const [imports, setImports] = useState<ImportSummary[]>([]);
   const [lastImport, setLastImport] = useState<ImportResult | null>(null);
   const [hidden, setHidden] = useState(false);
   const [quotes, setQuotesState] = useState(false);
+  const quotesRef = useRef(false);
 
   const handleError = useCallback((error: unknown) => {
+    if (error instanceof api.ServiceUnavailableError) {
+      // Mantém os dados já carregados na tela; só avisa e tenta de novo depois.
+      setOffline(true);
+      setStatus({ kind: "idle" });
+      return;
+    }
     if (error instanceof api.UnauthorizedError) {
       setSession({ kind: "anonymous" });
       setData(null);
       setImports([]);
+      setStatus({ kind: "idle" });
       return;
     }
     setStatus({ kind: "error", message: messageOf(error) });
@@ -87,6 +112,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
         ]);
         setData(portfolio);
         setImports(history);
+        setOffline(false);
         setStatus({ kind: "idle" });
       } catch (error) {
         handleError(error);
@@ -95,45 +121,69 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
     [handleError],
   );
 
+  /** Descobre se há sessão e carrega a carteira; usado na abertura e ao reconectar. */
+  const connect = useCallback(async () => {
+    try {
+      const account = await api.me();
+      setSession({ kind: "signed-in", account });
+      setOffline(false);
+      await reload(quotesRef.current);
+    } catch (error) {
+      if (error instanceof api.UnauthorizedError) {
+        setOffline(false);
+        setSession({ kind: "anonymous" });
+      } else if (error instanceof api.ServiceUnavailableError) {
+        setOffline(true);
+        // Logado antes? continua na tela com os últimos dados; senão, tela de indisponível.
+        setSession((current) => (current.kind === "signed-in" ? current : { kind: "unavailable" }));
+      } else {
+        setSession({ kind: "anonymous" });
+        setStatus({ kind: "error", message: messageOf(error) });
+      }
+    }
+  }, [reload]);
+
   useEffect(() => {
     const withQuotes = readFlag(QUOTES_KEY);
+    quotesRef.current = withQuotes;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- preferências lidas após montar (evita divergência com o HTML do servidor)
     setHidden(readFlag(HIDDEN_KEY));
     setQuotesState(withQuotes);
-    api
-      .me()
-      .then((account) => {
-        setSession({ kind: "signed-in", account });
-        return reload(withQuotes);
-      })
-      .catch((error: unknown) => {
-        if (error instanceof api.UnauthorizedError) setSession({ kind: "anonymous" });
-        else {
-          setSession({ kind: "anonymous" });
-          setStatus({ kind: "error", message: messageOf(error) });
-        }
-      });
-  }, [reload]);
+    void connect();
+  }, [connect]);
+
+  const retry = useCallback(async () => {
+    if (await api.checkHealth()) await connect();
+  }, [connect]);
+
+  // Reconecta sozinho enquanto o servidor estiver fora.
+  useEffect(() => {
+    if (!offline && session.kind !== "unavailable") return;
+    const timer = window.setInterval(() => void retry(), RECONNECT_EVERY_MS);
+    return () => window.clearInterval(timer);
+  }, [offline, session.kind, retry]);
 
   const enter = useCallback(
     async (action: typeof api.login, email: string, password: string) => {
       const account = await action(email, password);
       setSession({ kind: "signed-in", account });
       setStatus({ kind: "idle" });
-      await reload(quotes);
+      await reload(quotesRef.current);
     },
-    [quotes, reload],
+    [reload],
   );
 
   const value = useMemo<PortfolioContextValue>(
     () => ({
       session,
       status,
+      offline,
       data,
       imports,
       lastImport,
       hidden,
       quotes,
+      retry,
       signIn: (email, password) => enter(api.login, email, password),
       signUp: (email, password) => enter(api.register, email, password),
       signOut: async () => {
@@ -150,7 +200,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
         setStatus({ kind: "loading", message: `Importando ${file.name}…` });
         try {
           setLastImport(await api.importFile(file));
-          await reload(quotes);
+          await reload(quotesRef.current);
         } catch (error) {
           handleError(error);
         }
@@ -160,12 +210,13 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
         try {
           await api.deleteImport(id);
           setLastImport(null);
-          await reload(quotes);
+          await reload(quotesRef.current);
         } catch (error) {
           handleError(error);
         }
       },
       setQuotes: (enabled) => {
+        quotesRef.current = enabled;
         setQuotesState(enabled);
         writeFlag(QUOTES_KEY, enabled);
         void reload(enabled);
@@ -176,7 +227,20 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
           return !current;
         }),
     }),
-    [session, status, data, imports, lastImport, hidden, quotes, enter, reload, handleError],
+    [
+      session,
+      status,
+      offline,
+      data,
+      imports,
+      lastImport,
+      hidden,
+      quotes,
+      retry,
+      enter,
+      reload,
+      handleError,
+    ],
   );
 
   return <PortfolioContext.Provider value={value}>{children}</PortfolioContext.Provider>;

@@ -3,6 +3,10 @@ import Link from "next/link";
 
 import { BudgetIcon, IncomeIcon, TaxIcon } from "@/components/icons";
 
+// Só aparece com sessão (a moldura mostra login/indisponível no lugar): validação de
+// navegação instantânea do Next não se aplica a páginas protegidas por login.
+export const instant = false;
+
 export const metadata: Metadata = { title: "Mais" };
 
 const ITEMS = [

@@ -5,13 +5,15 @@ import Link from "next/link";
 import { AllocationBar } from "@/components/allocation-bar";
 import { CURRENCY_NAME, EmptyPortfolio, SignedMoney, SignedPercent } from "@/components/finance";
 import { usePortfolio } from "@/components/portfolio-provider";
+import { PortfolioUnavailable } from "@/components/service-status";
 import type { CurrencySummary, Portfolio, Position } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
 
 export function Overview() {
-  const { data, hidden, quotes, status } = usePortfolio();
+  const { data, hidden, quotes, status, offline } = usePortfolio();
 
   if (!data) {
+    if (offline) return <PortfolioUnavailable />;
     return status.kind === "loading" ? (
       <p className="text-muted animate-pulse">{status.message}</p>
     ) : (

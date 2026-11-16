@@ -16,6 +16,7 @@ import {
 } from "./icons";
 import { AuthScreen } from "./auth-screen";
 import { usePortfolio } from "./portfolio-provider";
+import { OfflineBanner, UnavailableScreen } from "./service-status";
 
 type NavItem = {
   href: string;
@@ -46,7 +47,7 @@ function isActive(pathname: string, href: string): boolean {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { hidden, toggleHidden, session, signOut } = usePortfolio();
+  const { hidden, toggleHidden, session, signOut, offline } = usePortfolio();
   const current = [...NAV, MOBILE_NAV[3]].find((item) => isActive(pathname, item.href));
 
   if (session.kind === "checking") {
@@ -56,6 +57,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </p>
     );
   }
+  if (session.kind === "unavailable") return <UnavailableScreen />;
   if (session.kind === "anonymous") return <AuthScreen />;
 
   return (
@@ -138,6 +140,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </button>
           </div>
         </header>
+        {offline && <OfflineBanner />}
 
         <main
           id="conteudo"
