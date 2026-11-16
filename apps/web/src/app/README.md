@@ -19,4 +19,6 @@
 - **Tipografia:** uma família (IBM Plex Sans), números tabulares; o patrimônio é o "título" da tela.
 - **Navegação:** menu lateral no desktop; barra inferior com 4 abas no celular.
 
+Páginas protegidas por login exportam `instant = false`: a moldura mostra login ou "servidor indisponível" no lugar delas, e a validação de navegação instantânea do Next 16 não se aplica.
+
 Novas rotas: crie uma pasta com `page.tsx` e o README dela, e adicione o item em `components/app-shell.tsx`.

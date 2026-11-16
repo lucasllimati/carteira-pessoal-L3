@@ -37,7 +37,7 @@ class Settings(BaseSettings):
     app_log_level: str = "INFO"
     app_timezone: str = "America/Sao_Paulo"
 
-    postgres_host: str = "localhost"
+    postgres_host: str = "127.0.0.1"
     postgres_port: int = 5432
     postgres_db: str = "carteira"
     postgres_user: str = "carteira"

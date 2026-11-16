@@ -6,7 +6,7 @@
 | `deps.py` | Dependências: uma transação de banco por requisição (`get_db`), `current_user_id` (sempre da sessão do cookie; 401 sem sessão válida), `client_ip` (endereço da conexão; headers forjáveis são ignorados), repositórios e `require_web_client` (anti-CSRF: header `X-Carteira-Client: web` e recusa de `Sec-Fetch-Site: cross-site`). |
 | `throttle.py` | `LoginThrottle`: 5 tentativas por (e-mail, IP) e 20 por IP em 15 min; a tentativa é contada antes de verificar a senha (atômico, sem corrida); login certo zera só (e-mail, IP), então ninguém tranca o login de outra pessoa; no máximo 10 mil chaves em memória. |
 | `routes` | Rotas por recurso (ver [routes/README.md](routes/README.md)). |
-| `main.py` | `create_app(settings=None)` monta a aplicação: usa as `Settings` recebidas (testes) ou `get_settings()`, configura o logging com redação de PII, liga a documentação interativa só fora de staging/prod e registra as rotas. Expõe `app` para o uvicorn (`carteira.api.main:app`); em staging/prod com segredos fracos, a importação falha (fail-fast). |
+| `main.py` | `create_app(settings=None)` monta a aplicação (inclui o handler que transforma banco indisponível em 503 com mensagem clara): usa as `Settings` recebidas (testes) ou `get_settings()`, configura o logging com redação de PII, liga a documentação interativa só fora de staging/prod e registra as rotas. Expõe `app` para o uvicorn (`carteira.api.main:app`); em staging/prod com segredos fracos, a importação falha (fail-fast). |
 
 ## Rotas atuais
 

@@ -48,12 +48,18 @@ def _start_session(sessions: SessionRepository, user_id: uuid.UUID, now: datetim
     return token
 
 
+def check_registration(raw_email: str, password: str) -> str:
+    """Valida e-mail e senha sem tocar no banco. Devolve o e-mail normalizado."""
+    email = normalize_email(raw_email)
+    validate_password(password)
+    return email
+
+
 def register(
     users: UserRepository, sessions: SessionRepository, raw_email: str, password: str
 ) -> tuple[str, str]:
     """Cria a conta e já abre uma sessão. Devolve (e-mail normalizado, token)."""
-    email = normalize_email(raw_email)
-    validate_password(password)
+    email = check_registration(raw_email, password)
     if users.get_by_email(email) is not None:
         raise EmailInUseError("Já existe uma conta com este e-mail.")
     user = users.add(email, hash_password(password))

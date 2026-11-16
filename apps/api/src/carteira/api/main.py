@@ -1,6 +1,8 @@
 """Ponto de entrada da API."""
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import OperationalError
 
 from carteira import __version__
 from carteira.api.middleware import BodySizeLimitMiddleware
@@ -26,6 +28,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.state.settings = settings
     app.state.login_throttle = LoginThrottle()
+
+    @app.exception_handler(OperationalError)
+    def database_unavailable(_request: Request, _exc: OperationalError) -> JSONResponse:
+        # Banco parado, senha errada ou rede: resposta clara, sem detalhes internos.
+        return JSONResponse(
+            status_code=503,
+            content={
+                "detail": "Banco de dados indisponível no momento. "
+                "Verifique se o PostgreSQL está rodando e tente de novo."
+            },
+        )
 
     @app.get("/health", tags=["infra"])
     def health() -> dict[str, str]:

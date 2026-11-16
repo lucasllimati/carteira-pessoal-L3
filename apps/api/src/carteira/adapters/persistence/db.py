@@ -22,12 +22,18 @@ class Base(DeclarativeBase):
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
 
 
+CONNECT_TIMEOUT_SECONDS = 5
+
+
 def database_url(settings: Settings) -> URL:
+    # "localhost" pode tentar IPv6 (::1) primeiro e ficar pendurado: o PostgreSQL do
+    # docker-compose só escuta em 127.0.0.1. Para conexão local, usamos o IPv4 direto.
+    host = "127.0.0.1" if settings.postgres_host == "localhost" else settings.postgres_host
     return URL.create(
         "postgresql+psycopg",
         username=settings.postgres_user,
         password=settings.postgres_password.get_secret_value(),
-        host=settings.postgres_host,
+        host=host,
         port=settings.postgres_port,
         database=settings.postgres_db,
     )
@@ -35,7 +41,13 @@ def database_url(settings: Settings) -> URL:
 
 def make_engine(url: URL | str) -> Engine:
     # hide_parameters: valores das queries nunca aparecem em mensagens de erro/log.
-    return create_engine(url, pool_pre_ping=True, hide_parameters=True)
+    # connect_timeout: banco parado falha em segundos, em vez de travar a requisição.
+    return create_engine(
+        url,
+        pool_pre_ping=True,
+        hide_parameters=True,
+        connect_args={"connect_timeout": CONNECT_TIMEOUT_SECONDS},
+    )
 
 
 def make_session_factory(engine: Engine) -> sessionmaker[Session]:
