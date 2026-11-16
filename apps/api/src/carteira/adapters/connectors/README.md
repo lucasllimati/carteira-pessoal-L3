@@ -1,12 +1,14 @@
 # carteira.adapters.connectors: leitores de arquivos e integrações
 
-Transformam arquivos e respostas externas em lançamentos do ledger (`Trade`). Não gravam nada: devolvem um `ParseResult`.
+Transformam arquivos e respostas externas em lançamentos do ledger (`Trade`) e proventos (`IncomeEvent`). Não gravam nada: devolvem um `ParseResult`.
 
 | Item | Para que serve |
 |---|---|
-| `base.py` | Tipos comuns: `ParseResult` (lançamentos + erros), `ParseError` (linha 1 = cabeçalho, 0 = arquivo inteiro) e `RowError`. Funções de leitura tolerantes ao formato brasileiro: `parse_date` (DD/MM/AAAA ou AAAA-MM-DD), `parse_decimal` ("R$", milhar, vírgula decimal; float de célula convertido pela menor representação decimal), `parse_side` (compra/venda, C/V), `parse_ticker` (1 a 12 caracteres: letras, números, ponto ou hífen) e `normalize_label` (sem acentos/maiúsculas). Números com mais de 20 dígitos significativos ou ordem de grandeza acima de 10^15 são recusados. |
+| `base.py` | Tipos comuns: `ParseResult` (lançamentos, proventos e erros), `ParseError` (linha 1 = cabeçalho, 0 = arquivo inteiro) e `RowError`. Funções de leitura tolerantes ao formato brasileiro: `parse_date` (DD/MM/AAAA ou AAAA-MM-DD), `parse_decimal` ("R$", milhar, vírgula decimal; float de célula convertido pela menor representação decimal), `parse_side` (compra/venda, C/V), `parse_ticker` (1 a 12 caracteres: letras, números, ponto ou hífen) e `normalize_label` (sem acentos/maiúsculas). Números com mais de 20 dígitos significativos ou ordem de grandeza acima de 10^15 são recusados. |
 | `template_csv` | Modelo CSV próprio, BR e exterior ([README](template_csv/README.md)). |
+| `xlsx.py` | Defesas comuns às planilhas da B3: `is_safe_zip` (membros, tamanho descomprimido e taxa de compressão), `READ_ERRORS` (falhas de leitura que viram erro genérico), limites e `first_row_labels` (cabeçalho normalizado, para saber qual relatório chegou). |
 | `b3_negociacao` | Excel "Negociação" da Área do Investidor B3 ([README](b3_negociacao/README.md)). |
+| `b3_movimentacao` | Excel "Movimentação" da Área do Investidor B3: só os proventos ([README](b3_movimentacao/README.md)). |
 
 ## Regras
 

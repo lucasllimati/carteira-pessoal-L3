@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
+from carteira.domain.income import IncomeEvent
 from carteira.domain.ledger import Trade, TradeSide
 
 # Limites contra números absurdos (evitam overflow e valores sem sentido financeiro).
@@ -26,6 +27,7 @@ class ParseError:
 class ParseResult:
     trades: list[Trade] = field(default_factory=list)
     errors: list[ParseError] = field(default_factory=list)
+    income: list[IncomeEvent] = field(default_factory=list)
 
 
 class RowError(ValueError):
