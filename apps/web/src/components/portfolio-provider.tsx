@@ -38,6 +38,8 @@ type PortfolioContextValue = {
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
+  /** Apaga a conta na API e volta ao login sem nada dela na memória. Erros sobem para a tela. */
+  deleteAccount: (password: string, confirmation: string) => Promise<void>;
   importFile: (file: File) => Promise<void>;
   undoImport: (id: string) => Promise<void>;
   setQuotes: (enabled: boolean) => void;
@@ -140,7 +142,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
     } catch (error) {
       if (error instanceof api.UnauthorizedError) {
         setOffline(false);
-        setSession({ kind: "anonymous" });
+        signedOut();
       } else if (error instanceof api.ServiceUnavailableError) {
         setOffline(true);
         // Logado antes? continua na tela com os últimos dados; senão, tela de indisponível.
@@ -150,7 +152,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
         setStatus({ kind: "error", message: messageOf(error) });
       }
     }
-  }, [reload]);
+  }, [reload, signedOut]);
 
   useEffect(() => {
     const withQuotes = readFlag(QUOTES_KEY);
@@ -207,6 +209,10 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
           }
           // 401 = sessão já tinha acabado; qualquer outro erro também cai no login.
         }
+        signedOut();
+      },
+      deleteAccount: async (password, confirmation) => {
+        await api.deleteAccount(password, confirmation);
         signedOut();
       },
       importFile: async (file) => {

@@ -10,6 +10,7 @@
 | `proventos`                 | `/proventos` | Módulo planejado ([README](proventos/README.md)).                                                                                                                                                             |
 | `imposto`                   | `/imposto`   | Módulo planejado ([README](imposto/README.md)).                                                                                                                                                               |
 | `financas`                  | `/financas`  | Módulo planejado ([README](financas/README.md)).                                                                                                                                                              |
+| `conta`                     | `/conta`     | Conta e privacidade (LGPD): baixar meus dados, sair dos outros dispositivos e apagar a conta ([README](conta/README.md)).                                                                                     |
 | `mais`                      | `/mais`      | Menu do celular para as seções fora da barra inferior ([README](mais/README.md)).                                                                                                                             |
 | `favicon.ico`               | —            | Ícone da aba do navegador.                                                                                                                                                                                    |
 
