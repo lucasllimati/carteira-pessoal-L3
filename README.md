@@ -86,6 +86,7 @@ Cada pasta tem um README explicando seus arquivos. Visão ponta a ponta em **[do
 | `.gitattributes` | Normaliza fim de linha (LF) e marca binários |
 | `.editorconfig` | Indentação, charset e fim de linha comuns a todos os editores |
 | `.markdownlint.json` | Desliga regras do markdownlint que conflitam com o padrão do projeto (frontmatter no topo, tabelas compactas, rótulos em negrito) |
+| `CHANGELOG.md` | Histórico de versões gerado automaticamente pelo release-please a partir dos commits (Conventional Commits) a cada merge na `main`; não editar à mão |
 | `LICENSE` | Licença MIT |
 
 ## Como contribuir
