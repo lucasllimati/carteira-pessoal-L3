@@ -19,7 +19,7 @@ function RetryButton({ className = "" }: { className?: string }) {
           setBusy(false);
         }
       }}
-      className={`bg-petrol text-on-petrol hover:bg-petrol-strong focus-visible:outline-petrol rounded-lg px-4 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60 ${className}`}
+      className={`bg-brand text-on-brand hover:bg-brand-strong focus-visible:outline-brand rounded-full px-4 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60 ${className}`}
     >
       {busy ? "Verificando…" : "Tentar de novo"}
     </button>
@@ -31,13 +31,15 @@ export function UnavailableScreen() {
   return (
     <main className="bg-bg grid min-h-screen place-items-center px-4 py-10">
       <section className="w-full max-w-md" aria-live="polite">
-        <h1 className="text-2xl font-semibold tracking-tight">Servidor indisponível no momento</h1>
+        <h1 className="font-display text-2xl font-semibold sm:text-3xl">
+          Servidor indisponível no momento
+        </h1>
         <p className="text-muted mt-2">
           A carteira não conseguiu falar com o servidor. Seus dados continuam salvos; assim que ele
           voltar, a tela atualiza sozinha.
         </p>
         <RetryButton className="mt-6" />
-        <details className="border-line bg-surface mt-8 rounded-xl border p-4 text-sm">
+        <details className="bg-surface mt-8 rounded-2xl p-4 text-sm">
           <summary className="cursor-pointer font-medium">Está rodando no seu computador?</summary>
           <ol className="text-muted mt-3 list-decimal space-y-1.5 pl-5">
             <li>Abra o Docker Desktop e espere “Engine running”.</li>
@@ -77,8 +79,8 @@ export function OfflineBanner() {
 /** Lugar da carteira quando ela nunca chegou a carregar porque o servidor caiu. */
 export function PortfolioUnavailable() {
   return (
-    <section className="border-line bg-surface rounded-2xl border px-6 py-12 text-center sm:px-12">
-      <h1 className="text-2xl font-semibold tracking-tight">
+    <section className="bg-surface rounded-2xl px-6 py-12 text-center sm:px-12">
+      <h1 className="font-display text-2xl font-semibold sm:text-3xl">
         Não foi possível carregar sua carteira agora
       </h1>
       <p className="text-muted mx-auto mt-3 max-w-prose">

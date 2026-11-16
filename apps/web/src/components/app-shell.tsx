@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { AuthScreen } from "./auth-screen";
+import { BrandMark, Wordmark } from "./brand";
 import {
   AccountIcon,
   BudgetIcon,
@@ -10,12 +12,12 @@ import {
   EyeOffIcon,
   ImportIcon,
   IncomeIcon,
+  LogoutIcon,
   MoreIcon,
   OverviewIcon,
   PositionsIcon,
   TaxIcon,
 } from "./icons";
-import { AuthScreen } from "./auth-screen";
 import { usePortfolio } from "./portfolio-provider";
 import { OfflineBanner, UnavailableScreen } from "./service-status";
 
@@ -23,48 +25,81 @@ type NavItem = {
   href: string;
   label: string;
   Icon: (props: { className?: string }) => React.ReactNode;
-  soon?: boolean;
 };
 
 const NAV: NavItem[] = [
   { href: "/", label: "Visão geral", Icon: OverviewIcon },
   { href: "/carteira", label: "Posições", Icon: PositionsIcon },
   { href: "/importar", label: "Importar", Icon: ImportIcon },
-  { href: "/proventos", label: "Proventos", Icon: IncomeIcon, soon: true },
-  { href: "/imposto", label: "Imposto de renda", Icon: TaxIcon, soon: true },
-  { href: "/financas", label: "Finanças", Icon: BudgetIcon, soon: true },
 ];
 
-const MOBILE_NAV: NavItem[] = [
-  NAV[0],
-  NAV[1],
-  NAV[2],
-  { href: "/mais", label: "Mais", Icon: MoreIcon },
+// Seções planejadas: ficam num grupo à parte, sem competir com as que já funcionam.
+const SOON: NavItem[] = [
+  { href: "/proventos", label: "Proventos", Icon: IncomeIcon },
+  { href: "/imposto", label: "Imposto de renda", Icon: TaxIcon },
+  { href: "/financas", label: "Finanças", Icon: BudgetIcon },
 ];
 
-// Fora dos menus, mas com título próprio no topo.
-const ACCOUNT_ITEM: NavItem = { href: "/conta", label: "Conta e privacidade", Icon: AccountIcon };
+const MORE: NavItem = { href: "/mais", label: "Mais", Icon: MoreIcon };
+const ACCOUNT: NavItem = { href: "/conta", label: "Conta e privacidade", Icon: AccountIcon };
+const MOBILE_NAV: NavItem[] = [...NAV, MORE];
 
 function isActive(pathname: string, href: string): boolean {
   return href === "/" ? pathname === "/" : pathname.startsWith(href);
 }
 
+function initialOf(email: string): string {
+  return email.trim().charAt(0).toUpperCase() || "?";
+}
+
+function SideLink({
+  item,
+  pathname,
+  muted = false,
+}: {
+  item: NavItem;
+  pathname: string;
+  muted?: boolean;
+}) {
+  const active = isActive(pathname, item.href);
+  return (
+    <Link
+      href={item.href}
+      aria-current={active ? "page" : undefined}
+      className={`focus-visible:outline-brand flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium focus-visible:outline-2 ${
+        active
+          ? "bg-surface text-ink"
+          : muted
+            ? "text-muted hover:text-ink"
+            : "text-muted hover:bg-surface/60 hover:text-ink"
+      }`}
+    >
+      <item.Icon className="size-[18px]" />
+      <span className="flex-1">{item.label}</span>
+      {active && <span aria-hidden="true" className="bg-accent size-1.5 rounded-full" />}
+    </Link>
+  );
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { hidden, toggleHidden, session, signOut, offline } = usePortfolio();
-  const current = [...NAV, MOBILE_NAV[3], ACCOUNT_ITEM].find((item) =>
-    isActive(pathname, item.href),
-  );
 
   if (session.kind === "checking") {
     return (
-      <p className="text-muted grid min-h-screen place-items-center" aria-live="polite">
-        Abrindo sua carteira…
-      </p>
+      <div className="grid min-h-screen place-items-center" aria-live="polite">
+        <span className="text-muted flex items-center gap-3">
+          <BrandMark className="size-7 animate-pulse" />
+          Abrindo sua carteira…
+        </span>
+      </div>
     );
   }
   if (session.kind === "unavailable") return <UnavailableScreen />;
   if (session.kind === "anonymous") return <AuthScreen />;
+
+  const email = session.account.email;
+  const current = [...NAV, ...SOON, MORE, ACCOUNT].find((item) => isActive(pathname, item.href));
 
   return (
     <div className="flex min-h-screen">
@@ -75,88 +110,86 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         Pular para o conteúdo
       </a>
 
-      <aside className="border-line bg-surface sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r lg:flex">
-        <Link href="/" className="flex items-center gap-2 px-6 pt-7 pb-8">
-          <span
-            aria-hidden="true"
-            className="bg-petrol text-on-petrol grid size-8 place-items-center rounded-lg font-bold"
-          >
-            C
-          </span>
-          <span className="text-lg font-semibold tracking-tight">Carteira</span>
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col px-4 py-6 lg:flex">
+        <Link href="/" className="mb-8 px-2" aria-label="Carteira: visão geral">
+          <Wordmark />
         </Link>
-        <nav aria-label="Principal" className="flex flex-1 flex-col gap-1 px-3">
-          {NAV.map((item) => {
-            const active = isActive(pathname, item.href);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={active ? "page" : undefined}
-                className={`focus-visible:outline-petrol relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium focus-visible:outline-2 ${
-                  active ? "bg-mist text-ink" : "text-muted hover:bg-mist/60 hover:text-ink"
-                }`}
-              >
-                {active && (
-                  <span
-                    aria-hidden="true"
-                    className="bg-brass absolute top-2 bottom-2 left-0 w-1 rounded-full"
-                  />
-                )}
-                <item.Icon />
-                <span className="flex-1">{item.label}</span>
-                {item.soon && (
-                  <span className="border-line text-muted rounded-full border px-2 py-0.5 text-[11px]">
-                    em breve
-                  </span>
-                )}
-              </Link>
-            );
-          })}
+        <nav aria-label="Principal" className="flex flex-1 flex-col">
+          <div className="flex flex-col gap-0.5">
+            {NAV.map((item) => (
+              <SideLink key={item.href} item={item} pathname={pathname} />
+            ))}
+          </div>
+          <p className="text-muted mt-8 mb-2 px-3 text-xs">Em breve</p>
+          <div className="flex flex-col gap-0.5">
+            {SOON.map((item) => (
+              <SideLink key={item.href} item={item} pathname={pathname} muted />
+            ))}
+          </div>
         </nav>
-        <p className="text-muted px-6 pb-6 text-xs leading-relaxed">
-          Dados processados no seu computador. Confira valores fiscais com um contador.
-        </p>
+        <div className="border-line mt-6 flex flex-col gap-1 border-t pt-4">
+          <Link
+            href={ACCOUNT.href}
+            aria-current={isActive(pathname, ACCOUNT.href) ? "page" : undefined}
+            className="hover:bg-surface/60 focus-visible:outline-brand aria-[current=page]:bg-surface flex items-center gap-3 rounded-xl px-2 py-2 focus-visible:outline-2"
+          >
+            <span
+              aria-hidden="true"
+              className="bg-mist text-ink grid size-8 shrink-0 place-items-center rounded-full text-sm font-semibold"
+            >
+              {initialOf(email)}
+            </span>
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-medium">{email}</span>
+              <span className="text-muted block text-xs">Conta e privacidade</span>
+            </span>
+          </Link>
+          <button
+            type="button"
+            onClick={() => void signOut()}
+            className="text-muted hover:text-ink focus-visible:outline-brand flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium focus-visible:outline-2"
+          >
+            <LogoutIcon className="size-[18px]" />
+            Sair
+          </button>
+        </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="border-line bg-bg/90 sticky top-0 z-20 flex items-center justify-between gap-3 border-b px-4 py-3 backdrop-blur sm:px-8">
-          <div className="min-w-0">
-            <p className="truncate text-base font-semibold">{current?.label ?? "Carteira"}</p>
-            <Link
-              href={ACCOUNT_ITEM.href}
-              aria-label={`Conta e privacidade (${session.account.email})`}
-              className="text-muted hover:text-ink focus-visible:outline-petrol -my-1 block truncate py-1 text-xs underline-offset-2 hover:underline focus-visible:outline-2"
-            >
-              {session.account.email}
-            </Link>
-          </div>
+        <header className="bg-bg/85 sticky top-0 z-20 flex items-center justify-between gap-3 px-4 py-3 backdrop-blur sm:px-8 lg:pt-6">
+          <Link href="/" className="lg:hidden" aria-label="Carteira: visão geral">
+            <BrandMark className="size-8" />
+          </Link>
+          <p className="font-display min-w-0 flex-1 truncate text-xl font-semibold lg:text-2xl">
+            {current?.label ?? "Carteira"}
+          </p>
           <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={toggleHidden}
               aria-pressed={hidden}
-              className="border-line bg-surface hover:bg-mist focus-visible:outline-petrol flex shrink-0 items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
+              aria-label={hidden ? "Mostrar valores" : "Ocultar valores"}
+              className="border-line bg-surface hover:bg-mist focus-visible:outline-brand flex items-center gap-2 rounded-full border px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
             >
               {hidden ? <EyeOffIcon className="size-4" /> : <EyeIcon className="size-4" />}
-              <span className="sr-only sm:not-sr-only">
+              <span aria-hidden="true" className="hidden sm:inline">
                 {hidden ? "Mostrar valores" : "Ocultar valores"}
               </span>
             </button>
-            <button
-              type="button"
-              onClick={() => void signOut()}
-              className="text-muted hover:bg-mist hover:text-ink focus-visible:outline-petrol rounded-lg px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
+            <Link
+              href={ACCOUNT.href}
+              aria-label={`Conta e privacidade (${email})`}
+              className="bg-mist text-ink focus-visible:outline-brand grid size-9 place-items-center rounded-full text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 lg:hidden"
             >
-              Sair
-            </button>
+              {initialOf(email)}
+            </Link>
           </div>
         </header>
         {offline && <OfflineBanner />}
 
         <main
           id="conteudo"
-          className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-28 sm:px-8 lg:pb-12"
+          className="mx-auto w-full max-w-6xl flex-1 px-4 pt-4 pb-28 sm:px-8 lg:pt-6 lg:pb-12"
         >
           {children}
         </main>
@@ -164,7 +197,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <nav
         aria-label="Principal"
-        className="border-line bg-surface fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t pb-[env(safe-area-inset-bottom)] lg:hidden"
+        className="border-line bg-surface/95 fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
       >
         {MOBILE_NAV.map((item) => {
           const active = isActive(pathname, item.href);
@@ -173,10 +206,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               key={item.href}
               href={item.href}
               aria-current={active ? "page" : undefined}
-              className={`flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium ${
-                active ? "text-petrol" : "text-muted"
+              className={`relative flex flex-col items-center gap-1 pt-3 pb-2.5 text-[11px] font-medium ${
+                active ? "text-ink" : "text-muted"
               }`}
             >
+              {active && (
+                <span
+                  aria-hidden="true"
+                  className="bg-accent absolute top-0 h-[3px] w-8 rounded-b-full"
+                />
+              )}
               <item.Icon className="size-5" />
               {item.label}
             </Link>

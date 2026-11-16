@@ -31,8 +31,8 @@ export function ImportView() {
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="flex flex-col gap-5">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Importar lançamentos</h1>
-          <p className="text-muted mt-1">
+          <h1 className="sr-only">Importar lançamentos</h1>
+          <p className="text-muted max-w-prose">
             Os lançamentos ficam salvos na sua conta. Enviar o mesmo arquivo de novo não duplica
             nada, e um período sobreposto só acrescenta o que é novo.
           </p>
@@ -56,11 +56,11 @@ export function ImportView() {
             setDragging(false);
             handle(event.dataTransfer.files[0]);
           }}
-          className={`focus-within:outline-petrol flex cursor-pointer flex-col items-center gap-3 rounded-2xl border-2 border-dashed px-6 py-14 text-center focus-within:outline-2 ${
-            dragging ? "border-petrol bg-mist" : "border-line bg-surface hover:border-petrol/60"
+          className={`focus-within:outline-brand flex cursor-pointer flex-col items-center gap-3 rounded-2xl border-2 border-dashed px-6 py-14 text-center focus-within:outline-2 ${
+            dragging ? "border-brand bg-mist" : "border-line bg-surface hover:border-brand/60"
           }`}
         >
-          <span className="bg-mist text-petrol grid size-12 place-items-center rounded-full">
+          <span className="bg-mist text-brand grid size-12 place-items-center rounded-full">
             <ImportIcon className="size-6" />
           </span>
           <span className="text-base font-semibold">Arraste o arquivo ou clique para escolher</span>
@@ -77,13 +77,13 @@ export function ImportView() {
           />
         </label>
 
-        <label className="border-line bg-surface flex items-start gap-3 rounded-xl border p-4 text-sm">
+        <label className="bg-surface flex items-start gap-3 rounded-2xl p-4 text-sm">
           <input
             type="checkbox"
             checked={quotes}
             disabled={offline}
             onChange={(event) => setQuotes(event.target.checked)}
-            className="mt-0.5 size-4 accent-[var(--petrol)]"
+            className="mt-0.5 size-4 accent-[var(--brand)]"
           />
           <span>
             <span className="font-semibold">Buscar cotações atuais</span>
@@ -99,7 +99,7 @@ export function ImportView() {
             <p className="text-muted animate-pulse text-sm">{status.message}</p>
           )}
           {status.kind === "error" && (
-            <div role="alert" className="border-loss/40 bg-surface rounded-xl border p-4 text-sm">
+            <div role="alert" className="border-loss/40 bg-surface rounded-2xl border p-4 text-sm">
               <p className="text-loss font-semibold">Não foi possível concluir.</p>
               <p className="mt-1">{status.message}</p>
             </div>
@@ -111,7 +111,7 @@ export function ImportView() {
       </div>
 
       <aside className="flex flex-col gap-4 text-sm">
-        <section className="border-line bg-surface rounded-xl border p-5">
+        <section className="bg-surface rounded-2xl p-5">
           <h2 className="font-semibold">Excel da B3</h2>
           <ol className="text-muted mt-2 list-decimal space-y-1.5 pl-5">
             <li>Entre em investidor.b3.com.br.</li>
@@ -124,7 +124,7 @@ export function ImportView() {
             CSV: os mesmos negócios entrariam duas vezes.
           </p>
         </section>
-        <section className="border-line bg-surface rounded-xl border p-5">
+        <section className="bg-surface rounded-2xl p-5">
           <h2 className="font-semibold">Modelo CSV</h2>
           <p className="text-muted mt-2">
             Para incluir corretagem, ativos do exterior (Nomad) ou ajustes. Uma linha por compra ou
@@ -132,7 +132,7 @@ export function ImportView() {
           </p>
           <a
             href={TEMPLATE_URL}
-            className="text-petrol mt-3 inline-block font-medium underline underline-offset-2"
+            className="text-brand mt-3 inline-block font-medium underline underline-offset-2"
           >
             Baixar modelo CSV
           </a>
@@ -162,7 +162,7 @@ function LastImport({ result }: { result: ImportResult }) {
         </p>
         <Link
           href="/"
-          className="bg-petrol text-on-petrol hover:bg-petrol-strong rounded-lg px-4 py-2 font-medium"
+          className="bg-brand text-on-brand hover:bg-brand-strong focus-visible:outline-brand rounded-full px-4 py-2 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           Ver visão geral
         </Link>
@@ -199,7 +199,7 @@ function ImportHistory({
       <h2 id="historico" className="font-semibold">
         Importações salvas
       </h2>
-      <ul className="divide-line border-line bg-surface divide-y overflow-hidden rounded-xl border">
+      <ul className="divide-line bg-surface divide-y overflow-hidden rounded-2xl">
         {[...imports].reverse().map((item) => (
           <li key={item.id} className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
             <span className="min-w-0 flex-1">
@@ -214,7 +214,7 @@ function ImportHistory({
               onClick={() => {
                 if (window.confirm(`Desfazer a importação de ${item.file_name}?`)) onUndo(item.id);
               }}
-              className="border-line hover:bg-mist focus-visible:outline-petrol rounded-lg border px-3 py-1.5 text-sm font-medium focus-visible:outline-2"
+              className="border-line hover:bg-mist focus-visible:outline-brand rounded-full border px-3 py-1.5 text-sm font-medium focus-visible:outline-2"
             >
               Desfazer
             </button>
