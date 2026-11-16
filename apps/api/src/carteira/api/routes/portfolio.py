@@ -28,6 +28,12 @@ from pydantic import BaseModel
 from carteira.adapters.connectors.template_csv.parser import TEMPLATE_HEADER
 from carteira.adapters.market_data.yahoo import YahooQuoteProvider
 from carteira.api.deps import require_web_client
+from carteira.application.allocation import (
+    ClassSlice,
+    Targets,
+    class_breakdown,
+    resolve_classes,
+)
 from carteira.application.portfolio_preview import (
     PortfolioPreview,
     UnsupportedFileTypeError,
@@ -72,6 +78,7 @@ class PositionOut(BaseModel):
     day_change_pct: str | None = None
     quote_as_of: datetime | None = None
     weight_pct: str
+    asset_class: str
 
 
 class SaleOut(BaseModel):
@@ -99,6 +106,16 @@ class CurrencySummaryOut(BaseModel):
     current_value: str
 
 
+class ClassSliceOut(BaseModel):
+    currency: str
+    asset_class: str
+    current_value: str
+    total_cost: str
+    weight_pct: str
+    target_pct: str | None = None
+    positions: int
+
+
 class PreviewOut(BaseModel):
     source: str
     trades_read: int
@@ -107,6 +124,7 @@ class PreviewOut(BaseModel):
     summary: list[CurrencySummaryOut]
     positions: list[PositionOut]
     realized: list[SaleOut]
+    classes: list[ClassSliceOut]
 
 
 @lru_cache(maxsize=1)
@@ -198,7 +216,12 @@ def preview(
 
 
 def build_portfolio_response(
-    result: PortfolioPreview, *, quotes: bool, provider: QuoteProvider
+    result: PortfolioPreview,
+    *,
+    quotes: bool,
+    provider: QuoteProvider,
+    class_overrides: Mapping[str, str] | None = None,
+    targets: Targets | None = None,
 ) -> PreviewOut:
     """Busca cotações (só com opt-in) e monta a resposta; erro de cálculo vira 422."""
     positions = sorted(result.state.positions.values(), key=lambda p: p.ticker)
@@ -208,7 +231,13 @@ def build_portfolio_response(
         else {}
     )
     try:
-        return _build_response(result, quotes=quotes, market_quotes=market_quotes)
+        return _build_response(
+            result,
+            quotes=quotes,
+            market_quotes=market_quotes,
+            class_overrides=class_overrides or {},
+            targets=targets or {},
+        )
     except (ArithmeticError, DomainError):
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT, "Valores fora do intervalo aceito."
@@ -216,18 +245,30 @@ def build_portfolio_response(
 
 
 def _build_response(
-    result: PortfolioPreview, *, quotes: bool, market_quotes: Mapping[str, Quote]
+    result: PortfolioPreview,
+    *,
+    quotes: bool,
+    market_quotes: Mapping[str, Quote],
+    class_overrides: Mapping[str, str],
+    targets: Targets,
 ) -> PreviewOut:
     positions = sorted(result.state.positions.values(), key=lambda p: p.ticker)
     valued = value_positions(positions, market_quotes)
     weights = allocation_weights(valued)
+    classes = resolve_classes(
+        ((p.ticker, p.total_cost.currency) for p in positions), class_overrides
+    )
     return PreviewOut(
         source=result.source,
         trades_read=result.trades_read,
         quotes_requested=quotes,
         errors=[LineErrorOut(line=e.line, message=e.message) for e in result.errors],
         summary=_summary(result.state, valued),
-        positions=[_position_out(item, weights[item.position.ticker]) for item in valued],
+        positions=[
+            _position_out(item, weights[item.position.ticker], classes[item.position.ticker].value)
+            for item in valued
+        ],
+        classes=[_slice_out(s) for s in class_breakdown(valued, classes, targets)],
         realized=[
             SaleOut(
                 trade_date=s.trade_date,
@@ -243,7 +284,19 @@ def _build_response(
     )
 
 
-def _position_out(item: ValuedPosition, weight: Decimal) -> PositionOut:
+def _slice_out(item: ClassSlice) -> ClassSliceOut:
+    return ClassSliceOut(
+        currency=item.currency,
+        asset_class=item.asset_class.value,
+        current_value=_amount(item.current_value),
+        total_cost=_amount(item.total_cost),
+        weight_pct=_optional_pct(item.weight_pct) or "0.00",
+        target_pct=_optional_pct(item.target_pct),
+        positions=item.positions,
+    )
+
+
+def _position_out(item: ValuedPosition, weight: Decimal, asset_class: str) -> PositionOut:
     position, quote = item.position, item.quote
     return PositionOut(
         ticker=position.ticker,
@@ -258,6 +311,7 @@ def _position_out(item: ValuedPosition, weight: Decimal) -> PositionOut:
         day_change_pct=None if quote is None else _optional_pct(quote.day_change_pct),
         quote_as_of=None if quote is None else quote.as_of,
         weight_pct=_optional_pct(weight) or "0.00",
+        asset_class=asset_class,
     )
 
 

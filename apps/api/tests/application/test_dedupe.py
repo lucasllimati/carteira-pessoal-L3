@@ -42,8 +42,8 @@ def test_keys_do_not_depend_on_other_trades_order() -> None:
 
 
 def test_file_names_lose_control_characters_and_are_capped() -> None:
-    from carteira.application.imports import _clean_file_name  # noqa: PLC0415
+    from carteira.application.imports import clean_file_name  # noqa: PLC0415
 
-    assert _clean_file_name("minha\x00carteira\u202e.csv") == "minhacarteira.csv"
-    assert _clean_file_name("\x00\x01") == "arquivo"
-    assert len(_clean_file_name("a" * 400 + ".csv")) == 255
+    assert clean_file_name("minha\x00carteira\u202e.csv") == "minhacarteira.csv"
+    assert clean_file_name("\x00\x01") == "arquivo"
+    assert len(clean_file_name("a" * 400 + ".csv")) == 255

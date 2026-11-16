@@ -74,7 +74,11 @@ def test_export_has_account_imports_and_trades_as_decimal_strings(api: TestClien
     )
     body = response.json()
     assert body["format"] == "carteira-export"
-    assert body["version"] == 1
+    assert body["version"] == 2
+    assert body["income_events"] == []
+    assert body["asset_classes"] == []
+    assert body["allocation_targets"] == []
+    assert [item["action"] for item in body["activity"]] == ["import.created"]
     assert body["account"]["email"] == "ana@example.com"
     assert [item["file_name"] for item in body["imports"]] == ["c.csv"]
     assert [(t["side"], t["quantity"], t["fees"]) for t in body["trades"]] == [

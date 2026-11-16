@@ -23,6 +23,8 @@ flowchart LR
 | STRIDE | Ameaça | Mitigação |
 |---|---|---|
 | Spoofing | Roubo de sessão/credencial | Argon2id, TOTP, cookie HttpOnly/Secure/SameSite, rate limit, Cloudflare Access |
+| Tampering | Lançamento ou provento manual deixando o ledger inconsistente | Toda mudança trava o usuário e revalida o ledger inteiro; erro desfaz a transação. Importados só saem desfazendo a importação (409) |
+| Info disclosure | Valor do aporte em log de acesso | `POST /allocation/plan` leva o valor no corpo, nunca na URL (URLs aparecem nos logs do uvicorn) |
 | Tampering | Alterar lançamentos de outro usuário | `user_id` só da sessão, filtro no repositório, teste de isolamento por endpoint |
 | Tampering | Arquivo malicioso no upload (XXE, zip bomb, PDF) | Limite de tamanho, magic bytes, `defusedxml`, parse fora do request |
 | Tampering | Upload da prévia da carteira (`POST /portfolio/preview`) sem login | Rota registrada só em `local`/`test` (404 em staging/prod, testado); tipo pelo conteúdo (`PK` do .xlsx) e extensão; openpyxl somente leitura com `defusedxml` (verificado por teste); números e tickers validados; qualquer falha de leitura vira erro genérico, sem trecho do arquivo em log ou resposta; nada é gravado pela aplicação (o Starlette pode usar arquivo temporário acima de 1 MB, descartado ao fim do request) |
@@ -40,7 +42,7 @@ flowchart LR
 | Tampering | Importações concorrentes deixando o ledger inconsistente | Advisory lock por usuário durante importar/desfazer (`pg_advisory_xact_lock`) |
 | Info disclosure | Valores em erro do banco/log | Engine com `hide_parameters`; erros de domínio genéricos; corridas de cadastro e de valores fora das colunas tratadas antes do banco (o `DETAIL` de violação de constraint não é coberto por `hide_parameters`) |
 | Info disclosure | Site externo abrindo `/portfolio?quotes=true` com o cookie (envia tickers sem opt-in) | `quotes=true` exige o header anti-CSRF |
-| Repudiation | Familiar nega alteração | **Pendente:** auditoria de mutações (quem, quando, o quê) e log estruturado de importar/desfazer |
+| Repudiation | Familiar nega alteração | Auditoria de mutações em `audit_events` (importar, desfazer, lançamentos, proventos, classes, metas, sessões revogadas), por usuário e sem valores; visível em `GET /account/activity` e na exportação. Pendente: IP de origem e trilha de leitura |
 | Info disclosure | Vazamento de PII por log/erro/backup | Redação de PII no formatter (inclui tracebacks e uvicorn), erros genéricos, AES-GCM, backups com `age` |
 | Info disclosure | Documentação da API exposta em produção | `/docs`, `/redoc`, `/openapi.json` desligados em staging/prod |
 | Info disclosure | Subir em produção com segredo vazio/fraco | Fail-fast em `Settings` para staging/prod (chave de 32 bytes, segredo ≥ 32, senha do banco) |

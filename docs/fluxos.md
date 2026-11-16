@@ -81,6 +81,7 @@ flowchart LR
 
 - **Ledger é a fonte da verdade**; tudo o mais é recalculável (`recompute(user, since=data)`).
 - **Idempotência:** `dedupe_key` + hash do arquivo, então reimportar não duplica.
+- **Lançamentos manuais e proventos:** compras e vendas podem ser lançadas, editadas e excluídas à mão (`/trades`), com o ledger revalidado a cada mudança. Os proventos entram à mão (`/income`) ou pelo Excel de Movimentação da B3 (mesmo `POST /imports`, que reconhece o relatório pelo cabeçalho). Classes de ativo são sugeridas pelo código e editáveis; as metas por classe e moeda alimentam o plano de aporte. Toda mudança vai para a auditoria (`audit_events`). Plano: [plans/2026-11-16-investment-hub.md](plans/2026-11-16-investment-hub.md).
 - **LGPD:** cada pessoa exporta tudo o que é dela em JSON (`GET /account/export`) e pode apagar a conta, com senha e a palavra `APAGAR`; o `ON DELETE CASCADE` leva sessões, importações e lançamentos. Também pode sair dos outros dispositivos. Plano: [plans/2026-11-16-lgpd-account.md](plans/2026-11-16-lgpd-account.md).
 - Cotações: só com opt-in do usuário, enviando apenas os tickers ([ADR 0003](adr/0003-provedor-de-cotacoes.md)).
 - Prioridade dos conectores e formato por corretora: [ADR 0002](adr/0002-conectores-por-corretora.md).

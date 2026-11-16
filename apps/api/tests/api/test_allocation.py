@@ -1,0 +1,206 @@
+"""Classes de ativo, metas por moeda, plano de aporte e evolução (banco real)."""
+
+from collections.abc import Iterator
+from datetime import date
+from decimal import Decimal
+
+import pytest
+from fastapi.testclient import TestClient
+
+from carteira.api.deps import today
+
+pytestmark = pytest.mark.integration
+
+WEB = {"x-carteira-client": "web"}
+PASSWORD = "cavalo bateria grampo correto"
+CSV = "\n".join(
+    [
+        "data;ticker;operacao;quantidade;preco;custos;moeda",
+        "10/01/2026;ITSA4;compra;100;10,00;0;BRL",
+        "12/01/2026;MXRF11;compra;100;10,00;0;BRL",
+        "15/03/2026;ITSA4;venda;50;12,00;0;BRL",
+        "20/03/2026;VOO;compra;1;500,00;0;USD",
+    ]
+).encode()
+
+
+@pytest.fixture(autouse=True)
+def fixed_today(api: TestClient) -> Iterator[None]:
+    api.app.dependency_overrides[today] = lambda: date(2026, 4, 2)  # type: ignore[attr-defined]
+    yield
+    api.app.dependency_overrides.pop(today, None)  # type: ignore[attr-defined]
+
+
+def login_with_portfolio(api: TestClient, email: str = "ana@example.com") -> None:
+    api.cookies.clear()
+    response = api.post("/auth/register", json={"email": email, "password": PASSWORD}, headers=WEB)
+    assert response.status_code == 201
+    imported = api.post("/imports", files={"file": ("c.csv", CSV, "text/csv")}, headers=WEB)
+    assert imported.status_code == 201, imported.text
+
+
+def classes(api: TestClient) -> dict[tuple[str, str], dict[str, object]]:
+    data = api.get("/portfolio").json()
+    return {(c["currency"], c["asset_class"]): c for c in data["classes"]}
+
+
+def test_portfolio_suggests_classes_and_sums_them(api: TestClient) -> None:
+    login_with_portfolio(api)
+
+    data = api.get("/portfolio").json()
+
+    assert {p["ticker"]: p["asset_class"] for p in data["positions"]} == {
+        "ITSA4": "acoes",
+        "MXRF11": "fiis",
+        "VOO": "etfs_exterior",
+    }
+    slices = classes(api)
+    assert slices[("BRL", "acoes")]["current_value"] == "500.00"
+    assert slices[("BRL", "fiis")]["weight_pct"] == "66.67"
+    assert slices[("USD", "etfs_exterior")]["weight_pct"] == "100.00"
+
+
+def test_chosen_class_wins_and_can_be_reset(api: TestClient) -> None:
+    login_with_portfolio(api)
+
+    response = api.put("/assets/mxrf11", json={"asset_class": "etfs"}, headers=WEB)
+
+    assert response.json() == {"ticker": "MXRF11", "asset_class": "etfs"}
+    assert ("BRL", "etfs") in classes(api)
+    assert api.delete("/assets/MXRF11", headers=WEB).status_code == 204
+    assert ("BRL", "fiis") in classes(api)
+
+
+def test_class_must_exist_and_match_the_currency(api: TestClient) -> None:
+    login_with_portfolio(api)
+
+    assert api.put("/assets/PETR4", json={"asset_class": "acoes"}, headers=WEB).status_code == 404
+    assert api.put("/assets/ITSA4", json={"asset_class": "stocks"}, headers=WEB).status_code == 422
+    assert api.put("/assets/ITSA4", json={"asset_class": "cripto"}, headers=WEB).status_code == 422
+
+
+def test_targets_show_next_to_each_class(api: TestClient) -> None:
+    login_with_portfolio(api)
+
+    response = api.put(
+        "/allocation/targets",
+        json={"currency": "BRL", "targets": {"acoes": "60", "fiis": "30", "etfs": "10"}},
+        headers=WEB,
+    )
+
+    assert response.status_code == 204
+    slices = classes(api)
+    assert slices[("BRL", "acoes")]["target_pct"] == "60.00"
+    assert slices[("BRL", "etfs")]["current_value"] == "0.00"  # meta sem posição aparece
+    assert slices[("USD", "etfs_exterior")]["target_pct"] is None
+
+
+@pytest.mark.parametrize(
+    "targets",
+    [
+        {"acoes": "60", "fiis": "30"},
+        {"acoes": "100", "stocks": "0"},
+        {"acoes": "100.001"},
+        {"acoes": "-10", "fiis": "110"},
+    ],
+)
+def test_invalid_targets_are_rejected(api: TestClient, targets: dict[str, str]) -> None:
+    login_with_portfolio(api)
+
+    response = api.put(
+        "/allocation/targets", json={"currency": "BRL", "targets": targets}, headers=WEB
+    )
+
+    assert response.status_code == 422
+
+
+def test_empty_targets_clear_the_currency(api: TestClient) -> None:
+    login_with_portfolio(api)
+    api.put(
+        "/allocation/targets", json={"currency": "BRL", "targets": {"acoes": "100"}}, headers=WEB
+    )
+
+    api.put("/allocation/targets", json={"currency": "BRL", "targets": {}}, headers=WEB)
+
+    assert all(c["target_pct"] is None for c in classes(api).values())
+
+
+def test_contribution_plan_goes_to_the_classes_below_target(api: TestClient) -> None:
+    login_with_portfolio(api)
+    api.put(
+        "/allocation/targets",
+        json={"currency": "BRL", "targets": {"acoes": "50", "fiis": "50"}},
+        headers=WEB,
+    )
+
+    response = api.post(
+        "/allocation/plan", json={"currency": "BRL", "amount": "500.00"}, headers=WEB
+    )
+
+    assert response.status_code == 200
+    plan = {item["asset_class"]: item for item in response.json()["items"]}
+    # Hoje: ações 500, FIIs 1.000. Depois de 500: meta 1.000 cada → tudo para ações.
+    assert (plan["acoes"]["amount"], plan["fiis"]["amount"]) == ("500.00", "0.00")
+    assert plan["acoes"]["after_pct"] == "50.00"
+    total = sum(Decimal(item["amount"]) for item in plan.values())
+    assert total == Decimal("500.00")
+
+
+def test_plan_needs_targets_and_a_positive_amount(api: TestClient) -> None:
+    login_with_portfolio(api)
+
+    no_targets = api.post(
+        "/allocation/plan", json={"currency": "BRL", "amount": "100"}, headers=WEB
+    )
+    negative = api.post("/allocation/plan", json={"currency": "BRL", "amount": "-1"}, headers=WEB)
+
+    assert no_targets.status_code == 422
+    assert negative.status_code == 422
+
+
+def test_history_has_monthly_flows_until_today(api: TestClient) -> None:
+    login_with_portfolio(api)
+
+    history = api.get("/portfolio/history").json()
+
+    brl = [
+        (m["month"], m["bought"], m["sold"], m["invested"])
+        for m in history
+        if m["currency"] == "BRL"
+    ]
+    assert brl == [
+        ("2026-01", "2000.00", "0.00", "2000.00"),
+        ("2026-02", "0.00", "0.00", "2000.00"),
+        ("2026-03", "0.00", "600.00", "1500.00"),
+        ("2026-04", "0.00", "0.00", "1500.00"),
+    ]
+    usd = [m for m in history if m["currency"] == "USD"]
+    assert usd[0]["invested"] == "0.00"  # janeiro: ainda sem dólar
+    assert usd[-1]["invested"] == "500.00"
+
+
+def test_users_never_touch_each_others_allocation(api: TestClient) -> None:
+    login_with_portfolio(api, "ana@example.com")
+    api.put(
+        "/allocation/targets", json={"currency": "BRL", "targets": {"acoes": "100"}}, headers=WEB
+    )
+    api.cookies.clear()
+    api.post("/auth/register", json={"email": "bia@example.com", "password": PASSWORD}, headers=WEB)
+
+    assert api.put("/assets/ITSA4", json={"asset_class": "fiis"}, headers=WEB).status_code == 404
+    assert api.get("/portfolio").json()["classes"] == []
+    assert api.get("/portfolio/history").json() == []
+    plan = api.post("/allocation/plan", json={"currency": "BRL", "amount": "10"}, headers=WEB)
+    assert plan.status_code == 422  # a Bia não tem metas; as da Ana não vazam
+
+
+def test_allocation_routes_require_login_and_the_web_header(api: TestClient) -> None:
+    assert api.put("/assets/ITSA4", json={"asset_class": "acoes"}, headers=WEB).status_code == 401
+    assert api.get("/portfolio/history").status_code == 401
+    login_with_portfolio(api)
+
+    assert api.put("/assets/ITSA4", json={"asset_class": "acoes"}).status_code == 403
+    assert api.delete("/assets/ITSA4").status_code == 403
+    targets = {"currency": "BRL", "targets": {"acoes": "100"}}
+    assert api.put("/allocation/targets", json=targets).status_code == 403
+    assert api.post("/allocation/plan", json={"currency": "BRL", "amount": "1"}).status_code == 403

@@ -2,32 +2,42 @@
 
 Idempotência (regra pipelines.md):
 - arquivo idêntico (mesmo SHA-256) para o mesmo usuário → "já importado", nada muda;
-- cada lançamento tem `dedupe_key` determinística; reenviar períodos sobrepostos só
-  insere o que é novo. Lançamentos idênticos dentro de um mesmo arquivo (duas compras
-  iguais no mesmo dia) são diferenciados pela ordem de ocorrência no arquivo.
+- cada lançamento ou provento tem `dedupe_key` determinística (ver `dedupe.py`);
+  reenviar períodos sobrepostos só insere o que é novo.
 - Limitação: o mesmo negócio vindo de fontes diferentes (Excel da B3 sem custos e
   CSV com custos) gera chaves diferentes; não misture as duas fontes para o mesmo
   período até existir a conciliação.
 
-Toda importação ou exclusão revalida o ledger inteiro com `build_portfolio`: se ficar
-inconsistente (venda maior que a posição, day trade), o erro sobe e a transação
-inteira é desfeita.
+Dois tipos de arquivo:
+- negociações (modelo CSV, Excel de Negociação da B3): toda importação ou exclusão
+  revalida o ledger inteiro com `build_portfolio`; se ficar inconsistente (venda maior
+  que a posição, day trade), o erro sobe e a transação inteira é desfeita;
+- proventos (Excel de Movimentação da B3): não mexem nas posições.
+
+Toda importação e exclusão fica na auditoria (nome do arquivo e contagem, sem valores).
 """
 
 import hashlib
 import unicodedata
 import uuid
-from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 
-from carteira.adapters.connectors.base import ParseError
-from carteira.adapters.persistence.repositories import LedgerRepository
+from carteira.adapters.connectors.base import ParseError, ParseResult
+from carteira.adapters.persistence.repositories import (
+    AuditRepository,
+    IncomeRepository,
+    LedgerRepository,
+)
+from carteira.application.dedupe import income_fields, keys_in_order, trade_fields
 from carteira.application.portfolio_preview import PortfolioPreview, parse_file
 from carteira.domain.errors import DomainError
+from carteira.domain.income import IncomeEvent
 from carteira.domain.ledger import Trade
 from carteira.domain.portfolio.position import build_portfolio
+
+INCOME_SOURCES = frozenset({"b3_movimentacao"})
 
 
 class EmptyImportError(DomainError):
@@ -49,13 +59,15 @@ class ValueOutOfRangeError(DomainError):
 # Limites das colunas NUMERIC (ver models.py): parte inteira de cada uma.
 _MAX_QUANTITY = Decimal(10) ** 18
 _MAX_UNIT_PRICE = Decimal(10) ** 12
-_MAX_FEES = Decimal(10) ** 18
+_MAX_MONEY = Decimal(10) ** 18
+_CENT = Decimal("0.01")
 
 
 @dataclass(frozen=True, slots=True)
 class ImportResult:
     import_id: uuid.UUID
     source: str
+    kind: str  # "trades" ou "income"
     file_name: str
     trades_read: int
     inserted: int
@@ -64,68 +76,62 @@ class ImportResult:
     errors: tuple[ParseError, ...]
 
 
-def _normalized(value: Decimal) -> str:
-    return format(value.normalize(), "f")
-
-
 def dedupe_keys(trades: Sequence[Trade]) -> list[str]:
-    seen: Counter[tuple[str, ...]] = Counter()
-    keys: list[str] = []
-    for trade in trades:
-        natural = (
-            trade.trade_date.isoformat(),
-            trade.ticker,
-            trade.side.value,
-            _normalized(trade.quantity),
-            _normalized(trade.unit_price.amount),
-            _normalized(trade.fees.amount),
-            trade.unit_price.currency.value,
-        )
-        seen[natural] += 1
-        payload = "|".join((*natural, str(seen[natural])))
-        keys.append(hashlib.sha256(payload.encode()).hexdigest())
-    return keys
+    return keys_in_order(trade_fields(trade) for trade in trades)
 
 
-def _clean_file_name(raw: str) -> str:
+def income_dedupe_keys(events: Sequence[IncomeEvent]) -> list[str]:
+    return keys_in_order(income_fields(event) for event in events)
+
+
+def clean_file_name(raw: str) -> str:
     cleaned = "".join(c for c in raw if not unicodedata.category(c).startswith("C"))
     return cleaned.strip()[-255:] or "arquivo"
 
 
-def _check_ranges(trades: Sequence[Trade]) -> None:
+def check_trade_ranges(trades: Sequence[Trade]) -> None:
     for trade in trades:
         if (
             trade.quantity >= _MAX_QUANTITY
             or trade.unit_price.amount >= _MAX_UNIT_PRICE
-            or trade.fees.amount >= _MAX_FEES
+            or trade.fees.amount >= _MAX_MONEY
         ):
-            raise ValueOutOfRangeError("Valores do arquivo fora do intervalo aceito.")
+            raise ValueOutOfRangeError("Valores fora do intervalo aceito.")
+
+
+def check_income_ranges(events: Sequence[IncomeEvent]) -> None:
+    for event in events:
+        if event.amount.amount >= _MAX_MONEY or (
+            event.quantity is not None and event.quantity >= _MAX_QUANTITY
+        ):
+            raise ValueOutOfRangeError("Valores fora do intervalo aceito.")
+        if event.amount.amount != event.amount.amount.quantize(_CENT):
+            raise ValueOutOfRangeError("Valores de proventos devem ter até 2 casas decimais.")
 
 
 def import_file(
-    repo: LedgerRepository, user_id: uuid.UUID, file_name: str, content: bytes
+    repo: LedgerRepository,
+    income_repo: IncomeRepository,
+    audit: AuditRepository,
+    user_id: uuid.UUID,
+    *,
+    file_name: str,
+    content: bytes,
 ) -> ImportResult:
     source, parsed = parse_file(file_name, content)
+    if source in INCOME_SOURCES:
+        return _import_income(repo, income_repo, audit, user_id, file_name, content, source, parsed)
     if not parsed.trades:
         first = parsed.errors[0].message if parsed.errors else "Arquivo vazio."
         raise EmptyImportError(f"Nenhum lançamento válido no arquivo. {first}")
-    _check_ranges(parsed.trades)
+    check_trade_ranges(parsed.trades)
     file_hash = hashlib.sha256(content).hexdigest()
-    safe_name = _clean_file_name(file_name)
+    safe_name = clean_file_name(file_name)
 
     repo.lock_user(user_id)
     existing = repo.find_import_by_hash(user_id, file_hash)
     if existing is not None:
-        return ImportResult(
-            import_id=existing.id,
-            source=source,
-            file_name=existing.file_name,
-            trades_read=len(parsed.trades),
-            inserted=0,
-            duplicates=len(parsed.trades),
-            already_imported=True,
-            errors=tuple(parsed.errors),
-        )
+        return _already_imported(existing.id, existing.file_name, source, "trades", parsed)
 
     keys = dedupe_keys(parsed.trades)
     known = repo.existing_keys(user_id, keys)
@@ -141,9 +147,11 @@ def import_file(
     inserted = repo.add_trades(user_id, row.id, new)
     row.trades_inserted = inserted
     build_portfolio(repo.list_trades(user_id))  # valida o ledger inteiro; erro desfaz tudo
+    audit.record(user_id, "import.created", f"{safe_name}: {inserted} lançamento(s) novo(s)")
     return ImportResult(
         import_id=row.id,
         source=source,
+        kind="trades",
         file_name=safe_name,
         trades_read=len(parsed.trades),
         inserted=inserted,
@@ -153,10 +161,83 @@ def import_file(
     )
 
 
-def delete_import(repo: LedgerRepository, user_id: uuid.UUID, import_id: uuid.UUID) -> None:
+def _import_income(  # noqa: PLR0917 - etapa interna de import_file
+    repo: LedgerRepository,
+    income_repo: IncomeRepository,
+    audit: AuditRepository,
+    user_id: uuid.UUID,
+    file_name: str,
+    content: bytes,
+    source: str,
+    parsed: ParseResult,
+) -> ImportResult:
+    if not parsed.income:
+        first = parsed.errors[0].message if parsed.errors else ""
+        raise EmptyImportError(
+            "Nenhum provento no arquivo (compras e vendas vêm do Excel de Negociação). " + first
+        )
+    check_income_ranges(parsed.income)
+    file_hash = hashlib.sha256(content).hexdigest()
+    safe_name = clean_file_name(file_name)
+
     repo.lock_user(user_id)
-    if repo.get_import(user_id, import_id) is None:
+    existing = repo.find_import_by_hash(user_id, file_hash)
+    if existing is not None:
+        return _already_imported(existing.id, existing.file_name, source, "income", parsed)
+
+    keys = income_dedupe_keys(parsed.income)
+    known = income_repo.existing_keys(user_id, keys)
+    new = [(event, key) for event, key in zip(parsed.income, keys, strict=True) if key not in known]
+    row = repo.add_import(
+        user_id=user_id,
+        source=source,
+        file_name=safe_name,
+        file_sha256=file_hash,
+        trades_read=len(parsed.income),
+        trades_inserted=0,
+    )
+    inserted = len(income_repo.add_events(user_id, row.id, new))
+    row.trades_inserted = inserted
+    audit.record(user_id, "import.created", f"{safe_name}: {inserted} provento(s) novo(s)")
+    return ImportResult(
+        import_id=row.id,
+        source=source,
+        kind="income",
+        file_name=safe_name,
+        trades_read=len(parsed.income),
+        inserted=inserted,
+        duplicates=len(parsed.income) - inserted,
+        already_imported=False,
+        errors=tuple(parsed.errors),
+    )
+
+
+def _already_imported(
+    import_id: uuid.UUID, file_name: str, source: str, kind: str, parsed: ParseResult
+) -> ImportResult:
+    read = len(parsed.income) if kind == "income" else len(parsed.trades)
+    return ImportResult(
+        import_id=import_id,
+        source=source,
+        kind=kind,
+        file_name=file_name,
+        trades_read=read,
+        inserted=0,
+        duplicates=read,
+        already_imported=True,
+        errors=tuple(parsed.errors),
+    )
+
+
+def delete_import(
+    repo: LedgerRepository, audit: AuditRepository, user_id: uuid.UUID, import_id: uuid.UUID
+) -> None:
+    repo.lock_user(user_id)
+    row = repo.get_import(user_id, import_id)
+    if row is None:
         raise ImportNotFoundError("Importação não encontrada.")
+    file_name = row.file_name
+    # Proventos importados saem junto (ON DELETE CASCADE em income_events.import_id).
     repo.delete_import(user_id, import_id)
     try:
         build_portfolio(repo.list_trades(user_id))
@@ -164,6 +245,7 @@ def delete_import(repo: LedgerRepository, user_id: uuid.UUID, import_id: uuid.UU
         raise ImportInUseError(
             "Não é possível desfazer: lançamentos de outras importações dependem desta."
         ) from None
+    audit.record(user_id, "import.deleted", file_name)
 
 
 def load_portfolio(repo: LedgerRepository, user_id: uuid.UUID) -> PortfolioPreview:

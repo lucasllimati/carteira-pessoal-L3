@@ -16,6 +16,10 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from carteira.adapters.persistence.repositories import (
+    AllocationRepository,
+    AssetRepository,
+    AuditRepository,
+    IncomeRepository,
     LedgerRepository,
     SessionRepository,
     UserRepository,
@@ -23,6 +27,10 @@ from carteira.adapters.persistence.repositories import (
 from carteira.api.deps import (
     SESSION_COOKIE,
     CurrentUserId,
+    allocation,
+    assets,
+    audit,
+    income,
     ledger,
     require_web_client,
     sessions,
@@ -37,6 +45,7 @@ router = APIRouter(prefix="/account", tags=["account"], dependencies=[Depends(re
 Users = Annotated[UserRepository, Depends(users)]
 Sessions = Annotated[SessionRepository, Depends(sessions)]
 Ledger = Annotated[LedgerRepository, Depends(ledger)]
+Audit = Annotated[AuditRepository, Depends(audit)]
 # `current_user_id` já garantiu que o cookie existe e é válido.
 SessionToken = Annotated[str, Cookie(alias=SESSION_COOKIE)]
 
@@ -52,23 +61,44 @@ class RevokeOut(BaseModel):
     revoked: int
 
 
+class ActivityOut(BaseModel):
+    action: str
+    detail: str
+    created_at: datetime
+
+
+def _account_data(  # noqa: PLR0917 - repositórios injetados pelo FastAPI
+    user_repo: Users,
+    session_repo: Sessions,
+    ledger_repo: Ledger,
+    income_repo: Annotated[IncomeRepository, Depends(income)],
+    asset_repo: Annotated[AssetRepository, Depends(assets)],
+    allocation_repo: Annotated[AllocationRepository, Depends(allocation)],
+    audit_repo: Audit,
+) -> account.AccountData:
+    return account.AccountData(
+        users=user_repo,
+        sessions=session_repo,
+        ledger=ledger_repo,
+        income=income_repo,
+        assets=asset_repo,
+        allocation=allocation_repo,
+        audit=audit_repo,
+    )
+
+
+AccountRepos = Annotated[account.AccountData, Depends(_account_data)]
+
+
 class DeleteAccountIn(BaseModel):
     password: str = Field(max_length=256)
     confirmation: str = Field(max_length=32)
 
 
 @router.get("/export")
-def export(
-    user_id: CurrentUserId,
-    token: SessionToken,
-    user_repo: Users,
-    session_repo: Sessions,
-    ledger_repo: Ledger,
-) -> JSONResponse:
+def export(user_id: CurrentUserId, token: SessionToken, repos: AccountRepos) -> JSONResponse:
     now = datetime.now(UTC)
-    data = account.export_data(
-        user_repo, session_repo, ledger_repo, user_id=user_id, current_token=token, now=now
-    )
+    data = account.export_data(repos, user_id=user_id, current_token=token, now=now)
     file_name = f"carteira-export-{now.date().isoformat()}.json"
     return JSONResponse(
         data,
@@ -110,6 +140,7 @@ def revoke_others(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
     token: SessionToken,
     user_repo: Users,
     session_repo: Sessions,
+    audit_repo: Audit,
 ) -> RevokeOut:
     with _password_check(request, user_id):
         revoked = account.revoke_other_sessions(
@@ -121,6 +152,7 @@ def revoke_others(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
             now=datetime.now(UTC),
         )
     logger.info("other sessions revoked user_id=%s count=%s", user_id, revoked)
+    audit_repo.record(user_id, "sessions.revoked", f"{revoked} sessão(ões) encerrada(s)")
     return RevokeOut(revoked=revoked)
 
 
@@ -147,3 +179,12 @@ def delete(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
         )
     logger.info("account deleted user_id=%s", user_id)
     response.delete_cookie(SESSION_COOKIE, path="/")
+
+
+@router.get("/activity")
+def activity(user_id: CurrentUserId, audit_repo: Audit) -> list[ActivityOut]:
+    """O que mudou na conta (mais recente primeiro): importações, lançamentos, metas..."""
+    return [
+        ActivityOut(action=row.action, detail=row.detail, created_at=row.created_at)
+        for row in audit_repo.recent(user_id)
+    ]
