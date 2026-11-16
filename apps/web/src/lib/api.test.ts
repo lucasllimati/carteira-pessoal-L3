@@ -2,10 +2,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   checkHealth,
+  deleteAccount,
+  exportData,
   getPortfolio,
   importFile,
   login,
   me,
+  revokeOtherSessions,
   ServiceUnavailableError,
   UnauthorizedError,
 } from "./api";
@@ -107,5 +110,56 @@ describe("cliente da API", () => {
       "/api/portfolio?quotes=true",
       "/api/portfolio",
     ]);
+  });
+
+  it("baixa a exportação como arquivo, com o nome dado pela API", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response('{"format":"carteira-export"}', {
+        status: 200,
+        headers: {
+          "content-type": "application/json",
+          "content-disposition": 'attachment; filename="carteira-export-2026-11-16.json"',
+        },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await exportData();
+
+    expect(result.fileName).toBe("carteira-export-2026-11-16.json");
+    expect(await result.blob.text()).toBe('{"format":"carteira-export"}');
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("/api/account/export");
+    expect(new Headers(init.headers).get("X-Carteira-Client")).toBe("web");
+  });
+
+  it("encerra as outras sessões e devolve quantas caíram", async () => {
+    const fetchMock = mockFetch(200, { revoked: 2 });
+
+    await expect(revokeOtherSessions("minha senha")).resolves.toBe(2);
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("/api/account/sessions/revoke-others");
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(init.body as string)).toEqual({ password: "minha senha" });
+  });
+
+  it("apaga a conta enviando senha e confirmação", async () => {
+    const fetchMock = mockFetch(204, undefined);
+
+    await deleteAccount("minha senha", "APAGAR");
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("/api/account/delete");
+    expect(JSON.parse(init.body as string)).toEqual({
+      password: "minha senha",
+      confirmation: "APAGAR",
+    });
+  });
+
+  it("mostra a mensagem da API quando a senha está errada", async () => {
+    mockFetch(403, { detail: "Senha incorreta." });
+
+    await expect(deleteAccount("errada", "APAGAR")).rejects.toThrow("Senha incorreta.");
   });
 });

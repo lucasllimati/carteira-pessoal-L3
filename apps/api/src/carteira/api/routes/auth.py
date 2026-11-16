@@ -86,7 +86,7 @@ def register(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
     # No local, só a primeira conta, ou todas com ALLOW_REGISTRATION=true.
     if not (settings.allow_registration or user_repo.count() == 0):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Cadastro fechado.")
-    if not _throttle(request).attempt([f"ip:{ip}"], MAX_FAILURES_PER_IP):
+    if not _throttle(request).attempt({f"ip:{ip}": MAX_FAILURES_PER_IP}):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, _TOO_MANY)
     try:
         email, token = auth.register(user_repo, session_repo, body.email, body.password)
@@ -112,10 +112,7 @@ def login(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
 ) -> AccountOut:
     throttle = _throttle(request)
     pair_key = f"login:{body.email.strip().lower()[:254]}|{ip}"
-    if not (
-        throttle.attempt([pair_key], MAX_FAILURES)
-        and throttle.attempt([f"ip:{ip}"], MAX_FAILURES_PER_IP)
-    ):
+    if not throttle.attempt({pair_key: MAX_FAILURES, f"ip:{ip}": MAX_FAILURES_PER_IP}):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, _TOO_MANY)
     try:
         email, token = auth.login(user_repo, session_repo, body.email, body.password)

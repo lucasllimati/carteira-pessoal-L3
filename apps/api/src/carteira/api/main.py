@@ -6,7 +6,7 @@ from sqlalchemy.exc import OperationalError
 
 from carteira import __version__
 from carteira.api.middleware import BodySizeLimitMiddleware
-from carteira.api.routes import auth, ledger, portfolio
+from carteira.api.routes import account, auth, ledger, portfolio
 from carteira.api.throttle import LoginThrottle
 from carteira.core.config import Settings, get_settings
 from carteira.core.logging import configure_logging
@@ -28,6 +28,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.state.settings = settings
     app.state.login_throttle = LoginThrottle()
+    # Separada do login: um flood de logins não descarta o contador de senha de /account.
+    app.state.reauth_throttle = LoginThrottle()
 
     @app.exception_handler(OperationalError)
     def database_unavailable(_request: Request, _exc: OperationalError) -> JSONResponse:
@@ -45,6 +47,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"status": "ok", "version": __version__}
 
     app.include_router(auth.router)
+    app.include_router(account.router)
     app.include_router(ledger.router)
 
     # Prévia de carteira sem login: só em local/test.

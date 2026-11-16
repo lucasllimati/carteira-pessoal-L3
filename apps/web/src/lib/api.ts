@@ -92,7 +92,8 @@ export class ServiceUnavailableError extends ApiError {
 
 const GATEWAY_STATUSES = new Set([500, 502, 503, 504]);
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+/** Chama a API e traduz os erros; devolve a resposta bruta (JSON ou arquivo). */
+async function send(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers);
   // Header próprio: força preflight em chamadas de outros sites (anti-CSRF).
   headers.set("X-Carteira-Client", "web");
@@ -111,6 +112,11 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     }
     throw new ApiError(detail ?? `Não foi possível concluir (erro ${response.status}).`);
   }
+  return response;
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const response = await send(path, init);
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }
@@ -165,3 +171,31 @@ export function importFile(file: File): Promise<ImportResult> {
 export const listImports = () => request<ImportSummary[]>("/imports");
 export const deleteImport = (id: string) =>
   request<void>(`/imports/${encodeURIComponent(id)}`, { method: "DELETE" });
+
+export type ExportedFile = { blob: Blob; fileName: string };
+
+const FALLBACK_EXPORT_NAME = "carteira-export.json";
+
+/** Nome sugerido pelo `Content-Disposition`, aceitando só caracteres seguros. */
+function attachmentName(response: Response): string {
+  const header = response.headers.get("content-disposition") ?? "";
+  const match = /filename="([\w.-]+)"/.exec(header);
+  return match?.[1] ?? FALLBACK_EXPORT_NAME;
+}
+
+/** LGPD: todos os dados da conta em JSON, como arquivo para baixar. */
+export async function exportData(): Promise<ExportedFile> {
+  const response = await send("/account/export", { cache: "no-store" });
+  return { blob: await response.blob(), fileName: attachmentName(response) };
+}
+
+/** Encerra as sessões dos outros aparelhos (pede a senha); devolve quantas caíram. */
+export async function revokeOtherSessions(password: string): Promise<number> {
+  const result = await postJson<{ revoked: number }>("/account/sessions/revoke-others", {
+    password,
+  });
+  return result.revoked;
+}
+
+export const deleteAccount = (password: string, confirmation: string) =>
+  postJson<void>("/account/delete", { password, confirmation });

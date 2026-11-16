@@ -7,6 +7,11 @@
   testada em vários e-mails).
 - A tentativa é contada **antes** de verificar a senha, de forma atômica, então
   requisições paralelas não furam o limite. Login certo zera só a chave (e-mail, IP).
+- Cada chave tem seu limite e a checagem é tudo-ou-nada: se uma chave estourou, nada é
+  gravado. Assim um IP já bloqueado não cria chaves novas para empurrar as antigas para
+  fora (o que zeraria contadores).
+- A reautenticação (senha pedida de novo em /account) usa **outra instância**: no máximo
+  uma chave por usuário, que um flood de logins não consegue descartar.
 - No máximo MAX_TRACKED_KEYS chaves (as mais antigas saem primeiro): memória limitada.
 - Atrás do Cloudflare Tunnel todo acesso chega de 127.0.0.1; ao expor, usar o IP real
   do header confiável do túnel (ver threat model).
@@ -14,7 +19,7 @@
 
 import time
 from collections import OrderedDict
-from collections.abc import Sequence
+from collections.abc import Mapping
 from threading import Lock
 
 MAX_FAILURES = 5
@@ -28,12 +33,12 @@ class LoginThrottle:
         self._hits: OrderedDict[str, list[float]] = OrderedDict()
         self._lock = Lock()
 
-    def attempt(self, keys: Sequence[str], limit: int) -> bool:
-        """Registra uma tentativa em cada chave se todas estiverem abaixo do limite."""
+    def attempt(self, limits: Mapping[str, int]) -> bool:
+        """Registra uma tentativa em cada chave se todas estiverem abaixo do próprio limite."""
         now = time.monotonic()
         with self._lock:
-            recent = {key: self._recent(key, now) for key in keys}
-            if any(len(hits) >= limit for hits in recent.values()):
+            recent = {key: self._recent(key, now) for key in limits}
+            if any(len(recent[key]) >= limit for key, limit in limits.items()):
                 return False
             for key, hits in recent.items():
                 hits.append(now)

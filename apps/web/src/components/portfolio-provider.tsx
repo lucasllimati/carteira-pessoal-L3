@@ -38,6 +38,8 @@ type PortfolioContextValue = {
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
+  /** Apaga a conta na API e volta ao login sem nada dela na memória. Erros sobem para a tela. */
+  deleteAccount: (password: string, confirmation: string) => Promise<void>;
   importFile: (file: File) => Promise<void>;
   undoImport: (id: string) => Promise<void>;
   setQuotes: (enabled: boolean) => void;
@@ -82,22 +84,31 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
   const [quotes, setQuotesState] = useState(false);
   const quotesRef = useRef(false);
 
-  const handleError = useCallback((error: unknown) => {
-    if (error instanceof api.ServiceUnavailableError) {
-      // Mantém os dados já carregados na tela; só avisa e tenta de novo depois.
-      setOffline(true);
-      setStatus({ kind: "idle" });
-      return;
-    }
-    if (error instanceof api.UnauthorizedError) {
-      setSession({ kind: "anonymous" });
-      setData(null);
-      setImports([]);
-      setStatus({ kind: "idle" });
-      return;
-    }
-    setStatus({ kind: "error", message: messageOf(error) });
+  /** Volta para a tela de login sem deixar nada da conta anterior na memória da página. */
+  const signedOut = useCallback(() => {
+    setSession({ kind: "anonymous" });
+    setData(null);
+    setImports([]);
+    setLastImport(null);
+    setStatus({ kind: "idle" });
   }, []);
+
+  const handleError = useCallback(
+    (error: unknown) => {
+      if (error instanceof api.ServiceUnavailableError) {
+        // Mantém os dados já carregados na tela; só avisa e tenta de novo depois.
+        setOffline(true);
+        setStatus({ kind: "idle" });
+        return;
+      }
+      if (error instanceof api.UnauthorizedError) {
+        signedOut();
+        return;
+      }
+      setStatus({ kind: "error", message: messageOf(error) });
+    },
+    [signedOut],
+  );
 
   const reload = useCallback(
     async (withQuotes: boolean) => {
@@ -131,7 +142,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
     } catch (error) {
       if (error instanceof api.UnauthorizedError) {
         setOffline(false);
-        setSession({ kind: "anonymous" });
+        signedOut();
       } else if (error instanceof api.ServiceUnavailableError) {
         setOffline(true);
         // Logado antes? continua na tela com os últimos dados; senão, tela de indisponível.
@@ -141,7 +152,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
         setStatus({ kind: "error", message: messageOf(error) });
       }
     }
-  }, [reload]);
+  }, [reload, signedOut]);
 
   useEffect(() => {
     const withQuotes = readFlag(QUOTES_KEY);
@@ -189,12 +200,20 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       signOut: async () => {
         try {
           await api.logout();
-        } finally {
-          setSession({ kind: "anonymous" });
-          setData(null);
-          setImports([]);
-          setLastImport(null);
+        } catch (error) {
+          if (error instanceof api.ServiceUnavailableError) {
+            // O cookie é HttpOnly: só o servidor encerra a sessão. Fingir que saiu
+            // deixaria a sessão válida e a pessoa logada de novo ao recarregar.
+            setOffline(true);
+            return;
+          }
+          // 401 = sessão já tinha acabado; qualquer outro erro também cai no login.
         }
+        signedOut();
+      },
+      deleteAccount: async (password, confirmation) => {
+        await api.deleteAccount(password, confirmation);
+        signedOut();
       },
       importFile: async (file) => {
         setStatus({ kind: "loading", message: `Importando ${file.name}…` });
@@ -240,6 +259,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       enter,
       reload,
       handleError,
+      signedOut,
     ],
   );
 

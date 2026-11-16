@@ -234,3 +234,16 @@ def test_session_cookie_is_secure_behind_an_https_proxy(api: TestClient) -> None
 @pytest.mark.parametrize("email", ["ana\x00@example.com", "ana\u202e@example.com"])
 def test_control_characters_in_email_are_rejected(api: TestClient, email: str) -> None:
     assert register(api, email=email).status_code == 422  # type: ignore[attr-defined]
+
+
+def test_ip_over_its_limit_does_not_create_new_keys(api: TestClient) -> None:
+    throttle = api.app.state.login_throttle  # type: ignore[attr-defined]
+    for index in range(25):
+        api.post(
+            "/auth/login",
+            json={"email": f"spray{index}@example.com", "password": "y" * 20},
+            headers=WEB,
+        )
+
+    # 20 pares (e-mail, IP) + a chave do IP; os 5 pedidos já bloqueados não somam nada
+    assert throttle.tracked_keys() == 21

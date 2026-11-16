@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import {
+  AccountIcon,
   BudgetIcon,
   EyeIcon,
   EyeOffIcon,
@@ -41,6 +42,9 @@ const MOBILE_NAV: NavItem[] = [
   { href: "/mais", label: "Mais", Icon: MoreIcon },
 ];
 
+// Fora dos menus, mas com título próprio no topo.
+const ACCOUNT_ITEM: NavItem = { href: "/conta", label: "Conta e privacidade", Icon: AccountIcon };
+
 function isActive(pathname: string, href: string): boolean {
   return href === "/" ? pathname === "/" : pathname.startsWith(href);
 }
@@ -48,7 +52,9 @@ function isActive(pathname: string, href: string): boolean {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { hidden, toggleHidden, session, signOut, offline } = usePortfolio();
-  const current = [...NAV, MOBILE_NAV[3]].find((item) => isActive(pathname, item.href));
+  const current = [...NAV, MOBILE_NAV[3], ACCOUNT_ITEM].find((item) =>
+    isActive(pathname, item.href),
+  );
 
   if (session.kind === "checking") {
     return (
@@ -117,7 +123,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <header className="border-line bg-bg/90 sticky top-0 z-20 flex items-center justify-between gap-3 border-b px-4 py-3 backdrop-blur sm:px-8">
           <div className="min-w-0">
             <p className="truncate text-base font-semibold">{current?.label ?? "Carteira"}</p>
-            <p className="text-muted truncate text-xs">{session.account.email}</p>
+            <Link
+              href={ACCOUNT_ITEM.href}
+              aria-label={`Conta e privacidade (${session.account.email})`}
+              className="text-muted hover:text-ink focus-visible:outline-petrol -my-1 block truncate py-1 text-xs underline-offset-2 hover:underline focus-visible:outline-2"
+            >
+              {session.account.email}
+            </Link>
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <button

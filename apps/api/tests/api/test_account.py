@@ -1,0 +1,313 @@
+"""Conta e privacidade (LGPD): exportar, sair dos outros dispositivos e apagar (banco real)."""
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import Engine, text
+
+from carteira.core.security import hash_token
+
+pytestmark = pytest.mark.integration
+
+WEB = {"x-carteira-client": "web"}
+PASSWORD = "cavalo bateria grampo correto"
+COOKIE = "carteira_session"
+CSV = "\n".join(
+    [
+        "data;ticker;operacao;quantidade;preco;custos",
+        "10/01/2026;ITSA4;compra;100;10,00;1,50",
+        "12/01/2026;ITSA4;venda;40;12,00;0",
+    ]
+).encode()
+
+
+def sign_up(api: TestClient, email: str) -> str:
+    api.cookies.clear()
+    response = api.post("/auth/register", json={"email": email, "password": PASSWORD}, headers=WEB)
+    assert response.status_code == 201
+    return str(api.cookies.get(COOKIE))
+
+
+def sign_in(api: TestClient, email: str) -> str:
+    api.cookies.clear()
+    response = api.post("/auth/login", json={"email": email, "password": PASSWORD}, headers=WEB)
+    assert response.status_code == 200
+    return str(api.cookies.get(COOKIE))
+
+
+def use_session(api: TestClient, token: str) -> None:
+    api.cookies.clear()
+    api.cookies.set(COOKIE, token)
+
+
+def import_csv(api: TestClient) -> None:
+    response = api.post("/imports", files={"file": ("c.csv", CSV, "text/csv")}, headers=WEB)
+    assert response.status_code == 201, response.text
+
+
+def revoke_others(api: TestClient, password: str = PASSWORD) -> tuple[int, object]:
+    response = api.post("/account/sessions/revoke-others", json={"password": password}, headers=WEB)
+    return response.status_code, response.json() if response.content else None
+
+
+def delete_account(api: TestClient, password: str = PASSWORD, confirmation: str = "APAGAR") -> int:
+    response = api.post(
+        "/account/delete",
+        json={"password": password, "confirmation": confirmation},
+        headers=WEB,
+    )
+    return response.status_code
+
+
+# --- exportar ---------------------------------------------------------------------------
+
+
+def test_export_has_account_imports_and_trades_as_decimal_strings(api: TestClient) -> None:
+    sign_up(api, "ana@example.com")
+    import_csv(api)
+
+    response = api.get("/account/export", headers=WEB)
+
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    assert response.headers["content-disposition"].startswith(
+        'attachment; filename="carteira-export-'
+    )
+    body = response.json()
+    assert body["format"] == "carteira-export"
+    assert body["version"] == 1
+    assert body["account"]["email"] == "ana@example.com"
+    assert [item["file_name"] for item in body["imports"]] == ["c.csv"]
+    assert [(t["side"], t["quantity"], t["fees"]) for t in body["trades"]] == [
+        ("buy", "100", "1.50"),
+        ("sell", "40", "0.00"),
+    ]
+    assert [(t["unit_price"], t["currency"]) for t in body["trades"]] == [
+        ("10", "BRL"),
+        ("12", "BRL"),
+    ]
+    import_id = body["imports"][0]["id"]
+    assert {t["import_id"] for t in body["trades"]} == {import_id}
+    assert set(body["sessions"][0]) == {"created_at", "expires_at", "current"}
+
+
+def test_export_flags_only_the_session_in_use(api: TestClient) -> None:
+    sign_up(api, "ana@example.com")
+    sign_in(api, "ana@example.com")
+
+    sessions = api.get("/account/export", headers=WEB).json()["sessions"]
+
+    assert sorted(item["current"] for item in sessions) == [False, True]
+
+
+def test_export_writes_plain_decimals_even_for_tiny_or_zero_values(api: TestClient) -> None:
+    sign_up(api, "ana@example.com")
+    bonus = (
+        b"data;ticker;operacao;quantidade;preco;custos\n10/01/2026;ITSA4;compra;0,0000001;0,00;0"
+    )
+    response = api.post("/imports", files={"file": ("b.csv", bonus, "text/csv")}, headers=WEB)
+    assert response.status_code == 201, response.text
+
+    trade = api.get("/account/export", headers=WEB).json()["trades"][0]
+
+    assert (trade["quantity"], trade["unit_price"], trade["fees"]) == ("0.0000001", "0", "0.00")
+
+
+def test_export_never_contains_secrets_or_internal_keys(api: TestClient) -> None:
+    token = sign_up(api, "ana@example.com")
+    import_csv(api)
+
+    response = api.get("/account/export", headers=WEB)
+
+    assert response.status_code == 200
+    raw = response.text
+    assert "ITSA4" in raw
+    for forbidden in ("password", "argon2", "token", "dedupe", token, hash_token(token)):
+        assert forbidden not in raw
+
+
+def test_export_only_has_the_signed_in_users_data(api: TestClient) -> None:
+    sign_up(api, "ana@example.com")
+    import_csv(api)
+    sign_up(api, "bia@example.com")
+
+    body = api.get("/account/export", headers=WEB).json()
+
+    assert body["account"]["email"] == "bia@example.com"
+    assert body["imports"] == []
+    assert body["trades"] == []
+    assert len(body["sessions"]) == 1
+
+
+# --- sair dos outros dispositivos -------------------------------------------------------
+
+
+def test_revoke_others_keeps_this_device_and_drops_the_rest(api: TestClient) -> None:
+    phone = sign_up(api, "ana@example.com")
+    laptop = sign_in(api, "ana@example.com")
+    here = sign_in(api, "ana@example.com")
+
+    assert revoke_others(api) == (200, {"revoked": 2})
+
+    assert api.get("/auth/me").status_code == 200
+    for other in (phone, laptop):
+        use_session(api, other)
+        assert api.get("/auth/me").status_code == 401
+    use_session(api, here)
+    assert api.get("/auth/me").status_code == 200
+
+
+def test_revoke_others_never_touches_another_users_sessions(api: TestClient) -> None:
+    bia = sign_up(api, "bia@example.com")
+    sign_up(api, "ana@example.com")
+
+    assert revoke_others(api) == (200, {"revoked": 0})
+
+    use_session(api, bia)
+    assert api.get("/auth/me").status_code == 200
+
+
+def test_revoke_others_requires_the_password(api: TestClient) -> None:
+    other_device = sign_up(api, "ana@example.com")
+    here = sign_in(api, "ana@example.com")
+
+    status, _ = revoke_others(api, password="senha errada demais")
+
+    # Só o cookie (ex.: roubado) não basta para expulsar o dono dos outros aparelhos.
+    assert status == 403
+    use_session(api, other_device)
+    assert api.get("/auth/me").status_code == 200
+    use_session(api, here)
+
+
+def test_password_checks_share_one_limit_per_user(api: TestClient) -> None:
+    sign_up(api, "ana@example.com")
+    for _ in range(3):
+        assert delete_account(api, password="senha errada demais") == 403
+    for _ in range(2):
+        assert revoke_others(api, password="senha errada demais")[0] == 403
+
+    assert revoke_others(api)[0] == 429
+    assert delete_account(api) == 429
+
+
+def test_login_flood_cannot_reset_the_password_check_limit(
+    api: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from carteira.api import throttle  # noqa: PLC0415
+
+    monkeypatch.setattr(throttle, "MAX_TRACKED_KEYS", 3)
+    token = sign_up(api, "ana@example.com")
+    for _ in range(5):
+        assert delete_account(api, password="senha errada demais") == 403
+    for index in range(10):  # chaves novas no limitador de login (descarta as antigas)
+        api.post(
+            "/auth/login",
+            json={"email": f"x{index}@example.com", "password": "y" * 20},
+            headers=WEB,
+        )
+    use_session(api, token)
+
+    assert delete_account(api) == 429
+
+
+# --- apagar conta -----------------------------------------------------------------------
+
+
+def test_delete_account_removes_everything_and_ends_the_session(
+    api: TestClient, engine: Engine
+) -> None:
+    other_device = sign_up(api, "ana@example.com")
+    sign_in(api, "ana@example.com")
+    import_csv(api)
+
+    assert delete_account(api) == 204
+
+    assert api.get("/auth/me").status_code == 401
+    use_session(api, other_device)
+    assert api.get("/auth/me").status_code == 401
+    login = api.post(
+        "/auth/login", json={"email": "ana@example.com", "password": PASSWORD}, headers=WEB
+    )
+    assert login.status_code == 401
+    with engine.connect() as connection:
+        for table in ("users", "sessions", "imports", "trades"):
+            assert connection.scalar(text(f"SELECT count(*) FROM {table}")) == 0  # noqa: S608
+
+
+def test_delete_account_clears_the_cookie(api: TestClient) -> None:
+    sign_up(api, "ana@example.com")
+
+    response = api.post(
+        "/account/delete", json={"password": PASSWORD, "confirmation": "APAGAR"}, headers=WEB
+    )
+
+    assert response.status_code == 204
+    assert f'{COOKIE}=""' in response.headers["set-cookie"]
+
+
+def test_delete_account_keeps_other_users_data(api: TestClient) -> None:
+    bia = sign_up(api, "bia@example.com")
+    import_csv(api)
+    sign_up(api, "ana@example.com")
+
+    assert delete_account(api) == 204
+
+    use_session(api, bia)
+    assert api.get("/auth/me").json() == {"email": "bia@example.com"}
+    assert len(api.get("/imports").json()) == 1
+
+
+def test_delete_account_requires_the_right_password(api: TestClient) -> None:
+    sign_up(api, "ana@example.com")
+
+    assert delete_account(api, password="senha errada demais") == 403
+    assert api.get("/auth/me").status_code == 200
+
+
+@pytest.mark.parametrize("confirmation", ["", "apagar", "SIM", "APAGAR "])
+def test_delete_account_requires_typing_the_confirmation(
+    api: TestClient, confirmation: str
+) -> None:
+    sign_up(api, "ana@example.com")
+
+    assert delete_account(api, confirmation=confirmation) == 422
+    assert api.get("/auth/me").status_code == 200
+
+
+def test_delete_account_limits_password_guesses(api: TestClient) -> None:
+    sign_up(api, "ana@example.com")
+    for _ in range(5):
+        assert delete_account(api, password="senha errada demais") == 403
+
+    assert delete_account(api) == 429
+    assert api.get("/auth/me").status_code == 200
+
+
+# --- proteção comum ---------------------------------------------------------------------
+
+ROUTES = [
+    ("get", "/account/export"),
+    ("post", "/account/sessions/revoke-others"),
+    ("post", "/account/delete"),
+]
+
+
+@pytest.mark.parametrize(("method", "path"), ROUTES)
+def test_account_routes_require_login(api: TestClient, method: str, path: str) -> None:
+    response = api.request(
+        method, path, json={"password": PASSWORD, "confirmation": "APAGAR"}, headers=WEB
+    )
+
+    assert response.status_code == 401
+
+
+@pytest.mark.parametrize(("method", "path"), ROUTES)
+def test_account_routes_require_the_web_client_header(
+    api: TestClient, method: str, path: str
+) -> None:
+    sign_up(api, "ana@example.com")
+
+    response = api.request(method, path, json={"password": PASSWORD, "confirmation": "APAGAR"})
+
+    assert response.status_code == 403
+    assert api.get("/auth/me").status_code == 200
