@@ -7,7 +7,9 @@ import { formatDate, formatMoney, formatPercent, formatQuantity } from "@/lib/fo
 
 export function PositionsView() {
   const { data, hidden } = usePortfolio();
-  if (!data) return <EmptyPortfolio />;
+  if (!data || (data.positions.length === 0 && data.realized.length === 0)) {
+    return <EmptyPortfolio />;
+  }
 
   const currencies = data.summary.map((s) => s.currency);
   return (

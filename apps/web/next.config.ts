@@ -42,7 +42,10 @@ const nextConfig: NextConfig = {
     },
   },
   async rewrites() {
-    return [{ source: "/api/portfolio/:path*", destination: `${API_URL}/portfolio/:path*` }];
+    return ["portfolio", "auth", "imports"].map((resource) => ({
+      source: `/api/${resource}/:path*`,
+      destination: `${API_URL}/${resource}/:path*`,
+    }));
   },
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];

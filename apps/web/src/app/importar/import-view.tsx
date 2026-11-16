@@ -5,15 +5,18 @@ import { useRef, useState } from "react";
 
 import { ImportIcon } from "@/components/icons";
 import { usePortfolio } from "@/components/portfolio-provider";
+import type { ImportResult, ImportSummary } from "@/lib/api";
 import { TEMPLATE_URL } from "@/lib/api";
 
 const SOURCE_LABEL = {
   template_csv: "modelo CSV",
-  b3_negociacao: "Excel de Negociação da B3",
+  b3_negociacao: "Excel da B3",
 } as const;
 
+const dateTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
+
 export function ImportView() {
-  const { status, quotes, setQuotes, importFile } = usePortfolio();
+  const { status, quotes, setQuotes, importFile, lastImport, imports, undoImport } = usePortfolio();
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -29,8 +32,8 @@ export function ImportView() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Importar lançamentos</h1>
           <p className="text-muted mt-1">
-            Cada envio recalcula a carteira. Os dados ficam só nesta aba até a próxima etapa, quando
-            a carteira passa a ser salva.
+            Os lançamentos ficam salvos na sua conta. Enviar o mesmo arquivo de novo não duplica
+            nada, e um período sobreposto só acrescenta o que é novo.
           </p>
         </div>
 
@@ -83,49 +86,18 @@ export function ImportView() {
 
         <div aria-live="polite">
           {status.kind === "loading" && (
-            <p className="text-muted animate-pulse text-sm">
-              Calculando {status.fileName}
-              {quotes ? " e buscando cotações" : ""}…
-            </p>
+            <p className="text-muted animate-pulse text-sm">{status.message}</p>
           )}
           {status.kind === "error" && (
             <div role="alert" className="border-loss/40 bg-surface rounded-xl border p-4 text-sm">
-              <p className="text-loss font-semibold">Não foi possível calcular a carteira.</p>
+              <p className="text-loss font-semibold">Não foi possível concluir.</p>
               <p className="mt-1">{status.message}</p>
             </div>
           )}
-          {status.kind === "ready" && (
-            <div className="flex flex-col gap-3">
-              <div className="bg-mist flex flex-wrap items-center justify-between gap-3 rounded-xl p-4 text-sm">
-                <p>
-                  <span className="font-semibold">{status.data.trades_read} lançamentos</span> lidos
-                  de {status.fileName} ({SOURCE_LABEL[status.data.source]}).
-                </p>
-                <Link
-                  href="/"
-                  className="bg-petrol text-on-petrol hover:bg-petrol-strong rounded-lg px-4 py-2 font-medium"
-                >
-                  Ver visão geral
-                </Link>
-              </div>
-              {status.data.errors.length > 0 && (
-                <details className="bg-warn-bg text-warn-ink rounded-xl p-4 text-sm" open>
-                  <summary className="cursor-pointer font-semibold">
-                    {status.data.errors.length} linha(s) ignorada(s); o restante foi calculado
-                  </summary>
-                  <ul className="mt-2 space-y-1">
-                    {status.data.errors.map((error) => (
-                      <li key={`${error.line}-${error.message}`}>
-                        {error.line > 0 ? `Linha ${error.line}: ` : ""}
-                        {error.message}
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              )}
-            </div>
-          )}
+          {status.kind === "idle" && lastImport && <LastImport result={lastImport} />}
         </div>
+
+        <ImportHistory imports={imports} onUndo={(id) => void undoImport(id)} />
       </div>
 
       <aside className="flex flex-col gap-4 text-sm">
@@ -137,7 +109,10 @@ export function ImportView() {
             <li>Escolha o período desde a sua primeira compra.</li>
             <li>Baixe em Excel e envie aqui.</li>
           </ol>
-          <p className="text-muted mt-3">A B3 não informa corretagem.</p>
+          <p className="text-muted mt-3">
+            A B3 não informa corretagem. Não misture, para o mesmo período, o Excel da B3 e o modelo
+            CSV: os mesmos negócios entrariam duas vezes.
+          </p>
         </section>
         <section className="border-line bg-surface rounded-xl border p-5">
           <h2 className="font-semibold">Modelo CSV</h2>
@@ -154,5 +129,88 @@ export function ImportView() {
         </section>
       </aside>
     </div>
+  );
+}
+
+function LastImport({ result }: { result: ImportResult }) {
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="bg-mist flex flex-wrap items-center justify-between gap-3 rounded-xl p-4 text-sm">
+        <p>
+          {result.already_imported ? (
+            <>
+              <span className="font-semibold">Este arquivo já tinha sido importado.</span> Nada
+              mudou.
+            </>
+          ) : (
+            <>
+              <span className="font-semibold">{result.inserted} lançamento(s) novo(s) salvos</span>{" "}
+              de {result.file_name}
+              {result.duplicates > 0 && ` (${result.duplicates} já estavam na carteira)`}.
+            </>
+          )}
+        </p>
+        <Link
+          href="/"
+          className="bg-petrol text-on-petrol hover:bg-petrol-strong rounded-lg px-4 py-2 font-medium"
+        >
+          Ver visão geral
+        </Link>
+      </div>
+      {result.errors.length > 0 && (
+        <details className="bg-warn-bg text-warn-ink rounded-xl p-4 text-sm" open>
+          <summary className="cursor-pointer font-semibold">
+            {result.errors.length} linha(s) ignorada(s)
+          </summary>
+          <ul className="mt-2 space-y-1">
+            {result.errors.map((error) => (
+              <li key={`${error.line}-${error.message}`}>
+                {error.line > 0 ? `Linha ${error.line}: ` : ""}
+                {error.message}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  );
+}
+
+function ImportHistory({
+  imports,
+  onUndo,
+}: {
+  imports: ImportSummary[];
+  onUndo: (id: string) => void;
+}) {
+  if (imports.length === 0) return null;
+  return (
+    <section aria-labelledby="historico" className="flex flex-col gap-3">
+      <h2 id="historico" className="font-semibold">
+        Importações salvas
+      </h2>
+      <ul className="divide-line border-line bg-surface divide-y overflow-hidden rounded-xl border">
+        {[...imports].reverse().map((item) => (
+          <li key={item.id} className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-medium">{item.file_name}</span>
+              <span className="text-muted text-xs">
+                {SOURCE_LABEL[item.source]}, {dateTime.format(new Date(item.created_at))},{" "}
+                {item.trades_inserted} de {item.trades_read} lançamento(s) novos
+              </span>
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                if (window.confirm(`Desfazer a importação de ${item.file_name}?`)) onUndo(item.id);
+              }}
+              className="border-line hover:bg-mist focus-visible:outline-petrol rounded-lg border px-3 py-1.5 text-sm font-medium focus-visible:outline-2"
+            >
+              Desfazer
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
