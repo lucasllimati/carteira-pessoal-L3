@@ -1,0 +1,34 @@
+# Changelog
+
+## 1.0.0 (2026-11-16)
+
+
+### Features
+
+* **api:** expose allocation weights and estimated net worth ([6884982](https://github.com/lucasllimati/carteira-pessoal-L3/commit/68849827d52c86af91972551cfb72d7eb97ff5c2))
+* **api:** persist portfolio with login, idempotent imports and isolation ([ec63565](https://github.com/lucasllimati/carteira-pessoal-L3/commit/ec6356514dfd47ae7ae45fa336bdc08fe9a79cc2))
+* **api:** preview portfolio from csv template or b3 negotiation excel ([523d391](https://github.com/lucasllimati/carteira-pessoal-L3/commit/523d391421c76c91ee2d4609106169d2df3bde32))
+* **api:** saved portfolio with login, idempotent imports and isolation ([9fb1ba6](https://github.com/lucasllimati/carteira-pessoal-L3/commit/9fb1ba652f0734c172ac0edf74e7d7cdf3c45149))
+* **api:** value positions at market price with opt-in quotes ([05ab92d](https://github.com/lucasllimati/carteira-pessoal-L3/commit/05ab92dd65f3405cc34e1c46122a26e947125379))
+* **domain:** add money, ledger entries and position engine ([4593887](https://github.com/lucasllimati/carteira-pessoal-L3/commit/459388711e1bf62188e93c8825dc88470e6299c5))
+* **domain:** money, ledger entries and position engine ([f766e29](https://github.com/lucasllimati/carteira-pessoal-L3/commit/f766e29c79a75e0935a7423e21ce8228f9fc50b1))
+* market value and returns with opt-in quotes ([0636990](https://github.com/lucasllimati/carteira-pessoal-L3/commit/063699028bce04010e7300c3811d2414c9ef32b4))
+* portfolio preview from csv template or b3 excel ([5db3583](https://github.com/lucasllimati/carteira-pessoal-L3/commit/5db35833d4b3317ac76146fec49561b4c262f986))
+* **web:** add "minha carteira" screen with file upload ([c3a0bf4](https://github.com/lucasllimati/carteira-pessoal-L3/commit/c3a0bf49b9c53e9d8e9b5bf74bad06b02137f02e))
+* **web:** app navigation, overview and allocation ([bdcab4f](https://github.com/lucasllimati/carteira-pessoal-L3/commit/bdcab4fdd93ec62939a3e65c48f179ed45373be2))
+* **web:** redesign app with navigation, overview and allocation ([f5b9f49](https://github.com/lucasllimati/carteira-pessoal-L3/commit/f5b9f49cb3f36c5c1e4f33cde66515974d99a57f))
+* **web:** show market value and returns with opt-in quotes ([faeec56](https://github.com/lucasllimati/carteira-pessoal-L3/commit/faeec56cd4f55c2f6d9e84b29db8299fad75adaa))
+
+
+### Bug Fixes
+
+* **api:** apply debian security updates in runtime image ([2951b35](https://github.com/lucasllimati/carteira-pessoal-L3/commit/2951b3558a59071547504b0c2d8d90c5f434b84f))
+* **api:** bound and validate market quotes, add csrf guard ([876db06](https://github.com/lucasllimati/carteira-pessoal-L3/commit/876db0610aa0865df138d2434126c8976c25d726))
+* **api:** fail fast on weak secrets, hide docs and redact tracebacks ([fd55b0a](https://github.com/lucasllimati/carteira-pessoal-L3/commit/fd55b0a6c2bfee0720e65a31f0fd9ba404778ed1))
+* **api:** harden file upload against oversized and hostile files ([fa17646](https://github.com/lucasllimati/carteira-pessoal-L3/commit/fa176462f0f1a8f1292d12aa9ce8fe037c898cb0))
+* **api:** harden login and imports after security review ([cc1a79a](https://github.com/lucasllimati/carteira-pessoal-L3/commit/cc1a79abf6d76d2180ec30aa5ed105631777ca54))
+* **ci:** repair security workflow and pin actions by commit sha ([fdf230c](https://github.com/lucasllimati/carteira-pessoal-L3/commit/fdf230cbd3779266d37d0eeaf0da88c8103c39be))
+* **claude:** run prettier through node in the format hook ([95152bc](https://github.com/lucasllimati/carteira-pessoal-L3/commit/95152bcfad2ec63897969d842a0967027ce0caf5))
+* **domain:** make splits exact and position results order-independent ([5fe9f26](https://github.com/lucasllimati/carteira-pessoal-L3/commit/5fe9f262c0cd7a50251d787e6a68f1974d175247))
+* **security:** apply security review hardening and pin images ([7b412ea](https://github.com/lucasllimati/carteira-pessoal-L3/commit/7b412ea91547b03db3f20325e68a4a6a02afcb9f))
+* **security:** pin actions to commit shas and harden hook and image ([0b99273](https://github.com/lucasllimati/carteira-pessoal-L3/commit/0b9927306b726ffac323d06d66b1d170530d5f7a))
