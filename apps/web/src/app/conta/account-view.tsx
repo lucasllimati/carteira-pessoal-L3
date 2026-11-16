@@ -22,25 +22,32 @@ function revokedMessage(count: number): string {
   return count === 1 ? "1 dispositivo desconectado." : `${count} dispositivos desconectados.`;
 }
 
+// Safari/iOS e PWA abortam o download se o endereço do arquivo some logo após o clique.
+const REVOKE_DOWNLOAD_AFTER_MS = 30_000;
+
 function saveFile({ blob, fileName }: api.ExportedFile): void {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
   link.download = fileName;
+  link.hidden = true;
+  document.body.append(link); // navegadores antigos ignoram clique em link fora da página
   link.click();
-  URL.revokeObjectURL(url);
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), REVOKE_DOWNLOAD_AFTER_MS);
 }
 
+/** Região sempre presente: leitores de tela anunciam o sucesso e o erro quando aparecem. */
 function Feedback({ outcome }: { outcome: Outcome }) {
-  if (outcome.kind === "done") return <p className="text-gain text-sm">{outcome.message}</p>;
-  if (outcome.kind === "error") {
-    return (
-      <p role="alert" className="text-loss text-sm">
-        {outcome.message}
-      </p>
-    );
-  }
-  return null;
+  const message = outcome.kind === "done" || outcome.kind === "error" ? outcome.message : "";
+  return (
+    <p
+      role="status"
+      className={`text-sm empty:hidden ${outcome.kind === "error" ? "text-loss" : "text-gain"}`}
+    >
+      {message}
+    </p>
+  );
 }
 
 function Card({ children, danger = false }: { children: React.ReactNode; danger?: boolean }) {
@@ -198,9 +205,13 @@ function DeleteCard() {
           onChange={(event) => setTyped(event.target.value)}
           className={INPUT}
         />
+        <p id={`${id}-hint`} className="text-muted text-xs">
+          O botão libera quando a senha e a palavra {DELETE_CONFIRMATION} estão preenchidas.
+        </p>
         <button
           type="submit"
           disabled={!ready}
+          aria-describedby={`${id}-hint`}
           className="border-loss text-loss hover:bg-loss/10 focus-visible:outline-loss mt-1 self-start rounded-lg border px-4 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {outcome.kind === "busy" ? "Apagando…" : "Apagar minha conta para sempre"}

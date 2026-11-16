@@ -4,6 +4,8 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
 
+from carteira.core.security import hash_token
+
 pytestmark = pytest.mark.integration
 
 WEB = {"x-carteira-client": "web"}
@@ -76,16 +78,38 @@ def test_export_has_account_imports_and_trades_as_decimal_strings(api: TestClien
     assert body["account"]["email"] == "ana@example.com"
     assert [item["file_name"] for item in body["imports"]] == ["c.csv"]
     assert [(t["side"], t["quantity"], t["fees"]) for t in body["trades"]] == [
-        ("buy", "100.0000000000", "1.50"),
-        ("sell", "40.0000000000", "0.00"),
+        ("buy", "100", "1.50"),
+        ("sell", "40", "0.00"),
     ]
-    assert body["sessions"] == [
-        {
-            "created_at": body["sessions"][0]["created_at"],
-            "expires_at": body["sessions"][0]["expires_at"],
-            "current": True,
-        }
+    assert [(t["unit_price"], t["currency"]) for t in body["trades"]] == [
+        ("10", "BRL"),
+        ("12", "BRL"),
     ]
+    import_id = body["imports"][0]["id"]
+    assert {t["import_id"] for t in body["trades"]} == {import_id}
+    assert set(body["sessions"][0]) == {"created_at", "expires_at", "current"}
+
+
+def test_export_flags_only_the_session_in_use(api: TestClient) -> None:
+    sign_up(api, "ana@example.com")
+    sign_in(api, "ana@example.com")
+
+    sessions = api.get("/account/export", headers=WEB).json()["sessions"]
+
+    assert sorted(item["current"] for item in sessions) == [False, True]
+
+
+def test_export_writes_plain_decimals_even_for_tiny_or_zero_values(api: TestClient) -> None:
+    sign_up(api, "ana@example.com")
+    bonus = (
+        b"data;ticker;operacao;quantidade;preco;custos\n10/01/2026;ITSA4;compra;0,0000001;0,00;0"
+    )
+    response = api.post("/imports", files={"file": ("b.csv", bonus, "text/csv")}, headers=WEB)
+    assert response.status_code == 201, response.text
+
+    trade = api.get("/account/export", headers=WEB).json()["trades"][0]
+
+    assert (trade["quantity"], trade["unit_price"], trade["fees"]) == ("0.0000001", "0", "0.00")
 
 
 def test_export_never_contains_secrets_or_internal_keys(api: TestClient) -> None:
@@ -97,7 +121,7 @@ def test_export_never_contains_secrets_or_internal_keys(api: TestClient) -> None
     assert response.status_code == 200
     raw = response.text
     assert "ITSA4" in raw
-    for forbidden in ("password", "argon2", "token", "dedupe", token):
+    for forbidden in ("password", "argon2", "token", "dedupe", token, hash_token(token)):
         assert forbidden not in raw
 
 
@@ -111,6 +135,7 @@ def test_export_only_has_the_signed_in_users_data(api: TestClient) -> None:
     assert body["account"]["email"] == "bia@example.com"
     assert body["imports"] == []
     assert body["trades"] == []
+    assert len(body["sessions"]) == 1
 
 
 # --- sair dos outros dispositivos -------------------------------------------------------

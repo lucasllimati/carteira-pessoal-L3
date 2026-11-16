@@ -125,8 +125,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <p className="truncate text-base font-semibold">{current?.label ?? "Carteira"}</p>
             <Link
               href={ACCOUNT_ITEM.href}
-              title="Conta e privacidade"
-              className="text-muted hover:text-ink focus-visible:outline-petrol block truncate text-xs underline-offset-2 hover:underline focus-visible:outline-2"
+              aria-label={`Conta e privacidade (${session.account.email})`}
+              className="text-muted hover:text-ink focus-visible:outline-petrol -my-1 block truncate py-1 text-xs underline-offset-2 hover:underline focus-visible:outline-2"
             >
               {session.account.email}
             </Link>

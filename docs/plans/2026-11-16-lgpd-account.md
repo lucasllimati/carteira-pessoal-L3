@@ -59,15 +59,15 @@ Regras comuns às três rotas:
 {
   "format": "carteira-export",
   "version": 1,
-  "exported_at": "2026-11-16T22:00:00Z",
+  "exported_at": "2026-11-16T22:00:00+00:00",
   "account": {"email": "...", "created_at": "..."},
   "sessions": [{"created_at": "...", "expires_at": "...", "current": true}],
   "imports": [{"id": "...", "source": "...", "file_name": "...", "file_sha256": "...", "trades_read": 2, "trades_inserted": 2, "created_at": "..."}],
-  "trades": [{"id": "...", "import_id": "...", "trade_date": "2026-01-10", "ticker": "ITSA4", "side": "buy", "quantity": "100", "unit_price": "10.00000000", "fees": "0.00", "currency": "BRL", "created_at": "..."}]
+  "trades": [{"id": "...", "import_id": "...", "trade_date": "2026-01-10", "ticker": "ITSA4", "side": "buy", "quantity": "100", "unit_price": "10", "fees": "0.00", "currency": "BRL", "created_at": "..."}]
 }
 ```
 
-- Valores vão como **string decimal**, como em toda a API.
+- Valores vão como **string decimal sem expoente** (quantidade e preço normalizados, como `"0.0000001"` e `"0"`; custos com 2 casas), como em toda a API. Instantes em ISO 8601 UTC; o nome do arquivo usa a data UTC.
 - O `dedupe_key` fica de fora: é derivado e interno.
 
 ### Web

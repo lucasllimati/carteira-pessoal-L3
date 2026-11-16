@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import datetime
+from decimal import Decimal
 from typing import Final
 
 from carteira.adapters.persistence.repositories import (
@@ -18,6 +19,11 @@ EXPORT_VERSION: Final = 1
 DELETE_CONFIRMATION: Final = "APAGAR"
 
 type JsonValue = str | int | bool | list[JsonValue] | dict[str, JsonValue] | None
+
+
+def _plain(value: Decimal) -> str:
+    """Decimal sem expoente nem zeros à direita ("0E-8" → "0"), como no resto da API."""
+    return format(value.normalize(), "f")
 
 
 class ConfirmationMismatchError(DomainError):
@@ -78,8 +84,8 @@ def export_data(
                 "trade_date": row.trade_date.isoformat(),
                 "ticker": row.ticker,
                 "side": row.side,
-                "quantity": str(row.quantity),
-                "unit_price": str(row.unit_price),
+                "quantity": _plain(row.quantity),
+                "unit_price": _plain(row.unit_price),
                 "fees": str(row.fees),
                 "currency": row.currency,
                 "created_at": row.created_at.isoformat(),
