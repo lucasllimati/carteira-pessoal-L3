@@ -84,3 +84,83 @@ class TradeRow(_Timestamps, Base):
     fees: Mapped[Decimal] = mapped_column(Numeric(20, 2))
     currency: Mapped[str] = mapped_column(String(3))
     dedupe_key: Mapped[str] = mapped_column(String(64))
+
+
+# Valores aceitos nas colunas de enum (espelham os StrEnum do domínio).
+_ASSET_CLASSES = "('acoes', 'fiis', 'etfs', 'bdrs', 'stocks', 'etfs_exterior', 'reits', 'outros')"
+_INCOME_KINDS = "('dividendo', 'jcp', 'rendimento', 'outro')"
+_CURRENCIES = "('BRL', 'USD')"
+
+
+class AssetRow(_Timestamps, Base):
+    """Classe escolhida pela pessoa para um ativo (sem linha = vale a sugestão)."""
+
+    __tablename__ = "assets"
+    __table_args__ = (
+        CheckConstraint(f"asset_class IN {_ASSET_CLASSES}", name="asset_class_valid"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    ticker: Mapped[str] = mapped_column(String(12), primary_key=True)
+    asset_class: Mapped[str] = mapped_column(String(24))
+
+
+class AllocationTargetRow(_Timestamps, Base):
+    """Meta (%) de uma classe dentro do patrimônio de uma moeda."""
+
+    __tablename__ = "allocation_targets"
+    __table_args__ = (
+        CheckConstraint("target_pct >= 0 AND target_pct <= 100", name="target_pct_range"),
+        CheckConstraint(f"asset_class IN {_ASSET_CLASSES}", name="asset_class_valid"),
+        CheckConstraint(f"currency IN {_CURRENCIES}", name="currency_valid"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    currency: Mapped[str] = mapped_column(String(3), primary_key=True)
+    asset_class: Mapped[str] = mapped_column(String(24), primary_key=True)
+    target_pct: Mapped[Decimal] = mapped_column(Numeric(5, 2))
+
+
+class IncomeEventRow(_Timestamps, Base):
+    """Provento recebido. `import_id` nulo = lançado à mão; desfazer a importação apaga."""
+
+    __tablename__ = "income_events"
+    __table_args__ = (
+        UniqueConstraint("user_id", "dedupe_key"),
+        Index(None, "user_id", "pay_date"),
+        CheckConstraint("amount > 0", name="amount_positive"),
+        CheckConstraint("quantity IS NULL OR quantity > 0", name="quantity_positive"),
+        CheckConstraint(f"kind IN {_INCOME_KINDS}", name="kind_valid"),
+        CheckConstraint(f"currency IN {_CURRENCIES}", name="currency_valid"),
+        CheckConstraint("ex_date IS NULL OR ex_date <= pay_date", name="ex_date_before_payment"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    import_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("imports.id", ondelete="CASCADE")
+    )
+    ticker: Mapped[str] = mapped_column(String(12))
+    kind: Mapped[str] = mapped_column(String(16))
+    pay_date: Mapped[date] = mapped_column(Date)
+    ex_date: Mapped[date | None] = mapped_column(Date)
+    quantity: Mapped[Decimal | None] = mapped_column(Numeric(28, 10))
+    amount: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+    currency: Mapped[str] = mapped_column(String(3))
+    dedupe_key: Mapped[str] = mapped_column(String(64))
+
+
+class AuditEventRow(_Timestamps, Base):
+    """O que mudou na conta e quando (sem valores). Apagar a conta apaga junto."""
+
+    __tablename__ = "audit_events"
+    __table_args__ = (Index(None, "user_id", "created_at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    action: Mapped[str] = mapped_column(String(48))
+    detail: Mapped[str] = mapped_column(String(200))

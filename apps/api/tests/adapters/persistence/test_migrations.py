@@ -5,7 +5,16 @@ from sqlalchemy import Engine, inspect
 
 pytestmark = pytest.mark.integration
 
-TABLES = {"users", "sessions", "imports", "trades"}
+TABLES = {
+    "users",
+    "sessions",
+    "imports",
+    "trades",
+    "assets",
+    "allocation_targets",
+    "income_events",
+    "audit_events",
+}
 
 
 def test_migrations_upgrade_downgrade_and_upgrade_again(migrations: Config, engine: Engine) -> None:

@@ -1,15 +1,26 @@
 """Repositórios: toda consulta a dado de usuário filtra por `user_id` aqui (regra sql.md)."""
 
 import uuid
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import datetime
+from decimal import Decimal
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from carteira.adapters.persistence.models import ImportRow, SessionRow, TradeRow, UserRow
+from carteira.adapters.persistence.models import (
+    AllocationTargetRow,
+    AssetRow,
+    AuditEventRow,
+    ImportRow,
+    IncomeEventRow,
+    SessionRow,
+    TradeRow,
+    UserRow,
+)
+from carteira.domain.income import IncomeEvent, IncomeKind
 from carteira.domain.ledger import Trade, TradeSide
 from carteira.domain.money import Currency, Money
 
@@ -150,7 +161,10 @@ class LedgerRepository:
         return set(found)
 
     def add_trades(
-        self, user_id: uuid.UUID, import_id: uuid.UUID, trades: Sequence[tuple[Trade, str]]
+        self,
+        user_id: uuid.UUID,
+        import_id: uuid.UUID | None,
+        trades: Sequence[tuple[Trade, str]],
     ) -> int:
         """Insere ignorando chaves já existentes (idempotente). Devolve quantas entraram."""
         if not trades:
@@ -193,6 +207,44 @@ class LedgerRepository:
             .order_by(TradeRow.trade_date, TradeRow.created_at, TradeRow.id)
         ).all()
 
+    def add_trade(self, user_id: uuid.UUID, trade: Trade, dedupe_key: str) -> uuid.UUID:
+        """Lançamento manual (sem importação); a chave já vem livre (usuário travado)."""
+        row = TradeRow(
+            user_id=user_id,
+            import_id=None,
+            trade_date=trade.trade_date,
+            ticker=trade.ticker,
+            side=trade.side.value,
+            quantity=trade.quantity,
+            unit_price=trade.unit_price.amount,
+            fees=trade.fees.amount,
+            currency=trade.unit_price.currency.value,
+            dedupe_key=dedupe_key,
+        )
+        self._session.add(row)
+        self._session.flush()
+        return row.id
+
+    def currency_of(self, user_id: uuid.UUID, ticker: str) -> Currency | None:
+        """Moeda do ativo pelo lançamento mais recente; `None` se nunca foi negociado."""
+        currency = self._session.scalar(
+            select(TradeRow.currency)
+            .where(TradeRow.user_id == user_id, TradeRow.ticker == ticker)
+            .order_by(TradeRow.trade_date.desc(), TradeRow.created_at.desc())
+            .limit(1)
+        )
+        return Currency(currency) if currency is not None else None
+
+    def get_trade(self, user_id: uuid.UUID, trade_id: uuid.UUID) -> TradeRow | None:
+        return self._session.scalar(
+            select(TradeRow).where(TradeRow.user_id == user_id, TradeRow.id == trade_id)
+        )
+
+    def delete_trade(self, user_id: uuid.UUID, trade_id: uuid.UUID) -> None:
+        self._session.execute(
+            delete(TradeRow).where(TradeRow.user_id == user_id, TradeRow.id == trade_id)
+        )
+
     def delete_import(self, user_id: uuid.UUID, import_id: uuid.UUID) -> None:
         self._session.execute(
             delete(TradeRow).where(TradeRow.user_id == user_id, TradeRow.import_id == import_id)
@@ -211,4 +263,186 @@ def _to_trade(row: TradeRow) -> Trade:
         quantity=row.quantity,
         unit_price=Money(row.unit_price, currency),
         fees=Money(row.fees, currency),
+    )
+
+
+class AssetRepository:
+    """Classe escolhida pela pessoa para cada ativo (sem linha = vale a sugestão)."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def classes(self, user_id: uuid.UUID) -> dict[str, str]:
+        rows = self._session.execute(
+            select(AssetRow.ticker, AssetRow.asset_class).where(AssetRow.user_id == user_id)
+        )
+        return {row.ticker: row.asset_class for row in rows}
+
+    def set_class(self, user_id: uuid.UUID, ticker: str, asset_class: str) -> None:
+        statement = (
+            insert(AssetRow)
+            .values(user_id=user_id, ticker=ticker, asset_class=asset_class)
+            .on_conflict_do_update(
+                index_elements=["user_id", "ticker"],
+                set_={"asset_class": asset_class, "updated_at": func.now()},
+            )
+        )
+        self._session.execute(statement)
+
+    def clear_class(self, user_id: uuid.UUID, ticker: str) -> None:
+        self._session.execute(
+            delete(AssetRow).where(AssetRow.user_id == user_id, AssetRow.ticker == ticker)
+        )
+
+
+class AllocationRepository:
+    """Metas (%) por classe, separadas por moeda."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def targets(self, user_id: uuid.UUID) -> dict[str, dict[str, Decimal]]:
+        rows = self._session.execute(
+            select(
+                AllocationTargetRow.currency,
+                AllocationTargetRow.asset_class,
+                AllocationTargetRow.target_pct,
+            ).where(AllocationTargetRow.user_id == user_id)
+        )
+        result: dict[str, dict[str, Decimal]] = {}
+        for currency, asset_class, target in rows:
+            result.setdefault(currency, {})[asset_class] = target
+        return result
+
+    def replace_targets(
+        self, user_id: uuid.UUID, currency: str, targets: Mapping[str, Decimal]
+    ) -> None:
+        """Troca todas as metas de uma moeda (dentro da transação da requisição)."""
+        self._session.execute(
+            delete(AllocationTargetRow).where(
+                AllocationTargetRow.user_id == user_id,
+                AllocationTargetRow.currency == currency,
+            )
+        )
+        if targets:
+            self._session.execute(
+                insert(AllocationTargetRow).values(
+                    [
+                        {
+                            "user_id": user_id,
+                            "currency": currency,
+                            "asset_class": asset_class,
+                            "target_pct": target,
+                        }
+                        for asset_class, target in targets.items()
+                    ]
+                )
+            )
+
+
+class IncomeRepository:
+    """Proventos de um usuário (manuais e importados)."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def list_rows(self, user_id: uuid.UUID) -> Sequence[IncomeEventRow]:
+        return self._session.scalars(
+            select(IncomeEventRow)
+            .where(IncomeEventRow.user_id == user_id)
+            .order_by(IncomeEventRow.pay_date.desc(), IncomeEventRow.created_at.desc())
+        ).all()
+
+    def list_events(self, user_id: uuid.UUID) -> list[IncomeEvent]:
+        return [to_income_event(row) for row in self.list_rows(user_id)]
+
+    def existing_keys(self, user_id: uuid.UUID, keys: Iterable[str]) -> set[str]:
+        wanted = list(keys)
+        if not wanted:
+            return set()
+        found = self._session.scalars(
+            select(IncomeEventRow.dedupe_key).where(
+                IncomeEventRow.user_id == user_id, IncomeEventRow.dedupe_key.in_(wanted)
+            )
+        )
+        return set(found)
+
+    def add_events(
+        self,
+        user_id: uuid.UUID,
+        import_id: uuid.UUID | None,
+        events: Sequence[tuple[IncomeEvent, str]],
+    ) -> list[uuid.UUID]:
+        """Insere ignorando chaves já existentes (idempotente). Devolve os ids novos."""
+        if not events:
+            return []
+        rows = [
+            {
+                "id": uuid.uuid4(),
+                "user_id": user_id,
+                "import_id": import_id,
+                "ticker": event.ticker,
+                "kind": event.kind.value,
+                "pay_date": event.pay_date,
+                "ex_date": event.ex_date,
+                "quantity": event.quantity,
+                "amount": event.amount.amount,
+                "currency": event.amount.currency.value,
+                "dedupe_key": key,
+            }
+            for event, key in events
+        ]
+        inserted: list[uuid.UUID] = []
+        for start in range(0, len(rows), INSERT_BATCH_SIZE):
+            statement = (
+                insert(IncomeEventRow)
+                .values(rows[start : start + INSERT_BATCH_SIZE])
+                .on_conflict_do_nothing(index_elements=["user_id", "dedupe_key"])
+                .returning(IncomeEventRow.id)
+            )
+            inserted.extend(self._session.scalars(statement).all())
+        return inserted
+
+    def get(self, user_id: uuid.UUID, event_id: uuid.UUID) -> IncomeEventRow | None:
+        return self._session.scalar(
+            select(IncomeEventRow).where(
+                IncomeEventRow.user_id == user_id, IncomeEventRow.id == event_id
+            )
+        )
+
+    def delete(self, user_id: uuid.UUID, event_id: uuid.UUID) -> None:
+        self._session.execute(
+            delete(IncomeEventRow).where(
+                IncomeEventRow.user_id == user_id, IncomeEventRow.id == event_id
+            )
+        )
+
+
+class AuditRepository:
+    """Registro do que mudou na conta (ação + resumo curto, sem valores)."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def record(self, user_id: uuid.UUID, action: str, detail: str) -> None:
+        self._session.add(AuditEventRow(user_id=user_id, action=action, detail=detail[:200]))
+
+    def recent(self, user_id: uuid.UUID, limit: int = 50) -> Sequence[AuditEventRow]:
+        return self._session.scalars(
+            select(AuditEventRow)
+            .where(AuditEventRow.user_id == user_id)
+            .order_by(AuditEventRow.created_at.desc(), AuditEventRow.id)
+            .limit(limit)
+        ).all()
+
+
+def to_income_event(row: IncomeEventRow) -> IncomeEvent:
+    currency = Currency(row.currency)
+    return IncomeEvent(
+        pay_date=row.pay_date,
+        ticker=row.ticker,
+        kind=IncomeKind(row.kind),
+        amount=Money(row.amount, currency),
+        ex_date=row.ex_date,
+        quantity=row.quantity,
     )
