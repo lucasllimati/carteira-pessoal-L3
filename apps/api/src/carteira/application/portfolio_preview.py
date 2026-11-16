@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 from carteira.adapters.connectors.b3_negociacao.parser import parse_b3_negociacao
-from carteira.adapters.connectors.base import ParseError
+from carteira.adapters.connectors.base import ParseError, ParseResult
 from carteira.adapters.connectors.template_csv.parser import parse_template_csv
 from carteira.domain.errors import DomainError
 from carteira.domain.portfolio.position import PortfolioState, build_portfolio
@@ -24,20 +24,21 @@ class PortfolioPreview:
     state: PortfolioState
 
 
-def preview_portfolio(filename: str, content: bytes) -> PortfolioPreview:
-    """Detecta o formato pelo conteúdo (magic bytes) e extensão e calcula a carteira.
-
-    Erros de linha não impedem o cálculo; erros de domínio (venda maior que a posição,
-    day trade, moedas misturadas) propagam como `DomainError`.
-    """
+def parse_file(filename: str, content: bytes) -> tuple[str, ParseResult]:
+    """Escolhe o leitor pelo conteúdo (magic bytes do .xlsx) e pela extensão."""
     if content.startswith(_ZIP_MAGIC):
-        source, parsed = "b3_negociacao", parse_b3_negociacao(content)
-    elif filename.lower().endswith(_TEXT_SUFFIXES):
-        source, parsed = "template_csv", parse_template_csv(content)
-    else:
-        raise UnsupportedFileTypeError(
-            "Formato não suportado. Envie o modelo CSV ou o Excel de Negociação da B3 (.xlsx)."
-        )
+        return "b3_negociacao", parse_b3_negociacao(content)
+    if filename.lower().endswith(_TEXT_SUFFIXES):
+        return "template_csv", parse_template_csv(content)
+    raise UnsupportedFileTypeError(
+        "Formato não suportado. Envie o modelo CSV ou o Excel de Negociação da B3 (.xlsx)."
+    )
+
+
+def preview_portfolio(filename: str, content: bytes) -> PortfolioPreview:
+    """Calcula a carteira do arquivo. Erros de linha não impedem o cálculo; erros de
+    domínio (venda maior que a posição, day trade, moedas misturadas) propagam."""
+    source, parsed = parse_file(filename, content)
     return PortfolioPreview(
         source=source,
         trades_read=len(parsed.trades),

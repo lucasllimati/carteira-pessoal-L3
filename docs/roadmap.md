@@ -10,6 +10,7 @@ Estrutura, qualidade, segurança de pipeline, configuração do Claude Code (ADR
 - ✅ Prévia da carteira sem login e sem banco: upload do modelo CSV ou do Excel de Negociação da B3 → tela `/carteira` com posições, preço médio, vendas e resumo por moeda (só no ambiente local).
 - ✅ Cotação atual (Yahoo Finance, opt-in): valor de mercado, resultado não realizado (R$ e %) e variação do dia por ativo e por moeda.
 - ✅ Interface do app: menu lateral/barra inferior, Visão geral (patrimônio, alocação, variações), Posições, Importar e páginas "em breve" de Proventos, IR e Finanças.
+- ✅ Carteira salva (API): PostgreSQL + Alembic, login com Argon2id e sessão por cookie, importação idempotente com desfazer, isolamento entre usuários. Falta a tela de login na web.
 - Importação persistida e idempotente: Excel B3, template próprio (BR/exterior), OFX.
 - Posições e preço médio por classe; cotações (brapi, Yahoo, Tesouro), PTAX, CDI/IPCA.
 - Proventos automáticos (recebidos e a receber).

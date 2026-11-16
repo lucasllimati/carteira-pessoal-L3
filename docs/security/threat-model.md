@@ -30,6 +30,11 @@ flowchart LR
 | DoS | .xlsx zip bomb / planilha com milhões de linhas | Inspeção do zip antes de abrir (≤ 20 MB descomprimidos, razão ≤ 100, ≤ 200 membros); máximo de 50 mil linhas e 40 colunas lidas |
 | DoS | Parse pesado travando a API | Handler síncrono (`def`) roda no threadpool, fora do event loop |
 | Info disclosure | API inteira exposta pela origem web | Rewrite do Next só para `/api/portfolio/*`; web e API escutam só em 127.0.0.1; CSP e headers de segurança na web |
+| Spoofing | Força bruta / enumeração no login | Argon2id; mensagem única e tempo constante para e-mail inexistente; 5 falhas em 15 min → 429 por e-mail |
+| Spoofing | Roubo ou reuso de sessão | Token de 256 bits só em cookie HttpOnly + SameSite=Lax (Secure fora do local); banco guarda só o SHA-256; logout apaga a sessão; expira em 30 dias |
+| Elevation | Usuário lendo/alterando dados de outro | `user_id` só da sessão; repositórios sempre filtram por `user_id`; recurso alheio = 404; testes de isolamento com banco real |
+| Elevation | Cadastro aberto quando exposto | `POST /auth/register` só em local/test (403 em staging/prod); contas da família virão por convite |
+| Info disclosure | Valores em erro do banco/log | Engine com `hide_parameters`; erros de domínio genéricos |
 | Repudiation | Familiar nega alteração | Auditoria de mutações (quem, quando, o quê) |
 | Info disclosure | Vazamento de PII por log/erro/backup | Redação de PII no formatter (inclui tracebacks e uvicorn), erros genéricos, AES-GCM, backups com `age` |
 | Info disclosure | Documentação da API exposta em produção | `/docs`, `/redoc`, `/openapi.json` desligados em staging/prod |

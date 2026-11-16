@@ -2,6 +2,8 @@
 
 | Arquivo | Para que serve |
 |---|---|
+| `auth.py` | `POST /auth/register` (só fora de staging/prod; 409 e-mail em uso, 422 e-mail/senha inválidos), `POST /auth/login` (401 com mensagem única para e-mail inexistente ou senha errada; 429 após 5 falhas), `POST /auth/logout` (204) e `GET /auth/me`. Sessão em cookie `carteira_session` HttpOnly, SameSite=Lax, Secure fora do local, 30 dias. |
+| `ledger.py` | Carteira salva, sempre do usuário da sessão: `POST /imports` (201; idempotente: mesmo arquivo → `already_imported`; sobreposição → só os novos; ledger inconsistente → 422 e nada é gravado), `GET /imports`, `DELETE /imports/{id}` (404 se não existir ou for de outro usuário; 409 se outras importações dependem dela) e `GET /portfolio[?quotes=true]` (mesmo formato da prévia, `source = "ledger"`). |
 | `portfolio.py` | `POST /portfolio/preview[?quotes=true]`: recebe um arquivo (multipart, campo `file`, até 2 MB) e devolve a carteira calculada: `summary` por moeda (custo, `current_value` = patrimônio estimado com valor de mercado onde há cotação e custo onde não há, lucro realizado e, com cotações, valor de mercado, resultado não realizado e quantos ativos ficaram sem cotação), `positions` (com `weight_pct`, o % do ativo no valor atual da moeda, e, quando `quotes=true`, cotação, variação do dia, valor de mercado e resultado), `realized`, `errors` por linha e `quotes_requested`; valores como string decimal com 2 casas. O provedor vem da dependência `get_quote_provider` (Yahoo por padrão; substituível nos testes). `GET /portfolio/template.csv`: baixa o modelo CSV. |
 
 ## Respostas de erro (`detail` em pt-BR)

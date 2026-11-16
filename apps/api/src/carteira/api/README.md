@@ -3,6 +3,8 @@
 | Arquivo | Para que serve |
 |---|---|
 | `middleware.py` | `BodySizeLimitMiddleware`: recusa com 413 corpos acima de 2 MB + 64 KB antes do parse, pelo `Content-Length` declarado e pela contagem dos bytes recebidos (cobre envio chunked). |
+| `deps.py` | Dependências: uma transação de banco por requisição (`get_db`), `current_user_id` (sempre da sessão do cookie; 401 sem sessão válida), repositórios e `require_web_client` (anti-CSRF: header `X-Carteira-Client: web` e recusa de `Sec-Fetch-Site: cross-site`). |
+| `throttle.py` | `LoginThrottle`: depois de 5 falhas de login em 15 min para o mesmo e-mail, recusa novas tentativas (429) até a janela passar. Em memória (um processo). |
 | `routes` | Rotas por recurso (ver [routes/README.md](routes/README.md)). |
 | `main.py` | `create_app(settings=None)` monta a aplicação: usa as `Settings` recebidas (testes) ou `get_settings()`, configura o logging com redação de PII, liga a documentação interativa só fora de staging/prod e registra as rotas. Expõe `app` para o uvicorn (`carteira.api.main:app`); em staging/prod com segredos fracos, a importação falha (fail-fast). |
 
@@ -12,6 +14,10 @@
 |---|---|---|---|---|
 | GET | `/health` | Não | todos | `{"status": "ok", "version": "<versão>"}`, usado por healthcheck e DAST |
 | GET | `/docs`, `/redoc`, `/openapi.json` | Não | só `local` e `test` | Documentação interativa e esquema OpenAPI (404 em staging/prod) |
+| POST | `/auth/register`, `/auth/login`, `/auth/logout` | — | todos (cadastro só em local) | Conta e sessão ([routes/README.md](routes/README.md)) |
+| GET | `/auth/me` | Sim | todos | E-mail da conta logada |
+| POST/GET/DELETE | `/imports` | Sim | todos | Importar, listar e desfazer importações |
+| GET | `/portfolio` | Sim | todos | Carteira salva (com cotações opcionais) |
 
 ## Como crescer (skill `new-endpoint`)
 

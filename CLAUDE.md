@@ -9,7 +9,7 @@ Idioma: docs, UI e conversa em pt-BR; código, nomes de arquivo e commits em ing
 | Ação | Comando |
 |---|---|
 | Setup | `uv sync` · `pnpm install` · `uv run pre-commit install` · `cp .env.example .env` |
-| Banco local | `docker compose up -d db` |
+| Banco local | `docker compose up -d db` · `uv run alembic -c apps/api/alembic.ini upgrade head` |
 | API dev | `uv run uvicorn carteira.api.main:app --reload` |
 | Web dev | `pnpm dev:web` |
 | Lint | `uv run ruff check . && uv run mypy` · `pnpm lint && pnpm typecheck` |
