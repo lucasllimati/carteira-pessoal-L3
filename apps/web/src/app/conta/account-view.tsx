@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 
 import { usePortfolio } from "@/components/portfolio-provider";
 import { LoadError } from "@/components/load-error";
+import { PasswordInput } from "@/components/password-input";
 import { useResource } from "@/components/use-resource";
 import { DELETE_CONFIRMATION, deleteConfirmationReady } from "@/lib/account";
 import * as api from "@/lib/api";
@@ -137,9 +138,8 @@ function SessionsCard() {
         <label htmlFor={`${id}-password`} className="text-sm font-medium">
           Senha atual
         </label>
-        <input
+        <PasswordInput
           id={`${id}-password`}
-          type="password"
           autoComplete="current-password"
           value={password}
           onChange={(event) => setPassword(event.target.value)}
@@ -188,9 +188,8 @@ function DeleteCard() {
         <label htmlFor={`${id}-password`} className="text-sm font-medium">
           Senha atual
         </label>
-        <input
+        <PasswordInput
           id={`${id}-password`}
-          type="password"
           autoComplete="current-password"
           value={password}
           onChange={(event) => setPassword(event.target.value)}

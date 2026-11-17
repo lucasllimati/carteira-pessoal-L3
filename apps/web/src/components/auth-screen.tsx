@@ -5,6 +5,7 @@ import { useState } from "react";
 import { credentialsError, MIN_PASSWORD_LENGTH } from "@/lib/credentials";
 
 import { Wordmark } from "./brand";
+import { PasswordInput } from "./password-input";
 import { usePortfolio } from "./portfolio-provider";
 
 type Mode = "signin" | "signup";
@@ -54,11 +55,11 @@ export function AuthScreen() {
             Tudo o que você investe, num lugar só.
           </p>
           <p className="text-on-panel-muted mt-5 text-lg">
-            Ações, FIIs, ETFs e exterior com preço médio, resultado das vendas e, em breve,
-            proventos e imposto de renda.
+            Ações, FIIs, ETFs e exterior com preço médio, proventos, metas por classe e plano de
+            aporte. Em breve, imposto de renda.
           </p>
         </div>
-        <p className="text-on-panel-muted relative text-sm">
+        <p className="text-on-panel-muted relative max-w-[22rem] text-sm">
           Roda no seu computador. Cada pessoa da família tem a própria conta.
         </p>
       </aside>
@@ -90,8 +91,7 @@ export function AuthScreen() {
             </label>
             <label className="flex flex-col gap-1.5 text-sm font-medium">
               Senha
-              <input
-                type="password"
+              <PasswordInput
                 autoComplete={signup ? "new-password" : "current-password"}
                 required
                 minLength={signup ? MIN_PASSWORD_LENGTH : undefined}
