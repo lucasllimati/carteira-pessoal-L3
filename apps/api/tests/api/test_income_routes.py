@@ -3,6 +3,7 @@
 import io
 from collections.abc import Iterator
 from datetime import date
+from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
@@ -182,3 +183,46 @@ def test_income_routes_require_login_and_the_web_header(api: TestClient) -> None
     assert api.post("/income", json=DIVIDEND).status_code == 403
     event_id = api.post("/income", json=DIVIDEND, headers=WEB).json()["id"]
     assert api.delete(f"/income/{event_id}").status_code == 403
+
+
+def test_identical_lines_in_one_statement_are_both_kept(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    twice = movimentacao(
+        ["Credito", "15/09/2026", "Dividendo", "ITSA4 - ITAUSA", "CORRETORA A", 100, 0.2, 20.0],
+        ["Credito", "15/09/2026", "Dividendo", "ITSA4 - ITAUSA", "CORRETORA B", 100, 0.2, 20.0],
+    )
+
+    result = send(api, twice, "duas-corretoras.xlsx")
+
+    assert (result["inserted"], result["duplicates"]) == (2, 0)
+
+
+def test_manual_income_is_not_duplicated_by_a_later_import(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    manual = {"pay_date": "2026-09-15", "ticker": "ITSA4", "kind": "dividendo", "amount": "20.00"}
+    api.post("/income", json=manual, headers=WEB)
+
+    result = send(api, EXTRATO, "movimentacao.xlsx")
+
+    assert (result["inserted"], result["duplicates"]) == (1, 1)
+    assert len(api.get("/income").json()["events"]) == 2
+
+
+def test_announced_future_income_appears_in_the_monthly_series(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    future = {"pay_date": "2027-01-20", "ticker": "ITSA4", "kind": "jcp", "amount": "5.00"}
+    api.post("/income", json=future, headers=WEB)
+
+    months = api.get("/income").json()["months"]
+
+    assert months[-1] == {"month": "2027-01", "currency": "BRL", "amount": "5.00"}
+    assert sum(Decimal(m["amount"]) for m in months) == Decimal("5.00")
+
+
+def test_account_limit_blocks_new_income(api: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    from carteira.application import income as income_module  # noqa: PLC0415
+
+    monkeypatch.setattr(income_module, "MAX_INCOME_PER_USER", 0)
+    login_as(api, "ana@example.com")
+
+    assert api.post("/income", json=DIVIDEND, headers=WEB).status_code == 422

@@ -56,11 +56,22 @@ class ValueOutOfRangeError(DomainError):
     """Valor que não cabe nas colunas do banco."""
 
 
+class AccountLimitError(DomainError):
+    """A conta passaria do limite de lançamentos ou proventos."""
+
+
 # Limites das colunas NUMERIC (ver models.py): parte inteira de cada uma.
 _MAX_QUANTITY = Decimal(10) ** 18
 _MAX_UNIT_PRICE = Decimal(10) ** 12
 _MAX_MONEY = Decimal(10) ** 18
 _CENT = Decimal("0.01")
+# Casas decimais das colunas (NUMERIC(28,10), (20,8) e (20,2)): mais casas seriam
+# arredondadas em silêncio pelo banco (ou viram 0 e quebram o CHECK > 0).
+_QUANTITY_PLACES = Decimal("1e-10")
+_PRICE_PLACES = Decimal("1e-8")
+# Teto por conta: uso pessoal/familiar; protege a API de listas e cálculos gigantes.
+MAX_TRADES_PER_USER = 50_000
+MAX_INCOME_PER_USER = 50_000
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,6 +108,14 @@ def check_trade_ranges(trades: Sequence[Trade]) -> None:
             or trade.fees.amount >= _MAX_MONEY
         ):
             raise ValueOutOfRangeError("Valores fora do intervalo aceito.")
+        if (
+            trade.quantity != trade.quantity.quantize(_QUANTITY_PLACES)
+            or trade.unit_price.amount != trade.unit_price.amount.quantize(_PRICE_PLACES)
+            or trade.fees.amount != trade.fees.amount.quantize(_CENT)
+        ):
+            raise ValueOutOfRangeError(
+                "Casas decimais demais (quantidade até 10, preço até 8, custos até 2)."
+            )
 
 
 def check_income_ranges(events: Sequence[IncomeEvent]) -> None:
@@ -107,6 +126,12 @@ def check_income_ranges(events: Sequence[IncomeEvent]) -> None:
             raise ValueOutOfRangeError("Valores fora do intervalo aceito.")
         if event.amount.amount != event.amount.amount.quantize(_CENT):
             raise ValueOutOfRangeError("Valores de proventos devem ter até 2 casas decimais.")
+
+
+def require_room(current: int, adding: int, limit: int) -> None:
+    """Recusa a mudança se a conta passaria do limite (conta pelo pior caso)."""
+    if current + adding > limit:
+        raise AccountLimitError(f"Limite de {limit:,} itens por conta atingido.".replace(",", "."))
 
 
 def import_file(
@@ -133,6 +158,7 @@ def import_file(
     if existing is not None:
         return _already_imported(existing.id, existing.file_name, source, "trades", parsed)
 
+    require_room(repo.count_trades(user_id), len(parsed.trades), MAX_TRADES_PER_USER)
     keys = dedupe_keys(parsed.trades)
     known = repo.existing_keys(user_id, keys)
     new = [(trade, key) for trade, key in zip(parsed.trades, keys, strict=True) if key not in known]
@@ -185,6 +211,7 @@ def _import_income(  # noqa: PLR0917 - etapa interna de import_file
     if existing is not None:
         return _already_imported(existing.id, existing.file_name, source, "income", parsed)
 
+    require_room(income_repo.count(user_id), len(parsed.income), MAX_INCOME_PER_USER)
     keys = income_dedupe_keys(parsed.income)
     known = income_repo.existing_keys(user_id, keys)
     new = [(event, key) for event, key in zip(parsed.income, keys, strict=True) if key not in known]

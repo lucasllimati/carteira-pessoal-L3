@@ -3,6 +3,7 @@
 Posições, preço médio, proventos e IR são sempre derivados destes lançamentos.
 """
 
+import re
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
@@ -17,17 +18,32 @@ class TradeSide(StrEnum):
     SELL = "sell"
 
 
+# Código de negociação: 1 a 12 caracteres ASCII (letras, números, ponto ou hífen). Barra
+# espaço no meio, caracteres invisíveis ou de largura total, que criariam ativos
+# "fantasma" parecidos com o real na tela.
+_TICKER = re.compile(r"[A-Z0-9][A-Z0-9.\-]{0,11}")
+# Datas de negócio plausíveis: barra "0026-10-15" (ano digitado com 2 dígitos) e 9999.
+MIN_BUSINESS_DATE = date(1970, 1, 1)
+MAX_BUSINESS_DATE = date(2100, 12, 31)
+
+
 def normalize_ticker(raw: str) -> str:
     ticker = raw.strip().upper()
     if not ticker:
         raise InvalidTransactionError("Ticker não pode ser vazio.")
+    if not _TICKER.fullmatch(ticker):
+        raise InvalidTransactionError(
+            "Código do ativo inválido (use letras, números, ponto ou hífen, até 12)."
+        )
     return ticker
 
 
-def _require_business_date(value: object, field: str) -> None:
+def require_business_date(value: object, field: str) -> None:
     # datetime é subclasse de date; aceitar misturaria instantes com datas de negócio.
     if isinstance(value, datetime) or not isinstance(value, date):
         raise InvalidTransactionError(f"{field} deve ser uma data, sem horário.")
+    if not MIN_BUSINESS_DATE <= value <= MAX_BUSINESS_DATE:
+        raise InvalidTransactionError(f"{field} fora do intervalo aceito (1970 a 2100).")
 
 
 def _require_positive_decimal(value: object, field: str) -> None:
@@ -52,7 +68,7 @@ class Trade:
     fees: Money
 
     def __post_init__(self) -> None:
-        _require_business_date(self.trade_date, "Data da negociação")
+        require_business_date(self.trade_date, "Data da negociação")
         object.__setattr__(self, "ticker", normalize_ticker(self.ticker))
         try:
             # Valores vindos de banco/JSON chegam como str; normaliza para o enum.
@@ -87,7 +103,7 @@ class Split:
     to_quantity: int
 
     def __post_init__(self) -> None:
-        _require_business_date(self.ex_date, "Data-ex")
+        require_business_date(self.ex_date, "Data-ex")
         object.__setattr__(self, "ticker", normalize_ticker(self.ticker))
         _require_positive_int(self.from_quantity, "Quantidade de origem")
         _require_positive_int(self.to_quantity, "Quantidade de destino")

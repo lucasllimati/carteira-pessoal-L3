@@ -15,7 +15,7 @@
 
 ## Como os dados entram
 
-- **"Registrar provento"** abre o formulário numa janela. `/proventos?novo=1` já abre aberto (atalho do "+" no celular).
+- **"Registrar provento"** abre o formulário numa janela. `/proventos?novo=1` já abre aberto (atalho do "+" no celular), inclusive quando a página já estava aberta: a visão lê a URL com `useSearchParams` (por isso `page.tsx` a envolve em `Suspense`).
 - O **Excel de Movimentação da B3** entra por Importar.
 - A chave Reais/Dólares aparece quando há proventos nas duas moedas.
 - Sem proventos, a tela explica como obter o extrato da B3 ou registrar à mão.

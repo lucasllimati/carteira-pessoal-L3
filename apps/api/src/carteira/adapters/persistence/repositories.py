@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from carteira.adapters.persistence.models import (
     AllocationTargetRow,
-    AssetRow,
+    AssetClassRow,
     AuditEventRow,
     ImportRow,
     IncomeEventRow,
@@ -235,6 +235,14 @@ class LedgerRepository:
         )
         return Currency(currency) if currency is not None else None
 
+    def count_trades(self, user_id: uuid.UUID) -> int:
+        return (
+            self._session.scalar(
+                select(func.count()).select_from(TradeRow).where(TradeRow.user_id == user_id)
+            )
+            or 0
+        )
+
     def get_trade(self, user_id: uuid.UUID, trade_id: uuid.UUID) -> TradeRow | None:
         return self._session.scalar(
             select(TradeRow).where(TradeRow.user_id == user_id, TradeRow.id == trade_id)
@@ -274,13 +282,15 @@ class AssetRepository:
 
     def classes(self, user_id: uuid.UUID) -> dict[str, str]:
         rows = self._session.execute(
-            select(AssetRow.ticker, AssetRow.asset_class).where(AssetRow.user_id == user_id)
+            select(AssetClassRow.ticker, AssetClassRow.asset_class).where(
+                AssetClassRow.user_id == user_id
+            )
         )
         return {row.ticker: row.asset_class for row in rows}
 
     def set_class(self, user_id: uuid.UUID, ticker: str, asset_class: str) -> None:
         statement = (
-            insert(AssetRow)
+            insert(AssetClassRow)
             .values(user_id=user_id, ticker=ticker, asset_class=asset_class)
             .on_conflict_do_update(
                 index_elements=["user_id", "ticker"],
@@ -291,7 +301,9 @@ class AssetRepository:
 
     def clear_class(self, user_id: uuid.UUID, ticker: str) -> None:
         self._session.execute(
-            delete(AssetRow).where(AssetRow.user_id == user_id, AssetRow.ticker == ticker)
+            delete(AssetClassRow).where(
+                AssetClassRow.user_id == user_id, AssetClassRow.ticker == ticker
+            )
         )
 
 
@@ -355,6 +367,16 @@ class IncomeRepository:
 
     def list_events(self, user_id: uuid.UUID) -> list[IncomeEvent]:
         return [to_income_event(row) for row in self.list_rows(user_id)]
+
+    def count(self, user_id: uuid.UUID) -> int:
+        return (
+            self._session.scalar(
+                select(func.count())
+                .select_from(IncomeEventRow)
+                .where(IncomeEventRow.user_id == user_id)
+            )
+            or 0
+        )
 
     def existing_keys(self, user_id: uuid.UUID, keys: Iterable[str]) -> set[str]:
         wanted = list(keys)
@@ -427,13 +449,16 @@ class AuditRepository:
     def record(self, user_id: uuid.UUID, action: str, detail: str) -> None:
         self._session.add(AuditEventRow(user_id=user_id, action=action, detail=detail[:200]))
 
-    def recent(self, user_id: uuid.UUID, limit: int = 50) -> Sequence[AuditEventRow]:
-        return self._session.scalars(
+    def recent(self, user_id: uuid.UUID, limit: int | None = 50) -> Sequence[AuditEventRow]:
+        """Mais recentes primeiro; `limit=None` traz tudo (exportação LGPD)."""
+        query = (
             select(AuditEventRow)
             .where(AuditEventRow.user_id == user_id)
             .order_by(AuditEventRow.created_at.desc(), AuditEventRow.id)
-            .limit(limit)
-        ).all()
+        )
+        if limit is not None:
+            query = query.limit(limit)
+        return self._session.scalars(query).all()
 
 
 def to_income_event(row: IncomeEventRow) -> IncomeEvent:

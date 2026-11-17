@@ -4,6 +4,8 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 from carteira.domain.calendar import YearMonth
 from carteira.domain.errors import InvalidTransactionError
@@ -100,3 +102,17 @@ def test_income_by_ticker_since_a_date() -> None:
 def test_yield_on_cost() -> None:
     assert yield_on_cost(brl("12"), brl("100")) == Decimal(12)
     assert yield_on_cost(brl("12"), brl("0")) is None
+
+
+pay_dates = st.dates(min_value=date(2020, 1, 1), max_value=date(2027, 12, 31))
+amounts = st.decimals(min_value=Decimal("0.01"), max_value=Decimal(100_000), places=2)
+
+
+@given(st.lists(st.tuples(pay_dates, amounts), max_size=40))
+def test_monthly_sums_add_up_to_the_total(items: list[tuple[date, Decimal]]) -> None:
+    events = [event(day, amount=str(value)) for day, value in items]
+
+    by_month = income_by_month(events)
+
+    total = sum((e.amount.amount for e in events), Decimal(0))
+    assert sum((m.amount for m in by_month.values()), Decimal(0)) == total

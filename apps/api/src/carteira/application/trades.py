@@ -14,7 +14,11 @@ from datetime import datetime
 from carteira.adapters.persistence.models import TradeRow
 from carteira.adapters.persistence.repositories import AuditRepository, LedgerRepository
 from carteira.application.dedupe import first_free_key, trade_fields
-from carteira.application.imports import check_trade_ranges
+from carteira.application.imports import (
+    MAX_TRADES_PER_USER,
+    check_trade_ranges,
+    require_room,
+)
 from carteira.domain.errors import DomainError
 from carteira.domain.ledger import Trade, TradeSide
 from carteira.domain.money import Currency, Money
@@ -88,6 +92,7 @@ def create_trade(
 ) -> uuid.UUID:
     check_trade_ranges([trade])
     repo.lock_user(user_id)
+    require_room(repo.count_trades(user_id), 1, MAX_TRADES_PER_USER)
     trade_id = _insert(repo, user_id, trade)
     build_portfolio(repo.list_trades(user_id))  # erro desfaz a transação inteira
     audit.record(user_id, "trade.created", _summary(trade))

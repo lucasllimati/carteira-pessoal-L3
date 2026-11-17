@@ -48,10 +48,14 @@ export function ColumnChart({
 
   const up = Math.max(0, ...columns.map((c) => c.values[0] ?? 0));
   const down = diverging ? Math.max(0, ...columns.map((c) => c.values[1] ?? 0)) : 0;
-  const top = niceCeiling(up);
-  // Abaixo do eixo, pelo menos 20% da altura: valores pequenos continuam visíveis e
-  // os rótulos do eixo e do piso não se sobrepõem (a escala é a mesma dos dois lados).
-  const bottom = diverging && down > 0 ? Math.max(niceCeiling(down), top / 4) : 0;
+  if (up === 0 && down === 0) {
+    return <p className="text-muted py-6 text-center text-sm">Nada no período.</p>;
+  }
+  // Cada lado do eixo fica com pelo menos 20% da altura: valores pequenos continuam
+  // visíveis e os rótulos do teto, do eixo e do piso não se sobrepõem (mesma escala).
+  const raw = { top: up > 0 ? niceCeiling(up) : 0, bottom: down > 0 ? niceCeiling(down) : 0 };
+  const top = Math.max(raw.top, raw.bottom / 4);
+  const bottom = diverging && down > 0 ? Math.max(raw.bottom, top / 4) : 0;
   const span = top + bottom;
   const axis = (top / span) * 100; // % da altura acima do eixo
   const step = Math.ceil(columns.length / MAX_LABELS);

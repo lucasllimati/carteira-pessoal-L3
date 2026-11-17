@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 
 import { usePortfolio } from "@/components/portfolio-provider";
+import { LoadError } from "@/components/load-error";
 import { useResource } from "@/components/use-resource";
 import { DELETE_CONFIRMATION, deleteConfirmationReady } from "@/lib/account";
 import * as api from "@/lib/api";
@@ -85,8 +86,9 @@ function ExportCard() {
     <Card>
       <h2 className="text-lg font-semibold">Baixar meus dados</h2>
       <p className="text-muted text-sm">
-        Um arquivo JSON com tudo o que a carteira guarda sobre você: conta, importações e
-        lançamentos. Senhas e chaves de acesso nunca entram no arquivo.
+        Um arquivo JSON com tudo o que a carteira guarda sobre você: conta, importações,
+        lançamentos, proventos, classes, metas e atividade. Senhas e chaves de acesso nunca entram
+        no arquivo.
       </p>
       <div className="flex flex-wrap items-center gap-3">
         <button
@@ -177,9 +179,10 @@ function DeleteCard() {
     <Card danger>
       <h2 className="text-loss text-lg font-semibold">Apagar minha conta</h2>
       <p className="text-muted text-sm">
-        Apaga para sempre sua conta, suas importações e seus lançamentos, e desconecta todos os
-        dispositivos. <strong className="text-ink">Não dá para desfazer.</strong> Se quiser guardar
-        uma cópia, baixe seus dados antes.
+        Apaga para sempre sua conta e tudo o que está nela (importações, lançamentos, proventos,
+        metas e atividade), e desconecta todos os dispositivos.{" "}
+        <strong className="text-ink">Não dá para desfazer.</strong> Se quiser guardar uma cópia,
+        baixe seus dados antes.
       </p>
       <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-3 sm:max-w-sm">
         <label htmlFor={`${id}-password`} className="text-sm font-medium">
@@ -260,7 +263,7 @@ const activityTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", time
 
 /** O que mudou na conta (auditoria): útil quando a família divide o computador. */
 function ActivityCard() {
-  const { state } = useResource(api.getActivity);
+  const { state, reload } = useResource(api.getActivity);
   return (
     <Card>
       <h2 className="text-lg font-semibold">Atividade recente</h2>
@@ -268,17 +271,16 @@ function ActivityCard() {
         O que mudou na sua conta e quando. Valores nunca aparecem aqui.
       </p>
       {state.kind === "loading" && <div className="bg-mist h-24 animate-pulse rounded-xl" />}
-      {state.kind === "error" && <p className="text-loss text-sm">{state.message}</p>}
+      {state.kind === "error" && (
+        <LoadError message={state.message} onRetry={reload} className="bg-mist" />
+      )}
       {state.kind === "ready" &&
         (state.data.length === 0 ? (
           <p className="text-muted text-sm">Nada ainda.</p>
         ) : (
           <ol className="divide-line -my-1 divide-y text-sm">
             {state.data.slice(0, 12).map((item) => (
-              <li
-                key={`${item.created_at}-${item.action}-${item.detail}`}
-                className="flex flex-wrap justify-between gap-x-4 gap-y-0.5 py-2.5"
-              >
+              <li key={item.id} className="flex flex-wrap justify-between gap-x-4 gap-y-0.5 py-2.5">
                 <span>
                   <span className="font-medium">{ACTION_LABEL[item.action] ?? item.action}</span>
                   {item.detail && <span className="text-muted">: {item.detail}</span>}

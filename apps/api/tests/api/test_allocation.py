@@ -204,3 +204,25 @@ def test_allocation_routes_require_login_and_the_web_header(api: TestClient) -> 
     targets = {"currency": "BRL", "targets": {"acoes": "100"}}
     assert api.put("/allocation/targets", json=targets).status_code == 403
     assert api.post("/allocation/plan", json={"currency": "BRL", "amount": "1"}).status_code == 403
+
+
+def test_another_user_cannot_reset_or_change_my_choices(api: TestClient) -> None:
+    login_with_portfolio(api, "ana@example.com")
+    api.put("/assets/MXRF11", json={"asset_class": "etfs"}, headers=WEB)
+    api.put(
+        "/allocation/targets", json={"currency": "BRL", "targets": {"acoes": "100"}}, headers=WEB
+    )
+    ana_cookie = api.cookies.get("carteira_session")
+    api.cookies.clear()
+    api.post("/auth/register", json={"email": "bia@example.com", "password": PASSWORD}, headers=WEB)
+
+    assert api.delete("/assets/MXRF11", headers=WEB).status_code == 404
+    bia_targets = {"currency": "BRL", "targets": {"fiis": "100"}}
+    assert api.put("/allocation/targets", json=bia_targets, headers=WEB).status_code == 204
+
+    api.cookies.clear()
+    api.cookies.set("carteira_session", str(ana_cookie))
+    slices = classes(api)
+    assert ("BRL", "etfs") in slices  # a escolha da Ana continua
+    assert slices[("BRL", "acoes")]["target_pct"] == "100.00"
+    assert slices.get(("BRL", "fiis"), {}).get("target_pct") is None

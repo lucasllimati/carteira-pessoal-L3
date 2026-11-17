@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import * as api from "@/lib/api";
 
@@ -14,19 +14,23 @@ export type Resource<T> =
 
 /**
  * Carrega um recurso da API ao abrir a página e oferece `reload` (depois de uma
- * mudança). Sessão expirada leva ao login pela moldura; servidor fora do ar vira
- * erro com `offline`, para a tela mostrar o aviso certo. `load` precisa ser estável
- * (uma função do `lib/api`).
+ * mudança). Recargas seguidas podem voltar fora de ordem: só a resposta do pedido mais
+ * recente vale, então um item recém-excluído não reaparece. Sessão expirada leva ao
+ * login pela moldura; servidor fora do ar vira erro com `offline`. `load` precisa ser
+ * estável (uma função do `lib/api`).
  */
 export function useResource<T>(load: () => Promise<T>) {
   const { retry } = usePortfolio();
   const [state, setState] = useState<Resource<T>>({ kind: "loading" });
+  const latest = useRef(0);
 
   const reload = useCallback(async () => {
+    const request = ++latest.current;
     try {
       const data = await load();
-      setState({ kind: "ready", data });
+      if (request === latest.current) setState({ kind: "ready", data });
     } catch (error) {
+      if (request !== latest.current) return;
       if (error instanceof api.UnauthorizedError) {
         await retry();
         return;

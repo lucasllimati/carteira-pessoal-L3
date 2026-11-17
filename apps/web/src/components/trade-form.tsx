@@ -5,7 +5,7 @@ import { useId, useState } from "react";
 import * as api from "@/lib/api";
 import type { TradeInput, TradeItem } from "@/lib/api";
 import type { CurrencyCode } from "@/lib/format";
-import { parseDecimalInput, todayIso } from "@/lib/forms";
+import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
 
 export const FIELD =
   "border-line bg-bg focus-visible:outline-brand w-full rounded-xl border px-3.5 py-2.5 text-base focus-visible:outline-2 sm:text-sm";
@@ -46,9 +46,9 @@ function toInput(values: Values): TradeInput | string {
   if (!values.trade_date) return "Informe a data da negociação.";
   const quantity = parseDecimalInput(values.quantity, 10);
   if (quantity === null || /^0(\.0*)?$/.test(quantity))
-    return "Informe uma quantidade maior que zero.";
+    return `Informe uma quantidade maior que zero (${DECIMAL_HINT}).`;
   const unitPrice = parseDecimalInput(values.unit_price, 8);
-  if (unitPrice === null) return "Informe o preço por unidade, como 10,50.";
+  if (unitPrice === null) return `Informe o preço por unidade (${DECIMAL_HINT}).`;
   const fees = values.fees.trim() === "" ? "0" : parseDecimalInput(values.fees, 2);
   if (fees === null) return "Custos: use um valor como 4,90 (até 2 casas).";
   return { ...values, ticker, quantity, unit_price: unitPrice, fees };

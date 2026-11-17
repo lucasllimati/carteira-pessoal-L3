@@ -92,10 +92,14 @@ _INCOME_KINDS = "('dividendo', 'jcp', 'rendimento', 'outro')"
 _CURRENCIES = "('BRL', 'USD')"
 
 
-class AssetRow(_Timestamps, Base):
-    """Classe escolhida pela pessoa para um ativo (sem linha = vale a sugestão)."""
+class AssetClassRow(_Timestamps, Base):
+    """Classe escolhida pela pessoa para um ativo (sem linha = vale a sugestão).
 
-    __tablename__ = "assets"
+    Não é o cadastro de ativos (tabela de referência global, sem `user_id`, regra sql.md):
+    é a preferência de cada usuário.
+    """
+
+    __tablename__ = "user_asset_classes"
     __table_args__ = (
         CheckConstraint(f"asset_class IN {_ASSET_CLASSES}", name="asset_class_valid"),
     )
@@ -132,6 +136,7 @@ class IncomeEventRow(_Timestamps, Base):
     __table_args__ = (
         UniqueConstraint("user_id", "dedupe_key"),
         Index(None, "user_id", "pay_date"),
+        Index(None, "import_id"),  # desfazer a importação apaga em cascata sem varrer
         CheckConstraint("amount > 0", name="amount_positive"),
         CheckConstraint("quantity IS NULL OR quantity > 0", name="quantity_positive"),
         CheckConstraint(f"kind IN {_INCOME_KINDS}", name="kind_valid"),

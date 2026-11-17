@@ -183,3 +183,62 @@ def test_trade_routes_require_login_and_the_web_header(api: TestClient) -> None:
     trade_id = create(api)
     assert api.put(f"/trades/{trade_id}", json=BUY).status_code == 403
     assert api.delete(f"/trades/{trade_id}").status_code == 403
+
+
+def test_import_with_too_many_decimals_is_rejected_before_the_database(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    content = (
+        b"data;ticker;operacao;quantidade;preco;custos\n10/01/2026;ITSA4;compra;0,00000000001;10;0"
+    )
+
+    response = api.post("/imports", files={"file": ("c.csv", content, "text/csv")}, headers=WEB)
+
+    assert response.status_code == 422
+    assert "casas decimais" in response.json()["detail"].lower()
+
+
+def test_account_limit_blocks_new_trades(api: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    from carteira.application import trades as trades_module  # noqa: PLC0415
+
+    monkeypatch.setattr(trades_module, "MAX_TRADES_PER_USER", 1)
+    login_as(api, "ana@example.com")
+    create(api)
+
+    response = api.post("/trades", json={**BUY, "trade_date": "2026-01-11"}, headers=WEB)
+
+    assert response.status_code == 422
+    assert "limite" in response.json()["detail"].lower()
+
+
+def test_database_conflict_is_a_generic_409(
+    api: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sqlalchemy.exc import IntegrityError  # noqa: PLC0415
+
+    from carteira.application import trades as trades_module  # noqa: PLC0415
+
+    def conflict(*_args: object, **_kwargs: object) -> None:
+        raise IntegrityError("INSERT", {}, Exception("Failing row contains (segredo)"))
+
+    monkeypatch.setattr(trades_module, "create_trade", conflict)
+    login_as(api, "ana@example.com")
+
+    response = api.post("/trades", json=BUY, headers=WEB)
+
+    assert response.status_code == 409
+    assert "segredo" not in response.text
+
+
+@pytest.mark.parametrize("day", ["0026-01-10", "1969-12-31"])
+def test_implausible_dates_are_rejected(api: TestClient, day: str) -> None:
+    login_as(api, "ana@example.com")
+
+    assert api.post("/trades", json={**BUY, "trade_date": day}, headers=WEB).status_code == 422
+
+
+def test_ticker_with_invisible_characters_is_rejected(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+
+    response = api.post("/trades", json={**BUY, "ticker": "PETR4" + chr(0x200B)}, headers=WEB)
+
+    assert response.status_code == 422

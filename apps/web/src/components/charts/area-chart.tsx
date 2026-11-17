@@ -63,6 +63,10 @@ export function AreaChart({
             preserveAspectRatio="none"
             className="text-chart h-full w-full overflow-visible"
           >
+            {points.length === 1 && (
+              // Um mês só: sem linha para traçar, mostra o ponto.
+              <circle cx={50} cy={y(points[0].value)} r={1.5} fill="currentColor" />
+            )}
             <path d={area} fill="currentColor" opacity={0.12} />
             <path
               d={line}

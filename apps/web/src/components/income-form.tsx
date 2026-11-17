@@ -5,7 +5,7 @@ import { useState } from "react";
 import * as api from "@/lib/api";
 import type { IncomeInput, IncomeKind } from "@/lib/api";
 import type { CurrencyCode } from "@/lib/format";
-import { parseDecimalInput, todayIso } from "@/lib/forms";
+import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
 
 import { FIELD, LABEL, PRIMARY } from "./trade-form";
 
@@ -31,7 +31,8 @@ function toInput(values: Values): IncomeInput | string {
   if (!ticker) return "Informe o código do ativo que pagou.";
   if (!values.pay_date) return "Informe a data em que o dinheiro entrou.";
   const amount = parseDecimalInput(values.amount, 2);
-  if (amount === null || /^0(\.0*)?$/.test(amount)) return "Informe o valor recebido, como 12,34.";
+  if (amount === null || /^0(\.0*)?$/.test(amount))
+    return `Informe o valor recebido (${DECIMAL_HINT}).`;
   if (values.ex_date && values.ex_date > values.pay_date) {
     return "A data com não pode ser depois do pagamento.";
   }

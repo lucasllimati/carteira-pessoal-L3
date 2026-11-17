@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { ColumnChart } from "@/components/charts/column-chart";
 import { CurrencySwitch } from "@/components/currency-switch";
+import { LoadError } from "@/components/load-error";
 import { Modal } from "@/components/modal";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { ShowMore } from "@/components/show-more";
@@ -38,13 +40,17 @@ export function EntriesView() {
   const [creating, setCreating] = useState(false);
 
   // Atalho do botão "+" do celular: /lancamentos?novo=1 já abre o formulário.
+  // Atalho do "+" do celular (?novo=1): abre o formulário, inclusive quando a página
+  // já estava aberta (a URL muda sem remontar o componente).
+  const params = useSearchParams();
+  const router = useRouter();
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("novo") === "1") {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- lê a URL só no navegador
+    if (params.get("novo") === "1") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reage à URL
       setCreating(true);
-      window.history.replaceState(null, "", "/lancamentos");
+      router.replace("/lancamentos", { scroll: false });
     }
-  }, []);
+  }, [params, router]);
 
   async function saved() {
     setCreating(false);
@@ -65,6 +71,12 @@ export function EntriesView() {
         </button>
       </div>
 
+      {history.state.kind === "loading" && (
+        <div className="bg-surface h-72 animate-pulse rounded-2xl" />
+      )}
+      {history.state.kind === "error" && (
+        <LoadError message={history.state.message} onRetry={history.reload} />
+      )}
       {history.state.kind === "ready" && history.state.data.length > 0 && (
         <FlowsCard flows={history.state.data} hidden={hidden} />
       )}
@@ -73,9 +85,7 @@ export function EntriesView() {
         <div className="bg-surface h-64 animate-pulse rounded-2xl" />
       )}
       {trades.state.kind === "error" && (
-        <p role="alert" className="bg-surface text-loss rounded-2xl p-5 text-sm">
-          {trades.state.message}
-        </p>
+        <LoadError message={trades.state.message} onRetry={trades.reload} />
       )}
       {trades.state.kind === "ready" && (
         <Statement

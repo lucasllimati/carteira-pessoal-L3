@@ -125,10 +125,15 @@ def reset_asset_class(
 
 @router.put("/allocation/targets", status_code=status.HTTP_204_NO_CONTENT)
 def set_targets(
-    body: TargetsIn, user_id: CurrentUserId, allocation_repo: Allocation, audit_repo: Audit
+    body: TargetsIn,
+    user_id: CurrentUserId,
+    repo: Ledger,
+    allocation_repo: Allocation,
+    audit_repo: Audit,
 ) -> Response:
     try:
         cases.set_targets(
+            repo,
             allocation_repo,
             audit_repo,
             user_id,

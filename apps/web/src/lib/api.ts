@@ -369,6 +369,6 @@ export const planContribution = (currency: CurrencyCode, amount: string, quotes:
 
 // --- Atividade da conta ----------------------------------------------------------
 
-export type ActivityItem = { action: string; detail: string; created_at: string };
+export type ActivityItem = { id: string; action: string; detail: string; created_at: string };
 
 export const getActivity = () => request<ActivityItem[]>("/account/activity");

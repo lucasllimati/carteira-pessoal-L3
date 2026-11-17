@@ -1,4 +1,4 @@
-"""create assets targets income audit
+"""create user asset classes, targets, income and audit
 
 Revision ID: 0002
 Revises: 0001
@@ -31,15 +31,15 @@ def upgrade() -> None:
     sa.ForeignKeyConstraint(['user_id'], ['users.id'], name=op.f('fk_allocation_targets__user_id__users'), ondelete='CASCADE'),
     sa.PrimaryKeyConstraint('user_id', 'currency', 'asset_class', name=op.f('pk_allocation_targets'))
     )
-    op.create_table('assets',
+    op.create_table('user_asset_classes',
     sa.Column('user_id', sa.Uuid(), nullable=False),
     sa.Column('ticker', sa.String(length=12), nullable=False),
     sa.Column('asset_class', sa.String(length=24), nullable=False),
     sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
-    sa.CheckConstraint("asset_class IN ('acoes', 'fiis', 'etfs', 'bdrs', 'stocks', 'etfs_exterior', 'reits', 'outros')", name=op.f('ck_assets__asset_class_valid')),
-    sa.ForeignKeyConstraint(['user_id'], ['users.id'], name=op.f('fk_assets__user_id__users'), ondelete='CASCADE'),
-    sa.PrimaryKeyConstraint('user_id', 'ticker', name=op.f('pk_assets'))
+    sa.CheckConstraint("asset_class IN ('acoes', 'fiis', 'etfs', 'bdrs', 'stocks', 'etfs_exterior', 'reits', 'outros')", name=op.f('ck_user_asset_classes__asset_class_valid')),
+    sa.ForeignKeyConstraint(['user_id'], ['users.id'], name=op.f('fk_user_asset_classes__user_id__users'), ondelete='CASCADE'),
+    sa.PrimaryKeyConstraint('user_id', 'ticker', name=op.f('pk_user_asset_classes'))
     )
     op.create_table('audit_events',
     sa.Column('id', sa.Uuid(), nullable=False),
@@ -77,12 +77,14 @@ def upgrade() -> None:
     sa.UniqueConstraint('user_id', 'dedupe_key', name=op.f('uq_income_events__user_id_dedupe_key'))
     )
     op.create_index(op.f('ix_income_events__user_id_pay_date'), 'income_events', ['user_id', 'pay_date'], unique=False)
+    op.create_index(op.f('ix_income_events__import_id'), 'income_events', ['import_id'], unique=False)
 
 
 def downgrade() -> None:
+    op.drop_index(op.f('ix_income_events__import_id'), table_name='income_events')
     op.drop_index(op.f('ix_income_events__user_id_pay_date'), table_name='income_events')
     op.drop_table('income_events')
     op.drop_index(op.f('ix_audit_events__user_id_created_at'), table_name='audit_events')
     op.drop_table('audit_events')
-    op.drop_table('assets')
+    op.drop_table('user_asset_classes')
     op.drop_table('allocation_targets')

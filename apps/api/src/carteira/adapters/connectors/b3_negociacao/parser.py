@@ -28,9 +28,10 @@ from carteira.adapters.connectors.base import (
 )
 from carteira.adapters.connectors.xlsx import (
     INVALID_FILE,
-    MAX_COLUMNS,
     READ_ERRORS,
     is_safe_zip,
+    reject_oversized,
+    scan_rows,
 )
 from carteira.domain.errors import DomainError
 from carteira.domain.ledger import Trade
@@ -66,8 +67,10 @@ def _read_workbook(content: bytes, result: ParseResult) -> None:
     workbook = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
     try:
         sheet = workbook.worksheets[0]
-        rows = sheet.iter_rows(max_col=MAX_COLUMNS, values_only=True)
-        header = [normalize_label(str(cell or "")) for cell in next(rows, ())]
+        rows = scan_rows(sheet)
+        first = next(rows, ())
+        reject_oversized(first)
+        header = [normalize_label(str(cell or "")) for cell in first]
         missing = [label for label in COLUMNS.values() if normalize_label(label) not in header]
         if missing:
             result.errors.append(ParseError(1, f"Colunas da B3 ausentes: {', '.join(missing)}."))
@@ -75,6 +78,7 @@ def _read_workbook(content: bytes, result: ParseResult) -> None:
         index = {key: header.index(normalize_label(label)) for key, label in COLUMNS.items()}
         read = 0
         for line_number, row in enumerate(rows, start=2):
+            reject_oversized(row)
             if not any(cell not in (None, "") for cell in row):
                 continue
             if read >= MAX_ROWS:

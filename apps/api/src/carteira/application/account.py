@@ -94,7 +94,7 @@ def export_data(
         ],
         "activity": [
             {"action": row.action, "detail": row.detail, "created_at": row.created_at.isoformat()}
-            for row in data.audit.recent(user_id, limit=10_000)
+            for row in data.audit.recent(user_id, limit=None)
         ],
     }
 

@@ -10,7 +10,7 @@ TABLES = {
     "sessions",
     "imports",
     "trades",
-    "assets",
+    "user_asset_classes",
     "allocation_targets",
     "income_events",
     "audit_events",

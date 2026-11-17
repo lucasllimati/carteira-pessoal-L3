@@ -47,3 +47,12 @@ def test_file_names_lose_control_characters_and_are_capped() -> None:
     assert clean_file_name("minha\x00carteira\u202e.csv") == "minhacarteira.csv"
     assert clean_file_name("\x00\x01") == "arquivo"
     assert len(clean_file_name("a" * 400 + ".csv")) == 255
+
+
+def test_trade_key_formula_never_changes() -> None:
+    """Chaves já gravadas precisam continuar casando: mudar a fórmula duplicaria tudo."""
+    import hashlib  # noqa: PLC0415
+
+    payload = "2026-01-10|ITSA4|buy|100|10|0|BRL|1"
+
+    assert dedupe_keys([trade()]) == [hashlib.sha256(payload.encode()).hexdigest()]

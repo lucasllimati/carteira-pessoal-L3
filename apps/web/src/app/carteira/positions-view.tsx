@@ -204,7 +204,7 @@ function ClassGroup({
                       <span className="text-muted">indisponível</span>
                     ) : (
                       <>
-                        {formatMoney(p.market_price, p.currency)}
+                        {formatMoney(p.market_price, p.currency, hidden)}
                         {p.day_change_pct !== null && (
                           <span className="block text-xs">
                             <SignedPercent value={p.day_change_pct} suffix="hoje" />

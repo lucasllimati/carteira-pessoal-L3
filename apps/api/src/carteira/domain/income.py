@@ -7,13 +7,13 @@ separados. "Últimos 12 meses" são os 12 meses do calendário terminando no mê
 
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date
 from decimal import Decimal, localcontext
 from enum import StrEnum
 
 from carteira.domain.calendar import YearMonth
 from carteira.domain.errors import InvalidTransactionError
-from carteira.domain.ledger import normalize_ticker
+from carteira.domain.ledger import normalize_ticker, require_business_date
 from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency, Money
 
 _HUNDRED = Decimal(100)
@@ -27,10 +27,6 @@ class IncomeKind(StrEnum):
     OTHER = "outro"
 
 
-def _is_plain_date(value: object) -> bool:
-    return isinstance(value, date) and not isinstance(value, datetime)
-
-
 @dataclass(frozen=True, slots=True)
 class IncomeEvent:
     pay_date: date
@@ -41,8 +37,7 @@ class IncomeEvent:
     quantity: Decimal | None = None
 
     def __post_init__(self) -> None:
-        if not _is_plain_date(self.pay_date):
-            raise InvalidTransactionError("Data de pagamento deve ser uma data.")
+        require_business_date(self.pay_date, "Data de pagamento")
         object.__setattr__(self, "ticker", normalize_ticker(self.ticker))
         try:
             object.__setattr__(self, "kind", IncomeKind(self.kind))
@@ -51,8 +46,7 @@ class IncomeEvent:
         if self.amount.amount <= 0:
             raise InvalidTransactionError("Valor do provento deve ser positivo.")
         if self.ex_date is not None:
-            if not _is_plain_date(self.ex_date):
-                raise InvalidTransactionError("Data com deve ser uma data.")
+            require_business_date(self.ex_date, "Data com")
             if self.ex_date > self.pay_date:
                 raise InvalidTransactionError("A data com não pode ser depois do pagamento.")
         if self.quantity is not None and (not self.quantity.is_finite() or self.quantity <= 0):

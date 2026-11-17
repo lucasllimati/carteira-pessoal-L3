@@ -71,15 +71,16 @@ def test_currencies_are_kept_apart() -> None:
     }
 
 
-def test_splits_do_not_change_invested_value() -> None:
+def test_splits_keep_cost_and_later_sales_use_the_new_quantity() -> None:
     history = monthly_history(
         [
             trade(date(2026, 1, 10), "ITSA4", BUY, "10", "10"),
-            Split(date(2026, 2, 1), "ITSA4", 1, 2),
+            Split(date(2026, 2, 1), "ITSA4", 1, 2),  # 10 viram 20, custo segue 100
+            trade(date(2026, 3, 10), "ITSA4", SELL, "5", "8"),  # baixa 5/20 do custo
         ]
     )
 
-    assert history[-1].invested == money("100")
+    assert [h.invested for h in history] == [money("100"), money("100"), money("75")]
 
 
 def test_empty_ledger_has_no_history() -> None:

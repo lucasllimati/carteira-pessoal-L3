@@ -200,7 +200,8 @@ def reset_asset_class(
     audit.record(user_id, "asset.class_reset", f"{code}: classe sugerida")
 
 
-def set_targets(
+def set_targets(  # noqa: PLR0917 - repositórios + dados da mudança
+    ledger_repo: LedgerRepository,
     allocation_repo: AllocationRepository,
     audit: AuditRepository,
     user_id: uuid.UUID,
@@ -212,6 +213,7 @@ def set_targets(
         for asset_class in targets:
             require_class_for_currency(asset_class, currency)
         validate_targets(targets)
+    ledger_repo.lock_user(user_id)  # dois envios ao mesmo tempo não colidem na PK
     allocation_repo.replace_targets(
         user_id, currency.value, {c.value: value for c, value in targets.items()}
     )

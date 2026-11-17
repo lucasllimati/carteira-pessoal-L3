@@ -88,6 +88,11 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
 
   /** Volta para a tela de login sem deixar nada da conta anterior na memória da página. */
   const signedOut = useCallback(() => {
+    // O opt-in de cotações é por pessoa: num navegador da família, quem entrar depois
+    // decide de novo antes de qualquer ticker sair para o provedor.
+    quotesRef.current = false;
+    setQuotesState(false);
+    writeFlag(QUOTES_KEY, false);
     setSession({ kind: "anonymous" });
     setData(null);
     setImports([]);

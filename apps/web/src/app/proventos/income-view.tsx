@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { ColumnChart } from "@/components/charts/column-chart";
 import { CurrencySwitch } from "@/components/currency-switch";
 import { IncomeForm, KIND_LABEL } from "@/components/income-form";
+import { LoadError } from "@/components/load-error";
 import { Modal } from "@/components/modal";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { ShowMore } from "@/components/show-more";
@@ -50,13 +52,17 @@ export function IncomeView() {
   const income = useResource(api.getIncome);
   const [creating, setCreating] = useState(false);
 
+  // Atalho do "+" do celular (?novo=1): abre o formulário, inclusive quando a página
+  // já estava aberta (a URL muda sem remontar o componente).
+  const params = useSearchParams();
+  const router = useRouter();
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("novo") === "1") {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- lê a URL só no navegador
+    if (params.get("novo") === "1") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reage à URL
       setCreating(true);
-      window.history.replaceState(null, "", "/proventos");
+      router.replace("/proventos", { scroll: false });
     }
-  }, []);
+  }, [params, router]);
 
   async function saved() {
     setCreating(false);
@@ -91,9 +97,7 @@ export function IncomeView() {
         </div>
       )}
       {income.state.kind === "error" && (
-        <p role="alert" className="bg-surface text-loss rounded-2xl p-5 text-sm">
-          {income.state.message}
-        </p>
+        <LoadError message={income.state.message} onRetry={income.reload} />
       )}
       {income.state.kind === "ready" &&
         (income.state.data.events.length === 0 ? (

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
 import { EntriesView } from "./entries-view";
 
@@ -9,5 +10,10 @@ export const instant = false;
 export const metadata: Metadata = { title: "Lançamentos" };
 
 export default function LancamentosPage() {
-  return <EntriesView />;
+  // A visão lê ?novo=1 (useSearchParams), que pede um limite de Suspense.
+  return (
+    <Suspense fallback={null}>
+      <EntriesView />
+    </Suspense>
+  );
 }

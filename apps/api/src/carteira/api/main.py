@@ -1,8 +1,10 @@
 """Ponto de entrada da API."""
 
+import logging
+
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import DataError, IntegrityError, OperationalError
 
 from carteira import __version__
 from carteira.api.middleware import BodySizeLimitMiddleware
@@ -10,6 +12,8 @@ from carteira.api.routes import account, allocation, auth, income, ledger, portf
 from carteira.api.throttle import LoginThrottle
 from carteira.core.config import Settings, get_settings
 from carteira.core.logging import configure_logging
+
+logger = logging.getLogger(__name__)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -39,6 +43,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             content={
                 "detail": "Banco de dados indisponível no momento. "
                 "Verifique se o PostgreSQL está rodando e tente de novo."
+            },
+        )
+
+    @app.exception_handler(IntegrityError)
+    @app.exception_handler(DataError)
+    def database_conflict(_request: Request, exc: IntegrityError | DataError) -> JSONResponse:
+        # O DETAIL do PostgreSQL ("Failing row contains ...") traria valores do usuário:
+        # no log só o nome da constraint, ao cliente uma mensagem genérica.
+        constraint = getattr(getattr(exc.orig, "diag", None), "constraint_name", None)
+        logger.warning("database constraint rejected a change constraint=%s", constraint)
+        return JSONResponse(
+            status_code=409,
+            content={
+                "detail": "Não foi possível salvar: os dados entram em conflito. Tente de novo."
             },
         )
 

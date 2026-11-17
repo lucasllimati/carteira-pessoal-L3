@@ -14,6 +14,7 @@ linhas e colunas limitadas e erro genérico de arquivo.
 import io
 import re
 from collections.abc import Sequence
+from decimal import Decimal
 
 from openpyxl import load_workbook
 
@@ -27,9 +28,10 @@ from carteira.adapters.connectors.base import (
 )
 from carteira.adapters.connectors.xlsx import (
     INVALID_FILE,
-    MAX_COLUMNS,
     READ_ERRORS,
     is_safe_zip,
+    reject_oversized,
+    scan_rows,
 )
 from carteira.domain.errors import DomainError
 from carteira.domain.income import IncomeEvent, IncomeKind
@@ -51,8 +53,9 @@ _INCOME_PREFIXES = (
     ("dividendo", IncomeKind.DIVIDEND),
     ("rendimento", IncomeKind.FII_INCOME),
 )
-_B3_CODE = re.compile(r"[A-Z0-9]{4}\d{1,2}")
+_B3_CODE = re.compile(r"[A-Z0-9]{4}[0-9]{1,2}")  # só dígitos ASCII
 _EMPTY = {"", "-"}
+_CENT = Decimal("0.01")
 
 
 def parse_b3_movimentacao(content: bytes) -> ParseResult:
@@ -72,8 +75,10 @@ def parse_b3_movimentacao(content: bytes) -> ParseResult:
 def _read_workbook(content: bytes, result: ParseResult) -> None:
     workbook = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
     try:
-        rows = workbook.worksheets[0].iter_rows(max_col=MAX_COLUMNS, values_only=True)
-        header = [normalize_label(str(cell or "")) for cell in next(rows, ())]
+        rows = scan_rows(workbook.worksheets[0])
+        first = next(rows, ())
+        reject_oversized(first)
+        header = [normalize_label(str(cell or "")) for cell in first]
         missing = [label for label in COLUMNS.values() if normalize_label(label) not in header]
         if missing:
             result.errors.append(ParseError(1, f"Colunas da B3 ausentes: {', '.join(missing)}."))
@@ -81,6 +86,7 @@ def _read_workbook(content: bytes, result: ParseResult) -> None:
         index = {key: header.index(normalize_label(label)) for key, label in COLUMNS.items()}
         read = 0
         for line_number, row in enumerate(rows, start=2):
+            reject_oversized(row)
             if not any(cell not in (None, "") for cell in row):
                 continue
             if read >= MAX_ROWS:
@@ -131,10 +137,13 @@ def _to_income(row: Sequence[object], index: dict[str, int]) -> IncomeEvent | No
         if raw_quantity is None or str(raw_quantity).strip() in _EMPTY
         else parse_decimal(raw_quantity, decimal_comma=True)
     )
+    amount = parse_decimal(raw_value, decimal_comma=True)
+    if amount != amount.quantize(_CENT):
+        raise RowError("Valor creditado com mais de 2 casas decimais.")
     return IncomeEvent(
         pay_date=parse_date(cell("date")),
         ticker=ticker,
         kind=kind,
-        amount=Money(parse_decimal(raw_value, decimal_comma=True), Currency.BRL),
+        amount=Money(amount, Currency.BRL),
         quantity=quantity,
     )

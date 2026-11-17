@@ -193,8 +193,8 @@ def portfolio_history(user_id: CurrentUserId, repo: Ledger, today: Today) -> lis
     """Aportes do mês (compras com custos, vendas líquidas) e valor aplicado, por moeda."""
     try:
         flows = history.load_history(repo, user_id, today)
-    except DomainError as exc:  # pragma: no cover - o ledger é validado em cada mudança
-        raise _unprocessable(str(exc)) from None
+    except (DomainError, ArithmeticError):
+        raise _unprocessable("Não foi possível montar a evolução com os dados salvos.") from None
     return [
         MonthFlowOut(
             month=str(flow.month),

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
 import { IncomeView } from "./income-view";
 
@@ -9,5 +10,10 @@ export const instant = false;
 export const metadata: Metadata = { title: "Proventos" };
 
 export default function ProventosPage() {
-  return <IncomeView />;
+  // A visão lê ?novo=1 (useSearchParams), que pede um limite de Suspense.
+  return (
+    <Suspense fallback={null}>
+      <IncomeView />
+    </Suspense>
+  );
 }

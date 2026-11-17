@@ -127,10 +127,17 @@ def _event_out(view: income_cases.IncomeView) -> IncomeEventOut:
 def overview(
     user_id: CurrentUserId, repo: Ledger, income_repo: Income, today: Today
 ) -> IncomeOverviewOut:
-    views = income_cases.list_income(income_repo, repo, user_id)
-    state = load_portfolio(repo, user_id).state
-    costs = {ticker: position.total_cost for ticker, position in state.positions.items()}
-    data = income_cases.income_overview([view.event for view in views], costs, today)
+    try:
+        views = income_cases.list_income(income_repo, repo, user_id)
+        state = load_portfolio(repo, user_id).state
+        costs = {ticker: position.total_cost for ticker, position in state.positions.items()}
+        data = income_cases.income_overview([view.event for view in views], costs, today)
+    except (DomainError, ArithmeticError):
+        # Dado antigo fora das regras atuais não pode travar a tela inteira com um 500.
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Não foi possível montar os proventos com os dados salvos.",
+        ) from None
     return IncomeOverviewOut(
         summary=[
             IncomeSummaryOut(

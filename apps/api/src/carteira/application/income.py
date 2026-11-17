@@ -20,7 +20,11 @@ from carteira.adapters.persistence.repositories import (
     to_income_event,
 )
 from carteira.application.dedupe import first_free_key, income_fields
-from carteira.application.imports import check_income_ranges
+from carteira.application.imports import (
+    MAX_INCOME_PER_USER,
+    check_income_ranges,
+    require_room,
+)
 from carteira.domain.calendar import YearMonth, month_range
 from carteira.domain.errors import DomainError
 from carteira.domain.income import (
@@ -115,7 +119,7 @@ def income_overview(
         zero = Money.zero(currency)
         months.extend(
             MonthIncome(month, currency, by_month.get((month, currency), zero))
-            for month in month_range(first, max(first, current))
+            for month in month_range(first, max(current, _last_month(events, currency)))
         )
     trailing = income_by_ticker(events, since=window_start(today))
     totals = income_by_ticker(events)
@@ -133,6 +137,13 @@ def income_overview(
     return IncomeOverview(income_summary(events, today), months, tickers)
 
 
+def _last_month(events: Sequence[IncomeEvent], currency: Currency) -> YearMonth:
+    """Último mês com provento (pode ser futuro: pagamento já anunciado)."""
+    return max(
+        YearMonth.from_date(event.pay_date) for event in events if event.amount.currency == currency
+    )
+
+
 def _yield(income: Money | None, cost: Money | None) -> Decimal | None:
     if income is None or cost is None:
         return None
@@ -148,6 +159,7 @@ def create_income(
 ) -> uuid.UUID:
     check_income_ranges([event])
     ledger_repo.lock_user(user_id)  # chave livre calculada sem corrida com outro envio
+    require_room(income_repo.count(user_id), 1, MAX_INCOME_PER_USER)
     key = first_free_key(
         income_fields(event), lambda keys: income_repo.existing_keys(user_id, keys)
     )

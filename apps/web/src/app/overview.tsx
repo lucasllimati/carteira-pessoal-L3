@@ -8,6 +8,7 @@ import { AreaChart } from "@/components/charts/area-chart";
 import { ColumnChart } from "@/components/charts/column-chart";
 import { CurrencySwitch } from "@/components/currency-switch";
 import { EmptyPortfolio, SignedMoney, SignedPercent } from "@/components/finance";
+import { LoadError } from "@/components/load-error";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { PortfolioUnavailable } from "@/components/service-status";
 import { useResource } from "@/components/use-resource";
@@ -224,7 +225,7 @@ function WhereCard({
 
 /** Maiores variações do dia; sem cotações, explica o que ligar e o que sai do computador. */
 function TodayCard({ positions, currency }: { positions: Position[]; currency: CurrencyCode }) {
-  const { quotes, setQuotes, status } = usePortfolio();
+  const { quotes, setQuotes, status, hidden } = usePortfolio();
   const movers = positions
     .filter((p) => p.day_change_pct !== null)
     .sort((a, b) => Math.abs(Number(b.day_change_pct)) - Math.abs(Number(a.day_change_pct)))
@@ -258,7 +259,7 @@ function TodayCard({ positions, currency }: { positions: Position[]; currency: C
             <li key={p.ticker} className="flex items-center gap-3 py-2.5 text-sm">
               <span className="flex-1 font-semibold">{p.ticker}</span>
               <span className="text-muted tabular-nums">
-                {p.market_price && formatMoney(p.market_price, currency)}
+                {p.market_price && formatMoney(p.market_price, currency, hidden)}
               </span>
               <span className="w-16 text-right font-medium">
                 <SignedPercent value={p.day_change_pct ?? "0"} />
@@ -272,7 +273,7 @@ function TodayCard({ positions, currency }: { positions: Position[]; currency: C
 }
 
 function IncomeCard({ currency, hidden }: { currency: CurrencyCode; hidden: boolean }) {
-  const { state } = useResource(api.getIncome);
+  const { state, reload } = useResource(api.getIncome);
   const summary =
     state.kind === "ready" ? state.data.summary.find((s) => s.currency === currency) : undefined;
   const months =
@@ -297,6 +298,9 @@ function IncomeCard({ currency, hidden }: { currency: CurrencyCode; hidden: bool
         </Link>
       </div>
       {state.kind === "loading" && <div className="bg-mist h-36 animate-pulse rounded-xl" />}
+      {state.kind === "error" && (
+        <LoadError message={state.message} onRetry={reload} className="bg-mist" />
+      )}
       {state.kind === "ready" && !summary && (
         <p className="text-muted text-sm">
           Nenhum provento ainda. Importe o Excel de Movimentação da B3 ou registre à mão em
@@ -339,7 +343,7 @@ function IncomeCard({ currency, hidden }: { currency: CurrencyCode; hidden: bool
 }
 
 function EvolutionCard({ currency, hidden }: { currency: CurrencyCode; hidden: boolean }) {
-  const { state } = useResource(api.getHistory);
+  const { state, reload } = useResource(api.getHistory);
   const all = state.kind === "ready" ? state.data.filter((m) => m.currency === currency) : [];
   // Começa no primeiro mês com dinheiro aplicado nesta moeda.
   const start = all.findIndex((m) => toChartNumber(m.invested) > 0 || toChartNumber(m.bought) > 0);
@@ -365,6 +369,9 @@ function EvolutionCard({ currency, hidden }: { currency: CurrencyCode; hidden: b
         </Link>
       </div>
       {state.kind === "loading" && <div className="bg-mist h-48 animate-pulse rounded-xl" />}
+      {state.kind === "error" && (
+        <LoadError message={state.message} onRetry={reload} className="bg-mist" />
+      )}
       {state.kind === "ready" && months.length > 0 && (
         <AreaChart
           ariaLabel={`Valor aplicado mês a mês, em ${currency === "BRL" ? "reais" : "dólares"}`}

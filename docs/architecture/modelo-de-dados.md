@@ -10,7 +10,7 @@ erDiagram
     imports |o--o{ trades : "originou"
     users ||--o{ income_events : "recebe"
     imports |o--o{ income_events : "originou"
-    users ||--o{ assets : "classifica"
+    users ||--o{ user_asset_classes : "classifica"
     users ||--o{ allocation_targets : "define"
     users ||--o{ audit_events : "registra"
 ```
@@ -49,7 +49,7 @@ Cada arquivo enviado e salvo.
 | source | VARCHAR(32) | não | P3 | `template_csv`, `b3_negociacao` ou `b3_movimentacao` (proventos) |
 | file_name | VARCHAR(255) | não | P2 | Nome do arquivo enviado |
 | file_sha256 | VARCHAR(64) | não | P3 | Hash do conteúdo; o mesmo arquivo não é importado duas vezes |
-| trades_read / trades_inserted | INTEGER | não | P2 | Itens no arquivo / quantos eram novos (lançamentos ou, em `b3_movimentacao`, proventos) |
+| trades_read / trades_inserted | INTEGER | não | P2 | Itens no arquivo / quantos eram novos; cada conta tem até 50 mil lançamentos e 50 mil proventos (lançamentos ou, em `b3_movimentacao`, proventos) |
 
 - **Únicos:** `uq_imports__user_id_file_sha256`
 - O conteúdo do arquivo **não** é guardado, só os lançamentos extraídos.
@@ -95,12 +95,12 @@ Proventos recebidos (dividendos, JCP, rendimentos de FII), manuais ou do Excel d
 | currency | VARCHAR(3) | não | P3 | `BRL` ou `USD` (check) |
 | dedupe_key | VARCHAR(64) | não | P3 | SHA-256 de data, ativo, tipo, valor, moeda e ordem de ocorrência |
 
-- **Únicos:** `uq_income_events__user_id_dedupe_key` · **Índices:** `ix_income_events__user_id_pay_date`
+- **Únicos:** `uq_income_events__user_id_dedupe_key` · **Índices:** `ix_income_events__user_id_pay_date` e `ix_income_events__import_id` (desfazer importação em cascata)
 - **Derivados:** indicadores, série mensal, ranking e yield on cost (`GET /income`)
 
-## `assets`
+## `user_asset_classes`
 
-Classe escolhida pela pessoa para um ativo. Sem linha, vale a sugestão pelo código (`suggest_asset_class`).
+Classe escolhida pela pessoa para um ativo (preferência do usuário; o cadastro global de ativos, sem `user_id`, ainda não existe). Sem linha, vale a sugestão pelo código (`suggest_asset_class`).
 
 | Coluna | Tipo | Nulo | PII | Descrição |
 |---|---|---|---|---|

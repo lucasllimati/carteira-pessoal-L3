@@ -157,3 +157,15 @@ def test_header_sniffing_tells_the_two_b3_reports_apart() -> None:
     assert labels is not None
     assert "entrada/saida" in labels
     assert first_row_labels(b"nao e excel") is None
+
+
+def test_value_with_more_than_two_decimals_is_a_line_error() -> None:
+    result = parse_b3_movimentacao(
+        xlsx(
+            ["Credito", "15/01/2026", "Dividendo", "ITSA4 - ITAUSA", BROKER, 100, 0.2, 20.005],
+            ["Credito", "16/01/2026", "Dividendo", "BBAS3 - BB", BROKER, 10, 0.5, 5],
+        )
+    )
+
+    assert [error.line for error in result.errors] == [2]
+    assert [event.ticker for event in result.income] == ["BBAS3"]

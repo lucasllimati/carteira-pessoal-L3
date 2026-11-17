@@ -62,6 +62,7 @@ class RevokeOut(BaseModel):
 
 
 class ActivityOut(BaseModel):
+    id: uuid.UUID
     action: str
     detail: str
     created_at: datetime
@@ -185,6 +186,6 @@ def delete(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
 def activity(user_id: CurrentUserId, audit_repo: Audit) -> list[ActivityOut]:
     """O que mudou na conta (mais recente primeiro): importações, lançamentos, metas..."""
     return [
-        ActivityOut(action=row.action, detail=row.detail, created_at=row.created_at)
+        ActivityOut(id=row.id, action=row.action, detail=row.detail, created_at=row.created_at)
         for row in audit_repo.recent(user_id)
     ]

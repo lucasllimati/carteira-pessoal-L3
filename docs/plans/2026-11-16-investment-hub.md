@@ -55,6 +55,6 @@ Hoje o app só importa arquivos e mostra as posições. Para centralizar tudo, a
 2. Domínio (TDD + hypothesis): `calendar.YearMonth`, `portfolio.classes`, `portfolio.rebalance`, `portfolio.history`, `income`.
 3. Persistência: migração 0002 (`assets`, `allocation_targets`, `income_events`, `audit_events`) e repositórios.
 4. Casos de uso e rotas, com testes de isolamento entre usuários.
-5. Leitor do Excel de Movimentação da B3, com golden files sintéticos.
+5. Leitor do Excel de Movimentação da B3, testado com planilhas sintéticas montadas no próprio teste (como o de Negociação).
 6. Web: cliente, gráficos, páginas e navegação.
 7. Docs (dicionário de dados, threat model, fluxos, READMEs), `/security-check`, revisão e QA final.
