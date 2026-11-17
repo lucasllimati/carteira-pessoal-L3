@@ -18,6 +18,7 @@ function position(ticker: string, weight: string): Position {
     day_change_pct: null,
     quote_as_of: null,
     weight_pct: weight,
+    asset_class: "acoes",
   };
 }
 

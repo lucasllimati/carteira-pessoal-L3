@@ -44,7 +44,16 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [
       { source: "/api/health", destination: `${API_URL}/health` },
-      ...["portfolio", "auth", "imports", "account"].map((resource) => ({
+      ...[
+        "portfolio",
+        "auth",
+        "imports",
+        "account",
+        "trades",
+        "income",
+        "assets",
+        "allocation",
+      ].map((resource) => ({
         source: `/api/${resource}/:path*`,
         destination: `${API_URL}/${resource}/:path*`,
       })),

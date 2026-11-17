@@ -10,7 +10,8 @@ import { TEMPLATE_URL } from "@/lib/api";
 
 const SOURCE_LABEL = {
   template_csv: "modelo CSV",
-  b3_negociacao: "Excel da B3",
+  b3_negociacao: "Negociação da B3",
+  b3_movimentacao: "Movimentação da B3 (proventos)",
 } as const;
 
 const dateTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
@@ -65,7 +66,7 @@ export function ImportView() {
           </span>
           <span className="text-base font-semibold">Arraste o arquivo ou clique para escolher</span>
           <span className="text-muted text-sm">
-            Excel de Negociação da B3 (.xlsx) ou modelo CSV, até 2 MB
+            Excel de Negociação ou de Movimentação da B3 (.xlsx) ou modelo CSV, até 2 MB
           </span>
           <input
             ref={inputRef}
@@ -115,9 +116,12 @@ export function ImportView() {
           <h2 className="font-semibold">Excel da B3</h2>
           <ol className="text-muted mt-2 list-decimal space-y-1.5 pl-5">
             <li>Entre em investidor.b3.com.br.</li>
-            <li>Abra Extratos e depois Negociação.</li>
+            <li>
+              Abra Extratos e depois <strong className="text-ink">Negociação</strong> (compras e
+              vendas) ou <strong className="text-ink">Movimentação</strong> (proventos).
+            </li>
             <li>Escolha o período desde a sua primeira compra.</li>
-            <li>Baixe em Excel e envie aqui.</li>
+            <li>Baixe em Excel e envie aqui. O app reconhece qual dos dois é.</li>
           </ol>
           <p className="text-muted mt-3">
             A B3 não informa corretagem. Não misture, para o mesmo período, o Excel da B3 e o modelo
@@ -154,17 +158,20 @@ function LastImport({ result }: { result: ImportResult }) {
             </>
           ) : (
             <>
-              <span className="font-semibold">{result.inserted} lançamento(s) novo(s) salvos</span>{" "}
+              <span className="font-semibold">
+                {result.inserted} {result.kind === "income" ? "provento(s)" : "lançamento(s)"}{" "}
+                novo(s) salvos
+              </span>{" "}
               de {result.file_name}
               {result.duplicates > 0 && ` (${result.duplicates} já estavam na carteira)`}.
             </>
           )}
         </p>
         <Link
-          href="/"
+          href={result.kind === "income" ? "/proventos" : "/"}
           className="bg-brand text-on-brand hover:bg-brand-strong focus-visible:outline-brand rounded-full px-4 py-2 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
         >
-          Ver visão geral
+          {result.kind === "income" ? "Ver proventos" : "Ver visão geral"}
         </Link>
       </div>
       {result.errors.length > 0 && (
@@ -206,7 +213,8 @@ function ImportHistory({
               <span className="block truncate font-medium">{item.file_name}</span>
               <span className="text-muted text-xs">
                 {SOURCE_LABEL[item.source]}, {dateTime.format(new Date(item.created_at))},{" "}
-                {item.trades_inserted} de {item.trades_read} lançamento(s) novos
+                {item.trades_inserted} de {item.trades_read}{" "}
+                {item.source === "b3_movimentacao" ? "provento(s)" : "lançamento(s)"} novos
               </span>
             </span>
             <button

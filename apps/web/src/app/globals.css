@@ -27,7 +27,10 @@
   --accent: #f2b705;
   --accent-ink: #7a5800;
   --on-accent: #1f1600;
-  --chart: #0f4d3a;
+  --chart: #0e7c55;
+  /* Duas séries (compras × vendas), validadas pela skill dataviz no claro e no escuro. */
+  --series-1: #0e7c55;
+  --series-2: #b07c00;
   --gain: #17784b;
   --loss: #b3261e;
   --warn-bg: #fdf1d2;
@@ -54,7 +57,9 @@
     --accent: #f5c542;
     --accent-ink: #f5c542;
     --on-accent: #1f1600;
-    --chart: #74d3a2;
+    --chart: #3aa776;
+    --series-1: #3aa776;
+    --series-2: #bf8516;
     --gain: #5fcf96;
     --loss: #f0857d;
     --warn-bg: #352a0c;
@@ -82,6 +87,8 @@
   --color-accent-ink: var(--accent-ink);
   --color-on-accent: var(--on-accent);
   --color-chart: var(--chart);
+  --color-series-1: var(--series-1);
+  --color-series-2: var(--series-2);
   --color-gain: var(--gain);
   --color-loss: var(--loss);
   --color-warn-bg: var(--warn-bg);

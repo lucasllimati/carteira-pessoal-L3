@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 
 import { usePortfolio } from "@/components/portfolio-provider";
+import { useResource } from "@/components/use-resource";
 import { DELETE_CONFIRMATION, deleteConfirmationReady } from "@/lib/account";
 import * as api from "@/lib/api";
 
@@ -233,9 +234,62 @@ export function AccountView() {
           <p className="text-muted">Conectado como {session.account.email}</p>
         )}
       </div>
+      <ActivityCard />
       <ExportCard />
       <SessionsCard />
       <DeleteCard />
     </div>
+  );
+}
+
+const ACTION_LABEL: Record<string, string> = {
+  "import.created": "Importação",
+  "import.deleted": "Importação desfeita",
+  "trade.created": "Lançamento adicionado",
+  "trade.updated": "Lançamento editado",
+  "trade.deleted": "Lançamento excluído",
+  "income.created": "Provento registrado",
+  "income.deleted": "Provento excluído",
+  "asset.class_changed": "Classe alterada",
+  "asset.class_reset": "Classe sugerida de volta",
+  "targets.updated": "Metas atualizadas",
+  "sessions.revoked": "Outros dispositivos desconectados",
+};
+
+const activityTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
+
+/** O que mudou na conta (auditoria): útil quando a família divide o computador. */
+function ActivityCard() {
+  const { state } = useResource(api.getActivity);
+  return (
+    <Card>
+      <h2 className="text-lg font-semibold">Atividade recente</h2>
+      <p className="text-muted text-sm">
+        O que mudou na sua conta e quando. Valores nunca aparecem aqui.
+      </p>
+      {state.kind === "loading" && <div className="bg-mist h-24 animate-pulse rounded-xl" />}
+      {state.kind === "error" && <p className="text-loss text-sm">{state.message}</p>}
+      {state.kind === "ready" &&
+        (state.data.length === 0 ? (
+          <p className="text-muted text-sm">Nada ainda.</p>
+        ) : (
+          <ol className="divide-line -my-1 divide-y text-sm">
+            {state.data.slice(0, 12).map((item) => (
+              <li
+                key={`${item.created_at}-${item.action}-${item.detail}`}
+                className="flex flex-wrap justify-between gap-x-4 gap-y-0.5 py-2.5"
+              >
+                <span>
+                  <span className="font-medium">{ACTION_LABEL[item.action] ?? item.action}</span>
+                  {item.detail && <span className="text-muted">: {item.detail}</span>}
+                </span>
+                <time dateTime={item.created_at} className="text-muted text-xs tabular-nums">
+                  {activityTime.format(new Date(item.created_at))}
+                </time>
+              </li>
+            ))}
+          </ol>
+        ))}
+    </Card>
   );
 }

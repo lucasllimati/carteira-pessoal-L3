@@ -35,6 +35,8 @@ type PortfolioContextValue = {
   hidden: boolean;
   quotes: boolean;
   retry: () => Promise<void>;
+  /** Relê a carteira (depois de lançar, editar ou classificar algo). */
+  refresh: () => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -195,6 +197,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       hidden,
       quotes,
       retry,
+      refresh: () => reload(quotesRef.current),
       signIn: (email, password) => enter(api.login, email, password),
       signUp: (email, password) => enter(api.register, email, password),
       signOut: async () => {

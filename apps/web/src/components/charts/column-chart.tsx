@@ -1,0 +1,186 @@
+"use client";
+
+import { useState } from "react";
+
+/**
+ * Colunas por mês (skill dataviz): marcas finas com ponta arredondada de 4px ancoradas
+ * na linha de base, grade discreta, dica no hover e no foco do teclado, legenda quando
+ * há duas séries e uma tabela para leitor de tela. Com `diverging`, a segunda série
+ * desce abaixo do eixo (ex.: compras para cima, vendas para baixo), na mesma escala.
+ * Os números chegam prontos para desenhar; os textos (já formatados, ou ocultos)
+ * vêm de quem chama.
+ */
+export type ChartSeries = { name: string; colorClass: string };
+export type ChartColumn = {
+  key: string;
+  label: string;
+  title: string;
+  values: number[];
+  texts: string[];
+};
+
+const MAX_LABELS = 7;
+
+function niceCeiling(value: number): number {
+  if (value <= 0) return 1;
+  const power = 10 ** Math.floor(Math.log10(value));
+  const step = [1, 2, 2.5, 5, 10].find((candidate) => candidate * power >= value) ?? 10;
+  return step * power;
+}
+
+export function ColumnChart({
+  columns,
+  series,
+  ariaLabel,
+  formatTick,
+  diverging = false,
+  heightClass = "h-56",
+}: {
+  columns: ChartColumn[];
+  series: ChartSeries[];
+  ariaLabel: string;
+  formatTick: (value: number) => string;
+  diverging?: boolean;
+  heightClass?: string;
+}) {
+  const [active, setActive] = useState<number | null>(null);
+  if (columns.length === 0) return null;
+
+  const up = Math.max(0, ...columns.map((c) => c.values[0] ?? 0));
+  const down = diverging ? Math.max(0, ...columns.map((c) => c.values[1] ?? 0)) : 0;
+  const top = niceCeiling(up);
+  // Abaixo do eixo, pelo menos 20% da altura: valores pequenos continuam visíveis e
+  // os rótulos do eixo e do piso não se sobrepõem (a escala é a mesma dos dois lados).
+  const bottom = diverging && down > 0 ? Math.max(niceCeiling(down), top / 4) : 0;
+  const span = top + bottom;
+  const axis = (top / span) * 100; // % da altura acima do eixo
+  const step = Math.ceil(columns.length / MAX_LABELS);
+  const current = active === null ? null : columns[active];
+
+  return (
+    <figure aria-label={ariaLabel} className="flex flex-col gap-3">
+      {series.length > 1 && (
+        <ul className="text-muted flex flex-wrap gap-x-4 gap-y-1 text-sm">
+          {series.map((s) => (
+            <li key={s.name} className="flex items-center gap-2">
+              <span aria-hidden="true" className={`size-2.5 rounded-sm ${s.colorClass}`} />
+              {s.name}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className={`relative ${heightClass}`} onMouseLeave={() => setActive(null)}>
+        {/* Grade: teto, metade e eixo (e o piso, quando diverge). */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+          <GridLine at={0} label={formatTick(top)} />
+          <GridLine at={axis / 2} label={formatTick(top / 2)} />
+          <GridLine at={axis} label={formatTick(0)} strong />
+          {bottom > 0 && <GridLine at={100} label={formatTick(bottom)} />}
+        </div>
+        <ol
+          className="absolute inset-0 grid pr-[4.5rem]"
+          style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))` }}
+        >
+          {columns.map((column, index) => {
+            const [first = 0, second = 0] = column.values;
+            const highlighted = active === null || active === index;
+            return (
+              <li key={column.key} className="relative">
+                <button
+                  type="button"
+                  aria-label={`${column.title}: ${column.texts.join(", ")}`}
+                  onMouseEnter={() => setActive(index)}
+                  onFocus={() => setActive(index)}
+                  onBlur={() => setActive(null)}
+                  className="focus-visible:outline-brand absolute inset-0 rounded-md focus-visible:outline-2"
+                >
+                  <span
+                    className={`absolute left-1/2 w-[58%] max-w-7 -translate-x-1/2 rounded-t-[4px] transition-opacity ${series[0]?.colorClass} ${highlighted ? "" : "opacity-40"}`}
+                    style={{
+                      bottom: `${100 - axis}%`,
+                      height: first > 0 ? `max(2px, ${(first / span) * 100}%)` : 0,
+                    }}
+                  />
+                  {diverging && (
+                    <span
+                      className={`absolute left-1/2 w-[58%] max-w-7 -translate-x-1/2 rounded-b-[4px] transition-opacity ${series[1]?.colorClass} ${highlighted ? "" : "opacity-40"}`}
+                      style={{
+                        top: `${axis}%`,
+                        height: second > 0 ? `max(2px, ${(second / span) * 100}%)` : 0,
+                      }}
+                    />
+                  )}
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+        {current && active !== null && (
+          <div
+            role="status"
+            className="bg-ink text-bg pointer-events-none absolute -top-2 z-10 min-w-36 -translate-x-1/2 -translate-y-full rounded-lg px-3 py-2 text-xs shadow-lg"
+            style={{
+              left: `clamp(5rem, calc((100% - 4.5rem) * ${(active + 0.5) / columns.length}), calc(100% - 9rem))`,
+            }}
+          >
+            <p className="font-semibold">{current.title}</p>
+            {series.map((s, i) => (
+              <p key={s.name} className="mt-0.5 flex items-center gap-2 tabular-nums">
+                <span aria-hidden="true" className={`size-2 rounded-sm ${s.colorClass}`} />
+                <span className="opacity-80">{s.name}</span>
+                <span className="ml-auto font-medium">{current.texts[i]}</span>
+              </p>
+            ))}
+          </div>
+        )}
+      </div>
+      <ol
+        aria-hidden="true"
+        className="text-muted grid pr-[4.5rem] text-xs"
+        style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))` }}
+      >
+        {columns.map((column, index) => (
+          <li key={column.key} className="text-center whitespace-nowrap">
+            {(columns.length - 1 - index) % step === 0 ? column.label : ""}
+          </li>
+        ))}
+      </ol>
+      <table className="sr-only">
+        <caption>{ariaLabel}</caption>
+        <thead>
+          <tr>
+            <th scope="col">Mês</th>
+            {series.map((s) => (
+              <th key={s.name} scope="col">
+                {s.name}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {columns.map((column) => (
+            <tr key={column.key}>
+              <th scope="row">{column.title}</th>
+              {column.texts.map((text, i) => (
+                <td key={series[i]?.name ?? i}>{text}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </figure>
+  );
+}
+
+function GridLine({ at, label, strong = false }: { at: number; label: string; strong?: boolean }) {
+  return (
+    <div className="absolute inset-x-0" style={{ top: `${at}%` }}>
+      <div
+        className={`mr-[4.5rem] border-t ${strong ? "border-muted/50" : "border-line border-dashed"}`}
+      />
+      <span className="text-muted absolute right-0 w-[4.25rem] -translate-y-1/2 text-right text-[11px] tabular-nums">
+        {label}
+      </span>
+    </div>
+  );
+}

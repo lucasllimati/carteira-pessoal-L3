@@ -1,0 +1,18 @@
+# apps/web/src/app/lancamentos: Lançamentos (`/lancamentos`)
+
+| Arquivo            | Para que serve                                                 |
+| ------------------ | -------------------------------------------------------------- |
+| `page.tsx`         | Rota e título; `instant = false` porque só aparece com sessão. |
+| `entries-view.tsx` | A tela de lançamentos, descrita abaixo.                        |
+
+## O que a tela mostra
+
+- **Aportes por mês:** últimos 12 meses, com compras (com custos) acima da linha e vendas (líquidas) abaixo, na mesma escala. A chave Reais/Dólares aparece quando há as duas moedas.
+- **Extrato:** agrupado por mês, com busca por ativo e filtros de tipo (compra ou venda) e de origem (à mão ou importado), 40 por vez com "Mostrar mais".
+
+## Lançamentos manuais
+
+- **"Novo lançamento"** abre o formulário numa janela. `/lancamentos?novo=1` já abre aberto (atalho do "+" no celular).
+- Só os manuais podem ser editados ou excluídos (exclusão em dois passos). Os importados mostram o arquivo e saem desfazendo a importação.
+- Erros da API (venda maior que a posição, exclusão de compra que uma venda usa) aparecem no formulário ou na linha.
+- Depois de cada mudança, o extrato, os aportes e a carteira são relidos.
