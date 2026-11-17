@@ -1,0 +1,452 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+
+import { ColumnChart } from "@/components/charts/column-chart";
+import { CurrencySwitch } from "@/components/currency-switch";
+import { IncomeForm, KIND_LABEL } from "@/components/income-form";
+import { LoadError } from "@/components/load-error";
+import { Modal } from "@/components/modal";
+import { usePortfolio } from "@/components/portfolio-provider";
+import { ShowMore } from "@/components/show-more";
+import { PRIMARY } from "@/components/trade-form";
+import { useResource } from "@/components/use-resource";
+import * as api from "@/lib/api";
+import type { IncomeEventItem, IncomeOverview } from "@/lib/api";
+import type { CurrencyCode } from "@/lib/format";
+import {
+  formatCompactMoney,
+  formatDate,
+  formatMoney,
+  formatMonth,
+  formatMonthLong,
+  formatPercent,
+  toChartNumber,
+} from "@/lib/format";
+
+type Range = 12 | 24 | 0;
+const RANGES: { value: Range; label: string }[] = [
+  { value: 12, label: "12 meses" },
+  { value: 24, label: "24 meses" },
+  { value: 0, label: "Tudo" },
+];
+const MONTH_NAMES = [
+  "Jan",
+  "Fev",
+  "Mar",
+  "Abr",
+  "Mai",
+  "Jun",
+  "Jul",
+  "Ago",
+  "Set",
+  "Out",
+  "Nov",
+  "Dez",
+];
+
+export function IncomeView() {
+  const { hidden } = usePortfolio();
+  const income = useResource(api.getIncome);
+  const [creating, setCreating] = useState(false);
+
+  // Atalho do "+" do celular (?novo=1): abre o formulário, inclusive quando a página
+  // já estava aberta (a URL muda sem remontar o componente).
+  const params = useSearchParams();
+  const router = useRouter();
+  useEffect(() => {
+    if (params.get("novo") === "1") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reage à URL
+      setCreating(true);
+      router.replace("/proventos", { scroll: false });
+    }
+  }, [params, router]);
+
+  async function saved() {
+    setCreating(false);
+    await income.reload();
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <h1 className="sr-only">Proventos</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-muted max-w-prose">
+          Dividendos, JCP e rendimentos que caíram na conta. Importe o Excel de Movimentação da B3
+          em{" "}
+          <Link
+            href="/importar"
+            className="text-brand font-medium underline-offset-4 hover:underline"
+          >
+            Importar
+          </Link>{" "}
+          ou registre à mão.
+        </p>
+        <button type="button" onClick={() => setCreating(true)} className={PRIMARY}>
+          Registrar provento
+        </button>
+      </div>
+
+      {income.state.kind === "loading" && (
+        <div className="grid gap-4 sm:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="bg-surface h-24 animate-pulse rounded-2xl" />
+          ))}
+        </div>
+      )}
+      {income.state.kind === "error" && (
+        <LoadError message={income.state.message} onRetry={income.reload} />
+      )}
+      {income.state.kind === "ready" &&
+        (income.state.data.events.length === 0 ? (
+          <EmptyIncome onCreate={() => setCreating(true)} />
+        ) : (
+          <IncomeDashboard data={income.state.data} hidden={hidden} onChanged={income.reload} />
+        ))}
+
+      <Modal open={creating} onClose={() => setCreating(false)} title="Registrar provento">
+        <IncomeForm onSaved={saved} />
+      </Modal>
+    </div>
+  );
+}
+
+function EmptyIncome({ onCreate }: { onCreate: () => void }) {
+  return (
+    <section className="bg-panel text-on-panel rounded-[28px] px-6 py-10 sm:px-10">
+      <h2 className="font-display max-w-xl text-3xl font-semibold text-balance">
+        Acompanhe a renda que a carteira paga
+      </h2>
+      <ol className="text-on-panel-muted mt-4 flex max-w-prose list-decimal flex-col gap-1.5 pl-5">
+        <li>Na Área do Investidor da B3, abra Extratos e depois Movimentação.</li>
+        <li>Baixe em Excel e envie em Importar: dividendos, JCP e rendimentos entram sozinhos.</li>
+        <li>Para o que não está na B3 (exterior, por exemplo), registre à mão.</li>
+      </ol>
+      <div className="mt-6 flex flex-wrap gap-3">
+        <Link
+          href="/importar"
+          className="bg-accent text-on-accent rounded-full px-5 py-2.5 text-sm font-semibold"
+        >
+          Importar extrato da B3
+        </Link>
+        <button
+          type="button"
+          onClick={onCreate}
+          className="border-panel-line text-on-panel hover:bg-panel-line/40 rounded-full border px-5 py-2.5 text-sm font-semibold"
+        >
+          Registrar à mão
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function IncomeDashboard({
+  data,
+  hidden,
+  onChanged,
+}: {
+  data: IncomeOverview;
+  hidden: boolean;
+  onChanged: () => Promise<void>;
+}) {
+  const currencies = useMemo(() => data.summary.map((s) => s.currency), [data.summary]);
+  const [chosen, setChosen] = useState<CurrencyCode>(currencies[0] ?? "BRL");
+  const [range, setRange] = useState<Range>(12);
+  const [limit, setLimit] = useState(15);
+  const currency = currencies.includes(chosen) ? chosen : (currencies[0] ?? "BRL");
+  const summary = data.summary.find((s) => s.currency === currency);
+  const months = data.months.filter((m) => m.currency === currency);
+  const shown = range === 0 ? months : months.slice(-range);
+  const tickers = data.tickers.filter((t) => t.currency === currency);
+  const events = data.events.filter((e) => e.currency === currency);
+  const money = (value: string) => formatMoney(value, currency, hidden);
+
+  return (
+    <>
+      <div className="flex justify-end">
+        <CurrencySwitch options={currencies} value={currency} onChange={setChosen} tone="surface" />
+      </div>
+      {summary && (
+        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Kpi label="Últimos 12 meses" value={money(summary.last_12_months)} highlight />
+          <Kpi label="Média por mês" value={money(summary.monthly_average)} />
+          <Kpi
+            label="Este mês"
+            value={money(summary.this_month)}
+            note={`Mês passado: ${money(summary.previous_month)}`}
+          />
+          <Kpi label="Total recebido" value={money(summary.total)} />
+        </dl>
+      )}
+
+      <section
+        aria-labelledby="por-mes"
+        className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="por-mes" className="font-display text-lg font-semibold">
+            Proventos por mês
+          </h2>
+          <div
+            role="group"
+            aria-label="Período"
+            className="bg-mist inline-flex rounded-full p-1 text-sm font-medium"
+          >
+            {RANGES.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                aria-pressed={range === option.value}
+                onClick={() => setRange(option.value)}
+                className={`rounded-full px-3 py-1.5 ${range === option.value ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink"}`}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <ColumnChart
+          ariaLabel={`Proventos recebidos por mês, em ${currency === "BRL" ? "reais" : "dólares"}`}
+          series={[{ name: "Recebido", colorClass: "bg-series-1" }]}
+          formatTick={(value) => formatCompactMoney(value, currency, hidden)}
+          columns={shown.map((m) => ({
+            key: m.month,
+            label: formatMonth(m.month),
+            title: formatMonthLong(m.month),
+            values: [toChartNumber(m.amount)],
+            texts: [money(m.amount)],
+          }))}
+        />
+      </section>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+        <section aria-labelledby="por-ativo" className="bg-surface rounded-2xl p-5 sm:p-6">
+          <h2 id="por-ativo" className="font-display mb-1 text-lg font-semibold">
+            Quem mais pagou
+          </h2>
+          <p className="text-muted mb-4 text-sm">
+            Últimos 12 meses. Yield on cost = proventos ÷ quanto você pagou pelo ativo.
+          </p>
+          <TickerRanking tickers={tickers} money={money} hidden={hidden} />
+        </section>
+        <section aria-labelledby="historico" className="bg-surface rounded-2xl p-5 sm:p-6">
+          <h2 id="historico" className="font-display mb-4 text-lg font-semibold">
+            Histórico por ano
+          </h2>
+          <YearTable months={months} money={money} />
+        </section>
+      </div>
+
+      <section aria-labelledby="extrato-proventos" className="flex flex-col gap-3">
+        <h2 id="extrato-proventos" className="font-display text-xl font-semibold">
+          Extrato de proventos
+        </h2>
+        <ul className="bg-surface divide-line divide-y overflow-hidden rounded-2xl">
+          {events.slice(0, limit).map((event) => (
+            <EventRow key={event.id} event={event} hidden={hidden} onChanged={onChanged} />
+          ))}
+        </ul>
+        {events.length > limit && (
+          <ShowMore remaining={events.length - limit} onClick={() => setLimit((n) => n + 30)} />
+        )}
+      </section>
+    </>
+  );
+}
+
+function Kpi({
+  label,
+  value,
+  note,
+  highlight = false,
+}: {
+  label: string;
+  value: string;
+  note?: string;
+  highlight?: boolean;
+}) {
+  return (
+    <div
+      className={`flex flex-col gap-1 rounded-2xl p-4 sm:p-5 ${highlight ? "bg-panel text-on-panel" : "bg-surface"}`}
+    >
+      <dt className={`text-sm ${highlight ? "text-on-panel-muted" : "text-muted"}`}>{label}</dt>
+      <dd className="font-display text-2xl font-semibold tabular-nums">{value}</dd>
+      {note && (
+        <dd className={`text-xs ${highlight ? "text-on-panel-muted" : "text-muted"}`}>{note}</dd>
+      )}
+    </div>
+  );
+}
+
+function TickerRanking({
+  tickers,
+  money,
+  hidden,
+}: {
+  tickers: IncomeOverview["tickers"];
+  money: (value: string) => string;
+  hidden: boolean;
+}) {
+  const active = tickers.filter((t) => toChartNumber(t.last_12_months) > 0).slice(0, 10);
+  if (active.length === 0)
+    return <p className="text-muted text-sm">Nenhum provento nos últimos 12 meses.</p>;
+  const max = Math.max(...active.map((t) => toChartNumber(t.last_12_months)));
+  return (
+    <ol className="flex flex-col gap-3.5">
+      {active.map((t) => (
+        <li
+          key={t.ticker}
+          className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5"
+        >
+          <span className="font-semibold">{t.ticker}</span>
+          <span className="text-right text-sm tabular-nums">{money(t.last_12_months)}</span>
+          <span aria-hidden="true" className="bg-mist h-2 overflow-hidden rounded-full">
+            <span
+              className="bg-chart block h-full rounded-full"
+              style={{ width: `${Math.max((toChartNumber(t.last_12_months) / max) * 100, 2)}%` }}
+            />
+          </span>
+          <span className="text-muted text-right text-xs tabular-nums">
+            {t.yield_on_cost === null
+              ? "sem posição"
+              : `${formatPercent(t.yield_on_cost, hidden).replace("+", "")} a.a.`}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function YearTable({
+  months,
+  money,
+}: {
+  months: IncomeOverview["months"];
+  money: (value: string) => string;
+}) {
+  const years = [...new Set(months.map((m) => m.month.slice(0, 4)))].sort().reverse();
+  const value = (year: string, month: number) =>
+    months.find((m) => m.month === `${year}-${String(month).padStart(2, "0")}`)?.amount ?? null;
+  return (
+    <div
+      tabIndex={0}
+      role="region"
+      aria-label="Histórico de proventos por ano (role para os lados)"
+      className="focus-visible:outline-brand -mx-1 overflow-x-auto rounded-lg px-1 focus-visible:outline-2"
+    >
+      <table className="w-full min-w-[44rem] text-sm">
+        <thead className="text-muted text-xs">
+          <tr>
+            <th scope="col" className="py-2 pr-2 text-left font-medium">
+              Ano
+            </th>
+            {MONTH_NAMES.map((name) => (
+              <th key={name} scope="col" className="px-1 py-2 text-right font-medium">
+                {name}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-line divide-y">
+          {years.map((year) => (
+            <tr key={year}>
+              <th scope="row" className="py-2.5 pr-2 text-left font-semibold">
+                {year}
+              </th>
+              {MONTH_NAMES.map((name, index) => {
+                const amount = value(year, index + 1);
+                return (
+                  <td key={name} className="text-muted px-1 py-2.5 text-right text-xs tabular-nums">
+                    {amount === null || toChartNumber(amount) === 0
+                      ? "–"
+                      : money(amount).replace(/^R\$\s?|^US\$\s?/, "")}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function EventRow({
+  event,
+  hidden,
+  onChanged,
+}: {
+  event: IncomeEventItem;
+  hidden: boolean;
+  onChanged: () => Promise<void>;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function remove() {
+    try {
+      await api.deleteIncome(event.id);
+      await onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Não foi possível excluir.");
+      setConfirming(false);
+    }
+  }
+
+  return (
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3.5">
+      <div className="min-w-0 flex-1">
+        <p className="font-semibold">
+          {event.ticker}
+          <span className="text-muted ml-2 text-sm font-normal">{KIND_LABEL[event.kind]}</span>
+        </p>
+        <p className="text-muted text-sm tabular-nums">
+          Pago em {formatDate(event.pay_date)}
+          {event.source === "import"
+            ? `, do arquivo ${event.import_file_name ?? ""}`
+            : ", registrado à mão"}
+        </p>
+      </div>
+      <span className="text-gain font-semibold tabular-nums">
+        +{formatMoney(event.amount, event.currency, hidden)}
+      </span>
+      {event.source === "manual" &&
+        (confirming ? (
+          <span className="flex items-center gap-2 text-sm">
+            <span className="text-muted">Excluir?</span>
+            <button
+              type="button"
+              onClick={() => void remove()}
+              className="text-loss font-semibold hover:underline"
+            >
+              Sim
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirming(false)}
+              className="text-muted hover:underline"
+            >
+              Não
+            </button>
+          </span>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setConfirming(true)}
+            aria-label={`Excluir provento de ${event.ticker} pago em ${formatDate(event.pay_date)}`}
+            className="text-muted hover:bg-mist rounded-full px-3 py-1 text-sm font-medium"
+          >
+            Excluir
+          </button>
+        ))}
+      {error && (
+        <p role="alert" className="text-loss basis-full text-sm">
+          {error}
+        </p>
+      )}
+    </li>
+  );
+}

@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
 
 import { AuthScreen } from "./auth-screen";
 import { BrandMark, Wordmark } from "./brand";
 import {
   AccountIcon,
   BudgetIcon,
+  EntriesIcon,
   EyeIcon,
   EyeOffIcon,
   ImportIcon,
@@ -15,9 +17,11 @@ import {
   LogoutIcon,
   MoreIcon,
   OverviewIcon,
+  PlusIcon,
   PositionsIcon,
   TaxIcon,
 } from "./icons";
+import { Modal } from "./modal";
 import { usePortfolio } from "./portfolio-provider";
 import { OfflineBanner, UnavailableScreen } from "./service-status";
 
@@ -30,19 +34,36 @@ type NavItem = {
 const NAV: NavItem[] = [
   { href: "/", label: "Visão geral", Icon: OverviewIcon },
   { href: "/carteira", label: "Posições", Icon: PositionsIcon },
+  { href: "/proventos", label: "Proventos", Icon: IncomeIcon },
+  { href: "/lancamentos", label: "Lançamentos", Icon: EntriesIcon },
   { href: "/importar", label: "Importar", Icon: ImportIcon },
 ];
 
 // Seções planejadas: ficam num grupo à parte, sem competir com as que já funcionam.
 const SOON: NavItem[] = [
-  { href: "/proventos", label: "Proventos", Icon: IncomeIcon },
   { href: "/imposto", label: "Imposto de renda", Icon: TaxIcon },
   { href: "/financas", label: "Finanças", Icon: BudgetIcon },
 ];
 
 const MORE: NavItem = { href: "/mais", label: "Mais", Icon: MoreIcon };
 const ACCOUNT: NavItem = { href: "/conta", label: "Conta e privacidade", Icon: AccountIcon };
-const MOBILE_NAV: NavItem[] = [...NAV, MORE];
+// Celular: Início, Posições, + (adicionar), Proventos e Mais.
+const MOBILE_LEFT: NavItem[] = [NAV[0], NAV[1]];
+const MOBILE_RIGHT: NavItem[] = [NAV[2], MORE];
+
+const ADD_ACTIONS = [
+  {
+    href: "/lancamentos?novo=1",
+    label: "Nova compra ou venda",
+    hint: "Lançar à mão, como na Nomad",
+  },
+  {
+    href: "/proventos?novo=1",
+    label: "Novo provento",
+    hint: "Dividendo, JCP ou rendimento recebido",
+  },
+  { href: "/importar", label: "Importar arquivo", hint: "Excel da B3 ou modelo CSV" },
+];
 
 function isActive(pathname: string, href: string): boolean {
   return href === "/" ? pathname === "/" : pathname.startsWith(href);
@@ -110,7 +131,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         Pular para o conteúdo
       </a>
 
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col px-4 py-6 lg:flex">
+      <aside
+        aria-label="Menu lateral"
+        className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col px-4 py-6 lg:flex"
+      >
         <Link href="/" className="mb-8 px-2" aria-label="Carteira: visão geral">
           <Wordmark />
         </Link>
@@ -197,31 +221,68 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <nav
         aria-label="Principal"
-        className="border-line bg-surface/95 fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+        className="border-line bg-surface/95 fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
       >
-        {MOBILE_NAV.map((item) => {
-          const active = isActive(pathname, item.href);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-current={active ? "page" : undefined}
-              className={`relative flex flex-col items-center gap-1 pt-3 pb-2.5 text-[11px] font-medium ${
-                active ? "text-ink" : "text-muted"
-              }`}
-            >
-              {active && (
-                <span
-                  aria-hidden="true"
-                  className="bg-accent absolute top-0 h-[3px] w-8 rounded-b-full"
-                />
-              )}
-              <item.Icon className="size-5" />
-              {item.label}
-            </Link>
-          );
-        })}
+        {MOBILE_LEFT.map((item) => (
+          <MobileLink key={item.href} item={item} pathname={pathname} />
+        ))}
+        <AddButton />
+        {MOBILE_RIGHT.map((item) => (
+          <MobileLink key={item.href} item={item} pathname={pathname} />
+        ))}
       </nav>
+    </div>
+  );
+}
+
+function MobileLink({ item, pathname }: { item: NavItem; pathname: string }) {
+  const active = isActive(pathname, item.href);
+  return (
+    <Link
+      href={item.href}
+      aria-current={active ? "page" : undefined}
+      className={`relative flex flex-col items-center gap-1 pt-3 pb-2.5 text-[11px] font-medium ${
+        active ? "text-ink" : "text-muted"
+      }`}
+    >
+      {active && (
+        <span aria-hidden="true" className="bg-accent absolute top-0 h-[3px] w-8 rounded-b-full" />
+      )}
+      <item.Icon className="size-5" />
+      {item.label}
+    </Link>
+  );
+}
+
+/** Botão central do celular: atalhos para adicionar (lançamento, provento, arquivo). */
+function AddButton() {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="flex items-center justify-center">
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label="Adicionar"
+        className="bg-accent text-on-accent focus-visible:outline-brand ring-bg -mt-5 grid size-13 place-items-center rounded-full shadow-lg ring-4 focus-visible:outline-2 focus-visible:outline-offset-2"
+      >
+        <PlusIcon className="size-6" />
+      </button>
+      <Modal open={open} onClose={() => setOpen(false)} title="Adicionar">
+        <ul className="divide-line -mx-1 flex flex-col divide-y">
+          {ADD_ACTIONS.map((action) => (
+            <li key={action.href}>
+              <Link
+                href={action.href}
+                onClick={() => setOpen(false)}
+                className="hover:bg-mist flex flex-col rounded-xl px-1 py-3.5"
+              >
+                <span className="font-semibold">{action.label}</span>
+                <span className="text-muted text-sm">{action.hint}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </Modal>
     </div>
   );
 }

@@ -6,11 +6,13 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
+from carteira.domain.income import IncomeEvent
 from carteira.domain.ledger import Trade, TradeSide
 
 # Limites contra números absurdos (evitam overflow e valores sem sentido financeiro).
 MAX_SIGNIFICANT_DIGITS = 20
 MAX_ABS_EXPONENT = 15
+MAX_NUMBER_CHARS = 48
 _TICKER = re.compile(r"[A-Z0-9][A-Z0-9.\-]{0,11}")
 
 
@@ -26,6 +28,7 @@ class ParseError:
 class ParseResult:
     trades: list[Trade] = field(default_factory=list)
     errors: list[ParseError] = field(default_factory=list)
+    income: list[IncomeEvent] = field(default_factory=list)
 
 
 class RowError(ValueError):
@@ -69,6 +72,8 @@ def parse_decimal(raw: object, *, decimal_comma: bool) -> Decimal:
         return Decimal(raw)
     if isinstance(raw, float):
         return Decimal(repr(raw))  # menor representação decimal do float (10.53 → 10.53)
+    if len(str(raw)) > MAX_NUMBER_CHARS:  # antes de qualquer trabalho proporcional ao tamanho
+        raise RowError("Número fora do intervalo aceito.")
     text = str(raw).replace("R$", "").replace("US$", "").replace("\xa0", "").replace(" ", "")
     if decimal_comma:
         text = text.replace(".", "").replace(",", ".")

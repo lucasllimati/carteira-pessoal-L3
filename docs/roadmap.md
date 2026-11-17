@@ -6,14 +6,17 @@ Estrutura, qualidade, segurança de pipeline, configuração do Claude Code (ADR
 ## Fase 1: MVP de investimentos + finanças básicas
 - ✅ Núcleo do domínio: `Money`, lançamentos (`Trade`, `Split`), posição e preço médio com resultado realizado (puro, sem persistência).
 - Auth (Argon2id + TOTP), usuários isolados, criptografia de PII.
-- Cadastro de ativos (classe de ativo) e persistência do ledger (PostgreSQL + Alembic).
+- ✅ Classe de ativo (sugerida pelo código, editável) e persistência do ledger (PostgreSQL + Alembic).
+- ✅ Lançamentos manuais (criar, editar, excluir) com extrato e aportes por mês; evolução do valor aplicado.
 - ✅ Prévia da carteira sem login e sem banco: upload do modelo CSV ou do Excel de Negociação da B3 → tela `/carteira` com posições, preço médio, vendas e resumo por moeda (só no ambiente local).
 - ✅ Cotação atual (Yahoo Finance, opt-in): valor de mercado, resultado não realizado (R$ e %) e variação do dia por ativo e por moeda.
 - ✅ Interface do app: menu lateral/barra inferior, Visão geral (patrimônio, alocação, variações), Posições, Importar e páginas "em breve" de Proventos, IR e Finanças.
 - ✅ Carteira salva (API): PostgreSQL + Alembic, login com Argon2id e sessão por cookie, importação idempotente com desfazer, isolamento entre usuários. Web com tela de entrar/criar conta, carteira lida do banco e histórico de importações com desfazer.
 - Importação persistida e idempotente: Excel B3, template próprio (BR/exterior), OFX.
-- Posições e preço médio por classe; cotações (brapi, Yahoo, Tesouro), PTAX, CDI/IPCA.
-- Proventos automáticos (recebidos e a receber).
+- ✅ Posições por classe com metas e plano de aporte (rebalancear só comprando).
+- Cotações (brapi, Tesouro), PTAX, CDI/IPCA.
+- ✅ Proventos recebidos: manual e Excel de Movimentação da B3, com indicadores, meses, ranking e yield on cost. Pendente: proventos a receber (agenda) e importação automática.
+- ✅ Auditoria de mudanças (`audit_events`) visível em Conta.
 - Patrimônio e rentabilidade vs CDI/IBOV.
 - Central financeira: contas, categorias, categorização por regras, transferências, patrimônio líquido consolidado.
 
@@ -27,10 +30,30 @@ Estrutura, qualidade, segurança de pipeline, configuração do Claude Code (ADR
 ## Fase 3: Família e planejamento
 - Grupo familiar (visão consolidada, só leitura).
 - Pluggy/Open Finance (opt-in).
-- Metas (reserva, objetivos) e rebalanceamento (% ideal, "comprar?").
+- Metas (reserva, objetivos). ✅ Rebalanceamento por classe (% ideal e plano de aporte).
 - Despesas dedutíveis no IRPF; anexos de comprovantes; simulador de independência financeira.
 - LGPD: exportar/apagar dados. Acesso remoto via Cloudflare Tunnel + Access.
 
 ## Fase 4: Inteligência
 - Insights (variação de gastos, assinaturas esquecidas, concentração da carteira).
 - Notificações push no PWA (data-com, pagamento, DARF, vencimentos).
+
+
+## Próximos passos priorizados (depois da fase A)
+
+Ordem sugerida pelo valor para centralizar tudo e pelo que já existe no modelo de dados.
+
+| #  | Ideia                                                                                                       | Por quê                                                                                                         | Depende de                                                         |
+|----|-------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------|
+| 1  | **Eventos corporativos do Excel de Movimentação** (desdobramento, grupamento, bonificação)                  | O extrato da B3 já traz essas linhas; hoje elas são ignoradas e o preço médio fica errado depois de um desdobro | `Split` já existe no domínio; falta persistir e ler do extrato     |
+| 2  | **IR mensal: termômetro dos R$ 20 mil e DARF**                                                              | Vendas por mês e categoria, isenção, prejuízo a compensar, código e vencimento do DARF                          | Skill `tax-rules`, `tax-validator` e casos em `docs/fiscal/casos/` |
+| 3  | **IRPF: Bens e Direitos prontos para copiar**                                                               | Posição em 31/12 a custo por grupo e código da Receita, rendimentos isentos e JCP                               | Item 2 e documentação fiscal                                       |
+| 4  | **Rentabilidade real** (patrimônio a mercado mês a mês, contra CDI e IBOV)                                  | O gráfico mais pedido nos apps de referência; tabela ano × mês                                                  | Cotações históricas (opt-in) e série do CDI (BCB SGS), em ADR nova |
+| 5  | **Renda fixa e Tesouro** (CDB, LCI/LCA, Tesouro com indexador e vencimento)                                 | Hoje só entram ativos negociados por quantidade                                                                 | Modelo novo: aplicação, indexador, marcação na curva               |
+| 6  | **Patrimônio total em reais** (dólar convertido pela PTAX do dia)                                           | Uma visão única com o exterior junto                                                                            | Série PTAX datada (BCB)                                            |
+| 7  | **Metas de patrimônio e renda passiva**                                                                     | "Quando chego a R$ X" e "quanto falta para R$ Y por mês de proventos"                                           | Histórico (fase A) e proventos (fase A)                            |
+| 8  | **Agenda de proventos a receber**                                                                           | Data com e pagamento futuros; projeção dos próximos 12 meses                                                    | Fonte pública de eventos, opt-in                                   |
+| 9  | **Notas de corretagem (PDF SINACOR)**                                                                       | Custos exatos por operação e IRRF                                                                               | Conector novo                                                      |
+| 10 | **Central financeira (Mobills)**: OFX, categorias com regras, orçamento, cartões                            | Gastos e investimentos no mesmo lugar; patrimônio líquido completo                                              | Modelo de contas e lançamentos financeiros                         |
+| 11 | **Análise da carteira**: concentração, setores, melhores e piores do período, alertas de desequilíbrio      | Insights que hoje exigem planilha                                                                               | Classes (fase A) e cotações                                        |
+| 12 | **Família e celular**: convite com visão consolidada só leitura; PWA instalável com avisos (data com, DARF) | Pedido original do projeto                                                                                      | Auditoria (fase A) e Cloudflare Tunnel                             |

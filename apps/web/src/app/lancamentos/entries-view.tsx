@@ -1,0 +1,382 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+
+import { ColumnChart } from "@/components/charts/column-chart";
+import { CurrencySwitch } from "@/components/currency-switch";
+import { LoadError } from "@/components/load-error";
+import { Modal } from "@/components/modal";
+import { usePortfolio } from "@/components/portfolio-provider";
+import { ShowMore } from "@/components/show-more";
+import { TradeForm, PRIMARY } from "@/components/trade-form";
+import { useResource } from "@/components/use-resource";
+import * as api from "@/lib/api";
+import type { MonthFlow, TradeItem } from "@/lib/api";
+import type { CurrencyCode } from "@/lib/format";
+import {
+  formatCompactMoney,
+  formatDate,
+  formatMoney,
+  formatMonth,
+  formatMonthLong,
+  formatQuantity,
+  toChartNumber,
+} from "@/lib/format";
+
+type Side = "all" | "buy" | "sell";
+const PAGE_SIZE = 40;
+type Origin = "all" | "manual" | "import";
+
+const SELECT =
+  "border-line bg-surface focus-visible:outline-brand rounded-full border px-3 py-2 text-sm focus-visible:outline-2";
+
+export function EntriesView() {
+  const { hidden, refresh } = usePortfolio();
+  const trades = useResource(api.listTrades);
+  const history = useResource(api.getHistory);
+  const [editing, setEditing] = useState<TradeItem | null>(null);
+  const [creating, setCreating] = useState(false);
+
+  // Atalho do botão "+" do celular: /lancamentos?novo=1 já abre o formulário.
+  // Atalho do "+" do celular (?novo=1): abre o formulário, inclusive quando a página
+  // já estava aberta (a URL muda sem remontar o componente).
+  const params = useSearchParams();
+  const router = useRouter();
+  useEffect(() => {
+    if (params.get("novo") === "1") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reage à URL
+      setCreating(true);
+      router.replace("/lancamentos", { scroll: false });
+    }
+  }, [params, router]);
+
+  async function saved() {
+    setCreating(false);
+    setEditing(null);
+    await Promise.all([trades.reload(), history.reload(), refresh()]);
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <h1 className="sr-only">Lançamentos</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-muted max-w-prose">
+          Todas as compras e vendas, de arquivos e lançadas à mão. Use para registrar o que não vem
+          da B3, como a Nomad, e para corrigir algo.
+        </p>
+        <button type="button" onClick={() => setCreating(true)} className={PRIMARY}>
+          Novo lançamento
+        </button>
+      </div>
+
+      {history.state.kind === "loading" && (
+        <div className="bg-surface h-72 animate-pulse rounded-2xl" />
+      )}
+      {history.state.kind === "error" && (
+        <LoadError message={history.state.message} onRetry={history.reload} />
+      )}
+      {history.state.kind === "ready" && history.state.data.length > 0 && (
+        <FlowsCard flows={history.state.data} hidden={hidden} />
+      )}
+
+      {trades.state.kind === "loading" && (
+        <div className="bg-surface h-64 animate-pulse rounded-2xl" />
+      )}
+      {trades.state.kind === "error" && (
+        <LoadError message={trades.state.message} onRetry={trades.reload} />
+      )}
+      {trades.state.kind === "ready" && (
+        <Statement
+          trades={trades.state.data}
+          hidden={hidden}
+          onEdit={setEditing}
+          onChanged={saved}
+          onCreate={() => setCreating(true)}
+        />
+      )}
+
+      <Modal
+        open={creating || editing !== null}
+        onClose={() => {
+          setCreating(false);
+          setEditing(null);
+        }}
+        title={editing ? `Editar ${editing.ticker}` : "Novo lançamento"}
+      >
+        <TradeForm key={editing?.id ?? "novo"} trade={editing} onSaved={saved} />
+      </Modal>
+    </div>
+  );
+}
+
+function FlowsCard({ flows, hidden }: { flows: MonthFlow[]; hidden: boolean }) {
+  const currencies = useMemo(
+    () => [...new Set(flows.map((f) => f.currency))] as CurrencyCode[],
+    [flows],
+  );
+  const [chosen, setChosen] = useState<CurrencyCode>(currencies[0] ?? "BRL");
+  const currency = currencies.includes(chosen) ? chosen : (currencies[0] ?? "BRL");
+  const months = flows.filter((f) => f.currency === currency).slice(-12);
+
+  return (
+    <section
+      aria-labelledby="aportes"
+      className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 id="aportes" className="font-display text-lg font-semibold">
+            Aportes por mês
+          </h2>
+          <p className="text-muted text-sm">Compras (com custos) acima da linha; vendas abaixo.</p>
+        </div>
+        <CurrencySwitch options={currencies} value={currency} onChange={setChosen} tone="surface" />
+      </div>
+      <ColumnChart
+        ariaLabel={`Compras e vendas por mês, em ${currency === "BRL" ? "reais" : "dólares"}`}
+        diverging
+        series={[
+          { name: "Compras", colorClass: "bg-series-1" },
+          { name: "Vendas", colorClass: "bg-series-2" },
+        ]}
+        formatTick={(value) => formatCompactMoney(value, currency, hidden)}
+        columns={months.map((m) => ({
+          key: m.month,
+          label: formatMonth(m.month),
+          title: formatMonthLong(m.month),
+          values: [toChartNumber(m.bought), toChartNumber(m.sold)],
+          texts: [formatMoney(m.bought, currency, hidden), formatMoney(m.sold, currency, hidden)],
+        }))}
+      />
+    </section>
+  );
+}
+
+function Statement({
+  trades,
+  hidden,
+  onEdit,
+  onChanged,
+  onCreate,
+}: {
+  trades: TradeItem[];
+  hidden: boolean;
+  onEdit: (trade: TradeItem) => void;
+  onChanged: () => Promise<void>;
+  onCreate: () => void;
+}) {
+  const [query, setQuery] = useState("");
+  const [side, setSide] = useState<Side>("all");
+  const [origin, setOrigin] = useState<Origin>("all");
+  const [limit, setLimit] = useState(PAGE_SIZE);
+
+  if (trades.length === 0) {
+    return (
+      <section className="bg-surface rounded-2xl px-6 py-10 text-center">
+        <h2 className="font-display text-xl font-semibold">Nenhum lançamento ainda</h2>
+        <p className="text-muted mx-auto mt-2 max-w-prose">
+          Importe o Excel de Negociação da B3 ou lance a primeira compra à mão.
+        </p>
+        <div className="mt-5 flex flex-wrap justify-center gap-3">
+          <button type="button" onClick={onCreate} className={PRIMARY}>
+            Novo lançamento
+          </button>
+          <Link
+            href="/importar"
+            className="border-line hover:bg-mist rounded-full border px-5 py-2.5 text-sm font-semibold"
+          >
+            Importar arquivo
+          </Link>
+        </div>
+      </section>
+    );
+  }
+
+  const term = query.trim().toUpperCase();
+  const visible = trades.filter(
+    (t) =>
+      (!term || t.ticker.includes(term)) &&
+      (side === "all" || t.side === side) &&
+      (origin === "all" || t.source === origin),
+  );
+  const byMonth = new Map<string, TradeItem[]>();
+  for (const trade of visible.slice(0, limit)) {
+    const month = trade.trade_date.slice(0, 7);
+    byMonth.set(month, [...(byMonth.get(month) ?? []), trade]);
+  }
+
+  return (
+    <section aria-labelledby="extrato" className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <h2 id="extrato" className="font-display text-xl font-semibold">
+          Extrato
+          <span className="text-muted ml-2 font-sans text-sm font-normal">
+            {visible.length} de {trades.length}
+          </span>
+        </h2>
+        <div className="flex flex-wrap gap-2">
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Buscar ativo"
+            aria-label="Buscar ativo"
+            className={`${SELECT} w-36`}
+          />
+          <select
+            aria-label="Tipo"
+            value={side}
+            onChange={(e) => setSide(e.target.value as Side)}
+            className={SELECT}
+          >
+            <option value="all">Compras e vendas</option>
+            <option value="buy">Só compras</option>
+            <option value="sell">Só vendas</option>
+          </select>
+          <select
+            aria-label="Origem"
+            value={origin}
+            onChange={(e) => setOrigin(e.target.value as Origin)}
+            className={SELECT}
+          >
+            <option value="all">Todas as origens</option>
+            <option value="manual">Lançados à mão</option>
+            <option value="import">Importados</option>
+          </select>
+        </div>
+      </div>
+      {visible.length === 0 && <p className="text-muted text-sm">Nada com esses filtros.</p>}
+      {[...byMonth.entries()].map(([month, items]) => (
+        <div key={month} className="flex flex-col gap-2">
+          <h3 className="text-muted px-1 text-sm font-medium first-letter:uppercase">
+            {formatMonthLong(month)}
+          </h3>
+          <ul className="bg-surface divide-line divide-y overflow-hidden rounded-2xl">
+            {items.map((trade) => (
+              <TradeRow
+                key={trade.id}
+                trade={trade}
+                hidden={hidden}
+                onEdit={onEdit}
+                onChanged={onChanged}
+              />
+            ))}
+          </ul>
+        </div>
+      ))}
+      {visible.length > limit && (
+        <ShowMore
+          remaining={visible.length - limit}
+          onClick={() => setLimit((n) => n + PAGE_SIZE)}
+        />
+      )}
+    </section>
+  );
+}
+
+function TradeRow({
+  trade,
+  hidden,
+  onEdit,
+  onChanged,
+}: {
+  trade: TradeItem;
+  hidden: boolean;
+  onEdit: (trade: TradeItem) => void;
+  onChanged: () => Promise<void>;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const buy = trade.side === "buy";
+
+  async function remove() {
+    setError(null);
+    try {
+      await api.deleteTrade(trade.id);
+      await onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Não foi possível excluir.");
+      setConfirming(false);
+    }
+  }
+
+  return (
+    <li className="flex flex-col gap-2 px-4 py-3.5 sm:flex-row sm:items-center sm:gap-4">
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        <span
+          className={`w-16 shrink-0 rounded-full px-2 py-0.5 text-center text-xs font-semibold ${
+            buy ? "bg-series-1/15 text-brand" : "bg-series-2/15 text-accent-ink"
+          }`}
+        >
+          {buy ? "Compra" : "Venda"}
+        </span>
+        <div className="min-w-0">
+          <p className="font-semibold">
+            {trade.ticker}
+            <span className="text-muted ml-2 text-sm font-normal tabular-nums">
+              {formatDate(trade.trade_date)}
+            </span>
+          </p>
+          <p className="text-muted truncate text-sm tabular-nums">
+            {formatQuantity(trade.quantity, hidden)} ×{" "}
+            {formatMoney(trade.unit_price, trade.currency, hidden)}
+            {trade.source === "import"
+              ? `, de ${trade.import_file_name ?? "arquivo importado"}`
+              : ", lançado à mão"}
+          </p>
+        </div>
+      </div>
+      <div className="flex items-center justify-between gap-3 sm:justify-end">
+        <span className="font-semibold tabular-nums">
+          {formatMoney(trade.total, trade.currency, hidden)}
+        </span>
+        {trade.source === "manual" &&
+          (confirming ? (
+            <span className="flex items-center gap-2 text-sm">
+              <span className="text-muted">Excluir?</span>
+              <button
+                type="button"
+                onClick={() => void remove()}
+                className="text-loss font-semibold hover:underline"
+              >
+                Sim
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirming(false)}
+                className="text-muted hover:underline"
+              >
+                Não
+              </button>
+            </span>
+          ) : (
+            <span className="flex items-center gap-1 text-sm">
+              <button
+                type="button"
+                onClick={() => onEdit(trade)}
+                aria-label={`Editar ${trade.ticker} de ${formatDate(trade.trade_date)}`}
+                className="text-brand hover:bg-mist rounded-full px-3 py-1 font-medium"
+              >
+                Editar
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirming(true)}
+                aria-label={`Excluir ${trade.ticker} de ${formatDate(trade.trade_date)}`}
+                className="text-muted hover:bg-mist rounded-full px-3 py-1 font-medium"
+              >
+                Excluir
+              </button>
+            </span>
+          ))}
+      </div>
+      {error && (
+        <p role="alert" className="text-loss text-sm sm:basis-full">
+          {error}
+        </p>
+      )}
+    </li>
+  );
+}

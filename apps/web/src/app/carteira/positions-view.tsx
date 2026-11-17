@@ -1,12 +1,18 @@
 "use client";
 
+import { useState } from "react";
+
+import { ClassAllocation } from "@/components/class-allocation";
 import { EmptyPortfolio, SignedMoney, SignedPercent } from "@/components/finance";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { PortfolioUnavailable } from "@/components/service-status";
-import type { Position, Sale } from "@/lib/api";
+import * as api from "@/lib/api";
+import type { AssetClass, ClassSlice, Position, Sale } from "@/lib/api";
+import { CLASS_LABEL, CLASSES_BY_CURRENCY } from "@/lib/classes";
+import type { CurrencyCode } from "@/lib/format";
 import { formatDate, formatMoney, formatPercent, formatQuantity } from "@/lib/format";
 
-const SECTION_TITLE = { BRL: "No Brasil", USD: "No exterior" } as const;
+const SECTION_TITLE: Record<CurrencyCode, string> = { BRL: "No Brasil", USD: "No exterior" };
 
 export function PositionsView() {
   const { data, hidden, offline } = usePortfolio();
@@ -18,11 +24,13 @@ export function PositionsView() {
   return (
     <div className="flex flex-col gap-10">
       <h1 className="sr-only">Posições</h1>
+      <ClassAllocation slices={data.classes} hidden={hidden} />
       {data.summary.map(({ currency }) => (
-        <PositionsSection
+        <CurrencySection
           key={currency}
-          title={SECTION_TITLE[currency]}
+          currency={currency}
           positions={data.positions.filter((p) => p.currency === currency)}
+          slices={data.classes.filter((c) => c.currency === currency)}
           showMarket={data.quotes_requested}
           hidden={hidden}
         />
@@ -30,7 +38,8 @@ export function PositionsView() {
       <SalesSection sales={data.realized} hidden={hidden} />
       <p className="text-muted max-w-prose text-xs">
         Preço médio inclui os custos informados. Resultado não realizado considera só a cotação, sem
-        proventos. Valores de apoio: confira com um contador antes de declarar.
+        proventos. A classe de cada ativo é sugerida pelo código; troque se não estiver certa.
+        Valores de apoio: confira com um contador antes de declarar.
       </p>
     </div>
   );
@@ -40,36 +49,83 @@ const th = "px-4 py-3 font-medium whitespace-nowrap";
 const td = "px-4 py-3.5 text-right tabular-nums whitespace-nowrap";
 const weight = (p: Position) => formatPercent(p.weight_pct).replace("+", "");
 
-function SectionTitle({ id, title, count }: { id: string; title: string; count: number }) {
-  return (
-    <h2 id={id} className="font-display mb-3 flex items-baseline gap-2 text-xl font-semibold">
-      {title}
-      <span className="text-muted font-sans text-sm font-normal">
-        {count} {count === 1 ? "ativo" : "ativos"}
-      </span>
-    </h2>
-  );
-}
-
-function PositionsSection({
-  title,
+function CurrencySection({
+  currency,
   positions,
+  slices,
   showMarket,
   hidden,
 }: {
-  title: string;
+  currency: CurrencyCode;
   positions: Position[];
+  slices: ClassSlice[];
   showMarket: boolean;
   hidden: boolean;
 }) {
   if (positions.length === 0) return null;
-  const id = `posicoes-${title}`;
+  const id = `posicoes-${currency}`;
   return (
-    <section aria-labelledby={id}>
-      <SectionTitle id={id} title={title} count={positions.length} />
+    <section aria-labelledby={id} className="flex flex-col gap-6">
+      <h2 id={id} className="font-display flex items-baseline gap-2 text-2xl font-semibold">
+        {SECTION_TITLE[currency]}
+        <span className="text-muted font-sans text-sm font-normal">
+          {positions.length} {positions.length === 1 ? "ativo" : "ativos"}
+        </span>
+      </h2>
+      {CLASSES_BY_CURRENCY[currency].map((assetClass) => {
+        const items = positions.filter((p) => p.asset_class === assetClass);
+        if (items.length === 0) return null;
+        const slice = slices.find((s) => s.asset_class === assetClass);
+        return (
+          <ClassGroup
+            key={assetClass}
+            assetClass={assetClass}
+            slice={slice}
+            positions={items}
+            showMarket={showMarket}
+            hidden={hidden}
+          />
+        );
+      })}
+    </section>
+  );
+}
+
+function ClassGroup({
+  assetClass,
+  slice,
+  positions,
+  showMarket,
+  hidden,
+}: {
+  assetClass: AssetClass;
+  slice: ClassSlice | undefined;
+  positions: Position[];
+  showMarket: boolean;
+  hidden: boolean;
+}) {
+  const id = `classe-${positions[0]?.currency}-${assetClass}`;
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-1">
+        <h3 id={id} className="text-lg font-semibold">
+          {CLASS_LABEL[assetClass]}
+          <span className="text-muted ml-2 text-sm font-normal">
+            {positions.length} {positions.length === 1 ? "ativo" : "ativos"}
+          </span>
+        </h3>
+        {slice && (
+          <p className="text-muted text-sm tabular-nums">
+            {formatMoney(slice.current_value, slice.currency, hidden)},{" "}
+            {formatPercent(slice.weight_pct).replace("+", "")}
+            {slice.target_pct !== null &&
+              ` (meta ${formatPercent(slice.target_pct).replace("+", "")})`}
+          </p>
+        )}
+      </div>
 
       {/* Celular: um cartão por ativo, sem rolagem lateral. */}
-      <ul className="flex flex-col gap-2 md:hidden">
+      <ul aria-labelledby={id} className="flex flex-col gap-2 md:hidden">
         {positions.map((p) => (
           <li key={p.ticker} className="bg-surface rounded-2xl p-4">
             <div className="flex items-baseline justify-between gap-3">
@@ -95,12 +151,13 @@ function PositionsSection({
               )}
               <span className="text-muted tabular-nums">{weight(p)} da carteira</span>
             </div>
+            <ClassSelect position={p} className="mt-3 w-full" />
           </li>
         ))}
       </ul>
 
       <div className="bg-surface hidden overflow-x-auto rounded-2xl md:block">
-        <table className="w-full text-sm">
+        <table aria-labelledby={id} className="w-full text-sm">
           <thead className="border-line text-muted border-b text-left">
             <tr>
               <th scope="col" className={th}>
@@ -118,13 +175,8 @@ function PositionsSection({
                 </th>
               )}
               <th scope="col" className={`${th} text-right`}>
-                Custo
+                {showMarket ? "Valor atual" : "Custo"}
               </th>
-              {showMarket && (
-                <th scope="col" className={`${th} text-right`}>
-                  Valor atual
-                </th>
-              )}
               {showMarket && (
                 <th scope="col" className={`${th} text-right`}>
                   Resultado
@@ -132,6 +184,9 @@ function PositionsSection({
               )}
               <th scope="col" className={`${th} text-right`}>
                 % da carteira
+              </th>
+              <th scope="col" className={th}>
+                Classe
               </th>
             </tr>
           </thead>
@@ -149,7 +204,7 @@ function PositionsSection({
                       <span className="text-muted">indisponível</span>
                     ) : (
                       <>
-                        {formatMoney(p.market_price, p.currency)}
+                        {formatMoney(p.market_price, p.currency, hidden)}
                         {p.day_change_pct !== null && (
                           <span className="block text-xs">
                             <SignedPercent value={p.day_change_pct} suffix="hoje" />
@@ -159,14 +214,9 @@ function PositionsSection({
                     )}
                   </td>
                 )}
-                <td className={td}>{formatMoney(p.total_cost, p.currency, hidden)}</td>
-                {showMarket && (
-                  <td className={td}>
-                    {p.market_value === null
-                      ? "—"
-                      : formatMoney(p.market_value, p.currency, hidden)}
-                  </td>
-                )}
+                <td className={td}>
+                  {formatMoney(p.market_value ?? p.total_cost, p.currency, hidden)}
+                </td>
                 {showMarket && (
                   <td className={td}>
                     {p.unrealized_profit === null ? (
@@ -188,19 +238,68 @@ function PositionsSection({
                   </td>
                 )}
                 <td className={`${td} text-muted`}>{weight(p)}</td>
+                <td className="px-4 py-2.5">
+                  <ClassSelect position={p} />
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-    </section>
+    </div>
+  );
+}
+
+/** Troca a classe do ativo na hora (a API confere se combina com a moeda). */
+function ClassSelect({ position, className = "" }: { position: Position; className?: string }) {
+  const { refresh } = usePortfolio();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function change(value: AssetClass) {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.setAssetClass(position.ticker, value);
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Não foi possível trocar a classe.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <span className={`flex flex-col gap-1 ${className}`}>
+      <select
+        aria-label={`Classe de ${position.ticker}`}
+        value={position.asset_class}
+        disabled={busy}
+        onChange={(event) => void change(event.target.value as AssetClass)}
+        className="border-line bg-bg focus-visible:outline-brand rounded-full border px-3 py-1.5 text-sm focus-visible:outline-2 disabled:opacity-60"
+      >
+        {CLASSES_BY_CURRENCY[position.currency].map((assetClass) => (
+          <option key={assetClass} value={assetClass}>
+            {CLASS_LABEL[assetClass]}
+          </option>
+        ))}
+      </select>
+      {error && (
+        <span role="alert" className="text-loss text-xs">
+          {error}
+        </span>
+      )}
+    </span>
   );
 }
 
 function SalesSection({ sales, hidden }: { sales: Sale[]; hidden: boolean }) {
   return (
     <section aria-labelledby="vendas">
-      <h2 id="vendas" className="font-display mb-3 flex items-baseline gap-2 text-xl font-semibold">
+      <h2
+        id="vendas"
+        className="font-display mb-3 flex items-baseline gap-2 text-2xl font-semibold"
+      >
         Vendas
         <span className="text-muted font-sans text-sm font-normal">
           {sales.length} {sales.length === 1 ? "venda" : "vendas"}

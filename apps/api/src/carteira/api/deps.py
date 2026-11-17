@@ -2,8 +2,10 @@
 
 import uuid
 from collections.abc import Iterator
+from datetime import UTC, date, datetime, timedelta, timezone
 from functools import lru_cache
 from typing import Annotated
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import Cookie, Depends, Header, HTTPException, Request, status
 from sqlalchemy.orm import Session, sessionmaker
@@ -15,6 +17,10 @@ from carteira.adapters.persistence.db import (
     transaction,
 )
 from carteira.adapters.persistence.repositories import (
+    AllocationRepository,
+    AssetRepository,
+    AuditRepository,
+    IncomeRepository,
     LedgerRepository,
     SessionRepository,
     UserRepository,
@@ -94,3 +100,36 @@ def sessions(db: DbSession) -> SessionRepository:
 
 def ledger(db: DbSession) -> LedgerRepository:
     return LedgerRepository(db)
+
+
+def assets(db: DbSession) -> AssetRepository:
+    return AssetRepository(db)
+
+
+def allocation(db: DbSession) -> AllocationRepository:
+    return AllocationRepository(db)
+
+
+def income(db: DbSession) -> IncomeRepository:
+    return IncomeRepository(db)
+
+
+def audit(db: DbSession) -> AuditRepository:
+    return AuditRepository(db)
+
+
+# Brasil sem horário de verão desde 2019: usado só se o sistema não tiver a base de fusos.
+_BRAZIL_FALLBACK = timezone(timedelta(hours=-3))
+
+
+def today(request: Request) -> date:
+    """Data de hoje no fuso do app (America/Sao_Paulo por padrão); substituível nos testes."""
+    settings: Settings = request.app.state.settings
+    try:
+        zone: ZoneInfo | timezone = ZoneInfo(settings.app_timezone)
+    except ZoneInfoNotFoundError:
+        zone = _BRAZIL_FALLBACK
+    return datetime.now(UTC).astimezone(zone).date()
+
+
+Today = Annotated[date, Depends(today)]

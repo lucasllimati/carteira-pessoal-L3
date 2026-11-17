@@ -1,4 +1,4 @@
-"""Carteira salva: importar arquivos, listar/desfazer importações e ler a carteira."""
+"""Carteira salva: importar arquivos, listar/desfazer importações, carteira e evolução."""
 
 import uuid
 from datetime import datetime
@@ -17,8 +17,24 @@ from fastapi import (
 )
 from pydantic import BaseModel
 
-from carteira.adapters.persistence.repositories import LedgerRepository
-from carteira.api.deps import CurrentUserId, ledger, require_web_client
+from carteira.adapters.persistence.repositories import (
+    AllocationRepository,
+    AssetRepository,
+    AuditRepository,
+    IncomeRepository,
+    LedgerRepository,
+)
+from carteira.api.deps import (
+    CurrentUserId,
+    Today,
+    allocation,
+    assets,
+    audit,
+    income,
+    ledger,
+    require_web_client,
+)
+from carteira.api.formatting import money_out
 from carteira.api.routes.portfolio import (
     MAX_UPLOAD_BYTES,
     LineErrorOut,
@@ -26,18 +42,24 @@ from carteira.api.routes.portfolio import (
     build_portfolio_response,
     get_quote_provider,
 )
-from carteira.application import imports
+from carteira.application import history, imports
+from carteira.application.allocation import parse_targets
 from carteira.application.portfolio_preview import UnsupportedFileTypeError
 from carteira.domain.errors import DomainError
 from carteira.domain.market import QuoteProvider
 
 router = APIRouter(tags=["carteira"])
 Ledger = Annotated[LedgerRepository, Depends(ledger)]
+Income = Annotated[IncomeRepository, Depends(income)]
+Audit = Annotated[AuditRepository, Depends(audit)]
+Assets = Annotated[AssetRepository, Depends(assets)]
+Allocation = Annotated[AllocationRepository, Depends(allocation)]
 
 
 class ImportOut(BaseModel):
     import_id: uuid.UUID
     source: str
+    kind: str
     file_name: str
     trades_read: int
     inserted: int
@@ -55,6 +77,14 @@ class ImportSummaryOut(BaseModel):
     created_at: datetime
 
 
+class MonthFlowOut(BaseModel):
+    month: str
+    currency: str
+    bought: str
+    sold: str
+    invested: str
+
+
 def _unprocessable(message: str) -> HTTPException:
     return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, message)
 
@@ -63,13 +93,20 @@ def _unprocessable(message: str) -> HTTPException:
     "/imports", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_web_client)]
 )
 def create_import(
-    *, user_id: CurrentUserId, repo: Ledger, file: Annotated[UploadFile, File()]
+    *,
+    user_id: CurrentUserId,
+    repo: Ledger,
+    income_repo: Income,
+    audit_repo: Audit,
+    file: Annotated[UploadFile, File()],
 ) -> ImportOut:
     content = file.file.read(MAX_UPLOAD_BYTES + 1)
     if len(content) > MAX_UPLOAD_BYTES:
         raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Arquivo maior que 2 MB.")
     try:
-        result = imports.import_file(repo, user_id, file.filename or "", content)
+        result = imports.import_file(
+            repo, income_repo, audit_repo, user_id, file_name=file.filename or "", content=content
+        )
     except UnsupportedFileTypeError as exc:
         raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, str(exc)) from None
     except DomainError as exc:
@@ -79,6 +116,7 @@ def create_import(
     return ImportOut(
         import_id=result.import_id,
         source=result.source,
+        kind=result.kind,
         file_name=result.file_name,
         trades_read=result.trades_read,
         inserted=result.inserted,
@@ -108,10 +146,12 @@ def list_imports(user_id: CurrentUserId, repo: Ledger) -> list[ImportSummaryOut]
     status_code=status.HTTP_204_NO_CONTENT,
     dependencies=[Depends(require_web_client)],
 )
-def delete_import(import_id: str, user_id: CurrentUserId, repo: Ledger) -> Response:
+def delete_import(
+    import_id: str, user_id: CurrentUserId, repo: Ledger, audit_repo: Audit
+) -> Response:
     try:
         parsed_id = uuid.UUID(import_id)
-        imports.delete_import(repo, user_id, parsed_id)
+        imports.delete_import(repo, audit_repo, user_id, parsed_id)
     except (ValueError, imports.ImportNotFoundError):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Importação não encontrada.") from None
     except imports.ImportInUseError as exc:
@@ -124,6 +164,8 @@ def portfolio(
     *,
     user_id: CurrentUserId,
     repo: Ledger,
+    asset_repo: Assets,
+    allocation_repo: Allocation,
     provider: Annotated[QuoteProvider, Depends(get_quote_provider)],
     quotes: Annotated[bool, Query(description="Busca cotações (envia só os tickers)")] = False,
     x_carteira_client: Annotated[str | None, Header()] = None,
@@ -137,4 +179,29 @@ def portfolio(
         result = imports.load_portfolio(repo, user_id)
     except DomainError as exc:  # pragma: no cover - o ledger é validado em cada importação
         raise _unprocessable(str(exc)) from None
-    return build_portfolio_response(result, quotes=quotes, provider=provider)
+    return build_portfolio_response(
+        result,
+        quotes=quotes,
+        provider=provider,
+        class_overrides=asset_repo.classes(user_id),
+        targets=parse_targets(allocation_repo.targets(user_id)),
+    )
+
+
+@router.get("/portfolio/history")
+def portfolio_history(user_id: CurrentUserId, repo: Ledger, today: Today) -> list[MonthFlowOut]:
+    """Aportes do mês (compras com custos, vendas líquidas) e valor aplicado, por moeda."""
+    try:
+        flows = history.load_history(repo, user_id, today)
+    except (DomainError, ArithmeticError):
+        raise _unprocessable("Não foi possível montar a evolução com os dados salvos.") from None
+    return [
+        MonthFlowOut(
+            month=str(flow.month),
+            currency=flow.currency,
+            bought=money_out(flow.bought),
+            sold=money_out(flow.sold),
+            invested=money_out(flow.invested),
+        )
+        for flow in flows
+    ]

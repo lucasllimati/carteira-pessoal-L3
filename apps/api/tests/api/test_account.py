@@ -74,7 +74,11 @@ def test_export_has_account_imports_and_trades_as_decimal_strings(api: TestClien
     )
     body = response.json()
     assert body["format"] == "carteira-export"
-    assert body["version"] == 1
+    assert body["version"] == 2
+    assert body["income_events"] == []
+    assert body["asset_classes"] == []
+    assert body["allocation_targets"] == []
+    assert [item["action"] for item in body["activity"]] == ["import.created"]
     assert body["account"]["email"] == "ana@example.com"
     assert [item["file_name"] for item in body["imports"]] == ["c.csv"]
     assert [(t["side"], t["quantity"], t["fees"]) for t in body["trades"]] == [
@@ -219,6 +223,7 @@ def test_delete_account_removes_everything_and_ends_the_session(
     other_device = sign_up(api, "ana@example.com")
     sign_in(api, "ana@example.com")
     import_csv(api)
+    add_everything_else(api)
 
     assert delete_account(api) == 204
 
@@ -230,7 +235,16 @@ def test_delete_account_removes_everything_and_ends_the_session(
     )
     assert login.status_code == 401
     with engine.connect() as connection:
-        for table in ("users", "sessions", "imports", "trades"):
+        for table in (
+            "users",
+            "sessions",
+            "imports",
+            "trades",
+            "income_events",
+            "user_asset_classes",
+            "allocation_targets",
+            "audit_events",
+        ):
             assert connection.scalar(text(f"SELECT count(*) FROM {table}")) == 0  # noqa: S608
 
 
@@ -287,6 +301,7 @@ def test_delete_account_limits_password_guesses(api: TestClient) -> None:
 
 ROUTES = [
     ("get", "/account/export"),
+    ("get", "/account/activity"),
     ("post", "/account/sessions/revoke-others"),
     ("post", "/account/delete"),
 ]
@@ -311,3 +326,43 @@ def test_account_routes_require_the_web_client_header(
 
     assert response.status_code == 403
     assert api.get("/auth/me").status_code == 200
+
+
+def add_everything_else(api: TestClient) -> None:
+    """Provento, classe escolhida e meta: o que a exportação e a exclusão têm de cobrir."""
+    income = {"pay_date": "2026-02-10", "ticker": "ITSA4", "kind": "dividendo", "amount": "3.21"}
+    assert api.post("/income", json=income, headers=WEB).status_code == 201
+    assert api.put("/assets/ITSA4", json={"asset_class": "outros"}, headers=WEB).status_code == 200
+    targets = {"currency": "BRL", "targets": {"outros": "100"}}
+    assert api.put("/allocation/targets", json=targets, headers=WEB).status_code == 204
+
+
+def test_export_includes_income_classes_targets_and_activity(api: TestClient) -> None:
+    sign_up(api, "ana@example.com")
+    import_csv(api)
+    add_everything_else(api)
+
+    body = api.get("/account/export", headers=WEB).json()
+
+    assert [(e["ticker"], e["amount"]) for e in body["income_events"]] == [("ITSA4", "3.21")]
+    assert body["asset_classes"] == [{"ticker": "ITSA4", "asset_class": "outros"}]
+    assert body["allocation_targets"] == [
+        {"currency": "BRL", "asset_class": "outros", "target_pct": "100.00"}
+    ]
+    assert {item["action"] for item in body["activity"]} >= {
+        "import.created",
+        "income.created",
+        "asset.class_changed",
+        "targets.updated",
+    }
+    assert "dedupe" not in api.get("/account/export", headers=WEB).text
+
+
+def test_activity_is_only_the_signed_in_users(api: TestClient) -> None:
+    sign_up(api, "ana@example.com")
+    import_csv(api)
+    sign_up(api, "bia@example.com")
+
+    activity = api.get("/account/activity", headers=WEB).json()
+
+    assert activity == []

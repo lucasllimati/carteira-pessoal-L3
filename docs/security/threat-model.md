@@ -23,13 +23,18 @@ flowchart LR
 | STRIDE | Ameaça | Mitigação |
 |---|---|---|
 | Spoofing | Roubo de sessão/credencial | Argon2id, TOTP, cookie HttpOnly/Secure/SameSite, rate limit, Cloudflare Access |
+| Tampering | Lançamento ou provento manual deixando o ledger inconsistente | Toda mudança trava o usuário e revalida o ledger inteiro; erro desfaz a transação. Importados só saem desfazendo a importação (409) |
+| Info disclosure | Valores do usuário no log via erro de banco | Casas decimais e datas validadas antes do banco (422); `IntegrityError`/`DataError` viram 409 genérico e o log guarda só o nome da constraint, sem o DETAIL do PostgreSQL |
+| Tampering | Ativo "fantasma" (espaço, caractere invisível, largura total) | `normalize_ticker` exige código ASCII de 1 a 12 caracteres em todos os caminhos |
+| Info disclosure | Cotações de outra pessoa no mesmo navegador | O opt-in de cotações é zerado ao sair ou quando a sessão expira; quem entrar depois decide de novo. Aceito: o cache de cotações (60 s) é do processo, então o tempo de resposta pode indicar que alguém da família consultou o mesmo ticker (uso familiar) |
+| Info disclosure | Valor do aporte em log de acesso | `POST /allocation/plan` leva o valor no corpo, nunca na URL (URLs aparecem nos logs do uvicorn) |
 | Tampering | Alterar lançamentos de outro usuário | `user_id` só da sessão, filtro no repositório, teste de isolamento por endpoint |
 | Tampering | Arquivo malicioso no upload (XXE, zip bomb, PDF) | Limite de tamanho, magic bytes, `defusedxml`, parse fora do request |
 | Tampering | Upload da prévia da carteira (`POST /portfolio/preview`) sem login | Rota registrada só em `local`/`test` (404 em staging/prod, testado); tipo pelo conteúdo (`PK` do .xlsx) e extensão; openpyxl somente leitura com `defusedxml` (verificado por teste); números e tickers validados; qualquer falha de leitura vira erro genérico, sem trecho do arquivo em log ou resposta; nada é gravado pela aplicação (o Starlette pode usar arquivo temporário acima de 1 MB, descartado ao fim do request) |
 | DoS | Corpo enorme ou chunked no upload | `BodySizeLimitMiddleware` recusa com 413 pelo `Content-Length` e pela contagem do stream, antes do parse (testado) |
-| DoS | .xlsx zip bomb / planilha com milhões de linhas | Inspeção do zip antes de abrir (≤ 20 MB descomprimidos, razão ≤ 100, ≤ 200 membros); máximo de 50 mil linhas e 40 colunas lidas |
+| DoS | .xlsx zip bomb / planilha com milhões de linhas | Inspeção do zip antes de abrir (≤ 20 MB descomprimidos, razão ≤ 100, ≤ 200 membros); máximo de 50 mil linhas e 40 colunas lidas; linhas **percorridas** limitadas a 60 mil (arquivo esparso com a linha 10^12 não prende a API), célula acima de 256 caracteres e `sharedStrings.xml` acima de 5 MB viram erro de arquivo; texto numérico acima de 48 caracteres é recusado antes de qualquer conta |
 | DoS | Parse pesado travando a API | Handler síncrono (`def`) roda no threadpool, fora do event loop |
-| Info disclosure | API inteira exposta pela origem web | Rewrite do Next só para `/api/portfolio/*`, `/api/auth/*`, `/api/imports/*` e `/api/account/*` (sem `/docs`); web e API escutam só em 127.0.0.1; CSP e headers de segurança na web |
+| Info disclosure | API inteira exposta pela origem web | Rewrite do Next só para `/api/portfolio/*`, `/api/auth/*`, `/api/imports/*`, `/api/account/*`, `/api/trades/*`, `/api/income/*`, `/api/assets/*` e `/api/allocation/*` (sem `/docs`); web e API escutam só em 127.0.0.1; CSP e headers de segurança na web |
 | Spoofing | Força bruta / enumeração no login | Argon2id; mensagem única e tempo constante para e-mail inexistente; limite atômico de 5 tentativas por (e-mail, IP) e 20 por IP em 15 min (spraying), tudo-ou-nada (IP bloqueado não cria chave nova, então não dá para inflar o limitador e descartar contadores), com no máximo 10 mil chaves em memória; login certo de outro lugar não fica bloqueado (sem lockout direcionado). Pendente: 2FA TOTP; ao expor pelo túnel, usar o IP real (`CF-Connecting-IP`) e rate limit no Cloudflare |
 | DoS | Logins em massa esgotando memória (Argon2 ~64 MiB por hash) | No máximo 4 hashes simultâneos; excedente recebe 503 em até 2 s |
 | Spoofing | Roubo ou reuso de sessão | Token de 256 bits só em cookie HttpOnly + SameSite=Lax (Secure fora do local); banco guarda só o SHA-256; logout apaga a sessão; expira em 30 dias; **sair dos outros dispositivos** (`POST /account/sessions/revoke-others`) derruba as sessões de aparelho perdido ou emprestado e **exige a senha** (só o cookie roubado não basta para expulsar o dono em loop) |
@@ -40,7 +45,7 @@ flowchart LR
 | Tampering | Importações concorrentes deixando o ledger inconsistente | Advisory lock por usuário durante importar/desfazer (`pg_advisory_xact_lock`) |
 | Info disclosure | Valores em erro do banco/log | Engine com `hide_parameters`; erros de domínio genéricos; corridas de cadastro e de valores fora das colunas tratadas antes do banco (o `DETAIL` de violação de constraint não é coberto por `hide_parameters`) |
 | Info disclosure | Site externo abrindo `/portfolio?quotes=true` com o cookie (envia tickers sem opt-in) | `quotes=true` exige o header anti-CSRF |
-| Repudiation | Familiar nega alteração | **Pendente:** auditoria de mutações (quem, quando, o quê) e log estruturado de importar/desfazer |
+| Repudiation | Familiar nega alteração | Auditoria de mutações em `audit_events` (importar, desfazer, lançamentos, proventos, classes, metas, sessões revogadas), por usuário e sem valores; visível em `GET /account/activity` e na exportação. Pendente: IP de origem e trilha de leitura |
 | Info disclosure | Vazamento de PII por log/erro/backup | Redação de PII no formatter (inclui tracebacks e uvicorn), erros genéricos, AES-GCM, backups com `age` |
 | Info disclosure | Documentação da API exposta em produção | `/docs`, `/redoc`, `/openapi.json` desligados em staging/prod |
 | Info disclosure | Subir em produção com segredo vazio/fraco | Fail-fast em `Settings` para staging/prod (chave de 32 bytes, segredo ≥ 32, senha do banco) |
@@ -51,7 +56,7 @@ flowchart LR
 | Elevation | Site de terceiros dispara a prévia/cotações no localhost (CSRF) | Header `X-Carteira-Client` obrigatório (preflight) e recusa de `Sec-Fetch-Site: cross-site` |
 | Info disclosure | Segredo commitado | gitleaks (pre-commit + CI), `.env` ignorado, deny de leitura para o Claude |
 | Elevation | Prompt injection em documento de terceiro faz o agente rodar comando auto-aprovado com flags perigosas (`git log --output`, `git diff --no-index`, `uv sync --index-url`) | Allowlist sem prefixos abertos para git/uv (**pendente**, ver revisão 2026-11-12); hook com `uv run --no-sync`; deny de segredos; revisão humana de comandos |
-| DoS | Importações em massa | Upload ≤ 2 MB e ≤ 50 mil linhas, inserção em lotes. Pendente: rate limit de importação por usuário |
+| DoS | Importações em massa / conta gigante | Upload ≤ 2 MB e ≤ 50 mil linhas, inserção em lotes; teto por conta de 50 mil lançamentos e 50 mil proventos (422 acima). Pendente: paginação de `GET /trades` e `GET /income`, rate limit de importação por usuário e `statement_timeout` no PostgreSQL |
 | Elevation | Usuário comum acessando visão familiar sem convite | Permissão explícita, só leitura, auditada |
 | Supply chain | Dependência ou action comprometida | Lockfiles, pip-audit, pnpm audit, Dependabot, Trivy, actions fixadas por SHA de commit, imagens por digest |
 
@@ -71,6 +76,7 @@ flowchart LR
 
 | Data | Escopo | Resultado |
 |---|---|---|
+| 2026-11-17 | `security-auditor` + `code-reviewer` na central de investimentos (lançamentos, proventos, Excel de Movimentação, classes, metas, auditoria) | 0 crítico/alto; 3 médios corrigidos (planilha esparsa ou com célula gigante prendendo a API, conta sem teto de itens) e baixos corrigidos (escala e datas validadas antes do banco, 409 genérico sem DETAIL no log, ticker estrito, trava nas metas, opt-in de cotações zerado ao sair, exportação com toda a atividade). Pendentes: paginação das listas e rate limit por usuário; aceito: cache de cotações compartilhado. |
 | 2026-11-16 | `security-auditor` na LGPD (exportar, apagar conta, sair dos outros dispositivos) | 0 crítico/alto; 2 médios corrigidos (revoke sem senha permitia que uma sessão roubada derrubasse o dono em loop; o contador de senha do delete podia ser descartado inflando o limitador de login, que também gravava chave com o IP já bloqueado) e 3 de 4 baixos corrigidos (lock antes de apagar, log das ações, download no Safari). Aceito: export sem pedir a senha de novo (registrado acima). |
 | 2026-11-16 | `security-auditor` no login e na persistência | 0 crítico/alto; 4 médios corrigidos (DoS de memória pelo Argon2, limitador sem teto, cadastro aberto por padrão, lockout direcionado/spraying) e 7 de 8 baixos corrigidos (corrida no limitador, cotações via GET sem anti-CSRF, corridas de importação/cadastro, importações concorrentes, lotes no INSERT, limites das colunas, caracteres de controle). Pendente: LGPD (exportar/apagar), revogação de sessões e auditoria de mutações. |
 | 2026-11-13 | `security-auditor` nas cotações (Yahoo, opt-in) | 0 crítico/alto; 4 médios corrigidos (limite de tickers, prazo total, validação da resposta do terceiro, CSRF) e 5 baixos corrigidos (cookies, User-Agent, leitura em stream, cache LRU, Decimal sem passar por float). |

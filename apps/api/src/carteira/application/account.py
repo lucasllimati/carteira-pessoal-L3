@@ -1,11 +1,16 @@
 """Conta e privacidade (LGPD): exportar dados, encerrar outras sessões e apagar a conta."""
 
 import uuid
+from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 from typing import Final
 
 from carteira.adapters.persistence.repositories import (
+    AllocationRepository,
+    AssetRepository,
+    AuditRepository,
+    IncomeRepository,
     LedgerRepository,
     SessionRepository,
     UserRepository,
@@ -14,7 +19,8 @@ from carteira.core.security import hash_token, verify_password
 from carteira.domain.errors import DomainError
 
 EXPORT_FORMAT: Final = "carteira-export"
-EXPORT_VERSION: Final = 1
+# v2: + proventos, classes escolhidas, metas e atividade (auditoria).
+EXPORT_VERSION: Final = 2
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -34,29 +40,79 @@ class WrongPasswordError(DomainError):
     """Senha atual incorreta ao confirmar uma ação sensível."""
 
 
+@dataclass(frozen=True, slots=True)
+class AccountData:
+    """Repositórios de tudo o que pertence à conta (para a exportação)."""
+
+    users: UserRepository
+    sessions: SessionRepository
+    ledger: LedgerRepository
+    income: IncomeRepository
+    assets: AssetRepository
+    allocation: AllocationRepository
+    audit: AuditRepository
+
+
 def export_data(
-    users: UserRepository,
-    sessions: SessionRepository,
-    ledger: LedgerRepository,
-    *,
-    user_id: uuid.UUID,
-    current_token: str,
-    now: datetime,
+    data: AccountData, *, user_id: uuid.UUID, current_token: str, now: datetime
 ) -> dict[str, JsonValue]:
     """Tudo o que é do usuário, legível por máquina (LGPD art. 18, V).
 
     Nunca inclui hash de senha, hash de token de sessão nem `dedupe_key` (interno).
     Valores como string decimal, como no resto da API.
     """
-    user = users.get(user_id)
+    user = data.users.get(user_id)
     if user is None:  # pragma: no cover - a sessão já garantiu que a conta existe
         raise DomainError("Conta não encontrada.")
     current_hash = hash_token(current_token)
+    sessions, ledger = data.sessions, data.ledger
+    return {
+        **_core_export(user.email, user.created_at, current_hash, sessions, ledger, user_id, now),
+        "income_events": [
+            {
+                "id": str(row.id),
+                "import_id": str(row.import_id) if row.import_id else None,
+                "pay_date": row.pay_date.isoformat(),
+                "ex_date": row.ex_date.isoformat() if row.ex_date else None,
+                "ticker": row.ticker,
+                "kind": row.kind,
+                "amount": str(row.amount),
+                "quantity": _plain(row.quantity) if row.quantity is not None else None,
+                "currency": row.currency,
+                "created_at": row.created_at.isoformat(),
+            }
+            for row in data.income.list_rows(user_id)
+        ],
+        "asset_classes": [
+            {"ticker": ticker, "asset_class": asset_class}
+            for ticker, asset_class in sorted(data.assets.classes(user_id).items())
+        ],
+        "allocation_targets": [
+            {"currency": currency, "asset_class": asset_class, "target_pct": str(target)}
+            for currency, values in sorted(data.allocation.targets(user_id).items())
+            for asset_class, target in sorted(values.items())
+        ],
+        "activity": [
+            {"action": row.action, "detail": row.detail, "created_at": row.created_at.isoformat()}
+            for row in data.audit.recent(user_id, limit=None)
+        ],
+    }
+
+
+def _core_export(  # noqa: PLR0917 - partes já carregadas pela exportação
+    email: str,
+    created_at: datetime,
+    current_hash: str,
+    sessions: SessionRepository,
+    ledger: LedgerRepository,
+    user_id: uuid.UUID,
+    now: datetime,
+) -> dict[str, JsonValue]:
     return {
         "format": EXPORT_FORMAT,
         "version": EXPORT_VERSION,
         "exported_at": now.isoformat(),
-        "account": {"email": user.email, "created_at": user.created_at.isoformat()},
+        "account": {"email": email, "created_at": created_at.isoformat()},
         "sessions": [
             {
                 "created_at": row.created_at.isoformat(),

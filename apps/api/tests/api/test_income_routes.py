@@ -1,0 +1,228 @@
+"""Proventos: cadastro manual, Excel de Movimentação da B3, visão geral e isolamento."""
+
+import io
+from collections.abc import Iterator
+from datetime import date
+from decimal import Decimal
+
+import pytest
+from fastapi.testclient import TestClient
+from openpyxl import Workbook
+
+from carteira.api.deps import today
+
+pytestmark = pytest.mark.integration
+
+WEB = {"x-carteira-client": "web"}
+PASSWORD = "cavalo bateria grampo correto"
+TODAY = date(2026, 11, 16)
+DIVIDEND = {"pay_date": "2026-10-15", "ticker": "ITSA4", "kind": "dividendo", "amount": "12.34"}
+TRADES = "\n".join(
+    ["data;ticker;operacao;quantidade;preco;custos", "10/01/2026;ITSA4;compra;100;10,00;0"]
+).encode()
+
+
+@pytest.fixture(autouse=True)
+def fixed_today(api: TestClient) -> Iterator[None]:
+    api.app.dependency_overrides[today] = lambda: TODAY  # type: ignore[attr-defined]
+    yield
+    api.app.dependency_overrides.pop(today, None)  # type: ignore[attr-defined]
+
+
+def movimentacao(*rows: list[object]) -> bytes:
+    workbook = Workbook()
+    sheet = workbook.active
+    assert sheet is not None
+    sheet.append(
+        [
+            "Entrada/Saída",
+            "Data",
+            "Movimentação",
+            "Produto",
+            "Instituição",
+            "Quantidade",
+            "Preço unitário",
+            "Valor da Operação",
+        ]
+    )
+    for row in rows:
+        sheet.append(row)
+    buffer = io.BytesIO()
+    workbook.save(buffer)
+    return buffer.getvalue()
+
+
+EXTRATO = movimentacao(
+    ["Credito", "15/09/2026", "Dividendo", "ITSA4 - ITAUSA S.A.", "CORRETORA", 100, 0.2, 20.0],
+    ["Credito", "14/10/2026", "Rendimento", "MXRF11 - FII", "CORRETORA", 10, 0.1, 1.0],
+    ["Credito", "20/10/2026", "Transferência - Liquidação", "ITSA4 - ITAUSA", "C", 100, 10, 1000],
+)
+
+
+def login_as(api: TestClient, email: str) -> None:
+    api.cookies.clear()
+    response = api.post("/auth/register", json={"email": email, "password": PASSWORD}, headers=WEB)
+    assert response.status_code == 201
+
+
+def send(api: TestClient, content: bytes, name: str) -> dict[str, object]:
+    response = api.post(
+        "/imports", files={"file": (name, content, "application/octet-stream")}, headers=WEB
+    )
+    assert response.status_code == 201, response.text
+    return response.json()  # type: ignore[no-any-return]
+
+
+def test_manual_income_shows_in_summary_months_and_ranking(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    send(api, TRADES, "c.csv")  # ITSA4 com custo de R$ 1.000,00
+
+    response = api.post("/income", json=DIVIDEND, headers=WEB)
+
+    assert response.status_code == 201
+    data = api.get("/income").json()
+    [summary] = data["summary"]
+    assert (summary["last_12_months"], summary["monthly_average"], summary["this_month"]) == (
+        "12.34",
+        "1.03",
+        "0.00",
+    )
+    assert summary["previous_month"] == "12.34"
+    assert [(m["month"], m["amount"]) for m in data["months"]] == [
+        ("2026-10", "12.34"),
+        ("2026-11", "0.00"),
+    ]
+    assert data["tickers"] == [
+        {
+            "ticker": "ITSA4",
+            "currency": "BRL",
+            "last_12_months": "12.34",
+            "total": "12.34",
+            "yield_on_cost": "1.23",
+        }
+    ]
+    [event] = data["events"]
+    assert (event["kind"], event["amount"], event["source"]) == ("dividendo", "12.34", "manual")
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {**DIVIDEND, "amount": "0"},
+        {**DIVIDEND, "amount": "1.005"},
+        {**DIVIDEND, "kind": "bonus"},
+        {**DIVIDEND, "ex_date": "2026-10-20"},
+        {**DIVIDEND, "currency": "EUR"},
+    ],
+)
+def test_invalid_income_is_rejected(api: TestClient, payload: dict[str, str]) -> None:
+    login_as(api, "ana@example.com")
+
+    assert api.post("/income", json=payload, headers=WEB).status_code == 422
+
+
+def test_b3_statement_imports_only_income_and_is_idempotent(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+
+    first = send(api, EXTRATO, "movimentacao.xlsx")
+    again = send(api, EXTRATO, "movimentacao.xlsx")
+
+    assert (first["kind"], first["inserted"], first["source"]) == ("income", 2, "b3_movimentacao")
+    assert again["already_imported"] is True
+    events = api.get("/income").json()["events"]
+    assert sorted((e["ticker"], e["kind"], e["source"]) for e in events) == [
+        ("ITSA4", "dividendo", "import"),
+        ("MXRF11", "rendimento", "import"),
+    ]
+    assert api.get("/trades").json() == []  # liquidações não viram negociações
+
+
+def test_undoing_the_statement_import_removes_its_income(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    import_id = send(api, EXTRATO, "movimentacao.xlsx")["import_id"]
+
+    assert api.delete(f"/imports/{import_id}", headers=WEB).status_code == 204
+
+    assert api.get("/income").json()["events"] == []
+
+
+def test_imported_income_is_removed_only_by_undoing_the_import(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    send(api, EXTRATO, "movimentacao.xlsx")
+    event_id = api.get("/income").json()["events"][0]["id"]
+
+    assert api.delete(f"/income/{event_id}", headers=WEB).status_code == 409
+
+
+def test_manual_income_can_be_deleted_and_is_audited(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    event_id = api.post("/income", json=DIVIDEND, headers=WEB).json()["id"]
+
+    assert api.delete(f"/income/{event_id}", headers=WEB).status_code == 204
+
+    assert api.get("/income").json()["events"] == []
+    actions = [item["action"] for item in api.get("/account/activity", headers=WEB).json()]
+    assert actions[:2] == ["income.deleted", "income.created"]
+
+
+def test_users_never_see_each_others_income(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    event_id = api.post("/income", json=DIVIDEND, headers=WEB).json()["id"]
+    login_as(api, "bia@example.com")
+
+    data = api.get("/income").json()
+    assert (data["events"], data["summary"], data["months"]) == ([], [], [])
+    assert api.delete(f"/income/{event_id}", headers=WEB).status_code == 404
+    assert api.delete("/income/123", headers=WEB).status_code == 404
+
+
+def test_income_routes_require_login_and_the_web_header(api: TestClient) -> None:
+    assert api.get("/income").status_code == 401
+    login_as(api, "ana@example.com")
+
+    assert api.post("/income", json=DIVIDEND).status_code == 403
+    event_id = api.post("/income", json=DIVIDEND, headers=WEB).json()["id"]
+    assert api.delete(f"/income/{event_id}").status_code == 403
+
+
+def test_identical_lines_in_one_statement_are_both_kept(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    twice = movimentacao(
+        ["Credito", "15/09/2026", "Dividendo", "ITSA4 - ITAUSA", "CORRETORA A", 100, 0.2, 20.0],
+        ["Credito", "15/09/2026", "Dividendo", "ITSA4 - ITAUSA", "CORRETORA B", 100, 0.2, 20.0],
+    )
+
+    result = send(api, twice, "duas-corretoras.xlsx")
+
+    assert (result["inserted"], result["duplicates"]) == (2, 0)
+
+
+def test_manual_income_is_not_duplicated_by_a_later_import(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    manual = {"pay_date": "2026-09-15", "ticker": "ITSA4", "kind": "dividendo", "amount": "20.00"}
+    api.post("/income", json=manual, headers=WEB)
+
+    result = send(api, EXTRATO, "movimentacao.xlsx")
+
+    assert (result["inserted"], result["duplicates"]) == (1, 1)
+    assert len(api.get("/income").json()["events"]) == 2
+
+
+def test_announced_future_income_appears_in_the_monthly_series(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    future = {"pay_date": "2027-01-20", "ticker": "ITSA4", "kind": "jcp", "amount": "5.00"}
+    api.post("/income", json=future, headers=WEB)
+
+    months = api.get("/income").json()["months"]
+
+    assert months[-1] == {"month": "2027-01", "currency": "BRL", "amount": "5.00"}
+    assert sum(Decimal(m["amount"]) for m in months) == Decimal("5.00")
+
+
+def test_account_limit_blocks_new_income(api: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    from carteira.application import income as income_module  # noqa: PLC0415
+
+    monkeypatch.setattr(income_module, "MAX_INCOME_PER_USER", 0)
+    login_as(api, "ana@example.com")
+
+    assert api.post("/income", json=DIVIDEND, headers=WEB).status_code == 422

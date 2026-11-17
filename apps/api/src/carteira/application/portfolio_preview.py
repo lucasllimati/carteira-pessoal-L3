@@ -2,14 +2,18 @@
 
 from dataclasses import dataclass
 
+from carteira.adapters.connectors.b3_movimentacao.parser import parse_b3_movimentacao
 from carteira.adapters.connectors.b3_negociacao.parser import parse_b3_negociacao
-from carteira.adapters.connectors.base import ParseError, ParseResult
+from carteira.adapters.connectors.base import ParseError, ParseResult, normalize_label
 from carteira.adapters.connectors.template_csv.parser import parse_template_csv
+from carteira.adapters.connectors.xlsx import first_row_labels
 from carteira.domain.errors import DomainError
 from carteira.domain.portfolio.position import PortfolioState, build_portfolio
 
 _ZIP_MAGIC = b"PK\x03\x04"  # .xlsx é um zip
 _TEXT_SUFFIXES = (".csv", ".txt")
+# Colunas que só o Excel de Movimentação da B3 tem (o de Negociação não).
+_MOVIMENTACAO_LABELS = {normalize_label("Entrada/Saída"), normalize_label("Movimentação")}
 
 
 class UnsupportedFileTypeError(DomainError):
@@ -25,13 +29,17 @@ class PortfolioPreview:
 
 
 def parse_file(filename: str, content: bytes) -> tuple[str, ParseResult]:
-    """Escolhe o leitor pelo conteúdo (magic bytes do .xlsx) e pela extensão."""
+    """Escolhe o leitor pelo conteúdo (magic bytes do .xlsx e cabeçalho) e pela extensão."""
     if content.startswith(_ZIP_MAGIC):
+        labels = set(first_row_labels(content) or [])
+        if _MOVIMENTACAO_LABELS.issubset(labels):
+            return "b3_movimentacao", parse_b3_movimentacao(content)
         return "b3_negociacao", parse_b3_negociacao(content)
     if filename.lower().endswith(_TEXT_SUFFIXES):
         return "template_csv", parse_template_csv(content)
     raise UnsupportedFileTypeError(
-        "Formato não suportado. Envie o modelo CSV ou o Excel de Negociação da B3 (.xlsx)."
+        "Formato não suportado. Envie o modelo CSV ou o Excel de Negociação ou de "
+        "Movimentação da B3 (.xlsx)."
     )
 
 

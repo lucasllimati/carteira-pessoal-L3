@@ -1,0 +1,67 @@
+import pytest
+
+from carteira.domain.errors import InvalidTransactionError
+from carteira.domain.money import Currency
+from carteira.domain.portfolio.classes import (
+    AssetClass,
+    classes_for,
+    require_class_for_currency,
+    suggest_asset_class,
+)
+
+
+@pytest.mark.parametrize(
+    ("ticker", "expected"),
+    [
+        ("ITSA4", AssetClass.ACOES),
+        ("PETR3", AssetClass.ACOES),
+        ("BBAS3", AssetClass.ACOES),
+        ("SAPR4", AssetClass.ACOES),
+        ("MXRF11", AssetClass.FIIS),
+        ("HGLG11", AssetClass.FIIS),
+        ("BOVA11", AssetClass.ETFS),
+        ("IVVB11", AssetClass.ETFS),
+        ("TAEE11", AssetClass.ACOES),
+        ("KLBN11", AssetClass.ACOES),
+        ("AAPL34", AssetClass.BDRS),
+        ("NUBR33", AssetClass.BDRS),
+        ("MXRF12", AssetClass.OUTROS),
+    ],
+)
+def test_suggestion_for_brazilian_tickers(ticker: str, expected: AssetClass) -> None:
+    assert suggest_asset_class(ticker, Currency.BRL) is expected
+
+
+@pytest.mark.parametrize(
+    ("ticker", "expected"),
+    [
+        ("AAPL", AssetClass.STOCKS),
+        ("MSFT", AssetClass.STOCKS),
+        ("VOO", AssetClass.ETFS_EXTERIOR),
+        ("VNQ", AssetClass.ETFS_EXTERIOR),
+        ("QQQ", AssetClass.ETFS_EXTERIOR),
+        ("O", AssetClass.REITS),
+        ("EQIX", AssetClass.REITS),
+    ],
+)
+def test_suggestion_for_foreign_tickers(ticker: str, expected: AssetClass) -> None:
+    assert suggest_asset_class(ticker, Currency.USD) is expected
+
+
+def test_suggestion_ignores_case_and_spaces() -> None:
+    assert suggest_asset_class(" bova11 ", Currency.BRL) is AssetClass.ETFS
+
+
+def test_classes_are_split_by_currency() -> None:
+    assert AssetClass.FIIS in classes_for(Currency.BRL)
+    assert AssetClass.STOCKS not in classes_for(Currency.BRL)
+    assert AssetClass.REITS in classes_for(Currency.USD)
+    assert AssetClass.OUTROS in classes_for(Currency.BRL)
+    assert AssetClass.OUTROS in classes_for(Currency.USD)
+
+
+def test_class_must_match_the_asset_currency() -> None:
+    require_class_for_currency(AssetClass.FIIS, Currency.BRL)
+
+    with pytest.raises(InvalidTransactionError):
+        require_class_for_currency(AssetClass.STOCKS, Currency.BRL)

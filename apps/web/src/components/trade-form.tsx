@@ -1,0 +1,184 @@
+"use client";
+
+import { useId, useState } from "react";
+
+import * as api from "@/lib/api";
+import type { TradeInput, TradeItem } from "@/lib/api";
+import type { CurrencyCode } from "@/lib/format";
+import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
+
+export const FIELD =
+  "border-line bg-bg focus-visible:outline-brand w-full rounded-xl border px-3.5 py-2.5 text-base focus-visible:outline-2 sm:text-sm";
+export const LABEL = "flex flex-col gap-1.5 text-sm font-medium";
+export const PRIMARY =
+  "bg-brand text-on-brand hover:bg-brand-strong focus-visible:outline-brand rounded-full px-5 py-2.5 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60";
+
+/** "1234.5" (API) → "1234,5" (campo). */
+export function toField(value: string): string {
+  return value.replace(".", ",");
+}
+
+type Values = {
+  trade_date: string;
+  ticker: string;
+  side: api.TradeSide;
+  quantity: string;
+  unit_price: string;
+  fees: string;
+  currency: CurrencyCode;
+};
+
+function initialValues(trade: TradeItem | null): Values {
+  return {
+    trade_date: trade?.trade_date ?? todayIso(),
+    ticker: trade?.ticker ?? "",
+    side: trade?.side ?? "buy",
+    quantity: trade ? toField(trade.quantity) : "",
+    unit_price: trade ? toField(trade.unit_price) : "",
+    fees: trade && trade.fees !== "0.00" ? toField(trade.fees) : "",
+    currency: trade?.currency ?? "BRL",
+  };
+}
+
+function toInput(values: Values): TradeInput | string {
+  const ticker = values.ticker.trim().toUpperCase();
+  if (!ticker) return "Informe o código do ativo, como ITSA4 ou VOO.";
+  if (!values.trade_date) return "Informe a data da negociação.";
+  const quantity = parseDecimalInput(values.quantity, 10);
+  if (quantity === null || /^0(\.0*)?$/.test(quantity))
+    return `Informe uma quantidade maior que zero (${DECIMAL_HINT}).`;
+  const unitPrice = parseDecimalInput(values.unit_price, 8);
+  if (unitPrice === null) return `Informe o preço por unidade (${DECIMAL_HINT}).`;
+  const fees = values.fees.trim() === "" ? "0" : parseDecimalInput(values.fees, 2);
+  if (fees === null) return "Custos: use um valor como 4,90 (até 2 casas).";
+  return { ...values, ticker, quantity, unit_price: unitPrice, fees };
+}
+
+/** Novo lançamento ou edição de um manual. Erros da API aparecem no próprio formulário. */
+export function TradeForm({
+  trade,
+  onSaved,
+}: {
+  trade: TradeItem | null;
+  onSaved: () => Promise<void> | void;
+}) {
+  const id = useId();
+  const [values, setValues] = useState<Values>(() => initialValues(trade));
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const set = (key: keyof Values) => (event: { target: { value: string } }) =>
+    setValues((current) => ({ ...current, [key]: event.target.value }));
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    const input = toInput(values);
+    if (typeof input === "string") {
+      setError(input);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      if (trade) await api.updateTrade(trade.id, input);
+      else await api.createTrade(input);
+      await onSaved();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Não foi possível salvar.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-4" noValidate>
+      <fieldset className="flex flex-col gap-1.5">
+        <legend className="mb-1.5 text-sm font-medium">Operação</legend>
+        <div className="bg-mist grid grid-cols-2 rounded-full p-1 text-sm font-semibold">
+          {(["buy", "sell"] as const).map((side) => (
+            <label
+              key={side}
+              className={`has-focus-visible:outline-brand cursor-pointer rounded-full px-4 py-2 text-center has-focus-visible:outline-2 ${
+                values.side === side ? "bg-surface text-ink shadow-sm" : "text-muted"
+              }`}
+            >
+              <input
+                type="radio"
+                name={`${id}-side`}
+                value={side}
+                checked={values.side === side}
+                onChange={set("side")}
+                className="sr-only"
+              />
+              {side === "buy" ? "Compra" : "Venda"}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className={LABEL}>
+          Ativo
+          <input
+            value={values.ticker}
+            onChange={set("ticker")}
+            placeholder="ITSA4"
+            autoCapitalize="characters"
+            maxLength={12}
+            className={`${FIELD} uppercase`}
+          />
+        </label>
+        <label className={LABEL}>
+          Data
+          <input
+            type="date"
+            value={values.trade_date}
+            onChange={set("trade_date")}
+            className={FIELD}
+          />
+        </label>
+        <label className={LABEL}>
+          Quantidade
+          <input
+            inputMode="decimal"
+            value={values.quantity}
+            onChange={set("quantity")}
+            placeholder="100"
+            className={FIELD}
+          />
+        </label>
+        <label className={LABEL}>
+          Preço por unidade
+          <input
+            inputMode="decimal"
+            value={values.unit_price}
+            onChange={set("unit_price")}
+            placeholder="10,50"
+            className={FIELD}
+          />
+        </label>
+        <label className={LABEL}>
+          Custos (corretagem e taxas)
+          <input
+            inputMode="decimal"
+            value={values.fees}
+            onChange={set("fees")}
+            placeholder="0,00"
+            className={FIELD}
+          />
+        </label>
+        <label className={LABEL}>
+          Moeda
+          <select value={values.currency} onChange={set("currency")} className={FIELD}>
+            <option value="BRL">Real (R$)</option>
+            <option value="USD">Dólar (US$)</option>
+          </select>
+        </label>
+      </div>
+      <p role="status" className="text-loss text-sm empty:hidden">
+        {error}
+      </p>
+      <button type="submit" disabled={busy} className={`${PRIMARY} self-start`}>
+        {busy ? "Salvando…" : trade ? "Salvar alterações" : "Adicionar lançamento"}
+      </button>
+    </form>
+  );
+}

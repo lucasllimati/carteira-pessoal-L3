@@ -19,6 +19,8 @@ export type Position = {
   quote_as_of: string | null;
   /** % do ativo no valor atual estimado da sua moeda. */
   weight_pct: string;
+  /** Classe escolhida pela pessoa ou sugerida pelo código. */
+  asset_class: AssetClass;
 };
 
 export type Sale = {
@@ -44,6 +46,20 @@ export type CurrencySummary = {
 
 export type LineError = { line: number; message: string };
 
+export type AssetClass =
+  "acoes" | "fiis" | "etfs" | "bdrs" | "stocks" | "etfs_exterior" | "reits" | "outros";
+
+/** Total de uma classe dentro do patrimônio de uma moeda, com a meta (se houver). */
+export type ClassSlice = {
+  currency: CurrencyCode;
+  asset_class: AssetClass;
+  current_value: string;
+  total_cost: string;
+  weight_pct: string;
+  target_pct: string | null;
+  positions: number;
+};
+
 export type Portfolio = {
   source: "ledger" | "template_csv" | "b3_negociacao";
   trades_read: number;
@@ -52,13 +68,18 @@ export type Portfolio = {
   summary: CurrencySummary[];
   positions: Position[];
   realized: Sale[];
+  classes: ClassSlice[];
 };
 
 export type Account = { email: string };
 
+export type ImportSource = "template_csv" | "b3_negociacao" | "b3_movimentacao";
+
 export type ImportResult = {
   import_id: string;
-  source: "template_csv" | "b3_negociacao";
+  source: ImportSource;
+  /** "income" = proventos (Excel de Movimentação); "trades" = negociações. */
+  kind: "trades" | "income";
   file_name: string;
   trades_read: number;
   inserted: number;
@@ -69,7 +90,7 @@ export type ImportResult = {
 
 export type ImportSummary = {
   id: string;
-  source: "template_csv" | "b3_negociacao";
+  source: ImportSource;
   file_name: string;
   trades_read: number;
   trades_inserted: number;
@@ -199,3 +220,155 @@ export async function revokeOtherSessions(password: string): Promise<number> {
 
 export const deleteAccount = (password: string, confirmation: string) =>
   postJson<void>("/account/delete", { password, confirmation });
+
+// --- Lançamentos -----------------------------------------------------------------
+
+export type TradeSide = "buy" | "sell";
+
+export type TradeItem = {
+  id: string;
+  trade_date: string;
+  ticker: string;
+  side: TradeSide;
+  quantity: string;
+  unit_price: string;
+  fees: string;
+  /** Compra: o que saiu (com custos). Venda: o que entrou (líquido). */
+  total: string;
+  currency: CurrencyCode;
+  source: "manual" | "import";
+  import_id: string | null;
+  import_file_name: string | null;
+  created_at: string;
+};
+
+export type TradeInput = {
+  trade_date: string;
+  ticker: string;
+  side: TradeSide;
+  quantity: string;
+  unit_price: string;
+  fees: string;
+  currency: CurrencyCode;
+};
+
+export const listTrades = () => request<TradeItem[]>("/trades");
+export const createTrade = (input: TradeInput) => postJson<{ id: string }>("/trades", input);
+export const updateTrade = (id: string, input: TradeInput) =>
+  request<{ id: string }>(`/trades/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    body: JSON.stringify(input),
+    headers: { "Content-Type": "application/json" },
+  });
+export const deleteTrade = (id: string) =>
+  request<void>(`/trades/${encodeURIComponent(id)}`, { method: "DELETE" });
+
+// --- Evolução --------------------------------------------------------------------
+
+export type MonthFlow = {
+  /** AAAA-MM */
+  month: string;
+  currency: CurrencyCode;
+  bought: string;
+  sold: string;
+  invested: string;
+};
+
+export const getHistory = () => request<MonthFlow[]>("/portfolio/history");
+
+// --- Proventos -------------------------------------------------------------------
+
+export type IncomeKind = "dividendo" | "jcp" | "rendimento" | "outro";
+
+export type IncomeSummary = {
+  currency: CurrencyCode;
+  total: string;
+  last_12_months: string;
+  monthly_average: string;
+  this_month: string;
+  previous_month: string;
+};
+
+export type IncomeEventItem = {
+  id: string;
+  pay_date: string;
+  ex_date: string | null;
+  ticker: string;
+  kind: IncomeKind;
+  amount: string;
+  quantity: string | null;
+  currency: CurrencyCode;
+  source: "manual" | "import";
+  import_file_name: string | null;
+  created_at: string;
+};
+
+export type IncomeOverview = {
+  summary: IncomeSummary[];
+  months: { month: string; currency: CurrencyCode; amount: string }[];
+  tickers: {
+    ticker: string;
+    currency: CurrencyCode;
+    last_12_months: string;
+    total: string;
+    /** % dos proventos de 12 meses sobre o custo atual; null sem posição. */
+    yield_on_cost: string | null;
+  }[];
+  events: IncomeEventItem[];
+};
+
+export type IncomeInput = {
+  pay_date: string;
+  ticker: string;
+  kind: IncomeKind;
+  amount: string;
+  currency: CurrencyCode;
+  ex_date?: string | null;
+  quantity?: string | null;
+};
+
+export const getIncome = () => request<IncomeOverview>("/income");
+export const createIncome = (input: IncomeInput) => postJson<{ id: string }>("/income", input);
+export const deleteIncome = (id: string) =>
+  request<void>(`/income/${encodeURIComponent(id)}`, { method: "DELETE" });
+
+// --- Classes e metas -------------------------------------------------------------
+
+export const setAssetClass = (ticker: string, assetClass: AssetClass) =>
+  request<{ ticker: string; asset_class: AssetClass }>(`/assets/${encodeURIComponent(ticker)}`, {
+    method: "PUT",
+    body: JSON.stringify({ asset_class: assetClass }),
+    headers: { "Content-Type": "application/json" },
+  });
+export const resetAssetClass = (ticker: string) =>
+  request<void>(`/assets/${encodeURIComponent(ticker)}`, { method: "DELETE" });
+
+export const setTargets = (currency: CurrencyCode, targets: Partial<Record<AssetClass, string>>) =>
+  request<void>("/allocation/targets", {
+    method: "PUT",
+    body: JSON.stringify({ currency, targets }),
+    headers: { "Content-Type": "application/json" },
+  });
+
+export type PlanItem = {
+  asset_class: AssetClass;
+  amount: string;
+  current_value: string;
+  target_pct: string;
+  after_pct: string;
+};
+
+/** Plano de aporte: o valor vai no corpo (nunca na URL, que aparece em logs). */
+export const planContribution = (currency: CurrencyCode, amount: string, quotes: boolean) =>
+  postJson<{
+    currency: CurrencyCode;
+    amount: string;
+    quotes_requested: boolean;
+    items: PlanItem[];
+  }>("/allocation/plan", { currency, amount, quotes });
+
+// --- Atividade da conta ----------------------------------------------------------
+
+export type ActivityItem = { id: string; action: string; detail: string; created_at: string };
+
+export const getActivity = () => request<ActivityItem[]>("/account/activity");

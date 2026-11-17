@@ -1,0 +1,73 @@
+/**
+ * Classes de ativo (espelham `AssetClass` da API) e validação das metas no formulário.
+ * A API confere tudo de novo; aqui as metas são somadas em centésimos inteiros, sem
+ * conta com número quebrado.
+ */
+import type { AssetClass } from "./api";
+import type { CurrencyCode } from "./format";
+
+export const CLASS_LABEL: Record<AssetClass, string> = {
+  acoes: "Ações",
+  fiis: "FIIs",
+  etfs: "ETFs",
+  bdrs: "BDRs",
+  stocks: "Stocks",
+  etfs_exterior: "ETFs exterior",
+  reits: "REITs",
+  outros: "Outros",
+};
+
+export const CLASSES_BY_CURRENCY: Record<CurrencyCode, AssetClass[]> = {
+  BRL: ["acoes", "fiis", "etfs", "bdrs", "outros"],
+  USD: ["stocks", "etfs_exterior", "reits", "outros"],
+};
+
+type TargetValues = Partial<Record<AssetClass, string>>;
+
+const PERCENT = /^\d{1,3}(?:[.,]\d{1,2})?$/;
+
+/** "12,5" → 1250 centésimos; inválido ou fora de 0–100 → null. */
+export function percentToHundredths(text: string): number | null {
+  const value = text.trim();
+  if (!PERCENT.test(value)) return null;
+  const [whole, fraction = ""] = value.replace(",", ".").split(".");
+  const hundredths = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
+  return hundredths <= 10000 ? hundredths : null;
+}
+
+/** Metas preenchidas (vazio ou zero = sem meta) no formato da API ("12.50"). */
+export function targetsPayload(values: TargetValues): TargetValues {
+  const payload: TargetValues = {};
+  for (const [key, text] of Object.entries(values) as [AssetClass, string][]) {
+    const hundredths = text.trim() === "" ? null : percentToHundredths(text);
+    if (hundredths === null || hundredths === 0) continue;
+    const whole = Math.floor(hundredths / 100);
+    const cents = String(hundredths % 100).padStart(2, "0");
+    payload[key] = `${whole}.${cents}`;
+  }
+  return payload;
+}
+
+/** Mensagem de erro das metas, ou null quando estão prontas para salvar. */
+export function targetsError(values: TargetValues): string | null {
+  let total = 0;
+  let filled = 0;
+  for (const text of Object.values(values)) {
+    if (!text || text.trim() === "") continue;
+    const hundredths = percentToHundredths(text);
+    if (hundredths === null) return "Use números de 0 a 100, com até duas casas.";
+    total += hundredths;
+    filled += 1;
+  }
+  if (filled === 0 || total === 10000) return null;
+  const diff = formatHundredths(Math.abs(10000 - total));
+  return total < 10000 ? `Faltam ${diff}% para 100%.` : `Passou ${diff}% de 100%.`;
+}
+
+/** 1050 → "10,5"; 1005 → "10,05"; 1000 → "10". */
+function formatHundredths(value: number): string {
+  const whole = Math.floor(value / 100);
+  const rest = value % 100;
+  if (rest === 0) return String(whole);
+  return `${whole},${String(rest).padStart(2, "0").replace(/0$/, "")}`;
+}

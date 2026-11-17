@@ -4,13 +4,26 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { AllocationList } from "@/components/allocation-list";
+import { AreaChart } from "@/components/charts/area-chart";
+import { ColumnChart } from "@/components/charts/column-chart";
 import { CurrencySwitch } from "@/components/currency-switch";
 import { EmptyPortfolio, SignedMoney, SignedPercent } from "@/components/finance";
+import { LoadError } from "@/components/load-error";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { PortfolioUnavailable } from "@/components/service-status";
-import type { CurrencySummary, Position } from "@/lib/api";
+import { useResource } from "@/components/use-resource";
+import * as api from "@/lib/api";
+import type { ClassSlice, CurrencySummary, Position } from "@/lib/api";
+import { CLASS_LABEL } from "@/lib/classes";
 import type { CurrencyCode } from "@/lib/format";
-import { formatMoney } from "@/lib/format";
+import {
+  formatCompactMoney,
+  formatMoney,
+  formatMonth,
+  formatMonthLong,
+  formatPercent,
+  toChartNumber,
+} from "@/lib/format";
 
 export function Overview() {
   const { data, hidden, status, offline } = usePortfolio();
@@ -31,6 +44,7 @@ export function Overview() {
   const summary = data.summary.find((s) => s.currency === currency);
   if (!summary) return <EmptyPortfolio />;
   const positions = data.positions.filter((p) => p.currency === currency);
+  const classes = data.classes.filter((c) => c.currency === currency);
 
   return (
     <div className="flex flex-col gap-6">
@@ -41,22 +55,13 @@ export function Overview() {
         hidden={hidden}
         hasMarket={data.quotes_requested && summary.market_value !== null}
       />
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-        <section aria-labelledby="onde-esta" className="bg-surface rounded-2xl p-5 sm:p-6">
-          <div className="mb-5 flex items-baseline justify-between gap-4">
-            <h2 id="onde-esta" className="font-display text-lg font-semibold">
-              Onde está o dinheiro
-            </h2>
-            <Link
-              href="/carteira"
-              className="text-brand text-sm font-medium underline-offset-4 hover:underline"
-            >
-              Ver posições
-            </Link>
-          </div>
-          <AllocationList positions={positions} currency={currency} hidden={hidden} />
-        </section>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+        <WhereCard positions={positions} classes={classes} currency={currency} hidden={hidden} />
         <TodayCard positions={positions} currency={currency} />
+      </div>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+        <IncomeCard currency={currency} hidden={hidden} />
+        <EvolutionCard currency={currency} hidden={hidden} />
       </div>
     </div>
   );
@@ -130,9 +135,97 @@ function Hero({
   );
 }
 
+/** Onde está o dinheiro: por classe (com meta, se houver) ou por ativo. */
+function WhereCard({
+  positions,
+  classes,
+  currency,
+  hidden,
+}: {
+  positions: Position[];
+  classes: ClassSlice[];
+  currency: CurrencyCode;
+  hidden: boolean;
+}) {
+  const [view, setView] = useState<"classes" | "assets">("classes");
+  const held = classes.filter((c) => c.positions > 0);
+  return (
+    <section aria-labelledby="onde-esta" className="bg-surface rounded-2xl p-5 sm:p-6">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <h2 id="onde-esta" className="font-display text-lg font-semibold">
+          Onde está o dinheiro
+        </h2>
+        <div
+          role="group"
+          aria-label="Agrupar por"
+          className="bg-mist inline-flex rounded-full p-1 text-sm font-medium"
+        >
+          {(
+            [
+              ["classes", "Por classe"],
+              ["assets", "Por ativo"],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={view === value}
+              onClick={() => setView(value)}
+              className={`rounded-full px-3 py-1.5 ${view === value ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink"}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {view === "assets" ? (
+        <AllocationList positions={positions} currency={currency} hidden={hidden} />
+      ) : (
+        <ol className="flex flex-col gap-3.5">
+          {[...held]
+            .sort((a, b) => toChartNumber(b.weight_pct) - toChartNumber(a.weight_pct))
+            .map((slice) => {
+              const max = Math.max(...held.map((c) => toChartNumber(c.weight_pct)), 1);
+              return (
+                <li
+                  key={slice.asset_class}
+                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 sm:grid-cols-[7rem_minmax(0,1fr)_4.5rem_7.5rem]"
+                >
+                  <span className="truncate text-sm font-semibold">
+                    {CLASS_LABEL[slice.asset_class]}
+                  </span>
+                  <span className="text-right text-sm tabular-nums sm:order-last">
+                    {formatMoney(slice.current_value, currency, hidden)}
+                  </span>
+                  <span aria-hidden="true" className="bg-mist h-2 overflow-hidden rounded-full">
+                    <span
+                      className="bg-chart block h-full rounded-full"
+                      style={{
+                        width: `${Math.max((toChartNumber(slice.weight_pct) / max) * 100, 1.5)}%`,
+                      }}
+                    />
+                  </span>
+                  <span className="text-muted text-right text-sm tabular-nums">
+                    {formatPercent(slice.weight_pct).replace("+", "")}
+                  </span>
+                </li>
+              );
+            })}
+        </ol>
+      )}
+      <Link
+        href="/carteira"
+        className="text-brand mt-5 inline-block text-sm font-medium underline-offset-4 hover:underline"
+      >
+        Ver posições e metas
+      </Link>
+    </section>
+  );
+}
+
 /** Maiores variações do dia; sem cotações, explica o que ligar e o que sai do computador. */
 function TodayCard({ positions, currency }: { positions: Position[]; currency: CurrencyCode }) {
-  const { quotes, setQuotes, status } = usePortfolio();
+  const { quotes, setQuotes, status, hidden } = usePortfolio();
   const movers = positions
     .filter((p) => p.day_change_pct !== null)
     .sort((a, b) => Math.abs(Number(b.day_change_pct)) - Math.abs(Number(a.day_change_pct)))
@@ -166,7 +259,7 @@ function TodayCard({ positions, currency }: { positions: Position[]; currency: C
             <li key={p.ticker} className="flex items-center gap-3 py-2.5 text-sm">
               <span className="flex-1 font-semibold">{p.ticker}</span>
               <span className="text-muted tabular-nums">
-                {p.market_price && formatMoney(p.market_price, currency)}
+                {p.market_price && formatMoney(p.market_price, currency, hidden)}
               </span>
               <span className="w-16 text-right font-medium">
                 <SignedPercent value={p.day_change_pct ?? "0"} />
@@ -179,6 +272,124 @@ function TodayCard({ positions, currency }: { positions: Position[]; currency: C
   );
 }
 
+function IncomeCard({ currency, hidden }: { currency: CurrencyCode; hidden: boolean }) {
+  const { state, reload } = useResource(api.getIncome);
+  const summary =
+    state.kind === "ready" ? state.data.summary.find((s) => s.currency === currency) : undefined;
+  const months =
+    state.kind === "ready"
+      ? state.data.months.filter((m) => m.currency === currency).slice(-12)
+      : [];
+
+  return (
+    <section
+      aria-labelledby="proventos-resumo"
+      className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6"
+    >
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 id="proventos-resumo" className="font-display text-lg font-semibold">
+          Proventos
+        </h2>
+        <Link
+          href="/proventos"
+          className="text-brand text-sm font-medium underline-offset-4 hover:underline"
+        >
+          Ver tudo
+        </Link>
+      </div>
+      {state.kind === "loading" && <div className="bg-mist h-36 animate-pulse rounded-xl" />}
+      {state.kind === "error" && (
+        <LoadError message={state.message} onRetry={reload} className="bg-mist" />
+      )}
+      {state.kind === "ready" && !summary && (
+        <p className="text-muted text-sm">
+          Nenhum provento ainda. Importe o Excel de Movimentação da B3 ou registre à mão em
+          Proventos.
+        </p>
+      )}
+      {summary && (
+        <>
+          <dl className="grid grid-cols-2 gap-4">
+            <div>
+              <dt className="text-muted text-sm">Últimos 12 meses</dt>
+              <dd className="font-display text-2xl font-semibold tabular-nums">
+                {formatMoney(summary.last_12_months, currency, hidden)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-muted text-sm">Média por mês</dt>
+              <dd className="font-display text-2xl font-semibold tabular-nums">
+                {formatMoney(summary.monthly_average, currency, hidden)}
+              </dd>
+            </div>
+          </dl>
+          <ColumnChart
+            heightClass="h-28"
+            ariaLabel="Proventos dos últimos 12 meses"
+            series={[{ name: "Recebido", colorClass: "bg-series-1" }]}
+            formatTick={(value) => formatCompactMoney(value, currency, hidden)}
+            columns={months.map((m) => ({
+              key: m.month,
+              label: formatMonth(m.month),
+              title: formatMonthLong(m.month),
+              values: [toChartNumber(m.amount)],
+              texts: [formatMoney(m.amount, currency, hidden)],
+            }))}
+          />
+        </>
+      )}
+    </section>
+  );
+}
+
+function EvolutionCard({ currency, hidden }: { currency: CurrencyCode; hidden: boolean }) {
+  const { state, reload } = useResource(api.getHistory);
+  const all = state.kind === "ready" ? state.data.filter((m) => m.currency === currency) : [];
+  // Começa no primeiro mês com dinheiro aplicado nesta moeda.
+  const start = all.findIndex((m) => toChartNumber(m.invested) > 0 || toChartNumber(m.bought) > 0);
+  const months = start === -1 ? [] : all.slice(start);
+
+  return (
+    <section
+      aria-labelledby="evolucao"
+      className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6"
+    >
+      <div className="flex items-baseline justify-between gap-3">
+        <div>
+          <h2 id="evolucao" className="font-display text-lg font-semibold">
+            Quanto você aplicou
+          </h2>
+          <p className="text-muted text-sm">Custo das posições abertas no fim de cada mês.</p>
+        </div>
+        <Link
+          href="/lancamentos"
+          className="text-brand text-sm font-medium underline-offset-4 hover:underline"
+        >
+          Aportes
+        </Link>
+      </div>
+      {state.kind === "loading" && <div className="bg-mist h-48 animate-pulse rounded-xl" />}
+      {state.kind === "error" && (
+        <LoadError message={state.message} onRetry={reload} className="bg-mist" />
+      )}
+      {state.kind === "ready" && months.length > 0 && (
+        <AreaChart
+          ariaLabel={`Valor aplicado mês a mês, em ${currency === "BRL" ? "reais" : "dólares"}`}
+          seriesName="Aplicado"
+          formatTick={(value) => formatCompactMoney(value, currency, hidden)}
+          points={months.map((m) => ({
+            key: m.month,
+            label: formatMonth(m.month),
+            title: formatMonthLong(m.month),
+            value: toChartNumber(m.invested),
+            text: formatMoney(m.invested, currency, hidden),
+          }))}
+        />
+      )}
+    </section>
+  );
+}
+
 function OverviewSkeleton({ label }: { label: string }) {
   return (
     <div className="flex flex-col gap-6" aria-busy="true">
@@ -186,7 +397,7 @@ function OverviewSkeleton({ label }: { label: string }) {
         {label}
       </p>
       <div className="bg-panel/80 h-64 animate-pulse rounded-[28px]" />
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         <div className="bg-surface h-72 animate-pulse rounded-2xl" />
         <div className="bg-surface h-72 animate-pulse rounded-2xl" />
       </div>

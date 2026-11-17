@@ -12,14 +12,9 @@ repassar trechos do conteúdo.
 """
 
 import io
-import zipfile
-import zlib
 from collections.abc import Sequence
-from xml.etree.ElementTree import ParseError as XmlParseError
 
-from defusedxml import DefusedXmlException
 from openpyxl import load_workbook
-from openpyxl.utils.exceptions import InvalidFileException
 
 from carteira.adapters.connectors.base import (
     ParseError,
@@ -30,6 +25,13 @@ from carteira.adapters.connectors.base import (
     parse_decimal,
     parse_side,
     parse_ticker,
+)
+from carteira.adapters.connectors.xlsx import (
+    INVALID_FILE,
+    READ_ERRORS,
+    is_safe_zip,
+    reject_oversized,
+    scan_rows,
 )
 from carteira.domain.errors import DomainError
 from carteira.domain.ledger import Trade
@@ -44,63 +46,31 @@ COLUMNS = {
     "price": "Preço",
 }
 MAX_ROWS = 50_000
-MAX_COLUMNS = 40
-MAX_UNCOMPRESSED_BYTES = 20 * 1024 * 1024
-MAX_COMPRESSION_RATIO = 100
-MAX_ZIP_MEMBERS = 200
 _FRACTIONAL_MARKET = "fracionario"
-_INVALID_FILE = "Arquivo Excel inválido, corrompido ou grande demais."
-_READ_ERRORS = (
-    InvalidFileException,
-    zipfile.BadZipFile,
-    zlib.error,
-    XmlParseError,
-    DefusedXmlException,
-    KeyError,
-    OSError,
-    EOFError,
-    ValueError,
-    ArithmeticError,
-    TypeError,
-    IndexError,
-)
 
 
 def parse_b3_negociacao(content: bytes) -> ParseResult:
     result = ParseResult()
-    if not _is_safe_zip(content):
-        result.errors.append(ParseError(0, _INVALID_FILE))
+    if not is_safe_zip(content):
+        result.errors.append(ParseError(0, INVALID_FILE))
         return result
     try:
         _read_workbook(content, result)
-    except _READ_ERRORS:
+    except READ_ERRORS:
         # Falha no meio da leitura: descarta tudo para não mostrar carteira parcial.
         result.trades.clear()
-        result.errors[:] = [ParseError(0, _INVALID_FILE)]
+        result.errors[:] = [ParseError(0, INVALID_FILE)]
     return result
-
-
-def _is_safe_zip(content: bytes) -> bool:
-    try:
-        with zipfile.ZipFile(io.BytesIO(content)) as archive:
-            members = archive.infolist()
-    except (zipfile.BadZipFile, OSError, ValueError):
-        return False
-    total = sum(member.file_size for member in members)
-    compressed = sum(member.compress_size for member in members) or 1
-    return (
-        len(members) <= MAX_ZIP_MEMBERS
-        and total <= MAX_UNCOMPRESSED_BYTES
-        and total / compressed <= MAX_COMPRESSION_RATIO
-    )
 
 
 def _read_workbook(content: bytes, result: ParseResult) -> None:
     workbook = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
     try:
         sheet = workbook.worksheets[0]
-        rows = sheet.iter_rows(max_col=MAX_COLUMNS, values_only=True)
-        header = [normalize_label(str(cell or "")) for cell in next(rows, ())]
+        rows = scan_rows(sheet)
+        first = next(rows, ())
+        reject_oversized(first)
+        header = [normalize_label(str(cell or "")) for cell in first]
         missing = [label for label in COLUMNS.values() if normalize_label(label) not in header]
         if missing:
             result.errors.append(ParseError(1, f"Colunas da B3 ausentes: {', '.join(missing)}."))
@@ -108,6 +78,7 @@ def _read_workbook(content: bytes, result: ParseResult) -> None:
         index = {key: header.index(normalize_label(label)) for key, label in COLUMNS.items()}
         read = 0
         for line_number, row in enumerate(rows, start=2):
+            reject_oversized(row)
             if not any(cell not in (None, "") for cell in row):
                 continue
             if read >= MAX_ROWS:

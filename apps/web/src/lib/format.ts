@@ -45,3 +45,48 @@ export function formatPercent(value: string, hidden = false): string {
 export function isNegative(amount: string): boolean {
   return amount.trim().startsWith("-") && Number(amount) !== 0;
 }
+
+const MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+const monthLongFormatter = new Intl.DateTimeFormat("pt-BR", {
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+/** "2026-10" → "out/26" (eixo dos gráficos). */
+export function formatMonth(yearMonth: string): string {
+  const [year, month] = yearMonth.split("-");
+  return `${MONTHS[Number(month) - 1]}/${year.slice(2)}`;
+}
+
+/** "2026-10" → "outubro de 2026". */
+export function formatMonthLong(yearMonth: string): string {
+  return monthLongFormatter.format(new Date(`${yearMonth}-01T00:00:00Z`));
+}
+
+const compactFormatters: Record<CurrencyCode, Intl.NumberFormat> = {
+  BRL: new Intl.NumberFormat("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+    notation: "compact",
+    maximumFractionDigits: 1,
+  }),
+  USD: new Intl.NumberFormat("pt-BR", {
+    style: "currency",
+    currency: "USD",
+    notation: "compact",
+    maximumFractionDigits: 1,
+  }),
+};
+
+/** Valor curto para eixos de gráfico ("R$ 12,5 mil"). Só exibição. */
+export function formatCompactMoney(amount: number, currency: CurrencyCode, hidden = false): string {
+  if (hidden) return HIDDEN;
+  return compactFormatters[currency].format(amount);
+}
+
+/** Converte a string decimal da API em número **só para desenhar** (altura de barra). */
+export function toChartNumber(amount: string): number {
+  const value = Number(amount);
+  return Number.isFinite(value) ? value : 0;
+}
