@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.4.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.3.0...v1.4.0) (2026-11-17)
+
+
+### Features
+
+* investment hub (manual entries, income, classes with targets, history, audit) ([fd10d2e](https://github.com/lucasllimati/carteira-pessoal-L3/commit/fd10d2e01c3af3a67d8630024653cf7feeee0aa8))
+* **web:** entries, income, classes with targets and charts ([4b98ccf](https://github.com/lucasllimati/carteira-pessoal-L3/commit/4b98ccfafc38b6a7cdde15f113751560d05fbf8d))
+* **web:** show/hide password toggle and Caps Lock warning ([d7cea06](https://github.com/lucasllimati/carteira-pessoal-L3/commit/d7cea06b9b472a0869fada1f324fc06fce0c5e1d))
+
+
+### Bug Fixes
+
+* address the security audit and code review of the investment hub ([7582baa](https://github.com/lucasllimati/carteira-pessoal-L3/commit/7582baac53d2615c4ff55d15f743474fc7564611))
+
 ## [1.3.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.2.0...v1.3.0) (2026-11-16)
 
 
