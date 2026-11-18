@@ -14,14 +14,25 @@ from carteira.adapters.persistence.models import (
     AllocationTargetRow,
     AssetClassRow,
     AuditEventRow,
+    CorporateEventRow,
+    HoldingEntryRow,
+    HoldingRow,
     ImportRow,
     IncomeEventRow,
+    ReserveGoalRow,
     SessionRow,
     TradeRow,
     UserRow,
 )
+from carteira.domain.holdings import HoldingEntry, HoldingEntryKind
 from carteira.domain.income import IncomeEvent, IncomeKind
-from carteira.domain.ledger import Trade, TradeSide
+from carteira.domain.ledger import (
+    CorporateEvent,
+    CorporateEventKind,
+    LedgerEntry,
+    Trade,
+    TradeSide,
+)
 from carteira.domain.money import Currency, Money
 
 
@@ -199,6 +210,27 @@ class LedgerRepository:
     def list_trades(self, user_id: uuid.UUID) -> list[Trade]:
         return [_to_trade(row) for row in self.list_trade_rows(user_id)]
 
+    def list_ledger(self, user_id: uuid.UUID) -> list[LedgerEntry]:
+        """Negociações e eventos corporativos: tudo que deriva as posições."""
+        events = self._session.scalars(
+            select(CorporateEventRow)
+            .where(CorporateEventRow.user_id == user_id)
+            .order_by(
+                CorporateEventRow.event_date, CorporateEventRow.created_at, CorporateEventRow.id
+            )
+        ).all()
+        return [*self.list_trades(user_id), *(to_corporate_event(row) for row in events)]
+
+    def list_trades_with_source(self, user_id: uuid.UUID) -> list[tuple[Trade, str | None]]:
+        """Negociações com a fonte da importação (`None` = lançada à mão)."""
+        rows = self._session.execute(
+            select(TradeRow, ImportRow.source)
+            .outerjoin(ImportRow, ImportRow.id == TradeRow.import_id)
+            .where(TradeRow.user_id == user_id)
+            .order_by(TradeRow.trade_date, TradeRow.created_at, TradeRow.id)
+        ).all()
+        return [(_to_trade(row), source) for row, source in rows]
+
     def list_trade_rows(self, user_id: uuid.UUID) -> Sequence[TradeRow]:
         """Lançamentos como estão gravados (com id e importação), para a exportação."""
         return self._session.scalars(
@@ -226,11 +258,19 @@ class LedgerRepository:
         return row.id
 
     def currency_of(self, user_id: uuid.UUID, ticker: str) -> Currency | None:
-        """Moeda do ativo pelo lançamento mais recente; `None` se nunca foi negociado."""
+        """Moeda do ativo pelo lançamento mais recente; `None` se nunca foi negociado.
+
+        Considera os eventos também: uma subscrição pode abrir a posição.
+        """
         currency = self._session.scalar(
             select(TradeRow.currency)
             .where(TradeRow.user_id == user_id, TradeRow.ticker == ticker)
             .order_by(TradeRow.trade_date.desc(), TradeRow.created_at.desc())
+            .limit(1)
+        ) or self._session.scalar(
+            select(CorporateEventRow.currency)
+            .where(CorporateEventRow.user_id == user_id, CorporateEventRow.ticker == ticker)
+            .order_by(CorporateEventRow.event_date.desc(), CorporateEventRow.created_at.desc())
             .limit(1)
         )
         return Currency(currency) if currency is not None else None
@@ -459,6 +499,301 @@ class AuditRepository:
         if limit is not None:
             query = query.limit(limit)
         return self._session.scalars(query).all()
+
+
+class CorporateEventRepository:
+    """Desdobros, grupamentos, bonificações e subscrições de um usuário."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def list_rows(self, user_id: uuid.UUID) -> Sequence[CorporateEventRow]:
+        return self._session.scalars(
+            select(CorporateEventRow)
+            .where(CorporateEventRow.user_id == user_id)
+            .order_by(CorporateEventRow.event_date.desc(), CorporateEventRow.created_at.desc())
+        ).all()
+
+    def count(self, user_id: uuid.UUID) -> int:
+        return (
+            self._session.scalar(
+                select(func.count())
+                .select_from(CorporateEventRow)
+                .where(CorporateEventRow.user_id == user_id)
+            )
+            or 0
+        )
+
+    def existing_keys(self, user_id: uuid.UUID, keys: Iterable[str]) -> set[str]:
+        wanted = list(keys)
+        if not wanted:
+            return set()
+        return set(
+            self._session.scalars(
+                select(CorporateEventRow.dedupe_key).where(
+                    CorporateEventRow.user_id == user_id,
+                    CorporateEventRow.dedupe_key.in_(wanted),
+                )
+            )
+        )
+
+    def add_events(
+        self,
+        user_id: uuid.UUID,
+        import_id: uuid.UUID | None,
+        events: Sequence[tuple[CorporateEvent, str]],
+    ) -> list[uuid.UUID]:
+        """Insere ignorando chaves já existentes (idempotente). Devolve os ids novos."""
+        rows = [
+            {
+                "id": uuid.uuid4(),
+                "user_id": user_id,
+                "import_id": import_id,
+                "event_date": event.event_date,
+                "ticker": event.ticker,
+                "kind": event.kind.value,
+                "quantity": event.quantity,
+                "unit_cost": None if event.unit_cost is None else event.unit_cost.amount,
+                "currency": event.currency.value,
+                "dedupe_key": key,
+            }
+            for event, key in events
+        ]
+        inserted: list[uuid.UUID] = []
+        for start in range(0, len(rows), INSERT_BATCH_SIZE):
+            statement = (
+                insert(CorporateEventRow)
+                .values(rows[start : start + INSERT_BATCH_SIZE])
+                .on_conflict_do_nothing(index_elements=["user_id", "dedupe_key"])
+                .returning(CorporateEventRow.id)
+            )
+            inserted.extend(self._session.scalars(statement).all())
+        return inserted
+
+    def get(self, user_id: uuid.UUID, event_id: uuid.UUID) -> CorporateEventRow | None:
+        return self._session.scalar(
+            select(CorporateEventRow).where(
+                CorporateEventRow.user_id == user_id, CorporateEventRow.id == event_id
+            )
+        )
+
+    def delete(self, user_id: uuid.UUID, event_id: uuid.UUID) -> None:
+        self._session.execute(
+            delete(CorporateEventRow).where(
+                CorporateEventRow.user_id == user_id, CorporateEventRow.id == event_id
+            )
+        )
+
+
+class HoldingRepository:
+    """Investimentos acompanhados pelo valor e os movimentos de cada um."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def list_rows(self, user_id: uuid.UUID) -> Sequence[HoldingRow]:
+        return self._session.scalars(
+            select(HoldingRow)
+            .where(HoldingRow.user_id == user_id)
+            .order_by(HoldingRow.name, HoldingRow.id)
+        ).all()
+
+    def get(self, user_id: uuid.UUID, holding_id: uuid.UUID) -> HoldingRow | None:
+        return self._session.scalar(
+            select(HoldingRow).where(HoldingRow.user_id == user_id, HoldingRow.id == holding_id)
+        )
+
+    def count(self, user_id: uuid.UUID) -> int:
+        return (
+            self._session.scalar(
+                select(func.count()).select_from(HoldingRow).where(HoldingRow.user_id == user_id)
+            )
+            or 0
+        )
+
+    def add(
+        self,
+        user_id: uuid.UUID,
+        *,
+        name: str,
+        asset_class: str,
+        currency: str,
+        institution: str | None,
+        is_emergency_reserve: bool,
+        source_ref: str | None = None,
+    ) -> HoldingRow:
+        row = HoldingRow(
+            user_id=user_id,
+            name=name,
+            asset_class=asset_class,
+            currency=currency,
+            institution=institution,
+            is_emergency_reserve=is_emergency_reserve,
+            source_ref=source_ref,
+        )
+        self._session.add(row)
+        self._session.flush()
+        return row
+
+    def by_source_refs(self, user_id: uuid.UUID, refs: Iterable[str]) -> dict[str, HoldingRow]:
+        wanted = list(refs)
+        if not wanted:
+            return {}
+        rows = self._session.scalars(
+            select(HoldingRow).where(
+                HoldingRow.user_id == user_id, HoldingRow.source_ref.in_(wanted)
+            )
+        ).all()
+        return {row.source_ref: row for row in rows if row.source_ref is not None}
+
+    def delete(self, user_id: uuid.UUID, holding_id: uuid.UUID) -> None:
+        self._session.execute(
+            delete(HoldingRow).where(HoldingRow.user_id == user_id, HoldingRow.id == holding_id)
+        )
+
+    def delete_empty_imported(self, user_id: uuid.UUID) -> int:
+        """Apaga investimentos criados por importação que ficaram sem movimentos."""
+        has_entries = select(HoldingEntryRow.id).where(HoldingEntryRow.holding_id == HoldingRow.id)
+        result = self._session.execute(
+            delete(HoldingRow)
+            .where(
+                HoldingRow.user_id == user_id,
+                HoldingRow.source_ref.is_not(None),
+                ~has_entries.exists(),
+            )
+            .returning(HoldingRow.id)
+        )
+        return len(result.all())
+
+    def entry_rows(self, user_id: uuid.UUID) -> Sequence[HoldingEntryRow]:
+        """Todos os movimentos do usuário, por data (para resumos e exportação)."""
+        return self._session.scalars(
+            select(HoldingEntryRow)
+            .where(HoldingEntryRow.user_id == user_id)
+            .order_by(HoldingEntryRow.entry_date, HoldingEntryRow.created_at, HoldingEntryRow.id)
+        ).all()
+
+    def count_entries(self, user_id: uuid.UUID) -> int:
+        return (
+            self._session.scalar(
+                select(func.count())
+                .select_from(HoldingEntryRow)
+                .where(HoldingEntryRow.user_id == user_id)
+            )
+            or 0
+        )
+
+    def existing_entry_keys(self, user_id: uuid.UUID, keys: Iterable[str]) -> set[str]:
+        wanted = list(keys)
+        if not wanted:
+            return set()
+        return set(
+            self._session.scalars(
+                select(HoldingEntryRow.dedupe_key).where(
+                    HoldingEntryRow.user_id == user_id, HoldingEntryRow.dedupe_key.in_(wanted)
+                )
+            )
+        )
+
+    def add_entries(
+        self,
+        user_id: uuid.UUID,
+        import_id: uuid.UUID | None,
+        entries: Sequence[tuple[uuid.UUID, HoldingEntry, str]],
+    ) -> list[uuid.UUID]:
+        """(investimento, movimento, chave); ignora chaves existentes. Devolve ids novos."""
+        rows = [
+            {
+                "id": uuid.uuid4(),
+                "user_id": user_id,
+                "holding_id": holding_id,
+                "import_id": import_id,
+                "entry_date": entry.entry_date,
+                "kind": entry.kind.value,
+                "amount": entry.amount.amount,
+                "dedupe_key": key,
+            }
+            for holding_id, entry, key in entries
+        ]
+        inserted: list[uuid.UUID] = []
+        for start in range(0, len(rows), INSERT_BATCH_SIZE):
+            statement = (
+                insert(HoldingEntryRow)
+                .values(rows[start : start + INSERT_BATCH_SIZE])
+                .on_conflict_do_nothing(index_elements=["user_id", "dedupe_key"])
+                .returning(HoldingEntryRow.id)
+            )
+            inserted.extend(self._session.scalars(statement).all())
+        return inserted
+
+    def get_entry(self, user_id: uuid.UUID, entry_id: uuid.UUID) -> HoldingEntryRow | None:
+        return self._session.scalar(
+            select(HoldingEntryRow).where(
+                HoldingEntryRow.user_id == user_id, HoldingEntryRow.id == entry_id
+            )
+        )
+
+    def delete_entry(self, user_id: uuid.UUID, entry_id: uuid.UUID) -> None:
+        self._session.execute(
+            delete(HoldingEntryRow).where(
+                HoldingEntryRow.user_id == user_id, HoldingEntryRow.id == entry_id
+            )
+        )
+
+
+class ReserveRepository:
+    """Meta da reserva de emergência por moeda."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def goals(self, user_id: uuid.UUID) -> Sequence[ReserveGoalRow]:
+        return self._session.scalars(
+            select(ReserveGoalRow)
+            .where(ReserveGoalRow.user_id == user_id)
+            .order_by(ReserveGoalRow.currency)
+        ).all()
+
+    def set_goal(
+        self, user_id: uuid.UUID, currency: str, monthly_cost: Decimal, months: int
+    ) -> None:
+        statement = (
+            insert(ReserveGoalRow)
+            .values(user_id=user_id, currency=currency, monthly_cost=monthly_cost, months=months)
+            .on_conflict_do_update(
+                index_elements=["user_id", "currency"],
+                set_={"monthly_cost": monthly_cost, "months": months, "updated_at": func.now()},
+            )
+        )
+        self._session.execute(statement)
+
+    def delete_goal(self, user_id: uuid.UUID, currency: str) -> bool:
+        result = self._session.execute(
+            delete(ReserveGoalRow)
+            .where(ReserveGoalRow.user_id == user_id, ReserveGoalRow.currency == currency)
+            .returning(ReserveGoalRow.currency)
+        )
+        return bool(result.all())
+
+
+def to_corporate_event(row: CorporateEventRow) -> CorporateEvent:
+    currency = Currency(row.currency)
+    return CorporateEvent(
+        event_date=row.event_date,
+        ticker=row.ticker,
+        kind=CorporateEventKind(row.kind),
+        quantity=row.quantity,
+        currency=currency,
+        unit_cost=None if row.unit_cost is None else Money(row.unit_cost, currency),
+    )
+
+
+def to_holding_entry(row: HoldingEntryRow, currency: Currency) -> HoldingEntry:
+    return HoldingEntry(
+        entry_date=row.entry_date,
+        kind=HoldingEntryKind(row.kind),
+        amount=Money(row.amount, currency),
+    )
 
 
 def to_income_event(row: IncomeEventRow) -> IncomeEvent:
