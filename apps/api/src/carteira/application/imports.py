@@ -2,19 +2,21 @@
 
 Idempotência (regra pipelines.md):
 - arquivo idêntico (mesmo SHA-256) para o mesmo usuário → "já importado", nada muda;
-- cada lançamento ou provento tem `dedupe_key` determinística (ver `dedupe.py`);
-  reenviar períodos sobrepostos só insere o que é novo.
-- Limitação: o mesmo negócio vindo de fontes diferentes (Excel da B3 sem custos e
-  CSV com custos) gera chaves diferentes; não misture as duas fontes para o mesmo
-  período até existir a conciliação.
+- cada lançamento, evento, provento ou movimento tem `dedupe_key` determinística (ver
+  `dedupe.py`); reenviar períodos sobrepostos só insere o que é novo;
+- o mesmo negócio vindo da Movimentação (data de liquidação) e de outra fonte (data
+  do pregão) é reconhecido por `reconcile.py` e entra uma vez só.
 
 Dois tipos de arquivo:
-- negociações (modelo CSV, Excel de Negociação da B3): toda importação ou exclusão
-  revalida o ledger inteiro com `build_portfolio`; se ficar inconsistente (venda maior
-  que a posição, day trade), o erro sobe e a transação inteira é desfeita;
-- proventos (Excel de Movimentação da B3): não mexem nas posições.
+- negociações (modelo CSV, Excel de Negociação da B3): toda importação revalida o
+  ledger inteiro com `build_portfolio`; se ficar inconsistente (venda maior que a
+  posição, day trade), o erro sobe e a transação inteira é desfeita;
+- extrato de Movimentação da B3: compras e vendas (liquidações), eventos, proventos e
+  renda fixa. Como o extrato costuma começar no meio do histórico, o que não fecha
+  (venda sem compra anterior, desdobro de ativo que veio de outra corretora, day
+  trade) é recusado com o motivo e o resto entra (`apply_candidates`).
 
-Toda importação e exclusão fica na auditoria (nome do arquivo e contagem, sem valores).
+Toda importação e exclusão fica na auditoria (nome do arquivo e contagens, sem valores).
 """
 
 import hashlib
@@ -22,22 +24,44 @@ import unicodedata
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
-from decimal import Decimal
 
-from carteira.adapters.connectors.base import ParseError, ParseResult
+from carteira.adapters.connectors.base import FixedIncomeMovement, ParseError, ParseResult
 from carteira.adapters.persistence.repositories import (
     AuditRepository,
+    CorporateEventRepository,
+    HoldingRepository,
     IncomeRepository,
     LedgerRepository,
 )
-from carteira.application.dedupe import income_fields, keys_in_order, trade_fields
+from carteira.application.dedupe import (
+    event_fields,
+    holding_entry_fields,
+    income_fields,
+    keys_in_order,
+    trade_fields,
+)
+from carteira.application.limits import (
+    MAX_EVENTS_PER_USER,
+    MAX_HOLDING_ENTRIES_PER_USER,
+    MAX_HOLDINGS_PER_USER,
+    MAX_INCOME_PER_USER,
+    MAX_TRADES_PER_USER,
+    check_entry_ranges,
+    check_event_ranges,
+    check_income_ranges,
+    check_trade_ranges,
+    require_room,
+)
 from carteira.application.portfolio_preview import PortfolioPreview, parse_file
+from carteira.application.reconcile import settled_duplicates, traded_duplicates
 from carteira.domain.errors import DomainError
+from carteira.domain.holdings import HoldingEntryKind
 from carteira.domain.income import IncomeEvent
-from carteira.domain.ledger import Trade
-from carteira.domain.portfolio.position import build_portfolio
+from carteira.domain.ledger import CorporateEvent, LedgerEntry, Trade
+from carteira.domain.money import Currency
+from carteira.domain.portfolio.position import apply_candidates, build_portfolio
 
-INCOME_SOURCES = frozenset({"b3_movimentacao"})
+STATEMENT_SOURCES = frozenset({"b3_movimentacao"})
 
 
 class EmptyImportError(DomainError):
@@ -52,39 +76,36 @@ class ImportInUseError(DomainError):
     """Desfazer a importação deixaria o ledger inconsistente."""
 
 
-class ValueOutOfRangeError(DomainError):
-    """Valor que não cabe nas colunas do banco."""
-
-
-class AccountLimitError(DomainError):
-    """A conta passaria do limite de lançamentos ou proventos."""
-
-
-# Limites das colunas NUMERIC (ver models.py): parte inteira de cada uma.
-_MAX_QUANTITY = Decimal(10) ** 18
-_MAX_UNIT_PRICE = Decimal(10) ** 12
-_MAX_MONEY = Decimal(10) ** 18
-_CENT = Decimal("0.01")
-# Casas decimais das colunas (NUMERIC(28,10), (20,8) e (20,2)): mais casas seriam
-# arredondadas em silêncio pelo banco (ou viram 0 e quebram o CHECK > 0).
-_QUANTITY_PLACES = Decimal("1e-10")
-_PRICE_PLACES = Decimal("1e-8")
-# Teto por conta: uso pessoal/familiar; protege a API de listas e cálculos gigantes.
-MAX_TRADES_PER_USER = 50_000
-MAX_INCOME_PER_USER = 50_000
+@dataclass(frozen=True, slots=True)
+class ImportCount:
+    kind: str  # "trades", "events", "income" ou "fixed_income"
+    read: int
+    inserted: int
 
 
 @dataclass(frozen=True, slots=True)
 class ImportResult:
     import_id: uuid.UUID
     source: str
-    kind: str  # "trades" ou "income"
+    kind: str  # "trades" (negociações) ou "statement" (extrato de Movimentação)
     file_name: str
     trades_read: int
     inserted: int
     duplicates: int
     already_imported: bool
     errors: tuple[ParseError, ...]
+    breakdown: tuple[ImportCount, ...] = ()
+    skipped: tuple[tuple[str, int], ...] = ()
+    notes: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class Repositories:
+    ledger: LedgerRepository
+    income: IncomeRepository
+    events: CorporateEventRepository
+    holdings: HoldingRepository
+    audit: AuditRepository
 
 
 def dedupe_keys(trades: Sequence[Trade]) -> list[str]:
@@ -100,68 +121,40 @@ def clean_file_name(raw: str) -> str:
     return cleaned.strip()[-255:] or "arquivo"
 
 
-def check_trade_ranges(trades: Sequence[Trade]) -> None:
-    for trade in trades:
-        if (
-            trade.quantity >= _MAX_QUANTITY
-            or trade.unit_price.amount >= _MAX_UNIT_PRICE
-            or trade.fees.amount >= _MAX_MONEY
-        ):
-            raise ValueOutOfRangeError("Valores fora do intervalo aceito.")
-        if (
-            trade.quantity != trade.quantity.quantize(_QUANTITY_PLACES)
-            or trade.unit_price.amount != trade.unit_price.amount.quantize(_PRICE_PLACES)
-            or trade.fees.amount != trade.fees.amount.quantize(_CENT)
-        ):
-            raise ValueOutOfRangeError(
-                "Casas decimais demais (quantidade até 10, preço até 8, custos até 2)."
-            )
-
-
-def check_income_ranges(events: Sequence[IncomeEvent]) -> None:
-    for event in events:
-        if event.amount.amount >= _MAX_MONEY or (
-            event.quantity is not None and event.quantity >= _MAX_QUANTITY
-        ):
-            raise ValueOutOfRangeError("Valores fora do intervalo aceito.")
-        if event.amount.amount != event.amount.amount.quantize(_CENT):
-            raise ValueOutOfRangeError("Valores de proventos devem ter até 2 casas decimais.")
-
-
-def require_room(current: int, adding: int, limit: int) -> None:
-    """Recusa a mudança se a conta passaria do limite (conta pelo pior caso)."""
-    if current + adding > limit:
-        raise AccountLimitError(f"Limite de {limit:,} itens por conta atingido.".replace(",", "."))
+def _total_read(parsed: ParseResult) -> int:
+    return len(parsed.trades) + len(parsed.events) + len(parsed.income) + len(parsed.fixed_income)
 
 
 def import_file(
-    repo: LedgerRepository,
-    income_repo: IncomeRepository,
-    audit: AuditRepository,
-    user_id: uuid.UUID,
-    *,
-    file_name: str,
-    content: bytes,
+    repos: Repositories, user_id: uuid.UUID, *, file_name: str, content: bytes
 ) -> ImportResult:
     source, parsed = parse_file(file_name, content)
-    if source in INCOME_SOURCES:
-        return _import_income(repo, income_repo, audit, user_id, file_name, content, source, parsed)
+    if source in STATEMENT_SOURCES:
+        return _import_statement(repos, user_id, file_name, content, source, parsed)
     if not parsed.trades:
         first = parsed.errors[0].message if parsed.errors else "Arquivo vazio."
         raise EmptyImportError(f"Nenhum lançamento válido no arquivo. {first}")
     check_trade_ranges(parsed.trades)
+    repo = repos.ledger
     file_hash = hashlib.sha256(content).hexdigest()
     safe_name = clean_file_name(file_name)
 
     repo.lock_user(user_id)
     existing = repo.find_import_by_hash(user_id, file_hash)
     if existing is not None:
-        return _already_imported(existing.id, existing.file_name, source, "trades", parsed)
+        return _already_imported(
+            existing.id, existing.file_name, source, "trades", len(parsed.trades), parsed
+        )
 
     require_room(repo.count_trades(user_id), len(parsed.trades), MAX_TRADES_PER_USER)
     keys = dedupe_keys(parsed.trades)
     known = repo.existing_keys(user_id, keys)
-    new = [(trade, key) for trade, key in zip(parsed.trades, keys, strict=True) if key not in known]
+    from_statement = traded_duplicates(parsed.trades, repo.list_trades_with_source(user_id))
+    new = [
+        (trade, key)
+        for index, (trade, key) in enumerate(zip(parsed.trades, keys, strict=True))
+        if key not in known and index not in from_statement
+    ]
     row = repo.add_import(
         user_id=user_id,
         source=source,
@@ -172,8 +165,13 @@ def import_file(
     )
     inserted = repo.add_trades(user_id, row.id, new)
     row.trades_inserted = inserted
-    build_portfolio(repo.list_trades(user_id))  # valida o ledger inteiro; erro desfaz tudo
-    audit.record(user_id, "import.created", f"{safe_name}: {inserted} lançamento(s) novo(s)")
+    build_portfolio(repo.list_ledger(user_id))  # valida o ledger inteiro; erro desfaz tudo
+    repos.audit.record(user_id, "import.created", f"{safe_name}: {inserted} lançamento(s) novo(s)")
+    notes = (
+        (f"{len(from_statement)} negócio(s) já vieram pelo extrato de Movimentação.",)
+        if from_statement
+        else ()
+    )
     return ImportResult(
         import_id=row.id,
         source=source,
@@ -184,65 +182,230 @@ def import_file(
         duplicates=len(parsed.trades) - inserted,
         already_imported=False,
         errors=tuple(parsed.errors),
+        breakdown=(ImportCount("trades", len(parsed.trades), inserted),),
+        notes=notes,
     )
 
 
-def _import_income(  # noqa: PLR0917 - etapa interna de import_file
-    repo: LedgerRepository,
-    income_repo: IncomeRepository,
-    audit: AuditRepository,
+def _import_statement(  # noqa: PLR0917 - etapa interna de import_file
+    repos: Repositories,
     user_id: uuid.UUID,
     file_name: str,
     content: bytes,
     source: str,
     parsed: ParseResult,
 ) -> ImportResult:
-    if not parsed.income:
-        first = parsed.errors[0].message if parsed.errors else ""
-        raise EmptyImportError(
-            "Nenhum provento no arquivo (compras e vendas vêm do Excel de Negociação). " + first
-        )
+    total = _total_read(parsed)
+    if total == 0:
+        first = parsed.errors[0].message if parsed.errors else "Arquivo vazio."
+        raise EmptyImportError(f"Nada reconhecido no extrato. {first}")
+    check_trade_ranges(parsed.trades)
     check_income_ranges(parsed.income)
+    check_event_ranges(parsed.events)
+    check_entry_ranges(m.entry for m in parsed.fixed_income)
+    repo = repos.ledger
     file_hash = hashlib.sha256(content).hexdigest()
     safe_name = clean_file_name(file_name)
 
     repo.lock_user(user_id)
     existing = repo.find_import_by_hash(user_id, file_hash)
     if existing is not None:
-        return _already_imported(existing.id, existing.file_name, source, "income", parsed)
+        return _already_imported(
+            existing.id, existing.file_name, source, "statement", total, parsed
+        )
 
-    require_room(income_repo.count(user_id), len(parsed.income), MAX_INCOME_PER_USER)
-    keys = income_dedupe_keys(parsed.income)
-    known = income_repo.existing_keys(user_id, keys)
-    new = [(event, key) for event, key in zip(parsed.income, keys, strict=True) if key not in known]
+    require_room(repo.count_trades(user_id), len(parsed.trades), MAX_TRADES_PER_USER)
+    require_room(repos.events.count(user_id), len(parsed.events), MAX_EVENTS_PER_USER)
+    require_room(repos.income.count(user_id), len(parsed.income), MAX_INCOME_PER_USER)
+    require_room(
+        repos.holdings.count_entries(user_id),
+        len(parsed.fixed_income),
+        MAX_HOLDING_ENTRIES_PER_USER,
+    )
     row = repo.add_import(
         user_id=user_id,
         source=source,
         file_name=safe_name,
         file_sha256=file_hash,
-        trades_read=len(parsed.income),
+        trades_read=total,
         trades_inserted=0,
     )
-    inserted = len(income_repo.add_events(user_id, row.id, new))
+    income = _store_income(repos, user_id, row.id, parsed.income)
+    positions = _store_positions(repos, user_id, row.id, parsed)
+    fixed = _store_fixed_income(repos, user_id, row.id, parsed.fixed_income)
+    inserted = income + positions.trades + positions.events + fixed
     row.trades_inserted = inserted
-    audit.record(user_id, "import.created", f"{safe_name}: {inserted} provento(s) novo(s)")
+    repos.audit.record(
+        user_id,
+        "import.created",
+        f"{safe_name}: {positions.trades} lançamento(s), {positions.events} evento(s), "
+        f"{income} provento(s), {fixed} movimento(s) de renda fixa",
+    )
     return ImportResult(
         import_id=row.id,
         source=source,
-        kind="income",
+        kind="statement",
         file_name=safe_name,
-        trades_read=len(parsed.income),
+        trades_read=total,
         inserted=inserted,
-        duplicates=len(parsed.income) - inserted,
+        duplicates=total - inserted - len(positions.rejected),
         already_imported=False,
-        errors=tuple(parsed.errors),
+        errors=(*parsed.errors, *positions.rejected),
+        breakdown=(
+            ImportCount("trades", len(parsed.trades), positions.trades),
+            ImportCount("events", len(parsed.events), positions.events),
+            ImportCount("income", len(parsed.income), income),
+            ImportCount("fixed_income", len(parsed.fixed_income), fixed),
+        ),
+        skipped=tuple(sorted(parsed.skipped.items(), key=lambda item: (-item[1], item[0]))),
+        notes=_statement_notes(parsed, positions),
     )
 
 
-def _already_imported(
-    import_id: uuid.UUID, file_name: str, source: str, kind: str, parsed: ParseResult
+def _store_income(
+    repos: Repositories, user_id: uuid.UUID, import_id: uuid.UUID, events: list[IncomeEvent]
+) -> int:
+    keys = income_dedupe_keys(events)
+    known = repos.income.existing_keys(user_id, keys)
+    new = [(event, key) for event, key in zip(events, keys, strict=True) if key not in known]
+    return len(repos.income.add_events(user_id, import_id, new))
+
+
+@dataclass(frozen=True, slots=True)
+class _PositionsOutcome:
+    trades: int
+    events: int
+    rejected: tuple[ParseError, ...]
+    cross_source: int
+    pending_costs: int
+
+
+def _line(lines: list[int], index: int) -> int:
+    return lines[index] if index < len(lines) else 0
+
+
+def _store_positions(
+    repos: Repositories, user_id: uuid.UUID, import_id: uuid.UUID, parsed: ParseResult
+) -> _PositionsOutcome:
+    """Liquidações e eventos novos que cabem no ledger salvo; o resto vira recusa."""
+    repo = repos.ledger
+    trade_keys = dedupe_keys(parsed.trades)
+    known_trades = repo.existing_keys(user_id, trade_keys)
+    cross = settled_duplicates(parsed.trades, repo.list_trades_with_source(user_id))
+    event_keys = keys_in_order(event_fields(event) for event in parsed.events)
+    known_events = repos.events.existing_keys(user_id, event_keys)
+
+    # (entrada, chave, linha do arquivo) dos candidatos, negociações antes dos eventos.
+    candidates: list[tuple[LedgerEntry, str, int]] = [
+        (trade, key, _line(parsed.trade_lines, i))
+        for i, (trade, key) in enumerate(zip(parsed.trades, trade_keys, strict=True))
+        if key not in known_trades and i not in cross
+    ]
+    candidates += [
+        (event, key, _line(parsed.event_lines, i))
+        for i, (event, key) in enumerate(zip(parsed.events, event_keys, strict=True))
+        if key not in known_events
+    ]
+    outcome = apply_candidates(repo.list_ledger(user_id), [entry for entry, _, _ in candidates])
+    accepted = [candidates[i] for i in outcome.accepted]
+    new_trades = [(entry, key) for entry, key, _ in accepted if isinstance(entry, Trade)]
+    new_events = [(entry, key) for entry, key, _ in accepted if isinstance(entry, CorporateEvent)]
+    trades = repo.add_trades(user_id, import_id, new_trades)
+    events = repos.events.add_events(user_id, import_id, new_events)
+    build_portfolio(repo.list_ledger(user_id))  # o que entrou fecha; erro desfaz tudo
+    rejected = tuple(
+        ParseError(candidates[i][2], f"Não entrou ({candidates[i][0].ticker}): {reason}")
+        for i, reason in outcome.rejected
+    )
+    return _PositionsOutcome(
+        trades=trades,
+        events=len(events),
+        rejected=rejected,
+        cross_source=len(cross),
+        pending_costs=sum(1 for event, _ in new_events if event.cost_pending),
+    )
+
+
+def _holding_ref(product: str) -> str:
+    return hashlib.sha256(product.casefold().encode()).hexdigest()
+
+
+def _store_fixed_income(
+    repos: Repositories,
+    user_id: uuid.UUID,
+    import_id: uuid.UUID,
+    movements: list[FixedIncomeMovement],
+) -> int:
+    """Um investimento por produto (criado na primeira vez) e os aportes e resgates."""
+    if not movements:
+        return 0
+    refs = {_holding_ref(m.product): m for m in movements}
+    holdings = repos.holdings.by_source_refs(user_id, refs)
+    missing = [ref for ref in refs if ref not in holdings]
+    require_room(repos.holdings.count(user_id), len(missing), MAX_HOLDINGS_PER_USER)
+    for ref in missing:
+        first = refs[ref]
+        holdings[ref] = repos.holdings.add(
+            user_id,
+            name=first.product[:80],
+            asset_class=first.asset_class.value,
+            currency=Currency.BRL.value,
+            institution=None,
+            is_emergency_reserve=False,
+            source_ref=ref,
+        )
+    owners = [holdings[_holding_ref(m.product)].id for m in movements]
+    keys = keys_in_order(
+        holding_entry_fields(owner, m.entry) for owner, m in zip(owners, movements, strict=True)
+    )
+    known = repos.holdings.existing_entry_keys(user_id, keys)
+    new = [
+        (owner, m.entry, key)
+        for owner, m, key in zip(owners, movements, keys, strict=True)
+        if key not in known
+    ]
+    return len(repos.holdings.add_entries(user_id, import_id, new))
+
+
+def _statement_notes(parsed: ParseResult, positions: _PositionsOutcome) -> tuple[str, ...]:
+    notes: list[str] = []
+    if positions.pending_costs:
+        notes.append(
+            f"{positions.pending_costs} bonificação(ões) ou subscrição(ões) sem custo por "
+            "ação: informe em Lançamentos, Eventos, para o preço médio ficar certo."
+        )
+    if positions.cross_source:
+        notes.append(
+            f"{positions.cross_source} liquidação(ões) já estavam lançadas por outra fonte "
+            "e não foram duplicadas."
+        )
+    if positions.trades:
+        notes.append(
+            "O extrato não traz corretagem nem emolumentos e usa a data de liquidação: "
+            "o preço médio fica sem esses custos."
+        )
+    closes = sum(1 for m in parsed.fixed_income if m.entry.kind is HoldingEntryKind.CLOSE)
+    if closes:
+        notes.append(
+            f"{closes} vencimento(s) sem valor no extrato: o investimento foi encerrado pelo "
+            "valor aplicado. Informe o saldo final na data do vencimento para ver o rendimento."
+        )
+    if parsed.fixed_income:
+        notes.append(
+            "Renda fixa e Tesouro entram pelos aportes e resgates; informe o saldo atual "
+            "em Renda fixa e outros para ver o rendimento."
+        )
+    return tuple(notes)
+
+
+def _already_imported(  # noqa: PLR0917 - campos do resultado
+    import_id: uuid.UUID,
+    file_name: str,
+    source: str,
+    kind: str,
+    read: int,
+    parsed: ParseResult,
 ) -> ImportResult:
-    read = len(parsed.income) if kind == "income" else len(parsed.trades)
     return ImportResult(
         import_id=import_id,
         source=source,
@@ -256,27 +419,27 @@ def _already_imported(
     )
 
 
-def delete_import(
-    repo: LedgerRepository, audit: AuditRepository, user_id: uuid.UUID, import_id: uuid.UUID
-) -> None:
+def delete_import(repos: Repositories, user_id: uuid.UUID, import_id: uuid.UUID) -> None:
+    repo = repos.ledger
     repo.lock_user(user_id)
     row = repo.get_import(user_id, import_id)
     if row is None:
         raise ImportNotFoundError("Importação não encontrada.")
     file_name = row.file_name
-    # Proventos importados saem junto (ON DELETE CASCADE em income_events.import_id).
+    # Proventos, eventos e movimentos importados saem junto (ON DELETE CASCADE).
     repo.delete_import(user_id, import_id)
+    repos.holdings.delete_empty_imported(user_id)
     try:
-        build_portfolio(repo.list_trades(user_id))
+        build_portfolio(repo.list_ledger(user_id))
     except DomainError:
         raise ImportInUseError(
             "Não é possível desfazer: lançamentos de outras importações dependem desta."
         ) from None
-    audit.record(user_id, "import.deleted", file_name)
+    repos.audit.record(user_id, "import.deleted", file_name)
 
 
 def load_portfolio(repo: LedgerRepository, user_id: uuid.UUID) -> PortfolioPreview:
-    trades = repo.list_trades(user_id)
+    entries = repo.list_ledger(user_id)
     return PortfolioPreview(
-        source="ledger", trades_read=len(trades), errors=(), state=build_portfolio(trades)
+        source="ledger", trades_read=len(entries), errors=(), state=build_portfolio(entries)
     )

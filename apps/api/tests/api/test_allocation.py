@@ -76,7 +76,11 @@ def test_class_must_exist_and_match_the_currency(api: TestClient) -> None:
 
     assert api.put("/assets/PETR4", json={"asset_class": "acoes"}, headers=WEB).status_code == 404
     assert api.put("/assets/ITSA4", json={"asset_class": "stocks"}, headers=WEB).status_code == 422
-    assert api.put("/assets/ITSA4", json={"asset_class": "cripto"}, headers=WEB).status_code == 422
+    assert (
+        api.put("/assets/ITSA4", json={"asset_class": "invalida"}, headers=WEB).status_code == 422
+    )
+    # Classes sem código na bolsa também valem para ativos (um ETF de cripto, por exemplo).
+    assert api.put("/assets/ITSA4", json={"asset_class": "cripto"}, headers=WEB).status_code == 200
 
 
 def test_targets_show_next_to_each_class(api: TestClient) -> None:

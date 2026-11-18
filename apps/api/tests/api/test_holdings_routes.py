@@ -1,0 +1,229 @@
+"""Renda fixa e outros, reserva de emergência e o patrimônio com eles (dados sintéticos)."""
+
+from collections.abc import Iterator
+from datetime import date
+
+import pytest
+from fastapi.testclient import TestClient
+
+from carteira.api.deps import today
+
+pytestmark = pytest.mark.integration
+
+WEB = {"x-carteira-client": "web"}
+PASSWORD = "cavalo bateria grampo correto"
+TODAY = date(2026, 11, 16)
+CDB = {
+    "name": "CDB Banco Exemplo 110% CDI",
+    "asset_class": "renda_fixa",
+    "currency": "BRL",
+    "institution": "Banco Exemplo",
+    "first_entry": {"entry_date": "2026-01-05", "kind": "deposit", "amount": "1000.00"},
+}
+RESERVA = {
+    "name": "Conta remunerada",
+    "asset_class": "caixa",
+    "currency": "BRL",
+    "is_emergency_reserve": True,
+    "first_entry": {"entry_date": "2026-09-01", "kind": "deposit", "amount": "10000.00"},
+}
+TRADES = "\n".join(
+    ["data;ticker;operacao;quantidade;preco;custos", "10/01/2026;ITSA4;compra;100;10,00;0"]
+).encode()
+
+
+@pytest.fixture(autouse=True)
+def fixed_today(api: TestClient) -> Iterator[None]:
+    api.app.dependency_overrides[today] = lambda: TODAY  # type: ignore[attr-defined]
+    yield
+    api.app.dependency_overrides.pop(today, None)  # type: ignore[attr-defined]
+
+
+def login_as(api: TestClient, email: str) -> None:
+    api.cookies.clear()
+    response = api.post("/auth/register", json={"email": email, "password": PASSWORD}, headers=WEB)
+    assert response.status_code == 201
+
+
+def create(api: TestClient, payload: dict[str, object]) -> str:
+    response = api.post("/holdings", json=payload, headers=WEB)
+    assert response.status_code == 201, response.text
+    return str(response.json()["id"])
+
+
+def entry(api: TestClient, holding_id: str, day: str, kind: str, amount: str) -> str:
+    response = api.post(
+        f"/holdings/{holding_id}/entries",
+        json={"entry_date": day, "kind": kind, "amount": amount},
+        headers=WEB,
+    )
+    assert response.status_code == 201, response.text
+    return str(response.json()["id"])
+
+
+def test_holding_value_and_yield_come_from_the_informed_balance(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    holding_id = create(api, CDB)
+    entry(api, holding_id, "2026-10-31", "balance", "1085.40")
+
+    detail = api.get(f"/holdings/{holding_id}").json()
+
+    holding = detail["holding"]
+    assert (holding["current_value"], holding["yield_amount"], holding["as_of"]) == (
+        "1085.40",
+        "85.40",
+        "2026-10-31",
+    )
+    assert holding["yield_pct"] == "8.54"
+    assert [e["kind"] for e in detail["entries"]] == ["balance", "deposit"]
+    assert detail["monthly"][-1]["month"] == "2026-11"
+    october = next(m for m in detail["monthly"] if m["month"] == "2026-10")
+    assert (october["amount"], october["known"]) == ("85.40", True)
+
+
+def test_net_worth_includes_holdings_but_not_the_reserve(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    api.post("/imports", files={"file": ("c.csv", TRADES, "text/csv")}, headers=WEB)
+    create(api, CDB)
+    create(api, RESERVA)
+
+    body = api.get("/portfolio").json()
+
+    [summary] = body["summary"]
+    assert (summary["current_value"], summary["holdings_value"], summary["net_worth"]) == (
+        "1000.00",
+        "1000.00",
+        "2000.00",
+    )
+    slices = {s["asset_class"]: s for s in body["classes"]}
+    assert slices["renda_fixa"]["current_value"] == "1000.00"
+    assert slices["renda_fixa"]["weight_pct"] == "50.00"
+    assert "caixa" not in slices  # a reserva fica fora das classes
+    assert {h["name"] for h in body["holdings"]} == {CDB["name"], RESERVA["name"]}
+
+
+def test_contribution_plan_counts_fixed_income(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    api.post("/imports", files={"file": ("c.csv", TRADES, "text/csv")}, headers=WEB)
+    create(api, CDB)
+    api.put(
+        "/allocation/targets",
+        json={"currency": "BRL", "targets": {"acoes": "50", "renda_fixa": "50"}},
+        headers=WEB,
+    )
+
+    plan = api.post(
+        "/allocation/plan", json={"currency": "BRL", "amount": "100.00"}, headers=WEB
+    ).json()
+
+    assert {item["asset_class"]: item["amount"] for item in plan["items"]} == {
+        "acoes": "50.00",
+        "renda_fixa": "50.00",
+    }
+
+
+def test_reserve_overview_goal_and_coverage(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    holding_id = create(api, RESERVA)
+    entry(api, holding_id, "2026-10-31", "balance", "10090.00")
+    response = api.put(
+        "/reserve/goal/BRL", json={"monthly_cost": "4000.00", "months": 6}, headers=WEB
+    )
+    assert response.status_code == 204
+
+    [reserve] = api.get("/reserve").json()
+
+    assert reserve["current_value"] == "10090.00"
+    assert reserve["yield_total"] == "90.00"
+    assert reserve["last_known"]["month"] == "2026-10"
+    assert reserve["goal"] == {"monthly_cost": "4000.00", "months": 6, "target": "24000.00"}
+    assert reserve["months_covered"] == "2.52"
+    assert len(reserve["monthly"]) == 3  # set a nov
+    assert api.delete("/reserve/goal/BRL", headers=WEB).status_code == 204
+    assert api.delete("/reserve/goal/BRL", headers=WEB).status_code == 404
+
+
+def test_holding_can_be_edited_but_not_change_currency(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    holding_id = create(api, CDB)
+
+    renamed = {**CDB, "name": "CDB 2028", "is_emergency_reserve": True}
+    assert api.put(f"/holdings/{holding_id}", json=renamed, headers=WEB).status_code == 204
+    usd = {**CDB, "currency": "USD"}
+    assert api.put(f"/holdings/{holding_id}", json=usd, headers=WEB).status_code == 422
+
+    holding = api.get(f"/holdings/{holding_id}").json()["holding"]
+    assert (holding["name"], holding["is_emergency_reserve"]) == ("CDB 2028", True)
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {**CDB, "name": "   "},
+        {**CDB, "name": "x" * 81},
+        {**CDB, "asset_class": "stocks"},  # classe de outra moeda
+        {**CDB, "asset_class": "invalida"},
+        {**CDB, "currency": "EUR"},
+        {**CDB, "first_entry": {"entry_date": "2026-01-05", "kind": "deposit", "amount": "0"}},
+        {**CDB, "first_entry": {"entry_date": "2026-01-05", "kind": "deposit", "amount": "1.001"}},
+        {**CDB, "first_entry": {"entry_date": "0026-01-05", "kind": "deposit", "amount": "1"}},
+    ],
+)
+def test_invalid_holdings_are_rejected(api: TestClient, payload: dict[str, object]) -> None:
+    login_as(api, "ana@example.com")
+
+    assert api.post("/holdings", json=payload, headers=WEB).status_code == 422
+    assert api.get("/holdings").json() == []
+
+
+def test_entries_can_be_deleted_and_changes_are_audited(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    holding_id = create(api, CDB)
+    entry_id = entry(api, holding_id, "2026-02-01", "withdrawal", "100.00")
+
+    assert api.delete(f"/holdings/{holding_id}/entries/{entry_id}", headers=WEB).status_code == 204
+    assert api.delete(f"/holdings/{holding_id}", headers=WEB).status_code == 204
+
+    assert api.get("/holdings").json() == []
+    actions = [item["action"] for item in api.get("/account/activity", headers=WEB).json()]
+    assert actions[:4] == [
+        "holding.deleted",
+        "holding.entry_deleted",
+        "holding.entry_added",
+        "holding.created",
+    ]
+    details = " ".join(item["detail"] for item in api.get("/account/activity", headers=WEB).json())
+    assert "100" not in details  # auditoria sem valores
+
+
+def test_users_never_see_or_touch_each_others_holdings(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    holding_id = create(api, CDB)
+    entry_id = entry(api, holding_id, "2026-02-01", "deposit", "50.00")
+    api.put("/reserve/goal/BRL", json={"monthly_cost": "4000.00", "months": 6}, headers=WEB)
+    login_as(api, "bia@example.com")
+
+    assert api.get("/holdings").json() == []
+    assert api.get("/reserve").json() == []
+    assert api.get(f"/holdings/{holding_id}").status_code == 404
+    assert api.put(f"/holdings/{holding_id}", json=CDB, headers=WEB).status_code == 404
+    assert api.delete(f"/holdings/{holding_id}", headers=WEB).status_code == 404
+    new_entry = {"entry_date": "2026-03-01", "kind": "deposit", "amount": "1.00"}
+    assert (
+        api.post(f"/holdings/{holding_id}/entries", json=new_entry, headers=WEB).status_code == 404
+    )
+    assert api.delete(f"/holdings/{holding_id}/entries/{entry_id}", headers=WEB).status_code == 404
+    assert api.get("/holdings/123").status_code == 404
+    assert api.get("/portfolio").json()["holdings"] == []
+
+
+def test_holding_routes_require_login_and_the_web_header(api: TestClient) -> None:
+    assert api.get("/holdings").status_code == 401
+    assert api.get("/reserve").status_code == 401
+    login_as(api, "ana@example.com")
+
+    assert api.post("/holdings", json=CDB).status_code == 403
+    holding_id = create(api, CDB)
+    assert api.delete(f"/holdings/{holding_id}").status_code == 403
+    goal = {"monthly_cost": "1.00", "months": 1}
+    assert api.put("/reserve/goal/BRL", json=goal).status_code == 403

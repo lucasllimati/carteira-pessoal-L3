@@ -1,0 +1,145 @@
+"""Eventos da B3 (desdobro, grupamento, bonificação, subscrição): listar e manter.
+
+- Importados vêm do extrato de Movimentação; manuais são lançados pela pessoa.
+- O custo por ação de bonificação e subscrição pode ser informado em qualquer evento,
+  inclusive importado: o extrato não traz esse valor, então informar só completa o
+  lançamento (o PM continua derivado do ledger). A chave de deduplicação não inclui
+  o custo, então reimportar o extrato não duplica o evento.
+- Excluir só vale para eventos manuais; toda mudança trava o usuário, revalida o
+  ledger inteiro e vai para a auditoria (ativo e tipo, sem valores).
+"""
+
+import uuid
+from dataclasses import dataclass
+from datetime import datetime
+
+from carteira.adapters.persistence.repositories import (
+    AuditRepository,
+    CorporateEventRepository,
+    LedgerRepository,
+    to_corporate_event,
+)
+from carteira.application.dedupe import event_fields, first_free_key
+from carteira.application.limits import MAX_EVENTS_PER_USER, check_event_ranges, require_room
+from carteira.domain.errors import DomainError, InvalidTransactionError
+from carteira.domain.ledger import COST_BEARING_EVENTS, CorporateEvent, CorporateEventKind
+from carteira.domain.money import Money
+from carteira.domain.portfolio.position import build_portfolio
+
+EVENT_LABEL = {
+    CorporateEventKind.SPLIT: "desdobro",
+    CorporateEventKind.REVERSE_SPLIT: "grupamento",
+    CorporateEventKind.BONUS: "bonificação",
+    CorporateEventKind.SUBSCRIPTION: "subscrição",
+}
+
+
+class EventNotFoundError(DomainError):
+    """Evento inexistente ou de outro usuário."""
+
+
+class ImportedEventError(DomainError):
+    """Evento importado: sai desfazendo a importação."""
+
+
+class EventInUseError(DomainError):
+    """Excluir deixaria uma venda posterior maior que a posição."""
+
+
+@dataclass(frozen=True, slots=True)
+class EventView:
+    id: uuid.UUID
+    event: CorporateEvent
+    import_id: uuid.UUID | None
+    import_file_name: str | None
+    created_at: datetime
+
+
+def _summary(event: CorporateEvent) -> str:
+    return f"{event.ticker} {EVENT_LABEL[event.kind]} em {event.event_date:%d/%m/%Y}"
+
+
+def list_events(
+    ledger_repo: LedgerRepository, repo: CorporateEventRepository, user_id: uuid.UUID
+) -> list[EventView]:
+    names = {row.id: row.file_name for row in ledger_repo.list_imports(user_id)}
+    return [
+        EventView(
+            id=row.id,
+            event=to_corporate_event(row),
+            import_id=row.import_id,
+            import_file_name=names.get(row.import_id) if row.import_id else None,
+            created_at=row.created_at,
+        )
+        for row in repo.list_rows(user_id)
+    ]
+
+
+def create_event(
+    ledger_repo: LedgerRepository,
+    repo: CorporateEventRepository,
+    audit: AuditRepository,
+    user_id: uuid.UUID,
+    event: CorporateEvent,
+) -> uuid.UUID:
+    check_event_ranges([event])
+    ledger_repo.lock_user(user_id)
+    require_room(repo.count(user_id), 1, MAX_EVENTS_PER_USER)
+    key = first_free_key(event_fields(event), lambda keys: repo.existing_keys(user_id, keys))
+    event_id = repo.add_events(user_id, None, [(event, key)])[0]
+    build_portfolio(ledger_repo.list_ledger(user_id))  # erro desfaz a transação inteira
+    audit.record(user_id, "event.created", _summary(event))
+    return event_id
+
+
+def set_unit_cost(  # noqa: PLR0917 - repositórios + dados da mudança
+    ledger_repo: LedgerRepository,
+    repo: CorporateEventRepository,
+    audit: AuditRepository,
+    user_id: uuid.UUID,
+    event_id: uuid.UUID,
+    unit_cost: Money | None,
+) -> None:
+    """Informa (ou volta a deixar pendente) o custo por ação de um evento."""
+    ledger_repo.lock_user(user_id)
+    row = repo.get(user_id, event_id)
+    if row is None:
+        raise EventNotFoundError("Evento não encontrado.")
+    current = to_corporate_event(row)
+    if current.kind not in COST_BEARING_EVENTS:
+        raise InvalidTransactionError("Só bonificação e subscrição têm custo por ação.")
+    updated = CorporateEvent(
+        event_date=current.event_date,
+        ticker=current.ticker,
+        kind=current.kind,
+        quantity=current.quantity,
+        currency=current.currency,
+        unit_cost=unit_cost,
+    )
+    check_event_ranges([updated])
+    row.unit_cost = None if unit_cost is None else unit_cost.amount
+    audit.record(user_id, "event.cost_set", _summary(updated))
+
+
+def delete_event(
+    ledger_repo: LedgerRepository,
+    repo: CorporateEventRepository,
+    audit: AuditRepository,
+    user_id: uuid.UUID,
+    event_id: uuid.UUID,
+) -> None:
+    ledger_repo.lock_user(user_id)
+    row = repo.get(user_id, event_id)
+    if row is None:
+        raise EventNotFoundError("Evento não encontrado.")
+    if row.import_id is not None:
+        raise ImportedEventError("Eventos importados só saem desfazendo a importação, em Importar.")
+    summary = _summary(to_corporate_event(row))
+    repo.delete(user_id, event_id)
+    try:
+        build_portfolio(ledger_repo.list_ledger(user_id))
+    except DomainError:
+        raise EventInUseError(
+            "Não dá para excluir: vendas posteriores dependem deste evento."
+        ) from None
+    audit.record(user_id, "event.deleted", summary)

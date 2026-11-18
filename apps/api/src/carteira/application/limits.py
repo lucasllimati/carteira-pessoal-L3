@@ -1,0 +1,92 @@
+"""Tetos por conta e faixas de valores que cabem nas colunas do banco.
+
+Uso pessoal/familiar: os tetos protegem a API de listas e cálculos gigantes. As faixas
+espelham as colunas NUMERIC (ver `models.py`): mais casas decimais seriam arredondadas
+em silêncio pelo banco (ou virariam 0 e quebrariam o CHECK > 0).
+"""
+
+from collections.abc import Iterable
+from decimal import Decimal
+
+from carteira.domain.errors import DomainError
+from carteira.domain.holdings import HoldingEntry
+from carteira.domain.income import IncomeEvent
+from carteira.domain.ledger import CorporateEvent, Trade
+
+MAX_TRADES_PER_USER = 50_000
+MAX_INCOME_PER_USER = 50_000
+MAX_EVENTS_PER_USER = 10_000
+MAX_HOLDINGS_PER_USER = 500
+MAX_HOLDING_ENTRIES_PER_USER = 50_000
+
+# Parte inteira de cada coluna.
+_MAX_QUANTITY = Decimal(10) ** 18
+_MAX_UNIT_PRICE = Decimal(10) ** 12
+_MAX_MONEY = Decimal(10) ** 18
+# Casas decimais: NUMERIC(28,10), (20,8) e (20,2).
+_QUANTITY_PLACES = Decimal("1e-10")
+_PRICE_PLACES = Decimal("1e-8")
+_CENT = Decimal("0.01")
+
+
+class ValueOutOfRangeError(DomainError):
+    """Valor que não cabe nas colunas do banco."""
+
+
+class AccountLimitError(DomainError):
+    """A conta passaria do limite de itens."""
+
+
+def require_room(current: int, adding: int, limit: int) -> None:
+    """Recusa a mudança se a conta passaria do limite (conta pelo pior caso)."""
+    if current + adding > limit:
+        raise AccountLimitError(f"Limite de {limit:,} itens por conta atingido.".replace(",", "."))
+
+
+def _fits(value: Decimal, places: Decimal) -> bool:
+    return value == value.quantize(places)
+
+
+def check_trade_ranges(trades: Iterable[Trade]) -> None:
+    for trade in trades:
+        if (
+            trade.quantity >= _MAX_QUANTITY
+            or trade.unit_price.amount >= _MAX_UNIT_PRICE
+            or trade.fees.amount >= _MAX_MONEY
+        ):
+            raise ValueOutOfRangeError("Valores fora do intervalo aceito.")
+        if not (
+            _fits(trade.quantity, _QUANTITY_PLACES)
+            and _fits(trade.unit_price.amount, _PRICE_PLACES)
+            and _fits(trade.fees.amount, _CENT)
+        ):
+            raise ValueOutOfRangeError(
+                "Casas decimais demais (quantidade até 10, preço até 8, custos até 2)."
+            )
+
+
+def check_income_ranges(events: Iterable[IncomeEvent]) -> None:
+    for event in events:
+        if event.amount.amount >= _MAX_MONEY or (
+            event.quantity is not None and event.quantity >= _MAX_QUANTITY
+        ):
+            raise ValueOutOfRangeError("Valores fora do intervalo aceito.")
+        if not _fits(event.amount.amount, _CENT):
+            raise ValueOutOfRangeError("Valores de proventos devem ter até 2 casas decimais.")
+
+
+def check_event_ranges(events: Iterable[CorporateEvent]) -> None:
+    for event in events:
+        cost = event.unit_cost.amount if event.unit_cost is not None else Decimal(0)
+        if event.quantity >= _MAX_QUANTITY or cost >= _MAX_UNIT_PRICE:
+            raise ValueOutOfRangeError("Valores fora do intervalo aceito.")
+        if not (_fits(event.quantity, _QUANTITY_PLACES) and _fits(cost, _PRICE_PLACES)):
+            raise ValueOutOfRangeError("Casas decimais demais (quantidade até 10, custo até 8).")
+
+
+def check_entry_ranges(entries: Iterable[HoldingEntry]) -> None:
+    for entry in entries:
+        if entry.amount.amount >= _MAX_MONEY:
+            raise ValueOutOfRangeError("Valores fora do intervalo aceito.")
+        if not _fits(entry.amount.amount, _CENT):
+            raise ValueOutOfRangeError("Use até 2 casas decimais.")

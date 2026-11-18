@@ -1,0 +1,304 @@
+"""Investimentos acompanhados pelo valor: cadastro, movimentos e resumos.
+
+- Renda fixa, Tesouro, fundos, cripto e saldo em conta não têm cotação: valor e
+  rendimento saem dos aportes, resgates e saldos informados (`domain/holdings.py`).
+- Investimentos marcados como reserva de emergência ficam fora do patrimônio, das
+  classes, das metas e do plano de aporte (ver `reserve.py`).
+- Toda mudança trava o usuário (como as importações) e vai para a auditoria com o
+  nome do investimento, sem valores.
+- Movimentos importados (extrato da B3) só saem desfazendo a importação; o cadastro
+  (nome, classe, instituição, reserva) pode ser editado sempre.
+"""
+
+import unicodedata
+import uuid
+from collections import defaultdict
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+from datetime import date, datetime
+
+from carteira.adapters.persistence.models import HoldingEntryRow, HoldingRow
+from carteira.adapters.persistence.repositories import (
+    AuditRepository,
+    HoldingRepository,
+    LedgerRepository,
+    to_holding_entry,
+)
+from carteira.application.dedupe import first_free_key, holding_entry_fields
+from carteira.application.limits import (
+    MAX_HOLDING_ENTRIES_PER_USER,
+    MAX_HOLDINGS_PER_USER,
+    check_entry_ranges,
+    require_room,
+)
+from carteira.domain.calendar import YearMonth
+from carteira.domain.errors import DomainError, InvalidTransactionError
+from carteira.domain.holdings import (
+    HoldingEntry,
+    HoldingEntryKind,
+    HoldingSummary,
+    MonthYield,
+    monthly_yield,
+    summarize_holding,
+)
+from carteira.domain.money import Currency, Money
+from carteira.domain.portfolio.classes import AssetClass, require_class_for_currency
+
+MAX_NAME = 80
+ENTRY_LABEL = {
+    HoldingEntryKind.DEPOSIT: "aporte",
+    HoldingEntryKind.WITHDRAWAL: "resgate",
+    HoldingEntryKind.BALANCE: "saldo",
+    HoldingEntryKind.CLOSE: "encerramento",
+}
+
+
+class HoldingNotFoundError(DomainError):
+    """Investimento inexistente ou de outro usuário."""
+
+
+class HoldingEntryNotFoundError(DomainError):
+    """Movimento inexistente ou de outro usuário."""
+
+
+class ImportedEntryError(DomainError):
+    """Movimento importado: sai desfazendo a importação."""
+
+
+@dataclass(frozen=True, slots=True)
+class HoldingDraft:
+    """Cadastro de um investimento, já validado."""
+
+    name: str
+    asset_class: AssetClass
+    currency: Currency
+    institution: str | None
+    is_emergency_reserve: bool
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "name", clean_text(self.name, "Nome"))
+        if not self.name:
+            raise InvalidTransactionError("Dê um nome ao investimento.")
+        institution = clean_text(self.institution or "", "Instituição")
+        object.__setattr__(self, "institution", institution or None)
+        require_class_for_currency(self.asset_class, self.currency)
+
+
+@dataclass(frozen=True, slots=True)
+class EntryView:
+    id: uuid.UUID
+    entry: HoldingEntry
+    imported: bool
+    created_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class HoldingView:
+    id: uuid.UUID
+    name: str
+    asset_class: AssetClass
+    currency: Currency
+    institution: str | None
+    is_emergency_reserve: bool
+    imported: bool
+    summary: HoldingSummary
+    entries: tuple[EntryView, ...]
+
+    def monthly(self, until: YearMonth) -> list[MonthYield]:
+        return monthly_yield([e.entry for e in self.entries], self.currency, until)
+
+
+def clean_text(raw: str, field: str) -> str:
+    """Texto curto de cadastro: sem caracteres de controle e espaços repetidos."""
+    text = "".join(c for c in raw if not unicodedata.category(c).startswith("C"))
+    text = " ".join(text.split())
+    if len(text) > MAX_NAME:
+        raise InvalidTransactionError(f"{field}: até {MAX_NAME} caracteres.")
+    return text
+
+
+def _view(row: HoldingRow, entries: Sequence[HoldingEntryRow]) -> HoldingView:
+    currency = Currency(row.currency)
+    views = tuple(
+        EntryView(
+            id=e.id,
+            entry=to_holding_entry(e, currency),
+            imported=e.import_id is not None,
+            created_at=e.created_at,
+        )
+        for e in entries
+    )
+    return HoldingView(
+        id=row.id,
+        name=row.name,
+        asset_class=AssetClass(row.asset_class),
+        currency=currency,
+        institution=row.institution,
+        is_emergency_reserve=row.is_emergency_reserve,
+        imported=row.source_ref is not None,
+        summary=summarize_holding((v.entry for v in views), currency),
+        entries=views,
+    )
+
+
+def list_holdings(repo: HoldingRepository, user_id: uuid.UUID) -> list[HoldingView]:
+    grouped: defaultdict[uuid.UUID, list[HoldingEntryRow]] = defaultdict(list)
+    for entry in repo.entry_rows(user_id):
+        grouped[entry.holding_id].append(entry)
+    return [_view(row, grouped[row.id]) for row in repo.list_rows(user_id)]
+
+
+def get_holding(repo: HoldingRepository, user_id: uuid.UUID, holding_id: uuid.UUID) -> HoldingView:
+    for view in list_holdings(repo, user_id):
+        if view.id == holding_id:
+            return view
+    raise HoldingNotFoundError("Investimento não encontrado.")
+
+
+def _row_or_raise(repo: HoldingRepository, user_id: uuid.UUID, holding_id: uuid.UUID) -> HoldingRow:
+    row = repo.get(user_id, holding_id)
+    if row is None:
+        raise HoldingNotFoundError("Investimento não encontrado.")
+    return row
+
+
+def _insert_entry(
+    repo: HoldingRepository,
+    user_id: uuid.UUID,
+    holding_id: uuid.UUID,
+    entry: HoldingEntry,
+) -> uuid.UUID:
+    key = first_free_key(
+        holding_entry_fields(holding_id, entry),
+        lambda keys: repo.existing_entry_keys(user_id, keys),
+    )
+    return repo.add_entries(user_id, None, [(holding_id, entry, key)])[0]
+
+
+def create_holding(  # noqa: PLR0917 - repositórios + dados do cadastro
+    repo: HoldingRepository,
+    ledger_repo: LedgerRepository,
+    audit: AuditRepository,
+    user_id: uuid.UUID,
+    draft: HoldingDraft,
+    first_entry: HoldingEntry | None = None,
+) -> uuid.UUID:
+    """Cadastra o investimento e, opcionalmente, o primeiro aporte (ou saldo)."""
+    if first_entry is not None:
+        check_entry_ranges([first_entry])
+        if first_entry.amount.currency != draft.currency:
+            raise InvalidTransactionError("Movimento em moeda diferente do investimento.")
+    ledger_repo.lock_user(user_id)
+    require_room(repo.count(user_id), 1, MAX_HOLDINGS_PER_USER)
+    row = repo.add(
+        user_id,
+        name=draft.name,
+        asset_class=draft.asset_class.value,
+        currency=draft.currency.value,
+        institution=draft.institution,
+        is_emergency_reserve=draft.is_emergency_reserve,
+    )
+    if first_entry is not None:
+        require_room(repo.count_entries(user_id), 1, MAX_HOLDING_ENTRIES_PER_USER)
+        _insert_entry(repo, user_id, row.id, first_entry)
+    audit.record(user_id, "holding.created", draft.name)
+    return row.id
+
+
+def update_holding(  # noqa: PLR0917 - repositórios + dados do cadastro
+    repo: HoldingRepository,
+    ledger_repo: LedgerRepository,
+    audit: AuditRepository,
+    user_id: uuid.UUID,
+    holding_id: uuid.UUID,
+    draft: HoldingDraft,
+) -> None:
+    """Edita o cadastro. A moeda não muda: os valores gravados são daquela moeda."""
+    ledger_repo.lock_user(user_id)
+    row = _row_or_raise(repo, user_id, holding_id)
+    if draft.currency.value != row.currency:
+        raise InvalidTransactionError("A moeda de um investimento não muda; cadastre outro.")
+    row.name = draft.name
+    row.asset_class = draft.asset_class.value
+    row.institution = draft.institution
+    row.is_emergency_reserve = draft.is_emergency_reserve
+    audit.record(user_id, "holding.updated", draft.name)
+
+
+def delete_holding(
+    repo: HoldingRepository,
+    ledger_repo: LedgerRepository,
+    audit: AuditRepository,
+    user_id: uuid.UUID,
+    holding_id: uuid.UUID,
+) -> None:
+    """Apaga o investimento e todos os movimentos dele (inclusive importados)."""
+    ledger_repo.lock_user(user_id)
+    row = _row_or_raise(repo, user_id, holding_id)
+    name = row.name
+    repo.delete(user_id, holding_id)
+    audit.record(user_id, "holding.deleted", name)
+
+
+def add_entry(  # noqa: PLR0917 - repositórios + dados do movimento
+    repo: HoldingRepository,
+    ledger_repo: LedgerRepository,
+    audit: AuditRepository,
+    user_id: uuid.UUID,
+    holding_id: uuid.UUID,
+    entry: HoldingEntry,
+) -> uuid.UUID:
+    check_entry_ranges([entry])
+    ledger_repo.lock_user(user_id)
+    row = _row_or_raise(repo, user_id, holding_id)
+    if entry.amount.currency.value != row.currency:
+        raise InvalidTransactionError("Movimento em moeda diferente do investimento.")
+    require_room(repo.count_entries(user_id), 1, MAX_HOLDING_ENTRIES_PER_USER)
+    entry_id = _insert_entry(repo, user_id, holding_id, entry)
+    audit.record(
+        user_id,
+        "holding.entry_added",
+        f"{row.name}: {ENTRY_LABEL[entry.kind]} em {entry.entry_date:%d/%m/%Y}",
+    )
+    return entry_id
+
+
+def delete_entry(  # noqa: PLR0917 - repositórios + ids
+    repo: HoldingRepository,
+    ledger_repo: LedgerRepository,
+    audit: AuditRepository,
+    user_id: uuid.UUID,
+    holding_id: uuid.UUID,
+    entry_id: uuid.UUID,
+) -> None:
+    ledger_repo.lock_user(user_id)
+    row = _row_or_raise(repo, user_id, holding_id)
+    entry = repo.get_entry(user_id, entry_id)
+    if entry is None or entry.holding_id != holding_id:
+        raise HoldingEntryNotFoundError("Movimento não encontrado.")
+    if entry.import_id is not None:
+        raise ImportedEntryError(
+            "Movimentos importados só saem desfazendo a importação, em Importar."
+        )
+    label = (
+        f"{row.name}: {ENTRY_LABEL[HoldingEntryKind(entry.kind)]} em {entry.entry_date:%d/%m/%Y}"
+    )
+    repo.delete_entry(user_id, entry_id)
+    audit.record(user_id, "holding.entry_deleted", label)
+
+
+def outside_reserve(views: Iterable[HoldingView]) -> list[HoldingView]:
+    """Os que contam no patrimônio: fora da reserva e ainda com valor."""
+    return [v for v in views if not v.is_emergency_reserve and v.summary.current_value.amount > 0]
+
+
+def entries_until(view: HoldingView, day: date) -> list[HoldingEntry]:
+    return [e.entry for e in view.entries if e.entry.entry_date <= day]
+
+
+def total_value(views: Iterable[HoldingView], currency: Currency) -> Money:
+    total = Money.zero(currency)
+    for view in views:
+        if view.currency is currency:
+            total += view.summary.current_value
+    return total

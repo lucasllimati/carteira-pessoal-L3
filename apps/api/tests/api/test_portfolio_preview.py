@@ -56,6 +56,7 @@ def test_preview_returns_positions_and_realized_sales_as_decimal_strings() -> No
             "quote_as_of": None,
             "weight_pct": "100.00",
             "asset_class": "acoes",
+            "cost_pending": False,
         }
     ]
     assert body["realized"][0]["profit"] == "192.00"
@@ -178,6 +179,8 @@ def test_preview_summarizes_totals_per_currency() -> None:
             **no_quotes,
             "positions_without_quote": 2,
             "current_value": "750.00",
+            "holdings_value": "0.00",
+            "net_worth": "750.00",
         },
         {
             "currency": "USD",
@@ -186,6 +189,8 @@ def test_preview_summarizes_totals_per_currency() -> None:
             **no_quotes,
             "positions_without_quote": 1,
             "current_value": "500.00",
+            "holdings_value": "0.00",
+            "net_worth": "500.00",
         },
     ]
 

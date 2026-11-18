@@ -19,18 +19,19 @@ from carteira.adapters.persistence.repositories import (
     AllocationRepository,
     AssetRepository,
     AuditRepository,
+    CorporateEventRepository,
+    HoldingRepository,
     IncomeRepository,
     LedgerRepository,
+    ReserveRepository,
     SessionRepository,
     UserRepository,
 )
 from carteira.api.deps import (
     SESSION_COOKIE,
     CurrentUserId,
-    allocation,
-    assets,
+    DbSession,
     audit,
-    income,
     ledger,
     require_web_client,
     sessions,
@@ -68,23 +69,19 @@ class ActivityOut(BaseModel):
     created_at: datetime
 
 
-def _account_data(  # noqa: PLR0917 - repositórios injetados pelo FastAPI
-    user_repo: Users,
-    session_repo: Sessions,
-    ledger_repo: Ledger,
-    income_repo: Annotated[IncomeRepository, Depends(income)],
-    asset_repo: Annotated[AssetRepository, Depends(assets)],
-    allocation_repo: Annotated[AllocationRepository, Depends(allocation)],
-    audit_repo: Audit,
-) -> account.AccountData:
+def _account_data(user_repo: Users, session_repo: Sessions, db: DbSession) -> account.AccountData:
+    # Todos na mesma sessão (transação) da requisição.
     return account.AccountData(
         users=user_repo,
         sessions=session_repo,
-        ledger=ledger_repo,
-        income=income_repo,
-        assets=asset_repo,
-        allocation=allocation_repo,
-        audit=audit_repo,
+        ledger=LedgerRepository(db),
+        income=IncomeRepository(db),
+        assets=AssetRepository(db),
+        allocation=AllocationRepository(db),
+        audit=AuditRepository(db),
+        events=CorporateEventRepository(db),
+        holdings=HoldingRepository(db),
+        reserve=ReserveRepository(db),
     )
 
 

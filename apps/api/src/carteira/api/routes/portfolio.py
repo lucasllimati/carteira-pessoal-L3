@@ -7,7 +7,7 @@ Cotações são opcionais (`?quotes=true`): só então os tickers são enviados 
 provedor de mercado (opt-in exigido para dados que saem da máquina).
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import date, datetime
 from decimal import ROUND_HALF_EVEN, Decimal, localcontext
 from functools import lru_cache
@@ -28,12 +28,15 @@ from pydantic import BaseModel
 from carteira.adapters.connectors.template_csv.parser import TEMPLATE_HEADER
 from carteira.adapters.market_data.yahoo import YahooQuoteProvider
 from carteira.api.deps import require_web_client
+from carteira.api.routes.holdings import HoldingOut, holding_out
 from carteira.application.allocation import (
     ClassSlice,
+    ClassValue,
     Targets,
     class_breakdown,
     resolve_classes,
 )
+from carteira.application.holdings import HoldingView, outside_reserve
 from carteira.application.portfolio_preview import (
     PortfolioPreview,
     UnsupportedFileTypeError,
@@ -79,6 +82,7 @@ class PositionOut(BaseModel):
     quote_as_of: datetime | None = None
     weight_pct: str
     asset_class: str
+    cost_pending: bool = False
 
 
 class SaleOut(BaseModel):
@@ -104,6 +108,9 @@ class CurrencySummaryOut(BaseModel):
     unrealized_profit: str | None = None
     positions_without_quote: int = 0
     current_value: str
+    # Renda fixa e outros fora da reserva; patrimônio = posições + esses investimentos.
+    holdings_value: str = "0.00"
+    net_worth: str = "0.00"
 
 
 class ClassSliceOut(BaseModel):
@@ -125,6 +132,7 @@ class PreviewOut(BaseModel):
     positions: list[PositionOut]
     realized: list[SaleOut]
     classes: list[ClassSliceOut]
+    holdings: list[HoldingOut] = []
 
 
 @lru_cache(maxsize=1)
@@ -133,8 +141,14 @@ def get_quote_provider() -> QuoteProvider:
     return YahooQuoteProvider()
 
 
-def _summary(state: PortfolioState, valued: list[ValuedPosition]) -> list[CurrencySummaryOut]:
+def _summary(
+    state: PortfolioState, valued: list[ValuedPosition], holdings: Sequence[HoldingView]
+) -> list[CurrencySummaryOut]:
     """Totais por moeda (somas em Decimal no servidor; a web só exibe)."""
+    others: dict[Currency, Money] = {}
+    for view in outside_reserve(holdings):
+        zero = Money.zero(view.currency)
+        others[view.currency] = others.get(view.currency, zero) + view.summary.current_value
     costs: dict[Currency, Money] = {}
     profits: dict[Currency, Money] = {}
     market: dict[Currency, Money] = {}
@@ -164,8 +178,13 @@ def _summary(state: PortfolioState, valued: list[ValuedPosition]) -> list[Curren
             unrealized_profit=_optional_amount(unrealized.get(currency)),
             positions_without_quote=missing.get(currency, 0),
             current_value=_amount(current.get(currency, Money.zero(currency))),
+            holdings_value=_amount(others.get(currency, Money.zero(currency))),
+            net_worth=_amount(
+                current.get(currency, Money.zero(currency))
+                + others.get(currency, Money.zero(currency))
+            ),
         )
-        for currency in sorted(costs.keys() | profits.keys())
+        for currency in sorted(costs.keys() | profits.keys() | others.keys())
     ]
 
 
@@ -222,6 +241,7 @@ def build_portfolio_response(
     provider: QuoteProvider,
     class_overrides: Mapping[str, str] | None = None,
     targets: Targets | None = None,
+    holdings: Sequence[HoldingView] = (),
 ) -> PreviewOut:
     """Busca cotações (só com opt-in) e monta a resposta; erro de cálculo vira 422."""
     positions = sorted(result.state.positions.values(), key=lambda p: p.ticker)
@@ -237,6 +257,7 @@ def build_portfolio_response(
             market_quotes=market_quotes,
             class_overrides=class_overrides or {},
             targets=targets or {},
+            holdings=holdings,
         )
     except (ArithmeticError, DomainError):
         raise HTTPException(
@@ -251,6 +272,7 @@ def _build_response(
     market_quotes: Mapping[str, Quote],
     class_overrides: Mapping[str, str],
     targets: Targets,
+    holdings: Sequence[HoldingView],
 ) -> PreviewOut:
     positions = sorted(result.state.positions.values(), key=lambda p: p.ticker)
     valued = value_positions(positions, market_quotes)
@@ -263,12 +285,16 @@ def _build_response(
         trades_read=result.trades_read,
         quotes_requested=quotes,
         errors=[LineErrorOut(line=e.line, message=e.message) for e in result.errors],
-        summary=_summary(result.state, valued),
+        summary=_summary(result.state, valued, holdings),
         positions=[
             _position_out(item, weights[item.position.ticker], classes[item.position.ticker].value)
             for item in valued
         ],
-        classes=[_slice_out(s) for s in class_breakdown(valued, classes, targets)],
+        classes=[
+            _slice_out(s)
+            for s in class_breakdown(valued, classes, targets, holding_values(holdings))
+        ],
+        holdings=[holding_out(view) for view in holdings],
         realized=[
             SaleOut(
                 trade_date=s.trade_date,
@@ -312,7 +338,23 @@ def _position_out(item: ValuedPosition, weight: Decimal, asset_class: str) -> Po
         quote_as_of=None if quote is None else quote.as_of,
         weight_pct=_optional_pct(weight) or "0.00",
         asset_class=asset_class,
+        cost_pending=position.cost_pending,
     )
+
+
+def holding_values(holdings: Sequence[HoldingView]) -> list[ClassValue]:
+    """Investimentos que entram nas classes e no plano (fora da reserva, com valor)."""
+    return [
+        ClassValue(
+            currency=view.currency,
+            asset_class=view.asset_class,
+            current_value=view.summary.current_value,
+            total_cost=view.summary.deposits - view.summary.withdrawals
+            if view.summary.deposits.amount >= view.summary.withdrawals.amount
+            else Money.zero(view.currency),
+        )
+        for view in outside_reserve(holdings)
+    ]
 
 
 @router.get("/template.csv")

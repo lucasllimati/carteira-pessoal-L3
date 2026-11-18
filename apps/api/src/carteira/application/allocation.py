@@ -4,6 +4,8 @@
   a sugestão do domínio. Uma escolha que não combina com a moeda do ativo é ignorada.
 - Metas valem por moeda (reais e dólares são patrimônios separados, sem câmbio).
 - O plano de aporte usa o valor atual estimado (mercado quando há cotação, senão custo).
+- Investimentos acompanhados pelo valor (renda fixa, cripto, conta...) entram nas
+  classes e no plano pelo valor atual (`extra`); os da reserva de emergência, não.
 """
 
 import uuid
@@ -38,6 +40,11 @@ CLASS_LABEL = {
     AssetClass.STOCKS: "Stocks",
     AssetClass.ETFS_EXTERIOR: "ETFs exterior",
     AssetClass.REITS: "REITs",
+    AssetClass.RENDA_FIXA: "Renda fixa",
+    AssetClass.TESOURO: "Tesouro Direto",
+    AssetClass.FUNDOS: "Fundos",
+    AssetClass.CRIPTO: "Cripto",
+    AssetClass.CAIXA: "Saldo em conta",
     AssetClass.OUTROS: "Outros",
 }
 CURRENCY_LABEL = {Currency.BRL: "reais", Currency.USD: "dólares"}
@@ -62,6 +69,16 @@ class ClassSlice:
     weight_pct: Decimal
     target_pct: Decimal | None
     positions: int
+
+
+@dataclass(frozen=True, slots=True)
+class ClassValue:
+    """Valor de algo fora das posições (investimento acompanhado pelo valor)."""
+
+    currency: Currency
+    asset_class: AssetClass
+    current_value: Money
+    total_cost: Money
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,7 +111,10 @@ def parse_targets(raw: Mapping[str, Mapping[str, Decimal]]) -> Targets:
 
 
 def class_breakdown(
-    valued: Iterable[ValuedPosition], classes: Mapping[str, AssetClass], targets: Targets
+    valued: Iterable[ValuedPosition],
+    classes: Mapping[str, AssetClass],
+    targets: Targets,
+    extra: Iterable[ClassValue] = (),
 ) -> list[ClassSlice]:
     current: dict[tuple[Currency, AssetClass], Money] = {}
     costs: dict[tuple[Currency, AssetClass], Money] = {}
@@ -108,6 +128,13 @@ def class_breakdown(
         costs[key] = costs.get(key, zero) + item.position.total_cost
         counts[key] = counts.get(key, 0) + 1
         totals[currency] = totals.get(currency, zero) + item.current_value
+    for other in extra:
+        key = (other.currency, other.asset_class)
+        zero = Money.zero(other.currency)
+        current[key] = current.get(key, zero) + other.current_value
+        costs[key] = costs.get(key, zero) + other.total_cost
+        counts[key] = counts.get(key, 0) + 1
+        totals[other.currency] = totals.get(other.currency, zero) + other.current_value
     for currency, values in targets.items():
         for asset_class in values:
             current.setdefault((currency, asset_class), Money.zero(currency))
@@ -140,6 +167,7 @@ def contribution_plan(
     classes: Mapping[str, AssetClass],
     targets: Mapping[AssetClass, Decimal],
     contribution: Money,
+    extra: Iterable[ClassValue] = (),
 ) -> list[PlanItem]:
     if not targets:
         raise MissingTargetsError("Defina as metas desta moeda antes de planejar o aporte.")
@@ -150,6 +178,11 @@ def contribution_plan(
             continue
         asset_class = classes[item.position.ticker]
         current[asset_class] = current.get(asset_class, Money.zero(currency)) + item.current_value
+    for other in extra:
+        if other.currency == currency:
+            current[other.asset_class] = (
+                current.get(other.asset_class, Money.zero(currency)) + other.current_value
+            )
     plan = plan_contribution(current, targets, contribution)
     zero = Money.zero(currency)
     with localcontext(DOMAIN_DECIMAL_CONTEXT):

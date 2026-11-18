@@ -121,20 +121,33 @@ def test_invalid_income_is_rejected(api: TestClient, payload: dict[str, str]) ->
     assert api.post("/income", json=payload, headers=WEB).status_code == 422
 
 
-def test_b3_statement_imports_only_income_and_is_idempotent(api: TestClient) -> None:
+def test_b3_statement_imports_income_and_settlements_and_is_idempotent(
+    api: TestClient,
+) -> None:
     login_as(api, "ana@example.com")
 
     first = send(api, EXTRATO, "movimentacao.xlsx")
     again = send(api, EXTRATO, "movimentacao.xlsx")
 
-    assert (first["kind"], first["inserted"], first["source"]) == ("income", 2, "b3_movimentacao")
+    assert (first["kind"], first["inserted"], first["source"]) == (
+        "statement",
+        3,
+        "b3_movimentacao",
+    )
+    assert {item["kind"]: item["inserted"] for item in first["breakdown"]} == {
+        "trades": 1,
+        "events": 0,
+        "income": 2,
+        "fixed_income": 0,
+    }
     assert again["already_imported"] is True
     events = api.get("/income").json()["events"]
     assert sorted((e["ticker"], e["kind"], e["source"]) for e in events) == [
         ("ITSA4", "dividendo", "import"),
         ("MXRF11", "rendimento", "import"),
     ]
-    assert api.get("/trades").json() == []  # liquidações não viram negociações
+    [trade] = api.get("/trades").json()  # a liquidação virou compra
+    assert (trade["ticker"], trade["side"], trade["trade_date"]) == ("ITSA4", "buy", "2026-10-20")
 
 
 def test_undoing_the_statement_import_removes_its_income(api: TestClient) -> None:
@@ -204,7 +217,7 @@ def test_manual_income_is_not_duplicated_by_a_later_import(api: TestClient) -> N
 
     result = send(api, EXTRATO, "movimentacao.xlsx")
 
-    assert (result["inserted"], result["duplicates"]) == (1, 1)
+    assert (result["inserted"], result["duplicates"]) == (2, 1)  # 1 provento + 1 compra
     assert len(api.get("/income").json()["events"]) == 2
 
 
