@@ -22,6 +22,7 @@ from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency, Money
 DEPOSIT = HoldingEntryKind.DEPOSIT
 WITHDRAWAL = HoldingEntryKind.WITHDRAWAL
 BALANCE = HoldingEntryKind.BALANCE
+CLOSE = HoldingEntryKind.CLOSE
 
 
 def brl(amount: str) -> Money:
@@ -97,6 +98,43 @@ def test_redemption_above_the_value_is_yield_and_closes_the_holding() -> None:
     assert summary.closed
 
 
+def test_close_takes_out_whatever_is_there_without_inventing_yield() -> None:
+    # Vencimento sem valor no extrato da B3: encerra pelo valor que o investimento tinha.
+    summary = summarize_holding(
+        [entry(date(2025, 1, 5), DEPOSIT, "1000"), entry(date(2026, 1, 5), CLOSE, "0")],
+        Currency.BRL,
+    )
+
+    assert (summary.current_value, summary.withdrawals, summary.yield_amount) == (
+        brl("0"),
+        brl("1000"),
+        brl("0"),
+    )
+    assert summary.closed
+
+
+def test_balance_on_the_closing_day_sets_the_final_value() -> None:
+    summary = summarize_holding(
+        [
+            entry(date(2025, 1, 5), DEPOSIT, "1000"),
+            entry(date(2026, 1, 5), CLOSE, "0"),
+            entry(date(2026, 1, 5), BALANCE, "1105.30"),
+        ],
+        Currency.BRL,
+    )
+
+    assert (summary.withdrawals, summary.yield_amount, summary.closed) == (
+        brl("1105.30"),
+        brl("105.30"),
+        True,
+    )
+
+
+def test_close_has_no_amount() -> None:
+    with pytest.raises(InvalidTransactionError):
+        entry(date(2026, 1, 5), CLOSE, "10")
+
+
 def test_balance_can_show_a_loss() -> None:
     summary = summarize_holding(
         [entry(date(2026, 1, 5), DEPOSIT, "1000"), entry(date(2026, 2, 1), BALANCE, "900")],
@@ -123,7 +161,7 @@ def test_entries_must_be_in_the_holding_currency() -> None:
 
 @pytest.mark.parametrize(
     ("kind", "amount"),
-    [(DEPOSIT, "0"), (WITHDRAWAL, "-1"), (BALANCE, "-0.01")],
+    [(DEPOSIT, "0"), (WITHDRAWAL, "-1"), (BALANCE, "-0.01"), (CLOSE, "-1")],
 )
 def test_invalid_amounts_are_refused(kind: HoldingEntryKind, amount: str) -> None:
     with pytest.raises(InvalidTransactionError):
@@ -185,7 +223,7 @@ def test_reserve_goal_limits(cost: str, months: int) -> None:
 
 
 _amounts = st.decimals(min_value=Decimal("0.01"), max_value=Decimal("100000"), places=2)
-_kinds = st.sampled_from(list(HoldingEntryKind))
+_kinds = st.sampled_from([DEPOSIT, WITHDRAWAL, BALANCE])
 
 
 @given(

@@ -8,10 +8,12 @@ sai dos saldos:
 - resgate maior que o valor (vencimento com juros, sem saldo informado antes): o
   excesso é rendimento e o valor zera;
 - saldo informado: rendimento += saldo - valor anterior; o valor passa a ser o saldo;
-- sem nenhum saldo, valor = aportes - resgates e o rendimento é zero.
+- sem nenhum saldo, valor = aportes - resgates e o rendimento é zero;
+- encerramento (vencimento sem valor no extrato da B3): sai o valor que houver, sem
+  inventar rendimento; um saldo informado no mesmo dia define o valor final.
 
-Na mesma data, aportes vêm antes dos resgates e o saldo por último (é o saldo ao fim
-do dia). Valor zero com movimentos = investimento encerrado.
+Na mesma data: aportes, resgates, saldo (o saldo ao fim do dia) e encerramento.
+Valor zero com movimentos = investimento encerrado.
 
 Rendimento do mês = soma do rendimento reconhecido no mês (quando o saldo é
 informado). O % do mês usa o método de Simple Dietz: rendimento ÷ (valor no início do
@@ -38,9 +40,15 @@ class HoldingEntryKind(StrEnum):
     DEPOSIT = "deposit"  # aporte
     WITHDRAWAL = "withdrawal"  # resgate
     BALANCE = "balance"  # saldo informado
+    CLOSE = "close"  # encerramento: sai tudo, valor sem informar
 
 
-_ORDER = {HoldingEntryKind.DEPOSIT: 0, HoldingEntryKind.WITHDRAWAL: 1, HoldingEntryKind.BALANCE: 2}
+_ORDER = {
+    HoldingEntryKind.DEPOSIT: 0,
+    HoldingEntryKind.WITHDRAWAL: 1,
+    HoldingEntryKind.BALANCE: 2,
+    HoldingEntryKind.CLOSE: 3,
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,7 +63,10 @@ class HoldingEntry:
             object.__setattr__(self, "kind", HoldingEntryKind(self.kind))
         except ValueError:
             raise InvalidTransactionError("Tipo de movimento desconhecido.") from None
-        if self.kind is HoldingEntryKind.BALANCE:
+        if self.kind is HoldingEntryKind.CLOSE:
+            if self.amount.amount != 0:
+                raise InvalidTransactionError("Encerramento não tem valor.")
+        elif self.kind is HoldingEntryKind.BALANCE:
             if self.amount.amount < 0:
                 raise InvalidTransactionError("Saldo não pode ser negativo.")
         elif self.amount.amount <= 0:
@@ -89,6 +100,8 @@ class _Step:
     entry: HoldingEntry
     value_after: Decimal
     yield_delta: Decimal
+    deposited: Decimal
+    withdrawn: Decimal  # no encerramento, o valor que havia
 
 
 def _steps(entries: Iterable[HoldingEntry], currency: Currency) -> Iterator[_Step]:
@@ -101,16 +114,20 @@ def _steps(entries: Iterable[HoldingEntry], currency: Currency) -> Iterator[_Ste
             if entry.amount.currency != currency:
                 raise InvalidTransactionError("Movimento em moeda diferente do investimento.")
             amount = entry.amount.amount
-            gained = Decimal(0)
+            gained = deposited = withdrawn = Decimal(0)
             if entry.kind is HoldingEntryKind.DEPOSIT:
+                deposited = amount
                 value += amount
             elif entry.kind is HoldingEntryKind.WITHDRAWAL:
+                withdrawn = amount
                 gained = max(amount - value, Decimal(0))
                 value = max(value - amount, Decimal(0))
+            elif entry.kind is HoldingEntryKind.CLOSE:
+                withdrawn, value = value, Decimal(0)
             else:
                 gained = amount - value
                 value = amount
-            yield _Step(entry, value, gained)
+            yield _Step(entry, value, gained, deposited, withdrawn)
 
 
 def summarize_holding(entries: Iterable[HoldingEntry], currency: Currency) -> HoldingSummary:
@@ -118,12 +135,9 @@ def summarize_holding(entries: Iterable[HoldingEntry], currency: Currency) -> Ho
     as_of: date | None = None
     with localcontext(DOMAIN_DECIMAL_CONTEXT):
         for step in _steps(entries, currency):
-            kind, amount = step.entry.kind, step.entry.amount.amount
-            if kind is HoldingEntryKind.DEPOSIT:
-                deposits += amount
-            elif kind is HoldingEntryKind.WITHDRAWAL:
-                withdrawals += amount
-            else:
+            deposits += step.deposited
+            withdrawals += step.withdrawn
+            if step.entry.kind is HoldingEntryKind.BALANCE:
                 as_of = step.entry.entry_date
             gained += step.yield_delta
             value = step.value_after
@@ -165,12 +179,8 @@ def monthly_yield(
     with localcontext(DOMAIN_DECIMAL_CONTEXT):
         for step in _steps(entries, currency):
             month = YearMonth.from_date(step.entry.entry_date)
-            kind, amount = step.entry.kind, step.entry.amount.amount
-            if kind is HoldingEntryKind.DEPOSIT:
-                flows[month] = flows.get(month, Decimal(0)) + amount
-            elif kind is HoldingEntryKind.WITHDRAWAL:
-                flows[month] = flows.get(month, Decimal(0)) - amount
-            if kind is HoldingEntryKind.BALANCE or step.yield_delta:
+            flows[month] = flows.get(month, Decimal(0)) + step.deposited - step.withdrawn
+            if step.entry.kind is HoldingEntryKind.BALANCE or step.yield_delta:
                 known.add(month)
             gained[month] = gained.get(month, Decimal(0)) + step.yield_delta
             end_value[month] = step.value_after
