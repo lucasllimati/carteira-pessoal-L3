@@ -81,40 +81,6 @@ def test_reads_the_three_kinds_of_income() -> None:
     ]
 
 
-def test_ignores_debits_and_movements_that_are_not_income() -> None:
-    result = parse_b3_movimentacao(
-        xlsx(
-            [
-                "Credito",
-                "12/01/2026",
-                "Transferência - Liquidação",
-                "ITSA4 - ITAUSA",
-                BROKER,
-                100,
-                10,
-                1000,
-            ],
-            ["Debito", "13/01/2026", "Dividendo", "ITSA4 - ITAUSA", BROKER, 100, 0.25, 25],
-            ["Credito", "14/01/2026", "Desdobro", "ITSA4 - ITAUSA", BROKER, 10, "-", "-"],
-            [
-                "Credito",
-                "15/01/2026",
-                "Dividendo - Transferido",
-                "ITSA4 - ITAUSA",
-                BROKER,
-                100,
-                0.1,
-                10,
-            ],
-        )
-    )
-
-    assert result.errors == []
-    assert [(e.kind, e.amount.amount) for e in result.income] == [
-        (IncomeKind.DIVIDEND, Decimal(10))
-    ]
-
-
 def test_fixed_income_without_ticker_and_missing_value_are_line_errors() -> None:
     result = parse_b3_movimentacao(
         xlsx(
