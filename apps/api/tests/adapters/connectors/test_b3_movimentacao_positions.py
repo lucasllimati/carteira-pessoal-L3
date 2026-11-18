@@ -305,3 +305,54 @@ def test_a_real_buy_before_the_lending_return_stays_a_buy() -> None:
     )
 
     assert [t.trade_date for t in result.trades] == [date(2026, 1, 5), date(2026, 2, 20)]
+
+
+def test_lending_pairing_stays_fast_on_a_hostile_statement() -> None:
+    # Milhares de saídas, créditos e empréstimos no mesmo ativo e quantidade: o
+    # pareamento antigo era cúbico nisso. Agora é por índice e busca binária.
+    from datetime import timedelta  # noqa: PLC0415
+
+    from carteira.adapters.connectors.b3_movimentacao import parser  # noqa: PLC0415
+
+    start = date(2021, 1, 1)
+    rows = []
+    for i in range(3000):
+        day = start + timedelta(days=i)
+        common = {"label": "x", "product": "BBAS3", "ticker": "BBAS3", "quantity": Decimal(1)}
+        rows.append(
+            parser._Row(
+                line=3 * i,
+                credit=False,
+                day=day,
+                movement="transferencia - liquidacao",
+                price=None,
+                value=None,
+                **common,
+            )
+        )
+        rows.append(
+            parser._Row(
+                line=3 * i + 1,
+                credit=True,
+                day=day,
+                movement="emprestimo",
+                price=None,
+                value=None,
+                **common,
+            )
+        )
+        rows.append(
+            parser._Row(
+                line=3 * i + 2,
+                credit=True,
+                day=day,
+                movement="transferencia - liquidacao",
+                price=Decimal(1),
+                value=None,
+                **common,
+            )
+        )
+
+    returns = parser._lending_returns(rows)
+
+    assert len(returns) == 3000

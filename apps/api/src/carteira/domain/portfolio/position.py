@@ -49,6 +49,9 @@ _CORPORATE_ACTIONS_FIRST = 0
 _TRADES_AFTER = 1
 DAY_TRADE_REASON = "Compra e venda no mesmo dia (day trade) ainda não são suportadas."
 BREAKS_SAVED_REASON = "Conflita com lançamentos já salvos deste ativo."
+# Teto de lançamentos reaplicados quando um candidato quebra um lançamento salvo
+# (decisão candidato a candidato): protege a API de um extrato montado para ser lento.
+MAX_RECHECK_WORK = 2_000_000
 
 
 @dataclass(frozen=True, slots=True)
@@ -204,6 +207,14 @@ def _check_ticker(saved: list[_Tagged], new: list[_Tagged], rejected: dict[int, 
     base = _run(saved, {}, skip_failed_candidates=False)
     if base is not None:
         raise base[1]
+    if len(new) * (len(saved) + len(new)) > MAX_RECHECK_WORK:
+        ticker = saved[0][0].ticker if saved else new[0][0].ticker
+        raise UnsupportedOperationError(
+            f"Lançamentos demais de {ticker} conflitam com os já salvos. Desfaça a "
+            "importação anterior deste período e importe de novo.",
+            ticker=ticker,
+            trade_date=_date_and_rank(new[0][0])[0],
+        )
     # Decide candidato a candidato, na ordem: entra só o que mantém tudo cabendo.
     accepted: list[_Tagged] = []
     for item in sorted(new, key=_tagged_order):

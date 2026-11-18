@@ -27,6 +27,8 @@ linhas e colunas limitadas e erro genérico de arquivo.
 
 import io
 import re
+from bisect import bisect_left
+from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -243,30 +245,59 @@ def _skip(result: ParseResult, label: str) -> None:
     result.skipped[label] = result.skipped.get(label, 0) + 1
 
 
+type _LoanKey = tuple[str | None, Decimal | None]
+
+
 def _lending_returns(rows: list[_Row]) -> set[int]:
-    """Linhas de crédito com preço que só devolvem ações emprestadas."""
-    lent = [r for r in rows if r.movement == _SETTLEMENT and not r.credit and not r.price]
-    loans = [r for r in rows if r.movement == _LENDING]
-    settled_in = sorted(
-        (r for r in rows if r.movement == _SETTLEMENT and r.credit and r.price),
+    """Linhas de crédito com preço que só devolvem ações emprestadas.
+
+    Para cada saída sem preço (em ordem de data), o retorno é o primeiro crédito com
+    preço do mesmo ativo e quantidade, na data da saída ou depois, que tenha uma linha
+    "Empréstimo" da mesma quantidade até 3 dias antes. Índices por (ativo, quantidade)
+    e busca binária: um arquivo montado para ser lento (tudo no mesmo ativo) continua
+    rápido.
+    """
+    loan_days: defaultdict[_LoanKey, list[date]] = defaultdict(list)
+    candidates: defaultdict[_LoanKey, list[_Row]] = defaultdict(list)
+    for row in rows:
+        key = (row.ticker, row.quantity)
+        if row.movement == _LENDING:
+            loan_days[key].append(row.day)
+        elif row.movement == _SETTLEMENT and row.credit and row.price:
+            candidates[key].append(row)
+    for days in loan_days.values():
+        days.sort()
+    # Só os créditos com "Empréstimo" logo antes podem ser retorno.
+    returnable: dict[_LoanKey, list[_Row]] = {}
+    for key, settled in candidates.items():
+        days = loan_days.get(key, [])
+        returnable[key] = sorted(
+            (c for c in settled if _loan_before(days, c.day)), key=lambda c: (c.day, c.line)
+        )
+    lent = sorted(
+        (r for r in rows if r.movement == _SETTLEMENT and not r.credit and not r.price),
         key=lambda r: (r.day, r.line),
     )
     returns: set[int] = set()
-    for out in sorted(lent, key=lambda r: (r.day, r.line)):
-        for back in settled_in:
-            if back.line in returns or back.day < out.day:
-                continue
-            if back.ticker != out.ticker or back.quantity != out.quantity:
-                continue
-            if any(
-                loan.ticker == out.ticker
-                and loan.quantity == out.quantity
-                and timedelta(0) <= back.day - loan.day <= _LENDING_WINDOW
-                for loan in loans
-            ):
-                returns.add(back.line)
-                break
+    cursor: dict[_LoanKey, int] = {}
+    for out in lent:
+        key = (out.ticker, out.quantity)
+        queue = returnable.get(key, [])
+        position = cursor.get(key, 0)
+        # Saídas em ordem de data: o que ficou para trás já foi usado ou é anterior.
+        while position < len(queue) and queue[position].day < out.day:
+            position += 1
+        if position < len(queue):
+            returns.add(queue[position].line)
+            position += 1
+        cursor[key] = position
     return returns
+
+
+def _loan_before(days: list[date], day: date) -> bool:
+    """Há linha "Empréstimo" entre `day` - 3 dias e `day`?"""
+    index = bisect_left(days, day - _LENDING_WINDOW)
+    return index < len(days) and days[index] <= day
 
 
 def _settlement(row: _Row, lending_returns: set[int], result: ParseResult) -> None:

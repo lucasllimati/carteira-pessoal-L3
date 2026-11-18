@@ -10,6 +10,7 @@ Limitação: se a B3 juntar vários negócios do dia numa liquidação só, a qu
 bate e o par não é reconhecido (ver README, "Duas fontes").
 """
 
+from bisect import bisect_left
 from collections import defaultdict
 from collections.abc import Sequence
 from datetime import date, timedelta
@@ -42,19 +43,24 @@ def _match(
     by_key: defaultdict[_Key, list[date]] = defaultdict(list)
     for trade in pool:
         by_key[_key(trade)].append(trade.trade_date)
+    for dates in by_key.values():
+        dates.sort()
     matched: set[int] = set()
     for index, trade in enumerate(candidates):
-        dates = by_key.get(_key(trade))
-        if not dates:
+        found = by_key.get(_key(trade))
+        if not found:
             continue
-        for position, other in enumerate(dates):
-            settlement, traded = (
-                (trade.trade_date, other) if candidate_is_settlement else (other, trade.trade_date)
-            )
-            if timedelta(0) <= settlement - traded <= SETTLEMENT_WINDOW:
-                del dates[position]
-                matched.add(index)
-                break
+        # Liquidação nova: pregão salvo em [liquidação - 7, liquidação].
+        # Negócio novo: liquidação salva em [pregão, pregão + 7].
+        low, high = (
+            (trade.trade_date - SETTLEMENT_WINDOW, trade.trade_date)
+            if candidate_is_settlement
+            else (trade.trade_date, trade.trade_date + SETTLEMENT_WINDOW)
+        )
+        position = bisect_left(found, low)
+        if position < len(found) and found[position] <= high:
+            del found[position]  # cada lançamento salvo casa uma vez só
+            matched.add(index)
     return matched
 
 

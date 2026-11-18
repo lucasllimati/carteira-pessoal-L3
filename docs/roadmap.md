@@ -39,6 +39,16 @@ Estrutura, qualidade, segurança de pipeline, configuração do Claude Code (ADR
 - Notificações push no PWA (data-com, pagamento, DARF, vencimentos).
 
 
+## Fase B (2026-11-18): renda fixa e outros, reserva e extrato completo
+
+- Feito: investimentos acompanhados pelo valor (renda fixa, Tesouro, fundos, cripto, saldo em conta), reserva de emergência fora do patrimônio com meta e rendimento, eventos corporativos com custo a informar e o extrato de Movimentação da B3 montando a carteira inteira (ADR 0004, plano `docs/plans/2026-11-18-holdings-reserve-movimentacao.md`).
+- Itens 1 e 5 da tabela abaixo: o 1 está feito; o 5 está feito pelo valor (saldo informado), e falta o indexador com marcação na curva.
+- Novos próximos passos:
+  - comparar o rendimento da reserva e da renda fixa com o CDI;
+  - lembrete mensal para atualizar os saldos;
+  - aluguel de ações e reembolsos do extrato como proventos;
+  - custo de bonificação e subscrição sugerido por fonte pública (opt-in).
+
 ## Próximos passos priorizados (depois da fase A)
 
 Ordem sugerida pelo valor para centralizar tudo e pelo que já existe no modelo de dados.
