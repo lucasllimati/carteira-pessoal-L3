@@ -12,6 +12,7 @@ import {
   EntriesIcon,
   EyeIcon,
   EyeOffIcon,
+  FixedIncomeIcon,
   ImportIcon,
   IncomeIcon,
   LogoutIcon,
@@ -19,6 +20,7 @@ import {
   OverviewIcon,
   PlusIcon,
   PositionsIcon,
+  ReserveIcon,
   TaxIcon,
 } from "./icons";
 import { Modal } from "./modal";
@@ -34,6 +36,8 @@ type NavItem = {
 const NAV: NavItem[] = [
   { href: "/", label: "Visão geral", Icon: OverviewIcon },
   { href: "/carteira", label: "Posições", Icon: PositionsIcon },
+  { href: "/renda-fixa", label: "Renda fixa e outros", Icon: FixedIncomeIcon },
+  { href: "/reserva", label: "Reserva", Icon: ReserveIcon },
   { href: "/proventos", label: "Proventos", Icon: IncomeIcon },
   { href: "/lancamentos", label: "Lançamentos", Icon: EntriesIcon },
   { href: "/importar", label: "Importar", Icon: ImportIcon },
@@ -49,13 +53,18 @@ const MORE: NavItem = { href: "/mais", label: "Mais", Icon: MoreIcon };
 const ACCOUNT: NavItem = { href: "/conta", label: "Conta e privacidade", Icon: AccountIcon };
 // Celular: Início, Posições, + (adicionar), Proventos e Mais.
 const MOBILE_LEFT: NavItem[] = [NAV[0], NAV[1]];
-const MOBILE_RIGHT: NavItem[] = [NAV[2], MORE];
+const MOBILE_RIGHT: NavItem[] = [NAV[4], MORE];
 
 const ADD_ACTIONS = [
   {
     href: "/lancamentos?novo=1",
     label: "Nova compra ou venda",
     hint: "Lançar à mão, como na Nomad",
+  },
+  {
+    href: "/renda-fixa?novo=1",
+    label: "Novo investimento",
+    hint: "Renda fixa, Tesouro, cripto, saldo em conta",
   },
   {
     href: "/proventos?novo=1",

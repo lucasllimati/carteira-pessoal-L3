@@ -1,0 +1,475 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+
+import { ColumnChart } from "@/components/charts/column-chart";
+import { CurrencySwitch } from "@/components/currency-switch";
+import { SignedMoney } from "@/components/finance";
+import { HoldingDetail } from "@/components/holding-detail";
+import { HoldingForm } from "@/components/holding-form";
+import { LoadError } from "@/components/load-error";
+import { Modal } from "@/components/modal";
+import { usePortfolio } from "@/components/portfolio-provider";
+import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
+import { useResource } from "@/components/use-resource";
+import * as api from "@/lib/api";
+import type { Holding, ReserveOverview } from "@/lib/api";
+import { progressPercent } from "@/lib/decimal";
+import type { CurrencyCode } from "@/lib/format";
+import {
+  formatCompactMoney,
+  formatDate,
+  formatMoney,
+  formatMonth,
+  formatMonthLong,
+  formatPercent,
+  toChartNumber,
+} from "@/lib/format";
+import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
+
+const MONTHS = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
+const SECONDARY =
+  "border-line hover:bg-mist focus-visible:outline-brand rounded-full border px-4 py-2 text-sm font-semibold focus-visible:outline-2";
+
+export function ReserveView() {
+  const { hidden, refresh } = usePortfolio();
+  const reserve = useResource(api.getReserve);
+  const holdings = useResource(api.listHoldings);
+  const [adding, setAdding] = useState(false);
+
+  async function changed() {
+    await Promise.all([reserve.reload(), holdings.reload(), refresh()]);
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <h1 className="sr-only">Reserva de emergência</h1>
+      {(reserve.state.kind === "loading" || holdings.state.kind === "loading") && (
+        <div className="bg-surface h-56 animate-pulse rounded-[28px]" />
+      )}
+      {reserve.state.kind === "error" && (
+        <LoadError message={reserve.state.message} onRetry={reserve.reload} />
+      )}
+      {holdings.state.kind === "error" && (
+        <LoadError message={holdings.state.message} onRetry={holdings.reload} />
+      )}
+      {reserve.state.kind === "ready" &&
+        holdings.state.kind === "ready" &&
+        (reserve.state.data.length === 0 ? (
+          <EmptyReserve onAdd={() => setAdding(true)} />
+        ) : (
+          <ReserveDashboard
+            overviews={reserve.state.data}
+            holdings={holdings.state.data.filter((h) => h.is_emergency_reserve && !h.closed)}
+            hidden={hidden}
+            onAdd={() => setAdding(true)}
+            onChanged={changed}
+          />
+        ))}
+      <Modal open={adding} onClose={() => setAdding(false)} title="Adicionar à reserva">
+        <HoldingForm
+          reserve
+          onSaved={async () => {
+            setAdding(false);
+            await changed();
+          }}
+        />
+      </Modal>
+    </div>
+  );
+}
+
+function EmptyReserve({ onAdd }: { onAdd: () => void }) {
+  return (
+    <section className="bg-panel text-on-panel rounded-[28px] px-6 py-10 sm:px-10">
+      <h2 className="font-display max-w-xl text-3xl font-semibold text-balance">
+        Separe a reserva de emergência do patrimônio
+      </h2>
+      <p className="text-on-panel-muted mt-4 max-w-prose">
+        A reserva é o dinheiro para imprevistos, com liquidez diária (conta remunerada, CDB de
+        liquidez, Tesouro Selic). Aqui ela fica fora do patrimônio e das metas, e você acompanha
+        quanto rende e quantos meses de custo de vida ela cobre.
+      </p>
+      <div className="mt-6 flex flex-wrap gap-3">
+        <button
+          type="button"
+          onClick={onAdd}
+          className="bg-accent text-on-accent rounded-full px-5 py-2.5 text-sm font-semibold"
+        >
+          Cadastrar reserva
+        </button>
+        <Link
+          href="/renda-fixa"
+          className="border-panel-line text-on-panel hover:bg-panel-line/40 rounded-full border px-5 py-2.5 text-sm font-semibold"
+        >
+          Marcar um investimento que já existe
+        </Link>
+      </div>
+    </section>
+  );
+}
+
+function ReserveDashboard({
+  overviews,
+  holdings,
+  hidden,
+  onAdd,
+  onChanged,
+}: {
+  overviews: ReserveOverview[];
+  holdings: Holding[];
+  hidden: boolean;
+  onAdd: () => void;
+  onChanged: () => Promise<void>;
+}) {
+  const currencies = overviews.map((o) => o.currency);
+  const [chosen, setChosen] = useState<CurrencyCode>(currencies[0] ?? "BRL");
+  const currency = currencies.includes(chosen) ? chosen : (currencies[0] ?? "BRL");
+  const overview = overviews.find((o) => o.currency === currency);
+  const [editingGoal, setEditingGoal] = useState(false);
+  const [selected, setSelected] = useState<Holding | null>(null);
+  if (!overview) return null;
+  const money = (value: string) => formatMoney(value, currency, hidden);
+  const items = holdings.filter((h) => h.currency === currency);
+  // Só mostra a série "Perdeu" (abaixo do eixo) quando algum mês teve perda.
+  const hasLoss = overview.monthly.some((month) => month.amount.startsWith("-"));
+
+  return (
+    <>
+      <ReserveHero
+        overview={overview}
+        hidden={hidden}
+        currencies={currencies}
+        onCurrency={setChosen}
+        onGoal={() => setEditingGoal(true)}
+      />
+      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Tile
+          label={
+            overview.last_known
+              ? `Rendeu em ${formatMonthLong(overview.last_known.month)}`
+              : "Rendeu no último mês"
+          }
+        >
+          {overview.last_known ? (
+            <>
+              <SignedMoney
+                amount={overview.last_known.amount}
+                currency={currency}
+                hidden={hidden}
+              />
+              {overview.last_known.pct !== null && (
+                <span className="text-muted block text-xs tabular-nums">
+                  {formatPercent(overview.last_known.pct, hidden)} no mês
+                </span>
+              )}
+            </>
+          ) : (
+            <span className="text-muted text-sm">Informe o saldo para ver</span>
+          )}
+        </Tile>
+        <Tile label="Rendeu em 12 meses">
+          <SignedMoney amount={overview.yield_12_months} currency={currency} hidden={hidden} />
+        </Tile>
+        <Tile label="Rendimento total">
+          <SignedMoney amount={overview.yield_total} currency={currency} hidden={hidden} />
+        </Tile>
+        <Tile label="Total aplicado">
+          <span className="font-semibold tabular-nums">{money(overview.deposits)}</span>
+        </Tile>
+      </dl>
+
+      <section
+        aria-labelledby="rendimento-mes"
+        className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6"
+      >
+        <div>
+          <h2 id="rendimento-mes" className="font-display text-lg font-semibold">
+            Rendimento por mês
+          </h2>
+          <p className="text-muted text-sm">
+            Vem dos saldos que você informa. Atualize uma vez por mês, pelo app do banco, para o
+            gráfico não ficar com buracos.
+          </p>
+        </div>
+        <ColumnChart
+          ariaLabel={`Rendimento da reserva por mês, em ${currency === "BRL" ? "reais" : "dólares"}`}
+          diverging={hasLoss}
+          series={
+            hasLoss
+              ? [
+                  { name: "Rendeu", colorClass: "bg-series-1" },
+                  { name: "Perdeu", colorClass: "bg-loss" },
+                ]
+              : [{ name: "Rendeu", colorClass: "bg-series-1" }]
+          }
+          formatTick={(value) => formatCompactMoney(value, currency, hidden)}
+          columns={overview.monthly.map((month) => {
+            const value = toChartNumber(month.amount);
+            const text = month.known ? money(month.amount) : "sem saldo informado";
+            return {
+              key: month.month,
+              label: formatMonth(month.month),
+              title: formatMonthLong(month.month),
+              values: [Math.max(value, 0), Math.max(-value, 0)],
+              texts: [text, text],
+            };
+          })}
+        />
+      </section>
+
+      <section aria-labelledby="onde-esta" className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="onde-esta" className="font-display text-xl font-semibold">
+            Onde está a reserva
+          </h2>
+          <button type="button" onClick={onAdd} className={SECONDARY}>
+            Adicionar à reserva
+          </button>
+        </div>
+        {items.length === 0 ? (
+          <p className="bg-surface text-muted rounded-2xl p-4 text-sm">
+            Nenhum investimento marcado como reserva nesta moeda.
+          </p>
+        ) : (
+          <ul className="bg-surface divide-line divide-y overflow-hidden rounded-2xl">
+            {items.map((holding) => (
+              <li key={holding.id} className="flex flex-wrap items-center gap-3 px-4 py-3.5">
+                <span className="min-w-0 flex-1 basis-full sm:basis-0">
+                  <span className="line-clamp-2 block font-semibold break-words">
+                    {holding.name}
+                  </span>
+                  <span className="text-muted text-xs">
+                    {holding.as_of
+                      ? `saldo de ${formatDate(holding.as_of)}`
+                      : "sem saldo informado"}
+                  </span>
+                </span>
+                <span className="font-semibold tabular-nums">
+                  {formatMoney(holding.current_value, holding.currency, hidden)}
+                </span>
+                <button type="button" onClick={() => setSelected(holding)} className={SECONDARY}>
+                  Atualizar saldo
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <Modal open={editingGoal} onClose={() => setEditingGoal(false)} title="Meta da reserva">
+        <GoalForm
+          overview={overview}
+          onSaved={async () => {
+            setEditingGoal(false);
+            await onChanged();
+          }}
+        />
+      </Modal>
+      <Modal
+        open={selected !== null}
+        onClose={() => setSelected(null)}
+        title={selected?.name ?? "Reserva"}
+      >
+        {selected && (
+          <HoldingDetail
+            holdingId={selected.id}
+            hidden={hidden}
+            onChanged={onChanged}
+            onDeleted={async () => {
+              setSelected(null);
+              await onChanged();
+            }}
+          />
+        )}
+      </Modal>
+    </>
+  );
+}
+
+function ReserveHero({
+  overview,
+  hidden,
+  currencies,
+  onCurrency,
+  onGoal,
+}: {
+  overview: ReserveOverview;
+  hidden: boolean;
+  currencies: CurrencyCode[];
+  onCurrency: (currency: CurrencyCode) => void;
+  onGoal: () => void;
+}) {
+  const { currency, goal } = overview;
+  const progress = goal ? progressPercent(overview.current_value, goal.target) : 0;
+  return (
+    <section
+      aria-labelledby="reserva-titulo"
+      className="bg-panel text-on-panel rounded-[28px] px-6 pt-6 pb-7 sm:px-9 sm:pt-8 sm:pb-9"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="reserva-titulo" className="text-on-panel-muted font-medium">
+          Reserva de emergência
+        </h2>
+        <CurrencySwitch options={currencies} value={currency} onChange={onCurrency} />
+      </div>
+      <p className="font-display mt-4 text-[clamp(2.4rem,7vw,4rem)] leading-none font-semibold">
+        {formatMoney(overview.current_value, currency, hidden)}
+      </p>
+      <p className="text-on-panel-muted mt-3 text-sm">Fora do patrimônio, das metas e do plano.</p>
+      {goal ? (
+        <div className="mt-6 flex max-w-xl flex-col gap-2">
+          <div
+            role="progressbar"
+            aria-label="Quanto da meta já foi guardado"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={progress}
+            className="bg-panel-line h-3 overflow-hidden rounded-full"
+          >
+            <span
+              className="bg-accent block h-full rounded-full"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+          <p className="text-sm">
+            <span className="font-semibold">{MONTHS.format(progress)}% da meta</span> de{" "}
+            {formatMoney(goal.target, currency, hidden)}
+            {overview.months_covered !== null && (
+              <>
+                {" "}
+                · cobre {MONTHS.format(Number(overview.months_covered))} de {goal.months} meses de
+                custo
+              </>
+            )}
+          </p>
+          <button
+            type="button"
+            onClick={onGoal}
+            className="text-on-panel self-start text-sm font-semibold underline underline-offset-4"
+          >
+            Ajustar meta
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={onGoal}
+          className="bg-accent text-on-accent mt-6 rounded-full px-5 py-2.5 text-sm font-semibold"
+        >
+          Definir meta (meses de custo de vida)
+        </button>
+      )}
+    </section>
+  );
+}
+
+function Tile({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="bg-surface flex flex-col gap-1 rounded-2xl p-4 sm:p-5">
+      <dt className="text-muted text-sm first-letter:uppercase">{label}</dt>
+      <dd className="text-lg">{children}</dd>
+    </div>
+  );
+}
+
+const MONTH_OPTIONS = [3, 6, 9, 12, 24];
+
+function GoalForm({
+  overview,
+  onSaved,
+}: {
+  overview: ReserveOverview;
+  onSaved: () => Promise<void>;
+}) {
+  const goal = overview.goal;
+  const [cost, setCost] = useState(goal ? goal.monthly_cost.replace(".", ",") : "");
+  const [months, setMonths] = useState(String(goal?.months ?? 6));
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function run(action: () => Promise<void>) {
+    setBusy(true);
+    setError(null);
+    try {
+      await action();
+      await onSaved();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Não foi possível salvar.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function submit(event: React.FormEvent) {
+    event.preventDefault();
+    const amount = parseDecimalInput(cost, 2);
+    if (amount === null || /^0(\.0*)?$/.test(amount)) {
+      setError(`Informe o custo de vida por mês (${DECIMAL_HINT}).`);
+      return;
+    }
+    const count = Number(months);
+    if (!Number.isInteger(count) || count < 1 || count > 120) {
+      setError("Meses: de 1 a 120.");
+      return;
+    }
+    void run(() => api.setReserveGoal(overview.currency, amount, count));
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+      <p className="text-muted text-sm">
+        O mais comum é guardar de 6 a 12 meses do que você gasta por mês. Quem tem renda variável
+        costuma guardar mais.
+      </p>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className={LABEL}>
+          Custo de vida por mês
+          <input
+            inputMode="decimal"
+            value={cost}
+            onChange={(event) => setCost(event.target.value)}
+            placeholder="4.000,00"
+            className={FIELD}
+          />
+        </label>
+        <label className={LABEL}>
+          Meses de reserva
+          <input
+            type="number"
+            min={1}
+            max={120}
+            value={months}
+            onChange={(event) => setMonths(event.target.value)}
+            className={FIELD}
+            list="meses-sugeridos"
+          />
+          <datalist id="meses-sugeridos">
+            {MONTH_OPTIONS.map((option) => (
+              <option key={option} value={option} />
+            ))}
+          </datalist>
+        </label>
+      </div>
+      <p role="status" className="text-loss text-sm empty:hidden">
+        {error}
+      </p>
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="submit" disabled={busy} className={PRIMARY}>
+          {busy ? "Salvando…" : "Salvar meta"}
+        </button>
+        {goal && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void run(() => api.deleteReserveGoal(overview.currency))}
+            className="text-loss text-sm font-semibold underline-offset-4 hover:underline"
+          >
+            Remover meta
+          </button>
+        )}
+      </div>
+    </form>
+  );
+}

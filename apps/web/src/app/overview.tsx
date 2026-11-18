@@ -8,13 +8,15 @@ import { AreaChart } from "@/components/charts/area-chart";
 import { ColumnChart } from "@/components/charts/column-chart";
 import { CurrencySwitch } from "@/components/currency-switch";
 import { EmptyPortfolio, SignedMoney, SignedPercent } from "@/components/finance";
+import { ReserveIcon } from "@/components/icons";
 import { LoadError } from "@/components/load-error";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { PortfolioUnavailable } from "@/components/service-status";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
-import type { ClassSlice, CurrencySummary, Position } from "@/lib/api";
+import type { ClassSlice, CurrencySummary, Position, ReserveOverview } from "@/lib/api";
 import { CLASS_LABEL } from "@/lib/classes";
+import { progressPercent } from "@/lib/decimal";
 import type { CurrencyCode } from "@/lib/format";
 import {
   formatCompactMoney,
@@ -37,12 +39,19 @@ export function Overview() {
       <EmptyPortfolio />
     );
   }
-  if (data.positions.length === 0 && data.realized.length === 0) return <EmptyPortfolio />;
-
   const currencies = data.summary.map((s) => s.currency);
   const currency = chosen && currencies.includes(chosen) ? chosen : currencies[0];
   const summary = data.summary.find((s) => s.currency === currency);
-  if (!summary) return <EmptyPortfolio />;
+  if (!summary) {
+    // Nada no patrimônio; se já houver reserva, ela aparece embaixo do convite.
+    const hasReserve = data.holdings.some((h) => h.is_emergency_reserve);
+    return (
+      <div className="flex flex-col gap-6">
+        <EmptyPortfolio />
+        {hasReserve && <ReserveCard currency="BRL" hidden={hidden} />}
+      </div>
+    );
+  }
   const positions = data.positions.filter((p) => p.currency === currency);
   const classes = data.classes.filter((c) => c.currency === currency);
 
@@ -57,7 +66,10 @@ export function Overview() {
       />
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         <WhereCard positions={positions} classes={classes} currency={currency} hidden={hidden} />
-        <TodayCard positions={positions} currency={currency} />
+        <div className="flex flex-col gap-6">
+          <TodayCard positions={positions} currency={currency} />
+          <ReserveCard currency={currency} hidden={hidden} />
+        </div>
       </div>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
         <IncomeCard currency={currency} hidden={hidden} />
@@ -81,6 +93,7 @@ function Hero({
   hasMarket: boolean;
 }) {
   const { currency } = summary;
+  const hasHoldings = summary.holdings_value !== "0.00";
   return (
     <section
       aria-labelledby="patrimonio"
@@ -93,7 +106,7 @@ function Hero({
         <CurrencySwitch options={currencies} value={currency} onChange={onCurrency} />
       </div>
       <p className="font-display mt-4 text-[clamp(2.6rem,8vw,4.5rem)] leading-none font-semibold">
-        {formatMoney(summary.current_value, currency, hidden)}
+        {formatMoney(summary.net_worth, currency, hidden)}
       </p>
       <p className="text-on-panel-muted mt-4 text-sm">
         {hasMarket && summary.unrealized_profit !== null ? (
@@ -109,12 +122,33 @@ function Hero({
               `; ${summary.positions_without_quote} ativo(s) sem cotação entram pelo custo`}
           </>
         ) : (
-          "Valor a preço de custo, sem cotação do dia."
+          "Na bolsa, valor a preço de custo, sem cotação do dia."
         )}
+        {hasHoldings && " A reserva de emergência fica fora deste total."}
       </p>
-      <dl className="border-panel-line mt-8 grid grid-cols-2 gap-6 border-t pt-5 sm:max-w-lg">
+      <dl
+        className={`border-panel-line mt-8 grid grid-cols-2 gap-6 border-t pt-5 ${hasHoldings ? "sm:max-w-3xl sm:grid-cols-4" : "sm:max-w-lg"}`}
+      >
+        {hasHoldings && (
+          <>
+            <div className="flex flex-col gap-1">
+              <dt className="text-on-panel-muted text-sm">Na bolsa</dt>
+              <dd className="text-lg font-semibold tabular-nums">
+                {formatMoney(summary.current_value, currency, hidden)}
+              </dd>
+            </div>
+            <div className="flex flex-col gap-1">
+              <dt className="text-on-panel-muted text-sm">Renda fixa e outros</dt>
+              <dd className="text-lg font-semibold tabular-nums">
+                {formatMoney(summary.holdings_value, currency, hidden)}
+              </dd>
+            </div>
+          </>
+        )}
         <div className="flex flex-col gap-1">
-          <dt className="text-on-panel-muted text-sm">Custo da carteira</dt>
+          <dt className="text-on-panel-muted text-sm">
+            {hasHoldings ? "Custo na bolsa" : "Custo da carteira"}
+          </dt>
           <dd className="text-lg font-semibold tabular-nums">
             {formatMoney(summary.total_cost, currency, hidden)}
           </dd>
@@ -402,5 +436,75 @@ function OverviewSkeleton({ label }: { label: string }) {
         <div className="bg-surface h-72 animate-pulse rounded-2xl" />
       </div>
     </div>
+  );
+}
+
+/** Reserva de emergência na visão geral: valor, último rendimento e meta. */
+function ReserveCard({ currency, hidden }: { currency: CurrencyCode; hidden: boolean }) {
+  const reserve = useResource(api.getReserve);
+  if (reserve.state.kind === "loading") {
+    return <div className="bg-surface h-36 animate-pulse rounded-2xl" />;
+  }
+  if (reserve.state.kind === "error") {
+    return <LoadError message={reserve.state.message} onRetry={reserve.reload} />;
+  }
+  const overview: ReserveOverview | undefined =
+    reserve.state.data.find((o) => o.currency === currency) ?? reserve.state.data[0];
+  return (
+    <section
+      aria-labelledby="reserva-card"
+      className="bg-surface flex flex-col gap-3 rounded-2xl p-5"
+    >
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="reserva-card" className="flex items-center gap-2 font-semibold">
+          <ReserveIcon className="text-brand size-5" />
+          Reserva de emergência
+        </h2>
+        <Link
+          href="/reserva"
+          className="text-brand text-sm font-medium underline-offset-4 hover:underline"
+        >
+          {overview ? "Ver reserva" : "Criar"}
+        </Link>
+      </div>
+      {overview ? (
+        <>
+          <p className="font-display text-2xl font-semibold tabular-nums">
+            {formatMoney(overview.current_value, overview.currency, hidden)}
+          </p>
+          {overview.last_known && (
+            <p className="text-muted text-sm">
+              <SignedMoney
+                amount={overview.last_known.amount}
+                currency={overview.currency}
+                hidden={hidden}
+              />{" "}
+              em {formatMonthLong(overview.last_known.month)}
+            </p>
+          )}
+          {overview.goal && (
+            <div
+              role="progressbar"
+              aria-label="Quanto da meta da reserva já foi guardado"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={progressPercent(overview.current_value, overview.goal.target)}
+              className="bg-mist h-2 overflow-hidden rounded-full"
+            >
+              <span
+                className="bg-accent block h-full rounded-full"
+                style={{
+                  width: `${progressPercent(overview.current_value, overview.goal.target)}%`,
+                }}
+              />
+            </div>
+          )}
+        </>
+      ) : (
+        <p className="text-muted text-sm">
+          Separe o dinheiro de imprevistos: fica fora do patrimônio e você acompanha quanto rende.
+        </p>
+      )}
+    </section>
   );
 }

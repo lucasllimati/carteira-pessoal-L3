@@ -1,0 +1,349 @@
+"use client";
+
+import { useState } from "react";
+
+import * as api from "@/lib/api";
+import type { AssetClass, Holding, HoldingEntryKind, HoldingInput } from "@/lib/api";
+import { CLASS_LABEL, holdingClasses } from "@/lib/classes";
+import type { CurrencyCode } from "@/lib/format";
+import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
+
+import { FIELD, LABEL, PRIMARY } from "./trade-form";
+
+type Values = {
+  name: string;
+  asset_class: AssetClass;
+  currency: CurrencyCode;
+  institution: string;
+  is_emergency_reserve: boolean;
+  first_kind: "deposit" | "balance";
+  first_amount: string;
+  first_date: string;
+};
+
+function toInput(values: Values, editing: boolean): HoldingInput | string {
+  const name = values.name.trim();
+  if (!name) return "Dê um nome ao investimento.";
+  if (name.length > 80) return "Nome: até 80 caracteres.";
+  if (values.institution.trim().length > 80) return "Instituição: até 80 caracteres.";
+  const input: HoldingInput = {
+    name,
+    asset_class: values.asset_class,
+    currency: values.currency,
+    institution: values.institution.trim() || null,
+    is_emergency_reserve: values.is_emergency_reserve,
+  };
+  if (editing || values.first_amount.trim() === "") return input;
+  const amount = parseDecimalInput(values.first_amount, 2);
+  if (amount === null) return `Valor inválido (${DECIMAL_HINT}).`;
+  if (values.first_kind === "deposit" && /^0(\.0*)?$/.test(amount))
+    return "O valor aplicado precisa ser maior que zero.";
+  if (!values.first_date) return "Informe a data.";
+  return {
+    ...input,
+    first_entry: { entry_date: values.first_date, kind: values.first_kind, amount },
+  };
+}
+
+/**
+ * Cadastro (ou edição) de um investimento acompanhado pelo valor: renda fixa, Tesouro,
+ * fundos, cripto, saldo em conta. No cadastro, o primeiro valor é opcional.
+ */
+export function HoldingForm({
+  holding,
+  reserve = false,
+  onSaved,
+}: {
+  holding?: Holding;
+  /** Abre já marcado como reserva de emergência (atalho da página da reserva). */
+  reserve?: boolean;
+  onSaved: (id: string | null) => Promise<void> | void;
+}) {
+  const editing = holding !== undefined;
+  const [values, setValues] = useState<Values>({
+    name: holding?.name ?? "",
+    asset_class: holding?.asset_class ?? (reserve ? "caixa" : "renda_fixa"),
+    currency: holding?.currency ?? "BRL",
+    institution: holding?.institution ?? "",
+    is_emergency_reserve: holding?.is_emergency_reserve ?? reserve,
+    first_kind: "deposit",
+    first_amount: "",
+    first_date: todayIso(),
+  });
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const set = (key: keyof Values) => (event: { target: { value: string } }) =>
+    setValues((current) => ({ ...current, [key]: event.target.value }));
+  const classes = holdingClasses(values.currency);
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    const input = toInput(values, editing);
+    if (typeof input === "string") {
+      setError(input);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      if (holding) {
+        await api.updateHolding(holding.id, input);
+        await onSaved(holding.id);
+      } else {
+        const created = await api.createHolding(input);
+        await onSaved(created.id);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Não foi possível salvar.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-4" noValidate>
+      <label className={LABEL}>
+        Nome
+        <input
+          value={values.name}
+          onChange={set("name")}
+          placeholder="CDB Banco X 110% do CDI"
+          maxLength={80}
+          className={FIELD}
+          aria-describedby="nome-dica"
+        />
+        <span id="nome-dica" className="text-muted text-xs font-normal">
+          Um nome que você reconheça. Não coloque número de conta.
+        </span>
+      </label>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className={LABEL}>
+          Classe
+          <select
+            value={classes.includes(values.asset_class) ? values.asset_class : classes[0]}
+            onChange={set("asset_class")}
+            className={FIELD}
+          >
+            {classes.map((option) => (
+              <option key={option} value={option}>
+                {CLASS_LABEL[option]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className={LABEL}>
+          Moeda
+          <select
+            value={values.currency}
+            onChange={(event) => {
+              const currency = event.target.value as CurrencyCode;
+              setValues((current) => ({
+                ...current,
+                currency,
+                asset_class: holdingClasses(currency).includes(current.asset_class)
+                  ? current.asset_class
+                  : "renda_fixa",
+              }));
+            }}
+            disabled={editing}
+            className={FIELD}
+          >
+            <option value="BRL">Real (R$)</option>
+            <option value="USD">Dólar (US$)</option>
+          </select>
+        </label>
+        <label className={`${LABEL} sm:col-span-2`}>
+          Banco ou corretora (opcional)
+          <input
+            value={values.institution}
+            onChange={set("institution")}
+            placeholder="Banco X"
+            maxLength={80}
+            className={FIELD}
+          />
+        </label>
+      </div>
+      {!editing && (
+        <fieldset className="border-line grid gap-4 rounded-xl border p-4 sm:grid-cols-2">
+          <legend className="px-1 text-sm font-medium">Valor de partida (opcional)</legend>
+          <label className={LABEL}>
+            O que é
+            <select value={values.first_kind} onChange={set("first_kind")} className={FIELD}>
+              <option value="deposit">Valor que apliquei</option>
+              <option value="balance">Saldo que tenho hoje</option>
+            </select>
+          </label>
+          <label className={LABEL}>
+            Valor
+            <input
+              inputMode="decimal"
+              value={values.first_amount}
+              onChange={set("first_amount")}
+              placeholder="1.000,00"
+              className={FIELD}
+            />
+          </label>
+          <label className={LABEL}>
+            Data
+            <input
+              type="date"
+              value={values.first_date}
+              onChange={set("first_date")}
+              className={FIELD}
+            />
+          </label>
+        </fieldset>
+      )}
+      <label className="bg-mist flex items-start gap-3 rounded-xl p-4 text-sm">
+        <input
+          type="checkbox"
+          checked={values.is_emergency_reserve}
+          onChange={(event) =>
+            setValues((current) => ({ ...current, is_emergency_reserve: event.target.checked }))
+          }
+          className="mt-0.5 size-4 accent-[var(--brand)]"
+        />
+        <span>
+          <span className="font-semibold">Faz parte da reserva de emergência</span>
+          <span className="text-muted mt-0.5 block">
+            Fica fora do patrimônio, das metas e do plano de aporte. O rendimento aparece em
+            Reserva.
+          </span>
+        </span>
+      </label>
+      <p role="status" className="text-loss text-sm empty:hidden">
+        {error}
+      </p>
+      <button type="submit" disabled={busy} className={`${PRIMARY} self-start`}>
+        {busy ? "Salvando…" : editing ? "Salvar alterações" : "Cadastrar investimento"}
+      </button>
+    </form>
+  );
+}
+
+export const ENTRY_LABEL: Record<HoldingEntryKind, string> = {
+  deposit: "Aporte",
+  withdrawal: "Resgate",
+  balance: "Saldo informado",
+  close: "Encerramento",
+};
+
+const ENTRY_HELP: Record<HoldingEntryKind, string> = {
+  deposit: "Dinheiro novo que entrou no investimento.",
+  withdrawal: "Dinheiro que saiu para a sua conta.",
+  balance:
+    "Quanto o investimento vale nesta data (veja no app do banco). A diferença para o valor anterior é o rendimento.",
+  close:
+    "Resgate de tudo quando você não sabe o valor exato. Para ver o rendimento, informe também o saldo final na mesma data.",
+};
+
+/** Aporte, resgate, saldo do dia ou encerramento de um investimento. */
+export function HoldingEntryForm({
+  holding,
+  initialKind,
+  onSaved,
+  onCancel,
+}: {
+  holding: Holding;
+  initialKind: HoldingEntryKind;
+  onSaved: () => Promise<void> | void;
+  onCancel: () => void;
+}) {
+  const [kind, setKind] = useState<HoldingEntryKind>(initialKind);
+  const [amount, setAmount] = useState("");
+  const [date, setDate] = useState(todayIso());
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    let value = "0";
+    if (kind !== "close") {
+      const parsed = parseDecimalInput(amount, 2);
+      if (parsed === null) {
+        setError(`Valor inválido (${DECIMAL_HINT}).`);
+        return;
+      }
+      if (kind !== "balance" && /^0(\.0*)?$/.test(parsed)) {
+        setError("O valor precisa ser maior que zero.");
+        return;
+      }
+      value = parsed;
+    }
+    if (!date) {
+      setError("Informe a data.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await api.addHoldingEntry(holding.id, { entry_date: date, kind, amount: value });
+      await onSaved();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Não foi possível salvar.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-4" noValidate>
+      <div
+        role="group"
+        aria-label="Tipo de movimento"
+        className="bg-mist grid grid-cols-2 gap-1 rounded-2xl p-1 text-sm font-medium sm:grid-cols-4"
+      >
+        {(Object.keys(ENTRY_LABEL) as HoldingEntryKind[]).map((option) => (
+          <button
+            key={option}
+            type="button"
+            aria-pressed={kind === option}
+            onClick={() => setKind(option)}
+            className={`focus-visible:outline-brand rounded-xl px-3 py-2 focus-visible:outline-2 ${kind === option ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink"}`}
+          >
+            {option === "balance" ? "Atualizar saldo" : ENTRY_LABEL[option]}
+          </button>
+        ))}
+      </div>
+      <p className="text-muted text-sm">{ENTRY_HELP[kind]}</p>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {kind !== "close" && (
+          <label className={LABEL}>
+            {kind === "balance" ? "Saldo na data" : "Valor"}
+            <input
+              inputMode="decimal"
+              value={amount}
+              onChange={(event) => setAmount(event.target.value)}
+              placeholder="1.000,00"
+              className={FIELD}
+            />
+          </label>
+        )}
+        <label className={LABEL}>
+          Data
+          <input
+            type="date"
+            value={date}
+            onChange={(event) => setDate(event.target.value)}
+            className={FIELD}
+          />
+        </label>
+      </div>
+      <p role="status" className="text-loss text-sm empty:hidden">
+        {error}
+      </p>
+      <div className="flex flex-wrap gap-3">
+        <button type="submit" disabled={busy} className={PRIMARY}>
+          {busy ? "Salvando…" : "Salvar"}
+        </button>
+        <button
+          type="button"
+          onClick={onCancel}
+          className="border-line hover:bg-mist focus-visible:outline-brand rounded-full border px-5 py-2.5 text-sm font-semibold focus-visible:outline-2"
+        >
+          Voltar
+        </button>
+      </div>
+    </form>
+  );
+}

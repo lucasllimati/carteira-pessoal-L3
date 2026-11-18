@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 
 import { ClassAllocation } from "@/components/class-allocation";
@@ -25,16 +26,43 @@ export function PositionsView() {
     <div className="flex flex-col gap-10">
       <h1 className="sr-only">Posições</h1>
       <ClassAllocation slices={data.classes} hidden={hidden} />
-      {data.summary.map(({ currency }) => (
-        <CurrencySection
-          key={currency}
-          currency={currency}
-          positions={data.positions.filter((p) => p.currency === currency)}
-          slices={data.classes.filter((c) => c.currency === currency)}
-          showMarket={data.quotes_requested}
-          hidden={hidden}
-        />
-      ))}
+      {data.positions.some((p) => p.cost_pending) && (
+        <p className="bg-warn-bg text-warn-ink rounded-2xl p-4 text-sm">
+          Há bonificação ou subscrição sem custo informado: o preço médio dos ativos marcados está
+          menor do que o real.{" "}
+          <Link href="/lancamentos#eventos" className="font-semibold underline underline-offset-4">
+            Informar em Lançamentos
+          </Link>
+        </p>
+      )}
+      {data.holdings.some((h) => !h.is_emergency_reserve && !h.closed) && (
+        <Link
+          href="/renda-fixa"
+          className="bg-surface hover:bg-mist/60 focus-visible:outline-brand flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4 text-sm focus-visible:outline-2"
+        >
+          <span>
+            <span className="font-semibold">Renda fixa e outros</span>
+            <span className="text-muted">
+              {" "}
+              · {data.holdings.filter((h) => !h.is_emergency_reserve && !h.closed).length}{" "}
+              investimento(s) acompanhados pelo valor
+            </span>
+          </span>
+          <span className="text-brand font-semibold">Ver</span>
+        </Link>
+      )}
+      {data.summary
+        .filter(({ currency }) => data.positions.some((p) => p.currency === currency))
+        .map(({ currency }) => (
+          <CurrencySection
+            key={currency}
+            currency={currency}
+            positions={data.positions.filter((p) => p.currency === currency)}
+            slices={data.classes.filter((c) => c.currency === currency)}
+            showMarket={data.quotes_requested}
+            hidden={hidden}
+          />
+        ))}
       <SalesSection sales={data.realized} hidden={hidden} />
       <p className="text-muted max-w-prose text-xs">
         Preço médio inclui os custos informados. Resultado não realizado considera só a cotação, sem
@@ -129,7 +157,10 @@ function ClassGroup({
         {positions.map((p) => (
           <li key={p.ticker} className="bg-surface rounded-2xl p-4">
             <div className="flex items-baseline justify-between gap-3">
-              <span className="font-semibold">{p.ticker}</span>
+              <span className="flex items-center gap-2 font-semibold">
+                {p.ticker}
+                {p.cost_pending && <CostPending />}
+              </span>
               <span className="font-semibold tabular-nums">
                 {formatMoney(p.market_value ?? p.total_cost, p.currency, hidden)}
               </span>
@@ -194,7 +225,10 @@ function ClassGroup({
             {positions.map((p) => (
               <tr key={p.ticker} className="hover:bg-mist/60">
                 <th scope="row" className="px-4 py-3.5 text-left font-semibold">
-                  {p.ticker}
+                  <span className="flex items-center gap-2">
+                    {p.ticker}
+                    {p.cost_pending && <CostPending />}
+                  </span>
                 </th>
                 <td className={td}>{formatQuantity(p.quantity, hidden)}</td>
                 <td className={td}>{formatMoney(p.average_cost, p.currency, hidden)}</td>
@@ -371,5 +405,17 @@ function SalesSection({ sales, hidden }: { sales: Sale[]; hidden: boolean }) {
         </>
       )}
     </section>
+  );
+}
+
+/** Selo de preço médio incompleto (bonificação ou subscrição sem custo informado). */
+function CostPending() {
+  return (
+    <span
+      title="Bonificação ou subscrição sem custo informado: o preço médio está incompleto."
+      className="bg-warn-bg text-warn-ink rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap"
+    >
+      custo a informar
+    </span>
   );
 }

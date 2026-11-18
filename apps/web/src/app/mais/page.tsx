@@ -1,7 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { AccountIcon, BudgetIcon, EntriesIcon, ImportIcon, TaxIcon } from "@/components/icons";
+import {
+  AccountIcon,
+  BudgetIcon,
+  EntriesIcon,
+  FixedIncomeIcon,
+  ImportIcon,
+  ReserveIcon,
+  TaxIcon,
+} from "@/components/icons";
 import { SignOutButton } from "@/components/sign-out-button";
 
 // Só aparece com sessão (a moldura mostra login/indisponível no lugar): validação de
@@ -11,6 +19,8 @@ export const instant = false;
 export const metadata: Metadata = { title: "Mais" };
 
 const PORTFOLIO = [
+  { href: "/renda-fixa", label: "Renda fixa e outros", Icon: FixedIncomeIcon },
+  { href: "/reserva", label: "Reserva de emergência", Icon: ReserveIcon },
   { href: "/lancamentos", label: "Lançamentos", Icon: EntriesIcon },
   { href: "/importar", label: "Importar arquivo", Icon: ImportIcon },
 ];

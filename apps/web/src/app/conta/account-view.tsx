@@ -88,8 +88,8 @@ function ExportCard() {
       <h2 className="text-lg font-semibold">Baixar meus dados</h2>
       <p className="text-muted text-sm">
         Um arquivo JSON com tudo o que a carteira guarda sobre você: conta, importações,
-        lançamentos, proventos, classes, metas e atividade. Senhas e chaves de acesso nunca entram
-        no arquivo.
+        lançamentos, eventos, proventos, renda fixa e outros, reserva, classes, metas e atividade.
+        Senhas e chaves de acesso nunca entram no arquivo.
       </p>
       <div className="flex flex-wrap items-center gap-3">
         <button
@@ -180,7 +180,7 @@ function DeleteCard() {
       <h2 className="text-loss text-lg font-semibold">Apagar minha conta</h2>
       <p className="text-muted text-sm">
         Apaga para sempre sua conta e tudo o que está nela (importações, lançamentos, proventos,
-        metas e atividade), e desconecta todos os dispositivos.{" "}
+        renda fixa e outros, reserva, metas e atividade), e desconecta todos os dispositivos.{" "}
         <strong className="text-ink">Não dá para desfazer.</strong> Se quiser guardar uma cópia,
         baixe seus dados antes.
       </p>
@@ -256,6 +256,16 @@ const ACTION_LABEL: Record<string, string> = {
   "asset.class_reset": "Classe sugerida de volta",
   "targets.updated": "Metas atualizadas",
   "sessions.revoked": "Outros dispositivos desconectados",
+  "holding.created": "Investimento cadastrado",
+  "holding.updated": "Investimento editado",
+  "holding.deleted": "Investimento excluído",
+  "holding.entry_added": "Movimento registrado",
+  "holding.entry_deleted": "Movimento excluído",
+  "reserve.goal_set": "Meta da reserva definida",
+  "reserve.goal_deleted": "Meta da reserva removida",
+  "event.created": "Evento lançado",
+  "event.cost_set": "Custo do evento informado",
+  "event.deleted": "Evento excluído",
 };
 
 const activityTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });

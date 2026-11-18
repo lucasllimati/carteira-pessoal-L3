@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { ColumnChart } from "@/components/charts/column-chart";
+import { EventsSection } from "@/components/corporate-events";
 import { CurrencySwitch } from "@/components/currency-switch";
 import { LoadError } from "@/components/load-error";
 import { Modal } from "@/components/modal";
@@ -96,6 +97,13 @@ export function EntriesView() {
           onCreate={() => setCreating(true)}
         />
       )}
+
+      <EventsSection
+        hidden={hidden}
+        onChanged={async () => {
+          await Promise.all([trades.reload(), history.reload(), refresh()]);
+        }}
+      />
 
       <Modal
         open={creating || editing !== null}

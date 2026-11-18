@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { percentToHundredths, targetsError, targetsPayload } from "./classes";
+import {
+  CLASSES_BY_CURRENCY,
+  holdingClasses,
+  percentToHundredths,
+  targetsError,
+  targetsPayload,
+} from "./classes";
 
 describe("metas por classe", () => {
   it("lê percentuais com vírgula ou ponto", () => {
@@ -29,5 +35,21 @@ describe("metas por classe", () => {
       acoes: "60.00",
       fiis: "40.50",
     });
+  });
+});
+
+describe("holdingClasses", () => {
+  it("oferece primeiro as classes sem código na bolsa, só as da moeda", () => {
+    expect(holdingClasses("BRL").slice(0, 6)).toEqual([
+      "renda_fixa",
+      "tesouro",
+      "fundos",
+      "cripto",
+      "caixa",
+      "outros",
+    ]);
+    expect(holdingClasses("USD")).not.toContain("tesouro");
+    expect(holdingClasses("USD")).toContain("stocks");
+    expect(new Set(holdingClasses("BRL"))).toEqual(new Set(CLASSES_BY_CURRENCY.BRL));
   });
 });
