@@ -6,6 +6,11 @@ Regras:
   realizado (valor líquido da venda - custo baixado). Vender tudo baixa o custo exato.
 - Desdobramento/grupamento: quantidade x to / from (proporção inteira, exata quando
   divisível); custo total mantido.
+- Eventos da B3 (`CorporateEvent`): desdobro soma as ações recebidas e grupamento
+  define a nova quantidade, ambos sem mudar o custo total (exigem posição);
+  bonificação e subscrição somam ações e o custo informado. Custo ainda não
+  informado marca a posição (`cost_pending`) e as vendas feitas com ela, até a
+  posição zerar.
 - Ordem: por data; na mesma data, eventos corporativos (data-ex) antes das
   negociações. Compra e venda do mesmo ticker no mesmo dia (day trade) são
   recusadas: o resultado dependeria da ordem de importação, e a B3 não informa a
@@ -15,7 +20,7 @@ Regras:
 """
 
 from collections import defaultdict
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal, localcontext
@@ -24,15 +29,26 @@ from typing import assert_never
 
 from carteira.domain.errors import (
     CurrencyMismatchError,
+    DomainError,
     InsufficientPositionError,
     InvalidTransactionError,
+    NoPositionError,
     UnsupportedOperationError,
 )
-from carteira.domain.ledger import LedgerEntry, Split, Trade, TradeSide
+from carteira.domain.ledger import (
+    CorporateEvent,
+    CorporateEventKind,
+    LedgerEntry,
+    Split,
+    Trade,
+    TradeSide,
+)
 from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Money
 
 _CORPORATE_ACTIONS_FIRST = 0
 _TRADES_AFTER = 1
+DAY_TRADE_REASON = "Compra e venda no mesmo dia (day trade) ainda não são suportadas."
+BREAKS_SAVED_REASON = "Conflita com lançamentos já salvos deste ativo."
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,6 +56,7 @@ class Position:
     ticker: str
     quantity: Decimal
     total_cost: Money
+    cost_pending: bool = False  # bonificação/subscrição sem custo informado
 
     def __post_init__(self) -> None:
         if self.quantity <= 0:
@@ -59,6 +76,7 @@ class SaleResult:
     quantity: Decimal
     proceeds: Money
     cost_basis: Money
+    cost_pending: bool = False  # custo baixado inclui ações com custo a informar
 
     @property
     def profit(self) -> Money:
@@ -85,8 +103,19 @@ class ReplayStep:
     sale: SaleResult | None
 
 
+@dataclass(frozen=True, slots=True)
+class CandidateOutcome:
+    """Quais lançamentos novos cabem no ledger salvo (índices em `candidates`)."""
+
+    accepted: tuple[int, ...]
+    rejected: tuple[tuple[int, str], ...]  # (índice, motivo para a pessoa)
+
+
 class _Engine:
-    """Aplica lançamentos em ordem; cada passo roda no contexto decimal do domínio."""
+    """Aplica lançamentos em ordem; cada passo roda no contexto decimal do domínio.
+
+    Um lançamento que não cabe levanta erro **antes** de mudar o estado.
+    """
 
     def __init__(self) -> None:
         self.positions: dict[str, Position] = {}
@@ -95,6 +124,9 @@ class _Engine:
         with localcontext(DOMAIN_DECIMAL_CONTEXT):
             if isinstance(entry, Split):
                 _apply_split(self.positions, entry)
+                return None
+            if isinstance(entry, CorporateEvent):
+                _apply_event(self.positions, entry)
                 return None
             match entry.side:
                 case TradeSide.BUY:
@@ -129,11 +161,115 @@ def replay(entries: Iterable[LedgerEntry]) -> Iterator[ReplayStep]:
         yield ReplayStep(entry, engine.apply(entry))
 
 
+def apply_candidates(
+    existing: Sequence[LedgerEntry], candidates: Sequence[LedgerEntry]
+) -> CandidateOutcome:
+    """Separa os lançamentos novos que cabem no ledger salvo dos que não cabem.
+
+    Para extratos que começam no meio do histórico (venda sem a compra anterior,
+    desdobro de ativo que veio de outra corretora): o que não fecha é recusado com o
+    motivo, e o resto entra. Regras:
+    - day trade entre candidatos, ou entre um candidato e um salvo: os candidatos
+      daquele dia e ativo são recusados;
+    - um candidato que não cabe (venda maior que a posição, evento sem posição) é
+      recusado e o estado segue como se ele não existisse;
+    - um candidato que faria um lançamento **salvo** deixar de caber também é recusado
+      (o salvo nunca é descartado);
+    - ledger salvo inconsistente levanta o erro, como `build_portfolio`.
+    Ativos não interferem entre si, então cada um é verificado em separado.
+    """
+    _reject_same_day_buy_and_sell(existing)
+    rejected = _day_trade_rejections(existing, candidates)
+    tickers = {entry.ticker for entry in candidates}
+    for ticker in sorted(tickers):
+        saved: list[_Tagged] = [(entry, None) for entry in existing if entry.ticker == ticker]
+        new: list[_Tagged] = [
+            (entry, index)
+            for index, entry in enumerate(candidates)
+            if entry.ticker == ticker and index not in rejected
+        ]
+        _check_ticker(saved, new, rejected)
+    accepted = tuple(index for index in range(len(candidates)) if index not in rejected)
+    return CandidateOutcome(accepted=accepted, rejected=tuple(sorted(rejected.items())))
+
+
+type _Tagged = tuple[LedgerEntry, int | None]  # índice do candidato; None = salvo
+
+
+def _check_ticker(saved: list[_Tagged], new: list[_Tagged], rejected: dict[int, str]) -> None:
+    if _run(saved + new, rejected, skip_failed_candidates=True) is None:
+        return
+    # Um lançamento salvo deixou de caber. Sem candidatos ele cabe? Se não, o ledger
+    # salvo já estava inconsistente: erro, como em `build_portfolio`.
+    base = _run(saved, {}, skip_failed_candidates=False)
+    if base is not None:
+        raise base[1]
+    # Decide candidato a candidato, na ordem: entra só o que mantém tudo cabendo.
+    accepted: list[_Tagged] = []
+    for item in sorted(new, key=_tagged_order):
+        index = item[1]
+        if index is None or index in rejected:
+            continue
+        failure = _run([*saved, *accepted, item], {}, skip_failed_candidates=False)
+        if failure is None:
+            accepted.append(item)
+        else:
+            failed_index, error = failure
+            rejected[index] = str(error) if failed_index == index else BREAKS_SAVED_REASON
+
+
+def _run(
+    items: list[_Tagged], rejected: dict[int, str], *, skip_failed_candidates: bool
+) -> tuple[int | None, DomainError] | None:
+    """Aplica em ordem; devolve (índice ou None, erro) do primeiro que não coube.
+
+    Com `skip_failed_candidates`, candidatos que não cabem vão para `rejected` e o
+    processamento segue; só um salvo que não cabe interrompe.
+    """
+    engine = _Engine()
+    for entry, index in sorted(items, key=_tagged_order):
+        try:
+            engine.apply(entry)
+        except DomainError as exc:
+            if index is None or not skip_failed_candidates:
+                return (index, exc)
+            rejected[index] = str(exc)
+    return None
+
+
+def _tagged_order(item: _Tagged) -> tuple[date, int, int, int]:
+    entry, index = item
+    day, rank = _date_and_rank(entry)
+    # Salvos antes dos candidatos na mesma data e tipo: ordem estável e previsível.
+    return (day, rank, 0 if index is None else 1, index or 0)
+
+
+def _day_trade_rejections(
+    existing: Sequence[LedgerEntry], candidates: Sequence[LedgerEntry]
+) -> dict[int, str]:
+    sides: defaultdict[tuple[date, str], set[TradeSide]] = defaultdict(set)
+    for entry in [*existing, *candidates]:
+        if isinstance(entry, Trade):
+            sides[(entry.trade_date, entry.ticker)].add(entry.side)
+    return {
+        index: DAY_TRADE_REASON
+        for index, entry in enumerate(candidates)
+        if isinstance(entry, Trade) and len(sides[(entry.trade_date, entry.ticker)]) > 1
+    }
+
+
+def _date_and_rank(entry: LedgerEntry) -> tuple[date, int]:
+    if isinstance(entry, Split):
+        return (entry.ex_date, _CORPORATE_ACTIONS_FIRST)
+    if isinstance(entry, CorporateEvent):
+        return (entry.event_date, _CORPORATE_ACTIONS_FIRST)
+    return (entry.trade_date, _TRADES_AFTER)
+
+
 def _processing_order(item: tuple[int, LedgerEntry]) -> tuple[date, int, int]:
     index, entry = item
-    if isinstance(entry, Split):
-        return (entry.ex_date, _CORPORATE_ACTIONS_FIRST, index)
-    return (entry.trade_date, _TRADES_AFTER, index)
+    day, rank = _date_and_rank(entry)
+    return (day, rank, index)
 
 
 def _reject_same_day_buy_and_sell(entries: Iterable[LedgerEntry]) -> None:
@@ -158,7 +294,10 @@ def _apply_buy(positions: dict[str, Position], trade: Trade) -> None:
         positions[trade.ticker] = Position(trade.ticker, trade.quantity, cost)
         return
     positions[trade.ticker] = Position(
-        trade.ticker, current.quantity + trade.quantity, current.total_cost + cost
+        trade.ticker,
+        current.quantity + trade.quantity,
+        current.total_cost + cost,
+        current.cost_pending,
     )
 
 
@@ -180,7 +319,10 @@ def _apply_sell(positions: dict[str, Position], trade: Trade) -> SaleResult:
             current.total_cost.currency,
         )
         positions[trade.ticker] = Position(
-            trade.ticker, current.quantity - trade.quantity, current.total_cost - cost_basis
+            trade.ticker,
+            current.quantity - trade.quantity,
+            current.total_cost - cost_basis,
+            current.cost_pending,
         )
     return SaleResult(
         trade_date=trade.trade_date,
@@ -188,6 +330,7 @@ def _apply_sell(positions: dict[str, Position], trade: Trade) -> SaleResult:
         quantity=trade.quantity,
         proceeds=trade.gross_value - trade.fees,
         cost_basis=cost_basis,
+        cost_pending=current.cost_pending,
     )
 
 
@@ -197,4 +340,40 @@ def _apply_split(positions: dict[str, Position], split: Split) -> None:
         return
     # Multiplica antes de dividir: exato sempre que a quantidade for divisível.
     quantity = current.quantity * split.to_quantity / split.from_quantity
-    positions[split.ticker] = Position(split.ticker, quantity, current.total_cost)
+    positions[split.ticker] = Position(
+        split.ticker, quantity, current.total_cost, current.cost_pending
+    )
+
+
+def _apply_event(positions: dict[str, Position], event: CorporateEvent) -> None:
+    current = positions.get(event.ticker)
+    if current is not None and current.total_cost.currency != event.currency:
+        raise CurrencyMismatchError(
+            f"Evento de {event.ticker} em moeda diferente da posição em carteira."
+        )
+    match event.kind:
+        case CorporateEventKind.SPLIT | CorporateEventKind.REVERSE_SPLIT:
+            if current is None:
+                raise NoPositionError(event.ticker, event.event_date)
+            quantity = (
+                current.quantity + event.quantity
+                if event.kind is CorporateEventKind.SPLIT
+                else event.quantity
+            )
+            positions[event.ticker] = Position(
+                event.ticker, quantity, current.total_cost, current.cost_pending
+            )
+        case CorporateEventKind.BONUS | CorporateEventKind.SUBSCRIPTION:
+            if current is None:
+                positions[event.ticker] = Position(
+                    event.ticker, event.quantity, event.added_cost, event.cost_pending
+                )
+                return
+            positions[event.ticker] = Position(
+                event.ticker,
+                current.quantity + event.quantity,
+                current.total_cost + event.added_cost,
+                current.cost_pending or event.cost_pending,
+            )
+        case _:  # pragma: no cover - checagem de exaustividade (mypy)
+            assert_never(event.kind)

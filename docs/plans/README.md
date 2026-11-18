@@ -6,3 +6,4 @@ Planos gerados por `/new-feature` (`AAAA-MM-DD-<slug>.md`).
 |---|---|
 | `2026-11-16-lgpd-account.md` | Exportar dados, apagar conta e sair dos outros dispositivos: por quê, objetivos e antiobjetivos, abordagens, rotas, formato do export v1, tela "Conta e privacidade" e testes. |
 | `2026-11-16-investment-hub.md` | Central de investimentos (fase A): lançamentos manuais e extrato, classes de ativo com metas e plano de aporte, proventos (manual e Excel de Movimentação da B3), evolução do valor aplicado e auditoria; decisões, escopo e ordem. |
+| `2026-11-18-holdings-reserve-movimentacao.md` | Renda fixa, Tesouro, fundos, cripto e saldo em conta (investimentos pelo valor), reserva de emergência fora do patrimônio com rendimento, e carteira montada pelo extrato de Movimentação da B3 (regras de cada linha, eventos com custo pendente, importação tolerante e casamento entre fontes). |

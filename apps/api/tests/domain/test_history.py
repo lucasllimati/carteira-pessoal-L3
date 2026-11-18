@@ -4,7 +4,7 @@ from datetime import date
 from decimal import Decimal
 
 from carteira.domain.calendar import YearMonth
-from carteira.domain.ledger import Split, Trade, TradeSide
+from carteira.domain.ledger import CorporateEvent, CorporateEventKind, Split, Trade, TradeSide
 from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.history import monthly_history
 from carteira.domain.portfolio.position import build_portfolio, replay
@@ -96,3 +96,31 @@ def test_replay_matches_build_portfolio_sales() -> None:
     sales = [step.sale for step in replay(entries) if step.sale is not None]
 
     assert sales == list(build_portfolio(entries).realized)
+
+
+def test_subscription_is_a_contribution_and_bonus_only_raises_the_invested_value() -> None:
+    history = monthly_history(
+        [
+            trade(date(2026, 1, 10), "ITSA4", BUY, "100", "10"),
+            CorporateEvent(
+                date(2026, 2, 3),
+                "ITSA4",
+                CorporateEventKind.BONUS,
+                Decimal("10"),
+                Currency.BRL,
+                money("2"),
+            ),
+            CorporateEvent(
+                date(2026, 2, 20),
+                "XPML11",
+                CorporateEventKind.SUBSCRIPTION,
+                Decimal("3"),
+                Currency.BRL,
+                money("100"),
+            ),
+        ]
+    )
+
+    february = history[1]
+    assert february.bought == money("300")  # só a subscrição saiu do bolso
+    assert february.invested == money("1320")

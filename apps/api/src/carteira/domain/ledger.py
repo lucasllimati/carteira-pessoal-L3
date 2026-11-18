@@ -10,7 +10,7 @@ from decimal import Decimal
 from enum import StrEnum
 
 from carteira.domain.errors import InvalidTransactionError
-from carteira.domain.money import Money
+from carteira.domain.money import Currency, Money
 
 
 class TradeSide(StrEnum):
@@ -111,4 +111,67 @@ class Split:
             raise InvalidTransactionError("Desdobramento/grupamento com proporção 1:1.")
 
 
-type LedgerEntry = Trade | Split
+class CorporateEventKind(StrEnum):
+    SPLIT = "split"  # desdobro
+    REVERSE_SPLIT = "reverse_split"  # grupamento
+    BONUS = "bonus"  # bonificação em ativos
+    SUBSCRIPTION = "subscription"  # subscrição convertida em ações ou cotas
+
+
+# Eventos em que a pessoa paga (ou a companhia atribui) um custo pelas ações novas.
+COST_BEARING_EVENTS = frozenset({CorporateEventKind.BONUS, CorporateEventKind.SUBSCRIPTION})
+
+
+@dataclass(frozen=True, slots=True)
+class CorporateEvent:
+    """Evento que muda a quantidade (extrato de Movimentação da B3 ou lançado à mão).
+
+    A quantidade segue o que a B3 mostra no extrato:
+    - desdobro: ações recebidas; o custo total não muda;
+    - grupamento: a nova quantidade total; o custo total não muda;
+    - bonificação e subscrição: ações recebidas, ao custo unitário informado. Na
+      bonificação é o valor capitalizado que a companhia atribui a cada ação (Lei
+      9.249/1995, art. 10, § 1º); na subscrição, o preço pago.
+
+    Sem `unit_cost`, o custo fica **pendente**: as ações entram com custo zero e a
+    posição fica marcada até a pessoa informar o valor (o extrato não o traz).
+    """
+
+    event_date: date
+    ticker: str
+    kind: CorporateEventKind
+    quantity: Decimal
+    currency: Currency
+    unit_cost: Money | None = None
+
+    def __post_init__(self) -> None:
+        require_business_date(self.event_date, "Data do evento")
+        object.__setattr__(self, "ticker", normalize_ticker(self.ticker))
+        try:
+            object.__setattr__(self, "kind", CorporateEventKind(self.kind))
+            object.__setattr__(self, "currency", Currency(self.currency))
+        except ValueError:
+            raise InvalidTransactionError("Tipo de evento ou moeda desconhecido.") from None
+        _require_positive_decimal(self.quantity, "Quantidade")
+        if self.unit_cost is None:
+            return
+        if self.kind not in COST_BEARING_EVENTS:
+            raise InvalidTransactionError("Só bonificação e subscrição têm custo por ação.")
+        if self.unit_cost.amount < 0:
+            raise InvalidTransactionError("Custo por ação não pode ser negativo.")
+        if self.unit_cost.currency != self.currency:
+            raise InvalidTransactionError("Custo deve estar na moeda do ativo.")
+
+    @property
+    def cost_pending(self) -> bool:
+        return self.kind in COST_BEARING_EVENTS and self.unit_cost is None
+
+    @property
+    def added_cost(self) -> Money:
+        """Custo que o evento soma à posição (zero no desdobro, grupamento e pendente)."""
+        if self.unit_cost is None:
+            return Money.zero(self.currency)
+        return self.unit_cost * self.quantity
+
+
+type LedgerEntry = Trade | Split | CorporateEvent

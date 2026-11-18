@@ -42,3 +42,12 @@ class UnsupportedOperationError(DomainError):
         super().__init__(message)
         self.ticker = ticker
         self.trade_date = trade_date
+
+
+class NoPositionError(DomainError):
+    """Evento que muda a quantidade de um ativo que não está em carteira."""
+
+    def __init__(self, ticker: str, event_date: date) -> None:
+        super().__init__(f"Desdobro ou grupamento de {ticker} sem posição em carteira.")
+        self.ticker = ticker
+        self.event_date = event_date
