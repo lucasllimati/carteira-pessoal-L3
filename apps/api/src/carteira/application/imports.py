@@ -485,6 +485,7 @@ def delete_import(repos: Repositories, user_id: uuid.UUID, import_id: uuid.UUID)
         raise ImportInUseError(
             "Não é possível desfazer: lançamentos de outras importações dependem desta."
         ) from None
+    repo.drop_orphan_asset_settings(user_id)
     repos.audit.record(user_id, "import.deleted", file_name)
 
 

@@ -126,6 +126,7 @@ def update_trade(
     repo.delete_trade(user_id, trade_id)
     new_id = _insert(repo, user_id, trade)
     build_portfolio(repo.list_ledger(user_id))
+    repo.drop_orphan_asset_settings(user_id)  # o código do ativo pode ter mudado
     audit.record(user_id, "trade.updated", _summary(trade))
     return new_id
 
@@ -143,4 +144,5 @@ def delete_trade(
         raise TradeInUseError(
             "Não dá para excluir: vendas posteriores dependem deste lançamento."
         ) from None
+    repo.drop_orphan_asset_settings(user_id)
     audit.record(user_id, "trade.deleted", summary)

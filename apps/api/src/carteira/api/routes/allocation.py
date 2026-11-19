@@ -70,7 +70,8 @@ class AssetClassOut(BaseModel):
 
 
 class CeilingIn(BaseModel):
-    price: Decimal = Field(gt=0, max_digits=20, decimal_places=8)
+    # NUMERIC(20, 8): até 12 dígitos inteiros.
+    price: Decimal = Field(gt=0, lt=Decimal(10) ** 12, max_digits=20, decimal_places=8)
 
 
 class CeilingOut(BaseModel):
@@ -117,6 +118,8 @@ class PlanItemOut(BaseModel):
     has_ticker_targets: bool = False
     tickers: list[PlanTickerOut] = []
     above_ceiling: list[str] = []
+    # Com preço teto e sem cotação agora: ficam de fora (só com `quotes`).
+    unpriced: list[str] = []
 
 
 class PlanOut(BaseModel):
@@ -272,14 +275,16 @@ def plan(
         positions = sorted(state.positions.values(), key=lambda p: p.ticker)
         overrides = asset_repo.classes(user_id)
         settings = settings_cases.load_settings(settings_repo, user_id)
+        known = set(repo.currencies_of(user_id, (s.ticker for s in settings)))
         by_class = {
             asset_class: values
             for (target_currency, asset_class), values in settings_cases.ticker_targets(
-                settings, overrides
+                settings, overrides, known
             ).items()
             if target_currency == currency
         }
-        wanted = {p.ticker: p.total_cost.currency for p in positions} | {
+        # Só os tickers da moeda do aporte saem do computador (posições e metas).
+        wanted = {p.ticker: currency for p in positions if p.total_cost.currency == currency} | {
             ticker: currency for values in by_class.values() for ticker in values
         }
         quotes = provider.get_quotes(wanted) if body.quotes and wanted else {}
@@ -296,7 +301,10 @@ def plan(
             Money(body.amount, currency),
             extra,
             cases.TickerSplit(
-                targets=by_class, ceilings=settings_cases.ceilings(settings), quotes=quotes
+                targets=by_class,
+                ceilings=settings_cases.ceilings(settings),
+                quotes=quotes,
+                quotes_requested=body.quotes,
             ),
         )
     except (DomainError, ArithmeticError) as exc:
@@ -316,6 +324,7 @@ def plan(
                 has_ticker_targets=item.has_ticker_targets,
                 tickers=[_plan_ticker_out(ticker) for ticker in item.tickers],
                 above_ceiling=list(item.above_ceiling),
+                unpriced=list(item.unpriced),
             )
             for item in items
         ],

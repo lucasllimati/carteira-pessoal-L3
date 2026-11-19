@@ -28,6 +28,16 @@
    - **Classe sem metas por ativo:** o plano para na classe e explica.
 5. **Tabela nova `user_asset_settings`** (usuário + ativo): preço teto e meta na classe. Exportação LGPD v4.
 
+## Depois da revisão
+
+- **Proventos:** só os já pagos até hoje contam como recebidos. O Bazin usa a janela móvel de 12 meses até hoje e soma as linhas do mesmo pagamento (uma por corretora) antes de dividir.
+- **Metas que não somam 100%** (um ativo mudou de classe): valem na proporção da soma, na tela e no plano, com aviso na classe.
+- **Plano com cotações:**
+  - só os tickers da moeda do aporte saem do computador;
+  - ativo com preço teto e sem cotação fica de fora e é listado.
+- **Órfãos:** desfazer importação e excluir lançamento ou evento apagam teto e metas de ativos que saíram do histórico.
+- **Limitação:** a sobra abaixo de uma cota inteira não é redistribuída entre os ativos.
+
 ## Tarefas
 
 1. **Domínio** (TDD):

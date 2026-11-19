@@ -5,8 +5,8 @@ from collections.abc import Iterable, Mapping, Sequence
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import delete, func, select, update
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import delete, exists, func, select, update
+from sqlalchemy.dialects.postgresql import distinct_on, insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -291,6 +291,54 @@ class LedgerRepository:
         )
         return Currency(currency) if currency is not None else None
 
+    def currencies_of(self, user_id: uuid.UUID, tickers: Iterable[str]) -> dict[str, Currency]:
+        """`currency_of` de vários ativos em duas consultas (negócios, depois eventos)."""
+        wanted = sorted(set(tickers))
+        if not wanted:
+            return {}
+        result: dict[str, Currency] = {}
+        trades = self._session.execute(
+            select(TradeRow.ticker, TradeRow.currency)
+            .where(TradeRow.user_id == user_id, TradeRow.ticker.in_(wanted))
+            .ext(distinct_on(TradeRow.ticker))
+            .order_by(TradeRow.ticker, TradeRow.trade_date.desc(), TradeRow.created_at.desc())
+        )
+        for ticker, currency in trades:
+            result[ticker] = Currency(currency)
+        missing = [ticker for ticker in wanted if ticker not in result]
+        if missing:
+            events = self._session.execute(
+                select(CorporateEventRow.ticker, CorporateEventRow.currency)
+                .where(CorporateEventRow.user_id == user_id, CorporateEventRow.ticker.in_(missing))
+                .ext(distinct_on(CorporateEventRow.ticker))
+                .order_by(
+                    CorporateEventRow.ticker,
+                    CorporateEventRow.event_date.desc(),
+                    CorporateEventRow.created_at.desc(),
+                )
+            )
+            for ticker, currency in events:
+                result[ticker] = Currency(currency)
+        return result
+
+    def drop_orphan_asset_settings(self, user_id: uuid.UUID) -> None:
+        """Apaga preço teto e metas de ativos que saíram do histórico (sem negócio nem evento).
+
+        Chamado no fim de desfazer importação e de excluir/editar lançamento ou evento.
+        """
+        self._session.execute(
+            delete(AssetSettingsRow).where(
+                AssetSettingsRow.user_id == user_id,
+                ~exists().where(
+                    TradeRow.user_id == user_id, TradeRow.ticker == AssetSettingsRow.ticker
+                ),
+                ~exists().where(
+                    CorporateEventRow.user_id == user_id,
+                    CorporateEventRow.ticker == AssetSettingsRow.ticker,
+                ),
+            )
+        )
+
     def count_trades(self, user_id: uuid.UUID) -> int:
         return (
             self._session.scalar(
@@ -393,8 +441,14 @@ class AssetSettingsRepository:
         )
         self._session.execute(statement)
 
-    def clear_ceiling(self, user_id: uuid.UUID, ticker: str) -> None:
+    def clear_ceiling(self, user_id: uuid.UUID, ticker: str) -> bool:
+        """Tira o teto; devolve se havia um. Linha sem meta sai inteira."""
         mine = (AssetSettingsRow.user_id == user_id, AssetSettingsRow.ticker == ticker)
+        had = self._session.scalar(
+            select(AssetSettingsRow.ticker).where(
+                *mine, AssetSettingsRow.ceiling_price.is_not(None)
+            )
+        )
         self._session.execute(
             delete(AssetSettingsRow).where(*mine, AssetSettingsRow.target_pct.is_(None))
         )
@@ -403,6 +457,7 @@ class AssetSettingsRepository:
             .where(*mine, AssetSettingsRow.ceiling_price.is_not(None))
             .values(ceiling_price=None, updated_at=func.now())
         )
+        return had is not None
 
     def replace_targets(
         self,

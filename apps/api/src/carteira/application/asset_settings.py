@@ -6,10 +6,13 @@
   apaga). Cada ativo precisa estar naquela classe e moeda agora.
 - A meta guarda a classe: se a pessoa trocar a classe do ativo depois, a meta antiga
   deixa de valer (o plano divide pelos pesos que sobraram).
+- Toda mudança trava o usuário antes de validar (o ledger não muda no meio, e teto e
+  metas da mesma linha não se atropelam). Ativo que sai do histórico (desfazer
+  importação, excluir lançamento) leva junto o teto e a meta dele.
 """
 
 import uuid
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Set
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -32,6 +35,7 @@ from carteira.domain.portfolio.classes import AssetClass, require_class_for_curr
 from carteira.domain.portfolio.rebalance import validate_targets
 
 _PRICE_STEP = Decimal("0.00000001")
+_MAX_PRICE = Decimal(10) ** 12  # NUMERIC(20, 8): 12 dígitos inteiros
 
 type TickerTargets = dict[tuple[Currency, AssetClass], dict[str, Decimal]]
 
@@ -70,10 +74,19 @@ def ceilings(settings: Iterable[AssetSettings]) -> dict[str, Money]:
 
 
 def ticker_targets(
-    settings: Iterable[AssetSettings], overrides: Mapping[str, str]
+    settings: Iterable[AssetSettings],
+    overrides: Mapping[str, str],
+    known: Set[str] | None = None,
 ) -> TickerTargets:
-    """Metas por ativo que valem agora: as da classe em que o ativo está hoje."""
-    with_target = [s for s in settings if s.target_class is not None and s.target_pct is not None]
+    """Metas por ativo que valem agora: as da classe em que o ativo está hoje e, com
+    `known`, só de ativos que ainda estão no histórico."""
+    with_target = [
+        s
+        for s in settings
+        if s.target_class is not None
+        and s.target_pct is not None
+        and (known is None or s.ticker in known)
+    ]
     current = resolve_classes(((s.ticker, s.currency) for s in with_target), overrides)
     result: TickerTargets = {}
     for item in with_target:
@@ -93,11 +106,12 @@ def set_ceiling(  # noqa: PLR0917 - repositórios + dados da mudança
     price: Decimal,
 ) -> Money:
     code = normalize_ticker(ticker)
+    if not price.is_finite() or not 0 < price < _MAX_PRICE or price != price.quantize(_PRICE_STEP):
+        raise InvalidTransactionError("Informe um preço teto positivo, com até 8 casas decimais.")
+    ledger_repo.lock_user(user_id)
     currency = ledger_repo.currency_of(user_id, code)
     if currency is None:
         raise AssetNotFoundError("Ativo não encontrado na sua carteira.")
-    if not price.is_finite() or price <= 0 or price != price.quantize(_PRICE_STEP):
-        raise InvalidTransactionError("Informe um preço teto positivo, com até 8 casas decimais.")
     settings_repo.set_ceiling(user_id, code, currency.value, price)
     audit.record(user_id, "asset.ceiling_set", f"{code}: preço teto atualizado")
     return Money(price, currency)
@@ -111,9 +125,11 @@ def clear_ceiling(
     ticker: str,
 ) -> None:
     code = normalize_ticker(ticker)
-    if ledger_repo.currency_of(user_id, code) is None:
+    ledger_repo.lock_user(user_id)
+    had = settings_repo.clear_ceiling(user_id, code)
+    # Sem teto e fora do histórico: 404. Com teto, sai mesmo de ativo que já saiu.
+    if not had and ledger_repo.currency_of(user_id, code) is None:
         raise AssetNotFoundError("Ativo não encontrado na sua carteira.")
-    settings_repo.clear_ceiling(user_id, code)
     audit.record(user_id, "asset.ceiling_cleared", f"{code}: sem preço teto")
 
 
@@ -138,8 +154,10 @@ def set_ticker_targets(  # noqa: PLR0917 - repositórios + dados da mudança
     targets = _normalized(change.targets)
     if targets:
         validate_targets(targets)
+    ledger_repo.lock_user(user_id)  # o ledger não muda entre a validação e a gravação
+    currencies = ledger_repo.currencies_of(user_id, targets)
     for code in targets:
-        if ledger_repo.currency_of(user_id, code) != currency:
+        if currencies.get(code) != currency:
             raise TickerOutsideClassError(
                 f"{code} não está na sua carteira em {CURRENCY_LABEL[currency]}."
             )
@@ -149,7 +167,6 @@ def set_ticker_targets(  # noqa: PLR0917 - repositórios + dados da mudança
             raise TickerOutsideClassError(
                 f"{code} está em {CLASS_LABEL[current[code]]}: troque a classe dele antes."
             )
-    ledger_repo.lock_user(user_id)  # dois envios ao mesmo tempo não colidem na PK
     settings_repo.replace_targets(
         user_id, currency=currency.value, asset_class=asset_class.value, targets=targets
     )

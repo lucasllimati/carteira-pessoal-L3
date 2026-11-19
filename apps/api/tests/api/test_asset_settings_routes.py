@@ -58,12 +58,14 @@ def quotes(api: TestClient) -> Iterator[FakeQuotes]:
     api.app.dependency_overrides.pop(get_quote_provider, None)  # type: ignore[attr-defined]
 
 
-def login_with_portfolio(api: TestClient, email: str = "ana@example.com") -> None:
+def login_with_portfolio(api: TestClient, email: str = "ana@example.com") -> str:
+    """Cria a conta, importa a carteira e devolve o id da importação."""
     api.cookies.clear()
     response = api.post("/auth/register", json={"email": email, "password": PASSWORD}, headers=WEB)
     assert response.status_code == 201
     imported = api.post("/imports", files={"file": ("c.csv", CSV, "text/csv")}, headers=WEB)
     assert imported.status_code == 201, imported.text
+    return str(imported.json()["import_id"])
 
 
 def add_income(api: TestClient, **fields: str) -> None:
@@ -108,7 +110,7 @@ def test_ceiling_can_be_removed_and_needs_a_traded_asset_and_a_valid_price(
     assert positions(api)["ITSA4"]["ceiling_price"] is None
     assert api.put("/assets/PETR4/ceiling", json={"price": "30"}, headers=WEB).status_code == 404
     assert api.delete("/assets/PETR4/ceiling", headers=WEB).status_code == 404
-    for price in ("0", "-1", "1.123456789", "NaN"):
+    for price in ("0", "-1", "1.123456789", "NaN", "1E+15", "1000000000000"):
         response = api.put("/assets/ITSA4/ceiling", json={"price": price}, headers=WEB)
         assert response.status_code == 422, price
 
@@ -128,6 +130,18 @@ def test_position_shows_income_result_with_income_day_change_and_bazin(
     assert itsa["day_change"] == "5.97"  # 1.200 x 0,5 / 100,5
     assert itsa["bazin_ceiling"] == "8.33"  # (0,30 + 0,20) / 6%; "outro" fica de fora
     assert positions(api)["MXRF11"]["total_return"] is None  # sem cotação
+
+
+def test_income_paid_after_today_is_not_received_yet(api: TestClient, quotes: FakeQuotes) -> None:
+    login_with_portfolio(api)
+    add_income(api, pay_date="2026-03-01", amount="30.00", quantity="100")
+    add_income(api, pay_date="2026-05-01", amount="40.00", quantity="100")  # hoje é 02/04
+
+    data = api.get("/portfolio?quotes=true", headers=WEB).json()
+
+    itsa = {p["ticker"]: p for p in data["positions"]}["ITSA4"]
+    assert (itsa["income_received"], itsa["total_return"]) == ("30.00", "230.00")
+    assert data["summary"][0]["income_received"] == "30.00"
 
 
 def test_summary_adds_income_to_the_result_of_quoted_positions(
@@ -269,7 +283,64 @@ def test_plan_leaves_out_tickers_above_the_ceiling_and_suggests_whole_shares(
     assert [(t["ticker"], t["amount"], t["price"], t["quantity"]) for t in acoes["tickers"]] == [
         ("ITSA4", acoes["amount"], "12.00", str(int(Decimal(acoes["amount"]) // 12)))
     ]
-    assert quotes.requested.keys() >= {"ITSA4", "BBAS3", "MXRF11"}
+    assert set(quotes.requested) == {"ITSA4", "BBAS3", "MXRF11"}  # VOO (dólar) não vai
+
+
+def test_plan_leaves_out_tickers_with_a_ceiling_and_no_quote(
+    api: TestClient, quotes: FakeQuotes
+) -> None:
+    login_with_portfolio(api)
+    api.put(
+        "/allocation/targets",
+        json={"currency": "BRL", "targets": {"acoes": "50", "fiis": "50"}},
+        headers=WEB,
+    )
+    body = {"currency": "BRL", "asset_class": "fiis", "targets": {"MXRF11": "100"}}
+    api.put("/allocation/tickers", json=body, headers=WEB)
+    api.put("/assets/MXRF11/ceiling", json={"price": "11"}, headers=WEB)
+    request = {"currency": "BRL", "amount": "1000", "quotes": True}
+
+    plan = api.post("/allocation/plan", json=request, headers=WEB)
+
+    fiis = next(item for item in plan.json()["items"] if item["asset_class"] == "fiis")
+    assert (fiis["tickers"], fiis["unpriced"]) == ([], ["MXRF11"])
+
+
+def test_undoing_the_import_drops_the_settings_of_assets_that_left(
+    api: TestClient, quotes: FakeQuotes
+) -> None:
+    import_id = login_with_portfolio(api)
+    api.put("/assets/ITSA4/ceiling", json={"price": "15"}, headers=WEB)
+    set_acoes_targets(api, {"ITSA4": "60", "BBAS3": "40"})
+
+    assert api.delete(f"/imports/{import_id}", headers=WEB).status_code == 204
+
+    assert api.get("/portfolio", headers=WEB).json()["ticker_targets"] == []
+    assert api.get("/account/export", headers=WEB).json()["asset_settings"] == []
+
+
+def test_same_asset_in_two_accounts_keeps_each_ones_settings(
+    api: TestClient, quotes: FakeQuotes
+) -> None:
+    login_with_portfolio(api, "ana@example.com")
+    api.put("/assets/ITSA4/ceiling", json={"price": "15"}, headers=WEB)
+    set_acoes_targets(api, {"ITSA4": "60", "BBAS3": "40"})
+    add_income(api, pay_date="2026-03-01", amount="30.00", quantity="100")
+    ana_cookie = api.cookies.get("carteira_session")
+    login_with_portfolio(api, "bia@example.com")
+
+    api.put("/assets/ITSA4/ceiling", json={"price": "99"}, headers=WEB)
+    set_acoes_targets(api, {"ITSA4": "100"})
+
+    bia = {p["ticker"]: p for p in api.get("/portfolio", headers=WEB).json()["positions"]}
+    assert (bia["ITSA4"]["ceiling_price"], bia["ITSA4"]["target_pct"]) == ("99", "100.00")
+    assert bia["ITSA4"]["income_received"] == "0.00"
+    assert bia["BBAS3"]["target_pct"] is None
+    api.cookies.clear()
+    api.cookies.set("carteira_session", str(ana_cookie))
+    ana = {p["ticker"]: p for p in api.get("/portfolio", headers=WEB).json()["positions"]}
+    assert (ana["ITSA4"]["ceiling_price"], ana["ITSA4"]["target_pct"]) == ("15", "60.00")
+    assert ana["ITSA4"]["income_received"] == "30.00"
 
 
 def test_users_never_touch_each_others_asset_settings(api: TestClient, quotes: FakeQuotes) -> None:

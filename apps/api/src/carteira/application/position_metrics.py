@@ -1,24 +1,28 @@
 """Números de cada posição para a tela de posições: resultado com proventos, variação
 do dia em dinheiro, preço teto (com a sugestão Bazin) e o balanceamento dentro da classe.
 
-- Proventos do ativo: todos os recebidos (o histórico inteiro, como fazem as
-  corretoras), na moeda da posição.
+- Proventos do ativo: todos os já pagos até hoje (o histórico inteiro, como fazem as
+  corretoras), na moeda da posição. Provento com pagamento futuro ainda não conta.
 - Variação do dia em dinheiro = valor de mercado x var% ÷ (100 + var%): o quanto a
-  posição mudou desde o fechamento anterior.
+  posição mudou desde o fechamento anterior. Var% de -99% ou menos fica sem valor
+  (cotação suspeita).
 - Sugestão Bazin: proventos recorrentes (dividendos, JCP e rendimentos; "outro" fica
-  de fora) por ação dos últimos 12 meses ÷ 6%. Só aparece com proventos na janela.
+  de fora) por ação dos 12 meses até hoje (janela móvel) ÷ 6%. Só aparece com
+  proventos na janela.
 - Balanceamento: % do ativo no valor atual das posições da classe (sem os
   investimentos acompanhados pelo valor) e, com meta, quanto falta (+) ou sobra (-)
-  para chegar nela. Ativos da classe sem meta contam como meta zero no plano.
+  para chegar nela. A meta usada é a mesma do plano: se as metas da classe não somam
+  100% (um ativo mudou de classe), cada uma vale na proporção da soma. Ativos da
+  classe sem meta contam como meta zero.
 """
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal, localcontext
 
 from carteira.application.asset_settings import TickerTargets
-from carteira.domain.income import IncomeEvent, IncomeKind, income_by_ticker, window_start
+from carteira.domain.income import IncomeEvent, IncomeKind, income_by_ticker
 from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency, Money
 from carteira.domain.portfolio.classes import AssetClass
 from carteira.domain.portfolio.metrics import (
@@ -31,6 +35,7 @@ from carteira.domain.portfolio.valuation import ValuedPosition
 
 _HUNDRED = Decimal(100)
 _RECURRING = frozenset({IncomeKind.DIVIDEND, IncomeKind.JCP, IncomeKind.FII_INCOME})
+_SUSPICIOUS_BASE = Decimal(1)  # 100 + var%: abaixo disso a cotação é suspeita
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,6 +61,13 @@ class MetricsInput:
     targets: TickerTargets | None = None
     today: date | None = None
 
+    def received(self) -> tuple[IncomeEvent, ...]:
+        """Proventos já pagos (sem data de hoje, na prévia, todos)."""
+        today = self.today
+        if today is None:
+            return self.income_events
+        return tuple(event for event in self.income_events if event.pay_date <= today)
+
 
 def position_metrics(
     valued: Iterable[ValuedPosition],
@@ -63,8 +75,9 @@ def position_metrics(
     extra: MetricsInput,
 ) -> dict[str, PositionMetrics]:
     items = list(valued)
-    income = income_by_ticker(extra.income_events)
-    recurring = _recurring_by_ticker(extra.income_events)
+    paid = extra.received()
+    income = income_by_ticker(paid)
+    recurring = _recurring_by_ticker(paid)
     class_totals: dict[tuple[Currency, AssetClass], Money] = {}
     for item in items:
         key = (item.position.total_cost.currency, classes[item.position.ticker])
@@ -78,7 +91,7 @@ def position_metrics(
         result_value, result_pct, day_change = _returns(item, received)
         ceiling, gap = _ceiling(item, (extra.ceilings or {}).get(position.ticker))
         weight, target, target_gap = _balance(
-            item, class_totals[key], (extra.targets or {}).get(key, {})
+            item, class_totals[key], effective_targets((extra.targets or {}).get(key, {}))
         )
         result[position.ticker] = PositionMetrics(
             income=received,
@@ -110,7 +123,7 @@ def _day_change(item: ValuedPosition) -> Money | None:
         return None
     with localcontext(DOMAIN_DECIMAL_CONTEXT):
         base = _HUNDRED + quote.day_change_pct
-        if base <= 0:
+        if base < _SUSPICIOUS_BASE:
             return None
         return Money(market.amount * quote.day_change_pct / base, market.currency)
 
@@ -132,7 +145,9 @@ def _bazin(item: ValuedPosition, events: Iterable[IncomeEvent], today: date | No
     if today is None:
         return None
     position = item.position
-    dps = dividends_per_share(events, since=window_start(today), quantity_now=position.quantity)
+    dps = dividends_per_share(
+        events, since=_year_before(today), until=today, quantity_now=position.quantity
+    )
     if dps is None:
         return None
     suggestion = bazin_ceiling(dps)
@@ -152,6 +167,24 @@ def _balance(
             else Money(total * target / _HUNDRED, class_total.currency) - item.current_value
         )
     return weight, target, gap
+
+
+def effective_targets(targets: Mapping[str, Decimal]) -> dict[str, Decimal]:
+    """Metas na proporção da soma, como o plano reparte (soma 100% → iguais)."""
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        total = sum(targets.values(), Decimal(0))
+        if total <= 0 or total == _HUNDRED:
+            return dict(targets)
+        return {ticker: value / total * _HUNDRED for ticker, value in targets.items()}
+
+
+def _year_before(today: date) -> date:
+    """Primeiro dia da janela móvel de 12 meses que termina hoje."""
+    try:
+        start = today.replace(year=today.year - 1)
+    except ValueError:  # 29 de fevereiro
+        start = today.replace(year=today.year - 1, day=28)
+    return start + timedelta(days=1)
 
 
 def _recurring_by_ticker(

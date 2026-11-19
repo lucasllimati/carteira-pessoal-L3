@@ -51,9 +51,48 @@ def test_dividends_per_share_use_the_quantity_of_each_payment() -> None:
         dividend(date(2024, 1, 15), "99", quantity="1"),  # fora da janela
     ]
 
-    assert dividends_per_share(events, since=date(2025, 12, 1), quantity_now=Decimal(200)) == (
-        Decimal("0.35")
+    total = dividends_per_share(
+        events, since=date(2025, 12, 1), until=date(2026, 11, 19), quantity_now=Decimal(200)
     )
+
+    assert total == Decimal("0.35")
+
+
+def test_one_payment_split_by_institution_counts_once() -> None:
+    """O extrato da B3 traz uma linha por corretora: 100 + 50 ações, R$ 10 + R$ 5."""
+    events = [
+        dividend(date(2026, 9, 15), "10", quantity="100"),
+        dividend(date(2026, 9, 15), "5", quantity="50"),
+    ]
+
+    total = dividends_per_share(
+        events, since=date(2026, 1, 1), until=date(2026, 11, 19), quantity_now=Decimal(150)
+    )
+
+    assert total == Decimal("0.1")
+
+
+def test_payment_split_without_quantity_uses_the_current_one() -> None:
+    events = [dividend(date(2026, 9, 15), "10", quantity="100"), dividend(date(2026, 9, 15), "5")]
+
+    total = dividends_per_share(
+        events, since=date(2026, 1, 1), until=date(2026, 11, 19), quantity_now=Decimal(150)
+    )
+
+    assert total == Decimal("0.1")
+
+
+def test_payments_after_today_are_not_counted_yet() -> None:
+    events = [
+        dividend(date(2026, 9, 15), "10", quantity="100"),
+        dividend(date(2026, 12, 15), "10", quantity="100"),
+    ]
+
+    total = dividends_per_share(
+        events, since=date(2026, 1, 1), until=date(2026, 11, 19), quantity_now=Decimal(100)
+    )
+
+    assert total == Decimal("0.1")
 
 
 def test_bazin_ceiling_is_the_dividend_over_six_percent() -> None:

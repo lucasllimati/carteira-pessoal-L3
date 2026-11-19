@@ -144,6 +144,7 @@ Preço teto e meta dentro da classe que a pessoa definiu para um ativo (desde a 
 - **Checks:** `target_complete` (classe e % juntos ou nenhum) e `not_empty` (teto ou meta)
 - **Escrita:** `PUT/DELETE /assets/{ticker}/ceiling` e `PUT /allocation/tickers` (troca as metas de uma classe de uma vez, na transação da requisição, com trava por usuário)
 - **Derivados:** distância até o teto, % na classe, diferença até a meta e o 2º nível do plano de aporte (`GET /portfolio`, `POST /allocation/plan`)
+- **Órfãos:** desfazer importação e excluir ou editar lançamento ou evento apagam, no fim da operação, as linhas de ativos sem negócio nem evento
 - **LGPD:** exportação v4 (`asset_settings`); apagar a conta apaga (cascade)
 
 ## `audit_events`

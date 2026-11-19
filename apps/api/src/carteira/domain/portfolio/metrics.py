@@ -38,20 +38,32 @@ def ceiling_gap_pct(ceiling: Money, price: Money) -> Decimal | None:
 
 
 def dividends_per_share(
-    events: Iterable[IncomeEvent], *, since: date, quantity_now: Decimal
+    events: Iterable[IncomeEvent], *, since: date, until: date, quantity_now: Decimal
 ) -> Decimal | None:
-    """Proventos por ação pagos desde `since`: cada pagamento ÷ a quantidade dele (sem
-    quantidade informada, a quantidade atual)."""
+    """Proventos por ação pagos entre `since` e `until` (inclusive).
+
+    Um mesmo pagamento (data, tipo e data com) pode vir em várias linhas, uma por
+    corretora: soma os valores e as quantidades antes de dividir. Sem a quantidade de
+    alguma linha, divide pela quantidade atual.
+    """
+    payments: dict[tuple[date, str, date | None], list[IncomeEvent]] = {}
+    for event in events:
+        if since <= event.pay_date <= until:
+            payments.setdefault((event.pay_date, event.kind, event.ex_date), []).append(event)
     total = Decimal(0)
     found = False
     with localcontext(DOMAIN_DECIMAL_CONTEXT):
-        for event in events:
-            if event.pay_date < since:
-                continue
-            quantity = event.quantity if event.quantity is not None else quantity_now
+        for lines in payments.values():
+            amount = sum((line.amount.amount for line in lines), Decimal(0))
+            quantities = [line.quantity for line in lines]
+            quantity = (
+                sum((q for q in quantities if q is not None), Decimal(0))
+                if all(q is not None for q in quantities)
+                else quantity_now
+            )
             if quantity <= 0:
                 continue
-            total += event.amount.amount / quantity
+            total += amount / quantity
             found = True
     return total if found else None
 

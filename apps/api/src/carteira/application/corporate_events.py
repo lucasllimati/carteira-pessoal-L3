@@ -142,4 +142,5 @@ def delete_event(
         raise EventInUseError(
             "Não dá para excluir: vendas posteriores dependem deste evento."
         ) from None
+    ledger_repo.drop_orphan_asset_settings(user_id)
     audit.record(user_id, "event.deleted", summary)

@@ -8,8 +8,11 @@
   classes e no plano pelo valor atual (`extra`); os da reserva de emergência, não.
 - Com metas por ativo na classe, o valor da classe no plano é dividido entre os
   ativos pelo que falta para cada um; ativos acima do preço teto (com cotação) ficam
-  de fora. Quantidade sugerida = valor ÷ cotação, para baixo, só em reais (no
-  exterior a corretora costuma aceitar fração, então fica só o valor).
+  de fora, e também os com preço teto sem cotação quando as cotações foram pedidas
+  (sem saber o preço, não dá para garantir que estão abaixo do teto).
+- Quantidade sugerida = valor ÷ cotação, para baixo, só em reais (no exterior a
+  corretora costuma aceitar fração, então fica só o valor). O que sobra abaixo de uma
+  cota não é redistribuído: fica como sobra do aporte.
 """
 
 import uuid
@@ -41,6 +44,7 @@ from carteira.domain.portfolio.rebalance import (
 from carteira.domain.portfolio.valuation import ValuedPosition
 
 _HUNDRED = Decimal(100)
+_MIN_PRICE = Decimal("0.00000001")  # escala do preço no banco; abaixo disso, cotação suspeita
 CLASS_LABEL = {
     AssetClass.ACOES: "Ações",
     AssetClass.FIIS: "FIIs",
@@ -112,6 +116,8 @@ class PlanItem:
     has_ticker_targets: bool = False
     tickers: tuple[TickerPlanItem, ...] = ()
     above_ceiling: tuple[str, ...] = ()
+    # Com preço teto, sem cotação agora (só quando as cotações foram pedidas).
+    unpriced: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -121,6 +127,14 @@ class TickerSplit:
     targets: Mapping[AssetClass, Mapping[str, Decimal]]
     ceilings: Mapping[str, Money]
     quotes: Mapping[str, Quote]
+    quotes_requested: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class _ClassSplit:
+    tickers: tuple[TickerPlanItem, ...] = ()
+    above_ceiling: tuple[str, ...] = ()
+    unpriced: tuple[str, ...] = ()
 
 
 def resolve_classes(
@@ -227,7 +241,7 @@ def contribution_plan(  # noqa: PLR0917 - carteira, metas e o 2º nível opciona
     with localcontext(DOMAIN_DECIMAL_CONTEXT):
         total_after = sum((m.amount for m in current.values()), Decimal(0)) + contribution.amount
         for asset_class, amount in plan.items():
-            tickers, above = _split_class(asset_class, amount, mine, classes, split)
+            second = _split_class(asset_class, amount, mine, classes, split)
             items.append(
                 PlanItem(
                     asset_class=asset_class,
@@ -238,8 +252,9 @@ def contribution_plan(  # noqa: PLR0917 - carteira, metas e o 2º nível opciona
                     / total_after
                     * _HUNDRED,
                     has_ticker_targets=bool(split.targets.get(asset_class)),
-                    tickers=tickers,
-                    above_ceiling=above,
+                    tickers=second.tickers,
+                    above_ceiling=second.above_ceiling,
+                    unpriced=second.unpriced,
                 )
             )
     return items
@@ -251,11 +266,11 @@ def _split_class(
     valued: Iterable[ValuedPosition],
     classes: Mapping[str, AssetClass],
     split: TickerSplit,
-) -> tuple[tuple[TickerPlanItem, ...], tuple[str, ...]]:
+) -> _ClassSplit:
     """2º nível: o valor da classe entre os ativos com meta (ativos sem meta = meta 0)."""
     targets = split.targets.get(asset_class)
     if not targets or amount.amount <= 0:
-        return (), ()
+        return _ClassSplit()
     currency = amount.currency
     current = {ticker: Money.zero(currency) for ticker in targets}
     for item in valued:
@@ -264,15 +279,23 @@ def _split_class(
     prices = {
         ticker: quote.price
         for ticker, quote in split.quotes.items()
-        if ticker in targets and quote.price.currency == currency and quote.price.amount > 0
+        if ticker in targets
+        and quote.price.currency == currency
+        and quote.price.amount >= _MIN_PRICE
     }
     above = tuple(
         sorted(t for t in targets if _above_ceiling(prices.get(t), split.ceilings.get(t)))
     )
-    amounts = split_by_weights(current, targets, amount, eligible=set(targets) - set(above))
+    unpriced = (
+        tuple(sorted(t for t in targets if t in split.ceilings and t not in prices))
+        if split.quotes_requested
+        else ()
+    )
+    eligible = set(targets) - set(above) - set(unpriced)
+    amounts = split_by_weights(current, targets, amount, eligible=eligible)
     ordered = sorted(amounts.items(), key=lambda pair: (-pair[1].amount, pair[0]))
-    return (
-        tuple(
+    return _ClassSplit(
+        tickers=tuple(
             TickerPlanItem(
                 ticker=ticker,
                 amount=value,
@@ -283,7 +306,8 @@ def _split_class(
             )
             for ticker, value in ordered
         ),
-        above,
+        above_ceiling=above,
+        unpriced=unpriced,
     )
 
 

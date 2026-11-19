@@ -182,7 +182,7 @@ def _summary(
     """Totais por moeda (somas em Decimal no servidor; a web só exibe)."""
     metrics, metrics_input = extra
     income: dict[Currency, Money] = {}
-    for event in metrics_input.income_events:
+    for event in metrics_input.received():
         currency = event.amount.currency
         income[currency] = income.get(currency, Money.zero(currency)) + event.amount
     returns: dict[Currency, tuple[Money, Money]] = {}

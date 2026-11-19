@@ -215,6 +215,7 @@ def portfolio(
         raise _unprocessable(str(exc)) from None
     overrides = asset_repo.classes(user_id)
     settings = load_settings(more.settings, user_id)
+    known = set(repo.currencies_of(user_id, (s.ticker for s in settings)))
     return build_portfolio_response(
         result,
         quotes=quotes,
@@ -225,7 +226,7 @@ def portfolio(
         metrics=MetricsInput(
             income_events=tuple(more.income.list_events(user_id)),
             ceilings=ceilings(settings),
-            targets=ticker_targets(settings, overrides),
+            targets=ticker_targets(settings, overrides, known),
             today=today,
         ),
     )
