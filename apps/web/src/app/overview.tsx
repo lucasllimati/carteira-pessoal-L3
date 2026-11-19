@@ -120,6 +120,20 @@ function Hero({
               onPanel
             />{" "}
             em relação ao que você pagou
+            {summary.total_return !== null && summary.income_received !== "0.00" && (
+              <>
+                {"; com proventos, "}
+                <SignedMoney
+                  amount={summary.total_return}
+                  currency={currency}
+                  hidden={hidden}
+                  onPanel
+                />
+                {summary.total_return_pct !== null &&
+                  !hidden &&
+                  ` (${formatPercent(summary.total_return_pct)})`}
+              </>
+            )}
             {summary.positions_without_quote > 0 &&
               `; ${summary.positions_without_quote} ativo(s) sem cotação entram pelo custo`}
           </>

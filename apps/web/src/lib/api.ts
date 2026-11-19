@@ -23,6 +23,24 @@ export type Position = {
   asset_class: AssetClass;
   /** Bonificação ou subscrição sem custo informado: o preço médio está incompleto. */
   cost_pending: boolean;
+  /** Proventos recebidos do ativo (todo o histórico). */
+  income_received: string;
+  /** Valor de mercado − valor aplicado + proventos (só com cotação). */
+  total_return: string | null;
+  total_return_pct: string | null;
+  /** Quanto o valor da posição mudou desde o fechamento anterior. */
+  day_change: string | null;
+  ceiling_price: string | null;
+  /** (teto − cotação) ÷ teto × 100: positivo = abaixo do teto. */
+  ceiling_gap_pct: string | null;
+  /** Sugestão pelo método Bazin (proventos por ação de 12 meses ÷ 6%). */
+  bazin_ceiling: string | null;
+  /** % do ativo no valor das posições da classe. */
+  class_weight_pct: string;
+  /** Meta do ativo dentro da classe. */
+  target_pct: string | null;
+  /** Quanto falta (+) ou sobra (−) para a meta do ativo. */
+  target_gap: string | null;
 };
 
 export type Sale = {
@@ -50,6 +68,11 @@ export type CurrencySummary = {
   holdings_value: string;
   /** Patrimônio: posições + renda fixa e outros (sem a reserva). */
   net_worth: string;
+  /** Proventos recebidos na moeda (todo o histórico). */
+  income_received: string;
+  /** Resultado das posições com cotação somando os proventos de cada ativo. */
+  total_return: string | null;
+  total_return_pct: string | null;
 };
 
 export type LineError = { line: number; message: string };
@@ -78,6 +101,16 @@ export type ClassSlice = {
   weight_pct: string;
   target_pct: string | null;
   positions: number;
+  /** Quanto falta (+) ou sobra (−) para a meta da classe, no valor de hoje. */
+  target_gap: string | null;
+};
+
+/** Meta de um ativo dentro da sua classe (as de uma classe somam 100%). */
+export type TickerTarget = {
+  currency: CurrencyCode;
+  asset_class: AssetClass;
+  ticker: string;
+  target_pct: string;
 };
 
 export type Portfolio = {
@@ -91,6 +124,7 @@ export type Portfolio = {
   classes: ClassSlice[];
   /** Investimentos acompanhados pelo valor (inclusive os da reserva). */
   holdings: Holding[];
+  ticker_targets: TickerTarget[];
 };
 
 export type Account = { email: string };
@@ -381,12 +415,48 @@ export const setTargets = (currency: CurrencyCode, targets: Partial<Record<Asset
     headers: { "Content-Type": "application/json" },
   });
 
+export const setCeiling = (ticker: string, price: string) =>
+  request<{ ticker: string; ceiling_price: string; currency: CurrencyCode }>(
+    `/assets/${encodeURIComponent(ticker)}/ceiling`,
+    {
+      method: "PUT",
+      body: JSON.stringify({ price }),
+      headers: { "Content-Type": "application/json" },
+    },
+  );
+export const clearCeiling = (ticker: string) =>
+  request<void>(`/assets/${encodeURIComponent(ticker)}/ceiling`, { method: "DELETE" });
+
+export const setTickerTargets = (
+  currency: CurrencyCode,
+  assetClass: AssetClass,
+  targets: Partial<Record<string, string>>,
+) =>
+  request<void>("/allocation/tickers", {
+    method: "PUT",
+    body: JSON.stringify({ currency, asset_class: assetClass, targets }),
+    headers: { "Content-Type": "application/json" },
+  });
+
+export type PlanTicker = {
+  ticker: string;
+  amount: string;
+  current_value: string;
+  target_pct: string;
+  price: string | null;
+  /** Cotas inteiras que cabem no valor (só em reais e com cotação). */
+  quantity: string | null;
+};
+
 export type PlanItem = {
   asset_class: AssetClass;
   amount: string;
   current_value: string;
   target_pct: string;
   after_pct: string;
+  has_ticker_targets: boolean;
+  tickers: PlanTicker[];
+  above_ceiling: string[];
 };
 
 /** Plano de aporte: o valor vai no corpo (nunca na URL, que aparece em logs). */

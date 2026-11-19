@@ -55,7 +55,7 @@ export function holdingClasses(currency: CurrencyCode): AssetClass[] {
   return [...first, ...allowed.filter((c) => !first.includes(c))];
 }
 
-type TargetValues = Partial<Record<AssetClass, string>>;
+type TargetValues<K extends string = AssetClass> = Partial<Record<K, string>>;
 
 const PERCENT = /^\d{1,3}(?:[.,]\d{1,2})?$/;
 
@@ -69,9 +69,9 @@ export function percentToHundredths(text: string): number | null {
 }
 
 /** Metas preenchidas (vazio ou zero = sem meta) no formato da API ("12.50"). */
-export function targetsPayload(values: TargetValues): TargetValues {
-  const payload: TargetValues = {};
-  for (const [key, text] of Object.entries(values) as [AssetClass, string][]) {
+export function targetsPayload<K extends string>(values: TargetValues<K>): TargetValues<K> {
+  const payload: TargetValues<K> = {};
+  for (const [key, text] of Object.entries(values) as [K, string][]) {
     const hundredths = text.trim() === "" ? null : percentToHundredths(text);
     if (hundredths === null || hundredths === 0) continue;
     const whole = Math.floor(hundredths / 100);
@@ -82,10 +82,10 @@ export function targetsPayload(values: TargetValues): TargetValues {
 }
 
 /** Mensagem de erro das metas, ou null quando estão prontas para salvar. */
-export function targetsError(values: TargetValues): string | null {
+export function targetsError<K extends string>(values: TargetValues<K>): string | null {
   let total = 0;
   let filled = 0;
-  for (const text of Object.values(values)) {
+  for (const text of Object.values(values) as (string | undefined)[]) {
     if (!text || text.trim() === "") continue;
     const hundredths = percentToHundredths(text);
     if (hundredths === null) return "Use números de 0 a 100, com até duas casas.";

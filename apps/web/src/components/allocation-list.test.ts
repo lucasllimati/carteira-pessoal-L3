@@ -20,6 +20,16 @@ function position(ticker: string, weight: string): Position {
     weight_pct: weight,
     asset_class: "acoes",
     cost_pending: false,
+    income_received: "0.00",
+    total_return: null,
+    total_return_pct: null,
+    day_change: null,
+    ceiling_price: null,
+    ceiling_gap_pct: null,
+    bazin_ceiling: null,
+    class_weight_pct: "100.00",
+    target_pct: null,
+    target_gap: null,
   };
 }
 
