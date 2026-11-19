@@ -18,6 +18,7 @@ from carteira.adapters.persistence.repositories import (
     AllocationRepository,
     AssetRepository,
     AuditRepository,
+    HoldingRepository,
     LedgerRepository,
 )
 from carteira.api.deps import (
@@ -25,12 +26,15 @@ from carteira.api.deps import (
     allocation,
     assets,
     audit,
+    holdings,
     ledger,
     require_web_client,
 )
 from carteira.api.formatting import money_out, pct_out
-from carteira.api.routes.portfolio import get_quote_provider
+from carteira.api.routes.holdings import ClassName
+from carteira.api.routes.portfolio import get_quote_provider, holding_values
 from carteira.application import allocation as cases
+from carteira.application.holdings import list_holdings
 from carteira.application.imports import load_portfolio
 from carteira.domain.errors import DomainError
 from carteira.domain.market import QuoteProvider
@@ -43,7 +47,7 @@ Ledger = Annotated[LedgerRepository, Depends(ledger)]
 Assets = Annotated[AssetRepository, Depends(assets)]
 Allocation = Annotated[AllocationRepository, Depends(allocation)]
 Audit = Annotated[AuditRepository, Depends(audit)]
-ClassName = Literal["acoes", "fiis", "etfs", "bdrs", "stocks", "etfs_exterior", "reits", "outros"]
+Holdings = Annotated[HoldingRepository, Depends(holdings)]
 
 
 class AssetClassIn(BaseModel):
@@ -153,6 +157,7 @@ def plan(
     repo: Ledger,
     asset_repo: Assets,
     allocation_repo: Allocation,
+    holding_repo: Holdings,
     provider: Annotated[QuoteProvider, Depends(get_quote_provider)],
 ) -> PlanOut:
     currency = Currency(body.currency)
@@ -169,7 +174,10 @@ def plan(
             ((p.ticker, p.total_cost.currency) for p in positions), asset_repo.classes(user_id)
         )
         targets = cases.parse_targets(allocation_repo.targets(user_id)).get(currency, {})
-        items = cases.contribution_plan(valued, classes, targets, Money(body.amount, currency))
+        extra = holding_values(list_holdings(holding_repo, user_id))
+        items = cases.contribution_plan(
+            valued, classes, targets, Money(body.amount, currency), extra
+        )
     except (DomainError, ArithmeticError) as exc:
         message = str(exc) if isinstance(exc, DomainError) else "Valores fora do intervalo."
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, message) from None

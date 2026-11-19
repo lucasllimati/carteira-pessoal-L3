@@ -4,8 +4,11 @@ A sugestão é só um ponto de partida: a pessoa pode reclassificar qualquer ati
 escolha dela (guardada fora do domínio) sempre vence. As listas de ETFs, units e
 REITs conhecidos são curtas de propósito; o que não está nelas segue a regra geral.
 
-Reais e dólares não se misturam: cada classe pertence a uma moeda (exceto "Outros",
-que existe nas duas), e as metas de alocação são definidas por moeda.
+Reais e dólares não se misturam: cada classe pertence a uma moeda (exceto renda
+fixa, cripto, saldo em conta e "Outros", que existem nas duas), e as metas de alocação
+são definidas por moeda. As classes sem código na bolsa (renda fixa, Tesouro, fundos,
+cripto, saldo em conta) servem aos investimentos acompanhados pelo valor, mas um ativo
+com código também pode usá-las (um ETF de cripto, por exemplo).
 """
 
 import re
@@ -23,6 +26,11 @@ class AssetClass(StrEnum):
     STOCKS = "stocks"
     ETFS_EXTERIOR = "etfs_exterior"
     REITS = "reits"
+    RENDA_FIXA = "renda_fixa"
+    TESOURO = "tesouro"
+    FUNDOS = "fundos"
+    CRIPTO = "cripto"
+    CAIXA = "caixa"  # saldo em conta
     OUTROS = "outros"
 
 
@@ -32,12 +40,20 @@ _BY_CURRENCY: dict[Currency, tuple[AssetClass, ...]] = {
         AssetClass.FIIS,
         AssetClass.ETFS,
         AssetClass.BDRS,
+        AssetClass.RENDA_FIXA,
+        AssetClass.TESOURO,
+        AssetClass.FUNDOS,
+        AssetClass.CRIPTO,
+        AssetClass.CAIXA,
         AssetClass.OUTROS,
     ),
     Currency.USD: (
         AssetClass.STOCKS,
         AssetClass.ETFS_EXTERIOR,
         AssetClass.REITS,
+        AssetClass.RENDA_FIXA,
+        AssetClass.CRIPTO,
+        AssetClass.CAIXA,
         AssetClass.OUTROS,
     ),
 }

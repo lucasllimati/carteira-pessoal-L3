@@ -8,7 +8,12 @@ from carteira.adapters.connectors.base import ParseError, ParseResult, normalize
 from carteira.adapters.connectors.template_csv.parser import parse_template_csv
 from carteira.adapters.connectors.xlsx import first_row_labels
 from carteira.domain.errors import DomainError
-from carteira.domain.portfolio.position import PortfolioState, build_portfolio
+from carteira.domain.ledger import LedgerEntry
+from carteira.domain.portfolio.position import (
+    PortfolioState,
+    apply_candidates,
+    build_portfolio,
+)
 
 _ZIP_MAGIC = b"PK\x03\x04"  # .xlsx é um zip
 _TEXT_SUFFIXES = (".csv", ".txt")
@@ -47,9 +52,25 @@ def preview_portfolio(filename: str, content: bytes) -> PortfolioPreview:
     """Calcula a carteira do arquivo. Erros de linha não impedem o cálculo; erros de
     domínio (venda maior que a posição, day trade, moedas misturadas) propagam."""
     source, parsed = parse_file(filename, content)
+    if source != "b3_movimentacao":
+        return PortfolioPreview(
+            source=source,
+            trades_read=len(parsed.trades),
+            errors=tuple(parsed.errors),
+            state=build_portfolio(parsed.trades),
+        )
+    # Extrato de Movimentação: costuma começar no meio do histórico, então o que não
+    # fecha é listado como erro de linha e o resto entra (como na importação).
+    entries: list[LedgerEntry] = [*parsed.trades, *parsed.events]
+    lines = [*parsed.trade_lines, *parsed.event_lines]
+    outcome = apply_candidates([], entries)
+    rejected = [
+        ParseError(lines[i] if i < len(lines) else 0, f"Não entrou ({entries[i].ticker}): {why}")
+        for i, why in outcome.rejected
+    ]
     return PortfolioPreview(
         source=source,
-        trades_read=len(parsed.trades),
-        errors=tuple(parsed.errors),
-        state=build_portfolio(parsed.trades),
+        trades_read=len(entries),
+        errors=(*parsed.errors, *rejected),
+        state=build_portfolio([entries[i] for i in outcome.accepted]),
     )

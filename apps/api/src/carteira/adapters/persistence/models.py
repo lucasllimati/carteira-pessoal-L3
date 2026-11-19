@@ -5,10 +5,12 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     Date,
     DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
     Numeric,
@@ -87,7 +89,12 @@ class TradeRow(_Timestamps, Base):
 
 
 # Valores aceitos nas colunas de enum (espelham os StrEnum do domínio).
-_ASSET_CLASSES = "('acoes', 'fiis', 'etfs', 'bdrs', 'stocks', 'etfs_exterior', 'reits', 'outros')"
+_ASSET_CLASSES = (
+    "('acoes', 'fiis', 'etfs', 'bdrs', 'stocks', 'etfs_exterior', 'reits', "
+    "'renda_fixa', 'tesouro', 'fundos', 'cripto', 'caixa', 'outros')"
+)
+_EVENT_KINDS = "('split', 'reverse_split', 'bonus', 'subscription')"
+_HOLDING_ENTRY_KINDS = "('deposit', 'withdrawal', 'balance', 'close')"
 _INCOME_KINDS = "('dividendo', 'jcp', 'rendimento', 'outro')"
 _CURRENCIES = "('BRL', 'USD')"
 
@@ -169,3 +176,114 @@ class AuditEventRow(_Timestamps, Base):
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     action: Mapped[str] = mapped_column(String(48))
     detail: Mapped[str] = mapped_column(String(200))
+
+
+class CorporateEventRow(_Timestamps, Base):
+    """Desdobro, grupamento, bonificação ou subscrição (extrato da B3 ou à mão).
+
+    `unit_cost` nulo em bonificação/subscrição = custo pendente (a B3 não informa);
+    a pessoa pode completar mesmo em evento importado.
+    """
+
+    __tablename__ = "corporate_events"
+    __table_args__ = (
+        UniqueConstraint("user_id", "dedupe_key"),
+        Index(None, "user_id", "event_date"),
+        Index(None, "import_id"),
+        CheckConstraint("quantity > 0", name="quantity_positive"),
+        CheckConstraint("unit_cost IS NULL OR unit_cost >= 0", name="unit_cost_not_negative"),
+        CheckConstraint(
+            "unit_cost IS NULL OR kind IN ('bonus', 'subscription')", name="unit_cost_kind"
+        ),
+        CheckConstraint(f"kind IN {_EVENT_KINDS}", name="kind_valid"),
+        CheckConstraint(f"currency IN {_CURRENCIES}", name="currency_valid"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    import_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("imports.id", ondelete="CASCADE")
+    )
+    event_date: Mapped[date] = mapped_column(Date)
+    ticker: Mapped[str] = mapped_column(String(12))
+    kind: Mapped[str] = mapped_column(String(16))
+    quantity: Mapped[Decimal] = mapped_column(Numeric(28, 10))
+    unit_cost: Mapped[Decimal | None] = mapped_column(Numeric(20, 8))
+    currency: Mapped[str] = mapped_column(String(3))
+    dedupe_key: Mapped[str] = mapped_column(String(64))
+
+
+class HoldingRow(_Timestamps, Base):
+    """Investimento acompanhado pelo valor (renda fixa, Tesouro, fundos, cripto, conta).
+
+    `source_ref` = SHA-256 do produto da B3 quando foi criado por uma importação (um
+    investimento por produto); nulo quando cadastrado à mão.
+    """
+
+    __tablename__ = "holdings"
+    __table_args__ = (
+        Index(None, "user_id"),
+        UniqueConstraint("user_id", "source_ref"),
+        # Alvo da FK composta dos movimentos: movimento só aponta para investimento do
+        # mesmo usuário (defesa em profundidade, além do filtro nos repositórios).
+        UniqueConstraint("user_id", "id"),
+        CheckConstraint(f"asset_class IN {_ASSET_CLASSES}", name="asset_class_valid"),
+        CheckConstraint(f"currency IN {_CURRENCIES}", name="currency_valid"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(80))
+    asset_class: Mapped[str] = mapped_column(String(24))
+    currency: Mapped[str] = mapped_column(String(3))
+    institution: Mapped[str | None] = mapped_column(String(80))
+    is_emergency_reserve: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    source_ref: Mapped[str | None] = mapped_column(String(64))
+
+
+class HoldingEntryRow(_Timestamps, Base):
+    """Aporte, resgate ou saldo informado de um investimento (moeda = a do investimento)."""
+
+    __tablename__ = "holding_entries"
+    __table_args__ = (
+        UniqueConstraint("user_id", "dedupe_key"),
+        ForeignKeyConstraint(
+            ["user_id", "holding_id"], ["holdings.user_id", "holdings.id"], ondelete="CASCADE"
+        ),
+        Index(None, "holding_id", "entry_date"),
+        Index(None, "user_id"),
+        Index(None, "import_id"),
+        CheckConstraint(f"kind IN {_HOLDING_ENTRY_KINDS}", name="kind_valid"),
+        CheckConstraint("amount >= 0", name="amount_not_negative"),
+        CheckConstraint("kind IN ('balance', 'close') OR amount > 0", name="flow_positive"),
+        CheckConstraint("kind <> 'close' OR amount = 0", name="close_without_amount"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    holding_id: Mapped[uuid.UUID] = mapped_column()
+    import_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("imports.id", ondelete="CASCADE")
+    )
+    entry_date: Mapped[date] = mapped_column(Date)
+    kind: Mapped[str] = mapped_column(String(16))
+    amount: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+    dedupe_key: Mapped[str] = mapped_column(String(64))
+
+
+class ReserveGoalRow(_Timestamps, Base):
+    """Meta da reserva de emergência: custo mensal x meses, por moeda."""
+
+    __tablename__ = "reserve_goals"
+    __table_args__ = (
+        CheckConstraint("monthly_cost > 0", name="monthly_cost_positive"),
+        CheckConstraint("months BETWEEN 1 AND 120", name="months_range"),
+        CheckConstraint(f"currency IN {_CURRENCIES}", name="currency_valid"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    currency: Mapped[str] = mapped_column(String(3), primary_key=True)
+    monthly_cost: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+    months: Mapped[int] = mapped_column(Integer)

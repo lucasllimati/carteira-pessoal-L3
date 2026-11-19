@@ -5,6 +5,9 @@
 - `invested`: custo das posições abertas no fim do mês, o "valor aplicado". Sobe com
   as compras e desce pelo custo baixado nas vendas (não pelo valor da venda).
   Desdobramentos não mudam o custo.
+- Eventos da B3: a subscrição é dinheiro novo (entra em `bought` e no aplicado); a
+  bonificação só sobe o aplicado pelo custo atribuído (não sai do bolso); desdobro e
+  grupamento não mudam nada.
 
 Os meses vão do primeiro lançamento até `until` (ou o último lançamento), sem
 buracos: um mês sem negócios repete o valor aplicado do mês anterior.
@@ -14,7 +17,13 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 from carteira.domain.calendar import YearMonth, month_range
-from carteira.domain.ledger import LedgerEntry, Trade, TradeSide
+from carteira.domain.ledger import (
+    CorporateEvent,
+    CorporateEventKind,
+    LedgerEntry,
+    Trade,
+    TradeSide,
+)
 from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.position import replay
 
@@ -39,6 +48,20 @@ def monthly_history(
     last: YearMonth | None = None
 
     for step in replay(entries):
+        if isinstance(step.entry, CorporateEvent):
+            event = step.entry
+            if event.added_cost.amount == 0:
+                continue
+            month = YearMonth.from_date(event.event_date)
+            first = month if first is None else min(first, month)
+            last = month if last is None else max(last, month)
+            zero = Money.zero(event.currency)
+            key = (month, event.currency)
+            if event.kind is CorporateEventKind.SUBSCRIPTION:
+                bought[key] = bought.get(key, zero) + event.added_cost
+            running[event.currency] = running.get(event.currency, zero) + event.added_cost
+            invested_at[key] = running[event.currency]
+            continue
         if not isinstance(step.entry, Trade):
             continue
         trade = step.entry

@@ -21,6 +21,8 @@ export type Position = {
   weight_pct: string;
   /** Classe escolhida pela pessoa ou sugerida pelo código. */
   asset_class: AssetClass;
+  /** Bonificação ou subscrição sem custo informado: o preço médio está incompleto. */
+  cost_pending: boolean;
 };
 
 export type Sale = {
@@ -31,6 +33,8 @@ export type Sale = {
   cost_basis: string;
   profit: string;
   currency: CurrencyCode;
+  /** O custo baixado inclui ações de bonificação ou subscrição com custo a informar. */
+  cost_pending: boolean;
 };
 
 export type CurrencySummary = {
@@ -42,12 +46,28 @@ export type CurrencySummary = {
   positions_without_quote: number;
   /** Valor de mercado quando há cotação, senão o custo. */
   current_value: string;
+  /** Renda fixa e outros fora da reserva de emergência. */
+  holdings_value: string;
+  /** Patrimônio: posições + renda fixa e outros (sem a reserva). */
+  net_worth: string;
 };
 
 export type LineError = { line: number; message: string };
 
 export type AssetClass =
-  "acoes" | "fiis" | "etfs" | "bdrs" | "stocks" | "etfs_exterior" | "reits" | "outros";
+  | "acoes"
+  | "fiis"
+  | "etfs"
+  | "bdrs"
+  | "stocks"
+  | "etfs_exterior"
+  | "reits"
+  | "renda_fixa"
+  | "tesouro"
+  | "fundos"
+  | "cripto"
+  | "caixa"
+  | "outros";
 
 /** Total de uma classe dentro do patrimônio de uma moeda, com a meta (se houver). */
 export type ClassSlice = {
@@ -69,23 +89,34 @@ export type Portfolio = {
   positions: Position[];
   realized: Sale[];
   classes: ClassSlice[];
+  /** Investimentos acompanhados pelo valor (inclusive os da reserva). */
+  holdings: Holding[];
 };
 
 export type Account = { email: string };
 
 export type ImportSource = "template_csv" | "b3_negociacao" | "b3_movimentacao";
 
+export type ImportCountKind = "trades" | "events" | "income" | "fixed_income";
+
 export type ImportResult = {
   import_id: string;
   source: ImportSource;
-  /** "income" = proventos (Excel de Movimentação); "trades" = negociações. */
-  kind: "trades" | "income";
+  /** "statement" = extrato de Movimentação inteiro; "trades" = negociações. */
+  kind: "trades" | "statement";
   file_name: string;
   trades_read: number;
   inserted: number;
   duplicates: number;
   already_imported: boolean;
+  /** Linhas com problema no arquivo. */
   errors: LineError[];
+  /** Lançamentos do extrato que não fecharam com a carteira salva (linha e motivo). */
+  rejected: LineError[];
+  breakdown: { kind: ImportCountKind; read: number; inserted: number }[];
+  /** Linhas ignoradas de propósito, por tipo de movimentação. */
+  skipped: { label: string; count: number }[];
+  notes: string[];
 };
 
 export type ImportSummary = {
@@ -372,3 +403,147 @@ export const planContribution = (currency: CurrencyCode, amount: string, quotes:
 export type ActivityItem = { id: string; action: string; detail: string; created_at: string };
 
 export const getActivity = () => request<ActivityItem[]>("/account/activity");
+
+// --- Renda fixa e outros ---------------------------------------------------------
+
+export type HoldingEntryKind = "deposit" | "withdrawal" | "balance" | "close";
+
+export type Holding = {
+  id: string;
+  name: string;
+  asset_class: AssetClass;
+  currency: CurrencyCode;
+  institution: string | null;
+  is_emergency_reserve: boolean;
+  /** Criado pela importação do extrato da B3. */
+  imported: boolean;
+  current_value: string;
+  deposits: string;
+  withdrawals: string;
+  yield_amount: string;
+  /** Rendimento sobre o total aportado; null sem aportes. */
+  yield_pct: string | null;
+  /** Data do último saldo informado. */
+  as_of: string | null;
+  closed: boolean;
+  entries: number;
+  /** Resgate sem aplicação conhecida (extrato do meio do histórico): rendimento desconhecido. */
+  incomplete: boolean;
+};
+
+export type HoldingEntryItem = {
+  id: string;
+  entry_date: string;
+  kind: HoldingEntryKind;
+  amount: string;
+  imported: boolean;
+  created_at: string;
+};
+
+export type MonthYield = {
+  month: string;
+  amount: string;
+  /** % do mês (Simple Dietz); null sem saldo informado no mês. */
+  pct: string | null;
+  known: boolean;
+};
+
+export type HoldingDetail = {
+  holding: Holding;
+  entries: HoldingEntryItem[];
+  monthly: MonthYield[];
+};
+
+export type HoldingInput = {
+  name: string;
+  asset_class: AssetClass;
+  currency: CurrencyCode;
+  institution: string | null;
+  is_emergency_reserve: boolean;
+  first_entry?: { entry_date: string; kind: "deposit" | "balance"; amount: string } | null;
+};
+
+export type HoldingEntryInput = { entry_date: string; kind: HoldingEntryKind; amount: string };
+
+export const listHoldings = () => request<Holding[]>("/holdings");
+export const getHolding = (id: string) =>
+  request<HoldingDetail>(`/holdings/${encodeURIComponent(id)}`);
+export const createHolding = (input: HoldingInput) => postJson<{ id: string }>("/holdings", input);
+export const updateHolding = (id: string, input: HoldingInput) =>
+  request<void>(`/holdings/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    body: JSON.stringify(input),
+    headers: { "Content-Type": "application/json" },
+  });
+export const deleteHolding = (id: string) =>
+  request<void>(`/holdings/${encodeURIComponent(id)}`, { method: "DELETE" });
+export const addHoldingEntry = (id: string, input: HoldingEntryInput) =>
+  postJson<{ id: string }>(`/holdings/${encodeURIComponent(id)}/entries`, input);
+export const deleteHoldingEntry = (id: string, entryId: string) =>
+  request<void>(`/holdings/${encodeURIComponent(id)}/entries/${encodeURIComponent(entryId)}`, {
+    method: "DELETE",
+  });
+
+// --- Reserva de emergência -------------------------------------------------------
+
+export type ReserveOverview = {
+  currency: CurrencyCode;
+  current_value: string;
+  deposits: string;
+  yield_total: string;
+  yield_12_months: string;
+  last_known: MonthYield | null;
+  monthly: MonthYield[];
+  goal: { monthly_cost: string; months: number; target: string } | null;
+  months_covered: string | null;
+  holdings: number;
+};
+
+export const getReserve = () => request<ReserveOverview[]>("/reserve");
+export const setReserveGoal = (currency: CurrencyCode, monthlyCost: string, months: number) =>
+  request<void>(`/reserve/goal/${currency}`, {
+    method: "PUT",
+    body: JSON.stringify({ monthly_cost: monthlyCost, months }),
+    headers: { "Content-Type": "application/json" },
+  });
+export const deleteReserveGoal = (currency: CurrencyCode) =>
+  request<void>(`/reserve/goal/${currency}`, { method: "DELETE" });
+
+// --- Eventos da B3 ---------------------------------------------------------------
+
+export type CorporateEventKind = "split" | "reverse_split" | "bonus" | "subscription";
+
+export type CorporateEventItem = {
+  id: string;
+  event_date: string;
+  ticker: string;
+  kind: CorporateEventKind;
+  quantity: string;
+  currency: CurrencyCode;
+  unit_cost: string | null;
+  cost_pending: boolean;
+  manual: boolean;
+  import_file_name: string | null;
+  created_at: string;
+};
+
+export type CorporateEventInput = {
+  event_date: string;
+  ticker: string;
+  kind: CorporateEventKind;
+  quantity: string;
+  currency: CurrencyCode;
+  unit_cost?: string | null;
+};
+
+export const listCorporateEvents = () => request<CorporateEventItem[]>("/corporate-events");
+export const createCorporateEvent = (input: CorporateEventInput) =>
+  postJson<{ id: string }>("/corporate-events", input);
+export const setEventCost = (id: string, unitCost: string | null) =>
+  request<void>(`/corporate-events/${encodeURIComponent(id)}/cost`, {
+    method: "PUT",
+    body: JSON.stringify({ unit_cost: unitCost }),
+    headers: { "Content-Type": "application/json" },
+  });
+export const deleteCorporateEvent = (id: string) =>
+  request<void>(`/corporate-events/${encodeURIComponent(id)}`, { method: "DELETE" });

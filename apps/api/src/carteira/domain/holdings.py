@@ -1,0 +1,288 @@
+"""Investimentos acompanhados pelo valor: renda fixa, Tesouro, fundos, cripto, conta.
+
+Sem código na bolsa nem cotação: a pessoa (ou o extrato da B3) informa aportes,
+resgates e, de tempos em tempos, o **saldo** (valor atual naquela data). O rendimento
+sai dos saldos:
+
+- aporte soma ao valor; resgate subtrai;
+- resgate maior que o valor (vencimento com juros, sem saldo informado antes): o
+  excesso é rendimento e o valor zera;
+- saldo informado: rendimento += saldo - valor anterior; o valor passa a ser o saldo;
+- sem nenhum saldo, valor = aportes - resgates e o rendimento é zero;
+- saldo informado com o valor em zero (cadastro com "o saldo que tenho hoje") é o
+  valor de partida: conta como aplicado, não como rendimento;
+- resgate com o valor em zero (extrato que começa no meio, sem a aplicação) não diz
+  quanto rendeu: o capital entra e sai junto, sem rendimento, e o investimento fica
+  marcado como histórico incompleto;
+- encerramento (vencimento sem valor no extrato da B3): sai o valor que houver, sem
+  inventar rendimento; um saldo informado no mesmo dia define o valor final.
+
+Na mesma data: aportes, resgates, saldo (o saldo ao fim do dia) e encerramento.
+Valor zero com movimentos = investimento encerrado.
+
+Rendimento do mês = soma do rendimento reconhecido no mês (quando o saldo é
+informado). O % do mês usa o método de Modified Dietz: rendimento ÷ (valor no início
+do mês + cada aporte ou resgate ponderado pelos dias que ficou no mês); de um resgate
+acima do valor só o principal conta como fluxo (o resto é o rendimento). Sem saldo
+informado no mês, o mês fica "sem dado".
+"""
+
+from collections.abc import Iterable, Iterator, Sequence
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal, localcontext
+from enum import StrEnum
+
+from carteira.domain.calendar import YearMonth, month_range
+from carteira.domain.errors import InvalidTransactionError
+from carteira.domain.ledger import require_business_date
+from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency, Money
+
+_HUNDRED = Decimal(100)
+MAX_RESERVE_MONTHS = 120
+
+
+class HoldingEntryKind(StrEnum):
+    DEPOSIT = "deposit"  # aporte
+    WITHDRAWAL = "withdrawal"  # resgate
+    BALANCE = "balance"  # saldo informado
+    CLOSE = "close"  # encerramento: sai tudo, valor sem informar
+
+
+_ORDER = {
+    HoldingEntryKind.DEPOSIT: 0,
+    HoldingEntryKind.WITHDRAWAL: 1,
+    HoldingEntryKind.BALANCE: 2,
+    HoldingEntryKind.CLOSE: 3,
+}
+
+
+@dataclass(frozen=True, slots=True)
+class HoldingEntry:
+    entry_date: date
+    kind: HoldingEntryKind
+    amount: Money
+
+    def __post_init__(self) -> None:
+        require_business_date(self.entry_date, "Data")
+        try:
+            object.__setattr__(self, "kind", HoldingEntryKind(self.kind))
+        except ValueError:
+            raise InvalidTransactionError("Tipo de movimento desconhecido.") from None
+        if self.kind is HoldingEntryKind.CLOSE:
+            if self.amount.amount != 0:
+                raise InvalidTransactionError("Encerramento não tem valor.")
+        elif self.kind is HoldingEntryKind.BALANCE:
+            if self.amount.amount < 0:
+                raise InvalidTransactionError("Saldo não pode ser negativo.")
+        elif self.amount.amount <= 0:
+            raise InvalidTransactionError("Valor do aporte ou resgate deve ser positivo.")
+
+
+@dataclass(frozen=True, slots=True)
+class HoldingSummary:
+    currency: Currency
+    deposits: Money
+    withdrawals: Money
+    current_value: Money
+    yield_amount: Money
+    as_of: date | None  # data do último saldo informado
+    incomplete: bool = False  # resgate sem aplicação conhecida (histórico incompleto)
+
+    @property
+    def closed(self) -> bool:
+        return self.current_value.amount == 0 and self.deposits.amount > 0
+
+    @property
+    def yield_pct(self) -> Decimal | None:
+        """Rendimento sobre o total aportado (simples; não é rentabilidade no tempo)."""
+        if self.deposits.amount <= 0:
+            return None
+        with localcontext(DOMAIN_DECIMAL_CONTEXT):
+            return self.yield_amount.amount / self.deposits.amount * _HUNDRED
+
+
+@dataclass(frozen=True, slots=True)
+class _Step:
+    entry: HoldingEntry
+    value_after: Decimal
+    yield_delta: Decimal
+    deposited: Decimal
+    withdrawn: Decimal  # no encerramento, o valor que havia
+    implicit: bool = False  # valor de partida ou capital desconhecido (sem rendimento)
+
+    @property
+    def principal_flow(self) -> Decimal:
+        """Aporte menos o principal que saiu (o excesso de um resgate é rendimento)."""
+        over_withdrawal = self.entry.kind is HoldingEntryKind.WITHDRAWAL and self.yield_delta > 0
+        out = self.withdrawn - self.yield_delta if over_withdrawal else self.withdrawn
+        return self.deposited - out
+
+
+def _steps(entries: Iterable[HoldingEntry], currency: Currency) -> Iterator[_Step]:
+    ordered = sorted(
+        enumerate(entries), key=lambda item: (item[1].entry_date, _ORDER[item[1].kind], item[0])
+    )
+    value = Decimal(0)
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        for _, entry in ordered:
+            if entry.amount.currency != currency:
+                raise InvalidTransactionError("Movimento em moeda diferente do investimento.")
+            amount = entry.amount.amount
+            gained = deposited = withdrawn = Decimal(0)
+            implicit = False
+            if entry.kind is HoldingEntryKind.DEPOSIT:
+                deposited = amount
+                value += amount
+            elif entry.kind is HoldingEntryKind.WITHDRAWAL and value == 0:
+                # Sem capital conhecido: entra e sai junto, sem rendimento.
+                deposited = withdrawn = amount
+                implicit = True
+            elif entry.kind is HoldingEntryKind.WITHDRAWAL:
+                withdrawn = amount
+                gained = max(amount - value, Decimal(0))
+                value = max(value - amount, Decimal(0))
+            elif entry.kind is HoldingEntryKind.CLOSE:
+                withdrawn, value = value, Decimal(0)
+            elif value == 0 and amount > 0:
+                # Saldo sem nada antes: é o valor de partida, não rendimento.
+                deposited = value = amount
+                implicit = True
+            else:
+                gained = amount - value
+                value = amount
+            yield _Step(entry, value, gained, deposited, withdrawn, implicit)
+
+
+def summarize_holding(entries: Iterable[HoldingEntry], currency: Currency) -> HoldingSummary:
+    deposits = withdrawals = gained = value = Decimal(0)
+    as_of: date | None = None
+    incomplete = False
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        for step in _steps(entries, currency):
+            deposits += step.deposited
+            withdrawals += step.withdrawn
+            if step.entry.kind is HoldingEntryKind.BALANCE:
+                as_of = step.entry.entry_date
+            if step.implicit and step.entry.kind is HoldingEntryKind.WITHDRAWAL:
+                incomplete = True
+            gained += step.yield_delta
+            value = step.value_after
+    return HoldingSummary(
+        currency=currency,
+        deposits=Money(deposits, currency),
+        withdrawals=Money(withdrawals, currency),
+        current_value=Money(value, currency),
+        yield_amount=Money(gained, currency),
+        as_of=as_of,
+        incomplete=incomplete,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class MonthYield:
+    month: YearMonth
+    amount: Money
+    base: Money  # valor no início + fluxos ponderados pelos dias no mês (Modified Dietz)
+    known: bool  # houve saldo informado (ou resgate acima do valor) no mês
+
+    @property
+    def pct(self) -> Decimal | None:
+        if not self.known or self.base.amount <= 0:
+            return None
+        with localcontext(DOMAIN_DECIMAL_CONTEXT):
+            return self.amount.amount / self.base.amount * _HUNDRED
+
+
+def monthly_yield(
+    entries: Sequence[HoldingEntry], currency: Currency, until: YearMonth
+) -> list[MonthYield]:
+    """Rendimento mês a mês, do primeiro movimento até `until`, sem buracos."""
+    if not entries:
+        return []
+    gained: dict[YearMonth, Decimal] = {}
+    flows: dict[YearMonth, Decimal] = {}
+    known: set[YearMonth] = set()
+    end_value: dict[YearMonth, Decimal] = {}
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        for step in _steps(entries, currency):
+            month = YearMonth.from_date(step.entry.entry_date)
+            days = Decimal(month.last_day().day)
+            # Peso = dias em que o dinheiro ficou no mês (aporte no dia 1 conta o mês todo).
+            weight = (days - Decimal(step.entry.entry_date.day - 1)) / days
+            flows[month] = flows.get(month, Decimal(0)) + step.principal_flow * weight
+            measured = step.entry.kind is HoldingEntryKind.BALANCE or step.yield_delta
+            if measured and not step.implicit:
+                known.add(month)
+            gained[month] = gained.get(month, Decimal(0)) + step.yield_delta
+            end_value[month] = step.value_after
+        first = min(YearMonth.from_date(e.entry_date) for e in entries)
+        series: list[MonthYield] = []
+        carried = Decimal(0)
+        for month in month_range(first, max(first, until)):
+            base = carried + flows.get(month, Decimal(0))
+            series.append(
+                MonthYield(
+                    month=month,
+                    amount=Money(gained.get(month, Decimal(0)), currency),
+                    base=Money(base, currency),
+                    known=month in known,
+                )
+            )
+            carried = end_value.get(month, carried)
+    return series
+
+
+def combine_monthly(series_list: Iterable[Sequence[MonthYield]]) -> list[MonthYield]:
+    """Soma as séries de vários investimentos da mesma moeda, mês a mês.
+
+    A base do mês soma só os investimentos com saldo informado naquele mês (os outros
+    não disseram quanto renderam e diluiriam o %).
+    """
+    by_month: dict[YearMonth, list[MonthYield]] = {}
+    for series in series_list:
+        for item in series:
+            by_month.setdefault(item.month, []).append(item)
+    combined: list[MonthYield] = []
+    for month in sorted(by_month):
+        items = by_month[month]
+        known = [item for item in items if item.known]
+        currency = items[0].amount.currency
+        amount = Money.zero(currency)
+        for item in items:
+            amount += item.amount
+        base = Money.zero(currency)
+        for item in known or items:
+            base += item.base
+        combined.append(MonthYield(month=month, amount=amount, base=base, known=bool(known)))
+    return combined
+
+
+@dataclass(frozen=True, slots=True)
+class ReserveGoal:
+    """Meta da reserva de emergência: meses de custo de vida."""
+
+    monthly_cost: Money
+    months: int
+
+    def __post_init__(self) -> None:
+        if self.monthly_cost.amount <= 0:
+            raise InvalidTransactionError("Custo mensal deve ser positivo.")
+        if (
+            not isinstance(self.months, int)
+            or isinstance(self.months, bool)
+            or not 1 <= self.months <= MAX_RESERVE_MONTHS
+        ):
+            raise InvalidTransactionError(f"Meses de reserva: de 1 a {MAX_RESERVE_MONTHS}.")
+
+    @property
+    def target(self) -> Money:
+        return self.monthly_cost * Decimal(self.months)
+
+
+def months_covered(value: Money, goal: ReserveGoal) -> Decimal:
+    """Quantos meses de custo a reserva cobre hoje."""
+    if value.currency != goal.monthly_cost.currency:
+        raise InvalidTransactionError("Reserva e meta em moedas diferentes.")
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        return value.amount / goal.monthly_cost.amount

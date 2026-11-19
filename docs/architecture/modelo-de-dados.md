@@ -1,4 +1,4 @@
-# Modelo de dados: contas, importações, lançamentos, proventos e metas
+# Modelo de dados: contas, importações, lançamentos, proventos, metas, eventos e investimentos por valor
 
 > Dicionário de dados (skill `data-doc`). Fica em `docs/architecture/` porque a regra `Read(./data/**)` do `.claude/settings.json` também bloqueia `docs/data/`.
 
@@ -13,6 +13,12 @@ erDiagram
     users ||--o{ user_asset_classes : "classifica"
     users ||--o{ allocation_targets : "define"
     users ||--o{ audit_events : "registra"
+    users ||--o{ corporate_events : "possui"
+    imports |o--o{ corporate_events : "originou"
+    users ||--o{ holdings : "acompanha"
+    holdings ||--o{ holding_entries : "movimenta"
+    imports |o--o{ holding_entries : "originou"
+    users ||--o{ reserve_goals : "define"
 ```
 
 ## `users`
@@ -106,7 +112,7 @@ Classe escolhida pela pessoa para um ativo (preferência do usuário; o cadastro
 |---|---|---|---|---|
 | user_id | UUID | não | P3 | Dono (PK, FK, cascade) |
 | ticker | VARCHAR(12) | não | P3 | Código do ativo (PK) |
-| asset_class | VARCHAR(24) | não | P3 | `acoes`, `fiis`, `etfs`, `bdrs`, `stocks`, `etfs_exterior`, `reits` ou `outros` (check) |
+| asset_class | VARCHAR(24) | não | P3 | `acoes`, `fiis`, `etfs`, `bdrs`, `stocks`, `etfs_exterior`, `reits`, `renda_fixa`, `tesouro`, `fundos`, `cripto`, `caixa` ou `outros` (check; desde a 0003) |
 
 ## `allocation_targets`
 
@@ -131,3 +137,69 @@ O que mudou na conta e quando, sem valores (importar, desfazer, lançamentos, pr
 | detail | VARCHAR(200) | não | P2 | Resumo: ativo e tipo, ou nome do arquivo e contagem; nunca valores |
 
 - **Índices:** `ix_audit_events__user_id_created_at` · **Leitura:** `GET /account/activity` e exportação
+
+## `corporate_events`
+
+Desdobro, grupamento, bonificação e subscrição, do extrato de Movimentação da B3 ou lançados à mão. Entram no motor de posição junto com as negociações.
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+|---|---|---|---|---|
+| id | UUID | não | P3 | Identificador |
+| user_id | UUID | não | P3 | Dono (FK, cascade) |
+| import_id | UUID | sim | P3 | Importação de origem; nulo = manual. Desfazer a importação apaga (cascade) |
+| event_date | DATE | não | P2 | Data do evento no extrato |
+| ticker | VARCHAR(12) | não | P3 | Código do ativo |
+| kind | VARCHAR(16) | não | P3 | `split` (desdobro), `reverse_split` (grupamento), `bonus` ou `subscription` (check) |
+| quantity | NUMERIC(28,10) | não | P2 | Ações recebidas; no grupamento, a nova quantidade total; > 0 (check) |
+| unit_cost | NUMERIC(20,8) | sim | P2 | Custo por ação de bonificação/subscrição; nulo = **pendente**; só nesses dois tipos e ≥ 0 (checks) |
+| currency | VARCHAR(3) | não | P3 | `BRL` ou `USD` (check) |
+| dedupe_key | VARCHAR(64) | não | P3 | SHA-256 de data, ativo, tipo, quantidade, moeda e ocorrência (sem o custo: informá-lo não duplica ao reimportar) |
+
+- **Únicos:** `uq_corporate_events__user_id_dedupe_key` · **Índices:** `ix_corporate_events__user_id_event_date`, `ix_corporate_events__import_id`
+- **Derivados:** quantidade, custo e `cost_pending` das posições (`GET /portfolio`)
+
+## `holdings`
+
+Investimento acompanhado pelo valor (renda fixa, Tesouro, fundos, cripto, saldo em conta), cadastrado à mão ou criado pela importação do extrato (um por produto).
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+|---|---|---|---|---|
+| id | UUID | não | P3 | Identificador |
+| user_id | UUID | não | P3 | Dono (FK, cascade) |
+| name | VARCHAR(80) | não | P2 | Nome dado pela pessoa (ou o produto da B3). A tela pede para não colocar número de conta |
+| asset_class | VARCHAR(24) | não | P3 | Mesma lista de `user_asset_classes` (check) |
+| currency | VARCHAR(3) | não | P3 | `BRL` ou `USD` (check); não muda depois de criado |
+| institution | VARCHAR(80) | sim | P2 | Banco ou corretora, texto livre |
+| is_emergency_reserve | BOOLEAN | não | P2 | Faz parte da reserva de emergência (fica fora do patrimônio, das classes e do plano) |
+| source_ref | VARCHAR(64) | sim | P3 | SHA-256 do produto da B3 quando criado por importação; nulo = manual |
+
+- **Únicos:** `uq_holdings__user_id_source_ref` e `uq_holdings__user_id_id` (alvo da FK composta dos movimentos) · **Índices:** `ix_holdings__user_id`
+- **Derivados:** valor atual, rendimento, encerrado (`domain/holdings.py`)
+
+## `holding_entries`
+
+Movimentos de um investimento por valor.
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+|---|---|---|---|---|
+| id | UUID | não | P3 | Identificador |
+| user_id | UUID | não | P3 | Dono (FK, cascade) |
+| holding_id | UUID | não | P3 | Investimento: FK composta `(user_id, holding_id)` → `holdings (user_id, id)`, cascade (movimento só aponta para investimento do mesmo usuário) |
+| import_id | UUID | sim | P3 | Importação de origem; nulo = manual (cascade) |
+| entry_date | DATE | não | P2 | Data do movimento |
+| kind | VARCHAR(16) | não | P3 | `deposit` (aporte), `withdrawal` (resgate), `balance` (saldo informado; o primeiro, sem nada antes, é o valor de partida) ou `close` (encerramento sem valor) (check) |
+| amount | NUMERIC(20,2) | não | P2 | Valor na moeda do investimento; aporte e resgate > 0, saldo ≥ 0, encerramento = 0 (checks) |
+| dedupe_key | VARCHAR(64) | não | P3 | SHA-256 do investimento, data, tipo, valor e ocorrência |
+
+- **Únicos:** `uq_holding_entries__user_id_dedupe_key` · **Índices:** `ix_holding_entries__holding_id_entry_date`, `ix_holding_entries__user_id`, `ix_holding_entries__import_id`
+
+## `reserve_goals`
+
+Meta da reserva de emergência por moeda: custo mensal × meses.
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+|---|---|---|---|---|
+| user_id | UUID | não | P3 | Dono (PK, FK, cascade) |
+| currency | VARCHAR(3) | não | P3 | `BRL` ou `USD` (PK, check) |
+| monthly_cost | NUMERIC(20,2) | não | P2 | Custo de vida mensal; > 0 (check) |
+| months | INTEGER | não | P2 | Meses de reserva, de 1 a 120 (check) |

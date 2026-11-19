@@ -6,8 +6,10 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
+from carteira.domain.holdings import HoldingEntry
 from carteira.domain.income import IncomeEvent
-from carteira.domain.ledger import Trade, TradeSide
+from carteira.domain.ledger import CorporateEvent, Trade, TradeSide
+from carteira.domain.portfolio.classes import AssetClass
 
 # Limites contra números absurdos (evitam overflow e valores sem sentido financeiro).
 MAX_SIGNIFICANT_DIGITS = 20
@@ -24,11 +26,39 @@ class ParseError:
     message: str
 
 
+@dataclass(frozen=True, slots=True)
+class FixedIncomeMovement:
+    """Aporte ou resgate de renda fixa/Tesouro sem código de negociação (extrato B3).
+
+    `product` (texto do Produto, espaços normalizados) identifica o investimento.
+    """
+
+    product: str
+    asset_class: AssetClass
+    entry: HoldingEntry
+
+
 @dataclass(slots=True)
 class ParseResult:
     trades: list[Trade] = field(default_factory=list)
     errors: list[ParseError] = field(default_factory=list)
     income: list[IncomeEvent] = field(default_factory=list)
+    events: list[CorporateEvent] = field(default_factory=list)
+    fixed_income: list[FixedIncomeMovement] = field(default_factory=list)
+    # Linhas ignoradas de propósito, por tipo (rótulo como aparece no arquivo).
+    skipped: dict[str, int] = field(default_factory=dict)
+    # Linha do arquivo de cada negociação/evento (quando o leitor informa), para
+    # explicar recusas na importação.
+    trade_lines: list[int] = field(default_factory=list)
+    event_lines: list[int] = field(default_factory=list)
+
+    def clear(self) -> None:
+        """Descarta o que foi lido (falha no meio da leitura do arquivo)."""
+        for items in (self.trades, self.income, self.events, self.fixed_income):
+            items.clear()
+        self.skipped.clear()
+        self.trade_lines.clear()
+        self.event_lines.clear()
 
 
 class RowError(ValueError):
@@ -69,18 +99,12 @@ def parse_decimal(raw: object, *, decimal_comma: bool) -> Decimal:
     if isinstance(raw, bool):
         raise RowError("Número inválido.")
     if isinstance(raw, int):
-        return Decimal(raw)
-    if isinstance(raw, float):
-        return Decimal(repr(raw))  # menor representação decimal do float (10.53 → 10.53)
-    if len(str(raw)) > MAX_NUMBER_CHARS:  # antes de qualquer trabalho proporcional ao tamanho
-        raise RowError("Número fora do intervalo aceito.")
-    text = str(raw).replace("R$", "").replace("US$", "").replace("\xa0", "").replace(" ", "")
-    if decimal_comma:
-        text = text.replace(".", "").replace(",", ".")
-    try:
-        value = Decimal(text)
-    except InvalidOperation:
-        raise RowError("Número inválido.") from None
+        value = Decimal(raw)
+    elif isinstance(raw, float):
+        value = Decimal(repr(raw))  # menor representação decimal do float (10.53 → 10.53)
+    else:
+        value = _decimal_from_text(raw, decimal_comma=decimal_comma)
+    # Células numéricas também passam pelos limites (1E999 vira infinito no float).
     if not value.is_finite():
         raise RowError("Número inválido.")
     if (
@@ -89,6 +113,26 @@ def parse_decimal(raw: object, *, decimal_comma: bool) -> Decimal:
     ):
         raise RowError("Número fora do intervalo aceito.")
     return value
+
+
+def _decimal_from_text(raw: object, *, decimal_comma: bool) -> Decimal:
+    if len(str(raw)) > MAX_NUMBER_CHARS:  # antes de qualquer trabalho proporcional ao tamanho
+        raise RowError("Número fora do intervalo aceito.")
+    text = str(raw).replace("R$", "").replace("US$", "").replace("\xa0", "").replace(" ", "")
+    if decimal_comma:
+        text = text.replace(".", "").replace(",", ".")
+    try:
+        return Decimal(text)
+    except InvalidOperation:
+        raise RowError("Número inválido.") from None
+
+
+def clean_cell_text(raw: object) -> str:
+    """Texto de célula comparável e seguro de exibir: NFKC, sem caracteres de controle
+    ou invisíveis (categoria Unicode C, como U+200B e U+202E) e espaços normalizados."""
+    text = unicodedata.normalize("NFKC", str(raw or ""))
+    text = "".join(char for char in text if not unicodedata.category(char).startswith("C"))
+    return " ".join(text.split())
 
 
 def parse_ticker(raw: object) -> str:

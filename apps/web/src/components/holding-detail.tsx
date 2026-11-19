@@ -1,0 +1,286 @@
+"use client";
+
+import { useCallback, useState } from "react";
+
+import * as api from "@/lib/api";
+import type { HoldingDetail as Detail, HoldingEntryKind } from "@/lib/api";
+import { CLASS_LABEL } from "@/lib/classes";
+import { formatDate, formatMoney, formatMonthLong, formatPercent } from "@/lib/format";
+
+import { SignedMoney } from "./finance";
+import { ENTRY_LABEL, HoldingEntryForm, HoldingForm } from "./holding-form";
+import { LoadError } from "./load-error";
+import { useResource } from "./use-resource";
+
+type Mode = { kind: "view" } | { kind: "entry"; entry: HoldingEntryKind } | { kind: "edit" };
+
+const SECONDARY =
+  "border-line hover:bg-mist focus-visible:outline-brand rounded-full border px-4 py-2 text-sm font-semibold focus-visible:outline-2";
+
+/**
+ * Conteúdo da janela de um investimento por valor: resumo, ações (aportar, resgatar,
+ * atualizar saldo, encerrar), rendimento dos últimos meses e o extrato de movimentos.
+ */
+export function HoldingDetail({
+  holdingId,
+  hidden,
+  onChanged,
+  onDeleted,
+}: {
+  holdingId: string;
+  hidden: boolean;
+  onChanged: () => Promise<void>;
+  onDeleted: () => Promise<void>;
+}) {
+  const load = useCallback(() => api.getHolding(holdingId), [holdingId]);
+  const detail = useResource(load);
+  const [mode, setMode] = useState<Mode>({ kind: "view" });
+
+  async function changed() {
+    setMode({ kind: "view" });
+    await Promise.all([detail.reload(), onChanged()]);
+  }
+
+  if (detail.state.kind === "loading") {
+    return <div className="bg-mist h-48 animate-pulse rounded-2xl" />;
+  }
+  if (detail.state.kind === "error") {
+    return <LoadError message={detail.state.message} onRetry={detail.reload} />;
+  }
+  const data = detail.state.data;
+  if (mode.kind === "entry") {
+    return (
+      <HoldingEntryForm
+        holding={data.holding}
+        initialKind={mode.entry}
+        onSaved={changed}
+        onCancel={() => setMode({ kind: "view" })}
+      />
+    );
+  }
+  if (mode.kind === "edit") {
+    return (
+      <div className="flex flex-col gap-3">
+        <HoldingForm holding={data.holding} onSaved={changed} />
+        <button
+          type="button"
+          onClick={() => setMode({ kind: "view" })}
+          className={`${SECONDARY} self-start`}
+        >
+          Voltar
+        </button>
+      </div>
+    );
+  }
+  return (
+    <DetailView
+      data={data}
+      hidden={hidden}
+      onAction={(entry) => setMode({ kind: "entry", entry })}
+      onEdit={() => setMode({ kind: "edit" })}
+      onChanged={changed}
+      onDeleted={onDeleted}
+    />
+  );
+}
+
+function DetailView({
+  data,
+  hidden,
+  onAction,
+  onEdit,
+  onChanged,
+  onDeleted,
+}: {
+  data: Detail;
+  hidden: boolean;
+  onAction: (entry: HoldingEntryKind) => void;
+  onEdit: () => void;
+  onChanged: () => Promise<void>;
+  onDeleted: () => Promise<void>;
+}) {
+  const { holding } = data;
+  const money = (value: string) => formatMoney(value, holding.currency, hidden);
+  const [error, setError] = useState<string | null>(null);
+  const known = data.monthly
+    .filter((month) => month.known)
+    .slice(-6)
+    .reverse();
+
+  async function remove(action: () => Promise<void>, after: () => Promise<void>) {
+    setError(null);
+    try {
+      await action();
+      await after();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Não foi possível excluir.");
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-5">
+      <p className="text-muted -mt-3 text-sm">
+        {CLASS_LABEL[holding.asset_class]}
+        {holding.institution ? ` · ${holding.institution}` : ""}
+        {holding.is_emergency_reserve ? " · Reserva de emergência" : ""}
+        {holding.imported ? " · Importado da B3" : ""}
+      </p>
+      {holding.incomplete && (
+        <p className="bg-warn-bg text-warn-ink -mt-2 rounded-xl p-3 text-sm">
+          Histórico incompleto: há resgate sem a aplicação correspondente (o extrato começa depois
+          dela). O rendimento desse período não é conhecido e não entra no total.
+        </p>
+      )}
+      <dl className="grid grid-cols-2 gap-3">
+        <div className="bg-panel text-on-panel col-span-2 rounded-2xl p-4">
+          <dt className="text-on-panel-muted text-sm">
+            {holding.closed ? "Encerrado" : "Valor atual"}
+          </dt>
+          <dd className="font-display text-3xl font-semibold tabular-nums">
+            {money(holding.current_value)}
+          </dd>
+          <dd className="text-on-panel-muted mt-1 text-xs">
+            {holding.as_of
+              ? `Último saldo informado em ${formatDate(holding.as_of)}`
+              : "Sem saldo informado: valor = aportes − resgates."}
+          </dd>
+        </div>
+        <div className="bg-mist rounded-2xl p-4">
+          <dt className="text-muted text-sm">Rendimento</dt>
+          <dd className="mt-1">
+            <SignedMoney
+              amount={holding.yield_amount}
+              currency={holding.currency}
+              hidden={hidden}
+            />
+          </dd>
+          {holding.yield_pct !== null && (
+            <dd className="text-muted text-xs tabular-nums">
+              {formatPercent(holding.yield_pct, hidden)} sobre o aplicado
+            </dd>
+          )}
+        </div>
+        <div className="bg-mist rounded-2xl p-4">
+          <dt className="text-muted text-sm">Aportes e resgates</dt>
+          <dd className="mt-1 text-sm tabular-nums">
+            + {money(holding.deposits)}
+            <br />− {money(holding.withdrawals)}
+          </dd>
+        </div>
+      </dl>
+
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={() => onAction("balance")} className={SECONDARY}>
+          Atualizar saldo
+        </button>
+        <button type="button" onClick={() => onAction("deposit")} className={SECONDARY}>
+          Aportar
+        </button>
+        <button type="button" onClick={() => onAction("withdrawal")} className={SECONDARY}>
+          Resgatar
+        </button>
+        <button type="button" onClick={onEdit} className={SECONDARY}>
+          Editar
+        </button>
+      </div>
+
+      {known.length > 0 && (
+        <section aria-labelledby="rendeu-mes" className="flex flex-col gap-2">
+          <h3 id="rendeu-mes" className="font-semibold">
+            Rendimento por mês
+          </h3>
+          <ul className="divide-line divide-y text-sm">
+            {known.map((month) => (
+              <li key={month.month} className="flex items-baseline justify-between gap-3 py-2">
+                <span className="capitalize">{formatMonthLong(month.month)}</span>
+                <span className="flex items-baseline gap-2">
+                  <SignedMoney amount={month.amount} currency={holding.currency} hidden={hidden} />
+                  {month.pct !== null && (
+                    <span className="text-muted text-xs tabular-nums">
+                      {formatPercent(month.pct, hidden)}
+                    </span>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section aria-labelledby="movimentos" className="flex flex-col gap-2">
+        <h3 id="movimentos" className="font-semibold">
+          Movimentos
+        </h3>
+        {data.entries.length === 0 ? (
+          <p className="text-muted text-sm">
+            Nenhum movimento ainda. Informe o saldo de hoje para começar a acompanhar.
+          </p>
+        ) : (
+          <ul className="divide-line divide-y text-sm">
+            {data.entries.map((entry) => (
+              <li key={entry.id} className="flex items-center justify-between gap-3 py-2">
+                <span>
+                  <span className="font-medium">{ENTRY_LABEL[entry.kind]}</span>
+                  <span className="text-muted"> · {formatDate(entry.entry_date)}</span>
+                  {entry.imported && <span className="text-muted"> · B3</span>}
+                </span>
+                <span className="flex items-center gap-3">
+                  {entry.kind !== "close" && (
+                    <span className="tabular-nums">{money(entry.amount)}</span>
+                  )}
+                  {!entry.imported && (
+                    <button
+                      type="button"
+                      aria-label={`Excluir ${ENTRY_LABEL[entry.kind].toLowerCase()} de ${formatDate(entry.entry_date)}`}
+                      onClick={() => {
+                        if (window.confirm("Excluir este movimento?"))
+                          void remove(
+                            () => api.deleteHoldingEntry(holding.id, entry.id),
+                            onChanged,
+                          );
+                      }}
+                      className="text-muted hover:text-loss focus-visible:outline-brand rounded-full px-2 py-1 text-xs font-semibold focus-visible:outline-2"
+                    >
+                      Excluir
+                    </button>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <p role="status" className="text-loss text-sm empty:hidden">
+        {error}
+      </p>
+      <div className="border-line flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+        {!holding.closed ? (
+          <button
+            type="button"
+            onClick={() => onAction("close")}
+            className="text-muted hover:text-ink text-sm font-semibold underline-offset-4 hover:underline"
+          >
+            Encerrar investimento
+          </button>
+        ) : (
+          <span />
+        )}
+        <button
+          type="button"
+          onClick={() => {
+            if (
+              window.confirm(
+                `Excluir ${holding.name} e todos os movimentos? Isto não pode ser desfeito.`,
+              )
+            )
+              void remove(() => api.deleteHolding(holding.id), onDeleted);
+          }}
+          className="text-loss text-sm font-semibold underline-offset-4 hover:underline"
+        >
+          Excluir investimento
+        </button>
+      </div>
+    </div>
+  );
+}

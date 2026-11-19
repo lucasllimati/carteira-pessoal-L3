@@ -19,6 +19,7 @@ function position(ticker: string, weight: string): Position {
     quote_as_of: null,
     weight_pct: weight,
     asset_class: "acoes",
+    cost_pending: false,
   };
 }
 

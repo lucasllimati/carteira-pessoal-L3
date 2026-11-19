@@ -10,13 +10,15 @@ casar e uma reimportação duplicaria tudo.
 """
 
 import hashlib
+import uuid
 from collections import Counter
 from collections.abc import Callable, Iterable
 from decimal import Decimal
 
 from carteira.domain.errors import DomainError
+from carteira.domain.holdings import HoldingEntry
 from carteira.domain.income import IncomeEvent
-from carteira.domain.ledger import Trade
+from carteira.domain.ledger import CorporateEvent, Trade
 
 MAX_OCCURRENCES = 1000
 _BATCH = 50
@@ -50,6 +52,28 @@ def income_fields(event: IncomeEvent) -> tuple[str, ...]:
         event.kind.value,
         normalized(event.amount.amount),
         event.amount.currency.value,
+    )
+
+
+def event_fields(event: CorporateEvent) -> tuple[str, ...]:
+    """Sem o custo por ação: informá-lo depois não pode duplicar o evento ao reimportar."""
+    return (
+        "event",
+        event.event_date.isoformat(),
+        event.ticker,
+        event.kind.value,
+        normalized(event.quantity),
+        event.currency.value,
+    )
+
+
+def holding_entry_fields(holding_id: uuid.UUID, entry: HoldingEntry) -> tuple[str, ...]:
+    return (
+        "holding",
+        str(holding_id),
+        entry.entry_date.isoformat(),
+        entry.kind.value,
+        normalized(entry.amount.amount),
     )
 
 

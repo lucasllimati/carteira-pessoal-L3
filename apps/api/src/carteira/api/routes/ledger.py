@@ -20,8 +20,7 @@ from pydantic import BaseModel
 from carteira.adapters.persistence.repositories import (
     AllocationRepository,
     AssetRepository,
-    AuditRepository,
-    IncomeRepository,
+    HoldingRepository,
     LedgerRepository,
 )
 from carteira.api.deps import (
@@ -29,8 +28,8 @@ from carteira.api.deps import (
     Today,
     allocation,
     assets,
-    audit,
-    income,
+    holdings,
+    import_repositories,
     ledger,
     require_web_client,
 )
@@ -44,16 +43,28 @@ from carteira.api.routes.portfolio import (
 )
 from carteira.application import history, imports
 from carteira.application.allocation import parse_targets
+from carteira.application.holdings import list_holdings
 from carteira.application.portfolio_preview import UnsupportedFileTypeError
 from carteira.domain.errors import DomainError
 from carteira.domain.market import QuoteProvider
 
 router = APIRouter(tags=["carteira"])
 Ledger = Annotated[LedgerRepository, Depends(ledger)]
-Income = Annotated[IncomeRepository, Depends(income)]
-Audit = Annotated[AuditRepository, Depends(audit)]
 Assets = Annotated[AssetRepository, Depends(assets)]
 Allocation = Annotated[AllocationRepository, Depends(allocation)]
+Holdings = Annotated[HoldingRepository, Depends(holdings)]
+ImportRepos = Annotated[imports.Repositories, Depends(import_repositories)]
+
+
+class ImportCountOut(BaseModel):
+    kind: str
+    read: int
+    inserted: int
+
+
+class SkippedOut(BaseModel):
+    label: str
+    count: int
 
 
 class ImportOut(BaseModel):
@@ -66,6 +77,11 @@ class ImportOut(BaseModel):
     duplicates: int
     already_imported: bool
     errors: list[LineErrorOut]
+    # Lançamentos do extrato que não fecharam com a carteira salva (linha e motivo).
+    rejected: list[LineErrorOut] = []
+    breakdown: list[ImportCountOut] = []
+    skipped: list[SkippedOut] = []
+    notes: list[str] = []
 
 
 class ImportSummaryOut(BaseModel):
@@ -93,20 +109,13 @@ def _unprocessable(message: str) -> HTTPException:
     "/imports", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_web_client)]
 )
 def create_import(
-    *,
-    user_id: CurrentUserId,
-    repo: Ledger,
-    income_repo: Income,
-    audit_repo: Audit,
-    file: Annotated[UploadFile, File()],
+    *, user_id: CurrentUserId, repos: ImportRepos, file: Annotated[UploadFile, File()]
 ) -> ImportOut:
     content = file.file.read(MAX_UPLOAD_BYTES + 1)
     if len(content) > MAX_UPLOAD_BYTES:
         raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Arquivo maior que 2 MB.")
     try:
-        result = imports.import_file(
-            repo, income_repo, audit_repo, user_id, file_name=file.filename or "", content=content
-        )
+        result = imports.import_file(repos, user_id, file_name=file.filename or "", content=content)
     except UnsupportedFileTypeError as exc:
         raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, str(exc)) from None
     except DomainError as exc:
@@ -123,6 +132,12 @@ def create_import(
         duplicates=result.duplicates,
         already_imported=result.already_imported,
         errors=[LineErrorOut(line=e.line, message=e.message) for e in result.errors],
+        rejected=[LineErrorOut(line=e.line, message=e.message) for e in result.rejected],
+        breakdown=[
+            ImportCountOut(kind=c.kind, read=c.read, inserted=c.inserted) for c in result.breakdown
+        ],
+        skipped=[SkippedOut(label=label, count=count) for label, count in result.skipped],
+        notes=list(result.notes),
     )
 
 
@@ -146,12 +161,10 @@ def list_imports(user_id: CurrentUserId, repo: Ledger) -> list[ImportSummaryOut]
     status_code=status.HTTP_204_NO_CONTENT,
     dependencies=[Depends(require_web_client)],
 )
-def delete_import(
-    import_id: str, user_id: CurrentUserId, repo: Ledger, audit_repo: Audit
-) -> Response:
+def delete_import(import_id: str, user_id: CurrentUserId, repos: ImportRepos) -> Response:
     try:
         parsed_id = uuid.UUID(import_id)
-        imports.delete_import(repo, audit_repo, user_id, parsed_id)
+        imports.delete_import(repos, user_id, parsed_id)
     except (ValueError, imports.ImportNotFoundError):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Importação não encontrada.") from None
     except imports.ImportInUseError as exc:
@@ -166,6 +179,7 @@ def portfolio(
     repo: Ledger,
     asset_repo: Assets,
     allocation_repo: Allocation,
+    holding_repo: Holdings,
     provider: Annotated[QuoteProvider, Depends(get_quote_provider)],
     quotes: Annotated[bool, Query(description="Busca cotações (envia só os tickers)")] = False,
     x_carteira_client: Annotated[str | None, Header()] = None,
@@ -185,6 +199,7 @@ def portfolio(
         provider=provider,
         class_overrides=asset_repo.classes(user_id),
         targets=parse_targets(allocation_repo.targets(user_id)),
+        holdings=list_holdings(holding_repo, user_id),
     )
 
 

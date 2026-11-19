@@ -8,7 +8,18 @@ from sqlalchemy.exc import DataError, IntegrityError, OperationalError
 
 from carteira import __version__
 from carteira.api.middleware import BodySizeLimitMiddleware
-from carteira.api.routes import account, allocation, auth, income, ledger, portfolio, trades
+from carteira.api.routes import (
+    account,
+    allocation,
+    auth,
+    corporate_events,
+    holdings,
+    income,
+    ledger,
+    portfolio,
+    reserve,
+    trades,
+)
 from carteira.api.throttle import LoginThrottle
 from carteira.core.config import Settings, get_settings
 from carteira.core.logging import configure_logging
@@ -70,6 +81,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(trades.router)
     app.include_router(income.router)
     app.include_router(allocation.router)
+    app.include_router(holdings.router)
+    app.include_router(reserve.router)
+    app.include_router(corporate_events.router)
 
     # Prévia de carteira sem login: só em local/test.
     if not settings.is_protected_env:

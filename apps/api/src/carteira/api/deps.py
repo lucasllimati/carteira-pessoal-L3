@@ -20,12 +20,16 @@ from carteira.adapters.persistence.repositories import (
     AllocationRepository,
     AssetRepository,
     AuditRepository,
+    CorporateEventRepository,
+    HoldingRepository,
     IncomeRepository,
     LedgerRepository,
+    ReserveRepository,
     SessionRepository,
     UserRepository,
 )
 from carteira.application.auth import user_for_token
+from carteira.application.imports import Repositories
 from carteira.core.config import Settings, get_settings
 
 SESSION_COOKIE = "carteira_session"
@@ -116,6 +120,29 @@ def income(db: DbSession) -> IncomeRepository:
 
 def audit(db: DbSession) -> AuditRepository:
     return AuditRepository(db)
+
+
+def events(db: DbSession) -> CorporateEventRepository:
+    return CorporateEventRepository(db)
+
+
+def holdings(db: DbSession) -> HoldingRepository:
+    return HoldingRepository(db)
+
+
+def reserve(db: DbSession) -> ReserveRepository:
+    return ReserveRepository(db)
+
+
+def import_repositories(db: DbSession) -> Repositories:
+    """Repositórios que uma importação toca, todos na mesma sessão (transação)."""
+    return Repositories(
+        ledger=LedgerRepository(db),
+        income=IncomeRepository(db),
+        events=CorporateEventRepository(db),
+        holdings=HoldingRepository(db),
+        audit=AuditRepository(db),
+    )
 
 
 # Brasil sem horário de verão desde 2019: usado só se o sistema não tiver a base de fusos.

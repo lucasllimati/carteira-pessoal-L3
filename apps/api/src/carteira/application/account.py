@@ -10,8 +10,11 @@ from carteira.adapters.persistence.repositories import (
     AllocationRepository,
     AssetRepository,
     AuditRepository,
+    CorporateEventRepository,
+    HoldingRepository,
     IncomeRepository,
     LedgerRepository,
+    ReserveRepository,
     SessionRepository,
     UserRepository,
 )
@@ -20,7 +23,8 @@ from carteira.domain.errors import DomainError
 
 EXPORT_FORMAT: Final = "carteira-export"
 # v2: + proventos, classes escolhidas, metas e atividade (auditoria).
-EXPORT_VERSION: Final = 2
+# v3: + eventos corporativos, renda fixa e outros (com movimentos) e metas da reserva.
+EXPORT_VERSION: Final = 3
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -51,6 +55,9 @@ class AccountData:
     assets: AssetRepository
     allocation: AllocationRepository
     audit: AuditRepository
+    events: CorporateEventRepository
+    holdings: HoldingRepository
+    reserve: ReserveRepository
 
 
 def export_data(
@@ -95,6 +102,55 @@ def export_data(
         "activity": [
             {"action": row.action, "detail": row.detail, "created_at": row.created_at.isoformat()}
             for row in data.audit.recent(user_id, limit=None)
+        ],
+        **_holdings_export(data, user_id),
+    }
+
+
+def _holdings_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonValue]:
+    return {
+        "corporate_events": [
+            {
+                "id": str(row.id),
+                "import_id": str(row.import_id) if row.import_id else None,
+                "event_date": row.event_date.isoformat(),
+                "ticker": row.ticker,
+                "kind": row.kind,
+                "quantity": _plain(row.quantity),
+                "unit_cost": _plain(row.unit_cost) if row.unit_cost is not None else None,
+                "currency": row.currency,
+                "created_at": row.created_at.isoformat(),
+            }
+            for row in data.events.list_rows(user_id)
+        ],
+        "holdings": [
+            {
+                "id": str(row.id),
+                "name": row.name,
+                "asset_class": row.asset_class,
+                "currency": row.currency,
+                "institution": row.institution,
+                "is_emergency_reserve": row.is_emergency_reserve,
+                "imported": row.source_ref is not None,
+                "created_at": row.created_at.isoformat(),
+            }
+            for row in data.holdings.list_rows(user_id)
+        ],
+        "holding_entries": [
+            {
+                "id": str(row.id),
+                "holding_id": str(row.holding_id),
+                "import_id": str(row.import_id) if row.import_id else None,
+                "entry_date": row.entry_date.isoformat(),
+                "kind": row.kind,
+                "amount": str(row.amount),
+                "created_at": row.created_at.isoformat(),
+            }
+            for row in data.holdings.entry_rows(user_id)
+        ],
+        "reserve_goals": [
+            {"currency": row.currency, "monthly_cost": str(row.monthly_cost), "months": row.months}
+            for row in data.reserve.goals(user_id)
         ],
     }
 

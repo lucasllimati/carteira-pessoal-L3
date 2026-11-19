@@ -14,13 +14,46 @@ export const CLASS_LABEL: Record<AssetClass, string> = {
   stocks: "Stocks",
   etfs_exterior: "ETFs exterior",
   reits: "REITs",
+  renda_fixa: "Renda fixa",
+  tesouro: "Tesouro Direto",
+  fundos: "Fundos",
+  cripto: "Cripto",
+  caixa: "Saldo em conta",
   outros: "Outros",
 };
 
 export const CLASSES_BY_CURRENCY: Record<CurrencyCode, AssetClass[]> = {
-  BRL: ["acoes", "fiis", "etfs", "bdrs", "outros"],
-  USD: ["stocks", "etfs_exterior", "reits", "outros"],
+  BRL: [
+    "acoes",
+    "fiis",
+    "etfs",
+    "bdrs",
+    "renda_fixa",
+    "tesouro",
+    "fundos",
+    "cripto",
+    "caixa",
+    "outros",
+  ],
+  USD: ["stocks", "etfs_exterior", "reits", "renda_fixa", "cripto", "caixa", "outros"],
 };
+
+/** Classes oferecidas primeiro no cadastro de investimentos acompanhados pelo valor. */
+export const VALUE_CLASSES: AssetClass[] = [
+  "renda_fixa",
+  "tesouro",
+  "fundos",
+  "cripto",
+  "caixa",
+  "outros",
+];
+
+/** Classes válidas para um investimento por valor na moeda (as sem código primeiro). */
+export function holdingClasses(currency: CurrencyCode): AssetClass[] {
+  const allowed = CLASSES_BY_CURRENCY[currency];
+  const first = VALUE_CLASSES.filter((c) => allowed.includes(c));
+  return [...first, ...allowed.filter((c) => !first.includes(c))];
+}
 
 type TargetValues = Partial<Record<AssetClass, string>>;
 

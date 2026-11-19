@@ -1,39 +1,53 @@
-# Conector: Excel de Movimentação da B3 (proventos)
+# Conector: Excel de Movimentação da B3 (extrato completo)
 
 | Item | Detalhe |
 |---|---|
-| Fonte | Área do Investidor da B3 → Extratos → Movimentação → baixar em Excel (`.xlsx`) |
+| Fonte | Área do Investidor da B3 → Extratos → Movimentação → baixar em Excel (`.xlsx`). Planilhas que juntam vários anos (com colunas extras, como "Ticket") também servem, em qualquer ordem de linhas |
 | Tipo | Arquivo enviado pela pessoa (`POST /imports`); nada sai do computador |
-| O que entra | Linhas de **crédito** de Dividendo, Juros Sobre Capital Próprio e Rendimento (inclusive as variantes "- Transferido") viram `IncomeEvent` |
-| O que é ignorado | Débitos, liquidações de compra e venda ("Transferência - Liquidação"), desdobramentos, bonificações, leilões de fração, empréstimos e o resto. Compras e vendas vêm do Excel de **Negociação**; lê-las daqui duplicaria a carteira |
+| O que entra | Compras e vendas (liquidações), eventos (desdobro, grupamento, bonificação, subscrição), leilões de fração, proventos e aportes/resgates de renda fixa e Tesouro |
 | Detecção | `parse_file` olha o cabeçalho: ter "Entrada/Saída" e "Movimentação" = este relatório; senão, Negociação |
 
-## Mapeamento
+## Regras por linha
 
-| Coluna da B3 | Campo |
-|---|---|
-| Entrada/Saída | só `Credito` entra |
-| Data | `pay_date` (data do crédito) |
-| Movimentação | `kind`: dividendo, `jcp` ou rendimento (pelo começo do texto, sem acento) |
-| Produto | `ticker`: o código antes de " - " (`ITSA4 - ITAUSA S.A.` → `ITSA4`); precisa parecer um código de negociação (4 letras ou dígitos + 1 ou 2 dígitos ASCII) |
-| Quantidade | `quantity` (opcional; "-" vira vazio) |
-| Valor da Operação | `amount`, o valor creditado, em reais, com até 2 casas |
+As regras saíram da leitura **estrutural** de um extrato real (só tipos de linha, contagens e razões, localmente). Nenhum valor real está no repositório; os testes usam planilhas sintéticas.
+
+| Movimentação (e lado) | Vira | Regra |
+|---|---|---|
+| Dividendo, Juros Sobre Capital Próprio, Rendimento (crédito, inclusive "- Transferido") | Provento (`IncomeEvent`) | Valor da Operação, até 2 casas |
+| Transferência - Liquidação com preço | Compra (crédito) ou venda (débito) | Data de **liquidação**, preço unitário, custos zero (o extrato não traz corretagem nem emolumentos) |
+| Transferência - Liquidação **sem** preço (débito) | Nada | Ações saindo para empréstimo (aluguel): continuam suas |
+| Crédito com preço que devolve o empréstimo | Nada | Primeiro crédito com preço do mesmo ativo e quantidade, depois da saída, com linha "Empréstimo" da mesma quantidade até 3 dias antes |
+| Desdobro (crédito) | `CorporateEvent` split | Quantidade = ações recebidas |
+| Grupamento (crédito) | `CorporateEvent` reverse_split | Quantidade = nova quantidade total (linhas do mesmo dia e ativo somadas) |
+| Bonificação em Ativos (crédito) | `CorporateEvent` bonus | Custo **pendente** (a companhia informa o valor; o extrato não) |
+| Atualização (crédito) | `CorporateEvent` subscription | Recibo de subscrição convertido em ações/cotas; custo **pendente** |
+| Leilão de Fração (crédito com preço) | Venda da fração | Na data do leilão |
+| APLICAÇÃO, COMPRA / VENDA, Compra (produto sem código de negociação) | Aporte (`FixedIncomeMovement`) | Valor da Operação; classe Tesouro Direto se o produto começa com "Tesouro", senão Renda fixa |
+| VENCIMENTO, RESGATE ANTECIPADO, Resgate (idem) | Resgate | Valor da Operação; **sem valor** (a B3 manda o vencimento zerado) vira encerramento |
+| Códigos de direito ou recibo (finais 1, 2, 9, 10, 12 a 15) | Nada | Contados como "Direitos e recibos de subscrição" |
+| Fração em Ativos, Empréstimo, Reembolso, Transferência (custódia), Cessão de Direitos e o resto | Nada | Contados por tipo em `skipped` e mostrados no resultado da importação |
 
 ## Erros de linha
 
-- Provento sem código de negociação (renda fixa, Tesouro): "renda fixa e Tesouro ainda não entram".
-- Provento sem valor creditado, ou com mais de 2 casas decimais (só aquela linha; o resto do extrato entra).
+- Provento sem código de negociação ou sem valor; valor com mais de 2 casas.
+- Compra/venda ou leilão sem preço; quantidade com mais de 10 casas; preço com mais de 8.
+- Evento sem quantidade; aporte de renda fixa sem valor.
 - Arquivo hostil, sem as colunas ou corrompido: erro do arquivo inteiro, sem trechos do conteúdo (`xlsx.py`).
 
 ## Limitações
 
-- O valor é o **informado pela B3**; o app não calcula o IR do JCP nem confere com a quantidade em carteira na data com (que o extrato não traz).
-- Idempotência: arquivo repetido = "já importado"; períodos sobrepostos só acrescentam o que é novo (`dedupe_key` de data, ativo, tipo, valor e ordem de ocorrência).
-- Desfazer a importação apaga os proventos dela (`ON DELETE CASCADE`).
-- Testes: `tests/adapters/connectors/test_b3_movimentacao.py` e `test_xlsx_hardening.py` (planilhas sintéticas montadas no próprio teste, como no leitor de Negociação; não há arquivos em `tests/fixtures`).
-- Limitação conhecida: a chave de dedupe não usa a instituição. Dois extratos separados por corretora com a mesma linha (mesmo ativo, data, tipo e valor) contam como um só; no mesmo arquivo, as duas linhas entram (ordem de ocorrência). Exporte o extrato consolidado da B3.
+- Data de liquidação, não do pregão, e sem custos: para preço médio com corretagem (e, no futuro, IR), importe também as notas ou o Excel de Negociação. A aplicação reconhece o mesmo negócio nas duas fontes, inclusive quando a B3 junta os negócios do dia numa liquidação só, e passa a usar a data do pregão (`application/reconcile.py`).
+- Renda fixa: o sentido vem de Entrada/Saída. "COMPRA / VENDA" aceita os dois (crédito = aporte, débito = resgate); os outros rótulos só o sentido esperado (aplicação em débito, por exemplo, vira erro de linha).
+- Empréstimo de ações: devolução parcial (saem 100, voltam 50 + 50) e compra real da mesma quantidade logo depois do início de um empréstimo podem ser confundidas com a volta. Confira em Lançamentos se usar aluguel de ações.
+- Grupamento: a quantidade da B3 é a nova quantidade total. Linhas do mesmo dia somam (instituições diferentes no extrato consolidado); se uma delas tiver problema, o grupamento inteiro é descartado. Com extratos separados por instituição, o segundo grupamento substituiria o primeiro: use o consolidado. Grupamento que não reduz a quantidade é recusado.
+- Células numéricas passam pelos mesmos limites do texto (infinito, NaN e números gigantes viram erro de linha); textos de Produto e Movimentação perdem caracteres invisíveis e de controle antes de virar nome ou chave.
+- Custo de bonificação e subscrição: a pessoa informa em Lançamentos → Eventos.
+- Ainda não entram: aluguel recebido (Empréstimo com valor), reembolsos, venda de direitos, resgate de cotas de fundo listado e incorporações.
+- A chave de deduplicação não usa a instituição: exporte o extrato consolidado da B3.
 
 | Arquivo | Para que serve |
 |---|---|
-| `parser.py` | `parse_b3_movimentacao(conteúdo)` → `ParseResult` com `income` e `errors`. |
+| `parser.py` | `parse_b3_movimentacao(conteúdo)` → `ParseResult` com `trades`, `events`, `income`, `fixed_income`, `skipped`, `errors` e as linhas de origem (`trade_lines`, `event_lines`). |
 | `__init__.py` | Marca o pacote. |
+
+Testes: `tests/adapters/connectors/test_b3_movimentacao.py` (proventos), `test_b3_movimentacao_positions.py` (negócios, empréstimo, eventos, frações, direitos, renda fixa) e `test_xlsx_hardening.py`.

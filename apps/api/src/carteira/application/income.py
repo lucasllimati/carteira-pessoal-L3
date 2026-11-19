@@ -20,7 +20,7 @@ from carteira.adapters.persistence.repositories import (
     to_income_event,
 )
 from carteira.application.dedupe import first_free_key, income_fields
-from carteira.application.imports import (
+from carteira.application.limits import (
     MAX_INCOME_PER_USER,
     check_income_ranges,
     require_room,

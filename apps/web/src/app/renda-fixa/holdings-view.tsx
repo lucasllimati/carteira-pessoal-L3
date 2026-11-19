@@ -1,0 +1,328 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
+
+import { SignedMoney } from "@/components/finance";
+import { HoldingDetail } from "@/components/holding-detail";
+import { HoldingForm } from "@/components/holding-form";
+import { LoadError } from "@/components/load-error";
+import { Modal } from "@/components/modal";
+import { usePortfolio } from "@/components/portfolio-provider";
+import { PRIMARY } from "@/components/trade-form";
+import { useResource } from "@/components/use-resource";
+import * as api from "@/lib/api";
+import type { AssetClass, Holding } from "@/lib/api";
+import { CLASS_LABEL, holdingClasses } from "@/lib/classes";
+import type { CurrencyCode } from "@/lib/format";
+import { sumMoney } from "@/lib/decimal";
+import { formatDate, formatMoney, formatPercent } from "@/lib/format";
+
+const CURRENCIES: CurrencyCode[] = ["BRL", "USD"];
+
+export function HoldingsView() {
+  const { hidden, refresh } = usePortfolio();
+  const holdings = useResource(api.listHoldings);
+  const [creating, setCreating] = useState(false);
+  const [selected, setSelected] = useState<Holding | null>(null);
+
+  // Atalho do "+" do celular (?novo=1).
+  const params = useSearchParams();
+  const router = useRouter();
+  useEffect(() => {
+    if (params.get("novo") === "1") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reage à URL
+      setCreating(true);
+      router.replace("/renda-fixa", { scroll: false });
+    }
+  }, [params, router]);
+
+  async function changed() {
+    await Promise.all([holdings.reload(), refresh()]);
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <h1 className="sr-only">Renda fixa e outros</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-muted max-w-prose">
+          CDB, Tesouro, fundos, cripto e saldo em conta, acompanhados pelo valor. Atualize o saldo
+          de vez em quando: a diferença é o rendimento. Os da{" "}
+          <Link
+            href="/reserva"
+            className="text-brand font-medium underline-offset-4 hover:underline"
+          >
+            reserva de emergência
+          </Link>{" "}
+          ficam fora do patrimônio.
+        </p>
+        <button type="button" onClick={() => setCreating(true)} className={PRIMARY}>
+          Novo investimento
+        </button>
+      </div>
+
+      {holdings.state.kind === "loading" && (
+        <div className="flex flex-col gap-3">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="bg-surface h-20 animate-pulse rounded-2xl" />
+          ))}
+        </div>
+      )}
+      {holdings.state.kind === "error" && (
+        <LoadError message={holdings.state.message} onRetry={holdings.reload} />
+      )}
+      {holdings.state.kind === "ready" &&
+        (holdings.state.data.length === 0 ? (
+          <EmptyHoldings onCreate={() => setCreating(true)} />
+        ) : (
+          <HoldingsList holdings={holdings.state.data} hidden={hidden} onOpen={setSelected} />
+        ))}
+
+      <Modal open={creating} onClose={() => setCreating(false)} title="Novo investimento">
+        <HoldingForm
+          onSaved={async () => {
+            setCreating(false);
+            await changed();
+          }}
+        />
+      </Modal>
+      <Modal
+        open={selected !== null}
+        onClose={() => setSelected(null)}
+        title={selected?.name ?? "Investimento"}
+      >
+        {selected && (
+          <HoldingDetail
+            holdingId={selected.id}
+            hidden={hidden}
+            onChanged={changed}
+            onDeleted={async () => {
+              setSelected(null);
+              await changed();
+            }}
+          />
+        )}
+      </Modal>
+    </div>
+  );
+}
+
+function EmptyHoldings({ onCreate }: { onCreate: () => void }) {
+  return (
+    <section className="bg-panel text-on-panel rounded-[28px] px-6 py-10 sm:px-10">
+      <h2 className="font-display max-w-xl text-3xl font-semibold text-balance">
+        Tudo o que não tem código na bolsa, num lugar só
+      </h2>
+      <ul className="text-on-panel-muted mt-4 flex max-w-prose list-disc flex-col gap-1.5 pl-5">
+        <li>CDB, LCI, LCA, Tesouro Direto, fundos, cripto e o saldo parado no banco.</li>
+        <li>
+          Cadastre com o valor aplicado e, uma vez por mês, informe o saldo: o app calcula quanto
+          rendeu.
+        </li>
+        <li>CDBs e Tesouro do extrato de Movimentação da B3 entram sozinhos em Importar.</li>
+      </ul>
+      <div className="mt-6 flex flex-wrap gap-3">
+        <button
+          type="button"
+          onClick={onCreate}
+          className="bg-accent text-on-accent rounded-full px-5 py-2.5 text-sm font-semibold"
+        >
+          Cadastrar investimento
+        </button>
+        <Link
+          href="/importar"
+          className="border-panel-line text-on-panel hover:bg-panel-line/40 rounded-full border px-5 py-2.5 text-sm font-semibold"
+        >
+          Importar extrato da B3
+        </Link>
+      </div>
+    </section>
+  );
+}
+
+function HoldingsList({
+  holdings,
+  hidden,
+  onOpen,
+}: {
+  holdings: Holding[];
+  hidden: boolean;
+  onOpen: (holding: Holding) => void;
+}) {
+  const open = holdings.filter((h) => !h.closed);
+  const closed = holdings.filter((h) => h.closed);
+  return (
+    <div className="flex flex-col gap-8">
+      {CURRENCIES.map((currency) => {
+        const items = open.filter((h) => h.currency === currency);
+        if (items.length === 0) return null;
+        return (
+          <CurrencyGroup
+            key={currency}
+            currency={currency}
+            holdings={items}
+            hidden={hidden}
+            onOpen={onOpen}
+          />
+        );
+      })}
+      {closed.length > 0 && (
+        <details className="bg-surface rounded-2xl p-5">
+          <summary className="cursor-pointer font-semibold">Encerrados ({closed.length})</summary>
+          <ul className="divide-line mt-3 divide-y">
+            {closed.map((holding) => (
+              <HoldingRow key={holding.id} holding={holding} hidden={hidden} onOpen={onOpen} />
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  );
+}
+
+function CurrencyGroup({
+  currency,
+  holdings,
+  hidden,
+  onOpen,
+}: {
+  currency: CurrencyCode;
+  holdings: Holding[];
+  hidden: boolean;
+  onOpen: (holding: Holding) => void;
+}) {
+  const outside = holdings.filter((h) => !h.is_emergency_reserve);
+  const reserve = holdings.filter((h) => h.is_emergency_reserve);
+  const sum = (items: Holding[], key: "current_value" | "yield_amount") =>
+    sumMoney(items.map((h) => h[key]));
+  const order = holdingClasses(currency);
+  const classes = order.filter((c) => holdings.some((h) => h.asset_class === c));
+  const id = `investimentos-${currency}`;
+
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-4">
+      <h2 id={id} className="sr-only">
+        Investimentos em {currency === "BRL" ? "reais" : "dólares"}
+      </h2>
+      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+        <div className="bg-panel text-on-panel col-span-2 flex flex-col gap-1 rounded-2xl p-4 sm:p-5 lg:col-span-1">
+          <dt className="text-on-panel-muted text-sm">No patrimônio</dt>
+          <dd className="font-display text-2xl font-semibold tabular-nums">
+            {formatMoney(sum(outside, "current_value"), currency, hidden)}
+          </dd>
+        </div>
+        <div className="bg-surface flex flex-col gap-1 rounded-2xl p-4 sm:p-5">
+          <dt className="text-muted text-sm">Rendimento informado</dt>
+          <dd className="text-lg">
+            <SignedMoney
+              amount={sum(holdings, "yield_amount")}
+              currency={currency}
+              hidden={hidden}
+            />
+          </dd>
+        </div>
+        <div className="bg-surface flex flex-col gap-1 rounded-2xl p-4 sm:p-5">
+          <dt className="text-muted text-sm">Na reserva</dt>
+          <dd className="font-display text-lg font-semibold tabular-nums">
+            {formatMoney(sum(reserve, "current_value"), currency, hidden)}
+          </dd>
+        </div>
+      </dl>
+      {classes.map((assetClass) => (
+        <ClassBlock
+          key={assetClass}
+          assetClass={assetClass}
+          holdings={holdings.filter((h) => h.asset_class === assetClass)}
+          hidden={hidden}
+          onOpen={onOpen}
+        />
+      ))}
+    </section>
+  );
+}
+
+function ClassBlock({
+  assetClass,
+  holdings,
+  hidden,
+  onOpen,
+}: {
+  assetClass: AssetClass;
+  holdings: Holding[];
+  hidden: boolean;
+  onOpen: (holding: Holding) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      <h3 className="text-muted text-sm font-semibold tracking-wide uppercase">
+        {CLASS_LABEL[assetClass]}
+      </h3>
+      <ul className="bg-surface divide-line divide-y overflow-hidden rounded-2xl">
+        {holdings.map((holding) => (
+          <HoldingRow key={holding.id} holding={holding} hidden={hidden} onOpen={onOpen} />
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function HoldingRow({
+  holding,
+  hidden,
+  onOpen,
+}: {
+  holding: Holding;
+  hidden: boolean;
+  onOpen: (holding: Holding) => void;
+}) {
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={() => onOpen(holding)}
+        className="hover:bg-mist/60 focus-visible:outline-brand flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="line-clamp-2 font-semibold break-words">{holding.name}</span>
+            {holding.is_emergency_reserve && (
+              <span className="bg-accent/20 text-accent-ink rounded-full px-2 py-0.5 text-xs font-semibold">
+                Reserva
+              </span>
+            )}
+          </span>
+          <span className="text-muted block text-xs">
+            {holding.institution ? `${holding.institution} · ` : ""}
+            {holding.as_of
+              ? `saldo de ${formatDate(holding.as_of)}`
+              : holding.closed
+                ? "encerrado"
+                : "sem saldo informado"}
+          </span>
+        </span>
+        <span className="flex flex-col items-end">
+          <span className="font-semibold tabular-nums">
+            {formatMoney(holding.current_value, holding.currency, hidden)}
+          </span>
+          {holding.as_of || holding.closed ? (
+            <span className="flex items-baseline gap-1.5 text-xs">
+              <SignedMoney
+                amount={holding.yield_amount}
+                currency={holding.currency}
+                hidden={hidden}
+              />
+              {holding.yield_pct !== null && (
+                <span className="text-muted tabular-nums">
+                  {formatPercent(holding.yield_pct, hidden)}
+                </span>
+              )}
+            </span>
+          ) : (
+            <span className="text-muted text-xs">atualize o saldo</span>
+          )}
+        </span>
+      </button>
+    </li>
+  );
+}

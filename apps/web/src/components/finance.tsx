@@ -58,16 +58,24 @@ export function EmptyPortfolio() {
         Sua carteira começa com o primeiro arquivo
       </h1>
       <p className="text-on-panel-muted mt-4 max-w-prose">
-        Importe o Excel de Negociação da B3 ou o modelo CSV. Em seguida aparecem patrimônio, preço
-        médio, rentabilidade e o resultado de cada venda.
+        Importe o extrato de Movimentação da B3 (compras, vendas, eventos, proventos e renda fixa)
+        ou o modelo CSV. Renda fixa, saldo em conta e cripto você cadastra em Renda fixa e outros.
       </p>
-      <Link
-        href="/importar"
-        className="bg-accent text-on-accent focus-visible:outline-accent mt-8 inline-flex items-center gap-2 rounded-full px-5 py-3 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
-      >
-        <ImportIcon className="size-4" />
-        Importar lançamentos
-      </Link>
+      <div className="mt-8 flex flex-wrap gap-3">
+        <Link
+          href="/importar"
+          className="bg-accent text-on-accent focus-visible:outline-accent inline-flex items-center gap-2 rounded-full px-5 py-3 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
+        >
+          <ImportIcon className="size-4" />
+          Importar lançamentos
+        </Link>
+        <Link
+          href="/renda-fixa?novo=1"
+          className="border-panel-line text-on-panel hover:bg-panel-line/40 focus-visible:outline-accent inline-flex items-center rounded-full border px-5 py-3 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
+        >
+          Cadastrar renda fixa ou conta
+        </Link>
+      </div>
     </section>
   );
 }

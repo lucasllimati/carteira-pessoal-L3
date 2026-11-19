@@ -65,3 +65,17 @@ def test_class_must_match_the_asset_currency() -> None:
 
     with pytest.raises(InvalidTransactionError):
         require_class_for_currency(AssetClass.STOCKS, Currency.BRL)
+
+
+def test_classes_without_ticker_exist_where_they_make_sense() -> None:
+    for asset_class in (AssetClass.RENDA_FIXA, AssetClass.CRIPTO, AssetClass.CAIXA):
+        assert asset_class in classes_for(Currency.BRL)
+        assert asset_class in classes_for(Currency.USD)
+    assert AssetClass.TESOURO in classes_for(Currency.BRL)
+    assert AssetClass.FUNDOS in classes_for(Currency.BRL)
+    assert AssetClass.TESOURO not in classes_for(Currency.USD)
+
+
+def test_others_is_always_the_last_class() -> None:
+    assert classes_for(Currency.BRL)[-1] is AssetClass.OUTROS
+    assert classes_for(Currency.USD)[-1] is AssetClass.OUTROS

@@ -5,14 +5,21 @@ import { useRef, useState } from "react";
 
 import { ImportIcon } from "@/components/icons";
 import { usePortfolio } from "@/components/portfolio-provider";
-import type { ImportResult, ImportSummary } from "@/lib/api";
+import type { ImportCountKind, ImportResult, ImportSummary } from "@/lib/api";
 import { TEMPLATE_URL } from "@/lib/api";
 
 const SOURCE_LABEL = {
   template_csv: "modelo CSV",
   b3_negociacao: "Negociação da B3",
-  b3_movimentacao: "Movimentação da B3 (proventos)",
+  b3_movimentacao: "Movimentação da B3 (extrato)",
 } as const;
+
+const COUNT_LABEL: Record<ImportCountKind, string> = {
+  trades: "compras e vendas",
+  events: "eventos",
+  income: "proventos",
+  fixed_income: "renda fixa",
+};
 
 const dateTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
 
@@ -117,15 +124,17 @@ export function ImportView() {
           <ol className="text-muted mt-2 list-decimal space-y-1.5 pl-5">
             <li>Entre em investidor.b3.com.br.</li>
             <li>
-              Abra Extratos e depois <strong className="text-ink">Negociação</strong> (compras e
-              vendas) ou <strong className="text-ink">Movimentação</strong> (proventos).
+              Abra Extratos e depois <strong className="text-ink">Movimentação</strong> (tudo:
+              compras, vendas, desdobros, bonificações, proventos e renda fixa) ou{" "}
+              <strong className="text-ink">Negociação</strong> (só compras e vendas, na data do
+              pregão).
             </li>
             <li>Escolha o período desde a sua primeira compra.</li>
             <li>Baixe em Excel e envie aqui. O app reconhece qual dos dois é.</li>
           </ol>
           <p className="text-muted mt-3">
-            A B3 não informa corretagem. Não misture, para o mesmo período, o Excel da B3 e o modelo
-            CSV: os mesmos negócios entrariam duas vezes.
+            Pode enviar os dois: o mesmo negócio não entra duas vezes. A B3 não informa corretagem
+            nem o custo de bonificações e subscrições; o app avisa o que falta.
           </p>
         </section>
         <section className="bg-surface rounded-2xl p-5">
@@ -147,49 +156,113 @@ export function ImportView() {
 }
 
 function LastImport({ result }: { result: ImportResult }) {
+  const rejected = result.rejected;
+  const lineErrors = result.errors;
+  const statement = result.kind === "statement";
   return (
     <div className="flex flex-col gap-3">
-      <div className="bg-mist flex flex-wrap items-center justify-between gap-3 rounded-xl p-4 text-sm">
-        <p>
-          {result.already_imported ? (
-            <>
-              <span className="font-semibold">Este arquivo já tinha sido importado.</span> Nada
-              mudou.
-            </>
-          ) : (
-            <>
-              <span className="font-semibold">
-                {result.inserted} {result.kind === "income" ? "provento(s)" : "lançamento(s)"}{" "}
-                novo(s) salvos
-              </span>{" "}
-              de {result.file_name}
-              {result.duplicates > 0 && ` (${result.duplicates} já estavam na carteira)`}.
-            </>
-          )}
-        </p>
-        <Link
-          href={result.kind === "income" ? "/proventos" : "/"}
-          className="bg-brand text-on-brand hover:bg-brand-strong focus-visible:outline-brand rounded-full px-4 py-2 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
-        >
-          {result.kind === "income" ? "Ver proventos" : "Ver visão geral"}
-        </Link>
+      <div className="bg-mist flex flex-col gap-3 rounded-xl p-4 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p>
+            {result.already_imported ? (
+              <>
+                <span className="font-semibold">Este arquivo já tinha sido importado.</span> Nada
+                mudou.
+              </>
+            ) : (
+              <>
+                <span className="font-semibold">{result.inserted} item(ns) novo(s) salvos</span> de{" "}
+                {result.file_name}
+                {result.duplicates > 0 && ` (${result.duplicates} já estavam na carteira)`}.
+              </>
+            )}
+          </p>
+          <Link
+            href="/"
+            className="bg-brand text-on-brand hover:bg-brand-strong focus-visible:outline-brand rounded-full px-4 py-2 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
+          >
+            Ver visão geral
+          </Link>
+        </div>
+        {statement && !result.already_imported && (
+          <ul className="flex flex-wrap gap-2" aria-label="O que entrou, por tipo">
+            {result.breakdown
+              .filter((item) => item.read > 0)
+              .map((item) => (
+                <li key={item.kind} className="bg-surface rounded-full px-3 py-1">
+                  <span className="font-semibold tabular-nums">{item.inserted}</span>{" "}
+                  {COUNT_LABEL[item.kind]}
+                  {item.inserted < item.read && <span className="text-muted"> de {item.read}</span>}
+                </li>
+              ))}
+          </ul>
+        )}
       </div>
-      {result.errors.length > 0 && (
+      {result.notes.length > 0 && (
+        <ul className="bg-surface flex flex-col gap-2 rounded-xl p-4 text-sm">
+          {result.notes.map((note) => (
+            <li key={note} className="flex gap-2">
+              <span aria-hidden className="bg-accent mt-1.5 size-2 shrink-0 rounded-full" />
+              <span>{note}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {rejected.length > 0 && (
         <details className="bg-warn-bg text-warn-ink rounded-xl p-4 text-sm" open>
           <summary className="cursor-pointer font-semibold">
-            {result.errors.length} linha(s) ignorada(s)
+            {rejected.length} lançamento(s) não entraram
           </summary>
+          <p className="mt-2">
+            O extrato costuma começar no meio do histórico: uma venda sem a compra anterior (de
+            outra corretora ou de antes do período) não fecha. Lance a compra em Lançamentos,
+            desfaça esta importação e envie de novo.
+          </p>
+          <LineList errors={rejected} />
+        </details>
+      )}
+      {lineErrors.length > 0 && (
+        <details className="bg-warn-bg text-warn-ink rounded-xl p-4 text-sm" open>
+          <summary className="cursor-pointer font-semibold">
+            {lineErrors.length} linha(s) com problema
+          </summary>
+          <LineList errors={lineErrors} />
+        </details>
+      )}
+      {result.skipped.length > 0 && (
+        <details className="bg-surface rounded-xl p-4 text-sm">
+          <summary className="cursor-pointer font-semibold">
+            {result.skipped.reduce((total, item) => total + item.count, 0)} linha(s) ignoradas de
+            propósito
+          </summary>
+          <p className="text-muted mt-2">
+            Não mudam a carteira: empréstimo de ações, transferências entre corretoras, direitos de
+            subscrição e linhas só informativas.
+          </p>
           <ul className="mt-2 space-y-1">
-            {result.errors.map((error) => (
-              <li key={`${error.line}-${error.message}`}>
-                {error.line > 0 ? `Linha ${error.line}: ` : ""}
-                {error.message}
+            {result.skipped.map((item) => (
+              <li key={item.label} className="flex justify-between gap-3">
+                <span>{item.label}</span>
+                <span className="tabular-nums">{item.count}</span>
               </li>
             ))}
           </ul>
         </details>
       )}
     </div>
+  );
+}
+
+function LineList({ errors }: { errors: ImportResult["errors"] }) {
+  return (
+    <ul className="mt-2 space-y-1">
+      {errors.map((error, index) => (
+        <li key={index}>
+          {error.line > 0 ? `Linha ${error.line}: ` : ""}
+          {error.message}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -214,13 +287,20 @@ function ImportHistory({
               <span className="text-muted text-xs">
                 {SOURCE_LABEL[item.source]}, {dateTime.format(new Date(item.created_at))},{" "}
                 {item.trades_inserted} de {item.trades_read}{" "}
-                {item.source === "b3_movimentacao" ? "provento(s)" : "lançamento(s)"} novos
+                {item.source === "b3_movimentacao" ? "item(ns)" : "lançamento(s)"} novos
               </span>
             </span>
             <button
               type="button"
               onClick={() => {
-                if (window.confirm(`Desfazer a importação de ${item.file_name}?`)) onUndo(item.id);
+                if (
+                  window.confirm(
+                    `Desfazer a importação de ${item.file_name}? Sai da carteira tudo o que ela trouxe. ` +
+                      "Se outro arquivo cobria o mesmo período, desfaça e importe esse também de novo: " +
+                      "o que ele não gravou por já existir volta assim.",
+                  )
+                )
+                  onUndo(item.id);
               }}
               className="border-line hover:bg-mist focus-visible:outline-brand rounded-full border px-3 py-1.5 text-sm font-medium focus-visible:outline-2"
             >
