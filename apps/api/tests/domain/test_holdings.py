@@ -12,10 +12,12 @@ from carteira.domain.holdings import (
     HoldingEntryKind,
     MonthYield,
     ReserveGoal,
+    ValuationPeriod,
     combine_monthly,
     monthly_yield,
     months_covered,
     summarize_holding,
+    valuation_periods,
 )
 from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency, Money
 
@@ -258,6 +260,8 @@ def test_value_is_never_negative_and_reconciles_with_the_flows(
 
     assert summary.current_value.amount >= 0
     assert summary.current_value == (summary.deposits - summary.withdrawals + summary.yield_amount)
+    gains = sum((p.gain for p in valuation_periods(entries, Currency.BRL)), brl("0"))
+    assert gains == summary.yield_amount
 
 
 def test_first_balance_without_movements_is_the_opening_value() -> None:
@@ -282,6 +286,18 @@ def test_withdrawal_without_known_capital_is_not_yield() -> None:
     assert (summary.current_value, summary.yield_amount) == (brl("0"), brl("0"))
     assert summary.incomplete
     assert summary.closed
+    assert valuation_periods([entry(date(2026, 1, 5), WITHDRAWAL, "1100")], Currency.BRL) == []
+
+
+def test_opening_value_starts_the_first_period() -> None:
+    periods = valuation_periods(
+        [entry(date(2026, 1, 5), BALANCE, "30000"), entry(date(2026, 2, 5), BALANCE, "30300")],
+        Currency.BRL,
+    )
+
+    assert [(p.start, p.end, p.gain, p.pct) for p in periods] == [
+        (date(2026, 1, 5), date(2026, 2, 5), brl("300"), Decimal(1))
+    ]
 
 
 def test_monthly_pct_counts_only_the_principal_of_a_maturity() -> None:
@@ -299,3 +315,63 @@ def test_monthly_pct_counts_only_the_principal_of_a_maturity() -> None:
     with localcontext(DOMAIN_DECIMAL_CONTEXT):
         base = Decimal(1000) - Decimal(1000) / Decimal(31)
         assert series[1].pct == Decimal(100) / base * 100
+
+
+def test_valuation_periods_go_from_balance_to_balance() -> None:
+    periods = valuation_periods(
+        [
+            entry(date(2026, 1, 2), DEPOSIT, "1000"),
+            entry(date(2026, 1, 31), BALANCE, "1010"),
+            entry(date(2026, 2, 15), DEPOSIT, "500"),
+            entry(date(2026, 3, 31), BALANCE, "1530"),
+        ],
+        Currency.BRL,
+    )
+
+    assert [(p.start, p.end, p.gain) for p in periods] == [
+        (date(2026, 1, 2), date(2026, 1, 31), brl("10")),
+        (date(2026, 1, 31), date(2026, 3, 31), brl("20")),
+    ]
+    assert periods[0].pct == Decimal(1)
+    # O aporte de 15/02 fica 44 dos 59 dias do período.
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        base = Decimal(1010) + Decimal(500) * Decimal(44) / Decimal(59)
+        assert periods[1].base == brl(str(base))
+
+
+def test_maturity_with_value_ends_a_period_but_a_close_does_not() -> None:
+    with_value = valuation_periods(
+        [entry(date(2025, 1, 2), DEPOSIT, "1000"), entry(date(2026, 1, 2), WITHDRAWAL, "1100")],
+        Currency.BRL,
+    )
+    without_value = valuation_periods(
+        [entry(date(2025, 1, 2), DEPOSIT, "1000"), entry(date(2026, 1, 2), CLOSE, "0")],
+        Currency.BRL,
+    )
+
+    assert [(p.start, p.end, p.gain) for p in with_value] == [
+        (date(2025, 1, 2), date(2026, 1, 2), brl("100"))
+    ]
+    assert without_value == []
+
+
+def test_a_new_deposit_after_closing_starts_a_new_period() -> None:
+    periods = valuation_periods(
+        [
+            entry(date(2025, 1, 2), DEPOSIT, "1000"),
+            entry(date(2025, 6, 2), CLOSE, "0"),
+            entry(date(2025, 7, 1), DEPOSIT, "200"),
+            entry(date(2025, 7, 31), BALANCE, "202"),
+        ],
+        Currency.BRL,
+    )
+
+    assert [(p.start, p.end, p.pct) for p in periods] == [
+        (date(2025, 7, 1), date(2025, 7, 31), Decimal(1))
+    ]
+
+
+def test_period_without_base_has_no_percentage() -> None:
+    period = ValuationPeriod(date(2026, 1, 1), date(2026, 1, 31), brl("0"), brl("0"))
+
+    assert period.pct is None

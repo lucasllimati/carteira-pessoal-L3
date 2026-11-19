@@ -12,6 +12,7 @@ import { ReserveIcon } from "@/components/icons";
 import { LoadError } from "@/components/load-error";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { PortfolioUnavailable } from "@/components/service-status";
+import { StaleBalances } from "@/components/stale-balances";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import type { ClassSlice, CurrencySummary, Position, ReserveOverview } from "@/lib/api";
@@ -64,6 +65,7 @@ export function Overview() {
         hidden={hidden}
         hasMarket={data.quotes_requested && summary.market_value !== null}
       />
+      <StaleBalances holdings={data.holdings} />
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         <WhereCard positions={positions} classes={classes} currency={currency} hidden={hidden} />
         <div className="flex flex-col gap-6">

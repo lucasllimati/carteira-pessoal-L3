@@ -1,0 +1,86 @@
+"""CDI do Banco Central com transporte HTTP simulado (sem rede)."""
+
+import json
+from datetime import date
+from decimal import Decimal
+
+import httpx
+
+from carteira.adapters.market_data.bcb import BcbCdiProvider
+
+
+def provider(handler: object) -> tuple[BcbCdiProvider, list[httpx.Request]]:
+    seen: list[httpx.Request] = []
+
+    def wrapped(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return handler(request)  # type: ignore[operator, no-any-return]
+
+    client = httpx.Client(transport=httpx.MockTransport(wrapped))
+    return BcbCdiProvider(client), seen
+
+
+def ok(items: list[dict[str, str]]) -> httpx.Response:
+    return httpx.Response(200, content=json.dumps(items).encode())
+
+
+def test_reads_the_daily_rates_and_sends_only_series_and_dates() -> None:
+    cdi, seen = provider(
+        lambda _: ok(
+            [{"data": "05/01/2026", "valor": "0.050788"}, {"data": "06/01/2026", "valor": "0,05"}]
+        )
+    )
+
+    rates = cdi.daily_cdi(date(2026, 1, 5), date(2026, 1, 9))
+
+    assert rates == {date(2026, 1, 5): Decimal("0.050788"), date(2026, 1, 6): Decimal("0.05")}
+    [request] = seen
+    assert request.url.path == "/dados/serie/bcdata.sgs.12/dados"
+    assert dict(request.url.params) == {
+        "formato": "json",
+        "dataInicial": "05/01/2026",
+        "dataFinal": "09/01/2026",
+    }
+    assert "cookie" not in request.headers
+
+
+def test_long_ranges_are_split_in_chunks() -> None:
+    cdi, seen = provider(lambda _: ok([]))
+
+    cdi.daily_cdi(date(2015, 1, 1), date(2026, 1, 1))
+
+    assert len(seen) == 3
+
+
+def test_hostile_or_broken_answers_become_no_data() -> None:
+    answers = [
+        httpx.Response(500),
+        httpx.Response(200, content=b"<html>"),
+        ok([{"data": "05/01/2030", "valor": "0.05"}]),  # fora do intervalo pedido
+        ok([{"data": "05/01/2026", "valor": "7"}]),  # 7% ao dia
+        ok([{"data": "05/01/2026", "valor": "NaN"}]),
+        httpx.Response(200, content=b"[" + b'{"data":"05/01/2026","valor":"0.05"},' * 20_000),
+        httpx.Response(200, content=b'{"erro": "x"}'),
+    ]
+    for answer in answers:
+        cdi, _ = provider(lambda _, response=answer: response)
+
+        assert cdi.daily_cdi(date(2026, 1, 5), date(2026, 1, 9)) == {}
+
+
+def test_the_same_range_is_not_asked_again_right_away() -> None:
+    cdi, seen = provider(lambda _: ok([{"data": "05/01/2026", "valor": "0.05"}]))
+
+    cdi.daily_cdi(date(2026, 1, 5), date(2026, 1, 9))
+    cdi.daily_cdi(date(2026, 1, 5), date(2026, 1, 9))
+
+    assert len(seen) == 1
+
+
+def test_network_failure_is_no_data() -> None:
+    def fail(_: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("offline")
+
+    cdi, _ = provider(fail)
+
+    assert cdi.daily_cdi(date(2026, 1, 5), date(2026, 1, 9)) == {}

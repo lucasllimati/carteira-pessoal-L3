@@ -19,6 +19,7 @@ erDiagram
     holdings ||--o{ holding_entries : "movimenta"
     imports |o--o{ holding_entries : "originou"
     users ||--o{ reserve_goals : "define"
+    index_rates
 ```
 
 ## `users`
@@ -203,3 +204,13 @@ Meta da reserva de emergência por moeda: custo mensal × meses.
 | currency | VARCHAR(3) | não | P3 | `BRL` ou `USD` (PK, check) |
 | monthly_cost | NUMERIC(20,2) | não | P2 | Custo de vida mensal; > 0 (check) |
 | months | INTEGER | não | P2 | Meses de reserva, de 1 a 120 (check) |
+
+## `index_rates`
+
+Taxas diárias de índices públicos para comparar o rendimento (hoje só o CDI, série 12 do SGS do Banco Central). Referência global: **sem `user_id`** (regra sql.md). Só dias já publicados; dado fechado não é buscado de novo (ADR 0005).
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+|---|---|---|---|---|
+| series | VARCHAR(16) | não | P3 | `cdi` (PK, check) |
+| rate_date | DATE | não | P3 | Dia útil da taxa (PK) |
+| rate | NUMERIC(12,8) | não | P3 | % ao dia, entre 0 e 1 (check) |

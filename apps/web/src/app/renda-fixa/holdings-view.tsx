@@ -10,6 +10,7 @@ import { HoldingForm } from "@/components/holding-form";
 import { LoadError } from "@/components/load-error";
 import { Modal } from "@/components/modal";
 import { usePortfolio } from "@/components/portfolio-provider";
+import { StaleBalances } from "@/components/stale-balances";
 import { PRIMARY } from "@/components/trade-form";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
@@ -76,7 +77,10 @@ export function HoldingsView() {
         (holdings.state.data.length === 0 ? (
           <EmptyHoldings onCreate={() => setCreating(true)} />
         ) : (
-          <HoldingsList holdings={holdings.state.data} hidden={hidden} onOpen={setSelected} />
+          <>
+            <StaleBalances holdings={holdings.state.data} onOpen={setSelected} />
+            <HoldingsList holdings={holdings.state.data} hidden={hidden} onOpen={setSelected} />
+          </>
         ))}
 
       <Modal open={creating} onClose={() => setCreating(false)} title="Novo investimento">

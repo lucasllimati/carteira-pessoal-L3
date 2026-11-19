@@ -11,6 +11,7 @@ import { HoldingForm } from "@/components/holding-form";
 import { LoadError } from "@/components/load-error";
 import { Modal } from "@/components/modal";
 import { usePortfolio } from "@/components/portfolio-provider";
+import { StaleBalances } from "@/components/stale-balances";
 import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
@@ -132,6 +133,9 @@ function ReserveDashboard({
   if (!overview) return null;
   const money = (value: string) => formatMoney(value, currency, hidden);
   const items = holdings.filter((h) => h.currency === currency);
+  const cdiOf = new Map(
+    (overview.cdi?.holdings ?? []).map((item) => [item.holding_id, item.vs_cdi]),
+  );
   // Só mostra a série "Perdeu" (abaixo do eixo) quando algum mês teve perda.
   const hasLoss = overview.monthly.some((month) => month.amount.startsWith("-"));
 
@@ -219,6 +223,8 @@ function ReserveDashboard({
         />
       </section>
 
+      <StaleBalances holdings={items} onOpen={setSelected} />
+
       <section aria-labelledby="onde-esta" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="onde-esta" className="font-display text-xl font-semibold">
@@ -244,6 +250,11 @@ function ReserveDashboard({
                     {holding.as_of
                       ? `saldo de ${formatDate(holding.as_of)}`
                       : "sem saldo informado"}
+                    {(() => {
+                      const year = cdiOf.get(holding.id)?.twelve_months;
+                      if (!year?.pct_of_cdi || hidden) return null;
+                      return ` · ${formatPercent(year.pct_of_cdi).replace("+", "")} do CDI em 12 meses`;
+                    })()}
                   </span>
                 </span>
                 <span className="font-semibold tabular-nums">
@@ -317,7 +328,19 @@ function ReserveHero({
       <p className="font-display mt-4 text-[clamp(2.4rem,7vw,4rem)] leading-none font-semibold">
         {formatMoney(overview.current_value, currency, hidden)}
       </p>
-      <p className="text-on-panel-muted mt-3 text-sm">Fora do patrimônio, das metas e do plano.</p>
+      <p className="text-on-panel-muted mt-3 text-sm">
+        Fora do patrimônio, das metas e do plano.
+        {overview.cdi?.pct_of_cdi && (
+          <>
+            {" "}
+            Nos últimos 12 meses, rendeu{" "}
+            <strong className="text-on-panel">
+              {hidden ? "••" : formatPercent(overview.cdi.pct_of_cdi).replace("+", "")} do CDI
+            </strong>{" "}
+            (média ponderada pelo valor).
+          </>
+        )}
+      </p>
       {goal ? (
         <div className="mt-6 flex max-w-xl flex-col gap-2">
           <div

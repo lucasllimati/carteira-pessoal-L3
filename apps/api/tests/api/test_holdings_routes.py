@@ -245,3 +245,53 @@ def test_starting_balance_is_not_yield(api: TestClient) -> None:
         "270.00",
         False,
     )
+
+
+def test_holding_and_reserve_are_compared_with_the_cdi_of_the_same_days(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    first = {"entry_date": "2026-09-01", "kind": "deposit", "amount": "10000.00"}
+    holding_id = create(api, {**RESERVA, "first_entry": first})
+    entry(api, holding_id, "2026-10-01", "balance", "10088.00")
+
+    detail = api.get(f"/holdings/{holding_id}").json()
+    [reserve] = api.get("/reserve").json()
+
+    last = detail["vs_cdi"]["last"]
+    # 22 dias úteis de 01/09 a 30/09 a 0,04% ao dia (CDI falso dos testes).
+    assert (last["start"], last["end"], last["yield_pct"], last["cdi_pct"]) == (
+        "2026-09-01",
+        "2026-10-01",
+        "0.88",
+        "0.88",
+    )
+    assert last["pct_of_cdi"] is not None
+    assert detail["vs_cdi"]["twelve_months"]["pct_of_cdi"] == last["pct_of_cdi"]
+    assert reserve["cdi"]["pct_of_cdi"] == last["pct_of_cdi"]
+    assert reserve["cdi"]["holdings"][0]["holding_id"] == holding_id
+
+
+def test_without_cdi_there_is_no_comparison_and_no_error(api: TestClient) -> None:
+    from carteira.api.deps import get_rate_provider  # noqa: PLC0415
+
+    api.app.dependency_overrides[get_rate_provider] = lambda: None  # type: ignore[attr-defined]
+    login_as(api, "ana@example.com")
+    first = {"entry_date": "2026-09-01", "kind": "deposit", "amount": "10000.00"}
+    holding_id = create(api, {**RESERVA, "first_entry": first})
+    entry(api, holding_id, "2026-10-01", "balance", "10088.00")
+
+    detail = api.get(f"/holdings/{holding_id}")
+    [reserve] = api.get("/reserve").json()
+
+    assert detail.status_code == 200
+    assert detail.json()["vs_cdi"] is None
+    assert reserve["cdi"] is None or reserve["cdi"]["holdings"] == []
+
+
+def test_usd_holdings_have_no_cdi_comparison(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    usd = {**CDB, "currency": "USD", "asset_class": "caixa", "first_entry": None}
+    holding_id = create(api, usd)
+    entry(api, holding_id, "2026-09-01", "deposit", "100.00")
+    entry(api, holding_id, "2026-10-01", "balance", "101.00")
+
+    assert api.get(f"/holdings/{holding_id}").json()["vs_cdi"] is None

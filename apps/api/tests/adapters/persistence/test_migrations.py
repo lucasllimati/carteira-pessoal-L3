@@ -23,6 +23,7 @@ TABLES = {
     "holdings",
     "holding_entries",
     "reserve_goals",
+    "index_rates",
 }
 
 

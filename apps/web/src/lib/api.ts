@@ -448,10 +448,29 @@ export type MonthYield = {
   known: boolean;
 };
 
+/** Rendimento contra o CDI nos mesmos dias (de um saldo informado a outro). */
+export type CdiComparison = {
+  start: string;
+  end: string;
+  yield_pct: string;
+  cdi_pct: string;
+  /** null quando o CDI do período não é positivo. */
+  pct_of_cdi: string | null;
+};
+
+export type HoldingVsCdi = {
+  /** Do penúltimo ao último saldo informado. */
+  last: CdiComparison | null;
+  /** Períodos que terminam nos últimos 365 dias, encadeados. */
+  twelve_months: CdiComparison | null;
+};
+
 export type HoldingDetail = {
   holding: Holding;
   entries: HoldingEntryItem[];
   monthly: MonthYield[];
+  /** Só em reais, com saldos informados e o CDI disponível. */
+  vs_cdi: HoldingVsCdi | null;
 };
 
 export type HoldingInput = {
@@ -497,6 +516,11 @@ export type ReserveOverview = {
   goal: { monthly_cost: string; months: number; target: string } | null;
   months_covered: string | null;
   holdings: number;
+  /** 12 meses contra o CDI (média ponderada pelo valor) e o de cada investimento. */
+  cdi: {
+    pct_of_cdi: string | null;
+    holdings: { holding_id: string; vs_cdi: HoldingVsCdi }[];
+  } | null;
 };
 
 export const getReserve = () => request<ReserveOverview[]>("/reserve");
