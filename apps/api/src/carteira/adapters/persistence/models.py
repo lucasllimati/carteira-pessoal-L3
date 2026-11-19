@@ -340,3 +340,37 @@ class IndexRateRow(_Timestamps, Base):
     series: Mapped[str] = mapped_column(String(16), primary_key=True)
     rate_date: Mapped[date] = mapped_column(Date, primary_key=True)
     rate: Mapped[Decimal] = mapped_column(Numeric(12, 8))  # % ao dia
+
+
+class PriceHistoryRow(_Timestamps, Base):
+    """Fechamento diário público de um ativo, no preço da época (sem o ajuste de
+    desdobramento). Referência global: sem `user_id` e sem nada de quem tem o ativo
+    (ADR 0006). Só dias passados; dado fechado não é buscado de novo.
+    """
+
+    __tablename__ = "price_history"
+    __table_args__ = (
+        CheckConstraint(f"currency IN {_CURRENCIES}", name="currency_valid"),
+        CheckConstraint("close > 0", name="close_positive"),
+    )
+
+    ticker: Mapped[str] = mapped_column(String(12), primary_key=True)
+    currency: Mapped[str] = mapped_column(String(3), primary_key=True)
+    price_date: Mapped[date] = mapped_column(Date, primary_key=True)
+    close: Mapped[Decimal] = mapped_column(Numeric(20, 8))
+
+
+class PriceCoverageRow(_Timestamps, Base):
+    """Intervalo de dias já pedido ao provedor para um ativo (com ou sem pregão), para
+    um buraco não ser pedido de novo. Referência global, sem `user_id`."""
+
+    __tablename__ = "price_coverage"
+    __table_args__ = (
+        CheckConstraint(f"currency IN {_CURRENCIES}", name="currency_valid"),
+        CheckConstraint("covered_from <= covered_until", name="range_valid"),
+    )
+
+    ticker: Mapped[str] = mapped_column(String(12), primary_key=True)
+    currency: Mapped[str] = mapped_column(String(3), primary_key=True)
+    covered_from: Mapped[date] = mapped_column(Date)
+    covered_until: Mapped[date] = mapped_column(Date)

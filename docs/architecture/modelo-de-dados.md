@@ -21,6 +21,8 @@ erDiagram
     imports |o--o{ holding_entries : "originou"
     users ||--o{ reserve_goals : "define"
     index_rates
+    price_history
+    price_coverage
 ```
 
 ## `users`
@@ -235,3 +237,31 @@ Taxas diárias de índices públicos para comparar o rendimento (hoje só o CDI,
 | series | VARCHAR(16) | não | P3 | `cdi` (PK, check) |
 | rate_date | DATE | não | P3 | Dia útil da taxa (PK) |
 | rate | NUMERIC(12,8) | não | P3 | % ao dia, entre 0 e 1 (check) |
+
+## `price_history`
+
+Fechamentos diários **públicos** de cada ativo, no preço da época (o adaptador desfaz o ajuste de desdobramento do provedor), para a série de valor da carteira no tempo. Referência global: **sem `user_id`** e sem nada de quem tem o ativo (ADR 0006). O valor de cada pessoa é recalculado na hora a partir do ledger; nada dele é guardado.
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+|---|---|---|---|---|
+| ticker | VARCHAR(12) | não | P3 | Código do ativo (PK) |
+| currency | VARCHAR(3) | não | P3 | `BRL` ou `USD` (PK, check) |
+| price_date | DATE | não | P3 | Dia de pregão, no fuso da bolsa (PK) |
+| close | NUMERIC(20,8) | não | P3 | Fechamento > 0 (check) |
+| created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+- Só dias passados; dia já guardado não muda (`ON CONFLICT DO NOTHING`).
+- Residual: a lista de códigos mostra que *alguém* da instalação consultou aquele ativo (sem quantidade, valor ou pessoa).
+
+## `price_coverage`
+
+Intervalo de dias já pedido ao provedor por ativo, com ou sem pregão no meio, para um buraco (feriado, ativo sem negociação, código trocado) não ser pedido de novo. Referência global, sem `user_id`.
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+|---|---|---|---|---|
+| ticker | VARCHAR(12) | não | P3 | Código do ativo (PK) |
+| currency | VARCHAR(3) | não | P3 | `BRL` ou `USD` (PK, check) |
+| covered_from / covered_until | DATE | não | P3 | Primeiro e último dia pedidos; início ≤ fim (check) |
+| created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+- Cresce só por pedidos contíguos (frente ou fim), com `least`/`greatest` no upsert; pedido que falhou não muda a cobertura.

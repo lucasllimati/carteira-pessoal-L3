@@ -5,7 +5,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import delete, exists, func, select, update
+from sqlalchemy import delete, exists, func, select, tuple_, update
 from sqlalchemy.dialects.postgresql import distinct_on, insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -21,6 +21,8 @@ from carteira.adapters.persistence.models import (
     ImportRow,
     IncomeEventRow,
     IndexRateRow,
+    PriceCoverageRow,
+    PriceHistoryRow,
     ReserveGoalRow,
     SessionRow,
     TradeRow,
@@ -976,6 +978,89 @@ class IndexRateRepository:
                 .values(rows[start : start + INSERT_BATCH_SIZE])
                 .on_conflict_do_nothing(index_elements=["series", "rate_date"])
             )
+
+
+class PriceHistoryRepository:
+    """Fechamentos públicos por ativo e dia e o intervalo já pedido de cada ativo
+    (referência global, sem `user_id`)."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def coverages(
+        self, keys: Iterable[tuple[str, Currency]]
+    ) -> dict[tuple[str, Currency], tuple[date, date]]:
+        wanted = sorted({(ticker, currency.value) for ticker, currency in keys})
+        if not wanted:
+            return {}
+        rows = self._session.execute(
+            select(
+                PriceCoverageRow.ticker,
+                PriceCoverageRow.currency,
+                PriceCoverageRow.covered_from,
+                PriceCoverageRow.covered_until,
+            ).where(tuple_(PriceCoverageRow.ticker, PriceCoverageRow.currency).in_(wanted))
+        )
+        return {
+            (row.ticker, Currency(row.currency)): (row.covered_from, row.covered_until)
+            for row in rows
+        }
+
+    def closes(
+        self, keys: Iterable[tuple[str, Currency]], start: date, end: date
+    ) -> dict[str, dict[date, Decimal]]:
+        wanted = sorted({(ticker, currency.value) for ticker, currency in keys})
+        result: dict[str, dict[date, Decimal]] = {ticker: {} for ticker, _ in wanted}
+        if not wanted:
+            return result
+        rows = self._session.execute(
+            select(PriceHistoryRow.ticker, PriceHistoryRow.price_date, PriceHistoryRow.close).where(
+                tuple_(PriceHistoryRow.ticker, PriceHistoryRow.currency).in_(wanted),
+                PriceHistoryRow.price_date >= start,
+                PriceHistoryRow.price_date <= end,
+            )
+        )
+        for row in rows:
+            result[row.ticker][row.price_date] = row.close
+        return result
+
+    def save(
+        self,
+        ticker: str,
+        currency: Currency,
+        closes: Mapping[date, Decimal],
+        covered: tuple[date, date],
+    ) -> None:
+        """Guarda dias novos (os já guardados não mudam) e estende o intervalo pedido."""
+        rows = [
+            {"ticker": ticker, "currency": currency.value, "price_date": day, "close": close}
+            for day, close in sorted(closes.items())
+        ]
+        for start in range(0, len(rows), INSERT_BATCH_SIZE):
+            self._session.execute(
+                insert(PriceHistoryRow)
+                .values(rows[start : start + INSERT_BATCH_SIZE])
+                .on_conflict_do_nothing(index_elements=["ticker", "currency", "price_date"])
+            )
+        statement = insert(PriceCoverageRow).values(
+            ticker=ticker,
+            currency=currency.value,
+            covered_from=covered[0],
+            covered_until=covered[1],
+        )
+        table = PriceCoverageRow.__table__.c
+        self._session.execute(
+            statement.on_conflict_do_update(
+                index_elements=["ticker", "currency"],
+                set_={
+                    "covered_from": func.least(table.covered_from, statement.excluded.covered_from),
+                    "covered_until": func.greatest(
+                        table.covered_until, statement.excluded.covered_until
+                    ),
+                    "updated_at": func.now(),
+                },
+            )
+        )
 
 
 def to_corporate_event(row: CorporateEventRow) -> CorporateEvent:

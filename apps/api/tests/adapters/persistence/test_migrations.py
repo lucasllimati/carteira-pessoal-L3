@@ -25,6 +25,8 @@ TABLES = {
     "reserve_goals",
     "index_rates",
     "user_asset_settings",
+    "price_history",
+    "price_coverage",
 }
 
 
