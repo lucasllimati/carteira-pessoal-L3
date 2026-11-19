@@ -82,7 +82,8 @@ class CeilingOut(BaseModel):
 
 class TargetsIn(BaseModel):
     currency: Literal["BRL", "USD"]
-    targets: dict[ClassName, Decimal] = Field(max_length=8)
+    # Todas as classes de uma moeda de uma vez (a lista completa tem len(AssetClass)).
+    targets: dict[ClassName, Decimal] = Field(max_length=len(AssetClass))
 
 
 class TickerTargetsIn(BaseModel):

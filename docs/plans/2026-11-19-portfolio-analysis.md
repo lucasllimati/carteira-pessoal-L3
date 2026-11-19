@@ -95,6 +95,14 @@
 
 ---
 
+## Depois da revisão
+
+- **Série de cada ativo desde 2000, igual para todos.** Depois, só o fim que falta. O cache não guarda quando alguém comprou, e não há pedido do começo, onde desdobramentos posteriores deixariam o ajuste pela metade. Todo pedido traz os eventos até hoje.
+- **Sem o opt-in de cotações, a série não lê o cache** e vale o custo.
+- **Limites:** 300 meses e 300 ativos; leitura só perto dos pontos; bisseção.
+- **Busca no provedor:** executor próprio para o histórico, falha guardada 15 minutos, barras antes de 2000 puladas, e o preço de ativo vendido só até a venda.
+- **Limitação:** a data do crédito do desdobramento no extrato da B3 vem depois da data-ex (ADR 0006).
+
 ### Tarefa 1: domínio (preço × PM e série de valor)
 
 **Arquivos:**

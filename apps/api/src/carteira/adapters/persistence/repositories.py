@@ -1065,18 +1065,19 @@ class PriceHistoryRepository:
             for row in rows
         }
 
-    def closes(
-        self, keys: Iterable[tuple[str, Currency]], start: date, end: date
+    def closes_on(
+        self, keys: Iterable[tuple[str, Currency]], days: Iterable[date]
     ) -> dict[str, dict[date, Decimal]]:
+        """Fechamentos só dos dias pedidos (os perto de cada ponto da série)."""
         wanted = sorted({(ticker, currency.value) for ticker, currency in keys})
         result: dict[str, dict[date, Decimal]] = {ticker: {} for ticker, _ in wanted}
-        if not wanted:
+        chosen = sorted(set(days))
+        if not wanted or not chosen:
             return result
         rows = self._session.execute(
             select(PriceHistoryRow.ticker, PriceHistoryRow.price_date, PriceHistoryRow.close).where(
                 tuple_(PriceHistoryRow.ticker, PriceHistoryRow.currency).in_(wanted),
-                PriceHistoryRow.price_date >= start,
-                PriceHistoryRow.price_date <= end,
+                PriceHistoryRow.price_date.in_(chosen),
             )
         )
         for row in rows:
@@ -1088,9 +1089,10 @@ class PriceHistoryRepository:
         ticker: str,
         currency: Currency,
         closes: Mapping[date, Decimal],
-        covered: tuple[date, date],
+        covered: tuple[date, date] | None,
     ) -> None:
-        """Guarda dias novos (os já guardados não mudam) e estende o intervalo pedido."""
+        """Guarda dias novos (os já guardados não mudam) e, com `covered`, estende o
+        intervalo pedido."""
         rows = [
             {"ticker": ticker, "currency": currency.value, "price_date": day, "close": close}
             for day, close in sorted(closes.items())
@@ -1101,6 +1103,8 @@ class PriceHistoryRepository:
                 .values(rows[start : start + INSERT_BATCH_SIZE])
                 .on_conflict_do_nothing(index_elements=["ticker", "currency", "price_date"])
             )
+        if covered is None:
+            return
         statement = insert(PriceCoverageRow).values(
             ticker=ticker,
             currency=currency.value,

@@ -5,12 +5,16 @@
   quantidades da época, então o ajuste é desfeito: cada fechamento anterior a um
   desdobramento (ou grupamento) é multiplicado por numerador ÷ denominador dele.
 - Validação: números finitos, preço em [10^-8, 10^9) guardado com 8 casas (dia fora
-  disso é pulado), proporções de desdobramento plausíveis, listas do mesmo tamanho e
-  com tamanho limitado. Estrutura inválida levanta `InvalidHistoryError`.
+  disso é pulado), barras e desdobramentos antes de 2000 pulados, proporções de
+  desdobramento plausíveis, listas do mesmo tamanho e com tamanho limitado. Estrutura
+  inválida levanta `InvalidHistoryError`.
+- O desajuste usa o fator acumulado dos desdobramentos posteriores (bisseção), não
+  uma volta por desdobramento em cada barra.
 - Moeda diferente da posição é uma resposta válida e vazia (o preço não serve).
 """
 
 import json
+from bisect import bisect_right
 from collections.abc import Mapping
 from datetime import UTC, date, datetime, timedelta
 from decimal import ROUND_HALF_EVEN, Decimal, localcontext
@@ -21,7 +25,7 @@ MIN_PRICE = Decimal("0.00000001")
 MAX_PRICE = Decimal(10) ** 9
 PRICE_STEP = Decimal("0.00000001")
 MAX_POINTS = 20_000
-MAX_SPLITS = 200
+MAX_SPLITS = 50
 MAX_GMT_OFFSET_SECONDS = 14 * 3600
 MIN_SPLIT_RATIO = Decimal("0.0001")
 MAX_SPLIT_RATIO = Decimal(10_000)
@@ -47,18 +51,16 @@ def parse_closes(body: bytes, currency: Currency, start: date, end: date) -> dic
         return {}
     offset = _gmt_offset(meta.get("gmtoffset", 0))
     stamps, closes = _series(result)
-    splits = _splits(result.get("events") or {}, offset)
+    split_days, factors = _factors(_splits(result.get("events") or {}, offset))
     prices: dict[date, Decimal] = {}
     with localcontext(DOMAIN_DECIMAL_CONTEXT):
         for stamp, close in zip(stamps, closes, strict=True):
             day = _local_date(stamp, offset)
             price = _price(close)
-            if price is None or not start <= day <= end:
+            if day is None or price is None or not start <= day <= end:
                 continue
-            for split_day, ratio in splits:
-                if day < split_day:
-                    price *= ratio
-            unadjusted = _price(price)
+            # Produto dos desdobramentos depois deste dia (o do próprio dia já vale).
+            unadjusted = _price(price * factors[bisect_right(split_days, day)])
             if unadjusted is not None:
                 prices[day] = unadjusted
     return prices
@@ -101,8 +103,22 @@ def _splits(events: object, offset: int) -> list[tuple[date, Decimal]]:
             ratio = numerator / denominator
             if not MIN_SPLIT_RATIO <= ratio <= MAX_SPLIT_RATIO:
                 raise InvalidHistoryError("split ratio")
-            result.append((_local_date(stamp, offset), ratio))
+            day = _local_date(stamp, offset)
+            if day is not None:
+                result.append((day, ratio))
     return result
+
+
+def _factors(splits: list[tuple[date, Decimal]]) -> tuple[list[date], list[Decimal]]:
+    """Dias dos desdobramentos em ordem e, para cada posição de bisseção, o produto das
+    proporções dos desdobramentos a partir dela (o último fator é 1)."""
+    ordered = sorted(splits)
+    days = [day for day, _ in ordered]
+    factors = [Decimal(1)] * (len(ordered) + 1)
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        for index in range(len(ordered) - 1, -1, -1):
+            factors[index] = factors[index + 1] * ordered[index][1]
+    return days, factors
 
 
 def _gmt_offset(value: object) -> int:
@@ -111,10 +127,13 @@ def _gmt_offset(value: object) -> int:
     return value
 
 
-def _local_date(stamp: int, offset: int) -> date:
+def _local_date(stamp: int, offset: int) -> date | None:
+    """Dia da bolsa; antes de 2000 fica de fora (`None`); no futuro é resposta inválida."""
     latest = datetime.now(tz=UTC) + timedelta(days=1)
-    if not EARLIEST.timestamp() <= stamp <= latest.timestamp():
+    if stamp > latest.timestamp():
         raise InvalidHistoryError("timestamp range")
+    if stamp < EARLIEST.timestamp():
+        return None
     return datetime.fromtimestamp(stamp + offset, tz=UTC).date()
 
 

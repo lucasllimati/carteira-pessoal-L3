@@ -195,3 +195,21 @@ def test_routes_need_login_and_the_web_header(api: TestClient, quotes: FakeQuote
     assert api.put("/watchlist/WEGE3", json={"currency": "BRL"}).status_code == 403
     assert api.delete("/watchlist/WEGE3").status_code == 403
     assert api.get("/watchlist?quotes=true").status_code == 403
+
+
+@pytest.mark.parametrize(
+    "note",
+    ["pai 12345678909", "cartão 4111 1111 1111 1111", "conta na XP 1234567", "conta 12345\u20106"],
+)
+def test_notes_with_document_or_account_numbers_are_refused(
+    api: TestClient, quotes: FakeQuotes, note: str
+) -> None:
+    sign_up(api)
+
+    assert save(api, "WEGE3", note=note) == 422
+
+
+def test_ordinary_notes_with_years_and_prices_are_fine(api: TestClient, quotes: FakeQuotes) -> None:
+    sign_up(api)
+
+    assert save(api, "WEGE3", note="comprar em 2027 se cair para 35,50") == 200

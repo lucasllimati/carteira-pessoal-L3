@@ -88,7 +88,7 @@ class HoldingDraft:
         institution = clean_text(self.institution or "", "Instituição")
         object.__setattr__(self, "institution", institution or None)
         for text in (self.name, institution):
-            if _ACCOUNT_LIKE.search(text):
+            if looks_like_account(text):
                 raise InvalidTransactionError(
                     "Não coloque número de conta, agência ou CPF no nome nem na instituição."
                 )
@@ -128,9 +128,27 @@ def clean_text(raw: str, field: str, limit: int = MAX_NAME) -> str:
     return text
 
 
+_KEYWORD_THEN_NUMBER = re.compile(
+    r"\b(?:ag(?:[eê]ncia)?|c/?c|conta|cpf|cnpj|cart[aã]o)\b(?:\W+[^\W\d]+){0,3}\W+\d{5,}",
+    re.IGNORECASE,
+)
+_SEPARATED_DIGITS = re.compile(r"(?<=\d)[\s./-]+(?=\d)")
+_LONG_NUMBER = re.compile(r"\d{8,}")
+
+
 def looks_like_account(text: str) -> bool:
-    """Agência, conta, CPF ou número no formato 12345-6: não vai para texto livre."""
-    return _ACCOUNT_LIKE.search(text) is not None
+    """Agência, conta, cartão, CPF ou número longo: não vai para texto livre.
+
+    Recusa: palavra-chave (agência, conta, cartão, CPF, CNPJ) seguida de até 3 palavras e
+    um número de 5 dígitos ou mais; o formato 12345-6 (qualquer traço); e 8 dígitos ou
+    mais seguidos, mesmo com espaços, pontos, barras ou traços no meio. Anos e preços
+    ("em 2027", "35,50") passam.
+    """
+    normalized = unicodedata.normalize("NFKC", text)
+    normalized = "".join("-" if unicodedata.category(c) == "Pd" else c for c in normalized)
+    if _ACCOUNT_LIKE.search(normalized) or _KEYWORD_THEN_NUMBER.search(normalized):
+        return True
+    return _LONG_NUMBER.search(_SEPARATED_DIGITS.sub("", normalized)) is not None
 
 
 def _view(row: HoldingRow, entries: Sequence[HoldingEntryRow]) -> HoldingView:

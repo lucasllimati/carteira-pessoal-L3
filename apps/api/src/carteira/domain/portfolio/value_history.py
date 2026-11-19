@@ -11,8 +11,13 @@ ledger (`positions_at`) e são multiplicadas pelo fechamento público do ativo.
   as quantidades da época); o adaptador do provedor desfaz o ajuste.
 - `live` (cotação de agora) vale só no último ponto.
 - Proventos: soma dos recebidos até cada data, na moeda pedida.
+- Limitação conhecida: o extrato da B3 registra desdobramento, grupamento e
+  bonificação na data do crédito, alguns dias depois da data-ex (a do provedor). Um
+  fim de mês que caia entre as duas mostra a quantidade antiga com o preço novo
+  (vale baixo num desdobramento, alto num grupamento) até o crédito.
 """
 
+from bisect import bisect_right
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -65,10 +70,14 @@ def value_series(
         return []
     pictures = positions_at(entries, days)
     received = sorted(
-        (event.pay_date, event.amount)
-        for event in income
-        if event.amount.currency == currency and include(event.ticker)
+        (
+            (event.pay_date, event.amount)
+            for event in income
+            if event.amount.currency == currency and include(event.ticker)
+        ),
+        key=lambda pair: pair[0],  # `Money` não tem ordem: só a data decide
     )
+    lookup = _PriceLookup(closes)
     series: list[ValuePoint] = []
     zero = Money.zero(currency)
     income_total, next_income = zero, 0
@@ -78,7 +87,7 @@ def value_series(
             next_income += 1
         last = index == len(days) - 1
         series.append(
-            _point(day, picture, closes, currency, include, income_total, live if last else None)
+            _point(day, picture, lookup, currency, include, income_total, live if last else None)
         )
     return series
 
@@ -86,7 +95,7 @@ def value_series(
 def _point(  # noqa: PLR0917 - um ponto da série com o que ele precisa
     day: date,
     picture: Mapping[str, Position],
-    closes: Closes,
+    lookup: "_PriceLookup",
     currency: Currency,
     include: Callable[[str], bool],
     income: Money,
@@ -98,7 +107,12 @@ def _point(  # noqa: PLR0917 - um ponto da série com o que ele precisa
         if position.total_cost.currency != currency or not include(ticker):
             continue
         invested = invested + position.total_cost
-        price = _price(ticker, day, closes, currency, live)
+        quote = (live or {}).get(ticker)
+        price = (
+            quote.amount
+            if quote is not None and quote.currency == currency
+            else lookup.price(ticker, day)
+        )
         if price is None:
             market = market + position.total_cost
             without_price += 1
@@ -108,17 +122,22 @@ def _point(  # noqa: PLR0917 - um ponto da série com o que ele precisa
     return ValuePoint(day, currency, invested, market, income, without_price)
 
 
-def _price(
-    ticker: str,
-    day: date,
-    closes: Closes,
-    currency: Currency,
-    live: Mapping[str, Money] | None,
-) -> Decimal | None:
-    quote = (live or {}).get(ticker)
-    if quote is not None and quote.currency == currency:
-        return quote.amount
-    series = closes.get(ticker, {})
-    oldest = day - timedelta(days=MAX_STALE_DAYS)
-    candidates = [d for d in series if oldest <= d <= day]
-    return series[max(candidates)] if candidates else None
+class _PriceLookup:
+    """Último fechamento até uma data (de no máximo `MAX_STALE_DAYS` antes), por
+    bisseção nas datas ordenadas uma vez por ativo."""
+
+    def __init__(self, closes: Closes) -> None:
+        self._closes = closes
+        self._days: dict[str, list[date]] = {}
+
+    def price(self, ticker: str, day: date) -> Decimal | None:
+        series = self._closes.get(ticker)
+        if not series:
+            return None
+        days = self._days.get(ticker)
+        if days is None:
+            days = self._days[ticker] = sorted(series)
+        index = bisect_right(days, day) - 1
+        if index < 0 or days[index] < day - timedelta(days=MAX_STALE_DAYS):
+            return None
+        return series[days[index]]

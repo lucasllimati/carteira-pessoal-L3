@@ -435,8 +435,9 @@ def _position_out(
         unrealized_profit=_optional_amount(item.unrealized_profit),
         unrealized_pct=_optional_pct(item.unrealized_pct),
         day_change_pct=None if quote is None else _optional_pct(quote.day_change_pct),
+        # Preço médio incompleto (custo a informar) daria um "abaixo do PM" falso.
         price_vs_average_pct=None
-        if quote is None
+        if quote is None or position.cost_pending
         else _optional_pct(price_vs_average_pct(quote.price, position.average_cost)),
         quote_as_of=None if quote is None else quote.as_of,
         weight_pct=_optional_pct(weight) or "0.00",

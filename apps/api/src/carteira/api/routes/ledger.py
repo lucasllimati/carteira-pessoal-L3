@@ -294,6 +294,8 @@ def value_history(
         points = value_history_cases.load_value_history(
             sources, user_id, currency=money, asset_class=chosen, today=today
         )
+    except value_history_cases.TooManyAssetsError as exc:
+        raise _unprocessable(str(exc)) from None
     except (DomainError, ArithmeticError):
         raise _unprocessable("Não foi possível montar a evolução com os dados salvos.") from None
     return ValueHistoryOut(

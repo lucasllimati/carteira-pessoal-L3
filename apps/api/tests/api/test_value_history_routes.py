@@ -120,7 +120,7 @@ def test_filter_by_class_and_currency(
     assert bad.status_code == 422
 
 
-def test_without_quotes_nothing_leaves_and_the_cache_is_used(
+def test_without_quotes_nothing_leaves_and_not_even_the_cache_is_read(
     api: TestClient, fakes: tuple[FakeHistory, FakeQuotes]
 ) -> None:
     history, quotes = fakes
@@ -130,11 +130,25 @@ def test_without_quotes_nothing_leaves_and_the_cache_is_used(
     series(api)  # com permissão: completa o cache
     warm = series(api, "")
 
-    assert cold[0]["market_value"] == "1000.00"  # sem preço guardado, pelo custo
-    assert cold[0]["without_price"] == 1
-    assert warm[0]["market_value"] == "1100.00"
+    # Sem o opt-in, vale o custo: o cache global não revela o que outra pessoa consultou.
+    assert (cold[0]["market_value"], cold[0]["without_price"]) == ("1000.00", 1)
+    assert (warm[0]["market_value"], warm[0]["without_price"]) == ("1000.00", 1)
     assert len(history.asked) == 1
     assert set(quotes.requested) == {"ITSA4", "MXRF11"}
+
+
+def test_series_has_a_cap_on_the_number_of_assets(
+    api: TestClient, fakes: tuple[FakeHistory, FakeQuotes], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from carteira.application import value_history  # noqa: PLC0415
+
+    monkeypatch.setattr(value_history, "MAX_SERIES_TICKERS", 1)
+    login_with_portfolio(api)
+
+    response = api.get("/portfolio/value-history?currency=BRL", headers=WEB)
+
+    assert response.status_code == 422
+    assert "até 1 ativos" in response.json()["detail"]
 
 
 def test_quotes_need_the_web_header_and_login(
@@ -178,3 +192,17 @@ def test_position_shows_the_quote_against_the_average_cost(
     rows = {p["ticker"]: p for p in data["positions"]}
     assert rows["ITSA4"]["price_vs_average_pct"] == "20.00"
     assert rows["MXRF11"]["price_vs_average_pct"] is None
+
+
+def test_pending_cost_hides_the_comparison_with_the_average(
+    api: TestClient, fakes: tuple[FakeHistory, FakeQuotes]
+) -> None:
+    login_with_portfolio(api)
+    bonus = {"event_date": "2026-03-01", "ticker": "ITSA4", "kind": "bonus", "quantity": "10"}
+    assert api.post("/corporate-events", json=bonus, headers=WEB).status_code == 201
+
+    data = api.get("/portfolio?quotes=true", headers=WEB).json()
+
+    itsa = {p["ticker"]: p for p in data["positions"]}["ITSA4"]
+    assert itsa["cost_pending"] is True
+    assert itsa["price_vs_average_pct"] is None

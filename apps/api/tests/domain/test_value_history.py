@@ -167,3 +167,19 @@ def test_live_price_is_used_only_on_the_last_point() -> None:
 
 def test_empty_ledger_has_no_points() -> None:
     assert value_series([], {}, [], currency=BRL) == []
+
+
+def test_two_income_payments_on_the_same_day_add_up() -> None:
+    entries = [trade(date(2026, 1, 5), "ITSA4", TradeSide.BUY, "10", "10")]
+    income = [
+        IncomeEvent(
+            pay_date=date(2026, 1, 15), ticker="ITSA4", kind=IncomeKind.DIVIDEND, amount=brl("5")
+        ),
+        IncomeEvent(
+            pay_date=date(2026, 1, 15), ticker="ITSA4", kind=IncomeKind.JCP, amount=brl("3")
+        ),
+    ]
+
+    (point,) = value_series(entries, closes(ITSA4={JAN: "10"}), [JAN], currency=BRL, income=income)
+
+    assert point.income == brl("8")

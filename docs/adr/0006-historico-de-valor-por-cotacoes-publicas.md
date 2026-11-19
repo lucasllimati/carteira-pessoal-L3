@@ -19,9 +19,12 @@ Restrições:
 ## Decisão
 
 - **Guardar só fechamentos públicos:** ticker, moeda, dia e preço, em `price_history`, uma tabela **global**, sem `user_id` e sem nada de quem tem o ativo. Ao lado, `price_coverage` registra o intervalo já pedido de cada ativo, para um buraco não ser pedido de novo.
+- **Pedir a série de cada ativo inteira desde 2000, igual para todos,** e depois só o fim que falta. O começo não depende da primeira compra de quem pede, então o cache não guarda quando alguém comprou. Também não existe pedido do começo depois: num pedido assim, desdobramentos posteriores deixariam o ajuste do provedor pela metade.
+- **Sem o opt-in de cotações, a série não lê o cache** (vale o custo): assim, ninguém descobre pela API que ativos outra pessoa da instalação já consultou.
 - **Recalcular o valor de cada pessoa a cada pedido,** a partir do ledger já salvo (`positions_at` e `value_series`), no fim de cada mês e hoje. **Nenhuma foto do valor da pessoa é gravada.**
 - **Buscar no provedor só o que falta,** só com o opt-in de cotações (`?quotes=true` + header anti-CSRF) e só até ontem. O pedido leva só os códigos. Pedido que falhou não marca a cobertura.
-- **Desfazer no adaptador o ajuste de desdobramento do provedor,** porque o ledger guarda as quantidades da época.
+- **Desfazer no adaptador o ajuste de desdobramento do provedor,** porque o ledger guarda as quantidades da época. O pedido sempre traz os eventos até hoje.
+- **Limites:** até 300 meses e 300 ativos por série; só os dias perto de cada ponto são lidos; a busca do preço de cada ponto é por bisseção.
 
 ## Alternativas consideradas
 
@@ -38,9 +41,12 @@ Restrições:
   - o histórico nasce completo, desde a primeira compra, e se corrige sozinho quando um lançamento antigo é incluído ou corrigido;
   - o cache serve a todas as pessoas da instalação.
 - **Negativas / custos:**
-  - cada visita recalcula a série percorrendo o ledger, o que é barato até 50 mil lançamentos;
-  - no primeiro acesso com muitos ativos, o prazo total do provedor pode cortar a busca, e o resto vem nas visitas seguintes;
-  - a lista de códigos do cache mostra que alguém da instalação consultou aquele ativo (residual, no threat model);
+  - cada visita recalcula a série percorrendo o ledger, dentro dos limites de 300 meses e 300 ativos;
+  - no primeiro acesso com muitos ativos, o prazo total do provedor pode cortar a busca, e o resto vem nas visitas seguintes (ativo que falhou espera 15 minutos);
+  - a primeira busca de cada ativo baixa a série desde 2000 (até alguns MB por ativo);
+  - o extrato da B3 registra desdobramento, grupamento e bonificação na data do crédito, alguns dias depois da data-ex. Um fim de mês nesse intervalo mostra a quantidade antiga com o preço novo;
+  - a lista de códigos do cache, visível a quem tem acesso ao banco, mostra que alguém da instalação consultou aquele ativo e até quando; ela fica depois da exclusão da conta, por ser dado público (residual, no threat model);
+  - fechamento errado guardado não se corrige sozinho: o runbook `price-cache.md` apaga e rebusca o ativo;
   - o provedor não é oficial e pode mudar o formato;
   - ativos de renda fixa e outros, acompanhados pelo valor, ficam fora desta série.
 - **Revisar quando:**

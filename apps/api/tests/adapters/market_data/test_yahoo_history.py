@@ -127,3 +127,58 @@ def test_unexpected_shapes_are_failures_not_errors() -> None:
     assert closes_of(b'{"chart":{"result":[{"meta":[]}]}}') is None
     assert closes_of(b'{"chart":{"result":["x"]}}') is None
     assert closes_of(b'{"chart":{"result":[{"meta":{"currency":"BRL","gmtoffset":true}}]}}') is None
+
+
+def test_older_range_still_sees_splits_until_today() -> None:
+    """O Yahoo ajusta o passado por todos os desdobramentos até hoje: o pedido de um
+    trecho antigo precisa trazer os eventos até hoje para desfazer o ajuste."""
+    yahoo, seen = provider(lambda request: httpx.Response(200, content=history([], [])))
+
+    yahoo.daily_closes({"ITSA4": (BRL, date(2021, 1, 1), date(2021, 12, 31))})
+
+    assert int(seen[0].url.params["period2"]) >= int(datetime.now(tz=UTC).timestamp())
+
+
+def test_split_after_the_requested_range_is_undone_too() -> None:
+    body = history(
+        [date(2026, 1, 5), date(2026, 3, 10)],
+        [10, 21],
+        splits=[(date(2026, 3, 2), 2, 1)],
+    )
+
+    assert closes_of(body) == {date(2026, 1, 5): Decimal(20)}
+
+
+def test_empty_ok_answer_is_a_failure_not_an_empty_history() -> None:
+    assert closes_of(b"", status=200) is None
+
+
+def test_bars_before_2000_are_skipped_not_a_failure() -> None:
+    old = date(1999, 12, 1)
+    body = history([old, date(2026, 1, 5)], [5, 10], splits=[(old, 2, 1)])
+
+    assert closes_of(body) == {date(2026, 1, 5): Decimal(10)}
+
+
+def test_a_failed_asset_is_not_asked_again_for_a_while() -> None:
+    yahoo, seen = provider(lambda request: httpx.Response(500))
+
+    first = yahoo.daily_closes({"ITSA4": (BRL, START, END)})
+    second = yahoo.daily_closes({"ITSA4": (BRL, START, END)})
+
+    assert first == second == {"ITSA4": None}
+    assert len(seen) == 1
+
+
+def test_several_splits_multiply_for_older_closes() -> None:
+    body = history(
+        [date(2026, 1, 5), date(2026, 1, 12), date(2026, 1, 20)],
+        [5, 10, 20],
+        splits=[(date(2026, 1, 10), 2, 1), (date(2026, 1, 15), 2, 1)],
+    )
+
+    assert closes_of(body) == {
+        date(2026, 1, 5): Decimal(20),
+        date(2026, 1, 12): Decimal(20),
+        date(2026, 1, 20): Decimal(20),
+    }
