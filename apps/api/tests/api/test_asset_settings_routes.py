@@ -319,6 +319,72 @@ def test_undoing_the_import_drops_the_settings_of_assets_that_left(
     assert api.get("/account/export", headers=WEB).json()["asset_settings"] == []
 
 
+def activity(api: TestClient) -> list[tuple[str, str]]:
+    return [(a["action"], a["detail"]) for a in api.get("/account/activity", headers=WEB).json()]
+
+
+def ceilings(api: TestClient) -> dict[str, str | None]:
+    rows = api.get("/account/export", headers=WEB).json()["asset_settings"]
+    return {row["ticker"]: row["ceiling_price"] for row in rows}
+
+
+MANUAL = {
+    "trade_date": "2026-02-10",
+    "ticker": "VALE3",
+    "side": "buy",
+    "quantity": "10",
+    "unit_price": "60.00",
+    "fees": "0",
+}
+
+
+def test_deleting_the_only_trade_of_an_asset_drops_its_settings_and_audits_it(
+    api: TestClient, quotes: FakeQuotes
+) -> None:
+    login_with_portfolio(api)
+    trade_id = api.post("/trades", json=MANUAL, headers=WEB).json()["id"]
+    api.put("/assets/VALE3/ceiling", json={"price": "70"}, headers=WEB)
+    api.put("/assets/ITSA4/ceiling", json={"price": "15"}, headers=WEB)
+
+    assert api.delete(f"/trades/{trade_id}", headers=WEB).status_code == 204
+
+    assert ceilings(api) == {"ITSA4": "15"}
+    assert ("asset.settings_dropped", "Preço teto e metas removidos: VALE3") in activity(api)
+
+
+def test_changing_the_ticker_of_a_trade_drops_the_old_asset_settings(
+    api: TestClient, quotes: FakeQuotes
+) -> None:
+    login_with_portfolio(api)
+    trade_id = api.post("/trades", json=MANUAL, headers=WEB).json()["id"]
+    api.put("/assets/VALE3/ceiling", json={"price": "70"}, headers=WEB)
+
+    fixed = api.put(f"/trades/{trade_id}", json={**MANUAL, "ticker": "VALE5"}, headers=WEB)
+
+    assert fixed.status_code == 200, fixed.text
+    assert "VALE3" not in ceilings(api)
+
+
+def test_deleting_the_only_event_of_an_asset_drops_its_settings(
+    api: TestClient, quotes: FakeQuotes
+) -> None:
+    login_with_portfolio(api)
+    event = {
+        "event_date": "2026-02-10",
+        "ticker": "XPTO3",
+        "kind": "subscription",
+        "quantity": "10",
+        "unit_cost": "5",
+    }
+    event_id = api.post("/corporate-events", json=event, headers=WEB).json()["id"]
+    api.put("/assets/XPTO3/ceiling", json={"price": "6"}, headers=WEB)
+    assert "XPTO3" in ceilings(api)
+
+    assert api.delete(f"/corporate-events/{event_id}", headers=WEB).status_code == 204
+
+    assert "XPTO3" not in ceilings(api)
+
+
 def test_same_asset_in_two_accounts_keeps_each_ones_settings(
     api: TestClient, quotes: FakeQuotes
 ) -> None:

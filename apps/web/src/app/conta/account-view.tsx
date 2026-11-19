@@ -258,6 +258,7 @@ const ACTION_LABEL: Record<string, string> = {
   "targets.tickers_updated": "Metas por ativo atualizadas",
   "asset.ceiling_set": "Preço teto definido",
   "asset.ceiling_cleared": "Preço teto removido",
+  "asset.settings_dropped": "Ativo saiu da carteira",
   "sessions.revoked": "Outros dispositivos desconectados",
   "holding.created": "Investimento cadastrado",
   "holding.updated": "Investimento editado",

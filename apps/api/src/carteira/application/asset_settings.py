@@ -97,6 +97,23 @@ def ticker_targets(
     return result
 
 
+_AUDIT_DETAIL_MAX = 200
+
+
+def forget_orphans(
+    ledger_repo: LedgerRepository, audit: AuditRepository, user_id: uuid.UUID
+) -> None:
+    """Fim de desfazer importação ou excluir/editar lançamento ou evento: teto e metas de
+    ativos que saíram do histórico saem também, registrados na auditoria (sem valores)."""
+    dropped = ledger_repo.drop_orphan_asset_settings(user_id)
+    if not dropped:
+        return
+    detail = "Preço teto e metas removidos: " + ", ".join(dropped)
+    if len(detail) > _AUDIT_DETAIL_MAX:
+        detail = detail[: _AUDIT_DETAIL_MAX - 1] + "…"
+    audit.record(user_id, "asset.settings_dropped", detail)
+
+
 def set_ceiling(  # noqa: PLR0917 - repositórios + dados da mudança
     ledger_repo: LedgerRepository,
     settings_repo: AssetSettingsRepository,

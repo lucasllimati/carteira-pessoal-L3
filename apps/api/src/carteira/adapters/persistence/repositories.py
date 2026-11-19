@@ -321,13 +321,15 @@ class LedgerRepository:
                 result[ticker] = Currency(currency)
         return result
 
-    def drop_orphan_asset_settings(self, user_id: uuid.UUID) -> None:
-        """Apaga preço teto e metas de ativos que saíram do histórico (sem negócio nem evento).
+    def drop_orphan_asset_settings(self, user_id: uuid.UUID) -> list[str]:
+        """Apaga preço teto e metas de ativos que saíram do histórico (sem negócio nem evento)
+        e devolve os tickers apagados, em ordem.
 
         Chamado no fim de desfazer importação e de excluir/editar lançamento ou evento.
         """
-        self._session.execute(
-            delete(AssetSettingsRow).where(
+        dropped = self._session.scalars(
+            delete(AssetSettingsRow)
+            .where(
                 AssetSettingsRow.user_id == user_id,
                 ~exists().where(
                     TradeRow.user_id == user_id, TradeRow.ticker == AssetSettingsRow.ticker
@@ -337,7 +339,9 @@ class LedgerRepository:
                     CorporateEventRow.ticker == AssetSettingsRow.ticker,
                 ),
             )
+            .returning(AssetSettingsRow.ticker)
         )
+        return sorted(dropped)
 
     def count_trades(self, user_id: uuid.UUID) -> int:
         return (

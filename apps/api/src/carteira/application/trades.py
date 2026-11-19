@@ -13,6 +13,7 @@ from datetime import datetime
 
 from carteira.adapters.persistence.models import TradeRow
 from carteira.adapters.persistence.repositories import AuditRepository, LedgerRepository
+from carteira.application.asset_settings import forget_orphans
 from carteira.application.dedupe import first_free_key, trade_fields
 from carteira.application.limits import (
     MAX_TRADES_PER_USER,
@@ -126,7 +127,7 @@ def update_trade(
     repo.delete_trade(user_id, trade_id)
     new_id = _insert(repo, user_id, trade)
     build_portfolio(repo.list_ledger(user_id))
-    repo.drop_orphan_asset_settings(user_id)  # o código do ativo pode ter mudado
+    forget_orphans(repo, audit, user_id)  # o código do ativo pode ter mudado
     audit.record(user_id, "trade.updated", _summary(trade))
     return new_id
 
@@ -144,5 +145,5 @@ def delete_trade(
         raise TradeInUseError(
             "Não dá para excluir: vendas posteriores dependem deste lançamento."
         ) from None
-    repo.drop_orphan_asset_settings(user_id)
+    forget_orphans(repo, audit, user_id)
     audit.record(user_id, "trade.deleted", summary)

@@ -1,10 +1,17 @@
 import uuid
+from datetime import date
 from decimal import Decimal
 
 import pytest
 from sqlalchemy.orm import Session, sessionmaker
 
-from carteira.adapters.persistence.repositories import AssetSettingsRepository, UserRepository
+from carteira.adapters.persistence.repositories import (
+    AssetSettingsRepository,
+    LedgerRepository,
+    UserRepository,
+)
+from carteira.domain.ledger import Trade, TradeSide
+from carteira.domain.money import Currency, Money
 
 pytestmark = pytest.mark.integration
 
@@ -105,3 +112,37 @@ def test_settings_are_isolated_by_user(session_factory: sessionmaker[Session]) -
         assert _rows(session, owner) == {
             "ITSA4": (Decimal("12.00000000"), "acoes", Decimal("100.00"))
         }
+
+
+def _buy(ledger: LedgerRepository, user_id: uuid.UUID, ticker: str) -> None:
+    trade = Trade(
+        trade_date=date(2026, 1, 10),
+        ticker=ticker,
+        side=TradeSide.BUY,
+        quantity=Decimal(10),
+        unit_price=Money(Decimal(10), Currency.BRL),
+        fees=Money(Decimal(0), Currency.BRL),
+    )
+    ledger.add_trade(user_id, trade, f"{user_id}-{ticker}")
+
+
+def test_orphan_cleanup_drops_only_assets_without_history_of_that_user(
+    session_factory: sessionmaker[Session],
+) -> None:
+    """Ana tem só ITSA4; Bia tem VALE3. Os dois têm teto nos dois ativos."""
+    with session_factory.begin() as session:
+        ana = _user(session, "ana-orfao@exemplo.com")
+        bia = _user(session, "bia-orfao@exemplo.com")
+        ledger = LedgerRepository(session)
+        _buy(ledger, ana, "ITSA4")
+        _buy(ledger, bia, "VALE3")
+        repo = AssetSettingsRepository(session)
+        for user_id in (ana, bia):
+            repo.set_ceiling(user_id, "ITSA4", "BRL", Decimal(12))
+            repo.set_ceiling(user_id, "VALE3", "BRL", Decimal(60))
+
+        dropped = ledger.drop_orphan_asset_settings(ana)
+
+        assert dropped == ["VALE3"]
+        assert set(_rows(session, ana)) == {"ITSA4"}
+        assert set(_rows(session, bia)) == {"ITSA4", "VALE3"}
