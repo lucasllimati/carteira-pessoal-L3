@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.5.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.4.0...v1.5.0) (2026-11-19)
+
+
+### Features
+
+* **api:** CDI from the Central Bank to compare fixed income and the reserve ([0713c74](https://github.com/lucasllimati/carteira-pessoal-L3/commit/0713c749196823a9ea58bd66bf65a5a2c0031e19))
+* **domain:** valuation periods and comparison with the CDI of the same days ([4a103ef](https://github.com/lucasllimati/carteira-pessoal-L3/commit/4a103efa4730c250e9999f6d4bb27131ec388594))
+* fixed income and others, emergency reserve and the full B3 statement import ([dccbf39](https://github.com/lucasllimati/carteira-pessoal-L3/commit/dccbf3951dd5eaa8b1ba6d8a0e68698bb7f85b6d))
+* reserve and fixed income compared with the CDI, and stale balance reminder ([1fedf4c](https://github.com/lucasllimati/carteira-pessoal-L3/commit/1fedf4c78e00d02e8f06fd32c4bc812348d48a9d))
+* **web:** reserve and fixed income compared with the CDI, and stale balance reminder ([b3540d8](https://github.com/lucasllimati/carteira-pessoal-L3/commit/b3540d8c525c1af5b2be472efd37bde3df002dd2))
+
+
+### Bug Fixes
+
+* **domain:** opening balance, unknown capital and a budget for the tolerant import ([d4a304a](https://github.com/lucasllimati/carteira-pessoal-L3/commit/d4a304aa0d16278cba80211f46fc0a48aba4b7b9))
+* **import:** statement direction, source matching by sum and trading date, safer inputs ([fc30168](https://github.com/lucasllimati/carteira-pessoal-L3/commit/fc3016899004833f2991bb585de7926add90f124))
+* **web:** rejected lines, pending cost on sales, hidden values and undo guidance ([7aafab2](https://github.com/lucasllimati/carteira-pessoal-L3/commit/7aafab21ccbb2d4948085a85e7fc3ed61cc23ace))
+
 ## [1.4.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.3.0...v1.4.0) (2026-11-17)
 
 
