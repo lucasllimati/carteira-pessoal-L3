@@ -7,6 +7,8 @@ as migrações do Alembic são aplicadas nele, e as tabelas são esvaziadas apó
 import base64
 import os
 from collections.abc import Iterator
+from datetime import date, timedelta
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -63,7 +65,7 @@ def engine(database_url: str) -> Iterator[Engine]:
     engine = make_engine(database_url)
     yield engine
     with engine.begin() as connection:
-        connection.execute(text("TRUNCATE users, sessions, imports, trades CASCADE"))
+        connection.execute(text("TRUNCATE users, sessions, imports, trades, index_rates CASCADE"))
     engine.dispose()
 
 
@@ -86,10 +88,29 @@ def make_settings(env: AppEnv = AppEnv.LOCAL) -> Settings:
 @pytest.fixture
 def api(session_factory: sessionmaker[Session]) -> Iterator[TestClient]:
     """Cliente HTTP da API ligado ao banco de teste."""
-    from carteira.api.deps import get_session_factory  # noqa: PLC0415
+    from carteira.api.deps import get_rate_provider, get_session_factory  # noqa: PLC0415
     from carteira.api.main import create_app  # noqa: PLC0415
 
     app = create_app(make_settings())
     app.dependency_overrides[get_session_factory] = lambda: session_factory
+    # Sem rede nos testes: CDI falso, 0,04% em todo dia de semana.
+    app.dependency_overrides[get_rate_provider] = fake_cdi
     with TestClient(app) as client:
         yield client
+
+
+def fake_cdi() -> "FakeCdi":
+    """Dependência sem parâmetros (o FastAPI leria os do construtor como query)."""
+    return FakeCdi()
+
+
+class FakeCdi:
+    def __init__(self, rate: str = "0.04") -> None:
+        self.rate = Decimal(rate)
+        self.asked: list[tuple[date, date]] = []
+
+    def daily_cdi(self, start: date, end: date) -> dict[date, Decimal]:
+        self.asked.append((start, end))
+        days = (end - start).days + 1
+        every = (start + timedelta(days=i) for i in range(days))
+        return {day: self.rate for day in every if day.weekday() < 5}

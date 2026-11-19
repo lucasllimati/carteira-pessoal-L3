@@ -15,11 +15,23 @@ from pydantic import BaseModel, Field
 from carteira.adapters.persistence.repositories import (
     AuditRepository,
     HoldingRepository,
+    IndexRateRepository,
     LedgerRepository,
 )
-from carteira.api.deps import CurrentUserId, Today, audit, holdings, ledger, require_web_client
+from carteira.api.deps import (
+    CurrentUserId,
+    Today,
+    audit,
+    get_rate_provider,
+    holdings,
+    index_rates,
+    ledger,
+    require_web_client,
+)
 from carteira.api.formatting import money_out, pct_out
+from carteira.application import benchmark
 from carteira.application import holdings as cases
+from carteira.domain.benchmark import Comparison, RateProvider
 from carteira.domain.calendar import YearMonth
 from carteira.domain.errors import DomainError
 from carteira.domain.holdings import HoldingEntry, HoldingEntryKind, MonthYield
@@ -30,6 +42,8 @@ router = APIRouter(prefix="/holdings", tags=["renda fixa e outros"])
 Holdings = Annotated[HoldingRepository, Depends(holdings)]
 Ledger = Annotated[LedgerRepository, Depends(ledger)]
 Audit = Annotated[AuditRepository, Depends(audit)]
+IndexRates = Annotated[IndexRateRepository, Depends(index_rates)]
+Rates = Annotated[RateProvider | None, Depends(get_rate_provider)]
 _NOT_FOUND = "Investimento não encontrado."
 _SERIES_MONTHS = 24
 
@@ -115,10 +129,27 @@ class MonthYieldOut(BaseModel):
     known: bool
 
 
+class ComparisonOut(BaseModel):
+    """Rendimento contra o CDI nos mesmos dias (de um saldo informado a outro)."""
+
+    start: date
+    end: date
+    yield_pct: str
+    cdi_pct: str
+    pct_of_cdi: str | None
+
+
+class HoldingVsCdiOut(BaseModel):
+    last: ComparisonOut | None  # o período mais recente entre saldos
+    twelve_months: ComparisonOut | None  # períodos que terminam nos últimos 365 dias
+
+
 class HoldingDetailOut(BaseModel):
     holding: HoldingOut
     entries: list[EntryOut]
     monthly: list[MonthYieldOut]
+    # Só em reais e com saldos informados; nulo se o CDI não estiver disponível.
+    vs_cdi: HoldingVsCdiOut | None = None
 
 
 class CreatedOut(BaseModel):
@@ -145,6 +176,32 @@ def holding_out(view: cases.HoldingView) -> HoldingOut:
         entries=len(view.entries),
         incomplete=summary.incomplete,
     )
+
+
+def comparison_out(item: Comparison | None) -> ComparisonOut | None:
+    if item is None:
+        return None
+    return ComparisonOut(
+        start=item.start,
+        end=item.end,
+        yield_pct=pct_out(item.yield_pct) or "0.00",
+        cdi_pct=pct_out(item.benchmark_pct) or "0.00",
+        pct_of_cdi=pct_out(item.pct_of_benchmark),
+    )
+
+
+def vs_cdi_out(item: benchmark.HoldingVsCdi | None) -> HoldingVsCdiOut | None:
+    if item is None or (item.last is None and item.twelve_months is None):
+        return None
+    return HoldingVsCdiOut(
+        last=comparison_out(item.last), twelve_months=comparison_out(item.twelve_months)
+    )
+
+
+def rates_for(
+    repo: IndexRateRepository, provider: RateProvider | None, today: date
+) -> benchmark.RatesFor:
+    return lambda start, end: benchmark.cdi_rates(repo, provider, start, end, today)
 
 
 def month_yield_out(item: MonthYield) -> MonthYieldOut:
@@ -194,8 +251,13 @@ def create_holding(
 
 
 @router.get("/{holding_id}")
-def get_holding(
-    holding_id: str, user_id: CurrentUserId, repo: Holdings, today: Today
+def get_holding(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
+    holding_id: str,
+    user_id: CurrentUserId,
+    repo: Holdings,
+    today: Today,
+    rate_repo: IndexRates,
+    provider: Rates,
 ) -> HoldingDetailOut:
     try:
         view = cases.get_holding(repo, user_id, _parse_id(holding_id))
@@ -219,6 +281,9 @@ def get_holding(
             )
         ],
         monthly=[month_yield_out(item) for item in monthly],
+        vs_cdi=vs_cdi_out(
+            benchmark.holding_vs_cdi(view, rates_for(rate_repo, provider, today), today)
+        ),
     )
 
 

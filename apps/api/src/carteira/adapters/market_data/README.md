@@ -5,6 +5,7 @@ Implementações da porta `QuoteProvider` (`domain/market.py`). Escolha e motivo
 | Arquivo | Para que serve |
 |---|---|
 | `yahoo.py` | `YahooQuoteProvider`: cotação pelo endpoint público de gráficos do Yahoo Finance, sem chave. Posição em BRL → símbolo `TICKER.SA`; em USD → `TICKER`. Devolve preço, variação do dia (%) e horário da cotação. |
+| `bcb.py` | `BcbCdiProvider`: CDI diário (série 12 do SGS do Banco Central, % ao dia) para a comparação da renda fixa e da reserva (ADR 0005). Só o código da série e o intervalo de datas saem; blocos de até 5 anos; resposta até 512 KB, validada (data dd/mm/aaaa dentro do intervalo pedido, taxa entre 0 e 1% ao dia, sem NaN); qualquer falha vira "sem dado"; o mesmo intervalo não é pedido de novo antes de 6 horas. |
 
 ## Comportamento
 

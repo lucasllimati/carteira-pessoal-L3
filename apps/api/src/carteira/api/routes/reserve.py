@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from carteira.adapters.persistence.repositories import (
     AuditRepository,
     HoldingRepository,
+    IndexRateRepository,
     LedgerRepository,
     ReserveRepository,
 )
@@ -19,14 +20,25 @@ from carteira.api.deps import (
     CurrentUserId,
     Today,
     audit,
+    get_rate_provider,
     holdings,
+    index_rates,
     ledger,
     require_web_client,
     reserve,
 )
 from carteira.api.formatting import money_out, pct_out
-from carteira.api.routes.holdings import MonthYieldOut, month_yield_out
+from carteira.api.routes.holdings import (
+    HoldingVsCdiOut,
+    MonthYieldOut,
+    month_yield_out,
+    rates_for,
+    vs_cdi_out,
+)
+from carteira.application import benchmark
 from carteira.application import reserve as cases
+from carteira.application.holdings import list_holdings
+from carteira.domain.benchmark import RateProvider
 from carteira.domain.errors import DomainError
 from carteira.domain.holdings import MAX_RESERVE_MONTHS, ReserveGoal
 from carteira.domain.money import Currency, Money
@@ -36,6 +48,8 @@ Holdings = Annotated[HoldingRepository, Depends(holdings)]
 Reserve = Annotated[ReserveRepository, Depends(reserve)]
 Ledger = Annotated[LedgerRepository, Depends(ledger)]
 Audit = Annotated[AuditRepository, Depends(audit)]
+IndexRates = Annotated[IndexRateRepository, Depends(index_rates)]
+Rates = Annotated[RateProvider | None, Depends(get_rate_provider)]
 CurrencyCode = Literal["BRL", "USD"]
 
 
@@ -61,6 +75,19 @@ class ReserveOut(BaseModel):
     goal: GoalOut | None
     months_covered: str | None
     holdings: int
+    cdi: "ReserveCdiOut | None" = None
+
+
+class HoldingCdiOut(BaseModel):
+    holding_id: str
+    vs_cdi: HoldingVsCdiOut
+
+
+class ReserveCdiOut(BaseModel):
+    """12 meses contra o CDI: média dos investimentos ponderada pelo valor atual."""
+
+    pct_of_cdi: str | None
+    holdings: list[HoldingCdiOut]
 
 
 def reserve_out(view: cases.ReserveView) -> ReserveOut:
@@ -86,13 +113,37 @@ def reserve_out(view: cases.ReserveView) -> ReserveOut:
 
 
 @router.get("")
-def overview(
-    user_id: CurrentUserId, holding_repo: Holdings, reserve_repo: Reserve, today: Today
+def overview(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
+    user_id: CurrentUserId,
+    holding_repo: Holdings,
+    reserve_repo: Reserve,
+    today: Today,
+    rate_repo: IndexRates,
+    provider: Rates,
 ) -> list[ReserveOut]:
-    return [
-        reserve_out(view)
-        for view in cases.reserve_overview(holding_repo, reserve_repo, user_id, today)
+    views = cases.reserve_overview(holding_repo, reserve_repo, user_id, today)
+    if not any(view.currency is Currency.BRL and view.holdings for view in views):
+        return [reserve_out(view) for view in views]
+    reserve_holdings = [
+        h
+        for h in list_holdings(holding_repo, user_id)
+        if h.is_emergency_reserve and h.currency is Currency.BRL and not h.summary.closed
     ]
+    cdi = benchmark.reserve_vs_cdi(reserve_holdings, rates_for(rate_repo, provider, today), today)
+    out = []
+    for view in views:
+        item = reserve_out(view)
+        if view.currency is Currency.BRL and cdi is not None:
+            item.cdi = ReserveCdiOut(
+                pct_of_cdi=pct_out(cdi.pct_of_cdi),
+                holdings=[
+                    HoldingCdiOut(holding_id=str(h.holding_id), vs_cdi=detail)
+                    for h in cdi.holdings
+                    if (detail := vs_cdi_out(h)) is not None
+                ],
+            )
+        out.append(item)
+    return out
 
 
 @router.put(

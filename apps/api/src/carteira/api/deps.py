@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from fastapi import Cookie, Depends, Header, HTTPException, Request, status
 from sqlalchemy.orm import Session, sessionmaker
 
+from carteira.adapters.market_data.bcb import BcbCdiProvider
 from carteira.adapters.persistence.db import (
     database_url,
     make_engine,
@@ -23,6 +24,7 @@ from carteira.adapters.persistence.repositories import (
     CorporateEventRepository,
     HoldingRepository,
     IncomeRepository,
+    IndexRateRepository,
     LedgerRepository,
     ReserveRepository,
     SessionRepository,
@@ -31,6 +33,7 @@ from carteira.adapters.persistence.repositories import (
 from carteira.application.auth import user_for_token
 from carteira.application.imports import Repositories
 from carteira.core.config import Settings, get_settings
+from carteira.domain.benchmark import RateProvider
 
 SESSION_COOKIE = "carteira_session"
 WEB_CLIENT_HEADER_VALUE = "web"
@@ -132,6 +135,22 @@ def holdings(db: DbSession) -> HoldingRepository:
 
 def reserve(db: DbSession) -> ReserveRepository:
     return ReserveRepository(db)
+
+
+def index_rates(db: DbSession) -> IndexRateRepository:
+    return IndexRateRepository(db)
+
+
+@lru_cache(maxsize=1)
+def _bcb_cdi() -> BcbCdiProvider:
+    """Um por processo, para aproveitar o intervalo entre novas buscas."""
+    return BcbCdiProvider()
+
+
+def get_rate_provider(request: Request) -> RateProvider | None:
+    """CDI do Banco Central; `None` com BENCHMARKS_ENABLED=false (nada sai do servidor)."""
+    settings: Settings = request.app.state.settings
+    return _bcb_cdi() if settings.benchmarks_enabled else None
 
 
 def import_repositories(db: DbSession) -> Repositories:

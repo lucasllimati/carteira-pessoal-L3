@@ -15,6 +15,7 @@
   - `APP_SESSION_SECRET` tiver menos de 32 caracteres;
   - `POSTGRES_PASSWORD` estiver vazio.
 - Em `local`/`test` os segredos podem ficar vazios para facilitar o desenvolvimento.
+- `benchmarks_enabled` (`BENCHMARKS_ENABLED`, padrão `true`): busca o CDI público do Banco Central para comparar o rendimento (só código da série e datas; ADR 0005). Com `false`, nenhuma requisição sai e a comparação usa só o que já está guardado.
 - `allow_registration` (`ALLOW_REGISTRATION`, padrão `false`): sem ela, só a primeira conta pode ser criada no local; fora do local o cadastro é sempre fechado.
 
 ## logging.py em detalhe
