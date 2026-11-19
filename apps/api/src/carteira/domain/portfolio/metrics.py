@@ -29,6 +29,14 @@ def total_return(market_value: Money, cost: Money, income: Money) -> tuple[Money
         return result, result.amount / cost.amount * _HUNDRED
 
 
+def price_vs_average_pct(price: Money, average_cost: Money) -> Decimal | None:
+    """Quanto a cotação está acima (+) ou abaixo (-) do preço médio, em % do PM."""
+    if price.currency != average_cost.currency or average_cost.amount <= 0:
+        return None
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        return (price.amount - average_cost.amount) / average_cost.amount * _HUNDRED
+
+
 def ceiling_gap_pct(ceiling: Money, price: Money) -> Decimal | None:
     """Quanto o preço está abaixo (+) ou acima (-) do preço teto, em % do teto."""
     if ceiling.currency != price.currency or ceiling.amount <= 0:

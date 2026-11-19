@@ -1,0 +1,124 @@
+"""Valor da carteira no tempo, recalculado do ledger com fechamentos públicos.
+
+Nada do valor da pessoa é guardado: a cada pedido, as posições de cada data saem do
+ledger (`positions_at`) e são multiplicadas pelo fechamento público do ativo.
+
+- Pontos: fim de cada mês desde o primeiro lançamento e, por último, hoje.
+- Preço de uma data: o último fechamento até ela, de no máximo `MAX_STALE_DAYS`
+  dias antes (feriados e fins de semana). Sem preço, a posição entra pelo custo e
+  conta em `without_price`, para a série não cair a zero por falta de dado.
+- Os fechamentos precisam estar **sem o ajuste de desdobramento** (o ledger guarda
+  as quantidades da época); o adaptador do provedor desfaz o ajuste.
+- `live` (cotação de agora) vale só no último ponto.
+- Proventos: soma dos recebidos até cada data, na moeda pedida.
+"""
+
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from datetime import date, timedelta
+from decimal import Decimal, localcontext
+
+from carteira.domain.calendar import YearMonth
+from carteira.domain.income import IncomeEvent
+from carteira.domain.ledger import LedgerEntry
+from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency, Money
+from carteira.domain.portfolio.position import Position, positions_at
+
+MAX_STALE_DAYS = 10
+
+type Closes = Mapping[str, Mapping[date, Decimal]]
+
+
+@dataclass(frozen=True, slots=True)
+class ValuePoint:
+    point_date: date
+    currency: Currency
+    invested: Money
+    market_value: Money
+    income: Money
+    without_price: int
+
+
+def month_end_points(first: date, today: date) -> list[date]:
+    """Fins de mês do mês de `first` até o mês anterior ao de hoje; depois, hoje."""
+    points: list[date] = []
+    month, current = YearMonth.from_date(first), YearMonth.from_date(today)
+    while month < current:
+        points.append(month.last_day())
+        month = month.shift(1)
+    points.append(today)
+    return points
+
+
+def value_series(
+    entries: Iterable[LedgerEntry],
+    closes: Closes,
+    points: Sequence[date],
+    *,
+    currency: Currency,
+    include: Callable[[str], bool] = lambda _ticker: True,
+    income: Iterable[IncomeEvent] = (),
+    live: Mapping[str, Money] | None = None,
+) -> list[ValuePoint]:
+    days = sorted(points)
+    if not days:
+        return []
+    pictures = positions_at(entries, days)
+    received = sorted(
+        (event.pay_date, event.amount)
+        for event in income
+        if event.amount.currency == currency and include(event.ticker)
+    )
+    series: list[ValuePoint] = []
+    zero = Money.zero(currency)
+    income_total, next_income = zero, 0
+    for index, (day, picture) in enumerate(zip(days, pictures, strict=True)):
+        while next_income < len(received) and received[next_income][0] <= day:
+            income_total = income_total + received[next_income][1]
+            next_income += 1
+        last = index == len(days) - 1
+        series.append(
+            _point(day, picture, closes, currency, include, income_total, live if last else None)
+        )
+    return series
+
+
+def _point(  # noqa: PLR0917 - um ponto da série com o que ele precisa
+    day: date,
+    picture: Mapping[str, Position],
+    closes: Closes,
+    currency: Currency,
+    include: Callable[[str], bool],
+    income: Money,
+    live: Mapping[str, Money] | None,
+) -> ValuePoint:
+    invested = market = Money.zero(currency)
+    without_price = 0
+    for ticker, position in picture.items():
+        if position.total_cost.currency != currency or not include(ticker):
+            continue
+        invested = invested + position.total_cost
+        price = _price(ticker, day, closes, currency, live)
+        if price is None:
+            market = market + position.total_cost
+            without_price += 1
+            continue
+        with localcontext(DOMAIN_DECIMAL_CONTEXT):
+            market = market + Money(position.quantity * price, currency)
+    return ValuePoint(day, currency, invested, market, income, without_price)
+
+
+def _price(
+    ticker: str,
+    day: date,
+    closes: Closes,
+    currency: Currency,
+    live: Mapping[str, Money] | None,
+) -> Decimal | None:
+    quote = (live or {}).get(ticker)
+    if quote is not None and quote.currency == currency:
+        return quote.amount
+    series = closes.get(ticker, {})
+    oldest = day - timedelta(days=MAX_STALE_DAYS)
+    candidates = [d for d in series if oldest <= d <= day]
+    return series[max(candidates)] if candidates else None
