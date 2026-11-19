@@ -5,7 +5,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from carteira.adapters.persistence.models import (
     AllocationTargetRow,
     AssetClassRow,
+    AssetSettingsRow,
     AuditEventRow,
     CorporateEventRow,
     HoldingEntryRow,
@@ -360,6 +361,92 @@ class AssetRepository:
                 AssetClassRow.user_id == user_id, AssetClassRow.ticker == ticker
             )
         )
+
+
+class AssetSettingsRepository:
+    """Preço teto e meta na classe de cada ativo (uma linha por usuário e ativo)."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def list_rows(self, user_id: uuid.UUID) -> Sequence[AssetSettingsRow]:
+        return self._session.scalars(
+            select(AssetSettingsRow)
+            .where(AssetSettingsRow.user_id == user_id)
+            .order_by(AssetSettingsRow.ticker)
+        ).all()
+
+    def set_ceiling(
+        self, user_id: uuid.UUID, ticker: str, currency: str, ceiling_price: Decimal
+    ) -> None:
+        statement = (
+            insert(AssetSettingsRow)
+            .values(user_id=user_id, ticker=ticker, currency=currency, ceiling_price=ceiling_price)
+            .on_conflict_do_update(
+                index_elements=["user_id", "ticker"],
+                set_={
+                    "ceiling_price": ceiling_price,
+                    "currency": currency,
+                    "updated_at": func.now(),
+                },
+            )
+        )
+        self._session.execute(statement)
+
+    def clear_ceiling(self, user_id: uuid.UUID, ticker: str) -> None:
+        mine = (AssetSettingsRow.user_id == user_id, AssetSettingsRow.ticker == ticker)
+        self._session.execute(
+            delete(AssetSettingsRow).where(*mine, AssetSettingsRow.target_pct.is_(None))
+        )
+        self._session.execute(
+            update(AssetSettingsRow)
+            .where(*mine, AssetSettingsRow.ceiling_price.is_not(None))
+            .values(ceiling_price=None, updated_at=func.now())
+        )
+
+    def replace_targets(
+        self,
+        user_id: uuid.UUID,
+        *,
+        currency: str,
+        asset_class: str,
+        targets: Mapping[str, Decimal],
+    ) -> None:
+        """Troca as metas por ativo de uma classe (dentro da transação da requisição)."""
+        of_class = (
+            AssetSettingsRow.user_id == user_id,
+            AssetSettingsRow.currency == currency,
+            AssetSettingsRow.target_class == asset_class,
+        )
+        self._session.execute(
+            delete(AssetSettingsRow).where(*of_class, AssetSettingsRow.ceiling_price.is_(None))
+        )
+        self._session.execute(
+            update(AssetSettingsRow)
+            .where(*of_class)
+            .values(target_class=None, target_pct=None, updated_at=func.now())
+        )
+        for ticker, target in targets.items():
+            statement = (
+                insert(AssetSettingsRow)
+                .values(
+                    user_id=user_id,
+                    ticker=ticker,
+                    currency=currency,
+                    target_class=asset_class,
+                    target_pct=target,
+                )
+                .on_conflict_do_update(
+                    index_elements=["user_id", "ticker"],
+                    set_={
+                        "currency": currency,
+                        "target_class": asset_class,
+                        "target_pct": target,
+                        "updated_at": func.now(),
+                    },
+                )
+            )
+            self._session.execute(statement)
 
 
 class AllocationRepository:

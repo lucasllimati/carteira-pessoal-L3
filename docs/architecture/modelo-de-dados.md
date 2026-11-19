@@ -1,4 +1,4 @@
-# Modelo de dados: contas, importações, lançamentos, proventos, metas, eventos e investimentos por valor
+# Modelo de dados: contas, importações, lançamentos, proventos, metas, preço teto, eventos e investimentos por valor
 
 > Dicionário de dados (skill `data-doc`). Fica em `docs/architecture/` porque a regra `Read(./data/**)` do `.claude/settings.json` também bloqueia `docs/data/`.
 
@@ -12,6 +12,7 @@ erDiagram
     imports |o--o{ income_events : "originou"
     users ||--o{ user_asset_classes : "classifica"
     users ||--o{ allocation_targets : "define"
+    users ||--o{ user_asset_settings : "define"
     users ||--o{ audit_events : "registra"
     users ||--o{ corporate_events : "possui"
     imports |o--o{ corporate_events : "originou"
@@ -126,15 +127,34 @@ Meta de cada classe dentro do patrimônio de uma moeda (as metas de uma moeda so
 | asset_class | VARCHAR(24) | não | P3 | Classe (PK, check) |
 | target_pct | NUMERIC(5,2) | não | P2 | Meta em %, entre 0 e 100 (check) |
 
+## `user_asset_settings`
+
+Preço teto e meta dentro da classe que a pessoa definiu para um ativo (desde a 0005). Só para ativos que ela já negociou. Linha sem teto e sem meta não existe (é apagada).
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+|---|---|---|---|---|
+| user_id | UUID | não | P3 | Dono (PK, FK, cascade) |
+| ticker | VARCHAR(12) | não | P3 | Código do ativo (PK) |
+| currency | VARCHAR(3) | não | P3 | Moeda do ativo quando a linha foi gravada; o teto vale nela (check `BRL`/`USD`) |
+| ceiling_price | NUMERIC(20,8) | sim | P2 | Preço teto por cota/ação; > 0 (check). Sugestão Bazin nunca é gravada sozinha |
+| target_class | VARCHAR(24) | sim | P3 | Classe a que a meta pertence (check, mesma lista de `user_asset_classes`). Se a classe do ativo mudar, a meta deixa de valer |
+| target_pct | NUMERIC(5,2) | sim | P2 | Meta do ativo em % da classe, entre 0 e 100 (check); as metas de uma classe e moeda somam 100% (validado na aplicação) |
+| created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+- **Checks:** `target_complete` (classe e % juntos ou nenhum) e `not_empty` (teto ou meta)
+- **Escrita:** `PUT/DELETE /assets/{ticker}/ceiling` e `PUT /allocation/tickers` (troca as metas de uma classe de uma vez, na transação da requisição, com trava por usuário)
+- **Derivados:** distância até o teto, % na classe, diferença até a meta e o 2º nível do plano de aporte (`GET /portfolio`, `POST /allocation/plan`)
+- **LGPD:** exportação v4 (`asset_settings`); apagar a conta apaga (cascade)
+
 ## `audit_events`
 
-O que mudou na conta e quando, sem valores (importar, desfazer, lançamentos, proventos, classes, metas, sessões revogadas).
+O que mudou na conta e quando, sem valores (importar, desfazer, lançamentos, proventos, classes, metas, preço teto, metas por ativo, sessões revogadas).
 
 | Coluna | Tipo | Nulo | PII | Descrição |
 |---|---|---|---|---|
 | id | UUID | não | P3 | Identificador |
 | user_id | UUID | não | P3 | Dono (FK, cascade: apagar a conta apaga a auditoria) |
-| action | VARCHAR(48) | não | P3 | Ex.: `import.created`, `trade.deleted`, `targets.updated` |
+| action | VARCHAR(48) | não | P3 | Ex.: `import.created`, `trade.deleted`, `targets.updated`, `asset.ceiling_set`, `targets.tickers_updated` |
 | detail | VARCHAR(200) | não | P2 | Resumo: ativo e tipo, ou nome do arquivo e contagem; nunca valores |
 
 - **Índices:** `ix_audit_events__user_id_created_at` · **Leitura:** `GET /account/activity` e exportação
