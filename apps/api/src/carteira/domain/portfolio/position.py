@@ -45,8 +45,16 @@ from carteira.domain.ledger import (
 )
 from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Money
 
-_CORPORATE_ACTIONS_FIRST = 0
-_TRADES_AFTER = 1
+# Na mesma data: eventos antes das negociações, em ordem fixa por tipo (a ordem da
+# lista, que vem do banco, não pode mudar o resultado).
+_EVENT_RANK = {
+    CorporateEventKind.REVERSE_SPLIT: 0,
+    CorporateEventKind.SPLIT: 1,
+    CorporateEventKind.BONUS: 2,
+    CorporateEventKind.SUBSCRIPTION: 3,
+}
+_SPLIT_RANK = 1
+_TRADES_AFTER = 10
 DAY_TRADE_REASON = "Compra e venda no mesmo dia (day trade) ainda não são suportadas."
 BREAKS_SAVED_REASON = "Conflita com lançamentos já salvos deste ativo."
 # Teto de lançamentos reaplicados quando um candidato quebra um lançamento salvo
@@ -183,15 +191,17 @@ def apply_candidates(
     """
     _reject_same_day_buy_and_sell(existing)
     rejected = _day_trade_rejections(existing, candidates)
-    tickers = {entry.ticker for entry in candidates}
-    for ticker in sorted(tickers):
-        saved: list[_Tagged] = [(entry, None) for entry in existing if entry.ticker == ticker]
-        new: list[_Tagged] = [
-            (entry, index)
-            for index, entry in enumerate(candidates)
-            if entry.ticker == ticker and index not in rejected
-        ]
-        _check_ticker(saved, new, rejected)
+    # Uma passada só para separar por ativo (não uma por ativo: seria quadrático).
+    saved_by: defaultdict[str, list[_Tagged]] = defaultdict(list)
+    new_by: defaultdict[str, list[_Tagged]] = defaultdict(list)
+    for entry in existing:
+        saved_by[entry.ticker].append((entry, None))
+    for index, entry in enumerate(candidates):
+        if index not in rejected:
+            new_by[entry.ticker].append((entry, index))
+    budget = _Budget(MAX_RECHECK_WORK)
+    for ticker in sorted(new_by):
+        _check_ticker(saved_by.get(ticker, []), new_by[ticker], rejected, budget)
     accepted = tuple(index for index in range(len(candidates)) if index not in rejected)
     return CandidateOutcome(accepted=accepted, rejected=tuple(sorted(rejected.items())))
 
@@ -199,7 +209,16 @@ def apply_candidates(
 type _Tagged = tuple[LedgerEntry, int | None]  # índice do candidato; None = salvo
 
 
-def _check_ticker(saved: list[_Tagged], new: list[_Tagged], rejected: dict[int, str]) -> None:
+@dataclass(slots=True)
+class _Budget:
+    """Trabalho que ainda cabe na importação inteira (somado entre os ativos)."""
+
+    left: int
+
+
+def _check_ticker(
+    saved: list[_Tagged], new: list[_Tagged], rejected: dict[int, str], budget: _Budget
+) -> None:
     if _run(saved + new, rejected, skip_failed_candidates=True) is None:
         return
     # Um lançamento salvo deixou de caber. Sem candidatos ele cabe? Se não, o ledger
@@ -207,7 +226,8 @@ def _check_ticker(saved: list[_Tagged], new: list[_Tagged], rejected: dict[int, 
     base = _run(saved, {}, skip_failed_candidates=False)
     if base is not None:
         raise base[1]
-    if len(new) * (len(saved) + len(new)) > MAX_RECHECK_WORK:
+    work = len(new) * (len(saved) + len(new))
+    if work > budget.left:
         ticker = saved[0][0].ticker if saved else new[0][0].ticker
         raise UnsupportedOperationError(
             f"Lançamentos demais de {ticker} conflitam com os já salvos. Desfaça a "
@@ -215,6 +235,7 @@ def _check_ticker(saved: list[_Tagged], new: list[_Tagged], rejected: dict[int, 
             ticker=ticker,
             trade_date=_date_and_rank(new[0][0])[0],
         )
+    budget.left -= work
     # Decide candidato a candidato, na ordem: entra só o que mantém tudo cabendo.
     accepted: list[_Tagged] = []
     for item in sorted(new, key=_tagged_order):
@@ -271,9 +292,9 @@ def _day_trade_rejections(
 
 def _date_and_rank(entry: LedgerEntry) -> tuple[date, int]:
     if isinstance(entry, Split):
-        return (entry.ex_date, _CORPORATE_ACTIONS_FIRST)
+        return (entry.ex_date, _SPLIT_RANK)
     if isinstance(entry, CorporateEvent):
-        return (entry.event_date, _CORPORATE_ACTIONS_FIRST)
+        return (entry.event_date, _EVENT_RANK[entry.kind])
     return (entry.trade_date, _TRADES_AFTER)
 
 
@@ -366,6 +387,13 @@ def _apply_event(positions: dict[str, Position], event: CorporateEvent) -> None:
         case CorporateEventKind.SPLIT | CorporateEventKind.REVERSE_SPLIT:
             if current is None:
                 raise NoPositionError(event.ticker, event.event_date)
+            if (
+                event.kind is CorporateEventKind.REVERSE_SPLIT
+                and event.quantity >= current.quantity
+            ):
+                raise InvalidTransactionError(
+                    f"Grupamento de {event.ticker} deveria reduzir a quantidade em carteira."
+                )
             quantity = (
                 current.quantity + event.quantity
                 if event.kind is CorporateEventKind.SPLIT

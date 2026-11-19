@@ -204,3 +204,39 @@ def test_inconsistent_saved_ledger_raises() -> None:
 
     with pytest.raises(UnsupportedOperationError):
         apply_candidates(existing, [])
+
+
+def test_reverse_split_must_reduce_the_quantity() -> None:
+    with pytest.raises(InvalidTransactionError):
+        build_portfolio([buy(D1, "MGLU3", "10", "2"), event(D2, "MGLU3", REVERSE_SPLIT, "20")])
+
+
+def test_events_on_the_same_day_follow_a_fixed_order() -> None:
+    entries: list[LedgerEntry] = [
+        buy(D1, "ITSA4", "100", "10"),
+        event(D2, "ITSA4", BONUS, "10", unit_cost="1"),
+        event(D2, "ITSA4", REVERSE_SPLIT, "11"),
+    ]
+
+    forward = build_portfolio(entries).positions["ITSA4"]
+    backward = build_portfolio([entries[0], entries[2], entries[1]]).positions["ITSA4"]
+
+    # Grupamento antes da bonificação, qualquer que seja a ordem da lista.
+    assert forward == backward
+    assert forward.quantity == Decimal(21)
+
+
+def test_recheck_work_is_budgeted_for_the_whole_import(monkeypatch: pytest.MonkeyPatch) -> None:
+    from carteira.domain.portfolio import position  # noqa: PLC0415
+
+    monkeypatch.setattr(position, "MAX_RECHECK_WORK", 10)
+    existing: list[LedgerEntry] = []
+    candidates: list[LedgerEntry] = []
+    for ticker in ("AAAA3", "BBBB3"):
+        existing += [buy(D1, ticker, "10", "1"), sell(D3, ticker, "10", "1")]
+        # Venda nova antes da venda salva: força a decisão candidato a candidato.
+        candidates += [sell(D2, ticker, "5", "1"), buy(date(2026, 3, 9), ticker, "1", "1")]
+
+    # Cada ativo sozinho cabe no teto (2 x 4 = 8), os dois juntos não (16).
+    with pytest.raises(UnsupportedOperationError):
+        apply_candidates(existing, candidates)

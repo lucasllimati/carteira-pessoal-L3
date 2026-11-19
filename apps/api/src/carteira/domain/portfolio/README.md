@@ -24,7 +24,8 @@
 - **Moeda:** enquanto a posição está aberta, compras e vendas precisam estar na moeda dela (`CurrencyMismatchError`); depois de zerada, a posição pode reabrir em outra moeda.
 - **Precisão:** contas em `DOMAIN_DECIMAL_CONTEXT` (34 dígitos significativos, arredondamento bancário), independente do contexto de quem chama; arredondamento para centavos só na exibição.
 - **Imutável:** `PortfolioState` guarda uma cópia somente leitura das posições.
-- **Importação tolerante (`apply_candidates`):** candidatos em day trade são recusados; um candidato que não cabe (venda maior que a posição, evento sem posição) é recusado e o resto segue; um candidato que faria um lançamento **salvo** deixar de caber também é recusado. Cada ativo é verificado em separado; ledger salvo inconsistente levanta o erro.
+- **Eventos no mesmo dia:** ordem fixa por tipo (grupamento, desdobro, bonificação, subscrição), antes das negociações; a ordem vinda do banco não muda o resultado. Grupamento que não reduz a quantidade é recusado.
+- **Importação tolerante (`apply_candidates`):** separação por ativo numa passada só; a decisão candidato a candidato tem um orçamento de trabalho para a importação inteira (somado entre os ativos, `MAX_RECHECK_WORK`). candidatos em day trade são recusados; um candidato que não cabe (venda maior que a posição, evento sem posição) é recusado e o resto segue; um candidato que faria um lançamento **salvo** deixar de caber também é recusado. Cada ativo é verificado em separado; ledger salvo inconsistente levanta o erro.
 
 ## Invariantes verificadas por teste de propriedade
 

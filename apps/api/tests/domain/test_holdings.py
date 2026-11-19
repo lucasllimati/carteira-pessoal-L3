@@ -189,8 +189,10 @@ def test_monthly_yield_comes_from_the_informed_balances() -> None:
         ("2026-03", brl("20"), True),
         ("2026-04", brl("0"), False),
     ]
-    # Janeiro: 10 / (0 + 1000 / 2) pelo método de Simple Dietz.
-    assert series[0].pct == Decimal("2")
+    # Janeiro (Modified Dietz): o aporte do dia 5 pesa 27 dos 31 dias do mês.
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        january_base = Decimal(1000) * Decimal(27) / Decimal(31)
+        assert series[0].pct == Decimal(10) / january_base * 100
     # Março: 20 / 1010 (nenhum fluxo no mês).
     assert series[2].pct == pct("20", "1010")
     assert series[1].pct is None
@@ -201,12 +203,25 @@ def test_monthly_series_of_several_holdings_add_up() -> None:
     combined = combine_monthly(
         [
             [MonthYield(month, brl("10"), brl("1000"), known=True)],
-            [MonthYield(month, brl("5"), brl("1500"), known=False)],
+            [MonthYield(month, brl("5"), brl("1500"), known=True)],
         ]
     )
 
     assert combined == [MonthYield(month, brl("15"), brl("2500"), known=True)]
     assert combined[0].pct == Decimal("0.6")
+
+
+def test_combined_base_counts_only_holdings_with_balance_in_the_month() -> None:
+    # A rendeu 100 sobre 10 mil; B não teve saldo informado no mês: o % é o de A.
+    month = YearMonth(2026, 1)
+    combined = combine_monthly(
+        [
+            [MonthYield(month, brl("100"), brl("10000"), known=True)],
+            [MonthYield(month, brl("0"), brl("90000"), known=False)],
+        ]
+    )
+
+    assert combined[0].pct == Decimal(1)
 
 
 def test_reserve_goal_and_coverage() -> None:
@@ -243,3 +258,44 @@ def test_value_is_never_negative_and_reconciles_with_the_flows(
 
     assert summary.current_value.amount >= 0
     assert summary.current_value == (summary.deposits - summary.withdrawals + summary.yield_amount)
+
+
+def test_first_balance_without_movements_is_the_opening_value() -> None:
+    # Cadastro com "saldo que tenho hoje": é o valor de partida, não rendimento.
+    summary = summarize_holding(
+        [entry(date(2026, 1, 5), BALANCE, "30000"), entry(date(2026, 2, 5), BALANCE, "30300")],
+        Currency.BRL,
+    )
+
+    assert (summary.current_value, summary.yield_amount, summary.deposits) == (
+        brl("30300"),
+        brl("300"),
+        brl("30000"),
+    )
+    assert not summary.incomplete
+
+
+def test_withdrawal_without_known_capital_is_not_yield() -> None:
+    # Extrato que começa no meio: vencimento sem a aplicação no período.
+    summary = summarize_holding([entry(date(2026, 1, 5), WITHDRAWAL, "1100")], Currency.BRL)
+
+    assert (summary.current_value, summary.yield_amount) == (brl("0"), brl("0"))
+    assert summary.incomplete
+    assert summary.closed
+
+
+def test_monthly_pct_counts_only_the_principal_of_a_maturity() -> None:
+    series = monthly_yield(
+        [
+            entry(date(2025, 12, 1), DEPOSIT, "1000"),
+            entry(date(2025, 12, 31), BALANCE, "1000"),
+            entry(date(2026, 1, 31), WITHDRAWAL, "1100"),
+        ],
+        Currency.BRL,
+        until=YearMonth(2026, 1),
+    )
+
+    # Sai o principal (1000) no último dia: pesa 1 dos 31 dias.
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        base = Decimal(1000) - Decimal(1000) / Decimal(31)
+        assert series[1].pct == Decimal(100) / base * 100
