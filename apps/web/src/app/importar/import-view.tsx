@@ -156,8 +156,8 @@ export function ImportView() {
 }
 
 function LastImport({ result }: { result: ImportResult }) {
-  const rejected = result.errors.filter((error) => error.message.startsWith("Não entrou"));
-  const lineErrors = result.errors.filter((error) => !error.message.startsWith("Não entrou"));
+  const rejected = result.rejected;
+  const lineErrors = result.errors;
   const statement = result.kind === "statement";
   return (
     <div className="flex flex-col gap-3">
@@ -256,8 +256,8 @@ function LastImport({ result }: { result: ImportResult }) {
 function LineList({ errors }: { errors: ImportResult["errors"] }) {
   return (
     <ul className="mt-2 space-y-1">
-      {errors.map((error) => (
-        <li key={`${error.line}-${error.message}`}>
+      {errors.map((error, index) => (
+        <li key={index}>
           {error.line > 0 ? `Linha ${error.line}: ` : ""}
           {error.message}
         </li>
@@ -293,7 +293,14 @@ function ImportHistory({
             <button
               type="button"
               onClick={() => {
-                if (window.confirm(`Desfazer a importação de ${item.file_name}?`)) onUndo(item.id);
+                if (
+                  window.confirm(
+                    `Desfazer a importação de ${item.file_name}? Sai da carteira tudo o que ela trouxe. ` +
+                      "Se outro arquivo cobria o mesmo período, desfaça e importe esse também de novo: " +
+                      "o que ele não gravou por já existir volta assim.",
+                  )
+                )
+                  onUndo(item.id);
               }}
               className="border-line hover:bg-mist focus-visible:outline-brand rounded-full border px-3 py-1.5 text-sm font-medium focus-visible:outline-2"
             >

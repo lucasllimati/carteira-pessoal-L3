@@ -121,7 +121,7 @@ export function EventsSection({
             : "Custo"
         }
       >
-        {costing && <CostForm event={costing} onSaved={changed} />}
+        {costing && <CostForm event={costing} hidden={hidden} onSaved={changed} />}
       </Modal>
     </section>
   );
@@ -204,7 +204,15 @@ function EventList({
   );
 }
 
-function CostForm({ event, onSaved }: { event: CorporateEventItem; onSaved: () => Promise<void> }) {
+function CostForm({
+  event,
+  hidden,
+  onSaved,
+}: {
+  event: CorporateEventItem;
+  hidden: boolean;
+  onSaved: () => Promise<void>;
+}) {
   const [cost, setCost] = useState(event.unit_cost ? event.unit_cost.replace(".", ",") : "");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -235,7 +243,8 @@ function CostForm({ event, onSaved }: { event: CorporateEventItem; onSaved: () =
   return (
     <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
       <p className="text-muted text-sm">
-        {formatQuantity(event.quantity, false)} ações em {formatDate(event.event_date)}. {COST_HELP}
+        {formatQuantity(event.quantity, hidden)} ações em {formatDate(event.event_date)}.{" "}
+        {COST_HELP}
       </p>
       <label className={LABEL}>
         Custo por ação ({event.currency === "BRL" ? "R$" : "US$"})

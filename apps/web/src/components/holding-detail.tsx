@@ -125,6 +125,12 @@ function DetailView({
         {holding.is_emergency_reserve ? " · Reserva de emergência" : ""}
         {holding.imported ? " · Importado da B3" : ""}
       </p>
+      {holding.incomplete && (
+        <p className="bg-warn-bg text-warn-ink -mt-2 rounded-xl p-3 text-sm">
+          Histórico incompleto: há resgate sem a aplicação correspondente (o extrato começa depois
+          dela). O rendimento desse período não é conhecido e não entra no total.
+        </p>
+      )}
       <dl className="grid grid-cols-2 gap-3">
         <div className="bg-panel text-on-panel col-span-2 rounded-2xl p-4">
           <dt className="text-on-panel-muted text-sm">

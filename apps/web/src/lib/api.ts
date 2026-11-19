@@ -33,6 +33,8 @@ export type Sale = {
   cost_basis: string;
   profit: string;
   currency: CurrencyCode;
+  /** O custo baixado inclui ações de bonificação ou subscrição com custo a informar. */
+  cost_pending: boolean;
 };
 
 export type CurrencySummary = {
@@ -107,8 +109,10 @@ export type ImportResult = {
   inserted: number;
   duplicates: number;
   already_imported: boolean;
-  /** Linhas com problema e lançamentos recusados (com o motivo). */
+  /** Linhas com problema no arquivo. */
   errors: LineError[];
+  /** Lançamentos do extrato que não fecharam com a carteira salva (linha e motivo). */
+  rejected: LineError[];
   breakdown: { kind: ImportCountKind; read: number; inserted: number }[];
   /** Linhas ignoradas de propósito, por tipo de movimentação. */
   skipped: { label: string; count: number }[];
@@ -423,6 +427,8 @@ export type Holding = {
   as_of: string | null;
   closed: boolean;
   entries: number;
+  /** Resgate sem aplicação conhecida (extrato do meio do histórico): rendimento desconhecido. */
+  incomplete: boolean;
 };
 
 export type HoldingEntryItem = {

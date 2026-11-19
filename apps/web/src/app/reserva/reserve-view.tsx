@@ -325,7 +325,8 @@ function ReserveHero({
             aria-label="Quanto da meta já foi guardado"
             aria-valuemin={0}
             aria-valuemax={100}
-            aria-valuenow={progress}
+            aria-valuenow={hidden ? undefined : progress}
+            aria-valuetext={hidden ? "oculto" : undefined}
             className="bg-panel-line h-3 overflow-hidden rounded-full"
           >
             <span
@@ -334,13 +335,15 @@ function ReserveHero({
             />
           </div>
           <p className="text-sm">
-            <span className="font-semibold">{MONTHS.format(progress)}% da meta</span> de{" "}
-            {formatMoney(goal.target, currency, hidden)}
+            <span className="font-semibold">
+              {hidden ? "••" : MONTHS.format(progress)}% da meta
+            </span>{" "}
+            de {formatMoney(goal.target, currency, hidden)}
             {overview.months_covered !== null && (
               <>
                 {" "}
-                · cobre {MONTHS.format(Number(overview.months_covered))} de {goal.months} meses de
-                custo
+                · cobre {hidden ? "••" : MONTHS.format(Number(overview.months_covered))} de{" "}
+                {goal.months} meses de custo
               </>
             )}
           </p>

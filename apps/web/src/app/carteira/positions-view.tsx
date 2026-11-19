@@ -350,7 +350,10 @@ function SalesSection({ sales, hidden }: { sales: Sale[]; hidden: boolean }) {
                 className="bg-surface rounded-2xl p-4"
               >
                 <div className="flex items-baseline justify-between gap-3">
-                  <span className="font-semibold">{s.ticker}</span>
+                  <span className="flex items-center gap-2 font-semibold">
+                    {s.ticker}
+                    {s.cost_pending && <CostPending />}
+                  </span>
                   <SignedMoney amount={s.profit} currency={s.currency} hidden={hidden} />
                 </div>
                 <p className="text-muted mt-1 text-sm tabular-nums">
@@ -389,7 +392,10 @@ function SalesSection({ sales, hidden }: { sales: Sale[]; hidden: boolean }) {
                   <tr key={`${s.trade_date}-${s.ticker}-${index}`} className="hover:bg-mist/60">
                     <td className="px-4 py-3.5 tabular-nums">{formatDate(s.trade_date)}</td>
                     <th scope="row" className="px-4 py-3.5 text-left font-semibold">
-                      {s.ticker}
+                      <span className="flex items-center gap-2">
+                        {s.ticker}
+                        {s.cost_pending && <CostPending />}
+                      </span>
                     </th>
                     <td className={td}>{formatQuantity(s.quantity, hidden)}</td>
                     <td className={td}>{formatMoney(s.proceeds, s.currency, hidden)}</td>
