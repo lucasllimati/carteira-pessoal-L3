@@ -115,7 +115,7 @@ export function EvolutionCard({
         <p className="text-muted text-xs">
           {quotes
             ? "Alguns meses têm ativos sem preço de fechamento; eles entram pelo custo."
-            : "Sem as cotações ligadas, só os preços já guardados entram; o resto vai pelo custo."}
+            : "Sem as cotações ligadas, a evolução mostra o custo: ligue-as para ver o valor de mercado."}
         </p>
       )}
     </section>

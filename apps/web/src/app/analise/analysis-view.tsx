@@ -27,16 +27,35 @@ const SELECT =
 /** Tela para decidir o próximo aporte: evolução, oportunidades, recomendação e rankings. */
 export function AnalysisView() {
   const { data, hidden, offline, quotes, setQuotes, status } = usePortfolio();
+  // Moedas com posição ou com vendas (quem vendeu tudo ainda vê a evolução).
   const currencies = useMemo(
-    () => [...new Set((data?.positions ?? []).map((p) => p.currency))] as CurrencyCode[],
+    () =>
+      [
+        ...new Set([
+          ...(data?.positions ?? []).map((p) => p.currency),
+          ...(data?.realized ?? []).map((s) => s.currency),
+        ]),
+      ] as CurrencyCode[],
     [data],
   );
   const [chosen, setChosen] = useState<CurrencyCode>("BRL");
   const [assetClass, setAssetClass] = useState<AssetClass | "all">("all");
   const loadWatch = useCallback(() => api.getWatchlist(quotes), [quotes]);
   const watch = useResource(loadWatch);
-  if (!data && offline) return <PortfolioUnavailable />;
-  if (!data || data.positions.length === 0) return <EmptyPortfolio />;
+  if (!data) {
+    if (offline) return <PortfolioUnavailable />;
+    return status.kind === "loading" ? <AnalysisSkeleton /> : <EmptyPortfolio />;
+  }
+  if (data.positions.length === 0 && data.realized.length === 0) {
+    // Sem carteira ainda: o convite para importar e a lista de quem só quer acompanhar.
+    return (
+      <div className="flex flex-col gap-8">
+        <h1 className="sr-only">Análise</h1>
+        <EmptyPortfolio />
+        <WatchlistCard state={watch.state} reload={watch.reload} currency="BRL" hidden={hidden} />
+      </div>
+    );
+  }
 
   const currency = currencies.includes(chosen) ? chosen : (currencies[0] ?? "BRL");
   const inCurrency = data.positions.filter((p) => p.currency === currency);
@@ -99,7 +118,17 @@ export function AnalysisView() {
         </div>
       )}
 
-      <Totals positions={positions} currency={currency} hidden={hidden} quotes={quotes} />
+      <Totals
+        positions={positions}
+        currency={currency}
+        hidden={hidden}
+        quotes={quotes}
+        allIncome={
+          selected === null
+            ? data.summary.find((s) => s.currency === currency)?.income_received
+            : undefined
+        }
+      />
       <EvolutionCard currency={currency} assetClass={selected} hidden={hidden} quotes={quotes} />
       <div className="grid gap-8 lg:grid-cols-2">
         <OpportunitiesCard
@@ -109,7 +138,7 @@ export function AnalysisView() {
           hidden={hidden}
           quotes={quotes}
         />
-        <RecommendationsCard positions={positions} hidden={hidden} />
+        <RecommendationsCard positions={positions} hidden={hidden} quotes={quotes} />
       </div>
       <RankingsCard positions={positions} hidden={hidden} quotes={quotes} />
       <WatchlistCard
@@ -131,15 +160,18 @@ function Totals({
   currency,
   hidden,
   quotes,
+  allIncome,
 }: {
   positions: Position[];
   currency: CurrencyCode;
   hidden: boolean;
   quotes: boolean;
+  /** Sem filtro de classe: todos os proventos da moeda, inclusive de ativos vendidos. */
+  allIncome?: string;
 }) {
   const invested = sumMoney(positions.map((p) => p.total_cost));
   const current = sumMoney(positions.map((p) => p.market_value ?? p.total_cost));
-  const income = sumMoney(positions.map((p) => p.income_received));
+  const income = allIncome ?? sumMoney(positions.map((p) => p.income_received));
   const returns = positions.flatMap((p) => (p.total_return === null ? [] : [p.total_return]));
   const missing = positions.filter((p) => p.market_value === null).length;
   return (
@@ -159,6 +191,9 @@ function Totals({
             <SignedMoney amount={sumMoney(returns)} currency={currency} hidden={hidden} />
           )}
         </dd>
+        {returns.length > 0 && missing > 0 && (
+          <dd className="text-muted text-xs">{missing} ativo(s) sem cotação ficam de fora</dd>
+        )}
       </div>
       <Kpi label="Proventos recebidos" value={formatMoney(income, currency, hidden)} />
     </dl>
@@ -171,6 +206,23 @@ function Kpi({ label, value, hint }: { label: string; value: string; hint?: stri
       <dt className="text-muted text-sm">{label}</dt>
       <dd className="text-lg font-semibold tabular-nums">{value}</dd>
       {hint && <dd className="text-muted text-xs">{hint}</dd>}
+    </div>
+  );
+}
+
+function AnalysisSkeleton() {
+  return (
+    <div className="flex flex-col gap-8" aria-busy="true" aria-label="Carregando a análise">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[0, 1, 2, 3].map((key) => (
+          <div key={key} className="bg-surface h-20 animate-pulse rounded-2xl" />
+        ))}
+      </div>
+      <div className="bg-surface h-72 animate-pulse rounded-2xl" />
+      <div className="grid gap-8 lg:grid-cols-2">
+        <div className="bg-surface h-64 animate-pulse rounded-2xl" />
+        <div className="bg-surface h-64 animate-pulse rounded-2xl" />
+      </div>
     </div>
   );
 }

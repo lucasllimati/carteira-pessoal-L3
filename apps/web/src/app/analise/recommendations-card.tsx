@@ -15,9 +15,11 @@ import { Tags } from "./tags";
 export function RecommendationsCard({
   positions,
   hidden,
+  quotes,
 }: {
   positions: Position[];
   hidden: boolean;
+  quotes: boolean;
 }) {
   const rows = buyRecommendations(positions);
   const hasTargets = positions.some((p) => p.target_pct !== null);
@@ -42,6 +44,11 @@ export function RecommendationsCard({
           Planejar aporte
         </Link>
       </div>
+      {hasTargets && !quotes && (
+        <p className="text-muted text-xs">
+          Sem as cotações ligadas, o preço teto não é conferido: um ativo acima dele pode aparecer.
+        </p>
+      )}
       {!hasTargets ? (
         <p className="text-muted text-sm">
           Defina as metas dos ativos em Posições → Balanceamento para ver a recomendação.

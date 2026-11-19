@@ -177,7 +177,8 @@ export function lastMonths(points: ValuePoint[], months: number | null): ValuePo
   if (months === null || points.length === 0) return points;
   const last = points[points.length - 1].date;
   const [year, month] = last.split("-").map(Number);
-  const startMonth = year * 12 + (month - 1) - months;
+  // O fim de mês de `months` meses atrás entra: 12 meses = 12 fins de mês + hoje.
+  const startMonth = year * 12 + (month - 1) - months - 1;
   const start = `${Math.floor(startMonth / 12)}-${String((startMonth % 12) + 1).padStart(2, "0")}-31`;
   return points.filter((point) => point.date > start || point === points[points.length - 1]);
 }

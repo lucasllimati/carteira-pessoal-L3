@@ -163,6 +163,7 @@ describe("lastMonths", () => {
 
   it("guarda os 12 fins de mês antes de hoje e o ponto de hoje", () => {
     expect(lastMonths(points, 12).map((p) => p.date)).toEqual([
+      "2025-04-30",
       "2025-05-31",
       "2026-02-28",
       "2026-03-31",
