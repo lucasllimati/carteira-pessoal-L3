@@ -3,7 +3,12 @@
 import { useCallback, useState } from "react";
 
 import * as api from "@/lib/api";
-import type { HoldingDetail as Detail, HoldingEntryKind } from "@/lib/api";
+import type {
+  CdiComparison,
+  HoldingDetail as Detail,
+  HoldingEntryKind,
+  HoldingVsCdi,
+} from "@/lib/api";
 import { CLASS_LABEL } from "@/lib/classes";
 import { formatDate, formatMoney, formatMonthLong, formatPercent } from "@/lib/format";
 
@@ -184,6 +189,8 @@ function DetailView({
         </button>
       </div>
 
+      {data.vs_cdi && <VsCdi comparison={data.vs_cdi} hidden={hidden} />}
+
       {known.length > 0 && (
         <section aria-labelledby="rendeu-mes" className="flex flex-col gap-2">
           <h3 id="rendeu-mes" className="font-semibold">
@@ -192,7 +199,9 @@ function DetailView({
           <ul className="divide-line divide-y text-sm">
             {known.map((month) => (
               <li key={month.month} className="flex items-baseline justify-between gap-3 py-2">
-                <span className="capitalize">{formatMonthLong(month.month)}</span>
+                <span className="inline-block first-letter:uppercase">
+                  {formatMonthLong(month.month)}
+                </span>
                 <span className="flex items-baseline gap-2">
                   <SignedMoney amount={month.amount} currency={holding.currency} hidden={hidden} />
                   {month.pct !== null && (
@@ -283,4 +292,49 @@ function DetailView({
       </div>
     </div>
   );
+}
+
+/** Rendimento contra o CDI nos mesmos dias: último período entre saldos e 12 meses. */
+function VsCdi({ comparison, hidden }: { comparison: HoldingVsCdi; hidden: boolean }) {
+  const rows: [string, CdiComparison][] = [];
+  if (comparison.last) rows.push(["Último período", comparison.last]);
+  if (comparison.twelve_months) rows.push(["12 meses", comparison.twelve_months]);
+  return (
+    <section aria-labelledby="vs-cdi" className="bg-mist flex flex-col gap-2 rounded-2xl p-4">
+      <h3 id="vs-cdi" className="font-semibold">
+        Comparado ao CDI
+      </h3>
+      <dl className="flex flex-col gap-2 text-sm">
+        {rows.map(([label, item]) => (
+          <div key={label} className="flex flex-wrap items-baseline justify-between gap-x-3">
+            <dt className="text-muted">
+              {label} ({formatDate(item.start)} a {formatDate(item.end)})
+            </dt>
+            <dd className="tabular-nums">
+              {hidden ? (
+                "••"
+              ) : (
+                <>
+                  <span className="font-semibold">
+                    {item.pct_of_cdi === null ? "—" : `${formatNumberPct(item.pct_of_cdi)} do CDI`}
+                  </span>
+                  <span className="text-muted">
+                    {" "}
+                    · rendeu {formatNumberPct(item.yield_pct)}, CDI {formatNumberPct(item.cdi_pct)}
+                  </span>
+                </>
+              )}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className="text-muted text-xs">
+        CDI do Banco Central nos mesmos dias, de um saldo informado ao seguinte.
+      </p>
+    </section>
+  );
+}
+
+function formatNumberPct(value: string): string {
+  return `${formatPercent(value).replace("+", "")}`;
 }
