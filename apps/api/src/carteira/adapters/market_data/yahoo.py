@@ -8,7 +8,10 @@
   resposta lida em stream até MAX_RESPONSE_BYTES, executor compartilhado.
 - A resposta do terceiro é validada (números finitos e plausíveis, horário em faixa
   razoável) e qualquer falha de um ativo vira "sem cotação": a porta nunca lança.
-- Endpoint não oficial: pode mudar sem aviso; fica atrás da porta `QuoteProvider`.
+- Também entrega fechamentos diários (`daily_closes`, porta `PriceHistoryProvider`),
+  com os mesmos limites; a leitura e o desajuste de desdobramentos ficam em
+  `yahoo_history.py`. 404 = ativo desconhecido (resposta válida e vazia).
+- Endpoint não oficial: pode mudar sem aviso; fica atrás das portas.
 """
 
 import json
@@ -18,13 +21,15 @@ import time
 from collections import OrderedDict
 from collections.abc import Mapping
 from concurrent.futures import FIRST_EXCEPTION, Future, ThreadPoolExecutor, wait
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
+from datetime import time as day_time
 from decimal import ROUND_HALF_EVEN, Decimal
 from http.cookiejar import CookieJar, DefaultCookiePolicy
 from threading import Lock
 
 import httpx
 
+from carteira.adapters.market_data.yahoo_history import parse_closes
 from carteira.domain.market import Quote
 from carteira.domain.money import Currency, Money
 
@@ -100,6 +105,48 @@ class YahooQuoteProvider:
         quotes = [f.result() for f in done if not f.cancelled() and f.exception() is None]
         return {quote.ticker: quote for quote in quotes if quote is not None}
 
+    def daily_closes(
+        self, requests: Mapping[str, tuple[Currency, date, date]]
+    ) -> dict[str, dict[date, Decimal] | None]:
+        wanted = [(t, r) for t, r in sorted(requests.items()) if _VALID_TICKER.fullmatch(t)]
+        wanted = wanted[:MAX_QUOTED_TICKERS]
+        if not wanted:
+            return {}
+        deadline = time.monotonic() + TOTAL_DEADLINE_SECONDS
+        futures = {
+            ticker: self._executor.submit(self._history_one, ticker, currency, start, end, deadline)
+            for ticker, (currency, start, end) in wanted
+        }
+        done, pending = wait(futures.values(), timeout=TOTAL_DEADLINE_SECONDS)
+        for future in pending:
+            future.cancel()
+        return {
+            ticker: future.result()
+            if future in done and not future.cancelled() and future.exception() is None
+            else None
+            for ticker, future in futures.items()
+        }
+
+    def _history_one(
+        self, ticker: str, currency: Currency, start: date, end: date, deadline: float
+    ) -> dict[date, Decimal] | None:
+        symbol = f"{ticker}.SA" if currency is Currency.BRL else ticker
+        params = {
+            # Um dia de folga nas pontas: o dia da bolsa não é o dia UTC.
+            "period1": str(_epoch(start - timedelta(days=1))),
+            "period2": str(_epoch(end + timedelta(days=2))),
+            "interval": "1d",
+            "events": "split",
+        }
+        try:
+            body = self._download(BASE_URL + symbol, deadline, params, not_found_empty=True)
+            if body is None:
+                return None
+            return {} if body == b"" else parse_closes(body, currency, start, end)
+        except Exception as exc:  # borda com terceiro: qualquer resposta estranha = falha
+            logger.debug("history failed for %s: %s", ticker, type(exc).__name__)
+            return None
+
     def _get_one(self, ticker: str, currency: Currency, deadline: float) -> Quote | None:
         key = (ticker, currency)
         now = time.monotonic()
@@ -124,7 +171,7 @@ class YahooQuoteProvider:
 
     def _fetch(self, ticker: str, currency: Currency, deadline: float) -> Quote | None:
         symbol = f"{ticker}.SA" if currency is Currency.BRL else ticker
-        body = self._download(BASE_URL + symbol, deadline)
+        body = self._download(BASE_URL + symbol, deadline, {"range": "1d", "interval": "1d"})
         if body is None:
             return None
         meta = json.loads(body, parse_float=Decimal, parse_constant=_reject_constant)
@@ -148,10 +195,19 @@ class YahooQuoteProvider:
             as_of=datetime.fromtimestamp(timestamp, tz=UTC),
         )
 
-    def _download(self, url: str, deadline: float) -> bytes | None:
-        params = {"range": "1d", "interval": "1d"}
-        with self._client.stream("GET", url, params=params) as response:
+    def _download(
+        self,
+        url: str,
+        deadline: float,
+        params: Mapping[str, str],
+        *,
+        not_found_empty: bool = False,
+    ) -> bytes | None:
+        """Corpo da resposta, `None` em falha; com `not_found_empty`, 404 vira `b""`."""
+        with self._client.stream("GET", url, params=dict(params)) as response:
             self._client.cookies.clear()
+            if not_found_empty and response.status_code == httpx.codes.NOT_FOUND:
+                return b""
             if response.status_code != httpx.codes.OK:
                 return None
             declared = response.headers.get("content-length", "")
@@ -165,3 +221,7 @@ class YahooQuoteProvider:
                     return None
                 chunks.append(chunk)
         return b"".join(chunks)
+
+
+def _epoch(day: date) -> int:
+    return int(datetime.combine(day, day_time.min, tzinfo=UTC).timestamp())

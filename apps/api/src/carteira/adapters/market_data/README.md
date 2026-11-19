@@ -4,7 +4,8 @@ Implementações da porta `QuoteProvider` (`domain/market.py`). Escolha e motivo
 
 | Arquivo | Para que serve |
 |---|---|
-| `yahoo.py` | `YahooQuoteProvider`: cotação pelo endpoint público de gráficos do Yahoo Finance, sem chave. Posição em BRL → símbolo `TICKER.SA`; em USD → `TICKER`. Devolve preço, variação do dia (%, com 4 casas; fora de −100% a 10.000%, fica sem variação) e horário da cotação. |
+| `yahoo.py` | `YahooQuoteProvider`: cotação pelo endpoint público de gráficos do Yahoo Finance, sem chave. Posição em BRL → símbolo `TICKER.SA`; em USD → `TICKER`. Devolve preço, variação do dia (%, com 4 casas; fora de −100% a 10.000%, fica sem variação) e horário da cotação. Também `daily_closes(pedidos)` (porta `PriceHistoryProvider`): fechamentos diários de um período (`period1`/`period2`, `interval=1d`, `events=split`), mesmos limites de tickers, prazo e tamanho; 404 = ativo desconhecido (`{}`), falha = `None` (não marca como buscado). |
+| `yahoo_history.py` | `parse_closes(corpo, moeda, de, até)`: fechamentos por dia da bolsa (UTC + `gmtoffset`), dentro do período, com o **ajuste de desdobramento desfeito** (cada fechamento anterior a um desdobramento ou grupamento × numerador ÷ denominador), preço em [10^-8, 10^9) com 8 casas (dia fora disso é pulado), proporções entre 1:10.000 e 10.000:1, listas do mesmo tamanho e até 20 mil pontos. Estrutura inválida → `InvalidHistoryError`; moeda diferente → `{}`. |
 | `bcb.py` | `BcbCdiProvider`: CDI diário (série 12 do SGS do Banco Central, % ao dia) para a comparação da renda fixa e da reserva (ADR 0005). Só o código da série e o intervalo de datas saem; blocos de até 5 anos; resposta até 512 KB, validada (data dd/mm/aaaa dentro do intervalo pedido, taxa entre 0 e 1% ao dia, sem NaN); qualquer falha vira "sem dado"; o mesmo intervalo não é pedido de novo antes de 6 horas. |
 
 ## Comportamento

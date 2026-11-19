@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Protocol
 
@@ -26,3 +26,16 @@ class QuoteProvider(Protocol):
     """
 
     def get_quotes(self, tickers: Mapping[str, Currency]) -> dict[str, Quote]: ...
+
+
+class PriceHistoryProvider(Protocol):
+    """Porta de fechamentos diários: ticker → (moeda, de, até), inclusive.
+
+    Devolve, por ticker pedido, os fechamentos **sem ajuste de desdobramento** (preço
+    da época) ou `None` quando o pedido falhou (rede, resposta inválida): quem chama
+    não marca como buscado. Resposta válida sem preços é `{}`. Nunca lança.
+    """
+
+    def daily_closes(
+        self, requests: Mapping[str, tuple[Currency, date, date]]
+    ) -> dict[str, dict[date, Decimal] | None]: ...
