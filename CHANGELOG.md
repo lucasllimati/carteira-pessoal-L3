@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.6.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.5.0...v1.6.0) (2026-11-19)
+
+
+### Features
+
+* **api:** ceiling price, result with income and the two-level contribution plan ([19f5714](https://github.com/lucasllimati/carteira-pessoal-L3/commit/19f5714755924197eb2f7e8c8b12dcd6005d50af))
+* ceiling price, result with income and rebalancing per asset ([b96cc9a](https://github.com/lucasllimati/carteira-pessoal-L3/commit/b96cc9a853e14137c94bf190f16915aa16f6127a))
+* **data:** user asset settings for the ceiling price and ticker targets ([030a103](https://github.com/lucasllimati/carteira-pessoal-L3/commit/030a103760db05e468289ef1c470d96ef017a1ac))
+* **domain:** return with income, ceiling price gap, Bazin and ticker-level split ([86a72dd](https://github.com/lucasllimati/carteira-pessoal-L3/commit/86a72dd492d39d87e0c455ce925131705529a859))
+* **web:** result with income, ceiling price and rebalancing per asset ([9476aaf](https://github.com/lucasllimati/carteira-pessoal-L3/commit/9476aaf8e6201860ccfe3968f648f979d69a828a))
+
+
+### Bug Fixes
+
+* **api:** review findings on ceiling price, income and the two-level plan ([4aa693f](https://github.com/lucasllimati/carteira-pessoal-L3/commit/4aa693fb9fe22e9a85a7fd2faf19ba8c82375d9b))
+* audit the cleanup of asset settings that left the history ([b13a1cb](https://github.com/lucasllimati/carteira-pessoal-L3/commit/b13a1cbc431a467346b2260f77f0522ce7ec6604))
+* **web:** warn when ticker targets stop adding up and explain the plan split ([cabe788](https://github.com/lucasllimati/carteira-pessoal-L3/commit/cabe78811ee7790b6fe6d60ba08d9b236a3bf270))
+
 ## [1.5.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.4.0...v1.5.0) (2026-11-19)
 
 
