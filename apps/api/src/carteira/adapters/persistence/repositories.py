@@ -19,6 +19,7 @@ from carteira.adapters.persistence.models import (
     HoldingRow,
     ImportRow,
     IncomeEventRow,
+    IndexRateRow,
     ReserveGoalRow,
     SessionRow,
     TradeRow,
@@ -802,6 +803,33 @@ class ReserveRepository:
             .returning(ReserveGoalRow.currency)
         )
         return bool(result.all())
+
+
+class IndexRateRepository:
+    """Taxas diárias de índices públicos (referência global, sem `user_id`)."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def rates(self, series: str, start: date, end: date) -> dict[date, Decimal]:
+        rows = self._session.execute(
+            select(IndexRateRow.rate_date, IndexRateRow.rate).where(
+                IndexRateRow.series == series,
+                IndexRateRow.rate_date >= start,
+                IndexRateRow.rate_date <= end,
+            )
+        ).all()
+        return {row.rate_date: row.rate for row in rows}
+
+    def save(self, series: str, rates: Mapping[date, Decimal]) -> None:
+        """Guarda dias novos; dias já guardados não mudam (dado publicado é fechado)."""
+        rows = [{"series": series, "rate_date": day, "rate": rate} for day, rate in rates.items()]
+        for start in range(0, len(rows), INSERT_BATCH_SIZE):
+            self._session.execute(
+                insert(IndexRateRow)
+                .values(rows[start : start + INSERT_BATCH_SIZE])
+                .on_conflict_do_nothing(index_elements=["series", "rate_date"])
+            )
 
 
 def to_corporate_event(row: CorporateEventRow) -> CorporateEvent:

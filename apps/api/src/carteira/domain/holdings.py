@@ -25,6 +25,11 @@ informado). O % do mês usa o método de Modified Dietz: rendimento ÷ (valor no
 do mês + cada aporte ou resgate ponderado pelos dias que ficou no mês); de um resgate
 acima do valor só o principal conta como fluxo (o resto é o rendimento). Sem saldo
 informado no mês, o mês fica "sem dado".
+
+Períodos de avaliação (`valuation_periods`): de um saldo informado ao seguinte (ou do
+primeiro aporte, ou do valor de partida, ao primeiro saldo), com o rendimento e a base
+pelo mesmo método. São a base da comparação com o CDI, que vale para o mesmo intervalo
+de dias, qualquer que seja a frequência com que a pessoa informa o saldo.
 """
 
 from collections.abc import Iterable, Iterator, Sequence
@@ -286,3 +291,80 @@ def months_covered(value: Money, goal: ReserveGoal) -> Decimal:
         raise InvalidTransactionError("Reserva e meta em moedas diferentes.")
     with localcontext(DOMAIN_DECIMAL_CONTEXT):
         return value.amount / goal.monthly_cost.amount
+
+
+@dataclass(frozen=True, slots=True)
+class ValuationPeriod:
+    """De um saldo conhecido ao seguinte, com rendimento e base (Modified Dietz)."""
+
+    start: date
+    end: date
+    gain: Money
+    base: Money  # valor no início + fluxos ponderados pelos dias até o fim
+
+    @property
+    def pct(self) -> Decimal | None:
+        if self.base.amount <= 0:
+            return None
+        with localcontext(DOMAIN_DECIMAL_CONTEXT):
+            return self.gain.amount / self.base.amount * _HUNDRED
+
+
+def valuation_periods(entries: Iterable[HoldingEntry], currency: Currency) -> list[ValuationPeriod]:
+    """Períodos em que o rendimento é conhecido.
+
+    Um período termina num saldo informado ou num resgate acima do valor (vencimento
+    com juros) e começa no saldo anterior (ou no primeiro aporte). Encerramento sem
+    valor e resgate que só zera, sem saldo antes, não dizem quanto rendeu: o período
+    é descartado e o próximo começa no aporte seguinte.
+    """
+    periods: list[ValuationPeriod] = []
+    start: date | None = None
+    start_value = gained = Decimal(0)
+    flows: list[tuple[date, Decimal]] = []
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        for step in _steps(entries, currency):
+            day = step.entry.entry_date
+            if step.implicit:
+                # Valor de partida abre um período; resgate sem capital conhecido não diz
+                # quanto rendeu (o próximo período começa no aporte seguinte).
+                opening = step.entry.kind is HoldingEntryKind.BALANCE
+                start = day if opening else None
+                start_value, gained, flows = step.value_after, Decimal(0), []
+                continue
+            if start is None:
+                start, start_value, gained, flows = day, Decimal(0), Decimal(0), []
+            flow = step.principal_flow
+            if flow:
+                flows.append((day, flow))
+            gained += step.yield_delta
+            kind = step.entry.kind
+            measured = kind is HoldingEntryKind.BALANCE or step.yield_delta > 0
+            if measured:
+                periods.append(_period(start, day, start_value, flows, gained, currency))
+            if measured or step.value_after == 0:
+                # Novo período a partir daqui (ou do próximo aporte, se zerou).
+                start = day if step.value_after > 0 else None
+                start_value, gained, flows = step.value_after, Decimal(0), []
+    return periods
+
+
+def _period(  # noqa: PLR0917 - partes do período já calculadas
+    start: date,
+    end: date,
+    start_value: Decimal,
+    flows: list[tuple[date, Decimal]],
+    gained: Decimal,
+    currency: Currency,
+) -> ValuationPeriod:
+    span = Decimal((end - start).days)
+    weighted = Decimal(0)
+    for day, amount in flows:
+        weight = Decimal((end - day).days) / span if span > 0 else Decimal(1)
+        weighted += amount * weight
+    return ValuationPeriod(
+        start=start,
+        end=end,
+        gain=Money(gained, currency),
+        base=Money(start_value + weighted, currency),
+    )

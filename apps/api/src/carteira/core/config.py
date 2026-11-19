@@ -50,6 +50,11 @@ class Settings(BaseSettings):
     # pode ser criada; depois, contas novas exigem ALLOW_REGISTRATION=true.
     allow_registration: bool = False
 
+    # Comparação com o CDI: busca a série pública do Banco Central (só o código da
+    # série e o intervalo de datas; nenhum dado da pessoa). Desligue para não sair
+    # nenhuma requisição (ADR 0005).
+    benchmarks_enabled: bool = True
+
     @property
     def is_protected_env(self) -> bool:
         """Ambientes com dados reais: exigem segredos fortes e escondem /docs."""

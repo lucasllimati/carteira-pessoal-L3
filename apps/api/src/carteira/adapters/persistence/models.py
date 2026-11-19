@@ -95,6 +95,7 @@ _ASSET_CLASSES = (
 )
 _EVENT_KINDS = "('split', 'reverse_split', 'bonus', 'subscription')"
 _HOLDING_ENTRY_KINDS = "('deposit', 'withdrawal', 'balance', 'close')"
+_INDEX_SERIES = "('cdi')"
 _INCOME_KINDS = "('dividendo', 'jcp', 'rendimento', 'outro')"
 _CURRENCIES = "('BRL', 'USD')"
 
@@ -287,3 +288,20 @@ class ReserveGoalRow(_Timestamps, Base):
     currency: Mapped[str] = mapped_column(String(3), primary_key=True)
     monthly_cost: Mapped[Decimal] = mapped_column(Numeric(20, 2))
     months: Mapped[int] = mapped_column(Integer)
+
+
+class IndexRateRow(_Timestamps, Base):
+    """Taxa diária de um índice público (CDI). Referência global: sem `user_id`.
+
+    Só dias já publicados; dado fechado não é buscado de novo (regra pipelines.md).
+    """
+
+    __tablename__ = "index_rates"
+    __table_args__ = (
+        CheckConstraint(f"series IN {_INDEX_SERIES}", name="series_valid"),
+        CheckConstraint("rate >= 0 AND rate < 1", name="rate_range"),
+    )
+
+    series: Mapped[str] = mapped_column(String(16), primary_key=True)
+    rate_date: Mapped[date] = mapped_column(Date, primary_key=True)
+    rate: Mapped[Decimal] = mapped_column(Numeric(12, 8))  # % ao dia
