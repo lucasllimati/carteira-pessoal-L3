@@ -134,7 +134,8 @@ def test_statement_builds_positions_events_income_and_fixed_income(api: TestClie
         "income": (1, 1),
         "fixed_income": (1, 1),
     }
-    [rejected] = result["errors"]  # type: ignore[misc]
+    assert result["errors"] == []
+    [rejected] = result["rejected"]  # type: ignore[misc]
     assert rejected["line"] == 3
     assert "PETR4" in rejected["message"]
     assert {s["label"]: s["count"] for s in result["skipped"]} == {"Empréstimo": 1}  # type: ignore[union-attr]
@@ -272,3 +273,100 @@ def test_event_routes_require_login_and_the_web_header(api: TestClient) -> None:
     split = {"event_date": "2026-06-01", "ticker": "ITSA4", "kind": "split", "quantity": "1"}
 
     assert api.post("/corporate-events", json=split).status_code == 403
+
+
+def test_negociacao_after_the_statement_moves_the_trade_to_the_trading_day(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    send(api, STATEMENT)  # compra de ITSA4 liquidada em 12/01
+
+    result = send(
+        api,
+        negociacao(
+            ["08/01/2026", "Compra", "Mercado à Vista", "-", BROKER, "ITSA4", 100, 10, 1000],
+            ["09/01/2026", "Venda", "Mercado à Vista", "-", BROKER, "ITSA4", 50, 11, 550],
+        ),
+        "neg.xlsx",
+    )
+
+    # A compra já existia (data corrigida para o pregão); a venda do dia 09 só fecha
+    # porque a compra passou para o dia 08.
+    assert (result["inserted"], result["duplicates"]) == (1, 1)
+    trades = {(t["side"], t["trade_date"]) for t in api.get("/trades").json()}
+    assert ("buy", "2026-01-08") in trades
+    assert ("buy", "2026-01-12") not in trades
+
+
+def test_one_settlement_for_two_trades_of_the_day_is_not_duplicated(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    send(
+        api,
+        negociacao(
+            ["08/01/2026", "Compra", "Mercado à Vista", "-", BROKER, "ITSA4", 60, 10, 600],
+            ["08/01/2026", "Compra", "Mercado à Vista", "-", BROKER, "ITSA4", 40, 10.10, 404],
+        ),
+        "neg.xlsx",
+    )
+
+    result = send(
+        api,
+        movimentacao(
+            ["Credito", "12/01/2026", LIQ, "ITSA4 - ITAUSA", BROKER, 100, 10.04, 1004, "ITSA4"]
+        ),
+    )
+
+    assert {c["kind"]: c["inserted"] for c in result["breakdown"]}["trades"] == 0  # type: ignore[union-attr]
+    assert positions(api)["ITSA4"]["quantity"] == "100"
+
+
+def test_near_miss_from_another_source_is_flagged(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    send(
+        api,
+        negociacao(
+            ["08/01/2026", "Compra", "Mercado à Vista", "-", BROKER, "ITSA4", 100, 10, 1000]
+        ),
+        "neg.xlsx",
+    )
+
+    result = send(
+        api,
+        movimentacao(
+            ["Credito", "12/01/2026", LIQ, "ITSA4 - ITAUSA", BROKER, 90, 10, 900, "ITSA4"]
+        ),
+    )
+
+    assert any("parecem já existir" in note for note in result["notes"])  # type: ignore[union-attr]
+
+
+def test_sale_with_pending_cost_is_flagged(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    send(api, STATEMENT)
+    send(
+        api,
+        movimentacao(["Debito", "20/06/2026", LIQ, "ITSA4 - ITAUSA", BROKER, 10, 12, 120, "ITSA4"]),
+    )
+
+    [sale] = api.get("/portfolio").json()["realized"]
+
+    assert sale["cost_pending"] is True
+
+
+def test_holdings_limit_is_checked_before_the_heavy_work(
+    api: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from carteira.application import imports  # noqa: PLC0415
+
+    def boom(*_args: object, **_kwargs: object) -> object:
+        raise AssertionError("não devia chegar aqui")
+
+    monkeypatch.setattr(imports, "MAX_HOLDINGS_PER_USER", 0)
+    monkeypatch.setattr(imports, "_store_positions", boom)
+    login_as(api, "ana@example.com")
+
+    response = api.post(
+        "/imports",
+        files={"file": ("extrato.xlsx", STATEMENT, "application/octet-stream")},
+        headers=WEB,
+    )
+
+    assert response.status_code == 422

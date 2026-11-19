@@ -10,6 +10,7 @@
   (nome, classe, instituição, reserva) pode ser editado sempre.
 """
 
+import re
 import unicodedata
 import uuid
 from collections import defaultdict
@@ -45,6 +46,11 @@ from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.classes import AssetClass, require_class_for_currency
 
 MAX_NAME = 80
+# Texto livre não é lugar de dado bancário: "ag 0001", "cc 1234", "12345-6", CPF.
+_ACCOUNT_LIKE = re.compile(
+    r"\b(?:ag(?:[eê]ncia)?|c/?c|conta|cpf)\b\W{0,3}\d|\d{4,}-\d|\d{3}\.\d{3}\.\d{3}-?\d{2}",
+    re.IGNORECASE,
+)
 ENTRY_LABEL = {
     HoldingEntryKind.DEPOSIT: "aporte",
     HoldingEntryKind.WITHDRAWAL: "resgate",
@@ -81,6 +87,11 @@ class HoldingDraft:
             raise InvalidTransactionError("Dê um nome ao investimento.")
         institution = clean_text(self.institution or "", "Instituição")
         object.__setattr__(self, "institution", institution or None)
+        for text in (self.name, institution):
+            if _ACCOUNT_LIKE.search(text):
+                raise InvalidTransactionError(
+                    "Não coloque número de conta, agência ou CPF no nome nem na instituição."
+                )
         require_class_for_currency(self.asset_class, self.currency)
 
 

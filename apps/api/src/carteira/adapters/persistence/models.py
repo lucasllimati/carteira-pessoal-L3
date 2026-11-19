@@ -10,6 +10,7 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
     Numeric,
@@ -223,6 +224,9 @@ class HoldingRow(_Timestamps, Base):
     __table_args__ = (
         Index(None, "user_id"),
         UniqueConstraint("user_id", "source_ref"),
+        # Alvo da FK composta dos movimentos: movimento só aponta para investimento do
+        # mesmo usuário (defesa em profundidade, além do filtro nos repositórios).
+        UniqueConstraint("user_id", "id"),
         CheckConstraint(f"asset_class IN {_ASSET_CLASSES}", name="asset_class_valid"),
         CheckConstraint(f"currency IN {_CURRENCIES}", name="currency_valid"),
     )
@@ -243,6 +247,9 @@ class HoldingEntryRow(_Timestamps, Base):
     __tablename__ = "holding_entries"
     __table_args__ = (
         UniqueConstraint("user_id", "dedupe_key"),
+        ForeignKeyConstraint(
+            ["user_id", "holding_id"], ["holdings.user_id", "holdings.id"], ondelete="CASCADE"
+        ),
         Index(None, "holding_id", "entry_date"),
         Index(None, "user_id"),
         Index(None, "import_id"),
@@ -254,7 +261,7 @@ class HoldingEntryRow(_Timestamps, Base):
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
-    holding_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("holdings.id", ondelete="CASCADE"))
+    holding_id: Mapped[uuid.UUID] = mapped_column()
     import_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("imports.id", ondelete="CASCADE")
     )

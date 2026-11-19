@@ -24,8 +24,8 @@
   - Um lançamento salvo nunca é descartado.
   - Negociação e CSV continuam estritos.
 - **Casamento entre fontes.**
-  - **Regra:** uma liquidação (Movimentação) e um negócio de outra fonte são o mesmo quando batem ativo, lado, quantidade, preço e moeda, com o pregão até 7 dias antes da liquidação.
-  - **Efeito:** cada lançamento casa uma vez, nas duas ordens de importação.
+  - **Regra:** uma liquidação (Movimentação) e um negócio de outra fonte são o mesmo quando batem ativo, lado, quantidade, preço e moeda, com o pregão até 7 dias antes da liquidação. Também casam por soma, quando a B3 junta os negócios do mesmo pregão numa liquidação.
+  - **Efeito:** cada lançamento casa uma vez, nas duas ordens de importação. Quando a fonte com a data do pregão chega depois, o lançamento salvo passa a usar essa data e os custos dela, porque a data do pregão é a que vale para o IR. Sem par, mas com o mesmo ativo e lado na semana, a importação avisa que pode haver duplicata.
 
 ## Alternativas consideradas
 
@@ -50,7 +50,7 @@
   - preço médio do extrato sem corretagem e com data de liquidação;
   - rendimento da renda fixa depende de a pessoa informar o saldo;
   - custo de bonificação e subscrição depende da pessoa;
-  - o casamento falha se a B3 agregar negócios do dia numa liquidação só;
+  - o casamento por soma não cobre liquidações que juntem pregões diferentes;
   - a classificação fiscal do leilão de frações segue em aberto (dúvida 6).
 - **Revisar quando:**
   - houver notas de corretagem (custos e data do pregão);

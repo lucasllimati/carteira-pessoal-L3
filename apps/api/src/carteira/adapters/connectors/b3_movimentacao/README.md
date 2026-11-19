@@ -36,7 +36,11 @@ As regras saíram da leitura **estrutural** de um extrato real (só tipos de lin
 
 ## Limitações
 
-- Data de liquidação, não do pregão, e sem custos: para preço médio com corretagem (e, no futuro, IR), importe também as notas ou o Excel de Negociação. A aplicação reconhece o mesmo negócio nas duas fontes (`application/reconcile.py`).
+- Data de liquidação, não do pregão, e sem custos: para preço médio com corretagem (e, no futuro, IR), importe também as notas ou o Excel de Negociação. A aplicação reconhece o mesmo negócio nas duas fontes, inclusive quando a B3 junta os negócios do dia numa liquidação só, e passa a usar a data do pregão (`application/reconcile.py`).
+- Renda fixa: o sentido vem de Entrada/Saída. "COMPRA / VENDA" aceita os dois (crédito = aporte, débito = resgate); os outros rótulos só o sentido esperado (aplicação em débito, por exemplo, vira erro de linha).
+- Empréstimo de ações: devolução parcial (saem 100, voltam 50 + 50) e compra real da mesma quantidade logo depois do início de um empréstimo podem ser confundidas com a volta. Confira em Lançamentos se usar aluguel de ações.
+- Grupamento: a quantidade da B3 é a nova quantidade total. Linhas do mesmo dia somam (instituições diferentes no extrato consolidado); se uma delas tiver problema, o grupamento inteiro é descartado. Com extratos separados por instituição, o segundo grupamento substituiria o primeiro: use o consolidado. Grupamento que não reduz a quantidade é recusado.
+- Células numéricas passam pelos mesmos limites do texto (infinito, NaN e números gigantes viram erro de linha); textos de Produto e Movimentação perdem caracteres invisíveis e de controle antes de virar nome ou chave.
 - Custo de bonificação e subscrição: a pessoa informa em Lançamentos → Eventos.
 - Ainda não entram: aluguel recebido (Empréstimo com valor), reembolsos, venda de direitos, resgate de cotas de fundo listado e incorporações.
 - A chave de deduplicação não usa a instituição: exporte o extrato consolidado da B3.

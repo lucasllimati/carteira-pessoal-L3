@@ -93,6 +93,8 @@ class SaleOut(BaseModel):
     cost_basis: str
     profit: str
     currency: str
+    # Custo baixado inclui ações de bonificação ou subscrição com custo a informar.
+    cost_pending: bool = False
 
 
 class LineErrorOut(BaseModel):
@@ -304,6 +306,7 @@ def _build_response(
                 cost_basis=_amount(s.cost_basis),
                 profit=_amount(s.profit),
                 currency=s.cost_basis.currency,
+                cost_pending=s.cost_pending,
             )
             for s in result.state.realized
         ],

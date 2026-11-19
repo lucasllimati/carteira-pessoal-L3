@@ -77,6 +77,8 @@ class ImportOut(BaseModel):
     duplicates: int
     already_imported: bool
     errors: list[LineErrorOut]
+    # Lançamentos do extrato que não fecharam com a carteira salva (linha e motivo).
+    rejected: list[LineErrorOut] = []
     breakdown: list[ImportCountOut] = []
     skipped: list[SkippedOut] = []
     notes: list[str] = []
@@ -130,6 +132,7 @@ def create_import(
         duplicates=result.duplicates,
         already_imported=result.already_imported,
         errors=[LineErrorOut(line=e.line, message=e.message) for e in result.errors],
+        rejected=[LineErrorOut(line=e.line, message=e.message) for e in result.rejected],
         breakdown=[
             ImportCountOut(kind=c.kind, read=c.read, inserted=c.inserted) for c in result.breakdown
         ],

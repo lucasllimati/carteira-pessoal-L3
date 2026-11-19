@@ -167,6 +167,9 @@ def test_holding_can_be_edited_but_not_change_currency(api: TestClient) -> None:
         {**CDB, "first_entry": {"entry_date": "2026-01-05", "kind": "deposit", "amount": "0"}},
         {**CDB, "first_entry": {"entry_date": "2026-01-05", "kind": "deposit", "amount": "1.001"}},
         {**CDB, "first_entry": {"entry_date": "0026-01-05", "kind": "deposit", "amount": "1"}},
+        {**CDB, "name": "Conta corrente ag 0001 cc 12345-6"},
+        {**CDB, "institution": "Banco X conta 98765"},
+        {**CDB, "name": "Reserva CPF 123.456.789-00"},
     ],
 )
 def test_invalid_holdings_are_rejected(api: TestClient, payload: dict[str, object]) -> None:
@@ -227,3 +230,18 @@ def test_holding_routes_require_login_and_the_web_header(api: TestClient) -> Non
     assert api.delete(f"/holdings/{holding_id}").status_code == 403
     goal = {"monthly_cost": "1.00", "months": 1}
     assert api.put("/reserve/goal/BRL", json=goal).status_code == 403
+
+
+def test_starting_balance_is_not_yield(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    first = {"entry_date": "2026-09-01", "kind": "balance", "amount": "30000.00"}
+    holding_id = create(api, {**RESERVA, "first_entry": first})
+    entry(api, holding_id, "2026-10-01", "balance", "30270.00")
+
+    holding = api.get(f"/holdings/{holding_id}").json()["holding"]
+
+    assert (holding["current_value"], holding["yield_amount"], holding["incomplete"]) == (
+        "30270.00",
+        "270.00",
+        False,
+    )

@@ -173,7 +173,7 @@ Investimento acompanhado pelo valor (renda fixa, Tesouro, fundos, cripto, saldo 
 | is_emergency_reserve | BOOLEAN | não | P2 | Faz parte da reserva de emergência (fica fora do patrimônio, das classes e do plano) |
 | source_ref | VARCHAR(64) | sim | P3 | SHA-256 do produto da B3 quando criado por importação; nulo = manual |
 
-- **Únicos:** `uq_holdings__user_id_source_ref` · **Índices:** `ix_holdings__user_id`
+- **Únicos:** `uq_holdings__user_id_source_ref` e `uq_holdings__user_id_id` (alvo da FK composta dos movimentos) · **Índices:** `ix_holdings__user_id`
 - **Derivados:** valor atual, rendimento, encerrado (`domain/holdings.py`)
 
 ## `holding_entries`
@@ -184,10 +184,10 @@ Movimentos de um investimento por valor.
 |---|---|---|---|---|
 | id | UUID | não | P3 | Identificador |
 | user_id | UUID | não | P3 | Dono (FK, cascade) |
-| holding_id | UUID | não | P3 | Investimento (FK, cascade) |
+| holding_id | UUID | não | P3 | Investimento: FK composta `(user_id, holding_id)` → `holdings (user_id, id)`, cascade (movimento só aponta para investimento do mesmo usuário) |
 | import_id | UUID | sim | P3 | Importação de origem; nulo = manual (cascade) |
 | entry_date | DATE | não | P2 | Data do movimento |
-| kind | VARCHAR(16) | não | P3 | `deposit` (aporte), `withdrawal` (resgate), `balance` (saldo informado) ou `close` (encerramento sem valor) (check) |
+| kind | VARCHAR(16) | não | P3 | `deposit` (aporte), `withdrawal` (resgate), `balance` (saldo informado; o primeiro, sem nada antes, é o valor de partida) ou `close` (encerramento sem valor) (check) |
 | amount | NUMERIC(20,2) | não | P2 | Valor na moeda do investimento; aporte e resgate > 0, saldo ≥ 0, encerramento = 0 (checks) |
 | dedupe_key | VARCHAR(64) | não | P3 | SHA-256 do investimento, data, tipo, valor e ocorrência |
 

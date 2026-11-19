@@ -41,6 +41,7 @@ from carteira.adapters.connectors.base import (
     ParseError,
     ParseResult,
     RowError,
+    clean_cell_text,
     normalize_label,
     parse_date,
     parse_decimal,
@@ -85,14 +86,18 @@ _EVENTS = {
     "bonificacao em ativos": CorporateEventKind.BONUS,
     "atualizacao": CorporateEventKind.SUBSCRIPTION,
 }
-_FIXED_INCOME = {
-    "aplicacao": HoldingEntryKind.DEPOSIT,
-    "compra / venda": HoldingEntryKind.DEPOSIT,
-    "compra": HoldingEntryKind.DEPOSIT,
-    "vencimento": HoldingEntryKind.WITHDRAWAL,
-    "resgate antecipado": HoldingEntryKind.WITHDRAWAL,
-    "resgate": HoldingEntryKind.WITHDRAWAL,
+# Renda fixa: o sentido vem de Entrada/Saída (crédito = aporte, débito = resgate). Cada
+# rótulo aceita só o sentido esperado; "COMPRA / VENDA" aceita os dois.
+_DEPOSIT, _WITHDRAWAL = HoldingEntryKind.DEPOSIT, HoldingEntryKind.WITHDRAWAL
+_FIXED_INCOME: dict[str, dict[bool, HoldingEntryKind]] = {
+    "aplicacao": {True: _DEPOSIT},
+    "compra": {True: _DEPOSIT},
+    "compra / venda": {True: _DEPOSIT, False: _WITHDRAWAL},
+    "vencimento": {False: _WITHDRAWAL},
+    "resgate antecipado": {False: _WITHDRAWAL},
+    "resgate": {False: _WITHDRAWAL},
 }
+_REVERSE_SPLIT_LABEL = "grupamento"
 _B3_CODE = re.compile(r"[A-Z0-9]{4}([0-9]{1,2})")  # só dígitos ASCII
 # Finais de direitos (1, 2; 12 nos FIIs) e recibos de subscrição (9, 10; 13 a 15).
 _RIGHTS_SUFFIXES = frozenset({"1", "2", "9", "10", "12", "13", "14", "15"})
@@ -176,8 +181,8 @@ def _to_row(
     def cell(position: int | None) -> object:
         return row[position] if position is not None and position < len(row) else None
 
-    label = " ".join(str(cell(index["movement"]) or "").split())
-    product = " ".join(str(cell(index["product"]) or "").split())
+    label = clean_cell_text(cell(index["movement"]))
+    product = clean_cell_text(cell(index["product"]))
     code = product.split(" - ", 1)[0].strip().upper()
     return _Row(
         line=line,
@@ -207,11 +212,35 @@ def _is_rights(ticker: str | None) -> bool:
 def _interpret(rows: list[_Row], result: ParseResult) -> None:
     lending_returns = _lending_returns(rows)
     reverse_splits: dict[tuple[date, str], int] = {}
+    broken_groups: set[tuple[date, str]] = set()
     for row in rows:
         try:
             _route(row, rows, lending_returns, reverse_splits, result)
-        except (RowError, DomainError) as exc:
-            result.errors.append(ParseError(row.line, str(exc)))
+        except (RowError, DomainError, ArithmeticError) as exc:
+            message = str(exc) if not isinstance(exc, ArithmeticError) else "Número inválido."
+            result.errors.append(ParseError(row.line, message))
+            if row.movement == _REVERSE_SPLIT_LABEL and row.ticker is not None:
+                broken_groups.add((row.day, row.ticker))
+    if broken_groups:
+        _drop_broken_reverse_splits(result, broken_groups)
+
+
+def _drop_broken_reverse_splits(result: ParseResult, broken: set[tuple[date, str]]) -> None:
+    """Grupamento é a soma das linhas do dia: com uma linha ruim, o total não vale."""
+    events, lines = [], []
+    for event, line in zip(result.events, result.event_lines, strict=True):
+        if (
+            event.kind is CorporateEventKind.REVERSE_SPLIT
+            and (event.event_date, event.ticker) in broken
+        ):
+            result.errors.append(
+                ParseError(line, "Grupamento descartado: outra linha do mesmo dia tem problema.")
+            )
+            continue
+        events.append(event)
+        lines.append(line)
+    result.events[:] = events
+    result.event_lines[:] = lines
 
 
 def _route(
@@ -236,7 +265,12 @@ def _route(
         result.trades.append(_trade(row, TradeSide.SELL))
         result.trade_lines.append(row.line)
     elif row.movement in _FIXED_INCOME and row.ticker is None:
-        result.fixed_income.append(_fixed_income(row, _FIXED_INCOME[row.movement]))
+        direction = _FIXED_INCOME[row.movement].get(row.credit)
+        if direction is None:
+            raise RowError(
+                f"{row.label} em {'crédito' if row.credit else 'débito'} não é esperado."
+            )
+        result.fixed_income.append(_fixed_income(row, direction))
     else:
         _skip(result, row.label)
 

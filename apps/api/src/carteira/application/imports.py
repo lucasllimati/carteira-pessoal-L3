@@ -24,6 +24,7 @@ import unicodedata
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
+from decimal import Decimal
 
 from carteira.adapters.connectors.base import FixedIncomeMovement, ParseError, ParseResult
 from carteira.adapters.persistence.repositories import (
@@ -53,7 +54,11 @@ from carteira.application.limits import (
     require_room,
 )
 from carteira.application.portfolio_preview import PortfolioPreview, parse_file
-from carteira.application.reconcile import settled_duplicates, traded_duplicates
+from carteira.application.reconcile import (
+    SourceMatch,
+    settled_duplicates,
+    traded_duplicates,
+)
 from carteira.domain.errors import DomainError
 from carteira.domain.holdings import HoldingEntryKind
 from carteira.domain.income import IncomeEvent
@@ -94,6 +99,7 @@ class ImportResult:
     duplicates: int
     already_imported: bool
     errors: tuple[ParseError, ...]
+    rejected: tuple[ParseError, ...] = ()  # lançamentos que não fecharam (extrato)
     breakdown: tuple[ImportCount, ...] = ()
     skipped: tuple[tuple[str, int], ...] = ()
     notes: tuple[str, ...] = ()
@@ -149,11 +155,13 @@ def import_file(
     require_room(repo.count_trades(user_id), len(parsed.trades), MAX_TRADES_PER_USER)
     keys = dedupe_keys(parsed.trades)
     known = repo.existing_keys(user_id, keys)
-    from_statement = traded_duplicates(parsed.trades, repo.list_trades_with_source(user_id))
+    saved = repo.list_trades_with_source(user_id)
+    match = traded_duplicates(parsed.trades, [(trade, source) for _, trade, source in saved])
+    _retime(repo, user_id, parsed.trades, saved, match)
     new = [
         (trade, key)
         for index, (trade, key) in enumerate(zip(parsed.trades, keys, strict=True))
-        if key not in known and index not in from_statement
+        if key not in known and index not in match.duplicates
     ]
     row = repo.add_import(
         user_id=user_id,
@@ -167,11 +175,7 @@ def import_file(
     row.trades_inserted = inserted
     build_portfolio(repo.list_ledger(user_id))  # valida o ledger inteiro; erro desfaz tudo
     repos.audit.record(user_id, "import.created", f"{safe_name}: {inserted} lançamento(s) novo(s)")
-    notes = (
-        (f"{len(from_statement)} negócio(s) já vieram pelo extrato de Movimentação.",)
-        if from_statement
-        else ()
-    )
+    notes = _source_notes(match, statement_first=True)
     return ImportResult(
         import_id=row.id,
         source=source,
@@ -222,6 +226,10 @@ def _import_statement(  # noqa: PLR0917 - etapa interna de import_file
         len(parsed.fixed_income),
         MAX_HOLDING_ENTRIES_PER_USER,
     )
+    # Todos os tetos antes do trabalho pesado (a recusa desfaz tudo de qualquer jeito).
+    refs = {_holding_ref(m.product) for m in parsed.fixed_income}
+    new_holdings = len(refs) - len(repos.holdings.by_source_refs(user_id, refs))
+    require_room(repos.holdings.count(user_id), new_holdings, MAX_HOLDINGS_PER_USER)
     row = repo.add_import(
         user_id=user_id,
         source=source,
@@ -250,7 +258,8 @@ def _import_statement(  # noqa: PLR0917 - etapa interna de import_file
         inserted=inserted,
         duplicates=total - inserted - len(positions.rejected),
         already_imported=False,
-        errors=(*parsed.errors, *positions.rejected),
+        errors=tuple(parsed.errors),
+        rejected=positions.rejected,
         breakdown=(
             ImportCount("trades", len(parsed.trades), positions.trades),
             ImportCount("events", len(parsed.events), positions.events),
@@ -276,7 +285,7 @@ class _PositionsOutcome:
     trades: int
     events: int
     rejected: tuple[ParseError, ...]
-    cross_source: int
+    source_match: SourceMatch
     pending_costs: int
 
 
@@ -291,7 +300,8 @@ def _store_positions(
     repo = repos.ledger
     trade_keys = dedupe_keys(parsed.trades)
     known_trades = repo.existing_keys(user_id, trade_keys)
-    cross = settled_duplicates(parsed.trades, repo.list_trades_with_source(user_id))
+    saved = [(trade, source) for _, trade, source in repo.list_trades_with_source(user_id)]
+    match = settled_duplicates(parsed.trades, saved)
     event_keys = keys_in_order(event_fields(event) for event in parsed.events)
     known_events = repos.events.existing_keys(user_id, event_keys)
 
@@ -299,7 +309,7 @@ def _store_positions(
     candidates: list[tuple[LedgerEntry, str, int]] = [
         (trade, key, _line(parsed.trade_lines, i))
         for i, (trade, key) in enumerate(zip(parsed.trades, trade_keys, strict=True))
-        if key not in known_trades and i not in cross
+        if key not in known_trades and i not in match.duplicates
     ]
     candidates += [
         (event, key, _line(parsed.event_lines, i))
@@ -321,9 +331,52 @@ def _store_positions(
         trades=trades,
         events=len(events),
         rejected=rejected,
-        cross_source=len(cross),
+        source_match=match,
         pending_costs=sum(1 for event, _ in new_events if event.cost_pending),
     )
+
+
+def _retime(
+    repo: LedgerRepository,
+    user_id: uuid.UUID,
+    trades: Sequence[Trade],
+    saved: Sequence[tuple[uuid.UUID, Trade, str | None]],
+    match: SourceMatch,
+) -> None:
+    """Negócio que já veio pelo extrato (data de liquidação): passa a valer a data do
+    pregão e os custos da fonte nova. Vale também quando a B3 juntou vários negócios
+    do mesmo pregão numa liquidação só (custos somados).
+    """
+    groups: dict[int, list[Trade]] = {}
+    for index, saved_index in match.duplicates.items():
+        groups.setdefault(saved_index, []).append(trades[index])
+    for saved_index, group in groups.items():
+        trade_id, current, _ = saved[saved_index]
+        fees = sum((t.fees.amount for t in group), Decimal(0))
+        day = group[0].trade_date
+        if day != current.trade_date or fees != current.fees.amount:
+            repo.retime_trade(user_id, trade_id, day, fees)
+
+
+def _source_notes(match: SourceMatch, *, statement_first: bool) -> tuple[str, ...]:
+    notes: list[str] = []
+    if match.duplicates and statement_first:
+        notes.append(
+            f"{len(match.duplicates)} negócio(s) já vieram pelo extrato de Movimentação: "
+            "não foram duplicados e passaram a usar a data do pregão."
+        )
+    elif match.duplicates:
+        notes.append(
+            f"{len(match.duplicates)} liquidação(ões) já estavam lançadas por outra fonte "
+            "e não foram duplicadas."
+        )
+    if match.near_misses:
+        notes.append(
+            f"{match.near_misses} lançamento(s) parecem já existir por outra fonte (mesmo "
+            "ativo e lado na mesma semana, com quantidade ou preço diferentes). Confira em "
+            "Lançamentos para não contar duas vezes."
+        )
+    return tuple(notes)
 
 
 def _holding_ref(product: str) -> str:
@@ -374,11 +427,7 @@ def _statement_notes(parsed: ParseResult, positions: _PositionsOutcome) -> tuple
             f"{positions.pending_costs} bonificação(ões) ou subscrição(ões) sem custo por "
             "ação: informe em Lançamentos, Eventos, para o preço médio ficar certo."
         )
-    if positions.cross_source:
-        notes.append(
-            f"{positions.cross_source} liquidação(ões) já estavam lançadas por outra fonte "
-            "e não foram duplicadas."
-        )
+    notes.extend(_source_notes(positions.source_match, statement_first=False))
     if positions.trades:
         notes.append(
             "O extrato não traz corretagem nem emolumentos e usa a data de liquidação: "
@@ -426,9 +475,10 @@ def delete_import(repos: Repositories, user_id: uuid.UUID, import_id: uuid.UUID)
     if row is None:
         raise ImportNotFoundError("Importação não encontrada.")
     file_name = row.file_name
+    touched = repos.holdings.holdings_of_import(user_id, import_id)
     # Proventos, eventos e movimentos importados saem junto (ON DELETE CASCADE).
     repo.delete_import(user_id, import_id)
-    repos.holdings.delete_empty_imported(user_id)
+    repos.holdings.delete_empty_imported(user_id, touched)
     try:
         build_portfolio(repo.list_ledger(user_id))
     except DomainError:

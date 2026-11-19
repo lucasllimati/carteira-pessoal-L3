@@ -96,6 +96,7 @@ class HoldingOut(BaseModel):
     as_of: date | None
     closed: bool
     entries: int
+    incomplete: bool  # resgate sem aplicação conhecida: rendimento desconhecido
 
 
 class EntryOut(BaseModel):
@@ -142,6 +143,7 @@ def holding_out(view: cases.HoldingView) -> HoldingOut:
         as_of=summary.as_of,
         closed=summary.closed,
         entries=len(view.entries),
+        incomplete=summary.incomplete,
     )
 
 

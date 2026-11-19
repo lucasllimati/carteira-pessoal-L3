@@ -129,6 +129,7 @@ def upgrade() -> None:
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_holdings")),
         sa.UniqueConstraint("user_id", "source_ref", name=op.f("uq_holdings__user_id_source_ref")),
+        sa.UniqueConstraint("user_id", "id", name=op.f("uq_holdings__user_id_id")),
     )
     op.create_index(op.f("ix_holdings__user_id"), "holdings", ["user_id"], unique=False)
     op.create_table(
@@ -167,9 +168,9 @@ def upgrade() -> None:
             name=op.f("ck_holding_entries__close_without_amount"),
         ),
         sa.ForeignKeyConstraint(
-            ["holding_id"],
-            ["holdings.id"],
-            name=op.f("fk_holding_entries__holding_id__holdings"),
+            ["user_id", "holding_id"],
+            ["holdings.user_id", "holdings.id"],
+            name=op.f("fk_holding_entries__user_id__holdings"),
             ondelete="CASCADE",
         ),
         sa.ForeignKeyConstraint(

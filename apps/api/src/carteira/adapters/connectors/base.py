@@ -99,18 +99,12 @@ def parse_decimal(raw: object, *, decimal_comma: bool) -> Decimal:
     if isinstance(raw, bool):
         raise RowError("Número inválido.")
     if isinstance(raw, int):
-        return Decimal(raw)
-    if isinstance(raw, float):
-        return Decimal(repr(raw))  # menor representação decimal do float (10.53 → 10.53)
-    if len(str(raw)) > MAX_NUMBER_CHARS:  # antes de qualquer trabalho proporcional ao tamanho
-        raise RowError("Número fora do intervalo aceito.")
-    text = str(raw).replace("R$", "").replace("US$", "").replace("\xa0", "").replace(" ", "")
-    if decimal_comma:
-        text = text.replace(".", "").replace(",", ".")
-    try:
-        value = Decimal(text)
-    except InvalidOperation:
-        raise RowError("Número inválido.") from None
+        value = Decimal(raw)
+    elif isinstance(raw, float):
+        value = Decimal(repr(raw))  # menor representação decimal do float (10.53 → 10.53)
+    else:
+        value = _decimal_from_text(raw, decimal_comma=decimal_comma)
+    # Células numéricas também passam pelos limites (1E999 vira infinito no float).
     if not value.is_finite():
         raise RowError("Número inválido.")
     if (
@@ -119,6 +113,26 @@ def parse_decimal(raw: object, *, decimal_comma: bool) -> Decimal:
     ):
         raise RowError("Número fora do intervalo aceito.")
     return value
+
+
+def _decimal_from_text(raw: object, *, decimal_comma: bool) -> Decimal:
+    if len(str(raw)) > MAX_NUMBER_CHARS:  # antes de qualquer trabalho proporcional ao tamanho
+        raise RowError("Número fora do intervalo aceito.")
+    text = str(raw).replace("R$", "").replace("US$", "").replace("\xa0", "").replace(" ", "")
+    if decimal_comma:
+        text = text.replace(".", "").replace(",", ".")
+    try:
+        return Decimal(text)
+    except InvalidOperation:
+        raise RowError("Número inválido.") from None
+
+
+def clean_cell_text(raw: object) -> str:
+    """Texto de célula comparável e seguro de exibir: NFKC, sem caracteres de controle
+    ou invisíveis (categoria Unicode C, como U+200B e U+202E) e espaços normalizados."""
+    text = unicodedata.normalize("NFKC", str(raw or ""))
+    text = "".join(char for char in text if not unicodedata.category(char).startswith("C"))
+    return " ".join(text.split())
 
 
 def parse_ticker(raw: object) -> str:

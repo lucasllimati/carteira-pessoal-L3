@@ -2,7 +2,7 @@
 
 import uuid
 from collections.abc import Iterable, Mapping, Sequence
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import delete, func, select
@@ -221,15 +221,29 @@ class LedgerRepository:
         ).all()
         return [*self.list_trades(user_id), *(to_corporate_event(row) for row in events)]
 
-    def list_trades_with_source(self, user_id: uuid.UUID) -> list[tuple[Trade, str | None]]:
-        """Negociações com a fonte da importação (`None` = lançada à mão)."""
+    def list_trades_with_source(
+        self, user_id: uuid.UUID
+    ) -> list[tuple[uuid.UUID, Trade, str | None]]:
+        """Negociações com id e a fonte da importação (`None` = lançada à mão)."""
         rows = self._session.execute(
             select(TradeRow, ImportRow.source)
             .outerjoin(ImportRow, ImportRow.id == TradeRow.import_id)
             .where(TradeRow.user_id == user_id)
             .order_by(TradeRow.trade_date, TradeRow.created_at, TradeRow.id)
         ).all()
-        return [(_to_trade(row), source) for row, source in rows]
+        return [(row.id, _to_trade(row), source) for row, source in rows]
+
+    def retime_trade(
+        self, user_id: uuid.UUID, trade_id: uuid.UUID, trade_date: date, fees: Decimal
+    ) -> None:
+        """Data do pregão (e custos) no lugar da data de liquidação de um negócio salvo.
+
+        A `dedupe_key` não muda: reimportar o extrato continua reconhecendo o negócio.
+        """
+        row = self.get_trade(user_id, trade_id)
+        if row is not None:
+            row.trade_date = trade_date
+            row.fees = fees
 
     def list_trade_rows(self, user_id: uuid.UUID) -> Sequence[TradeRow]:
         """Lançamentos como estão gravados (com id e importação), para a exportação."""
@@ -651,13 +665,27 @@ class HoldingRepository:
             delete(HoldingRow).where(HoldingRow.user_id == user_id, HoldingRow.id == holding_id)
         )
 
-    def delete_empty_imported(self, user_id: uuid.UUID) -> int:
-        """Apaga investimentos criados por importação que ficaram sem movimentos."""
+    def holdings_of_import(self, user_id: uuid.UUID, import_id: uuid.UUID) -> set[uuid.UUID]:
+        """Investimentos que receberam movimentos desta importação."""
+        return set(
+            self._session.scalars(
+                select(HoldingEntryRow.holding_id)
+                .where(HoldingEntryRow.user_id == user_id, HoldingEntryRow.import_id == import_id)
+                .distinct()
+            )
+        )
+
+    def delete_empty_imported(self, user_id: uuid.UUID, among: Iterable[uuid.UUID]) -> int:
+        """Apaga, entre `among`, os criados por importação que ficaram sem movimentos."""
+        ids = list(among)
+        if not ids:
+            return 0
         has_entries = select(HoldingEntryRow.id).where(HoldingEntryRow.holding_id == HoldingRow.id)
         result = self._session.execute(
             delete(HoldingRow)
             .where(
                 HoldingRow.user_id == user_id,
+                HoldingRow.id.in_(ids),
                 HoldingRow.source_ref.is_not(None),
                 ~has_entries.exists(),
             )

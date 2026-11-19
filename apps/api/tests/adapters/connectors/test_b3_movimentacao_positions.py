@@ -356,3 +356,68 @@ def test_lending_pairing_stays_fast_on_a_hostile_statement() -> None:
     returns = parser._lending_returns(rows)
 
     assert len(returns) == 3000
+
+
+def test_fixed_income_direction_comes_from_entrada_saida() -> None:
+    cdb = "CDB - CDB0000EXEMPLO - BANCO EXEMPLO S/A"
+    result = parse_b3_movimentacao(
+        xlsx(
+            ["Credito", "02/01/2025", "COMPRA / VENDA", cdb, BROKER, 1, 1000, 1000],
+            ["Debito", "02/06/2025", "COMPRA / VENDA", cdb, BROKER, 1, 1050, 1050],
+            ["Debito", "03/06/2025", "APLICAÇÃO", cdb, BROKER, 1, 10, 10],
+        )
+    )
+
+    assert [(m.entry.kind, m.entry.amount) for m in result.fixed_income] == [
+        (HoldingEntryKind.DEPOSIT, brl("1000")),
+        (HoldingEntryKind.WITHDRAWAL, brl("1050")),
+    ]
+    assert [error.line for error in result.errors] == [4]  # aplicação em débito: não é esperado
+
+
+def test_reverse_split_with_a_bad_line_is_dropped_whole() -> None:
+    result = parse_b3_movimentacao(
+        xlsx(
+            ["Credito", "11/04/2026", "Grupamento", "MGLU3 - MAGAZINE LUIZA", BROKER, 7, "-", "-"],
+            [
+                "Credito",
+                "11/04/2026",
+                "Grupamento",
+                "MGLU3 - MAGAZINE LUIZA",
+                "OUTRA",
+                "-",
+                "-",
+                "-",
+            ],
+        )
+    )
+
+    assert result.events == []
+    assert result.event_lines == []
+    assert {error.line for error in result.errors} == {2, 3}
+
+
+def test_infinite_or_huge_numeric_cells_are_line_errors() -> None:
+    result = parse_b3_movimentacao(
+        xlsx(
+            ["Credito", "12/01/2026", LIQ, "ITSA4 - ITAUSA", BROKER, float("inf"), 10, 10],
+            ["Credito", "12/01/2026", LIQ, "BBAS3 - BB", BROKER, 10**30, 10, 10],
+            ["Credito", "13/01/2026", LIQ, "PETR4 - PETROBRAS", BROKER, 1, 30, 30],
+        )
+    )
+
+    assert sorted(error.line for error in result.errors) == [2, 3]
+    assert [trade.ticker for trade in result.trades] == ["PETR4"]
+
+
+def test_invisible_characters_do_not_create_a_second_product() -> None:
+    plain = "Tesouro Selic 2029"
+    sneaky = "Tesouro" + chr(0x200B) + " Selic 2029" + chr(0x202E)
+    result = parse_b3_movimentacao(
+        xlsx(
+            ["Credito", "02/01/2026", "Compra", plain, BROKER, 1, 100, 100],
+            ["Credito", "03/01/2026", "Compra", sneaky, BROKER, 1, 100, 100],
+        )
+    )
+
+    assert {m.product for m in result.fixed_income} == {plain}
