@@ -20,19 +20,23 @@ from pydantic import BaseModel
 from carteira.adapters.persistence.repositories import (
     AllocationRepository,
     AssetRepository,
+    AssetSettingsRepository,
     HoldingRepository,
+    IncomeRepository,
     LedgerRepository,
 )
 from carteira.api.deps import (
     CurrentUserId,
     Today,
     allocation,
+    asset_settings,
     assets,
     holdings,
     import_repositories,
     ledger,
     require_web_client,
 )
+from carteira.api.deps import income as income_repository
 from carteira.api.formatting import money_out
 from carteira.api.routes.portfolio import (
     MAX_UPLOAD_BYTES,
@@ -43,8 +47,10 @@ from carteira.api.routes.portfolio import (
 )
 from carteira.application import history, imports
 from carteira.application.allocation import parse_targets
+from carteira.application.asset_settings import ceilings, load_settings, ticker_targets
 from carteira.application.holdings import list_holdings
 from carteira.application.portfolio_preview import UnsupportedFileTypeError
+from carteira.application.position_metrics import MetricsInput
 from carteira.domain.errors import DomainError
 from carteira.domain.market import QuoteProvider
 
@@ -54,6 +60,18 @@ Assets = Annotated[AssetRepository, Depends(assets)]
 Allocation = Annotated[AllocationRepository, Depends(allocation)]
 Holdings = Annotated[HoldingRepository, Depends(holdings)]
 ImportRepos = Annotated[imports.Repositories, Depends(import_repositories)]
+
+
+class PortfolioExtras:
+    """Proventos e preferências por ativo usados nos números novos da carteira."""
+
+    def __init__(
+        self,
+        income: Annotated[IncomeRepository, Depends(income_repository)],
+        settings: Annotated[AssetSettingsRepository, Depends(asset_settings)],
+    ) -> None:
+        self.income = income
+        self.settings = settings
 
 
 class ImportCountOut(BaseModel):
@@ -180,6 +198,8 @@ def portfolio(
     asset_repo: Assets,
     allocation_repo: Allocation,
     holding_repo: Holdings,
+    more: Annotated[PortfolioExtras, Depends()],
+    today: Today,
     provider: Annotated[QuoteProvider, Depends(get_quote_provider)],
     quotes: Annotated[bool, Query(description="Busca cotações (envia só os tickers)")] = False,
     x_carteira_client: Annotated[str | None, Header()] = None,
@@ -193,13 +213,22 @@ def portfolio(
         result = imports.load_portfolio(repo, user_id)
     except DomainError as exc:  # pragma: no cover - o ledger é validado em cada importação
         raise _unprocessable(str(exc)) from None
+    overrides = asset_repo.classes(user_id)
+    settings = load_settings(more.settings, user_id)
+    known = set(repo.currencies_of(user_id, (s.ticker for s in settings)))
     return build_portfolio_response(
         result,
         quotes=quotes,
         provider=provider,
-        class_overrides=asset_repo.classes(user_id),
+        class_overrides=overrides,
         targets=parse_targets(allocation_repo.targets(user_id)),
         holdings=list_holdings(holding_repo, user_id),
+        metrics=MetricsInput(
+            income_events=tuple(more.income.list_events(user_id)),
+            ceilings=ceilings(settings),
+            targets=ticker_targets(settings, overrides, known),
+            today=today,
+        ),
     )
 
 

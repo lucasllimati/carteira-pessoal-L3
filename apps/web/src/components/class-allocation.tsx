@@ -6,8 +6,9 @@ import * as api from "@/lib/api";
 import type { AssetClass, ClassSlice, PlanItem } from "@/lib/api";
 import { CLASS_LABEL, CLASSES_BY_CURRENCY, targetsError, targetsPayload } from "@/lib/classes";
 import type { CurrencyCode } from "@/lib/format";
-import { formatMoney, formatPercent, toChartNumber } from "@/lib/format";
+import { formatMoney, formatPercent, formatQuantity, toChartNumber } from "@/lib/format";
 import { parseDecimalInput } from "@/lib/forms";
+import { targetGap } from "@/lib/rebalance";
 
 import { CurrencySwitch } from "./currency-switch";
 import { Modal } from "./modal";
@@ -85,6 +86,7 @@ function ClassRow({ slice, hidden }: { slice: ClassSlice; hidden: boolean }) {
   const current = toChartNumber(slice.weight_pct);
   const target = slice.target_pct === null ? null : toChartNumber(slice.target_pct);
   const gap = target === null ? null : current - target;
+  const money = targetGap(slice.target_gap);
   return (
     <li className="flex flex-col gap-1.5">
       <div className="flex items-baseline justify-between gap-3 text-sm">
@@ -122,6 +124,13 @@ function ClassRow({ slice, hidden }: { slice: ClassSlice; hidden: boolean }) {
           <span className={gap > 0 ? "text-accent-ink" : "text-brand"}>
             {gap > 0 ? "acima da meta" : "abaixo da meta"}{" "}
             {Math.abs(gap).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} p.p.
+            {money !== null && money.kind !== "on_target" && (
+              <>
+                {" · "}
+                {money.kind === "missing" ? "faltam " : "sobram "}
+                {formatMoney(money.amount, slice.currency, hidden)}
+              </>
+            )}
           </span>
         )}
       </p>
@@ -242,7 +251,8 @@ function PlanForm({ currency, hidden }: { currency: CurrencyCode; hidden: boolea
     <form onSubmit={(event) => void plan(event)} className="flex flex-col gap-4" noValidate>
       <p className="text-muted text-sm">
         O aporte vai para as classes que estão abaixo da meta, na proporção do que falta para cada
-        uma. Ninguém precisa vender nada.
+        uma. Com metas por ativo, o valor da classe é dividido entre os ativos do mesmo jeito, sem
+        os que estão acima do preço teto. Ninguém precisa vender nada.
       </p>
       <div className="flex flex-wrap items-end gap-3">
         <label className={`${LABEL} min-w-40 flex-1`}>
@@ -270,25 +280,94 @@ function PlanForm({ currency, hidden }: { currency: CurrencyCode; hidden: boolea
           aria-label="Sugestão de aporte por classe"
         >
           {items.map((item) => (
-            <li
-              key={item.asset_class}
-              className="flex items-center justify-between gap-3 py-2.5 text-sm"
-            >
-              <span>
-                <span className="font-semibold">{CLASS_LABEL[item.asset_class]}</span>
-                <span className="text-muted ml-2 tabular-nums">
-                  fica com {percent(item.after_pct)} (meta {percent(item.target_pct)})
+            <li key={item.asset_class} className="flex flex-col gap-2 py-2.5 text-sm">
+              <div className="flex items-center justify-between gap-3">
+                <span>
+                  <span className="font-semibold">{CLASS_LABEL[item.asset_class]}</span>
+                  <span className="text-muted ml-2 tabular-nums">
+                    fica com {percent(item.after_pct)} (meta {percent(item.target_pct)})
+                  </span>
                 </span>
-              </span>
-              <span
-                className={`font-semibold tabular-nums ${toChartNumber(item.amount) > 0 ? "text-brand" : "text-muted"}`}
-              >
-                {formatMoney(item.amount, currency, hidden)}
-              </span>
+                <span
+                  className={`font-semibold tabular-nums ${toChartNumber(item.amount) > 0 ? "text-brand" : "text-muted"}`}
+                >
+                  {formatMoney(item.amount, currency, hidden)}
+                </span>
+              </div>
+              <PlanTickers item={item} currency={currency} hidden={hidden} quotes={quotes} />
             </li>
           ))}
         </ul>
       )}
     </form>
+  );
+}
+
+/** 2º nível do plano: quanto vai para cada ativo da classe e as cotas que cabem. */
+function PlanTickers({
+  item,
+  currency,
+  hidden,
+  quotes,
+}: {
+  item: PlanItem;
+  currency: CurrencyCode;
+  hidden: boolean;
+  quotes: boolean;
+}) {
+  if (toChartNumber(item.amount) <= 0) return null;
+  if (!item.has_ticker_targets) {
+    return (
+      <p className="text-muted text-xs">
+        Para dividir entre os ativos, defina as metas dos ativos em Balanceamento.
+      </p>
+    );
+  }
+  return (
+    <div className="bg-mist/50 flex flex-col gap-1.5 rounded-xl p-3">
+      {item.tickers.length > 0 ? (
+        <ul
+          className="flex flex-col gap-1"
+          aria-label={`Ativos de ${CLASS_LABEL[item.asset_class]}`}
+        >
+          {item.tickers.map((ticker) => (
+            <li key={ticker.ticker} className="flex items-baseline justify-between gap-3">
+              <span>
+                <span className="font-medium">{ticker.ticker}</span>
+                {ticker.quantity !== null && ticker.price !== null && (
+                  <span className="text-muted ml-2 text-xs tabular-nums">
+                    {ticker.quantity === "0"
+                      ? `menos de 1 cota a ${formatMoney(ticker.price, currency, hidden)}`
+                      : `≈ ${formatQuantity(ticker.quantity, hidden)} ${ticker.quantity === "1" ? "cota" : "cotas"} a ${formatMoney(ticker.price, currency, hidden)}`}
+                  </span>
+                )}
+              </span>
+              <span className="tabular-nums">{formatMoney(ticker.amount, currency, hidden)}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-muted text-xs">
+          {item.above_ceiling.length > 0 || item.unpriced.length > 0
+            ? "Nenhum ativo com meta pode receber agora: o valor fica para a classe."
+            : "As metas dos ativos desta classe estão em 0%: o valor fica para a classe."}
+        </p>
+      )}
+      {item.above_ceiling.length > 0 && (
+        <p className="text-muted text-xs">
+          Fora por estar acima do preço teto: {item.above_ceiling.join(", ")}.
+        </p>
+      )}
+      {item.unpriced.length > 0 && (
+        <p className="text-muted text-xs">
+          Fora por estar sem cotação agora (têm preço teto): {item.unpriced.join(", ")}.
+        </p>
+      )}
+      {!quotes && (
+        <p className="text-muted text-xs">
+          Sem cotações, o preço teto não entra na conta e não dá para sugerir cotas.
+        </p>
+      )}
+    </div>
   );
 }

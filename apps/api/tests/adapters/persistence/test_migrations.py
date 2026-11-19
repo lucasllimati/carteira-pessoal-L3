@@ -24,6 +24,7 @@ TABLES = {
     "holding_entries",
     "reserve_goals",
     "index_rates",
+    "user_asset_settings",
 }
 
 

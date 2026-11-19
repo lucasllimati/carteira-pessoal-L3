@@ -5,14 +5,15 @@ from collections.abc import Iterable, Mapping, Sequence
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import delete, func, select
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import delete, exists, func, select, update
+from sqlalchemy.dialects.postgresql import distinct_on, insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from carteira.adapters.persistence.models import (
     AllocationTargetRow,
     AssetClassRow,
+    AssetSettingsRow,
     AuditEventRow,
     CorporateEventRow,
     HoldingEntryRow,
@@ -290,6 +291,58 @@ class LedgerRepository:
         )
         return Currency(currency) if currency is not None else None
 
+    def currencies_of(self, user_id: uuid.UUID, tickers: Iterable[str]) -> dict[str, Currency]:
+        """`currency_of` de vários ativos em duas consultas (negócios, depois eventos)."""
+        wanted = sorted(set(tickers))
+        if not wanted:
+            return {}
+        result: dict[str, Currency] = {}
+        trades = self._session.execute(
+            select(TradeRow.ticker, TradeRow.currency)
+            .where(TradeRow.user_id == user_id, TradeRow.ticker.in_(wanted))
+            .ext(distinct_on(TradeRow.ticker))
+            .order_by(TradeRow.ticker, TradeRow.trade_date.desc(), TradeRow.created_at.desc())
+        )
+        for ticker, currency in trades:
+            result[ticker] = Currency(currency)
+        missing = [ticker for ticker in wanted if ticker not in result]
+        if missing:
+            events = self._session.execute(
+                select(CorporateEventRow.ticker, CorporateEventRow.currency)
+                .where(CorporateEventRow.user_id == user_id, CorporateEventRow.ticker.in_(missing))
+                .ext(distinct_on(CorporateEventRow.ticker))
+                .order_by(
+                    CorporateEventRow.ticker,
+                    CorporateEventRow.event_date.desc(),
+                    CorporateEventRow.created_at.desc(),
+                )
+            )
+            for ticker, currency in events:
+                result[ticker] = Currency(currency)
+        return result
+
+    def drop_orphan_asset_settings(self, user_id: uuid.UUID) -> list[str]:
+        """Apaga preço teto e metas de ativos que saíram do histórico (sem negócio nem evento)
+        e devolve os tickers apagados, em ordem.
+
+        Chamado no fim de desfazer importação e de excluir/editar lançamento ou evento.
+        """
+        dropped = self._session.scalars(
+            delete(AssetSettingsRow)
+            .where(
+                AssetSettingsRow.user_id == user_id,
+                ~exists().where(
+                    TradeRow.user_id == user_id, TradeRow.ticker == AssetSettingsRow.ticker
+                ),
+                ~exists().where(
+                    CorporateEventRow.user_id == user_id,
+                    CorporateEventRow.ticker == AssetSettingsRow.ticker,
+                ),
+            )
+            .returning(AssetSettingsRow.ticker)
+        )
+        return sorted(dropped)
+
     def count_trades(self, user_id: uuid.UUID) -> int:
         return (
             self._session.scalar(
@@ -360,6 +413,99 @@ class AssetRepository:
                 AssetClassRow.user_id == user_id, AssetClassRow.ticker == ticker
             )
         )
+
+
+class AssetSettingsRepository:
+    """Preço teto e meta na classe de cada ativo (uma linha por usuário e ativo)."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def list_rows(self, user_id: uuid.UUID) -> Sequence[AssetSettingsRow]:
+        return self._session.scalars(
+            select(AssetSettingsRow)
+            .where(AssetSettingsRow.user_id == user_id)
+            .order_by(AssetSettingsRow.ticker)
+        ).all()
+
+    def set_ceiling(
+        self, user_id: uuid.UUID, ticker: str, currency: str, ceiling_price: Decimal
+    ) -> None:
+        statement = (
+            insert(AssetSettingsRow)
+            .values(user_id=user_id, ticker=ticker, currency=currency, ceiling_price=ceiling_price)
+            .on_conflict_do_update(
+                index_elements=["user_id", "ticker"],
+                set_={
+                    "ceiling_price": ceiling_price,
+                    "currency": currency,
+                    "updated_at": func.now(),
+                },
+            )
+        )
+        self._session.execute(statement)
+
+    def clear_ceiling(self, user_id: uuid.UUID, ticker: str) -> bool:
+        """Tira o teto; devolve se havia um. Linha sem meta sai inteira."""
+        mine = (AssetSettingsRow.user_id == user_id, AssetSettingsRow.ticker == ticker)
+        had = self._session.scalar(
+            select(AssetSettingsRow.ticker).where(
+                *mine, AssetSettingsRow.ceiling_price.is_not(None)
+            )
+        )
+        self._session.execute(
+            delete(AssetSettingsRow).where(*mine, AssetSettingsRow.target_pct.is_(None))
+        )
+        self._session.execute(
+            update(AssetSettingsRow)
+            .where(*mine, AssetSettingsRow.ceiling_price.is_not(None))
+            .values(ceiling_price=None, updated_at=func.now())
+        )
+        return had is not None
+
+    def replace_targets(
+        self,
+        user_id: uuid.UUID,
+        *,
+        currency: str,
+        asset_class: str,
+        targets: Mapping[str, Decimal],
+    ) -> None:
+        """Troca as metas por ativo de uma classe (dentro da transação da requisição)."""
+        of_class = (
+            AssetSettingsRow.user_id == user_id,
+            AssetSettingsRow.currency == currency,
+            AssetSettingsRow.target_class == asset_class,
+        )
+        self._session.execute(
+            delete(AssetSettingsRow).where(*of_class, AssetSettingsRow.ceiling_price.is_(None))
+        )
+        self._session.execute(
+            update(AssetSettingsRow)
+            .where(*of_class)
+            .values(target_class=None, target_pct=None, updated_at=func.now())
+        )
+        for ticker, target in targets.items():
+            statement = (
+                insert(AssetSettingsRow)
+                .values(
+                    user_id=user_id,
+                    ticker=ticker,
+                    currency=currency,
+                    target_class=asset_class,
+                    target_pct=target,
+                )
+                .on_conflict_do_update(
+                    index_elements=["user_id", "ticker"],
+                    set_={
+                        "currency": currency,
+                        "target_class": asset_class,
+                        "target_pct": target,
+                        "updated_at": func.now(),
+                    },
+                )
+            )
+            self._session.execute(statement)
 
 
 class AllocationRepository:

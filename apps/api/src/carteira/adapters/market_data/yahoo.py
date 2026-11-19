@@ -19,7 +19,7 @@ from collections import OrderedDict
 from collections.abc import Mapping
 from concurrent.futures import FIRST_EXCEPTION, Future, ThreadPoolExecutor, wait
 from datetime import UTC, datetime, timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_EVEN, Decimal
 from http.cookiejar import CookieJar, DefaultCookiePolicy
 from threading import Lock
 
@@ -37,7 +37,13 @@ CACHE_MAX_ENTRIES = 2048
 MAX_RESPONSE_BYTES = 1_000_000
 MAX_PARALLEL_REQUESTS = 6
 MAX_PRICE = Decimal(10) ** 9
+# Escala do preço no banco (NUMERIC(20, 8)): abaixo disso a cotação é tratada como inválida.
+MIN_PRICE = Decimal("0.00000001")
 MAX_ABS_CHANGE_PCT = Decimal(10) ** 4
+# Casas guardadas: o terceiro não manda números com centenas de dígitos para as contas.
+PRICE_STEP = Decimal("0.00000001")
+CHANGE_STEP = Decimal("0.0001")
+MIN_CHANGE_PCT = Decimal(-100)  # -100% zera o preço anterior: variação impossível
 EARLIEST_QUOTE = datetime(2000, 1, 1, tzinfo=UTC)
 _VALID_TICKER = re.compile(r"[A-Z0-9][A-Z0-9.\-]{0,11}")
 _USER_AGENT = "Mozilla/5.0"
@@ -47,6 +53,14 @@ logger = logging.getLogger(__name__)
 
 class _InvalidResponseError(ValueError):
     pass
+
+
+def _change_pct(value: Decimal) -> Decimal | None:
+    """Variação do dia com 4 casas, entre -100% (exclusive) e 10.000%; fora disso, nada."""
+    if not value.is_finite() or abs(value) >= MAX_ABS_CHANGE_PCT:
+        return None
+    rounded = value.quantize(CHANGE_STEP, rounding=ROUND_HALF_EVEN)
+    return rounded if rounded > MIN_CHANGE_PCT else None
 
 
 def _reject_constant(name: str) -> object:
@@ -118,14 +132,11 @@ class YahooQuoteProvider:
         if meta["currency"] != currency.value:
             return None
         price = Decimal(str(meta["regularMarketPrice"]))
-        if not price.is_finite() or not Decimal(0) < price < MAX_PRICE:
+        if not price.is_finite() or not MIN_PRICE <= price < MAX_PRICE:
             return None
+        price = price.quantize(PRICE_STEP, rounding=ROUND_HALF_EVEN)
         change = meta.get("regularMarketChangePercent")
-        change_pct = None if change is None else Decimal(str(change))
-        if change_pct is not None and (
-            not change_pct.is_finite() or abs(change_pct) >= MAX_ABS_CHANGE_PCT
-        ):
-            change_pct = None
+        change_pct = None if change is None else _change_pct(Decimal(str(change)))
         timestamp = int(meta["regularMarketTime"])
         latest = datetime.now(tz=UTC) + timedelta(days=1)
         if not EARLIEST_QUOTE.timestamp() <= timestamp <= latest.timestamp():

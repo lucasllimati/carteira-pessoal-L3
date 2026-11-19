@@ -2,10 +2,15 @@
 
 - `PUT /assets/{ticker}`: escolhe a classe do ativo (404 se nunca foi negociado pela
   pessoa; 422 se a classe não combina com a moeda). `DELETE` volta para a sugestão.
+- `PUT /assets/{ticker}/ceiling`: grava o preço teto do ativo, na moeda dele (404 se
+  nunca foi negociado pela pessoa). `DELETE` tira o teto.
 - `PUT /allocation/targets`: troca as metas de uma moeda (somam 100%; vazio apaga).
-- `POST /allocation/plan`: quanto do aporte vai para cada classe. O valor vai no
-  corpo, nunca na URL (URLs aparecem em logs de acesso). Com `quotes`, busca cotações
-  (só os tickers saem do computador, como em `GET /portfolio?quotes=true`).
+- `PUT /allocation/tickers`: troca as metas por ativo de uma classe (somam 100%;
+  vazio apaga). Cada ativo precisa estar naquela classe e moeda (422 se não).
+- `POST /allocation/plan`: quanto do aporte vai para cada classe e, com metas por
+  ativo, para cada ativo (sem os acima do preço teto). O valor vai no corpo, nunca na
+  URL (URLs aparecem em logs de acesso). Com `quotes`, busca cotações (só os tickers
+  saem do computador, como em `GET /portfolio?quotes=true`).
 """
 
 from decimal import Decimal
@@ -17,6 +22,7 @@ from pydantic import BaseModel, Field
 from carteira.adapters.persistence.repositories import (
     AllocationRepository,
     AssetRepository,
+    AssetSettingsRepository,
     AuditRepository,
     HoldingRepository,
     LedgerRepository,
@@ -24,16 +30,18 @@ from carteira.adapters.persistence.repositories import (
 from carteira.api.deps import (
     CurrentUserId,
     allocation,
+    asset_settings,
     assets,
     audit,
     holdings,
     ledger,
     require_web_client,
 )
-from carteira.api.formatting import money_out, pct_out
+from carteira.api.formatting import money_out, pct_out, plain
 from carteira.api.routes.holdings import ClassName
 from carteira.api.routes.portfolio import get_quote_provider, holding_values
 from carteira.application import allocation as cases
+from carteira.application import asset_settings as settings_cases
 from carteira.application.holdings import list_holdings
 from carteira.application.imports import load_portfolio
 from carteira.domain.errors import DomainError
@@ -48,6 +56,8 @@ Assets = Annotated[AssetRepository, Depends(assets)]
 Allocation = Annotated[AllocationRepository, Depends(allocation)]
 Audit = Annotated[AuditRepository, Depends(audit)]
 Holdings = Annotated[HoldingRepository, Depends(holdings)]
+Settings = Annotated[AssetSettingsRepository, Depends(asset_settings)]
+MAX_TICKER_TARGETS = 60
 
 
 class AssetClassIn(BaseModel):
@@ -59,9 +69,28 @@ class AssetClassOut(BaseModel):
     asset_class: str
 
 
+class CeilingIn(BaseModel):
+    # NUMERIC(20, 8): até 12 dígitos inteiros.
+    price: Decimal = Field(gt=0, lt=Decimal(10) ** 12, max_digits=20, decimal_places=8)
+
+
+class CeilingOut(BaseModel):
+    ticker: str
+    ceiling_price: str
+    currency: str
+
+
 class TargetsIn(BaseModel):
     currency: Literal["BRL", "USD"]
     targets: dict[ClassName, Decimal] = Field(max_length=8)
+
+
+class TickerTargetsIn(BaseModel):
+    currency: Literal["BRL", "USD"]
+    asset_class: ClassName
+    targets: dict[Annotated[str, Field(max_length=16)], Decimal] = Field(
+        max_length=MAX_TICKER_TARGETS
+    )
 
 
 class PlanIn(BaseModel):
@@ -70,12 +99,27 @@ class PlanIn(BaseModel):
     quotes: bool = False
 
 
+class PlanTickerOut(BaseModel):
+    ticker: str
+    amount: str
+    current_value: str
+    target_pct: str
+    price: str | None = None
+    # Cotas inteiras que cabem no valor (só em reais e com cotação).
+    quantity: str | None = None
+
+
 class PlanItemOut(BaseModel):
     asset_class: str
     amount: str
     current_value: str
     target_pct: str
     after_pct: str
+    has_ticker_targets: bool = False
+    tickers: list[PlanTickerOut] = []
+    above_ceiling: list[str] = []
+    # Com preço teto e sem cotação agora: ficam de fora (só com `quotes`).
+    unpriced: list[str] = []
 
 
 class PlanOut(BaseModel):
@@ -127,6 +171,70 @@ def reset_asset_class(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+@router.put("/assets/{ticker}/ceiling")
+def set_ceiling(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
+    ticker: str,
+    body: CeilingIn,
+    user_id: CurrentUserId,
+    repo: Ledger,
+    settings_repo: Settings,
+    audit_repo: Audit,
+) -> CeilingOut:
+    try:
+        ceiling = settings_cases.set_ceiling(
+            repo, settings_repo, audit_repo, user_id, ticker, body.price
+        )
+    except cases.AssetNotFoundError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from None
+    except DomainError as exc:
+        raise _unprocessable(exc) from None
+    return CeilingOut(
+        ticker=ticker.strip().upper(),
+        ceiling_price=plain(ceiling.amount),
+        currency=ceiling.currency,
+    )
+
+
+@router.delete("/assets/{ticker}/ceiling", status_code=status.HTTP_204_NO_CONTENT)
+def clear_ceiling(
+    ticker: str, user_id: CurrentUserId, repo: Ledger, settings_repo: Settings, audit_repo: Audit
+) -> Response:
+    try:
+        settings_cases.clear_ceiling(repo, settings_repo, audit_repo, user_id, ticker)
+    except cases.AssetNotFoundError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from None
+    except DomainError as exc:
+        raise _unprocessable(exc) from None
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.put("/allocation/tickers", status_code=status.HTTP_204_NO_CONTENT)
+def set_ticker_targets(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
+    body: TickerTargetsIn,
+    user_id: CurrentUserId,
+    repo: Ledger,
+    asset_repo: Assets,
+    settings_repo: Settings,
+    audit_repo: Audit,
+) -> Response:
+    try:
+        settings_cases.set_ticker_targets(
+            repo,
+            asset_repo,
+            settings_repo,
+            audit_repo,
+            user_id,
+            settings_cases.TickerTargetsChange(
+                currency=Currency(body.currency),
+                asset_class=AssetClass(body.asset_class),
+                targets=body.targets,
+            ),
+        )
+    except DomainError as exc:
+        raise _unprocessable(exc) from None
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 @router.put("/allocation/targets", status_code=status.HTTP_204_NO_CONTENT)
 def set_targets(
     body: TargetsIn,
@@ -158,25 +266,46 @@ def plan(
     asset_repo: Assets,
     allocation_repo: Allocation,
     holding_repo: Holdings,
+    settings_repo: Settings,
     provider: Annotated[QuoteProvider, Depends(get_quote_provider)],
 ) -> PlanOut:
     currency = Currency(body.currency)
     try:
         state = load_portfolio(repo, user_id).state
         positions = sorted(state.positions.values(), key=lambda p: p.ticker)
-        quotes = (
-            provider.get_quotes({p.ticker: p.total_cost.currency for p in positions})
-            if body.quotes and positions
-            else {}
-        )
+        overrides = asset_repo.classes(user_id)
+        settings = settings_cases.load_settings(settings_repo, user_id)
+        known = set(repo.currencies_of(user_id, (s.ticker for s in settings)))
+        by_class = {
+            asset_class: values
+            for (target_currency, asset_class), values in settings_cases.ticker_targets(
+                settings, overrides, known
+            ).items()
+            if target_currency == currency
+        }
+        # Só os tickers da moeda do aporte saem do computador (posições e metas).
+        wanted = {p.ticker: currency for p in positions if p.total_cost.currency == currency} | {
+            ticker: currency for values in by_class.values() for ticker in values
+        }
+        quotes = provider.get_quotes(wanted) if body.quotes and wanted else {}
         valued = value_positions(positions, quotes)
         classes = cases.resolve_classes(
-            ((p.ticker, p.total_cost.currency) for p in positions), asset_repo.classes(user_id)
+            ((p.ticker, p.total_cost.currency) for p in positions), overrides
         )
         targets = cases.parse_targets(allocation_repo.targets(user_id)).get(currency, {})
         extra = holding_values(list_holdings(holding_repo, user_id))
         items = cases.contribution_plan(
-            valued, classes, targets, Money(body.amount, currency), extra
+            valued,
+            classes,
+            targets,
+            Money(body.amount, currency),
+            extra,
+            cases.TickerSplit(
+                targets=by_class,
+                ceilings=settings_cases.ceilings(settings),
+                quotes=quotes,
+                quotes_requested=body.quotes,
+            ),
         )
     except (DomainError, ArithmeticError) as exc:
         message = str(exc) if isinstance(exc, DomainError) else "Valores fora do intervalo."
@@ -192,7 +321,22 @@ def plan(
                 current_value=money_out(item.current_value),
                 target_pct=pct_out(item.target_pct) or "0.00",
                 after_pct=pct_out(item.after_pct) or "0.00",
+                has_ticker_targets=item.has_ticker_targets,
+                tickers=[_plan_ticker_out(ticker) for ticker in item.tickers],
+                above_ceiling=list(item.above_ceiling),
+                unpriced=list(item.unpriced),
             )
             for item in items
         ],
+    )
+
+
+def _plan_ticker_out(item: cases.TickerPlanItem) -> PlanTickerOut:
+    return PlanTickerOut(
+        ticker=item.ticker,
+        amount=money_out(item.amount),
+        current_value=money_out(item.current_value),
+        target_pct=pct_out(item.target_pct) or "0.00",
+        price=None if item.price is None else money_out(item.price),
+        quantity=None if item.quantity is None else plain(item.quantity),
     )

@@ -19,6 +19,7 @@ from carteira.adapters.persistence.repositories import (
     LedgerRepository,
     to_corporate_event,
 )
+from carteira.application.asset_settings import forget_orphans
 from carteira.application.dedupe import event_fields, first_free_key
 from carteira.application.limits import MAX_EVENTS_PER_USER, check_event_ranges, require_room
 from carteira.domain.errors import DomainError, InvalidTransactionError
@@ -142,4 +143,5 @@ def delete_event(
         raise EventInUseError(
             "Não dá para excluir: vendas posteriores dependem deste evento."
         ) from None
+    forget_orphans(ledger_repo, audit, user_id)
     audit.record(user_id, "event.deleted", summary)

@@ -137,6 +137,41 @@ class AllocationTargetRow(_Timestamps, Base):
     target_pct: Mapped[Decimal] = mapped_column(Numeric(5, 2))
 
 
+class AssetSettingsRow(_Timestamps, Base):
+    """Preço teto e meta dentro da classe que a pessoa definiu para um ativo.
+
+    `currency` é a moeda do ativo quando a linha foi gravada (o teto anda com ela).
+    A meta guarda a classe a que pertence: se a classe do ativo mudar, a meta antiga
+    deixa de valer. Linha sem teto e sem meta é apagada.
+    """
+
+    __tablename__ = "user_asset_settings"
+    __table_args__ = (
+        CheckConstraint(f"currency IN {_CURRENCIES}", name="currency_valid"),
+        CheckConstraint(
+            "ceiling_price IS NULL OR ceiling_price > 0", name="ceiling_price_positive"
+        ),
+        CheckConstraint(
+            f"target_class IS NULL OR target_class IN {_ASSET_CLASSES}", name="target_class_valid"
+        ),
+        CheckConstraint(
+            "target_pct IS NULL OR (target_pct >= 0 AND target_pct <= 100)",
+            name="target_pct_range",
+        ),
+        CheckConstraint("(target_class IS NULL) = (target_pct IS NULL)", name="target_complete"),
+        CheckConstraint("ceiling_price IS NOT NULL OR target_pct IS NOT NULL", name="not_empty"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    ticker: Mapped[str] = mapped_column(String(12), primary_key=True)
+    currency: Mapped[str] = mapped_column(String(3))
+    ceiling_price: Mapped[Decimal | None] = mapped_column(Numeric(20, 8))
+    target_class: Mapped[str | None] = mapped_column(String(24))
+    target_pct: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+
+
 class IncomeEventRow(_Timestamps, Base):
     """Provento recebido. `import_id` nulo = lançado à mão; desfazer a importação apaga."""
 

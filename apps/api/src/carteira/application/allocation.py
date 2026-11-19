@@ -6,12 +6,19 @@
 - O plano de aporte usa o valor atual estimado (mercado quando há cotação, senão custo).
 - Investimentos acompanhados pelo valor (renda fixa, cripto, conta...) entram nas
   classes e no plano pelo valor atual (`extra`); os da reserva de emergência, não.
+- Com metas por ativo na classe, o valor da classe no plano é dividido entre os
+  ativos pelo que falta para cada um; ativos acima do preço teto (com cotação) ficam
+  de fora, e também os com preço teto sem cotação quando as cotações foram pedidas
+  (sem saber o preço, não dá para garantir que estão abaixo do teto).
+- Quantidade sugerida = valor ÷ cotação, para baixo, só em reais (no exterior a
+  corretora costuma aceitar fração, então fica só o valor). O que sobra abaixo de uma
+  cota não é redistribuído: fica como sobra do aporte.
 """
 
 import uuid
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from decimal import Decimal, localcontext
+from decimal import ROUND_DOWN, Decimal, localcontext
 
 from carteira.adapters.persistence.repositories import (
     AllocationRepository,
@@ -21,6 +28,7 @@ from carteira.adapters.persistence.repositories import (
 )
 from carteira.domain.errors import DomainError
 from carteira.domain.ledger import normalize_ticker
+from carteira.domain.market import Quote
 from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency, Money
 from carteira.domain.portfolio.classes import (
     AssetClass,
@@ -28,10 +36,15 @@ from carteira.domain.portfolio.classes import (
     require_class_for_currency,
     suggest_asset_class,
 )
-from carteira.domain.portfolio.rebalance import plan_contribution, validate_targets
+from carteira.domain.portfolio.rebalance import (
+    plan_contribution,
+    split_by_weights,
+    validate_targets,
+)
 from carteira.domain.portfolio.valuation import ValuedPosition
 
 _HUNDRED = Decimal(100)
+_MIN_PRICE = Decimal("0.00000001")  # escala do preço no banco; abaixo disso, cotação suspeita
 CLASS_LABEL = {
     AssetClass.ACOES: "Ações",
     AssetClass.FIIS: "FIIs",
@@ -69,6 +82,8 @@ class ClassSlice:
     weight_pct: Decimal
     target_pct: Decimal | None
     positions: int
+    # Quanto falta (+) ou sobra (-) para a classe chegar à meta, no valor de hoje.
+    target_gap: Money | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -82,12 +97,44 @@ class ClassValue:
 
 
 @dataclass(frozen=True, slots=True)
+class TickerPlanItem:
+    ticker: str
+    amount: Money
+    current_value: Money
+    target_pct: Decimal
+    price: Money | None
+    quantity: Decimal | None
+
+
+@dataclass(frozen=True, slots=True)
 class PlanItem:
     asset_class: AssetClass
     amount: Money
     current_value: Money
     target_pct: Decimal
     after_pct: Decimal
+    has_ticker_targets: bool = False
+    tickers: tuple[TickerPlanItem, ...] = ()
+    above_ceiling: tuple[str, ...] = ()
+    # Com preço teto, sem cotação agora (só quando as cotações foram pedidas).
+    unpriced: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class TickerSplit:
+    """Metas por ativo da moeda do aporte, preços teto e cotações para o 2º nível."""
+
+    targets: Mapping[AssetClass, Mapping[str, Decimal]]
+    ceilings: Mapping[str, Money]
+    quotes: Mapping[str, Quote]
+    quotes_requested: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class _ClassSplit:
+    tickers: tuple[TickerPlanItem, ...] = ()
+    above_ceiling: tuple[str, ...] = ()
+    unpriced: tuple[str, ...] = ()
 
 
 def resolve_classes(
@@ -143,6 +190,7 @@ def class_breakdown(
         for currency, asset_class in sorted(current, key=_display_order):
             total = totals.get(currency, Money.zero(currency)).amount
             value = current[(currency, asset_class)]
+            target = targets.get(currency, {}).get(asset_class)
             slices.append(
                 ClassSlice(
                     currency=currency,
@@ -150,8 +198,11 @@ def class_breakdown(
                     current_value=value,
                     total_cost=costs.get((currency, asset_class), Money.zero(currency)),
                     weight_pct=value.amount / total * _HUNDRED if total > 0 else Decimal(0),
-                    target_pct=targets.get(currency, {}).get(asset_class),
+                    target_pct=target,
                     positions=counts.get((currency, asset_class), 0),
+                    target_gap=None
+                    if target is None
+                    else Money(total * target / _HUNDRED, currency) - value,
                 )
             )
     return slices
@@ -162,20 +213,20 @@ def _display_order(key: tuple[Currency, AssetClass]) -> tuple[str, int]:
     return (currency.value, classes_for(currency).index(asset_class))
 
 
-def contribution_plan(
+def contribution_plan(  # noqa: PLR0917 - carteira, metas e o 2º nível opcional
     valued: Iterable[ValuedPosition],
     classes: Mapping[str, AssetClass],
     targets: Mapping[AssetClass, Decimal],
     contribution: Money,
     extra: Iterable[ClassValue] = (),
+    split: TickerSplit | None = None,
 ) -> list[PlanItem]:
     if not targets:
         raise MissingTargetsError("Defina as metas desta moeda antes de planejar o aporte.")
     currency = contribution.currency
+    mine = [item for item in valued if item.position.total_cost.currency == currency]
     current: dict[AssetClass, Money] = {}
-    for item in valued:
-        if item.position.total_cost.currency != currency:
-            continue
+    for item in mine:
         asset_class = classes[item.position.ticker]
         current[asset_class] = current.get(asset_class, Money.zero(currency)) + item.current_value
     for other in extra:
@@ -185,20 +236,92 @@ def contribution_plan(
             )
     plan = plan_contribution(current, targets, contribution)
     zero = Money.zero(currency)
+    split = split or TickerSplit(targets={}, ceilings={}, quotes={})
+    items: list[PlanItem] = []
     with localcontext(DOMAIN_DECIMAL_CONTEXT):
         total_after = sum((m.amount for m in current.values()), Decimal(0)) + contribution.amount
-        return [
-            PlanItem(
-                asset_class=asset_class,
-                amount=amount,
-                current_value=current.get(asset_class, zero),
-                target_pct=targets[asset_class],
-                after_pct=(current.get(asset_class, zero).amount + amount.amount)
-                / total_after
-                * _HUNDRED,
+        for asset_class, amount in plan.items():
+            second = _split_class(asset_class, amount, mine, classes, split)
+            items.append(
+                PlanItem(
+                    asset_class=asset_class,
+                    amount=amount,
+                    current_value=current.get(asset_class, zero),
+                    target_pct=targets[asset_class],
+                    after_pct=(current.get(asset_class, zero).amount + amount.amount)
+                    / total_after
+                    * _HUNDRED,
+                    has_ticker_targets=bool(split.targets.get(asset_class)),
+                    tickers=second.tickers,
+                    above_ceiling=second.above_ceiling,
+                    unpriced=second.unpriced,
+                )
             )
-            for asset_class, amount in plan.items()
-        ]
+    return items
+
+
+def _split_class(
+    asset_class: AssetClass,
+    amount: Money,
+    valued: Iterable[ValuedPosition],
+    classes: Mapping[str, AssetClass],
+    split: TickerSplit,
+) -> _ClassSplit:
+    """2º nível: o valor da classe entre os ativos com meta (ativos sem meta = meta 0)."""
+    targets = split.targets.get(asset_class)
+    if not targets or amount.amount <= 0:
+        return _ClassSplit()
+    currency = amount.currency
+    current = {ticker: Money.zero(currency) for ticker in targets}
+    for item in valued:
+        if classes[item.position.ticker] == asset_class:
+            current[item.position.ticker] = item.current_value
+    prices = {
+        ticker: quote.price
+        for ticker, quote in split.quotes.items()
+        if ticker in targets
+        and quote.price.currency == currency
+        and quote.price.amount >= _MIN_PRICE
+    }
+    above = tuple(
+        sorted(t for t in targets if _above_ceiling(prices.get(t), split.ceilings.get(t)))
+    )
+    unpriced = (
+        tuple(sorted(t for t in targets if t in split.ceilings and t not in prices))
+        if split.quotes_requested
+        else ()
+    )
+    eligible = set(targets) - set(above) - set(unpriced)
+    amounts = split_by_weights(current, targets, amount, eligible=eligible)
+    ordered = sorted(amounts.items(), key=lambda pair: (-pair[1].amount, pair[0]))
+    return _ClassSplit(
+        tickers=tuple(
+            TickerPlanItem(
+                ticker=ticker,
+                amount=value,
+                current_value=current[ticker],
+                target_pct=targets[ticker],
+                price=prices.get(ticker),
+                quantity=_quantity(value, prices.get(ticker)),
+            )
+            for ticker, value in ordered
+        ),
+        above_ceiling=above,
+        unpriced=unpriced,
+    )
+
+
+def _above_ceiling(price: Money | None, ceiling: Money | None) -> bool:
+    if price is None or ceiling is None or price.currency != ceiling.currency:
+        return False
+    return price.amount > ceiling.amount
+
+
+def _quantity(amount: Money, price: Money | None) -> Decimal | None:
+    if price is None or amount.currency != Currency.BRL:
+        return None
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        return (amount.amount / price.amount).to_integral_value(rounding=ROUND_DOWN)
 
 
 def set_asset_class(

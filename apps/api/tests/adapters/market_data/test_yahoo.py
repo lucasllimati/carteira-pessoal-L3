@@ -154,6 +154,8 @@ import pytest  # noqa: E402
         raw_chart("10", change="Infinity"),
         raw_chart("10", change="NaN"),
         raw_chart("10", when="-99999999999"),
+        raw_chart("1E-999999"),
+        raw_chart("0.000000001"),
         b"[" * 100_000,
     ],
 )
@@ -239,6 +241,24 @@ def test_absurd_day_change_is_dropped_but_price_is_kept() -> None:
 
     assert quote.price.amount == Decimal("10")
     assert quote.day_change_pct is None
+
+
+@pytest.mark.parametrize("change", ["-100", "-150", "-99.99999999999999999999999999999999999999"])
+def test_day_change_of_minus_100_or_less_is_dropped(change: str) -> None:
+    """-99,99...% arredonda para -100%: a base da variação em dinheiro iria a zero."""
+    yahoo, _ = provider(lambda request: httpx.Response(200, content=raw_chart("10", change=change)))
+
+    assert yahoo.get_quotes({"ITSA4": Currency.BRL})["ITSA4"].day_change_pct is None
+
+
+def test_price_and_day_change_keep_a_bounded_number_of_decimals() -> None:
+    payload = raw_chart("13.123456789123456789", change="0.12345678901234567890123")
+    yahoo, _ = provider(lambda request: httpx.Response(200, content=payload))
+
+    quote = yahoo.get_quotes({"ITSA4": Currency.BRL})["ITSA4"]
+
+    assert quote.price.amount == Decimal("13.12345679")
+    assert quote.day_change_pct == Decimal("0.1235")
 
 
 def test_cache_expires_and_is_bounded(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -36,12 +36,14 @@ from carteira.application.allocation import (
     class_breakdown,
     resolve_classes,
 )
+from carteira.application.asset_settings import TickerTargets
 from carteira.application.holdings import HoldingView, outside_reserve
 from carteira.application.portfolio_preview import (
     PortfolioPreview,
     UnsupportedFileTypeError,
     preview_portfolio,
 )
+from carteira.application.position_metrics import MetricsInput, PositionMetrics, position_metrics
 from carteira.domain.errors import DomainError
 from carteira.domain.market import Quote, QuoteProvider
 from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency, Money
@@ -83,6 +85,20 @@ class PositionOut(BaseModel):
     weight_pct: str
     asset_class: str
     cost_pending: bool = False
+    # Proventos recebidos do ativo (todo o histórico) e resultado com eles.
+    income_received: str = "0.00"
+    total_return: str | None = None
+    total_return_pct: str | None = None
+    # Quanto o valor da posição mudou desde o fechamento anterior.
+    day_change: str | None = None
+    ceiling_price: str | None = None
+    # (teto - cotação) / teto x 100: positivo = abaixo do teto.
+    ceiling_gap_pct: str | None = None
+    bazin_ceiling: str | None = None
+    # % do ativo na classe e, com meta, quanto falta (+) ou sobra (-) até ela.
+    class_weight_pct: str = "0.00"
+    target_pct: str | None = None
+    target_gap: str | None = None
 
 
 class SaleOut(BaseModel):
@@ -113,6 +129,11 @@ class CurrencySummaryOut(BaseModel):
     # Renda fixa e outros fora da reserva; patrimônio = posições + esses investimentos.
     holdings_value: str = "0.00"
     net_worth: str = "0.00"
+    # Proventos recebidos na moeda (todo o histórico) e o resultado das posições com
+    # cotação somando os proventos de cada ativo.
+    income_received: str = "0.00"
+    total_return: str | None = None
+    total_return_pct: str | None = None
 
 
 class ClassSliceOut(BaseModel):
@@ -123,6 +144,14 @@ class ClassSliceOut(BaseModel):
     weight_pct: str
     target_pct: str | None = None
     positions: int
+    target_gap: str | None = None
+
+
+class TickerTargetOut(BaseModel):
+    currency: str
+    asset_class: str
+    ticker: str
+    target_pct: str
 
 
 class PreviewOut(BaseModel):
@@ -135,6 +164,7 @@ class PreviewOut(BaseModel):
     realized: list[SaleOut]
     classes: list[ClassSliceOut]
     holdings: list[HoldingOut] = []
+    ticker_targets: list[TickerTargetOut] = []
 
 
 @lru_cache(maxsize=1)
@@ -144,9 +174,27 @@ def get_quote_provider() -> QuoteProvider:
 
 
 def _summary(
-    state: PortfolioState, valued: list[ValuedPosition], holdings: Sequence[HoldingView]
+    state: PortfolioState,
+    valued: list[ValuedPosition],
+    holdings: Sequence[HoldingView],
+    extra: tuple[Mapping[str, PositionMetrics], MetricsInput],
 ) -> list[CurrencySummaryOut]:
     """Totais por moeda (somas em Decimal no servidor; a web só exibe)."""
+    metrics, metrics_input = extra
+    income: dict[Currency, Money] = {}
+    for event in metrics_input.received():
+        currency = event.amount.currency
+        income[currency] = income.get(currency, Money.zero(currency)) + event.amount
+    returns: dict[Currency, tuple[Money, Money]] = {}
+    for item in valued:
+        result = metrics[item.position.ticker].total_return
+        if result is None:
+            continue
+        cost = item.position.total_cost
+        previous = returns.get(
+            cost.currency, (Money.zero(cost.currency), Money.zero(cost.currency))
+        )
+        returns[cost.currency] = (previous[0] + result, previous[1] + cost)
     others: dict[Currency, Money] = {}
     for view in outside_reserve(holdings):
         zero = Money.zero(view.currency)
@@ -185,9 +233,19 @@ def _summary(
                 current.get(currency, Money.zero(currency))
                 + others.get(currency, Money.zero(currency))
             ),
+            income_received=_amount(income.get(currency, Money.zero(currency))),
+            total_return=_optional_amount(returns[currency][0]) if currency in returns else None,
+            total_return_pct=_return_pct(returns.get(currency)),
         )
         for currency in sorted(costs.keys() | profits.keys() | others.keys())
     ]
+
+
+def _return_pct(totals: tuple[Money, Money] | None) -> str | None:
+    if totals is None or totals[1].amount <= 0:
+        return None
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        return _optional_pct(totals[0].amount / totals[1].amount * Decimal(100))
 
 
 def _amount(money: Money) -> str:
@@ -244,6 +302,7 @@ def build_portfolio_response(
     class_overrides: Mapping[str, str] | None = None,
     targets: Targets | None = None,
     holdings: Sequence[HoldingView] = (),
+    metrics: MetricsInput | None = None,
 ) -> PreviewOut:
     """Busca cotações (só com opt-in) e monta a resposta; erro de cálculo vira 422."""
     positions = sorted(result.state.positions.values(), key=lambda p: p.ticker)
@@ -260,6 +319,7 @@ def build_portfolio_response(
             class_overrides=class_overrides or {},
             targets=targets or {},
             holdings=holdings,
+            metrics=metrics or MetricsInput(),
         )
     except (ArithmeticError, DomainError):
         raise HTTPException(
@@ -275,6 +335,7 @@ def _build_response(
     class_overrides: Mapping[str, str],
     targets: Targets,
     holdings: Sequence[HoldingView],
+    metrics: MetricsInput,
 ) -> PreviewOut:
     positions = sorted(result.state.positions.values(), key=lambda p: p.ticker)
     valued = value_positions(positions, market_quotes)
@@ -282,16 +343,23 @@ def _build_response(
     classes = resolve_classes(
         ((p.ticker, p.total_cost.currency) for p in positions), class_overrides
     )
+    extras = position_metrics(valued, classes, metrics)
     return PreviewOut(
         source=result.source,
         trades_read=result.trades_read,
         quotes_requested=quotes,
         errors=[LineErrorOut(line=e.line, message=e.message) for e in result.errors],
-        summary=_summary(result.state, valued, holdings),
+        summary=_summary(result.state, valued, holdings, (extras, metrics)),
         positions=[
-            _position_out(item, weights[item.position.ticker], classes[item.position.ticker].value)
+            _position_out(
+                item,
+                weights[item.position.ticker],
+                classes[item.position.ticker].value,
+                extras[item.position.ticker],
+            )
             for item in valued
         ],
+        ticker_targets=_ticker_targets_out(metrics.targets or {}),
         classes=[
             _slice_out(s)
             for s in class_breakdown(valued, classes, targets, holding_values(holdings))
@@ -322,10 +390,26 @@ def _slice_out(item: ClassSlice) -> ClassSliceOut:
         weight_pct=_optional_pct(item.weight_pct) or "0.00",
         target_pct=_optional_pct(item.target_pct),
         positions=item.positions,
+        target_gap=_optional_amount(item.target_gap),
     )
 
 
-def _position_out(item: ValuedPosition, weight: Decimal, asset_class: str) -> PositionOut:
+def _ticker_targets_out(targets: TickerTargets) -> list[TickerTargetOut]:
+    return [
+        TickerTargetOut(
+            currency=currency,
+            asset_class=asset_class.value,
+            ticker=ticker,
+            target_pct=_optional_pct(value) or "0.00",
+        )
+        for (currency, asset_class), values in sorted(targets.items())
+        for ticker, value in sorted(values.items())
+    ]
+
+
+def _position_out(
+    item: ValuedPosition, weight: Decimal, asset_class: str, extra: PositionMetrics
+) -> PositionOut:
     position, quote = item.position, item.quote
     return PositionOut(
         ticker=position.ticker,
@@ -342,6 +426,16 @@ def _position_out(item: ValuedPosition, weight: Decimal, asset_class: str) -> Po
         weight_pct=_optional_pct(weight) or "0.00",
         asset_class=asset_class,
         cost_pending=position.cost_pending,
+        income_received=_amount(extra.income),
+        total_return=_optional_amount(extra.total_return),
+        total_return_pct=_optional_pct(extra.total_return_pct),
+        day_change=_optional_amount(extra.day_change),
+        ceiling_price=None if extra.ceiling is None else _quantity(extra.ceiling.amount),
+        ceiling_gap_pct=_optional_pct(extra.ceiling_gap_pct),
+        bazin_ceiling=_optional_amount(extra.bazin_ceiling),
+        class_weight_pct=_optional_pct(extra.class_weight_pct) or "0.00",
+        target_pct=_optional_pct(extra.target_pct),
+        target_gap=_optional_amount(extra.target_gap),
     )
 
 

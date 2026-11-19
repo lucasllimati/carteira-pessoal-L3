@@ -34,6 +34,7 @@ from carteira.adapters.persistence.repositories import (
     IncomeRepository,
     LedgerRepository,
 )
+from carteira.application.asset_settings import forget_orphans
 from carteira.application.dedupe import (
     event_fields,
     holding_entry_fields,
@@ -485,6 +486,7 @@ def delete_import(repos: Repositories, user_id: uuid.UUID, import_id: uuid.UUID)
         raise ImportInUseError(
             "Não é possível desfazer: lançamentos de outras importações dependem desta."
         ) from None
+    forget_orphans(repo, repos.audit, user_id)
     repos.audit.record(user_id, "import.deleted", file_name)
 
 

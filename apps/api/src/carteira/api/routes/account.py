@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 from carteira.adapters.persistence.repositories import (
     AllocationRepository,
     AssetRepository,
+    AssetSettingsRepository,
     AuditRepository,
     CorporateEventRepository,
     HoldingRepository,
@@ -82,6 +83,7 @@ def _account_data(user_repo: Users, session_repo: Sessions, db: DbSession) -> ac
         events=CorporateEventRepository(db),
         holdings=HoldingRepository(db),
         reserve=ReserveRepository(db),
+        asset_settings=AssetSettingsRepository(db),
     )
 
 

@@ -297,7 +297,8 @@ function ImportHistory({
                   window.confirm(
                     `Desfazer a importação de ${item.file_name}? Sai da carteira tudo o que ela trouxe. ` +
                       "Se outro arquivo cobria o mesmo período, desfaça e importe esse também de novo: " +
-                      "o que ele não gravou por já existir volta assim.",
+                      "o que ele não gravou por já existir volta assim. " +
+                      "Ativos que saírem da carteira perdem o preço teto e as metas.",
                   )
                 )
                   onUndo(item.id);
