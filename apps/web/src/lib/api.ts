@@ -16,6 +16,8 @@ export type Position = {
   unrealized_profit: string | null;
   unrealized_pct: string | null;
   day_change_pct: string | null;
+  /** (cotação − preço médio) ÷ preço médio × 100: negativo = abaixo do PM. */
+  price_vs_average_pct: string | null;
   quote_as_of: string | null;
   /** % do ativo no valor atual estimado da sua moeda. */
   weight_pct: string;
@@ -469,6 +471,66 @@ export const planContribution = (currency: CurrencyCode, amount: string, quotes:
     quotes_requested: boolean;
     items: PlanItem[];
   }>("/allocation/plan", { currency, amount, quotes });
+
+// --- Análise: série de valor e lista de acompanhamento ------------------------
+
+export type ValuePoint = {
+  date: string;
+  invested: string;
+  market_value: string;
+  /** Proventos recebidos acumulados até a data. */
+  income: string;
+  /** Ativos sem fechamento na data (entram pelo custo). */
+  without_price: number;
+};
+
+export type ValueHistory = {
+  currency: CurrencyCode;
+  asset_class: AssetClass | null;
+  quotes_requested: boolean;
+  points: ValuePoint[];
+};
+
+/** Recalculada do ledger com fechamentos públicos; com `quotes`, só os códigos saem. */
+export const getValueHistory = (
+  currency: CurrencyCode,
+  assetClass: AssetClass | null,
+  quotes: boolean,
+) => {
+  const params = new URLSearchParams({ currency });
+  if (assetClass) params.set("asset_class", assetClass);
+  if (quotes) params.set("quotes", "true");
+  return request<ValueHistory>(`/portfolio/value-history?${params.toString()}`);
+};
+
+export type WatchItem = {
+  ticker: string;
+  currency: CurrencyCode;
+  ceiling_price: string | null;
+  note: string | null;
+  market_price: string | null;
+  day_change_pct: string | null;
+  /** (teto − cotação) ÷ teto × 100: positivo = abaixo do teto. */
+  ceiling_gap_pct: string | null;
+};
+
+export const getWatchlist = (quotes: boolean) =>
+  request<{ quotes_requested: boolean; items: WatchItem[] }>(
+    quotes ? "/watchlist?quotes=true" : "/watchlist",
+  );
+
+export const saveWatchItem = (
+  ticker: string,
+  input: { currency: CurrencyCode; ceiling_price: string | null; note: string | null },
+) =>
+  request<WatchItem>(`/watchlist/${encodeURIComponent(ticker)}`, {
+    method: "PUT",
+    body: JSON.stringify(input),
+    headers: { "Content-Type": "application/json" },
+  });
+
+export const removeWatchItem = (ticker: string) =>
+  request<void>(`/watchlist/${encodeURIComponent(ticker)}`, { method: "DELETE" });
 
 // --- Atividade da conta ----------------------------------------------------------
 

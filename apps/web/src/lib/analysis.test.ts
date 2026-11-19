@@ -1,0 +1,176 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  buyRecommendations,
+  compareDecimal,
+  lastMonths,
+  opportunities,
+  rankings,
+} from "./analysis";
+import type { Position, ValuePoint, WatchItem } from "./api";
+
+function position(ticker: string, overrides: Partial<Position> = {}): Position {
+  return {
+    ticker,
+    quantity: "1",
+    average_cost: "10",
+    total_cost: "10.00",
+    currency: "BRL",
+    market_price: null,
+    market_value: null,
+    unrealized_profit: null,
+    unrealized_pct: null,
+    day_change_pct: null,
+    price_vs_average_pct: null,
+    quote_as_of: null,
+    weight_pct: "10.00",
+    asset_class: "acoes",
+    cost_pending: false,
+    income_received: "0.00",
+    total_return: null,
+    total_return_pct: null,
+    day_change: null,
+    ceiling_price: null,
+    ceiling_gap_pct: null,
+    bazin_ceiling: null,
+    class_weight_pct: "50.00",
+    target_pct: null,
+    target_gap: null,
+    ...overrides,
+  };
+}
+
+function watch(ticker: string, overrides: Partial<WatchItem> = {}): WatchItem {
+  return {
+    ticker,
+    currency: "BRL",
+    ceiling_price: null,
+    note: null,
+    market_price: null,
+    day_change_pct: null,
+    ceiling_gap_pct: null,
+    ...overrides,
+  };
+}
+
+describe("compareDecimal", () => {
+  it("compara strings decimais exatamente, com sinal e casas diferentes", () => {
+    expect(compareDecimal("10.5", "10.49")).toBeGreaterThan(0);
+    expect(compareDecimal("-0.01", "0")).toBeLessThan(0);
+    expect(compareDecimal("100", "100.00")).toBe(0);
+    expect(compareDecimal("0.30000000000000001", "0.3")).toBeGreaterThan(0);
+  });
+});
+
+describe("rankings", () => {
+  const positions = [
+    position("A", { total_cost: "500.00", market_value: "400.00", unrealized_profit: "-100.00" }),
+    position("B", { total_cost: "900.00", market_value: "1200.00", unrealized_profit: "300.00" }),
+    position("C", { total_cost: "100.00", day_change_pct: "-3.10", income_received: "12.00" }),
+    position("D", { total_cost: "100.00", day_change_pct: "1.00", weight_pct: "40.00" }),
+  ];
+
+  it("ordena do maior para o menor e limita a quantidade", () => {
+    expect(rankings(positions, "invested", 2).map((r) => r.ticker)).toEqual(["B", "A"]);
+    expect(rankings(positions, "weight").map((r) => r.ticker)[0]).toBe("D");
+  });
+
+  it("valor de mercado usa o custo quando falta a cotação", () => {
+    expect(rankings(positions, "market").map((r) => [r.ticker, r.value])).toEqual([
+      ["B", "1200.00"],
+      ["A", "400.00"],
+      ["C", "100.00"],
+      ["D", "100.00"],
+    ]);
+  });
+
+  it("prejuízo e quedas trazem só os negativos, do pior para o melhor", () => {
+    expect(rankings(positions, "loss").map((r) => r.ticker)).toEqual(["A"]);
+    expect(rankings(positions, "drop").map((r) => [r.ticker, r.value])).toEqual([["C", "-3.10"]]);
+  });
+
+  it("proventos trazem só quem recebeu", () => {
+    expect(rankings(positions, "income").map((r) => r.ticker)).toEqual(["C"]);
+  });
+});
+
+describe("opportunities", () => {
+  it("junta carteira e acompanhamento, com quem está abaixo do teto primeiro", () => {
+    const rows = opportunities(
+      [
+        position("ABOVE", {
+          market_price: "12",
+          price_vs_average_pct: "-20.00",
+          ceiling_gap_pct: "-5.00",
+        }),
+        position("NEAR", { market_price: "10.3", price_vs_average_pct: "3.00" }),
+        position("CHEAP", {
+          market_price: "9",
+          price_vs_average_pct: "-10.00",
+          ceiling_gap_pct: "10.00",
+        }),
+        position("NOQUOTE"),
+      ],
+      [watch("WEGE3", { market_price: "40.00", ceiling_gap_pct: "20.00" })],
+    );
+
+    expect(rows.map((row) => [row.ticker, row.source, row.tags])).toEqual([
+      ["CHEAP", "carteira", ["below_average", "below_ceiling"]],
+      ["WEGE3", "acompanhamento", ["below_ceiling"]],
+      ["ABOVE", "carteira", ["below_average", "above_ceiling"]],
+      ["NEAR", "carteira", ["near_average"]],
+    ]);
+  });
+});
+
+describe("buyRecommendations", () => {
+  it("traz quem falta para a meta e não passou do teto, pelo que falta", () => {
+    const rows = buyRecommendations([
+      position("SMALL", { target_gap: "50.00" }),
+      position("BIG", {
+        target_gap: "300.00",
+        price_vs_average_pct: "-2.00",
+        ceiling_gap_pct: "1.00",
+      }),
+      position("OVER", { target_gap: "500.00", ceiling_gap_pct: "-3.00" }),
+      position("FULL", { target_gap: "-10.00" }),
+      position("NONE"),
+    ]);
+
+    expect(rows.map((row) => [row.ticker, row.tags])).toEqual([
+      ["BIG", ["below_average", "below_ceiling"]],
+      ["SMALL", []],
+    ]);
+  });
+});
+
+describe("lastMonths", () => {
+  const point = (date: string): ValuePoint => ({
+    date,
+    invested: "1.00",
+    market_value: "1.00",
+    income: "0.00",
+    without_price: 0,
+  });
+  const points = [
+    "2025-03-31",
+    "2025-04-30",
+    "2025-05-31",
+    "2026-02-28",
+    "2026-03-31",
+    "2026-04-02",
+  ].map(point);
+
+  it("guarda os 12 fins de mês antes de hoje e o ponto de hoje", () => {
+    expect(lastMonths(points, 12).map((p) => p.date)).toEqual([
+      "2025-05-31",
+      "2026-02-28",
+      "2026-03-31",
+      "2026-04-02",
+    ]);
+  });
+
+  it("sem limite devolve tudo", () => {
+    expect(lastMonths(points, null)).toHaveLength(6);
+  });
+});

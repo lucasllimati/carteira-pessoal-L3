@@ -1,0 +1,183 @@
+/**
+ * Rankings, oportunidades e recomendação de compra da tela de análise, a partir dos
+ * números que a API já devolve (strings decimais). A ordem compara os decimais de
+ * forma exata (`compareDecimal`, com `BigInt`), nunca com `number`.
+ */
+import type { Position, ValuePoint, WatchItem } from "./api";
+import type { CurrencyCode } from "./format";
+
+const DECIMAL = /^(-?)(\d+)(?:\.(\d+))?$/;
+// Sem literais BigInt (como 0n): o alvo do TypeScript do projeto é anterior ao ES2020.
+const TEN = BigInt(10);
+/** "Perto do preço médio": até 5% acima dele. */
+const NEAR_AVERAGE = "5";
+
+function parts(value: string): { units: bigint; scale: number } {
+  const match = DECIMAL.exec(value.trim());
+  if (!match) throw new Error(`Número inválido: ${value}`);
+  const [, sign, whole, fraction = ""] = match;
+  const units = BigInt(whole + fraction);
+  return { units: sign === "-" ? -units : units, scale: fraction.length };
+}
+
+function power(exponent: number): bigint {
+  let result = BigInt(1);
+  for (let i = 0; i < exponent; i += 1) result *= TEN;
+  return result;
+}
+
+/** < 0 se a < b, 0 se iguais, > 0 se a > b (exato, sem float). */
+export function compareDecimal(a: string, b: string): number {
+  const left = parts(a);
+  const right = parts(b);
+  const scale = Math.max(left.scale, right.scale);
+  const x = left.units * power(scale - left.scale);
+  const y = right.units * power(scale - right.scale);
+  return x === y ? 0 : x < y ? -1 : 1;
+}
+
+const isNegative = (value: string) => compareDecimal(value, "0") < 0;
+
+export type RankingKind = "weight" | "invested" | "market" | "loss" | "drop" | "income";
+
+export type RankingItem = { ticker: string; currency: CurrencyCode; value: string };
+
+const PICK: Record<RankingKind, (p: Position) => string | null> = {
+  weight: (p) => p.weight_pct,
+  invested: (p) => p.total_cost,
+  market: (p) => p.market_value ?? p.total_cost,
+  loss: (p) =>
+    p.unrealized_profit !== null && isNegative(p.unrealized_profit) ? p.unrealized_profit : null,
+  drop: (p) =>
+    p.day_change_pct !== null && isNegative(p.day_change_pct) ? p.day_change_pct : null,
+  income: (p) => (compareDecimal(p.income_received, "0") > 0 ? p.income_received : null),
+};
+
+/** Do pior para o melhor em prejuízo e quedas; do maior para o menor no resto. */
+const ASCENDING: ReadonlySet<RankingKind> = new Set(["loss", "drop"]);
+
+export function rankings(positions: Position[], kind: RankingKind, limit = 5): RankingItem[] {
+  const items = positions.flatMap((p) => {
+    const value = PICK[kind](p);
+    return value === null ? [] : [{ ticker: p.ticker, currency: p.currency, value }];
+  });
+  const direction = ASCENDING.has(kind) ? 1 : -1;
+  items.sort(
+    (a, b) => direction * compareDecimal(a.value, b.value) || a.ticker.localeCompare(b.ticker),
+  );
+  return items.slice(0, limit);
+}
+
+export type OpportunityTag = "below_average" | "near_average" | "below_ceiling" | "above_ceiling";
+
+export type Opportunity = {
+  ticker: string;
+  currency: CurrencyCode;
+  source: "carteira" | "acompanhamento";
+  price: string;
+  vsAverage: string | null;
+  ceilingGap: string | null;
+  tags: OpportunityTag[];
+};
+
+function tags(vsAverage: string | null, ceilingGap: string | null): OpportunityTag[] {
+  const result: OpportunityTag[] = [];
+  if (vsAverage !== null) {
+    if (compareDecimal(vsAverage, "0") <= 0) result.push("below_average");
+    else if (compareDecimal(vsAverage, NEAR_AVERAGE) <= 0) result.push("near_average");
+  }
+  if (ceilingGap !== null) {
+    result.push(compareDecimal(ceilingGap, "0") >= 0 ? "below_ceiling" : "above_ceiling");
+  }
+  return result;
+}
+
+function nullsLast(a: string | null, b: string | null): number {
+  if (a === null || b === null) return a === b ? 0 : a === null ? 1 : -1;
+  return compareDecimal(a, b);
+}
+
+/**
+ * Ativos com cotação, da carteira e da lista de acompanhamento: primeiro os abaixo do
+ * preço teto; dentro de cada grupo, os mais abaixo do preço médio.
+ */
+export function opportunities(positions: Position[], watch: WatchItem[]): Opportunity[] {
+  const held = new Set(positions.map((p) => p.ticker));
+  const rows: Opportunity[] = [
+    ...positions.flatMap((p) =>
+      p.market_price === null
+        ? []
+        : [
+            {
+              ticker: p.ticker,
+              currency: p.currency,
+              source: "carteira" as const,
+              price: p.market_price,
+              vsAverage: p.price_vs_average_pct,
+              ceilingGap: p.ceiling_gap_pct,
+              tags: tags(p.price_vs_average_pct, p.ceiling_gap_pct),
+            },
+          ],
+    ),
+    ...watch.flatMap((w) =>
+      w.market_price === null || held.has(w.ticker)
+        ? []
+        : [
+            {
+              ticker: w.ticker,
+              currency: w.currency,
+              source: "acompanhamento" as const,
+              price: w.market_price,
+              vsAverage: null,
+              ceilingGap: w.ceiling_gap_pct,
+              tags: tags(null, w.ceiling_gap_pct),
+            },
+          ],
+    ),
+  ];
+  const belowCeiling = (row: Opportunity) => (row.tags.includes("below_ceiling") ? 0 : 1);
+  rows.sort(
+    (a, b) =>
+      belowCeiling(a) - belowCeiling(b) ||
+      nullsLast(a.vsAverage, b.vsAverage) ||
+      a.ticker.localeCompare(b.ticker),
+  );
+  return rows;
+}
+
+export type Recommendation = {
+  ticker: string;
+  currency: CurrencyCode;
+  missing: string;
+  tags: OpportunityTag[];
+};
+
+/** Quem está abaixo da meta na classe e não passou do teto, pelo que falta em R$. */
+export function buyRecommendations(positions: Position[]): Recommendation[] {
+  const rows = positions.flatMap((p) => {
+    if (p.target_gap === null || compareDecimal(p.target_gap, "0") <= 0) return [];
+    if (p.ceiling_gap_pct !== null && isNegative(p.ceiling_gap_pct)) return [];
+    return [
+      {
+        ticker: p.ticker,
+        currency: p.currency,
+        missing: p.target_gap,
+        tags: tags(p.price_vs_average_pct, p.ceiling_gap_pct).filter(
+          (tag) => tag !== "near_average",
+        ),
+      },
+    ];
+  });
+  rows.sort((a, b) => -compareDecimal(a.missing, b.missing) || a.ticker.localeCompare(b.ticker));
+  return rows;
+}
+
+/** Os últimos `months` meses até o último ponto (datas ISO comparam como texto). */
+export function lastMonths(points: ValuePoint[], months: number | null): ValuePoint[] {
+  if (months === null || points.length === 0) return points;
+  const last = points[points.length - 1].date;
+  const [year, month] = last.split("-").map(Number);
+  const startMonth = year * 12 + (month - 1) - months;
+  const start = `${Math.floor(startMonth / 12)}-${String((startMonth % 12) + 1).padStart(2, "0")}-31`;
+  return points.filter((point) => point.date > start || point === points[points.length - 1]);
+}

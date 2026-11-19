@@ -8,6 +8,7 @@ import { AuthScreen } from "./auth-screen";
 import { BrandMark, Wordmark } from "./brand";
 import {
   AccountIcon,
+  AnalysisIcon,
   BudgetIcon,
   EntriesIcon,
   EyeIcon,
@@ -36,6 +37,7 @@ type NavItem = {
 const NAV: NavItem[] = [
   { href: "/", label: "Visão geral", Icon: OverviewIcon },
   { href: "/carteira", label: "Posições", Icon: PositionsIcon },
+  { href: "/analise", label: "Análise", Icon: AnalysisIcon },
   { href: "/renda-fixa", label: "Renda fixa e outros", Icon: FixedIncomeIcon },
   { href: "/reserva", label: "Reserva", Icon: ReserveIcon },
   { href: "/proventos", label: "Proventos", Icon: IncomeIcon },
