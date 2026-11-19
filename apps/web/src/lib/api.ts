@@ -457,6 +457,8 @@ export type PlanItem = {
   has_ticker_targets: boolean;
   tickers: PlanTicker[];
   above_ceiling: string[];
+  /** Com preço teto e sem cotação agora: ficaram de fora (só com cotações). */
+  unpriced: string[];
 };
 
 /** Plano de aporte: o valor vai no corpo (nunca na URL, que aparece em logs). */

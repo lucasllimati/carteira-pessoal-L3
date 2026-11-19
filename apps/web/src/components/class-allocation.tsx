@@ -348,12 +348,19 @@ function PlanTickers({
         </ul>
       ) : (
         <p className="text-muted text-xs">
-          Todos os ativos com meta estão acima do preço teto: o valor fica para a classe.
+          {item.above_ceiling.length > 0 || item.unpriced.length > 0
+            ? "Nenhum ativo com meta pode receber agora: o valor fica para a classe."
+            : "As metas dos ativos desta classe estão em 0%: o valor fica para a classe."}
         </p>
       )}
       {item.above_ceiling.length > 0 && (
         <p className="text-muted text-xs">
           Fora por estar acima do preço teto: {item.above_ceiling.join(", ")}.
+        </p>
+      )}
+      {item.unpriced.length > 0 && (
+        <p className="text-muted text-xs">
+          Fora por estar sem cotação agora (têm preço teto): {item.unpriced.join(", ")}.
         </p>
       )}
       {!quotes && (

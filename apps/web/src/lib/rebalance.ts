@@ -3,6 +3,7 @@
  * conta com `number`: só sinal e formato.
  */
 import type { AssetClass, Position, TickerTarget } from "./api";
+import { percentToHundredths } from "./classes";
 import type { CurrencyCode } from "./format";
 
 const ZERO = /^-?0+(?:\.0+)?$/;
@@ -27,6 +28,20 @@ export function targetGap(gap: string | null): TargetGap | null {
   if (gap === null) return null;
   if (ZERO.test(gap)) return { kind: "on_target", amount: unsigned(gap) };
   return { kind: gap.startsWith("-") ? "above" : "missing", amount: unsigned(gap) };
+}
+
+/**
+ * Soma das metas por ativo de uma classe, em centésimos inteiros (10000 = 100%), ou
+ * null sem metas. Depois que um ativo muda de classe, a soma pode ficar abaixo de 100%.
+ */
+export function tickerTargetsSum(
+  targets: TickerTarget[],
+  currency: CurrencyCode,
+  assetClass: AssetClass,
+): number | null {
+  const mine = targets.filter((t) => t.currency === currency && t.asset_class === assetClass);
+  if (mine.length === 0) return null;
+  return mine.reduce((total, t) => total + (percentToHundredths(t.target_pct) ?? 0), 0);
 }
 
 export type TickerTargetRow = { ticker: string; value: string; held: boolean };

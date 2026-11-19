@@ -12,6 +12,7 @@ import { PortfolioUnavailable } from "@/components/service-status";
 import { TickerTargetsForm } from "@/components/ticker-targets-form";
 import type { AssetClass, ClassSlice, Position, Sale, TickerTarget } from "@/lib/api";
 import { CLASS_LABEL, CLASSES_BY_CURRENCY } from "@/lib/classes";
+import { tickerTargetsSum } from "@/lib/rebalance";
 import type { CurrencyCode } from "@/lib/format";
 import { formatDate, formatMoney, formatPercent, formatQuantity } from "@/lib/format";
 
@@ -24,6 +25,11 @@ const SECONDARY =
   "border-line hover:bg-mist focus-visible:outline-brand rounded-full border px-3.5 py-1.5 text-sm font-semibold focus-visible:outline-2";
 
 type View = "result" | "balance";
+
+/** 6000 → "60"; 7250 → "72,5". */
+function formatHundredths(value: number): string {
+  return (value / 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+}
 type TargetsDialog = { currency: CurrencyCode; assetClass: AssetClass };
 
 export function PositionsView() {
@@ -207,9 +213,7 @@ function CurrencySection({
             view={view}
             onAdjust={onAdjust}
             onTargets={() => onTargets(assetClass)}
-            hasTickerTargets={tickerTargets.some(
-              (t) => t.currency === currency && t.asset_class === assetClass,
-            )}
+            targetsSum={tickerTargetsSum(tickerTargets, currency, assetClass)}
           />
         );
       })}
@@ -226,7 +230,7 @@ function ClassGroup({
   view,
   onAdjust,
   onTargets,
-  hasTickerTargets,
+  targetsSum,
 }: {
   assetClass: AssetClass;
   slice: ClassSlice | undefined;
@@ -236,9 +240,11 @@ function ClassGroup({
   view: View;
   onAdjust: (position: Position) => void;
   onTargets: () => void;
-  hasTickerTargets: boolean;
+  /** Soma das metas por ativo em centésimos (null = sem metas). */
+  targetsSum: number | null;
 }) {
   const id = `classe-${positions[0]?.currency}-${assetClass}`;
+  const incomplete = targetsSum !== null && targetsSum !== 10000;
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-1">
@@ -259,11 +265,17 @@ function ClassGroup({
           )}
           {view === "balance" && (
             <button type="button" onClick={onTargets} className={SECONDARY}>
-              {hasTickerTargets ? "Ajustar metas dos ativos" : "Definir metas dos ativos"}
+              {targetsSum !== null ? "Ajustar metas dos ativos" : "Definir metas dos ativos"}
             </button>
           )}
         </div>
       </div>
+      {view === "balance" && incomplete && (
+        <p className="bg-warn-bg text-warn-ink rounded-2xl p-3 text-sm">
+          As metas dos ativos desta classe somam {formatHundredths(targetsSum)}% (um ativo mudou de
+          classe?). Até você ajustar, cada meta vale na proporção da soma, como no plano de aporte.
+        </p>
+      )}
       {view === "result" ? (
         <>
           <ResultCards

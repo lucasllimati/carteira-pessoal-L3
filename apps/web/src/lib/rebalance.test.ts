@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Position, TickerTarget } from "./api";
-import { ceilingStatus, targetGap, tickerTargetRows } from "./rebalance";
+import { ceilingStatus, targetGap, tickerTargetRows, tickerTargetsSum } from "./rebalance";
 
 function position(ticker: string, overrides: Partial<Position> = {}): Position {
   return {
@@ -58,6 +58,22 @@ describe("targetGap", () => {
     expect(targetGap("0.00")).toEqual({ kind: "on_target", amount: "0.00" });
     expect(targetGap("-0.00")).toEqual({ kind: "on_target", amount: "0.00" });
     expect(targetGap(null)).toBeNull();
+  });
+});
+
+describe("tickerTargetsSum", () => {
+  const targets: TickerTarget[] = [
+    { currency: "BRL", asset_class: "acoes", ticker: "ITSA4", target_pct: "60.00" },
+    { currency: "BRL", asset_class: "acoes", ticker: "VALE3", target_pct: "12.50" },
+    { currency: "USD", asset_class: "acoes", ticker: "X", target_pct: "100.00" },
+  ];
+
+  it("soma em centésimos só as metas da classe e da moeda", () => {
+    expect(tickerTargetsSum(targets, "BRL", "acoes")).toBe(7250);
+  });
+
+  it("sem metas na classe não há soma", () => {
+    expect(tickerTargetsSum(targets, "BRL", "fiis")).toBeNull();
   });
 });
 
