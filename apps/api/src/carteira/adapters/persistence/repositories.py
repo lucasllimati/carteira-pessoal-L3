@@ -27,6 +27,7 @@ from carteira.adapters.persistence.models import (
     SessionRow,
     TradeRow,
     UserRow,
+    WatchlistItemRow,
 )
 from carteira.domain.holdings import HoldingEntry, HoldingEntryKind
 from carteira.domain.income import IncomeEvent, IncomeKind
@@ -508,6 +509,64 @@ class AssetSettingsRepository:
                 )
             )
             self._session.execute(statement)
+
+
+class WatchlistRepository:
+    """Ativos acompanhados pela pessoa (uma linha por usuário e ativo)."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def list_rows(self, user_id: uuid.UUID) -> Sequence[WatchlistItemRow]:
+        return self._session.scalars(
+            select(WatchlistItemRow)
+            .where(WatchlistItemRow.user_id == user_id)
+            .order_by(WatchlistItemRow.ticker)
+        ).all()
+
+    def count(self, user_id: uuid.UUID) -> int:
+        return int(
+            self._session.scalar(
+                select(func.count())
+                .select_from(WatchlistItemRow)
+                .where(WatchlistItemRow.user_id == user_id)
+            )
+            or 0
+        )
+
+    def exists(self, user_id: uuid.UUID, ticker: str) -> bool:
+        found = self._session.scalar(
+            select(WatchlistItemRow.ticker).where(
+                WatchlistItemRow.user_id == user_id, WatchlistItemRow.ticker == ticker
+            )
+        )
+        return found is not None
+
+    def save(
+        self,
+        user_id: uuid.UUID,
+        ticker: str,
+        *,
+        currency: str,
+        ceiling_price: Decimal | None,
+        note: str | None,
+    ) -> None:
+        values = {"currency": currency, "ceiling_price": ceiling_price, "note": note}
+        self._session.execute(
+            insert(WatchlistItemRow)
+            .values(user_id=user_id, ticker=ticker, **values)
+            .on_conflict_do_update(
+                index_elements=["user_id", "ticker"], set_={**values, "updated_at": func.now()}
+            )
+        )
+
+    def delete(self, user_id: uuid.UUID, ticker: str) -> bool:
+        removed = self._session.scalars(
+            delete(WatchlistItemRow)
+            .where(WatchlistItemRow.user_id == user_id, WatchlistItemRow.ticker == ticker)
+            .returning(WatchlistItemRow.ticker)
+        ).all()
+        return bool(removed)
 
 
 class AllocationRepository:

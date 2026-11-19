@@ -31,6 +31,7 @@ from carteira.adapters.persistence.repositories import (
     ReserveRepository,
     SessionRepository,
     UserRepository,
+    WatchlistRepository,
 )
 from carteira.application.auth import user_for_token
 from carteira.application.imports import Repositories
@@ -149,6 +150,10 @@ def index_rates(db: DbSession) -> IndexRateRepository:
 
 def price_history(db: DbSession) -> PriceHistoryRepository:
     return PriceHistoryRepository(db)
+
+
+def watchlist(db: DbSession) -> WatchlistRepository:
+    return WatchlistRepository(db)
 
 
 @lru_cache(maxsize=1)

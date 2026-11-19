@@ -119,13 +119,18 @@ class HoldingView:
         return monthly_yield([e.entry for e in self.entries], self.currency, until)
 
 
-def clean_text(raw: str, field: str) -> str:
+def clean_text(raw: str, field: str, limit: int = MAX_NAME) -> str:
     """Texto curto de cadastro: sem caracteres de controle e espaços repetidos."""
     text = "".join(c for c in raw if not unicodedata.category(c).startswith("C"))
     text = " ".join(text.split())
-    if len(text) > MAX_NAME:
-        raise InvalidTransactionError(f"{field}: até {MAX_NAME} caracteres.")
+    if len(text) > limit:
+        raise InvalidTransactionError(f"{field}: até {limit} caracteres.")
     return text
+
+
+def looks_like_account(text: str) -> bool:
+    """Agência, conta, CPF ou número no formato 12345-6: não vai para texto livre."""
+    return _ACCOUNT_LIKE.search(text) is not None
 
 
 def _view(row: HoldingRow, entries: Sequence[HoldingEntryRow]) -> HoldingView:

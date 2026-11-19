@@ -13,6 +13,7 @@ erDiagram
     users ||--o{ user_asset_classes : "classifica"
     users ||--o{ allocation_targets : "define"
     users ||--o{ user_asset_settings : "define"
+    users ||--o{ watchlist_items : "acompanha"
     users ||--o{ audit_events : "registra"
     users ||--o{ corporate_events : "possui"
     imports |o--o{ corporate_events : "originou"
@@ -149,6 +150,22 @@ Preço teto e meta dentro da classe que a pessoa definiu para um ativo (desde a 
 - **Órfãos:** desfazer importação e excluir ou editar lançamento ou evento apagam, no fim da operação, as linhas de ativos sem negócio nem evento, com registro `asset.settings_dropped` na auditoria
 - **LGPD:** exportação v4 (`asset_settings`); apagar a conta apaga (cascade)
 
+## `watchlist_items`
+
+Ativos que a pessoa quer acompanhar (comprar no futuro, ver se compensam), negociados ou não (desde a 0007).
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+|---|---|---|---|---|
+| user_id | UUID | não | P3 | Dono (PK, FK, cascade) |
+| ticker | VARCHAR(12) | não | P3 | Código do ativo, validado como no ledger (PK) |
+| currency | VARCHAR(3) | não | P3 | `BRL` ou `USD` (check) |
+| ceiling_price | NUMERIC(20,8) | sim | P2 | Preço teto opcional; > 0 (check) e < 10^12 (aplicação) |
+| note | VARCHAR(120) | sim | P2 | Nota livre; o servidor recusa agência, conta, CPF e números no formato `12345-6` |
+| created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+- **Limite:** 100 por pessoa · **Escrita:** `PUT/DELETE /watchlist/{ticker}` (trava por usuário, auditoria só com o código)
+- **LGPD:** exportação v5 (`watchlist`); apagar a conta apaga (cascade)
+
 ## `audit_events`
 
 O que mudou na conta e quando, sem valores (importar, desfazer, lançamentos, proventos, classes, metas, preço teto, metas por ativo, sessões revogadas).
@@ -157,7 +174,7 @@ O que mudou na conta e quando, sem valores (importar, desfazer, lançamentos, pr
 |---|---|---|---|---|
 | id | UUID | não | P3 | Identificador |
 | user_id | UUID | não | P3 | Dono (FK, cascade: apagar a conta apaga a auditoria) |
-| action | VARCHAR(48) | não | P3 | Ex.: `import.created`, `trade.deleted`, `targets.updated`, `asset.ceiling_set`, `targets.tickers_updated` |
+| action | VARCHAR(48) | não | P3 | Ex.: `import.created`, `trade.deleted`, `targets.updated`, `asset.ceiling_set`, `targets.tickers_updated`, `watchlist.saved` |
 | detail | VARCHAR(200) | não | P2 | Resumo: ativo e tipo, ou nome do arquivo e contagem; nunca valores |
 
 - **Índices:** `ix_audit_events__user_id_created_at` · **Leitura:** `GET /account/activity` e exportação

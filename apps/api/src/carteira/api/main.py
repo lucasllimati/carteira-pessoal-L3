@@ -19,6 +19,7 @@ from carteira.api.routes import (
     portfolio,
     reserve,
     trades,
+    watchlist,
 )
 from carteira.api.throttle import LoginThrottle
 from carteira.core.config import Settings, get_settings
@@ -84,6 +85,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(holdings.router)
     app.include_router(reserve.router)
     app.include_router(corporate_events.router)
+    app.include_router(watchlist.router)
 
     # Prévia de carteira sem login: só em local/test.
     if not settings.is_protected_env:

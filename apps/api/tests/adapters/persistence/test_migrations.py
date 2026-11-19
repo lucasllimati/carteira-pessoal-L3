@@ -27,6 +27,7 @@ TABLES = {
     "user_asset_settings",
     "price_history",
     "price_coverage",
+    "watchlist_items",
 }
 
 

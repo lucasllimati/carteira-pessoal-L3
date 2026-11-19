@@ -374,3 +374,25 @@ class PriceCoverageRow(_Timestamps, Base):
     currency: Mapped[str] = mapped_column(String(3), primary_key=True)
     covered_from: Mapped[date] = mapped_column(Date)
     covered_until: Mapped[date] = mapped_column(Date)
+
+
+class WatchlistItemRow(_Timestamps, Base):
+    """Ativo que a pessoa quer acompanhar (comprar no futuro, ver se compensa), com
+    preço teto opcional e uma nota curta. Não precisa ter sido negociado."""
+
+    __tablename__ = "watchlist_items"
+    __table_args__ = (
+        CheckConstraint(f"currency IN {_CURRENCIES}", name="currency_valid"),
+        CheckConstraint(
+            "ceiling_price IS NULL OR ceiling_price > 0", name="ceiling_price_positive"
+        ),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    ticker: Mapped[str] = mapped_column(String(12), primary_key=True)
+    currency: Mapped[str] = mapped_column(String(3))
+    ceiling_price: Mapped[Decimal | None] = mapped_column(Numeric(20, 8))
+    # Texto livre (P2): o servidor recusa número de conta, agência e CPF.
+    note: Mapped[str | None] = mapped_column(String(120))
