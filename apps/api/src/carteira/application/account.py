@@ -9,6 +9,7 @@ from typing import Final
 from carteira.adapters.persistence.repositories import (
     AllocationRepository,
     AssetRepository,
+    AssetSettingsRepository,
     AuditRepository,
     CorporateEventRepository,
     HoldingRepository,
@@ -24,7 +25,8 @@ from carteira.domain.errors import DomainError
 EXPORT_FORMAT: Final = "carteira-export"
 # v2: + proventos, classes escolhidas, metas e atividade (auditoria).
 # v3: + eventos corporativos, renda fixa e outros (com movimentos) e metas da reserva.
-EXPORT_VERSION: Final = 3
+# v4: + preço teto e meta na classe de cada ativo (`asset_settings`).
+EXPORT_VERSION: Final = 4
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -58,6 +60,7 @@ class AccountData:
     events: CorporateEventRepository
     holdings: HoldingRepository
     reserve: ReserveRepository
+    asset_settings: AssetSettingsRepository
 
 
 def export_data(
@@ -151,6 +154,18 @@ def _holdings_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonVal
         "reserve_goals": [
             {"currency": row.currency, "monthly_cost": str(row.monthly_cost), "months": row.months}
             for row in data.reserve.goals(user_id)
+        ],
+        "asset_settings": [
+            {
+                "ticker": row.ticker,
+                "currency": row.currency,
+                "ceiling_price": _plain(row.ceiling_price)
+                if row.ceiling_price is not None
+                else None,
+                "target_class": row.target_class,
+                "target_pct": str(row.target_pct) if row.target_pct is not None else None,
+            }
+            for row in data.asset_settings.list_rows(user_id)
         ],
     }
 

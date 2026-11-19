@@ -74,7 +74,8 @@ def test_export_has_account_imports_and_trades_as_decimal_strings(api: TestClien
     )
     body = response.json()
     assert body["format"] == "carteira-export"
-    assert body["version"] == 3
+    assert body["version"] == 4
+    assert body["asset_settings"] == []
     assert body["holdings"] == []
     assert body["holding_entries"] == []
     assert body["corporate_events"] == []
@@ -252,6 +253,7 @@ def test_delete_account_removes_everything_and_ends_the_session(
             "holdings",
             "holding_entries",
             "reserve_goals",
+            "user_asset_settings",
         ):
             assert connection.scalar(text(f"SELECT count(*) FROM {table}")) == 0  # noqa: S608
 
@@ -343,6 +345,10 @@ def add_everything_else(api: TestClient) -> None:
     assert api.put("/assets/ITSA4", json={"asset_class": "outros"}, headers=WEB).status_code == 200
     targets = {"currency": "BRL", "targets": {"outros": "100"}}
     assert api.put("/allocation/targets", json=targets, headers=WEB).status_code == 204
+    ceiling = api.put("/assets/ITSA4/ceiling", json={"price": "14.5"}, headers=WEB)
+    assert ceiling.status_code == 200
+    tickers = {"currency": "BRL", "asset_class": "outros", "targets": {"ITSA4": "100"}}
+    assert api.put("/allocation/tickers", json=tickers, headers=WEB).status_code == 204
 
 
 def test_export_includes_income_classes_targets_and_activity(api: TestClient) -> None:
@@ -357,11 +363,22 @@ def test_export_includes_income_classes_targets_and_activity(api: TestClient) ->
     assert body["allocation_targets"] == [
         {"currency": "BRL", "asset_class": "outros", "target_pct": "100.00"}
     ]
+    assert body["asset_settings"] == [
+        {
+            "ticker": "ITSA4",
+            "currency": "BRL",
+            "ceiling_price": "14.5",
+            "target_class": "outros",
+            "target_pct": "100.00",
+        }
+    ]
     assert {item["action"] for item in body["activity"]} >= {
         "import.created",
         "income.created",
         "asset.class_changed",
         "targets.updated",
+        "asset.ceiling_set",
+        "targets.tickers_updated",
     }
     assert "dedupe" not in api.get("/account/export", headers=WEB).text
 

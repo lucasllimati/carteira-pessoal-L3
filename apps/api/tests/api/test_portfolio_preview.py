@@ -57,6 +57,16 @@ def test_preview_returns_positions_and_realized_sales_as_decimal_strings() -> No
             "weight_pct": "100.00",
             "asset_class": "acoes",
             "cost_pending": False,
+            "income_received": "0.00",
+            "total_return": None,
+            "total_return_pct": None,
+            "day_change": None,
+            "ceiling_price": None,
+            "ceiling_gap_pct": None,
+            "bazin_ceiling": None,
+            "class_weight_pct": "100.00",
+            "target_pct": None,
+            "target_gap": None,
         }
     ]
     assert body["realized"][0]["profit"] == "192.00"
@@ -170,7 +180,13 @@ def test_preview_summarizes_totals_per_currency() -> None:
 
     body = upload(make_client(), content).json()  # type: ignore[attr-defined]
 
-    no_quotes = {"market_value": None, "unrealized_profit": None}
+    no_quotes = {
+        "market_value": None,
+        "unrealized_profit": None,
+        "income_received": "0.00",
+        "total_return": None,
+        "total_return_pct": None,
+    }
     assert body["summary"] == [
         {
             "currency": "BRL",
