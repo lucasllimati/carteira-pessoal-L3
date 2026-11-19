@@ -45,8 +45,9 @@ from carteira.application.portfolio_preview import (
 )
 from carteira.application.position_metrics import MetricsInput, PositionMetrics, position_metrics
 from carteira.domain.errors import DomainError
-from carteira.domain.market import Quote, QuoteProvider
+from carteira.domain.market import PriceHistoryProvider, Quote, QuoteProvider
 from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency, Money
+from carteira.domain.portfolio.metrics import price_vs_average_pct
 from carteira.domain.portfolio.position import PortfolioState
 from carteira.domain.portfolio.valuation import (
     ValuedPosition,
@@ -81,6 +82,8 @@ class PositionOut(BaseModel):
     unrealized_profit: str | None = None
     unrealized_pct: str | None = None
     day_change_pct: str | None = None
+    # (cotação - preço médio) / preço médio x 100: negativo = abaixo do PM.
+    price_vs_average_pct: str | None = None
     quote_as_of: datetime | None = None
     weight_pct: str
     asset_class: str
@@ -168,9 +171,19 @@ class PreviewOut(BaseModel):
 
 
 @lru_cache(maxsize=1)
-def get_quote_provider() -> QuoteProvider:
-    """Provedor padrão (um por processo, para aproveitar o cache de cotações)."""
+def _yahoo() -> YahooQuoteProvider:
+    """Um por processo, para aproveitar o cache de cotações e o executor."""
     return YahooQuoteProvider()
+
+
+def get_quote_provider() -> QuoteProvider:
+    """Provedor padrão de cotações (substituível nos testes)."""
+    return _yahoo()
+
+
+def get_history_provider() -> PriceHistoryProvider:
+    """Provedor padrão de fechamentos diários (o mesmo Yahoo; substituível nos testes)."""
+    return _yahoo()
 
 
 def _summary(
@@ -422,6 +435,9 @@ def _position_out(
         unrealized_profit=_optional_amount(item.unrealized_profit),
         unrealized_pct=_optional_pct(item.unrealized_pct),
         day_change_pct=None if quote is None else _optional_pct(quote.day_change_pct),
+        price_vs_average_pct=None
+        if quote is None
+        else _optional_pct(price_vs_average_pct(quote.price, position.average_cost)),
         quote_as_of=None if quote is None else quote.as_of,
         weight_pct=_optional_pct(weight) or "0.00",
         asset_class=asset_class,

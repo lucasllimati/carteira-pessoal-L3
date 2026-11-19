@@ -27,6 +27,7 @@ from carteira.adapters.persistence.repositories import (
     IncomeRepository,
     IndexRateRepository,
     LedgerRepository,
+    PriceHistoryRepository,
     ReserveRepository,
     SessionRepository,
     UserRepository,
@@ -144,6 +145,10 @@ def reserve(db: DbSession) -> ReserveRepository:
 
 def index_rates(db: DbSession) -> IndexRateRepository:
     return IndexRateRepository(db)
+
+
+def price_history(db: DbSession) -> PriceHistoryRepository:
+    return PriceHistoryRepository(db)
 
 
 @lru_cache(maxsize=1)
