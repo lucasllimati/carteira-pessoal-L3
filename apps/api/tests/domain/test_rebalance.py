@@ -9,7 +9,11 @@ from hypothesis import strategies as st
 from carteira.domain.errors import CurrencyMismatchError, InvalidTransactionError
 from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.classes import AssetClass
-from carteira.domain.portfolio.rebalance import plan_contribution, validate_targets
+from carteira.domain.portfolio.rebalance import (
+    plan_contribution,
+    split_by_weights,
+    validate_targets,
+)
 
 A, F, E = AssetClass.ACOES, AssetClass.FIIS, AssetClass.ETFS
 
@@ -116,3 +120,60 @@ def test_plan_properties(
         ideal = total_after * targets[asset_class] / 100
         if holdings[asset_class].amount >= ideal:
             assert money.amount == 0
+
+
+def test_plan_works_with_tickers_as_keys() -> None:
+    plan = plan_contribution(
+        {"ITSA4": brl("900"), "BBAS3": brl("100")},
+        {"ITSA4": Decimal(50), "BBAS3": Decimal(50)},
+        brl("100"),
+    )
+
+    assert plan == {"ITSA4": brl("0.00"), "BBAS3": brl("100.00")}
+
+
+def test_split_skips_the_ineligible_and_keeps_the_class_total_in_the_targets() -> None:
+    # Total 400 com o aporte: cada um deveria ter 133,33. B está acima do preço teto.
+    plan = split_by_weights(
+        {"A": brl("100"), "B": brl("0"), "C": brl("0")},
+        {"A": Decimal(1), "B": Decimal(1), "C": Decimal(1)},
+        brl("300"),
+        eligible={"A", "C"},
+    )
+
+    assert plan == {"A": brl("60.00"), "C": brl("240.00")}
+
+
+def test_split_without_anything_missing_follows_the_weights() -> None:
+    plan = split_by_weights(
+        {"A": brl("1000"), "B": brl("1000")},
+        {"A": Decimal(3), "B": Decimal(1)},
+        brl("100"),
+        eligible={"A", "B"},
+    )
+
+    assert sum((m.amount for m in plan.values()), Decimal(0)) == Decimal(100)
+    assert plan["A"].amount > plan["B"].amount
+
+
+def test_split_with_nobody_eligible_is_empty() -> None:
+    plan = split_by_weights({"A": brl("1")}, {"A": Decimal(1)}, brl("10"), eligible=set())
+
+    assert plan == {}
+
+
+@given(
+    st.lists(st.decimals(min_value=0, max_value=10_000, places=2), min_size=1, max_size=6),
+    st.decimals(min_value=Decimal("0.01"), max_value=50_000, places=2),
+)
+def test_split_always_adds_up_to_the_amount(values: list[Decimal], amount: Decimal) -> None:
+    keys = [f"T{i}" for i in range(len(values))]
+    plan = split_by_weights(
+        {k: brl(v) for k, v in zip(keys, values, strict=True)},
+        dict.fromkeys(keys, Decimal(1)),
+        brl(amount),
+        eligible=set(keys),
+    )
+
+    assert sum((m.amount for m in plan.values()), Decimal(0)) == amount
+    assert all(m.amount >= 0 for m in plan.values())
