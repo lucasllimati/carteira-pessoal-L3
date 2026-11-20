@@ -35,7 +35,8 @@ class MarketOut(BaseModel):
 
 
 def get_market_provider() -> MarketIndicatorProvider:
-    """O mesmo Yahoo das cotações (cache e executor compartilhados; substituível nos testes)."""
+    """O mesmo Yahoo das cotações (cache compartilhado, executor próprio dos indicadores;
+    substituível nos testes)."""
     return yahoo_provider()
 
 
