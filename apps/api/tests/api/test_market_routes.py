@@ -1,0 +1,158 @@
+"""Indicadores do mercado na visão geral (banco real para o login, provedor falso)."""
+
+from collections.abc import Iterator, Mapping
+from datetime import UTC, datetime
+from decimal import Decimal
+
+import pytest
+from fastapi.testclient import TestClient
+
+from carteira.api.routes.market import get_market_provider
+from carteira.domain.market import Quote
+from carteira.domain.money import Currency, Money
+
+pytestmark = pytest.mark.integration
+
+WEB = {"x-carteira-client": "web"}
+PASSWORD = "cavalo bateria grampo correto"
+AS_OF = datetime(2026, 11, 19, 20, 5, tzinfo=UTC)
+FIXED_SYMBOLS = {
+    "BRL=X": Currency.BRL,
+    "EURBRL=X": Currency.BRL,
+    "^BVSP": Currency.BRL,
+    "^GSPC": Currency.USD,
+    "^DJI": Currency.USD,
+    "^IXIC": Currency.USD,
+    "BZ=F": Currency.USD,
+    "GC=F": Currency.USD,
+    "BTC-USD": Currency.USD,
+}
+
+
+def quote(symbol: str, price: str, currency: Currency, change: str | None) -> Quote:
+    return Quote(
+        ticker=symbol,
+        price=Money(Decimal(price), currency),
+        day_change_pct=None if change is None else Decimal(change),
+        as_of=AS_OF,
+    )
+
+
+class FakeMarket:
+    def __init__(self) -> None:
+        self.requested: list[dict[str, Currency]] = []
+        self.quotes = {
+            "BRL=X": quote("BRL=X", "5.43214", Currency.BRL, "-0.3456"),
+            "^BVSP": quote("^BVSP", "128765.4321", Currency.BRL, "0.737"),
+            "GC=F": quote("GC=F", "2650.1", Currency.USD, None),
+        }
+
+    def get_symbols(self, symbols: Mapping[str, Currency]) -> dict[str, Quote]:
+        self.requested.append(dict(symbols))
+        return {s: q for s, q in self.quotes.items() if s in symbols}
+
+
+@pytest.fixture
+def market(api: TestClient) -> Iterator[FakeMarket]:
+    fake = FakeMarket()
+    api.app.dependency_overrides[get_market_provider] = lambda: fake  # type: ignore[attr-defined]
+    yield fake
+    api.app.dependency_overrides.pop(get_market_provider, None)  # type: ignore[attr-defined]
+
+
+def sign_up(api: TestClient) -> None:
+    response = api.post(
+        "/auth/register", json={"email": "ana@example.com", "password": PASSWORD}, headers=WEB
+    )
+    assert response.status_code == 201
+
+
+def test_indicators_need_login(api: TestClient, market: FakeMarket) -> None:
+    response = api.get("/market/indicators", headers=WEB)
+
+    assert response.status_code == 401
+    assert market.requested == []
+
+
+def test_indicators_need_the_web_header(api: TestClient, market: FakeMarket) -> None:
+    sign_up(api)
+
+    assert api.get("/market/indicators").status_code == 403
+    assert (
+        api.get("/market/indicators", headers={**WEB, "sec-fetch-site": "cross-site"}).status_code
+        == 403
+    )
+    assert market.requested == []
+
+
+def test_indicators_have_strings_with_places_by_kind_and_nulls_without_quote(
+    api: TestClient, market: FakeMarket
+) -> None:
+    sign_up(api)
+
+    response = api.get("/market/indicators", headers=WEB)
+
+    assert response.status_code == 200
+    items = response.json()["items"]
+    assert [i["key"] for i in items] == [
+        "usd_brl",
+        "eur_brl",
+        "ibovespa",
+        "sp500",
+        "dow",
+        "nasdaq",
+        "brent",
+        "gold",
+        "bitcoin",
+    ]
+    assert items[0] == {
+        "key": "usd_brl",
+        "label": "Dólar",
+        "kind": "currency",
+        "unit": "R$",
+        "value": "5.4321",
+        "day_change_pct": "-0.35",
+        "as_of": "2026-11-19T20:05:00Z",
+    }
+    assert (items[2]["value"], items[2]["day_change_pct"], items[2]["unit"]) == (
+        "128765.43",
+        "0.74",
+        "pts",
+    )
+    assert (items[7]["value"], items[7]["day_change_pct"], items[7]["kind"]) == (
+        "2650.10",
+        None,
+        "commodity",
+    )
+    assert items[1] == {
+        "key": "eur_brl",
+        "label": "Euro",
+        "kind": "currency",
+        "unit": "R$",
+        "value": None,
+        "day_change_pct": None,
+        "as_of": None,
+    }
+
+
+def test_only_the_fixed_server_symbols_leave_whatever_the_request_says(
+    api: TestClient, market: FakeMarket
+) -> None:
+    sign_up(api)
+
+    api.get("/market/indicators?symbols=ITSA4&symbol=PETR4", headers=WEB)
+
+    assert market.requested == [FIXED_SYMBOLS]
+
+
+def test_provider_with_only_some_symbols_still_lists_every_indicator(
+    api: TestClient, market: FakeMarket
+) -> None:
+    market.quotes = {"BTC-USD": quote("BTC-USD", "98765.125", Currency.USD, "2.5")}
+    sign_up(api)
+
+    items = api.get("/market/indicators", headers=WEB).json()["items"]
+
+    assert len(items) == 9
+    assert [i["key"] for i in items if i["value"] is not None] == ["bitcoin"]
+    assert (items[8]["value"], items[8]["day_change_pct"]) == ("98765.12", "2.50")

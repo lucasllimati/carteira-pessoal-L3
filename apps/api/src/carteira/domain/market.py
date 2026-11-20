@@ -28,6 +28,17 @@ class QuoteProvider(Protocol):
     def get_quotes(self, tickers: Mapping[str, Currency]) -> dict[str, Quote]: ...
 
 
+class MarketIndicatorProvider(Protocol):
+    """Porta dos indicadores do mercado (câmbio, índices, commodities, cripto).
+
+    Recebe símbolo do provedor → moeda esperada (lista fixa do servidor, nunca da
+    requisição) e devolve as cotações obtidas, chaveadas pelo símbolo pedido.
+    Símbolo sem cotação simplesmente não aparece. Nunca lança.
+    """
+
+    def get_symbols(self, symbols: Mapping[str, Currency]) -> dict[str, Quote]: ...
+
+
 class PriceHistoryProvider(Protocol):
     """Porta de fechamentos diários: ticker → (moeda, de, até), inclusive.
 

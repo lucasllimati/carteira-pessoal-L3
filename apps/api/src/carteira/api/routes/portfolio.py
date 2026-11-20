@@ -171,19 +171,19 @@ class PreviewOut(BaseModel):
 
 
 @lru_cache(maxsize=1)
-def _yahoo() -> YahooQuoteProvider:
+def yahoo_provider() -> YahooQuoteProvider:
     """Um por processo, para aproveitar o cache de cotações e o executor."""
     return YahooQuoteProvider()
 
 
 def get_quote_provider() -> QuoteProvider:
     """Provedor padrão de cotações (substituível nos testes)."""
-    return _yahoo()
+    return yahoo_provider()
 
 
 def get_history_provider() -> PriceHistoryProvider:
     """Provedor padrão de fechamentos diários (o mesmo Yahoo; substituível nos testes)."""
-    return _yahoo()
+    return yahoo_provider()
 
 
 def _summary(

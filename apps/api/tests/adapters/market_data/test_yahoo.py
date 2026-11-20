@@ -274,3 +274,76 @@ def test_cache_expires_and_is_bounded(monkeypatch: pytest.MonkeyPatch) -> None:
 
     assert len(requested) == 3
     assert len(yahoo._cache) == 1
+
+
+@pytest.mark.parametrize(
+    ("symbol", "currency", "price"),
+    [
+        ("BRL=X", Currency.BRL, 5.4321),
+        ("^BVSP", Currency.BRL, 128765.43),
+        ("BTC-USD", Currency.USD, 98765.12),
+    ],
+)
+def test_market_symbols_are_requested_as_is_without_the_sa_suffix(
+    symbol: str, currency: Currency, price: float
+) -> None:
+    yahoo, requested = provider(
+        lambda request: httpx.Response(200, json=chart(symbol, price, currency.value))
+    )
+
+    quotes = yahoo.get_symbols({symbol: currency})
+
+    assert requested == [f"/v8/finance/chart/{symbol}"]
+    assert quotes[symbol].price.amount == Decimal(str(price))
+    assert quotes[symbol].price.currency is currency
+
+
+@pytest.mark.parametrize(
+    "symbol",
+    ["ITSA4", "PETR4.SA", "AAPL", "^bvsp", "../../evil", "^BVSP?x=1", "BRL=X/../A", "^" * 13, ""],
+)
+def test_symbols_outside_the_list_or_the_format_are_never_requested(symbol: str) -> None:
+    yahoo, requested = provider(lambda request: httpx.Response(200, json=chart("X", 1.0, "BRL")))
+
+    quotes = yahoo.get_symbols({symbol: Currency.BRL})
+
+    assert quotes == {}
+    assert requested == []
+
+
+def test_symbols_with_an_invalid_format_are_refused_even_if_listed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from carteira.adapters.market_data import yahoo as module  # noqa: PLC0415
+
+    monkeypatch.setattr(module, "MARKET_SYMBOLS", frozenset({"../x", "A?B=1", "^BVSP"}))
+    yahoo, requested = provider(
+        lambda request: httpx.Response(200, json=chart("^BVSP", 1.0, "BRL"))
+    )
+
+    quotes = yahoo.get_symbols({"../x": Currency.BRL, "A?B=1": Currency.BRL, "^BVSP": Currency.BRL})
+
+    assert set(quotes) == {"^BVSP"}
+    assert requested == ["/v8/finance/chart/^BVSP"]
+
+
+def test_market_symbol_in_another_currency_is_skipped() -> None:
+    yahoo, _ = provider(lambda request: httpx.Response(200, json=chart("^GSPC", 6000.5, "USD")))
+
+    assert yahoo.get_symbols({"^GSPC": Currency.BRL}) == {}
+
+
+def test_market_symbols_are_cached_and_failures_never_raise() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if "GC=F" in request.url.path:
+            raise httpx.ConnectTimeout("timeout")
+        return httpx.Response(200, json=chart("BZ=F", 80.25, "USD"))
+
+    yahoo, requested = provider(handler)
+    wanted = {"BZ=F": Currency.USD, "GC=F": Currency.USD}
+
+    first = yahoo.get_symbols(wanted)
+    second = yahoo.get_symbols(wanted)
+
+    assert set(first) == set(second) == {"BZ=F"}
+    assert sorted(requested) == ["/v8/finance/chart/BZ=F", "/v8/finance/chart/GC=F"]

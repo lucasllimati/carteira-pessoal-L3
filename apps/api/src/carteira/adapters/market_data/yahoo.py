@@ -1,6 +1,9 @@
 """Cotações pelo endpoint público de gráficos do Yahoo Finance.
 
 - Ações/FIIs/ETFs da B3 (posição em BRL): símbolo `TICKER.SA`; exterior (USD): `TICKER`.
+- Indicadores do mercado (`get_symbols`, porta `MarketIndicatorProvider`): símbolo do
+  provedor como está (`BRL=X`, `^BVSP`), só os de `MARKET_SYMBOLS` e no formato
+  `_VALID_MARKET_SYMBOL` (defesa em profundidade: a lista já é fixa no servidor).
 - Só o ticker sai da máquina, e só quando o usuário opta por buscar cotações.
   Cookies do provedor nunca são devolvidos (evita correlacionar consultas), proxy/
   .netrc do ambiente são ignorados e o User-Agent é genérico.
@@ -19,13 +22,14 @@ import logging
 import re
 import time
 from collections import OrderedDict
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from concurrent.futures import FIRST_EXCEPTION, Future, ThreadPoolExecutor, wait
 from datetime import UTC, date, datetime, timedelta
 from datetime import time as day_time
 from decimal import ROUND_HALF_EVEN, Decimal
 from http.cookiejar import CookieJar, DefaultCookiePolicy
 from threading import Lock
+from urllib.parse import quote as url_quote
 
 import httpx
 
@@ -58,6 +62,11 @@ CHANGE_STEP = Decimal("0.0001")
 MIN_CHANGE_PCT = Decimal(-100)  # -100% zera o preço anterior: variação impossível
 EARLIEST_QUOTE = datetime(2000, 1, 1, tzinfo=UTC)
 _VALID_TICKER = re.compile(r"[A-Z0-9][A-Z0-9.\-]{0,11}")
+_VALID_MARKET_SYMBOL = re.compile(r"[A-Z0-9^=.\-]{1,12}")
+# Únicos símbolos de mercado que podem sair: câmbio, índices, commodities e cripto.
+MARKET_SYMBOLS = frozenset(
+    {"BRL=X", "EURBRL=X", "^BVSP", "^GSPC", "^DJI", "^IXIC", "BZ=F", "GC=F", "BTC-USD"}
+)
 _USER_AGENT = "Mozilla/5.0"
 
 logger = logging.getLogger(__name__)
@@ -79,6 +88,14 @@ def _reject_constant(name: str) -> object:
     raise _InvalidResponseError(name)
 
 
+type _CacheKey = tuple[str, str, Currency]
+
+
+def _ticker_symbol(ticker: str, currency: Currency) -> str:
+    """Símbolo no Yahoo de um ativo da carteira: B3 (BRL) com `.SA`; exterior como está."""
+    return f"{ticker}.SA" if currency is Currency.BRL else ticker
+
+
 def _no_cookies() -> CookieJar:
     return CookieJar(policy=DefaultCookiePolicy(allowed_domains=[]))
 
@@ -95,18 +112,34 @@ class YahooQuoteProvider:
         self._executor = ThreadPoolExecutor(max_workers=MAX_PARALLEL_REQUESTS)
         self._history_executor = ThreadPoolExecutor(max_workers=MAX_PARALLEL_HISTORY)
         self._history_failed: dict[tuple[str, Currency], float] = {}
-        self._cache: OrderedDict[tuple[str, Currency], tuple[float, Quote | None]] = OrderedDict()
+        # Chave (tipo, nome, moeda): ticker da carteira e símbolo de mercado não se misturam.
+        self._cache: OrderedDict[_CacheKey, tuple[float, Quote | None]] = OrderedDict()
         self._lock = Lock()
 
     def get_quotes(self, tickers: Mapping[str, Currency]) -> dict[str, Quote]:
         wanted = [(t, c) for t, c in sorted(tickers.items()) if _VALID_TICKER.fullmatch(t)]
+        return self._collect(self._get_one, wanted)
+
+    def get_symbols(self, symbols: Mapping[str, Currency]) -> dict[str, Quote]:
+        wanted = [
+            (s, c)
+            for s, c in sorted(symbols.items())
+            if s in MARKET_SYMBOLS and _VALID_MARKET_SYMBOL.fullmatch(s)
+        ]
+        return self._collect(self._get_market, wanted)
+
+    def _collect(
+        self,
+        get: Callable[[str, Currency, float], Quote | None],
+        wanted: list[tuple[str, Currency]],
+    ) -> dict[str, Quote]:
+        """Busca em paralelo, dentro do prazo total; o que não chegou fica sem cotação."""
         wanted = wanted[:MAX_QUOTED_TICKERS]
         if not wanted:
             return {}
         deadline = time.monotonic() + TOTAL_DEADLINE_SECONDS
         futures: list[Future[Quote | None]] = [
-            self._executor.submit(self._get_one, ticker, currency, deadline)
-            for ticker, currency in wanted
+            self._executor.submit(get, name, currency, deadline) for name, currency in wanted
         ]
         done, pending = wait(futures, timeout=TOTAL_DEADLINE_SECONDS, return_when=FIRST_EXCEPTION)
         for future in pending:
@@ -157,7 +190,7 @@ class YahooQuoteProvider:
     def _history_one(
         self, ticker: str, currency: Currency, start: date, end: date, deadline: float
     ) -> dict[date, Decimal] | None:
-        symbol = f"{ticker}.SA" if currency is Currency.BRL else ticker
+        symbol = _ticker_symbol(ticker, currency)
         params = {
             # Um dia de folga nas pontas: o dia da bolsa não é o dia UTC.
             "period1": str(_epoch(start - timedelta(days=1))),
@@ -179,7 +212,18 @@ class YahooQuoteProvider:
             return None
 
     def _get_one(self, ticker: str, currency: Currency, deadline: float) -> Quote | None:
-        key = (ticker, currency)
+        return self._cached(
+            ("ticker", ticker, currency), lambda: self._fetch(ticker, currency, deadline)
+        )
+
+    def _get_market(self, symbol: str, currency: Currency, deadline: float) -> Quote | None:
+        return self._cached(
+            ("market", symbol, currency),
+            lambda: self._fetch_symbol(symbol, currency, deadline, symbol),
+        )
+
+    def _cached(self, key: _CacheKey, load: Callable[[], Quote | None]) -> Quote | None:
+        """Cotação do cache (60 s, falha também) ou do provedor; falha vira `None`."""
         now = time.monotonic()
         with self._lock:
             cached = self._cache.get(key)
@@ -189,9 +233,9 @@ class YahooQuoteProvider:
             if now - stored_at < ttl:
                 return quote
         try:
-            quote = self._fetch(ticker, currency, deadline)
+            quote = load()
         except Exception as exc:
-            logger.debug("quote failed for %s: %s", ticker, type(exc).__name__)
+            logger.debug("quote failed for %s: %s", key[1], type(exc).__name__)
             quote = None
         with self._lock:
             self._cache[key] = (now, quote)
@@ -201,8 +245,14 @@ class YahooQuoteProvider:
         return quote
 
     def _fetch(self, ticker: str, currency: Currency, deadline: float) -> Quote | None:
-        symbol = f"{ticker}.SA" if currency is Currency.BRL else ticker
-        body = self._download(BASE_URL + symbol, deadline, {"range": "1d", "interval": "1d"})
+        return self._fetch_symbol(_ticker_symbol(ticker, currency), currency, deadline, ticker)
+
+    def _fetch_symbol(
+        self, symbol: str, currency: Currency, deadline: float, key: str
+    ) -> Quote | None:
+        """Cotação de `symbol` no provedor, devolvida com `ticker=key` (o nome pedido)."""
+        url = BASE_URL + url_quote(symbol, safe="")
+        body = self._download(url, deadline, {"range": "1d", "interval": "1d"})
         if body is None:
             return None
         meta = json.loads(body, parse_float=Decimal, parse_constant=_reject_constant)
@@ -220,7 +270,7 @@ class YahooQuoteProvider:
         if not EARLIEST_QUOTE.timestamp() <= timestamp <= latest.timestamp():
             return None
         return Quote(
-            ticker=ticker,
+            ticker=key,
             price=Money(price, currency),
             day_change_pct=change_pct,
             as_of=datetime.fromtimestamp(timestamp, tz=UTC),
