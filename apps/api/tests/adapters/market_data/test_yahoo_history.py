@@ -6,6 +6,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import httpx
+import pytest
 
 from carteira.adapters.market_data.yahoo import YahooQuoteProvider
 from carteira.domain.money import Currency
@@ -182,3 +183,31 @@ def test_several_splits_multiply_for_older_closes() -> None:
         date(2026, 1, 12): Decimal(20),
         date(2026, 1, 20): Decimal(20),
     }
+
+
+def test_an_asset_cut_by_the_overall_deadline_is_asked_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Prazo estourado não é falha do ativo: não fica 15 minutos sem histórico."""
+    import time  # noqa: PLC0415
+
+    from carteira.adapters.market_data import yahoo as module  # noqa: PLC0415
+
+    monkeypatch.setattr(module, "TOTAL_DEADLINE_SECONDS", 0.2)
+    body = history([date(2026, 1, 5)], [10])
+    calls: list[int] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(1)
+        if len(calls) == 1:
+            time.sleep(0.6)
+        return httpx.Response(200, content=body)
+
+    yahoo, seen = provider(handler)
+
+    first = yahoo.daily_closes({"ITSA4": (BRL, START, END)})
+    second = yahoo.daily_closes({"ITSA4": (BRL, START, END)})
+
+    assert first == {"ITSA4": None}
+    assert second == {"ITSA4": {date(2026, 1, 5): Decimal(10)}}
+    assert len(seen) == 2

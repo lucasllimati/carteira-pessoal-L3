@@ -8,7 +8,8 @@
   Cookies do provedor nunca são devolvidos (evita correlacionar consultas), proxy/
   .netrc do ambiente são ignorados e o User-Agent é genérico.
 - Limites: até MAX_QUOTED_TICKERS por chamada, prazo total TOTAL_DEADLINE_SECONDS,
-  resposta lida em stream até MAX_RESPONSE_BYTES, executor compartilhado.
+  resposta lida em stream até MAX_RESPONSE_BYTES; executores próprios para as cotações,
+  os indicadores e o histórico. Prazo estourado nunca é guardado como falha.
 - A resposta do terceiro é validada (números finitos e plausíveis, horário em faixa
   razoável) e qualquer falha de um ativo vira "sem cotação": a porta nunca lança.
 - Também entrega fechamentos diários (`daily_closes`, porta `PriceHistoryProvider`),
@@ -187,9 +188,13 @@ class YahooQuoteProvider:
         currencies = {ticker: request[0] for ticker, request in wanted}
         with self._lock:
             for ticker, future in futures.items():
+                # Não terminou no prazo (pendente, cancelado ou `_DeadlineError`): fica sem
+                # série agora, mas não conta como falha do ativo (a próxima tela tenta).
                 ok = future in done and not future.cancelled() and future.exception() is None
                 result[ticker] = future.result() if ok else None
                 key = (ticker, currencies[ticker])
+                if not ok:
+                    continue
                 if result[ticker] is None:
                     self._history_failed[key] = time.monotonic()
                 else:
@@ -222,6 +227,8 @@ class YahooQuoteProvider:
             if body is None:
                 return None
             return {} if body == b"" else parse_closes(body, currency, start, end)
+        except _DeadlineError:
+            raise  # prazo da tela, não falha do ativo
         except Exception as exc:  # borda com terceiro: qualquer resposta estranha = falha
             logger.debug("history failed for %s: %s", ticker, type(exc).__name__)
             return None

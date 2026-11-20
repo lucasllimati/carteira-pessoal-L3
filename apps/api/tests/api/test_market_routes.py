@@ -6,7 +6,7 @@ from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine
+from sqlalchemy import Engine, text
 
 from carteira.api.routes.market import get_market_provider
 from carteira.domain.market import Quote
@@ -174,3 +174,27 @@ def test_no_database_connection_is_held_while_the_provider_answers(
 
     assert api.get("/market/indicators", headers=WEB).status_code == 200
     assert held == [0]
+
+
+@pytest.mark.parametrize("case", ["invalid", "expired", "logged_out"])
+def test_indicators_refuse_a_session_that_is_not_valid(
+    api: TestClient, market: FakeMarket, engine: Engine, case: str
+) -> None:
+    """O login de transação curta recusa como o `current_user_id` (mesmo 401)."""
+    sign_up(api)
+    if case == "invalid":
+        api.cookies.clear()
+        api.cookies.set("carteira_session", "token-inventado")
+    elif case == "expired":
+        with engine.begin() as connection:
+            connection.execute(text("UPDATE sessions SET expires_at = now() - interval '1 day'"))
+    else:
+        stolen = api.cookies.get("carteira_session")
+        assert api.post("/auth/logout", headers=WEB).status_code == 204
+        api.cookies.set("carteira_session", stolen or "")
+
+    response = api.get("/market/indicators", headers=WEB)
+
+    assert response.status_code == 401
+    assert response.json() == {"detail": "Faça login para continuar."}
+    assert market.requested == []
