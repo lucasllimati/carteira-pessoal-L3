@@ -8,7 +8,10 @@
   resposta lida em stream até MAX_RESPONSE_BYTES, executor compartilhado.
 - A resposta do terceiro é validada (números finitos e plausíveis, horário em faixa
   razoável) e qualquer falha de um ativo vira "sem cotação": a porta nunca lança.
-- Endpoint não oficial: pode mudar sem aviso; fica atrás da porta `QuoteProvider`.
+- Também entrega fechamentos diários (`daily_closes`, porta `PriceHistoryProvider`),
+  com os mesmos limites; a leitura e o desajuste de desdobramentos ficam em
+  `yahoo_history.py`. 404 = ativo desconhecido (resposta válida e vazia).
+- Endpoint não oficial: pode mudar sem aviso; fica atrás das portas.
 """
 
 import json
@@ -18,13 +21,15 @@ import time
 from collections import OrderedDict
 from collections.abc import Mapping
 from concurrent.futures import FIRST_EXCEPTION, Future, ThreadPoolExecutor, wait
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
+from datetime import time as day_time
 from decimal import ROUND_HALF_EVEN, Decimal
 from http.cookiejar import CookieJar, DefaultCookiePolicy
 from threading import Lock
 
 import httpx
 
+from carteira.adapters.market_data.yahoo_history import parse_closes
 from carteira.domain.market import Quote
 from carteira.domain.money import Currency, Money
 
@@ -36,6 +41,13 @@ FAILURE_TTL_SECONDS = 60.0
 CACHE_MAX_ENTRIES = 2048
 MAX_RESPONSE_BYTES = 1_000_000
 MAX_PARALLEL_REQUESTS = 6
+# Histórico em executor próprio: downloads longos não passam na frente das cotações.
+MAX_PARALLEL_HISTORY = 4
+# Série diária desde 2000 (~6.500 barras com abertura, máxima, mínima e volume).
+MAX_HISTORY_BYTES = 4_000_000
+# Ativo cujo histórico falhou (rede, 429, resposta inválida) espera antes de outra
+# tentativa: não martela o provedor nem toma os lugares dos outros ativos.
+HISTORY_FAILURE_TTL_SECONDS = 900.0
 MAX_PRICE = Decimal(10) ** 9
 # Escala do preço no banco (NUMERIC(20, 8)): abaixo disso a cotação é tratada como inválida.
 MIN_PRICE = Decimal("0.00000001")
@@ -81,6 +93,8 @@ class YahooQuoteProvider:
         )
         self._client.cookies = httpx.Cookies(_no_cookies())
         self._executor = ThreadPoolExecutor(max_workers=MAX_PARALLEL_REQUESTS)
+        self._history_executor = ThreadPoolExecutor(max_workers=MAX_PARALLEL_HISTORY)
+        self._history_failed: dict[tuple[str, Currency], float] = {}
         self._cache: OrderedDict[tuple[str, Currency], tuple[float, Quote | None]] = OrderedDict()
         self._lock = Lock()
 
@@ -99,6 +113,70 @@ class YahooQuoteProvider:
             future.cancel()  # quem já começou termina sozinho, mas o resultado é ignorado
         quotes = [f.result() for f in done if not f.cancelled() and f.exception() is None]
         return {quote.ticker: quote for quote in quotes if quote is not None}
+
+    def daily_closes(
+        self, requests: Mapping[str, tuple[Currency, date, date]]
+    ) -> dict[str, dict[date, Decimal] | None]:
+        now = time.monotonic()
+        with self._lock:
+            failed = {
+                key
+                for key, at in self._history_failed.items()
+                if now - at < HISTORY_FAILURE_TTL_SECONDS
+            }
+        valid = [(t, r) for t, r in sorted(requests.items()) if _VALID_TICKER.fullmatch(t)]
+        skipped = {t: None for t, r in valid if (t, r[0]) in failed}
+        wanted = [(t, r) for t, r in valid if t not in skipped][:MAX_QUOTED_TICKERS]
+        if not wanted:
+            return dict(skipped)
+        deadline = time.monotonic() + TOTAL_DEADLINE_SECONDS
+        futures = {
+            ticker: self._history_executor.submit(
+                self._history_one, ticker, currency, start, end, deadline
+            )
+            for ticker, (currency, start, end) in wanted
+        }
+        done, pending = wait(futures.values(), timeout=TOTAL_DEADLINE_SECONDS)
+        for future in pending:
+            future.cancel()
+        result: dict[str, dict[date, Decimal] | None] = dict(skipped)
+        currencies = {ticker: request[0] for ticker, request in wanted}
+        with self._lock:
+            for ticker, future in futures.items():
+                ok = future in done and not future.cancelled() and future.exception() is None
+                result[ticker] = future.result() if ok else None
+                key = (ticker, currencies[ticker])
+                if result[ticker] is None:
+                    self._history_failed[key] = time.monotonic()
+                else:
+                    self._history_failed.pop(key, None)
+            while len(self._history_failed) > CACHE_MAX_ENTRIES:
+                self._history_failed.pop(next(iter(self._history_failed)))
+        return result
+
+    def _history_one(
+        self, ticker: str, currency: Currency, start: date, end: date, deadline: float
+    ) -> dict[date, Decimal] | None:
+        symbol = f"{ticker}.SA" if currency is Currency.BRL else ticker
+        params = {
+            # Um dia de folga nas pontas: o dia da bolsa não é o dia UTC.
+            "period1": str(_epoch(start - timedelta(days=1))),
+            # Até hoje, sempre: o Yahoo ajusta o passado por todos os desdobramentos
+            # até hoje, então os eventos depois de `end` também precisam vir.
+            "period2": str(_epoch(datetime.now(tz=UTC).date() + timedelta(days=2))),
+            "interval": "1d",
+            "events": "split",
+        }
+        try:
+            body = self._download(
+                BASE_URL + symbol, deadline, params, not_found_empty=True, limit=MAX_HISTORY_BYTES
+            )
+            if body is None:
+                return None
+            return {} if body == b"" else parse_closes(body, currency, start, end)
+        except Exception as exc:  # borda com terceiro: qualquer resposta estranha = falha
+            logger.debug("history failed for %s: %s", ticker, type(exc).__name__)
+            return None
 
     def _get_one(self, ticker: str, currency: Currency, deadline: float) -> Quote | None:
         key = (ticker, currency)
@@ -124,7 +202,7 @@ class YahooQuoteProvider:
 
     def _fetch(self, ticker: str, currency: Currency, deadline: float) -> Quote | None:
         symbol = f"{ticker}.SA" if currency is Currency.BRL else ticker
-        body = self._download(BASE_URL + symbol, deadline)
+        body = self._download(BASE_URL + symbol, deadline, {"range": "1d", "interval": "1d"})
         if body is None:
             return None
         meta = json.loads(body, parse_float=Decimal, parse_constant=_reject_constant)
@@ -148,20 +226,35 @@ class YahooQuoteProvider:
             as_of=datetime.fromtimestamp(timestamp, tz=UTC),
         )
 
-    def _download(self, url: str, deadline: float) -> bytes | None:
-        params = {"range": "1d", "interval": "1d"}
-        with self._client.stream("GET", url, params=params) as response:
+    def _download(
+        self,
+        url: str,
+        deadline: float,
+        params: Mapping[str, str],
+        *,
+        not_found_empty: bool = False,
+        limit: int = MAX_RESPONSE_BYTES,
+    ) -> bytes | None:
+        """Corpo da resposta, `None` em falha; com `not_found_empty`, 404 vira `b""`."""
+        with self._client.stream("GET", url, params=dict(params)) as response:
             self._client.cookies.clear()
+            if not_found_empty and response.status_code == httpx.codes.NOT_FOUND:
+                return b""
             if response.status_code != httpx.codes.OK:
                 return None
             declared = response.headers.get("content-length", "")
-            if declared.isdigit() and int(declared) > MAX_RESPONSE_BYTES:
+            if declared.isdigit() and int(declared) > limit:
                 return None
             chunks: list[bytes] = []
             size = 0
             for chunk in response.iter_bytes():
                 size += len(chunk)
-                if size > MAX_RESPONSE_BYTES or time.monotonic() > deadline:
+                if size > limit or time.monotonic() > deadline:
                     return None
                 chunks.append(chunk)
-        return b"".join(chunks)
+        # 200 sem corpo é falha (não "ativo desconhecido", que é o 404 vazio).
+        return b"".join(chunks) or None
+
+
+def _epoch(day: date) -> int:
+    return int(datetime.combine(day, day_time.min, tzinfo=UTC).timestamp())

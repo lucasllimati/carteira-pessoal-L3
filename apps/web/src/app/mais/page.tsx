@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import {
   AccountIcon,
+  AnalysisIcon,
   BudgetIcon,
   EntriesIcon,
   FixedIncomeIcon,
@@ -19,6 +20,7 @@ export const instant = false;
 export const metadata: Metadata = { title: "Mais" };
 
 const PORTFOLIO = [
+  { href: "/analise", label: "Análise e oportunidades", Icon: AnalysisIcon },
   { href: "/renda-fixa", label: "Renda fixa e outros", Icon: FixedIncomeIcon },
   { href: "/reserva", label: "Reserva de emergência", Icon: ReserveIcon },
   { href: "/lancamentos", label: "Lançamentos", Icon: EntriesIcon },

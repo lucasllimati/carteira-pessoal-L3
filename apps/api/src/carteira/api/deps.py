@@ -27,9 +27,11 @@ from carteira.adapters.persistence.repositories import (
     IncomeRepository,
     IndexRateRepository,
     LedgerRepository,
+    PriceHistoryRepository,
     ReserveRepository,
     SessionRepository,
     UserRepository,
+    WatchlistRepository,
 )
 from carteira.application.auth import user_for_token
 from carteira.application.imports import Repositories
@@ -144,6 +146,14 @@ def reserve(db: DbSession) -> ReserveRepository:
 
 def index_rates(db: DbSession) -> IndexRateRepository:
     return IndexRateRepository(db)
+
+
+def price_history(db: DbSession) -> PriceHistoryRepository:
+    return PriceHistoryRepository(db)
+
+
+def watchlist(db: DbSession) -> WatchlistRepository:
+    return WatchlistRepository(db)
 
 
 @lru_cache(maxsize=1)

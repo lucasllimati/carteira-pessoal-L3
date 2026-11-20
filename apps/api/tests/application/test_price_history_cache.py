@@ -1,0 +1,163 @@
+"""Cache dos fechamentos públicos: série inteira desde uma data fixa (nada de quem
+pede), só o que falta depois, nunca hoje, falha não marca e leitura só perto dos pontos."""
+
+from collections.abc import Iterable, Mapping
+from datetime import date, timedelta
+from decimal import Decimal
+
+from carteira.application.price_history import HISTORY_START, closes_for
+from carteira.domain.money import Currency
+
+BRL = Currency.BRL
+TODAY = date(2026, 3, 10)
+YESTERDAY = TODAY - timedelta(days=1)
+Key = tuple[str, Currency]
+
+
+class MemoryStore:
+    def __init__(self) -> None:
+        self.prices: dict[Key, dict[date, Decimal]] = {}
+        self.covered: dict[Key, tuple[date, date]] = {}
+        self.read_days: list[date] = []
+
+    def coverages(self, keys: Iterable[Key]) -> dict[Key, tuple[date, date]]:
+        return {key: self.covered[key] for key in keys if key in self.covered}
+
+    def closes_on(
+        self, keys: Iterable[Key], days: Iterable[date]
+    ) -> dict[str, dict[date, Decimal]]:
+        wanted = set(days)
+        self.read_days = sorted(wanted)
+        return {
+            ticker: {d: p for d, p in self.prices.get((ticker, cur), {}).items() if d in wanted}
+            for ticker, cur in keys
+        }
+
+    def save(
+        self,
+        ticker: str,
+        currency: Currency,
+        closes: Mapping[date, Decimal],
+        covered: tuple[date, date] | None,
+    ) -> None:
+        key = (ticker, currency)
+        self.prices.setdefault(key, {}).update(closes)
+        if covered is None:
+            return
+        old = self.covered.get(key)
+        self.covered[key] = (
+            covered if old is None else (min(old[0], covered[0]), max(old[1], covered[1]))
+        )
+
+
+class FakeHistory:
+    """Um fechamento de 10 por dia pedido (até `published_until`) e um de hoje, que
+    nunca pode ser guardado."""
+
+    def __init__(self, fail: bool = False, published_until: date | None = None) -> None:
+        self.asked: list[dict[str, tuple[Currency, date, date]]] = []
+        self.fail = fail
+        self.published_until = published_until
+
+    def daily_closes(
+        self, requests: Mapping[str, tuple[Currency, date, date]]
+    ) -> dict[str, dict[date, Decimal] | None]:
+        self.asked.append(dict(requests))
+        if self.fail:
+            return dict.fromkeys(requests)
+        last = self.published_until
+        result: dict[str, dict[date, Decimal] | None] = {}
+        for ticker, (_currency, start, end) in requests.items():
+            days = (start + timedelta(days=i) for i in range((end - start).days + 1))
+            prices = {d: Decimal(10) for d in days if last is None or d <= last}
+            prices[TODAY] = Decimal(99)
+            result[ticker] = prices
+        return result
+
+
+POINTS = [date(2026, 1, 31), date(2026, 2, 28), TODAY]
+OPEN = {"ITSA4": (BRL, None)}
+
+
+def test_first_visit_asks_the_whole_series_from_a_fixed_date_until_yesterday() -> None:
+    store, provider = MemoryStore(), FakeHistory()
+
+    closes_for(store, provider, OPEN, POINTS, TODAY)
+
+    # A data de início não depende de quem pede (nada da primeira compra da pessoa).
+    assert provider.asked == [{"ITSA4": (BRL, HISTORY_START, YESTERDAY)}]
+    assert TODAY not in store.prices[("ITSA4", BRL)]
+
+
+def test_second_visit_on_the_same_day_does_not_ask_again() -> None:
+    store, provider = MemoryStore(), FakeHistory()
+    closes_for(store, provider, OPEN, POINTS, TODAY)
+
+    closes_for(store, provider, OPEN, POINTS, TODAY)
+
+    assert len(provider.asked) == 1
+
+
+def test_later_visits_only_ask_the_missing_tail() -> None:
+    store, provider = MemoryStore(), FakeHistory()
+    closes_for(store, provider, OPEN, POINTS, TODAY)
+
+    later = TODAY + timedelta(days=5)
+    closes_for(store, provider, OPEN, POINTS, later)
+
+    assert provider.asked[1] == {"ITSA4": (BRL, TODAY, later - timedelta(days=1))}
+
+
+def test_failure_is_not_marked_as_fetched() -> None:
+    store = MemoryStore()
+    closes_for(store, FakeHistory(fail=True), OPEN, POINTS, TODAY)
+
+    working = FakeHistory()
+    closes_for(store, working, OPEN, POINTS, TODAY)
+
+    assert store.covered == {("ITSA4", BRL): (HISTORY_START, YESTERDAY)}
+    assert len(working.asked) == 1
+
+
+def test_without_permission_only_the_stored_closes_are_used() -> None:
+    store = MemoryStore()
+    store.save("ITSA4", BRL, {date(2026, 1, 30): Decimal(11)}, None)
+
+    result = closes_for(store, None, OPEN, POINTS, TODAY)
+
+    assert result == {"ITSA4": {date(2026, 1, 30): Decimal(11)}}
+
+
+def test_sold_asset_only_needs_closes_until_the_sale() -> None:
+    provider = FakeHistory()
+
+    closes_for(MemoryStore(), provider, {"ITSA4": (BRL, date(2025, 6, 30))}, POINTS, TODAY)
+
+    assert provider.asked == [{"ITSA4": (BRL, HISTORY_START, date(2025, 6, 30))}]
+
+
+def test_recent_days_without_a_published_close_are_asked_again() -> None:
+    store = MemoryStore()
+    late = FakeHistory(published_until=TODAY - timedelta(days=5))
+
+    closes_for(store, late, OPEN, POINTS, TODAY)
+
+    # Até 3 dias atrás vale como publicado; depois, só até o último fechamento que veio.
+    assert store.covered[("ITSA4", BRL)] == (HISTORY_START, TODAY - timedelta(days=3))
+
+
+def test_coverage_that_starts_late_is_completed_without_asking_the_middle() -> None:
+    store, provider = MemoryStore(), FakeHistory()
+    store.covered[("ITSA4", BRL)] = (date(2020, 1, 1), YESTERDAY)
+
+    closes_for(store, provider, OPEN, POINTS, TODAY)
+
+    assert provider.asked == [{"ITSA4": (BRL, HISTORY_START, date(2019, 12, 31))}]
+
+
+def test_only_the_days_near_each_point_are_read() -> None:
+    store = MemoryStore()
+
+    closes_for(store, None, OPEN, [date(2026, 1, 31)], TODAY)
+
+    assert store.read_days == [date(2026, 1, 21) + timedelta(days=i) for i in range(11)]

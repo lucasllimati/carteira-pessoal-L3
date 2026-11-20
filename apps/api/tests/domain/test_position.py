@@ -11,7 +11,12 @@ from carteira.domain.errors import (
 )
 from carteira.domain.ledger import Split, Trade, TradeSide
 from carteira.domain.money import Currency, Money
-from carteira.domain.portfolio.position import PortfolioState, Position, build_portfolio
+from carteira.domain.portfolio.position import (
+    PortfolioState,
+    Position,
+    build_portfolio,
+    positions_at,
+)
 
 D1 = date(2026, 3, 2)
 D2 = date(2026, 3, 3)
@@ -276,3 +281,32 @@ def test_portfolio_state_is_hashable_and_isolated_from_the_input_mapping() -> No
 def test_position_requires_positive_quantity(quantity: str) -> None:
     with pytest.raises(InvalidTransactionError):
         Position("PETR4", Decimal(quantity), brl("10.00"))
+
+
+def test_positions_at_take_a_picture_at_the_end_of_each_date() -> None:
+    entries = [
+        Trade(
+            trade_date=date(2026, 1, 10),
+            ticker="ITSA4",
+            side=TradeSide.BUY,
+            quantity=Decimal(100),
+            unit_price=Money(Decimal(10), Currency.BRL),
+            fees=Money(Decimal(0), Currency.BRL),
+        ),
+        Trade(
+            trade_date=date(2026, 2, 10),
+            ticker="ITSA4",
+            side=TradeSide.SELL,
+            quantity=Decimal(40),
+            unit_price=Money(Decimal(12), Currency.BRL),
+            fees=Money(Decimal(0), Currency.BRL),
+        ),
+    ]
+
+    pictures = positions_at(entries, [date(2026, 1, 9), date(2026, 1, 10), date(2026, 2, 28)])
+
+    assert [{t: p.quantity for t, p in picture.items()} for picture in pictures] == [
+        {},
+        {"ITSA4": Decimal(100)},
+        {"ITSA4": Decimal(60)},
+    ]

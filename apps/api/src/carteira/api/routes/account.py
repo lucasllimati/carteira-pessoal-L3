@@ -27,6 +27,7 @@ from carteira.adapters.persistence.repositories import (
     ReserveRepository,
     SessionRepository,
     UserRepository,
+    WatchlistRepository,
 )
 from carteira.api.deps import (
     SESSION_COOKIE,
@@ -84,6 +85,7 @@ def _account_data(user_repo: Users, session_repo: Sessions, db: DbSession) -> ac
         holdings=HoldingRepository(db),
         reserve=ReserveRepository(db),
         asset_settings=AssetSettingsRepository(db),
+        watchlist=WatchlistRepository(db),
     )
 
 

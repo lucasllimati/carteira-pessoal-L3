@@ -65,7 +65,12 @@ def engine(database_url: str) -> Iterator[Engine]:
     engine = make_engine(database_url)
     yield engine
     with engine.begin() as connection:
-        connection.execute(text("TRUNCATE users, sessions, imports, trades, index_rates CASCADE"))
+        connection.execute(
+            text(
+                "TRUNCATE users, sessions, imports, trades, index_rates, price_history, "
+                "price_coverage CASCADE"
+            )
+        )
     engine.dispose()
 
 

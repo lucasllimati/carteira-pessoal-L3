@@ -172,6 +172,25 @@ def replay(entries: Iterable[LedgerEntry]) -> Iterator[ReplayStep]:
         yield ReplayStep(entry, engine.apply(entry))
 
 
+def positions_at(
+    entries: Iterable[LedgerEntry], dates: Sequence[date]
+) -> list[dict[str, Position]]:
+    """Posições abertas no fim de cada data (em ordem crescente), numa passada só.
+
+    Base das séries de valor no tempo: cada foto é uma cópia, segura para guardar.
+    """
+    pictures: list[dict[str, Position]] = []
+    engine = _Engine()
+    pending = list(_ordered(entries))
+    index = 0
+    for day in sorted(dates):
+        while index < len(pending) and _date_and_rank(pending[index])[0] <= day:
+            engine.apply(pending[index])
+            index += 1
+        pictures.append(dict(engine.positions))
+    return pictures
+
+
 def apply_candidates(
     existing: Sequence[LedgerEntry], candidates: Sequence[LedgerEntry]
 ) -> CandidateOutcome:

@@ -16,6 +16,7 @@ function position(ticker: string, weight: string): Position {
     unrealized_profit: null,
     unrealized_pct: null,
     day_change_pct: null,
+    price_vs_average_pct: null,
     quote_as_of: null,
     weight_pct: weight,
     asset_class: "acoes",

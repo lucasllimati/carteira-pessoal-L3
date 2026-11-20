@@ -28,6 +28,12 @@ export const PositionsIcon = (p: IconProps) => (
     <path d="M4 6h16M4 12h16M4 18h10" />
   </Svg>
 );
+export const AnalysisIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M3 17l5-5 4 3 6-7M14 8h4v4" />
+    <path d="M3 21h18" />
+  </Svg>
+);
 export const ImportIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M12 3v12M7 10l5 5 5-5M4 21h16" />

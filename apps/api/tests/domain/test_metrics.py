@@ -9,6 +9,7 @@ from carteira.domain.portfolio.metrics import (
     bazin_ceiling,
     ceiling_gap_pct,
     dividends_per_share,
+    price_vs_average_pct,
     total_return,
 )
 
@@ -99,3 +100,10 @@ def test_bazin_ceiling_is_the_dividend_over_six_percent() -> None:
     assert bazin_ceiling(Decimal("1.2")) == Decimal(20)
     assert bazin_ceiling(Decimal("1.2"), yield_pct=Decimal(8)) == Decimal(15)
     assert bazin_ceiling(Decimal(0)) is None
+
+
+def test_price_against_the_average_cost() -> None:
+    assert price_vs_average_pct(brl("9"), brl("10")) == Decimal(-10)  # 10% abaixo do PM
+    assert price_vs_average_pct(brl("12"), brl("10")) == Decimal(20)
+    assert price_vs_average_pct(brl("9"), brl("0")) is None
+    assert price_vs_average_pct(Money(Decimal(9), Currency.USD), brl("10")) is None

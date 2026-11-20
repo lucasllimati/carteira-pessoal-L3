@@ -1,0 +1,133 @@
+"""Lista de acompanhamento (ativos para comprar depois ou ver se compensam).
+
+- `GET /watchlist[?quotes=true]`: os itens da pessoa; com `quotes=true` (header
+  anti-CSRF), cotação, variação do dia e distância até o preço teto. Só os códigos
+  vão ao provedor.
+- `PUT /watchlist/{ticker}`: cria ou atualiza (moeda, preço teto, nota). 422 para
+  dado inválido ou lista cheia.
+- `DELETE /watchlist/{ticker}`: 404 se o ativo não está na lista desta pessoa.
+"""
+
+from decimal import Decimal
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, status
+from pydantic import BaseModel, Field
+
+from carteira.adapters.persistence.repositories import (
+    AuditRepository,
+    LedgerRepository,
+    WatchlistRepository,
+)
+from carteira.api.deps import CurrentUserId, audit, ledger, require_web_client, watchlist
+from carteira.api.formatting import money_out, pct_out, plain
+from carteira.api.routes.portfolio import get_quote_provider
+from carteira.application import watchlist as cases
+from carteira.domain.errors import DomainError
+from carteira.domain.market import QuoteProvider
+from carteira.domain.money import Currency
+
+router = APIRouter(prefix="/watchlist", tags=["acompanhamento"])
+Ledger = Annotated[LedgerRepository, Depends(ledger)]
+Watchlist = Annotated[WatchlistRepository, Depends(watchlist)]
+Audit = Annotated[AuditRepository, Depends(audit)]
+
+
+class WatchIn(BaseModel):
+    currency: Literal["BRL", "USD"]
+    ceiling_price: Decimal | None = Field(
+        default=None, gt=0, lt=Decimal(10) ** 12, max_digits=20, decimal_places=8
+    )
+    note: str | None = Field(default=None, max_length=200)
+
+
+class WatchOut(BaseModel):
+    ticker: str
+    currency: str
+    ceiling_price: str | None
+    note: str | None
+    market_price: str | None = None
+    day_change_pct: str | None = None
+    # (teto - cotação) / teto x 100: positivo = abaixo do teto.
+    ceiling_gap_pct: str | None = None
+
+
+class WatchlistOut(BaseModel):
+    quotes_requested: bool
+    items: list[WatchOut]
+
+
+def _out(item: cases.WatchItem) -> WatchOut:
+    quote = item.quote
+    return WatchOut(
+        ticker=item.ticker,
+        currency=item.currency,
+        ceiling_price=None if item.ceiling is None else plain(item.ceiling.amount),
+        note=item.note,
+        market_price=None if quote is None else money_out(quote.price),
+        day_change_pct=None if quote is None else pct_out(quote.day_change_pct),
+        ceiling_gap_pct=pct_out(item.ceiling_gap_pct),
+    )
+
+
+@router.get("")
+def list_watchlist(
+    *,
+    user_id: CurrentUserId,
+    repo: Watchlist,
+    provider: Annotated[QuoteProvider, Depends(get_quote_provider)],
+    quotes: Annotated[bool, Query(description="Busca cotações (envia só os tickers)")] = False,
+    x_carteira_client: Annotated[str | None, Header()] = None,
+    sec_fetch_site: Annotated[str | None, Header()] = None,
+) -> WatchlistOut:
+    if quotes:
+        require_web_client(x_carteira_client, sec_fetch_site)
+    items = cases.list_items(repo, user_id)
+    found = (
+        provider.get_quotes({item.ticker: item.currency for item in items})
+        if quotes and items
+        else {}
+    )
+    return WatchlistOut(
+        quotes_requested=quotes,
+        items=[_out(item) for item in cases.list_items(repo, user_id, found)],
+    )
+
+
+@router.put("/{ticker}", dependencies=[Depends(require_web_client)])
+def save_item(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
+    ticker: str,
+    body: WatchIn,
+    user_id: CurrentUserId,
+    ledger_repo: Ledger,
+    repo: Watchlist,
+    audit_repo: Audit,
+) -> WatchOut:
+    change = cases.WatchChange(
+        ticker=ticker,
+        currency=Currency(body.currency),
+        ceiling_price=body.ceiling_price,
+        note=body.note,
+    )
+    try:
+        item = cases.save_item(ledger_repo, repo, audit_repo, user_id, change)
+    except DomainError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
+    return _out(item)
+
+
+@router.delete(
+    "/{ticker}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_web_client)],
+)
+def remove_item(
+    ticker: str, user_id: CurrentUserId, ledger_repo: Ledger, repo: Watchlist, audit_repo: Audit
+) -> Response:
+    try:
+        cases.remove_item(ledger_repo, repo, audit_repo, user_id, ticker)
+    except cases.WatchItemNotFoundError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from None
+    except DomainError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

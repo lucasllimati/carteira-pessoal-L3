@@ -18,6 +18,7 @@ from carteira.adapters.persistence.repositories import (
     ReserveRepository,
     SessionRepository,
     UserRepository,
+    WatchlistRepository,
 )
 from carteira.core.security import hash_token, verify_password
 from carteira.domain.errors import DomainError
@@ -26,7 +27,8 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v2: + proventos, classes escolhidas, metas e atividade (auditoria).
 # v3: + eventos corporativos, renda fixa e outros (com movimentos) e metas da reserva.
 # v4: + preço teto e meta na classe de cada ativo (`asset_settings`).
-EXPORT_VERSION: Final = 4
+# v5: + lista de acompanhamento (`watchlist`).
+EXPORT_VERSION: Final = 5
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -61,6 +63,7 @@ class AccountData:
     holdings: HoldingRepository
     reserve: ReserveRepository
     asset_settings: AssetSettingsRepository
+    watchlist: WatchlistRepository
 
 
 def export_data(
@@ -166,6 +169,17 @@ def _holdings_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonVal
                 "target_pct": str(row.target_pct) if row.target_pct is not None else None,
             }
             for row in data.asset_settings.list_rows(user_id)
+        ],
+        "watchlist": [
+            {
+                "ticker": row.ticker,
+                "currency": row.currency,
+                "ceiling_price": _plain(row.ceiling_price)
+                if row.ceiling_price is not None
+                else None,
+                "note": row.note,
+            }
+            for row in data.watchlist.list_rows(user_id)
         ],
     }
 

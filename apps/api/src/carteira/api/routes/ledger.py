@@ -1,8 +1,8 @@
 """Carteira salva: importar arquivos, listar/desfazer importações, carteira e evolução."""
 
 import uuid
-from datetime import datetime
-from typing import Annotated
+from datetime import date, datetime
+from typing import Annotated, Literal
 
 from fastapi import (
     APIRouter,
@@ -24,6 +24,7 @@ from carteira.adapters.persistence.repositories import (
     HoldingRepository,
     IncomeRepository,
     LedgerRepository,
+    PriceHistoryRepository,
 )
 from carteira.api.deps import (
     CurrentUserId,
@@ -34,25 +35,31 @@ from carteira.api.deps import (
     holdings,
     import_repositories,
     ledger,
+    price_history,
     require_web_client,
 )
 from carteira.api.deps import income as income_repository
 from carteira.api.formatting import money_out
+from carteira.api.routes.holdings import ClassName
 from carteira.api.routes.portfolio import (
     MAX_UPLOAD_BYTES,
     LineErrorOut,
     PreviewOut,
     build_portfolio_response,
+    get_history_provider,
     get_quote_provider,
 )
 from carteira.application import history, imports
+from carteira.application import value_history as value_history_cases
 from carteira.application.allocation import parse_targets
 from carteira.application.asset_settings import ceilings, load_settings, ticker_targets
 from carteira.application.holdings import list_holdings
 from carteira.application.portfolio_preview import UnsupportedFileTypeError
 from carteira.application.position_metrics import MetricsInput
 from carteira.domain.errors import DomainError
-from carteira.domain.market import QuoteProvider
+from carteira.domain.market import PriceHistoryProvider, QuoteProvider
+from carteira.domain.money import Currency
+from carteira.domain.portfolio.classes import AssetClass, classes_for
 
 router = APIRouter(tags=["carteira"])
 Ledger = Annotated[LedgerRepository, Depends(ledger)]
@@ -229,6 +236,82 @@ def portfolio(
             targets=ticker_targets(settings, overrides, known),
             today=today,
         ),
+    )
+
+
+class ValuePointOut(BaseModel):
+    date: date
+    invested: str
+    market_value: str
+    income: str
+    without_price: int
+
+
+class ValueHistoryOut(BaseModel):
+    currency: str
+    asset_class: str | None
+    quotes_requested: bool
+    points: list[ValuePointOut]
+
+
+@router.get("/portfolio/value-history")
+def value_history(
+    *,
+    user_id: CurrentUserId,
+    repo: Ledger,
+    asset_repo: Assets,
+    more: Annotated[PortfolioExtras, Depends()],
+    prices: Annotated[PriceHistoryRepository, Depends(price_history)],
+    today: Today,
+    quote_provider: Annotated[QuoteProvider, Depends(get_quote_provider)],
+    history_provider: Annotated[PriceHistoryProvider, Depends(get_history_provider)],
+    currency: Literal["BRL", "USD"] = "BRL",
+    asset_class: ClassName | None = None,
+    quotes: Annotated[bool, Query(description="Busca preços (envia só os tickers)")] = False,
+    x_carteira_client: Annotated[str | None, Header()] = None,
+    sec_fetch_site: Annotated[str | None, Header()] = None,
+) -> ValueHistoryOut:
+    """Aplicado, valor de mercado e proventos no fim de cada mês e hoje, recalculados.
+
+    Com `quotes=true` (anti-CSRF, como `GET /portfolio`), completa o cache global de
+    fechamentos públicos e usa a cotação de agora no último ponto; sem, só o cache.
+    """
+    if quotes:
+        require_web_client(x_carteira_client, sec_fetch_site)
+    money = Currency(currency)
+    chosen = None if asset_class is None else AssetClass(asset_class)
+    if chosen is not None and chosen not in classes_for(money):
+        raise _unprocessable("Essa classe não existe nessa moeda.")
+    sources = value_history_cases.Sources(
+        ledger=repo,
+        assets=asset_repo,
+        income=more.income,
+        prices=prices,
+        history=history_provider if quotes else None,
+        quotes=quote_provider if quotes else None,
+    )
+    try:
+        points = value_history_cases.load_value_history(
+            sources, user_id, currency=money, asset_class=chosen, today=today
+        )
+    except value_history_cases.TooManyAssetsError as exc:
+        raise _unprocessable(str(exc)) from None
+    except (DomainError, ArithmeticError):
+        raise _unprocessable("Não foi possível montar a evolução com os dados salvos.") from None
+    return ValueHistoryOut(
+        currency=money,
+        asset_class=asset_class,
+        quotes_requested=quotes,
+        points=[
+            ValuePointOut(
+                date=point.point_date,
+                invested=money_out(point.invested),
+                market_value=money_out(point.market_value),
+                income=money_out(point.income),
+                without_price=point.without_price,
+            )
+            for point in points
+        ],
     )
 
 

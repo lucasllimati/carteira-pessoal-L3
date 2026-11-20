@@ -259,6 +259,8 @@ const ACTION_LABEL: Record<string, string> = {
   "asset.ceiling_set": "Preço teto definido",
   "asset.ceiling_cleared": "Preço teto removido",
   "asset.settings_dropped": "Ativo saiu da carteira",
+  "watchlist.saved": "Lista de acompanhamento atualizada",
+  "watchlist.removed": "Saiu da lista de acompanhamento",
   "sessions.revoked": "Outros dispositivos desconectados",
   "holding.created": "Investimento cadastrado",
   "holding.updated": "Investimento editado",

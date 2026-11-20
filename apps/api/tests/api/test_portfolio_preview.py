@@ -53,6 +53,7 @@ def test_preview_returns_positions_and_realized_sales_as_decimal_strings() -> No
             "unrealized_profit": None,
             "unrealized_pct": None,
             "day_change_pct": None,
+            "price_vs_average_pct": None,
             "quote_as_of": None,
             "weight_pct": "100.00",
             "asset_class": "acoes",

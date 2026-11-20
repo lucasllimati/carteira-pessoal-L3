@@ -1,0 +1,185 @@
+"""Série do valor da carteira no tempo: ledger + fechamentos públicos, recalculada."""
+
+from datetime import date
+from decimal import Decimal
+
+from carteira.domain.income import IncomeEvent, IncomeKind
+from carteira.domain.ledger import CorporateEvent, CorporateEventKind, Trade, TradeSide
+from carteira.domain.money import Currency, Money
+from carteira.domain.portfolio.value_history import ValuePoint, month_end_points, value_series
+
+BRL = Currency.BRL
+
+
+def brl(amount: str) -> Money:
+    return Money(Decimal(amount), BRL)
+
+
+def trade(day: date, ticker: str, side: TradeSide, quantity: str, price: str) -> Trade:
+    return Trade(
+        trade_date=day,
+        ticker=ticker,
+        side=side,
+        quantity=Decimal(quantity),
+        unit_price=brl(price),
+        fees=brl("0"),
+    )
+
+
+def closes(**series: dict[date, str]) -> dict[str, dict[date, Decimal]]:
+    return {ticker: {day: Decimal(v) for day, v in days.items()} for ticker, days in series.items()}
+
+
+JAN, FEB, MAR = date(2026, 1, 31), date(2026, 2, 28), date(2026, 3, 31)
+
+
+def test_month_end_points_go_until_the_month_before_today_and_then_today() -> None:
+    assert month_end_points(date(2025, 12, 10), date(2026, 3, 2)) == [
+        date(2025, 12, 31),
+        JAN,
+        FEB,
+        date(2026, 3, 2),
+    ]
+    assert month_end_points(date(2026, 3, 1), date(2026, 3, 2)) == [date(2026, 3, 2)]
+
+
+def test_series_values_each_point_with_the_last_close_and_the_cost_then() -> None:
+    entries = [
+        trade(date(2026, 1, 10), "ITSA4", TradeSide.BUY, "100", "10"),
+        trade(date(2026, 3, 5), "ITSA4", TradeSide.SELL, "50", "12"),
+    ]
+    prices = closes(
+        ITSA4={date(2026, 1, 30): "11", date(2026, 2, 27): "9", date(2026, 3, 31): "12"}
+    )
+
+    series = value_series(entries, prices, [JAN, FEB, MAR], currency=BRL)
+
+    assert series == [
+        ValuePoint(JAN, BRL, brl("1000"), brl("1100"), brl("0"), 0),
+        ValuePoint(FEB, BRL, brl("1000"), brl("900"), brl("0"), 0),
+        ValuePoint(MAR, BRL, brl("500"), brl("600"), brl("0"), 0),
+    ]
+
+
+def test_close_older_than_ten_days_does_not_count_and_the_cost_is_used() -> None:
+    entries = [trade(date(2026, 1, 5), "ITSA4", TradeSide.BUY, "100", "10")]
+    ten_days = closes(ITSA4={date(2026, 1, 21): "11"})
+    eleven_days = closes(ITSA4={date(2026, 1, 20): "11"})
+
+    assert value_series(entries, ten_days, [JAN], currency=BRL)[0].market_value == brl("1100")
+    stale = value_series(entries, eleven_days, [JAN], currency=BRL)[0]
+    assert (stale.market_value, stale.without_price) == (brl("1000"), 1)
+
+
+def test_split_in_the_middle_keeps_the_value_with_unadjusted_closes() -> None:
+    entries = [
+        trade(date(2026, 1, 5), "ITSA4", TradeSide.BUY, "100", "20"),
+        CorporateEvent(
+            event_date=date(2026, 2, 10),
+            ticker="ITSA4",
+            kind=CorporateEventKind.SPLIT,
+            quantity=Decimal(100),
+            currency=BRL,
+        ),
+    ]
+    prices = closes(ITSA4={date(2026, 1, 30): "20", date(2026, 2, 27): "10"})
+
+    series = value_series(entries, prices, [JAN, FEB], currency=BRL)
+
+    assert [p.market_value for p in series] == [brl("2000"), brl("2000")]
+
+
+def test_selling_everything_and_buying_again_counts_nothing_in_between() -> None:
+    entries = [
+        trade(date(2026, 1, 5), "ITSA4", TradeSide.BUY, "10", "10"),
+        trade(date(2026, 1, 20), "ITSA4", TradeSide.SELL, "10", "11"),
+        trade(date(2026, 3, 2), "ITSA4", TradeSide.BUY, "10", "12"),
+    ]
+    prices = closes(ITSA4={date(2026, 1, 30): "11", date(2026, 2, 27): "11", MAR: "12"})
+
+    series = value_series(entries, prices, [JAN, FEB, MAR], currency=BRL)
+
+    assert [p.market_value for p in series] == [brl("0"), brl("0"), brl("120")]
+
+
+def test_filter_by_asset_and_accumulated_income_by_date() -> None:
+    entries = [
+        trade(date(2026, 1, 5), "ITSA4", TradeSide.BUY, "10", "10"),
+        trade(date(2026, 1, 6), "MXRF11", TradeSide.BUY, "10", "10"),
+    ]
+    income = [
+        IncomeEvent(
+            pay_date=date(2026, 1, 15), ticker="ITSA4", kind=IncomeKind.DIVIDEND, amount=brl("5")
+        ),
+        IncomeEvent(
+            pay_date=date(2026, 2, 15), ticker="ITSA4", kind=IncomeKind.JCP, amount=brl("3")
+        ),
+        IncomeEvent(
+            pay_date=date(2026, 2, 15), ticker="MXRF11", kind=IncomeKind.FII_INCOME, amount=brl("9")
+        ),
+    ]
+    prices = closes(ITSA4={JAN: "10", FEB: "10"}, MXRF11={JAN: "10", FEB: "10"})
+
+    series = value_series(
+        entries, prices, [JAN, FEB], currency=BRL, include=lambda t: t == "ITSA4", income=income
+    )
+
+    assert [(p.invested, p.income) for p in series] == [
+        (brl("100"), brl("5")),
+        (brl("100"), brl("8")),
+    ]
+
+
+def test_other_currency_is_left_out() -> None:
+    entries = [
+        trade(date(2026, 1, 5), "ITSA4", TradeSide.BUY, "10", "10"),
+        Trade(
+            trade_date=date(2026, 1, 6),
+            ticker="VOO",
+            side=TradeSide.BUY,
+            quantity=Decimal(1),
+            unit_price=Money(Decimal(500), Currency.USD),
+            fees=Money(Decimal(0), Currency.USD),
+        ),
+    ]
+
+    (point,) = value_series(
+        entries, closes(ITSA4={JAN: "10"}, VOO={JAN: "600"}), [JAN], currency=BRL
+    )
+
+    assert (point.invested, point.market_value) == (brl("100"), brl("100"))
+
+
+def test_live_price_is_used_only_on_the_last_point() -> None:
+    entries = [trade(date(2026, 1, 5), "ITSA4", TradeSide.BUY, "10", "10")]
+    today = date(2026, 2, 3)
+
+    series = value_series(
+        entries,
+        closes(ITSA4={JAN: "11"}),
+        [JAN, today],
+        currency=BRL,
+        live={"ITSA4": brl("13")},
+    )
+
+    assert [p.market_value for p in series] == [brl("110"), brl("130")]
+
+
+def test_empty_ledger_has_no_points() -> None:
+    assert value_series([], {}, [], currency=BRL) == []
+
+
+def test_two_income_payments_on_the_same_day_add_up() -> None:
+    entries = [trade(date(2026, 1, 5), "ITSA4", TradeSide.BUY, "10", "10")]
+    income = [
+        IncomeEvent(
+            pay_date=date(2026, 1, 15), ticker="ITSA4", kind=IncomeKind.DIVIDEND, amount=brl("5")
+        ),
+        IncomeEvent(
+            pay_date=date(2026, 1, 15), ticker="ITSA4", kind=IncomeKind.JCP, amount=brl("3")
+        ),
+    ]
+
+    (point,) = value_series(entries, closes(ITSA4={JAN: "10"}), [JAN], currency=BRL, income=income)
+
+    assert point.income == brl("8")

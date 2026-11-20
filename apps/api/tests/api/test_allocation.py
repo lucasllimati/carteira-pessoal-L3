@@ -230,3 +230,26 @@ def test_another_user_cannot_reset_or_change_my_choices(api: TestClient) -> None
     assert ("BRL", "etfs") in slices  # a escolha da Ana continua
     assert slices[("BRL", "acoes")]["target_pct"] == "100.00"
     assert slices.get(("BRL", "fiis"), {}).get("target_pct") is None
+
+
+def test_targets_accept_every_class_of_the_currency_at_once(api: TestClient) -> None:
+    """Dez classes preenchidas em reais (antes o limite era 8 e dava 422)."""
+    login_with_portfolio(api)
+    targets = {
+        "acoes": "20",
+        "fiis": "40",
+        "etfs": "12",
+        "bdrs": "1",
+        "renda_fixa": "5",
+        "tesouro": "5",
+        "fundos": "2",
+        "cripto": "3",
+        "caixa": "10",
+        "outros": "2",
+    }
+
+    response = api.put(
+        "/allocation/targets", json={"currency": "BRL", "targets": targets}, headers=WEB
+    )
+
+    assert response.status_code == 204, response.text

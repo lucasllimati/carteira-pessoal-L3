@@ -1,0 +1,208 @@
+"""Série do valor da carteira (banco real, provedores falsos, sem rede)."""
+
+from collections.abc import Iterator, Mapping
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
+
+import pytest
+from fastapi.testclient import TestClient
+
+from carteira.api.deps import today
+from carteira.api.routes.portfolio import get_history_provider, get_quote_provider
+from carteira.domain.market import Quote
+from carteira.domain.money import Currency, Money
+
+pytestmark = pytest.mark.integration
+
+WEB = {"x-carteira-client": "web"}
+PASSWORD = "cavalo bateria grampo correto"
+TODAY = date(2026, 4, 2)
+CSV = "\n".join(
+    [
+        "data;ticker;operacao;quantidade;preco;custos;moeda",
+        "10/01/2026;ITSA4;compra;100;10,00;0;BRL",
+        "12/02/2026;MXRF11;compra;100;10,00;0;BRL",
+        "20/03/2026;VOO;compra;1;500,00;0;USD",
+    ]
+).encode()
+
+
+class FakeHistory:
+    """Fechamento de 11 todo dia para ITSA4 e 9 para MXRF11."""
+
+    def __init__(self) -> None:
+        self.asked: list[dict[str, tuple[Currency, date, date]]] = []
+
+    def daily_closes(
+        self, requests: Mapping[str, tuple[Currency, date, date]]
+    ) -> dict[str, dict[date, Decimal] | None]:
+        self.asked.append(dict(requests))
+        price = {"ITSA4": Decimal(11), "MXRF11": Decimal(9)}
+        return {
+            ticker: {
+                start + timedelta(days=i): price.get(ticker, Decimal(1))
+                for i in range((end - start).days + 1)
+            }
+            for ticker, (_currency, start, end) in requests.items()
+        }
+
+
+class FakeQuotes:
+    def __init__(self) -> None:
+        self.requested: dict[str, Currency] = {}
+
+    def get_quotes(self, tickers: Mapping[str, Currency]) -> dict[str, Quote]:
+        self.requested = dict(tickers)
+        return {
+            "ITSA4": Quote(
+                ticker="ITSA4",
+                price=Money(Decimal(12), Currency.BRL),
+                day_change_pct=Decimal("1.5"),
+                as_of=datetime(2026, 4, 2, 15, tzinfo=UTC),
+            )
+        }
+
+
+@pytest.fixture
+def fakes(api: TestClient) -> Iterator[tuple[FakeHistory, FakeQuotes]]:
+    history, quotes = FakeHistory(), FakeQuotes()
+    overrides = api.app.dependency_overrides  # type: ignore[attr-defined]
+    overrides[today] = lambda: TODAY
+    overrides[get_history_provider] = lambda: history
+    overrides[get_quote_provider] = lambda: quotes
+    yield history, quotes
+    for dependency in (today, get_history_provider, get_quote_provider):
+        overrides.pop(dependency, None)
+
+
+def login_with_portfolio(api: TestClient, email: str = "ana@example.com") -> None:
+    api.cookies.clear()
+    response = api.post("/auth/register", json={"email": email, "password": PASSWORD}, headers=WEB)
+    assert response.status_code == 201
+    imported = api.post("/imports", files={"file": ("c.csv", CSV, "text/csv")}, headers=WEB)
+    assert imported.status_code == 201, imported.text
+
+
+def series(api: TestClient, query: str = "quotes=true") -> list[dict[str, object]]:
+    response = api.get(f"/portfolio/value-history?{query}", headers=WEB)
+    assert response.status_code == 200, response.text
+    return response.json()["points"]  # type: ignore[no-any-return]
+
+
+def test_series_has_month_ends_and_today_with_market_value_from_closes(
+    api: TestClient, fakes: tuple[FakeHistory, FakeQuotes]
+) -> None:
+    login_with_portfolio(api)
+
+    points = series(api)
+
+    assert [p["date"] for p in points] == ["2026-01-31", "2026-02-28", "2026-03-31", "2026-04-02"]
+    assert [(p["invested"], p["market_value"]) for p in points] == [
+        ("1000.00", "1100.00"),
+        ("2000.00", "2000.00"),  # ITSA4 1.100 + MXRF11 900
+        ("2000.00", "2000.00"),
+        ("2000.00", "2100.00"),  # hoje: ITSA4 na cotação de agora (12)
+    ]
+
+
+def test_filter_by_class_and_currency(
+    api: TestClient, fakes: tuple[FakeHistory, FakeQuotes]
+) -> None:
+    login_with_portfolio(api)
+
+    fiis = series(api, "quotes=true&asset_class=fiis")
+    dollars = series(api, "currency=USD")
+
+    assert fiis[0]["date"] == "2026-02-28"
+    assert {p["invested"] for p in fiis} == {"1000.00"}
+    assert [p["invested"] for p in dollars] == ["500.00", "500.00"]
+    bad = api.get("/portfolio/value-history?currency=BRL&asset_class=stocks", headers=WEB)
+    assert bad.status_code == 422
+
+
+def test_without_quotes_nothing_leaves_and_not_even_the_cache_is_read(
+    api: TestClient, fakes: tuple[FakeHistory, FakeQuotes]
+) -> None:
+    history, quotes = fakes
+    login_with_portfolio(api)
+
+    cold = series(api, "")
+    series(api)  # com permissão: completa o cache
+    warm = series(api, "")
+
+    # Sem o opt-in, vale o custo: o cache global não revela o que outra pessoa consultou.
+    assert (cold[0]["market_value"], cold[0]["without_price"]) == ("1000.00", 1)
+    assert (warm[0]["market_value"], warm[0]["without_price"]) == ("1000.00", 1)
+    assert len(history.asked) == 1
+    assert set(quotes.requested) == {"ITSA4", "MXRF11"}
+
+
+def test_series_has_a_cap_on_the_number_of_assets(
+    api: TestClient, fakes: tuple[FakeHistory, FakeQuotes], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from carteira.application import value_history  # noqa: PLC0415
+
+    monkeypatch.setattr(value_history, "MAX_SERIES_TICKERS", 1)
+    login_with_portfolio(api)
+
+    response = api.get("/portfolio/value-history?currency=BRL", headers=WEB)
+
+    assert response.status_code == 422
+    assert "até 1 ativos" in response.json()["detail"]
+
+
+def test_quotes_need_the_web_header_and_login(
+    api: TestClient, fakes: tuple[FakeHistory, FakeQuotes]
+) -> None:
+    assert api.get("/portfolio/value-history", headers=WEB).status_code == 401
+    login_with_portfolio(api)
+
+    assert api.get("/portfolio/value-history?quotes=true").status_code == 403
+
+
+def test_income_received_accumulates_in_the_series(
+    api: TestClient, fakes: tuple[FakeHistory, FakeQuotes]
+) -> None:
+    login_with_portfolio(api)
+    body = {"pay_date": "2026-02-15", "ticker": "ITSA4", "kind": "dividendo", "amount": "7.50"}
+    api.post("/income", json=body, headers=WEB)
+
+    points = series(api)
+
+    assert [p["income"] for p in points] == ["0.00", "7.50", "7.50", "7.50"]
+
+
+def test_another_user_never_sees_my_series(
+    api: TestClient, fakes: tuple[FakeHistory, FakeQuotes]
+) -> None:
+    login_with_portfolio(api, "ana@example.com")
+    api.cookies.clear()
+    api.post("/auth/register", json={"email": "bia@example.com", "password": PASSWORD}, headers=WEB)
+
+    assert series(api) == []
+
+
+def test_position_shows_the_quote_against_the_average_cost(
+    api: TestClient, fakes: tuple[FakeHistory, FakeQuotes]
+) -> None:
+    login_with_portfolio(api)
+
+    data = api.get("/portfolio?quotes=true", headers=WEB).json()
+
+    rows = {p["ticker"]: p for p in data["positions"]}
+    assert rows["ITSA4"]["price_vs_average_pct"] == "20.00"
+    assert rows["MXRF11"]["price_vs_average_pct"] is None
+
+
+def test_pending_cost_hides_the_comparison_with_the_average(
+    api: TestClient, fakes: tuple[FakeHistory, FakeQuotes]
+) -> None:
+    login_with_portfolio(api)
+    bonus = {"event_date": "2026-03-01", "ticker": "ITSA4", "kind": "bonus", "quantity": "10"}
+    assert api.post("/corporate-events", json=bonus, headers=WEB).status_code == 201
+
+    data = api.get("/portfolio?quotes=true", headers=WEB).json()
+
+    itsa = {p["ticker"]: p for p in data["positions"]}["ITSA4"]
+    assert itsa["cost_pending"] is True
+    assert itsa["price_vs_average_pct"] is None

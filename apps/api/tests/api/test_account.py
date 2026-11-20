@@ -74,7 +74,8 @@ def test_export_has_account_imports_and_trades_as_decimal_strings(api: TestClien
     )
     body = response.json()
     assert body["format"] == "carteira-export"
-    assert body["version"] == 4
+    assert body["version"] == 5
+    assert body["watchlist"] == []
     assert body["asset_settings"] == []
     assert body["holdings"] == []
     assert body["holding_entries"] == []
@@ -254,6 +255,7 @@ def test_delete_account_removes_everything_and_ends_the_session(
             "holding_entries",
             "reserve_goals",
             "user_asset_settings",
+            "watchlist_items",
         ):
             assert connection.scalar(text(f"SELECT count(*) FROM {table}")) == 0  # noqa: S608
 
@@ -349,6 +351,8 @@ def add_everything_else(api: TestClient) -> None:
     assert ceiling.status_code == 200
     tickers = {"currency": "BRL", "asset_class": "outros", "targets": {"ITSA4": "100"}}
     assert api.put("/allocation/tickers", json=tickers, headers=WEB).status_code == 204
+    watch = {"currency": "BRL", "ceiling_price": "40", "note": "comprar em breve"}
+    assert api.put("/watchlist/WEGE3", json=watch, headers=WEB).status_code == 200
 
 
 def test_export_includes_income_classes_targets_and_activity(api: TestClient) -> None:
