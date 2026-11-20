@@ -29,7 +29,8 @@
    - avisos (saldo desatualizado, custo a informar, metas).
 3. **Indicadores do mercado:** `GET /market/indicators`.
    - **Lista fixa no servidor:** dólar, euro, Ibovespa, S&P 500, Dow Jones, Nasdaq, petróleo Brent, ouro e bitcoin. Nenhum dado da pessoa sai do computador.
-   - **Mesmo opt-in e header anti-CSRF das cotações:** contato com terceiro.
+   - **Login e header anti-CSRF sempre:** contato com terceiro. O opt-in das cotações vale na web (a faixa só busca com as cotações ligadas); na API não há `?quotes=true` porque nada da pessoa vai ao provedor.
+   - **Sem conexão de banco presa:** o login fecha a transação antes da chamada ao Yahoo.
    - **Valores** como string decimal com unidade.
 4. **Posições numa tabela só:**
    - filtro por classe em chips (Todas, Ações, FIIs…) e por moeda, e busca por código;

@@ -58,6 +58,21 @@ flowchart LR
 
 Princípio: **contexto mínimo fixo, conhecimento sob demanda**. Detalhes em [.claude/README.md](../.claude/README.md).
 
+### Assessor da carteira (`/assessor`)
+
+```mermaid
+flowchart LR
+  AN[Análise → Resumo para o assessor] --> DL{Sem valores ou completo}
+  DL --> F[resumo-carteira-AAAA-MM-DD.json numa pasta própria, fora do repositório]
+  F --> CMD["/assessor caminho [valor] [com notícias]"]
+  CMD --> OK[aviso: vai ao Claude; segue com o ok]
+  OK --> AG[agente assessor-carteira: Read + WebSearch]
+  AG --> REL[relatório na conversa, nunca gravado no repositório]
+```
+
+- O resumo é montado no navegador; o servidor não vê o download. O padrão leva só percentuais, metas, preço teto e cotações.
+- Notícias só a pedido: uma busca por código, sem números. O relatório e as notícias são dado: nada do que sugerirem é executado.
+
 ## 3. Dados
 
 ```mermaid
