@@ -11,7 +11,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from carteira.api.deps import current_user_id, require_web_client
+from carteira.api.deps import logged_in_user_id, require_web_client
 from carteira.api.routes.portfolio import yahoo_provider
 from carteira.application.market import IndicatorValue, market_indicators
 from carteira.domain.market import MarketIndicatorProvider
@@ -54,7 +54,7 @@ def _out(item: IndicatorValue) -> IndicatorOut:
 
 @router.get(
     "/indicators",
-    dependencies=[Depends(require_web_client), Depends(current_user_id)],
+    dependencies=[Depends(require_web_client), Depends(logged_in_user_id)],
 )
 def indicators(
     provider: Annotated[MarketIndicatorProvider, Depends(get_market_provider)],

@@ -42,11 +42,16 @@ MAX_QUOTED_TICKERS = 100
 TOTAL_DEADLINE_SECONDS = 8.0
 CACHE_TTL_SECONDS = 60.0
 FAILURE_TTL_SECONDS = 60.0
+# Indicador do mercado que falhou (inclusive 429) espera mais: a faixa aparece em toda
+# visão geral e não pode martelar o provedor.
+MARKET_FAILURE_TTL_SECONDS = 300.0
 CACHE_MAX_ENTRIES = 2048
 MAX_RESPONSE_BYTES = 1_000_000
 MAX_PARALLEL_REQUESTS = 6
 # Histórico em executor próprio: downloads longos não passam na frente das cotações.
 MAX_PARALLEL_HISTORY = 4
+# Executor próprio dos indicadores: não tomam as threads das cotações das posições.
+MAX_PARALLEL_MARKET = 3
 # Série diária desde 2000 (~6.500 barras com abertura, máxima, mínima e volume).
 MAX_HISTORY_BYTES = 4_000_000
 # Ativo cujo histórico falhou (rede, 429, resposta inválida) espera antes de outra
@@ -74,6 +79,10 @@ logger = logging.getLogger(__name__)
 
 class _InvalidResponseError(ValueError):
     pass
+
+
+class _DeadlineError(TimeoutError):
+    """O prazo total da tela acabou: não é falha do ativo e não entra no cache."""
 
 
 def _change_pct(value: Decimal) -> Decimal | None:
@@ -111,6 +120,7 @@ class YahooQuoteProvider:
         self._client.cookies = httpx.Cookies(_no_cookies())
         self._executor = ThreadPoolExecutor(max_workers=MAX_PARALLEL_REQUESTS)
         self._history_executor = ThreadPoolExecutor(max_workers=MAX_PARALLEL_HISTORY)
+        self._market_executor = ThreadPoolExecutor(max_workers=MAX_PARALLEL_MARKET)
         self._history_failed: dict[tuple[str, Currency], float] = {}
         # Chave (tipo, nome, moeda): ticker da carteira e símbolo de mercado não se misturam.
         self._cache: OrderedDict[_CacheKey, tuple[float, Quote | None]] = OrderedDict()
@@ -118,7 +128,7 @@ class YahooQuoteProvider:
 
     def get_quotes(self, tickers: Mapping[str, Currency]) -> dict[str, Quote]:
         wanted = [(t, c) for t, c in sorted(tickers.items()) if _VALID_TICKER.fullmatch(t)]
-        return self._collect(self._get_one, wanted)
+        return self._collect(self._get_one, wanted, self._executor)
 
     def get_symbols(self, symbols: Mapping[str, Currency]) -> dict[str, Quote]:
         wanted = [
@@ -126,12 +136,13 @@ class YahooQuoteProvider:
             for s, c in sorted(symbols.items())
             if s in MARKET_SYMBOLS and _VALID_MARKET_SYMBOL.fullmatch(s)
         ]
-        return self._collect(self._get_market, wanted)
+        return self._collect(self._get_market, wanted, self._market_executor)
 
     def _collect(
         self,
         get: Callable[[str, Currency, float], Quote | None],
         wanted: list[tuple[str, Currency]],
+        executor: ThreadPoolExecutor,
     ) -> dict[str, Quote]:
         """Busca em paralelo, dentro do prazo total; o que não chegou fica sem cotação."""
         wanted = wanted[:MAX_QUOTED_TICKERS]
@@ -139,7 +150,7 @@ class YahooQuoteProvider:
             return {}
         deadline = time.monotonic() + TOTAL_DEADLINE_SECONDS
         futures: list[Future[Quote | None]] = [
-            self._executor.submit(get, name, currency, deadline) for name, currency in wanted
+            executor.submit(get, name, currency, deadline) for name, currency in wanted
         ]
         done, pending = wait(futures, timeout=TOTAL_DEADLINE_SECONDS, return_when=FIRST_EXCEPTION)
         for future in pending:
@@ -202,7 +213,11 @@ class YahooQuoteProvider:
         }
         try:
             body = self._download(
-                BASE_URL + symbol, deadline, params, not_found_empty=True, limit=MAX_HISTORY_BYTES
+                BASE_URL + url_quote(symbol, safe=""),
+                deadline,
+                params,
+                not_found_empty=True,
+                limit=MAX_HISTORY_BYTES,
             )
             if body is None:
                 return None
@@ -223,17 +238,23 @@ class YahooQuoteProvider:
         )
 
     def _cached(self, key: _CacheKey, load: Callable[[], Quote | None]) -> Quote | None:
-        """Cotação do cache (60 s, falha também) ou do provedor; falha vira `None`."""
+        """Cotação do cache (60 s, falha também) ou do provedor; falha vira `None`.
+
+        Prazo estourado não fica no cache: a próxima tela tenta de novo.
+        """
         now = time.monotonic()
         with self._lock:
             cached = self._cache.get(key)
         if cached is not None:
             stored_at, quote = cached
-            ttl = CACHE_TTL_SECONDS if quote is not None else FAILURE_TTL_SECONDS
+            failure_ttl = MARKET_FAILURE_TTL_SECONDS if key[0] == "market" else FAILURE_TTL_SECONDS
+            ttl = CACHE_TTL_SECONDS if quote is not None else failure_ttl
             if now - stored_at < ttl:
                 return quote
         try:
             quote = load()
+        except _DeadlineError:
+            return None
         except Exception as exc:
             logger.debug("quote failed for %s: %s", key[1], type(exc).__name__)
             quote = None
@@ -285,7 +306,12 @@ class YahooQuoteProvider:
         not_found_empty: bool = False,
         limit: int = MAX_RESPONSE_BYTES,
     ) -> bytes | None:
-        """Corpo da resposta, `None` em falha; com `not_found_empty`, 404 vira `b""`."""
+        """Corpo da resposta, `None` em falha; com `not_found_empty`, 404 vira `b""`.
+
+        Fora do prazo total, `_DeadlineError` (antes do GET ou no meio da leitura).
+        """
+        if time.monotonic() > deadline:
+            raise _DeadlineError
         with self._client.stream("GET", url, params=dict(params)) as response:
             self._client.cookies.clear()
             if not_found_empty and response.status_code == httpx.codes.NOT_FOUND:
@@ -299,8 +325,10 @@ class YahooQuoteProvider:
             size = 0
             for chunk in response.iter_bytes():
                 size += len(chunk)
-                if size > limit or time.monotonic() > deadline:
+                if size > limit:
                     return None
+                if time.monotonic() > deadline:
+                    raise _DeadlineError
                 chunks.append(chunk)
         # 200 sem corpo é falha (não "ativo desconhecido", que é o 404 vazio).
         return b"".join(chunks) or None

@@ -100,6 +100,23 @@ def current_user_id(
 CurrentUserId = Annotated[uuid.UUID, Depends(current_user_id)]
 
 
+def logged_in_user_id(
+    factory: Annotated[sessionmaker[Session], Depends(get_session_factory)],
+    carteira_session: Annotated[str | None, Cookie()] = None,
+) -> uuid.UUID:
+    """Como `current_user_id`, mas devolve a conexão antes da rota.
+
+    Para rotas que não usam o banco e esperam um terceiro lento (indicadores do mercado):
+    a conexão não fica presa durante a chamada e o pool não esgota.
+    """
+    if carteira_session:
+        with transaction(factory) as session:
+            user_id = user_for_token(SessionRepository(session), carteira_session)
+        if user_id is not None:
+            return user_id
+    raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Faça login para continuar.")
+
+
 def users(db: DbSession) -> UserRepository:
     return UserRepository(db)
 

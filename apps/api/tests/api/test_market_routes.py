@@ -6,6 +6,7 @@ from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import Engine
 
 from carteira.api.routes.market import get_market_provider
 from carteira.domain.market import Quote
@@ -156,3 +157,20 @@ def test_provider_with_only_some_symbols_still_lists_every_indicator(
     assert len(items) == 9
     assert [i["key"] for i in items if i["value"] is not None] == ["bitcoin"]
     assert (items[8]["value"], items[8]["day_change_pct"]) == ("98765.12", "2.50")
+
+
+def test_no_database_connection_is_held_while_the_provider_answers(
+    api: TestClient, market: FakeMarket, engine: Engine
+) -> None:
+    held: list[int] = []
+    answer = market.get_symbols
+
+    def slow_provider(symbols: Mapping[str, Currency]) -> dict[str, Quote]:
+        held.append(engine.pool.checkedout())  # type: ignore[attr-defined]  # QueuePool
+        return answer(symbols)
+
+    market.get_symbols = slow_provider  # type: ignore[method-assign]
+    sign_up(api)
+
+    assert api.get("/market/indicators", headers=WEB).status_code == 200
+    assert held == [0]

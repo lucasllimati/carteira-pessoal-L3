@@ -347,3 +347,44 @@ def test_market_symbols_are_cached_and_failures_never_raise() -> None:
 
     assert set(first) == set(second) == {"BZ=F"}
     assert sorted(requested) == ["/v8/finance/chart/BZ=F", "/v8/finance/chart/GC=F"]
+
+
+def test_a_quote_past_the_overall_deadline_is_not_requested_nor_cached() -> None:
+    """Prazo estourado não é falha do ativo: a próxima tela busca de novo."""
+    import time  # noqa: PLC0415
+
+    yahoo, requested = provider(lambda request: httpx.Response(200, json=chart("X", 1.0, "BRL")))
+
+    late = yahoo._get_one("AAA3", Currency.BRL, time.monotonic() - 1)
+    quotes = yahoo.get_quotes({"AAA3": Currency.BRL})
+
+    assert late is None
+    assert requested == ["/v8/finance/chart/AAA3.SA"]
+    assert "AAA3" in quotes
+
+
+def test_every_indicator_symbol_is_in_the_market_allowlist() -> None:
+    from carteira.adapters.market_data.yahoo import MARKET_SYMBOLS  # noqa: PLC0415
+    from carteira.application.market import INDICATORS  # noqa: PLC0415
+
+    assert {item.symbol for item in INDICATORS} <= MARKET_SYMBOLS
+
+
+def test_market_failures_are_kept_longer_than_quote_failures(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Indicador com 429 não é pedido de novo a cada minuto (bloqueio do IP)."""
+    from carteira.adapters.market_data import yahoo as module  # noqa: PLC0415
+
+    clock = [1000.0]
+    monkeypatch.setattr(module.time, "monotonic", lambda: clock[0])
+    yahoo, requested = provider(lambda request: httpx.Response(429))
+
+    yahoo.get_symbols({"^BVSP": Currency.BRL})
+    yahoo.get_quotes({"AAA3": Currency.BRL})
+    clock[0] += module.FAILURE_TTL_SECONDS + 1
+    yahoo.get_symbols({"^BVSP": Currency.BRL})
+    yahoo.get_quotes({"AAA3": Currency.BRL})
+
+    assert requested.count("/v8/finance/chart/^BVSP") == 1
+    assert requested.count("/v8/finance/chart/AAA3.SA") == 2
