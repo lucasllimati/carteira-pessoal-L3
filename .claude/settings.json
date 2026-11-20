@@ -8,7 +8,6 @@
       "Bash(uv run sqlfluff lint:*)",
       "Bash(uv run pre-commit run:*)",
       "Bash(uv run pip-audit:*)",
-      "Bash(uv sync:*)",
       "Bash(uv tree:*)",
       "Bash(pnpm lint:*)",
       "Bash(pnpm typecheck:*)",
@@ -20,9 +19,6 @@
       "Bash(pnpm --filter @carteira/web test:*)",
       "Bash(pnpm --filter @carteira/web format:check:*)",
       "Bash(git status:*)",
-      "Bash(git diff:*)",
-      "Bash(git log:*)",
-      "Bash(git show:*)",
       "Bash(git branch:*)"
     ],
     "deny": [
@@ -60,6 +56,16 @@
       "Bash(cat .env:*)",
       "Bash(*deploy*prod*)",
       "Bash(*--profile prod*)",
+      "Read(**/img-exemplo/**)",
+      "Read(**/images-exemplo/**)",
+      "Read(./*.ofx)",
+      "Read(./*.qfx)",
+      "Read(~/Downloads/*.ofx)",
+      "Read(~/Downloads/*.qfx)",
+      "Read(~/Downloads/*.pdf)",
+      "Read(~/Downloads/*.xlsx)",
+      "Read(~/Downloads/*.xls)",
+      "Read(~/Downloads/*.csv)",
       "Bash(docker compose -f docker-compose.prod*)"
     ]
   },
