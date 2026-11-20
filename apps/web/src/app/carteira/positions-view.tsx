@@ -36,7 +36,7 @@ function formatHundredths(value: number): string {
 }
 
 export function PositionsView() {
-  const { data, hidden, offline } = usePortfolio();
+  const { data, hidden, offline, status } = usePortfolio();
   const [view, setView] = useState<View>("result");
   const [chosenCurrency, setChosenCurrency] = useState<CurrencyCode>("BRL");
   const [assetClass, setAssetClass] = useState<AssetClass | null>(null);
@@ -45,6 +45,7 @@ export function PositionsView() {
   const [adjusting, setAdjusting] = useState<Position | null>(null);
   const [targetsFor, setTargetsFor] = useState<AssetClass | null>(null);
   if (!data && offline) return <PortfolioUnavailable />;
+  if (!data && status.kind === "loading") return <PositionsSkeleton />;
   if (!data || (data.positions.length === 0 && data.realized.length === 0)) {
     return <EmptyPortfolio />;
   }
@@ -158,7 +159,19 @@ export function PositionsView() {
             ))}
 
           {rows.length === 0 ? (
-            <p className="text-muted text-sm">Nenhum ativo com esse filtro.</p>
+            <div className="flex flex-wrap items-center gap-3 text-sm">
+              <p className="text-muted">Nenhum ativo com esse filtro.</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setAssetClass(null);
+                  setSearch("");
+                }}
+                className={SECONDARY}
+              >
+                Limpar filtros
+              </button>
+            </div>
           ) : view === "result" ? (
             <>
               <ResultCards
@@ -196,7 +209,8 @@ export function PositionsView() {
           )}
           {view === "result" && data.quotes_requested && summary?.total_return && (
             <p className="text-muted text-sm">
-              Resultado com proventos em {currency === "BRL" ? "reais" : "dólares"}:{" "}
+              Resultado com proventos de toda a carteira em{" "}
+              {currency === "BRL" ? "reais" : "dólares"}:{" "}
               <SignedMoney amount={summary.total_return} currency={currency} hidden={hidden} />
             </p>
           )}
@@ -236,6 +250,21 @@ export function PositionsView() {
           />
         )}
       </Modal>
+    </div>
+  );
+}
+
+function PositionsSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Carregando as posições"
+      className="flex flex-col gap-8"
+    >
+      <div className="bg-surface h-40 animate-pulse rounded-2xl" />
+      <div className="bg-surface h-10 w-2/3 animate-pulse rounded-full" />
+      <div className="bg-surface h-96 animate-pulse rounded-2xl" />
     </div>
   );
 }

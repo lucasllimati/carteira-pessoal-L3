@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { MarketIndicator } from "./api";
-import { formatIndicator } from "./market";
+import { changeSuffix, formatIndicator } from "./market";
 
 function indicator(
   kind: MarketIndicator["kind"],
@@ -30,5 +30,26 @@ describe("formatIndicator", () => {
 
   it("sem valor mostra um traço", () => {
     expect(formatIndicator(indicator("index", "pts", null))).toBe("—");
+  });
+});
+
+describe("changeSuffix", () => {
+  const now = new Date("2026-11-19T15:00:00Z"); // 12h em Brasília
+
+  it("pregão de hoje em Brasília diz hoje", () => {
+    expect(changeSuffix("2026-11-19T13:30:00Z", now)).toBe("hoje");
+  });
+
+  it("último pregão de outro dia diz a data", () => {
+    expect(changeSuffix("2026-11-14T21:00:00Z", now)).toBe("em 14/11");
+  });
+
+  it("usa o dia de Brasília, não o UTC", () => {
+    // 01h UTC do dia 19 ainda é 18/11 em Brasília.
+    expect(changeSuffix("2026-11-19T01:00:00Z", now)).toBe("em 18/11");
+  });
+
+  it("sem data, diz hoje", () => {
+    expect(changeSuffix(null, now)).toBe("hoje");
   });
 });

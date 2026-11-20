@@ -102,7 +102,15 @@ export function Overview() {
           quotes={quotes}
         />
         <TopRecommendationsCard positions={positions} hidden={hidden} />
-        <AlertsCard alerts={portfolioAlerts(positions, classes, watchItems)} />
+        <AlertsCard
+          alerts={portfolioAlerts({
+            positions: data.positions,
+            classes: data.classes,
+            watch: watchItems,
+            tickerTargets: data.ticker_targets,
+            currency,
+          })}
+        />
       </div>
       <IncomeCard currency={currency} hidden={hidden} />
     </div>
@@ -485,15 +493,21 @@ function ReserveCard({ currency, hidden }: { currency: CurrencyCode; hidden: boo
               aria-label="Quanto da meta da reserva já foi guardado"
               aria-valuemin={0}
               aria-valuemax={100}
-              aria-valuenow={progressPercent(overview.current_value, overview.goal.target)}
+              aria-valuenow={
+                hidden ? undefined : progressPercent(overview.current_value, overview.goal.target)
+              }
+              aria-valuetext={hidden ? "oculto" : undefined}
               className="bg-mist h-2 overflow-hidden rounded-full"
             >
-              <span
-                className="bg-accent block h-full rounded-full"
-                style={{
-                  width: `${progressPercent(overview.current_value, overview.goal.target)}%`,
-                }}
-              />
+              {/* Com os valores ocultos, a proporção da meta também fica oculta. */}
+              {!hidden && (
+                <span
+                  className="bg-accent block h-full rounded-full"
+                  style={{
+                    width: `${progressPercent(overview.current_value, overview.goal.target)}%`,
+                  }}
+                />
+              )}
             </div>
           )}
         </>

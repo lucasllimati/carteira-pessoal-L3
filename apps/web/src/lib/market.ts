@@ -21,3 +21,20 @@ export function formatIndicator(item: MarketIndicator): string {
   });
   return item.unit === "pts" ? `${number} pts` : `${item.unit} ${number}`;
 }
+
+const tradingDay = new Intl.DateTimeFormat("pt-BR", {
+  timeZone: "America/Sao_Paulo",
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+});
+
+/**
+ * Sufixo da variação: "hoje" quando a cotação é do dia (em Brasília); no fim de semana
+ * e em feriado, a data do último pregão ("em 14/11").
+ */
+export function changeSuffix(asOf: string | null, now: Date): string {
+  if (asOf === null) return "hoje";
+  const day = tradingDay.format(new Date(asOf)); // "14/11/2026"
+  return day === tradingDay.format(now) ? "hoje" : `em ${day.slice(0, 5)}`;
+}

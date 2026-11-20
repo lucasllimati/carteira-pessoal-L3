@@ -1,36 +1,67 @@
 /**
- * Avisos da visão geral: o que pede uma ação da pessoa agora, em ordem de importância.
- * Saldos desatualizados da renda fixa têm o aviso próprio (`StaleBalances`).
+ * Avisos da visão geral: o que pede uma ação da pessoa agora, em ordem de importância,
+ * só na moeda escolhida. Saldos desatualizados da renda fixa têm o aviso próprio
+ * (`StaleBalances`).
  */
 import { compareDecimal } from "./analysis";
-import type { ClassSlice, Position, WatchItem } from "./api";
+import type { AssetClass, ClassSlice, Position, TickerTarget, WatchItem } from "./api";
+import type { CurrencyCode } from "./format";
+import { tickerTargetsSum } from "./rebalance";
 
 export type AlertKind =
-  "class_targets" | "ticker_targets" | "cost_pending" | "above_ceiling" | "watch_below_ceiling";
+  | "class_targets"
+  | "ticker_targets"
+  | "ticker_targets_sum"
+  | "cost_pending"
+  | "above_ceiling"
+  | "watch_below_ceiling";
 
 export type Alert = { kind: AlertKind; count: number };
 
 const isNegative = (value: string) => compareDecimal(value, "0") < 0;
 
-export function portfolioAlerts(
-  positions: Position[],
-  classes: ClassSlice[],
-  watch: WatchItem[],
-): Alert[] {
+export function portfolioAlerts({
+  positions: all,
+  classes: allClasses,
+  watch = [],
+  tickerTargets = [],
+  currency,
+}: {
+  positions: Position[];
+  classes: ClassSlice[];
+  watch?: WatchItem[];
+  tickerTargets?: TickerTarget[];
+  currency: CurrencyCode;
+}): Alert[] {
+  const positions = all.filter((p) => p.currency === currency);
+  const classes = allClasses.filter((c) => c.currency === currency);
   const alerts: Alert[] = [];
   if (!classes.some((c) => c.target_pct !== null)) {
     alerts.push({ kind: "class_targets", count: 1 });
   } else if (!positions.some((p) => p.target_pct !== null)) {
     alerts.push({ kind: "ticker_targets", count: 1 });
   }
+  // Metas dos ativos que não somam 100% (um ativo mudou de classe, por exemplo).
+  const held = [...new Set(positions.map((p) => p.asset_class))] as AssetClass[];
+  const offSum = held.filter((c) => {
+    const sum = tickerTargetsSum(tickerTargets, currency, c);
+    return sum !== null && sum !== 10000;
+  }).length;
+  if (offSum > 0) alerts.push({ kind: "ticker_targets_sum", count: offSum });
   const pending = positions.filter((p) => p.cost_pending).length;
   if (pending > 0) alerts.push({ kind: "cost_pending", count: pending });
   const above = positions.filter(
     (p) => p.ceiling_gap_pct !== null && isNegative(p.ceiling_gap_pct),
   ).length;
   if (above > 0) alerts.push({ kind: "above_ceiling", count: above });
+  // Quem já está na carteira aparece pelo preço teto da posição, não pela lista.
+  const owned = new Set(all.map((p) => p.ticker));
   const cheap = watch.filter(
-    (w) => w.ceiling_gap_pct !== null && !isNegative(w.ceiling_gap_pct),
+    (w) =>
+      w.currency === currency &&
+      !owned.has(w.ticker) &&
+      w.ceiling_gap_pct !== null &&
+      !isNegative(w.ceiling_gap_pct),
   ).length;
   if (cheap > 0) alerts.push({ kind: "watch_below_ceiling", count: cheap });
   return alerts;

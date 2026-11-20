@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { advisorSummary } from "./advisor";
+import { advisorFileName, advisorSummary } from "./advisor";
 import type { Portfolio, WatchItem } from "./api";
 
 const portfolio = {
+  quotes_requested: true,
   summary: [
     {
       currency: "BRL",
@@ -73,46 +74,101 @@ const watch: WatchItem[] = [
     day_change_pct: null,
     ceiling_gap_pct: "5.00",
   },
+  {
+    ticker: "SCHD",
+    currency: "USD",
+    ceiling_price: "30",
+    note: null,
+    market_price: "28.00",
+    day_change_pct: null,
+    ceiling_gap_pct: "6.00",
+  },
 ];
 
-describe("advisorSummary", () => {
-  it("monta o resumo da moeda com classes, posições e a lista de acompanhamento", () => {
-    const summary = advisorSummary(portfolio, watch, "BRL", "2026-11-19T12:00:00Z");
+const AT = "2026-11-19T12:00:00Z";
 
-    expect(summary.moeda).toBe("BRL");
-    expect(summary.gerado_em).toBe("2026-11-19T12:00:00Z");
+describe("advisorSummary", () => {
+  it("sem valores: só percentuais, metas, preço teto e cotações públicas", () => {
+    const summary = advisorSummary(portfolio, watch, "BRL", AT, { withValues: false });
+    const text = JSON.stringify(summary);
+
+    expect(summary).toMatchObject({
+      gerado_em: AT,
+      moeda: "BRL",
+      com_valores: false,
+      cotacoes_ligadas: true,
+    });
     expect(summary.resumo).toEqual({
-      aplicado: "1000.00",
-      mercado: "1200.00",
-      resultado_com_proventos: "250.00",
+      ativos_sem_cotacao: 0,
       resultado_com_proventos_pct: "25.00",
-      proventos_recebidos: "50.00",
     });
-    expect(summary.classes[0]).toEqual({
-      classe: "Ações",
-      valor: "1200.00",
-      pct: "100.00",
-      meta: "60.00",
-      falta: "-480.00",
-    });
+    expect(summary.classes).toEqual([{ classe: "Ações", pct: "100.00", meta: "60.00" }]);
     expect(summary.posicoes[0]).toMatchObject({
       codigo: "ITSA4",
       classe: "Ações",
-      preco_medio: "10.00",
       cotacao: "12.00",
       preco_teto: "15",
       distancia_teto_pct: "20.00",
       distancia_pm_pct: "20.00",
-      custo_a_informar: false,
+      sem_cotacao: false,
     });
     expect(summary.acompanhamento).toEqual([
-      {
-        codigo: "WEGE3",
-        teto: "40",
-        cotacao: "38.00",
-        distancia_teto_pct: "5.00",
-        nota: "comprar em breve",
-      },
+      { codigo: "WEGE3", teto: "40", cotacao: "38.00", distancia_teto_pct: "5.00" },
     ]);
+    // Nada de quantidade, preço médio, valores em dinheiro ou notas.
+    const keys = [...text.matchAll(/"([a-z_]+)":/g)].map((match) => match[1]);
+    for (const key of [
+      "quantidade",
+      "preco_medio",
+      "aplicado",
+      "valor",
+      "valor_atual",
+      "valor_mercado",
+      "falta",
+      "falta_para_meta",
+      "resultado_cotacao",
+      "resultado_com_proventos",
+      "proventos_recebidos_todo_historico",
+      "nota",
+    ]) {
+      expect(keys).not.toContain(key);
+    }
+  });
+
+  it("completo: inclui valores, valor atual com custo dos sem cotação e notas", () => {
+    const summary = advisorSummary(portfolio, watch, "BRL", AT, { withValues: true });
+
+    expect(summary.com_valores).toBe(true);
+    expect(summary.resumo).toEqual({
+      ativos_sem_cotacao: 0,
+      resultado_com_proventos_pct: "25.00",
+      aplicado: "1000.00",
+      valor_atual: "1200.00",
+      resultado_cotacao: "200.00",
+      resultado_com_proventos: "250.00",
+      proventos_recebidos_todo_historico: "50.00",
+    });
+    expect(summary.classes[0]).toEqual({
+      classe: "Ações",
+      pct: "100.00",
+      meta: "60.00",
+      valor: "1200.00",
+      falta: "-480.00",
+    });
+    expect(summary.posicoes[0]).toMatchObject({
+      quantidade: "100",
+      preco_medio: "10.00",
+      aplicado: "1000.00",
+      valor_mercado: "1200.00",
+      proventos_recebidos_todo_historico: "50.00",
+      falta_para_meta: "0.00",
+    });
+    expect(summary.acompanhamento[0]).toMatchObject({ nota: "comprar em breve" });
+  });
+});
+
+describe("advisorFileName", () => {
+  it("usa a data local, não a UTC", () => {
+    expect(advisorFileName(new Date(2026, 10, 19, 23, 30))).toBe("resumo-carteira-2026-11-19.json");
   });
 });

@@ -5,7 +5,7 @@ import { LoadError } from "@/components/load-error";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
-import { formatIndicator } from "@/lib/market";
+import { changeSuffix, formatIndicator } from "@/lib/market";
 
 /**
  * Faixa do mercado no topo da visão geral: dólar, euro, Ibovespa, S&P 500, Dow Jones,
@@ -43,6 +43,8 @@ function LiveTape() {
   if (state.kind === "loading") {
     return (
       <div
+        role="status"
+        aria-busy="true"
         aria-label="Carregando o mercado"
         className="bg-surface h-[4.5rem] animate-pulse rounded-2xl"
       />
@@ -51,8 +53,14 @@ function LiveTape() {
   if (state.kind === "error") {
     return <LoadError message={state.message} onRetry={reload} className="bg-surface" />;
   }
+  const now = new Date();
   return (
-    <section aria-label="Mercado hoje" className="bg-surface overflow-x-auto rounded-2xl">
+    // tabIndex: a faixa rola na horizontal no celular e precisa rolar pelo teclado também.
+    <section
+      aria-label="Mercado hoje"
+      tabIndex={0}
+      className="bg-surface focus-visible:outline-brand overflow-x-auto rounded-2xl focus-visible:outline-2"
+    >
       <ul className="divide-line flex min-w-max divide-x">
         {state.data.items.map((item) => (
           <li key={item.key} className="flex min-w-[8.5rem] flex-1 flex-col gap-0.5 px-4 py-3">
@@ -64,7 +72,7 @@ function LiveTape() {
               {item.day_change_pct === null ? (
                 <span className="text-muted">sem variação</span>
               ) : (
-                <SignedPercent value={item.day_change_pct} suffix="hoje" />
+                <SignedPercent value={item.day_change_pct} suffix={changeSuffix(item.as_of, now)} />
               )}
             </span>
           </li>

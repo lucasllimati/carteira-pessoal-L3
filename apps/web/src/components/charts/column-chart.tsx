@@ -143,35 +143,46 @@ export function ColumnChart({
         className="text-muted grid pr-[4.5rem] text-xs"
         style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))` }}
       >
-        {columns.map((column, index) => (
-          <li key={column.key} className="text-center whitespace-nowrap">
-            {(columns.length - 1 - index) % step === 0 ? column.label : ""}
-          </li>
-        ))}
+        {columns.map((column, index) => {
+          const fromEnd = columns.length - 1 - index;
+          // Em tela estreita, metade dos rótulos: seis meses não cabem lado a lado em 360 px.
+          const narrow = fromEnd % (step * 2) === 0;
+          return (
+            <li
+              key={column.key}
+              className={`text-center whitespace-nowrap ${narrow ? "" : "max-sm:invisible"}`}
+            >
+              {fromEnd % step === 0 ? column.label : ""}
+            </li>
+          );
+        })}
       </ol>
-      <table className="sr-only">
-        <caption>{ariaLabel}</caption>
-        <thead>
-          <tr>
-            <th scope="col">Mês</th>
-            {series.map((s) => (
-              <th key={s.name} scope="col">
-                {s.name}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {columns.map((column) => (
-            <tr key={column.key}>
-              <th scope="row">{column.title}</th>
-              {column.texts.map((text, i) => (
-                <td key={series[i]?.name ?? i}>{text}</td>
+      {/* Tabela ignora width: 1px; o div sr-only a recorta (sem rolagem lateral em 360 px). */}
+      <div className="sr-only">
+        <table>
+          <caption>{ariaLabel}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Mês</th>
+              {series.map((s) => (
+                <th key={s.name} scope="col">
+                  {s.name}
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {columns.map((column) => (
+              <tr key={column.key}>
+                <th scope="row">{column.title}</th>
+                {column.texts.map((text, i) => (
+                  <td key={series[i]?.name ?? i}>{text}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </figure>
   );
 }

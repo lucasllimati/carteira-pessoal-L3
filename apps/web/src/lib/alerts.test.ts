@@ -54,33 +54,73 @@ const watch = (ticker: string, gap: string | null): WatchItem => ({
   ceiling_gap_pct: gap,
 });
 
+const kinds = (alerts: ReturnType<typeof portfolioAlerts>) => alerts.map((a) => a.kind);
+
 describe("portfolioAlerts", () => {
   it("pede metas por classe quando não há nenhuma", () => {
-    expect(portfolioAlerts([position("A")], [slice(null)], []).map((a) => a.kind)).toEqual([
-      "class_targets",
-    ]);
+    expect(
+      kinds(
+        portfolioAlerts({ positions: [position("A")], classes: [slice(null)], currency: "BRL" }),
+      ),
+    ).toEqual(["class_targets"]);
   });
 
   it("com metas por classe, pede as metas dos ativos", () => {
-    expect(portfolioAlerts([position("A")], [slice("100.00")], []).map((a) => a.kind)).toEqual([
-      "ticker_targets",
-    ]);
+    expect(
+      kinds(
+        portfolioAlerts({
+          positions: [position("A")],
+          classes: [slice("100.00")],
+          currency: "BRL",
+        }),
+      ),
+    ).toEqual(["ticker_targets"]);
   });
 
   it("conta custo a informar, acima do teto e lista abaixo do teto", () => {
-    const alerts = portfolioAlerts(
-      [
+    const alerts = portfolioAlerts({
+      positions: [
         position("A", { cost_pending: true, target_pct: "100.00" }),
         position("B", { ceiling_gap_pct: "-3.00" }),
       ],
-      [slice("100.00")],
-      [watch("W1", "5.00"), watch("W2", "-1.00"), watch("W3", null)],
-    );
+      classes: [slice("100.00")],
+      watch: [watch("W1", "5.00"), watch("W2", "-1.00"), watch("W3", null)],
+      currency: "BRL",
+    });
 
     expect(alerts.map((a) => [a.kind, a.count])).toEqual([
       ["cost_pending", 1],
       ["above_ceiling", 1],
       ["watch_below_ceiling", 1],
     ]);
+  });
+
+  it("só conta a moeda escolhida e ignora da lista quem já está na carteira", () => {
+    const alerts = portfolioAlerts({
+      positions: [
+        position("A", { target_pct: "100.00" }),
+        position("VOO", { currency: "USD", cost_pending: true, ceiling_gap_pct: "-1.00" }),
+      ],
+      classes: [slice("100.00")],
+      watch: [watch("A", "5.00"), { ...watch("SCHD", "5.00"), currency: "USD" }],
+      currency: "BRL",
+    });
+
+    expect(alerts).toEqual([]);
+  });
+
+  it("avisa as classes cujas metas dos ativos não somam 100%", () => {
+    const alerts = portfolioAlerts({
+      positions: [position("A", { target_pct: "60.00" }), position("B", { asset_class: "fiis" })],
+      classes: [slice("100.00")],
+      tickerTargets: [
+        { currency: "BRL", asset_class: "acoes", ticker: "A", target_pct: "60.00" },
+        { currency: "BRL", asset_class: "fiis", ticker: "B", target_pct: "100.00" },
+        { currency: "USD", asset_class: "stocks", ticker: "VOO", target_pct: "50.00" },
+      ],
+      currency: "BRL",
+    });
+
+    expect(alerts.map((a) => [a.kind, a.count])).toEqual([["ticker_targets_sum", 1]]);
   });
 });

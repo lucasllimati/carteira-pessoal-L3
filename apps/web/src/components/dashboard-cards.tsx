@@ -154,6 +154,12 @@ const ALERT: Record<
     href: "/carteira",
     action: "Metas dos ativos",
   },
+  ticker_targets_sum: {
+    text: (n) =>
+      `As metas dos ativos de ${n} classe(s) não somam 100%: até você ajustar, valem na proporção.`,
+    href: "/carteira",
+    action: "Ajustar",
+  },
   cost_pending: {
     text: (n) => `${n} ativo(s) com bonificação ou subscrição sem custo: o preço médio está menor.`,
     href: "/lancamentos#eventos",

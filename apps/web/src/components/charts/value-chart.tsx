@@ -177,27 +177,30 @@ export function ValueChart({
           </li>
         ))}
       </ol>
-      <table className="sr-only">
-        <caption>{ariaLabel}</caption>
-        <thead>
-          <tr>
-            <th scope="col">Data</th>
-            <th scope="col">Valor de mercado</th>
-            <th scope="col">Valor aplicado</th>
-            {extraName && <th scope="col">{extraName}</th>}
-          </tr>
-        </thead>
-        <tbody>
-          {points.map((point) => (
-            <tr key={point.key}>
-              <th scope="row">{point.title}</th>
-              <td>{point.marketText}</td>
-              <td>{point.investedText}</td>
-              {extraName && <td>{point.extraText ?? ""}</td>}
+      {/* Tabela ignora width: 1px; o div sr-only a recorta (sem rolagem lateral em 360 px). */}
+      <div className="sr-only">
+        <table>
+          <caption>{ariaLabel}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Data</th>
+              <th scope="col">Valor de mercado</th>
+              <th scope="col">Valor aplicado</th>
+              {extraName && <th scope="col">{extraName}</th>}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {points.map((point) => (
+              <tr key={point.key}>
+                <th scope="row">{point.title}</th>
+                <td>{point.marketText}</td>
+                <td>{point.investedText}</td>
+                {extraName && <td>{point.extraText ?? ""}</td>}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </figure>
   );
 }
