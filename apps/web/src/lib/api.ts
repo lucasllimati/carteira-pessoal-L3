@@ -220,7 +220,11 @@ function postJson<T>(path: string, body: unknown): Promise<T> {
 async function apiDetail(response: Response): Promise<string | null> {
   try {
     const data = (await response.json()) as { detail?: unknown };
-    return typeof data.detail === "string" ? data.detail : null;
+    if (typeof data.detail === "string") return data.detail;
+    // Validação do formato (lista do FastAPI, em inglês): mensagem única em português.
+    if (Array.isArray(data.detail))
+      return "Algum campo veio fora do formato aceito. Confira e tente de novo.";
+    return null;
   } catch {
     return null; // resposta sem JSON (ex.: proxy sem a API no ar)
   }
@@ -531,6 +535,23 @@ export const saveWatchItem = (
 
 export const removeWatchItem = (ticker: string) =>
   request<void>(`/watchlist/${encodeURIComponent(ticker)}`, { method: "DELETE" });
+
+// --- Mercado: indicadores do dia (lista fixa do servidor) -------------------------
+
+export type MarketIndicator = {
+  key: string;
+  label: string;
+  kind: "currency" | "index" | "commodity" | "crypto";
+  /** "R$", "US$" ou "pts". */
+  unit: string;
+  value: string | null;
+  day_change_pct: string | null;
+  as_of: string | null;
+};
+
+/** Dólar, Ibovespa, S&P 500... Nenhum dado seu sai: a lista é do servidor (com opt-in). */
+export const getMarketIndicators = () =>
+  request<{ items: MarketIndicator[] }>("/market/indicators");
 
 // --- Atividade da conta ----------------------------------------------------------
 

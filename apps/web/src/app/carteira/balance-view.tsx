@@ -21,11 +21,13 @@ export function BalanceCards({
   hidden,
   labelledBy,
   onAdjust,
+  showClass = false,
 }: {
   positions: Position[];
   hidden: boolean;
   labelledBy: string;
   onAdjust: (position: Position) => void;
+  showClass?: boolean;
 }) {
   return (
     <ul aria-labelledby={labelledBy} className="flex flex-col gap-2 md:hidden">
@@ -35,6 +37,9 @@ export function BalanceCards({
             <span className="flex items-center gap-2 font-semibold">
               {p.ticker}
               {p.cost_pending && <CostPending />}
+              {showClass && (
+                <span className="text-muted text-xs font-normal">{CLASS_LABEL[p.asset_class]}</span>
+              )}
             </span>
             <span className="font-semibold tabular-nums">
               {formatMoney(p.market_value ?? p.total_cost, p.currency, hidden)}
@@ -89,11 +94,13 @@ export function BalanceTable({
   hidden,
   labelledBy,
   onAdjust,
+  showClass = false,
 }: {
   positions: Position[];
   hidden: boolean;
   labelledBy: string;
   onAdjust: (position: Position) => void;
+  showClass?: boolean;
 }) {
   return (
     <div className="bg-surface hidden overflow-x-auto rounded-2xl md:block">
@@ -134,6 +141,11 @@ export function BalanceTable({
                   {p.ticker}
                   {p.cost_pending && <CostPending />}
                 </span>
+                {showClass && (
+                  <span className="text-muted block text-xs font-normal">
+                    {CLASS_LABEL[p.asset_class]}
+                  </span>
+                )}
               </th>
               <td className={td}>
                 {formatMoney(p.market_value ?? p.total_cost, p.currency, hidden)}

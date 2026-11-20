@@ -62,6 +62,14 @@ describe("cliente da API", () => {
     );
   });
 
+  it("validação de formato da API vira mensagem em português, não 'erro 422'", async () => {
+    mockFetch(422, { detail: [{ type: "too_long", msg: "List should have at most 8 items" }] });
+
+    await expect(importFile(new File(["x"], "c.csv"))).rejects.toThrow(
+      "Algum campo veio fora do formato aceito. Confira e tente de novo.",
+    );
+  });
+
   it("rede indisponível vira ServiceUnavailableError", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
 

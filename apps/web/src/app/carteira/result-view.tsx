@@ -2,6 +2,7 @@
 
 import { SignedMoney, SignedPercent } from "@/components/finance";
 import type { Position } from "@/lib/api";
+import { CLASS_LABEL } from "@/lib/classes";
 import { formatMoney, formatPercent, formatQuantity, isNegative } from "@/lib/format";
 
 import { CostPending, td, th } from "./shared";
@@ -15,11 +16,13 @@ export function ResultCards({
   showMarket,
   hidden,
   labelledBy,
+  showClass = false,
 }: {
   positions: Position[];
   showMarket: boolean;
   hidden: boolean;
   labelledBy: string;
+  showClass?: boolean;
 }) {
   return (
     <ul aria-labelledby={labelledBy} className="flex flex-col gap-2 md:hidden">
@@ -36,6 +39,7 @@ export function ResultCards({
               </span>
             </div>
             <p className="text-muted mt-1 text-sm tabular-nums">
+              {showClass && `${CLASS_LABEL[p.asset_class]}, `}
               {formatQuantity(p.quantity, hidden)} a{" "}
               {formatMoney(p.average_cost, p.currency, hidden)} · aplicado{" "}
               {formatMoney(p.total_cost, p.currency, hidden)}
@@ -93,11 +97,13 @@ export function ResultTable({
   showMarket,
   hidden,
   labelledBy,
+  showClass = false,
 }: {
   positions: Position[];
   showMarket: boolean;
   hidden: boolean;
   labelledBy: string;
+  showClass?: boolean;
 }) {
   return (
     <div className="bg-surface hidden overflow-x-auto rounded-2xl md:block">
@@ -142,6 +148,7 @@ export function ResultTable({
                   {p.cost_pending && <CostPending />}
                 </span>
                 <span className="text-muted block text-xs font-normal whitespace-nowrap tabular-nums">
+                  {showClass && `${CLASS_LABEL[p.asset_class]}, `}
                   {formatQuantity(p.quantity, hidden)} a{" "}
                   {formatMoney(p.average_cost, p.currency, hidden)}
                 </span>

@@ -10,11 +10,12 @@ import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import type { AssetClass, Position } from "@/lib/api";
 import { CLASS_LABEL, CLASSES_BY_CURRENCY } from "@/lib/classes";
+import { advisorSummary, downloadAdvisorSummary } from "@/lib/advisor";
 import { sumMoney } from "@/lib/decimal";
 import type { CurrencyCode } from "@/lib/format";
 import { formatMoney } from "@/lib/format";
 
-import { EvolutionCard } from "./evolution-card";
+import { EvolutionCard } from "@/components/value-evolution-card";
 import { OpportunitiesCard } from "./opportunities-card";
 import { RankingsCard } from "./rankings-card";
 import { RecommendationsCard } from "./recommendations-card";
@@ -97,6 +98,23 @@ export function AnalysisView() {
               ))}
             </select>
           </label>
+          <button
+            type="button"
+            onClick={() =>
+              downloadAdvisorSummary(
+                advisorSummary(
+                  data,
+                  watch.state.kind === "ready" ? watch.state.data.items : [],
+                  currency,
+                  new Date().toISOString(),
+                ),
+              )
+            }
+            title="Arquivo local para o comando /assessor do Claude Code. Tem seus valores: guarde com cuidado."
+            className="border-line hover:bg-mist focus-visible:outline-brand rounded-full border px-3.5 py-1.5 text-sm font-semibold focus-visible:outline-2"
+          >
+            Baixar resumo para o assessor
+          </button>
         </div>
       </div>
 
