@@ -66,8 +66,9 @@ export function AdvisorDownload({
               <span>
                 <span className="font-semibold">Sem valores (recomendado)</span>
                 <span className="text-muted block">
-                  Percentuais, metas, preço teto e cotações. O assessor pergunta quanto você vai
-                  aportar.
+                  Percentuais, metas, preço teto e cotações; a distância ao preço médio e o
+                  resultado de cada ativo vão em faixas (ex.: 20% a 30%). O assessor pergunta quanto
+                  você vai aportar.
                 </span>
               </span>
             </label>

@@ -6,12 +6,27 @@
  * para o modelo (Anthropic) e fica no histórico local do Claude Code. Por isso o padrão é
  * o resumo **sem valores** (percentuais, metas, preço teto e cotações públicas); o
  * completo (quantidades, preço médio, valores e notas) é escolha explícita da pessoa.
+ * Sem valores, a distância ao preço médio e o resultado de cada ativo vão em faixas:
+ * com a cotação, o número exato daria o preço médio.
  */
+import { compareDecimal } from "./analysis";
 import type { Portfolio, WatchItem } from "./api";
 import { CLASS_LABEL } from "./classes";
 import type { CurrencyCode } from "./format";
 
 export type AdvisorSummary = ReturnType<typeof advisorSummary>;
+
+const BAND_EDGES = ["-50", "-30", "-20", "-10", "0", "10", "20", "30", "50"];
+
+/** "23.40" → "20% a 30%"; abaixo de −50% e a partir de 50%, faixas abertas. */
+export function percentBand(value: string | null): string | null {
+  if (value === null) return null;
+  const above = BAND_EDGES.filter((edge) => compareDecimal(value, edge) >= 0);
+  const low = above.at(-1);
+  if (low === undefined) return "abaixo de -50%";
+  const high = BAND_EDGES[BAND_EDGES.indexOf(low) + 1];
+  return high === undefined ? `${low}% ou mais` : `${low}% a ${high}%`;
+}
 
 export function advisorSummary(
   portfolio: Portfolio,
@@ -58,12 +73,20 @@ export function advisorSummary(
         cotacao: p.market_price,
         sem_cotacao: p.market_value === null,
         variacao_dia_pct: p.day_change_pct,
-        resultado_pct: p.unrealized_pct,
-        resultado_com_proventos_pct: p.total_return_pct,
         preco_teto: p.ceiling_price,
         distancia_teto_pct: p.ceiling_gap_pct,
-        distancia_pm_pct: p.price_vs_average_pct,
         custo_a_informar: p.cost_pending,
+        ...(withValues
+          ? {
+              distancia_pm_pct: p.price_vs_average_pct,
+              resultado_pct: p.unrealized_pct,
+              resultado_com_proventos_pct: p.total_return_pct,
+            }
+          : {
+              distancia_pm_faixa: percentBand(p.price_vs_average_pct),
+              resultado_faixa: percentBand(p.unrealized_pct),
+              resultado_com_proventos_faixa: percentBand(p.total_return_pct),
+            }),
         ...(withValues && {
           quantidade: p.quantity,
           preco_medio: p.average_cost,

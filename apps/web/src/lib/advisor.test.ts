@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { advisorFileName, advisorSummary } from "./advisor";
+import { advisorFileName, advisorSummary, percentBand } from "./advisor";
 import type { Portfolio, WatchItem } from "./api";
 
 const portfolio = {
@@ -109,7 +109,10 @@ describe("advisorSummary", () => {
       cotacao: "12.00",
       preco_teto: "15",
       distancia_teto_pct: "20.00",
-      distancia_pm_pct: "20.00",
+      // Faixas, não o número: com a cotação, a distância exata daria o preço médio.
+      distancia_pm_faixa: "20% a 30%",
+      resultado_faixa: "20% a 30%",
+      resultado_com_proventos_faixa: "20% a 30%",
       sem_cotacao: false,
     });
     expect(summary.acompanhamento).toEqual([
@@ -132,6 +135,10 @@ describe("advisorSummary", () => {
       "nota",
     ]) {
       expect(keys).not.toContain(key);
+    }
+    // Nem o percentual exato de cada ativo (o agregado da carteira continua exato).
+    for (const key of ["distancia_pm_pct", "resultado_pct", "resultado_com_proventos_pct"]) {
+      expect(summary.posicoes[0]).not.toHaveProperty(key);
     }
   });
 
@@ -162,8 +169,26 @@ describe("advisorSummary", () => {
       valor_mercado: "1200.00",
       proventos_recebidos_todo_historico: "50.00",
       falta_para_meta: "0.00",
+      distancia_pm_pct: "20.00",
+      resultado_pct: "20.00",
+      resultado_com_proventos_pct: "25.00",
     });
     expect(summary.acompanhamento[0]).toMatchObject({ nota: "comprar em breve" });
+  });
+});
+
+describe("percentBand", () => {
+  it.each([
+    ["-75.50", "abaixo de -50%"],
+    ["-50.00", "-50% a -30%"],
+    ["-0.01", "-10% a 0%"],
+    ["0.00", "0% a 10%"],
+    ["9.99", "0% a 10%"],
+    ["49.99", "30% a 50%"],
+    ["50.00", "50% ou mais"],
+    [null, null],
+  ])("%s → %s", (value, band) => {
+    expect(percentBand(value)).toBe(band);
   });
 });
 

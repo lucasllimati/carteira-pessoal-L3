@@ -26,7 +26,9 @@ O caminho do **resumo da carteira** (`resumo-carteira-AAAA-MM-DD.json`), baixado
   - Com valores: `aplicado`, `valor_atual`, `resultado_cotacao`, `resultado_com_proventos`, `proventos_recebidos_todo_historico`.
 - `classes`: `classe`, `pct`, `meta`; com valores, também `valor` e `falta`.
 - `posicoes`:
-  - código, classe, `pct_carteira`, `pct_classe`, `meta_na_classe`, `cotacao`, `sem_cotacao`, `variacao_dia_pct`, `resultado_pct`, `resultado_com_proventos_pct`, `preco_teto`, `distancia_teto_pct`, `distancia_pm_pct`, `custo_a_informar`;
+  - código, classe, `pct_carteira`, `pct_classe`, `meta_na_classe`, `cotacao`, `sem_cotacao`, `variacao_dia_pct`, `preco_teto`, `distancia_teto_pct`, `custo_a_informar`;
+  - sem valores, em faixas: `distancia_pm_faixa`, `resultado_faixa` e `resultado_com_proventos_faixa` (ex.: "20% a 30%"; negativo = abaixo do preço médio). Não tente deduzir o preço médio;
+  - com valores, os números exatos: `distancia_pm_pct`, `resultado_pct` e `resultado_com_proventos_pct`;
   - com valores, também `quantidade`, `preco_medio`, `aplicado`, `valor_mercado`, `proventos_recebidos_todo_historico`, `falta_para_meta`.
 - `acompanhamento` (ativos fora da carteira): código, `teto`, `cotacao`, `distancia_teto_pct`; com valores, também `nota`.
 
