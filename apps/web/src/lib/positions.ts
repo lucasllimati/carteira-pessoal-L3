@@ -1,0 +1,75 @@
+/**
+ * Filtro e ordem da tabela única de Posições. A ordem compara as strings decimais da
+ * API de forma exata (`compareDecimal`), nunca com `number`.
+ */
+import { compareDecimal } from "./analysis";
+import type { AssetClass, Position } from "./api";
+import { CLASSES_BY_CURRENCY } from "./classes";
+import type { CurrencyCode } from "./format";
+
+export type PositionFilter = {
+  currency: CurrencyCode;
+  assetClass: AssetClass | null;
+  search: string;
+};
+
+export function filterPositions(positions: Position[], filter: PositionFilter): Position[] {
+  const search = filter.search.trim().toUpperCase();
+  return positions.filter(
+    (p) =>
+      p.currency === filter.currency &&
+      (filter.assetClass === null || p.asset_class === filter.assetClass) &&
+      (search === "" || p.ticker.includes(search)),
+  );
+}
+
+/** Classes da moeda que têm ativos, na ordem de exibição, com quantos ativos cada. */
+export function classCounts(
+  positions: Position[],
+  currency: CurrencyCode,
+): { assetClass: AssetClass; count: number }[] {
+  return CLASSES_BY_CURRENCY[currency].flatMap((assetClass) => {
+    const count = positions.filter(
+      (p) => p.currency === currency && p.asset_class === assetClass,
+    ).length;
+    return count > 0 ? [{ assetClass, count }] : [];
+  });
+}
+
+export type SortKey =
+  "value" | "ticker" | "result" | "total_return" | "day" | "vs_average" | "target_gap";
+
+export const SORT_LABEL: Record<SortKey, string> = {
+  value: "Maior valor atual",
+  ticker: "Código (A–Z)",
+  result: "Maior resultado (%)",
+  total_return: "Maior resultado com proventos (%)",
+  day: "Maior queda hoje",
+  vs_average: "Mais abaixo do preço médio",
+  target_gap: "Mais longe da meta (falta)",
+};
+
+/** Valor de cada critério e se o maior vem primeiro; `null` vai para o fim. */
+const KEY: Record<SortKey, { pick: (p: Position) => string | null; descending: boolean }> = {
+  value: { pick: (p) => p.market_value ?? p.total_cost, descending: true },
+  ticker: { pick: () => null, descending: false },
+  result: { pick: (p) => p.unrealized_pct, descending: true },
+  total_return: { pick: (p) => p.total_return_pct, descending: true },
+  day: { pick: (p) => p.day_change_pct, descending: false },
+  vs_average: { pick: (p) => p.price_vs_average_pct, descending: false },
+  target_gap: { pick: (p) => p.target_gap, descending: true },
+};
+
+export function sortPositions(positions: Position[], key: SortKey): Position[] {
+  const { pick, descending } = KEY[key];
+  return [...positions].sort((a, b) => {
+    if (key === "ticker") return a.ticker.localeCompare(b.ticker);
+    const x = pick(a);
+    const y = pick(b);
+    if (x === null || y === null) {
+      return x === y ? a.ticker.localeCompare(b.ticker) : x === null ? 1 : -1;
+    }
+    const order = compareDecimal(x, y);
+    return (descending ? -order : order) || a.ticker.localeCompare(b.ticker);
+  });
+}

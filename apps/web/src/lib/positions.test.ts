@@ -1,0 +1,91 @@
+import { describe, expect, it } from "vitest";
+
+import type { Position } from "./api";
+import { classCounts, filterPositions, sortPositions } from "./positions";
+
+function position(ticker: string, extra: Partial<Position> = {}): Position {
+  return {
+    ticker,
+    quantity: "1",
+    average_cost: "10",
+    total_cost: "10.00",
+    currency: "BRL",
+    market_price: null,
+    market_value: null,
+    unrealized_profit: null,
+    unrealized_pct: null,
+    day_change_pct: null,
+    price_vs_average_pct: null,
+    quote_as_of: null,
+    weight_pct: "10.00",
+    asset_class: "acoes",
+    cost_pending: false,
+    income_received: "0.00",
+    total_return: null,
+    total_return_pct: null,
+    day_change: null,
+    ceiling_price: null,
+    ceiling_gap_pct: null,
+    bazin_ceiling: null,
+    class_weight_pct: "50.00",
+    target_pct: null,
+    target_gap: null,
+    ...extra,
+  };
+}
+
+const ALL = [
+  position("ITSA4", { total_cost: "100.00", market_value: "150.00", unrealized_pct: "50.00" }),
+  position("MXRF11", { asset_class: "fiis", total_cost: "300.00", unrealized_pct: "-5.00" }),
+  position("BBAS3", { total_cost: "200.00", market_value: "90.00", unrealized_pct: "-55.00" }),
+  position("VOO", { currency: "USD", asset_class: "etfs_exterior", total_cost: "500.00" }),
+];
+
+describe("filterPositions", () => {
+  it("filtra por moeda, classe e código (sem diferenciar maiúsculas)", () => {
+    expect(
+      filterPositions(ALL, { currency: "BRL", assetClass: null, search: "" }).map((p) => p.ticker),
+    ).toEqual(["ITSA4", "MXRF11", "BBAS3"]);
+    expect(
+      filterPositions(ALL, { currency: "BRL", assetClass: "fiis", search: "" }).map(
+        (p) => p.ticker,
+      ),
+    ).toEqual(["MXRF11"]);
+    expect(
+      filterPositions(ALL, { currency: "BRL", assetClass: null, search: "bb" }).map(
+        (p) => p.ticker,
+      ),
+    ).toEqual(["BBAS3"]);
+  });
+});
+
+describe("classCounts", () => {
+  it("conta os ativos de cada classe da moeda, na ordem das classes", () => {
+    expect(classCounts(ALL, "BRL")).toEqual([
+      { assetClass: "acoes", count: 2 },
+      { assetClass: "fiis", count: 1 },
+    ]);
+  });
+});
+
+describe("sortPositions", () => {
+  const brl = ALL.slice(0, 3);
+
+  it("por valor atual usa o mercado ou, sem cotação, o custo", () => {
+    expect(sortPositions(brl, "value").map((p) => p.ticker)).toEqual(["MXRF11", "ITSA4", "BBAS3"]);
+  });
+
+  it("por resultado deixa quem não tem número por último", () => {
+    const rows = [...brl, position("NONE")];
+    expect(sortPositions(rows, "result").map((p) => p.ticker)).toEqual([
+      "ITSA4",
+      "MXRF11",
+      "BBAS3",
+      "NONE",
+    ]);
+  });
+
+  it("por código em ordem alfabética", () => {
+    expect(sortPositions(brl, "ticker").map((p) => p.ticker)).toEqual(["BBAS3", "ITSA4", "MXRF11"]);
+  });
+});

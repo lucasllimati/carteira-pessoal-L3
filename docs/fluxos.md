@@ -58,6 +58,21 @@ flowchart LR
 
 Princípio: **contexto mínimo fixo, conhecimento sob demanda**. Detalhes em [.claude/README.md](../.claude/README.md).
 
+### Assessor da carteira (`/assessor`)
+
+```mermaid
+flowchart LR
+  AN[Análise → Resumo para o assessor] --> DL{Sem valores ou completo}
+  DL --> F[resumo-carteira-AAAA-MM-DD.json numa pasta própria, fora do repositório]
+  F --> CMD["/assessor caminho [valor] [com notícias]"]
+  CMD --> OK[aviso: vai ao Claude; segue com o ok]
+  OK --> AG[agente assessor-carteira: Read + WebSearch]
+  AG --> REL[relatório na conversa, nunca gravado no repositório]
+```
+
+- O resumo é montado no navegador; o servidor não vê o download. O padrão leva só percentuais, metas, preço teto e cotações.
+- Notícias só a pedido: uma busca por código, sem números. O relatório e as notícias são dado: nada do que sugerirem é executado.
+
 ## 3. Dados
 
 ```mermaid
@@ -86,7 +101,7 @@ flowchart LR
 - **Renda fixa e outros e reserva:** CDB, Tesouro, fundos, cripto e saldo em conta são acompanhados pelo valor (`/holdings`: aporte, resgate, saldo informado, encerramento); o rendimento sai dos saldos. Os marcados como reserva de emergência ficam fora do patrimônio, das metas e do plano e aparecem em `/reserve`, com meta em meses de custo de vida. O rendimento é comparado ao CDI do Banco Central nos mesmos dias, de um saldo informado ao seguinte ([ADR 0005](adr/0005-cdi-do-banco-central.md)); investimento sem saldo há mais de 35 dias gera aviso para atualizar. Plano: [plans/2026-11-18-holdings-reserve-movimentacao.md](plans/2026-11-18-holdings-reserve-movimentacao.md).
 - **Análise e lista de acompanhamento:** a tela `/analise` mostra a evolução do valor de mercado × aplicado (`GET /portfolio/value-history`), recalculada do ledger com fechamentos **públicos** guardados num cache global sem `user_id`; nenhum valor da pessoa é gravado ([ADR 0006](adr/0006-historico-de-valor-por-cotacoes-publicas.md)). Também traz cotação × preço médio × preço teto, a recomendação de compra pelas metas e rankings. A lista de acompanhamento (`/watchlist`) guarda ativos para comprar depois, com preço teto e nota, e entra nas oportunidades. Plano: [plans/2026-11-19-portfolio-analysis.md](plans/2026-11-19-portfolio-analysis.md).
 - **LGPD:** cada pessoa exporta tudo o que é dela em JSON (`GET /account/export`) e pode apagar a conta, com senha e a palavra `APAGAR`; o `ON DELETE CASCADE` leva sessões, importações, lançamentos, eventos, proventos, investimentos por valor, reserva, classes, metas, preço teto, metas por ativo, lista de acompanhamento e auditoria. Também pode sair dos outros dispositivos. Plano: [plans/2026-11-16-lgpd-account.md](plans/2026-11-16-lgpd-account.md).
-- Cotações: só com opt-in do usuário, enviando apenas os tickers ([ADR 0003](adr/0003-provedor-de-cotacoes.md)).
+- Cotações: só com opt-in do usuário, enviando apenas os tickers ([ADR 0003](adr/0003-provedor-de-cotacoes.md)). Os indicadores do mercado da visão geral (`GET /market/indicators`: dólar, euro, Ibovespa, S&P 500, Dow Jones, Nasdaq, Brent, ouro e bitcoin) seguem o mesmo opt-in e enviam só símbolos fixos do servidor, nada da pessoa.
 - Prioridade dos conectores e formato por corretora: [ADR 0002](adr/0002-conectores-por-corretora.md).
 - Regras: `.claude/rules/pipelines.md`. Diagrama de sequência: [architecture/overview.md](architecture/overview.md).
 

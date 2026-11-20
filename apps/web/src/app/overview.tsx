@@ -1,19 +1,26 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 
 import { AllocationList } from "@/components/allocation-list";
-import { AreaChart } from "@/components/charts/area-chart";
+import {
+  AlertsCard,
+  TopOpportunitiesCard,
+  TopRecommendationsCard,
+} from "@/components/dashboard-cards";
 import { ColumnChart } from "@/components/charts/column-chart";
 import { CurrencySwitch } from "@/components/currency-switch";
 import { EmptyPortfolio, SignedMoney, SignedPercent } from "@/components/finance";
 import { ReserveIcon } from "@/components/icons";
 import { LoadError } from "@/components/load-error";
+import { MarketTape } from "@/components/market-tape";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { PortfolioUnavailable } from "@/components/service-status";
 import { StaleBalances } from "@/components/stale-balances";
 import { useResource } from "@/components/use-resource";
+import { EvolutionCard } from "@/components/value-evolution-card";
+import { portfolioAlerts } from "@/lib/alerts";
 import * as api from "@/lib/api";
 import type { ClassSlice, CurrencySummary, Position, ReserveOverview } from "@/lib/api";
 import { CLASS_LABEL } from "@/lib/classes";
@@ -29,8 +36,10 @@ import {
 } from "@/lib/format";
 
 export function Overview() {
-  const { data, hidden, status, offline } = usePortfolio();
+  const { data, hidden, status, offline, quotes } = usePortfolio();
   const [chosen, setChosen] = useState<CurrencyCode | null>(null);
+  const loadWatch = useCallback(() => api.getWatchlist(quotes), [quotes]);
+  const watch = useResource(loadWatch);
 
   if (!data) {
     if (offline) return <PortfolioUnavailable />;
@@ -55,28 +64,55 @@ export function Overview() {
   }
   const positions = data.positions.filter((p) => p.currency === currency);
   const classes = data.classes.filter((c) => c.currency === currency);
+  const watchItems = watch.state.kind === "ready" ? watch.state.data.items : [];
 
   return (
     <div className="flex flex-col gap-6">
-      <Hero
-        summary={summary}
-        currencies={currencies}
-        onCurrency={setChosen}
-        hidden={hidden}
-        hasMarket={data.quotes_requested && summary.market_value !== null}
-      />
-      <StaleBalances holdings={data.holdings} />
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-        <WhereCard positions={positions} classes={classes} currency={currency} hidden={hidden} />
-        <div className="flex flex-col gap-6">
+      <MarketTape />
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+        <div className="xl:col-span-8">
+          <Hero
+            summary={summary}
+            currencies={currencies}
+            onCurrency={setChosen}
+            hidden={hidden}
+            hasMarket={data.quotes_requested && summary.market_value !== null}
+          />
+        </div>
+        <div className="flex flex-col gap-6 xl:col-span-4">
           <TodayCard positions={positions} currency={currency} />
           <ReserveCard currency={currency} hidden={hidden} />
         </div>
       </div>
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-        <IncomeCard currency={currency} hidden={hidden} />
-        <EvolutionCard currency={currency} hidden={hidden} />
+      <StaleBalances holdings={data.holdings} />
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+        <div className="xl:col-span-8">
+          <EvolutionCard currency={currency} assetClass={null} hidden={hidden} quotes={quotes} />
+        </div>
+        <div className="xl:col-span-4">
+          <WhereCard positions={positions} classes={classes} currency={currency} hidden={hidden} />
+        </div>
       </div>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-3">
+        <TopOpportunitiesCard
+          positions={positions}
+          watch={watchItems}
+          currency={currency}
+          hidden={hidden}
+          quotes={quotes}
+        />
+        <TopRecommendationsCard positions={positions} hidden={hidden} />
+        <AlertsCard
+          alerts={portfolioAlerts({
+            positions: data.positions,
+            classes: data.classes,
+            watch: watchItems,
+            tickerTargets: data.ticker_targets,
+            currency,
+          })}
+        />
+      </div>
+      <IncomeCard currency={currency} hidden={hidden} />
     </div>
   );
 }
@@ -393,54 +429,6 @@ function IncomeCard({ currency, hidden }: { currency: CurrencyCode; hidden: bool
   );
 }
 
-function EvolutionCard({ currency, hidden }: { currency: CurrencyCode; hidden: boolean }) {
-  const { state, reload } = useResource(api.getHistory);
-  const all = state.kind === "ready" ? state.data.filter((m) => m.currency === currency) : [];
-  // Começa no primeiro mês com dinheiro aplicado nesta moeda.
-  const start = all.findIndex((m) => toChartNumber(m.invested) > 0 || toChartNumber(m.bought) > 0);
-  const months = start === -1 ? [] : all.slice(start);
-
-  return (
-    <section
-      aria-labelledby="evolucao"
-      className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6"
-    >
-      <div className="flex items-baseline justify-between gap-3">
-        <div>
-          <h2 id="evolucao" className="font-display text-lg font-semibold">
-            Quanto você aplicou
-          </h2>
-          <p className="text-muted text-sm">Custo das posições abertas no fim de cada mês.</p>
-        </div>
-        <Link
-          href="/lancamentos"
-          className="text-brand text-sm font-medium underline-offset-4 hover:underline"
-        >
-          Aportes
-        </Link>
-      </div>
-      {state.kind === "loading" && <div className="bg-mist h-48 animate-pulse rounded-xl" />}
-      {state.kind === "error" && (
-        <LoadError message={state.message} onRetry={reload} className="bg-mist" />
-      )}
-      {state.kind === "ready" && months.length > 0 && (
-        <AreaChart
-          ariaLabel={`Valor aplicado mês a mês, em ${currency === "BRL" ? "reais" : "dólares"}`}
-          seriesName="Aplicado"
-          formatTick={(value) => formatCompactMoney(value, currency, hidden)}
-          points={months.map((m) => ({
-            key: m.month,
-            label: formatMonth(m.month),
-            title: formatMonthLong(m.month),
-            value: toChartNumber(m.invested),
-            text: formatMoney(m.invested, currency, hidden),
-          }))}
-        />
-      )}
-    </section>
-  );
-}
-
 function OverviewSkeleton({ label }: { label: string }) {
   return (
     <div className="flex flex-col gap-6" aria-busy="true">
@@ -505,15 +493,21 @@ function ReserveCard({ currency, hidden }: { currency: CurrencyCode; hidden: boo
               aria-label="Quanto da meta da reserva já foi guardado"
               aria-valuemin={0}
               aria-valuemax={100}
-              aria-valuenow={progressPercent(overview.current_value, overview.goal.target)}
+              aria-valuenow={
+                hidden ? undefined : progressPercent(overview.current_value, overview.goal.target)
+              }
+              aria-valuetext={hidden ? "oculto" : undefined}
               className="bg-mist h-2 overflow-hidden rounded-full"
             >
-              <span
-                className="bg-accent block h-full rounded-full"
-                style={{
-                  width: `${progressPercent(overview.current_value, overview.goal.target)}%`,
-                }}
-              />
+              {/* Com os valores ocultos, a proporção da meta também fica oculta. */}
+              {!hidden && (
+                <span
+                  className="bg-accent block h-full rounded-full"
+                  style={{
+                    width: `${progressPercent(overview.current_value, overview.goal.target)}%`,
+                  }}
+                />
+              )}
             </div>
           )}
         </>

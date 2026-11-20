@@ -5,24 +5,28 @@ import { useState } from "react";
 
 import { CeilingForm } from "@/components/ceiling-form";
 import { ClassAllocation } from "@/components/class-allocation";
+import { CurrencySwitch } from "@/components/currency-switch";
 import { EmptyPortfolio, SignedMoney } from "@/components/finance";
 import { Modal } from "@/components/modal";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { PortfolioUnavailable } from "@/components/service-status";
 import { TickerTargetsForm } from "@/components/ticker-targets-form";
-import type { AssetClass, ClassSlice, Position, Sale, TickerTarget } from "@/lib/api";
-import { CLASS_LABEL, CLASSES_BY_CURRENCY } from "@/lib/classes";
-import { tickerTargetsSum } from "@/lib/rebalance";
+import type { AssetClass, Position, Sale } from "@/lib/api";
+import { CLASS_LABEL } from "@/lib/classes";
 import type { CurrencyCode } from "@/lib/format";
-import { formatDate, formatMoney, formatPercent, formatQuantity } from "@/lib/format";
+import { formatDate, formatMoney, formatQuantity } from "@/lib/format";
+import type { SortKey } from "@/lib/positions";
+import { SORT_LABEL, classCounts, filterPositions, sortPositions } from "@/lib/positions";
+import { tickerTargetsSum } from "@/lib/rebalance";
 
 import { BalanceCards, BalanceTable } from "./balance-view";
 import { ResultCards, ResultTable } from "./result-view";
 import { CostPending, td, th } from "./shared";
 
-const SECTION_TITLE: Record<CurrencyCode, string> = { BRL: "No Brasil", USD: "No exterior" };
 const SECONDARY =
   "border-line hover:bg-mist focus-visible:outline-brand rounded-full border px-3.5 py-1.5 text-sm font-semibold focus-visible:outline-2";
+const FIELD =
+  "border-line bg-bg focus-visible:outline-brand rounded-full border px-3.5 py-1.5 text-sm focus-visible:outline-2";
 
 type View = "result" | "balance";
 
@@ -30,20 +34,37 @@ type View = "result" | "balance";
 function formatHundredths(value: number): string {
   return (value / 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
 }
-type TargetsDialog = { currency: CurrencyCode; assetClass: AssetClass };
 
 export function PositionsView() {
-  const { data, hidden, offline } = usePortfolio();
+  const { data, hidden, offline, status } = usePortfolio();
   const [view, setView] = useState<View>("result");
+  const [chosenCurrency, setChosenCurrency] = useState<CurrencyCode>("BRL");
+  const [assetClass, setAssetClass] = useState<AssetClass | null>(null);
+  const [search, setSearch] = useState("");
+  const [sort, setSort] = useState<SortKey>("value");
   const [adjusting, setAdjusting] = useState<Position | null>(null);
-  const [targetsFor, setTargetsFor] = useState<TargetsDialog | null>(null);
+  const [targetsFor, setTargetsFor] = useState<AssetClass | null>(null);
   if (!data && offline) return <PortfolioUnavailable />;
+  if (!data && status.kind === "loading") return <PositionsSkeleton />;
   if (!data || (data.positions.length === 0 && data.realized.length === 0)) {
     return <EmptyPortfolio />;
   }
 
+  const currencies = [...new Set(data.positions.map((p) => p.currency))];
+  const currency = currencies.includes(chosenCurrency) ? chosenCurrency : (currencies[0] ?? "BRL");
+  const counts = classCounts(data.positions, currency);
+  const selected =
+    assetClass && counts.some((c) => c.assetClass === assetClass) ? assetClass : null;
+  const inCurrency = data.positions.filter((p) => p.currency === currency);
+  const rows = sortPositions(
+    filterPositions(data.positions, { currency, assetClass: selected, search }),
+    sort,
+  );
+  const summary = data.summary.find((s) => s.currency === currency);
+  const targetsSum = selected ? tickerTargetsSum(data.ticker_targets, currency, selected) : null;
+
   return (
-    <div className="flex flex-col gap-10">
+    <div className="flex flex-col gap-8">
       <h1 className="sr-only">Posições</h1>
       <ClassAllocation slices={data.classes} hidden={hidden} />
       {data.positions.some((p) => p.cost_pending) && (
@@ -55,40 +76,147 @@ export function PositionsView() {
           </Link>
         </p>
       )}
-      {data.holdings.some((h) => !h.is_emergency_reserve && !h.closed) && (
-        <Link
-          href="/renda-fixa"
-          className="bg-surface hover:bg-mist/60 focus-visible:outline-brand flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4 text-sm focus-visible:outline-2"
-        >
-          <span>
-            <span className="font-semibold">Renda fixa e outros</span>
-            <span className="text-muted">
-              {" "}
-              · {data.holdings.filter((h) => !h.is_emergency_reserve && !h.closed).length}{" "}
-              investimento(s) acompanhados pelo valor
-            </span>
-          </span>
-          <span className="text-brand font-semibold">Ver</span>
-        </Link>
+
+      {data.positions.length > 0 && (
+        <section aria-labelledby="ativos" className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2
+              id="ativos"
+              className="font-display flex items-baseline gap-2 text-2xl font-semibold"
+            >
+              Ativos
+              <span className="text-muted font-sans text-sm font-normal">
+                {rows.length} de {inCurrency.length}
+              </span>
+            </h2>
+            <div className="flex flex-wrap items-center gap-3">
+              <CurrencySwitch
+                options={currencies}
+                value={currency}
+                onChange={setChosenCurrency}
+                tone="surface"
+              />
+              <ViewSwitch value={view} onChange={setView} />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div role="group" aria-label="Classe" className="flex flex-wrap gap-2">
+              <Chip pressed={selected === null} onClick={() => setAssetClass(null)}>
+                Todas <span className="opacity-70">{inCurrency.length}</span>
+              </Chip>
+              {counts.map(({ assetClass: value, count }) => (
+                <Chip key={value} pressed={selected === value} onClick={() => setAssetClass(value)}>
+                  {CLASS_LABEL[value]} <span className="opacity-70">{count}</span>
+                </Chip>
+              ))}
+            </div>
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              <input
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Buscar código"
+                aria-label="Buscar código"
+                className={`${FIELD} w-40`}
+              />
+              <select
+                aria-label="Ordenar por"
+                value={sort}
+                onChange={(event) => setSort(event.target.value as SortKey)}
+                className={FIELD}
+              >
+                {(Object.keys(SORT_LABEL) as SortKey[]).map((key) => (
+                  <option key={key} value={key}>
+                    {SORT_LABEL[key]}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {view === "balance" &&
+            (selected ? (
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                {targetsSum !== null && targetsSum !== 10000 ? (
+                  <p className="bg-warn-bg text-warn-ink rounded-2xl px-3 py-2 text-sm">
+                    As metas dos ativos de {CLASS_LABEL[selected]} somam{" "}
+                    {formatHundredths(targetsSum)}% (um ativo mudou de classe?). Até você ajustar,
+                    cada meta vale na proporção da soma.
+                  </p>
+                ) : (
+                  <span />
+                )}
+                <button type="button" onClick={() => setTargetsFor(selected)} className={SECONDARY}>
+                  {targetsSum !== null ? "Ajustar" : "Definir"} metas dos ativos de{" "}
+                  {CLASS_LABEL[selected]}
+                </button>
+              </div>
+            ) : (
+              <p className="text-muted text-sm">
+                Escolha uma classe acima para definir as metas dos ativos dela.
+              </p>
+            ))}
+
+          {rows.length === 0 ? (
+            <div className="flex flex-wrap items-center gap-3 text-sm">
+              <p className="text-muted">Nenhum ativo com esse filtro.</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setAssetClass(null);
+                  setSearch("");
+                }}
+                className={SECONDARY}
+              >
+                Limpar filtros
+              </button>
+            </div>
+          ) : view === "result" ? (
+            <>
+              <ResultCards
+                positions={rows}
+                showMarket={data.quotes_requested}
+                hidden={hidden}
+                labelledBy="ativos"
+                showClass={selected === null}
+              />
+              <ResultTable
+                positions={rows}
+                showMarket={data.quotes_requested}
+                hidden={hidden}
+                labelledBy="ativos"
+                showClass={selected === null}
+              />
+            </>
+          ) : (
+            <>
+              <BalanceCards
+                positions={rows}
+                hidden={hidden}
+                labelledBy="ativos"
+                onAdjust={setAdjusting}
+                showClass={selected === null}
+              />
+              <BalanceTable
+                positions={rows}
+                hidden={hidden}
+                labelledBy="ativos"
+                onAdjust={setAdjusting}
+                showClass={selected === null}
+              />
+            </>
+          )}
+          {view === "result" && data.quotes_requested && summary?.total_return && (
+            <p className="text-muted text-sm">
+              Resultado com proventos de toda a carteira em{" "}
+              {currency === "BRL" ? "reais" : "dólares"}:{" "}
+              <SignedMoney amount={summary.total_return} currency={currency} hidden={hidden} />
+            </p>
+          )}
+        </section>
       )}
-      {data.positions.length > 0 && <ViewSwitch value={view} onChange={setView} />}
-      {data.summary
-        .filter(({ currency }) => data.positions.some((p) => p.currency === currency))
-        .map((summary) => (
-          <CurrencySection
-            key={summary.currency}
-            currency={summary.currency}
-            totalReturn={summary.total_return}
-            positions={data.positions.filter((p) => p.currency === summary.currency)}
-            slices={data.classes.filter((c) => c.currency === summary.currency)}
-            showMarket={data.quotes_requested}
-            hidden={hidden}
-            view={view}
-            onAdjust={setAdjusting}
-            onTargets={(assetClass) => setTargetsFor({ currency: summary.currency, assetClass })}
-            tickerTargets={data.ticker_targets}
-          />
-        ))}
+
       <SalesSection sales={data.realized} hidden={hidden} />
       <p className="text-muted max-w-prose text-xs">
         Preço médio inclui os custos informados. Resultado considera só a cotação; &quot;com
@@ -109,13 +237,13 @@ export function PositionsView() {
       <Modal
         open={targetsFor !== null}
         onClose={() => setTargetsFor(null)}
-        title={targetsFor ? `Metas dos ativos em ${CLASS_LABEL[targetsFor.assetClass]}` : "Metas"}
+        title={targetsFor ? `Metas dos ativos em ${CLASS_LABEL[targetsFor]}` : "Metas"}
       >
         {targetsFor && (
           <TickerTargetsForm
-            key={`${targetsFor.currency}-${targetsFor.assetClass}`}
-            currency={targetsFor.currency}
-            assetClass={targetsFor.assetClass}
+            key={`${currency}-${targetsFor}`}
+            currency={currency}
+            assetClass={targetsFor}
             positions={data.positions}
             targets={data.ticker_targets}
             onSaved={() => setTargetsFor(null)}
@@ -123,6 +251,46 @@ export function PositionsView() {
         )}
       </Modal>
     </div>
+  );
+}
+
+function PositionsSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Carregando as posições"
+      className="flex flex-col gap-8"
+    >
+      <div className="bg-surface h-40 animate-pulse rounded-2xl" />
+      <div className="bg-surface h-10 w-2/3 animate-pulse rounded-full" />
+      <div className="bg-surface h-96 animate-pulse rounded-2xl" />
+    </div>
+  );
+}
+
+function Chip({
+  pressed,
+  onClick,
+  children,
+}: {
+  pressed: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={pressed}
+      onClick={onClick}
+      className={`focus-visible:outline-brand rounded-full border px-3 py-1.5 text-sm focus-visible:outline-2 ${
+        pressed
+          ? "bg-accent text-on-accent border-transparent font-semibold"
+          : "border-line text-muted hover:text-ink"
+      }`}
+    >
+      {children}
+    </button>
   );
 }
 
@@ -155,148 +323,6 @@ function ViewSwitch({ value, onChange }: { value: View; onChange: (view: View) =
           </button>
         );
       })}
-    </div>
-  );
-}
-
-function CurrencySection({
-  currency,
-  totalReturn,
-  positions,
-  slices,
-  showMarket,
-  hidden,
-  view,
-  onAdjust,
-  onTargets,
-  tickerTargets,
-}: {
-  currency: CurrencyCode;
-  totalReturn: string | null;
-  positions: Position[];
-  slices: ClassSlice[];
-  showMarket: boolean;
-  hidden: boolean;
-  view: View;
-  onAdjust: (position: Position) => void;
-  onTargets: (assetClass: AssetClass) => void;
-  tickerTargets: TickerTarget[];
-}) {
-  if (positions.length === 0) return null;
-  const id = `posicoes-${currency}`;
-  return (
-    <section aria-labelledby={id} className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 id={id} className="font-display flex items-baseline gap-2 text-2xl font-semibold">
-          {SECTION_TITLE[currency]}
-          <span className="text-muted font-sans text-sm font-normal">
-            {positions.length} {positions.length === 1 ? "ativo" : "ativos"}
-          </span>
-        </h2>
-        {view === "result" && showMarket && totalReturn !== null && (
-          <p className="text-muted text-sm">
-            Com proventos: <SignedMoney amount={totalReturn} currency={currency} hidden={hidden} />
-          </p>
-        )}
-      </div>
-      {CLASSES_BY_CURRENCY[currency].map((assetClass) => {
-        const items = positions.filter((p) => p.asset_class === assetClass);
-        if (items.length === 0) return null;
-        return (
-          <ClassGroup
-            key={assetClass}
-            assetClass={assetClass}
-            slice={slices.find((s) => s.asset_class === assetClass)}
-            positions={items}
-            showMarket={showMarket}
-            hidden={hidden}
-            view={view}
-            onAdjust={onAdjust}
-            onTargets={() => onTargets(assetClass)}
-            targetsSum={tickerTargetsSum(tickerTargets, currency, assetClass)}
-          />
-        );
-      })}
-    </section>
-  );
-}
-
-function ClassGroup({
-  assetClass,
-  slice,
-  positions,
-  showMarket,
-  hidden,
-  view,
-  onAdjust,
-  onTargets,
-  targetsSum,
-}: {
-  assetClass: AssetClass;
-  slice: ClassSlice | undefined;
-  positions: Position[];
-  showMarket: boolean;
-  hidden: boolean;
-  view: View;
-  onAdjust: (position: Position) => void;
-  onTargets: () => void;
-  /** Soma das metas por ativo em centésimos (null = sem metas). */
-  targetsSum: number | null;
-}) {
-  const id = `classe-${positions[0]?.currency}-${assetClass}`;
-  const incomplete = targetsSum !== null && targetsSum !== 10000;
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-1">
-        <h3 id={id} className="text-lg font-semibold">
-          {CLASS_LABEL[assetClass]}
-          <span className="text-muted ml-2 text-sm font-normal">
-            {positions.length} {positions.length === 1 ? "ativo" : "ativos"}
-          </span>
-        </h3>
-        <div className="flex flex-wrap items-center gap-3">
-          {slice && (
-            <p className="text-muted text-sm tabular-nums">
-              {formatMoney(slice.current_value, slice.currency, hidden)},{" "}
-              {formatPercent(slice.weight_pct).replace("+", "")}
-              {slice.target_pct !== null &&
-                ` (meta ${formatPercent(slice.target_pct).replace("+", "")})`}
-            </p>
-          )}
-          {view === "balance" && (
-            <button type="button" onClick={onTargets} className={SECONDARY}>
-              {targetsSum !== null ? "Ajustar metas dos ativos" : "Definir metas dos ativos"}
-            </button>
-          )}
-        </div>
-      </div>
-      {view === "balance" && incomplete && (
-        <p className="bg-warn-bg text-warn-ink rounded-2xl p-3 text-sm">
-          As metas dos ativos desta classe somam {formatHundredths(targetsSum)}% (um ativo mudou de
-          classe?). Até você ajustar, cada meta vale na proporção da soma, como no plano de aporte.
-        </p>
-      )}
-      {view === "result" ? (
-        <>
-          <ResultCards
-            positions={positions}
-            showMarket={showMarket}
-            hidden={hidden}
-            labelledBy={id}
-          />
-          <ResultTable
-            positions={positions}
-            showMarket={showMarket}
-            hidden={hidden}
-            labelledBy={id}
-          />
-        </>
-      ) : (
-        <>
-          <BalanceCards positions={positions} hidden={hidden} labelledBy={id} onAdjust={onAdjust} />
-          <BalanceTable positions={positions} hidden={hidden} labelledBy={id} onAdjust={onAdjust} />
-        </>
-      )}
     </div>
   );
 }

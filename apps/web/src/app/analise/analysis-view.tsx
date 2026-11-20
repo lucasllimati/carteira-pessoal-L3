@@ -14,7 +14,8 @@ import { sumMoney } from "@/lib/decimal";
 import type { CurrencyCode } from "@/lib/format";
 import { formatMoney } from "@/lib/format";
 
-import { EvolutionCard } from "./evolution-card";
+import { EvolutionCard } from "@/components/value-evolution-card";
+import { AdvisorDownload } from "./advisor-download";
 import { OpportunitiesCard } from "./opportunities-card";
 import { RankingsCard } from "./rankings-card";
 import { RecommendationsCard } from "./recommendations-card";
@@ -97,6 +98,11 @@ export function AnalysisView() {
               ))}
             </select>
           </label>
+          <AdvisorDownload
+            portfolio={data}
+            watch={watch.state.kind === "ready" ? watch.state.data.items : []}
+            currency={currency}
+          />
         </div>
       </div>
 

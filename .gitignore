@@ -1,6 +1,8 @@
 # --- Referências locais com dados pessoais (nunca versionar) ---
 img-exemplo/
 images-exemplo/
+# Resumo da carteira para o /assessor (baixado na tela Análise)
+resumo-carteira-*.json
 
 # --- Dados locais / arquivos importados (OFX, notas, planilhas B3) ---
 data/

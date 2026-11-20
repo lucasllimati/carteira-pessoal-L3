@@ -71,6 +71,7 @@ Cada skill é uma pasta com `SKILL.md` (quando usar + passos) e, se precisar, `r
 | `security-auditor.md` | só leitura | Mudanças em auth, rotas, uploads, conectores, cripto, infra |
 | `tax-validator.md` | só leitura | Mudanças no motor fiscal |
 | `explorer.md` | só leitura | Perguntas amplas sobre o código |
+| `assessor-carteira.md` | só leitura + busca na web | Análise da carteira a partir do resumo baixado na tela Análise (metas × real, oportunidades, próximo aporte, notícias só com pedido e só com os códigos) |
 
 ## commands/ (atalhos `/nome`)
 
@@ -82,6 +83,7 @@ Cada skill é uma pasta com `SKILL.md` (quando usar + passos) e, se precisar, `r
 | `security-check.md` | `/security-check` | gitleaks, pip-audit, pnpm audit, ruff S + auditor |
 | `new-feature.md` | `/new-feature <descrição>` | Branch + fluxo superpowers (plano, TDD, verificação) |
 | `tax-check.md` | `/tax-check [categoria]` | Testes fiscais + validador fiscal |
+| `assessor.md` | `/assessor <resumo.json> [valor] [com notícias]` | Relatório do assessor da carteira (nunca gravado no repositório: tem valores reais) |
 
 ## Como alterar
 

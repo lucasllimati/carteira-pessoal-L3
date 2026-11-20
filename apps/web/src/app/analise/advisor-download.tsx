@@ -1,0 +1,108 @@
+"use client";
+
+import { useState } from "react";
+
+import { Modal } from "@/components/modal";
+import type { Portfolio, WatchItem } from "@/lib/api";
+import { advisorSummary, downloadAdvisorSummary } from "@/lib/advisor";
+import type { CurrencyCode } from "@/lib/format";
+
+const BUTTON =
+  "border-line hover:bg-mist focus-visible:outline-brand rounded-full border px-3.5 py-1.5 text-sm font-semibold focus-visible:outline-2";
+
+/**
+ * Botão do resumo para o `/assessor`. Antes de baixar, diz para onde o conteúdo vai
+ * (Claude, da Anthropic, e o histórico local do Claude Code) e deixa escolher entre o
+ * resumo sem valores (padrão) e o completo.
+ */
+export function AdvisorDownload({
+  portfolio,
+  watch,
+  currency,
+}: {
+  portfolio: Portfolio;
+  watch: WatchItem[];
+  currency: CurrencyCode;
+}) {
+  const [open, setOpen] = useState(false);
+  const [withValues, setWithValues] = useState(false);
+
+  function download() {
+    const now = new Date();
+    downloadAdvisorSummary(
+      advisorSummary(portfolio, watch, currency, now.toISOString(), { withValues }),
+      now,
+    );
+    setOpen(false);
+  }
+
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className={BUTTON}>
+        Resumo para o assessor
+      </button>
+      <Modal open={open} onClose={() => setOpen(false)} title="Resumo para o assessor">
+        <div className="flex flex-col gap-4 text-sm">
+          <p>
+            Gera um arquivo no seu computador com a carteira em{" "}
+            {currency === "BRL" ? "reais" : "dólares"}, para o comando <code>/assessor</code> do
+            Claude Code. O download não passa pelo servidor.
+          </p>
+          <p className="bg-warn-bg text-warn-ink rounded-xl p-3">
+            Ao usar no <code>/assessor</code>, o conteúdo do arquivo vai para o Claude (Anthropic) e
+            fica no histórico local do Claude Code. Guarde o arquivo fora da pasta do projeto e
+            apague quando não precisar mais.
+          </p>
+          <fieldset className="flex flex-col gap-2">
+            <legend className="mb-1 font-semibold">O que entra no arquivo</legend>
+            <label className="border-line has-[:checked]:border-brand flex cursor-pointer gap-3 rounded-xl border p-3">
+              <input
+                type="radio"
+                name="advisor-scope"
+                checked={!withValues}
+                onChange={() => setWithValues(false)}
+                className="accent-brand mt-0.5"
+              />
+              <span>
+                <span className="font-semibold">Sem valores (recomendado)</span>
+                <span className="text-muted block">
+                  Percentuais, metas, preço teto e cotações; a distância ao preço médio e o
+                  resultado de cada ativo vão em faixas (ex.: 20% a 30%). O assessor pergunta quanto
+                  você vai aportar.
+                </span>
+              </span>
+            </label>
+            <label className="border-line has-[:checked]:border-brand flex cursor-pointer gap-3 rounded-xl border p-3">
+              <input
+                type="radio"
+                name="advisor-scope"
+                checked={withValues}
+                onChange={() => setWithValues(true)}
+                className="accent-brand mt-0.5"
+              />
+              <span>
+                <span className="font-semibold">Completo</span>
+                <span className="text-muted block">
+                  Inclui quantidades, preço médio, valores em dinheiro, proventos e as notas da
+                  lista de acompanhamento.
+                </span>
+              </span>
+            </label>
+          </fieldset>
+          <div className="flex flex-wrap justify-end gap-2">
+            <button type="button" onClick={() => setOpen(false)} className={BUTTON}>
+              Cancelar
+            </button>
+            <button
+              type="button"
+              onClick={download}
+              className="bg-brand text-on-brand hover:bg-brand-strong focus-visible:outline-brand rounded-full px-4 py-1.5 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              Baixar resumo
+            </button>
+          </div>
+        </div>
+      </Modal>
+    </>
+  );
+}

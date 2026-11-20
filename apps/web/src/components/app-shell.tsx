@@ -34,16 +34,37 @@ type NavItem = {
   Icon: (props: { className?: string }) => React.ReactNode;
 };
 
-const NAV: NavItem[] = [
-  { href: "/", label: "Visão geral", Icon: OverviewIcon },
-  { href: "/carteira", label: "Posições", Icon: PositionsIcon },
-  { href: "/analise", label: "Análise", Icon: AnalysisIcon },
-  { href: "/renda-fixa", label: "Renda fixa e outros", Icon: FixedIncomeIcon },
-  { href: "/reserva", label: "Reserva", Icon: ReserveIcon },
-  { href: "/proventos", label: "Proventos", Icon: IncomeIcon },
-  { href: "/lancamentos", label: "Lançamentos", Icon: EntriesIcon },
-  { href: "/importar", label: "Importar", Icon: ImportIcon },
+const OVERVIEW: NavItem = { href: "/", label: "Visão geral", Icon: OverviewIcon };
+const POSITIONS: NavItem = { href: "/carteira", label: "Posições", Icon: PositionsIcon };
+const INCOME: NavItem = { href: "/proventos", label: "Proventos", Icon: IncomeIcon };
+
+// Grupos da barra lateral: a bolsa, o que é acompanhado pelo valor e de onde vêm os dados.
+const GROUPS: { label: string | null; items: NavItem[] }[] = [
+  {
+    label: null,
+    items: [
+      OVERVIEW,
+      POSITIONS,
+      { href: "/analise", label: "Análise", Icon: AnalysisIcon },
+      INCOME,
+    ],
+  },
+  {
+    label: "Pelo valor",
+    items: [
+      { href: "/renda-fixa", label: "Renda fixa e outros", Icon: FixedIncomeIcon },
+      { href: "/reserva", label: "Reserva", Icon: ReserveIcon },
+    ],
+  },
+  {
+    label: "Dados",
+    items: [
+      { href: "/lancamentos", label: "Lançamentos", Icon: EntriesIcon },
+      { href: "/importar", label: "Importar", Icon: ImportIcon },
+    ],
+  },
 ];
+const NAV: NavItem[] = GROUPS.flatMap((group) => group.items);
 
 // Seções planejadas: ficam num grupo à parte, sem competir com as que já funcionam.
 const SOON: NavItem[] = [
@@ -54,8 +75,9 @@ const SOON: NavItem[] = [
 const MORE: NavItem = { href: "/mais", label: "Mais", Icon: MoreIcon };
 const ACCOUNT: NavItem = { href: "/conta", label: "Conta e privacidade", Icon: AccountIcon };
 // Celular: Início, Posições, + (adicionar), Proventos e Mais.
-const MOBILE_LEFT: NavItem[] = [NAV[0], NAV[1]];
-const MOBILE_RIGHT: NavItem[] = [NAV[4], MORE];
+// Pelos itens, não pela posição na lista (que muda quando entra uma tela nova).
+const MOBILE_LEFT: NavItem[] = [OVERVIEW, POSITIONS];
+const MOBILE_RIGHT: NavItem[] = [INCOME, MORE];
 
 const ADD_ACTIONS = [
   {
@@ -144,18 +166,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <aside
         aria-label="Menu lateral"
-        className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col px-4 py-6 lg:flex"
+        className="sticky top-0 hidden h-screen w-56 shrink-0 flex-col px-3 py-6 lg:flex"
       >
         <Link href="/" className="mb-8 px-2" aria-label="Carteira: visão geral">
           <Wordmark />
         </Link>
-        <nav aria-label="Principal" className="flex flex-1 flex-col">
-          <div className="flex flex-col gap-0.5">
-            {NAV.map((item) => (
-              <SideLink key={item.href} item={item} pathname={pathname} />
-            ))}
-          </div>
-          <p className="text-muted mt-8 mb-2 px-3 text-xs">Em breve</p>
+        <nav aria-label="Principal" className="flex flex-1 flex-col overflow-y-auto">
+          {GROUPS.map((group) => (
+            <div key={group.label ?? "principal"} className="flex flex-col gap-0.5">
+              {group.label && <p className="text-muted mt-6 mb-1.5 px-3 text-xs">{group.label}</p>}
+              {group.items.map((item) => (
+                <SideLink key={item.href} item={item} pathname={pathname} />
+              ))}
+            </div>
+          ))}
+          <p className="text-muted mt-6 mb-1.5 px-3 text-xs">Em breve</p>
           <div className="flex flex-col gap-0.5">
             {SOON.map((item) => (
               <SideLink key={item.href} item={item} pathname={pathname} muted />
@@ -191,7 +216,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="bg-bg/85 sticky top-0 z-20 flex items-center justify-between gap-3 px-4 py-3 backdrop-blur sm:px-8 lg:pt-6">
+        <header className="bg-bg/85 sticky top-0 z-20 flex w-full max-w-[1600px] items-center justify-between gap-3 px-4 py-3 backdrop-blur sm:px-6 lg:px-8 lg:pt-6">
           <Link href="/" className="lg:hidden" aria-label="Carteira: visão geral">
             <BrandMark className="size-8" />
           </Link>
@@ -224,7 +249,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         <main
           id="conteudo"
-          className="mx-auto w-full max-w-6xl flex-1 px-4 pt-4 pb-28 sm:px-8 lg:pt-6 lg:pb-12"
+          className="w-full max-w-[1600px] flex-1 px-4 pt-4 pb-28 sm:px-6 lg:px-8 lg:pt-6 lg:pb-12"
         >
           {children}
         </main>

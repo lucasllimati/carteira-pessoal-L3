@@ -1,0 +1,206 @@
+"use client";
+
+import Link from "next/link";
+
+import type { Alert } from "@/lib/alerts";
+import { buyRecommendations, opportunities } from "@/lib/analysis";
+import type { Position, WatchItem } from "@/lib/api";
+import type { CurrencyCode } from "@/lib/format";
+import { formatMoney, formatPercent, isNegative } from "@/lib/format";
+
+const CARD = "bg-surface flex flex-col gap-4 rounded-2xl p-5";
+const LINK = "text-brand text-sm font-medium underline-offset-4 hover:underline";
+const TOP = 5;
+
+function CardHeader({
+  id,
+  title,
+  href,
+  action,
+}: {
+  id: string;
+  title: string;
+  href: string;
+  action: string;
+}) {
+  return (
+    <div className="flex items-baseline justify-between gap-3">
+      <h2 id={id} className="font-display text-lg font-semibold">
+        {title}
+      </h2>
+      <Link href={href} className={LINK}>
+        {action}
+      </Link>
+    </div>
+  );
+}
+
+const unsigned = (value: string) => formatPercent(value.replace("-", "")).replace("+", "");
+
+/** Os 5 primeiros de "Oportunidades" (abaixo do teto e do preço médio primeiro). */
+export function TopOpportunitiesCard({
+  positions,
+  watch,
+  currency,
+  hidden,
+  quotes,
+}: {
+  positions: Position[];
+  watch: WatchItem[];
+  currency: CurrencyCode;
+  hidden: boolean;
+  quotes: boolean;
+}) {
+  const rows = opportunities(
+    positions,
+    watch.filter((w) => w.currency === currency),
+  ).slice(0, TOP);
+  return (
+    <section aria-labelledby="painel-oportunidades" className={CARD}>
+      <CardHeader
+        id="painel-oportunidades"
+        title="Oportunidades"
+        href="/analise"
+        action="Ver análise"
+      />
+      {!quotes ? (
+        <p className="text-muted text-sm">Ligue as cotações para comparar com o preço de hoje.</p>
+      ) : rows.length === 0 ? (
+        <p className="text-muted text-sm">Nenhum ativo com cotação agora.</p>
+      ) : (
+        <ul className="divide-line -my-2 divide-y text-sm">
+          {rows.map((row) => (
+            <li key={`${row.source}-${row.ticker}`} className="flex items-center gap-3 py-2">
+              <span className="flex-1 font-semibold">
+                {row.ticker}
+                {row.source === "acompanhamento" && (
+                  <span className="text-muted ml-1.5 text-xs font-normal">acompanhando</span>
+                )}
+              </span>
+              <span className="text-muted tabular-nums">
+                {formatMoney(row.price, row.currency, hidden)}
+              </span>
+              <span className="w-32 text-right text-xs tabular-nums">
+                {row.vsAverage !== null
+                  ? isNegative(row.vsAverage)
+                    ? `${unsigned(row.vsAverage)} abaixo do PM`
+                    : `${unsigned(row.vsAverage)} acima do PM`
+                  : row.ceilingGap !== null && !isNegative(row.ceilingGap)
+                    ? `${unsigned(row.ceilingGap)} abaixo do teto`
+                    : row.ceilingGap !== null
+                      ? `${unsigned(row.ceilingGap)} acima do teto`
+                      : ""}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** Os 5 primeiros de "Comprar para rebalancear" (abaixo da meta e dentro do teto). */
+export function TopRecommendationsCard({
+  positions,
+  hidden,
+}: {
+  positions: Position[];
+  hidden: boolean;
+}) {
+  const rows = buyRecommendations(positions).slice(0, TOP);
+  const hasTargets = positions.some((p) => p.target_pct !== null);
+  return (
+    <section aria-labelledby="painel-comprar" className={CARD}>
+      <CardHeader
+        id="painel-comprar"
+        title="Comprar para rebalancear"
+        href="/carteira"
+        action="Planejar aporte"
+      />
+      {!hasTargets ? (
+        <p className="text-muted text-sm">
+          Defina as metas dos ativos em Posições para ver o que falta comprar.
+        </p>
+      ) : rows.length === 0 ? (
+        <p className="text-muted text-sm">Nenhum ativo abaixo da meta e dentro do teto agora.</p>
+      ) : (
+        <ol className="divide-line -my-2 divide-y text-sm">
+          {rows.map((row, index) => (
+            <li key={row.ticker} className="flex items-center gap-3 py-2">
+              <span className="text-muted w-5 tabular-nums">{index + 1}º</span>
+              <span className="flex-1 font-semibold">{row.ticker}</span>
+              <span className="text-brand font-semibold tabular-nums">
+                faltam {formatMoney(row.missing, row.currency, hidden)}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}
+
+const ALERT: Record<
+  Alert["kind"],
+  { text: (count: number) => string; href: string; action: string }
+> = {
+  class_targets: {
+    text: () => "Defina quanto quer em cada classe para o app dizer onde aportar.",
+    href: "/carteira",
+    action: "Definir metas",
+  },
+  ticker_targets: {
+    text: () => "Já há metas por classe; defina também as metas dos ativos dentro delas.",
+    href: "/carteira",
+    action: "Metas dos ativos",
+  },
+  ticker_targets_sum: {
+    text: (n) =>
+      `As metas dos ativos de ${n} classe(s) não somam 100%: até você ajustar, valem na proporção.`,
+    href: "/carteira",
+    action: "Ajustar",
+  },
+  cost_pending: {
+    text: (n) => `${n} ativo(s) com bonificação ou subscrição sem custo: o preço médio está menor.`,
+    href: "/lancamentos#eventos",
+    action: "Informar custo",
+  },
+  above_ceiling: {
+    text: (n) => `${n} ativo(s) da carteira acima do seu preço teto.`,
+    href: "/analise",
+    action: "Ver",
+  },
+  watch_below_ceiling: {
+    text: (n) => `${n} ativo(s) da lista de acompanhamento abaixo do preço teto.`,
+    href: "/analise",
+    action: "Ver",
+  },
+};
+
+/** O que pede uma ação agora; sem nada pendente, diz que está tudo em dia. */
+export function AlertsCard({ alerts }: { alerts: Alert[] }) {
+  return (
+    <section aria-labelledby="painel-avisos" className={CARD}>
+      <h2 id="painel-avisos" className="font-display text-lg font-semibold">
+        Para fazer
+      </h2>
+      {alerts.length === 0 ? (
+        <p className="text-muted text-sm">Tudo em dia: metas definidas e nada pendente.</p>
+      ) : (
+        <ul className="flex flex-col gap-2 text-sm">
+          {alerts.map((alert) => (
+            <li
+              key={alert.kind}
+              className="bg-mist/60 flex items-center justify-between gap-3 rounded-xl px-3 py-2.5"
+            >
+              <span>{ALERT[alert.kind].text(alert.count)}</span>
+              <Link href={ALERT[alert.kind].href} className={`${LINK} shrink-0`}>
+                {ALERT[alert.kind].action}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
