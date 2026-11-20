@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.7.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.6.0...v1.7.0) (2026-11-20)
+
+
+### Features
+
+* analysis screen, value history from public closes and watchlist ([f33c34e](https://github.com/lucasllimati/carteira-pessoal-L3/commit/f33c34e58156f3967b5ce6f4500bab5d10bc4f34))
+* **api:** portfolio value history and the quote against the average cost ([ee3913c](https://github.com/lucasllimati/carteira-pessoal-L3/commit/ee3913cd11aa46c12efb5587a3e59997995a3ca6))
+* **api:** watchlist of assets to follow before buying ([fe24817](https://github.com/lucasllimati/carteira-pessoal-L3/commit/fe2481743361b2364b80107c995ccfd85f771b3d))
+* **data:** public price history cache without personal data ([d36626c](https://github.com/lucasllimati/carteira-pessoal-L3/commit/d36626c319300c1b97949d0769cc553f0f462c84))
+* **web:** analysis screen to decide the next contribution ([0600879](https://github.com/lucasllimati/carteira-pessoal-L3/commit/0600879b75a603f1c3d4be0066920bf55b8d43d9))
+
+
+### Bug Fixes
+
+* **api:** review findings on the value history, price cache and watchlist ([293340c](https://github.com/lucasllimati/carteira-pessoal-L3/commit/293340c2297c5496c31fbc5e87bb19b49b717129))
+* **web:** analysis loading and empty states, 12-month period and totals ([18a0c60](https://github.com/lucasllimati/carteira-pessoal-L3/commit/18a0c608854e6b3d76241ce81bf3ef4b6bdc8159))
+
 ## [1.6.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.5.0...v1.6.0) (2026-11-19)
 
 
