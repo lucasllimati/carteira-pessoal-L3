@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.8.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.7.0...v1.8.0) (2026-11-20)
+
+
+### Features
+
+* dashboard overview with market tape, one positions table and the portfolio advisor ([de0e2c4](https://github.com/lucasllimati/carteira-pessoal-L3/commit/de0e2c4c8578924baa6d6cea7458a043b6a41e49))
+
 ## [1.7.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.6.0...v1.7.0) (2026-11-20)
 
 
