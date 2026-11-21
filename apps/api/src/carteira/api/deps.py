@@ -30,6 +30,7 @@ from carteira.adapters.persistence.repositories import (
     PriceHistoryRepository,
     ReserveRepository,
     SessionRepository,
+    TaxRepository,
     UserRepository,
     WatchlistRepository,
 )
@@ -171,6 +172,10 @@ def price_history(db: DbSession) -> PriceHistoryRepository:
 
 def watchlist(db: DbSession) -> WatchlistRepository:
     return WatchlistRepository(db)
+
+
+def tax(db: DbSession) -> TaxRepository:
+    return TaxRepository(db)
 
 
 @lru_cache(maxsize=1)

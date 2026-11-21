@@ -370,3 +370,58 @@ def test_holdings_limit_is_checked_before_the_heavy_work(
     )
 
     assert response.status_code == 422
+
+
+def test_statement_sales_keep_the_tax_month_an_estimate_until_the_trading_day(
+    api: TestClient,
+) -> None:
+    """O extrato traz a liquidação; o Excel de Negociação traz o pregão e tira a marca."""
+    login_as(api, "ana@example.com")
+    send(
+        api,
+        movimentacao(
+            ["Credito", "12/01/2026", LIQ, "ITSA4 - ITAUSA", BROKER, 100, 10, 1000, "ITSA4"],
+            ["Debito", "03/02/2026", LIQ, "ITSA4 - ITAUSA", BROKER, 100, 12, 1200, "ITSA4"],
+        ),
+    )
+
+    months = api.get("/tax/monthly", headers=WEB).json()["months"]
+    assert [(m["month"], m["estimated"]) for m in months] == [("2026-02", True)]
+    assert months[0]["sales"][0]["settlement_date"] is True
+
+    send(
+        api,
+        negociacao(
+            ["08/01/2026", "Compra", "Mercado à Vista", "-", BROKER, "ITSA4", 100, 10, 1000],
+            ["30/01/2026", "Venda", "Mercado à Vista", "-", BROKER, "ITSA4", 100, 12, 1200],
+        ),
+        "neg.xlsx",
+    )
+
+    months = api.get("/tax/monthly", headers=WEB).json()["months"]
+    assert [(m["month"], m["estimated"]) for m in months] == [("2026-01", False)]
+    assert months[0]["sales"][0]["settlement_date"] is False
+
+
+def test_a_pair_with_the_same_date_still_confirms_the_trading_day(api: TestClient) -> None:
+    """Sem mudar data nem custo, o par tira a marca de liquidação (mês deixa de ser estimativa)."""
+    login_as(api, "ana@example.com")
+    send(
+        api,
+        movimentacao(
+            ["Credito", "12/01/2026", LIQ, "ITSA4 - ITAUSA", BROKER, 100, 10, 1000, "ITSA4"],
+            ["Debito", "03/02/2026", LIQ, "ITSA4 - ITAUSA", BROKER, 100, 12, 1200, "ITSA4"],
+        ),
+    )
+
+    send(
+        api,
+        negociacao(
+            ["12/01/2026", "Compra", "Mercado à Vista", "-", BROKER, "ITSA4", 100, 10, 1000],
+            ["03/02/2026", "Venda", "Mercado à Vista", "-", BROKER, "ITSA4", 100, 12, 1200],
+        ),
+        "neg.xlsx",
+    )
+
+    months = api.get("/tax/monthly", headers=WEB).json()["months"]
+    assert [(m["month"], m["estimated"]) for m in months] == [("2026-02", False)]

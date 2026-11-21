@@ -1,0 +1,327 @@
+"""Relatório anual para a declaração (IRPF), recalculado dos dados da pessoa.
+
+- **Bens e Direitos de bolsa** (ações, BDR, FII, ETF no Brasil): posição em 31/12 do
+  ano anterior e do ano, pelo custo, com código e descrição prontos.
+- **Pendentes de conferência:** ativos do exterior (conversão pela PTAX e código ainda
+  em aberto), ativos de bolsa em classe sem código conferido e investimentos
+  acompanhados pelo valor (o valor vem do informe do banco).
+- **Rendimentos:** dividendos e JCP de ações, rendimentos de FII e bonificações do ano
+  por ativo, lucro isento das ações (da apuração mensal) e o que fica de fora (outras
+  classes, exterior), com o motivo.
+- **Renda variável:** os meses do ano da apuração mensal, o prejuízo e o IRRF que sobram.
+
+Lê o banco uma vez por pedido: ledger (com a marca de liquidação), proventos,
+investimentos pelo valor e o prejuízo inicial.
+"""
+
+import uuid
+from collections import defaultdict
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+from datetime import date, timedelta
+from decimal import Decimal
+
+from carteira.adapters.persistence.repositories import (
+    AssetRepository,
+    HoldingRepository,
+    IncomeRepository,
+    LedgerRepository,
+    TaxRepository,
+)
+from carteira.application.holdings import HoldingView, list_holdings
+from carteira.application.tax import TaxData, load_tax_data, tax_report_from
+from carteira.domain.holdings import summarize_holding
+from carteira.domain.income import IncomeEvent, IncomeKind
+from carteira.domain.ledger import CorporateEvent, CorporateEventKind, LedgerEntry, Trade
+from carteira.domain.money import Currency, Money
+from carteira.domain.portfolio.classes import AssetClass
+from carteira.domain.portfolio.position import Position, positions_at
+from carteira.domain.tax.irpf import (
+    ASSET_CODES,
+    DeclarationCode,
+    code_for,
+    codes_confirmed,
+    description,
+)
+from carteira.domain.tax.monthly import SETTLEMENT_SPILL_DAYS, MonthTax
+from carteira.domain.tax.rules import TaxPool
+
+BRL = Currency.BRL
+ZERO = Money.zero(BRL)
+FIRST_DECLARATION_YEAR = 2000
+# Código provável dos investimentos acompanhados pelo valor (depende do produto).
+HOLDING_CODE_HINT: dict[AssetClass, str] = {
+    AssetClass.TESOURO: "04.02",
+    AssetClass.RENDA_FIXA: "04.02 (CDB, RDB) ou 04.03 (LCI, LCA, CRI, CRA)",
+    AssetClass.FUNDOS: "07.01 (fundos com come-cotas) ou o código do tipo do fundo",
+}
+FOREIGN_REASON = (
+    "Exterior: some na moeda original; a conversão pela PTAX e o código (03.01 com o país "
+    "ou 04.99) ainda estão em aberto."
+)
+CLASS_REASON = (
+    "Classe sem código conferido aqui: confira o código no programa. Se for ação, FII, ETF "
+    "ou BDR, ajuste a classe em Posições."
+)
+HOLDING_REASON = "Acompanhado pelo valor: use o valor do informe de rendimentos do banco em 31/12."
+BDR_DIVIDEND = "Dividendo de BDR: regra própria (dúvida aberta); não vai no código 09."
+OTHER_INCOME = "Classe sem regra de rendimento aqui: confira no informe de rendimentos."
+FOREIGN_INCOME = "Exterior: Lei 14.754/2023, apuração anual."
+OTHER_KIND = "Outro tipo: confira no informe de rendimentos."
+# Classes cujos proventos têm código conferido: dividendos e JCP de ações; FII.
+_INCOME_CLASS: dict[IncomeKind, AssetClass] = {
+    IncomeKind.DIVIDEND: AssetClass.ACOES,
+    IncomeKind.JCP: AssetClass.ACOES,
+    IncomeKind.FII_INCOME: AssetClass.FIIS,
+}
+
+
+@dataclass(frozen=True, slots=True)
+class AssetLine:
+    ticker: str
+    asset_class: AssetClass
+    code: DeclarationCode | None  # None: tabela do ano não conferida
+    quantity_before: Decimal
+    cost_before: Money
+    quantity: Decimal
+    cost: Money
+    description: str
+    cost_pending: bool
+    # Negócio com data de liquidação logo depois de 31/12: pode ser de um pregão do ano.
+    estimated: bool
+
+
+@dataclass(frozen=True, slots=True)
+class PendingAsset:
+    name: str
+    asset_class: AssetClass
+    currency: Currency
+    code_hint: str | None
+    reason: str
+    quantity: Decimal | None = None
+    cost: Money | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class IncomeLine:
+    ticker: str
+    amount: Money
+
+
+@dataclass(frozen=True, slots=True)
+class OtherIncome:
+    ticker: str
+    kind: IncomeKind
+    amount: Money
+    reason: str
+
+
+@dataclass(frozen=True, slots=True)
+class IrpfReport:
+    year: int
+    years: list[int]
+    codes_confirmed: bool
+    assets: list[AssetLine]
+    pending: list[PendingAsset]
+    dividends: list[IncomeLine]
+    fii_income: list[IncomeLine]
+    jcp: list[IncomeLine]
+    bonus: list[IncomeLine]
+    exempt_stock_gains: Money
+    other_income: list[OtherIncome]
+    months: list[MonthTax]
+    losses_end: dict[TaxPool, Money]
+    withholding_left_end: Money
+
+
+def _year_end(year: int) -> date:
+    return date(year, 12, 31)
+
+
+def _early_january(data: TaxData, year: int) -> set[str]:
+    """Ativos com negócio do extrato nos primeiros dias depois de 31/12 de `year`."""
+    start = date(year + 1, 1, 1)
+    end = start + timedelta(days=SETTLEMENT_SPILL_DAYS - 1)
+    return {
+        entry.ticker
+        for entry, flag in data.flagged
+        if flag and isinstance(entry, Trade) and start <= entry.trade_date <= end
+    }
+
+
+def _assets(data: TaxData, year: int) -> tuple[list[AssetLine], list[PendingAsset]]:
+    before, now = positions_at(data.entries, [_year_end(year - 1), _year_end(year)])
+    unsure = _early_january(data, year - 1) | _early_january(data, year)
+    lines: list[AssetLine] = []
+    pending: list[PendingAsset] = []
+    for ticker in sorted(set(before) | set(now)):
+        old, new = before.get(ticker), now.get(ticker)
+        held: Position = new if new is not None else before[ticker]
+        currency = held.total_cost.currency
+        asset_class = data.classes[ticker]
+        if currency is not BRL or asset_class not in ASSET_CODES:
+            if new is not None:
+                pending.append(
+                    PendingAsset(
+                        name=ticker,
+                        asset_class=asset_class,
+                        currency=currency,
+                        code_hint=None,
+                        reason=FOREIGN_REASON if currency is not BRL else CLASS_REASON,
+                        quantity=new.quantity,
+                        cost=new.total_cost,
+                    )
+                )
+            continue
+        quantity = new.quantity if new else Decimal(0)
+        cost = new.total_cost if new else ZERO
+        lines.append(
+            AssetLine(
+                ticker=ticker,
+                asset_class=asset_class,
+                code=code_for(asset_class, year),
+                quantity_before=old.quantity if old else Decimal(0),
+                cost_before=old.total_cost if old else ZERO,
+                quantity=quantity,
+                cost=cost,
+                description=description(asset_class, ticker, quantity, cost.amount, year),
+                cost_pending=bool((new and new.cost_pending) or (old and old.cost_pending)),
+                estimated=ticker in unsure,
+            )
+        )
+    return lines, pending
+
+
+def _holding_value(view: HoldingView, until: date) -> Decimal:
+    entries = [e.entry for e in view.entries if e.entry.entry_date <= until]
+    return summarize_holding(entries, view.currency).current_value.amount
+
+
+def _holdings_of_year(views: Sequence[HoldingView], year: int) -> list[PendingAsset]:
+    """Investimentos pelo valor com saldo em 31/12 de algum dos dois anos ou movimento no
+    ano, inclusive os da reserva (que também vão para a declaração)."""
+    pending: list[PendingAsset] = []
+    for view in views:
+        moved = any(e.entry.entry_date.year == year for e in view.entries)
+        held = any(_holding_value(view, _year_end(y)) > 0 for y in (year - 1, year))
+        if moved or held:
+            pending.append(
+                PendingAsset(
+                    name=view.name,
+                    asset_class=view.asset_class,
+                    currency=view.currency,
+                    code_hint=HOLDING_CODE_HINT.get(view.asset_class),
+                    reason=HOLDING_REASON,
+                )
+            )
+    return pending
+
+
+def _by_ticker(events: Iterable[IncomeEvent]) -> list[IncomeLine]:
+    totals: dict[str, Money] = defaultdict(lambda: ZERO)
+    for event in events:
+        totals[event.ticker] = totals[event.ticker] + event.amount
+    return [IncomeLine(ticker, amount) for ticker, amount in sorted(totals.items())]
+
+
+def _income_reason(event: IncomeEvent, asset_class: AssetClass) -> str | None:
+    """Motivo para o provento ficar fora dos códigos; `None` = entra no código dele."""
+    if event.amount.currency is not BRL:
+        return FOREIGN_INCOME
+    if event.kind is IncomeKind.OTHER:
+        return OTHER_KIND
+    if _INCOME_CLASS.get(event.kind) is asset_class:
+        return None
+    if event.kind is IncomeKind.DIVIDEND and asset_class is AssetClass.BDRS:
+        return BDR_DIVIDEND
+    return OTHER_INCOME
+
+
+def _bonus(
+    entries: Iterable[LedgerEntry], classes: dict[str, AssetClass], year: int
+) -> list[IncomeLine]:
+    totals: dict[str, Money] = defaultdict(lambda: ZERO)
+    for event in entries:
+        if (
+            isinstance(event, CorporateEvent)
+            and event.kind is CorporateEventKind.BONUS
+            and event.event_date.year == year
+            and event.currency is BRL
+            and event.unit_cost is not None
+            and classes.get(event.ticker) is AssetClass.ACOES
+        ):
+            totals[event.ticker] = totals[event.ticker] + event.unit_cost * event.quantity
+    return [IncomeLine(ticker, amount) for ticker, amount in sorted(totals.items())]
+
+
+def _entry_date(entry: LedgerEntry) -> date:
+    if isinstance(entry, Trade):
+        return entry.trade_date
+    return entry.event_date if isinstance(entry, CorporateEvent) else entry.ex_date
+
+
+def _years(dates: Iterable[date], today: date) -> list[int]:
+    """Do primeiro ano com lançamento ou provento até o ano corrente, do mais novo."""
+    first = max(min((d.year for d in dates), default=today.year - 1), FIRST_DECLARATION_YEAR)
+    return list(range(today.year, first - 1, -1))
+
+
+def irpf_report(  # noqa: PLR0917 - os repositórios de tudo que vai para a declaração
+    ledger: LedgerRepository,
+    assets: AssetRepository,
+    income: IncomeRepository,
+    holdings: HoldingRepository,
+    tax: TaxRepository,
+    user_id: uuid.UUID,
+    year: int,
+    today: date,
+) -> IrpfReport:
+    all_income = income.list_events(user_id)
+    data = load_tax_data(
+        ledger,
+        assets,
+        tax,
+        user_id,
+        extra=((e.ticker, e.amount.currency) for e in all_income),
+    )
+    lines, pending = _assets(data, year)
+    pending += _holdings_of_year(list_holdings(holdings, user_id), year)
+
+    events = [e for e in all_income if e.pay_date.year == year]
+    reasons = {id(e): _income_reason(e, data.classes[e.ticker]) for e in events}
+    coded = [e for e in events if reasons[id(e)] is None]
+    other = [
+        OtherIncome(e.ticker, e.kind, e.amount, reason)
+        for e in events
+        if (reason := reasons[id(e)]) is not None
+    ]
+
+    report = tax_report_from(data)
+    mine = [m for m in report.months if m.month.year == year]
+    upto = [m for m in report.months if m.month.year <= year]
+    losses = (
+        {pool: upto[-1].pools[pool].loss_after for pool in TaxPool}
+        if upto
+        else report.opening_losses
+    )
+    exempt = ZERO
+    for month in mine:
+        exempt += month.pools[TaxPool.COMMON].exempt_gain
+    return IrpfReport(
+        year=year,
+        years=_years(
+            [*(_entry_date(e) for e in data.entries), *(e.pay_date for e in all_income)], today
+        ),
+        codes_confirmed=codes_confirmed(year),
+        assets=lines,
+        pending=pending,
+        dividends=_by_ticker(e for e in coded if e.kind is IncomeKind.DIVIDEND),
+        fii_income=_by_ticker(e for e in coded if e.kind is IncomeKind.FII_INCOME),
+        jcp=_by_ticker(e for e in coded if e.kind is IncomeKind.JCP),
+        bonus=_bonus(data.entries, data.classes, year),
+        exempt_stock_gains=exempt,
+        other_income=other,
+        months=mine,
+        losses_end=losses,
+        withholding_left_end=mine[-1].withholding_left if mine else ZERO,
+    )

@@ -13,6 +13,7 @@ Coração do sistema. Código **sem I/O**: não acessa banco, rede, arquivo nem 
 | `benchmark.py` | Comparação com o CDI: porta `RateProvider` (taxas diárias), `compound_pct(taxas, início, fim)` (CDI dos dias úteis d com início ≤ d < fim; sem cobertura completa, `None`) e `compare_periods(períodos, taxas, desde)` → `Comparison` (rendimento e CDI encadeados nos mesmos dias; `pct_of_benchmark`). Os períodos vêm de `holdings.valuation_periods` (de um saldo informado ao seguinte, Modified Dietz). |
 | `market.py` | `Quote` (preço, variação do dia em %, horário) e a porta `QuoteProvider` (ticker → moeda da posição; devolve só as cotações obtidas, nunca lança por um ativo). Porta `MarketIndicatorProvider` (`get_symbols`: símbolo do provedor → moeda esperada, vindo de uma lista fixa do servidor; devolve as cotações obtidas chaveadas pelo símbolo pedido, nunca lança). |
 | `portfolio` | Carteira derivada do ledger: posições abertas, preço médio e resultados realizados (ver [portfolio/README.md](portfolio/README.md)). |
+| `tax` | Motor fiscal: regras versionadas com fonte, apuração mensal de renda variável, DARF, dias úteis e códigos do IRPF (ver [tax/README.md](tax/README.md)). |
 
 ## Exemplo
 
@@ -40,6 +41,6 @@ state.realized[0].profit  # R$ 192,00 (596,00 líquido − 404,00 de custo)
 - Day trade: compra e venda do mesmo ticker no mesmo dia são **recusadas** (`UnsupportedOperationError`) até existir a separação de day trade (o preço médio do swing trade exclui essas operações).
 - Cadastro global de ativos (`Asset`: setor, CNPJ, tipo para regras fiscais). A classe de alocação já existe (`portfolio/classes.py`).
 
-> Os custos da operação entram no preço médio, convenção das plataformas e base do cálculo de IR. Antes de o motor fiscal usar `SaleResult.profit`, a regra deve ser validada na fonte (skill `tax-rules`, status `confirmar`; pendências em `docs/fiscal/duvidas.md`).
+> Os custos da operação entram no preço médio, convenção das plataformas e base do cálculo de IR. A regra foi validada (Perguntão IRPF 2026, pergunta 708; IN RFB 1.585/2015, art. 56, § 3º) e o motor fiscal usa `SaleResult.profit` (ver `tax/`).
 
 Regras de código: `.claude/rules/python.md` e `.claude/rules/money-and-dates.md`.

@@ -1,0 +1,467 @@
+"""Imposto de renda: apuração mensal de renda variável (DARF) e prejuízo inicial.
+
+- `GET /tax/monthly`: meses com venda, recalculados do ledger (nada de imposto é
+  guardado), com o termômetro dos R$ 20 mil, o prejuízo por grupo, o IRRF estimado e
+  o DARF; e as vendas que ficam fora da apuração mensal, com o motivo.
+- `PUT /tax/opening-losses`: prejuízo a compensar de antes do primeiro lançamento
+  (operações comuns e FII). Mutação: exige o header anti-CSRF.
+- `GET /tax/irpf?year=AAAA`: o que vai para a declaração do ano (padrão: o ano
+  anterior). Bens e Direitos de bolsa pelo custo em 31/12, rendimentos por ativo e a
+  renda variável do ano; exterior e investimentos pelo valor ficam para conferir.
+
+Sempre do usuário da sessão. Valores em string decimal; toda resposta traz o aviso.
+Os GETs também exigem o header anti-CSRF (são caros: reproduzem o ledger inteiro), saem
+com `Cache-Control: no-store` (a declaração não fica no cache do navegador) e passam
+pelo `ReportGate`: um relatório por pessoa e poucos no processo (429/503 na hora).
+"""
+
+import uuid
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
+from datetime import date
+from decimal import Decimal
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from pydantic import BaseModel, ConfigDict, Field
+
+from carteira.adapters.persistence.repositories import (
+    AssetRepository,
+    AuditRepository,
+    HoldingRepository,
+    IncomeRepository,
+    LedgerRepository,
+    TaxRepository,
+)
+from carteira.api.deps import (
+    CurrentUserId,
+    Today,
+    assets,
+    audit,
+    holdings,
+    income,
+    ledger,
+    require_web_client,
+    tax,
+)
+from carteira.api.formatting import cents, money_out, plain
+from carteira.api.report_gate import ReportBusyError, ReportGate, get_report_gate
+from carteira.application import irpf as irpf_cases
+from carteira.application import tax as tax_cases
+from carteira.domain.errors import DomainError
+from carteira.domain.money import Currency, Money
+from carteira.domain.tax import irpf as codes
+from carteira.domain.tax.monthly import MonthTax, PoolMonth
+from carteira.domain.tax.rules import (
+    STOCK_EXEMPTION_LIMIT,
+    TaxPool,
+    Versioned,
+    in_force,
+    sources_in_force,
+)
+
+router = APIRouter(prefix="/tax", tags=["imposto de renda"])
+Ledger = Annotated[LedgerRepository, Depends(ledger)]
+Assets = Annotated[AssetRepository, Depends(assets)]
+Tax = Annotated[TaxRepository, Depends(tax)]
+Audit = Annotated[AuditRepository, Depends(audit)]
+Income = Annotated[IncomeRepository, Depends(income)]
+Holdings = Annotated[HoldingRepository, Depends(holdings)]
+Gate = Annotated[ReportGate, Depends(get_report_gate)]
+DISCLAIMER = "Confira com um contador; regras podem mudar."
+_HUNDRED = Decimal(100)
+
+
+class PoolOut(BaseModel):
+    pool: str
+    result: str
+    exempt_gain: str
+    loss_before: str
+    loss_used: str
+    loss_after: str
+    taxable: str
+    rate_pct: str
+    tax: str
+
+
+class SaleOut(BaseModel):
+    trade_date: date
+    ticker: str
+    kind: str
+    gross: str
+    profit: str
+    settlement_date: bool
+    cost_pending: bool
+
+
+class MonthOut(BaseModel):
+    month: str
+    stock_sales: str
+    stock_exemption_limit: str
+    stock_exempt: bool
+    pools: list[PoolOut]
+    tax_due: str
+    withholding: str
+    withholding_used: str
+    withholding_left: str
+    carried_in: str
+    darf: str
+    carried_out: str
+    darf_code: str
+    due_date: date | None
+    estimated: bool
+    cost_pending: bool
+    units_exempt: bool
+    sales: list[SaleOut]
+
+
+class OutsideOut(BaseModel):
+    trade_date: date
+    ticker: str
+    asset_class: str
+    currency: str
+    profit: str
+    reason: str
+
+
+class LossesOut(BaseModel):
+    comum: str
+    fii: str
+
+
+class SourceOut(BaseModel):
+    citation: str
+    url: str
+
+
+class MonthlyTaxOut(BaseModel):
+    disclaimer: str
+    # Limite de isenção das ações vigente hoje (termômetro do mês corrente).
+    stock_exemption_limit_now: str
+    sources: list[SourceOut]
+    opening_losses: LossesOut
+    months: list[MonthOut]
+    outside: list[OutsideOut]
+
+
+class LossesIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    comum: Decimal = Field(ge=0, max_digits=15, decimal_places=2)
+    fii: Decimal = Field(ge=0, max_digits=15, decimal_places=2)
+
+
+def _pool_out(pool: TaxPool, item: PoolMonth) -> PoolOut:
+    return PoolOut(
+        pool=pool.value,
+        result=money_out(item.result),
+        exempt_gain=money_out(item.exempt_gain),
+        loss_before=money_out(item.loss_before),
+        loss_used=money_out(item.loss_used),
+        loss_after=money_out(item.loss_after),
+        taxable=money_out(item.taxable),
+        rate_pct=plain(item.rate * _HUNDRED),
+        tax=money_out(item.tax),
+    )
+
+
+def _month_out(item: MonthTax) -> MonthOut:
+    return MonthOut(
+        month=str(item.month),
+        stock_sales=money_out(item.stock_sales),
+        stock_exemption_limit=money_out(item.stock_exemption_limit),
+        stock_exempt=item.stock_exempt,
+        pools=[_pool_out(pool, item.pools[pool]) for pool in TaxPool],
+        tax_due=money_out(item.tax_due),
+        withholding=money_out(item.withholding),
+        withholding_used=money_out(item.withholding_used),
+        withholding_left=money_out(item.withholding_left),
+        carried_in=money_out(item.carried_in),
+        darf=money_out(item.darf),
+        carried_out=money_out(item.carried_out),
+        darf_code=item.darf_code,
+        due_date=item.due_date,
+        estimated=item.estimated,
+        cost_pending=item.cost_pending,
+        units_exempt=item.units_exempt,
+        sales=[
+            SaleOut(
+                trade_date=s.day,
+                ticker=s.ticker,
+                kind=s.kind.value,
+                gross=money_out(s.gross),
+                profit=money_out(s.profit),
+                settlement_date=s.settlement_date,
+                cost_pending=s.cost_pending,
+            )
+            for s in item.sales
+        ],
+    )
+
+
+def _losses_out(losses: Mapping[TaxPool, Money]) -> LossesOut:
+    return LossesOut(comum=money_out(losses[TaxPool.COMMON]), fii=money_out(losses[TaxPool.FII]))
+
+
+_BUSY_PERSON = "O cálculo do imposto ainda está rodando. Tente de novo em instantes."
+_BUSY_SERVER = "Muitos cálculos ao mesmo tempo. Tente de novo em instantes."
+
+
+@contextmanager
+def _report_slot(gate: ReportGate, user_id: uuid.UUID) -> Iterator[None]:
+    try:
+        with gate.slot(user_id):
+            yield
+    except ReportBusyError as busy:
+        if busy.per_user:
+            raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, _BUSY_PERSON) from None
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, _BUSY_SERVER) from None
+
+
+def _no_store(response: Response) -> None:
+    response.headers["Cache-Control"] = "no-store"
+
+
+@router.get("/monthly", dependencies=[Depends(require_web_client)])
+def monthly(  # noqa: PLR0917 - repositórios, limite e cabeçalhos do relatório
+    user_id: CurrentUserId,
+    repo: Ledger,
+    asset_repo: Assets,
+    tax_repo: Tax,
+    today: Today,
+    gate: Gate,
+    response: Response,
+) -> MonthlyTaxOut:
+    _no_store(response)
+    try:
+        with _report_slot(gate, user_id):
+            report = tax_cases.tax_report(repo, asset_repo, tax_repo, user_id)
+    except (ArithmeticError, DomainError):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "Valores fora do intervalo aceito."
+        ) from None
+    return MonthlyTaxOut(
+        disclaimer=DISCLAIMER,
+        stock_exemption_limit_now=cents(in_force(STOCK_EXEMPTION_LIMIT, today)),
+        sources=[SourceOut(citation=s.citation, url=s.url) for s in sources_in_force(today)],
+        opening_losses=_losses_out(report.opening_losses),
+        months=[_month_out(m) for m in report.months],
+        outside=[
+            OutsideOut(
+                trade_date=o.day,
+                ticker=o.ticker,
+                asset_class=o.asset_class.value,
+                currency=o.currency.value,
+                profit=money_out(o.profit),
+                reason=o.reason,
+            )
+            for o in report.outside
+        ],
+    )
+
+
+@router.put("/opening-losses", dependencies=[Depends(require_web_client)])
+def update_opening_losses(
+    body: LossesIn, user_id: CurrentUserId, tax_repo: Tax, audit_repo: Audit
+) -> LossesOut:
+    try:
+        tax_cases.set_opening_losses(
+            tax_repo, user_id, {TaxPool.COMMON: body.comum, TaxPool.FII: body.fii}
+        )
+    except DomainError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
+    audit_repo.record(user_id, "tax.opening_losses", "Prejuízo a compensar inicial atualizado")
+    return _losses_out(tax_cases.opening_losses(tax_repo, user_id))
+
+
+class AssetLineOut(BaseModel):
+    ticker: str
+    asset_class: str
+    code: str | None
+    code_label: str | None
+    quantity_before: str
+    cost_before: str
+    quantity: str
+    cost: str
+    description: str
+    cost_pending: bool
+    estimated: bool
+
+
+class PendingAssetOut(BaseModel):
+    name: str
+    asset_class: str
+    currency: str
+    code_hint: str | None
+    reason: str
+    quantity: str | None
+    cost: str | None
+
+
+class IncomeItemOut(BaseModel):
+    ticker: str
+    amount: str
+
+
+class IncomeGroupOut(BaseModel):
+    sheet: str | None  # "isentos" ou "exclusivos"
+    code: str | None
+    label: str | None
+    items: list[IncomeItemOut]
+    total: str
+
+
+class ExemptGainOut(BaseModel):
+    sheet: str | None
+    code: str | None
+    label: str | None
+    amount: str
+
+
+class IncomeOut(BaseModel):
+    dividends: IncomeGroupOut
+    fii_income: IncomeGroupOut
+    jcp: IncomeGroupOut
+    bonus: IncomeGroupOut
+    exempt_stock_gains: ExemptGainOut
+
+
+class OtherIncomeOut(BaseModel):
+    ticker: str
+    kind: str
+    currency: str
+    amount: str
+    reason: str
+
+
+class IrpfOut(BaseModel):
+    disclaimer: str
+    year: int
+    years: list[int]
+    codes_confirmed: bool
+    sources: list[SourceOut]
+    assets: list[AssetLineOut]
+    pending: list[PendingAssetOut]
+    income: IncomeOut
+    other_income: list[OtherIncomeOut]
+    months: list[MonthOut]
+    losses_end: LossesOut
+    withholding_left_end: str
+
+
+def _group(
+    versions: tuple[Versioned[codes.DeclarationCode], ...],
+    lines: list[irpf_cases.IncomeLine],
+    year: int,
+) -> IncomeGroupOut:
+    code = codes.declaration_code(versions, year)
+    total = Money.zero(Currency.BRL)
+    for line in lines:
+        total += line.amount
+    return IncomeGroupOut(
+        sheet=code.group if code else None,
+        code=code.code if code else None,
+        label=code.label if code else None,
+        items=[IncomeItemOut(ticker=i.ticker, amount=money_out(i.amount)) for i in lines],
+        total=money_out(total),
+    )
+
+
+def _asset_out(item: irpf_cases.AssetLine) -> AssetLineOut:
+    return AssetLineOut(
+        ticker=item.ticker,
+        asset_class=item.asset_class.value,
+        code=str(item.code) if item.code else None,
+        code_label=item.code.label if item.code else None,
+        quantity_before=plain(item.quantity_before),
+        cost_before=money_out(item.cost_before),
+        quantity=plain(item.quantity),
+        cost=money_out(item.cost),
+        description=item.description,
+        cost_pending=item.cost_pending,
+        estimated=item.estimated,
+    )
+
+
+def _pending_out(item: irpf_cases.PendingAsset) -> PendingAssetOut:
+    return PendingAssetOut(
+        name=item.name,
+        asset_class=item.asset_class.value,
+        currency=item.currency.value,
+        code_hint=item.code_hint,
+        reason=item.reason,
+        quantity=None if item.quantity is None else plain(item.quantity),
+        cost=None if item.cost is None else money_out(item.cost),
+    )
+
+
+def _irpf_out(report: irpf_cases.IrpfReport) -> IrpfOut:
+    year = report.year
+    exempt = codes.declaration_code(codes.EXEMPT_STOCK_GAINS, year)
+    return IrpfOut(
+        disclaimer=DISCLAIMER,
+        year=year,
+        years=report.years,
+        codes_confirmed=report.codes_confirmed,
+        sources=[
+            SourceOut(citation=s.citation, url=s.url) for s in (codes.AJUDA_2026, codes.COST_RULE)
+        ],
+        assets=[_asset_out(a) for a in report.assets],
+        pending=[_pending_out(p) for p in report.pending],
+        income=IncomeOut(
+            dividends=_group(codes.DIVIDENDS, report.dividends, year),
+            fii_income=_group(codes.FII_INCOME, report.fii_income, year),
+            jcp=_group(codes.JCP, report.jcp, year),
+            bonus=_group(codes.BONUS_SHARES, report.bonus, year),
+            exempt_stock_gains=ExemptGainOut(
+                sheet=exempt.group if exempt else None,
+                code=exempt.code if exempt else None,
+                label=exempt.label if exempt else None,
+                amount=money_out(report.exempt_stock_gains),
+            ),
+        ),
+        other_income=[
+            OtherIncomeOut(
+                ticker=o.ticker,
+                kind=o.kind.value,
+                currency=o.amount.currency.value,
+                amount=money_out(o.amount),
+                reason=o.reason,
+            )
+            for o in report.other_income
+        ],
+        months=[_month_out(m) for m in report.months],
+        losses_end=_losses_out(report.losses_end),
+        withholding_left_end=money_out(report.withholding_left_end),
+    )
+
+
+@router.get("/irpf", dependencies=[Depends(require_web_client)])
+def irpf(  # noqa: PLR0917 - os repositórios de tudo que vai para a declaração
+    user_id: CurrentUserId,
+    repo: Ledger,
+    asset_repo: Assets,
+    income_repo: Income,
+    holding_repo: Holdings,
+    tax_repo: Tax,
+    today: Today,
+    gate: Gate,
+    response: Response,
+    year: Annotated[
+        int | None, Query(ge=irpf_cases.FIRST_DECLARATION_YEAR, description="Ano-calendário")
+    ] = None,
+) -> IrpfOut:
+    _no_store(response)
+    chosen = year if year is not None else today.year - 1
+    if chosen > today.year:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Esse ano ainda não começou.")
+    try:
+        with _report_slot(gate, user_id):
+            report = irpf_cases.irpf_report(
+                repo, asset_repo, income_repo, holding_repo, tax_repo, user_id, chosen, today
+            )
+    except (ArithmeticError, DomainError):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "Valores fora do intervalo aceito."
+        ) from None
+    return _irpf_out(report)

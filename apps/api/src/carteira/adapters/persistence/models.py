@@ -86,6 +86,9 @@ class TradeRow(_Timestamps, Base):
     fees: Mapped[Decimal] = mapped_column(Numeric(20, 2))
     currency: Mapped[str] = mapped_column(String(3))
     dedupe_key: Mapped[str] = mapped_column(String(64))
+    # Data da liquidação (extrato de Movimentação), não do pregão: o mês do IR fica como
+    # estimativa até outra fonte (Excel de Negociação, modelo, lançamento) trazer o pregão.
+    is_settlement_date: Mapped[bool] = mapped_column(Boolean, server_default="false")
 
 
 # Valores aceitos nas colunas de enum (espelham os StrEnum do domínio).
@@ -396,3 +399,21 @@ class WatchlistItemRow(_Timestamps, Base):
     ceiling_price: Mapped[Decimal | None] = mapped_column(Numeric(20, 8))
     # Texto livre (P2): o servidor recusa número de conta, agência e CPF.
     note: Mapped[str | None] = mapped_column(String(120))
+
+
+class TaxOpeningLossRow(_Timestamps, Base):
+    """Prejuízo a compensar de antes do primeiro lançamento, por grupo de compensação
+    (operações comuns ou FII), informado pela pessoa. O saldo dos meses seguintes é
+    sempre recalculado do ledger; só este ponto de partida é guardado."""
+
+    __tablename__ = "tax_opening_losses"
+    __table_args__ = (
+        CheckConstraint("pool IN ('comum', 'fii')", name="pool_valid"),
+        CheckConstraint("amount >= 0", name="amount_not_negative"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    pool: Mapped[str] = mapped_column(String(8), primary_key=True)
+    amount: Mapped[Decimal] = mapped_column(Numeric(20, 2))

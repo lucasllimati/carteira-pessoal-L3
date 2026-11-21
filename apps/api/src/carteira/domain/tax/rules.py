@@ -1,0 +1,192 @@
+"""Regras fiscais versionadas: valor, vigência e fonte legal (regra fiscal.md).
+
+O cálculo pede a regra **vigente na data do fato gerador** (`in_force(regra, dia)`),
+nunca a "atual". Mudou a lei: acrescente uma versão nova com `valid_from`, feche a
+anterior com `valid_to` e cite a fonte; nunca altere uma versão já usada.
+"""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal
+from enum import StrEnum
+
+from carteira.domain.errors import DomainError
+
+
+class NoRuleInForceError(DomainError):
+    """Não há regra cadastrada para a data: o app não inventa alíquota nem limite."""
+
+
+@dataclass(frozen=True, slots=True)
+class LegalSource:
+    citation: str  # "Lei 11.033/2004, art. 3º, I"
+    url: str
+
+
+@dataclass(frozen=True, slots=True)
+class Versioned[T]:
+    value: T
+    valid_from: date
+    valid_to: date | None  # inclusive; None = em vigor
+    sources: tuple[LegalSource, ...]
+
+    def covers(self, day: date) -> bool:
+        return self.valid_from <= day and (self.valid_to is None or day <= self.valid_to)
+
+
+def in_force[T](versions: Sequence[Versioned[T]], day: date) -> T:
+    """Valor da versão vigente em `day`; sem versão, `NoRuleInForceError`."""
+    for version in versions:
+        if version.covers(day):
+            return version.value
+    raise NoRuleInForceError(f"Sem regra fiscal cadastrada para {day.isoformat()}.")
+
+
+class TaxPool(StrEnum):
+    """Grupos em que o prejuízo se compensa (cada um com a sua alíquota)."""
+
+    COMMON = "comum"  # operações comuns: ações, ETF de renda variável e BDR
+    FII = "fii"  # cotas de FII e Fiagro
+
+
+class SaleKind(StrEnum):
+    STOCK = "acao"
+    ETF = "etf"
+    BDR = "bdr"
+    FII = "fii"
+
+
+POOL_OF: dict[SaleKind, TaxPool] = {
+    SaleKind.STOCK: TaxPool.COMMON,
+    SaleKind.ETF: TaxPool.COMMON,
+    SaleKind.BDR: TaxPool.COMMON,
+    SaleKind.FII: TaxPool.FII,
+}
+
+
+# Fontes (links oficiais).
+_LEI_11033 = "https://www.planalto.gov.br/ccivil_03/_ato2004-2006/2004/lei/l11033.htm"
+_LEI_8668 = "https://www.planalto.gov.br/ccivil_03/leis/l8668.htm"
+_LEI_9430 = "https://www.planalto.gov.br/ccivil_03/leis/l9430.htm"
+_IN_1585 = "https://normas.receita.fazenda.gov.br/sijut2consulta/link.action?idAto=67494"
+_PERGUNTAO_2026 = (
+    "https://www.gov.br/receitafederal/pt-br/centrais-de-conteudo/publicacoes/"
+    "perguntas-e-respostas/dirpf/p-r-irpf-2026-v1-00-2026-04-23.pdf"
+)
+
+# Lei 11.033/2004 em vigor desde 1º/1/2005 (art. 2º e 3º).
+_SINCE_2005 = date(2005, 1, 1)
+
+RATES: dict[TaxPool, tuple[Versioned[Decimal], ...]] = {
+    TaxPool.COMMON: (
+        Versioned(
+            Decimal("0.15"),
+            _SINCE_2005,
+            None,
+            (
+                LegalSource("Lei 11.033/2004, art. 2º, II", _LEI_11033),
+                LegalSource("IN RFB 1.585/2015, arts. 56 e 57", _IN_1585),
+            ),
+        ),
+    ),
+    # FII: 20% desde a Lei 9.779/1999 (redação do art. 18); Fiagro: art. 20-D.
+    TaxPool.FII: (
+        Versioned(
+            Decimal("0.20"),
+            date(1999, 1, 20),
+            None,
+            (
+                LegalSource("Lei 8.668/1993, arts. 18 e 20-D", _LEI_8668),
+                LegalSource("IN RFB 1.585/2015, art. 37", _IN_1585),
+            ),
+        ),
+    ),
+}
+
+# Isenção do ganho de ações (só ações) quando as alienações do mês somam até o limite.
+STOCK_EXEMPTION_LIMIT: tuple[Versioned[Decimal], ...] = (
+    Versioned(
+        Decimal("20000.00"),
+        _SINCE_2005,
+        None,
+        (
+            LegalSource("Lei 11.033/2004, art. 3º, I", _LEI_11033),
+            LegalSource("IN RFB 1.585/2015, art. 59", _IN_1585),
+        ),
+    ),
+)
+
+# IRRF ("dedo-duro") sobre o valor das alienações nas operações comuns.
+WITHHOLDING_RATE: tuple[Versioned[Decimal], ...] = (
+    Versioned(
+        Decimal("0.00005"),
+        _SINCE_2005,
+        None,
+        (
+            LegalSource("Lei 11.033/2004, art. 2º, § 1º, IV", _LEI_11033),
+            LegalSource("IN RFB 1.585/2015, art. 63", _IN_1585),
+        ),
+    ),
+)
+
+# Retenção de valor igual ou menor que este fica dispensada (soma do mês).
+WITHHOLDING_WAIVER: tuple[Versioned[Decimal], ...] = (
+    Versioned(
+        Decimal("1.00"),
+        _SINCE_2005,
+        None,
+        (LegalSource("Lei 11.033/2004, art. 2º, §§ 4º e 5º", _LEI_11033),),
+    ),
+)
+
+# DARF abaixo do mínimo não é pago: soma-se ao dos meses seguintes.
+DARF_MINIMUM: tuple[Versioned[Decimal], ...] = (
+    Versioned(
+        Decimal("10.00"),
+        date(1997, 1, 1),
+        None,
+        (LegalSource("Lei 9.430/1996, art. 68, § 1º", _LEI_9430),),
+    ),
+)
+
+# Código de receita do DARF de ganhos líquidos em bolsa (pessoa física).
+DARF_CODE: tuple[Versioned[str], ...] = (
+    Versioned(
+        "6015",
+        _SINCE_2005,
+        None,
+        (LegalSource("Perguntas e Respostas IRPF 2026, pergunta 730", _PERGUNTAO_2026),),
+    ),
+)
+
+
+def sources_in_force(day: date) -> list[LegalSource]:
+    """Fontes das regras da apuração mensal vigentes em `day`, sem repetir, em ordem."""
+    groups: list[Sequence[Versioned[object]]] = [
+        *RATES.values(),
+        STOCK_EXEMPTION_LIMIT,
+        WITHHOLDING_RATE,
+        WITHHOLDING_WAIVER,
+        DARF_MINIMUM,
+        DARF_CODE,
+    ]
+    seen: list[LegalSource] = []
+    for versions in groups:
+        for version in versions:
+            if version.covers(day):
+                seen.extend(src for src in version.sources if src not in seen)
+    return seen
+
+
+def monthly_rules_cover(day: date) -> bool:
+    """Há regra cadastrada para a apuração mensal nesta data? (Antes de 2005, não.)"""
+    groups: list[Sequence[Versioned[object]]] = [
+        *RATES.values(),
+        STOCK_EXEMPTION_LIMIT,
+        WITHHOLDING_RATE,
+        WITHHOLDING_WAIVER,
+        DARF_MINIMUM,
+        DARF_CODE,
+    ]
+    return all(any(version.covers(day) for version in versions) for versions in groups)

@@ -1,0 +1,16 @@
+# carteira.domain.tax: motor fiscal (IR mensal, DARF e IRPF)
+
+Regras puras, sem I/O. Toda alíquota, limite e código é um objeto **versionado**: valor, vigência (`valid_from`/`valid_to`) e fonte legal com link oficial (regra `.claude/rules/fiscal.md`). O cálculo usa a versão vigente na data do fato gerador. Casos documentados em `docs/fiscal/casos/`; dúvidas abertas em `docs/fiscal/duvidas.md`.
+
+| Arquivo | Para que serve |
+|---|---|
+| `rules.py` | `LegalSource`, `Versioned[T]` e `in_force(versões, dia)` (sem versão para a data, `NoRuleInForceError`: nunca um palpite). `TaxPool` (grupos de compensação: `comum` = ações, ETF e BDR; `fii` = FII e Fiagro), `SaleKind` e `POOL_OF`. Regras: `RATES` (15% e 20%), `STOCK_EXEMPTION_LIMIT` (R$ 20 mil de alienações de ações no mês), `WITHHOLDING_RATE` (IRRF de 0,005%), `WITHHOLDING_WAIVER` (soma do mês até R$ 1,00 dispensada), `DARF_MINIMUM` (R$ 10) e `DARF_CODE` (6015), cada uma com a lei, a IN ou a pergunta do Perguntão 2026. `sources_in_force(dia)` lista as fontes em vigor, sem repetir; `monthly_rules_cover(dia)` diz se há regra cadastrada (antes de 2005, não: a venda fica fora com o motivo). Toda fonte é `https`. |
+| `monthly.py` | `TaxableSale` (venda em reais: dia, ativo, tipo, valor da alienação `gross`, resultado com custos `profit`, marcas de data de liquidação, custo a informar e unit) e `monthly_tax(vendas, opening_losses=...)` → `MonthTax` por mês com venda, em ordem: termômetro das ações (`stock_sales`, `stock_exempt`), `PoolMonth` por grupo (resultado, ganho isento, prejuízo antes/usado/depois, base, alíquota, imposto em centavos), IRRF estimado do mês e o que sobra no ano, DARF (abaixo do mínimo soma ao próximo), código, vencimento e as marcas `estimated` (data de liquidação do extrato no mês ou no começo do seguinte), `cost_pending` e `units_exempt`. Mês isento: o ganho líquido das ações sai da conta, o prejuízo continua compensável. A ordem das vendas não muda o resultado (hypothesis). |
+| `business_days.py` | Vencimento do DARF: `easter`, `holidays(ano)`, `is_business_day` e `last_business_day(mês)`. Fora sábado, domingo, feriados nacionais (Leis 662/1949, 6.802/1980 e 14.759/2023) e fechamentos bancários (carnaval, Sexta-feira Santa, Corpus Christi): a data mostrada é igual ou anterior à real, nunca depois. |
+| `irpf.py` | Declaração anual: `DeclarationCode`, códigos de Bens e Direitos do ledger (`ASSET_CODES`: ações 03.01, BDR 04.04, FII 07.03, ETF 07.06) e de rendimentos (dividendos 09, FII 99, lucro isento de ações 20 e bonificações 18 nos Isentos; JCP 10 nos Exclusivos), da tabela do programa IRPF 2026. `declaration_code`/`code_for` (ano sem tabela conferida: `None`), `codes_confirmed(ano)` e `description(classe, ativo, quantidade, custo, ano)`: texto da Discriminação pelo custo de aquisição (Lei 9.250/1995, art. 25, § 2º). |
+
+## Decisões
+
+- **Derivado, não guardado:** o IR sai do ledger a cada consulta; só o prejuízo de antes do primeiro lançamento é guardado (`tax_opening_losses`). Corrigir um lançamento corrige o imposto.
+- **Do lado seguro quando a fonte não decide:** vencimento pelo mês do pregão (a IN conta da liquidação, que é igual ou depois) e fechamentos bancários como dias não úteis.
+- **Fora daqui:** day trade (o ledger recusa), exterior (apuração anual da Lei 14.754/2023), renda fixa e fundos (retenção na fonte).

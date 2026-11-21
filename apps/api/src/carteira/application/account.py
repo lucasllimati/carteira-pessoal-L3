@@ -17,6 +17,7 @@ from carteira.adapters.persistence.repositories import (
     LedgerRepository,
     ReserveRepository,
     SessionRepository,
+    TaxRepository,
     UserRepository,
     WatchlistRepository,
 )
@@ -28,7 +29,9 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v3: + eventos corporativos, renda fixa e outros (com movimentos) e metas da reserva.
 # v4: + preço teto e meta na classe de cada ativo (`asset_settings`).
 # v5: + lista de acompanhamento (`watchlist`).
-EXPORT_VERSION: Final = 5
+# v6: + prejuízo a compensar inicial (`tax_opening_losses`) e a marca de data de
+#     liquidação em cada negociação (`is_settlement_date`).
+EXPORT_VERSION: Final = 6
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -64,6 +67,7 @@ class AccountData:
     reserve: ReserveRepository
     asset_settings: AssetSettingsRepository
     watchlist: WatchlistRepository
+    tax: TaxRepository
 
 
 def export_data(
@@ -181,6 +185,9 @@ def _holdings_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonVal
             }
             for row in data.watchlist.list_rows(user_id)
         ],
+        "tax_opening_losses": [
+            {"pool": row.pool, "amount": str(row.amount)} for row in data.tax.list_rows(user_id)
+        ],
     }
 
 
@@ -229,6 +236,7 @@ def _core_export(  # noqa: PLR0917 - partes já carregadas pela exportação
                 "unit_price": _plain(row.unit_price),
                 "fees": str(row.fees),
                 "currency": row.currency,
+                "is_settlement_date": row.is_settlement_date,
                 "created_at": row.created_at.isoformat(),
             }
             for row in ledger.list_trade_rows(user_id)

@@ -1,4 +1,4 @@
-# Modelo de dados: contas, importações, lançamentos, proventos, metas, preço teto, eventos e investimentos por valor
+# Modelo de dados: contas, importações, lançamentos, proventos, metas, preço teto, eventos, investimentos por valor e IR
 
 > Dicionário de dados (skill `data-doc`). Fica em `docs/architecture/` porque a regra `Read(./data/**)` do `.claude/settings.json` também bloqueia `docs/data/`.
 
@@ -14,6 +14,7 @@ erDiagram
     users ||--o{ allocation_targets : "define"
     users ||--o{ user_asset_settings : "define"
     users ||--o{ watchlist_items : "acompanha"
+    users ||--o{ tax_opening_losses : "informa"
     users ||--o{ audit_events : "registra"
     users ||--o{ corporate_events : "possui"
     imports |o--o{ corporate_events : "originou"
@@ -82,11 +83,12 @@ Ledger de compras e vendas: a fonte da verdade. Posição, preço médio e resul
 | fees | NUMERIC(20,2) | não | P2 | Custos da operação, ≥ 0 (check) |
 | currency | VARCHAR(3) | não | P3 | `BRL` ou `USD` |
 | dedupe_key | VARCHAR(64) | não | P3 | SHA-256 de data, ticker, lado, quantidade, preço, custos, moeda e ordem de ocorrência no arquivo |
+| is_settlement_date | BOOLEAN | não | P3 | `true` quando a data é a da liquidação (extrato de Movimentação), não a do pregão: o mês do IR fica como estimativa. Padrão `false`; a importação do extrato marca e a correção da data por outra fonte (`retime_trade`) desmarca. Desde a 0008 (backfill: o que veio do extrato) |
 
 - **Únicos:** `uq_trades__user_id_dedupe_key` (idempotência)
 - **Índices:** `ix_trades__user_id_trade_date`
 - **Origem:** conectores `template_csv` e `b3_negociacao` via `POST /imports`, ou lançamento manual (`POST /trades`, `import_id` nulo; editável e excluível)
-- **Derivados:** posição, preço médio, resultado realizado e alocação (`GET /portfolio`)
+- **Derivados:** posição, preço médio, resultado realizado e alocação (`GET /portfolio`); IR mensal e relatório do IRPF (`GET /tax/monthly`, `GET /tax/irpf`), recalculados a cada consulta
 
 ## `income_events`
 
@@ -165,6 +167,20 @@ Ativos que a pessoa quer acompanhar (comprar no futuro, ver se compensam), negoc
 
 - **Limite:** 100 por pessoa · **Escrita:** `PUT/DELETE /watchlist/{ticker}` (trava por usuário, auditoria só com o código)
 - **LGPD:** exportação v5 (`watchlist`); apagar a conta apaga (cascade)
+
+## `tax_opening_losses`
+
+Prejuízo a compensar de **antes** do primeiro lançamento, por grupo de compensação (desde a 0008). É o único dado fiscal guardado: o prejuízo dos meses seguintes, o imposto e o DARF são recalculados do ledger.
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+|---|---|---|---|---|
+| user_id | UUID | não | P3 | Dono (PK, FK, cascade) |
+| pool | VARCHAR(8) | não | P3 | `comum` (ações, ETF e BDR) ou `fii` (FII e Fiagro) (PK, check) |
+| amount | NUMERIC(20,2) | não | P2 | Valor ≥ 0 (check) e < 10^12 (aplicação); zero apaga a linha |
+| created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+- **Escrita:** `PUT /tax/opening-losses` (header anti-CSRF; auditoria `tax.opening_losses` sem valores)
+- **LGPD:** exportação v6 (`tax_opening_losses`, e `is_settlement_date` em cada negociação); apagar a conta apaga (cascade)
 
 ## `audit_events`
 

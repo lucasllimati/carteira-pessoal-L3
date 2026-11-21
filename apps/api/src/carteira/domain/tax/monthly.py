@@ -1,0 +1,262 @@
+"""Apuração mensal do IR de renda variável no Brasil (operações comuns e FII).
+
+Mecânica (fontes em `rules.py` e nos casos de `docs/fiscal/casos/`):
+
+1. **Ações:** se o total das alienações de ações no mês for até o limite
+   (`STOCK_EXEMPTION_LIMIT`), o resultado líquido positivo das ações no mês é isento
+   (`exempt_gain`); resultado negativo continua sendo prejuízo a compensar.
+2. **Grupos de compensação:** ações, ETF e BDR formam as operações comuns (15%); FII e
+   Fiagro têm o seu grupo (20%). O prejuízo de um grupo só abate ganho do mesmo grupo,
+   sem prazo.
+3. **Imposto do grupo** = (resultado do mês - prejuízo usado) x alíquota, em centavos.
+4. **IRRF estimado** (0,005% das alienações do mês; soma até R$ 1,00 dispensada)
+   abate o imposto do mês; o que sobrar abate os meses seguintes **do mesmo ano**
+   (o saldo do fim do ano vai para a declaração).
+5. **DARF** abaixo do mínimo não é pago: soma-se ao dos meses seguintes. Vencimento no
+   último dia útil do mês seguinte ao da apuração. A IN RFB 1.585/2015, art. 56, § 5º
+   conta do mês da liquidação; usar o do pregão dá uma data igual ou anterior à real
+   (nunca sugere pagar atrasado).
+
+Day trade não entra: o ledger recusa compra e venda do mesmo ativo no mesmo dia.
+"""
+
+from collections import defaultdict
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field
+from datetime import date
+from decimal import ROUND_HALF_EVEN, Decimal, localcontext
+from types import MappingProxyType
+
+from carteira.domain.calendar import YearMonth
+from carteira.domain.errors import InvalidTransactionError
+from carteira.domain.ledger import require_business_date
+from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency, Money
+from carteira.domain.tax.business_days import last_business_day
+from carteira.domain.tax.rules import (
+    DARF_CODE,
+    DARF_MINIMUM,
+    POOL_OF,
+    RATES,
+    STOCK_EXEMPTION_LIMIT,
+    WITHHOLDING_RATE,
+    WITHHOLDING_WAIVER,
+    SaleKind,
+    TaxPool,
+    in_force,
+)
+
+_CENT = Decimal("0.01")
+# Venda com a data de liquidação (extrato) nos primeiros dias do mês pode ser de um
+# pregão do mês anterior: os dois meses ficam como estimativa.
+SETTLEMENT_SPILL_DAYS = 7
+BRL = Currency.BRL
+ZERO = Money.zero(BRL)
+
+
+def _cents(value: Decimal) -> Decimal:
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        return value.quantize(_CENT, rounding=ROUND_HALF_EVEN)
+
+
+@dataclass(frozen=True, slots=True)
+class TaxableSale:
+    """Uma venda no mercado à vista no Brasil, em reais.
+
+    `gross` = preço x quantidade (valor da alienação); `profit` = resultado já com os
+    custos (valor líquido da venda - custo baixado pelo preço médio).
+    """
+
+    day: date
+    ticker: str
+    kind: SaleKind
+    gross: Money
+    profit: Money
+    settlement_date: bool = False  # data do extrato (liquidação), não do pregão
+    cost_pending: bool = False  # preço médio com bonificação sem custo informado
+    # Unit (certificado de depósito de ações): entra como ação, mas a Receita não tem
+    # posição oficial sobre a isenção (docs/fiscal/duvidas.md).
+    is_unit: bool = False
+
+    def __post_init__(self) -> None:
+        require_business_date(self.day, "Data da venda")
+        object.__setattr__(self, "kind", SaleKind(self.kind))
+        if self.gross.currency is not BRL or self.profit.currency is not BRL:
+            raise InvalidTransactionError("A apuração mensal só vale para vendas em reais.")
+        if self.gross.amount < 0:
+            raise InvalidTransactionError("Valor da venda não pode ser negativo.")
+
+    @property
+    def pool(self) -> TaxPool:
+        return POOL_OF[self.kind]
+
+
+@dataclass(frozen=True, slots=True)
+class PoolMonth:
+    """Um grupo de compensação no mês (valores em reais)."""
+
+    result: Money  # resultado tributável do mês, antes da compensação
+    exempt_gain: Money  # ganho isento das ações (só nas operações comuns)
+    loss_before: Money  # prejuízo a compensar no começo do mês
+    loss_used: Money
+    loss_after: Money
+    taxable: Money  # base de cálculo
+    rate: Decimal
+    tax: Money
+
+
+@dataclass(frozen=True, slots=True)
+class MonthTax:
+    month: YearMonth
+    stock_sales: Money  # alienações de ações no mês (termômetro do limite)
+    stock_exemption_limit: Money
+    stock_exempt: bool
+    pools: Mapping[TaxPool, PoolMonth] = field(hash=False)
+    tax_due: Money
+    withholding: Money  # IRRF estimado do mês
+    withholding_used: Money  # do mês e de meses anteriores do ano
+    withholding_left: Money  # sobra para os meses seguintes do ano
+    carried_in: Money  # DARF abaixo do mínimo vindo de meses anteriores
+    darf: Money  # a pagar; zero quando fica abaixo do mínimo
+    carried_out: Money  # vai para o próximo mês com imposto
+    darf_code: str
+    due_date: date | None
+    estimated: bool  # alguma venda pode ter a data da liquidação
+    cost_pending: bool  # algum resultado usa preço médio com custo a informar
+    units_exempt: bool  # mês isento com venda de unit: conferir com um contador
+    sales: tuple[TaxableSale, ...]
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "pools", MappingProxyType(dict(self.pools)))
+
+
+def monthly_tax(
+    sales: Iterable[TaxableSale],
+    *,
+    opening_losses: Mapping[TaxPool, Money] | None = None,
+) -> list[MonthTax]:
+    """Meses com venda, em ordem, com o prejuízo, o IRRF e o DARF carregados entre eles.
+
+    `opening_losses`: prejuízo a compensar de antes do primeiro lançamento (informado
+    pela pessoa). A ordem de `sales` não muda o resultado.
+    """
+    by_month: dict[YearMonth, list[TaxableSale]] = defaultdict(list)
+    for item in sales:
+        by_month[YearMonth.from_date(item.day)].append(item)
+    estimated = _estimated_months(by_month)
+    losses = {pool: (opening_losses or {}).get(pool, ZERO) for pool in TaxPool}
+    if any(loss.amount < 0 or loss.currency is not BRL for loss in losses.values()):
+        raise InvalidTransactionError("Prejuízo a compensar deve ser positivo e em reais.")
+    withholding_left, carried = ZERO, ZERO
+    result: list[MonthTax] = []
+    for month in sorted(by_month):
+        if result and result[-1].month.year != month.year:
+            withholding_left = ZERO  # saldo de IRRF não passa de um ano para o outro
+        items = tuple(sorted(by_month[month], key=_sale_order))
+        month_tax = _month(
+            month, items, losses, withholding_left, carried, estimated=month in estimated
+        )
+        losses = {pool: month_tax.pools[pool].loss_after for pool in TaxPool}
+        withholding_left, carried = month_tax.withholding_left, month_tax.carried_out
+        result.append(month_tax)
+    return result
+
+
+def _sale_order(item: TaxableSale) -> tuple[date, str, str, Decimal, Decimal]:
+    return (item.day, item.ticker, item.kind.value, item.gross.amount, item.profit.amount)
+
+
+def _estimated_months(by_month: Mapping[YearMonth, list[TaxableSale]]) -> set[YearMonth]:
+    flagged: set[YearMonth] = set()
+    for month, items in by_month.items():
+        for item in items:
+            if item.settlement_date:
+                flagged.add(month)
+                if item.day.day <= SETTLEMENT_SPILL_DAYS:
+                    flagged.add(month.previous())
+    return flagged
+
+
+def _month(
+    month: YearMonth,
+    items: tuple[TaxableSale, ...],
+    losses: Mapping[TaxPool, Money],
+    withholding_left: Money,
+    carried_in: Money,
+    *,
+    estimated: bool,
+) -> MonthTax:
+    day = month.first_day()
+    limit = Money(in_force(STOCK_EXEMPTION_LIMIT, day), BRL)
+    stock_sales = _total(i.gross for i in items if i.kind is SaleKind.STOCK)
+    exempt = stock_sales.amount <= limit.amount
+    pools = {
+        pool: _pool_month(pool, items, losses[pool], exempt=exempt, day=day) for pool in TaxPool
+    }
+    tax_due = _total(p.tax for p in pools.values())
+    withholding = _withholding(items, day)
+    available = withholding + withholding_left
+    used = available if available.amount <= tax_due.amount else tax_due
+    owed = tax_due - used + carried_in
+    payable = owed.amount >= in_force(DARF_MINIMUM, day)
+    return MonthTax(
+        month=month,
+        stock_sales=stock_sales,
+        stock_exemption_limit=limit,
+        stock_exempt=exempt,
+        pools=pools,
+        tax_due=tax_due,
+        withholding=withholding,
+        withholding_used=used,
+        withholding_left=available - used,
+        carried_in=carried_in,
+        darf=owed if payable else ZERO,
+        carried_out=ZERO if payable else owed,
+        darf_code=in_force(DARF_CODE, day),
+        due_date=last_business_day(month.next()) if payable else None,
+        estimated=estimated,
+        cost_pending=any(i.cost_pending for i in items),
+        units_exempt=exempt and any(i.is_unit for i in items if i.kind is SaleKind.STOCK),
+        sales=items,
+    )
+
+
+def _pool_month(
+    pool: TaxPool,
+    items: tuple[TaxableSale, ...],
+    loss_before: Money,
+    *,
+    exempt: bool,
+    day: date,
+) -> PoolMonth:
+    mine = [i for i in items if i.pool is pool]
+    stock_net = _total(i.profit for i in mine if i.kind is SaleKind.STOCK)
+    others = _total(i.profit for i in mine if i.kind is not SaleKind.STOCK)
+    # Mês isento: o ganho líquido das ações sai da conta; prejuízo continua compensável.
+    exempt_gain = stock_net if exempt and stock_net.amount > 0 else ZERO
+    result = others + (stock_net - exempt_gain)
+    rate = in_force(RATES[pool], day)
+    if result.amount <= 0:
+        loss_after = loss_before - result
+        return PoolMonth(result, exempt_gain, loss_before, ZERO, loss_after, ZERO, rate, ZERO)
+    used = loss_before if loss_before.amount <= result.amount else result
+    taxable = result - used
+    tax = Money(_cents(taxable.amount * rate), BRL)
+    return PoolMonth(result, exempt_gain, loss_before, used, loss_before - used, taxable, rate, tax)
+
+
+def _withholding(items: tuple[TaxableSale, ...], day: date) -> Money:
+    """IRRF estimado: 0,005% das alienações do mês; a soma do mês até R$ 1,00 é dispensada.
+
+    Lei 11.033/2004, art. 2º, §§ 4º e 5º (o limite olha a soma de todas as operações do
+    mês). Supõe uma corretora só: com várias, cada uma retém sobre as suas.
+    """
+    rate, waiver = in_force(WITHHOLDING_RATE, day), in_force(WITHHOLDING_WAIVER, day)
+    value = _cents(sum((item.gross.amount for item in items), Decimal(0)) * rate)
+    return Money(value if value > waiver else Decimal(0), BRL)
+
+
+def _total(values: Iterable[Money]) -> Money:
+    total = ZERO
+    for value in values:
+        total += value
+    return total

@@ -25,6 +25,7 @@ from carteira.adapters.persistence.models import (
     PriceHistoryRow,
     ReserveGoalRow,
     SessionRow,
+    TaxOpeningLossRow,
     TradeRow,
     UserRow,
     WatchlistItemRow,
@@ -181,8 +182,13 @@ class LedgerRepository:
         user_id: uuid.UUID,
         import_id: uuid.UUID | None,
         trades: Sequence[tuple[Trade, str]],
+        *,
+        settlement_dates: bool = False,
     ) -> int:
-        """Insere ignorando chaves já existentes (idempotente). Devolve quantas entraram."""
+        """Insere ignorando chaves já existentes (idempotente). Devolve quantas entraram.
+
+        `settlement_dates`: as datas são de liquidação (extrato de Movimentação).
+        """
         if not trades:
             return 0
         rows = [
@@ -198,6 +204,7 @@ class LedgerRepository:
                 "fees": trade.fees.amount,
                 "currency": trade.unit_price.currency.value,
                 "dedupe_key": key,
+                "is_settlement_date": settlement_dates,
             }
             for trade, key in trades
         ]
@@ -212,19 +219,31 @@ class LedgerRepository:
             inserted += len(self._session.scalars(statement).all())
         return inserted
 
+    def list_trades_flagged(self, user_id: uuid.UUID) -> list[tuple[Trade, bool]]:
+        """Negociações com a marca de data de liquidação (para o IR mensal)."""
+        return [(_to_trade(row), row.is_settlement_date) for row in self.list_trade_rows(user_id)]
+
     def list_trades(self, user_id: uuid.UUID) -> list[Trade]:
         return [_to_trade(row) for row in self.list_trade_rows(user_id)]
 
     def list_ledger(self, user_id: uuid.UUID) -> list[LedgerEntry]:
         """Negociações e eventos corporativos: tudo que deriva as posições."""
-        events = self._session.scalars(
+        return [*self.list_trades(user_id), *self._corporate_events(user_id)]
+
+    def list_ledger_flagged(self, user_id: uuid.UUID) -> list[tuple[LedgerEntry, bool]]:
+        """O ledger com a marca de data de liquidação em cada negociação (IR mensal)."""
+        events = ((event, False) for event in self._corporate_events(user_id))
+        return [*self.list_trades_flagged(user_id), *events]
+
+    def _corporate_events(self, user_id: uuid.UUID) -> list[CorporateEvent]:
+        rows = self._session.scalars(
             select(CorporateEventRow)
             .where(CorporateEventRow.user_id == user_id)
             .order_by(
                 CorporateEventRow.event_date, CorporateEventRow.created_at, CorporateEventRow.id
             )
         ).all()
-        return [*self.list_trades(user_id), *(to_corporate_event(row) for row in events)]
+        return [to_corporate_event(row) for row in rows]
 
     def list_trades_with_source(
         self, user_id: uuid.UUID
@@ -249,6 +268,7 @@ class LedgerRepository:
         if row is not None:
             row.trade_date = trade_date
             row.fees = fees
+            row.is_settlement_date = False
 
     def list_trade_rows(self, user_id: uuid.UUID) -> Sequence[TradeRow]:
         """Lançamentos como estão gravados (com id e importação), para a exportação."""
@@ -1156,3 +1176,44 @@ def to_income_event(row: IncomeEventRow) -> IncomeEvent:
         ex_date=row.ex_date,
         quantity=row.quantity,
     )
+
+
+class TaxRepository:
+    """Prejuízo a compensar de antes do ledger, por grupo (sempre do usuário da sessão)."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def opening_losses(self, user_id: uuid.UUID) -> dict[str, Decimal]:
+        rows = self._session.execute(
+            select(TaxOpeningLossRow.pool, TaxOpeningLossRow.amount).where(
+                TaxOpeningLossRow.user_id == user_id
+            )
+        ).all()
+        return dict(rows)
+
+    def set_opening_losses(self, user_id: uuid.UUID, losses: Mapping[str, Decimal]) -> None:
+        """Grava cada grupo (zero apaga a linha): um upsert por grupo."""
+        for pool, amount in sorted(losses.items()):
+            if amount == 0:
+                self._session.execute(
+                    delete(TaxOpeningLossRow).where(
+                        TaxOpeningLossRow.user_id == user_id, TaxOpeningLossRow.pool == pool
+                    )
+                )
+                continue
+            statement = insert(TaxOpeningLossRow).values(user_id=user_id, pool=pool, amount=amount)
+            self._session.execute(
+                statement.on_conflict_do_update(
+                    index_elements=["user_id", "pool"],
+                    set_={"amount": statement.excluded.amount, "updated_at": func.now()},
+                )
+            )
+
+    def list_rows(self, user_id: uuid.UUID) -> Sequence[TaxOpeningLossRow]:
+        """Linhas como estão gravadas, para a exportação."""
+        return self._session.scalars(
+            select(TaxOpeningLossRow)
+            .where(TaxOpeningLossRow.user_id == user_id)
+            .order_by(TaxOpeningLossRow.pool)
+        ).all()

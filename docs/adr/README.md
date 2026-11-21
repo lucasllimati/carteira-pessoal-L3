@@ -10,3 +10,4 @@ Use a skill `adr` para criar novos registros.
 | [0004](0004-dois-ledgers-e-importacao-tolerante.md) | Dois ledgers (quantidade e valor) e importação tolerante do extrato de Movimentação | Aceito |
 | [0005](0005-cdi-do-banco-central.md) | CDI do Banco Central para comparar o rendimento | Aceito |
 | [0006](0006-historico-de-valor-por-cotacoes-publicas.md) | Histórico do valor da carteira por cotações públicas e recálculo, sem guardar valores da pessoa | Aceito |
+| [0007](0007-motor-fiscal-derivado-do-ledger.md) | Motor fiscal derivado do ledger, com regras versionadas e fonte (IR mensal, DARF e IRPF) | Aceito |
