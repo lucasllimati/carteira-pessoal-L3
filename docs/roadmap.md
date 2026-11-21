@@ -21,8 +21,8 @@ Estrutura, qualidade, segurança de pipeline, configuração do Claude Code (ADR
 - Central financeira: contas, categorias, categorização por regras, transferências, patrimônio líquido consolidado.
 
 ## Fase 2: Fiscal + finanças avançadas
-- Apuração mensal de IR por categoria, prejuízo a compensar, DARF.
-- IRPF anual: Bens e Direitos e rendimentos, com "copiar descrição".
+- ✅ Apuração mensal de IR por categoria, prejuízo a compensar, DARF (2026-11-20). Pendente: day trade, exterior (PTAX) e registro de DARF pago.
+- ✅ IRPF anual: Bens e Direitos e rendimentos, com "copiar descrição" (2026-11-20). Pendente: exterior e valor de renda fixa (dúvidas 10 e 11).
 - Notas de corretagem SINACOR (taxas exatas).
 - Cartão: faturas e parcelamentos; recorrências; orçamento com alertas; fluxo de caixa projetado; tags; conciliação.
 - Categorização com LLM opt-in.
@@ -55,8 +55,8 @@ Ordem sugerida pelo valor para centralizar tudo e pelo que já existe no modelo 
 | #  | Ideia                                                                                                       | Por quê                                                                                                         | Depende de                                                         |
 |----|-------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------|
 | 1  | **Eventos corporativos do Excel de Movimentação** (desdobramento, grupamento, bonificação)                  | O extrato da B3 já traz essas linhas; hoje elas são ignoradas e o preço médio fica errado depois de um desdobro | `Split` já existe no domínio; falta persistir e ler do extrato     |
-| 2  | **IR mensal: termômetro dos R$ 20 mil e DARF**                                                              | Vendas por mês e categoria, isenção, prejuízo a compensar, código e vencimento do DARF                          | Skill `tax-rules`, `tax-validator` e casos em `docs/fiscal/casos/` |
-| 3  | **IRPF: Bens e Direitos prontos para copiar**                                                               | Posição em 31/12 a custo por grupo e código da Receita, rendimentos isentos e JCP                               | Item 2 e documentação fiscal                                       |
+| 2  | ✅ **IR mensal: termômetro dos R$ 20 mil e DARF** (2026-11-20, ADR 0007)                                                              | Vendas por mês e categoria, isenção, prejuízo a compensar, código e vencimento do DARF                          | Skill `tax-rules`, `tax-validator` e casos em `docs/fiscal/casos/` |
+| 3  | ✅ **IRPF: Bens e Direitos prontos para copiar** (2026-11-20; exterior e renda fixa ficam para conferir)                                                               | Posição em 31/12 a custo por grupo e código da Receita, rendimentos isentos e JCP                               | Item 2 e documentação fiscal                                       |
 | 4  | **Rentabilidade real** (patrimônio a mercado mês a mês, contra CDI e IBOV)                                  | O gráfico mais pedido nos apps de referência; tabela ano × mês                                                  | Cotações históricas (opt-in) e série do CDI (BCB SGS), em ADR nova |
 | 5  | **Renda fixa e Tesouro** (CDB, LCI/LCA, Tesouro com indexador e vencimento)                                 | Hoje só entram ativos negociados por quantidade                                                                 | Modelo novo: aplicação, indexador, marcação na curva               |
 | 6  | **Patrimônio total em reais** (dólar convertido pela PTAX do dia)                                           | Uma visão única com o exterior junto                                                                            | Série PTAX datada (BCB)                                            |

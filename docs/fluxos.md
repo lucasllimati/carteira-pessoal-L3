@@ -122,7 +122,9 @@ flowchart LR
   ISEN & GUIA --> REN[IRPF: rendimentos e renda variável]
 ```
 
-- Cada regra tem vigência e fonte legal; enquanto estiver `confirmar` na skill `tax-rules`, não vira código **fiscal** (`domain/tax`). O motor de posição já calcula preço médio e resultado realizado, mas o IR só passa a usá-los depois de validar as dúvidas 4 a 6 de [fiscal/duvidas.md](fiscal/duvidas.md).
+- Cada regra tem vigência e fonte legal (`domain/tax/rules.py`, validadas em 20/11/2026; ADR 0007). O IR é **recalculado** do ledger a cada consulta (`GET /tax/monthly`, `GET /tax/irpf`); só o prejuízo de antes do primeiro lançamento é guardado. Dúvidas abertas e o que o app faz com cada uma: [fiscal/duvidas.md](fiscal/duvidas.md).
+- Venda com a data de liquidação do extrato marca o mês como estimativa; importar o Excel de Negociação traz o pregão e tira a marca. Vencimento do DARF pelo mês do pregão e com fechamentos bancários: nunca depois do real.
+- Tela `/imposto`: aba **Mensal** (termômetro dos R$ 20 mil, DARF a vencer e vencidos, prejuízo a compensar, meses) e aba **Declaração** (Bens e Direitos pelo custo com descrição para copiar, rendimentos por código, renda variável do ano).
 - Casos documentados em `docs/fiscal/casos/`, cada um com teste `@pytest.mark.fiscal`; o agente `tax-validator` revisa.
 
 ## 5. Segurança
