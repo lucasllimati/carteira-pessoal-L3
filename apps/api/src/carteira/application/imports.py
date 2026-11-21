@@ -321,7 +321,7 @@ def _store_positions(
     accepted = [candidates[i] for i in outcome.accepted]
     new_trades = [(entry, key) for entry, key, _ in accepted if isinstance(entry, Trade)]
     new_events = [(entry, key) for entry, key, _ in accepted if isinstance(entry, CorporateEvent)]
-    trades = repo.add_trades(user_id, import_id, new_trades)
+    trades = repo.add_trades(user_id, import_id, new_trades, settlement_dates=True)
     events = repos.events.add_events(user_id, import_id, new_events)
     build_portfolio(repo.list_ledger(user_id))  # o que entrou fecha; erro desfaz tudo
     rejected = tuple(
@@ -346,17 +346,17 @@ def _retime(
 ) -> None:
     """Negócio que já veio pelo extrato (data de liquidação): passa a valer a data do
     pregão e os custos da fonte nova. Vale também quando a B3 juntou vários negócios
-    do mesmo pregão numa liquidação só (custos somados).
+    do mesmo pregão numa liquidação só (custos somados). Mesmo sem mudar data nem custo,
+    o par confirma o pregão e tira a marca de liquidação (o mês do IR deixa de ser
+    estimativa).
     """
     groups: dict[int, list[Trade]] = {}
     for index, saved_index in match.duplicates.items():
         groups.setdefault(saved_index, []).append(trades[index])
     for saved_index, group in groups.items():
-        trade_id, current, _ = saved[saved_index]
+        trade_id, _, _ = saved[saved_index]
         fees = sum((t.fees.amount for t in group), Decimal(0))
-        day = group[0].trade_date
-        if day != current.trade_date or fees != current.fees.amount:
-            repo.retime_trade(user_id, trade_id, day, fees)
+        repo.retime_trade(user_id, trade_id, group[0].trade_date, fees)
 
 
 def _source_notes(match: SourceMatch, *, statement_first: bool) -> tuple[str, ...]:

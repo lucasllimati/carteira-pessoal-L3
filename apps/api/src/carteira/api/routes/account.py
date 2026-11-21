@@ -26,6 +26,7 @@ from carteira.adapters.persistence.repositories import (
     LedgerRepository,
     ReserveRepository,
     SessionRepository,
+    TaxRepository,
     UserRepository,
     WatchlistRepository,
 )
@@ -86,6 +87,7 @@ def _account_data(user_repo: Users, session_repo: Sessions, db: DbSession) -> ac
         reserve=ReserveRepository(db),
         asset_settings=AssetSettingsRepository(db),
         watchlist=WatchlistRepository(db),
+        tax=TaxRepository(db),
     )
 
 

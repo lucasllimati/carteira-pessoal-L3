@@ -1,34 +1,46 @@
 # DARF mensal e IRPF anual
 
-Status: `confirmar` em todas as linhas.
+Validado em 20/11/2026. Implementado em `apps/api/src/carteira/domain/tax/` (`monthly.py`, `business_days.py`, `irpf.py`).
 
 ## DARF (renda variável BR)
-- Código de receita 6015 (pessoa física, ganhos líquidos em bolsa). Status: confirmar.
-- Vencimento: último dia útil do mês seguinte ao da apuração. Status: confirmar.
-- Valor mínimo R$ 10,00; abaixo disso, acumula para o mês seguinte. Status: confirmar.
-- Atraso: multa de mora 0,33%/dia (limite 20%) + juros Selic. Status: confirmar.
-- O sistema calcula e gera o demonstrativo; **não emite** a guia (emissão no Sicalc/Receita).
 
-## IRPF: Bens e Direitos (posição em 31/12, a custo de aquisição)
-Mapeamento de referência (validar no programa do ano):
-| Ativo | Grupo | Código |
+- Código 6015, também para FII e Fiagro (Perguntão 2026, pergunta 730). **confirmado**
+- Vencimento: último dia útil do mês seguinte ao da apuração (IN RFB 1.585/2015, art. 56, § 5º). O Perguntão 2026 (pergunta 745) conta do mês da **liquidação**; o app usa o do pregão (data igual ou anterior). Dúvidas 8 e 9: "dia útil" não é definido; datas oficiais na Agenda Tributária. **confirmado com decisão conservadora**
+- Abaixo de R$ 10,00 não se paga: soma-se ao mesmo código nos meses seguintes até chegar a R$ 10 (Lei 9.430/1996, art. 68, § 1º). **confirmado**
+- Atraso: multa de 0,33% ao dia, limitada a 20%, mais juros Selic (Lei 9.430/1996, art. 61). O app não calcula: o Sicalc calcula na emissão. **confirmado**
+- O app mostra valor, código e vencimento; **não emite** a guia (Sicalc).
+
+## IRPF: Bens e Direitos (tabela do programa IRPF 2026, ano-calendário 2025)
+
+| Ativo | Grupo.Código | Status |
 |---|---|---|
-| Ações (BR) | 03 | 01 |
-| Ações/stocks no exterior | 03 | 01 (com país) |
-| Tesouro Direto, títulos públicos | 04 | 02 |
-| BDR, ativos negociados em bolsa no Brasil não classificados | 04 | 04 |
-| Fundos de investimento | 07 | 01 |
-| Fiagro | 07 | 02 |
-| FII | 07 | 03 |
-| ETF de renda variável (BR) | 07 | 08 |
-| Outros fundos/ETFs no exterior | 07 | 99 |
+| Ações no Brasil | 03.01 | confirmado |
+| BDR | 04.04 | confirmado |
+| FII | 07.03 | confirmado |
+| Fiagro | 07.02 | confirmado |
+| ETF de renda variável (BR) | 07.06 (o 07.09 saiu em 2025) | confirmado |
+| ETF de renda fixa | 07.08 (usado para IMAB11, IRFM11, FIXA11, B5P211, DEBB11) | confirmado |
+| Fundos com come-cotas | 07.01 (ações: 07.04; outros tipos têm código próprio) | confirmado |
+| Tesouro Direto, CDB, RDB | 04.02 | confirmado |
+| LCI, LCA, CRI, CRA | 04.03 | confirmado |
+| Poupança | 04.01 | confirmado |
+| Ações e ETFs no exterior | 03.01 com país ou 04.99 | dúvida 10 |
 
-- Descrição gerada: quantidade, ativo, CNPJ/ticker, corretora, custo médio. Ex.: "Em 31/12/AAAA, possuía N cotas de XXXX11 (CNPJ ...), adquiridas a custo médio de R$ ...".
-- Situação em 31/12 do ano anterior e do ano-base, sempre a custo, nunca a valor de mercado.
+- Situação em 31/12 pelo **custo de aquisição** (média ponderada, todas as corretoras), nunca pelo valor de mercado (Lei 9.250/1995, art. 25, § 2º; perguntas 719 e 720). **confirmado**
+- Renda fixa: aplicado ou saldo do informe? Dúvida 11.
+- Descrição gerada: quantidade, ativo, custo médio e custo total em 31/12. CNPJ e corretora ficam para a pessoa (o programa tem campo próprio para o CNPJ).
 
-## IRPF: rendimentos
-- Isentos: dividendos, rendimentos de FII, lucro em vendas ≤ R$ 20 mil/mês de ações.
-- Exclusivos: JCP, renda fixa.
-- Renda variável: demonstrativo mensal (ganhos, prejuízos, IR pago).
-- Exterior: ficha de aplicações financeiras no exterior (Lei 14.754/2023).
-- Despesas dedutíveis (saúde, educação, previdência) vindas da central financeira (fase F3).
+## IRPF: rendimentos (programa IRPF 2026)
+
+| Rendimento | Ficha | Código | Status |
+|---|---|---|---|
+| Dividendos | Isentos | 09 | confirmado |
+| Rendimentos de FII e Fiagro | Isentos | 99 (Outros) | confirmado (condições de isenção: dúvida 12) |
+| Lucro em vendas de ações ≤ R$ 20 mil/mês | Isentos | 20 (ouro: 21) | confirmado |
+| Bonificações em ações | Isentos | 18 | confirmado |
+| JCP | Exclusivos | 10 (IRRF 15% em 2025; 17,5% desde 2026, LC 224/2025) | confirmado |
+| Ganho líquido tributado / prejuízo compensado | Exclusivos 05 / Isentos 22 | preenchidos pelo programa | confirmado |
+
+- Renda variável: Demonstrativo mensal (ganhos, prejuízos, IR pago).
+- Exterior: ficha de aplicações financeiras no exterior (Lei 14.754/2023), dúvida 1.
+- Declaração de 2027: IN e programa ainda não publicados (IRPFM, dividendos), dúvida 2.

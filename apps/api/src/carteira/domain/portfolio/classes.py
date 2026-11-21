@@ -67,6 +67,8 @@ _BR_ETFS = frozenset(
         "ISUS11", "IMAB11", "IRFM11", "FIXA11", "B5P211", "DEBB11", "BBSD11", "TECK11",
     }
 )  # fmt: skip
+# ETFs de renda fixa da lista acima: regra de IR própria (Lei 13.043/2014).
+_BR_FIXED_INCOME_ETFS = frozenset({"IMAB11", "IRFM11", "FIXA11", "B5P211", "DEBB11"})
 _BR_UNITS = frozenset(
     {
         "TAEE11", "ALUP11", "SAPR11", "KLBN11", "SANB11", "BPAC11", "ENGI11", "IGTI11",
@@ -106,6 +108,16 @@ def classes_for(currency: Currency) -> tuple[AssetClass, ...]:
 def require_class_for_currency(asset_class: AssetClass, currency: Currency) -> None:
     if asset_class not in _BY_CURRENCY[currency]:
         raise InvalidTransactionError("Classe não combina com a moeda do ativo.")
+
+
+def is_fixed_income_etf(ticker: str) -> bool:
+    """ETF de renda fixa conhecido (IMAB11, FIXA11...): não segue a regra dos ETFs de ações."""
+    return ticker.strip().upper() in _BR_FIXED_INCOME_ETFS
+
+
+def is_unit_ticker(ticker: str) -> bool:
+    """Final 11 da B3. Na classe Ações é unit (certificado de depósito de ações)."""
+    return _BR_ELEVEN.fullmatch(ticker.strip().upper()) is not None
 
 
 def suggest_asset_class(ticker: str, currency: Currency) -> AssetClass:

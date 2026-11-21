@@ -1,22 +1,37 @@
 # Renda variável no Brasil
 
-Status: `confirmar` = validar na fonte oficial antes de implementar.
+Validado em 20/11/2026 nas fontes oficiais. `confirmado` = conferido; `aberta` = ver `docs/fiscal/duvidas.md`. Implementado em `apps/api/src/carteira/domain/tax/` (regras versionadas em `rules.py`).
 
-| Categoria | Alíquota ganho | Isenção | IRRF | Compensação de prejuízo | Status |
-|---|---|---|---|---|---|
-| Ações, swing trade | 15% | Vendas totais de ações ≤ R$ 20.000 no mês (Lei 11.033/2004, art. 3º, I) | 0,005% sobre o valor de venda | Só com ganhos de swing trade em renda variável comum | confirmar |
-| Ações, day trade | 20% | Nenhuma | 1% sobre o resultado positivo do dia | Só com day trade | confirmar |
-| FII / Fiagro (ganho na venda) | 20% | Nenhuma | 0,005% | Categoria própria | confirmar |
-| ETF de renda variável | 15% | Nenhuma (não entra nos R$ 20 mil) | 0,005% | Com renda variável comum | confirmar |
-| BDR | 15% | Nenhuma (entendimento RFB) | 0,005% | Com renda variável comum | confirmar |
-| ETF de renda fixa | Tabela própria (Lei 13.043/2014) | n/a | Retido na fonte | n/a | confirmar |
+| Categoria | Alíquota | Isenção | IRRF | Compensação | Fonte | Status |
+|---|---|---|---|---|---|---|
+| Ações, operações comuns | 15% | Alienações de ações no mês ≤ R$ 20.000 (só ações; ouro tem limite próprio) | 0,005% da alienação | Com qualquer operação comum (à vista, opções, futuro, termo) | Lei 11.033/2004, arts. 2º, II e 3º, I; IN RFB 1.585/2015, arts. 57, 59 e 64; Perguntão 2026, perguntas 707 e 709 | confirmado |
+| Day trade | 20% | Nenhuma | 1% do resultado | Só com day trade | IN RFB 1.585/2015, art. 65 | confirmado (não implementado: o ledger recusa day trade) |
+| FII / Fiagro | 20% | Nenhuma | 0,005% da alienação | Só com FII/Fiagro | Lei 8.668/1993, arts. 18 e 20-D; IN RFB 1.585/2015, arts. 37 e 63 | confirmado (Fiagro: compensação parcial, dúvida 13) |
+| ETF de renda variável | 15% | Nenhuma (não entra no limite) | 0,005% | Com operações comuns | IN RFB 1.585/2015, arts. 27, 56 e 59, § 2º | confirmado |
+| BDR | 15% | Nenhuma | 0,005% | Com operações comuns | Solução de Consulta Cosit 39/2022 | confirmado |
+| ETF de renda fixa | Tabela própria | n/a | Na fonte | n/a | Lei 13.043/2014 | dúvida 14 |
+| Units | como ações? | ? | 0,005% | operações comuns | sem manifestação da RFB | dúvida 7 |
 
-## Mecânica
-- Preço médio ponderado por ativo, incluindo custos de compra (corretagem, emolumentos, liquidação), por usuário.
-- Venda: resultado = (preço de venda − custos de venda) − PM × quantidade.
-- Apuração mensal por categoria; prejuízo acumulado carrega indefinidamente dentro da categoria.
-- Eventos: desdobramento/grupamento ajustam quantidade e PM sem alterar custo total; bonificação entra pelo custo informado pela companhia.
-- Day trade = compra e venda do mesmo ativo no mesmo dia, mesma corretora.
+## Mecânica (confirmada)
 
-## Fontes a consultar
-- Lei 11.033/2004; IN RFB 1.585/2015; "Perguntas e Respostas IRPF" (Perguntão) do ano vigente.
+- Custos (corretagem, emolumentos, liquidação) entram no custo de compra e saem do valor de venda; rateio por valor com várias operações no dia (Perguntão 2026, pergunta 708; IN, art. 56, §§ 3º e 4º).
+- Preço médio ponderado por ativo, somando todas as corretoras.
+- Apuração mensal; o prejuízo carrega sem prazo e não volta para meses anteriores (perguntas 710 e 711). O programa **não** traz o prejuízo do ano anterior para janeiro: informe no Demonstrativo.
+- Prejuízo em mês isento é compensável, desde que informado no Demonstrativo (IN, art. 59, § 1º; pergunta 729).
+- O limite de R$ 20 mil usa a data do pregão (pergunta 745) e vale por pessoa (IN, art. 59, § 3º).
+- IRRF de 0,005%: dispensado quando a soma do imposto do mês é ≤ R$ 1,00 (Lei 11.033, art. 2º, §§ 4º e 5º). Abate o imposto do mês e, se sobrar, o dos meses seguintes até dezembro; o saldo vai para a declaração (art. 2º, § 7º; Ajuda do IRPF 2026).
+- Eventos: desdobramento e grupamento ajustam quantidade e PM sem mudar o custo total; bonificação entra pelo custo atribuído pela companhia (Lei 9.249/1995, art. 10, § 1º). Leilão de frações: dúvida 6.
+
+## Mudanças recentes
+
+- MP 1.303/2025 (alíquota única de 17,5%): perdeu a vigência em 8/10/2025 sem virar lei.
+- Lei 15.270/2025: não muda alíquotas nem a isenção; cria IRRF de 10% sobre dividendos acima de R$ 50 mil/mês e o IRPFM (dúvida 2).
+- LC 224/2025: IRRF de JCP de 17,5% desde 1º/1/2026.
+
+## Fontes
+
+- Lei 11.033/2004: <https://www.planalto.gov.br/ccivil_03/_ato2004-2006/2004/lei/l11033.htm>
+- Lei 8.668/1993: <https://www.planalto.gov.br/ccivil_03/leis/l8668.htm>
+- IN RFB 1.585/2015: <https://normas.receita.fazenda.gov.br/sijut2consulta/link.action?idAto=67494>
+- Perguntão IRPF 2026: <https://www.gov.br/receitafederal/pt-br/centrais-de-conteudo/publicacoes/perguntas-e-respostas/dirpf/p-r-irpf-2026-v1-00-2026-04-23.pdf>
+- Solução de Consulta Cosit 39/2022: <https://normas.receita.fazenda.gov.br/sijut2consulta/link.action?idAto=126441>

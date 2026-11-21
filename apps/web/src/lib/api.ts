@@ -553,6 +553,163 @@ export type MarketIndicator = {
 export const getMarketIndicators = () =>
   request<{ items: MarketIndicator[] }>("/market/indicators");
 
+// --- Imposto de renda: apuração mensal (renda variável no Brasil) ----------------
+
+export type TaxPool = "comum" | "fii";
+
+export type TaxPoolMonth = {
+  pool: TaxPool;
+  /** Resultado tributável do mês, antes de compensar prejuízo. */
+  result: string;
+  /** Ganho isento das ações (vendas do mês até o limite). */
+  exempt_gain: string;
+  loss_before: string;
+  loss_used: string;
+  loss_after: string;
+  taxable: string;
+  rate_pct: string;
+  tax: string;
+};
+
+export type TaxSale = {
+  trade_date: string;
+  ticker: string;
+  kind: "acao" | "etf" | "bdr" | "fii";
+  gross: string;
+  profit: string;
+  settlement_date: boolean;
+  cost_pending: boolean;
+};
+
+export type TaxMonth = {
+  /** "AAAA-MM" */
+  month: string;
+  stock_sales: string;
+  stock_exemption_limit: string;
+  stock_exempt: boolean;
+  pools: TaxPoolMonth[];
+  tax_due: string;
+  withholding: string;
+  withholding_used: string;
+  withholding_left: string;
+  carried_in: string;
+  darf: string;
+  carried_out: string;
+  darf_code: string;
+  due_date: string | null;
+  estimated: boolean;
+  cost_pending: boolean;
+  /** Mês isento com venda de unit: a Receita não tem posição oficial. */
+  units_exempt: boolean;
+  sales: TaxSale[];
+};
+
+export type TaxOutsideSale = {
+  trade_date: string;
+  ticker: string;
+  asset_class: AssetClass;
+  currency: CurrencyCode;
+  profit: string;
+  reason: string;
+};
+
+export type TaxLosses = Record<TaxPool, string>;
+
+export type MonthlyTax = {
+  disclaimer: string;
+  /** Limite de isenção das ações vigente hoje (termômetro do mês corrente). */
+  stock_exemption_limit_now: string;
+  sources: { citation: string; url: string }[];
+  opening_losses: TaxLosses;
+  months: TaxMonth[];
+  outside: TaxOutsideSale[];
+};
+
+/** Apuração recalculada dos lançamentos (nada de imposto é guardado no servidor). */
+export const getMonthlyTax = () => request<MonthlyTax>("/tax/monthly");
+
+/** Prejuízo a compensar de antes do primeiro lançamento, por grupo. */
+export const setOpeningLosses = (losses: TaxLosses) =>
+  request<TaxLosses & { disclaimer: string }>("/tax/opening-losses", {
+    method: "PUT",
+    body: JSON.stringify(losses),
+    headers: { "Content-Type": "application/json" },
+  });
+
+// --- Imposto de renda: declaração anual (IRPF) --------------------------------------
+
+export type IrpfAsset = {
+  ticker: string;
+  asset_class: AssetClass;
+  /** "03.01"; null quando a tabela do ano não foi conferida. */
+  code: string | null;
+  code_label: string | null;
+  quantity_before: string;
+  cost_before: string;
+  quantity: string;
+  cost: string;
+  description: string;
+  cost_pending: boolean;
+  /** Negócio do extrato com data de liquidação logo depois de 31/12. */
+  estimated: boolean;
+  /** Aviso do tipo de ativo (Fiagro, FI-Infra, ETF de renda fixa). */
+  note: string | null;
+};
+
+export type IrpfPending = {
+  name: string;
+  asset_class: AssetClass;
+  currency: CurrencyCode;
+  code_hint: string | null;
+  reason: string;
+  quantity: string | null;
+  cost: string | null;
+};
+
+export type IrpfIncomeGroup = {
+  sheet: string | null;
+  code: string | null;
+  label: string | null;
+  items: { ticker: string; amount: string }[];
+  total: string;
+};
+
+export type Irpf = {
+  disclaimer: string;
+  year: number;
+  years: number[];
+  codes_confirmed: boolean;
+  sources: { citation: string; url: string }[];
+  assets: IrpfAsset[];
+  pending: IrpfPending[];
+  income: {
+    dividends: IrpfIncomeGroup;
+    fii_income: IrpfIncomeGroup;
+    jcp: IrpfIncomeGroup;
+    bonus: IrpfIncomeGroup;
+    exempt_stock_gains: {
+      sheet: string | null;
+      code: string | null;
+      label: string | null;
+      amount: string;
+    };
+  };
+  other_income: {
+    ticker: string;
+    kind: string;
+    currency: CurrencyCode;
+    amount: string;
+    reason: string;
+  }[];
+  months: TaxMonth[];
+  losses_end: TaxLosses;
+  withholding_left_end: string;
+};
+
+/** O que vai para a declaração do ano (sem `year`, o ano anterior). */
+export const getIrpf = (year: number | null) =>
+  request<Irpf>(year === null ? "/tax/irpf" : `/tax/irpf?year=${year}`);
+
 // --- Atividade da conta ----------------------------------------------------------
 
 export type ActivityItem = { id: string; action: string; detail: string; created_at: string };

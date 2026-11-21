@@ -79,3 +79,18 @@ def test_classes_without_ticker_exist_where_they_make_sense() -> None:
 def test_others_is_always_the_last_class() -> None:
     assert classes_for(Currency.BRL)[-1] is AssetClass.OUTROS
     assert classes_for(Currency.USD)[-1] is AssetClass.OUTROS
+
+
+def test_unit_tickers_end_in_eleven() -> None:
+    from carteira.domain.portfolio.classes import is_unit_ticker  # noqa: PLC0415
+
+    assert is_unit_ticker("taee11")
+    assert not is_unit_ticker("TAEE4")
+    assert not is_unit_ticker("AAPL34")
+
+
+def test_fixed_income_etfs_are_known() -> None:
+    from carteira.domain.portfolio.classes import is_fixed_income_etf  # noqa: PLC0415
+
+    assert is_fixed_income_etf("imab11")
+    assert not is_fixed_income_etf("BOVA11")

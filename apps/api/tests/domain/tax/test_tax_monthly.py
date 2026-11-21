@@ -1,0 +1,392 @@
+"""Apuração mensal de renda variável (operações comuns e FII), IRRF e DARF.
+
+Cada caso fiscal tem um arquivo em `docs/fiscal/casos/` com a fonte legal.
+"""
+
+from datetime import date
+from decimal import Decimal
+
+import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
+
+from carteira.domain.calendar import YearMonth
+from carteira.domain.errors import InvalidTransactionError
+from carteira.domain.money import Currency, Money
+from carteira.domain.tax.monthly import MonthTax, TaxableSale, monthly_tax
+from carteira.domain.tax.rules import SaleKind, TaxPool
+
+STOCK, ETF, BDR, FII = SaleKind.STOCK, SaleKind.ETF, SaleKind.BDR, SaleKind.FII
+COMMON = TaxPool.COMMON
+
+
+def brl(amount: str) -> Money:
+    return Money(Decimal(amount), Currency.BRL)
+
+
+def sale(
+    day: date,
+    kind: SaleKind = STOCK,
+    *,
+    gross: str,
+    profit: str,
+    ticker: str = "ITSA4",
+    settlement: bool = False,
+) -> TaxableSale:
+    return TaxableSale(
+        day=day,
+        ticker=ticker,
+        kind=kind,
+        gross=brl(gross),
+        profit=brl(profit),
+        settlement_date=settlement,
+    )
+
+
+def only(months: list[MonthTax]) -> MonthTax:
+    assert len(months) == 1
+    return months[0]
+
+
+@pytest.mark.fiscal
+def test_stock_sales_up_to_the_limit_are_exempt() -> None:
+    """acoes-001. Lei 11.033/2004, art. 3º, I: vendas de ações no mês até R$ 20 mil."""
+    month = only(monthly_tax([sale(date(2026, 1, 12), gross="15000.00", profit="3000.00")]))
+
+    assert month.stock_sales == brl("15000.00")
+    assert month.stock_exempt is True
+    assert month.pools[COMMON].exempt_gain == brl("3000.00")
+    assert month.pools[COMMON].taxable == brl("0")
+    assert month.tax_due == brl("0")
+    assert month.darf == brl("0")
+    assert month.due_date is None
+
+
+@pytest.mark.fiscal
+def test_stock_sales_above_the_limit_pay_15_percent_minus_withholding() -> None:
+    """acoes-002. Lei 11.033/2004, art. 2º, II (15%) e § 1º (IRRF de 0,005%)."""
+    month = only(monthly_tax([sale(date(2026, 2, 10), gross="30000.00", profit="4000.00")]))
+
+    assert month.stock_exempt is False
+    assert month.pools[COMMON].taxable == brl("4000.00")
+    assert month.tax_due == brl("600.00")
+    assert month.withholding == brl("1.50")
+    assert month.darf == brl("598.50")
+    assert month.darf_code == "6015"
+    assert month.due_date == date(2026, 3, 31)
+
+
+@pytest.mark.fiscal
+def test_a_loss_is_carried_and_offsets_the_next_gain() -> None:
+    """acoes-003. Prejuízo compensado com ganhos dos meses seguintes da mesma categoria."""
+    march, april = monthly_tax(
+        [
+            sale(date(2026, 3, 10), gross="25000.00", profit="-2000.00"),
+            sale(date(2026, 4, 14), gross="30000.00", profit="5000.00"),
+        ]
+    )
+
+    assert march.pools[COMMON].loss_after == brl("2000.00")
+    assert march.darf == brl("0")
+    assert april.pools[COMMON].loss_used == brl("2000.00")
+    assert april.pools[COMMON].taxable == brl("3000.00")
+    assert april.tax_due == brl("450.00")
+    # IRRF de abril (1,50) + o de março que sobrou (1,25: mês sem imposto).
+    assert april.withholding_used == brl("2.75")
+    assert april.darf == brl("447.25")
+    assert april.due_date == date(2026, 5, 29)  # 30 e 31/5/2026 caem no fim de semana
+
+
+@pytest.mark.fiscal
+def test_fii_gain_pays_20_percent_without_exemption() -> None:
+    """fii-001. Lei 8.668/1993, art. 18: 20% sobre o ganho, sem a isenção das ações."""
+    month = only(
+        monthly_tax(
+            [sale(date(2026, 1, 20), FII, gross="5000.00", profit="1000.00", ticker="HGLG11")]
+        )
+    )
+
+    assert month.pools[TaxPool.FII].taxable == brl("1000.00")
+    assert month.tax_due == brl("200.00")
+    assert month.withholding == brl("0")  # 0,25 de IRRF: dispensado (até R$ 1,00)
+    assert month.darf == brl("200.00")
+    assert month.due_date == date(2026, 2, 27)
+
+
+@pytest.mark.fiscal
+def test_fii_loss_does_not_offset_stock_gains() -> None:
+    """fii-002. Prejuízo de FII só compensa ganho de FII."""
+    month = only(
+        monthly_tax(
+            [
+                sale(date(2026, 6, 10), gross="30000.00", profit="3000.00"),
+                sale(date(2026, 6, 11), FII, gross="10000.00", profit="-1000.00", ticker="HGLG11"),
+            ]
+        )
+    )
+
+    assert month.pools[COMMON].taxable == brl("3000.00")
+    assert month.pools[TaxPool.FII].loss_after == brl("1000.00")
+    assert month.tax_due == brl("450.00")
+
+
+@pytest.mark.fiscal
+def test_etf_gain_is_taxed_and_does_not_count_for_the_stock_limit() -> None:
+    """etf-001. ETF fora da isenção e fora do limite de R$ 20 mil das ações."""
+    month = only(
+        monthly_tax(
+            [
+                sale(date(2026, 7, 8), gross="10000.00", profit="500.00"),
+                sale(date(2026, 7, 9), ETF, gross="15000.00", profit="800.00", ticker="BOVA11"),
+            ]
+        )
+    )
+
+    assert month.stock_sales == brl("10000.00")
+    assert month.stock_exempt is True
+    assert month.pools[COMMON].exempt_gain == brl("500.00")
+    assert month.pools[COMMON].taxable == brl("800.00")
+    assert month.tax_due == brl("120.00")
+
+
+@pytest.mark.fiscal
+def test_bdr_gain_is_taxed_like_etf() -> None:
+    """bdr-001. BDR em operações comuns: 15%, sem a isenção das ações."""
+    month = only(
+        monthly_tax(
+            [sale(date(2026, 8, 5), BDR, gross="8000.00", profit="400.00", ticker="AAPL34")]
+        )
+    )
+
+    assert month.tax_due == brl("60.00")
+
+
+@pytest.mark.fiscal
+def test_darf_below_the_minimum_is_added_to_the_next_month() -> None:
+    """darf-001. Lei 9.430/1996, art. 68: DARF abaixo de R$ 10 soma-se aos seguintes."""
+    september, october = monthly_tax(
+        [
+            sale(date(2026, 9, 9), gross="21000.00", profit="50.00"),
+            sale(date(2026, 10, 7), gross="22000.00", profit="40.00"),
+        ]
+    )
+
+    assert september.tax_due == brl("7.50")
+    assert september.withholding == brl("1.05")
+    assert september.darf == brl("0")
+    assert september.carried_out == brl("6.45")
+    assert september.due_date is None
+    assert october.carried_in == brl("6.45")
+    assert october.darf == brl("11.35")  # 6,00 - 1,10 + 6,45
+    assert october.due_date == date(2026, 11, 30)
+
+
+@pytest.mark.fiscal
+def test_stock_loss_in_an_exempt_month_is_still_carried() -> None:
+    """acoes-004. Prejuízo de ações em mês com vendas até R$ 20 mil é compensável."""
+    may, june = monthly_tax(
+        [
+            sale(date(2026, 5, 6), gross="10000.00", profit="-1000.00"),
+            sale(date(2026, 6, 3), gross="30000.00", profit="2000.00"),
+        ]
+    )
+
+    assert may.stock_exempt is True
+    assert may.pools[COMMON].exempt_gain == brl("0")
+    assert may.pools[COMMON].loss_after == brl("1000.00")
+    assert june.pools[COMMON].taxable == brl("1000.00")
+    assert june.tax_due == brl("150.00")
+
+
+@pytest.mark.fiscal
+def test_withholding_left_in_a_month_offsets_later_months_of_the_same_year() -> None:
+    """irrf-001. IRRF não usado no mês abate o imposto dos meses seguintes do ano."""
+    march, april = monthly_tax(
+        [
+            sale(date(2026, 3, 4), ETF, gross="40000.00", profit="0.00", ticker="BOVA11"),
+            sale(date(2026, 4, 8), gross="30000.00", profit="1000.00"),
+        ]
+    )
+
+    assert march.withholding == brl("2.00")
+    assert march.withholding_left == brl("2.00")
+    assert april.withholding_used == brl("3.50")
+    assert april.darf == brl("146.50")
+
+
+@pytest.mark.fiscal
+def test_withholding_left_does_not_cross_the_year() -> None:
+    """irrf-002. Saldo de IRRF no fim do ano vai para a declaração, não para janeiro."""
+    december, january = monthly_tax(
+        [
+            sale(date(2026, 12, 2), ETF, gross="40000.00", profit="0.00", ticker="BOVA11"),
+            sale(date(2027, 1, 13), gross="30000.00", profit="1000.00"),
+        ]
+    )
+
+    assert december.withholding_left == brl("2.00")
+    assert january.withholding_used == brl("1.50")
+    assert january.darf == brl("148.50")
+
+
+@pytest.mark.fiscal
+def test_withholding_of_one_real_or_less_is_waived() -> None:
+    """irrf-003. Lei 11.033/2004, art. 2º, § 4º: retenção até R$ 1,00 dispensada."""
+    month = only(monthly_tax([sale(date(2026, 2, 3), gross="20000.00", profit="10.00")]))
+
+    assert month.withholding == brl("0")
+
+
+def test_opening_losses_offset_the_first_gains() -> None:
+    month = only(
+        monthly_tax(
+            [sale(date(2026, 2, 10), gross="30000.00", profit="1000.00")],
+            opening_losses={COMMON: brl("500.00")},
+        )
+    )
+
+    assert month.pools[COMMON].loss_before == brl("500.00")
+    assert month.pools[COMMON].loss_used == brl("500.00")
+    assert month.tax_due == brl("75.00")
+
+
+def test_months_with_settlement_dates_are_estimates() -> None:
+    """Sale do extrato no começo do mês pode ser de um pregão do mês anterior."""
+    february, march = monthly_tax(
+        [
+            sale(date(2026, 2, 10), gross="30000.00", profit="1000.00"),
+            sale(date(2026, 3, 3), gross="30000.00", profit="1000.00", settlement=True),
+        ]
+    )
+
+    assert march.estimated is True
+    assert february.estimated is True
+    assert monthly_tax([sale(date(2026, 2, 10), gross="1.00", profit="0")])[0].estimated is False
+
+
+def test_months_come_in_order_whatever_the_input_order() -> None:
+    sales = [
+        sale(date(2026, 4, 14), gross="30000.00", profit="5000.00"),
+        sale(date(2026, 3, 10), gross="25000.00", profit="-2000.00"),
+    ]
+
+    assert [m.month for m in monthly_tax(sales)] == [YearMonth(2026, 3), YearMonth(2026, 4)]
+
+
+def test_sales_in_other_currencies_are_refused() -> None:
+    with pytest.raises(InvalidTransactionError):
+        TaxableSale(
+            day=date(2026, 1, 5),
+            ticker="VOO",
+            kind=ETF,
+            gross=Money(Decimal("10"), Currency.USD),
+            profit=Money(Decimal("1"), Currency.USD),
+        )
+
+
+_amounts = st.decimals(
+    min_value=Decimal("-50000"), max_value=Decimal("50000"), places=2, allow_nan=False
+)
+_sales = st.lists(
+    st.builds(
+        lambda month, day, kind, gross, profit: sale(
+            date(2026, month, day), kind, gross=str(abs(gross)), profit=str(profit)
+        ),
+        st.integers(1, 12),
+        st.integers(1, 28),
+        st.sampled_from(list(SaleKind)),
+        _amounts,
+        _amounts,
+    ),
+    max_size=25,
+)
+
+
+@given(_sales)
+@settings(max_examples=150)
+def test_amounts_never_go_negative_and_the_darf_balances(sales: list[TaxableSale]) -> None:
+    for month in monthly_tax(sales):
+        assert month.tax_due.amount >= 0
+        assert month.darf.amount >= 0
+        assert month.carried_out.amount >= 0
+        for pool in month.pools.values():
+            assert pool.loss_after.amount >= 0
+            assert pool.taxable.amount >= 0
+        owed = month.tax_due - month.withholding_used + month.carried_in
+        assert month.darf + month.carried_out == owed
+
+
+@given(_sales, st.randoms(use_true_random=False))
+@settings(max_examples=60)
+def test_input_order_does_not_change_the_result(sales: list[TaxableSale], rnd: object) -> None:
+    shuffled = list(sales)
+    rnd.shuffle(shuffled)  # type: ignore[attr-defined]
+
+    assert monthly_tax(shuffled) == monthly_tax(sales)
+
+
+@pytest.mark.fiscal
+def test_the_one_real_waiver_looks_at_the_whole_month() -> None:
+    """irrf-004. Lei 11.033/2004, art. 2º, § 5º: soma do imposto de todas as operações do mês."""
+    month = only(
+        monthly_tax(
+            [
+                sale(date(2026, 2, 3), gross="12000.00", profit="10.00"),
+                sale(date(2026, 2, 4), gross="12000.00", profit="10.00"),
+            ]
+        )
+    )
+
+    assert month.withholding == brl("1.20")  # 0,60 por dia, mas 1,20 no mês: retido
+
+
+def test_units_in_an_exempt_month_are_flagged_for_review() -> None:
+    """Units (ex.: TAEE11) contam como ações; a Receita não tem posição oficial."""
+    unit = TaxableSale(
+        day=date(2026, 3, 5),
+        ticker="TAEE11",
+        kind=STOCK,
+        gross=brl("5000.00"),
+        profit=brl("300.00"),
+        is_unit=True,
+    )
+
+    assert only(monthly_tax([unit])).units_exempt is True
+    taxed = TaxableSale(
+        day=date(2026, 4, 6),
+        ticker="TAEE11",
+        kind=STOCK,
+        gross=brl("25000.00"),
+        profit=brl("300.00"),
+        is_unit=True,
+    )
+    assert only(monthly_tax([taxed])).units_exempt is False
+
+
+@pytest.mark.fiscal
+def test_rounding_stays_on_the_safe_side() -> None:
+    """darf-003. Sem fonte para o arredondamento (dúvida 16): imposto para cima no meio
+    centavo, IRRF (crédito) para baixo e dispensa comparada antes de arredondar."""
+    tax = only(monthly_tax([sale(date(2026, 2, 10), gross="30100.00", profit="10.30")]))
+    waiver = only(monthly_tax([sale(date(2026, 3, 10), gross="20005.00", profit="0.00")]))
+
+    assert tax.tax_due == brl("1.55")  # 10,30 x 15% = 1,545
+    assert tax.withholding == brl("1.50")  # 30.100 x 0,005% = 1,505
+    assert waiver.withholding == brl("1.00")  # 1,00025 > 1,00: retido
+
+
+@pytest.mark.fiscal
+def test_withholding_offsets_only_the_common_pool() -> None:
+    """irrf-005. O IRRF só abate o imposto das operações comuns (o demonstrativo de FII
+    do programa não tem a linha de IR fonte); o que sobra vai para os meses seguintes."""
+    month = only(
+        monthly_tax(
+            [sale(date(2026, 6, 10), FII, gross="40000.00", profit="1000.00", ticker="HGLG11")]
+        )
+    )
+
+    assert month.tax_due == brl("200.00")
+    assert month.withholding == brl("2.00")
+    assert month.withholding_used == brl("0")
+    assert month.withholding_left == brl("2.00")
+    assert month.darf == brl("200.00")

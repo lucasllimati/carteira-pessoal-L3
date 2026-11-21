@@ -1,0 +1,61 @@
+"""Limite de relatórios pesados em paralelo (IR mensal e IRPF), em memória, um processo.
+
+Cada relatório reproduz o ledger inteiro (até 50 mil lançamentos) e segura uma conexão
+do banco. Sem limite, uma pessoa com a conta cheia (ou uma sessão roubada) esgotaria o
+pool com pedidos em paralelo e travaria o app da família. Então:
+
+- no máximo **um** relatório por pessoa de cada vez (o segundo recebe 429 na hora);
+- no máximo `MAX_CONCURRENT_REPORTS` no processo; quem passar espera até
+  `REPORT_WAIT_SECONDS` e depois recebe 503.
+"""
+
+import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
+from threading import BoundedSemaphore, Lock
+
+MAX_CONCURRENT_REPORTS = 2
+REPORT_WAIT_SECONDS = 2.0
+
+
+class ReportBusyError(Exception):
+    """Relatório recusado por excesso de pedidos (`per_user`: já há um desta pessoa)."""
+
+    def __init__(self, *, per_user: bool) -> None:
+        super().__init__("per_user" if per_user else "global")
+        self.per_user = per_user
+
+
+class ReportGate:
+    def __init__(
+        self, total: int = MAX_CONCURRENT_REPORTS, wait_seconds: float = REPORT_WAIT_SECONDS
+    ) -> None:
+        self._slots = BoundedSemaphore(total)
+        self._wait = wait_seconds
+        self._running: set[uuid.UUID] = set()
+        self._lock = Lock()
+
+    @contextmanager
+    def slot(self, user_id: uuid.UUID) -> Iterator[None]:
+        with self._lock:
+            if user_id in self._running:
+                raise ReportBusyError(per_user=True)
+            self._running.add(user_id)
+        try:
+            if not self._slots.acquire(timeout=self._wait):
+                raise ReportBusyError(per_user=False)
+            try:
+                yield
+            finally:
+                self._slots.release()
+        finally:
+            with self._lock:
+                self._running.discard(user_id)
+
+
+_GATE = ReportGate()
+
+
+def get_report_gate() -> ReportGate:
+    """Um por processo (substituível nos testes)."""
+    return _GATE

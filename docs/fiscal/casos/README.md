@@ -1,0 +1,27 @@
+# Casos fiscais
+
+Um arquivo por caso: fonte, vigência, entrada, cálculo e resultado esperado. Cada caso tem um teste `@pytest.mark.fiscal`.
+
+| Arquivo | Caso |
+|---|---|
+| `acoes-001-isencao-vendas-ate-20-mil.md` | Vendas de ações no mês até R$ 20 mil têm o lucro isento |
+| `acoes-002-acima-do-limite.md` | Vendas de ações acima de R$ 20 mil pagam 15% menos o IRRF |
+| `acoes-003-compensacao-de-prejuizo.md` | Prejuízo de um mês abate o ganho dos meses seguintes |
+| `acoes-004-prejuizo-em-mes-isento.md` | Prejuízo de ações em mês isento continua compensável |
+| `fii-001-aliquota-20-sem-isencao.md` | Lucro com FII paga 20% em qualquer valor |
+| `fii-002-prejuizo-so-com-fii.md` | Prejuízo de FII só abate lucro de FII |
+| `etf-001-sem-isencao-fora-do-limite.md` | ETF não tem a isenção e não conta no limite das ações |
+| `bdr-001-tributado-como-operacao-comum.md` | BDR paga 15% sem a isenção das ações |
+| `darf-001-valor-minimo.md` | DARF abaixo de R$ 10 soma-se ao dos meses seguintes |
+| `irrf-001-sobra-no-ano.md` | IRRF que sobra num mês abate os meses seguintes do ano |
+| `irrf-002-nao-passa-do-ano.md` | Saldo de IRRF no fim do ano vai para a declaração |
+| `irrf-003-dispensa-ate-1-real.md` | Retenção até R$ 1,00 é dispensada |
+| `irrf-004-soma-do-mes.md` | A dispensa de R$ 1,00 olha a soma do mês |
+| `irpf-001-codigos-bens-e-direitos.md` | Códigos de Bens e Direitos dos ativos de bolsa |
+| `irpf-002-situacao-pelo-custo.md` | Situação em 31/12 pelo custo de aquisição |
+| `darf-002-vencimento.md` | Vencimento no último dia útil do mês seguinte |
+| `irpf-003-codigos-de-rendimentos.md` | Códigos dos rendimentos de bolsa na declaração |
+| `darf-003-arredondamento.md` | Arredondamento do lado seguro |
+| `etf-002-etf-de-renda-fixa.md` | ETF de renda fixa fica fora do DARF e usa o código 07.08 |
+| `irpf-004-comprado-e-vendido-no-ano.md` | Bem comprado e vendido no mesmo ano também se declara |
+| `irrf-005-so-operacoes-comuns.md` | O IRRF só abate o imposto das operações comuns |
