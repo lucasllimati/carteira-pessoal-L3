@@ -1,0 +1,604 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+
+import { CopyButton } from "@/components/copy-button";
+import { SignedMoney } from "@/components/finance";
+import { Modal } from "@/components/modal";
+import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
+import * as api from "@/lib/api";
+import type { MonthlyTax, TaxLosses, TaxMonth } from "@/lib/api";
+import { compareDecimal } from "@/lib/analysis";
+import { formatDate, formatMoney, formatMonthLong } from "@/lib/format";
+import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
+import {
+  carriedLosses,
+  darfsByStatus,
+  monthKey,
+  monthTitle,
+  taxYears,
+  thermometer,
+  yearSummary,
+} from "@/lib/tax";
+
+const CARD = "bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6";
+const KIND_LABEL: Record<string, string> = { acao: "Ação", etf: "ETF", bdr: "BDR", fii: "FII" };
+const POOL_LABEL: Record<string, string> = { comum: "Ações, ETF e BDR", fii: "FII" };
+
+const money = (value: string, hidden: boolean) => formatMoney(value, "BRL", hidden);
+const positive = (value: string) => compareDecimal(value, "0") > 0;
+
+/** Apuração mensal: termômetro do mês, DARF, prejuízo a compensar e os meses do ano. */
+export function MonthlyTaxPanel({
+  data,
+  hidden,
+  onChanged,
+}: {
+  data: MonthlyTax;
+  hidden: boolean;
+  onChanged: () => Promise<void>;
+}) {
+  const now = new Date();
+  const today = todayIso(now);
+  const years = taxYears(data.months);
+  const [chosenYear, setChosenYear] = useState<number | null>(null);
+  const year = chosenYear !== null && years.includes(chosenYear) ? chosenYear : years[0];
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="grid gap-6 lg:grid-cols-12">
+        <ThermometerCard data={data} hidden={hidden} now={now} />
+        <DarfCard months={data.months} today={today} hidden={hidden} />
+      </div>
+      <LossesCard data={data} hidden={hidden} onChanged={onChanged} />
+      {year === undefined ? (
+        <section className={CARD}>
+          <h2 className="font-display text-lg font-semibold">Meses com venda</h2>
+          <p className="text-muted text-sm">
+            Nenhuma venda de ações, FIIs, ETFs ou BDRs no Brasil nos seus lançamentos. Quando
+            houver, cada mês aparece aqui com o imposto e o DARF.
+          </p>
+          <Link
+            href="/importar"
+            className="text-brand self-start font-semibold underline-offset-4 hover:underline"
+          >
+            Importar negociações
+          </Link>
+        </section>
+      ) : (
+        <YearSection
+          months={data.months}
+          years={years}
+          year={year}
+          onYear={setChosenYear}
+          hidden={hidden}
+        />
+      )}
+      {data.outside.length > 0 && <OutsideCard data={data} hidden={hidden} />}
+    </div>
+  );
+}
+
+function ThermometerCard({ data, hidden, now }: { data: MonthlyTax; hidden: boolean; now: Date }) {
+  const key = monthKey(now);
+  const gauge = thermometer(data.months, key, data.stock_exemption_limit_now);
+  return (
+    <section aria-labelledby="termometro" className={`${CARD} lg:col-span-7`}>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="termometro" className="font-display text-lg font-semibold">
+          Vendas de ações em {formatMonthLong(key)}
+        </h2>
+        <span className="text-muted text-sm">limite de {money(gauge.limit, hidden)} no mês</span>
+      </div>
+      <p className="font-display text-3xl font-semibold tabular-nums">
+        {money(gauge.sales, hidden)}
+      </p>
+      <div
+        role="progressbar"
+        aria-label="Vendas de ações do mês em relação ao limite de isenção"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={hidden ? undefined : gauge.percent}
+        aria-valuetext={hidden ? "oculto" : `${gauge.percent}% do limite`}
+        className="bg-mist h-3 overflow-hidden rounded-full"
+      >
+        {!hidden && (
+          <span
+            className={`block h-full rounded-full ${gauge.exceeded ? "bg-loss" : "bg-accent"}`}
+            style={{ width: `${gauge.percent}%` }}
+          />
+        )}
+      </div>
+      <p className="text-sm">
+        {hidden ? (
+          "Valores ocultos."
+        ) : gauge.exceeded ? (
+          <>
+            <strong>Passou do limite:</strong> o lucro das ações vendidas neste mês é tributável.
+          </>
+        ) : (
+          <>
+            Ainda cabem <strong>{money(gauge.remaining, hidden)}</strong> em vendas de ações com o
+            lucro isento neste mês.
+          </>
+        )}
+      </p>
+      <p className="text-muted text-xs">
+        Só ações entram no limite. Lucro com FII, ETF e BDR é tributado em qualquer valor.
+      </p>
+    </section>
+  );
+}
+
+function DarfCard({
+  months,
+  today,
+  hidden,
+}: {
+  months: TaxMonth[];
+  today: string;
+  hidden: boolean;
+}) {
+  const { upcoming, past } = darfsByStatus(months, today);
+  const next = upcoming[0];
+  return (
+    <section aria-labelledby="darf" className={`${CARD} lg:col-span-5`}>
+      <h2 id="darf" className="font-display text-lg font-semibold">
+        DARF
+      </h2>
+      {next ? (
+        <div className="flex flex-col gap-3">
+          <p className="text-muted text-sm">
+            Referente a {formatMonthLong(next.month)}
+            {next.estimated && <EstimateTag />}
+          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="font-display text-3xl font-semibold tabular-nums">
+              {money(next.darf, hidden)}
+            </span>
+            <CopyButton
+              text={next.darf.replace(".", ",")}
+              label="Copiar valor do DARF"
+              hidden={hidden}
+            />
+          </div>
+          <dl className="grid grid-cols-2 gap-3 text-sm">
+            <div>
+              <dt className="text-muted">Código</dt>
+              <dd className="flex items-center gap-2 font-semibold">
+                {next.darf_code}
+                <CopyButton text={next.darf_code} label="Copiar código do DARF" />
+              </dd>
+            </div>
+            <div>
+              <dt className="text-muted">Vence em</dt>
+              <dd className="font-semibold">{formatDate(next.due_date as string)}</dd>
+            </div>
+          </dl>
+          <p className="text-muted text-xs">
+            Emita a guia no Sicalc da Receita. O vencimento aqui considera feriados nacionais e
+            fechamentos bancários; confira a data no Sicalc.
+          </p>
+        </div>
+      ) : (
+        <p className="text-muted text-sm">Nenhum DARF a vencer pelos seus lançamentos.</p>
+      )}
+      {past.length > 0 && (
+        <div className="border-line flex flex-col gap-2 border-t pt-3 text-sm">
+          <p className="font-semibold">Já venceram: confira se foram pagos</p>
+          <ul className="flex flex-col gap-1">
+            {past.slice(0, 3).map((m) => (
+              <li key={m.month} className="flex justify-between gap-3">
+                <span>{formatMonthLong(m.month)}</span>
+                <span className="tabular-nums">
+                  {money(m.darf, hidden)} · {formatDate(m.due_date as string)}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="text-muted text-xs">
+            Pago com atraso tem multa e juros: o Sicalc calcula na emissão.
+          </p>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function EstimateTag() {
+  return (
+    <span className="bg-warn-bg text-warn-ink ml-2 rounded-full px-2 py-0.5 text-xs font-semibold">
+      estimativa
+    </span>
+  );
+}
+
+function LossesCard({
+  data,
+  hidden,
+  onChanged,
+}: {
+  data: MonthlyTax;
+  hidden: boolean;
+  onChanged: () => Promise<void>;
+}) {
+  const [editing, setEditing] = useState(false);
+  const carried = carriedLosses(data.months, data.opening_losses);
+  return (
+    <section aria-labelledby="prejuizo" className={CARD}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="prejuizo" className="font-display text-lg font-semibold">
+          Prejuízo a compensar hoje
+        </h2>
+        <button
+          type="button"
+          onClick={() => setEditing(true)}
+          className="border-line hover:bg-mist focus-visible:outline-brand rounded-full border px-3.5 py-1.5 text-sm font-semibold focus-visible:outline-2"
+        >
+          Prejuízo de antes do app
+        </button>
+      </div>
+      <dl className="grid gap-3 sm:grid-cols-2">
+        {(["comum", "fii"] as const).map((pool) => (
+          <div key={pool} className="bg-mist/60 flex flex-col gap-1 rounded-xl p-4">
+            <dt className="text-muted text-sm">{POOL_LABEL[pool]}</dt>
+            <dd className="font-display text-2xl font-semibold tabular-nums">
+              {money(carried[pool], hidden)}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className="text-muted text-xs">
+        O prejuízo de ações, ETF e BDR abate só lucro desse grupo; o de FII, só lucro de FII. Não
+        tem prazo para acabar.
+      </p>
+      <Modal open={editing} onClose={() => setEditing(false)} title="Prejuízo de antes do app">
+        {editing && (
+          <LossesForm
+            hidden={hidden}
+            current={data.opening_losses}
+            onSaved={async () => {
+              setEditing(false);
+              await onChanged();
+            }}
+          />
+        )}
+      </Modal>
+    </section>
+  );
+}
+
+function LossesForm({
+  current,
+  hidden,
+  onSaved,
+}: {
+  current: TaxLosses;
+  hidden: boolean;
+  onSaved: () => Promise<void>;
+}) {
+  const [values, setValues] = useState({
+    comum: current.comum.replace(".", ","),
+    fii: current.fii.replace(".", ","),
+  });
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    const comum = parseDecimalInput(values.comum || "0", 2);
+    const fii = parseDecimalInput(values.fii || "0", 2);
+    if (comum === null || fii === null) {
+      setError(`Valor inválido: ${DECIMAL_HINT}.`);
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      await api.setOpeningLosses({ comum, fii });
+      await onSaved();
+    } catch (exc) {
+      setError(exc instanceof Error ? exc.message : "Não foi possível salvar.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (hidden) {
+    return (
+      <p className="text-sm">
+        Os valores estão ocultos. Mostre os valores (botão do olho, no topo) para ver e editar o
+        prejuízo.
+      </p>
+    );
+  }
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+      <p className="text-muted text-sm">
+        O prejuízo a compensar em 31/12 do ano <strong>anterior</strong> ao seu primeiro lançamento
+        no app (está no Demonstrativo de Renda Variável da declaração daquele ano). Prejuízo de
+        meses que já estão no app não entra aqui: o app calcula. Deixe zero se não tinha.
+      </p>
+      <label className={LABEL}>
+        Ações, ETF e BDR (operações comuns)
+        <input
+          inputMode="decimal"
+          value={values.comum}
+          onChange={(e) => setValues({ ...values, comum: e.target.value })}
+          className={FIELD}
+        />
+      </label>
+      <label className={LABEL}>
+        FII e Fiagro
+        <input
+          inputMode="decimal"
+          value={values.fii}
+          onChange={(e) => setValues({ ...values, fii: e.target.value })}
+          className={FIELD}
+        />
+      </label>
+      {error && (
+        <p role="alert" className="text-loss text-sm">
+          {error}
+        </p>
+      )}
+      <button type="submit" disabled={saving} className={`${PRIMARY} self-end`}>
+        {saving ? "Salvando…" : "Salvar prejuízo"}
+      </button>
+    </form>
+  );
+}
+
+function YearSection({
+  months,
+  years,
+  year,
+  onYear,
+  hidden,
+}: {
+  months: TaxMonth[];
+  years: number[];
+  year: number;
+  onYear: (year: number) => void;
+  hidden: boolean;
+}) {
+  const summary = yearSummary(months, year);
+  const mine = months.filter((m) => m.month.startsWith(`${year}-`)).reverse();
+  return (
+    <section aria-labelledby="meses" className={CARD}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="meses" className="font-display text-lg font-semibold">
+          Meses com venda
+        </h2>
+        <div role="group" aria-label="Ano" className="flex flex-wrap gap-2">
+          {years.map((y) => (
+            <button
+              key={y}
+              type="button"
+              aria-pressed={y === year}
+              onClick={() => onYear(y)}
+              className={`focus-visible:outline-brand rounded-full border px-3 py-1.5 text-sm focus-visible:outline-2 ${
+                y === year
+                  ? "bg-accent text-on-accent border-transparent font-semibold"
+                  : "border-line text-muted hover:text-ink"
+              }`}
+            >
+              {y}
+            </button>
+          ))}
+        </div>
+      </div>
+      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Kpi label="Vendas de ações no ano" value={money(summary.stockSales, hidden)} />
+        <Kpi label="Lucro isento (ações)" value={money(summary.exemptGain, hidden)} />
+        <Kpi label="IR devido" value={money(summary.taxDue, hidden)} />
+        <Kpi label="DARF a pagar" value={money(summary.darf, hidden)} />
+      </dl>
+      <ul className="flex flex-col gap-3">
+        {mine.map((m) => (
+          <MonthItem key={m.month} item={m} hidden={hidden} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Kpi({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="bg-mist/60 flex flex-col gap-1 rounded-xl p-4">
+      <dt className="text-muted text-sm">{label}</dt>
+      <dd className="text-lg font-semibold tabular-nums">{value}</dd>
+    </div>
+  );
+}
+
+function MonthItem({ item, hidden }: { item: TaxMonth; hidden: boolean }) {
+  const [open, setOpen] = useState(false);
+  const detailsId = `mes-${item.month}`;
+  const common = item.pools.find((p) => p.pool === "comum");
+  const fii = item.pools.find((p) => p.pool === "fii");
+  return (
+    <li className="border-line rounded-xl border">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={open ? detailsId : undefined}
+        onClick={() => setOpen(!open)}
+        className="hover:bg-mist/40 focus-visible:outline-brand grid w-full gap-2 rounded-xl p-4 text-left text-sm focus-visible:outline-2 sm:grid-cols-[9rem_1fr_1fr_1fr_auto] sm:items-center"
+      >
+        <span className="font-semibold">
+          {monthTitle(item.month)}
+          {item.estimated && <EstimateTag />}
+        </span>
+        <span>
+          <span className="text-muted block text-xs">Vendas de ações</span>
+          <span className="tabular-nums">{money(item.stock_sales, hidden)}</span>
+          {item.stock_exempt && positive(common?.exempt_gain ?? "0") && (
+            <span className="text-gain block text-xs">lucro isento</span>
+          )}
+        </span>
+        <span>
+          <span className="text-muted block text-xs">IR devido</span>
+          <span className="tabular-nums">{money(item.tax_due, hidden)}</span>
+        </span>
+        <span>
+          <span className="text-muted block text-xs">DARF</span>
+          <span className="tabular-nums">
+            {hidden
+              ? money(item.darf, hidden)
+              : positive(item.darf)
+                ? `${money(item.darf, hidden)} · ${formatDate(item.due_date as string)}`
+                : positive(item.carried_out)
+                  ? "abaixo do mínimo: soma no próximo"
+                  : "nada a pagar"}
+          </span>
+        </span>
+        <span aria-hidden="true" className="text-muted justify-self-end">
+          {open ? "▴" : "▾"}
+        </span>
+      </button>
+      {open && (
+        <div id={detailsId} className="border-line flex flex-col gap-4 border-t p-4 text-sm">
+          <dl className="grid gap-3 sm:grid-cols-2">
+            {[common, fii].map(
+              (pool) =>
+                pool && (
+                  <div key={pool.pool} className="flex flex-col gap-1">
+                    <dt className="font-semibold">
+                      {POOL_LABEL[pool.pool]} ({pool.rate_pct}%)
+                    </dt>
+                    <dd className="text-muted">
+                      Resultado tributável{" "}
+                      <SignedMoney amount={pool.result} currency="BRL" hidden={hidden} />
+                      {positive(pool.exempt_gain) && (
+                        <> · isento {money(pool.exempt_gain, hidden)}</>
+                      )}
+                    </dd>
+                    <dd className="text-muted">
+                      Prejuízo: {money(pool.loss_before, hidden)} antes, usou{" "}
+                      {money(pool.loss_used, hidden)}, fica {money(pool.loss_after, hidden)}
+                    </dd>
+                    <dd>
+                      Base {money(pool.taxable, hidden)} → imposto {money(pool.tax, hidden)}
+                    </dd>
+                  </div>
+                ),
+            )}
+          </dl>
+          <p className="text-muted">
+            IRRF estimado do mês {money(item.withholding, hidden)}; abatido{" "}
+            {money(item.withholding_used, hidden)}
+            {positive(item.withholding_left) && (
+              <> · sobra para os próximos meses do ano {money(item.withholding_left, hidden)}</>
+            )}
+            .
+            {positive(item.carried_in) && (
+              <>
+                {" "}
+                DARF abaixo do mínimo somado de meses anteriores: {money(item.carried_in, hidden)}.
+              </>
+            )}
+          </p>
+          {/* relative: a legenda sr-only (absoluta) fica dentro da rolagem. */}
+          <div
+            role="region"
+            tabIndex={0}
+            aria-label={`Vendas de ${monthTitle(item.month)}`}
+            className="focus-visible:outline-brand relative overflow-x-auto rounded-md focus-visible:outline-2"
+          >
+            <table className="w-full min-w-[32rem] text-left">
+              <caption className="sr-only">Vendas de {formatMonthLong(item.month)}</caption>
+              <thead className="text-muted text-xs">
+                <tr>
+                  <th scope="col" className="py-1 pr-3 font-medium">
+                    Data
+                  </th>
+                  <th scope="col" className="py-1 pr-3 font-medium">
+                    Ativo
+                  </th>
+                  <th scope="col" className="py-1 pr-3 text-right font-medium">
+                    Venda
+                  </th>
+                  <th scope="col" className="py-1 text-right font-medium">
+                    Resultado
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {item.sales.map((sale, index) => (
+                  <tr
+                    key={`${sale.trade_date}-${sale.ticker}-${index}`}
+                    className="border-line border-t"
+                  >
+                    <td className="py-1.5 pr-3">
+                      {formatDate(sale.trade_date)}
+                      {sale.settlement_date && (
+                        <span className="text-muted block text-xs">data do extrato</span>
+                      )}
+                    </td>
+                    <td className="py-1.5 pr-3">
+                      {sale.ticker}{" "}
+                      <span className="text-muted text-xs">{KIND_LABEL[sale.kind]}</span>
+                      {sale.cost_pending && (
+                        <span className="text-warn-ink block text-xs">custo a informar</span>
+                      )}
+                    </td>
+                    <td className="py-1.5 pr-3 text-right tabular-nums">
+                      {money(sale.gross, hidden)}
+                    </td>
+                    <td className="py-1.5 text-right">
+                      <SignedMoney amount={sale.profit} currency="BRL" hidden={hidden} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {item.estimated && (
+            <p className="bg-warn-bg text-warn-ink rounded-xl p-3">
+              Alguma venda deste mês (ou do começo do mês seguinte) está com a data de liquidação do
+              extrato da B3. Importe o Excel de Negociação para usar a data do pregão.
+            </p>
+          )}
+          {item.units_exempt && (
+            <p className="bg-warn-bg text-warn-ink rounded-xl p-3">
+              Este mês tem venda de unit (como TAEE11) contada como ação no limite de isenção. A
+              Receita não tem posição oficial sobre units: confira com um contador.
+            </p>
+          )}
+          {item.cost_pending && (
+            <p className="bg-warn-bg text-warn-ink rounded-xl p-3">
+              Há bonificação sem custo informado: o lucro está maior do que o real. Informe o custo
+              em Lançamentos.
+            </p>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}
+
+function OutsideCard({ data, hidden }: { data: MonthlyTax; hidden: boolean }) {
+  return (
+    <section aria-labelledby="fora" className={CARD}>
+      <h2 id="fora" className="font-display text-lg font-semibold">
+        Fora da apuração mensal
+      </h2>
+      <ul className="flex flex-col gap-2 text-sm">
+        {data.outside.map((sale, index) => (
+          <li
+            key={`${sale.trade_date}-${sale.ticker}-${index}`}
+            className="flex flex-wrap justify-between gap-2"
+          >
+            <span>
+              {formatDate(sale.trade_date)} · {sale.ticker}
+              <span className="text-muted block text-xs">{sale.reason}</span>
+            </span>
+            <SignedMoney amount={sale.profit} currency={sale.currency} hidden={hidden} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

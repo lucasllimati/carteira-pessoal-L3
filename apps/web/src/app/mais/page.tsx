@@ -21,16 +21,14 @@ export const metadata: Metadata = { title: "Mais" };
 
 const PORTFOLIO = [
   { href: "/analise", label: "Análise e oportunidades", Icon: AnalysisIcon },
+  { href: "/imposto", label: "Imposto de renda", Icon: TaxIcon },
   { href: "/renda-fixa", label: "Renda fixa e outros", Icon: FixedIncomeIcon },
   { href: "/reserva", label: "Reserva de emergência", Icon: ReserveIcon },
   { href: "/lancamentos", label: "Lançamentos", Icon: EntriesIcon },
   { href: "/importar", label: "Importar arquivo", Icon: ImportIcon },
 ];
 
-const SOON = [
-  { href: "/imposto", label: "Imposto de renda", Icon: TaxIcon },
-  { href: "/financas", label: "Finanças", Icon: BudgetIcon },
-];
+const SOON = [{ href: "/financas", label: "Finanças", Icon: BudgetIcon }];
 
 const LIST = "bg-surface divide-line flex flex-col divide-y overflow-hidden rounded-2xl";
 const ROW =

@@ -29,6 +29,11 @@ export function sumMoney(values: string[]): string {
   return fromCents(values.reduce((total, value) => total + toCents(value), ZERO));
 }
 
+/** `a − b` exato, em centavos. */
+export function subtractMoney(a: string, b: string): string {
+  return fromCents(toCents(a) - toCents(b));
+}
+
 /** Percentual (0–100, uma casa) de `part` sobre `whole`, para barras de progresso. */
 export function progressPercent(part: string, whole: string): number {
   const total = toCents(whole);

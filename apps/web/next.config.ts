@@ -55,6 +55,7 @@ const nextConfig: NextConfig = {
         "allocation",
         "watchlist",
         "market",
+        "tax",
         "holdings",
         "reserve",
         "corporate-events",

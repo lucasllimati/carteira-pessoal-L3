@@ -1,0 +1,113 @@
+"use client";
+
+import { useState } from "react";
+
+import { LoadError } from "@/components/load-error";
+import { usePortfolio } from "@/components/portfolio-provider";
+import { useResource } from "@/components/use-resource";
+import * as api from "@/lib/api";
+
+import { AnnualTaxPanel } from "./annual-tax";
+import { MonthlyTaxPanel } from "./monthly-tax";
+
+type Tab = "monthly" | "annual";
+const TABS: { value: Tab; label: string }[] = [
+  { value: "monthly", label: "Mensal (DARF)" },
+  { value: "annual", label: "Declaração (IRPF)" },
+];
+
+/** Imposto de renda: apuração mensal das vendas e o que vai para a declaração. */
+export function TaxView() {
+  const { hidden } = usePortfolio();
+  const monthly = useResource(api.getMonthlyTax);
+  const [tab, setTab] = useState<Tab>("monthly");
+  // A declaração só carrega na primeira visita e continua montada depois (trocar de
+  // aba não refaz o relatório, que é caro).
+  const [annualOpened, setAnnualOpened] = useState(false);
+
+  return (
+    <div className="flex flex-col gap-6">
+      <h1 className="sr-only">Imposto de renda</h1>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <p className="text-muted max-w-prose text-sm">
+          Calculado a partir dos seus lançamentos: vendas de ações, FIIs, ETFs e BDRs negociados no
+          Brasil. Day trade e exterior ficam de fora. Confira com um contador; regras podem mudar.
+        </p>
+        <div
+          role="group"
+          aria-label="Visão do imposto"
+          className="bg-mist inline-flex rounded-full p-1 text-sm font-medium"
+        >
+          {TABS.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              aria-pressed={tab === option.value}
+              onClick={() => {
+                setTab(option.value);
+                if (option.value === "annual") setAnnualOpened(true);
+              }}
+              className={`focus-visible:outline-brand rounded-full px-4 py-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 ${
+                tab === option.value ? "bg-accent text-on-accent" : "text-muted hover:text-ink"
+              }`}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div
+        hidden={tab !== "monthly"}
+        className={tab === "monthly" ? "flex flex-col gap-6" : "hidden"}
+      >
+        {monthly.state.kind === "loading" && (
+          <div
+            role="status"
+            aria-busy="true"
+            aria-label="Carregando o imposto"
+            className="grid gap-6 lg:grid-cols-12"
+          >
+            <div className="bg-surface h-56 animate-pulse rounded-2xl lg:col-span-7" />
+            <div className="bg-surface h-56 animate-pulse rounded-2xl lg:col-span-5" />
+            <div className="bg-surface h-72 animate-pulse rounded-2xl lg:col-span-12" />
+          </div>
+        )}
+        {monthly.state.kind === "error" && (
+          <LoadError message={monthly.state.message} onRetry={monthly.reload} />
+        )}
+        {monthly.state.kind === "ready" && (
+          <MonthlyTaxPanel data={monthly.state.data} hidden={hidden} onChanged={monthly.reload} />
+        )}
+
+        {monthly.state.kind === "ready" && (
+          <footer className="text-muted flex flex-col gap-2 text-xs">
+            <p>{monthly.state.data.disclaimer}</p>
+            <details>
+              <summary className="cursor-pointer font-semibold">Fontes das regras</summary>
+              <ul className="mt-2 flex flex-col gap-1">
+                {monthly.state.data.sources.map((source) => (
+                  <li key={source.citation}>
+                    <a
+                      href={source.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-brand underline-offset-4 hover:underline"
+                    >
+                      {source.citation}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          </footer>
+        )}
+      </div>
+      {annualOpened && (
+        <div hidden={tab !== "annual"}>
+          <AnnualTaxPanel hidden={hidden} />
+        </div>
+      )}
+    </div>
+  );
+}

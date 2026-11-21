@@ -56,7 +56,7 @@ export function AuthScreen() {
           </p>
           <p className="text-on-panel-muted mt-5 text-lg">
             Ações, FIIs, ETFs e exterior com preço médio, proventos, metas por classe e plano de
-            aporte. Em breve, imposto de renda.
+            aporte, e o imposto de renda do mês e da declaração.
           </p>
         </div>
         <p className="text-on-panel-muted relative max-w-[22rem] text-sm">

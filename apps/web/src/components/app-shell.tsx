@@ -47,6 +47,7 @@ const GROUPS: { label: string | null; items: NavItem[] }[] = [
       POSITIONS,
       { href: "/analise", label: "Análise", Icon: AnalysisIcon },
       INCOME,
+      { href: "/imposto", label: "Imposto de renda", Icon: TaxIcon },
     ],
   },
   {
@@ -67,10 +68,7 @@ const GROUPS: { label: string | null; items: NavItem[] }[] = [
 const NAV: NavItem[] = GROUPS.flatMap((group) => group.items);
 
 // Seções planejadas: ficam num grupo à parte, sem competir com as que já funcionam.
-const SOON: NavItem[] = [
-  { href: "/imposto", label: "Imposto de renda", Icon: TaxIcon },
-  { href: "/financas", label: "Finanças", Icon: BudgetIcon },
-];
+const SOON: NavItem[] = [{ href: "/financas", label: "Finanças", Icon: BudgetIcon }];
 
 const MORE: NavItem = { href: "/mais", label: "Mais", Icon: MoreIcon };
 const ACCOUNT: NavItem = { href: "/conta", label: "Conta e privacidade", Icon: AccountIcon };
