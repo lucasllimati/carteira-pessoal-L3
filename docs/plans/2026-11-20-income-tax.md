@@ -25,4 +25,5 @@ Pedido: "termine o que falta da entrega 1 ou, se acabar, entregue a 2 e 3". São
 - [x] Documentação:
   - casos em `docs/fiscal/casos/`, dúvidas e referências da skill `tax-rules`;
   - ADR 0007, dicionário de dados, READMEs, fluxos e roadmap.
-- [ ] Revisões (`tax-validator`, `code-reviewer`, `security-auditor`), QA no navegador e PR.
+- [x] Revisões: `tax-validator` (2 altos, 5 médios, 6 baixos), `code-reviewer` (2 altos, 8 médios, 5 baixos) e `security-auditor` (1 médio, 7 baixos), todos tratados; QA no navegador 28/28.
+- [ ] PR.

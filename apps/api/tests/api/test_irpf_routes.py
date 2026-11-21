@@ -72,8 +72,13 @@ def test_irpf_report_of_the_declaration_year(api: TestClient) -> None:
     assert itsa["description"].startswith(
         "500 ações ITSA4, custo médio de R$ 10,00"
     )  # 10,005: meio para o par
-    # Comprada e vendida no mesmo ano: zero nas duas datas, fora de Bens e Direitos.
-    assert all(a["ticker"] != "BBAS3" for a in body["assets"])
+    # Comprada e vendida no mesmo ano: também se declara, com as situações zeradas.
+    bbas = next(a for a in body["assets"] if a["ticker"] == "BBAS3")
+    assert (bbas["quantity_before"], bbas["quantity"], bbas["cost"]) == ("0", "0", "0.00")
+    assert bbas["description"].startswith("Adquiridas e alienadas em 2025: 100 ações BBAS3")
+    assert next(a for a in body["assets"] if a["ticker"] == "HGLG11")["note"].startswith(
+        "Se for Fiagro"
+    )
     assert next(a for a in body["assets"] if a["ticker"] == "HGLG11")["code"] == "07.03"
     assert [p["name"] for p in body["pending"]] == ["VOO"]
 

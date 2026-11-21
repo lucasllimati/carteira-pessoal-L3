@@ -163,6 +163,7 @@ function AssetsCard({ data, hidden }: { data: Irpf; hidden: boolean }) {
                   hidden={hidden}
                 />
               </div>
+              {asset.note && <p className="text-muted text-sm">{asset.note}</p>}
               {asset.estimated && (
                 <p className="bg-warn-bg text-warn-ink rounded-xl p-3 text-sm">
                   Há negócio deste ativo com a data de liquidação do extrato logo depois de 31/12:
@@ -181,8 +182,9 @@ function AssetsCard({ data, hidden }: { data: Irpf; hidden: boolean }) {
       )}
       <p className="text-muted text-xs">
         Acrescente a corretora e o CNPJ da empresa ou do fundo (campo próprio no programa) e marque
-        &quot;negociado em bolsa&quot;. Ativo comprado e vendido dentro do ano não entra aqui: o
-        resultado vai para a renda variável.
+        &quot;negociado em bolsa&quot;. Ativo comprado e vendido dentro do ano também entra, com as
+        duas situações zeradas e as datas e valores na descrição; o resultado vai para a renda
+        variável.
       </p>
     </section>
   );
@@ -277,7 +279,7 @@ function IncomeCard({ data, hidden }: { data: Irpf; hidden: boolean }) {
           title="Tributação exclusiva"
           group={income.jcp}
           hidden={hidden}
-          note="Valor como você registrou (o extrato da B3 traz o líquido); confira no informe de rendimentos."
+          note="Valor como você registrou (o extrato da B3 traz o líquido), pelo ano do pagamento. JCP creditado num ano e pago no outro entra no informe do ano do crédito: confira no informe de rendimentos."
         />
       </div>
       {data.other_income.length > 0 && (

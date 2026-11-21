@@ -68,6 +68,7 @@ POOL_OF: dict[SaleKind, TaxPool] = {
 # Fontes (links oficiais).
 _LEI_11033 = "https://www.planalto.gov.br/ccivil_03/_ato2004-2006/2004/lei/l11033.htm"
 _LEI_8668 = "https://www.planalto.gov.br/ccivil_03/leis/l8668.htm"
+_LEI_9779 = "https://www.planalto.gov.br/ccivil_03/leis/l9779.htm"
 _LEI_9430 = "https://www.planalto.gov.br/ccivil_03/leis/l9430.htm"
 _IN_1585 = "https://normas.receita.fazenda.gov.br/sijut2consulta/link.action?idAto=67494"
 _PERGUNTAO_2026 = (
@@ -98,6 +99,7 @@ RATES: dict[TaxPool, tuple[Versioned[Decimal], ...]] = {
             None,
             (
                 LegalSource("Lei 8.668/1993, arts. 18 e 20-D", _LEI_8668),
+                LegalSource("Lei 9.779/1999 (redação do art. 18)", _LEI_9779),
                 LegalSource("IN RFB 1.585/2015, art. 37", _IN_1585),
             ),
         ),
@@ -150,7 +152,8 @@ DARF_MINIMUM: tuple[Versioned[Decimal], ...] = (
     ),
 )
 
-# Código de receita do DARF de ganhos líquidos em bolsa (pessoa física).
+# Código de receita do DARF de ganhos líquidos em bolsa (pessoa física). A fonte
+# conferida é a atual (Perguntão 2026); o código é o mesmo da Agenda Tributária.
 DARF_CODE: tuple[Versioned[str], ...] = (
     Versioned(
         "6015",

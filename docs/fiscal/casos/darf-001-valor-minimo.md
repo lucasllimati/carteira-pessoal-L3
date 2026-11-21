@@ -18,4 +18,4 @@
 
 ## Esperado
 
-- Outubro: DARF R$ 11,35 no prazo de outubro.
+- Outubro: DARF R$ 11,35, com vencimento em 30/11/2026 (último dia útil de novembro).

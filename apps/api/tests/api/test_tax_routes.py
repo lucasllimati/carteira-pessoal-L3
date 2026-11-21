@@ -74,7 +74,11 @@ def test_opening_losses_offset_the_first_gains(api: TestClient) -> None:
     february = api.get("/tax/monthly", headers=WEB).json()["months"][0]
 
     assert saved.status_code == 200
-    assert saved.json() == {"comum": "1000.00", "fii": "0.00"}
+    assert saved.json() == {
+        "comum": "1000.00",
+        "fii": "0.00",
+        "disclaimer": "Confira com um contador; regras podem mudar.",
+    }
     assert february["tax_due"] == "750.00"
 
 

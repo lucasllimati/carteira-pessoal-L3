@@ -1,6 +1,6 @@
 # irrf-002: Saldo de IRRF no fim do ano vai para a declaração
 
-- Fonte: [Lei 11.033/2004](https://www.planalto.gov.br/ccivil_03/_ato2004-2006/2004/lei/l11033.htm), art. 2º, § 7º; Ajuda do programa IRPF 2026 (tabela de códigos de Bens e Direitos e de rendimentos)
+- Fonte: [Lei 11.033/2004](https://www.planalto.gov.br/ccivil_03/_ato2004-2006/2004/lei/l11033.htm), art. 2º, § 7º; Ajuda do programa IRPF 2026, Demonstrativo de Renda Variável, linha "IR fonte (Lei nº 11.033/2004)" a compensar (o corte de dezembro vem do programa; a lei não traz esse corte)
 - Vigência aplicável: Desde 2005.
 - Teste: `apps/api/tests/domain/tax/test_tax_monthly.py`::test_withholding_left_does_not_cross_the_year
 

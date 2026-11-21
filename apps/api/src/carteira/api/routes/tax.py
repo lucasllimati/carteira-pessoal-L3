@@ -129,6 +129,10 @@ class LossesOut(BaseModel):
     fii: str
 
 
+class LossesSavedOut(LossesOut):
+    disclaimer: str
+
+
 class SourceOut(BaseModel):
     citation: str
     url: str
@@ -263,7 +267,7 @@ def monthly(  # noqa: PLR0917 - repositórios, limite e cabeçalhos do relatóri
 @router.put("/opening-losses", dependencies=[Depends(require_web_client)])
 def update_opening_losses(
     body: LossesIn, user_id: CurrentUserId, tax_repo: Tax, audit_repo: Audit
-) -> LossesOut:
+) -> LossesSavedOut:
     try:
         tax_cases.set_opening_losses(
             tax_repo, user_id, {TaxPool.COMMON: body.comum, TaxPool.FII: body.fii}
@@ -271,7 +275,8 @@ def update_opening_losses(
     except DomainError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
     audit_repo.record(user_id, "tax.opening_losses", "Prejuízo a compensar inicial atualizado")
-    return _losses_out(tax_cases.opening_losses(tax_repo, user_id))
+    saved = _losses_out(tax_cases.opening_losses(tax_repo, user_id))
+    return LossesSavedOut(comum=saved.comum, fii=saved.fii, disclaimer=DISCLAIMER)
 
 
 class AssetLineOut(BaseModel):
@@ -286,6 +291,7 @@ class AssetLineOut(BaseModel):
     description: str
     cost_pending: bool
     estimated: bool
+    note: str | None
 
 
 class PendingAssetOut(BaseModel):
@@ -380,6 +386,7 @@ def _asset_out(item: irpf_cases.AssetLine) -> AssetLineOut:
         description=item.description,
         cost_pending=item.cost_pending,
         estimated=item.estimated,
+        note=item.note,
     )
 
 

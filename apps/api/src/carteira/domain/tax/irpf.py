@@ -2,8 +2,10 @@
 
 Códigos da tabela do programa IRPF 2026 (ano-calendário 2025), na Ajuda do programa e
 no Perguntão 2026. Bens de bolsa vão pelo **custo de aquisição** (Lei 9.250/1995,
-art. 25, § 2º), nunca pelo valor de mercado. Para anos seguintes, enquanto a Receita
-não publicar a tabela nova, vale a última versão e a tela avisa (`codes_confirmed`).
+art. 25, § 2º), nunca pelo valor de mercado; o que foi comprado e vendido no mesmo ano
+também vai, com as situações zeradas e as datas e valores na discriminação (art. 25,
+caput). Anos seguintes usam a última tabela conferida, **sempre com aviso**
+(`codes_confirmed`); anos anteriores (tabelas antigas não conferidas) ficam sem código.
 """
 
 from dataclasses import dataclass
@@ -60,6 +62,8 @@ EXEMPT_STOCK_GAINS = _code(
 )
 BONUS_SHARES = _code("isentos", "18", "Incorporação de reservas ao capital (bonificações)")
 JCP = _code("exclusivos", "10", "Juros sobre capital próprio")
+# ETF de renda fixa (Lei 13.043/2014, art. 2º): código próprio no grupo 07.
+FIXED_INCOME_ETF = _code("07", "08", "Fundos de Índice de Renda Fixa (ETF), Lei 13.043/2014")
 
 _NOUN: dict[AssetClass, tuple[str, str]] = {
     AssetClass.ACOES: ("ação", "ações"),
@@ -79,7 +83,11 @@ def declaration_code(
         return None
 
 
-def code_for(asset_class: AssetClass, year: int) -> DeclarationCode | None:
+def code_for(
+    asset_class: AssetClass, year: int, *, fixed_income_etf: bool = False
+) -> DeclarationCode | None:
+    if fixed_income_etf and asset_class is AssetClass.ETFS:
+        return declaration_code(FIXED_INCOME_ETF, year)
     versions = ASSET_CODES.get(asset_class)
     return None if versions is None else declaration_code(versions, year)
 
@@ -95,6 +103,16 @@ def _brl(value: Decimal) -> str:
     whole, fraction = f"{abs(cents):.2f}".split(".")
     grouped = f"{int(whole):,}".replace(",", ".")
     return f"{'-' if cents < 0 else ''}{grouped},{fraction}"
+
+
+def _average(value: Decimal) -> str:
+    """Custo médio com 2 a 4 casas: 10.005 → "10,005"; 10.15 → "10,15"."""
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        four = value.quantize(Decimal("0.0001"), rounding=ROUND_HALF_EVEN)
+    whole, fraction = f"{abs(four):.4f}".split(".")
+    fraction = fraction.rstrip("0").ljust(2, "0")
+    grouped = f"{int(whole):,}".replace(",", ".")
+    return f"{'-' if four < 0 else ''}{grouped},{fraction}"
 
 
 def _quantity(value: Decimal) -> str:
@@ -115,6 +133,31 @@ def description(
     with localcontext(DOMAIN_DECIMAL_CONTEXT):
         average = total_cost / quantity
     return (
-        f"{_quantity(quantity)} {noun} {ticker}, custo médio de R$ {_brl(average)} "
+        f"{_quantity(quantity)} {noun} {ticker}, custo médio de R$ {_average(average)} "
         f"(custo total de R$ {_brl(total_cost)}), em 31/12/{year}."
+    )
+
+
+def same_year_description(
+    asset_class: AssetClass,
+    ticker: str,
+    *,
+    bought: tuple[Decimal, Decimal],
+    sold: tuple[Decimal, Decimal],
+    first: date,
+    last: date,
+    year: int,
+) -> str:
+    """Discriminação de um bem comprado e vendido no mesmo ano: quantidades, valores de
+    aquisição e de alienação e as datas (Ajuda do IRPF 2026; situações em branco)."""
+    _, plural = _NOUN.get(asset_class, ("unidade", "unidades"))
+    bought_quantity, bought_value = bought
+    sold_quantity, sold_value = sold
+    sold_part = (
+        "" if sold_quantity == bought_quantity else f" ({_quantity(sold_quantity)} vendidas)"
+    )
+    return (
+        f"Adquiridas e alienadas em {year}: {_quantity(bought_quantity)} {plural} {ticker} "
+        f"compradas por R$ {_brl(bought_value)} e vendidas por R$ {_brl(sold_value)}"
+        f"{sold_part}, de {first:%d/%m/%Y} a {last:%d/%m/%Y}."
     )

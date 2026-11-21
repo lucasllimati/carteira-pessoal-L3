@@ -23,12 +23,14 @@ Restrições:
 ## Decisão
 
 - **Derivar sempre.** O IR mensal e o relatório do IRPF são recalculados do ledger a cada consulta. Corrigir um lançamento corrige o imposto. O único dado fiscal guardado é o prejuízo de antes do primeiro lançamento (`tax_opening_losses`), que só a pessoa conhece.
-- **Regras versionadas.** Cada alíquota, limite, código de DARF e código do IRPF é um `Versioned` com vigência e fonte (link oficial), e o cálculo usa a versão vigente na data do fato gerador. Sem versão para a data, o motor recusa (`NoRuleInForceError`) ou devolve o código vazio, nunca um palpite. A web não tem nenhum número fiscal: tudo vem da API, com as fontes.
+- **Regras versionadas.** Cada alíquota, limite, código de DARF e código do IRPF é um `Versioned` com vigência e fonte (link oficial), e o cálculo usa a versão vigente na data do fato gerador. Sem versão para a data, o motor recusa (`NoRuleInForceError`) ou devolve o código vazio. Para anos depois da última tabela conferida, usa essa tabela **sempre com aviso** (`codes_confirmed`). A web não tem nenhum número fiscal: tudo vem da API, com as fontes.
 - **Grupos de compensação.** Ações, ETF e BDR formam um grupo, a 15%. FII e Fiagro formam outro, a 20%. Mês isento tira só o ganho líquido das ações; prejuízo continua compensável (IN 1.585, art. 59, § 1º).
-- **IRRF estimado.** 0,005% das alienações do mês; quando a soma do mês dá até R$ 1,00, a retenção é dispensada. O IRRF abate o imposto do mês e o que sobra abate os meses seguintes até dezembro; o saldo vai para a declaração.
+- **IRRF estimado.** 0,005% das alienações do mês; quando a soma do mês dá até R$ 1,00, a retenção é dispensada. O IRRF abate o imposto das operações comuns do mês e o que sobra abate os meses seguintes até dezembro; o saldo vai para a declaração.
 - **Do lado seguro quando a fonte não decide:**
-  - vencimento pelo mês do pregão (a IN conta da liquidação, que é igual ou posterior);
-  - fechamentos bancários (carnaval, Sexta-feira Santa, Corpus Christi) contam como dias não úteis.
+  - vencimento pelo mês do pregão (o Perguntão 2026, pergunta 745, conta da liquidação, que é igual ou posterior);
+  - fechamentos bancários (carnaval, Sexta-feira Santa, Corpus Christi, 31/12) contam como dias não úteis;
+  - arredondamento: imposto para cima no meio centavo, crédito de IRRF para baixo;
+  - o IRRF só abate o imposto das operações comuns.
   - Assim, a data mostrada nunca fica depois da real.
 - **Estimativa marcada.** Negociação com a data da liquidação (`trades.is_settlement_date`) deixa o mês como estimativa, e também o mês anterior quando cai nos primeiros dias. Importar o Excel de Negociação corrige a data e tira a marca.
 - **Dúvidas visíveis.** Units em mês isento, leilão de frações e o valor de renda fixa no IRPF ficam registrados em `docs/fiscal/duvidas.md` e são avisados na tela.
@@ -41,5 +43,5 @@ Restrições:
 ## Consequências
 
 - **Positivas:** nada fiscal fica desatualizado; cada número tem fonte; mudança de lei é uma versão nova, sem mexer nas antigas.
-- **Negativas:** ainda não há registro de DARF pago. O vencimento pode ficar alguns dias antes do real. Com várias corretoras, o IRRF real pode diferir do estimado.
+- **Negativas:** ainda não há registro de DARF pago. O vencimento pode ficar antes do real (até um mês, numa venda no fim do mês liquidada no seguinte). Com várias corretoras, o IRRF real pode diferir do estimado.
 - **A revisar:** a tabela de códigos de cada declaração nova; a Lei 15.270/2025 (IRPFM) quando for regulamentada; o exterior quando a PTAX entrar.

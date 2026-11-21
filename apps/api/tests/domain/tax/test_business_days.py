@@ -31,6 +31,7 @@ def test_easter_sunday(year: int, sunday: date) -> None:
         (YearMonth(2028, 2), date(2028, 2, 25)),  # 28 e 29/2/2028 são carnaval
         (YearMonth(2018, 3), date(2018, 3, 29)),  # 30/3/2018 Sexta-feira Santa, 31 sábado
         (YearMonth(2018, 5), date(2018, 5, 30)),  # 31/5/2018 Corpus Christi
+        (YearMonth(2026, 12), date(2026, 12, 30)),  # 31/12 sem expediente bancário
     ],
 )
 def test_last_business_day_skips_weekends_and_bank_closures(

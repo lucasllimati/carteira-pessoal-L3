@@ -12,9 +12,9 @@
 
 ## Cálculo
 
-1. Custo médio: R$ 15.225,75 ÷ 1.500 = R$ 10,15 (ponderado, com custos de compra).
+1. Custo médio: R$ 15.225,75 ÷ 1.500 = R$ 10,1505 (ponderado, com custos de compra; até 4 casas para a conta fechar).
 2. Nunca o valor de mercado.
 
 ## Esperado
 
-- Descrição: "1.500 ações ITSA4, custo médio de R$ 10,15 (custo total de R$ 15.225,75), em 31/12/2025."
+- Descrição: "1.500 ações ITSA4, custo médio de R$ 10,1505 (custo total de R$ 15.225,75), em 31/12/2025."

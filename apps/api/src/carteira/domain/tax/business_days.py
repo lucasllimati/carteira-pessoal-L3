@@ -1,7 +1,8 @@
 """Dias úteis para o vencimento do DARF ("último dia útil do mês seguinte").
 
 Não é dia útil: sábado, domingo, feriado nacional e os dias sem expediente bancário
-em todo o país (segunda e terça de carnaval, Sexta-feira Santa e Corpus Christi).
+em todo o país (segunda e terça de carnaval, Sexta-feira Santa, Corpus Christi e
+31/12).
 Considerar esses fechamentos deixa o vencimento mostrado igual ou **anterior** ao
 real, nunca depois: o app nunca sugere pagar com atraso. Feriado estadual ou
 municipal não entra; a tela manda conferir no Sicalc.
@@ -45,6 +46,7 @@ def easter(year: int) -> date:
 
 def holidays(year: int) -> frozenset[date]:
     fixed = {date(year, month, day) for month, day, since in _FIXED if year >= since}
+    fixed.add(date(year, 12, 31))  # sem expediente bancário ao público
     sunday = easter(year)
     return frozenset(fixed | {sunday + timedelta(days=shift) for shift in _EASTER_SHIFTS})
 

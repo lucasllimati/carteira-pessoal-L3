@@ -6,13 +6,12 @@
 
 ## Entrada
 
-| rendimento | classe do ativo |
-|---|---|
-| dividendo | Ações |
-| rendimento | FIIs |
-| lucro em mês com vendas de ações até R$ 20 mil | Ações |
-| bonificação com custo informado | Ações |
-| JCP | Ações |
+| rendimento | classe do ativo | ano | valor |
+|---|---|---|---|
+| dividendo ITSA4 | Ações | 2025 | R$ 30,00 + R$ 20,00 |
+| rendimento HGLG11 | FIIs | 2025 | R$ 11,00 |
+| lucro isento (maio/2025, vendas de R$ 6.000,00) | Ações | 2025 | R$ 997,50 |
+| JCP ITSA4 | Ações | 2025 | R$ 8,50 |
 
 ## Cálculo
 
@@ -21,4 +20,4 @@
 
 ## Esperado
 
-- Isentos 09 (dividendos), 99 (FII e Fiagro, com o aviso das condições de isenção), 20 (lucro isento de ações) e 18 (bonificações); Exclusivos 10 (JCP).
+- Isentos 09: ITSA4 R$ 50,00; 99: HGLG11 R$ 11,00 (com o aviso das condições de isenção); 20: R$ 997,50; 18: bonificações com custo. Exclusivos 10: ITSA4 R$ 8,50, pelo ano do pagamento (JCP creditado num ano e pago no outro vai no informe do ano do crédito: dúvida 18).

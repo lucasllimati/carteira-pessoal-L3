@@ -630,7 +630,7 @@ export const getMonthlyTax = () => request<MonthlyTax>("/tax/monthly");
 
 /** Prejuízo a compensar de antes do primeiro lançamento, por grupo. */
 export const setOpeningLosses = (losses: TaxLosses) =>
-  request<TaxLosses>("/tax/opening-losses", {
+  request<TaxLosses & { disclaimer: string }>("/tax/opening-losses", {
     method: "PUT",
     body: JSON.stringify(losses),
     headers: { "Content-Type": "application/json" },
@@ -652,6 +652,8 @@ export type IrpfAsset = {
   cost_pending: boolean;
   /** Negócio do extrato com data de liquidação logo depois de 31/12. */
   estimated: boolean;
+  /** Aviso do tipo de ativo (Fiagro, FI-Infra, ETF de renda fixa). */
+  note: string | null;
 };
 
 export type IrpfPending = {

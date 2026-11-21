@@ -21,3 +21,7 @@ Um arquivo por caso: fonte, vigência, entrada, cálculo e resultado esperado. C
 | `irpf-002-situacao-pelo-custo.md` | Situação em 31/12 pelo custo de aquisição |
 | `darf-002-vencimento.md` | Vencimento no último dia útil do mês seguinte |
 | `irpf-003-codigos-de-rendimentos.md` | Códigos dos rendimentos de bolsa na declaração |
+| `darf-003-arredondamento.md` | Arredondamento do lado seguro |
+| `etf-002-etf-de-renda-fixa.md` | ETF de renda fixa fica fora do DARF e usa o código 07.08 |
+| `irpf-004-comprado-e-vendido-no-ano.md` | Bem comprado e vendido no mesmo ano também se declara |
+| `irrf-005-so-operacoes-comuns.md` | O IRRF só abate o imposto das operações comuns |

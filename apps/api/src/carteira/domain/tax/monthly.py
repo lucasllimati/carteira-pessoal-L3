@@ -10,12 +10,12 @@ Mecânica (fontes em `rules.py` e nos casos de `docs/fiscal/casos/`):
    sem prazo.
 3. **Imposto do grupo** = (resultado do mês - prejuízo usado) x alíquota, em centavos.
 4. **IRRF estimado** (0,005% das alienações do mês; soma até R$ 1,00 dispensada)
-   abate o imposto do mês; o que sobrar abate os meses seguintes **do mesmo ano**
-   (o saldo do fim do ano vai para a declaração).
+   abate o imposto das **operações comuns** do mês; o que sobrar abate os meses
+   seguintes **do mesmo ano** (o saldo do fim do ano vai para a declaração).
 5. **DARF** abaixo do mínimo não é pago: soma-se ao dos meses seguintes. Vencimento no
-   último dia útil do mês seguinte ao da apuração. A IN RFB 1.585/2015, art. 56, § 5º
-   conta do mês da liquidação; usar o do pregão dá uma data igual ou anterior à real
-   (nunca sugere pagar atrasado).
+   último dia útil do mês seguinte ao da apuração (IN RFB 1.585/2015, art. 56, § 5º).
+   O Perguntão 2026 (pergunta 745) conta do mês da liquidação; usar o do pregão dá
+   uma data igual ou anterior à real (nunca sugere pagar atrasado).
 
 Day trade não entra: o ledger recusa compra e venda do mesmo ativo no mesmo dia.
 """
@@ -24,7 +24,7 @@ from collections import defaultdict
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import date
-from decimal import ROUND_HALF_EVEN, Decimal, localcontext
+from decimal import ROUND_DOWN, ROUND_HALF_EVEN, ROUND_HALF_UP, Decimal, localcontext
 from types import MappingProxyType
 
 from carteira.domain.calendar import YearMonth
@@ -53,9 +53,17 @@ BRL = Currency.BRL
 ZERO = Money.zero(BRL)
 
 
-def _cents(value: Decimal) -> Decimal:
+# Arredondamento em centavos: nenhuma fonte oficial define o modo (dúvida 16). Do lado
+# seguro: imposto para cima no meio centavo, crédito de IRRF para baixo; o resultado do
+# grupo vai a centavos (bancário) antes de compensar, como no Demonstrativo do programa.
+TAX_ROUNDING = ROUND_HALF_UP
+CREDIT_ROUNDING = ROUND_DOWN
+RESULT_ROUNDING = ROUND_HALF_EVEN
+
+
+def _cents(value: Decimal, rounding: str = RESULT_ROUNDING) -> Decimal:
     with localcontext(DOMAIN_DECIMAL_CONTEXT):
-        return value.quantize(_CENT, rounding=ROUND_HALF_EVEN)
+        return value.quantize(_CENT, rounding=rounding)
 
 
 @dataclass(frozen=True, slots=True)
@@ -195,7 +203,10 @@ def _month(
     tax_due = _total(p.tax for p in pools.values())
     withholding = _withholding(items, day)
     available = withholding + withholding_left
-    used = available if available.amount <= tax_due.amount else tax_due
+    # O IRRF só abate o imposto das operações comuns: o demonstrativo de FII do programa
+    # não tem a linha de IR fonte (dúvida 17). O que sobra segue para os meses do ano.
+    common_tax = pools[TaxPool.COMMON].tax
+    used = available if available.amount <= common_tax.amount else common_tax
     owed = tax_due - used + carried_in
     payable = owed.amount >= in_force(DARF_MINIMUM, day)
     return MonthTax(
@@ -233,14 +244,15 @@ def _pool_month(
     others = _total(i.profit for i in mine if i.kind is not SaleKind.STOCK)
     # Mês isento: o ganho líquido das ações sai da conta; prejuízo continua compensável.
     exempt_gain = stock_net if exempt and stock_net.amount > 0 else ZERO
-    result = others + (stock_net - exempt_gain)
+    exempt_gain = Money(_cents(exempt_gain.amount), BRL)
+    result = Money(_cents((others + stock_net).amount), BRL) - exempt_gain
     rate = in_force(RATES[pool], day)
     if result.amount <= 0:
         loss_after = loss_before - result
         return PoolMonth(result, exempt_gain, loss_before, ZERO, loss_after, ZERO, rate, ZERO)
     used = loss_before if loss_before.amount <= result.amount else result
     taxable = result - used
-    tax = Money(_cents(taxable.amount * rate), BRL)
+    tax = Money(_cents(taxable.amount * rate, TAX_ROUNDING), BRL)
     return PoolMonth(result, exempt_gain, loss_before, used, loss_before - used, taxable, rate, tax)
 
 
@@ -251,8 +263,10 @@ def _withholding(items: tuple[TaxableSale, ...], day: date) -> Money:
     mês). Supõe uma corretora só: com várias, cada uma retém sobre as suas.
     """
     rate, waiver = in_force(WITHHOLDING_RATE, day), in_force(WITHHOLDING_WAIVER, day)
-    value = _cents(sum((item.gross.amount for item in items), Decimal(0)) * rate)
-    return Money(value if value > waiver else Decimal(0), BRL)
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        raw = sum((item.gross.amount for item in items), Decimal(0)) * rate
+    # A dispensa olha o valor sem arredondar; o crédito estimado vai para baixo.
+    return Money(_cents(raw, CREDIT_ROUNDING) if raw > waiver else Decimal(0), BRL)
 
 
 def _total(values: Iterable[Money]) -> Money:

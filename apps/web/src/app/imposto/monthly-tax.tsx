@@ -177,8 +177,9 @@ function DarfCard({
             </div>
           </dl>
           <p className="text-muted text-xs">
-            Emita a guia no Sicalc da Receita. O vencimento aqui considera feriados nacionais e
-            fechamentos bancários; confira a data no Sicalc.
+            Emita a guia no Sicalc da Receita. O vencimento aqui conta do mês do pregão e considera
+            feriados nacionais e fechamentos bancários: fica igual ou antes do oficial. Confira a
+            data no Sicalc.
           </p>
         </div>
       ) : (

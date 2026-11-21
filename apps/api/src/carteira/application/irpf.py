@@ -32,9 +32,15 @@ from carteira.application.holdings import HoldingView, list_holdings
 from carteira.application.tax import TaxData, load_tax_data, tax_report_from
 from carteira.domain.holdings import summarize_holding
 from carteira.domain.income import IncomeEvent, IncomeKind
-from carteira.domain.ledger import CorporateEvent, CorporateEventKind, LedgerEntry, Trade
+from carteira.domain.ledger import (
+    CorporateEvent,
+    CorporateEventKind,
+    LedgerEntry,
+    Trade,
+    TradeSide,
+)
 from carteira.domain.money import Currency, Money
-from carteira.domain.portfolio.classes import AssetClass
+from carteira.domain.portfolio.classes import AssetClass, is_fixed_income_etf
 from carteira.domain.portfolio.position import Position, positions_at
 from carteira.domain.tax.irpf import (
     ASSET_CODES,
@@ -42,6 +48,7 @@ from carteira.domain.tax.irpf import (
     code_for,
     codes_confirmed,
     description,
+    same_year_description,
 )
 from carteira.domain.tax.monthly import SETTLEMENT_SPILL_DAYS, MonthTax
 from carteira.domain.tax.rules import TaxPool
@@ -65,6 +72,14 @@ CLASS_REASON = (
 )
 HOLDING_REASON = "Acompanhado pelo valor: use o valor do informe de rendimentos do banco em 31/12."
 BDR_DIVIDEND = "Dividendo de BDR: regra própria (dúvida aberta); não vai no código 09."
+FII_NOTE = (
+    "Se for Fiagro, o código é 07.02 (mesma alíquota de 20%). FI-Infra (Lei 12.431/2011) "
+    "tem regra própria e código 07.10: nesse caso, mude a classe para Fundos."
+)
+FIXED_INCOME_ETF_NOTE = (
+    "ETF de renda fixa (Lei 13.043/2014): código 07.08. Outro ETF de renda fixa fora da "
+    "lista do app é tratado como ETF de ações: confira."
+)
 OTHER_INCOME = "Classe sem regra de rendimento aqui: confira no informe de rendimentos."
 FOREIGN_INCOME = "Exterior: Lei 14.754/2023, apuração anual."
 OTHER_KIND = "Outro tipo: confira no informe de rendimentos."
@@ -89,6 +104,7 @@ class AssetLine:
     cost_pending: bool
     # Negócio com data de liquidação logo depois de 31/12: pode ser de um pregão do ano.
     estimated: bool
+    note: str | None = None  # aviso do tipo de ativo (Fiagro, FI-Infra, ETF de renda fixa)
 
 
 @dataclass(frozen=True, slots=True)
@@ -149,12 +165,71 @@ def _early_january(data: TaxData, year: int) -> set[str]:
     }
 
 
+def _asset_note(asset_class: AssetClass, ticker: str) -> str | None:
+    if asset_class is AssetClass.FIIS:
+        return FII_NOTE
+    if asset_class is AssetClass.ETFS and is_fixed_income_etf(ticker):
+        return FIXED_INCOME_ETF_NOTE
+    return None
+
+
+def _same_year(data: TaxData, year: int, skip: set[str]) -> list[AssetLine]:
+    """Comprados e vendidos dentro do ano (zero nas duas datas): também se declaram."""
+    buys: dict[str, list[Trade]] = defaultdict(list)
+    sells: dict[str, list[Trade]] = defaultdict(list)
+    for entry in data.entries:
+        if not isinstance(entry, Trade) or entry.trade_date.year != year:
+            continue
+        if entry.ticker in skip or entry.unit_price.currency is not BRL:
+            continue
+        (buys if entry.side is TradeSide.BUY else sells)[entry.ticker].append(entry)
+    lines: list[AssetLine] = []
+    for ticker in sorted(set(buys) & set(sells)):
+        asset_class = data.classes[ticker]
+        if asset_class not in ASSET_CODES:
+            continue
+        bought, sold = buys[ticker], sells[ticker]
+        days = [t.trade_date for t in (*bought, *sold)]
+        text = same_year_description(
+            asset_class,
+            ticker,
+            bought=(
+                sum((t.quantity for t in bought), Decimal(0)),
+                sum(((t.gross_value + t.fees).amount for t in bought), Decimal(0)),
+            ),
+            sold=(
+                sum((t.quantity for t in sold), Decimal(0)),
+                sum((t.gross_value.amount for t in sold), Decimal(0)),
+            ),
+            first=min(days),
+            last=max(days),
+            year=year,
+        )
+        lines.append(
+            AssetLine(
+                ticker=ticker,
+                asset_class=asset_class,
+                code=code_for(asset_class, year, fixed_income_etf=is_fixed_income_etf(ticker)),
+                quantity_before=Decimal(0),
+                cost_before=ZERO,
+                quantity=Decimal(0),
+                cost=ZERO,
+                description=text,
+                cost_pending=False,
+                estimated=False,
+                note=_asset_note(asset_class, ticker),
+            )
+        )
+    return lines
+
+
 def _assets(data: TaxData, year: int) -> tuple[list[AssetLine], list[PendingAsset]]:
     before, now = positions_at(data.entries, [_year_end(year - 1), _year_end(year)])
     unsure = _early_january(data, year - 1) | _early_january(data, year)
     lines: list[AssetLine] = []
     pending: list[PendingAsset] = []
-    for ticker in sorted(set(before) | set(now)):
+    held_at_ends = set(before) | set(now)
+    for ticker in sorted(held_at_ends):
         old, new = before.get(ticker), now.get(ticker)
         held: Position = new if new is not None else before[ticker]
         currency = held.total_cost.currency
@@ -179,7 +254,7 @@ def _assets(data: TaxData, year: int) -> tuple[list[AssetLine], list[PendingAsse
             AssetLine(
                 ticker=ticker,
                 asset_class=asset_class,
-                code=code_for(asset_class, year),
+                code=code_for(asset_class, year, fixed_income_etf=is_fixed_income_etf(ticker)),
                 quantity_before=old.quantity if old else Decimal(0),
                 cost_before=old.total_cost if old else ZERO,
                 quantity=quantity,
@@ -187,9 +262,11 @@ def _assets(data: TaxData, year: int) -> tuple[list[AssetLine], list[PendingAsse
                 description=description(asset_class, ticker, quantity, cost.amount, year),
                 cost_pending=bool((new and new.cost_pending) or (old and old.cost_pending)),
                 estimated=ticker in unsure,
+                note=_asset_note(asset_class, ticker),
             )
         )
-    return lines, pending
+    lines += _same_year(data, year, held_at_ends)
+    return sorted(lines, key=lambda line: line.ticker), pending
 
 
 def _holding_value(view: HoldingView, until: date) -> Decimal:

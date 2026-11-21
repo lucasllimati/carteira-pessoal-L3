@@ -178,6 +178,7 @@ def test_darf_below_the_minimum_is_added_to_the_next_month() -> None:
     assert september.due_date is None
     assert october.carried_in == brl("6.45")
     assert october.darf == brl("11.35")  # 6,00 - 1,10 + 6,45
+    assert october.due_date == date(2026, 11, 30)
 
 
 @pytest.mark.fiscal
@@ -360,3 +361,32 @@ def test_units_in_an_exempt_month_are_flagged_for_review() -> None:
         is_unit=True,
     )
     assert only(monthly_tax([taxed])).units_exempt is False
+
+
+@pytest.mark.fiscal
+def test_rounding_stays_on_the_safe_side() -> None:
+    """darf-003. Sem fonte para o arredondamento (dúvida 16): imposto para cima no meio
+    centavo, IRRF (crédito) para baixo e dispensa comparada antes de arredondar."""
+    tax = only(monthly_tax([sale(date(2026, 2, 10), gross="30100.00", profit="10.30")]))
+    waiver = only(monthly_tax([sale(date(2026, 3, 10), gross="20005.00", profit="0.00")]))
+
+    assert tax.tax_due == brl("1.55")  # 10,30 x 15% = 1,545
+    assert tax.withholding == brl("1.50")  # 30.100 x 0,005% = 1,505
+    assert waiver.withholding == brl("1.00")  # 1,00025 > 1,00: retido
+
+
+@pytest.mark.fiscal
+def test_withholding_offsets_only_the_common_pool() -> None:
+    """irrf-005. O IRRF só abate o imposto das operações comuns (o demonstrativo de FII
+    do programa não tem a linha de IR fonte); o que sobra vai para os meses seguintes."""
+    month = only(
+        monthly_tax(
+            [sale(date(2026, 6, 10), FII, gross="40000.00", profit="1000.00", ticker="HGLG11")]
+        )
+    )
+
+    assert month.tax_due == brl("200.00")
+    assert month.withholding == brl("2.00")
+    assert month.withholding_used == brl("0")
+    assert month.withholding_left == brl("2.00")
+    assert month.darf == brl("200.00")

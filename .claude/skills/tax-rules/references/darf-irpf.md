@@ -5,7 +5,7 @@ Validado em 20/11/2026. Implementado em `apps/api/src/carteira/domain/tax/` (`mo
 ## DARF (renda variável BR)
 
 - Código 6015, também para FII e Fiagro (Perguntão 2026, pergunta 730). **confirmado**
-- Vencimento: último dia útil do mês seguinte (IN RFB 1.585/2015, art. 56, § 5º). A IN conta do mês da **liquidação**; o app usa o do pregão (data igual ou anterior). Dúvidas 8 e 9: "dia útil" não é definido; datas oficiais na Agenda Tributária. **confirmado com decisão conservadora**
+- Vencimento: último dia útil do mês seguinte ao da apuração (IN RFB 1.585/2015, art. 56, § 5º). O Perguntão 2026 (pergunta 745) conta do mês da **liquidação**; o app usa o do pregão (data igual ou anterior). Dúvidas 8 e 9: "dia útil" não é definido; datas oficiais na Agenda Tributária. **confirmado com decisão conservadora**
 - Abaixo de R$ 10,00 não se paga: soma-se ao mesmo código nos meses seguintes até chegar a R$ 10 (Lei 9.430/1996, art. 68, § 1º). **confirmado**
 - Atraso: multa de 0,33% ao dia, limitada a 20%, mais juros Selic (Lei 9.430/1996, art. 61). O app não calcula: o Sicalc calcula na emissão. **confirmado**
 - O app mostra valor, código e vencimento; **não emite** a guia (Sicalc).
@@ -19,7 +19,7 @@ Validado em 20/11/2026. Implementado em `apps/api/src/carteira/domain/tax/` (`mo
 | FII | 07.03 | confirmado |
 | Fiagro | 07.02 | confirmado |
 | ETF de renda variável (BR) | 07.06 (o 07.09 saiu em 2025) | confirmado |
-| ETF de renda fixa | 07.08 | confirmado |
+| ETF de renda fixa | 07.08 (usado para IMAB11, IRFM11, FIXA11, B5P211, DEBB11) | confirmado |
 | Fundos com come-cotas | 07.01 (ações: 07.04; outros tipos têm código próprio) | confirmado |
 | Tesouro Direto, CDB, RDB | 04.02 | confirmado |
 | LCI, LCA, CRI, CRA | 04.03 | confirmado |
