@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.9.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.8.0...v1.9.0) (2026-11-21)
+
+
+### Features
+
+* **api:** monthly income tax with DARF and the IRPF report, derived from the ledger ([d2c8251](https://github.com/lucasllimati/carteira-pessoal-L3/commit/d2c8251e51527d289d73148a7aa4a614aa5e73f5))
+* monthly income tax with DARF and the IRPF report ([a53f2be](https://github.com/lucasllimati/carteira-pessoal-L3/commit/a53f2becbe39eb3ae8336e2f01c3f74fd956304c))
+* **web:** income tax screen with the monthly DARF and the IRPF report ([264feb3](https://github.com/lucasllimati/carteira-pessoal-L3/commit/264feb30250499d65e26231af77236f3bf811c01))
+
+
+### Bug Fixes
+
+* **api:** tax-validator findings on the income tax engine ([c3d59aa](https://github.com/lucasllimati/carteira-pessoal-L3/commit/c3d59aa764bbff1a9a1389ff652707fd90535bc9))
+
 ## [1.8.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.7.0...v1.8.0) (2026-11-20)
 
 
