@@ -125,6 +125,7 @@ flowchart LR
 - Cada regra tem vigência e fonte legal (`domain/tax/rules.py`, validadas em 20/11/2026; ADR 0007). O IR é **recalculado** do ledger a cada consulta (`GET /tax/monthly`, `GET /tax/irpf`); só o prejuízo de antes do primeiro lançamento é guardado. Dúvidas abertas e o que o app faz com cada uma: [fiscal/duvidas.md](fiscal/duvidas.md).
 - Venda com a data de liquidação do extrato marca o mês como estimativa; importar o Excel de Negociação traz o pregão e tira a marca. Vencimento do DARF pelo mês do pregão e com fechamentos bancários: nunca depois do real.
 - Tela `/imposto`: aba **Mensal** (termômetro dos R$ 20 mil, DARF a vencer e vencidos, prejuízo a compensar, meses) e aba **Declaração** (Bens e Direitos pelo custo com descrição para copiar, rendimentos por código, renda variável do ano).
+- **DARF pago:** cada mês mostra a situação (a pagar, vencido sem pagamento, pago, pago a menor). A pessoa marca o DARF como pago com a data e os valores da guia (principal, multa e juros: o app não calcula atraso). Um selo no menu e um cartão na Visão geral avisam quando há DARF a pagar ou vencido.
 - Casos documentados em `docs/fiscal/casos/`, cada um com teste `@pytest.mark.fiscal`; o agente `tax-validator` revisa.
 
 ### Várias carteiras (ADR 0009)

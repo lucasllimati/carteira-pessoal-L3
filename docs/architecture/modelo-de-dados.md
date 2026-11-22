@@ -23,6 +23,7 @@ erDiagram
     users ||--o{ user_asset_settings : "define"
     users ||--o{ watchlist_items : "acompanha"
     users ||--o{ tax_opening_losses : "informa"
+    users ||--o{ darf_payments : "paga"
     users ||--o| user_totp : "protege"
     users ||--o{ user_recovery_codes : "guarda"
     users ||--o{ login_challenges : "abre"
@@ -218,6 +219,25 @@ Prejuízo a compensar de **antes** do primeiro lançamento, por grupo de compens
 
 - **Escrita:** `PUT /tax/opening-losses` (header anti-CSRF; auditoria `tax.opening_losses` sem valores)
 - **LGPD:** exportação v6 (`tax_opening_losses`, e `is_settlement_date` em cada negociação); apagar a conta apaga (cascade)
+
+## `darf_payments`
+
+DARF pago, informado pela pessoa (desde a 0013; plano `docs/plans/2026-11-22-darf-payments.md`). O imposto do mês continua recalculado do ledger (ADR 0007): só o fato de ter pago é guardado. Por pessoa (o DARF é do CPF), não por carteira.
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+|---|---|---|---|---|
+| id | UUID | não | P3 | Identificador |
+| user_id | UUID | não | P3 | Dono (FK, cascade) |
+| period | DATE | não | P2 | Mês de apuração, no primeiro dia (check) |
+| paid_on | DATE | não | P2 | Data do pagamento; não antes do mês de apuração (check) nem depois de hoje (aplicação) |
+| principal | NUMERIC(20,2) | não | P2 | Valor principal pago (> 0) |
+| fine / interest | NUMERIC(20,2) | não | P2 | Multa e juros como estão na guia paga (≥ 0; nunca calculados pelo app) |
+| currency | VARCHAR(3) | não | P3 | `BRL` (check) |
+| created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+- **Únicos:** `uq_darf_payments__user_id_period` (um pagamento por pessoa e mês; gravar de novo troca)
+- **Derivado:** a situação de cada mês (`due`, `overdue`, `paid`, `paid_partial`) é calculada na consulta.
+- **LGPD:** exportação v9; apagar a conta apaga em cascata.
 
 ## `user_totp`
 

@@ -552,3 +552,33 @@ class TaxOpeningLossRow(_Timestamps, Base):
     )
     pool: Mapped[str] = mapped_column(String(8), primary_key=True)
     amount: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+
+
+class DarfPaymentRow(_Timestamps, Base):
+    """Pagamento de um DARF informado pela pessoa (data e valores da guia paga).
+
+    O imposto do mês continua recalculado do ledger (ADR 0007); só o fato de ter pago é
+    guardado. Por pessoa (o DARF é do CPF), não por carteira. Multa e juros são os da
+    guia, nunca calculados aqui.
+    """
+
+    __tablename__ = "darf_payments"
+    __table_args__ = (
+        UniqueConstraint("user_id", "period"),
+        CheckConstraint("EXTRACT(DAY FROM period) = 1", name="period_first_day"),
+        CheckConstraint("paid_on >= period", name="paid_after_period_start"),
+        CheckConstraint("principal > 0", name="principal_positive"),
+        CheckConstraint("fine >= 0", name="fine_not_negative"),
+        CheckConstraint("interest >= 0", name="interest_not_negative"),
+        CheckConstraint("currency = 'BRL'", name="currency_brl"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    # Mês de apuração (primeiro dia do mês).
+    period: Mapped[date] = mapped_column(Date)
+    paid_on: Mapped[date] = mapped_column(Date)
+    principal: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+    fine: Mapped[Decimal] = mapped_column(Numeric(20, 2), server_default="0")
+    interest: Mapped[Decimal] = mapped_column(Numeric(20, 2), server_default="0")
+    currency: Mapped[str] = mapped_column(String(3), server_default="BRL")

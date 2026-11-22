@@ -34,6 +34,7 @@ TABLES = {
     "user_recovery_codes",
     "login_challenges",
     "portfolios",
+    "darf_payments",
 }
 
 

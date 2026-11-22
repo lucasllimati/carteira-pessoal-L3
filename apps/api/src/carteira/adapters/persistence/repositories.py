@@ -16,6 +16,7 @@ from carteira.adapters.persistence.models import (
     AssetSettingsRow,
     AuditEventRow,
     CorporateEventRow,
+    DarfPaymentRow,
     HoldingEntryRow,
     HoldingRow,
     ImportRow,
@@ -1320,6 +1321,43 @@ class TaxRepository:
             .where(TaxOpeningLossRow.user_id == user_id)
             .order_by(TaxOpeningLossRow.pool)
         ).all()
+
+    def payments(self, user_id: uuid.UUID) -> dict[date, DarfPaymentRow]:
+        """Pagamentos de DARF da pessoa, pelo primeiro dia do mês de apuração."""
+        rows = self._session.scalars(
+            select(DarfPaymentRow)
+            .where(DarfPaymentRow.user_id == user_id)
+            .order_by(DarfPaymentRow.period)
+        ).all()
+        return {row.period: row for row in rows}
+
+    def save_payment(
+        self,
+        user_id: uuid.UUID,
+        period: date,
+        *,
+        paid_on: date,
+        principal: Decimal,
+        fine: Decimal,
+        interest: Decimal,
+    ) -> None:
+        """Grava ou troca o pagamento do mês (upsert por pessoa e mês)."""
+        values = {"paid_on": paid_on, "principal": principal, "fine": fine, "interest": interest}
+        statement = insert(DarfPaymentRow).values(user_id=user_id, period=period, **values)
+        self._session.execute(
+            statement.on_conflict_do_update(
+                index_elements=["user_id", "period"],
+                set_={**values, "updated_at": func.now()},
+            )
+        )
+
+    def delete_payment(self, user_id: uuid.UUID, period: date) -> bool:
+        result = self._session.execute(
+            delete(DarfPaymentRow).where(
+                DarfPaymentRow.user_id == user_id, DarfPaymentRow.period == period
+            )
+        )
+        return bool(result.rowcount)  # type: ignore[attr-defined]  # CursorResult
 
 
 class TwoFactorRepository:
