@@ -38,9 +38,9 @@ from carteira.api.deps import (
     Today,
     assets,
     audit,
-    holdings,
-    income,
-    ledger,
+    main_holdings,
+    main_income,
+    main_ledger,
     require_web_client,
     tax,
 )
@@ -61,12 +61,12 @@ from carteira.domain.tax.rules import (
 )
 
 router = APIRouter(prefix="/tax", tags=["imposto de renda"])
-Ledger = Annotated[LedgerRepository, Depends(ledger)]
+Ledger = Annotated[LedgerRepository, Depends(main_ledger)]
 Assets = Annotated[AssetRepository, Depends(assets)]
 Tax = Annotated[TaxRepository, Depends(tax)]
 Audit = Annotated[AuditRepository, Depends(audit)]
-Income = Annotated[IncomeRepository, Depends(income)]
-Holdings = Annotated[HoldingRepository, Depends(holdings)]
+Income = Annotated[IncomeRepository, Depends(main_income)]
+Holdings = Annotated[HoldingRepository, Depends(main_holdings)]
 Gate = Annotated[ReportGate, Depends(get_report_gate)]
 DISCLAIMER = "Confira com um contador; regras podem mudar."
 _HUNDRED = Decimal(100)

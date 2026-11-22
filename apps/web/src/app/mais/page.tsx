@@ -10,6 +10,7 @@ import {
   ImportIcon,
   ReserveIcon,
   TaxIcon,
+  WalletIcon,
 } from "@/components/icons";
 import { SignOutButton } from "@/components/sign-out-button";
 
@@ -26,6 +27,7 @@ const PORTFOLIO = [
   { href: "/reserva", label: "Reserva de emergência", Icon: ReserveIcon },
   { href: "/lancamentos", label: "Lançamentos", Icon: EntriesIcon },
   { href: "/importar", label: "Importar arquivo", Icon: ImportIcon },
+  { href: "/carteiras", label: "Carteiras", Icon: WalletIcon },
 ];
 
 const SOON = [{ href: "/financas", label: "Finanças", Icon: BudgetIcon }];

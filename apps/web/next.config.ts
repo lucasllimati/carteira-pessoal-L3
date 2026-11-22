@@ -46,6 +46,7 @@ const nextConfig: NextConfig = {
       { source: "/api/health", destination: `${API_URL}/health` },
       ...[
         "portfolio",
+        "portfolios",
         "auth",
         "imports",
         "account",

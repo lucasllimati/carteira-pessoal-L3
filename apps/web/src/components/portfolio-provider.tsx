@@ -10,6 +10,12 @@ import {
   useState,
 } from "react";
 
+import {
+  getActivePortfolio,
+  loadActivePortfolio,
+  PORTFOLIO_RESET_EVENT,
+  setActivePortfolio,
+} from "@/lib/active-portfolio";
 import * as api from "@/lib/api";
 import type { Account, ImportResult, ImportSummary, Portfolio } from "@/lib/api";
 
@@ -34,6 +40,18 @@ type PortfolioContextValue = {
   lastImport: ImportResult | null;
   hidden: boolean;
   quotes: boolean;
+  /** Carteiras da pessoa (a principal primeiro). */
+  portfolios: api.PortfolioInfo[];
+  /** A carteira em uso nas telas (a principal até a pessoa trocar). */
+  activePortfolio: api.PortfolioInfo | null;
+  /** Id escolhido (`null` = a principal); só muda quando a pessoa troca. */
+  activePortfolioId: string | null;
+  /** Troca a carteira em uso e recarrega tudo. */
+  switchPortfolio: (id: string) => Promise<void>;
+  /** Relê a lista de carteiras (depois de criar, renomear, apagar ou trocar a principal). */
+  refreshPortfolios: () => Promise<void>;
+  /** Fixa o id da carteira em uso (antes de trocar a principal, para a aba não pular). */
+  pinActivePortfolio: () => void;
   retry: () => Promise<void>;
   /** Relê a carteira (depois de lançar, editar ou classificar algo). */
   refresh: () => Promise<void>;
@@ -87,6 +105,12 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
   const [hidden, setHidden] = useState(false);
   const [quotes, setQuotesState] = useState(false);
   const quotesRef = useRef(false);
+  const [portfolios, setPortfolios] = useState<api.PortfolioInfo[]>([]);
+  // null = a principal (padrão da API sem o header).
+  const [activeId, setActiveId] = useState<string | null>(null);
+  // Cada troca de carteira (ou volta para a principal) muda a geração: respostas de
+  // pedidos feitos antes dela são descartadas, nunca aparecem sob o nome da nova.
+  const generation = useRef(0);
 
   /** Volta para a tela de login sem deixar nada da conta anterior na memória da página. */
   const signedOut = useCallback(() => {
@@ -95,6 +119,10 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
     quotesRef.current = false;
     setQuotesState(false);
     writeFlag(QUOTES_KEY, false);
+    // A carteira escolhida também é da pessoa: quem entrar depois começa pela principal.
+    setActivePortfolio(null);
+    setActiveId(null);
+    setPortfolios([]);
     setSession({ kind: "anonymous" });
     setData(null);
     setImports([]);
@@ -121,21 +149,27 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
 
   const reload = useCallback(
     async (withQuotes: boolean) => {
+      const started = generation.current;
       setStatus({
         kind: "loading",
         message: withQuotes ? "Carregando a carteira e as cotações…" : "Carregando a carteira…",
       });
       try {
-        const [portfolio, history] = await Promise.all([
+        const [portfolio, history, owned] = await Promise.all([
           api.getPortfolio(withQuotes),
           api.listImports(),
+          api.listPortfolios(),
         ]);
+        if (started !== generation.current) return; // a pessoa trocou de carteira no meio
         setData(portfolio);
         setImports(history);
+        setPortfolios(owned);
+        // A API já cai para a principal se a escolhida sumiu; aqui só acompanha.
+        setActiveId(getActivePortfolio());
         setOffline(false);
         setStatus({ kind: "idle" });
       } catch (error) {
-        handleError(error);
+        if (started === generation.current) handleError(error);
       }
     },
     [handleError],
@@ -169,8 +203,58 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- preferências lidas após montar (evita divergência com o HTML do servidor)
     setHidden(readFlag(HIDDEN_KEY));
     setQuotesState(withQuotes);
+    setActiveId(loadActivePortfolio());
     void connect();
   }, [connect]);
+
+  // A carteira ativa foi apagada (por exemplo, noutra aba): a API voltou para a principal.
+  useEffect(() => {
+    const onReset = () => {
+      generation.current += 1;
+      setActiveId(null);
+      setLastImport(null);
+      void reload(quotesRef.current);
+    };
+    window.addEventListener(PORTFOLIO_RESET_EVENT, onReset);
+    return () => window.removeEventListener(PORTFOLIO_RESET_EVENT, onReset);
+  }, [reload]);
+
+  const refreshPortfolios = useCallback(async () => {
+    try {
+      setPortfolios(await api.listPortfolios());
+      setActiveId(getActivePortfolio());
+    } catch (error) {
+      handleError(error);
+    }
+  }, [handleError]);
+
+  const switchPortfolio = useCallback(
+    async (id: string) => {
+      // Sempre o id explícito: trocar a principal depois não muda a carteira em uso.
+      generation.current += 1;
+      setActivePortfolio(id);
+      setActiveId(id);
+      setLastImport(null);
+      await reload(quotesRef.current);
+    },
+    [reload],
+  );
+
+  const pinActivePortfolio = useCallback(() => {
+    const main = portfolios.find((item) => item.is_main);
+    if (activeId === null && main) {
+      setActivePortfolio(main.id);
+      setActiveId(main.id);
+    }
+  }, [portfolios, activeId]);
+
+  const activePortfolio = useMemo(
+    () =>
+      portfolios.find((item) => item.id === activeId) ??
+      portfolios.find((item) => item.is_main) ??
+      null,
+    [portfolios, activeId],
+  );
 
   const retry = useCallback(async () => {
     if (await api.checkHealth()) await connect();
@@ -202,6 +286,12 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       lastImport,
       hidden,
       quotes,
+      portfolios,
+      activePortfolio,
+      activePortfolioId: activeId,
+      switchPortfolio,
+      refreshPortfolios,
+      pinActivePortfolio,
       retry,
       refresh: () => reload(quotesRef.current),
       signIn: async (email, password) => {
@@ -231,9 +321,12 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
         signedOut();
       },
       importFile: async (file) => {
+        const started = generation.current;
         setStatus({ kind: "loading", message: `Importando ${file.name}…` });
         try {
-          setLastImport(await api.importFile(file));
+          const result = await api.importFile(file);
+          // Trocou de carteira durante a importação: o resultado não é desta carteira.
+          if (started === generation.current) setLastImport(result);
           await reload(quotesRef.current);
         } catch (error) {
           handleError(error);
@@ -270,6 +363,12 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       lastImport,
       hidden,
       quotes,
+      portfolios,
+      activePortfolio,
+      activeId,
+      switchPortfolio,
+      refreshPortfolios,
+      pinActivePortfolio,
       retry,
       signedIn,
       reload,

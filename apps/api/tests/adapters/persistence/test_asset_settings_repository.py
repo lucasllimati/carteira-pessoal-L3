@@ -5,6 +5,7 @@ from decimal import Decimal
 import pytest
 from sqlalchemy.orm import Session, sessionmaker
 
+from carteira.adapters.persistence.portfolios import PortfolioRepository
 from carteira.adapters.persistence.repositories import (
     AssetSettingsRepository,
     LedgerRepository,
@@ -22,19 +23,23 @@ def _user(session: Session, email: str) -> uuid.UUID:
     return row.id
 
 
+def _main(session: Session, user_id: uuid.UUID) -> uuid.UUID:
+    return PortfolioRepository(session).main(user_id).id
+
+
 def _rows(
     session: Session, user_id: uuid.UUID
 ) -> dict[str, tuple[Decimal | None, str | None, Decimal | None]]:
     return {
         row.ticker: (row.ceiling_price, row.target_class, row.target_pct)
-        for row in AssetSettingsRepository(session).list_rows(user_id)
+        for row in AssetSettingsRepository(session, _main(session, user_id)).list_rows(user_id)
     }
 
 
 def test_ceiling_and_target_live_in_the_same_row(session_factory: sessionmaker[Session]) -> None:
     with session_factory.begin() as session:
         user_id = _user(session, "teto@exemplo.com")
-        repo = AssetSettingsRepository(session)
+        repo = AssetSettingsRepository(session, _main(session, user_id))
         repo.set_ceiling(user_id, "ITSA4", "BRL", Decimal("12.5"))
         repo.replace_targets(
             user_id,
@@ -56,7 +61,7 @@ def test_clearing_the_ceiling_keeps_the_target_and_drops_empty_rows(
 ) -> None:
     with session_factory.begin() as session:
         user_id = _user(session, "limpa@exemplo.com")
-        repo = AssetSettingsRepository(session)
+        repo = AssetSettingsRepository(session, _main(session, user_id))
         repo.set_ceiling(user_id, "ITSA4", "BRL", Decimal(12))
         repo.set_ceiling(user_id, "BBAS3", "BRL", Decimal(30))
         repo.replace_targets(
@@ -76,7 +81,7 @@ def test_replacing_targets_touches_only_that_class_and_currency(
 ) -> None:
     with session_factory.begin() as session:
         user_id = _user(session, "metas@exemplo.com")
-        repo = AssetSettingsRepository(session)
+        repo = AssetSettingsRepository(session, _main(session, user_id))
         repo.replace_targets(
             user_id, currency="BRL", asset_class="acoes", targets={"ITSA4": Decimal(100)}
         )
@@ -99,14 +104,17 @@ def test_settings_are_isolated_by_user(session_factory: sessionmaker[Session]) -
     with session_factory.begin() as session:
         owner = _user(session, "dono@exemplo.com")
         other = _user(session, "outro@exemplo.com")
-        repo = AssetSettingsRepository(session)
+        repo = AssetSettingsRepository(session, _main(session, owner))
         repo.set_ceiling(owner, "ITSA4", "BRL", Decimal(12))
         repo.replace_targets(
             owner, currency="BRL", asset_class="acoes", targets={"ITSA4": Decimal(100)}
         )
 
+        theirs = AssetSettingsRepository(session, _main(session, other))
+        theirs.clear_ceiling(other, "ITSA4")
+        theirs.replace_targets(other, currency="BRL", asset_class="acoes", targets={})
+        # Repositório da carteira do dono com o id de outra pessoa: não acha nada.
         repo.clear_ceiling(other, "ITSA4")
-        repo.replace_targets(other, currency="BRL", asset_class="acoes", targets={})
 
         assert _rows(session, other) == {}
         assert _rows(session, owner) == {
@@ -133,11 +141,11 @@ def test_orphan_cleanup_drops_only_assets_without_history_of_that_user(
     with session_factory.begin() as session:
         ana = _user(session, "ana-orfao@exemplo.com")
         bia = _user(session, "bia-orfao@exemplo.com")
-        ledger = LedgerRepository(session)
+        ledger = LedgerRepository(session, _main(session, ana))
         _buy(ledger, ana, "ITSA4")
-        _buy(ledger, bia, "VALE3")
-        repo = AssetSettingsRepository(session)
+        _buy(LedgerRepository(session, _main(session, bia)), bia, "VALE3")
         for user_id in (ana, bia):
+            repo = AssetSettingsRepository(session, _main(session, user_id))
             repo.set_ceiling(user_id, "ITSA4", "BRL", Decimal(12))
             repo.set_ceiling(user_id, "VALE3", "BRL", Decimal(60))
 

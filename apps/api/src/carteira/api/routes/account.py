@@ -13,6 +13,7 @@ from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from carteira.adapters.persistence.portfolios import PortfolioRepository
 from carteira.adapters.persistence.repositories import (
     AllocationRepository,
     AssetRepository,
@@ -35,7 +36,7 @@ from carteira.api.deps import (
     DbSession,
     app_settings,
     audit,
-    ledger,
+    person_ledger,
     require_web_client,
     sessions,
     two_factor,
@@ -49,7 +50,7 @@ router = APIRouter(prefix="/account", tags=["account"], dependencies=[Depends(re
 
 Users = Annotated[UserRepository, Depends(users)]
 Sessions = Annotated[SessionRepository, Depends(sessions)]
-Ledger = Annotated[LedgerRepository, Depends(ledger)]
+Ledger = Annotated[LedgerRepository, Depends(person_ledger)]
 Audit = Annotated[AuditRepository, Depends(audit)]
 TwoFactor = Annotated[TwoFactorRepository, Depends(two_factor)]
 AppSettings = Annotated[Settings, Depends(app_settings)]
@@ -82,18 +83,19 @@ def _account_data(user_repo: Users, session_repo: Sessions, db: DbSession) -> ac
     return account.AccountData(
         users=user_repo,
         sessions=session_repo,
-        ledger=LedgerRepository(db),
-        income=IncomeRepository(db),
+        ledger=LedgerRepository(db, None),
+        income=IncomeRepository(db, None),
         assets=AssetRepository(db),
-        allocation=AllocationRepository(db),
+        allocation=AllocationRepository(db, None),
         audit=AuditRepository(db),
-        events=CorporateEventRepository(db),
-        holdings=HoldingRepository(db),
+        events=CorporateEventRepository(db, None),
+        holdings=HoldingRepository(db, None),
         reserve=ReserveRepository(db),
-        asset_settings=AssetSettingsRepository(db),
+        asset_settings=AssetSettingsRepository(db, None),
         watchlist=WatchlistRepository(db),
         tax=TaxRepository(db),
         two_factor=TwoFactorRepository(db),
+        portfolios=PortfolioRepository(db),
     )
 
 

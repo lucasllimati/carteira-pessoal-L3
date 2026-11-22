@@ -6,7 +6,7 @@
 |---|---|
 | `workflows` | Pipelines do GitHub Actions (CI, segurança, release). Detalhes em [workflows/README.md](workflows/README.md). |
 | `CODEOWNERS` | Quem precisa aprovar PRs por caminho. Hoje usa o placeholder `@OWNER`; troque pelo seu usuário. As áreas críticas (motor fiscal, `core/`, `docs/fiscal/`, `.github/`) estão listadas à parte para exigir revisão explícita. |
-| `dependabot.yml` | Atualizações automáticas, sempre **agrupadas** (um PR por ecossistema): Python (uv) e JS (pnpm) semanais; GitHub Actions e imagens Docker da API mensais, mantendo SHAs e digests fixados. **Não** propõe troca de versão do Python (minor/major da imagem `python`): isso exige mudar `requires-python`, `uv.lock` e CI juntos e é decisão de projeto. |
+| `dependabot.yml` | Atualizações automáticas, sempre **agrupadas** (um PR por ecossistema): Python (uv) e JS (pnpm) semanais; GitHub Actions e imagens Docker da API mensais, mantendo SHAs e digests fixados. **Não** propõe troca de versão do Python (minor/major da imagem `python`): isso exige mudar `requires-python`, `uv.lock` e CI juntos e é decisão de projeto. O TypeScript 7 (major) fica de fora até o typescript-eslint suportar: a subida automática para 7.0.2 quebrou o lint da CI em 2026-11-19. |
 | `pull_request_template.md` | Checklist preenchido em todo PR: testes, isolamento entre usuários, ausência de PII, idempotência, `Decimal`, regras fiscais com fonte, segurança, documentação e UX. |
 
 ## Configurações do repositório (já aplicadas)

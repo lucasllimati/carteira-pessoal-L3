@@ -6,6 +6,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Final
 
+from carteira.adapters.persistence.portfolios import PortfolioRepository
 from carteira.adapters.persistence.repositories import (
     AllocationRepository,
     AssetRepository,
@@ -34,7 +35,8 @@ EXPORT_FORMAT: Final = "carteira-export"
 #     liquidação em cada negociação (`is_settlement_date`).
 # v7: + se a verificação em duas etapas está ligada (`two_factor`; nunca o segredo nem
 #     os códigos de recuperação).
-EXPORT_VERSION: Final = 7
+# v8: + carteiras (`portfolios`) e `portfolio_id` em cada linha de dado por carteira.
+EXPORT_VERSION: Final = 8
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -72,6 +74,7 @@ class AccountData:
     watchlist: WatchlistRepository
     tax: TaxRepository
     two_factor: TwoFactorRepository
+    portfolios: PortfolioRepository
 
 
 def export_data(
@@ -80,7 +83,9 @@ def export_data(
     """Tudo o que é do usuário, legível por máquina (LGPD art. 18, V).
 
     Nunca inclui hash de senha, hash de token de sessão nem `dedupe_key` (interno).
-    Valores como string decimal, como no resto da API.
+    Valores como string decimal, como no resto da API. v8: lista as carteiras e marca
+    cada linha de dado por carteira com `portfolio_id` (os repositórios chegam aqui com
+    a pessoa inteira, `portfolio_id=None`).
     """
     user = data.users.get(user_id)
     if user is None:  # pragma: no cover - a sessão já garantiu que a conta existe
@@ -89,9 +94,19 @@ def export_data(
     sessions, ledger = data.sessions, data.ledger
     return {
         **_core_export(user.email, user.created_at, current_hash, sessions, ledger, user_id, now),
+        "portfolios": [
+            {
+                "id": str(row.id),
+                "name": row.name,
+                "is_main": row.is_main,
+                "created_at": row.created_at.isoformat(),
+            }
+            for row in data.portfolios.list_rows(user_id)
+        ],
         "income_events": [
             {
                 "id": str(row.id),
+                "portfolio_id": str(row.portfolio_id),
                 "import_id": str(row.import_id) if row.import_id else None,
                 "pay_date": row.pay_date.isoformat(),
                 "ex_date": row.ex_date.isoformat() if row.ex_date else None,
@@ -109,9 +124,13 @@ def export_data(
             for ticker, asset_class in sorted(data.assets.classes(user_id).items())
         ],
         "allocation_targets": [
-            {"currency": currency, "asset_class": asset_class, "target_pct": str(target)}
-            for currency, values in sorted(data.allocation.targets(user_id).items())
-            for asset_class, target in sorted(values.items())
+            {
+                "portfolio_id": str(row.portfolio_id),
+                "currency": row.currency,
+                "asset_class": row.asset_class,
+                "target_pct": str(row.target_pct),
+            }
+            for row in data.allocation.list_rows(user_id)
         ],
         "activity": [
             {"action": row.action, "detail": row.detail, "created_at": row.created_at.isoformat()}
@@ -126,6 +145,7 @@ def _holdings_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonVal
         "corporate_events": [
             {
                 "id": str(row.id),
+                "portfolio_id": str(row.portfolio_id),
                 "import_id": str(row.import_id) if row.import_id else None,
                 "event_date": row.event_date.isoformat(),
                 "ticker": row.ticker,
@@ -140,6 +160,7 @@ def _holdings_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonVal
         "holdings": [
             {
                 "id": str(row.id),
+                "portfolio_id": str(row.portfolio_id),
                 "name": row.name,
                 "asset_class": row.asset_class,
                 "currency": row.currency,
@@ -153,6 +174,7 @@ def _holdings_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonVal
         "holding_entries": [
             {
                 "id": str(row.id),
+                "portfolio_id": str(row.portfolio_id),
                 "holding_id": str(row.holding_id),
                 "import_id": str(row.import_id) if row.import_id else None,
                 "entry_date": row.entry_date.isoformat(),
@@ -168,6 +190,7 @@ def _holdings_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonVal
         ],
         "asset_settings": [
             {
+                "portfolio_id": str(row.portfolio_id),
                 "ticker": row.ticker,
                 "currency": row.currency,
                 "ceiling_price": _plain(row.ceiling_price)
@@ -224,6 +247,7 @@ def _core_export(  # noqa: PLR0917 - partes já carregadas pela exportação
         "imports": [
             {
                 "id": str(row.id),
+                "portfolio_id": str(row.portfolio_id),
                 "source": row.source,
                 "file_name": row.file_name,
                 "file_sha256": row.file_sha256,
@@ -236,6 +260,7 @@ def _core_export(  # noqa: PLR0917 - partes já carregadas pela exportação
         "trades": [
             {
                 "id": str(row.id),
+                "portfolio_id": str(row.portfolio_id),
                 "import_id": str(row.import_id) if row.import_id else None,
                 "trade_date": row.trade_date.isoformat(),
                 "ticker": row.ticker,

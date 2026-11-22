@@ -19,7 +19,7 @@ from carteira.adapters.persistence.repositories import (
     LedgerRepository,
     WatchlistRepository,
 )
-from carteira.api.deps import CurrentUserId, audit, ledger, require_web_client, watchlist
+from carteira.api.deps import CurrentUserId, audit, person_ledger, require_web_client, watchlist
 from carteira.api.formatting import money_out, pct_out, plain
 from carteira.api.routes.portfolio import get_quote_provider
 from carteira.application import watchlist as cases
@@ -28,7 +28,7 @@ from carteira.domain.market import QuoteProvider
 from carteira.domain.money import Currency
 
 router = APIRouter(prefix="/watchlist", tags=["acompanhamento"])
-Ledger = Annotated[LedgerRepository, Depends(ledger)]
+Ledger = Annotated[LedgerRepository, Depends(person_ledger)]
 Watchlist = Annotated[WatchlistRepository, Depends(watchlist)]
 Audit = Annotated[AuditRepository, Depends(audit)]
 

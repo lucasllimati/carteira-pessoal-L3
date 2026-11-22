@@ -2,7 +2,7 @@
 
 | Item | Para que serve |
 |---|---|
-| `env.py` | Liga o Alembic aos modelos (`Base.metadata`). URL do banco, em ordem: passada por código (testes) → `CARTEIRA_DATABASE_URL` → `.env` do projeto. Não desliga os loggers da aplicação (mantém a redação de PII). Desliga o `statement_timeout` de 15 s da app na conexão da migração (`SET statement_timeout = 0`): índice ou backfill pode demorar mais. |
+| `env.py` | Liga o Alembic aos modelos (`Base.metadata`). URL do banco, em ordem: passada por código (testes) → `CARTEIRA_DATABASE_URL` → `.env` do projeto. Não desliga os loggers da aplicação (mantém a redação de PII). Desliga o `statement_timeout` de 15 s da app na conexão da migração (`SET statement_timeout = 0`): índice ou backfill pode demorar mais. Fecha a engine também quando a migração recusa (ex.: downgrade que juntaria carteiras). |
 | `script.py.mako` | Modelo dos arquivos de migração (tipado). |
 | `versions` | Uma migração por mudança lógica ([README](versions/README.md)). |
 

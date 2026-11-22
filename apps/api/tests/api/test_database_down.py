@@ -1,11 +1,12 @@
 """API com o banco fora do ar: responde rápido e com mensagem clara, nunca trava."""
 
 import time
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
 from psycopg.errors import QueryCanceled
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import IntegrityError, OperationalError
 
 from carteira.adapters.persistence.db import make_engine, make_session_factory
 from carteira.api.deps import get_session_factory
@@ -69,3 +70,20 @@ def test_a_query_over_the_time_limit_says_so() -> None:
 
     assert response.status_code == 503
     assert "demorou demais" in response.json()["detail"]
+
+
+def test_a_portfolio_deleted_during_a_write_is_404_not_409() -> None:
+    """A carteira some entre a conferência do header e o INSERT (apagada noutra aba): a FK
+    composta recusa, e a resposta é a mesma da carteira inexistente, para a web voltar
+    para a principal."""
+    app = create_app(Settings(_env_file=None, app_env=AppEnv.LOCAL))
+    gone = SimpleNamespace(diag=SimpleNamespace(constraint_name="fk_trades__user_id__portfolios"))
+
+    @app.post("/write-for-test")
+    def write() -> None:
+        raise IntegrityError("INSERT", {}, gone)  # type: ignore[arg-type]
+
+    response = TestClient(app, raise_server_exceptions=False).post("/write-for-test")
+
+    assert response.status_code == 404
+    assert response.json()["code"] == "portfolio_not_found"
