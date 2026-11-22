@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { DarfPaymentSummary, DarfPayButton } from "./darf-payment";
 
 import { CopyButton } from "@/components/copy-button";
 import { SignedMoney } from "@/components/finance";
@@ -49,7 +50,7 @@ export function MonthlyTaxPanel({
     <div className="flex flex-col gap-6">
       <div className="grid gap-6 lg:grid-cols-12">
         <ThermometerCard data={data} hidden={hidden} now={now} />
-        <DarfCard months={data.months} today={today} hidden={hidden} />
+        <DarfCard months={data.months} today={today} hidden={hidden} onChanged={onChanged} />
       </div>
       <LossesCard data={data} hidden={hidden} onChanged={onChanged} />
       {year === undefined ? (
@@ -73,6 +74,7 @@ export function MonthlyTaxPanel({
           year={year}
           onYear={setChosenYear}
           hidden={hidden}
+          onChanged={onChanged}
         />
       )}
       {data.outside.length > 0 && <OutsideCard data={data} hidden={hidden} />}
@@ -135,10 +137,12 @@ function DarfCard({
   months,
   today,
   hidden,
+  onChanged,
 }: {
   months: TaxMonth[];
   today: string;
   hidden: boolean;
+  onChanged: () => Promise<void>;
 }) {
   const { upcoming, past } = darfsByStatus(months, today);
   const next = upcoming[0];
@@ -181,20 +185,28 @@ function DarfCard({
             feriados nacionais e fechamentos bancários: fica igual ou antes do oficial. Confira a
             data no Sicalc.
           </p>
+          <div>
+            <DarfPayButton item={next} onChanged={onChanged} label="Já paguei" />
+          </div>
         </div>
       ) : (
-        <p className="text-muted text-sm">Nenhum DARF a vencer pelos seus lançamentos.</p>
+        <p className="text-muted text-sm">
+          Nenhum DARF a pagar pelos seus lançamentos (os marcados como pagos não aparecem aqui).
+        </p>
       )}
       {past.length > 0 && (
         <div className="border-line flex flex-col gap-2 border-t pt-3 text-sm">
-          <p className="font-semibold">Já venceram: confira se foram pagos</p>
-          <ul className="flex flex-col gap-1">
+          <p className="text-loss font-semibold">Venceram sem pagamento informado</p>
+          <ul className="flex flex-col gap-2">
             {past.slice(0, 3).map((m) => (
-              <li key={m.month} className="flex justify-between gap-3">
-                <span>{formatMonthLong(m.month)}</span>
-                <span className="tabular-nums">
-                  {money(m.darf, hidden)} · {formatDate(m.due_date as string)}
+              <li key={m.month} className="flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  {formatMonthLong(m.month)}
+                  <span className="text-muted block text-xs tabular-nums">
+                    {money(m.darf, hidden)} · venceu em {formatDate(m.due_date as string)}
+                  </span>
                 </span>
+                <DarfPayButton item={m} onChanged={onChanged} label="Já paguei" />
               </li>
             ))}
           </ul>
@@ -357,12 +369,14 @@ function YearSection({
   year,
   onYear,
   hidden,
+  onChanged,
 }: {
   months: TaxMonth[];
   years: number[];
   year: number;
   onYear: (year: number) => void;
   hidden: boolean;
+  onChanged: () => Promise<void>;
 }) {
   const summary = yearSummary(months, year);
   const mine = months.filter((m) => m.month.startsWith(`${year}-`)).reverse();
@@ -398,7 +412,7 @@ function YearSection({
       </dl>
       <ul className="flex flex-col gap-3">
         {mine.map((m) => (
-          <MonthItem key={m.month} item={m} hidden={hidden} />
+          <MonthItem key={m.month} item={m} hidden={hidden} onChanged={onChanged} />
         ))}
       </ul>
     </section>
@@ -414,7 +428,23 @@ function Kpi({ label, value }: { label: string; value: string }) {
   );
 }
 
-function MonthItem({ item, hidden }: { item: TaxMonth; hidden: boolean }) {
+const STATUS_LABEL: Record<string, { text: string; className: string }> = {
+  paid: { text: "pago", className: "text-gain" },
+  paid_partial: { text: "pago a menor", className: "text-warn-ink" },
+  overdue: { text: "vencido sem pagamento", className: "text-loss" },
+  due: { text: "a pagar", className: "text-muted" },
+};
+
+function MonthItem({
+  item,
+  hidden,
+  onChanged,
+}: {
+  item: TaxMonth;
+  hidden: boolean;
+  onChanged: () => Promise<void>;
+}) {
+  const status = item.status ? STATUS_LABEL[item.status] : undefined;
   const [open, setOpen] = useState(false);
   const detailsId = `mes-${item.month}`;
   const common = item.pools.find((p) => p.pool === "comum");
@@ -454,6 +484,9 @@ function MonthItem({ item, hidden }: { item: TaxMonth; hidden: boolean }) {
                   ? "abaixo do mínimo: soma no próximo"
                   : "nada a pagar"}
           </span>
+          {status && (
+            <span className={`block text-xs font-semibold ${status.className}`}>{status.text}</span>
+          )}
         </span>
         <span aria-hidden="true" className="text-muted justify-self-end">
           {open ? "▴" : "▾"}
@@ -461,6 +494,18 @@ function MonthItem({ item, hidden }: { item: TaxMonth; hidden: boolean }) {
       </button>
       {open && (
         <div id={detailsId} className="border-line flex flex-col gap-4 border-t p-4 text-sm">
+          {item.payment ? (
+            <DarfPaymentSummary item={item} hidden={hidden} onChanged={onChanged} />
+          ) : (
+            positive(item.darf) && (
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="text-muted">
+                  DARF de {money(item.darf, hidden)}, código {item.darf_code}.
+                </span>
+                <DarfPayButton item={item} onChanged={onChanged} />
+              </div>
+            )
+          )}
           <dl className="grid gap-3 sm:grid-cols-2">
             {[common, fii].map(
               (pool) =>

@@ -117,6 +117,31 @@ describe("darfsByStatus", () => {
     expect(upcoming.map((m) => m.month)).toEqual(["2026-10"]);
     expect(past.map((m) => m.month)).toEqual(["2026-08"]);
   });
+
+  it("o DARF marcado como pago (mesmo a menor) sai das duas listas", () => {
+    const payment = {
+      paid_on: "2026-09-25",
+      principal: "120.00",
+      fine: "0.00",
+      interest: "0.00",
+      total: "120.00",
+    };
+    const months = [
+      month("2026-08", { darf: "120.00", due_date: "2026-09-30", status: "paid", payment }),
+      month("2026-09", {
+        darf: "80.00",
+        due_date: "2026-10-30",
+        status: "paid_partial",
+        payment: { ...payment, principal: "50.00", total: "50.00" },
+      }),
+      month("2026-10", { darf: "450.00", due_date: "2026-11-30", status: "due" }),
+    ];
+
+    const { upcoming, past } = darfsByStatus(months, "2026-11-20");
+
+    expect(upcoming.map((m) => m.month)).toEqual(["2026-10"]);
+    expect(past).toEqual([]);
+  });
 });
 
 describe("carriedLosses", () => {

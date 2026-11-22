@@ -646,6 +646,28 @@ export type TaxMonth = {
   /** Mês isento com venda de unit: a Receita não tem posição oficial. */
   units_exempt: boolean;
   sales: TaxSale[];
+  /** Só no mensal: situação do DARF e o pagamento informado (no IRPF vêm nulos). */
+  status?: DarfStatus | null;
+  payment?: DarfPayment | null;
+};
+
+/** `paid_partial`: o principal pago é menor que o DARF calculado hoje. */
+export type DarfStatus = "nothing_due" | "due" | "overdue" | "paid" | "paid_partial";
+
+/** O DARF pago, como a pessoa informou (valores da guia; multa e juros não são calculados). */
+export type DarfPayment = {
+  paid_on: string;
+  principal: string;
+  fine: string;
+  interest: string;
+  total: string;
+};
+
+export type DarfPaymentInput = {
+  paid_on: string;
+  principal: string;
+  fine?: string;
+  interest?: string;
 };
 
 export type TaxOutsideSale = {
@@ -670,7 +692,42 @@ export type MonthlyTax = {
 };
 
 /** Apuração recalculada dos lançamentos (nada de imposto é guardado no servidor). */
-export const getMonthlyTax = () => request<MonthlyTax>("/tax/monthly");
+/** Evento disparado quando um DARF é marcado como pago ou desfeito (o selo do menu relê). */
+export const TAX_CHANGED_EVENT = "carteira:tax-changed";
+
+let monthlyInFlight: Promise<MonthlyTax> | null = null;
+
+/**
+ * IR mensal. Chamadas ao mesmo tempo na mesma aba (o selo do menu e a aba Imposto)
+ * compartilham o mesmo pedido: a API aceita um relatório por pessoa por vez (429).
+ */
+export function getMonthlyTax(): Promise<MonthlyTax> {
+  monthlyInFlight ??= request<MonthlyTax>("/tax/monthly").finally(() => {
+    monthlyInFlight = null;
+  });
+  return monthlyInFlight;
+}
+
+function taxChanged(): void {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(TAX_CHANGED_EVENT));
+}
+
+/** Marca o DARF do mês ("AAAA-MM") como pago, com a data e os valores da guia. */
+export async function payDarf(month: string, input: DarfPaymentInput): Promise<DarfPayment> {
+  const saved = await request<DarfPayment>(`/tax/darf/${encodeURIComponent(month)}`, {
+    method: "PUT",
+    body: JSON.stringify(input),
+    headers: { "Content-Type": "application/json" },
+  });
+  taxChanged();
+  return saved;
+}
+
+/** Desfaz o pagamento informado do mês. */
+export async function unpayDarf(month: string): Promise<void> {
+  await request<void>(`/tax/darf/${encodeURIComponent(month)}`, { method: "DELETE" });
+  taxChanged();
+}
 
 /** Prejuízo a compensar de antes do primeiro lançamento, por grupo. */
 export const setOpeningLosses = (losses: TaxLosses) =>

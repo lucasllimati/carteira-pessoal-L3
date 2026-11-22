@@ -1,0 +1,110 @@
+"use client";
+
+import Link from "next/link";
+import { createContext, useContext, useEffect } from "react";
+
+import * as api from "@/lib/api";
+import { formatDate, formatMoney, formatMonthLong } from "@/lib/format";
+import { todayIso } from "@/lib/forms";
+import { darfsByStatus } from "@/lib/tax";
+
+import { usePortfolio } from "./portfolio-provider";
+import { useResource } from "./use-resource";
+
+type Attention = { upcoming: api.TaxMonth[]; past: api.TaxMonth[] };
+
+const AttentionContext = createContext<Attention | null>(null);
+
+/**
+ * DARFs que pedem atenção (a pagar ou vencidos sem pagamento), calculados uma vez para a
+ * moldura inteira: o selo do menu e o cartão da Visão geral leem daqui. Relê quando um
+ * DARF é marcado como pago (`TAX_CHANGED_EVENT`) e quando a carteira é recarregada
+ * (lançamentos e importações mudam o imposto). O imposto é sempre da principal.
+ */
+export function DarfAttentionProvider({ children }: { children: React.ReactNode }) {
+  const { data } = usePortfolio();
+  const { state, reload } = useResource(api.getMonthlyTax);
+
+  useEffect(() => {
+    const onChange = () => void reload();
+    window.addEventListener(api.TAX_CHANGED_EVENT, onChange);
+    return () => window.removeEventListener(api.TAX_CHANGED_EVENT, onChange);
+  }, [reload]);
+
+  // A carteira foi relida (lançou, importou, desfez): o imposto pode ter mudado.
+  useEffect(() => {
+    if (data) void reload();
+  }, [data, reload]);
+
+  const attention =
+    state.kind === "ready" ? darfsByStatus(state.data.months, todayIso(new Date())) : null;
+  return <AttentionContext.Provider value={attention}>{children}</AttentionContext.Provider>;
+}
+
+function useAttention(): Attention | null {
+  return useContext(AttentionContext);
+}
+
+/** Selo do item "Imposto de renda" no menu: quantos DARFs pedem atenção (sem nenhum,
+ * mostra o `fallback`, como o ponto de página atual). */
+export function DarfMenuBadge({ fallback = null }: { fallback?: React.ReactNode }) {
+  const attention = useAttention();
+  const count = attention ? attention.upcoming.length + attention.past.length : 0;
+  if (count === 0) return fallback;
+  const overdue = attention !== null && attention.past.length > 0;
+  return (
+    <span
+      className={`grid min-w-[1.125rem] place-items-center rounded-full px-1 text-xs font-semibold ${
+        overdue ? "bg-loss/15 text-loss" : "bg-accent text-on-accent"
+      }`}
+    >
+      {count}
+      <span className="sr-only">
+        {count === 1 ? " DARF pede atenção" : " DARFs pedem atenção"}
+        {overdue ? " (há vencido sem pagamento)" : ""}
+      </span>
+    </span>
+  );
+}
+
+/** Cartão da Visão geral: o próximo DARF a pagar e os vencidos sem pagamento. */
+export function DarfAlertCard() {
+  const attention = useAttention();
+  const { hidden } = usePortfolio();
+  if (!attention || (attention.upcoming.length === 0 && attention.past.length === 0)) return null;
+  const next = attention.upcoming[0];
+  const overdue = attention.past;
+  return (
+    <section
+      aria-labelledby="darf-alerta"
+      className={`flex flex-col gap-2 rounded-2xl p-5 text-sm sm:flex-row sm:items-center sm:justify-between ${
+        overdue.length > 0 ? "bg-loss/10" : "bg-warn-bg text-warn-ink"
+      }`}
+    >
+      <div className="flex flex-col gap-1">
+        <h2 id="darf-alerta" className="font-semibold">
+          {overdue.length > 0
+            ? overdue.length === 1
+              ? `DARF de ${formatMonthLong(overdue[0].month)} venceu sem pagamento`
+              : `${overdue.length} DARFs venceram sem pagamento`
+            : "DARF a pagar"}
+        </h2>
+        {next && (
+          <p>
+            {formatMoney(next.darf, "BRL", hidden)} de {formatMonthLong(next.month)}, vence em{" "}
+            {formatDate(next.due_date as string)}.
+          </p>
+        )}
+        {overdue.length > 0 && (
+          <p>Se já pagou, marque como pago; se não, emita a guia com multa e juros no Sicalc.</p>
+        )}
+      </div>
+      <Link
+        href="/imposto"
+        className="bg-surface hover:bg-mist focus-visible:outline-brand self-start rounded-full px-4 py-2 font-semibold focus-visible:outline-2 sm:self-center"
+      >
+        Ver o imposto
+      </Link>
+    </section>
+  );
+}

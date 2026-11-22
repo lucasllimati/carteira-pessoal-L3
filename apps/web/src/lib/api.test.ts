@@ -11,6 +11,7 @@ import {
   revokeOtherSessions,
   ServiceUnavailableError,
   UnauthorizedError,
+  getMonthlyTax,
 } from "./api";
 
 function mockFetch(status: number, body: unknown) {
@@ -196,5 +197,18 @@ describe("cliente da API", () => {
     mockFetch(403, { detail: "Senha incorreta." });
 
     await expect(deleteAccount("errada", "APAGAR")).rejects.toThrow("Senha incorreta.");
+  });
+});
+
+describe("imposto mensal compartilhado", () => {
+  it("duas chamadas ao mesmo tempo viram um pedido só (a API aceita um relatório por vez)", async () => {
+    const fetchMock = mockFetch(200, { months: [] });
+
+    const [first, second] = await Promise.all([getMonthlyTax(), getMonthlyTax()]);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(first).toEqual(second);
+    await getMonthlyTax();
+    expect(fetchMock).toHaveBeenCalledTimes(2); // depois de terminar, um pedido novo
   });
 });
