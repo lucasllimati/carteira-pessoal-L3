@@ -1,9 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { getActivePortfolio, PORTFOLIO_RESET_EVENT, setActivePortfolio } from "./active-portfolio";
+import {
+  getActivePortfolio,
+  loadActivePortfolio,
+  PORTFOLIO_RESET_EVENT,
+  setActivePortfolio,
+} from "./active-portfolio";
 import { ApiError, createTrade, me } from "./api";
 
 const ID = "6f1c9a2e-0000-4000-8000-000000000002";
+const OTHER = "6f1c9a2e-0000-4000-8000-000000000003";
 
 function memoryStorage(): Storage {
   const data = new Map<string, string>();
@@ -41,7 +47,7 @@ describe("carteira ativa", () => {
     expect(getActivePortfolio()).toBeNull();
   });
 
-  it("armazenamento bloqueado não quebra: vale a principal", () => {
+  it("armazenamento bloqueado não quebra: a aba usa a escolha, só não é lembrada", () => {
     vi.stubGlobal("localStorage", {
       getItem: () => {
         throw new Error("bloqueado");
@@ -55,7 +61,8 @@ describe("carteira ativa", () => {
     });
 
     expect(() => setActivePortfolio(ID)).not.toThrow();
-    expect(getActivePortfolio()).toBeNull();
+    expect(getActivePortfolio()).toBe(ID);
+    expect(loadActivePortfolio()).toBeNull(); // uma aba nova começa pela principal
   });
 
   it("ignora valor guardado que não é um id", () => {
@@ -63,7 +70,19 @@ describe("carteira ativa", () => {
     storage.setItem("carteira:active-portfolio", "<script>");
     vi.stubGlobal("localStorage", storage);
 
-    expect(getActivePortfolio()).toBeNull();
+    expect(loadActivePortfolio()).toBeNull();
+  });
+
+  it("cada aba fica com a própria carteira: a escolha de outra aba não muda esta", () => {
+    const storage = memoryStorage();
+    vi.stubGlobal("localStorage", storage);
+    setActivePortfolio(ID);
+
+    // Outra aba troca de carteira: o localStorage muda, esta aba continua onde estava.
+    storage.setItem("carteira:active-portfolio", OTHER);
+
+    expect(getActivePortfolio()).toBe(ID);
+    expect(loadActivePortfolio()).toBe(OTHER); // só uma aba nova (ou recarregada) parte dela
   });
 });
 
@@ -82,6 +101,7 @@ describe("header da carteira ativa", () => {
 
   it("sem carteira ativa, não manda o header (vale a principal)", async () => {
     vi.stubGlobal("localStorage", memoryStorage());
+    setActivePortfolio(null);
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, { email: "a@b.com" }));
     vi.stubGlobal("fetch", fetchMock);
 
@@ -103,7 +123,9 @@ describe("header da carteira ativa", () => {
     setActivePortfolio(ID);
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(jsonResponse(404, { detail: "Carteira não encontrada." }))
+      .mockResolvedValueOnce(
+        jsonResponse(404, { detail: "Carteira não encontrada.", code: "portfolio_not_found" }),
+      )
       .mockResolvedValueOnce(jsonResponse(200, { email: "a@b.com" }));
     vi.stubGlobal("fetch", fetchMock);
 
@@ -122,7 +144,9 @@ describe("header da carteira ativa", () => {
     setActivePortfolio(ID);
     const fetchMock = vi
       .fn()
-      .mockResolvedValue(jsonResponse(404, { detail: "Carteira não encontrada." }));
+      .mockResolvedValue(
+        jsonResponse(404, { detail: "Carteira não encontrada.", code: "portfolio_not_found" }),
+      );
     vi.stubGlobal("fetch", fetchMock);
 
     const error = await createTrade({
@@ -139,5 +163,20 @@ describe("header da carteira ativa", () => {
     expect(error).toBeInstanceOf(ApiError);
     expect((error as ApiError).message).toContain("principal");
     expect(getActivePortfolio()).toBeNull();
+  });
+
+  it("o 404 das rotas /portfolios (sem o código) não troca a carteira da aba", async () => {
+    vi.stubGlobal("localStorage", memoryStorage());
+    vi.stubGlobal("window", { dispatchEvent: () => true });
+    setActivePortfolio(ID);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(jsonResponse(404, { detail: "Carteira não encontrada." })),
+    );
+
+    const error = await me().catch((err: unknown) => err);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(getActivePortfolio()).toBe(ID);
   });
 });

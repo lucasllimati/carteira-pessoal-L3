@@ -24,8 +24,18 @@ const COUNT_LABEL: Record<ImportCountKind, string> = {
 const dateTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
 
 export function ImportView() {
-  const { status, quotes, setQuotes, importFile, lastImport, imports, undoImport, offline } =
-    usePortfolio();
+  const {
+    status,
+    quotes,
+    setQuotes,
+    importFile,
+    lastImport,
+    imports,
+    undoImport,
+    offline,
+    activePortfolio,
+    portfolios,
+  } = usePortfolio();
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -44,6 +54,18 @@ export function ImportView() {
             Os lançamentos ficam salvos na sua conta. Enviar o mesmo arquivo de novo não duplica
             nada, e um período sobreposto só acrescenta o que é novo.
           </p>
+          {activePortfolio && portfolios.length > 1 && (
+            <p
+              className={`mt-3 max-w-prose rounded-xl p-3 text-sm ${
+                activePortfolio.is_main ? "bg-mist" : "bg-warn-bg text-warn-ink"
+              }`}
+            >
+              Importando para: <strong>{activePortfolio.name}</strong>
+              {activePortfolio.is_main
+                ? " (a carteira principal, a do imposto de renda)."
+                : ". Esta não é a carteira principal: o que entrar aqui não conta no imposto de renda."}
+            </p>
+          )}
         </div>
 
         {offline && (

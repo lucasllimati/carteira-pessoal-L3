@@ -3,7 +3,12 @@
  * (`next.config.ts`), então o cookie de sessão é do mesmo site e HttpOnly.
  * Valores monetários chegam como string decimal e só viram número na exibição.
  */
-import { getActivePortfolio, PORTFOLIO_HEADER, resetActivePortfolio } from "./active-portfolio";
+import {
+  getActivePortfolio,
+  PORTFOLIO_HEADER,
+  PORTFOLIO_NOT_FOUND_CODE,
+  resetActivePortfolio,
+} from "./active-portfolio";
 import type { CurrencyCode } from "./format";
 
 export type Position = {
@@ -189,7 +194,6 @@ export class ServiceUnavailableError extends ApiError {
 
 const GATEWAY_STATUSES = new Set([500, 502, 503, 504]);
 
-const PORTFOLIO_NOT_FOUND = "Carteira não encontrada.";
 const PORTFOLIO_GONE =
   "A carteira escolhida não existe mais. Voltamos para a carteira principal: confira e tente de novo.";
 
@@ -214,7 +218,7 @@ async function send(path: string, init: RequestInit = {}, retried = false): Prom
   }
   if (!response.ok) {
     const { detail, code } = await apiDetail(response);
-    if (response.status === 404 && detail === PORTFOLIO_NOT_FOUND && portfolio !== null) {
+    if (response.status === 404 && code === PORTFOLIO_NOT_FOUND_CODE && portfolio !== null) {
       resetActivePortfolio();
       const reading = (init.method ?? "GET").toUpperCase() === "GET";
       if (reading && !retried) return send(path, init, true);
@@ -962,6 +966,10 @@ export const renamePortfolio = (id: string, name: string) =>
 /** Torna a principal: o imposto passa a ser calculado nela. */
 export const makeMainPortfolio = (id: string) =>
   postJson<PortfolioInfo>(`/portfolios/${encodeURIComponent(id)}/main`, {});
-/** Apaga a carteira e tudo dela (a principal não pode). */
-export const deletePortfolio = (id: string) =>
-  request<void>(`/portfolios/${encodeURIComponent(id)}`, { method: "DELETE" });
+/** Apaga a carteira e tudo dela (a principal não pode); pede a senha e, com o 2FA, um código. */
+export const deletePortfolio = (id: string, password: string, code?: string) =>
+  request<void>(`/portfolios/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    body: JSON.stringify({ password, code: code || undefined }),
+    headers: { "Content-Type": "application/json" },
+  });

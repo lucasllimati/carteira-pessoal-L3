@@ -34,6 +34,42 @@ const SECONDARY =
   "border-line hover:bg-mist focus-visible:outline-brand rounded-full border px-4 py-2 text-sm font-semibold focus-visible:outline-2";
 
 export function ReserveView() {
+  const { activePortfolio } = usePortfolio();
+  // A reserva é dinheiro real: fica só na carteira principal (ADR 0009). Noutra carteira,
+  // a tela não lista nem cadastra nada ali (o investimento sumiria das duas telas).
+  if (activePortfolio && !activePortfolio.is_main) return <ReserveOnlyInMain />;
+  return <MainReserveView />;
+}
+
+/** Aviso da reserva fora da principal, com o atalho para trocar de carteira. */
+function ReserveOnlyInMain() {
+  const { portfolios, switchPortfolio } = usePortfolio();
+  const main = portfolios.find((item) => item.is_main);
+  return (
+    <div className="flex flex-col gap-6">
+      <h1 className="sr-only">Reserva de emergência</h1>
+      <section className="bg-surface flex max-w-2xl flex-col gap-3 rounded-2xl p-5 sm:p-6">
+        <h2 className="text-lg font-semibold">A reserva fica na carteira principal</h2>
+        <p className="text-muted text-sm">
+          A reserva de emergência é dinheiro de verdade, então ela e a meta dela ficam só na
+          carteira principal{main ? ` (${main.name})` : ""}, junto com o imposto de renda. As outras
+          carteiras servem para acompanhar e simular.
+        </p>
+        {main && (
+          <button
+            type="button"
+            onClick={() => void switchPortfolio(main.id)}
+            className={`${SECONDARY} self-start`}
+          >
+            Usar a carteira principal
+          </button>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function MainReserveView() {
   const { hidden, refresh } = usePortfolio();
   const reserve = useResource(api.getReserve);
   const holdings = useResource(api.listHoldings);

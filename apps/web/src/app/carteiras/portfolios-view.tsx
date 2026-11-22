@@ -3,7 +3,9 @@
 import { useId, useState } from "react";
 
 import { Modal } from "@/components/modal";
+import { PasswordInput } from "@/components/password-input";
 import { usePortfolio } from "@/components/portfolio-provider";
+import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 
 const BUTTON =
@@ -27,8 +29,20 @@ function assetsLabel(count: number): string {
  * (a principal não). Toda mudança relê a lista; trocar a principal recarrega as telas.
  */
 export function PortfoliosView() {
-  const { portfolios, activePortfolio, switchPortfolio, refreshPortfolios, refresh } =
-    usePortfolio();
+  const {
+    portfolios,
+    activePortfolio,
+    switchPortfolio,
+    refreshPortfolios,
+    refresh,
+    pinActivePortfolio,
+  } = usePortfolio();
+  // Apagar pede a senha e, com a verificação em duas etapas ligada, também o código.
+  const twoFactor = useResource(api.getTwoFactor);
+  const askCode = twoFactor.state.kind === "ready" && twoFactor.state.data.enabled;
+  const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+  const [confirmError, setConfirmError] = useState<string | null>(null);
   const id = useId();
   const [name, setName] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
@@ -71,17 +85,40 @@ export function PortfoliosView() {
     });
   };
 
-  const confirmed = () => {
+  const closeConfirm = () => {
+    setConfirm(null);
+    setPassword("");
+    setCode("");
+    setConfirmError(null);
+  };
+
+  const confirmed = async () => {
     if (!confirm) return;
     const { kind, portfolio } = confirm;
-    setConfirm(null);
-    void run(async () => {
-      if (kind === "main") {
+    if (kind === "main") {
+      closeConfirm();
+      // A carteira em uso fica a mesma: sem o id fixado, "a principal" passaria a ser a nova.
+      pinActivePortfolio();
+      void run(async () => {
         await api.makeMainPortfolio(portfolio.id);
         await refresh();
         return `"${portfolio.name}" agora é a carteira principal: o imposto passa a ser calculado nela.`;
-      }
-      await api.deletePortfolio(portfolio.id);
+      });
+      return;
+    }
+    // Apagar: o diálogo só fecha quando a senha (e o código) forem aceitos.
+    setBusy(true);
+    setConfirmError(null);
+    try {
+      await api.deletePortfolio(portfolio.id, password, askCode ? code : undefined);
+    } catch (err) {
+      setConfirmError(err instanceof Error ? err.message : "Não foi possível apagar.");
+      setBusy(false);
+      return;
+    }
+    setBusy(false);
+    closeConfirm();
+    void run(async () => {
       if (portfolio.id === activePortfolio?.id) {
         const main = portfolios.find((item) => item.is_main);
         if (main) await switchPortfolio(main.id);
@@ -167,6 +204,7 @@ export function PortfoliosView() {
                         type="button"
                         className={BUTTON}
                         disabled={busy}
+                        aria-label={`Usar ${portfolio.name}`}
                         onClick={() => void switchPortfolio(portfolio.id)}
                       >
                         Usar
@@ -235,7 +273,7 @@ export function PortfoliosView() {
 
       <Modal
         open={confirm !== null}
-        onClose={() => setConfirm(null)}
+        onClose={closeConfirm}
         title={confirm?.kind === "main" ? "Trocar a carteira principal" : "Apagar a carteira"}
       >
         {confirm?.kind === "main" ? (
@@ -251,14 +289,52 @@ export function PortfoliosView() {
             <strong>Não dá para desfazer.</strong>
           </p>
         )}
+        {confirm?.kind === "delete" && (
+          <div className="mt-4 flex flex-col gap-2">
+            <label htmlFor={`${id}-confirm-password`} className="text-sm font-medium">
+              Senha atual
+            </label>
+            <PasswordInput
+              id={`${id}-confirm-password`}
+              autoComplete="current-password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              className={INPUT}
+            />
+            {askCode && (
+              <>
+                <label htmlFor={`${id}-confirm-code`} className="text-sm font-medium">
+                  Código do aplicativo (ou de recuperação)
+                </label>
+                <input
+                  id={`${id}-confirm-code`}
+                  autoComplete="one-time-code"
+                  spellCheck={false}
+                  maxLength={11}
+                  value={code}
+                  onChange={(event) => setCode(event.target.value)}
+                  className={`${INPUT} sm:max-w-48`}
+                />
+              </>
+            )}
+            {confirmError && (
+              <p role="alert" className="text-loss text-sm">
+                {confirmError}
+              </p>
+            )}
+          </div>
+        )}
         <div className="mt-5 flex flex-wrap justify-end gap-2">
-          <button type="button" className={BUTTON} onClick={() => setConfirm(null)}>
+          <button type="button" className={BUTTON} onClick={closeConfirm}>
             Cancelar
           </button>
           <button
             type="button"
             className={confirm?.kind === "main" ? PRIMARY : DANGER}
-            onClick={confirmed}
+            disabled={
+              busy || (confirm?.kind === "delete" && (!password || (askCode && !code.trim())))
+            }
+            onClick={() => void confirmed()}
           >
             {confirm?.kind === "main" ? "Tornar principal" : "Apagar a carteira"}
           </button>
