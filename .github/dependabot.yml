@@ -11,6 +11,12 @@ updates:
     schedule: { interval: weekly }
     groups:
       web: { patterns: ["*"] }
+    ignore:
+      # TypeScript 7 (o compilador nativo) quebra o lint: o typescript-eslint ainda não o
+      # suporta (typescript-eslint#10940). O PR do grupo web de 2026-11-19 subiu para 7.0.2
+      # e deixou a CI vermelha. Reabrir quando o typescript-eslint anunciar suporte.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
 
   # Um único PR mensal com todas as actions (mantém os SHAs fixados).
   - package-ecosystem: github-actions
