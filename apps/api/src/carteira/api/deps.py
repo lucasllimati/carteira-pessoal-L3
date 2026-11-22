@@ -1,4 +1,4 @@
-"""Dependências compartilhadas: banco, configurações, usuário atual e anti-CSRF."""
+"""Dependências compartilhadas: banco, configurações, usuário e carteira atuais, anti-CSRF."""
 
 import uuid
 from collections.abc import Iterator
@@ -17,6 +17,7 @@ from carteira.adapters.persistence.db import (
     make_session_factory,
     transaction,
 )
+from carteira.adapters.persistence.portfolios import PortfolioRepository
 from carteira.adapters.persistence.repositories import (
     AllocationRepository,
     AssetRepository,
@@ -42,6 +43,9 @@ from carteira.domain.benchmark import RateProvider
 
 SESSION_COOKIE = "carteira_session"
 WEB_CLIENT_HEADER_VALUE = "web"
+# Carteira ativa (ADR 0009). Sem o header, vale a principal.
+PORTFOLIO_HEADER = "X-Carteira-Portfolio"
+PORTFOLIO_NOT_FOUND = "Carteira não encontrada."
 
 
 @lru_cache(maxsize=1)
@@ -119,6 +123,43 @@ def logged_in_user_id(
     raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Faça login para continuar.")
 
 
+def portfolios(db: DbSession) -> PortfolioRepository:
+    return PortfolioRepository(db)
+
+
+def current_portfolio(
+    user_id: CurrentUserId,
+    db: DbSession,
+    x_carteira_portfolio: Annotated[str | None, Header(max_length=64)] = None,
+) -> uuid.UUID:
+    """Carteira ativa: a do header, se for da pessoa da sessão; sem header, a principal.
+
+    O id vem do cliente, então só vale depois de conferido contra a sessão: formato
+    inválido, carteira apagada ou de outra pessoa dão o mesmo 404 (não revela que existe).
+    """
+    repo = PortfolioRepository(db)
+    if x_carteira_portfolio is None:
+        return repo.main(user_id).id
+    try:
+        wanted = uuid.UUID(x_carteira_portfolio)
+    except ValueError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, PORTFOLIO_NOT_FOUND) from None
+    if repo.get(user_id, wanted) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, PORTFOLIO_NOT_FOUND)
+    return wanted
+
+
+CurrentPortfolio = Annotated[uuid.UUID, Depends(current_portfolio)]
+
+
+def main_portfolio(user_id: CurrentUserId, db: DbSession) -> uuid.UUID:
+    """A principal, qualquer que seja a carteira ativa: imposto e reserva usam só ela."""
+    return PortfolioRepository(db).main(user_id).id
+
+
+MainPortfolio = Annotated[uuid.UUID, Depends(main_portfolio)]
+
+
 def users(db: DbSession) -> UserRepository:
     return UserRepository(db)
 
@@ -131,36 +172,48 @@ def two_factor(db: DbSession) -> TwoFactorRepository:
     return TwoFactorRepository(db)
 
 
-def ledger(db: DbSession) -> LedgerRepository:
-    return LedgerRepository(db)
+def ledger(db: DbSession, portfolio_id: CurrentPortfolio) -> LedgerRepository:
+    return LedgerRepository(db, portfolio_id)
 
 
 def assets(db: DbSession) -> AssetRepository:
     return AssetRepository(db)
 
 
-def allocation(db: DbSession) -> AllocationRepository:
-    return AllocationRepository(db)
+def allocation(db: DbSession, portfolio_id: CurrentPortfolio) -> AllocationRepository:
+    return AllocationRepository(db, portfolio_id)
 
 
-def asset_settings(db: DbSession) -> AssetSettingsRepository:
-    return AssetSettingsRepository(db)
+def asset_settings(db: DbSession, portfolio_id: CurrentPortfolio) -> AssetSettingsRepository:
+    return AssetSettingsRepository(db, portfolio_id)
 
 
-def income(db: DbSession) -> IncomeRepository:
-    return IncomeRepository(db)
+def income(db: DbSession, portfolio_id: CurrentPortfolio) -> IncomeRepository:
+    return IncomeRepository(db, portfolio_id)
 
 
 def audit(db: DbSession) -> AuditRepository:
     return AuditRepository(db)
 
 
-def events(db: DbSession) -> CorporateEventRepository:
-    return CorporateEventRepository(db)
+def events(db: DbSession, portfolio_id: CurrentPortfolio) -> CorporateEventRepository:
+    return CorporateEventRepository(db, portfolio_id)
 
 
-def holdings(db: DbSession) -> HoldingRepository:
-    return HoldingRepository(db)
+def holdings(db: DbSession, portfolio_id: CurrentPortfolio) -> HoldingRepository:
+    return HoldingRepository(db, portfolio_id)
+
+
+def main_ledger(db: DbSession, portfolio_id: MainPortfolio) -> LedgerRepository:
+    return LedgerRepository(db, portfolio_id)
+
+
+def main_income(db: DbSession, portfolio_id: MainPortfolio) -> IncomeRepository:
+    return IncomeRepository(db, portfolio_id)
+
+
+def main_holdings(db: DbSession, portfolio_id: MainPortfolio) -> HoldingRepository:
+    return HoldingRepository(db, portfolio_id)
 
 
 def reserve(db: DbSession) -> ReserveRepository:
@@ -195,13 +248,13 @@ def get_rate_provider(request: Request) -> RateProvider | None:
     return _bcb_cdi() if settings.benchmarks_enabled else None
 
 
-def import_repositories(db: DbSession) -> Repositories:
-    """Repositórios que uma importação toca, todos na mesma sessão (transação)."""
+def import_repositories(db: DbSession, portfolio_id: CurrentPortfolio) -> Repositories:
+    """Repositórios que uma importação toca: mesma sessão (transação) e mesma carteira."""
     return Repositories(
-        ledger=LedgerRepository(db),
-        income=IncomeRepository(db),
-        events=CorporateEventRepository(db),
-        holdings=HoldingRepository(db),
+        ledger=LedgerRepository(db, portfolio_id),
+        income=IncomeRepository(db, portfolio_id),
+        events=CorporateEventRepository(db, portfolio_id),
+        holdings=HoldingRepository(db, portfolio_id),
         audit=AuditRepository(db),
     )
 

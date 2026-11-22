@@ -19,6 +19,7 @@ from sqlalchemy import (
     String,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -98,12 +99,42 @@ class LoginChallengeRow(_Timestamps, Base):
     attempts: Mapped[int] = mapped_column(Integer, server_default="0")
 
 
-class ImportRow(_Timestamps, Base):
-    __tablename__ = "imports"
-    __table_args__ = (UniqueConstraint("user_id", "file_sha256"), Index(None, "user_id"))
+class PortfolioRow(_Timestamps, Base):
+    """Carteira de uma pessoa. Uma só é a principal (índice único parcial): a do imposto."""
+
+    __tablename__ = "portfolios"
+    __table_args__ = (
+        # Alvo das FKs compostas: uma linha só aponta para carteira da mesma pessoa.
+        UniqueConstraint("user_id", "id"),
+        Index(
+            "uq_portfolios__user_id_main",
+            "user_id",
+            unique=True,
+            postgresql_where=text("is_main"),
+        ),
+        CheckConstraint("char_length(name) BETWEEN 1 AND 60", name="name_length"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(60))
+    is_main: Mapped[bool] = mapped_column(Boolean, server_default="false")
+
+
+class ImportRow(_Timestamps, Base):
+    __tablename__ = "imports"
+    __table_args__ = (
+        UniqueConstraint("portfolio_id", "file_sha256"),
+        Index(None, "user_id", "portfolio_id"),
+        ForeignKeyConstraint(
+            ["user_id", "portfolio_id"], ["portfolios.user_id", "portfolios.id"], ondelete="CASCADE"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    # Carteira dona da linha (FK composta: sempre uma carteira da mesma pessoa).
+    portfolio_id: Mapped[uuid.UUID] = mapped_column()
     source: Mapped[str] = mapped_column(String(32))
     file_name: Mapped[str] = mapped_column(String(255))
     file_sha256: Mapped[str] = mapped_column(String(64))
@@ -114,9 +145,12 @@ class ImportRow(_Timestamps, Base):
 class TradeRow(_Timestamps, Base):
     __tablename__ = "trades"
     __table_args__ = (
-        UniqueConstraint("user_id", "dedupe_key"),
-        Index(None, "user_id", "trade_date"),
-        Index(None, "user_id", "ticker"),
+        UniqueConstraint("portfolio_id", "dedupe_key"),
+        Index(None, "user_id", "portfolio_id", "trade_date"),
+        Index(None, "user_id", "portfolio_id", "ticker"),
+        ForeignKeyConstraint(
+            ["user_id", "portfolio_id"], ["portfolios.user_id", "portfolios.id"], ondelete="CASCADE"
+        ),
         CheckConstraint("quantity > 0", name="quantity_positive"),
         CheckConstraint("unit_price >= 0", name="unit_price_not_negative"),
         CheckConstraint("fees >= 0", name="fees_not_negative"),
@@ -125,6 +159,8 @@ class TradeRow(_Timestamps, Base):
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    # Carteira dona da linha (FK composta: sempre uma carteira da mesma pessoa).
+    portfolio_id: Mapped[uuid.UUID] = mapped_column()
     import_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("imports.id", ondelete="SET NULL")
     )
@@ -177,14 +213,18 @@ class AllocationTargetRow(_Timestamps, Base):
 
     __tablename__ = "allocation_targets"
     __table_args__ = (
+        ForeignKeyConstraint(
+            ["user_id", "portfolio_id"], ["portfolios.user_id", "portfolios.id"], ondelete="CASCADE"
+        ),
+        Index(None, "user_id", "portfolio_id"),
         CheckConstraint("target_pct >= 0 AND target_pct <= 100", name="target_pct_range"),
         CheckConstraint(f"asset_class IN {_ASSET_CLASSES}", name="asset_class_valid"),
         CheckConstraint(f"currency IN {_CURRENCIES}", name="currency_valid"),
     )
 
-    user_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
-    )
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    # Carteira dona da linha (FK composta: sempre uma carteira da mesma pessoa).
+    portfolio_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
     currency: Mapped[str] = mapped_column(String(3), primary_key=True)
     asset_class: Mapped[str] = mapped_column(String(24), primary_key=True)
     target_pct: Mapped[Decimal] = mapped_column(Numeric(5, 2))
@@ -200,6 +240,10 @@ class AssetSettingsRow(_Timestamps, Base):
 
     __tablename__ = "user_asset_settings"
     __table_args__ = (
+        ForeignKeyConstraint(
+            ["user_id", "portfolio_id"], ["portfolios.user_id", "portfolios.id"], ondelete="CASCADE"
+        ),
+        Index(None, "user_id", "portfolio_id"),
         CheckConstraint(f"currency IN {_CURRENCIES}", name="currency_valid"),
         CheckConstraint(
             "ceiling_price IS NULL OR ceiling_price > 0", name="ceiling_price_positive"
@@ -215,9 +259,9 @@ class AssetSettingsRow(_Timestamps, Base):
         CheckConstraint("ceiling_price IS NOT NULL OR target_pct IS NOT NULL", name="not_empty"),
     )
 
-    user_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
-    )
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    # Carteira dona da linha (FK composta: sempre uma carteira da mesma pessoa).
+    portfolio_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
     ticker: Mapped[str] = mapped_column(String(12), primary_key=True)
     currency: Mapped[str] = mapped_column(String(3))
     ceiling_price: Mapped[Decimal | None] = mapped_column(Numeric(20, 8))
@@ -230,8 +274,11 @@ class IncomeEventRow(_Timestamps, Base):
 
     __tablename__ = "income_events"
     __table_args__ = (
-        UniqueConstraint("user_id", "dedupe_key"),
-        Index(None, "user_id", "pay_date"),
+        UniqueConstraint("portfolio_id", "dedupe_key"),
+        Index(None, "user_id", "portfolio_id", "pay_date"),
+        ForeignKeyConstraint(
+            ["user_id", "portfolio_id"], ["portfolios.user_id", "portfolios.id"], ondelete="CASCADE"
+        ),
         Index(None, "import_id"),  # desfazer a importação apaga em cascata sem varrer
         CheckConstraint("amount > 0", name="amount_positive"),
         CheckConstraint("quantity IS NULL OR quantity > 0", name="quantity_positive"),
@@ -242,6 +289,8 @@ class IncomeEventRow(_Timestamps, Base):
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    # Carteira dona da linha (FK composta: sempre uma carteira da mesma pessoa).
+    portfolio_id: Mapped[uuid.UUID] = mapped_column()
     import_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("imports.id", ondelete="CASCADE")
     )
@@ -276,8 +325,11 @@ class CorporateEventRow(_Timestamps, Base):
 
     __tablename__ = "corporate_events"
     __table_args__ = (
-        UniqueConstraint("user_id", "dedupe_key"),
-        Index(None, "user_id", "event_date"),
+        UniqueConstraint("portfolio_id", "dedupe_key"),
+        Index(None, "user_id", "portfolio_id", "event_date"),
+        ForeignKeyConstraint(
+            ["user_id", "portfolio_id"], ["portfolios.user_id", "portfolios.id"], ondelete="CASCADE"
+        ),
         Index(None, "import_id"),
         CheckConstraint("quantity > 0", name="quantity_positive"),
         CheckConstraint("unit_cost IS NULL OR unit_cost >= 0", name="unit_cost_not_negative"),
@@ -290,6 +342,8 @@ class CorporateEventRow(_Timestamps, Base):
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    # Carteira dona da linha (FK composta: sempre uma carteira da mesma pessoa).
+    portfolio_id: Mapped[uuid.UUID] = mapped_column()
     import_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("imports.id", ondelete="CASCADE")
     )
@@ -311,8 +365,11 @@ class HoldingRow(_Timestamps, Base):
 
     __tablename__ = "holdings"
     __table_args__ = (
-        Index(None, "user_id"),
-        UniqueConstraint("user_id", "source_ref"),
+        Index(None, "user_id", "portfolio_id"),
+        UniqueConstraint("portfolio_id", "source_ref"),
+        ForeignKeyConstraint(
+            ["user_id", "portfolio_id"], ["portfolios.user_id", "portfolios.id"], ondelete="CASCADE"
+        ),
         # Alvo da FK composta dos movimentos: movimento só aponta para investimento do
         # mesmo usuário (defesa em profundidade, além do filtro nos repositórios).
         UniqueConstraint("user_id", "id"),
@@ -322,6 +379,8 @@ class HoldingRow(_Timestamps, Base):
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    # Carteira dona da linha (FK composta: sempre uma carteira da mesma pessoa).
+    portfolio_id: Mapped[uuid.UUID] = mapped_column()
     name: Mapped[str] = mapped_column(String(80))
     asset_class: Mapped[str] = mapped_column(String(24))
     currency: Mapped[str] = mapped_column(String(3))
@@ -335,12 +394,15 @@ class HoldingEntryRow(_Timestamps, Base):
 
     __tablename__ = "holding_entries"
     __table_args__ = (
-        UniqueConstraint("user_id", "dedupe_key"),
+        UniqueConstraint("portfolio_id", "dedupe_key"),
+        ForeignKeyConstraint(
+            ["user_id", "portfolio_id"], ["portfolios.user_id", "portfolios.id"], ondelete="CASCADE"
+        ),
         ForeignKeyConstraint(
             ["user_id", "holding_id"], ["holdings.user_id", "holdings.id"], ondelete="CASCADE"
         ),
         Index(None, "holding_id", "entry_date"),
-        Index(None, "user_id"),
+        Index(None, "user_id", "portfolio_id"),
         Index(None, "import_id"),
         CheckConstraint(f"kind IN {_HOLDING_ENTRY_KINDS}", name="kind_valid"),
         CheckConstraint("amount >= 0", name="amount_not_negative"),
@@ -350,6 +412,8 @@ class HoldingEntryRow(_Timestamps, Base):
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    # Carteira dona da linha (FK composta: sempre uma carteira da mesma pessoa).
+    portfolio_id: Mapped[uuid.UUID] = mapped_column()
     holding_id: Mapped[uuid.UUID] = mapped_column()
     import_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("imports.id", ondelete="CASCADE")

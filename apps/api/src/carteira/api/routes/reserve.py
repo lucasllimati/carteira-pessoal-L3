@@ -21,9 +21,9 @@ from carteira.api.deps import (
     Today,
     audit,
     get_rate_provider,
-    holdings,
     index_rates,
-    ledger,
+    main_holdings,
+    main_ledger,
     require_web_client,
     reserve,
 )
@@ -44,9 +44,9 @@ from carteira.domain.holdings import MAX_RESERVE_MONTHS, ReserveGoal
 from carteira.domain.money import Currency, Money
 
 router = APIRouter(prefix="/reserve", tags=["reserva de emergência"])
-Holdings = Annotated[HoldingRepository, Depends(holdings)]
+Holdings = Annotated[HoldingRepository, Depends(main_holdings)]
 Reserve = Annotated[ReserveRepository, Depends(reserve)]
-Ledger = Annotated[LedgerRepository, Depends(ledger)]
+Ledger = Annotated[LedgerRepository, Depends(main_ledger)]
 Audit = Annotated[AuditRepository, Depends(audit)]
 IndexRates = Annotated[IndexRateRepository, Depends(index_rates)]
 Rates = Annotated[RateProvider | None, Depends(get_rate_provider)]

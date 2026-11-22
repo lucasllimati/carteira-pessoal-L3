@@ -12,3 +12,4 @@ Use a skill `adr` para criar novos registros.
 | [0006](0006-historico-de-valor-por-cotacoes-publicas.md) | Histórico do valor da carteira por cotações públicas e recálculo, sem guardar valores da pessoa | Aceito |
 | [0007](0007-motor-fiscal-derivado-do-ledger.md) | Motor fiscal derivado do ledger, com regras versionadas e fonte (IR mensal, DARF e IRPF) | Aceito |
 | [0008](0008-verificacao-em-duas-etapas-e-chave-por-pessoa.md) | Verificação em duas etapas (TOTP), chave de dados por pessoa, limite de alterações e `statement_timeout` | Aceito |
+| [0009](0009-varias-carteiras-por-pessoa.md) | Várias carteiras por pessoa: repositório amarrado à carteira, FK composta, uma principal (a do imposto) e header `X-Carteira-Portfolio` | Aceito |

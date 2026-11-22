@@ -5,7 +5,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import delete, exists, func, select, tuple_, update
+from sqlalchemy import ColumnElement, and_, delete, exists, func, select, tuple_, update
 from sqlalchemy.dialects.postgresql import distinct_on, insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -22,6 +22,7 @@ from carteira.adapters.persistence.models import (
     IncomeEventRow,
     IndexRateRow,
     LoginChallengeRow,
+    PortfolioRow,
     PriceCoverageRow,
     PriceHistoryRow,
     RecoveryCodeRow,
@@ -44,6 +45,8 @@ from carteira.domain.ledger import (
 )
 from carteira.domain.money import Currency, Money
 
+MAIN_PORTFOLIO_NAME = "Carteira principal"
+
 
 class UserRepository:
     def __init__(self, session: Session) -> None:
@@ -56,11 +59,20 @@ class UserRepository:
         return self._session.get(UserRow, user_id)
 
     def add(self, email: str, password_hash: str) -> UserRow | None:
-        """Cria a conta; None se o e-mail já existir (corrida com outro cadastro)."""
+        """Cria a conta já com a "Carteira principal"; None se o e-mail já existir.
+
+        A principal nasce junto (mesmo savepoint): ninguém existe sem ela, que é a
+        carteira padrão dos pedidos e a do imposto (ADR 0009).
+        """
         row = UserRow(email=email, password_hash=password_hash)
         try:
             with self._session.begin_nested():
                 self._session.add(row)
+                self._session.flush()
+                self._session.add(
+                    PortfolioRow(user_id=row.id, name=MAIN_PORTFOLIO_NAME, is_main=True)
+                )
+                self._session.flush()
         except IntegrityError:
             return None
         return row
@@ -131,11 +143,47 @@ _LOCK_SPACE = 2**63 - 1  # chave do advisory lock precisa caber em bigint
 INSERT_BATCH_SIZE = 1000  # 11 parâmetros por linha; o Postgres aceita até 65.535
 
 
-class LedgerRepository:
-    """Importações e lançamentos de um usuário."""
+_ScopedTable = (
+    type[ImportRow]
+    | type[TradeRow]
+    | type[AllocationTargetRow]
+    | type[AssetSettingsRow]
+    | type[IncomeEventRow]
+    | type[CorporateEventRow]
+    | type[HoldingRow]
+    | type[HoldingEntryRow]
+)
 
-    def __init__(self, session: Session) -> None:
+
+class _PortfolioScoped:
+    """Base dos repositórios de dado por carteira (ADR 0009).
+
+    Nasce com a carteira já conferida contra a sessão (`api/deps.py`): toda consulta
+    filtra pela pessoa **e** pela carteira, e todo insert grava a carteira. Com
+    `portfolio_id=None` vale a pessoa inteira, só para ler (exportação LGPD).
+    """
+
+    def __init__(self, session: Session, portfolio_id: uuid.UUID | None) -> None:
         self._session = session
+        self._portfolio_id = portfolio_id
+
+    def _owned(self, table: _ScopedTable, user_id: uuid.UUID) -> ColumnElement[bool]:
+        condition = table.user_id == user_id
+        if self._portfolio_id is None:
+            return condition
+        return and_(condition, table.portfolio_id == self._portfolio_id)
+
+    @property
+    def _target(self) -> uuid.UUID:
+        """A carteira onde gravar; sem carteira (leitura da pessoa inteira) não grava."""
+        if self._portfolio_id is None:
+            msg = "writing needs a portfolio"
+            raise ValueError(msg)
+        return self._portfolio_id
+
+
+class LedgerRepository(_PortfolioScoped):
+    """Importações e lançamentos de um usuário."""
 
     def lock_user(self, user_id: uuid.UUID) -> None:
         """Serializa importações/exclusões do mesmo usuário até o fim da transação.
@@ -147,19 +195,19 @@ class LedgerRepository:
     def find_import_by_hash(self, user_id: uuid.UUID, file_sha256: str) -> ImportRow | None:
         return self._session.scalar(
             select(ImportRow).where(
-                ImportRow.user_id == user_id, ImportRow.file_sha256 == file_sha256
+                self._owned(ImportRow, user_id), ImportRow.file_sha256 == file_sha256
             )
         )
 
     def get_import(self, user_id: uuid.UUID, import_id: uuid.UUID) -> ImportRow | None:
         return self._session.scalar(
-            select(ImportRow).where(ImportRow.user_id == user_id, ImportRow.id == import_id)
+            select(ImportRow).where(self._owned(ImportRow, user_id), ImportRow.id == import_id)
         )
 
     def list_imports(self, user_id: uuid.UUID) -> Sequence[ImportRow]:
         return self._session.scalars(
             select(ImportRow)
-            .where(ImportRow.user_id == user_id)
+            .where(self._owned(ImportRow, user_id))
             .order_by(ImportRow.created_at, ImportRow.id)
         ).all()
 
@@ -175,6 +223,7 @@ class LedgerRepository:
     ) -> ImportRow:
         row = ImportRow(
             user_id=user_id,
+            portfolio_id=self._target,
             source=source,
             file_name=file_name,
             file_sha256=file_sha256,
@@ -191,7 +240,7 @@ class LedgerRepository:
             return set()
         found = self._session.scalars(
             select(TradeRow.dedupe_key).where(
-                TradeRow.user_id == user_id, TradeRow.dedupe_key.in_(wanted)
+                self._owned(TradeRow, user_id), TradeRow.dedupe_key.in_(wanted)
             )
         )
         return set(found)
@@ -214,6 +263,7 @@ class LedgerRepository:
             {
                 "id": uuid.uuid4(),
                 "user_id": user_id,
+                "portfolio_id": self._target,
                 "import_id": import_id,
                 "trade_date": trade.trade_date,
                 "ticker": trade.ticker,
@@ -232,7 +282,7 @@ class LedgerRepository:
             statement = (
                 insert(TradeRow)
                 .values(rows[start : start + INSERT_BATCH_SIZE])
-                .on_conflict_do_nothing(index_elements=["user_id", "dedupe_key"])
+                .on_conflict_do_nothing(index_elements=["portfolio_id", "dedupe_key"])
                 .returning(TradeRow.id)
             )
             inserted += len(self._session.scalars(statement).all())
@@ -257,7 +307,7 @@ class LedgerRepository:
     def _corporate_events(self, user_id: uuid.UUID) -> list[CorporateEvent]:
         rows = self._session.scalars(
             select(CorporateEventRow)
-            .where(CorporateEventRow.user_id == user_id)
+            .where(self._owned(CorporateEventRow, user_id))
             .order_by(
                 CorporateEventRow.event_date, CorporateEventRow.created_at, CorporateEventRow.id
             )
@@ -271,7 +321,7 @@ class LedgerRepository:
         rows = self._session.execute(
             select(TradeRow, ImportRow.source)
             .outerjoin(ImportRow, ImportRow.id == TradeRow.import_id)
-            .where(TradeRow.user_id == user_id)
+            .where(self._owned(TradeRow, user_id))
             .order_by(TradeRow.trade_date, TradeRow.created_at, TradeRow.id)
         ).all()
         return [(row.id, _to_trade(row), source) for row, source in rows]
@@ -293,7 +343,7 @@ class LedgerRepository:
         """Lançamentos como estão gravados (com id e importação), para a exportação."""
         return self._session.scalars(
             select(TradeRow)
-            .where(TradeRow.user_id == user_id)
+            .where(self._owned(TradeRow, user_id))
             .order_by(TradeRow.trade_date, TradeRow.created_at, TradeRow.id)
         ).all()
 
@@ -301,6 +351,7 @@ class LedgerRepository:
         """Lançamento manual (sem importação); a chave já vem livre (usuário travado)."""
         row = TradeRow(
             user_id=user_id,
+            portfolio_id=self._target,
             import_id=None,
             trade_date=trade.trade_date,
             ticker=trade.ticker,
@@ -322,12 +373,12 @@ class LedgerRepository:
         """
         currency = self._session.scalar(
             select(TradeRow.currency)
-            .where(TradeRow.user_id == user_id, TradeRow.ticker == ticker)
+            .where(self._owned(TradeRow, user_id), TradeRow.ticker == ticker)
             .order_by(TradeRow.trade_date.desc(), TradeRow.created_at.desc())
             .limit(1)
         ) or self._session.scalar(
             select(CorporateEventRow.currency)
-            .where(CorporateEventRow.user_id == user_id, CorporateEventRow.ticker == ticker)
+            .where(self._owned(CorporateEventRow, user_id), CorporateEventRow.ticker == ticker)
             .order_by(CorporateEventRow.event_date.desc(), CorporateEventRow.created_at.desc())
             .limit(1)
         )
@@ -341,7 +392,7 @@ class LedgerRepository:
         result: dict[str, Currency] = {}
         trades = self._session.execute(
             select(TradeRow.ticker, TradeRow.currency)
-            .where(TradeRow.user_id == user_id, TradeRow.ticker.in_(wanted))
+            .where(self._owned(TradeRow, user_id), TradeRow.ticker.in_(wanted))
             .ext(distinct_on(TradeRow.ticker))
             .order_by(TradeRow.ticker, TradeRow.trade_date.desc(), TradeRow.created_at.desc())
         )
@@ -351,7 +402,9 @@ class LedgerRepository:
         if missing:
             events = self._session.execute(
                 select(CorporateEventRow.ticker, CorporateEventRow.currency)
-                .where(CorporateEventRow.user_id == user_id, CorporateEventRow.ticker.in_(missing))
+                .where(
+                    self._owned(CorporateEventRow, user_id), CorporateEventRow.ticker.in_(missing)
+                )
                 .ext(distinct_on(CorporateEventRow.ticker))
                 .order_by(
                     CorporateEventRow.ticker,
@@ -372,12 +425,12 @@ class LedgerRepository:
         dropped = self._session.scalars(
             delete(AssetSettingsRow)
             .where(
-                AssetSettingsRow.user_id == user_id,
+                self._owned(AssetSettingsRow, user_id),
                 ~exists().where(
-                    TradeRow.user_id == user_id, TradeRow.ticker == AssetSettingsRow.ticker
+                    self._owned(TradeRow, user_id), TradeRow.ticker == AssetSettingsRow.ticker
                 ),
                 ~exists().where(
-                    CorporateEventRow.user_id == user_id,
+                    self._owned(CorporateEventRow, user_id),
                     CorporateEventRow.ticker == AssetSettingsRow.ticker,
                 ),
             )
@@ -388,27 +441,27 @@ class LedgerRepository:
     def count_trades(self, user_id: uuid.UUID) -> int:
         return (
             self._session.scalar(
-                select(func.count()).select_from(TradeRow).where(TradeRow.user_id == user_id)
+                select(func.count()).select_from(TradeRow).where(self._owned(TradeRow, user_id))
             )
             or 0
         )
 
     def get_trade(self, user_id: uuid.UUID, trade_id: uuid.UUID) -> TradeRow | None:
         return self._session.scalar(
-            select(TradeRow).where(TradeRow.user_id == user_id, TradeRow.id == trade_id)
+            select(TradeRow).where(self._owned(TradeRow, user_id), TradeRow.id == trade_id)
         )
 
     def delete_trade(self, user_id: uuid.UUID, trade_id: uuid.UUID) -> None:
         self._session.execute(
-            delete(TradeRow).where(TradeRow.user_id == user_id, TradeRow.id == trade_id)
+            delete(TradeRow).where(self._owned(TradeRow, user_id), TradeRow.id == trade_id)
         )
 
     def delete_import(self, user_id: uuid.UUID, import_id: uuid.UUID) -> None:
         self._session.execute(
-            delete(TradeRow).where(TradeRow.user_id == user_id, TradeRow.import_id == import_id)
+            delete(TradeRow).where(self._owned(TradeRow, user_id), TradeRow.import_id == import_id)
         )
         self._session.execute(
-            delete(ImportRow).where(ImportRow.user_id == user_id, ImportRow.id == import_id)
+            delete(ImportRow).where(self._owned(ImportRow, user_id), ImportRow.id == import_id)
         )
 
 
@@ -457,16 +510,13 @@ class AssetRepository:
         )
 
 
-class AssetSettingsRepository:
+class AssetSettingsRepository(_PortfolioScoped):
     """Preço teto e meta na classe de cada ativo (uma linha por usuário e ativo)."""
-
-    def __init__(self, session: Session) -> None:
-        self._session = session
 
     def list_rows(self, user_id: uuid.UUID) -> Sequence[AssetSettingsRow]:
         return self._session.scalars(
             select(AssetSettingsRow)
-            .where(AssetSettingsRow.user_id == user_id)
+            .where(self._owned(AssetSettingsRow, user_id))
             .order_by(AssetSettingsRow.ticker)
         ).all()
 
@@ -475,9 +525,15 @@ class AssetSettingsRepository:
     ) -> None:
         statement = (
             insert(AssetSettingsRow)
-            .values(user_id=user_id, ticker=ticker, currency=currency, ceiling_price=ceiling_price)
+            .values(
+                user_id=user_id,
+                portfolio_id=self._target,
+                ticker=ticker,
+                currency=currency,
+                ceiling_price=ceiling_price,
+            )
             .on_conflict_do_update(
-                index_elements=["user_id", "ticker"],
+                index_elements=["portfolio_id", "ticker"],
                 set_={
                     "ceiling_price": ceiling_price,
                     "currency": currency,
@@ -489,7 +545,7 @@ class AssetSettingsRepository:
 
     def clear_ceiling(self, user_id: uuid.UUID, ticker: str) -> bool:
         """Tira o teto; devolve se havia um. Linha sem meta sai inteira."""
-        mine = (AssetSettingsRow.user_id == user_id, AssetSettingsRow.ticker == ticker)
+        mine = (self._owned(AssetSettingsRow, user_id), AssetSettingsRow.ticker == ticker)
         had = self._session.scalar(
             select(AssetSettingsRow.ticker).where(
                 *mine, AssetSettingsRow.ceiling_price.is_not(None)
@@ -515,7 +571,7 @@ class AssetSettingsRepository:
     ) -> None:
         """Troca as metas por ativo de uma classe (dentro da transação da requisição)."""
         of_class = (
-            AssetSettingsRow.user_id == user_id,
+            self._owned(AssetSettingsRow, user_id),
             AssetSettingsRow.currency == currency,
             AssetSettingsRow.target_class == asset_class,
         )
@@ -532,13 +588,14 @@ class AssetSettingsRepository:
                 insert(AssetSettingsRow)
                 .values(
                     user_id=user_id,
+                    portfolio_id=self._target,
                     ticker=ticker,
                     currency=currency,
                     target_class=asset_class,
                     target_pct=target,
                 )
                 .on_conflict_do_update(
-                    index_elements=["user_id", "ticker"],
+                    index_elements=["portfolio_id", "ticker"],
                     set_={
                         "currency": currency,
                         "target_class": asset_class,
@@ -608,11 +665,20 @@ class WatchlistRepository:
         return bool(removed)
 
 
-class AllocationRepository:
+class AllocationRepository(_PortfolioScoped):
     """Metas (%) por classe, separadas por moeda."""
 
-    def __init__(self, session: Session) -> None:
-        self._session = session
+    def list_rows(self, user_id: uuid.UUID) -> Sequence[AllocationTargetRow]:
+        """As linhas com a carteira de cada uma (exportação da pessoa inteira)."""
+        return self._session.scalars(
+            select(AllocationTargetRow)
+            .where(self._owned(AllocationTargetRow, user_id))
+            .order_by(
+                AllocationTargetRow.portfolio_id,
+                AllocationTargetRow.currency,
+                AllocationTargetRow.asset_class,
+            )
+        ).all()
 
     def targets(self, user_id: uuid.UUID) -> dict[str, dict[str, Decimal]]:
         rows = self._session.execute(
@@ -620,7 +686,7 @@ class AllocationRepository:
                 AllocationTargetRow.currency,
                 AllocationTargetRow.asset_class,
                 AllocationTargetRow.target_pct,
-            ).where(AllocationTargetRow.user_id == user_id)
+            ).where(self._owned(AllocationTargetRow, user_id))
         )
         result: dict[str, dict[str, Decimal]] = {}
         for currency, asset_class, target in rows:
@@ -633,7 +699,7 @@ class AllocationRepository:
         """Troca todas as metas de uma moeda (dentro da transação da requisição)."""
         self._session.execute(
             delete(AllocationTargetRow).where(
-                AllocationTargetRow.user_id == user_id,
+                self._owned(AllocationTargetRow, user_id),
                 AllocationTargetRow.currency == currency,
             )
         )
@@ -643,6 +709,7 @@ class AllocationRepository:
                     [
                         {
                             "user_id": user_id,
+                            "portfolio_id": self._target,
                             "currency": currency,
                             "asset_class": asset_class,
                             "target_pct": target,
@@ -653,16 +720,13 @@ class AllocationRepository:
             )
 
 
-class IncomeRepository:
+class IncomeRepository(_PortfolioScoped):
     """Proventos de um usuário (manuais e importados)."""
-
-    def __init__(self, session: Session) -> None:
-        self._session = session
 
     def list_rows(self, user_id: uuid.UUID) -> Sequence[IncomeEventRow]:
         return self._session.scalars(
             select(IncomeEventRow)
-            .where(IncomeEventRow.user_id == user_id)
+            .where(self._owned(IncomeEventRow, user_id))
             .order_by(IncomeEventRow.pay_date.desc(), IncomeEventRow.created_at.desc())
         ).all()
 
@@ -674,7 +738,7 @@ class IncomeRepository:
             self._session.scalar(
                 select(func.count())
                 .select_from(IncomeEventRow)
-                .where(IncomeEventRow.user_id == user_id)
+                .where(self._owned(IncomeEventRow, user_id))
             )
             or 0
         )
@@ -685,7 +749,7 @@ class IncomeRepository:
             return set()
         found = self._session.scalars(
             select(IncomeEventRow.dedupe_key).where(
-                IncomeEventRow.user_id == user_id, IncomeEventRow.dedupe_key.in_(wanted)
+                self._owned(IncomeEventRow, user_id), IncomeEventRow.dedupe_key.in_(wanted)
             )
         )
         return set(found)
@@ -703,6 +767,7 @@ class IncomeRepository:
             {
                 "id": uuid.uuid4(),
                 "user_id": user_id,
+                "portfolio_id": self._target,
                 "import_id": import_id,
                 "ticker": event.ticker,
                 "kind": event.kind.value,
@@ -720,7 +785,7 @@ class IncomeRepository:
             statement = (
                 insert(IncomeEventRow)
                 .values(rows[start : start + INSERT_BATCH_SIZE])
-                .on_conflict_do_nothing(index_elements=["user_id", "dedupe_key"])
+                .on_conflict_do_nothing(index_elements=["portfolio_id", "dedupe_key"])
                 .returning(IncomeEventRow.id)
             )
             inserted.extend(self._session.scalars(statement).all())
@@ -729,14 +794,14 @@ class IncomeRepository:
     def get(self, user_id: uuid.UUID, event_id: uuid.UUID) -> IncomeEventRow | None:
         return self._session.scalar(
             select(IncomeEventRow).where(
-                IncomeEventRow.user_id == user_id, IncomeEventRow.id == event_id
+                self._owned(IncomeEventRow, user_id), IncomeEventRow.id == event_id
             )
         )
 
     def delete(self, user_id: uuid.UUID, event_id: uuid.UUID) -> None:
         self._session.execute(
             delete(IncomeEventRow).where(
-                IncomeEventRow.user_id == user_id, IncomeEventRow.id == event_id
+                self._owned(IncomeEventRow, user_id), IncomeEventRow.id == event_id
             )
         )
 
@@ -777,16 +842,13 @@ class AuditRepository:
         return self._session.scalars(query).all()
 
 
-class CorporateEventRepository:
+class CorporateEventRepository(_PortfolioScoped):
     """Desdobros, grupamentos, bonificações e subscrições de um usuário."""
-
-    def __init__(self, session: Session) -> None:
-        self._session = session
 
     def list_rows(self, user_id: uuid.UUID) -> Sequence[CorporateEventRow]:
         return self._session.scalars(
             select(CorporateEventRow)
-            .where(CorporateEventRow.user_id == user_id)
+            .where(self._owned(CorporateEventRow, user_id))
             .order_by(CorporateEventRow.event_date.desc(), CorporateEventRow.created_at.desc())
         ).all()
 
@@ -795,7 +857,7 @@ class CorporateEventRepository:
             self._session.scalar(
                 select(func.count())
                 .select_from(CorporateEventRow)
-                .where(CorporateEventRow.user_id == user_id)
+                .where(self._owned(CorporateEventRow, user_id))
             )
             or 0
         )
@@ -807,7 +869,7 @@ class CorporateEventRepository:
         return set(
             self._session.scalars(
                 select(CorporateEventRow.dedupe_key).where(
-                    CorporateEventRow.user_id == user_id,
+                    self._owned(CorporateEventRow, user_id),
                     CorporateEventRow.dedupe_key.in_(wanted),
                 )
             )
@@ -824,6 +886,7 @@ class CorporateEventRepository:
             {
                 "id": uuid.uuid4(),
                 "user_id": user_id,
+                "portfolio_id": self._target,
                 "import_id": import_id,
                 "event_date": event.event_date,
                 "ticker": event.ticker,
@@ -840,7 +903,7 @@ class CorporateEventRepository:
             statement = (
                 insert(CorporateEventRow)
                 .values(rows[start : start + INSERT_BATCH_SIZE])
-                .on_conflict_do_nothing(index_elements=["user_id", "dedupe_key"])
+                .on_conflict_do_nothing(index_elements=["portfolio_id", "dedupe_key"])
                 .returning(CorporateEventRow.id)
             )
             inserted.extend(self._session.scalars(statement).all())
@@ -849,40 +912,37 @@ class CorporateEventRepository:
     def get(self, user_id: uuid.UUID, event_id: uuid.UUID) -> CorporateEventRow | None:
         return self._session.scalar(
             select(CorporateEventRow).where(
-                CorporateEventRow.user_id == user_id, CorporateEventRow.id == event_id
+                self._owned(CorporateEventRow, user_id), CorporateEventRow.id == event_id
             )
         )
 
     def delete(self, user_id: uuid.UUID, event_id: uuid.UUID) -> None:
         self._session.execute(
             delete(CorporateEventRow).where(
-                CorporateEventRow.user_id == user_id, CorporateEventRow.id == event_id
+                self._owned(CorporateEventRow, user_id), CorporateEventRow.id == event_id
             )
         )
 
 
-class HoldingRepository:
+class HoldingRepository(_PortfolioScoped):
     """Investimentos acompanhados pelo valor e os movimentos de cada um."""
-
-    def __init__(self, session: Session) -> None:
-        self._session = session
 
     def list_rows(self, user_id: uuid.UUID) -> Sequence[HoldingRow]:
         return self._session.scalars(
             select(HoldingRow)
-            .where(HoldingRow.user_id == user_id)
+            .where(self._owned(HoldingRow, user_id))
             .order_by(HoldingRow.name, HoldingRow.id)
         ).all()
 
     def get(self, user_id: uuid.UUID, holding_id: uuid.UUID) -> HoldingRow | None:
         return self._session.scalar(
-            select(HoldingRow).where(HoldingRow.user_id == user_id, HoldingRow.id == holding_id)
+            select(HoldingRow).where(self._owned(HoldingRow, user_id), HoldingRow.id == holding_id)
         )
 
     def count(self, user_id: uuid.UUID) -> int:
         return (
             self._session.scalar(
-                select(func.count()).select_from(HoldingRow).where(HoldingRow.user_id == user_id)
+                select(func.count()).select_from(HoldingRow).where(self._owned(HoldingRow, user_id))
             )
             or 0
         )
@@ -900,6 +960,7 @@ class HoldingRepository:
     ) -> HoldingRow:
         row = HoldingRow(
             user_id=user_id,
+            portfolio_id=self._target,
             name=name,
             asset_class=asset_class,
             currency=currency,
@@ -917,14 +978,14 @@ class HoldingRepository:
             return {}
         rows = self._session.scalars(
             select(HoldingRow).where(
-                HoldingRow.user_id == user_id, HoldingRow.source_ref.in_(wanted)
+                self._owned(HoldingRow, user_id), HoldingRow.source_ref.in_(wanted)
             )
         ).all()
         return {row.source_ref: row for row in rows if row.source_ref is not None}
 
     def delete(self, user_id: uuid.UUID, holding_id: uuid.UUID) -> None:
         self._session.execute(
-            delete(HoldingRow).where(HoldingRow.user_id == user_id, HoldingRow.id == holding_id)
+            delete(HoldingRow).where(self._owned(HoldingRow, user_id), HoldingRow.id == holding_id)
         )
 
     def holdings_of_import(self, user_id: uuid.UUID, import_id: uuid.UUID) -> set[uuid.UUID]:
@@ -932,7 +993,9 @@ class HoldingRepository:
         return set(
             self._session.scalars(
                 select(HoldingEntryRow.holding_id)
-                .where(HoldingEntryRow.user_id == user_id, HoldingEntryRow.import_id == import_id)
+                .where(
+                    self._owned(HoldingEntryRow, user_id), HoldingEntryRow.import_id == import_id
+                )
                 .distinct()
             )
         )
@@ -946,7 +1009,7 @@ class HoldingRepository:
         result = self._session.execute(
             delete(HoldingRow)
             .where(
-                HoldingRow.user_id == user_id,
+                self._owned(HoldingRow, user_id),
                 HoldingRow.id.in_(ids),
                 HoldingRow.source_ref.is_not(None),
                 ~has_entries.exists(),
@@ -959,7 +1022,7 @@ class HoldingRepository:
         """Todos os movimentos do usuário, por data (para resumos e exportação)."""
         return self._session.scalars(
             select(HoldingEntryRow)
-            .where(HoldingEntryRow.user_id == user_id)
+            .where(self._owned(HoldingEntryRow, user_id))
             .order_by(HoldingEntryRow.entry_date, HoldingEntryRow.created_at, HoldingEntryRow.id)
         ).all()
 
@@ -968,7 +1031,7 @@ class HoldingRepository:
             self._session.scalar(
                 select(func.count())
                 .select_from(HoldingEntryRow)
-                .where(HoldingEntryRow.user_id == user_id)
+                .where(self._owned(HoldingEntryRow, user_id))
             )
             or 0
         )
@@ -980,7 +1043,7 @@ class HoldingRepository:
         return set(
             self._session.scalars(
                 select(HoldingEntryRow.dedupe_key).where(
-                    HoldingEntryRow.user_id == user_id, HoldingEntryRow.dedupe_key.in_(wanted)
+                    self._owned(HoldingEntryRow, user_id), HoldingEntryRow.dedupe_key.in_(wanted)
                 )
             )
         )
@@ -996,6 +1059,7 @@ class HoldingRepository:
             {
                 "id": uuid.uuid4(),
                 "user_id": user_id,
+                "portfolio_id": self._target,
                 "holding_id": holding_id,
                 "import_id": import_id,
                 "entry_date": entry.entry_date,
@@ -1010,7 +1074,7 @@ class HoldingRepository:
             statement = (
                 insert(HoldingEntryRow)
                 .values(rows[start : start + INSERT_BATCH_SIZE])
-                .on_conflict_do_nothing(index_elements=["user_id", "dedupe_key"])
+                .on_conflict_do_nothing(index_elements=["portfolio_id", "dedupe_key"])
                 .returning(HoldingEntryRow.id)
             )
             inserted.extend(self._session.scalars(statement).all())
@@ -1019,14 +1083,14 @@ class HoldingRepository:
     def get_entry(self, user_id: uuid.UUID, entry_id: uuid.UUID) -> HoldingEntryRow | None:
         return self._session.scalar(
             select(HoldingEntryRow).where(
-                HoldingEntryRow.user_id == user_id, HoldingEntryRow.id == entry_id
+                self._owned(HoldingEntryRow, user_id), HoldingEntryRow.id == entry_id
             )
         )
 
     def delete_entry(self, user_id: uuid.UUID, entry_id: uuid.UUID) -> None:
         self._session.execute(
             delete(HoldingEntryRow).where(
-                HoldingEntryRow.user_id == user_id, HoldingEntryRow.id == entry_id
+                self._owned(HoldingEntryRow, user_id), HoldingEntryRow.id == entry_id
             )
         )
 

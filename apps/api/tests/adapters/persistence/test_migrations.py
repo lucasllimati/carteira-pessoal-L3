@@ -3,7 +3,8 @@ from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.runtime.migration import MigrationContext
-from sqlalchemy import Engine, inspect, text
+from sqlalchemy import Connection, Engine, inspect, text
+from sqlalchemy.exc import IntegrityError
 
 from carteira.adapters.persistence import models  # noqa: F401 - registra as tabelas
 from carteira.adapters.persistence.db import Base
@@ -32,6 +33,7 @@ TABLES = {
     "user_totp",
     "user_recovery_codes",
     "login_challenges",
+    "portfolios",
 }
 
 
@@ -58,12 +60,19 @@ def test_new_asset_classes_are_accepted_after_the_upgrade(engine: Engine) -> Non
                 "VALUES (gen_random_uuid(), 'classes@exemplo.com', 'x') RETURNING id"
             )
         )
-        connection.execute(
+        portfolio_id = connection.scalar(
             text(
-                "INSERT INTO allocation_targets (user_id, currency, asset_class, target_pct) "
-                "VALUES (:user_id, 'BRL', 'renda_fixa', 100)"
+                "INSERT INTO portfolios (id, user_id, name, is_main) "
+                "VALUES (gen_random_uuid(), :user_id, 'Principal', true) RETURNING id"
             ),
             {"user_id": user_id},
+        )
+        connection.execute(
+            text(
+                "INSERT INTO allocation_targets (user_id, portfolio_id, currency, asset_class, "
+                "target_pct) VALUES (:user_id, :portfolio_id, 'BRL', 'renda_fixa', 100)"
+            ),
+            {"user_id": user_id, "portfolio_id": portfolio_id},
         )
 
 
@@ -110,3 +119,154 @@ def test_trades_from_the_statement_are_marked_as_settlement_dates(
 def test_queries_have_a_statement_timeout(engine: Engine) -> None:
     with engine.connect() as connection:
         assert connection.scalar(text("SHOW statement_timeout")) == "15s"
+
+
+def _user(connection: Connection, email: str) -> object:
+    return connection.scalar(
+        text(
+            "INSERT INTO users (id, email, password_hash) "
+            "VALUES (gen_random_uuid(), :email, 'x') RETURNING id"
+        ),
+        {"email": email},
+    )
+
+
+def _main(connection: Connection, user_id: object) -> object:
+    return connection.scalar(
+        text("SELECT id FROM portfolios WHERE user_id = :u AND is_main"), {"u": user_id}
+    )
+
+
+def test_history_moves_into_the_main_portfolio(migrations: Config, engine: Engine) -> None:
+    """0010/0011: cada pessoa ganha a "Carteira principal" com todo o histórico dela."""
+    command.downgrade(migrations, "0009")
+    with engine.begin() as connection:
+        people = [_user(connection, f"carteira{n}@exemplo.com") for n in range(2)]
+        for user_id in people:
+            connection.execute(
+                text(
+                    "INSERT INTO trades (id, user_id, trade_date, ticker, side, quantity, "
+                    "unit_price, fees, currency, dedupe_key) VALUES (gen_random_uuid(), :u, "
+                    "'2026-03-03', 'ITSA4', 'buy', 1, 10, 0, 'BRL', 'mesma-chave')"
+                ),
+                {"u": user_id},
+            )
+            connection.execute(
+                text(
+                    "INSERT INTO allocation_targets (user_id, currency, asset_class, target_pct) "
+                    "VALUES (:u, 'BRL', 'acoes', 100)"
+                ),
+                {"u": user_id},
+            )
+
+    command.upgrade(migrations, "head")
+
+    with engine.connect() as connection:
+        for user_id in people:
+            portfolios = connection.execute(
+                text("SELECT name, is_main FROM portfolios WHERE user_id = :u"), {"u": user_id}
+            ).all()
+            main = _main(connection, user_id)
+            trade_portfolios = connection.scalars(
+                text("SELECT portfolio_id FROM trades WHERE user_id = :u"), {"u": user_id}
+            ).all()
+            target_portfolios = connection.scalars(
+                text("SELECT portfolio_id FROM allocation_targets WHERE user_id = :u"),
+                {"u": user_id},
+            ).all()
+            assert portfolios == [("Carteira principal", True)]
+            assert trade_portfolios == [main]
+            assert target_portfolios == [main]
+
+
+def test_a_person_has_a_single_main_portfolio(engine: Engine) -> None:
+    with engine.begin() as connection:
+        user_id = _user(connection, "duas-principais@exemplo.com")
+        connection.execute(
+            text(
+                "INSERT INTO portfolios (id, user_id, name, is_main) "
+                "VALUES (gen_random_uuid(), :u, 'Principal', true)"
+            ),
+            {"u": user_id},
+        )
+
+    with pytest.raises(IntegrityError), engine.begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO portfolios (id, user_id, name, is_main) "
+                "VALUES (gen_random_uuid(), :u, 'Outra principal', true)"
+            ),
+            {"u": user_id},
+        )
+
+
+def test_a_row_never_points_to_another_persons_portfolio(engine: Engine) -> None:
+    with engine.begin() as connection:
+        ana, bia = (_user(connection, f"{n}-fk@exemplo.com") for n in ("ana", "bia"))
+        for user_id in (ana, bia):
+            connection.execute(
+                text(
+                    "INSERT INTO portfolios (id, user_id, name, is_main) "
+                    "VALUES (gen_random_uuid(), :u, 'Principal', true)"
+                ),
+                {"u": user_id},
+            )
+        bia_main = _main(connection, bia)
+
+    with pytest.raises(IntegrityError), engine.begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO trades (id, user_id, portfolio_id, trade_date, ticker, side, "
+                "quantity, unit_price, fees, currency, dedupe_key) VALUES (gen_random_uuid(), "
+                ":u, :p, '2026-03-03', 'ITSA4', 'buy', 1, 10, 0, 'BRL', 'k')"
+            ),
+            {"u": ana, "p": bia_main},
+        )
+
+
+def test_the_same_trade_fits_in_two_portfolios_of_the_same_person(engine: Engine) -> None:
+    with engine.begin() as connection:
+        user_id = _user(connection, "duas-carteiras@exemplo.com")
+        for name, is_main in (("Principal", True), ("Carteira 2", False)):
+            portfolio_id = connection.scalar(
+                text(
+                    "INSERT INTO portfolios (id, user_id, name, is_main) "
+                    "VALUES (gen_random_uuid(), :u, :n, :m) RETURNING id"
+                ),
+                {"u": user_id, "n": name, "m": is_main},
+            )
+            connection.execute(
+                text(
+                    "INSERT INTO trades (id, user_id, portfolio_id, trade_date, ticker, side, "
+                    "quantity, unit_price, fees, currency, dedupe_key) VALUES "
+                    "(gen_random_uuid(), :u, :p, '2026-03-03', 'ITSA4', 'buy', 1, 10, 0, "
+                    "'BRL', 'mesma-chave')"
+                ),
+                {"u": user_id, "p": portfolio_id},
+            )
+
+        count = connection.scalar(
+            text("SELECT count(*) FROM trades WHERE user_id = :u"), {"u": user_id}
+        )
+
+    assert count == 2
+
+
+def test_downgrade_refuses_to_merge_portfolios(migrations: Config, engine: Engine) -> None:
+    with engine.begin() as connection:
+        user_id = _user(connection, "nao-junta@exemplo.com")
+        connection.execute(
+            text(
+                "INSERT INTO portfolios (id, user_id, name, is_main) VALUES "
+                "(gen_random_uuid(), :u, 'Principal', true), "
+                "(gen_random_uuid(), :u, 'Carteira 2', false)"
+            ),
+            {"u": user_id},
+        )
+
+    with pytest.raises(RuntimeError, match="mais de uma carteira"):
+        command.downgrade(migrations, "0009")
+
+    with engine.begin() as connection:
+        connection.execute(text("DELETE FROM users WHERE id = :u"), {"u": user_id})
+    command.upgrade(migrations, "head")

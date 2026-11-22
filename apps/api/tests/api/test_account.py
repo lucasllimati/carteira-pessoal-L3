@@ -74,7 +74,7 @@ def test_export_has_account_imports_and_trades_as_decimal_strings(api: TestClien
     )
     body = response.json()
     assert body["format"] == "carteira-export"
-    assert body["version"] == 7
+    assert body["version"] == 8
     assert body["tax_opening_losses"] == []
     assert body["watchlist"] == []
     assert body["asset_settings"] == []
@@ -258,6 +258,7 @@ def test_delete_account_removes_everything_and_ends_the_session(
             "user_asset_settings",
             "watchlist_items",
             "tax_opening_losses",
+            "portfolios",
         ):
             assert connection.scalar(text(f"SELECT count(*) FROM {table}")) == 0  # noqa: S608
 
@@ -368,11 +369,13 @@ def test_export_includes_income_classes_targets_and_activity(api: TestClient) ->
 
     assert [(e["ticker"], e["amount"]) for e in body["income_events"]] == [("ITSA4", "3.21")]
     assert body["asset_classes"] == [{"ticker": "ITSA4", "asset_class": "outros"}]
+    main = next(p["id"] for p in body["portfolios"] if p["is_main"])
     assert body["allocation_targets"] == [
-        {"currency": "BRL", "asset_class": "outros", "target_pct": "100.00"}
+        {"portfolio_id": main, "currency": "BRL", "asset_class": "outros", "target_pct": "100.00"}
     ]
     assert body["asset_settings"] == [
         {
+            "portfolio_id": main,
             "ticker": "ITSA4",
             "currency": "BRL",
             "ceiling_price": "14.5",

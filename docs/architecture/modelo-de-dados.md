@@ -5,6 +5,14 @@
 ```mermaid
 erDiagram
     users ||--o{ sessions : "tem"
+    users ||--o{ portfolios : "tem"
+    portfolios ||--o{ imports : "recebe"
+    portfolios ||--o{ trades : "agrupa"
+    portfolios ||--o{ income_events : "agrupa"
+    portfolios ||--o{ corporate_events : "agrupa"
+    portfolios ||--o{ holdings : "agrupa"
+    portfolios ||--o{ allocation_targets : "define"
+    portfolios ||--o{ user_asset_settings : "define"
     users ||--o{ imports : "faz"
     users ||--o{ trades : "possui"
     imports |o--o{ trades : "originou"
@@ -54,6 +62,23 @@ Uma sessão de login aberta (cookie `carteira_session`).
 | user_id | UUID | não | P3 | Dono (FK, cascade) |
 | expires_at | TIMESTAMPTZ | não | P3 | Expira em 30 dias; expiradas são apagadas a cada login |
 
+## `portfolios`
+
+Carteiras de uma pessoa (desde a 0010, ADR 0009). Os dados de investimento são por carteira; o imposto e a reserva usam só a principal.
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+|---|---|---|---|---|
+| id | UUID | não | P3 | Identificador |
+| user_id | UUID | não | P3 | Dono (FK, cascade) |
+| name | VARCHAR(60) | não | P2 | Nome dado pela pessoa (1 a 60 caracteres, check) |
+| is_main | BOOLEAN | não | P3 | Carteira principal (a do imposto) |
+| created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+- **Únicos:** `uq_portfolios__user_id_id` (alvo das FKs compostas) e o índice único parcial `uq_portfolios__user_id_main` em `(user_id) WHERE is_main` (uma principal por pessoa).
+- **Por carteira:** `imports`, `trades`, `income_events`, `corporate_events`, `holdings`, `holding_entries`, `allocation_targets` e `user_asset_settings` têm `portfolio_id` com FK composta `(user_id, portfolio_id) → portfolios(user_id, id)` em cascata: apagar a carteira apaga tudo dela, e uma linha nunca aponta para a carteira de outra pessoa.
+- **Por pessoa:** `user_asset_classes`, `watchlist_items`, `reserve_goals`, `tax_opening_losses`, `audit_events`, sessões e 2FA.
+- **LGPD:** exportação v8 lista as carteiras e marca cada linha com `portfolio_id`; apagar a conta apaga as carteiras (cascade).
+
 ## `imports`
 
 Cada arquivo enviado e salvo.
@@ -62,12 +87,13 @@ Cada arquivo enviado e salvo.
 |---|---|---|---|---|
 | id | UUID | não | P3 | Identificador |
 | user_id | UUID | não | P3 | Dono (FK, cascade) |
+| portfolio_id | UUID | não | P3 | Carteira (FK composta com `user_id`, cascade; desde a 0010) |
 | source | VARCHAR(32) | não | P3 | `template_csv`, `b3_negociacao` ou `b3_movimentacao` (proventos) |
 | file_name | VARCHAR(255) | não | P2 | Nome do arquivo enviado |
 | file_sha256 | VARCHAR(64) | não | P3 | Hash do conteúdo; o mesmo arquivo não é importado duas vezes |
 | trades_read / trades_inserted | INTEGER | não | P2 | Itens no arquivo / quantos eram novos; cada conta tem até 50 mil lançamentos e 50 mil proventos (lançamentos ou, em `b3_movimentacao`, proventos) |
 
-- **Únicos:** `uq_imports__user_id_file_sha256`
+- **Únicos:** `uq_imports__portfolio_id_file_sha256`
 - O conteúdo do arquivo **não** é guardado, só os lançamentos extraídos.
 
 ## `trades`
@@ -78,6 +104,7 @@ Ledger de compras e vendas: a fonte da verdade. Posição, preço médio e resul
 |---|---|---|---|---|
 | id | UUID | não | P3 | Identificador |
 | user_id | UUID | não | P3 | Dono (FK, cascade) |
+| portfolio_id | UUID | não | P3 | Carteira (FK composta com `user_id`, cascade; desde a 0010) |
 | import_id | UUID | sim | P3 | Importação de origem (desfazer a importação apaga os lançamentos dela) |
 | trade_date | DATE | não | P2 | Data do negócio |
 | ticker | VARCHAR(12) | não | P3 | Código do ativo |
@@ -89,8 +116,8 @@ Ledger de compras e vendas: a fonte da verdade. Posição, preço médio e resul
 | dedupe_key | VARCHAR(64) | não | P3 | SHA-256 de data, ticker, lado, quantidade, preço, custos, moeda e ordem de ocorrência no arquivo |
 | is_settlement_date | BOOLEAN | não | P3 | `true` quando a data é a da liquidação (extrato de Movimentação), não a do pregão: o mês do IR fica como estimativa. Padrão `false`; a importação do extrato marca e a correção da data por outra fonte (`retime_trade`) desmarca. Desde a 0008 (backfill: o que veio do extrato) |
 
-- **Únicos:** `uq_trades__user_id_dedupe_key` (idempotência)
-- **Índices:** `ix_trades__user_id_trade_date`, `ix_trades__user_id_ticker` (desde a 0009)
+- **Únicos:** `uq_trades__portfolio_id_dedupe_key` (idempotência)
+- **Índices:** `ix_trades__user_id_portfolio_id_trade_date`, `ix_trades__user_id_portfolio_id_ticker` (desde a 0009)
 - **Origem:** conectores `template_csv` e `b3_negociacao` via `POST /imports`, ou lançamento manual (`POST /trades`, `import_id` nulo; editável e excluível)
 - **Derivados:** posição, preço médio, resultado realizado e alocação (`GET /portfolio`); IR mensal e relatório do IRPF (`GET /tax/monthly`, `GET /tax/irpf`), recalculados a cada consulta
 
@@ -102,6 +129,7 @@ Proventos recebidos (dividendos, JCP, rendimentos de FII), manuais ou do Excel d
 |---|---|---|---|---|
 | id | UUID | não | P3 | Identificador |
 | user_id | UUID | não | P3 | Dono (FK, cascade) |
+| portfolio_id | UUID | não | P3 | Carteira (FK composta com `user_id`, cascade; desde a 0010) |
 | import_id | UUID | sim | P3 | Importação de origem; nulo = manual. Desfazer a importação apaga (cascade) |
 | ticker | VARCHAR(12) | não | P3 | Código do ativo |
 | kind | VARCHAR(16) | não | P2 | `dividendo`, `jcp`, `rendimento` ou `outro` (check) |
@@ -112,7 +140,7 @@ Proventos recebidos (dividendos, JCP, rendimentos de FII), manuais ou do Excel d
 | currency | VARCHAR(3) | não | P3 | `BRL` ou `USD` (check) |
 | dedupe_key | VARCHAR(64) | não | P3 | SHA-256 de data, ativo, tipo, valor, moeda e ordem de ocorrência |
 
-- **Únicos:** `uq_income_events__user_id_dedupe_key` · **Índices:** `ix_income_events__user_id_pay_date` e `ix_income_events__import_id` (desfazer importação em cascata)
+- **Únicos:** `uq_income_events__portfolio_id_dedupe_key` · **Índices:** `ix_income_events__user_id_portfolio_id_pay_date` e `ix_income_events__import_id` (desfazer importação em cascata)
 - **Derivados:** indicadores, série mensal, ranking e yield on cost (`GET /income`)
 
 ## `user_asset_classes`
@@ -131,7 +159,8 @@ Meta de cada classe dentro do patrimônio de uma moeda (as metas de uma moeda so
 
 | Coluna | Tipo | Nulo | PII | Descrição |
 |---|---|---|---|---|
-| user_id | UUID | não | P3 | Dono (PK, FK, cascade) |
+| user_id | UUID | não | P3 | Dono (FK, cascade) |
+| portfolio_id | UUID | não | P3 | Carteira  (PK) (FK composta com `user_id`, cascade; desde a 0010) |
 | currency | VARCHAR(3) | não | P3 | `BRL` ou `USD` (PK, check) |
 | asset_class | VARCHAR(24) | não | P3 | Classe (PK, check) |
 | target_pct | NUMERIC(5,2) | não | P2 | Meta em %, entre 0 e 100 (check) |
@@ -142,7 +171,8 @@ Preço teto e meta dentro da classe que a pessoa definiu para um ativo (desde a 
 
 | Coluna | Tipo | Nulo | PII | Descrição |
 |---|---|---|---|---|
-| user_id | UUID | não | P3 | Dono (PK, FK, cascade) |
+| user_id | UUID | não | P3 | Dono (FK, cascade) |
+| portfolio_id | UUID | não | P3 | Carteira  (PK) (FK composta com `user_id`, cascade; desde a 0010) |
 | ticker | VARCHAR(12) | não | P3 | Código do ativo (PK) |
 | currency | VARCHAR(3) | não | P3 | Moeda do ativo quando a linha foi gravada; o teto vale nela (check `BRL`/`USD`) |
 | ceiling_price | NUMERIC(20,8) | sim | P2 | Preço teto por cota/ação; > 0 (check). Sugestão Bazin nunca é gravada sozinha |
@@ -245,6 +275,7 @@ Desdobro, grupamento, bonificação e subscrição, do extrato de Movimentação
 |---|---|---|---|---|
 | id | UUID | não | P3 | Identificador |
 | user_id | UUID | não | P3 | Dono (FK, cascade) |
+| portfolio_id | UUID | não | P3 | Carteira (FK composta com `user_id`, cascade; desde a 0010) |
 | import_id | UUID | sim | P3 | Importação de origem; nulo = manual. Desfazer a importação apaga (cascade) |
 | event_date | DATE | não | P2 | Data do evento no extrato |
 | ticker | VARCHAR(12) | não | P3 | Código do ativo |
@@ -254,7 +285,7 @@ Desdobro, grupamento, bonificação e subscrição, do extrato de Movimentação
 | currency | VARCHAR(3) | não | P3 | `BRL` ou `USD` (check) |
 | dedupe_key | VARCHAR(64) | não | P3 | SHA-256 de data, ativo, tipo, quantidade, moeda e ocorrência (sem o custo: informá-lo não duplica ao reimportar) |
 
-- **Únicos:** `uq_corporate_events__user_id_dedupe_key` · **Índices:** `ix_corporate_events__user_id_event_date`, `ix_corporate_events__import_id`
+- **Únicos:** `uq_corporate_events__portfolio_id_dedupe_key` · **Índices:** `ix_corporate_events__user_id_portfolio_id_event_date`, `ix_corporate_events__import_id`
 - **Derivados:** quantidade, custo e `cost_pending` das posições (`GET /portfolio`)
 
 ## `holdings`
@@ -265,6 +296,7 @@ Investimento acompanhado pelo valor (renda fixa, Tesouro, fundos, cripto, saldo 
 |---|---|---|---|---|
 | id | UUID | não | P3 | Identificador |
 | user_id | UUID | não | P3 | Dono (FK, cascade) |
+| portfolio_id | UUID | não | P3 | Carteira (FK composta com `user_id`, cascade; desde a 0010) |
 | name | VARCHAR(80) | não | P2 | Nome dado pela pessoa (ou o produto da B3). A tela pede para não colocar número de conta |
 | asset_class | VARCHAR(24) | não | P3 | Mesma lista de `user_asset_classes` (check) |
 | currency | VARCHAR(3) | não | P3 | `BRL` ou `USD` (check); não muda depois de criado |
@@ -272,7 +304,7 @@ Investimento acompanhado pelo valor (renda fixa, Tesouro, fundos, cripto, saldo 
 | is_emergency_reserve | BOOLEAN | não | P2 | Faz parte da reserva de emergência (fica fora do patrimônio, das classes e do plano) |
 | source_ref | VARCHAR(64) | sim | P3 | SHA-256 do produto da B3 quando criado por importação; nulo = manual |
 
-- **Únicos:** `uq_holdings__user_id_source_ref` e `uq_holdings__user_id_id` (alvo da FK composta dos movimentos) · **Índices:** `ix_holdings__user_id`
+- **Únicos:** `uq_holdings__portfolio_id_source_ref` e `uq_holdings__portfolio_id_id` (alvo da FK composta dos movimentos) · **Índices:** `ix_holdings__user_id`
 - **Derivados:** valor atual, rendimento, encerrado (`domain/holdings.py`)
 
 ## `holding_entries`
@@ -283,6 +315,7 @@ Movimentos de um investimento por valor.
 |---|---|---|---|---|
 | id | UUID | não | P3 | Identificador |
 | user_id | UUID | não | P3 | Dono (FK, cascade) |
+| portfolio_id | UUID | não | P3 | Carteira (FK composta com `user_id`, cascade; desde a 0010) |
 | holding_id | UUID | não | P3 | Investimento: FK composta `(user_id, holding_id)` → `holdings (user_id, id)`, cascade (movimento só aponta para investimento do mesmo usuário) |
 | import_id | UUID | sim | P3 | Importação de origem; nulo = manual (cascade) |
 | entry_date | DATE | não | P2 | Data do movimento |
@@ -290,7 +323,7 @@ Movimentos de um investimento por valor.
 | amount | NUMERIC(20,2) | não | P2 | Valor na moeda do investimento; aporte e resgate > 0, saldo ≥ 0, encerramento = 0 (checks) |
 | dedupe_key | VARCHAR(64) | não | P3 | SHA-256 do investimento, data, tipo, valor e ocorrência |
 
-- **Únicos:** `uq_holding_entries__user_id_dedupe_key` · **Índices:** `ix_holding_entries__holding_id_entry_date`, `ix_holding_entries__user_id`, `ix_holding_entries__import_id`
+- **Únicos:** `uq_holding_entries__portfolio_id_dedupe_key` · **Índices:** `ix_holding_entries__holding_id_entry_date`, `ix_holding_entries__user_id`, `ix_holding_entries__import_id`
 
 ## `reserve_goals`
 
