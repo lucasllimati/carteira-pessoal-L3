@@ -18,7 +18,8 @@ const TABS: { value: Tab; label: string }[] = [
 
 /** Imposto de renda: apuração mensal das vendas e o que vai para a declaração. */
 export function TaxView() {
-  const { hidden } = usePortfolio();
+  const { hidden, portfolios } = usePortfolio();
+  const main = portfolios.find((item) => item.is_main);
   const monthly = useResource(api.getMonthlyTax);
   const [tab, setTab] = useState<Tab>("monthly");
   // A declaração só carrega na primeira visita e continua montada depois (trocar de
@@ -32,6 +33,14 @@ export function TaxView() {
         <p className="text-muted max-w-prose text-sm">
           Calculado a partir dos seus lançamentos: vendas de ações, FIIs, ETFs e BDRs negociados no
           Brasil. Day trade e exterior ficam de fora. Confira com um contador; regras podem mudar.
+          {portfolios.length > 1 && main && (
+            <>
+              {" "}
+              <strong className="text-ink">
+                Sempre da carteira principal ({main.name}), seja qual for a carteira em uso.
+              </strong>
+            </>
+          )}
         </p>
         <div
           role="group"

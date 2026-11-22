@@ -10,6 +10,11 @@ import {
   useState,
 } from "react";
 
+import {
+  getActivePortfolio,
+  PORTFOLIO_RESET_EVENT,
+  setActivePortfolio,
+} from "@/lib/active-portfolio";
 import * as api from "@/lib/api";
 import type { Account, ImportResult, ImportSummary, Portfolio } from "@/lib/api";
 
@@ -34,6 +39,16 @@ type PortfolioContextValue = {
   lastImport: ImportResult | null;
   hidden: boolean;
   quotes: boolean;
+  /** Carteiras da pessoa (a principal primeiro). */
+  portfolios: api.PortfolioInfo[];
+  /** A carteira em uso nas telas (a principal até a pessoa trocar). */
+  activePortfolio: api.PortfolioInfo | null;
+  /** Id escolhido (`null` = a principal); só muda quando a pessoa troca. */
+  activePortfolioId: string | null;
+  /** Troca a carteira em uso e recarrega tudo. */
+  switchPortfolio: (id: string) => Promise<void>;
+  /** Relê a lista de carteiras (depois de criar, renomear, apagar ou trocar a principal). */
+  refreshPortfolios: () => Promise<void>;
   retry: () => Promise<void>;
   /** Relê a carteira (depois de lançar, editar ou classificar algo). */
   refresh: () => Promise<void>;
@@ -87,6 +102,9 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
   const [hidden, setHidden] = useState(false);
   const [quotes, setQuotesState] = useState(false);
   const quotesRef = useRef(false);
+  const [portfolios, setPortfolios] = useState<api.PortfolioInfo[]>([]);
+  // null = a principal (padrão da API sem o header).
+  const [activeId, setActiveId] = useState<string | null>(null);
 
   /** Volta para a tela de login sem deixar nada da conta anterior na memória da página. */
   const signedOut = useCallback(() => {
@@ -95,6 +113,10 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
     quotesRef.current = false;
     setQuotesState(false);
     writeFlag(QUOTES_KEY, false);
+    // A carteira escolhida também é da pessoa: quem entrar depois começa pela principal.
+    setActivePortfolio(null);
+    setActiveId(null);
+    setPortfolios([]);
     setSession({ kind: "anonymous" });
     setData(null);
     setImports([]);
@@ -126,12 +148,16 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
         message: withQuotes ? "Carregando a carteira e as cotações…" : "Carregando a carteira…",
       });
       try {
-        const [portfolio, history] = await Promise.all([
+        const [portfolio, history, owned] = await Promise.all([
           api.getPortfolio(withQuotes),
           api.listImports(),
+          api.listPortfolios(),
         ]);
         setData(portfolio);
         setImports(history);
+        setPortfolios(owned);
+        // A API já cai para a principal se a escolhida sumiu; aqui só acompanha.
+        setActiveId(getActivePortfolio());
         setOffline(false);
         setStatus({ kind: "idle" });
       } catch (error) {
@@ -169,8 +195,47 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- preferências lidas após montar (evita divergência com o HTML do servidor)
     setHidden(readFlag(HIDDEN_KEY));
     setQuotesState(withQuotes);
+    setActiveId(getActivePortfolio());
     void connect();
   }, [connect]);
+
+  // A carteira ativa foi apagada (por exemplo, noutra aba): a API voltou para a principal.
+  useEffect(() => {
+    const onReset = () => {
+      setActiveId(null);
+      void reload(quotesRef.current);
+    };
+    window.addEventListener(PORTFOLIO_RESET_EVENT, onReset);
+    return () => window.removeEventListener(PORTFOLIO_RESET_EVENT, onReset);
+  }, [reload]);
+
+  const refreshPortfolios = useCallback(async () => {
+    try {
+      setPortfolios(await api.listPortfolios());
+      setActiveId(getActivePortfolio());
+    } catch (error) {
+      handleError(error);
+    }
+  }, [handleError]);
+
+  const switchPortfolio = useCallback(
+    async (id: string) => {
+      // Sempre o id explícito: trocar a principal depois não muda a carteira em uso.
+      setActivePortfolio(id);
+      setActiveId(id);
+      setLastImport(null);
+      await reload(quotesRef.current);
+    },
+    [reload],
+  );
+
+  const activePortfolio = useMemo(
+    () =>
+      portfolios.find((item) => item.id === activeId) ??
+      portfolios.find((item) => item.is_main) ??
+      null,
+    [portfolios, activeId],
+  );
 
   const retry = useCallback(async () => {
     if (await api.checkHealth()) await connect();
@@ -202,6 +267,11 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       lastImport,
       hidden,
       quotes,
+      portfolios,
+      activePortfolio,
+      activePortfolioId: activeId,
+      switchPortfolio,
+      refreshPortfolios,
       retry,
       refresh: () => reload(quotesRef.current),
       signIn: async (email, password) => {
@@ -270,6 +340,11 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       lastImport,
       hidden,
       quotes,
+      portfolios,
+      activePortfolio,
+      activeId,
+      switchPortfolio,
+      refreshPortfolios,
       retry,
       signedIn,
       reload,

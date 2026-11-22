@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 
+import { isActive } from "@/lib/navigation";
+
 import { AuthScreen } from "./auth-screen";
 import { BrandMark, Wordmark } from "./brand";
 import {
@@ -23,9 +25,11 @@ import {
   PositionsIcon,
   ReserveIcon,
   TaxIcon,
+  WalletIcon,
 } from "./icons";
 import { Modal } from "./modal";
 import { usePortfolio } from "./portfolio-provider";
+import { PortfolioSwitcher } from "./portfolio-switcher";
 import { OfflineBanner, UnavailableScreen } from "./service-status";
 
 type NavItem = {
@@ -62,6 +66,7 @@ const GROUPS: { label: string | null; items: NavItem[] }[] = [
     items: [
       { href: "/lancamentos", label: "Lançamentos", Icon: EntriesIcon },
       { href: "/importar", label: "Importar", Icon: ImportIcon },
+      { href: "/carteiras", label: "Carteiras", Icon: WalletIcon },
     ],
   },
 ];
@@ -95,10 +100,6 @@ const ADD_ACTIONS = [
   },
   { href: "/importar", label: "Importar arquivo", hint: "Excel da B3 ou modelo CSV" },
 ];
-
-function isActive(pathname: string, href: string): boolean {
-  return href === "/" ? pathname === "/" : pathname.startsWith(href);
-}
 
 function initialOf(email: string): string {
   return email.trim().charAt(0).toUpperCase() || "?";
@@ -135,7 +136,7 @@ function SideLink({
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { hidden, toggleHidden, session, signOut, offline } = usePortfolio();
+  const { hidden, toggleHidden, session, signOut, offline, activePortfolioId } = usePortfolio();
 
   if (session.kind === "checking") {
     return (
@@ -222,6 +223,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {current?.label ?? "Carteira"}
           </p>
           <div className="flex shrink-0 items-center gap-2">
+            <PortfolioSwitcher />
             <button
               type="button"
               onClick={toggleHidden}
@@ -246,6 +248,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {offline && <OfflineBanner />}
 
         <main
+          // Trocar de carteira remonta a página: cada tela recarrega os dados dela. A tela
+          // Carteiras não: ela só mostra o que vem do provider e perderia o aviso do que fez.
+          key={pathname === "/carteiras" ? pathname : (activePortfolioId ?? "principal")}
           id="conteudo"
           className="w-full max-w-[1600px] flex-1 px-4 pt-4 pb-28 sm:px-6 lg:px-8 lg:pt-6 lg:pb-12"
         >

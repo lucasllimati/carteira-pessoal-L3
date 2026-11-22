@@ -3,6 +3,7 @@
  * (`next.config.ts`), então o cookie de sessão é do mesmo site e HttpOnly.
  * Valores monetários chegam como string decimal e só viram número na exibição.
  */
+import { getActivePortfolio, PORTFOLIO_HEADER, resetActivePortfolio } from "./active-portfolio";
 import type { CurrencyCode } from "./format";
 
 export type Position = {
@@ -188,11 +189,23 @@ export class ServiceUnavailableError extends ApiError {
 
 const GATEWAY_STATUSES = new Set([500, 502, 503, 504]);
 
-/** Chama a API e traduz os erros; devolve a resposta bruta (JSON ou arquivo). */
-async function send(path: string, init: RequestInit = {}): Promise<Response> {
+const PORTFOLIO_NOT_FOUND = "Carteira não encontrada.";
+const PORTFOLIO_GONE =
+  "A carteira escolhida não existe mais. Voltamos para a carteira principal: confira e tente de novo.";
+
+/**
+ * Chama a API e traduz os erros; devolve a resposta bruta (JSON ou arquivo).
+ *
+ * Manda a carteira ativa no header (ADR 0009). Se ela sumiu (apagada noutra aba), volta
+ * para a principal e avisa o app; uma leitura é repetida uma vez, uma gravação não (ela
+ * iria para a principal sem a pessoa querer).
+ */
+async function send(path: string, init: RequestInit = {}, retried = false): Promise<Response> {
   const headers = new Headers(init.headers);
   // Header próprio: força preflight em chamadas de outros sites (anti-CSRF).
   headers.set("X-Carteira-Client", "web");
+  const portfolio = getActivePortfolio();
+  if (portfolio !== null) headers.set(PORTFOLIO_HEADER, portfolio);
   let response: Response;
   try {
     response = await fetch(`/api${path}`, { ...init, headers, credentials: "same-origin" });
@@ -201,6 +214,12 @@ async function send(path: string, init: RequestInit = {}): Promise<Response> {
   }
   if (!response.ok) {
     const { detail, code } = await apiDetail(response);
+    if (response.status === 404 && detail === PORTFOLIO_NOT_FOUND && portfolio !== null) {
+      resetActivePortfolio();
+      const reading = (init.method ?? "GET").toUpperCase() === "GET";
+      if (reading && !retried) return send(path, init, true);
+      throw new ApiError(PORTFOLIO_GONE, "portfolio_gone");
+    }
     const message = detail ?? `Não foi possível concluir (erro ${response.status}).`;
     if (response.status === 401) throw new UnauthorizedError(message, code);
     // 5xx sem corpo da API = o proxy não alcançou o servidor (fora do ar).
@@ -919,3 +938,30 @@ export const setEventCost = (id: string, unitCost: string | null) =>
   });
 export const deleteCorporateEvent = (id: string) =>
   request<void>(`/corporate-events/${encodeURIComponent(id)}`, { method: "DELETE" });
+
+// --- Carteiras (ADR 0009) ------------------------------------------------------
+
+/** Uma carteira da pessoa; a principal é a do imposto e da reserva. */
+export type PortfolioInfo = {
+  id: string;
+  name: string;
+  is_main: boolean;
+  /** Ativos distintos com negócio ou evento. */
+  assets: number;
+  created_at: string;
+};
+
+export const listPortfolios = () => request<PortfolioInfo[]>("/portfolios");
+export const createPortfolio = (name: string) => postJson<PortfolioInfo>("/portfolios", { name });
+export const renamePortfolio = (id: string, name: string) =>
+  request<PortfolioInfo>(`/portfolios/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify({ name }),
+    headers: { "Content-Type": "application/json" },
+  });
+/** Torna a principal: o imposto passa a ser calculado nela. */
+export const makeMainPortfolio = (id: string) =>
+  postJson<PortfolioInfo>(`/portfolios/${encodeURIComponent(id)}/main`, {});
+/** Apaga a carteira e tudo dela (a principal não pode). */
+export const deletePortfolio = (id: string) =>
+  request<void>(`/portfolios/${encodeURIComponent(id)}`, { method: "DELETE" });

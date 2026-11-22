@@ -222,9 +222,11 @@ function CeilingText({ position }: { position: Position }) {
 
 /** Troca a classe do ativo na hora (a API confere se combina com a moeda). */
 function ClassSelect({ position, className = "" }: { position: Position; className?: string }) {
-  const { refresh } = usePortfolio();
+  const { refresh, portfolios } = usePortfolio();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A classe é da pessoa, não da carteira: com várias carteiras, a troca vale em todas.
+  const everywhere = portfolios.length > 1 ? " (vale para todas as suas carteiras)" : "";
 
   async function change(value: AssetClass) {
     setBusy(true);
@@ -242,7 +244,8 @@ function ClassSelect({ position, className = "" }: { position: Position; classNa
   return (
     <span className={`flex flex-col gap-1 ${className}`}>
       <select
-        aria-label={`Classe de ${position.ticker}`}
+        aria-label={`Classe de ${position.ticker}${everywhere}`}
+        title={everywhere ? "A classe vale para todas as suas carteiras" : undefined}
         value={position.asset_class}
         disabled={busy}
         onChange={(event) => void change(event.target.value as AssetClass)}

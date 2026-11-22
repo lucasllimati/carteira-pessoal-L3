@@ -127,6 +127,13 @@ flowchart LR
 - Tela `/imposto`: aba **Mensal** (termômetro dos R$ 20 mil, DARF a vencer e vencidos, prejuízo a compensar, meses) e aba **Declaração** (Bens e Direitos pelo custo com descrição para copiar, rendimentos por código, renda variável do ano).
 - Casos documentados em `docs/fiscal/casos/`, cada um com teste `@pytest.mark.fiscal`; o agente `tax-validator` revisa.
 
+### Várias carteiras (ADR 0009)
+
+- Cada pessoa tem até 10 carteiras; a **principal** é a do imposto de renda e da reserva, e as outras servem para acompanhar e simular.
+- O seletor no topo troca a carteira em uso. A escolha fica no navegador e vai em todo pedido no header `X-Carteira-Portfolio`; o servidor só aceita uma carteira da própria pessoa.
+- Lançamentos, importações, proventos, eventos, renda fixa, metas e preço teto são por carteira. Classe do ativo, lista de acompanhamento, meta da reserva e prejuízo inicial do IR são da pessoa.
+- `/imposto` e `/reserva` usam sempre a principal. Tornar outra carteira principal (tela **Carteiras**, com confirmação) move o imposto para ela; nada é apagado.
+
 ## 5. Segurança
 
 ```mermaid
