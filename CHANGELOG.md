@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.10.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.9.0...v1.10.0) (2026-11-22)
+
+
+### Features
+
+* two-factor login, per-person data keys, mutation limits and statement timeout ([cb61173](https://github.com/lucasllimati/carteira-pessoal-L3/commit/cb611733cf8aa2d3fe1199222257660eff0ecc10))
+
 ## [1.9.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.8.0...v1.9.0) (2026-11-21)
 
 
