@@ -33,7 +33,7 @@ Até aqui cada pessoa tinha uma carteira só, implícita: todo dado de investime
   - índice único parcial `uq_portfolios__user_id_main` em `(user_id) WHERE is_main`;
   - a principal nasce com a pessoa;
   - a migração 0010 cria a principal de cada pessoa existente e põe todo o histórico nela;
-  - trocar a principal é um único `UPDATE`.
+  - trocar a principal desliga a atual e só depois liga a nova, na mesma transação e com a pessoa travada (o índice parcial não é adiável, e um `UPDATE` único falharia conforme a ordem das linhas).
 - **Carteira ativa pelo header** `X-Carteira-Portfolio`.
   - A dependência `current_portfolio` só aceita uma carteira da pessoa da sessão.
   - Formato inválido, carteira apagada ou de outra pessoa dão o mesmo 404.

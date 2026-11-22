@@ -138,3 +138,26 @@ def test_asset_counts_per_portfolio(session_factory: sessionmaker[Session]) -> N
         counts = portfolios.asset_counts(user_id)
 
     assert counts == {main: 2, second: 0}
+
+
+def test_make_main_works_whatever_the_order_of_the_rows(
+    session_factory: sessionmaker[Session],
+) -> None:
+    """Índice único parcial não é adiável: o Postgres confere linha a linha no UPDATE.
+
+    Voltar a principal para a carteira original (fisicamente antes da atual) ligaria a
+    nova antes de desligar a antiga num UPDATE único: duas principais por um instante e
+    `duplicate key`. Por isso a troca desliga primeiro e liga depois.
+    """
+    with session_factory.begin() as session:
+        user_id = _user(session, "ordem@exemplo.com")
+        portfolios = PortfolioRepository(session)
+        original = portfolios.main(user_id).id
+        second = portfolios.add(user_id, "Carteira 2").id
+
+        there = portfolios.make_main(user_id, second)
+        back = portfolios.make_main(user_id, original)
+        mains = [row.id for row in portfolios.list_rows(user_id) if row.is_main]
+
+    assert (there, back) == (True, True)
+    assert mains == [original]

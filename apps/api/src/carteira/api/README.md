@@ -34,6 +34,7 @@
 | GET | `/account/export`, `/account/activity` | Sim | todos | Exportação LGPD e atividade recente |
 | POST | `/account/sessions/revoke-others`, `/account/delete` | Sim | todos | Sair dos outros dispositivos e apagar a conta (senha e, com o 2FA ligado, um código) |
 | GET, POST `/setup` `/enable` `/disable` `/recovery-codes` | `/account/2fa` | Sim | todos | Verificação em duas etapas (TOTP) |
+| GET/POST, PATCH/DELETE `/{id}`, POST `/{id}/main` | `/portfolios` | Sim | todos | Carteiras da pessoa; a carteira ativa vai no header `X-Carteira-Portfolio` de todos os outros pedidos (sem ele, a principal) |
 
 ## Como crescer (skill `new-endpoint`)
 

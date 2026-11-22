@@ -22,6 +22,7 @@ from carteira.api.routes import (
     ledger,
     market,
     portfolio,
+    portfolios,
     reserve,
     tax,
     trades,
@@ -125,6 +126,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(market.router)
     app.include_router(tax.router)
     app.include_router(two_factor.router)
+    app.include_router(portfolios.router)
 
     # Prévia de carteira sem login: só em local/test.
     if not settings.is_protected_env:

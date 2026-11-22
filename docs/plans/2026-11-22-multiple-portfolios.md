@@ -149,7 +149,7 @@ Pedido do dono, em 21/11: "quero fazer tipo o que tem na investor10, lá após l
     - `main(user_id) -> PortfolioRow` (sempre existe);
     - `add(user_id, name, *, is_main=False) -> PortfolioRow`;
     - `rename(user_id, portfolio_id, name) -> bool`;
-    - `make_main(user_id, portfolio_id) -> bool` (dois `UPDATE` na mesma transação: tira a marca da atual e põe na nova);
+    - `make_main(user_id, portfolio_id) -> bool` (dois `UPDATE` na mesma transação: tira a marca da atual e põe na nova; um `UPDATE` único falha conforme a ordem das linhas, provado no teste `test_make_main_works_whatever_the_order_of_the_rows`);
     - `delete(user_id, portfolio_id) -> bool` (nunca a principal: `WHERE NOT is_main`);
     - `count(user_id) -> int`.
 

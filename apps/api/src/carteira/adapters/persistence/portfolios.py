@@ -3,15 +3,21 @@
 import uuid
 from collections.abc import Sequence
 
-from sqlalchemy import case, delete, func, select, union, update
+from sqlalchemy import delete, func, select, union, update
 from sqlalchemy.orm import Session
 
 from carteira.adapters.persistence.models import CorporateEventRow, PortfolioRow, TradeRow
+from carteira.adapters.persistence.repositories import LedgerRepository
 
 
 class PortfolioRepository:
     def __init__(self, session: Session) -> None:
         self._session = session
+
+    def lock_user(self, user_id: uuid.UUID) -> None:
+        """O mesmo advisory lock das importações e exclusões do ledger: criar, apagar ou
+        trocar a principal espera a importação em andamento da pessoa (e vice-versa)."""
+        LedgerRepository(self._session, None).lock_user(user_id)
 
     def list_rows(self, user_id: uuid.UUID) -> Sequence[PortfolioRow]:
         """A principal primeiro; as outras na ordem em que foram criadas."""
@@ -76,16 +82,27 @@ class PortfolioRepository:
         return bool(result.rowcount)  # type: ignore[attr-defined]  # CursorResult
 
     def make_main(self, user_id: uuid.UUID, portfolio_id: uuid.UUID) -> bool:
-        """Troca a principal num só UPDATE (o índice parcial nunca vê duas ao mesmo tempo)."""
+        """Troca a principal: desliga a atual e só depois liga a nova (mesma transação).
+
+        Um UPDATE único não serve: índice único parcial não é adiável e o Postgres confere
+        linha a linha; se a nova vier antes da antiga na varredura, veria duas principais
+        e recusaria. Quem chama trava a pessoa antes (`lock_user`).
+        """
         if self.get(user_id, portfolio_id) is None:
             return False
         self._session.execute(
             update(PortfolioRow)
-            .where(PortfolioRow.user_id == user_id)
-            .values(
-                is_main=case((PortfolioRow.id == portfolio_id, True), else_=False),
-                updated_at=func.now(),
+            .where(
+                PortfolioRow.user_id == user_id,
+                PortfolioRow.is_main,
+                PortfolioRow.id != portfolio_id,
             )
+            .values(is_main=False, updated_at=func.now())
+        )
+        self._session.execute(
+            update(PortfolioRow)
+            .where(PortfolioRow.user_id == user_id, PortfolioRow.id == portfolio_id)
+            .values(is_main=True, updated_at=func.now())
         )
         return True
 
