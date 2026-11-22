@@ -37,11 +37,13 @@ type PortfolioContextValue = {
   retry: () => Promise<void>;
   /** Relê a carteira (depois de lançar, editar ou classificar algo). */
   refresh: () => Promise<void>;
-  signIn: (email: string, password: string) => Promise<void>;
+  /** "two_factor": a senha está certa e falta o código (`confirmTwoFactor`). */
+  signIn: (email: string, password: string) => Promise<"signed-in" | "two_factor">;
+  confirmTwoFactor: (code: string) => Promise<void>;
   signUp: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
   /** Apaga a conta na API e volta ao login sem nada dela na memória. Erros sobem para a tela. */
-  deleteAccount: (password: string, confirmation: string) => Promise<void>;
+  deleteAccount: (password: string, confirmation: string, code?: string) => Promise<void>;
   importFile: (file: File) => Promise<void>;
   undoImport: (id: string) => Promise<void>;
   setQuotes: (enabled: boolean) => void;
@@ -181,9 +183,8 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
     return () => window.clearInterval(timer);
   }, [offline, session.kind, retry]);
 
-  const enter = useCallback(
-    async (action: typeof api.login, email: string, password: string) => {
-      const account = await action(email, password);
+  const signedIn = useCallback(
+    async (account: api.Account) => {
       setSession({ kind: "signed-in", account });
       setStatus({ kind: "idle" });
       await reload(quotesRef.current);
@@ -203,8 +204,14 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       quotes,
       retry,
       refresh: () => reload(quotesRef.current),
-      signIn: (email, password) => enter(api.login, email, password),
-      signUp: (email, password) => enter(api.register, email, password),
+      signIn: async (email, password) => {
+        const result = await api.login(email, password);
+        if (result.two_factor_required || result.email === null) return "two_factor";
+        await signedIn({ email: result.email });
+        return "signed-in";
+      },
+      confirmTwoFactor: async (code) => signedIn(await api.loginSecondStep(code)),
+      signUp: async (email, password) => signedIn(await api.register(email, password)),
       signOut: async () => {
         try {
           await api.logout();
@@ -219,8 +226,8 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
         }
         signedOut();
       },
-      deleteAccount: async (password, confirmation) => {
-        await api.deleteAccount(password, confirmation);
+      deleteAccount: async (password, confirmation, code) => {
+        await api.deleteAccount(password, confirmation, code);
         signedOut();
       },
       importFile: async (file) => {
@@ -264,7 +271,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       hidden,
       quotes,
       retry,
-      enter,
+      signedIn,
       reload,
       handleError,
       signedOut,

@@ -14,4 +14,12 @@ describe("deleteConfirmationReady", () => {
   it("recusa sem senha", () => {
     expect(deleteConfirmationReady("", DELETE_CONFIRMATION)).toBe(false);
   });
+
+  it("com a verificação em duas etapas ligada, pede também o código", () => {
+    expect(deleteConfirmationReady("minha senha", DELETE_CONFIRMATION, { code: "" })).toBe(false);
+    expect(deleteConfirmationReady("minha senha", DELETE_CONFIRMATION, { code: " " })).toBe(false);
+    expect(deleteConfirmationReady("minha senha", DELETE_CONFIRMATION, { code: "123456" })).toBe(
+      true,
+    );
+  });
 });

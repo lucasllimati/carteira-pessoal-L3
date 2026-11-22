@@ -166,7 +166,15 @@ export type ImportSummary = {
 
 export const TEMPLATE_URL = "/api/portfolio/template.csv";
 
-export class ApiError extends Error {}
+/** Erro da API; `code` é um identificador estável quando a tela precisa reagir (ex.: `challenge_expired`). */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly code: string | null = null,
+  ) {
+    super(message);
+  }
+}
 
 /** Sessão ausente ou expirada: a interface mostra a tela de login. */
 export class UnauthorizedError extends ApiError {}
@@ -191,14 +199,15 @@ async function send(path: string, init: RequestInit = {}): Promise<Response> {
   } catch {
     throw new ServiceUnavailableError();
   }
-  if (response.status === 401) throw new UnauthorizedError(await errorMessage(response));
   if (!response.ok) {
-    const detail = await apiDetail(response);
+    const { detail, code } = await apiDetail(response);
+    const message = detail ?? `Não foi possível concluir (erro ${response.status}).`;
+    if (response.status === 401) throw new UnauthorizedError(message, code);
     // 5xx sem corpo da API = o proxy não alcançou o servidor (fora do ar).
     if (detail === null && GATEWAY_STATUSES.has(response.status)) {
       throw new ServiceUnavailableError();
     }
-    throw new ApiError(detail ?? `Não foi possível concluir (erro ${response.status}).`);
+    throw new ApiError(message, code);
   }
   return response;
 }
@@ -217,21 +226,23 @@ function postJson<T>(path: string, body: unknown): Promise<T> {
   });
 }
 
-async function apiDetail(response: Response): Promise<string | null> {
+type ApiDetail = { detail: string | null; code: string | null };
+
+async function apiDetail(response: Response): Promise<ApiDetail> {
   try {
-    const data = (await response.json()) as { detail?: unknown };
-    if (typeof data.detail === "string") return data.detail;
+    const data = (await response.json()) as { detail?: unknown; code?: unknown };
+    const code = typeof data.code === "string" ? data.code : null;
+    if (typeof data.detail === "string") return { detail: data.detail, code };
     // Validação do formato (lista do FastAPI, em inglês): mensagem única em português.
     if (Array.isArray(data.detail))
-      return "Algum campo veio fora do formato aceito. Confira e tente de novo.";
-    return null;
+      return {
+        detail: "Algum campo veio fora do formato aceito. Confira e tente de novo.",
+        code,
+      };
+    return { detail: null, code };
   } catch {
-    return null; // resposta sem JSON (ex.: proxy sem a API no ar)
+    return { detail: null, code: null }; // resposta sem JSON (ex.: proxy sem a API no ar)
   }
-}
-
-async function errorMessage(response: Response): Promise<string> {
-  return (await apiDetail(response)) ?? `Não foi possível concluir (erro ${response.status}).`;
 }
 
 /** true se a API respondeu ao /health (usado para reconectar sozinho). */
@@ -245,8 +256,13 @@ export async function checkHealth(): Promise<boolean> {
 }
 
 export const me = () => request<Account>("/auth/me");
+/** Com a verificação em duas etapas ligada, a senha certa pede o código (`two_factor_required`). */
+export type LoginResult = { email: string | null; two_factor_required: boolean };
+
 export const login = (email: string, password: string) =>
-  postJson<Account>("/auth/login", { email, password });
+  postJson<LoginResult>("/auth/login", { email, password });
+/** Segunda etapa: código do aplicativo autenticador ou um código de recuperação. */
+export const loginSecondStep = (code: string) => postJson<Account>("/auth/login/2fa", { code });
 export const register = (email: string, password: string) =>
   postJson<Account>("/auth/register", { email, password });
 export const logout = () => request<void>("/auth/logout", { method: "POST" });
@@ -281,16 +297,21 @@ export async function exportData(): Promise<ExportedFile> {
   return { blob: await response.blob(), fileName: attachmentName(response) };
 }
 
-/** Encerra as sessões dos outros aparelhos (pede a senha); devolve quantas caíram. */
-export async function revokeOtherSessions(password: string): Promise<number> {
+/**
+ * Encerra as sessões dos outros aparelhos (pede a senha e, com o 2FA ligado, um código);
+ * devolve quantas caíram.
+ */
+export async function revokeOtherSessions(password: string, code?: string): Promise<number> {
   const result = await postJson<{ revoked: number }>("/account/sessions/revoke-others", {
     password,
+    code: code || undefined,
   });
   return result.revoked;
 }
 
-export const deleteAccount = (password: string, confirmation: string) =>
-  postJson<void>("/account/delete", { password, confirmation });
+/** Apaga a conta: senha, a palavra de confirmação e, com o 2FA ligado, um código. */
+export const deleteAccount = (password: string, confirmation: string, code?: string) =>
+  postJson<void>("/account/delete", { password, confirmation, code: code || undefined });
 
 // --- Lançamentos -----------------------------------------------------------------
 
@@ -709,6 +730,21 @@ export type Irpf = {
 /** O que vai para a declaração do ano (sem `year`, o ano anterior). */
 export const getIrpf = (year: number | null) =>
   request<Irpf>(year === null ? "/tax/irpf" : `/tax/irpf?year=${year}`);
+
+// --- Verificação em duas etapas -------------------------------------------------
+
+export type TwoFactorStatus = { enabled: boolean; recovery_codes_left: number };
+export type TwoFactorSetup = { secret: string; qr_data_uri: string };
+
+export const getTwoFactor = () => request<TwoFactorStatus>("/account/2fa");
+export const setupTwoFactor = (password: string) =>
+  postJson<TwoFactorSetup>("/account/2fa/setup", { password });
+export const enableTwoFactor = (code: string) =>
+  postJson<{ recovery_codes: string[] }>("/account/2fa/enable", { code });
+export const disableTwoFactor = (password: string, code: string) =>
+  postJson<void>("/account/2fa/disable", { password, code });
+export const newRecoveryCodes = (password: string, code: string) =>
+  postJson<{ recovery_codes: string[] }>("/account/2fa/recovery-codes", { password, code });
 
 // --- Atividade da conta ----------------------------------------------------------
 

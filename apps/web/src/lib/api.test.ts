@@ -152,6 +152,33 @@ describe("cliente da API", () => {
     expect(JSON.parse(init.body as string)).toEqual({ password: "minha senha" });
   });
 
+  it("com a verificação em duas etapas, envia também o código", async () => {
+    const fetchMock = mockFetch(200, { revoked: 1 });
+
+    await revokeOtherSessions("minha senha", "123456");
+    await deleteAccount("minha senha", "APAGAR", "ABCDE-12345");
+
+    const bodies = fetchMock.mock.calls.map(([, init]) =>
+      JSON.parse((init as RequestInit).body as string),
+    );
+    expect(bodies[0]).toEqual({ password: "minha senha", code: "123456" });
+    expect(bodies[1]).toEqual({
+      password: "minha senha",
+      confirmation: "APAGAR",
+      code: "ABCDE-12345",
+    });
+  });
+
+  it("guarda o identificador estável do erro (ex.: desafio vencido)", async () => {
+    mockFetch(401, { detail: "Entre com a senha de novo.", code: "challenge_expired" });
+
+    const error = await me().catch((err: unknown) => err);
+
+    expect(error).toBeInstanceOf(UnauthorizedError);
+    expect((error as UnauthorizedError).code).toBe("challenge_expired");
+    expect((error as UnauthorizedError).message).toBe("Entre com a senha de novo.");
+  });
+
   it("apaga a conta enviando senha e confirmação", async () => {
     const fetchMock = mockFetch(204, undefined);
 

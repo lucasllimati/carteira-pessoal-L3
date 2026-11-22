@@ -9,6 +9,8 @@ import { useResource } from "@/components/use-resource";
 import { DELETE_CONFIRMATION, deleteConfirmationReady } from "@/lib/account";
 import * as api from "@/lib/api";
 
+import { TwoFactorCard } from "./two-factor-card";
+
 type Outcome = { kind: "idle" } | { kind: "busy" } | { kind: "done" | "error"; message: string };
 
 const BUTTON =
@@ -50,6 +52,34 @@ function Feedback({ outcome }: { outcome: Outcome }) {
     >
       {message}
     </p>
+  );
+}
+
+/** Campo do código do 2FA, mostrado só quando a verificação em duas etapas está ligada. */
+function CodeField({
+  id,
+  value,
+  onChange,
+}: {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <>
+      <label htmlFor={id} className="text-sm font-medium">
+        Código do aplicativo (ou de recuperação)
+      </label>
+      <input
+        id={id}
+        autoComplete="one-time-code"
+        spellCheck={false}
+        maxLength={11}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className={`${INPUT} sm:max-w-48`}
+      />
+    </>
   );
 }
 
@@ -111,18 +141,23 @@ function ExportCard() {
   );
 }
 
-function SessionsCard() {
+function SessionsCard({ askCode }: { askCode: boolean }) {
   const { outcome, run } = useAction();
   const id = useId();
   const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
   const busy = outcome.kind === "busy";
+  const ready = password.length > 0 && (!askCode || code.trim().length > 0);
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
-    if (!password || busy) return;
+    if (!ready || busy) return;
     void run(async () => {
-      const message = revokedMessage(await api.revokeOtherSessions(password));
+      const message = revokedMessage(
+        await api.revokeOtherSessions(password, askCode ? code : undefined),
+      );
       setPassword("");
+      setCode("");
       return message;
     });
   };
@@ -132,7 +167,8 @@ function SessionsCard() {
       <h2 className="text-lg font-semibold">Sair dos outros dispositivos</h2>
       <p className="text-muted text-sm">
         Encerra o acesso em todos os outros navegadores e celulares, como um aparelho perdido ou
-        emprestado. Este aqui continua conectado. Pedimos a senha para que só você possa fazer isso.
+        emprestado. Este aqui continua conectado. Pedimos a senha
+        {askCode ? " e um código" : ""} para que só você possa fazer isso.
       </p>
       <form onSubmit={submit} className="flex flex-col gap-3 sm:max-w-sm">
         <label htmlFor={`${id}-password`} className="text-sm font-medium">
@@ -145,7 +181,8 @@ function SessionsCard() {
           onChange={(event) => setPassword(event.target.value)}
           className={INPUT}
         />
-        <button type="submit" className={`${BUTTON} self-start`} disabled={!password || busy}>
+        {askCode && <CodeField id={`${id}-code`} value={code} onChange={setCode} />}
+        <button type="submit" className={`${BUTTON} self-start`} disabled={!ready || busy}>
           {busy ? "Desconectando…" : "Sair dos outros dispositivos"}
         </button>
         <Feedback outcome={outcome} />
@@ -154,13 +191,16 @@ function SessionsCard() {
   );
 }
 
-function DeleteCard() {
+function DeleteCard({ askCode }: { askCode: boolean }) {
   const { deleteAccount, retry } = usePortfolio();
   const id = useId();
   const [password, setPassword] = useState("");
   const [typed, setTyped] = useState("");
+  const [code, setCode] = useState("");
   const [outcome, setOutcome] = useState<Outcome>({ kind: "idle" });
-  const ready = deleteConfirmationReady(password, typed) && outcome.kind !== "busy";
+  const ready =
+    deleteConfirmationReady(password, typed, askCode ? { code } : undefined) &&
+    outcome.kind !== "busy";
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -168,7 +208,7 @@ function DeleteCard() {
     setOutcome({ kind: "busy" });
     try {
       // Sucesso: a moldura troca para a tela de login; este componente desmonta.
-      await deleteAccount(password, typed);
+      await deleteAccount(password, typed, askCode ? code : undefined);
     } catch (error) {
       setOutcome({ kind: "error", message: messageOf(error) });
       if (error instanceof api.UnauthorizedError) await retry();
@@ -208,8 +248,10 @@ function DeleteCard() {
           onChange={(event) => setTyped(event.target.value)}
           className={INPUT}
         />
+        {askCode && <CodeField id={`${id}-code`} value={code} onChange={setCode} />}
         <p id={`${id}-hint`} className="text-muted text-xs">
-          O botão libera quando a senha e a palavra {DELETE_CONFIRMATION} estão preenchidas.
+          O botão libera quando a senha{askCode ? ", o código" : ""} e a palavra{" "}
+          {DELETE_CONFIRMATION} estão preenchidos.
         </p>
         <button
           type="submit"
@@ -228,6 +270,9 @@ function DeleteCard() {
 /** Conta e privacidade (LGPD): exportar, sair dos outros dispositivos e apagar a conta. */
 export function AccountView() {
   const { session } = usePortfolio();
+  const twoFactor = useResource(api.getTwoFactor);
+  // Com o 2FA ligado, sair dos outros dispositivos e apagar a conta pedem também o código.
+  const askCode = twoFactor.state.kind === "ready" && twoFactor.state.data.enabled;
   return (
     <div className="flex max-w-2xl flex-col gap-5">
       <div>
@@ -237,9 +282,10 @@ export function AccountView() {
         )}
       </div>
       <ActivityCard />
+      <TwoFactorCard state={twoFactor.state} reload={twoFactor.reload} />
       <ExportCard />
-      <SessionsCard />
-      <DeleteCard />
+      <SessionsCard askCode={askCode} />
+      <DeleteCard askCode={askCode} />
     </div>
   );
 }
@@ -272,6 +318,12 @@ const ACTION_LABEL: Record<string, string> = {
   "event.created": "Evento lançado",
   "event.cost_set": "Custo do evento informado",
   "event.deleted": "Evento excluído",
+  "2fa.enabled": "Verificação em duas etapas ligada",
+  "2fa.disabled": "Verificação em duas etapas desligada",
+  "2fa.recovery_codes": "Novos códigos de recuperação",
+  "2fa.recovery_used": "Entrada com código de recuperação",
+  "2fa.code_failed": "Senha certa, mas código errado no login",
+  "tax.opening_losses": "Prejuízo inicial do IR atualizado",
 };
 
 const activityTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
