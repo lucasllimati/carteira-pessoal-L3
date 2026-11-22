@@ -36,7 +36,7 @@ from carteira.api.deps import (
     DbSession,
     app_settings,
     audit,
-    ledger,
+    person_ledger,
     require_web_client,
     sessions,
     two_factor,
@@ -50,7 +50,7 @@ router = APIRouter(prefix="/account", tags=["account"], dependencies=[Depends(re
 
 Users = Annotated[UserRepository, Depends(users)]
 Sessions = Annotated[SessionRepository, Depends(sessions)]
-Ledger = Annotated[LedgerRepository, Depends(ledger)]
+Ledger = Annotated[LedgerRepository, Depends(person_ledger)]
 Audit = Annotated[AuditRepository, Depends(audit)]
 TwoFactor = Annotated[TwoFactorRepository, Depends(two_factor)]
 AppSettings = Annotated[Settings, Depends(app_settings)]

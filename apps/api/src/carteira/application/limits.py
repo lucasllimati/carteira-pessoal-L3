@@ -1,6 +1,8 @@
-"""Tetos por conta e faixas de valores que cabem nas colunas do banco.
+"""Tetos por pessoa e faixas de valores que cabem nas colunas do banco.
 
-Uso pessoal/familiar: os tetos protegem a API de listas e cálculos gigantes. As faixas
+Uso pessoal/familiar: os tetos protegem a API de listas e cálculos gigantes. Valem
+para a pessoa inteira, somando todas as carteiras (ADR 0009): mais carteiras não
+multiplicam o espaço nem o tamanho da exportação. As faixas
 espelham as colunas NUMERIC (ver `models.py`): mais casas decimais seriam arredondadas
 em silêncio pelo banco (ou virariam 0 e quebrariam o CHECK > 0).
 """
@@ -34,13 +36,17 @@ class ValueOutOfRangeError(DomainError):
 
 
 class AccountLimitError(DomainError):
-    """A conta passaria do limite de itens."""
+    """A pessoa passaria do limite de itens (somando todas as carteiras)."""
 
 
 def require_room(current: int, adding: int, limit: int) -> None:
-    """Recusa a mudança se a conta passaria do limite (conta pelo pior caso)."""
+    """Recusa a mudança se a pessoa passaria do limite (conta pelo pior caso)."""
     if current + adding > limit:
-        raise AccountLimitError(f"Limite de {limit:,} itens por conta atingido.".replace(",", "."))
+        raise AccountLimitError(
+            f"Limite de {limit:,} itens por conta (somando as carteiras) atingido.".replace(
+                ",", "."
+            )
+        )
 
 
 def _fits(value: Decimal, places: Decimal) -> bool:

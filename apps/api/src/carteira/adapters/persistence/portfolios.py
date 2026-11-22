@@ -3,10 +3,15 @@
 import uuid
 from collections.abc import Sequence
 
-from sqlalchemy import delete, func, select, union, update
+from sqlalchemy import String, cast, delete, func, select, union, update
 from sqlalchemy.orm import Session
 
-from carteira.adapters.persistence.models import CorporateEventRow, PortfolioRow, TradeRow
+from carteira.adapters.persistence.models import (
+    CorporateEventRow,
+    HoldingRow,
+    PortfolioRow,
+    TradeRow,
+)
 from carteira.adapters.persistence.repositories import LedgerRepository
 
 
@@ -54,12 +59,17 @@ class PortfolioRepository:
         )
 
     def asset_counts(self, user_id: uuid.UUID) -> dict[uuid.UUID, int]:
-        """Ativos distintos (com negócio ou evento) de cada carteira, zero inclusive."""
+        """Ativos de cada carteira, zero inclusive: tickers distintos (negócio ou evento) e
+        investimentos por valor (renda fixa e outros)."""
         tickers = union(
             select(TradeRow.portfolio_id, TradeRow.ticker).where(TradeRow.user_id == user_id),
             select(CorporateEventRow.portfolio_id, CorporateEventRow.ticker).where(
                 CorporateEventRow.user_id == user_id
             ),
+            # Prefixo que nenhum ticker tem: um investimento nunca colide com um ticker.
+            select(
+                HoldingRow.portfolio_id, func.concat("holding:", cast(HoldingRow.id, String))
+            ).where(HoldingRow.user_id == user_id),
         ).subquery()
         rows = self._session.execute(
             select(tickers.c.portfolio_id, func.count()).group_by(tickers.c.portfolio_id)

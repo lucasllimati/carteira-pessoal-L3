@@ -4,7 +4,11 @@
   carteira, então o número de carteiras também tem teto.
 - Nome de 1 a `MAX_NAME` caracteres, normalizado (NFKC, espaços), sem caracteres de
   controle e sem formato de agência, conta, cartão ou CPF (`looks_like_account`).
+- Nome único por pessoa (sem diferenciar maiúsculas): o seletor nunca mostra duas
+  carteiras com o mesmo nome (uma importação real não cai na carteira errada).
 - A principal é a do imposto e da reserva: nunca é apagada; trocar a principal muda o IR.
+- Apagar pede a senha (e o código do 2FA, se ligado, na rota): leva tudo da carteira e
+  não dá para desfazer; uma sessão roubada sozinha não basta.
 - Criar, apagar e trocar a principal travam a pessoa (o mesmo lock das importações):
   uma importação em andamento nunca perde a carteira no meio.
 - Cada mudança vai para a auditoria, com o nome e sem valores.
@@ -17,7 +21,8 @@ from datetime import datetime
 
 from carteira.adapters.persistence.models import PortfolioRow
 from carteira.adapters.persistence.portfolios import PortfolioRepository
-from carteira.adapters.persistence.repositories import AuditRepository
+from carteira.adapters.persistence.repositories import AuditRepository, UserRepository
+from carteira.application.account import verify_current_password
 from carteira.application.holdings import looks_like_account
 from carteira.domain.errors import DomainError
 
@@ -64,6 +69,14 @@ def clean_name(raw: str) -> str:
     return text
 
 
+def _require_unique(
+    repo: PortfolioRepository, user_id: uuid.UUID, name: str, keep: uuid.UUID | None = None
+) -> None:
+    wanted = name.casefold()
+    if any(row.name.casefold() == wanted and row.id != keep for row in repo.list_rows(user_id)):
+        raise InvalidPortfolioError("Já existe uma carteira com esse nome. Escolha outro.")
+
+
 def _view(row: PortfolioRow, assets: int) -> PortfolioView:
     return PortfolioView(row.id, row.name, row.is_main, assets, row.created_at)
 
@@ -89,6 +102,7 @@ def create(
 ) -> PortfolioView:
     name = clean_name(raw_name)
     repo.lock_user(user_id)
+    _require_unique(repo, user_id, name)
     if repo.count(user_id) >= MAX_PORTFOLIOS:
         raise InvalidPortfolioError(f"Cada pessoa pode ter até {MAX_PORTFOLIOS} carteiras.")
     row = repo.add(user_id, name)
@@ -105,6 +119,7 @@ def rename(
 ) -> PortfolioView:
     name = clean_name(raw_name)
     old = _owned(repo, user_id, portfolio_id).name
+    _require_unique(repo, user_id, name, keep=portfolio_id)
     repo.rename(user_id, portfolio_id, name)
     audit.record(user_id, "portfolio.renamed", f"Carteira renomeada: {old} → {name}")
     row = _owned(repo, user_id, portfolio_id)
@@ -125,10 +140,17 @@ def make_main(
 
 
 def remove(
-    repo: PortfolioRepository, audit: AuditRepository, user_id: uuid.UUID, portfolio_id: uuid.UUID
+    repo: PortfolioRepository,
+    audit: AuditRepository,
+    user_id: uuid.UUID,
+    portfolio_id: uuid.UUID,
+    *,
+    users: UserRepository,
+    password: str,
 ) -> None:
     repo.lock_user(user_id)
     row = _owned(repo, user_id, portfolio_id)
+    verify_current_password(users, user_id, password)
     if row.is_main:
         raise MainPortfolioError(
             "A carteira principal não pode ser apagada. Torne outra carteira a principal antes."

@@ -270,3 +270,96 @@ def test_downgrade_refuses_to_merge_portfolios(migrations: Config, engine: Engin
     with engine.begin() as connection:
         connection.execute(text("DELETE FROM users WHERE id = :u"), {"u": user_id})
     command.upgrade(migrations, "head")
+
+
+def _two_portfolios(connection: Connection, email: str) -> tuple[object, object, object]:
+    user_id = _user(connection, email)
+    first, second = (
+        connection.scalar(
+            text(
+                "INSERT INTO portfolios (id, user_id, name, is_main) "
+                "VALUES (gen_random_uuid(), :u, :n, :m) RETURNING id"
+            ),
+            {"u": user_id, "n": name, "m": is_main},
+        )
+        for name, is_main in (("Principal", True), ("Carteira 2", False))
+    )
+    return user_id, first, second
+
+
+def test_an_entry_never_points_to_a_holding_of_another_portfolio(engine: Engine) -> None:
+    """0012: movimento e investimento são da mesma carteira (FK composta)."""
+    with engine.begin() as connection:
+        user_id, first, second = _two_portfolios(connection, "movimento@exemplo.com")
+        holding = connection.scalar(
+            text(
+                "INSERT INTO holdings (id, user_id, portfolio_id, name, asset_class, currency) "
+                "VALUES (gen_random_uuid(), :u, :p, 'CDB', 'renda_fixa', 'BRL') RETURNING id"
+            ),
+            {"u": user_id, "p": first},
+        )
+
+    with pytest.raises(IntegrityError), engine.begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO holding_entries (id, user_id, portfolio_id, holding_id, entry_date, "
+                "kind, amount, dedupe_key) VALUES (gen_random_uuid(), :u, :p, :h, '2026-01-05', "
+                "'deposit', 100, 'k')"
+            ),
+            {"u": user_id, "p": second, "h": holding},
+        )
+
+
+def test_a_row_never_points_to_an_import_of_another_portfolio(engine: Engine) -> None:
+    """0012: desfazer uma importação nunca apaga linha de outra carteira."""
+    with engine.begin() as connection:
+        user_id, first, second = _two_portfolios(connection, "importacao@exemplo.com")
+        import_id = connection.scalar(
+            text(
+                "INSERT INTO imports (id, user_id, portfolio_id, source, file_name, file_sha256, "
+                "trades_read, trades_inserted) VALUES (gen_random_uuid(), :u, :p, "
+                "'template_csv', 'c.csv', :sha, 1, 1) RETURNING id"
+            ),
+            {"u": user_id, "p": first, "sha": "a" * 64},
+        )
+
+    with pytest.raises(IntegrityError), engine.begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO trades (id, user_id, portfolio_id, import_id, trade_date, ticker, "
+                "side, quantity, unit_price, fees, currency, dedupe_key) VALUES "
+                "(gen_random_uuid(), :u, :p, :i, '2026-03-03', 'ITSA4', 'buy', 1, 10, 0, "
+                "'BRL', 'k')"
+            ),
+            {"u": user_id, "p": second, "i": import_id},
+        )
+
+
+def test_deleting_an_import_keeps_the_portfolio_of_its_trades(engine: Engine) -> None:
+    """`SET NULL (import_id)`: a importação some, a carteira do negócio fica."""
+    with engine.begin() as connection:
+        user_id, first, _ = _two_portfolios(connection, "set-null@exemplo.com")
+        import_id = connection.scalar(
+            text(
+                "INSERT INTO imports (id, user_id, portfolio_id, source, file_name, file_sha256, "
+                "trades_read, trades_inserted) VALUES (gen_random_uuid(), :u, :p, "
+                "'template_csv', 'c.csv', :sha, 1, 1) RETURNING id"
+            ),
+            {"u": user_id, "p": first, "sha": "b" * 64},
+        )
+        connection.execute(
+            text(
+                "INSERT INTO trades (id, user_id, portfolio_id, import_id, trade_date, ticker, "
+                "side, quantity, unit_price, fees, currency, dedupe_key) VALUES "
+                "(gen_random_uuid(), :u, :p, :i, '2026-03-03', 'ITSA4', 'buy', 1, 10, 0, "
+                "'BRL', 'k')"
+            ),
+            {"u": user_id, "p": first, "i": import_id},
+        )
+        connection.execute(text("DELETE FROM imports WHERE id = :i"), {"i": import_id})
+
+        row = connection.execute(
+            text("SELECT portfolio_id, import_id FROM trades WHERE user_id = :u"), {"u": user_id}
+        ).one()
+
+    assert (row.portfolio_id, row.import_id) == (first, None)

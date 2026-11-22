@@ -58,7 +58,7 @@ Pedido do dono, em 21/11: "quero fazer tipo o que tem na investor10, lá após l
 **Limites:**
 - Até 10 carteiras por pessoa.
 - Nome com 1 a 60 caracteres, sem caracteres de controle e com a mesma recusa de número de conta (`looks_like_account`).
-- Os tetos atuais (50 mil lançamentos etc.) passam a valer por carteira.
+- Os tetos atuais (50 mil lançamentos etc.) continuam valendo **por pessoa**, somando as carteiras (decidido na revisão de segurança: por carteira, a exportação ficaria até 10 vezes maior).
 
 **Exportação v8:** `portfolios` (lista) e `portfolio_id` em cada linha de dado por carteira.
 

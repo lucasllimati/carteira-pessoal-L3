@@ -439,9 +439,10 @@ class LedgerRepository(_PortfolioScoped):
         return sorted(dropped)
 
     def count_trades(self, user_id: uuid.UUID) -> int:
+        """Para o teto (`application/limits.py`): conta a pessoa inteira, todas as carteiras."""
         return (
             self._session.scalar(
-                select(func.count()).select_from(TradeRow).where(self._owned(TradeRow, user_id))
+                select(func.count()).select_from(TradeRow).where(TradeRow.user_id == user_id)
             )
             or 0
         )
@@ -734,11 +735,12 @@ class IncomeRepository(_PortfolioScoped):
         return [to_income_event(row) for row in self.list_rows(user_id)]
 
     def count(self, user_id: uuid.UUID) -> int:
+        """Para o teto (`application/limits.py`): conta a pessoa inteira, todas as carteiras."""
         return (
             self._session.scalar(
                 select(func.count())
                 .select_from(IncomeEventRow)
-                .where(self._owned(IncomeEventRow, user_id))
+                .where(IncomeEventRow.user_id == user_id)
             )
             or 0
         )
@@ -853,11 +855,12 @@ class CorporateEventRepository(_PortfolioScoped):
         ).all()
 
     def count(self, user_id: uuid.UUID) -> int:
+        """Para o teto (`application/limits.py`): conta a pessoa inteira, todas as carteiras."""
         return (
             self._session.scalar(
                 select(func.count())
                 .select_from(CorporateEventRow)
-                .where(self._owned(CorporateEventRow, user_id))
+                .where(CorporateEventRow.user_id == user_id)
             )
             or 0
         )
@@ -940,9 +943,10 @@ class HoldingRepository(_PortfolioScoped):
         )
 
     def count(self, user_id: uuid.UUID) -> int:
+        """Para o teto (`application/limits.py`): conta a pessoa inteira, todas as carteiras."""
         return (
             self._session.scalar(
-                select(func.count()).select_from(HoldingRow).where(self._owned(HoldingRow, user_id))
+                select(func.count()).select_from(HoldingRow).where(HoldingRow.user_id == user_id)
             )
             or 0
         )
@@ -1027,11 +1031,12 @@ class HoldingRepository(_PortfolioScoped):
         ).all()
 
     def count_entries(self, user_id: uuid.UUID) -> int:
+        """Para o teto (`application/limits.py`): conta a pessoa inteira, todas as carteiras."""
         return (
             self._session.scalar(
                 select(func.count())
                 .select_from(HoldingEntryRow)
-                .where(self._owned(HoldingEntryRow, user_id))
+                .where(HoldingEntryRow.user_id == user_id)
             )
             or 0
         )

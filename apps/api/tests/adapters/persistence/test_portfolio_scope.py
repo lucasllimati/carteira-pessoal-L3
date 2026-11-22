@@ -8,7 +8,11 @@ import pytest
 from sqlalchemy.orm import Session, sessionmaker
 
 from carteira.adapters.persistence.portfolios import PortfolioRepository
-from carteira.adapters.persistence.repositories import LedgerRepository, UserRepository
+from carteira.adapters.persistence.repositories import (
+    AssetSettingsRepository,
+    LedgerRepository,
+    UserRepository,
+)
 from carteira.domain.ledger import Trade, TradeSide
 from carteira.domain.money import Currency, Money
 
@@ -161,3 +165,49 @@ def test_make_main_works_whatever_the_order_of_the_rows(
 
     assert (there, back) == (True, True)
     assert mains == [original]
+
+
+def test_limits_count_the_whole_person_not_one_portfolio(
+    session_factory: sessionmaker[Session],
+) -> None:
+    """Os tetos (50 mil lançamentos etc.) valem por pessoa, somando as carteiras: mais
+    carteiras não multiplicam o espaço (nem o tamanho da exportação)."""
+    with session_factory.begin() as session:
+        user_id = _user(session, "teto@exemplo.com")
+        portfolios = PortfolioRepository(session)
+        main = portfolios.main(user_id).id
+        second = portfolios.add(user_id, "Carteira 2").id
+        LedgerRepository(session, main).add_trade(user_id, _trade("ITSA4"), "a")
+        LedgerRepository(session, second).add_trade(user_id, _trade("WEGE3"), "b")
+
+        counted = [LedgerRepository(session, p).count_trades(user_id) for p in (main, second)]
+
+    assert counted == [2, 2]
+
+
+def test_orphan_cleanup_in_one_portfolio_keeps_the_ceiling_of_another(
+    session_factory: sessionmaker[Session],
+) -> None:
+    """O último negócio de ITSA4 sai da Carteira 2: só o teto dela some; o da principal fica."""
+    with session_factory.begin() as session:
+        user_id = _user(session, "orfao-carteiras@exemplo.com")
+        portfolios = PortfolioRepository(session)
+        main = portfolios.main(user_id).id
+        second = portfolios.add(user_id, "Carteira 2").id
+        for portfolio_id, key in ((main, "a"), (second, "b")):
+            LedgerRepository(session, portfolio_id).add_trade(user_id, _trade("ITSA4"), key)
+            AssetSettingsRepository(session, portfolio_id).set_ceiling(
+                user_id, "ITSA4", "BRL", Decimal(12)
+            )
+        ledger = LedgerRepository(session, second)
+        trade_id = ledger.list_trade_rows(user_id)[0].id
+        ledger.delete_trade(user_id, trade_id)
+
+        dropped = ledger.drop_orphan_asset_settings(user_id)
+        left = {
+            p: [r.ticker for r in AssetSettingsRepository(session, p).list_rows(user_id)]
+            for p in (main, second)
+        }
+
+    assert dropped == ["ITSA4"]
+    assert left == {main: ["ITSA4"], second: []}

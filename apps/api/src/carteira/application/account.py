@@ -35,6 +35,7 @@ EXPORT_FORMAT: Final = "carteira-export"
 #     liquidação em cada negociação (`is_settlement_date`).
 # v7: + se a verificação em duas etapas está ligada (`two_factor`; nunca o segredo nem
 #     os códigos de recuperação).
+# v8: + carteiras (`portfolios`) e `portfolio_id` em cada linha de dado por carteira.
 EXPORT_VERSION: Final = 8
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"

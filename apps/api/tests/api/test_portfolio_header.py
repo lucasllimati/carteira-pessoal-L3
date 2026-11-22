@@ -77,7 +77,7 @@ def test_a_malformed_or_unknown_header_is_404(api: TestClient, header: str) -> N
     response = api.get("/portfolio", headers=on(header))
 
     assert response.status_code == 404
-    assert response.json()["detail"] == "Carteira não encontrada."
+    assert response.json() == {"detail": "Carteira não encontrada.", "code": "portfolio_not_found"}
 
 
 def test_another_persons_portfolio_is_404(
@@ -160,3 +160,102 @@ def test_registering_creates_the_main_portfolio(
         rows = PortfolioRepository(session).list_rows(user.id)
 
     assert [(row.name, row.is_main) for row in rows] == [("Carteira principal", True)]
+
+
+def test_person_wide_routes_ignore_a_stale_portfolio_header(api: TestClient) -> None:
+    """Lista de acompanhamento e exclusão da conta são da pessoa: um header velho (carteira
+    apagada noutra aba) não pode bloquear o direito de apagar a conta."""
+    sign_up(api)
+    stale = on(str(uuid.uuid4()))
+
+    watched = api.put(
+        "/watchlist/WEGE3",
+        json={"currency": "BRL", "ceiling_price": None, "note": None},
+        headers=stale,
+    )
+    deleted = api.post(
+        "/account/delete", json={"password": PASSWORD, "confirmation": "APAGAR"}, headers=stale
+    )
+
+    assert watched.status_code == 200
+    assert deleted.status_code == 204
+
+
+RESERVE = {
+    "name": "Conta remunerada",
+    "asset_class": "caixa",
+    "currency": "BRL",
+    "is_emergency_reserve": True,
+    "first_entry": {"entry_date": "2026-09-01", "kind": "deposit", "amount": "10000.00"},
+}
+
+
+def test_the_emergency_reserve_lives_only_in_the_main_portfolio(
+    api: TestClient, session_factory: sessionmaker[Session]
+) -> None:
+    """A reserva (e a tela dela) usa só a principal: marcada noutra carteira, sumiria de
+    todas as telas (fora do patrimônio da carteira e fora da reserva)."""
+    sign_up(api)
+    second = second_portfolio(session_factory)
+
+    refused = api.post("/holdings", json=RESERVE, headers=on(second))
+    plain = api.post(
+        "/holdings", json={**RESERVE, "is_emergency_reserve": False}, headers=on(second)
+    )
+    marked_later = api.put(f"/holdings/{plain.json()['id']}", json=RESERVE, headers=on(second))
+    in_main = api.post("/holdings", json=RESERVE, headers=WEB)
+
+    assert refused.status_code == 422
+    assert "principal" in refused.json()["detail"]
+    assert plain.status_code == 201
+    assert marked_later.status_code == 422
+    assert in_main.status_code == 201
+
+
+INCOME = {"pay_date": "2026-02-10", "ticker": "ITSA4", "kind": "dividendo", "amount": "12.34"}
+EVENT = {"event_date": "2025-06-02", "ticker": "ITSA4", "kind": "split", "quantity": "2"}
+CDB = {
+    "name": "CDB Banco Exemplo",
+    "asset_class": "renda_fixa",
+    "currency": "BRL",
+    "first_entry": {"entry_date": "2026-01-05", "kind": "deposit", "amount": "1000.00"},
+}
+
+
+def test_items_of_one_portfolio_are_404_from_another_of_the_same_person(
+    api: TestClient, session_factory: sessionmaker[Session]
+) -> None:
+    """O mesmo dono, outra carteira: lançamento, provento, evento, investimento e movimento
+    da principal não aparecem nem se apagam com o header da Carteira 2."""
+    sign_up(api)
+    second = on(second_portfolio(session_factory))
+    trade = api.post("/trades", json=BUY, headers=WEB).json()["id"]
+    income = api.post("/income", json=INCOME, headers=WEB).json()["id"]
+    event = api.post("/corporate-events", json=EVENT, headers=WEB).json()["id"]
+    holding = api.post("/holdings", json=CDB, headers=WEB).json()["id"]
+    detail = api.get(f"/holdings/{holding}", headers=WEB).json()
+    entry = detail["entries"][0]["id"]
+
+    attempts = {
+        "trade": api.delete(f"/trades/{trade}", headers=second).status_code,
+        "income": api.delete(f"/income/{income}", headers=second).status_code,
+        "event": api.delete(f"/corporate-events/{event}", headers=second).status_code,
+        "holding": api.get(f"/holdings/{holding}", headers=second).status_code,
+        "holding_delete": api.delete(f"/holdings/{holding}", headers=second).status_code,
+        "entry": api.delete(f"/holdings/{holding}/entries/{entry}", headers=second).status_code,
+    }
+
+    assert attempts == dict.fromkeys(attempts, 404)
+    assert api.get(f"/holdings/{holding}", headers=WEB).status_code == 200
+    assert tickers(api, WEB) == ["ITSA4"]
+
+
+def test_a_sale_in_the_main_portfolio_shows_up_in_the_tax(api: TestClient) -> None:
+    """Controle positivo do teste da Carteira 2: na principal, a venda entra no IR."""
+    sign_up(api)
+    api.post("/trades", json=BUY, headers=WEB)
+    api.post("/trades", json=SELL, headers=WEB)
+
+    months = api.get("/tax/monthly", headers=WEB).json()["months"]
+
+    assert [m["month"] for m in months] == ["2026-02"]

@@ -4,7 +4,9 @@
 - `POST /portfolios` (`{name}`): cria (até 10).
 - `PATCH /portfolios/{id}` (`{name}`): renomeia.
 - `POST /portfolios/{id}/main`: torna a principal (o imposto passa a ser calculado nela).
-- `DELETE /portfolios/{id}`: apaga a carteira e tudo dela; a principal nunca (409).
+- `DELETE /portfolios/{id}` (`{password, code?}`): apaga a carteira e tudo dela; pede a
+  senha (e o código, com o 2FA ligado), pelo limitador de reautenticação; a principal
+  nunca (409).
 
 O id no caminho só vale se a carteira for da pessoa da sessão: alheia ou inexistente = 404.
 """
@@ -13,25 +15,48 @@ import uuid
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
 from carteira.adapters.persistence.portfolios import PortfolioRepository
-from carteira.adapters.persistence.repositories import AuditRepository
-from carteira.api.deps import CurrentUserId, audit, portfolios, require_web_client
+from carteira.adapters.persistence.repositories import (
+    AuditRepository,
+    TwoFactorRepository,
+    UserRepository,
+)
+from carteira.api.deps import (
+    CurrentUserId,
+    app_settings,
+    audit,
+    portfolios,
+    require_web_client,
+    two_factor,
+    users,
+)
+from carteira.api.reauth import confirm_code_if_enabled, password_check
 from carteira.application import portfolios as cases
+from carteira.core.config import Settings
 
 router = APIRouter(
     prefix="/portfolios", tags=["portfolios"], dependencies=[Depends(require_web_client)]
 )
 Portfolios = Annotated[PortfolioRepository, Depends(portfolios)]
 Audit = Annotated[AuditRepository, Depends(audit)]
+Users = Annotated[UserRepository, Depends(users)]
+TwoFactor = Annotated[TwoFactorRepository, Depends(two_factor)]
+AppSettings = Annotated[Settings, Depends(app_settings)]
 
 
 class PortfolioIn(BaseModel):
     # O limite real (60, depois de normalizar) é conferido no caso de uso, com mensagem
     # em pt-BR; este só barra corpos absurdos antes.
     name: str = Field(max_length=200)
+
+
+class DeleteIn(BaseModel):
+    password: str = Field(max_length=256)
+    # Obrigatório só com o 2FA ligado (aplicativo ou recuperação).
+    code: str | None = Field(default=None, max_length=32)
 
 
 class PortfolioOut(BaseModel):
@@ -103,10 +128,29 @@ def make_main(
 
 
 @router.delete("/{portfolio_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete(
-    portfolio_id: uuid.UUID, user_id: CurrentUserId, repo: Portfolios, audit_repo: Audit
+def delete(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
+    portfolio_id: uuid.UUID,
+    body: DeleteIn,
+    request: Request,
+    user_id: CurrentUserId,
+    repo: Portfolios,
+    audit_repo: Audit,
+    user_repo: Users,
+    second_repo: TwoFactor,
+    settings: AppSettings,
 ) -> None:
     try:
-        cases.remove(repo, audit_repo, user_id, portfolio_id)
+        with password_check(request, user_id):
+            confirm_code_if_enabled(
+                request,
+                user_id,
+                settings=settings,
+                users=user_repo,
+                repo=second_repo,
+                code=body.code,
+            )
+            cases.remove(
+                repo, audit_repo, user_id, portfolio_id, users=user_repo, password=body.password
+            )
     except _ERRORS as exc:
         raise _as_http(exc) from None

@@ -46,6 +46,12 @@ WEB_CLIENT_HEADER_VALUE = "web"
 # Carteira ativa (ADR 0009). Sem o header, vale a principal.
 PORTFOLIO_HEADER = "X-Carteira-Portfolio"
 PORTFOLIO_NOT_FOUND = "Carteira não encontrada."
+# Código estável da resposta: só este 404 faz a web voltar para a principal.
+PORTFOLIO_NOT_FOUND_CODE = "portfolio_not_found"
+
+
+class PortfolioNotFoundError(Exception):
+    """A carteira do header não é da pessoa (ou sumiu): 404 com `PORTFOLIO_NOT_FOUND_CODE`."""
 
 
 @lru_cache(maxsize=1)
@@ -143,9 +149,9 @@ def current_portfolio(
     try:
         wanted = uuid.UUID(x_carteira_portfolio)
     except ValueError:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, PORTFOLIO_NOT_FOUND) from None
+        raise PortfolioNotFoundError from None
     if repo.get(user_id, wanted) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, PORTFOLIO_NOT_FOUND)
+        raise PortfolioNotFoundError
     return wanted
 
 
@@ -202,6 +208,12 @@ def events(db: DbSession, portfolio_id: CurrentPortfolio) -> CorporateEventRepos
 
 def holdings(db: DbSession, portfolio_id: CurrentPortfolio) -> HoldingRepository:
     return HoldingRepository(db, portfolio_id)
+
+
+def person_ledger(db: DbSession) -> LedgerRepository:
+    """A pessoa inteira, sem carteira (só para ler e travar): rotas de dado por pessoa
+    (lista de acompanhamento, exclusão da conta) não dependem do header da carteira."""
+    return LedgerRepository(db, None)
 
 
 def main_ledger(db: DbSession, portfolio_id: MainPortfolio) -> LedgerRepository:

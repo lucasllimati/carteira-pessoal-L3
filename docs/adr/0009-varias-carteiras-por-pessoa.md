@@ -34,11 +34,15 @@ Até aqui cada pessoa tinha uma carteira só, implícita: todo dado de investime
   - a principal nasce com a pessoa;
   - a migração 0010 cria a principal de cada pessoa existente e põe todo o histórico nela;
   - trocar a principal desliga a atual e só depois liga a nova, na mesma transação e com a pessoa travada (o índice parcial não é adiável, e um `UPDATE` único falharia conforme a ordem das linhas).
-- **Carteira ativa pelo header** `X-Carteira-Portfolio`.
+- **Defesa no banco também entre carteiras da mesma pessoa** (0012): movimento → investimento e linha importada → importação são sempre da mesma carteira.
+- **Carteira ativa pelo header** `X-Carteira-Portfolio`, **por aba** na web (em memória; o `localStorage` só sugere a carteira de uma aba nova).
   - A dependência `current_portfolio` só aceita uma carteira da pessoa da sessão.
   - Formato inválido, carteira apagada ou de outra pessoa dão o mesmo 404.
+  - O 404 leva `code: "portfolio_not_found"` (o mesmo quando a carteira é apagada no meio de uma gravação); só ele faz a web voltar para a principal.
   - Sem o header, vale a principal (clientes antigos continuam funcionando).
-- **Imposto e reserva sempre na principal** (`main_portfolio`), seja qual for a carteira ativa.
+- **Imposto e reserva sempre na principal** (`main_portfolio`), seja qual for a carteira ativa. Investimento marcado como reserva só existe na principal (422 noutra carteira).
+- **Tetos por pessoa:** os limites de itens somam todas as carteiras (as contagens ignoram a carteira), então mais carteiras não multiplicam o espaço nem a exportação.
+- **Apagar uma carteira pede a senha** (e o código do 2FA, se ligado); o nome da carteira é único por pessoa.
 
 ## Alternativas consideradas
 
@@ -57,7 +61,8 @@ Até aqui cada pessoa tinha uma carteira só, implícita: todo dado de investime
   - o isolamento ganhou uma camada no banco (FK composta);
   - os testes antigos continuaram verdes sem o header.
 - **Negativas / custos:**
-  - os tetos por conta (50 mil lançamentos etc.) passam a valer por carteira, então uma pessoa pode ter até 10 vezes mais; por isso o limite é de 10 carteiras;
+  - os tetos (50 mil lançamentos etc.) são da pessoa inteira: quem já está perto do teto não ganha espaço criando carteiras;
+  - trocar a principal não pede a senha (não apaga nada, só muda onde o imposto é calculado);
   - o downgrade da 0010/0011 só roda com uma carteira por pessoa, porque juntaria carteiras;
   - mudar a classe de um ativo vale para todas as carteiras da pessoa.
 - **Revisar quando:**

@@ -9,7 +9,12 @@ from psycopg.errors import QueryCanceled
 from sqlalchemy.exc import DataError, IntegrityError, OperationalError
 
 from carteira import __version__
-from carteira.api.deps import SESSION_COOKIE
+from carteira.api.deps import (
+    PORTFOLIO_NOT_FOUND,
+    PORTFOLIO_NOT_FOUND_CODE,
+    SESSION_COOKIE,
+    PortfolioNotFoundError,
+)
 from carteira.api.middleware import BodySizeLimitMiddleware
 from carteira.api.rate_limit import MUTATING_METHODS, MutationLimiter
 from carteira.api.routes import (
@@ -34,6 +39,13 @@ from carteira.core.config import Settings, get_settings
 from carteira.core.logging import configure_logging
 
 logger = logging.getLogger(__name__)
+
+
+def _portfolio_not_found() -> JSONResponse:
+    return JSONResponse(
+        status_code=404,
+        content={"detail": PORTFOLIO_NOT_FOUND, "code": PORTFOLIO_NOT_FOUND_CODE},
+    )
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -95,6 +107,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             },
         )
 
+    @app.exception_handler(PortfolioNotFoundError)
+    def portfolio_not_found(_request: Request, _exc: PortfolioNotFoundError) -> JSONResponse:
+        return _portfolio_not_found()
+
     @app.exception_handler(IntegrityError)
     @app.exception_handler(DataError)
     def database_conflict(_request: Request, exc: IntegrityError | DataError) -> JSONResponse:
@@ -102,6 +118,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # no log só o nome da constraint, ao cliente uma mensagem genérica.
         constraint = getattr(getattr(exc.orig, "diag", None), "constraint_name", None)
         logger.warning("database constraint rejected a change constraint=%s", constraint)
+        if isinstance(constraint, str) and constraint.endswith("__portfolios"):
+            # A carteira foi apagada entre a conferência do header e a gravação (outra
+            # aba): a FK composta recusou; para a web, é a mesma carteira inexistente.
+            return _portfolio_not_found()
         return JSONResponse(
             status_code=409,
             content={

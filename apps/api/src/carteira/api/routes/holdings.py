@@ -19,7 +19,9 @@ from carteira.adapters.persistence.repositories import (
     LedgerRepository,
 )
 from carteira.api.deps import (
+    CurrentPortfolio,
     CurrentUserId,
+    MainPortfolio,
     Today,
     audit,
     get_rate_provider,
@@ -224,15 +226,35 @@ def _unprocessable(exc: DomainError) -> HTTPException:
     return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc))
 
 
+_RESERVE_ONLY_IN_MAIN = (
+    "A reserva de emergência fica só na carteira principal. Use a principal para marcar "
+    "este investimento como reserva."
+)
+
+
+def _reserve_only_in_main(body: "HoldingIn", portfolio_id: object, main_id: object) -> None:
+    """A tela da reserva e `/reserve` usam só a principal (ADR 0009): marcado noutra
+    carteira, o investimento sairia do patrimônio dela e não entraria na reserva."""
+    if body.is_emergency_reserve and portfolio_id != main_id:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, _RESERVE_ONLY_IN_MAIN)
+
+
 @router.get("")
 def list_holdings(user_id: CurrentUserId, repo: Holdings) -> list[HoldingOut]:
     return [holding_out(view) for view in cases.list_holdings(repo, user_id)]
 
 
 @router.post("", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_web_client)])
-def create_holding(
-    body: HoldingIn, user_id: CurrentUserId, repo: Holdings, ledger_repo: Ledger, audit_repo: Audit
+def create_holding(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
+    body: HoldingIn,
+    user_id: CurrentUserId,
+    repo: Holdings,
+    ledger_repo: Ledger,
+    audit_repo: Audit,
+    portfolio_id: CurrentPortfolio,
+    main_id: MainPortfolio,
 ) -> CreatedOut:
+    _reserve_only_in_main(body, portfolio_id, main_id)
     try:
         draft = body.to_draft()
         first = (
@@ -299,7 +321,10 @@ def update_holding(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
     repo: Holdings,
     ledger_repo: Ledger,
     audit_repo: Audit,
+    portfolio_id: CurrentPortfolio,
+    main_id: MainPortfolio,
 ) -> Response:
+    _reserve_only_in_main(body, portfolio_id, main_id)
     try:
         cases.update_holding(
             repo, ledger_repo, audit_repo, user_id, _parse_id(holding_id), body.to_draft()
