@@ -29,6 +29,9 @@ TABLES = {
     "price_coverage",
     "watchlist_items",
     "tax_opening_losses",
+    "user_totp",
+    "user_recovery_codes",
+    "login_challenges",
 }
 
 
@@ -102,3 +105,8 @@ def test_trades_from_the_statement_are_marked_as_settlement_dates(
             connection.execute(text("SELECT dedupe_key, is_settlement_date FROM trades")).all()
         )
     assert flags == {"b3_movimentacao": True, "b3_negociacao": False}
+
+
+def test_queries_have_a_statement_timeout(engine: Engine) -> None:
+    with engine.connect() as connection:
+        assert connection.scalar(text("SHOW statement_timeout")) == "15s"

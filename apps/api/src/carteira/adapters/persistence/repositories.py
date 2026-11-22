@@ -21,13 +21,16 @@ from carteira.adapters.persistence.models import (
     ImportRow,
     IncomeEventRow,
     IndexRateRow,
+    LoginChallengeRow,
     PriceCoverageRow,
     PriceHistoryRow,
+    RecoveryCodeRow,
     ReserveGoalRow,
     SessionRow,
     TaxOpeningLossRow,
     TradeRow,
     UserRow,
+    UserTotpRow,
     WatchlistItemRow,
 )
 from carteira.domain.holdings import HoldingEntry, HoldingEntryKind
@@ -61,6 +64,22 @@ class UserRepository:
         except IntegrityError:
             return None
         return row
+
+    def ensure_data_key(self, user_id: uuid.UUID, new_key: bytes) -> bytes:
+        """Chave de dados embrulhada da pessoa; grava `new_key` só se ainda não houver.
+
+        `UPDATE ... WHERE data_key IS NULL` e releitura: duas requisições ao mesmo tempo
+        acabam usando a mesma chave.
+        """
+        self._session.execute(
+            update(UserRow)
+            .where(UserRow.id == user_id, UserRow.data_key.is_(None))
+            .values(data_key=new_key)
+        )
+        key = self._session.scalar(select(UserRow.data_key).where(UserRow.id == user_id))
+        if key is None:  # pragma: no cover - a linha da pessoa sempre existe aqui
+            raise LookupError("user")
+        return key
 
     def count(self) -> int:
         return self._session.scalar(select(func.count()).select_from(UserRow)) or 0
@@ -731,6 +750,21 @@ class AuditRepository:
     def record(self, user_id: uuid.UUID, action: str, detail: str) -> None:
         self._session.add(AuditEventRow(user_id=user_id, action=action, detail=detail[:200]))
 
+    def count_since(self, user_id: uuid.UUID, action: str, since: datetime) -> int:
+        """Quantas vezes a ação aconteceu desde `since` (índice user_id + created_at)."""
+        return (
+            self._session.scalar(
+                select(func.count())
+                .select_from(AuditEventRow)
+                .where(
+                    AuditEventRow.user_id == user_id,
+                    AuditEventRow.created_at >= since,
+                    AuditEventRow.action == action,
+                )
+            )
+            or 0
+        )
+
     def recent(self, user_id: uuid.UUID, limit: int | None = 50) -> Sequence[AuditEventRow]:
         """Mais recentes primeiro; `limit=None` traz tudo (exportação LGPD)."""
         query = (
@@ -1217,3 +1251,128 @@ class TaxRepository:
             .where(TaxOpeningLossRow.user_id == user_id)
             .order_by(TaxOpeningLossRow.pool)
         ).all()
+
+
+class TwoFactorRepository:
+    """Verificação em duas etapas: segredo cifrado, códigos de recuperação (hash) e o
+    desafio da segunda etapa do login. Sempre por `user_id` ou pelo hash do desafio."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def get(self, user_id: uuid.UUID) -> UserTotpRow | None:
+        return self._session.get(UserTotpRow, user_id)
+
+    def save_pending(self, user_id: uuid.UUID, secret: bytes) -> None:
+        """Novo segredo ainda não ligado (troca o pendente; nunca o ligado)."""
+        statement = insert(UserTotpRow).values(user_id=user_id, secret=secret)
+        self._session.execute(
+            statement.on_conflict_do_update(
+                index_elements=["user_id"],
+                set_={
+                    "secret": statement.excluded.secret,
+                    "last_step": None,
+                    "updated_at": func.now(),
+                },
+                where=UserTotpRow.enabled_at.is_(None),
+            )
+        )
+
+    def enable(self, user_id: uuid.UUID, at: datetime, step: int, *, secret: bytes) -> bool:
+        """Liga só se ainda estiver pendente e com o mesmo segredo conferido (atômico)."""
+        result = self._session.execute(
+            update(UserTotpRow)
+            .where(
+                UserTotpRow.user_id == user_id,
+                UserTotpRow.enabled_at.is_(None),
+                UserTotpRow.secret == secret,
+            )
+            .values(enabled_at=at, last_step=step)
+        )
+        return bool(result.rowcount)  # type: ignore[attr-defined]  # CursorResult
+
+    def lock_user(self, user_id: uuid.UUID) -> None:
+        """Serializa a segunda etapa da mesma pessoa até o fim da transação.
+
+        Chave própria (hash de "2fa:" + id), separada do lock do ledger: um login não
+        espera uma importação.
+        """
+        self._session.execute(
+            select(func.pg_advisory_xact_lock(func.hashtextextended(f"2fa:{user_id}", 0)))
+        )
+
+    def use_step(self, user_id: uuid.UUID, step: int) -> bool:
+        """Grava o passo aceito se for posterior ao último (atômico: sem reuso em corrida)."""
+        result = self._session.execute(
+            update(UserTotpRow)
+            .where(
+                UserTotpRow.user_id == user_id,
+                (UserTotpRow.last_step.is_(None)) | (UserTotpRow.last_step < step),
+            )
+            .values(last_step=step)
+        )
+        return bool(result.rowcount)  # type: ignore[attr-defined]  # CursorResult
+
+    def remove(self, user_id: uuid.UUID) -> None:
+        self._session.execute(delete(UserTotpRow).where(UserTotpRow.user_id == user_id))
+        self._session.execute(delete(RecoveryCodeRow).where(RecoveryCodeRow.user_id == user_id))
+
+    def replace_recovery_codes(self, user_id: uuid.UUID, hashes: Sequence[str]) -> None:
+        self._session.execute(delete(RecoveryCodeRow).where(RecoveryCodeRow.user_id == user_id))
+        self._session.add_all(RecoveryCodeRow(user_id=user_id, code_hash=h) for h in hashes)
+
+    def use_recovery_code(self, user_id: uuid.UUID, code_hash: str, now: datetime) -> bool:
+        """Marca o código como usado se ele existe e ainda não foi usado (atômico)."""
+        result = self._session.execute(
+            update(RecoveryCodeRow)
+            .where(
+                RecoveryCodeRow.user_id == user_id,
+                RecoveryCodeRow.code_hash == code_hash,
+                RecoveryCodeRow.used_at.is_(None),
+            )
+            .values(used_at=now)
+        )
+        return bool(result.rowcount)  # type: ignore[attr-defined]  # CursorResult
+
+    def unused_recovery_codes(self, user_id: uuid.UUID) -> int:
+        return (
+            self._session.scalar(
+                select(func.count())
+                .select_from(RecoveryCodeRow)
+                .where(RecoveryCodeRow.user_id == user_id, RecoveryCodeRow.used_at.is_(None))
+            )
+            or 0
+        )
+
+    def add_challenge(self, token_hash: str, user_id: uuid.UUID, expires_at: datetime) -> None:
+        self._session.add(
+            LoginChallengeRow(token_hash=token_hash, user_id=user_id, expires_at=expires_at)
+        )
+
+    def reserve_attempt(
+        self, token_hash: str, now: datetime, max_attempts: int
+    ) -> tuple[uuid.UUID, int] | None:
+        """Gasta uma tentativa **antes** de conferir o código, num só comando.
+
+        Devolve (pessoa, tentativas já gastas) ou `None` se o desafio venceu, não existe
+        ou já usou todas: pedidos em paralelo nunca passam de `max_attempts`.
+        """
+        row = self._session.execute(
+            update(LoginChallengeRow)
+            .where(
+                LoginChallengeRow.token_hash == token_hash,
+                LoginChallengeRow.expires_at > now,
+                LoginChallengeRow.attempts < max_attempts,
+            )
+            .values(attempts=LoginChallengeRow.attempts + 1)
+            .returning(LoginChallengeRow.user_id, LoginChallengeRow.attempts)
+        ).one_or_none()
+        return (row.user_id, row.attempts) if row else None
+
+    def remove_challenge(self, token_hash: str) -> None:
+        self._session.execute(
+            delete(LoginChallengeRow).where(LoginChallengeRow.token_hash == token_hash)
+        )
+
+    def remove_expired_challenges(self, now: datetime) -> None:
+        self._session.execute(delete(LoginChallengeRow).where(LoginChallengeRow.expires_at <= now))

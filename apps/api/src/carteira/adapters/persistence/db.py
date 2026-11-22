@@ -39,6 +39,9 @@ def database_url(settings: Settings) -> URL:
     )
 
 
+STATEMENT_TIMEOUT_MS = 15_000
+
+
 def make_engine(url: URL | str) -> Engine:
     # hide_parameters: valores das queries nunca aparecem em mensagens de erro/log.
     # connect_timeout: banco parado falha em segundos, em vez de travar a requisição.
@@ -46,7 +49,11 @@ def make_engine(url: URL | str) -> Engine:
         url,
         pool_pre_ping=True,
         hide_parameters=True,
-        connect_args={"connect_timeout": CONNECT_TIMEOUT_SECONDS},
+        connect_args={
+            "connect_timeout": CONNECT_TIMEOUT_SECONDS,
+            # Nenhuma consulta passa disso: um relatório lento não segura a conexão para sempre.
+            "options": f"-c statement_timeout={STATEMENT_TIMEOUT_MS}",
+        },
     )
 
 

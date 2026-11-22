@@ -15,6 +15,9 @@ erDiagram
     users ||--o{ user_asset_settings : "define"
     users ||--o{ watchlist_items : "acompanha"
     users ||--o{ tax_opening_losses : "informa"
+    users ||--o| user_totp : "protege"
+    users ||--o{ user_recovery_codes : "guarda"
+    users ||--o{ login_challenges : "abre"
     users ||--o{ audit_events : "registra"
     users ||--o{ corporate_events : "possui"
     imports |o--o{ corporate_events : "originou"
@@ -36,6 +39,7 @@ Uma conta (você ou um familiar). Todos os demais dados pertencem a um usuário.
 | id | UUID | não | P3 | Identificador |
 | email | VARCHAR(254) | não | P1 | E-mail normalizado (minúsculo); único; nunca logado |
 | password_hash | VARCHAR(255) | não | P0 | Hash Argon2id; a senha nunca é gravada |
+| data_key | BYTEA | sim | P0 | Chave de dados (DEK) da pessoa, embrulhada (AES-GCM) pela `APP_MASTER_KEY`; criada no primeiro campo cifrado (desde a 0009) |
 | created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
 
 - **Únicos:** `uq_users__email`
@@ -86,7 +90,7 @@ Ledger de compras e vendas: a fonte da verdade. Posição, preço médio e resul
 | is_settlement_date | BOOLEAN | não | P3 | `true` quando a data é a da liquidação (extrato de Movimentação), não a do pregão: o mês do IR fica como estimativa. Padrão `false`; a importação do extrato marca e a correção da data por outra fonte (`retime_trade`) desmarca. Desde a 0008 (backfill: o que veio do extrato) |
 
 - **Únicos:** `uq_trades__user_id_dedupe_key` (idempotência)
-- **Índices:** `ix_trades__user_id_trade_date`
+- **Índices:** `ix_trades__user_id_trade_date`, `ix_trades__user_id_ticker` (desde a 0009)
 - **Origem:** conectores `template_csv` e `b3_negociacao` via `POST /imports`, ou lançamento manual (`POST /trades`, `import_id` nulo; editável e excluível)
 - **Derivados:** posição, preço médio, resultado realizado e alocação (`GET /portfolio`); IR mensal e relatório do IRPF (`GET /tax/monthly`, `GET /tax/irpf`), recalculados a cada consulta
 
@@ -181,6 +185,44 @@ Prejuízo a compensar de **antes** do primeiro lançamento, por grupo de compens
 
 - **Escrita:** `PUT /tax/opening-losses` (header anti-CSRF; auditoria `tax.opening_losses` sem valores)
 - **LGPD:** exportação v6 (`tax_opening_losses`, e `is_settlement_date` em cada negociação); apagar a conta apaga (cascade)
+
+## `user_totp`
+
+Verificação em duas etapas de uma pessoa (desde a 0009).
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+|---|---|---|---|---|
+| user_id | UUID | não | P3 | Dono (PK, FK, cascade) |
+| secret | BYTEA | não | P0 | Segredo TOTP cifrado com a chave da pessoa (AES-256-GCM, contexto da coluna e da pessoa) |
+| enabled_at | TIMESTAMPTZ | sim | P3 | Quando foi ligada; nulo = cadastro pendente |
+| last_step | BIGINT | sim | P3 | Último passo de tempo aceito (o mesmo código não entra duas vezes) |
+| created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+## `user_recovery_codes`
+
+Códigos de recuperação do 2FA (desde a 0009). O código aparece uma vez na tela; só o HMAC fica.
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+|---|---|---|---|---|
+| id | UUID | não | P3 | Identificador |
+| user_id | UUID | não | P3 | Dono (FK, cascade; índice) |
+| code_hash | VARCHAR(64) | não | P0 | HMAC-SHA256 do código normalizado, com chave derivada da `APP_MASTER_KEY` (HKDF): um dump sem a chave não permite testar os códigos |
+| used_at | TIMESTAMPTZ | sim | P3 | Quando foi usado (cada um vale uma vez) |
+| created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+## `login_challenges`
+
+Segunda etapa do login com 2FA (desde a 0009): o token vai num cookie HttpOnly; só o hash fica.
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+|---|---|---|---|---|
+| token_hash | VARCHAR(64) | não | P0 | SHA-256 do token do desafio (PK) |
+| user_id | UUID | não | P3 | Dono (FK, cascade; índice) |
+| expires_at | TIMESTAMPTZ | não | P3 | 5 minutos depois da senha certa |
+| attempts | INTEGER | não | P3 | Tentativas gastas, reservadas antes de conferir o código (≥ 0; com 5, o desafio é apagado) |
+| created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+- **LGPD:** exportação v7 diz só se o 2FA está ligado; apagar a conta apaga as três tabelas (cascade).
 
 ## `audit_events`
 

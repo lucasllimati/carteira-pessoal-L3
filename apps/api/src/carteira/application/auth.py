@@ -1,4 +1,5 @@
-"""Casos de uso de conta e sessão (senha + cookie de sessão; 2FA virá depois)."""
+"""Casos de uso de conta e sessão (senha + cookie de sessão; a segunda etapa do login com
+2FA fica em `two_factor.py`)."""
 
 import re
 import unicodedata
@@ -68,9 +69,12 @@ def register(
     return email, _start_session(sessions, user.id, datetime.now(UTC))
 
 
-def login(
-    users: UserRepository, sessions: SessionRepository, raw_email: str, password: str
-) -> tuple[str, str]:
+def start_session(sessions: SessionRepository, user_id: uuid.UUID) -> str:
+    return _start_session(sessions, user_id, datetime.now(UTC))
+
+
+def authenticate(users: UserRepository, raw_email: str, password: str) -> tuple[str, uuid.UUID]:
+    """Confere e-mail e senha (mesmo tempo quando o e-mail não existe). (e-mail, pessoa)."""
     try:
         email = normalize_email(raw_email)
     except InvalidEmailError:
@@ -82,7 +86,7 @@ def login(
         raise InvalidCredentialsError("E-mail ou senha incorretos.")
     if not verify_password(user.password_hash, password):
         raise InvalidCredentialsError("E-mail ou senha incorretos.")
-    return email, _start_session(sessions, user.id, datetime.now(UTC))
+    return email, user.id
 
 
 def user_for_token(sessions: SessionRepository, token: str) -> uuid.UUID | None:

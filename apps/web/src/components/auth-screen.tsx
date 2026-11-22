@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
+import { ApiError } from "@/lib/api";
 import { credentialsError, MIN_PASSWORD_LENGTH } from "@/lib/credentials";
 
 import { Wordmark } from "./brand";
@@ -12,12 +13,30 @@ type Mode = "signin" | "signup";
 
 /** Entrar ou criar conta. Mostrada no lugar do app quando não há sessão. */
 export function AuthScreen() {
-  const { signIn, signUp } = usePortfolio();
+  const { signIn, signUp, confirmTwoFactor } = usePortfolio();
   const [mode, setMode] = useState<Mode>("signin");
+  // Segunda etapa: a senha estava certa e falta o código do aplicativo autenticador.
+  const [needsCode, setNeedsCode] = useState(false);
+  const [code, setCode] = useState("");
+  const [recovery, setRecovery] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Ao voltar da etapa do código para a senha, o foco vai para o título (não cai no body).
+  const passwordHeading = useRef<HTMLHeadingElement>(null);
+  const cameBack = useRef(false);
+
+  useEffect(() => {
+    if (!needsCode && cameBack.current) passwordHeading.current?.focus();
+  }, [needsCode]);
+
+  function backToPassword() {
+    cameBack.current = true;
+    setNeedsCode(false);
+    setRecovery(false);
+    setCode("");
+  }
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -29,9 +48,32 @@ export function AuthScreen() {
     setError(null);
     setBusy(true);
     try {
-      await (mode === "signin" ? signIn : signUp)(email, password);
+      if (mode === "signin") {
+        if ((await signIn(email, password)) === "two_factor") setNeedsCode(true);
+      } else {
+        await signUp(email, password);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Não foi possível entrar.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitCode(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!code.trim()) {
+      setError("Digite o código.");
+      return;
+    }
+    setError(null);
+    setBusy(true);
+    try {
+      await confirmTwoFactor(code);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Código não aceito.");
+      // Desafio vencido ou esgotado: só a senha abre um novo (identificador estável da API).
+      if (err instanceof ApiError && err.code === "challenge_expired") backToPassword();
     } finally {
       setBusy(false);
     }
@@ -68,74 +110,140 @@ export function AuthScreen() {
         <div className="w-full max-w-sm">
           <Wordmark className="mb-10 lg:hidden" />
 
-          <h1 className="font-display text-3xl font-semibold">
-            {signup ? "Criar sua conta" : "Entrar na sua carteira"}
-          </h1>
-          <p className="text-muted mt-1 text-sm">
-            {signup
-              ? "Seus investimentos ficam salvos no seu computador, separados por conta."
-              : "Use o e-mail e a senha da sua conta."}
-          </p>
-
-          <form onSubmit={submit} className="mt-6 flex flex-col gap-4" noValidate>
-            <label className="flex flex-col gap-1.5 text-sm font-medium">
-              E-mail
-              <input
-                type="email"
-                autoComplete="email"
-                required
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                className="border-line bg-surface focus-visible:outline-brand rounded-xl border px-3.5 py-3 text-base font-normal focus-visible:outline-2"
-              />
-            </label>
-            <label className="flex flex-col gap-1.5 text-sm font-medium">
-              Senha
-              <PasswordInput
-                autoComplete={signup ? "new-password" : "current-password"}
-                required
-                minLength={signup ? MIN_PASSWORD_LENGTH : undefined}
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                aria-describedby={signup ? "dica-senha" : undefined}
-                className="border-line bg-surface focus-visible:outline-brand rounded-xl border px-3.5 py-3 text-base font-normal focus-visible:outline-2"
-              />
-              {signup && (
-                <span id="dica-senha" className="text-muted text-xs font-normal">
-                  Pelo menos {MIN_PASSWORD_LENGTH} caracteres. Uma frase com várias palavras é mais
-                  segura e fácil de lembrar.
-                </span>
-              )}
-            </label>
-
-            {error && (
-              <p role="alert" className="bg-surface text-loss rounded-xl p-3 text-sm">
-                {error}
+          {needsCode ? (
+            <>
+              <h1 className="font-display text-3xl font-semibold">Código de verificação</h1>
+              <p className="text-muted mt-1 text-sm">
+                {recovery
+                  ? "Digite um dos códigos de recuperação que você guardou. Cada um vale uma vez."
+                  : "Abra o aplicativo autenticador e digite o código de 6 dígitos da Carteira."}
               </p>
-            )}
+              <form onSubmit={submitCode} className="mt-6 flex flex-col gap-4" noValidate>
+                <label className="flex flex-col gap-1.5 text-sm font-medium">
+                  {recovery ? "Código de recuperação" : "Código"}
+                  <input
+                    autoFocus
+                    autoComplete="one-time-code"
+                    inputMode={recovery ? "text" : "numeric"}
+                    maxLength={recovery ? 11 : 7}
+                    value={code}
+                    onChange={(event) => setCode(event.target.value)}
+                    className="border-line bg-surface focus-visible:outline-brand rounded-xl border px-3.5 py-3 text-base font-normal tracking-widest focus-visible:outline-2"
+                  />
+                </label>
+                {error && (
+                  <p role="alert" className="bg-surface text-loss rounded-xl p-3 text-sm">
+                    {error}
+                  </p>
+                )}
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="bg-brand text-on-brand hover:bg-brand-strong focus-visible:outline-brand mt-2 rounded-full px-4 py-3 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60"
+                >
+                  {busy ? "Aguarde…" : "Confirmar"}
+                </button>
+              </form>
+              <p className="text-muted mt-6 flex flex-col gap-2 text-sm">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRecovery(!recovery);
+                    setCode("");
+                    setError(null);
+                  }}
+                  className="text-brand self-start font-medium underline underline-offset-2"
+                >
+                  {recovery ? "Usar o código do aplicativo" : "Usar um código de recuperação"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    backToPassword();
+                    setError(null);
+                  }}
+                  className="text-brand self-start font-medium underline underline-offset-2"
+                >
+                  Voltar para a senha
+                </button>
+              </p>
+            </>
+          ) : (
+            <>
+              <h1
+                ref={passwordHeading}
+                tabIndex={-1}
+                className="font-display text-3xl font-semibold focus:outline-none"
+              >
+                {signup ? "Criar sua conta" : "Entrar na sua carteira"}
+              </h1>
+              <p className="text-muted mt-1 text-sm">
+                {signup
+                  ? "Seus investimentos ficam salvos no seu computador, separados por conta."
+                  : "Use o e-mail e a senha da sua conta."}
+              </p>
 
-            <button
-              type="submit"
-              disabled={busy}
-              className="bg-brand text-on-brand hover:bg-brand-strong focus-visible:outline-brand mt-2 rounded-full px-4 py-3 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60"
-            >
-              {busy ? "Aguarde…" : signup ? "Criar conta" : "Entrar"}
-            </button>
-          </form>
+              <form onSubmit={submit} className="mt-6 flex flex-col gap-4" noValidate>
+                <label className="flex flex-col gap-1.5 text-sm font-medium">
+                  E-mail
+                  <input
+                    type="email"
+                    autoComplete="email"
+                    required
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    className="border-line bg-surface focus-visible:outline-brand rounded-xl border px-3.5 py-3 text-base font-normal focus-visible:outline-2"
+                  />
+                </label>
+                <label className="flex flex-col gap-1.5 text-sm font-medium">
+                  Senha
+                  <PasswordInput
+                    autoComplete={signup ? "new-password" : "current-password"}
+                    required
+                    minLength={signup ? MIN_PASSWORD_LENGTH : undefined}
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    aria-describedby={signup ? "dica-senha" : undefined}
+                    className="border-line bg-surface focus-visible:outline-brand rounded-xl border px-3.5 py-3 text-base font-normal focus-visible:outline-2"
+                  />
+                  {signup && (
+                    <span id="dica-senha" className="text-muted text-xs font-normal">
+                      Pelo menos {MIN_PASSWORD_LENGTH} caracteres. Uma frase com várias palavras é
+                      mais segura e fácil de lembrar.
+                    </span>
+                  )}
+                </label>
 
-          <p className="text-muted mt-6 text-sm">
-            {signup ? "Já tem conta?" : "Primeiro acesso?"}{" "}
-            <button
-              type="button"
-              onClick={() => {
-                setMode(signup ? "signin" : "signup");
-                setError(null);
-              }}
-              className="text-brand font-medium underline underline-offset-2"
-            >
-              {signup ? "Entrar" : "Criar conta"}
-            </button>
-          </p>
+                {error && (
+                  <p role="alert" className="bg-surface text-loss rounded-xl p-3 text-sm">
+                    {error}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="bg-brand text-on-brand hover:bg-brand-strong focus-visible:outline-brand mt-2 rounded-full px-4 py-3 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60"
+                >
+                  {busy ? "Aguarde…" : signup ? "Criar conta" : "Entrar"}
+                </button>
+              </form>
+
+              <p className="text-muted mt-6 text-sm">
+                {signup ? "Já tem conta?" : "Primeiro acesso?"}{" "}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode(signup ? "signin" : "signup");
+                    setError(null);
+                  }}
+                  className="text-brand font-medium underline underline-offset-2"
+                >
+                  {signup ? "Entrar" : "Criar conta"}
+                </button>
+              </p>
+            </>
+          )}
         </div>
       </div>
     </main>

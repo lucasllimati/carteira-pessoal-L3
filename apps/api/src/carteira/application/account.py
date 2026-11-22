@@ -18,6 +18,7 @@ from carteira.adapters.persistence.repositories import (
     ReserveRepository,
     SessionRepository,
     TaxRepository,
+    TwoFactorRepository,
     UserRepository,
     WatchlistRepository,
 )
@@ -31,7 +32,9 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v5: + lista de acompanhamento (`watchlist`).
 # v6: + prejuízo a compensar inicial (`tax_opening_losses`) e a marca de data de
 #     liquidação em cada negociação (`is_settlement_date`).
-EXPORT_VERSION: Final = 6
+# v7: + se a verificação em duas etapas está ligada (`two_factor`; nunca o segredo nem
+#     os códigos de recuperação).
+EXPORT_VERSION: Final = 7
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -68,6 +71,7 @@ class AccountData:
     asset_settings: AssetSettingsRepository
     watchlist: WatchlistRepository
     tax: TaxRepository
+    two_factor: TwoFactorRepository
 
 
 def export_data(
@@ -185,6 +189,10 @@ def _holdings_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonVal
             }
             for row in data.watchlist.list_rows(user_id)
         ],
+        "two_factor": {
+            "enabled": (totp := data.two_factor.get(user_id)) is not None
+            and totp.enabled_at is not None,
+        },
         "tax_opening_losses": [
             {"pool": row.pool, "amount": str(row.amount)} for row in data.tax.list_rows(user_id)
         ],
@@ -265,6 +273,13 @@ def revoke_other_sessions(
     Exige a senha: com só o cookie, um invasor poderia derrubar o dono em loop.
     """
     verify_current_password(users, user_id, password)
+    return revoke_sessions_except(sessions, user_id, current_token, now)
+
+
+def revoke_sessions_except(
+    sessions: SessionRepository, user_id: uuid.UUID, current_token: str, now: datetime
+) -> int:
+    """Encerra as outras sessões (sem pedir a senha: quem chama já conferiu algo forte)."""
     sessions.remove_expired(now)  # a contagem mostra só aparelhos que ainda tinham acesso
     return sessions.remove_all_except(user_id, hash_token(current_token))
 
