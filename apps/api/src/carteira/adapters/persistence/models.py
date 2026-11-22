@@ -5,6 +5,7 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     CheckConstraint,
     Date,
@@ -13,6 +14,7 @@ from sqlalchemy import (
     ForeignKeyConstraint,
     Index,
     Integer,
+    LargeBinary,
     Numeric,
     String,
     UniqueConstraint,
@@ -37,6 +39,9 @@ class UserRow(_Timestamps, Base):
     # E-mail normalizado (minúsculo, sem espaços); P1 para log, nunca logado.
     email: Mapped[str] = mapped_column(String(254), unique=True)
     password_hash: Mapped[str] = mapped_column(String(255))
+    # Chave de dados (DEK) da pessoa, embrulhada pela chave mestra (core/crypto.py); criada
+    # na primeira vez que um campo dela precisa ser cifrado.
+    data_key: Mapped[bytes | None] = mapped_column(LargeBinary)
 
 
 class SessionRow(_Timestamps, Base):
@@ -47,6 +52,50 @@ class SessionRow(_Timestamps, Base):
     token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class UserTotpRow(_Timestamps, Base):
+    """Verificação em duas etapas (TOTP). Sem `enabled_at`, o cadastro está pendente."""
+
+    __tablename__ = "user_totp"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    # Segredo cifrado com a chave da pessoa (AES-256-GCM, contexto da coluna e da pessoa).
+    secret: Mapped[bytes] = mapped_column(LargeBinary)
+    enabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Último passo de tempo aceito: o mesmo código não entra duas vezes.
+    last_step: Mapped[int | None] = mapped_column(BigInteger)
+
+
+class RecoveryCodeRow(_Timestamps, Base):
+    """Código de recuperação do 2FA: só o HMAC com chave derivada da mestra (aparece uma
+    vez na tela)."""
+
+    __tablename__ = "user_recovery_codes"
+    __table_args__ = (Index(None, "user_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    code_hash: Mapped[str] = mapped_column(String(64))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class LoginChallengeRow(_Timestamps, Base):
+    """Segunda etapa do login com 2FA: desafio curto (cookie HttpOnly), poucas tentativas."""
+
+    __tablename__ = "login_challenges"
+    __table_args__ = (
+        Index(None, "user_id"),
+        CheckConstraint("attempts >= 0", name="attempts_not_negative"),
+    )
+
+    # SHA-256 do token do cookie; o token em si nunca é gravado.
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    attempts: Mapped[int] = mapped_column(Integer, server_default="0")
 
 
 class ImportRow(_Timestamps, Base):
@@ -67,6 +116,7 @@ class TradeRow(_Timestamps, Base):
     __table_args__ = (
         UniqueConstraint("user_id", "dedupe_key"),
         Index(None, "user_id", "trade_date"),
+        Index(None, "user_id", "ticker"),
         CheckConstraint("quantity > 0", name="quantity_positive"),
         CheckConstraint("unit_price >= 0", name="unit_price_not_negative"),
         CheckConstraint("fees >= 0", name="fees_not_negative"),

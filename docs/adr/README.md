@@ -11,3 +11,4 @@ Use a skill `adr` para criar novos registros.
 | [0005](0005-cdi-do-banco-central.md) | CDI do Banco Central para comparar o rendimento | Aceito |
 | [0006](0006-historico-de-valor-por-cotacoes-publicas.md) | Histórico do valor da carteira por cotações públicas e recálculo, sem guardar valores da pessoa | Aceito |
 | [0007](0007-motor-fiscal-derivado-do-ledger.md) | Motor fiscal derivado do ledger, com regras versionadas e fonte (IR mensal, DARF e IRPF) | Aceito |
+| [0008](0008-verificacao-em-duas-etapas-e-chave-por-pessoa.md) | Verificação em duas etapas (TOTP), chave de dados por pessoa, limite de alterações e `statement_timeout` | Aceito |

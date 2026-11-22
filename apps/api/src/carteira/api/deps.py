@@ -31,6 +31,7 @@ from carteira.adapters.persistence.repositories import (
     ReserveRepository,
     SessionRepository,
     TaxRepository,
+    TwoFactorRepository,
     UserRepository,
     WatchlistRepository,
 )
@@ -124,6 +125,10 @@ def users(db: DbSession) -> UserRepository:
 
 def sessions(db: DbSession) -> SessionRepository:
     return SessionRepository(db)
+
+
+def two_factor(db: DbSession) -> TwoFactorRepository:
+    return TwoFactorRepository(db)
 
 
 def ledger(db: DbSession) -> LedgerRepository:

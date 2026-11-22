@@ -1,13 +1,17 @@
 """Ponto de entrada da API."""
 
 import logging
+from collections.abc import Awaitable, Callable
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
+from psycopg.errors import QueryCanceled
 from sqlalchemy.exc import DataError, IntegrityError, OperationalError
 
 from carteira import __version__
+from carteira.api.deps import SESSION_COOKIE
 from carteira.api.middleware import BodySizeLimitMiddleware
+from carteira.api.rate_limit import MUTATING_METHODS, MutationLimiter
 from carteira.api.routes import (
     account,
     allocation,
@@ -21,6 +25,7 @@ from carteira.api.routes import (
     reserve,
     tax,
     trades,
+    two_factor,
     watchlist,
 )
 from carteira.api.throttle import LoginThrottle
@@ -48,9 +53,38 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.login_throttle = LoginThrottle()
     # Separada do login: um flood de logins não descarta o contador de senha de /account.
     app.state.reauth_throttle = LoginThrottle()
+    app.state.mutation_limiter = MutationLimiter()
+
+    @app.middleware("http")
+    async def limit_mutations(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        """Alterações por IP e por sessão por minuto; importação tem limite próprio."""
+        if request.method in MUTATING_METHODS:
+            limiter: MutationLimiter = request.app.state.mutation_limiter
+            ip = request.client.host if request.client else "desconhecido"
+            heavy = request.url.path.startswith(("/imports", "/portfolio/preview"))
+            if not limiter.allow(request.cookies.get(SESSION_COOKIE), ip, is_import=heavy):
+                return JSONResponse(
+                    status_code=429,
+                    content={
+                        "detail": "Muitas alterações seguidas. Aguarde um minuto e tente de novo."
+                    },
+                )
+        return await call_next(request)
 
     @app.exception_handler(OperationalError)
-    def database_unavailable(_request: Request, _exc: OperationalError) -> JSONResponse:
+    def database_unavailable(_request: Request, exc: OperationalError) -> JSONResponse:
+        if isinstance(exc.orig, QueryCanceled):
+            # Passou do statement_timeout (15 s), inclusive esperando outra importação.
+            logger.warning("query canceled by statement_timeout")
+            return JSONResponse(
+                status_code=503,
+                content={
+                    "detail": "A operação demorou demais e foi interrompida. "
+                    "Aguarde alguns segundos e tente de novo."
+                },
+            )
         # Banco parado, senha errada ou rede: resposta clara, sem detalhes internos.
         return JSONResponse(
             status_code=503,
@@ -90,6 +124,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(watchlist.router)
     app.include_router(market.router)
     app.include_router(tax.router)
+    app.include_router(two_factor.router)
 
     # Prévia de carteira sem login: só em local/test.
     if not settings.is_protected_env:

@@ -33,6 +33,9 @@ def run_migrations_offline() -> None:
 def run_migrations_online() -> None:
     connectable = make_engine(_url())
     with connectable.connect() as connection:
+        # A app limita cada consulta a 15 s; uma migração (índice, backfill) pode demorar mais.
+        connection.exec_driver_sql("SET statement_timeout = 0")
+        connection.commit()
         context.configure(connection=connection, target_metadata=target_metadata)
         with context.begin_transaction():
             context.run_migrations()

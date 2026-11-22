@@ -6,8 +6,6 @@ anti-CSRF, inclusive o GET de exportação (outro site não dispara o download p
 
 import logging
 import uuid
-from collections.abc import Iterator
-from contextlib import contextmanager
 from datetime import UTC, datetime
 from typing import Annotated
 
@@ -27,6 +25,7 @@ from carteira.adapters.persistence.repositories import (
     ReserveRepository,
     SessionRepository,
     TaxRepository,
+    TwoFactorRepository,
     UserRepository,
     WatchlistRepository,
 )
@@ -34,15 +33,17 @@ from carteira.api.deps import (
     SESSION_COOKIE,
     CurrentUserId,
     DbSession,
+    app_settings,
     audit,
     ledger,
     require_web_client,
     sessions,
+    two_factor,
     users,
 )
-from carteira.api.throttle import MAX_FAILURES, LoginThrottle
+from carteira.api.reauth import confirm_code_if_enabled, password_check
 from carteira.application import account
-from carteira.core.security import HashingBusyError
+from carteira.core.config import Settings
 
 router = APIRouter(prefix="/account", tags=["account"], dependencies=[Depends(require_web_client)])
 
@@ -50,6 +51,8 @@ Users = Annotated[UserRepository, Depends(users)]
 Sessions = Annotated[SessionRepository, Depends(sessions)]
 Ledger = Annotated[LedgerRepository, Depends(ledger)]
 Audit = Annotated[AuditRepository, Depends(audit)]
+TwoFactor = Annotated[TwoFactorRepository, Depends(two_factor)]
+AppSettings = Annotated[Settings, Depends(app_settings)]
 # `current_user_id` já garantiu que o cookie existe e é válido.
 SessionToken = Annotated[str, Cookie(alias=SESSION_COOKIE)]
 
@@ -59,6 +62,8 @@ logger = logging.getLogger(__name__)
 
 class RevokeIn(BaseModel):
     password: str = Field(max_length=256)
+    # Obrigatório só com o 2FA ligado (código do aplicativo ou de recuperação).
+    code: str | None = Field(default=None, max_length=32)
 
 
 class RevokeOut(BaseModel):
@@ -88,6 +93,7 @@ def _account_data(user_repo: Users, session_repo: Sessions, db: DbSession) -> ac
         asset_settings=AssetSettingsRepository(db),
         watchlist=WatchlistRepository(db),
         tax=TaxRepository(db),
+        two_factor=TwoFactorRepository(db),
     )
 
 
@@ -97,6 +103,7 @@ AccountRepos = Annotated[account.AccountData, Depends(_account_data)]
 class DeleteAccountIn(BaseModel):
     password: str = Field(max_length=256)
     confirmation: str = Field(max_length=32)
+    code: str | None = Field(default=None, max_length=32)
 
 
 @router.get("/export")
@@ -113,29 +120,6 @@ def export(user_id: CurrentUserId, token: SessionToken, repos: AccountRepos) -> 
     )
 
 
-@contextmanager
-def _password_check(request: Request, user_id: uuid.UUID) -> Iterator[None]:
-    """Senha pedida de novo: 5 tentativas por usuário em 15 min, somando revoke e delete.
-
-    Usa o limitador de reautenticação (separado do login), então a rota não vira
-    oráculo de senha nem com um flood de logins tentando descartar o contador.
-    """
-    throttle: LoginThrottle = request.app.state.reauth_throttle
-    if not throttle.attempt({f"reauth:{user_id}": MAX_FAILURES}):
-        raise HTTPException(
-            status.HTTP_429_TOO_MANY_REQUESTS,
-            "Muitas tentativas. Aguarde alguns minutos e tente de novo.",
-        )
-    try:
-        yield
-    except account.WrongPasswordError as exc:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, str(exc)) from None
-    except HashingBusyError:
-        raise HTTPException(
-            status.HTTP_503_SERVICE_UNAVAILABLE, "Serviço ocupado. Tente de novo em instantes."
-        ) from None
-
-
 @router.post("/sessions/revoke-others")
 def revoke_others(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
     body: RevokeIn,
@@ -145,8 +129,18 @@ def revoke_others(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
     user_repo: Users,
     session_repo: Sessions,
     audit_repo: Audit,
+    second_repo: TwoFactor,
+    settings: AppSettings,
 ) -> RevokeOut:
-    with _password_check(request, user_id):
+    with password_check(request, user_id):
+        confirm_code_if_enabled(
+            request,
+            user_id,
+            settings=settings,
+            users=user_repo,
+            repo=second_repo,
+            code=body.code,
+        )
         revoked = account.revoke_other_sessions(
             user_repo,
             session_repo,
@@ -168,12 +162,22 @@ def delete(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
     user_id: CurrentUserId,
     user_repo: Users,
     ledger_repo: Ledger,
+    second_repo: TwoFactor,
+    settings: AppSettings,
 ) -> None:
     try:
         account.check_delete_confirmation(body.confirmation)
     except account.ConfirmationMismatchError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
-    with _password_check(request, user_id):
+    with password_check(request, user_id):
+        confirm_code_if_enabled(
+            request,
+            user_id,
+            settings=settings,
+            users=user_repo,
+            repo=second_repo,
+            code=body.code,
+        )
         account.delete_account(
             user_repo,
             ledger_repo,

@@ -4,6 +4,8 @@ import time
 
 import pytest
 from fastapi.testclient import TestClient
+from psycopg.errors import QueryCanceled
+from sqlalchemy.exc import OperationalError
 
 from carteira.adapters.persistence.db import make_engine, make_session_factory
 from carteira.api.deps import get_session_factory
@@ -53,3 +55,17 @@ def test_invalid_registration_is_rejected_before_touching_the_database(
 def test_default_database_host_is_ipv4_loopback() -> None:
     # "localhost" pode tentar IPv6 primeiro e travar com o Docker publicado só em 127.0.0.1.
     assert Settings(_env_file=None).postgres_host == "127.0.0.1"
+
+
+def test_a_query_over_the_time_limit_says_so() -> None:
+    settings = Settings(_env_file=None, app_env=AppEnv.LOCAL)
+    app = create_app(settings)
+
+    @app.get("/slow-for-test")
+    def slow() -> None:
+        raise OperationalError("SELECT 1", {}, QueryCanceled("canceling statement"))
+
+    response = TestClient(app, raise_server_exceptions=False).get("/slow-for-test")
+
+    assert response.status_code == 503
+    assert "demorou demais" in response.json()["detail"]

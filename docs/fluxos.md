@@ -138,6 +138,9 @@ flowchart TD
   E --> F[Runtime: authz por usuário, Argon2id+TOTP, AES-GCM, redação de PII]
 ```
 
+- **Login com verificação em duas etapas** (opcional por pessoa, ADR 0008): senha certa → desafio de 5 min em cookie HttpOnly → código do aplicativo (ou de recuperação) → sessão. Até 5 tentativas por desafio e 10 códigos errados por hora (30 por dia) por pessoa; cada erro aparece na atividade da conta. Com o 2FA ligado, sair dos outros dispositivos e apagar a conta pedem também o código.
+- **Limites de uso:** alterações por IP e por sessão por minuto (429), `statement_timeout` de 15 s em toda consulta ("a operação demorou demais"), limitadores próprios para login, cadastro e reautenticação.
+- **Cifra campo a campo:** segredo TOTP com a chave de dados da pessoa (AES-256-GCM, embrulhada pela `APP_MASTER_KEY`); códigos de recuperação só como HMAC.
 - Achado **crítico/alto bloqueia o merge**.
 - Toda mudança de superfície de ataque atualiza o [threat model](security/threat-model.md), que também guarda o histórico das revisões.
 - Detalhes em [security/README.md](security/README.md).
