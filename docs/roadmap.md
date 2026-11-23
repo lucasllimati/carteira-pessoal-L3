@@ -21,7 +21,7 @@ Estrutura, qualidade, segurança de pipeline, configuração do Claude Code (ADR
 - Central financeira: contas, categorias, categorização por regras, transferências, patrimônio líquido consolidado.
 
 ## Fase 2: Fiscal + finanças avançadas
-- ✅ Apuração mensal de IR por categoria, prejuízo a compensar, DARF (2026-11-20). Pendente: day trade, exterior (PTAX) e registro de DARF pago.
+- ✅ Apuração mensal de IR por categoria, prejuízo a compensar, DARF (2026-11-20). Registro de DARF pago, com a situação de cada mês e avisos no menu e na Visão geral (2026-11-22). Pendente: day trade e exterior (PTAX).
 - ✅ IRPF anual: Bens e Direitos e rendimentos, com "copiar descrição" (2026-11-20). Pendente: exterior e valor de renda fixa (dúvidas 10 e 11).
 - Notas de corretagem SINACOR (taxas exatas).
 - Cartão: faturas e parcelamentos; recorrências; orçamento com alertas; fluxo de caixa projetado; tags; conciliação.

@@ -1283,7 +1283,8 @@ def to_income_event(row: IncomeEventRow) -> IncomeEvent:
 
 
 class TaxRepository:
-    """Prejuízo a compensar de antes do ledger, por grupo (sempre do usuário da sessão)."""
+    """Dados fiscais que só a pessoa informa: prejuízo a compensar de antes do ledger, por
+    grupo, e DARFs pagos (sempre do usuário da sessão)."""
 
     def __init__(self, session: Session) -> None:
         self._session = session

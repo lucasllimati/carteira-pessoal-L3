@@ -190,3 +190,73 @@ def test_darf_routes_need_login_and_the_web_header(api: TestClient) -> None:
     assert api.put("/tax/darf/2026-02", json=PAYMENT, headers=WEB).status_code == 401
     sign_up(api)
     assert api.put("/tax/darf/2026-02", json=PAYMENT).status_code == 403
+
+
+def test_writing_a_payment_never_touches_another_persons(
+    api: TestClient, on_day: list[date]
+) -> None:
+    sign_up(api, "ana@example.com")
+    import_sale(api)
+    api.put("/tax/darf/2026-02", json=PAYMENT, headers=WEB)
+    sign_up(api, "bia@example.com")
+    import_sale(api)
+    api.put("/tax/darf/2026-02", json={**PAYMENT, "principal": "1.00"}, headers=WEB)
+    api.post("/auth/login", json={"email": "ana@example.com", "password": PASSWORD}, headers=WEB)
+
+    month = february(api)
+
+    assert month["status"] == "paid"
+    assert month["payment"]["principal"] == "898.20"  # type: ignore[index]
+
+
+def test_a_principal_over_the_column_is_refused(api: TestClient, on_day: list[date]) -> None:
+    sign_up(api)
+
+    huge = api.put(
+        "/tax/darf/2026-02", json={**PAYMENT, "principal": "10000000000000.00"}, headers=WEB
+    )
+
+    assert huge.status_code == 422
+
+
+def test_undo_with_a_bad_month_or_without_the_web_header(
+    api: TestClient, on_day: list[date]
+) -> None:
+    sign_up(api)
+
+    assert api.delete("/tax/darf/2026-13", headers=WEB).status_code == 422
+    assert api.delete("/tax/darf/2026-02").status_code == 403
+
+
+def test_a_payment_without_a_month_in_the_report_is_still_listed(
+    api: TestClient, on_day: list[date]
+) -> None:
+    """Pagamento de mês sem venda (ou que saiu do relatório): fica visível para desfazer."""
+    sign_up(api)
+    import_sale(api)
+    api.put("/tax/darf/2025-12", json={"paid_on": "2026-01-20", "principal": "10.00"}, headers=WEB)
+
+    body = api.get("/tax/monthly", headers=WEB).json()
+
+    assert [m["month"] for m in body["months"]] == ["2026-02"]
+    assert body["payments_outside"] == [
+        {
+            "month": "2025-12",
+            "payment": {
+                "paid_on": "2026-01-20",
+                "principal": "10.00",
+                "fine": "0.00",
+                "interest": "0.00",
+                "total": "10.00",
+            },
+        }
+    ]
+
+
+def test_the_report_says_which_day_is_today_for_the_api(
+    api: TestClient, on_day: list[date]
+) -> None:
+    """A web usa o "hoje" da API (São Paulo) no limite do campo de data e na situação."""
+    sign_up(api)
+
+    assert api.get("/tax/monthly", headers=WEB).json()["today"] == "2026-03-25"

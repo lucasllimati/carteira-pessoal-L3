@@ -359,6 +359,9 @@ def add_everything_else(api: TestClient) -> None:
     assert api.put("/watchlist/WEGE3", json=watch, headers=WEB).status_code == 200
     losses = {"comum": "100", "fii": "0"}
     assert api.put("/tax/opening-losses", json=losses, headers=WEB).status_code == 200
+    # Pagamento de DARF (o mês e a data já passaram; a validação usa a data de hoje real).
+    darf = {"paid_on": "2026-02-15", "principal": "10.00"}
+    assert api.put("/tax/darf/2026-01", json=darf, headers=WEB).status_code == 200
 
 
 def test_export_includes_income_classes_targets_and_activity(api: TestClient) -> None:

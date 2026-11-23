@@ -236,7 +236,8 @@ DARF pago, informado pela pessoa (desde a 0013; plano `docs/plans/2026-11-22-dar
 | created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
 
 - **Únicos:** `uq_darf_payments__user_id_period` (um pagamento por pessoa e mês; gravar de novo troca)
-- **Derivado:** a situação de cada mês (`due`, `overdue`, `paid`, `paid_partial`) é calculada na consulta.
+- **Escrita:** `PUT /tax/darf/{AAAA-MM}` (2 casas e < 10^13 na aplicação; data entre o início do mês e hoje, no fuso da API) e `DELETE /tax/darf/{AAAA-MM}`, com o header anti-CSRF e auditoria `tax.darf_paid`/`tax.darf_unpaid` sem valores.
+- **Derivado:** a situação de cada mês (`nothing_due`, `due`, `overdue`, `paid`, `paid_partial`) é calculada na consulta; pagamentos de meses fora do relatório voltam em `payments_outside`.
 - **LGPD:** exportação v9; apagar a conta apaga em cascata.
 
 ## `user_totp`

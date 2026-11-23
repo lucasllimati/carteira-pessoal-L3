@@ -5,6 +5,9 @@
   o DARF; e as vendas que ficam fora da apuração mensal, com o motivo.
 - `PUT /tax/opening-losses`: prejuízo a compensar de antes do primeiro lançamento
   (operações comuns e FII). Mutação: exige o header anti-CSRF.
+- `PUT /tax/darf/{AAAA-MM}` e `DELETE /tax/darf/{AAAA-MM}`: o DARF pago informado pela
+  pessoa (data e valores da guia; nada calculado). O mensal traz a situação de cada mês
+  (`status`), o pagamento, o `today` da API e os pagamentos de meses fora do relatório.
 - `GET /tax/irpf?year=AAAA`: o que vai para a declaração do ano (padrão: o ano
   anterior). Bens e Direitos de bolsa pelo custo em 31/12, rendimentos por ativo e a
   renda variável do ano; exterior e investimentos pelo valor ficam para conferir.
@@ -154,14 +157,25 @@ class SourceOut(BaseModel):
     url: str
 
 
+class PaymentOutsideOut(BaseModel):
+    """Pagamento informado de um mês que não está no relatório (sem venda, ou que saiu
+    dele): fica visível para a pessoa conferir ou desfazer."""
+
+    month: str
+    payment: PaymentOut
+
+
 class MonthlyTaxOut(BaseModel):
     disclaimer: str
+    # Hoje para a API (fuso do app): a web usa no limite da data do pagamento.
+    today: date
     # Limite de isenção das ações vigente hoje (termômetro do mês corrente).
     stock_exemption_limit_now: str
     sources: list[SourceOut]
     opening_losses: LossesOut
     months: list[MonthOut]
     outside: list[OutsideOut]
+    payments_outside: list[PaymentOutsideOut]
 
 
 class LossesIn(BaseModel):
@@ -282,6 +296,7 @@ def monthly(  # noqa: PLR0917 - repositórios, limite e cabeçalhos do relatóri
         ) from None
     return MonthlyTaxOut(
         disclaimer=DISCLAIMER,
+        today=today,
         stock_exemption_limit_now=cents(in_force(STOCK_EXEMPTION_LIMIT, today)),
         sources=[SourceOut(citation=s.citation, url=s.url) for s in sources_in_force(today)],
         opening_losses=_losses_out(report.opening_losses),
@@ -296,6 +311,11 @@ def monthly(  # noqa: PLR0917 - repositórios, limite e cabeçalhos do relatóri
                 reason=o.reason,
             )
             for o in report.outside
+        ],
+        payments_outside=[
+            PaymentOutsideOut(month=str(month), payment=_payment_out(payment))
+            for month, payment in sorted(payments.items())
+            if month not in {m.month for m in report.months}
         ],
     )
 
