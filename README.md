@@ -38,6 +38,8 @@ uv run uvicorn carteira.api.main:app --reload   # API em http://localhost:8000
 pnpm dev:web                                     # Web em http://localhost:3000
 ```
 
+**No dia a dia, um comando só** (num terminal): `pnpm start:all`. Ele abre o Docker Desktop se precisar, sobe o banco, aplica as migrações, sobe a API e o web e abre **http://localhost:3000** (o app; a porta 8000 é só a API). Ctrl+C encerra tudo.
+
 Verificação completa (a mesma do CI):
 
 ```bash
@@ -75,7 +77,7 @@ Cada pasta tem um README explicando seus arquivos. Visão ponta a ponta em **[do
 | `CLAUDE.md` | Instruções carregadas pelo Claude Code em toda sessão (comandos, mapa, regras inegociáveis) |
 | `pyproject.toml` | Raiz do workspace uv: dependências de dev e configuração de ruff, mypy, pytest, coverage e sqlfluff |
 | `uv.lock` | Versões travadas das dependências Python (gerado pelo uv; não editar à mão) |
-| `package.json` | Raiz do workspace pnpm: scripts que repassam para `apps/web` (`dev:web`, `lint`, `typecheck`, `test`, `build`) |
+| `package.json` | Raiz do workspace pnpm: `start:all` (sobe banco, migrações, API e web: `scripts/dev.py`) e scripts que repassam para `apps/web` (`dev:web`, `lint`, `typecheck`, `test`, `build`) |
 | `pnpm-workspace.yaml` | Pacotes do workspace pnpm e dependências com build nativo ignorado |
 | `pnpm-lock.yaml` | Versões travadas das dependências JS (gerado pelo pnpm) |
 | `docker-compose.yml` | Stack local: PostgreSQL 16 só em `127.0.0.1` e a API no perfil `full` |
