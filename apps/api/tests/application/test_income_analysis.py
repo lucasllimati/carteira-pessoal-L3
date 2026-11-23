@@ -1,10 +1,11 @@
 """Análise de proventos com filtros: totais, média mensal do período e agrupamentos."""
 
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, localcontext
 
 import pytest
 
+from carteira.application import income_analysis
 from carteira.application.income_analysis import (
     IncomeFilters,
     InvalidPeriodError,
@@ -13,7 +14,7 @@ from carteira.application.income_analysis import (
 )
 from carteira.domain.calendar import YearMonth
 from carteira.domain.income import IncomeEvent, IncomeKind
-from carteira.domain.money import Currency, Money
+from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency, Money
 from carteira.domain.portfolio.classes import AssetClass
 
 BRL = Currency.BRL
@@ -69,7 +70,7 @@ def test_groups_by_kind_class_and_ticker_with_share_and_average() -> None:
     fii = by_class[("fiis", BRL)]
     assert fii.total == Money(Decimal("60.00"), BRL)
     assert fii.monthly_average == Money(Decimal("20.00"), BRL)
-    assert fii.share == Decimal("0.6666666667")
+    assert round(fii.share, 10) == Decimal("0.6666666667")
     assert fii.months_paid == 2
     by_ticker = [(g.key, g.total.amount) for g in result.by_ticker if g.currency == BRL]
     assert by_ticker == [("HGLG11", Decimal("60.00")), ("ITSA4", Decimal("30.00"))]
@@ -101,12 +102,37 @@ def test_the_choices_list_everything_that_has_income() -> None:
     assert result.available_kinds == ["dividendo", "jcp", "rendimento"]
 
 
-def test_average_rounds_half_even_to_cents() -> None:
-    events = [event("2026-01-15", "ITSA4", IncomeKind.DIVIDEND, "10.00")]
+def test_average_and_share_keep_full_precision() -> None:
+    """Arredondar é da borda (API): aqui a média de R$ 10 em 3 meses fica inteira."""
+    events = [
+        event("2026-01-15", "ITSA4", IncomeKind.DIVIDEND, "10.00"),
+        event("2026-01-14", "HGLG11", IncomeKind.FII_INCOME, "20.00"),
+    ]
 
     result = analyze_income(events, CLASSES, period())
 
-    assert result.totals[BRL].monthly_average == Money(Decimal("3.33"), BRL)
+    itsa = next(g for g in result.by_ticker if g.key == "ITSA4")
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        assert itsa.monthly_average.amount == Decimal("10.00") / 3
+        assert itsa.share == Decimal(1) / 3
+
+
+def test_shares_are_of_the_total_of_their_own_currency() -> None:
+    """Dividendo em BRL e em USD: cada participação é sobre o total da própria moeda."""
+    events = [
+        event("2026-01-15", "ITSA4", IncomeKind.DIVIDEND, "30.00"),
+        event("2026-01-14", "HGLG11", IncomeKind.FII_INCOME, "10.00"),
+        event("2026-02-17", "VOO", IncomeKind.DIVIDEND, "2.00", Currency.USD),
+    ]
+
+    result = analyze_income(events, CLASSES, period())
+
+    shares = {(g.key, g.currency): g.share for g in result.by_kind}
+    assert shares == {
+        ("dividendo", BRL): Decimal("0.75"),
+        ("rendimento", BRL): Decimal("0.25"),
+        ("dividendo", Currency.USD): Decimal(1),
+    }
 
 
 def test_default_period_is_the_last_twelve_months() -> None:
@@ -115,7 +141,24 @@ def test_default_period_is_the_last_twelve_months() -> None:
     assert (str(start), str(end)) == ("2025-12", "2026-11")
 
 
-@pytest.mark.parametrize(("start", "end"), [("2026-05", "2026-01"), ("1990-01", "2026-12")])
+@pytest.mark.parametrize(
+    ("start", "end"),
+    [("2026-05", "2026-01"), ("1990-01", "2026-12"), ("1900-01", "9999-12")],
+)
 def test_invalid_periods_are_refused(start: str, end: str) -> None:
     with pytest.raises(InvalidPeriodError):
         analyze_income(EVENTS, CLASSES, period(start, end))
+
+
+def test_a_long_period_is_refused_without_listing_its_months(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """1900 a 9999 tem quase 97 mil meses: recusa antes de montar a lista."""
+
+    def boom(*_: object) -> list[YearMonth]:
+        raise AssertionError("não devia listar os meses")
+
+    monkeypatch.setattr(income_analysis, "month_range", boom)
+
+    with pytest.raises(InvalidPeriodError, match="30 anos"):
+        analyze_income(EVENTS, CLASSES, period("1900-01", "9999-12"))

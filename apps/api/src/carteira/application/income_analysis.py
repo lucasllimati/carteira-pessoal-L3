@@ -2,7 +2,7 @@
 
 Tudo em Decimal, por moeda (nunca soma moedas diferentes):
 - totais e **média mensal do período** (total ÷ meses do período, inclusive os meses sem
-  provento), arredondada a centavos com HALF_EVEN só na saída;
+  provento), em precisão cheia: arredondar (HALF_EVEN) é da borda, na API;
 - série mês a mês do período, com zero nos meses sem provento;
 - agrupamentos por tipo, por classe e por ativo, com a participação no total da moeda, a
   média mensal e em quantos meses houve pagamento.
@@ -15,18 +15,16 @@ from collections import defaultdict
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
-from decimal import ROUND_HALF_EVEN, Decimal
+from decimal import Decimal, localcontext
 
 from carteira.domain.calendar import YearMonth, month_range
 from carteira.domain.errors import DomainError
 from carteira.domain.income import IncomeEvent
-from carteira.domain.money import Currency, Money
+from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency, Money
 from carteira.domain.portfolio.classes import AssetClass
 
 # Até 30 anos por consulta: série e agrupamentos com tamanho limitado.
 MAX_MONTHS = 360
-_CENT = Decimal("0.01")
-_SHARE = Decimal("0.0000000001")
 
 
 class InvalidPeriodError(DomainError):
@@ -87,8 +85,21 @@ def default_period(today: date) -> tuple[YearMonth, YearMonth]:
     return end.shift(-11), end
 
 
+def _months_between(start: YearMonth, end: YearMonth) -> int:
+    """Quantos meses de `start` a `end`, inclusive, sem montar a lista."""
+    return (end.year - start.year) * 12 + end.month - start.month + 1
+
+
 def _average(total: Decimal, months: int) -> Decimal:
-    return (total / months).quantize(_CENT, rounding=ROUND_HALF_EVEN)
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        return total / months
+
+
+def _share(part: Decimal, whole: Decimal) -> Decimal:
+    if not whole:
+        return Decimal(0)
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        return part / whole
 
 
 def _class_of(event: IncomeEvent, classes: Mapping[str, AssetClass]) -> str:
@@ -114,7 +125,7 @@ def _groups(
             currency=currency,
             total=Money(total, currency),
             monthly_average=Money(_average(total, months), currency),
-            share=(total / totals[currency]).quantize(_SHARE) if totals[currency] else Decimal(0),
+            share=_share(total, totals[currency]),
             months_paid=len(paid[(name, currency)]),
         )
         for (name, currency), total in sums.items()
@@ -128,9 +139,9 @@ def analyze_income(
 ) -> IncomeAnalysis:
     if filters.start > filters.end:
         raise InvalidPeriodError("O início do período precisa ser antes do fim.")
-    months = list(month_range(filters.start, filters.end))
-    if len(months) > MAX_MONTHS:
+    if _months_between(filters.start, filters.end) > MAX_MONTHS:
         raise InvalidPeriodError(f"Escolha um período de até {MAX_MONTHS // 12} anos.")
+    months = list(month_range(filters.start, filters.end))
     every = list(events)
 
     def selected(event: IncomeEvent) -> bool:

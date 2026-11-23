@@ -2,7 +2,6 @@
 
 import uuid
 from datetime import date, datetime
-from decimal import Decimal
 from typing import Annotated, Literal
 
 from fastapi import (
@@ -258,11 +257,6 @@ class ValueHistoryOut(BaseModel):
     points: list[ValuePointOut]
 
 
-def _gain_pct(invested: Decimal, market: Decimal) -> str | None:
-    """Ganho de capital em % do aplicado (sem aplicado, não há percentual)."""
-    return pct_out((market - invested) / invested * 100) if invested else None
-
-
 @router.get("/portfolio/value-history")
 def value_history(
     *,
@@ -318,8 +312,8 @@ def value_history(
                 market_value=money_out(point.market_value),
                 income=money_out(point.income),
                 without_price=point.without_price,
-                gain=money_out(point.market_value - point.invested),
-                gain_pct=_gain_pct(point.invested.amount, point.market_value.amount),
+                gain=money_out(point.gain),
+                gain_pct=pct_out(point.gain_pct),
             )
             for point in points
         ],

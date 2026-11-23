@@ -10,7 +10,7 @@ from decimal import Decimal
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 from carteira.adapters.persistence.repositories import (
     AssetRepository,
@@ -28,6 +28,7 @@ from carteira.api.deps import (
     require_web_client,
 )
 from carteira.api.formatting import cents, money_out, pct_out, plain
+from carteira.api.routes.holdings import ClassName
 from carteira.application import income as income_cases
 from carteira.application import income_analysis as analysis_cases
 from carteira.application.allocation import resolve_classes
@@ -42,8 +43,11 @@ Ledger = Annotated[LedgerRepository, Depends(ledger)]
 Income = Annotated[IncomeRepository, Depends(income)]
 Audit = Annotated[AuditRepository, Depends(audit)]
 Assets = Annotated[AssetRepository, Depends(assets)]
-# Até 50 valores por filtro repetido (?kind=...&kind=...): consulta de tamanho limitado.
-FilterValues = Annotated[list[str], Query(max_length=50)]
+# Até 50 valores por filtro repetido (?kind=...&kind=...), cada um no formato do campo:
+# consulta de tamanho limitado e nada fora dos tipos, classes e tickers conhecidos.
+KindName = Literal["dividendo", "jcp", "rendimento", "outro"]
+TickerFilter = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=12)]
+_UNREADABLE = "Não foi possível montar a análise com os dados salvos."
 _NOT_FOUND = "Provento não encontrado."
 
 
@@ -196,29 +200,32 @@ def analysis(  # noqa: PLR0917 - repositórios e os filtros da consulta
     today: Today,
     start: Annotated[str | None, Query(max_length=7)] = None,
     end: Annotated[str | None, Query(max_length=7)] = None,
-    kind: FilterValues = [],  # noqa: B006 - padrão imutável na prática (FastAPI copia)
-    asset_class: FilterValues = [],  # noqa: B006
-    ticker: FilterValues = [],  # noqa: B006
+    kind: Annotated[list[KindName], Query(max_length=50)] = [],  # noqa: B006 - FastAPI copia
+    asset_class: Annotated[list[ClassName], Query(max_length=50)] = [],  # noqa: B006
+    ticker: Annotated[list[TickerFilter], Query(max_length=50)] = [],  # noqa: B006
 ) -> AnalysisOut:
     """Proventos da carteira em uso com filtros (período AAAA-MM, tipo, classe, ativo):
     totais e média mensal do período, mês a mês e agrupamentos. Padrão: últimos 12 meses."""
     first, last = analysis_cases.default_period(today)
-    events = [view.event for view in income_cases.list_income(income_repo, repo, user_id)]
-    pairs = {(event.ticker, event.amount.currency) for event in events}
-    classes = resolve_classes(
-        sorted(pairs, key=lambda p: (p[0], p[1].value)), asset_repo.classes(user_id)
-    )
     filters = analysis_cases.IncomeFilters(
         _month_param(start, first),
         _month_param(end, last),
         kinds=frozenset(kind),
         classes=frozenset(asset_class),
-        tickers=frozenset(t.strip().upper() for t in ticker),
+        tickers=frozenset(t.upper() for t in ticker),
     )
     try:
+        events = [view.event for view in income_cases.list_income(income_repo, repo, user_id)]
+        pairs = {(event.ticker, event.amount.currency) for event in events}
+        classes = resolve_classes(
+            sorted(pairs, key=lambda p: (p[0], p[1].value)), asset_repo.classes(user_id)
+        )
         result = analysis_cases.analyze_income(events, classes, filters)
-    except (DomainError, ArithmeticError) as exc:
+    except analysis_cases.InvalidPeriodError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
+    except (DomainError, ArithmeticError, ValueError):
+        # Dado antigo fora das regras atuais não pode virar 500 nem expor texto interno.
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, _UNREADABLE) from None
     return AnalysisOut(
         start=str(result.start),
         end=str(result.end),

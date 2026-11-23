@@ -5,7 +5,10 @@ from datetime import date
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session, sessionmaker
 
+from carteira.adapters.persistence.portfolios import PortfolioRepository
+from carteira.adapters.persistence.repositories import UserRepository
 from carteira.api.deps import today
 
 pytestmark = pytest.mark.integration
@@ -83,7 +86,12 @@ def test_several_values_of_one_filter(api: TestClient) -> None:
 
 @pytest.mark.parametrize(
     "params",
-    [{"start": "2026-13"}, {"start": "2026-05", "end": "2026-01"}, {"start": "1990-01"}],
+    [
+        {"start": "2026-13"},
+        {"start": "2026-05", "end": "2026-01"},
+        {"start": "1990-01"},
+        {"start": "1900-01", "end": "9999-12"},
+    ],
 )
 def test_invalid_periods_are_422(api: TestClient, params: dict[str, str]) -> None:
     sign_up_with_income(api)
@@ -106,3 +114,65 @@ def test_analysis_needs_login(api: TestClient) -> None:
     api.cookies.clear()
 
     assert api.get("/income/analysis", headers=WEB).status_code == 401
+
+
+def test_the_average_is_rounded_half_even_only_at_the_edge(api: TestClient) -> None:
+    """R$ 0,25 em 2 meses = 0,125: HALF_EVEN dá 0,12 (HALF_UP daria 0,13)."""
+    api.cookies.clear()
+    api.post("/auth/register", json={"email": "ana@example.com", "password": PASSWORD}, headers=WEB)
+    item = {"pay_date": "2026-03-16", "ticker": "ITSA4", "kind": "dividendo", "amount": "0.25"}
+    assert api.post("/income", json=item, headers=WEB).status_code == 201
+
+    body = api.get(
+        "/income/analysis", params={"start": "2026-02", "end": "2026-03"}, headers=WEB
+    ).json()
+
+    assert body["totals"] == [{"currency": "BRL", "total": "0.25", "monthly_average": "0.12"}]
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "&".join(["kind=dividendo"] * 51),
+        "kind=aluguel",
+        "asset_class=cripto_inexistente",
+        "ticker=" + "A" * 13,
+        "ticker=",
+    ],
+)
+def test_filter_values_are_validated(api: TestClient, query: str) -> None:
+    sign_up_with_income(api)
+
+    assert api.get(f"/income/analysis?{query}", headers=WEB).status_code == 422
+
+
+def test_analysis_is_of_the_portfolio_in_use(
+    api: TestClient, session_factory: sessionmaker[Session]
+) -> None:
+    """Proventos da principal não entram na análise da Carteira 2 da mesma pessoa."""
+    sign_up_with_income(api)
+    with session_factory.begin() as session:
+        user = UserRepository(session).get_by_email("ana@example.com")
+        assert user is not None
+        second = str(PortfolioRepository(session).add(user.id, "Carteira 2").id)
+
+    body = api.get("/income/analysis", headers={**WEB, "x-carteira-portfolio": second}).json()
+
+    assert body["totals"] == []
+    assert body["available_tickers"] == []
+
+
+def test_the_portfolio_of_another_person_is_404(
+    api: TestClient, session_factory: sessionmaker[Session]
+) -> None:
+    sign_up_with_income(api, "ana@example.com")
+    with session_factory.begin() as session:
+        user = UserRepository(session).get_by_email("ana@example.com")
+        assert user is not None
+        hers = str(PortfolioRepository(session).add(user.id, "Carteira 2").id)
+    api.cookies.clear()
+    api.post("/auth/register", json={"email": "bia@example.com", "password": PASSWORD}, headers=WEB)
+
+    response = api.get("/income/analysis", headers={**WEB, "x-carteira-portfolio": hers})
+
+    assert response.status_code == 404

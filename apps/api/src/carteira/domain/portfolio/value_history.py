@@ -43,6 +43,19 @@ class ValuePoint:
     income: Money
     without_price: int
 
+    @property
+    def gain(self) -> Money:
+        """Ganho de capital se vendesse tudo nesse dia: mercado menos aplicado."""
+        return self.market_value - self.invested
+
+    @property
+    def gain_pct(self) -> Decimal | None:
+        """Ganho em % do aplicado, em precisão cheia; sem aplicado, não há percentual."""
+        if not self.invested.amount:
+            return None
+        with localcontext(DOMAIN_DECIMAL_CONTEXT):
+            return self.gain.amount / self.invested.amount * 100
+
 
 def month_end_points(first: date, today: date) -> list[date]:
     """Fins de mês do mês de `first` até o mês anterior ao de hoje; depois, hoje."""
