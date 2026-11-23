@@ -183,3 +183,22 @@ def test_two_income_payments_on_the_same_day_add_up() -> None:
     (point,) = value_series(entries, closes(ITSA4={JAN: "10"}), [JAN], currency=BRL, income=income)
 
     assert point.income == brl("8")
+
+
+def point(invested: str, market: str) -> ValuePoint:
+    zero = Money(Decimal(0), BRL)
+    return ValuePoint(
+        date(2026, 3, 31), BRL, Money(Decimal(invested), BRL), Money(Decimal(market), BRL), zero, 0
+    )
+
+
+def test_gain_is_market_minus_invested_and_can_be_a_loss() -> None:
+    loss = point("1000.00", "800.00")
+
+    assert loss.gain == Money(Decimal("-200.00"), BRL)
+    assert loss.gain_pct == Decimal(-20)
+
+
+def test_gain_pct_needs_something_invested() -> None:
+    assert point("0", "0").gain_pct is None
+    assert point("400.00", "500.00").gain_pct == Decimal(25)

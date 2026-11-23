@@ -36,6 +36,17 @@ const percentFormatter = new Intl.NumberFormat("pt-BR", {
   signDisplay: "exceptZero",
 });
 
+const shareFormatter = new Intl.NumberFormat("pt-BR", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+/** Participação ("66.67" → "66,67%"): sem sinal, porque não é uma variação. */
+export function formatShare(value: string, hidden = false): string {
+  if (hidden) return HIDDEN;
+  return `${shareFormatter.format(Number(value))}%`;
+}
+
 /** "20" → "+20,00%"; recebe o percentual já multiplicado por 100 (vem da API). */
 export function formatPercent(value: string, hidden = false): string {
   if (hidden) return HIDDEN;
