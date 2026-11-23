@@ -22,7 +22,7 @@ import os
 from dataclasses import dataclass
 from typing import Self
 
-from cryptography.exceptions import InvalidTag
+from cryptography.exceptions import InvalidSignature, InvalidTag
 from cryptography.hazmat.primitives import hashes, hmac
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
@@ -87,17 +87,36 @@ def new_wrapped_data_key(master_key_b64: str, *, owner: str) -> bytes:
     return _seal(_master(master_key_b64), data_key, _wrap_context(owner))
 
 
-def keyed_hash(master_key_b64: str, value: str, *, purpose: str) -> str:
-    """HMAC-SHA256 (hex) com uma chave derivada da mestra para esta finalidade."""
-    key = HKDF(
+def _purpose_key(master_key_b64: str, purpose: str) -> bytes:
+    return HKDF(
         algorithm=hashes.SHA256(),
         length=_KEY_BYTES,
         salt=None,
         info=_HASH_CONTEXT.format(purpose=purpose).encode(),
     ).derive(_master_bytes(master_key_b64))
-    mac = hmac.HMAC(key, hashes.SHA256())
-    mac.update(value.encode())
-    return mac.finalize().hex()
+
+
+def keyed_hash(master_key_b64: str, value: str, *, purpose: str) -> str:
+    """HMAC-SHA256 (hex) com uma chave derivada da mestra para esta finalidade."""
+    return keyed_mac(master_key_b64, value.encode(), purpose=purpose).hex()
+
+
+def keyed_mac(master_key_b64: str, data: bytes, *, purpose: str) -> bytes:
+    """HMAC-SHA256 (32 bytes) de `data` com uma chave derivada da mestra."""
+    mac = hmac.HMAC(_purpose_key(master_key_b64, purpose), hashes.SHA256())
+    mac.update(data)
+    return mac.finalize()
+
+
+def keyed_mac_matches(master_key_b64: str, data: bytes, tag: bytes, *, purpose: str) -> bool:
+    """Confere o HMAC em tempo constante."""
+    mac = hmac.HMAC(_purpose_key(master_key_b64, purpose), hashes.SHA256())
+    mac.update(data)
+    try:
+        mac.verify(tag)
+    except InvalidSignature:
+        return False
+    return True
 
 
 @dataclass(frozen=True, slots=True)

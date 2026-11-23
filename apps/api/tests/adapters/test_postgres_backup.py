@@ -1,0 +1,119 @@
+"""Gravação e retenção na pasta (só sistema de arquivos) e, com Docker, dump, conferência
+num container descartável e restauração (PostgreSQL real)."""
+
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import pytest
+from sqlalchemy.orm import Session, sessionmaker
+from testcontainers.community.postgres import PostgresContainer
+
+from carteira.adapters import postgres_backup
+from carteira.adapters.persistence.repositories import UserRepository
+from carteira.core.backup import BackupError, backup_name
+
+NOW = datetime(2026, 11, 23, 6, 0, tzinfo=UTC)
+
+
+def container_id(container: PostgresContainer) -> str:
+    return str(container.get_wrapped_container().id)
+
+
+# --- pasta: sem Docker -----------------------------------------------------------------
+
+
+def test_write_never_leaves_a_half_file_and_cleans_old_partials(tmp_path: Path) -> None:
+    stale = tmp_path / "carteira-20261101T060000Z.dump.age.parcial"
+    stale.write_bytes(b"sobra de uma falha")
+
+    written = postgres_backup.write(tmp_path, b"cifrado", now=NOW)
+
+    assert written.name == backup_name(NOW)
+    assert written.read_bytes() == b"cifrado"
+    assert sorted(p.name for p in tmp_path.iterdir()) == [backup_name(NOW)]
+
+
+def test_prune_keeps_the_retention_and_never_touches_other_files(tmp_path: Path) -> None:
+    for day in range(40):
+        (tmp_path / backup_name(NOW - timedelta(days=day))).write_bytes(b"x")
+    (tmp_path / "notas.txt").write_text("minhas notas", encoding="utf-8")
+    (tmp_path / "carteira-20261399T000000Z.dump.age").write_bytes(b"nome com data invalida")
+
+    pruned = postgres_backup.prune(tmp_path, now=NOW, keep=tmp_path / backup_name(NOW))
+
+    left = {path.name for path in tmp_path.iterdir()}
+    assert {"notas.txt", "carteira-20261399T000000Z.dump.age", backup_name(NOW)} <= left
+    assert len(pruned.removed) + len(left) - 2 == 40
+    assert len(left) - 2 <= 7 + 4 + 12
+
+
+def test_prune_never_removes_the_new_backup_even_with_future_files(tmp_path: Path) -> None:
+    """Doze arquivos com data no futuro não apagam os backups reais nem o recém-gravado."""
+    for month in range(1, 13):
+        (tmp_path / f"carteira-2099{month:02d}01T000000Z.dump.age").write_bytes(b"x")
+    new = tmp_path / backup_name(NOW)
+    new.write_bytes(b"novo")
+
+    pruned = postgres_backup.prune(tmp_path, now=NOW, keep=new)
+
+    assert new.exists()
+    assert pruned.removed == []
+    assert len(pruned.future) == 12
+
+
+def test_prune_skips_folders_with_a_backup_name(tmp_path: Path) -> None:
+    (tmp_path / backup_name(NOW - timedelta(days=500))).mkdir()
+
+    pruned = postgres_backup.prune(tmp_path, now=NOW, keep=tmp_path / backup_name(NOW))
+
+    assert pruned.removed == []
+
+
+@pytest.mark.parametrize(
+    ("user", "database", "container"),
+    [("--file=x", "carteira", "abc"), ("carteira", "-c", "abc"), ("carteira", "db", "--rm")],
+)
+def test_arguments_that_look_like_options_are_refused(
+    user: str, database: str, container: str
+) -> None:
+    with pytest.raises(BackupError, match="inválido"):
+        postgres_backup.dump(container, user=user, database=database)
+
+
+# --- PostgreSQL real -------------------------------------------------------------------
+
+
+@pytest.mark.integration
+def test_dump_check_and_restore_round_trip(
+    postgres_container: PostgresContainer, session_factory: sessionmaker[Session]
+) -> None:
+    with session_factory.begin() as session:
+        UserRepository(session).add("ana@example.com", "hash-qualquer")
+
+    data = postgres_backup.dump(
+        container_id(postgres_container),
+        user=postgres_container.username,
+        database=postgres_container.dbname,
+    )
+    check = postgres_backup.restore_check(data)
+
+    assert data.startswith(b"PGDMP")
+    assert (check.counts["users"], check.counts["portfolios"]) == (1, 1)
+    assert check.migration
+
+
+@pytest.mark.integration
+def test_restore_refuses_a_database_with_tables(postgres_container: PostgresContainer) -> None:
+    with pytest.raises(BackupError, match="banco vazio"):
+        postgres_backup.restore(
+            container_id(postgres_container),
+            user=postgres_container.username,
+            database=postgres_container.dbname,
+            data=b"PGDMP",
+        )
+
+
+@pytest.mark.integration
+def test_a_broken_dump_fails_the_check_and_leaves_no_container(database_url: str) -> None:
+    with pytest.raises(BackupError, match="pg_restore"):
+        postgres_backup.restore_check(b"PGDMP lixo")

@@ -1,21 +1,27 @@
 """Comandos de quem administra o servidor (rodam na máquina do servidor, nunca pela web).
 
     uv run python -m carteira.admin reset-link pessoa@exemplo.com --base-url http://localhost:3000
-    uv run python -m carteira.admin backup-keygen --out D:\\chave-backup.txt
+    uv run python -m carteira.admin backup-keygen --out E:/chave-backup.agekey
     uv run python -m carteira.admin backup
-    uv run python -m carteira.admin backup-check <arquivo> --identity D:\\chave-backup.txt
+    uv run python -m carteira.admin backup-check <arquivo> --identity E:/chave-backup.agekey
+    uv run python -m carteira.admin backup-restore <arquivo> --identity E:/chave.agekey --yes
 
 - `reset-link`: link de redefinição de senha de uso único, válido por 30 minutos
   (ADR 0010). Entregue à pessoa por um canal de confiança; ele não é gravado em log.
-- `backup-keygen`: par de chaves age. A privada vai para o arquivo (guarde fora desta
-  máquina); a pública vai para `BACKUP_AGE_RECIPIENT` no `.env`.
-- `backup`: dump cifrado em `BACKUP_DIR` e retenção de 7 diários, 4 semanais e 12 mensais.
-- `backup-check`: decifra, restaura num banco temporário, conta as linhas e apaga.
-- `backup-decrypt`: decifra um backup num arquivo novo, para restaurar à mão.
+- `backup-keygen`: par de chaves age. A privada vai para um arquivo novo **fora** do
+  repositório e da pasta de backups (guarde fora desta máquina); a pública vai para
+  `BACKUP_AGE_RECIPIENT` no `.env`.
+- `backup`: dump cifrado e autenticado (HMAC com a `APP_MASTER_KEY`) em `BACKUP_DIR`, com
+  retenção de 7 diários, 4 semanais e 12 mensais.
+- `backup-check`: confere a origem, restaura num container descartável sem rede, conta
+  as linhas e apaga o container.
+- `backup-restore`: confere a origem e restaura por stdin no banco do app, só se ele
+  estiver vazio. Nenhum arquivo em claro vai para o disco.
 """
 
 import argparse
 import logging
+import os
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -38,12 +44,15 @@ from carteira.adapters.persistence.repositories import (
     UserRepository,
 )
 from carteira.application import passwords
-from carteira.core.backup import BackupError, decrypt, new_key_pair
+from carteira.core.backup import BackupError, new_key_pair, seal, unseal
 from carteira.core.config import Settings, get_settings
+from carteira.core.crypto import master_key_ready
 from carteira.domain.errors import DomainError
 
 logger = logging.getLogger(__name__)
 ALEMBIC_INI = Path(__file__).resolve().parents[2] / "alembic.ini"
+REPOSITORY = Path(__file__).resolve().parents[4]
+_KEY_FILE_MODE = 0o600
 
 
 def _base(url: str) -> str:
@@ -77,19 +86,38 @@ def current_migration() -> str:
     return head or ""
 
 
-def keygen(out: Path) -> str:
-    """Grava a chave privada em `out` (não sobrescreve) e devolve a pública."""
+def _inside(path: Path, folder: Path) -> bool:
+    return path.resolve().is_relative_to(folder.resolve())
+
+
+def keygen(out: Path, *, forbidden: list[Path]) -> str:
+    """Grava a chave privada num arquivo **novo** (nunca sobrescreve), com permissão só do
+    dono onde o sistema permite, e devolve a pública. Recusa pastas onde a chave ficaria
+    ao lado do que ela protege (o repositório, a pasta de backups)."""
+    if any(_inside(out, folder) for folder in forbidden):
+        raise BackupError(
+            "Grave a chave fora do repositório e da pasta de backups (de preferência num "
+            "pendrive): ao lado dos backups ela deixa de proteger."
+        )
     private, public = new_key_pair()
-    with out.open("x", encoding="utf-8") as file:  # "x": nunca apaga uma chave existente
+    descriptor = os.open(out, os.O_WRONLY | os.O_CREAT | os.O_EXCL, _KEY_FILE_MODE)
+    with os.fdopen(descriptor, "w", encoding="utf-8") as file:
         file.write(
             f"# Chave privada dos backups da Carteira. Guarde fora do computador.\n{private}\n"
         )
     return public
 
 
+def _master(settings: Settings) -> str:
+    key = settings.app_master_key.get_secret_value()
+    if not master_key_ready(key):
+        raise BackupError("Configure a APP_MASTER_KEY: ela autentica os backups.")
+    return key
+
+
 def run_backup(
     settings: Settings, *, container: str | None, now: datetime
-) -> tuple[Path, list[Path]]:
+) -> tuple[Path, postgres_backup.Pruned]:
     if not settings.backup_age_recipient:
         raise BackupError(
             "Configure BACKUP_AGE_RECIPIENT (chave pública age1...) no .env: "
@@ -97,13 +125,21 @@ def run_backup(
         )
     if not settings.backup_dir:
         raise BackupError("Configure BACKUP_DIR (pasta dos backups) no .env.")
+    master = _master(settings)
     target = container or postgres_backup.compose_container()
     data = postgres_backup.dump(target, user=settings.postgres_user, database=settings.postgres_db)
+    sealed = seal(data, recipient=settings.backup_age_recipient, master_key=master)
     folder = Path(settings.backup_dir)
-    written = postgres_backup.write(folder, data, recipient=settings.backup_age_recipient, now=now)
-    removed = postgres_backup.prune(folder)
-    logger.info("backup written bytes=%s removed=%s", written.stat().st_size, len(removed))
-    return written, removed
+    written = postgres_backup.write(folder, sealed, now=now)
+    pruned = postgres_backup.prune(folder, now=now, keep=written)
+    logger.info(
+        "backup written bytes=%s removed=%s future=%s failed=%s",
+        len(sealed),
+        len(pruned.removed),
+        len(pruned.future),
+        len(pruned.failed),
+    )
+    return written, pruned
 
 
 def read_identity(identity_file: Path) -> str:
@@ -113,21 +149,25 @@ def read_identity(identity_file: Path) -> str:
     raise BackupError("O arquivo da chave não tem uma linha AGE-SECRET-KEY-.")
 
 
-def decrypt_to(file: Path, identity_file: Path, out: Path) -> Path:
-    """Decifra o backup em `out` para restaurar à mão (nunca sobrescreve: o arquivo sai
-    **sem cifra**, apague-o logo depois)."""
-    data = decrypt(file.read_bytes(), read_identity(identity_file))
-    with out.open("xb") as target:
-        target.write(data)
-    return out
+def open_backup(settings: Settings, file: Path, identity_file: Path) -> bytes:
+    """Decifra e confere que o backup é deste servidor (em memória; nada vai ao disco)."""
+    return unseal(
+        file.read_bytes(), identity=read_identity(identity_file), master_key=_master(settings)
+    )
 
 
-def run_check(
+def run_check(settings: Settings, file: Path, identity_file: Path) -> postgres_backup.RestoreCheck:
+    return postgres_backup.restore_check(open_backup(settings, file, identity_file))
+
+
+def run_restore(
     settings: Settings, file: Path, identity_file: Path, *, container: str | None
-) -> postgres_backup.RestoreCheck:
-    data = decrypt(file.read_bytes(), read_identity(identity_file))
+) -> None:
+    data = open_backup(settings, file, identity_file)
     target = container or postgres_backup.compose_container()
-    return postgres_backup.restore_check(target, user=settings.postgres_user, data=data)
+    postgres_backup.restore(
+        target, user=settings.postgres_user, database=settings.postgres_db, data=data
+    )
 
 
 def _reset_link(args: argparse.Namespace) -> str:
@@ -140,39 +180,58 @@ def _reset_link(args: argparse.Namespace) -> str:
 
 
 def _keygen(args: argparse.Namespace) -> str:
-    public = keygen(Path(args.out))
+    settings = get_settings()
+    forbidden = [REPOSITORY, *([Path(settings.backup_dir)] if settings.backup_dir else [])]
+    public = keygen(Path(args.out), forbidden=forbidden)
     return (
         f"Chave privada gravada em {args.out}: guarde FORA deste computador "
-        "(pendrive, gerenciador de senhas) e apague a cópia daqui.\n"
+        "(pendrive, gerenciador de senhas).\n"
         f"Ponha a chave pública no .env:\nBACKUP_AGE_RECIPIENT={public}\n"
     )
 
 
 def _backup(args: argparse.Namespace) -> str:
-    written, removed = run_backup(get_settings(), container=args.container, now=datetime.now(UTC))
-    return f"Backup cifrado: {written}\nAntigos apagados pela retenção: {len(removed)}\n"
+    written, pruned = run_backup(get_settings(), container=args.container, now=datetime.now(UTC))
+    lines = [f"Backup cifrado: {written}", f"Antigos apagados pela retenção: {len(pruned.removed)}"]
+    if pruned.future:
+        lines.append(
+            f"AVISO: {len(pruned.future)} backup(s) com data no futuro (relógio errado ou "
+            "arquivo de outra máquina). Não foram apagados; confira a pasta."
+        )
+    if pruned.failed:
+        lines.append(
+            f"AVISO: {len(pruned.failed)} backup(s) antigo(s) não puderam ser apagados "
+            "(arquivo em uso?). O backup novo foi gravado."
+        )
+    return "\n".join(lines) + "\n"
 
 
 def _check(args: argparse.Namespace) -> str:
-    result = run_check(
-        get_settings(), Path(args.file), Path(args.identity), container=args.container
-    )
+    result = run_check(get_settings(), Path(args.file), Path(args.identity))
     expected = current_migration()
     lines = [f"{table}: {count}" for table, count in result.counts.items()]
     status = "OK" if result.migration == expected else f"ATENÇÃO: o código está na {expected}"
     return (
-        "Backup restaurado num banco temporário (já apagado).\n"
+        "Backup conferido num banco descartável (já apagado).\n"
         + "\n".join(lines)
         + f"\nMigração do backup: {result.migration} ({status})\n"
     )
 
 
-def _decrypt(args: argparse.Namespace) -> str:
-    out = decrypt_to(Path(args.file), Path(args.identity), Path(args.out))
-    return f"Dump decifrado em {out}. Ele está SEM cifra: apague-o assim que restaurar.\n"
+def _restore(args: argparse.Namespace) -> str:
+    if not args.yes:
+        raise BackupError(
+            "A restauração grava no banco do app. Confira o arquivo com backup-check e rode "
+            "de novo com --yes."
+        )
+    run_restore(get_settings(), Path(args.file), Path(args.identity), container=args.container)
+    return (
+        "Backup restaurado. Rode as migrações (alembic upgrade head) e, se alguém pediu "
+        "para apagar a conta depois desse backup, apague de novo (veja o runbook).\n"
+    )
 
 
-def main(argv: list[str] | None = None) -> int:
+def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m carteira.admin")
     commands = parser.add_subparsers(dest="command", required=True)
     link = commands.add_parser("reset-link", help="link de redefinição de senha (30 min)")
@@ -185,18 +244,21 @@ def main(argv: list[str] | None = None) -> int:
     backup = commands.add_parser("backup", help="backup cifrado com retenção 7/4/12")
     backup.add_argument("--container", help="container do PostgreSQL (padrão: serviço db)")
     backup.set_defaults(run=_backup)
-    check = commands.add_parser("backup-check", help="restaura e confere um backup")
+    check = commands.add_parser("backup-check", help="confere um backup num banco descartável")
     check.add_argument("file")
     check.add_argument("--identity", required=True, help="arquivo da chave privada")
-    check.add_argument("--container", help="container do PostgreSQL (padrão: serviço db)")
     check.set_defaults(run=_check)
-    plain = commands.add_parser("backup-decrypt", help="decifra um backup para restaurar")
-    plain.add_argument("file")
-    plain.add_argument("--identity", required=True, help="arquivo da chave privada")
-    plain.add_argument("--out", required=True, help="arquivo novo do dump (sem cifra)")
-    plain.set_defaults(run=_decrypt)
-    args = parser.parse_args(argv)
+    restore = commands.add_parser("backup-restore", help="restaura um backup no banco vazio")
+    restore.add_argument("file")
+    restore.add_argument("--identity", required=True, help="arquivo da chave privada")
+    restore.add_argument("--container", help="container do PostgreSQL (padrão: serviço db)")
+    restore.add_argument("--yes", action="store_true", help="confirma a restauração")
+    restore.set_defaults(run=_restore)
+    return parser
 
+
+def main(argv: list[str] | None = None) -> int:
+    args = _parser().parse_args(argv)
     try:
         message: str = args.run(args)
     except (DomainError, ValueError, OSError) as exc:

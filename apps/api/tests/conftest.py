@@ -5,6 +5,7 @@ as migrações do Alembic são aplicadas nele, e as tabelas são esvaziadas apó
 """
 
 import base64
+import contextlib
 import os
 from collections.abc import Iterator
 from datetime import date, timedelta
@@ -35,10 +36,14 @@ def alembic_config(url: str) -> Config:
 @pytest.fixture(scope="session")
 def postgres_container() -> Iterator[PostgresContainer]:
     """O container do PostgreSQL de teste (o backup roda `pg_dump` dentro dele)."""
+    container = None
     try:
         container = PostgresContainer("postgres:16-alpine", driver="psycopg")
         container.start()
     except Exception as exc:
+        if container is not None:
+            with contextlib.suppress(Exception):
+                container.stop()  # criado mas não subiu: não deixa container órfão
         pytest.skip(f"PostgreSQL de teste indisponível (Docker?): {type(exc).__name__}")
     try:
         yield container

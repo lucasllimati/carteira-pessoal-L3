@@ -13,6 +13,8 @@ uploads/
 !apps/api/tests/fixtures/**/*.ofx
 backups/
 *.dump
+# Chave privada dos backups (age): nunca no repositório.
+*.agekey
 *.sql.gz
 *.age
 
