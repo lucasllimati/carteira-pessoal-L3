@@ -74,7 +74,7 @@ def test_export_has_account_imports_and_trades_as_decimal_strings(api: TestClien
     )
     body = response.json()
     assert body["format"] == "carteira-export"
-    assert body["version"] == 8
+    assert body["version"] == 9
     assert body["tax_opening_losses"] == []
     assert body["watchlist"] == []
     assert body["asset_settings"] == []
@@ -259,6 +259,7 @@ def test_delete_account_removes_everything_and_ends_the_session(
             "watchlist_items",
             "tax_opening_losses",
             "portfolios",
+            "darf_payments",
         ):
             assert connection.scalar(text(f"SELECT count(*) FROM {table}")) == 0  # noqa: S608
 
@@ -358,6 +359,9 @@ def add_everything_else(api: TestClient) -> None:
     assert api.put("/watchlist/WEGE3", json=watch, headers=WEB).status_code == 200
     losses = {"comum": "100", "fii": "0"}
     assert api.put("/tax/opening-losses", json=losses, headers=WEB).status_code == 200
+    # Pagamento de DARF (o mês e a data já passaram; a validação usa a data de hoje real).
+    darf = {"paid_on": "2026-02-15", "principal": "10.00"}
+    assert api.put("/tax/darf/2026-01", json=darf, headers=WEB).status_code == 200
 
 
 def test_export_includes_income_classes_targets_and_activity(api: TestClient) -> None:

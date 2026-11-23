@@ -646,6 +646,28 @@ export type TaxMonth = {
   /** Mês isento com venda de unit: a Receita não tem posição oficial. */
   units_exempt: boolean;
   sales: TaxSale[];
+  /** Só no mensal: situação do DARF e o pagamento informado (no IRPF vêm nulos). */
+  status?: DarfStatus | null;
+  payment?: DarfPayment | null;
+};
+
+/** `paid_partial`: o principal pago é menor que o DARF calculado hoje. */
+export type DarfStatus = "nothing_due" | "due" | "overdue" | "paid" | "paid_partial";
+
+/** O DARF pago, como a pessoa informou (valores da guia; multa e juros não são calculados). */
+export type DarfPayment = {
+  paid_on: string;
+  principal: string;
+  fine: string;
+  interest: string;
+  total: string;
+};
+
+export type DarfPaymentInput = {
+  paid_on: string;
+  principal: string;
+  fine?: string;
+  interest?: string;
 };
 
 export type TaxOutsideSale = {
@@ -667,10 +689,74 @@ export type MonthlyTax = {
   opening_losses: TaxLosses;
   months: TaxMonth[];
   outside: TaxOutsideSale[];
+  /** Hoje para a API (fuso de São Paulo): limite da data do pagamento do DARF. */
+  today: string;
+  /** Pagamentos informados de meses fora do relatório (para conferir ou desfazer). */
+  payments_outside: { month: string; payment: DarfPayment }[];
 };
 
-/** Apuração recalculada dos lançamentos (nada de imposto é guardado no servidor). */
-export const getMonthlyTax = () => request<MonthlyTax>("/tax/monthly");
+/** Evento disparado quando um DARF é marcado como pago ou desfeito (o selo do menu relê). */
+export const TAX_CHANGED_EVENT = "carteira:tax-changed";
+
+let monthlyInFlight: { generation: number; promise: Promise<MonthlyTax> } | null = null;
+let monthlyGeneration = 0;
+
+/**
+ * IR mensal (apuração recalculada dos lançamentos). Chamadas ao mesmo tempo na mesma aba
+ * (o selo do menu e a aba Imposto) compartilham o mesmo pedido: a API aceita um relatório
+ * por pessoa por vez (429). Depois de uma mudança (`invalidateMonthlyTax`), um pedido
+ * aberto antes dela não é reaproveitado: o novo sai quando ele terminar (nunca dois
+ * ao mesmo tempo).
+ */
+export function getMonthlyTax(): Promise<MonthlyTax> {
+  if (monthlyInFlight && monthlyInFlight.generation === monthlyGeneration) {
+    return monthlyInFlight.promise;
+  }
+  const previous = monthlyInFlight?.promise.catch(() => undefined) ?? Promise.resolve();
+  const promise: Promise<MonthlyTax> = previous
+    .then(() => request<MonthlyTax>("/tax/monthly"))
+    .finally(() => {
+      if (monthlyInFlight?.promise === promise) monthlyInFlight = null;
+    });
+  monthlyInFlight = { generation: monthlyGeneration, promise };
+  return promise;
+}
+
+/** O imposto pode ter mudado (pagou um DARF, lançou, importou): o próximo pedido é novo. */
+export function invalidateMonthlyTax(): void {
+  monthlyGeneration += 1;
+}
+
+/** Evento disparado quando o histórico muda (lançou, importou, desfez): o imposto pode mudar. */
+export const LEDGER_CHANGED_EVENT = "carteira:ledger-changed";
+
+/** Avisa que o histórico mudou: o próximo imposto é calculado de novo e o selo relê. */
+export function ledgerChanged(): void {
+  invalidateMonthlyTax();
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(LEDGER_CHANGED_EVENT));
+}
+
+function taxChanged(): void {
+  invalidateMonthlyTax();
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(TAX_CHANGED_EVENT));
+}
+
+/** Marca o DARF do mês ("AAAA-MM") como pago, com a data e os valores da guia. */
+export async function payDarf(month: string, input: DarfPaymentInput): Promise<DarfPayment> {
+  const saved = await request<DarfPayment>(`/tax/darf/${encodeURIComponent(month)}`, {
+    method: "PUT",
+    body: JSON.stringify(input),
+    headers: { "Content-Type": "application/json" },
+  });
+  taxChanged();
+  return saved;
+}
+
+/** Desfaz o pagamento informado do mês. */
+export async function unpayDarf(month: string): Promise<void> {
+  await request<void>(`/tax/darf/${encodeURIComponent(month)}`, { method: "DELETE" });
+  taxChanged();
+}
 
 /** Prejuízo a compensar de antes do primeiro lançamento, por grupo. */
 export const setOpeningLosses = (losses: TaxLosses) =>

@@ -54,3 +54,12 @@ def test_month_range_is_inclusive_and_empty_when_reversed() -> None:
         YearMonth(2026, 2),
     ]
     assert month_range(YearMonth(2026, 2), YearMonth(2026, 1)) == []
+
+
+# 2026-02 com dígitos de largura total (U+FF10 a U+FF19).
+FULLWIDTH_MONTH = "".join(chr(0xFF10 + int(d)) if d.isdigit() else d for d in "2026-02")
+
+
+def test_year_month_parse_accepts_only_ascii_digits() -> None:
+    with pytest.raises(InvalidTransactionError):
+        YearMonth.parse(FULLWIDTH_MONTH)

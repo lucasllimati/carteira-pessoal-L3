@@ -36,7 +36,8 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v7: + se a verificação em duas etapas está ligada (`two_factor`; nunca o segredo nem
 #     os códigos de recuperação).
 # v8: + carteiras (`portfolios`) e `portfolio_id` em cada linha de dado por carteira.
-EXPORT_VERSION: Final = 8
+# v9: + DARFs marcados como pagos (`darf_payments`: mês, data e valores da guia).
+EXPORT_VERSION: Final = 9
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -218,6 +219,17 @@ def _holdings_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonVal
         },
         "tax_opening_losses": [
             {"pool": row.pool, "amount": str(row.amount)} for row in data.tax.list_rows(user_id)
+        ],
+        "darf_payments": [
+            {
+                "month": row.period.strftime("%Y-%m"),
+                "paid_on": row.paid_on.isoformat(),
+                "principal": str(row.principal),
+                "fine": str(row.fine),
+                "interest": str(row.interest),
+                "currency": row.currency,
+            }
+            for row in data.tax.payments(user_id).values()
         ],
     }
 

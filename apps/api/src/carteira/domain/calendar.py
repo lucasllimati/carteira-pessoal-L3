@@ -12,7 +12,8 @@ from typing import Self
 
 from carteira.domain.errors import InvalidTransactionError
 
-_TEXT = re.compile(r"(\d{4})-(\d{2})")
+# re.ASCII: só 0-9 (dígitos de largura total ou de outras escritas não valem).
+_TEXT = re.compile(r"(\d{4})-(\d{2})", re.ASCII)
 _MIN_YEAR = 1900
 _MAX_YEAR = 9999
 _MONTHS = 12

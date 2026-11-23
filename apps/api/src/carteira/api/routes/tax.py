@@ -5,6 +5,9 @@
   o DARF; e as vendas que ficam fora da apuração mensal, com o motivo.
 - `PUT /tax/opening-losses`: prejuízo a compensar de antes do primeiro lançamento
   (operações comuns e FII). Mutação: exige o header anti-CSRF.
+- `PUT /tax/darf/{AAAA-MM}` e `DELETE /tax/darf/{AAAA-MM}`: o DARF pago informado pela
+  pessoa (data e valores da guia; nada calculado). O mensal traz a situação de cada mês
+  (`status`), o pagamento, o `today` da API e os pagamentos de meses fora do relatório.
 - `GET /tax/irpf?year=AAAA`: o que vai para a declaração do ano (padrão: o ano
   anterior). Bens e Direitos de bolsa pelo custo em 31/12, rendimentos por ativo e a
   renda variável do ano; exterior e investimentos pelo valor ficam para conferir.
@@ -46,8 +49,10 @@ from carteira.api.deps import (
 )
 from carteira.api.formatting import cents, money_out, plain
 from carteira.api.report_gate import ReportBusyError, ReportGate, get_report_gate
+from carteira.application import darf_payments as darf_cases
 from carteira.application import irpf as irpf_cases
 from carteira.application import tax as tax_cases
+from carteira.domain.calendar import YearMonth
 from carteira.domain.errors import DomainError
 from carteira.domain.money import Currency, Money
 from carteira.domain.tax import irpf as codes
@@ -94,6 +99,16 @@ class SaleOut(BaseModel):
     cost_pending: bool
 
 
+class PaymentOut(BaseModel):
+    """O DARF pago, como a pessoa informou (valores da guia; nada calculado aqui)."""
+
+    paid_on: date
+    principal: str
+    fine: str
+    interest: str
+    total: str
+
+
 class MonthOut(BaseModel):
     month: str
     stock_sales: str
@@ -113,6 +128,10 @@ class MonthOut(BaseModel):
     cost_pending: bool
     units_exempt: bool
     sales: list[SaleOut]
+    # Só no mensal (o IRPF não traz): situação do DARF (nothing_due, due, overdue, paid
+    # ou paid_partial) e o pagamento informado.
+    status: str | None = None
+    payment: PaymentOut | None = None
 
 
 class OutsideOut(BaseModel):
@@ -138,14 +157,25 @@ class SourceOut(BaseModel):
     url: str
 
 
+class PaymentOutsideOut(BaseModel):
+    """Pagamento informado de um mês que não está no relatório (sem venda, ou que saiu
+    dele): fica visível para a pessoa conferir ou desfazer."""
+
+    month: str
+    payment: PaymentOut
+
+
 class MonthlyTaxOut(BaseModel):
     disclaimer: str
+    # Hoje para a API (fuso do app): a web usa no limite da data do pagamento.
+    today: date
     # Limite de isenção das ações vigente hoje (termômetro do mês corrente).
     stock_exemption_limit_now: str
     sources: list[SourceOut]
     opening_losses: LossesOut
     months: list[MonthOut]
     outside: list[OutsideOut]
+    payments_outside: list[PaymentOutsideOut]
 
 
 class LossesIn(BaseModel):
@@ -169,7 +199,24 @@ def _pool_out(pool: TaxPool, item: PoolMonth) -> PoolOut:
     )
 
 
-def _month_out(item: MonthTax) -> MonthOut:
+def _payment_out(payment: darf_cases.DarfPayment) -> PaymentOut:
+    return PaymentOut(
+        paid_on=payment.paid_on,
+        principal=money_out(Money(payment.principal, Currency.BRL)),
+        fine=money_out(Money(payment.fine, Currency.BRL)),
+        interest=money_out(Money(payment.interest, Currency.BRL)),
+        total=money_out(Money(payment.total, Currency.BRL)),
+    )
+
+
+def _month_out(
+    item: MonthTax, payment: darf_cases.DarfPayment | None = None, today: date | None = None
+) -> MonthOut:
+    status = (
+        None
+        if today is None
+        else darf_cases.darf_status(item.darf.amount, item.due_date, payment, today).value
+    )
     return MonthOut(
         month=str(item.month),
         stock_sales=money_out(item.stock_sales),
@@ -200,6 +247,8 @@ def _month_out(item: MonthTax) -> MonthOut:
             )
             for s in item.sales
         ],
+        status=status,
+        payment=_payment_out(payment) if payment is not None else None,
     )
 
 
@@ -240,16 +289,18 @@ def monthly(  # noqa: PLR0917 - repositórios, limite e cabeçalhos do relatóri
     try:
         with _report_slot(gate, user_id):
             report = tax_cases.tax_report(repo, asset_repo, tax_repo, user_id)
+            payments = darf_cases.payments_by_month(tax_repo, user_id)
     except (ArithmeticError, DomainError):
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT, "Valores fora do intervalo aceito."
         ) from None
     return MonthlyTaxOut(
         disclaimer=DISCLAIMER,
+        today=today,
         stock_exemption_limit_now=cents(in_force(STOCK_EXEMPTION_LIMIT, today)),
         sources=[SourceOut(citation=s.citation, url=s.url) for s in sources_in_force(today)],
         opening_losses=_losses_out(report.opening_losses),
-        months=[_month_out(m) for m in report.months],
+        months=[_month_out(m, payments.get(m.month), today) for m in report.months],
         outside=[
             OutsideOut(
                 trade_date=o.day,
@@ -261,7 +312,72 @@ def monthly(  # noqa: PLR0917 - repositórios, limite e cabeçalhos do relatóri
             )
             for o in report.outside
         ],
+        payments_outside=[
+            PaymentOutsideOut(month=str(month), payment=_payment_out(payment))
+            for month, payment in sorted(payments.items())
+            if month not in {m.month for m in report.months}
+        ],
     )
+
+
+class DarfPaymentIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    paid_on: date
+    principal: Decimal = Field(gt=0, max_digits=15, decimal_places=2)
+    fine: Decimal = Field(default=Decimal(0), ge=0, max_digits=15, decimal_places=2)
+    interest: Decimal = Field(default=Decimal(0), ge=0, max_digits=15, decimal_places=2)
+
+
+def _month_of(text: str) -> YearMonth:
+    try:
+        return YearMonth.parse(text)
+    except DomainError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
+
+
+@router.put("/darf/{month}", dependencies=[Depends(require_web_client)])
+def pay_darf(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
+    month: str,
+    body: DarfPaymentIn,
+    user_id: CurrentUserId,
+    tax_repo: Tax,
+    audit_repo: Audit,
+    today: Today,
+    response: Response,
+) -> PaymentOut:
+    """Marca o DARF do mês de apuração como pago (data e valores da guia)."""
+    _no_store(response)
+    period = _month_of(month)
+    try:
+        payment = darf_cases.record_payment(
+            tax_repo,
+            user_id,
+            period,
+            paid_on=body.paid_on,
+            principal=body.principal,
+            fine=body.fine,
+            interest=body.interest,
+            today=today,
+        )
+    except DomainError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
+    audit_repo.record(user_id, "tax.darf_paid", f"DARF de {period} marcado como pago")
+    return _payment_out(payment)
+
+
+@router.delete(
+    "/darf/{month}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_web_client)],
+)
+def unpay_darf(month: str, user_id: CurrentUserId, tax_repo: Tax, audit_repo: Audit) -> None:
+    period = _month_of(month)
+    try:
+        darf_cases.remove_payment(tax_repo, user_id, period)
+    except darf_cases.DarfPaymentNotFoundError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from None
+    audit_repo.record(user_id, "tax.darf_unpaid", f"Pagamento do DARF de {period} desfeito")
 
 
 @router.put("/opening-losses", dependencies=[Depends(require_web_client)])

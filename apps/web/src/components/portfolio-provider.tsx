@@ -293,7 +293,11 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       refreshPortfolios,
       pinActivePortfolio,
       retry,
-      refresh: () => reload(quotesRef.current),
+      refresh: async () => {
+        // Depois de lançar, editar, classificar: o imposto pode ter mudado.
+        api.ledgerChanged();
+        await reload(quotesRef.current);
+      },
       signIn: async (email, password) => {
         const result = await api.login(email, password);
         if (result.two_factor_required || result.email === null) return "two_factor";
@@ -327,6 +331,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
           const result = await api.importFile(file);
           // Trocou de carteira durante a importação: o resultado não é desta carteira.
           if (started === generation.current) setLastImport(result);
+          api.ledgerChanged();
           await reload(quotesRef.current);
         } catch (error) {
           handleError(error);
@@ -336,6 +341,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
         setStatus({ kind: "loading", message: "Desfazendo a importação…" });
         try {
           await api.deleteImport(id);
+          api.ledgerChanged();
           setLastImport(null);
           await reload(quotesRef.current);
         } catch (error) {

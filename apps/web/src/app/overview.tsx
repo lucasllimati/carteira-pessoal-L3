@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useState } from "react";
 
+import { DarfAlertCard } from "@/components/darf-attention";
 import { AllocationList } from "@/components/allocation-list";
 import {
   AlertsCard,
@@ -68,6 +69,7 @@ export function Overview() {
 
   return (
     <div className="flex flex-col gap-6">
+      <DarfAlertCard />
       <MarketTape />
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
         <div className="xl:col-span-8">

@@ -37,11 +37,11 @@ Restrições:
 
 ## Alternativas consideradas
 
-- **Gravar a apuração de cada mês:** permitiria marcar DARF pago, mas guardaria um valor derivado que fica errado quando um lançamento muda. Fica para depois, se a pessoa quiser registrar pagamentos.
+- **Gravar a apuração de cada mês:** permitiria marcar DARF pago, mas guardaria um valor derivado que fica errado quando um lançamento muda. Fica para depois, se a pessoa quiser registrar pagamentos. (Em 2026-11-22 o DARF pago passou a ser registrado sem gravar a apuração: só o fato informado pela pessoa, com a situação derivada na consulta.)
 - **Emitir o DARF:** a emissão fica no Sicalc da Receita. O app mostra valor, código e vencimento, e não lida com dados de pagamento.
 
 ## Consequências
 
 - **Positivas:** nada fiscal fica desatualizado; cada número tem fonte; mudança de lei é uma versão nova, sem mexer nas antigas.
-- **Negativas:** ainda não há registro de DARF pago. O vencimento pode ficar antes do real (até um mês, numa venda no fim do mês liquidada no seguinte). Com várias corretoras, o IRRF real pode diferir do estimado.
+- **Negativas:** o registro de DARF pago só chegou em 2026-11-22 (`darf_payments`, plano `docs/plans/2026-11-22-darf-payments.md`), como dado informado pela pessoa, sem gravar a apuração. O vencimento pode ficar antes do real (até um mês, numa venda no fim do mês liquidada no seguinte). Com várias corretoras, o IRRF real pode diferir do estimado.
 - **A revisar:** a tabela de códigos de cada declaração nova; a Lei 15.270/2025 (IRPFM) quando for regulamentada; o exterior quando a PTAX entrar.

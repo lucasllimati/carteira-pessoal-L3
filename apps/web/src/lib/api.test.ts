@@ -11,6 +11,8 @@ import {
   revokeOtherSessions,
   ServiceUnavailableError,
   UnauthorizedError,
+  getMonthlyTax,
+  invalidateMonthlyTax,
 } from "./api";
 
 function mockFetch(status: number, body: unknown) {
@@ -196,5 +198,48 @@ describe("cliente da API", () => {
     mockFetch(403, { detail: "Senha incorreta." });
 
     await expect(deleteAccount("errada", "APAGAR")).rejects.toThrow("Senha incorreta.");
+  });
+});
+
+describe("imposto mensal compartilhado", () => {
+  it("duas chamadas ao mesmo tempo viram um pedido só (a API aceita um relatório por vez)", async () => {
+    const fetchMock = mockFetch(200, { months: [] });
+
+    const [first, second] = await Promise.all([getMonthlyTax(), getMonthlyTax()]);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(first).toEqual(second);
+    await getMonthlyTax();
+    expect(fetchMock).toHaveBeenCalledTimes(2); // depois de terminar, um pedido novo
+  });
+});
+
+describe("imposto mensal depois de marcar um DARF como pago", () => {
+  it("um pedido começado antes da gravação não é reaproveitado depois dela", async () => {
+    let release: () => void = () => {};
+    const fetchMock = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise<Response>((resolve) => {
+            release = () =>
+              resolve(new Response(JSON.stringify({ months: [], stale: true }), { status: 200 }));
+          }),
+      )
+      .mockImplementation(
+        async () => new Response(JSON.stringify({ months: [], stale: false }), { status: 200 }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const before = getMonthlyTax();
+    invalidateMonthlyTax(); // gravou um pagamento enquanto o pedido estava aberto
+    const after = getMonthlyTax();
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(fetchMock).toHaveBeenCalledTimes(1); // o novo espera o anterior terminar
+    release();
+
+    await expect(before).resolves.toMatchObject({ stale: true });
+    await expect(after).resolves.toMatchObject({ stale: false });
+    expect(fetchMock).toHaveBeenCalledTimes(2); // um depois do outro, nunca ao mesmo tempo
   });
 });
