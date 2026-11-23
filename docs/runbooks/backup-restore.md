@@ -1,18 +1,117 @@
-# Backup e restore
+# Backup cifrado e restauração
 
-> Esqueleto: os comandos finais entram junto com o deploy da Fase 1.
+O banco tem tudo: lançamentos, proventos, imposto, contas da família. Sem backup, um disco que falhe leva tudo. Este runbook monta o backup diário cifrado, o teste mensal e a restauração. Os comandos vivem em `carteira.admin` e o plano está em `docs/plans/2026-11-23-encrypted-backup.md`.
 
-## Backup (diário)
-1. `pg_dump --format=custom` do banco.
-2. Cifrar com `age` usando a chave pública de backup (a chave privada fica fora da máquina).
-3. Copiar para um destino externo; manter 7 diários, 4 semanais e 12 mensais.
+## Antes de tudo: as duas chaves que você precisa guardar
 
-## Restore (testar todo mês)
-1. Decifrar com a chave privada `age`.
-2. `pg_restore` num banco temporário.
-3. Rodar `uv run pytest -m integration` apontando para ele e conferir totais por usuário.
-4. Registrar data e resultado do teste.
+| O quê | Onde fica | Sem ela |
+|---|---|---|
+| **Chave privada dos backups** (arquivo `.agekey`, linha `AGE-SECRET-KEY-...`) | **Fora do computador**: pendrive e gerenciador de senhas. Nunca dentro do projeto nem da pasta de backups (o comando recusa) | Os backups não abrem. Ninguém consegue recuperar. |
+| **`APP_MASTER_KEY`** (no `.env`) | Copie para o gerenciador de senhas | O backup não é aceito (ele é autenticado por ela) e, restaurado, o 2FA e os campos cifrados de cada pessoa não abrem. |
 
-## Rotação da chave mestra
+Como funciona a proteção:
+
+- **Cifra:** o backup é cifrado para a chave **pública** (`age1...`). Quem tiver o computador ou a pasta dos backups não consegue lê-los.
+- **Autenticação:** dentro de cada backup vai uma assinatura (HMAC) feita com a `APP_MASTER_KEY`. Conferir e restaurar recusam arquivos sem essa assinatura. Um backup forjado por quem só tem a chave pública nunca chega ao banco.
+
+## Configurar (uma vez)
+
+1. Gere o par de chaves, gravando a privada direto no pendrive:
+
+   ```bash
+   uv run python -m carteira.admin backup-keygen --out E:\chave-backup-carteira.agekey
+   ```
+
+   O comando nunca sobrescreve um arquivo existente. Guarde o arquivo também no gerenciador de senhas.
+
+2. No `.env`, acrescente (você mesmo edita o `.env`):
+
+   ```dotenv
+   BACKUP_AGE_RECIPIENT=age1...        # a chave pública que o comando mostrou
+   BACKUP_DIR=D:\Backups\Carteira      # disco externo ou pasta sincronizada com a nuvem
+   ```
+
+3. Faça o primeiro backup, com o banco no ar (`docker compose up -d db`):
+
+   ```bash
+   uv run python -m carteira.admin backup
+   ```
+
+   O backup é gravado em `BACKUP_DIR` com o nome `carteira-AAAAMMDDTHHMMSSZ.dump.age`.
+   - O horário no nome é em **UTC**. Um backup às 03:00 de Brasília vira `T060000Z`.
+   - O arquivo só aparece com esse nome depois de completo.
+
+## Backup diário (Agendador de Tarefas do Windows)
+
+No PowerShell, troque o caminho e rode uma vez:
+
+```powershell
+schtasks /Create /TN "Carteira - backup" /SC DAILY /ST 03:00 /F `
+  /TR "cmd /c cd /d C:\caminho\do\carteira-pessoal-L3 && uv run --frozen python -m carteira.admin backup >> %LOCALAPPDATA%\carteira-backup.log 2>&1"
+```
+
+- **Quando roda:** a tarefa roda **só com você logado**, com o computador ligado e o Docker Desktop aberto. Se não rodar num dia, o próximo cobre.
+- **Ninguém avisa se falhar.** Uma vez por semana, olhe o fim de `%LOCALAPPDATA%\carteira-backup.log` e a data do arquivo mais novo em `BACKUP_DIR`.
+- **Branch:** o backup roda o código que estiver na pasta. Deixe-a na `main`, não num branch em desenvolvimento.
+- **Retenção automática:** a cada backup ficam o mais recente de cada um dos últimos 7 dias, de cada uma das últimas 4 semanas e de cada um dos últimos 12 meses, no horário de Brasília.
+  - Só arquivos com o padrão `carteira-*.dump.age` são apagados. Outros arquivos da pasta nunca são tocados.
+  - Arquivos com data no futuro (relógio errado ou vindos de outra máquina) não são apagados e aparecem como **AVISO** na saída.
+  - Se um arquivo antigo estiver preso pela sincronização, o backup novo é gravado mesmo assim e a saída avisa.
+
+## Teste de restauração (todo mês, 2 minutos)
+
+Com o pendrive da chave conectado:
+
+```bash
+uv run python -m carteira.admin backup-check "D:\Backups\Carteira\carteira-20261123T060000Z.dump.age" --identity E:\chave-backup-carteira.agekey
+```
+
+O comando:
+
+1. decifra o backup e confere que ele foi gerado por este servidor;
+2. sobe um PostgreSQL **descartável e sem rede** (não toca no banco do app);
+3. restaura o backup nele;
+4. mostra quantas pessoas, carteiras, lançamentos, proventos, investimentos e eventos de auditoria o backup tem, e a versão da migração;
+5. apaga o container, mesmo se algo falhar.
+
+Confira se os números fazem sentido. "ATENÇÃO" na migração quer dizer que o backup é de antes da última atualização do código. Isso é normal para backups antigos.
+
+Registre só **data, arquivo e OK/falha** (nunca as contagens, que dizem quantas pessoas e lançamentos a família tem):
+
+| Data | Arquivo | OK? |
+|---|---|---|
+| | | |
+
+## Restaurar de verdade (perdi o banco)
+
+A restauração manda o backup direto para o banco, sem gravar nada em claro no disco, e **só roda num banco vazio**.
+
+1. Rode antes o `backup-check` no arquivo escolhido.
+2. Deixe o banco vazio. Escolha um dos caminhos:
+   - **Disco novo ou volume perdido:** `docker compose up -d db` já cria um banco vazio.
+   - **Banco antigo ainda existe e você quer substituí-lo** (apaga tudo do banco atual):
+
+     ```bash
+     docker compose down
+     docker volume rm carteira-pessoal-l3_pgdata
+     docker compose up -d db
+     ```
+
+     Não suba a API antes de restaurar: ela não cria tabelas, mas as migrações sim.
+3. Restaure:
+
+   ```bash
+   uv run python -m carteira.admin backup-restore "D:\Backups\Carteira\ARQUIVO.dump.age" --identity E:\chave-backup-carteira.agekey --yes
+   ```
+
+   O comando usa o usuário e o banco do `.env` (`POSTGRES_USER` e `POSTGRES_DB`).
+4. Ponha no `.env` a **mesma** `APP_MASTER_KEY` de antes.
+5. Rode `uv run alembic -c apps/api/alembic.ini upgrade head` e suba a API.
+6. **LGPD:** se alguém apagou a conta depois da data desse backup, a conta voltou com a restauração. Apague de novo, em Conta e privacidade ou pedindo à pessoa. Os backups guardam contas apagadas por até 12 meses: depois disso, elas saem pela retenção.
+
+## Rotação da chave mestra (pendente)
+
 1. Gerar a nova chave; recifrar as chaves de usuário (envelope) com a nova; os dados não precisam ser recifrados.
 2. Atualizar o segredo do ambiente; revogar a antiga após validação.
+
+Ainda não há comando para isso (roadmap). Atenção: backups feitos com a chave antiga só são aceitos com a chave antiga.

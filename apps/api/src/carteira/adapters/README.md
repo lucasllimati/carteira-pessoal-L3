@@ -6,6 +6,7 @@ Implementações concretas das portas definidas no domínio. É o único lugar c
 |---|---|
 | `connectors` | Leitores de arquivos que viram lançamentos: modelo CSV e Excel de Negociação da B3 ([README](connectors/README.md)). Próximos: notas SINACOR (XP, Rico, Nubank), extrato Nomad, OFX, Pluggy (opt-in). |
 | `market_data` | Provedores de mercado: cotações pelo Yahoo Finance, opt-in ([README](market_data/README.md)). Próximos: proventos, Tesouro Transparente, BCB (SGS e PTAX). |
+| `postgres_backup.py` | I/O do backup, sempre por `docker` (sem shell, com prazo; usuário, banco e container validados): `compose_container` (serviço `db`), `dump` (`pg_dump` custom dentro do container), `write` (grava o arquivo já cifrado por temporário + rename e apaga temporários antigos), `prune` (retenção; nunca apaga o recém-gravado, datas no futuro, links ou outros arquivos; falha ao apagar vira aviso), `restore_check` (container **descartável sem rede**, `pg_restore` por stdin, contagem fixa das tabelas principais e da migração, container sempre apagado) e `restore` (por stdin no banco do app, só se ele não tiver tabelas). Erros sem repetir a saída do banco. |
 
 Planejado: `persistence` (modelos SQLAlchemy, repositórios sempre filtrando por `user_id`, migrações Alembic), que depende do PostgreSQL (Docker).
 

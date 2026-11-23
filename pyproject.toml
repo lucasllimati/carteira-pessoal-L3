@@ -70,6 +70,12 @@ packages = ["carteira"]
 plugins = ["pydantic.mypy"]
 warn_unreachable = true
 
+# pyrage (cifra age dos backups) não publica tipos: só `core/backup.py` a usa, com
+# funções tipadas por cima.
+[[tool.mypy.overrides]]
+module = ["pyrage", "pyrage.*"]
+ignore_missing_imports = true
+
 # ---------------------------------------------------------------- pytest
 [tool.pytest.ini_options]
 testpaths = ["apps/api/tests"]

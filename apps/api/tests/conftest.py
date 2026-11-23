@@ -5,6 +5,7 @@ as migrações do Alembic são aplicadas nele, e as tabelas são esvaziadas apó
 """
 
 import base64
+import contextlib
 import os
 from collections.abc import Iterator
 from datetime import date, timedelta
@@ -17,6 +18,7 @@ from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
 from sqlalchemy.orm import Session, sessionmaker
+from testcontainers.community.postgres import PostgresContainer
 
 from carteira.adapters.persistence.db import make_engine, make_session_factory
 from carteira.core.config import AppEnv, Settings
@@ -32,15 +34,26 @@ def alembic_config(url: str) -> Config:
 
 
 @pytest.fixture(scope="session")
-def database_url() -> Iterator[str]:
+def postgres_container() -> Iterator[PostgresContainer]:
+    """O container do PostgreSQL de teste (o backup roda `pg_dump` dentro dele)."""
+    container = None
     try:
-        from testcontainers.community.postgres import PostgresContainer  # noqa: PLC0415
-
         container = PostgresContainer("postgres:16-alpine", driver="psycopg")
         container.start()
     except Exception as exc:
+        if container is not None:
+            with contextlib.suppress(Exception):
+                container.stop()  # criado mas não subiu: não deixa container órfão
         pytest.skip(f"PostgreSQL de teste indisponível (Docker?): {type(exc).__name__}")
-    url = container.get_connection_url()
+    try:
+        yield container
+    finally:
+        container.stop()
+
+
+@pytest.fixture(scope="session")
+def database_url(postgres_container: PostgresContainer) -> Iterator[str]:
+    url = postgres_container.get_connection_url()
     previous = os.environ.get("CARTEIRA_DATABASE_URL")
     os.environ["CARTEIRA_DATABASE_URL"] = url
     try:
@@ -51,7 +64,6 @@ def database_url() -> Iterator[str]:
             os.environ.pop("CARTEIRA_DATABASE_URL", None)
         else:
             os.environ["CARTEIRA_DATABASE_URL"] = previous
-        container.stop()
 
 
 @pytest.fixture
