@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { formatDate, formatMoney, formatPercent, formatQuantity, isNegative } from "./format";
+import {
+  formatDate,
+  formatMoney,
+  formatPercent,
+  formatQuantity,
+  formatShare,
+  isNegative,
+} from "./format";
 
 const plain = (text: string) => text.replace(/\s/g, " ");
 
@@ -53,5 +60,17 @@ describe("formatPercent", () => {
 
   it("oculta no modo privacidade", () => {
     expect(formatPercent("20", true)).toBe("•••••");
+  });
+});
+
+describe("formatShare", () => {
+  it("participação não tem sinal (não é variação)", () => {
+    expect(formatShare("100.00")).toBe("100,00%");
+    expect(formatShare("66.67")).toBe("66,67%");
+    expect(formatShare("0.00")).toBe("0,00%");
+  });
+
+  it("respeita os valores ocultos", () => {
+    expect(formatShare("50.00", true)).not.toContain("50");
   });
 });

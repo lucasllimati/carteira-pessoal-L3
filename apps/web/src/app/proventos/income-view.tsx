@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
-import { ColumnChart } from "@/components/charts/column-chart";
 import { CurrencySwitch } from "@/components/currency-switch";
 import { IncomeForm, KIND_LABEL } from "@/components/income-form";
 import { LoadError } from "@/components/load-error";
@@ -13,25 +12,12 @@ import { usePortfolio } from "@/components/portfolio-provider";
 import { ShowMore } from "@/components/show-more";
 import { PRIMARY } from "@/components/trade-form";
 import { useResource } from "@/components/use-resource";
+import { IncomeAnalysisCard } from "./income-analysis";
 import * as api from "@/lib/api";
 import type { IncomeEventItem, IncomeOverview } from "@/lib/api";
 import type { CurrencyCode } from "@/lib/format";
-import {
-  formatCompactMoney,
-  formatDate,
-  formatMoney,
-  formatMonth,
-  formatMonthLong,
-  formatPercent,
-  toChartNumber,
-} from "@/lib/format";
+import { formatDate, formatMoney, formatPercent, toChartNumber } from "@/lib/format";
 
-type Range = 12 | 24 | 0;
-const RANGES: { value: Range; label: string }[] = [
-  { value: 12, label: "12 meses" },
-  { value: 24, label: "24 meses" },
-  { value: 0, label: "Tudo" },
-];
 const MONTH_NAMES = [
   "Jan",
   "Fev",
@@ -154,12 +140,10 @@ function IncomeDashboard({
 }) {
   const currencies = useMemo(() => data.summary.map((s) => s.currency), [data.summary]);
   const [chosen, setChosen] = useState<CurrencyCode>(currencies[0] ?? "BRL");
-  const [range, setRange] = useState<Range>(12);
   const [limit, setLimit] = useState(15);
   const currency = currencies.includes(chosen) ? chosen : (currencies[0] ?? "BRL");
   const summary = data.summary.find((s) => s.currency === currency);
   const months = data.months.filter((m) => m.currency === currency);
-  const shown = range === 0 ? months : months.slice(-range);
   const tickers = data.tickers.filter((t) => t.currency === currency);
   const events = data.events.filter((e) => e.currency === currency);
   const money = (value: string) => formatMoney(value, currency, hidden);
@@ -182,45 +166,14 @@ function IncomeDashboard({
         </dl>
       )}
 
-      <section
-        aria-labelledby="por-mes"
-        className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="por-mes" className="font-display text-lg font-semibold">
-            Proventos por mês
-          </h2>
-          <div
-            role="group"
-            aria-label="Período"
-            className="bg-mist inline-flex rounded-full p-1 text-sm font-medium"
-          >
-            {RANGES.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                aria-pressed={range === option.value}
-                onClick={() => setRange(option.value)}
-                className={`rounded-full px-3 py-1.5 ${range === option.value ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink"}`}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
-        </div>
-        <ColumnChart
-          ariaLabel={`Proventos recebidos por mês, em ${currency === "BRL" ? "reais" : "dólares"}`}
-          series={[{ name: "Recebido", colorClass: "bg-series-1" }]}
-          formatTick={(value) => formatCompactMoney(value, currency, hidden)}
-          columns={shown.map((m) => ({
-            key: m.month,
-            label: formatMonth(m.month),
-            title: formatMonthLong(m.month),
-            values: [toChartNumber(m.amount)],
-            texts: [money(m.amount)],
-          }))}
-        />
-      </section>
+      <IncomeAnalysisCard
+        currency={currency}
+        hidden={hidden}
+        firstIncome={data.events.reduce<string | null>(
+          (first, e) => (first === null || e.pay_date < first ? e.pay_date : first),
+          null,
+        )}
+      />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
         <section aria-labelledby="por-ativo" className="bg-surface rounded-2xl p-5 sm:p-6">
