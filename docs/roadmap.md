@@ -33,6 +33,7 @@ Estrutura, qualidade, segurança de pipeline, configuração do Claude Code (ADR
 - Metas (reserva, objetivos). ✅ Rebalanceamento por classe (% ideal e plano de aporte).
 - Despesas dedutíveis no IRPF; anexos de comprovantes; simulador de independência financeira.
 - LGPD: exportar/apagar dados. Acesso remoto via Cloudflare Tunnel + Access.
+- ✅ Backup diário cifrado (age, chave pública), retenção 7/4/12 e teste de restauração (2026-11-23, runbook `backup-restore.md`).
 
 ## Fase 4: Inteligência
 - Insights (variação de gastos, assinaturas esquecidas, concentração da carteira).

@@ -55,6 +55,11 @@ class Settings(BaseSettings):
     # nenhuma requisição (ADR 0005).
     benchmarks_enabled: bool = True
 
+    # Backup (`python -m carteira.admin backup`): pasta de destino e a chave **pública**
+    # age (age1...) para cifrar. A chave privada nunca fica nesta máquina.
+    backup_dir: str = ""
+    backup_age_recipient: str = ""
+
     @property
     def is_protected_env(self) -> bool:
         """Ambientes com dados reais: exigem segredos fortes e escondem /docs."""

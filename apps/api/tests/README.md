@@ -4,6 +4,7 @@
 |---|---|
 | `test_health.py` | `GET /health` responde 200 com `status: ok`; `/docs`, `/redoc` e `/openapi.json` respondem em `local` e dão 404 em staging/prod |
 | `test_config.py` | Em staging/prod, `Settings` rejeita chave mestra ausente/curta/não-base64, segredo de sessão curto e senha de banco vazia; em `local` aceita segredos vazios |
+| `test_admin_backup.py` | Integração do backup com o PostgreSQL de teste (fixture `postgres_container`): ida e volta (dump dentro do container, cifra, conferência por restauração), recusa sem chave pública, retenção na pasta sem tocar outros arquivos, chave nunca sobrescrita, chave errada e `backup-decrypt`. |
 | `test_logging.py` | `redact()` mascara CPF, CNPJ e números de cartão e preserva valores comuns; o traceback de exceções e os loggers do uvicorn saem redigidos |
 | `conftest.py` | Fixtures: PostgreSQL real via testcontainers (sobe uma vez por sessão, só se algum teste pedir; aplica as migrações; esvazia as tabelas após cada teste) e o cliente `api` ligado a esse banco. Sem Docker, os testes de integração são pulados. |
 | `core` | `test_security.py` (Argon2id, política de senha, tokens de sessão) e `test_throttle.py` (contagem antes da verificação, teto de chaves, limite por chave, tudo-ou-nada sem gravar quando alguma chave estourou) |
