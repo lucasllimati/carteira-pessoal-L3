@@ -301,7 +301,15 @@ function MobileLink({ item, pathname }: { item: NavItem; pathname: string }) {
       {active && (
         <span aria-hidden="true" className="bg-accent absolute top-0 h-[3px] w-8 rounded-b-full" />
       )}
-      <item.Icon className="size-5" />
+      <span className="relative">
+        <item.Icon className="size-5" />
+        {/* O imposto fica dentro de "Mais" no celular: o selo de DARF aparece aqui. */}
+        {item.href === "/mais" && (
+          <span className="absolute -top-1.5 left-3.5">
+            <DarfMenuBadge />
+          </span>
+        )}
+      </span>
       {item.label}
     </Link>
   );

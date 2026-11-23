@@ -12,6 +12,7 @@ import {
   TaxIcon,
   WalletIcon,
 } from "@/components/icons";
+import { DarfMenuBadge } from "@/components/darf-attention";
 import { SignOutButton } from "@/components/sign-out-button";
 
 // Só aparece com sessão (a moldura mostra login/indisponível no lugar): validação de
@@ -51,6 +52,7 @@ export default function MaisPage() {
               <Link href={href} className={ROW}>
                 <Icon className="text-muted size-5" />
                 <span className="flex-1 font-medium">{label}</span>
+                {href === "/imposto" && <DarfMenuBadge />}
               </Link>
             </li>
           ))}

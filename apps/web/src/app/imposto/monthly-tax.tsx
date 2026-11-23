@@ -9,10 +9,10 @@ import { SignedMoney } from "@/components/finance";
 import { Modal } from "@/components/modal";
 import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
 import * as api from "@/lib/api";
-import type { MonthlyTax, TaxLosses, TaxMonth } from "@/lib/api";
+import type { DarfPayment, MonthlyTax, TaxLosses, TaxMonth } from "@/lib/api";
 import { compareDecimal } from "@/lib/analysis";
 import { formatDate, formatMoney, formatMonthLong } from "@/lib/format";
-import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
+import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
 import {
   carriedLosses,
   darfsByStatus,
@@ -41,7 +41,6 @@ export function MonthlyTaxPanel({
   onChanged: () => Promise<void>;
 }) {
   const now = new Date();
-  const today = todayIso(now);
   const years = taxYears(data.months);
   const [chosenYear, setChosenYear] = useState<number | null>(null);
   const year = chosenYear !== null && years.includes(chosenYear) ? chosenYear : years[0];
@@ -50,7 +49,7 @@ export function MonthlyTaxPanel({
     <div className="flex flex-col gap-6">
       <div className="grid gap-6 lg:grid-cols-12">
         <ThermometerCard data={data} hidden={hidden} now={now} />
-        <DarfCard months={data.months} today={today} hidden={hidden} onChanged={onChanged} />
+        <DarfCard months={data.months} today={data.today} hidden={hidden} onChanged={onChanged} />
       </div>
       <LossesCard data={data} hidden={hidden} onChanged={onChanged} />
       {year === undefined ? (
@@ -74,8 +73,12 @@ export function MonthlyTaxPanel({
           year={year}
           onYear={setChosenYear}
           hidden={hidden}
+          today={data.today}
           onChanged={onChanged}
         />
+      )}
+      {data.payments_outside.length > 0 && (
+        <PaymentsOutsideCard data={data} hidden={hidden} onChanged={onChanged} />
       )}
       {data.outside.length > 0 && <OutsideCard data={data} hidden={hidden} />}
     </div>
@@ -186,7 +189,13 @@ function DarfCard({
             data no Sicalc.
           </p>
           <div>
-            <DarfPayButton item={next} onChanged={onChanged} label="Já paguei" />
+            <DarfPayButton
+              item={next}
+              today={today}
+              hidden={hidden}
+              onChanged={onChanged}
+              label="Já paguei"
+            />
           </div>
         </div>
       ) : (
@@ -206,7 +215,13 @@ function DarfCard({
                     {money(m.darf, hidden)} · venceu em {formatDate(m.due_date as string)}
                   </span>
                 </span>
-                <DarfPayButton item={m} onChanged={onChanged} label="Já paguei" />
+                <DarfPayButton
+                  item={m}
+                  today={today}
+                  hidden={hidden}
+                  onChanged={onChanged}
+                  label="Já paguei"
+                />
               </li>
             ))}
           </ul>
@@ -369,6 +384,7 @@ function YearSection({
   year,
   onYear,
   hidden,
+  today,
   onChanged,
 }: {
   months: TaxMonth[];
@@ -376,6 +392,7 @@ function YearSection({
   year: number;
   onYear: (year: number) => void;
   hidden: boolean;
+  today: string;
   onChanged: () => Promise<void>;
 }) {
   const summary = yearSummary(months, year);
@@ -408,11 +425,11 @@ function YearSection({
         <Kpi label="Vendas de ações no ano" value={money(summary.stockSales, hidden)} />
         <Kpi label="Lucro isento (ações)" value={money(summary.exemptGain, hidden)} />
         <Kpi label="IR devido" value={money(summary.taxDue, hidden)} />
-        <Kpi label="DARF a pagar" value={money(summary.darf, hidden)} />
+        <Kpi label="DARF do ano" value={money(summary.darf, hidden)} />
       </dl>
       <ul className="flex flex-col gap-3">
         {mine.map((m) => (
-          <MonthItem key={m.month} item={m} hidden={hidden} onChanged={onChanged} />
+          <MonthItem key={m.month} item={m} hidden={hidden} today={today} onChanged={onChanged} />
         ))}
       </ul>
     </section>
@@ -438,13 +455,16 @@ const STATUS_LABEL: Record<string, { text: string; className: string }> = {
 function MonthItem({
   item,
   hidden,
+  today,
   onChanged,
 }: {
   item: TaxMonth;
   hidden: boolean;
+  today: string;
   onChanged: () => Promise<void>;
 }) {
-  const status = item.status ? STATUS_LABEL[item.status] : undefined;
+  // Com os valores ocultos, a situação também some: ela diria se o mês tem DARF.
+  const status = item.status && !hidden ? STATUS_LABEL[item.status] : undefined;
   const [open, setOpen] = useState(false);
   const detailsId = `mes-${item.month}`;
   const common = item.pools.find((p) => p.pool === "comum");
@@ -495,14 +515,14 @@ function MonthItem({
       {open && (
         <div id={detailsId} className="border-line flex flex-col gap-4 border-t p-4 text-sm">
           {item.payment ? (
-            <DarfPaymentSummary item={item} hidden={hidden} onChanged={onChanged} />
+            <DarfPaymentSummary item={item} today={today} hidden={hidden} onChanged={onChanged} />
           ) : (
             positive(item.darf) && (
               <div className="flex flex-wrap items-center gap-3">
                 <span className="text-muted">
                   DARF de {money(item.darf, hidden)}, código {item.darf_code}.
                 </span>
-                <DarfPayButton item={item} onChanged={onChanged} />
+                <DarfPayButton item={item} today={today} hidden={hidden} onChanged={onChanged} />
               </div>
             )
           )}
@@ -623,6 +643,68 @@ function MonthItem({
       )}
     </li>
   );
+}
+
+/** Pagamentos informados de meses que não estão no relatório (sem venda, ou que saíram
+ * dele depois de uma mudança nos lançamentos): visíveis para conferir ou desfazer. */
+function PaymentsOutsideCard({
+  data,
+  hidden,
+  onChanged,
+}: {
+  data: MonthlyTax;
+  hidden: boolean;
+  onChanged: () => Promise<void>;
+}) {
+  return (
+    <section aria-labelledby="pagamentos-fora" className={CARD}>
+      <h2 id="pagamentos-fora" className="font-display text-lg font-semibold">
+        Pagamentos sem mês com venda
+      </h2>
+      <p className="text-muted text-sm">
+        DARFs marcados como pagos em meses que hoje não têm venda nos seus lançamentos (o lançamento
+        pode ter mudado ou o mês foi informado por engano). Confira e desfaça se não fizer sentido.
+      </p>
+      <ul className="flex flex-col gap-3">
+        {data.payments_outside.map(({ month, payment }) => (
+          <li key={month}>
+            <DarfPaymentSummary
+              item={outsideMonth(month, payment)}
+              today={data.today}
+              hidden={hidden}
+              onChanged={onChanged}
+            />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Um mês "vazio" com o pagamento, só para o resumo e o desfazer reaproveitarem o mês. */
+function outsideMonth(month: string, payment: DarfPayment): TaxMonth {
+  return {
+    month,
+    stock_sales: "0.00",
+    stock_exemption_limit: "0.00",
+    stock_exempt: true,
+    pools: [],
+    tax_due: "0.00",
+    withholding: "0.00",
+    withholding_used: "0.00",
+    withholding_left: "0.00",
+    carried_in: "0.00",
+    darf: "0.00",
+    carried_out: "0.00",
+    darf_code: "6015",
+    due_date: null,
+    estimated: false,
+    cost_pending: false,
+    units_exempt: false,
+    sales: [],
+    status: "paid",
+    payment,
+  };
 }
 
 function OutsideCard({ data, hidden }: { data: MonthlyTax; hidden: boolean }) {

@@ -118,6 +118,16 @@ describe("darfsByStatus", () => {
     expect(past.map((m) => m.month)).toEqual(["2026-08"]);
   });
 
+  it("usa a situação da API (fuso de São Paulo) quando ela vem", () => {
+    // No navegador já é 01/12, mas para a API (São Paulo) ainda é 30/11: vence hoje.
+    const months = [month("2026-10", { darf: "450.00", due_date: "2026-11-30", status: "due" })];
+
+    const { upcoming, past } = darfsByStatus(months, "2026-12-01");
+
+    expect(upcoming.map((m) => m.month)).toEqual(["2026-10"]);
+    expect(past).toEqual([]);
+  });
+
   it("o DARF marcado como pago (mesmo a menor) sai das duas listas", () => {
     const payment = {
       paid_on: "2026-09-25",

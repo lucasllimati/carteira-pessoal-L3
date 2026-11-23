@@ -1,15 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { createContext, useContext, useEffect } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 
 import * as api from "@/lib/api";
 import { formatDate, formatMoney, formatMonthLong } from "@/lib/format";
-import { todayIso } from "@/lib/forms";
 import { darfsByStatus } from "@/lib/tax";
 
 import { usePortfolio } from "./portfolio-provider";
-import { useResource } from "./use-resource";
 
 type Attention = { upcoming: api.TaxMonth[]; past: api.TaxMonth[] };
 
@@ -17,27 +15,40 @@ const AttentionContext = createContext<Attention | null>(null);
 
 /**
  * DARFs que pedem atenção (a pagar ou vencidos sem pagamento), calculados uma vez para a
- * moldura inteira: o selo do menu e o cartão da Visão geral leem daqui. Relê quando um
- * DARF é marcado como pago (`TAX_CHANGED_EVENT`) e quando a carteira é recarregada
- * (lançamentos e importações mudam o imposto). O imposto é sempre da principal.
+ * moldura inteira: o selo do menu e o cartão da Visão geral leem daqui.
+ *
+ * O cálculo refaz o ledger (pesado e limitado a um por pessoa no servidor), então só roda
+ * ao abrir o app e depois de mudanças que mexem no imposto: DARF marcado como pago
+ * (`TAX_CHANGED_EVENT`) e lançamentos, importações ou desfazer (`LEDGER_CHANGED_EVENT`).
+ * Trocar de carteira ou ligar as cotações não refaz (o imposto é sempre da principal).
+ * Se um cálculo falhar (servidor ocupado), fica o último resultado.
  */
 export function DarfAttentionProvider({ children }: { children: React.ReactNode }) {
-  const { data } = usePortfolio();
-  const { state, reload } = useResource(api.getMonthlyTax);
+  const [attention, setAttention] = useState<Attention | null>(null);
+  const latest = useRef(0);
+
+  const load = useCallback(async () => {
+    const request = ++latest.current;
+    try {
+      const tax = await api.getMonthlyTax();
+      if (request === latest.current) setAttention(darfsByStatus(tax.months, tax.today));
+    } catch {
+      // Servidor ocupado ou fora do ar: mantém o último aviso (sem laço de novas tentativas).
+    }
+  }, []);
 
   useEffect(() => {
-    const onChange = () => void reload();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- busca ao montar; o estado só muda depois da resposta da API
+    void load();
+    const onChange = () => void load();
     window.addEventListener(api.TAX_CHANGED_EVENT, onChange);
-    return () => window.removeEventListener(api.TAX_CHANGED_EVENT, onChange);
-  }, [reload]);
+    window.addEventListener(api.LEDGER_CHANGED_EVENT, onChange);
+    return () => {
+      window.removeEventListener(api.TAX_CHANGED_EVENT, onChange);
+      window.removeEventListener(api.LEDGER_CHANGED_EVENT, onChange);
+    };
+  }, [load]);
 
-  // A carteira foi relida (lançou, importou, desfez): o imposto pode ter mudado.
-  useEffect(() => {
-    if (data) void reload();
-  }, [data, reload]);
-
-  const attention =
-    state.kind === "ready" ? darfsByStatus(state.data.months, todayIso(new Date())) : null;
   return <AttentionContext.Provider value={attention}>{children}</AttentionContext.Provider>;
 }
 
@@ -45,22 +56,33 @@ function useAttention(): Attention | null {
   return useContext(AttentionContext);
 }
 
-/** Selo do item "Imposto de renda" no menu: quantos DARFs pedem atenção (sem nenhum,
- * mostra o `fallback`, como o ponto de página atual). */
-export function DarfMenuBadge({ fallback = null }: { fallback?: React.ReactNode }) {
+/** Quantos DARFs pedem atenção e se algum já venceu (0 = nada a mostrar). */
+export function useDarfAttentionCount(): { count: number; overdue: boolean } {
   const attention = useAttention();
-  const count = attention ? attention.upcoming.length + attention.past.length : 0;
+  if (!attention) return { count: 0, overdue: false };
+  return {
+    count: attention.upcoming.length + attention.past.length,
+    overdue: attention.past.length > 0,
+  };
+}
+
+/** Selo do item "Imposto de renda" no menu: quantos DARFs pedem atenção (sem nenhum,
+ * mostra o `fallback`, como o ponto de página atual). Vencido leva "!" além da cor. */
+export function DarfMenuBadge({ fallback = null }: { fallback?: React.ReactNode }) {
+  const { count, overdue } = useDarfAttentionCount();
   if (count === 0) return fallback;
-  const overdue = attention !== null && attention.past.length > 0;
   return (
     <span
       className={`grid min-w-[1.125rem] place-items-center rounded-full px-1 text-xs font-semibold ${
         overdue ? "bg-loss/15 text-loss" : "bg-accent text-on-accent"
       }`}
     >
-      {count}
+      <span aria-hidden="true">
+        {count}
+        {overdue ? "!" : ""}
+      </span>
       <span className="sr-only">
-        {count === 1 ? " DARF pede atenção" : " DARFs pedem atenção"}
+        {count === 1 ? "1 DARF pede atenção" : `${count} DARFs pedem atenção`}
         {overdue ? " (há vencido sem pagamento)" : ""}
       </span>
     </span>
@@ -74,6 +96,7 @@ export function DarfAlertCard() {
   if (!attention || (attention.upcoming.length === 0 && attention.past.length === 0)) return null;
   const next = attention.upcoming[0];
   const overdue = attention.past;
+  const estimated = [...overdue, ...(next ? [next] : [])].some((m) => m.estimated);
   return (
     <section
       aria-labelledby="darf-alerta"
@@ -97,6 +120,12 @@ export function DarfAlertCard() {
         )}
         {overdue.length > 0 && (
           <p>Se já pagou, marque como pago; se não, emita a guia com multa e juros no Sicalc.</p>
+        )}
+        {estimated && (
+          <p>
+            Há venda com a data de liquidação do extrato: o vencimento é estimado. Confira a data no
+            Sicalc.
+          </p>
         )}
       </div>
       <Link

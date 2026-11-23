@@ -47,6 +47,9 @@ export function thermometer(months: TaxMonth[], key: string, limitNow: string): 
  * DARFs com valor a pagar e **sem pagamento informado**: os que vencem de hoje em diante
  * e os já vencidos. Marcado como pago (mesmo a menor) sai das duas listas; a tela mostra
  * o pagamento a menor no próprio mês. É a mesma regra do selo do menu e da Visão geral.
+ *
+ * Usa a situação da API (`status`, no fuso de São Paulo) quando ela vem; a data do
+ * navegador só vale para respostas sem `status`.
  */
 export function darfsByStatus(
   months: TaxMonth[],
@@ -55,9 +58,11 @@ export function darfsByStatus(
   const payable = months.filter(
     (m) => m.due_date !== null && compareDecimal(m.darf, "0") > 0 && !m.payment,
   );
+  const overdue = (m: TaxMonth) =>
+    m.status ? m.status === "overdue" : (m.due_date as string) < todayIso;
   return {
-    upcoming: payable.filter((m) => (m.due_date as string) >= todayIso),
-    past: payable.filter((m) => (m.due_date as string) < todayIso).reverse(),
+    upcoming: payable.filter((m) => !overdue(m)),
+    past: payable.filter(overdue).reverse(),
   };
 }
 

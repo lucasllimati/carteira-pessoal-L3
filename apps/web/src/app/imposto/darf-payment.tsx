@@ -5,7 +5,8 @@ import { useId, useState } from "react";
 import { Modal } from "@/components/modal";
 import * as api from "@/lib/api";
 import { formatDate, formatMoney, formatMonthLong } from "@/lib/format";
-import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
+import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
+import { compareDecimal } from "@/lib/analysis";
 
 const PRIMARY =
   "bg-brand text-on-brand hover:bg-brand-strong focus-visible:outline-brand rounded-full px-4 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60";
@@ -16,14 +17,20 @@ const INPUT =
 
 const money = (value: string, hidden: boolean) => formatMoney(value, "BRL", hidden);
 const toInput = (value: string) => value.replace(".", ",");
+const isPositive = (value: string) => compareDecimal(value, "0") > 0;
 
 /** Botão "Marcar como pago": abre o diálogo com a data e os valores da guia. */
 export function DarfPayButton({
   item,
+  today,
+  hidden,
   onChanged,
   label = "Marcar como pago",
 }: {
   item: api.TaxMonth;
+  /** Hoje para a API (São Paulo): limite da data do pagamento. */
+  today: string;
+  hidden: boolean;
   onChanged: () => Promise<void>;
   label?: string;
 }) {
@@ -39,33 +46,51 @@ export function DarfPayButton({
         {label}
       </button>
       <Modal open={open} onClose={() => setOpen(false)} title="Marcar o DARF como pago">
-        {open && (
-          <PayDarfForm
-            item={item}
-            onSaved={async () => {
-              setOpen(false);
-              await onChanged();
-            }}
-          />
-        )}
+        {open &&
+          (hidden ? (
+            <p className="text-sm">
+              Os valores estão ocultos. Mostre os valores (botão do olho, no topo) para informar o
+              pagamento.
+            </p>
+          ) : (
+            <PayDarfForm
+              item={item}
+              today={today}
+              onSaved={async () => {
+                setOpen(false);
+                await onChanged();
+              }}
+            />
+          ))}
       </Modal>
     </>
   );
 }
 
 /**
- * Formulário do pagamento: data (entre o início do mês de apuração e hoje) e o principal
- * (o DARF calculado como ponto de partida). Multa e juros só se pagou com atraso, como
+ * Formulário do pagamento: data (entre o início do mês de apuração e hoje, no fuso da API)
+ * e o principal. Para corrigir, parte do que já está gravado (nada se perde em silêncio);
+ * para um pagamento novo, do DARF calculado. Multa e juros só se pagou com atraso, como
  * estão na guia: o app não calcula atraso.
  */
-function PayDarfForm({ item, onSaved }: { item: api.TaxMonth; onSaved: () => Promise<void> }) {
+function PayDarfForm({
+  item,
+  today,
+  onSaved,
+}: {
+  item: api.TaxMonth;
+  today: string;
+  onSaved: () => Promise<void>;
+}) {
   const id = useId();
-  const today = todayIso();
-  const [paidOn, setPaidOn] = useState(today);
-  const [principal, setPrincipal] = useState(toInput(item.darf));
-  const [late, setLate] = useState(false);
-  const [fine, setFine] = useState("");
-  const [interest, setInterest] = useState("");
+  const saved = item.payment;
+  const savedLate =
+    saved !== null && saved !== undefined && (isPositive(saved.fine) || isPositive(saved.interest));
+  const [paidOn, setPaidOn] = useState(saved?.paid_on ?? today);
+  const [principal, setPrincipal] = useState(toInput(saved?.principal ?? item.darf));
+  const [late, setLate] = useState(savedLate);
+  const [fine, setFine] = useState(savedLate && saved ? toInput(saved.fine) : "");
+  const [interest, setInterest] = useState(savedLate && saved ? toInput(saved.interest) : "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -76,6 +101,10 @@ function PayDarfForm({ item, onSaved }: { item: api.TaxMonth; onSaved: () => Pro
     const interestValue = late && interest.trim() ? parseDecimalInput(interest, 2) : "0";
     if (!principalValue || fineValue === null || interestValue === null) {
       setError(`Confira os valores (${DECIMAL_HINT}).`);
+      return;
+    }
+    if (!isPositive(principalValue)) {
+      setError("Informe o valor principal pago (maior que zero).");
       return;
     }
     setBusy(true);
@@ -167,10 +196,12 @@ function PayDarfForm({ item, onSaved }: { item: api.TaxMonth; onSaved: () => Pro
 /** O pagamento informado de um mês, com o aviso de pago a menor e o "Desfazer". */
 export function DarfPaymentSummary({
   item,
+  today,
   hidden,
   onChanged,
 }: {
   item: api.TaxMonth;
+  today: string;
   hidden: boolean;
   onChanged: () => Promise<void>;
 }) {
@@ -178,7 +209,7 @@ export function DarfPaymentSummary({
   const [error, setError] = useState<string | null>(null);
   const payment = item.payment;
   if (!payment) return null;
-  const late = payment.fine !== "0.00" || payment.interest !== "0.00";
+  const late = isPositive(payment.fine) || isPositive(payment.interest);
 
   async function undo() {
     setBusy(true);
@@ -210,12 +241,25 @@ export function DarfPaymentSummary({
       {item.status === "paid_partial" && (
         <p className="text-warn-ink bg-warn-bg rounded-lg p-2">
           O principal pago é menor que o DARF calculado hoje ({money(item.darf, hidden)}). Os
-          lançamentos podem ter mudado depois do pagamento: confira e, se faltar, pague a diferença.
+          lançamentos podem ter mudado depois do pagamento: confira. Se pagou a diferença numa
+          segunda guia, corrija o pagamento com a soma das guias.
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        <DarfPayButton item={item} onChanged={onChanged} label="Corrigir pagamento" />
-        <button type="button" className={BUTTON} disabled={busy} onClick={() => void undo()}>
+        <DarfPayButton
+          item={item}
+          today={today}
+          hidden={hidden}
+          onChanged={onChanged}
+          label="Corrigir pagamento"
+        />
+        <button
+          type="button"
+          className={BUTTON}
+          disabled={busy}
+          aria-label={`Desfazer pagamento: DARF de ${formatMonthLong(item.month)}`}
+          onClick={() => void undo()}
+        >
           {busy ? "Desfazendo…" : "Desfazer pagamento"}
         </button>
       </div>
