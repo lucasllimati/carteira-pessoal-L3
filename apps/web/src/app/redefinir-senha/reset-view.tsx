@@ -36,10 +36,17 @@ export function ResetView() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    const token = window.location.hash.slice(1);
-    if (token) window.history.replaceState(null, "", window.location.pathname);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- o token só existe no navegador, depois de montar
-    setStep(token ? { kind: "form", token } : { kind: "no_link" });
+    const read = (first: boolean) => {
+      const token = window.location.hash.slice(1);
+      if (token) window.history.replaceState(null, "", window.location.pathname);
+      // Link colado na mesma aba só muda o `#` (sem recarregar): um token novo reabre o formulário.
+      if (token || first) setStep(token ? { kind: "form", token } : { kind: "no_link" });
+      if (token) setError(null);
+    };
+    read(true);
+    const onHash = () => read(false);
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
   const submit = async (event: React.FormEvent) => {
