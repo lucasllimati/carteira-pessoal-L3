@@ -105,6 +105,22 @@ def test_series_has_month_ends_and_today_with_market_value_from_closes(
     ]
 
 
+def test_each_point_has_the_capital_gain_if_sold(
+    api: TestClient, fakes: tuple[FakeHistory, FakeQuotes]
+) -> None:
+    """Ganho de capital (se vendesse): valor de mercado menos o aplicado, e o percentual."""
+    login_with_portfolio(api)
+
+    points = series(api)
+
+    assert [(p["gain"], p["gain_pct"]) for p in points] == [
+        ("100.00", "10.00"),
+        ("0.00", "0.00"),
+        ("0.00", "0.00"),
+        ("100.00", "5.00"),
+    ]
+
+
 def test_filter_by_class_and_currency(
     api: TestClient, fakes: tuple[FakeHistory, FakeQuotes]
 ) -> None:

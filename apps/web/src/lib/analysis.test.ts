@@ -151,6 +151,8 @@ describe("lastMonths", () => {
     market_value: "1.00",
     income: "0.00",
     without_price: 0,
+    gain: "0.00",
+    gain_pct: "0.00",
   });
   const points = [
     "2025-03-31",
