@@ -7,6 +7,7 @@
 | `adapters` | Adaptadores | Implementações de I/O: banco (persistence), conectores de importação, provedores de mercado. |
 | `api` | Entrada HTTP | FastAPI: criação do app, rotas, schemas, autenticação. |
 | `core` | Transversal | Configuração, logging com redação de PII, (em breve) criptografia e segurança. |
+| `admin.py` | Comandos de quem administra o servidor, rodados na própria máquina (nunca pela web): `python -m carteira.admin reset-link <e-mail> --base-url <endereço>` gera o link de redefinição de senha de uso único (30 min), com o token depois do `#` e registro na auditoria (ADR 0010, runbook `password-reset.md`). |
 | `__init__.py` | — | Define `__version__`, exibida no `/health`. |
 | `py.typed` | — | Marca o pacote como tipado (PEP 561) para o mypy. |
 

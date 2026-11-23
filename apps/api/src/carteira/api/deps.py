@@ -28,6 +28,7 @@ from carteira.adapters.persistence.repositories import (
     IncomeRepository,
     IndexRateRepository,
     LedgerRepository,
+    PasswordResetRepository,
     PriceHistoryRepository,
     ReserveRepository,
     SessionRepository,
@@ -168,6 +169,10 @@ MainPortfolio = Annotated[uuid.UUID, Depends(main_portfolio)]
 
 def users(db: DbSession) -> UserRepository:
     return UserRepository(db)
+
+
+def password_resets(db: DbSession) -> PasswordResetRepository:
+    return PasswordResetRepository(db)
 
 
 def sessions(db: DbSession) -> SessionRepository:

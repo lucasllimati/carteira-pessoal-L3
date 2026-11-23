@@ -39,7 +39,7 @@ from carteira.api.deps import (
     require_web_client,
 )
 from carteira.api.deps import income as income_repository
-from carteira.api.formatting import money_out
+from carteira.api.formatting import money_out, pct_out
 from carteira.api.routes.holdings import ClassName
 from carteira.api.routes.portfolio import (
     MAX_UPLOAD_BYTES,
@@ -245,6 +245,9 @@ class ValuePointOut(BaseModel):
     market_value: str
     income: str
     without_price: int
+    # Ganho de capital se vendesse tudo nesse dia: mercado menos aplicado (e % do aplicado).
+    gain: str
+    gain_pct: str | None
 
 
 class ValueHistoryOut(BaseModel):
@@ -309,6 +312,8 @@ def value_history(
                 market_value=money_out(point.market_value),
                 income=money_out(point.income),
                 without_price=point.without_price,
+                gain=money_out(point.gain),
+                gain_pct=pct_out(point.gain_pct),
             )
             for point in points
         ],

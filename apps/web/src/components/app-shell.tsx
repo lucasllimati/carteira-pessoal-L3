@@ -144,9 +144,14 @@ function SideLink({
   );
 }
 
+const PUBLIC_PATHS = new Set(["/redefinir-senha"]);
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { hidden, toggleHidden, session, signOut, offline, activePortfolioId } = usePortfolio();
+
+  // Página pública: o link de redefinição de senha abre sem sessão (e sem a moldura).
+  if (PUBLIC_PATHS.has(pathname)) return <>{children}</>;
 
   if (session.kind === "checking") {
     return (

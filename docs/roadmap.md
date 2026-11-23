@@ -5,7 +5,7 @@ Estrutura, qualidade, segurança de pipeline, configuração do Claude Code (ADR
 
 ## Fase 1: MVP de investimentos + finanças básicas
 - ✅ Núcleo do domínio: `Money`, lançamentos (`Trade`, `Split`), posição e preço médio com resultado realizado (puro, sem persistência).
-- ✅ Auth (Argon2id + TOTP), usuários isolados, criptografia de PII: verificação em duas etapas, chave de dados por pessoa, limite de alterações e `statement_timeout` (ADR 0008). Pendente: troca e redefinição de senha, passkeys com o túnel, rotação da chave mestra.
+- ✅ Auth (Argon2id + TOTP), usuários isolados, criptografia de PII: verificação em duas etapas, chave de dados por pessoa, limite de alterações e `statement_timeout` (ADR 0008). Troca de senha e redefinição por link do administrador, sem e-mail (2026-11-23, ADR 0010). Pendente: passkeys com o túnel, rotação da chave mestra.
 - ✅ Classe de ativo (sugerida pelo código, editável) e persistência do ledger (PostgreSQL + Alembic).
 - ✅ Lançamentos manuais (criar, editar, excluir) com extrato e aportes por mês; evolução do valor aplicado.
 - ✅ Prévia da carteira sem login e sem banco: upload do modelo CSV ou do Excel de Negociação da B3 → tela `/carteira` com posições, preço médio, vendas e resumo por moeda (só no ambiente local).

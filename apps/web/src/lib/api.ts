@@ -332,6 +332,21 @@ export async function revokeOtherSessions(password: string, code?: string): Prom
   return result.revoked;
 }
 
+/**
+ * Troca a senha (pede a atual e, com o 2FA ligado, um código). Os outros aparelhos saem;
+ * este recebe um cookie de sessão novo.
+ */
+export const changePassword = (currentPassword: string, newPassword: string, code?: string) =>
+  postJson<void>("/account/password", {
+    current_password: currentPassword,
+    new_password: newPassword,
+    code: code || undefined,
+  });
+
+/** Senha nova com o link de uso único gerado por quem administra o app (sem login). */
+export const resetPassword = (token: string, newPassword: string) =>
+  postJson<void>("/auth/password/reset", { token, new_password: newPassword });
+
 /** Apaga a conta: senha, a palavra de confirmação e, com o 2FA ligado, um código. */
 export const deleteAccount = (password: string, confirmation: string, code?: string) =>
   postJson<void>("/account/delete", { password, confirmation, code: code || undefined });
@@ -443,6 +458,35 @@ export type IncomeInput = {
 };
 
 export const getIncome = () => request<IncomeOverview>("/income");
+
+/** Um agrupamento da análise de proventos (tipo, classe ou ativo). */
+export type IncomeGroup = {
+  key: string;
+  currency: CurrencyCode;
+  total: string;
+  monthly_average: string;
+  share_pct: string;
+  months_paid: number;
+};
+
+/** Proventos filtrados: totais, média mensal do período, mês a mês e agrupamentos. */
+export type IncomeAnalysis = {
+  start: string;
+  end: string;
+  months_count: number;
+  totals: { currency: CurrencyCode; total: string; monthly_average: string }[];
+  by_month: { month: string; currency: CurrencyCode; amount: string }[];
+  by_kind: IncomeGroup[];
+  by_class: IncomeGroup[];
+  by_ticker: IncomeGroup[];
+  available_kinds: string[];
+  available_classes: string[];
+  available_tickers: string[];
+};
+
+/** `query` vem de `analysisQuery` (lib/income-filters.ts). */
+export const getIncomeAnalysis = (query: string) =>
+  request<IncomeAnalysis>(`/income/analysis?${query}`);
 export const createIncome = (input: IncomeInput) => postJson<{ id: string }>("/income", input);
 export const deleteIncome = (id: string) =>
   request<void>(`/income/${encodeURIComponent(id)}`, { method: "DELETE" });
@@ -530,6 +574,10 @@ export type ValuePoint = {
   income: string;
   /** Ativos sem fechamento na data (entram pelo custo). */
   without_price: number;
+  /** Ganho de capital se vendesse tudo na data: mercado menos aplicado. */
+  gain: string;
+  /** Ganho em % do aplicado (nulo sem aplicado). */
+  gain_pct: string | null;
 };
 
 export type ValueHistory = {

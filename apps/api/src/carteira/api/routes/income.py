@@ -9,18 +9,31 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
-from pydantic import BaseModel, Field, model_validator
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 from carteira.adapters.persistence.repositories import (
+    AssetRepository,
     AuditRepository,
     IncomeRepository,
     LedgerRepository,
 )
-from carteira.api.deps import CurrentUserId, Today, audit, income, ledger, require_web_client
-from carteira.api.formatting import money_out, pct_out, plain
+from carteira.api.deps import (
+    CurrentUserId,
+    Today,
+    assets,
+    audit,
+    income,
+    ledger,
+    require_web_client,
+)
+from carteira.api.formatting import cents, money_out, pct_out, plain
+from carteira.api.routes.holdings import ClassName
 from carteira.application import income as income_cases
+from carteira.application import income_analysis as analysis_cases
+from carteira.application.allocation import resolve_classes
 from carteira.application.imports import load_portfolio
+from carteira.domain.calendar import YearMonth
 from carteira.domain.errors import DomainError
 from carteira.domain.income import IncomeEvent, IncomeKind
 from carteira.domain.money import Currency, Money
@@ -29,6 +42,12 @@ router = APIRouter(prefix="/income", tags=["proventos"])
 Ledger = Annotated[LedgerRepository, Depends(ledger)]
 Income = Annotated[IncomeRepository, Depends(income)]
 Audit = Annotated[AuditRepository, Depends(audit)]
+Assets = Annotated[AssetRepository, Depends(assets)]
+# Até 50 valores por filtro repetido (?kind=...&kind=...), cada um no formato do campo:
+# consulta de tamanho limitado e nada fora dos tipos, classes e tickers conhecidos.
+KindName = Literal["dividendo", "jcp", "rendimento", "outro"]
+TickerFilter = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=12)]
+_UNREADABLE = "Não foi possível montar a análise com os dados salvos."
 _NOT_FOUND = "Provento não encontrado."
 
 
@@ -120,6 +139,117 @@ def _event_out(view: income_cases.IncomeView) -> IncomeEventOut:
         source="import" if view.import_id else "manual",
         import_file_name=view.import_file_name,
         created_at=view.created_at,
+    )
+
+
+class CurrencyTotalOut(BaseModel):
+    currency: str
+    total: str
+    monthly_average: str
+
+
+class GroupOut(BaseModel):
+    key: str
+    currency: str
+    total: str
+    monthly_average: str
+    share_pct: str
+    months_paid: int
+
+
+class AnalysisOut(BaseModel):
+    start: str
+    end: str
+    months_count: int
+    totals: list[CurrencyTotalOut]
+    by_month: list[MonthIncomeOut]
+    by_kind: list[GroupOut]
+    by_class: list[GroupOut]
+    by_ticker: list[GroupOut]
+    available_kinds: list[str]
+    available_classes: list[str]
+    available_tickers: list[str]
+
+
+def _group_out(group: analysis_cases.IncomeGroup) -> GroupOut:
+    return GroupOut(
+        key=group.key,
+        currency=group.currency.value,
+        total=money_out(group.total),
+        monthly_average=money_out(group.monthly_average),
+        share_pct=cents(group.share * 100),
+        months_paid=group.months_paid,
+    )
+
+
+def _month_param(text: str | None, fallback: YearMonth) -> YearMonth:
+    if text is None:
+        return fallback
+    try:
+        return YearMonth.parse(text)
+    except DomainError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
+
+
+@router.get("/analysis")
+def analysis(  # noqa: PLR0917 - repositórios e os filtros da consulta
+    user_id: CurrentUserId,
+    repo: Ledger,
+    income_repo: Income,
+    asset_repo: Assets,
+    today: Today,
+    start: Annotated[str | None, Query(max_length=7)] = None,
+    end: Annotated[str | None, Query(max_length=7)] = None,
+    kind: Annotated[list[KindName], Query(max_length=50)] = [],  # noqa: B006 - FastAPI copia
+    asset_class: Annotated[list[ClassName], Query(max_length=50)] = [],  # noqa: B006
+    ticker: Annotated[list[TickerFilter], Query(max_length=50)] = [],  # noqa: B006
+) -> AnalysisOut:
+    """Proventos da carteira em uso com filtros (período AAAA-MM, tipo, classe, ativo):
+    totais e média mensal do período, mês a mês e agrupamentos. Padrão: últimos 12 meses."""
+    first, last = analysis_cases.default_period(today)
+    filters = analysis_cases.IncomeFilters(
+        _month_param(start, first),
+        _month_param(end, last),
+        kinds=frozenset(kind),
+        classes=frozenset(asset_class),
+        tickers=frozenset(t.upper() for t in ticker),
+    )
+    try:
+        events = [view.event for view in income_cases.list_income(income_repo, repo, user_id)]
+        pairs = {(event.ticker, event.amount.currency) for event in events}
+        classes = resolve_classes(
+            sorted(pairs, key=lambda p: (p[0], p[1].value)), asset_repo.classes(user_id)
+        )
+        result = analysis_cases.analyze_income(events, classes, filters)
+    except analysis_cases.InvalidPeriodError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
+    except (DomainError, ArithmeticError, ValueError):
+        # Dado antigo fora das regras atuais não pode virar 500 nem expor texto interno.
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, _UNREADABLE) from None
+    return AnalysisOut(
+        start=str(result.start),
+        end=str(result.end),
+        months_count=result.months_count,
+        totals=[
+            CurrencyTotalOut(
+                currency=currency.value,
+                total=money_out(item.total),
+                monthly_average=money_out(item.monthly_average),
+            )
+            for currency, item in result.totals.items()
+        ],
+        by_month=[
+            MonthIncomeOut(
+                month=str(m.month), currency=m.currency.value, amount=money_out(m.amount)
+            )
+            for m in result.by_month
+        ],
+        by_kind=[_group_out(g) for g in result.by_kind],
+        by_class=[_group_out(g) for g in result.by_class],
+        by_ticker=[_group_out(g) for g in result.by_ticker],
+        available_kinds=result.available_kinds,
+        available_classes=result.available_classes,
+        available_tickers=result.available_tickers,
     )
 
 
