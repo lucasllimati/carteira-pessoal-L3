@@ -201,8 +201,12 @@ function PasswordCard({ askCode }: { askCode: boolean }) {
   const [code, setCode] = useState("");
   const [touched, setTouched] = useState(false);
   const busy = outcome.kind === "busy";
-  const problem = newPasswordError(next, confirmation, current);
-  const ready = current.length > 0 && problem === null && (!askCode || code.trim().length > 0);
+  // Uma mensagem por vez, na ordem dos campos: o botão nunca falha em silêncio.
+  const problem = !current
+    ? "Informe a senha atual."
+    : (newPasswordError(next, confirmation, current) ??
+      (askCode && !code.trim() ? "Informe o código do aplicativo." : null));
+  const ready = problem === null;
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();

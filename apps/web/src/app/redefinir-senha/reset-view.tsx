@@ -9,7 +9,13 @@ import * as api from "@/lib/api";
 import { MIN_PASSWORD_LENGTH, newPasswordError } from "@/lib/credentials";
 
 type Step =
-  { kind: "reading" } | { kind: "no_link" } | { kind: "form"; token: string } | { kind: "done" };
+  | { kind: "reading" }
+  | { kind: "no_link" }
+  | { kind: "form"; token: string }
+  | { kind: "invalid"; message: string }
+  | { kind: "done" };
+
+const INVALID_LINK = "reset_link_invalid";
 
 const INPUT =
   "border-line bg-surface focus-visible:outline-brand rounded-xl border px-3.5 py-3 text-base font-normal focus-visible:outline-2";
@@ -50,6 +56,11 @@ export function ResetView() {
       await api.resetPassword(step.token, next);
       setStep({ kind: "done" });
     } catch (failure) {
+      // Link inválido, usado ou vencido: tentar de novo não adianta (o token já saiu da URL).
+      if (failure instanceof api.ApiError && failure.code === INVALID_LINK) {
+        setStep({ kind: "invalid", message: failure.message });
+        return;
+      }
       setError(failure instanceof Error ? failure.message : "Não foi possível redefinir a senha.");
     } finally {
       setBusy(false);
@@ -68,6 +79,12 @@ export function ResetView() {
           <p className="text-muted mt-2 text-sm">
             Este endereço precisa do link completo que você recebeu. Se não tem um, peça a quem
             administra o app: o link vale por 30 minutos e uma vez só.
+          </p>
+        )}
+
+        {step.kind === "invalid" && (
+          <p role="alert" className="bg-surface text-loss mt-4 rounded-xl p-3 text-sm">
+            {step.message}
           </p>
         )}
 

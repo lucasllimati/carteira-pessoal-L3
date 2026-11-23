@@ -23,6 +23,7 @@ from carteira.adapters.persistence.repositories import (
     HoldingRepository,
     IncomeRepository,
     LedgerRepository,
+    PasswordResetRepository,
     ReserveRepository,
     SessionRepository,
     TaxRepository,
@@ -30,12 +31,14 @@ from carteira.adapters.persistence.repositories import (
     UserRepository,
     WatchlistRepository,
 )
+from carteira.api.cookies import set_session_cookie
 from carteira.api.deps import (
     SESSION_COOKIE,
     CurrentUserId,
     DbSession,
     app_settings,
     audit,
+    password_resets,
     person_ledger,
     require_web_client,
     sessions,
@@ -43,7 +46,6 @@ from carteira.api.deps import (
     users,
 )
 from carteira.api.reauth import confirm_code_if_enabled, password_check
-from carteira.api.routes.auth import set_session_cookie
 from carteira.application import account, passwords
 from carteira.core.config import Settings
 from carteira.core.security import WeakPasswordError
@@ -55,6 +57,7 @@ Sessions = Annotated[SessionRepository, Depends(sessions)]
 Ledger = Annotated[LedgerRepository, Depends(person_ledger)]
 Audit = Annotated[AuditRepository, Depends(audit)]
 TwoFactor = Annotated[TwoFactorRepository, Depends(two_factor)]
+Resets = Annotated[PasswordResetRepository, Depends(password_resets)]
 AppSettings = Annotated[Settings, Depends(app_settings)]
 # `current_user_id` já garantiu que o cookie existe e é válido.
 SessionToken = Annotated[str, Cookie(alias=SESSION_COOKIE)]
@@ -174,10 +177,16 @@ def change_password(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
     session_repo: Sessions,
     audit_repo: Audit,
     second_repo: TwoFactor,
+    reset_repo: Resets,
     settings: AppSettings,
 ) -> None:
     """Troca a senha: pede a atual (e o código, com 2FA), encerra os outros aparelhos e
-    troca o cookie deste por um novo."""
+    troca o cookie deste por um novo. A senha nova é conferida antes: senha fraca não
+    gasta o limitador de reautenticação (compartilhado com as outras ações sensíveis)."""
+    try:
+        passwords.check_new_password(body.new_password)
+    except WeakPasswordError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
     with password_check(request, user_id):
         confirm_code_if_enabled(
             request,
@@ -189,8 +198,7 @@ def change_password(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
         )
         try:
             token = passwords.change_password(
-                user_repo,
-                session_repo,
+                passwords.Access(user_repo, session_repo, second_repo, reset_repo),
                 user_id=user_id,
                 current_password=body.current_password,
                 new_password=body.new_password,

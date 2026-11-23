@@ -1,0 +1,48 @@
+"""Cookies da sessão e do desafio do 2FA (HttpOnly; Secure fora do local ou atrás de https).
+
+Ficam fora das rotas para a troca de senha (`/account`) e o login (`/auth`) gravarem o
+cookie do mesmo jeito, sem uma rota importar a outra.
+"""
+
+from fastapi import Request, Response
+
+from carteira.api.deps import SESSION_COOKIE
+from carteira.application import auth
+from carteira.application import two_factor as second_step
+from carteira.core.config import Settings
+
+CHALLENGE_COOKIE = "carteira_2fa"
+
+
+def _secure(request: Request, settings: Settings) -> bool:
+    # Local roda em http; atrás de proxy https (Cloudflare) ou fora do local, só https.
+    behind_https = request.headers.get("x-forwarded-proto", "").lower() == "https"
+    return settings.is_protected_env or behind_https
+
+
+def set_session_cookie(
+    request: Request, response: Response, token: str, settings: Settings
+) -> None:
+    response.set_cookie(
+        SESSION_COOKIE,
+        token,
+        max_age=int(auth.SESSION_TTL.total_seconds()),
+        httponly=True,
+        samesite="lax",
+        secure=_secure(request, settings),
+        path="/",
+    )
+
+
+def set_challenge_cookie(
+    request: Request, response: Response, token: str, settings: Settings
+) -> None:
+    response.set_cookie(
+        CHALLENGE_COOKIE,
+        token,
+        max_age=int(second_step.CHALLENGE_TTL.total_seconds()),
+        httponly=True,
+        samesite="strict",
+        secure=_secure(request, settings),
+        path="/",
+    )

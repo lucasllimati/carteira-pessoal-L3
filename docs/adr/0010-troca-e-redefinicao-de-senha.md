@@ -18,7 +18,9 @@
 
 - **Troca (logado), `POST /account/password`:**
   - pede a senha atual (limitador de reautenticação), o código do 2FA se estiver ligado e a senha nova, que segue a política do cadastro e precisa ser diferente da atual;
-  - encerra **todas** as sessões, inclusive a do cookie usado no pedido, e devolve um cookie novo para este aparelho. Quem copiou o cookie antigo perde o acesso.
+  - encerra **todas** as sessões, inclusive a do cookie usado no pedido, e devolve um cookie novo para este aparelho. Quem copiou o cookie antigo perde o acesso;
+  - a senha nova é conferida **antes** da atual: senha fraca não gasta o limitador de reautenticação, que é o mesmo de sair dos outros aparelhos, apagar a conta e mexer no 2FA.
+- **Senha nova derruba todo acesso da antiga** (troca ou redefinição): sessões, desafios do 2FA abertos com a senha antiga e links de redefinição pendentes.
 - **Redefinição por link do administrador:**
   - quem roda o servidor executa `python -m carteira.admin reset-link <e-mail>` e entrega o link à pessoa por um canal de confiança;
   - o token tem 256 bits aleatórios e vai depois do `#` (`/redefinir-senha#token`): o navegador não manda o fragmento ao servidor, então ele fica fora de logs e do `Referer`. A página apaga o fragmento da barra de endereço assim que o lê;

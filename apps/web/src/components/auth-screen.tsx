@@ -231,7 +231,7 @@ export function AuthScreen() {
 
               {!signup && (
                 <details className="text-muted mt-6 text-sm">
-                  <summary className="text-brand cursor-pointer font-medium underline underline-offset-2">
+                  <summary className="text-brand focus-visible:outline-brand cursor-pointer rounded-sm font-medium underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2">
                     Esqueci a senha
                   </summary>
                   <p className="mt-2">

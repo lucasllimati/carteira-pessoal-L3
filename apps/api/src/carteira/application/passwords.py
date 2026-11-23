@@ -3,14 +3,19 @@
 Sem e-mail: quem administra o servidor gera o link (`python -m carteira.admin reset-link`)
 e o entrega à pessoa. O link leva um token de 256 bits; o banco guarda só o SHA-256 dele.
 A chave de dados da pessoa não depende da senha (ADR 0008), então nada cifrado se perde.
+
+Senha nova, troca ou redefinição, derruba tudo o que dava acesso com a antiga: as
+sessões, os desafios do 2FA já abertos e os links de redefinição pendentes.
 """
 
 import uuid
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from carteira.adapters.persistence.repositories import (
     PasswordResetRepository,
     SessionRepository,
+    TwoFactorRepository,
     UserRepository,
 )
 from carteira.application import account, auth
@@ -38,9 +43,30 @@ class UnknownAccountError(DomainError):
     """Nenhuma conta com esse e-mail (só no comando do administrador)."""
 
 
+@dataclass(frozen=True, slots=True)
+class Access:
+    """Tudo o que dá acesso à conta: senha, sessões, desafios do 2FA e links."""
+
+    users: UserRepository
+    sessions: SessionRepository
+    challenges: TwoFactorRepository
+    resets: PasswordResetRepository
+
+
+def _end_access(access: Access, user_id: uuid.UUID) -> None:
+    access.sessions.remove_all(user_id)
+    access.challenges.remove_challenges_for(user_id)
+    access.resets.remove_for(user_id)
+
+
+def check_new_password(new_password: str) -> None:
+    """Política da senha nova, sem tocar no banco: a rota confere isto **antes** da senha
+    atual, para senha fraca não gastar o limitador de reautenticação."""
+    validate_password(new_password)
+
+
 def change_password(
-    users: UserRepository,
-    sessions: SessionRepository,
+    access: Access,
     *,
     user_id: uuid.UUID,
     current_password: str,
@@ -52,16 +78,16 @@ def change_password(
     Todas as outras sessões caem, inclusive a do cookie usado no pedido: quem tinha
     copiado esse cookie perde o acesso junto com a senha antiga.
     """
-    account.verify_current_password(users, user_id, current_password)
-    validate_password(new_password)
-    user = users.get(user_id)
+    account.verify_current_password(access.users, user_id, current_password)
+    check_new_password(new_password)
+    user = access.users.get(user_id)
     if user is None:  # pragma: no cover - a sessão garante a pessoa
         raise account.WrongPasswordError("Senha incorreta.")
     if verify_password(user.password_hash, new_password):
         raise SamePasswordError("A senha nova precisa ser diferente da atual.")
-    users.set_password_hash(user_id, hash_password(new_password))
-    sessions.remove_all(user_id)
-    return auth.start_session_at(sessions, user_id, now)
+    access.users.set_password_hash(user_id, hash_password(new_password))
+    _end_access(access, user_id)
+    return auth.start_session_at(access.sessions, user_id, now)
 
 
 def create_reset_token(
@@ -76,26 +102,18 @@ def create_reset_token(
     return user.id, token
 
 
-def reset_password(
-    users: UserRepository,
-    resets: PasswordResetRepository,
-    sessions: SessionRepository,
-    *,
-    token: str,
-    new_password: str,
-    now: datetime,
-) -> uuid.UUID:
-    """Troca a senha com o link e encerra todas as sessões. Devolve a pessoa.
+def reset_password(access: Access, *, token: str, new_password: str, now: datetime) -> uuid.UUID:
+    """Troca a senha com o link e derruba todo acesso anterior. Devolve a pessoa.
 
     A senha é validada **antes** de gastar o link: uma senha fraca não queima o token.
     O 2FA continua ligado; a pessoa entra de novo com a senha nova (e o código).
     """
-    validate_password(new_password)
-    user_id = resets.consume(hash_token(token), now)
+    check_new_password(new_password)
+    user_id = access.resets.consume(hash_token(token), now)
     if user_id is None:
         raise InvalidResetLinkError(
             "Link inválido ou vencido. Peça um novo a quem administra o app."
         )
-    users.set_password_hash(user_id, hash_password(new_password))
-    sessions.remove_all(user_id)
+    access.users.set_password_hash(user_id, hash_password(new_password))
+    _end_access(access, user_id)
     return user_id

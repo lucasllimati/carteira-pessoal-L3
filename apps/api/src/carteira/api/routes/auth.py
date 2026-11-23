@@ -5,6 +5,7 @@ sessão: devolve `two_factor_required` e um cookie HttpOnly com o desafio (5 min
 `POST /auth/login/2fa` troca o desafio e o código por uma sessão.
 """
 
+import logging
 from datetime import UTC, datetime
 from typing import Annotated
 
@@ -19,6 +20,8 @@ from carteira.adapters.persistence.repositories import (
     TwoFactorRepository,
     UserRepository,
 )
+from carteira.api import cookies
+from carteira.api.cookies import CHALLENGE_COOKIE
 from carteira.api.deps import (
     SESSION_COOKIE,
     CurrentUserId,
@@ -38,6 +41,7 @@ from carteira.core.config import Settings
 from carteira.core.crypto import DecryptionError
 from carteira.core.security import HashingBusyError, WeakPasswordError
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 Users = Annotated[UserRepository, Depends(users)]
@@ -50,7 +54,6 @@ Resets = Annotated[PasswordResetRepository, Depends(password_resets)]
 
 _TOO_MANY = "Muitas tentativas. Aguarde alguns minutos e tente de novo."
 _BUSY = "Serviço ocupado. Tente de novo em instantes."
-CHALLENGE_COOKIE = "carteira_2fa"
 
 
 class Credentials(BaseModel):
@@ -90,22 +93,6 @@ def _throttle(request: Request) -> LoginThrottle:
     return throttle
 
 
-def set_session_cookie(
-    request: Request, response: Response, token: str, settings: Settings
-) -> None:
-    # Local roda em http; atrás de proxy https (Cloudflare) ou fora do local, só https.
-    behind_https = request.headers.get("x-forwarded-proto", "").lower() == "https"
-    response.set_cookie(
-        SESSION_COOKIE,
-        token,
-        max_age=int(auth.SESSION_TTL.total_seconds()),
-        httponly=True,
-        samesite="lax",
-        secure=settings.is_protected_env or behind_https,
-        path="/",
-    )
-
-
 @router.post(
     "/register",
     status_code=status.HTTP_201_CREATED,
@@ -141,23 +128,8 @@ def register(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from None
     except HashingBusyError:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, _BUSY) from None
-    set_session_cookie(request, response, token, settings)
+    cookies.set_session_cookie(request, response, token, settings)
     return AccountOut(email=email)
-
-
-def _set_challenge_cookie(
-    request: Request, response: Response, token: str, settings: Settings
-) -> None:
-    behind_https = request.headers.get("x-forwarded-proto", "").lower() == "https"
-    response.set_cookie(
-        CHALLENGE_COOKIE,
-        token,
-        max_age=int(second_step.CHALLENGE_TTL.total_seconds()),
-        httponly=True,
-        samesite="strict",
-        secure=settings.is_protected_env or behind_https,
-        path="/",
-    )
 
 
 @router.post("/login", dependencies=[Depends(require_web_client)])
@@ -185,10 +157,12 @@ def login(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
         # O par e-mail+IP só zera quando a segunda etapa der certo: com a senha vazada,
         # cada login novo continua contando ali.
         challenge = second_step.start_challenge(second_repo, user_id, datetime.now(UTC))
-        _set_challenge_cookie(request, response, challenge, settings)
+        cookies.set_challenge_cookie(request, response, challenge, settings)
         return LoginOut(email=None, two_factor_required=True)
     throttle.reset(pair_key)
-    set_session_cookie(request, response, auth.start_session(session_repo, user_id), settings)
+    cookies.set_session_cookie(
+        request, response, auth.start_session(session_repo, user_id), settings
+    )
     return LoginOut(email=email)
 
 
@@ -246,7 +220,7 @@ def login_second_step(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
     if user is not None:
         _throttle(request).reset(_pair_key(user.email, ip))
     response.delete_cookie(CHALLENGE_COOKIE, path="/")
-    set_session_cookie(request, response, token, settings)
+    cookies.set_session_cookie(request, response, token, settings)
     return AccountOut(email=user.email if user else "")
 
 
@@ -274,7 +248,8 @@ def me(user_id: CurrentUserId, user_repo: Users) -> AccountOut:
 
 
 class ResetIn(BaseModel):
-    token: str = Field(min_length=1, max_length=128)
+    # `secrets.token_urlsafe(32)`: 43 caracteres do alfabeto base64 de URL.
+    token: str = Field(pattern=r"^[A-Za-z0-9_-]{43}$")
     new_password: str = Field(max_length=256)
 
 
@@ -282,6 +257,7 @@ class ResetIn(BaseModel):
     "/password/reset",
     status_code=status.HTTP_204_NO_CONTENT,
     dependencies=[Depends(require_web_client)],
+    response_model=None,
 )
 def reset_password(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
     body: ResetIn,
@@ -289,9 +265,10 @@ def reset_password(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
     user_repo: Users,
     session_repo: Sessions,
     reset_repo: Resets,
+    second_repo: TwoFactor,
     audit_repo: Audit,
     ip: ClientIp,
-) -> None:
+) -> JSONResponse | None:
     """Senha nova com o link de uso único gerado pelo administrador (ADR 0010).
 
     Encerra todas as sessões e não abre outra: a pessoa entra com a senha nova (e o
@@ -301,9 +278,7 @@ def reset_password(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, _TOO_MANY)
     try:
         user_id = passwords.reset_password(
-            user_repo,
-            reset_repo,
-            session_repo,
+            passwords.Access(user_repo, session_repo, second_repo, reset_repo),
             token=body.token,
             new_password=body.new_password,
             now=datetime.now(UTC),
@@ -311,7 +286,13 @@ def reset_password(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
     except WeakPasswordError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
     except passwords.InvalidResetLinkError as exc:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from None
+        logger.warning("password reset refused: invalid link")
+        return JSONResponse(
+            {"detail": str(exc), "code": "reset_link_invalid"},
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
     except HashingBusyError:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, _BUSY) from None
+    logger.info("password reset user_id=%s", user_id)
     audit_repo.record(user_id, "password.reset", "Senha redefinida pelo link do administrador")
+    return None

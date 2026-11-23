@@ -227,3 +227,108 @@ def test_one_persons_link_does_not_touch_another(
 def test_the_link_needs_an_http_base(session_factory: sessionmaker[Session], base_url: str) -> None:
     with pytest.raises(ValueError, match="base-url"):
         issue_reset_link(session_factory, EMAIL, base_url=base_url)
+
+
+def turn_on_two_factor(api: TestClient) -> str:
+    secret = api.post("/account/2fa/setup", json={"password": PASSWORD}, headers=WEB).json()[
+        "secret"
+    ]
+    enabled = api.post("/account/2fa/enable", json={"code": code(secret, -1)}, headers=WEB)
+    assert enabled.status_code == 200
+    return secret
+
+
+def open_challenge(api: TestClient) -> str:
+    """Login com a senha antiga até o pedido do código; devolve o cookie do desafio."""
+    api.cookies.clear()
+    body = api.post("/auth/login", json={"email": EMAIL, "password": PASSWORD}, headers=WEB).json()
+    assert body["two_factor_required"] is True
+    return api.cookies["carteira_2fa"]
+
+
+def finish_with(api: TestClient, challenge: str, secret: str) -> dict[str, object]:
+    api.cookies.clear()
+    api.cookies.set("carteira_2fa", challenge)
+    response = api.post("/auth/login/2fa", json={"code": code(secret)}, headers=WEB)
+    return {"status": response.status_code, **response.json()}
+
+
+def test_reset_ends_the_pending_two_factor_challenges(
+    api: TestClient, session_factory: sessionmaker[Session]
+) -> None:
+    sign_up(api)
+    secret = turn_on_two_factor(api)
+    challenge = open_challenge(api)
+    link = issue_reset_link(session_factory, EMAIL, base_url=BASE)
+
+    assert reset(api, token_of(link)) == 204
+
+    result = finish_with(api, challenge, secret)
+    assert (result["status"], result.get("code")) == (401, "challenge_expired")
+
+
+def test_change_ends_the_pending_two_factor_challenges(api: TestClient) -> None:
+    sign_up(api)
+    secret = turn_on_two_factor(api)
+    challenge = open_challenge(api)
+    api.cookies.clear()
+    api.post("/auth/login", json={"email": EMAIL, "password": PASSWORD}, headers=WEB)
+    assert api.post("/auth/login/2fa", json={"code": code(secret)}, headers=WEB).status_code == 200
+
+    assert change(api, code=code(secret, 1)) == 204
+
+    result = finish_with(api, challenge, secret)
+    assert (result["status"], result.get("code")) == (401, "challenge_expired")
+
+
+def test_change_cancels_a_pending_reset_link(
+    api: TestClient, session_factory: sessionmaker[Session]
+) -> None:
+    sign_up(api)
+    link = issue_reset_link(session_factory, EMAIL, base_url=BASE)
+
+    assert change(api) == 204
+
+    assert reset(api, token_of(link), "outra frase longa de senha") == 400
+    assert log_in(api, NEW) == 200
+
+
+def test_another_persons_session_survives_reset_and_change(
+    api: TestClient, session_factory: sessionmaker[Session]
+) -> None:
+    bia = sign_up(api, "bia@example.com")
+    sign_up(api, EMAIL)
+    assert change(api) == 204
+    link = issue_reset_link(session_factory, EMAIL, base_url=BASE)
+
+    assert reset(api, token_of(link), "outra frase longa de senha") == 204
+
+    assert me_with(api, bia) == 200
+
+
+def test_weak_new_passwords_do_not_spend_the_reauth_limit(api: TestClient) -> None:
+    """Senha nova fraca é recusada antes de conferir a atual: não leva a 429."""
+    sign_up(api)
+
+    for _ in range(6):
+        assert change(api, new_password="curta") == 422
+
+    assert change(api) == 204
+
+
+def test_reset_attempts_are_limited_per_ip(api: TestClient) -> None:
+    statuses = [reset(api, f"{n:043d}") for n in range(21)]
+
+    assert statuses[:20] == [400] * 20
+    assert statuses[20] == 429
+
+
+def test_the_link_keeps_the_base_path(session_factory: sessionmaker[Session]) -> None:
+    with session_factory.begin() as session:
+        from carteira.adapters.persistence.repositories import UserRepository  # noqa: PLC0415
+
+        UserRepository(session).add(EMAIL, "hash-qualquer")
+
+    link = issue_reset_link(session_factory, EMAIL, base_url="https://casa.exemplo/carteira/")
+
+    assert link.startswith("https://casa.exemplo/carteira/redefinir-senha#")

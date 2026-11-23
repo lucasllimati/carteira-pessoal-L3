@@ -169,6 +169,12 @@ class PasswordResetRepository:
         )
         self._session.flush()
 
+    def remove_for(self, user_id: uuid.UUID) -> None:
+        """Cancela os links pendentes da pessoa (ela trocou a senha logada)."""
+        self._session.execute(
+            delete(PasswordResetTokenRow).where(PasswordResetTokenRow.user_id == user_id)
+        )
+
     def consume(self, token_hash: str, now: datetime) -> uuid.UUID | None:
         """Marca o link como usado e devolve a pessoa; None se não existe, venceu ou já foi
         usado. Um `UPDATE ... RETURNING` só: dois pedidos ao mesmo tempo não usam o mesmo."""
@@ -1525,6 +1531,11 @@ class TwoFactorRepository:
         self._session.execute(
             delete(LoginChallengeRow).where(LoginChallengeRow.token_hash == token_hash)
         )
+
+    def remove_challenges_for(self, user_id: uuid.UUID) -> None:
+        """Derruba os desafios pendentes da pessoa (troca ou redefinição de senha): quem
+        acertou a senha antiga não termina o login com o código."""
+        self._session.execute(delete(LoginChallengeRow).where(LoginChallengeRow.user_id == user_id))
 
     def remove_expired_challenges(self, now: datetime) -> None:
         self._session.execute(delete(LoginChallengeRow).where(LoginChallengeRow.expires_at <= now))
