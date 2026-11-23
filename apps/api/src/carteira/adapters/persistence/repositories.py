@@ -23,6 +23,7 @@ from carteira.adapters.persistence.models import (
     IncomeEventRow,
     IndexRateRow,
     LoginChallengeRow,
+    PasswordResetTokenRow,
     PortfolioRow,
     PriceCoverageRow,
     PriceHistoryRow,
@@ -94,6 +95,11 @@ class UserRepository:
             raise LookupError("user")
         return key
 
+    def set_password_hash(self, user_id: uuid.UUID, password_hash: str) -> None:
+        self._session.execute(
+            update(UserRow).where(UserRow.id == user_id).values(password_hash=password_hash)
+        )
+
     def count(self) -> int:
         return self._session.scalar(select(func.count()).select_from(UserRow)) or 0
 
@@ -130,6 +136,13 @@ class SessionRepository:
             .order_by(SessionRow.created_at)
         ).all()
 
+    def remove_all(self, user_id: uuid.UUID) -> int:
+        """Encerra todas as sessões da pessoa (redefinição de senha). Devolve quantas."""
+        removed = self._session.scalars(
+            delete(SessionRow).where(SessionRow.user_id == user_id).returning(SessionRow.user_id)
+        ).all()
+        return len(removed)
+
     def remove_all_except(self, user_id: uuid.UUID, keep_token_hash: str) -> int:
         """Encerra as outras sessões do usuário. Devolve quantas existiam."""
         removed = self._session.scalars(
@@ -138,6 +151,37 @@ class SessionRepository:
             .returning(SessionRow.token_hash)
         ).all()
         return len(removed)
+
+
+class PasswordResetRepository:
+    """Links de redefinição de senha (só o SHA-256 do token; uso único)."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def replace(self, user_id: uuid.UUID, token_hash: str, expires_at: datetime) -> None:
+        """Grava o link novo e apaga os anteriores da pessoa: só o último vale."""
+        self._session.execute(
+            delete(PasswordResetTokenRow).where(PasswordResetTokenRow.user_id == user_id)
+        )
+        self._session.add(
+            PasswordResetTokenRow(user_id=user_id, token_hash=token_hash, expires_at=expires_at)
+        )
+        self._session.flush()
+
+    def consume(self, token_hash: str, now: datetime) -> uuid.UUID | None:
+        """Marca o link como usado e devolve a pessoa; None se não existe, venceu ou já foi
+        usado. Um `UPDATE ... RETURNING` só: dois pedidos ao mesmo tempo não usam o mesmo."""
+        return self._session.scalar(
+            update(PasswordResetTokenRow)
+            .where(
+                PasswordResetTokenRow.token_hash == token_hash,
+                PasswordResetTokenRow.used_at.is_(None),
+                PasswordResetTokenRow.expires_at > now,
+            )
+            .values(used_at=now)
+            .returning(PasswordResetTokenRow.user_id)
+        )
 
 
 _LOCK_SPACE = 2**63 - 1  # chave do advisory lock precisa caber em bigint

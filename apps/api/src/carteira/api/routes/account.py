@@ -43,8 +43,10 @@ from carteira.api.deps import (
     users,
 )
 from carteira.api.reauth import confirm_code_if_enabled, password_check
-from carteira.application import account
+from carteira.api.routes.auth import set_session_cookie
+from carteira.application import account, passwords
 from carteira.core.config import Settings
+from carteira.core.security import WeakPasswordError
 
 router = APIRouter(prefix="/account", tags=["account"], dependencies=[Depends(require_web_client)])
 
@@ -102,6 +104,12 @@ def _account_data(user_repo: Users, session_repo: Sessions, db: DbSession) -> ac
 AccountRepos = Annotated[account.AccountData, Depends(_account_data)]
 
 
+class ChangePasswordIn(BaseModel):
+    current_password: str = Field(max_length=256)
+    new_password: str = Field(max_length=256)
+    code: str | None = Field(default=None, max_length=32)
+
+
 class DeleteAccountIn(BaseModel):
     password: str = Field(max_length=256)
     confirmation: str = Field(max_length=32)
@@ -154,6 +162,45 @@ def revoke_others(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
     logger.info("other sessions revoked user_id=%s count=%s", user_id, revoked)
     audit_repo.record(user_id, "sessions.revoked", f"{revoked} sessão(ões) encerrada(s)")
     return RevokeOut(revoked=revoked)
+
+
+@router.post("/password", status_code=status.HTTP_204_NO_CONTENT)
+def change_password(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
+    body: ChangePasswordIn,
+    request: Request,
+    response: Response,
+    user_id: CurrentUserId,
+    user_repo: Users,
+    session_repo: Sessions,
+    audit_repo: Audit,
+    second_repo: TwoFactor,
+    settings: AppSettings,
+) -> None:
+    """Troca a senha: pede a atual (e o código, com 2FA), encerra os outros aparelhos e
+    troca o cookie deste por um novo."""
+    with password_check(request, user_id):
+        confirm_code_if_enabled(
+            request,
+            user_id,
+            settings=settings,
+            users=user_repo,
+            repo=second_repo,
+            code=body.code,
+        )
+        try:
+            token = passwords.change_password(
+                user_repo,
+                session_repo,
+                user_id=user_id,
+                current_password=body.current_password,
+                new_password=body.new_password,
+                now=datetime.now(UTC),
+            )
+        except (WeakPasswordError, passwords.SamePasswordError) as exc:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
+    logger.info("password changed user_id=%s", user_id)
+    audit_repo.record(user_id, "password.changed", "Senha trocada; os outros aparelhos saíram")
+    set_session_cookie(request, response, token, settings)
 
 
 @router.post("/delete", status_code=status.HTTP_204_NO_CONTENT)

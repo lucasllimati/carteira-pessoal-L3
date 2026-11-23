@@ -73,6 +73,10 @@ def start_session(sessions: SessionRepository, user_id: uuid.UUID) -> str:
     return _start_session(sessions, user_id, datetime.now(UTC))
 
 
+def start_session_at(sessions: SessionRepository, user_id: uuid.UUID, now: datetime) -> str:
+    return _start_session(sessions, user_id, now)
+
+
 def authenticate(users: UserRepository, raw_email: str, password: str) -> tuple[str, uuid.UUID]:
     """Confere e-mail e senha (mesmo tempo quando o e-mail não existe). (e-mail, pessoa)."""
     try:

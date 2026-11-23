@@ -1,0 +1,229 @@
+"""Troca de senha (logado) e redefinição por link de uso único gerado pelo administrador."""
+
+import time
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from cryptography.hazmat.primitives.hashes import SHA1
+from cryptography.hazmat.primitives.twofactor.totp import TOTP
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session, sessionmaker
+
+from carteira.admin import issue_reset_link
+from carteira.api.deps import SESSION_COOKIE
+from carteira.application.passwords import UnknownAccountError
+from carteira.core.totp import TIME_STEP_SECONDS, secret_bytes
+
+pytestmark = pytest.mark.integration
+
+WEB = {"x-carteira-client": "web"}
+EMAIL = "ana@example.com"
+PASSWORD = "cavalo bateria grampo correto"
+NEW = "girassol telhado caneca azul"
+BASE = "http://localhost:3000"
+
+
+def code(secret: str, offset_steps: int = 0) -> str:
+    totp = TOTP(secret_bytes(secret), 6, SHA1(), TIME_STEP_SECONDS, enforce_key_length=False)  # noqa: S303 - RFC 6238
+    return totp.generate(int(time.time()) + offset_steps * TIME_STEP_SECONDS).decode()
+
+
+def sign_up(api: TestClient, email: str = EMAIL) -> str:
+    api.cookies.clear()
+    response = api.post("/auth/register", json={"email": email, "password": PASSWORD}, headers=WEB)
+    assert response.status_code == 201
+    return api.cookies[SESSION_COOKIE]
+
+
+def log_in(api: TestClient, password: str = PASSWORD) -> int:
+    api.cookies.clear()
+    return api.post(
+        "/auth/login", json={"email": EMAIL, "password": password}, headers=WEB
+    ).status_code
+
+
+def me_with(api: TestClient, cookie: str) -> int:
+    api.cookies.clear()
+    api.cookies.set(SESSION_COOKIE, cookie)
+    return api.get("/auth/me", headers=WEB).status_code
+
+
+def change(api: TestClient, **body: str) -> int:
+    payload = {"current_password": PASSWORD, "new_password": NEW} | body
+    return api.post("/account/password", json=payload, headers=WEB).status_code
+
+
+def token_of(link: str) -> str:
+    assert link.startswith(f"{BASE}/redefinir-senha#")
+    return link.split("#", 1)[1]
+
+
+def reset(api: TestClient, token: str, password: str = NEW) -> int:
+    api.cookies.clear()
+    return api.post(
+        "/auth/password/reset", json={"token": token, "new_password": password}, headers=WEB
+    ).status_code
+
+
+# --- troca (logado) ---------------------------------------------------------------------
+
+
+def test_change_password_rotates_the_session_and_ends_the_others(api: TestClient) -> None:
+    other_device = sign_up(api)
+    assert log_in(api) == 200
+    old_cookie = api.cookies[SESSION_COOKIE]
+
+    assert change(api) == 204
+
+    new_cookie = api.cookies[SESSION_COOKIE]
+    assert new_cookie != old_cookie
+    assert me_with(api, new_cookie) == 200
+    assert me_with(api, old_cookie) == 401
+    assert me_with(api, other_device) == 401
+    assert log_in(api, PASSWORD) == 401
+    assert log_in(api, NEW) == 200
+    actions = [row["action"] for row in api.get("/account/activity", headers=WEB).json()]
+    assert "password.changed" in actions
+
+
+def test_change_password_needs_the_current_password(api: TestClient) -> None:
+    sign_up(api)
+
+    assert change(api, current_password="senha errada de verdade") == 403
+    assert log_in(api, PASSWORD) == 200
+
+
+@pytest.mark.parametrize("new_password", ["curta", PASSWORD, "1234567890123"])
+def test_change_password_refuses_weak_or_same(api: TestClient, new_password: str) -> None:
+    sign_up(api)
+
+    assert change(api, new_password=new_password) == 422
+    assert log_in(api, PASSWORD) == 200
+
+
+def test_change_password_asks_the_code_when_two_factor_is_on(api: TestClient) -> None:
+    sign_up(api)
+    secret = api.post("/account/2fa/setup", json={"password": PASSWORD}, headers=WEB).json()[
+        "secret"
+    ]
+    assert (
+        api.post("/account/2fa/enable", json={"code": code(secret, -1)}, headers=WEB).status_code
+        == 200
+    )
+
+    assert change(api) == 422
+    assert change(api, code=code(secret)) == 204
+
+
+def test_change_password_needs_login(api: TestClient) -> None:
+    api.cookies.clear()
+
+    assert change(api) == 401
+
+
+# --- redefinição por link ---------------------------------------------------------------
+
+
+def test_reset_link_sets_a_new_password_once_and_ends_every_session(
+    api: TestClient, session_factory: sessionmaker[Session]
+) -> None:
+    session = sign_up(api)
+    link = issue_reset_link(session_factory, EMAIL, base_url=BASE)
+
+    assert reset(api, token_of(link)) == 204
+
+    assert me_with(api, session) == 401
+    assert log_in(api, PASSWORD) == 401
+    assert log_in(api, NEW) == 200
+    assert reset(api, token_of(link), "outra frase longa de senha") == 400
+    assert log_in(api, NEW) == 200
+    actions = [row["action"] for row in api.get("/account/activity", headers=WEB).json()]
+    assert "password.reset" in actions
+
+
+def test_a_new_link_cancels_the_previous_one(
+    api: TestClient, session_factory: sessionmaker[Session]
+) -> None:
+    sign_up(api)
+    first = issue_reset_link(session_factory, EMAIL, base_url=BASE)
+    second = issue_reset_link(session_factory, EMAIL, base_url=BASE)
+
+    assert reset(api, token_of(first)) == 400
+    assert reset(api, token_of(second)) == 204
+
+
+def test_an_expired_or_unknown_link_is_refused(
+    api: TestClient, session_factory: sessionmaker[Session]
+) -> None:
+    sign_up(api)
+    old = issue_reset_link(
+        session_factory, EMAIL, base_url=BASE, now=datetime.now(UTC) - timedelta(hours=1)
+    )
+
+    assert reset(api, token_of(old)) == 400
+    assert reset(api, "x" * 43) == 400
+    assert log_in(api, PASSWORD) == 200
+
+
+def test_a_weak_password_does_not_spend_the_link(
+    api: TestClient, session_factory: sessionmaker[Session]
+) -> None:
+    sign_up(api)
+    link = issue_reset_link(session_factory, EMAIL, base_url=BASE)
+
+    assert reset(api, token_of(link), "curta") == 422
+    assert reset(api, token_of(link)) == 204
+
+
+def test_reset_keeps_two_factor_on(api: TestClient, session_factory: sessionmaker[Session]) -> None:
+    sign_up(api)
+    secret = api.post("/account/2fa/setup", json={"password": PASSWORD}, headers=WEB).json()[
+        "secret"
+    ]
+    api.post("/account/2fa/enable", json={"code": code(secret, -1)}, headers=WEB)
+    link = issue_reset_link(session_factory, EMAIL, base_url=BASE)
+
+    assert reset(api, token_of(link)) == 204
+
+    api.cookies.clear()
+    body = api.post("/auth/login", json={"email": EMAIL, "password": NEW}, headers=WEB).json()
+    assert body["two_factor_required"] is True
+
+
+def test_reset_needs_the_web_client(
+    api: TestClient, session_factory: sessionmaker[Session]
+) -> None:
+    sign_up(api)
+    link = issue_reset_link(session_factory, EMAIL, base_url=BASE)
+    api.cookies.clear()
+
+    response = api.post("/auth/password/reset", json={"token": token_of(link), "new_password": NEW})
+
+    assert response.status_code == 403
+
+
+def test_the_link_is_only_for_existing_accounts(session_factory: sessionmaker[Session]) -> None:
+    with pytest.raises(UnknownAccountError):
+        issue_reset_link(session_factory, "ninguem@example.com", base_url=BASE)
+
+
+def test_one_persons_link_does_not_touch_another(
+    api: TestClient, session_factory: sessionmaker[Session]
+) -> None:
+    sign_up(api, "bia@example.com")
+    sign_up(api, EMAIL)
+    link = issue_reset_link(session_factory, EMAIL, base_url=BASE)
+
+    assert reset(api, token_of(link)) == 204
+
+    api.cookies.clear()
+    bia = api.post(
+        "/auth/login", json={"email": "bia@example.com", "password": PASSWORD}, headers=WEB
+    )
+    assert bia.status_code == 200
+
+
+@pytest.mark.parametrize("base_url", ["javascript:alert(1)", "localhost:3000", "ftp://host"])
+def test_the_link_needs_an_http_base(session_factory: sessionmaker[Session], base_url: str) -> None:
+    with pytest.raises(ValueError, match="base-url"):
+        issue_reset_link(session_factory, EMAIL, base_url=base_url)

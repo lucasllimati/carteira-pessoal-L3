@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 
 from carteira.adapters.persistence.repositories import (
     AuditRepository,
+    PasswordResetRepository,
     SessionRepository,
     TwoFactorRepository,
     UserRepository,
@@ -24,13 +25,14 @@ from carteira.api.deps import (
     app_settings,
     audit,
     client_ip,
+    password_resets,
     require_web_client,
     sessions,
     two_factor,
     users,
 )
 from carteira.api.throttle import MAX_FAILURES, MAX_FAILURES_PER_IP, LoginThrottle
-from carteira.application import auth
+from carteira.application import auth, passwords
 from carteira.application import two_factor as second_step
 from carteira.core.config import Settings
 from carteira.core.crypto import DecryptionError
@@ -44,6 +46,7 @@ TwoFactor = Annotated[TwoFactorRepository, Depends(two_factor)]
 Audit = Annotated[AuditRepository, Depends(audit)]
 AppSettings = Annotated[Settings, Depends(app_settings)]
 ClientIp = Annotated[str, Depends(client_ip)]
+Resets = Annotated[PasswordResetRepository, Depends(password_resets)]
 
 _TOO_MANY = "Muitas tentativas. Aguarde alguns minutos e tente de novo."
 _BUSY = "Serviço ocupado. Tente de novo em instantes."
@@ -87,7 +90,7 @@ def _throttle(request: Request) -> LoginThrottle:
     return throttle
 
 
-def _set_session_cookie(
+def set_session_cookie(
     request: Request, response: Response, token: str, settings: Settings
 ) -> None:
     # Local roda em http; atrás de proxy https (Cloudflare) ou fora do local, só https.
@@ -138,7 +141,7 @@ def register(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from None
     except HashingBusyError:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, _BUSY) from None
-    _set_session_cookie(request, response, token, settings)
+    set_session_cookie(request, response, token, settings)
     return AccountOut(email=email)
 
 
@@ -185,7 +188,7 @@ def login(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
         _set_challenge_cookie(request, response, challenge, settings)
         return LoginOut(email=None, two_factor_required=True)
     throttle.reset(pair_key)
-    _set_session_cookie(request, response, auth.start_session(session_repo, user_id), settings)
+    set_session_cookie(request, response, auth.start_session(session_repo, user_id), settings)
     return LoginOut(email=email)
 
 
@@ -243,7 +246,7 @@ def login_second_step(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
     if user is not None:
         _throttle(request).reset(_pair_key(user.email, ip))
     response.delete_cookie(CHALLENGE_COOKIE, path="/")
-    _set_session_cookie(request, response, token, settings)
+    set_session_cookie(request, response, token, settings)
     return AccountOut(email=user.email if user else "")
 
 
@@ -268,3 +271,47 @@ def me(user_id: CurrentUserId, user_repo: Users) -> AccountOut:
     if user is None:  # pragma: no cover - sessão aponta para usuário apagado (cascade evita)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Faça login para continuar.")
     return AccountOut(email=user.email)
+
+
+class ResetIn(BaseModel):
+    token: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(max_length=256)
+
+
+@router.post(
+    "/password/reset",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_web_client)],
+)
+def reset_password(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
+    body: ResetIn,
+    request: Request,
+    user_repo: Users,
+    session_repo: Sessions,
+    reset_repo: Resets,
+    audit_repo: Audit,
+    ip: ClientIp,
+) -> None:
+    """Senha nova com o link de uso único gerado pelo administrador (ADR 0010).
+
+    Encerra todas as sessões e não abre outra: a pessoa entra com a senha nova (e o
+    código do 2FA, que continua ligado). Link inválido, usado ou vencido: mensagem única.
+    """
+    if not _throttle(request).attempt({f"reset-ip:{ip}": MAX_FAILURES_PER_IP}):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, _TOO_MANY)
+    try:
+        user_id = passwords.reset_password(
+            user_repo,
+            reset_repo,
+            session_repo,
+            token=body.token,
+            new_password=body.new_password,
+            now=datetime.now(UTC),
+        )
+    except WeakPasswordError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
+    except passwords.InvalidResetLinkError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from None
+    except HashingBusyError:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, _BUSY) from None
+    audit_repo.record(user_id, "password.reset", "Senha redefinida pelo link do administrador")
