@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Annotated, Literal
 
 from fastapi import (
@@ -39,7 +40,7 @@ from carteira.api.deps import (
     require_web_client,
 )
 from carteira.api.deps import income as income_repository
-from carteira.api.formatting import money_out
+from carteira.api.formatting import money_out, pct_out
 from carteira.api.routes.holdings import ClassName
 from carteira.api.routes.portfolio import (
     MAX_UPLOAD_BYTES,
@@ -245,6 +246,9 @@ class ValuePointOut(BaseModel):
     market_value: str
     income: str
     without_price: int
+    # Ganho de capital se vendesse tudo nesse dia: mercado menos aplicado (e % do aplicado).
+    gain: str
+    gain_pct: str | None
 
 
 class ValueHistoryOut(BaseModel):
@@ -252,6 +256,11 @@ class ValueHistoryOut(BaseModel):
     asset_class: str | None
     quotes_requested: bool
     points: list[ValuePointOut]
+
+
+def _gain_pct(invested: Decimal, market: Decimal) -> str | None:
+    """Ganho de capital em % do aplicado (sem aplicado, não há percentual)."""
+    return pct_out((market - invested) / invested * 100) if invested else None
 
 
 @router.get("/portfolio/value-history")
@@ -309,6 +318,8 @@ def value_history(
                 market_value=money_out(point.market_value),
                 income=money_out(point.income),
                 without_price=point.without_price,
+                gain=money_out(point.market_value - point.invested),
+                gain_pct=_gain_pct(point.invested.amount, point.market_value.amount),
             )
             for point in points
         ],

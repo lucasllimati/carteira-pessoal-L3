@@ -1,0 +1,121 @@
+"""Análise de proventos com filtros: totais, média mensal do período e agrupamentos."""
+
+from datetime import date
+from decimal import Decimal
+
+import pytest
+
+from carteira.application.income_analysis import (
+    IncomeFilters,
+    InvalidPeriodError,
+    analyze_income,
+    default_period,
+)
+from carteira.domain.calendar import YearMonth
+from carteira.domain.income import IncomeEvent, IncomeKind
+from carteira.domain.money import Currency, Money
+from carteira.domain.portfolio.classes import AssetClass
+
+BRL = Currency.BRL
+CLASSES = {"ITSA4": AssetClass.ACOES, "HGLG11": AssetClass.FIIS, "VOO": AssetClass.ETFS_EXTERIOR}
+
+
+def event(
+    day: str, ticker: str, kind: IncomeKind, amount: str, currency: Currency = BRL
+) -> IncomeEvent:
+    return IncomeEvent(date.fromisoformat(day), ticker, kind, Money(Decimal(amount), currency))
+
+
+EVENTS = [
+    event("2026-01-15", "ITSA4", IncomeKind.DIVIDEND, "10.00"),
+    event("2026-01-14", "HGLG11", IncomeKind.FII_INCOME, "30.00"),
+    event("2026-02-13", "HGLG11", IncomeKind.FII_INCOME, "30.00"),
+    event("2026-03-16", "ITSA4", IncomeKind.JCP, "20.00"),
+    event("2025-12-15", "ITSA4", IncomeKind.DIVIDEND, "99.00"),  # fora do período
+    event("2026-02-17", "VOO", IncomeKind.DIVIDEND, "1.50", Currency.USD),
+]
+
+
+def period(start: str = "2026-01", end: str = "2026-03", **extra: frozenset[str]) -> IncomeFilters:
+    return IncomeFilters(YearMonth.parse(start), YearMonth.parse(end), **extra)
+
+
+def test_totals_and_monthly_average_cover_the_whole_period() -> None:
+    result = analyze_income(EVENTS, CLASSES, period())
+
+    brl = result.totals[BRL]
+    assert result.months_count == 3
+    assert brl.total == Money(Decimal("90.00"), BRL)
+    assert brl.monthly_average == Money(Decimal("30.00"), BRL)  # 90 / 3 meses
+    assert result.totals[Currency.USD].monthly_average == Money(Decimal("0.50"), Currency.USD)
+
+
+def test_months_without_income_appear_with_zero() -> None:
+    result = analyze_income(EVENTS, CLASSES, period("2026-01", "2026-04"))
+
+    brl = [(str(m.month), m.amount.amount) for m in result.by_month if m.currency == BRL]
+    assert brl == [
+        ("2026-01", Decimal("40.00")),
+        ("2026-02", Decimal("30.00")),
+        ("2026-03", Decimal("20.00")),
+        ("2026-04", Decimal("0")),
+    ]
+
+
+def test_groups_by_kind_class_and_ticker_with_share_and_average() -> None:
+    result = analyze_income(EVENTS, CLASSES, period())
+
+    by_class = {(g.key, g.currency): g for g in result.by_class}
+    fii = by_class[("fiis", BRL)]
+    assert fii.total == Money(Decimal("60.00"), BRL)
+    assert fii.monthly_average == Money(Decimal("20.00"), BRL)
+    assert fii.share == Decimal("0.6666666667")
+    assert fii.months_paid == 2
+    by_ticker = [(g.key, g.total.amount) for g in result.by_ticker if g.currency == BRL]
+    assert by_ticker == [("HGLG11", Decimal("60.00")), ("ITSA4", Decimal("30.00"))]
+    kinds = {g.key: g.total.amount for g in result.by_kind if g.currency == BRL}
+    assert kinds == {
+        "rendimento": Decimal("60.00"),
+        "dividendo": Decimal("10.00"),
+        "jcp": Decimal("20.00"),
+    }
+
+
+def test_filters_by_kind_class_and_ticker() -> None:
+    only_jcp = analyze_income(EVENTS, CLASSES, period(kinds=frozenset({"jcp"})))
+    only_fiis = analyze_income(EVENTS, CLASSES, period(classes=frozenset({"fiis"})))
+    only_itsa = analyze_income(EVENTS, CLASSES, period(tickers=frozenset({"ITSA4"})))
+
+    assert only_jcp.totals[BRL].total == Money(Decimal("20.00"), BRL)
+    assert only_fiis.totals[BRL].total == Money(Decimal("60.00"), BRL)
+    assert only_itsa.totals[BRL].total == Money(Decimal("30.00"), BRL)
+    assert Currency.USD not in only_itsa.totals
+
+
+def test_the_choices_list_everything_that_has_income() -> None:
+    """Os filtros oferecem o que existe, mesmo fora do período escolhido."""
+    result = analyze_income(EVENTS, CLASSES, period(tickers=frozenset({"ITSA4"})))
+
+    assert result.available_tickers == ["HGLG11", "ITSA4", "VOO"]
+    assert result.available_classes == ["acoes", "etfs_exterior", "fiis"]
+    assert result.available_kinds == ["dividendo", "jcp", "rendimento"]
+
+
+def test_average_rounds_half_even_to_cents() -> None:
+    events = [event("2026-01-15", "ITSA4", IncomeKind.DIVIDEND, "10.00")]
+
+    result = analyze_income(events, CLASSES, period())
+
+    assert result.totals[BRL].monthly_average == Money(Decimal("3.33"), BRL)
+
+
+def test_default_period_is_the_last_twelve_months() -> None:
+    start, end = default_period(date(2026, 11, 23))
+
+    assert (str(start), str(end)) == ("2025-12", "2026-11")
+
+
+@pytest.mark.parametrize(("start", "end"), [("2026-05", "2026-01"), ("1990-01", "2026-12")])
+def test_invalid_periods_are_refused(start: str, end: str) -> None:
+    with pytest.raises(InvalidPeriodError):
+        analyze_income(EVENTS, CLASSES, period(start, end))
