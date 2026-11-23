@@ -83,6 +83,19 @@ class RecoveryCodeRow(_Timestamps, Base):
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class PasswordResetTokenRow(_Timestamps, Base):
+    """Link de redefinição de senha gerado pelo administrador: uso único e curto (ADR 0010)."""
+
+    __tablename__ = "password_reset_tokens"
+    __table_args__ = (Index(None, "user_id"),)
+
+    # SHA-256 do token do link; o token em si nunca é gravado.
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class LoginChallengeRow(_Timestamps, Base):
     """Segunda etapa do login com 2FA: desafio curto (cookie HttpOnly), poucas tentativas."""
 

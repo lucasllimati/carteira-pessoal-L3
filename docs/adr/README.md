@@ -13,3 +13,4 @@ Use a skill `adr` para criar novos registros.
 | [0007](0007-motor-fiscal-derivado-do-ledger.md) | Motor fiscal derivado do ledger, com regras versionadas e fonte (IR mensal, DARF e IRPF) | Aceito |
 | [0008](0008-verificacao-em-duas-etapas-e-chave-por-pessoa.md) | Verificação em duas etapas (TOTP), chave de dados por pessoa, limite de alterações e `statement_timeout` | Aceito |
 | [0009](0009-varias-carteiras-por-pessoa.md) | Várias carteiras por pessoa: repositório amarrado à carteira, FK composta, uma principal (a do imposto) e header `X-Carteira-Portfolio` | Aceito |
+| [0010](0010-troca-e-redefinicao-de-senha.md) | Troca de senha (encerra as outras sessões e troca o cookie) e redefinição por link de uso único gerado pelo administrador, sem e-mail | Aceito |

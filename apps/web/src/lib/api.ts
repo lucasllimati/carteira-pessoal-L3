@@ -332,6 +332,21 @@ export async function revokeOtherSessions(password: string, code?: string): Prom
   return result.revoked;
 }
 
+/**
+ * Troca a senha (pede a atual e, com o 2FA ligado, um código). Os outros aparelhos saem;
+ * este recebe um cookie de sessão novo.
+ */
+export const changePassword = (currentPassword: string, newPassword: string, code?: string) =>
+  postJson<void>("/account/password", {
+    current_password: currentPassword,
+    new_password: newPassword,
+    code: code || undefined,
+  });
+
+/** Senha nova com o link de uso único gerado por quem administra o app (sem login). */
+export const resetPassword = (token: string, newPassword: string) =>
+  postJson<void>("/auth/password/reset", { token, new_password: newPassword });
+
 /** Apaga a conta: senha, a palavra de confirmação e, com o 2FA ligado, um código. */
 export const deleteAccount = (password: string, confirmation: string, code?: string) =>
   postJson<void>("/account/delete", { password, confirmation, code: code || undefined });

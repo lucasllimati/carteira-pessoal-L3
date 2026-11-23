@@ -23,6 +23,7 @@ from carteira.adapters.persistence.repositories import (
     HoldingRepository,
     IncomeRepository,
     LedgerRepository,
+    PasswordResetRepository,
     ReserveRepository,
     SessionRepository,
     TaxRepository,
@@ -30,12 +31,14 @@ from carteira.adapters.persistence.repositories import (
     UserRepository,
     WatchlistRepository,
 )
+from carteira.api.cookies import set_session_cookie
 from carteira.api.deps import (
     SESSION_COOKIE,
     CurrentUserId,
     DbSession,
     app_settings,
     audit,
+    password_resets,
     person_ledger,
     require_web_client,
     sessions,
@@ -43,8 +46,9 @@ from carteira.api.deps import (
     users,
 )
 from carteira.api.reauth import confirm_code_if_enabled, password_check
-from carteira.application import account
+from carteira.application import account, passwords
 from carteira.core.config import Settings
+from carteira.core.security import WeakPasswordError
 
 router = APIRouter(prefix="/account", tags=["account"], dependencies=[Depends(require_web_client)])
 
@@ -53,6 +57,7 @@ Sessions = Annotated[SessionRepository, Depends(sessions)]
 Ledger = Annotated[LedgerRepository, Depends(person_ledger)]
 Audit = Annotated[AuditRepository, Depends(audit)]
 TwoFactor = Annotated[TwoFactorRepository, Depends(two_factor)]
+Resets = Annotated[PasswordResetRepository, Depends(password_resets)]
 AppSettings = Annotated[Settings, Depends(app_settings)]
 # `current_user_id` já garantiu que o cookie existe e é válido.
 SessionToken = Annotated[str, Cookie(alias=SESSION_COOKIE)]
@@ -100,6 +105,12 @@ def _account_data(user_repo: Users, session_repo: Sessions, db: DbSession) -> ac
 
 
 AccountRepos = Annotated[account.AccountData, Depends(_account_data)]
+
+
+class ChangePasswordIn(BaseModel):
+    current_password: str = Field(max_length=256)
+    new_password: str = Field(max_length=256)
+    code: str | None = Field(default=None, max_length=32)
 
 
 class DeleteAccountIn(BaseModel):
@@ -154,6 +165,50 @@ def revoke_others(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
     logger.info("other sessions revoked user_id=%s count=%s", user_id, revoked)
     audit_repo.record(user_id, "sessions.revoked", f"{revoked} sessão(ões) encerrada(s)")
     return RevokeOut(revoked=revoked)
+
+
+@router.post("/password", status_code=status.HTTP_204_NO_CONTENT)
+def change_password(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
+    body: ChangePasswordIn,
+    request: Request,
+    response: Response,
+    user_id: CurrentUserId,
+    user_repo: Users,
+    session_repo: Sessions,
+    audit_repo: Audit,
+    second_repo: TwoFactor,
+    reset_repo: Resets,
+    settings: AppSettings,
+) -> None:
+    """Troca a senha: pede a atual (e o código, com 2FA), encerra os outros aparelhos e
+    troca o cookie deste por um novo. A senha nova é conferida antes: senha fraca não
+    gasta o limitador de reautenticação (compartilhado com as outras ações sensíveis)."""
+    try:
+        passwords.check_new_password(body.new_password)
+    except WeakPasswordError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
+    with password_check(request, user_id):
+        confirm_code_if_enabled(
+            request,
+            user_id,
+            settings=settings,
+            users=user_repo,
+            repo=second_repo,
+            code=body.code,
+        )
+        try:
+            token = passwords.change_password(
+                passwords.Access(user_repo, session_repo, second_repo, reset_repo),
+                user_id=user_id,
+                current_password=body.current_password,
+                new_password=body.new_password,
+                now=datetime.now(UTC),
+            )
+        except (WeakPasswordError, passwords.SamePasswordError) as exc:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
+    logger.info("password changed user_id=%s", user_id)
+    audit_repo.record(user_id, "password.changed", "Senha trocada; os outros aparelhos saíram")
+    set_session_cookie(request, response, token, settings)
 
 
 @router.post("/delete", status_code=status.HTTP_204_NO_CONTENT)

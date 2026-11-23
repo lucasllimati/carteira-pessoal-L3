@@ -27,6 +27,7 @@ erDiagram
     users ||--o| user_totp : "protege"
     users ||--o{ user_recovery_codes : "guarda"
     users ||--o{ login_challenges : "abre"
+    users ||--o{ password_reset_tokens : "recebe"
     users ||--o{ audit_events : "registra"
     users ||--o{ corporate_events : "possui"
     imports |o--o{ corporate_events : "originou"
@@ -276,7 +277,21 @@ Segunda etapa do login com 2FA (desde a 0009): o token vai num cookie HttpOnly; 
 | attempts | INTEGER | não | P3 | Tentativas gastas, reservadas antes de conferir o código (≥ 0; com 5, o desafio é apagado) |
 | created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
 
-- **LGPD:** exportação v7 diz só se o 2FA está ligado; apagar a conta apaga as três tabelas (cascade).
+## `password_reset_tokens`
+
+Link de redefinição de senha gerado pelo administrador (desde a 0014, ADR 0010). O token vai no link, depois do `#`; só o hash fica.
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+|---|---|---|---|---|
+| token_hash | VARCHAR(64) | não | P0 | SHA-256 do token do link (PK) |
+| user_id | UUID | não | P3 | Dono (FK, cascade; índice) |
+| expires_at | TIMESTAMPTZ | não | P3 | 30 minutos depois de gerado |
+| used_at | TIMESTAMPTZ | sim | P3 | Quando foi usado (uso único, marcado de forma atômica) |
+| created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+- Gerar um link novo apaga os anteriores da pessoa.
+
+- **LGPD:** exportação v7 diz só se o 2FA está ligado (links de redefinição não entram: são credenciais de uso único); apagar a conta apaga as quatro tabelas (cascade).
 
 ## `audit_events`
 

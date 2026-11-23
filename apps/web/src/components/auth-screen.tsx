@@ -229,6 +229,18 @@ export function AuthScreen() {
                 </button>
               </form>
 
+              {!signup && (
+                <details className="text-muted mt-6 text-sm">
+                  <summary className="text-brand focus-visible:outline-brand cursor-pointer rounded-sm font-medium underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2">
+                    Esqueci a senha
+                  </summary>
+                  <p className="mt-2">
+                    Peça a quem administra o app um link para redefinir a senha. Ele vale por 30
+                    minutos e uma vez só. Seus dados continuam salvos.
+                  </p>
+                </details>
+              )}
+
               <p className="text-muted mt-6 text-sm">
                 {signup ? "Já tem conta?" : "Primeiro acesso?"}{" "}
                 <button
