@@ -8,6 +8,7 @@ import { PasswordInput } from "@/components/password-input";
 import { useResource } from "@/components/use-resource";
 import { DELETE_CONFIRMATION, deleteConfirmationReady } from "@/lib/account";
 import * as api from "@/lib/api";
+import { MIN_PASSWORD_LENGTH, newPasswordError } from "@/lib/credentials";
 
 import { TwoFactorCard } from "./two-factor-card";
 
@@ -191,6 +192,91 @@ function SessionsCard({ askCode }: { askCode: boolean }) {
   );
 }
 
+function PasswordCard({ askCode }: { askCode: boolean }) {
+  const { outcome, run } = useAction();
+  const id = useId();
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [confirmation, setConfirmation] = useState("");
+  const [code, setCode] = useState("");
+  const [touched, setTouched] = useState(false);
+  const busy = outcome.kind === "busy";
+  const problem = newPasswordError(next, confirmation, current);
+  const ready = current.length > 0 && problem === null && (!askCode || code.trim().length > 0);
+
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault();
+    setTouched(true);
+    if (!ready || busy) return;
+    void run(async () => {
+      await api.changePassword(current, next, askCode ? code : undefined);
+      setCurrent("");
+      setNext("");
+      setConfirmation("");
+      setCode("");
+      setTouched(false);
+      return "Senha trocada. Os outros aparelhos foram desconectados; este continua conectado.";
+    });
+  };
+
+  return (
+    <Card>
+      <h2 className="text-lg font-semibold">Trocar senha</h2>
+      <p className="text-muted text-sm">
+        Depois da troca, os outros navegadores e celulares saem e precisam entrar com a senha nova.
+      </p>
+      <form onSubmit={submit} className="flex flex-col gap-3 sm:max-w-sm" noValidate>
+        <label htmlFor={`${id}-current`} className="text-sm font-medium">
+          Senha atual
+        </label>
+        <PasswordInput
+          id={`${id}-current`}
+          autoComplete="current-password"
+          value={current}
+          onChange={(event) => setCurrent(event.target.value)}
+          className={INPUT}
+        />
+        <label htmlFor={`${id}-next`} className="text-sm font-medium">
+          Senha nova
+        </label>
+        <PasswordInput
+          id={`${id}-next`}
+          autoComplete="new-password"
+          minLength={MIN_PASSWORD_LENGTH}
+          value={next}
+          onChange={(event) => setNext(event.target.value)}
+          aria-describedby={`${id}-hint`}
+          className={INPUT}
+        />
+        <span id={`${id}-hint`} className="text-muted text-xs">
+          Pelo menos {MIN_PASSWORD_LENGTH} caracteres. Uma frase com várias palavras é mais segura e
+          fácil de lembrar.
+        </span>
+        <label htmlFor={`${id}-confirm`} className="text-sm font-medium">
+          Repita a senha nova
+        </label>
+        <PasswordInput
+          id={`${id}-confirm`}
+          autoComplete="new-password"
+          value={confirmation}
+          onChange={(event) => setConfirmation(event.target.value)}
+          className={INPUT}
+        />
+        {askCode && <CodeField id={`${id}-code`} value={code} onChange={setCode} />}
+        {touched && problem && (
+          <p role="alert" className="text-loss text-sm">
+            {problem}
+          </p>
+        )}
+        <button type="submit" className={`${BUTTON} self-start`} disabled={busy}>
+          {busy ? "Trocando…" : "Trocar senha"}
+        </button>
+        <Feedback outcome={outcome} />
+      </form>
+    </Card>
+  );
+}
+
 function DeleteCard({ askCode }: { askCode: boolean }) {
   const { deleteAccount, retry } = usePortfolio();
   const id = useId();
@@ -284,6 +370,7 @@ export function AccountView() {
       <ActivityCard />
       <TwoFactorCard state={twoFactor.state} reload={twoFactor.reload} />
       <ExportCard />
+      <PasswordCard askCode={askCode} />
       <SessionsCard askCode={askCode} />
       <DeleteCard askCode={askCode} />
     </div>
