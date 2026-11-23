@@ -5,6 +5,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ColumnChart } from "@/components/charts/column-chart";
 import { KIND_LABEL } from "@/components/income-form";
 import { LoadError } from "@/components/load-error";
+import { usePortfolio } from "@/components/portfolio-provider";
 import * as api from "@/lib/api";
 import type { IncomeAnalysis, IncomeGroup, IncomeKind } from "@/lib/api";
 import { CLASS_LABEL } from "@/lib/classes";
@@ -37,7 +38,8 @@ const TICKERS_SHOWN = 15;
 type Loaded =
   | { kind: "loading" }
   | { kind: "error"; message: string }
-  | { kind: "ready"; data: IncomeAnalysis };
+  // `query` e `revision` de quando chegou: diferentes dos atuais = números a atualizar.
+  | { kind: "ready"; data: IncomeAnalysis; query: string; revision: unknown };
 
 const kindLabel = (key: string) => KIND_LABEL[key as IncomeKind] ?? key;
 const classLabel = (key: string) => CLASS_LABEL[key as AssetClass] ?? key;
@@ -51,13 +53,17 @@ export function IncomeAnalysisCard({
   currency,
   hidden,
   firstIncome,
+  revision,
 }: {
   currency: CurrencyCode;
   hidden: boolean;
   /** Data do primeiro provento (para o período "Tudo"). */
   firstIncome: string | null;
+  /** Muda quando os proventos mudam (registro, exclusão): a análise recarrega. */
+  revision: unknown;
 }) {
   const id = useId();
+  const { retry } = usePortfolio();
   const [preset, setPreset] = useState<PeriodPreset | "custom">("12m");
   const initial = periodRange("12m", new Date());
   const [custom, setCustom] = useState(initial);
@@ -74,22 +80,30 @@ export function IncomeAnalysisCard({
   const query = analysisQuery(filters);
 
   useEffect(() => {
+    // Só a resposta do pedido mais recente vale (filtros trocados em sequência).
     const request = ++latest.current;
     api.getIncomeAnalysis(query).then(
       (data) => {
-        if (request === latest.current) setLoaded({ kind: "ready", data });
+        if (request === latest.current) setLoaded({ kind: "ready", data, query, revision });
       },
-      (error: unknown) => {
-        if (request === latest.current)
-          setLoaded({
-            kind: "error",
-            message: error instanceof Error ? error.message : "Não foi possível carregar.",
-          });
+      async (error: unknown) => {
+        if (request !== latest.current) return;
+        if (error instanceof api.UnauthorizedError) {
+          await retry(); // sessão expirada: a moldura leva ao login
+          return;
+        }
+        setLoaded({
+          kind: "error",
+          message: error instanceof Error ? error.message : "Não foi possível carregar.",
+        });
       },
     );
-  }, [query, attempt]);
+  }, [query, attempt, revision, retry]);
 
   const data = loaded.kind === "ready" ? loaded.data : null;
+  // Filtro trocado ou provento novo: os números na tela ainda são da consulta anterior.
+  const updating =
+    loaded.kind === "ready" && (loaded.query !== query || loaded.revision !== revision);
   const filtered = kinds.length + classes.length + tickers.length > 0;
   const money = (value: string) => formatMoney(value, currency, hidden);
   const ofCurrency = <T extends { currency: string }>(items: T[]) =>
@@ -143,9 +157,11 @@ export function IncomeAnalysisCard({
                 type="month"
                 value={custom.start}
                 max={custom.end}
-                onChange={(event) =>
-                  event.target.value && setCustom({ ...custom, start: event.target.value })
-                }
+                onChange={(event) => {
+                  const start = event.target.value;
+                  // Início depois do fim: o fim acompanha (a API recusaria o período).
+                  if (start) setCustom({ start, end: start > custom.end ? start : custom.end });
+                }}
                 className={INPUT}
               />
               <label htmlFor={`${id}-fim`}>até</label>
@@ -154,9 +170,10 @@ export function IncomeAnalysisCard({
                 type="month"
                 value={custom.end}
                 min={custom.start}
-                onChange={(event) =>
-                  event.target.value && setCustom({ ...custom, end: event.target.value })
-                }
+                onChange={(event) => {
+                  const end = event.target.value;
+                  if (end) setCustom({ start: end < custom.start ? end : custom.start, end });
+                }}
                 className={INPUT}
               />
             </span>
@@ -248,16 +265,26 @@ export function IncomeAnalysisCard({
         </p>
       )}
       {data && total && (
-        <>
+        <div
+          aria-busy={updating}
+          className={`flex flex-col gap-5 transition-opacity ${updating ? "opacity-60" : ""}`}
+        >
+          {updating && (
+            <p role="status" className="text-muted text-sm">
+              Atualizando com os filtros escolhidos…
+            </p>
+          )}
           <dl className="grid grid-cols-2 gap-3 lg:grid-cols-3">
             <Stat label={`Total (${formatMonth(data.start)} a ${formatMonth(data.end)})`}>
               {money(total.total)}
             </Stat>
-            <Stat label={`Média por mês (${data.months_count} meses)`}>
+            <Stat
+              label={`Média por mês (${data.months_count} ${data.months_count === 1 ? "mês" : "meses"})`}
+            >
               {money(total.monthly_average)}
             </Stat>
             {byTicker[0] && (
-              <Stat label="Quem mais pagou">
+              <Stat label="Ativo que mais pagou no período">
                 {byTicker[0].key} · {money(byTicker[0].total)}
               </Stat>
             )}
@@ -350,7 +377,7 @@ export function IncomeAnalysisCard({
               {showAll ? "Mostrar menos" : `Ver os ${byTicker.length} ativos`}
             </button>
           )}
-        </>
+        </div>
       )}
     </section>
   );

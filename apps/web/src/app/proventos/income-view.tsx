@@ -169,6 +169,7 @@ function IncomeDashboard({
       <IncomeAnalysisCard
         currency={currency}
         hidden={hidden}
+        revision={data}
         firstIncome={data.events.reduce<string | null>(
           (first, e) => (first === null || e.pay_date < first ? e.pay_date : first),
           null,

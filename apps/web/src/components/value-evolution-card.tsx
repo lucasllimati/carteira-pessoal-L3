@@ -68,7 +68,7 @@ export function EvolutionCard({
           <h2 id="evolucao-valor" className="font-display text-lg font-semibold">
             {view === "value"
               ? "Evolução: valor de mercado × aplicado"
-              : "Ganho de capital mês a mês"}
+              : "Ganho de capital no fim de cada mês"}
           </h2>
           <p className="text-muted text-sm">
             No fim de cada mês e hoje, recalculado dos seus lançamentos com os preços de fechamento
@@ -127,7 +127,13 @@ export function EvolutionCard({
       {state.kind === "ready" && points.length === 0 && (
         <p className="text-muted text-sm">Nada no período.</p>
       )}
-      {state.kind === "ready" && points.length > 0 && view === "gain" && last && (
+      {state.kind === "ready" && view === "gain" && last && !quotes && (
+        <p className="bg-mist rounded-xl p-4 text-sm">
+          O ganho de capital compara o valor de mercado com o aplicado, então precisa das cotações.
+          Ligue as cotações para ver quanto ganharia ou perderia se vendesse.
+        </p>
+      )}
+      {state.kind === "ready" && view === "gain" && last && quotes && (
         <>
           <p className="text-sm">
             Se vendesse tudo hoje:{" "}
@@ -140,27 +146,42 @@ export function EvolutionCard({
             )}
             . Ganho de capital = valor de mercado menos o aplicado, antes de imposto e custos de
             venda.
+            {last.without_price > 0 &&
+              ` ${last.without_price === 1 ? "Um ativo está" : `${last.without_price} ativos estão`} sem preço hoje e ${last.without_price === 1 ? "entra" : "entram"} pelo custo, sem ganho nem perda.`}
           </p>
+          {/* Ocultando valores, só o tamanho num tom neutro: sem sentido nem cor de ganho. */}
           <ColumnChart
             ariaLabel={`Ganho de capital no fim de cada mês, em ${currency === "BRL" ? "reais" : "dólares"}`}
-            diverging
-            series={[
-              { name: "Ganho", colorClass: "bg-gain" },
-              { name: "Perda", colorClass: "bg-loss" },
-            ]}
+            diverging={!hidden}
+            series={
+              hidden
+                ? [{ name: "Ganho ou perda", colorClass: "bg-series-1" }]
+                : [
+                    { name: "Ganho", colorClass: "bg-gain" },
+                    { name: "Perda", colorClass: "bg-loss" },
+                  ]
+            }
             formatTick={(value) => formatCompactMoney(value, currency, hidden)}
             columns={points.map((point, index) => {
               const today = index === points.length - 1;
               const month = point.date.slice(0, 7);
-              const amount = Math.abs(toChartNumber(point.gain));
-              const negative = isNegative(point.gain);
-              const text = hidden
-                ? formatMoney(point.gain, currency, hidden)
-                : `${formatMoney(point.gain, currency)}${point.gain_pct !== null ? ` (${formatPercent(point.gain_pct)})` : ""}`;
-              return {
+              const base = {
                 key: point.date,
                 label: formatMonth(month),
                 title: today ? `Hoje, ${formatDate(point.date)}` : formatMonthLong(month),
+              };
+              const amount = Math.abs(toChartNumber(point.gain));
+              if (hidden) {
+                return {
+                  ...base,
+                  values: [amount],
+                  texts: [formatMoney(point.gain, currency, true)],
+                };
+              }
+              const negative = isNegative(point.gain);
+              const text = `${formatMoney(point.gain, currency)}${point.gain_pct !== null ? ` (${formatPercent(point.gain_pct)})` : ""}`;
+              return {
+                ...base,
                 values: [negative ? 0 : amount, negative ? amount : 0],
                 texts: [negative ? "—" : text, negative ? text : "—"],
               };
@@ -168,7 +189,7 @@ export function EvolutionCard({
           />
         </>
       )}
-      {state.kind === "ready" && points.length > 0 && view === "value" && (
+      {state.kind === "ready" && last && view === "value" && (
         <ValueChart
           ariaLabel={`Valor de mercado e valor aplicado, em ${currency === "BRL" ? "reais" : "dólares"}`}
           formatTick={(value) => formatCompactMoney(value, currency, hidden)}
@@ -189,7 +210,7 @@ export function EvolutionCard({
           })}
         />
       )}
-      {state.kind === "ready" && (!quotes || withoutPrice) && points.length > 0 && (
+      {state.kind === "ready" && view === "value" && (!quotes || withoutPrice) && last && (
         <p className="text-muted text-xs">
           {quotes
             ? "Alguns meses têm ativos sem preço de fechamento; eles entram pelo custo."
