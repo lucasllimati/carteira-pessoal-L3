@@ -13,7 +13,9 @@
   fechamento que veio: o provedor pode publicar o pregão de ontem com atraso.
 - Ativo vendido só precisa de preço até a venda (`last`).
 - Pedido que falhou não marca o intervalo: a próxima visita tenta de novo.
-- Leitura: só os dias perto de cada ponto da série (`MAX_STALE_DAYS` antes).
+- Leitura: a parte diária da série (últimos 5 anos) num intervalo só; a parte semanal,
+  só o último fechamento até cada ponto (`MAX_STALE_DAYS` antes), no máximo uma linha
+  por ponto e ativo: nunca o histórico inteiro de cada ativo.
 """
 
 from collections.abc import Iterable, Mapping, Sequence
@@ -23,7 +25,7 @@ from typing import Protocol
 
 from carteira.domain.market import PriceHistoryProvider
 from carteira.domain.money import Currency
-from carteira.domain.portfolio.value_history import MAX_STALE_DAYS
+from carteira.domain.portfolio.value_history import MAX_STALE_DAYS, daily_start
 
 type Key = tuple[str, Currency]
 HISTORY_START = date(2000, 1, 1)
@@ -34,8 +36,12 @@ _DAY = timedelta(days=1)
 class PriceStore(Protocol):
     def coverages(self, keys: Iterable[Key]) -> dict[Key, tuple[date, date]]: ...
 
-    def closes_on(
-        self, keys: Iterable[Key], days: Iterable[date]
+    def closes_between(
+        self, keys: Iterable[Key], start: date, end: date
+    ) -> dict[str, dict[date, Decimal]]: ...
+
+    def last_closes_at(
+        self, keys: Iterable[Key], points: Iterable[date], max_stale_days: int
     ) -> dict[str, dict[date, Decimal]]: ...
 
     def save(
@@ -68,14 +74,21 @@ def closes_for(
             for ticker, (currency, last) in wanted.items()
         }
         _fill(store, provider, ends, today)
-    days = {
-        point - timedelta(days=offset)
-        for point in points
-        for offset in range(MAX_STALE_DAYS + 1)
-        if point - timedelta(days=offset) < today
-    }
     keys = [(ticker, currency) for ticker, (currency, _) in wanted.items()]
-    return store.closes_on(keys, sorted(days))
+    first_daily = daily_start(today)
+    daily = [point for point in points if point >= first_daily]
+    weekly = [point for point in points if point < first_daily]
+    closes: dict[str, dict[date, Decimal]] = {ticker: {} for ticker in wanted}
+    parts: list[dict[str, dict[date, Decimal]]] = []
+    if daily:
+        start = min(daily) - timedelta(days=MAX_STALE_DAYS)
+        parts.append(store.closes_between(keys, start, min(max(daily), today - _DAY)))
+    if weekly:
+        parts.append(store.last_closes_at(keys, weekly, MAX_STALE_DAYS))
+    for part in parts:
+        for ticker, series in part.items():
+            closes.setdefault(ticker, {}).update(series)
+    return closes
 
 
 def _fill(

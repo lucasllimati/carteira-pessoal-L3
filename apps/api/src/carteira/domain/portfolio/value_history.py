@@ -3,7 +3,8 @@
 Nada do valor da pessoa é guardado: a cada pedido, as posições de cada data saem do
 ledger (`positions_at`) e são multiplicadas pelo fechamento público do ativo.
 
-- Pontos: fim de cada mês desde o primeiro lançamento e, por último, hoje.
+- Pontos: cada pregão dos últimos 5 anos (dias úteis; feriados saem pela falta de
+  fechamento), uma sexta por semana antes disso e, por último, hoje.
 - Preço de uma data: o último fechamento até ela, de no máximo `MAX_STALE_DAYS`
   dias antes (feriados e fins de semana). Sem preço, a posição entra pelo custo e
   conta em `without_price`, para a série não cair a zero por falta de dado.
@@ -23,7 +24,6 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal, localcontext
 
-from carteira.domain.calendar import YearMonth
 from carteira.domain.income import IncomeEvent
 from carteira.domain.ledger import LedgerEntry
 from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency, Money
@@ -57,13 +57,33 @@ class ValuePoint:
             return self.gain.amount / self.invested.amount * 100
 
 
-def month_end_points(first: date, today: date) -> list[date]:
-    """Fins de mês do mês de `first` até o mês anterior ao de hoje; depois, hoje."""
+DAILY_YEARS = 5
+_FRIDAY = 4
+_WEEKEND = 5  # sábado (5) e domingo (6) não têm pregão
+
+
+def daily_start(today: date) -> date:
+    """Primeiro dia da parte diária da série (`DAILY_YEARS` antes de hoje)."""
+    try:
+        return today.replace(year=today.year - DAILY_YEARS)
+    except ValueError:  # 29 de fevereiro
+        return today.replace(year=today.year - DAILY_YEARS, day=28)
+
+
+def series_points(first: date, today: date) -> list[date]:
+    """Datas da série: cada dia útil dos últimos `DAILY_YEARS` anos (um ponto por
+    pregão; feriados saem depois, quando não há fechamento de nenhum ativo), uma sexta
+    por semana antes disso e, por último, hoje."""
+    first_daily = daily_start(today)
     points: list[date] = []
-    month, current = YearMonth.from_date(first), YearMonth.from_date(today)
-    while month < current:
-        points.append(month.last_day())
-        month = month.shift(1)
+    day = first
+    while day < today:
+        if day >= first_daily:
+            if day.weekday() < _WEEKEND:
+                points.append(day)
+        elif day.weekday() == _FRIDAY:
+            points.append(day)
+        day += timedelta(days=1)
     points.append(today)
     return points
 

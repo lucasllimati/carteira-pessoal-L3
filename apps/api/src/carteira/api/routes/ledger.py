@@ -40,6 +40,7 @@ from carteira.api.deps import (
 )
 from carteira.api.deps import income as income_repository
 from carteira.api.formatting import money_out, pct_out
+from carteira.api.report_gate import ReportBusyError, ReportGate, get_series_gate
 from carteira.api.routes.holdings import ClassName
 from carteira.api.routes.portfolio import (
     MAX_UPLOAD_BYTES,
@@ -257,10 +258,11 @@ class ValueHistoryOut(BaseModel):
     points: list[ValuePointOut]
 
 
-@router.get("/portfolio/value-history")
+@router.get("/portfolio/value-history", dependencies=[Depends(require_web_client)])
 def value_history(
     *,
     user_id: CurrentUserId,
+    gate: Annotated[ReportGate, Depends(get_series_gate)],
     repo: Ledger,
     asset_repo: Assets,
     more: Annotated[PortfolioExtras, Depends()],
@@ -271,16 +273,14 @@ def value_history(
     currency: Literal["BRL", "USD"] = "BRL",
     asset_class: ClassName | None = None,
     quotes: Annotated[bool, Query(description="Busca preços (envia só os tickers)")] = False,
-    x_carteira_client: Annotated[str | None, Header()] = None,
-    sec_fetch_site: Annotated[str | None, Header()] = None,
 ) -> ValueHistoryOut:
-    """Aplicado, valor de mercado e proventos no fim de cada mês e hoje, recalculados.
+    """Aplicado, valor de mercado e proventos a cada pregão dos últimos 5 anos (uma sexta
+    por semana antes disso) e hoje, recalculados do ledger.
 
-    Com `quotes=true` (anti-CSRF, como `GET /portfolio`), completa o cache global de
-    fechamentos públicos e usa a cotação de agora no último ponto; sem, só o cache.
+    Sempre com o header anti-CSRF e uma série por pessoa de cada vez (poucas no processo).
+    Com `quotes=true`, completa o cache global de fechamentos públicos e usa a cotação de
+    agora no último ponto; sem, nem o cache é lido (vale o custo).
     """
-    if quotes:
-        require_web_client(x_carteira_client, sec_fetch_site)
     money = Currency(currency)
     chosen = None if asset_class is None else AssetClass(asset_class)
     if chosen is not None and chosen not in classes_for(money):
@@ -294,9 +294,18 @@ def value_history(
         quotes=quote_provider if quotes else None,
     )
     try:
-        points = value_history_cases.load_value_history(
-            sources, user_id, currency=money, asset_class=chosen, today=today
-        )
+        with gate.slot(user_id):
+            points = value_history_cases.load_value_history(
+                sources, user_id, currency=money, asset_class=chosen, today=today
+            )
+    except ReportBusyError as busy:
+        if busy.per_user:
+            raise HTTPException(
+                status.HTTP_429_TOO_MANY_REQUESTS, "A evolução já está sendo montada. Aguarde."
+            ) from None
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE, "Servidor ocupado. Tente de novo em instantes."
+        ) from None
     except value_history_cases.TooManyAssetsError as exc:
         raise _unprocessable(str(exc)) from None
     except (DomainError, ArithmeticError):

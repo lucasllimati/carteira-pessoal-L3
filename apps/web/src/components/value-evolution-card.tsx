@@ -8,7 +8,7 @@ import { SignedMoney } from "@/components/finance";
 import { LoadError } from "@/components/load-error";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
-import { lastMonths } from "@/lib/analysis";
+import { lastMonths, monthEnds } from "@/lib/analysis";
 import type { AssetClass } from "@/lib/api";
 import type { CurrencyCode } from "@/lib/format";
 import {
@@ -71,8 +71,9 @@ export function EvolutionCard({
               : "Ganho de capital no fim de cada mês"}
           </h2>
           <p className="text-muted text-sm">
-            No fim de cada mês e hoje, recalculado dos seus lançamentos com os preços de fechamento
-            públicos.
+            {view === "value"
+              ? "A cada pregão (antes de 5 anos, uma vez por semana) e hoje, recalculado dos seus lançamentos com os preços de fechamento públicos."
+              : "No fim de cada mês e hoje, recalculado dos seus lançamentos com os preços de fechamento públicos."}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -162,8 +163,8 @@ export function EvolutionCard({
                   ]
             }
             formatTick={(value) => formatCompactMoney(value, currency, hidden)}
-            columns={points.map((point, index) => {
-              const today = index === points.length - 1;
+            columns={monthEnds(points).map((point, index, ends) => {
+              const today = index === ends.length - 1;
               const month = point.date.slice(0, 7);
               const base = {
                 key: point.date,
@@ -200,7 +201,7 @@ export function EvolutionCard({
             return {
               key: point.date,
               label: formatMonth(month),
-              title: today ? `Hoje, ${formatDate(point.date)}` : formatMonthLong(month),
+              title: today ? `Hoje, ${formatDate(point.date)}` : formatDate(point.date),
               market: toChartNumber(point.market_value),
               invested: toChartNumber(point.invested),
               marketText: formatMoney(point.market_value, currency, hidden),
@@ -213,7 +214,7 @@ export function EvolutionCard({
       {state.kind === "ready" && view === "value" && (!quotes || withoutPrice) && last && (
         <p className="text-muted text-xs">
           {quotes
-            ? "Alguns meses têm ativos sem preço de fechamento; eles entram pelo custo."
+            ? "Alguns dias têm ativos sem preço de fechamento; nesses dias eles entram pelo custo."
             : "Sem as cotações ligadas, a evolução mostra o custo: ligue-as para ver o valor de mercado."}
         </p>
       )}

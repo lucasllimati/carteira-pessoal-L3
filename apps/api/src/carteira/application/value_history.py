@@ -14,6 +14,8 @@ valor da pessoa é gravado (ADR 0006).
   reais e recomprado em dólares aparece nas duas séries).
 - Ativo já vendido só precisa de preço até o último lançamento.
 - O filtro de classe usa a classe atual de cada ativo (escolha da pessoa ou sugestão).
+- Pontos: um por pregão nos últimos 5 anos (feriados saem pela falta de fechamento),
+  uma sexta por semana antes disso e hoje.
 - Limites: até `MAX_SERIES_MONTHS` meses (a série começa depois, se o ledger for
   mais antigo) e até `MAX_SERIES_TICKERS` ativos.
 - Investimentos acompanhados pelo valor (renda fixa e outros) ficam fora: é a série
@@ -21,7 +23,7 @@ valor da pessoa é gravado (ADR 0006).
 """
 
 import uuid
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date
 
@@ -39,7 +41,12 @@ from carteira.domain.market import PriceHistoryProvider, QuoteProvider
 from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.classes import AssetClass
 from carteira.domain.portfolio.position import build_portfolio
-from carteira.domain.portfolio.value_history import ValuePoint, month_end_points, value_series
+from carteira.domain.portfolio.value_history import (
+    ValuePoint,
+    daily_start,
+    series_points,
+    value_series,
+)
 
 MAX_SERIES_MONTHS = 300
 MAX_SERIES_TICKERS = 300
@@ -69,8 +76,8 @@ def load_value_history(
     asset_class: AssetClass | None,
     today: date,
 ) -> list[ValuePoint]:
-    entries = sources.ledger.list_ledger(user_id)
-    first, last = _dates(entries, currency)
+    every_entry = sources.ledger.list_ledger(user_id)
+    first, last = _dates(every_entry, currency)
     classes = resolve_classes(((t, currency) for t in first), sources.assets.classes(user_id))
     chosen = {t for t in first if asset_class is None or classes[t] == asset_class}
     if not chosen:
@@ -79,6 +86,9 @@ def load_value_history(
         raise TooManyAssetsError(
             f"A série aceita até {MAX_SERIES_TICKERS} ativos; filtre por classe."
         )
+    # Só os lançamentos dos ativos da série: as posições de cada ponto não carregam o
+    # resto do ledger (com milhares de pontos, isso pesaria na memória por nada).
+    entries = [entry for entry in every_entry if entry.ticker in chosen]
     open_now = {
         ticker
         for ticker, position in build_portfolio(entries).positions.items()
@@ -86,7 +96,7 @@ def load_value_history(
     }
     live = _live(sources.quotes, open_now, currency)
     oldest = YearMonth.from_date(today).shift(-MAX_SERIES_MONTHS).first_day()
-    points = month_end_points(max(min(first[t] for t in chosen), oldest), today)
+    points = series_points(max(min(first[t] for t in chosen), oldest), today)
     closes = (
         closes_for(
             sources.prices,
@@ -101,12 +111,31 @@ def load_value_history(
     return value_series(
         entries,
         closes,
-        points,
+        _trading_days(points, closes, today),
         currency=currency,
         include=chosen.__contains__,
         income=[e for e in sources.income.list_events(user_id) if e.pay_date <= today],
         live=live,
     )
+
+
+def _trading_days(
+    points: list[date], closes: Mapping[str, Mapping[date, object]], today: date
+) -> list[date]:
+    """Tira os feriados da parte diária: dia útil em que nenhum ativo teve fechamento.
+    Sem fechamentos (cotações desligadas), ficam os dias úteis; hoje fica sempre."""
+    traded = {day for series in closes.values() for day in series}
+    if not traded:
+        return points
+    # Só dentro da faixa com preço: antes do primeiro fechamento conhecido (ativo sem
+    # histórico, provedor que falhou) e depois do último (pregão ainda não publicado),
+    # os dias úteis ficam.
+    first_daily, low, high = daily_start(today), min(traded), max(traded)
+    return [
+        day
+        for day in points
+        if day == today or day < first_daily or not low <= day <= high or day in traded
+    ]
 
 
 def _dates(

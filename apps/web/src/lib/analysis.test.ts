@@ -3,8 +3,12 @@ import { describe, expect, it } from "vitest";
 import {
   buyRecommendations,
   compareDecimal,
+  dayNumber,
+  labelIndexes,
   lastMonths,
+  monthEnds,
   opportunities,
+  pointAt,
   rankings,
 } from "./analysis";
 import type { Position, ValuePoint, WatchItem } from "./api";
@@ -175,5 +179,92 @@ describe("lastMonths", () => {
 
   it("sem limite devolve tudo", () => {
     expect(lastMonths(points, null)).toHaveLength(6);
+  });
+});
+
+describe("monthEnds", () => {
+  const point = (date: string): ValuePoint => ({
+    date,
+    invested: "1.00",
+    market_value: "1.00",
+    income: "0.00",
+    without_price: 0,
+    gain: "0.00",
+    gain_pct: "0.00",
+  });
+
+  it("fica com o último ponto de cada mês e com o de hoje", () => {
+    const days = ["2026-01-29", "2026-01-30", "2026-02-26", "2026-02-27", "2026-03-02"];
+
+    expect(monthEnds(days.map(point)).map((p) => p.date)).toEqual([
+      "2026-01-30",
+      "2026-02-27",
+      "2026-03-02",
+    ]);
+  });
+
+  it("série vazia continua vazia", () => {
+    expect(monthEnds([])).toEqual([]);
+  });
+});
+
+describe("pointAt", () => {
+  const days = ["2026-01-05", "2026-01-06", "2026-01-07", "2026-02-06"].map(dayNumber);
+
+  it("leva a posição do mouse à data mais próxima (eixo por data, não por índice)", () => {
+    expect(pointAt(0, days)).toBe(0);
+    expect(pointAt(0.5, days)).toBe(2); // meio do eixo = 21/01: o mais perto é 07/01
+    expect(pointAt(0.9, days)).toBe(3);
+    expect(pointAt(-0.2, days)).toBe(0);
+    expect(pointAt(1.3, days)).toBe(3);
+    expect(pointAt(0.5, [days[0]])).toBe(0);
+  });
+});
+
+describe("labelIndexes", () => {
+  it("espalha poucos rótulos por data e sempre mostra o último ponto", () => {
+    const weekly = Array.from({ length: 100 }, (_, i) => i * 7);
+    const daily = Array.from({ length: 50 }, (_, i) => 700 + i);
+    const days = [...weekly, ...daily];
+
+    const labels = labelIndexes(days, 4);
+
+    expect(labels[0]).toBe(0);
+    expect(labels.at(-1)).toBe(days.length - 1);
+    expect(labels.length).toBe(4);
+    expect(labelIndexes([0, 1, 2], 4)).toEqual([0, 1, 2]);
+    expect(labelIndexes([], 4)).toEqual([]);
+  });
+});
+
+describe("lastMonths com pontos diários", () => {
+  const point = (date: string): ValuePoint => ({
+    date,
+    invested: "1.00",
+    market_value: "1.00",
+    income: "0.00",
+    without_price: 0,
+    gain: "0.00",
+    gain_pct: "0.00",
+  });
+
+  it("corta no mesmo dia, N meses antes", () => {
+    const days = ["2025-11-21", "2025-11-24", "2025-11-25", "2026-11-24"].map(point);
+
+    expect(lastMonths(days, 12).map((p) => p.date)).toEqual([
+      "2025-11-24",
+      "2025-11-25",
+      "2026-11-24",
+    ]);
+  });
+
+  it("dia que não existe no mês de início cai no último dia dele", () => {
+    const days = ["2026-02-27", "2026-02-28", "2026-03-02", "2026-03-31"].map(point);
+
+    expect(lastMonths(days, 1).map((p) => p.date)).toEqual([
+      "2026-02-28",
+      "2026-03-02",
+      "2026-03-31",
+    ]);
   });
 });

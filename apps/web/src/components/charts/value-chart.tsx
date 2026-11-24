@@ -1,15 +1,22 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useRef, useState } from "react";
+
+import { dayNumber, labelIndexes, nearestDay, pointAt } from "@/lib/analysis";
 
 /**
  * Evolução de duas séries no mesmo eixo de dinheiro: valor de mercado (área com linha,
- * `--series-1`) e valor aplicado (linha, `--series-2`). Legenda sempre visível,
- * guia vertical com os dois pontos, dica no hover e no foco do teclado e tabela para
- * leitor de tela. Números prontos para desenhar e textos já formatados (ou ocultos)
- * vêm de quem chama; o gráfico não faz conta com dinheiro.
+ * `--series-1`) e valor aplicado (linha, `--series-2`). Feito para séries longas (um
+ * ponto por pregão, semanal na parte antiga): o eixo x é de **datas**, então anos com
+ * pontos diários e semanais ocupam a mesma largura. Um único alvo interativo com papel
+ * de slider: o ponteiro escolhe o dia mais próximo; ↑/→ avançam um ponto, ↓/← voltam,
+ * PageUp/PageDown andam 30 dias, Home/End vão às pontas. Guia vertical com os dois
+ * pontos, dica visual (o leitor de tela ouve o `aria-valuetext`) e uma tabela para
+ * leitor de tela (um ponto por mês quando a série é longa). Números prontos para
+ * desenhar e textos já formatados (ou ocultos) vêm de quem chama.
  */
 export type ValueChartPoint = {
+  /** Data AAAA-MM-DD (posição no eixo e agrupamento da tabela por mês). */
   key: string;
   label: string;
   title: string;
@@ -23,6 +30,8 @@ export type ValueChartPoint = {
 // Cabem sem encostar em 360 px (rótulos como "set/26").
 const MAX_LABELS = 4;
 const TOP_PADDING = 0.08;
+const PAGE_DAYS = 30;
+const TABLE_DAILY_LIMIT = 60; // acima disso, a tabela resume um ponto por mês
 
 export function ValueChart({
   points,
@@ -39,19 +48,66 @@ export function ValueChart({
   heightClass?: string;
 }) {
   const [active, setActive] = useState<number | null>(null);
+  const area = useRef<HTMLDivElement>(null);
+
+  // Desenho e tabela dependem só dos pontos: não refaz a cada movimento do ponteiro.
+  const drawing = useMemo(() => {
+    const days = points.map((p) => dayNumber(p.key));
+    const span = days.length > 1 ? days[days.length - 1] - days[0] : 0;
+    const max = Math.max(...points.flatMap((p) => [p.market, p.invested]), 1);
+    const ceiling = max * (1 + TOP_PADDING);
+    const xs = days.map((day) => (span === 0 ? 50 : ((day - days[0]) / span) * 100));
+    const y = (value: number) => 100 - (Math.max(value, 0) / ceiling) * 100;
+    const path = (pick: (p: ValueChartPoint) => number) =>
+      points.map((p, i) => `${i === 0 ? "M" : "L"}${xs[i]},${y(pick(p))}`).join(" ");
+    const market = path((p) => p.market);
+    const last = points.length - 1;
+    const rows =
+      points.length > TABLE_DAILY_LIMIT
+        ? points.filter((p, i) => i === last || points[i + 1].key.slice(0, 7) !== p.key.slice(0, 7))
+        : points;
+    return {
+      days,
+      xs,
+      y,
+      max,
+      market,
+      invested: path((p) => p.invested),
+      fill: points.length ? `${market} L${xs[last]},100 L${xs[0]},100 Z` : "",
+      labels: labelIndexes(days, MAX_LABELS),
+      rows,
+    };
+  }, [points]);
+
   if (points.length === 0) return null;
 
-  const max = Math.max(...points.flatMap((p) => [p.market, p.invested]), 1);
-  const ceiling = max * (1 + TOP_PADDING);
-  const x = (index: number) => (points.length === 1 ? 50 : (index / (points.length - 1)) * 100);
-  const y = (value: number) => 100 - (Math.max(value, 0) / ceiling) * 100;
-  const path = (pick: (p: ValueChartPoint) => number) =>
-    points.map((p, i) => `${i === 0 ? "M" : "L"}${x(i)},${y(pick(p))}`).join(" ");
-  const market = path((p) => p.market);
-  const invested = path((p) => p.invested);
-  const area = `${market} L${x(points.length - 1)},100 L${x(0)},100 Z`;
-  const step = Math.ceil(points.length / MAX_LABELS);
+  const last = points.length - 1;
+  const { days, xs, y, max } = drawing;
   const current = active === null ? null : points[active];
+  const summary = (p: ValueChartPoint) =>
+    `${p.title}: mercado ${p.marketText}, aplicado ${p.investedText}`;
+
+  const fromPointer = (clientX: number) => {
+    const box = area.current?.getBoundingClientRect();
+    if (!box || box.width === 0) return;
+    setActive(pointAt((clientX - box.left) / box.width, days));
+  };
+  const onKey = (event: React.KeyboardEvent) => {
+    const from = active ?? last;
+    const moves: Record<string, number> = {
+      ArrowRight: from + 1,
+      ArrowUp: from + 1,
+      ArrowLeft: from - 1,
+      ArrowDown: from - 1,
+      PageUp: nearestDay(days, days[from] + PAGE_DAYS),
+      PageDown: nearestDay(days, days[from] - PAGE_DAYS),
+      Home: 0,
+      End: last,
+    };
+    if (!(event.key in moves)) return;
+    event.preventDefault();
+    setActive(Math.min(last, Math.max(0, moves[event.key])));
+  };
 
   return (
     <figure aria-label={ariaLabel} className="flex flex-col gap-3">
@@ -65,7 +121,7 @@ export function ValueChart({
           Valor aplicado
         </li>
       </ul>
-      <div className={`relative ${heightClass}`} onMouseLeave={() => setActive(null)}>
+      <div className={`relative ${heightClass}`}>
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
           {[0, 0.5, 1].map((fraction) => (
             <div
@@ -82,16 +138,16 @@ export function ValueChart({
             </div>
           ))}
         </div>
-        <div className="absolute inset-0 pr-[4.5rem]">
+        <div className="absolute inset-y-0 right-[4.5rem] left-0">
           <svg
             aria-hidden="true"
             viewBox="0 0 100 100"
             preserveAspectRatio="none"
             className="h-full w-full overflow-visible"
           >
-            <path d={area} className="fill-series-1" opacity={0.12} />
+            <path d={drawing.fill} className="fill-series-1" opacity={0.12} />
             <path
-              d={market}
+              d={drawing.market}
               fill="none"
               className="stroke-series-1"
               strokeWidth={2}
@@ -99,7 +155,7 @@ export function ValueChart({
               vectorEffect="non-scaling-stroke"
             />
             <path
-              d={invested}
+              d={drawing.invested}
               fill="none"
               className="stroke-series-2"
               strokeWidth={2}
@@ -118,7 +174,7 @@ export function ValueChart({
               <div
                 aria-hidden="true"
                 className="border-muted/60 pointer-events-none absolute inset-y-0 border-l"
-                style={{ left: `${x(active)}%` }}
+                style={{ left: `${xs[active]}%` }}
               />
               {[
                 { value: current.market, tone: "bg-series-1" },
@@ -128,33 +184,37 @@ export function ValueChart({
                   key={tone}
                   aria-hidden="true"
                   className={`${tone} ring-surface pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2`}
-                  style={{ left: `${x(active)}%`, top: `${y(value)}%` }}
+                  style={{ left: `${xs[active]}%`, top: `${y(value)}%` }}
                 />
               ))}
             </>
           )}
-          <ol
-            className="absolute inset-0 grid"
-            style={{ gridTemplateColumns: `repeat(${points.length}, minmax(0, 1fr))` }}
-          >
-            {points.map((point, index) => (
-              <li key={point.key}>
-                <button
-                  type="button"
-                  aria-label={`${point.title}: mercado ${point.marketText}, aplicado ${point.investedText}`}
-                  onMouseEnter={() => setActive(index)}
-                  onFocus={() => setActive(index)}
-                  onBlur={() => setActive(null)}
-                  className="focus-visible:outline-brand h-full w-full rounded-md focus-visible:outline-2"
-                />
-              </li>
-            ))}
-          </ol>
+          {/* Um alvo só, mesmo com mil pontos: o ponteiro escolhe a data mais próxima. */}
+          <div
+            ref={area}
+            role="slider"
+            tabIndex={0}
+            aria-label={`${ariaLabel}. Use as setas para andar pelos dias.`}
+            aria-valuemin={0}
+            aria-valuemax={last}
+            aria-valuenow={active ?? last}
+            aria-valuetext={summary(points[active ?? last])}
+            onPointerMove={(event) => fromPointer(event.clientX)}
+            onPointerDown={(event) => fromPointer(event.clientX)}
+            onPointerLeave={() => {
+              // Com o foco do teclado aqui, o ponto escolhido fica (o leitor de tela o lê).
+              if (document.activeElement !== area.current) setActive(null);
+            }}
+            onFocus={() => setActive((value) => value ?? last)}
+            onBlur={() => setActive(null)}
+            onKeyDown={onKey}
+            className="focus-visible:outline-brand absolute inset-0 cursor-crosshair touch-pan-y rounded-md focus-visible:outline-2"
+          />
           {current && active !== null && (
             <div
-              role="status"
+              aria-hidden="true"
               className="bg-ink text-bg pointer-events-none absolute -top-2 z-10 min-w-44 -translate-x-1/2 -translate-y-full rounded-lg px-3 py-2 text-xs shadow-lg"
-              style={{ left: `clamp(5.5rem, ${x(active)}%, calc(100% - 5.5rem))` }}
+              style={{ left: `clamp(5.5rem, ${xs[active]}%, calc(100% - 5.5rem))` }}
             >
               <p className="font-semibold">{current.title}</p>
               <TooltipRow name="Mercado" value={current.marketText} />
@@ -166,21 +226,27 @@ export function ValueChart({
           )}
         </div>
       </div>
-      <ol
-        aria-hidden="true"
-        className="text-muted grid pr-[4.5rem] text-xs"
-        style={{ gridTemplateColumns: `repeat(${points.length}, minmax(0, 1fr))` }}
-      >
-        {points.map((point, index) => (
-          <li key={point.key} className="text-center whitespace-nowrap">
-            {(points.length - 1 - index) % step === 0 ? point.label : ""}
-          </li>
+      <div aria-hidden="true" className="text-muted relative mr-[4.5rem] h-4 text-xs">
+        {drawing.labels.map((index) => (
+          <span
+            key={points[index].key}
+            className="absolute whitespace-nowrap"
+            style={{
+              left: `${xs[index]}%`,
+              transform: `translateX(${index === 0 ? "0" : index === last ? "-100%" : "-50%"})`,
+            }}
+          >
+            {points[index].label}
+          </span>
         ))}
-      </ol>
+      </div>
       {/* Tabela ignora width: 1px; o div sr-only a recorta (sem rolagem lateral em 360 px). */}
       <div className="sr-only">
         <table>
-          <caption>{ariaLabel}</caption>
+          <caption>
+            {ariaLabel}
+            {drawing.rows !== points ? " (um ponto por mês; o gráfico tem todos os pregões)" : ""}
+          </caption>
           <thead>
             <tr>
               <th scope="col">Data</th>
@@ -190,7 +256,7 @@ export function ValueChart({
             </tr>
           </thead>
           <tbody>
-            {points.map((point) => (
+            {drawing.rows.map((point) => (
               <tr key={point.key}>
                 <th scope="row">{point.title}</th>
                 <td>{point.marketText}</td>

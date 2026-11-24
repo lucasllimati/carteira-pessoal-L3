@@ -27,8 +27,8 @@ def test_saved_closes_are_read_back_by_range_and_never_overwritten(
             "ITSA4", USD, {date(2026, 1, 6): Decimal(2)}, (date(2026, 1, 6), date(2026, 1, 6))
         )
 
-        closes = repo.closes_on(
-            [("ITSA4", BRL), ("VALE3", BRL)], [date(2026, 1, 5), date(2026, 1, 6)]
+        closes = repo.closes_between(
+            [("ITSA4", BRL), ("VALE3", BRL)], date(2026, 1, 5), date(2026, 1, 6)
         )
 
     assert closes == {"ITSA4": {date(2026, 1, 5): Decimal("10.5")}, "VALE3": {}}
@@ -54,6 +54,62 @@ def test_saving_without_coverage_keeps_the_interval_untouched(
         repo.save("ITSA4", BRL, {date(2026, 1, 5): Decimal(10)}, None)
 
         assert repo.coverages([("ITSA4", BRL)]) == {}
-        assert repo.closes_on([("ITSA4", BRL)], [date(2026, 1, 5)]) == {
+        assert repo.closes_between([("ITSA4", BRL)], date(2026, 1, 5), date(2026, 1, 5)) == {
             "ITSA4": {date(2026, 1, 5): Decimal(10)}
         }
+
+
+def save_days(session: Session, ticker: str, closes: dict[date, str]) -> None:
+    PriceHistoryRepository(session).save(
+        ticker, BRL, {day: Decimal(value) for day, value in closes.items()}, None
+    )
+
+
+def test_closes_between_reads_one_range_per_asset(session_factory: sessionmaker[Session]) -> None:
+    with session_factory.begin() as session:
+        save_days(
+            session,
+            "ITSA4",
+            {date(2026, 1, 2): "10", date(2026, 1, 5): "11", date(2026, 2, 2): "12"},
+        )
+        save_days(session, "VALE3", {date(2026, 1, 5): "60"})
+
+        closes = PriceHistoryRepository(session).closes_between(
+            [("ITSA4", BRL), ("VALE3", BRL), ("PETR4", BRL)], date(2026, 1, 3), date(2026, 1, 31)
+        )
+
+    assert closes == {
+        "ITSA4": {date(2026, 1, 5): Decimal(11)},
+        "VALE3": {date(2026, 1, 5): Decimal(60)},
+        "PETR4": {},
+    }
+
+
+def test_last_close_at_each_point_reads_at_most_one_row_per_point(
+    session_factory: sessionmaker[Session],
+) -> None:
+    """Parte semanal da série: o último fechamento até cada sexta, de no máximo 10 dias
+    antes (nunca o histórico inteiro do ativo)."""
+    with session_factory.begin() as session:
+        save_days(
+            session,
+            "ITSA4",
+            {
+                date(2020, 1, 6): "8",
+                date(2020, 1, 8): "9",  # último até a sexta 10/01
+                date(2020, 1, 13): "10",
+                date(2020, 1, 15): "11",  # último até a sexta 17/01
+                date(2020, 3, 2): "12",  # longe demais da sexta 07/02
+            },
+        )
+
+        closes = PriceHistoryRepository(session).last_closes_at(
+            [("ITSA4", BRL), ("VALE3", BRL)],
+            [date(2020, 1, 10), date(2020, 1, 17), date(2020, 2, 7)],
+            max_stale_days=10,
+        )
+
+    assert closes == {
+        "ITSA4": {date(2020, 1, 8): Decimal(9), date(2020, 1, 15): Decimal(11)},
+        "VALE3": {},
+    }

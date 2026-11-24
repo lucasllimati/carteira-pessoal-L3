@@ -59,3 +59,13 @@ _GATE = ReportGate()
 def get_report_gate() -> ReportGate:
     """Um por processo (substituível nos testes)."""
     return _GATE
+
+
+# A série de valor (`GET /portfolio/value-history`) também reproduz o ledger e lê muitos
+# preços: a mesma regra, numa trava própria (não disputa vaga com os relatórios fiscais).
+_SERIES_GATE = ReportGate()
+
+
+def get_series_gate() -> ReportGate:
+    """Um por processo (substituível nos testes)."""
+    return _SERIES_GATE
