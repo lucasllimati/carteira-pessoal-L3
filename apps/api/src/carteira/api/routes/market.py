@@ -4,19 +4,26 @@
   pessoa nem da requisição vai ao provedor. Exige login e **sempre** o header
   anti-CSRF, porque dispara chamada a terceiro; a web só chama com as cotações ligadas.
 - `GET /market/close`: fechamento público de um ativo numa data (sugestão do preço no
-  lançamento manual). Lê o cache global de fechamentos; com `fetch=true` (anti-CSRF),
-  completa o cache no provedor, que recebe só o código do ativo.
+  lançamento manual). Sempre busca no provedor (só o código do ativo sai) e por isso
+  exige o header anti-CSRF; a web só chama com as cotações ligadas ou num clique. Sem
+  a busca o cache global nunca é lido (ninguém descobre o que outra pessoa consultou).
+  Limite por pessoa: uma de cada vez e 20 por minuto (429).
 """
 
 import datetime as dt
 import re
-from decimal import Decimal
+from decimal import ROUND_HALF_EVEN, Decimal
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
 
 from carteira.adapters.persistence.repositories import PriceHistoryRepository
+from carteira.api.close_limit import (
+    CloseLookupBusyError,
+    CloseLookupLimiter,
+    get_close_limiter,
+)
 from carteira.api.deps import (
     CurrentUserId,
     Today,
@@ -26,7 +33,7 @@ from carteira.api.deps import (
 )
 from carteira.api.routes.portfolio import get_history_provider, yahoo_provider
 from carteira.application.market import IndicatorValue, market_indicators
-from carteira.application.price_history import close_on
+from carteira.application.price_history import HISTORY_START, close_on
 from carteira.domain.market import MarketIndicatorProvider, PriceHistoryProvider
 from carteira.domain.money import Currency
 
@@ -78,56 +85,61 @@ def indicators(
     return MarketOut(items=[_out(item) for item in market_indicators(provider)])
 
 
+_CENT = Decimal("0.01")
+_SUB_CENT = Decimal("0.0001")
+
+
 def _price(value: Decimal) -> str:
-    """Preço como no pregão: ao menos 2 casas, sem zeros sobrando além delas."""
-    plain = value.normalize()
-    exponent = plain.as_tuple().exponent
-    many = isinstance(exponent, int) and exponent < -2  # noqa: PLR2004 - centavos
-    return format(plain if many else value.quantize(Decimal("0.01")), "f")
+    """Preço como no pregão (o provedor manda 10,47999954): 2 casas a partir de R$ 1 e 4
+    abaixo disso, arredondado com HALF_EVEN. É o valor que vai para o campo do lançamento."""
+    step = _CENT if abs(value) >= 1 else _SUB_CENT
+    return format(value.quantize(step, rounding=ROUND_HALF_EVEN), "f")
 
 
 class CloseOut(BaseModel):
     ticker: str
     currency: str
     date: dt.date
-    # String decimal; `None` quando não há fechamento até 10 dias antes da data.
+    # String decimal; `None` quando não há fechamento até 10 dias antes da data (ou o
+    # provedor não respondeu).
     close: str | None
     # O pregão de onde veio o preço (o próprio dia ou o último antes dele).
     close_date: dt.date | None
 
 
-@router.get("/close")
+@router.get("/close", dependencies=[Depends(require_web_client)])
 def close(
     *,
-    _: CurrentUserId,
+    user_id: CurrentUserId,
     prices: Annotated[PriceHistoryRepository, Depends(price_history)],
     history: Annotated[PriceHistoryProvider, Depends(get_history_provider)],
+    limiter: Annotated[CloseLookupLimiter, Depends(get_close_limiter)],
     current: Today,
     ticker: Annotated[str, Query(max_length=12)],
     day: Annotated[dt.date, Query(alias="date")],
     currency: Literal["BRL", "USD"] = "BRL",
-    fetch: bool = False,
-    x_carteira_client: Annotated[str | None, Header()] = None,
-    sec_fetch_site: Annotated[str | None, Header()] = None,
 ) -> CloseOut:
-    """Fechamento do ativo na data, ou do último pregão antes dela; para sugerir o preço
-    no lançamento manual (a pessoa pode trocar). Sem `fetch`, só o que já está no cache."""
+    """Fechamento do ativo na data, ou do último pregão antes dela, para sugerir o preço
+    no lançamento manual (a pessoa pode trocar). Sempre busca no provedor."""
     code = ticker.strip().upper()
     if not _TICKER.fullmatch(code):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Código de ativo inválido.")
     if day > current:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "A data não pode ser futura.")
-    if fetch:
-        require_web_client(x_carteira_client, sec_fetch_site)
+    if day < HISTORY_START:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            f"Fechamentos só a partir de {HISTORY_START:%d/%m/%Y}.",
+        )
     money = Currency(currency)
-    found = close_on(
-        prices,
-        history if fetch else None,
-        ticker=code,
-        currency=money,
-        day=day,
-        today=current,
-    )
+    try:
+        with limiter.slot(user_id):
+            found = close_on(prices, history, ticker=code, currency=money, day=day, today=current)
+    except CloseLookupBusyError:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "Muitas buscas de fechamento seguidas. Aguarde um minuto.",
+        ) from None
     return CloseOut(
         ticker=code,
         currency=money.value,

@@ -610,12 +610,12 @@ export type CloseSuggestion = {
 };
 
 /**
- * Fechamento público do ativo na data (sugestão do preço no lançamento manual). Sem
- * `fetch`, só o cache do servidor; com `fetch`, o código do ativo vai ao provedor.
+ * Fechamento público do ativo na data (sugestão do preço no lançamento manual). Sempre
+ * busca no provedor (só o código do ativo sai): chamar só com as cotações ligadas ou
+ * depois de um clique da pessoa.
  */
-export const getClose = (ticker: string, date: string, currency: CurrencyCode, fetch: boolean) => {
+export const getClose = (ticker: string, date: string, currency: CurrencyCode) => {
   const params = new URLSearchParams({ ticker: ticker.trim().toUpperCase(), date, currency });
-  if (fetch) params.set("fetch", "true");
   return request<CloseSuggestion>(`/market/close?${params.toString()}`);
 };
 

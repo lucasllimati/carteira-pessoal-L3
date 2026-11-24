@@ -3,14 +3,32 @@
  * mas a pessoa pode ter comprado por outro valor: a sugestão só preenche o campo quando
  * ele está vazio ou ainda com a sugestão anterior; o que a pessoa digitou fica.
  */
+import type { CurrencyCode } from "./format";
 
-const TICKER = /^[A-Z0-9][A-Z0-9.-]{0,11}$/;
+// Só códigos completos vão ao provedor (prefixos como "PETR" ou "VOO" ainda em real, não).
+const PLAUSIBLE: Record<CurrencyCode, RegExp> = {
+  BRL: /^[A-Z]{4}\d{1,2}F?$/,
+  USD: /^[A-Z]{1,5}([.-][A-Z])?$/,
+};
 
-/** Ticker e data prontos para buscar (data no formato do campo, AAAA-MM-DD, não futura). */
-export function closeLookupReady(ticker: string, date: string, today: string): boolean {
+/** Ticker plausível para a moeda e data completa até hoje (AAAA-MM-DD). */
+export function closeLookupReady(
+  ticker: string,
+  date: string,
+  today: string,
+  currency: CurrencyCode,
+): boolean {
   return (
-    TICKER.test(ticker.trim().toUpperCase()) && /^\d{4}-\d{2}-\d{2}$/.test(date) && date <= today
+    PLAUSIBLE[currency].test(ticker.trim().toUpperCase()) &&
+    /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+    date >= "2000-01-01" &&
+    date <= today
   );
+}
+
+/** Uma busca por ativo, data e moeda: respostas e cliques valem só para a mesma chave. */
+export function lookupKey(ticker: string, date: string, currency: CurrencyCode): string {
+  return `${ticker.trim().toUpperCase()}|${date}|${currency}`;
 }
 
 /**
@@ -27,4 +45,9 @@ export function autofillPrice(
 ): string | null {
   const untouched = current.trim() === "" || current === lastFilled;
   return untouched && current !== suggestion ? suggestion : null;
+}
+
+/** A sugestão deixou de valer (outro ativo, data ou moeda): limpa só o que ela pôs. */
+export function clearAutofill(current: string, lastFilled: string): string | null {
+  return lastFilled !== "" && current === lastFilled ? "" : null;
 }

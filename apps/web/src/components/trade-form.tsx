@@ -5,7 +5,7 @@ import { useId, useRef, useState } from "react";
 import * as api from "@/lib/api";
 import type { TradeInput, TradeItem } from "@/lib/api";
 import type { CurrencyCode } from "@/lib/format";
-import { autofillPrice } from "@/lib/close-price";
+import { autofillPrice, clearAutofill } from "@/lib/close-price";
 import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
 
 import { ClosePriceHint } from "./close-price-hint";
@@ -84,8 +84,18 @@ export function TradeForm({
       return { ...current, unit_price: next };
     });
   };
+  const clearPrice = () => {
+    if (trade) return;
+    setValues((current) => {
+      const next = clearAutofill(current.unit_price, lastFilled.current);
+      if (next === null) return current;
+      lastFilled.current = "";
+      return { ...current, unit_price: next };
+    });
+  };
+  // "Usar este preço" é escolha da pessoa: conta como digitado (nunca é limpo nem trocado).
   const usePrice = (close: string) => {
-    lastFilled.current = toField(close);
+    lastFilled.current = "";
     setValues((current) => ({ ...current, unit_price: toField(close) }));
   };
 
@@ -180,6 +190,7 @@ export function TradeForm({
           date={values.trade_date}
           currency={values.currency}
           onSuggest={suggestPrice}
+          onClear={clearPrice}
           onUse={usePrice}
         />
         <label className={LABEL}>
