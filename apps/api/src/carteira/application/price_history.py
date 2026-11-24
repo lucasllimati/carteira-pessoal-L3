@@ -129,3 +129,24 @@ def _covered(
         return (low, high)
     top = min(high, max([settled, *kept]))
     return (low, top) if top >= low else None
+
+
+def close_on(
+    store: PriceStore,
+    provider: PriceHistoryProvider | None,
+    *,
+    ticker: str,
+    currency: Currency,
+    day: date,
+    today: date,
+) -> tuple[date, Decimal] | None:
+    """Fechamento público de `ticker` em `day`, ou do último pregão antes dele (feriado,
+    fim de semana), até `MAX_STALE_DAYS` atrás. O de hoje ainda não fechou: vale o de
+    ontem. Com o provedor, completa o cache (só o código do ativo vai para fora)."""
+    last_closed = min(day, today - _DAY)
+    closes = closes_for(store, provider, {ticker: (currency, None)}, [last_closed], today)
+    eligible = {d: c for d, c in closes.get(ticker, {}).items() if d <= last_closed}
+    if not eligible:
+        return None
+    best = max(eligible)
+    return best, eligible[best]

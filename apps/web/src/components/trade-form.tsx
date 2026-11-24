@@ -1,11 +1,14 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import * as api from "@/lib/api";
 import type { TradeInput, TradeItem } from "@/lib/api";
 import type { CurrencyCode } from "@/lib/format";
+import { autofillPrice } from "@/lib/close-price";
 import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
+
+import { ClosePriceHint } from "./close-price-hint";
 
 export const FIELD =
   "border-line bg-bg focus-visible:outline-brand w-full rounded-xl border px-3.5 py-2.5 text-base focus-visible:outline-2 sm:text-sm";
@@ -68,6 +71,23 @@ export function TradeForm({
   const [busy, setBusy] = useState(false);
   const set = (key: keyof Values) => (event: { target: { value: string } }) =>
     setValues((current) => ({ ...current, [key]: event.target.value }));
+  // O que a sugestão de fechamento pôs no preço por último: se a pessoa não mexeu, uma
+  // nova data troca a sugestão; se digitou outro preço, ele fica.
+  const lastFilled = useRef("");
+  const suggestPrice = (close: string) => {
+    if (trade) return; // editando um lançamento salvo: só mostra, não troca o preço
+    const field = toField(close);
+    setValues((current) => {
+      const next = autofillPrice(current.unit_price, lastFilled.current, field);
+      if (next === null) return current;
+      lastFilled.current = next;
+      return { ...current, unit_price: next };
+    });
+  };
+  const usePrice = (close: string) => {
+    lastFilled.current = toField(close);
+    setValues((current) => ({ ...current, unit_price: toField(close) }));
+  };
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -155,6 +175,13 @@ export function TradeForm({
             className={FIELD}
           />
         </label>
+        <ClosePriceHint
+          ticker={values.ticker}
+          date={values.trade_date}
+          currency={values.currency}
+          onSuggest={suggestPrice}
+          onUse={usePrice}
+        />
         <label className={LABEL}>
           Custos (corretagem e taxas)
           <input
