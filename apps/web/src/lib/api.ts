@@ -599,6 +599,26 @@ export const getValueHistory = (
   return request<ValueHistory>(`/portfolio/value-history?${params.toString()}`);
 };
 
+export type CloseSuggestion = {
+  ticker: string;
+  currency: CurrencyCode;
+  date: string;
+  /** String decimal; `null` quando não há fechamento até 10 dias antes da data. */
+  close: string | null;
+  /** O pregão de onde veio o preço (o próprio dia ou o último antes dele). */
+  close_date: string | null;
+};
+
+/**
+ * Fechamento público do ativo na data (sugestão do preço no lançamento manual). Sempre
+ * busca no provedor (só o código do ativo sai): chamar só com as cotações ligadas ou
+ * depois de um clique da pessoa.
+ */
+export const getClose = (ticker: string, date: string, currency: CurrencyCode) => {
+  const params = new URLSearchParams({ ticker: ticker.trim().toUpperCase(), date, currency });
+  return request<CloseSuggestion>(`/market/close?${params.toString()}`);
+};
+
 export type WatchItem = {
   ticker: string;
   currency: CurrencyCode;

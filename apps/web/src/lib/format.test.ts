@@ -4,6 +4,7 @@ import {
   formatDate,
   formatMoney,
   formatPercent,
+  formatPrice,
   formatQuantity,
   formatShare,
   isNegative,
@@ -72,5 +73,13 @@ describe("formatShare", () => {
 
   it("respeita os valores ocultos", () => {
     expect(formatShare("50.00", true)).not.toContain("50");
+  });
+});
+
+describe("formatPrice", () => {
+  it("mostra as casas do preço, ao menos duas", () => {
+    expect(formatPrice("10.48", "BRL")).toBe("R$ 10,48");
+    expect(formatPrice("0.0123", "BRL")).toBe("R$ 0,0123");
+    expect(formatPrice("100", "USD")).toBe("US$ 100,00");
   });
 });

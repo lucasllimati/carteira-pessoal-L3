@@ -101,3 +101,17 @@ export function toChartNumber(amount: string): number {
   const value = Number(amount);
   return Number.isFinite(value) ? value : 0;
 }
+
+/**
+ * Preço por unidade com as casas que vieram (2 a partir de R$ 1, 4 abaixo disso): o
+ * mesmo número que vai para o campo do lançamento, sem arredondar de novo.
+ */
+export function formatPrice(amount: string, currency: CurrencyCode): string {
+  const decimals = Math.min(Math.max((amount.split(".")[1] ?? "").length, 2), 8);
+  return new Intl.NumberFormat("pt-BR", {
+    style: "currency",
+    currency,
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  }).format(Number(amount));
+}
