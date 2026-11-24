@@ -5,7 +5,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import ColumnElement, and_, delete, exists, func, select, tuple_, update
+from sqlalchemy import ColumnElement, and_, delete, exists, func, select, text, tuple_, update
 from sqlalchemy.dialects.postgresql import distinct_on, insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -190,7 +190,6 @@ class PasswordResetRepository:
         )
 
 
-_MANY_DAYS = 500
 _LOCK_SPACE = 2**63 - 1  # chave do advisory lock precisa caber em bigint
 INSERT_BATCH_SIZE = 1000  # 11 parâmetros por linha; o Postgres aceita até 65.535
 
@@ -1240,27 +1239,63 @@ class PriceHistoryRepository:
             for row in rows
         }
 
-    def closes_on(
-        self, keys: Iterable[tuple[str, Currency]], days: Iterable[date]
+    def closes_between(
+        self, keys: Iterable[tuple[str, Currency]], start: date, end: date
     ) -> dict[str, dict[date, Decimal]]:
-        """Fechamentos só dos dias pedidos (os perto de cada ponto da série)."""
+        """Fechamentos de um intervalo (a parte diária da série: todos os dias contam)."""
         wanted = sorted({(ticker, currency.value) for ticker, currency in keys})
         result: dict[str, dict[date, Decimal]] = {ticker: {} for ticker, _ in wanted}
-        chosen = sorted(set(days))
-        if not wanted or not chosen:
+        if not wanted or start > end:
             return result
-        # Série diária: os dias pedidos são quase contínuos; um intervalo evita milhares de
-        # parâmetros (dias a mais não mudam nada: vale o último fechamento até cada ponto).
-        on_days = (
-            PriceHistoryRow.price_date.between(chosen[0], chosen[-1])
-            if len(chosen) > _MANY_DAYS
-            else PriceHistoryRow.price_date.in_(chosen)
-        )
         rows = self._session.execute(
             select(PriceHistoryRow.ticker, PriceHistoryRow.price_date, PriceHistoryRow.close).where(
                 tuple_(PriceHistoryRow.ticker, PriceHistoryRow.currency).in_(wanted),
-                on_days,
+                PriceHistoryRow.price_date.between(start, end),
             )
+        )
+        for row in rows:
+            result[row.ticker][row.price_date] = row.close
+        return result
+
+    def last_closes_at(
+        self, keys: Iterable[tuple[str, Currency]], points: Iterable[date], max_stale_days: int
+    ) -> dict[str, dict[date, Decimal]]:
+        """O último fechamento até cada ponto (de no máximo `max_stale_days` antes), por
+        ativo: no máximo uma linha por ponto e ativo, nunca o histórico inteiro (a parte
+        semanal da série). `JOIN LATERAL` com `LIMIT 1` pela chave primária."""
+        wanted = sorted({(ticker, currency.value) for ticker, currency in keys})
+        result: dict[str, dict[date, Decimal]] = {ticker: {} for ticker, _ in wanted}
+        days = sorted(set(points))
+        if not wanted or not days:
+            return result
+        rows = self._session.execute(
+            text(
+                """
+                SELECT
+                    k.ticker,
+                    found.price_date,
+                    found.close
+                FROM unnest(CAST(:tickers AS VARCHAR[]), CAST(:currencies AS VARCHAR[]))
+                    AS k(ticker, currency)
+                CROSS JOIN unnest(CAST(:points AS DATE[])) AS p(point)
+                JOIN LATERAL (
+                    SELECT h.price_date, h.close
+                    FROM price_history AS h
+                    WHERE h.ticker = k.ticker
+                        AND h.currency = k.currency
+                        AND h.price_date <= p.point
+                        AND h.price_date >= p.point - CAST(:stale AS INTEGER)
+                    ORDER BY h.price_date DESC
+                    LIMIT 1
+                ) AS found ON TRUE
+                """
+            ),
+            {
+                "tickers": [ticker for ticker, _ in wanted],
+                "currencies": [currency for _, currency in wanted],
+                "points": days,
+                "stale": max_stale_days,
+            },
         )
         for row in rows:
             result[row.ticker][row.price_date] = row.close

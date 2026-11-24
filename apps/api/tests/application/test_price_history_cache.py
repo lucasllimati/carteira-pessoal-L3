@@ -19,19 +19,36 @@ class MemoryStore:
         self.prices: dict[Key, dict[date, Decimal]] = {}
         self.covered: dict[Key, tuple[date, date]] = {}
         self.read_days: list[date] = []
+        self.read_points: list[date] = []
 
     def coverages(self, keys: Iterable[Key]) -> dict[Key, tuple[date, date]]:
         return {key: self.covered[key] for key in keys if key in self.covered}
 
-    def closes_on(
-        self, keys: Iterable[Key], days: Iterable[date]
+    def closes_between(
+        self, keys: Iterable[Key], start: date, end: date
     ) -> dict[str, dict[date, Decimal]]:
-        wanted = set(days)
-        self.read_days = sorted(wanted)
+        self.read_days = [start + timedelta(days=i) for i in range((end - start).days + 1)]
         return {
-            ticker: {d: p for d, p in self.prices.get((ticker, cur), {}).items() if d in wanted}
+            ticker: {
+                d: p for d, p in self.prices.get((ticker, cur), {}).items() if start <= d <= end
+            }
             for ticker, cur in keys
         }
+
+    def last_closes_at(
+        self, keys: Iterable[Key], points: Iterable[date], max_stale_days: int
+    ) -> dict[str, dict[date, Decimal]]:
+        self.read_points = sorted(set(points))
+        result: dict[str, dict[date, Decimal]] = {}
+        for ticker, cur in keys:
+            series = self.prices.get((ticker, cur), {})
+            found: dict[date, Decimal] = {}
+            for point in self.read_points:
+                near = [d for d in series if point - timedelta(days=max_stale_days) <= d <= point]
+                if near:
+                    found[max(near)] = series[max(near)]
+            result[ticker] = found
+        return result
 
     def save(
         self,
@@ -155,9 +172,22 @@ def test_coverage_that_starts_late_is_completed_without_asking_the_middle() -> N
     assert provider.asked == [{"ITSA4": (BRL, HISTORY_START, date(2019, 12, 31))}]
 
 
-def test_only_the_days_near_each_point_are_read() -> None:
+def test_the_daily_part_is_read_as_one_range_ending_yesterday() -> None:
+    """Pontos dos últimos 5 anos: um intervalo do primeiro ponto (10 dias antes) a ontem."""
     store = MemoryStore()
 
     closes_for(store, None, OPEN, [date(2026, 1, 31)], TODAY)
 
-    assert store.read_days == [date(2026, 1, 21) + timedelta(days=i) for i in range(11)]
+    assert store.read_days[0] == date(2026, 1, 21)
+    assert store.read_days[-1] == date(2026, 1, 31)
+
+
+def test_the_weekly_part_reads_only_the_last_close_at_each_point() -> None:
+    """Pontos antigos (semanais): só o último fechamento até cada um, nunca o histórico."""
+    store = MemoryStore()
+    old = [date(2015, 1, 9), date(2015, 1, 16)]
+
+    closes_for(store, None, OPEN, old, TODAY)
+
+    assert store.read_points == old
+    assert store.read_days == []

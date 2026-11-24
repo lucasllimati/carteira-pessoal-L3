@@ -176,11 +176,14 @@ export function buyRecommendations(positions: Position[]): Recommendation[] {
 export function lastMonths(points: ValuePoint[], months: number | null): ValuePoint[] {
   if (months === null || points.length === 0) return points;
   const last = points[points.length - 1].date;
-  const [year, month] = last.split("-").map(Number);
-  // O fim de mês de `months` meses atrás entra: 12 meses = 12 fins de mês + hoje.
-  const startMonth = year * 12 + (month - 1) - months - 1;
-  const start = `${Math.floor(startMonth / 12)}-${String((startMonth % 12) + 1).padStart(2, "0")}-31`;
-  return points.filter((point) => point.date > start || point === points[points.length - 1]);
+  const [year, month, day] = last.split("-").map(Number);
+  // O mesmo dia, `months` meses antes (o dia 31 cai no último dia do mês, se não existir).
+  const target = year * 12 + (month - 1) - months;
+  const startYear = Math.floor(target / 12);
+  const startMonth = (target % 12) + 1;
+  const lastDay = new Date(Date.UTC(startYear, startMonth, 0)).getUTCDate();
+  const start = `${startYear}-${String(startMonth).padStart(2, "0")}-${String(Math.min(day, lastDay)).padStart(2, "0")}`;
+  return points.filter((point) => point.date >= start || point === points[points.length - 1]);
 }
 
 /**
@@ -194,14 +197,38 @@ export function monthEnds(points: ValuePoint[]): ValuePoint[] {
   );
 }
 
-/** O ponto mais próximo de uma posição horizontal (0 a 1) num gráfico de `count` pontos. */
-export function pointAt(fraction: number, count: number): number {
-  if (count <= 1) return 0;
-  return Math.min(count - 1, Math.max(0, Math.round(fraction * (count - 1))));
+/** Dias desde 1970 de uma data AAAA-MM-DD (para posicionar pontos pela data). */
+export function dayNumber(isoDate: string): number {
+  const [year, month, day] = isoDate.slice(0, 10).split("-").map(Number);
+  return Date.UTC(year, month - 1, day) / 86_400_000;
 }
 
-/** Até `max` rótulos espalhados no eixo, sempre com o primeiro e o último ponto. */
-export function labelIndexes(count: number, max: number): number[] {
-  if (count <= max) return Array.from({ length: count }, (_, index) => index);
-  return Array.from({ length: max }, (_, slot) => Math.round((slot * (count - 1)) / (max - 1)));
+/** O índice do ponto com a data mais próxima de `target` (dias ordenados). */
+export function nearestDay(days: number[], target: number): number {
+  if (days.length === 0) return 0;
+  let low = 0;
+  let high = days.length - 1;
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    if (days[middle] < target) low = middle + 1;
+    else high = middle;
+  }
+  return low > 0 && target - days[low - 1] <= days[low] - target ? low - 1 : low;
+}
+
+/** O ponto sob uma posição horizontal (0 a 1) num eixo de datas. */
+export function pointAt(fraction: number, days: number[]): number {
+  if (days.length <= 1) return 0;
+  const clamped = Math.min(1, Math.max(0, fraction));
+  return nearestDay(days, days[0] + clamped * (days[days.length - 1] - days[0]));
+}
+
+/** Até `max` rótulos em datas igualmente espaçadas, sempre com o primeiro e o último. */
+export function labelIndexes(days: number[], max: number): number[] {
+  if (days.length <= max) return days.map((_, index) => index);
+  const span = days[days.length - 1] - days[0];
+  const chosen = Array.from({ length: max }, (_, slot) =>
+    nearestDay(days, days[0] + (slot * span) / (max - 1)),
+  );
+  return [...new Set(chosen)];
 }

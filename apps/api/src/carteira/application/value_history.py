@@ -76,8 +76,8 @@ def load_value_history(
     asset_class: AssetClass | None,
     today: date,
 ) -> list[ValuePoint]:
-    entries = sources.ledger.list_ledger(user_id)
-    first, last = _dates(entries, currency)
+    every_entry = sources.ledger.list_ledger(user_id)
+    first, last = _dates(every_entry, currency)
     classes = resolve_classes(((t, currency) for t in first), sources.assets.classes(user_id))
     chosen = {t for t in first if asset_class is None or classes[t] == asset_class}
     if not chosen:
@@ -86,6 +86,9 @@ def load_value_history(
         raise TooManyAssetsError(
             f"A série aceita até {MAX_SERIES_TICKERS} ativos; filtre por classe."
         )
+    # Só os lançamentos dos ativos da série: as posições de cada ponto não carregam o
+    # resto do ledger (com milhares de pontos, isso pesaria na memória por nada).
+    entries = [entry for entry in every_entry if entry.ticker in chosen]
     open_now = {
         ticker
         for ticker, position in build_portfolio(entries).positions.items()
@@ -124,8 +127,15 @@ def _trading_days(
     traded = {day for series in closes.values() for day in series}
     if not traded:
         return points
-    first_daily = daily_start(today)
-    return [day for day in points if day == today or day < first_daily or day in traded]
+    # Só dentro da faixa com preço: antes do primeiro fechamento conhecido (ativo sem
+    # histórico, provedor que falhou) e depois do último (pregão ainda não publicado),
+    # os dias úteis ficam.
+    first_daily, low, high = daily_start(today), min(traded), max(traded)
+    return [
+        day
+        for day in points
+        if day == today or day < first_daily or not low <= day <= high or day in traded
+    ]
 
 
 def _dates(

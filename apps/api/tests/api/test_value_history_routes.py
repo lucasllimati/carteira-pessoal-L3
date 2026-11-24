@@ -35,6 +35,8 @@ class FakeHistory:
 
     def __init__(self) -> None:
         self.asked: list[dict[str, tuple[Currency, date, date]]] = []
+        # Ativo com histórico curto (IPO recente ou provedor que falhou no começo).
+        self.starts: dict[str, date] = {}
 
     def daily_closes(
         self, requests: Mapping[str, tuple[Currency, date, date]]
@@ -46,6 +48,7 @@ class FakeHistory:
                 start + timedelta(days=i): price.get(ticker, Decimal(1))
                 for i in range((end - start).days + 1)
                 if start + timedelta(days=i) != CARNIVAL
+                and start + timedelta(days=i) >= self.starts.get(ticker, start)
             }
             for ticker, (_currency, start, end) in requests.items()
         }
@@ -247,3 +250,46 @@ def test_pending_cost_hides_the_comparison_with_the_average(
     itsa = {p["ticker"]: p for p in data["positions"]}["ITSA4"]
     assert itsa["cost_pending"] is True
     assert itsa["price_vs_average_pct"] is None
+
+
+def test_days_before_the_first_known_close_stay_in_the_series(
+    api: TestClient, fakes: tuple[FakeHistory, FakeQuotes]
+) -> None:
+    """Só parte dos ativos tem preço no começo: os dias úteis antes do primeiro fechamento
+    conhecido continuam (não são feriado), com o aplicado desde a compra."""
+    history, _ = fakes
+    history.starts = {"ITSA4": date(2026, 3, 2), "MXRF11": date(2026, 3, 2)}
+    login_with_portfolio(api)
+
+    by = by_date(series(api))
+
+    assert by["2026-01-12"]["invested"] == "1000.00"
+    assert "2026-02-02" in by
+    assert CARNIVAL.isoformat() in by  # antes do primeiro preço não se sabe se foi feriado
+
+
+def test_the_series_always_needs_the_web_header(
+    api: TestClient, fakes: tuple[FakeHistory, FakeQuotes]
+) -> None:
+    login_with_portfolio(api)
+
+    assert api.get("/portfolio/value-history").status_code == 403
+
+
+def test_one_series_per_person_at_a_time(
+    api: TestClient, fakes: tuple[FakeHistory, FakeQuotes]
+) -> None:
+    from carteira.api.report_gate import ReportBusyError, get_series_gate  # noqa: PLC0415
+
+    class Busy:
+        def slot(self, _user: object) -> object:
+            raise ReportBusyError(per_user=True)
+
+    login_with_portfolio(api)
+    api.app.dependency_overrides[get_series_gate] = Busy  # type: ignore[attr-defined]
+    try:
+        response = api.get("/portfolio/value-history", headers=WEB)
+    finally:
+        api.app.dependency_overrides.pop(get_series_gate, None)  # type: ignore[attr-defined]
+
+    assert response.status_code == 429

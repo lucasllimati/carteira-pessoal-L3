@@ -214,7 +214,7 @@ export function EvolutionCard({
       {state.kind === "ready" && view === "value" && (!quotes || withoutPrice) && last && (
         <p className="text-muted text-xs">
           {quotes
-            ? "Alguns meses têm ativos sem preço de fechamento; eles entram pelo custo."
+            ? "Alguns dias têm ativos sem preço de fechamento; nesses dias eles entram pelo custo."
             : "Sem as cotações ligadas, a evolução mostra o custo: ligue-as para ver o valor de mercado."}
         </p>
       )}
