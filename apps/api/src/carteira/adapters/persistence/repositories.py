@@ -190,6 +190,7 @@ class PasswordResetRepository:
         )
 
 
+_MANY_DAYS = 500
 _LOCK_SPACE = 2**63 - 1  # chave do advisory lock precisa caber em bigint
 INSERT_BATCH_SIZE = 1000  # 11 parâmetros por linha; o Postgres aceita até 65.535
 
@@ -1248,10 +1249,17 @@ class PriceHistoryRepository:
         chosen = sorted(set(days))
         if not wanted or not chosen:
             return result
+        # Série diária: os dias pedidos são quase contínuos; um intervalo evita milhares de
+        # parâmetros (dias a mais não mudam nada: vale o último fechamento até cada ponto).
+        on_days = (
+            PriceHistoryRow.price_date.between(chosen[0], chosen[-1])
+            if len(chosen) > _MANY_DAYS
+            else PriceHistoryRow.price_date.in_(chosen)
+        )
         rows = self._session.execute(
             select(PriceHistoryRow.ticker, PriceHistoryRow.price_date, PriceHistoryRow.close).where(
                 tuple_(PriceHistoryRow.ticker, PriceHistoryRow.currency).in_(wanted),
-                PriceHistoryRow.price_date.in_(chosen),
+                on_days,
             )
         )
         for row in rows:

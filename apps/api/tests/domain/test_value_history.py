@@ -6,7 +6,7 @@ from decimal import Decimal
 from carteira.domain.income import IncomeEvent, IncomeKind
 from carteira.domain.ledger import CorporateEvent, CorporateEventKind, Trade, TradeSide
 from carteira.domain.money import Currency, Money
-from carteira.domain.portfolio.value_history import ValuePoint, month_end_points, value_series
+from carteira.domain.portfolio.value_history import ValuePoint, series_points, value_series
 
 BRL = Currency.BRL
 
@@ -33,14 +33,42 @@ def closes(**series: dict[date, str]) -> dict[str, dict[date, Decimal]]:
 JAN, FEB, MAR = date(2026, 1, 31), date(2026, 2, 28), date(2026, 3, 31)
 
 
-def test_month_end_points_go_until_the_month_before_today_and_then_today() -> None:
-    assert month_end_points(date(2025, 12, 10), date(2026, 3, 2)) == [
-        date(2025, 12, 31),
-        JAN,
-        FEB,
+def test_points_are_every_weekday_until_today() -> None:
+    """Um ponto por dia útil (o fim de semana não tem pregão) e, por último, hoje."""
+    assert series_points(date(2026, 3, 2), date(2026, 3, 9)) == [
         date(2026, 3, 2),
+        date(2026, 3, 3),
+        date(2026, 3, 4),
+        date(2026, 3, 5),
+        date(2026, 3, 6),
+        date(2026, 3, 9),
     ]
-    assert month_end_points(date(2026, 3, 1), date(2026, 3, 2)) == [date(2026, 3, 2)]
+
+
+def test_today_on_a_weekend_is_still_the_last_point() -> None:
+    assert series_points(date(2026, 3, 5), date(2026, 3, 7))[-2:] == [
+        date(2026, 3, 6),
+        date(2026, 3, 7),
+    ]
+
+
+def test_older_than_five_years_is_one_point_per_week() -> None:
+    today = date(2026, 3, 9)
+
+    points = series_points(date(2019, 1, 1), today)
+
+    daily_start = date(2021, 3, 9)
+    weekly = [p for p in points if p < daily_start]
+    daily = [p for p in points[:-1] if p >= daily_start]
+    assert all(p.weekday() == 4 for p in weekly)  # sextas
+    assert weekly[0] == date(2019, 1, 4)
+    assert all(p.weekday() < 5 for p in daily)
+    assert len(daily) == len(set(daily))
+    assert points[-1] == today
+
+
+def test_a_first_trade_today_gives_only_today() -> None:
+    assert series_points(date(2026, 3, 9), date(2026, 3, 9)) == [date(2026, 3, 9)]
 
 
 def test_series_values_each_point_with_the_last_close_and_the_cost_then() -> None:

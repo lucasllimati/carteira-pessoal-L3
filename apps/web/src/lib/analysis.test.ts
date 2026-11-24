@@ -3,8 +3,11 @@ import { describe, expect, it } from "vitest";
 import {
   buyRecommendations,
   compareDecimal,
+  labelIndexes,
   lastMonths,
+  monthEnds,
   opportunities,
+  pointAt,
   rankings,
 } from "./analysis";
 import type { Position, ValuePoint, WatchItem } from "./api";
@@ -175,5 +178,50 @@ describe("lastMonths", () => {
 
   it("sem limite devolve tudo", () => {
     expect(lastMonths(points, null)).toHaveLength(6);
+  });
+});
+
+describe("monthEnds", () => {
+  const point = (date: string): ValuePoint => ({
+    date,
+    invested: "1.00",
+    market_value: "1.00",
+    income: "0.00",
+    without_price: 0,
+    gain: "0.00",
+    gain_pct: "0.00",
+  });
+
+  it("fica com o último ponto de cada mês e com o de hoje", () => {
+    const days = ["2026-01-29", "2026-01-30", "2026-02-26", "2026-02-27", "2026-03-02"];
+
+    expect(monthEnds(days.map(point)).map((p) => p.date)).toEqual([
+      "2026-01-30",
+      "2026-02-27",
+      "2026-03-02",
+    ]);
+  });
+
+  it("série vazia continua vazia", () => {
+    expect(monthEnds([])).toEqual([]);
+  });
+});
+
+describe("pointAt", () => {
+  it("leva a posição do mouse ao ponto mais próximo, dentro da série", () => {
+    expect(pointAt(0, 5)).toBe(0);
+    expect(pointAt(0.49, 5)).toBe(2);
+    expect(pointAt(1, 5)).toBe(4);
+    expect(pointAt(-0.2, 5)).toBe(0);
+    expect(pointAt(1.3, 5)).toBe(4);
+    expect(pointAt(0.5, 1)).toBe(0);
+  });
+});
+
+describe("labelIndexes", () => {
+  it("espalha poucos rótulos e sempre mostra o último ponto", () => {
+    expect(labelIndexes(1300, 4)).toEqual([0, 433, 866, 1299]);
+    expect(labelIndexes(3, 4)).toEqual([0, 1, 2]);
+    expect(labelIndexes(0, 4)).toEqual([]);
   });
 });

@@ -182,3 +182,26 @@ export function lastMonths(points: ValuePoint[], months: number | null): ValuePo
   const start = `${Math.floor(startMonth / 12)}-${String((startMonth % 12) + 1).padStart(2, "0")}-31`;
   return points.filter((point) => point.date > start || point === points[points.length - 1]);
 }
+
+/**
+ * O último ponto de cada mês (e o de hoje, que é o último da série): resumo mensal da
+ * série diária para as barras de ganho de capital e a tabela do leitor de tela.
+ */
+export function monthEnds(points: ValuePoint[]): ValuePoint[] {
+  return points.filter(
+    (point, index) =>
+      index === points.length - 1 || points[index + 1].date.slice(0, 7) !== point.date.slice(0, 7),
+  );
+}
+
+/** O ponto mais próximo de uma posição horizontal (0 a 1) num gráfico de `count` pontos. */
+export function pointAt(fraction: number, count: number): number {
+  if (count <= 1) return 0;
+  return Math.min(count - 1, Math.max(0, Math.round(fraction * (count - 1))));
+}
+
+/** Até `max` rótulos espalhados no eixo, sempre com o primeiro e o último ponto. */
+export function labelIndexes(count: number, max: number): number[] {
+  if (count <= max) return Array.from({ length: count }, (_, index) => index);
+  return Array.from({ length: max }, (_, slot) => Math.round((slot * (count - 1)) / (max - 1)));
+}

@@ -27,8 +27,11 @@ CSV = "\n".join(
 ).encode()
 
 
+CARNIVAL = date(2026, 2, 16)  # segunda de Carnaval: sem pregão
+
+
 class FakeHistory:
-    """Fechamento de 11 todo dia para ITSA4 e 9 para MXRF11."""
+    """Fechamento de 11 todo dia para ITSA4 e 9 para MXRF11 (sem pregão no Carnaval)."""
 
     def __init__(self) -> None:
         self.asked: list[dict[str, tuple[Currency, date, date]]] = []
@@ -42,6 +45,7 @@ class FakeHistory:
             ticker: {
                 start + timedelta(days=i): price.get(ticker, Decimal(1))
                 for i in range((end - start).days + 1)
+                if start + timedelta(days=i) != CARNIVAL
             }
             for ticker, (_currency, start, end) in requests.items()
         }
@@ -83,26 +87,47 @@ def login_with_portfolio(api: TestClient, email: str = "ana@example.com") -> Non
     assert imported.status_code == 201, imported.text
 
 
+def by_date(points: list[dict[str, object]]) -> dict[str, dict[str, object]]:
+    return {str(p["date"]): p for p in points}
+
+
 def series(api: TestClient, query: str = "quotes=true") -> list[dict[str, object]]:
     response = api.get(f"/portfolio/value-history?{query}", headers=WEB)
     assert response.status_code == 200, response.text
     return response.json()["points"]  # type: ignore[no-any-return]
 
 
-def test_series_has_month_ends_and_today_with_market_value_from_closes(
+def test_series_has_every_trading_day_and_today_with_market_value_from_closes(
     api: TestClient, fakes: tuple[FakeHistory, FakeQuotes]
 ) -> None:
+    """Um ponto por pregão (dias úteis com fechamento; o Carnaval sai) e hoje."""
     login_with_portfolio(api)
 
     points = series(api)
 
-    assert [p["date"] for p in points] == ["2026-01-31", "2026-02-28", "2026-03-31", "2026-04-02"]
-    assert [(p["invested"], p["market_value"]) for p in points] == [
-        ("1000.00", "1100.00"),
-        ("2000.00", "2000.00"),  # ITSA4 1.100 + MXRF11 900
-        ("2000.00", "2000.00"),
-        ("2000.00", "2100.00"),  # hoje: ITSA4 na cotação de agora (12)
+    days = [str(p["date"]) for p in points]
+    weekdays = [
+        str(date(2026, 1, 12) + timedelta(days=n))
+        for n in range((date(2026, 4, 1) - date(2026, 1, 12)).days + 1)
+        if (date(2026, 1, 12) + timedelta(days=n)).weekday() < 5
+        and date(2026, 1, 12) + timedelta(days=n) != CARNIVAL
     ]
+    assert days == [*weekdays, "2026-04-02"]
+    by = by_date(points)
+    assert (by["2026-01-30"]["invested"], by["2026-01-30"]["market_value"]) == (
+        "1000.00",
+        "1100.00",
+    )
+    # ITSA4 1.100 + MXRF11 900
+    assert (by["2026-02-27"]["invested"], by["2026-02-27"]["market_value"]) == (
+        "2000.00",
+        "2000.00",
+    )
+    # hoje: ITSA4 na cotação de agora (12)
+    assert (by["2026-04-02"]["invested"], by["2026-04-02"]["market_value"]) == (
+        "2000.00",
+        "2100.00",
+    )
 
 
 def test_each_point_has_the_capital_gain_if_sold(
@@ -111,14 +136,11 @@ def test_each_point_has_the_capital_gain_if_sold(
     """Ganho de capital (se vendesse): valor de mercado menos o aplicado, e o percentual."""
     login_with_portfolio(api)
 
-    points = series(api)
+    by = by_date(series(api))
 
-    assert [(p["gain"], p["gain_pct"]) for p in points] == [
-        ("100.00", "10.00"),
-        ("0.00", "0.00"),
-        ("0.00", "0.00"),
-        ("100.00", "5.00"),
-    ]
+    assert (by["2026-01-30"]["gain"], by["2026-01-30"]["gain_pct"]) == ("100.00", "10.00")
+    assert (by["2026-02-27"]["gain"], by["2026-02-27"]["gain_pct"]) == ("0.00", "0.00")
+    assert (by["2026-04-02"]["gain"], by["2026-04-02"]["gain_pct"]) == ("100.00", "5.00")
 
 
 def test_filter_by_class_and_currency(
@@ -129,9 +151,10 @@ def test_filter_by_class_and_currency(
     fiis = series(api, "quotes=true&asset_class=fiis")
     dollars = series(api, "currency=USD")
 
-    assert fiis[0]["date"] == "2026-02-28"
+    assert fiis[0]["date"] == "2026-02-12"
     assert {p["invested"] for p in fiis} == {"1000.00"}
-    assert [p["invested"] for p in dollars] == ["500.00", "500.00"]
+    assert dollars[0]["date"] == "2026-03-20"
+    assert {p["invested"] for p in dollars} == {"500.00"}
     bad = api.get("/portfolio/value-history?currency=BRL&asset_class=stocks", headers=WEB)
     assert bad.status_code == 422
 
@@ -183,9 +206,11 @@ def test_income_received_accumulates_in_the_series(
     body = {"pay_date": "2026-02-15", "ticker": "ITSA4", "kind": "dividendo", "amount": "7.50"}
     api.post("/income", json=body, headers=WEB)
 
-    points = series(api)
+    by = by_date(series(api))
 
-    assert [p["income"] for p in points] == ["0.00", "7.50", "7.50", "7.50"]
+    assert by["2026-02-13"]["income"] == "0.00"
+    assert by["2026-02-17"]["income"] == "7.50"  # recebido no domingo 15/02
+    assert by["2026-04-02"]["income"] == "7.50"
 
 
 def test_another_user_never_sees_my_series(
