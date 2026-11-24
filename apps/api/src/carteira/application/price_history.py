@@ -124,8 +124,41 @@ def _gaps(
 def _covered(
     low: date, high: date, kept: Mapping[date, Decimal], settled: date
 ) -> tuple[date, date] | None:
-    """Até onde o pedido conta como feito: dias recentes só até o último que veio."""
+    """Até onde o pedido conta como feito: dias recentes só até o último que veio.
+
+    Resposta vazia não marca nada: um vazio passageiro do provedor (ou um código digitado
+    errado no formulário) não pode virar "sem dados" para sempre, para todo mundo."""
+    if not kept:
+        return None
     if high <= settled:
         return (low, high)
     top = min(high, max([settled, *kept]))
     return (low, top) if top >= low else None
+
+
+def close_on(
+    store: PriceStore,
+    provider: PriceHistoryProvider,
+    *,
+    ticker: str,
+    currency: Currency,
+    day: date,
+    today: date,
+) -> tuple[date, Decimal] | None:
+    """Fechamento público de `ticker` em `day`, ou do último pregão antes dele (feriado,
+    fim de semana), até `MAX_STALE_DAYS` atrás. O de hoje ainda não fechou: vale o de
+    ontem. Sempre com o provedor (só o código do ativo vai para fora).
+
+    Só responde quando o cache cobre a data depois da busca (até os `SETTLE_DAYS` de
+    atraso de publicação): se o provedor falhou, não devolve o que outra pessoa da
+    instalação deixou no cache."""
+    last_closed = min(day, today - _DAY)
+    closes = closes_for(store, provider, {ticker: (currency, None)}, [last_closed], today)
+    covered = store.coverages([(ticker, currency)]).get((ticker, currency))
+    if covered is None or covered[1] < min(last_closed, today - timedelta(days=SETTLE_DAYS)):
+        return None
+    eligible = {d: c for d, c in closes.get(ticker, {}).items() if d <= last_closed}
+    if not eligible:
+        return None
+    best = max(eligible)
+    return best, eligible[best]
