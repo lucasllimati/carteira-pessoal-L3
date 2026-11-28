@@ -260,6 +260,8 @@ def test_delete_account_removes_everything_and_ends_the_session(
             "tax_opening_losses",
             "portfolios",
             "darf_payments",
+            "user_asset_profiles",
+            "income_auto_dismissals",
         ):
             assert connection.scalar(text(f"SELECT count(*) FROM {table}")) == 0  # noqa: S608
 
@@ -362,6 +364,9 @@ def add_everything_else(api: TestClient) -> None:
     # Pagamento de DARF (o mês e a data já passaram; a validação usa a data de hoje real).
     darf = {"paid_on": "2026-02-15", "principal": "10.00"}
     assert api.put("/tax/darf/2026-01", json=darf, headers=WEB).status_code == 200
+    # Cadastro do ativo (setor, segmento, gestora): por pessoa, sai com a conta.
+    profile = {"manager": "Itaúsa"}
+    assert api.put("/assets/ITSA4/profile", json=profile, headers=WEB).status_code == 200
 
 
 def test_export_includes_income_classes_targets_and_activity(api: TestClient) -> None:

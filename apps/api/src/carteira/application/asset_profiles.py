@@ -20,14 +20,17 @@ from carteira.adapters.persistence.repositories import (
     LedgerRepository,
 )
 from carteira.application.allocation import AssetNotFoundError, resolve_classes
-from carteira.domain.ledger import CorporateEvent, LedgerEntry, Trade, normalize_ticker
+from carteira.application.holdings import looks_like_account
+from carteira.domain.ledger import LedgerEntry, normalize_ticker
 from carteira.domain.money import Currency
 from carteira.domain.portfolio.classes import AssetClass
+from carteira.domain.portfolio.position import build_portfolio
 from carteira.domain.portfolio.profile import (
     MAX_MANAGER,
     MAX_SECTOR,
     MAX_SEGMENT,
     IndustryFetch,
+    InvalidProfileError,
     Region,
     clean_label,
     default_region,
@@ -56,13 +59,9 @@ class SuggestResult:
 
 
 def _currencies(entries: Sequence[LedgerEntry]) -> dict[str, Currency]:
-    found: dict[str, Currency] = {}
-    for entry in entries:
-        if isinstance(entry, Trade):
-            found.setdefault(entry.ticker, entry.unit_price.currency)
-        elif isinstance(entry, CorporateEvent):
-            found.setdefault(entry.ticker, entry.currency)
-    return found
+    """Posições abertas e a moeda delas (a mesma que a web usa na distribuição)."""
+    positions = build_portfolio(entries).positions
+    return {ticker: position.total_cost.currency for ticker, position in positions.items()}
 
 
 def _classes(
@@ -112,14 +111,24 @@ def save_profile(
     region: Region | None,
 ) -> str:
     code = normalize_ticker(ticker)
+    texts = {
+        "Setor": clean_label(sector, MAX_SECTOR),
+        "Segmento": clean_label(segment, MAX_SEGMENT),
+        "Gestora": clean_label(manager, MAX_MANAGER),
+    }
+    for field_name, value in texts.items():
+        if value and looks_like_account(value):
+            msg = f"{field_name}: não use número de conta, cartão ou CPF."
+            raise InvalidProfileError(msg)
+    ledger.lock_user(user_id)  # serializa com a sugestão da B3
     if ledger.currency_of(user_id, code) is None:
         raise AssetNotFoundError("Ativo não encontrado na sua carteira.")
     profiles.save(
         user_id,
         code,
-        sector=clean_label(sector, MAX_SECTOR),
-        segment=clean_label(segment, MAX_SEGMENT),
-        manager=clean_label(manager, MAX_MANAGER),
+        sector=texts["Setor"],
+        segment=texts["Segmento"],
+        manager=texts["Gestora"],
         region=region.value if region else None,
     )
     audit.record(user_id, "asset.profile_set", f"{code}: cadastro atualizado")
@@ -134,6 +143,7 @@ def clear_profile(
     ticker: str,
 ) -> None:
     code = normalize_ticker(ticker)
+    ledger.lock_user(user_id)
     if ledger.currency_of(user_id, code) is None:
         raise AssetNotFoundError("Ativo não encontrado na sua carteira.")
     if profiles.delete(user_id, code):
@@ -172,14 +182,7 @@ def apply_industries(  # noqa: PLR0917 - repositórios e a resposta da B3
         if row and row.sector and row.segment:
             kept += 1
             continue
-        profiles.save(
-            user_id,
-            ticker,
-            sector=(row.sector if row and row.sector else industry.sector),
-            segment=(row.segment if row and row.segment else industry.segment),
-            manager=row.manager if row else None,
-            region=row.region if row else None,
-        )
+        profiles.fill_industry(user_id, ticker, sector=industry.sector, segment=industry.segment)
         filled += 1
     if filled:
         audit.record(user_id, "asset.profiles_suggested", f"B3: {filled} ativo(s) com setor")

@@ -53,7 +53,7 @@ Decisões do dono em 28/11/2026:
 
 ### Web (Análise → "Distribuição da carteira")
 
-- **Rosca** (pedido explícito do dono) com até 6 fatias, o resto em "Outros". Ao lado, uma lista ordenada com cor, nome, valor e %: é onde se compara com precisão.
+- **Rosca** (pedido explícito do dono) com até 7 partes; com 8 ou mais, as 6 maiores e o resto em "Outros" (que lista quem junta). % com uma casa, arredondada. Ao lado, uma lista ordenada com cor, nome, valor e %: é onde se compara com precisão.
   - Cores categóricas fixas na ordem, validadas pela skill dataviz nos fundos claro e escuro.
   - O aviso de contraste abaixo de 3:1 é coberto pela lista com os nomes.
   - 2 px de espaço entre as fatias.

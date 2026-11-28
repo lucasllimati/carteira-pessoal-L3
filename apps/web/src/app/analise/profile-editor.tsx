@@ -148,8 +148,8 @@ function ProfileRow({
   const [form, setForm] = useState(initial);
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [saving, setSaving] = useState(false);
+  const { retry } = usePortfolio();
   const changed = JSON.stringify(form) !== JSON.stringify(initial);
-  const id = `${listId}-${item.ticker}`;
   const autoLabel = item.region_auto
     ? `Automática (${item.region === "nacional" ? "nacional" : "internacional"})`
     : "Automática";
@@ -168,6 +168,10 @@ function ProfileRow({
       onSaved(item.ticker);
       await reload();
     } catch (error) {
+      if (error instanceof api.UnauthorizedError) {
+        await retry(); // sessão expirada: a moldura leva ao login
+        return;
+      }
       setStatus({
         ok: false,
         text: error instanceof Error ? error.message : "Não foi possível salvar.",
@@ -178,61 +182,63 @@ function ProfileRow({
   };
 
   return (
-    <li className="flex flex-col gap-2 py-3">
-      <p className="text-sm">
-        <span className="font-semibold">{item.ticker}</span>{" "}
-        <span className="text-muted">{CLASS_LABEL[item.asset_class]}</span>
-      </p>
-      <div className="grid grid-cols-1 gap-2 @md:grid-cols-2 @3xl:grid-cols-4">
-        {(
-          [
-            ["sector", "Setor", "setor"],
-            ["segment", "Segmento", "segmento"],
-            ["manager", "Gestora", "gestora"],
-          ] as const
-        ).map(([key, label, list]) => (
-          <label key={key} className="flex flex-col gap-1 text-xs">
-            <span className="text-muted">{label}</span>
-            <input
-              id={`${id}-${key}`}
-              value={form[key]}
-              maxLength={key === "manager" ? 80 : 60}
-              list={`${listId}-${list}`}
-              onChange={(event) => setForm({ ...form, [key]: event.target.value })}
+    <li className="py-3">
+      {/* Um grupo por ativo: o leitor de tela anuncia "ITSA4 Ações, Setor" em cada campo. */}
+      <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
+        <legend className="text-sm">
+          <span className="font-semibold">{item.ticker}</span>{" "}
+          <span className="text-muted">{CLASS_LABEL[item.asset_class]}</span>
+        </legend>
+        <div className="grid grid-cols-1 gap-2 @md:grid-cols-2 @3xl:grid-cols-4">
+          {(
+            [
+              ["sector", "Setor", "setor"],
+              ["segment", "Segmento", "segmento"],
+              ["manager", "Gestora", "gestora"],
+            ] as const
+          ).map(([key, label, list]) => (
+            <label key={key} className="flex flex-col gap-1 text-xs">
+              <span className="text-muted">{label}</span>
+              <input
+                value={form[key]}
+                maxLength={key === "manager" ? 80 : 60}
+                list={`${listId}-${list}`}
+                onChange={(event) => setForm({ ...form, [key]: event.target.value })}
+                className={FIELD}
+              />
+            </label>
+          ))}
+          <label className="flex flex-col gap-1 text-xs">
+            <span className="text-muted">Região</span>
+            <select
+              value={form.region}
+              onChange={(event) => setForm({ ...form, region: event.target.value as RegionChoice })}
               className={FIELD}
-            />
+            >
+              <option value="auto">{autoLabel}</option>
+              <option value="nacional">Nacional</option>
+              <option value="internacional">Internacional</option>
+            </select>
           </label>
-        ))}
-        <label className="flex flex-col gap-1 text-xs">
-          <span className="text-muted">Região</span>
-          <select
-            value={form.region}
-            onChange={(event) => setForm({ ...form, region: event.target.value as RegionChoice })}
-            className={FIELD}
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => void save()}
+            disabled={!changed || saving}
+            className={BUTTON}
+            aria-label={`Salvar o cadastro de ${item.ticker}`}
           >
-            <option value="auto">{autoLabel}</option>
-            <option value="nacional">Nacional</option>
-            <option value="internacional">Internacional</option>
-          </select>
-        </label>
-      </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          onClick={() => void save()}
-          disabled={!changed || saving}
-          className={BUTTON}
-          aria-label={`Salvar o cadastro de ${item.ticker}`}
-        >
-          {saving ? "Salvando…" : "Salvar"}
-        </button>
-        <span
-          role="status"
-          className={`text-sm ${status?.ok === false ? "text-loss" : "text-muted"}`}
-        >
-          {status?.text ?? ""}
-        </span>
-      </div>
+            {saving ? "Salvando…" : "Salvar"}
+          </button>
+          <span
+            role="status"
+            className={`text-sm ${status?.ok === false ? "text-loss" : "text-muted"}`}
+          >
+            {status?.text ?? ""}
+          </span>
+        </div>
+      </fieldset>
     </li>
   );
 }

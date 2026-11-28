@@ -49,7 +49,9 @@ def test_labels_are_trimmed_and_empty_is_none(raw: str | None, clean: str | None
     assert clean_label(raw, MAX_MANAGER) == clean
 
 
-@pytest.mark.parametrize("raw", ["Fin\nanceiro", "a\x00b", "a\u202eb", "x" * (MAX_SECTOR + 1)])
+@pytest.mark.parametrize(
+    "raw", ["Fin\nanceiro", "a\x00b", "a\u202eb", "a\ud800b", "a\ue000b", "x" * (MAX_SECTOR + 1)]
+)
 def test_control_characters_and_long_labels_are_refused(raw: str) -> None:
     with pytest.raises(InvalidProfileError):
         clean_label(raw, MAX_SECTOR)

@@ -23,6 +23,9 @@ MAX_SECTOR = 60
 MAX_SEGMENT = 60
 MAX_MANAGER = 80
 _SPACES = re.compile(r"\s+")
+# Controle, formatação invisível, surrogate solto (o JSON aceita "\ud800" e o banco não),
+# uso privado e não atribuído.
+_REFUSED = frozenset({"Cc", "Cf", "Cs", "Co", "Cn"})
 _FOREIGN = frozenset(
     {AssetClass.BDRS, AssetClass.STOCKS, AssetClass.ETFS_EXTERIOR, AssetClass.REITS}
 )
@@ -47,7 +50,7 @@ def clean_label(raw: str | None, limit: int) -> str | None:
     """Texto limpo do cadastro; `None` quando vazio."""
     if raw is None:
         return None
-    if any(unicodedata.category(char) in {"Cc", "Cf"} for char in raw):
+    if any(unicodedata.category(char) in _REFUSED for char in raw):
         msg = "Use só letras, números e pontuação comum."
         raise InvalidProfileError(msg)
     text = _SPACES.sub(" ", raw).strip()

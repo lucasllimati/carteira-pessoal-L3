@@ -10,7 +10,7 @@
 
 import type { AssetClass, Holding, Position } from "./api";
 import { CLASS_LABEL } from "./classes";
-import { progressPercent, sumMoney } from "./decimal";
+import { sumMoney } from "./decimal";
 import type { CurrencyCode } from "./format";
 
 export type Dimension = "classe" | "ativo" | "setor" | "segmento" | "gestora" | "regiao";
@@ -30,7 +30,8 @@ export type ProfileInfo = {
   sector: string | null;
   segment: string | null;
   manager: string | null;
-  region: RegionId;
+  /** Só a região **escolhida** pela pessoa; sem ela, vale `defaultRegion` da posição. */
+  region?: RegionId;
 };
 
 export type DistributionInput = {
@@ -99,7 +100,7 @@ function holdingLabel(holding: DistributionInput["holdings"][number], dimension:
     case "ativo":
       return holding.name;
     case "regiao":
-      return REGION_LABEL[holding.currency === "BRL" ? "nacional" : "internacional"];
+      return REGION_LABEL[defaultRegion(holding.asset_class, holding.currency)];
     default:
       return BY_VALUE;
   }
@@ -132,7 +133,7 @@ export function distribution(input: DistributionInput): { total: string; slices:
     key: group.label,
     label: group.label,
     amount: group.amount,
-    percent: progressPercent(group.amount, total),
+    percent: sharePercent(group.amount, total),
   }));
   if (rest.length > 0) {
     const amount = sumMoney(rest.map((group) => group.amount));
@@ -140,7 +141,7 @@ export function distribution(input: DistributionInput): { total: string; slices:
       key: "__outros__",
       label: "Outros",
       amount,
-      percent: progressPercent(amount, total),
+      percent: sharePercent(amount, total),
       other: true,
       members: rest.map((group) => group.label),
     });
@@ -148,9 +149,19 @@ export function distribution(input: DistributionInput): { total: string; slices:
   return { total, slices };
 }
 
+const cents = (value: string) => BigInt(sumMoney([value]).replace(".", ""));
+
+/** % de `part` sobre `whole` com uma casa, arredondada (meio para cima), em inteiros: a
+ * lista não soma 99,9% por truncar e uma fatia pequena não vira "0,0%" à toa. */
+function sharePercent(part: string, whole: string): number {
+  const total = cents(whole);
+  if (total <= ZERO) return 0;
+  const tenths = (cents(part) * BigInt(2000) + total) / (total * BigInt(2));
+  return Number(tenths) / 10;
+}
+
 /** Compara dois valores decimais em string ("1500.50") sem passar por `number`. */
 function compareMoney(a: string, b: string): number {
-  const cents = (value: string) => BigInt(sumMoney([value]).replace(".", ""));
   const difference = cents(a) - cents(b);
   return difference > ZERO ? 1 : difference < ZERO ? -1 : 0;
 }

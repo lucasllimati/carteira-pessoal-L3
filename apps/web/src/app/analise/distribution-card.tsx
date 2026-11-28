@@ -32,12 +32,23 @@ export function DistributionCard({
 }) {
   const profiles = useResource(api.getAssetProfiles);
   const [dimension, setDimension] = useState<Dimension>("classe");
-  const [active, setActive] = useState<string | null>(null);
+  const [hovered, setHovered] = useState<string | null>(null);
+  const [pinned, setPinned] = useState<string | null>(null);
+  const active = hovered ?? pinned;
   const [editing, setEditing] = useState(false);
   const byTicker = useMemo(() => {
     const map: Record<string, ProfileInfo> = {};
     if (profiles.state.kind === "ready") {
-      for (const item of profiles.state.data) map[item.ticker] = item;
+      // A região automática da API usa a moeda da posição aberta; aqui só a escolhida vale
+      // e o resto sai de `defaultRegion` com a moeda de cada posição (ativo em duas moedas).
+      for (const item of profiles.state.data) {
+        map[item.ticker] = {
+          sector: item.sector,
+          segment: item.segment,
+          manager: item.manager,
+          region: item.region_auto ? undefined : item.region,
+        };
+      }
     }
     return map;
   }, [profiles.state]);
@@ -45,9 +56,11 @@ export function DistributionCard({
     () => distribution({ currency, dimension, positions, holdings, profiles: byTicker }),
     [currency, dimension, positions, holdings, byTicker],
   );
-  const needsProfiles =
-    dimension === "setor" || dimension === "segmento" || dimension === "gestora";
-  const missing = result.slices.filter((slice) => slice.label.startsWith("Sem ")).length > 0;
+  const needsProfiles = dimension !== "classe" && dimension !== "ativo";
+  const waiting = needsProfiles && profiles.state.kind === "loading";
+  const missing =
+    profiles.state.kind === "ready" &&
+    result.slices.some((slice) => slice.label.startsWith("Sem "));
   const dimensionLabel = DIMENSIONS.find((d) => d.id === dimension)?.label ?? "";
 
   return (
@@ -82,7 +95,8 @@ export function DistributionCard({
             aria-pressed={dimension === option.id}
             onClick={() => {
               setDimension(option.id);
-              setActive(null);
+              setHovered(null);
+              setPinned(null);
             }}
             className="border-line hover:border-muted focus-visible:outline-brand aria-pressed:bg-accent aria-pressed:text-on-accent aria-pressed:border-accent rounded-full border px-3 py-1.5 focus-visible:outline-2"
           >
@@ -94,7 +108,15 @@ export function DistributionCard({
       {profiles.state.kind === "error" && needsProfiles && (
         <LoadError message={profiles.state.message} onRetry={profiles.reload} className="mt-4" />
       )}
-      {result.slices.length === 0 ? (
+      {waiting ? (
+        <div
+          aria-busy="true"
+          className="mt-5 grid items-center gap-6 @xl:grid-cols-[16rem_minmax(0,1fr)]"
+        >
+          <span className="bg-mist mx-auto block aspect-square w-full max-w-[16rem] animate-pulse rounded-full" />
+          <span className="sr-only">Carregando o cadastro dos ativos…</span>
+        </div>
+      ) : result.slices.length === 0 ? (
         <p className="text-muted mt-6 text-sm">Nada investido nesta moeda ainda.</p>
       ) : (
         <div className="mt-5 grid items-center gap-6 @xl:grid-cols-[16rem_minmax(0,1fr)]">
@@ -109,7 +131,7 @@ export function DistributionCard({
             totalLabel="Investido"
             totalText={formatMoney(result.total, currency, hidden)}
             active={active}
-            onActive={setActive}
+            onActive={setHovered}
             ariaLabel={`Distribuição por ${dimensionLabel.toLowerCase()}: ${result.slices
               .map((s) => `${s.label} ${s.percent.toLocaleString("pt-BR")}%`)
               .join(", ")}`}
@@ -119,10 +141,12 @@ export function DistributionCard({
               <li key={slice.key}>
                 <button
                   type="button"
-                  onMouseEnter={() => setActive(slice.key)}
-                  onMouseLeave={() => setActive(null)}
-                  onFocus={() => setActive(slice.key)}
-                  onBlur={() => setActive(null)}
+                  aria-pressed={pinned === slice.key}
+                  onClick={() => setPinned(pinned === slice.key ? null : slice.key)}
+                  onMouseEnter={() => setHovered(slice.key)}
+                  onMouseLeave={() => setHovered(null)}
+                  onFocus={() => setHovered(slice.key)}
+                  onBlur={() => setHovered(null)}
                   className={`focus-visible:outline-brand grid w-full grid-cols-[0.75rem_minmax(0,1fr)_auto_3.5rem] items-center gap-3 rounded-lg px-2 py-1.5 text-left text-sm focus-visible:outline-2 ${active === slice.key ? "bg-mist" : ""}`}
                 >
                   <span

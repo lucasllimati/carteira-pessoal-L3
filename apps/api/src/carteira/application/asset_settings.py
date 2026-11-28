@@ -104,14 +104,26 @@ def forget_orphans(
     ledger_repo: LedgerRepository, audit: AuditRepository, user_id: uuid.UUID
 ) -> None:
     """Fim de desfazer importação ou excluir/editar lançamento ou evento: teto e metas de
-    ativos que saíram do histórico saem também, registrados na auditoria (sem valores)."""
-    dropped = ledger_repo.drop_orphan_asset_settings(user_id)
-    if not dropped:
-        return
-    detail = "Preço teto e metas removidos: " + ", ".join(dropped)
-    if len(detail) > _AUDIT_DETAIL_MAX:
-        detail = detail[: _AUDIT_DETAIL_MAX - 1] + "…"
-    audit.record(user_id, "asset.settings_dropped", detail)
+    ativos que saíram do histórico saem também, e o cadastro (setor, segmento, gestora) dos
+    que não estão em nenhuma carteira da pessoa; tudo na auditoria (sem valores)."""
+    for action, label, dropped in (
+        (
+            "asset.settings_dropped",
+            "Preço teto e metas removidos: ",
+            ledger_repo.drop_orphan_asset_settings(user_id),
+        ),
+        (
+            "asset.profiles_dropped",
+            "Cadastro removido: ",
+            ledger_repo.drop_orphan_profiles(user_id),
+        ),
+    ):
+        if not dropped:
+            continue
+        detail = label + ", ".join(dropped)
+        if len(detail) > _AUDIT_DETAIL_MAX:
+            detail = detail[: _AUDIT_DETAIL_MAX - 1] + "…"
+        audit.record(user_id, action, detail)
 
 
 def set_ceiling(  # noqa: PLR0917 - repositórios + dados da mudança

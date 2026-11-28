@@ -19,7 +19,7 @@
   - só num clique ("Sugerir pela B3");
   - sai só o código de 4 letras das ações e units em reais da carteira;
   - no máximo 100 por busca;
-  - uma busca por pessoa de cada vez;
+  - uma busca na B3 por pessoa de cada vez (a mesma trava dos proventos);
   - sem cookies, compressão nem redirecionamento.
 - **Validação da resposta:**
   - `codeCVM` só com dígitos;

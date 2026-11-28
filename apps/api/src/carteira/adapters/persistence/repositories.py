@@ -492,6 +492,25 @@ class LedgerRepository(_PortfolioScoped):
         )
         return sorted(dropped)
 
+    def drop_orphan_profiles(self, user_id: uuid.UUID) -> list[str]:
+        """Cadastro (setor, segmento, gestora) de ativos que não estão em nenhuma carteira
+        da pessoa: o cadastro é por pessoa, então olha todas as carteiras."""
+        dropped = self._session.scalars(
+            delete(AssetProfileRow)
+            .where(
+                AssetProfileRow.user_id == user_id,
+                ~exists().where(
+                    TradeRow.user_id == user_id, TradeRow.ticker == AssetProfileRow.ticker
+                ),
+                ~exists().where(
+                    CorporateEventRow.user_id == user_id,
+                    CorporateEventRow.ticker == AssetProfileRow.ticker,
+                ),
+            )
+            .returning(AssetProfileRow.ticker)
+        )
+        return sorted(dropped)
+
     def count_trades(self, user_id: uuid.UUID) -> int:
         """Para o teto (`application/limits.py`): conta a pessoa inteira, todas as carteiras."""
         return (
@@ -562,6 +581,27 @@ class AssetProfileRepository:
             .values(user_id=user_id, ticker=ticker, **values)
             .on_conflict_do_update(
                 index_elements=["user_id", "ticker"], set_={**values, "updated_at": func.now()}
+            )
+        )
+
+    def fill_industry(self, user_id: uuid.UUID, ticker: str, *, sector: str, segment: str) -> None:
+        """Sugestão da B3: preenche só o setor e o segmento vazios, no próprio SQL (uma
+        gravação ao mesmo tempo nunca é sobrescrita); gestora e região ficam como estão."""
+        table = AssetProfileRow.__table__
+        self._session.execute(
+            insert(AssetProfileRow)
+            .values(user_id=user_id, ticker=ticker, sector=sector, segment=segment)
+            .on_conflict_do_update(
+                index_elements=["user_id", "ticker"],
+                set_={
+                    "sector": func.coalesce(
+                        table.c.sector, insert(AssetProfileRow).excluded.sector
+                    ),
+                    "segment": func.coalesce(
+                        table.c.segment, insert(AssetProfileRow).excluded.segment
+                    ),
+                    "updated_at": func.now(),
+                },
             )
         )
 

@@ -46,15 +46,15 @@ const base: DistributionInput = {
 };
 
 describe("distribution", () => {
-  it("soma por classe na moeda escolhida, sem a reserva nem o encerrado, com somas exatas", () => {
+  it("soma por classe na moeda escolhida, sem a reserva nem o encerrado, somas exatas e % arredondada", () => {
     const result = distribution(base);
 
     expect(result.total).toBe("4000.50");
     expect(result.slices.map((s) => [s.label, s.amount, s.percent])).toEqual([
       ["Ações", "1500.50", 37.5],
-      ["Renda fixa", "1500.00", 37.4],
-      ["FIIs", "800.00", 19.9],
-      ["BDRs", "200.00", 4.9],
+      ["Renda fixa", "1500.00", 37.5],
+      ["FIIs", "800.00", 20],
+      ["BDRs", "200.00", 5],
     ]);
   });
 
@@ -94,6 +94,34 @@ describe("distribution", () => {
     const other = result.slices[6];
     expect([other.label, other.amount, other.other]).toEqual(["Outros", "600.00", true]);
     expect(other.members).toEqual(["AAAA9", "AAAA10", "AAAA11"]);
+  });
+
+  it("região escolhida vale; sem escolha, a regra automática da classe e da moeda", () => {
+    const result = distribution({
+      ...base,
+      dimension: "regiao",
+      holdings: [],
+      profiles: { HGLG11: { sector: null, segment: null, manager: null, region: "internacional" } },
+    });
+
+    expect(result.slices.map((s) => [s.label, s.amount])).toEqual([
+      ["Nacional", "1500.50"],
+      ["Internacional", "1000.00"],
+    ]);
+  });
+
+  it("até 7 partes aparecem todas, sem um Outros de um item só", () => {
+    const positions = Array.from({ length: 7 }, (_, i) => ({
+      ticker: `AAAA${i + 3}`,
+      total_cost: "100.00",
+      currency: "BRL" as const,
+      asset_class: "acoes" as const,
+    }));
+
+    const result = distribution({ ...base, holdings: [], positions, dimension: "ativo" });
+
+    expect(result.slices).toHaveLength(7);
+    expect(result.slices.some((s) => s.other)).toBe(false);
   });
 
   it("sem nada na moeda, sem fatias", () => {

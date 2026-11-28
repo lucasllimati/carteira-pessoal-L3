@@ -80,10 +80,7 @@ def get_income_sync_gate() -> ReportGate:
     return _INCOME_SYNC_GATE
 
 
-# Sugestão do cadastro pela B3 (ADR 0012): também chama um terceiro; uma por pessoa.
-_PROFILE_SUGGEST_GATE = ReportGate()
-
-
 def get_profile_suggest_gate() -> ReportGate:
-    """Um por processo (substituível nos testes)."""
-    return _PROFILE_SUGGEST_GATE
+    """A mesma trava da busca de proventos (ADR 0012): uma busca na B3 por pessoa de cada
+    vez e no máximo duas no processo, qualquer que seja a rota (substituível nos testes)."""
+    return _INCOME_SYNC_GATE

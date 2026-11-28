@@ -177,3 +177,111 @@ def test_the_export_carries_the_profiles(api: TestClient) -> None:
             "region": None,
         }
     ]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"manager": "Gestora conta 123456"},
+        {"sector": "CPF 123.456.789-00"},
+        {"segment": "agência 1234 conta 98765-4"},
+    ],
+)
+def test_account_numbers_and_cpf_are_refused(api: TestClient, body: dict[str, object]) -> None:
+    login_with_trades(api)
+
+    response = api.put("/assets/ITSA4/profile", json=body, headers=WEB)
+
+    assert response.status_code == 422
+    assert "conta, cartão ou CPF" in response.json()["detail"]
+
+
+def test_another_person_with_the_same_asset_does_not_see_it(api: TestClient) -> None:
+    login_with_trades(api, "ana@example.com")
+    api.put("/assets/ITSA4/profile", json={"manager": "Gestora da Ana"}, headers=WEB)
+
+    login_with_trades(api, "bia@example.com")
+
+    assert profiles(api)["ITSA4"]["manager"] is None
+
+
+def test_profiles_are_per_person_but_need_the_asset_in_the_portfolio(api: TestClient) -> None:
+    """Isolamento entre carteiras: o cadastro é da pessoa (vale nas carteiras que têm o
+    ativo), mas gravar exige o ativo na carteira em uso (404 fora dela)."""
+    login_with_trades(api)
+    api.put("/assets/ITSA4/profile", json={"manager": "Itaúsa"}, headers=WEB)
+    other = api.post("/portfolios", json={"name": "Acompanhamento"}, headers=WEB).json()["id"]
+    header = {**WEB, "X-Carteira-Portfolio": other}
+
+    assert api.get("/assets/profiles", headers=header).json() == []
+    assert api.put("/assets/ITSA4/profile", json={"sector": "X"}, headers=header).status_code == 404
+    assert api.delete("/assets/ITSA4/profile", headers=header).status_code == 404
+    trade = {
+        "trade_date": "2026-01-05",
+        "ticker": "ITSA4",
+        "side": "buy",
+        "quantity": "1",
+        "unit_price": "10.00",
+        "fees": "0",
+        "currency": "BRL",
+    }
+    assert api.post("/trades", json=trade, headers=header).status_code == 201
+    [itsa] = api.get("/assets/profiles", headers=header).json()
+    assert itsa["manager"] == "Itaúsa"
+
+
+def test_the_suggestion_on_an_unknown_portfolio_is_not_found(api: TestClient, b3: FakeB3) -> None:
+    login_with_trades(api)
+
+    response = api.post(
+        "/assets/profiles/suggest",
+        headers={**WEB, "X-Carteira-Portfolio": "00000000-0000-0000-0000-000000000000"},
+    )
+
+    assert response.status_code == 404
+    assert b3.asked == []
+
+
+def test_the_suggestion_keeps_manager_and_region(api: TestClient, b3: FakeB3) -> None:
+    login_with_trades(api)
+    api.put(
+        "/assets/ITSA4/profile",
+        json={"manager": "Itaúsa", "region": "internacional"},
+        headers=WEB,
+    )
+
+    api.post("/assets/profiles/suggest", headers=WEB)
+
+    itsa = profiles(api)["ITSA4"]
+    assert (itsa["sector"], itsa["manager"], itsa["region"]) == (
+        "Financeiro",
+        "Itaúsa",
+        "internacional",
+    )
+
+
+def test_a_sold_asset_leaves_the_list_and_an_orphan_profile_leaves_the_account(
+    api: TestClient,
+) -> None:
+    login_with_trades(api)
+    api.put("/assets/WEGE3/profile", json={"manager": "WEG"}, headers=WEB)
+    sale = {
+        "trade_date": "2026-02-01",
+        "ticker": "WEGE3",
+        "side": "sell",
+        "quantity": "10",
+        "unit_price": "45.00",
+        "fees": "0",
+        "currency": "BRL",
+    }
+    assert api.post("/trades", json=sale, headers=WEB).status_code == 201
+
+    assert "WEGE3" not in profiles(api)  # posição encerrada sai da lista
+    [imported] = api.get("/imports", headers=WEB).json()
+    for trade in api.get("/trades", headers=WEB).json():
+        if trade["ticker"] == "WEGE3" and trade["import_id"] is None:
+            assert api.delete(f"/trades/{trade['id']}", headers=WEB).status_code == 204
+    assert api.delete(f"/imports/{imported['id']}", headers=WEB).status_code == 204
+
+    exported = api.get("/account/export", headers=WEB).json()
+    assert exported["asset_profiles"] == []

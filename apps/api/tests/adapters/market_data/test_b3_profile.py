@@ -109,3 +109,50 @@ def test_answers_are_reused_for_a_day() -> None:
     provider.industries(["ABCD"])
 
     assert len(seen) == 4  # duas chamadas por busca, só na primeira e na terceira
+
+
+def test_a_code_left_out_by_the_deadline_is_not_kept_as_a_failure() -> None:
+    clock = Clock()
+    seen: list[httpx.Request] = []
+
+    def slow(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        clock.now += 46  # passa do prazo total de 45 s
+        return httpx.Response(200, json=[{"code": "ABCD", "codeCVM": "1234"}])
+
+    provider = B3ProfileProvider(httpx.Client(transport=httpx.MockTransport(slow)), clock=clock)
+
+    first = provider.industries(["ABCD"])
+    again = provider.industries(["ABCD"])
+
+    assert first.failed == again.failed == ["ABCD"]
+    assert len(seen) == 2
+
+
+def test_a_failure_waits_ten_minutes() -> None:
+    clock = Clock()
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(429)
+
+    provider = B3ProfileProvider(httpx.Client(transport=httpx.MockTransport(handler)), clock=clock)
+
+    provider.industries(["ABCD"])
+    clock.now += 599
+    provider.industries(["ABCD"])
+    clock.now += 2
+    provider.industries(["ABCD"])
+
+    assert len(seen) == 2
+
+
+def test_at_most_100_codes_per_lookup() -> None:
+    provider, seen = b3()
+    codes = [f"A{chr(65 + i // 26)}{chr(65 + i % 26)}A" for i in range(120)]
+
+    fetched = provider.industries(codes)
+
+    assert len(seen) == 100 * 2  # supplement e detalhe de cada um
+    assert len(fetched.failed) == 120 - len(fetched.found)
