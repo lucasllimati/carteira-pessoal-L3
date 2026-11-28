@@ -12,11 +12,13 @@ import { usePortfolio } from "@/components/portfolio-provider";
 import { ShowMore } from "@/components/show-more";
 import { PRIMARY } from "@/components/trade-form";
 import { useResource } from "@/components/use-resource";
+import { AutoSyncPanel } from "./auto-sync";
 import { IncomeAnalysisCard } from "./income-analysis";
 import * as api from "@/lib/api";
 import type { IncomeEventItem, IncomeOverview } from "@/lib/api";
 import type { CurrencyCode } from "@/lib/format";
 import { formatDate, formatMoney, formatPercent, toChartNumber } from "@/lib/format";
+import { todayIso } from "@/lib/forms";
 
 const MONTH_NAMES = [
   "Jan",
@@ -74,6 +76,7 @@ export function IncomeView() {
           Registrar provento
         </button>
       </div>
+      <AutoSyncPanel onDone={income.reload} />
 
       {income.state.kind === "loading" && (
         <div className="grid gap-4 sm:grid-cols-4">
@@ -358,16 +361,30 @@ function EventRow({
           <span className="text-muted ml-2 text-sm font-normal">{KIND_LABEL[event.kind]}</span>
         </p>
         <p className="text-muted text-sm tabular-nums">
-          Pago em {formatDate(event.pay_date)}
+          {event.pay_date > todayIso() ? "Previsto para" : "Pago em"} {formatDate(event.pay_date)}
           {event.source === "import"
             ? `, do arquivo ${event.import_file_name ?? ""}`
-            : ", registrado à mão"}
+            : event.source === "auto"
+              ? ", estimado do anúncio da B3"
+              : ", registrado à mão"}
         </p>
+        {event.source === "auto" && (
+          <p className="text-muted text-xs">
+            <span className="bg-mist text-ink mr-1.5 rounded-full px-2 py-0.5 font-medium">
+              estimado
+            </span>
+            {event.quantity ? `${event.quantity} na data com` : ""}
+            {event.gross_amount && event.gross_amount !== event.amount
+              ? ` · bruto ${formatMoney(event.gross_amount, event.currency, hidden)}, IR retido na fonte descontado`
+              : ""}
+            . O Excel de Movimentação da B3 traz o valor exato e substitui este.
+          </p>
+        )}
       </div>
       <span className="text-gain font-semibold tabular-nums">
         +{formatMoney(event.amount, event.currency, hidden)}
       </span>
-      {event.source === "manual" &&
+      {event.source !== "import" &&
         (confirming ? (
           <span className="flex items-center gap-2 text-sm">
             <span className="text-muted">Excluir?</span>

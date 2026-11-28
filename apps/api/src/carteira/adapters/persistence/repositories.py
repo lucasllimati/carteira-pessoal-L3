@@ -773,7 +773,7 @@ class AllocationRepository(_PortfolioScoped):
 
 
 class IncomeRepository(_PortfolioScoped):
-    """Proventos de um usuário (manuais e importados)."""
+    """Proventos de um usuário (manuais, importados e automáticos)."""
 
     def list_rows(self, user_id: uuid.UUID) -> Sequence[IncomeEventRow]:
         return self._session.scalars(
@@ -830,6 +830,7 @@ class IncomeRepository(_PortfolioScoped):
                 "amount": event.amount.amount,
                 "currency": event.amount.currency.value,
                 "dedupe_key": key,
+                "origin": "import" if import_id is not None else "manual",
             }
             for event, key in events
         ]
@@ -843,6 +844,68 @@ class IncomeRepository(_PortfolioScoped):
             )
             inserted.extend(self._session.scalars(statement).all())
         return inserted
+
+    def add_auto(
+        self, user_id: uuid.UUID, items: Sequence[tuple[IncomeEvent, Decimal, str]]
+    ) -> int:
+        """Proventos estimados do anúncio público (origem `auto`, com o bruto). Idempotente
+        pela chave; devolve quantos entraram."""
+        if not items:
+            return 0
+        rows = [
+            {
+                "id": uuid.uuid4(),
+                "user_id": user_id,
+                "portfolio_id": self._target,
+                "import_id": None,
+                "ticker": event.ticker,
+                "kind": event.kind.value,
+                "pay_date": event.pay_date,
+                "ex_date": event.ex_date,
+                "quantity": event.quantity,
+                "amount": event.amount.amount,
+                "currency": event.amount.currency.value,
+                "dedupe_key": key,
+                "origin": "auto",
+                "gross_amount": gross,
+            }
+            for event, gross, key in items
+        ]
+        inserted = self._session.scalars(
+            insert(IncomeEventRow)
+            .values(rows)
+            .on_conflict_do_nothing(index_elements=["portfolio_id", "dedupe_key"])
+            .returning(IncomeEventRow.id)
+        ).all()
+        return len(inserted)
+
+    def natural_keys(self, user_id: uuid.UUID) -> set[tuple[str, IncomeKind, date]]:
+        """(ativo, tipo, pagamento) dos proventos que não são estimados: o anúncio que já
+        tem o real (manual ou do arquivo) não gera outro."""
+        rows = self._session.execute(
+            select(IncomeEventRow.ticker, IncomeEventRow.kind, IncomeEventRow.pay_date).where(
+                self._owned(IncomeEventRow, user_id), IncomeEventRow.origin != "auto"
+            )
+        )
+        return {(row.ticker, IncomeKind(row.kind), row.pay_date) for row in rows}
+
+    def remove_auto(self, user_id: uuid.UUID, keys: Iterable[tuple[str, IncomeKind, date]]) -> int:
+        """Apaga os estimados do mesmo ativo, tipo e pagamento (o real chegou). Quantos."""
+        wanted = sorted({(ticker, kind.value, day) for ticker, kind, day in keys})
+        if not wanted:
+            return 0
+        removed = self._session.scalars(
+            delete(IncomeEventRow)
+            .where(
+                self._owned(IncomeEventRow, user_id),
+                IncomeEventRow.origin == "auto",
+                tuple_(IncomeEventRow.ticker, IncomeEventRow.kind, IncomeEventRow.pay_date).in_(
+                    wanted
+                ),
+            )
+            .returning(IncomeEventRow.id)
+        ).all()
+        return len(removed)
 
     def get(self, user_id: uuid.UUID, event_id: uuid.UUID) -> IncomeEventRow | None:
         return self._session.scalar(

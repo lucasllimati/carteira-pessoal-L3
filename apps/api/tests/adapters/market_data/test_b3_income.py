@@ -1,0 +1,238 @@
+"""Proventos anunciados pelas rotas públicas do site da B3, com transporte simulado (sem
+rede). As respostas são sintéticas, no formato da B3."""
+
+import base64
+import json
+from datetime import date
+from decimal import Decimal
+
+import httpx
+import pytest
+
+from carteira.adapters.market_data.b3_income import B3IncomeProvider
+from carteira.domain.income import IncomeKind
+
+
+def item(
+    isin: str, label: str, rate: str, com: str, pay: str, *, approved: str = ""
+) -> dict[str, str]:
+    return {
+        "assetIssued": isin,
+        "isinCode": isin,
+        "label": label,
+        "rate": rate,
+        "lastDatePrior": com,
+        "paymentDate": pay,
+        "approvedOn": approved,
+        "relatedTo": "",
+        "remarks": "",
+    }
+
+
+COMPANY = [
+    {
+        "code": "ABCD",
+        "cashDividends": [
+            item(
+                "BRABCDACNPR1",
+                "JRS CAP PROPRIO",
+                "0,02424250000",
+                "13/02/2026",
+                "02/03/2026",
+                approved="20/01/2026",
+            ),
+            item(
+                "BRABCDACNOR4",
+                "DIVIDENDO",
+                "0,10000000000",
+                "13/02/2026",
+                "02/03/2026",
+                approved="20/01/2026",
+            ),
+            item("BRABCDACNPR1", "AMORTIZAÇÃO", "1,00000000000", "13/02/2026", "02/03/2026"),
+            item("BRABCDDBS001", "DIVIDENDO", "0,5", "13/02/2026", "02/03/2026"),  # debênture
+            item("BRABCDACNPR1", "DIVIDENDO", "0,05", "13/02/2026", ""),  # sem pagamento
+        ],
+    }
+]
+FUND = {
+    "code": "WXYZ",
+    "cashDividends": [
+        item(
+            "BRWXYZCTF001",
+            "RENDIMENTO",
+            "1,17000000000",
+            "30/10/2026",
+            "16/11/2026",
+            approved="30/10/2026",
+        ),
+        item("BRWXYZR26M11", "RENDIMENTO", "1,17000000000", "30/10/2026", "16/11/2026"),  # recibo
+    ],
+}
+
+
+def provider(handler: object) -> tuple[B3IncomeProvider, list[httpx.Request]]:
+    seen: list[httpx.Request] = []
+
+    def wrapped(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return handler(request)  # type: ignore[operator, no-any-return]
+
+    return B3IncomeProvider(httpx.Client(transport=httpx.MockTransport(wrapped))), seen
+
+
+def payload(request: httpx.Request) -> dict[str, object]:
+    encoded = request.url.path.rsplit("/", 1)[1]
+    return json.loads(base64.b64decode(encoded))  # type: ignore[no-any-return]
+
+
+def answer(request: httpx.Request) -> httpx.Response:
+    if "fundsProxy" in request.url.path:
+        return httpx.Response(200, json=FUND)
+    return httpx.Response(200, json=COMPANY)
+
+
+def test_announcements_of_companies_and_funds() -> None:
+    b3, seen = provider(answer)
+
+    fetched = b3.announcements(companies=["ABCD"], funds=["WXYZ"])
+
+    found = {
+        (a.ticker, a.kind, a.rate, a.com_date, a.pay_date, a.approved_on)
+        for a in fetched.announcements
+    }
+    assert found == {
+        (
+            "ABCD4",
+            IncomeKind.JCP,
+            Decimal("0.02424250000"),
+            date(2026, 2, 13),
+            date(2026, 3, 2),
+            date(2026, 1, 20),
+        ),
+        (
+            "ABCD3",
+            IncomeKind.DIVIDEND,
+            Decimal("0.10000000000"),
+            date(2026, 2, 13),
+            date(2026, 3, 2),
+            date(2026, 1, 20),
+        ),
+        (
+            "WXYZ11",
+            IncomeKind.FII_INCOME,
+            Decimal("1.17000000000"),
+            date(2026, 10, 30),
+            date(2026, 11, 16),
+            date(2026, 10, 30),
+        ),
+    }
+    assert fetched.ignored == 4  # amortização, debênture, sem pagamento e recibo
+    assert fetched.failed == []
+    sent = sorted(json.dumps(payload(r), sort_keys=True) for r in seen)
+    assert sent == [
+        json.dumps({"cnpj": "0", "identifierFund": "WXYZ", "typeFund": 7}, sort_keys=True),
+        json.dumps({"issuingCompany": "ABCD", "language": "pt-br"}, sort_keys=True),
+    ]
+    assert all("cookie" not in r.headers for r in seen)
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        httpx.Response(500),
+        httpx.Response(200, content=b"<html>manutencao</html>"),
+        httpx.Response(200, json={"cashDividends": "nao-e-lista"}),
+        httpx.Response(
+            200,
+            json=[
+                {
+                    "cashDividends": [
+                        item("BRABCDACNPR1", "DIVIDENDO", "abc", "13/02/2026", "02/03/2026")
+                    ]
+                }
+            ],
+        ),
+        httpx.Response(
+            200,
+            json=[
+                {
+                    "cashDividends": [
+                        item("BRABCDACNPR1", "DIVIDENDO", "0,1", "31/02/2026", "02/03/2026")
+                    ]
+                }
+            ],
+        ),
+        httpx.Response(
+            200,
+            json=[
+                {
+                    "cashDividends": [
+                        item("BRABCDACNPR1", "DIVIDENDO", "0,1", "13/03/2026", "02/03/2026")
+                    ]
+                }
+            ],
+        ),
+        httpx.Response(
+            200,
+            json=[
+                {
+                    "cashDividends": [
+                        item("BRABCDACNPR1", "DIVIDENDO", "99999999", "13/02/2026", "02/03/2026")
+                    ]
+                }
+            ],
+        ),
+        httpx.Response(200, content=b"[" * 5000),
+        httpx.Response(200, content=b"x" * 3_000_000),
+    ],
+)
+def test_hostile_or_broken_answers_become_failures(response: httpx.Response) -> None:
+    b3, _ = provider(lambda _: response)
+
+    fetched = b3.announcements(companies=["ABCD"], funds=[])
+
+    assert fetched.announcements == []
+    assert fetched.failed == ["ABCD"]
+
+
+def test_another_companys_isin_is_ignored() -> None:
+    other = [
+        {"cashDividends": [item("BRZZZZACNPR1", "DIVIDENDO", "0,1", "13/02/2026", "02/03/2026")]}
+    ]
+    b3, _ = provider(lambda _: httpx.Response(200, json=other))
+
+    fetched = b3.announcements(companies=["ABCD"], funds=[])
+
+    assert (fetched.announcements, fetched.ignored) == ([], 1)
+
+
+@pytest.mark.parametrize("code", ["abcd", "ABC", "ABCDE", "AB/D", "../x"])
+def test_only_four_letter_codes_leave_the_computer(code: str) -> None:
+    b3, seen = provider(answer)
+
+    fetched = b3.announcements(companies=[code], funds=[code])
+
+    assert seen == []
+    assert fetched.announcements == []
+
+
+def test_at_most_100_codes_per_lookup() -> None:
+    b3, seen = provider(lambda _: httpx.Response(200, json=[{"cashDividends": []}]))
+    codes = [f"A{chr(65 + i // 26)}{chr(65 + i % 26)}A" for i in range(120)]
+
+    fetched = b3.announcements(companies=codes, funds=[])
+
+    assert len(seen) == 100
+    assert len(fetched.failed) == 20
+
+
+def test_json_wrapped_in_a_string_is_read() -> None:
+    """A B3 às vezes devolve o JSON codificado duas vezes (uma string com o JSON)."""
+    wrapped = json.dumps(json.dumps(COMPANY)).encode()
+    b3, _ = provider(lambda _: httpx.Response(200, content=wrapped))
+
+    fetched = b3.announcements(companies=["ABCD"], funds=[])
+
+    assert len(fetched.announcements) == 2
+    assert fetched.failed == []

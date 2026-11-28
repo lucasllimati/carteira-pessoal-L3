@@ -144,6 +144,8 @@ Proventos recebidos (dividendos, JCP, rendimentos de FII), manuais ou do Excel d
 | amount | NUMERIC(20,2) | não | P2 | Valor **recebido** como informado; > 0 (check) |
 | currency | VARCHAR(3) | não | P3 | `BRL` ou `USD` (check) |
 | dedupe_key | VARCHAR(64) | não | P3 | SHA-256 de data, ativo, tipo, valor, moeda e ordem de ocorrência |
+| origin | VARCHAR(8) | não | P3 | `manual`, `import` ou `auto` (estimado do anúncio público da B3, ADR 0011); desde a 0015 |
+| gross_amount | NUMERIC(20,2) | sim | P2 | Bruto antes do IRRF, só nos estimados (`amount` é o líquido; ≥ amount) |
 
 - **Únicos:** `uq_income_events__portfolio_id_dedupe_key` · **Índices:** `ix_income_events__user_id_portfolio_id_pay_date` e `ix_income_events__import_id` (desfazer importação em cascata)
 - **Derivados:** indicadores, série mensal, ranking e yield on cost (`GET /income`)

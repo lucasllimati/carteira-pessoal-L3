@@ -12,6 +12,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
+from carteira.adapters.market_data.b3_income import B3IncomeProvider
 from carteira.adapters.persistence.repositories import (
     AssetRepository,
     AuditRepository,
@@ -28,14 +29,17 @@ from carteira.api.deps import (
     require_web_client,
 )
 from carteira.api.formatting import cents, money_out, pct_out, plain
+from carteira.api.report_gate import ReportBusyError, ReportGate, get_income_sync_gate
 from carteira.api.routes.holdings import ClassName
 from carteira.application import income as income_cases
 from carteira.application import income_analysis as analysis_cases
+from carteira.application import income_auto as auto_cases
 from carteira.application.allocation import resolve_classes
 from carteira.application.imports import load_portfolio
 from carteira.domain.calendar import YearMonth
 from carteira.domain.errors import DomainError
 from carteira.domain.income import IncomeEvent, IncomeKind
+from carteira.domain.income_auto import AnnouncementProvider
 from carteira.domain.money import Currency, Money
 
 router = APIRouter(prefix="/income", tags=["proventos"])
@@ -86,7 +90,9 @@ class IncomeEventOut(BaseModel):
     amount: str
     quantity: str | None
     currency: str
-    source: Literal["manual", "import"]
+    source: Literal["manual", "import", "auto"]
+    # Só nos estimados (`auto`): o bruto antes do IRRF; `amount` é o líquido.
+    gross_amount: str | None
     import_file_name: str | None
     created_at: datetime
 
@@ -136,7 +142,8 @@ def _event_out(view: income_cases.IncomeView) -> IncomeEventOut:
         amount=money_out(event.amount),
         quantity=plain(event.quantity) if event.quantity is not None else None,
         currency=event.amount.currency,
-        source="import" if view.import_id else "manual",
+        source="auto" if view.origin == "auto" else "import" if view.import_id else "manual",
+        gross_amount=cents(view.gross_amount) if view.gross_amount is not None else None,
         import_file_name=view.import_file_name,
         created_at=view.created_at,
     )
@@ -327,3 +334,63 @@ def delete_income(
     except income_cases.ImportedIncomeError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from None
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+_PROVIDER: B3IncomeProvider | None = None
+
+
+def get_income_provider() -> AnnouncementProvider:
+    """Um por processo, criado na primeira busca (substituível nos testes)."""
+    global _PROVIDER  # noqa: PLW0603 - cliente HTTP e executor reaproveitados
+    if _PROVIDER is None:
+        _PROVIDER = B3IncomeProvider()
+    return _PROVIDER
+
+
+class AutoSyncOut(BaseModel):
+    created: int
+    already: int
+    without_position: int
+    ignored: int
+    failed: list[str]
+
+
+@router.post("/auto-sync", dependencies=[Depends(require_web_client)])
+def auto_sync(  # noqa: PLR0917 - repositórios, provedor e trava injetados
+    user_id: CurrentUserId,
+    repo: Ledger,
+    income_repo: Income,
+    asset_repo: Assets,
+    audit_repo: Audit,
+    provider: Annotated[AnnouncementProvider, Depends(get_income_provider)],
+    gate: Annotated[ReportGate, Depends(get_income_sync_gate)],
+) -> AutoSyncOut:
+    """Proventos estimados a partir dos anúncios públicos da B3 (ADR 0011), para a
+    carteira em uso. Só os códigos de 4 letras das empresas e fundos saem; o valor é a
+    quantidade na data com vezes o valor anunciado (JCP com o IRRF da data do crédito)."""
+    try:
+        with gate.slot(user_id):
+            result = auto_cases.sync_income(
+                auto_cases.Sources(repo, income_repo, asset_repo, provider), user_id
+            )
+    except ReportBusyError as busy:
+        if busy.per_user:
+            raise HTTPException(
+                status.HTTP_429_TOO_MANY_REQUESTS, "A busca de proventos já está rodando."
+            ) from None
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE, "Servidor ocupado. Tente de novo em instantes."
+        ) from None
+    except (DomainError, ArithmeticError) as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
+    if result.created:
+        audit_repo.record(
+            user_id, "income.auto_synced", f"{result.created} provento(s) estimado(s) da B3"
+        )
+    return AutoSyncOut(
+        created=result.created,
+        already=result.already,
+        without_position=result.without_position,
+        ignored=result.ignored,
+        failed=result.failed,
+    )

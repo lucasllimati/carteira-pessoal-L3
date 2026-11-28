@@ -37,7 +37,9 @@ EXPORT_FORMAT: Final = "carteira-export"
 #     os códigos de recuperação).
 # v8: + carteiras (`portfolios`) e `portfolio_id` em cada linha de dado por carteira.
 # v9: + DARFs marcados como pagos (`darf_payments`: mês, data e valores da guia).
-EXPORT_VERSION: Final = 9
+# v10: + origem de cada provento (`origin`: manual, import, auto) e o bruto dos estimados
+#      (`gross_amount`).
+EXPORT_VERSION: Final = 10
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -116,6 +118,8 @@ def export_data(
                 "amount": str(row.amount),
                 "quantity": _plain(row.quantity) if row.quantity is not None else None,
                 "currency": row.currency,
+                "origin": row.origin,
+                "gross_amount": str(row.gross_amount) if row.gross_amount is not None else None,
                 "created_at": row.created_at.isoformat(),
             }
             for row in data.income.list_rows(user_id)

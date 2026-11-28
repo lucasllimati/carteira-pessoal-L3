@@ -275,6 +275,8 @@ def _import_statement(  # noqa: PLR0917 - etapa interna de import_file
 def _store_income(
     repos: Repositories, user_id: uuid.UUID, import_id: uuid.UUID, events: list[IncomeEvent]
 ) -> int:
+    # O valor real chegou: os estimados do mesmo ativo, tipo e pagamento saem (ADR 0011).
+    repos.income.remove_auto(user_id, [(e.ticker, e.kind, e.pay_date) for e in events])
     keys = income_dedupe_keys(events)
     known = repos.income.existing_keys(user_id, keys)
     new = [(event, key) for event, key in zip(events, keys, strict=True) if key not in known]

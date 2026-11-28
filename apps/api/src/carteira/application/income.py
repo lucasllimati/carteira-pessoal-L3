@@ -62,6 +62,8 @@ class IncomeView:
     import_id: uuid.UUID | None
     import_file_name: str | None
     created_at: datetime
+    origin: str = "manual"  # manual, import ou auto (estimado do anúncio da B3)
+    gross_amount: Decimal | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -98,6 +100,8 @@ def list_income(
             import_id=row.import_id,
             import_file_name=names.get(row.import_id) if row.import_id else None,
             created_at=row.created_at,
+            origin=row.origin,
+            gross_amount=row.gross_amount,
         )
         for row in income_repo.list_rows(user_id)
     ]
