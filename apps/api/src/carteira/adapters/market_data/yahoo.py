@@ -118,7 +118,7 @@ class YahooQuoteProvider:
             follow_redirects=False,
             trust_env=False,
         )
-        self._client.cookies = httpx.Cookies(_no_cookies())
+        self._client.cookies = _no_cookies()  # o jar direto, para manter a política
         self._executor = ThreadPoolExecutor(max_workers=MAX_PARALLEL_REQUESTS)
         self._history_executor = ThreadPoolExecutor(max_workers=MAX_PARALLEL_HISTORY)
         self._market_executor = ThreadPoolExecutor(max_workers=MAX_PARALLEL_MARKET)

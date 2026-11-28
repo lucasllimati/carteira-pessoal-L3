@@ -6,7 +6,7 @@ from decimal import Decimal
 import pytest
 
 from carteira.domain.income import IncomeKind
-from carteira.domain.income_auto import Announcement, estimate, ticker_from_isin
+from carteira.domain.income_auto import Announcement, estimate, ticker_from_isin, without_real
 from carteira.domain.money import Currency, Money
 
 BRL = Currency.BRL
@@ -73,9 +73,40 @@ def test_jcp_without_credit_date_uses_the_payment_date() -> None:
 
     assert result is not None
     assert result.withheld.amount == Decimal("17.50")
+    assert result.event.amount.amount == Decimal("82.50")
 
 
-def test_dividends_and_fii_income_have_no_withholding() -> None:
+@pytest.mark.fiscal
+def test_jcp_withholding_is_on_the_rounded_gross() -> None:
+    """Caso jcp-001, 3º anúncio: 1.000 x R$ 0,0286028 = R$ 28,60 bruto (o crédito sai
+    em centavos); IRRF 17,5% de R$ 28,60 = R$ 5,005, que vira R$ 5,00 (HALF_EVEN), e não
+    os R$ 5,01 de 17,5% sobre os R$ 28,6028 sem arredondar."""
+    result = estimate(jcp("0.0286028", approved=date(2026, 1, 20)), Decimal(1000))
+
+    assert result is not None
+    assert (result.gross.amount, result.withheld.amount) == (Decimal("28.60"), Decimal("5.00"))
+    assert result.event.amount.amount == Decimal("23.60")
+
+
+def test_dividends_have_no_withholding() -> None:
+    dividend = Announcement(
+        ticker="ITSA3",
+        kind=IncomeKind.DIVIDEND,
+        rate=Decimal("0.10"),
+        com_date=date(2026, 2, 13),
+        pay_date=date(2026, 3, 2),
+        approved_on=date(2026, 1, 20),
+        source_ref="BRITSAACNOR0|2026-02-13|2026-03-02|DIVIDENDO",
+    )
+
+    result = estimate(dividend, Decimal(1000))
+
+    assert result is not None
+    assert result.gross == result.event.amount == Money(Decimal("100.00"), BRL)
+    assert result.withheld.amount == Decimal("0.00")
+
+
+def test_fii_income_has_no_withholding() -> None:
     dividend = Announcement(
         ticker="HGLG11",
         kind=IncomeKind.FII_INCOME,
@@ -96,3 +127,16 @@ def test_dividends_and_fii_income_have_no_withholding() -> None:
 @pytest.mark.parametrize("quantity", [Decimal(0), Decimal("0.001")])
 def test_nothing_without_a_position_or_below_one_cent(quantity: Decimal) -> None:
     assert estimate(jcp("0.0242425", approved=date(2026, 1, 20)), quantity) is None
+
+
+def test_each_real_income_covers_the_closest_announcement() -> None:
+    """Dois JCPs pagos no mesmo dia e só um no arquivo: o outro segue estimado."""
+    assert without_real([Decimal("20.00"), Decimal("50.00")], [Decimal("49.90")]) == [0]
+
+
+def test_as_many_real_incomes_as_announcements_cover_all() -> None:
+    assert without_real([Decimal("20.00"), None], [Decimal(1), Decimal(2)]) == []
+
+
+def test_without_real_income_every_announcement_stays() -> None:
+    assert without_real([Decimal("20.00"), None], []) == [0, 1]

@@ -19,16 +19,21 @@
   - uso pessoal e sem fins comerciais;
   - só num clique da pessoa ("Buscar proventos na B3");
   - sai só o código de 4 letras das empresas e fundos que ela tem, no máximo 100 por busca;
-  - uma busca por pessoa de cada vez; prazo total e por chamada;
-  - cada resposta validada inteira; o que falhar vira aviso ("não consegui buscar X") e nada trava.
+  - uma busca por pessoa de cada vez; prazo total e por chamada (cada chamada limitada ao que resta do prazo);
+  - cache por código no processo (dado público): resposta boa vale 1 hora, falha (inclusive 429) espera 10 minutos, então cliques repetidos não voltam à B3;
+  - sem cookies (política que recusa todos), sem compressão, User-Agent genérico, no máximo 1.000 linhas por resposta;
+  - só as linhas do escopo são validadas, e qualquer coisa estranha nelas faz o código falhar; o que falhar vira aviso ("a B3 não respondeu para X") e nada trava;
+  - a conexão com o banco não fica presa durante a chamada: lê os códigos numa transação curta, busca sem conexão e grava numa transação nova, sob a trava da pessoa (a mesma da importação).
 - **Estimativa:**
-  - quantidade na data com, recalculada do ledger da carteira em uso;
-  - bruto = quantidade × valor por ação;
+  - quantidade na data com, recalculada do ledger da carteira em uso; data com ainda por vir não é estimada (só contada);
+  - bruto = quantidade × valor por ação, a centavos; o IRRF do JCP sobre esse bruto arredondado;
   - JCP com o IRRF da data do crédito (regra versionada: 15% até 2025, 17,5% desde 2026, LC 224/2025);
   - dividendos e rendimentos de FII sem retenção.
 - **Guardar:** como provento com `origin = 'auto'` e o bruto (migração 0015). O real ganha sempre:
-  - o anúncio que já tem provento manual ou importado do mesmo ativo, tipo e pagamento não gera outro;
-  - o Excel de Movimentação apaga os estimados do mesmo ativo, tipo e pagamento ao entrar.
+  - no mesmo ativo, tipo e pagamento, cada provento manual ou importado cobre um anúncio (o de valor estimado mais próximo); os que sobram seguem estimados (dois JCPs pagos no mesmo dia e só um no arquivo);
+  - o Excel de Movimentação e o lançamento manual apagam os estimados do mesmo ativo, tipo e pagamento ao entrar.
+- **Conciliação:** cada busca deixa os estimados iguais ao que os anúncios e o ledger dizem hoje: cria o novo, atualiza o valor quando a posição na data com mudou (lançamento editado, importação desfeita), apaga o que perdeu o sentido (pagamento remarcado, valor corrigido, real que chegou, posição que sumiu). Só apaga dentro da janela que a B3 devolveu para o código (da data com mais antiga da resposta em diante); código que falhou não mexe em nada.
+- **Excluído pela pessoa não volta:** a chave do anúncio fica em `income_auto_dismissals` (só o hash, sem ativo nem valor).
 
 ## Alternativas
 
@@ -41,4 +46,8 @@
 - **Rotas não documentadas:** podem mudar sem aviso; a validação estrita transforma mudança em aviso, não em dado errado.
 - **Exceção na regra:** o dono registra a exceção em `.claude/rules/pipelines.md` (a sessão do Claude não edita regras). Enquanto isso, este ADR é a autorização.
 - **Estimativa:** o valor é estimado (arredondamento e data do crédito podem diferir da corretora); a tela diz isso e o arquivo da B3 substitui.
+- **IRPF:** como o estimado entra no relatório anual está em decisão com o dono (fora das linhas com aviso, ou dentro com a marca de estimado); até lá entra como os outros proventos.
+- **Empresa que mudou de código:** a B3 reemite o ISIN com o código novo (MOTV3 tem `BRMOTVACNOR7`, conferido em 28/11/2026), então o anúncio casa com o ticker do ledger. Quem ainda tem o código antigo no ledger não recebe estimado.
+- **Fiagro e FII fora do tipo 7:** ficam sem estimado (a rota de fundos é chamada só com o tipo de FII).
+- **Desfazer a importação:** os estimados que o arquivo substituiu voltam na busca seguinte.
 - **Próximo passo:** conferência pelo Yahoo (divergência ou ausência vira aviso, sem criar provento).

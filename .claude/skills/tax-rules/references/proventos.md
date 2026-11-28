@@ -1,6 +1,6 @@
 # Proventos
 
-Status: `confirmar` em todas as linhas.
+Status: `confirmar` em todas as linhas, menos as marcadas como confirmadas (com a data).
 
 | Tipo | Tratamento para PF | Observação | Status |
 |---|---|---|---|

@@ -334,6 +334,25 @@ class IncomeEventRow(_Timestamps, Base):
     gross_amount: Mapped[Decimal | None] = mapped_column(Numeric(20, 2))
 
 
+class IncomeAutoDismissalRow(_Timestamps, Base):
+    """Provento estimado que a pessoa excluiu (ADR 0011): a próxima busca na B3 não o
+    traz de volta. Guarda só a chave do anúncio (hash), sem ativo nem valor."""
+
+    __tablename__ = "income_auto_dismissals"
+    __table_args__ = (
+        UniqueConstraint("portfolio_id", "dedupe_key"),
+        Index(None, "user_id"),
+        ForeignKeyConstraint(
+            ["user_id", "portfolio_id"], ["portfolios.user_id", "portfolios.id"], ondelete="CASCADE"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    portfolio_id: Mapped[uuid.UUID] = mapped_column()
+    dedupe_key: Mapped[str] = mapped_column(String(64))
+
+
 class AuditEventRow(_Timestamps, Base):
     """O que mudou na conta e quando (sem valores). Apagar a conta apaga junto."""
 

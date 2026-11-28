@@ -48,6 +48,10 @@ Pedido do dono, em 23/11: "quero e preciso que implementem os proventos automát
 6. Web: botão "Buscar proventos na B3", resumo e selo "automático (estimado)".
 7. Docs: ADR 0011, modelo de dados, threat model, fluxos, READMEs; revisões `security-auditor`, `code-reviewer` e `tax-validator`.
 
+## Revisão (28/11/2026)
+
+As revisões de segurança, código e fiscal mudaram o desenho: busca em três fases (sem conexão presa durante a B3, gravação sob `lock_user`), cache por código, conciliação a cada busca (cria, atualiza, apaga o estimado velho dentro da janela da resposta), real casado por anúncio (`without_real`), manual substitui o estimado, excluído não volta (`income_auto_dismissals`), data com futura não é estimada, IRRF sobre o bruto arredondado. Detalhes no ADR 0011 e no histórico do threat model.
+
 ## Próximo PR
 
 Conferência pelo Yahoo: datas e valores por ação do Yahoo (sem o ajuste de desdobramento) comparados com os da B3. Divergência ou ausência vira aviso "conferir", e nada é criado a partir do Yahoo.

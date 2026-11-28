@@ -1,20 +1,35 @@
-"""Proventos automáticos: busca os anúncios públicos da B3 e grava o estimado (ADR 0011).
+"""Proventos automáticos: concilia os anúncios públicos da B3 com o estimado (ADR 0011).
+
+Em duas fases, para a conexão com o banco não ficar presa durante a chamada à B3:
+`wanted_codes` lê o que perguntar (transação curta), a rota busca na B3 sem conexão e
+`sync_income` grava numa transação nova, sob a trava da pessoa (`lock_user`), relendo o
+ledger e os proventos. Assim uma importação ao mesmo tempo não deixa real e estimado
+juntos.
 
 - Ativos: os da carteira em uso negociados em reais. Ações (classe `acoes`, inclusive
   units) vão pela rota de empresas; FIIs (`fiis`), pela de fundos. ETF, BDR e o resto
-  ficam fora (sem anúncio de provento na B3 ou com outra tributação).
-- Sai só o código de 4 letras de cada empresa ou fundo.
+  ficam fora (sem anúncio de provento na B3 ou com outra tributação). Saem os códigos de
+  4 letras de tudo o que a pessoa tem ou já teve na carteira.
 - Quantidade: a posição no fim da data com, recalculada do ledger. Sem posição, nada.
-- Sem duplicar: anúncio que já tem o real (manual ou do arquivo, mesmo ativo, tipo e
-  pagamento) é pulado; a chave do anúncio torna a busca idempotente.
-- Valor estimado (bruto, IRRF do JCP, líquido) em `domain/income_auto.estimate`.
+  Data com ainda por vir: não estima (a quantidade não é conhecida), só conta.
+- Real e estimado (`domain.income_auto.without_real`): no mesmo ativo, tipo e
+  pagamento, cada real cobre um anúncio; o que sobra é estimado.
+- Conciliação: cada busca deixa os estimados iguais ao que os anúncios e o ledger dizem
+  hoje. Cria o novo, atualiza o valor quando a posição mudou, apaga o que perdeu o
+  sentido (anúncio remarcado ou corrigido, real que chegou, posição que sumiu). Só apaga
+  dentro da janela que a B3 devolveu para aquele código (da data com mais antiga da
+  resposta em diante): o que ela não mostra mais fica como está.
+- Estimado que a pessoa excluiu não volta (`dismissed_keys`).
 """
 
 import hashlib
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass, field
+from datetime import date
 from decimal import Decimal
 
+from carteira.adapters.persistence.models import IncomeEventRow
 from carteira.adapters.persistence.repositories import (
     AssetRepository,
     IncomeRepository,
@@ -22,23 +37,44 @@ from carteira.adapters.persistence.repositories import (
 )
 from carteira.application.allocation import resolve_classes
 from carteira.application.limits import MAX_INCOME_PER_USER, require_room
-from carteira.domain.income_auto import AnnouncementProvider, estimate
-from carteira.domain.ledger import CorporateEvent, Trade
+from carteira.domain.income import IncomeKind
+from carteira.domain.income_auto import (
+    Announcement,
+    AnnouncementFetch,
+    AutoIncome,
+    estimate,
+    without_real,
+)
+from carteira.domain.ledger import CorporateEvent, LedgerEntry, Trade
 from carteira.domain.money import Currency
 from carteira.domain.portfolio.classes import AssetClass
 from carteira.domain.portfolio.position import positions_at
 
 _CODE_LENGTH = 4
 _ZERO = Decimal(0)
+_IN_SCOPE = (AssetClass.ACOES, AssetClass.FIIS)
 
 
 @dataclass(frozen=True, slots=True)
 class SyncResult:
     created: int = 0
+    updated: int = 0  # estimado com outro valor (a posição na data com mudou)
+    removed: int = 0  # estimado que perdeu o sentido (anúncio mudou, real chegou, sem posição)
     already: int = 0  # já havia o real ou o mesmo estimado
     without_position: int = 0  # anúncio de ativo que a pessoa não tinha na data com
+    upcoming: int = 0  # anúncio com a data com ainda por vir
     ignored: int = 0  # anúncios fora do escopo (amortização, recibos, sem pagamento)
     failed: list[str] = field(default_factory=list)  # códigos que a B3 não devolveu
+
+    @property
+    def changed(self) -> bool:
+        return bool(self.created or self.updated or self.removed)
+
+
+@dataclass(frozen=True, slots=True)
+class Wanted:
+    companies: frozenset[str]
+    funds: frozenset[str]
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,53 +82,145 @@ class Sources:
     ledger: LedgerRepository
     income: IncomeRepository
     assets: AssetRepository
-    provider: AnnouncementProvider
 
 
-def _auto_key(source_ref: str, ticker: str) -> str:
-    return hashlib.sha256(f"auto|{ticker}|{source_ref}".encode()).hexdigest()
+def _auto_key(announcement: Announcement) -> str:
+    raw = f"auto|{announcement.ticker}|{announcement.source_ref}"
+    return hashlib.sha256(raw.encode()).hexdigest()
 
 
-def sync_income(sources: Sources, user_id: uuid.UUID) -> SyncResult:
-    entries = sources.ledger.list_ledger(user_id)
-    tickers = {
-        entry.ticker
-        for entry in entries
-        if (isinstance(entry, Trade) and entry.unit_price.currency is Currency.BRL)
-        or (isinstance(entry, CorporateEvent) and entry.currency is Currency.BRL)
-    }
+def _in_scope(
+    sources: Sources, user_id: uuid.UUID, entries: Sequence[LedgerEntry]
+) -> dict[str, tuple[AssetClass, date]]:
+    """Ações e FIIs em reais da carteira: classe e a data do primeiro lançamento."""
+    first: dict[str, date] = {}
+    for entry in entries:
+        if (isinstance(entry, Trade) and entry.unit_price.currency is Currency.BRL) or (
+            isinstance(entry, CorporateEvent) and entry.currency is Currency.BRL
+        ):
+            day = entry.trade_date if isinstance(entry, Trade) else entry.event_date
+            first[entry.ticker] = min(day, first.get(entry.ticker, day))
     classes = resolve_classes(
-        ((ticker, Currency.BRL) for ticker in sorted(tickers)), sources.assets.classes(user_id)
+        ((ticker, Currency.BRL) for ticker in sorted(first)), sources.assets.classes(user_id)
     )
-    companies = {t[:_CODE_LENGTH] for t in tickers if classes[t] is AssetClass.ACOES}
-    funds = {t[:_CODE_LENGTH] for t in tickers if classes[t] is AssetClass.FIIS}
-    fetched = sources.provider.announcements(companies=companies, funds=funds)
-    relevant = [a for a in fetched.announcements if a.ticker in tickers]
-    days = sorted({a.com_date for a in relevant})
+    return {t: (classes[t], day) for t, day in first.items() if classes[t] in _IN_SCOPE}
+
+
+def wanted_codes(sources: Sources, user_id: uuid.UUID) -> Wanted:
+    """Fase 1: os códigos de 4 letras a perguntar à B3."""
+    scope = _in_scope(sources, user_id, sources.ledger.list_ledger(user_id))
+    return Wanted(
+        companies=frozenset(
+            t[:_CODE_LENGTH] for t, (c, _) in scope.items() if c is AssetClass.ACOES
+        ),
+        funds=frozenset(t[:_CODE_LENGTH] for t, (c, _) in scope.items() if c is AssetClass.FIIS),
+    )
+
+
+@dataclass(slots=True)
+class _Plan:
+    desired: dict[str, AutoIncome] = field(default_factory=dict)
+    already: int = 0
+    without_position: int = 0
+    upcoming: int = 0
+
+
+def _desired(
+    sources: Sources,
+    user_id: uuid.UUID,
+    entries: Sequence[LedgerEntry],
+    *,
+    scope: dict[str, tuple[AssetClass, date]],
+    announcements: Sequence[Announcement],
+    today: date,
+) -> _Plan:
+    """O estimado que cada anúncio pede hoje (chave → valor), sem o que já tem o real."""
+    plan = _Plan()
+    relevant: list[Announcement] = []
+    for item in announcements:
+        if item.ticker not in scope:
+            continue
+        if item.com_date > today:
+            plan.upcoming += 1
+        elif item.com_date < scope[item.ticker][1]:
+            plan.without_position += 1  # antes do primeiro lançamento do ativo
+        else:
+            relevant.append(item)
+    days = sorted({item.com_date for item in relevant})
     pictures = dict(zip(days, positions_at(entries, days), strict=True))
-    real = sources.income.natural_keys(user_id)
-    items = []
-    already = without_position = 0
-    for announcement in relevant:
-        if (announcement.ticker, announcement.kind, announcement.pay_date) in real:
-            already += 1
+    groups: dict[tuple[str, IncomeKind, date], list[Announcement]] = {}
+    for item in relevant:
+        groups.setdefault((item.ticker, item.kind, item.pay_date), []).append(item)
+    real = sources.income.real_amounts(user_id)
+    dismissed = sources.income.dismissed_keys(user_id)
+    for group_key, group in groups.items():
+        found = []
+        for item in group:
+            position = pictures[item.com_date].get(item.ticker)
+            found.append(estimate(item, position.quantity if position else _ZERO))
+        amounts = [result.event.amount.amount if result else None for result in found]
+        missing = without_real(amounts, real.get(group_key, []))
+        plan.already += len(group) - len(missing)
+        for index in missing:
+            key, result = _auto_key(group[index]), found[index]
+            if key in dismissed:
+                continue
+            if result is None:
+                plan.without_position += 1
+            else:
+                plan.desired[key] = result
+    return plan
+
+
+def _same(row: IncomeEventRow, wanted: AutoIncome) -> bool:
+    return (row.amount, row.gross_amount, row.quantity) == (
+        wanted.event.amount.amount,
+        wanted.gross.amount,
+        wanted.event.quantity,
+    )
+
+
+def sync_income(
+    sources: Sources, user_id: uuid.UUID, fetched: AnnouncementFetch, *, today: date
+) -> SyncResult:
+    """Fase 3: concilia os estimados da carteira com os anúncios, sob a trava da pessoa."""
+    sources.ledger.lock_user(user_id)
+    entries = sources.ledger.list_ledger(user_id)
+    scope = _in_scope(sources, user_id, entries)
+    plan = _desired(
+        sources, user_id, entries, scope=scope, announcements=fetched.announcements, today=today
+    )
+    window: dict[str, date] = {}
+    for item in fetched.announcements:
+        code = item.ticker[:_CODE_LENGTH]
+        window[code] = min(item.com_date, window.get(code, item.com_date))
+    stale: list[uuid.UUID] = []
+    changes = []
+    already = plan.already
+    for row in sources.income.list_auto(user_id):
+        wanted = plan.desired.pop(row.dedupe_key, None)
+        if wanted is not None:
+            if _same(row, wanted):
+                already += 1
+            else:
+                changes.append((row.id, wanted.event, wanted.gross.amount))
             continue
-        position = pictures[announcement.com_date].get(announcement.ticker)
-        result = estimate(announcement, position.quantity if position else _ZERO)
-        if result is None:
-            without_position += 1
-            continue
-        key = _auto_key(announcement.source_ref, announcement.ticker)
-        items.append((result.event, result.gross.amount, key))
-    new_keys = [key for _, _, key in items]
-    known = sources.income.existing_keys(user_id, new_keys)
-    fresh = [item for item in items if item[2] not in known]
+        start = window.get(row.ticker[:_CODE_LENGTH])
+        reviewed = start is not None and row.ex_date is not None and row.ex_date >= start
+        if row.ticker not in scope or reviewed:
+            stale.append(row.id)
+    removed = sources.income.delete_ids(user_id, stale)
+    sources.income.update_auto(user_id, changes)
+    fresh = [(r.event, r.gross.amount, key) for key, r in plan.desired.items()]
     require_room(sources.income.count(user_id), len(fresh), MAX_INCOME_PER_USER)
     created = sources.income.add_auto(user_id, fresh)
     return SyncResult(
         created=created,
-        already=already + len(items) - created,
-        without_position=without_position,
+        updated=len(changes),
+        removed=removed,
+        already=already,
+        without_position=plan.without_position,
+        upcoming=plan.upcoming,
         ignored=fetched.ignored,
         failed=sorted(fetched.failed),
     )

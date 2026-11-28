@@ -17,7 +17,13 @@ import { IncomeAnalysisCard } from "./income-analysis";
 import * as api from "@/lib/api";
 import type { IncomeEventItem, IncomeOverview } from "@/lib/api";
 import type { CurrencyCode } from "@/lib/format";
-import { formatDate, formatMoney, formatPercent, toChartNumber } from "@/lib/format";
+import {
+  formatDate,
+  formatMoney,
+  formatPercent,
+  formatQuantity,
+  toChartNumber,
+} from "@/lib/format";
 import { todayIso } from "@/lib/forms";
 
 const MONTH_NAMES = [
@@ -373,7 +379,9 @@ function EventRow({
             <span className="bg-mist text-ink mr-1.5 rounded-full px-2 py-0.5 font-medium">
               estimado
             </span>
-            {event.quantity ? `${event.quantity} na data com` : ""}
+            {event.quantity
+              ? `${formatQuantity(event.quantity, hidden)} ${event.kind === "rendimento" ? "cotas" : "ações"} na data com`
+              : ""}
             {event.gross_amount && event.gross_amount !== event.amount
               ? ` · bruto ${formatMoney(event.gross_amount, event.currency, hidden)}, IR retido na fonte descontado`
               : ""}
@@ -387,7 +395,9 @@ function EventRow({
       {event.source !== "import" &&
         (confirming ? (
           <span className="flex items-center gap-2 text-sm">
-            <span className="text-muted">Excluir?</span>
+            <span className="text-muted">
+              {event.source === "auto" ? "Excluir? A busca na B3 não traz de volta." : "Excluir?"}
+            </span>
             <button
               type="button"
               onClick={() => void remove()}

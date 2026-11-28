@@ -55,10 +55,11 @@ class FakeB3:
     def __init__(self) -> None:
         self.asked: list[tuple[list[str], list[str]]] = []
         self.failing: list[str] = []
+        self.announced = list(ANNOUNCED)
 
     def announcements(self, *, companies: Iterable[str], funds: Iterable[str]) -> AnnouncementFetch:
         self.asked.append((sorted(companies), sorted(funds)))
-        return AnnouncementFetch(list(ANNOUNCED), list(self.failing), 2)
+        return AnnouncementFetch(list(self.announced), list(self.failing), 2)
 
 
 @pytest.fixture
@@ -72,7 +73,7 @@ def b3(api: TestClient) -> Iterator[FakeB3]:
         overrides.pop(dependency, None)
 
 
-def login_with_trades(api: TestClient, email: str = "ana@example.com") -> None:
+def login_with_trades(api: TestClient, email: str = "ana@example.com") -> str:
     api.cookies.clear()
     response = api.post("/auth/register", json={"email": email, "password": PASSWORD}, headers=WEB)
     assert response.status_code == 201
@@ -80,16 +81,22 @@ def login_with_trades(api: TestClient, email: str = "ana@example.com") -> None:
         "/imports", files={"file": ("lancamentos.csv", TRADES, "text/csv")}, headers=WEB
     )
     assert sent.status_code == 201, sent.text
+    return str(sent.json()["import_id"])
 
 
-def sync(api: TestClient) -> dict[str, object]:
-    response = api.post("/income/auto-sync", headers=WEB)
+def sync(api: TestClient, headers: dict[str, str] | None = None) -> dict[str, object]:
+    response = api.post("/income/auto-sync", headers={**WEB, **(headers or {})})
     assert response.status_code == 200, response.text
     return response.json()  # type: ignore[no-any-return]
 
 
-def events(api: TestClient) -> list[dict[str, object]]:
-    return api.get("/income", headers=WEB).json()["events"]  # type: ignore[no-any-return]
+def events(api: TestClient, headers: dict[str, str] | None = None) -> list[dict[str, object]]:
+    response = api.get("/income", headers={**WEB, **(headers or {})})
+    return response.json()["events"]  # type: ignore[no-any-return]
+
+
+def auto(api: TestClient, ticker: str = "ITSA4") -> list[dict[str, object]]:
+    return [e for e in events(api) if e["source"] == "auto" and e["ticker"] == ticker]
 
 
 def test_estimates_from_the_position_at_the_record_date(api: TestClient, b3: FakeB3) -> None:
@@ -99,8 +106,11 @@ def test_estimates_from_the_position_at_the_record_date(api: TestClient, b3: Fak
 
     assert result == {
         "created": 2,
+        "updated": 0,
+        "removed": 0,
         "already": 0,
         "without_position": 1,
+        "upcoming": 0,
         "ignored": 2,
         "failed": [],
     }
@@ -229,3 +239,180 @@ def test_one_lookup_per_person_at_a_time(api: TestClient, b3: FakeB3) -> None:
 
     assert response.status_code == 429
     assert b3.asked == []
+
+
+def test_a_rescheduled_payment_replaces_the_old_estimate(api: TestClient, b3: FakeB3) -> None:
+    login_with_trades(api)
+    sync(api)
+    b3.announced[0] = announcement(
+        "ITSA4",
+        IncomeKind.JCP,
+        "0.0242425",
+        date(2026, 2, 13),
+        date(2026, 4, 1),
+        approved=date(2026, 1, 20),
+    )
+
+    result = sync(api)
+
+    assert (result["created"], result["removed"]) == (1, 1)
+    assert [e["pay_date"] for e in auto(api)] == ["2026-04-01"]
+
+
+def test_a_position_change_updates_the_estimate(api: TestClient, b3: FakeB3) -> None:
+    login_with_trades(api)
+    sync(api)
+    sale = {
+        "trade_date": "2026-02-02",
+        "ticker": "ITSA4",
+        "side": "sell",
+        "quantity": "500",
+        "unit_price": "11.00",
+        "fees": "0",
+        "currency": "BRL",
+    }
+    assert api.post("/trades", json=sale, headers=WEB).status_code == 201
+
+    result = sync(api)
+
+    assert (result["created"], result["updated"]) == (0, 1)
+    [jcp] = auto(api)
+    assert (jcp["quantity"], jcp["gross_amount"], jcp["amount"]) == ("500", "12.12", "10.00")
+
+
+def test_a_record_date_still_ahead_is_not_estimated(api: TestClient, b3: FakeB3) -> None:
+    login_with_trades(api)
+    b3.announced.append(
+        announcement("ITSA4", IncomeKind.DIVIDEND, "0.02", date(2026, 12, 1), date(2026, 12, 20))
+    )
+
+    result = sync(api)
+
+    assert (result["created"], result["upcoming"]) == (2, 1)
+    assert all(e["pay_date"] != "2026-12-20" for e in events(api))
+
+
+def test_a_deleted_estimate_does_not_come_back(api: TestClient, b3: FakeB3) -> None:
+    login_with_trades(api)
+    sync(api)
+    [jcp] = auto(api)
+    assert api.delete(f"/income/{jcp['id']}", headers=WEB).status_code == 204
+
+    result = sync(api)
+
+    assert result["created"] == 0
+    assert auto(api) == []
+
+
+def test_income_entered_by_hand_replaces_the_estimate(api: TestClient, b3: FakeB3) -> None:
+    login_with_trades(api)
+    sync(api)
+    manual = {"pay_date": "2026-03-02", "ticker": "ITSA4", "kind": "jcp", "amount": "20.01"}
+
+    assert api.post("/income", json=manual, headers=WEB).status_code == 201
+
+    itsa = [e for e in events(api) if e["ticker"] == "ITSA4"]
+    assert [(e["source"], e["amount"]) for e in itsa] == [("manual", "20.01")]
+    assert sync(api)["created"] == 0
+
+
+def test_two_jcps_paid_together_and_one_real_keep_the_other(api: TestClient, b3: FakeB3) -> None:
+    login_with_trades(api)
+    b3.announced.append(
+        announcement(
+            "ITSA4",
+            IncomeKind.JCP,
+            "0.05",
+            date(2026, 2, 13),
+            date(2026, 3, 2),
+            approved=date(2026, 1, 20),
+        )
+    )
+    # 1.000 x R$ 0,05 = R$ 50,00 bruto; 17,5% = R$ 8,75; R$ 41,25 líquido.
+    manual = {"pay_date": "2026-03-02", "ticker": "ITSA4", "kind": "jcp", "amount": "41.25"}
+    assert api.post("/income", json=manual, headers=WEB).status_code == 201
+
+    sync(api)
+
+    assert [e["amount"] for e in auto(api)] == ["20.00"]
+
+
+def test_undoing_the_import_brings_the_estimate_back(api: TestClient, b3: FakeB3) -> None:
+    login_with_trades(api)
+    sync(api)
+    statement = movimentacao(
+        [
+            "Credito",
+            "02/03/2026",
+            "Juros Sobre Capital Próprio",
+            "ITSA4 - ITAUSA",
+            "CORRETORA",
+            1000,
+            0.02,
+            20.01,
+        ]
+    )
+    sent = api.post(
+        "/imports", files={"file": ("mov.xlsx", statement, "application/octet-stream")}, headers=WEB
+    )
+    assert sent.status_code == 201, sent.text
+    assert auto(api) == []
+    assert api.delete(f"/imports/{sent.json()['import_id']}", headers=WEB).status_code == 204
+
+    result = sync(api)
+
+    assert result["created"] == 1
+    assert [e["amount"] for e in auto(api)] == ["20.00"]
+
+
+def test_estimates_stay_in_their_portfolio(api: TestClient, b3: FakeB3) -> None:
+    """Isolamento entre carteiras da mesma pessoa: a busca e o arquivo de uma carteira não
+    leem nem apagam o estimado da outra."""
+    login_with_trades(api)
+    sync(api)
+    created = api.post("/portfolios", json={"name": "Acompanhamento"}, headers=WEB)
+    assert created.status_code == 201, created.text
+    other = {"X-Carteira-Portfolio": created.json()["id"]}
+    sent = api.post(
+        "/imports",
+        files={"file": ("lancamentos.csv", TRADES, "text/csv")},
+        headers={**WEB, **other},
+    )
+    assert sent.status_code == 201, sent.text
+    statement = movimentacao(
+        ["Credito", "02/03/2026", "Juros Sobre Capital Próprio", "ITSA4 - ITAUSA", "X", 1000, 0, 20]
+    )
+    api.post(
+        "/imports",
+        files={"file": ("mov.xlsx", statement, "application/octet-stream")},
+        headers={**WEB, **other},
+    )
+
+    in_other = sync(api, other)
+
+    assert in_other["created"] == 1  # o HGLG11; o JCP já tem o real nesta carteira
+    assert [e["source"] for e in events(api) if e["ticker"] == "ITSA4"] == ["auto"]
+    assert len(events(api, other)) == 2
+
+
+def test_an_unknown_portfolio_is_not_found(api: TestClient, b3: FakeB3) -> None:
+    login_with_trades(api)
+
+    response = api.post(
+        "/income/auto-sync",
+        headers={**WEB, "X-Carteira-Portfolio": "00000000-0000-0000-0000-000000000000"},
+    )
+
+    assert response.status_code == 404
+    assert b3.asked == []
+
+
+def test_the_export_carries_the_origin_and_the_gross(api: TestClient, b3: FakeB3) -> None:
+    login_with_trades(api)
+    sync(api)
+
+    body = api.get("/account/export", headers=WEB).json()
+
+    found = {(e["ticker"], e["origin"], e["gross_amount"]) for e in body["income_events"]}
+    assert found == {("ITSA4", "auto", "24.24"), ("HGLG11", "auto", "35.10")}
+    assert all("dedupe_key" not in e for e in body["income_events"])

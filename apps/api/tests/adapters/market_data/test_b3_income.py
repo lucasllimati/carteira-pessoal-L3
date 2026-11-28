@@ -236,3 +236,105 @@ def test_json_wrapped_in_a_string_is_read() -> None:
 
     assert len(fetched.announcements) == 2
     assert fetched.failed == []
+
+
+def test_a_malformed_line_out_of_scope_does_not_fail_the_code() -> None:
+    """Amortização ou recibo com campo estranho: ignorado, e o resto do código vale."""
+    answers = [
+        {
+            "cashDividends": [
+                item("BRABCDACNPR1", "AMORTIZAÇÃO", "abc", "31/02/2026", "xx"),
+                item("BRABCDR01M11", "DIVIDENDO", "abc", "", ""),
+                item("BRABCDACNPR1", "DIVIDENDO", "0,1", "13/02/2026", "02/03/2026"),
+            ]
+        }
+    ]
+    b3, _ = provider(lambda _: httpx.Response(200, json=answers))
+
+    fetched = b3.announcements(companies=["ABCD"], funds=[])
+
+    assert (len(fetched.announcements), fetched.ignored, fetched.failed) == (1, 2, [])
+
+
+def test_too_many_items_in_one_answer_is_a_failure() -> None:
+    many = [
+        item("BRABCDACNPR1", "DIVIDENDO", "0,1", "13/02/2026", "02/03/2026") for _ in range(1001)
+    ]
+    b3, _ = provider(lambda _: httpx.Response(200, json=[{"cashDividends": many}]))
+
+    fetched = b3.announcements(companies=["ABCD"], funds=[])
+
+    assert fetched.failed == ["ABCD"]
+
+
+def test_the_reference_uses_the_normalized_rate() -> None:
+    b3, _ = provider(answer)
+
+    fetched = b3.announcements(companies=["ABCD"], funds=[])
+
+    refs = sorted(a.source_ref for a in fetched.announcements)
+    assert refs == [
+        "BRABCDACNOR4|2026-02-13|2026-03-02|dividendo|0.1",
+        "BRABCDACNPR1|2026-02-13|2026-03-02|jcp|0.0242425",
+    ]
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.now = 1000.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+def test_answers_are_reused_for_an_hour() -> None:
+    clock = Clock()
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return answer(request)
+
+    b3 = B3IncomeProvider(httpx.Client(transport=httpx.MockTransport(handler)), clock=clock)
+
+    b3.announcements(companies=["ABCD"], funds=[])
+    clock.now += 3599
+    again = b3.announcements(companies=["ABCD"], funds=[])
+    clock.now += 2
+    b3.announcements(companies=["ABCD"], funds=[])
+
+    assert len(again.announcements) == 2
+    assert len(seen) == 2
+
+
+def test_a_failure_waits_ten_minutes_before_asking_again() -> None:
+    clock = Clock()
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(429)
+
+    b3 = B3IncomeProvider(httpx.Client(transport=httpx.MockTransport(handler)), clock=clock)
+
+    first = b3.announcements(companies=["ABCD"], funds=[])
+    clock.now += 599
+    second = b3.announcements(companies=["ABCD"], funds=[])
+    clock.now += 2
+    b3.announcements(companies=["ABCD"], funds=[])
+
+    assert first.failed == second.failed == ["ABCD"]
+    assert len(seen) == 2
+
+
+def test_no_cookie_is_kept_and_the_client_is_generic() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=COMPANY, headers={"set-cookie": "track=1; Path=/"})
+
+    b3, seen = provider(handler)
+
+    b3.announcements(companies=["ABCD", "EFGH"], funds=[])
+
+    assert all("cookie" not in r.headers for r in seen)
+    assert {r.headers["user-agent"] for r in seen} == {"Mozilla/5.0 (compatible)"}
+    assert {r.headers["accept-encoding"] for r in seen} == {"identity"}

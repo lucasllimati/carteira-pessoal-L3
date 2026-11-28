@@ -4,6 +4,7 @@ Sempre do usuário da sessão. Provento de outra pessoa (ou id inválido) = 404.
 Excluir provento importado = 409 (sai desfazendo a importação).
 """
 
+import threading
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
@@ -11,8 +12,11 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel, Field, StringConstraints, model_validator
+from sqlalchemy.orm import Session, sessionmaker
 
 from carteira.adapters.market_data.b3_income import B3IncomeProvider
+from carteira.adapters.persistence.db import transaction
+from carteira.adapters.persistence.portfolios import PortfolioRepository
 from carteira.adapters.persistence.repositories import (
     AssetRepository,
     AuditRepository,
@@ -21,12 +25,16 @@ from carteira.adapters.persistence.repositories import (
 )
 from carteira.api.deps import (
     CurrentUserId,
+    PortfolioHeader,
     Today,
     assets,
     audit,
+    get_session_factory,
     income,
     ledger,
+    logged_in_user_id,
     require_web_client,
+    resolve_portfolio,
 )
 from carteira.api.formatting import cents, money_out, pct_out, plain
 from carteira.api.report_gate import ReportBusyError, ReportGate, get_income_sync_gate
@@ -337,42 +345,84 @@ def delete_income(
 
 
 _PROVIDER: B3IncomeProvider | None = None
+_PROVIDER_LOCK = threading.Lock()
+_ARITHMETIC = "Não foi possível calcular os proventos estimados."
 
 
 def get_income_provider() -> AnnouncementProvider:
-    """Um por processo, criado na primeira busca (substituível nos testes)."""
-    global _PROVIDER  # noqa: PLW0603 - cliente HTTP e executor reaproveitados
-    if _PROVIDER is None:
-        _PROVIDER = B3IncomeProvider()
-    return _PROVIDER
+    """Um por processo, criado na primeira busca (substituível nos testes): o cache de
+    respostas da B3 vale para todos."""
+    global _PROVIDER  # noqa: PLW0603 - cliente HTTP, executor e cache reaproveitados
+    with _PROVIDER_LOCK:
+        if _PROVIDER is None:
+            _PROVIDER = B3IncomeProvider()
+        return _PROVIDER
 
 
 class AutoSyncOut(BaseModel):
     created: int
+    updated: int
+    removed: int
     already: int
     without_position: int
+    upcoming: int
     ignored: int
     failed: list[str]
 
 
+def _sources(session: Session, portfolio_id: uuid.UUID) -> auto_cases.Sources:
+    return auto_cases.Sources(
+        LedgerRepository(session, portfolio_id),
+        IncomeRepository(session, portfolio_id),
+        AssetRepository(session),
+    )
+
+
+def _run_sync(
+    factory: sessionmaker[Session],
+    provider: AnnouncementProvider,
+    user_id: uuid.UUID,
+    header: str | None,
+    current: date,
+) -> auto_cases.SyncResult:
+    """Três fases: ler os códigos (transação curta), buscar na B3 sem conexão aberta e
+    gravar numa transação nova sob a trava da pessoa. A carteira é conferida de novo na
+    gravação (apagada no meio: 404)."""
+    with transaction(factory) as session:
+        portfolio_id = resolve_portfolio(PortfolioRepository(session), user_id, header)
+        wanted = auto_cases.wanted_codes(_sources(session, portfolio_id), user_id)
+    fetched = provider.announcements(companies=wanted.companies, funds=wanted.funds)
+    with transaction(factory) as session:
+        portfolio_id = resolve_portfolio(PortfolioRepository(session), user_id, header)
+        result = auto_cases.sync_income(
+            _sources(session, portfolio_id), user_id, fetched, today=current
+        )
+        if result.changed:
+            AuditRepository(session).record(
+                user_id,
+                "income.auto_synced",
+                f"B3: {result.created} novo(s), {result.updated} atualizado(s), "
+                f"{result.removed} removido(s)",
+            )
+    return result
+
+
 @router.post("/auto-sync", dependencies=[Depends(require_web_client)])
-def auto_sync(  # noqa: PLR0917 - repositórios, provedor e trava injetados
-    user_id: CurrentUserId,
-    repo: Ledger,
-    income_repo: Income,
-    asset_repo: Assets,
-    audit_repo: Audit,
+def auto_sync(  # noqa: PLR0917 - sessão, provedor, trava e data injetados
+    user_id: Annotated[uuid.UUID, Depends(logged_in_user_id)],
+    factory: Annotated[sessionmaker[Session], Depends(get_session_factory)],
     provider: Annotated[AnnouncementProvider, Depends(get_income_provider)],
     gate: Annotated[ReportGate, Depends(get_income_sync_gate)],
+    current: Today,
+    x_carteira_portfolio: PortfolioHeader = None,
 ) -> AutoSyncOut:
     """Proventos estimados a partir dos anúncios públicos da B3 (ADR 0011), para a
     carteira em uso. Só os códigos de 4 letras das empresas e fundos saem; o valor é a
-    quantidade na data com vezes o valor anunciado (JCP com o IRRF da data do crédito)."""
+    quantidade na data com vezes o valor anunciado (JCP com o IRRF da data do crédito).
+    Sem conexão com o banco presa durante a chamada à B3."""
     try:
         with gate.slot(user_id):
-            result = auto_cases.sync_income(
-                auto_cases.Sources(repo, income_repo, asset_repo, provider), user_id
-            )
+            result = _run_sync(factory, provider, user_id, x_carteira_portfolio, current)
     except ReportBusyError as busy:
         if busy.per_user:
             raise HTTPException(
@@ -381,16 +431,17 @@ def auto_sync(  # noqa: PLR0917 - repositórios, provedor e trava injetados
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE, "Servidor ocupado. Tente de novo em instantes."
         ) from None
-    except (DomainError, ArithmeticError) as exc:
+    except DomainError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
-    if result.created:
-        audit_repo.record(
-            user_id, "income.auto_synced", f"{result.created} provento(s) estimado(s) da B3"
-        )
+    except ArithmeticError:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, _ARITHMETIC) from None
     return AutoSyncOut(
         created=result.created,
+        updated=result.updated,
+        removed=result.removed,
         already=result.already,
         without_position=result.without_position,
+        upcoming=result.upcoming,
         ignored=result.ignored,
         failed=result.failed,
     )

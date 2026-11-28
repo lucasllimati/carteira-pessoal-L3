@@ -8,12 +8,15 @@
   `JCP_WITHHOLDING` (Lei 9.249/1995, art. 9º, § 2º; 17,5% desde 2026 pela LC
   224/2025). Dividendos e rendimentos de FII: sem retenção (a Lei 15.270/2025 segue sem
   cálculo, dúvida 2 de `docs/fiscal/duvidas.md`).
-- Arredondamento a centavos (HALF_EVEN) do bruto e do IRRF; o líquido é a diferença.
-  É uma **estimativa**: o informe da corretora e o arquivo da B3 trazem o valor real.
+- Arredondamento a centavos (HALF_EVEN): o bruto (o crédito sai em centavos) e o IRRF
+  sobre esse bruto já arredondado (caso `jcp-001`); o líquido é a diferença. É uma
+  **estimativa**: o informe da corretora e o arquivo da B3 trazem o valor real.
+- **Real e anúncio** (`without_real`): no mesmo ativo, tipo e pagamento, cada provento
+  real cobre o anúncio de valor estimado mais próximo; os que sobram seguem estimados.
 """
 
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import ROUND_HALF_EVEN, Decimal, localcontext
@@ -24,6 +27,7 @@ from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency, Money
 from carteira.domain.tax.rules import JCP_WITHHOLDING, in_force
 
 _CENT = Decimal("0.01")
+_ZERO = Decimal(0)
 _ISIN = re.compile(r"BR([A-Z]{4})(ACN(OR|PR|PA|PB|PC|PD)|CDA[A-Z0-9]{2}|CTF[A-Z0-9]{2})[0-9]")
 _SHARE_CLASS = {"OR": "3", "PR": "4", "PA": "5", "PB": "6", "PC": "7", "PD": "8"}
 
@@ -92,7 +96,7 @@ def estimate(announcement: Announcement, quantity: Decimal) -> AutoIncome | None
         return None
     with localcontext(DOMAIN_DECIMAL_CONTEXT):
         gross = _cents(quantity * announcement.rate)
-        withheld = _cents(quantity * announcement.rate * withholding_rate(announcement))
+        withheld = _cents(gross * withholding_rate(announcement))
     net = gross - withheld
     if net <= 0:
         return None
@@ -105,3 +109,19 @@ def estimate(announcement: Announcement, quantity: Decimal) -> AutoIncome | None
         quantity=quantity,
     )
     return AutoIncome(event, Money(gross, Currency.BRL), Money(withheld, Currency.BRL))
+
+
+def without_real(estimates: Sequence[Decimal | None], real: Sequence[Decimal]) -> list[int]:
+    """Índices dos anúncios de um mesmo ativo, tipo e pagamento que ainda não têm o real.
+
+    Cada real (do maior para o menor) cobre o anúncio de valor estimado mais próximo;
+    anúncio sem estimativa (sem posição) conta como zero. Dois JCPs pagos no mesmo dia e
+    só um no arquivo: o outro continua estimado.
+    """
+    remaining = list(range(len(estimates)))
+    for amount in sorted(real, reverse=True):
+        if not remaining:
+            break
+        closest = min(remaining, key=lambda i: (abs((estimates[i] or _ZERO) - amount), i))
+        remaining.remove(closest)
+    return remaining
