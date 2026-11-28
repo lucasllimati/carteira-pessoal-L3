@@ -20,6 +20,7 @@ from carteira.api.rate_limit import MUTATING_METHODS, MutationLimiter
 from carteira.api.routes import (
     account,
     allocation,
+    asset_profiles,
     auth,
     corporate_events,
     holdings,
@@ -138,6 +139,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(ledger.router)
     app.include_router(trades.router)
     app.include_router(income.router)
+    app.include_router(asset_profiles.router)
     app.include_router(allocation.router)
     app.include_router(holdings.router)
     app.include_router(reserve.router)

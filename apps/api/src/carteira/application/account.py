@@ -9,6 +9,7 @@ from typing import Final
 from carteira.adapters.persistence.portfolios import PortfolioRepository
 from carteira.adapters.persistence.repositories import (
     AllocationRepository,
+    AssetProfileRepository,
     AssetRepository,
     AssetSettingsRepository,
     AuditRepository,
@@ -41,7 +42,9 @@ EXPORT_FORMAT: Final = "carteira-export"
 #      (`gross_amount`).
 # v11: + estimados excluídos pela pessoa (`income_auto_dismissals`: carteira e chave do
 #      anúncio, ADR 0011).
-EXPORT_VERSION: Final = 11
+# v12: + cadastro dos ativos (`asset_profiles`: setor, segmento, gestora e região
+#      escolhida, por ativo).
+EXPORT_VERSION: Final = 12
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -80,6 +83,7 @@ class AccountData:
     tax: TaxRepository
     two_factor: TwoFactorRepository
     portfolios: PortfolioRepository
+    profiles: AssetProfileRepository
 
 
 def export_data(
@@ -133,6 +137,16 @@ def export_data(
                 "created_at": row.created_at.isoformat(),
             }
             for row in data.income.list_dismissed(user_id)
+        ],
+        "asset_profiles": [
+            {
+                "ticker": row.ticker,
+                "sector": row.sector,
+                "segment": row.segment,
+                "manager": row.manager,
+                "region": row.region,
+            }
+            for row in data.profiles.list_rows(user_id).values()
         ],
         "asset_classes": [
             {"ticker": ticker, "asset_class": asset_class}

@@ -78,3 +78,9 @@ _INCOME_SYNC_GATE = ReportGate()
 def get_income_sync_gate() -> ReportGate:
     """Um por processo (substituível nos testes)."""
     return _INCOME_SYNC_GATE
+
+
+def get_profile_suggest_gate() -> ReportGate:
+    """A mesma trava da busca de proventos (ADR 0012): uma busca na B3 por pessoa de cada
+    vez e no máximo duas no processo, qualquer que seja a rota (substituível nos testes)."""
+    return _INCOME_SYNC_GATE

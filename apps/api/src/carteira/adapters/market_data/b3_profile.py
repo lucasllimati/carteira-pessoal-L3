@@ -1,0 +1,110 @@
+"""Setor e segmento das empresas pelas rotas públicas do site da B3 (ADR 0012).
+
+- Duas chamadas por empresa: `GetListedSupplementCompany` (a mesma dos proventos) dá o
+  `codeCVM`; `GetDetail` com ele dá `industryClassification`, "Setor / Subsetor /
+  Segmento". FIIs não têm rota pública que responda: gestora e segmento são manuais.
+- Mesmas proteções de `b3_http` (sem cookies, prazo, tamanho, sem compressão). Sai só o
+  código de 4 letras, no máximo `MAX_CODES` por busca. O `codeCVM` só com dígitos; o
+  detalhe precisa ser da mesma empresa; as três partes passam pela limpeza do cadastro.
+  Qualquer coisa estranha põe o código em `failed`, sem lançar.
+- Cache por código de um dia (o setor quase nunca muda); falha espera 10 minutos.
+"""
+
+import re
+import time
+from collections.abc import Callable, Iterable
+from concurrent.futures import ThreadPoolExecutor
+
+import httpx
+
+from carteira.adapters.market_data.b3_http import (
+    TimedCache,
+    download,
+    encoded,
+    load_json,
+    no_cookie_client,
+)
+from carteira.domain.portfolio.profile import (
+    MAX_SECTOR,
+    Industry,
+    IndustryFetch,
+    InvalidProfileError,
+    clean_label,
+)
+
+_SUPPLEMENT = "/listedCompaniesProxy/CompanyCall/GetListedSupplementCompany/"
+_DETAIL = "/listedCompaniesProxy/CompanyCall/GetDetail/"
+MAX_CODES = 100
+MAX_PARALLEL = 4
+TOTAL_DEADLINE_SECONDS = 45.0
+CACHE_SECONDS = 86_400.0
+FAILURE_SECONDS = 600.0
+_CODE = re.compile(r"[A-Z]{4}")
+_CVM = re.compile(r"\d{1,10}")
+
+
+class B3ProfileProvider:
+    def __init__(
+        self, client: httpx.Client | None = None, *, clock: Callable[[], float] = time.monotonic
+    ) -> None:
+        self._client = no_cookie_client(client)
+        self._executor = ThreadPoolExecutor(max_workers=MAX_PARALLEL)
+        self._clock = clock
+        self._cache: TimedCache[str, Industry] = TimedCache(
+            ok_seconds=CACHE_SECONDS, failed_seconds=FAILURE_SECONDS, clock=clock
+        )
+
+    def industries(self, companies: Iterable[str]) -> IndustryFetch:
+        wanted = [code for code in sorted(set(companies)) if _CODE.fullmatch(code)]
+        deadline = self._clock() + TOTAL_DEADLINE_SECONDS
+        asked = wanted[:MAX_CODES]
+        results = list(self._executor.map(lambda code: self._one(code, deadline), asked))
+        found = {code: item for code, item in zip(asked, results, strict=True) if item}
+        failed = [code for code, item in zip(asked, results, strict=True) if item is None]
+        return IndustryFetch(found, sorted(failed + wanted[MAX_CODES:]))
+
+    def _one(self, code: str, deadline: float) -> Industry | None:
+        fresh, item = self._cache.get(code)
+        if fresh:
+            return item
+        item = self._fetch(code, deadline)
+        if item is None and self._clock() > deadline:
+            return None  # prazo total estourado não é falha da B3: não guarda
+        self._cache.put(code, item)
+        return item
+
+    def _fetch(self, code: str, deadline: float) -> Industry | None:
+        supplement = self._json(
+            _SUPPLEMENT + encoded({"issuingCompany": code, "language": "pt-br"}), deadline
+        )
+        cvm = supplement.get("codeCVM") if isinstance(supplement, dict) else None
+        if not isinstance(cvm, str) or not _CVM.fullmatch(cvm):
+            return None
+        detail = self._json(_DETAIL + encoded({"codeCVM": cvm, "language": "pt-br"}), deadline)
+        if not isinstance(detail, dict) or detail.get("issuingCompany") != code:
+            return None
+        return _industry(detail.get("industryClassification"))
+
+    def _json(self, path: str, deadline: float) -> object:
+        body = download(self._client, path, deadline=deadline, clock=self._clock)
+        if body is None:
+            return None
+        try:
+            return load_json(body)
+        except (ValueError, RecursionError):
+            return None
+
+
+def _industry(raw: object) -> Industry | None:
+    if not isinstance(raw, str):
+        return None
+    parts = raw.split("/")
+    if len(parts) != 3:  # noqa: PLR2004 - setor / subsetor / segmento
+        return None
+    try:
+        sector, subsector, segment = (clean_label(part, MAX_SECTOR) for part in parts)
+    except InvalidProfileError:
+        return None
+    if not (sector and subsector and segment):
+        return None
+    return Industry(sector, subsector, segment)

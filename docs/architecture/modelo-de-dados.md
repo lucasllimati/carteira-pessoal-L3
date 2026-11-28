@@ -187,6 +187,22 @@ Meta de cada classe dentro do patrimônio de uma moeda (as metas de uma moeda so
 | asset_class | VARCHAR(24) | não | P3 | Classe (PK, check) |
 | target_pct | NUMERIC(5,2) | não | P2 | Meta em %, entre 0 e 100 (check) |
 
+## `user_asset_profiles`
+
+Cadastro do ativo para a distribuição da carteira (desde a 0016, ADR 0012). Por pessoa, como a classe escolhida.
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+|---|---|---|---|---|
+| user_id | UUID | não | P3 | Dono (FK, cascade; PK com `ticker`) |
+| ticker | VARCHAR(12) | não | P3 | Código do ativo |
+| sector | VARCHAR(60) | sim | P3 | Setor (ramo): digitado ou sugerido pela B3 |
+| segment | VARCHAR(60) | sim | P3 | Segmento: digitado ou sugerido pela B3 (ações) |
+| manager | VARCHAR(80) | sim | P3 | Gestora (digitada) |
+| region | VARCHAR(13) | sim | P3 | `nacional` ou `internacional` escolhida; nulo = automática pela classe e moeda (check) |
+| created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+- **LGPD:** exportação v12 (`asset_profiles`); apagar a conta apaga (cascade).
+
 ## `user_asset_settings`
 
 Preço teto e meta dentro da classe que a pessoa definiu para um ativo (desde a 0005). Só para ativos que ela já negociou. Linha sem teto e sem meta não existe (é apagada).

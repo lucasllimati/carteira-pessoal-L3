@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from carteira.adapters.persistence.portfolios import PortfolioRepository
 from carteira.adapters.persistence.repositories import (
     AllocationRepository,
+    AssetProfileRepository,
     AssetRepository,
     AssetSettingsRepository,
     AuditRepository,
@@ -101,6 +102,7 @@ def _account_data(user_repo: Users, session_repo: Sessions, db: DbSession) -> ac
         tax=TaxRepository(db),
         two_factor=TwoFactorRepository(db),
         portfolios=PortfolioRepository(db),
+        profiles=AssetProfileRepository(db),
     )
 
 
