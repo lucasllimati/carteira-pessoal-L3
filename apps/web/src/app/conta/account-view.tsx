@@ -10,6 +10,8 @@ import { DELETE_CONFIRMATION, deleteConfirmationReady } from "@/lib/account";
 import * as api from "@/lib/api";
 import { MIN_PASSWORD_LENGTH, newPasswordError } from "@/lib/credentials";
 
+import { ThemePicker } from "@/components/theme-picker";
+
 import { TwoFactorCard } from "./two-factor-card";
 
 type Outcome = { kind: "idle" } | { kind: "busy" } | { kind: "done" | "error"; message: string };
@@ -371,6 +373,7 @@ export function AccountView() {
           <p className="text-muted">Conectado como {session.account.email}</p>
         )}
       </div>
+      <ThemePicker />
       <ActivityCard />
       <TwoFactorCard state={twoFactor.state} reload={twoFactor.reload} />
       <ExportCard />

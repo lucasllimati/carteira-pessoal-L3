@@ -59,14 +59,14 @@ export function AllocationList({
   const max = Math.max(...rows.filter((row) => row.value !== null).map((row) => row.weight), 1);
 
   return (
-    <ol className="flex flex-col gap-3.5">
+    <ol className="@container flex flex-col gap-3.5">
       {rows.map((row) => (
         <li
           key={row.key}
-          className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 sm:grid-cols-[5.5rem_minmax(0,1fr)_3.75rem_7.5rem]"
+          className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 @md:grid-cols-[5.5rem_minmax(0,1fr)_3.75rem_7.5rem]"
         >
           <span className="truncate text-sm font-semibold">{row.label}</span>
-          <span className="text-right text-sm tabular-nums sm:order-last">
+          <span className="text-right text-sm tabular-nums @md:order-last">
             {row.value === null ? "" : formatMoney(row.value, currency, hidden)}
           </span>
           {row.value === null ? (

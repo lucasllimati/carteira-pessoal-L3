@@ -24,11 +24,11 @@ function CardHeader({
   action: string;
 }) {
   return (
-    <div className="flex items-baseline justify-between gap-3">
+    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
       <h2 id={id} className="font-display text-lg font-semibold">
         {title}
       </h2>
-      <Link href={href} className={LINK}>
+      <Link href={href} className={`${LINK} whitespace-nowrap`}>
         {action}
       </Link>
     </div>

@@ -15,7 +15,7 @@ export function ComingSoon({
   return (
     <section className="max-w-2xl">
       <h1 className="sr-only">{title}</h1>
-      <p className="text-accent-ink bg-accent/15 dark:bg-accent/10 inline-block rounded-full px-3 py-1 text-sm font-medium">
+      <p className="text-accent-ink bg-accent/15 inline-block rounded-full px-3 py-1 text-sm font-medium">
         Em breve
       </p>
       <p className="mt-4 text-lg">{summary}</p>

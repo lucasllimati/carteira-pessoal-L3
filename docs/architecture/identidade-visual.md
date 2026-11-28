@@ -30,7 +30,23 @@ O resto é quieto: fundo claro levemente esverdeado e superfícies brancas sem b
 | `--gain` / `--loss` | `#17784b` / `#b3261e` | `#5fcf96` / `#f0857d` | Ganho e perda, sempre com ▲▼ e texto |
 | `--gain-on-panel` / `--loss-on-panel` | `#8fe3b5` / `#ffb3a7` | iguais | Ganho e perda dentro do painel verde |
 
-Contraste conferido com o validador da skill `dataviz`. Barras e ganho/perda têm 3:1 ou mais nos dois temas; o texto segue AA.
+Contraste conferido com o validador da skill `dataviz`. Barras e ganho/perda têm 3:1 ou mais nos dois modos; o texto segue AA.
+
+## Temas (Aparência, desde 28/11/2026)
+
+A pessoa escolhe em Conta (ou no atalho "Tema: …" da barra lateral e de Mais). A escolha fica no navegador (`lib/theme.ts`):
+
+| Tema | Base | Marca e painel | Dados |
+|---|---|---|---|
+| Automático (padrão) | Mata claro ou escuro, como o sistema | verde-mata | verde e âmbar |
+| Mata claro / Mata escuro | a paleta acima, fixa | verde-mata | verde e âmbar |
+| Branco | `#f5f5f4` / `#ffffff`, texto `#111111` | preto (`#111111`) | verde e âmbar do Mata claro |
+| Preto | `#000000` / `#0d0d0d`, texto `#f2f2f2` | branco na marca; painel `#1f1f1f`, um degrau acima dos cartões | verde e âmbar do Mata escuro |
+
+- **Regra dos temas neutros:** a interface não tem cor e só o dado tem (gráficos, ganho e perda, o acento ipê do item ativo). Cinza como série de gráfico foi recusado pelo validador, porque lê como "sem cor".
+- **Como criar tela:** usar só os tokens; o tema troca os valores. Nunca usar o `dark:` do Tailwind (segue o sistema, não o tema escolhido) nem hex solto.
+- **`color-scheme`** (barras de rolagem, campos, seletor de data) sai do CSS pelo `data-theme`.
+- **Amostras:** qualquer elemento com `data-theme` recebe os tokens daquele tema; é assim que o seletor desenha as miniaturas.
 
 ## Tipografia
 
