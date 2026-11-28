@@ -1,43 +1,26 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useId, useState, useSyncExternalStore } from "react";
 
 import {
-  applyTheme,
+  currentTheme,
   nextTheme,
-  readTheme,
   setTheme,
-  THEME_EVENT,
-  THEME_KEY,
+  subscribeTheme,
+  themeLabel,
   THEMES,
   type ThemeId,
 } from "@/lib/theme";
 
-/** O tema em uso, atualizado quando muda nesta aba ou em outra. */
+/** O tema em uso (memória do módulo), atualizado nesta aba e nas outras. No servidor e
+ * na hidratação vale "auto"; o `<html>` já foi pintado pelo script do `<head>`. */
 export function useTheme(): ThemeId {
-  const [theme, setCurrent] = useState<ThemeId>("auto");
-  useEffect(() => {
-    const sync = () => setCurrent(readTheme());
-    const fromOtherTab = (event: StorageEvent) => {
-      if (event.key !== THEME_KEY) return;
-      const id = readTheme();
-      applyTheme(id, document.documentElement);
-      setCurrent(id);
-    };
-    sync();
-    window.addEventListener(THEME_EVENT, sync);
-    window.addEventListener("storage", fromOtherTab);
-    return () => {
-      window.removeEventListener(THEME_EVENT, sync);
-      window.removeEventListener("storage", fromOtherTab);
-    };
-  }, []);
-  return theme;
+  return useSyncExternalStore(subscribeTheme, currentTheme, () => "auto");
 }
 
 /**
  * Miniatura desenhada com os tokens do próprio tema (`data-theme` no elemento): fundo,
- * cartão, botão da marca e uma barra de dado. O automático mostra o claro e o escuro.
+ * painel, cartão com barras de dado e o botão da marca. O automático mostra os dois Mata.
  */
 function Swatch({ id }: { id: ThemeId }) {
   if (id === "auto") {
@@ -73,67 +56,90 @@ function Mini({ id }: { id: Exclude<ThemeId, "auto"> }) {
   );
 }
 
-/** Cartão "Aparência" (Conta): troca na hora e fica lembrada neste navegador. */
+/**
+ * Cartão "Aparência" (Conta): rádios nativos num `fieldset` nomeado pelo título (setas
+ * do teclado e um só ponto de Tab, como manda o padrão de rádio), troca na hora.
+ */
 export function ThemePicker() {
   const theme = useTheme();
+  const name = useId();
+  const titleId = useId();
+  const hintId = useId();
   return (
-    <section aria-labelledby="aparencia" className="bg-surface flex flex-col gap-3 rounded-2xl p-5">
+    <section
+      aria-labelledby={titleId}
+      className="bg-surface flex min-w-0 flex-col gap-3 rounded-2xl p-5"
+    >
       <div>
-        <h2 id="aparencia" className="text-lg font-semibold">
+        <h2 id={titleId} className="text-lg font-semibold">
           Aparência
         </h2>
-        <p className="text-muted text-sm">
+        <p id={hintId} className="text-muted text-sm">
           Troca na hora e fica lembrada neste navegador. Nos temas Branco e Preto, só os dados
           (gráficos, ganho e perda) têm cor.
         </p>
       </div>
-      <div
-        role="radiogroup"
-        aria-labelledby="aparencia"
-        className="grid grid-cols-2 gap-3 sm:grid-cols-3"
+      <fieldset
+        aria-labelledby={titleId}
+        aria-describedby={hintId}
+        className="m-0 grid min-w-0 grid-cols-2 gap-3 border-0 p-0 sm:grid-cols-3"
       >
-        {THEMES.map((option) => {
-          const checked = option.id === theme;
-          return (
-            <button
-              key={option.id}
-              type="button"
-              role="radio"
-              aria-checked={checked}
-              onClick={() => setTheme(option.id)}
-              className="border-line hover:border-muted focus-visible:outline-brand aria-checked:border-brand aria-checked:ring-brand flex flex-col gap-2 rounded-xl border p-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 aria-checked:ring-1"
-            >
-              <Swatch id={option.id} />
-              <span className="px-1">
-                <span className="block text-sm font-medium">{option.label}</span>
-                <span className="text-muted block text-xs">{option.hint}</span>
-              </span>
-            </button>
-          );
-        })}
-      </div>
+        {THEMES.map((option) => (
+          <label
+            key={option.id}
+            className="border-line hover:border-muted has-checked:border-brand has-checked:ring-brand has-focus-visible:outline-brand flex cursor-pointer flex-col gap-2 rounded-xl border p-2 has-checked:ring-1 has-focus-visible:outline-2 has-focus-visible:outline-offset-2"
+          >
+            <input
+              type="radio"
+              name={name}
+              value={option.id}
+              checked={option.id === theme}
+              onChange={() => setTheme(option.id)}
+              className="sr-only"
+            />
+            <Swatch id={option.id} />
+            <span className="px-1">
+              <span className="block text-sm font-medium">{option.label}</span>
+              <span className="text-muted block text-xs">{option.hint}</span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
     </section>
   );
 }
 
-/** Atalho da barra lateral: percorre os temas para comparar sem sair da tela. */
+/** Atalho da barra lateral e de Mais: percorre os temas para comparar sem sair da tela.
+ * O nome é o texto visível; o tema aplicado é anunciado numa região viva. */
 export function ThemeCycleButton({ className = "" }: { className?: string }) {
   const theme = useTheme();
-  const label = THEMES.find((option) => option.id === theme)?.label ?? "Automático";
+  const [announced, setAnnounced] = useState("");
+  const change = () => {
+    const next = nextTheme(theme);
+    setTheme(next);
+    setAnnounced(`Tema aplicado: ${themeLabel(next)}.`);
+  };
   return (
-    <button
-      type="button"
-      onClick={() => setTheme(nextTheme(theme))}
-      aria-label={`Tema: ${label}. Trocar para o próximo tema`}
-      className={`text-muted hover:text-ink focus-visible:outline-brand flex items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-medium focus-visible:outline-2 ${className}`}
-    >
-      <span
-        aria-hidden="true"
-        className="border-line block size-[18px] shrink-0 overflow-hidden rounded-full border"
+    <>
+      <button
+        type="button"
+        onClick={change}
+        className={`text-muted hover:text-ink focus-visible:outline-brand flex items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-medium focus-visible:outline-2 ${className}`}
       >
-        <span className="bg-brand block h-full w-1/2" />
+        <span
+          aria-hidden="true"
+          className="border-line block size-[18px] shrink-0 overflow-hidden rounded-full border"
+        >
+          <span className="bg-brand block h-full w-1/2" />
+        </span>
+        <span>
+          Tema: {themeLabel(theme)}
+          <span className="sr-only"> (trocar para {themeLabel(nextTheme(theme))})</span>
+        </span>
+      </button>
+      <span role="status" className="sr-only">
+        {announced}
       </span>
-      <span>Tema: {label}</span>
-    </button>
+    </>
   );
 }

@@ -59,7 +59,7 @@ export function AllocationList({
   const max = Math.max(...rows.filter((row) => row.value !== null).map((row) => row.weight), 1);
 
   return (
-    <ol className="flex flex-col gap-3.5">
+    <ol className="@container flex flex-col gap-3.5">
       {rows.map((row) => (
         <li
           key={row.key}

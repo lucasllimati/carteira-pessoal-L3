@@ -161,6 +161,19 @@
   --warn-ink: #f3d18a;
 }
 
+/* Barras de rolagem, campos e seletor de data no esquema do tema (o JS não mexe nisso). */
+:root {
+  color-scheme: light dark;
+}
+[data-theme="mata-claro"],
+[data-theme="branco"] {
+  color-scheme: light;
+}
+[data-theme="mata-escuro"],
+[data-theme="preto"] {
+  color-scheme: dark;
+}
+
 @theme inline {
   --color-bg: var(--bg);
   --color-surface: var(--surface);

@@ -1,7 +1,9 @@
 /**
  * Aparência (plano 2026-11-28-appearance-and-round): o tema é uma preferência de
- * interface do navegador (`localStorage`, sempre em try/catch), nunca dado da conta.
- * O automático segue o sistema (Mata claro ou escuro); os outros fixam a base.
+ * interface do navegador (`localStorage`, sempre em try/catch, inclusive a leitura do
+ * próprio `localStorage`, que lança com cookies bloqueados), nunca dado da conta.
+ * O automático segue o sistema (Mata claro ou escuro); os outros fixam a base. O
+ * `color-scheme` (barras de rolagem, campos) vem do CSS, pelo `data-theme`.
  */
 
 export const THEME_KEY = "carteira:theme";
@@ -17,45 +19,43 @@ export const THEMES = [
 export type ThemeId = (typeof THEMES)[number]["id"];
 
 const IDS: readonly string[] = THEMES.map((theme) => theme.id);
-const DARK: readonly ThemeId[] = ["mata-escuro", "preto"];
 
 /** O mínimo do `<html>` que o tema usa (permite testar sem DOM). */
 export type ThemeRoot = {
   setAttribute(name: string, value: string): void;
   removeAttribute(name: string): void;
-  style: { colorScheme: string };
 };
 
 function isTheme(value: unknown): value is ThemeId {
   return typeof value === "string" && IDS.includes(value);
 }
 
-export function readTheme(storage: Storage | undefined = globalThis.localStorage): ThemeId {
+export function readTheme(storage?: Storage): ThemeId {
   try {
-    const saved = storage?.getItem(THEME_KEY);
+    const saved = (storage ?? globalThis.localStorage)?.getItem(THEME_KEY);
     return isTheme(saved) ? saved : "auto";
   } catch {
     return "auto"; // navegação privada ou armazenamento bloqueado
   }
 }
 
-export function saveTheme(id: ThemeId, storage: Storage | undefined = globalThis.localStorage) {
+export function saveTheme(id: ThemeId, storage?: Storage) {
   try {
-    if (id === "auto") storage?.removeItem(THEME_KEY);
-    else storage?.setItem(THEME_KEY, id);
+    const target = storage ?? globalThis.localStorage;
+    if (id === "auto") target?.removeItem(THEME_KEY);
+    else target?.setItem(THEME_KEY, id);
   } catch {
     // sem armazenamento: o tema vale só nesta visita
   }
 }
 
 export function applyTheme(id: ThemeId, root: ThemeRoot) {
-  if (id === "auto") {
-    root.removeAttribute("data-theme");
-    root.style.colorScheme = "light dark";
-    return;
-  }
-  root.setAttribute("data-theme", id);
-  root.style.colorScheme = DARK.includes(id) ? "dark" : "light";
+  if (id === "auto") root.removeAttribute("data-theme");
+  else root.setAttribute("data-theme", id);
+}
+
+export function themeLabel(id: ThemeId): string {
+  return THEMES.find((theme) => theme.id === id)?.label ?? "Automático";
 }
 
 export function nextTheme(id: ThemeId): ThemeId {
@@ -63,22 +63,64 @@ export function nextTheme(id: ThemeId): ThemeId {
   return THEMES[(index + 1) % THEMES.length].id;
 }
 
-/**
- * Roda no `<head>`, antes da pintura, para a página não piscar no tema errado. Só aceita
- * um dos ids conhecidos (nada do armazenamento vira HTML ou código).
+/*
+ * O tema em uso fica em memória (não depende do armazenamento: bloqueado, a tela não
+ * mente) e avisa quem acompanha (`useSyncExternalStore` em `theme-picker.tsx`).
  */
-export const THEME_BOOT_SCRIPT = `(function(){try{var t=localStorage.getItem(${JSON.stringify(
-  THEME_KEY,
-)});var ok=${JSON.stringify(IDS.filter((id) => id !== "auto"))};if(ok.indexOf(t)<0)return;var r=document.documentElement;r.setAttribute("data-theme",t);r.style.colorScheme=${JSON.stringify(
-  DARK,
-)}.indexOf(t)<0?"light":"dark";}catch(e){}})();`;
+let current: ThemeId | null = null;
+const listeners = new Set<() => void>();
+let watchingOtherTabs = false;
 
-/** Avisa os componentes desta aba que o tema mudou (o `storage` avisa as outras abas). */
-export const THEME_EVENT = "carteira:theme-changed";
+export function currentTheme(): ThemeId {
+  current ??= readTheme();
+  return current;
+}
 
-/** Troca o tema agora: salva, aplica no `<html>` e avisa quem mostra o tema atual. */
+function notify() {
+  listeners.forEach((listener) => listener());
+}
+
+function onStorage(event: { key: string | null }) {
+  if (event.key !== THEME_KEY && event.key !== null) return;
+  current = readTheme();
+  applyTheme(current, document.documentElement);
+  notify();
+}
+
+export function subscribeTheme(listener: () => void): () => void {
+  listeners.add(listener);
+  if (!watchingOtherTabs) {
+    window.addEventListener("storage", onStorage);
+    watchingOtherTabs = true;
+  }
+  return () => listeners.delete(listener);
+}
+
+/** Troca o tema agora: guarda em memória, salva, aplica no `<html>` e avisa. */
 export function setTheme(id: ThemeId) {
+  current = id;
   saveTheme(id);
   applyTheme(id, document.documentElement);
-  window.dispatchEvent(new CustomEvent(THEME_EVENT, { detail: id }));
+  notify();
 }
+
+/** Só para os testes: esquece o tema em memória e os ouvintes. */
+export function resetThemeForTests() {
+  current = null;
+  listeners.clear();
+  watchingOtherTabs = false;
+}
+
+/**
+ * Roda no `<head>`, antes da pintura, para a página não piscar no tema errado, e
+ * acompanha a troca feita em outra aba em qualquer tela. Só aceita um dos ids
+ * conhecidos (nada do armazenamento vira HTML ou código). Com a CSP por nonce ou hash,
+ * este script precisa do seu hash (threat model).
+ */
+export const THEME_BOOT_SCRIPT = `(function(){var ok=${JSON.stringify(
+  IDS.filter((id) => id !== "auto"),
+)};function apply(){var t=null;try{t=localStorage.getItem(${JSON.stringify(
+  THEME_KEY,
+)});}catch(e){}var r=document.documentElement;if(ok.indexOf(t)<0){r.removeAttribute("data-theme");}else{r.setAttribute("data-theme",t);}}apply();try{window.addEventListener("storage",function(e){if(e.key===${JSON.stringify(
+  THEME_KEY,
+)}||e.key===null){apply();}});}catch(e){}})();`;
