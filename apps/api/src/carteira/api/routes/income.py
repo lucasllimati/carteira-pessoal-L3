@@ -393,6 +393,8 @@ def _run_sync(
         wanted = auto_cases.wanted_codes(_sources(session, portfolio_id), user_id)
     fetched = provider.announcements(companies=wanted.companies, funds=wanted.funds)
     with transaction(factory) as session:
+        # A trava antes da conferência: carteira apagada no meio dá 404, não 200 vazio.
+        LedgerRepository(session, None).lock_user(user_id)
         portfolio_id = resolve_portfolio(PortfolioRepository(session), user_id, header)
         result = auto_cases.sync_income(
             _sources(session, portfolio_id), user_id, fetched, today=current
@@ -418,7 +420,8 @@ def auto_sync(  # noqa: PLR0917 - sessão, provedor, trava e data injetados
 ) -> AutoSyncOut:
     """Proventos estimados a partir dos anúncios públicos da B3 (ADR 0011), para a
     carteira em uso. Só os códigos de 4 letras das empresas e fundos saem; o valor é a
-    quantidade na data com vezes o valor anunciado (JCP com o IRRF da data do crédito).
+    quantidade na data com vezes o valor anunciado (JCP com o IRRF pela maior alíquota
+    entre a da aprovação e a do pagamento; dúvida 20).
     Sem conexão com o banco presa durante a chamada à B3."""
     try:
         with gate.slot(user_id):

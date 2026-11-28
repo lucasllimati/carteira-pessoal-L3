@@ -27,6 +27,7 @@ from carteira.adapters.persistence.repositories import (
     IncomeRepository,
     LedgerRepository,
     TaxRepository,
+    to_income_event,
 )
 from carteira.application.holdings import HoldingView, list_holdings
 from carteira.application.tax import TaxData, load_tax_data, tax_report_from
@@ -71,6 +72,11 @@ CLASS_REASON = (
     "ou BDR, ajuste a classe em Posições."
 )
 HOLDING_REASON = "Acompanhado pelo valor: use o valor do informe de rendimentos do banco em 31/12."
+# Caso irpf-005 (decisão do dono em 28/11/2026): estimado nunca vai para as linhas.
+ESTIMATED_INCOME = (
+    "Estimado do anúncio da B3: declare o valor do informe de rendimentos da corretora "
+    "(ou importe o Excel de Movimentação, que traz o real)."
+)
 BDR_DIVIDEND = "Dividendo de BDR: regra própria (dúvida aberta); não vai no código 09."
 FII_NOTE = (
     "Se for Fiagro, o código é 07.02 (mesma alíquota de 20%). FI-Infra (Lei 12.431/2011) "
@@ -353,7 +359,11 @@ def irpf_report(  # noqa: PLR0917 - os repositórios de tudo que vai para a decl
     year: int,
     today: date,
 ) -> IrpfReport:
-    all_income = income.list_events(user_id)
+    rows = income.list_rows(user_id)
+    all_income = [to_income_event(row) for row in rows]
+    estimated = {
+        id(event) for event, row in zip(all_income, rows, strict=True) if row.origin == "auto"
+    }
     data = load_tax_data(
         ledger,
         assets,
@@ -365,7 +375,10 @@ def irpf_report(  # noqa: PLR0917 - os repositórios de tudo que vai para a decl
     pending += _holdings_of_year(list_holdings(holdings, user_id), year)
 
     events = [e for e in all_income if e.pay_date.year == year]
-    reasons = {id(e): _income_reason(e, data.classes[e.ticker]) for e in events}
+    reasons = {
+        id(e): ESTIMATED_INCOME if id(e) in estimated else _income_reason(e, data.classes[e.ticker])
+        for e in events
+    }
     coded = [e for e in events if reasons[id(e)] is None]
     other = [
         OtherIncome(e.ticker, e.kind, e.amount, reason)

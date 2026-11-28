@@ -2,7 +2,7 @@
 arquivo da B3."""
 
 import uuid
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
@@ -81,6 +81,27 @@ def test_many_estimates_are_written_in_batches(session_factory: sessionmaker[Ses
 
         assert created == 5001
         assert repo.count(user_id) == 5001
+
+
+def test_many_replaced_keys_are_removed_in_batches(
+    session_factory: sessionmaker[Session],
+) -> None:
+    """Arquivo com mais trios (ativo, tipo, pagamento) do que cabem num DELETE só."""
+    keys = [
+        ("HGLG11", IncomeKind.FII_INCOME, date(2000, 1, 1) + timedelta(days=i))
+        for i in range(22_000)
+    ]
+    with session_factory.begin() as session:
+        user_id, portfolio = person(session)
+        repo = IncomeRepository(session, portfolio)
+        repo.add_auto(
+            user_id,
+            [(event("HGLG11", IncomeKind.FII_INCOME, "1.00", keys[-1][2]), Decimal(1), "a1")],
+        )
+
+        removed = repo.remove_auto(user_id, keys)
+
+    assert removed == 1
 
 
 def test_estimates_are_updated_and_removed_by_id(session_factory: sessionmaker[Session]) -> None:

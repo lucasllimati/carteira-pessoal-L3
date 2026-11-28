@@ -3,11 +3,14 @@
 - **Ativo pelo ISIN:** o anúncio vem por ISIN; a classe sai do código (`ACNOR` ON → 3,
   `ACNPR` PN → 4, `ACNPA` → 5, `ACNPB` → 6, `ACNPC` → 7, `ACNPD` → 8; units `CDA` e
   cotas de FII `CTF` → 11). Recibos, direitos e outros papéis ficam fora.
-- **Valor:** bruto = quantidade na data com vezes o valor por ação. No JCP, o IRRF é a
-  alíquota vigente na **data do crédito** (aprovação; sem ela, o pagamento), regra
+- **Valor:** bruto = quantidade na data com vezes o valor por ação. No JCP, o IRRF é
+  tributado no pagamento ou crédito (Perguntão 2026, pergunta 320), regra
   `JCP_WITHHOLDING` (Lei 9.249/1995, art. 9º, § 2º; 17,5% desde 2026 pela LC
-  224/2025). Dividendos e rendimentos de FII: sem retenção (a Lei 15.270/2025 segue sem
-  cálculo, dúvida 2 de `docs/fiscal/duvidas.md`).
+  224/2025). A aprovação do anúncio nem sempre é o crédito, então a estimativa usa a
+  **maior** alíquota entre a da aprovação e a do pagamento (dúvida 20, decidida pelo
+  dono em 28/11/2026): aprovado em 2025 e pago em 2026 estima 17,5%. Dividendos e
+  rendimentos de FII: sem retenção (a Lei 15.270/2025 segue sem cálculo, dúvida 2 de
+  `docs/fiscal/duvidas.md`).
 - Arredondamento a centavos (HALF_EVEN): o bruto (o crédito sai em centavos) e o IRRF
   sobre esse bruto já arredondado (caso `jcp-001`); o líquido é a diferença. É uma
   **estimativa**: o informe da corretora e o arquivo da B3 trazem o valor real.
@@ -82,11 +85,14 @@ def _cents(value: Decimal) -> Decimal:
 
 
 def withholding_rate(announcement: Announcement) -> Decimal:
-    """IRRF do provento: só o JCP retém, pela alíquota da data do crédito."""
+    """IRRF do provento: só o JCP retém. Conservador na virada de alíquota: a maior entre
+    a vigente na aprovação (quando há) e a vigente no pagamento (dúvida 20)."""
     if announcement.kind is not IncomeKind.JCP:
         return Decimal(0)
-    credited = announcement.approved_on or announcement.pay_date
-    return in_force(JCP_WITHHOLDING, credited)
+    days = [announcement.pay_date]
+    if announcement.approved_on is not None:
+        days.append(announcement.approved_on)
+    return max(in_force(JCP_WITHHOLDING, day) for day in days)
 
 
 def estimate(announcement: Announcement, quantity: Decimal) -> AutoIncome | None:

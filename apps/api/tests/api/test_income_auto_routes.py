@@ -416,3 +416,37 @@ def test_the_export_carries_the_origin_and_the_gross(api: TestClient, b3: FakeB3
     found = {(e["ticker"], e["origin"], e["gross_amount"]) for e in body["income_events"]}
     assert found == {("ITSA4", "auto", "24.24"), ("HGLG11", "auto", "35.10")}
     assert all("dedupe_key" not in e for e in body["income_events"])
+
+
+@pytest.mark.fiscal
+def test_estimates_stay_out_of_the_irpf_lines(api: TestClient, b3: FakeB3) -> None:
+    """Caso irpf-005 (decisão do dono em 28/11/2026): o estimado do anúncio da B3 não vai
+    para as linhas do IRPF (nem para o botão de copiar); fica em "fora destas linhas" com
+    o motivo, porque a declaração usa o valor do informe de rendimentos."""
+    login_with_trades(api)
+    sync(api)
+    manual = {"pay_date": "2026-05-04", "ticker": "ITSA4", "kind": "jcp", "amount": "7.00"}
+    assert api.post("/income", json=manual, headers=WEB).status_code == 201
+
+    body = api.get("/tax/irpf", params={"year": 2026}, headers=WEB).json()
+
+    assert body["income"]["jcp"]["items"] == [{"ticker": "ITSA4", "amount": "7.00"}]
+    assert body["income"]["fii_income"]["items"] == []
+    out = {(o["ticker"], o["amount"]): o["reason"] for o in body["other_income"]}
+    assert set(out) == {("ITSA4", "20.00"), ("HGLG11", "35.10")}
+    assert all(reason.startswith("Estimado do anúncio da B3") for reason in out.values())
+
+
+def test_the_export_carries_the_dismissed_estimates(api: TestClient, b3: FakeB3) -> None:
+    """LGPD: os estimados excluídos (só a carteira e a chave do anúncio) saem na exportação."""
+    login_with_trades(api)
+    sync(api)
+    [jcp] = auto(api)
+    assert api.delete(f"/income/{jcp['id']}", headers=WEB).status_code == 204
+
+    body = api.get("/account/export", headers=WEB).json()
+
+    assert body["version"] == 11
+    [dismissed] = body["income_auto_dismissals"]
+    assert set(dismissed) == {"portfolio_id", "key", "created_at"}
+    assert len(dismissed["key"]) == 64

@@ -12,12 +12,14 @@ from carteira.domain.money import Currency, Money
 BRL = Currency.BRL
 
 
-def jcp(rate: str, *, approved: date | None, pay: date = date(2026, 3, 2)) -> Announcement:
+def jcp(
+    rate: str, *, approved: date | None, pay: date = date(2026, 3, 2), com: date = date(2026, 2, 13)
+) -> Announcement:
     return Announcement(
         ticker="ITSA4",
         kind=IncomeKind.JCP,
         rate=Decimal(rate),
-        com_date=date(2026, 2, 13),
+        com_date=com,
         pay_date=pay,
         approved_on=approved,
         source_ref="BRITSAACNPR7|2026-02-13|2026-03-02|JCP",
@@ -58,17 +60,36 @@ def test_jcp_credited_in_2026_withholds_17_5_percent() -> None:
 
 
 @pytest.mark.fiscal
-def test_jcp_credited_in_2025_and_paid_in_2026_withholds_15_percent() -> None:
-    """A alíquota é a da data do crédito (aprovação), não a do pagamento."""
+def test_jcp_approved_in_2025_and_paid_in_2026_withholds_17_5_percent() -> None:
+    """Caso jcp-001, 2º anúncio (dúvida 20, decidida pelo dono em 28/11/2026): a aprovação
+    nem sempre é o crédito, então a estimativa é conservadora e usa a maior alíquota
+    entre a da aprovação e a do pagamento. Aprovado em 2025 e pago em 2026: 17,5%."""
     result = estimate(jcp("0.10", approved=date(2025, 12, 15)), Decimal(1000))
 
     assert result is not None
-    assert (result.gross.amount, result.withheld.amount) == (Decimal("100.00"), Decimal("15.00"))
-    assert result.event.amount.amount == Decimal("85.00")
+    assert (result.gross.amount, result.withheld.amount) == (Decimal("100.00"), Decimal("17.50"))
+    assert result.event.amount.amount == Decimal("82.50")
 
 
 @pytest.mark.fiscal
-def test_jcp_without_credit_date_uses_the_payment_date() -> None:
+def test_jcp_approved_and_paid_in_2025_withholds_15_percent() -> None:
+    """Caso jcp-001, 4º anúncio: aprovado e pago em 2025, antes da LC 224/2025: 15%."""
+    result = estimate(
+        jcp("0.10", approved=date(2025, 6, 10), pay=date(2025, 7, 15), com=date(2025, 6, 20)),
+        Decimal(1000),
+    )
+
+    assert result is not None
+    assert (result.withheld.amount, result.event.amount.amount) == (
+        Decimal("15.00"),
+        Decimal("85.00"),
+    )
+
+
+@pytest.mark.fiscal
+def test_jcp_without_approval_date_uses_the_payment_date() -> None:
+    """Caso jcp-001, sem aprovação: vale a alíquota do pagamento (02/03/2026: 17,5%, LC
+    224/2025)."""
     result = estimate(jcp("0.10", approved=None, pay=date(2026, 3, 2)), Decimal(1000))
 
     assert result is not None

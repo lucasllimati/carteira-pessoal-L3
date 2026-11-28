@@ -27,7 +27,7 @@
 - **Estimativa:**
   - quantidade na data com, recalculada do ledger da carteira em uso; data com ainda por vir não é estimada (só contada);
   - bruto = quantidade × valor por ação, a centavos; o IRRF do JCP sobre esse bruto arredondado;
-  - JCP com o IRRF da data do crédito (regra versionada: 15% até 2025, 17,5% desde 2026, LC 224/2025);
+  - JCP com o IRRF pela regra versionada (15% até 2025, 17,5% desde 2026, LC 224/2025); na virada, a maior alíquota entre a da aprovação e a do pagamento, porque a aprovação nem sempre é o crédito (decisão do dono em 28/11/2026, dúvida 20);
   - dividendos e rendimentos de FII sem retenção.
 - **Guardar:** como provento com `origin = 'auto'` e o bruto (migração 0015). O real ganha sempre:
   - no mesmo ativo, tipo e pagamento, cada provento manual ou importado cobre um anúncio (o de valor estimado mais próximo); os que sobram seguem estimados (dois JCPs pagos no mesmo dia e só um no arquivo);
@@ -46,7 +46,7 @@
 - **Rotas não documentadas:** podem mudar sem aviso; a validação estrita transforma mudança em aviso, não em dado errado.
 - **Exceção na regra:** o dono registra a exceção em `.claude/rules/pipelines.md` (a sessão do Claude não edita regras). Enquanto isso, este ADR é a autorização.
 - **Estimativa:** o valor é estimado (arredondamento e data do crédito podem diferir da corretora); a tela diz isso e o arquivo da B3 substitui.
-- **IRPF:** como o estimado entra no relatório anual está em decisão com o dono (fora das linhas com aviso, ou dentro com a marca de estimado); até lá entra como os outros proventos.
+- **IRPF:** o estimado nunca entra nas linhas nem no botão de copiar: fica em "fora destas linhas" com o motivo "declare o valor do informe" (decisão do dono em 28/11/2026, caso irpf-005). O real (importado ou manual) entra normalmente.
 - **Empresa que mudou de código:** a B3 reemite o ISIN com o código novo (MOTV3 tem `BRMOTVACNOR7`, conferido em 28/11/2026), então o anúncio casa com o ticker do ledger. Quem ainda tem o código antigo no ledger não recebe estimado.
 - **Fiagro e FII fora do tipo 7:** ficam sem estimado (a rota de fundos é chamada só com o tipo de FII).
 - **Desfazer a importação:** os estimados que o arquivo substituiu voltam na busca seguinte.

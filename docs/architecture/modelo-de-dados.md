@@ -163,7 +163,7 @@ Provento estimado que a pessoa excluiu (desde a 0015, ADR 0011): a próxima busc
 | dedupe_key | VARCHAR(64) | não | P3 | A mesma chave do estimado excluído (SHA-256 do ativo e do anúncio) |
 | created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
 
-- **Únicos:** `uq_income_auto_dismissals__portfolio_id_dedupe_key` · **LGPD:** fora da exportação (só hashes); apagar a conta ou a carteira apaga (cascade). O downgrade da 0015 apaga a tabela e os estimados.
+- **Únicos:** `uq_income_auto_dismissals__portfolio_id_dedupe_key` · **LGPD:** na exportação v11 (carteira, chave e data); apagar a conta ou a carteira apaga (cascade). O downgrade da 0015 apaga a tabela e os estimados.
 
 ## `user_asset_classes`
 

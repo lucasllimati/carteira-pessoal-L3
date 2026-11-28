@@ -24,7 +24,7 @@ Pedido do dono, em 23/11: "quero e preciso que implementem os proventos automát
   - amortização e outros tipos ficam fora, porque amortização reduz o custo e não é renda; o app avisa.
 - **Valor:** bruto = quantidade × valor por ação.
   - JCP: líquido = bruto − IRRF.
-  - IRRF do JCP, pela data do crédito (`approvedOn`; sem ela, a do pagamento), regra versionada em `domain/tax/rules.py`:
+  - IRRF do JCP, pela maior alíquota entre a da aprovação (`approvedOn`) e a do pagamento; sem aprovação, a do pagamento (dúvida 20), regra versionada em `domain/tax/rules.py`:
     - 15% até 31/12/2025 (Lei 9.249/1995, art. 9º, § 2º);
     - **17,5% desde 1º/1/2026** (LC 224/2025, que alterou o § 2º; Decreto 12.808/2025).
   - Dividendos e rendimentos de FII: líquido = bruto.
@@ -50,7 +50,7 @@ Pedido do dono, em 23/11: "quero e preciso que implementem os proventos automát
 
 ## Revisão (28/11/2026)
 
-As revisões de segurança, código e fiscal mudaram o desenho: busca em três fases (sem conexão presa durante a B3, gravação sob `lock_user`), cache por código, conciliação a cada busca (cria, atualiza, apaga o estimado velho dentro da janela da resposta), real casado por anúncio (`without_real`), manual substitui o estimado, excluído não volta (`income_auto_dismissals`), data com futura não é estimada, IRRF sobre o bruto arredondado. Detalhes no ADR 0011 e no histórico do threat model.
+As revisões de segurança, código e fiscal mudaram o desenho: busca em três fases (sem conexão presa durante a B3, gravação sob `lock_user`), cache por código, conciliação a cada busca (cria, atualiza, apaga o estimado velho dentro da janela da resposta), real casado por anúncio (`without_real`), manual substitui o estimado, excluído não volta (`income_auto_dismissals`), data com futura não é estimada, IRRF sobre o bruto arredondado. Decisões do dono no mesmo dia: o estimado fica fora das linhas do IRPF (caso irpf-005) e, na virada dos 17,5%, vale a maior alíquota entre aprovação e pagamento (dúvida 20). Detalhes no ADR 0011 e no histórico do threat model.
 
 ## Próximo PR
 

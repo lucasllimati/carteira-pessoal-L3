@@ -166,6 +166,8 @@ class B3IncomeProvider:
         if fresh:
             return found
         found = self._fetch(code, fund=fund, deadline=deadline)
+        if found is None and self._clock() > deadline:
+            return None  # prazo total estourado não é falha da B3: não guarda
         self._remember(code, fund=fund, found=found)
         return found
 
@@ -193,14 +195,11 @@ class B3IncomeProvider:
             with self._client.stream(
                 "GET", BASE_URL + path, headers=_HEADERS, timeout=timeout
             ) as response:
-                if response.status_code != httpx.codes.OK:
-                    return None
-                declared = response.headers.get("content-length", "")
-                if declared.isdigit() and int(declared) > MAX_RESPONSE_BYTES:
+                if not _acceptable(response):
                     return None
                 chunks: list[bytes] = []
                 size = 0
-                for chunk in response.iter_bytes():
+                for chunk in response.iter_bytes():  # sem compressão (recusada acima)
                     size += len(chunk)
                     if size > MAX_RESPONSE_BYTES or self._clock() > deadline:
                         return None
@@ -208,6 +207,17 @@ class B3IncomeProvider:
         except httpx.HTTPError:
             return None
         return b"".join(chunks) or None
+
+
+def _acceptable(response: httpx.Response) -> bool:
+    """HTTP 200, sem compressão (o limite precisa contar o que chega) e tamanho declarado
+    dentro do limite."""
+    if response.status_code != httpx.codes.OK:
+        return False
+    if response.headers.get("content-encoding", "identity") != "identity":
+        return False
+    declared = response.headers.get("content-length", "")
+    return not (declared.isdigit() and int(declared) > MAX_RESPONSE_BYTES)
 
 
 def _parse(body: bytes, code: str) -> tuple[list[Announcement], int]:

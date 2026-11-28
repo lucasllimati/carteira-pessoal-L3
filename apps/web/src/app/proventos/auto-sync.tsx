@@ -50,8 +50,8 @@ export function AutoSyncPanel({ onDone }: { onDone: () => Promise<void> }) {
         <p className="text-muted text-sm">
           Busca os proventos anunciados na B3 para os ativos desta carteira e estima o valor pela
           quantidade que você tinha na data com (JCP já com o IR retido). Envia só os códigos de 4
-          letras, como ITSA ou HGLG. Os valores são estimados: confira com um contador; regras podem
-          mudar.
+          letras, como ITSA ou HGLG. Os valores são estimados e ficam fora das linhas do Imposto de
+          renda: confira com um contador; regras podem mudar.
         </p>
         <p
           role="status"

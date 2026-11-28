@@ -279,7 +279,7 @@ function IncomeCard({ data, hidden }: { data: Irpf; hidden: boolean }) {
           title="Tributação exclusiva"
           group={income.jcp}
           hidden={hidden}
-          note="Valor como você registrou (o extrato da B3 traz o líquido), pelo ano do pagamento. JCP creditado num ano e pago no outro entra no informe do ano do crédito: confira no informe de rendimentos."
+          note="Valor como você registrou (o extrato da B3 traz o líquido), pelo ano do pagamento. JCP creditado num ano e pago no outro entra no informe do ano do crédito: confira no informe de rendimentos. Estimados do anúncio da B3 ficam em Fora destas linhas."
         />
       </div>
       {data.other_income.length > 0 && (

@@ -948,6 +948,14 @@ class IncomeRepository(_PortfolioScoped):
             .on_conflict_do_nothing(index_elements=["portfolio_id", "dedupe_key"])
         )
 
+    def list_dismissed(self, user_id: uuid.UUID) -> Sequence[IncomeAutoDismissalRow]:
+        """Para a exportação LGPD: carteira e chave de cada estimado excluído."""
+        return self._session.scalars(
+            select(IncomeAutoDismissalRow)
+            .where(self._owned(IncomeAutoDismissalRow, user_id))
+            .order_by(IncomeAutoDismissalRow.created_at, IncomeAutoDismissalRow.dedupe_key)
+        ).all()
+
     def dismissed_keys(self, user_id: uuid.UUID) -> set[str]:
         return set(
             self._session.scalars(
@@ -960,20 +968,22 @@ class IncomeRepository(_PortfolioScoped):
     def remove_auto(self, user_id: uuid.UUID, keys: Iterable[tuple[str, IncomeKind, date]]) -> int:
         """Apaga os estimados do mesmo ativo, tipo e pagamento (o real chegou). Quantos."""
         wanted = sorted({(ticker, kind.value, day) for ticker, kind, day in keys})
-        if not wanted:
-            return 0
-        removed = self._session.scalars(
-            delete(IncomeEventRow)
-            .where(
-                self._owned(IncomeEventRow, user_id),
-                IncomeEventRow.origin == "auto",
-                tuple_(IncomeEventRow.ticker, IncomeEventRow.kind, IncomeEventRow.pay_date).in_(
-                    wanted
-                ),
+        removed = 0
+        for start in range(0, len(wanted), INSERT_BATCH_SIZE):  # 3 parâmetros por trio
+            removed += len(
+                self._session.scalars(
+                    delete(IncomeEventRow)
+                    .where(
+                        self._owned(IncomeEventRow, user_id),
+                        IncomeEventRow.origin == "auto",
+                        tuple_(
+                            IncomeEventRow.ticker, IncomeEventRow.kind, IncomeEventRow.pay_date
+                        ).in_(wanted[start : start + INSERT_BATCH_SIZE]),
+                    )
+                    .returning(IncomeEventRow.id)
+                ).all()
             )
-            .returning(IncomeEventRow.id)
-        ).all()
-        return len(removed)
+        return removed
 
     def get(self, user_id: uuid.UUID, event_id: uuid.UUID) -> IncomeEventRow | None:
         return self._session.scalar(

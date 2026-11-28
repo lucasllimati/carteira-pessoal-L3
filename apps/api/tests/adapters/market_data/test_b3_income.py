@@ -328,13 +328,53 @@ def test_a_failure_waits_ten_minutes_before_asking_again() -> None:
 
 
 def test_no_cookie_is_kept_and_the_client_is_generic() -> None:
+    """Duas buscas em sequência (sem paralelismo nem cache): o cookie da primeira
+    resposta nunca volta na segunda, e o jar fica vazio."""
+
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json=COMPANY, headers={"set-cookie": "track=1; Path=/"})
 
     b3, seen = provider(handler)
 
-    b3.announcements(companies=["ABCD", "EFGH"], funds=[])
+    b3.announcements(companies=["ABCD"], funds=[])
+    b3.announcements(companies=["EFGH"], funds=[])
 
+    assert len(seen) == 2
     assert all("cookie" not in r.headers for r in seen)
+    assert len(b3._client.cookies.jar) == 0
     assert {r.headers["user-agent"] for r in seen} == {"Mozilla/5.0 (compatible)"}
     assert {r.headers["accept-encoding"] for r in seen} == {"identity"}
+
+
+def test_a_compressed_answer_is_refused() -> None:
+    """`Accept-Encoding: identity` é só um pedido: resposta comprimida vira falha, sem
+    descomprimir (o limite de 2 MB conta o que chega)."""
+    import gzip  # noqa: PLC0415
+
+    body = gzip.compress(json.dumps(COMPANY).encode())
+    b3, _ = provider(
+        lambda _: httpx.Response(200, content=body, headers={"content-encoding": "gzip"})
+    )
+
+    fetched = b3.announcements(companies=["ABCD"], funds=[])
+
+    assert (fetched.announcements, fetched.failed) == ([], ["ABCD"])
+
+
+def test_a_code_left_out_by_the_deadline_is_not_kept_as_a_failure() -> None:
+    """Prazo total estourado não é falha da B3: a próxima busca pergunta de novo."""
+    clock = Clock()
+    seen: list[httpx.Request] = []
+
+    def slow(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        clock.now += 46  # passa do prazo total de 45 s
+        return answer(request)
+
+    b3 = B3IncomeProvider(httpx.Client(transport=httpx.MockTransport(slow)), clock=clock)
+
+    first = b3.announcements(companies=["ABCD"], funds=[])
+    again = b3.announcements(companies=["ABCD"], funds=[])
+
+    assert first.failed == again.failed == ["ABCD"]
+    assert len(seen) == 2
