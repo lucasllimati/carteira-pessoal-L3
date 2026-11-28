@@ -239,7 +239,7 @@ function WhereCard({
   const [view, setView] = useState<"classes" | "assets">("classes");
   const held = classes.filter((c) => c.positions > 0);
   return (
-    <section aria-labelledby="onde-esta" className="bg-surface rounded-2xl p-5 sm:p-6">
+    <section aria-labelledby="onde-esta" className="bg-surface @container rounded-2xl p-5 sm:p-6">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <h2 id="onde-esta" className="font-display text-lg font-semibold">
           Onde está o dinheiro
@@ -278,12 +278,12 @@ function WhereCard({
               return (
                 <li
                   key={slice.asset_class}
-                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 sm:grid-cols-[7rem_minmax(0,1fr)_4.5rem_7.5rem]"
+                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 @lg:grid-cols-[7rem_minmax(0,1fr)_4.5rem_7.5rem]"
                 >
                   <span className="truncate text-sm font-semibold">
                     {CLASS_LABEL[slice.asset_class]}
                   </span>
-                  <span className="text-right text-sm tabular-nums sm:order-last">
+                  <span className="text-right text-sm tabular-nums @lg:order-last">
                     {formatMoney(slice.current_value, currency, hidden)}
                   </span>
                   <span aria-hidden="true" className="bg-mist h-2 overflow-hidden rounded-full">
