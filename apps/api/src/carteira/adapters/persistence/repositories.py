@@ -20,6 +20,7 @@ from carteira.adapters.persistence.models import (
     HoldingEntryRow,
     HoldingRow,
     ImportRow,
+    IncomeAutoDismissalRow,
     IncomeEventRow,
     IndexRateRow,
     LoginChallengeRow,
@@ -200,6 +201,7 @@ _ScopedTable = (
     | type[AllocationTargetRow]
     | type[AssetSettingsRow]
     | type[IncomeEventRow]
+    | type[IncomeAutoDismissalRow]
     | type[CorporateEventRow]
     | type[HoldingRow]
     | type[HoldingEntryRow]
@@ -773,7 +775,7 @@ class AllocationRepository(_PortfolioScoped):
 
 
 class IncomeRepository(_PortfolioScoped):
-    """Proventos de um usuário (manuais e importados)."""
+    """Proventos de um usuário (manuais, importados e automáticos)."""
 
     def list_rows(self, user_id: uuid.UUID) -> Sequence[IncomeEventRow]:
         return self._session.scalars(
@@ -830,6 +832,7 @@ class IncomeRepository(_PortfolioScoped):
                 "amount": event.amount.amount,
                 "currency": event.amount.currency.value,
                 "dedupe_key": key,
+                "origin": "import" if import_id is not None else "manual",
             }
             for event, key in events
         ]
@@ -843,6 +846,144 @@ class IncomeRepository(_PortfolioScoped):
             )
             inserted.extend(self._session.scalars(statement).all())
         return inserted
+
+    def add_auto(
+        self, user_id: uuid.UUID, items: Sequence[tuple[IncomeEvent, Decimal, str]]
+    ) -> int:
+        """Proventos estimados do anúncio público (origem `auto`, com o bruto). Idempotente
+        pela chave; devolve quantos entraram."""
+        if not items:
+            return 0
+        rows = [
+            {
+                "id": uuid.uuid4(),
+                "user_id": user_id,
+                "portfolio_id": self._target,
+                "import_id": None,
+                "ticker": event.ticker,
+                "kind": event.kind.value,
+                "pay_date": event.pay_date,
+                "ex_date": event.ex_date,
+                "quantity": event.quantity,
+                "amount": event.amount.amount,
+                "currency": event.amount.currency.value,
+                "dedupe_key": key,
+                "origin": "auto",
+                "gross_amount": gross,
+            }
+            for event, gross, key in items
+        ]
+        inserted = 0
+        for start in range(0, len(rows), INSERT_BATCH_SIZE):
+            inserted += len(
+                self._session.scalars(
+                    insert(IncomeEventRow)
+                    .values(rows[start : start + INSERT_BATCH_SIZE])
+                    .on_conflict_do_nothing(index_elements=["portfolio_id", "dedupe_key"])
+                    .returning(IncomeEventRow.id)
+                ).all()
+            )
+        return inserted
+
+    def list_auto(self, user_id: uuid.UUID) -> Sequence[IncomeEventRow]:
+        return self._session.scalars(
+            select(IncomeEventRow)
+            .where(self._owned(IncomeEventRow, user_id), IncomeEventRow.origin == "auto")
+            .order_by(IncomeEventRow.pay_date, IncomeEventRow.dedupe_key)
+        ).all()
+
+    def update_auto(
+        self, user_id: uuid.UUID, changes: Sequence[tuple[uuid.UUID, IncomeEvent, Decimal]]
+    ) -> None:
+        """Novo valor de um estimado (a posição na data com mudou no ledger)."""
+        for row_id, event, gross in changes:
+            self._session.execute(
+                update(IncomeEventRow)
+                .where(
+                    self._owned(IncomeEventRow, user_id),
+                    IncomeEventRow.origin == "auto",
+                    IncomeEventRow.id == row_id,
+                )
+                .values(amount=event.amount.amount, gross_amount=gross, quantity=event.quantity)
+            )
+
+    def delete_ids(self, user_id: uuid.UUID, ids: Sequence[uuid.UUID]) -> int:
+        """Apaga estimados pelo id (o anúncio mudou ou a posição sumiu). Quantos."""
+        if not ids:
+            return 0
+        removed = self._session.scalars(
+            delete(IncomeEventRow)
+            .where(
+                self._owned(IncomeEventRow, user_id),
+                IncomeEventRow.origin == "auto",
+                IncomeEventRow.id.in_(list(ids)),
+            )
+            .returning(IncomeEventRow.id)
+        ).all()
+        return len(removed)
+
+    def real_amounts(self, user_id: uuid.UUID) -> dict[tuple[str, IncomeKind, date], list[Decimal]]:
+        """Valores dos proventos reais (manuais e do arquivo) por ativo, tipo e pagamento:
+        o anúncio que já tem o real não gera estimado (`domain.income_auto.without_real`)."""
+        rows = self._session.execute(
+            select(
+                IncomeEventRow.ticker,
+                IncomeEventRow.kind,
+                IncomeEventRow.pay_date,
+                IncomeEventRow.amount,
+            ).where(self._owned(IncomeEventRow, user_id), IncomeEventRow.origin != "auto")
+        )
+        found: dict[tuple[str, IncomeKind, date], list[Decimal]] = {}
+        for row in rows:
+            found.setdefault((row.ticker, IncomeKind(row.kind), row.pay_date), []).append(
+                row.amount
+            )
+        return found
+
+    def dismiss(self, user_id: uuid.UUID, key: str) -> None:
+        """Lembra o estimado que a pessoa excluiu (a próxima busca não o recria)."""
+        self._session.execute(
+            insert(IncomeAutoDismissalRow)
+            .values(user_id=user_id, portfolio_id=self._target, dedupe_key=key)
+            .on_conflict_do_nothing(index_elements=["portfolio_id", "dedupe_key"])
+        )
+
+    def list_dismissed(self, user_id: uuid.UUID) -> Sequence[IncomeAutoDismissalRow]:
+        """Para a exportação LGPD: carteira e chave de cada estimado excluído."""
+        return self._session.scalars(
+            select(IncomeAutoDismissalRow)
+            .where(self._owned(IncomeAutoDismissalRow, user_id))
+            .order_by(IncomeAutoDismissalRow.created_at, IncomeAutoDismissalRow.dedupe_key)
+        ).all()
+
+    def dismissed_keys(self, user_id: uuid.UUID) -> set[str]:
+        return set(
+            self._session.scalars(
+                select(IncomeAutoDismissalRow.dedupe_key).where(
+                    self._owned(IncomeAutoDismissalRow, user_id)
+                )
+            )
+        )
+
+    def remove_auto(self, user_id: uuid.UUID, keys: Iterable[tuple[str, IncomeKind, date]]) -> int:
+        """Apaga os estimados do mesmo ativo, tipo e pagamento (o real chegou). Quantos."""
+        wanted = sorted({(ticker, kind.value, day) for ticker, kind, day in keys})
+        removed = 0
+        for start in range(0, len(wanted), INSERT_BATCH_SIZE):  # 3 parâmetros por trio
+            removed += len(
+                self._session.scalars(
+                    delete(IncomeEventRow)
+                    .where(
+                        self._owned(IncomeEventRow, user_id),
+                        IncomeEventRow.origin == "auto",
+                        tuple_(
+                            IncomeEventRow.ticker, IncomeEventRow.kind, IncomeEventRow.pay_date
+                        ).in_(wanted[start : start + INSERT_BATCH_SIZE]),
+                    )
+                    .returning(IncomeEventRow.id)
+                ).all()
+            )
+        return removed
 
     def get(self, user_id: uuid.UUID, event_id: uuid.UUID) -> IncomeEventRow | None:
         return self._session.scalar(

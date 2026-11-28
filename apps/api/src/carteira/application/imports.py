@@ -239,7 +239,7 @@ def _import_statement(  # noqa: PLR0917 - etapa interna de import_file
         trades_read=total,
         trades_inserted=0,
     )
-    income = _store_income(repos, user_id, row.id, parsed.income)
+    income, replaced = _store_income(repos, user_id, row.id, parsed.income)
     positions = _store_positions(repos, user_id, row.id, parsed)
     fixed = _store_fixed_income(repos, user_id, row.id, parsed.fixed_income)
     inserted = income + positions.trades + positions.events + fixed
@@ -248,7 +248,8 @@ def _import_statement(  # noqa: PLR0917 - etapa interna de import_file
         user_id,
         "import.created",
         f"{safe_name}: {positions.trades} lançamento(s), {positions.events} evento(s), "
-        f"{income} provento(s), {fixed} movimento(s) de renda fixa",
+        f"{income} provento(s), {fixed} movimento(s) de renda fixa"
+        + (f", {replaced} estimado(s) substituído(s)" if replaced else ""),
     )
     return ImportResult(
         import_id=row.id,
@@ -274,11 +275,14 @@ def _import_statement(  # noqa: PLR0917 - etapa interna de import_file
 
 def _store_income(
     repos: Repositories, user_id: uuid.UUID, import_id: uuid.UUID, events: list[IncomeEvent]
-) -> int:
+) -> tuple[int, int]:
+    """Grava os proventos do arquivo: (novos, estimados substituídos)."""
+    # O valor real chegou: os estimados do mesmo ativo, tipo e pagamento saem (ADR 0011).
+    replaced = repos.income.remove_auto(user_id, [(e.ticker, e.kind, e.pay_date) for e in events])
     keys = income_dedupe_keys(events)
     known = repos.income.existing_keys(user_id, keys)
     new = [(event, key) for event, key in zip(events, keys, strict=True) if key not in known]
-    return len(repos.income.add_events(user_id, import_id, new))
+    return len(repos.income.add_events(user_id, import_id, new)), replaced
 
 
 @dataclass(frozen=True, slots=True)

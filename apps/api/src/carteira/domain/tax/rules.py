@@ -193,3 +193,26 @@ def monthly_rules_cover(day: date) -> bool:
         DARF_CODE,
     ]
     return all(any(version.covers(day) for version in versions) for versions in groups)
+
+
+# IRRF sobre juros sobre capital próprio (JCP) pago a pessoa física: tributação exclusiva
+# na fonte, na data do pagamento ou do crédito (Perguntão 2026, pergunta 320).
+_LEI_9249 = "https://www.planalto.gov.br/ccivil_03/leis/l9249.htm"
+_LC_224 = "https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp224.htm"
+JCP_WITHHOLDING: tuple[Versioned[Decimal], ...] = (
+    Versioned(
+        Decimal("0.15"),
+        date(1996, 1, 1),
+        date(2025, 12, 31),
+        (LegalSource("Lei 9.249/1995, art. 9º, § 2º (redação original)", _LEI_9249),),
+    ),
+    Versioned(
+        Decimal("0.175"),
+        date(2026, 1, 1),
+        None,
+        (
+            LegalSource("Lei 9.249/1995, art. 9º, § 2º, na redação da LC 224/2025", _LEI_9249),
+            LegalSource("Lei Complementar 224/2025 (efeitos desde 1º/1/2026)", _LC_224),
+        ),
+    ),
+)

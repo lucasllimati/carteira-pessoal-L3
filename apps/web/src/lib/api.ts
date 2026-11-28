@@ -428,10 +428,20 @@ export type IncomeEventItem = {
   amount: string;
   quantity: string | null;
   currency: CurrencyCode;
-  source: "manual" | "import";
+  /** `auto` = estimado do anúncio público da B3 (o arquivo da B3 traz o valor exato). */
+  source: "manual" | "import" | "auto";
+  /** Só nos estimados: o bruto antes do IR retido; `amount` é o líquido. */
+  gross_amount: string | null;
   import_file_name: string | null;
   created_at: string;
 };
+
+/**
+ * Proventos estimados a partir dos anúncios públicos da B3, para a carteira em uso. Sai
+ * só o código de 4 letras de cada empresa ou fundo.
+ */
+export const syncAutoIncome = () =>
+  request<import("./income-auto").AutoSyncResult>("/income/auto-sync", { method: "POST" });
 
 export type IncomeOverview = {
   summary: IncomeSummary[];

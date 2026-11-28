@@ -205,6 +205,7 @@ _EVENT_KINDS = "('split', 'reverse_split', 'bonus', 'subscription')"
 _HOLDING_ENTRY_KINDS = "('deposit', 'withdrawal', 'balance', 'close')"
 _INDEX_SERIES = "('cdi')"
 _INCOME_KINDS = "('dividendo', 'jcp', 'rendimento', 'outro')"
+_INCOME_ORIGINS = "('manual', 'import', 'auto')"
 _CURRENCIES = "('BRL', 'USD')"
 
 
@@ -289,7 +290,8 @@ class AssetSettingsRow(_Timestamps, Base):
 
 
 class IncomeEventRow(_Timestamps, Base):
-    """Provento recebido. `import_id` nulo = lançado à mão; desfazer a importação apaga."""
+    """Provento. `origin`: `manual` (lançado à mão), `import` (arquivo; desfazer a
+    importação apaga) ou `auto` (estimado do anúncio público da B3, ADR 0011)."""
 
     __tablename__ = "income_events"
     __table_args__ = (
@@ -310,6 +312,8 @@ class IncomeEventRow(_Timestamps, Base):
         CheckConstraint(f"kind IN {_INCOME_KINDS}", name="kind_valid"),
         CheckConstraint(f"currency IN {_CURRENCIES}", name="currency_valid"),
         CheckConstraint("ex_date IS NULL OR ex_date <= pay_date", name="ex_date_before_payment"),
+        CheckConstraint(f"origin IN {_INCOME_ORIGINS}", name="origin_valid"),
+        CheckConstraint("gross_amount IS NULL OR gross_amount >= amount", name="gross_not_below"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
@@ -324,6 +328,28 @@ class IncomeEventRow(_Timestamps, Base):
     quantity: Mapped[Decimal | None] = mapped_column(Numeric(28, 10))
     amount: Mapped[Decimal] = mapped_column(Numeric(20, 2))
     currency: Mapped[str] = mapped_column(String(3))
+    dedupe_key: Mapped[str] = mapped_column(String(64))
+    origin: Mapped[str] = mapped_column(String(8), server_default="manual")
+    # Valor bruto (antes do IRRF), só nos estimados: o líquido fica em `amount`.
+    gross_amount: Mapped[Decimal | None] = mapped_column(Numeric(20, 2))
+
+
+class IncomeAutoDismissalRow(_Timestamps, Base):
+    """Provento estimado que a pessoa excluiu (ADR 0011): a próxima busca na B3 não o
+    traz de volta. Guarda só a chave do anúncio (hash), sem ativo nem valor."""
+
+    __tablename__ = "income_auto_dismissals"
+    __table_args__ = (
+        UniqueConstraint("portfolio_id", "dedupe_key"),
+        Index(None, "user_id"),
+        ForeignKeyConstraint(
+            ["user_id", "portfolio_id"], ["portfolios.user_id", "portfolios.id"], ondelete="CASCADE"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    portfolio_id: Mapped[uuid.UUID] = mapped_column()
     dedupe_key: Mapped[str] = mapped_column(String(64))
 
 

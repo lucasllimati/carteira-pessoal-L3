@@ -1,0 +1,452 @@
+"""`POST /income/auto-sync`: proventos estimados dos anúncios públicos da B3 (provedor
+falso, sem rede), com a quantidade na data com e sem duplicar o real."""
+
+import io
+from collections.abc import Iterable, Iterator
+from datetime import date
+from decimal import Decimal
+
+import pytest
+from fastapi.testclient import TestClient
+from openpyxl import Workbook
+
+from carteira.api.deps import today
+from carteira.api.routes.income import get_income_provider
+from carteira.domain.income import IncomeKind
+from carteira.domain.income_auto import Announcement, AnnouncementFetch
+
+pytestmark = pytest.mark.integration
+
+WEB = {"x-carteira-client": "web"}
+PASSWORD = "cavalo bateria grampo correto"
+TRADES = "\n".join(
+    [
+        "data;ticker;operacao;quantidade;preco;custos",
+        "05/01/2026;ITSA4;compra;1000;10,00;0",
+        "01/10/2026;HGLG11;compra;30;160,00;0",
+    ]
+).encode()
+
+
+def announcement(
+    ticker: str, kind: IncomeKind, rate: str, com: date, pay: date, *, approved: date | None = None
+) -> Announcement:
+    return Announcement(
+        ticker, kind, Decimal(rate), com, pay, approved, f"{ticker}|{com}|{pay}|{kind}"
+    )
+
+
+ANNOUNCED = [
+    announcement(
+        "ITSA4",
+        IncomeKind.JCP,
+        "0.0242425",
+        date(2026, 2, 13),
+        date(2026, 3, 2),
+        approved=date(2026, 1, 20),
+    ),
+    announcement("ITSA3", IncomeKind.DIVIDEND, "0.10", date(2026, 2, 13), date(2026, 3, 2)),
+    announcement("HGLG11", IncomeKind.FII_INCOME, "1.17", date(2026, 10, 30), date(2026, 11, 16)),
+    announcement("ITSA4", IncomeKind.DIVIDEND, "0.05", date(2025, 12, 1), date(2025, 12, 30)),
+]
+
+
+class FakeB3:
+    def __init__(self) -> None:
+        self.asked: list[tuple[list[str], list[str]]] = []
+        self.failing: list[str] = []
+        self.announced = list(ANNOUNCED)
+
+    def announcements(self, *, companies: Iterable[str], funds: Iterable[str]) -> AnnouncementFetch:
+        self.asked.append((sorted(companies), sorted(funds)))
+        return AnnouncementFetch(list(self.announced), list(self.failing), 2)
+
+
+@pytest.fixture
+def b3(api: TestClient) -> Iterator[FakeB3]:
+    fake = FakeB3()
+    overrides = api.app.dependency_overrides  # type: ignore[attr-defined]
+    overrides[today] = lambda: date(2026, 11, 20)
+    overrides[get_income_provider] = lambda: fake
+    yield fake
+    for dependency in (today, get_income_provider):
+        overrides.pop(dependency, None)
+
+
+def login_with_trades(api: TestClient, email: str = "ana@example.com") -> str:
+    api.cookies.clear()
+    response = api.post("/auth/register", json={"email": email, "password": PASSWORD}, headers=WEB)
+    assert response.status_code == 201
+    sent = api.post(
+        "/imports", files={"file": ("lancamentos.csv", TRADES, "text/csv")}, headers=WEB
+    )
+    assert sent.status_code == 201, sent.text
+    return str(sent.json()["import_id"])
+
+
+def sync(api: TestClient, headers: dict[str, str] | None = None) -> dict[str, object]:
+    response = api.post("/income/auto-sync", headers={**WEB, **(headers or {})})
+    assert response.status_code == 200, response.text
+    return response.json()  # type: ignore[no-any-return]
+
+
+def events(api: TestClient, headers: dict[str, str] | None = None) -> list[dict[str, object]]:
+    response = api.get("/income", headers={**WEB, **(headers or {})})
+    return response.json()["events"]  # type: ignore[no-any-return]
+
+
+def auto(api: TestClient, ticker: str = "ITSA4") -> list[dict[str, object]]:
+    return [e for e in events(api) if e["source"] == "auto" and e["ticker"] == ticker]
+
+
+def test_estimates_from_the_position_at_the_record_date(api: TestClient, b3: FakeB3) -> None:
+    login_with_trades(api)
+
+    result = sync(api)
+
+    assert result == {
+        "created": 2,
+        "updated": 0,
+        "removed": 0,
+        "already": 0,
+        "without_position": 1,
+        "upcoming": 0,
+        "ignored": 2,
+        "failed": [],
+    }
+    assert b3.asked == [(["ITSA"], ["HGLG"])]
+    found = {(e["ticker"], e["kind"]): e for e in events(api)}
+    jcp = found[("ITSA4", "jcp")]
+    assert (jcp["amount"], jcp["gross_amount"], jcp["source"]) == ("20.00", "24.24", "auto")
+    assert (jcp["ex_date"], jcp["quantity"]) == ("2026-02-13", "1000")
+    fii = found[("HGLG11", "rendimento")]
+    assert (fii["amount"], fii["gross_amount"]) == ("35.10", "35.10")
+
+
+def test_a_second_lookup_creates_nothing(api: TestClient, b3: FakeB3) -> None:
+    login_with_trades(api)
+    sync(api)
+
+    again = sync(api)
+
+    assert (again["created"], again["already"]) == (0, 2)
+    assert len(events(api)) == 2
+
+
+def test_an_income_already_entered_by_hand_is_not_duplicated(api: TestClient, b3: FakeB3) -> None:
+    login_with_trades(api)
+    manual = {"pay_date": "2026-03-02", "ticker": "ITSA4", "kind": "jcp", "amount": "19.99"}
+    assert api.post("/income", json=manual, headers=WEB).status_code == 201
+
+    result = sync(api)
+
+    assert (result["created"], result["already"]) == (1, 1)
+    assert [e["source"] for e in events(api) if e["ticker"] == "ITSA4"] == ["manual"]
+
+
+def movimentacao(*rows: list[object]) -> bytes:
+    workbook = Workbook()
+    sheet = workbook.active
+    assert sheet is not None
+    sheet.append(
+        [
+            "Entrada/Saída",
+            "Data",
+            "Movimentação",
+            "Produto",
+            "Instituição",
+            "Quantidade",
+            "Preço unitário",
+            "Valor da Operação",
+        ]
+    )
+    for row in rows:
+        sheet.append(row)
+    buffer = io.BytesIO()
+    workbook.save(buffer)
+    return buffer.getvalue()
+
+
+def test_the_b3_file_replaces_the_estimate(api: TestClient, b3: FakeB3) -> None:
+    login_with_trades(api)
+    sync(api)
+    statement = movimentacao(
+        [
+            "Credito",
+            "02/03/2026",
+            "Juros Sobre Capital Próprio",
+            "ITSA4 - ITAUSA",
+            "CORRETORA",
+            1000,
+            0.02,
+            20.01,
+        ]
+    )
+
+    sent = api.post(
+        "/imports", files={"file": ("mov.xlsx", statement, "application/octet-stream")}, headers=WEB
+    )
+
+    assert sent.status_code == 201, sent.text
+    itsa = [e for e in events(api) if e["ticker"] == "ITSA4"]
+    assert [(e["source"], e["amount"]) for e in itsa] == [("import", "20.01")]
+
+
+def test_a_failure_at_b3_is_reported_and_nothing_breaks(api: TestClient, b3: FakeB3) -> None:
+    login_with_trades(api)
+    b3.failing = ["HGLG"]
+
+    result = sync(api)
+
+    assert result["failed"] == ["HGLG"]
+
+
+def test_automatic_income_belongs_to_its_owner(api: TestClient, b3: FakeB3) -> None:
+    login_with_trades(api, "ana@example.com")
+    sync(api)
+    api.cookies.clear()
+    api.post("/auth/register", json={"email": "bia@example.com", "password": PASSWORD}, headers=WEB)
+
+    result = sync(api)
+
+    assert result["created"] == 0
+    assert b3.asked[-1] == ([], [])
+    assert events(api) == []
+
+
+def test_the_lookup_needs_the_web_header_and_login(api: TestClient, b3: FakeB3) -> None:
+    api.cookies.clear()
+    assert api.post("/income/auto-sync", headers=WEB).status_code == 401
+    login_with_trades(api)
+
+    assert api.post("/income/auto-sync").status_code == 403
+    assert b3.asked == []
+
+
+def test_one_lookup_per_person_at_a_time(api: TestClient, b3: FakeB3) -> None:
+    from carteira.api.report_gate import ReportBusyError, get_income_sync_gate  # noqa: PLC0415
+
+    class Busy:
+        def slot(self, _user: object) -> object:
+            raise ReportBusyError(per_user=True)
+
+    login_with_trades(api)
+    api.app.dependency_overrides[get_income_sync_gate] = Busy  # type: ignore[attr-defined]
+    try:
+        response = api.post("/income/auto-sync", headers=WEB)
+    finally:
+        api.app.dependency_overrides.pop(get_income_sync_gate, None)  # type: ignore[attr-defined]
+
+    assert response.status_code == 429
+    assert b3.asked == []
+
+
+def test_a_rescheduled_payment_replaces_the_old_estimate(api: TestClient, b3: FakeB3) -> None:
+    login_with_trades(api)
+    sync(api)
+    b3.announced[0] = announcement(
+        "ITSA4",
+        IncomeKind.JCP,
+        "0.0242425",
+        date(2026, 2, 13),
+        date(2026, 4, 1),
+        approved=date(2026, 1, 20),
+    )
+
+    result = sync(api)
+
+    assert (result["created"], result["removed"]) == (1, 1)
+    assert [e["pay_date"] for e in auto(api)] == ["2026-04-01"]
+
+
+def test_a_position_change_updates_the_estimate(api: TestClient, b3: FakeB3) -> None:
+    login_with_trades(api)
+    sync(api)
+    sale = {
+        "trade_date": "2026-02-02",
+        "ticker": "ITSA4",
+        "side": "sell",
+        "quantity": "500",
+        "unit_price": "11.00",
+        "fees": "0",
+        "currency": "BRL",
+    }
+    assert api.post("/trades", json=sale, headers=WEB).status_code == 201
+
+    result = sync(api)
+
+    assert (result["created"], result["updated"]) == (0, 1)
+    [jcp] = auto(api)
+    assert (jcp["quantity"], jcp["gross_amount"], jcp["amount"]) == ("500", "12.12", "10.00")
+
+
+def test_a_record_date_still_ahead_is_not_estimated(api: TestClient, b3: FakeB3) -> None:
+    login_with_trades(api)
+    b3.announced.append(
+        announcement("ITSA4", IncomeKind.DIVIDEND, "0.02", date(2026, 12, 1), date(2026, 12, 20))
+    )
+
+    result = sync(api)
+
+    assert (result["created"], result["upcoming"]) == (2, 1)
+    assert all(e["pay_date"] != "2026-12-20" for e in events(api))
+
+
+def test_a_deleted_estimate_does_not_come_back(api: TestClient, b3: FakeB3) -> None:
+    login_with_trades(api)
+    sync(api)
+    [jcp] = auto(api)
+    assert api.delete(f"/income/{jcp['id']}", headers=WEB).status_code == 204
+
+    result = sync(api)
+
+    assert result["created"] == 0
+    assert auto(api) == []
+
+
+def test_income_entered_by_hand_replaces_the_estimate(api: TestClient, b3: FakeB3) -> None:
+    login_with_trades(api)
+    sync(api)
+    manual = {"pay_date": "2026-03-02", "ticker": "ITSA4", "kind": "jcp", "amount": "20.01"}
+
+    assert api.post("/income", json=manual, headers=WEB).status_code == 201
+
+    itsa = [e for e in events(api) if e["ticker"] == "ITSA4"]
+    assert [(e["source"], e["amount"]) for e in itsa] == [("manual", "20.01")]
+    assert sync(api)["created"] == 0
+
+
+def test_two_jcps_paid_together_and_one_real_keep_the_other(api: TestClient, b3: FakeB3) -> None:
+    login_with_trades(api)
+    b3.announced.append(
+        announcement(
+            "ITSA4",
+            IncomeKind.JCP,
+            "0.05",
+            date(2026, 2, 13),
+            date(2026, 3, 2),
+            approved=date(2026, 1, 20),
+        )
+    )
+    # 1.000 x R$ 0,05 = R$ 50,00 bruto; 17,5% = R$ 8,75; R$ 41,25 líquido.
+    manual = {"pay_date": "2026-03-02", "ticker": "ITSA4", "kind": "jcp", "amount": "41.25"}
+    assert api.post("/income", json=manual, headers=WEB).status_code == 201
+
+    sync(api)
+
+    assert [e["amount"] for e in auto(api)] == ["20.00"]
+
+
+def test_undoing_the_import_brings_the_estimate_back(api: TestClient, b3: FakeB3) -> None:
+    login_with_trades(api)
+    sync(api)
+    statement = movimentacao(
+        [
+            "Credito",
+            "02/03/2026",
+            "Juros Sobre Capital Próprio",
+            "ITSA4 - ITAUSA",
+            "CORRETORA",
+            1000,
+            0.02,
+            20.01,
+        ]
+    )
+    sent = api.post(
+        "/imports", files={"file": ("mov.xlsx", statement, "application/octet-stream")}, headers=WEB
+    )
+    assert sent.status_code == 201, sent.text
+    assert auto(api) == []
+    assert api.delete(f"/imports/{sent.json()['import_id']}", headers=WEB).status_code == 204
+
+    result = sync(api)
+
+    assert result["created"] == 1
+    assert [e["amount"] for e in auto(api)] == ["20.00"]
+
+
+def test_estimates_stay_in_their_portfolio(api: TestClient, b3: FakeB3) -> None:
+    """Isolamento entre carteiras da mesma pessoa: a busca e o arquivo de uma carteira não
+    leem nem apagam o estimado da outra."""
+    login_with_trades(api)
+    sync(api)
+    created = api.post("/portfolios", json={"name": "Acompanhamento"}, headers=WEB)
+    assert created.status_code == 201, created.text
+    other = {"X-Carteira-Portfolio": created.json()["id"]}
+    sent = api.post(
+        "/imports",
+        files={"file": ("lancamentos.csv", TRADES, "text/csv")},
+        headers={**WEB, **other},
+    )
+    assert sent.status_code == 201, sent.text
+    statement = movimentacao(
+        ["Credito", "02/03/2026", "Juros Sobre Capital Próprio", "ITSA4 - ITAUSA", "X", 1000, 0, 20]
+    )
+    api.post(
+        "/imports",
+        files={"file": ("mov.xlsx", statement, "application/octet-stream")},
+        headers={**WEB, **other},
+    )
+
+    in_other = sync(api, other)
+
+    assert in_other["created"] == 1  # o HGLG11; o JCP já tem o real nesta carteira
+    assert [e["source"] for e in events(api) if e["ticker"] == "ITSA4"] == ["auto"]
+    assert len(events(api, other)) == 2
+
+
+def test_an_unknown_portfolio_is_not_found(api: TestClient, b3: FakeB3) -> None:
+    login_with_trades(api)
+
+    response = api.post(
+        "/income/auto-sync",
+        headers={**WEB, "X-Carteira-Portfolio": "00000000-0000-0000-0000-000000000000"},
+    )
+
+    assert response.status_code == 404
+    assert b3.asked == []
+
+
+def test_the_export_carries_the_origin_and_the_gross(api: TestClient, b3: FakeB3) -> None:
+    login_with_trades(api)
+    sync(api)
+
+    body = api.get("/account/export", headers=WEB).json()
+
+    found = {(e["ticker"], e["origin"], e["gross_amount"]) for e in body["income_events"]}
+    assert found == {("ITSA4", "auto", "24.24"), ("HGLG11", "auto", "35.10")}
+    assert all("dedupe_key" not in e for e in body["income_events"])
+
+
+@pytest.mark.fiscal
+def test_estimates_stay_out_of_the_irpf_lines(api: TestClient, b3: FakeB3) -> None:
+    """Caso irpf-005 (decisão do dono em 28/11/2026): o estimado do anúncio da B3 não vai
+    para as linhas do IRPF (nem para o botão de copiar); fica em "fora destas linhas" com
+    o motivo, porque a declaração usa o valor do informe de rendimentos."""
+    login_with_trades(api)
+    sync(api)
+    manual = {"pay_date": "2026-05-04", "ticker": "ITSA4", "kind": "jcp", "amount": "7.00"}
+    assert api.post("/income", json=manual, headers=WEB).status_code == 201
+
+    body = api.get("/tax/irpf", params={"year": 2026}, headers=WEB).json()
+
+    assert body["income"]["jcp"]["items"] == [{"ticker": "ITSA4", "amount": "7.00"}]
+    assert body["income"]["fii_income"]["items"] == []
+    out = {(o["ticker"], o["amount"]): o["reason"] for o in body["other_income"]}
+    assert set(out) == {("ITSA4", "20.00"), ("HGLG11", "35.10")}
+    assert all(reason.startswith("Estimado do anúncio da B3") for reason in out.values())
+
+
+def test_the_export_carries_the_dismissed_estimates(api: TestClient, b3: FakeB3) -> None:
+    """LGPD: os estimados excluídos (só a carteira e a chave do anúncio) saem na exportação."""
+    login_with_trades(api)
+    sync(api)
+    [jcp] = auto(api)
+    assert api.delete(f"/income/{jcp['id']}", headers=WEB).status_code == 204
+
+    body = api.get("/account/export", headers=WEB).json()
+
+    assert body["version"] == 11
+    [dismissed] = body["income_auto_dismissals"]
+    assert set(dismissed) == {"portfolio_id", "key", "created_at"}
+    assert len(dismissed["key"]) == 64
