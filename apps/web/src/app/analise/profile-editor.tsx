@@ -1,51 +1,111 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import { LoadError } from "@/components/load-error";
 import { usePortfolio } from "@/components/portfolio-provider";
 import type { Resource } from "@/components/use-resource";
 import * as api from "@/lib/api";
-import type { AssetProfile, AssetProfileInput } from "@/lib/api";
+import type { AssetProfile } from "@/lib/api";
 import { CLASS_LABEL } from "@/lib/classes";
+import { parseProfilesCsv, profilesCsv } from "@/lib/profile-csv";
 
 const FIELD =
   "border-line bg-bg focus-visible:outline-brand w-full min-w-0 rounded-lg border px-2.5 py-1.5 text-sm focus-visible:outline-2";
 const BUTTON =
   "border-line bg-surface hover:bg-mist focus-visible:outline-brand rounded-full border px-4 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60";
+const PRIMARY =
+  "bg-brand text-on-brand hover:bg-brand-strong focus-visible:outline-brand rounded-full px-4 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60";
 
-type RegionChoice = "auto" | "nacional" | "internacional";
+/** Classificação usual de FIIs (sugestões no campo; a pessoa escreve o que quiser). */
+const FII_SECTORS = ["Tijolo", "Papel", "Híbrido", "Fundo de Fundos", "Desenvolvimento"];
+const FII_SEGMENTS = [
+  "Logística",
+  "Shopping",
+  "Lajes corporativas",
+  "Renda urbana",
+  "Recebíveis",
+  "Híbrido",
+  "Residencial",
+  "Hospitalar",
+  "Agro",
+];
+
+export type RegionChoice = "auto" | "nacional" | "internacional";
+export type Draft = {
+  sector: string;
+  segment: string;
+  manager: string;
+  administrator: string;
+  region: RegionChoice;
+};
+export type Drafts = Record<string, Draft>;
+
+const TEXT_FIELDS = [
+  ["sector", "Setor", "setor", 60],
+  ["segment", "Segmento", "segmento", 60],
+  ["manager", "Gestora", "gestora", 80],
+  ["administrator", "Administrador", "administrador", 80],
+] as const;
+
+export function savedDraft(item: AssetProfile): Draft {
+  return {
+    sector: item.sector ?? "",
+    segment: item.segment ?? "",
+    manager: item.manager ?? "",
+    administrator: item.administrator ?? "",
+    region: item.region_auto ? "auto" : item.region,
+  };
+}
+
+const sameDraft = (a: Draft, b: Draft) =>
+  (Object.keys(a) as (keyof Draft)[]).every((key) => a[key].trim() === b[key].trim());
+
+/** Rascunhos que mudam algo em relação ao salvo (os iguais não contam). */
+export function pendingDrafts(items: AssetProfile[], drafts: Drafts): [AssetProfile, Draft][] {
+  return items.flatMap((item) => {
+    const draft = drafts[item.ticker];
+    return draft && !sameDraft(draft, savedDraft(item)) ? [[item, draft]] : [];
+  });
+}
 
 function suggestionMessage(result: api.ProfileSuggestion): string {
-  const parts = [
+  const parts: string[] = [];
+  parts.push(
     result.filled === 0
-      ? "Nada novo para preencher."
-      : result.filled === 1
-        ? "1 ativo ganhou setor e segmento."
-        : `${result.filled} ativos ganharam setor e segmento.`,
-  ];
-  if (result.kept > 0) parts.push(`${result.kept} já estava(m) completo(s).`);
-  if (result.failed.length > 0) {
-    parts.push(`A B3 não respondeu para ${result.failed.join(", ")} agora.`);
+      ? "Nenhuma ação nova com setor."
+      : `${result.filled} ação(ões) com setor e segmento da B3.`,
+  );
+  if (result.funds_filled > 0) {
+    parts.push(`${result.funds_filled} FII(s) com gestora e administrador da CVM.`);
   }
+  const failed = [...result.failed, ...result.funds_failed];
+  if (failed.length > 0) parts.push(`Sem resposta para ${failed.join(", ")} agora.`);
   return parts.join(" ");
 }
 
 /**
- * Cadastro dos ativos (ADR 0012): setor (ramo), segmento, gestora e região de cada ativo
- * da carteira em uso. "Sugerir pela B3" preenche só o setor e o segmento vazios das
- * ações; FIIs e o resto são preenchidos aqui. Cada linha salva sozinha.
+ * Cadastro dos ativos (ADR 0012). Edita setor, segmento, gestora, administrador e região
+ * de cada ativo aberto; as mudanças ficam num rascunho (mantido ao fechar) até "Salvar
+ * alterações", que grava tudo de uma vez (tudo ou nada). "Preencher automaticamente"
+ * traz setor e segmento das ações (B3) e gestora e administrador dos FIIs (dados abertos
+ * da CVM), só no que está vazio. A planilha (CSV) baixa e importa o cadastro inteiro.
  */
 export function ProfileEditor({
   state,
   reload,
+  drafts,
+  setDrafts,
 }: {
   state: Resource<AssetProfile[]>;
   reload: () => Promise<void>;
+  drafts: Drafts;
+  setDrafts: (next: Drafts) => void;
 }) {
   const { retry } = usePortfolio();
-  const [message, setMessage] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState<"suggest" | "save" | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const listId = useId();
 
   if (state.kind === "loading") {
@@ -55,66 +115,254 @@ export function ProfileEditor({
     return <LoadError message={state.message} onRetry={reload} />;
   }
   const items = state.data;
-  const known = (pick: (item: AssetProfile) => string | null) =>
-    [...new Set(items.map(pick).filter((v): v is string => Boolean(v)))].sort((a, b) =>
-      a.localeCompare(b, "pt-BR"),
+  const pending = pendingDrafts(items, drafts);
+  const known = (pick: (item: AssetProfile) => string | null, extra: string[] = []) =>
+    [...new Set([...extra, ...items.map(pick).filter((v): v is string => Boolean(v))])].sort(
+      (a, b) => a.localeCompare(b, "pt-BR"),
     );
 
+  const failed = async (error: unknown, fallback: string) => {
+    if (error instanceof api.UnauthorizedError) {
+      await retry(); // sessão expirada: a moldura leva ao login
+      return;
+    }
+    setMessage({ ok: false, text: error instanceof Error ? error.message : fallback });
+  };
+
   const suggest = async () => {
-    setBusy(true);
+    setBusy("suggest");
     setMessage(null);
     try {
-      setMessage(suggestionMessage(await api.suggestAssetProfiles()));
+      const result = await api.suggestAssetProfiles();
+      setMessage({ ok: true, text: suggestionMessage(result) });
       await reload();
     } catch (error) {
-      if (error instanceof api.UnauthorizedError) {
-        await retry();
-        return;
-      }
-      setMessage(error instanceof Error ? error.message : "Não foi possível buscar agora.");
+      await failed(error, "Não foi possível buscar agora.");
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
+  };
+
+  const save = async () => {
+    setBusy("save");
+    setMessage(null);
+    try {
+      await api.saveAssetProfiles(
+        pending.map(([item, draft]) => ({
+          ticker: item.ticker,
+          sector: draft.sector.trim() || null,
+          segment: draft.segment.trim() || null,
+          manager: draft.manager.trim() || null,
+          administrator: draft.administrator.trim() || null,
+          region: draft.region === "auto" ? null : draft.region,
+        })),
+      );
+      setDrafts({});
+      setMessage({
+        ok: true,
+        text: pending.length === 1 ? "1 ativo salvo." : `${pending.length} ativos salvos.`,
+      });
+      await reload();
+    } catch (error) {
+      await failed(error, "Não foi possível salvar. Suas alterações continuam aqui.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const download = () => {
+    const merged = items.map((item) => {
+      const draft = drafts[item.ticker];
+      if (!draft) return item;
+      return {
+        ...item,
+        sector: draft.sector || null,
+        segment: draft.segment || null,
+        manager: draft.manager || null,
+        administrator: draft.administrator || null,
+        region: draft.region === "auto" ? item.region : draft.region,
+        region_auto: draft.region === "auto",
+      };
+    });
+    const blob = new Blob([`﻿${profilesCsv(merged)}`], { type: "text/csv;charset=utf-8" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "cadastro-dos-ativos.csv";
+    link.click();
+    URL.revokeObjectURL(link.href);
+  };
+
+  const importFile = async (file: File) => {
+    setMessage(null);
+    if (file.size > 512_000) {
+      setMessage({ ok: false, text: "A planilha precisa ter até 500 KB." });
+      return;
+    }
+    const parsed = parseProfilesCsv(await file.text());
+    if (parsed.errors.length > 0) {
+      setMessage({ ok: false, text: parsed.errors.slice(0, 5).join(" ") });
+      return;
+    }
+    const byTicker = new Map(items.map((item) => [item.ticker, item]));
+    const next: Drafts = { ...drafts };
+    const unknown: string[] = [];
+    for (const row of parsed.items) {
+      const item = byTicker.get(row.ticker);
+      if (!item) {
+        unknown.push(row.ticker);
+        continue;
+      }
+      const base = next[row.ticker] ?? savedDraft(item);
+      next[row.ticker] = {
+        sector: row.sector === undefined ? base.sector : (row.sector ?? ""),
+        segment: row.segment === undefined ? base.segment : (row.segment ?? ""),
+        manager: row.manager === undefined ? base.manager : (row.manager ?? ""),
+        administrator:
+          row.administrator === undefined ? base.administrator : (row.administrator ?? ""),
+        region: row.region === undefined ? base.region : (row.region ?? "auto"),
+      };
+    }
+    setDrafts(next);
+    const changed = pendingDrafts(items, next).length;
+    setMessage({
+      ok: true,
+      text:
+        `Planilha lida: ${changed} ativo(s) com mudanças, ainda não salvas. Confira e clique em ` +
+        `"Salvar alterações".` +
+        (unknown.length > 0 ? ` Fora desta carteira: ${unknown.join(", ")}.` : ""),
+    });
   };
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-muted max-w-prose text-sm">
-          A B3 sugere o setor e o segmento das ações, enviando só os códigos de 4 letras; o que você
-          escreveu nunca é trocado. Gestora e FIIs, preencha aqui.
-        </p>
-        <button type="button" onClick={() => void suggest()} disabled={busy} className={BUTTON}>
-          {busy ? "Buscando na B3…" : "Sugerir pela B3"}
+      <p className="text-muted max-w-prose text-sm">
+        &quot;Preencher automaticamente&quot; traz o setor e o segmento das ações (B3, só os códigos
+        saem) e a gestora e o administrador dos FIIs (dados abertos da CVM, nada sai daqui), só no
+        que está vazio. Setor e segmento dos FIIs você escolhe. As mudanças ficam guardadas aqui até
+        &quot;Salvar alterações&quot;.
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => void save()}
+          disabled={pending.length === 0 || busy !== null}
+          className={PRIMARY}
+        >
+          {busy === "save"
+            ? "Salvando…"
+            : pending.length === 0
+              ? "Nada para salvar"
+              : `Salvar alterações (${pending.length})`}
         </button>
+        <button
+          type="button"
+          onClick={() => void suggest()}
+          disabled={busy !== null}
+          className={BUTTON}
+        >
+          {busy === "suggest" ? "Buscando…" : "Preencher automaticamente"}
+        </button>
+        <button type="button" onClick={download} className={BUTTON}>
+          Baixar planilha
+        </button>
+        <button type="button" onClick={() => fileRef.current?.click()} className={BUTTON}>
+          Importar planilha
+        </button>
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".csv,text/csv"
+          className="sr-only"
+          tabIndex={-1}
+          aria-hidden="true"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            if (file) void importFile(file);
+          }}
+        />
+        {pending.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setDrafts({})}
+            className="text-muted hover:text-ink focus-visible:outline-brand rounded-sm text-sm underline-offset-2 hover:underline focus-visible:outline-2"
+          >
+            Descartar alterações
+          </button>
+        )}
       </div>
-      <p role="status" className="text-ink text-sm empty:hidden">
-        {message ?? ""}
+      <p
+        role="status"
+        className={`text-sm empty:hidden ${message?.ok === false ? "text-loss" : "text-ink"}`}
+      >
+        {message?.text ?? ""}
       </p>
       {items.length === 0 ? (
-        <p className="text-muted text-sm">Nenhum ativo nesta carteira ainda.</p>
+        <p className="text-muted text-sm">Nenhum ativo aberto nesta carteira.</p>
       ) : (
         <ul className="divide-line @container flex flex-col divide-y">
-          {items.map((item) => (
-            // A chave muda quando o dado salvo muda (sugestão da B3, outra aba): a linha
-            // recomeça do salvo e nunca regrava um valor velho por cima do novo.
-            <ProfileRow
-              key={`${item.ticker}|${item.sector}|${item.segment}|${item.manager}|${item.region_auto ? "auto" : item.region}`}
-              item={item}
-              listId={listId}
-              reload={reload}
-              onSaved={(ticker) => setMessage(`${ticker}: cadastro salvo.`)}
-            />
-          ))}
+          {items.map((item) => {
+            const draft = drafts[item.ticker] ?? savedDraft(item);
+            const changed = !sameDraft(draft, savedDraft(item));
+            const update = (patch: Partial<Draft>) => {
+              const next = { ...draft, ...patch };
+              const rest = { ...drafts };
+              if (sameDraft(next, savedDraft(item))) delete rest[item.ticker];
+              else rest[item.ticker] = next;
+              setDrafts(rest);
+            };
+            const autoLabel = `Automática (${item.region_auto ? item.region : "pela classe"})`;
+            return (
+              <li key={item.ticker} className="py-3">
+                <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
+                  <legend className="text-sm">
+                    <span className="font-semibold">{item.ticker}</span>{" "}
+                    <span className="text-muted">{CLASS_LABEL[item.asset_class]}</span>
+                    {changed && (
+                      <span className="bg-warn-bg text-warn-ink ml-2 rounded-full px-2 py-0.5 text-xs font-medium">
+                        não salvo
+                      </span>
+                    )}
+                  </legend>
+                  <div className="grid grid-cols-1 gap-2 @md:grid-cols-2 @3xl:grid-cols-5">
+                    {TEXT_FIELDS.map(([key, label, list, max]) => (
+                      <label key={key} className="flex flex-col gap-1 text-xs">
+                        <span className="text-muted">{label}</span>
+                        <input
+                          value={draft[key]}
+                          maxLength={max}
+                          list={`${listId}-${list}`}
+                          onChange={(event) => update({ [key]: event.target.value })}
+                          className={FIELD}
+                        />
+                      </label>
+                    ))}
+                    <label className="flex flex-col gap-1 text-xs">
+                      <span className="text-muted">Região</span>
+                      <select
+                        value={draft.region}
+                        onChange={(event) => update({ region: event.target.value as RegionChoice })}
+                        className={FIELD}
+                      >
+                        <option value="auto">{autoLabel}</option>
+                        <option value="nacional">Nacional</option>
+                        <option value="internacional">Internacional</option>
+                      </select>
+                    </label>
+                  </div>
+                </fieldset>
+              </li>
+            );
+          })}
         </ul>
       )}
       <datalist id={`${listId}-setor`}>
-        {known((i) => i.sector).map((v) => (
+        {known((i) => i.sector, FII_SECTORS).map((v) => (
           <option key={v} value={v} />
         ))}
       </datalist>
       <datalist id={`${listId}-segmento`}>
-        {known((i) => i.segment).map((v) => (
+        {known((i) => i.segment, FII_SEGMENTS).map((v) => (
           <option key={v} value={v} />
         ))}
       </datalist>
@@ -123,122 +371,11 @@ export function ProfileEditor({
           <option key={v} value={v} />
         ))}
       </datalist>
+      <datalist id={`${listId}-administrador`}>
+        {known((i) => i.administrator).map((v) => (
+          <option key={v} value={v} />
+        ))}
+      </datalist>
     </div>
-  );
-}
-
-function ProfileRow({
-  item,
-  listId,
-  reload,
-  onSaved,
-}: {
-  item: AssetProfile;
-  listId: string;
-  reload: () => Promise<void>;
-  /** A linha é recriada com o dado novo: a confirmação fica no aviso do cadastro. */
-  onSaved: (ticker: string) => void;
-}) {
-  const initial = {
-    sector: item.sector ?? "",
-    segment: item.segment ?? "",
-    manager: item.manager ?? "",
-    region: (item.region_auto ? "auto" : item.region) as RegionChoice,
-  };
-  const [form, setForm] = useState(initial);
-  const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
-  const [saving, setSaving] = useState(false);
-  const { retry } = usePortfolio();
-  const changed = JSON.stringify(form) !== JSON.stringify(initial);
-  const autoLabel = item.region_auto
-    ? `Automática (${item.region === "nacional" ? "nacional" : "internacional"})`
-    : "Automática";
-
-  const save = async () => {
-    setSaving(true);
-    setStatus(null);
-    const input: AssetProfileInput = {
-      sector: form.sector || null,
-      segment: form.segment || null,
-      manager: form.manager || null,
-      region: form.region === "auto" ? null : form.region,
-    };
-    try {
-      await api.saveAssetProfile(item.ticker, input);
-      onSaved(item.ticker);
-      await reload();
-    } catch (error) {
-      if (error instanceof api.UnauthorizedError) {
-        await retry(); // sessão expirada: a moldura leva ao login
-        return;
-      }
-      setStatus({
-        ok: false,
-        text: error instanceof Error ? error.message : "Não foi possível salvar.",
-      });
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <li className="py-3">
-      {/* Um grupo por ativo: o leitor de tela anuncia "ITSA4 Ações, Setor" em cada campo. */}
-      <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
-        <legend className="text-sm">
-          <span className="font-semibold">{item.ticker}</span>{" "}
-          <span className="text-muted">{CLASS_LABEL[item.asset_class]}</span>
-        </legend>
-        <div className="grid grid-cols-1 gap-2 @md:grid-cols-2 @3xl:grid-cols-4">
-          {(
-            [
-              ["sector", "Setor", "setor"],
-              ["segment", "Segmento", "segmento"],
-              ["manager", "Gestora", "gestora"],
-            ] as const
-          ).map(([key, label, list]) => (
-            <label key={key} className="flex flex-col gap-1 text-xs">
-              <span className="text-muted">{label}</span>
-              <input
-                value={form[key]}
-                maxLength={key === "manager" ? 80 : 60}
-                list={`${listId}-${list}`}
-                onChange={(event) => setForm({ ...form, [key]: event.target.value })}
-                className={FIELD}
-              />
-            </label>
-          ))}
-          <label className="flex flex-col gap-1 text-xs">
-            <span className="text-muted">Região</span>
-            <select
-              value={form.region}
-              onChange={(event) => setForm({ ...form, region: event.target.value as RegionChoice })}
-              className={FIELD}
-            >
-              <option value="auto">{autoLabel}</option>
-              <option value="nacional">Nacional</option>
-              <option value="internacional">Internacional</option>
-            </select>
-          </label>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            onClick={() => void save()}
-            disabled={!changed || saving}
-            className={BUTTON}
-            aria-label={`Salvar o cadastro de ${item.ticker}`}
-          >
-            {saving ? "Salvando…" : "Salvar"}
-          </button>
-          <span
-            role="status"
-            className={`text-sm ${status?.ok === false ? "text-loss" : "text-muted"}`}
-          >
-            {status?.text ?? ""}
-          </span>
-        </div>
-      </fieldset>
-    </li>
   );
 }

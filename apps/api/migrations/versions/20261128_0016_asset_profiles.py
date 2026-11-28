@@ -1,4 +1,4 @@
-"""asset profiles: sector, segment, manager and chosen region per person and ticker
+"""asset profiles: sector, segment, manager, administrator and chosen region per person
 
 Revision ID: 0016
 Revises: 0015
@@ -28,6 +28,7 @@ def upgrade() -> None:
         sa.Column("sector", sa.String(length=60), nullable=True),
         sa.Column("segment", sa.String(length=60), nullable=True),
         sa.Column("manager", sa.String(length=80), nullable=True),
+        sa.Column("administrator", sa.String(length=80), nullable=True),
         sa.Column("region", sa.String(length=13), nullable=True),
         sa.Column(
             "created_at",

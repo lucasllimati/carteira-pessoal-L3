@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { DonutChart, sliceColor } from "@/components/charts/donut-chart";
 import { LoadError } from "@/components/load-error";
@@ -12,7 +12,7 @@ import { DIMENSIONS, distribution, type Dimension, type ProfileInfo } from "@/li
 import type { CurrencyCode } from "@/lib/format";
 import { formatMoney } from "@/lib/format";
 
-import { ProfileEditor } from "./profile-editor";
+import { type Drafts, pendingDrafts, ProfileEditor } from "./profile-editor";
 
 /**
  * Distribuição da carteira (plano 2026-11-28-asset-distribution): rosca e lista do valor
@@ -36,6 +36,16 @@ export function DistributionCard({
   const [pinned, setPinned] = useState<string | null>(null);
   const active = hovered ?? pinned;
   const [editing, setEditing] = useState(false);
+  // Rascunho do cadastro: fica aqui (não no modal) para sobreviver a fechar e reabrir.
+  const [drafts, setDrafts] = useState<Drafts>({});
+  const unsaved =
+    profiles.state.kind === "ready" ? pendingDrafts(profiles.state.data, drafts).length : 0;
+  useEffect(() => {
+    if (unsaved === 0) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [unsaved]);
   const byTicker = useMemo(() => {
     const map: Record<string, ProfileInfo> = {};
     if (profiles.state.kind === "ready") {
@@ -46,6 +56,7 @@ export function DistributionCard({
           sector: item.sector,
           segment: item.segment,
           manager: item.manager,
+          administrator: item.administrator,
           region: item.region_auto ? undefined : item.region,
         };
       }
@@ -174,6 +185,21 @@ export function DistributionCard({
           </ol>
         </div>
       )}
+      {unsaved > 0 && !editing && (
+        <p className="bg-warn-bg text-warn-ink mt-4 rounded-xl px-3 py-2 text-sm">
+          {unsaved === 1
+            ? "1 ativo com alteração não salva"
+            : `${unsaved} ativos com alterações não salvas`}{" "}
+          no cadastro.{" "}
+          <button
+            type="button"
+            onClick={() => setEditing(true)}
+            className="focus-visible:outline-brand rounded-sm font-semibold underline focus-visible:outline-2"
+          >
+            Abrir e salvar
+          </button>
+        </p>
+      )}
       {needsProfiles && missing && (
         <p className="text-muted mt-4 text-sm">
           Falta cadastrar alguns ativos.{" "}
@@ -192,7 +218,12 @@ export function DistributionCard({
         </p>
       )}
       <Modal open={editing} onClose={() => setEditing(false)} title="Cadastro dos ativos" wide>
-        <ProfileEditor state={profiles.state} reload={profiles.reload} />
+        <ProfileEditor
+          state={profiles.state}
+          reload={profiles.reload}
+          drafts={drafts}
+          setDrafts={setDrafts}
+        />
       </Modal>
     </section>
   );

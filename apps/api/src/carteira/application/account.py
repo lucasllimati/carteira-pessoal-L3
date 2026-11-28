@@ -144,6 +144,7 @@ def export_data(
                 "sector": row.sector,
                 "segment": row.segment,
                 "manager": row.manager,
+                "administrator": row.administrator,
                 "region": row.region,
             }
             for row in data.profiles.list_rows(user_id).values()

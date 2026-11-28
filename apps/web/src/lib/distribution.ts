@@ -1,6 +1,6 @@
 /**
  * Distribuição da carteira (plano 2026-11-28-asset-distribution): agrupa o valor
- * investido de uma moeda por classe, ativo, setor, segmento, gestora ou região.
+ * investido de uma moeda por classe, ativo, setor, segmento, gestora, administrador ou região.
  *
  * - Valor investido: custo das posições abertas e saldo informado dos investimentos por
  *   valor (sem a reserva de emergência e sem os encerrados), como o patrimônio da visão
@@ -13,7 +13,8 @@ import { CLASS_LABEL } from "./classes";
 import { sumMoney } from "./decimal";
 import type { CurrencyCode } from "./format";
 
-export type Dimension = "classe" | "ativo" | "setor" | "segmento" | "gestora" | "regiao";
+export type Dimension =
+  "classe" | "ativo" | "setor" | "segmento" | "gestora" | "administrador" | "regiao";
 
 export const DIMENSIONS: { id: Dimension; label: string }[] = [
   { id: "classe", label: "Tipo" },
@@ -21,6 +22,7 @@ export const DIMENSIONS: { id: Dimension; label: string }[] = [
   { id: "setor", label: "Setor" },
   { id: "segmento", label: "Segmento" },
   { id: "gestora", label: "Gestora" },
+  { id: "administrador", label: "Administrador" },
   { id: "regiao", label: "Nacional × internacional" },
 ];
 
@@ -30,6 +32,7 @@ export type ProfileInfo = {
   sector: string | null;
   segment: string | null;
   manager: string | null;
+  administrator?: string | null;
   /** Só a região **escolhida** pela pessoa; sem ela, vale `defaultRegion` da posição. */
   region?: RegionId;
 };
@@ -86,6 +89,8 @@ function positionLabel(
       return profile?.segment ?? "Sem segmento";
     case "gestora":
       return profile?.manager ?? "Sem gestora";
+    case "administrador":
+      return profile?.administrator ?? "Sem administrador";
     case "regiao":
       return REGION_LABEL[
         profile?.region ?? defaultRegion(position.asset_class, position.currency)

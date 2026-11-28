@@ -22,6 +22,7 @@ from carteira.domain.portfolio.classes import AssetClass
 MAX_SECTOR = 60
 MAX_SEGMENT = 60
 MAX_MANAGER = 80
+MAX_ADMINISTRATOR = 80
 _SPACES = re.compile(r"\s+")
 # Controle, formatação invisível, surrogate solto (o JSON aceita "\ud800" e o banco não),
 # uso privado e não atribuído.
@@ -79,3 +80,21 @@ class IndustryFetch:
 
 class IndustryProvider(Protocol):
     def industries(self, companies: Iterable[str]) -> IndustryFetch: ...
+
+
+@dataclass(frozen=True, slots=True)
+class FundInfo:
+    """Gestora e administrador de um fundo, pelo cadastro oficial da CVM."""
+
+    manager: str | None
+    administrator: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class FundFetch:
+    found: dict[str, FundInfo] = field(default_factory=dict)  # código de 4 letras → fundo
+    failed: list[str] = field(default_factory=list)
+
+
+class FundRegistryProvider(Protocol):
+    def funds(self, codes: Iterable[str]) -> FundFetch: ...

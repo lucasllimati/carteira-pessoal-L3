@@ -4,9 +4,10 @@
   segmento, gestora e a região efetiva (escolhida ou automática).
 - `save_profile` / `clear_profile`: o ativo precisa estar na carteira (404 se não);
   textos limpos no domínio; auditoria sem os textos.
-- Sugestão da B3 (ADR 0012), em duas pontas com a B3 no meio sem conexão aberta:
-  `wanted_companies` (ações e units em reais) e `apply_industries` (preenche só o setor
-  e o segmento vazios; o que a pessoa escreveu nunca é trocado).
+- Sugestão (ADR 0012), em duas pontas com os terceiros no meio sem conexão aberta:
+  `wanted_codes` (ações para a B3, FIIs para a CVM), `apply_industries` (setor e segmento
+  das ações) e `apply_funds` (gestora e administrador dos FIIs, dados abertos da CVM);
+  sempre só no que está vazio, o que a pessoa escreveu nunca é trocado.
 """
 
 import uuid
@@ -26,9 +27,11 @@ from carteira.domain.money import Currency
 from carteira.domain.portfolio.classes import AssetClass
 from carteira.domain.portfolio.position import build_portfolio
 from carteira.domain.portfolio.profile import (
+    MAX_ADMINISTRATOR,
     MAX_MANAGER,
     MAX_SECTOR,
     MAX_SEGMENT,
+    FundFetch,
     IndustryFetch,
     InvalidProfileError,
     Region,
@@ -47,8 +50,24 @@ class ProfileView:
     sector: str | None
     segment: str | None
     manager: str | None
+    administrator: str | None
     region: Region
     region_auto: bool
+
+
+@dataclass(frozen=True, slots=True)
+class ProfileInput:
+    """O que a pessoa digitou para um ativo (textos crus; limpos em `save_profiles`)."""
+
+    ticker: str
+    sector: str | None = None
+    segment: str | None = None
+    manager: str | None = None
+    administrator: str | None = None
+    region: Region | None = None  # nula = automática
+
+
+MAX_BATCH = 300
 
 
 @dataclass(frozen=True, slots=True)
@@ -91,6 +110,7 @@ def list_profiles(
                 sector=row.sector if row else None,
                 segment=row.segment if row else None,
                 manager=row.manager if row else None,
+                administrator=row.administrator if row else None,
                 region=chosen or default_region(asset_class, currency),
                 region_auto=chosen is None,
             )
@@ -98,40 +118,73 @@ def list_profiles(
     return views
 
 
+def _cleaned(item: ProfileInput) -> dict[str, str | None]:
+    code = normalize_ticker(item.ticker)
+    texts = {
+        "Setor": clean_label(item.sector, MAX_SECTOR),
+        "Segmento": clean_label(item.segment, MAX_SEGMENT),
+        "Gestora": clean_label(item.manager, MAX_MANAGER),
+        "Administrador": clean_label(item.administrator, MAX_ADMINISTRATOR),
+    }
+    for field_name, value in texts.items():
+        if value and looks_like_account(value):
+            msg = f"{code}, {field_name}: não use número de conta, cartão ou CPF."
+            raise InvalidProfileError(msg)
+    return {"ticker": code, **texts, "region": item.region.value if item.region else None}
+
+
+def save_profiles(
+    ledger: LedgerRepository,
+    profiles: AssetProfileRepository,
+    audit: AuditRepository,
+    user_id: uuid.UUID,
+    items: Sequence[ProfileInput],
+) -> list[str]:
+    """Grava vários ativos de uma vez, tudo ou nada: cada texto é limpo e validado antes
+    de gravar qualquer um (o erro diz o ativo e o campo); ativo fora da carteira = 404."""
+    if len(items) > MAX_BATCH:
+        msg = f"Salve no máximo {MAX_BATCH} ativos de uma vez."
+        raise InvalidProfileError(msg)
+    cleaned = []
+    for item in items:
+        try:
+            cleaned.append(_cleaned(item))
+        except InvalidProfileError as exc:
+            message = str(exc)
+            code = normalize_ticker(item.ticker)
+            raise InvalidProfileError(
+                message if message.startswith(code) else f"{code}: {message}"
+            ) from None
+    ledger.lock_user(user_id)  # serializa com a sugestão da B3
+    for values in cleaned:
+        if ledger.currency_of(user_id, values["ticker"] or "") is None:
+            msg = f"{values['ticker']}: ativo não encontrado na sua carteira."
+            raise AssetNotFoundError(msg)
+    for values in cleaned:
+        profiles.save(
+            user_id,
+            values["ticker"] or "",
+            sector=values["Setor"],
+            segment=values["Segmento"],
+            manager=values["Gestora"],
+            administrator=values["Administrador"],
+            region=values["region"],
+        )
+    codes = [values["ticker"] or "" for values in cleaned]
+    if codes:
+        detail = f"{codes[0]}: cadastro atualizado" if len(codes) == 1 else f"{len(codes)} ativos"
+        audit.record(user_id, "asset.profile_set", detail)
+    return codes
+
+
 def save_profile(
     ledger: LedgerRepository,
     profiles: AssetProfileRepository,
     audit: AuditRepository,
     user_id: uuid.UUID,
-    ticker: str,
-    *,
-    sector: str | None,
-    segment: str | None,
-    manager: str | None,
-    region: Region | None,
+    item: ProfileInput,
 ) -> str:
-    code = normalize_ticker(ticker)
-    texts = {
-        "Setor": clean_label(sector, MAX_SECTOR),
-        "Segmento": clean_label(segment, MAX_SEGMENT),
-        "Gestora": clean_label(manager, MAX_MANAGER),
-    }
-    for field_name, value in texts.items():
-        if value and looks_like_account(value):
-            msg = f"{field_name}: não use número de conta, cartão ou CPF."
-            raise InvalidProfileError(msg)
-    ledger.lock_user(user_id)  # serializa com a sugestão da B3
-    if ledger.currency_of(user_id, code) is None:
-        raise AssetNotFoundError("Ativo não encontrado na sua carteira.")
-    profiles.save(
-        user_id,
-        code,
-        sector=texts["Setor"],
-        segment=texts["Segmento"],
-        manager=texts["Gestora"],
-        region=region.value if region else None,
-    )
-    audit.record(user_id, "asset.profile_set", f"{code}: cadastro atualizado")
+    [code] = save_profiles(ledger, profiles, audit, user_id, [item])
     return code
 
 
@@ -150,15 +203,43 @@ def clear_profile(
         audit.record(user_id, "asset.profile_cleared", f"{code}: cadastro apagado")
 
 
-def wanted_companies(
-    ledger: LedgerRepository, assets: AssetRepository, user_id: uuid.UUID
+def wanted_codes(
+    ledger: LedgerRepository, assets: AssetRepository, user_id: uuid.UUID, asset_class: AssetClass
 ) -> set[str]:
-    """Códigos de 4 letras das ações e units em reais da carteira em uso."""
+    """Códigos de 4 letras dos ativos em reais da classe (ações para a B3, FIIs para a CVM)."""
     return {
         ticker[:_CODE_LENGTH]
-        for ticker, (asset_class, currency) in _classes(ledger, assets, user_id).items()
-        if asset_class is AssetClass.ACOES and currency is Currency.BRL
+        for ticker, (found, currency) in _classes(ledger, assets, user_id).items()
+        if found is asset_class and currency is Currency.BRL
     }
+
+
+def apply_funds(  # noqa: PLR0917 - repositórios e a resposta da CVM
+    ledger: LedgerRepository,
+    assets: AssetRepository,
+    profiles: AssetProfileRepository,
+    audit: AuditRepository,
+    user_id: uuid.UUID,
+    fetched: FundFetch,
+) -> tuple[int, int]:
+    """Preenche só a gestora e o administrador vazios dos FIIs (CVM). (preenchidos, já tinham)."""
+    rows = profiles.list_rows(user_id)
+    filled = kept = 0
+    for ticker, (asset_class, currency) in sorted(_classes(ledger, assets, user_id).items()):
+        if asset_class is not AssetClass.FIIS or currency is not Currency.BRL:
+            continue
+        fund = fetched.found.get(ticker[:_CODE_LENGTH])
+        if fund is None or not (fund.manager or fund.administrator):
+            continue
+        row = rows.get(ticker)
+        if row and row.manager and row.administrator:
+            kept += 1
+            continue
+        profiles.fill_fund(user_id, ticker, manager=fund.manager, administrator=fund.administrator)
+        filled += 1
+    if filled:
+        audit.record(user_id, "asset.profiles_suggested", f"CVM: {filled} FII(s) com gestora")
+    return filled, kept
 
 
 def apply_industries(  # noqa: PLR0917 - repositórios e a resposta da B3

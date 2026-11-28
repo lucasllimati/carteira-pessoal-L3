@@ -1146,6 +1146,7 @@ export type AssetProfile = {
   sector: string | null;
   segment: string | null;
   manager: string | null;
+  administrator: string | null;
   region: "nacional" | "internacional";
   /** A região veio da regra automática (classe e moeda), não de uma escolha. */
   region_auto: boolean;
@@ -1154,15 +1155,33 @@ export type AssetProfileInput = {
   sector: string | null;
   segment: string | null;
   manager: string | null;
+  administrator: string | null;
   /** `null` = automática. */
   region: "nacional" | "internacional" | null;
 };
-export type ProfileSuggestion = { filled: number; kept: number; failed: string[] };
+export type ProfileSuggestion = {
+  /** Ações com setor e segmento novos (B3). */
+  filled: number;
+  kept: number;
+  failed: string[];
+  /** FIIs com gestora e administrador novos (dados abertos da CVM). */
+  funds_filled: number;
+  funds_kept: number;
+  funds_failed: string[];
+};
 export const getAssetProfiles = () => request<AssetProfile[]>("/assets/profiles");
 export const saveAssetProfile = (ticker: string, input: AssetProfileInput) =>
   request<AssetProfile>(`/assets/${encodeURIComponent(ticker)}/profile`, {
     method: "PUT",
     body: JSON.stringify(input),
+    headers: { "Content-Type": "application/json" },
+  });
+/** Vários ativos de uma vez, tudo ou nada. Cada item leva o cadastro completo do ativo
+ * (o editor manda o salvo com as mudanças por cima): campo vazio apaga. */
+export const saveAssetProfiles = (items: (AssetProfileInput & { ticker: string })[]) =>
+  request<AssetProfile[]>("/assets/profiles", {
+    method: "PUT",
+    body: JSON.stringify({ items }),
     headers: { "Content-Type": "application/json" },
   });
 export const clearAssetProfile = (ticker: string) =>

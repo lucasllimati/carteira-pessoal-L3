@@ -573,9 +573,16 @@ class AssetProfileRepository:
         sector: str | None,
         segment: str | None,
         manager: str | None,
+        administrator: str | None,
         region: str | None,
     ) -> None:
-        values = {"sector": sector, "segment": segment, "manager": manager, "region": region}
+        values = {
+            "sector": sector,
+            "segment": segment,
+            "manager": manager,
+            "administrator": administrator,
+            "region": region,
+        }
         self._session.execute(
             insert(AssetProfileRow)
             .values(user_id=user_id, ticker=ticker, **values)
@@ -600,6 +607,26 @@ class AssetProfileRepository:
                     "segment": func.coalesce(
                         table.c.segment, insert(AssetProfileRow).excluded.segment
                     ),
+                    "updated_at": func.now(),
+                },
+            )
+        )
+
+    def fill_fund(
+        self, user_id: uuid.UUID, ticker: str, *, manager: str | None, administrator: str | None
+    ) -> None:
+        """Cadastro da CVM (fundos): preenche só a gestora e o administrador vazios, no
+        próprio SQL; setor, segmento e região ficam como estão."""
+        table = AssetProfileRow.__table__
+        excluded = insert(AssetProfileRow).excluded
+        self._session.execute(
+            insert(AssetProfileRow)
+            .values(user_id=user_id, ticker=ticker, manager=manager, administrator=administrator)
+            .on_conflict_do_update(
+                index_elements=["user_id", "ticker"],
+                set_={
+                    "manager": func.coalesce(table.c.manager, excluded.manager),
+                    "administrator": func.coalesce(table.c.administrator, excluded.administrator),
                     "updated_at": func.now(),
                 },
             )
