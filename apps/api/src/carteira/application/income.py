@@ -62,6 +62,8 @@ class IncomeView:
     import_id: uuid.UUID | None
     import_file_name: str | None
     created_at: datetime
+    origin: str = "manual"  # manual, import ou auto (estimado do anúncio da B3)
+    gross_amount: Decimal | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -98,6 +100,8 @@ def list_income(
             import_id=row.import_id,
             import_file_name=names.get(row.import_id) if row.import_id else None,
             created_at=row.created_at,
+            origin=row.origin,
+            gross_amount=row.gross_amount,
         )
         for row in income_repo.list_rows(user_id)
     ]
@@ -163,6 +167,8 @@ def create_income(
     key = first_free_key(
         income_fields(event), lambda keys: income_repo.existing_keys(user_id, keys)
     )
+    # O real chegou à mão: o estimado do mesmo ativo, tipo e pagamento sai (ADR 0011).
+    income_repo.remove_auto(user_id, [(event.ticker, event.kind, event.pay_date)])
     [event_id] = income_repo.add_events(user_id, None, [(event, key)])
     audit.record(
         user_id,
@@ -187,6 +193,8 @@ def delete_income(
         raise ImportedIncomeError(
             "Proventos importados só saem desfazendo a importação, em Importar."
         )
+    if row.origin == "auto":
+        income_repo.dismiss(user_id, row.dedupe_key)  # a próxima busca não o traz de volta
     income_repo.delete(user_id, event_id)
     audit.record(
         user_id,

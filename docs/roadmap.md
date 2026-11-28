@@ -15,7 +15,7 @@ Estrutura, qualidade, segurança de pipeline, configuração do Claude Code (ADR
 - Importação persistida e idempotente: Excel B3, template próprio (BR/exterior), OFX.
 - ✅ Posições por classe com metas e plano de aporte (rebalancear só comprando).
 - Cotações (brapi, Tesouro), PTAX, CDI/IPCA.
-- ✅ Proventos recebidos: manual e Excel de Movimentação da B3, com indicadores, meses, ranking e yield on cost. Pendente: proventos a receber (agenda) e importação automática.
+- ✅ Proventos recebidos: manual e Excel de Movimentação da B3, com indicadores, meses, ranking e yield on cost. Proventos automáticos estimados dos anúncios públicos da B3 (2026-11-24, ADR 0011). Pendente: conferência pelo Yahoo e agenda de proventos a receber.
 - ✅ Auditoria de mudanças (`audit_events`) visível em Conta.
 - Patrimônio e rentabilidade vs CDI/IBOV.
 - Central financeira: contas, categorias, categorização por regras, transferências, patrimônio líquido consolidado.

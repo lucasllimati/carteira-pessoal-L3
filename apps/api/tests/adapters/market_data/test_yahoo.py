@@ -388,3 +388,16 @@ def test_market_failures_are_kept_longer_than_quote_failures(
 
     assert requested.count("/v8/finance/chart/^BVSP") == 1
     assert requested.count("/v8/finance/chart/AAA3.SA") == 2
+
+
+def test_no_cookie_stays_in_the_jar() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200, json=chart("X.SA", 1.0, "BRL"), headers={"set-cookie": "A1=tracking; Path=/"}
+        )
+
+    yahoo, _ = provider(handler)
+
+    yahoo.get_quotes({"AAA3": Currency.BRL})
+
+    assert len(yahoo._client.cookies.jar) == 0

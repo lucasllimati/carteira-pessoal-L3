@@ -69,3 +69,12 @@ _SERIES_GATE = ReportGate()
 def get_series_gate() -> ReportGate:
     """Um por processo (substituível nos testes)."""
     return _SERIES_GATE
+
+
+# Busca de proventos na B3: chama um terceiro e segura uma conexão; uma por pessoa.
+_INCOME_SYNC_GATE = ReportGate()
+
+
+def get_income_sync_gate() -> ReportGate:
+    """Um por processo (substituível nos testes)."""
+    return _INCOME_SYNC_GATE

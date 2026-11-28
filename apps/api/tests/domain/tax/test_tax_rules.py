@@ -6,6 +6,7 @@ from decimal import Decimal
 import pytest
 
 from carteira.domain.tax.rules import (
+    JCP_WITHHOLDING,
     RATES,
     STOCK_EXEMPTION_LIMIT,
     LegalSource,
@@ -62,3 +63,21 @@ def test_monthly_rules_start_in_2005() -> None:
 
     assert monthly_rules_cover(date(2005, 1, 3)) is True
     assert monthly_rules_cover(date(2004, 12, 30)) is False
+
+
+@pytest.mark.fiscal
+def test_jcp_withholding_is_15_until_2025_and_17_5_from_2026() -> None:
+    """Caso docs/fiscal/casos/jcp-001-irrf.md. Fonte: Lei 9.249/1995, art. 9º, § 2º
+    (15%); LC 224/2025 alterou o § 2º para 17,5% com efeitos desde 1º/1/2026."""
+    assert in_force(JCP_WITHHOLDING, date(1996, 1, 1)) == Decimal("0.15")
+    assert in_force(JCP_WITHHOLDING, date(2025, 12, 31)) == Decimal("0.15")
+    assert in_force(JCP_WITHHOLDING, date(2026, 1, 1)) == Decimal("0.175")
+    sources = [s.citation for v in JCP_WITHHOLDING for s in v.sources]
+    assert any("9.249/1995" in citation for citation in sources)
+    assert any("224/2025" in citation for citation in sources)
+
+
+@pytest.mark.fiscal
+def test_jcp_withholding_has_no_rule_before_1996() -> None:
+    with pytest.raises(NoRuleInForceError):
+        in_force(JCP_WITHHOLDING, date(1995, 12, 31))

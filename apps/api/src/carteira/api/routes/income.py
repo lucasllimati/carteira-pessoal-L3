@@ -4,6 +4,7 @@ Sempre do usuário da sessão. Provento de outra pessoa (ou id inválido) = 404.
 Excluir provento importado = 409 (sai desfazendo a importação).
 """
 
+import threading
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
@@ -11,7 +12,11 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel, Field, StringConstraints, model_validator
+from sqlalchemy.orm import Session, sessionmaker
 
+from carteira.adapters.market_data.b3_income import B3IncomeProvider
+from carteira.adapters.persistence.db import transaction
+from carteira.adapters.persistence.portfolios import PortfolioRepository
 from carteira.adapters.persistence.repositories import (
     AssetRepository,
     AuditRepository,
@@ -20,22 +25,29 @@ from carteira.adapters.persistence.repositories import (
 )
 from carteira.api.deps import (
     CurrentUserId,
+    PortfolioHeader,
     Today,
     assets,
     audit,
+    get_session_factory,
     income,
     ledger,
+    logged_in_user_id,
     require_web_client,
+    resolve_portfolio,
 )
 from carteira.api.formatting import cents, money_out, pct_out, plain
+from carteira.api.report_gate import ReportBusyError, ReportGate, get_income_sync_gate
 from carteira.api.routes.holdings import ClassName
 from carteira.application import income as income_cases
 from carteira.application import income_analysis as analysis_cases
+from carteira.application import income_auto as auto_cases
 from carteira.application.allocation import resolve_classes
 from carteira.application.imports import load_portfolio
 from carteira.domain.calendar import YearMonth
 from carteira.domain.errors import DomainError
 from carteira.domain.income import IncomeEvent, IncomeKind
+from carteira.domain.income_auto import AnnouncementProvider
 from carteira.domain.money import Currency, Money
 
 router = APIRouter(prefix="/income", tags=["proventos"])
@@ -86,7 +98,9 @@ class IncomeEventOut(BaseModel):
     amount: str
     quantity: str | None
     currency: str
-    source: Literal["manual", "import"]
+    source: Literal["manual", "import", "auto"]
+    # Só nos estimados (`auto`): o bruto antes do IRRF; `amount` é o líquido.
+    gross_amount: str | None
     import_file_name: str | None
     created_at: datetime
 
@@ -136,7 +150,8 @@ def _event_out(view: income_cases.IncomeView) -> IncomeEventOut:
         amount=money_out(event.amount),
         quantity=plain(event.quantity) if event.quantity is not None else None,
         currency=event.amount.currency,
-        source="import" if view.import_id else "manual",
+        source="auto" if view.origin == "auto" else "import" if view.import_id else "manual",
+        gross_amount=cents(view.gross_amount) if view.gross_amount is not None else None,
         import_file_name=view.import_file_name,
         created_at=view.created_at,
     )
@@ -327,3 +342,109 @@ def delete_income(
     except income_cases.ImportedIncomeError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from None
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+_PROVIDER: B3IncomeProvider | None = None
+_PROVIDER_LOCK = threading.Lock()
+_ARITHMETIC = "Não foi possível calcular os proventos estimados."
+
+
+def get_income_provider() -> AnnouncementProvider:
+    """Um por processo, criado na primeira busca (substituível nos testes): o cache de
+    respostas da B3 vale para todos."""
+    global _PROVIDER  # noqa: PLW0603 - cliente HTTP, executor e cache reaproveitados
+    with _PROVIDER_LOCK:
+        if _PROVIDER is None:
+            _PROVIDER = B3IncomeProvider()
+        return _PROVIDER
+
+
+class AutoSyncOut(BaseModel):
+    created: int
+    updated: int
+    removed: int
+    already: int
+    without_position: int
+    upcoming: int
+    ignored: int
+    failed: list[str]
+
+
+def _sources(session: Session, portfolio_id: uuid.UUID) -> auto_cases.Sources:
+    return auto_cases.Sources(
+        LedgerRepository(session, portfolio_id),
+        IncomeRepository(session, portfolio_id),
+        AssetRepository(session),
+    )
+
+
+def _run_sync(
+    factory: sessionmaker[Session],
+    provider: AnnouncementProvider,
+    user_id: uuid.UUID,
+    header: str | None,
+    current: date,
+) -> auto_cases.SyncResult:
+    """Três fases: ler os códigos (transação curta), buscar na B3 sem conexão aberta e
+    gravar numa transação nova sob a trava da pessoa. A carteira é conferida de novo na
+    gravação (apagada no meio: 404)."""
+    with transaction(factory) as session:
+        portfolio_id = resolve_portfolio(PortfolioRepository(session), user_id, header)
+        wanted = auto_cases.wanted_codes(_sources(session, portfolio_id), user_id)
+    fetched = provider.announcements(companies=wanted.companies, funds=wanted.funds)
+    with transaction(factory) as session:
+        # A trava antes da conferência: carteira apagada no meio dá 404, não 200 vazio.
+        LedgerRepository(session, None).lock_user(user_id)
+        portfolio_id = resolve_portfolio(PortfolioRepository(session), user_id, header)
+        result = auto_cases.sync_income(
+            _sources(session, portfolio_id), user_id, fetched, today=current
+        )
+        if result.changed:
+            AuditRepository(session).record(
+                user_id,
+                "income.auto_synced",
+                f"B3: {result.created} novo(s), {result.updated} atualizado(s), "
+                f"{result.removed} removido(s)",
+            )
+    return result
+
+
+@router.post("/auto-sync", dependencies=[Depends(require_web_client)])
+def auto_sync(  # noqa: PLR0917 - sessão, provedor, trava e data injetados
+    user_id: Annotated[uuid.UUID, Depends(logged_in_user_id)],
+    factory: Annotated[sessionmaker[Session], Depends(get_session_factory)],
+    provider: Annotated[AnnouncementProvider, Depends(get_income_provider)],
+    gate: Annotated[ReportGate, Depends(get_income_sync_gate)],
+    current: Today,
+    x_carteira_portfolio: PortfolioHeader = None,
+) -> AutoSyncOut:
+    """Proventos estimados a partir dos anúncios públicos da B3 (ADR 0011), para a
+    carteira em uso. Só os códigos de 4 letras das empresas e fundos saem; o valor é a
+    quantidade na data com vezes o valor anunciado (JCP com o IRRF pela maior alíquota
+    entre a da aprovação e a do pagamento; dúvida 20).
+    Sem conexão com o banco presa durante a chamada à B3."""
+    try:
+        with gate.slot(user_id):
+            result = _run_sync(factory, provider, user_id, x_carteira_portfolio, current)
+    except ReportBusyError as busy:
+        if busy.per_user:
+            raise HTTPException(
+                status.HTTP_429_TOO_MANY_REQUESTS, "A busca de proventos já está rodando."
+            ) from None
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE, "Servidor ocupado. Tente de novo em instantes."
+        ) from None
+    except DomainError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
+    except ArithmeticError:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, _ARITHMETIC) from None
+    return AutoSyncOut(
+        created=result.created,
+        updated=result.updated,
+        removed=result.removed,
+        already=result.already,
+        without_position=result.without_position,
+        upcoming=result.upcoming,
+        ignored=result.ignored,
+        failed=result.failed,
+    )

@@ -144,16 +144,25 @@ def current_portfolio(
     O id vem do cliente, então só vale depois de conferido contra a sessão: formato
     inválido, carteira apagada ou de outra pessoa dão o mesmo 404 (não revela que existe).
     """
-    repo = PortfolioRepository(db)
-    if x_carteira_portfolio is None:
+    return resolve_portfolio(PortfolioRepository(db), user_id, x_carteira_portfolio)
+
+
+def resolve_portfolio(
+    repo: PortfolioRepository, user_id: uuid.UUID, header: str | None
+) -> uuid.UUID:
+    """A conferência de `current_portfolio`, para rotas que abrem a própria transação."""
+    if header is None:
         return repo.main(user_id).id
     try:
-        wanted = uuid.UUID(x_carteira_portfolio)
+        wanted = uuid.UUID(header)
     except ValueError:
         raise PortfolioNotFoundError from None
     if repo.get(user_id, wanted) is None:
         raise PortfolioNotFoundError
     return wanted
+
+
+PortfolioHeader = Annotated[str | None, Header(alias=PORTFOLIO_HEADER, max_length=64)]
 
 
 CurrentPortfolio = Annotated[uuid.UUID, Depends(current_portfolio)]
