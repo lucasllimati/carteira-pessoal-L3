@@ -1137,3 +1137,35 @@ export const deletePortfolio = (id: string, password: string, code?: string) =>
     body: JSON.stringify({ password, code: code || undefined }),
     headers: { "Content-Type": "application/json" },
   });
+
+// Cadastro dos ativos (plano 2026-11-28-asset-distribution, ADR 0012).
+export type AssetProfile = {
+  ticker: string;
+  asset_class: AssetClass;
+  currency: CurrencyCode;
+  sector: string | null;
+  segment: string | null;
+  manager: string | null;
+  region: "nacional" | "internacional";
+  /** A região veio da regra automática (classe e moeda), não de uma escolha. */
+  region_auto: boolean;
+};
+export type AssetProfileInput = {
+  sector: string | null;
+  segment: string | null;
+  manager: string | null;
+  /** `null` = automática. */
+  region: "nacional" | "internacional" | null;
+};
+export type ProfileSuggestion = { filled: number; kept: number; failed: string[] };
+export const getAssetProfiles = () => request<AssetProfile[]>("/assets/profiles");
+export const saveAssetProfile = (ticker: string, input: AssetProfileInput) =>
+  request<AssetProfile>(`/assets/${encodeURIComponent(ticker)}/profile`, {
+    method: "PUT",
+    body: JSON.stringify(input),
+    headers: { "Content-Type": "application/json" },
+  });
+export const clearAssetProfile = (ticker: string) =>
+  request<void>(`/assets/${encodeURIComponent(ticker)}/profile`, { method: "DELETE" });
+export const suggestAssetProfiles = () =>
+  postJson<ProfileSuggestion>("/assets/profiles/suggest", {});

@@ -56,6 +56,7 @@ export type Slice = {
   members?: string[];
 };
 
+const ZERO = BigInt(0);
 const FOREIGN: AssetClass[] = ["bdrs", "stocks", "etfs_exterior", "reits"];
 const BY_VALUE = "Renda fixa e outros";
 const REGION_LABEL: Record<RegionId, string> = {
@@ -151,5 +152,5 @@ export function distribution(input: DistributionInput): { total: string; slices:
 function compareMoney(a: string, b: string): number {
   const cents = (value: string) => BigInt(sumMoney([value]).replace(".", ""));
   const difference = cents(a) - cents(b);
-  return difference > 0n ? 1 : difference < 0n ? -1 : 0;
+  return difference > ZERO ? 1 : difference < ZERO ? -1 : 0;
 }

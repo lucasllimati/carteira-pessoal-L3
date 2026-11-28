@@ -11,11 +11,14 @@ export function Modal({
   onClose,
   title,
   children,
+  wide = false,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   children: React.ReactNode;
+  /** Formulários com várias colunas (cadastro dos ativos). */
+  wide?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
 
@@ -31,7 +34,7 @@ export function Modal({
       ref={ref}
       onClose={onClose}
       aria-labelledby="modal-titulo"
-      className="bg-surface text-ink backdrop:bg-ink/40 m-auto max-h-[92dvh] w-[min(34rem,calc(100%-2rem))] rounded-2xl p-0 shadow-2xl backdrop:backdrop-blur-sm max-sm:mb-0 max-sm:w-full max-sm:max-w-full max-sm:rounded-b-none"
+      className={`bg-surface text-ink backdrop:bg-ink/40 m-auto max-h-[92dvh] ${wide ? "w-[min(56rem,calc(100%-2rem))]" : "w-[min(34rem,calc(100%-2rem))]"} rounded-2xl p-0 shadow-2xl backdrop:backdrop-blur-sm max-sm:mb-0 max-sm:w-full max-sm:max-w-full max-sm:rounded-b-none`}
     >
       {open && (
         <div className="flex flex-col gap-5 p-5 sm:p-6">

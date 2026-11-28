@@ -16,6 +16,7 @@ import { formatMoney } from "@/lib/format";
 
 import { EvolutionCard } from "@/components/value-evolution-card";
 import { AdvisorDownload } from "./advisor-download";
+import { DistributionCard } from "./distribution-card";
 import { OpportunitiesCard } from "./opportunities-card";
 import { RankingsCard } from "./rankings-card";
 import { RecommendationsCard } from "./recommendations-card";
@@ -146,6 +147,12 @@ export function AnalysisView() {
         />
         <RecommendationsCard positions={positions} hidden={hidden} quotes={quotes} />
       </div>
+      <DistributionCard
+        positions={data.positions}
+        holdings={data.holdings}
+        currency={currency}
+        hidden={hidden}
+      />
       <RankingsCard positions={positions} hidden={hidden} quotes={quotes} />
       <WatchlistCard
         state={watch.state}
