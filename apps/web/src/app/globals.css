@@ -6,7 +6,9 @@
  * token (regra frontend.md). Ganho/perda sempre com sinal ▲▼ e texto, nunca só cor.
  * Gráficos: uma cor por gráfico (barras ranqueadas), validada pela skill dataviz.
  */
-:root {
+/* Mata claro: o padrão, e também a amostra do seletor (`data-theme` em qualquer elemento). */
+:root,
+[data-theme="mata-claro"] {
   --bg: #f1f3ef;
   --surface: #ffffff;
   --mist: #e6ebe5;
@@ -37,8 +39,9 @@
   --warn-ink: #6b4a00;
 }
 
+/* Automático: segue o sistema só quando a pessoa não escolheu um tema (lib/theme.ts). */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme]) {
     --bg: #0b130f;
     --surface: #121c17;
     --mist: #1a2720;
@@ -65,6 +68,97 @@
     --warn-bg: #352a0c;
     --warn-ink: #f3d18a;
   }
+}
+
+/* Mata escuro fixo (no html ou numa amostra): os mesmos tokens do automático no escuro. */
+[data-theme="mata-escuro"] {
+  --bg: #0b130f;
+  --surface: #121c17;
+  --mist: #1a2720;
+  --line: #253529;
+  --ink: #e5eee8;
+  --muted: #9aaea2;
+  --brand: #74d3a2;
+  --brand-strong: #93dfb8;
+  --on-brand: #06231a;
+  --panel: #123f2f;
+  --on-panel: #eef6f0;
+  --on-panel-muted: #a9c6b5;
+  --panel-line: #2a5c48;
+  --gain-on-panel: #8fe3b5;
+  --loss-on-panel: #ffb3a7;
+  --accent: #f5c542;
+  --accent-ink: #f5c542;
+  --on-accent: #1f1600;
+  --chart: #3aa776;
+  --series-1: #3aa776;
+  --series-2: #bf8516;
+  --gain: #5fcf96;
+  --loss: #f0857d;
+  --warn-bg: #352a0c;
+  --warn-ink: #f3d18a;
+}
+
+/*
+ * Branco e Preto: a interface fica neutra e só o dado tem cor. Gráficos, ganho e perda
+ * seguem o verde e o âmbar da identidade (validados com o validate_palette.js da skill
+ * dataviz no branco e no preto; cinza como série foi recusado por ler como "sem cor").
+ */
+[data-theme="branco"] {
+  --bg: #f5f5f4;
+  --surface: #ffffff;
+  --mist: #ededeb;
+  --line: #e0e0dd;
+  --ink: #111111;
+  --muted: #5c5c58;
+  --brand: #111111;
+  --brand-strong: #000000;
+  --on-brand: #ffffff;
+  --panel: #111111;
+  --on-panel: #fafafa;
+  --on-panel-muted: #b5b5b0;
+  --panel-line: #333333;
+  --gain-on-panel: #8fe3b5;
+  --loss-on-panel: #ffb3a7;
+  --accent: #f2b705;
+  --accent-ink: #7a5800;
+  --on-accent: #1f1600;
+  --chart: #0e7c55;
+  --series-1: #0e7c55;
+  --series-2: #b07c00;
+  --gain: #17784b;
+  --loss: #b3261e;
+  --warn-bg: #fdf1d2;
+  --warn-ink: #6b4a00;
+}
+
+[data-theme="preto"] {
+  --bg: #000000;
+  --surface: #0d0d0d;
+  --mist: #1a1a1a;
+  --line: #2a2a2a;
+  --ink: #f2f2f2;
+  --muted: #a3a3a3;
+  --brand: #f2f2f2;
+  --brand-strong: #ffffff;
+  --on-brand: #000000;
+  /* Painel um degrau acima dos cartões, para o patrimônio se destacar no preto. */
+  --panel: #1f1f1f;
+  --on-panel: #f5f5f5;
+  --on-panel-muted: #a8a8a8;
+  --panel-line: #3a3a3a;
+  --gain-on-panel: #8fe3b5;
+  --loss-on-panel: #ffb3a7;
+  --accent: #f5c542;
+  --accent-ink: #f5c542;
+  --on-accent: #1f1600;
+  --chart: #3aa776;
+  --series-1: #3aa776;
+  --series-2: #bf8516;
+  --gain: #5fcf96;
+  --loss: #f0857d;
+  --warn-bg: #2e2407;
+  --warn-ink: #f3d18a;
 }
 
 @theme inline {

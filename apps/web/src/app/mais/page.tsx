@@ -14,6 +14,7 @@ import {
 } from "@/components/icons";
 import { DarfMenuBadge } from "@/components/darf-attention";
 import { SignOutButton } from "@/components/sign-out-button";
+import { ThemeCycleButton } from "@/components/theme-picker";
 
 // Só aparece com sessão (a moldura mostra login/indisponível no lugar): validação de
 // navegação instantânea do Next não se aplica a páginas protegidas por login.
@@ -68,6 +69,9 @@ export default function MaisPage() {
               <AccountIcon className="text-muted size-5" />
               <span className="flex-1 font-medium">Conta e privacidade</span>
             </Link>
+          </li>
+          <li>
+            <ThemeCycleButton className={`${ROW} text-ink rounded-none`} />
           </li>
           <li>
             <SignOutButton className={ROW} />

@@ -32,6 +32,7 @@ import { Modal } from "./modal";
 import { usePortfolio } from "./portfolio-provider";
 import { PortfolioSwitcher } from "./portfolio-switcher";
 import { OfflineBanner, UnavailableScreen } from "./service-status";
+import { ThemeCycleButton } from "./theme-picker";
 
 type NavItem = {
   href: string;
@@ -229,6 +230,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <LogoutIcon className="size-[18px]" />
               Sair
             </button>
+            <ThemeCycleButton />
           </div>
         </aside>
 
