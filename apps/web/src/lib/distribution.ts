@@ -1,0 +1,155 @@
+/**
+ * Distribuição da carteira (plano 2026-11-28-asset-distribution): agrupa o valor
+ * investido de uma moeda por classe, ativo, setor, segmento, gestora ou região.
+ *
+ * - Valor investido: custo das posições abertas e saldo informado dos investimentos por
+ *   valor (sem a reserva de emergência e sem os encerrados), como o patrimônio da visão
+ *   geral. Somas exatas em centavos (`lib/decimal.ts`), nunca com `number`.
+ * - Até `maxSlices` partes; o resto vira "Outros", que diz quem está nele.
+ */
+
+import type { AssetClass, Holding, Position } from "./api";
+import { CLASS_LABEL } from "./classes";
+import { progressPercent, sumMoney } from "./decimal";
+import type { CurrencyCode } from "./format";
+
+export type Dimension = "classe" | "ativo" | "setor" | "segmento" | "gestora" | "regiao";
+
+export const DIMENSIONS: { id: Dimension; label: string }[] = [
+  { id: "classe", label: "Tipo" },
+  { id: "ativo", label: "Ativo" },
+  { id: "setor", label: "Setor" },
+  { id: "segmento", label: "Segmento" },
+  { id: "gestora", label: "Gestora" },
+  { id: "regiao", label: "Nacional × internacional" },
+];
+
+export type RegionId = "nacional" | "internacional";
+
+export type ProfileInfo = {
+  sector: string | null;
+  segment: string | null;
+  manager: string | null;
+  region: RegionId;
+};
+
+export type DistributionInput = {
+  currency: CurrencyCode;
+  dimension: Dimension;
+  positions: Pick<Position, "ticker" | "total_cost" | "currency" | "asset_class">[];
+  holdings: Pick<
+    Holding,
+    "name" | "current_value" | "currency" | "asset_class" | "is_emergency_reserve" | "closed"
+  >[];
+  profiles: Record<string, ProfileInfo>;
+  maxSlices?: number;
+};
+
+export type Slice = {
+  key: string;
+  label: string;
+  amount: string;
+  /** % do total, uma casa (para a lista e o leitor de tela). */
+  percent: number;
+  other?: boolean;
+  /** Em "Outros": os nomes que ele junta. */
+  members?: string[];
+};
+
+const FOREIGN: AssetClass[] = ["bdrs", "stocks", "etfs_exterior", "reits"];
+const BY_VALUE = "Renda fixa e outros";
+const REGION_LABEL: Record<RegionId, string> = {
+  nacional: "Nacional",
+  internacional: "Internacional",
+};
+
+/** A mesma regra da API (`domain/portfolio/profile.py`), para ativo sem cadastro. */
+export function defaultRegion(assetClass: AssetClass, currency: CurrencyCode): RegionId {
+  return currency !== "BRL" || FOREIGN.includes(assetClass) ? "internacional" : "nacional";
+}
+
+function positionLabel(
+  position: DistributionInput["positions"][number],
+  dimension: Dimension,
+  profile: ProfileInfo | undefined,
+): string {
+  switch (dimension) {
+    case "classe":
+      return CLASS_LABEL[position.asset_class];
+    case "ativo":
+      return position.ticker;
+    case "setor":
+      return profile?.sector ?? "Sem setor";
+    case "segmento":
+      return profile?.segment ?? "Sem segmento";
+    case "gestora":
+      return profile?.manager ?? "Sem gestora";
+    case "regiao":
+      return REGION_LABEL[
+        profile?.region ?? defaultRegion(position.asset_class, position.currency)
+      ];
+  }
+}
+
+function holdingLabel(holding: DistributionInput["holdings"][number], dimension: Dimension) {
+  switch (dimension) {
+    case "classe":
+      return CLASS_LABEL[holding.asset_class];
+    case "ativo":
+      return holding.name;
+    case "regiao":
+      return REGION_LABEL[holding.currency === "BRL" ? "nacional" : "internacional"];
+    default:
+      return BY_VALUE;
+  }
+}
+
+const isPositive = (amount: string) => /^\d/.test(amount) && /[1-9]/.test(amount);
+
+export function distribution(input: DistributionInput): { total: string; slices: Slice[] } {
+  const { currency, dimension, profiles } = input;
+  const groups = new Map<string, string[]>();
+  const add = (label: string, amount: string) =>
+    groups.set(label, [...(groups.get(label) ?? []), amount]);
+  for (const position of input.positions) {
+    if (position.currency !== currency || !isPositive(position.total_cost)) continue;
+    add(positionLabel(position, dimension, profiles[position.ticker]), position.total_cost);
+  }
+  for (const holding of input.holdings) {
+    if (holding.currency !== currency || holding.is_emergency_reserve || holding.closed) continue;
+    if (!isPositive(holding.current_value)) continue;
+    add(holdingLabel(holding, dimension), holding.current_value);
+  }
+  const all = [...groups.entries()]
+    .map(([label, amounts]) => ({ label, amount: sumMoney(amounts) }))
+    .sort((a, b) => compareMoney(b.amount, a.amount) || a.label.localeCompare(b.label, "pt-BR"));
+  const total = sumMoney(all.map((group) => group.amount));
+  const max = input.maxSlices ?? 6;
+  const shown = all.length > max + 1 ? all.slice(0, max) : all;
+  const rest = all.slice(shown.length);
+  const slices: Slice[] = shown.map((group) => ({
+    key: group.label,
+    label: group.label,
+    amount: group.amount,
+    percent: progressPercent(group.amount, total),
+  }));
+  if (rest.length > 0) {
+    const amount = sumMoney(rest.map((group) => group.amount));
+    slices.push({
+      key: "__outros__",
+      label: "Outros",
+      amount,
+      percent: progressPercent(amount, total),
+      other: true,
+      members: rest.map((group) => group.label),
+    });
+  }
+  return { total, slices };
+}
+
+/** Compara dois valores decimais em string ("1500.50") sem passar por `number`. */
+function compareMoney(a: string, b: string): number {
+  const cents = (value: string) => BigInt(sumMoney([value]).replace(".", ""));
+  const difference = cents(a) - cents(b);
+  return difference > 0n ? 1 : difference < 0n ? -1 : 0;
+}

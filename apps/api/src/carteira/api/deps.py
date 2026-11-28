@@ -20,6 +20,7 @@ from carteira.adapters.persistence.db import (
 from carteira.adapters.persistence.portfolios import PortfolioRepository
 from carteira.adapters.persistence.repositories import (
     AllocationRepository,
+    AssetProfileRepository,
     AssetRepository,
     AssetSettingsRepository,
     AuditRepository,
@@ -198,6 +199,10 @@ def ledger(db: DbSession, portfolio_id: CurrentPortfolio) -> LedgerRepository:
 
 def assets(db: DbSession) -> AssetRepository:
     return AssetRepository(db)
+
+
+def asset_profiles(db: DbSession) -> AssetProfileRepository:
+    return AssetProfileRepository(db)
 
 
 def allocation(db: DbSession, portfolio_id: CurrentPortfolio) -> AllocationRepository:

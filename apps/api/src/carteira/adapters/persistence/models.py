@@ -228,6 +228,28 @@ class AssetClassRow(_Timestamps, Base):
     asset_class: Mapped[str] = mapped_column(String(24))
 
 
+class AssetProfileRow(_Timestamps, Base):
+    """Cadastro do ativo para a distribuição (plano 2026-11-28-asset-distribution): setor
+    (ramo), segmento, gestora e região escolhida (nula = automática pela classe e moeda).
+    Por pessoa, como a classe; sugerido pela B3 (ADR 0012) ou digitado."""
+
+    __tablename__ = "user_asset_profiles"
+    __table_args__ = (
+        CheckConstraint(
+            "region IS NULL OR region IN ('nacional', 'internacional')", name="region_valid"
+        ),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    ticker: Mapped[str] = mapped_column(String(12), primary_key=True)
+    sector: Mapped[str | None] = mapped_column(String(60))
+    segment: Mapped[str | None] = mapped_column(String(60))
+    manager: Mapped[str | None] = mapped_column(String(80))
+    region: Mapped[str | None] = mapped_column(String(13))
+
+
 class AllocationTargetRow(_Timestamps, Base):
     """Meta (%) de uma classe dentro do patrimônio de uma moeda."""
 

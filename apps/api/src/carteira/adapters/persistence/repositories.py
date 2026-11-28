@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from carteira.adapters.persistence.models import (
     AllocationTargetRow,
     AssetClassRow,
+    AssetProfileRow,
     AssetSettingsRow,
     AuditEventRow,
     CorporateEventRow,
@@ -529,6 +530,48 @@ def _to_trade(row: TradeRow) -> Trade:
         unit_price=Money(row.unit_price, currency),
         fees=Money(row.fees, currency),
     )
+
+
+class AssetProfileRepository:
+    """Cadastro dos ativos da pessoa (setor, segmento, gestora, região escolhida)."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def list_rows(self, user_id: uuid.UUID) -> dict[str, AssetProfileRow]:
+        rows = self._session.scalars(
+            select(AssetProfileRow)
+            .where(AssetProfileRow.user_id == user_id)
+            .order_by(AssetProfileRow.ticker)
+        )
+        return {row.ticker: row for row in rows}
+
+    def save(
+        self,
+        user_id: uuid.UUID,
+        ticker: str,
+        *,
+        sector: str | None,
+        segment: str | None,
+        manager: str | None,
+        region: str | None,
+    ) -> None:
+        values = {"sector": sector, "segment": segment, "manager": manager, "region": region}
+        self._session.execute(
+            insert(AssetProfileRow)
+            .values(user_id=user_id, ticker=ticker, **values)
+            .on_conflict_do_update(
+                index_elements=["user_id", "ticker"], set_={**values, "updated_at": func.now()}
+            )
+        )
+
+    def delete(self, user_id: uuid.UUID, ticker: str) -> bool:
+        removed = self._session.scalars(
+            delete(AssetProfileRow)
+            .where(AssetProfileRow.user_id == user_id, AssetProfileRow.ticker == ticker)
+            .returning(AssetProfileRow.ticker)
+        ).all()
+        return bool(removed)
 
 
 class AssetRepository:

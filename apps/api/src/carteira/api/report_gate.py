@@ -78,3 +78,12 @@ _INCOME_SYNC_GATE = ReportGate()
 def get_income_sync_gate() -> ReportGate:
     """Um por processo (substituível nos testes)."""
     return _INCOME_SYNC_GATE
+
+
+# Sugestão do cadastro pela B3 (ADR 0012): também chama um terceiro; uma por pessoa.
+_PROFILE_SUGGEST_GATE = ReportGate()
+
+
+def get_profile_suggest_gate() -> ReportGate:
+    """Um por processo (substituível nos testes)."""
+    return _PROFILE_SUGGEST_GATE

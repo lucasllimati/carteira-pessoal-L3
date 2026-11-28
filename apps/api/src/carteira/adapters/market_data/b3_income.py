@@ -19,36 +19,35 @@
   Uso pessoal e sem fins comerciais.
 """
 
-import base64
-import json
 import re
-import threading
 import time
 from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
-from http.cookiejar import CookieJar, DefaultCookiePolicy
 
 import httpx
 
+from carteira.adapters.market_data.b3_http import (
+    TimedCache,
+    download,
+    encoded,
+    load_json,
+    no_cookie_client,
+)
 from carteira.domain.income import IncomeKind
 from carteira.domain.income_auto import Announcement, AnnouncementFetch, ticker_from_isin
 
-BASE_URL = "https://sistemaswebb3-listados.b3.com.br"
 _COMPANY_PATH = "/listedCompaniesProxy/CompanyCall/GetListedSupplementCompany/"
 _FUND_PATH = "/fundsProxy/fundsCall/GetListedSupplementFunds/"
 _FII_TYPE = 7
 MAX_CODES = 100
-MAX_RESPONSE_BYTES = 2_000_000
 MAX_PARALLEL = 4
 TOTAL_DEADLINE_SECONDS = 45.0
 MAX_RATE = Decimal(10) ** 6
 MAX_ITEMS = 1000
-CALL_TIMEOUT_SECONDS = 10.0
 CACHE_SECONDS = 3600.0
 FAILURE_SECONDS = 600.0
-MAX_CACHED = 2000
 _CODE = re.compile(r"[A-Z]{4}")
 _RATE = re.compile(r"\d{1,7}(,\d{1,12})?")
 _DATE = re.compile(r"\d{2}/\d{2}/\d{4}")
@@ -59,19 +58,10 @@ _KINDS = {
     "JRS CAP PROPRIO": IncomeKind.JCP,
     "RENDIMENTO": IncomeKind.FII_INCOME,
 }
-_HEADERS = {
-    "User-Agent": "Mozilla/5.0 (compatible)",
-    "Accept": "application/json",
-    "Accept-Encoding": "identity",
-}
 
 
 class _InvalidAnswerError(ValueError):
     """Resposta fora do formato esperado: o código inteiro vira falha."""
-
-
-def _encoded(params: dict[str, object]) -> str:
-    return base64.b64encode(json.dumps(params, separators=(",", ":")).encode()).decode()
 
 
 def _day(raw: object, *, required: bool) -> date | None:
@@ -107,17 +97,12 @@ class B3IncomeProvider:
     def __init__(
         self, client: httpx.Client | None = None, *, clock: Callable[[], float] = time.monotonic
     ) -> None:
-        self._client = client or httpx.Client(
-            timeout=httpx.Timeout(CALL_TIMEOUT_SECONDS, pool=2.0),
-            follow_redirects=False,
-            trust_env=False,
-        )
-        # O jar direto: `httpx.Cookies(jar)` copiaria os cookies para um jar sem a política.
-        self._client.cookies = CookieJar(policy=DefaultCookiePolicy(allowed_domains=[]))
+        self._client = no_cookie_client(client)
         self._executor = ThreadPoolExecutor(max_workers=MAX_PARALLEL)
         self._clock = clock
-        self._lock = threading.Lock()
-        self._cache: dict[tuple[str, bool], tuple[float, _Found | None]] = {}
+        self._cache: TimedCache[tuple[str, bool], _Found] = TimedCache(
+            ok_seconds=CACHE_SECONDS, failed_seconds=FAILURE_SECONDS, clock=clock
+        )
 
     def announcements(self, *, companies: Iterable[str], funds: Iterable[str]) -> AnnouncementFetch:
         wanted = [(code, False) for code in sorted(set(companies))] + [
@@ -144,31 +129,14 @@ class B3IncomeProvider:
             ignored += skipped
         return AnnouncementFetch(announcements, sorted(failed), ignored)
 
-    def _cached(self, code: str, *, fund: bool) -> tuple[bool, _Found | None]:
-        with self._lock:
-            hit = self._cache.get((code, fund))
-        if hit is None:
-            return False, None
-        stored_at, found = hit
-        ttl = CACHE_SECONDS if found is not None else FAILURE_SECONDS
-        return self._clock() - stored_at < ttl, found
-
-    def _remember(self, code: str, *, fund: bool, found: _Found | None) -> None:
-        with self._lock:
-            if len(self._cache) >= MAX_CACHED:
-                oldest = sorted(self._cache, key=lambda key: self._cache[key][0])
-                for key in oldest[: MAX_CACHED // 4]:
-                    del self._cache[key]
-            self._cache[code, fund] = (self._clock(), found)
-
     def _one(self, code: str, *, fund: bool, deadline: float) -> _Found | None:
-        fresh, found = self._cached(code, fund=fund)
+        fresh, found = self._cache.get((code, fund))
         if fresh:
             return found
         found = self._fetch(code, fund=fund, deadline=deadline)
         if found is None and self._clock() > deadline:
             return None  # prazo total estourado não é falha da B3: não guarda
-        self._remember(code, fund=fund, found=found)
+        self._cache.put((code, fund), found)
         return found
 
     def _fetch(self, code: str, *, fund: bool, deadline: float) -> _Found | None:
@@ -177,8 +145,8 @@ class B3IncomeProvider:
             if fund
             else {"issuingCompany": code, "language": "pt-br"}
         )
-        path = (_FUND_PATH if fund else _COMPANY_PATH) + _encoded(params)
-        body = self._download(path, deadline)
+        path = (_FUND_PATH if fund else _COMPANY_PATH) + encoded(params)
+        body = download(self._client, path, deadline=deadline, clock=self._clock)
         if body is None:
             return None
         try:
@@ -186,46 +154,9 @@ class B3IncomeProvider:
         except (_InvalidAnswerError, ValueError, RecursionError):
             return None
 
-    def _download(self, path: str, deadline: float) -> bytes | None:
-        remaining = deadline - self._clock()
-        if remaining <= 0:
-            return None
-        timeout = httpx.Timeout(min(CALL_TIMEOUT_SECONDS, remaining), pool=2.0)
-        try:
-            with self._client.stream(
-                "GET", BASE_URL + path, headers=_HEADERS, timeout=timeout
-            ) as response:
-                if not _acceptable(response):
-                    return None
-                chunks: list[bytes] = []
-                size = 0
-                for chunk in response.iter_bytes():  # sem compressão (recusada acima)
-                    size += len(chunk)
-                    if size > MAX_RESPONSE_BYTES or self._clock() > deadline:
-                        return None
-                    chunks.append(chunk)
-        except httpx.HTTPError:
-            return None
-        return b"".join(chunks) or None
-
-
-def _acceptable(response: httpx.Response) -> bool:
-    """HTTP 200, sem compressão (o limite precisa contar o que chega) e tamanho declarado
-    dentro do limite."""
-    if response.status_code != httpx.codes.OK:
-        return False
-    if response.headers.get("content-encoding", "identity") != "identity":
-        return False
-    declared = response.headers.get("content-length", "")
-    return not (declared.isdigit() and int(declared) > MAX_RESPONSE_BYTES)
-
 
 def _parse(body: bytes, code: str) -> tuple[list[Announcement], int]:
-    data = json.loads(body)
-    if isinstance(data, str):  # a B3 às vezes devolve o JSON dentro de uma string
-        data = json.loads(data)
-    if isinstance(data, list):
-        data = data[0] if len(data) == 1 else None
+    data = load_json(body)
     if not isinstance(data, dict):
         raise _InvalidAnswerError("estrutura")
     items = data.get("cashDividends") or []
