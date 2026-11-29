@@ -1,0 +1,393 @@
+"""Lançamentos de Finanças, regras de categoria e transferências (ADR 0014).
+
+- Lançamento à mão: entra com a categoria escolhida ou, sem ela, a que as regras dão.
+- Do arquivo (OFX): data, valor e descrição vêm do banco; só a categoria e a observação
+  mudam. Sai desfazendo a importação.
+- Categoria escolhida à mão nunca é trocada por regra. "Aplicar a parecidos" cria a
+  regra ("descrição contém X") e reaplica a todos os lançamentos sem escolha manual.
+- Transferência: os dois lados ligados (mesmo valor, sinais opostos, contas diferentes
+  da mesma moeda) não contam como gasto nem receita.
+"""
+
+import uuid
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal
+
+from carteira.adapters.persistence.finance import NewTransaction
+from carteira.adapters.persistence.models import FinanceRuleRow, FinanceTransactionRow
+from carteira.application.finance.accounts import (
+    InvalidFinanceInputError,
+    category_or_raise,
+)
+from carteira.application.finance.context import (
+    DESCRIPTION,
+    NOTE,
+    PATTERN,
+    Finance,
+    FinanceConflictError,
+    FinanceNotFoundError,
+)
+from carteira.application.limits import require_room
+from carteira.domain.finance.rules import MAX_PATTERN, Rule, pick, suggest_pattern
+from carteira.domain.finance.text import normalize
+from carteira.domain.finance.transfers import Movement, suggest_transfers
+from carteira.domain.ledger import require_business_date
+from carteira.domain.money import Currency, Money
+
+MAX_TRANSACTIONS = 50_000
+MAX_RULES = 500
+MAX_DESCRIPTION = 200
+MAX_NOTE = 500
+_MIN_PATTERN = 3
+_LIMIT = Decimal("1e13")
+
+
+@dataclass(frozen=True, slots=True)
+class TransactionView:
+    id: uuid.UUID
+    account_id: uuid.UUID
+    posted_on: date
+    amount: Money
+    description: str
+    note: str | None
+    category_id: uuid.UUID | None
+    category_source: str | None
+    origin: str
+    import_id: uuid.UUID | None
+    transfer_id: uuid.UUID | None
+
+
+@dataclass(frozen=True, slots=True)
+class TransactionInput:
+    account_id: uuid.UUID
+    posted_on: date
+    amount: Decimal
+    description: str
+    note: str | None = None
+    category_id: uuid.UUID | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class RuleView:
+    id: uuid.UUID
+    pattern: str
+    category_id: uuid.UUID
+    account_id: uuid.UUID | None
+    min_amount: Decimal | None
+    max_amount: Decimal | None
+
+
+@dataclass(frozen=True, slots=True)
+class CategorizeResult:
+    rule_id: uuid.UUID | None
+    recategorized: int
+
+
+@dataclass(frozen=True, slots=True)
+class TransferSuggestion:
+    outgoing: TransactionView
+    incoming: TransactionView
+
+
+def _clean_text(raw: str, limit: int, label: str) -> str:
+    text = " ".join("".join(ch for ch in raw if ch.isprintable()).split())
+    if len(text) > limit:
+        raise InvalidFinanceInputError(f"{label}: no máximo {limit} caracteres.")
+    return text
+
+
+def _check_amount(amount: Decimal) -> None:
+    if amount == 0 or abs(amount) >= _LIMIT or amount != round(amount, 2):
+        raise InvalidFinanceInputError("Valor diferente de zero, até 2 casas.")
+
+
+def view(fin: Finance, row: FinanceTransactionRow, currency: Currency) -> TransactionView:
+    return TransactionView(
+        id=row.id,
+        account_id=row.account_id,
+        posted_on=row.posted_on,
+        amount=Money(row.amount, currency),
+        description=fin.open(DESCRIPTION, row.description),
+        note=fin.open(NOTE, row.note) if row.note else None,
+        category_id=row.category_id,
+        category_source=row.category_source,
+        origin=row.origin,
+        import_id=row.import_id,
+        transfer_id=row.transfer_id,
+    )
+
+
+def currencies(fin: Finance) -> dict[uuid.UUID, Currency]:
+    return {row.id: Currency(row.currency) for row in fin.repo.accounts(fin.user_id)}
+
+
+def list_transactions(
+    fin: Finance,
+    *,
+    start: date | None,
+    end: date | None,
+    account_id: uuid.UUID | None = None,
+    category_id: uuid.UUID | None = None,
+    uncategorized: bool = False,
+    query: str = "",
+) -> list[TransactionView]:
+    money = currencies(fin)
+    wanted = normalize(query)
+    found: list[TransactionView] = []
+    for row in fin.repo.transactions(fin.user_id, start=start, end=end, account_id=account_id):
+        if category_id is not None and row.category_id != category_id:
+            continue
+        if uncategorized and (row.category_id is not None or row.transfer_id is not None):
+            continue
+        item = view(fin, row, money[row.account_id])
+        if wanted and wanted not in normalize(item.description):
+            continue
+        found.append(item)
+    return found
+
+
+def rules(fin: Finance) -> list[Rule]:
+    return [
+        Rule(
+            id=row.id,
+            pattern=fin.open(PATTERN, row.pattern),
+            category_id=row.category_id,
+            account_id=row.account_id,
+            min_amount=row.min_amount,
+            max_amount=row.max_amount,
+            created_at=row.created_at,
+        )
+        for row in fin.repo.rules(fin.user_id)
+    ]
+
+
+def list_rules(fin: Finance) -> list[RuleView]:
+    return [
+        RuleView(r.id, r.pattern, r.category_id, r.account_id, r.min_amount, r.max_amount)
+        for r in rules(fin)
+    ]
+
+
+def create_transaction(fin: Finance, data: TransactionInput) -> uuid.UUID:
+    require_business_date(data.posted_on, "data")
+    _check_amount(data.amount)
+    description = _clean_text(data.description, MAX_DESCRIPTION, "Descrição")
+    if not description:
+        raise InvalidFinanceInputError("Informe uma descrição.")
+    note = _clean_text(data.note, MAX_NOTE, "Observação") if data.note else None
+    fin.repo.lock_user(fin.user_id)
+    if fin.repo.account(fin.user_id, data.account_id) is None:
+        raise FinanceNotFoundError("Conta não encontrada.")
+    require_room(fin.repo.count_transactions(fin.user_id), 1, MAX_TRANSACTIONS)
+    category, source = data.category_id, "manual" if data.category_id else None
+    if category is not None:
+        category_or_raise(fin, category)
+    else:
+        rule = pick(rules(fin), normalize(description), data.account_id, data.amount)
+        category, source = (rule.category_id, "rule") if rule else (None, None)
+    [created] = fin.repo.add_transactions(
+        fin.user_id,
+        None,
+        [
+            NewTransaction(
+                account_id=data.account_id,
+                posted_on=data.posted_on,
+                amount=data.amount,
+                description=fin.seal(DESCRIPTION, description),
+                note=fin.seal(NOTE, note) if note else None,
+                dedupe_key=fin.mac("finance-dedupe", f"manual|{uuid.uuid4()}"),
+                origin="manual",
+                category_id=category,
+                category_source=source,
+            )
+        ],
+    )
+    fin.audit.record(fin.user_id, "finance.transaction_created", "lançamento à mão")
+    return created
+
+
+def _row_or_raise(fin: Finance, transaction_id: uuid.UUID) -> FinanceTransactionRow:
+    row = fin.repo.transaction(fin.user_id, transaction_id)
+    if row is None:
+        raise FinanceNotFoundError("Lançamento não encontrado.")
+    return row
+
+
+def update_transaction(fin: Finance, transaction_id: uuid.UUID, data: TransactionInput) -> None:
+    """Corrige um lançamento à mão (os do arquivo só mudam categoria e observação)."""
+    require_business_date(data.posted_on, "data")
+    _check_amount(data.amount)
+    description = _clean_text(data.description, MAX_DESCRIPTION, "Descrição")
+    if not description:
+        raise InvalidFinanceInputError("Informe uma descrição.")
+    note = _clean_text(data.note, MAX_NOTE, "Observação") if data.note else None
+    fin.repo.lock_user(fin.user_id)
+    row = _row_or_raise(fin, transaction_id)
+    if row.origin != "manual":
+        raise FinanceConflictError(
+            "Lançamento do arquivo: data, valor e descrição vêm do banco. Mude a categoria "
+            "ou a observação, ou desfaça a importação."
+        )
+    if row.transfer_id is not None and (
+        data.amount != row.amount or data.account_id != row.account_id
+    ):
+        raise FinanceConflictError("Desfaça a transferência antes de mudar valor ou conta.")
+    if fin.repo.account(fin.user_id, data.account_id) is None:
+        raise FinanceNotFoundError("Conta não encontrada.")
+    changes: dict[str, object] = {
+        "account_id": data.account_id,
+        "posted_on": data.posted_on,
+        "amount": data.amount,
+        "description": fin.seal(DESCRIPTION, description),
+        "note": fin.seal(NOTE, note) if note else None,
+    }
+    if data.category_id is not None:
+        category_or_raise(fin, data.category_id)
+        changes |= {"category_id": data.category_id, "category_source": "manual"}
+    fin.repo.update_transaction(fin.user_id, transaction_id, changes)
+    fin.audit.record(fin.user_id, "finance.transaction_updated", "lançamento à mão")
+
+
+def categorize(
+    fin: Finance,
+    transaction_id: uuid.UUID,
+    category_id: uuid.UUID | None,
+    *,
+    note: str | None = None,
+    keep_note: bool = True,
+    apply_to_similar: bool = False,
+    pattern: str | None = None,
+) -> CategorizeResult:
+    """Categoria escolhida à mão (nula = volta a valer a regra) e, se pedido, a regra
+    "descrição contém X" com reaplicação a todos os lançamentos sem escolha manual."""
+    fin.repo.lock_user(fin.user_id)
+    row = _row_or_raise(fin, transaction_id)
+    if row.transfer_id is not None and category_id is not None:
+        raise FinanceConflictError("Transferência não tem categoria: desfaça-a antes.")
+    changes: dict[str, object] = {}
+    if category_id is not None:
+        category_or_raise(fin, category_id)
+        changes |= {"category_id": category_id, "category_source": "manual"}
+    else:
+        changes |= {"category_id": None, "category_source": None}
+    if not keep_note:
+        text = _clean_text(note or "", MAX_NOTE, "Observação")
+        changes["note"] = fin.seal(NOTE, text) if text else None
+    fin.repo.update_transaction(fin.user_id, transaction_id, changes)
+    rule_id = None
+    if apply_to_similar and category_id is not None:
+        description = fin.open(DESCRIPTION, row.description)
+        rule_id = _add_rule(fin, pattern or suggest_pattern(description), category_id)
+    changed = reapply_rules(fin)
+    fin.audit.record(fin.user_id, "finance.transaction_categorized", "categoria escolhida")
+    return CategorizeResult(rule_id, changed)
+
+
+def _add_rule(fin: Finance, raw: str, category_id: uuid.UUID) -> uuid.UUID:
+    text = normalize(raw)[:MAX_PATTERN].strip()
+    if len(text) < _MIN_PATTERN:
+        raise InvalidFinanceInputError(f"Texto da regra: pelo menos {_MIN_PATTERN} caracteres.")
+    require_room(fin.repo.count_rules(fin.user_id), 1, MAX_RULES)
+    row = fin.repo.add_rule(
+        FinanceRuleRow(
+            user_id=fin.user_id, pattern=fin.seal(PATTERN, text), category_id=category_id
+        )
+    )
+    fin.audit.record(fin.user_id, "finance.rule_created", "regra de categoria")
+    return row.id
+
+
+def reapply_rules(fin: Finance) -> int:
+    """A categoria das regras em todo lançamento sem escolha manual (e fora de
+    transferência). Devolve quantos mudaram."""
+    current = rules(fin)
+    changes: list[tuple[uuid.UUID, uuid.UUID | None]] = []
+    for row in fin.repo.transactions(fin.user_id):
+        if row.category_source == "manual" or row.transfer_id is not None:
+            continue
+        text = normalize(fin.open(DESCRIPTION, row.description))
+        rule = pick(current, text, row.account_id, row.amount)
+        target = rule.category_id if rule else None
+        if target != row.category_id:
+            changes.append((row.id, target))
+    for transaction_id, target in changes:
+        fin.repo.update_transaction(
+            fin.user_id,
+            transaction_id,
+            {"category_id": target, "category_source": "rule" if target else None},
+        )
+    return len(changes)
+
+
+def delete_rule(fin: Finance, rule_id: uuid.UUID) -> int:
+    """Apaga a regra e reaplica as que sobraram (o que ela categorizou volta a valer as
+    outras ou fica sem categoria). Devolve quantos lançamentos mudaram."""
+    fin.repo.lock_user(fin.user_id)
+    if not fin.repo.delete_rule(fin.user_id, rule_id):
+        raise FinanceNotFoundError("Regra não encontrada.")
+    fin.audit.record(fin.user_id, "finance.rule_deleted", "regra de categoria")
+    return reapply_rules(fin)
+
+
+def delete_transaction(fin: Finance, transaction_id: uuid.UUID) -> None:
+    fin.repo.lock_user(fin.user_id)
+    row = _row_or_raise(fin, transaction_id)
+    if row.origin != "manual":
+        raise FinanceConflictError(
+            "Lançamento do arquivo sai desfazendo a importação (o banco o traria de volta)."
+        )
+    if row.transfer_id is not None:
+        fin.repo.unlink_transfer(fin.user_id, row.transfer_id)
+    fin.repo.delete_transaction(fin.user_id, transaction_id)
+    fin.audit.record(fin.user_id, "finance.transaction_deleted", "lançamento à mão")
+
+
+# --- Transferências ---------------------------------------------------------------
+
+
+def transfer_suggestions(fin: Finance) -> list[TransferSuggestion]:
+    money = currencies(fin)
+    rows = {
+        row.id: row
+        for row in fin.repo.transactions(fin.user_id)
+        if row.transfer_id is None and row.category_source != "manual"
+    }
+    movements = [Movement(r.id, r.account_id, r.posted_on, r.amount) for r in rows.values()]
+    pairs = suggest_transfers(movements)
+    return [
+        TransferSuggestion(
+            view(fin, rows[out], money[rows[out].account_id]),
+            view(fin, rows[inn], money[rows[inn].account_id]),
+        )
+        for out, inn in pairs
+        if money[rows[out].account_id] == money[rows[inn].account_id]
+    ]
+
+
+def link_transfer(fin: Finance, first: uuid.UUID, second: uuid.UUID) -> uuid.UUID:
+    fin.repo.lock_user(fin.user_id)
+    a, b = _row_or_raise(fin, first), _row_or_raise(fin, second)
+    money = currencies(fin)
+    if (
+        a.id == b.id
+        or a.account_id == b.account_id
+        or a.amount != -b.amount
+        or money[a.account_id] != money[b.account_id]
+    ):
+        raise FinanceConflictError(
+            "Transferência: o mesmo valor saindo de uma conta e entrando em outra, na mesma moeda."
+        )
+    if a.transfer_id is not None or b.transfer_id is not None:
+        raise FinanceConflictError("Um dos lançamentos já é de uma transferência.")
+    group = fin.repo.link_transfer(fin.user_id, [a.id, b.id])
+    fin.audit.record(fin.user_id, "finance.transfer_linked", "transferência")
+    return group
+
+
+def unlink_transfer(fin: Finance, group: uuid.UUID) -> None:
+    fin.repo.lock_user(fin.user_id)
+    if fin.repo.unlink_transfer(fin.user_id, group) == 0:
+        raise FinanceNotFoundError("Transferência não encontrada.")
+    reapply_rules(fin)
+    fin.audit.record(fin.user_id, "finance.transfer_unlinked", "transferência")

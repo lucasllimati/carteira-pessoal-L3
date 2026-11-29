@@ -13,6 +13,7 @@ from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from carteira.adapters.persistence.finance import FinanceRepository
 from carteira.adapters.persistence.portfolios import PortfolioRepository
 from carteira.adapters.persistence.repositories import (
     AllocationRepository,
@@ -49,7 +50,10 @@ from carteira.api.deps import (
 )
 from carteira.api.reauth import confirm_code_if_enabled, password_check
 from carteira.application import account, passwords
+from carteira.application.finance.context import Finance
+from carteira.application.finance.export import export_finance
 from carteira.core.config import Settings
+from carteira.core.crypto import master_key_ready
 from carteira.core.security import WeakPasswordError
 
 router = APIRouter(prefix="/account", tags=["account"], dependencies=[Depends(require_web_client)])
@@ -124,9 +128,24 @@ class DeleteAccountIn(BaseModel):
 
 
 @router.get("/export")
-def export(user_id: CurrentUserId, token: SessionToken, repos: AccountRepos) -> JSONResponse:
+def export(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
+    user_id: CurrentUserId,
+    token: SessionToken,
+    repos: AccountRepos,
+    db: DbSession,
+    audit_repo: Audit,
+    settings: AppSettings,
+) -> JSONResponse:
     now = datetime.now(UTC)
     data = account.export_data(repos, user_id=user_id, current_token=token, now=now)
+    # Finanças (ADR 0014) sai decifrada para a própria pessoa; sem a chave mestra não há
+    # como ter dado de Finanças (criar exige a chave), então a seção fica nula.
+    key = settings.app_master_key.get_secret_value()
+    data["finance"] = (
+        export_finance(Finance(FinanceRepository(db), repos.users, audit_repo, key, user_id))
+        if master_key_ready(key)
+        else None
+    )
     file_name = f"carteira-export-{now.date().isoformat()}.json"
     return JSONResponse(
         data,

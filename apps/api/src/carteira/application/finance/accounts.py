@@ -1,0 +1,294 @@
+"""Contas e categorias de Finanças (ADR 0014), sempre da pessoa da sessão.
+
+- Conta: apelido, instituição, tipo, moeda, saldo inicial numa data. O número da conta
+  (opcional) vira HMAC para reconhecer o OFX e os 4 últimos dígitos, cifrados, para a
+  tela. Saldo = saldo inicial + lançamentos a partir da data dele.
+- Apagar conta com lançamentos pede a palavra de confirmação (a ação apaga o extrato).
+- Categorias padrão entram no primeiro acesso; apagar uma leva lançamentos e regras para
+  a de sobra do mesmo tipo (Outros / Outras receitas), que não pode ser apagada.
+"""
+
+import re
+import uuid
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal
+
+from carteira.adapters.persistence.models import FinanceAccountRow, FinanceCategoryRow
+from carteira.application.finance.context import (
+    LAST4,
+    Finance,
+    FinanceConflictError,
+    FinanceNotFoundError,
+)
+from carteira.application.limits import require_room
+from carteira.domain.errors import DomainError
+from carteira.domain.finance.accounts import AccountKind, Institution
+from carteira.domain.finance.categories import DEFAULT_CATEGORIES, CategoryKind, fallback_name
+from carteira.domain.ledger import require_business_date
+from carteira.domain.money import Currency, Money
+from carteira.domain.portfolio.profile import clean_label
+
+MAX_ACCOUNTS = 30
+MAX_CATEGORIES = 100
+DELETE_WORD = "APAGAR"
+_NUMBER = re.compile(r"\d{4,20}")
+_MAX_NAME = 60
+_MAX_CATEGORY = 40
+
+
+class InvalidFinanceInputError(DomainError):
+    """Nome, número ou data fora do formato."""
+
+
+@dataclass(frozen=True, slots=True)
+class AccountInput:
+    name: str
+    institution: Institution
+    kind: AccountKind
+    currency: Currency
+    opening_balance: Decimal
+    opening_date: date
+    number: str | None = None  # só dígitos; vira HMAC e os 4 últimos cifrados
+
+
+@dataclass(frozen=True, slots=True)
+class AccountView:
+    id: uuid.UUID
+    name: str
+    institution: Institution
+    kind: AccountKind
+    currency: Currency
+    opening_balance: Money
+    opening_date: date
+    last4: str | None
+    balance: Money
+    bank_balance: Money | None
+    bank_balance_date: date | None
+    archived: bool
+    transactions: int
+
+
+@dataclass(frozen=True, slots=True)
+class CategoryView:
+    id: uuid.UUID
+    kind: CategoryKind
+    name: str
+    fallback: bool  # a de sobra do tipo (não se apaga)
+
+
+def clean_name(raw: str, limit: int) -> str:
+    try:
+        name = clean_label(raw, limit)
+    except DomainError:
+        raise InvalidFinanceInputError("Nome inválido.") from None
+    if not name:
+        raise InvalidFinanceInputError("Informe um nome.")
+    return name
+
+
+def _digits(raw: str) -> str:
+    digits = "".join(char for char in raw if char.isdigit())
+    if not _NUMBER.fullmatch(digits):
+        raise InvalidFinanceInputError("Número da conta: de 4 a 20 dígitos.")
+    return digits
+
+
+def account_mac(fin: Finance, number: str) -> str:
+    return fin.mac("finance-account-number", _digits(number))
+
+
+def _account_or_raise(fin: Finance, account_id: uuid.UUID) -> FinanceAccountRow:
+    row = fin.repo.account(fin.user_id, account_id)
+    if row is None:
+        raise FinanceNotFoundError("Conta não encontrada.")
+    return row
+
+
+def list_accounts(fin: Finance) -> list[AccountView]:
+    totals: dict[uuid.UUID, Decimal] = {}
+    counts: dict[uuid.UUID, int] = {}
+    accounts = fin.repo.accounts(fin.user_id)
+    starts = {row.id: row.opening_date for row in accounts}
+    for item in fin.repo.transactions(fin.user_id):
+        counts[item.account_id] = counts.get(item.account_id, 0) + 1
+        if item.posted_on >= starts.get(item.account_id, item.posted_on):
+            totals[item.account_id] = totals.get(item.account_id, Decimal(0)) + item.amount
+    return [
+        _view(fin, row, totals.get(row.id, Decimal(0)), counts.get(row.id, 0)) for row in accounts
+    ]
+
+
+def _view(fin: Finance, row: FinanceAccountRow, moved: Decimal, count: int) -> AccountView:
+    currency = Currency(row.currency)
+    return AccountView(
+        id=row.id,
+        name=row.name,
+        institution=Institution(row.institution),
+        kind=AccountKind(row.kind),
+        currency=currency,
+        opening_balance=Money(row.opening_balance, currency),
+        opening_date=row.opening_date,
+        last4=fin.open(LAST4, row.number_last4) if row.number_last4 else None,
+        balance=Money(row.opening_balance + moved, currency),
+        bank_balance=Money(row.bank_balance, currency) if row.bank_balance is not None else None,
+        bank_balance_date=row.bank_balance_date,
+        archived=row.is_archived,
+        transactions=count,
+    )
+
+
+def _check(data: AccountInput) -> str:
+    require_business_date(data.opening_date, "data do saldo inicial")
+    if abs(data.opening_balance) >= Decimal("1e15") or data.opening_balance != round(
+        data.opening_balance, 2
+    ):
+        raise InvalidFinanceInputError("Saldo inicial fora do intervalo (até 2 casas).")
+    return clean_name(data.name, _MAX_NAME)
+
+
+def create_account(fin: Finance, data: AccountInput) -> uuid.UUID:
+    name = _check(data)
+    fin.repo.lock_user(fin.user_id)
+    require_room(fin.repo.count_accounts(fin.user_id), 1, MAX_ACCOUNTS)
+    _unique_name(fin, name, None)
+    row = FinanceAccountRow(
+        user_id=fin.user_id,
+        name=name,
+        institution=data.institution.value,
+        kind=data.kind.value,
+        currency=data.currency.value,
+        opening_balance=data.opening_balance,
+        opening_date=data.opening_date,
+    )
+    if data.number:
+        _set_number(fin, row, data.number)
+    fin.repo.add_account(row)
+    fin.audit.record(fin.user_id, "finance.account_created", f"conta {data.institution.value}")
+    return row.id
+
+
+def _set_number(fin: Finance, row: FinanceAccountRow, number: str) -> None:
+    digits = _digits(number)
+    row.number_mac = account_mac(fin, digits)
+    row.number_last4 = fin.seal(LAST4, digits[-4:])
+
+
+def _unique_name(fin: Finance, name: str, account_id: uuid.UUID | None) -> None:
+    for row in fin.repo.accounts(fin.user_id):
+        if row.name.casefold() == name.casefold() and row.id != account_id:
+            raise FinanceConflictError("Já existe uma conta com esse nome.")
+
+
+def update_account(
+    fin: Finance, account_id: uuid.UUID, data: AccountInput, *, archived: bool
+) -> None:
+    name = _check(data)
+    fin.repo.lock_user(fin.user_id)
+    row = _account_or_raise(fin, account_id)
+    _unique_name(fin, name, account_id)
+    if data.currency.value != row.currency and fin.repo.transactions(
+        fin.user_id, account_id=account_id
+    ):
+        raise FinanceConflictError("A moeda só muda numa conta sem lançamentos.")
+    row.name = name
+    row.institution = data.institution.value
+    row.kind = data.kind.value
+    row.currency = data.currency.value
+    row.opening_balance = data.opening_balance
+    row.opening_date = data.opening_date
+    row.is_archived = archived
+    if data.number:
+        _set_number(fin, row, data.number)
+    fin.audit.record(fin.user_id, "finance.account_updated", f"conta {row.institution}")
+
+
+def delete_account(fin: Finance, account_id: uuid.UUID, confirmation: str | None) -> None:
+    fin.repo.lock_user(fin.user_id)
+    row = _account_or_raise(fin, account_id)
+    if fin.repo.transactions(fin.user_id, account_id=account_id) and confirmation != DELETE_WORD:
+        raise FinanceConflictError(
+            f"A conta tem lançamentos. Para apagar tudo, digite {DELETE_WORD}; "
+            "para só escondê-la, arquive."
+        )
+    fin.repo.delete_account(fin.user_id, account_id)
+    fin.audit.record(fin.user_id, "finance.account_deleted", f"conta {row.institution}")
+
+
+# --- Categorias ---------------------------------------------------------------------
+
+
+def ensure_categories(fin: Finance) -> None:
+    if fin.repo.count_categories(fin.user_id) == 0:
+        fin.repo.add_categories(
+            fin.user_id, [(item.kind.value, item.name) for item in DEFAULT_CATEGORIES]
+        )
+
+
+def list_categories(fin: Finance) -> list[CategoryView]:
+    ensure_categories(fin)
+    return [_category_view(row) for row in fin.repo.categories(fin.user_id)]
+
+
+def _category_view(row: FinanceCategoryRow) -> CategoryView:
+    kind = CategoryKind(row.kind)
+    return CategoryView(row.id, kind, row.name, row.name == fallback_name(kind))
+
+
+def category_or_raise(fin: Finance, category_id: uuid.UUID) -> FinanceCategoryRow:
+    row = fin.repo.category(fin.user_id, category_id)
+    if row is None:
+        raise FinanceNotFoundError("Categoria não encontrada.")
+    return row
+
+
+def _unique_category(fin: Finance, kind: CategoryKind, name: str, skip: uuid.UUID | None) -> None:
+    for row in fin.repo.categories(fin.user_id):
+        if row.kind == kind.value and row.name.casefold() == name.casefold() and row.id != skip:
+            raise FinanceConflictError("Já existe uma categoria com esse nome.")
+
+
+def create_category(fin: Finance, kind: CategoryKind, raw_name: str) -> uuid.UUID:
+    name = clean_name(raw_name, _MAX_CATEGORY)
+    fin.repo.lock_user(fin.user_id)
+    ensure_categories(fin)
+    require_room(fin.repo.count_categories(fin.user_id), 1, MAX_CATEGORIES)
+    _unique_category(fin, kind, name, None)
+    fin.repo.add_categories(fin.user_id, [(kind.value, name)])
+    created = next(
+        row
+        for row in fin.repo.categories(fin.user_id)
+        if row.kind == kind.value and row.name == name
+    )
+    fin.audit.record(fin.user_id, "finance.category_created", kind.value)
+    return created.id
+
+
+def rename_category(fin: Finance, category_id: uuid.UUID, raw_name: str) -> None:
+    name = clean_name(raw_name, _MAX_CATEGORY)
+    fin.repo.lock_user(fin.user_id)
+    row = category_or_raise(fin, category_id)
+    kind = CategoryKind(row.kind)
+    if row.name == fallback_name(kind):
+        raise FinanceConflictError("A categoria de sobra não muda de nome.")
+    _unique_category(fin, kind, name, category_id)
+    row.name = name
+    fin.audit.record(fin.user_id, "finance.category_renamed", kind.value)
+
+
+def delete_category(fin: Finance, category_id: uuid.UUID) -> None:
+    """Lançamentos e regras vão para a de sobra do mesmo tipo; nada some."""
+    fin.repo.lock_user(fin.user_id)
+    row = category_or_raise(fin, category_id)
+    kind = CategoryKind(row.kind)
+    if row.name == fallback_name(kind):
+        raise FinanceConflictError("A categoria de sobra não pode ser apagada.")
+    fin.repo.add_categories(fin.user_id, [(kind.value, fallback_name(kind))])
+    target = next(
+        item
+        for item in fin.repo.categories(fin.user_id)
+        if item.kind == kind.value and item.name == fallback_name(kind)
+    )
+    fin.repo.move_category(fin.user_id, category_id, target.id)
+    fin.repo.delete_category(fin.user_id, category_id)
+    fin.audit.record(fin.user_id, "finance.category_deleted", kind.value)

@@ -4,7 +4,7 @@ Pedido do dono, em 23/11: "Os dois tipos, controle de cartões, e também orçam
 
 Instituições citadas: Inter, Nubank, Bradesco, Itaú, Mercado Pago, Rico, XP, Amex, Porto Seguro e Caixa.
 
-Status: **desenho para aprovação.** As tarefas detalhadas de cada fase entram neste arquivo depois da aprovação, como nos outros planos.
+Status: **aprovado em 29/11/2026** ("inicie a finanças"); **F1 implementada** (ADR 0014). As decisões da F1 estão no fim do arquivo.
 
 ## Por quê
 
@@ -221,3 +221,15 @@ Mobile-first, "ocultar valores" em tudo, estados de carregando, vazio e erro, e 
 ## Em aberto (precisa da pessoa)
 
 - Confirmar, ao exportar, que formato cada banco e cartão realmente entrega. Basta dizer o tipo (OFX, CSV, XLSX ou PDF), sem mandar o arquivo.
+
+## F1: o que foi feito (29/11/2026)
+
+- **Propostas aceitas como estavam:** Rico e XP ficam em Investimentos; só os 4 últimos dígitos (cifrados) e o HMAC do número da conta; saldo = inicial + lançamentos, com o saldo do OFX só para conferência; estorno abate o gasto da categoria; apagar categoria leva tudo para a de sobra.
+- **Decisões tomadas na construção:**
+  - categorias em **um nível** nesta fase (subcategorias depois);
+  - a chave de deduplicação e o número da conta são **HMAC** (não SHA-256 puro), para um dump não confirmar palpites;
+  - lançamento do arquivo só muda categoria e observação, e sai desfazendo a importação;
+  - transferências sugeridas ignoram os lançamentos com categoria escolhida à mão;
+  - apagar conta com lançamentos pede a palavra APAGAR (arquivar é o caminho comum).
+- **Entregue:** contas, categorias padrão, lançamentos à mão, OFX com prévia e sem duplicar, regras com "aplicar a parecidos", transferências sugeridas e confirmadas, resumo do mês por categoria, exportação v15; telas Resumo, Lançamentos, Contas e Importar.
+- **Próximas fases:** F2 (cartões, faturas, parcelas, CSV/XLSX mapeado) e F3 (orçamento, previsões "a cada N meses", projeção de 12 meses).

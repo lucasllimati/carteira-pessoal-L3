@@ -1,0 +1,367 @@
+"""Finanças (ADR 0014): contas, categorias, importações, lançamentos e regras da pessoa.
+
+Tudo por `user_id` (não por carteira de investimentos); recurso de outra pessoa = não
+achou. Os campos cifrados chegam e saem cifrados: quem cifra e decifra é a aplicação,
+com a chave da pessoa.
+"""
+
+import uuid
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal
+
+from sqlalchemy import delete, func, select, update
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import Session
+
+from carteira.adapters.persistence.models import (
+    FinanceAccountRow,
+    FinanceCategoryRow,
+    FinanceImportRow,
+    FinanceRuleRow,
+    FinanceTransactionRow,
+)
+from carteira.adapters.persistence.repositories import LedgerRepository
+
+_BATCH = 1000
+
+
+@dataclass(frozen=True, slots=True)
+class NewTransaction:
+    """Linha a gravar (descrição já cifrada; a chave sai da conta e dos campos)."""
+
+    account_id: uuid.UUID
+    posted_on: date
+    amount: Decimal
+    description: bytes
+    dedupe_key: str
+    origin: str
+    category_id: uuid.UUID | None = None
+    category_source: str | None = None
+    note: bytes | None = None
+
+
+class FinanceRepository:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def lock_user(self, user_id: uuid.UUID) -> None:
+        """O mesmo advisory lock das importações de investimentos: uma mudança por vez."""
+        LedgerRepository(self._session, None).lock_user(user_id)
+
+    # --- Contas -------------------------------------------------------------------
+
+    def accounts(self, user_id: uuid.UUID) -> Sequence[FinanceAccountRow]:
+        return self._session.scalars(
+            select(FinanceAccountRow)
+            .where(FinanceAccountRow.user_id == user_id)
+            .order_by(FinanceAccountRow.is_archived, FinanceAccountRow.name)
+        ).all()
+
+    def account(self, user_id: uuid.UUID, account_id: uuid.UUID) -> FinanceAccountRow | None:
+        return self._session.scalar(
+            select(FinanceAccountRow).where(
+                FinanceAccountRow.user_id == user_id, FinanceAccountRow.id == account_id
+            )
+        )
+
+    def account_by_mac(self, user_id: uuid.UUID, mac: str) -> FinanceAccountRow | None:
+        return self._session.scalar(
+            select(FinanceAccountRow).where(
+                FinanceAccountRow.user_id == user_id, FinanceAccountRow.number_mac == mac
+            )
+        )
+
+    def add_account(self, row: FinanceAccountRow) -> FinanceAccountRow:
+        self._session.add(row)
+        self._session.flush()
+        return row
+
+    def delete_account(self, user_id: uuid.UUID, account_id: uuid.UUID) -> bool:
+        """Apaga a conta com os lançamentos, importações e regras dela (cascade)."""
+        found = self._session.scalar(
+            delete(FinanceAccountRow)
+            .where(FinanceAccountRow.user_id == user_id, FinanceAccountRow.id == account_id)
+            .returning(FinanceAccountRow.id)
+        )
+        return found is not None
+
+    def count_accounts(self, user_id: uuid.UUID) -> int:
+        return self._count(FinanceAccountRow, user_id)
+
+    def balances(self, user_id: uuid.UUID) -> dict[uuid.UUID, Decimal]:
+        """Soma dos lançamentos de cada conta (sem o saldo inicial)."""
+        rows = self._session.execute(
+            select(
+                FinanceTransactionRow.account_id,
+                func.sum(FinanceTransactionRow.amount).label("total"),
+            )
+            .where(FinanceTransactionRow.user_id == user_id)
+            .group_by(FinanceTransactionRow.account_id)
+        )
+        return {row.account_id: row.total for row in rows}
+
+    # --- Categorias ---------------------------------------------------------------
+
+    def categories(self, user_id: uuid.UUID) -> Sequence[FinanceCategoryRow]:
+        return self._session.scalars(
+            select(FinanceCategoryRow)
+            .where(FinanceCategoryRow.user_id == user_id)
+            .order_by(FinanceCategoryRow.kind, FinanceCategoryRow.name)
+        ).all()
+
+    def category(self, user_id: uuid.UUID, category_id: uuid.UUID) -> FinanceCategoryRow | None:
+        return self._session.scalar(
+            select(FinanceCategoryRow).where(
+                FinanceCategoryRow.user_id == user_id, FinanceCategoryRow.id == category_id
+            )
+        )
+
+    def add_categories(self, user_id: uuid.UUID, items: Iterable[tuple[str, str]]) -> None:
+        """(tipo, nome); o que já existe fica (as padrão entram uma vez só)."""
+        values = [{"user_id": user_id, "kind": kind, "name": name} for kind, name in items]
+        if values:
+            self._session.execute(
+                insert(FinanceCategoryRow)
+                .values(values)
+                .on_conflict_do_nothing(index_elements=["user_id", "kind", "name"])
+            )
+
+    def count_categories(self, user_id: uuid.UUID) -> int:
+        return self._count(FinanceCategoryRow, user_id)
+
+    def move_category(
+        self, user_id: uuid.UUID, category_id: uuid.UUID, target_id: uuid.UUID
+    ) -> None:
+        """Lançamentos e regras de uma categoria passam para outra (antes de apagá-la)."""
+        for table in (FinanceTransactionRow, FinanceRuleRow):
+            self._session.execute(
+                update(table)
+                .where(table.user_id == user_id, table.category_id == category_id)
+                .values(category_id=target_id)
+            )
+
+    def delete_category(self, user_id: uuid.UUID, category_id: uuid.UUID) -> None:
+        self._session.execute(
+            delete(FinanceCategoryRow).where(
+                FinanceCategoryRow.user_id == user_id, FinanceCategoryRow.id == category_id
+            )
+        )
+
+    # --- Importações --------------------------------------------------------------
+
+    def import_by_hash(
+        self, user_id: uuid.UUID, account_id: uuid.UUID, sha256: str
+    ) -> FinanceImportRow | None:
+        return self._session.scalar(
+            select(FinanceImportRow).where(
+                FinanceImportRow.user_id == user_id,
+                FinanceImportRow.account_id == account_id,
+                FinanceImportRow.file_sha256 == sha256,
+            )
+        )
+
+    def add_import(self, row: FinanceImportRow) -> FinanceImportRow:
+        self._session.add(row)
+        self._session.flush()
+        return row
+
+    def imports(self, user_id: uuid.UUID) -> Sequence[FinanceImportRow]:
+        return self._session.scalars(
+            select(FinanceImportRow)
+            .where(FinanceImportRow.user_id == user_id)
+            .order_by(FinanceImportRow.created_at.desc())
+        ).all()
+
+    def delete_import(self, user_id: uuid.UUID, import_id: uuid.UUID) -> bool:
+        """Desfaz a importação: os lançamentos dela saem junto (cascade)."""
+        found = self._session.scalar(
+            delete(FinanceImportRow)
+            .where(FinanceImportRow.user_id == user_id, FinanceImportRow.id == import_id)
+            .returning(FinanceImportRow.id)
+        )
+        return found is not None
+
+    # --- Lançamentos --------------------------------------------------------------
+
+    def transactions(
+        self,
+        user_id: uuid.UUID,
+        *,
+        start: date | None = None,
+        end: date | None = None,
+        account_id: uuid.UUID | None = None,
+    ) -> Sequence[FinanceTransactionRow]:
+        conditions = [FinanceTransactionRow.user_id == user_id]
+        if start is not None:
+            conditions.append(FinanceTransactionRow.posted_on >= start)
+        if end is not None:
+            conditions.append(FinanceTransactionRow.posted_on <= end)
+        if account_id is not None:
+            conditions.append(FinanceTransactionRow.account_id == account_id)
+        return self._session.scalars(
+            select(FinanceTransactionRow)
+            .where(*conditions)
+            .order_by(
+                FinanceTransactionRow.posted_on.desc(),
+                FinanceTransactionRow.created_at.desc(),
+                FinanceTransactionRow.id,
+            )
+        ).all()
+
+    def transaction(
+        self, user_id: uuid.UUID, transaction_id: uuid.UUID
+    ) -> FinanceTransactionRow | None:
+        return self._session.scalar(
+            select(FinanceTransactionRow).where(
+                FinanceTransactionRow.user_id == user_id,
+                FinanceTransactionRow.id == transaction_id,
+            )
+        )
+
+    def count_transactions(self, user_id: uuid.UUID) -> int:
+        return self._count(FinanceTransactionRow, user_id)
+
+    def existing_keys(
+        self, user_id: uuid.UUID, account_id: uuid.UUID, keys: Sequence[str]
+    ) -> set[str]:
+        found: set[str] = set()
+        for start in range(0, len(keys), _BATCH):
+            found.update(
+                self._session.scalars(
+                    select(FinanceTransactionRow.dedupe_key).where(
+                        FinanceTransactionRow.user_id == user_id,
+                        FinanceTransactionRow.account_id == account_id,
+                        FinanceTransactionRow.dedupe_key.in_(keys[start : start + _BATCH]),
+                    )
+                )
+            )
+        return found
+
+    def add_transactions(
+        self, user_id: uuid.UUID, import_id: uuid.UUID | None, items: Sequence[NewTransaction]
+    ) -> list[uuid.UUID]:
+        """Insere ignorando chaves já existentes na conta (idempotente); ids que entraram."""
+        inserted: list[uuid.UUID] = []
+        rows = [
+            {
+                "id": uuid.uuid4(),
+                "user_id": user_id,
+                "account_id": item.account_id,
+                "import_id": import_id,
+                "posted_on": item.posted_on,
+                "amount": item.amount,
+                "description": item.description,
+                "note": item.note,
+                "category_id": item.category_id,
+                "category_source": item.category_source,
+                "origin": item.origin,
+                "dedupe_key": item.dedupe_key,
+            }
+            for item in items
+        ]
+        for start in range(0, len(rows), _BATCH):
+            inserted.extend(
+                self._session.scalars(
+                    insert(FinanceTransactionRow)
+                    .values(rows[start : start + _BATCH])
+                    .on_conflict_do_nothing(index_elements=["account_id", "dedupe_key"])
+                    .returning(FinanceTransactionRow.id)
+                ).all()
+            )
+        return inserted
+
+    def update_transaction(
+        self, user_id: uuid.UUID, transaction_id: uuid.UUID, changes: dict[str, object]
+    ) -> None:
+        self._session.execute(
+            update(FinanceTransactionRow)
+            .where(
+                FinanceTransactionRow.user_id == user_id,
+                FinanceTransactionRow.id == transaction_id,
+            )
+            .values(changes)
+        )
+
+    def set_categories(
+        self, user_id: uuid.UUID, changes: Sequence[tuple[uuid.UUID, uuid.UUID]], source: str
+    ) -> None:
+        """(lançamento, categoria) com a origem da escolha (`rule` ou `manual`)."""
+        for transaction_id, category_id in changes:
+            self.update_transaction(
+                user_id,
+                transaction_id,
+                {"category_id": category_id, "category_source": source},
+            )
+
+    def delete_transaction(self, user_id: uuid.UUID, transaction_id: uuid.UUID) -> None:
+        self._session.execute(
+            delete(FinanceTransactionRow).where(
+                FinanceTransactionRow.user_id == user_id,
+                FinanceTransactionRow.id == transaction_id,
+            )
+        )
+
+    def link_transfer(self, user_id: uuid.UUID, ids: Sequence[uuid.UUID]) -> uuid.UUID:
+        """Os dois lados passam a ser uma transferência (sem categoria: não é gasto)."""
+        group = uuid.uuid4()
+        self._session.execute(
+            update(FinanceTransactionRow)
+            .where(FinanceTransactionRow.user_id == user_id, FinanceTransactionRow.id.in_(ids))
+            .values(transfer_id=group, category_id=None, category_source=None)
+        )
+        return group
+
+    def unlink_transfer(self, user_id: uuid.UUID, group: uuid.UUID) -> int:
+        return len(
+            self._session.scalars(
+                update(FinanceTransactionRow)
+                .where(
+                    FinanceTransactionRow.user_id == user_id,
+                    FinanceTransactionRow.transfer_id == group,
+                )
+                .values(transfer_id=None)
+                .returning(FinanceTransactionRow.id)
+            ).all()
+        )
+
+    # --- Regras -------------------------------------------------------------------
+
+    def rules(self, user_id: uuid.UUID) -> Sequence[FinanceRuleRow]:
+        return self._session.scalars(
+            select(FinanceRuleRow)
+            .where(FinanceRuleRow.user_id == user_id)
+            .order_by(FinanceRuleRow.created_at, FinanceRuleRow.id)
+        ).all()
+
+    def add_rule(self, row: FinanceRuleRow) -> FinanceRuleRow:
+        self._session.add(row)
+        self._session.flush()
+        return row
+
+    def delete_rule(self, user_id: uuid.UUID, rule_id: uuid.UUID) -> bool:
+        found = self._session.scalar(
+            delete(FinanceRuleRow)
+            .where(FinanceRuleRow.user_id == user_id, FinanceRuleRow.id == rule_id)
+            .returning(FinanceRuleRow.id)
+        )
+        return found is not None
+
+    def count_rules(self, user_id: uuid.UUID) -> int:
+        return self._count(FinanceRuleRow, user_id)
+
+    def _count(
+        self,
+        table: type[FinanceAccountRow]
+        | type[FinanceCategoryRow]
+        | type[FinanceTransactionRow]
+        | type[FinanceRuleRow],
+        user_id: uuid.UUID,
+    ) -> int:
+        return (
+            self._session.scalar(
+                select(func.count()).select_from(table).where(table.user_id == user_id)
+            )
+            or 0
+        )

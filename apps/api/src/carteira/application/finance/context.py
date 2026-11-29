@@ -1,0 +1,58 @@
+"""O que todo caso de uso de Finanças recebe: repositórios, chave mestra e a pessoa.
+
+A descrição dos lançamentos (PIX traz nome de terceiros), a observação, o texto das
+regras e os 4 últimos dígitos da conta são cifrados com a chave de dados da pessoa
+(`FieldCipher`, AES-256-GCM), com contexto por coluna e pessoa. Chaves de deduplicação e
+o número da conta viram HMAC com chave derivada da mestra: um dump do banco não permite
+testar palpites de valor e descrição.
+"""
+
+import uuid
+from dataclasses import dataclass, field
+
+from carteira.adapters.persistence.finance import FinanceRepository
+from carteira.adapters.persistence.repositories import AuditRepository, UserRepository
+from carteira.core.crypto import FieldCipher, keyed_hash, new_wrapped_data_key
+from carteira.domain.errors import DomainError
+
+DESCRIPTION = "finance_transactions.description"
+NOTE = "finance_transactions.note"
+PATTERN = "finance_rules.pattern"
+LAST4 = "finance_accounts.number_last4"
+
+
+class FinanceNotFoundError(DomainError):
+    """Conta, categoria, lançamento, regra ou importação que a pessoa não tem."""
+
+
+class FinanceConflictError(DomainError):
+    """A mudança não cabe no estado atual (ex.: excluir lançamento do arquivo)."""
+
+
+@dataclass(slots=True)
+class Finance:
+    repo: FinanceRepository
+    users: UserRepository
+    audit: AuditRepository
+    master_key: str
+    user_id: uuid.UUID
+    _cipher: FieldCipher | None = field(default=None, repr=False)
+
+    def _field(self) -> FieldCipher:
+        if self._cipher is None:
+            owner = str(self.user_id)
+            wrapped = self.users.ensure_data_key(
+                self.user_id, new_wrapped_data_key(self.master_key, owner=owner)
+            )
+            self._cipher = FieldCipher.for_user(self.master_key, wrapped, owner=owner)
+        return self._cipher
+
+    def seal(self, column: str, value: str) -> bytes:
+        return self._field().encrypt(value, context=f"{column}:{self.user_id}")
+
+    def open(self, column: str, sealed: bytes) -> str:
+        return self._field().decrypt(sealed, context=f"{column}:{self.user_id}")
+
+    def mac(self, purpose: str, value: str) -> str:
+        """HMAC da pessoa para comparar sem guardar o valor (chave, número da conta)."""
+        return keyed_hash(self.master_key, f"{self.user_id}|{value}", purpose=purpose)

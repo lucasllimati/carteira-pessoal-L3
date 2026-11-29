@@ -49,7 +49,9 @@ EXPORT_FORMAT: Final = "carteira-export"
 #      de negociações, eventos e proventos trocados (`ticker_before`).
 # v14: + linhas de arquivo corrigidas (`edited_at` em negociações e proventos) e
 #      excluídas (`import_exclusions`: carteira, tipo e chave).
-EXPORT_VERSION: Final = 14
+# v15: + Finanças (`finance`: contas, categorias, lançamentos, regras e importações,
+#      decifrados para a própria pessoa; montado na rota, que tem a chave mestra).
+EXPORT_VERSION: Final = 15
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 

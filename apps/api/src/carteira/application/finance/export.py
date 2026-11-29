@@ -1,0 +1,78 @@
+"""Finanças na exportação LGPD (v15): tudo da pessoa, decifrado para ela mesma.
+
+Valores como string decimal; sem `dedupe_key`, sem o HMAC do número da conta (só os 4
+últimos dígitos, que a tela mostra). Entra na exportação da conta (`GET /account/export`).
+"""
+
+from carteira.application.finance.accounts import list_accounts, list_categories
+from carteira.application.finance.context import Finance
+from carteira.application.finance.imports import list_imports
+from carteira.application.finance.transactions import list_rules, list_transactions
+
+type Json = str | int | bool | list[Json] | dict[str, Json] | None
+
+
+def _plain(value: object) -> str | None:
+    return None if value is None else str(value)
+
+
+def export_finance(fin: Finance) -> dict[str, Json]:
+    return {
+        "accounts": [
+            {
+                "id": str(a.id),
+                "name": a.name,
+                "institution": a.institution.value,
+                "kind": a.kind.value,
+                "currency": a.currency.value,
+                "opening_balance": str(a.opening_balance.amount),
+                "opening_date": a.opening_date.isoformat(),
+                "last4": a.last4,
+                "bank_balance": _plain(a.bank_balance.amount if a.bank_balance else None),
+                "bank_balance_date": _plain(a.bank_balance_date),
+                "archived": a.archived,
+            }
+            for a in list_accounts(fin)
+        ],
+        "categories": [
+            {"id": str(c.id), "kind": c.kind.value, "name": c.name} for c in list_categories(fin)
+        ],
+        "transactions": [
+            {
+                "id": str(t.id),
+                "account_id": str(t.account_id),
+                "posted_on": t.posted_on.isoformat(),
+                "amount": str(t.amount.amount),
+                "description": t.description,
+                "note": t.note,
+                "category_id": _plain(t.category_id),
+                "category_source": t.category_source,
+                "origin": t.origin,
+                "import_id": _plain(t.import_id),
+                "transfer_id": _plain(t.transfer_id),
+            }
+            for t in list_transactions(fin, start=None, end=None)
+        ],
+        "rules": [
+            {
+                "id": str(r.id),
+                "pattern": r.pattern,
+                "category_id": str(r.category_id),
+                "account_id": _plain(r.account_id),
+                "min_amount": _plain(r.min_amount),
+                "max_amount": _plain(r.max_amount),
+            }
+            for r in list_rules(fin)
+        ],
+        "imports": [
+            {
+                "id": str(i.id),
+                "account_id": str(i.account_id),
+                "file_name": i.file_name,
+                "rows_read": i.rows_read,
+                "rows_inserted": i.rows_inserted,
+                "created_at": i.created_at.isoformat(),
+            }
+            for i in list_imports(fin)
+        ],
+    }
