@@ -1,7 +1,10 @@
 """Troca de código (de-para), ADR 0013: TRPL4 → ISAE4 junta o histórico, 1 para 1."""
 
+import io
+
 import pytest
 from fastapi.testclient import TestClient
+from openpyxl import Workbook
 
 pytestmark = pytest.mark.integration
 
@@ -322,3 +325,62 @@ def test_a_join_warns_about_trades_that_look_repeated(api: TestClient) -> None:
     result = rename(api)
 
     assert result["twins"] == 1
+
+
+def test_twins_are_found_across_a_chain(api: TestClient) -> None:
+    """A gêmea já trocada antes (B → C) também conta quando A entra no mesmo papel."""
+    sign_up(api)
+    send(api, lines("05/01/2025;AAAA3;compra;100;25,00;0", "06/01/2025;BBBB3;compra;100;25,00;0"))
+    assert rename(api, "BBBB3", "CCCC3")["twins"] == 0
+
+    assert rename(api, "AAAA3", "CCCC3")["twins"] == 1
+
+
+def movimentacao(*rows: list[object]) -> bytes:
+    workbook = Workbook()
+    sheet = workbook.active
+    assert sheet is not None
+    sheet.append(
+        [
+            "Entrada/Saída",
+            "Data",
+            "Movimentação",
+            "Produto",
+            "Instituição",
+            "Quantidade",
+            "Preço unitário",
+            "Valor da Operação",
+        ]
+    )
+    for row in rows:
+        sheet.append(row)
+    buffer = io.BytesIO()
+    workbook.save(buffer)
+    return buffer.getvalue()
+
+
+def test_statement_income_of_the_old_code_joins_and_does_not_duplicate(api: TestClient) -> None:
+    sign_up(api)
+    send(api, FIRST)
+    rename(api)
+    old = ["Credito", "15/09/2025", "Dividendo", "TRPL4 - ISA ENERGIA", "CORRETORA", 100, 0.5, 50.0]
+    send(api, movimentacao(old), "mov-antigo.xlsx")
+
+    new = ["Credito", "15/09/2025", "Dividendo", "ISAE4 - ISA ENERGIA", "CORRETORA", 100, 0.5, 50.0]
+    extra = [
+        "Credito",
+        "15/10/2025",
+        "Dividendo",
+        "ISAE4 - ISA ENERGIA",
+        "CORRETORA",
+        100,
+        0.3,
+        30.0,
+    ]
+    send(api, movimentacao(new, extra), "mov-novo.xlsx")
+
+    events = api.get("/income", headers=WEB).json()["events"]
+    assert sorted((e["ticker"], e["amount"]) for e in events) == [
+        ("ISAE4", "30.00"),
+        ("ISAE4", "50.00"),
+    ]

@@ -4,7 +4,14 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from carteira.domain.ticker_alias import InvalidAliasError, check_alias, equivalents, resolve
+from carteira.domain.ticker_alias import (
+    MAX_GROUP,
+    InvalidAliasError,
+    check_alias,
+    code_groups,
+    equivalents,
+    resolve,
+)
 
 
 def test_a_code_without_alias_stays() -> None:
@@ -76,3 +83,22 @@ def test_accepted_aliases_never_loop(pairs: dict[str, str]) -> None:
             current = accepted[current]
             assert current not in seen
             seen.add(current)
+
+
+def test_too_many_codes_for_one_security_are_refused() -> None:
+    """Teto de códigos por papel: muitas trocas para o mesmo código custam caro na
+    importação (cada linha confere a chave de cada código) e não acontecem de verdade."""
+    aliases = {f"A{i:02d}": "XXXX3" for i in range(1, MAX_GROUP)}
+
+    with pytest.raises(InvalidAliasError, match="códigos"):
+        check_alias(aliases, "ZZZZ3", "XXXX3")
+
+
+def test_groups_index_every_code_of_a_security() -> None:
+    aliases = {"AAAA3": "BBBB3", "BBBB3": "CCCC3", "NUBR33": "ROXO34"}
+
+    groups = code_groups(aliases)
+
+    assert groups["AAAA3"] == groups["CCCC3"] == {"AAAA3", "BBBB3", "CCCC3"}
+    assert groups["ROXO34"] == {"NUBR33", "ROXO34"}
+    assert "ITSA4" not in groups

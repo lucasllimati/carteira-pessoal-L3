@@ -166,7 +166,7 @@ def import_file(
     mapping = repos.aliases.mapping(user_id)
     keys = dedupe_keys(parsed.trades)
     known = known_flags(
-        parsed.trades, dedupe_keys, mapping, lambda wanted: repo.existing_keys(user_id, wanted)
+        parsed.trades, trade_fields, mapping, lambda wanted: repo.existing_keys(user_id, wanted)
     )
     trades = renamed(parsed.trades, mapping)
     saved = repo.list_trades_with_source(user_id)
@@ -300,7 +300,7 @@ def _store_income(
     keys = income_dedupe_keys(raw)
     known = known_flags(
         raw,
-        income_dedupe_keys,
+        income_fields,
         mapping,
         lambda wanted: repos.income.existing_keys(user_id, wanted),
     )
@@ -340,11 +340,11 @@ def _store_positions(
     trade_keys = dedupe_keys(parsed.trades)
     event_keys = event_dedupe_keys(parsed.events)
     known_trades = known_flags(
-        parsed.trades, dedupe_keys, mapping, lambda wanted: repo.existing_keys(user_id, wanted)
+        parsed.trades, trade_fields, mapping, lambda wanted: repo.existing_keys(user_id, wanted)
     )
     known_events = known_flags(
         parsed.events,
-        event_dedupe_keys,
+        event_fields,
         mapping,
         lambda wanted: repos.events.existing_keys(user_id, wanted),
     )
@@ -373,7 +373,7 @@ def _store_positions(
     repo.reapply_aliases(user_id, {raw.ticker for _, raw, _, _ in accepted})
     build_portfolio(repo.list_ledger(user_id))  # o que entrou fecha; erro desfaz tudo
     rejected = tuple(
-        ParseError(candidates[i][3], f"Não entrou ({candidates[i][0].ticker}): {reason}")
+        ParseError(candidates[i][3], f"Não entrou ({candidates[i][1].ticker}): {reason}")
         for i, reason in outcome.rejected
     )
     return _PositionsOutcome(

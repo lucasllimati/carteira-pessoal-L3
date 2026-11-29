@@ -24,6 +24,7 @@ from carteira.domain.errors import DomainError
 from carteira.domain.ledger import Trade, TradeSide
 from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.position import build_portfolio
+from carteira.domain.ticker_alias import resolve
 
 _SIDE_LABEL = {TradeSide.BUY: "compra", TradeSide.SELL: "venda"}
 
@@ -125,8 +126,9 @@ def update_trade(
     check_trade_ranges([trade])
     repo.lock_user(user_id)
     row = _manual_row_or_raise(repo, user_id, trade_id)
-    if row.ticker_before is not None and trade.ticker == row.ticker:
-        trade = replace(trade, ticker=row.ticker_before)  # guarda o código original
+    today = resolve(repo.ticker_aliases(user_id), trade.ticker)
+    if row.ticker_before is not None and today == row.ticker:
+        trade = replace(trade, ticker=row.ticker_before)  # mesmo papel: guarda o original
     repo.delete_trade(user_id, trade_id)
     new_id = _insert(repo, user_id, trade)
     repo.reapply_aliases(user_id, {trade.ticker})

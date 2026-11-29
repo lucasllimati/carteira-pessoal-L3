@@ -5,10 +5,10 @@ Revises: 0017
 Create Date: 2026-11-29 10:00:00
 
 ADR 0013: the same security started trading under another code, 1 for 1 (TRPL4 -> ISAE4).
-The alias is per person; applying it rewrites trades, corporate events and income rows
-and keeps the previous code in `ticker_before`, so removing the alias restores them.
-Dedupe keys are untouched (computed from the original code), so re-importing an old
-statement does not duplicate anything.
+The alias is per person. Every trade, corporate event and income row keeps the code it
+entered with in `ticker_before` when today's code is another one; today's code is always
+recomputed from that original through the aliases, so adding or removing aliases in any
+order is reversible. Dedupe keys are untouched (computed from the original code).
 """
 
 from collections.abc import Sequence

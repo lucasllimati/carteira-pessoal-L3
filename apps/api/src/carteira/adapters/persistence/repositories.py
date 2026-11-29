@@ -1,7 +1,7 @@
 """Repositórios: toda consulta a dado de usuário filtra por `user_id` aqui (regra sql.md)."""
 
 import uuid
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from datetime import date, datetime
 from decimal import Decimal
 
@@ -687,30 +687,34 @@ class TickerAliasRepository:
             )
         return changed
 
-    def twin_trades(self, user_id: uuid.UUID, ticker: str) -> int:
-        """Negociações que vieram com outro código e têm uma gêmea com o código de hoje
-        (mesma carteira, lado, quantidade e preço, até 5 dias de diferença): talvez a
-        mesma operação lançada por duas fontes antes da troca."""
-        renamed_row, twin = aliased(TradeRow), aliased(TradeRow)
-        found = self._session.scalar(
-            select(func.count(func.distinct(renamed_row.id)))
-            .join(
-                twin,
-                and_(
-                    twin.user_id == user_id,
-                    twin.portfolio_id == renamed_row.portfolio_id,
-                    twin.ticker == renamed_row.ticker,
-                    twin.ticker_before.is_(None),
-                    twin.side == renamed_row.side,
-                    twin.quantity == renamed_row.quantity,
-                    twin.unit_price == renamed_row.unit_price,
-                    func.abs(twin.trade_date - renamed_row.trade_date) <= _TWIN_DAYS,
-                ),
-            )
+    def twin_trades(self, user_id: uuid.UUID, ticker: str, joined: Collection[str]) -> int:
+        """Negociações que acabaram de ser juntadas (original em `joined`) e têm uma gêmea
+        de outro código do mesmo papel: mesma carteira, lado, quantidade e preço, até 5
+        dias de diferença. Talvez a mesma operação lançada por duas fontes antes da troca.
+        `EXISTS` para na primeira gêmea de cada linha."""
+        row, twin = aliased(TradeRow), aliased(TradeRow)
+        original = func.coalesce(row.ticker_before, row.ticker)
+        twin_original = func.coalesce(twin.ticker_before, twin.ticker)
+        has_twin = (
+            exists()
             .where(
-                renamed_row.user_id == user_id,
-                renamed_row.ticker == ticker,
-                renamed_row.ticker_before.is_not(None),
+                twin.user_id == user_id,
+                twin.portfolio_id == row.portfolio_id,
+                twin.ticker == ticker,
+                twin_original.not_in(list(joined)),
+                twin.side == row.side,
+                twin.quantity == row.quantity,
+                twin.unit_price == row.unit_price,
+                func.abs(twin.trade_date - row.trade_date) <= _TWIN_DAYS,
+            )
+            .correlate(row)
+        )
+        found = self._session.scalar(
+            select(func.count(row.id)).where(
+                row.user_id == user_id,
+                row.ticker == ticker,
+                original.in_(list(joined)),
+                has_twin,
             )
         )
         return found or 0
@@ -778,7 +782,8 @@ class TickerAliasRepository:
         )
 
     def _merge_asset_settings(self, user_id: uuid.UUID, old: str, new: str) -> None:
-        """Por carteira: o teto e a meta do novo valem; os que faltam vêm do antigo."""
+        """Por carteira: o teto e a meta do novo valem; os que faltam vêm do antigo (o teto
+        só na mesma moeda)."""
         source = aliased(AssetSettingsRow)
         keep_target = AssetSettingsRow.target_pct.is_not(None)
         self._session.execute(
@@ -791,7 +796,13 @@ class TickerAliasRepository:
                 source.ticker == old,
             )
             .values(
-                ceiling_price=func.coalesce(AssetSettingsRow.ceiling_price, source.ceiling_price),
+                ceiling_price=case(
+                    (
+                        AssetSettingsRow.currency == source.currency,
+                        func.coalesce(AssetSettingsRow.ceiling_price, source.ceiling_price),
+                    ),
+                    else_=AssetSettingsRow.ceiling_price,
+                ),
                 target_class=case(
                     (keep_target, AssetSettingsRow.target_class), else_=source.target_class
                 ),

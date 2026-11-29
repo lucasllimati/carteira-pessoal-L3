@@ -14,6 +14,7 @@ arquivo ou o digitado), e o código de hoje é sempre `resolve(trocas, original)
 """
 
 import uuid
+from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 
@@ -23,11 +24,12 @@ from carteira.adapters.persistence.repositories import (
     LedgerRepository,
     TickerAliasRepository,
 )
+from carteira.application.dedupe import key_for
 from carteira.domain.errors import DomainError
 from carteira.domain.income import IncomeEvent
 from carteira.domain.ledger import CorporateEvent, Trade, normalize_ticker
 from carteira.domain.portfolio.position import build_portfolio
-from carteira.domain.ticker_alias import check_alias, equivalents, resolve
+from carteira.domain.ticker_alias import check_alias, code_groups, equivalents, resolve
 
 MAX_ALIASES = 100
 _KEY_BATCH = 5000
@@ -71,30 +73,38 @@ def renamed[E: (Trade, CorporateEvent, IncomeEvent)](
 
 def known_flags[E: (Trade, CorporateEvent, IncomeEvent)](
     entries: Sequence[E],
-    keys_of: Callable[[Sequence[E]], list[str]],
+    fields_of: Callable[[E], tuple[str, ...]],
     mapping: Mapping[str, str],
     existing: Callable[[Iterable[str]], set[str]],
 ) -> list[bool]:
     """Para cada entrada, se ela já está gravada. A chave sai dos campos da linha, código
     incluído, então a mesma operação tem uma chave por código do mesmo papel: todas são
-    conferidas, cada uma calculada com o arquivo inteiro naquele código (a numeração das
-    linhas repetidas fica a mesma)."""
-    options = [{key} for key in keys_of(entries)]
-    groups = {
-        ticker: equivalents(mapping, ticker) for ticker in {entry.ticker for entry in entries}
-    }
-    for code in sorted({code for group in groups.values() if len(group) > 1 for code in group}):
-        variant = [
-            replace(entry, ticker=code) if code in groups[entry.ticker] else entry
-            for entry in entries
-        ]
-        for found, key in zip(options, keys_of(variant), strict=True):
-            found.add(key)
-    wanted = sorted({key for found in options for key in found})
+    conferidas, com a numeração das linhas repetidas contada no código do arquivo. Cada
+    chave gravada reconhece uma linha só, então duas linhas iguais com códigos diferentes
+    no mesmo arquivo não somem juntas. Custo: uma chave por linha, mais uma por código
+    equivalente nas linhas de papéis com troca (no máximo `MAX_GROUP`)."""
+    groups = code_groups(mapping)
+    seen: Counter[tuple[str, ...]] = Counter()
+    options: list[list[str]] = []
+    for entry in entries:
+        fields = fields_of(entry)
+        seen[fields] += 1
+        keys = [key_for(fields, seen[fields])]
+        for code in sorted(groups.get(entry.ticker, frozenset()) - {entry.ticker}):
+            keys.append(key_for(fields_of(replace(entry, ticker=code)), seen[fields]))
+        options.append(keys)
+    wanted = sorted({key for keys in options for key in keys})
     stored: set[str] = set()
     for start in range(0, len(wanted), _KEY_BATCH):
         stored |= existing(wanted[start : start + _KEY_BATCH])
-    return [bool(found & stored) for found in options]
+    used: set[str] = set()
+    flags: list[bool] = []
+    for keys in options:
+        match = next((key for key in keys if key in stored and key not in used), None)
+        if match is not None:
+            used.add(match)
+        flags.append(match is not None)
+    return flags
 
 
 def list_aliases(aliases: TickerAliasRepository, user_id: uuid.UUID) -> list[AliasView]:
@@ -134,13 +144,14 @@ def add_alias(  # noqa: PLR0917 - repositórios e os dois códigos
         raise AliasConflictError(msg)
     mapping.pop(old_code, None)  # redirecionar: a troca anterior sai da conta
     check_alias(mapping, old_code, new_code)
+    joined = equivalents(mapping, old_code)  # o antigo e os que já levavam a ele
     mapping[old_code] = new_code
     aliases.save(user_id, old_code, new_code)
     target = resolve(mapping, old_code)
     aliases.merge_settings(user_id, old_code, target)
     rows = aliases.reapply(user_id, mapping)
     _check_ledgers(ledger, portfolios, user_id)
-    twins = aliases.twin_trades(user_id, target)
+    twins = aliases.twin_trades(user_id, target, joined)
     audit.record(user_id, "asset.ticker_renamed", f"{old_code} → {new_code}: {rows} linha(s)")
     return AliasResult(old_code, new_code, rows, twins)
 

@@ -17,13 +17,14 @@
 - **Onde fica a troca:** na tabela `ticker_aliases`, por pessoa. A troca vale em todas as carteiras dela e é só de 1 para 1 (troca com proporção é desdobro ou grupamento).
 - **Regra única:** toda negociação, evento e provento guarda o código com que entrou (o do arquivo ou o digitado). O código de hoje é sempre `resolve(trocas, original)`; quando difere do original, o original fica em `ticker_before`. Registrar, desfazer ou redirecionar uma troca recalcula as linhas a partir do original, então cadeias (A → B → C) podem ser desfeitas em qualquer ordem e nada se perde.
 - **Linhas novas** (importação e lançamento à mão) entram com o código do arquivo ou o digitado e passam pelo mesmo recálculo. A validação e a comparação com outras fontes usam o código de hoje. Editar um lançamento trocado mantém o código original.
-- **As chaves de deduplicação não mudam** e saem do código do arquivo. Uma linha do arquivo conta como já importada se a chave dela existir com qualquer código do mesmo papel: o extrato baixado de novo pode trazer TRPL4 ou ISAE4 na mesma operação.
+- **As chaves de deduplicação não mudam** e saem do código do arquivo. Uma linha do arquivo conta como já importada se a chave dela existir com qualquer código do mesmo papel: o extrato baixado de novo pode trazer TRPL4 ou ISAE4 na mesma operação. Cada chave gravada reconhece uma linha só, então duas linhas iguais com códigos diferentes no mesmo arquivo não somem juntas.
 - **Ao registrar ("TRPL4 agora é ISAE4"):**
   - classe, cadastro, preço teto e metas vão para o código novo; se o novo já tem os seus, valem os dele, e cada campo vazio é completado com o do antigo;
   - o ledger de cada carteira é conferido de novo: se não fechar, nada é gravado (a mensagem não traz quantidades);
   - a resposta conta as negociações juntadas que parecem repetir outra (mesmo lado, quantidade e preço até 5 dias de diferença, uma de cada código), para a pessoa conferir.
 - **Estimados de proventos** (ADR 0011): o estimado que a pessoa excluiu com o código antigo continua excluído quando a B3 passa a anunciar pelo novo.
-- **Cadeias e ciclos:** ciclos de qualquer tamanho, "trocar por ele mesmo" e cadeias com mais de 20 trocas são recusados.
+- **Cadeias e ciclos:** ciclos de qualquer tamanho, "trocar por ele mesmo", cadeias com mais de 20 trocas e papéis com mais de 10 códigos são recusados. O teto por papel limita o custo da importação: cada linha confere a chave de cada código do mesmo papel.
+- **Redirecionar** (A → B virar A → D): as linhas de A vão para D. Classe, cadastro, teto e metas que já tinham ido para B ficam em B.
 - **Confirmação na tela:** antes de juntar, a web mostra a posição dos dois códigos na carteira atual e pede confirmação ("só se for o mesmo papel").
 
 ## Alternativas

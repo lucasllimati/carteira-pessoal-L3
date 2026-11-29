@@ -334,6 +334,7 @@ def set_asset_class(
     asset_class: AssetClass,
 ) -> None:
     code = normalize_ticker(ticker)
+    ledger_repo.lock_user(user_id)  # sem corrida com uma troca de código (ADR 0013)
     currency = ledger_repo.currency_of(user_id, code)
     if currency is None:
         raise AssetNotFoundError("Ativo não encontrado na sua carteira.")
@@ -350,6 +351,7 @@ def reset_asset_class(
     ticker: str,
 ) -> None:
     code = normalize_ticker(ticker)
+    ledger_repo.lock_user(user_id)
     if ledger_repo.currency_of(user_id, code) is None:
         raise AssetNotFoundError("Ativo não encontrado na sua carteira.")
     asset_repo.clear_class(user_id, code)
