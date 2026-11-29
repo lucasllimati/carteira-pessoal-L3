@@ -1,0 +1,38 @@
+{
+  "account_number": "12345-6",
+  "currency": "BRL",
+  "balance": "3754.10",
+  "balance_date": "2026-11-30",
+  "transactions": [
+    {
+      "fitid": "A0001",
+      "posted": "2026-11-03",
+      "amount": "-45.90",
+      "description": "Compra no débito - Padaria Pão Quente"
+    },
+    {
+      "fitid": "A0002",
+      "posted": "2026-11-05",
+      "amount": "5000.00",
+      "description": "Salário Empresa Fictícia"
+    },
+    {
+      "fitid": "A0003",
+      "posted": "2026-11-05",
+      "amount": "-45.90",
+      "description": "Compra no débito - Padaria Pão Quente"
+    },
+    {
+      "fitid": "A0004",
+      "posted": "2026-11-10",
+      "amount": "-1200.00",
+      "description": "PIX ENVIADO - Pessoa Fictícia"
+    }
+  ],
+  "errors": [
+    {
+      "line": 5,
+      "message": "Data inválida no lançamento."
+    }
+  ]
+}
