@@ -317,9 +317,10 @@ function ImportHistory({
               onClick={() => {
                 if (
                   window.confirm(
-                    `Desfazer a importação de ${item.file_name}? Sai da carteira tudo o que ela trouxe. ` +
-                      "Se outro arquivo cobria o mesmo período, desfaça e importe esse também de novo: " +
-                      "o que ele não gravou por já existir volta assim. " +
+                    `Desfazer a importação de ${item.file_name}? Sai da carteira tudo o que ela trouxe, ` +
+                      "inclusive as linhas que você corrigiu. As que você excluiu continuam de fora " +
+                      "se importar de novo. Se outro arquivo cobria o mesmo período, desfaça e importe " +
+                      "esse também de novo: o que ele não gravou por já existir volta assim. " +
                       "Ativos que saírem da carteira perdem o preço teto e as metas.",
                   )
                 )

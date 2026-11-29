@@ -23,6 +23,7 @@ from carteira.adapters.persistence.repositories import (
 )
 from carteira.application.dedupe import first_free_key, income_fields
 from carteira.application.limits import (
+    MAX_IMPORT_EXCLUSIONS_PER_USER,
     MAX_INCOME_PER_USER,
     check_income_ranges,
     require_room,
@@ -247,6 +248,7 @@ def delete_income(
     if row is None:
         raise IncomeNotFoundError("Provento não encontrado.")
     if row.import_id is not None:
+        require_room(ledger_repo.count_exclusions(user_id), 1, MAX_IMPORT_EXCLUSIONS_PER_USER)
         income_repo.exclude(user_id, row)  # reimportar não o traz de volta
     elif row.origin == "auto":
         income_repo.dismiss(user_id, row.dedupe_key)  # a próxima busca não o traz de volta

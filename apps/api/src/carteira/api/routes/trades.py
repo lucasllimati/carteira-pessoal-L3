@@ -63,6 +63,8 @@ class TradeOut(BaseModel):
     import_file_name: str | None
     created_at: datetime
     edited_at: datetime | None  # linha do arquivo corrigida pela pessoa
+    # Data da liquidação (extrato de Movimentação): corrigir a data a torna data do pregão.
+    is_settlement_date: bool
 
 
 class CreatedOut(BaseModel):
@@ -86,6 +88,7 @@ def _out(view: trades.TradeView) -> TradeOut:
         import_file_name=view.import_file_name,
         created_at=view.created_at,
         edited_at=view.edited_at,
+        is_settlement_date=view.is_settlement_date,
     )
 
 

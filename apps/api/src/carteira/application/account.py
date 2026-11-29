@@ -97,7 +97,9 @@ def export_data(
 ) -> dict[str, JsonValue]:
     """Tudo o que é do usuário, legível por máquina (LGPD art. 18, V).
 
-    Nunca inclui hash de senha, hash de token de sessão nem `dedupe_key` (interno).
+    Nunca inclui hash de senha nem hash de token de sessão. A `dedupe_key` das linhas
+    não sai; só as chaves dos estimados excluídos (v11) e das linhas de arquivo
+    excluídas (v14), como `key`: são o próprio dado da pessoa (o que ela excluiu).
     Valores como string decimal, como no resto da API. v8: lista as carteiras e marca
     cada linha de dado por carteira com `portfolio_id` (os repositórios chegam aqui com
     a pessoa inteira, `portfolio_id=None`).

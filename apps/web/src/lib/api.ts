@@ -372,6 +372,8 @@ export type TradeItem = {
   created_at: string;
   /** Linha do arquivo corrigida pela pessoa (continua do arquivo; reimportar não desfaz). */
   edited_at: string | null;
+  /** Data da liquidação (extrato de Movimentação), não do pregão: estimativa no imposto. */
+  is_settlement_date: boolean;
 };
 
 export type TradeInput = {
