@@ -1,6 +1,6 @@
 /**
  * Distribuição da carteira (plano 2026-11-28-asset-distribution): agrupa o valor
- * investido de uma moeda por classe, ativo, setor, segmento, gestora ou região.
+ * investido de uma moeda por classe, ativo, setor, segmento, gestora, administrador ou região.
  *
  * - Valor investido: custo das posições abertas e saldo informado dos investimentos por
  *   valor (sem a reserva de emergência e sem os encerrados), como o patrimônio da visão
@@ -13,7 +13,8 @@ import { CLASS_LABEL } from "./classes";
 import { sumMoney } from "./decimal";
 import type { CurrencyCode } from "./format";
 
-export type Dimension = "classe" | "ativo" | "setor" | "segmento" | "gestora" | "regiao";
+export type Dimension =
+  "classe" | "ativo" | "setor" | "segmento" | "gestora" | "administrador" | "regiao";
 
 export const DIMENSIONS: { id: Dimension; label: string }[] = [
   { id: "classe", label: "Tipo" },
@@ -21,6 +22,7 @@ export const DIMENSIONS: { id: Dimension; label: string }[] = [
   { id: "setor", label: "Setor" },
   { id: "segmento", label: "Segmento" },
   { id: "gestora", label: "Gestora" },
+  { id: "administrador", label: "Administrador" },
   { id: "regiao", label: "Nacional × internacional" },
 ];
 
@@ -30,6 +32,7 @@ export type ProfileInfo = {
   sector: string | null;
   segment: string | null;
   manager: string | null;
+  administrator?: string | null;
   /** Só a região **escolhida** pela pessoa; sem ela, vale `defaultRegion` da posição. */
   region?: RegionId;
 };
@@ -43,7 +46,19 @@ export type DistributionInput = {
     "name" | "current_value" | "currency" | "asset_class" | "is_emergency_reserve" | "closed"
   >[];
   profiles: Record<string, ProfileInfo>;
+  /** Só esta classe (ex.: só FIIs); ausente = a carteira toda. */
+  assetClass?: AssetClass | null;
   maxSlices?: number;
+};
+
+/** Uma linha da lista: todas as partes, inclusive as que a rosca junta em "Outros". */
+export type Part = {
+  key: string;
+  label: string;
+  amount: string;
+  percent: number;
+  /** Entra no "Outros" da rosca (a lista mostra, com a cor dele). */
+  folded: boolean;
 };
 
 export type Slice = {
@@ -58,6 +73,9 @@ export type Slice = {
 };
 
 const ZERO = BigInt(0);
+/** Classes que têm gestora e administrador (fundos); o resto é "Não se aplica". */
+export const FUND_CLASSES: AssetClass[] = ["fiis", "etfs", "etfs_exterior", "fundos"];
+export const NOT_APPLICABLE = "Não se aplica";
 const FOREIGN: AssetClass[] = ["bdrs", "stocks", "etfs_exterior", "reits"];
 const BY_VALUE = "Renda fixa e outros";
 const REGION_LABEL: Record<RegionId, string> = {
@@ -85,7 +103,11 @@ function positionLabel(
     case "segmento":
       return profile?.segment ?? "Sem segmento";
     case "gestora":
+      if (!FUND_CLASSES.includes(position.asset_class)) return NOT_APPLICABLE;
       return profile?.manager ?? "Sem gestora";
+    case "administrador":
+      if (!FUND_CLASSES.includes(position.asset_class)) return NOT_APPLICABLE;
+      return profile?.administrator ?? "Sem administrador";
     case "regiao":
       return REGION_LABEL[
         profile?.region ?? defaultRegion(position.asset_class, position.currency)
@@ -108,17 +130,24 @@ function holdingLabel(holding: DistributionInput["holdings"][number], dimension:
 
 const isPositive = (amount: string) => /^\d/.test(amount) && /[1-9]/.test(amount);
 
-export function distribution(input: DistributionInput): { total: string; slices: Slice[] } {
+export function distribution(input: DistributionInput): {
+  total: string;
+  slices: Slice[];
+  parts: Part[];
+} {
   const { currency, dimension, profiles } = input;
+  const only = input.assetClass ?? null;
   const groups = new Map<string, string[]>();
   const add = (label: string, amount: string) =>
     groups.set(label, [...(groups.get(label) ?? []), amount]);
   for (const position of input.positions) {
     if (position.currency !== currency || !isPositive(position.total_cost)) continue;
+    if (only && position.asset_class !== only) continue;
     add(positionLabel(position, dimension, profiles[position.ticker]), position.total_cost);
   }
   for (const holding of input.holdings) {
     if (holding.currency !== currency || holding.is_emergency_reserve || holding.closed) continue;
+    if (only && holding.asset_class !== only) continue;
     if (!isPositive(holding.current_value)) continue;
     add(holdingLabel(holding, dimension), holding.current_value);
   }
@@ -146,14 +175,21 @@ export function distribution(input: DistributionInput): { total: string; slices:
       members: rest.map((group) => group.label),
     });
   }
-  return { total, slices };
+  const parts: Part[] = all.map((group, index) => ({
+    key: group.label,
+    label: group.label,
+    amount: group.amount,
+    percent: sharePercent(group.amount, total),
+    folded: index >= shown.length,
+  }));
+  return { total, slices, parts };
 }
 
 const cents = (value: string) => BigInt(sumMoney([value]).replace(".", ""));
 
 /** % de `part` sobre `whole` com uma casa, arredondada (meio para cima), em inteiros: a
  * lista não soma 99,9% por truncar e uma fatia pequena não vira "0,0%" à toa. */
-function sharePercent(part: string, whole: string): number {
+export function sharePercent(part: string, whole: string): number {
   const total = cents(whole);
   if (total <= ZERO) return 0;
   const tenths = (cents(part) * BigInt(2000) + total) / (total * BigInt(2));

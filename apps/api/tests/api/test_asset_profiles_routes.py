@@ -6,8 +6,8 @@ from collections.abc import Iterable, Iterator
 import pytest
 from fastapi.testclient import TestClient
 
-from carteira.api.routes.asset_profiles import get_industry_provider
-from carteira.domain.portfolio.profile import Industry, IndustryFetch
+from carteira.api.routes.asset_profiles import get_fund_registry, get_industry_provider
+from carteira.domain.portfolio.profile import FundFetch, FundInfo, Industry, IndustryFetch
 
 pytestmark = pytest.mark.integration
 
@@ -42,8 +42,27 @@ class FakeB3:
         )
 
 
+class FakeCvm:
+    def __init__(self) -> None:
+        self.asked: list[list[str]] = []
+
+    def funds(self, codes: Iterable[str]) -> FundFetch:
+        asked = sorted(codes)
+        self.asked.append(asked)
+        info = FundInfo(manager="Patria Investimentos Ltda", administrator="Genial Investimentos")
+        return FundFetch({c: info for c in asked if c == "HGLG"}, [c for c in asked if c != "HGLG"])
+
+
 @pytest.fixture
-def b3(api: TestClient) -> Iterator[FakeB3]:
+def cvm(api: TestClient) -> Iterator[FakeCvm]:
+    fake = FakeCvm()
+    api.app.dependency_overrides[get_fund_registry] = lambda: fake  # type: ignore[attr-defined]
+    yield fake
+    api.app.dependency_overrides.pop(get_fund_registry, None)  # type: ignore[attr-defined]
+
+
+@pytest.fixture
+def b3(api: TestClient, cvm: FakeCvm) -> Iterator[FakeB3]:
     fake = FakeB3()
     api.app.dependency_overrides[get_industry_provider] = lambda: fake  # type: ignore[attr-defined]
     yield fake
@@ -122,7 +141,14 @@ def test_b3_fills_only_what_is_empty(api: TestClient, b3: FakeB3) -> None:
     response = api.post("/assets/profiles/suggest", headers=WEB)
 
     assert response.status_code == 200, response.text
-    assert response.json() == {"filled": 2, "kept": 0, "failed": []}
+    assert response.json() == {
+        "filled": 2,
+        "kept": 0,
+        "failed": [],
+        "funds_filled": 1,
+        "funds_kept": 0,
+        "funds_failed": [],
+    }
     assert b3.asked == [["ITSA", "WEGE"]]  # só ações em reais: nada de FII nem BDR
     found = profiles(api)
     assert (found["ITSA4"]["sector"], found["ITSA4"]["segment"]) == (
@@ -174,6 +200,7 @@ def test_the_export_carries_the_profiles(api: TestClient) -> None:
             "sector": None,
             "segment": None,
             "manager": "Pátria",
+            "administrator": None,
             "region": None,
         }
     ]
@@ -285,3 +312,94 @@ def test_a_sold_asset_leaves_the_list_and_an_orphan_profile_leaves_the_account(
 
     exported = api.get("/account/export", headers=WEB).json()
     assert exported["asset_profiles"] == []
+
+
+def test_many_assets_are_saved_at_once(api: TestClient) -> None:
+    login_with_trades(api)
+    items = [
+        {
+            "ticker": "HGLG11",
+            "sector": "Tijolo",
+            "segment": "Logística",
+            "manager": "Pátria Investimentos",
+            "administrator": "Genial Investimentos",
+        },
+        {"ticker": "itsa4", "manager": "Itaúsa", "region": "nacional"},
+    ]
+
+    response = api.put("/assets/profiles", json={"items": items}, headers=WEB)
+
+    assert response.status_code == 200, response.text
+    found = profiles(api)
+    assert (found["HGLG11"]["sector"], found["HGLG11"]["administrator"]) == (
+        "Tijolo",
+        "Genial Investimentos",
+    )
+    assert (found["ITSA4"]["manager"], found["ITSA4"]["region_auto"]) == ("Itaúsa", False)
+
+
+@pytest.mark.parametrize(
+    ("bad", "status", "text"),
+    [
+        ({"ticker": "WEGE3", "sector": "Fin\nanceiro"}, 422, "WEGE3"),
+        ({"ticker": "WEGE3", "administrator": "conta 1234567-8"}, 422, "WEGE3, Administrador"),
+        ({"ticker": "PETR4", "sector": "Petróleo"}, 404, "PETR4"),
+    ],
+)
+def test_one_bad_item_saves_nothing(
+    api: TestClient, bad: dict[str, object], status: int, text: str
+) -> None:
+    login_with_trades(api)
+    items = [{"ticker": "HGLG11", "manager": "Pátria"}, bad]
+
+    response = api.put("/assets/profiles", json={"items": items}, headers=WEB)
+
+    assert response.status_code == status
+    assert text in response.json()["detail"]
+    assert profiles(api)["HGLG11"]["manager"] is None
+
+
+def test_cvm_fills_manager_and_administrator_of_funds_only_when_empty(
+    api: TestClient, b3: FakeB3, cvm: FakeCvm
+) -> None:
+    login_with_trades(api)
+    api.put(
+        "/assets/HGLG11/profile", json={"sector": "Tijolo", "manager": "Minha gestora"}, headers=WEB
+    )
+
+    result = api.post("/assets/profiles/suggest", headers=WEB).json()
+
+    assert cvm.asked == [["HGLG"]]  # só FIIs em reais; nada de ações nem BDR
+    assert result["funds_filled"] == 1
+    hglg = profiles(api)["HGLG11"]
+    assert (hglg["sector"], hglg["manager"], hglg["administrator"]) == (
+        "Tijolo",
+        "Minha gestora",
+        "Genial Investimentos",
+    )
+
+
+def test_the_batch_belongs_to_its_owner(api: TestClient) -> None:
+    """Isolamento: B manda no lote um ativo que só A tem e recebe 404; A fica intacto."""
+    login_with_trades(api, "ana@example.com")
+    api.put("/assets/HGLG11/profile", json={"manager": "Pátria"}, headers=WEB)
+    api.cookies.clear()
+    api.post("/auth/register", json={"email": "bia@example.com", "password": PASSWORD}, headers=WEB)
+
+    response = api.put(
+        "/assets/profiles", json={"items": [{"ticker": "HGLG11", "manager": "X"}]}, headers=WEB
+    )
+
+    assert response.status_code == 404
+    login = {"email": "ana@example.com", "password": PASSWORD}
+    assert api.post("/auth/login", json=login, headers=WEB).status_code == 200
+    assert profiles(api)["HGLG11"]["manager"] == "Pátria"
+
+
+def test_only_cvm_sends_nothing_to_b3(api: TestClient, b3: FakeB3, cvm: FakeCvm) -> None:
+    login_with_trades(api)
+
+    result = api.post("/assets/profiles/suggest?sources=cvm", headers=WEB).json()
+
+    assert b3.asked == []
+    assert (result["filled"], result["funds_filled"]) == (0, 1)

@@ -42,8 +42,8 @@ EXPORT_FORMAT: Final = "carteira-export"
 #      (`gross_amount`).
 # v11: + estimados excluídos pela pessoa (`income_auto_dismissals`: carteira e chave do
 #      anúncio, ADR 0011).
-# v12: + cadastro dos ativos (`asset_profiles`: setor, segmento, gestora e região
-#      escolhida, por ativo).
+# v12: + cadastro dos ativos (`asset_profiles`: setor, segmento, gestora, administrador
+#      e região escolhida, por ativo).
 EXPORT_VERSION: Final = 12
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
@@ -144,6 +144,7 @@ def export_data(
                 "sector": row.sector,
                 "segment": row.segment,
                 "manager": row.manager,
+                "administrator": row.administrator,
                 "region": row.region,
             }
             for row in data.profiles.list_rows(user_id).values()

@@ -68,7 +68,7 @@ describe("distribution", () => {
       ["Financeiro", "1000.00"],
     ]);
     expect(managers.slices.find((s) => s.label === "Pátria")?.amount).toBe("800.00");
-    expect(managers.slices.some((s) => s.label === "Sem gestora")).toBe(true);
+    expect(managers.slices.some((s) => s.label === "Não se aplica")).toBe(true);
   });
 
   it("nacional e internacional pela região do cadastro; investimento por valor pela moeda", () => {
@@ -128,6 +128,43 @@ describe("distribution", () => {
     expect(distribution({ ...base, currency: "USD", positions: [], holdings: [] })).toEqual({
       total: "0.00",
       slices: [],
+      parts: [],
     });
+  });
+});
+
+describe("filtro por classe e lista completa", () => {
+  it("só FIIs, por ativo", () => {
+    const result = distribution({ ...base, dimension: "ativo", assetClass: "fiis" });
+
+    expect(result.total).toBe("800.00");
+    expect(result.parts.map((p) => [p.label, p.percent])).toEqual([["HGLG11", 100]]);
+  });
+
+  it("a lista traz todas as partes; as que a rosca junta em Outros vêm marcadas", () => {
+    const positions = Array.from({ length: 9 }, (_, i) => ({
+      ticker: `AAAA${i + 3}`,
+      total_cost: `${(9 - i) * 100}.00`,
+      currency: "BRL" as const,
+      asset_class: "acoes" as const,
+    }));
+
+    const result = distribution({ ...base, holdings: [], positions, dimension: "ativo" });
+
+    expect(result.parts).toHaveLength(9);
+    expect(result.parts.filter((p) => p.folded).map((p) => p.label)).toEqual([
+      "AAAA9",
+      "AAAA10",
+      "AAAA11",
+    ]);
+  });
+
+  it("gestora e administrador só valem para fundos: ação e BDR são Não se aplica", () => {
+    const managers = distribution({ ...base, dimension: "gestora", holdings: [] });
+
+    expect(managers.parts.map((p) => [p.label, p.amount])).toEqual([
+      ["Não se aplica", "1700.50"],
+      ["Pátria", "800.00"],
+    ]);
   });
 });

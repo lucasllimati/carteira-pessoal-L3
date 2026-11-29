@@ -247,6 +247,8 @@ class AssetProfileRow(_Timestamps, Base):
     sector: Mapped[str | None] = mapped_column(String(60))
     segment: Mapped[str | None] = mapped_column(String(60))
     manager: Mapped[str | None] = mapped_column(String(80))
+    # Administrador (fundos): da CVM (ADR 0012) ou digitado.
+    administrator: Mapped[str | None] = mapped_column(String(80))
     region: Mapped[str | None] = mapped_column(String(13))
 
 

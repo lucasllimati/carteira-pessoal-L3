@@ -11,6 +11,7 @@ Sempre do usuário da sessão, com o header anti-CSRF.
 
 import threading
 import uuid
+from dataclasses import dataclass
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
@@ -18,6 +19,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session, sessionmaker
 
 from carteira.adapters.market_data.b3_profile import B3ProfileProvider
+from carteira.adapters.market_data.cvm_funds import CvmFundProvider
 from carteira.adapters.persistence.db import transaction
 from carteira.adapters.persistence.portfolios import PortfolioRepository
 from carteira.adapters.persistence.repositories import (
@@ -42,10 +44,15 @@ from carteira.api.report_gate import ReportBusyError, ReportGate, get_profile_su
 from carteira.application import asset_profiles as cases
 from carteira.application.allocation import AssetNotFoundError
 from carteira.domain.errors import DomainError
+from carteira.domain.portfolio.classes import AssetClass
 from carteira.domain.portfolio.profile import (
+    MAX_ADMINISTRATOR,
     MAX_MANAGER,
     MAX_SECTOR,
     MAX_SEGMENT,
+    FundFetch,
+    FundRegistryProvider,
+    IndustryFetch,
     IndustryProvider,
     Region,
 )
@@ -65,6 +72,7 @@ class ProfileOut(BaseModel):
     sector: str | None
     segment: str | None
     manager: str | None
+    administrator: str | None
     region: str
     region_auto: bool
 
@@ -74,13 +82,35 @@ class ProfileIn(BaseModel):
     sector: str | None = Field(default=None, max_length=MAX_SECTOR * 2)
     segment: str | None = Field(default=None, max_length=MAX_SEGMENT * 2)
     manager: str | None = Field(default=None, max_length=MAX_MANAGER * 2)
+    administrator: str | None = Field(default=None, max_length=MAX_ADMINISTRATOR * 2)
     region: RegionName | None = None  # nulo = automática
+
+    def to_input(self, ticker: str) -> cases.ProfileInput:
+        return cases.ProfileInput(
+            ticker=ticker,
+            sector=self.sector,
+            segment=self.segment,
+            manager=self.manager,
+            administrator=self.administrator,
+            region=Region(self.region) if self.region else None,
+        )
+
+
+class ProfileItemIn(ProfileIn):
+    ticker: str = Field(min_length=1, max_length=12)
+
+
+class ProfilesIn(BaseModel):
+    items: list[ProfileItemIn] = Field(max_length=cases.MAX_BATCH)
 
 
 class SuggestOut(BaseModel):
-    filled: int
+    filled: int  # ações com setor e segmento novos (B3)
     kept: int
     failed: list[str]
+    funds_filled: int = 0  # FIIs com gestora e administrador novos (CVM)
+    funds_kept: int = 0
+    funds_failed: list[str] = []
 
 
 def _out(view: cases.ProfileView) -> ProfileOut:
@@ -91,6 +121,7 @@ def _out(view: cases.ProfileView) -> ProfileOut:
         sector=view.sector,
         segment=view.segment,
         manager=view.manager,
+        administrator=view.administrator,
         region=view.region.value,
         region_auto=view.region_auto,
     )
@@ -100,6 +131,31 @@ def _out(view: cases.ProfileView) -> ProfileOut:
 def list_profiles(
     user_id: CurrentUserId, repo: Ledger, asset_repo: Assets, profile_repo: Profiles
 ) -> list[ProfileOut]:
+    return [_out(v) for v in cases.list_profiles(repo, asset_repo, profile_repo, user_id)]
+
+
+@router.put("/assets/profiles")
+def save_profiles(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
+    body: ProfilesIn,
+    user_id: CurrentUserId,
+    repo: Ledger,
+    asset_repo: Assets,
+    profile_repo: Profiles,
+    audit_repo: Audit,
+) -> list[ProfileOut]:
+    """Salva vários ativos de uma vez, tudo ou nada (o botão "Salvar alterações")."""
+    try:
+        cases.save_profiles(
+            repo,
+            profile_repo,
+            audit_repo,
+            user_id,
+            [item.to_input(item.ticker) for item in body.items],
+        )
+    except AssetNotFoundError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from None
+    except DomainError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
     return [_out(v) for v in cases.list_profiles(repo, asset_repo, profile_repo, user_id)]
 
 
@@ -114,17 +170,7 @@ def save_profile(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
     audit_repo: Audit,
 ) -> ProfileOut:
     try:
-        code = cases.save_profile(
-            repo,
-            profile_repo,
-            audit_repo,
-            user_id,
-            ticker,
-            sector=body.sector,
-            segment=body.segment,
-            manager=body.manager,
-            region=Region(body.region) if body.region else None,
-        )
+        code = cases.save_profile(repo, profile_repo, audit_repo, user_id, body.to_input(ticker))
     except AssetNotFoundError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from None
     except DomainError as exc:
@@ -150,6 +196,18 @@ _PROVIDER: B3ProfileProvider | None = None
 _PROVIDER_LOCK = threading.Lock()
 
 
+_REGISTRY: CvmFundProvider | None = None
+
+
+def get_fund_registry() -> FundRegistryProvider:
+    """Um por processo: o índice da CVM (dois arquivos públicos) vale por um dia."""
+    global _REGISTRY  # noqa: PLW0603 - índice baixado reaproveitado
+    with _PROVIDER_LOCK:
+        if _REGISTRY is None:
+            _REGISTRY = CvmFundProvider()
+        return _REGISTRY
+
+
 def get_industry_provider() -> IndustryProvider:
     """Um por processo, criado na primeira busca (cache compartilhado; substituível)."""
     global _PROVIDER  # noqa: PLW0603 - cliente HTTP, executor e cache reaproveitados
@@ -159,46 +217,72 @@ def get_industry_provider() -> IndustryProvider:
         return _PROVIDER
 
 
+@dataclass(frozen=True, slots=True)
+class _Suggested:
+    companies: cases.SuggestResult
+    funds: tuple[int, int]
+    funds_failed: list[str]
+
+
 def _suggest(
     factory: sessionmaker[Session],
-    provider: IndustryProvider,
+    providers: tuple[IndustryProvider, FundRegistryProvider],
     user_id: uuid.UUID,
     header: str | None,
-) -> cases.SuggestResult:
-    """Códigos numa transação curta, B3 sem conexão aberta, gravação numa transação nova
-    sob a trava da pessoa (carteira conferida de novo: apagada no meio dá 404)."""
+    *,
+    only_funds: bool,
+) -> _Suggested:
+    """Códigos numa transação curta, B3 e CVM sem conexão aberta, gravação numa transação
+    nova sob a trava da pessoa (carteira conferida de novo: apagada no meio dá 404)."""
+    industry, registry = providers
     with transaction(factory) as session:
         portfolio_id = resolve_portfolio(PortfolioRepository(session), user_id, header)
-        wanted = cases.wanted_companies(
-            LedgerRepository(session, portfolio_id), AssetRepository(session), user_id
+        ledger_repo = LedgerRepository(session, portfolio_id)
+        companies = cases.wanted_codes(
+            ledger_repo, AssetRepository(session), user_id, AssetClass.ACOES
         )
-    fetched = provider.industries(wanted)
+        funds = cases.wanted_codes(ledger_repo, AssetRepository(session), user_id, AssetClass.FIIS)
+    # Só CVM: nada sai do computador (a tela chama sozinha ao abrir); a B3 só no clique.
+    fetched = IndustryFetch() if only_funds else industry.industries(companies)
+    fund_fetch = registry.funds(funds) if funds else FundFetch()
     with transaction(factory) as session:
         LedgerRepository(session, None).lock_user(user_id)
         portfolio_id = resolve_portfolio(PortfolioRepository(session), user_id, header)
-        return cases.apply_industries(
+        repos = (
             LedgerRepository(session, portfolio_id),
             AssetRepository(session),
             AssetProfileRepository(session),
             AuditRepository(session),
-            user_id,
-            fetched,
+        )
+        return _Suggested(
+            companies=cases.apply_industries(*repos, user_id, fetched),
+            funds=cases.apply_funds(*repos, user_id, fund_fetch),
+            funds_failed=sorted(fund_fetch.failed),
         )
 
 
 @router.post("/assets/profiles/suggest")
-def suggest_profiles(
+def suggest_profiles(  # noqa: PLR0917 - sessão, provedores, trava e header injetados
     user_id: Annotated[uuid.UUID, Depends(logged_in_user_id)],
     factory: Annotated[sessionmaker[Session], Depends(get_session_factory)],
     provider: Annotated[IndustryProvider, Depends(get_industry_provider)],
+    registry: Annotated[FundRegistryProvider, Depends(get_fund_registry)],
     gate: Annotated[ReportGate, Depends(get_profile_suggest_gate)],
     x_carteira_portfolio: PortfolioHeader = None,
+    sources: Literal["todas", "cvm"] = "todas",
 ) -> SuggestOut:
-    """Setor e segmento das ações da carteira pelas páginas públicas da B3 (só o código
-    de 4 letras sai), preenchendo só o que está vazio."""
+    """Setor e segmento das ações pela B3 (só o código de 4 letras sai) e gestora e
+    administrador dos FIIs pelos dados abertos da CVM (nada sai), só no que está vazio.
+    `sources=cvm` faz só a parte da CVM (a tela pode chamar sem a pessoa clicar)."""
     try:
         with gate.slot(user_id):
-            result = _suggest(factory, provider, user_id, x_carteira_portfolio)
+            result = _suggest(
+                factory,
+                (provider, registry),
+                user_id,
+                x_carteira_portfolio,
+                only_funds=sources == "cvm",
+            )
     except ReportBusyError as busy:
         if busy.per_user:
             raise HTTPException(
@@ -207,4 +291,11 @@ def suggest_profiles(
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE, "Servidor ocupado. Tente de novo em instantes."
         ) from None
-    return SuggestOut(filled=result.filled, kept=result.kept, failed=result.failed)
+    return SuggestOut(
+        filled=result.companies.filled,
+        kept=result.companies.kept,
+        failed=result.companies.failed,
+        funds_filled=result.funds[0],
+        funds_kept=result.funds[1],
+        funds_failed=result.funds_failed,
+    )
