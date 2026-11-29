@@ -5,7 +5,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { CurrencySwitch } from "@/components/currency-switch";
+import { EditedBadge } from "@/components/edited-badge";
 import { IncomeForm, KIND_LABEL } from "@/components/income-form";
+import { RevealGate } from "@/components/reveal-gate";
 import { LoadError } from "@/components/load-error";
 import { Modal } from "@/components/modal";
 import { usePortfolio } from "@/components/portfolio-provider";
@@ -116,7 +118,9 @@ export function IncomeView() {
         }}
         title={editing ? `Corrigir provento de ${editing.ticker}` : "Registrar provento"}
       >
-        <IncomeForm key={editing?.id ?? "novo"} event={editing} onSaved={saved} />
+        <RevealGate key={editing?.id ?? "novo"} hidden={hidden && editing !== null}>
+          <IncomeForm event={editing} onSaved={saved} />
+        </RevealGate>
       </Modal>
     </div>
   );
@@ -371,15 +375,20 @@ function EventRow({
   onEdit: (event: IncomeEventItem) => void;
 }) {
   const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function remove() {
+    setError(null);
+    setBusy(true);
     try {
       await api.deleteIncome(event.id);
       await onChanged();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Não foi possível excluir.");
       setConfirming(false);
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -393,11 +402,12 @@ function EventRow({
         <p className="text-muted text-sm tabular-nums">
           {event.pay_date > todayIso() ? "Previsto para" : "Pago em"} {formatDate(event.pay_date)}
           {event.source === "import"
-            ? `, do arquivo ${event.import_file_name ?? ""}${event.edited_at ? " (corrigido)" : ""}`
+            ? `, do arquivo ${event.import_file_name ?? "importado"}`
             : event.source === "auto"
               ? ", estimado do anúncio da B3"
               : ", registrado à mão"}
         </p>
+        {event.edited_at && <EditedBadge />}
         {event.source === "auto" && (
           <p className="text-muted text-xs">
             <span className="bg-mist text-ink mr-1.5 rounded-full px-2 py-0.5 font-medium">
@@ -422,19 +432,24 @@ function EventRow({
             {event.source === "auto"
               ? "Excluir? A busca na B3 não traz de volta."
               : event.source === "import"
-                ? "Excluir? Reimportar não traz de volta."
+                ? "Excluir? Reimportar este arquivo não traz de volta."
                 : "Excluir?"}
           </span>
           <button
             type="button"
+            autoFocus
+            disabled={busy}
             onClick={() => void remove()}
-            className="text-loss font-semibold hover:underline"
+            aria-label={`Sim, excluir provento de ${event.ticker} pago em ${formatDate(event.pay_date)}`}
+            className="text-loss font-semibold hover:underline disabled:opacity-60"
           >
             Sim
           </button>
           <button
             type="button"
+            disabled={busy}
             onClick={() => setConfirming(false)}
+            aria-label={`Não excluir provento de ${event.ticker} pago em ${formatDate(event.pay_date)}`}
             className="text-muted hover:underline"
           >
             Não
@@ -446,7 +461,7 @@ function EventRow({
             <button
               type="button"
               onClick={() => onEdit(event)}
-              aria-label={`Corrigir provento de ${event.ticker} pago em ${formatDate(event.pay_date)}`}
+              aria-label={`Editar provento de ${event.ticker} pago em ${formatDate(event.pay_date)}`}
               className="text-brand hover:bg-mist rounded-full px-3 py-1 font-medium"
             >
               Editar

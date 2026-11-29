@@ -300,3 +300,124 @@ def test_the_export_carries_edits_and_exclusions(api: TestClient) -> None:
     [excluded] = body["import_exclusions"]
     assert set(excluded) == {"portfolio_id", "kind", "key", "created_at"}
     assert excluded["kind"] == "trade"
+
+
+SETTLEMENT = movimentacao(
+    ["Credito", "20/10/2026", "Transferência - Liquidação", "ITSA4 - ITAUSA", "C", 100, 10, 1000]
+)
+
+
+def settled_trade(api: TestClient) -> dict[str, object]:
+    [trade] = api.get("/trades", headers=WEB).json()
+    return trade  # type: ignore[no-any-return]
+
+
+def test_a_new_date_on_a_settlement_row_becomes_the_trade_date(api: TestClient) -> None:
+    sign_up(api)
+    send(api, SETTLEMENT, "mov.xlsx")
+    trade = settled_trade(api)
+    assert trade["is_settlement_date"] is True
+    body = {**EDIT, "trade_date": "2026-10-20", "quantity": "100", "fees": "1.00"}
+
+    api.put(f"/trades/{trade['id']}", json=body, headers=WEB)
+    assert settled_trade(api)["is_settlement_date"] is True  # mesma data: continua estimativa
+    api.put(f"/trades/{trade['id']}", json={**body, "trade_date": "2026-10-16"}, headers=WEB)
+
+    assert settled_trade(api)["is_settlement_date"] is False
+
+
+def test_another_source_does_not_overwrite_a_corrected_row(api: TestClient) -> None:
+    """A Negociação chega depois do extrato: não duplica e não desfaz a correção."""
+    sign_up(api)
+    send(api, SETTLEMENT, "mov.xlsx")
+    trade = settled_trade(api)
+    body = {**EDIT, "trade_date": "2026-10-20", "quantity": "100", "fees": "1.00"}
+    api.put(f"/trades/{trade['id']}", json=body, headers=WEB)
+
+    send(api, "\n".join([HEADER, "16/10/2026;ITSA4;compra;100;10,00;4,90"]).encode(), "neg.csv")
+
+    after = settled_trade(api)
+    assert (after["trade_date"], after["fees"]) == ("2026-10-20", "1.00")
+
+
+def test_undoing_the_import_keeps_the_exclusions(api: TestClient) -> None:
+    sign_up(api)
+    import_id = send(api, FIRST)["import_id"]
+    api.delete(f"/trades/{first_trade(api)['id']}", headers=WEB)
+    assert api.delete(f"/imports/{import_id}", headers=WEB).status_code == 204
+
+    result = send(api, FIRST)
+
+    assert result["inserted"] == 1
+    assert quantity(api) == "50"
+
+
+def test_a_refused_deletion_remembers_nothing(api: TestClient) -> None:
+    sign_up(api)
+    send(api, FIRST)
+    sale = {**EDIT, "trade_date": "2026-02-01", "side": "sell", "quantity": "150"}
+    api.post("/trades", json=sale, headers=WEB)
+
+    assert api.delete(f"/trades/{first_trade(api)['id']}", headers=WEB).status_code == 409
+
+    assert api.get("/account/export", headers=WEB).json()["import_exclusions"] == []
+
+
+def test_one_of_two_identical_rows_can_be_deleted(api: TestClient) -> None:
+    sign_up(api)
+    twice = "\n".join(
+        [HEADER, "10/01/2026;ITSA4;compra;10;10,00;0"] * 1 + ["10/01/2026;ITSA4;compra;10;10,00;0"]
+    )
+    send(api, twice.encode())
+    [one, _] = api.get("/trades", headers=WEB).json()
+
+    api.delete(f"/trades/{one['id']}", headers=WEB)
+    result = send(api, (twice + "\n12/01/2026;ITSA4;compra;5;12,00;0").encode(), "de-novo.csv")
+
+    assert result["inserted"] == 1
+    assert quantity(api) == "15"
+
+
+def test_an_exclusion_does_not_block_another_portfolio(api: TestClient) -> None:
+    sign_up(api)
+    send(api, FIRST)
+    api.delete(f"/trades/{first_trade(api)['id']}", headers=WEB)
+    other = api.post("/portfolios", json={"name": "Outra"}, headers=WEB).json()["id"]
+    on_other = {**WEB, "x-carteira-portfolio": str(other)}
+
+    response = api.post("/imports", files={"file": ("a.csv", FIRST, "text/csv")}, headers=on_other)
+
+    assert response.json()["inserted"] == 2
+
+
+def test_income_of_another_portfolio_is_not_found(api: TestClient) -> None:
+    sign_up(api)
+    send(api, INCOME_FILE, "mov.xlsx")
+    [event] = income(api)
+    other = api.post("/portfolios", json={"name": "Outra"}, headers=WEB).json()["id"]
+    on_other = {**WEB, "x-carteira-portfolio": str(other)}
+
+    assert api.put(f"/income/{event['id']}", json=INCOME_EDIT, headers=on_other).status_code == 404
+    assert api.delete(f"/income/{event['id']}", headers=on_other).status_code == 404
+    assert income(api)[0]["amount"] == "20.00"
+
+
+def test_the_export_carries_income_exclusions(api: TestClient) -> None:
+    sign_up(api)
+    send(api, INCOME_FILE, "mov.xlsx")
+    api.delete(f"/income/{income(api)[0]['id']}", headers=WEB)
+
+    [excluded] = api.get("/account/export", headers=WEB).json()["import_exclusions"]
+
+    assert excluded["kind"] == "income"
+
+
+def test_exclusions_have_a_ceiling(api: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    sign_up(api)
+    send(api, FIRST)
+    monkeypatch.setattr("carteira.application.trades.MAX_IMPORT_EXCLUSIONS_PER_USER", 0)
+
+    response = api.delete(f"/trades/{first_trade(api)['id']}", headers=WEB)
+
+    assert response.status_code == 422
+    assert quantity(api) == "150"

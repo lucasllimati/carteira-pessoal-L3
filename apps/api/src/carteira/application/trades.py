@@ -19,10 +19,12 @@ from carteira.adapters.persistence.repositories import AuditRepository, LedgerRe
 from carteira.application.asset_settings import forget_orphans
 from carteira.application.dedupe import first_free_key, trade_fields
 from carteira.application.limits import (
+    MAX_IMPORT_EXCLUSIONS_PER_USER,
     MAX_TRADES_PER_USER,
     check_trade_ranges,
     require_room,
 )
+from carteira.application.ticker_aliases import renamed
 from carteira.domain.errors import DomainError
 from carteira.domain.ledger import Trade, TradeSide
 from carteira.domain.money import Currency, Money
@@ -48,6 +50,7 @@ class TradeView:
     import_file_name: str | None
     created_at: datetime
     edited_at: datetime | None = None  # linha do arquivo corrigida pela pessoa
+    is_settlement_date: bool = False  # data da liquidação (extrato), não do pregão
 
     @property
     def total(self) -> Money:
@@ -74,6 +77,7 @@ def list_trades(repo: LedgerRepository, user_id: uuid.UUID) -> list[TradeView]:
             import_file_name=names.get(row.import_id) if row.import_id else None,
             created_at=row.created_at,
             edited_at=row.edited_at,
+            is_settlement_date=row.is_settlement_date,
         )
         for row in repo.list_trade_rows(user_id)
     ]
@@ -145,7 +149,8 @@ def update_trade(
     repo.reapply_aliases(user_id, {trade.ticker})
     build_portfolio(repo.list_ledger(user_id))  # erro desfaz a transação inteira
     forget_orphans(repo, audit, user_id)  # o código do ativo pode ter mudado
-    audit.record(user_id, "trade.updated", _summary(trade) + _origin_label(row))
+    [today] = renamed([trade], repo.ticker_aliases(user_id))
+    audit.record(user_id, "trade.updated", _summary(today) + _origin_label(row))
     return new_id
 
 
@@ -160,6 +165,7 @@ def delete_trade(
     if row.import_id is None:
         repo.delete_trade(user_id, trade_id)
     else:
+        require_room(repo.count_exclusions(user_id), 1, MAX_IMPORT_EXCLUSIONS_PER_USER)
         repo.exclude_trade(user_id, row)
     try:
         build_portfolio(repo.list_ledger(user_id))

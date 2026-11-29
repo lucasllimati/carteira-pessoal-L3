@@ -72,5 +72,7 @@ Eventos corporativos importados (desdobro, bonificação) e investimentos por va
 ## Decisões tomadas na implementação (29/11/2026)
 
 - **Data corrigida de uma liquidação** (extrato de Movimentação): passa a valer como data do pregão (`is_settlement_date` vira `false`).
-- **Outra fonte com a mesma operação:** a exclusão lembra a chave da linha; uma fonte diferente (Excel de Negociação depois do extrato) ainda pode trazer a mesma operação pela comparação entre fontes. Fica registrado como limite.
+- **Outra fonte com a mesma operação:** a exclusão lembra a chave da linha; uma fonte diferente (Excel de Negociação depois do extrato) ainda pode trazer a mesma operação pela comparação entre fontes. Fica registrado como limite, e o aviso da tela fala em "reimportar este arquivo". Já uma linha **corrigida** não é sobrescrita pela outra fonte (a comparação ainda evita a duplicata).
+- **Teto:** no máximo 100 mil linhas excluídas por pessoa (422).
+- **Ocultar valores:** com o olho fechado, editar pede para mostrar os valores antes.
 - **Desfazer a importação** apaga as linhas corrigidas dela e mantém as chaves excluídas.

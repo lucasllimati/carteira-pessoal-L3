@@ -265,6 +265,17 @@ class _PortfolioScoped:
             )
         )
 
+    def count_exclusions(self, user_id: uuid.UUID) -> int:
+        """Linhas de arquivo excluídas pela pessoa (todas as carteiras): têm teto."""
+        return (
+            self._session.scalar(
+                select(func.count())
+                .select_from(ImportExclusionRow)
+                .where(ImportExclusionRow.user_id == user_id)
+            )
+            or 0
+        )
+
     def _exclude(self, user_id: uuid.UUID, kind: str, key: str) -> None:
         self._session.execute(
             insert(ImportExclusionRow)
@@ -442,7 +453,8 @@ class LedgerRepository(_PortfolioScoped):
         A `dedupe_key` não muda: reimportar o extrato continua reconhecendo o negócio.
         """
         row = self.get_trade(user_id, trade_id)
-        if row is not None:
+        # Linha que a pessoa corrigiu: a correção vale (a outra fonte só não duplica).
+        if row is not None and row.edited_at is None:
             row.trade_date = trade_date
             row.fees = fees
             row.is_settlement_date = False
@@ -601,10 +613,12 @@ class LedgerRepository(_PortfolioScoped):
         }
         if trade.trade_date != row.trade_date:
             changes["is_settlement_date"] = False
+        # "fetch": o ledger relido logo depois (build_portfolio) vê os valores novos.
         self._session.execute(
             update(TradeRow)
             .where(self._owned(TradeRow, user_id), TradeRow.id == row.id)
             .values(changes)
+            .execution_options(synchronize_session="fetch")
         )
 
     def exclude_trade(self, user_id: uuid.UUID, row: TradeRow) -> None:
@@ -1469,6 +1483,7 @@ class IncomeRepository(_PortfolioScoped):
             update(IncomeEventRow)
             .where(self._owned(IncomeEventRow, user_id), IncomeEventRow.id == row.id)
             .values(changes)
+            .execution_options(synchronize_session="fetch")
         )
 
     def exclude(self, user_id: uuid.UUID, row: IncomeEventRow) -> None:
