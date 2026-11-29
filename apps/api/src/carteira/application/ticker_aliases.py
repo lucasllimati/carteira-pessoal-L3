@@ -1,18 +1,20 @@
 """Troca de código (de-para), ADR 0013: TRPL4 → ISAE4, NUBR33 → ROXO34.
 
-- `add_alias`: registra a troca da pessoa e reescreve, em todas as carteiras dela, as
-  negociações, eventos e proventos do código antigo (guardando o anterior), levando classe,
-  cadastro, preço teto e metas junto. O ledger de cada carteira é conferido de novo: se a
-  junção não fechar, nada é gravado. Só para troca 1 para 1 (proporção diferente é
-  desdobro ou grupamento).
-- `remove_alias`: desfaz a troca nas linhas que ela mudou.
-- `renamed`: aplica as trocas a entradas novas (importação, lançamento à mão). A chave de
-  deduplicação de uma linha importada continua sendo a do código original (calculada antes),
-  então reimportar um extrato antigo não duplica nada.
+Regra única: toda negociação, evento e provento guarda o código com que entrou (o do
+arquivo ou o digitado), e o código de hoje é sempre `resolve(trocas, original)`.
+
+- `add_alias`: registra (ou redireciona) a troca, junta classe, cadastro, preço teto e
+  metas no código novo e recalcula as linhas da pessoa em todas as carteiras. O ledger de
+  cada carteira é conferido de novo: se a junção não fechar, nada é gravado. Só para
+  troca 1 para 1 (proporção diferente é desdobro ou grupamento).
+- `remove_alias`: apaga a troca e recalcula as linhas (cadeias desfeitas em qualquer ordem).
+- `renamed`: as entradas novas com o código de hoje, para validar e comparar antes de gravar.
+- `known_flags`: a linha do arquivo já está gravada com o código do arquivo ou com qualquer
+  outro código do mesmo papel (o extrato baixado de novo pode trazer TRPL4 ou ISAE4).
 """
 
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 
 from carteira.adapters.persistence.portfolios import PortfolioRepository
@@ -25,9 +27,10 @@ from carteira.domain.errors import DomainError
 from carteira.domain.income import IncomeEvent
 from carteira.domain.ledger import CorporateEvent, Trade, normalize_ticker
 from carteira.domain.portfolio.position import build_portfolio
-from carteira.domain.ticker_alias import check_alias, resolve
+from carteira.domain.ticker_alias import check_alias, equivalents, resolve
 
 MAX_ALIASES = 100
+_KEY_BATCH = 5000
 
 
 class AliasNotFoundError(DomainError):
@@ -48,7 +51,8 @@ class AliasView:
 class AliasResult:
     old: str
     new: str
-    rows: int  # negociações, eventos e proventos mudados
+    rows: int  # negociações, eventos e proventos que mudaram de código
+    twins: int = 0  # negociações juntadas que parecem repetir outra (conferir)
 
 
 def renamed[E: (Trade, CorporateEvent, IncomeEvent)](
@@ -65,6 +69,34 @@ def renamed[E: (Trade, CorporateEvent, IncomeEvent)](
     ]
 
 
+def known_flags[E: (Trade, CorporateEvent, IncomeEvent)](
+    entries: Sequence[E],
+    keys_of: Callable[[Sequence[E]], list[str]],
+    mapping: Mapping[str, str],
+    existing: Callable[[Iterable[str]], set[str]],
+) -> list[bool]:
+    """Para cada entrada, se ela já está gravada. A chave sai dos campos da linha, código
+    incluído, então a mesma operação tem uma chave por código do mesmo papel: todas são
+    conferidas, cada uma calculada com o arquivo inteiro naquele código (a numeração das
+    linhas repetidas fica a mesma)."""
+    options = [{key} for key in keys_of(entries)]
+    groups = {
+        ticker: equivalents(mapping, ticker) for ticker in {entry.ticker for entry in entries}
+    }
+    for code in sorted({code for group in groups.values() if len(group) > 1 for code in group}):
+        variant = [
+            replace(entry, ticker=code) if code in groups[entry.ticker] else entry
+            for entry in entries
+        ]
+        for found, key in zip(options, keys_of(variant), strict=True):
+            found.add(key)
+    wanted = sorted({key for found in options for key in found})
+    stored: set[str] = set()
+    for start in range(0, len(wanted), _KEY_BATCH):
+        stored |= existing(wanted[start : start + _KEY_BATCH])
+    return [bool(found & stored) for found in options]
+
+
 def list_aliases(aliases: TickerAliasRepository, user_id: uuid.UUID) -> list[AliasView]:
     return [AliasView(row.old_ticker, row.new_ticker) for row in aliases.list_rows(user_id)]
 
@@ -77,8 +109,11 @@ def _check_ledgers(
         entries = ledger.for_portfolio(portfolio.id).list_ledger(user_id)
         try:
             build_portfolio(entries)
-        except DomainError as exc:
-            msg = f"A troca não fecha na carteira {portfolio.name}: {exc}"
+        except DomainError:
+            msg = (
+                f"A troca não fecha na carteira {portfolio.name}: alguma venda ficaria maior "
+                "que a posição, ou os códigos têm moedas diferentes."
+            )
             raise AliasConflictError(msg) from None
 
 
@@ -97,16 +132,17 @@ def add_alias(  # noqa: PLR0917 - repositórios e os dois códigos
     if old_code not in mapping and len(mapping) >= MAX_ALIASES:
         msg = f"No máximo {MAX_ALIASES} trocas de código."
         raise AliasConflictError(msg)
-    previous = mapping.pop(old_code, None)
+    mapping.pop(old_code, None)  # redirecionar: a troca anterior sai da conta
     check_alias(mapping, old_code, new_code)
-    if previous is not None:  # trocar o destino: desfaz a anterior antes
-        aliases.restore(user_id, old_code, resolve(mapping, previous))
+    mapping[old_code] = new_code
     aliases.save(user_id, old_code, new_code)
-    target = resolve({**mapping, old_code: new_code}, old_code)
-    rows = aliases.rename(user_id, old_code, target)
+    target = resolve(mapping, old_code)
+    aliases.merge_settings(user_id, old_code, target)
+    rows = aliases.reapply(user_id, mapping)
     _check_ledgers(ledger, portfolios, user_id)
+    twins = aliases.twin_trades(user_id, target)
     audit.record(user_id, "asset.ticker_renamed", f"{old_code} → {new_code}: {rows} linha(s)")
-    return AliasResult(old_code, new_code, rows)
+    return AliasResult(old_code, new_code, rows, twins)
 
 
 def remove_alias(  # noqa: PLR0917 - repositórios e o código
@@ -117,14 +153,15 @@ def remove_alias(  # noqa: PLR0917 - repositórios e o código
     user_id: uuid.UUID,
     old: str,
 ) -> int:
+    """Desfaz a troca: as linhas que entraram com o código antigo voltam a ele (as que
+    entraram depois da troca também). Classe e cadastro juntados ficam no código novo."""
     old_code = normalize_ticker(old)
     ledger.lock_user(user_id)
-    mapping = aliases.mapping(user_id)
-    target = resolve(mapping, old_code)
     if aliases.delete(user_id, old_code) is None:
         msg = "Troca de código não encontrada."
         raise AliasNotFoundError(msg)
-    rows = aliases.restore(user_id, old_code, target)
+    mapping = aliases.mapping(user_id)
+    rows = aliases.reapply(user_id, mapping)
     _check_ledgers(ledger, portfolios, user_id)
     audit.record(user_id, "asset.ticker_rename_undone", f"{old_code}: {rows} linha(s)")
     return rows

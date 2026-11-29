@@ -1198,7 +1198,7 @@ export const suggestAssetProfiles = (sources?: "cvm") =>
 export type TickerAlias = { old: string; new: string };
 export const listTickerAliases = () => request<TickerAlias[]>("/assets/aliases");
 export const addTickerAlias = (old: string, newTicker: string) =>
-  request<TickerAlias & { rows: number }>("/assets/aliases", {
+  request<TickerAlias & { rows: number; twins: number }>("/assets/aliases", {
     method: "PUT",
     body: JSON.stringify({ old, new: newTicker }),
     headers: { "Content-Type": "application/json" },

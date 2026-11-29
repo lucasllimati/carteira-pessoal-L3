@@ -139,6 +139,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(ledger.router)
     app.include_router(trades.router)
     app.include_router(income.router)
+    # Antes da alocação: `/assets/aliases` e `/assets/profiles` antes de `/assets/{ticker}`.
     app.include_router(asset_profiles.router)
     app.include_router(allocation.router)
     app.include_router(holdings.router)

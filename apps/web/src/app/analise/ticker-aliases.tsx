@@ -6,6 +6,7 @@ import { LoadError } from "@/components/load-error";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
+import { formatQuantity } from "@/lib/format";
 
 const FIELD =
   "border-line bg-bg focus-visible:outline-brand w-28 rounded-lg border px-2.5 py-1.5 text-sm uppercase focus-visible:outline-2";
@@ -19,8 +20,9 @@ const BUTTON =
  */
 export function TickerAliases({ onChanged }: { onChanged: () => Promise<void> }) {
   const aliases = useResource(api.listTickerAliases);
-  const { refresh, retry } = usePortfolio();
+  const { refresh, retry, data, hidden } = usePortfolio();
   const [form, setForm] = useState({ old: "", new: "" });
+  const [pending, setPending] = useState<{ old: string; new: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const id = useId();
@@ -37,14 +39,27 @@ export function TickerAliases({ onChanged }: { onChanged: () => Promise<void> })
     setMessage({ ok: false, text: error instanceof Error ? error.message : "Não deu certo." });
   };
 
+  const held = (code: string) => {
+    const position = data?.positions.find((p) => p.ticker === code);
+    return position
+      ? `${code}: ${formatQuantity(position.quantity, hidden)} nesta carteira`
+      : `${code}: sem posição nesta carteira`;
+  };
+
   const add = async () => {
+    if (!pending) return;
     setBusy(true);
     setMessage(null);
     try {
-      const result = await api.addTickerAlias(form.old.trim(), form.new.trim());
+      const result = await api.addTickerAlias(pending.old, pending.new);
       setForm({ old: "", new: "" });
+      setPending(null);
+      const twins =
+        result.twins > 0
+          ? ` Atenção: ${result.twins} negociação(ões) de ${result.new} parecem repetidas (mesmo lado, quantidade e preço em datas próximas, uma de cada código). Confira em Lançamentos.`
+          : "";
       await done(
-        `${result.old} agora é ${result.new}: ${result.rows} lançamento(s), evento(s) e provento(s) juntos.`,
+        `${result.old} agora é ${result.new}: ${result.rows} lançamento(s), evento(s) e provento(s) juntos.${twins}`,
       );
     } catch (error) {
       await failed(error);
@@ -58,7 +73,7 @@ export function TickerAliases({ onChanged }: { onChanged: () => Promise<void> })
     setMessage(null);
     try {
       await api.removeTickerAlias(old);
-      await done(`Troca de ${old} desfeita: o histórico voltou ao código antigo.`);
+      await done(`Troca de ${old} desfeita: o que entrou com ${old} voltou a ${old}.`);
     } catch (error) {
       await failed(error);
     } finally {
@@ -83,7 +98,11 @@ export function TickerAliases({ onChanged }: { onChanged: () => Promise<void> })
         className="flex flex-wrap items-end gap-2"
         onSubmit={(event) => {
           event.preventDefault();
-          void add();
+          setMessage(null);
+          setPending({
+            old: form.old.trim().toUpperCase(),
+            new: form.new.trim().toUpperCase(),
+          });
         }}
       >
         <label className="flex flex-col gap-1 text-xs">
@@ -111,12 +130,42 @@ export function TickerAliases({ onChanged }: { onChanged: () => Promise<void> })
         </label>
         <button
           type="submit"
-          disabled={busy || !form.old.trim() || !form.new.trim()}
+          disabled={busy || pending !== null || !form.old.trim() || !form.new.trim()}
           className={BUTTON}
         >
-          {busy ? "Juntando…" : "Juntar"}
+          Juntar
         </button>
       </form>
+      {pending ? (
+        <div
+          role="group"
+          aria-label={`Confirmar a troca de ${pending.old} para ${pending.new}`}
+          className="border-line bg-mist flex flex-col gap-2 rounded-lg border p-3 text-sm"
+        >
+          <p>
+            Juntar <span className="font-semibold">{pending.old}</span> em{" "}
+            <span className="font-semibold">{pending.new}</span>, em todas as carteiras? Só se for o
+            mesmo papel: posição, preço médio e IR passam a ser um só.
+          </p>
+          <ul className="text-muted">
+            <li>{held(pending.old)}</li>
+            <li>{held(pending.new)}</li>
+          </ul>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => void add()} disabled={busy} className={BUTTON}>
+              {busy ? "Juntando…" : `Juntar ${pending.old} em ${pending.new}`}
+            </button>
+            <button
+              type="button"
+              onClick={() => setPending(null)}
+              disabled={busy}
+              className="text-muted hover:text-ink focus-visible:outline-brand rounded-full px-4 py-2 text-sm font-medium focus-visible:outline-2"
+            >
+              Cancelar
+            </button>
+          </div>
+        </div>
+      ) : null}
       <p
         role="status"
         className={`text-sm empty:hidden ${message?.ok === false ? "text-loss" : "text-ink"}`}

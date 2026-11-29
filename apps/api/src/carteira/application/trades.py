@@ -8,7 +8,7 @@
 """
 
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 
 from carteira.adapters.persistence.models import TradeRow
@@ -20,7 +20,6 @@ from carteira.application.limits import (
     check_trade_ranges,
     require_room,
 )
-from carteira.application.ticker_aliases import renamed
 from carteira.domain.errors import DomainError
 from carteira.domain.ledger import Trade, TradeSide
 from carteira.domain.money import Currency, Money
@@ -94,9 +93,9 @@ def create_trade(
 ) -> uuid.UUID:
     check_trade_ranges([trade])
     repo.lock_user(user_id)
-    [trade] = renamed([trade], repo.ticker_aliases(user_id))  # código de hoje (ADR 0013)
     require_room(repo.count_trades(user_id), 1, MAX_TRADES_PER_USER)
     trade_id = _insert(repo, user_id, trade)
+    repo.reapply_aliases(user_id, {trade.ticker})  # código antigo vira o de hoje (ADR 0013)
     build_portfolio(repo.list_ledger(user_id))  # erro desfaz a transação inteira
     audit.record(user_id, "trade.created", _summary(trade))
     return trade_id
@@ -125,10 +124,12 @@ def update_trade(
     """Substitui um lançamento manual (o id muda; o extrato é relido em seguida)."""
     check_trade_ranges([trade])
     repo.lock_user(user_id)
-    [trade] = renamed([trade], repo.ticker_aliases(user_id))
-    _manual_row_or_raise(repo, user_id, trade_id)
+    row = _manual_row_or_raise(repo, user_id, trade_id)
+    if row.ticker_before is not None and trade.ticker == row.ticker:
+        trade = replace(trade, ticker=row.ticker_before)  # guarda o código original
     repo.delete_trade(user_id, trade_id)
     new_id = _insert(repo, user_id, trade)
+    repo.reapply_aliases(user_id, {trade.ticker})
     build_portfolio(repo.list_ledger(user_id))
     forget_orphans(repo, audit, user_id)  # o código do ativo pode ter mudado
     audit.record(user_id, "trade.updated", _summary(trade))

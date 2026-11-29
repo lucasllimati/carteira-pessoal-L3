@@ -198,8 +198,8 @@ Troca de código do ativo, de-para (desde a 0018, ADR 0013): "o código antigo a
 | new_ticker | VARCHAR(12) | não | P3 | Código novo (diferente do antigo, check) |
 | created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
 
-- **Linhas trocadas:** `trades`, `corporate_events` e `income_events` ganham `ticker_before` (VARCHAR(12), nulo): o código que a linha tinha antes da troca, usado para desfazer. A `dedupe_key` não muda.
-- **LGPD:** exportação v13 (`ticker_aliases`); apagar a conta apaga (cascade). O downgrade da 0018 volta cada linha ao código anterior antes de apagar a coluna.
+- **Linhas trocadas:** `trades`, `corporate_events` e `income_events` ganham `ticker_before` (VARCHAR(12), nulo): o código com que a linha entrou, quando o código de hoje é outro. O código de hoje é sempre recalculado dele pelas trocas (`resolve`). A `dedupe_key` não muda.
+- **LGPD:** exportação v13 (`ticker_aliases` e `ticker_before` nas linhas); apagar a conta apaga (cascade). O downgrade da 0018 volta cada linha ao código original antes de apagar a coluna (classe, cadastro e teto juntados não voltam).
 
 ## `user_asset_profiles`
 

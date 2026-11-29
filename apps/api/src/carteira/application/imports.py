@@ -61,7 +61,7 @@ from carteira.application.reconcile import (
     settled_duplicates,
     traded_duplicates,
 )
-from carteira.application.ticker_aliases import renamed
+from carteira.application.ticker_aliases import known_flags, renamed
 from carteira.domain.errors import DomainError
 from carteira.domain.holdings import HoldingEntryKind
 from carteira.domain.income import IncomeEvent
@@ -126,6 +126,10 @@ def income_dedupe_keys(events: Sequence[IncomeEvent]) -> list[str]:
     return keys_in_order(income_fields(event) for event in events)
 
 
+def event_dedupe_keys(events: Sequence[CorporateEvent]) -> list[str]:
+    return keys_in_order(event_fields(event) for event in events)
+
+
 def clean_file_name(raw: str) -> str:
     cleaned = "".join(c for c in raw if not unicodedata.category(c).startswith("C"))
     return cleaned.strip()[-255:] or "arquivo"
@@ -157,17 +161,21 @@ def import_file(
         )
 
     require_room(repo.count_trades(user_id), len(parsed.trades), MAX_TRADES_PER_USER)
-    # Chave pelo código do arquivo (como sempre); o resto já com o código de hoje (ADR 0013).
+    # Chave e gravação pelo código do arquivo; comparação e validação pelo de hoje, e a
+    # linha já gravada com outro código do mesmo papel conta como conhecida (ADR 0013).
+    mapping = repos.aliases.mapping(user_id)
     keys = dedupe_keys(parsed.trades)
-    trades = renamed(parsed.trades, repos.aliases.mapping(user_id))
-    known = repo.existing_keys(user_id, keys)
+    known = known_flags(
+        parsed.trades, dedupe_keys, mapping, lambda wanted: repo.existing_keys(user_id, wanted)
+    )
+    trades = renamed(parsed.trades, mapping)
     saved = repo.list_trades_with_source(user_id)
     match = traded_duplicates(trades, [(trade, source) for _, trade, source in saved])
     _retime(repo, user_id, trades, saved, match)
     new = [
         (trade, key)
-        for index, (trade, key) in enumerate(zip(trades, keys, strict=True))
-        if key not in known and index not in match.duplicates
+        for index, (trade, key) in enumerate(zip(parsed.trades, keys, strict=True))
+        if not known[index] and index not in match.duplicates
     ]
     row = repo.add_import(
         user_id=user_id,
@@ -178,6 +186,7 @@ def import_file(
         trades_inserted=0,
     )
     inserted = repo.add_trades(user_id, row.id, new)
+    repo.reapply_aliases(user_id, {trade.ticker for trade, _ in new})
     row.trades_inserted = inserted
     build_portfolio(repo.list_ledger(user_id))  # valida o ledger inteiro; erro desfaz tudo
     repos.audit.record(user_id, "import.created", f"{safe_name}: {inserted} lançamento(s) novo(s)")
@@ -286,15 +295,23 @@ def _store_income(
     raw: list[IncomeEvent],
     mapping: Mapping[str, str],
 ) -> tuple[int, int]:
-    """Grava os proventos do arquivo: (novos, estimados substituídos). A chave sai do
-    código do arquivo; o provento grava com o código de hoje (troca de código, ADR 0013)."""
+    """Grava os proventos do arquivo: (novos, estimados substituídos). Chave e gravação
+    pelo código do arquivo, depois o recálculo para o código de hoje (ADR 0013)."""
     keys = income_dedupe_keys(raw)
-    events = renamed(raw, mapping)
+    known = known_flags(
+        raw,
+        income_dedupe_keys,
+        mapping,
+        lambda wanted: repos.income.existing_keys(user_id, wanted),
+    )
     # O valor real chegou: os estimados do mesmo ativo, tipo e pagamento saem (ADR 0011).
-    replaced = repos.income.remove_auto(user_id, [(e.ticker, e.kind, e.pay_date) for e in events])
-    known = repos.income.existing_keys(user_id, keys)
-    new = [(event, key) for event, key in zip(events, keys, strict=True) if key not in known]
-    return len(repos.income.add_events(user_id, import_id, new)), replaced
+    replaced = repos.income.remove_auto(
+        user_id, [(e.ticker, e.kind, e.pay_date) for e in renamed(raw, mapping)]
+    )
+    new = [pair for pair, seen in zip(zip(raw, keys, strict=True), known, strict=True) if not seen]
+    added = repos.income.add_events(user_id, import_id, new)
+    repos.ledger.reapply_aliases(user_id, {event.ticker for event, _ in new})
+    return len(added), replaced
 
 
 @dataclass(frozen=True, slots=True)
@@ -317,38 +334,46 @@ def _store_positions(
     parsed: ParseResult,
     mapping: Mapping[str, str],
 ) -> _PositionsOutcome:
-    """Liquidações e eventos novos que cabem no ledger salvo; o resto vira recusa. Chaves
-    pelo código do arquivo; comparação, validação e gravação pelo código de hoje."""
+    """Liquidações e eventos novos que cabem no ledger salvo; o resto vira recusa. Chave e
+    gravação pelo código do arquivo; comparação e validação pelo código de hoje (ADR 0013)."""
     repo = repos.ledger
     trade_keys = dedupe_keys(parsed.trades)
-    event_keys = keys_in_order(event_fields(event) for event in parsed.events)
+    event_keys = event_dedupe_keys(parsed.events)
+    known_trades = known_flags(
+        parsed.trades, dedupe_keys, mapping, lambda wanted: repo.existing_keys(user_id, wanted)
+    )
+    known_events = known_flags(
+        parsed.events,
+        event_dedupe_keys,
+        mapping,
+        lambda wanted: repos.events.existing_keys(user_id, wanted),
+    )
     parsed_trades = renamed(parsed.trades, mapping)
     parsed_events = renamed(parsed.events, mapping)
-    known_trades = repo.existing_keys(user_id, trade_keys)
     saved = [(trade, source) for _, trade, source in repo.list_trades_with_source(user_id)]
     match = settled_duplicates(parsed_trades, saved)
-    known_events = repos.events.existing_keys(user_id, event_keys)
 
-    # (entrada, chave, linha do arquivo) dos candidatos, negociações antes dos eventos.
-    candidates: list[tuple[LedgerEntry, str, int]] = [
-        (trade, key, _line(parsed.trade_lines, i))
+    # (entrada de hoje, entrada do arquivo, chave, linha), negociações antes dos eventos.
+    candidates: list[tuple[LedgerEntry, LedgerEntry, str, int]] = [
+        (trade, parsed.trades[i], key, _line(parsed.trade_lines, i))
         for i, (trade, key) in enumerate(zip(parsed_trades, trade_keys, strict=True))
-        if key not in known_trades and i not in match.duplicates
+        if not known_trades[i] and i not in match.duplicates
     ]
     candidates += [
-        (event, key, _line(parsed.event_lines, i))
+        (event, parsed.events[i], key, _line(parsed.event_lines, i))
         for i, (event, key) in enumerate(zip(parsed_events, event_keys, strict=True))
-        if key not in known_events
+        if not known_events[i]
     ]
-    outcome = apply_candidates(repo.list_ledger(user_id), [entry for entry, _, _ in candidates])
+    outcome = apply_candidates(repo.list_ledger(user_id), [entry for entry, *_ in candidates])
     accepted = [candidates[i] for i in outcome.accepted]
-    new_trades = [(entry, key) for entry, key, _ in accepted if isinstance(entry, Trade)]
-    new_events = [(entry, key) for entry, key, _ in accepted if isinstance(entry, CorporateEvent)]
+    new_trades = [(raw, key) for _, raw, key, _ in accepted if isinstance(raw, Trade)]
+    new_events = [(raw, key) for _, raw, key, _ in accepted if isinstance(raw, CorporateEvent)]
     trades = repo.add_trades(user_id, import_id, new_trades, settlement_dates=True)
     events = repos.events.add_events(user_id, import_id, new_events)
+    repo.reapply_aliases(user_id, {raw.ticker for _, raw, _, _ in accepted})
     build_portfolio(repo.list_ledger(user_id))  # o que entrou fecha; erro desfaz tudo
     rejected = tuple(
-        ParseError(candidates[i][2], f"Não entrou ({candidates[i][0].ticker}): {reason}")
+        ParseError(candidates[i][3], f"Não entrou ({candidates[i][0].ticker}): {reason}")
         for i, reason in outcome.rejected
     )
     return _PositionsOutcome(

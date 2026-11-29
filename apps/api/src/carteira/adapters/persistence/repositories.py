@@ -5,7 +5,21 @@ from collections.abc import Iterable, Mapping, Sequence
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import ColumnElement, and_, delete, exists, func, select, text, tuple_, update
+from sqlalchemy import (
+    ColumnElement,
+    String,
+    and_,
+    case,
+    column,
+    delete,
+    exists,
+    func,
+    select,
+    text,
+    tuple_,
+    update,
+    values,
+)
 from sqlalchemy.dialects.postgresql import distinct_on, insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased
@@ -49,6 +63,7 @@ from carteira.domain.ledger import (
     TradeSide,
 )
 from carteira.domain.money import Currency, Money
+from carteira.domain.ticker_alias import resolve
 
 MAIN_PORTFOLIO_NAME = "Carteira principal"
 
@@ -241,14 +256,17 @@ class LedgerRepository(_PortfolioScoped):
     """Importações e lançamentos de um usuário."""
 
     def ticker_aliases(self, user_id: uuid.UUID) -> dict[str, str]:
-        """Trocas de código da pessoa (ADR 0013), para lançamentos novos já entrarem com
-        o código de hoje."""
-        rows = self._session.execute(
-            select(TickerAliasRow.old_ticker, TickerAliasRow.new_ticker).where(
-                TickerAliasRow.user_id == user_id
-            )
-        )
-        return {row.old_ticker: row.new_ticker for row in rows}
+        """Trocas de código da pessoa (ADR 0013)."""
+        return TickerAliasRepository(self._session).mapping(user_id)
+
+    def reapply_aliases(self, user_id: uuid.UUID, codes: Iterable[str]) -> None:
+        """Linhas novas entram com o código digitado ou do arquivo; aqui passam para o
+        código de hoje (o original fica em `ticker_before`, ADR 0013)."""
+        aliases = TickerAliasRepository(self._session)
+        mapping = aliases.mapping(user_id)
+        wanted = set(codes) & set(mapping)
+        if wanted:
+            aliases.reapply(user_id, mapping, wanted)
 
     def for_portfolio(self, portfolio_id: uuid.UUID) -> "LedgerRepository":
         """O mesmo repositório (mesma sessão e transação) em outra carteira da pessoa."""
@@ -567,15 +585,18 @@ def _to_trade(row: TradeRow) -> Trade:
 
 
 _LEDGER_ROWS = (TradeRow, CorporateEventRow, IncomeEventRow)
+_TWIN_DAYS = 5
 
 
 class TickerAliasRepository:
-    """Trocas de código da pessoa (ADR 0013) e a reescrita das linhas que elas pedem.
+    """Trocas de código da pessoa (ADR 0013) e o recálculo das linhas que elas pedem.
 
-    Por pessoa: a troca vale em todas as carteiras dela. `rename` muda o código das
-    negociações, eventos e proventos guardando o anterior em `ticker_before` (as chaves
-    de deduplicação não mudam) e leva classe, cadastro, preço teto e metas do código
-    antigo para o novo quando o novo ainda não tem os seus. `restore` desfaz as linhas.
+    Por pessoa: a troca vale em todas as carteiras dela. Toda negociação, evento e
+    provento guarda o código com que entrou (o original): `ticker_before` quando o código
+    de hoje é outro. `reapply` recalcula o código de hoje a partir do original seguindo as
+    trocas, então registrar, desfazer ou redirecionar uma troca, em qualquer ordem, e
+    gravar linhas novas com o código do arquivo dão sempre o mesmo resultado. As chaves de
+    deduplicação não mudam. `merge_settings` junta classe, cadastro, teto e metas.
     """
 
     def __init__(self, session: Session) -> None:
@@ -596,9 +617,6 @@ class TickerAliasRepository:
             .order_by(TickerAliasRow.old_ticker)
         ).all()
 
-    def count(self, user_id: uuid.UUID) -> int:
-        return len(self.mapping(user_id))
-
     def save(self, user_id: uuid.UUID, old: str, new: str) -> None:
         self._session.execute(
             insert(TickerAliasRow)
@@ -617,73 +635,184 @@ class TickerAliasRepository:
             .returning(TickerAliasRow.new_ticker)
         )
 
-    def holds(self, user_id: uuid.UUID, ticker: str) -> bool:
-        """O código aparece em alguma negociação, evento ou provento da pessoa."""
-        return any(
-            self._session.scalar(
-                select(exists().where(row.user_id == user_id, row.ticker == ticker))
+    def _originals(self, user_id: uuid.UUID) -> set[str]:
+        """Códigos originais das linhas que hoje estão com outro código."""
+        found: set[str] = set()
+        for row in _LEDGER_ROWS:
+            found.update(
+                code
+                for code in self._session.scalars(
+                    select(row.ticker_before)
+                    .where(row.user_id == user_id, row.ticker_before.is_not(None))
+                    .distinct()
+                )
+                if code is not None
             )
-            for row in _LEDGER_ROWS
-        )
+        return found
 
-    def rename(self, user_id: uuid.UUID, old: str, new: str) -> int:
+    def reapply(
+        self,
+        user_id: uuid.UUID,
+        mapping: Mapping[str, str],
+        codes: Iterable[str] | None = None,
+    ) -> int:
+        """O código de hoje de cada linha é `resolve(trocas, original)`. Recalcula as
+        linhas cujo original está em `codes` (todas as envolvidas em alguma troca, se
+        `None`) e devolve quantas mudaram."""
+        wanted = set(mapping) | self._originals(user_id) if codes is None else set(codes)
+        pairs = [(code, resolve(mapping, code)) for code in sorted(wanted)]
+        if not pairs:
+            return 0
+        renames = values(
+            column("orig", String(12)), column("target", String(12)), name="renames"
+        ).data(pairs)
         changed = 0
         for row in _LEDGER_ROWS:
             changed += len(
                 self._session.scalars(
                     update(row)
-                    .where(row.user_id == user_id, row.ticker == old)
-                    .values(ticker=new, ticker_before=func.coalesce(row.ticker_before, old))
+                    .where(
+                        row.user_id == user_id,
+                        func.coalesce(row.ticker_before, row.ticker) == renames.c.orig,
+                        row.ticker != renames.c.target,
+                    )
+                    .values(
+                        ticker=renames.c.target,
+                        ticker_before=case(
+                            (renames.c.target == renames.c.orig, None), else_=renames.c.orig
+                        ),
+                    )
                     .returning(row.id)
                 ).all()
             )
-        self._move_settings(user_id, old, new)
         return changed
 
-    def restore(self, user_id: uuid.UUID, old: str, new: str) -> int:
-        restored = 0
-        for row in _LEDGER_ROWS:
-            restored += len(
-                self._session.scalars(
-                    update(row)
-                    .where(row.user_id == user_id, row.ticker == new, row.ticker_before == old)
-                    .values(ticker=old, ticker_before=None)
-                    .returning(row.id)
-                ).all()
+    def twin_trades(self, user_id: uuid.UUID, ticker: str) -> int:
+        """Negociações que vieram com outro código e têm uma gêmea com o código de hoje
+        (mesma carteira, lado, quantidade e preço, até 5 dias de diferença): talvez a
+        mesma operação lançada por duas fontes antes da troca."""
+        renamed_row, twin = aliased(TradeRow), aliased(TradeRow)
+        found = self._session.scalar(
+            select(func.count(func.distinct(renamed_row.id)))
+            .join(
+                twin,
+                and_(
+                    twin.user_id == user_id,
+                    twin.portfolio_id == renamed_row.portfolio_id,
+                    twin.ticker == renamed_row.ticker,
+                    twin.ticker_before.is_(None),
+                    twin.side == renamed_row.side,
+                    twin.quantity == renamed_row.quantity,
+                    twin.unit_price == renamed_row.unit_price,
+                    func.abs(twin.trade_date - renamed_row.trade_date) <= _TWIN_DAYS,
+                ),
             )
-        return restored
-
-    def _move_settings(self, user_id: uuid.UUID, old: str, new: str) -> None:
-        """Classe, cadastro, teto e metas vão para o código novo; se o novo já tem os
-        seus, valem os dele e os do antigo saem."""
-        tables: tuple[type[AssetClassRow] | type[AssetProfileRow], ...] = (
-            AssetClassRow,
-            AssetProfileRow,
+            .where(
+                renamed_row.user_id == user_id,
+                renamed_row.ticker == ticker,
+                renamed_row.ticker_before.is_not(None),
+            )
         )
-        for table in tables:
-            twin = aliased(table)
-            self._session.execute(
-                update(table)
-                .where(
-                    table.user_id == user_id,
-                    table.ticker == old,
-                    ~exists().where(twin.user_id == user_id, twin.ticker == new),
-                )
-                .values(ticker=new)
+        return found or 0
+
+    def merge_settings(self, user_id: uuid.UUID, old: str, new: str) -> None:
+        """Classe, cadastro, teto e metas do código antigo vão para o novo. Se o novo já
+        tem os seus, valem os dele, e cada campo vazio dele é completado com o do antigo."""
+        self._merge_class(user_id, old, new)
+        self._merge_profile(user_id, old, new)
+        self._merge_asset_settings(user_id, old, new)
+
+    def _merge_class(self, user_id: uuid.UUID, old: str, new: str) -> None:
+        twin = aliased(AssetClassRow)
+        self._session.execute(
+            update(AssetClassRow)
+            .where(
+                AssetClassRow.user_id == user_id,
+                AssetClassRow.ticker == old,
+                ~exists()
+                .where(twin.user_id == user_id, twin.ticker == new)
+                .correlate(AssetClassRow),
             )
-            self._session.execute(
-                delete(table).where(table.user_id == user_id, table.ticker == old)
+            .values(ticker=new)
+        )
+        self._session.execute(
+            delete(AssetClassRow).where(
+                AssetClassRow.user_id == user_id, AssetClassRow.ticker == old
             )
-        twin_settings = aliased(AssetSettingsRow)
+        )
+
+    def _merge_profile(self, user_id: uuid.UUID, old: str, new: str) -> None:
+        source = aliased(AssetProfileRow)
+        fields = ("sector", "segment", "manager", "administrator", "region")
+        self._session.execute(
+            update(AssetProfileRow)
+            .where(
+                AssetProfileRow.user_id == user_id,
+                AssetProfileRow.ticker == new,
+                source.user_id == AssetProfileRow.user_id,
+                source.ticker == old,
+            )
+            .values(
+                {
+                    name: func.coalesce(getattr(AssetProfileRow, name), getattr(source, name))
+                    for name in fields
+                }
+            )
+        )
+        twin = aliased(AssetProfileRow)
+        self._session.execute(
+            update(AssetProfileRow)
+            .where(
+                AssetProfileRow.user_id == user_id,
+                AssetProfileRow.ticker == old,
+                ~exists()
+                .where(twin.user_id == user_id, twin.ticker == new)
+                .correlate(AssetProfileRow),
+            )
+            .values(ticker=new)
+        )
+        self._session.execute(
+            delete(AssetProfileRow).where(
+                AssetProfileRow.user_id == user_id, AssetProfileRow.ticker == old
+            )
+        )
+
+    def _merge_asset_settings(self, user_id: uuid.UUID, old: str, new: str) -> None:
+        """Por carteira: o teto e a meta do novo valem; os que faltam vêm do antigo."""
+        source = aliased(AssetSettingsRow)
+        keep_target = AssetSettingsRow.target_pct.is_not(None)
+        self._session.execute(
+            update(AssetSettingsRow)
+            .where(
+                AssetSettingsRow.user_id == user_id,
+                AssetSettingsRow.ticker == new,
+                source.user_id == AssetSettingsRow.user_id,
+                source.portfolio_id == AssetSettingsRow.portfolio_id,
+                source.ticker == old,
+            )
+            .values(
+                ceiling_price=func.coalesce(AssetSettingsRow.ceiling_price, source.ceiling_price),
+                target_class=case(
+                    (keep_target, AssetSettingsRow.target_class), else_=source.target_class
+                ),
+                target_pct=case(
+                    (keep_target, AssetSettingsRow.target_pct), else_=source.target_pct
+                ),
+            )
+        )
+        twin = aliased(AssetSettingsRow)
         self._session.execute(
             update(AssetSettingsRow)
             .where(
                 AssetSettingsRow.user_id == user_id,
                 AssetSettingsRow.ticker == old,
-                ~exists().where(
-                    twin_settings.portfolio_id == AssetSettingsRow.portfolio_id,
-                    twin_settings.ticker == new,
-                ),
+                ~exists()
+                .where(
+                    twin.user_id == user_id,
+                    twin.portfolio_id == AssetSettingsRow.portfolio_id,
+                    twin.ticker == new,
+                )
+                .correlate(AssetSettingsRow),
             )
             .values(ticker=new)
         )

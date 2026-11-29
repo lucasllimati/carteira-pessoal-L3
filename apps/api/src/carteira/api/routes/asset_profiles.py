@@ -322,6 +322,7 @@ class AliasOut(BaseModel):
 
 class AliasResultOut(AliasOut):
     rows: int  # negociações, eventos e proventos que mudaram de código
+    twins: int  # negociações juntadas que parecem repetir outra (conferir)
 
 
 def _alias_repos(db: DbSession) -> tuple[TickerAliasRepository, PortfolioRepository]:
@@ -347,7 +348,7 @@ def add_alias(
         )
     except DomainError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
-    return AliasResultOut(old=result.old, new=result.new, rows=result.rows)
+    return AliasResultOut(old=result.old, new=result.new, rows=result.rows, twins=result.twins)
 
 
 @router.delete("/assets/aliases/{old}", status_code=status.HTTP_204_NO_CONTENT)

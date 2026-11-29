@@ -1,9 +1,11 @@
 """Troca de código (de-para), ADR 0013: o mesmo papel passou a negociar com outro código
 (TRPL4 → ISAE4, NUBR33 → ROXO34), na proporção de 1 para 1.
 
-- `resolve`: o código de hoje, seguindo cadeias (A → B → C), com teto de passos.
-- `check_alias`: recusa trocar um código por ele mesmo e trocas que voltariam ao
-  começo (ciclo), considerando as trocas já registradas.
+- `resolve`: o código de hoje, seguindo cadeias (A → B → C).
+- `check_alias`: recusa trocar um código por ele mesmo, trocas que voltariam ao começo
+  (ciclo, de qualquer tamanho) e cadeias com mais de `MAX_CHAIN` trocas, considerando as
+  já registradas. Com isso `resolve` sempre chega ao fim da cadeia.
+- `equivalents`: todos os códigos do mesmo papel (os antigos e o de hoje).
 Troca com proporção diferente de 1 para 1 não é isto: é um desdobro ou grupamento.
 """
 
@@ -11,27 +13,50 @@ from collections.abc import Mapping
 
 from carteira.domain.errors import DomainError
 
-_MAX_STEPS = 20
+MAX_CHAIN = 20
 
 
 class InvalidAliasError(DomainError):
-    """Troca de código que não faz sentido (mesmo código ou ciclo)."""
+    """Troca de código que não faz sentido (mesmo código, ciclo ou cadeia longa demais)."""
+
+
+def _walk(aliases: Mapping[str, str], ticker: str) -> list[str]:
+    """Os códigos a partir de `ticker` até o fim da cadeia (parando se repetir)."""
+    path = [ticker]
+    seen = {ticker}
+    while (following := aliases.get(path[-1])) is not None and following not in seen:
+        path.append(following)
+        seen.add(following)
+    return path
 
 
 def resolve(aliases: Mapping[str, str], ticker: str) -> str:
-    current = ticker
-    for _ in range(_MAX_STEPS):
-        following = aliases.get(current)
-        if following is None or following == ticker:
-            return current
-        current = following
-    return current
+    return _walk(aliases, ticker)[-1]
+
+
+def _depth_into(aliases: Mapping[str, str], ticker: str) -> int:
+    """Quantas trocas, no máximo, levam até `ticker` (a cadeia mais longa que chega nele)."""
+    depth = 0
+    for code in aliases:
+        path = _walk(aliases, code)
+        if ticker in path[1:]:
+            depth = max(depth, path.index(ticker))
+    return depth
 
 
 def check_alias(aliases: Mapping[str, str], old: str, new: str) -> None:
     if old == new:
         msg = "O código novo precisa ser diferente do antigo."
         raise InvalidAliasError(msg)
-    if resolve(aliases, new) == old:
+    ahead = _walk(aliases, new)
+    if old in ahead:
         msg = f"{new} já leva a {old}: essa troca faria um ciclo."
         raise InvalidAliasError(msg)
+    if _depth_into(aliases, old) + len(ahead) > MAX_CHAIN:
+        msg = f"Cadeia de trocas longa demais (mais de {MAX_CHAIN})."
+        raise InvalidAliasError(msg)
+
+
+def equivalents(aliases: Mapping[str, str], ticker: str) -> set[str]:
+    target = resolve(aliases, ticker)
+    return {target} | {code for code in aliases if resolve(aliases, code) == target}

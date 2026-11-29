@@ -15,14 +15,16 @@
 ## Decisão
 
 - **Onde fica a troca:** na tabela `ticker_aliases`, por pessoa. A troca vale em todas as carteiras dela e é só de 1 para 1 (troca com proporção é desdobro ou grupamento).
+- **Regra única:** toda negociação, evento e provento guarda o código com que entrou (o do arquivo ou o digitado). O código de hoje é sempre `resolve(trocas, original)`; quando difere do original, o original fica em `ticker_before`. Registrar, desfazer ou redirecionar uma troca recalcula as linhas a partir do original, então cadeias (A → B → C) podem ser desfeitas em qualquer ordem e nada se perde.
+- **Linhas novas** (importação e lançamento à mão) entram com o código do arquivo ou o digitado e passam pelo mesmo recálculo. A validação e a comparação com outras fontes usam o código de hoje. Editar um lançamento trocado mantém o código original.
+- **As chaves de deduplicação não mudam** e saem do código do arquivo. Uma linha do arquivo conta como já importada se a chave dela existir com qualquer código do mesmo papel: o extrato baixado de novo pode trazer TRPL4 ou ISAE4 na mesma operação.
 - **Ao registrar ("TRPL4 agora é ISAE4"):**
-  - as linhas do código antigo (negociações, eventos e proventos) passam a ter o novo, e o anterior fica em `ticker_before`;
-  - classe, cadastro, preço teto e metas vão para o código novo, se ele ainda não tiver os seus;
-  - o ledger de cada carteira é conferido de novo: se não fechar, nada é gravado.
-- **As chaves de deduplicação não mudam.** Na importação, a chave sai do código do arquivo, como sempre; comparação, validação e gravação usam o código de hoje. Reimportar um extrato antigo com TRPL4 não duplica nada, e uma linha nova com TRPL4 entra como ISAE4.
-- **Lançamentos à mão** com o código antigo também entram com o novo.
-- **Cadeias e ciclos:** cadeias (A → B → C) são seguidas; ciclos e "trocar por ele mesmo" são recusados.
-- **"Desfazer"** volta as linhas trocadas pelo `ticker_before`. Classe e cadastro movidos ficam no código novo.
+  - classe, cadastro, preço teto e metas vão para o código novo; se o novo já tem os seus, valem os dele, e cada campo vazio é completado com o do antigo;
+  - o ledger de cada carteira é conferido de novo: se não fechar, nada é gravado (a mensagem não traz quantidades);
+  - a resposta conta as negociações juntadas que parecem repetir outra (mesmo lado, quantidade e preço até 5 dias de diferença, uma de cada código), para a pessoa conferir.
+- **Estimados de proventos** (ADR 0011): o estimado que a pessoa excluiu com o código antigo continua excluído quando a B3 passa a anunciar pelo novo.
+- **Cadeias e ciclos:** ciclos de qualquer tamanho, "trocar por ele mesmo" e cadeias com mais de 20 trocas são recusados.
+- **Confirmação na tela:** antes de juntar, a web mostra a posição dos dois códigos na carteira atual e pede confirmação ("só se for o mesmo papel").
 
 ## Alternativas
 
@@ -32,5 +34,6 @@
 ## Consequências
 
 - **Relatórios fiscais:** o IR mensal e o IRPF passam a mostrar o código de hoje também nas operações de antes da troca. É o mesmo papel, com o mesmo custo, então o resultado e o preço médio não mudam. Só o rótulo do código antigo some do relatório (dúvida 21).
-- **Desfazer depois de uma cadeia** (A → B e depois B → C) é melhor feito na ordem inversa.
-- **Exportação LGPD v13:** traz as trocas. Apagar a conta apaga a tabela (cascade).
+- **Desfazer** volta ao código original tudo o que entrou com ele, antes ou depois da troca. Classe, cadastro, teto e metas juntados ficam no código novo.
+- **Downgrade da 0018:** volta cada linha ao código original, mas não devolve classe, cadastro, teto e metas juntados.
+- **Exportação LGPD v13:** traz as trocas e o `ticker_before` de negociações, eventos e proventos. Apagar a conta apaga a tabela (cascade).

@@ -19,13 +19,14 @@ juntos.
   sentido (anúncio remarcado ou corrigido, real que chegou, posição que sumiu). Só apaga
   dentro da janela que a B3 devolveu para aquele código (da data com mais antiga da
   resposta em diante): o que ela não mostra mais fica como está.
-- Estimado que a pessoa excluiu não volta (`dismissed_keys`).
+- Estimado que a pessoa excluiu não volta (`dismissed_keys`), nem depois de uma troca de
+  código (a chave do código antigo também vale).
 """
 
 import hashlib
 import uuid
-from collections.abc import Sequence
-from dataclasses import dataclass, field
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import Decimal
 
@@ -49,6 +50,7 @@ from carteira.domain.ledger import CorporateEvent, LedgerEntry, Trade
 from carteira.domain.money import Currency
 from carteira.domain.portfolio.classes import AssetClass
 from carteira.domain.portfolio.position import positions_at
+from carteira.domain.ticker_alias import equivalents
 
 _CODE_LENGTH = 4
 _ZERO = Decimal(0)
@@ -87,6 +89,17 @@ class Sources:
 def _auto_key(announcement: Announcement) -> str:
     raw = f"auto|{announcement.ticker}|{announcement.source_ref}"
     return hashlib.sha256(raw.encode()).hexdigest()
+
+
+def _was_dismissed(
+    announcement: Announcement, aliases: Mapping[str, str], dismissed: set[str]
+) -> bool:
+    """A pessoa excluiu este estimado, com o código de hoje ou com um código antigo do
+    mesmo papel (a chave leva o código; troca de código, ADR 0013)."""
+    return any(
+        _auto_key(replace(announcement, ticker=code)) in dismissed
+        for code in equivalents(aliases, announcement.ticker)
+    )
 
 
 def _in_scope(
@@ -153,6 +166,7 @@ def _desired(
         groups.setdefault((item.ticker, item.kind, item.pay_date), []).append(item)
     real = sources.income.real_amounts(user_id)
     dismissed = sources.income.dismissed_keys(user_id)
+    aliases = sources.ledger.ticker_aliases(user_id)
     for group_key, group in groups.items():
         found = []
         for item in group:
@@ -163,7 +177,7 @@ def _desired(
         plan.already += len(group) - len(missing)
         for index in missing:
             key, result = _auto_key(group[index]), found[index]
-            if key in dismissed:
+            if _was_dismissed(group[index], aliases, dismissed):
                 continue
             if result is None:
                 plan.without_position += 1

@@ -164,14 +164,15 @@ def create_income(
 ) -> uuid.UUID:
     check_income_ranges([event])
     ledger_repo.lock_user(user_id)  # chave livre calculada sem corrida com outro envio
-    [event] = renamed([event], ledger_repo.ticker_aliases(user_id))  # código de hoje
     require_room(income_repo.count(user_id), 1, MAX_INCOME_PER_USER)
     key = first_free_key(
         income_fields(event), lambda keys: income_repo.existing_keys(user_id, keys)
     )
+    [today] = renamed([event], ledger_repo.ticker_aliases(user_id))  # código de hoje
     # O real chegou à mão: o estimado do mesmo ativo, tipo e pagamento sai (ADR 0011).
-    income_repo.remove_auto(user_id, [(event.ticker, event.kind, event.pay_date)])
+    income_repo.remove_auto(user_id, [(today.ticker, today.kind, today.pay_date)])
     [event_id] = income_repo.add_events(user_id, None, [(event, key)])
+    ledger_repo.reapply_aliases(user_id, {event.ticker})
     audit.record(
         user_id,
         "income.created",

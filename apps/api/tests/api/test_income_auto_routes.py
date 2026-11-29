@@ -3,6 +3,7 @@ falso, sem rede), com a quantidade na data com e sem duplicar o real."""
 
 import io
 from collections.abc import Iterable, Iterator
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 
@@ -450,3 +451,22 @@ def test_the_export_carries_the_dismissed_estimates(api: TestClient, b3: FakeB3)
     [dismissed] = body["income_auto_dismissals"]
     assert set(dismissed) == {"portfolio_id", "key", "created_at"}
     assert len(dismissed["key"]) == 64
+
+
+def test_a_deleted_estimate_stays_deleted_after_a_ticker_change(
+    api: TestClient, b3: FakeB3
+) -> None:
+    """Troca de código (ADR 0013): a B3 passa a anunciar pelo código novo, e a chave do
+    estimado leva o código; o excluído com o código antigo continua excluído."""
+    login_with_trades(api)
+    sync(api)
+    [jcp] = auto(api)
+    assert api.delete(f"/income/{jcp['id']}", headers=WEB).status_code == 204
+    alias = api.put("/assets/aliases", json={"old": "ITSA4", "new": "ITSX4"}, headers=WEB)
+    assert alias.status_code == 200, alias.text
+    b3.announced = [replace(a, ticker="ITSX4") for a in ANNOUNCED if a.ticker == "ITSA4"]
+
+    result = sync(api)
+
+    assert result["created"] == 0
+    assert auto(api, "ITSX4") == []
