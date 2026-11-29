@@ -36,7 +36,7 @@
 - **Fonte:** os dados abertos da CVM (dados.cvm.gov.br), que **não são raspagem**: são publicação oficial para reúso.
   - O informe mensal dos FIIs (`inf_mensal_fii_<ano>.zip`) liga o ISIN da cota (o código de 4 letras) ao CNPJ do fundo.
   - O cadastro de fundos (`registro_fundo_classe.zip`) dá o **gestor** e o **administrador** de cada CNPJ.
-- **Privacidade:** os dois arquivos são baixados inteiros, então nada da carteira sai do computador (nem os códigos). O índice vale por um dia.
+- **Privacidade:** os dois arquivos são baixados inteiros, então nada da carteira sai do computador (nem os códigos). O índice vale por um dia. Por isso a tela de Análise busca a gestora e o administrador dos FIIs sozinha ao abrir (`sources=cvm`); a B3, que recebe os códigos, continua só no clique.
 - **Segmento e setor dos FIIs continuam da pessoa:** o segmento da CVM é autodeclarado e não bate com o mercado (HGLG11 "Multicategoria", MXRF11 "Logística"), e a classificação ANBIMA vem vazia no cadastro. O editor sugere a classificação usual (setor Tijolo, Papel, Híbrido, Fundo de Fundos, Desenvolvimento; segmento Logística, Shopping, Lajes corporativas, Renda urbana, Recebíveis…).
 - **Mesma regra de preenchimento:** só preenche gestora e administrador vazios (`COALESCE` no SQL).
 - **Planilha (CSV):** o cadastro inteiro pode ser baixado e importado. O arquivo é lido no navegador e nunca é enviado; vai para a API só o JSON validado (`PUT /assets/profiles`, tudo ou nada).

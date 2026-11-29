@@ -5,6 +5,8 @@
  *
  * - Colunas: codigo;setor;segmento;gestora;administrador;regiao (a ordem não importa;
  *   coluna ausente = campo mantido como está; célula vazia = apagar o campo).
+ * - Célula que começaria com = + - @ sai com um apóstrofo na frente (o Excel não a
+ *   executa como fórmula); o apóstrofo é tirado ao importar.
  * - Aceita ponto e vírgula (Excel em português) ou vírgula, aspas no padrão CSV e o
  *   BOM que o Excel põe no começo.
  */
@@ -24,7 +26,12 @@ const FIELD: Record<(typeof COLUMNS)[number], keyof ProfileRow> = {
 };
 const MAX_ROWS = 300;
 
-function quote(value: string): string {
+/** Começo que o Excel lê como fórmula (inclui as versões de largura total). */
+const FORMULA = /^[=+\-@＝＋－＠]/;
+
+/** Neutraliza fórmula com um apóstrofo (o Excel mostra o texto) e põe aspas se precisa. */
+function quote(raw: string): string {
+  const value = FORMULA.test(raw) ? `'${raw}` : raw;
   return /[;"\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
 }
 
@@ -121,7 +128,9 @@ export function parseProfilesCsv(text: string): { items: ProfileRow[]; errors: s
       } else if (field === "ticker") {
         item.ticker = raw.toUpperCase();
       } else {
-        item[field] = raw === "" ? null : raw;
+        // Tira o apóstrofo que a exportação pôs antes de uma fórmula (ida e volta igual).
+        const text = raw.startsWith("'") && FORMULA.test(raw.slice(1)) ? raw.slice(1) : raw;
+        item[field] = text === "" ? null : text;
       }
     });
     if (ok && !item.ticker) {

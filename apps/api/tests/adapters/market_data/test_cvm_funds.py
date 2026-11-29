@@ -189,3 +189,70 @@ def test_hostile_names_are_dropped() -> None:
 )
 def test_names_are_written_in_title_case(raw: str, pretty: str) -> None:
     assert pretty_name(raw) == pretty
+
+
+def test_a_failure_keeps_the_good_index_and_waits_an_hour() -> None:
+    """Falha no dia seguinte não apaga o índice de ontem; nova tentativa só depois de 1 h."""
+    clock = Clock()
+    answers = ok()
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        for marker, response in answers.items():
+            if marker in request.url.path:
+                return response
+        return httpx.Response(404)
+
+    cvm = CvmFundProvider(
+        httpx.Client(transport=httpx.MockTransport(handler)), clock=clock, year=lambda: 2026
+    )
+    assert set(cvm.funds(["ABCD"]).found) == {"ABCD"}
+    answers.clear()  # a CVM sai do ar
+    clock.now += 86_401
+
+    assert set(cvm.funds(["ABCD"]).found) == {"ABCD"}
+    calls = len(seen)
+    clock.now += 60
+    cvm.funds(["ABCD"])
+    assert len(seen) == calls  # dentro da hora de espera, não baixa de novo
+
+
+@pytest.mark.parametrize(
+    "content", [b"PK\x03\x04" + b"\x00" * 40, b"PK\x05\x06" + b"\x00" * 18, b"\x1f\x8b"]
+)
+def test_any_broken_archive_is_a_failure_not_an_error(content: bytes) -> None:
+    """ZIP truncado, vazio ou de outro formato: falha guardada, nunca erro 500."""
+    cvm, _ = provider({"inf_mensal_fii_2026.zip": httpx.Response(200, content=content)})
+
+    assert cvm.funds(["ABCD"]).failed == ["ABCD"]
+
+
+def test_a_slow_download_stops_at_the_total_deadline() -> None:
+    clock = Clock()
+
+    def slow(request: httpx.Request) -> httpx.Response:
+        clock.now += 121
+        return httpx.Response(200, content=GERAL)
+
+    cvm = CvmFundProvider(
+        httpx.Client(transport=httpx.MockTransport(slow)), clock=clock, year=lambda: 2026
+    )
+
+    assert cvm.funds(["ABCD"]).failed == ["ABCD"]
+
+
+def test_the_request_uses_a_generic_user_agent() -> None:
+    cvm, seen = provider(ok())
+
+    cvm.funds(["ABCD"])
+
+    assert {r.headers["user-agent"] for r in seen} == {"Mozilla/5.0 (compatible)"}
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.now = 1000.0
+
+    def __call__(self) -> float:
+        return self.now

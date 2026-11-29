@@ -377,3 +377,29 @@ def test_cvm_fills_manager_and_administrator_of_funds_only_when_empty(
         "Minha gestora",
         "Genial Investimentos",
     )
+
+
+def test_the_batch_belongs_to_its_owner(api: TestClient) -> None:
+    """Isolamento: B manda no lote um ativo que só A tem e recebe 404; A fica intacto."""
+    login_with_trades(api, "ana@example.com")
+    api.put("/assets/HGLG11/profile", json={"manager": "Pátria"}, headers=WEB)
+    api.cookies.clear()
+    api.post("/auth/register", json={"email": "bia@example.com", "password": PASSWORD}, headers=WEB)
+
+    response = api.put(
+        "/assets/profiles", json={"items": [{"ticker": "HGLG11", "manager": "X"}]}, headers=WEB
+    )
+
+    assert response.status_code == 404
+    login = {"email": "ana@example.com", "password": PASSWORD}
+    assert api.post("/auth/login", json=login, headers=WEB).status_code == 200
+    assert profiles(api)["HGLG11"]["manager"] == "Pátria"
+
+
+def test_only_cvm_sends_nothing_to_b3(api: TestClient, b3: FakeB3, cvm: FakeCvm) -> None:
+    login_with_trades(api)
+
+    result = api.post("/assets/profiles/suggest?sources=cvm", headers=WEB).json()
+
+    assert b3.asked == []
+    assert (result["filled"], result["funds_filled"]) == (0, 1)

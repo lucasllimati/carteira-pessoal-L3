@@ -8,6 +8,7 @@ import type { Resource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import type { AssetProfile } from "@/lib/api";
 import { CLASS_LABEL } from "@/lib/classes";
+import { FUND_CLASSES } from "@/lib/distribution";
 import { parseProfilesCsv, profilesCsv } from "@/lib/profile-csv";
 
 const FIELD =
@@ -96,13 +97,18 @@ export function ProfileEditor({
   reload,
   drafts,
   setDrafts,
+  focus = null,
 }: {
   state: Resource<AssetProfile[]>;
   reload: () => Promise<void>;
   drafts: Drafts;
   setDrafts: (next: Drafts) => void;
+  /** Abriu pelo "Corrigir" de um ativo: a lista começa filtrada nele. */
+  focus?: string | null;
 }) {
   const { retry } = usePortfolio();
+  const [search, setSearch] = useState(focus ?? "");
+  const [onlyMissing, setOnlyMissing] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState<"suggest" | "save" | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -116,6 +122,13 @@ export function ProfileEditor({
   }
   const items = state.data;
   const pending = pendingDrafts(items, drafts);
+  const query = search.trim().toUpperCase();
+  const visible = items.filter((item) => {
+    if (query && !item.ticker.includes(query)) return false;
+    if (!onlyMissing) return true;
+    const fund = FUND_CLASSES.includes(item.asset_class);
+    return !item.sector || !item.segment || (fund && (!item.manager || !item.administrator));
+  });
   const known = (pick: (item: AssetProfile) => string | null, extra: string[] = []) =>
     [...new Set([...extra, ...items.map(pick).filter((v): v is string => Boolean(v))])].sort(
       (a, b) => a.localeCompare(b, "pt-BR"),
@@ -297,11 +310,37 @@ export function ProfileEditor({
       >
         {message?.text ?? ""}
       </p>
+      <div className="flex flex-wrap items-center gap-3 text-sm">
+        <input
+          type="search"
+          aria-label="Buscar ativo no cadastro"
+          placeholder="Buscar código"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          className="border-line bg-bg focus-visible:outline-brand w-40 rounded-full border px-3 py-1.5 focus-visible:outline-2"
+        />
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={onlyMissing}
+            onChange={(event) => setOnlyMissing(event.target.checked)}
+            className="accent-brand size-4"
+          />
+          Só o que falta cadastrar
+        </label>
+        {(query || onlyMissing) && (
+          <span className="text-muted">
+            {visible.length} de {items.length} ativos
+          </span>
+        )}
+      </div>
       {items.length === 0 ? (
         <p className="text-muted text-sm">Nenhum ativo aberto nesta carteira.</p>
+      ) : visible.length === 0 ? (
+        <p className="text-muted text-sm">Nenhum ativo com estes filtros.</p>
       ) : (
         <ul className="divide-line @container flex flex-col divide-y">
-          {items.map((item) => {
+          {visible.map((item) => {
             const draft = drafts[item.ticker] ?? savedDraft(item);
             const changed = !sameDraft(draft, savedDraft(item));
             const update = (patch: Partial<Draft>) => {

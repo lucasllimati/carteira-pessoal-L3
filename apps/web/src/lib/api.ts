@@ -1186,5 +1186,10 @@ export const saveAssetProfiles = (items: (AssetProfileInput & { ticker: string }
   });
 export const clearAssetProfile = (ticker: string) =>
   request<void>(`/assets/${encodeURIComponent(ticker)}/profile`, { method: "DELETE" });
-export const suggestAssetProfiles = () =>
-  postJson<ProfileSuggestion>("/assets/profiles/suggest", {});
+/** `cvm`: só gestora e administrador dos FIIs pelos dados abertos da CVM (nada sai do
+ * computador; a tela chama sozinha). Sem argumento: também a B3 (só no clique). */
+export const suggestAssetProfiles = (sources?: "cvm") =>
+  postJson<ProfileSuggestion>(
+    sources ? `/assets/profiles/suggest?sources=${sources}` : "/assets/profiles/suggest",
+    {},
+  );

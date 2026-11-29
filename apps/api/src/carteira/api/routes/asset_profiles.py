@@ -52,6 +52,7 @@ from carteira.domain.portfolio.profile import (
     MAX_SEGMENT,
     FundFetch,
     FundRegistryProvider,
+    IndustryFetch,
     IndustryProvider,
     Region,
 )
@@ -228,6 +229,8 @@ def _suggest(
     providers: tuple[IndustryProvider, FundRegistryProvider],
     user_id: uuid.UUID,
     header: str | None,
+    *,
+    only_funds: bool,
 ) -> _Suggested:
     """Códigos numa transação curta, B3 e CVM sem conexão aberta, gravação numa transação
     nova sob a trava da pessoa (carteira conferida de novo: apagada no meio dá 404)."""
@@ -239,7 +242,8 @@ def _suggest(
             ledger_repo, AssetRepository(session), user_id, AssetClass.ACOES
         )
         funds = cases.wanted_codes(ledger_repo, AssetRepository(session), user_id, AssetClass.FIIS)
-    fetched = industry.industries(companies)
+    # Só CVM: nada sai do computador (a tela chama sozinha ao abrir); a B3 só no clique.
+    fetched = IndustryFetch() if only_funds else industry.industries(companies)
     fund_fetch = registry.funds(funds) if funds else FundFetch()
     with transaction(factory) as session:
         LedgerRepository(session, None).lock_user(user_id)
@@ -265,12 +269,20 @@ def suggest_profiles(  # noqa: PLR0917 - sessão, provedores, trava e header inj
     registry: Annotated[FundRegistryProvider, Depends(get_fund_registry)],
     gate: Annotated[ReportGate, Depends(get_profile_suggest_gate)],
     x_carteira_portfolio: PortfolioHeader = None,
+    sources: Literal["todas", "cvm"] = "todas",
 ) -> SuggestOut:
-    """Setor e segmento das ações da carteira pelas páginas públicas da B3 (só o código
-    de 4 letras sai), preenchendo só o que está vazio."""
+    """Setor e segmento das ações pela B3 (só o código de 4 letras sai) e gestora e
+    administrador dos FIIs pelos dados abertos da CVM (nada sai), só no que está vazio.
+    `sources=cvm` faz só a parte da CVM (a tela pode chamar sem a pessoa clicar)."""
     try:
         with gate.slot(user_id):
-            result = _suggest(factory, (provider, registry), user_id, x_carteira_portfolio)
+            result = _suggest(
+                factory,
+                (provider, registry),
+                user_id,
+                x_carteira_portfolio,
+                only_funds=sources == "cvm",
+            )
     except ReportBusyError as busy:
         if busy.per_user:
             raise HTTPException(

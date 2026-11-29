@@ -86,3 +86,30 @@ describe("planilha do cadastro", () => {
     ]);
   });
 });
+
+describe("planilha sem fórmula", () => {
+  it("célula que começa com = + - @ sai neutralizada e volta igual", () => {
+    const item = {
+      ticker: "HGLG11",
+      sector: '=HYPERLINK("https://x";"abrir")',
+      segment: "+1",
+      manager: "@gestora",
+      administrator: "－adm",
+      region: "nacional" as const,
+      region_auto: true,
+    };
+
+    const csv = profilesCsv([item]);
+    const back = parseProfilesCsv(csv).items[0];
+
+    expect(csv.split("\r\n")[1]).toBe(
+      `HGLG11;"'=HYPERLINK(""https://x"";""abrir"")";'+1;'@gestora;'－adm;automatica`,
+    );
+    expect([back.sector, back.segment, back.manager, back.administrator]).toEqual([
+      '=HYPERLINK("https://x";"abrir")',
+      "+1",
+      "@gestora",
+      "－adm",
+    ]);
+  });
+});
