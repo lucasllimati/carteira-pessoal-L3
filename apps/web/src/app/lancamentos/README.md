@@ -13,6 +13,6 @@
 ## Lançamentos manuais
 
 - **"Novo lançamento"** abre o formulário numa janela. `/lancamentos?novo=1` já abre aberto (atalho do "+" no celular), inclusive quando a página já estava aberta: a visão lê a URL com `useSearchParams` (por isso `page.tsx` a envolve em `Suspense`).
-- Só os manuais podem ser editados ou excluídos (exclusão em dois passos). Os importados mostram o arquivo e saem desfazendo a importação.
+- Todos podem ser editados ou excluídos (exclusão em dois passos). Os importados mostram o arquivo e "(corrigido)" depois de editados; a correção vale mesmo se o arquivo for importado de novo, e a exclusão avisa que reimportar não traz de volta. Desfazer a importação apaga as linhas corrigidas.
 - Erros da API (venda maior que a posição, exclusão de compra que uma venda usa) aparecem no formulário ou na linha.
 - Depois de cada mudança, o extrato, os aportes e a carteira são relidos.

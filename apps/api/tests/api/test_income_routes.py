@@ -159,12 +159,18 @@ def test_undoing_the_statement_import_removes_its_income(api: TestClient) -> Non
     assert api.get("/income").json()["events"] == []
 
 
-def test_imported_income_is_removed_only_by_undoing_the_import(api: TestClient) -> None:
+def test_imported_income_shows_its_file(api: TestClient) -> None:
+    """Editar e excluir importados: `test_import_edits_routes.py`."""
     login_as(api, "ana@example.com")
     send(api, EXTRATO, "movimentacao.xlsx")
-    event_id = api.get("/income").json()["events"][0]["id"]
 
-    assert api.delete(f"/income/{event_id}", headers=WEB).status_code == 409
+    event = api.get("/income").json()["events"][0]
+
+    assert (event["source"], event["import_file_name"], event["edited_at"]) == (
+        "import",
+        "movimentacao.xlsx",
+        None,
+    )
 
 
 def test_manual_income_can_be_deleted_and_is_audited(api: TestClient) -> None:

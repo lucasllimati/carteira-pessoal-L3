@@ -331,7 +331,7 @@ function TradeRow({
             {formatQuantity(trade.quantity, hidden)} ×{" "}
             {formatMoney(trade.unit_price, trade.currency, hidden)}
             {trade.source === "import"
-              ? `, de ${trade.import_file_name ?? "arquivo importado"}`
+              ? `, de ${trade.import_file_name ?? "arquivo importado"}${trade.edited_at ? " (corrigido)" : ""}`
               : ", lançado à mão"}
           </p>
         </div>
@@ -340,45 +340,46 @@ function TradeRow({
         <span className="font-semibold tabular-nums">
           {formatMoney(trade.total, trade.currency, hidden)}
         </span>
-        {trade.source === "manual" &&
-          (confirming ? (
-            <span className="flex items-center gap-2 text-sm">
-              <span className="text-muted">Excluir?</span>
-              <button
-                type="button"
-                onClick={() => void remove()}
-                className="text-loss font-semibold hover:underline"
-              >
-                Sim
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirming(false)}
-                className="text-muted hover:underline"
-              >
-                Não
-              </button>
+        {confirming ? (
+          <span className="flex items-center gap-2 text-sm">
+            <span className="text-muted">
+              {trade.source === "import" ? "Excluir? Reimportar não traz de volta." : "Excluir?"}
             </span>
-          ) : (
-            <span className="flex items-center gap-1 text-sm">
-              <button
-                type="button"
-                onClick={() => onEdit(trade)}
-                aria-label={`Editar ${trade.ticker} de ${formatDate(trade.trade_date)}`}
-                className="text-brand hover:bg-mist rounded-full px-3 py-1 font-medium"
-              >
-                Editar
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirming(true)}
-                aria-label={`Excluir ${trade.ticker} de ${formatDate(trade.trade_date)}`}
-                className="text-muted hover:bg-mist rounded-full px-3 py-1 font-medium"
-              >
-                Excluir
-              </button>
-            </span>
-          ))}
+            <button
+              type="button"
+              onClick={() => void remove()}
+              className="text-loss font-semibold hover:underline"
+            >
+              Sim
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirming(false)}
+              className="text-muted hover:underline"
+            >
+              Não
+            </button>
+          </span>
+        ) : (
+          <span className="flex items-center gap-1 text-sm">
+            <button
+              type="button"
+              onClick={() => onEdit(trade)}
+              aria-label={`Editar ${trade.ticker} de ${formatDate(trade.trade_date)}`}
+              className="text-brand hover:bg-mist rounded-full px-3 py-1 font-medium"
+            >
+              Editar
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirming(true)}
+              aria-label={`Excluir ${trade.ticker} de ${formatDate(trade.trade_date)}`}
+              className="text-muted hover:bg-mist rounded-full px-3 py-1 font-medium"
+            >
+              Excluir
+            </button>
+          </span>
+        )}
       </div>
       {error && (
         <p role="alert" className="text-loss text-sm sm:basis-full">

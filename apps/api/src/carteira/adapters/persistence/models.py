@@ -185,7 +185,7 @@ class TradeRow(_Timestamps, Base):
     import_id: Mapped[uuid.UUID | None] = mapped_column()
     trade_date: Mapped[date] = mapped_column(Date)
     ticker: Mapped[str] = mapped_column(String(12))
-    # Código antes de uma troca de código (ADR 0013); nulo = nunca trocado.
+    # Código com que a linha entrou, quando o de hoje é outro (troca de código, ADR 0013).
     ticker_before: Mapped[str | None] = mapped_column(String(12))
     side: Mapped[str] = mapped_column(String(4))
     quantity: Mapped[Decimal] = mapped_column(Numeric(28, 10))
@@ -196,6 +196,8 @@ class TradeRow(_Timestamps, Base):
     # Data da liquidação (extrato de Movimentação), não do pregão: o mês do IR fica como
     # estimativa até outra fonte (Excel de Negociação, modelo, lançamento) trazer o pregão.
     is_settlement_date: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    # Linha do arquivo corrigida pela pessoa (mantém `import_id` e `dedupe_key`).
+    edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 # Valores aceitos nas colunas de enum (espelham os StrEnum do domínio).
@@ -362,7 +364,7 @@ class IncomeEventRow(_Timestamps, Base):
     portfolio_id: Mapped[uuid.UUID] = mapped_column()
     import_id: Mapped[uuid.UUID | None] = mapped_column()
     ticker: Mapped[str] = mapped_column(String(12))
-    # Código antes de uma troca de código (ADR 0013); nulo = nunca trocado.
+    # Código com que a linha entrou, quando o de hoje é outro (troca de código, ADR 0013).
     ticker_before: Mapped[str | None] = mapped_column(String(12))
     kind: Mapped[str] = mapped_column(String(16))
     pay_date: Mapped[date] = mapped_column(Date)
@@ -374,6 +376,8 @@ class IncomeEventRow(_Timestamps, Base):
     origin: Mapped[str] = mapped_column(String(8), server_default="manual")
     # Valor bruto (antes do IRRF), só nos estimados: o líquido fica em `amount`.
     gross_amount: Mapped[Decimal | None] = mapped_column(Numeric(20, 2))
+    # Provento corrigido pela pessoa (o do arquivo mantém `import_id` e `dedupe_key`).
+    edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class IncomeAutoDismissalRow(_Timestamps, Base):
@@ -392,6 +396,27 @@ class IncomeAutoDismissalRow(_Timestamps, Base):
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     portfolio_id: Mapped[uuid.UUID] = mapped_column()
+    dedupe_key: Mapped[str] = mapped_column(String(64))
+
+
+class ImportExclusionRow(_Timestamps, Base):
+    """Linha de arquivo que a pessoa excluiu (negociação ou provento): importar de novo,
+    ou outro arquivo com a mesma linha, não a traz de volta. Só a chave (hash), sem valor."""
+
+    __tablename__ = "import_exclusions"
+    __table_args__ = (
+        UniqueConstraint("portfolio_id", "kind", "dedupe_key"),
+        Index(None, "user_id"),
+        CheckConstraint("kind IN ('trade', 'income')", name="kind_valid"),
+        ForeignKeyConstraint(
+            ["user_id", "portfolio_id"], ["portfolios.user_id", "portfolios.id"], ondelete="CASCADE"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    portfolio_id: Mapped[uuid.UUID] = mapped_column()
+    kind: Mapped[str] = mapped_column(String(6))
     dedupe_key: Mapped[str] = mapped_column(String(64))
 
 
@@ -444,7 +469,7 @@ class CorporateEventRow(_Timestamps, Base):
     import_id: Mapped[uuid.UUID | None] = mapped_column()
     event_date: Mapped[date] = mapped_column(Date)
     ticker: Mapped[str] = mapped_column(String(12))
-    # Código antes de uma troca de código (ADR 0013); nulo = nunca trocado.
+    # Código com que a linha entrou, quando o de hoje é outro (troca de código, ADR 0013).
     ticker_before: Mapped[str | None] = mapped_column(String(12))
     kind: Mapped[str] = mapped_column(String(16))
     quantity: Mapped[Decimal] = mapped_column(Numeric(28, 10))

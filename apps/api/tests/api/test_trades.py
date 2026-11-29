@@ -106,15 +106,18 @@ def test_manual_trade_can_be_deleted(api: TestClient) -> None:
     assert position(api) is None
 
 
-def test_imported_trades_are_read_only_here(api: TestClient) -> None:
+def test_imported_trades_show_their_file(api: TestClient) -> None:
+    """Editar e excluir importados: `test_import_edits_routes.py`."""
     login_as(api, "ana@example.com")
     api.post("/imports", files={"file": ("c.csv", CSV, "text/csv")}, headers=WEB)
+
     trade = api.get("/trades").json()[0]
 
-    assert trade["source"] == "import"
-    assert trade["import_file_name"] == "c.csv"
-    assert api.delete(f"/trades/{trade['id']}", headers=WEB).status_code == 409
-    assert api.put(f"/trades/{trade['id']}", json=BUY, headers=WEB).status_code == 409
+    assert (trade["source"], trade["import_file_name"], trade["edited_at"]) == (
+        "import",
+        "c.csv",
+        None,
+    )
 
 
 def test_importing_the_same_business_later_does_not_duplicate_it(api: TestClient) -> None:

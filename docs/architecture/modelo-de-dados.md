@@ -124,7 +124,8 @@ Ledger de compras e vendas: a fonte da verdade. Posição, preço médio e resul
 
 - **Únicos:** `uq_trades__portfolio_id_dedupe_key` (idempotência)
 - **Índices:** `ix_trades__user_id_portfolio_id_trade_date`, `ix_trades__user_id_portfolio_id_ticker` (por ticker desde a 0009; com a carteira desde a 0011)
-- **Origem:** conectores `template_csv` e `b3_negociacao` via `POST /imports`, ou lançamento manual (`POST /trades`, `import_id` nulo; editável e excluível)
+- **Linha do arquivo corrigida:** `edited_at` (TIMESTAMPTZ, nulo; desde a 0019) marca a correção feita pela pessoa; id, `import_id` e `dedupe_key` ficam (reimportar acha a linha e não traz a versão do arquivo de volta). Data corrigida de uma liquidação passa a valer como pregão.
+- **Origem:** conectores `template_csv` e `b3_negociacao` via `POST /imports`, ou lançamento manual (`POST /trades`, `import_id` nulo). Todos editáveis e excluíveis (`PUT`/`DELETE /trades/{id}`); o do arquivo excluído deixa a chave em `import_exclusions`.
 - **Derivados:** posição, preço médio, resultado realizado e alocação (`GET /portfolio`); IR mensal e relatório do IRPF (`GET /tax/monthly`, `GET /tax/irpf`), recalculados a cada consulta
 
 ## `income_events`
@@ -147,6 +148,7 @@ Proventos recebidos (dividendos, JCP, rendimentos de FII), manuais ou do Excel d
 | dedupe_key | VARCHAR(64) | não | P3 | SHA-256 de data, ativo, tipo, valor, moeda e ordem de ocorrência |
 | origin | VARCHAR(8) | não | P3 | `manual`, `import` ou `auto` (estimado do anúncio público da B3, ADR 0011); desde a 0015 |
 | gross_amount | NUMERIC(20,2) | sim | P2 | Bruto antes do IRRF, só nos estimados (`amount` é o líquido; ≥ amount) |
+| edited_at | TIMESTAMPTZ | sim | P3 | Provento corrigido pela pessoa (desde a 0019): o do arquivo mantém id, importação e chave; o manual ganha a chave dos campos novos |
 
 - **Únicos:** `uq_income_events__portfolio_id_dedupe_key` · **Índices:** `ix_income_events__user_id_portfolio_id_pay_date` e `ix_income_events__import_id` (desfazer importação em cascata)
 - **Derivados:** indicadores, série mensal, ranking e yield on cost (`GET /income`)
@@ -164,6 +166,23 @@ Provento estimado que a pessoa excluiu (desde a 0015, ADR 0011): a próxima busc
 | created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
 
 - **Únicos:** `uq_income_auto_dismissals__portfolio_id_dedupe_key` · **LGPD:** na exportação v11 (carteira, chave e data); apagar a conta ou a carteira apaga (cascade). O downgrade da 0015 apaga a tabela e os estimados.
+
+## `import_exclusions`
+
+Linha de arquivo (negociação ou provento) que a pessoa excluiu (desde a 0019): importar de novo, ou outro arquivo com a mesma linha, não a traz de volta. Só a chave, sem ativo nem valor.
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+|---|---|---|---|---|
+| id | UUID | não | P3 | Identificador |
+| user_id | UUID | não | P3 | Dono (FK, cascade; índice) |
+| portfolio_id | UUID | não | P3 | Carteira (FK composta com `user_id`, cascade) |
+| kind | VARCHAR(6) | não | P3 | `trade` ou `income` (check) |
+| dedupe_key | VARCHAR(64) | não | P3 | A chave da linha excluída (`trades.dedupe_key` ou `income_events.dedupe_key`) |
+| created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+- **Únicos:** `uq_import_exclusions__portfolio_id_kind_dedupe_key`
+- **Uso:** `existing_keys` de negociações e de proventos inclui as chaves excluídas, então a importação as pula sem mudar o resto do fluxo. Desfazer a importação não as apaga.
+- **LGPD:** na exportação v14 (carteira, tipo, chave e data); apagar a conta ou a carteira apaga (cascade). O downgrade da 0019 só esquece as chaves (as linhas já tinham saído).
 
 ## `user_asset_classes`
 

@@ -47,7 +47,9 @@ EXPORT_FORMAT: Final = "carteira-export"
 #      e região escolhida, por ativo).
 # v13: + trocas de código (`ticker_aliases`: antigo → novo, ADR 0013) e o código original
 #      de negociações, eventos e proventos trocados (`ticker_before`).
-EXPORT_VERSION: Final = 13
+# v14: + linhas de arquivo corrigidas (`edited_at` em negociações e proventos) e
+#      excluídas (`import_exclusions`: carteira, tipo e chave).
+EXPORT_VERSION: Final = 14
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -131,6 +133,7 @@ def export_data(
                 "currency": row.currency,
                 "origin": row.origin,
                 "gross_amount": str(row.gross_amount) if row.gross_amount is not None else None,
+                "edited_at": row.edited_at.isoformat() if row.edited_at else None,
                 "created_at": row.created_at.isoformat(),
             }
             for row in data.income.list_rows(user_id)
@@ -142,6 +145,15 @@ def export_data(
                 "created_at": row.created_at.isoformat(),
             }
             for row in data.income.list_dismissed(user_id)
+        ],
+        "import_exclusions": [
+            {
+                "portfolio_id": str(row.portfolio_id),
+                "kind": row.kind,
+                "key": row.dedupe_key,
+                "created_at": row.created_at.isoformat(),
+            }
+            for row in data.ledger.list_exclusions(user_id)
         ],
         "asset_profiles": [
             {
@@ -322,6 +334,7 @@ def _core_export(  # noqa: PLR0917 - partes já carregadas pela exportação
                 "fees": str(row.fees),
                 "currency": row.currency,
                 "is_settlement_date": row.is_settlement_date,
+                "edited_at": row.edited_at.isoformat() if row.edited_at else None,
                 "created_at": row.created_at.isoformat(),
             }
             for row in ledger.list_trade_rows(user_id)

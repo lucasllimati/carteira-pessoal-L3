@@ -1,7 +1,8 @@
 """Proventos persistidos: extrato, visão geral (indicadores, meses, ativos) e cadastro.
 
-- Proventos importados (Excel de Movimentação da B3) só saem desfazendo a importação;
-  os manuais podem ser excluídos um a um.
+- Editar e excluir valem para manuais e importados. O do arquivo é corrigido no lugar
+  (mesma chave, com `edited_at`) ou excluído com a chave lembrada: reimportar não traz de
+  volta a versão errada nem o excluído. Estimado (`auto`) só se exclui.
 - A visão geral usa o mês atual (`today`, injetado) para a janela de 12 meses e para
   completar a série mensal até hoje, sem buracos.
 - Auditoria: ação + ativo e tipo (sem valores).
@@ -9,10 +10,11 @@
 
 import uuid
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime
 from decimal import Decimal
 
+from carteira.adapters.persistence.models import IncomeEventRow
 from carteira.adapters.persistence.repositories import (
     AuditRepository,
     IncomeRepository,
@@ -39,6 +41,7 @@ from carteira.domain.income import (
     yield_on_cost,
 )
 from carteira.domain.money import Currency, Money
+from carteira.domain.ticker_alias import resolve
 
 KIND_LABEL = {
     IncomeKind.DIVIDEND: "dividendo",
@@ -52,8 +55,8 @@ class IncomeNotFoundError(DomainError):
     """Provento inexistente ou de outro usuário."""
 
 
-class ImportedIncomeError(DomainError):
-    """Provento importado: sai desfazendo a importação."""
+class EstimatedIncomeError(DomainError):
+    """Provento estimado (anúncio da B3): não se edita, exclui-se ou lança-se o real."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,6 +68,7 @@ class IncomeView:
     created_at: datetime
     origin: str = "manual"  # manual, import ou auto (estimado do anúncio da B3)
     gross_amount: Decimal | None = None
+    edited_at: datetime | None = None  # provento corrigido pela pessoa
 
 
 @dataclass(frozen=True, slots=True)
@@ -103,6 +107,7 @@ def list_income(
             created_at=row.created_at,
             origin=row.origin,
             gross_amount=row.gross_amount,
+            edited_at=row.edited_at,
         )
         for row in income_repo.list_rows(user_id)
     ]
@@ -181,6 +186,55 @@ def create_income(
     return event_id
 
 
+def _original(row: IncomeEventRow, event: IncomeEvent, mapping: Mapping[str, str]) -> IncomeEvent:
+    """O provento com o código original da linha quando o digitado é do mesmo papel
+    (troca de código, ADR 0013); outro código vale como digitado."""
+    if resolve(mapping, event.ticker) != row.ticker:
+        return event
+    return replace(event, ticker=row.ticker_before or row.ticker)
+
+
+def _income_summary(row: IncomeEventRow, event: IncomeEvent) -> str:
+    origin = " (arquivo)" if row.import_id is not None else ""
+    return f"{event.ticker} {KIND_LABEL[event.kind]} em {event.pay_date:%d/%m/%Y}{origin}"
+
+
+def update_income(  # noqa: PLR0917 - repositórios + dados da mudança
+    income_repo: IncomeRepository,
+    ledger_repo: LedgerRepository,
+    audit: AuditRepository,
+    user_id: uuid.UUID,
+    event_id: uuid.UUID,
+    event: IncomeEvent,
+) -> None:
+    """Corrige um provento no lugar (mesmo id). O do arquivo mantém a chave: reimportar não
+    traz a versão do arquivo de volta. O manual ganha a chave dos campos novos: importar
+    depois o mesmo provento não duplica. Estimado (`auto`) não se edita."""
+    check_income_ranges([event])
+    ledger_repo.lock_user(user_id)
+    row = income_repo.get(user_id, event_id)
+    if row is None:
+        raise IncomeNotFoundError("Provento não encontrado.")
+    if row.origin == "auto":
+        raise EstimatedIncomeError(
+            "Provento estimado não se edita: exclua ou lance o valor recebido."
+        )
+    mapping = ledger_repo.ticker_aliases(user_id)
+    event = _original(row, event, mapping)
+    key = None
+    if row.import_id is None:
+        key = first_free_key(
+            income_fields(event),
+            lambda keys: income_repo.existing_keys(user_id, keys) - {row.dedupe_key},
+        )
+    income_repo.edit(user_id, row, event, key)
+    ledger_repo.reapply_aliases(user_id, {event.ticker})
+    [today] = renamed([event], mapping)
+    # O real mudou de ativo, tipo ou data: o estimado que ele cobre agora sai (ADR 0011).
+    income_repo.remove_auto(user_id, [(today.ticker, today.kind, today.pay_date)])
+    audit.record(user_id, "income.updated", _income_summary(row, today))
+
+
 def delete_income(
     income_repo: IncomeRepository,
     ledger_repo: LedgerRepository,
@@ -193,14 +247,10 @@ def delete_income(
     if row is None:
         raise IncomeNotFoundError("Provento não encontrado.")
     if row.import_id is not None:
-        raise ImportedIncomeError(
-            "Proventos importados só saem desfazendo a importação, em Importar."
-        )
-    if row.origin == "auto":
+        income_repo.exclude(user_id, row)  # reimportar não o traz de volta
+    elif row.origin == "auto":
         income_repo.dismiss(user_id, row.dedupe_key)  # a próxima busca não o traz de volta
-    income_repo.delete(user_id, event_id)
-    audit.record(
-        user_id,
-        "income.deleted",
-        f"{row.ticker} {KIND_LABEL[IncomeKind(row.kind)]} em {row.pay_date:%d/%m/%Y}",
-    )
+        income_repo.delete(user_id, event_id)
+    else:
+        income_repo.delete(user_id, event_id)
+    audit.record(user_id, "income.deleted", _income_summary(row, to_income_event(row)))

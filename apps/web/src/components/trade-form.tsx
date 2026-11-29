@@ -211,6 +211,7 @@ export function TradeForm({
           </select>
         </label>
       </div>
+      {trade?.source === "import" && <ImportedNote fileName={trade.import_file_name} />}
       <p role="status" className="text-loss text-sm empty:hidden">
         {error}
       </p>
@@ -218,5 +219,15 @@ export function TradeForm({
         {busy ? "Salvando…" : trade ? "Salvar alterações" : "Adicionar lançamento"}
       </button>
     </form>
+  );
+}
+
+/** Aviso ao corrigir uma linha que veio de arquivo (lançamento ou provento). */
+export function ImportedNote({ fileName }: { fileName: string | null }) {
+  return (
+    <p className="bg-mist text-muted rounded-lg px-3 py-2 text-sm">
+      Veio de {fileName ?? "um arquivo importado"}. A correção vale mesmo se você importar o arquivo
+      de novo; desfazer a importação apaga esta linha.
+    </p>
   );
 }

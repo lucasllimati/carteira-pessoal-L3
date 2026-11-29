@@ -1,7 +1,8 @@
 """Extrato de lançamentos e cadastro manual de compras e vendas.
 
 Sempre do usuário da sessão. Lançamento de outra pessoa (ou id inválido) = 404.
-Editar/excluir lançamento importado = 409 (sai desfazendo a importação).
+Lançamento importado: editar corrige no lugar; excluir lembra a chave (reimportar não o
+traz de volta). Excluir uma compra de que uma venda depende = 409.
 """
 
 import uuid
@@ -61,6 +62,7 @@ class TradeOut(BaseModel):
     import_id: uuid.UUID | None
     import_file_name: str | None
     created_at: datetime
+    edited_at: datetime | None  # linha do arquivo corrigida pela pessoa
 
 
 class CreatedOut(BaseModel):
@@ -83,6 +85,7 @@ def _out(view: trades.TradeView) -> TradeOut:
         import_id=view.import_id,
         import_file_name=view.import_file_name,
         created_at=view.created_at,
+        edited_at=view.edited_at,
     )
 
 
@@ -96,7 +99,7 @@ def _parse_id(raw: str) -> uuid.UUID:
 def _domain_error(exc: DomainError) -> HTTPException:
     if isinstance(exc, trades.TradeNotFoundError):
         return HTTPException(status.HTTP_404_NOT_FOUND, _NOT_FOUND)
-    if isinstance(exc, (trades.ImportedTradeError, trades.TradeInUseError)):
+    if isinstance(exc, trades.TradeInUseError):
         return HTTPException(status.HTTP_409_CONFLICT, str(exc))
     return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc))
 
