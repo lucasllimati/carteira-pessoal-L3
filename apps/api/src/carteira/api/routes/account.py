@@ -28,6 +28,7 @@ from carteira.adapters.persistence.repositories import (
     ReserveRepository,
     SessionRepository,
     TaxRepository,
+    TickerAliasRepository,
     TwoFactorRepository,
     UserRepository,
     WatchlistRepository,
@@ -103,6 +104,7 @@ def _account_data(user_repo: Users, session_repo: Sessions, db: DbSession) -> ac
         two_factor=TwoFactorRepository(db),
         portfolios=PortfolioRepository(db),
         profiles=AssetProfileRepository(db),
+        aliases=TickerAliasRepository(db),
     )
 
 

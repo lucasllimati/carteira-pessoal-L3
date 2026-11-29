@@ -446,7 +446,7 @@ def test_the_export_carries_the_dismissed_estimates(api: TestClient, b3: FakeB3)
 
     body = api.get("/account/export", headers=WEB).json()
 
-    assert body["version"] == 12
+    assert body["version"] == 13
     [dismissed] = body["income_auto_dismissals"]
     assert set(dismissed) == {"portfolio_id", "key", "created_at"}
     assert len(dismissed["key"]) == 64

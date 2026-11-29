@@ -27,9 +27,11 @@ from carteira.adapters.persistence.repositories import (
     AssetRepository,
     AuditRepository,
     LedgerRepository,
+    TickerAliasRepository,
 )
 from carteira.api.deps import (
     CurrentUserId,
+    DbSession,
     PortfolioHeader,
     asset_profiles,
     assets,
@@ -37,11 +39,13 @@ from carteira.api.deps import (
     get_session_factory,
     ledger,
     logged_in_user_id,
+    person_ledger,
     require_web_client,
     resolve_portfolio,
 )
 from carteira.api.report_gate import ReportBusyError, ReportGate, get_profile_suggest_gate
 from carteira.application import asset_profiles as cases
+from carteira.application import ticker_aliases as alias_cases
 from carteira.application.allocation import AssetNotFoundError
 from carteira.domain.errors import DomainError
 from carteira.domain.portfolio.classes import AssetClass
@@ -62,6 +66,8 @@ Ledger = Annotated[LedgerRepository, Depends(ledger)]
 Assets = Annotated[AssetRepository, Depends(assets)]
 Profiles = Annotated[AssetProfileRepository, Depends(asset_profiles)]
 Audit = Annotated[AuditRepository, Depends(audit)]
+# Pessoa inteira (sem carteira): a troca de código vale em todas as carteiras.
+PersonLedger = Annotated[LedgerRepository, Depends(person_ledger)]
 RegionName = Literal["nacional", "internacional"]
 
 
@@ -299,3 +305,60 @@ def suggest_profiles(  # noqa: PLR0917 - sessão, provedores, trava e header inj
         funds_kept=result.funds[1],
         funds_failed=result.funds_failed,
     )
+
+
+# Troca de código (de-para), ADR 0013. Por pessoa: vale em todas as carteiras dela.
+
+
+class AliasIn(BaseModel):
+    old: str = Field(min_length=1, max_length=12)
+    new: str = Field(min_length=1, max_length=12)
+
+
+class AliasOut(BaseModel):
+    old: str
+    new: str
+
+
+class AliasResultOut(AliasOut):
+    rows: int  # negociações, eventos e proventos que mudaram de código
+
+
+def _alias_repos(db: DbSession) -> tuple[TickerAliasRepository, PortfolioRepository]:
+    return TickerAliasRepository(db), PortfolioRepository(db)
+
+
+AliasRepos = Annotated[tuple[TickerAliasRepository, PortfolioRepository], Depends(_alias_repos)]
+
+
+@router.get("/assets/aliases")
+def list_aliases(user_id: CurrentUserId, repos: AliasRepos) -> list[AliasOut]:
+    return [AliasOut(old=a.old, new=a.new) for a in alias_cases.list_aliases(repos[0], user_id)]
+
+
+@router.put("/assets/aliases")
+def add_alias(
+    body: AliasIn, user_id: CurrentUserId, repo: PersonLedger, repos: AliasRepos, audit_repo: Audit
+) -> AliasResultOut:
+    """Registra "o código antigo agora é o novo" e junta o histórico (1 para 1)."""
+    try:
+        result = alias_cases.add_alias(
+            repo, repos[1], repos[0], audit_repo, user_id, body.old, body.new
+        )
+    except DomainError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
+    return AliasResultOut(old=result.old, new=result.new, rows=result.rows)
+
+
+@router.delete("/assets/aliases/{old}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_alias(
+    old: str, user_id: CurrentUserId, repo: PersonLedger, repos: AliasRepos, audit_repo: Audit
+) -> Response:
+    """Desfaz a troca: as linhas que ela mudou voltam ao código antigo."""
+    try:
+        alias_cases.remove_alias(repo, repos[1], repos[0], audit_repo, user_id, old)
+    except alias_cases.AliasNotFoundError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from None
+    except DomainError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

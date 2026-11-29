@@ -11,6 +11,8 @@ import { CLASS_LABEL } from "@/lib/classes";
 import { FUND_CLASSES } from "@/lib/distribution";
 import { parseProfilesCsv, profilesCsv } from "@/lib/profile-csv";
 
+import { TickerAliases } from "./ticker-aliases";
+
 const FIELD =
   "border-line bg-bg focus-visible:outline-brand w-full min-w-0 rounded-lg border px-2.5 py-1.5 text-sm focus-visible:outline-2";
 const BUTTON =
@@ -395,6 +397,7 @@ export function ProfileEditor({
           })}
         </ul>
       )}
+      <TickerAliases onChanged={reload} />
       <datalist id={`${listId}-setor`}>
         {known((i) => i.sector, FII_SECTORS).map((v) => (
           <option key={v} value={v} />

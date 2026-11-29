@@ -20,6 +20,7 @@ from carteira.adapters.persistence.repositories import (
     ReserveRepository,
     SessionRepository,
     TaxRepository,
+    TickerAliasRepository,
     TwoFactorRepository,
     UserRepository,
     WatchlistRepository,
@@ -44,7 +45,8 @@ EXPORT_FORMAT: Final = "carteira-export"
 #      anúncio, ADR 0011).
 # v12: + cadastro dos ativos (`asset_profiles`: setor, segmento, gestora, administrador
 #      e região escolhida, por ativo).
-EXPORT_VERSION: Final = 12
+# v13: + trocas de código (`ticker_aliases`: antigo → novo, ADR 0013).
+EXPORT_VERSION: Final = 13
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -84,6 +86,7 @@ class AccountData:
     two_factor: TwoFactorRepository
     portfolios: PortfolioRepository
     profiles: AssetProfileRepository
+    aliases: TickerAliasRepository
 
 
 def export_data(
@@ -148,6 +151,10 @@ def export_data(
                 "region": row.region,
             }
             for row in data.profiles.list_rows(user_id).values()
+        ],
+        "ticker_aliases": [
+            {"old": row.old_ticker, "new": row.new_ticker}
+            for row in data.aliases.list_rows(user_id)
         ],
         "asset_classes": [
             {"ticker": ticker, "asset_class": asset_class}

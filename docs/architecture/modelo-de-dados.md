@@ -187,6 +187,20 @@ Meta de cada classe dentro do patrimônio de uma moeda (as metas de uma moeda so
 | asset_class | VARCHAR(24) | não | P3 | Classe (PK, check) |
 | target_pct | NUMERIC(5,2) | não | P2 | Meta em %, entre 0 e 100 (check) |
 
+## `ticker_aliases`
+
+Troca de código do ativo, de-para (desde a 0018, ADR 0013): "o código antigo agora é o novo", 1 para 1. Por pessoa; vale em todas as carteiras dela e nas importações futuras.
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+|---|---|---|---|---|
+| user_id | UUID | não | P3 | Dono (FK, cascade; PK com `old_ticker`) |
+| old_ticker | VARCHAR(12) | não | P3 | Código antigo |
+| new_ticker | VARCHAR(12) | não | P3 | Código novo (diferente do antigo, check) |
+| created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+- **Linhas trocadas:** `trades`, `corporate_events` e `income_events` ganham `ticker_before` (VARCHAR(12), nulo): o código que a linha tinha antes da troca, usado para desfazer. A `dedupe_key` não muda.
+- **LGPD:** exportação v13 (`ticker_aliases`); apagar a conta apaga (cascade). O downgrade da 0018 volta cada linha ao código anterior antes de apagar a coluna.
+
 ## `user_asset_profiles`
 
 Cadastro do ativo para a distribuição da carteira (desde a 0016, ADR 0012). Por pessoa, como a classe escolhida.

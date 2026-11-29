@@ -34,6 +34,7 @@ from carteira.adapters.persistence.repositories import (
     ReserveRepository,
     SessionRepository,
     TaxRepository,
+    TickerAliasRepository,
     TwoFactorRepository,
     UserRepository,
     WatchlistRepository,
@@ -287,6 +288,7 @@ def import_repositories(db: DbSession, portfolio_id: CurrentPortfolio) -> Reposi
         events=CorporateEventRepository(db, portfolio_id),
         holdings=HoldingRepository(db, portfolio_id),
         audit=AuditRepository(db),
+        aliases=TickerAliasRepository(db),
     )
 
 

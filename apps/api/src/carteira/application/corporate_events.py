@@ -22,6 +22,7 @@ from carteira.adapters.persistence.repositories import (
 from carteira.application.asset_settings import forget_orphans
 from carteira.application.dedupe import event_fields, first_free_key
 from carteira.application.limits import MAX_EVENTS_PER_USER, check_event_ranges, require_room
+from carteira.application.ticker_aliases import renamed
 from carteira.domain.errors import DomainError, InvalidTransactionError
 from carteira.domain.ledger import COST_BEARING_EVENTS, CorporateEvent, CorporateEventKind
 from carteira.domain.money import Money
@@ -85,6 +86,7 @@ def create_event(
 ) -> uuid.UUID:
     check_event_ranges([event])
     ledger_repo.lock_user(user_id)
+    [event] = renamed([event], ledger_repo.ticker_aliases(user_id))  # código de hoje
     require_room(repo.count(user_id), 1, MAX_EVENTS_PER_USER)
     key = first_free_key(event_fields(event), lambda keys: repo.existing_keys(user_id, keys))
     event_id = repo.add_events(user_id, None, [(event, key)])[0]

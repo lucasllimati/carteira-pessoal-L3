@@ -25,6 +25,7 @@ from carteira.application.limits import (
     check_income_ranges,
     require_room,
 )
+from carteira.application.ticker_aliases import renamed
 from carteira.domain.calendar import YearMonth, month_range
 from carteira.domain.errors import DomainError
 from carteira.domain.income import (
@@ -163,6 +164,7 @@ def create_income(
 ) -> uuid.UUID:
     check_income_ranges([event])
     ledger_repo.lock_user(user_id)  # chave livre calculada sem corrida com outro envio
+    [event] = renamed([event], ledger_repo.ticker_aliases(user_id))  # código de hoje
     require_room(income_repo.count(user_id), 1, MAX_INCOME_PER_USER)
     key = first_free_key(
         income_fields(event), lambda keys: income_repo.existing_keys(user_id, keys)

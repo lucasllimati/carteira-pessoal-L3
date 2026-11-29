@@ -1193,3 +1193,15 @@ export const suggestAssetProfiles = (sources?: "cvm") =>
     sources ? `/assets/profiles/suggest?sources=${sources}` : "/assets/profiles/suggest",
     {},
   );
+
+// Troca de código (de-para), ADR 0013: o mesmo papel com outro código, 1 para 1.
+export type TickerAlias = { old: string; new: string };
+export const listTickerAliases = () => request<TickerAlias[]>("/assets/aliases");
+export const addTickerAlias = (old: string, newTicker: string) =>
+  request<TickerAlias & { rows: number }>("/assets/aliases", {
+    method: "PUT",
+    body: JSON.stringify({ old, new: newTicker }),
+    headers: { "Content-Type": "application/json" },
+  });
+export const removeTickerAlias = (old: string) =>
+  request<void>(`/assets/aliases/${encodeURIComponent(old)}`, { method: "DELETE" });
