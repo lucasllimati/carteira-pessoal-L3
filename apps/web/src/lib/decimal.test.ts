@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { progressPercent, sumMoney } from "./decimal";
+import { divideMoney, percentOf, progressPercent, ratio, sumMoney } from "./decimal";
 
 describe("sumMoney", () => {
   it("soma em centavos, sem erro de ponto flutuante", () => {
@@ -27,5 +27,37 @@ describe("progressPercent", () => {
     expect(progressPercent("30000.00", "24000.00")).toBe(100);
     expect(progressPercent("-1.00", "24000.00")).toBe(0);
     expect(progressPercent("1.00", "0.00")).toBe(0);
+  });
+});
+
+describe("ratio", () => {
+  it("divides exactly and rounds half to even (money-and-dates rule)", () => {
+    expect(ratio("1000.00", "300.00", 1)).toBe("3.3");
+    expect(ratio("1000.00", "240.00", 1)).toBe("4.2");
+    expect(ratio("50.00", "200.00", 2)).toBe("0.25");
+    expect(ratio("-1.00", "8.00", 2)).toBe("-0.12");
+    expect(ratio("3.00", "8.00", 2)).toBe("0.38");
+  });
+  it("is null when dividing by zero", () => {
+    expect(ratio("10.00", "0.00", 1)).toBeNull();
+  });
+});
+
+describe("percentOf", () => {
+  it("is the signed percentage with one decimal", () => {
+    expect(percentOf("2869.30", "4200.00")).toBe("68.3");
+    expect(percentOf("-200.40", "3000.00")).toBe("-6.7");
+    expect(percentOf("1.00", "0.00")).toBeNull();
+  });
+});
+
+describe("divideMoney", () => {
+  it("splits money by a count, in cents", () => {
+    expect(divideMoney("100.00", 3)).toBe("33.33");
+    expect(divideMoney("100.00", 6)).toBe("16.67");
+    expect(divideMoney("-10.00", 4)).toBe("-2.50");
+    // empate: 0,025 vai para o par (0,02) e 0,035 também (0,04)
+    expect(divideMoney("0.10", 4)).toBe("0.02");
+    expect(divideMoney("0.14", 4)).toBe("0.04");
   });
 });

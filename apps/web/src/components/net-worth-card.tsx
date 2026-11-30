@@ -1,0 +1,250 @@
+"use client";
+
+import Link from "next/link";
+
+import type * as api from "@/lib/api";
+import { percentOf, sumMoney } from "@/lib/decimal";
+import { moneyPositions } from "@/lib/finance";
+import { formatMoney } from "@/lib/format";
+import {
+  activeMonths,
+  averageExpense,
+  closedMonths,
+  formatRate,
+  incomeCoverage,
+  monthsLabel,
+  netWorth,
+  reserveMonths,
+  savingsRate,
+} from "@/lib/insights";
+
+// Partes do todo em ordem fixa (skill dataviz: a cor segue a parte, não a posição).
+const PART_COLOR: Record<string, string> = {
+  investments: "var(--cat-1)",
+  reserve: "var(--cat-2)",
+  cash: "var(--cat-3)",
+  cards: "var(--cat-4)",
+};
+
+/** Um dado da Visão geral: carregado (ou vazio) ou com erro ao carregar. */
+export type Part<T> = { data: T | null; failed: boolean };
+
+/**
+ * Patrimônio líquido da pessoa em reais (plano 2026-11-30, fase 1): investimentos da
+ * carteira principal (sem a reserva) + reserva + contas de Finanças + cartões (o que
+ * devem desconta), com a composição numa barra de partes do todo e três medidas do dia a
+ * dia: taxa de poupança, reserva em meses de gasto e quanto dos gastos os proventos
+ * cobrem. Uma parte que não carregou é avisada (o total ficaria menor sem dizer); o dólar
+ * fica fora até a cotação do dia (fase 2) e também é avisado. Oculto, some a barra.
+ */
+export function NetWorthCard({
+  investments,
+  reserve,
+  finance,
+  income,
+  hasForeign,
+  onRetry,
+  hidden,
+}: {
+  /** `net_worth` em reais da carteira principal. */
+  investments: string;
+  reserve: Part<api.ReserveOverview>;
+  finance: Part<api.FinanceSummary>;
+  income: Part<api.IncomeSummary>;
+  /** Há investimentos, contas ou cartões em dólar (fora da soma). */
+  hasForeign: boolean;
+  onRetry: () => void;
+  hidden: boolean;
+}) {
+  const position = finance.data
+    ? moneyPositions(finance.data.accounts).find((p) => p.currency === "BRL")
+    : undefined;
+  const result = netWorth({
+    investments,
+    reserve: reserve.data?.current_value ?? "0.00",
+    cash: position?.cash ?? "0.00",
+    cards: position?.cards ?? "0.00",
+  });
+  const assets = sumMoney(result.parts.map((p) => p.amount));
+  const flows = finance.data ? closedMonths(finance.data.trend, "BRL", finance.data.month) : [];
+  const months = activeMonths(flows);
+  const average = averageExpense(flows);
+  const rate = savingsRate(flows);
+  const covered = reserve.data ? reserveMonths(reserve.data.current_value, average) : null;
+  const coverage = income.data ? incomeCoverage(income.data.monthly_average, average) : null;
+  const failed = [
+    reserve.failed ? "a reserva" : null,
+    finance.failed ? "Finanças" : null,
+    income.failed ? "os proventos" : null,
+  ].filter((name): name is string => name !== null);
+  const financeHint = finance.failed ? "Finanças não carregou." : null;
+
+  return (
+    <section
+      aria-labelledby="patrimonio-liquido"
+      className="bg-surface flex flex-col gap-5 rounded-2xl p-5 sm:p-6"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h2 id="patrimonio-liquido" className="font-display text-lg font-semibold">
+            Patrimônio líquido
+          </h2>
+          <p className="text-muted max-w-prose text-sm">
+            Investimentos da carteira principal + reserva + contas − faturas de cartão, em reais.
+          </p>
+        </div>
+        <p className="font-display text-3xl font-semibold tabular-nums">
+          {formatMoney(result.total, "BRL", hidden)}
+        </p>
+      </div>
+
+      {failed.length > 0 && (
+        <p role="alert" className="bg-mist rounded-xl p-3 text-sm">
+          Não deu para carregar {failed.join(" e ")}: o total acima está sem essa parte.{" "}
+          <button
+            type="button"
+            onClick={onRetry}
+            className="text-brand font-medium hover:underline"
+          >
+            Tentar de novo
+          </button>
+        </p>
+      )}
+
+      {!hidden && result.parts.length > 1 && (
+        <div
+          aria-hidden="true"
+          className="bg-mist flex h-3 w-full gap-[2px] overflow-hidden rounded-full"
+        >
+          {result.parts.map((part) => (
+            <span
+              key={part.key}
+              className="h-full first:rounded-l-full last:rounded-r-full"
+              style={{
+                width: `${percentOf(part.amount, assets) ?? "0"}%`,
+                background: PART_COLOR[part.key],
+              }}
+            />
+          ))}
+        </div>
+      )}
+
+      <ul className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
+        {result.parts.map((part) => {
+          const share = percentOf(part.amount, assets);
+          return (
+            <li key={part.key} className="flex items-center gap-2">
+              <span
+                aria-hidden="true"
+                className="size-2.5 shrink-0 rounded-sm"
+                style={{ background: PART_COLOR[part.key] }}
+              />
+              <span className="text-muted">
+                {part.label}
+                {share && !hidden && result.parts.length > 1
+                  ? ` · ${formatRate(share, false)}`
+                  : ""}
+              </span>
+              <span className="ml-auto font-medium tabular-nums">
+                {formatMoney(part.amount, "BRL", hidden)}
+              </span>
+            </li>
+          );
+        })}
+        {result.debts.map((debt) => (
+          <li key={debt.key} className="flex items-center gap-2">
+            <span aria-hidden="true" className="text-muted w-2.5 text-center">
+              −
+            </span>
+            <span className="text-muted">{debt.label}</span>
+            <span className="ml-auto font-medium tabular-nums">
+              {formatMoney(debt.amount, "BRL", hidden)}
+            </span>
+          </li>
+        ))}
+      </ul>
+
+      {hasForeign && (
+        <p className="text-muted text-sm">
+          Valores em dólar ficam fora desta soma até o app ter a cotação do dia.
+        </p>
+      )}
+
+      <dl className="border-line grid gap-4 border-t pt-4 sm:grid-cols-3">
+        <Measure
+          label="Taxa de poupança"
+          value={rate === null ? null : formatRate(rate, hidden)}
+          hint={
+            financeHint ??
+            (rate === null
+              ? "Importe ou lance receitas em Finanças para medir."
+              : `do que entrou sobrou, em ${months} ${months === 1 ? "mês fechado" : "meses fechados"} com movimento`)
+          }
+        />
+        <Measure
+          label="Reserva cobre"
+          value={covered === null ? null : hidden ? "•••••" : monthsLabel(covered)}
+          hint={
+            reserve.failed
+              ? "A reserva não carregou."
+              : (financeHint ??
+                (covered === null
+                  ? reserve.data
+                    ? "Com gastos em Finanças, a reserva vira meses de gasto real."
+                    : "Cadastre a reserva de emergência para medir."
+                  : "do seu gasto médio real"))
+          }
+          href={reserve.data || reserve.failed ? undefined : "/reserva"}
+        />
+        <Measure
+          label="Proventos cobrem"
+          value={coverage === null ? null : formatRate(coverage, hidden)}
+          hint={
+            income.failed
+              ? "Os proventos não carregaram."
+              : (financeHint ??
+                (coverage === null
+                  ? "Precisa de gastos em Finanças e de proventos recebidos."
+                  : "dos seus gastos médios (média de 12 meses de proventos)"))
+          }
+        />
+      </dl>
+      {average === null && !finance.failed && (
+        <p className="text-muted text-sm">
+          As medidas usam os meses já fechados de Finanças.{" "}
+          <Link href="/financas" className="text-brand font-medium hover:underline">
+            Abrir Finanças
+          </Link>
+        </p>
+      )}
+    </section>
+  );
+}
+
+function Measure({
+  label,
+  value,
+  hint,
+  href,
+}: {
+  label: string;
+  value: string | null;
+  hint: string;
+  href?: string;
+}) {
+  return (
+    <div className="flex flex-col gap-0.5">
+      <dt className="text-muted text-sm">{label}</dt>
+      <dd className="text-xl font-semibold tabular-nums">{value ?? "—"}</dd>
+      <dd className="text-muted text-xs">
+        {href ? (
+          <Link href={href} className="text-brand font-medium hover:underline">
+            {hint}
+          </Link>
+        ) : (
+          hint
+        )}
+      </dd>
+    </div>
+  );
+}

@@ -20,7 +20,8 @@ import { MarketTape } from "@/components/market-tape";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { PortfolioUnavailable } from "@/components/service-status";
 import { StaleBalances } from "@/components/stale-balances";
-import { useResource } from "@/components/use-resource";
+import { NetWorthCard } from "@/components/net-worth-card";
+import { useResource, type Resource } from "@/components/use-resource";
 import { EvolutionCard } from "@/components/value-evolution-card";
 import { portfolioAlerts } from "@/lib/alerts";
 import * as api from "@/lib/api";
@@ -28,6 +29,7 @@ import type { ClassSlice, CurrencySummary, Position, ReserveOverview } from "@/l
 import { CLASS_LABEL } from "@/lib/classes";
 import { progressPercent } from "@/lib/decimal";
 import { currentMonth } from "@/lib/finance";
+import { averageExpense, closedMonths, monthsLabel, reserveMonths } from "@/lib/insights";
 import type { CurrencyCode } from "@/lib/format";
 import {
   formatCompactMoney,
@@ -39,10 +41,17 @@ import {
 } from "@/lib/format";
 
 export function Overview() {
-  const { data, hidden, status, offline, quotes } = usePortfolio();
+  const { data, hidden, status, offline, quotes, activePortfolio, activePortfolioId } =
+    usePortfolio();
   const [chosen, setChosen] = useState<CurrencyCode | null>(null);
   const loadWatch = useCallback(() => api.getWatchlist(quotes), [quotes]);
   const watch = useResource(loadWatch);
+  // Carregados uma vez e repartidos: reserva, Finanças e proventos alimentam mais de um
+  // cartão (o do patrimônio líquido usa os três).
+  const reserve = useResource(api.getReserve);
+  const loadFinance = useCallback(() => api.getFinanceSummary(currentMonth()), []);
+  const finance = useResource(loadFinance);
+  const income = useResource(api.getIncome);
 
   if (!data) {
     if (offline) return <PortfolioUnavailable />;
@@ -61,14 +70,37 @@ export function Overview() {
     return (
       <div className="flex flex-col gap-6">
         <EmptyPortfolio />
-        {hasReserve && <ReserveCard currency="BRL" hidden={hidden} />}
-        <FinanceCard hidden={hidden} />
+        {hasReserve && (
+          <ReserveCard currency="BRL" hidden={hidden} reserve={reserve} finance={finance} />
+        )}
+        <FinanceCard hidden={hidden} finance={finance} />
       </div>
     );
   }
   const positions = data.positions.filter((p) => p.currency === currency);
   const classes = data.classes.filter((c) => c.currency === currency);
   const watchItems = watch.state.kind === "ready" ? watch.state.data.items : [];
+  const reserveBrl =
+    reserve.state.kind === "ready"
+      ? (reserve.state.data.find((o) => o.currency === "BRL") ?? null)
+      : null;
+  const financeData = finance.state.kind === "ready" ? finance.state.data : null;
+  const hasAccounts = financeData?.accounts.some((a) => !a.archived) ?? false;
+  // Só a carteira principal é patrimônio real (ADR 0009); sem reserva nem contas, o
+  // patrimônio líquido repetiria o painel verde.
+  // Sem a lista de carteiras ainda, só vale como principal se nenhuma outra foi escolhida.
+  const isMain = activePortfolio ? activePortfolio.is_main : activePortfolioId === null;
+  const showNetWorth =
+    reserve.state.kind !== "loading" &&
+    finance.state.kind !== "loading" &&
+    income.state.kind !== "loading" &&
+    (reserveBrl !== null ||
+      hasAccounts ||
+      reserve.state.kind === "error" ||
+      finance.state.kind === "error");
+  const hasForeign =
+    data.summary.some((s) => s.currency !== "BRL") ||
+    (financeData?.accounts.some((a) => !a.archived && a.currency !== "BRL") ?? false);
 
   return (
     <div className="flex flex-col gap-6">
@@ -87,17 +119,42 @@ export function Overview() {
         </div>
         <div className="flex flex-col gap-6 xl:col-span-4">
           <TodayCard positions={positions} currency={currency} />
-          <ReserveCard currency={currency} hidden={hidden} />
+          <ReserveCard currency={currency} hidden={hidden} reserve={reserve} finance={finance} />
         </div>
       </div>
       <StaleBalances holdings={data.holdings} />
+      {showNetWorth &&
+        (isMain ? (
+          <NetWorthCard
+            investments={data.summary.find((s) => s.currency === "BRL")?.net_worth ?? "0.00"}
+            reserve={{ data: reserveBrl, failed: reserve.state.kind === "error" }}
+            finance={{ data: financeData, failed: finance.state.kind === "error" }}
+            income={{
+              data:
+                income.state.kind === "ready"
+                  ? (income.state.data.summary.find((s) => s.currency === "BRL") ?? null)
+                  : null,
+              failed: income.state.kind === "error",
+            }}
+            hasForeign={hasForeign}
+            onRetry={() => {
+              void Promise.all([reserve.reload(), finance.reload(), income.reload()]);
+            }}
+            hidden={hidden}
+          />
+        ) : (
+          <p className="bg-surface text-muted rounded-2xl p-4 text-sm">
+            O patrimônio líquido soma a carteira principal com a reserva e as contas de Finanças.
+            Troque para a carteira principal no seletor do topo para vê-lo.
+          </p>
+        ))}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
         <div className="xl:col-span-8">
           <EvolutionCard currency={currency} assetClass={null} hidden={hidden} quotes={quotes} />
         </div>
         <div className="flex flex-col gap-6 xl:col-span-4">
           <WhereCard positions={positions} classes={classes} currency={currency} hidden={hidden} />
-          <FinanceCard hidden={hidden} />
+          <FinanceCard hidden={hidden} finance={finance} />
         </div>
       </div>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-3">
@@ -119,7 +176,7 @@ export function Overview() {
           })}
         />
       </div>
-      <IncomeCard currency={currency} hidden={hidden} />
+      <IncomeCard currency={currency} hidden={hidden} income={income} />
     </div>
   );
 }
@@ -367,8 +424,16 @@ function TodayCard({ positions, currency }: { positions: Position[]; currency: C
   );
 }
 
-function IncomeCard({ currency, hidden }: { currency: CurrencyCode; hidden: boolean }) {
-  const { state, reload } = useResource(api.getIncome);
+function IncomeCard({
+  currency,
+  hidden,
+  income,
+}: {
+  currency: CurrencyCode;
+  hidden: boolean;
+  income: Loaded<api.IncomeOverview>;
+}) {
+  const { state, reload } = income;
   const summary =
     state.kind === "ready" ? state.data.summary.find((s) => s.currency === currency) : undefined;
   const months =
@@ -458,9 +523,13 @@ function OverviewSkeleton({ label }: { label: string }) {
  * Sem conta cadastrada, não aparece (o menu já leva a Finanças); erro também não
  * derruba a Visão geral.
  */
-function FinanceCard({ hidden }: { hidden: boolean }) {
-  const load = useCallback(() => api.getFinanceSummary(currentMonth()), []);
-  const summary = useResource(load);
+function FinanceCard({
+  hidden,
+  finance: summary,
+}: {
+  hidden: boolean;
+  finance: Loaded<api.FinanceSummary>;
+}) {
   if (summary.state.kind === "loading") {
     return (
       <div role="status" className="bg-surface h-36 animate-pulse rounded-2xl">
@@ -493,8 +562,20 @@ function FinanceCard({ hidden }: { hidden: boolean }) {
   );
 }
 
-function ReserveCard({ currency, hidden }: { currency: CurrencyCode; hidden: boolean }) {
-  const reserve = useResource(api.getReserve);
+/** Um recurso carregado pela Visão geral e repartido entre os cartões. */
+type Loaded<T> = { state: Resource<T>; reload: () => Promise<void> };
+
+function ReserveCard({
+  currency,
+  hidden,
+  reserve,
+  finance,
+}: {
+  currency: CurrencyCode;
+  hidden: boolean;
+  reserve: Loaded<ReserveOverview[]>;
+  finance: Loaded<api.FinanceSummary>;
+}) {
   if (reserve.state.kind === "loading") {
     return <div className="bg-surface h-36 animate-pulse rounded-2xl" />;
   }
@@ -503,6 +584,14 @@ function ReserveCard({ currency, hidden }: { currency: CurrencyCode; hidden: boo
   }
   const overview: ReserveOverview | undefined =
     reserve.state.data.find((o) => o.currency === currency) ?? reserve.state.data[0];
+  // Pelo gasto real de Finanças (meses fechados), não pelo custo mensal digitado na meta.
+  const realMonths =
+    overview && overview.currency === "BRL" && finance.state.kind === "ready"
+      ? reserveMonths(
+          overview.current_value,
+          averageExpense(closedMonths(finance.state.data.trend, "BRL", finance.state.data.month)),
+        )
+      : null;
   return (
     <section
       aria-labelledby="reserva-card"
@@ -557,6 +646,15 @@ function ReserveCard({ currency, hidden }: { currency: CurrencyCode; hidden: boo
                 />
               )}
             </div>
+          )}
+          {realMonths && (
+            <p className="text-muted text-sm">
+              Cobre{" "}
+              <span className="text-ink font-semibold tabular-nums">
+                {hidden ? "•••••" : monthsLabel(realMonths)}
+              </span>{" "}
+              do seu gasto médio real.
+            </p>
           )}
         </>
       ) : (

@@ -18,7 +18,7 @@ Estrutura, qualidade, segurança de pipeline, configuração do Claude Code (ADR
 - ✅ Proventos recebidos: manual e Excel de Movimentação da B3, com indicadores, meses, ranking e yield on cost. Proventos automáticos estimados dos anúncios públicos da B3 (2026-11-24, ADR 0011). Pendente: conferência pelo Yahoo e agenda de proventos a receber.
 - ✅ Auditoria de mudanças (`audit_events`) visível em Conta.
 - Patrimônio e rentabilidade vs CDI/IBOV.
-- ✅ Central financeira F1 (2026-11-30, PR #60, ADR 0014): contas por pessoa, extrato OFX, categorias com regras, transferências e resumo do mês. Pendente: patrimônio líquido consolidado (investimentos + contas).
+- ✅ Central financeira F1 (2026-11-30, PR #60, ADR 0014): contas por pessoa, extrato OFX, categorias com regras, transferências e resumo do mês. Patrimônio líquido consolidado (investimentos da carteira principal + reserva + contas − faturas), taxa de poupança, reserva em meses de gasto e proventos × gastos: fase 1 do plano `2026-11-30-insights-and-charts.md`.
 - ✅ Edição dos lançamentos importados (2026-11-30, PR #59) e troca de código de-para (2026-11-30, PR #58, ADR 0013).
 
 ## Fase 2: Fiscal + finanças avançadas
@@ -50,6 +50,10 @@ Estrutura, qualidade, segurança de pipeline, configuração do Claude Code (ADR
 - Novos próximos passos:
   - aluguel de ações e reembolsos do extrato como proventos;
   - custo de bonificação e subscrição sugerido por fonte pública (opt-in).
+
+## Plano de 2026-11-30
+
+As próximas entregas seguem as fases de `docs/plans/2026-11-30-insights-and-charts.md`: visão consolidada, rentabilidade contra índices, Finanças F3, proventos e metas, gráficos da carteira, fechamento do mês, avisos, notas de corretagem e família.
 
 ## Próximos passos priorizados (depois da fase A)
 

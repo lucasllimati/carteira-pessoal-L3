@@ -4,6 +4,7 @@ import { ColumnChart } from "@/components/charts/column-chart";
 import { SignedMoney } from "@/components/finance";
 import type * as api from "@/lib/api";
 import { moneyPositions, monthResult } from "@/lib/finance";
+import { formatRate, savingsRate } from "@/lib/insights";
 import {
   formatCompactMoney,
   formatMoney,
@@ -69,11 +70,7 @@ export function MonthNumbers({
               <Tile
                 compact={compact}
                 label="Sobrou no mês"
-                hint={
-                  compact
-                    ? undefined
-                    : `entrou ${formatMoney(result.income, position.currency, hidden)} · saiu ${formatMoney(result.expense, position.currency, hidden)}`
-                }
+                hint={compact ? undefined : savedText(result, position.currency, hidden)}
               >
                 <SignedMoney
                   amount={result.net}
@@ -177,4 +174,21 @@ export function FlowChart({
       )}
     </section>
   );
+}
+
+/**
+ * "entrou R$ X · saiu R$ Y · guardou Z%" (a taxa de poupança do mês). Sem receita, sem
+ * taxa; gastou mais do que entrou, "gastou Z% a mais do que entrou".
+ */
+function savedText(
+  result: { income: string; expense: string; net: string },
+  currency: CurrencyCode,
+  hidden: boolean,
+): string {
+  const base = `entrou ${formatMoney(result.income, currency, hidden)} · saiu ${formatMoney(result.expense, currency, hidden)}`;
+  const rate = savingsRate([{ month: "", currency, ...result }]);
+  if (rate === null) return base;
+  return rate.startsWith("-")
+    ? `${base} · gastou ${formatRate(rate.slice(1), hidden)} a mais do que entrou`
+    : `${base} · guardou ${formatRate(rate, hidden)}`;
 }

@@ -42,3 +42,44 @@ export function progressPercent(part: string, whole: string): number {
   const clamped = ratio < ZERO ? ZERO : ratio > THOUSAND ? THOUSAND : ratio;
   return Number(clamped) / 10;
 }
+
+/**
+ * `numerator / denominator` (inteiros), arredondado meio para o par (ROUND_HALF_EVEN,
+ * o padrão da regra money-and-dates e o mesmo da API), com o sinal certo.
+ */
+function roundedDivide(numerator: bigint, denominator: bigint): bigint {
+  const negative = numerator < ZERO !== denominator < ZERO;
+  const n = numerator < ZERO ? -numerator : numerator;
+  const d = denominator < ZERO ? -denominator : denominator;
+  let q = n / d;
+  const twice = (n % d) * BigInt(2);
+  if (twice > d || (twice === d && q % BigInt(2) === BigInt(1))) q += BigInt(1);
+  return negative ? -q : q;
+}
+
+function withPlaces(scaled: bigint, places: number): string {
+  if (places === 0) return scaled.toString();
+  const negative = scaled < ZERO;
+  const digits = (negative ? -scaled : scaled).toString().padStart(places + 1, "0");
+  const text = `${digits.slice(0, -places)}.${digits.slice(-places)}`;
+  return negative ? `-${text}` : text;
+}
+
+/** `a ÷ b` exato com `places` casas (ex.: meses de reserva); `null` quando `b` é zero. */
+export function ratio(a: string, b: string, places: number): string | null {
+  const whole = toCents(b);
+  if (whole === ZERO) return null;
+  return withPlaces(roundedDivide(toCents(a) * BigInt(10) ** BigInt(places), whole), places);
+}
+
+/** Percentual com sinal e uma casa (`"68.3"`); `null` quando o todo é zero. */
+export function percentOf(part: string, whole: string): string | null {
+  const total = toCents(whole);
+  if (total === ZERO) return null;
+  return withPlaces(roundedDivide(toCents(part) * THOUSAND, total), 1);
+}
+
+/** Dinheiro dividido por uma contagem (média por mês), em centavos. */
+export function divideMoney(value: string, count: number): string {
+  return fromCents(roundedDivide(toCents(value), BigInt(count)));
+}
