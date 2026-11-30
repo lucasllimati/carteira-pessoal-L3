@@ -41,6 +41,10 @@ Escreva o roteiro na pasta temporária da sessão, **não** no repo, usando `scr
 - Localize por papel e nome acessível; restrinja a `page.locator("main")` quando o cabeçalho
   tiver um botão de mesmo nome (ex.: "Conta"); em formulários use
   `get_by_role("combobox", name=..., exact=True)`.
+- Para conferir valores, use `qa.soft(nome, lambda: expect(regiao).to_contain_text("R$ 1.234,56"))`:
+  espera os dados chegarem e normaliza o espaço especial que o `Intl` põe depois do "R$".
+  `inner_text()` logo depois de abrir a tela costuma ler o esqueleto de carregamento.
+- `qa.check(nome, ok=..., detail=...)` pede `ok` nomeado.
 - Arquivos de exemplo: só os sintéticos de `apps/api/tests/fixtures/`.
 - Tire prints (`qa.shot`) e **olhe** para eles antes de declarar a tela pronta.
 

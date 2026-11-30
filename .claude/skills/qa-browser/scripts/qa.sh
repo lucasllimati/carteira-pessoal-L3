@@ -77,7 +77,8 @@ case "${1:-}" in
   stop)
     for port in "$QA_API_PORT" "$QA_WEB_PORT"; do
       for pid in $(port_pids "$port"); do
-        taskkill //F //T //PID "$pid" >/dev/null 2>&1 || kill "$pid" 2>/dev/null || true
+        # PID do Windows: taskkill sem conversão de caminho do Git Bash (/F não vira C:/F).
+        MSYS_NO_PATHCONV=1 taskkill /F /T /PID "$pid" >/dev/null 2>&1 || kill "$pid" 2>/dev/null || true
       done
     done
     ;;
