@@ -32,7 +32,9 @@ const PORTFOLIO = [
   { href: "/carteiras", label: "Carteiras", Icon: WalletIcon },
 ];
 
-const SOON = [{ href: "/financas", label: "Finanças", Icon: BudgetIcon }];
+const DAILY = [
+  { href: "/financas", label: "Finanças: contas, cartões e gastos", Icon: BudgetIcon },
+];
 
 const LIST = "bg-surface divide-line flex flex-col divide-y overflow-hidden rounded-2xl";
 const ROW =
@@ -59,6 +61,21 @@ export default function MaisPage() {
           ))}
         </ul>
       </section>
+      <section aria-labelledby="mais-dia" className="flex flex-col gap-2">
+        <h2 id="mais-dia" className="text-muted px-1 text-sm">
+          Dia a dia
+        </h2>
+        <ul className={LIST}>
+          {DAILY.map(({ href, label, Icon }) => (
+            <li key={href}>
+              <Link href={href} className={ROW}>
+                <Icon className="text-muted size-5" />
+                <span className="flex-1 font-medium">{label}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
       <section aria-labelledby="mais-conta" className="flex flex-col gap-2">
         <h2 id="mais-conta" className="text-muted px-1 text-sm">
           Sua conta
@@ -76,21 +93,6 @@ export default function MaisPage() {
           <li>
             <SignOutButton className={ROW} />
           </li>
-        </ul>
-      </section>
-      <section aria-labelledby="mais-breve" className="flex flex-col gap-2">
-        <h2 id="mais-breve" className="text-muted px-1 text-sm">
-          Em breve
-        </h2>
-        <ul className={LIST}>
-          {SOON.map(({ href, label, Icon }) => (
-            <li key={href}>
-              <Link href={href} className={`${ROW} text-muted`}>
-                <Icon className="size-5" />
-                <span className="flex-1 font-medium">{label}</span>
-              </Link>
-            </li>
-          ))}
         </ul>
       </section>
     </nav>

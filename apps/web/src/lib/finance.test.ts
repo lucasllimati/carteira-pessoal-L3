@@ -7,9 +7,12 @@ import {
   currentMonth,
   institutionLabel,
   invoiceRemaining,
+  monthResult,
+  moneyPositions,
   shiftMonth,
   type CategoryTotal,
   type FinanceCategory,
+  type FinanceMonthFlow,
 } from "./finance";
 
 const CATEGORIES: FinanceCategory[] = [
@@ -92,5 +95,54 @@ describe("invoiceRemaining", () => {
   it("is what is left, never negative", () => {
     expect(invoiceRemaining("80.00", "30.00")).toBe("50.00");
     expect(invoiceRemaining("80.00", "100.00")).toBe("0.00");
+  });
+});
+
+describe("moneyPositions", () => {
+  const base = { archived: false, currency: "BRL" as const };
+  it("adds what is in accounts apart from what the cards owe, per currency", () => {
+    const positions = moneyPositions([
+      { ...base, kind: "checking", balance: "1000.50" },
+      { ...base, kind: "savings", balance: "200.00" },
+      { ...base, kind: "credit_card", balance: "-350.25" },
+      { ...base, kind: "checking", balance: "999.00", archived: true },
+      { ...base, kind: "checking", balance: "10.00", currency: "USD" },
+    ]);
+
+    expect(positions).toEqual([
+      {
+        currency: "BRL",
+        cash: "1200.50",
+        cards: "-350.25",
+        hasCards: true,
+        cardsState: { kind: "owed", amount: "350.25" },
+      },
+      { currency: "USD", cash: "10.00", cards: "0.00", hasCards: false, cardsState: null },
+    ]);
+  });
+  it("tells a card paid beyond the bill (credit) apart from one that owes", () => {
+    const [credit] = moneyPositions([{ ...base, kind: "credit_card", balance: "40.00" }]);
+    const [paid] = moneyPositions([{ ...base, kind: "credit_card", balance: "0.00" }]);
+
+    expect(credit?.cardsState).toEqual({ kind: "credit", amount: "40.00" });
+    expect(paid?.cardsState).toEqual({ kind: "owed", amount: "0.00" });
+  });
+});
+
+describe("monthResult", () => {
+  const trend: FinanceMonthFlow[] = [
+    { month: "2026-10", currency: "BRL", income: "3000.00", expense: "3200.40" },
+    { month: "2026-11", currency: "BRL", income: "5000.00", expense: "1234.56" },
+  ];
+  it("is income minus spending of the chosen month", () => {
+    expect(monthResult(trend, "2026-11", "BRL")).toEqual({
+      income: "5000.00",
+      expense: "1234.56",
+      net: "3765.44",
+    });
+    expect(monthResult(trend, "2026-10", "BRL")?.net).toBe("-200.40");
+  });
+  it("is null when the month or currency is not in the series", () => {
+    expect(monthResult(trend, "2026-11", "USD")).toBeNull();
   });
 });

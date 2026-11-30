@@ -1308,6 +1308,8 @@ export type FinanceSummary = {
   accounts: FinanceAccount[];
   totals: import("./finance").CategoryTotal[];
   transfer_suggestions: number;
+  /** Receitas e gastos dos 6 meses até `month`, por moeda (mês sem movimento zerado). */
+  trend: import("./finance").FinanceMonthFlow[];
 };
 
 export type FinancePreview = {

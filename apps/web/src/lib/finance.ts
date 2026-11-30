@@ -120,3 +120,70 @@ export function balanceGap(balance: string, bank: string | null): string | null 
   const gap = subtractMoney(balance, bank);
   return /^-?0\.00$/.test(gap) ? null : gap;
 }
+
+/** Receitas e gastos de um mês numa moeda (`trend` do resumo; gasto já com estornos). */
+export type FinanceMonthFlow = {
+  month: string;
+  currency: CurrencyCode;
+  income: string;
+  expense: string;
+};
+
+type AccountBalance = {
+  kind: string;
+  currency: CurrencyCode;
+  balance: string;
+  archived: boolean;
+};
+
+export type MoneyPosition = {
+  currency: CurrencyCode;
+  /** Soma das contas que não são cartão. */
+  cash: string;
+  /** Soma dos saldos dos cartões (negativo = o que se deve). */
+  cards: string;
+  hasCards: boolean;
+  /** Os cartões juntos devem (valor positivo) ou têm crédito (pagou a mais). */
+  cardsState: { kind: "owed" | "credit"; amount: string } | null;
+};
+
+/** Quanto há nas contas e quanto os cartões devem, por moeda (real primeiro). */
+export function moneyPositions(accounts: AccountBalance[]): MoneyPosition[] {
+  const active = accounts.filter((a) => !a.archived);
+  const currencies = [...new Set(active.map((a) => a.currency))].sort((a, b) =>
+    a === "BRL" ? -1 : b === "BRL" ? 1 : a.localeCompare(b),
+  );
+  return currencies.map((currency) => {
+    const mine = active.filter((a) => a.currency === currency);
+    const cards = mine.filter((a) => a.kind === "credit_card");
+    const total = sumMoney(cards.map((a) => a.balance));
+    const zero = /^-?0\.00$/.test(total);
+    return {
+      currency,
+      cash: sumMoney(mine.filter((a) => a.kind !== "credit_card").map((a) => a.balance)),
+      cards: total,
+      hasCards: cards.length > 0,
+      cardsState:
+        cards.length === 0
+          ? null
+          : total.startsWith("-") && !zero
+            ? { kind: "owed", amount: total.slice(1) }
+            : { kind: zero ? "owed" : "credit", amount: zero ? "0.00" : total },
+    };
+  });
+}
+
+/** Receitas, gastos e o que sobrou (receitas − gastos) no mês, ou `null` fora da série. */
+export function monthResult(
+  trend: FinanceMonthFlow[],
+  month: string,
+  currency: CurrencyCode,
+): { income: string; expense: string; net: string } | null {
+  const flow = trend.find((f) => f.month === month && f.currency === currency);
+  if (!flow) return null;
+  return {
+    income: flow.income,
+    expense: flow.expense,
+    net: subtractMoney(flow.income, flow.expense),
+  };
+}

@@ -1,0 +1,180 @@
+"use client";
+
+import { ColumnChart } from "@/components/charts/column-chart";
+import { SignedMoney } from "@/components/finance";
+import type * as api from "@/lib/api";
+import { moneyPositions, monthResult } from "@/lib/finance";
+import {
+  formatCompactMoney,
+  formatMoney,
+  formatMonth,
+  formatMonthLong,
+  toChartNumber,
+  type CurrencyCode,
+} from "@/lib/format";
+
+/**
+ * O mês em Finanças em poucos números: quanto há nas contas, quanto os cartões devem e
+ * o que sobrou (receitas − gastos, sem transferências). Usado no Resumo de Finanças e
+ * na Visão geral; uma linha por moeda (real e dólar nunca se somam).
+ */
+export function MonthNumbers({
+  summary,
+  hidden,
+  compact = false,
+}: {
+  summary: api.FinanceSummary;
+  hidden: boolean;
+  /** Na Visão geral: só a moeda principal, em linhas (rótulo e valor), sem o detalhe de
+   * receitas e gastos. */
+  compact?: boolean;
+}) {
+  const positions = moneyPositions(summary.accounts);
+  const shown = compact ? positions.slice(0, 1) : positions;
+  return (
+    <div className="flex flex-col gap-3">
+      {shown.map((position) => {
+        const result = monthResult(summary.trend, summary.month, position.currency);
+        return (
+          <dl
+            key={position.currency}
+            className={compact ? "divide-line flex flex-col divide-y" : "grid gap-3 sm:grid-cols-3"}
+          >
+            <Tile
+              compact={compact}
+              label={positions.length > 1 ? `Em contas (${position.currency})` : "Em contas"}
+            >
+              {formatMoney(position.cash, position.currency, hidden)}
+            </Tile>
+            {position.cardsState && (
+              <Tile
+                compact={compact}
+                label={
+                  position.cardsState.kind === "credit"
+                    ? "Crédito nos cartões"
+                    : "Faturas de cartão"
+                }
+                hint={
+                  compact
+                    ? undefined
+                    : position.cardsState.kind === "credit"
+                      ? "pago a mais nos cartões"
+                      : "saldo devedor dos cartões"
+                }
+              >
+                {formatMoney(position.cardsState.amount, position.currency, hidden)}
+              </Tile>
+            )}
+            {result && (
+              <Tile
+                compact={compact}
+                label="Sobrou no mês"
+                hint={
+                  compact
+                    ? undefined
+                    : `entrou ${formatMoney(result.income, position.currency, hidden)} · saiu ${formatMoney(result.expense, position.currency, hidden)}`
+                }
+              >
+                <SignedMoney
+                  amount={result.net}
+                  currency={position.currency}
+                  hidden={hidden}
+                  gainLabel="sobrou"
+                  lossLabel="faltou"
+                />
+              </Tile>
+            )}
+          </dl>
+        );
+      })}
+    </div>
+  );
+}
+
+function Tile({
+  label,
+  hint,
+  compact,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  compact: boolean;
+  children: React.ReactNode;
+}) {
+  if (compact) {
+    return (
+      <div className="flex items-baseline justify-between gap-3 py-2 first:pt-0 last:pb-0">
+        <dt className="text-muted text-sm">{label}</dt>
+        <dd className="font-semibold whitespace-nowrap tabular-nums">{children}</dd>
+      </div>
+    );
+  }
+  return (
+    <div className="bg-surface border-line flex flex-col gap-0.5 rounded-2xl border p-4">
+      <dt className="text-muted text-sm">{label}</dt>
+      <dd className="text-xl font-semibold tabular-nums">{children}</dd>
+      {hint && <dd className="text-muted text-xs tabular-nums">{hint}</dd>}
+    </div>
+  );
+}
+
+/**
+ * Receitas acima da linha e gastos abaixo, nos 6 meses até o escolhido (skill dataviz:
+ * uma escala, legenda, dica no hover/foco e tabela para leitor de tela).
+ */
+export function FlowChart({
+  trend,
+  currency,
+  hidden,
+}: {
+  trend: api.FinanceSummary["trend"];
+  currency: CurrencyCode;
+  hidden: boolean;
+}) {
+  const months = trend.filter((f) => f.currency === currency);
+  if (months.length === 0) return null;
+  // Oculto, nem o desenho aparece: a altura das barras contaria se o gasto passou da receita.
+  const chart = hidden ? (
+    <p className="text-muted py-6 text-center text-sm">
+      Gráfico escondido junto com os valores. Use &quot;Mostrar valores&quot;, no topo, para ver.
+    </p>
+  ) : null;
+  return (
+    <section
+      aria-labelledby={`fin-flow-${currency}`}
+      className="bg-surface border-line flex flex-col gap-3 rounded-2xl border p-4"
+    >
+      <div>
+        <h2 id={`fin-flow-${currency}`} className="font-semibold">
+          Receitas e gastos nos últimos 6 meses{currency === "BRL" ? "" : ` (${currency})`}
+        </h2>
+        <p className="text-muted text-sm">
+          Receitas acima da linha, gastos abaixo. Transferências entre suas contas não contam.
+        </p>
+      </div>
+      {chart ?? (
+        <ColumnChart
+          ariaLabel={`Receitas e gastos por mês, em ${currency === "BRL" ? "reais" : "dólares"}`}
+          diverging
+          heightClass="h-48"
+          series={[
+            { name: "Receitas", colorClass: "bg-series-1" },
+            { name: "Gastos", colorClass: "bg-series-2" },
+          ]}
+          formatTick={(value) => formatCompactMoney(value, currency, hidden)}
+          columns={months.map((m) => ({
+            key: m.month,
+            label: formatMonth(m.month),
+            title: formatMonthLong(m.month),
+            values: [toChartNumber(m.income), Math.max(0, toChartNumber(m.expense))],
+            texts: [
+              formatMoney(m.income, currency, hidden),
+              formatMoney(m.expense, currency, hidden),
+            ],
+          }))}
+        />
+      )}
+    </section>
+  );
+}

@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 
+import { FlowChart, MonthNumbers } from "@/components/finance-month";
 import { LoadError } from "@/components/load-error";
 import { PRIMARY } from "@/components/trade-form";
 import { useResource } from "@/components/use-resource";
@@ -64,6 +65,10 @@ export function SummaryTab({
 
   return (
     <div className="flex flex-col gap-6">
+      <section aria-label="O mês em números">
+        <MonthNumbers summary={data} hidden={hidden} />
+      </section>
+
       <section aria-labelledby="fin-accounts" className="flex flex-col gap-3">
         <h2 id="fin-accounts" className="font-semibold">
           Contas
@@ -98,6 +103,10 @@ export function SummaryTab({
       </section>
 
       {data.transfer_suggestions > 0 && <Transfers hidden={hidden} onChanged={onChanged} />}
+
+      {currencies.map((currency) => (
+        <FlowChart key={currency} trend={data.trend} currency={currency} hidden={hidden} />
+      ))}
 
       {currencies.map((currency) => (
         <div key={currency} className="grid gap-6 lg:grid-cols-2">

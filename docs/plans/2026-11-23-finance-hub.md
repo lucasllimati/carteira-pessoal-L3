@@ -250,3 +250,8 @@ Mobile-first, "ocultar valores" em tudo, estados de carregando, vazio e erro, e 
   - parcelas previstas só aparecem no cartão (a projeção de 12 meses entra na F3);
   - o formato de cada banco fica para a pessoa confirmar ao exportar: o app aceita OFX e qualquer CSV/XLSX com colunas mapeadas.
 - **Próxima fase:** F3 (orçamento × gasto, previsões "a cada N meses", projeção de 12 meses com as parcelas, tela de regras completa).
+
+## Rodada de usabilidade (2026-11-30)
+
+- **Entregue:** o Resumo abre com "Em contas", "Faturas de cartão" e "Sobrou no mês" (receitas − gastos, sem transferências) e um gráfico de receitas × gastos dos últimos 6 meses (`trend` em `GET /finance/summary`); a Visão geral ganhou o cartão "Finanças do mês" (só aparece com conta cadastrada, inclusive com a carteira de investimentos vazia); Finanças saiu de "Em breve" e virou o grupo "Dia a dia" no menu.
+- **Fica para depois:** patrimônio líquido somando investimentos e contas (linha "Depois" acima).
