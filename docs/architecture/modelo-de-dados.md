@@ -206,6 +206,73 @@ Meta de cada classe dentro do patrimônio de uma moeda (as metas de uma moeda so
 | asset_class | VARCHAR(24) | não | P3 | Classe (PK, check) |
 | target_pct | NUMERIC(5,2) | não | P2 | Meta em %, entre 0 e 100 (check) |
 
+## Finanças (desde a 0020, ADR 0014)
+
+Por pessoa (não por carteira de investimentos). FKs compostas `(user_id, ...)`: toda linha aponta para conta, categoria e importação da mesma pessoa. Apagar a conta da pessoa apaga tudo (cascade); exportação v15 (decifrada para a própria pessoa).
+
+### `finance_accounts`
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+|---|---|---|---|---|
+| id | UUID | não | P3 | Identificador (único com `user_id`, alvo das FKs compostas) |
+| user_id | UUID | não | P3 | Dono (FK, cascade) |
+| name | VARCHAR(60) | não | P2 | Apelido (único por pessoa) |
+| institution | VARCHAR(20) | não | P3 | `inter`, `nubank`, `bradesco`, `itau`, `mercado_pago`, `rico`, `xp`, `amex`, `porto_seguro`, `caixa` ou `outra` |
+| kind | VARCHAR(12) | não | P3 | `checking`, `savings` ou `cash` (check) |
+| currency | VARCHAR(3) | não | P3 | `BRL` ou `USD` (check) |
+| opening_balance / opening_date | NUMERIC(20,2) / DATE | não | P2 | Saldo inicial e a data dele (saldo = inicial + lançamentos a partir da data) |
+| number_last4 | BYTEA | sim | **P1, cifrado** | 4 últimos dígitos da conta (AES-GCM, chave da pessoa) |
+| number_mac | VARCHAR(64) | sim | P1 (HMAC) | HMAC do número da conta sem zeros à esquerda (chave derivada da mestra e a pessoa): reconhece o OFX; o número nunca fica em claro. Único por pessoa (`uq_finance_accounts__user_id_number_mac`, parcial) |
+| bank_balance / bank_balance_date | NUMERIC(20,2) / DATE | sim | P2 | Saldo informado pelo último OFX, só para conferência |
+| is_archived | BOOLEAN | não | P3 | Escondida das telas, mantida no histórico |
+
+### `finance_categories`
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+|---|---|---|---|---|
+| id / user_id | UUID | não | P3 | Identificador e dono (cascade) |
+| kind | VARCHAR(8) | não | P3 | `expense` ou `income` (check) |
+| name | VARCHAR(40) | não | P3 | Nome (único por pessoa e tipo); as padrão entram no primeiro acesso |
+
+### `finance_imports`
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+|---|---|---|---|---|
+| id / user_id / account_id | UUID | não | P3 | Importação, dono e conta (FK composta, cascade) |
+| file_name | VARCHAR(255) | não | P3 | Nome limpo do arquivo, com sequências de 3 dígitos ou mais (com ou sem separadores) trocadas por `****`: o número da conta e o CPF não ficam em claro |
+| file_sha256 | VARCHAR(64) | não | P3 | Hash do arquivo (único por conta: o mesmo arquivo responde "já importado") |
+| rows_read / rows_inserted | INTEGER | não | P3 | Contagens |
+| saved_number_mac | VARCHAR(64) | sim | P1 (HMAC) | O HMAC do número da conta que esta importação gravou: desfazer o esquece, só se a conta ainda tiver esse número |
+
+### `finance_transactions`
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+|---|---|---|---|---|
+| id / user_id | UUID | não | P3 | Identificador e dono |
+| account_id | UUID | não | P3 | Conta (FK composta, cascade) |
+| import_id | UUID | sim | P3 | Importação de origem (FK composta, cascade: desfazer apaga) |
+| posted_on | DATE | não | P2 | Data do lançamento |
+| amount | NUMERIC(20,2) | não | P2 | Valor com sinal (saída negativa), na moeda da conta; ≠ 0 (check) |
+| description | BYTEA | não | **P1, cifrado** | Descrição (PIX traz nome de terceiros) |
+| note | BYTEA | sim | **P1, cifrado** | Observação da pessoa |
+| category_id | UUID | sim | P3 | Categoria (FK composta) |
+| category_source | VARCHAR(6) | sim | P3 | `rule` ou `manual` (escolha manual nunca é trocada por regra) |
+| origin | VARCHAR(6) | não | P3 | `manual` ou `ofx` |
+| dedupe_key | VARCHAR(64) | não | P3 | HMAC do FITID, ou de data + valor + descrição + ordem; único por conta |
+| transfer_id | UUID | sim | P3 | O mesmo nos dois lados de uma transferência |
+
+- **Índices:** `(user_id, posted_on)`, `(account_id, posted_on)`, `import_id`, `(user_id, transfer_id)` parcial (só transferências); único `(account_id, dedupe_key)`.
+
+### `finance_rules`
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+|---|---|---|---|---|
+| id / user_id | UUID | não | P3 | Identificador e dono |
+| pattern | BYTEA | não | **P1, cifrado** | Texto normalizado ("descrição contém"); costuma trazer nomes |
+| category_id | UUID | não | P3 | Categoria (FK composta) |
+| account_id | UUID | sim | P3 | Só nesta conta (FK composta, cascade) |
+| min_amount / max_amount | NUMERIC(20,2) | sim | P3 | Faixa de valor absoluto (check: mín ≤ máx) |
+
 ## `ticker_aliases`
 
 Troca de código do ativo, de-para (desde a 0018, ADR 0013): "o código antigo agora é o novo", 1 para 1. Por pessoa; vale em todas as carteiras dela e nas importações futuras.

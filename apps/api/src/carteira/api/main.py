@@ -23,6 +23,7 @@ from carteira.api.routes import (
     asset_profiles,
     auth,
     corporate_events,
+    finance,
     holdings,
     income,
     ledger,
@@ -79,7 +80,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             ip = request.client.host if request.client else "desconhecido"
             # Trocas de código recalculam a pessoa inteira: custo de importação.
             heavy = request.url.path.startswith(
-                ("/imports", "/portfolio/preview", "/assets/aliases")
+                (
+                    "/imports",
+                    "/portfolio/preview",
+                    "/assets/aliases",
+                    "/finance/imports",
+                    "/finance/rules",
+                    "/finance/transfers",
+                )
             )
             if not limiter.allow(request.cookies.get(SESSION_COOKIE), ip, is_import=heavy):
                 return JSONResponse(
@@ -153,6 +161,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(tax.router)
     app.include_router(two_factor.router)
     app.include_router(portfolios.router)
+    app.include_router(finance.router)
 
     # Prévia de carteira sem login: só em local/test.
     if not settings.is_protected_env:

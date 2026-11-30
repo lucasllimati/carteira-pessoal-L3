@@ -74,7 +74,7 @@ def test_export_has_account_imports_and_trades_as_decimal_strings(api: TestClien
     )
     body = response.json()
     assert body["format"] == "carteira-export"
-    assert body["version"] == 14
+    assert body["version"] == 15
     assert body["tax_opening_losses"] == []
     assert body["watchlist"] == []
     assert body["asset_settings"] == []
@@ -236,6 +236,30 @@ def test_delete_account_removes_everything_and_ends_the_session(
     assert api.put("/assets/aliases", json=alias, headers=WEB).status_code == 200
     imported = api.get("/trades", headers=WEB).json()[0]
     assert api.delete(f"/trades/{imported['id']}", headers=WEB).status_code == 204
+    # Finanças (ADR 0014): conta, lançamento e categorias padrão saem com a conta.
+    conta = {"name": "Conta", "institution": "inter", "opening_date": "2026-11-01"}
+    finance_account = api.post("/finance/accounts", json=conta, headers=WEB).json()["id"]
+    entry = {
+        "account_id": finance_account,
+        "posted_on": "2026-11-02",
+        "amount": "-1.00",
+        "description": "Café",
+        "category_id": api.get("/finance/categories", headers=WEB).json()[0]["id"],
+    }
+    created = api.post("/finance/transactions", json=entry, headers=WEB).json()["id"]
+    rule = {"transaction_id": created, "category_id": entry["category_id"]}
+    assert api.post("/finance/rules", json=rule, headers=WEB).status_code == 201
+    statement = (
+        b"<OFX><STMTRS><CURDEF>BRL<BANKTRANLIST><STMTTRN><DTPOSTED>20261103"
+        b"<TRNAMT>-2,00<FITID>F1<MEMO>Padaria</STMTTRN></BANKTRANLIST></STMTRS></OFX>"
+    )
+    imported = api.post(
+        "/finance/imports",
+        data={"account_id": finance_account},
+        files={"file": ("x.ofx", statement, "application/octet-stream")},
+        headers=WEB,
+    )
+    assert imported.status_code == 201, imported.text
 
     assert delete_account(api) == 204
 
@@ -269,6 +293,11 @@ def test_delete_account_removes_everything_and_ends_the_session(
             "income_auto_dismissals",
             "ticker_aliases",
             "import_exclusions",
+            "finance_accounts",
+            "finance_categories",
+            "finance_transactions",
+            "finance_imports",
+            "finance_rules",
         ):
             assert connection.scalar(text(f"SELECT count(*) FROM {table}")) == 0  # noqa: S608
 

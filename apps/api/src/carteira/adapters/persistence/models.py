@@ -420,6 +420,181 @@ class ImportExclusionRow(_Timestamps, Base):
     dedupe_key: Mapped[str] = mapped_column(String(64))
 
 
+_FINANCE_KINDS = "('checking', 'savings', 'cash')"
+_CATEGORY_KINDS = "('expense', 'income')"
+
+
+class FinanceAccountRow(_Timestamps, Base):
+    """Conta de Finanças (ADR 0014): corrente, poupança ou dinheiro, por pessoa.
+
+    O número da conta nunca fica em claro: `number_last4` (4 últimos dígitos, cifrados
+    com a chave da pessoa) e `number_mac` (HMAC do número, para reconhecer o OFX).
+    `bank_balance` é o saldo que o último OFX trouxe, só para conferência."""
+
+    __tablename__ = "finance_accounts"
+    __table_args__ = (
+        UniqueConstraint("user_id", "id"),
+        UniqueConstraint("user_id", "name"),
+        # Um número de conta (HMAC) em uma conta só da pessoa: o OFX acha a conta certa.
+        Index(
+            "uq_finance_accounts__user_id_number_mac",
+            "user_id",
+            "number_mac",
+            unique=True,
+            postgresql_where=text("number_mac IS NOT NULL"),
+        ),
+        CheckConstraint(f"kind IN {_FINANCE_KINDS}", name="kind_valid"),
+        CheckConstraint(f"currency IN {_CURRENCIES}", name="currency_valid"),
+        CheckConstraint("char_length(name) BETWEEN 1 AND 60", name="name_length"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(60))
+    institution: Mapped[str] = mapped_column(String(20))
+    kind: Mapped[str] = mapped_column(String(12))
+    currency: Mapped[str] = mapped_column(String(3))
+    opening_balance: Mapped[Decimal] = mapped_column(Numeric(20, 2), server_default="0")
+    opening_date: Mapped[date] = mapped_column(Date)
+    number_last4: Mapped[bytes | None] = mapped_column(LargeBinary)
+    number_mac: Mapped[str | None] = mapped_column(String(64))
+    bank_balance: Mapped[Decimal | None] = mapped_column(Numeric(20, 2))
+    bank_balance_date: Mapped[date | None] = mapped_column(Date)
+    is_archived: Mapped[bool] = mapped_column(Boolean, server_default="false")
+
+
+class FinanceCategoryRow(_Timestamps, Base):
+    """Categoria de gasto ou receita da pessoa (as padrão entram no primeiro acesso)."""
+
+    __tablename__ = "finance_categories"
+    __table_args__ = (
+        UniqueConstraint("user_id", "id"),
+        UniqueConstraint("user_id", "kind", "name"),
+        CheckConstraint(f"kind IN {_CATEGORY_KINDS}", name="kind_valid"),
+        CheckConstraint("char_length(name) BETWEEN 1 AND 40", name="name_length"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(8))
+    name: Mapped[str] = mapped_column(String(40))
+
+
+class FinanceImportRow(_Timestamps, Base):
+    """Arquivo OFX importado numa conta (desfazer apaga os lançamentos dele)."""
+
+    __tablename__ = "finance_imports"
+    __table_args__ = (
+        UniqueConstraint("user_id", "id"),
+        UniqueConstraint("account_id", "file_sha256"),
+        Index(None, "user_id"),
+        ForeignKeyConstraint(
+            ["user_id", "account_id"],
+            ["finance_accounts.user_id", "finance_accounts.id"],
+            ondelete="CASCADE",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    account_id: Mapped[uuid.UUID] = mapped_column()
+    file_name: Mapped[str] = mapped_column(String(255))
+    file_sha256: Mapped[str] = mapped_column(String(64))
+    rows_read: Mapped[int] = mapped_column(Integer)
+    rows_inserted: Mapped[int] = mapped_column(Integer)
+    # HMAC do número da conta que esta importação gravou (primeiro OFX): desfazer o
+    # esquece, só se a conta ainda tiver esse número.
+    saved_number_mac: Mapped[str | None] = mapped_column(String(64))
+
+
+class FinanceTransactionRow(_Timestamps, Base):
+    """Lançamento de Finanças: saída negativa, na moeda da conta. A descrição (PIX traz
+    nome de terceiros) e a observação ficam cifradas com a chave da pessoa.
+
+    `category_source`: `rule` (regra aplicou) ou `manual` (a pessoa escolheu; regra nunca
+    troca). `transfer_id`: o mesmo nos dois lados de uma transferência (não é gasto nem
+    receita)."""
+
+    __tablename__ = "finance_transactions"
+    __table_args__ = (
+        UniqueConstraint("account_id", "dedupe_key"),
+        Index(None, "user_id", "posted_on"),
+        Index(None, "account_id", "posted_on"),
+        Index(None, "import_id"),
+        Index(
+            "ix_finance_transactions__user_id_transfer_id",
+            "user_id",
+            "transfer_id",
+            postgresql_where=text("transfer_id IS NOT NULL"),
+        ),
+        CheckConstraint("amount <> 0", name="amount_not_zero"),
+        CheckConstraint("origin IN ('manual', 'ofx')", name="origin_valid"),
+        CheckConstraint(
+            "category_source IS NULL OR category_source IN ('rule', 'manual')",
+            name="category_source_valid",
+        ),
+        ForeignKeyConstraint(
+            ["user_id", "account_id"],
+            ["finance_accounts.user_id", "finance_accounts.id"],
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["user_id", "category_id"],
+            ["finance_categories.user_id", "finance_categories.id"],
+        ),
+        ForeignKeyConstraint(
+            ["user_id", "import_id"],
+            ["finance_imports.user_id", "finance_imports.id"],
+            ondelete="CASCADE",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    account_id: Mapped[uuid.UUID] = mapped_column()
+    import_id: Mapped[uuid.UUID | None] = mapped_column()
+    posted_on: Mapped[date] = mapped_column(Date)
+    amount: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+    description: Mapped[bytes] = mapped_column(LargeBinary)
+    note: Mapped[bytes | None] = mapped_column(LargeBinary)
+    category_id: Mapped[uuid.UUID | None] = mapped_column()
+    category_source: Mapped[str | None] = mapped_column(String(6))
+    origin: Mapped[str] = mapped_column(String(6))
+    dedupe_key: Mapped[str] = mapped_column(String(64))
+    transfer_id: Mapped[uuid.UUID | None] = mapped_column()
+
+
+class FinanceRuleRow(_Timestamps, Base):
+    """Regra de categoria: "descrição contém o texto" (cifrado: costuma trazer nomes),
+    opcionalmente numa conta e numa faixa de valor absoluto."""
+
+    __tablename__ = "finance_rules"
+    __table_args__ = (
+        Index(None, "user_id"),
+        CheckConstraint(
+            "min_amount IS NULL OR max_amount IS NULL OR min_amount <= max_amount",
+            name="range_valid",
+        ),
+        ForeignKeyConstraint(
+            ["user_id", "category_id"],
+            ["finance_categories.user_id", "finance_categories.id"],
+        ),
+        ForeignKeyConstraint(
+            ["user_id", "account_id"],
+            ["finance_accounts.user_id", "finance_accounts.id"],
+            ondelete="CASCADE",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    pattern: Mapped[bytes] = mapped_column(LargeBinary)
+    category_id: Mapped[uuid.UUID] = mapped_column()
+    account_id: Mapped[uuid.UUID | None] = mapped_column()
+    min_amount: Mapped[Decimal | None] = mapped_column(Numeric(20, 2))
+    max_amount: Mapped[Decimal | None] = mapped_column(Numeric(20, 2))
+
+
 class AuditEventRow(_Timestamps, Base):
     """O que mudou na conta e quando (sem valores). Apagar a conta apaga junto."""
 

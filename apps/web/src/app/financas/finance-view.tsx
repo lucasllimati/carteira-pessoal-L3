@@ -1,0 +1,181 @@
+"use client";
+
+import { useCallback, useState } from "react";
+
+import { LoadError } from "@/components/load-error";
+import { usePortfolio } from "@/components/portfolio-provider";
+import { useResource } from "@/components/use-resource";
+import * as api from "@/lib/api";
+import { currentMonth, shiftMonth } from "@/lib/finance";
+import { formatMonthLong } from "@/lib/format";
+
+import { AccountsTab } from "./accounts-tab";
+import { ImportTab } from "./import-tab";
+import { SummaryTab } from "./summary-tab";
+import { TransactionsTab } from "./transactions-tab";
+
+type Tab = "summary" | "transactions" | "accounts" | "import";
+const TABS: { value: Tab; label: string }[] = [
+  { value: "summary", label: "Resumo" },
+  { value: "transactions", label: "Lançamentos" },
+  { value: "accounts", label: "Contas" },
+  { value: "import", label: "Importar" },
+];
+
+/**
+ * Finanças (ADR 0014): contas, gastos e receitas do dia a dia, por pessoa (não pela
+ * carteira de investimentos em uso). Contas e categorias são lidas uma vez e passadas
+ * às abas; o mês vale para o Resumo e os Lançamentos.
+ */
+export function FinanceView() {
+  const { hidden } = usePortfolio();
+  const accounts = useResource(api.listFinanceAccounts);
+  const categories = useResource(api.listFinanceCategories);
+  const [tab, setTab] = useState<Tab>("summary");
+  const [month, setMonth] = useState(() => currentMonth());
+  const [version, setVersion] = useState(0);
+  const changed = useCallback(async () => {
+    setVersion((value) => value + 1);
+    await Promise.all([accounts.reload(), categories.reload()]);
+  }, [accounts, categories]);
+
+  const ready = accounts.state.kind === "ready" && categories.state.kind === "ready";
+  const failed =
+    accounts.state.kind === "error"
+      ? accounts.state
+      : categories.state.kind === "error"
+        ? categories.state
+        : null;
+
+  return (
+    <div className="flex flex-col gap-6">
+      <h1 className="sr-only">Finanças</h1>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <p className="text-muted max-w-prose text-sm">
+          Contas, gastos e receitas do dia a dia. Importe o extrato OFX do banco ou lance à mão; as
+          categorias aprendem com as suas correções. Descrições ficam cifradas.
+        </p>
+        <div
+          role="group"
+          aria-label="Parte de Finanças"
+          className="bg-mist inline-flex flex-wrap rounded-full p-1 text-sm font-medium"
+        >
+          {TABS.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              aria-pressed={tab === option.value}
+              onClick={() => setTab(option.value)}
+              className={`focus-visible:outline-brand rounded-full px-4 py-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 ${
+                tab === option.value ? "bg-accent text-on-accent" : "text-muted hover:text-ink"
+              }`}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {(tab === "summary" || tab === "transactions") && (
+        <MonthNav month={month} onChange={setMonth} />
+      )}
+
+      {failed && (
+        <LoadError
+          message={failed.message}
+          onRetry={async () => {
+            await Promise.all([accounts.reload(), categories.reload()]);
+          }}
+        />
+      )}
+      {!ready && !failed && (
+        <div role="status" className="grid gap-4 sm:grid-cols-3">
+          <span className="sr-only">Carregando Finanças…</span>
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="bg-surface h-24 animate-pulse rounded-2xl" />
+          ))}
+        </div>
+      )}
+      {ready && accounts.state.kind === "ready" && categories.state.kind === "ready" && (
+        <>
+          {tab === "summary" && (
+            <SummaryTab
+              key={`${month}-${version}`}
+              month={month}
+              categories={categories.state.data}
+              hidden={hidden}
+              onChanged={changed}
+              onOpen={setTab}
+            />
+          )}
+          {tab === "transactions" && (
+            <TransactionsTab
+              key={`${month}-${version}`}
+              month={month}
+              accounts={accounts.state.data}
+              categories={categories.state.data}
+              hidden={hidden}
+              onChanged={changed}
+            />
+          )}
+          {tab === "accounts" && (
+            <AccountsTab
+              accounts={accounts.state.data}
+              categories={categories.state.data}
+              hidden={hidden}
+              onChanged={changed}
+            />
+          )}
+          {tab === "import" && (
+            <ImportTab
+              accounts={accounts.state.data}
+              categories={categories.state.data}
+              hidden={hidden}
+              onChanged={changed}
+              onOpen={setTab}
+            />
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function MonthNav({ month, onChange }: { month: string; onChange: (month: string) => void }) {
+  const long = formatMonthLong(month);
+  const label = long.charAt(0).toUpperCase() + long.slice(1);
+  return (
+    <div className="flex items-center gap-2" role="group" aria-label="Mês">
+      <button
+        type="button"
+        onClick={() => onChange(shiftMonth(month, -1))}
+        aria-label="Mês anterior"
+        className="border-line hover:bg-mist focus-visible:outline-brand rounded-full border px-3 py-1.5 text-sm focus-visible:outline-2"
+      >
+        ←
+      </button>
+      <p aria-live="polite" className="min-w-40 text-center font-semibold">
+        {label}
+      </p>
+      <button
+        type="button"
+        onClick={() => onChange(shiftMonth(month, 1))}
+        aria-label="Próximo mês"
+        className="border-line hover:bg-mist focus-visible:outline-brand rounded-full border px-3 py-1.5 text-sm focus-visible:outline-2"
+      >
+        →
+      </button>
+      {month !== currentMonth() && (
+        <button
+          type="button"
+          onClick={() => onChange(currentMonth())}
+          className="text-brand text-sm font-medium hover:underline"
+        >
+          Este mês
+        </button>
+      )}
+    </div>
+  );
+}
+
+export type TabName = Tab;
