@@ -247,8 +247,8 @@ def test_delete_account_removes_everything_and_ends_the_session(
         "category_id": api.get("/finance/categories", headers=WEB).json()[0]["id"],
     }
     created = api.post("/finance/transactions", json=entry, headers=WEB).json()["id"]
-    rule = {"category_id": entry["category_id"], "apply_to_similar": True}
-    assert api.patch(f"/finance/transactions/{created}", json=rule, headers=WEB).status_code == 200
+    rule = {"transaction_id": created, "category_id": entry["category_id"]}
+    assert api.post("/finance/rules", json=rule, headers=WEB).status_code == 201
     statement = (
         b"<OFX><STMTRS><CURDEF>BRL<BANKTRANLIST><STMTTRN><DTPOSTED>20261103"
         b"<TRNAMT>-2,00<FITID>F1<MEMO>Padaria</STMTTRN></BANKTRANLIST></STMTRS></OFX>"

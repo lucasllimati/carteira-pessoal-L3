@@ -4,6 +4,7 @@ import { useCallback, useId, useState } from "react";
 
 import { LoadError } from "@/components/load-error";
 import { Modal } from "@/components/modal";
+import { RevealGate } from "@/components/reveal-gate";
 import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
@@ -15,6 +16,15 @@ const SMALL =
   "border-line bg-bg focus-visible:outline-brand rounded-lg border px-2 py-1 text-sm focus-visible:outline-2";
 
 type Filters = { account: string; category: string; q: string };
+
+/** Busca no navegador: o texto procurado (às vezes um nome) não vai à API nem ao log. */
+function plain(text: string): string {
+  return text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
+}
+
+function matches(description: string, query: string): boolean {
+  return query === "" || plain(description).includes(plain(query));
+}
 
 export function TransactionsTab({
   month,
@@ -38,9 +48,8 @@ export function TransactionsTab({
         account_id: filters.account || undefined,
         category_id: filters.category && filters.category !== "none" ? filters.category : undefined,
         uncategorized: filters.category === "none",
-        q: filters.q || undefined,
       }),
-    [month, filters],
+    [month, filters.account, filters.category],
   );
   const list = useResource(load);
   const [editing, setEditing] = useState<api.FinanceTransaction | "new" | null>(null);
@@ -121,7 +130,7 @@ export function TransactionsTab({
         <LoadError message={list.state.message} onRetry={list.reload} />
       )}
       {list.state.kind === "ready" &&
-        (list.state.data.length === 0 ? (
+        (list.state.data.filter((item) => matches(item.description, filters.q)).length === 0 ? (
           <p className="bg-surface border-line text-muted rounded-2xl border p-6 text-sm">
             {active.length === 0
               ? "Cadastre uma conta em Contas para lançar ou importar."
@@ -129,18 +138,20 @@ export function TransactionsTab({
           </p>
         ) : (
           <ul className="bg-surface border-line divide-line divide-y rounded-2xl border">
-            {list.state.data.map((item) => (
-              <Row
-                key={item.id}
-                item={item}
-                account={names.get(item.account_id) ?? "Conta"}
-                categories={categories}
-                hidden={hidden}
-                onEdit={() => setEditing(item)}
-                onReload={list.reload}
-                onChanged={refresh}
-              />
-            ))}
+            {list.state.data
+              .filter((item) => matches(item.description, filters.q))
+              .map((item) => (
+                <Row
+                  key={item.id}
+                  item={item}
+                  account={names.get(item.account_id) ?? "Conta"}
+                  categories={categories}
+                  hidden={hidden}
+                  onEdit={() => setEditing(item)}
+                  onReload={list.reload}
+                  onChanged={refresh}
+                />
+              ))}
           </ul>
         ))}
 
@@ -150,16 +161,18 @@ export function TransactionsTab({
         title={editing === "new" ? "Novo lançamento" : "Editar lançamento"}
       >
         {editing !== null && (
-          <TransactionForm
-            key={editing === "new" ? "novo" : editing.id}
-            saved={editing === "new" ? null : editing}
-            accounts={active}
-            categories={categories}
-            onSaved={async () => {
-              setEditing(null);
-              await refresh();
-            }}
-          />
+          <RevealGate hidden={hidden && editing !== "new"}>
+            <TransactionForm
+              key={editing === "new" ? "novo" : editing.id}
+              saved={editing === "new" ? null : editing}
+              accounts={active}
+              categories={categories}
+              onSaved={async () => {
+                setEditing(null);
+                await refresh();
+              }}
+            />
+          </RevealGate>
         )}
       </Modal>
     </div>
@@ -258,10 +271,7 @@ function Row({
 
   const applySimilar = (categoryId: string) =>
     run(async () => {
-      const result = await api.categorizeFinanceTransaction(item.id, {
-        category_id: categoryId,
-        apply_to_similar: true,
-      });
+      const result = await api.createRuleFrom(item.id, categoryId);
       setSimilar(null);
       return `Regra criada: ${result.recategorized} lançamento(s) parecido(s) também mudaram.`;
     });

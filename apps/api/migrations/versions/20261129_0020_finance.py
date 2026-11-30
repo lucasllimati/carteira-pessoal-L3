@@ -77,7 +77,7 @@ def upgrade() -> None:
     sa.Column('file_sha256', sa.String(length=64), nullable=False),
     sa.Column('rows_read', sa.Integer(), nullable=False),
     sa.Column('rows_inserted', sa.Integer(), nullable=False),
-    sa.Column('sets_account_number', sa.Boolean(), server_default='false', nullable=False),
+    sa.Column('saved_number_mac', sa.String(length=64), nullable=True),
     sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.ForeignKeyConstraint(['user_id', 'account_id'], ['finance_accounts.user_id', 'finance_accounts.id'], name=op.f('fk_finance_imports__user_id__finance_accounts'), ondelete='CASCADE'),
@@ -133,9 +133,16 @@ def upgrade() -> None:
     op.create_index(op.f('ix_finance_transactions__account_id_posted_on'), 'finance_transactions', ['account_id', 'posted_on'], unique=False)
     op.create_index(op.f('ix_finance_transactions__import_id'), 'finance_transactions', ['import_id'], unique=False)
     op.create_index(op.f('ix_finance_transactions__user_id_posted_on'), 'finance_transactions', ['user_id', 'posted_on'], unique=False)
+    op.create_index(
+        'ix_finance_transactions__user_id_transfer_id',
+        'finance_transactions',
+        ['user_id', 'transfer_id'],
+        postgresql_where=sa.text('transfer_id IS NOT NULL'),
+    )
 
 
 def downgrade() -> None:
+    op.drop_index('ix_finance_transactions__user_id_transfer_id', table_name='finance_transactions')
     op.drop_index(op.f('ix_finance_transactions__user_id_posted_on'), table_name='finance_transactions')
     op.drop_index(op.f('ix_finance_transactions__import_id'), table_name='finance_transactions')
     op.drop_index(op.f('ix_finance_transactions__account_id_posted_on'), table_name='finance_transactions')

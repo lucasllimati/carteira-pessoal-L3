@@ -287,7 +287,13 @@ class CategorizeIn(BaseModel):
     category_id: uuid.UUID | None
     note: str | None = Field(default=None, max_length=500)
     change_note: bool = False
-    apply_to_similar: bool = False
+
+
+class RuleFromIn(BaseModel):
+    """ "Aplicar a parecidos": a categoria no lançamento e a regra para os outros."""
+
+    transaction_id: uuid.UUID
+    category_id: uuid.UUID
     pattern: str | None = Field(default=None, max_length=60)
 
 
@@ -336,8 +342,9 @@ def list_transactions(
     account_id: uuid.UUID | None = None,
     category_id: uuid.UUID | None = None,
     uncategorized: bool = False,
-    q: Annotated[str, Query(max_length=60)] = "",
 ) -> list[TransactionOut]:
+    """Os lançamentos de um mês. A busca por texto é feita no navegador: o texto
+    procurado (às vezes um nome) não vai na URL nem no log de acesso."""
     with _errors():
         # Sempre um mês (a busca decifra só o período, nunca o histórico inteiro).
         period = YearMonth.parse(month)
@@ -348,7 +355,6 @@ def list_transactions(
             account_id=account_id,
             category_id=category_id,
             uncategorized=uncategorized,
-            query=q,
         )
         return [_tx_out(item) for item in items]
 
@@ -366,19 +372,17 @@ def update_transaction(transaction_id: str, body: TransactionIn, fin: Fin) -> Re
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.patch("/transactions/{transaction_id}")
-def categorize(transaction_id: str, body: CategorizeIn, fin: Fin) -> CategorizeOut:
+@router.patch("/transactions/{transaction_id}", status_code=status.HTTP_204_NO_CONTENT)
+def categorize(transaction_id: str, body: CategorizeIn, fin: Fin) -> Response:
     with _errors():
-        result = tx_cases.categorize(
+        tx_cases.categorize(
             fin,
             _id(transaction_id, "Lançamento"),
             body.category_id,
             note=body.note,
             keep_note=not body.change_note,
-            apply_to_similar=body.apply_to_similar,
-            pattern=body.pattern,
         )
-    return CategorizeOut(rule_id=result.rule_id, recategorized=result.recategorized)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.delete("/transactions/{transaction_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -418,6 +422,14 @@ def list_rules(fin: Fin) -> list[RuleOut]:
             )
             for r in tx_cases.list_rules(fin)
         ]
+
+
+@router.post("/rules", status_code=status.HTTP_201_CREATED)
+def rule_from(body: RuleFromIn, fin: Fin) -> CategorizeOut:
+    """ "Aplicar a parecidos" (limite de alterações pesadas: percorre os lançamentos)."""
+    with _errors():
+        result = tx_cases.rule_from(fin, body.transaction_id, body.category_id, body.pattern)
+    return CategorizeOut(rule_id=result.rule_id, recategorized=result.recategorized)
 
 
 @router.delete("/rules/{rule_id}")

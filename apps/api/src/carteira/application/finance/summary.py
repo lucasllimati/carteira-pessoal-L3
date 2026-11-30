@@ -13,7 +13,10 @@ from decimal import Decimal
 
 from carteira.application.finance.accounts import AccountView, list_accounts
 from carteira.application.finance.context import Finance
-from carteira.application.finance.transactions import currencies, transfer_suggestions
+from carteira.application.finance.transactions import (
+    count_transfer_suggestions,
+    currencies,
+)
 from carteira.domain.calendar import YearMonth
 from carteira.domain.finance.categories import CategoryKind
 from carteira.domain.finance.transfers import MAX_DAYS
@@ -62,7 +65,7 @@ def month_summary(fin: Finance, month: YearMonth) -> MonthSummary:
         key=lambda t: (t.currency.value, t.kind.value, -t.total),
     )
     window = timedelta(days=MAX_DAYS)
-    pairs = transfer_suggestions(
+    pairs = count_transfer_suggestions(
         fin, start=month.first_day() - window, end=month.last_day() + window
     )
-    return MonthSummary(month, list_accounts(fin), totals, len(pairs))
+    return MonthSummary(month, list_accounts(fin), totals, pairs)

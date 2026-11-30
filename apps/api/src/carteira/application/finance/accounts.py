@@ -15,7 +15,7 @@ from datetime import date
 from decimal import Decimal
 
 from carteira.adapters.persistence.models import FinanceAccountRow, FinanceCategoryRow
-from carteira.application.finance.categorize import unlink_group
+from carteira.application.finance.categorize import unlink_groups
 from carteira.application.finance.context import (
     LAST4,
     Finance,
@@ -224,8 +224,7 @@ def delete_account(fin: Finance, account_id: uuid.UUID, confirmation: str | None
         for item in fin.repo.transactions_where(fin.user_id, account_id=account_id)
         if item.transfer_id is not None
     }
-    for group in groups:
-        unlink_group(fin, group)
+    unlink_groups(fin, groups)
     fin.repo.delete_account(fin.user_id, account_id)
     fin.audit.record(fin.user_id, "finance.account_deleted", f"conta {row.institution}")
 

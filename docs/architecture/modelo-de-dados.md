@@ -239,10 +239,10 @@ Por pessoa (não por carteira de investimentos). FKs compostas `(user_id, ...)`:
 | Coluna | Tipo | Nulo | PII | Descrição |
 |---|---|---|---|---|
 | id / user_id / account_id | UUID | não | P3 | Importação, dono e conta (FK composta, cascade) |
-| file_name | VARCHAR(255) | não | P3 | Nome limpo do arquivo, com sequências de 4 dígitos ou mais trocadas por `****` (o número da conta não fica em claro) |
+| file_name | VARCHAR(255) | não | P3 | Nome limpo do arquivo, com sequências de 3 dígitos ou mais (com ou sem separadores) trocadas por `****`: o número da conta e o CPF não ficam em claro |
 | file_sha256 | VARCHAR(64) | não | P3 | Hash do arquivo (único por conta: o mesmo arquivo responde "já importado") |
 | rows_read / rows_inserted | INTEGER | não | P3 | Contagens |
-| sets_account_number | BOOLEAN | não | P3 | Esta importação gravou o número da conta (desfazer o esquece) |
+| saved_number_mac | VARCHAR(64) | sim | P1 (HMAC) | O HMAC do número da conta que esta importação gravou: desfazer o esquece, só se a conta ainda tiver esse número |
 
 ### `finance_transactions`
 
@@ -261,7 +261,7 @@ Por pessoa (não por carteira de investimentos). FKs compostas `(user_id, ...)`:
 | dedupe_key | VARCHAR(64) | não | P3 | HMAC do FITID, ou de data + valor + descrição + ordem; único por conta |
 | transfer_id | UUID | sim | P3 | O mesmo nos dois lados de uma transferência |
 
-- **Índices:** `(user_id, posted_on)`, `(account_id, posted_on)`, `import_id`; único `(account_id, dedupe_key)`.
+- **Índices:** `(user_id, posted_on)`, `(account_id, posted_on)`, `import_id`, `(user_id, transfer_id)` parcial (só transferências); único `(account_id, dedupe_key)`.
 
 ### `finance_rules`
 

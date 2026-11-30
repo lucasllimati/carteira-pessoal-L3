@@ -163,9 +163,9 @@ def test_apply_to_similar_creates_a_rule_and_manual_choices_stay(api: TestClient
     upload(api, account_id, V1)
     names = categories(api)
     bakery = [t for t in transactions(api) if "Padaria" in str(t["description"])]
-    body = {"category_id": names["Alimentação"], "apply_to_similar": True}
+    body = {"transaction_id": bakery[0]["id"], "category_id": names["Alimentação"]}
 
-    result = api.patch(f"/finance/transactions/{bakery[0]['id']}", json=body, headers=WEB).json()
+    result = api.post("/finance/rules", json=body, headers=WEB).json()
 
     assert result["recategorized"] == 1
     after = {t["id"]: t for t in transactions(api)}
@@ -198,7 +198,7 @@ def test_rows_from_the_bank_only_change_category_and_note(api: TestClient) -> No
     assert api.delete(f"/finance/transactions/{item['id']}", headers=WEB).status_code == 409
     note = {"category_id": None, "note": "conferir", "change_note": True}
     assert (
-        api.patch(f"/finance/transactions/{item['id']}", json=note, headers=WEB).status_code == 200
+        api.patch(f"/finance/transactions/{item['id']}", json=note, headers=WEB).status_code == 204
     )
     assert {t["id"]: t for t in transactions(api)}[item["id"]]["note"] == "conferir"
     assert api.delete(f"/finance/imports/{result['import_id']}", headers=WEB).status_code == 204
@@ -250,9 +250,9 @@ def test_finance_belongs_to_its_owner(api: TestClient) -> None:
     result = upload(api, account_id, V1)
     tx = spend(api, account_id, "-5.00", "Café")
     names = categories(api)
-    api.patch(
-        f"/finance/transactions/{tx}",
-        json={"category_id": names["Alimentação"], "apply_to_similar": True},
+    api.post(
+        "/finance/rules",
+        json={"transaction_id": tx, "category_id": names["Alimentação"]},
         headers=WEB,
     )
     [rule] = api.get("/finance/rules", headers=WEB).json()
@@ -444,9 +444,9 @@ def test_the_other_side_of_a_transfer_goes_back_to_its_rule(api: TestClient) -> 
     result = upload(api, inter, ofx(line("S1", "5000,00", "Salario", day="05")))
     teaching = spend(api, itau, "-10.00", "Transferência para Inter", day="02")
     names = categories(api)
-    api.patch(
-        f"/finance/transactions/{teaching}",
-        json={"category_id": names["Outros"], "apply_to_similar": True},
+    api.post(
+        "/finance/rules",
+        json={"transaction_id": teaching, "category_id": names["Outros"]},
         headers=WEB,
     )
     partner = spend(api, itau, "-5000.00", "Transferência para Inter", day="05")
@@ -484,9 +484,9 @@ def test_an_income_rule_does_not_take_spending(api: TestClient) -> None:
     account_id = account(api)
     names = categories(api)
     pix_in = spend(api, account_id, "100.00", "PIX Fulano")
-    api.patch(
-        f"/finance/transactions/{pix_in}",
-        json={"category_id": names["Reembolsos"], "apply_to_similar": True},
+    api.post(
+        "/finance/rules",
+        json={"transaction_id": pix_in, "category_id": names["Reembolsos"]},
         headers=WEB,
     )
 
@@ -500,9 +500,9 @@ def test_a_rule_from_a_description_with_numbers_catches_the_next_ones(api: TestC
     account_id = account(api)
     names = categories(api)
     first = spend(api, account_id, "-23.00", "UBER *TRIP 8812 SAO PAULO")
-    api.patch(
-        f"/finance/transactions/{first}",
-        json={"category_id": names["Transporte"], "apply_to_similar": True},
+    api.post(
+        "/finance/rules",
+        json={"transaction_id": first, "category_id": names["Transporte"]},
         headers=WEB,
     )
 
@@ -585,3 +585,70 @@ def test_exporting_without_finance_writes_nothing(api: TestClient, engine: Engin
     assert body["finance"]["accounts"] == []
     with engine.connect() as connection:
         assert connection.scalar(text("SELECT count(*) FROM finance_categories")) == 0
+
+
+def test_a_cpf_with_separators_in_the_file_name_is_masked(api: TestClient) -> None:
+    sign_up(api)
+    account_id = account(api)
+
+    upload(api, account_id, ofx(line("M1", "-1,00")), name="extrato_123.456.789-00.ofx")
+
+    [item] = api.get("/finance/imports", headers=WEB).json()
+    assert item["file_name"] == "extrato_****.ofx"
+
+
+def test_undoing_an_import_keeps_a_number_changed_afterwards(api: TestClient) -> None:
+    sign_up(api)
+    account_id = account(api)
+    result = upload(api, account_id, ofx(line("K1", "-1,00"), account_number="11111-1"))
+    body = {
+        "name": "Conta Inter",
+        "institution": "inter",
+        "opening_date": "2026-11-01",
+        "number": "22222-2",
+    }
+    assert api.put(f"/finance/accounts/{account_id}", json=body, headers=WEB).status_code == 204
+
+    api.delete(f"/finance/imports/{result['import_id']}", headers=WEB)
+
+    assert accounts(api)["Conta Inter"]["last4"] == "2222"
+
+
+def test_another_person_reads_nothing_of_my_summary(api: TestClient) -> None:
+    sign_up(api, "ana@example.com")
+    a, b = account(api, "Conta A"), account(api, "Conta B")
+    spend(api, a, "-300.00", "TED da Ana", day="03")
+    spend(api, b, "300.00", "TED da Ana", day="03")
+    sign_up(api, "bia@example.com")
+
+    summary = api.get("/finance/summary", params={"month": "2026-11"}, headers=WEB).json()
+    suggestions = api.get("/finance/transfers/suggestions", headers=WEB).json()
+    names = api.get("/finance/categories", headers=WEB).json()
+
+    assert (summary["accounts"], summary["totals"], summary["transfer_suggestions"]) == ([], [], 0)
+    assert suggestions == []
+    assert "TED da Ana" not in str(names)
+
+
+def test_deleting_a_rule_keeps_what_another_rule_catches(api: TestClient) -> None:
+    sign_up(api)
+    account_id = account(api)
+    names = categories(api)
+    broad = spend(api, account_id, "-10.00", "MERCADO")
+    narrow = spend(api, account_id, "-12.00", "MERCADO LIVRE")
+    api.post(
+        "/finance/rules",
+        json={"transaction_id": broad, "category_id": names["Mercado"]},
+        headers=WEB,
+    )
+    api.post(
+        "/finance/rules",
+        json={"transaction_id": narrow, "category_id": names["Compras"]},
+        headers=WEB,
+    )
+    later = spend(api, account_id, "-15.00", "MERCADO LIVRE")
+    rules = {r["pattern"]: r["id"] for r in api.get("/finance/rules", headers=WEB).json()}
+
+    api.delete(f"/finance/rules/{rules['MERCADO LIVRE']}", headers=WEB)
+
+    assert {t["id"]: t for t in transactions(api)}[later]["category_id"] == names["Mercado"]

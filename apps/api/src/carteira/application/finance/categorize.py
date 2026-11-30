@@ -51,15 +51,41 @@ def recompute(
     return sum(len(ids) for ids in changes.values())
 
 
-def reapply_rules(fin: Finance) -> int:
-    """A categoria das regras em todo lançamento sem escolha manual (e fora de
-    transferência), depois de uma regra nova. Devolve quantos mudaram."""
-    return recompute(fin, fin.repo.transactions(fin.user_id))
-
-
-def unlink_group(fin: Finance, group: uuid.UUID) -> int:
-    """Desfaz a ligação e devolve as regras aos lados que ficam. Quantos lados havia."""
-    members = list(fin.repo.transactions_where(fin.user_id, transfer_id=group))
-    fin.repo.unlink_transfer(fin.user_id, group)
+def unlink_groups(fin: Finance, groups: Iterable[uuid.UUID]) -> int:
+    """Desfaz as transferências (num comando) e devolve os lados que ficam às regras,
+    decifradas uma vez. Quantos lançamentos soltou."""
+    wanted = set(groups)
+    if not wanted:
+        return 0
+    members = list(fin.repo.transactions_where(fin.user_id, transfer_ids=wanted))
+    released = fin.repo.unlink_transfers(fin.user_id, wanted)
     recompute(fin, members)
-    return len(members)
+    return released
+
+
+def apply_new_rule(fin: Finance, new: Rule) -> int:
+    """Uma regra nova: só os lançamentos em que ela casa podem mudar; neles a escolha
+    vale entre todas as regras. Linear (uma regra por linha), não regras vezes linhas."""
+    candidates = []
+    for row in fin.repo.transactions(fin.user_id):
+        if row.category_source == "manual" or row.transfer_id is not None:
+            continue
+        if new.matches(
+            normalize(fin.open(DESCRIPTION, row.description)), row.account_id, row.amount
+        ):
+            candidates.append(row)
+    return recompute(fin, candidates)
+
+
+def drop_rule_rows(fin: Finance, gone: Rule) -> int:
+    """Uma regra apagada: só o que ela casava (da categoria dela, vindo de regra) muda."""
+    touched = [
+        row
+        for row in fin.repo.transactions_where(
+            fin.user_id, category_id=gone.category_id, source="rule"
+        )
+        if gone.matches(
+            normalize(fin.open(DESCRIPTION, row.description)), row.account_id, row.amount
+        )
+    ]
+    return recompute(fin, touched)

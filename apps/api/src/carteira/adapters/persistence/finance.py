@@ -6,7 +6,7 @@ com a chave da pessoa.
 """
 
 import uuid
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -302,6 +302,7 @@ class FinanceRepository:
     def update_transaction(
         self, user_id: uuid.UUID, transaction_id: uuid.UUID, changes: dict[str, object]
     ) -> None:
+        # "fetch": quem leu a linha antes (recompute) vê os valores novos.
         self._session.execute(
             update(FinanceTransactionRow)
             .where(
@@ -309,6 +310,7 @@ class FinanceRepository:
                 FinanceTransactionRow.id == transaction_id,
             )
             .values(changes)
+            .execution_options(synchronize_session="fetch")
         )
 
     def set_category(
@@ -334,17 +336,18 @@ class FinanceRepository:
         self,
         user_id: uuid.UUID,
         *,
-        transfer_id: uuid.UUID | None = None,
+        transfer_ids: Collection[uuid.UUID] = (),
         category_id: uuid.UUID | None = None,
         source: str | None = None,
         account_id: uuid.UUID | None = None,
         import_id: uuid.UUID | None = None,
     ) -> Sequence[FinanceTransactionRow]:
-        """Lançamentos da pessoa por um critério (transferência, categoria e origem,
-        conta ou importação): para reaplicar regras só no que pode ter mudado."""
+        """Lançamentos da pessoa por um critério (transferências, categoria e origem, conta
+        ou importação): para reaplicar regras só no que pode ter mudado. Sem critério é erro
+        (seria a pessoa inteira)."""
         conditions = [FinanceTransactionRow.user_id == user_id]
-        if transfer_id is not None:
-            conditions.append(FinanceTransactionRow.transfer_id == transfer_id)
+        if transfer_ids:
+            conditions.append(FinanceTransactionRow.transfer_id.in_(list(transfer_ids)))
         if category_id is not None:
             conditions.append(FinanceTransactionRow.category_id == category_id)
         if source is not None:
@@ -353,6 +356,9 @@ class FinanceRepository:
             conditions.append(FinanceTransactionRow.account_id == account_id)
         if import_id is not None:
             conditions.append(FinanceTransactionRow.import_id == import_id)
+        if len(conditions) == 1:
+            msg = "transactions_where needs a criterion"
+            raise ValueError(msg)
         return self._session.scalars(select(FinanceTransactionRow).where(*conditions)).all()
 
     def delete_transaction(self, user_id: uuid.UUID, transaction_id: uuid.UUID) -> None:
@@ -373,16 +379,20 @@ class FinanceRepository:
         )
         return group
 
-    def unlink_transfer(self, user_id: uuid.UUID, group: uuid.UUID) -> int:
+    def unlink_transfers(self, user_id: uuid.UUID, groups: Collection[uuid.UUID]) -> int:
+        """Desfaz várias transferências num comando só. Quantos lançamentos soltou."""
+        if not groups:
+            return 0
         return len(
             self._session.scalars(
                 update(FinanceTransactionRow)
                 .where(
                     FinanceTransactionRow.user_id == user_id,
-                    FinanceTransactionRow.transfer_id == group,
+                    FinanceTransactionRow.transfer_id.in_(list(groups)),
                 )
                 .values(transfer_id=None)
                 .returning(FinanceTransactionRow.id)
+                .execution_options(synchronize_session="fetch")
             ).all()
         )
 

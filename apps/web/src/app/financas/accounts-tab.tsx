@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { LoadError } from "@/components/load-error";
 import { Modal } from "@/components/modal";
+import { RevealGate } from "@/components/reveal-gate";
 import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
@@ -67,14 +68,16 @@ export function AccountsTab({
         title={editing === "new" ? "Nova conta" : "Editar conta"}
       >
         {editing !== null && (
-          <AccountForm
-            key={editing === "new" ? "nova" : editing.id}
-            saved={editing === "new" ? null : editing}
-            onSaved={async () => {
-              setEditing(null);
-              await onChanged();
-            }}
-          />
+          <RevealGate hidden={hidden && editing !== "new"}>
+            <AccountForm
+              key={editing === "new" ? "nova" : editing.id}
+              saved={editing === "new" ? null : editing}
+              onSaved={async () => {
+                setEditing(null);
+                await onChanged();
+              }}
+            />
+          </RevealGate>
         )}
       </Modal>
     </div>

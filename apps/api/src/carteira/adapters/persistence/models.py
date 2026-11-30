@@ -502,8 +502,9 @@ class FinanceImportRow(_Timestamps, Base):
     file_sha256: Mapped[str] = mapped_column(String(64))
     rows_read: Mapped[int] = mapped_column(Integer)
     rows_inserted: Mapped[int] = mapped_column(Integer)
-    # Esta importação gravou o número da conta (primeiro OFX): desfazer a apaga junto.
-    sets_account_number: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    # HMAC do número da conta que esta importação gravou (primeiro OFX): desfazer o
+    # esquece, só se a conta ainda tiver esse número.
+    saved_number_mac: Mapped[str | None] = mapped_column(String(64))
 
 
 class FinanceTransactionRow(_Timestamps, Base):
@@ -520,6 +521,12 @@ class FinanceTransactionRow(_Timestamps, Base):
         Index(None, "user_id", "posted_on"),
         Index(None, "account_id", "posted_on"),
         Index(None, "import_id"),
+        Index(
+            "ix_finance_transactions__user_id_transfer_id",
+            "user_id",
+            "transfer_id",
+            postgresql_where=text("transfer_id IS NOT NULL"),
+        ),
         CheckConstraint("amount <> 0", name="amount_not_zero"),
         CheckConstraint("origin IN ('manual', 'ofx')", name="origin_valid"),
         CheckConstraint(

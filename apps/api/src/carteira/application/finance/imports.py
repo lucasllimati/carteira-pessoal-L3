@@ -30,7 +30,7 @@ from carteira.adapters.connectors.ofx.parser import (
 from carteira.adapters.persistence.finance import NewTransaction
 from carteira.adapters.persistence.models import FinanceAccountRow, FinanceImportRow
 from carteira.application.finance.accounts import account_mac
-from carteira.application.finance.categorize import rules, unlink_group
+from carteira.application.finance.categorize import rules, unlink_groups
 from carteira.application.finance.context import (
     DESCRIPTION,
     LAST4,
@@ -46,12 +46,14 @@ from carteira.domain.finance.rules import pick
 from carteira.domain.finance.text import normalize
 
 _MIN_DIGITS = 4
-_DIGITS = re.compile(r"\d{4,}")
+# 3 dígitos ou mais, mesmo com separadores (CPF 123.456.789-00, conta 12.345-6).
+_DIGITS = re.compile(r"\d(?:[\s./-]?\d){2,}")
 
 
 def safe_file_name(raw: str) -> str:
-    """Nome do arquivo sem sequências de 4 dígitos ou mais: bancos põem o número da conta
-    no nome (ex.: `NU_12345678_01NOV2026.ofx`), e ele fica em claro na lista."""
+    """Nome do arquivo sem sequências de 3 dígitos ou mais (com ou sem separadores):
+    bancos põem o número da conta ou o CPF no nome (ex.: `NU_12345678_01NOV.ofx`), e ele
+    fica em claro na lista."""
     return _DIGITS.sub("****", clean_file_name(raw))
 
 
@@ -230,7 +232,7 @@ def import_statement(
     )
     inserted = fin.repo.add_transactions(fin.user_id, row.id, new)
     row.rows_inserted = len(inserted)
-    row.sets_account_number = _remember_account(fin, account, statement)
+    row.saved_number_mac = _remember_account(fin, account, statement)
     fin.audit.record(
         fin.user_id, "finance.import", f"extrato OFX: {len(inserted)} lançamento(s) novo(s)"
     )
@@ -246,17 +248,19 @@ def import_statement(
     )
 
 
-def _remember_account(fin: Finance, account: FinanceAccountRow, statement: OfxStatement) -> bool:
+def _remember_account(
+    fin: Finance, account: FinanceAccountRow, statement: OfxStatement
+) -> str | None:
     """Primeiro OFX: guarda o número (HMAC e 4 últimos); saldo do banco mais recente.
-    Devolve se gravou o número (desfazer esta importação o esquece)."""
+    Devolve o HMAC que gravou (desfazer esta importação o esquece, se ainda for ele)."""
     number = statement.account_number
-    saved = False
+    saved = None
     if account.number_mac is None and number and sum(ch.isdigit() for ch in number) >= _MIN_DIGITS:
         try:
             account.number_mac = account_mac(fin, number)
             digits = "".join(ch for ch in number if ch.isdigit())
             account.number_last4 = fin.seal(LAST4, digits[-4:])
-            saved = True
+            saved = account.number_mac
         except DomainError:
             pass
     if statement.balance is not None and (
@@ -284,11 +288,12 @@ def undo_import(fin: Finance, import_id: uuid.UUID) -> None:
         for row in fin.repo.transactions_where(fin.user_id, import_id=import_id)
         if row.transfer_id is not None
     }
-    for group in groups:
-        unlink_group(fin, group)
-    if found.sets_account_number:
+    unlink_groups(fin, groups)
+    if found.saved_number_mac is not None:
         account = fin.repo.account(fin.user_id, found.account_id)
-        if account is not None:
+        # Só se a conta ainda tiver o número que esta importação gravou (a pessoa pode ter
+        # trocado ou outro extrato pode ter gravado outro depois).
+        if account is not None and account.number_mac == found.saved_number_mac:
             account.number_mac = account.number_last4 = None
     fin.repo.delete_import(fin.user_id, import_id)
     fin.audit.record(fin.user_id, "finance.import_undone", "extrato OFX desfeito")

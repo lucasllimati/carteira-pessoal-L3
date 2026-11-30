@@ -1361,14 +1361,12 @@ export function listFinanceTransactions(filters: {
   account_id?: string;
   category_id?: string;
   uncategorized?: boolean;
-  q?: string;
 }): Promise<FinanceTransaction[]> {
   const query = new URLSearchParams();
   query.set("month", filters.month);
   if (filters.account_id) query.set("account_id", filters.account_id);
   if (filters.category_id) query.set("category_id", filters.category_id);
   if (filters.uncategorized) query.set("uncategorized", "true");
-  if (filters.q) query.set("q", filters.q);
   return request<FinanceTransaction[]>(`/finance/transactions?${query.toString()}`);
 }
 export const createFinanceTransaction = (input: FinanceTransactionInput) =>
@@ -1377,19 +1375,15 @@ export const updateFinanceTransaction = (transactionId: string, input: FinanceTr
   jsonRequest<void>(`/finance/transactions/${id(transactionId)}`, "PUT", input);
 export const categorizeFinanceTransaction = (
   transactionId: string,
-  body: {
-    category_id: string | null;
-    apply_to_similar?: boolean;
-    pattern?: string | null;
-    note?: string | null;
-    change_note?: boolean;
-  },
-) =>
-  jsonRequest<{ rule_id: string | null; recategorized: number }>(
-    `/finance/transactions/${id(transactionId)}`,
-    "PATCH",
-    body,
-  );
+  body: { category_id: string | null; note?: string | null; change_note?: boolean },
+) => jsonRequest<void>(`/finance/transactions/${id(transactionId)}`, "PATCH", body);
+/** "Aplicar a parecidos": a categoria no lançamento e a regra para os outros. */
+export const createRuleFrom = (transactionId: string, categoryId: string, pattern?: string) =>
+  postJson<{ rule_id: string; recategorized: number }>("/finance/rules", {
+    transaction_id: transactionId,
+    category_id: categoryId,
+    pattern: pattern ?? null,
+  });
 export const deleteFinanceTransaction = (transactionId: string) =>
   jsonRequest<void>(`/finance/transactions/${id(transactionId)}`, "DELETE");
 
