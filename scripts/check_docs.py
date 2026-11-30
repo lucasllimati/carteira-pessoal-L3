@@ -14,10 +14,14 @@ Regras (sobre os arquivos no índice do git, ou seja, o que vai ser commitado):
      Code como regra, comando ou agente.
 4. Subpastas de `apps/api/tests/` espelham `src/` e não precisam de README
    próprio; o README de `tests/` cita cada uma.
+5. Todo caminho citado no mapa do projeto (`.claude/skills/project-map/SKILL.md`)
+   existe: o mapa é o atalho do Claude para não varrer pastas, e um mapa velho
+   manda para o lugar errado.
 
 Uso: uv run python scripts/check_docs.py
 """
 
+import re
 import subprocess
 import sys
 from collections import defaultdict
@@ -29,6 +33,14 @@ DOC_OVERRIDES = {PurePosixPath(".github"): "SOBRE.md"}
 IGNORED_FILES = {"README.md", "SOBRE.md", "__init__.py", "py.typed", ".gitkeep"}
 CLAUDE_DIR = PurePosixPath(".claude")
 MIRROR_ROOTS = (PurePosixPath("apps/api/tests"),)
+PROJECT_MAP = PurePosixPath(".claude/skills/project-map/SKILL.md")
+MAP_PREFIXES = {
+    "api": "apps/api/src/carteira/",
+    "test": "apps/api/tests/",
+    "web": "apps/web/src/",
+    "doc": "docs/",
+}
+MAP_PATH = re.compile(r"`((?:api|test|web|doc):[^`\s]+|(?:apps|docs|scripts)/[^`\s]+)`")
 
 
 def tracked_files() -> list[PurePosixPath]:
@@ -67,6 +79,23 @@ def check_claude(files: list[PurePosixPath]) -> list[str]:
     ]
 
 
+def check_map(files: list[PurePosixPath]) -> list[str]:
+    """Caminhos do mapa (`api:...`, `web:...`, `docs/...`) que não existem mais."""
+    path = ROOT / PROJECT_MAP
+    if not path.is_file():
+        return [f"{PROJECT_MAP} não existe"]
+    tracked = {str(f) for f in files}
+    problems = []
+    for cited in sorted(set(MAP_PATH.findall(path.read_text(encoding="utf-8")))):
+        prefix, sep, rest = cited.partition(":")
+        full = MAP_PREFIXES[prefix] + rest if sep else cited
+        is_dir = full.endswith("/")
+        found = any(f.startswith(full) for f in tracked) if is_dir else full in tracked
+        if not found:
+            problems.append(f"{PROJECT_MAP} cita `{cited}`, que não existe")
+    return problems
+
+
 def main() -> int:
     files = tracked_files()
     if hasattr(sys.stdout, "reconfigure"):
@@ -82,7 +111,7 @@ def main() -> int:
             if parent != PurePosixPath("."):
                 child_dirs[parent.parent].add(parent.name)
 
-    problems = check_claude(claude_files)
+    problems = check_claude(claude_files) + check_map(files)
     for directory in sorted(set(child_files) | set(child_dirs)):
         if is_mirror_subdir(directory):
             continue

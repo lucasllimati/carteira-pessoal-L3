@@ -18,13 +18,15 @@ Estrutura, qualidade, segurança de pipeline, configuração do Claude Code (ADR
 - ✅ Proventos recebidos: manual e Excel de Movimentação da B3, com indicadores, meses, ranking e yield on cost. Proventos automáticos estimados dos anúncios públicos da B3 (2026-11-24, ADR 0011). Pendente: conferência pelo Yahoo e agenda de proventos a receber.
 - ✅ Auditoria de mudanças (`audit_events`) visível em Conta.
 - Patrimônio e rentabilidade vs CDI/IBOV.
-- Central financeira: contas, categorias, categorização por regras, transferências, patrimônio líquido consolidado.
+- ✅ Central financeira F1 (2026-11-30, PR #60, ADR 0014): contas por pessoa, extrato OFX, categorias com regras, transferências e resumo do mês. Pendente: patrimônio líquido consolidado (investimentos + contas).
+- ✅ Edição dos lançamentos importados (2026-11-30, PR #59) e troca de código de-para (2026-11-30, PR #58, ADR 0013).
 
 ## Fase 2: Fiscal + finanças avançadas
 - ✅ Apuração mensal de IR por categoria, prejuízo a compensar, DARF (2026-11-20). Registro de DARF pago, com a situação de cada mês e avisos no menu e na Visão geral (2026-11-22). Pendente: day trade e exterior (PTAX).
 - ✅ IRPF anual: Bens e Direitos e rendimentos, com "copiar descrição" (2026-11-20). Pendente: exterior e valor de renda fixa (dúvidas 10 e 11).
 - Notas de corretagem SINACOR (taxas exatas).
-- Cartão: faturas e parcelamentos; recorrências; orçamento com alertas; fluxo de caixa projetado; tags; conciliação.
+- ✅ Cartão (F2, 2026-11-30, PR #61): faturas pelo fechamento, pagamento como transferência, parcelas previstas e importação de planilha CSV/XLSX.
+- Finanças F3 (próxima): orçamento × gasto com alertas, recorrências "a cada N meses", fluxo de caixa projetado de 12 meses e tela completa de regras. Depois: tags e conciliação.
 - Categorização com LLM opt-in.
 
 ## Fase 3: Família e planejamento
@@ -64,6 +66,6 @@ Ordem sugerida pelo valor para centralizar tudo e pelo que já existe no modelo 
 | 7  | **Metas de patrimônio e renda passiva**                                                                     | "Quando chego a R$ X" e "quanto falta para R$ Y por mês de proventos"                                           | Histórico (fase A) e proventos (fase A)                            |
 | 8  | **Agenda de proventos a receber**                                                                           | Data com e pagamento futuros; projeção dos próximos 12 meses                                                    | Fonte pública de eventos, opt-in                                   |
 | 9  | **Notas de corretagem (PDF SINACOR)**                                                                       | Custos exatos por operação e IRRF                                                                               | Conector novo                                                      |
-| 10 | **Central financeira (Mobills)**: OFX, categorias com regras, orçamento, cartões                            | Gastos e investimentos no mesmo lugar; patrimônio líquido completo                                              | Modelo de contas e lançamentos financeiros                         |
+| 10 | ✅ **Central financeira (Mobills)**: OFX, categorias com regras, cartões (F1 e F2; orçamento na F3)                            | Gastos e investimentos no mesmo lugar; patrimônio líquido completo                                              | Modelo de contas e lançamentos financeiros                         |
 | 11 | **Análise da carteira**: concentração, setores, melhores e piores do período, alertas de desequilíbrio      | Insights que hoje exigem planilha                                                                               | Classes (fase A) e cotações                                        |
 | 12 | **Família e celular**: convite com visão consolidada só leitura; PWA instalável com avisos (data com, DARF) | Pedido original do projeto                                                                                      | Auditoria (fase A) e Cloudflare Tunnel                             |

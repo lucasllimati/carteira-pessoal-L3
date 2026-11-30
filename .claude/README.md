@@ -61,6 +61,8 @@ Cada skill é uma pasta com `SKILL.md` (quando usar + passos) e, se precisar, `r
 | `data-doc` | Dicionário de dados, ER em Mermaid, README de conector |
 | `sql-review` | Query lenta ou agregação nova (EXPLAIN, índices) |
 | `adr` | Registrar decisão de arquitetura |
+| `project-map` | **Antes de explorar:** mapa funcionalidade → arquivos (domínio, rota, tela, testes, ADR) e "onde mexer para...". O `check_docs.py` recusa caminho do mapa que não existe; ao mover ou criar arquivos de uma funcionalidade, atualize a linha dela |
+| `qa-browser` | Conferir telas no navegador: `scripts/qa.sh` sobe banco de demonstração, API e web sem ler o `.env`; `scripts/qa_kit.py` traz pessoa sintética, axe, rolagem lateral e prints para roteiros Playwright |
 
 ## agents/ (contexto isolado)
 
