@@ -7,6 +7,7 @@ class AccountKind(StrEnum):
     CHECKING = "checking"  # conta corrente ou de pagamento
     SAVINGS = "savings"  # poupança
     CASH = "cash"  # dinheiro vivo
+    CREDIT_CARD = "credit_card"  # cartão de crédito (F2): fatura por fechamento
 
 
 class Institution(StrEnum):

@@ -16,11 +16,13 @@ from sqlalchemy import (
     Integer,
     LargeBinary,
     Numeric,
+    SmallInteger,
     String,
     UniqueConstraint,
     func,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from carteira.adapters.persistence.db import Base
@@ -420,7 +422,7 @@ class ImportExclusionRow(_Timestamps, Base):
     dedupe_key: Mapped[str] = mapped_column(String(64))
 
 
-_FINANCE_KINDS = "('checking', 'savings', 'cash')"
+_FINANCE_KINDS = "('checking', 'savings', 'cash', 'credit_card')"
 _CATEGORY_KINDS = "('expense', 'income')"
 
 
@@ -446,6 +448,16 @@ class FinanceAccountRow(_Timestamps, Base):
         CheckConstraint(f"kind IN {_FINANCE_KINDS}", name="kind_valid"),
         CheckConstraint(f"currency IN {_CURRENCIES}", name="currency_valid"),
         CheckConstraint("char_length(name) BETWEEN 1 AND 60", name="name_length"),
+        CheckConstraint(
+            "(kind = 'credit_card') = (closing_day IS NOT NULL AND due_day IS NOT NULL)",
+            name="card_days",
+        ),
+        CheckConstraint(
+            "(closing_day IS NULL OR closing_day BETWEEN 1 AND 31) "
+            "AND (due_day IS NULL OR due_day BETWEEN 1 AND 31)",
+            name="card_days_range",
+        ),
+        CheckConstraint("credit_limit IS NULL OR credit_limit > 0", name="credit_limit_positive"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
@@ -461,6 +473,15 @@ class FinanceAccountRow(_Timestamps, Base):
     bank_balance: Mapped[Decimal | None] = mapped_column(Numeric(20, 2))
     bank_balance_date: Mapped[date | None] = mapped_column(Date)
     is_archived: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    # Cartão de crédito (desde a 0021): dias de fechamento e vencimento (1 a 31; dia que
+    # o mês não tem vira o último), limite e a conta que paga a fatura (da mesma pessoa,
+    # conferida na aplicação; apagar a conta pagadora limpa o campo).
+    closing_day: Mapped[int | None] = mapped_column(SmallInteger)
+    due_day: Mapped[int | None] = mapped_column(SmallInteger)
+    credit_limit: Mapped[Decimal | None] = mapped_column(Numeric(20, 2))
+    payment_account_id: Mapped[uuid.UUID | None] = mapped_column()
+    # Colunas da planilha (CSV/XLSX) desta conta, lembradas da última importação.
+    table_mapping: Mapped[dict[str, object] | None] = mapped_column(JSONB)
 
 
 class FinanceCategoryRow(_Timestamps, Base):
@@ -528,7 +549,7 @@ class FinanceTransactionRow(_Timestamps, Base):
             postgresql_where=text("transfer_id IS NOT NULL"),
         ),
         CheckConstraint("amount <> 0", name="amount_not_zero"),
-        CheckConstraint("origin IN ('manual', 'ofx')", name="origin_valid"),
+        CheckConstraint("origin IN ('manual', 'ofx', 'table')", name="origin_valid"),
         CheckConstraint(
             "category_source IS NULL OR category_source IN ('rule', 'manual')",
             name="category_source_valid",

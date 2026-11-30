@@ -30,6 +30,9 @@ export function ImportTab({
   const [accountId, setAccountId] = useState(active[0]?.id ?? "");
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<api.FinancePreview | null>(null);
+  // Colunas da planilha escolhidas pela pessoa (null = as lembradas ou o modelo pronto).
+  const [mapping, setMapping] = useState<api.TableMapping | null>(null);
+  const [changing, setChanging] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const imports = useResource(api.listFinanceImports);
@@ -65,13 +68,13 @@ export function ImportTab({
   const look = () =>
     run(async () => {
       if (!file) return;
-      setPreview(await api.previewStatement(accountId, file));
+      setPreview(await api.previewStatement(accountId, file, mapping));
     });
 
   const confirm = () =>
     run(async () => {
       if (!file) return;
-      const result = await api.importStatement(accountId, file);
+      const result = await api.importStatement(accountId, file, mapping ?? preview?.mapping);
       setPreview(null);
       setFile(null);
       setMessage({
@@ -84,19 +87,22 @@ export function ImportTab({
     });
 
   const fresh = preview ? preview.rows.filter((row) => !row.duplicate).length : 0;
-  const blocked = preview !== null && (preview.account_mismatch || preview.currency_mismatch);
+  const blocked =
+    preview !== null &&
+    (preview.account_mismatch || preview.currency_mismatch || preview.kind_mismatch);
 
   return (
     <div className="flex flex-col gap-8">
       <section aria-labelledby="fin-import" className="flex flex-col gap-4">
         <div>
           <h2 id="fin-import" className="font-semibold">
-            Importar extrato OFX
+            Importar extrato ou fatura
           </h2>
           <p className="text-muted max-w-prose text-sm">
-            No app ou site do banco, exporte o extrato da conta em OFX (Money/Quicken). Importar o
-            mesmo período de novo não duplica nada. Cartão de crédito e planilhas chegam na próxima
-            etapa.
+            No app ou site do banco, exporte o extrato da conta ou a fatura do cartão em OFX
+            (Money/Quicken), CSV ou Excel. Na primeira planilha de uma conta você escolhe as colunas
+            (o Nubank já é reconhecido); elas ficam lembradas. Importar o mesmo período de novo não
+            duplica nada.
           </p>
         </div>
         <div className="flex flex-wrap items-end gap-3">
@@ -122,10 +128,12 @@ export function ImportTab({
             <input
               id={fileId}
               type="file"
-              accept=".ofx,.OFX,application/x-ofx"
+              accept=".ofx,.OFX,.csv,.CSV,.xlsx,.XLSX,application/x-ofx,text/csv"
               onChange={(e) => {
                 setFile(e.target.files?.[0] ?? null);
                 setPreview(null);
+                setMapping(null);
+                setChanging(false);
               }}
               className="text-sm"
             />
@@ -146,8 +154,41 @@ export function ImportTab({
           {message?.text ?? ""}
         </p>
 
-        {preview && (
+        {preview && (preview.needs_mapping || changing) && (
+          <MappingForm
+            headers={preview.headers}
+            sample={preview.sample}
+            initial={preview.mapping}
+            hidden={hidden}
+            busy={busy}
+            onChoose={(chosen) =>
+              void run(async () => {
+                if (!file) return;
+                setMapping(chosen);
+                setChanging(false);
+                setPreview(await api.previewStatement(accountId, file, chosen));
+              })
+            }
+          />
+        )}
+        {preview && !preview.needs_mapping && !changing && (
           <div className="bg-surface border-line flex flex-col gap-3 rounded-2xl border p-4">
+            {preview.origin === "table" && (
+              <button
+                type="button"
+                onClick={() => setChanging(true)}
+                className="text-brand self-start text-sm font-medium hover:underline"
+              >
+                Trocar colunas
+              </button>
+            )}
+            {preview.kind_mismatch && (
+              <p className="text-loss text-sm">
+                {account?.kind === "credit_card"
+                  ? "Este arquivo é o extrato de uma conta: importe numa conta, não no cartão."
+                  : "Este arquivo é a fatura de um cartão: importe num cartão (cadastre em Contas)."}
+              </p>
+            )}
             {preview.already_imported && (
               <p className="text-sm">Este arquivo já foi importado nesta conta.</p>
             )}
@@ -236,7 +277,8 @@ export function ImportTab({
               <ul className="text-muted text-xs">
                 {preview.errors.map((error) => (
                   <li key={error.line}>
-                    Lançamento {error.line}: {error.message}
+                    {preview.origin === "table" ? "Linha" : "Lançamento"} {error.line}:{" "}
+                    {error.message}
                   </li>
                 ))}
               </ul>
@@ -313,5 +355,173 @@ export function ImportTab({
           ))}
       </section>
     </div>
+  );
+}
+
+const NONE = "";
+
+/** Escolher as colunas da planilha (primeira vez numa conta, formato desconhecido). */
+function MappingForm({
+  headers,
+  sample,
+  initial,
+  hidden,
+  busy,
+  onChoose,
+}: {
+  headers: string[];
+  sample: string[][];
+  initial: api.TableMapping | null;
+  hidden: boolean;
+  busy: boolean;
+  onChoose: (mapping: api.TableMapping) => void;
+}) {
+  const [values, setValues] = useState({
+    date: initial?.date ?? headers[0] ?? NONE,
+    description: initial?.description ?? headers[1] ?? NONE,
+    split: Boolean(initial?.debit && initial?.credit),
+    amount: initial?.amount ?? headers[2] ?? NONE,
+    debit: initial?.debit ?? NONE,
+    credit: initial?.credit ?? NONE,
+    identifier: initial?.identifier ?? NONE,
+    date_format: (initial?.date_format ?? "dmy") as "dmy" | "ymd",
+    invert: initial?.invert ?? false,
+  });
+  const set = (key: keyof typeof values) => (e: { target: { value: string } }) =>
+    setValues((current) => ({ ...current, [key]: e.target.value }));
+  const column = (
+    label: string,
+    key: "date" | "description" | "amount" | "debit" | "credit" | "identifier",
+  ) => (
+    <label className={LABEL}>
+      {label}
+      <select value={values[key]} onChange={set(key)} className={FIELD}>
+        <option value={NONE}>—</option>
+        {headers.map((header) => (
+          <option key={header} value={header}>
+            {header}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  const ready =
+    values.date &&
+    values.description &&
+    (values.split ? values.debit && values.credit : values.amount);
+
+  return (
+    <form
+      aria-label="Colunas da planilha"
+      className="bg-surface border-line flex flex-col gap-4 rounded-2xl border p-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onChoose({
+          date: values.date,
+          description: values.description,
+          amount: values.split ? null : values.amount,
+          debit: values.split ? values.debit : null,
+          credit: values.split ? values.credit : null,
+          identifier: values.identifier || null,
+          date_format: values.date_format,
+          invert: values.split ? false : values.invert,
+        });
+      }}
+    >
+      <div>
+        <h3 className="font-semibold">Quais colunas são o quê?</h3>
+        <p className="text-muted text-sm">
+          Formato novo para esta conta: escolha uma vez e as colunas ficam lembradas.
+        </p>
+      </div>
+      <div
+        className="focus-visible:outline-brand max-h-48 overflow-auto rounded-lg focus-visible:outline-2"
+        tabIndex={0}
+        role="region"
+        aria-label="Primeiras linhas da planilha"
+      >
+        <table className="w-full text-xs">
+          <caption className="sr-only">Primeiras linhas da planilha</caption>
+          <thead className="text-muted text-left">
+            <tr>
+              {headers.map((header) => (
+                <th key={header} scope="col" className="py-1 pr-3 font-medium">
+                  {header}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-line divide-y">
+            {sample.map((row, index) => (
+              <tr key={index}>
+                {row.map((cell, j) => (
+                  <td key={j} className="py-1 pr-3 whitespace-nowrap">
+                    {hidden && /\d/.test(cell) ? "•••" : cell}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {column("Data", "date")}
+        {column("Descrição", "description")}
+        <label className={LABEL}>
+          Formato da data
+          <select value={values.date_format} onChange={set("date_format")} className={FIELD}>
+            <option value="dmy">31/12/2026</option>
+            <option value="ymd">2026-12-31</option>
+          </select>
+        </label>
+      </div>
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-1 text-sm font-medium">Valor</legend>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="radio"
+            name="value-mode"
+            checked={!values.split}
+            onChange={() => setValues({ ...values, split: false })}
+          />
+          Uma coluna com o valor
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="radio"
+            name="value-mode"
+            checked={values.split}
+            onChange={() => setValues({ ...values, split: true })}
+          />
+          Débito e crédito em colunas separadas
+        </label>
+      </fieldset>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {values.split ? (
+          <>
+            {column("Débito (saída)", "debit")}
+            {column("Crédito (entrada)", "credit")}
+          </>
+        ) : (
+          column("Valor", "amount")
+        )}
+      </div>
+      {!values.split && (
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={values.invert}
+            onChange={(e) => setValues({ ...values, invert: e.target.checked })}
+          />
+          Gasto aparece positivo na planilha (comum em faturas de cartão)
+        </label>
+      )}
+      <div className="grid gap-3 sm:grid-cols-3">
+        {column("Identificador da linha (opcional)", "identifier")}
+      </div>
+      <button type="submit" disabled={busy || !ready} className={`${PRIMARY} self-start`}>
+        Ver prévia com estas colunas
+      </button>
+    </form>
   );
 }

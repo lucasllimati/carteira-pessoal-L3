@@ -51,7 +51,10 @@ EXPORT_FORMAT: Final = "carteira-export"
 #      excluídas (`import_exclusions`: carteira, tipo e chave).
 # v15: + Finanças (`finance`: contas, categorias, lançamentos, regras e importações,
 #      decifrados para a própria pessoa; montado na rota, que tem a chave mestra).
-EXPORT_VERSION: Final = 15
+# v16: + cartão (`closing_day`, `due_day`, `credit_limit`, `payment_account_id`) e as
+#      colunas da planilha lembradas (`table_mapping`) nas contas de Finanças; origem
+#      `table` nos lançamentos.
+EXPORT_VERSION: Final = 16
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 

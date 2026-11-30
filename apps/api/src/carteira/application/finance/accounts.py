@@ -37,6 +37,7 @@ DELETE_WORD = "APAGAR"
 _NUMBER = re.compile(r"\d{4,20}")
 _MAX_NAME = 60
 _MAX_CATEGORY = 40
+_LAST_DAY = 31
 
 
 class InvalidFinanceInputError(DomainError):
@@ -53,6 +54,10 @@ class AccountInput:
     opening_date: date
     number: str | None = None  # só dígitos; vira HMAC e os 4 últimos cifrados
     clear_number: bool = False  # esquecer o número (digitado errado, conta trocada)
+    closing_day: int | None = None  # cartão: dia do fechamento (1 a 31)
+    due_day: int | None = None  # cartão: dia do vencimento (1 a 31)
+    credit_limit: Decimal | None = None
+    payment_account_id: uuid.UUID | None = None  # conta que paga a fatura
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,6 +75,10 @@ class AccountView:
     bank_balance_date: date | None
     archived: bool
     transactions: int
+    closing_day: int | None = None
+    due_day: int | None = None
+    credit_limit: Money | None = None
+    payment_account_id: uuid.UUID | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -138,6 +147,10 @@ def _view(fin: Finance, row: FinanceAccountRow, moved: Decimal, count: int) -> A
         bank_balance_date=row.bank_balance_date,
         archived=row.is_archived,
         transactions=count,
+        closing_day=row.closing_day,
+        due_day=row.due_day,
+        credit_limit=Money(row.credit_limit, currency) if row.credit_limit is not None else None,
+        payment_account_id=row.payment_account_id,
     )
 
 
@@ -147,7 +160,40 @@ def _check(data: AccountInput) -> str:
         data.opening_balance, 2
     ):
         raise InvalidFinanceInputError("Saldo inicial fora do intervalo (até 2 casas).")
+    card = data.kind is AccountKind.CREDIT_CARD
+    days = (data.closing_day, data.due_day)
+    if card and not all(day is not None and 1 <= day <= _LAST_DAY for day in days):
+        raise InvalidFinanceInputError(
+            "Cartão: informe os dias de fechamento e vencimento (1 a 31)."
+        )
+    limit = data.credit_limit
+    if limit is not None and (limit <= 0 or limit >= Decimal("1e15") or limit != round(limit, 2)):
+        raise InvalidFinanceInputError("Limite: valor positivo, até 2 casas.")
     return clean_name(data.name, _MAX_NAME)
+
+
+def _card_fields(fin: Finance, row: FinanceAccountRow, data: AccountInput) -> None:
+    """Campos de cartão (só em cartão). A conta que paga a fatura é da pessoa, não é
+    cartão e tem a mesma moeda."""
+    if data.kind is not AccountKind.CREDIT_CARD:
+        row.closing_day = row.due_day = None
+        row.credit_limit = row.payment_account_id = None
+        return
+    row.closing_day, row.due_day, row.credit_limit = (
+        data.closing_day,
+        data.due_day,
+        data.credit_limit,
+    )
+    payer = None
+    if data.payment_account_id is not None:
+        payer = fin.repo.account(fin.user_id, data.payment_account_id)
+        if payer is None:
+            raise FinanceNotFoundError("Conta que paga a fatura não encontrada.")
+        if payer.kind == AccountKind.CREDIT_CARD.value or payer.currency != data.currency.value:
+            raise InvalidFinanceInputError(
+                "A fatura é paga por uma conta (não cartão) da mesma moeda."
+            )
+    row.payment_account_id = payer.id if payer else None
 
 
 def create_account(fin: Finance, data: AccountInput) -> uuid.UUID:
@@ -164,6 +210,7 @@ def create_account(fin: Finance, data: AccountInput) -> uuid.UUID:
         opening_balance=data.opening_balance,
         opening_date=data.opening_date,
     )
+    _card_fields(fin, row, data)
     if data.number:
         _set_number(fin, row, data.number)
     fin.repo.add_account(row)
@@ -194,8 +241,20 @@ def update_account(
     fin.repo.lock_user(fin.user_id)
     row = _account_or_raise(fin, account_id)
     _unique_name(fin, name, account_id)
-    if data.currency.value != row.currency and fin.repo.has_transactions(fin.user_id, account_id):
+    used = fin.repo.has_transactions(fin.user_id, account_id)
+    if data.currency.value != row.currency and used:
         raise FinanceConflictError("A moeda só muda numa conta sem lançamentos.")
+    if (data.kind is AccountKind.CREDIT_CARD) != (
+        row.kind == AccountKind.CREDIT_CARD.value
+    ) and used:
+        raise FinanceConflictError("Conta com lançamentos não vira cartão (nem o contrário).")
+    if data.payment_account_id == account_id:
+        raise InvalidFinanceInputError("O cartão não paga a própria fatura.")
+    if data.kind.value != row.kind or data.currency.value != row.currency:
+        # Virou cartão ou mudou de moeda: deixa de pagar a fatura dos cartões.
+        for card in fin.repo.accounts(fin.user_id):
+            if card.payment_account_id == account_id:
+                card.payment_account_id = None
     row.name = name
     row.institution = data.institution.value
     row.kind = data.kind.value
@@ -203,6 +262,7 @@ def update_account(
     row.opening_balance = data.opening_balance
     row.opening_date = data.opening_date
     row.is_archived = archived
+    _card_fields(fin, row, data)
     if data.clear_number:
         row.number_mac = row.number_last4 = None
     elif data.number:
@@ -225,6 +285,9 @@ def delete_account(fin: Finance, account_id: uuid.UUID, confirmation: str | None
         if item.transfer_id is not None
     }
     unlink_groups(fin, groups)
+    for card in fin.repo.accounts(fin.user_id):
+        if card.payment_account_id == account_id:
+            card.payment_account_id = None  # a conta que pagava a fatura saiu
     fin.repo.delete_account(fin.user_id, account_id)
     fin.audit.record(fin.user_id, "finance.account_deleted", f"conta {row.institution}")
 

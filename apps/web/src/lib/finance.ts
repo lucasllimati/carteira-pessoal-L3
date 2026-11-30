@@ -47,7 +47,22 @@ export const ACCOUNT_KINDS: { value: string; label: string }[] = [
   { value: "checking", label: "Conta corrente ou de pagamento" },
   { value: "savings", label: "Poupança" },
   { value: "cash", label: "Dinheiro" },
+  { value: "credit_card", label: "Cartão de crédito" },
 ];
+
+/** Situação da fatura em palavras (nunca só cor). */
+export const INVOICE_STATUS: Record<string, string> = {
+  open: "Aberta",
+  closed: "Fechada",
+  paid: "Paga",
+  overdue: "Vencida",
+};
+
+/** Quanto falta pagar da fatura (nunca negativo). */
+export function invoiceRemaining(total: string, paid: string): string {
+  const rest = subtractMoney(total, paid);
+  return rest.startsWith("-") ? "0.00" : rest;
+}
 
 export function institutionLabel(value: string): string {
   return INSTITUTIONS.find((item) => item.value === value)?.label ?? "Outra";

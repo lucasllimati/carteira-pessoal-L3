@@ -30,7 +30,7 @@ _MAX_FIELD = 255
 _TAG = re.compile(r"<(/?)([A-Za-z0-9.]{1,32})>([^<]*)")
 _CENT = Decimal("0.01")
 _CURRENCY = re.compile(r"[A-Z]{3}")
-# Um extrato de conta por arquivo; cartão de crédito (CCSTMTRS) chega na fase F2.
+# Um extrato por arquivo: de conta (STMTRS) ou de cartão de crédito (CCSTMTRS).
 _STATEMENT = re.compile(r"<(CC)?STMTRS>", re.IGNORECASE)
 
 
@@ -49,6 +49,7 @@ class OfxTransaction:
 
 @dataclass(slots=True)
 class OfxStatement:
+    kind: str = "bank"  # "bank" (STMTRS) ou "card" (CCSTMTRS)
     account_number: str | None = None
     currency: str | None = None
     balance: Decimal | None = None
@@ -74,7 +75,7 @@ def _date(raw: str | None) -> date:
     return day
 
 
-def _number(raw: str | None) -> Decimal:
+def parse_money(raw: str | None) -> Decimal:
     """Valor em centavos. Vírgula e ponto juntos: o último é o decimal ("1,234.56" e
     "1.234,56"). Mais de 2 casas que não sejam zeros = erro (fração de centavo)."""
     text = (raw or "").strip()
@@ -93,7 +94,7 @@ def _number(raw: str | None) -> Decimal:
 
 
 def _amount(raw: str | None) -> Decimal:
-    value = _number(raw)
+    value = parse_money(raw)
     if value == 0:
         raise RowError("Lançamento com valor zero.")
     return value
@@ -127,9 +128,9 @@ def parse_ofx(content: bytes) -> OfxStatement:
     if "<OFX>" not in text.upper():
         raise OfxFileError
     statements = [match.group(1) for match in _STATEMENT.finditer(text)]
-    if len(statements) > 1 or any(statements):
+    if len(statements) > 1:
         raise OfxFileError
-    statement = OfxStatement()
+    statement = OfxStatement(kind="card" if statements and statements[0] else "bank")
     top: dict[str, str] = {}
     ledger: dict[str, str] = {}
     current: dict[str, str] | None = None
@@ -167,7 +168,7 @@ def _header(statement: OfxStatement, top: dict[str, str], ledger: dict[str, str]
     currency = _text(top.get("CURDEF"), 3).upper()
     statement.currency = currency if _CURRENCY.fullmatch(currency) else None
     try:
-        statement.balance = _number(ledger.get("BALAMT")) if ledger.get("BALAMT") else None
+        statement.balance = parse_money(ledger.get("BALAMT")) if ledger.get("BALAMT") else None
         statement.balance_date = _date(ledger.get("DTASOF")) if ledger.get("DTASOF") else None
     except RowError:
         statement.balance = statement.balance_date = None

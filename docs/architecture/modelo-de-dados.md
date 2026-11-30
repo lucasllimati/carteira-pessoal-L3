@@ -218,13 +218,17 @@ Por pessoa (não por carteira de investimentos). FKs compostas `(user_id, ...)`:
 | user_id | UUID | não | P3 | Dono (FK, cascade) |
 | name | VARCHAR(60) | não | P2 | Apelido (único por pessoa) |
 | institution | VARCHAR(20) | não | P3 | `inter`, `nubank`, `bradesco`, `itau`, `mercado_pago`, `rico`, `xp`, `amex`, `porto_seguro`, `caixa` ou `outra` |
-| kind | VARCHAR(12) | não | P3 | `checking`, `savings` ou `cash` (check) |
+| kind | VARCHAR(12) | não | P3 | `checking`, `savings`, `cash` ou `credit_card` (desde a 0021; check) |
 | currency | VARCHAR(3) | não | P3 | `BRL` ou `USD` (check) |
 | opening_balance / opening_date | NUMERIC(20,2) / DATE | não | P2 | Saldo inicial e a data dele (saldo = inicial + lançamentos a partir da data) |
 | number_last4 | BYTEA | sim | **P1, cifrado** | 4 últimos dígitos da conta (AES-GCM, chave da pessoa) |
 | number_mac | VARCHAR(64) | sim | P1 (HMAC) | HMAC do número da conta sem zeros à esquerda (chave derivada da mestra e a pessoa): reconhece o OFX; o número nunca fica em claro. Único por pessoa (`uq_finance_accounts__user_id_number_mac`, parcial) |
 | bank_balance / bank_balance_date | NUMERIC(20,2) / DATE | sim | P2 | Saldo informado pelo último OFX, só para conferência |
 | is_archived | BOOLEAN | não | P3 | Escondida das telas, mantida no histórico |
+| closing_day / due_day | SMALLINT | sim | P3 | Cartão (desde a 0021): dias de fechamento e vencimento, 1 a 31; obrigatórios só em cartão (check) |
+| credit_limit | NUMERIC(20,2) | sim | P2 | Cartão: limite (> 0) |
+| payment_account_id | UUID | sim | P3 | Cartão: a conta que paga a fatura (da mesma pessoa, conferida na aplicação; apagar a conta limpa o campo) |
+| table_mapping | JSONB | sim | P3 | Colunas da planilha (CSV/XLSX) lembradas da última importação: nomes do cabeçalho, formato da data, sinal |
 
 ### `finance_categories`
 
@@ -257,8 +261,8 @@ Por pessoa (não por carteira de investimentos). FKs compostas `(user_id, ...)`:
 | note | BYTEA | sim | **P1, cifrado** | Observação da pessoa |
 | category_id | UUID | sim | P3 | Categoria (FK composta) |
 | category_source | VARCHAR(6) | sim | P3 | `rule` ou `manual` (escolha manual nunca é trocada por regra) |
-| origin | VARCHAR(6) | não | P3 | `manual` ou `ofx` |
-| dedupe_key | VARCHAR(64) | não | P3 | HMAC do FITID, ou de data + valor + descrição + ordem; único por conta |
+| origin | VARCHAR(6) | não | P3 | `manual`, `ofx` ou `table` (planilha, desde a 0021) |
+| dedupe_key | VARCHAR(64) | não | P3 | HMAC (chave da pessoa) de `origem|fitid|FITID` (ou o identificador da linha da planilha) ou de `origem|data|valor|descrição|ordem`; `origem` = `ofx`, `table` ou `manual`. Único por conta. OFX e planilha da mesma operação não se reconhecem |
 | transfer_id | UUID | sim | P3 | O mesmo nos dois lados de uma transferência |
 
 - **Índices:** `(user_id, posted_on)`, `(account_id, posted_on)`, `import_id`, `(user_id, transfer_id)` parcial (só transferências); único `(account_id, dedupe_key)`.

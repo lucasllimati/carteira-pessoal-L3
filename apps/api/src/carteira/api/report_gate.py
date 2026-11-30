@@ -80,6 +80,16 @@ def get_income_sync_gate() -> ReportGate:
     return _INCOME_SYNC_GATE
 
 
+# Finanças (ADR 0014): fatura do cartão e prévia de planilha decifram e leem muito; uma
+# por pessoa de cada vez e no máximo duas no processo.
+_FINANCE_GATE = ReportGate()
+
+
+def get_finance_gate() -> ReportGate:
+    """Um por processo (substituível nos testes)."""
+    return _FINANCE_GATE
+
+
 def get_profile_suggest_gate() -> ReportGate:
     """A mesma trava da busca de proventos (ADR 0012): uma busca na B3 por pessoa de cada
     vez e no máximo duas no processo, qualquer que seja a rota (substituível nos testes)."""

@@ -1,0 +1,24 @@
+{
+  "mapping": {
+    "date": "Data",
+    "description": "Histórico",
+    "debit": "Débito",
+    "credit": "Crédito",
+    "date_format": "dmy"
+  },
+  "transactions": [
+    {
+      "fitid": null,
+      "posted": "2026-11-03",
+      "amount": "-89.90",
+      "description": "Conta de luz"
+    },
+    {
+      "fitid": null,
+      "posted": "2026-11-04",
+      "amount": "1200.00",
+      "description": "Pix recebido"
+    }
+  ],
+  "errors": []
+}

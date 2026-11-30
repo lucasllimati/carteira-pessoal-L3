@@ -72,6 +72,7 @@ export function AccountsTab({
             <AccountForm
               key={editing === "new" ? "nova" : editing.id}
               saved={editing === "new" ? null : editing}
+              accounts={accounts}
               onSaved={async () => {
                 setEditing(null);
                 await onChanged();
@@ -198,9 +199,11 @@ function AccountRow({
 
 function AccountForm({
   saved,
+  accounts,
   onSaved,
 }: {
   saved: api.FinanceAccount | null;
+  accounts: api.FinanceAccount[];
   onSaved: () => Promise<void>;
 }) {
   const [values, setValues] = useState(() => ({
@@ -213,7 +216,15 @@ function AccountForm({
     number: "",
     clear_number: false,
     archived: saved?.archived ?? false,
+    closing_day: saved?.closing_day ? String(saved.closing_day) : "",
+    due_day: saved?.due_day ? String(saved.due_day) : "",
+    credit_limit: saved?.credit_limit ? saved.credit_limit.replace(".", ",") : "",
+    payment_account_id: saved?.payment_account_id ?? "",
   }));
+  const card = values.kind === "credit_card";
+  const payers = accounts.filter(
+    (a) => a.kind !== "credit_card" && a.id !== saved?.id && a.currency === values.currency,
+  );
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const set = (key: keyof typeof values) => (e: { target: { value: string } }) =>
@@ -232,6 +243,17 @@ function AccountForm({
       setError("Dê um nome para a conta.");
       return;
     }
+    const closing = Number(values.closing_day);
+    const due = Number(values.due_day);
+    if (card && !(closing >= 1 && closing <= 31 && due >= 1 && due <= 31)) {
+      setError("Cartão: informe os dias de fechamento e vencimento (1 a 31).");
+      return;
+    }
+    const limit = values.credit_limit.trim() ? parseDecimalInput(values.credit_limit, 2) : null;
+    if (values.credit_limit.trim() && limit === null) {
+      setError(`Limite: ${DECIMAL_HINT}.`);
+      return;
+    }
     const input: api.FinanceAccountInput = {
       name: values.name.trim(),
       institution: values.institution,
@@ -242,6 +264,10 @@ function AccountForm({
       number: values.number.trim() || null,
       clear_number: values.clear_number,
       archived: values.archived,
+      closing_day: card ? closing : null,
+      due_day: card ? due : null,
+      credit_limit: card ? limit : null,
+      payment_account_id: card && values.payment_account_id ? values.payment_account_id : null,
     };
     setBusy(true);
     setError(null);
@@ -314,8 +340,59 @@ function AccountForm({
             <option value="USD">Dólar (US$)</option>
           </select>
         </label>
+        {card && (
+          <>
+            <label className={LABEL}>
+              Dia do fechamento
+              <input
+                inputMode="numeric"
+                value={values.closing_day}
+                maxLength={2}
+                onChange={set("closing_day")}
+                placeholder="10"
+                className={FIELD}
+              />
+            </label>
+            <label className={LABEL}>
+              Dia do vencimento
+              <input
+                inputMode="numeric"
+                value={values.due_day}
+                maxLength={2}
+                onChange={set("due_day")}
+                placeholder="17"
+                className={FIELD}
+              />
+            </label>
+            <label className={LABEL}>
+              Limite (opcional)
+              <input
+                inputMode="decimal"
+                value={values.credit_limit}
+                onChange={set("credit_limit")}
+                placeholder="5.000,00"
+                className={FIELD}
+              />
+            </label>
+            <label className={LABEL}>
+              Conta que paga a fatura
+              <select
+                value={values.payment_account_id}
+                onChange={set("payment_account_id")}
+                className={FIELD}
+              >
+                <option value="">Escolher na hora</option>
+                {payers.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </>
+        )}
         <label className={LABEL}>
-          Número da conta (opcional)
+          {card ? "Número do cartão (opcional)" : "Número da conta (opcional)"}
           <input
             inputMode="numeric"
             value={values.number}

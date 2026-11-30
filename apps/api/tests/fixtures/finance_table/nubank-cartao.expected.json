@@ -1,0 +1,26 @@
+{
+  "mapping": "auto",
+  "transactions": [
+    {
+      "fitid": null,
+      "posted": "2026-11-03",
+      "amount": "-12.50",
+      "description": "Padaria Pão Quente"
+    },
+    {
+      "fitid": null,
+      "posted": "2026-11-05",
+      "amount": "-99.90",
+      "description": "Loja Fictícia - Parcela 2/6"
+    },
+    {
+      "fitid": null,
+      "posted": "2026-11-07",
+      "amount": "20.00",
+      "description": "Estorno Loja Fictícia"
+    }
+  ],
+  "errors": [
+    5
+  ]
+}
