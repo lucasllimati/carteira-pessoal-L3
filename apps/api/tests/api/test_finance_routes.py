@@ -243,6 +243,52 @@ def test_the_month_summary_adds_by_category_and_refunds_reduce_spending(api: Tes
     assert totals[(None, "income")] == "2000.00"
 
 
+def test_the_summary_brings_six_months_of_income_and_spending(api: TestClient) -> None:
+    """Receitas e gastos dos 6 meses até o escolhido (mês sem movimento vem zerado);
+    transferência não conta e estorno abate o gasto, como no resumo do mês."""
+    sign_up(api)
+    body = {"name": "Conta Inter", "institution": "inter", "opening_date": "2026-06-01"}
+    bank = api.post("/finance/accounts", json=body, headers=WEB).json()["id"]
+    savings = account(api, "Poupança")
+    shopping = categories(api)["Compras"]
+    for day, amount in [
+        ("2026-06-10", "-80.00"),
+        ("2026-09-02", "1500.00"),
+        ("2026-09-20", "-200.00"),
+        ("2026-09-21", "50.00"),
+    ]:
+        tx = {"account_id": bank, "posted_on": day, "amount": amount, "description": "Loja"}
+        tx_id = api.post("/finance/transactions", json=tx, headers=WEB).json()["id"]
+        if day.startswith("2026-09-2"):
+            api.patch(f"/finance/transactions/{tx_id}", json={"category_id": shopping}, headers=WEB)
+    out = spend(api, bank, "-300.00", "TED", day="03")
+    into = spend(api, savings, "300.00", "TED", day="03")
+    api.post("/finance/transfers", json={"outgoing": out, "incoming": into}, headers=WEB)
+
+    summary = api.get("/finance/summary", params={"month": "2026-11"}, headers=WEB).json()
+
+    flows = [(p["month"], p["income"], p["expense"]) for p in summary["trend"]]
+    assert flows == [
+        ("2026-06", "0.00", "80.00"),
+        ("2026-07", "0.00", "0.00"),
+        ("2026-08", "0.00", "0.00"),
+        ("2026-09", "1500.00", "150.00"),
+        ("2026-10", "0.00", "0.00"),
+        ("2026-11", "0.00", "0.00"),
+    ]
+    assert {p["currency"] for p in summary["trend"]} == {"BRL"}
+
+
+def test_the_six_months_stop_at_the_first_month_of_the_calendar(api: TestClient) -> None:
+    sign_up(api)
+    account(api)
+
+    response = api.get("/finance/summary", params={"month": "1900-02"}, headers=WEB)
+
+    assert response.status_code == 200
+    assert [p["month"] for p in response.json()["trend"]] == ["1900-01", "1900-02"]
+
+
 def test_finance_belongs_to_its_owner(api: TestClient) -> None:
     """Isolamento: B não vê nem mexe em nada de A (404), nem importa na conta de A."""
     sign_up(api, "ana@example.com")
@@ -626,8 +672,14 @@ def test_another_person_reads_nothing_of_my_summary(api: TestClient) -> None:
     names = api.get("/finance/categories", headers=WEB).json()
 
     assert (summary["accounts"], summary["totals"], summary["transfer_suggestions"]) == ([], [], 0)
+    assert summary["trend"] == []
     assert suggestions == []
     assert "TED da Ana" not in str(names)
+    # Com conta própria, a série de Bia vem zerada: nada da Ana aparece nos números.
+    account(api, "Conta da Bia")
+    mine = api.get("/finance/summary", params={"month": "2026-11"}, headers=WEB).json()
+    assert {(p["income"], p["expense"]) for p in mine["trend"]} == {("0.00", "0.00")}
+    assert len(mine["trend"]) == 6
 
 
 def test_deleting_a_rule_keeps_what_another_rule_catches(api: TestClient) -> None:

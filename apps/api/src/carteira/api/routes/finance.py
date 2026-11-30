@@ -726,11 +726,20 @@ class CategoryTotalOut(BaseModel):
     count: int
 
 
+class MonthFlowOut(BaseModel):
+    month: str
+    currency: str
+    income: str
+    expense: str
+
+
 class SummaryOut(BaseModel):
     month: str
     accounts: list[AccountOut]
     totals: list[CategoryTotalOut]
     transfer_suggestions: int
+    # Receitas e gastos dos 6 meses até `month`, por moeda (mês sem movimento zerado).
+    trend: list[MonthFlowOut]
 
 
 @router.get("/summary")
@@ -751,6 +760,15 @@ def summary(fin: Fin, month: Annotated[str, Query(pattern=_MONTH)]) -> SummaryOu
             for t in result.totals
         ],
         transfer_suggestions=result.transfer_suggestions,
+        trend=[
+            MonthFlowOut(
+                month=str(f.month),
+                currency=f.currency.value,
+                income=f"{f.income:.2f}",
+                expense=f"{f.expense:.2f}",
+            )
+            for f in result.trend
+        ],
     )
 
 

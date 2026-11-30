@@ -12,7 +12,7 @@
 - **Indicadores:** últimos 12 meses (em destaque no verde), média por mês, este mês com o anterior ao lado, e total recebido.
 - **Proventos por mês:** colunas de 12 meses, 24 meses ou tudo.
 - **Quem mais pagou:** ranking em barras com o yield on cost (proventos de 12 meses ÷ custo atual da posição).
-- **Histórico por ano:** tabela ano × mês. Rola para os lados no celular, dentro de uma região que recebe foco pelo teclado.
+- **Histórico por ano:** tabela ano × mês na largura toda, com o total do ano e o fundo de cada mês tingido pela intensidade (mapa de calor de um tom; o número continua escrito e o tom some com os valores ocultos). Rola para os lados no celular, dentro de uma região que recebe foco pelo teclado.
 - **Extrato:** 15 itens por vez, com "Mostrar mais". Manuais e importados podem ser corrigidos ("Editar" abre o formulário com os valores) e excluídos em dois passos; importados mostram o arquivo de origem e "(corrigido)", e reimportar não traz de volta o excluído. Estimados só se excluem.
 
 ## Como os dados entram

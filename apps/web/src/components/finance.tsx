@@ -12,11 +12,16 @@ export function SignedMoney({
   hidden,
   className = "",
   onPanel = false,
+  gainLabel = "lucro",
+  lossLabel = "prejuízo",
 }: {
   amount: string;
   currency: CurrencyCode;
   hidden: boolean;
   className?: string;
+  /** O que o leitor de tela ouve depois do valor (ex.: "sobrou" / "faltou"). */
+  gainLabel?: string;
+  lossLabel?: string;
   /** Sobre o painel verde do patrimônio: tons claros com contraste AA. */
   onPanel?: boolean;
 }) {
@@ -28,7 +33,9 @@ export function SignedMoney({
     <span className={`font-semibold tabular-nums ${tone} ${className}`}>
       {!hidden && <span aria-hidden="true">{negative ? "▼ " : "▲ "}</span>}
       {formatMoney(amount, currency, hidden)}
-      {!hidden && <span className="sr-only">{negative ? " (prejuízo)" : " (lucro)"}</span>}
+      {!hidden && (
+        <span className="sr-only">{negative ? ` (${lossLabel})` : ` (${gainLabel})`}</span>
+      )}
     </span>
   );
 }

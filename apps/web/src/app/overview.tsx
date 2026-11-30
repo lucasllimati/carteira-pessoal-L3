@@ -13,7 +13,8 @@ import {
 import { ColumnChart } from "@/components/charts/column-chart";
 import { CurrencySwitch } from "@/components/currency-switch";
 import { EmptyPortfolio, SignedMoney, SignedPercent } from "@/components/finance";
-import { ReserveIcon } from "@/components/icons";
+import { MonthNumbers } from "@/components/finance-month";
+import { BudgetIcon, ReserveIcon } from "@/components/icons";
 import { LoadError } from "@/components/load-error";
 import { MarketTape } from "@/components/market-tape";
 import { usePortfolio } from "@/components/portfolio-provider";
@@ -26,6 +27,7 @@ import * as api from "@/lib/api";
 import type { ClassSlice, CurrencySummary, Position, ReserveOverview } from "@/lib/api";
 import { CLASS_LABEL } from "@/lib/classes";
 import { progressPercent } from "@/lib/decimal";
+import { currentMonth } from "@/lib/finance";
 import type { CurrencyCode } from "@/lib/format";
 import {
   formatCompactMoney,
@@ -60,6 +62,7 @@ export function Overview() {
       <div className="flex flex-col gap-6">
         <EmptyPortfolio />
         {hasReserve && <ReserveCard currency="BRL" hidden={hidden} />}
+        <FinanceCard hidden={hidden} />
       </div>
     );
   }
@@ -70,7 +73,8 @@ export function Overview() {
   return (
     <div className="flex flex-col gap-6">
       <DarfAlertCard />
-      <MarketTape />
+      {/* Sem cotações, o convite fica só no "Hoje no mercado" (antes aparecia três vezes). */}
+      {quotes && <MarketTape />}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
         <div className="xl:col-span-8">
           <Hero
@@ -91,8 +95,9 @@ export function Overview() {
         <div className="xl:col-span-8">
           <EvolutionCard currency={currency} assetClass={null} hidden={hidden} quotes={quotes} />
         </div>
-        <div className="xl:col-span-4">
+        <div className="flex flex-col gap-6 xl:col-span-4">
           <WhereCard positions={positions} classes={classes} currency={currency} hidden={hidden} />
+          <FinanceCard hidden={hidden} />
         </div>
       </div>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-3">
@@ -328,8 +333,9 @@ function TodayCard({ positions, currency }: { positions: Position[]; currency: C
       {!quotes ? (
         <div className="flex flex-col items-start gap-3">
           <p className="text-muted text-sm">
-            Ligue as cotações para ver valor de mercado, resultado e a variação do dia. Só os
-            códigos dos ativos vão para o Yahoo Finance; quantidades e valores ficam aqui.
+            Ligue as cotações para ver valor de mercado, resultado, a variação do dia e indicadores
+            como dólar e Ibovespa. Só os códigos dos ativos vão para o Yahoo Finance; quantidades e
+            valores ficam aqui.
           </p>
           <button
             type="button"
@@ -447,6 +453,46 @@ function OverviewSkeleton({ label }: { label: string }) {
 }
 
 /** Reserva de emergência na visão geral: valor, último rendimento e meta. */
+/**
+ * Finanças do mês (por pessoa, não pela carteira): quanto há nas contas e o que sobrou.
+ * Sem conta cadastrada, não aparece (o menu já leva a Finanças); erro também não
+ * derruba a Visão geral.
+ */
+function FinanceCard({ hidden }: { hidden: boolean }) {
+  const load = useCallback(() => api.getFinanceSummary(currentMonth()), []);
+  const summary = useResource(load);
+  if (summary.state.kind === "loading") {
+    return (
+      <div role="status" className="bg-surface h-36 animate-pulse rounded-2xl">
+        <span className="sr-only">Carregando Finanças do mês…</span>
+      </div>
+    );
+  }
+  if (summary.state.kind === "error") return null;
+  const data = summary.state.data;
+  if (!data.accounts.some((a) => !a.archived)) return null;
+  return (
+    <section
+      aria-labelledby="financas-card"
+      className="bg-surface flex flex-col gap-3 rounded-2xl p-5"
+    >
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="financas-card" className="flex items-center gap-2 font-semibold">
+          <BudgetIcon className="text-brand size-5" />
+          Finanças do mês
+        </h2>
+        <Link
+          href="/financas"
+          className="text-brand text-sm font-medium underline-offset-4 hover:underline"
+        >
+          Abrir Finanças
+        </Link>
+      </div>
+      <MonthNumbers summary={data} hidden={hidden} compact />
+    </section>
+  );
+}
+
 function ReserveCard({ currency, hidden }: { currency: CurrencyCode; hidden: boolean }) {
   const reserve = useResource(api.getReserve);
   if (reserve.state.kind === "loading") {

@@ -26,6 +26,7 @@ import {
   formatQuantity,
   toChartNumber,
 } from "@/lib/format";
+import { sumMoney } from "@/lib/decimal";
 import { todayIso } from "@/lib/forms";
 
 const MONTH_NAMES = [
@@ -205,23 +206,24 @@ function IncomeDashboard({
         )}
       />
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-        <section aria-labelledby="por-ativo" className="bg-surface rounded-2xl p-5 sm:p-6">
-          <h2 id="por-ativo" className="font-display mb-1 text-lg font-semibold">
-            Quem mais pagou
-          </h2>
-          <p className="text-muted mb-4 text-sm">
-            Últimos 12 meses. Yield on cost = proventos ÷ quanto você pagou pelo ativo.
-          </p>
-          <TickerRanking tickers={tickers} money={money} hidden={hidden} />
-        </section>
-        <section aria-labelledby="historico" className="bg-surface rounded-2xl p-5 sm:p-6">
-          <h2 id="historico" className="font-display mb-4 text-lg font-semibold">
-            Histórico por ano
-          </h2>
-          <YearTable months={months} money={money} />
-        </section>
-      </div>
+      <section aria-labelledby="por-ativo" className="bg-surface rounded-2xl p-5 sm:p-6">
+        <h2 id="por-ativo" className="font-display mb-1 text-lg font-semibold">
+          Quem mais pagou
+        </h2>
+        <p className="text-muted mb-4 text-sm">
+          Últimos 12 meses. Yield on cost = proventos ÷ quanto você pagou pelo ativo.
+        </p>
+        <TickerRanking tickers={tickers} money={money} hidden={hidden} />
+      </section>
+      <section aria-labelledby="historico" className="bg-surface rounded-2xl p-5 sm:p-6">
+        <h2 id="historico" className="font-display mb-1 text-lg font-semibold">
+          Histórico por ano
+        </h2>
+        <p className="text-muted mb-4 text-sm">
+          Quanto mais escuro o mês, mais ele pagou dentro do histórico todo.
+        </p>
+        <YearTable months={months} money={money} hidden={hidden} />
+      </section>
 
       <section aria-labelledby="extrato-proventos" className="flex flex-col gap-3">
         <h2 id="extrato-proventos" className="font-display text-xl font-semibold">
@@ -312,13 +314,26 @@ function TickerRanking({
 function YearTable({
   months,
   money,
+  hidden,
 }: {
   months: IncomeOverview["months"];
   money: (value: string) => string;
+  hidden: boolean;
 }) {
   const years = [...new Set(months.map((m) => m.month.slice(0, 4)))].sort().reverse();
   const value = (year: string, month: number) =>
     months.find((m) => m.month === `${year}-${String(month).padStart(2, "0")}`)?.amount ?? null;
+  // Mapa de calor de um tom só (skill dataviz: sequencial = um matiz, claro → escuro). O
+  // número continua escrito, então a cor nunca é a única pista; oculto, some o tom.
+  const peak = Math.max(0, ...months.map((m) => toChartNumber(m.amount)));
+  const tint = (amount: string | null) => {
+    const share = amount === null || peak === 0 || hidden ? 0 : toChartNumber(amount) / peak;
+    return share > 0
+      ? {
+          background: `color-mix(in oklab, var(--series-1) ${Math.round(8 + share * 30)}%, transparent)`,
+        }
+      : undefined;
+  };
   return (
     <div
       tabIndex={0}
@@ -337,6 +352,9 @@ function YearTable({
                 {name}
               </th>
             ))}
+            <th scope="col" className="py-2 pl-2 text-right font-medium">
+              Total
+            </th>
           </tr>
         </thead>
         <tbody className="divide-line divide-y">
@@ -348,13 +366,24 @@ function YearTable({
               {MONTH_NAMES.map((name, index) => {
                 const amount = value(year, index + 1);
                 return (
-                  <td key={name} className="text-muted px-1 py-2.5 text-right text-xs tabular-nums">
+                  <td
+                    key={name}
+                    style={tint(amount)}
+                    className="text-ink px-1 py-2.5 text-right text-xs tabular-nums first-of-type:rounded-l"
+                  >
                     {amount === null || toChartNumber(amount) === 0
                       ? "–"
                       : money(amount).replace(/^R\$\s?|^US\$\s?/, "")}
                   </td>
                 );
               })}
+              <td className="py-2.5 pl-2 text-right text-xs font-semibold tabular-nums">
+                {money(
+                  sumMoney(
+                    months.filter((m) => m.month.startsWith(`${year}-`)).map((m) => m.amount),
+                  ),
+                ).replace(/^R\$\s?|^US\$\s?/, "")}
+              </td>
             </tr>
           ))}
         </tbody>

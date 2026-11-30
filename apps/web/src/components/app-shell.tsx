@@ -44,7 +44,8 @@ const OVERVIEW: NavItem = { href: "/", label: "Visão geral", Icon: OverviewIcon
 const POSITIONS: NavItem = { href: "/carteira", label: "Posições", Icon: PositionsIcon };
 const INCOME: NavItem = { href: "/proventos", label: "Proventos", Icon: IncomeIcon };
 
-// Grupos da barra lateral: a bolsa, o que é acompanhado pelo valor e de onde vêm os dados.
+// Grupos da barra lateral: a bolsa, o dinheiro do dia a dia (Finanças), o que é acompanhado
+// pelo valor e de onde vêm os dados.
 const GROUPS: { label: string | null; items: NavItem[] }[] = [
   {
     label: null,
@@ -55,6 +56,10 @@ const GROUPS: { label: string | null; items: NavItem[] }[] = [
       INCOME,
       { href: "/imposto", label: "Imposto de renda", Icon: TaxIcon },
     ],
+  },
+  {
+    label: "Dia a dia",
+    items: [{ href: "/financas", label: "Finanças", Icon: BudgetIcon }],
   },
   {
     label: "Pelo valor",
@@ -73,9 +78,6 @@ const GROUPS: { label: string | null; items: NavItem[] }[] = [
   },
 ];
 const NAV: NavItem[] = GROUPS.flatMap((group) => group.items);
-
-// Seções planejadas: ficam num grupo à parte, sem competir com as que já funcionam.
-const SOON: NavItem[] = [{ href: "/financas", label: "Finanças", Icon: BudgetIcon }];
 
 const MORE: NavItem = { href: "/mais", label: "Mais", Icon: MoreIcon };
 const ACCOUNT: NavItem = { href: "/conta", label: "Conta e privacidade", Icon: AccountIcon };
@@ -111,26 +113,14 @@ function ActiveDot() {
   return <span aria-hidden="true" className="bg-accent size-1.5 rounded-full" />;
 }
 
-function SideLink({
-  item,
-  pathname,
-  muted = false,
-}: {
-  item: NavItem;
-  pathname: string;
-  muted?: boolean;
-}) {
+function SideLink({ item, pathname }: { item: NavItem; pathname: string }) {
   const active = isActive(pathname, item.href);
   return (
     <Link
       href={item.href}
       aria-current={active ? "page" : undefined}
       className={`focus-visible:outline-brand flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium focus-visible:outline-2 ${
-        active
-          ? "bg-surface text-ink"
-          : muted
-            ? "text-muted hover:text-ink"
-            : "text-muted hover:bg-surface/60 hover:text-ink"
+        active ? "bg-surface text-ink" : "text-muted hover:bg-surface/60 hover:text-ink"
       }`}
     >
       <item.Icon className="size-[18px]" />
@@ -168,7 +158,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (session.kind === "anonymous") return <AuthScreen />;
 
   const email = session.account.email;
-  const current = [...NAV, ...SOON, MORE, ACCOUNT].find((item) => isActive(pathname, item.href));
+  const current = [...NAV, MORE, ACCOUNT].find((item) => isActive(pathname, item.href));
 
   return (
     <DarfAttentionProvider>
@@ -198,12 +188,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 ))}
               </div>
             ))}
-            <p className="text-muted mt-6 mb-1.5 px-3 text-xs">Em breve</p>
-            <div className="flex flex-col gap-0.5">
-              {SOON.map((item) => (
-                <SideLink key={item.href} item={item} pathname={pathname} muted />
-              ))}
-            </div>
           </nav>
           <div className="border-line mt-6 flex flex-col gap-1 border-t pt-4">
             <Link

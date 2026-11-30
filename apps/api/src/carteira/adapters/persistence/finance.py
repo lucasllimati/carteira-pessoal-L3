@@ -42,6 +42,17 @@ class NewTransaction:
     note: bytes | None = None
 
 
+@dataclass(frozen=True, slots=True)
+class MonthFlowSum:
+    """Soma de um grupo (mês, conta, categoria, sinal); o sinal do total é o do grupo."""
+
+    year: int
+    month: int
+    account_id: uuid.UUID
+    category_id: uuid.UUID | None
+    total: Decimal
+
+
 class FinanceRepository:
     def __init__(self, session: Session) -> None:
         self._session = session
@@ -211,6 +222,41 @@ class FinanceRepository:
         return found is not None
 
     # --- Lançamentos --------------------------------------------------------------
+
+    def month_flows(self, user_id: uuid.UUID, *, start: date, end: date) -> list[MonthFlowSum]:
+        """Somas por mês, conta, categoria e sinal dos lançamentos fora de transferência, no
+        próprio banco: o resumo de 6 meses não carrega linhas (nem as colunas cifradas)."""
+        posted = FinanceTransactionRow.posted_on
+        year = func.extract("year", posted)
+        month = func.extract("month", posted)
+        outgoing = FinanceTransactionRow.amount < 0
+        rows = self._session.execute(
+            select(
+                year,
+                month,
+                FinanceTransactionRow.account_id,
+                FinanceTransactionRow.category_id,
+                outgoing,
+                func.sum(FinanceTransactionRow.amount),
+            )
+            .where(
+                FinanceTransactionRow.user_id == user_id,
+                FinanceTransactionRow.transfer_id.is_(None),
+                posted >= start,
+                posted <= end,
+            )
+            .group_by(
+                year,
+                month,
+                FinanceTransactionRow.account_id,
+                FinanceTransactionRow.category_id,
+                outgoing,
+            )
+        ).all()
+        return [
+            MonthFlowSum(int(y), int(m), account, category, Decimal(total))
+            for y, m, account, category, _, total in rows
+        ]
 
     def transactions(
         self,
