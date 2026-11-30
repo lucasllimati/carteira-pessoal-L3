@@ -14,11 +14,12 @@
 
 import uuid
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from carteira.adapters.persistence.finance import NewTransaction
 from carteira.adapters.persistence.models import FinanceAccountRow
+from carteira.application.finance.accounts import InvalidFinanceInputError
 from carteira.application.finance.context import (
     DESCRIPTION,
     Finance,
@@ -28,6 +29,7 @@ from carteira.application.finance.context import (
 from carteira.application.finance.transactions import (
     MAX_TRANSACTIONS,
     TransactionView,
+    suggested_pairs,
     view,
 )
 from carteira.application.limits import require_room
@@ -37,13 +39,14 @@ from carteira.domain.finance.cards import (
     ProjectedInstallment,
     add_months,
     invoice_closing_on,
-    invoice_of,
     project_installments,
 )
+from carteira.domain.finance.transfers import MAX_DAYS
 from carteira.domain.ledger import require_business_date
 from carteira.domain.money import Currency
 
 _HISTORY_MONTHS = 48  # parcelas olham para trás no máximo isto (o maior parcelamento)
+_MIN_YEAR, _MAX_YEAR = 1971, 2099  # a fatura olha um mês antes e um depois
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,6 +63,7 @@ class InvoiceView:
     status: str  # open, closed, paid, overdue
     entries: list[TransactionView]
     projected: list[ProjectedInstallment]
+    pending_transfers: int = 0  # pagamentos do extrato ainda não ligados ao cartão
 
 
 def _card_or_raise(fin: Finance, card_id: uuid.UUID) -> FinanceAccountRow:
@@ -70,6 +74,8 @@ def _card_or_raise(fin: Finance, card_id: uuid.UUID) -> FinanceAccountRow:
 
 
 def invoice(fin: Finance, card_id: uuid.UUID, year: int, month: int, today: date) -> InvoiceView:
+    if not (_MIN_YEAR <= year <= _MAX_YEAR):
+        raise InvalidFinanceInputError("Mês fora do intervalo aceito.")
     card = _card_or_raise(fin, card_id)
     closing_day, due_day = card.closing_day or 1, card.due_day or 1
     this = invoice_closing_on(year, month, closing_day=closing_day, due_day=due_day)
@@ -82,43 +88,44 @@ def invoice(fin: Finance, card_id: uuid.UUID, year: int, month: int, today: date
         after.year, after.month, closing_day=closing_day, due_day=due_day
     )
     currency = Currency(card.currency)
-    rows = fin.repo.transactions(
-        fin.user_id,
-        account_id=card.id,
-        start=add_months(previous.closing, -_HISTORY_MONTHS),
-        end=following.closing,
-    )
+    rows = fin.repo.transactions(fin.user_id, account_id=card.id, end=following.closing)
+    purchases = [row for row in rows if row.transfer_id is None]
     entries = [
         view(fin, row, currency)
-        for row in rows
-        if previous.closing <= row.posted_on < this.closing and row.transfer_id is None
+        for row in purchases
+        if previous.closing <= row.posted_on < this.closing
     ]
-    paid = sum(
+    total = -sum((item.amount.amount for item in entries), Decimal(0))
+    # Pelo saldo do cartão: tudo o que se deve até este fechamento menos tudo o que se
+    # pagou até o próximo. Pagamento antecipado, parcial ou com sobra conta certo; o que
+    # falta de faturas anteriores aparece aqui até ser pago.
+    # Todas as compras contam, mesmo as de antes da data do saldo inicial: o cartão é
+    # cadastrado hoje e a fatura antiga importada depois (o saldo inicial do cartão, uma
+    # dívida que já existia, soma-se a elas).
+    owed = -card.opening_balance - sum(
+        (row.amount for row in purchases if row.posted_on < this.closing), Decimal(0)
+    )
+    payments = sum(
         (
             row.amount
             for row in rows
-            if row.transfer_id is not None
-            and row.amount > 0
-            and this.closing <= row.posted_on < following.closing
+            if row.transfer_id is not None and row.amount > 0 and row.posted_on < following.closing
         ),
         Decimal(0),
     )
-    total = -sum((item.amount.amount for item in entries), Decimal(0))
+    remaining = min(max(owed - payments, Decimal(0)), max(total, Decimal(0)))
+    paid = max(total, Decimal(0)) - remaining
+    oldest = add_months(this.closing, -_HISTORY_MONTHS)
     history = [
         CardEntry(row.posted_on, row.amount, fin.open(DESCRIPTION, row.description))
-        for row in rows
-        if row.transfer_id is None and row.posted_on < this.closing
-    ]
-    projected = [
-        item
-        for item in project_installments(history)
-        if invoice_of(item.posted_on, closing_day=closing_day, due_day=due_day) == this
+        for row in purchases
+        if row.amount < 0 and oldest <= row.posted_on < this.closing
     ]
     status = (
         "open"
         if today < this.closing
         else "paid"
-        if paid >= total
+        if remaining <= 0
         else "overdue"
         if today > this.due
         else "closed"
@@ -135,8 +142,17 @@ def invoice(fin: Finance, card_id: uuid.UUID, year: int, month: int, today: date
         paid=paid,
         status=status,
         entries=entries,
-        projected=projected,
+        projected=project_installments(history, previous.closing, this.closing),
+        pending_transfers=_pending(fin, card, previous.closing, following.closing),
     )
+
+
+def _pending(fin: Finance, card: FinanceAccountRow, start: date, end: date) -> int:
+    """Pagamentos do extrato ainda não ligados: pares sugeridos que tocam o cartão. Sem
+    a ligação, o crédito conta como estorno e a fatura não aparece paga."""
+    window = timedelta(days=MAX_DAYS)
+    rows, pairs = suggested_pairs(fin, start - window, end + window)
+    return sum(1 for out, inn in pairs if card.id in {rows[out].account_id, rows[inn].account_id})
 
 
 def pay_invoice(
@@ -158,6 +174,16 @@ def pay_invoice(
         raise FinanceNotFoundError("Conta não encontrada.")
     if payer.kind == AccountKind.CREDIT_CARD.value or payer.currency != card.currency:
         raise FinanceConflictError("A fatura é paga por uma conta (não cartão) da mesma moeda.")
+    if payer.is_archived:
+        raise FinanceConflictError("A conta está arquivada: escolha outra para pagar.")
+    if any(
+        row.transfer_id is not None and row.amount == amount and row.origin == "manual"
+        for row in fin.repo.transactions(
+            fin.user_id, account_id=card.id, start=posted_on, end=posted_on
+        )
+    ):
+        # Duas abas ou um reenvio: o mesmo pagamento no mesmo dia não entra duas vezes.
+        raise FinanceConflictError("Já há um pagamento igual nesta data.")
     require_room(fin.repo.count_transactions(fin.user_id), 2, MAX_TRANSACTIONS)
     text = f"Pagamento da fatura {card.name}"
     ids = fin.repo.add_transactions(

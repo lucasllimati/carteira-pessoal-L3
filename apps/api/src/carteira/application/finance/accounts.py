@@ -250,6 +250,11 @@ def update_account(
         raise FinanceConflictError("Conta com lançamentos não vira cartão (nem o contrário).")
     if data.payment_account_id == account_id:
         raise InvalidFinanceInputError("O cartão não paga a própria fatura.")
+    if data.kind.value != row.kind or data.currency.value != row.currency:
+        # Virou cartão ou mudou de moeda: deixa de pagar a fatura dos cartões.
+        for card in fin.repo.accounts(fin.user_id):
+            if card.payment_account_id == account_id:
+                card.payment_account_id = None
     row.name = name
     row.institution = data.institution.value
     row.kind = data.kind.value

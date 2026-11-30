@@ -66,6 +66,20 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    # O que sai: lançamentos de planilha e cartões (com os lançamentos e importações deles).
+    # Antes, o outro lado das transferências que tocam essas linhas volta a ser comum.
+    op.execute(
+        """
+        UPDATE finance_transactions SET transfer_id = NULL
+        WHERE transfer_id IN (
+            SELECT t.transfer_id
+            FROM finance_transactions t
+            JOIN finance_accounts a ON a.id = t.account_id
+            WHERE t.transfer_id IS NOT NULL
+              AND (t.origin = 'table' OR a.kind = 'credit_card')
+        )
+        """
+    )
     op.execute("DELETE FROM finance_transactions WHERE origin = 'table'")
     op.execute("DELETE FROM finance_accounts WHERE kind = 'credit_card'")
     op.drop_constraint(op.f(_ORIGIN), "finance_transactions", type_="check")

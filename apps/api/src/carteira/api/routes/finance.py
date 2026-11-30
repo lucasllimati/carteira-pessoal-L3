@@ -37,6 +37,7 @@ from carteira.api.deps import (
     users,
 )
 from carteira.api.formatting import money_out
+from carteira.api.report_gate import ReportBusyError, ReportGate, get_finance_gate
 from carteira.api.routes.portfolio import MAX_UPLOAD_BYTES
 from carteira.application.finance import accounts as account_cases
 from carteira.application.finance import cards as card_cases
@@ -115,10 +116,30 @@ def _errors() -> Iterator[None]:
 
 
 def _id(raw: str, what: str) -> uuid.UUID:
+    """`what` é a frase inteira ("Conta não encontrada.")."""
     try:
         return uuid.UUID(raw)
     except ValueError:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"{what} não encontrada.") from None
+        raise HTTPException(status.HTTP_404_NOT_FOUND, what) from None
+
+
+@contextmanager
+def _gate(gate: ReportGate, user_id: uuid.UUID) -> Iterator[None]:
+    """Uma leitura pesada de Finanças por pessoa (429) e poucas no processo (503)."""
+    try:
+        with gate.slot(user_id):
+            yield
+    except ReportBusyError as busy:
+        if busy.per_user:
+            raise HTTPException(
+                status.HTTP_429_TOO_MANY_REQUESTS, "Ainda carregando o pedido anterior."
+            ) from None
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE, "Servidor ocupado. Tente de novo em instantes."
+        ) from None
+
+
+Gate = Annotated[ReportGate, Depends(get_finance_gate)]
 
 
 Amount = Annotated[Decimal, Field(max_digits=15, decimal_places=2)]
@@ -225,7 +246,7 @@ def create_account(body: AccountIn, fin: Fin) -> CreatedOut:
 def update_account(account_id: str, body: AccountIn, fin: Fin) -> Response:
     with _errors():
         account_cases.update_account(
-            fin, _id(account_id, "Conta"), body.to_input(), archived=body.archived
+            fin, _id(account_id, "Conta não encontrada."), body.to_input(), archived=body.archived
         )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -234,7 +255,7 @@ def update_account(account_id: str, body: AccountIn, fin: Fin) -> Response:
 def delete_account(account_id: str, fin: Fin, body: DeleteAccountIn | None = None) -> Response:
     with _errors():
         account_cases.delete_account(
-            fin, _id(account_id, "Conta"), body.confirmation if body else None
+            fin, _id(account_id, "Conta não encontrada."), body.confirmation if body else None
         )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -276,14 +297,14 @@ def create_category(body: CategoryIn, fin: Fin) -> CreatedOut:
 @router.patch("/categories/{category_id}", status_code=status.HTTP_204_NO_CONTENT)
 def rename_category(category_id: str, body: CategoryNameIn, fin: Fin) -> Response:
     with _errors():
-        account_cases.rename_category(fin, _id(category_id, "Categoria"), body.name)
+        account_cases.rename_category(fin, _id(category_id, "Categoria não encontrada."), body.name)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.delete("/categories/{category_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_category(category_id: str, fin: Fin) -> Response:
     with _errors():
-        account_cases.delete_category(fin, _id(category_id, "Categoria"))
+        account_cases.delete_category(fin, _id(category_id, "Categoria não encontrada."))
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -394,7 +415,9 @@ def create_transaction(body: TransactionIn, fin: Fin) -> CreatedOut:
 @router.put("/transactions/{transaction_id}", status_code=status.HTTP_204_NO_CONTENT)
 def update_transaction(transaction_id: str, body: TransactionIn, fin: Fin) -> Response:
     with _errors():
-        tx_cases.update_transaction(fin, _id(transaction_id, "Lançamento"), body.to_input())
+        tx_cases.update_transaction(
+            fin, _id(transaction_id, "Lançamento não encontrado."), body.to_input()
+        )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -403,7 +426,7 @@ def categorize(transaction_id: str, body: CategorizeIn, fin: Fin) -> Response:
     with _errors():
         tx_cases.categorize(
             fin,
-            _id(transaction_id, "Lançamento"),
+            _id(transaction_id, "Lançamento não encontrado."),
             body.category_id,
             note=body.note,
             keep_note=not body.change_note,
@@ -414,7 +437,7 @@ def categorize(transaction_id: str, body: CategorizeIn, fin: Fin) -> Response:
 @router.delete("/transactions/{transaction_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_transaction(transaction_id: str, fin: Fin) -> Response:
     with _errors():
-        tx_cases.delete_transaction(fin, _id(transaction_id, "Lançamento"))
+        tx_cases.delete_transaction(fin, _id(transaction_id, "Lançamento não encontrado."))
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -461,7 +484,9 @@ def rule_from(body: RuleFromIn, fin: Fin) -> CategorizeOut:
 @router.delete("/rules/{rule_id}")
 def delete_rule(rule_id: str, fin: Fin) -> RecategorizedOut:
     with _errors():
-        return RecategorizedOut(recategorized=tx_cases.delete_rule(fin, _id(rule_id, "Regra")))
+        return RecategorizedOut(
+            recategorized=tx_cases.delete_rule(fin, _id(rule_id, "Regra não encontrada."))
+        )
 
 
 # --- Transferências -----------------------------------------------------------------
@@ -498,7 +523,7 @@ def link_transfer(body: TransferIn, fin: Fin) -> CreatedOut:
 @router.delete("/transfers/{group}", status_code=status.HTTP_204_NO_CONTENT)
 def unlink_transfer(group: str, fin: Fin) -> Response:
     with _errors():
-        tx_cases.unlink_transfer(fin, _id(group, "Transferência"))
+        tx_cases.unlink_transfer(fin, _id(group, "Transferência não encontrada."))
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -544,6 +569,7 @@ class PreviewOut(BaseModel):
     bank_balance: str | None
     bank_balance_date: date | None
     kind_mismatch: bool = False
+    origin: Literal["ofx", "table"] = "ofx"
     # Planilha: as colunas usadas; sem elas, o cabeçalho e algumas linhas para escolher.
     mapping: MappingIn | None = None
     needs_mapping: bool = False
@@ -592,13 +618,14 @@ def _read(file: UploadFile) -> bytes:
 @router.post("/imports/preview")
 def preview_import(
     fin: Fin,
+    gate: Gate,
     account_id: Annotated[uuid.UUID, Form()],
     file: Annotated[UploadFile, File()],
     mapping: Annotated[str | None, Form(max_length=2000)] = None,
 ) -> PreviewOut:
     content = _read(file)
     chosen = _mapping(mapping)
-    with _errors():
+    with _gate(gate, fin.user_id), _errors():
         try:
             result = import_cases.preview(fin, account_id, content, chosen)
         except import_cases.MappingNeededError as needed:
@@ -635,7 +662,10 @@ def preview_import(
         bank_balance=f"{result.bank_balance:.2f}" if result.bank_balance is not None else None,
         bank_balance_date=result.bank_balance_date,
         kind_mismatch=result.kind_mismatch,
+        origin="table" if result.origin == "table" else "ofx",
         mapping=MappingIn(**asdict(result.mapping)) if result.mapping else None,
+        headers=result.headers,
+        sample=result.sample,
     )
 
 
@@ -681,7 +711,7 @@ def list_imports(fin: Fin) -> list[ImportSummaryOut]:
 @router.delete("/imports/{import_id}", status_code=status.HTTP_204_NO_CONTENT)
 def undo_import(import_id: str, fin: Fin) -> Response:
     with _errors():
-        import_cases.undo_import(fin, _id(import_id, "Importação"))
+        import_cases.undo_import(fin, _id(import_id, "Importação não encontrada."))
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -747,6 +777,8 @@ class InvoiceOut(BaseModel):
     status: Literal["open", "closed", "paid", "overdue"]
     entries: list[TransactionOut]
     projected: list[InvoiceEntryOut]
+    # Pagamentos do extrato ainda não ligados ao cartão (confirmar em transferências).
+    pending_transfers: int
 
 
 class PaymentIn(BaseModel):
@@ -757,12 +789,18 @@ class PaymentIn(BaseModel):
 
 @router.get("/cards/{card_id}/invoice")
 def card_invoice(
-    card_id: str, fin: Fin, today: Today, month: Annotated[str, Query(pattern=_MONTH)]
+    card_id: str,
+    fin: Fin,
+    gate: Gate,
+    today: Today,
+    month: Annotated[str, Query(pattern=_MONTH)],
 ) -> InvoiceOut:
     """A fatura do cartão que vence no mês (compras, estornos, pago e parcelas previstas)."""
-    with _errors():
+    with _gate(gate, fin.user_id), _errors():
         period = YearMonth.parse(month)
-        result = card_cases.invoice(fin, _id(card_id, "Cartão"), period.year, period.month, today)
+        result = card_cases.invoice(
+            fin, _id(card_id, "Cartão não encontrado."), period.year, period.month, today
+        )
     return InvoiceOut(
         card_id=result.card_id,
         month=month,
@@ -784,6 +822,7 @@ def card_invoice(
             )
             for item in result.projected
         ],
+        pending_transfers=result.pending_transfers,
     )
 
 
@@ -793,7 +832,7 @@ def pay_invoice(card_id: str, body: PaymentIn, fin: Fin) -> CreatedOut:
     with _errors():
         group = card_cases.pay_invoice(
             fin,
-            _id(card_id, "Cartão"),
+            _id(card_id, "Cartão não encontrado."),
             from_account_id=body.from_account_id,
             amount=body.amount,
             posted_on=body.posted_on,

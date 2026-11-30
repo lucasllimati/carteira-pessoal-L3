@@ -244,7 +244,9 @@ Mobile-first, "ocultar valores" em tudo, estados de carregando, vazio e erro, e 
 - **Decisões tomadas na construção:**
   - compra no dia do fechamento vai para a fatura seguinte (o fechamento é o corte);
   - a fatura é chamada pelo mês do vencimento;
-  - "paga" = créditos de transferência no cartão entre este fechamento e o seguinte cobrem o total;
+  - "paga" pelo saldo do cartão (devido até o fechamento menos o pago até o fechamento seguinte): antecipado, parcial e com sobra contam;
+  - "3/10" sem a palavra parcela só projeta com duas parcelas da compra ("05/11" pode ser uma data);
+  - uma fonte por conta: OFX e planilha da mesma conta duplicam (chaves por origem);
   - parcelas previstas só aparecem no cartão (a projeção de 12 meses entra na F3);
   - o formato de cada banco fica para a pessoa confirmar ao exportar: o app aceita OFX e qualquer CSV/XLSX com colunas mapeadas.
 - **Próxima fase:** F3 (orçamento × gasto, previsões "a cada N meses", projeção de 12 meses com as parcelas, tela de regras completa).

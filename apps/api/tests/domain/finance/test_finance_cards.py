@@ -1,5 +1,6 @@
 """Cartão de crédito (F2): fatura pelo fechamento, vencimento e parcelas projetadas."""
 
+import time
 from datetime import date
 from decimal import Decimal
 
@@ -9,6 +10,7 @@ from hypothesis import strategies as st
 
 from carteira.domain.finance.cards import (
     CardEntry,
+    add_months,
     invoice_closing_on,
     invoice_of,
     parse_installment,
@@ -110,3 +112,60 @@ def test_the_invoice_due_in_a_month_is_the_one_of_its_purchases(
     again = invoice_closing_on(*invoice.month, closing_day=closing_day, due_day=due_day)
 
     assert again == invoice
+
+
+def test_a_first_installment_with_other_cents_does_not_split_the_purchase() -> None:
+    """100,00 em 3: 33,34 + 33,33 + 33,33. A 3ª é prevista uma vez só, com o valor da 2ª."""
+    projected = project_installments(
+        [
+            entry("LOJA X PARCELA 1/3", date(2026, 10, 20), "-33.34"),
+            entry("LOJA X PARCELA 2/3", date(2026, 11, 20), "-33.33"),
+        ]
+    )
+
+    assert [(p.number, p.amount) for p in projected] == [(3, Decimal("-33.33"))]
+
+
+def test_refunds_do_not_project_installments() -> None:
+    refund = entry("ESTORNO LOJA X PARCELA 1/3", date(2026, 11, 20), "50.00")
+
+    assert project_installments([refund]) == []
+
+
+def test_a_bare_fraction_alone_looks_like_a_date_and_projects_nothing() -> None:
+    """ "UBER 05/11" é uma data; sem a palavra parcela, só projeta com duas parcelas da compra."""
+    assert project_installments([entry("UBER 05/11", date(2026, 11, 5))]) == []
+    projected = project_installments(
+        [entry("LOJA Y 1/4", date(2026, 10, 2)), entry("LOJA Y 2/4", date(2026, 11, 2))]
+    )
+    assert [p.number for p in projected] == [3, 4]
+
+
+def test_the_window_only_projects_what_falls_in_it() -> None:
+    entries = [entry("LOJA X PARCELA 1/48", date(2026, 1, 5))]
+
+    window = project_installments(entries, date(2026, 10, 10), date(2026, 11, 10))
+
+    assert [(p.number, p.posted_on) for p in window] == [(11, date(2026, 11, 5))]
+
+
+@given(st.integers(1, 40), st.integers(0, 30), st.integers(1, 28))
+def test_the_window_matches_the_full_projection(last: int, months: int, day: int) -> None:
+    """Propriedade: projetar só a janela dá o mesmo que projetar tudo e filtrar."""
+    total = 48
+    entries = [entry(f"LOJA PARCELA {last}/{total}", date(2026, 1, day))]
+    start = add_months(date(2026, 1, 10), months)
+    end = add_months(start, 1)
+
+    window = project_installments(entries, start, end)
+    full = [p for p in project_installments(entries) if start <= p.posted_on < end]
+
+    assert window == full
+
+
+def test_reading_a_long_description_is_fast() -> None:
+    text = "- " * 10_000 + "LOJA 1/2"
+    started = time.perf_counter()
+
+    assert parse_installment(text) == ("LOJA", 1, 2)
+    assert time.perf_counter() - started < 0.1

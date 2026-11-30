@@ -294,7 +294,7 @@ def test_the_export_carries_edits_and_exclusions(api: TestClient) -> None:
 
     body = api.get("/account/export", headers=WEB).json()
 
-    assert body["version"] == 15
+    assert body["version"] == 16
     [trade] = body["trades"]
     assert trade["edited_at"] is not None
     [excluded] = body["import_exclusions"]

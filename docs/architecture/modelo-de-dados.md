@@ -262,7 +262,7 @@ Por pessoa (não por carteira de investimentos). FKs compostas `(user_id, ...)`:
 | category_id | UUID | sim | P3 | Categoria (FK composta) |
 | category_source | VARCHAR(6) | sim | P3 | `rule` ou `manual` (escolha manual nunca é trocada por regra) |
 | origin | VARCHAR(6) | não | P3 | `manual`, `ofx` ou `table` (planilha, desde a 0021) |
-| dedupe_key | VARCHAR(64) | não | P3 | HMAC do FITID, ou de data + valor + descrição + ordem; único por conta |
+| dedupe_key | VARCHAR(64) | não | P3 | HMAC (chave da pessoa) de `origem|fitid|FITID` (ou o identificador da linha da planilha) ou de `origem|data|valor|descrição|ordem`; `origem` = `ofx`, `table` ou `manual`. Único por conta. OFX e planilha da mesma operação não se reconhecem |
 | transfer_id | UUID | sim | P3 | O mesmo nos dois lados de uma transferência |
 
 - **Índices:** `(user_id, posted_on)`, `(account_id, posted_on)`, `import_id`, `(user_id, transfer_id)` parcial (só transferências); único `(account_id, dedupe_key)`.

@@ -22,7 +22,7 @@ import re
 import uuid
 from collections import Counter
 from collections.abc import Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from datetime import date
 from decimal import Decimal
 
@@ -43,7 +43,7 @@ from carteira.adapters.connectors.ofx.parser import (
 )
 from carteira.adapters.persistence.finance import NewTransaction
 from carteira.adapters.persistence.models import FinanceAccountRow, FinanceImportRow
-from carteira.application.finance.accounts import account_mac
+from carteira.application.finance.accounts import InvalidFinanceInputError, account_mac
 from carteira.application.finance.categorize import rules, unlink_groups
 from carteira.application.finance.context import (
     DESCRIPTION,
@@ -53,6 +53,7 @@ from carteira.application.finance.context import (
     FinanceNotFoundError,
 )
 from carteira.application.finance.transactions import MAX_TRANSACTIONS
+from carteira.application.holdings import looks_like_account
 from carteira.application.imports import clean_file_name
 from carteira.application.limits import require_room
 from carteira.domain.errors import DomainError
@@ -99,6 +100,9 @@ class ImportPreview:
     bank_balance_date: date | None
     kind_mismatch: bool = False  # fatura de cartão em conta, ou extrato de conta em cartão
     mapping: TableMapping | None = None  # planilha: as colunas usadas
+    origin: str = "ofx"
+    headers: list[str] = field(default_factory=list)  # planilha: para trocar as colunas
+    sample: list[list[str]] = field(default_factory=list)
 
 
 @dataclass(frozen=True, slots=True)
@@ -134,6 +138,7 @@ class _Source:
     statement: OfxStatement
     origin: str  # "ofx" ou "table"
     mapping: TableMapping | None = None
+    table: Table | None = None  # planilha: cabeçalho e linhas (para trocar as colunas)
 
 
 _UNREADABLE = (
@@ -151,14 +156,23 @@ def _parse(content: bytes, account: FinanceAccountRow, mapping: TableMapping | N
         table = read_table(content)
     except TableFileError:
         raise UnreadableStatementError(_UNREADABLE) from None
-    chosen = mapping or _remembered(account) or guess_mapping(table.headers)
-    if chosen is None:
-        raise MappingNeededError(table)
-    try:
-        items, errors = apply_mapping(table, chosen)
-    except TableFileError:
-        raise MappingNeededError(table) from None
-    return _Source(OfxStatement(transactions=items, errors=errors), "table", chosen)
+    if mapping is not None and any(looks_like_account(name) for name in mapping.columns()):
+        raise InvalidFinanceInputError(
+            "Uma coluna escolhida parece um número de conta: escolha as colunas do cabeçalho."
+        )
+    # O pedido manda; senão as colunas lembradas na conta e, se não servirem para este
+    # arquivo, o modelo pronto pelo cabeçalho.
+    candidates = [mapping] if mapping else [_remembered(account), guess_mapping(table.headers)]
+    for chosen in candidates:
+        if chosen is None:
+            continue
+        try:
+            items, errors = apply_mapping(table, chosen)
+        except TableFileError:
+            continue
+        statement = OfxStatement(transactions=items, errors=errors)
+        return _Source(statement, "table", chosen, table)
+    raise MappingNeededError(table)
 
 
 def _remembered(account: FinanceAccountRow) -> TableMapping | None:
@@ -258,6 +272,9 @@ def preview(
         bank_balance_date=statement.balance_date,
         kind_mismatch=_kind_mismatch(account, source),
         mapping=source.mapping,
+        origin=source.origin,
+        headers=source.table.headers if source.table else [],
+        sample=source.table.rows[:_SAMPLE_ROWS] if source.table else [],
     )
 
 
@@ -384,4 +401,4 @@ def undo_import(fin: Finance, import_id: uuid.UUID) -> None:
         if account is not None and account.number_mac == found.saved_number_mac:
             account.number_mac = account.number_last4 = None
     fin.repo.delete_import(fin.user_id, import_id)
-    fin.audit.record(fin.user_id, "finance.import_undone", "extrato OFX desfeito")
+    fin.audit.record(fin.user_id, "finance.import_undone", "importação desfeita")

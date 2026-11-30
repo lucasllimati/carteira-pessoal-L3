@@ -333,7 +333,7 @@ def delete_transaction(fin: Finance, transaction_id: uuid.UUID) -> None:
 # --- Transferências ---------------------------------------------------------------
 
 
-def _suggested(
+def suggested_pairs(
     fin: Finance, start: date | None, end: date | None
 ) -> tuple[dict[uuid.UUID, FinanceTransactionRow], list[tuple[uuid.UUID, uuid.UUID]]]:
     money = currencies(fin)
@@ -351,7 +351,7 @@ def _suggested(
 
 def count_transfer_suggestions(fin: Finance, *, start: date, end: date) -> int:
     """Quantos pares há, sem decifrar nada (para o aviso do resumo)."""
-    return len(_suggested(fin, start, end)[1])
+    return len(suggested_pairs(fin, start, end)[1])
 
 
 def transfer_suggestions(
@@ -361,7 +361,7 @@ def transfer_suggestions(
     linear), só na mesma moeda e fora dos lançamentos com categoria escolhida à mão. No
     máximo `MAX_SUGGESTIONS` (só esses são decifrados)."""
     money = currencies(fin)
-    rows, pairs = _suggested(fin, start, end)
+    rows, pairs = suggested_pairs(fin, start, end)
     return [
         TransferSuggestion(
             view(fin, rows[out], money[rows[out].account_id]),

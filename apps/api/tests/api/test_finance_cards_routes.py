@@ -243,3 +243,169 @@ def test_deleting_the_paying_account_clears_it_from_the_card(api: TestClient) ->
 
     [item] = api.get("/finance/accounts", headers=WEB).json()
     assert (item["id"], item["payment_account_id"]) == (card_id, None)
+
+
+def test_an_early_or_partial_payment_counts_for_the_invoice(api: TestClient) -> None:
+    """Pago pelo saldo do cartão: antecipado (antes do fechamento) e em partes."""
+    sign_up(api)
+    payer = checking(api)
+    card_id = card(api, payer)
+    spend(api, card_id, "2026-11-05", "-100.00", "Mercado")
+    early = {"from_account_id": payer, "amount": "40.00", "posted_on": "2026-11-08"}
+    rest = {"from_account_id": payer, "amount": "60.00", "posted_on": "2026-11-15"}
+
+    api.post(f"/finance/cards/{card_id}/payments", json=early, headers=WEB)
+    partial = invoice(api, card_id, "2026-11")
+    api.post(f"/finance/cards/{card_id}/payments", json=rest, headers=WEB)
+    full = invoice(api, card_id, "2026-11")
+
+    assert (partial["paid"], partial["status"]) == ("40.00", "closed")
+    assert (full["paid"], full["status"]) == ("100.00", "paid")
+
+
+def test_the_same_payment_twice_is_refused(api: TestClient) -> None:
+    sign_up(api)
+    payer = checking(api)
+    card_id = card(api, payer)
+    spend(api, card_id, "2026-11-05", "-100.00", "Mercado")
+    body = {"from_account_id": payer, "amount": "100.00", "posted_on": "2026-11-15"}
+
+    first = api.post(f"/finance/cards/{card_id}/payments", json=body, headers=WEB)
+    again = api.post(f"/finance/cards/{card_id}/payments", json=body, headers=WEB)
+
+    assert (first.status_code, again.status_code) == (201, 409)
+
+
+def test_an_archived_account_does_not_pay(api: TestClient) -> None:
+    sign_up(api)
+    payer = checking(api)
+    card_id = card(api, payer)
+    archived = {
+        "name": "Conta Inter",
+        "institution": "inter",
+        "opening_date": "2026-11-01",
+        "archived": True,
+    }
+    api.put(f"/finance/accounts/{payer}", json=archived, headers=WEB)
+    body = {"from_account_id": payer, "amount": "10.00", "posted_on": "2026-11-15"}
+
+    assert api.post(f"/finance/cards/{card_id}/payments", json=body, headers=WEB).status_code == 409
+
+
+def test_a_payment_from_the_statement_not_linked_yet_is_flagged(api: TestClient) -> None:
+    sign_up(api)
+    payer = checking(api)
+    card_id = card(api, payer)
+    spend(api, card_id, "2026-11-05", "-100.00", "Mercado")
+    spend(api, payer, "2026-11-15", "-100.00", "Pagamento fatura")
+    spend(api, card_id, "2026-11-15", "100.00", "Pagamento recebido")
+
+    assert invoice(api, card_id, "2026-11")["pending_transfers"] == 1
+
+
+def test_a_month_out_of_the_calendar_is_a_validation_error(api: TestClient) -> None:
+    sign_up(api)
+    card_id = card(api)
+
+    response = api.get(
+        f"/finance/cards/{card_id}/invoice", params={"month": "9999-12"}, headers=WEB
+    )
+
+    assert response.status_code == 422
+
+
+def test_turning_the_payer_into_a_card_clears_it(api: TestClient) -> None:
+    sign_up(api)
+    payer = checking(api)
+    card_id = card(api, payer)
+    as_card = {
+        "name": "Conta Inter",
+        "institution": "inter",
+        "kind": "credit_card",
+        "opening_date": "2026-11-01",
+        "closing_day": 5,
+        "due_day": 12,
+    }
+
+    assert api.put(f"/finance/accounts/{payer}", json=as_card, headers=WEB).status_code == 204
+
+    accounts = {a["id"]: a for a in api.get("/finance/accounts", headers=WEB).json()}
+    assert accounts[card_id]["payment_account_id"] is None
+
+
+def test_the_preview_of_a_spreadsheet_brings_its_header(api: TestClient) -> None:
+    sign_up(api)
+    card_id = card(api)
+    content = (TABLES / "nubank-cartao.csv").read_bytes()
+
+    preview = upload(api, card_id, content, preview=True).json()  # type: ignore[attr-defined]
+
+    assert (preview["origin"], preview["headers"]) == ("table", ["date", "title", "amount"])
+    assert len(preview["sample"]) == 4
+
+
+def test_remembered_columns_that_do_not_fit_fall_back_to_the_ready_model(api: TestClient) -> None:
+    sign_up(api)
+    card_id = card(api)
+    generic = (TABLES / "banco-colunas.csv").read_bytes()
+    columns = {"date": "Data", "description": "Histórico", "debit": "Débito", "credit": "Crédito"}
+    assert upload(api, card_id, generic, mapping=columns).status_code == 201  # type: ignore[attr-defined]
+
+    preview = upload(api, card_id, (TABLES / "nubank-cartao.csv").read_bytes(), preview=True).json()  # type: ignore[attr-defined]
+
+    assert preview["needs_mapping"] is False
+    assert preview["mapping"]["description"] == "title"
+
+
+def test_a_column_that_looks_like_an_account_number_is_refused(api: TestClient) -> None:
+    sign_up(api)
+    bank = checking(api)
+    content = b"Data;Agencia 1234 conta 56789-0;Valor\n03/11/2026;x;-1,00\n"
+    columns = {"date": "Data", "description": "Agencia 1234 conta 56789-0", "amount": "Valor"}
+
+    response = upload(api, bank, content, preview=True, mapping=columns)
+
+    assert response.status_code == 422  # type: ignore[attr-defined]
+
+
+def test_a_spreadsheet_with_row_ids_imported_twice_adds_nothing(api: TestClient) -> None:
+    sign_up(api)
+    bank = checking(api)
+    content = (TABLES / "nubank-conta.csv").read_bytes()
+
+    first = upload(api, bank, content).json()  # type: ignore[attr-defined]
+    again = upload(api, bank, content + b"\n").json()  # type: ignore[attr-defined]
+
+    assert (first["inserted"], again["inserted"]) == (2, 0)
+
+
+def test_another_person_cannot_preview_into_my_account(api: TestClient) -> None:
+    sign_up(api, "ana@example.com")
+    ana_bank = checking(api)
+    sign_up(api, "bia@example.com")
+    columns = {"date": "Data", "description": "Histórico", "debit": "Débito", "credit": "Crédito"}
+
+    response = upload(
+        api, ana_bank, (TABLES / "banco-colunas.csv").read_bytes(), preview=True, mapping=columns
+    )
+
+    assert response.status_code == 404  # type: ignore[attr-defined]
+
+
+def test_purchases_before_the_card_opening_date_still_count(api: TestClient) -> None:
+    """Cartão cadastrado hoje e fatura antiga importada depois: a fatura não vira paga."""
+    sign_up(api)
+    body = {
+        "name": "Cartão Novo",
+        "institution": "nubank",
+        "kind": "credit_card",
+        "opening_date": "2026-11-30",
+        "closing_day": 10,
+        "due_day": 17,
+    }
+    card_id = api.post("/finance/accounts", json=body, headers=WEB).json()["id"]
+    spend(api, card_id, "2026-11-05", "-100.00", "Mercado")
+
+    result = invoice(api, card_id, "2026-11")
+
+    assert (result["total"], result["paid"], result["status"]) == ("100.00", "0.00", "closed")

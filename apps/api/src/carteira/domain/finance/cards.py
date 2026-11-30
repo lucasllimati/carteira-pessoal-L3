@@ -22,8 +22,10 @@ from carteira.domain.finance.text import normalize
 
 MIN_INSTALLMENTS = 2
 MAX_INSTALLMENTS = 48
+# Só o fim da descrição é olhado (sem `.*?` no começo: linear no tamanho do texto).
+_TAIL = 24
 _INSTALLMENT = re.compile(
-    r"^(?P<base>.*?)[\s\-]*(?:PARCELA|PARC\.?)?\s*(?P<k>\d{1,2})\s*(?:/|DE)\s*(?P<n>\d{1,2})$"
+    r"(?P<word>PARCELA|PARC\.?)?\s*(?P<k>\d{1,2})\s*(?P<sep>/|DE)\s*(?P<n>\d{1,2})$"
 )
 
 
@@ -65,20 +67,36 @@ def invoice_closing_on(year: int, month: int, *, closing_day: int, due_day: int)
     return Invoice(closing, max(clamped(year, month, due_day), closing))
 
 
-def parse_installment(description: str) -> tuple[str, int, int] | None:
-    """(texto sem a parcela, número, total) ou `None` se não é parcela."""
-    match = _INSTALLMENT.match(normalize(description))
+@dataclass(frozen=True, slots=True)
+class Installment:
+    base: str  # descrição sem a parcela
+    number: int
+    total: int
+    explicit: bool  # "PARCELA"/"PARC"/"DE": não é uma data como "05/11"
+
+
+def read_installment(description: str) -> Installment | None:
+    text = normalize(description)
+    head = max(0, len(text) - _TAIL)
+    match = _INSTALLMENT.search(text, head)
     if match is None:
         return None
     number, total = int(match.group("k")), int(match.group("n"))
-    base = match.group("base").strip(" -")
+    base = text[: match.start()].strip(" -")
     if (
         not base
         or not (1 <= number <= total)
         or not (MIN_INSTALLMENTS <= total <= MAX_INSTALLMENTS)
     ):
         return None
-    return base, number, total
+    explicit = match.group("word") is not None or match.group("sep") == "DE"
+    return Installment(base, number, total, explicit)
+
+
+def parse_installment(description: str) -> tuple[str, int, int] | None:
+    """(texto sem a parcela, número, total) ou `None` se não é parcela."""
+    found = read_installment(description)
+    return (found.base, found.number, found.total) if found else None
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,23 +115,52 @@ class ProjectedInstallment:
     total: int
 
 
-def project_installments(entries: Iterable[CardEntry]) -> list[ProjectedInstallment]:
-    """As parcelas que ainda não chegaram, de cada compra parcelada (mesmo texto, total e
-    valor), a partir da última que chegou."""
-    seen: dict[tuple[str, int, Decimal], dict[int, date]] = {}
+@dataclass(slots=True)
+class _Purchase:
+    explicit: bool
+    numbers: dict[int, tuple[date, Decimal]]
+
+
+def _purchases(entries: Iterable[CardEntry]) -> dict[tuple[str, int], _Purchase]:
+    """Compras parceladas por (texto, total). Estornos (valor positivo) ficam de fora."""
+    found: dict[tuple[str, int], _Purchase] = {}
     for item in entries:
-        parsed = parse_installment(item.text)
+        if item.amount >= 0:
+            continue
+        parsed = read_installment(item.text)
         if parsed is None:
             continue
-        base, number, total = parsed
-        seen.setdefault((base, total, item.amount), {})[number] = item.posted_on
+        group = found.setdefault((parsed.base, parsed.total), _Purchase(explicit=False, numbers={}))
+        group.explicit = group.explicit or parsed.explicit
+        group.numbers[parsed.number] = (item.posted_on, item.amount)
+    return found
+
+
+def project_installments(
+    entries: Iterable[CardEntry], start: date | None = None, end: date | None = None
+) -> list[ProjectedInstallment]:
+    """As parcelas que ainda não chegaram de cada compra parcelada (mesmo texto e total),
+    mês a mês a partir da última que chegou e com o valor dela (a 1ª pode ter outros
+    centavos). Sem a palavra parcela ("05/11" pode ser uma data), só com duas parcelas
+    da compra. Com `start`/`end`, só as que caem em [start, end): no máximo duas contas por
+    compra, sem gerar todas as futuras."""
     projected: list[ProjectedInstallment] = []
-    for (base, total, amount), numbers in seen.items():
-        last = max(numbers)
-        start = numbers[last]
-        for number in range(last + 1, total + 1):
-            if number in numbers:
+    for (base, total), group in _purchases(entries).items():
+        if not group.explicit and len(group.numbers) < MIN_INSTALLMENTS:
+            continue
+        last = max(group.numbers)
+        anchor, amount = group.numbers[last]
+        if start is None or end is None:
+            offsets = range(1, total - last + 1)
+        else:
+            gap = (end.year - anchor.year) * 12 + end.month - anchor.month
+            offsets = range(max(1, gap - 2), min(total - last, gap + 1) + 1)
+        for offset in offsets:
+            number = last + offset
+            day = add_months(anchor, offset)
+            if number in group.numbers:
                 continue
-            day = add_months(start, number - last)
+            if start is not None and end is not None and not (start <= day < end):
+                continue
             projected.append(ProjectedInstallment(day, amount, base, number, total))
     return sorted(projected, key=lambda p: (p.posted_on, p.text, p.number))

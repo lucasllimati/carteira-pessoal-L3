@@ -1327,6 +1327,7 @@ export type FinancePreview = {
   bank_balance_date: string | null;
   /** Fatura de cartão numa conta, ou extrato de conta num cartão. */
   kind_mismatch: boolean;
+  origin: "ofx" | "table";
   /** Planilha: as colunas usadas; sem elas, o cabeçalho e algumas linhas para escolher. */
   mapping: TableMapping | null;
   needs_mapping: boolean;
@@ -1467,6 +1468,8 @@ export type CardInvoice = {
   paid: string;
   status: "open" | "closed" | "paid" | "overdue";
   entries: FinanceTransaction[];
+  /** Pagamentos do extrato ainda não ligados ao cartão (confirmar no Resumo). */
+  pending_transfers: number;
   /** Parcelas que ainda vêm (não somam no total). */
   projected: {
     posted_on: string;

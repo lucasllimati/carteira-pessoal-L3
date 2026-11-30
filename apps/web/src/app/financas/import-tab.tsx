@@ -32,6 +32,7 @@ export function ImportTab({
   const [preview, setPreview] = useState<api.FinancePreview | null>(null);
   // Colunas da planilha escolhidas pela pessoa (null = as lembradas ou o modelo pronto).
   const [mapping, setMapping] = useState<api.TableMapping | null>(null);
+  const [changing, setChanging] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const imports = useResource(api.listFinanceImports);
@@ -132,6 +133,7 @@ export function ImportTab({
                 setFile(e.target.files?.[0] ?? null);
                 setPreview(null);
                 setMapping(null);
+                setChanging(false);
               }}
               className="text-sm"
             />
@@ -152,22 +154,34 @@ export function ImportTab({
           {message?.text ?? ""}
         </p>
 
-        {preview?.needs_mapping && (
+        {preview && (preview.needs_mapping || changing) && (
           <MappingForm
             headers={preview.headers}
             sample={preview.sample}
+            initial={preview.mapping}
+            hidden={hidden}
             busy={busy}
             onChoose={(chosen) =>
               void run(async () => {
                 if (!file) return;
                 setMapping(chosen);
+                setChanging(false);
                 setPreview(await api.previewStatement(accountId, file, chosen));
               })
             }
           />
         )}
-        {preview && !preview.needs_mapping && (
+        {preview && !preview.needs_mapping && !changing && (
           <div className="bg-surface border-line flex flex-col gap-3 rounded-2xl border p-4">
+            {preview.origin === "table" && (
+              <button
+                type="button"
+                onClick={() => setChanging(true)}
+                className="text-brand self-start text-sm font-medium hover:underline"
+              >
+                Trocar colunas
+              </button>
+            )}
             {preview.kind_mismatch && (
               <p className="text-loss text-sm">
                 {account?.kind === "credit_card"
@@ -263,7 +277,8 @@ export function ImportTab({
               <ul className="text-muted text-xs">
                 {preview.errors.map((error) => (
                   <li key={error.line}>
-                    Lançamento {error.line}: {error.message}
+                    {preview.origin === "table" ? "Linha" : "Lançamento"} {error.line}:{" "}
+                    {error.message}
                   </li>
                 ))}
               </ul>
@@ -349,27 +364,35 @@ const NONE = "";
 function MappingForm({
   headers,
   sample,
+  initial,
+  hidden,
   busy,
   onChoose,
 }: {
   headers: string[];
   sample: string[][];
+  initial: api.TableMapping | null;
+  hidden: boolean;
   busy: boolean;
   onChoose: (mapping: api.TableMapping) => void;
 }) {
   const [values, setValues] = useState({
-    date: headers[0] ?? NONE,
-    description: headers[1] ?? NONE,
-    split: false,
-    amount: headers[2] ?? NONE,
-    debit: NONE,
-    credit: NONE,
-    date_format: "dmy" as "dmy" | "ymd",
-    invert: false,
+    date: initial?.date ?? headers[0] ?? NONE,
+    description: initial?.description ?? headers[1] ?? NONE,
+    split: Boolean(initial?.debit && initial?.credit),
+    amount: initial?.amount ?? headers[2] ?? NONE,
+    debit: initial?.debit ?? NONE,
+    credit: initial?.credit ?? NONE,
+    identifier: initial?.identifier ?? NONE,
+    date_format: (initial?.date_format ?? "dmy") as "dmy" | "ymd",
+    invert: initial?.invert ?? false,
   });
   const set = (key: keyof typeof values) => (e: { target: { value: string } }) =>
     setValues((current) => ({ ...current, [key]: e.target.value }));
-  const column = (label: string, key: "date" | "description" | "amount" | "debit" | "credit") => (
+  const column = (
+    label: string,
+    key: "date" | "description" | "amount" | "debit" | "credit" | "identifier",
+  ) => (
     <label className={LABEL}>
       {label}
       <select value={values[key]} onChange={set(key)} className={FIELD}>
@@ -399,8 +422,9 @@ function MappingForm({
           amount: values.split ? null : values.amount,
           debit: values.split ? values.debit : null,
           credit: values.split ? values.credit : null,
+          identifier: values.identifier || null,
           date_format: values.date_format,
-          invert: values.invert,
+          invert: values.split ? false : values.invert,
         });
       }}
     >
@@ -432,7 +456,7 @@ function MappingForm({
               <tr key={index}>
                 {row.map((cell, j) => (
                   <td key={j} className="py-1 pr-3 whitespace-nowrap">
-                    {cell}
+                    {hidden && /\d/.test(cell) ? "•••" : cell}
                   </td>
                 ))}
               </tr>
@@ -482,14 +506,19 @@ function MappingForm({
           column("Valor", "amount")
         )}
       </div>
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          checked={values.invert}
-          onChange={(e) => setValues({ ...values, invert: e.target.checked })}
-        />
-        Gasto aparece positivo na planilha (comum em faturas de cartão)
-      </label>
+      {!values.split && (
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={values.invert}
+            onChange={(e) => setValues({ ...values, invert: e.target.checked })}
+          />
+          Gasto aparece positivo na planilha (comum em faturas de cartão)
+        </label>
+      )}
+      <div className="grid gap-3 sm:grid-cols-3">
+        {column("Identificador da linha (opcional)", "identifier")}
+      </div>
       <button type="submit" disabled={busy || !ready} className={`${PRIMARY} self-start`}>
         Ver prévia com estas colunas
       </button>

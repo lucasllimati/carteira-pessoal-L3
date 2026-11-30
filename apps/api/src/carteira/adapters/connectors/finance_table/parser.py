@@ -13,6 +13,7 @@
 
 import csv
 import io
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal
@@ -43,6 +44,9 @@ from carteira.domain.errors import DomainError
 from carteira.domain.ledger import require_business_date
 
 _ZIP = b"PK\x03\x04"
+# Teto de caracteres somados das linhas lidas (2 MB de arquivo não passa disto).
+MAX_TOTAL_CHARS = 4_000_000
+_FLOAT_NOISE = 1e-9
 _DATE_FORMATS = {"dmy": ("%d/%m/%Y", "%d-%m-%Y", "%d/%m/%y"), "ymd": ("%Y-%m-%d", "%Y/%m/%d")}
 
 
@@ -65,36 +69,61 @@ class TableMapping:
     credit: str | None = None
     identifier: str | None = None
     date_format: str = "dmy"
-    invert: bool = False  # gasto vem positivo (fatura de cartão): troca o sinal
+    invert: bool = False  # gasto vem positivo (fatura de cartão): troca o sinal (só com a
+    # coluna única de valor; com débito e crédito o lado já vem da coluna)
 
     def columns(self) -> list[str]:
         named = [self.date, self.description, self.amount, self.debit, self.credit]
         return [name for name in [*named, self.identifier] if name]
 
 
-def _cell(value: object) -> str:
+def _raw(value: object) -> str:
+    """O texto da célula, sem limpar ainda (a limpeza só roda nas linhas aceitas)."""
     if isinstance(value, datetime):
         return value.date().isoformat()
     if isinstance(value, date):
         return value.isoformat()
-    text = "" if value is None else str(value)
-    if len(text) > MAX_CELL_CHARS:
-        raise TableFileError
-    return clean_cell_text(text)
+    if isinstance(value, float) and abs(value - round(value, 2)) < _FLOAT_NOISE:
+        return format(round(value, 2), "f")  # 0.1 + 0.2 do Excel vira 0.30
+    return "" if value is None else str(value)
+
+
+class _Budget:
+    """Conta linhas preenchidas e caracteres enquanto lê: passou do teto, para na hora
+    (um arquivo que repete um texto longo é barato de mandar e caro de limpar)."""
+
+    def __init__(self) -> None:
+        self.rows: list[list[str]] = []
+        self.chars = 0
+
+    def add(self, values: Iterable[object]) -> None:
+        cells = [_raw(value) for value in islice(values, MAX_COLUMNS)]
+        if not any(cell.strip() for cell in cells):
+            return
+        self.chars += sum(len(cell) for cell in cells)
+        if (
+            len(self.rows) > MAX_TRANSACTIONS
+            or self.chars > MAX_TOTAL_CHARS
+            or any(len(cell) > MAX_CELL_CHARS for cell in cells)
+        ):
+            raise TableFileError
+        self.rows.append(cells)
 
 
 def _xlsx(content: bytes) -> Table:
     if not is_safe_zip(content):
         raise TableFileError
+    budget = _Budget()
     try:
         workbook = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
         try:
-            rows = [[_cell(value) for value in row] for row in scan_rows(workbook.worksheets[0])]
+            for row in scan_rows(workbook.worksheets[0]):
+                budget.add(row)
         finally:
             workbook.close()
     except READ_ERRORS:
         raise TableFileError from None
-    return _table(rows)
+    return _table(budget.rows)
 
 
 def _csv(content: bytes) -> Table:
@@ -104,26 +133,26 @@ def _csv(content: bytes) -> Table:
         text = content.decode("cp1252", errors="replace")
     first = text.split("\n", 1)[0]
     delimiter = max((";", ",", "\t"), key=first.count)
+    budget = _Budget()
     try:
-        rows = [
-            [_cell(value) for value in row[:MAX_COLUMNS]]
-            for row in islice(
-                csv.reader(io.StringIO(text), delimiter=delimiter), MAX_TRANSACTIONS + 2
-            )
-        ]
+        for row in csv.reader(io.StringIO(text), delimiter=delimiter):
+            budget.add(row)
     except csv.Error:
         raise TableFileError from None
-    return _table(rows)
+    return _table(budget.rows)
 
 
 def _table(rows: list[list[str]]) -> Table:
-    filled = [row for row in rows if any(cell for cell in row)]
-    if len(filled) < 1 or len(filled) > MAX_TRANSACTIONS + 1:
+    """Cabeçalho e linhas limpos; linha mais curta que o cabeçalho é completada e a mais
+    longa (delimitador no fim) é cortada."""
+    if not rows:
         raise TableFileError
-    headers = [cell or f"Coluna {index + 1}" for index, cell in enumerate(filled[0])]
+    cleaned = [[clean_cell_text(cell) for cell in row] for row in rows]
+    headers = [cell or f"Coluna {index + 1}" for index, cell in enumerate(cleaned[0])]
     if len(set(headers)) != len(headers):
         raise TableFileError
-    return Table(headers, [row + [""] * (len(headers) - len(row)) for row in filled[1:]])
+    width = len(headers)
+    return Table(headers, [(row + [""] * width)[:width] for row in cleaned[1:]])
 
 
 def read_table(content: bytes) -> Table:
@@ -132,8 +161,9 @@ def read_table(content: bytes) -> Table:
 
 
 def _date(raw: str, fmt: str) -> date:
+    """No formato escolhido; AAAA-MM-DD também vale sempre (data de verdade no Excel)."""
     text = raw.strip()[:10]
-    for pattern in _DATE_FORMATS.get(fmt, ()):
+    for pattern in (*_DATE_FORMATS.get(fmt, ()), "%Y-%m-%d"):
         try:
             day = datetime.strptime(text, pattern).date()  # noqa: DTZ007 - só a data
             require_business_date(day, "data")
@@ -149,10 +179,14 @@ def _amount(row: dict[str, str], mapping: TableMapping) -> Decimal:
     else:
         debit = row.get(mapping.debit or "", "").strip()
         credit = row.get(mapping.credit or "", "").strip()
-        income = parse_money(credit) if credit else Decimal(0)
+        # Colunas separadas já dizem o lado: o sinal escrito na planilha não importa.
+        income = abs(parse_money(credit)) if credit else Decimal(0)
         spent = abs(parse_money(debit)) if debit else Decimal(0)
-        value = income - spent
-    value = -value if mapping.invert else value
+        return _nonzero(income - spent)
+    return _nonzero(-value if mapping.invert else value)
+
+
+def _nonzero(value: Decimal) -> Decimal:
     if value == 0:
         raise RowError("Linha com valor zero.")
     return value
@@ -167,7 +201,7 @@ def apply_mapping(
     items: list[OfxTransaction] = []
     errors: list[ParseError] = []
     for number, values in enumerate(table.rows, start=2):  # linha 1 = cabeçalho
-        row = dict(zip(table.headers, values, strict=True))
+        row = dict(zip(table.headers, values, strict=False))
         try:
             amount = _amount(row, mapping)
             items.append(

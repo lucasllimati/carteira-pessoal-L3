@@ -70,6 +70,7 @@ export function CardsTab({
         accounts={accounts}
         hidden={hidden}
         onChanged={onChanged}
+        onOpen={onOpen}
       />
     </div>
   );
@@ -81,12 +82,14 @@ function Invoice({
   accounts,
   hidden,
   onChanged,
+  onOpen,
 }: {
   card: api.FinanceAccount;
   month: string;
   accounts: api.FinanceAccount[];
   hidden: boolean;
   onChanged: () => Promise<void>;
+  onOpen: (tab: TabName) => void;
 }) {
   const load = useCallback(() => api.getCardInvoice(card.id, month), [card.id, month]);
   const invoice = useResource(load);
@@ -103,7 +106,9 @@ function Invoice({
   }
   const data = invoice.state.data;
   const remaining = invoiceRemaining(data.total, data.paid);
-  const payers = accounts.filter((a) => a.kind !== "credit_card" && a.currency === card.currency);
+  const payers = accounts.filter(
+    (a) => a.kind !== "credit_card" && !a.archived && a.currency === card.currency,
+  );
 
   return (
     <div className="flex flex-col gap-4">
@@ -137,8 +142,23 @@ function Invoice({
         </div>
       </section>
 
-      {data.status !== "paid" && data.status !== "open" && remaining !== "0.00" && (
+      {data.pending_transfers > 0 && (
+        <p className="bg-mist rounded-2xl p-4 text-sm">
+          {data.pending_transfers} pagamento(s) do extrato ainda não estão ligados ao cartão: até
+          confirmar, contam como estorno e a fatura não aparece paga.{" "}
+          <button
+            type="button"
+            onClick={() => onOpen("summary")}
+            className="text-brand font-medium hover:underline"
+          >
+            Confirmar no Resumo
+          </button>
+        </p>
+      )}
+
+      {remaining !== "0.00" && (
         <PayForm
+          key={`${remaining}-${hidden}`}
           card={card}
           payers={payers}
           remaining={remaining}
@@ -187,7 +207,7 @@ function Invoice({
           <ul className="bg-mist divide-line divide-y rounded-2xl text-sm">
             {data.projected.map((item) => (
               <li
-                key={`${item.description}-${item.number}`}
+                key={`${item.posted_on}-${item.description}-${item.number}`}
                 className="flex items-center justify-between gap-3 px-4 py-2.5"
               >
                 <span className="min-w-0">
@@ -223,7 +243,9 @@ function PayForm({
   onPaid: () => Promise<void>;
 }) {
   const [values, setValues] = useState(() => ({
-    from: card.payment_account_id ?? payers[0]?.id ?? "",
+    from: payers.some((a) => a.id === card.payment_account_id)
+      ? (card.payment_account_id ?? "")
+      : (payers[0]?.id ?? ""),
     amount: hidden ? "" : remaining.replace(".", ","),
     day: todayIso(),
   }));

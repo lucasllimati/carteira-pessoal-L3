@@ -16,11 +16,23 @@ def _plain(value: object) -> str | None:
     return None if value is None else str(value)
 
 
+def _mapping(raw: dict[str, object] | None) -> Json:
+    """As colunas lembradas (nomes, formato da data e sinal), como estão gravadas."""
+    if not raw:
+        return None
+    return {
+        key: value for key, value in raw.items() if value is None or isinstance(value, str | bool)
+    }
+
+
 def export_finance(fin: Finance) -> dict[str, Json]:
     """Sem gravar nada (é um GET): quem nunca usou Finanças recebe listas vazias, sem
     criar a chave de dados nem as categorias padrão."""
     if not fin.repo.accounts(fin.user_id) and not fin.repo.categories(fin.user_id):
         return {"accounts": [], "categories": [], "transactions": [], "rules": [], "imports": []}
+    mappings: dict[object, Json] = {
+        row.id: _mapping(row.table_mapping) for row in fin.repo.accounts(fin.user_id)
+    }
     return {
         "accounts": [
             {
@@ -39,6 +51,7 @@ def export_finance(fin: Finance) -> dict[str, Json]:
                 "due_day": a.due_day,
                 "credit_limit": _plain(a.credit_limit.amount if a.credit_limit else None),
                 "payment_account_id": _plain(a.payment_account_id),
+                "table_mapping": mappings.get(a.id),
             }
             for a in list_accounts(fin)
         ],
