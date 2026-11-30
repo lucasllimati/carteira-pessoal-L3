@@ -77,7 +77,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if request.method in MUTATING_METHODS:
             limiter: MutationLimiter = request.app.state.mutation_limiter
             ip = request.client.host if request.client else "desconhecido"
-            heavy = request.url.path.startswith(("/imports", "/portfolio/preview"))
+            # Trocas de código recalculam a pessoa inteira: custo de importação.
+            heavy = request.url.path.startswith(
+                ("/imports", "/portfolio/preview", "/assets/aliases")
+            )
             if not limiter.allow(request.cookies.get(SESSION_COOKIE), ip, is_import=heavy):
                 return JSONResponse(
                     status_code=429,
@@ -139,6 +142,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(ledger.router)
     app.include_router(trades.router)
     app.include_router(income.router)
+    # Antes da alocação: `/assets/aliases` e `/assets/profiles` antes de `/assets/{ticker}`.
     app.include_router(asset_profiles.router)
     app.include_router(allocation.router)
     app.include_router(holdings.router)

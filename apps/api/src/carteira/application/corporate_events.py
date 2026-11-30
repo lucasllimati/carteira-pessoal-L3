@@ -88,6 +88,7 @@ def create_event(
     require_room(repo.count(user_id), 1, MAX_EVENTS_PER_USER)
     key = first_free_key(event_fields(event), lambda keys: repo.existing_keys(user_id, keys))
     event_id = repo.add_events(user_id, None, [(event, key)])[0]
+    ledger_repo.reapply_aliases(user_id, {event.ticker})  # código de hoje (ADR 0013)
     build_portfolio(ledger_repo.list_ledger(user_id))  # erro desfaz a transação inteira
     audit.record(user_id, "event.created", _summary(event))
     return event_id

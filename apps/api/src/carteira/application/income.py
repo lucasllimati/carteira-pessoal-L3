@@ -25,6 +25,7 @@ from carteira.application.limits import (
     check_income_ranges,
     require_room,
 )
+from carteira.application.ticker_aliases import renamed
 from carteira.domain.calendar import YearMonth, month_range
 from carteira.domain.errors import DomainError
 from carteira.domain.income import (
@@ -167,9 +168,11 @@ def create_income(
     key = first_free_key(
         income_fields(event), lambda keys: income_repo.existing_keys(user_id, keys)
     )
+    [today] = renamed([event], ledger_repo.ticker_aliases(user_id))  # código de hoje
     # O real chegou à mão: o estimado do mesmo ativo, tipo e pagamento sai (ADR 0011).
-    income_repo.remove_auto(user_id, [(event.ticker, event.kind, event.pay_date)])
+    income_repo.remove_auto(user_id, [(today.ticker, today.kind, today.pay_date)])
     [event_id] = income_repo.add_events(user_id, None, [(event, key)])
+    ledger_repo.reapply_aliases(user_id, {event.ticker})
     audit.record(
         user_id,
         "income.created",

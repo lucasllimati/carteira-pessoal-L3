@@ -20,6 +20,7 @@ from carteira.adapters.persistence.repositories import (
     ReserveRepository,
     SessionRepository,
     TaxRepository,
+    TickerAliasRepository,
     TwoFactorRepository,
     UserRepository,
     WatchlistRepository,
@@ -44,7 +45,9 @@ EXPORT_FORMAT: Final = "carteira-export"
 #      anúncio, ADR 0011).
 # v12: + cadastro dos ativos (`asset_profiles`: setor, segmento, gestora, administrador
 #      e região escolhida, por ativo).
-EXPORT_VERSION: Final = 12
+# v13: + trocas de código (`ticker_aliases`: antigo → novo, ADR 0013) e o código original
+#      de negociações, eventos e proventos trocados (`ticker_before`).
+EXPORT_VERSION: Final = 13
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -84,6 +87,7 @@ class AccountData:
     two_factor: TwoFactorRepository
     portfolios: PortfolioRepository
     profiles: AssetProfileRepository
+    aliases: TickerAliasRepository
 
 
 def export_data(
@@ -120,6 +124,7 @@ def export_data(
                 "pay_date": row.pay_date.isoformat(),
                 "ex_date": row.ex_date.isoformat() if row.ex_date else None,
                 "ticker": row.ticker,
+                "ticker_before": row.ticker_before,
                 "kind": row.kind,
                 "amount": str(row.amount),
                 "quantity": _plain(row.quantity) if row.quantity is not None else None,
@@ -148,6 +153,10 @@ def export_data(
                 "region": row.region,
             }
             for row in data.profiles.list_rows(user_id).values()
+        ],
+        "ticker_aliases": [
+            {"old": row.old_ticker, "new": row.new_ticker}
+            for row in data.aliases.list_rows(user_id)
         ],
         "asset_classes": [
             {"ticker": ticker, "asset_class": asset_class}
@@ -179,6 +188,7 @@ def _holdings_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonVal
                 "import_id": str(row.import_id) if row.import_id else None,
                 "event_date": row.event_date.isoformat(),
                 "ticker": row.ticker,
+                "ticker_before": row.ticker_before,
                 "kind": row.kind,
                 "quantity": _plain(row.quantity),
                 "unit_cost": _plain(row.unit_cost) if row.unit_cost is not None else None,
@@ -305,6 +315,7 @@ def _core_export(  # noqa: PLR0917 - partes já carregadas pela exportação
                 "import_id": str(row.import_id) if row.import_id else None,
                 "trade_date": row.trade_date.isoformat(),
                 "ticker": row.ticker,
+                "ticker_before": row.ticker_before,
                 "side": row.side,
                 "quantity": _plain(row.quantity),
                 "unit_price": _plain(row.unit_price),

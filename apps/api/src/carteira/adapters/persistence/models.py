@@ -185,6 +185,8 @@ class TradeRow(_Timestamps, Base):
     import_id: Mapped[uuid.UUID | None] = mapped_column()
     trade_date: Mapped[date] = mapped_column(Date)
     ticker: Mapped[str] = mapped_column(String(12))
+    # Código antes de uma troca de código (ADR 0013); nulo = nunca trocado.
+    ticker_before: Mapped[str | None] = mapped_column(String(12))
     side: Mapped[str] = mapped_column(String(4))
     quantity: Mapped[Decimal] = mapped_column(Numeric(28, 10))
     unit_price: Mapped[Decimal] = mapped_column(Numeric(20, 8))
@@ -250,6 +252,20 @@ class AssetProfileRow(_Timestamps, Base):
     # Administrador (fundos): da CVM (ADR 0012) ou digitado.
     administrator: Mapped[str | None] = mapped_column(String(80))
     region: Mapped[str | None] = mapped_column(String(13))
+
+
+class TickerAliasRow(_Timestamps, Base):
+    """Troca de código (de-para), ADR 0013: o mesmo papel passou a negociar com outro
+    código, 1 para 1. Por pessoa; vale para todas as carteiras e para importações futuras."""
+
+    __tablename__ = "ticker_aliases"
+    __table_args__ = (CheckConstraint("old_ticker <> new_ticker", name="different_codes"),)
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    old_ticker: Mapped[str] = mapped_column(String(12), primary_key=True)
+    new_ticker: Mapped[str] = mapped_column(String(12))
 
 
 class AllocationTargetRow(_Timestamps, Base):
@@ -346,6 +362,8 @@ class IncomeEventRow(_Timestamps, Base):
     portfolio_id: Mapped[uuid.UUID] = mapped_column()
     import_id: Mapped[uuid.UUID | None] = mapped_column()
     ticker: Mapped[str] = mapped_column(String(12))
+    # Código antes de uma troca de código (ADR 0013); nulo = nunca trocado.
+    ticker_before: Mapped[str | None] = mapped_column(String(12))
     kind: Mapped[str] = mapped_column(String(16))
     pay_date: Mapped[date] = mapped_column(Date)
     ex_date: Mapped[date | None] = mapped_column(Date)
@@ -426,6 +444,8 @@ class CorporateEventRow(_Timestamps, Base):
     import_id: Mapped[uuid.UUID | None] = mapped_column()
     event_date: Mapped[date] = mapped_column(Date)
     ticker: Mapped[str] = mapped_column(String(12))
+    # Código antes de uma troca de código (ADR 0013); nulo = nunca trocado.
+    ticker_before: Mapped[str | None] = mapped_column(String(12))
     kind: Mapped[str] = mapped_column(String(16))
     quantity: Mapped[Decimal] = mapped_column(Numeric(28, 10))
     unit_cost: Mapped[Decimal | None] = mapped_column(Numeric(20, 8))
