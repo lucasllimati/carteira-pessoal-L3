@@ -1,7 +1,8 @@
 """Proventos: extrato, visão geral (indicadores, meses, ranking) e cadastro manual.
 
 Sempre do usuário da sessão. Provento de outra pessoa (ou id inválido) = 404.
-Excluir provento importado = 409 (sai desfazendo a importação).
+Provento importado: editar corrige no lugar; excluir lembra a chave (reimportar não o
+traz de volta). Editar estimado = 409.
 """
 
 import threading
@@ -103,6 +104,7 @@ class IncomeEventOut(BaseModel):
     gross_amount: str | None
     import_file_name: str | None
     created_at: datetime
+    edited_at: datetime | None  # provento corrigido pela pessoa
 
 
 class IncomeSummaryOut(BaseModel):
@@ -154,6 +156,7 @@ def _event_out(view: income_cases.IncomeView) -> IncomeEventOut:
         gross_amount=cents(view.gross_amount) if view.gross_amount is not None else None,
         import_file_name=view.import_file_name,
         created_at=view.created_at,
+        edited_at=view.edited_at,
     )
 
 
@@ -339,9 +342,32 @@ def delete_income(
         income_cases.delete_income(income_repo, repo, audit_repo, user_id, parsed)
     except (ValueError, income_cases.IncomeNotFoundError):
         raise HTTPException(status.HTTP_404_NOT_FOUND, _NOT_FOUND) from None
-    except income_cases.ImportedIncomeError as exc:
-        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from None
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.put("/{event_id}", dependencies=[Depends(require_web_client)])
+def update_income(  # noqa: PLR0917 - corpo, sessão e repositórios
+    event_id: str,
+    body: IncomeIn,
+    user_id: CurrentUserId,
+    repo: Ledger,
+    income_repo: Income,
+    audit_repo: Audit,
+) -> CreatedOut:
+    """Corrige um provento (manual ou do arquivo); o id não muda."""
+    try:
+        parsed = uuid.UUID(event_id)
+    except ValueError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, _NOT_FOUND) from None
+    try:
+        income_cases.update_income(income_repo, repo, audit_repo, user_id, parsed, body.to_event())
+    except income_cases.IncomeNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, _NOT_FOUND) from None
+    except income_cases.EstimatedIncomeError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from None
+    except DomainError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
+    return CreatedOut(id=parsed)
 
 
 _PROVIDER: B3IncomeProvider | None = None

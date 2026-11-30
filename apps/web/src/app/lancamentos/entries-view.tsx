@@ -11,6 +11,8 @@ import { LoadError } from "@/components/load-error";
 import { Modal } from "@/components/modal";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { ShowMore } from "@/components/show-more";
+import { EditedBadge } from "@/components/edited-badge";
+import { RevealGate } from "@/components/reveal-gate";
 import { TradeForm, PRIMARY } from "@/components/trade-form";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
@@ -113,7 +115,9 @@ export function EntriesView() {
         }}
         title={editing ? `Editar ${editing.ticker}` : "Novo lançamento"}
       >
-        <TradeForm key={editing?.id ?? "novo"} trade={editing} onSaved={saved} />
+        <RevealGate key={editing?.id ?? "novo"} hidden={hidden && editing !== null}>
+          <TradeForm trade={editing} onSaved={saved} />
+        </RevealGate>
       </Modal>
     </div>
   );
@@ -296,17 +300,21 @@ function TradeRow({
   onChanged: () => Promise<void>;
 }) {
   const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const buy = trade.side === "buy";
 
   async function remove() {
     setError(null);
+    setBusy(true);
     try {
       await api.deleteTrade(trade.id);
       await onChanged();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Não foi possível excluir.");
       setConfirming(false);
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -334,51 +342,60 @@ function TradeRow({
               ? `, de ${trade.import_file_name ?? "arquivo importado"}`
               : ", lançado à mão"}
           </p>
+          {trade.edited_at && <EditedBadge />}
         </div>
       </div>
       <div className="flex items-center justify-between gap-3 sm:justify-end">
         <span className="font-semibold tabular-nums">
           {formatMoney(trade.total, trade.currency, hidden)}
         </span>
-        {trade.source === "manual" &&
-          (confirming ? (
-            <span className="flex items-center gap-2 text-sm">
-              <span className="text-muted">Excluir?</span>
-              <button
-                type="button"
-                onClick={() => void remove()}
-                className="text-loss font-semibold hover:underline"
-              >
-                Sim
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirming(false)}
-                className="text-muted hover:underline"
-              >
-                Não
-              </button>
+        {confirming ? (
+          <span className="flex items-center gap-2 text-sm">
+            <span className="text-muted">
+              {trade.source === "import"
+                ? "Excluir? Reimportar este arquivo não traz de volta."
+                : "Excluir?"}
             </span>
-          ) : (
-            <span className="flex items-center gap-1 text-sm">
-              <button
-                type="button"
-                onClick={() => onEdit(trade)}
-                aria-label={`Editar ${trade.ticker} de ${formatDate(trade.trade_date)}`}
-                className="text-brand hover:bg-mist rounded-full px-3 py-1 font-medium"
-              >
-                Editar
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirming(true)}
-                aria-label={`Excluir ${trade.ticker} de ${formatDate(trade.trade_date)}`}
-                className="text-muted hover:bg-mist rounded-full px-3 py-1 font-medium"
-              >
-                Excluir
-              </button>
-            </span>
-          ))}
+            <button
+              type="button"
+              autoFocus
+              disabled={busy}
+              onClick={() => void remove()}
+              aria-label={`Sim, excluir ${trade.ticker} de ${formatDate(trade.trade_date)}`}
+              className="text-loss font-semibold hover:underline disabled:opacity-60"
+            >
+              Sim
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setConfirming(false)}
+              aria-label={`Não excluir ${trade.ticker} de ${formatDate(trade.trade_date)}`}
+              className="text-muted hover:underline"
+            >
+              Não
+            </button>
+          </span>
+        ) : (
+          <span className="flex items-center gap-1 text-sm">
+            <button
+              type="button"
+              onClick={() => onEdit(trade)}
+              aria-label={`Editar ${trade.ticker} de ${formatDate(trade.trade_date)}`}
+              className="text-brand hover:bg-mist rounded-full px-3 py-1 font-medium"
+            >
+              Editar
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirming(true)}
+              aria-label={`Excluir ${trade.ticker} de ${formatDate(trade.trade_date)}`}
+              className="text-muted hover:bg-mist rounded-full px-3 py-1 font-medium"
+            >
+              Excluir
+            </button>
+          </span>
+        )}
       </div>
       {error && (
         <p role="alert" className="text-loss text-sm sm:basis-full">

@@ -57,7 +57,8 @@ function toInput(values: Values): TradeInput | string {
   return { ...values, ticker, quantity, unit_price: unitPrice, fees };
 }
 
-/** Novo lançamento ou edição de um manual. Erros da API aparecem no próprio formulário. */
+/** Novo lançamento ou correção de um salvo (manual ou do arquivo). Erros da API aparecem
+ * no próprio formulário. */
 export function TradeForm({
   trade,
   onSaved,
@@ -211,6 +212,13 @@ export function TradeForm({
           </select>
         </label>
       </div>
+      {trade?.source === "import" && <ImportedNote fileName={trade.import_file_name} />}
+      {trade?.is_settlement_date && (
+        <p className="text-muted text-sm">
+          A data é a da liquidação (extrato de Movimentação), uma estimativa do pregão. Se mudar a
+          data, ela passa a valer como data do pregão no imposto.
+        </p>
+      )}
       <p role="status" className="text-loss text-sm empty:hidden">
         {error}
       </p>
@@ -218,5 +226,15 @@ export function TradeForm({
         {busy ? "Salvando…" : trade ? "Salvar alterações" : "Adicionar lançamento"}
       </button>
     </form>
+  );
+}
+
+/** Aviso ao corrigir uma linha que veio de arquivo (lançamento ou provento). */
+export function ImportedNote({ fileName }: { fileName: string | null }) {
+  return (
+    <p className="bg-mist text-muted rounded-lg px-3 py-2 text-sm">
+      Veio de {fileName ?? "um arquivo importado"}. A correção vale mesmo se você importar o arquivo
+      de novo; desfazer a importação apaga esta linha.
+    </p>
   );
 }

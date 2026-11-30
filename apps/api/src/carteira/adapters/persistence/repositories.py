@@ -34,6 +34,7 @@ from carteira.adapters.persistence.models import (
     DarfPaymentRow,
     HoldingEntryRow,
     HoldingRow,
+    ImportExclusionRow,
     ImportRow,
     IncomeAutoDismissalRow,
     IncomeEventRow,
@@ -219,6 +220,7 @@ _ScopedTable = (
     | type[AssetSettingsRow]
     | type[IncomeEventRow]
     | type[IncomeAutoDismissalRow]
+    | type[ImportExclusionRow]
     | type[CorporateEventRow]
     | type[HoldingRow]
     | type[HoldingEntryRow]
@@ -250,6 +252,36 @@ class _PortfolioScoped:
             msg = "writing needs a portfolio"
             raise ValueError(msg)
         return self._portfolio_id
+
+    def _excluded(self, user_id: uuid.UUID, kind: str, keys: Sequence[str]) -> set[str]:
+        """Chaves de linhas de arquivo que a pessoa excluiu: contam como já existentes."""
+        return set(
+            self._session.scalars(
+                select(ImportExclusionRow.dedupe_key).where(
+                    self._owned(ImportExclusionRow, user_id),
+                    ImportExclusionRow.kind == kind,
+                    ImportExclusionRow.dedupe_key.in_(keys),
+                )
+            )
+        )
+
+    def count_exclusions(self, user_id: uuid.UUID) -> int:
+        """Linhas de arquivo excluídas pela pessoa (todas as carteiras): têm teto."""
+        return (
+            self._session.scalar(
+                select(func.count())
+                .select_from(ImportExclusionRow)
+                .where(ImportExclusionRow.user_id == user_id)
+            )
+            or 0
+        )
+
+    def _exclude(self, user_id: uuid.UUID, kind: str, key: str) -> None:
+        self._session.execute(
+            insert(ImportExclusionRow)
+            .values(user_id=user_id, portfolio_id=self._target, kind=kind, dedupe_key=key)
+            .on_conflict_do_nothing(index_elements=["portfolio_id", "kind", "dedupe_key"])
+        )
 
 
 class LedgerRepository(_PortfolioScoped):
@@ -330,7 +362,7 @@ class LedgerRepository(_PortfolioScoped):
                 self._owned(TradeRow, user_id), TradeRow.dedupe_key.in_(wanted)
             )
         )
-        return set(found)
+        return set(found) | self._excluded(user_id, "trade", wanted)
 
     def add_trades(
         self,
@@ -421,7 +453,8 @@ class LedgerRepository(_PortfolioScoped):
         A `dedupe_key` não muda: reimportar o extrato continua reconhecendo o negócio.
         """
         row = self.get_trade(user_id, trade_id)
-        if row is not None:
+        # Linha que a pessoa corrigiu: a correção vale (a outra fonte só não duplica).
+        if row is not None and row.edited_at is None:
             row.trade_date = trade_date
             row.fees = fees
             row.is_settlement_date = False
@@ -562,6 +595,44 @@ class LedgerRepository(_PortfolioScoped):
         self._session.execute(
             delete(TradeRow).where(self._owned(TradeRow, user_id), TradeRow.id == trade_id)
         )
+
+    def edit_trade(self, user_id: uuid.UUID, row: TradeRow, trade: Trade) -> None:
+        """Corrige uma linha do arquivo no lugar: mantém id, importação e chave (reimportar
+        acha a linha e não traz a versão do arquivo de volta). `trade.ticker` é o código
+        original (troca de código: `reapply_aliases` depois). Data nova vale como pregão."""
+        changes: dict[str, object] = {
+            "trade_date": trade.trade_date,
+            "ticker": trade.ticker,
+            "ticker_before": None,
+            "side": trade.side.value,
+            "quantity": trade.quantity,
+            "unit_price": trade.unit_price.amount,
+            "fees": trade.fees.amount,
+            "currency": trade.unit_price.currency.value,
+            "edited_at": func.now(),
+        }
+        if trade.trade_date != row.trade_date:
+            changes["is_settlement_date"] = False
+        # "fetch": o ledger relido logo depois (build_portfolio) vê os valores novos.
+        self._session.execute(
+            update(TradeRow)
+            .where(self._owned(TradeRow, user_id), TradeRow.id == row.id)
+            .values(changes)
+            .execution_options(synchronize_session="fetch")
+        )
+
+    def exclude_trade(self, user_id: uuid.UUID, row: TradeRow) -> None:
+        """Exclui uma linha de arquivo e lembra a chave: importar de novo não a traz."""
+        self._exclude(user_id, "trade", row.dedupe_key)
+        self.delete_trade(user_id, row.id)
+
+    def list_exclusions(self, user_id: uuid.UUID) -> Sequence[ImportExclusionRow]:
+        """Para a exportação LGPD: carteira, tipo e chave de cada linha excluída."""
+        return self._session.scalars(
+            select(ImportExclusionRow)
+            .where(self._owned(ImportExclusionRow, user_id))
+            .order_by(ImportExclusionRow.created_at, ImportExclusionRow.dedupe_key)
+        ).all()
 
     def delete_import(self, user_id: uuid.UUID, import_id: uuid.UUID) -> None:
         self._session.execute(
@@ -1200,7 +1271,7 @@ class IncomeRepository(_PortfolioScoped):
                 self._owned(IncomeEventRow, user_id), IncomeEventRow.dedupe_key.in_(wanted)
             )
         )
-        return set(found)
+        return set(found) | self._excluded(user_id, "income", wanted)
 
     def add_events(
         self,
@@ -1384,6 +1455,41 @@ class IncomeRepository(_PortfolioScoped):
                 self._owned(IncomeEventRow, user_id), IncomeEventRow.id == event_id
             )
         )
+
+    def edit(
+        self,
+        user_id: uuid.UUID,
+        row: IncomeEventRow,
+        event: IncomeEvent,
+        dedupe_key: str | None = None,
+    ) -> None:
+        """Corrige o provento no lugar: mantém id, origem e importação. A chave fica (o do
+        arquivo) ou vem nova (`dedupe_key`, o manual). `event.ticker` é o código original
+        (troca de código: `reapply_aliases` depois)."""
+        changes: dict[str, object] = {
+            "ticker": event.ticker,
+            "ticker_before": None,
+            "kind": event.kind.value,
+            "pay_date": event.pay_date,
+            "ex_date": event.ex_date,
+            "quantity": event.quantity,
+            "amount": event.amount.amount,
+            "currency": event.amount.currency.value,
+            "edited_at": func.now(),
+        }
+        if dedupe_key is not None:
+            changes["dedupe_key"] = dedupe_key
+        self._session.execute(
+            update(IncomeEventRow)
+            .where(self._owned(IncomeEventRow, user_id), IncomeEventRow.id == row.id)
+            .values(changes)
+            .execution_options(synchronize_session="fetch")
+        )
+
+    def exclude(self, user_id: uuid.UUID, row: IncomeEventRow) -> None:
+        """Exclui um provento de arquivo e lembra a chave: importar de novo não o traz."""
+        self._exclude(user_id, "income", row.dedupe_key)
+        self.delete(user_id, row.id)
 
     def delete(self, user_id: uuid.UUID, event_id: uuid.UUID) -> None:
         self._session.execute(

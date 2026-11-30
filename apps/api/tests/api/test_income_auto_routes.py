@@ -447,7 +447,7 @@ def test_the_export_carries_the_dismissed_estimates(api: TestClient, b3: FakeB3)
 
     body = api.get("/account/export", headers=WEB).json()
 
-    assert body["version"] == 13
+    assert body["version"] == 14
     [dismissed] = body["income_auto_dismissals"]
     assert set(dismissed) == {"portfolio_id", "key", "created_at"}
     assert len(dismissed["key"]) == 64
@@ -470,3 +470,16 @@ def test_a_deleted_estimate_stays_deleted_after_a_ticker_change(
 
     assert result["created"] == 0
     assert auto(api, "ITSX4") == []
+
+
+def test_an_estimate_cannot_be_edited(api: TestClient, b3: FakeB3) -> None:
+    """O estimado sai da B3: exclui-se ou lança-se o valor recebido."""
+    login_with_trades(api)
+    sync(api)
+    [jcp] = auto(api)
+    body = {"pay_date": "2026-03-02", "ticker": "ITSA4", "kind": "jcp", "amount": "30.00"}
+
+    response = api.put(f"/income/{jcp['id']}", json=body, headers=WEB)
+
+    assert response.status_code == 409
+    assert auto(api)[0]["amount"] == jcp["amount"]

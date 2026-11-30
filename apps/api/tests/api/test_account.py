@@ -74,7 +74,7 @@ def test_export_has_account_imports_and_trades_as_decimal_strings(api: TestClien
     )
     body = response.json()
     assert body["format"] == "carteira-export"
-    assert body["version"] == 13
+    assert body["version"] == 14
     assert body["tax_opening_losses"] == []
     assert body["watchlist"] == []
     assert body["asset_settings"] == []
@@ -231,6 +231,11 @@ def test_delete_account_removes_everything_and_ends_the_session(
     sign_in(api, "ana@example.com")
     import_csv(api)
     add_everything_else(api)
+    # Troca de código e linha de arquivo excluída: também saem com a conta.
+    alias = {"old": "ZZZZ3", "new": "YYYY3"}
+    assert api.put("/assets/aliases", json=alias, headers=WEB).status_code == 200
+    imported = api.get("/trades", headers=WEB).json()[0]
+    assert api.delete(f"/trades/{imported['id']}", headers=WEB).status_code == 204
 
     assert delete_account(api) == 204
 
@@ -262,6 +267,8 @@ def test_delete_account_removes_everything_and_ends_the_session(
             "darf_payments",
             "user_asset_profiles",
             "income_auto_dismissals",
+            "ticker_aliases",
+            "import_exclusions",
         ):
             assert connection.scalar(text(f"SELECT count(*) FROM {table}")) == 0  # noqa: S608
 

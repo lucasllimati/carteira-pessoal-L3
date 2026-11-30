@@ -370,6 +370,10 @@ export type TradeItem = {
   import_id: string | null;
   import_file_name: string | null;
   created_at: string;
+  /** Linha do arquivo corrigida pela pessoa (continua do arquivo; reimportar não desfaz). */
+  edited_at: string | null;
+  /** Data da liquidação (extrato de Movimentação), não do pregão: estimativa no imposto. */
+  is_settlement_date: boolean;
 };
 
 export type TradeInput = {
@@ -434,6 +438,8 @@ export type IncomeEventItem = {
   gross_amount: string | null;
   import_file_name: string | null;
   created_at: string;
+  /** Provento corrigido pela pessoa. */
+  edited_at: string | null;
 };
 
 /**
@@ -498,6 +504,12 @@ export type IncomeAnalysis = {
 export const getIncomeAnalysis = (query: string) =>
   request<IncomeAnalysis>(`/income/analysis?${query}`);
 export const createIncome = (input: IncomeInput) => postJson<{ id: string }>("/income", input);
+export const updateIncome = (id: string, input: IncomeInput) =>
+  request<{ id: string }>(`/income/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    body: JSON.stringify(input),
+    headers: { "Content-Type": "application/json" },
+  });
 export const deleteIncome = (id: string) =>
   request<void>(`/income/${encodeURIComponent(id)}`, { method: "DELETE" });
 

@@ -1,13 +1,16 @@
 """Lançamentos avulsos: listar o extrato e criar, editar ou excluir compras e vendas.
 
-- Editar e excluir só valem para lançamentos **manuais** (`import_id` nulo); os
-  importados saem desfazendo a importação inteira.
+- Editar e excluir valem para todos. O manual é substituído; o do arquivo é corrigido
+  no lugar (mesmo id, importação e chave, com `edited_at`) ou excluído com a chave
+  lembrada, então reimportar não traz de volta a versão errada nem a excluída. Desfazer
+  a importação apaga também as linhas corrigidas.
 - Toda mudança trava o usuário (como a importação) e revalida o ledger inteiro: se uma
   venda posterior ficar maior que a posição, o erro sobe e nada é gravado.
 - Auditoria: ação + ticker e tipo (sem valores).
 """
 
 import uuid
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from datetime import datetime
 
@@ -16,10 +19,12 @@ from carteira.adapters.persistence.repositories import AuditRepository, LedgerRe
 from carteira.application.asset_settings import forget_orphans
 from carteira.application.dedupe import first_free_key, trade_fields
 from carteira.application.limits import (
+    MAX_IMPORT_EXCLUSIONS_PER_USER,
     MAX_TRADES_PER_USER,
     check_trade_ranges,
     require_room,
 )
+from carteira.application.ticker_aliases import renamed
 from carteira.domain.errors import DomainError
 from carteira.domain.ledger import Trade, TradeSide
 from carteira.domain.money import Currency, Money
@@ -33,10 +38,6 @@ class TradeNotFoundError(DomainError):
     """Lançamento inexistente ou de outro usuário."""
 
 
-class ImportedTradeError(DomainError):
-    """Lançamento importado: sai desfazendo a importação."""
-
-
 class TradeInUseError(DomainError):
     """Excluir deixaria uma venda posterior maior que a posição."""
 
@@ -48,6 +49,8 @@ class TradeView:
     import_id: uuid.UUID | None
     import_file_name: str | None
     created_at: datetime
+    edited_at: datetime | None = None  # linha do arquivo corrigida pela pessoa
+    is_settlement_date: bool = False  # data da liquidação (extrato), não do pregão
 
     @property
     def total(self) -> Money:
@@ -73,6 +76,8 @@ def list_trades(repo: LedgerRepository, user_id: uuid.UUID) -> list[TradeView]:
             import_id=row.import_id,
             import_file_name=names.get(row.import_id) if row.import_id else None,
             created_at=row.created_at,
+            edited_at=row.edited_at,
+            is_settlement_date=row.is_settlement_date,
         )
         for row in repo.list_trade_rows(user_id)
     ]
@@ -102,17 +107,23 @@ def create_trade(
     return trade_id
 
 
-def _manual_row_or_raise(
-    repo: LedgerRepository, user_id: uuid.UUID, trade_id: uuid.UUID
-) -> TradeRow:
+def _row_or_raise(repo: LedgerRepository, user_id: uuid.UUID, trade_id: uuid.UUID) -> TradeRow:
     row = repo.get_trade(user_id, trade_id)
     if row is None:
         raise TradeNotFoundError("Lançamento não encontrado.")
-    if row.import_id is not None:
-        raise ImportedTradeError(
-            "Lançamentos importados só saem desfazendo a importação, em Importar."
-        )
     return row
+
+
+def _original(row: TradeRow, trade: Trade, mapping: Mapping[str, str]) -> Trade:
+    """O lançamento com o código original da linha quando o código digitado é do mesmo
+    papel (troca de código, ADR 0013); outro código vale como digitado."""
+    if resolve(mapping, trade.ticker) != row.ticker:
+        return trade
+    return replace(trade, ticker=row.ticker_before or row.ticker)
+
+
+def _origin_label(row: TradeRow) -> str:
+    return " (arquivo)" if row.import_id is not None else ""
 
 
 def update_trade(
@@ -122,29 +133,40 @@ def update_trade(
     trade_id: uuid.UUID,
     trade: Trade,
 ) -> uuid.UUID:
-    """Substitui um lançamento manual (o id muda; o extrato é relido em seguida)."""
+    """Corrige um lançamento. Manual: substituído (o id muda; a chave sai dos campos novos,
+    então importar depois o mesmo negócio não duplica). Do arquivo: corrigido no lugar
+    (mesmo id, importação e chave; reimportar não traz a versão do arquivo de volta)."""
     check_trade_ranges([trade])
     repo.lock_user(user_id)
-    row = _manual_row_or_raise(repo, user_id, trade_id)
-    today = resolve(repo.ticker_aliases(user_id), trade.ticker)
-    if row.ticker_before is not None and today == row.ticker:
-        trade = replace(trade, ticker=row.ticker_before)  # mesmo papel: guarda o original
-    repo.delete_trade(user_id, trade_id)
-    new_id = _insert(repo, user_id, trade)
+    row = _row_or_raise(repo, user_id, trade_id)
+    trade = _original(row, trade, repo.ticker_aliases(user_id))
+    if row.import_id is None:
+        repo.delete_trade(user_id, trade_id)
+        new_id = _insert(repo, user_id, trade)
+    else:
+        repo.edit_trade(user_id, row, trade)
+        new_id = row.id
     repo.reapply_aliases(user_id, {trade.ticker})
-    build_portfolio(repo.list_ledger(user_id))
+    build_portfolio(repo.list_ledger(user_id))  # erro desfaz a transação inteira
     forget_orphans(repo, audit, user_id)  # o código do ativo pode ter mudado
-    audit.record(user_id, "trade.updated", _summary(trade))
+    [today] = renamed([trade], repo.ticker_aliases(user_id))
+    audit.record(user_id, "trade.updated", _summary(today) + _origin_label(row))
     return new_id
 
 
 def delete_trade(
     repo: LedgerRepository, audit: AuditRepository, user_id: uuid.UUID, trade_id: uuid.UUID
 ) -> None:
+    """Exclui um lançamento. O do arquivo deixa a chave lembrada: importar de novo, ou
+    outro arquivo com a mesma linha, não o traz de volta."""
     repo.lock_user(user_id)
-    row = _manual_row_or_raise(repo, user_id, trade_id)
+    row = _row_or_raise(repo, user_id, trade_id)
     summary = f"{row.ticker} {_SIDE_LABEL[TradeSide(row.side)]} em {row.trade_date:%d/%m/%Y}"
-    repo.delete_trade(user_id, trade_id)
+    if row.import_id is None:
+        repo.delete_trade(user_id, trade_id)
+    else:
+        require_room(repo.count_exclusions(user_id), 1, MAX_IMPORT_EXCLUSIONS_PER_USER)
+        repo.exclude_trade(user_id, row)
     try:
         build_portfolio(repo.list_ledger(user_id))
     except DomainError:
@@ -152,4 +174,4 @@ def delete_trade(
             "Não dá para excluir: vendas posteriores dependem deste lançamento."
         ) from None
     forget_orphans(repo, audit, user_id)
-    audit.record(user_id, "trade.deleted", summary)
+    audit.record(user_id, "trade.deleted", summary + _origin_label(row))

@@ -47,7 +47,9 @@ EXPORT_FORMAT: Final = "carteira-export"
 #      e região escolhida, por ativo).
 # v13: + trocas de código (`ticker_aliases`: antigo → novo, ADR 0013) e o código original
 #      de negociações, eventos e proventos trocados (`ticker_before`).
-EXPORT_VERSION: Final = 13
+# v14: + linhas de arquivo corrigidas (`edited_at` em negociações e proventos) e
+#      excluídas (`import_exclusions`: carteira, tipo e chave).
+EXPORT_VERSION: Final = 14
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -95,7 +97,9 @@ def export_data(
 ) -> dict[str, JsonValue]:
     """Tudo o que é do usuário, legível por máquina (LGPD art. 18, V).
 
-    Nunca inclui hash de senha, hash de token de sessão nem `dedupe_key` (interno).
+    Nunca inclui hash de senha nem hash de token de sessão. A `dedupe_key` das linhas
+    não sai; só as chaves dos estimados excluídos (v11) e das linhas de arquivo
+    excluídas (v14), como `key`: são o próprio dado da pessoa (o que ela excluiu).
     Valores como string decimal, como no resto da API. v8: lista as carteiras e marca
     cada linha de dado por carteira com `portfolio_id` (os repositórios chegam aqui com
     a pessoa inteira, `portfolio_id=None`).
@@ -131,6 +135,7 @@ def export_data(
                 "currency": row.currency,
                 "origin": row.origin,
                 "gross_amount": str(row.gross_amount) if row.gross_amount is not None else None,
+                "edited_at": row.edited_at.isoformat() if row.edited_at else None,
                 "created_at": row.created_at.isoformat(),
             }
             for row in data.income.list_rows(user_id)
@@ -142,6 +147,15 @@ def export_data(
                 "created_at": row.created_at.isoformat(),
             }
             for row in data.income.list_dismissed(user_id)
+        ],
+        "import_exclusions": [
+            {
+                "portfolio_id": str(row.portfolio_id),
+                "kind": row.kind,
+                "key": row.dedupe_key,
+                "created_at": row.created_at.isoformat(),
+            }
+            for row in data.ledger.list_exclusions(user_id)
         ],
         "asset_profiles": [
             {
@@ -322,6 +336,7 @@ def _core_export(  # noqa: PLR0917 - partes já carregadas pela exportação
                 "fees": str(row.fees),
                 "currency": row.currency,
                 "is_settlement_date": row.is_settlement_date,
+                "edited_at": row.edited_at.isoformat() if row.edited_at else None,
                 "created_at": row.created_at.isoformat(),
             }
             for row in ledger.list_trade_rows(user_id)

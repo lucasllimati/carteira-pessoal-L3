@@ -5,7 +5,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { CurrencySwitch } from "@/components/currency-switch";
+import { EditedBadge } from "@/components/edited-badge";
 import { IncomeForm, KIND_LABEL } from "@/components/income-form";
+import { RevealGate } from "@/components/reveal-gate";
 import { LoadError } from "@/components/load-error";
 import { Modal } from "@/components/modal";
 import { usePortfolio } from "@/components/portfolio-provider";
@@ -45,6 +47,7 @@ export function IncomeView() {
   const { hidden } = usePortfolio();
   const income = useResource(api.getIncome);
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<IncomeEventItem | null>(null);
 
   // Atalho do "+" do celular (?novo=1): abre o formulário, inclusive quando a página
   // já estava aberta (a URL muda sem remontar o componente).
@@ -60,6 +63,7 @@ export function IncomeView() {
 
   async function saved() {
     setCreating(false);
+    setEditing(null);
     await income.reload();
   }
 
@@ -98,11 +102,25 @@ export function IncomeView() {
         (income.state.data.events.length === 0 ? (
           <EmptyIncome onCreate={() => setCreating(true)} />
         ) : (
-          <IncomeDashboard data={income.state.data} hidden={hidden} onChanged={income.reload} />
+          <IncomeDashboard
+            data={income.state.data}
+            hidden={hidden}
+            onChanged={income.reload}
+            onEdit={setEditing}
+          />
         ))}
 
-      <Modal open={creating} onClose={() => setCreating(false)} title="Registrar provento">
-        <IncomeForm onSaved={saved} />
+      <Modal
+        open={creating || editing !== null}
+        onClose={() => {
+          setCreating(false);
+          setEditing(null);
+        }}
+        title={editing ? `Corrigir provento de ${editing.ticker}` : "Registrar provento"}
+      >
+        <RevealGate key={editing?.id ?? "novo"} hidden={hidden && editing !== null}>
+          <IncomeForm event={editing} onSaved={saved} />
+        </RevealGate>
       </Modal>
     </div>
   );
@@ -142,10 +160,12 @@ function IncomeDashboard({
   data,
   hidden,
   onChanged,
+  onEdit,
 }: {
   data: IncomeOverview;
   hidden: boolean;
   onChanged: () => Promise<void>;
+  onEdit: (event: IncomeEventItem) => void;
 }) {
   const currencies = useMemo(() => data.summary.map((s) => s.currency), [data.summary]);
   const [chosen, setChosen] = useState<CurrencyCode>(currencies[0] ?? "BRL");
@@ -209,7 +229,13 @@ function IncomeDashboard({
         </h2>
         <ul className="bg-surface divide-line divide-y overflow-hidden rounded-2xl">
           {events.slice(0, limit).map((event) => (
-            <EventRow key={event.id} event={event} hidden={hidden} onChanged={onChanged} />
+            <EventRow
+              key={event.id}
+              event={event}
+              hidden={hidden}
+              onChanged={onChanged}
+              onEdit={onEdit}
+            />
           ))}
         </ul>
         {events.length > limit && (
@@ -341,21 +367,28 @@ function EventRow({
   event,
   hidden,
   onChanged,
+  onEdit,
 }: {
   event: IncomeEventItem;
   hidden: boolean;
   onChanged: () => Promise<void>;
+  onEdit: (event: IncomeEventItem) => void;
 }) {
   const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function remove() {
+    setError(null);
+    setBusy(true);
     try {
       await api.deleteIncome(event.id);
       await onChanged();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Não foi possível excluir.");
       setConfirming(false);
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -369,11 +402,12 @@ function EventRow({
         <p className="text-muted text-sm tabular-nums">
           {event.pay_date > todayIso() ? "Previsto para" : "Pago em"} {formatDate(event.pay_date)}
           {event.source === "import"
-            ? `, do arquivo ${event.import_file_name ?? ""}`
+            ? `, do arquivo ${event.import_file_name ?? "importado"}`
             : event.source === "auto"
               ? ", estimado do anúncio da B3"
               : ", registrado à mão"}
         </p>
+        {event.edited_at && <EditedBadge />}
         {event.source === "auto" && (
           <p className="text-muted text-xs">
             <span className="bg-mist text-ink mr-1.5 rounded-full px-2 py-0.5 font-medium">
@@ -392,37 +426,57 @@ function EventRow({
       <span className="text-gain font-semibold tabular-nums">
         +{formatMoney(event.amount, event.currency, hidden)}
       </span>
-      {event.source !== "import" &&
-        (confirming ? (
-          <span className="flex items-center gap-2 text-sm">
-            <span className="text-muted">
-              {event.source === "auto" ? "Excluir? A busca na B3 não traz de volta." : "Excluir?"}
-            </span>
-            <button
-              type="button"
-              onClick={() => void remove()}
-              className="text-loss font-semibold hover:underline"
-            >
-              Sim
-            </button>
-            <button
-              type="button"
-              onClick={() => setConfirming(false)}
-              className="text-muted hover:underline"
-            >
-              Não
-            </button>
+      {confirming ? (
+        <span className="flex items-center gap-2 text-sm">
+          <span className="text-muted">
+            {event.source === "auto"
+              ? "Excluir? A busca na B3 não traz de volta."
+              : event.source === "import"
+                ? "Excluir? Reimportar este arquivo não traz de volta."
+                : "Excluir?"}
           </span>
-        ) : (
+          <button
+            type="button"
+            autoFocus
+            disabled={busy}
+            onClick={() => void remove()}
+            aria-label={`Sim, excluir provento de ${event.ticker} pago em ${formatDate(event.pay_date)}`}
+            className="text-loss font-semibold hover:underline disabled:opacity-60"
+          >
+            Sim
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => setConfirming(false)}
+            aria-label={`Não excluir provento de ${event.ticker} pago em ${formatDate(event.pay_date)}`}
+            className="text-muted hover:underline"
+          >
+            Não
+          </button>
+        </span>
+      ) : (
+        <span className="flex items-center gap-1 text-sm">
+          {event.source !== "auto" && (
+            <button
+              type="button"
+              onClick={() => onEdit(event)}
+              aria-label={`Editar provento de ${event.ticker} pago em ${formatDate(event.pay_date)}`}
+              className="text-brand hover:bg-mist rounded-full px-3 py-1 font-medium"
+            >
+              Editar
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setConfirming(true)}
             aria-label={`Excluir provento de ${event.ticker} pago em ${formatDate(event.pay_date)}`}
-            className="text-muted hover:bg-mist rounded-full px-3 py-1 text-sm font-medium"
+            className="text-muted hover:bg-mist rounded-full px-3 py-1 font-medium"
           >
             Excluir
           </button>
-        ))}
+        </span>
+      )}
       {error && (
         <p role="alert" className="text-loss basis-full text-sm">
           {error}

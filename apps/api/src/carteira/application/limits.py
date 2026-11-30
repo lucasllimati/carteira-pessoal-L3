@@ -17,6 +17,8 @@ from carteira.domain.ledger import CorporateEvent, Trade
 
 MAX_TRADES_PER_USER = 50_000
 MAX_INCOME_PER_USER = 50_000
+# Linhas de arquivo excluídas (só a chave): o que a exportação e a importação carregam.
+MAX_IMPORT_EXCLUSIONS_PER_USER = 100_000
 MAX_EVENTS_PER_USER = 10_000
 MAX_HOLDINGS_PER_USER = 500
 MAX_HOLDING_ENTRIES_PER_USER = 50_000

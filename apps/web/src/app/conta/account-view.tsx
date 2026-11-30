@@ -391,6 +391,7 @@ const ACTION_LABEL: Record<string, string> = {
   "trade.updated": "Lançamento editado",
   "trade.deleted": "Lançamento excluído",
   "income.created": "Provento registrado",
+  "income.updated": "Provento corrigido",
   "income.deleted": "Provento excluído",
   "asset.class_changed": "Classe alterada",
   "asset.class_reset": "Classe sugerida de volta",
