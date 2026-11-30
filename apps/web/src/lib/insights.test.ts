@@ -1,0 +1,150 @@
+import { describe, expect, it } from "vitest";
+
+import type { FinanceMonthFlow } from "./finance";
+import {
+  activeMonths,
+  averageExpense,
+  closedMonths,
+  formatRate,
+  monthsLabel,
+  incomeCoverage,
+  netWorth,
+  reserveMonths,
+  savingsRate,
+} from "./insights";
+
+function flow(month: string, income: string, expense: string): FinanceMonthFlow {
+  return { month, currency: "BRL", income, expense };
+}
+
+const TREND: FinanceMonthFlow[] = [
+  flow("2026-06", "0.00", "0.00"),
+  flow("2026-07", "4000.00", "2100.00"),
+  flow("2026-08", "4000.00", "2500.00"),
+  { month: "2026-08", currency: "USD", income: "10.00", expense: "0.00" },
+  flow("2026-09", "4000.00", "4800.00"),
+  flow("2026-10", "4200.00", "2600.00"),
+  flow("2026-11", "1000.00", "300.00"),
+];
+
+describe("closedMonths", () => {
+  it("keeps the currency and drops the month still open", () => {
+    expect(closedMonths(TREND, "BRL", "2026-11").map((f) => f.month)).toEqual([
+      "2026-06",
+      "2026-07",
+      "2026-08",
+      "2026-09",
+      "2026-10",
+    ]);
+  });
+});
+
+describe("savingsRate", () => {
+  it("is what was left over the income of the closed months", () => {
+    // entrou 16200, saiu 12000: guardou 4200 (25,9%)
+    expect(savingsRate(closedMonths(TREND, "BRL", "2026-11"))).toBe("25.9");
+  });
+  it("is null without income", () => {
+    expect(savingsRate([flow("2026-06", "0.00", "50.00")])).toBeNull();
+  });
+});
+
+describe("averageExpense", () => {
+  it("averages only months with movement", () => {
+    // jun sem movimento fica fora: 12000 / 4
+    expect(averageExpense(closedMonths(TREND, "BRL", "2026-11"))).toBe("3000.00");
+  });
+  it("is null when nothing was spent", () => {
+    expect(averageExpense([flow("2026-06", "0.00", "0.00")])).toBeNull();
+  });
+});
+
+describe("reserveMonths", () => {
+  it("measures the reserve in months of real spending", () => {
+    expect(reserveMonths("12600.00", "3000.00")).toBe("4.2");
+    expect(reserveMonths("12600.00", null)).toBeNull();
+    expect(reserveMonths("12600.00", "0.00")).toBeNull();
+  });
+});
+
+describe("incomeCoverage", () => {
+  it("is the monthly income average over the monthly spending", () => {
+    expect(incomeCoverage("360.00", "3000.00")).toBe("12.0");
+    expect(incomeCoverage("0.00", "3000.00")).toBe("0.0");
+    expect(incomeCoverage("360.00", null)).toBeNull();
+  });
+});
+
+describe("netWorth", () => {
+  it("adds investments, reserve and accounts and takes what the cards owe", () => {
+    expect(
+      netWorth({ investments: "8135.00", reserve: "5000.00", cash: "7819.25", cards: "-350.25" }),
+    ).toEqual({
+      total: "20604.00",
+      parts: [
+        { key: "investments", label: "Investimentos", amount: "8135.00" },
+        { key: "reserve", label: "Reserva", amount: "5000.00" },
+        { key: "cash", label: "Contas", amount: "7819.25" },
+      ],
+      debts: [{ key: "cards", label: "Faturas de cartão", amount: "350.25" }],
+    });
+  });
+  it("leaves out the parts that are zero", () => {
+    const result = netWorth({
+      investments: "100.00",
+      reserve: "0.00",
+      cash: "0.00",
+      cards: "0.00",
+    });
+    expect(result.parts.map((p) => p.key)).toEqual(["investments"]);
+    expect(result.debts).toEqual([]);
+    expect(result.total).toBe("100.00");
+  });
+  it("counts a card paid beyond the bill as an asset", () => {
+    const result = netWorth({
+      investments: "100.00",
+      reserve: "0.00",
+      cash: "0.00",
+      cards: "40.00",
+    });
+    expect(result.parts.at(-1)).toEqual({
+      key: "cards",
+      label: "Crédito nos cartões",
+      amount: "40.00",
+    });
+    expect(result.total).toBe("140.00");
+  });
+  it("moves an overdrawn account to the debts, out of the bar", () => {
+    const result = netWorth({
+      investments: "100.00",
+      reserve: "0.00",
+      cash: "-30.00",
+      cards: "0.00",
+    });
+    expect(result.parts.map((p) => p.key)).toEqual(["investments"]);
+    expect(result.debts).toEqual([{ key: "cash", label: "Contas no negativo", amount: "30.00" }]);
+    expect(result.total).toBe("70.00");
+  });
+});
+
+describe("activeMonths", () => {
+  it("counts the months with any movement", () => {
+    expect(activeMonths(closedMonths(TREND, "BRL", "2026-11"))).toBe(4);
+  });
+});
+
+describe("formatRate", () => {
+  it("shows one decimal and hides with the values", () => {
+    expect(formatRate("25.9", false)).toBe("25,9%");
+    expect(formatRate("-6.7", false)).toBe("-6,7%");
+    expect(formatRate("25.9", true)).toBe("•••••");
+  });
+});
+
+describe("monthsLabel", () => {
+  it("is singular for one month", () => {
+    expect(monthsLabel("1.0")).toBe("1 mês");
+    expect(monthsLabel("4.2")).toBe("4,2 meses");
+    expect(monthsLabel("0.5")).toBe("0,5 mês");
+  });
+});
