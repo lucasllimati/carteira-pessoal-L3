@@ -18,7 +18,7 @@ import html
 import re
 from dataclasses import dataclass, field
 from datetime import date, datetime
-from decimal import Decimal
+from decimal import ROUND_HALF_EVEN, Decimal
 
 from carteira.adapters.connectors.base import ParseError, RowError, clean_cell_text, parse_decimal
 from carteira.domain.errors import DomainError
@@ -28,7 +28,10 @@ MAX_TRANSACTIONS = 10_000
 MAX_DESCRIPTION = 200
 _MAX_FIELD = 255
 _TAG = re.compile(r"<(/?)([A-Za-z0-9.]{1,32})>([^<]*)")
-_CURRENCIES = {"BRL", "USD"}
+_CENT = Decimal("0.01")
+_CURRENCY = re.compile(r"[A-Z]{3}")
+# Um extrato de conta por arquivo; cartão de crédito (CCSTMTRS) chega na fase F2.
+_STATEMENT = re.compile(r"<(CC)?STMTRS>", re.IGNORECASE)
 
 
 class OfxFileError(ValueError):
@@ -71,14 +74,29 @@ def _date(raw: str | None) -> date:
     return day
 
 
-def _amount(raw: str | None) -> Decimal:
+def _number(raw: str | None) -> Decimal:
+    """Valor em centavos. Vírgula e ponto juntos: o último é o decimal ("1,234.56" e
+    "1.234,56"). Mais de 2 casas que não sejam zeros = erro (fração de centavo)."""
     text = (raw or "").strip()
     if not text:
         raise RowError("Lançamento sem valor.")
-    value = parse_decimal(text, decimal_comma="," in text)
+    comma, point = text.rfind(","), text.rfind(".")
+    if comma >= 0 and point >= 0:
+        text = text.replace(",", "") if point > comma else text.replace(".", "").replace(",", ".")
+        value = parse_decimal(text, decimal_comma=False)
+    else:
+        value = parse_decimal(text, decimal_comma=comma >= 0)
+    cents = value.quantize(_CENT, rounding=ROUND_HALF_EVEN)
+    if cents != value:
+        raise RowError("Valor com mais de 2 casas decimais.")
+    return cents
+
+
+def _amount(raw: str | None) -> Decimal:
+    value = _number(raw)
     if value == 0:
         raise RowError("Lançamento com valor zero.")
-    return value.quantize(Decimal("0.01"))
+    return value
 
 
 def _text(raw: str | None, limit: int) -> str:
@@ -107,6 +125,9 @@ def _transaction(fields: dict[str, str]) -> OfxTransaction:
 def parse_ofx(content: bytes) -> OfxStatement:
     text = _decode(content)
     if "<OFX>" not in text.upper():
+        raise OfxFileError
+    statements = [match.group(1) for match in _STATEMENT.finditer(text)]
+    if len(statements) > 1 or any(statements):
         raise OfxFileError
     statement = OfxStatement()
     top: dict[str, str] = {}
@@ -144,9 +165,9 @@ def _header(statement: OfxStatement, top: dict[str, str], ledger: dict[str, str]
     """Conta, moeda e saldo do banco; saldo ilegível fica de fora (é só conferência)."""
     statement.account_number = _text(top.get("ACCTID"), 64) or None
     currency = _text(top.get("CURDEF"), 3).upper()
-    statement.currency = currency if currency in _CURRENCIES else None
+    statement.currency = currency if _CURRENCY.fullmatch(currency) else None
     try:
-        statement.balance = _amount(ledger.get("BALAMT")) if ledger.get("BALAMT") else None
+        statement.balance = _number(ledger.get("BALAMT")) if ledger.get("BALAMT") else None
         statement.balance_date = _date(ledger.get("DTASOF")) if ledger.get("DTASOF") else None
     except RowError:
         statement.balance = statement.balance_date = None

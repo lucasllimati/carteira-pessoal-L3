@@ -20,6 +20,12 @@ from carteira.application.finance.accounts import (
     InvalidFinanceInputError,
     category_or_raise,
 )
+from carteira.application.finance.categorize import (
+    reapply_rules,
+    recompute,
+    rules,
+    unlink_group,
+)
 from carteira.application.finance.context import (
     DESCRIPTION,
     NOTE,
@@ -29,7 +35,7 @@ from carteira.application.finance.context import (
     FinanceNotFoundError,
 )
 from carteira.application.limits import require_room
-from carteira.domain.finance.rules import MAX_PATTERN, Rule, pick, suggest_pattern
+from carteira.domain.finance.rules import MAX_PATTERN, pick, suggest_pattern
 from carteira.domain.finance.text import normalize
 from carteira.domain.finance.transfers import Movement, suggest_transfers
 from carteira.domain.ledger import require_business_date
@@ -147,21 +153,6 @@ def list_transactions(
     return found
 
 
-def rules(fin: Finance) -> list[Rule]:
-    return [
-        Rule(
-            id=row.id,
-            pattern=fin.open(PATTERN, row.pattern),
-            category_id=row.category_id,
-            account_id=row.account_id,
-            min_amount=row.min_amount,
-            max_amount=row.max_amount,
-            created_at=row.created_at,
-        )
-        for row in fin.repo.rules(fin.user_id)
-    ]
-
-
 def list_rules(fin: Finance) -> list[RuleView]:
     return [
         RuleView(r.id, r.pattern, r.category_id, r.account_id, r.min_amount, r.max_amount)
@@ -233,8 +224,11 @@ def update_transaction(fin: Finance, transaction_id: uuid.UUID, data: Transactio
         data.amount != row.amount or data.account_id != row.account_id
     ):
         raise FinanceConflictError("Desfaça a transferência antes de mudar valor ou conta.")
-    if fin.repo.account(fin.user_id, data.account_id) is None:
+    target = fin.repo.account(fin.user_id, data.account_id)
+    if target is None:
         raise FinanceNotFoundError("Conta não encontrada.")
+    if target.currency != currencies(fin)[row.account_id]:
+        raise FinanceConflictError("A conta nova tem outra moeda: lance de novo nela.")
     changes: dict[str, object] = {
         "account_id": data.account_id,
         "posted_on": data.posted_on,
@@ -242,10 +236,12 @@ def update_transaction(fin: Finance, transaction_id: uuid.UUID, data: Transactio
         "description": fin.seal(DESCRIPTION, description),
         "note": fin.seal(NOTE, note) if note else None,
     }
-    if data.category_id is not None:
+    if data.category_id is not None and row.transfer_id is None:
         category_or_raise(fin, data.category_id)
         changes |= {"category_id": data.category_id, "category_source": "manual"}
     fin.repo.update_transaction(fin.user_id, transaction_id, changes)
+    if row.category_source != "manual" and data.category_id is None:
+        recompute(fin, [row])  # descrição ou valor novos: a regra pode ser outra
     fin.audit.record(fin.user_id, "finance.transaction_updated", "lançamento à mão")
 
 
@@ -275,11 +271,13 @@ def categorize(
         text = _clean_text(note or "", MAX_NOTE, "Observação")
         changes["note"] = fin.seal(NOTE, text) if text else None
     fin.repo.update_transaction(fin.user_id, transaction_id, changes)
-    rule_id = None
+    rule_id, changed = None, 0
     if apply_to_similar and category_id is not None:
         description = fin.open(DESCRIPTION, row.description)
         rule_id = _add_rule(fin, pattern or suggest_pattern(description), category_id)
-    changed = reapply_rules(fin)
+        changed = reapply_rules(fin)  # a regra nova pode valer em qualquer lançamento
+    elif category_id is None:
+        recompute(fin, [row])  # sem escolha manual: volta a valer a regra
     fin.audit.record(fin.user_id, "finance.transaction_categorized", "categoria escolhida")
     return CategorizeResult(rule_id, changed)
 
@@ -298,36 +296,17 @@ def _add_rule(fin: Finance, raw: str, category_id: uuid.UUID) -> uuid.UUID:
     return row.id
 
 
-def reapply_rules(fin: Finance) -> int:
-    """A categoria das regras em todo lançamento sem escolha manual (e fora de
-    transferência). Devolve quantos mudaram."""
-    current = rules(fin)
-    changes: list[tuple[uuid.UUID, uuid.UUID | None]] = []
-    for row in fin.repo.transactions(fin.user_id):
-        if row.category_source == "manual" or row.transfer_id is not None:
-            continue
-        text = normalize(fin.open(DESCRIPTION, row.description))
-        rule = pick(current, text, row.account_id, row.amount)
-        target = rule.category_id if rule else None
-        if target != row.category_id:
-            changes.append((row.id, target))
-    for transaction_id, target in changes:
-        fin.repo.update_transaction(
-            fin.user_id,
-            transaction_id,
-            {"category_id": target, "category_source": "rule" if target else None},
-        )
-    return len(changes)
-
-
 def delete_rule(fin: Finance, rule_id: uuid.UUID) -> int:
     """Apaga a regra e reaplica as que sobraram (o que ela categorizou volta a valer as
     outras ou fica sem categoria). Devolve quantos lançamentos mudaram."""
     fin.repo.lock_user(fin.user_id)
-    if not fin.repo.delete_rule(fin.user_id, rule_id):
+    gone = next((r for r in fin.repo.rules(fin.user_id) if r.id == rule_id), None)
+    if gone is None or not fin.repo.delete_rule(fin.user_id, rule_id):
         raise FinanceNotFoundError("Regra não encontrada.")
     fin.audit.record(fin.user_id, "finance.rule_deleted", "regra de categoria")
-    return reapply_rules(fin)
+    # Só o que essa regra pode ter categorizado: os da categoria dela vindos de regra.
+    touched = fin.repo.transactions_where(fin.user_id, category_id=gone.category_id, source="rule")
+    return recompute(fin, touched)
 
 
 def delete_transaction(fin: Finance, transaction_id: uuid.UUID) -> None:
@@ -338,7 +317,7 @@ def delete_transaction(fin: Finance, transaction_id: uuid.UUID) -> None:
             "Lançamento do arquivo sai desfazendo a importação (o banco o traria de volta)."
         )
     if row.transfer_id is not None:
-        fin.repo.unlink_transfer(fin.user_id, row.transfer_id)
+        unlink_group(fin, row.transfer_id)
     fin.repo.delete_transaction(fin.user_id, transaction_id)
     fin.audit.record(fin.user_id, "finance.transaction_deleted", "lançamento à mão")
 
@@ -346,22 +325,27 @@ def delete_transaction(fin: Finance, transaction_id: uuid.UUID) -> None:
 # --- Transferências ---------------------------------------------------------------
 
 
-def transfer_suggestions(fin: Finance) -> list[TransferSuggestion]:
+def transfer_suggestions(
+    fin: Finance, *, start: date | None = None, end: date | None = None
+) -> list[TransferSuggestion]:
+    """Pares sugeridos entre `start` e `end` (a janela limita o trabalho; o pareamento é
+    linear), só na mesma moeda e fora dos lançamentos com categoria escolhida à mão."""
     money = currencies(fin)
     rows = {
         row.id: row
-        for row in fin.repo.transactions(fin.user_id)
+        for row in fin.repo.transactions(fin.user_id, start=start, end=end)
         if row.transfer_id is None and row.category_source != "manual"
     }
-    movements = [Movement(r.id, r.account_id, r.posted_on, r.amount) for r in rows.values()]
-    pairs = suggest_transfers(movements)
+    movements = [
+        Movement(r.id, r.account_id, r.posted_on, r.amount, money[r.account_id].value)
+        for r in rows.values()
+    ]
     return [
         TransferSuggestion(
             view(fin, rows[out], money[rows[out].account_id]),
             view(fin, rows[inn], money[rows[inn].account_id]),
         )
-        for out, inn in pairs
-        if money[rows[out].account_id] == money[rows[inn].account_id]
+        for out, inn in suggest_transfers(movements)
     ]
 
 
@@ -387,7 +371,6 @@ def link_transfer(fin: Finance, first: uuid.UUID, second: uuid.UUID) -> uuid.UUI
 
 def unlink_transfer(fin: Finance, group: uuid.UUID) -> None:
     fin.repo.lock_user(fin.user_id)
-    if fin.repo.unlink_transfer(fin.user_id, group) == 0:
+    if unlink_group(fin, group) == 0:
         raise FinanceNotFoundError("Transferência não encontrada.")
-    reapply_rules(fin)
     fin.audit.record(fin.user_id, "finance.transfer_unlinked", "transferência")

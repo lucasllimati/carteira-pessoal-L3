@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import and_, case, delete, exists, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -90,17 +90,44 @@ class FinanceRepository:
     def count_accounts(self, user_id: uuid.UUID) -> int:
         return self._count(FinanceAccountRow, user_id)
 
-    def balances(self, user_id: uuid.UUID) -> dict[uuid.UUID, Decimal]:
-        """Soma dos lançamentos de cada conta (sem o saldo inicial)."""
+    def account_totals(self, user_id: uuid.UUID) -> dict[uuid.UUID, tuple[Decimal, int]]:
+        """Por conta: soma dos lançamentos desde a data do saldo inicial e quantos há."""
+        moved = case(
+            (
+                FinanceTransactionRow.posted_on >= FinanceAccountRow.opening_date,
+                FinanceTransactionRow.amount,
+            ),
+            else_=0,
+        )
         rows = self._session.execute(
             select(
                 FinanceTransactionRow.account_id,
-                func.sum(FinanceTransactionRow.amount).label("total"),
+                func.coalesce(func.sum(moved), 0).label("total"),
+                func.count().label("entries"),
+            )
+            .join(
+                FinanceAccountRow,
+                and_(
+                    FinanceAccountRow.user_id == FinanceTransactionRow.user_id,
+                    FinanceAccountRow.id == FinanceTransactionRow.account_id,
+                ),
             )
             .where(FinanceTransactionRow.user_id == user_id)
             .group_by(FinanceTransactionRow.account_id)
         )
-        return {row.account_id: row.total for row in rows}
+        return {row.account_id: (Decimal(row.total), row.entries) for row in rows}
+
+    def has_transactions(self, user_id: uuid.UUID, account_id: uuid.UUID) -> bool:
+        return bool(
+            self._session.scalar(
+                select(
+                    exists().where(
+                        FinanceTransactionRow.user_id == user_id,
+                        FinanceTransactionRow.account_id == account_id,
+                    )
+                )
+            )
+        )
 
     # --- Categorias ---------------------------------------------------------------
 
@@ -284,16 +311,49 @@ class FinanceRepository:
             .values(changes)
         )
 
-    def set_categories(
-        self, user_id: uuid.UUID, changes: Sequence[tuple[uuid.UUID, uuid.UUID]], source: str
+    def set_category(
+        self,
+        user_id: uuid.UUID,
+        ids: Sequence[uuid.UUID],
+        category_id: uuid.UUID | None,
+        source: str | None,
     ) -> None:
-        """(lançamento, categoria) com a origem da escolha (`rule` ou `manual`)."""
-        for transaction_id, category_id in changes:
-            self.update_transaction(
-                user_id,
-                transaction_id,
-                {"category_id": category_id, "category_source": source},
+        """A mesma categoria (e origem da escolha) em vários lançamentos, em lotes."""
+        for start in range(0, len(ids), _BATCH):
+            self._session.execute(
+                update(FinanceTransactionRow)
+                .where(
+                    FinanceTransactionRow.user_id == user_id,
+                    FinanceTransactionRow.id.in_(list(ids[start : start + _BATCH])),
+                )
+                .values(category_id=category_id, category_source=source)
+                .execution_options(synchronize_session="fetch")
             )
+
+    def transactions_where(
+        self,
+        user_id: uuid.UUID,
+        *,
+        transfer_id: uuid.UUID | None = None,
+        category_id: uuid.UUID | None = None,
+        source: str | None = None,
+        account_id: uuid.UUID | None = None,
+        import_id: uuid.UUID | None = None,
+    ) -> Sequence[FinanceTransactionRow]:
+        """Lançamentos da pessoa por um critério (transferência, categoria e origem,
+        conta ou importação): para reaplicar regras só no que pode ter mudado."""
+        conditions = [FinanceTransactionRow.user_id == user_id]
+        if transfer_id is not None:
+            conditions.append(FinanceTransactionRow.transfer_id == transfer_id)
+        if category_id is not None:
+            conditions.append(FinanceTransactionRow.category_id == category_id)
+        if source is not None:
+            conditions.append(FinanceTransactionRow.category_source == source)
+        if account_id is not None:
+            conditions.append(FinanceTransactionRow.account_id == account_id)
+        if import_id is not None:
+            conditions.append(FinanceTransactionRow.import_id == import_id)
+        return self._session.scalars(select(FinanceTransactionRow).where(*conditions)).all()
 
     def delete_transaction(self, user_id: uuid.UUID, transaction_id: uuid.UUID) -> None:
         self._session.execute(

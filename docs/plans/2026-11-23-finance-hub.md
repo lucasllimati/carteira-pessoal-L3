@@ -230,6 +230,10 @@ Mobile-first, "ocultar valores" em tudo, estados de carregando, vazio e erro, e 
   - a chave de deduplicação e o número da conta são **HMAC** (não SHA-256 puro), para um dump não confirmar palpites;
   - lançamento do arquivo só muda categoria e observação, e sai desfazendo a importação;
   - transferências sugeridas ignoram os lançamentos com categoria escolhida à mão;
-  - apagar conta com lançamentos pede a palavra APAGAR (arquivar é o caminho comum).
+  - apagar conta com lançamentos pede a palavra APAGAR (arquivar é o caminho comum);
+  - regras por conta e por faixa de valor existem no modelo, mas a F1 só cria regras pelo "aplicar a parecidos" (sem conta nem faixa); a tela de regras completa fica para a F3;
+  - regra de gasto só pega saídas e de receita só entradas (estorno fica à mão);
+  - a lista de lançamentos é sempre de um mês; as transferências sugeridas olham o mês (resumo) ou os últimos 120 dias;
+  - desfazer a importação não devolve o saldo do banco anterior (só conferência).
 - **Entregue:** contas, categorias padrão, lançamentos à mão, OFX com prévia e sem duplicar, regras com "aplicar a parecidos", transferências sugeridas e confirmadas, resumo do mês por categoria, exportação v15; telas Resumo, Lançamentos, Contas e Importar.
 - **Próximas fases:** F2 (cartões, faturas, parcelas, CSV/XLSX mapeado) e F3 (orçamento, previsões "a cada N meses", projeção de 12 meses).

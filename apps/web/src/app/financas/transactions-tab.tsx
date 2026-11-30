@@ -1,0 +1,546 @@
+"use client";
+
+import { useCallback, useId, useState } from "react";
+
+import { LoadError } from "@/components/load-error";
+import { Modal } from "@/components/modal";
+import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
+import { useResource } from "@/components/use-resource";
+import * as api from "@/lib/api";
+import type { FinanceCategory } from "@/lib/finance";
+import { formatDate, formatMoney } from "@/lib/format";
+import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
+
+const SMALL =
+  "border-line bg-bg focus-visible:outline-brand rounded-lg border px-2 py-1 text-sm focus-visible:outline-2";
+
+type Filters = { account: string; category: string; q: string };
+
+export function TransactionsTab({
+  month,
+  accounts,
+  categories,
+  hidden,
+  onChanged,
+}: {
+  month: string;
+  accounts: api.FinanceAccount[];
+  categories: FinanceCategory[];
+  hidden: boolean;
+  onChanged: () => Promise<void>;
+}) {
+  const [filters, setFilters] = useState<Filters>({ account: "", category: "", q: "" });
+  const [query, setQuery] = useState("");
+  const load = useCallback(
+    () =>
+      api.listFinanceTransactions({
+        month,
+        account_id: filters.account || undefined,
+        category_id: filters.category && filters.category !== "none" ? filters.category : undefined,
+        uncategorized: filters.category === "none",
+        q: filters.q || undefined,
+      }),
+    [month, filters],
+  );
+  const list = useResource(load);
+  const [editing, setEditing] = useState<api.FinanceTransaction | "new" | null>(null);
+  const names = new Map(accounts.map((a) => [a.id, a.name]));
+  const active = accounts.filter((a) => !a.archived);
+
+  const refresh = async () => {
+    await Promise.all([list.reload(), onChanged()]);
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="flex flex-col gap-1 text-xs">
+          <span className="text-muted">Conta</span>
+          <select
+            value={filters.account}
+            onChange={(e) => setFilters({ ...filters, account: e.target.value })}
+            className={SMALL}
+          >
+            <option value="">Todas</option>
+            {accounts.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-xs">
+          <span className="text-muted">Categoria</span>
+          <select
+            value={filters.category}
+            onChange={(e) => setFilters({ ...filters, category: e.target.value })}
+            className={SMALL}
+          >
+            <option value="">Todas</option>
+            <option value="none">Sem categoria</option>
+            <CategoryOptions categories={categories} />
+          </select>
+        </label>
+        <form
+          className="flex items-end gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setFilters({ ...filters, q: query.trim() });
+          }}
+        >
+          <label className="flex flex-col gap-1 text-xs">
+            <span className="text-muted">Buscar na descrição</span>
+            <input
+              value={query}
+              maxLength={60}
+              onChange={(e) => setQuery(e.target.value)}
+              className={`${SMALL} w-44`}
+              placeholder="mercado, uber…"
+            />
+          </label>
+          <button type="submit" className="text-brand text-sm font-medium hover:underline">
+            Buscar
+          </button>
+        </form>
+        <button
+          type="button"
+          onClick={() => setEditing("new")}
+          disabled={active.length === 0}
+          className={`${PRIMARY} ml-auto`}
+        >
+          Novo lançamento
+        </button>
+      </div>
+
+      {list.state.kind === "loading" && (
+        <div role="status" className="bg-surface h-40 animate-pulse rounded-2xl">
+          <span className="sr-only">Carregando os lançamentos…</span>
+        </div>
+      )}
+      {list.state.kind === "error" && (
+        <LoadError message={list.state.message} onRetry={list.reload} />
+      )}
+      {list.state.kind === "ready" &&
+        (list.state.data.length === 0 ? (
+          <p className="bg-surface border-line text-muted rounded-2xl border p-6 text-sm">
+            {active.length === 0
+              ? "Cadastre uma conta em Contas para lançar ou importar."
+              : "Nenhum lançamento neste mês com esses filtros. Importe o extrato OFX ou lance à mão."}
+          </p>
+        ) : (
+          <ul className="bg-surface border-line divide-line divide-y rounded-2xl border">
+            {list.state.data.map((item) => (
+              <Row
+                key={item.id}
+                item={item}
+                account={names.get(item.account_id) ?? "Conta"}
+                categories={categories}
+                hidden={hidden}
+                onEdit={() => setEditing(item)}
+                onReload={list.reload}
+                onChanged={refresh}
+              />
+            ))}
+          </ul>
+        ))}
+
+      <Modal
+        open={editing !== null}
+        onClose={() => setEditing(null)}
+        title={editing === "new" ? "Novo lançamento" : "Editar lançamento"}
+      >
+        {editing !== null && (
+          <TransactionForm
+            key={editing === "new" ? "novo" : editing.id}
+            saved={editing === "new" ? null : editing}
+            accounts={active}
+            categories={categories}
+            onSaved={async () => {
+              setEditing(null);
+              await refresh();
+            }}
+          />
+        )}
+      </Modal>
+    </div>
+  );
+}
+
+function CategoryOptions({ categories }: { categories: FinanceCategory[] }) {
+  return (
+    <>
+      <optgroup label="Gastos">
+        {categories
+          .filter((c) => c.kind === "expense")
+          .map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+      </optgroup>
+      <optgroup label="Receitas">
+        {categories
+          .filter((c) => c.kind === "income")
+          .map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+      </optgroup>
+    </>
+  );
+}
+
+function Amount({
+  amount,
+  currency,
+  hidden,
+}: {
+  amount: string;
+  currency: api.FinanceTransaction["currency"];
+  hidden: boolean;
+}) {
+  const out = amount.startsWith("-");
+  return (
+    <span className={`font-semibold tabular-nums ${out ? "text-ink" : "text-gain"}`}>
+      {!hidden && <span aria-hidden="true">{out ? "− " : "+ "}</span>}
+      {formatMoney(out ? amount.slice(1) : amount, currency, hidden)}
+      <span className="sr-only">{out ? " (saída)" : " (entrada)"}</span>
+    </span>
+  );
+}
+
+function Row({
+  item,
+  account,
+  categories,
+  hidden,
+  onEdit,
+  onReload,
+  onChanged,
+}: {
+  item: api.FinanceTransaction;
+  account: string;
+  categories: FinanceCategory[];
+  hidden: boolean;
+  onEdit: () => void;
+  /** Só a lista (categoria): a linha continua montada para oferecer "aplicar a parecidos". */
+  onReload: () => Promise<void>;
+  /** Tudo (saldos e contagens): excluir e desfazer transferência. */
+  onChanged: () => Promise<void>;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [similar, setSimilar] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const selectId = useId();
+
+  async function run(action: () => Promise<string | null>, everything = false) {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const text = await action();
+      if (text) setMessage({ ok: true, text });
+      await (everything ? onChanged() : onReload());
+    } catch (err) {
+      setMessage({ ok: false, text: err instanceof Error ? err.message : "Não deu certo." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const choose = (categoryId: string) =>
+    run(async () => {
+      await api.categorizeFinanceTransaction(item.id, { category_id: categoryId || null });
+      setSimilar(categoryId || null);
+      return null;
+    });
+
+  const applySimilar = (categoryId: string) =>
+    run(async () => {
+      const result = await api.categorizeFinanceTransaction(item.id, {
+        category_id: categoryId,
+        apply_to_similar: true,
+      });
+      setSimilar(null);
+      return `Regra criada: ${result.recategorized} lançamento(s) parecido(s) também mudaram.`;
+    });
+
+  return (
+    <li className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4">
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-medium">{item.description}</p>
+        <p className="text-muted text-sm">
+          {formatDate(item.posted_on)} · {account}
+          {item.origin === "ofx" ? " · do extrato" : " · à mão"}
+          {item.note ? ` · ${item.note}` : ""}
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-3 sm:justify-end">
+        {item.transfer_id ? (
+          <span className="bg-mist text-ink rounded-full px-2 py-0.5 text-xs font-medium">
+            transferência
+          </span>
+        ) : (
+          <>
+            <label htmlFor={selectId} className="sr-only">
+              Categoria de {item.description}
+            </label>
+            <select
+              id={selectId}
+              value={item.category_id ?? ""}
+              disabled={busy}
+              onChange={(e) => void choose(e.target.value)}
+              className={`${SMALL} max-w-48`}
+            >
+              <option value="">Sem categoria</option>
+              <CategoryOptions categories={categories} />
+            </select>
+            {item.category_source === "rule" && (
+              <span className="text-muted text-xs" title="Escolhida por uma regra">
+                pela regra
+              </span>
+            )}
+          </>
+        )}
+        <Amount amount={item.amount} currency={item.currency} hidden={hidden} />
+        {item.origin === "manual" &&
+          (confirming ? (
+            <span className="flex items-center gap-2 text-sm">
+              <span className="text-muted">Excluir?</span>
+              <button
+                type="button"
+                autoFocus
+                disabled={busy}
+                onClick={() =>
+                  void run(async () => {
+                    await api.deleteFinanceTransaction(item.id);
+                    return null;
+                  }, true)
+                }
+                aria-label={`Sim, excluir ${item.description}`}
+                className="text-loss font-semibold hover:underline"
+              >
+                Sim
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirming(false)}
+                aria-label={`Não excluir ${item.description}`}
+                className="text-muted hover:underline"
+              >
+                Não
+              </button>
+            </span>
+          ) : (
+            <span className="flex items-center gap-1 text-sm">
+              <button
+                type="button"
+                onClick={onEdit}
+                aria-label={`Editar ${item.description}`}
+                className="text-brand hover:bg-mist rounded-full px-3 py-1 font-medium"
+              >
+                Editar
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirming(true)}
+                aria-label={`Excluir ${item.description}`}
+                className="text-muted hover:bg-mist rounded-full px-3 py-1 font-medium"
+              >
+                Excluir
+              </button>
+            </span>
+          ))}
+        {item.transfer_id && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              void run(async () => {
+                await api.unlinkTransfer(item.transfer_id ?? "");
+                return "Transferência desfeita: os dois lançamentos voltam a contar.";
+              }, true)
+            }
+            className="text-muted text-sm hover:underline"
+          >
+            Não é transferência
+          </button>
+        )}
+      </div>
+      {similar && (
+        <p className="flex flex-wrap items-center gap-2 text-sm sm:basis-full">
+          <span className="text-muted">
+            Usar esta categoria nos parecidos, agora e nos próximos?
+          </span>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void applySimilar(similar)}
+            className="text-brand font-medium hover:underline"
+          >
+            Aplicar a parecidos
+          </button>
+          <button
+            type="button"
+            onClick={() => setSimilar(null)}
+            className="text-muted hover:underline"
+          >
+            Só este
+          </button>
+        </p>
+      )}
+      <p
+        role="status"
+        className={`text-sm empty:hidden sm:basis-full ${message?.ok === false ? "text-loss" : "text-muted"}`}
+      >
+        {message?.text ?? ""}
+      </p>
+    </li>
+  );
+}
+
+function TransactionForm({
+  saved,
+  accounts,
+  categories,
+  onSaved,
+}: {
+  saved: api.FinanceTransaction | null;
+  accounts: api.FinanceAccount[];
+  categories: FinanceCategory[];
+  onSaved: () => Promise<void>;
+}) {
+  const [values, setValues] = useState(() => ({
+    account_id: saved?.account_id ?? accounts[0]?.id ?? "",
+    posted_on: saved?.posted_on ?? todayIso(),
+    direction: saved && !saved.amount.startsWith("-") ? "in" : "out",
+    amount: saved ? saved.amount.replace("-", "").replace(".", ",") : "",
+    description: saved?.description ?? "",
+    note: saved?.note ?? "",
+    category_id: saved?.category_id ?? "",
+  }));
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const name = useId();
+  const set = (key: keyof typeof values) => (e: { target: { value: string } }) =>
+    setValues((current) => ({ ...current, [key]: e.target.value }));
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    const amount = parseDecimalInput(values.amount, 2);
+    if (amount === null || /^0(\.0*)?$/.test(amount)) {
+      setError(`Informe o valor (${DECIMAL_HINT}).`);
+      return;
+    }
+    if (!values.description.trim()) {
+      setError("Informe uma descrição.");
+      return;
+    }
+    const input: api.FinanceTransactionInput = {
+      account_id: values.account_id,
+      posted_on: values.posted_on,
+      amount: values.direction === "out" ? `-${amount}` : amount,
+      description: values.description.trim(),
+      note: values.note.trim() || null,
+      category_id: values.category_id || null,
+    };
+    setBusy(true);
+    setError(null);
+    try {
+      if (saved) await api.updateFinanceTransaction(saved.id, input);
+      else await api.createFinanceTransaction(input);
+      await onSaved();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Não deu certo.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-4" noValidate>
+      <fieldset className="flex flex-col gap-1.5">
+        <legend className="mb-1.5 text-sm font-medium">Tipo</legend>
+        <div className="bg-mist grid grid-cols-2 rounded-full p-1 text-sm font-semibold">
+          {(["out", "in"] as const).map((direction) => (
+            <label
+              key={direction}
+              className={`has-focus-visible:outline-brand cursor-pointer rounded-full px-4 py-2 text-center has-focus-visible:outline-2 ${
+                values.direction === direction ? "bg-surface text-ink shadow-sm" : "text-muted"
+              }`}
+            >
+              <input
+                type="radio"
+                name={name}
+                value={direction}
+                checked={values.direction === direction}
+                onChange={set("direction")}
+                className="sr-only"
+              />
+              {direction === "out" ? "Saída (gasto)" : "Entrada (receita)"}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className={LABEL}>
+          Conta
+          <select value={values.account_id} onChange={set("account_id")} className={FIELD}>
+            {accounts.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className={LABEL}>
+          Data
+          <input
+            type="date"
+            value={values.posted_on}
+            onChange={set("posted_on")}
+            className={FIELD}
+          />
+        </label>
+        <label className={LABEL}>
+          Valor
+          <input
+            inputMode="decimal"
+            value={values.amount}
+            onChange={set("amount")}
+            placeholder="49,90"
+            className={FIELD}
+          />
+        </label>
+        <label className={LABEL}>
+          Categoria
+          <select value={values.category_id} onChange={set("category_id")} className={FIELD}>
+            <option value="">Pelas regras (ou sem categoria)</option>
+            <CategoryOptions categories={categories} />
+          </select>
+        </label>
+        <label className={`${LABEL} sm:col-span-2`}>
+          Descrição
+          <input
+            value={values.description}
+            maxLength={200}
+            onChange={set("description")}
+            placeholder="Mercado do bairro"
+            className={FIELD}
+          />
+        </label>
+        <label className={`${LABEL} sm:col-span-2`}>
+          Observação (opcional)
+          <input value={values.note} maxLength={500} onChange={set("note")} className={FIELD} />
+        </label>
+      </div>
+      <p role="status" className="text-loss text-sm empty:hidden">
+        {error ?? ""}
+      </p>
+      <button type="submit" disabled={busy} className={`${PRIMARY} self-start`}>
+        {busy ? "Salvando…" : saved ? "Salvar alterações" : "Adicionar lançamento"}
+      </button>
+    </form>
+  );
+}

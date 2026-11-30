@@ -1,0 +1,88 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  balanceGap,
+  barsTotal,
+  categoryBars,
+  currentMonth,
+  institutionLabel,
+  shiftMonth,
+  type CategoryTotal,
+  type FinanceCategory,
+} from "./finance";
+
+const CATEGORIES: FinanceCategory[] = [
+  { id: "food", kind: "expense", name: "Alimentação", fallback: false },
+  { id: "home", kind: "expense", name: "Moradia", fallback: false },
+  { id: "pay", kind: "income", name: "Salário", fallback: false },
+];
+
+function total(
+  category_id: string | null,
+  amount: string,
+  kind: CategoryTotal["kind"] = "expense",
+): CategoryTotal {
+  return { category_id, kind, currency: "BRL", total: amount, count: 1 };
+}
+
+describe("shiftMonth", () => {
+  it("crosses the year in both directions", () => {
+    expect(shiftMonth("2026-12", 1)).toBe("2027-01");
+    expect(shiftMonth("2026-01", -1)).toBe("2025-12");
+    expect(shiftMonth("2026-05", 0)).toBe("2026-05");
+  });
+
+  it("formats the current month", () => {
+    expect(currentMonth(new Date(2026, 10, 29))).toBe("2026-11");
+  });
+});
+
+describe("categoryBars", () => {
+  it("sorts by total with the uncategorized at the end and scales to the largest", () => {
+    const bars = categoryBars(
+      [
+        total(null, "500.00"),
+        total("food", "300.00"),
+        total("home", "1200.00"),
+        total("pay", "9000.00", "income"),
+      ],
+      CATEGORIES,
+      "expense",
+      "BRL",
+    );
+
+    expect(bars.map((b) => [b.label, b.width])).toEqual([
+      ["Moradia", 100],
+      ["Alimentação", 25],
+      ["Sem categoria", 41.6],
+    ]);
+    expect(barsTotal(bars)).toBe("2000.00");
+  });
+
+  it("keeps a negative total (refund larger than spending) with an empty bar", () => {
+    const [bar] = categoryBars([total("food", "-20.00")], CATEGORIES, "expense", "BRL");
+
+    expect([bar.total, bar.width]).toEqual(["-20.00", 0]);
+  });
+
+  it("names a deleted category", () => {
+    const [bar] = categoryBars([total("gone", "10.00")], CATEGORIES, "expense", "BRL");
+
+    expect(bar.label).toBe("Categoria apagada");
+  });
+});
+
+describe("balanceGap", () => {
+  it("is null without the bank balance or when they match", () => {
+    expect(balanceGap("100.00", null)).toBeNull();
+    expect(balanceGap("100.00", "100.00")).toBeNull();
+    expect(balanceGap("100.00", "90.50")).toBe("9.50");
+  });
+});
+
+describe("institutionLabel", () => {
+  it("falls back to Outra", () => {
+    expect(institutionLabel("itau")).toBe("Itaú");
+    expect(institutionLabel("desconhecido")).toBe("Outra");
+  });
+});

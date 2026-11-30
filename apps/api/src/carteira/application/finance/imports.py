@@ -12,6 +12,7 @@
 """
 
 import hashlib
+import re
 import uuid
 from collections import Counter
 from collections.abc import Sequence
@@ -29,6 +30,7 @@ from carteira.adapters.connectors.ofx.parser import (
 from carteira.adapters.persistence.finance import NewTransaction
 from carteira.adapters.persistence.models import FinanceAccountRow, FinanceImportRow
 from carteira.application.finance.accounts import account_mac
+from carteira.application.finance.categorize import rules, unlink_group
 from carteira.application.finance.context import (
     DESCRIPTION,
     LAST4,
@@ -36,7 +38,7 @@ from carteira.application.finance.context import (
     FinanceConflictError,
     FinanceNotFoundError,
 )
-from carteira.application.finance.transactions import MAX_TRANSACTIONS, rules
+from carteira.application.finance.transactions import MAX_TRANSACTIONS
 from carteira.application.imports import clean_file_name
 from carteira.application.limits import require_room
 from carteira.domain.errors import DomainError
@@ -44,6 +46,13 @@ from carteira.domain.finance.rules import pick
 from carteira.domain.finance.text import normalize
 
 _MIN_DIGITS = 4
+_DIGITS = re.compile(r"\d{4,}")
+
+
+def safe_file_name(raw: str) -> str:
+    """Nome do arquivo sem sequências de 4 dígitos ou mais: bancos põem o número da conta
+    no nome (ex.: `NU_12345678_01NOV2026.ofx`), e ele fica em claro na lista."""
+    return _DIGITS.sub("****", clean_file_name(raw))
 
 
 class UnreadableStatementError(DomainError):
@@ -100,11 +109,16 @@ def _parse(content: bytes) -> OfxStatement:
 
 
 def _keys(fin: Finance, items: Sequence[OfxTransaction]) -> list[str]:
+    """Chave de cada linha. FITID repetido no mesmo arquivo (há banco que reutiliza)
+    ganha a ordem da repetição a partir da segunda: nenhum lançamento some calado."""
     seen: Counter[tuple[str, str, str]] = Counter()
+    fitids: Counter[str] = Counter()
     keys: list[str] = []
     for item in items:
         if item.fitid:
-            keys.append(fin.mac("finance-dedupe", f"ofx|fitid|{item.fitid}"))
+            fitids[item.fitid] += 1
+            suffix = "" if fitids[item.fitid] == 1 else f"|{fitids[item.fitid]}"
+            keys.append(fin.mac("finance-dedupe", f"ofx|fitid|{item.fitid}{suffix}"))
             continue
         natural = (item.posted.isoformat(), str(item.amount), normalize(item.description))
         seen[natural] += 1
@@ -208,7 +222,7 @@ def import_statement(
         FinanceImportRow(
             user_id=fin.user_id,
             account_id=account.id,
-            file_name=clean_file_name(file_name),
+            file_name=safe_file_name(file_name),
             file_sha256=sha,
             rows_read=read,
             rows_inserted=0,
@@ -216,7 +230,7 @@ def import_statement(
     )
     inserted = fin.repo.add_transactions(fin.user_id, row.id, new)
     row.rows_inserted = len(inserted)
-    _remember_account(fin, account, statement)
+    row.sets_account_number = _remember_account(fin, account, statement)
     fin.audit.record(
         fin.user_id, "finance.import", f"extrato OFX: {len(inserted)} lançamento(s) novo(s)"
     )
@@ -232,14 +246,17 @@ def import_statement(
     )
 
 
-def _remember_account(fin: Finance, account: FinanceAccountRow, statement: OfxStatement) -> None:
-    """Primeiro OFX: guarda o número (HMAC e 4 últimos); saldo do banco mais recente."""
+def _remember_account(fin: Finance, account: FinanceAccountRow, statement: OfxStatement) -> bool:
+    """Primeiro OFX: guarda o número (HMAC e 4 últimos); saldo do banco mais recente.
+    Devolve se gravou o número (desfazer esta importação o esquece)."""
     number = statement.account_number
+    saved = False
     if account.number_mac is None and number and sum(ch.isdigit() for ch in number) >= _MIN_DIGITS:
         try:
             account.number_mac = account_mac(fin, number)
             digits = "".join(ch for ch in number if ch.isdigit())
             account.number_last4 = fin.seal(LAST4, digits[-4:])
+            saved = True
         except DomainError:
             pass
     if statement.balance is not None and (
@@ -248,6 +265,7 @@ def _remember_account(fin: Finance, account: FinanceAccountRow, statement: OfxSt
     ):
         account.bank_balance = statement.balance
         account.bank_balance_date = statement.balance_date
+    return saved
 
 
 def list_imports(fin: Finance) -> list[FinanceImportRow]:
@@ -255,15 +273,22 @@ def list_imports(fin: Finance) -> list[FinanceImportRow]:
 
 
 def undo_import(fin: Finance, import_id: uuid.UUID) -> None:
-    """Os lançamentos da importação saem; as transferências ligadas a eles se desfazem."""
+    """Os lançamentos da importação saem; as transferências ligadas a eles se desfazem (o
+    outro lado volta às regras); o número da conta que ela gravou é esquecido."""
     fin.repo.lock_user(fin.user_id)
+    found = next((row for row in fin.repo.imports(fin.user_id) if row.id == import_id), None)
+    if found is None:
+        raise FinanceNotFoundError("Importação não encontrada.")
     groups = {
         row.transfer_id
-        for row in fin.repo.transactions(fin.user_id)
-        if row.import_id == import_id and row.transfer_id is not None
+        for row in fin.repo.transactions_where(fin.user_id, import_id=import_id)
+        if row.transfer_id is not None
     }
     for group in groups:
-        fin.repo.unlink_transfer(fin.user_id, group)
-    if not fin.repo.delete_import(fin.user_id, import_id):
-        raise FinanceNotFoundError("Importação não encontrada.")
+        unlink_group(fin, group)
+    if found.sets_account_number:
+        account = fin.repo.account(fin.user_id, found.account_id)
+        if account is not None:
+            account.number_mac = account.number_last4 = None
+    fin.repo.delete_import(fin.user_id, import_id)
     fin.audit.record(fin.user_id, "finance.import_undone", "extrato OFX desfeito")

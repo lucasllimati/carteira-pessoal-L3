@@ -4,7 +4,7 @@ Valores como string decimal; sem `dedupe_key`, sem o HMAC do número da conta (s
 últimos dígitos, que a tela mostra). Entra na exportação da conta (`GET /account/export`).
 """
 
-from carteira.application.finance.accounts import list_accounts, list_categories
+from carteira.application.finance.accounts import list_accounts
 from carteira.application.finance.context import Finance
 from carteira.application.finance.imports import list_imports
 from carteira.application.finance.transactions import list_rules, list_transactions
@@ -17,6 +17,10 @@ def _plain(value: object) -> str | None:
 
 
 def export_finance(fin: Finance) -> dict[str, Json]:
+    """Sem gravar nada (é um GET): quem nunca usou Finanças recebe listas vazias, sem
+    criar a chave de dados nem as categorias padrão."""
+    if not fin.repo.accounts(fin.user_id) and not fin.repo.categories(fin.user_id):
+        return {"accounts": [], "categories": [], "transactions": [], "rules": [], "imports": []}
     return {
         "accounts": [
             {
@@ -35,7 +39,8 @@ def export_finance(fin: Finance) -> dict[str, Json]:
             for a in list_accounts(fin)
         ],
         "categories": [
-            {"id": str(c.id), "kind": c.kind.value, "name": c.name} for c in list_categories(fin)
+            {"id": str(c.id), "kind": c.kind, "name": c.name}
+            for c in fin.repo.categories(fin.user_id)
         ],
         "transactions": [
             {

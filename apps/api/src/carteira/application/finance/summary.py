@@ -8,13 +8,15 @@
 
 import uuid
 from dataclasses import dataclass
+from datetime import timedelta
 from decimal import Decimal
 
-from carteira.application.finance.accounts import AccountView, list_accounts, list_categories
+from carteira.application.finance.accounts import AccountView, list_accounts
 from carteira.application.finance.context import Finance
 from carteira.application.finance.transactions import currencies, transfer_suggestions
 from carteira.domain.calendar import YearMonth
 from carteira.domain.finance.categories import CategoryKind
+from carteira.domain.finance.transfers import MAX_DAYS
 from carteira.domain.money import Currency
 
 
@@ -36,7 +38,8 @@ class MonthSummary:
 
 
 def month_summary(fin: Finance, month: YearMonth) -> MonthSummary:
-    kinds = {item.id: item.kind for item in list_categories(fin)}
+    # Sem `ensure`: um GET não grava as categorias padrão.
+    kinds = {row.id: CategoryKind(row.kind) for row in fin.repo.categories(fin.user_id)}
     money = currencies(fin)
     sums: dict[tuple[uuid.UUID | None, CategoryKind, Currency], tuple[Decimal, int]] = {}
     for row in fin.repo.transactions(fin.user_id, start=month.first_day(), end=month.last_day()):
@@ -58,4 +61,8 @@ def month_summary(fin: Finance, month: YearMonth) -> MonthSummary:
         ),
         key=lambda t: (t.currency.value, t.kind.value, -t.total),
     )
-    return MonthSummary(month, list_accounts(fin), totals, len(transfer_suggestions(fin)))
+    window = timedelta(days=MAX_DAYS)
+    pairs = transfer_suggestions(
+        fin, start=month.first_day() - window, end=month.last_day() + window
+    )
+    return MonthSummary(month, list_accounts(fin), totals, len(pairs))

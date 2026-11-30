@@ -80,7 +80,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             ip = request.client.host if request.client else "desconhecido"
             # Trocas de código recalculam a pessoa inteira: custo de importação.
             heavy = request.url.path.startswith(
-                ("/imports", "/portfolio/preview", "/assets/aliases", "/finance/imports")
+                (
+                    "/imports",
+                    "/portfolio/preview",
+                    "/assets/aliases",
+                    "/finance/imports",
+                    "/finance/rules",
+                    "/finance/transfers",
+                )
             )
             if not limiter.allow(request.cookies.get(SESSION_COOKIE), ip, is_import=heavy):
                 return JSONResponse(

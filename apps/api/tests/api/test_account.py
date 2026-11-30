@@ -246,7 +246,20 @@ def test_delete_account_removes_everything_and_ends_the_session(
         "description": "Café",
         "category_id": api.get("/finance/categories", headers=WEB).json()[0]["id"],
     }
-    assert api.post("/finance/transactions", json=entry, headers=WEB).status_code == 201
+    created = api.post("/finance/transactions", json=entry, headers=WEB).json()["id"]
+    rule = {"category_id": entry["category_id"], "apply_to_similar": True}
+    assert api.patch(f"/finance/transactions/{created}", json=rule, headers=WEB).status_code == 200
+    statement = (
+        b"<OFX><STMTRS><CURDEF>BRL<BANKTRANLIST><STMTTRN><DTPOSTED>20261103"
+        b"<TRNAMT>-2,00<FITID>F1<MEMO>Padaria</STMTTRN></BANKTRANLIST></STMTRS></OFX>"
+    )
+    imported = api.post(
+        "/finance/imports",
+        data={"account_id": finance_account},
+        files={"file": ("x.ofx", statement, "application/octet-stream")},
+        headers=WEB,
+    )
+    assert imported.status_code == 201, imported.text
 
     assert delete_account(api) == 204
 

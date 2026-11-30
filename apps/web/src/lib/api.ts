@@ -1217,3 +1217,214 @@ export const addTickerAlias = (old: string, newTicker: string) =>
   });
 export const removeTickerAlias = (old: string) =>
   request<void>(`/assets/aliases/${encodeURIComponent(old)}`, { method: "DELETE" });
+
+// --- Finanças (ADR 0014) ---------------------------------------------------------
+
+export type FinanceAccount = {
+  id: string;
+  name: string;
+  institution: string;
+  kind: "checking" | "savings" | "cash";
+  currency: CurrencyCode;
+  opening_balance: string;
+  opening_date: string;
+  last4: string | null;
+  balance: string;
+  bank_balance: string | null;
+  bank_balance_date: string | null;
+  archived: boolean;
+  transactions: number;
+};
+
+export type FinanceAccountInput = {
+  name: string;
+  institution: string;
+  kind: string;
+  currency: CurrencyCode;
+  opening_balance: string;
+  opening_date: string;
+  number?: string | null;
+  /** Esquecer o número guardado (digitado errado ou conta trocada). */
+  clear_number?: boolean;
+  archived?: boolean;
+};
+
+export type FinanceTransaction = {
+  id: string;
+  account_id: string;
+  posted_on: string;
+  amount: string;
+  currency: CurrencyCode;
+  description: string;
+  note: string | null;
+  category_id: string | null;
+  category_source: "rule" | "manual" | null;
+  origin: "manual" | "ofx";
+  import_id: string | null;
+  transfer_id: string | null;
+};
+
+export type FinanceTransactionInput = {
+  account_id: string;
+  posted_on: string;
+  amount: string;
+  description: string;
+  note?: string | null;
+  category_id?: string | null;
+};
+
+export type FinanceRule = {
+  id: string;
+  pattern: string;
+  category_id: string;
+  account_id: string | null;
+  min_amount: string | null;
+  max_amount: string | null;
+};
+
+export type FinanceSummary = {
+  month: string;
+  accounts: FinanceAccount[];
+  totals: import("./finance").CategoryTotal[];
+  transfer_suggestions: number;
+};
+
+export type FinancePreview = {
+  rows: {
+    posted_on: string;
+    amount: string;
+    description: string;
+    category_id: string | null;
+    duplicate: boolean;
+  }[];
+  errors: { line: number; message: string }[];
+  already_imported: boolean;
+  other_account_id: string | null;
+  account_mismatch: boolean;
+  currency_mismatch: boolean;
+  bank_balance: string | null;
+  bank_balance_date: string | null;
+};
+
+export type FinanceImportResult = {
+  import_id: string | null;
+  read: number;
+  inserted: number;
+  duplicates: number;
+  categorized: number;
+  already_imported: boolean;
+  errors: { line: number; message: string }[];
+};
+
+export type FinanceImport = {
+  id: string;
+  account_id: string;
+  file_name: string;
+  rows_read: number;
+  rows_inserted: number;
+  created_at: string;
+};
+
+function jsonRequest<T>(path: string, method: string, body?: unknown): Promise<T> {
+  return request<T>(path, {
+    method,
+    body: body === undefined ? undefined : JSON.stringify(body),
+    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+  });
+}
+
+const id = encodeURIComponent;
+
+export const listFinanceAccounts = () => request<FinanceAccount[]>("/finance/accounts");
+export const createFinanceAccount = (input: FinanceAccountInput) =>
+  postJson<{ id: string }>("/finance/accounts", input);
+export const updateFinanceAccount = (accountId: string, input: FinanceAccountInput) =>
+  jsonRequest<void>(`/finance/accounts/${id(accountId)}`, "PUT", input);
+export const deleteFinanceAccount = (accountId: string, confirmation?: string) =>
+  jsonRequest<void>(
+    `/finance/accounts/${id(accountId)}`,
+    "DELETE",
+    confirmation ? { confirmation } : undefined,
+  );
+
+export const listFinanceCategories = () =>
+  request<import("./finance").FinanceCategory[]>("/finance/categories");
+export const createFinanceCategory = (kind: "expense" | "income", name: string) =>
+  postJson<{ id: string }>("/finance/categories", { kind, name });
+export const renameFinanceCategory = (categoryId: string, name: string) =>
+  jsonRequest<void>(`/finance/categories/${id(categoryId)}`, "PATCH", { name });
+export const deleteFinanceCategory = (categoryId: string) =>
+  jsonRequest<void>(`/finance/categories/${id(categoryId)}`, "DELETE");
+
+export function listFinanceTransactions(filters: {
+  month: string;
+  account_id?: string;
+  category_id?: string;
+  uncategorized?: boolean;
+  q?: string;
+}): Promise<FinanceTransaction[]> {
+  const query = new URLSearchParams();
+  query.set("month", filters.month);
+  if (filters.account_id) query.set("account_id", filters.account_id);
+  if (filters.category_id) query.set("category_id", filters.category_id);
+  if (filters.uncategorized) query.set("uncategorized", "true");
+  if (filters.q) query.set("q", filters.q);
+  return request<FinanceTransaction[]>(`/finance/transactions?${query.toString()}`);
+}
+export const createFinanceTransaction = (input: FinanceTransactionInput) =>
+  postJson<{ id: string }>("/finance/transactions", input);
+export const updateFinanceTransaction = (transactionId: string, input: FinanceTransactionInput) =>
+  jsonRequest<void>(`/finance/transactions/${id(transactionId)}`, "PUT", input);
+export const categorizeFinanceTransaction = (
+  transactionId: string,
+  body: {
+    category_id: string | null;
+    apply_to_similar?: boolean;
+    pattern?: string | null;
+    note?: string | null;
+    change_note?: boolean;
+  },
+) =>
+  jsonRequest<{ rule_id: string | null; recategorized: number }>(
+    `/finance/transactions/${id(transactionId)}`,
+    "PATCH",
+    body,
+  );
+export const deleteFinanceTransaction = (transactionId: string) =>
+  jsonRequest<void>(`/finance/transactions/${id(transactionId)}`, "DELETE");
+
+export const listFinanceRules = () => request<FinanceRule[]>("/finance/rules");
+export const deleteFinanceRule = (ruleId: string) =>
+  jsonRequest<{ recategorized: number }>(`/finance/rules/${id(ruleId)}`, "DELETE");
+
+export const listTransferSuggestions = () =>
+  request<{ outgoing: FinanceTransaction; incoming: FinanceTransaction }[]>(
+    "/finance/transfers/suggestions",
+  );
+export const linkTransfer = (outgoing: string, incoming: string) =>
+  postJson<{ id: string }>("/finance/transfers", { outgoing, incoming });
+export const unlinkTransfer = (group: string) =>
+  jsonRequest<void>(`/finance/transfers/${id(group)}`, "DELETE");
+
+function statementForm(accountId: string, file: File): FormData {
+  const body = new FormData();
+  body.append("account_id", accountId);
+  body.append("file", file);
+  return body;
+}
+export const previewStatement = (accountId: string, file: File) =>
+  request<FinancePreview>("/finance/imports/preview", {
+    method: "POST",
+    body: statementForm(accountId, file),
+  });
+export const importStatement = (accountId: string, file: File) =>
+  request<FinanceImportResult>("/finance/imports", {
+    method: "POST",
+    body: statementForm(accountId, file),
+  });
+export const listFinanceImports = () => request<FinanceImport[]>("/finance/imports");
+export const undoFinanceImport = (importId: string) =>
+  jsonRequest<void>(`/finance/imports/${id(importId)}`, "DELETE");
+
+export const getFinanceSummary = (month: string) =>
+  request<FinanceSummary>(`/finance/summary?month=${encodeURIComponent(month)}`);

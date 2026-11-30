@@ -222,7 +222,7 @@ Por pessoa (não por carteira de investimentos). FKs compostas `(user_id, ...)`:
 | currency | VARCHAR(3) | não | P3 | `BRL` ou `USD` (check) |
 | opening_balance / opening_date | NUMERIC(20,2) / DATE | não | P2 | Saldo inicial e a data dele (saldo = inicial + lançamentos a partir da data) |
 | number_last4 | BYTEA | sim | **P1, cifrado** | 4 últimos dígitos da conta (AES-GCM, chave da pessoa) |
-| number_mac | VARCHAR(64) | sim | P1 (HMAC) | HMAC do número da conta (chave derivada da mestra e a pessoa): reconhece o OFX; o número nunca fica em claro |
+| number_mac | VARCHAR(64) | sim | P1 (HMAC) | HMAC do número da conta sem zeros à esquerda (chave derivada da mestra e a pessoa): reconhece o OFX; o número nunca fica em claro. Único por pessoa (`uq_finance_accounts__user_id_number_mac`, parcial) |
 | bank_balance / bank_balance_date | NUMERIC(20,2) / DATE | sim | P2 | Saldo informado pelo último OFX, só para conferência |
 | is_archived | BOOLEAN | não | P3 | Escondida das telas, mantida no histórico |
 
@@ -239,9 +239,10 @@ Por pessoa (não por carteira de investimentos). FKs compostas `(user_id, ...)`:
 | Coluna | Tipo | Nulo | PII | Descrição |
 |---|---|---|---|---|
 | id / user_id / account_id | UUID | não | P3 | Importação, dono e conta (FK composta, cascade) |
-| file_name | VARCHAR(255) | não | P3 | Nome limpo do arquivo |
+| file_name | VARCHAR(255) | não | P3 | Nome limpo do arquivo, com sequências de 4 dígitos ou mais trocadas por `****` (o número da conta não fica em claro) |
 | file_sha256 | VARCHAR(64) | não | P3 | Hash do arquivo (único por conta: o mesmo arquivo responde "já importado") |
 | rows_read / rows_inserted | INTEGER | não | P3 | Contagens |
+| sets_account_number | BOOLEAN | não | P3 | Esta importação gravou o número da conta (desfazer o esquece) |
 
 ### `finance_transactions`
 

@@ -435,6 +435,14 @@ class FinanceAccountRow(_Timestamps, Base):
     __table_args__ = (
         UniqueConstraint("user_id", "id"),
         UniqueConstraint("user_id", "name"),
+        # Um número de conta (HMAC) em uma conta só da pessoa: o OFX acha a conta certa.
+        Index(
+            "uq_finance_accounts__user_id_number_mac",
+            "user_id",
+            "number_mac",
+            unique=True,
+            postgresql_where=text("number_mac IS NOT NULL"),
+        ),
         CheckConstraint(f"kind IN {_FINANCE_KINDS}", name="kind_valid"),
         CheckConstraint(f"currency IN {_CURRENCIES}", name="currency_valid"),
         CheckConstraint("char_length(name) BETWEEN 1 AND 60", name="name_length"),
@@ -494,6 +502,8 @@ class FinanceImportRow(_Timestamps, Base):
     file_sha256: Mapped[str] = mapped_column(String(64))
     rows_read: Mapped[int] = mapped_column(Integer)
     rows_inserted: Mapped[int] = mapped_column(Integer)
+    # Esta importação gravou o número da conta (primeiro OFX): desfazer a apaga junto.
+    sets_account_number: Mapped[bool] = mapped_column(Boolean, server_default="false")
 
 
 class FinanceTransactionRow(_Timestamps, Base):

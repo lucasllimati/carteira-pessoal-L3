@@ -4,6 +4,11 @@ valor) leva à categoria Y.
 A mais específica vence: com conta antes de sem conta, texto mais longo antes do mais
 curto; no empate, a mais recente. Faixa de valor compara o valor absoluto. Categoria
 escolhida à mão nunca é trocada por regra (isso fica com quem aplica).
+
+- O texto casa com a descrição como está ou sem os números (o "aplicar a parecidos" tira
+  os números que mudam a cada lançamento, então a regra precisa casar sem eles).
+- `direction`: regra de categoria de gasto só pega saídas; de receita, só entradas
+  (estorno entra à mão).
 """
 
 import re
@@ -12,6 +17,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
+from typing import Literal
 
 from carteira.domain.finance.text import normalize
 
@@ -28,9 +34,19 @@ class Rule:
     min_amount: Decimal | None
     max_amount: Decimal | None
     created_at: datetime
+    direction: Literal["out", "in"] | None = None  # pelo tipo da categoria
 
-    def matches(self, text: str, account_id: uuid.UUID, amount: Decimal) -> bool:
-        if not self.pattern or self.pattern not in text:
+    def matches(
+        self, text: str, account_id: uuid.UUID, amount: Decimal, stripped: str | None = None
+    ) -> bool:
+        """`stripped`: o texto sem números, já calculado (uma vez por lançamento)."""
+        if not self.pattern:
+            return False
+        if self.pattern not in text and self.pattern not in (
+            strip_numbers(text) if stripped is None else stripped
+        ):
+            return False
+        if (self.direction == "out" and amount > 0) or (self.direction == "in" and amount < 0):
             return False
         if self.account_id is not None and self.account_id != account_id:
             return False
@@ -42,7 +58,8 @@ class Rule:
 
 def pick(rules: Iterable[Rule], text: str, account_id: uuid.UUID, amount: Decimal) -> Rule | None:
     """A regra que decide a categoria do lançamento (`text` já normalizado)."""
-    found = [rule for rule in rules if rule.matches(text, account_id, amount)]
+    stripped = strip_numbers(text)
+    found = [rule for rule in rules if rule.matches(text, account_id, amount, stripped)]
     if not found:
         return None
     return max(
@@ -50,9 +67,13 @@ def pick(rules: Iterable[Rule], text: str, account_id: uuid.UUID, amount: Decima
     )
 
 
+def strip_numbers(text: str) -> str:
+    """O texto (já normalizado) sem os números e com espaços simples."""
+    return " ".join(_NUMBERS.sub(" ", text).split())
+
+
 def suggest_pattern(description: str) -> str:
     """O texto da regra para "aplicar a parecidos": a descrição sem os números que mudam
     a cada lançamento (parcela, data, código). Se só houver números, fica a descrição."""
     text = normalize(description)
-    without = " ".join(_NUMBERS.sub(" ", text).split())
-    return (without or text)[:MAX_PATTERN].strip()
+    return (strip_numbers(text) or text)[:MAX_PATTERN].strip()

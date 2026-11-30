@@ -1,5 +1,6 @@
 """Finanças: texto comparável, regras de categoria e transferências sugeridas."""
 
+import time
 import uuid
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -138,3 +139,94 @@ def test_suggestions_never_reuse_a_movement(items: list[tuple[bool, int, int]]) 
 
     used = [movement_id for pair in pairs for movement_id in pair]
     assert len(used) == len(set(used))
+
+
+def _naive(movements: list[Movement]) -> list[tuple[uuid.UUID, uuid.UUID]]:
+    """A regra escrita do jeito mais direto (quadrático), para comparar."""
+    used: set[uuid.UUID] = set()
+    pairs = []
+    for out in sorted((m for m in movements if m.amount < 0), key=lambda m: (m.day, str(m.id))):
+        candidates = [
+            m
+            for m in movements
+            if m.amount == -out.amount
+            and m.id not in used
+            and m.account_id != out.account_id
+            and abs((m.day - out.day).days) <= 3
+        ]
+        if candidates:
+            best = min(candidates, key=lambda m: (abs((m.day - out.day).days), m.day, str(m.id)))
+            used.add(best.id)
+            pairs.append((out.id, best.id))
+    return pairs
+
+
+@given(
+    st.lists(
+        st.tuples(st.integers(1, 3), st.integers(1, 10), st.sampled_from([-200, -100, 100, 200])),
+        max_size=25,
+    )
+)
+def test_the_fast_suggestion_matches_the_plain_rule(items: list[tuple[int, int, int]]) -> None:
+    movements = [move(uuid.UUID(int=a), day, str(amount)) for a, day, amount in items]
+
+    assert suggest_transfers(movements) == _naive(movements)
+
+
+def test_many_equal_movements_are_fast() -> None:
+    """Caso hostil: milhares de saídas e entradas iguais no mesmo dia (antes, quadrático)."""
+    movements = [move(ACCOUNT_A, 5, "-1.00") for _ in range(20_000)]
+    movements += [move(ACCOUNT_A, 5, "1.00") for _ in range(20_000)]  # mesma conta: não pareia
+    movements += [move(ACCOUNT_B, 6, "1.00") for _ in range(20_000)]
+    started = time.perf_counter()
+
+    pairs = suggest_transfers(movements)
+
+    assert len(pairs) == 20_000
+    assert time.perf_counter() - started < 3
+
+
+def test_a_rule_made_from_a_description_with_numbers_matches_it() -> None:
+    """O texto sugerido tira os números; a regra casa com a descrição que os tem."""
+    description = "UBER *TRIP 8812 SAO PAULO 03/11"
+    made = rule(suggest_pattern(description), TRANSPORT)
+
+    assert pick([made], normalize(description), ACCOUNT_A, Decimal("-30")) == made
+    assert (
+        pick([made], normalize("UBER *TRIP 9001 SAO PAULO 04/11"), ACCOUNT_A, Decimal("-9")) == made
+    )
+
+
+@given(st.text(alphabet="ABCXYZ 0123456789/*-.", min_size=1, max_size=40))
+def test_the_suggested_rule_always_matches_its_own_description(description: str) -> None:
+    pattern = suggest_pattern(description)
+    if len(pattern) < 3:  # a aplicação recusa texto curto
+        return
+    made = rule(pattern, GROCERIES)
+
+    assert pick([made], normalize(description), ACCOUNT_A, Decimal("-1")) == made
+
+
+def test_a_rule_only_takes_entries_of_its_direction() -> None:
+    """Regra de categoria de gasto pega saídas; de receita, entradas."""
+    spending = Rule(
+        id=uuid.uuid4(),
+        pattern="PIX",
+        category_id=GROCERIES,
+        account_id=None,
+        min_amount=None,
+        max_amount=None,
+        created_at=datetime(2026, 11, 1, tzinfo=UTC),
+        direction="out",
+    )
+
+    assert pick([spending], "PIX", ACCOUNT_A, Decimal("-10")) == spending
+    assert pick([spending], "PIX", ACCOUNT_A, Decimal("10")) is None
+
+
+def test_transfers_pair_only_in_the_same_currency() -> None:
+    out = Movement(uuid.uuid4(), ACCOUNT_A, date(2026, 11, 3), Decimal("-100"), "BRL")
+    dollars = Movement(uuid.uuid4(), ACCOUNT_B, date(2026, 11, 3), Decimal("100"), "USD")
+    reais = Movement(uuid.uuid4(), ACCOUNT_B, date(2026, 11, 5), Decimal("100"), "BRL")
+
+    assert suggest_transfers([out, dollars, reais]) == [(out.id, reais.id)]

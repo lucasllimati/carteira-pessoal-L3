@@ -48,6 +48,13 @@ def upgrade() -> None:
     sa.UniqueConstraint('user_id', 'id', name=op.f('uq_finance_accounts__user_id_id')),
     sa.UniqueConstraint('user_id', 'name', name=op.f('uq_finance_accounts__user_id_name'))
     )
+    op.create_index(
+        'uq_finance_accounts__user_id_number_mac',
+        'finance_accounts',
+        ['user_id', 'number_mac'],
+        unique=True,
+        postgresql_where=sa.text('number_mac IS NOT NULL'),
+    )
     op.create_table('finance_categories',
     sa.Column('id', sa.Uuid(), nullable=False),
     sa.Column('user_id', sa.Uuid(), nullable=False),
@@ -70,6 +77,7 @@ def upgrade() -> None:
     sa.Column('file_sha256', sa.String(length=64), nullable=False),
     sa.Column('rows_read', sa.Integer(), nullable=False),
     sa.Column('rows_inserted', sa.Integer(), nullable=False),
+    sa.Column('sets_account_number', sa.Boolean(), server_default='false', nullable=False),
     sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.ForeignKeyConstraint(['user_id', 'account_id'], ['finance_accounts.user_id', 'finance_accounts.id'], name=op.f('fk_finance_imports__user_id__finance_accounts'), ondelete='CASCADE'),
@@ -137,4 +145,5 @@ def downgrade() -> None:
     op.drop_index(op.f('ix_finance_imports__user_id'), table_name='finance_imports')
     op.drop_table('finance_imports')
     op.drop_table('finance_categories')
+    op.drop_index('uq_finance_accounts__user_id_number_mac', table_name='finance_accounts')
     op.drop_table('finance_accounts')

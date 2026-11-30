@@ -53,7 +53,7 @@ from carteira.application import account, passwords
 from carteira.application.finance.context import Finance
 from carteira.application.finance.export import export_finance
 from carteira.core.config import Settings
-from carteira.core.crypto import master_key_ready
+from carteira.core.crypto import DecryptionError, master_key_ready
 from carteira.core.security import WeakPasswordError
 
 router = APIRouter(prefix="/account", tags=["account"], dependencies=[Depends(require_web_client)])
@@ -141,11 +141,14 @@ def export(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
     # Finanças (ADR 0014) sai decifrada para a própria pessoa; sem a chave mestra não há
     # como ter dado de Finanças (criar exige a chave), então a seção fica nula.
     key = settings.app_master_key.get_secret_value()
-    data["finance"] = (
-        export_finance(Finance(FinanceRepository(db), repos.users, audit_repo, key, user_id))
-        if master_key_ready(key)
-        else None
-    )
+    data["finance"] = None
+    if master_key_ready(key):
+        fin = Finance(FinanceRepository(db), repos.users, audit_repo, key, user_id)
+        try:
+            data["finance"] = export_finance(fin)
+        except DecryptionError:
+            # Chave mestra trocada: o resto da exportação sai; Finanças avisa o motivo.
+            data["finance"] = {"error": "A chave de cifra do servidor mudou: Finanças não abre."}
     file_name = f"carteira-export-{now.date().isoformat()}.json"
     return JSONResponse(
         data,

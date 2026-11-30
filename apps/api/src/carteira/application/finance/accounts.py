@@ -15,12 +15,14 @@ from datetime import date
 from decimal import Decimal
 
 from carteira.adapters.persistence.models import FinanceAccountRow, FinanceCategoryRow
+from carteira.application.finance.categorize import unlink_group
 from carteira.application.finance.context import (
     LAST4,
     Finance,
     FinanceConflictError,
     FinanceNotFoundError,
 )
+from carteira.application.holdings import looks_like_account
 from carteira.application.limits import require_room
 from carteira.domain.errors import DomainError
 from carteira.domain.finance.accounts import AccountKind, Institution
@@ -50,6 +52,7 @@ class AccountInput:
     opening_balance: Decimal
     opening_date: date
     number: str | None = None  # só dígitos; vira HMAC e os 4 últimos cifrados
+    clear_number: bool = False  # esquecer o número (digitado errado, conta trocada)
 
 
 @dataclass(frozen=True, slots=True)
@@ -84,6 +87,11 @@ def clean_name(raw: str, limit: int) -> str:
         raise InvalidFinanceInputError("Nome inválido.") from None
     if not name:
         raise InvalidFinanceInputError("Informe um nome.")
+    if looks_like_account(name):
+        raise InvalidFinanceInputError(
+            "O nome não pode ter número de agência, conta ou cartão: use o campo do número, "
+            "que fica cifrado."
+        )
     return name
 
 
@@ -95,7 +103,8 @@ def _digits(raw: str) -> str:
 
 
 def account_mac(fin: Finance, number: str) -> str:
-    return fin.mac("finance-account-number", _digits(number))
+    """HMAC do número sem zeros à esquerda: "0012345-6" e "12345-6" são a mesma conta."""
+    return fin.mac("finance-account-number", _digits(number).lstrip("0") or "0")
 
 
 def _account_or_raise(fin: Finance, account_id: uuid.UUID) -> FinanceAccountRow:
@@ -106,16 +115,10 @@ def _account_or_raise(fin: Finance, account_id: uuid.UUID) -> FinanceAccountRow:
 
 
 def list_accounts(fin: Finance) -> list[AccountView]:
-    totals: dict[uuid.UUID, Decimal] = {}
-    counts: dict[uuid.UUID, int] = {}
-    accounts = fin.repo.accounts(fin.user_id)
-    starts = {row.id: row.opening_date for row in accounts}
-    for item in fin.repo.transactions(fin.user_id):
-        counts[item.account_id] = counts.get(item.account_id, 0) + 1
-        if item.posted_on >= starts.get(item.account_id, item.posted_on):
-            totals[item.account_id] = totals.get(item.account_id, Decimal(0)) + item.amount
+    totals = fin.repo.account_totals(fin.user_id)
     return [
-        _view(fin, row, totals.get(row.id, Decimal(0)), counts.get(row.id, 0)) for row in accounts
+        _view(fin, row, *totals.get(row.id, (Decimal(0), 0)))
+        for row in fin.repo.accounts(fin.user_id)
     ]
 
 
@@ -170,7 +173,11 @@ def create_account(fin: Finance, data: AccountInput) -> uuid.UUID:
 
 def _set_number(fin: Finance, row: FinanceAccountRow, number: str) -> None:
     digits = _digits(number)
-    row.number_mac = account_mac(fin, digits)
+    mac = account_mac(fin, digits)
+    owner = fin.repo.account_by_mac(fin.user_id, mac)
+    if owner is not None and owner.id != row.id:
+        raise FinanceConflictError(f"Esse número já é da conta {owner.name}.")
+    row.number_mac = mac
     row.number_last4 = fin.seal(LAST4, digits[-4:])
 
 
@@ -187,9 +194,7 @@ def update_account(
     fin.repo.lock_user(fin.user_id)
     row = _account_or_raise(fin, account_id)
     _unique_name(fin, name, account_id)
-    if data.currency.value != row.currency and fin.repo.transactions(
-        fin.user_id, account_id=account_id
-    ):
+    if data.currency.value != row.currency and fin.repo.has_transactions(fin.user_id, account_id):
         raise FinanceConflictError("A moeda só muda numa conta sem lançamentos.")
     row.name = name
     row.institution = data.institution.value
@@ -198,7 +203,9 @@ def update_account(
     row.opening_balance = data.opening_balance
     row.opening_date = data.opening_date
     row.is_archived = archived
-    if data.number:
+    if data.clear_number:
+        row.number_mac = row.number_last4 = None
+    elif data.number:
         _set_number(fin, row, data.number)
     fin.audit.record(fin.user_id, "finance.account_updated", f"conta {row.institution}")
 
@@ -206,11 +213,19 @@ def update_account(
 def delete_account(fin: Finance, account_id: uuid.UUID, confirmation: str | None) -> None:
     fin.repo.lock_user(fin.user_id)
     row = _account_or_raise(fin, account_id)
-    if fin.repo.transactions(fin.user_id, account_id=account_id) and confirmation != DELETE_WORD:
+    if fin.repo.has_transactions(fin.user_id, account_id) and confirmation != DELETE_WORD:
         raise FinanceConflictError(
             f"A conta tem lançamentos. Para apagar tudo, digite {DELETE_WORD}; "
             "para só escondê-la, arquive."
         )
+    # O outro lado de cada transferência desta conta volta a contar (e às regras).
+    groups = {
+        item.transfer_id
+        for item in fin.repo.transactions_where(fin.user_id, account_id=account_id)
+        if item.transfer_id is not None
+    }
+    for group in groups:
+        unlink_group(fin, group)
     fin.repo.delete_account(fin.user_id, account_id)
     fin.audit.record(fin.user_id, "finance.account_deleted", f"conta {row.institution}")
 

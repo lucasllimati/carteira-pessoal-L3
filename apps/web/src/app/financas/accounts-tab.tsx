@@ -1,0 +1,594 @@
+"use client";
+
+import { useState } from "react";
+
+import { LoadError } from "@/components/load-error";
+import { Modal } from "@/components/modal";
+import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
+import { useResource } from "@/components/use-resource";
+import * as api from "@/lib/api";
+import { ACCOUNT_KINDS, INSTITUTIONS, institutionLabel, type FinanceCategory } from "@/lib/finance";
+import { formatDate, formatMoney } from "@/lib/format";
+import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
+
+const LINK = "text-brand hover:bg-mist rounded-full px-3 py-1 text-sm font-medium";
+const QUIET = "text-muted hover:bg-mist rounded-full px-3 py-1 text-sm font-medium";
+
+export function AccountsTab({
+  accounts,
+  categories,
+  hidden,
+  onChanged,
+}: {
+  accounts: api.FinanceAccount[];
+  categories: FinanceCategory[];
+  hidden: boolean;
+  onChanged: () => Promise<void>;
+}) {
+  const [editing, setEditing] = useState<api.FinanceAccount | "new" | null>(null);
+
+  return (
+    <div className="flex flex-col gap-8">
+      <section aria-labelledby="fin-accounts-list" className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="fin-accounts-list" className="font-semibold">
+            Contas
+          </h2>
+          <button type="button" onClick={() => setEditing("new")} className={PRIMARY}>
+            Nova conta
+          </button>
+        </div>
+        {accounts.length === 0 ? (
+          <p className="bg-surface border-line text-muted rounded-2xl border p-6 text-sm">
+            Nenhuma conta ainda. Cadastre a conta do banco com o saldo de um dia; depois importe o
+            extrato OFX ou lance à mão.
+          </p>
+        ) : (
+          <ul className="bg-surface border-line divide-line divide-y rounded-2xl border">
+            {accounts.map((account) => (
+              <AccountRow
+                key={account.id}
+                account={account}
+                hidden={hidden}
+                onEdit={() => setEditing(account)}
+                onChanged={onChanged}
+              />
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <Categories categories={categories} onChanged={onChanged} />
+      <Rules categories={categories} />
+
+      <Modal
+        open={editing !== null}
+        onClose={() => setEditing(null)}
+        title={editing === "new" ? "Nova conta" : "Editar conta"}
+      >
+        {editing !== null && (
+          <AccountForm
+            key={editing === "new" ? "nova" : editing.id}
+            saved={editing === "new" ? null : editing}
+            onSaved={async () => {
+              setEditing(null);
+              await onChanged();
+            }}
+          />
+        )}
+      </Modal>
+    </div>
+  );
+}
+
+function AccountRow({
+  account,
+  hidden,
+  onEdit,
+  onChanged,
+}: {
+  account: api.FinanceAccount;
+  hidden: boolean;
+  onEdit: () => void;
+  onChanged: () => Promise<void>;
+}) {
+  const [deleting, setDeleting] = useState(false);
+  const [word, setWord] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function remove() {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.deleteFinanceAccount(account.id, account.transactions > 0 ? word : undefined);
+      await onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Não deu certo.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <li className="flex flex-col gap-2 px-4 py-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold">
+            {account.name}
+            {account.archived && (
+              <span className="bg-mist text-ink ml-2 rounded-full px-2 py-0.5 text-xs font-medium">
+                arquivada
+              </span>
+            )}
+          </p>
+          <p className="text-muted text-sm">
+            {institutionLabel(account.institution)}
+            {account.last4 ? ` · final ${account.last4}` : ""} · {account.transactions} lançamento
+            {account.transactions === 1 ? "" : "s"} · saldo inicial{" "}
+            {formatMoney(account.opening_balance, account.currency, hidden)} em{" "}
+            {formatDate(account.opening_date)}
+          </p>
+        </div>
+        <span className="font-semibold tabular-nums">
+          {formatMoney(account.balance, account.currency, hidden)}
+        </span>
+        <button
+          type="button"
+          onClick={onEdit}
+          className={LINK}
+          aria-label={`Editar ${account.name}`}
+        >
+          Editar
+        </button>
+        <button
+          type="button"
+          onClick={() => setDeleting(!deleting)}
+          className={QUIET}
+          aria-label={`Apagar ${account.name}`}
+          aria-expanded={deleting}
+        >
+          Apagar
+        </button>
+      </div>
+      {deleting && (
+        <div className="bg-mist flex flex-wrap items-end gap-2 rounded-lg p-3 text-sm">
+          {account.transactions > 0 ? (
+            <label className="flex flex-col gap-1">
+              <span>
+                Apaga a conta e os {account.transactions} lançamentos dela. Para só escondê-la,
+                edite e arquive. Digite APAGAR para confirmar.
+              </span>
+              <input
+                value={word}
+                onChange={(e) => setWord(e.target.value)}
+                className="border-line bg-bg w-32 rounded-lg border px-2 py-1"
+                autoComplete="off"
+              />
+            </label>
+          ) : (
+            <span>Apagar a conta {account.name}?</span>
+          )}
+          <button
+            type="button"
+            disabled={busy || (account.transactions > 0 && word !== "APAGAR")}
+            onClick={() => void remove()}
+            className="text-loss font-semibold hover:underline disabled:opacity-60"
+          >
+            Apagar conta
+          </button>
+          <button
+            type="button"
+            onClick={() => setDeleting(false)}
+            className="text-muted hover:underline"
+          >
+            Cancelar
+          </button>
+        </div>
+      )}
+      <p role="status" className="text-loss text-sm empty:hidden">
+        {error ?? ""}
+      </p>
+    </li>
+  );
+}
+
+function AccountForm({
+  saved,
+  onSaved,
+}: {
+  saved: api.FinanceAccount | null;
+  onSaved: () => Promise<void>;
+}) {
+  const [values, setValues] = useState(() => ({
+    name: saved?.name ?? "",
+    institution: saved?.institution ?? "inter",
+    kind: saved?.kind ?? "checking",
+    currency: saved?.currency ?? "BRL",
+    opening_balance: saved ? saved.opening_balance.replace(".", ",") : "0,00",
+    opening_date: saved?.opening_date ?? todayIso(),
+    number: "",
+    clear_number: false,
+    archived: saved?.archived ?? false,
+  }));
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const set = (key: keyof typeof values) => (e: { target: { value: string } }) =>
+    setValues((current) => ({ ...current, [key]: e.target.value }));
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    const raw = values.opening_balance.trim();
+    const negative = raw.startsWith("-");
+    const opening = parseDecimalInput(negative ? raw.slice(1) : raw, 2);
+    if (opening === null) {
+      setError(`Saldo inicial: ${DECIMAL_HINT}.`);
+      return;
+    }
+    if (!values.name.trim()) {
+      setError("Dê um nome para a conta.");
+      return;
+    }
+    const input: api.FinanceAccountInput = {
+      name: values.name.trim(),
+      institution: values.institution,
+      kind: values.kind,
+      currency: values.currency as api.FinanceAccountInput["currency"],
+      opening_balance: negative ? `-${opening}` : opening,
+      opening_date: values.opening_date,
+      number: values.number.trim() || null,
+      clear_number: values.clear_number,
+      archived: values.archived,
+    };
+    setBusy(true);
+    setError(null);
+    try {
+      if (saved) await api.updateFinanceAccount(saved.id, input);
+      else await api.createFinanceAccount(input);
+      await onSaved();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Não deu certo.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-4" noValidate>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className={`${LABEL} sm:col-span-2`}>
+          Nome
+          <input
+            value={values.name}
+            maxLength={60}
+            onChange={set("name")}
+            placeholder="Conta do Inter"
+            className={FIELD}
+          />
+        </label>
+        <label className={LABEL}>
+          Instituição
+          <select value={values.institution} onChange={set("institution")} className={FIELD}>
+            {INSTITUTIONS.map((item) => (
+              <option key={item.value} value={item.value}>
+                {item.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className={LABEL}>
+          Tipo
+          <select value={values.kind} onChange={set("kind")} className={FIELD}>
+            {ACCOUNT_KINDS.map((item) => (
+              <option key={item.value} value={item.value}>
+                {item.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className={LABEL}>
+          Saldo inicial
+          <input
+            inputMode="decimal"
+            value={values.opening_balance}
+            onChange={set("opening_balance")}
+            className={FIELD}
+          />
+        </label>
+        <label className={LABEL}>
+          Saldo do dia
+          <input
+            type="date"
+            value={values.opening_date}
+            onChange={set("opening_date")}
+            className={FIELD}
+          />
+        </label>
+        <label className={LABEL}>
+          Moeda
+          <select value={values.currency} onChange={set("currency")} className={FIELD}>
+            <option value="BRL">Real (R$)</option>
+            <option value="USD">Dólar (US$)</option>
+          </select>
+        </label>
+        <label className={LABEL}>
+          Número da conta (opcional)
+          <input
+            inputMode="numeric"
+            value={values.number}
+            maxLength={30}
+            onChange={set("number")}
+            autoComplete="off"
+            placeholder={saved?.last4 ? `final ${saved.last4}` : "só para reconhecer o OFX"}
+            className={FIELD}
+          />
+        </label>
+      </div>
+      <p className="text-muted text-xs">
+        O número não fica guardado: só um código para reconhecer o extrato e os 4 últimos dígitos,
+        cifrados. O primeiro OFX importado faz isso sozinho.
+      </p>
+      {saved?.last4 && (
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={values.clear_number}
+            onChange={(e) =>
+              setValues((current) => ({ ...current, clear_number: e.target.checked }))
+            }
+          />
+          Esquecer o número (final {saved.last4}): o próximo OFX grava o dele
+        </label>
+      )}
+      {saved && (
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={values.archived}
+            onChange={(e) => setValues((current) => ({ ...current, archived: e.target.checked }))}
+          />
+          Arquivada (some das telas, o histórico fica)
+        </label>
+      )}
+      <p role="status" className="text-loss text-sm empty:hidden">
+        {error ?? ""}
+      </p>
+      <button type="submit" disabled={busy} className={`${PRIMARY} self-start`}>
+        {busy ? "Salvando…" : saved ? "Salvar alterações" : "Cadastrar conta"}
+      </button>
+    </form>
+  );
+}
+
+function Categories({
+  categories,
+  onChanged,
+}: {
+  categories: FinanceCategory[];
+  onChanged: () => Promise<void>;
+}) {
+  const [adding, setAdding] = useState<{ kind: "expense" | "income"; name: string }>({
+    kind: "expense",
+    name: "",
+  });
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+
+  async function run(action: () => Promise<unknown>, text: string) {
+    setMessage(null);
+    try {
+      await action();
+      setMessage({ ok: true, text });
+      await onChanged();
+    } catch (err) {
+      setMessage({ ok: false, text: err instanceof Error ? err.message : "Não deu certo." });
+    }
+  }
+
+  return (
+    <section aria-labelledby="fin-categories" className="flex flex-col gap-3">
+      <div>
+        <h2 id="fin-categories" className="font-semibold">
+          Categorias
+        </h2>
+        <p className="text-muted text-sm">
+          Apagar uma categoria leva os lançamentos e as regras dela para Outros (ou Outras
+          receitas).
+        </p>
+      </div>
+      <form
+        className="flex flex-wrap items-end gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const name = adding.name.trim();
+          if (!name) return;
+          void run(async () => {
+            await api.createFinanceCategory(adding.kind, name);
+            setAdding({ ...adding, name: "" });
+          }, `Categoria ${name} criada.`);
+        }}
+      >
+        <label className="flex flex-col gap-1 text-xs">
+          <span className="text-muted">Tipo</span>
+          <select
+            value={adding.kind}
+            onChange={(e) => setAdding({ ...adding, kind: e.target.value as "expense" | "income" })}
+            className="border-line bg-bg rounded-lg border px-2 py-1.5 text-sm"
+          >
+            <option value="expense">Gasto</option>
+            <option value="income">Receita</option>
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-xs">
+          <span className="text-muted">Nova categoria</span>
+          <input
+            value={adding.name}
+            maxLength={40}
+            onChange={(e) => setAdding({ ...adding, name: e.target.value })}
+            className="border-line bg-bg rounded-lg border px-2 py-1.5 text-sm"
+          />
+        </label>
+        <button type="submit" className={LINK}>
+          Adicionar
+        </button>
+      </form>
+      <p
+        role="status"
+        className={`text-sm empty:hidden ${message?.ok === false ? "text-loss" : "text-muted"}`}
+      >
+        {message?.text ?? ""}
+      </p>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {(["expense", "income"] as const).map((kind) => (
+          <ul
+            key={kind}
+            aria-label={kind === "expense" ? "Categorias de gasto" : "Categorias de receita"}
+            className="bg-surface border-line divide-line divide-y rounded-2xl border text-sm"
+          >
+            {categories
+              .filter((c) => c.kind === kind)
+              .map((c) => (
+                <CategoryRow key={c.id} category={c} run={run} />
+              ))}
+          </ul>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function CategoryRow({
+  category,
+  run,
+}: {
+  category: FinanceCategory;
+  run: (action: () => Promise<unknown>, text: string) => Promise<void>;
+}) {
+  const [renaming, setRenaming] = useState<string | null>(null);
+  if (renaming !== null) {
+    return (
+      <li className="px-3 py-2">
+        <form
+          className="flex items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void run(
+              () => api.renameFinanceCategory(category.id, renaming),
+              "Categoria renomeada.",
+            );
+            setRenaming(null);
+          }}
+        >
+          <label className="sr-only" htmlFor={`rename-${category.id}`}>
+            Novo nome de {category.name}
+          </label>
+          <input
+            id={`rename-${category.id}`}
+            value={renaming}
+            maxLength={40}
+            autoFocus
+            onChange={(e) => setRenaming(e.target.value)}
+            className="border-line bg-bg flex-1 rounded-lg border px-2 py-1"
+          />
+          <button type="submit" className={LINK}>
+            Salvar
+          </button>
+          <button type="button" onClick={() => setRenaming(null)} className={QUIET}>
+            Cancelar
+          </button>
+        </form>
+      </li>
+    );
+  }
+  return (
+    <li className="flex items-center justify-between gap-2 px-3 py-2">
+      <span>{category.name}</span>
+      {!category.fallback && (
+        <span className="flex gap-1">
+          <button
+            type="button"
+            onClick={() => setRenaming(category.name)}
+            className={LINK}
+            aria-label={`Renomear ${category.name}`}
+          >
+            Renomear
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              void run(
+                () => api.deleteFinanceCategory(category.id),
+                `${category.name} apagada: os lançamentos foram para a categoria de sobra.`,
+              )
+            }
+            className={QUIET}
+            aria-label={`Apagar ${category.name}`}
+          >
+            Apagar
+          </button>
+        </span>
+      )}
+    </li>
+  );
+}
+
+function Rules({ categories }: { categories: FinanceCategory[] }) {
+  const rules = useResource(api.listFinanceRules);
+  const [message, setMessage] = useState<string | null>(null);
+  const names = new Map(categories.map((c) => [c.id, c.name]));
+
+  return (
+    <section aria-labelledby="fin-rules" className="flex flex-col gap-3">
+      <div>
+        <h2 id="fin-rules" className="font-semibold">
+          Regras de categoria
+        </h2>
+        <p className="text-muted text-sm">
+          Criadas pelo &quot;Aplicar a parecidos&quot; nos lançamentos: a descrição que contém o
+          texto vai para a categoria. A escolha feita à mão sempre vale.
+        </p>
+      </div>
+      {rules.state.kind === "error" && (
+        <LoadError message={rules.state.message} onRetry={rules.reload} />
+      )}
+      {rules.state.kind === "ready" &&
+        (rules.state.data.length === 0 ? (
+          <p className="text-muted text-sm">Nenhuma regra ainda.</p>
+        ) : (
+          <ul className="bg-surface border-line divide-line divide-y rounded-2xl border text-sm">
+            {rules.state.data.map((rule) => (
+              <li
+                key={rule.id}
+                className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
+              >
+                <span className="min-w-0">
+                  contém <span className="font-semibold">{rule.pattern}</span> →{" "}
+                  {names.get(rule.category_id) ?? "categoria apagada"}
+                </span>
+                <button
+                  type="button"
+                  className={QUIET}
+                  aria-label={`Apagar a regra ${rule.pattern}`}
+                  onClick={async () => {
+                    try {
+                      const result = await api.deleteFinanceRule(rule.id);
+                      setMessage(
+                        `Regra apagada: ${result.recategorized} lançamento(s) voltaram às outras regras ou ficaram sem categoria.`,
+                      );
+                      await rules.reload();
+                    } catch (err) {
+                      setMessage(err instanceof Error ? err.message : "Não deu certo.");
+                    }
+                  }}
+                >
+                  Apagar
+                </button>
+              </li>
+            ))}
+          </ul>
+        ))}
+      <p role="status" className="text-muted text-sm empty:hidden">
+        {message ?? ""}
+      </p>
+    </section>
+  );
+}

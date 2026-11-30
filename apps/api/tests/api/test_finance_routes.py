@@ -75,7 +75,9 @@ def upload(
 
 
 def transactions(api: TestClient, **query: str) -> list[dict[str, object]]:
-    return api.get("/finance/transactions", params=query, headers=WEB).json()  # type: ignore[no-any-return]
+    params = {"month": "2026-11", **query}
+    response = api.get("/finance/transactions", params=params, headers=WEB)
+    return response.json()  # type: ignore[no-any-return]
 
 
 def test_an_account_starts_with_its_opening_balance(api: TestClient) -> None:
@@ -345,3 +347,241 @@ def test_the_export_carries_finance_decrypted_for_its_owner(api: TestClient) -> 
     assert "PIX ENVIADO - Pessoa Fictícia" in {t["description"] for t in finance["transactions"]}
     assert all("dedupe_key" not in t for t in finance["transactions"])
     assert len(finance["imports"]) == 1
+
+
+def ofx(*rows: str, currency: str = "BRL", account_number: str = "55555-1") -> bytes:
+    body = "".join(rows)
+    return (
+        f"<OFX><STMTRS><CURDEF>{currency}<BANKACCTFROM><ACCTID>{account_number}</BANKACCTFROM>"
+        f"<BANKTRANLIST>{body}</BANKTRANLIST></STMTRS></OFX>"
+    ).encode()
+
+
+def line(fitid: str, amount: str, memo: str = "Compra", day: str = "10") -> str:
+    return f"<STMTTRN><DTPOSTED>202611{day}<TRNAMT>{amount}<FITID>{fitid}<MEMO>{memo}</STMTTRN>"
+
+
+def test_a_repeated_fitid_keeps_both_rows(api: TestClient) -> None:
+    sign_up(api)
+    account_id = account(api)
+    content = ofx(line("X1", "-10,00"), line("X1", "-20,00"))
+
+    result = upload(api, account_id, content)
+
+    assert result["inserted"] == 2
+    assert upload(api, account_id, content + b" ")["inserted"] == 0
+
+
+def test_a_statement_in_another_currency_is_refused(api: TestClient) -> None:
+    sign_up(api)
+    account_id = account(api)
+    content = ofx(line("E1", "-10,00"), currency="EUR")
+
+    assert upload(api, account_id, content, preview=True)["currency_mismatch"] is True
+    response = api.post(
+        "/finance/imports",
+        data={"account_id": account_id},
+        files={"file": ("x.ofx", content, "application/octet-stream")},
+        headers=WEB,
+    )
+    assert response.status_code == 409
+
+
+def test_the_file_name_does_not_keep_the_account_number(api: TestClient) -> None:
+    sign_up(api)
+    account_id = account(api)
+
+    upload(api, account_id, ofx(line("N1", "-1,00")), name="NU_12345678_01NOV.ofx")
+
+    [item] = api.get("/finance/imports", headers=WEB).json()
+    assert item["file_name"] == "NU_****_01NOV.ofx"
+
+
+def test_an_account_name_with_a_number_is_refused(api: TestClient) -> None:
+    sign_up(api)
+    body = {"name": "Itau ag 0001 cc 12345-6", "institution": "itau", "opening_date": "2026-11-01"}
+
+    assert api.post("/finance/accounts", json=body, headers=WEB).status_code == 422
+
+
+def test_one_account_number_per_account_and_it_can_be_cleared(api: TestClient) -> None:
+    sign_up(api)
+    first = account(api)
+    upload(api, first, ofx(line("A1", "-1,00"), account_number="0055555-1"))
+    body = {
+        "name": "Outra",
+        "institution": "itau",
+        "opening_date": "2026-11-01",
+        "number": "55555-1",  # o mesmo, sem os zeros à esquerda
+    }
+    assert api.post("/finance/accounts", json=body, headers=WEB).status_code == 409
+
+    clear = {"name": "Conta Inter", "institution": "inter", "opening_date": "2026-11-01"}
+    response = api.put(
+        f"/finance/accounts/{first}", json={**clear, "clear_number": True}, headers=WEB
+    )
+
+    assert response.status_code == 204
+    assert accounts(api)["Conta Inter"]["last4"] is None
+
+
+def test_undoing_the_first_import_forgets_the_account_number(api: TestClient) -> None:
+    sign_up(api)
+    account_id = account(api)
+    result = upload(api, account_id, ofx(line("B1", "-1,00"), account_number="77777-7"))
+    assert accounts(api)["Conta Inter"]["last4"] == "7777"
+
+    api.delete(f"/finance/imports/{result['import_id']}", headers=WEB)
+
+    assert accounts(api)["Conta Inter"]["last4"] is None
+    other = upload(api, account_id, ofx(line("C1", "-1,00"), account_number="88888-8"))
+    assert other["inserted"] == 1
+
+
+def test_the_other_side_of_a_transfer_goes_back_to_its_rule(api: TestClient) -> None:
+    sign_up(api)
+    inter, itau = account(api, "Conta Inter"), account(api, "Conta Itaú")
+    result = upload(api, inter, ofx(line("S1", "5000,00", "Salario", day="05")))
+    teaching = spend(api, itau, "-10.00", "Transferência para Inter", day="02")
+    names = categories(api)
+    api.patch(
+        f"/finance/transactions/{teaching}",
+        json={"category_id": names["Outros"], "apply_to_similar": True},
+        headers=WEB,
+    )
+    partner = spend(api, itau, "-5000.00", "Transferência para Inter", day="05")
+    salary = next(t for t in transactions(api) if t["origin"] == "ofx")
+    link = {"outgoing": partner, "incoming": salary["id"]}
+    assert api.post("/finance/transfers", json=link, headers=WEB).status_code == 201
+
+    api.delete(f"/finance/imports/{result['import_id']}", headers=WEB)
+
+    after = {t["id"]: t for t in transactions(api)}[partner]
+    assert (after["transfer_id"], after["category_id"], after["category_source"]) == (
+        None,
+        names["Outros"],
+        "rule",
+    )
+
+
+def test_deleting_an_account_releases_the_other_side_of_its_transfers(api: TestClient) -> None:
+    sign_up(api)
+    a, b = account(api, "Conta A"), account(api, "Conta B")
+    out = spend(api, a, "-300.00", "TED", day="03")
+    inn = spend(api, b, "300.00", "TED", day="03")
+    api.post("/finance/transfers", json={"outgoing": out, "incoming": inn}, headers=WEB)
+
+    word = {"confirmation": "APAGAR"}
+    response = api.request("DELETE", f"/finance/accounts/{a}", json=word, headers=WEB)
+
+    assert response.status_code == 204
+    [left] = transactions(api)
+    assert left["transfer_id"] is None
+
+
+def test_an_income_rule_does_not_take_spending(api: TestClient) -> None:
+    sign_up(api)
+    account_id = account(api)
+    names = categories(api)
+    pix_in = spend(api, account_id, "100.00", "PIX Fulano")
+    api.patch(
+        f"/finance/transactions/{pix_in}",
+        json={"category_id": names["Reembolsos"], "apply_to_similar": True},
+        headers=WEB,
+    )
+
+    pix_out = spend(api, account_id, "-40.00", "PIX Fulano")
+
+    assert {t["id"]: t for t in transactions(api)}[pix_out]["category_id"] is None
+
+
+def test_a_rule_from_a_description_with_numbers_catches_the_next_ones(api: TestClient) -> None:
+    sign_up(api)
+    account_id = account(api)
+    names = categories(api)
+    first = spend(api, account_id, "-23.00", "UBER *TRIP 8812 SAO PAULO")
+    api.patch(
+        f"/finance/transactions/{first}",
+        json={"category_id": names["Transporte"], "apply_to_similar": True},
+        headers=WEB,
+    )
+
+    second = spend(api, account_id, "-31.00", "UBER *TRIP 9901 SAO PAULO")
+
+    assert {t["id"]: t for t in transactions(api)}[second]["category_id"] == names["Transporte"]
+
+
+def test_the_list_needs_a_month(api: TestClient) -> None:
+    sign_up(api)
+
+    assert api.get("/finance/transactions", headers=WEB).status_code == 422
+
+
+def test_categories_are_unique_ignoring_case_and_the_fallbacks_are_fixed(api: TestClient) -> None:
+    sign_up(api)
+    names = categories(api)
+    account_id = account(api)
+    income = spend(api, account_id, "50.00", "Cashback")
+    api.patch(
+        f"/finance/transactions/{income}", json={"category_id": names["Reembolsos"]}, headers=WEB
+    )
+
+    duplicate = {"kind": "expense", "name": "mercado"}
+    assert api.post("/finance/categories", json=duplicate, headers=WEB).status_code == 409
+    rename = {"name": "Diversos"}
+    patch = api.patch(f"/finance/categories/{names['Outros']}", json=rename, headers=WEB)
+    assert patch.status_code == 409
+    gone = api.delete(f"/finance/categories/{names['Reembolsos']}", headers=WEB)
+    assert gone.status_code == 204
+    assert transactions(api)[0]["category_id"] == names["Outras receitas"]
+
+
+def test_another_person_cannot_write_into_my_finance(api: TestClient) -> None:
+    """Isolamento das gravações: B não lança, edita, liga nem importa no que é de A."""
+    sign_up(api, "ana@example.com")
+    a, b = account(api, "Conta A"), account(api, "Conta B")
+    out = spend(api, a, "-300.00", "TED", day="03")
+    inn = spend(api, b, "300.00", "TED", day="03")
+    linked = api.post("/finance/transfers", json={"outgoing": out, "incoming": inn}, headers=WEB)
+    group = linked.json()["id"]
+    other_out = spend(api, a, "-50.00", "TED 2", day="04")
+    other_in = spend(api, b, "50.00", "TED 2", day="04")
+    ana_category = categories(api)["Pets"]
+    sign_up(api, "bia@example.com")
+    bia_account = account(api, "Conta da Bia")
+    mine = spend(api, bia_account, "-1.00", "x")
+
+    entry = {"account_id": a, "posted_on": "2026-11-05", "amount": "-1.00", "description": "x"}
+    assert api.post("/finance/transactions", json=entry, headers=WEB).status_code == 404
+    assert api.put(f"/finance/transactions/{out}", json=entry, headers=WEB).status_code == 404
+    pair = {"outgoing": other_out, "incoming": other_in}
+    assert api.post("/finance/transfers", json=pair, headers=WEB).status_code == 404
+    assert api.delete(f"/finance/transfers/{group}", headers=WEB).status_code == 404
+    imported = api.post(
+        "/finance/imports",
+        data={"account_id": a},
+        files={"file": ("x.ofx", V1, "application/octet-stream")},
+        headers=WEB,
+    )
+    assert imported.status_code == 404
+    with_category = {**entry, "account_id": bia_account, "category_id": ana_category}
+    assert api.post("/finance/transactions", json=with_category, headers=WEB).status_code == 404
+    patch = {"category_id": ana_category}
+    assert api.patch(f"/finance/transactions/{mine}", json=patch, headers=WEB).status_code == 404
+    assert transactions(api, account_id=a) == []
+
+    login(api, "ana@example.com")
+    rows = {t["id"]: t for t in transactions(api)}
+    assert len(rows) == 4
+    assert rows[out]["transfer_id"] == group
+    assert rows[other_out]["transfer_id"] is None
+
+
+def test_exporting_without_finance_writes_nothing(api: TestClient, engine: Engine) -> None:
+    sign_up(api)
+
+    body = api.get("/account/export", headers=WEB).json()
+
+    assert body["finance"]["accounts"] == []
+    with engine.connect() as connection:
+        assert connection.scalar(text("SELECT count(*) FROM finance_categories")) == 0

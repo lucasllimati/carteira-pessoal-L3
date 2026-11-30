@@ -88,3 +88,44 @@ def test_invisible_and_control_characters_are_removed_from_descriptions() -> Non
     [item] = parse_ofx(content.encode()).transactions
 
     assert item.description == "Loja X"
+
+
+def _one(amount: str, extra: str = "") -> bytes:
+    return (
+        f"<OFX>{extra}<STMTTRN><DTPOSTED>20261101<TRNAMT>{amount}<FITID>1<MEMO>x</STMTTRN></OFX>"
+    ).encode()
+
+
+def test_fractions_of_a_cent_are_a_line_error_not_a_zero() -> None:
+    statement = parse_ofx(_one("0.001"))
+
+    assert statement.transactions == []
+    assert [e.line for e in statement.errors] == [1]
+
+
+def test_thousands_with_comma_and_decimal_point() -> None:
+    [item] = parse_ofx(_one("-1,234.56")).transactions
+
+    assert str(item.amount) == "-1234.56"
+
+
+def test_a_zero_bank_balance_is_kept() -> None:
+    extra = "<LEDGERBAL><BALAMT>0,00<DTASOF>20261130</LEDGERBAL>"
+
+    assert str(parse_ofx(_one("-1,00", extra)).balance) == "0.00"
+
+
+def test_an_unknown_currency_is_reported_as_is() -> None:
+    assert parse_ofx(_one("-1,00", "<CURDEF>EUR")).currency == "EUR"
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        b"<OFX><STMTRS><CURDEF>BRL</STMTRS><STMTRS><CURDEF>BRL</STMTRS></OFX>",
+        b"<OFX><CCSTMTRS><CURDEF>BRL</CCSTMTRS></OFX>",
+    ],
+)
+def test_several_statements_or_a_card_statement_are_refused(content: bytes) -> None:
+    with pytest.raises(OfxFileError):
+        parse_ofx(content)

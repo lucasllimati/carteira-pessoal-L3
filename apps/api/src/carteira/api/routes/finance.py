@@ -6,7 +6,7 @@ outra pessoa = 404. Anti-CSRF (`require_web_client`) no roteador inteiro, GET in
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Annotated, Literal
 
@@ -28,13 +28,13 @@ from carteira.adapters.persistence.repositories import AuditRepository, UserRepo
 from carteira.api.deps import (
     CurrentUserId,
     DbSession,
+    Today,
     app_settings,
     audit,
     require_web_client,
     users,
 )
 from carteira.api.formatting import money_out
-from carteira.api.reauth import master_key
 from carteira.api.routes.portfolio import MAX_UPLOAD_BYTES
 from carteira.application.finance import accounts as account_cases
 from carteira.application.finance import imports as import_cases
@@ -46,7 +46,7 @@ from carteira.application.finance.context import (
     FinanceNotFoundError,
 )
 from carteira.core.config import Settings
-from carteira.core.crypto import DecryptionError
+from carteira.core.crypto import DecryptionError, master_key_ready
 from carteira.domain.calendar import YearMonth
 from carteira.domain.errors import DomainError
 from carteira.domain.finance.accounts import AccountKind, Institution
@@ -58,6 +58,7 @@ Users = Annotated[UserRepository, Depends(users)]
 AppSettings = Annotated[Settings, Depends(app_settings)]
 Audit = Annotated[AuditRepository, Depends(audit)]
 _MONTH = r"^\d{4}-\d{2}$"
+_SUGGESTION_DAYS = 120
 
 
 def finance(
@@ -68,7 +69,13 @@ def finance(
     settings: AppSettings,
 ) -> Finance:
     """Os casos de uso de Finanças com a chave da pessoa (503 sem a chave mestra)."""
-    key = master_key(settings)
+    key = settings.app_master_key.get_secret_value()
+    if not master_key_ready(key):
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "Finanças cifra as descrições e precisa da chave de cifra do servidor "
+            "(APP_MASTER_KEY). Configure-a e reinicie a API.",
+        )
     return Finance(FinanceRepository(db), user_repo, audit_repo, key, user_id)
 
 
@@ -118,6 +125,7 @@ class AccountIn(BaseModel):
     opening_balance: Amount = Decimal(0)
     opening_date: date
     number: str | None = Field(default=None, max_length=30)
+    clear_number: bool = False
     archived: bool = False
 
     def to_input(self) -> account_cases.AccountInput:
@@ -129,6 +137,7 @@ class AccountIn(BaseModel):
             opening_balance=self.opening_balance,
             opening_date=self.opening_date,
             number=self.number or None,
+            clear_number=self.clear_number,
         )
 
 
@@ -323,18 +332,19 @@ def _tx_out(item: tx_cases.TransactionView) -> TransactionOut:
 def list_transactions(
     *,
     fin: Fin,
-    month: Annotated[str | None, Query(pattern=_MONTH)] = None,
+    month: Annotated[str, Query(pattern=_MONTH)],
     account_id: uuid.UUID | None = None,
     category_id: uuid.UUID | None = None,
     uncategorized: bool = False,
     q: Annotated[str, Query(max_length=60)] = "",
 ) -> list[TransactionOut]:
     with _errors():
-        period = YearMonth.parse(month) if month else None
+        # Sempre um mês (a busca decifra só o período, nunca o histórico inteiro).
+        period = YearMonth.parse(month)
         items = tx_cases.list_transactions(
             fin,
-            start=period.first_day() if period else None,
-            end=period.last_day() if period else None,
+            start=period.first_day(),
+            end=period.last_day(),
             account_id=account_id,
             category_id=category_id,
             uncategorized=uncategorized,
@@ -430,11 +440,14 @@ class TransferSuggestionOut(BaseModel):
 
 
 @router.get("/transfers/suggestions")
-def transfer_suggestions(fin: Fin) -> list[TransferSuggestionOut]:
+def transfer_suggestions(fin: Fin, today: Today) -> list[TransferSuggestionOut]:
+    """Os pares dos últimos 120 dias (a janela limita o trabalho)."""
     with _errors():
         return [
             TransferSuggestionOut(outgoing=_tx_out(s.outgoing), incoming=_tx_out(s.incoming))
-            for s in tx_cases.transfer_suggestions(fin)
+            for s in tx_cases.transfer_suggestions(
+                fin, start=today - timedelta(days=_SUGGESTION_DAYS), end=today
+            )
         ]
 
 
