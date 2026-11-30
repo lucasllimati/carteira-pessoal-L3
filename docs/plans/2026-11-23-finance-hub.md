@@ -4,7 +4,7 @@ Pedido do dono, em 23/11: "Os dois tipos, controle de cartões, e também orçam
 
 Instituições citadas: Inter, Nubank, Bradesco, Itaú, Mercado Pago, Rico, XP, Amex, Porto Seguro e Caixa.
 
-Status: **aprovado em 29/11/2026** ("inicie a finanças"); **F1 implementada** (ADR 0014). As decisões da F1 estão no fim do arquivo.
+Status: **aprovado em 29/11/2026** ("inicie a finanças"); **F1 e F2 implementadas** (ADR 0014). As decisões de cada fase estão no fim do arquivo.
 
 ## Por quê
 
@@ -237,3 +237,14 @@ Mobile-first, "ocultar valores" em tudo, estados de carregando, vazio e erro, e 
   - desfazer a importação não devolve o saldo do banco anterior (só conferência).
 - **Entregue:** contas, categorias padrão, lançamentos à mão, OFX com prévia e sem duplicar, regras com "aplicar a parecidos", transferências sugeridas e confirmadas, resumo do mês por categoria, exportação v15; telas Resumo, Lançamentos, Contas e Importar.
 - **Próximas fases:** F2 (cartões, faturas, parcelas, CSV/XLSX mapeado) e F3 (orçamento, previsões "a cada N meses", projeção de 12 meses).
+
+## F2: o que foi feito (30/11/2026)
+
+- **Entregue:** cartão de crédito como conta (fechamento, vencimento, limite, conta que paga), fatura derivada pelo fechamento com situação (aberta, fechada, paga, vencida), pagamento como transferência, parcelas previstas nas faturas seguintes, OFX de cartão, planilhas CSV/XLSX com colunas escolhidas e lembradas por conta (Nubank reconhecido), aba Cartões.
+- **Decisões tomadas na construção:**
+  - compra no dia do fechamento vai para a fatura seguinte (o fechamento é o corte);
+  - a fatura é chamada pelo mês do vencimento;
+  - "paga" = créditos de transferência no cartão entre este fechamento e o seguinte cobrem o total;
+  - parcelas previstas só aparecem no cartão (a projeção de 12 meses entra na F3);
+  - o formato de cada banco fica para a pessoa confirmar ao exportar: o app aceita OFX e qualquer CSV/XLSX com colunas mapeadas.
+- **Próxima fase:** F3 (orçamento × gasto, previsões "a cada N meses", projeção de 12 meses com as parcelas, tela de regras completa).

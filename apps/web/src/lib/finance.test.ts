@@ -6,6 +6,7 @@ import {
   categoryBars,
   currentMonth,
   institutionLabel,
+  invoiceRemaining,
   shiftMonth,
   type CategoryTotal,
   type FinanceCategory,
@@ -84,5 +85,12 @@ describe("institutionLabel", () => {
   it("falls back to Outra", () => {
     expect(institutionLabel("itau")).toBe("Itaú");
     expect(institutionLabel("desconhecido")).toBe("Outra");
+  });
+});
+
+describe("invoiceRemaining", () => {
+  it("is what is left, never negative", () => {
+    expect(invoiceRemaining("80.00", "30.00")).toBe("50.00");
+    expect(invoiceRemaining("80.00", "100.00")).toBe("0.00");
   });
 });

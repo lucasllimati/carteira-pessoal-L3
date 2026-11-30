@@ -1,0 +1,315 @@
+"use client";
+
+import { useCallback, useState } from "react";
+
+import { LoadError } from "@/components/load-error";
+import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
+import { useResource } from "@/components/use-resource";
+import * as api from "@/lib/api";
+import { INVOICE_STATUS, invoiceRemaining } from "@/lib/finance";
+import { formatDate, formatMoney } from "@/lib/format";
+import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
+
+import type { TabName } from "./finance-view";
+
+/**
+ * Cartões (Finanças F2): a fatura que vence no mês escolhido, com as compras, o pago,
+ * a situação e as parcelas que ainda vêm; "Pagar fatura" lança a saída na conta e a
+ * entrada no cartão, já como transferência (não é gasto: as compras já contaram).
+ */
+export function CardsTab({
+  month,
+  accounts,
+  hidden,
+  onChanged,
+  onOpen,
+}: {
+  month: string;
+  accounts: api.FinanceAccount[];
+  hidden: boolean;
+  onChanged: () => Promise<void>;
+  onOpen: (tab: TabName) => void;
+}) {
+  const cards = accounts.filter((a) => a.kind === "credit_card" && !a.archived);
+  const [cardId, setCardId] = useState(cards[0]?.id ?? "");
+  const card = cards.find((c) => c.id === cardId) ?? cards[0];
+
+  if (!card) {
+    return (
+      <section className="bg-surface border-line flex flex-col items-start gap-3 rounded-2xl border p-6">
+        <h2 className="text-lg font-semibold">Nenhum cartão ainda</h2>
+        <p className="text-muted max-w-prose text-sm">
+          Cadastre o cartão em Contas, com os dias de fechamento e vencimento. Depois importe a
+          fatura (OFX ou CSV) ou lance as compras à mão.
+        </p>
+        <button type="button" onClick={() => onOpen("accounts")} className={PRIMARY}>
+          Cadastrar cartão
+        </button>
+      </section>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      {cards.length > 1 && (
+        <label className={`${LABEL} max-w-xs`}>
+          Cartão
+          <select value={card.id} onChange={(e) => setCardId(e.target.value)} className={FIELD}>
+            {cards.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <Invoice
+        key={`${card.id}-${month}`}
+        card={card}
+        month={month}
+        accounts={accounts}
+        hidden={hidden}
+        onChanged={onChanged}
+      />
+    </div>
+  );
+}
+
+function Invoice({
+  card,
+  month,
+  accounts,
+  hidden,
+  onChanged,
+}: {
+  card: api.FinanceAccount;
+  month: string;
+  accounts: api.FinanceAccount[];
+  hidden: boolean;
+  onChanged: () => Promise<void>;
+}) {
+  const load = useCallback(() => api.getCardInvoice(card.id, month), [card.id, month]);
+  const invoice = useResource(load);
+
+  if (invoice.state.kind === "loading") {
+    return (
+      <div role="status" className="bg-surface h-40 animate-pulse rounded-2xl">
+        <span className="sr-only">Carregando a fatura…</span>
+      </div>
+    );
+  }
+  if (invoice.state.kind === "error") {
+    return <LoadError message={invoice.state.message} onRetry={invoice.reload} />;
+  }
+  const data = invoice.state.data;
+  const remaining = invoiceRemaining(data.total, data.paid);
+  const payers = accounts.filter((a) => a.kind !== "credit_card" && a.currency === card.currency);
+
+  return (
+    <div className="flex flex-col gap-4">
+      <section
+        aria-labelledby="card-invoice"
+        className="bg-surface border-line grid gap-4 rounded-2xl border p-4 sm:grid-cols-4"
+      >
+        <div className="sm:col-span-2">
+          <h2 id="card-invoice" className="font-semibold">
+            Fatura de {card.name}
+          </h2>
+          <p className="text-muted text-sm">
+            Fecha em {formatDate(data.closing)} e vence em {formatDate(data.due)} · compras de{" "}
+            {formatDate(data.previous_closing)} até a véspera do fechamento
+          </p>
+        </div>
+        <div>
+          <p className="text-muted text-sm">Total</p>
+          <p className="text-xl font-semibold tabular-nums">
+            {formatMoney(data.total, data.currency, hidden)}
+          </p>
+        </div>
+        <div>
+          <p className="text-muted text-sm">Situação</p>
+          <p className={`font-semibold ${data.status === "overdue" ? "text-loss" : ""}`}>
+            {INVOICE_STATUS[data.status]}
+          </p>
+          <p className="text-muted text-xs tabular-nums">
+            Pago {formatMoney(data.paid, data.currency, hidden)}
+          </p>
+        </div>
+      </section>
+
+      {data.status !== "paid" && data.status !== "open" && remaining !== "0.00" && (
+        <PayForm
+          card={card}
+          payers={payers}
+          remaining={remaining}
+          hidden={hidden}
+          onPaid={async () => {
+            await Promise.all([invoice.reload(), onChanged()]);
+          }}
+        />
+      )}
+
+      <section aria-labelledby="card-entries" className="flex flex-col gap-2">
+        <h2 id="card-entries" className="font-semibold">
+          Compras e estornos
+        </h2>
+        {data.entries.length === 0 ? (
+          <p className="text-muted text-sm">Nenhuma compra nesta fatura.</p>
+        ) : (
+          <ul className="bg-surface border-line divide-line divide-y rounded-2xl border text-sm">
+            {data.entries.map((item) => (
+              <li key={item.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
+                <span className="min-w-0">
+                  <span className="block truncate font-medium">{item.description}</span>
+                  <span className="text-muted">{formatDate(item.posted_on)}</span>
+                </span>
+                <span className="tabular-nums">
+                  {item.amount.startsWith("-") ? "" : "+ "}
+                  {formatMoney(item.amount.replace("-", ""), item.currency, hidden)}
+                  <span className="sr-only">
+                    {item.amount.startsWith("-") ? " (compra)" : " (estorno)"}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {data.projected.length > 0 && (
+        <section aria-labelledby="card-projected" className="flex flex-col gap-2">
+          <h2 id="card-projected" className="font-semibold">
+            Parcelas previstas nesta fatura
+          </h2>
+          <p className="text-muted text-sm">
+            Das compras parceladas que já chegaram. Não somam no total até a parcela chegar.
+          </p>
+          <ul className="bg-mist divide-line divide-y rounded-2xl text-sm">
+            {data.projected.map((item) => (
+              <li
+                key={`${item.description}-${item.number}`}
+                className="flex items-center justify-between gap-3 px-4 py-2.5"
+              >
+                <span className="min-w-0">
+                  <span className="block truncate">{item.description}</span>
+                  <span className="text-muted">
+                    parcela {item.number} de {item.total} · prevista para{" "}
+                    {formatDate(item.posted_on)}
+                  </span>
+                </span>
+                <span className="tabular-nums">
+                  {formatMoney(item.amount.replace("-", ""), data.currency, hidden)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function PayForm({
+  card,
+  payers,
+  remaining,
+  hidden,
+  onPaid,
+}: {
+  card: api.FinanceAccount;
+  payers: api.FinanceAccount[];
+  remaining: string;
+  hidden: boolean;
+  onPaid: () => Promise<void>;
+}) {
+  const [values, setValues] = useState(() => ({
+    from: card.payment_account_id ?? payers[0]?.id ?? "",
+    amount: hidden ? "" : remaining.replace(".", ","),
+    day: todayIso(),
+  }));
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  if (payers.length === 0) {
+    return (
+      <p className="text-muted text-sm">
+        Para pagar por aqui, cadastre a conta que paga a fatura (mesma moeda).
+      </p>
+    );
+  }
+
+  async function pay(event: React.FormEvent) {
+    event.preventDefault();
+    const amount = parseDecimalInput(values.amount, 2);
+    if (amount === null || /^0(\.0*)?$/.test(amount)) {
+      setMessage({ ok: false, text: `Informe o valor pago (${DECIMAL_HINT}).` });
+      return;
+    }
+    setBusy(true);
+    setMessage(null);
+    try {
+      await api.payCardInvoice(card.id, {
+        from_account_id: values.from,
+        amount,
+        posted_on: values.day,
+      });
+      setMessage({ ok: true, text: "Pagamento lançado como transferência entre as contas." });
+      await onPaid();
+    } catch (err) {
+      setMessage({ ok: false, text: err instanceof Error ? err.message : "Não deu certo." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form
+      onSubmit={(e) => void pay(e)}
+      aria-label="Pagar fatura"
+      className="bg-mist flex flex-wrap items-end gap-3 rounded-2xl p-4"
+      noValidate
+    >
+      <label className={LABEL}>
+        Pagar com
+        <select
+          value={values.from}
+          onChange={(e) => setValues({ ...values, from: e.target.value })}
+          className={FIELD}
+        >
+          {payers.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className={LABEL}>
+        Valor
+        <input
+          inputMode="decimal"
+          value={values.amount}
+          onChange={(e) => setValues({ ...values, amount: e.target.value })}
+          className={`${FIELD} w-32`}
+        />
+      </label>
+      <label className={LABEL}>
+        Data
+        <input
+          type="date"
+          value={values.day}
+          onChange={(e) => setValues({ ...values, day: e.target.value })}
+          className={FIELD}
+        />
+      </label>
+      <button type="submit" disabled={busy} className={PRIMARY}>
+        {busy ? "Lançando…" : "Pagar fatura"}
+      </button>
+      <p
+        role="status"
+        className={`basis-full text-sm empty:hidden ${message?.ok === false ? "text-loss" : "text-ink"}`}
+      >
+        {message?.text ?? ""}
+      </p>
+    </form>
+  );
+}

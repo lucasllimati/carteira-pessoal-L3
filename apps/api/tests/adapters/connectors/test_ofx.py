@@ -119,13 +119,22 @@ def test_an_unknown_currency_is_reported_as_is() -> None:
     assert parse_ofx(_one("-1,00", "<CURDEF>EUR")).currency == "EUR"
 
 
-@pytest.mark.parametrize(
-    "content",
-    [
-        b"<OFX><STMTRS><CURDEF>BRL</STMTRS><STMTRS><CURDEF>BRL</STMTRS></OFX>",
-        b"<OFX><CCSTMTRS><CURDEF>BRL</CCSTMTRS></OFX>",
-    ],
-)
-def test_several_statements_or_a_card_statement_are_refused(content: bytes) -> None:
+def test_several_statements_in_one_file_are_refused() -> None:
+    content = b"<OFX><STMTRS><CURDEF>BRL</STMTRS><CCSTMTRS><CURDEF>BRL</CCSTMTRS></OFX>"
+
     with pytest.raises(OfxFileError):
         parse_ofx(content)
+
+
+def test_a_card_statement_says_it_is_a_card() -> None:
+    content = (
+        b"<OFX><CREDITCARDMSGSRSV1><CCSTMTTRNRS><CCSTMTRS><CURDEF>BRL"
+        b"<CCACCTFROM><ACCTID>5555444433332222</CCACCTFROM><BANKTRANLIST>"
+        b"<STMTTRN><DTPOSTED>20261103<TRNAMT>-12,50<FITID>C1<MEMO>Padaria</STMTTRN>"
+        b"</BANKTRANLIST></CCSTMTRS></CCSTMTTRNRS></CREDITCARDMSGSRSV1></OFX>"
+    )
+
+    statement = parse_ofx(content)
+
+    assert (statement.kind, statement.account_number) == ("card", "5555444433332222")
+    assert parse_ofx(_one("-1,00")).kind == "bank"

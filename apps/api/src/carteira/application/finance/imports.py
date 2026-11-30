@@ -1,4 +1,10 @@
-"""Importação de extrato OFX numa conta de Finanças, com prévia e sem duplicar.
+"""Importação de extrato (OFX ou planilha CSV/XLSX) numa conta de Finanças, com prévia e
+sem duplicar.
+
+- OFX de conta (STMTRS) só em conta; OFX de cartão (CCSTMTRS) só em cartão.
+- Planilha: as colunas vêm do pedido, das lembradas na conta ou de um modelo pronto pelo
+  cabeçalho (Nubank); sem nenhuma, a prévia devolve o cabeçalho e algumas linhas para a
+  pessoa escolher. As colunas usadas ficam lembradas na conta.
 
 - Chave de cada linha: o FITID do banco quando existe; senão data, valor, descrição e a
   ordem da repetição no arquivo (duas compras iguais no mesmo dia não viram uma). Vira
@@ -16,11 +22,19 @@ import re
 import uuid
 from collections import Counter
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import date
 from decimal import Decimal
 
 from carteira.adapters.connectors.base import ParseError
+from carteira.adapters.connectors.finance_table.parser import (
+    Table,
+    TableFileError,
+    TableMapping,
+    apply_mapping,
+    guess_mapping,
+    read_table,
+)
 from carteira.adapters.connectors.ofx.parser import (
     OfxFileError,
     OfxStatement,
@@ -42,10 +56,13 @@ from carteira.application.finance.transactions import MAX_TRANSACTIONS
 from carteira.application.imports import clean_file_name
 from carteira.application.limits import require_room
 from carteira.domain.errors import DomainError
+from carteira.domain.finance.accounts import AccountKind
 from carteira.domain.finance.rules import pick
 from carteira.domain.finance.text import normalize
 
 _MIN_DIGITS = 4
+_SAMPLE_ROWS = 5
+_SNIFF = 4096
 # 3 dígitos ou mais, mesmo com separadores (CPF 123.456.789-00, conta 12.345-6).
 _DIGITS = re.compile(r"\d(?:[\s./-]?\d){2,}")
 
@@ -80,6 +97,8 @@ class ImportPreview:
     currency_mismatch: bool
     bank_balance: Decimal | None
     bank_balance_date: date | None
+    kind_mismatch: bool = False  # fatura de cartão em conta, ou extrato de conta em cartão
+    mapping: TableMapping | None = None  # planilha: as colunas usadas
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,16 +120,64 @@ class _Plan:
     categories: list[uuid.UUID | None]
 
 
-def _parse(content: bytes) -> OfxStatement:
+class MappingNeededError(DomainError):
+    """Planilha sem colunas escolhidas: a prévia mostra o cabeçalho para a pessoa mapear."""
+
+    def __init__(self, table: Table) -> None:
+        super().__init__("Escolha as colunas da planilha (data, descrição e valor).")
+        self.headers = table.headers
+        self.sample = table.rows[:_SAMPLE_ROWS]
+
+
+@dataclass(frozen=True, slots=True)
+class _Source:
+    statement: OfxStatement
+    origin: str  # "ofx" ou "table"
+    mapping: TableMapping | None = None
+
+
+_UNREADABLE = (
+    "Não deu para ler o arquivo. Exporte o extrato em OFX, CSV ou Excel pelo app ou site do banco."
+)
+
+
+def _parse(content: bytes, account: FinanceAccountRow, mapping: TableMapping | None) -> _Source:
+    if b"<OFX>" in content[:_SNIFF].upper():
+        try:
+            return _Source(parse_ofx(content), "ofx")
+        except OfxFileError:
+            raise UnreadableStatementError(_UNREADABLE) from None
     try:
-        return parse_ofx(content)
-    except OfxFileError:
-        raise UnreadableStatementError(
-            "Não deu para ler o arquivo. Exporte o extrato em OFX pelo app ou site do banco."
-        ) from None
+        table = read_table(content)
+    except TableFileError:
+        raise UnreadableStatementError(_UNREADABLE) from None
+    chosen = mapping or _remembered(account) or guess_mapping(table.headers)
+    if chosen is None:
+        raise MappingNeededError(table)
+    try:
+        items, errors = apply_mapping(table, chosen)
+    except TableFileError:
+        raise MappingNeededError(table) from None
+    return _Source(OfxStatement(transactions=items, errors=errors), "table", chosen)
 
 
-def _keys(fin: Finance, items: Sequence[OfxTransaction]) -> list[str]:
+def _remembered(account: FinanceAccountRow) -> TableMapping | None:
+    if not account.table_mapping:
+        return None
+    try:
+        return TableMapping(**account.table_mapping)  # type: ignore[arg-type]
+    except TypeError:
+        return None
+
+
+def _kind_mismatch(account: FinanceAccountRow, source: _Source) -> bool:
+    if source.origin != "ofx":
+        return False
+    card = account.kind == AccountKind.CREDIT_CARD.value
+    return (source.statement.kind == "card") != card
+
+
+def _keys(fin: Finance, items: Sequence[OfxTransaction], origin: str = "ofx") -> list[str]:
     """Chave de cada linha. FITID repetido no mesmo arquivo (há banco que reutiliza)
     ganha a ordem da repetição a partir da segunda: nenhum lançamento some calado."""
     seen: Counter[tuple[str, str, str]] = Counter()
@@ -120,11 +187,13 @@ def _keys(fin: Finance, items: Sequence[OfxTransaction]) -> list[str]:
         if item.fitid:
             fitids[item.fitid] += 1
             suffix = "" if fitids[item.fitid] == 1 else f"|{fitids[item.fitid]}"
-            keys.append(fin.mac("finance-dedupe", f"ofx|fitid|{item.fitid}{suffix}"))
+            keys.append(fin.mac("finance-dedupe", f"{origin}|fitid|{item.fitid}{suffix}"))
             continue
         natural = (item.posted.isoformat(), str(item.amount), normalize(item.description))
         seen[natural] += 1
-        keys.append(fin.mac("finance-dedupe", "ofx|" + "|".join(natural) + f"|{seen[natural]}"))
+        keys.append(
+            fin.mac("finance-dedupe", f"{origin}|" + "|".join(natural) + f"|{seen[natural]}")
+        )
     return keys
 
 
@@ -135,8 +204,10 @@ def _account_or_raise(fin: Finance, account_id: uuid.UUID) -> FinanceAccountRow:
     return row
 
 
-def _plan(fin: Finance, account: FinanceAccountRow, statement: OfxStatement) -> _Plan:
-    keys = _keys(fin, statement.transactions)
+def _plan(
+    fin: Finance, account: FinanceAccountRow, statement: OfxStatement, origin: str = "ofx"
+) -> _Plan:
+    keys = _keys(fin, statement.transactions, origin)
     known = fin.repo.existing_keys(fin.user_id, account.id, keys)
     current = rules(fin)
     categories = []
@@ -162,10 +233,13 @@ def _number_owner(
     return account.number_mac is not None and account.number_mac != mac, None
 
 
-def preview(fin: Finance, account_id: uuid.UUID, content: bytes) -> ImportPreview:
-    statement = _parse(content)
+def preview(
+    fin: Finance, account_id: uuid.UUID, content: bytes, mapping: TableMapping | None = None
+) -> ImportPreview:
     account = _account_or_raise(fin, account_id)
-    plan = _plan(fin, account, statement)
+    source = _parse(content, account, mapping)
+    statement = source.statement
+    plan = _plan(fin, account, statement, source.origin)
     mismatch, other = _number_owner(fin, account, statement)
     sha = hashlib.sha256(content).hexdigest()
     return ImportPreview(
@@ -182,19 +256,30 @@ def preview(fin: Finance, account_id: uuid.UUID, content: bytes) -> ImportPrevie
         currency_mismatch=statement.currency not in {None, account.currency},
         bank_balance=statement.balance,
         bank_balance_date=statement.balance_date,
+        kind_mismatch=_kind_mismatch(account, source),
+        mapping=source.mapping,
     )
 
 
 def import_statement(
-    fin: Finance, account_id: uuid.UUID, file_name: str, content: bytes
+    fin: Finance,
+    account_id: uuid.UUID,
+    file_name: str,
+    content: bytes,
+    mapping: TableMapping | None = None,
 ) -> ImportResult:
-    statement = _parse(content)
     fin.repo.lock_user(fin.user_id)
     account = _account_or_raise(fin, account_id)
+    source = _parse(content, account, mapping)
+    statement = source.statement
     sha = hashlib.sha256(content).hexdigest()
     read = len(statement.transactions)
     if fin.repo.import_by_hash(fin.user_id, account_id, sha) is not None:
         return ImportResult(None, read, 0, read, 0, already_imported=True, errors=statement.errors)
+    if _kind_mismatch(account, source):
+        raise FinanceConflictError(
+            "Fatura de cartão vai numa conta do tipo cartão, e extrato de conta numa conta."
+        )
     mismatch, _ = _number_owner(fin, account, statement)
     if mismatch:
         raise FinanceConflictError("Este extrato é de outra conta. Escolha a conta certa.")
@@ -202,7 +287,7 @@ def import_statement(
         raise FinanceConflictError("A moeda do extrato é diferente da moeda da conta.")
     if not statement.transactions:
         raise UnreadableStatementError("Nenhum lançamento válido no extrato.")
-    plan = _plan(fin, account, statement)
+    plan = _plan(fin, account, statement, source.origin)
     new = [
         NewTransaction(
             account_id=account.id,
@@ -210,7 +295,7 @@ def import_statement(
             amount=item.amount,
             description=fin.seal(DESCRIPTION, item.description or item.kind or "Lançamento"),
             dedupe_key=key,
-            origin="ofx",
+            origin=source.origin,
             category_id=category,
             category_source="rule" if category else None,
         )
@@ -233,8 +318,11 @@ def import_statement(
     inserted = fin.repo.add_transactions(fin.user_id, row.id, new)
     row.rows_inserted = len(inserted)
     row.saved_number_mac = _remember_account(fin, account, statement)
+    if source.mapping is not None:
+        account.table_mapping = asdict(source.mapping)  # lembrar as colunas desta conta
+    label = "extrato OFX" if source.origin == "ofx" else "planilha"
     fin.audit.record(
-        fin.user_id, "finance.import", f"extrato OFX: {len(inserted)} lançamento(s) novo(s)"
+        fin.user_id, "finance.import", f"{label}: {len(inserted)} lançamento(s) novo(s)"
     )
     categorized = sum(1 for item in new if item.category_id is not None)
     return ImportResult(

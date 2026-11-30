@@ -35,6 +35,10 @@ def export_finance(fin: Finance) -> dict[str, Json]:
                 "bank_balance": _plain(a.bank_balance.amount if a.bank_balance else None),
                 "bank_balance_date": _plain(a.bank_balance_date),
                 "archived": a.archived,
+                "closing_day": a.closing_day,
+                "due_day": a.due_day,
+                "credit_limit": _plain(a.credit_limit.amount if a.credit_limit else None),
+                "payment_account_id": _plain(a.payment_account_id),
             }
             for a in list_accounts(fin)
         ],

@@ -1,0 +1,18 @@
+{
+  "mapping": "auto",
+  "transactions": [
+    {
+      "fitid": "6f1d0000-0000-4000-8000-000000000001",
+      "posted": "2026-11-03",
+      "amount": "-45.90",
+      "description": "Compra no débito - Mercado Fictício"
+    },
+    {
+      "fitid": "6f1d0000-0000-4000-8000-000000000002",
+      "posted": "2026-11-05",
+      "amount": "5000.00",
+      "description": "Transferência recebida - Empresa Fictícia"
+    }
+  ],
+  "errors": []
+}

@@ -23,6 +23,15 @@
 - **Lançamento do arquivo:** data, valor e descrição vêm do banco; só categoria e observação mudam. Sai desfazendo a importação.
 - **Busca por texto no navegador:** a lista do mês já vem decifrada para a pessoa; o texto procurado (às vezes um nome) não vai na URL nem no log de acesso.
 
+### F2 (30/11/2026): cartões e planilhas
+
+- **Cartão de crédito** é uma conta (`credit_card`) com dia de fechamento, dia de vencimento, limite e a conta que paga a fatura (da mesma pessoa, não cartão, mesma moeda; apagar a pagadora limpa o campo).
+- **Fatura** derivada, nunca digitada: compra antes do dia do fechamento entra na fatura que fecha naquele mês; do dia em diante, na seguinte. Vence no mesmo mês do fechamento se o dia de vencimento é maior; senão, no seguinte. Dia que o mês não tem vira o último. A fatura leva o nome do mês do vencimento. Situação: aberta, fechada, paga (créditos de transferência no cartão entre este fechamento e o seguinte cobrem o total) ou vencida.
+- **Pagamento** é transferência (saída na conta, entrada no cartão, ligadas): não é gasto, porque as compras já contaram pela data. Pode ser lançado na tela ou vir dos extratos (as transferências sugeridas o acham).
+- **Parcelas**: "PARCELA 3/10", "PARC 03/10", "3/10" ou "3 DE 10" no fim da descrição (até 48 parcelas). As que faltam aparecem como previstas nas faturas seguintes, mês a mês a partir da última que chegou; não são lançamentos e não somam no total nem no resumo. A real ocupa o lugar da prevista.
+- **OFX de cartão** (`CCSTMTRS`) só entra em cartão, e o de conta (`STMTRS`) só em conta.
+- **Planilha (CSV/XLSX)** com colunas escolhidas pela pessoa (data, descrição, valor ou débito e crédito, identificador opcional, formato da data, gasto positivo): lembradas por conta (`table_mapping`); o Nubank (conta e cartão) é reconhecido pelo cabeçalho. Lida com as mesmas defesas das planilhas da B3 (zip inspecionado, XML seguro, linhas e células limitadas); a chave de deduplicação usa o identificador da linha quando existe.
+
 ## Alternativas
 
 - **Um leitor por banco:** frágil (layout muda sem aviso) e muito código para pouco ganho sobre o OFX.

@@ -1224,7 +1224,7 @@ export type FinanceAccount = {
   id: string;
   name: string;
   institution: string;
-  kind: "checking" | "savings" | "cash";
+  kind: "checking" | "savings" | "cash" | "credit_card";
   currency: CurrencyCode;
   opening_balance: string;
   opening_date: string;
@@ -1234,6 +1234,11 @@ export type FinanceAccount = {
   bank_balance_date: string | null;
   archived: boolean;
   transactions: number;
+  /** Cartão: dias de fechamento e vencimento, limite e a conta que paga a fatura. */
+  closing_day: number | null;
+  due_day: number | null;
+  credit_limit: string | null;
+  payment_account_id: string | null;
 };
 
 export type FinanceAccountInput = {
@@ -1247,6 +1252,22 @@ export type FinanceAccountInput = {
   /** Esquecer o número guardado (digitado errado ou conta trocada). */
   clear_number?: boolean;
   archived?: boolean;
+  closing_day?: number | null;
+  due_day?: number | null;
+  credit_limit?: string | null;
+  payment_account_id?: string | null;
+};
+
+/** Colunas da planilha (CSV/XLSX), pelo nome do cabeçalho. */
+export type TableMapping = {
+  date: string;
+  description: string;
+  amount?: string | null;
+  debit?: string | null;
+  credit?: string | null;
+  identifier?: string | null;
+  date_format: "dmy" | "ymd";
+  invert: boolean;
 };
 
 export type FinanceTransaction = {
@@ -1304,6 +1325,13 @@ export type FinancePreview = {
   currency_mismatch: boolean;
   bank_balance: string | null;
   bank_balance_date: string | null;
+  /** Fatura de cartão numa conta, ou extrato de conta num cartão. */
+  kind_mismatch: boolean;
+  /** Planilha: as colunas usadas; sem elas, o cabeçalho e algumas linhas para escolher. */
+  mapping: TableMapping | null;
+  needs_mapping: boolean;
+  headers: string[];
+  sample: string[][];
 };
 
 export type FinanceImportResult = {
@@ -1400,21 +1428,22 @@ export const linkTransfer = (outgoing: string, incoming: string) =>
 export const unlinkTransfer = (group: string) =>
   jsonRequest<void>(`/finance/transfers/${id(group)}`, "DELETE");
 
-function statementForm(accountId: string, file: File): FormData {
+function statementForm(accountId: string, file: File, mapping?: TableMapping | null): FormData {
   const body = new FormData();
   body.append("account_id", accountId);
   body.append("file", file);
+  if (mapping) body.append("mapping", JSON.stringify(mapping));
   return body;
 }
-export const previewStatement = (accountId: string, file: File) =>
+export const previewStatement = (accountId: string, file: File, mapping?: TableMapping | null) =>
   request<FinancePreview>("/finance/imports/preview", {
     method: "POST",
-    body: statementForm(accountId, file),
+    body: statementForm(accountId, file, mapping),
   });
-export const importStatement = (accountId: string, file: File) =>
+export const importStatement = (accountId: string, file: File, mapping?: TableMapping | null) =>
   request<FinanceImportResult>("/finance/imports", {
     method: "POST",
-    body: statementForm(accountId, file),
+    body: statementForm(accountId, file, mapping),
   });
 export const listFinanceImports = () => request<FinanceImport[]>("/finance/imports");
 export const undoFinanceImport = (importId: string) =>
@@ -1422,3 +1451,37 @@ export const undoFinanceImport = (importId: string) =>
 
 export const getFinanceSummary = (month: string) =>
   request<FinanceSummary>(`/finance/summary?month=${encodeURIComponent(month)}`);
+
+// --- Cartões (Finanças F2) ---------------------------------------------------------
+
+export type CardInvoice = {
+  card_id: string;
+  /** AAAA-MM do vencimento. */
+  month: string;
+  closing: string;
+  due: string;
+  previous_closing: string;
+  currency: CurrencyCode;
+  /** O que se deve: compras menos estornos. */
+  total: string;
+  paid: string;
+  status: "open" | "closed" | "paid" | "overdue";
+  entries: FinanceTransaction[];
+  /** Parcelas que ainda vêm (não somam no total). */
+  projected: {
+    posted_on: string;
+    amount: string;
+    description: string;
+    number: number;
+    total: number;
+  }[];
+};
+
+export const getCardInvoice = (cardId: string, month: string) =>
+  request<CardInvoice>(
+    `/finance/cards/${encodeURIComponent(cardId)}/invoice?month=${encodeURIComponent(month)}`,
+  );
+export const payCardInvoice = (
+  cardId: string,
+  input: { from_account_id: string; amount: string; posted_on: string },
+) => postJson<{ id: string }>(`/finance/cards/${encodeURIComponent(cardId)}/payments`, input);
