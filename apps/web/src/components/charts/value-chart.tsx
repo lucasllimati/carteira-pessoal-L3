@@ -39,6 +39,7 @@ export function ValueChart({
   formatTick,
   extraName,
   heightClass = "h-56",
+  names = { market: "Valor de mercado", invested: "Valor aplicado" },
 }: {
   points: ValueChartPoint[];
   ariaLabel: string;
@@ -46,6 +47,8 @@ export function ValueChart({
   /** Nome da linha extra da dica (ex.: proventos acumulados). */
   extraName?: string;
   heightClass?: string;
+  /** Nomes das duas linhas (o simulador usa "Saldo projetado" e "Total aportado"). */
+  names?: { market: string; invested: string };
 }) {
   const [active, setActive] = useState<number | null>(null);
   const area = useRef<HTMLDivElement>(null);
@@ -85,7 +88,7 @@ export function ValueChart({
   const { days, xs, y, max } = drawing;
   const current = active === null ? null : points[active];
   const summary = (p: ValueChartPoint) =>
-    `${p.title}: mercado ${p.marketText}, aplicado ${p.investedText}`;
+    `${p.title}: ${names.market} ${p.marketText}, ${names.invested} ${p.investedText}`;
 
   const fromPointer = (clientX: number) => {
     const box = area.current?.getBoundingClientRect();
@@ -114,11 +117,11 @@ export function ValueChart({
       <ul className="text-muted flex flex-wrap gap-x-5 gap-y-1 text-xs" aria-hidden="true">
         <li className="flex items-center gap-2">
           <span className="bg-series-1 h-2.5 w-4 rounded-sm" />
-          Valor de mercado
+          {names.market}
         </li>
         <li className="flex items-center gap-2">
           <span className="bg-series-2 h-0.5 w-4 rounded-full" />
-          Valor aplicado
+          {names.invested}
         </li>
       </ul>
       <div className={`relative ${heightClass}`}>
@@ -217,8 +220,8 @@ export function ValueChart({
               style={{ left: `clamp(5.5rem, ${xs[active]}%, calc(100% - 5.5rem))` }}
             >
               <p className="font-semibold">{current.title}</p>
-              <TooltipRow name="Mercado" value={current.marketText} />
-              <TooltipRow name="Aplicado" value={current.investedText} />
+              <TooltipRow name={names.market} value={current.marketText} />
+              <TooltipRow name={names.invested} value={current.investedText} />
               {extraName && current.extraText && (
                 <TooltipRow name={extraName} value={current.extraText} />
               )}
@@ -250,8 +253,8 @@ export function ValueChart({
           <thead>
             <tr>
               <th scope="col">Data</th>
-              <th scope="col">Valor de mercado</th>
-              <th scope="col">Valor aplicado</th>
+              <th scope="col">{names.market}</th>
+              <th scope="col">{names.invested}</th>
               {extraName && <th scope="col">{extraName}</th>}
             </tr>
           </thead>

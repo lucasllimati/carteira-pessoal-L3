@@ -9,7 +9,8 @@ const ZERO = BigInt(0);
 const HUNDRED = BigInt(100);
 const THOUSAND = BigInt(1000);
 
-function toCents(value: string): bigint {
+/** String decimal de dinheiro (até 2 casas) → centavos. */
+export function toCents(value: string): bigint {
   const match = MONEY.exec(value.trim());
   if (!match) throw new Error(`Valor monetário inválido: ${value}`);
   const [, sign, whole, fraction = ""] = match;
@@ -17,7 +18,8 @@ function toCents(value: string): bigint {
   return sign === "-" ? -cents : cents;
 }
 
-function fromCents(cents: bigint): string {
+/** Centavos → string decimal com 2 casas. */
+export function fromCents(cents: bigint): string {
   const negative = cents < ZERO;
   const absolute = negative ? -cents : cents;
   const whole = absolute / HUNDRED;

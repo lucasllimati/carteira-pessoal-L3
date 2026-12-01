@@ -16,6 +16,7 @@ import { formatMoney } from "@/lib/format";
 
 import { ReturnsCard } from "@/components/returns-card";
 import { PortfolioComposition } from "@/components/portfolio-composition";
+import { SimulatorCard } from "@/components/simulator-card";
 import { EvolutionCard } from "@/components/value-evolution-card";
 import { AdvisorDownload } from "./advisor-download";
 import { DistributionCard } from "./distribution-card";
@@ -146,6 +147,12 @@ export function AnalysisView() {
           positions={inCurrency}
           summary={summary}
           currency={currency}
+          hidden={hidden}
+        />
+      )}
+      {currency === "BRL" && (
+        <SimulatorCard
+          startingPoint={data.summary.find((s) => s.currency === "BRL")?.net_worth ?? "0.00"}
           hidden={hidden}
         />
       )}
