@@ -14,8 +14,8 @@ Regras de todas as fases:
 
 | Fase | Entrega | Fonte / dependência | Estado |
 |---|---|---|---|
-| 1. Visão consolidada | Patrimônio líquido (investimentos da carteira principal + reserva + contas − faturas) com a composição em barra; taxa de poupança; reserva medida em meses de gasto; quanto dos gastos os proventos cobrem | Dados que já existem | em andamento |
-| 2. Rentabilidade | Carteira × CDI × IPCA × Ibovespa em base 100; tabela de rentabilidade mês a mês; maior queda; patrimônio em reais com o dólar do dia | BCB (CDI, IPCA, PTAX) e Ibovespa (opt-in); ADR nova | |
+| 1. Visão consolidada | Patrimônio líquido (investimentos da carteira principal + reserva + contas − faturas) com a composição em barra; taxa de poupança; reserva medida em meses de gasto; quanto dos gastos os proventos cobrem | Dados que já existem | feito (PR #64) |
+| 2. Rentabilidade | Carteira × CDI × IPCA × Ibovespa em base 100; tabela de rentabilidade mês a mês; maior queda; patrimônio em reais com o dólar do dia | BCB (CDI, IPCA, PTAX) e Ibovespa (opt-in); ADR nova | rentabilidade, mês a mês e maior queda feitos (ADR 0015); falta o dólar pela PTAX |
 | 3. Finanças F3 | Orçamento × gasto com aviso; recorrências e assinaturas esquecidas; saldo projetado de 12 meses; parcelas comprometidas por mês; limite do cartão; categorias mês a mês; calendário de gastos | Plano `2026-11-23-finance-hub.md` | |
 | 4. Proventos e metas | Agenda de proventos (data com e pagamento); projeção de 12 meses; renda passiva × meta; metas de patrimônio e reserva com prazo; simulador "aportando R$ X por mês, quando chego a R$ Y" | Anúncios da B3 (já usados) | |
 | 5. Gráficos da carteira | De onde veio o patrimônio (cascata: aportes, valorização, proventos, vendas); alocação atual × meta; concentração (mapa de blocos classe → ativo) | Dados que já existem | |

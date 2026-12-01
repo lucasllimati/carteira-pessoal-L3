@@ -621,6 +621,40 @@ export const getValueHistory = (
   return request<ValueHistory>(`/portfolio/value-history?${params.toString()}`);
 };
 
+/** Índices em base 100 no primeiro ponto (string decimal); `null` sem dado do índice. */
+export type ReturnsPoint = {
+  date: string;
+  portfolio: string;
+  /** % abaixo do maior índice até ali (≤ 0). */
+  drawdown: string;
+  cdi: string | null;
+  ipca: string | null;
+  ibovespa: string | null;
+};
+
+export type ReturnsBenchmark = "portfolio" | "cdi" | "ipca" | "ibovespa";
+
+/** Rentabilidade ponderada no tempo (ADR 0015): aportes e vendas não contam como ganho. */
+export type PortfolioReturns = {
+  currency: CurrencyCode;
+  quotes_requested: boolean;
+  points: ReturnsPoint[];
+  /** % de cada mês e de cada ano no histórico inteiro (o CDI ao lado, em real). */
+  months: { month: string; portfolio: string; cdi: string | null }[];
+  years: { year: number; portfolio: string; cdi: string | null }[];
+  max_drawdown: string;
+  /** % no período (`null` sem dado do índice). */
+  totals: Partial<Record<ReturnsBenchmark, string | null>>;
+};
+
+/** `since` (AAAA-MM-DD) recomeça o período em 100; com `quotes`, só os códigos saem. */
+export const getReturns = (currency: CurrencyCode, quotes: boolean, since: string | null) => {
+  const params = new URLSearchParams({ currency });
+  if (quotes) params.set("quotes", "true");
+  if (since) params.set("since", since);
+  return request<PortfolioReturns>(`/portfolio/returns?${params.toString()}`);
+};
+
 export type CloseSuggestion = {
   ticker: string;
   currency: CurrencyCode;

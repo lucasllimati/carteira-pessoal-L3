@@ -1,0 +1,246 @@
+"""Rentabilidade ponderada no tempo (TWR) e índices de comparação (ADR 0015).
+
+Entre dois pontos da série de valor (`value_history`):
+
+    r = (valor_final + proventos_do_período + vendas) ÷ (valor_inicial + compras) - 1
+
+- Compras (com custos, e a subscrição paga) entram no começo do período; vendas
+  (líquidas de custos) no fim. Vender tudo num dia de queda dá a queda do dia, não -100%;
+  um aporte grande sobre uma base pequena não vira ganho.
+- Proventos são retorno; bonificação, desdobro e grupamento não são fluxo.
+- Sem base (nada investido e nada comprado), o período não rende. A série começa no
+  primeiro ponto com valor, em 100.
+- Queda (`drawdown`): quanto o índice está abaixo do maior valor até ali, em %.
+- Índices de comparação nos mesmos dias, em 100 no primeiro: CDI composto dia a dia
+  (taxa do dia vale até o dia seguinte), IPCA mês a mês depois do mês de início e um
+  índice de fechamentos (Ibovespa) pelo último fechamento até o dia.
+"""
+
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from datetime import date, timedelta
+from decimal import Decimal, localcontext
+from itertools import pairwise
+
+from carteira.domain.calendar import YearMonth
+from carteira.domain.ledger import CorporateEvent, CorporateEventKind, LedgerEntry, Trade, TradeSide
+from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency
+from carteira.domain.portfolio.value_history import ValuePoint
+
+_HUNDRED = Decimal(100)
+_ZERO = Decimal(0)
+_SLACK = timedelta(days=7)  # CDI: começo e fim podem cair num feriado longo
+_MAX_GAP = timedelta(days=10)
+
+
+@dataclass(frozen=True, slots=True)
+class Flows:
+    """Dinheiro que entrou (compras) e saiu (vendas líquidas) da carteira num dia."""
+
+    buys: Decimal
+    sales: Decimal
+
+
+@dataclass(frozen=True, slots=True)
+class ReturnPoint:
+    day: date
+    index: Decimal  # base 100 no primeiro ponto
+    drawdown: Decimal  # % abaixo do pico (≤ 0)
+
+
+@dataclass(frozen=True, slots=True)
+class MonthReturn:
+    month: YearMonth
+    pct: Decimal
+
+
+def cash_flows(
+    entries: Iterable[LedgerEntry], currency: Currency, include: Callable[[str], bool]
+) -> dict[date, Flows]:
+    """Compras e vendas por dia, na moeda, dos ativos escolhidos."""
+    buys: dict[date, Decimal] = {}
+    sales: dict[date, Decimal] = {}
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        for entry in entries:
+            if not include(entry.ticker):
+                continue
+            if isinstance(entry, Trade) and entry.unit_price.currency is currency:
+                gross = entry.quantity * entry.unit_price.amount
+                if entry.side is TradeSide.BUY:
+                    buys[entry.trade_date] = (
+                        buys.get(entry.trade_date, _ZERO) + gross + entry.fees.amount
+                    )
+                else:
+                    sales[entry.trade_date] = (
+                        sales.get(entry.trade_date, _ZERO) + gross - entry.fees.amount
+                    )
+            elif (
+                isinstance(entry, CorporateEvent)
+                and entry.kind is CorporateEventKind.SUBSCRIPTION
+                and entry.currency is currency
+                and entry.unit_cost is not None
+            ):
+                paid = entry.quantity * entry.unit_cost.amount
+                buys[entry.event_date] = buys.get(entry.event_date, _ZERO) + paid
+    return {
+        day: Flows(buys.get(day, _ZERO), sales.get(day, _ZERO)) for day in sorted({*buys, *sales})
+    }
+
+
+def time_weighted(points: Sequence[ValuePoint], flows: Mapping[date, Flows]) -> list[ReturnPoint]:
+    """Índice da carteira (base 100) a partir do primeiro ponto com valor."""
+    start = next((i for i, p in enumerate(points) if p.market_value.amount > 0), None)
+    if start is None:
+        return []
+    days = sorted(d for d in flows if d > points[start].point_date)
+    cursor = 0
+    index = peak = _HUNDRED
+    result = [ReturnPoint(points[start].point_date, index, _ZERO)]
+    pending = _ZERO  # provento recebido sem base (depois de vender tudo): entra no próximo
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        for before, after in zip(points[start:], points[start + 1 :], strict=False):
+            buys = sales = _ZERO
+            while cursor < len(days) and days[cursor] <= after.point_date:
+                buys += flows[days[cursor]].buys
+                sales += flows[days[cursor]].sales
+                cursor += 1
+            base = before.market_value.amount + buys
+            income = after.income.amount - before.income.amount
+            if base > 0:
+                index *= (after.market_value.amount + income + pending + sales) / base
+                pending = _ZERO
+            else:
+                pending += income
+            peak = max(peak, index)
+            result.append(ReturnPoint(after.point_date, index, (index / peak - 1) * _HUNDRED))
+    return result
+
+
+def max_drawdown(points: Sequence[ReturnPoint]) -> Decimal:
+    """A maior queda desde um pico, em % (0 sem queda)."""
+    return min((p.drawdown for p in points), default=_ZERO)
+
+
+def monthly_returns(points: Sequence[ReturnPoint]) -> list[MonthReturn]:
+    """Rentabilidade de cada mês: último índice do mês contra o do mês anterior (o
+    primeiro mês contra a base 100)."""
+    last: dict[YearMonth, Decimal] = {}
+    for p in points:
+        last[YearMonth.from_date(p.day)] = p.index
+    result = []
+    previous = _HUNDRED
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        for month in sorted(last):
+            if previous:  # depois de o índice chegar a zero (baixa total), não há %
+                result.append(MonthReturn(month, (last[month] / previous - 1) * _HUNDRED))
+            previous = last[month]
+    return result
+
+
+@dataclass(frozen=True, slots=True)
+class YearReturn:
+    year: int
+    pct: Decimal
+
+
+def yearly_returns(points: Sequence[ReturnPoint]) -> list[YearReturn]:
+    """Rentabilidade de cada ano: último índice do ano contra o do ano anterior (o
+    primeiro ano contra a base 100)."""
+    last: dict[int, Decimal] = {}
+    for p in points:
+        last[p.day.year] = p.index
+    result = []
+    previous = _HUNDRED
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        for year in sorted(last):
+            if previous:
+                result.append(YearReturn(year, (last[year] / previous - 1) * _HUNDRED))
+            previous = last[year]
+    return result
+
+
+def _covers(rates: Sequence[date], first: date, last: date) -> bool:
+    """O CDI cobre os dias: começa até `_SLACK` depois do primeiro, vai até `_SLACK` antes
+    do último e não tem buraco maior que `_MAX_GAP` (feriados e fins de semana cabem)."""
+    inside = [d for d in rates if first - _SLACK <= d <= last]
+    if not inside or inside[0] > first + _SLACK or inside[-1] < last - _SLACK:
+        return False
+    return all(b - a <= _MAX_GAP for a, b in pairwise(inside))
+
+
+def rate_index(days: Sequence[date], daily_rates: Mapping[date, Decimal]) -> list[Decimal | None]:
+    """CDI em base 100: a taxa (% ao dia) de cada dia útil vale até o dia seguinte. Sem
+    cobertura (começo depois da carteira, buraco no meio), não há comparação: `None`."""
+    ordered = sorted(daily_rates)
+    if not days or not _covers(ordered, days[0], days[-1]):
+        return [None] * len(days)
+    result: list[Decimal | None] = []
+    factor = Decimal(1)
+    cursor = 0
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        while cursor < len(ordered) and ordered[cursor] < days[0]:
+            cursor += 1
+        for day in days:
+            while cursor < len(ordered) and ordered[cursor] < day:
+                factor *= 1 + daily_rates[ordered[cursor]] / _HUNDRED
+                cursor += 1
+            result.append(factor * _HUNDRED)
+    return result
+
+
+def monthly_index(
+    days: Sequence[date], monthly: Mapping[YearMonth, Decimal]
+) -> list[Decimal | None]:
+    """IPCA em base 100: cada mês depois do de início entra inteiro no ponto do mês; mês
+    ainda sem dado repete o último índice. Mês faltando no meio: sem comparação (`None`)."""
+    if not days:
+        return []
+    begin = YearMonth.from_date(days[0])
+    months = sorted(m for m in monthly if begin < m <= YearMonth.from_date(days[-1]))
+    expected = begin.next()
+    for month in months:
+        if month != expected:
+            return [None] * len(days)
+        expected = month.next()
+    result: list[Decimal | None] = []
+    factor = Decimal(1)
+    cursor = 0
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        for day in days:
+            current = YearMonth.from_date(day)
+            while cursor < len(months) and months[cursor] <= current:
+                factor *= 1 + monthly[months[cursor]] / _HUNDRED
+                cursor += 1
+            result.append(factor * _HUNDRED)
+    return result
+
+
+def period_pct(values: Sequence[Decimal | None]) -> Decimal | None:
+    """% do primeiro ao último valor conhecido; sem o primeiro ponto (o índice começou
+    depois da carteira), não compara."""
+    known = [v for v in values if v is not None]
+    if not values or values[0] is None or len(known) < 2 or not known[0]:  # noqa: PLR2004
+        return None
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        return (known[-1] / known[0] - 1) * _HUNDRED
+
+
+def close_index(days: Sequence[date], closes: Mapping[date, Decimal]) -> list[Decimal | None]:
+    """Índice de fechamentos (Ibovespa) em base 100 no primeiro fechamento até o primeiro
+    dia; antes de haver fechamento, `None`."""
+    ordered = sorted(closes)
+    result: list[Decimal | None] = []
+    base: Decimal | None = None
+    cursor = -1
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        for day in days:
+            while cursor + 1 < len(ordered) and ordered[cursor + 1] <= day:
+                cursor += 1
+            if cursor < 0:
+                result.append(None)
+                continue
+            close = closes[ordered[cursor]]
+            if base is None:
+                base = close
+            result.append(close / base * _HUNDRED)
+    return result

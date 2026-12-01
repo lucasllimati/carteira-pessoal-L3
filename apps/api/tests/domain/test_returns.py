@@ -1,0 +1,274 @@
+"""Rentabilidade ponderada no tempo e índices de comparação (ADR 0015)."""
+
+from datetime import date, timedelta
+from decimal import Decimal
+
+from hypothesis import given
+from hypothesis import strategies as st
+
+from carteira.domain.calendar import YearMonth
+from carteira.domain.ledger import CorporateEvent, CorporateEventKind, Trade, TradeSide
+from carteira.domain.money import Currency, Money
+from carteira.domain.portfolio.returns import (
+    Flows,
+    cash_flows,
+    close_index,
+    max_drawdown,
+    monthly_index,
+    monthly_returns,
+    period_pct,
+    rate_index,
+    time_weighted,
+    yearly_returns,
+)
+from carteira.domain.portfolio.value_history import ValuePoint
+
+BRL = Currency.BRL
+D1, D2, D3, D4 = date(2026, 3, 2), date(2026, 3, 3), date(2026, 3, 4), date(2026, 3, 5)
+
+
+def brl(value: str) -> Money:
+    return Money(Decimal(value), BRL)
+
+
+def point(day: date, market: str, income: str = "0") -> ValuePoint:
+    return ValuePoint(day, BRL, brl(market), brl(market), brl(income), 0)
+
+
+def indexes(points: list[ValuePoint], flows: dict[date, Flows]) -> list[str]:
+    return [f"{p.index:.2f}" for p in time_weighted(points, flows)]
+
+
+def test_a_contribution_is_not_a_gain() -> None:
+    points = [point(D1, "1000"), point(D2, "2000")]
+    flows = {D1: Flows(Decimal(1000), Decimal(0)), D2: Flows(Decimal(1000), Decimal(0))}
+
+    assert indexes(points, flows) == ["100.00", "100.00"]
+
+
+def test_a_price_rise_is_a_gain() -> None:
+    points = [point(D1, "1000"), point(D2, "1100")]
+
+    assert indexes(points, {D1: Flows(Decimal(1000), Decimal(0))}) == ["100.00", "110.00"]
+
+
+def test_selling_everything_on_a_down_day_is_that_day_loss() -> None:
+    points = [point(D1, "1000"), point(D2, "0"), point(D3, "0")]
+    flows = {D1: Flows(Decimal(1000), Decimal(0)), D2: Flows(Decimal(0), Decimal(990))}
+
+    assert indexes(points, flows) == ["100.00", "99.00", "99.00"]
+
+
+def test_a_large_contribution_on_a_small_base_does_not_inflate() -> None:
+    # 100 parados; compra 1000 que fecha o dia valendo 1010: 10 sobre 1100.
+    points = [point(D1, "100"), point(D2, "1110")]
+    flows = {D1: Flows(Decimal(100), Decimal(0)), D2: Flows(Decimal(1000), Decimal(0))}
+
+    assert indexes(points, flows) == ["100.00", "100.91"]
+
+
+def test_income_is_return() -> None:
+    points = [point(D1, "1000"), point(D2, "1000", income="10")]
+
+    assert indexes(points, {D1: Flows(Decimal(1000), Decimal(0))}) == ["100.00", "101.00"]
+
+
+def test_the_series_starts_at_the_first_investment() -> None:
+    points = [point(D1, "0"), point(D2, "500"), point(D3, "550")]
+
+    result = time_weighted(points, {D2: Flows(Decimal(500), Decimal(0))})
+
+    assert [p.day for p in result] == [D2, D3]
+    assert f"{result[-1].index:.2f}" == "110.00"
+
+
+def test_drawdown_is_the_fall_from_the_peak() -> None:
+    points = [point(D1, "100"), point(D2, "120"), point(D3, "90"), point(D4, "130")]
+
+    result = time_weighted(points, {D1: Flows(Decimal(100), Decimal(0))})
+
+    assert [f"{p.drawdown:.2f}" for p in result] == ["0.00", "0.00", "-25.00", "0.00"]
+    assert f"{max_drawdown(result):.2f}" == "-25.00"
+
+
+def test_monthly_returns_chain_month_end_to_month_end() -> None:
+    points = [
+        point(date(2026, 1, 15), "1000"),
+        point(date(2026, 1, 30), "1050"),
+        point(date(2026, 2, 27), "1155"),
+        point(date(2026, 3, 31), "1039.5"),
+    ]
+
+    result = monthly_returns(
+        time_weighted(points, {date(2026, 1, 15): Flows(Decimal(1000), Decimal(0))})
+    )
+
+    assert [(str(m.month), f"{m.pct:.2f}") for m in result] == [
+        ("2026-01", "5.00"),
+        ("2026-02", "10.00"),
+        ("2026-03", "-10.00"),
+    ]
+
+
+def test_cdi_compounds_each_day_before_the_point() -> None:
+    rates = {D1: Decimal(1), D2: Decimal(1), D3: Decimal(1)}
+
+    assert [f"{v:.4f}" for v in rate_index([D1, D2, D3], rates)] == [
+        "100.0000",
+        "101.0000",
+        "102.0100",
+    ]
+
+
+def test_the_index_closes_start_at_the_first_close() -> None:
+    closes = {D2: Decimal(100), D4: Decimal(110)}
+
+    assert close_index([D1, D2, D3, D4], closes) == [
+        None,
+        Decimal(100),
+        Decimal(100),
+        Decimal(110),
+    ]
+
+
+def test_ipca_enters_month_by_month_after_the_start() -> None:
+    days = [date(2026, 1, 15), date(2026, 2, 20), date(2026, 3, 10), date(2026, 4, 5)]
+    monthly = {
+        YearMonth(2026, 1): Decimal("0.9"),
+        YearMonth(2026, 2): Decimal("0.5"),
+        YearMonth(2026, 3): Decimal("-0.2"),
+    }
+
+    assert [f"{v:.3f}" for v in monthly_index(days, monthly)] == [
+        "100.000",
+        "100.500",
+        "100.299",
+        "100.299",
+    ]
+
+
+def test_cash_flows_take_buys_with_fees_sales_net_and_paid_subscriptions() -> None:
+    entries = [
+        Trade(D1, "ITSA4", TradeSide.BUY, Decimal(10), brl("100"), brl("1")),
+        Trade(D2, "ITSA4", TradeSide.SELL, Decimal(5), brl("120"), brl("1")),
+        CorporateEvent(D3, "ITSA4", CorporateEventKind.SUBSCRIPTION, Decimal(2), BRL, brl("50")),
+        CorporateEvent(D3, "ITSA4", CorporateEventKind.BONUS, Decimal(1), BRL, brl("10")),
+        Trade(
+            D4,
+            "AAPL",
+            TradeSide.BUY,
+            Decimal(1),
+            Money(Decimal(200), Currency.USD),
+            Money(Decimal(0), Currency.USD),
+        ),
+        Trade(D4, "BBAS3", TradeSide.BUY, Decimal(1), brl("30"), brl("0")),
+    ]
+
+    flows = cash_flows(entries, BRL, include={"ITSA4"}.__contains__)
+
+    assert flows == {
+        D1: Flows(Decimal("1001"), Decimal(0)),
+        D2: Flows(Decimal(0), Decimal("599")),
+        D3: Flows(Decimal("100"), Decimal(0)),
+    }
+
+
+@given(
+    st.lists(
+        st.decimals(min_value=1, max_value=10**6, places=2, allow_nan=False, allow_infinity=False),
+        min_size=2,
+        max_size=30,
+    )
+)
+def test_without_flows_the_index_follows_the_value(values: list[Decimal]) -> None:
+    days = [date(2026, 1, 1) + timedelta(days=i) for i in range(len(values))]
+    points = [point(day, str(value)) for day, value in zip(days, values, strict=True)]
+
+    result = time_weighted(points, {days[0]: Flows(values[0], Decimal(0))})
+
+    expected = Decimal(100) * values[-1] / values[0]
+    assert abs(result[-1].index - expected) < Decimal("0.0001")
+    assert all(p.drawdown <= 0 for p in result)
+
+
+def test_yearly_returns_chain_year_end_to_year_end() -> None:
+    points = [
+        point(date(2025, 6, 2), "1000"),
+        point(date(2025, 12, 31), "1100"),
+        point(date(2026, 3, 31), "990"),
+    ]
+
+    result = yearly_returns(
+        time_weighted(points, {date(2025, 6, 2): Flows(Decimal(1000), Decimal(0))})
+    )
+
+    assert [(y.year, f"{y.pct:.2f}") for y in result] == [(2025, "10.00"), (2026, "-10.00")]
+
+
+def test_income_paid_after_selling_everything_counts_on_the_next_investment() -> None:
+    points = [
+        point(D1, "1000"),
+        point(D2, "0"),
+        point(D3, "0", income="10"),
+        point(D4, "1000", income="10"),
+    ]
+    flows = {
+        D1: Flows(Decimal(1000), Decimal(0)),
+        D2: Flows(Decimal(0), Decimal(1000)),
+        D4: Flows(Decimal(1000), Decimal(0)),
+    }
+
+    assert indexes(points, flows) == ["100.00", "100.00", "100.00", "101.00"]
+
+
+def test_buying_again_after_selling_everything_starts_from_the_new_money() -> None:
+    points = [point(D1, "1000"), point(D2, "0"), point(D3, "500"), point(D4, "550")]
+    flows = {
+        D1: Flows(Decimal(1000), Decimal(0)),
+        D2: Flows(Decimal(0), Decimal(1000)),
+        D3: Flows(Decimal(500), Decimal(0)),
+    }
+
+    assert indexes(points, flows) == ["100.00", "100.00", "100.00", "110.00"]
+
+
+def test_a_write_off_to_zero_does_not_break_the_months() -> None:
+    points = [
+        point(date(2026, 1, 30), "1000"),
+        point(date(2026, 2, 27), "0"),
+        point(date(2026, 3, 31), "0"),
+    ]
+
+    result = time_weighted(points, {date(2026, 1, 30): Flows(Decimal(1000), Decimal(0))})
+
+    assert [(str(m.month), f"{m.pct:.2f}") for m in monthly_returns(result)] == [
+        ("2026-01", "0.00"),
+        ("2026-02", "-100.00"),
+    ]
+    assert [y.year for y in yearly_returns(result)] == [2026]
+
+
+def test_cdi_starting_after_the_portfolio_is_no_comparison() -> None:
+    days = [date(2026, 1, 5), date(2026, 3, 2)]
+
+    assert rate_index(days, {date(2026, 2, 2): Decimal(1)}) == [None, None]
+
+
+def test_a_hole_in_the_cdi_is_no_comparison() -> None:
+    days = [date(2026, 1, 5), date(2026, 6, 1)]
+    rates = {date(2026, 1, 5): Decimal(1), date(2026, 5, 29): Decimal(1)}
+
+    assert rate_index(days, rates) == [None, None]
+
+
+def test_a_missing_ipca_month_in_the_middle_is_no_comparison() -> None:
+    days = [date(2026, 1, 15), date(2026, 4, 5)]
+    monthly = {YearMonth(2026, 2): Decimal("0.5"), YearMonth(2026, 4): Decimal("0.1")}
+
+    assert monthly_index(days, monthly) == [None, None]
+
+
+def test_the_period_total_needs_the_first_point() -> None:
+    assert f"{period_pct([Decimal(100), None, Decimal(110)]):.2f}" == "10.00"
+    assert period_pct([None, Decimal(100), Decimal(110)]) is None
+    assert period_pct([Decimal(100)]) is None

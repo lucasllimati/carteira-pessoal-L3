@@ -104,6 +104,16 @@ def test_close_older_than_ten_days_does_not_count_and_the_cost_is_used() -> None
     assert (stale.market_value, stale.without_price) == (brl("1000"), 1)
 
 
+def test_for_returns_the_last_close_holds_however_old() -> None:
+    """Rentabilidade (ADR 0015): cair para o custo e voltar criaria uma queda falsa."""
+    entries = [trade(date(2026, 1, 5), "ITSA4", TradeSide.BUY, "100", "10")]
+    old = closes(ITSA4={date(2026, 1, 5): "50"})
+
+    [point] = value_series(entries, old, [JAN], currency=BRL, max_stale_days=None)
+
+    assert (point.market_value, point.without_price) == (brl("5000"), 0)
+
+
 def test_split_in_the_middle_keeps_the_value_with_unadjusted_closes() -> None:
     entries = [
         trade(date(2026, 1, 5), "ITSA4", TradeSide.BUY, "100", "20"),

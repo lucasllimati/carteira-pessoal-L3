@@ -31,6 +31,7 @@ from carteira.api.routes import (
     portfolio,
     portfolios,
     reserve,
+    returns,
     tax,
     trades,
     two_factor,
@@ -148,6 +149,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(auth.router)
     app.include_router(account.router)
     app.include_router(ledger.router)
+    app.include_router(returns.router)
     app.include_router(trades.router)
     app.include_router(income.router)
     # Antes da alocação: `/assets/aliases` e `/assets/profiles` antes de `/assets/{ticker}`.

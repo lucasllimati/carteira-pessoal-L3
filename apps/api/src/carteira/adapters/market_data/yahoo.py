@@ -101,8 +101,16 @@ def _reject_constant(name: str) -> object:
 type _CacheKey = tuple[str, str, Currency]
 
 
+# Índices de comparação (ADR 0015): pedidos como estão, sem `.SA`. Lista fechada: o
+# símbolo não vem da pessoa.
+INDEX_SYMBOLS = frozenset({"^BVSP"})
+
+
 def _ticker_symbol(ticker: str, currency: Currency) -> str:
-    """Símbolo no Yahoo de um ativo da carteira: B3 (BRL) com `.SA`; exterior como está."""
+    """Símbolo no Yahoo de um ativo da carteira: B3 (BRL) com `.SA`; exterior e índices
+    de comparação como estão."""
+    if ticker in INDEX_SYMBOLS:
+        return ticker
     return f"{ticker}.SA" if currency is Currency.BRL else ticker
 
 
@@ -169,7 +177,11 @@ class YahooQuoteProvider:
                 for key, at in self._history_failed.items()
                 if now - at < HISTORY_FAILURE_TTL_SECONDS
             }
-        valid = [(t, r) for t, r in sorted(requests.items()) if _VALID_TICKER.fullmatch(t)]
+        valid = [
+            (t, r)
+            for t, r in sorted(requests.items())
+            if _VALID_TICKER.fullmatch(t) or t in INDEX_SYMBOLS
+        ]
         skipped = {t: None for t, r in valid if (t, r[0]) in failed}
         wanted = [(t, r) for t, r in valid if t not in skipped][:MAX_QUOTED_TICKERS]
         if not wanted:

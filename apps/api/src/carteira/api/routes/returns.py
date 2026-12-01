@@ -1,0 +1,154 @@
+"""Rentabilidade da carteira contra índices (ADR 0015): `GET /portfolio/returns`."""
+
+from datetime import date
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel
+
+from carteira.adapters.persistence.repositories import (
+    AssetRepository,
+    IncomeRepository,
+    IndexRateRepository,
+    LedgerRepository,
+    PriceHistoryRepository,
+)
+from carteira.api.deps import (
+    CurrentUserId,
+    Today,
+    assets,
+    get_inflation_provider,
+    get_rate_provider,
+    index_rates,
+    ledger,
+    price_history,
+    require_web_client,
+)
+from carteira.api.deps import income as income_repository
+from carteira.api.formatting import cents, index, index_out, pct_out
+from carteira.api.report_gate import ReportBusyError, ReportGate, get_series_gate
+from carteira.api.routes.portfolio import get_history_provider, get_quote_provider
+from carteira.application import returns as returns_cases
+from carteira.application import value_history as value_history_cases
+from carteira.domain.benchmark import RateProvider
+from carteira.domain.errors import DomainError
+from carteira.domain.market import PriceHistoryProvider, QuoteProvider
+from carteira.domain.money import Currency
+
+router = APIRouter(tags=["carteira"], dependencies=[Depends(require_web_client)])
+
+
+class ReturnsPointOut(BaseModel):
+    date: date
+    # Índices em base 100 no primeiro ponto (nulos quando o índice não tem dado).
+    portfolio: str
+    drawdown: str
+    cdi: str | None
+    ipca: str | None
+    ibovespa: str | None
+
+
+class ReturnsMonthOut(BaseModel):
+    month: str
+    portfolio: str
+    cdi: str | None
+
+
+class ReturnsYearOut(BaseModel):
+    year: int
+    portfolio: str
+    cdi: str | None
+
+
+class ReturnsOut(BaseModel):
+    currency: str
+    quotes_requested: bool
+    points: list[ReturnsPointOut]
+    months: list[ReturnsMonthOut]
+    years: list[ReturnsYearOut]
+    max_drawdown: str
+    # Rentabilidade no período inteiro, em % (nulo sem dado).
+    totals: dict[str, str | None]
+
+
+@router.get("/portfolio/returns")
+def portfolio_returns(
+    *,
+    user_id: CurrentUserId,
+    gate: Annotated[ReportGate, Depends(get_series_gate)],
+    repo: Annotated[LedgerRepository, Depends(ledger)],
+    asset_repo: Annotated[AssetRepository, Depends(assets)],
+    income: Annotated[IncomeRepository, Depends(income_repository)],
+    prices: Annotated[PriceHistoryRepository, Depends(price_history)],
+    rates: Annotated[IndexRateRepository, Depends(index_rates)],
+    cdi: Annotated[RateProvider | None, Depends(get_rate_provider)],
+    ipca: Annotated[returns_cases.InflationProvider | None, Depends(get_inflation_provider)],
+    today: Today,
+    quote_provider: Annotated[QuoteProvider, Depends(get_quote_provider)],
+    history_provider: Annotated[PriceHistoryProvider, Depends(get_history_provider)],
+    currency: Literal["BRL", "USD"] = "BRL",
+    quotes: Annotated[bool, Query(description="Busca preços (envia só os tickers)")] = False,
+    since: Annotated[date | None, Query(description="Recomeça em 100 nessa data")] = None,
+) -> ReturnsOut:
+    """Rentabilidade ponderada no tempo da carteira em uso, com CDI, IPCA e Ibovespa nos
+    mesmos dias (real), meses e maior queda. Uma série por pessoa de cada vez. Sem
+    `quotes=true`, o valor de cada dia é o custo (a tela pede para ligar as cotações)."""
+    money = Currency(currency)
+    sources = value_history_cases.Sources(
+        ledger=repo,
+        assets=asset_repo,
+        income=income,
+        prices=prices,
+        history=history_provider if quotes else None,
+        quotes=quote_provider if quotes else None,
+    )
+    try:
+        with gate.slot(user_id):
+            result = returns_cases.load_returns(
+                sources,
+                returns_cases.Benchmarks(rates=rates, cdi=cdi, ipca=ipca),
+                user_id,
+                currency=money,
+                today=today,
+                since=since,
+            )
+    except ReportBusyError as busy:
+        if busy.per_user:
+            raise HTTPException(
+                status.HTTP_429_TOO_MANY_REQUESTS, "A rentabilidade já está sendo montada."
+            ) from None
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE, "Servidor ocupado. Tente de novo em instantes."
+        ) from None
+    except value_history_cases.TooManyAssetsError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
+    except (DomainError, ArithmeticError):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Não foi possível montar a rentabilidade com os dados salvos.",
+        ) from None
+    return ReturnsOut(
+        currency=money,
+        quotes_requested=quotes,
+        points=[
+            ReturnsPointOut(
+                date=p.day,
+                portfolio=index(p.portfolio),
+                drawdown=cents(p.drawdown),
+                cdi=index_out(p.cdi),
+                ipca=index_out(p.ipca),
+                ibovespa=index_out(p.ibovespa),
+            )
+            for p in result.points
+        ],
+        months=[
+            ReturnsMonthOut(month=str(m.month), portfolio=cents(m.portfolio), cdi=pct_out(m.cdi))
+            for m in result.months
+        ],
+        years=[
+            ReturnsYearOut(year=y.year, portfolio=cents(y.portfolio), cdi=pct_out(y.cdi))
+            for y in result.years
+        ],
+        max_drawdown=cents(result.max_drawdown),
+        totals={key: pct_out(value) for key, value in result.totals.items()},
+    )

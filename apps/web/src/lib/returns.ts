@@ -1,0 +1,71 @@
+/**
+ * Rentabilidade (ADR 0015) na tela: começo do período escolhido, índice base 100 → %
+ * e a grade ano × mês. Os % chegam prontos da API (string decimal); aqui só se arruma.
+ */
+import type { PortfolioReturns } from "./api";
+
+export type ReturnsPeriod = "12m" | "5y" | "all";
+
+export const PERIOD_LABEL: Record<ReturnsPeriod, string> = {
+  "12m": "12 meses",
+  "5y": "5 anos",
+  all: "Tudo",
+};
+
+/** AAAA-MM-DD de um ou cinco anos antes de `today` (último dia do mês se não houver). */
+export function periodStart(period: ReturnsPeriod, today: string): string | null {
+  if (period === "all") return null;
+  const [year, month, day] = today.split("-").map(Number);
+  const target = year - (period === "12m" ? 1 : 5);
+  const last = new Date(Date.UTC(target, month, 0)).getUTCDate();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${target}-${pad(month)}-${pad(Math.min(day, last))}`;
+}
+
+/** "110.0000" → "10.00": a variação desde o início, em % com duas casas (texto). */
+export function indexPct(index: string): string {
+  const [whole, fraction = ""] = index.split(".");
+  // Centésimos de ponto sem `number`: índice × 100 em inteiro, menos 10000 (= 100,00).
+  const scaled = BigInt(whole) * BigInt(10000) + BigInt(fraction.padEnd(4, "0").slice(0, 4));
+  const diff = scaled - BigInt(1000000);
+  // Arredonda as duas casas extras meio para o par.
+  const negative = diff < BigInt(0);
+  const abs = negative ? -diff : diff;
+  let cents = abs / BigInt(100);
+  const rest = abs % BigInt(100);
+  if (rest > BigInt(50) || (rest === BigInt(50) && cents % BigInt(2) === BigInt(1))) {
+    cents += BigInt(1);
+  }
+  const text = `${cents / BigInt(100)}.${(cents % BigInt(100)).toString().padStart(2, "0")}`;
+  return negative && cents !== BigInt(0) ? `-${text}` : text;
+}
+
+type Cell = { portfolio: string; cdi: string | null };
+
+export type YearRow = { year: number; months: (Cell | null)[]; total: Cell | null };
+
+/** Anos (o mais recente primeiro) com os 12 meses (null sem dado) e o total do ano. */
+export function monthGrid(
+  months: PortfolioReturns["months"],
+  years: PortfolioReturns["years"],
+): YearRow[] {
+  const byYear = new Map<number, YearRow>();
+  for (const y of years) {
+    byYear.set(y.year, {
+      year: y.year,
+      months: Array.from({ length: 12 }, () => null),
+      total: { portfolio: y.portfolio, cdi: y.cdi },
+    });
+  }
+  for (const m of months) {
+    const year = Number(m.month.slice(0, 4));
+    const row = byYear.get(year) ?? {
+      year,
+      months: Array.from({ length: 12 }, () => null),
+      total: null,
+    };
+    row.months[Number(m.month.slice(5, 7)) - 1] = { portfolio: m.portfolio, cdi: m.cdi };
+    byYear.set(year, row);
+  }
+  return [...byYear.values()].sort((a, b) => b.year - a.year);
+}

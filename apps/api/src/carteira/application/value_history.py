@@ -42,6 +42,7 @@ from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.classes import AssetClass
 from carteira.domain.portfolio.position import build_portfolio
 from carteira.domain.portfolio.value_history import (
+    MAX_STALE_DAYS,
     ValuePoint,
     daily_start,
     series_points,
@@ -75,7 +76,10 @@ def load_value_history(
     currency: Currency,
     asset_class: AssetClass | None,
     today: date,
+    max_stale_days: int | None = MAX_STALE_DAYS,
 ) -> list[ValuePoint]:
+    """`max_stale_days=None` (rentabilidade): o último fechamento vale por mais velho
+    que seja, sem cair para o custo (ADR 0015)."""
     every_entry = sources.ledger.list_ledger(user_id)
     first, last = _dates(every_entry, currency)
     classes = resolve_classes(((t, currency) for t in first), sources.assets.classes(user_id))
@@ -116,6 +120,7 @@ def load_value_history(
         include=chosen.__contains__,
         income=[e for e in sources.income.list_events(user_id) if e.pay_date <= today],
         live=live,
+        max_stale_days=max_stale_days,
     )
 
 

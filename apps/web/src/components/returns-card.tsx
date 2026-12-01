@@ -1,0 +1,265 @@
+"use client";
+
+import { useCallback, useState } from "react";
+
+import { IndexChart, type IndexSeries } from "@/components/charts/index-chart";
+import { LoadError } from "@/components/load-error";
+import { usePortfolio } from "@/components/portfolio-provider";
+import { useResource } from "@/components/use-resource";
+import * as api from "@/lib/api";
+import {
+  formatDate,
+  formatMonth,
+  formatPercent,
+  toChartNumber,
+  type CurrencyCode,
+} from "@/lib/format";
+import { todayIso } from "@/lib/forms";
+import {
+  PERIOD_LABEL,
+  indexPct,
+  monthGrid,
+  periodStart,
+  type ReturnsPeriod,
+  type YearRow,
+} from "@/lib/returns";
+
+// Cor fixa por série (skill dataviz): a carteira no verde da marca, os índices na
+// paleta categórica validada.
+const SERIES: { key: api.ReturnsBenchmark; name: string; color: string }[] = [
+  { key: "portfolio", name: "Carteira", color: "var(--series-1)" },
+  { key: "cdi", name: "CDI", color: "var(--cat-1)" },
+  { key: "ipca", name: "IPCA", color: "var(--cat-2)" },
+  { key: "ibovespa", name: "Ibovespa", color: "var(--cat-6)" },
+];
+
+const MONTHS = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
+
+/**
+ * Rentabilidade ponderada no tempo (ADR 0015): a carteira contra CDI, IPCA e Ibovespa em
+ * base 100 no período escolhido, os totais, a maior queda e a tabela ano × mês (verde
+ * quando sobe, vermelho quando cai, sempre com o número e o sinal). Precisa das cotações
+ * (sem elas o valor de cada dia seria o custo). Oculto, somem o gráfico e os números.
+ */
+export function ReturnsCard({ currency }: { currency: CurrencyCode }) {
+  const { quotes, hidden } = usePortfolio();
+  const [period, setPeriod] = useState<ReturnsPeriod>("12m");
+  const since = periodStart(period, todayIso());
+  const load = useCallback(
+    () => api.getReturns(currency, quotes, since),
+    [currency, quotes, since],
+  );
+
+  return (
+    <section
+      aria-labelledby="rentabilidade"
+      className="bg-surface flex flex-col gap-5 rounded-2xl p-5 sm:p-6"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 id="rentabilidade" className="font-display text-lg font-semibold">
+            Rentabilidade
+          </h2>
+          <p className="text-muted max-w-prose text-sm">
+            Ponderada no tempo: aportes e vendas não contam como ganho; proventos contam.
+            {currency === "BRL" ? " Comparada com CDI, IPCA e Ibovespa nos mesmos dias." : ""}
+          </p>
+        </div>
+        <div
+          role="group"
+          aria-label="Período da rentabilidade"
+          className="bg-mist inline-flex rounded-full p-1 text-sm"
+        >
+          {(Object.keys(PERIOD_LABEL) as ReturnsPeriod[]).map((value) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={period === value}
+              onClick={() => setPeriod(value)}
+              className={`focus-visible:outline-brand rounded-full px-3 py-1 focus-visible:outline-2 ${
+                period === value
+                  ? "bg-accent text-on-accent font-semibold"
+                  : "text-muted hover:text-ink"
+              }`}
+            >
+              {PERIOD_LABEL[value]}
+            </button>
+          ))}
+        </div>
+      </div>
+      {quotes ? (
+        <ReturnsBody key={`${currency}-${since}`} load={load} hidden={hidden} />
+      ) : (
+        <p className="text-muted text-sm">
+          Ligue as cotações para ver a rentabilidade: sem elas, o valor de cada dia seria o custo, e
+          só os proventos e as vendas acima do custo apareceriam como ganho.
+        </p>
+      )}
+    </section>
+  );
+}
+
+function ReturnsBody({
+  load,
+  hidden,
+}: {
+  load: () => Promise<api.PortfolioReturns>;
+  hidden: boolean;
+}) {
+  const returns = useResource(load);
+  if (returns.state.kind === "loading") {
+    return (
+      <div role="status" className="bg-mist h-64 animate-pulse rounded-xl">
+        <span className="sr-only">Montando a rentabilidade…</span>
+      </div>
+    );
+  }
+  if (returns.state.kind === "error") {
+    return <LoadError message={returns.state.message} onRetry={returns.reload} />;
+  }
+  const data = returns.state.data;
+  if (data.points.length === 0) {
+    return <p className="text-muted text-sm">Ainda sem histórico neste período.</p>;
+  }
+  const shown = SERIES.filter(
+    (s) => data.totals[s.key] !== null && data.totals[s.key] !== undefined,
+  );
+  const series: IndexSeries[] = shown.map((s) => ({
+    key: s.key,
+    name: s.name,
+    color: s.color,
+    main: s.key === "portfolio",
+    values: data.points.map((p) => (p[s.key] === null ? null : toChartNumber(p[s.key] as string))),
+    texts: data.points.map((p) =>
+      p[s.key] === null ? "—" : formatPercent(indexPct(p[s.key] as string), hidden),
+    ),
+  }));
+
+  return (
+    <>
+      <dl className="grid grid-cols-2 gap-4 sm:grid-cols-5">
+        {shown.map((s) => (
+          <div key={s.key} className="flex flex-col gap-0.5">
+            <dt className="text-muted flex items-center gap-2 text-sm">
+              <span
+                aria-hidden="true"
+                className="size-2.5 rounded-sm"
+                style={{ background: s.color }}
+              />
+              {s.name}
+            </dt>
+            <dd
+              className={`tabular-nums ${s.key === "portfolio" ? "text-xl font-semibold" : "text-lg"}`}
+            >
+              {formatPercent(data.totals[s.key] as string, hidden)}
+            </dd>
+          </div>
+        ))}
+        <div className="flex flex-col gap-0.5">
+          <dt className="text-muted text-sm">Maior queda</dt>
+          <dd className="text-lg tabular-nums">{formatPercent(data.max_drawdown, hidden)}</dd>
+        </div>
+      </dl>
+
+      {hidden ? (
+        <p className="text-muted py-6 text-center text-sm">
+          Gráfico escondido junto com os valores. Use &quot;Mostrar valores&quot;, no topo, para
+          ver.
+        </p>
+      ) : (
+        <IndexChart
+          dates={data.points.map((p) => p.date)}
+          labels={data.points.map((p) => formatMonth(p.date.slice(0, 7)))}
+          titles={data.points.map((p) => formatDate(p.date))}
+          series={series}
+          ariaLabel="Rentabilidade acumulada da carteira e dos índices no período"
+        />
+      )}
+
+      <MonthTable rows={monthGrid(data.months, data.years)} hidden={hidden} />
+    </>
+  );
+}
+
+function tint(pct: string, peak: number): React.CSSProperties | undefined {
+  const value = toChartNumber(pct);
+  if (value === 0 || peak === 0) return undefined;
+  const share = Math.round(8 + (Math.min(Math.abs(value), peak) / peak) * 30);
+  // Divergente (skill dataviz): dois tons e zero sem cor; o número com sinal fica escrito.
+  return {
+    background: `color-mix(in oklab, var(${value > 0 ? "--gain" : "--loss"}) ${share}%, transparent)`,
+  };
+}
+
+function MonthTable({ rows, hidden }: { rows: YearRow[]; hidden: boolean }) {
+  const peak = Math.max(
+    0,
+    ...rows.flatMap((r) => r.months.map((m) => (m ? Math.abs(toChartNumber(m.portfolio)) : 0))),
+  );
+  return (
+    <div className="flex flex-col gap-2">
+      <h3 className="font-semibold">Mês a mês</h3>
+      <p className="text-muted text-sm">
+        Histórico inteiro da carteira, mês a mês e no ano, com o CDI do mesmo período embaixo de
+        cada número.
+      </p>
+      <div
+        tabIndex={0}
+        role="region"
+        aria-label="Rentabilidade mês a mês (role para os lados)"
+        className="focus-visible:outline-brand -mx-1 overflow-x-auto rounded-lg px-1 focus-visible:outline-2"
+      >
+        <table className="w-full min-w-[48rem] text-sm">
+          <thead className="text-muted text-xs">
+            <tr>
+              <th scope="col" className="py-2 pr-2 text-left font-medium">
+                Ano
+              </th>
+              {MONTHS.map((name) => (
+                <th key={name} scope="col" className="px-1 py-2 text-right font-medium">
+                  {name}
+                </th>
+              ))}
+              <th scope="col" className="py-2 pl-2 text-right font-medium">
+                No ano
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-line divide-y">
+            {rows.map((row) => (
+              <tr key={row.year}>
+                <th scope="row" className="py-2.5 pr-2 text-left font-semibold">
+                  {row.year}
+                </th>
+                {row.months.map((cell, i) => (
+                  <td
+                    key={MONTHS[i]}
+                    style={cell && !hidden ? tint(cell.portfolio, peak) : undefined}
+                    className="text-ink px-1 py-2.5 text-right text-xs tabular-nums"
+                  >
+                    {cell ? formatPercent(cell.portfolio, hidden) : "–"}
+                    {cell?.cdi && (
+                      <span className="text-muted block text-[10px]">
+                        CDI {formatPercent(cell.cdi, hidden)}
+                      </span>
+                    )}
+                  </td>
+                ))}
+                <td className="py-2.5 pl-2 text-right text-xs tabular-nums">
+                  <span className="block font-semibold">
+                    {row.total ? formatPercent(row.total.portfolio, hidden) : "–"}
+                  </span>
+                  {row.total?.cdi && (
+                    <span className="text-muted block">
+                      CDI {formatPercent(row.total.cdi, hidden)}
+                    </span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

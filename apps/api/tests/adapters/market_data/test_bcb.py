@@ -6,7 +6,8 @@ from decimal import Decimal
 
 import httpx
 
-from carteira.adapters.market_data.bcb import BcbCdiProvider
+from carteira.adapters.market_data.bcb import BcbCdiProvider, BcbIpcaProvider
+from carteira.domain.calendar import YearMonth
 
 
 def provider(handler: object) -> tuple[BcbCdiProvider, list[httpx.Request]]:
@@ -84,3 +85,50 @@ def test_network_failure_is_no_data() -> None:
     cdi, _ = provider(fail)
 
     assert cdi.daily_cdi(date(2026, 1, 5), date(2026, 1, 9)) == {}
+
+
+def ipca_provider(handler: object) -> tuple[BcbIpcaProvider, list[httpx.Request]]:
+    seen: list[httpx.Request] = []
+
+    def wrapped(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return handler(request)  # type: ignore[operator, no-any-return]
+
+    client = httpx.Client(transport=httpx.MockTransport(wrapped))
+    return BcbIpcaProvider(client), seen
+
+
+def test_ipca_reads_the_monthly_change_by_month_and_accepts_deflation() -> None:
+    ipca, seen = ipca_provider(
+        lambda _: ok(
+            [{"data": "01/01/2026", "valor": "0.42"}, {"data": "01/02/2026", "valor": "-0.12"}]
+        )
+    )
+
+    rates = ipca.monthly_ipca(date(2026, 1, 1), date(2026, 3, 31))
+
+    assert rates == {YearMonth(2026, 1): Decimal("0.42"), YearMonth(2026, 2): Decimal("-0.12")}
+    [request] = seen
+    assert request.url.path == "/dados/serie/bcdata.sgs.433/dados"
+
+
+def test_ipca_out_of_range_is_no_data() -> None:
+    ipca, _ = ipca_provider(lambda _: ok([{"data": "01/01/2026", "valor": "42"}]))
+
+    assert ipca.monthly_ipca(date(2026, 1, 1), date(2026, 3, 31)) == {}
+
+
+def test_a_long_range_stops_at_the_total_deadline_without_remembering_the_rest() -> None:
+    seen: list[httpx.Request] = []
+    ticks = iter(range(0, 10_000, 7))  # cada consulta ao relógio avança 7 s
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return ok([])
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    cdi = BcbCdiProvider(client, clock=lambda: float(next(ticks)))
+
+    cdi.daily_cdi(date(2000, 1, 3), date(2026, 1, 9))
+
+    assert 0 < len(seen) < 6  # 26 anos seriam 6 blocos

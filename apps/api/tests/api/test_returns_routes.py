@@ -1,0 +1,247 @@
+"""`GET /portfolio/returns`: rentabilidade contra CDI, IPCA e Ibovespa (ADR 0015)."""
+
+from collections.abc import Iterator, Mapping
+from datetime import date, timedelta
+from decimal import Decimal
+from types import SimpleNamespace
+
+import pytest
+from fastapi.testclient import TestClient
+
+from carteira.api.deps import get_inflation_provider, get_rate_provider, today
+from carteira.api.routes.portfolio import get_history_provider, get_quote_provider
+from carteira.domain.calendar import YearMonth
+from carteira.domain.market import Quote
+from carteira.domain.money import Currency
+
+pytestmark = pytest.mark.integration
+
+WEB = {"x-carteira-client": "web"}
+PASSWORD = "cavalo bateria grampo correto"
+TODAY = date(2026, 4, 2)
+RISE = date(2026, 2, 2)  # ITSA4 e o Ibovespa sobem 10% a partir daqui
+
+
+class FakeHistory:
+    def daily_closes(
+        self, requests: Mapping[str, tuple[Currency, date, date]]
+    ) -> dict[str, dict[date, Decimal] | None]:
+        base = {"ITSA4": Decimal(10), "^BVSP": Decimal(100000), "VOO": Decimal(500)}
+        return {
+            ticker: {
+                start + timedelta(days=i): base.get(ticker, Decimal(1))
+                * (Decimal("1.1") if start + timedelta(days=i) >= RISE else 1)
+                for i in range((end - start).days + 1)
+                if (start + timedelta(days=i)).weekday() < 5
+            }
+            for ticker, (_currency, start, end) in requests.items()
+        }
+
+
+class NoQuotes:
+    def get_quotes(self, tickers: Mapping[str, Currency]) -> dict[str, Quote]:
+        return {}
+
+
+class FakeCdi:
+    def daily_cdi(self, start: date, end: date) -> dict[date, Decimal]:
+        return {
+            start + timedelta(days=i): Decimal("0.05")
+            for i in range((end - start).days + 1)
+            if (start + timedelta(days=i)).weekday() < 5
+        }
+
+
+class FakeIpca:
+    def monthly_ipca(self, start: date, end: date) -> dict[YearMonth, Decimal]:
+        return {YearMonth(2026, 2): Decimal("0.5"), YearMonth(2026, 3): Decimal("0.3")}
+
+
+@pytest.fixture
+def fakes(api: TestClient) -> Iterator[None]:
+    overrides = api.app.dependency_overrides  # type: ignore[attr-defined]
+    overrides[today] = lambda: TODAY
+    overrides[get_history_provider] = FakeHistory
+    overrides[get_quote_provider] = NoQuotes
+    overrides[get_rate_provider] = FakeCdi
+    overrides[get_inflation_provider] = FakeIpca
+    yield
+    for dependency in (
+        today,
+        get_history_provider,
+        get_quote_provider,
+        get_rate_provider,
+        get_inflation_provider,
+    ):
+        overrides.pop(dependency, None)
+
+
+def sign_up(api: TestClient, email: str = "ana@example.com") -> None:
+    api.cookies.clear()
+    response = api.post("/auth/register", json={"email": email, "password": PASSWORD}, headers=WEB)
+    assert response.status_code == 201
+
+
+def buy(
+    api: TestClient, day: str, ticker: str, quantity: str, price: str, *, currency: str = "BRL"
+) -> None:
+    body = {
+        "trade_date": day,
+        "ticker": ticker,
+        "side": "buy",
+        "quantity": quantity,
+        "unit_price": price,
+        "currency": currency,
+    }
+    assert api.post("/trades", json=body, headers=WEB).status_code == 201
+
+
+def returns(api: TestClient, query: str = "quotes=true") -> dict[str, object]:
+    response = api.get(f"/portfolio/returns?{query}", headers=WEB)
+    assert response.status_code == 200, response.text
+    return response.json()  # type: ignore[no-any-return]
+
+
+def test_returns_follow_the_price_and_sit_next_to_the_indexes(api: TestClient, fakes: None) -> None:
+    sign_up(api)
+    buy(api, "2026-01-12", "ITSA4", "100", "10.00")
+
+    result = returns(api)
+
+    totals = result["totals"]
+    assert isinstance(totals, dict)
+    assert (totals["portfolio"], totals["ibovespa"]) == ("10.00", "10.00")
+    # IPCA de fevereiro e março depois de começar em janeiro
+    assert totals["ipca"] == "0.80"
+    assert Decimal(totals["cdi"]) > 0
+    points = result["points"]
+    assert isinstance(points, list)
+    assert points[0]["portfolio"] == "100.0000"
+    assert [m["month"] for m in result["months"]] == ["2026-01", "2026-02", "2026-03", "2026-04"]  # type: ignore[union-attr]
+
+
+def test_a_new_contribution_is_not_counted_as_return(api: TestClient, fakes: None) -> None:
+    sign_up(api)
+    buy(api, "2026-01-12", "ITSA4", "100", "10.00")
+    buy(api, "2026-03-02", "ITSA4", "100", "11.00")
+
+    totals = returns(api)["totals"]
+
+    assert totals["portfolio"] == "10.00"  # type: ignore[index]
+
+
+def test_without_quotes_the_index_is_not_requested(api: TestClient, fakes: None) -> None:
+    sign_up(api)
+    buy(api, "2026-01-12", "ITSA4", "100", "10.00")
+
+    result = returns(api, "")
+
+    assert result["quotes_requested"] is False
+    assert result["totals"]["ibovespa"] is None  # type: ignore[index]
+    assert result["totals"]["portfolio"] == "0.00"  # type: ignore[index]
+
+
+def test_in_dollars_there_are_no_brazilian_indexes(api: TestClient, fakes: None) -> None:
+    sign_up(api)
+    buy(api, "2026-01-12", "VOO", "1", "500.00", currency="USD")
+
+    totals = returns(api, "currency=USD&quotes=true")["totals"]
+
+    assert totals["portfolio"] == "10.00"  # type: ignore[index]
+    assert (totals["cdi"], totals["ipca"], totals["ibovespa"]) == (None, None, None)  # type: ignore[index]
+
+
+def test_another_person_sees_nothing_of_my_returns(api: TestClient, fakes: None) -> None:
+    sign_up(api, "ana@example.com")
+    buy(api, "2026-01-12", "ITSA4", "100", "10.00")
+    sign_up(api, "bia@example.com")
+
+    result = returns(api)
+
+    assert (result["points"], result["months"], result["totals"]) == ([], [], {})
+
+
+def test_the_route_needs_the_web_client_header(api: TestClient, fakes: None) -> None:
+    sign_up(api)
+
+    assert api.get("/portfolio/returns").status_code == 403
+
+
+def test_a_period_starts_again_at_100_but_the_months_keep_the_whole_history(
+    api: TestClient, fakes: None
+) -> None:
+    sign_up(api)
+    buy(api, "2026-01-12", "ITSA4", "100", "10.00")
+
+    result = returns(api, "quotes=true&since=2026-03-02")
+
+    points = result["points"]
+    assert isinstance(points, list)
+    assert (points[0]["date"], points[0]["portfolio"]) == ("2026-03-02", "100.0000")
+    assert result["totals"]["portfolio"] == "0.00"  # type: ignore[index]
+    assert next(m["month"] for m in result["months"]) == "2026-01"  # type: ignore[union-attr]
+
+
+def on(portfolio_id: object) -> dict[str, str]:
+    return {**WEB, "x-carteira-portfolio": str(portfolio_id)}
+
+
+def test_another_portfolio_of_mine_has_its_own_returns(api: TestClient, fakes: None) -> None:
+    sign_up(api)
+    buy(api, "2026-01-12", "ITSA4", "100", "10.00")
+    second = api.post("/portfolios", json={"name": "Acompanhamento"}, headers=WEB).json()["id"]
+
+    response = api.get("/portfolio/returns?quotes=true", headers=on(second))
+
+    assert response.status_code == 200
+    assert response.json()["points"] == []
+
+
+def test_someone_elses_portfolio_is_not_found(api: TestClient, fakes: None) -> None:
+    sign_up(api, "ana@example.com")
+    ana = api.get("/portfolios", headers=WEB).json()[0]["id"]
+    sign_up(api, "bia@example.com")
+
+    assert api.get("/portfolio/returns", headers=on(ana)).status_code == 404
+
+
+def test_one_returns_per_person_at_a_time(api: TestClient, fakes: None) -> None:
+    from carteira.api.report_gate import ReportBusyError, get_series_gate  # noqa: PLC0415
+
+    class Busy:
+        def slot(self, _user: object) -> object:
+            raise ReportBusyError(per_user=True)
+
+    sign_up(api)
+    api.app.dependency_overrides[get_series_gate] = Busy  # type: ignore[attr-defined]
+    try:
+        response = api.get("/portfolio/returns", headers=WEB)
+    finally:
+        api.app.dependency_overrides.pop(get_series_gate, None)  # type: ignore[attr-defined]
+
+    assert response.status_code == 429
+
+
+def test_a_trade_cannot_use_the_index_symbol(api: TestClient, fakes: None) -> None:
+    """`^BVSP` fica no cache global de fechamentos; ninguém pode lançar esse código."""
+    sign_up(api)
+    body = {
+        "trade_date": "2026-01-12",
+        "ticker": "^BVSP",
+        "side": "buy",
+        "quantity": "1",
+        "unit_price": "1.00",
+    }
+
+    assert api.post("/trades", json=body, headers=WEB).status_code == 422
+
+
+def test_benchmarks_switched_off_send_nothing_out() -> None:
+    off = SimpleNamespace(
+        app=SimpleNamespace(
+            state=SimpleNamespace(settings=SimpleNamespace(benchmarks_enabled=False))
+        )
+    )
+
+    assert get_inflation_provider(off) is None  # type: ignore[arg-type]
+    assert get_rate_provider(off) is None  # type: ignore[arg-type]

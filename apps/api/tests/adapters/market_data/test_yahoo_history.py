@@ -211,3 +211,13 @@ def test_an_asset_cut_by_the_overall_deadline_is_asked_again(
     assert first == {"ITSA4": None}
     assert second == {"ITSA4": {date(2026, 1, 5): Decimal(10)}}
     assert len(seen) == 2
+
+
+def test_the_ibovespa_symbol_is_asked_as_is_but_other_symbols_are_not() -> None:
+    yahoo, seen = provider(lambda request: httpx.Response(200, content=history([], [])))
+
+    result = yahoo.daily_closes({"^BVSP": (BRL, START, END), "^XYZ": (BRL, START, END)})
+
+    assert set(result) == {"^BVSP"}
+    [request] = seen
+    assert request.url.raw_path.decode().startswith("/v8/finance/chart/%5EBVSP")

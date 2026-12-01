@@ -97,7 +97,10 @@ def value_series(
     include: Callable[[str], bool] = lambda _ticker: True,
     income: Iterable[IncomeEvent] = (),
     live: Mapping[str, Money] | None = None,
+    max_stale_days: int | None = MAX_STALE_DAYS,
 ) -> list[ValuePoint]:
+    """`max_stale_days=None`: o último fechamento vale por mais velho que seja (a
+    rentabilidade não pode cair para o custo e voltar, ADR 0015)."""
     days = sorted(points)
     if not days:
         return []
@@ -110,7 +113,7 @@ def value_series(
         ),
         key=lambda pair: pair[0],  # `Money` não tem ordem: só a data decide
     )
-    lookup = _PriceLookup(closes)
+    lookup = _PriceLookup(closes, max_stale_days)
     series: list[ValuePoint] = []
     zero = Money.zero(currency)
     income_total, next_income = zero, 0
@@ -156,11 +159,12 @@ def _point(  # noqa: PLR0917 - um ponto da série com o que ele precisa
 
 
 class _PriceLookup:
-    """Último fechamento até uma data (de no máximo `MAX_STALE_DAYS` antes), por
-    bisseção nas datas ordenadas uma vez por ativo."""
+    """Último fechamento até uma data (de no máximo `max_stale_days` antes, ou sem limite
+    com `None`), por bisseção nas datas ordenadas uma vez por ativo."""
 
-    def __init__(self, closes: Closes) -> None:
+    def __init__(self, closes: Closes, max_stale_days: int | None = MAX_STALE_DAYS) -> None:
         self._closes = closes
+        self._max_stale = None if max_stale_days is None else timedelta(days=max_stale_days)
         self._days: dict[str, list[date]] = {}
 
     def price(self, ticker: str, day: date) -> Decimal | None:
@@ -171,6 +175,6 @@ class _PriceLookup:
         if days is None:
             days = self._days[ticker] = sorted(series)
         index = bisect_right(days, day) - 1
-        if index < 0 or days[index] < day - timedelta(days=MAX_STALE_DAYS):
+        if index < 0 or (self._max_stale is not None and days[index] < day - self._max_stale):
             return None
         return series[days[index]]

@@ -14,6 +14,7 @@ import { sumMoney } from "@/lib/decimal";
 import type { CurrencyCode } from "@/lib/format";
 import { formatMoney } from "@/lib/format";
 
+import { ReturnsCard } from "@/components/returns-card";
 import { EvolutionCard } from "@/components/value-evolution-card";
 import { AdvisorDownload } from "./advisor-download";
 import { DistributionCard } from "./distribution-card";
@@ -137,6 +138,7 @@ export function AnalysisView() {
         }
       />
       <EvolutionCard currency={currency} assetClass={selected} hidden={hidden} quotes={quotes} />
+      <ReturnsCard currency={currency} />
       <div className="grid gap-8 lg:grid-cols-2">
         <OpportunitiesCard
           positions={positions}

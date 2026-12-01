@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from fastapi import Cookie, Depends, Header, HTTPException, Request, status
 from sqlalchemy.orm import Session, sessionmaker
 
-from carteira.adapters.market_data.bcb import BcbCdiProvider
+from carteira.adapters.market_data.bcb import BcbCdiProvider, BcbIpcaProvider
 from carteira.adapters.persistence.db import (
     database_url,
     make_engine,
@@ -278,6 +278,18 @@ def get_rate_provider(request: Request) -> RateProvider | None:
     """CDI do Banco Central; `None` com BENCHMARKS_ENABLED=false (nada sai do servidor)."""
     settings: Settings = request.app.state.settings
     return _bcb_cdi() if settings.benchmarks_enabled else None
+
+
+@lru_cache(maxsize=1)
+def _bcb_ipca() -> BcbIpcaProvider:
+    """Um por processo: o cache em memória do IPCA vale para todos (ADR 0015)."""
+    return BcbIpcaProvider()
+
+
+def get_inflation_provider(request: Request) -> BcbIpcaProvider | None:
+    """IPCA do Banco Central; `None` com BENCHMARKS_ENABLED=false."""
+    settings: Settings = request.app.state.settings
+    return _bcb_ipca() if settings.benchmarks_enabled else None
 
 
 def import_repositories(db: DbSession, portfolio_id: CurrentPortfolio) -> Repositories:

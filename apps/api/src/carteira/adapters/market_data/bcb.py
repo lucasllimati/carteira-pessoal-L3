@@ -1,4 +1,5 @@
-"""CDI diário da série 12 do SGS (Sistema Gerenciador de Séries) do Banco Central.
+"""Séries do SGS (Sistema Gerenciador de Séries) do Banco Central: CDI diário (série 12,
+ADR 0005) e IPCA mensal (série 433, ADR 0015).
 
 - Só sai o código da série e o intervalo de datas: nenhum dado da pessoa (ADR 0005).
 - `trust_env=False` (proxy e .netrc do ambiente ignorados), sem redirect, User-Agent
@@ -15,19 +16,28 @@ import json
 import logging
 import time
 from collections import OrderedDict
+from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from threading import Lock
 
 import httpx
 
+from carteira.domain.calendar import YearMonth
+
 logger = logging.getLogger(__name__)
 
 SGS_CDI_URL = "https://api.bcb.gov.br/dados/serie/bcdata.sgs.12/dados"
+SGS_IPCA_URL = "https://api.bcb.gov.br/dados/serie/bcdata.sgs.433/dados"
+IPCA_RANGE = (Decimal(-5), Decimal(5))  # % ao mês; o IPCA desde 1995 ficou bem dentro
 MAX_RESPONSE_BYTES = 512_000
 MAX_DAILY_RATE = Decimal(1)  # % ao dia
 CHUNK_DAYS = 5 * 365
 RETRY_SECONDS = 6 * 3600
+# Prazo total de uma busca em blocos (o timeout de 5 s vale por operação): o pedido da
+# pessoa não fica preso esperando o Banco Central. O que não coube não é lembrado como
+# falha; o próximo pedido tenta.
+TOTAL_DEADLINE_SECONDS = 10.0
 MEMO_MAX_ENTRIES = 256
 _USER_AGENT = "Mozilla/5.0 (compatible)"
 
@@ -36,8 +46,17 @@ class _InvalidResponseError(ValueError):
     """Resposta fora do formato esperado."""
 
 
-class BcbCdiProvider:
-    def __init__(self, client: httpx.Client | None = None) -> None:
+class _SgsProvider:
+    """Uma série do SGS: endereço, faixa válida de valor e o nome para o log."""
+
+    _URL = SGS_CDI_URL
+    _RANGE = (Decimal(0), MAX_DAILY_RATE)
+    _NAME = "cdi"
+
+    def __init__(
+        self, client: httpx.Client | None = None, clock: Callable[[], float] = time.monotonic
+    ) -> None:
+        self._clock = clock
         self._client = client or httpx.Client(
             timeout=httpx.Timeout(5.0, pool=1.0),
             headers={"User-Agent": _USER_AGENT, "Accept": "application/json"},
@@ -49,10 +68,14 @@ class BcbCdiProvider:
         )
         self._lock = Lock()
 
-    def daily_cdi(self, start: date, end: date) -> dict[date, Decimal]:
+    def _series(self, start: date, end: date) -> dict[date, Decimal]:
         rates: dict[date, Decimal] = {}
         chunk_start = start
+        deadline = self._clock() + TOTAL_DEADLINE_SECONDS
         while chunk_start <= end:
+            if self._clock() > deadline:
+                logger.debug("%s fetch stopped at the total deadline", self._NAME)
+                break
             chunk_end = min(end, chunk_start + timedelta(days=CHUNK_DAYS))
             rates.update(self._chunk(chunk_start, chunk_end))
             chunk_start = chunk_end + timedelta(days=1)
@@ -68,7 +91,7 @@ class BcbCdiProvider:
         try:
             rates = self._fetch(start, end)
         except Exception as exc:
-            logger.debug("cdi fetch failed: %s", type(exc).__name__)
+            logger.debug("%s fetch failed: %s", self._NAME, type(exc).__name__)
             rates = {}
         with self._lock:
             self._memo[key] = (now, rates)
@@ -83,7 +106,7 @@ class BcbCdiProvider:
             "dataInicial": start.strftime("%d/%m/%Y"),
             "dataFinal": end.strftime("%d/%m/%Y"),
         }
-        with self._client.stream("GET", SGS_CDI_URL, params=params) as response:
+        with self._client.stream("GET", self._URL, params=params) as response:
             if response.status_code != httpx.codes.OK:
                 return {}
             declared = response.headers.get("content-length", "")
@@ -94,14 +117,34 @@ class BcbCdiProvider:
                 body.extend(chunk)
                 if len(body) > MAX_RESPONSE_BYTES:
                     return {}
-        return _parse(bytes(body), start, end)
+        return _parse(bytes(body), start, end, self._RANGE)
+
+
+class BcbCdiProvider(_SgsProvider):
+    """CDI diário (% ao dia), entre 0 e 1%."""
+
+    def daily_cdi(self, start: date, end: date) -> dict[date, Decimal]:
+        return self._series(start, end)
+
+
+class BcbIpcaProvider(_SgsProvider):
+    """IPCA mensal (% no mês, pode ser negativo), pelo mês de referência."""
+
+    _URL = SGS_IPCA_URL
+    _RANGE = IPCA_RANGE
+    _NAME = "ipca"
+
+    def monthly_ipca(self, start: date, end: date) -> dict[YearMonth, Decimal]:
+        return {YearMonth.from_date(day): rate for day, rate in self._series(start, end).items()}
 
 
 def _reject_constant(name: str) -> object:
     raise _InvalidResponseError(name)
 
 
-def _parse(body: bytes, start: date, end: date) -> dict[date, Decimal]:
+def _parse(
+    body: bytes, start: date, end: date, valid: tuple[Decimal, Decimal]
+) -> dict[date, Decimal]:
     items = json.loads(body, parse_float=Decimal, parse_constant=_reject_constant)
     if not isinstance(items, list):
         raise _InvalidResponseError("not a list")
@@ -116,7 +159,7 @@ def _parse(body: bytes, start: date, end: date) -> dict[date, Decimal]:
             raise _InvalidResponseError("valor") from None
         if not start <= day <= end:
             raise _InvalidResponseError("date out of range")
-        if not rate.is_finite() or not Decimal(0) <= rate < MAX_DAILY_RATE:
+        if not rate.is_finite() or not valid[0] <= rate < valid[1]:
             raise _InvalidResponseError("rate out of range")
         rates[day] = rate
     return rates

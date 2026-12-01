@@ -1,0 +1,172 @@
+"""Rentabilidade da carteira contra CDI, IPCA e Ibovespa (ADR 0015).
+
+Parte da série de valor (`value_history`, recalculada do ledger) e dos fluxos do
+ledger; os índices vêm dos caches e provedores de sempre:
+
+- CDI: `index_rates` (ADR 0005), completado pelo provedor quando ligado;
+- IPCA: provedor mensal (cache em memória), quando ligado;
+- Ibovespa: `price_history` (`^BVSP`), só com o opt-in de cotações.
+
+Os índices só valem para o real; em dólar, sai só a carteira.
+"""
+
+import uuid
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal
+from typing import Protocol
+
+from carteira.adapters.persistence.repositories import IndexRateRepository
+from carteira.application import benchmark
+from carteira.application import value_history as value_history_cases
+from carteira.application.price_history import closes_for
+from carteira.domain.benchmark import RateProvider
+from carteira.domain.calendar import YearMonth
+from carteira.domain.money import Currency
+from carteira.domain.portfolio.returns import (
+    ReturnPoint,
+    cash_flows,
+    close_index,
+    max_drawdown,
+    monthly_index,
+    monthly_returns,
+    period_pct,
+    rate_index,
+    time_weighted,
+    yearly_returns,
+)
+
+IBOVESPA = "^BVSP"
+
+
+class InflationProvider(Protocol):
+    def monthly_ipca(self, start: date, end: date) -> dict[YearMonth, Decimal]: ...
+
+
+@dataclass(frozen=True, slots=True)
+class Benchmarks:
+    rates: IndexRateRepository
+    cdi: RateProvider | None
+    ipca: InflationProvider | None
+
+
+@dataclass(frozen=True, slots=True)
+class ReturnsPoint:
+    day: date
+    portfolio: Decimal
+    drawdown: Decimal
+    cdi: Decimal | None
+    ipca: Decimal | None
+    ibovespa: Decimal | None
+
+
+@dataclass(frozen=True, slots=True)
+class ReturnsMonth:
+    month: YearMonth
+    portfolio: Decimal
+    cdi: Decimal | None
+
+
+@dataclass(frozen=True, slots=True)
+class ReturnsYear:
+    year: int
+    portfolio: Decimal
+    cdi: Decimal | None
+
+
+@dataclass(frozen=True, slots=True)
+class Returns:
+    points: list[ReturnsPoint]
+    months: list[ReturnsMonth]
+    years: list[ReturnsYear]
+    max_drawdown: Decimal
+    totals: dict[str, Decimal | None]
+
+
+def _window_start(today: date) -> date:
+    """Começo fixo das buscas dos índices: o mesmo limite da série de valor, nada do
+    histórico da pessoa (o Banco Central não vê quando cada um começou a investir)."""
+    return YearMonth.from_date(today).shift(-value_history_cases.MAX_SERIES_MONTHS).first_day()
+
+
+def _benchmark_rates(
+    benchmarks: Benchmarks, currency: Currency, today: date
+) -> tuple[dict[date, Decimal], dict[YearMonth, Decimal]]:
+    """CDI e IPCA pedidos antes de montar a série (que grava no cache de preços): a
+    janela é fixa e só depende de hoje."""
+    if currency is not Currency.BRL:
+        return {}, {}
+    start = _window_start(today)
+    ipca = benchmarks.ipca.monthly_ipca(start, today) if benchmarks.ipca is not None else {}
+    cdi = benchmark.cdi_rates(benchmarks.rates, benchmarks.cdi, start, today, today)
+    return cdi, ipca
+
+
+def _months_and_years(
+    whole: list[ReturnPoint], rates: dict[date, Decimal]
+) -> tuple[list[ReturnsMonth], list[ReturnsYear]]:
+    """Meses e anos do histórico inteiro, com o CDI do mesmo período (quando cobre)."""
+    days = [p.day for p in whole]
+    cdi = rate_index(days, rates) if rates else [None] * len(days)
+    cdi_points = (
+        [ReturnPoint(d, v, Decimal(0)) for d, v in zip(days, cdi, strict=True) if v is not None]
+        if cdi and cdi[0] is not None
+        else []
+    )
+    cdi_months = {m.month: m.pct for m in monthly_returns(cdi_points)}
+    cdi_years = {y.year: y.pct for y in yearly_returns(cdi_points)}
+    return (
+        [ReturnsMonth(m.month, m.pct, cdi_months.get(m.month)) for m in monthly_returns(whole)],
+        [ReturnsYear(y.year, y.pct, cdi_years.get(y.year)) for y in yearly_returns(whole)],
+    )
+
+
+def load_returns(
+    sources: value_history_cases.Sources,
+    benchmarks: Benchmarks,
+    user_id: uuid.UUID,
+    *,
+    currency: Currency,
+    today: date,
+    since: date | None = None,
+) -> Returns:
+    """`since`: o período recomeça em 100 no primeiro ponto a partir dessa data (pontos,
+    totais e queda); a tabela de meses fica com o histórico inteiro."""
+    rates, monthly = _benchmark_rates(benchmarks, currency, today)
+    points = value_history_cases.load_value_history(
+        sources, user_id, currency=currency, asset_class=None, today=today, max_stale_days=None
+    )
+    flows = cash_flows(sources.ledger.list_ledger(user_id), currency, include=lambda _: True)
+    whole = time_weighted(points, flows)
+    portfolio = (
+        whole
+        if since is None
+        else time_weighted([p for p in points if p.point_date >= since], flows)
+    )
+    if not portfolio:
+        return Returns([], [], [], Decimal(0), {})
+    days = [p.day for p in portfolio]
+    cdi = rate_index(days, rates) if rates else [None] * len(days)
+    ipca = monthly_index(days, monthly) if monthly else [None] * len(days)
+    ibovespa: list[Decimal | None] = [None] * len(days)
+    if currency is Currency.BRL and sources.history is not None:
+        closes = closes_for(
+            sources.prices, sources.history, {IBOVESPA: (Currency.BRL, None)}, days, today
+        ).get(IBOVESPA, {})
+        ibovespa = close_index(days, closes)
+    months, years = _months_and_years(whole, rates)
+    return Returns(
+        points=[
+            ReturnsPoint(p.day, p.index, p.drawdown, cdi[i], ipca[i], ibovespa[i])
+            for i, p in enumerate(portfolio)
+        ],
+        months=months,
+        years=years,
+        max_drawdown=max_drawdown(portfolio),
+        totals={
+            "portfolio": period_pct([p.index for p in portfolio]),
+            "cdi": period_pct(cdi),
+            "ipca": period_pct(ipca),
+            "ibovespa": period_pct(ibovespa),
+        },
+    )
