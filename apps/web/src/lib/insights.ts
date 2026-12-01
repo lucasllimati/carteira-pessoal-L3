@@ -116,3 +116,65 @@ export function monthsLabel(months: string): string {
   const value = Number(months);
   return `${formatMonthsCount(months)} ${Math.abs(value) < 2 ? "mês" : "meses"}`;
 }
+
+export type GainStep = { key: "unrealized" | "realized" | "income"; label: string; amount: string };
+
+/**
+ * De onde veio o ganho (plano 2026-11-30, fase 5): valorização das posições abertas
+ * (mercado − custo; sem cotações fica fora e é avisado), resultado das vendas e
+ * proventos recebidos, somados em centavos.
+ */
+export function gainSteps(summary: {
+  unrealized_profit: string | null;
+  realized_profit: string;
+  income_received: string;
+  /** Posições sem cotação: ficam fora da valorização (o ganho sai menor e é avisado). */
+  positions_without_quote?: number;
+}): { steps: GainStep[]; total: string; withoutQuotes: boolean; missingQuotes: number } {
+  const steps: GainStep[] = [
+    ...(summary.unrealized_profit === null
+      ? []
+      : [
+          {
+            key: "unrealized" as const,
+            label: "Valorização das posições",
+            amount: summary.unrealized_profit,
+          },
+        ]),
+    { key: "realized", label: "Resultado nas vendas", amount: summary.realized_profit },
+    { key: "income", label: "Proventos recebidos", amount: summary.income_received },
+  ];
+  return {
+    steps,
+    total: sumMoney(steps.map((s) => s.amount)),
+    withoutQuotes: summary.unrealized_profit === null,
+    missingQuotes: summary.unrealized_profit === null ? 0 : (summary.positions_without_quote ?? 0),
+  };
+}
+
+export type WaterfallBar = { low: number; high: number };
+
+/**
+ * Degraus da cascata (só para desenhar): cada passo vai do total acumulado antes ao de
+ * depois; o último, do zero ao total. `top`/`bottom` incluem o zero, e a escala nunca é
+ * vazia.
+ */
+export function waterfallBars(amounts: string[]): {
+  bars: WaterfallBar[];
+  top: number;
+  bottom: number;
+} {
+  const ends = amounts.reduce<number[]>(
+    (all, amount) => [...all, (all[all.length - 1] ?? 0) + Number(amount)],
+    [],
+  );
+  const bars = ends.map((to, i) => {
+    const from = i === 0 ? 0 : ends[i - 1];
+    return { low: Math.min(from, to), high: Math.max(from, to) };
+  });
+  const total = ends[ends.length - 1] ?? 0;
+  bars.push({ low: Math.min(0, total), high: Math.max(0, total) });
+  const top = Math.max(0, ...ends);
+  const bottom = Math.min(0, ...ends);
+  return { bars, top: top === bottom ? top + 1 : top, bottom };
+}

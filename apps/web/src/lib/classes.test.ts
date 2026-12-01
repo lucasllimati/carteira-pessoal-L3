@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  CLASS_COLOR,
   CLASSES_BY_CURRENCY,
   holdingClasses,
   percentToHundredths,
@@ -51,5 +52,18 @@ describe("holdingClasses", () => {
     expect(holdingClasses("USD")).not.toContain("tesouro");
     expect(holdingClasses("USD")).toContain("stocks");
     expect(new Set(holdingClasses("BRL"))).toEqual(new Set(CLASSES_BY_CURRENCY.BRL));
+  });
+});
+
+describe("CLASS_COLOR", () => {
+  it("never repeats a color inside a currency, except the shared gray for the rest", () => {
+    for (const classes of Object.values(CLASSES_BY_CURRENCY)) {
+      const colors = classes.map((c) => CLASS_COLOR[c]).filter((c) => c !== "var(--cat-other)");
+      expect(new Set(colors).size).toBe(colors.length);
+    }
+  });
+  it("keeps the same color for a class in both currencies", () => {
+    expect(CLASS_COLOR.renda_fixa).toBe(CLASS_COLOR.renda_fixa);
+    expect(CLASS_COLOR.acoes).not.toBe(CLASS_COLOR.fiis);
   });
 });

@@ -6,11 +6,13 @@ import {
   averageExpense,
   closedMonths,
   formatRate,
+  gainSteps,
   monthsLabel,
   incomeCoverage,
   netWorth,
   reserveMonths,
   savingsRate,
+  waterfallBars,
 } from "./insights";
 
 function flow(month: string, income: string, expense: string): FinanceMonthFlow {
@@ -146,5 +148,67 @@ describe("monthsLabel", () => {
     expect(monthsLabel("1.0")).toBe("1 mês");
     expect(monthsLabel("4.2")).toBe("4,2 meses");
     expect(monthsLabel("0.5")).toBe("0,5 mês");
+  });
+});
+
+describe("gainSteps", () => {
+  it("adds the unrealized gain, the profit on sales and the income into the total gain", () => {
+    expect(
+      gainSteps({
+        unrealized_profit: "1200.50",
+        realized_profit: "-150.00",
+        income_received: "300.00",
+      }),
+    ).toEqual({
+      steps: [
+        { key: "unrealized", label: "Valorização das posições", amount: "1200.50" },
+        { key: "realized", label: "Resultado nas vendas", amount: "-150.00" },
+        { key: "income", label: "Proventos recebidos", amount: "300.00" },
+      ],
+      total: "1350.50",
+      withoutQuotes: false,
+      missingQuotes: 0,
+    });
+  });
+  it("leaves the unrealized gain out without quotes and says so", () => {
+    const result = gainSteps({
+      unrealized_profit: null,
+      realized_profit: "10.00",
+      income_received: "5.00",
+    });
+    expect(result.steps.map((s) => s.key)).toEqual(["realized", "income"]);
+    expect(result.total).toBe("15.00");
+    expect(result.withoutQuotes).toBe(true);
+  });
+});
+
+describe("gainSteps with some quotes missing", () => {
+  it("flags the gain as partial when some positions have no quote", () => {
+    const result = gainSteps({
+      unrealized_profit: "100.00",
+      realized_profit: "0.00",
+      income_received: "0.00",
+      positions_without_quote: 2,
+    });
+    expect(result.withoutQuotes).toBe(false);
+    expect(result.missingQuotes).toBe(2);
+  });
+});
+
+describe("waterfallBars", () => {
+  it("runs each step from the total before to the total after and ends at the total", () => {
+    const { bars, top, bottom } = waterfallBars(["100.00", "-300.00", "50.00"]);
+
+    expect(bars.map((b) => [b.low, b.high])).toEqual([
+      [0, 100],
+      [-200, 100],
+      [-200, -150],
+      [-150, 0],
+    ]);
+    expect([top, bottom]).toEqual([100, -200]);
+  });
+  it("keeps a scale when everything is zero", () => {
+    const { top, bottom } = waterfallBars(["0.00"]);
+    expect(top - bottom).toBeGreaterThan(0);
   });
 });

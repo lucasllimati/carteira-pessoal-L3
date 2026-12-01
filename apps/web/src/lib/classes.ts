@@ -22,6 +22,27 @@ export const CLASS_LABEL: Record<AssetClass, string> = {
   outros: "Outros",
 };
 
+/**
+ * Cor de cada classe nos gráficos (skill dataviz: a cor segue a classe, nunca a posição).
+ * Sete cores da paleta categórica validada, sem repetir dentro de uma moeda; o que passa
+ * disso vai para o cinza de "outros". A mesma classe tem a mesma cor nas duas moedas.
+ */
+export const CLASS_COLOR: Record<AssetClass, string> = {
+  acoes: "var(--cat-1)",
+  stocks: "var(--cat-1)",
+  fiis: "var(--cat-2)",
+  reits: "var(--cat-2)",
+  etfs: "var(--cat-3)",
+  etfs_exterior: "var(--cat-3)",
+  bdrs: "var(--cat-4)",
+  renda_fixa: "var(--cat-5)",
+  tesouro: "var(--cat-6)",
+  fundos: "var(--cat-7)",
+  cripto: "var(--cat-other)",
+  caixa: "var(--cat-other)",
+  outros: "var(--cat-other)",
+};
+
 export const CLASSES_BY_CURRENCY: Record<CurrencyCode, AssetClass[]> = {
   BRL: [
     "acoes",

@@ -15,6 +15,7 @@ import type { CurrencyCode } from "@/lib/format";
 import { formatMoney } from "@/lib/format";
 
 import { ReturnsCard } from "@/components/returns-card";
+import { PortfolioComposition } from "@/components/portfolio-composition";
 import { EvolutionCard } from "@/components/value-evolution-card";
 import { AdvisorDownload } from "./advisor-download";
 import { DistributionCard } from "./distribution-card";
@@ -67,6 +68,7 @@ export function AnalysisView() {
   );
   const selected = assetClass !== "all" && classes.includes(assetClass) ? assetClass : null;
   const positions = selected ? inCurrency.filter((p) => p.asset_class === selected) : inCurrency;
+  const summary = data.summary.find((s) => s.currency === currency);
 
   return (
     <div className="flex flex-col gap-8">
@@ -139,6 +141,14 @@ export function AnalysisView() {
       />
       <EvolutionCard currency={currency} assetClass={selected} hidden={hidden} quotes={quotes} />
       <ReturnsCard currency={currency} />
+      {summary && (
+        <PortfolioComposition
+          positions={inCurrency}
+          summary={summary}
+          currency={currency}
+          hidden={hidden}
+        />
+      )}
       <div className="grid gap-8 lg:grid-cols-2">
         <OpportunitiesCard
           positions={positions}
