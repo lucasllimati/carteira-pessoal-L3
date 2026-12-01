@@ -7,13 +7,20 @@ import { LoadError } from "@/components/load-error";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
+import { subtractMoney } from "@/lib/decimal";
 import { categoryBars, currentMonth, shiftMonth } from "@/lib/finance";
 import { formatMoney, formatMonthLong, formatShare } from "@/lib/format";
+import { todayIso } from "@/lib/forms";
 import { monthClose } from "@/lib/month-close";
 
 import { MonthNav } from "../financas/finance-view";
 
 const TILE = "bg-surface flex flex-col gap-0.5 rounded-2xl p-4";
+
+type FinanceStatus =
+  | { kind: "loading" }
+  | { kind: "error"; message: string; retry: () => Promise<void> }
+  | { kind: "ready"; data: api.FinanceSummary };
 
 /**
  * Fechamento do mês (plano 2026-11-30, fase 6): num lugar só, o que aconteceu no mês em
@@ -23,7 +30,7 @@ const TILE = "bg-surface flex flex-col gap-0.5 rounded-2xl p-4";
  * navegador (menu, cabeçalho e barra do celular saem da folha). Respeita "ocultar".
  */
 export function MonthCloseView() {
-  const { hidden } = usePortfolio();
+  const { hidden, activePortfolio } = usePortfolio();
   const [month, setMonth] = useState(() => shiftMonth(currentMonth(), -1));
   const history = useResource(api.getHistory);
   const income = useResource(api.getIncome);
@@ -32,6 +39,17 @@ export function MonthCloseView() {
   const categories = useResource(api.listFinanceCategories);
 
   const loading = [history, income].some((r) => r.state.kind === "loading");
+  // Ao trocar de mês, a resposta anterior continua no estado até a nova chegar: só vale
+  // a do mês escolhido (senão os gastos de outubro apareceriam sob novembro).
+  const financeData =
+    finance.state.kind === "ready" && finance.state.data.month === month
+      ? finance.state.data
+      : null;
+  const financeStatus: FinanceStatus = financeData
+    ? { kind: "ready", data: financeData }
+    : finance.state.kind === "error"
+      ? { kind: "error", message: finance.state.message, retry: finance.reload }
+      : { kind: "loading" };
   const failed = [history, income].find((r) => r.state.kind === "error");
 
   return (
@@ -40,7 +58,9 @@ export function MonthCloseView() {
         <div>
           <h1 className="sr-only">Fechamento do mês</h1>
           <p className="text-muted max-w-prose text-sm">
-            O mês num lugar só: investimentos, proventos e o dinheiro do dia a dia.
+            O mês num lugar só: investimentos e proventos da carteira
+            {activePortfolio ? ` "${activePortfolio.name}"` : ""} e o dinheiro do dia a dia
+            (Finanças é da pessoa, igual em todas as carteiras).
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3 print:hidden">
@@ -55,6 +75,7 @@ export function MonthCloseView() {
         </div>
         <p className="hidden text-lg font-semibold print:block">
           Fechamento de {formatMonthLong(month)}
+          {activePortfolio ? ` · ${activePortfolio.name}` : ""}
         </p>
       </div>
 
@@ -69,12 +90,13 @@ export function MonthCloseView() {
           month={month}
           close={monthClose({
             month,
+            today: todayIso(),
             history: history.state.data,
             income: income.state.data.events,
-            trend: finance.state.kind === "ready" ? finance.state.data.trend : [],
+            trend: financeData?.trend ?? [],
           })}
-          finance={finance.state.kind === "ready" ? finance.state.data : null}
-          categories={categories.state.kind === "ready" ? categories.state.data : []}
+          finance={financeStatus}
+          categories={categories.state.kind === "ready" ? categories.state.data : null}
           hidden={hidden}
         />
       ) : null}
@@ -91,14 +113,22 @@ function Report({
 }: {
   month: string;
   close: ReturnType<typeof monthClose>;
-  finance: api.FinanceSummary | null;
-  categories: Parameters<typeof categoryBars>[1];
+  finance: FinanceStatus;
+  /** `null` enquanto carrega ou se falhou: sem nomes, os maiores gastos não aparecem. */
+  categories: Parameters<typeof categoryBars>[1] | null;
   hidden: boolean;
 }) {
   const money = (value: string) => formatMoney(value, "BRL", hidden);
-  const spending = finance
-    ? categoryBars(finance.totals, categories, "expense", "BRL").slice(0, 5)
-    : [];
+  // Os maiores pelo valor (a lista de barras põe "Sem categoria" no fim, mesmo maior).
+  const spending =
+    finance.kind === "ready" && categories
+      ? [...categoryBars(finance.data.totals, categories, "expense", "BRL")]
+          .sort((a, b) => {
+            const diff = subtractMoney(b.total, a.total);
+            return /^-?0(\.0+)?$/.test(diff) ? 0 : diff.startsWith("-") ? -1 : 1;
+          })
+          .slice(0, 5)
+      : [];
   return (
     <>
       <section aria-labelledby="fech-invest" className="flex flex-col gap-3">
@@ -157,7 +187,13 @@ function Report({
         <h2 id="fech-dia" className="font-display text-lg font-semibold">
           Dinheiro do dia a dia
         </h2>
-        {close.earned === null || close.spent === null || close.leftover === null ? (
+        {finance.kind === "loading" ? (
+          <div role="status" className="bg-surface h-28 animate-pulse rounded-2xl">
+            <span className="sr-only">Carregando Finanças do mês…</span>
+          </div>
+        ) : finance.kind === "error" ? (
+          <LoadError message={finance.message} onRetry={finance.retry} />
+        ) : close.earned === null || close.spent === null || close.leftover === null ? (
           <p className="text-muted text-sm">
             Sem movimento em Finanças neste mês. Importe o extrato ou lance os gastos para ver
             quanto sobrou.

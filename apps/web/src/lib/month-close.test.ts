@@ -5,6 +5,7 @@ import { monthClose } from "./month-close";
 describe("monthClose", () => {
   const base = {
     month: "2026-11",
+    today: "2026-12-01",
     history: [
       {
         month: "2026-10",
@@ -66,5 +67,66 @@ describe("monthClose", () => {
 
     expect([close.earned, close.leftover, close.savingsRate]).toEqual([null, null, null]);
     expect(close.bought).toBe("0.00");
+  });
+});
+
+describe("monthClose edges", () => {
+  const flows = (bought: string, sold: string) => [
+    { month: "2026-11", currency: "BRL" as const, bought, sold, invested: "100.00" },
+  ];
+
+  it("leaves out income still to be paid", () => {
+    const close = monthClose({
+      month: "2026-11",
+      today: "2026-11-20",
+      history: flows("0.00", "0.00"),
+      income: [
+        { pay_date: "2026-11-14", ticker: "A", amount: "10.00", currency: "BRL" as const },
+        { pay_date: "2026-11-25", ticker: "B", amount: "99.00", currency: "BRL" as const },
+      ],
+      trend: [],
+    });
+    expect(close.income).toBe("10.00");
+    expect(close.incomeByTicker.map((i) => i.ticker)).toEqual(["A"]);
+  });
+
+  it("does not say a share of the leftover became a contribution when more was sold", () => {
+    const close = monthClose({
+      month: "2026-11",
+      today: "2026-12-01",
+      history: flows("100.00", "300.00"),
+      income: [],
+      trend: [{ month: "2026-11", currency: "BRL" as const, income: "1000.00", expense: "500.00" }],
+    });
+    expect(close.netContribution).toBe("-200.00");
+    expect(close.investedOfLeftover).toBeNull();
+  });
+
+  it("has a negative leftover and rate when more went out than came in", () => {
+    const close = monthClose({
+      month: "2026-11",
+      today: "2026-12-01",
+      history: [],
+      income: [],
+      trend: [
+        { month: "2026-11", currency: "BRL" as const, income: "1000.00", expense: "1200.00" },
+      ],
+    });
+    expect([close.leftover, close.savingsRate, close.investedOfLeftover]).toEqual([
+      "-200.00",
+      "-20.0",
+      null,
+    ]);
+  });
+
+  it("has no savings rate without income", () => {
+    const close = monthClose({
+      month: "2026-11",
+      today: "2026-12-01",
+      history: [],
+      income: [],
+      trend: [{ month: "2026-11", currency: "BRL" as const, income: "0.00", expense: "50.00" }],
+    });
+    expect(close.savingsRate).toBeNull();
   });
 });
