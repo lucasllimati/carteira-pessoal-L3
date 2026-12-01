@@ -26,7 +26,7 @@ from carteira.api.deps import (
 )
 from carteira.api.deps import income as income_repository
 from carteira.api.formatting import cents, index, index_out, pct_out
-from carteira.api.report_gate import ReportBusyError, ReportGate, get_series_gate
+from carteira.api.report_gate import ReportBusyError, ReportGate, get_returns_gate
 from carteira.api.routes.portfolio import get_history_provider, get_quote_provider
 from carteira.application import returns as returns_cases
 from carteira.application import value_history as value_history_cases
@@ -75,7 +75,7 @@ class ReturnsOut(BaseModel):
 def portfolio_returns(
     *,
     user_id: CurrentUserId,
-    gate: Annotated[ReportGate, Depends(get_series_gate)],
+    gate: Annotated[ReportGate, Depends(get_returns_gate)],
     repo: Annotated[LedgerRepository, Depends(ledger)],
     asset_repo: Annotated[AssetRepository, Depends(assets)],
     income: Annotated[IncomeRepository, Depends(income_repository)],

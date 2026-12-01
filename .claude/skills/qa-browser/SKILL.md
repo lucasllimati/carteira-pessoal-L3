@@ -26,7 +26,7 @@ bash $Q web      # web em 127.0.0.1:3029
 ```
 
 `bash $Q status` mostra o que está de pé e `bash $Q stop` derruba API e web.
-As portas mudam por `QA_API_PORT`, `QA_WEB_PORT` e `QA_DB_PORT`. Os arquivos (chave
+As portas mudam por `QA_API_PORT`, `QA_WEB_PORT` e `QA_DB_PORT`. CDI e IPCA do Banco Central ficam desligados; para testá-los, suba a API com `BENCHMARKS_ENABLED=true bash $Q api` (só o código da série e as datas saem). Os arquivos (chave
 de demonstração) ficam em `QA_DIR`, que por padrão é `$TMPDIR/carteira-qa`.
 
 Mudou só a API? Reinicie `api`. Mudou a web? `stop`, `build`, e suba `web` de novo.

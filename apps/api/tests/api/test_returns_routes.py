@@ -206,18 +206,18 @@ def test_someone_elses_portfolio_is_not_found(api: TestClient, fakes: None) -> N
 
 
 def test_one_returns_per_person_at_a_time(api: TestClient, fakes: None) -> None:
-    from carteira.api.report_gate import ReportBusyError, get_series_gate  # noqa: PLC0415
+    from carteira.api.report_gate import ReportBusyError, get_returns_gate  # noqa: PLC0415
 
     class Busy:
         def slot(self, _user: object) -> object:
             raise ReportBusyError(per_user=True)
 
     sign_up(api)
-    api.app.dependency_overrides[get_series_gate] = Busy  # type: ignore[attr-defined]
+    api.app.dependency_overrides[get_returns_gate] = Busy  # type: ignore[attr-defined]
     try:
         response = api.get("/portfolio/returns", headers=WEB)
     finally:
-        api.app.dependency_overrides.pop(get_series_gate, None)  # type: ignore[attr-defined]
+        api.app.dependency_overrides.pop(get_returns_gate, None)  # type: ignore[attr-defined]
 
     assert response.status_code == 429
 

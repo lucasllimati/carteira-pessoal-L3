@@ -83,7 +83,9 @@ export function IndexChart({
             .map((_, i) => i)
             .filter((i) => i === last || dates[i + 1].slice(0, 7) !== dates[i].slice(0, 7))
         : dates.map((_, i) => i);
-    const ticks = [high, 100, low].filter((v, i, list) => list.indexOf(v) === i);
+    // O 100 (0%) sempre; o maior e o menor só quando não encostam nele (rótulos sobrepostos).
+    const room = (top - bottom) * 0.12;
+    const ticks = [...(high - 100 > room ? [high] : []), 100, ...(100 - low > room ? [low] : [])];
     return { days, xs, y, paths, labels: labelIndexes(days, MAX_LABELS), rows, ticks };
   }, [dates, series]);
 

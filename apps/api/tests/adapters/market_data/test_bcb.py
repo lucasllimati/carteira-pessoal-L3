@@ -132,3 +132,30 @@ def test_a_long_range_stops_at_the_total_deadline_without_remembering_the_rest()
     cdi.daily_cdi(date(2000, 1, 3), date(2026, 1, 9))
 
     assert 0 < len(seen) < 6  # 26 anos seriam 6 blocos
+
+
+def test_the_most_recent_chunk_is_asked_first() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return ok([])
+
+    cdi = BcbCdiProvider(httpx.Client(transport=httpx.MockTransport(handler)))
+
+    cdi.daily_cdi(date(2010, 1, 4), date(2026, 1, 9))
+
+    assert seen[0].url.params["dataFinal"] == "09/01/2026"
+
+
+def test_ipca_dated_on_the_first_of_the_month_of_a_mid_month_start_is_kept() -> None:
+    """O SGS data o IPCA no dia 1º: pedir a partir de 30/11 traz o de 01/11."""
+    ipca, _ = ipca_provider(
+        lambda _: ok(
+            [{"data": "01/11/2021", "valor": "0.95"}, {"data": "01/12/2021", "valor": "0.73"}]
+        )
+    )
+
+    rates = ipca.monthly_ipca(date(2021, 11, 30), date(2021, 12, 31))
+
+    assert rates == {YearMonth(2021, 11): Decimal("0.95"), YearMonth(2021, 12): Decimal("0.73")}

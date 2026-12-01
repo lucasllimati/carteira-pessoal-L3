@@ -52,6 +52,7 @@ class _SgsProvider:
     _URL = SGS_CDI_URL
     _RANGE = (Decimal(0), MAX_DAILY_RATE)
     _NAME = "cdi"
+    _MONTHLY = False
 
     def __init__(
         self, client: httpx.Client | None = None, clock: Callable[[], float] = time.monotonic
@@ -69,16 +70,22 @@ class _SgsProvider:
         self._lock = Lock()
 
     def _series(self, start: date, end: date) -> dict[date, Decimal]:
-        rates: dict[date, Decimal] = {}
+        # Blocos fixos a partir do início (a chave do cache não muda com o fim), pedidos do
+        # mais recente para o mais antigo: se o prazo acabar, falta o passado distante, que
+        # a comparação dispensa, e não os meses recentes.
+        chunks: list[tuple[date, date]] = []
         chunk_start = start
-        deadline = self._clock() + TOTAL_DEADLINE_SECONDS
         while chunk_start <= end:
+            chunk_end = min(end, chunk_start + timedelta(days=CHUNK_DAYS))
+            chunks.append((chunk_start, chunk_end))
+            chunk_start = chunk_end + timedelta(days=1)
+        rates: dict[date, Decimal] = {}
+        deadline = self._clock() + TOTAL_DEADLINE_SECONDS
+        for low, high in reversed(chunks):
             if self._clock() > deadline:
                 logger.debug("%s fetch stopped at the total deadline", self._NAME)
                 break
-            chunk_end = min(end, chunk_start + timedelta(days=CHUNK_DAYS))
-            rates.update(self._chunk(chunk_start, chunk_end))
-            chunk_start = chunk_end + timedelta(days=1)
+            rates.update(self._chunk(low, high))
         return rates
 
     def _chunk(self, start: date, end: date) -> dict[date, Decimal]:
@@ -117,7 +124,9 @@ class _SgsProvider:
                 body.extend(chunk)
                 if len(body) > MAX_RESPONSE_BYTES:
                     return {}
-        return _parse(bytes(body), start, end, self._RANGE)
+        # Série mensal: o SGS data o mês no dia 1º, mesmo pedindo a partir do meio dele.
+        first = start.replace(day=1) if self._MONTHLY else start
+        return _parse(bytes(body), first, end, self._RANGE)
 
 
 class BcbCdiProvider(_SgsProvider):
@@ -133,6 +142,7 @@ class BcbIpcaProvider(_SgsProvider):
     _URL = SGS_IPCA_URL
     _RANGE = IPCA_RANGE
     _NAME = "ipca"
+    _MONTHLY = True
 
     def monthly_ipca(self, start: date, end: date) -> dict[YearMonth, Decimal]:
         return {YearMonth.from_date(day): rate for day, rate in self._series(start, end).items()}

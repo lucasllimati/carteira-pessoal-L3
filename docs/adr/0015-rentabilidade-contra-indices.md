@@ -20,7 +20,7 @@ A evolução mostra aplicado × valor de mercado, mas não responde "minha carte
   - Fica só num **cache em memória** do processo: são poucos pontos, e a tabela `index_rates` exige taxa diária entre 0 e 1%, enquanto o IPCA pode ser negativo ou passar disso.
   - Cada mês entra inteiro a partir do seguinte ao início; o mês ainda não divulgado repete o último índice.
 - **Ibovespa (`^BVSP`):** pelo mesmo provedor e cache de fechamentos dos ativos (`price_history`), **só com o opt-in de cotações**. O símbolo começa com `^`, então não ganha o `.SA` dos ativos da B3. Só sai o símbolo do índice.
-- **Rota:** `GET /portfolio/returns?currency=` (+ `quotes=true`), atrás da trava de séries (`get_series_gate`, 429/503), da pessoa e da carteira em uso. Devolve os pontos (carteira, CDI, IPCA e Ibovespa em base 100, e a queda), os meses e os totais.
+- **Rota:** `GET /portfolio/returns?currency=` (+ `quotes=true`), atrás de uma trava própria (`get_returns_gate`, 429/503: uma por pessoa e poucas no processo; separada da trava da série de valor, porque a Análise pede as duas juntas), da pessoa e da carteira em uso. Devolve os pontos (carteira, CDI, IPCA e Ibovespa em base 100, e a queda), os meses e os totais.
 - **Sem cotações:** o valor de cada dia seria o custo, e a rentabilidade, só proventos e vendas acima do custo. A tela pede para ligar as cotações em vez de mostrar um número enganoso.
 - **Preço velho:** para a rentabilidade, o último fechamento vale por mais velho que seja; cair para o custo e voltar criaria uma queda falsa.
 - **Provento sem base:** um provento pago depois de vender tudo entra no próximo período com dinheiro investido.

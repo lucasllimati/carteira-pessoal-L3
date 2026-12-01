@@ -31,6 +31,7 @@ _HUNDRED = Decimal(100)
 _ZERO = Decimal(0)
 _SLACK = timedelta(days=7)  # CDI: começo e fim podem cair num feriado longo
 _MAX_GAP = timedelta(days=10)
+_IPCA_LAG_MONTHS = 3
 
 
 @dataclass(frozen=True, slots=True)
@@ -197,6 +198,11 @@ def monthly_index(
         return []
     begin = YearMonth.from_date(days[0])
     months = sorted(m for m in monthly if begin < m <= YearMonth.from_date(days[-1]))
+    # O IPCA sai com uns 40 dias de atraso; mais que três meses sem dado no fim é falta
+    # de dado (busca cortada), não atraso: sem comparação.
+    required = YearMonth.from_date(days[-1]).shift(-_IPCA_LAG_MONTHS)
+    if required > begin and (not months or months[-1] < required):
+        return [None] * len(days)
     expected = begin.next()
     for month in months:
         if month != expected:

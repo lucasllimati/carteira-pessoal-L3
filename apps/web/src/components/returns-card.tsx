@@ -239,7 +239,7 @@ function MonthTable({ rows, hidden }: { rows: YearRow[]; hidden: boolean }) {
                   >
                     {cell ? formatPercent(cell.portfolio, hidden) : "–"}
                     {cell?.cdi && (
-                      <span className="text-muted block text-[10px]">
+                      <span className="text-ink block text-[11px]">
                         CDI {formatPercent(cell.cdi, hidden)}
                       </span>
                     )}

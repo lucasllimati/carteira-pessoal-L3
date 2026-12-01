@@ -31,7 +31,7 @@ qa_env() {
   APP_MASTER_KEY="$(cat "$QA_DIR/master_key.txt")"
   export APP_MASTER_KEY
   export APP_SESSION_SECRET="qa-session-secret-only-for-local-demo-0123456789"
-  export ALLOW_REGISTRATION=true BENCHMARKS_ENABLED=false
+  export ALLOW_REGISTRATION=true BENCHMARKS_ENABLED="${BENCHMARKS_ENABLED:-false}"
 }
 
 port_pids() {

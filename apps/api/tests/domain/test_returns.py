@@ -272,3 +272,10 @@ def test_the_period_total_needs_the_first_point() -> None:
     assert f"{period_pct([Decimal(100), None, Decimal(110)]):.2f}" == "10.00"
     assert period_pct([None, Decimal(100), Decimal(110)]) is None
     assert period_pct([Decimal(100)]) is None
+
+
+def test_ipca_without_the_recent_months_is_no_comparison() -> None:
+    days = [date(2025, 3, 10), date(2026, 11, 30)]
+    old = {YearMonth(2020, 1): Decimal("0.2"), YearMonth(2020, 2): Decimal("0.3")}
+
+    assert monthly_index(days, old) == [None, None]
