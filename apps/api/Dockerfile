@@ -2,7 +2,7 @@
 # Imagens fixadas por versão + digest. O Python fica na versão do projeto
 # (requires-python); o Dependabot só propõe novos digests da 3.12, nunca troca
 # de versão (ver .github/dependabot.yml).
-FROM python:3.12-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b AS build
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS build
 COPY --from=ghcr.io/astral-sh/uv:0.13.5@sha256:32a7bb39b496babbd997b0a39a4d66c126bdaf5661b302bf6f06abda8deca6ff /uv /bin/uv
 WORKDIR /app
 # UV_PYTHON_DOWNLOADS=never: se o Python da imagem não satisfizer requires-python,
@@ -12,7 +12,7 @@ COPY pyproject.toml uv.lock ./
 COPY apps/api ./apps/api
 RUN uv sync --frozen --no-dev --no-editable
 
-FROM python:3.12-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 # Aplica as correções de segurança do Debian publicadas depois da imagem base
 # (ex.: zlib1g CVE-2026-76844/85091 apontadas pelo Trivy) e cria usuário sem root.
 RUN apt-get update \
