@@ -106,8 +106,11 @@ def test_backup_and_check_round_trip(
 
 
 def test_another_key_cannot_check_the_backup(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # Igual ao CI: sem o `.env` da máquina (outra pasta) e com uma chave de teste.
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("APP_MASTER_KEY", MASTER)
     _, public = new_key_pair()
     other_file = tmp_path / "outra.agekey"
     keygen(other_file, forbidden=[])
