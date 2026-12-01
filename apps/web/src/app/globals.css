@@ -265,3 +265,51 @@ body {
     animation-duration: 0.01ms !important;
   }
 }
+
+/* Impressão (Fechamento do mês em PDF): sempre nas cores do tema claro. Com tema escuro, o
+   navegador descarta os fundos e o texto claro sumiria no papel branco. */
+@media print {
+  :root,
+  :root:not([data-theme]),
+  :root[data-theme],
+  [data-theme] {
+    --bg: #f1f3ef;
+    --surface: #ffffff;
+    --mist: #e6ebe5;
+    --line: #d6ded6;
+    --ink: #0f1d16;
+    --muted: #55675c;
+    --brand: #0f4d3a;
+    --brand-strong: #0a3a2b;
+    --on-brand: #f4f8f3;
+    /* Painel do patrimônio: o único bloco escuro da tela. */
+    --panel: #0f4d3a;
+    --on-panel: #f4f8f3;
+    --on-panel-muted: #b5cdbf;
+    --panel-line: #2b6852;
+    --gain-on-panel: #8fe3b5;
+    --loss-on-panel: #ffb3a7;
+    /* Ipê: preenchimentos e indicadores; texto em fundo claro usa o --accent-ink. */
+    --accent: #f2b705;
+    --accent-ink: #7a5800;
+    --on-accent: #1f1600;
+    --chart: #0e7c55;
+    /* Duas séries (compras × vendas), validadas pela skill dataviz no claro e no escuro. */
+    --series-1: #0e7c55;
+    --series-2: #b07c00;
+    --gain: #17784b;
+    --loss: #b3261e;
+    --warn-bg: #fdf1d2;
+    --warn-ink: #6b4a00;
+    /* Fatias da distribuição: categóricas em ordem fixa, validadas pela skill dataviz. */
+    --cat-1: #2a78d6;
+    --cat-2: #eb6834;
+    --cat-3: #1baf7a;
+    --cat-4: #eda100;
+    --cat-5: #e87ba4;
+    --cat-6: #6250d6;
+    --cat-7: #008300;
+    --cat-other: #a8a8a3;
+    color-scheme: light;
+  }
+}

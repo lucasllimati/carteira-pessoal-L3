@@ -37,8 +37,18 @@ export type MonthClose = {
 
 const ZERO = /^-?0(\.0+)?$/;
 
+function sign(value: string): number {
+  return ZERO.test(value) ? 0 : value.startsWith("-") ? -1 : 1;
+}
+
+function isPositive(value: string): boolean {
+  return sign(value) > 0;
+}
+
 export function monthClose(input: {
   month: string;
+  /** AAAA-MM-DD: provento com pagamento depois de hoje ainda não foi recebido. */
+  today: string;
   history: Flow[];
   income: Income[];
   trend: FinanceMonthFlow[];
@@ -48,13 +58,14 @@ export function monthClose(input: {
   const sold = flow?.sold ?? "0.00";
   const netContribution = subtractMoney(bought, sold);
   const paid = input.income.filter(
-    (e) => e.currency === "BRL" && e.pay_date.startsWith(`${input.month}-`),
+    (e) =>
+      e.currency === "BRL" && e.pay_date.startsWith(`${input.month}-`) && e.pay_date <= input.today,
   );
   const byTicker = new Map<string, string[]>();
   for (const e of paid) byTicker.set(e.ticker, [...(byTicker.get(e.ticker) ?? []), e.amount]);
   const incomeByTicker = [...byTicker.entries()]
     .map(([ticker, amounts]) => ({ ticker, amount: sumMoney(amounts) }))
-    .sort((a, b) => Number(b.amount) - Number(a.amount));
+    .sort((a, b) => sign(subtractMoney(b.amount, a.amount)));
   const finance = input.trend.find((f) => f.month === input.month && f.currency === "BRL");
   const leftover = finance ? subtractMoney(finance.income, finance.expense) : null;
   const positiveLeftover = leftover !== null && !leftover.startsWith("-") && !ZERO.test(leftover);
@@ -72,7 +83,10 @@ export function monthClose(input: {
       finance && !ZERO.test(finance.income) && leftover !== null
         ? percentOf(leftover, finance.income)
         : null,
+    // Só quando sobrou e entrou dinheiro na bolsa: vendeu mais do que comprou, não há "%".
     investedOfLeftover:
-      positiveLeftover && leftover !== null ? percentOf(netContribution, leftover) : null,
+      positiveLeftover && leftover !== null && isPositive(netContribution)
+        ? percentOf(netContribution, leftover)
+        : null,
   };
 }

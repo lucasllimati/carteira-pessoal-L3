@@ -251,7 +251,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </Link>
             </div>
           </header>
-          {offline && <OfflineBanner />}
+          {offline && (
+            <div className="print:hidden">
+              <OfflineBanner />
+            </div>
+          )}
 
           <main
             // Trocar de carteira remonta a página: cada tela recarrega os dados dela. A tela
