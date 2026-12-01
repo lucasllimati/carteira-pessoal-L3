@@ -13,7 +13,7 @@ from testcontainers.community.postgres import PostgresContainer
 from carteira.adapters.persistence.repositories import UserRepository
 from carteira.admin import current_migration, keygen, main, run_backup, run_check
 from carteira.core.backup import BackupError, backup_name, encrypt, new_key_pair
-from carteira.core.config import Settings
+from carteira.core.config import Settings, get_settings
 
 NOW = datetime(2026, 11, 23, 6, 0, tzinfo=UTC)
 MASTER = base64.b64encode(b"k" * 32).decode()
@@ -108,8 +108,11 @@ def test_backup_and_check_round_trip(
 def test_another_key_cannot_check_the_backup(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # Igual ao CI: sem o `.env` da máquina (outra pasta) e com uma chave de teste.
+    # Igual ao CI: sem o `.env` da máquina (outra pasta) e com uma chave de teste. As
+    # configurações ficam em cache na sessão (`get_settings`): limpa antes e depois, senão
+    # vale a chave de quem montou o cache primeiro (o `.env` local, ou nada no CI).
     monkeypatch.chdir(tmp_path)
+    get_settings.cache_clear()
     monkeypatch.setenv("APP_MASTER_KEY", MASTER)
     _, public = new_key_pair()
     other_file = tmp_path / "outra.agekey"
@@ -117,7 +120,10 @@ def test_another_key_cannot_check_the_backup(
     sealed = tmp_path / backup_name(NOW)
     sealed.write_bytes(encrypt(b"PGDMP", public))
 
-    code = main(["backup-check", str(sealed), "--identity", str(other_file)])
+    try:
+        code = main(["backup-check", str(sealed), "--identity", str(other_file)])
+    finally:
+        get_settings.cache_clear()
 
     assert code == 1
     assert "chave" in capsys.readouterr().err
