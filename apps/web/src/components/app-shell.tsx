@@ -13,6 +13,7 @@ import {
   AccountIcon,
   AnalysisIcon,
   BudgetIcon,
+  CalendarIcon,
   EntriesIcon,
   EyeIcon,
   EyeOffIcon,
@@ -55,6 +56,7 @@ const GROUPS: { label: string | null; items: NavItem[] }[] = [
       { href: "/analise", label: "Análise", Icon: AnalysisIcon },
       INCOME,
       { href: "/imposto", label: "Imposto de renda", Icon: TaxIcon },
+      { href: "/fechamento", label: "Fechamento do mês", Icon: CalendarIcon },
     ],
   },
   {
@@ -172,7 +174,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         <aside
           aria-label="Menu lateral"
-          className="sticky top-0 hidden h-screen w-56 shrink-0 flex-col px-3 py-6 lg:flex"
+          className="sticky top-0 hidden h-screen w-56 shrink-0 flex-col px-3 py-6 lg:flex print:hidden"
         >
           <Link href="/" className="mb-8 px-2" aria-label="Carteira: visão geral">
             <Wordmark />
@@ -219,7 +221,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="bg-bg/85 sticky top-0 z-20 flex w-full max-w-[1600px] items-center justify-between gap-3 px-4 py-3 backdrop-blur sm:px-6 lg:px-8 lg:pt-6">
+          <header className="bg-bg/85 sticky top-0 z-20 flex w-full max-w-[1600px] items-center justify-between gap-3 px-4 py-3 backdrop-blur sm:px-6 lg:px-8 lg:pt-6 print:hidden">
             <Link href="/" className="lg:hidden" aria-label="Carteira: visão geral">
               <BrandMark className="size-8" />
             </Link>
@@ -264,7 +266,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         <nav
           aria-label="Principal"
-          className="border-line bg-surface/95 fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+          className="border-line bg-surface/95 fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden print:hidden"
         >
           {MOBILE_LEFT.map((item) => (
             <MobileLink key={item.href} item={item} pathname={pathname} />

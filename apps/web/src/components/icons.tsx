@@ -50,6 +50,12 @@ export const TaxIcon = (p: IconProps) => (
     <path d="M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6" />
   </Svg>
 );
+export const CalendarIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="3" y="5" width="18" height="16" rx="2" />
+    <path d="M3 10h18M8 3v4M16 3v4M8 14h3" />
+  </Svg>
+);
 export const BudgetIcon = (p: IconProps) => (
   <Svg {...p}>
     <rect x="3" y="6" width="18" height="13" rx="2" />

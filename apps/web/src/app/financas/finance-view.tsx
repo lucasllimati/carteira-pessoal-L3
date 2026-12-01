@@ -153,7 +153,13 @@ export function FinanceView() {
   );
 }
 
-function MonthNav({ month, onChange }: { month: string; onChange: (month: string) => void }) {
+export function MonthNav({
+  month,
+  onChange,
+}: {
+  month: string;
+  onChange: (month: string) => void;
+}) {
   const long = formatMonthLong(month);
   const label = long.charAt(0).toUpperCase() + long.slice(1);
   return (

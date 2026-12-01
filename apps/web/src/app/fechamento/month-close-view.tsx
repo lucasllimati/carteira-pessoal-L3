@@ -1,0 +1,224 @@
+"use client";
+
+import { useCallback, useState } from "react";
+
+import { SignedMoney } from "@/components/finance";
+import { LoadError } from "@/components/load-error";
+import { usePortfolio } from "@/components/portfolio-provider";
+import { useResource } from "@/components/use-resource";
+import * as api from "@/lib/api";
+import { categoryBars, currentMonth, shiftMonth } from "@/lib/finance";
+import { formatMoney, formatMonthLong, formatShare } from "@/lib/format";
+import { monthClose } from "@/lib/month-close";
+
+import { MonthNav } from "../financas/finance-view";
+
+const TILE = "bg-surface flex flex-col gap-0.5 rounded-2xl p-4";
+
+/**
+ * Fechamento do mês (plano 2026-11-30, fase 6): num lugar só, o que aconteceu no mês em
+ * reais — aportes e vendas, proventos recebidos, quanto entrou e saiu em Finanças, o
+ * que sobrou, a taxa de poupança, quanto da sobra virou aporte e os maiores gastos.
+ * Abre no mês passado (o último fechado). "Imprimir ou salvar em PDF" usa a impressão do
+ * navegador (menu, cabeçalho e barra do celular saem da folha). Respeita "ocultar".
+ */
+export function MonthCloseView() {
+  const { hidden } = usePortfolio();
+  const [month, setMonth] = useState(() => shiftMonth(currentMonth(), -1));
+  const history = useResource(api.getHistory);
+  const income = useResource(api.getIncome);
+  const loadFinance = useCallback(() => api.getFinanceSummary(month), [month]);
+  const finance = useResource(loadFinance);
+  const categories = useResource(api.listFinanceCategories);
+
+  const loading = [history, income].some((r) => r.state.kind === "loading");
+  const failed = [history, income].find((r) => r.state.kind === "error");
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="sr-only">Fechamento do mês</h1>
+          <p className="text-muted max-w-prose text-sm">
+            O mês num lugar só: investimentos, proventos e o dinheiro do dia a dia.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-3 print:hidden">
+          <MonthNav month={month} onChange={setMonth} />
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="border-line hover:bg-mist focus-visible:outline-brand rounded-full border px-4 py-1.5 text-sm font-medium focus-visible:outline-2"
+          >
+            Imprimir ou salvar em PDF
+          </button>
+        </div>
+        <p className="hidden text-lg font-semibold print:block">
+          Fechamento de {formatMonthLong(month)}
+        </p>
+      </div>
+
+      {loading ? (
+        <div role="status" className="bg-surface h-48 animate-pulse rounded-2xl">
+          <span className="sr-only">Montando o fechamento…</span>
+        </div>
+      ) : failed && failed.state.kind === "error" ? (
+        <LoadError message={failed.state.message} onRetry={failed.reload} />
+      ) : history.state.kind === "ready" && income.state.kind === "ready" ? (
+        <Report
+          month={month}
+          close={monthClose({
+            month,
+            history: history.state.data,
+            income: income.state.data.events,
+            trend: finance.state.kind === "ready" ? finance.state.data.trend : [],
+          })}
+          finance={finance.state.kind === "ready" ? finance.state.data : null}
+          categories={categories.state.kind === "ready" ? categories.state.data : []}
+          hidden={hidden}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function Report({
+  month,
+  close,
+  finance,
+  categories,
+  hidden,
+}: {
+  month: string;
+  close: ReturnType<typeof monthClose>;
+  finance: api.FinanceSummary | null;
+  categories: Parameters<typeof categoryBars>[1];
+  hidden: boolean;
+}) {
+  const money = (value: string) => formatMoney(value, "BRL", hidden);
+  const spending = finance
+    ? categoryBars(finance.totals, categories, "expense", "BRL").slice(0, 5)
+    : [];
+  return (
+    <>
+      <section aria-labelledby="fech-invest" className="flex flex-col gap-3">
+        <h2 id="fech-invest" className="font-display text-lg font-semibold">
+          Investimentos
+        </h2>
+        <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className={TILE}>
+            <dt className="text-muted text-sm">Compras</dt>
+            <dd className="text-xl font-semibold tabular-nums">{money(close.bought)}</dd>
+          </div>
+          <div className={TILE}>
+            <dt className="text-muted text-sm">Vendas</dt>
+            <dd className="text-xl font-semibold tabular-nums">{money(close.sold)}</dd>
+          </div>
+          <div className={TILE}>
+            <dt className="text-muted text-sm">Aporte líquido</dt>
+            <dd className="text-xl">
+              <SignedMoney
+                amount={close.netContribution}
+                currency="BRL"
+                hidden={hidden}
+                gainLabel="entrou na bolsa"
+                lossLabel="saiu da bolsa"
+              />
+            </dd>
+          </div>
+          <div className={TILE}>
+            <dt className="text-muted text-sm">Aplicado no fim do mês</dt>
+            <dd className="text-xl font-semibold tabular-nums">
+              {close.invested === null ? "—" : money(close.invested)}
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      <section aria-labelledby="fech-proventos" className="flex flex-col gap-3">
+        <h2 id="fech-proventos" className="font-display text-lg font-semibold">
+          Proventos recebidos: {money(close.income)}
+        </h2>
+        {close.incomeByTicker.length === 0 ? (
+          <p className="text-muted text-sm">Nenhum provento caiu em {formatMonthLong(month)}.</p>
+        ) : (
+          <ul className="bg-surface divide-line divide-y rounded-2xl text-sm">
+            {close.incomeByTicker.map((item) => (
+              <li key={item.ticker} className="flex justify-between gap-3 px-4 py-2.5">
+                <span className="font-semibold">{item.ticker}</span>
+                <span className="tabular-nums">{money(item.amount)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section aria-labelledby="fech-dia" className="flex flex-col gap-3">
+        <h2 id="fech-dia" className="font-display text-lg font-semibold">
+          Dinheiro do dia a dia
+        </h2>
+        {close.earned === null || close.spent === null || close.leftover === null ? (
+          <p className="text-muted text-sm">
+            Sem movimento em Finanças neste mês. Importe o extrato ou lance os gastos para ver
+            quanto sobrou.
+          </p>
+        ) : (
+          <>
+            <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className={TILE}>
+                <dt className="text-muted text-sm">Entrou</dt>
+                <dd className="text-xl font-semibold tabular-nums">{money(close.earned)}</dd>
+              </div>
+              <div className={TILE}>
+                <dt className="text-muted text-sm">Saiu</dt>
+                <dd className="text-xl font-semibold tabular-nums">{money(close.spent)}</dd>
+              </div>
+              <div className={TILE}>
+                <dt className="text-muted text-sm">Sobrou</dt>
+                <dd className="text-xl">
+                  <SignedMoney
+                    amount={close.leftover}
+                    currency="BRL"
+                    hidden={hidden}
+                    gainLabel="sobrou"
+                    lossLabel="faltou"
+                  />
+                </dd>
+              </div>
+              <div className={TILE}>
+                <dt className="text-muted text-sm">Taxa de poupança</dt>
+                <dd className="text-xl font-semibold tabular-nums">
+                  {close.savingsRate === null ? "—" : formatShare(close.savingsRate, hidden)}
+                </dd>
+                {close.investedOfLeftover !== null && (
+                  <dd className="text-muted text-xs">
+                    {formatShare(close.investedOfLeftover, hidden)} da sobra virou aporte
+                  </dd>
+                )}
+              </div>
+            </dl>
+            {spending.length > 0 && (
+              <div className="flex flex-col gap-2">
+                <h3 className="font-semibold">Maiores gastos</h3>
+                <ol className="bg-surface divide-line divide-y rounded-2xl text-sm">
+                  {spending.map((bar) => (
+                    <li key={bar.key} className="flex justify-between gap-3 px-4 py-2.5">
+                      <span>
+                        {bar.label}
+                        <span className="text-muted">
+                          {" "}
+                          · {bar.count} lançamento{bar.count === 1 ? "" : "s"}
+                        </span>
+                      </span>
+                      <span className="tabular-nums">{money(bar.total)}</span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            )}
+          </>
+        )}
+      </section>
+    </>
+  );
+}

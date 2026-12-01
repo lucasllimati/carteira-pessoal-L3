@@ -5,6 +5,7 @@ import {
   AccountIcon,
   AnalysisIcon,
   BudgetIcon,
+  CalendarIcon,
   EntriesIcon,
   FixedIncomeIcon,
   ImportIcon,
@@ -25,6 +26,7 @@ export const metadata: Metadata = { title: "Mais" };
 const PORTFOLIO = [
   { href: "/analise", label: "Análise e oportunidades", Icon: AnalysisIcon },
   { href: "/imposto", label: "Imposto de renda", Icon: TaxIcon },
+  { href: "/fechamento", label: "Fechamento do mês", Icon: CalendarIcon },
   { href: "/renda-fixa", label: "Renda fixa e outros", Icon: FixedIncomeIcon },
   { href: "/reserva", label: "Reserva de emergência", Icon: ReserveIcon },
   { href: "/lancamentos", label: "Lançamentos", Icon: EntriesIcon },
