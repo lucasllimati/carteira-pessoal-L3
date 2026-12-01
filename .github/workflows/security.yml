@@ -3,15 +3,26 @@ name: security
 # Actions fixadas por SHA de commit (tags podem ser movidas/apagadas, como
 # aconteceu com aquasecurity/trivy-action). O Dependabot atualiza os SHAs.
 
+# Como a CI: roda no PR e na varredura semanal, não de novo no merge (cota de Actions).
+# Exceção: o gitleaks roda em todo push na main (~1 min). Sem secret scanning do GitHub no
+# plano gratuito, um segredo enviado direto para a main ficaria até 7 dias sem alerta. Os
+# outros jobs são pulados no push (job pulado não gasta minutos).
 on:
   pull_request:
   push:
     branches: [main]
   schedule:
     - cron: "0 9 * * 1" # segunda 06h BRT: DAST + varredura completa
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+# Só o PR cancela a execução anterior (a nova cobre todos os commits). No push, cancelar
+# deixaria commits sem gitleaks; o semanal (com o DAST) nunca é cancelado por um disparo.
+concurrency:
+  group: security-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   secrets:
@@ -30,6 +41,7 @@ jobs:
 
   dependencies:
     name: dependency audit
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -47,6 +59,7 @@ jobs:
 
   sast:
     name: semgrep
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     container: semgrep/semgrep:1.184.0@sha256:cc1b68266f267878b39739373ea9985b9a78e5d64497dd875c8de100b22695ed
     steps:
@@ -55,6 +68,7 @@ jobs:
 
   image:
     name: docker build + trivy
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

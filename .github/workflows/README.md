@@ -2,8 +2,8 @@
 
 | Arquivo | Quando roda | Jobs | Bloqueia merge? |
 |---|---|---|---|
-| `ci.yml` | Todo PR e push na `main` | **api**: ruff, format, mypy, pytest + cobertura (≥ 80%), verificação de documentação. **web**: prettier, eslint, typecheck, vitest, build. **commits** (só PR): valida cada mensagem em Conventional Commits, ignorando merges | Sim |
-| `security.yml` | Todo PR, push na `main` e segunda 06h BRT | **gitleaks** (histórico inteiro); **dependency audit** (`scripts/pip_audit_lock.py` + `pnpm audit --audit-level high`); **semgrep** (python, typescript, secrets, OWASP Top 10); **docker build + trivy** (build, *smoke test* que importa a aplicação dentro da imagem final e Trivy, que falha em HIGH/CRITICAL com correção disponível); **owasp zap baseline** (DAST, só no agendamento) | Sim |
+| `ci.yml` | Todo PR (menos os só de documentação: `*.md` e `docs/`, mas `.claude/` sempre roda), segunda 06h BRT na `main` e à mão (`workflow_dispatch`); só o PR cancela a execução anterior | **api**: ruff, format, mypy, pytest + cobertura (≥ 80%), verificação de documentação. **web**: prettier, eslint, typecheck, vitest, build. **commits** (só PR): valida cada mensagem em Conventional Commits, ignorando merges | Não: repositório privado no plano gratuito não tem branch protection; a falha avisa, a disciplina é manual |
+| `security.yml` | Todo PR, segunda 06h BRT e à mão; no push na `main`, **só o gitleaks** (os outros jobs são pulados); só o PR cancela a execução anterior | **gitleaks** (histórico inteiro); **dependency audit** (`scripts/pip_audit_lock.py` + `pnpm audit --audit-level high`); **semgrep** (python, typescript, secrets, OWASP Top 10); **docker build + trivy** (build, *smoke test* que importa a aplicação dentro da imagem final e Trivy, que falha em HIGH/CRITICAL com correção disponível); **owasp zap baseline** (DAST, só no agendamento) | Não (idem) |
 | `release.yml` | Push na `main` | **release-please**: abre/atualiza o PR de release com changelog e versão a partir dos commits | Não |
 
 ## Políticas
@@ -14,6 +14,13 @@
 - **Permissões mínimas:** `contents: read` por padrão; só o job gitleaks recebe `pull-requests: read` e só o release recebe escrita.
 - Nada de `pull_request_target` nem de interpolar texto controlado por terceiros (título/branch do PR) em `run:`.
 - Ferramentas instaladas no CI têm versão fixa (ex.: `conventional-pre-commit==4.5.0`).
+
+## Cota de minutos e e-mails
+
+- Repositório privado no plano gratuito: **2.000 minutos de Actions por mês**. Um PR consome uns 20 (CI ~13, com o pytest em ~9; segurança ~6). Até 30/11/2026 o merge rodava tudo de novo na `main`, o dobro do consumo: a cota acabou em 28/11 e todo job falhou em 4 s ("recent account payments have failed or your spending limit needs to be increased"), com um e-mail por execução. A cota volta todo dia 1º.
+- Por isso CI e segurança não rodam de novo no push para a `main` (o PR já validou o mesmo código), exceto o gitleaks, que custa ~1 min. O que entrar direto na `main` (sem PR) é testado na execução semanal ou com `gh workflow run ci`.
+- O GitHub só manda e-mail de workflow que **falha** (padrão em *Settings → Notifications → Actions*). Com a CI verde, os e-mails param; para nunca recebê-los, desmarque "Email" ali.
+- Consumo do mês: *Settings → Billing → Usage*, ou `gh api /users/<conta>/settings/billing/usage`.
 
 ## Pré-requisitos no GitHub (Settings)
 

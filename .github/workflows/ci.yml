@@ -1,16 +1,26 @@
 name: ci
 
+# Cota de Actions (repositório privado: 2.000 min/mês). O PR valida o código; o merge não
+# roda tudo de novo na main (era o dobro do consumo, e a cota estourou em nov/2026, com
+# falhas de 4 s e e-mails a cada push). Mudança só de documentação não dispara a CI (o
+# pre-commit local confere os docs). Uma execução semanal na main pega o que entrar sem PR.
 on:
   pull_request:
-  push:
-    branches: [main]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      # Skills, agentes e regras do Claude mudam o comportamento do agente: sempre checar.
+      - "!.claude/**"
+  schedule:
+    - cron: "0 9 * * 1" # segunda 06h BRT
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   api:

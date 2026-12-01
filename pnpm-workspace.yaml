@@ -4,3 +4,9 @@ packages:
 ignoredBuiltDependencies:
   - sharp
   - unrs-resolver
+
+# Correção de segurança em dependência transitiva (ESLint → cross-spawn): GHSA-ghv9-86vm-4v8m
+# (crítica, injeção de comando no Windows), corrigida na 7.1.0. Tirar quando o ESLint
+# trouxer a versão corrigida por conta própria.
+overrides:
+  cross-spawn: ">=7.1.0 <8"
