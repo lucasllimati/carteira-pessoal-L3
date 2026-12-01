@@ -40,6 +40,7 @@ export function ValueChart({
   extraName,
   heightClass = "h-56",
   names = { market: "Valor de mercado", invested: "Valor aplicado" },
+  step = "dias",
 }: {
   points: ValueChartPoint[];
   ariaLabel: string;
@@ -49,6 +50,8 @@ export function ValueChart({
   heightClass?: string;
   /** Nomes das duas linhas (o simulador usa "Saldo projetado" e "Total aportado"). */
   names?: { market: string; invested: string };
+  /** Unidade de cada ponto, para o slider ("dias" na evolução, "meses" no simulador). */
+  step?: string;
 }) {
   const [active, setActive] = useState<number | null>(null);
   const area = useRef<HTMLDivElement>(null);
@@ -197,7 +200,7 @@ export function ValueChart({
             ref={area}
             role="slider"
             tabIndex={0}
-            aria-label={`${ariaLabel}. Use as setas para andar pelos dias.`}
+            aria-label={`${ariaLabel}. Use as setas para andar pelos ${step}.`}
             aria-valuemin={0}
             aria-valuemax={last}
             aria-valuenow={active ?? last}
@@ -248,7 +251,9 @@ export function ValueChart({
         <table>
           <caption>
             {ariaLabel}
-            {drawing.rows !== points ? " (um ponto por mês; o gráfico tem todos os pregões)" : ""}
+            {drawing.rows.length !== points.length
+              ? " (um ponto por mês; o gráfico tem todos os pregões)"
+              : ""}
           </caption>
           <thead>
             <tr>

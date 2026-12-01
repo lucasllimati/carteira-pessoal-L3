@@ -6,6 +6,7 @@
  * inflação.
  */
 import { fromCents, toCents } from "./decimal";
+import { DECIMAL_HINT, parseDecimalInput } from "./forms";
 
 const ZERO = BigInt(0);
 const ONE = BigInt(1);
@@ -63,4 +64,47 @@ export function simulate(input: {
     if (target !== null && balance >= target) reachedAt = month;
   }
   return { points, reachedAt };
+}
+
+type Fields = { start: string; monthly: string; yearly: string; target: string };
+
+const MAX_CENTS = BigInt(10) ** BigInt(15); // R$ 10 trilhões
+const MAX_RATE_CENTS = BigInt(100000); // 1.000,00 % ao ano
+
+/** Erros de cada campo do simulador (vazio, negativo ou fora da faixa), em pt-BR. */
+export function simulatorInputErrors(fields: Fields): Partial<Record<keyof Fields, string>> {
+  const errors: Partial<Record<keyof Fields, string>> = {};
+  for (const key of ["start", "monthly", "target"] as const) {
+    const value = parseDecimalInput(fields[key], 2);
+    if (value === null || value.startsWith("-")) {
+      errors[key] = `Informe um valor (${DECIMAL_HINT}).`;
+    } else if (toCents(value) > MAX_CENTS) {
+      errors[key] = "Use até R$ 10 trilhões.";
+    }
+  }
+  const rate = parseDecimalInput(fields.yearly, 2);
+  if (rate === null) {
+    errors.yearly = "Informe a taxa (ex.: 10,5).";
+  } else if (rate.startsWith("-") || toCents(rate) > MAX_RATE_CENTS) {
+    errors.yearly = "Use uma taxa entre 0% e 1.000% ao ano.";
+  }
+  return errors;
+}
+
+/** "1 ano e 2 meses" (0 meses: "agora"). */
+export function duration(months: number): string {
+  const years = Math.floor(months / 12);
+  const rest = months % 12;
+  const parts = [
+    years ? `${years} ${years === 1 ? "ano" : "anos"}` : "",
+    rest ? `${rest} ${rest === 1 ? "mês" : "meses"}` : "",
+  ].filter(Boolean);
+  return parts.length ? parts.join(" e ") : "agora";
+}
+
+/** A frase do resultado: já tem, chega em N, ou não chega no horizonte de 50 anos. */
+export function reachedText(reachedAt: number | null): string {
+  if (reachedAt === null) return "Em 50 anos você não chega à meta com esses números.";
+  if (reachedAt === 0) return "Você já tem o valor da meta.";
+  return `Você chega à meta em ${duration(reachedAt)}`;
 }

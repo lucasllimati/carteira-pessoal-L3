@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { monthlyRate, simulate } from "./planning";
+import { monthlyRate, reachedText, simulate, simulatorInputErrors } from "./planning";
 
 describe("monthlyRate", () => {
   it("turns a yearly rate into the equivalent monthly one", () => {
@@ -60,5 +60,57 @@ describe("simulate", () => {
         months: 12,
       }).reachedAt,
     ).toBe(0);
+  });
+});
+
+describe("simulate rounding", () => {
+  it("rounds a half cent of interest to the even cent", () => {
+    // 0,50 a 1% = 0,005 → 0,00 (par); 1,50 a 1% = 0,015 → 0,02 (par)
+    const low = simulate({
+      start: "0.50",
+      monthly: "0.00",
+      monthlyRatePct: "1",
+      target: null,
+      months: 1,
+    });
+    const high = simulate({
+      start: "1.50",
+      monthly: "0.00",
+      monthlyRatePct: "1",
+      target: null,
+      months: 1,
+    });
+    expect([low.points[1].balance, high.points[1].balance]).toEqual(["0.50", "1.52"]);
+  });
+});
+
+describe("simulatorInputErrors", () => {
+  it("names each field that is missing, negative or out of range", () => {
+    expect(
+      simulatorInputErrors({ start: "abc", monthly: "-1", yearly: "5000", target: "1e30" }),
+    ).toEqual({
+      start: "Informe um valor (use vírgula para os centavos, como 10,50).",
+      monthly: "Informe um valor (use vírgula para os centavos, como 10,50).",
+      yearly: "Use uma taxa entre 0% e 1.000% ao ano.",
+      target: "Informe um valor (use vírgula para os centavos, como 10,50).",
+    });
+    expect(
+      simulatorInputErrors({
+        start: "100",
+        monthly: "10",
+        yearly: "10,5",
+        target: "99999999999999",
+      }),
+    ).toEqual({
+      target: "Use até R$ 10 trilhões.",
+    });
+  });
+});
+
+describe("reachedText", () => {
+  it("says the target is already there at month 0", () => {
+    expect(reachedText(0)).toBe("Você já tem o valor da meta.");
+    expect(reachedText(null)).toBe("Em 50 anos você não chega à meta com esses números.");
+    expect(reachedText(14)).toBe("Você chega à meta em 1 ano e 2 meses");
   });
 });
