@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.14.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.13.0...v1.14.0) (2026-12-02)
+
+
+### Features
+
+* **finance:** projected balance for the next 12 months ([c769ced](https://github.com/lucasllimati/carteira-pessoal-L3/commit/c769ced71af52eb473097a21c87d864a430a1311))
+* **finance:** show how much of the card limit is committed ([cd6252a](https://github.com/lucasllimati/carteira-pessoal-L3/commit/cd6252a339802395c3e218f450bb0a01fc7129ad))
+* **finance:** spending calendar and category spending month by month ([b78950b](https://github.com/lucasllimati/carteira-pessoal-L3/commit/b78950bcbb7598dfcf03632e35fb518f86c69c15))
+
 ## [1.13.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.12.1...v1.13.0) (2026-12-02)
 
 
