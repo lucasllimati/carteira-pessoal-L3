@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.12.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.12.0...v1.12.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **web:** clear the new forecast form and make the 12-month table focusable ([e2413b8](https://github.com/lucasllimati/carteira-pessoal-L3/commit/e2413b8016e81adb448b45ddf130c65056196ba1))
+
 ## [1.12.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.11.0...v1.12.0) (2026-12-02)
 
 
