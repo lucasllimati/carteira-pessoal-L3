@@ -1003,10 +1003,21 @@ class OccurrenceOut(BaseModel):
     realized: str | None
 
 
+class BalanceProjectionOut(BaseModel):
+    start: str
+    income: str
+    expense: str
+    months_used: int
+    # Saldo no fim de cada um dos 12 meses (na ordem de `months`).
+    balances: list[str]
+
+
 class ProjectionOut(BaseModel):
     month: str
     months: list[ProjectionMonthOut]
     occurrences: list[OccurrenceOut]
+    # Só quando `month` é o mês de hoje e houve movimento nos últimos 3 meses.
+    balance: BalanceProjectionOut | None = None
 
 
 def _forecast_input(body: ForecastIn) -> forecast_cases.ForecastInput:
@@ -1064,12 +1075,12 @@ def delete_forecast(forecast_id: str, fin: Fin) -> Response:
 
 @router.get("/forecast")
 def forecast_projection(
-    fin: Fin, gate: Gate, month: Annotated[str, Query(pattern=_MONTH)]
+    fin: Fin, gate: Gate, today: Today, month: Annotated[str, Query(pattern=_MONTH)]
 ) -> ProjectionOut:
     """Os 12 meses a partir de `month`: previsto, parcelas dos cartões e orçamento, por
     mês e categoria, e as previsões do mês com o que já se realizou (em reais)."""
     with _gate(gate, fin.user_id), _errors():
-        result = forecast_cases.projection(fin, _calendar_month(month))
+        result = forecast_cases.projection(fin, _calendar_month(month), today)
     return ProjectionOut(
         month=str(result.month),
         months=[
@@ -1099,6 +1110,15 @@ def forecast_projection(
             )
             for o in result.occurrences
         ],
+        balance=None
+        if result.balance is None
+        else BalanceProjectionOut(
+            start=f"{result.balance.start:.2f}",
+            income=f"{result.balance.income:.2f}",
+            expense=f"{result.balance.expense:.2f}",
+            months_used=result.balance.months_used,
+            balances=[f"{b:.2f}" for b in result.balance.balances],
+        ),
     )
 
 

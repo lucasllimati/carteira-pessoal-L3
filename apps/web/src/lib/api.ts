@@ -1595,10 +1595,22 @@ export type ForecastOccurrence = {
   realized: string | null;
 };
 
+/** Saldo projetado: o de hoje + receita média − o maior entre o gasto médio e o previsto. */
+export type BalanceProjection = {
+  start: string;
+  income: string;
+  expense: string;
+  months_used: number;
+  /** No fim de cada um dos 12 meses, na ordem de `months`. */
+  balances: string[];
+};
+
 export type ForecastProjection = {
   month: string;
   months: ProjectionMonth[];
   occurrences: ForecastOccurrence[];
+  /** Só quando a projeção começa no mês de hoje e houve movimento nos últimos 3 meses. */
+  balance: BalanceProjection | null;
 };
 
 export const listForecasts = () => request<Forecast[]>("/finance/forecasts");

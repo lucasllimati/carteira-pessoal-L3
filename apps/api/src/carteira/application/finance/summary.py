@@ -151,3 +151,27 @@ def month_summary(fin: Finance, month: YearMonth) -> MonthSummary:
     flows = fin.repo.month_flows(fin.user_id, start=months[0].first_day(), end=month.last_day())
     trend = _trend(flows, kinds, money, months)
     return MonthSummary(month, list_accounts(fin), totals, pairs, trend)
+
+
+def average_flow(
+    fin: Finance, before: YearMonth, months: int, currency: Currency
+) -> tuple[Decimal, Decimal, int] | None:
+    """Receita e gasto médios dos `months` meses fechados antes de `before`, contando só
+    os meses com movimento (conta nova não puxa a média para baixo). Somado no banco, sem
+    decifrar. None quando nenhum mês teve movimento."""
+    kinds = {row.id: CategoryKind(row.kind) for row in fin.repo.categories(fin.user_id)}
+    money = currencies(fin)
+    window = [before.shift(-offset) for offset in range(months, 0, -1)]
+    sums = fin.repo.month_flows(fin.user_id, start=window[0].first_day(), end=window[-1].last_day())
+    flows = [
+        f
+        for f in _trend(sums, kinds, money, window)
+        if f.currency is currency and (f.income != 0 or f.expense != 0)
+    ]
+    if not flows:
+        return None
+    count = len(flows)
+    income = sum((f.income for f in flows), Decimal(0)) / count
+    expense = sum((max(f.expense, Decimal(0)) for f in flows), Decimal(0)) / count
+    cents = Decimal("0.01")
+    return income.quantize(cents), expense.quantize(cents), count

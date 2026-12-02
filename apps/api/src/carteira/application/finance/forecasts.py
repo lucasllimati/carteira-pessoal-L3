@@ -15,9 +15,10 @@ from datetime import date
 from decimal import Decimal
 
 from carteira.adapters.persistence.models import FinanceForecastRow
-from carteira.application.finance.accounts import InvalidFinanceInputError
+from carteira.application.finance.accounts import InvalidFinanceInputError, list_accounts
 from carteira.application.finance.budgets import MAX_AMOUNT, expense_category_or_raise
 from carteira.application.finance.context import DESCRIPTION, Finance, FinanceNotFoundError
+from carteira.application.finance.summary import average_flow
 from carteira.application.limits import require_room
 from carteira.domain.calendar import YearMonth
 from carteira.domain.finance.accounts import AccountKind
@@ -34,6 +35,7 @@ from carteira.domain.finance.forecast import (
     match_realized,
     occurrences,
     project,
+    project_balance,
 )
 from carteira.domain.money import Currency
 
@@ -75,11 +77,22 @@ class Occurrence:
 
 
 @dataclass(frozen=True, slots=True)
+class BalanceProjection:
+    start: Decimal  # saldo de hoje nas contas em reais (cartões entram com a dívida)
+    income: Decimal  # receita média
+    expense: Decimal  # gasto médio
+    months_used: int  # quantos meses fechados entraram na média (até 3)
+    balances: list[Decimal]  # no fim de cada um dos 12 meses
+
+
+@dataclass(frozen=True, slots=True)
 class Projection:
     month: YearMonth
     months: list[ProjectedMonth]
     budgets: dict[YearMonth, Decimal]  # orçamento total de cada mês
     occurrences: list[Occurrence]  # as do mês escolhido, com o realizado
+    # Só quando a projeção começa no mês de hoje (o saldo é o de hoje).
+    balance: BalanceProjection | None = None
 
 
 def _rule(data: ForecastInput) -> Recurrence:
@@ -223,7 +236,30 @@ def _realized(fin: Finance, month: YearMonth, due: list[Occurrence]) -> list[Occ
     ]
 
 
-def projection(fin: Finance, month: YearMonth) -> Projection:
+AVERAGE_MONTHS = 3
+
+
+def _balance(
+    fin: Finance, month: YearMonth, months: list[ProjectedMonth]
+) -> BalanceProjection | None:
+    average = average_flow(fin, month, AVERAGE_MONTHS, Currency.BRL)
+    if average is None:
+        return None
+    income, expense, used = average
+    start = sum(
+        (
+            a.balance.amount
+            for a in list_accounts(fin)
+            if a.currency is Currency.BRL and not a.archived
+        ),
+        Decimal(0),
+    )
+    committed = [m.forecast + m.installments for m in months]
+    balances = project_balance(start, income=income, expense=expense, committed=committed)
+    return BalanceProjection(start, income, expense, used, balances)
+
+
+def projection(fin: Finance, month: YearMonth, today: date | None = None) -> Projection:
     months = [month.shift(offset) for offset in range(HORIZON)]
     views = list_forecasts(fin)
     planned = [Planned(v.category_id, v.amount, Recurrence(v.start, v.every, v.end)) for v in views]
@@ -248,7 +284,12 @@ def projection(fin: Finance, month: YearMonth) -> Projection:
         for v in views
         if occurrences(Recurrence(v.start, v.every, v.end), month, month)
     ]
-    return Projection(month, projected, budgets, _realized(fin, month, due))
+    balance = (
+        _balance(fin, month, projected)
+        if today is not None and YearMonth.from_date(today) == month
+        else None
+    )
+    return Projection(month, projected, budgets, _realized(fin, month, due), balance)
 
 
 def next_occurrence(view: ForecastView, today: date) -> YearMonth | None:

@@ -131,3 +131,22 @@ def project(
         )
         for month in months
     ]
+
+
+def project_balance(
+    start: Decimal, *, income: Decimal, expense: Decimal, committed: Sequence[Decimal]
+) -> list[Decimal]:
+    """Saldo no fim de cada mês: o anterior mais a receita média menos o maior entre o
+    gasto médio e o já previsto para o mês (previsões + parcelas). Um mês com IPVA pesa
+    mais que a média; um mês comum não fica otimista só porque pouco foi previsto."""
+    balances: list[Decimal] = []
+    current = start
+    for known in committed:
+        current = current + income - max(expense, known)
+        balances.append(current)
+    return balances
+
+
+def first_negative(balances: Sequence[Decimal]) -> int | None:
+    """O índice do primeiro mês em que o saldo fica negativo, se houver."""
+    return next((i for i, value in enumerate(balances) if value < 0), None)
