@@ -30,9 +30,30 @@ _EXPENSES = (
     "Pets",
     "Presentes e doações",
     "Impostos e taxas",
+    # O que você paga por alguém e espera de volta: o reembolso entra na mesma categoria e
+    # abate (uma entrada em categoria de gasto conta como estorno); o que sobra é o que
+    # ainda te devem.
+    "Para terceiros (a receber)",
     "Outros",
 )
-_INCOMES = ("Salário", "Rendimentos", "Reembolsos", "Outras receitas")
+_INCOMES = (
+    "Salário",
+    "Pró-labore",
+    "Lucros e dividendos da empresa",
+    "Freelas e serviços",
+    "13º, férias e bônus",
+    "Rendimentos",
+    "Aluguéis recebidos",
+    "Venda de bens",
+    "Presentes recebidos",
+    # Dívida cujo empréstimo não está no app; se está (em "Para terceiros"), a devolução
+    # vai para lá e abate.
+    "Dívidas recebidas",
+    "Restituição de IR",
+    "Cashback e prêmios",
+    "Reembolsos",
+    "Outras receitas",
+)
 _FALLBACK = {CategoryKind.EXPENSE: "Outros", CategoryKind.INCOME: "Outras receitas"}
 
 DEFAULT_CATEGORIES: tuple[DefaultCategory, ...] = tuple(

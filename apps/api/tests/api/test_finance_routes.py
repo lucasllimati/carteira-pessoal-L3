@@ -109,7 +109,7 @@ def test_default_categories_and_deleting_moves_to_the_fallback(api: TestClient) 
     sign_up(api)
     account_id = account(api)
     names = categories(api)
-    assert len(names) == 19
+    assert len(names) == 30
     tx = spend(api, account_id, "-10.00", "Pet shop")
     api.patch(f"/finance/transactions/{tx}", json={"category_id": names["Pets"]}, headers=WEB)
 
@@ -707,3 +707,20 @@ def test_deleting_a_rule_keeps_what_another_rule_catches(api: TestClient) -> Non
     api.delete(f"/finance/rules/{rules['MERCADO LIVRE']}", headers=WEB)
 
     assert {t["id"]: t for t in transactions(api)}[later]["category_id"] == names["Mercado"]
+
+
+def test_paying_for_someone_and_being_paid_back_nets_out(api: TestClient) -> None:
+    sign_up(api)
+    bank = account(api)
+    others = categories(api)["Para terceiros (a receber)"]
+    bought = spend(api, bank, "-200.00", "Mercado para a mãe", day="05")
+    paid_back = spend(api, bank, "150.00", "Pix da mãe", day="06")
+    for tx in (bought, paid_back):
+        api.patch(f"/finance/transactions/{tx}", json={"category_id": others}, headers=WEB)
+
+    totals = api.get("/finance/summary", params={"month": "2026-11"}, headers=WEB).json()["totals"]
+
+    # Ainda devem 50: conta como gasto da categoria; o reembolso não vira receita.
+    mine = [t for t in totals if t["category_id"] == others]
+    assert [(t["kind"], t["total"]) for t in mine] == [("expense", "50.00")]
+    assert all(t["kind"] != "income" for t in totals)
