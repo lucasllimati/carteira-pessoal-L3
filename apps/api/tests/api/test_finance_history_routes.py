@@ -1,0 +1,101 @@
+"""Gasto por categoria mês a mês e calendário do mês (Finanças): somas, isolamento."""
+
+import pytest
+from fastapi.testclient import TestClient
+
+pytestmark = pytest.mark.integration
+
+WEB = {"x-carteira-client": "web"}
+PASSWORD = "cavalo bateria grampo correto"
+
+
+def sign_up(api: TestClient, email: str = "ana@example.com") -> None:
+    api.cookies.clear()
+    response = api.post("/auth/register", json={"email": email, "password": PASSWORD}, headers=WEB)
+    assert response.status_code == 201
+
+
+def account(api: TestClient, currency: str = "BRL") -> str:
+    body = {
+        "name": f"Conta {currency}",
+        "institution": "inter",
+        "opening_date": "2026-01-01",
+        "currency": currency,
+    }
+    response = api.post("/finance/accounts", json=body, headers=WEB)
+    assert response.status_code == 201, response.text
+    return str(response.json()["id"])
+
+
+def categories(api: TestClient) -> dict[str, str]:
+    return {c["name"]: c["id"] for c in api.get("/finance/categories", headers=WEB).json()}
+
+
+def add(api: TestClient, account_id: str, day: str, amount: str, category: str | None) -> None:
+    body = {"account_id": account_id, "posted_on": day, "amount": amount, "description": "X"}
+    tx = api.post("/finance/transactions", json=body, headers=WEB).json()["id"]
+    if category:
+        api.patch(f"/finance/transactions/{tx}", json={"category_id": category}, headers=WEB)
+
+
+def test_spending_by_category_month_by_month_with_refunds_and_average(api: TestClient) -> None:
+    sign_up(api)
+    bank = account(api)
+    dollars = account(api, "USD")
+    names = categories(api)
+    market, fun = names["Mercado"], names["Lazer"]
+    add(api, bank, "2026-10-05", "-400.00", market)
+    add(api, bank, "2026-11-05", "-600.00", market)
+    add(api, bank, "2026-11-06", "100.00", market)  # estorno
+    add(api, bank, "2026-11-07", "-50.00", fun)
+    add(api, bank, "2026-11-08", "-30.00", None)  # sem categoria
+    add(api, bank, "2026-11-09", "5000.00", names["Salário"])  # receita fica de fora
+    add(api, dollars, "2026-11-10", "-999.00", market)  # dólar fica de fora
+
+    body = api.get("/finance/spending-history", params={"month": "2026-11"}, headers=WEB).json()
+
+    assert len(body["months"]) == 12
+    assert (body["months"][0], body["months"][-1]) == ("2025-12", "2026-11")
+    rows = {r["category_id"]: r for r in body["rows"]}
+    assert [r["category_id"] for r in body["rows"]] == [market, fun, None]
+    assert rows[market]["values"][-2:] == ["400.00", "500.00"]
+    assert (rows[market]["total"], rows[market]["average"]) == ("900.00", "450.00")
+    assert rows[None]["values"][-1] == "30.00"
+
+
+def test_the_calendar_brings_income_and_spending_per_day(api: TestClient) -> None:
+    sign_up(api)
+    bank = account(api)
+    names = categories(api)
+    add(api, bank, "2026-11-05", "-40.00", names["Mercado"])
+    add(api, bank, "2026-11-05", "-10.00", None)
+    add(api, bank, "2026-11-10", "3000.00", names["Salário"])
+    add(api, bank, "2026-12-01", "-99.00", None)  # outro mês
+
+    days = api.get("/finance/days", params={"month": "2026-11"}, headers=WEB).json()
+
+    assert days == [
+        {"day": "2026-11-05", "income": "0.00", "expense": "50.00"},
+        {"day": "2026-11-10", "income": "3000.00", "expense": "0.00"},
+    ]
+
+
+def test_another_person_sees_nothing(api: TestClient) -> None:
+    sign_up(api, "ana@example.com")
+    bank = account(api)
+    add(api, bank, "2026-11-05", "-40.00", categories(api)["Mercado"])
+    sign_up(api, "bia@example.com")
+    account(api)
+
+    history = api.get("/finance/spending-history", params={"month": "2026-11"}, headers=WEB)
+    days = api.get("/finance/days", params={"month": "2026-11"}, headers=WEB)
+
+    assert history.json()["rows"] == []
+    assert days.json() == []
+
+
+def test_months_outside_the_calendar_are_refused(api: TestClient) -> None:
+    sign_up(api)
+
+    for path in ("/finance/spending-history", "/finance/days"):
+        assert api.get(path, params={"month": "9999-12"}, headers=WEB).status_code == 422

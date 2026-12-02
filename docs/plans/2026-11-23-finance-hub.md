@@ -299,3 +299,8 @@ Mobile-first, "ocultar valores" em tudo, estados de carregando, vazio e erro, e 
 
 - **Entregue:** na aba Cartões, o limite comprometido hoje: o que se deve mais as parcelas que ainda vêm (o banco já as reserva), disponível e situação em palavras (aviso a partir de 80%).
 - **Decisão (do construtor):** um crédito no cartão não libera além do limite; o limite vem junto com a fatura (sem uma segunda leitura pesada).
+
+## Calendário e gasto por categoria mês a mês (2026-12-02)
+
+- **Entregue:** no Resumo, o calendário de gastos do mês (quanto saiu e entrou em cada dia, com o tom do valor) e a tabela de gasto por categoria nos últimos 12 meses (mais recente primeiro, com a média dos meses com gasto).
+- **Decisões (do construtor):** somas no banco, sem decifrar (sem trava de leitura pesada); só em reais; semana de domingo a sábado.
