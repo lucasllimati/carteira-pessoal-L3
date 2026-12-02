@@ -47,7 +47,7 @@ MAX_RULES = 500
 MAX_SUGGESTIONS = 200
 MAX_DESCRIPTION = 200
 MAX_NOTE = 500
-_MIN_PATTERN = 3
+MIN_PATTERN = 3
 _LIMIT = Decimal("1e13")
 
 
@@ -294,8 +294,8 @@ def rule_from(
 
 def _add_rule(fin: Finance, raw: str, category_id: uuid.UUID) -> uuid.UUID:
     text = normalize(raw)[:MAX_PATTERN].strip()
-    if len(text) < _MIN_PATTERN:
-        raise InvalidFinanceInputError(f"Texto da regra: pelo menos {_MIN_PATTERN} caracteres.")
+    if len(text) < MIN_PATTERN:
+        raise InvalidFinanceInputError(f"Texto da regra: pelo menos {MIN_PATTERN} caracteres.")
     require_room(fin.repo.count_rules(fin.user_id), 1, MAX_RULES)
     row = fin.repo.add_rule(
         FinanceRuleRow(

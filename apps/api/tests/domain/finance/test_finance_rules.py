@@ -10,7 +10,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from carteira.domain.finance.categories import DEFAULT_CATEGORIES, CategoryKind, fallback_name
-from carteira.domain.finance.rules import Rule, pick, suggest_pattern
+from carteira.domain.finance.rules import Entry, Rule, pick, rule_effect, suggest_pattern
 from carteira.domain.finance.text import normalize
 from carteira.domain.finance.transfers import Movement, suggest_transfers
 
@@ -230,3 +230,41 @@ def test_transfers_pair_only_in_the_same_currency() -> None:
     reais = Movement(uuid.uuid4(), ACCOUNT_B, date(2026, 11, 5), Decimal("100"), "BRL")
 
     assert suggest_transfers([out, dollars, reais]) == [(out.id, reais.id)]
+
+
+def entry(
+    text: str, amount: str, category: uuid.UUID | None = None, *, manual: bool = False
+) -> Entry:
+    return Entry(normalize(text), ACCOUNT_A, Decimal(amount), category, manual)
+
+
+def test_the_effect_counts_matches_changes_and_manual_choices_kept() -> None:
+    candidate = rule("posto shell", FUEL, second=9)
+    entries = [
+        entry("POSTO SHELL 123", "-200.00", TRANSPORT),  # muda para combustível
+        entry("POSTO SHELL 999", "-150.00", FUEL),  # já está certo
+        entry("POSTO SHELL", "-90.00", GROCERIES, manual=True),  # escolha à mão fica
+        entry("MERCADO BOM", "-50.00"),  # não casa
+    ]
+
+    effect = rule_effect(candidate, [], entries)
+
+    assert (effect.matched, effect.changed, effect.kept_manual) == (3, 1, 1)
+    assert effect.examples == [0, 1, 2]
+
+
+def test_a_more_specific_rule_keeps_winning_in_the_effect() -> None:
+    specific = rule("posto shell centro", TRANSPORT, account=ACCOUNT_A)
+    candidate = rule("posto", FUEL, second=9)
+
+    effect = rule_effect(candidate, [specific], [entry("POSTO SHELL CENTRO", "-80.00")])
+
+    assert (effect.matched, effect.changed) == (1, 0)
+
+
+def test_the_effect_shows_at_most_the_limit_of_examples() -> None:
+    entries = [entry(f"UBER TRIP {i}", "-10.00") for i in range(9)]
+
+    effect = rule_effect(rule("uber", TRANSPORT), [], entries, limit=5)
+
+    assert (effect.matched, effect.changed, len(effect.examples)) == (9, 9, 5)

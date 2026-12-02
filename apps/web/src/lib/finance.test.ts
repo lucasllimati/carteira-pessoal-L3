@@ -5,6 +5,8 @@ import {
   barsTotal,
   budgetText,
   recurrenceText,
+  ruleRangeText,
+  filterRules,
   categoryBars,
   currentMonth,
   institutionLabel,
@@ -193,5 +195,33 @@ describe("recurrenceText", () => {
     expect(recurrenceText({ start: "2026-12", every_months: 1, end: "2027-06" })).toBe(
       "Todo mês, até junho de 2027",
     );
+  });
+});
+
+describe("ruleRangeText", () => {
+  it("says the value range in words, or nothing without one", () => {
+    expect(ruleRangeText("100.00", "500.00", "BRL", false)).toBe(
+      "de R$\u00a0100,00 a R$\u00a0500,00",
+    );
+    expect(ruleRangeText("100.00", null, "BRL", false)).toBe("a partir de R$\u00a0100,00");
+    expect(ruleRangeText(null, "50.00", "BRL", false)).toBe("até R$\u00a050,00");
+    expect(ruleRangeText(null, null, "BRL", false)).toBeNull();
+  });
+});
+
+describe("filterRules", () => {
+  const rules = [
+    { id: "1", pattern: "UBER TRIP", category_id: "t" },
+    { id: "2", pattern: "PADARIA", category_id: "f" },
+  ];
+  const names = new Map([
+    ["t", "Transporte"],
+    ["f", "Alimentação"],
+  ]);
+
+  it("finds by text or category, ignoring case and accents", () => {
+    expect(filterRules(rules, "uber", names).map((r) => r.id)).toEqual(["1"]);
+    expect(filterRules(rules, "alimentacao", names).map((r) => r.id)).toEqual(["2"]);
+    expect(filterRules(rules, "  ", names)).toHaveLength(2);
   });
 });

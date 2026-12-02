@@ -2,11 +2,9 @@
 
 import { useState } from "react";
 
-import { LoadError } from "@/components/load-error";
 import { Modal } from "@/components/modal";
 import { RevealGate } from "@/components/reveal-gate";
 import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
-import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import { ACCOUNT_KINDS, INSTITUTIONS, institutionLabel, type FinanceCategory } from "@/lib/finance";
 import { formatDate, formatMoney } from "@/lib/format";
@@ -60,7 +58,6 @@ export function AccountsTab({
       </section>
 
       <Categories categories={categories} onChanged={onChanged} />
-      <Rules categories={categories} />
 
       <Modal
         open={editing !== null}
@@ -608,67 +605,5 @@ function CategoryRow({
         </span>
       )}
     </li>
-  );
-}
-
-function Rules({ categories }: { categories: FinanceCategory[] }) {
-  const rules = useResource(api.listFinanceRules);
-  const [message, setMessage] = useState<string | null>(null);
-  const names = new Map(categories.map((c) => [c.id, c.name]));
-
-  return (
-    <section aria-labelledby="fin-rules" className="flex flex-col gap-3">
-      <div>
-        <h2 id="fin-rules" className="font-semibold">
-          Regras de categoria
-        </h2>
-        <p className="text-muted text-sm">
-          Criadas pelo &quot;Aplicar a parecidos&quot; nos lançamentos: a descrição que contém o
-          texto vai para a categoria. A escolha feita à mão sempre vale.
-        </p>
-      </div>
-      {rules.state.kind === "error" && (
-        <LoadError message={rules.state.message} onRetry={rules.reload} />
-      )}
-      {rules.state.kind === "ready" &&
-        (rules.state.data.length === 0 ? (
-          <p className="text-muted text-sm">Nenhuma regra ainda.</p>
-        ) : (
-          <ul className="bg-surface border-line divide-line divide-y rounded-2xl border text-sm">
-            {rules.state.data.map((rule) => (
-              <li
-                key={rule.id}
-                className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
-              >
-                <span className="min-w-0">
-                  contém <span className="font-semibold">{rule.pattern}</span> →{" "}
-                  {names.get(rule.category_id) ?? "categoria apagada"}
-                </span>
-                <button
-                  type="button"
-                  className={QUIET}
-                  aria-label={`Apagar a regra ${rule.pattern}`}
-                  onClick={async () => {
-                    try {
-                      const result = await api.deleteFinanceRule(rule.id);
-                      setMessage(
-                        `Regra apagada: ${result.recategorized} lançamento(s) voltaram às outras regras ou ficaram sem categoria.`,
-                      );
-                      await rules.reload();
-                    } catch (err) {
-                      setMessage(err instanceof Error ? err.message : "Não deu certo.");
-                    }
-                  }}
-                >
-                  Apagar
-                </button>
-              </li>
-            ))}
-          </ul>
-        ))}
-      <p role="status" className="text-muted text-sm empty:hidden">
-        {message ?? ""}
-      </p>
-    </section>
   );
 }
