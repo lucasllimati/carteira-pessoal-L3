@@ -409,3 +409,38 @@ def test_purchases_before_the_card_opening_date_still_count(api: TestClient) -> 
     result = invoice(api, card_id, "2026-11")
 
     assert (result["total"], result["paid"], result["status"]) == ("100.00", "0.00", "closed")
+
+
+def test_the_limit_counts_today_debt_and_the_installments_still_to_come(
+    api: TestClient,
+) -> None:
+    sign_up(api)
+    card_id = card(api)
+    spend(api, card_id, "2026-11-05", "-300.00", "Loja Fictícia Parcela 1/3")
+    spend(api, card_id, "2026-11-06", "-500.00", "Mercado")
+
+    limit = invoice(api, card_id, "2026-11")["limit"]
+
+    # deve 800 hoje + 2 parcelas de 300 ainda por vir = 1400 de 5000.
+    assert limit == {
+        "limit": "5000.00",
+        "used": "1400.00",
+        "available": "3600.00",
+        "pct_used": "28.0",
+        "status": "ok",
+    }
+
+
+def test_a_card_without_a_limit_has_no_limit_block(api: TestClient) -> None:
+    sign_up(api)
+    body = {
+        "name": "Cartão sem limite",
+        "institution": "nubank",
+        "kind": "credit_card",
+        "opening_date": "2026-11-01",
+        "closing_day": 10,
+        "due_day": 17,
+    }
+    card_id = api.post("/finance/accounts", json=body, headers=WEB).json()["id"]
+
+    assert invoice(api, card_id, "2026-11")["limit"] is None

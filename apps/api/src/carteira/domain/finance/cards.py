@@ -17,9 +17,11 @@ import uuid
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, localcontext
 
+from carteira.domain.finance.budget import BudgetStatus, status_of
 from carteira.domain.finance.text import normalize
+from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT
 
 MIN_INSTALLMENTS = 2
 MAX_INSTALLMENTS = 48
@@ -173,3 +175,22 @@ def project_installments(
                 ProjectedInstallment(day, amount, base, number, total, group.categories[last])
             )
     return sorted(projected, key=lambda p: (p.posted_on, p.text, p.number))
+
+
+@dataclass(frozen=True, slots=True)
+class LimitUsage:
+    limit: Decimal
+    used: Decimal  # dívida de hoje (sem crédito) + parcelas que ainda vêm
+    available: Decimal  # negativo: passou do limite
+    pct_used: Decimal  # uma casa
+    status: BudgetStatus
+
+
+def limit_usage(limit: Decimal, *, debt: Decimal, upcoming: Decimal) -> LimitUsage:
+    """Quanto do limite está comprometido: o que se deve hoje (um crédito no cartão não
+    libera além do limite) mais as parcelas futuras, que o banco já reserva. A situação
+    segue a do orçamento: aviso a partir de 80%, passou acima de 100%."""
+    used = max(debt, Decimal(0)) + upcoming
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        pct = (used / limit * 100).quantize(Decimal("0.1")) if limit > 0 else Decimal(0)
+    return LimitUsage(limit, used, limit - used, pct, status_of(used, limit))

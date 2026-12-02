@@ -7,7 +7,8 @@ import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import { INVOICE_STATUS, invoiceRemaining } from "@/lib/finance";
-import { formatDate, formatMoney } from "@/lib/format";
+import { progressPercent } from "@/lib/decimal";
+import { formatDate, formatMoney, formatShare } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
 
 import type { TabName } from "./finance-view";
@@ -142,6 +143,8 @@ function Invoice({
         </div>
       </section>
 
+      {data.limit && <CardLimit limit={data.limit} currency={data.currency} hidden={hidden} />}
+
       {data.pending_transfers > 0 && (
         <p className="bg-mist rounded-2xl p-4 text-sm">
           {data.pending_transfers} pagamento(s) do extrato ainda não estão ligados ao cartão: até
@@ -226,6 +229,90 @@ function Invoice({
         </section>
       )}
     </div>
+  );
+}
+
+const LIMIT_TEXT: Record<"ok" | "warn" | "over", string> = {
+  ok: "Folgado",
+  warn: "Perto do limite",
+  over: "Passou do limite",
+};
+const LIMIT_BAR: Record<"ok" | "warn" | "over", string> = {
+  ok: "var(--gain)",
+  warn: "var(--warn-ink)",
+  over: "var(--loss)",
+};
+
+/**
+ * Limite do cartão hoje (não no mês da fatura): a dívida mais as parcelas que ainda vêm,
+ * que o banco já reserva. Barra com a situação em palavras (aviso a partir de 80%);
+ * oculto, sem valores, sem barra e sem situação.
+ */
+function CardLimit({
+  limit,
+  currency,
+  hidden,
+}: {
+  limit: NonNullable<api.CardInvoice["limit"]>;
+  currency: api.CardInvoice["currency"];
+  hidden: boolean;
+}) {
+  const over = limit.available.startsWith("-");
+  return (
+    <section
+      aria-labelledby="card-limit"
+      className="bg-surface border-line flex flex-col gap-2 rounded-2xl border p-4"
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <h2 id="card-limit" className="font-semibold">
+          Limite
+        </h2>
+        <span className="text-sm tabular-nums">
+          {formatMoney(limit.used, currency, hidden)} de{" "}
+          {formatMoney(limit.limit, currency, hidden)}
+        </span>
+      </div>
+      <div
+        role="progressbar"
+        aria-label="Quanto do limite está comprometido"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={hidden ? undefined : Math.min(Number(limit.pct_used), 100)}
+        aria-valuetext={
+          hidden ? "oculto" : `${formatShare(limit.pct_used)}, ${LIMIT_TEXT[limit.status]}`
+        }
+        className="bg-mist h-2 overflow-hidden rounded-full"
+      >
+        {!hidden && (
+          <span
+            className="block h-full rounded-full"
+            style={{
+              width: `${progressPercent(limit.used, limit.limit)}%`,
+              background: LIMIT_BAR[limit.status],
+            }}
+          />
+        )}
+      </div>
+      <p className="text-sm">
+        {hidden ? (
+          "Situação oculta"
+        ) : (
+          <>
+            <span className={limit.status === "over" ? "text-loss font-medium" : ""}>
+              {LIMIT_TEXT[limit.status]}
+            </span>
+            <span className="text-muted">
+              {" "}
+              · {over ? "passou" : "disponível"}{" "}
+              {formatMoney(over ? limit.available.slice(1) : limit.available, currency, hidden)}
+            </span>
+          </>
+        )}
+      </p>
+      <p className="text-muted text-xs">
+        Conta o que você deve hoje mais as parcelas que ainda vão chegar, que o banco já reserva.
+      </p>
+    </section>
   );
 }
 
