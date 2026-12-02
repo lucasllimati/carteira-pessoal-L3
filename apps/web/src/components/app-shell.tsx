@@ -7,6 +7,7 @@ import { useState } from "react";
 import { isActive } from "@/lib/navigation";
 
 import { AuthScreen } from "./auth-screen";
+import { BudgetMenuBadge } from "./budget-attention";
 import { DarfAttentionProvider, DarfMenuBadge } from "./darf-attention";
 import { BrandMark, Wordmark } from "./brand";
 import {
@@ -130,6 +131,8 @@ function SideLink({ item, pathname }: { item: NavItem; pathname: string }) {
       {/* Com selo, o ponto de "página atual" sai: o fundo já marca, e o rótulo cabe numa linha. */}
       {item.href === "/imposto" ? (
         <DarfMenuBadge fallback={active ? <ActiveDot /> : null} />
+      ) : item.href === "/financas" ? (
+        <BudgetMenuBadge fallback={active ? <ActiveDot /> : null} />
       ) : (
         active && <ActiveDot />
       )}

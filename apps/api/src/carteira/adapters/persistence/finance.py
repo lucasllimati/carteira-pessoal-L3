@@ -19,6 +19,7 @@ from carteira.adapters.persistence.models import (
     FinanceAccountRow,
     FinanceBudgetRow,
     FinanceCategoryRow,
+    FinanceForecastRow,
     FinanceImportRow,
     FinanceRuleRow,
     FinanceTransactionRow,
@@ -173,8 +174,9 @@ class FinanceRepository:
     def move_category(
         self, user_id: uuid.UUID, category_id: uuid.UUID, target_id: uuid.UUID
     ) -> None:
-        """Lançamentos e regras de uma categoria passam para outra (antes de apagá-la)."""
-        for table in (FinanceTransactionRow, FinanceRuleRow):
+        """Lançamentos, regras e previsões de uma categoria passam para outra (antes de
+        apagá-la)."""
+        for table in (FinanceTransactionRow, FinanceRuleRow, FinanceForecastRow):
             self._session.execute(
                 update(table)
                 .where(table.user_id == user_id, table.category_id == category_id)
@@ -218,6 +220,34 @@ class FinanceRepository:
         self._session.flush()
 
     def delete_budget(self, row: FinanceBudgetRow) -> None:
+        self._session.delete(row)
+        self._session.flush()
+
+    # --- Previsões (F3b) -----------------------------------------------------------
+
+    def forecasts(self, user_id: uuid.UUID) -> Sequence[FinanceForecastRow]:
+        return self._session.scalars(
+            select(FinanceForecastRow)
+            .where(FinanceForecastRow.user_id == user_id)
+            .order_by(FinanceForecastRow.start_month, FinanceForecastRow.created_at)
+        ).all()
+
+    def count_forecasts(self, user_id: uuid.UUID) -> int:
+        return self._count(FinanceForecastRow, user_id)
+
+    def forecast(self, user_id: uuid.UUID, forecast_id: uuid.UUID) -> FinanceForecastRow | None:
+        return self._session.scalar(
+            select(FinanceForecastRow).where(
+                FinanceForecastRow.user_id == user_id, FinanceForecastRow.id == forecast_id
+            )
+        )
+
+    def add_forecast(self, row: FinanceForecastRow) -> FinanceForecastRow:
+        self._session.add(row)
+        self._session.flush()
+        return row
+
+    def delete_forecast(self, row: FinanceForecastRow) -> None:
         self._session.delete(row)
         self._session.flush()
 
@@ -507,7 +537,8 @@ class FinanceRepository:
         | type[FinanceCategoryRow]
         | type[FinanceTransactionRow]
         | type[FinanceRuleRow]
-        | type[FinanceBudgetRow],
+        | type[FinanceBudgetRow]
+        | type[FinanceForecastRow],
         user_id: uuid.UUID,
     ) -> int:
         return (

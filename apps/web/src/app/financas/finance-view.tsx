@@ -12,15 +12,17 @@ import { formatMonthLong } from "@/lib/format";
 import { AccountsTab } from "./accounts-tab";
 import { BudgetTab } from "./budget-tab";
 import { CardsTab } from "./cards-tab";
+import { ForecastTab } from "./forecast-tab";
 import { ImportTab } from "./import-tab";
 import { SummaryTab } from "./summary-tab";
 import { TransactionsTab } from "./transactions-tab";
 
-type Tab = "summary" | "transactions" | "budget" | "cards" | "accounts" | "import";
+type Tab = "summary" | "transactions" | "budget" | "forecast" | "cards" | "accounts" | "import";
 const TABS: { value: Tab; label: string }[] = [
   { value: "summary", label: "Resumo" },
   { value: "transactions", label: "Lançamentos" },
   { value: "budget", label: "Orçamento" },
+  { value: "forecast", label: "Previsão" },
   { value: "cards", label: "Cartões" },
   { value: "accounts", label: "Contas" },
   { value: "import", label: "Importar" },
@@ -29,7 +31,7 @@ const TABS: { value: Tab; label: string }[] = [
 /**
  * Finanças (ADR 0014): contas, gastos e receitas do dia a dia, por pessoa (não pela
  * carteira de investimentos em uso). Contas e categorias são lidas uma vez e passadas
- * às abas; o mês vale para o Resumo e os Lançamentos.
+ * às abas; o mês vale para todas as abas, menos Contas e Importar.
  */
 export function FinanceView() {
   const { hidden } = usePortfolio();
@@ -40,6 +42,7 @@ export function FinanceView() {
   const [version, setVersion] = useState(0);
   const changed = useCallback(async () => {
     setVersion((value) => value + 1);
+    api.financeChanged(); // lançamento ou importação pode estourar (ou desfazer) um orçamento
     await Promise.all([accounts.reload(), categories.reload()]);
   }, [accounts, categories]);
 
@@ -80,9 +83,7 @@ export function FinanceView() {
         </div>
       </div>
 
-      {(tab === "summary" || tab === "transactions" || tab === "budget" || tab === "cards") && (
-        <MonthNav month={month} onChange={setMonth} />
-      )}
+      {tab !== "accounts" && tab !== "import" && <MonthNav month={month} onChange={setMonth} />}
 
       {failed && (
         <LoadError
@@ -124,6 +125,14 @@ export function FinanceView() {
           )}
           {tab === "budget" && (
             <BudgetTab
+              key={`${month}-${version}`}
+              month={month}
+              categories={categories.state.data}
+              hidden={hidden}
+            />
+          )}
+          {tab === "forecast" && (
+            <ForecastTab
               key={`${month}-${version}`}
               month={month}
               categories={categories.state.data}

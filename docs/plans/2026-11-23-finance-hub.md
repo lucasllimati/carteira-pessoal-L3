@@ -260,3 +260,17 @@ Mobile-first, "ocultar valores" em tudo, estados de carregando, vazio e erro, e 
 
 - **Entregue:** orçamento por categoria de gasto em reais (padrão de todo mês e exceção de um mês), tela Orçamento com orçado, gasto, quanto falta e situação em palavras (aviso a partir de 80%, estourado acima de 100%), "Sem orçamento" e novo orçamento; tabela `finance_budgets` (0022); exportação v17.
 - **Fica para a F3b:** previsões "a cada N meses", projeção de 12 meses com as parcelas do cartão, realizado × previsto e o selo no menu quando o orçamento estoura. Depois: tela completa de regras (F3c).
+
+## F3b: previsão (2026-12-02)
+
+- **Entregue:**
+  - gasto previsto por categoria de gasto, em reais: a cada N meses (1 a 60) a partir de um mês, com fim opcional, ou só uma vez; nome cifrado;
+  - aba Previsão: o previsto para o mês com o que já se realizou, os próximos 12 meses (previsto + parcelas que ainda vêm nos cartões, comparados com o orçamento, em gráfico e tabela) e o cadastro das previsões;
+  - realizado × previsto: um gasto da mesma categoria no mês, até 30% diferente, realiza a ocorrência (cada gasto realiza uma só; o mais perto vence);
+  - selo no item Finanças do menu com quantas categorias estouraram o orçamento neste mês (some com os valores ocultos);
+  - tabela `finance_forecasts` (0023); apagar a categoria leva as previsões para "Outros"; exportação v18.
+- **Decisões desta fase (do construtor):**
+  - parcelas entram na projeção pelo mês da compra (como o orçamento) e com a categoria da última parcela que chegou; só cartões em reais;
+  - a projeção começa no mês escolhido em Finanças e vai 12 meses para a frente;
+  - ligar ou desligar à mão uma ocorrência como realizada, conta/cartão e dia do mês na previsão ficam para depois (o plano listava como opcionais).
+- **Próxima fase:** F3c (tela completa de regras). Depois: sugerir recorrências pelo histórico.

@@ -289,6 +289,21 @@ Orçamento por categoria de gasto (Finanças F3, desde a 0022), em reais.
 | amount | NUMERIC(20,2) | não | P2 | Valor do mês (check: > 0) |
 | created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
 
+### `finance_forecasts`
+
+Gasto previsto (Finanças F3b, desde a 0023), em reais: a cada N meses a partir de um mês, ou só uma vez.
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+|---|---|---|---|---|
+| id / user_id | UUID | não | P3 | Identificador e dono (FK, cascade) |
+| category_id | UUID | não | P3 | Categoria de gasto (FK composta, sem cascade: apagar a categoria leva a previsão para a de sobra) |
+| name | BYTEA | não | **P1, cifrado** | Nome da previsão ("escola da Ana"); costuma trazer nomes |
+| amount | NUMERIC(20,2) | não | P2 | Valor previsto por ocorrência (check: > 0) |
+| start_month | DATE | não | P2 | Mês âncora (dia 1º, check) |
+| every_months | SMALLINT | sim | P3 | A cada quantos meses (check: 1 a 60); nulo = só uma vez no mês âncora |
+| end_month | DATE | sim | P2 | Último mês em que acontece (dia 1º, não antes do início, check) |
+| created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
 ## `ticker_aliases`
 
 Troca de código do ativo, de-para (desde a 0018, ADR 0013): "o código antigo agora é o novo", 1 para 1. Por pessoa; vale em todas as carteiras dela e nas importações futuras.

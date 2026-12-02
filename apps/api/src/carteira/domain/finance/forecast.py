@@ -1,0 +1,133 @@
+"""Previsão de gastos (Finanças F3b, plano 2026-11-23), em reais.
+
+- **Recorrência:** a cada N meses (1 a 60) a partir de um mês âncora, com fim opcional
+  (o último mês em que ainda acontece); sem N, "só uma vez" no mês âncora. Cobre mensal
+  (aluguel), a cada 2 meses (gás), anual num mês certo (IPVA, N = 12), a cada 2 anos
+  (CNH, N = 24) e o gasto único.
+- **Realizado x previsto:** um gasto da mesma categoria, no mês da ocorrência, com valor
+  até 30% diferente do previsto realiza a ocorrência. Cada gasto realiza uma só; quando
+  há mais de um candidato, o de valor mais perto vence. O resto fica "em aberto".
+- **Projeção:** por mês e categoria, a soma das ocorrências previstas e das parcelas do
+  cartão que ainda vêm (pelo mês da compra, como o orçamento).
+"""
+
+import uuid
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass, field
+from decimal import Decimal
+
+from carteira.domain.calendar import YearMonth
+
+MAX_EVERY = 60
+TOLERANCE = Decimal("0.30")
+
+
+def _index(month: YearMonth) -> int:
+    return month.year * 12 + month.month - 1
+
+
+@dataclass(frozen=True, slots=True)
+class Recurrence:
+    start: YearMonth
+    every: int | None  # None = só uma vez
+    end: YearMonth | None = None
+
+    def __post_init__(self) -> None:
+        if self.every is not None and not 1 <= self.every <= MAX_EVERY:
+            raise ValueError("every must be between 1 and 60 months")
+        if self.end is not None and _index(self.end) < _index(self.start):
+            raise ValueError("end before start")
+
+
+def occurrences(rule: Recurrence, first: YearMonth, last: YearMonth) -> list[YearMonth]:
+    """Os meses de [first, last] em que a recorrência acontece, em ordem."""
+    start = _index(rule.start)
+    stop = _index(last)
+    if rule.end is not None:
+        stop = min(stop, _index(rule.end))
+    if rule.every is None:
+        return [rule.start] if _index(first) <= start <= stop else []
+    lower = max(start, _index(first))
+    # Primeiro mês da sequência a partir de `lower` (sem percorrer os anteriores).
+    step = rule.every
+    begin = start + -(-(lower - start) // step) * step
+    return [YearMonth(i // 12, i % 12 + 1) for i in range(begin, stop + 1, step)]
+
+
+@dataclass(frozen=True, slots=True)
+class Expected:
+    key: uuid.UUID
+    category_id: uuid.UUID
+    amount: Decimal  # positivo
+
+
+@dataclass(frozen=True, slots=True)
+class Spending:
+    key: uuid.UUID
+    category_id: uuid.UUID
+    amount: Decimal  # positivo: o que saiu
+
+
+def match_realized(
+    expected: Sequence[Expected], spent: Sequence[Spending]
+) -> dict[uuid.UUID, uuid.UUID]:
+    """Ocorrência → gasto que a realizou. Os pares mais próximos primeiro; cada gasto e
+    cada ocorrência entram em um par só."""
+    pairs = sorted(
+        (abs(s.amount - e.amount), i, j)
+        for i, e in enumerate(expected)
+        for j, s in enumerate(spent)
+        if s.category_id == e.category_id and abs(s.amount - e.amount) <= e.amount * TOLERANCE
+    )
+    matched: dict[uuid.UUID, uuid.UUID] = {}
+    used: set[int] = set()
+    for _, i, j in pairs:
+        if expected[i].key in matched or j in used:
+            continue
+        matched[expected[i].key] = spent[j].key
+        used.add(j)
+    return matched
+
+
+@dataclass(frozen=True, slots=True)
+class Planned:
+    category_id: uuid.UUID
+    amount: Decimal
+    rule: Recurrence
+
+
+@dataclass(frozen=True, slots=True)
+class ProjectedMonth:
+    month: YearMonth
+    forecast: Decimal
+    installments: Decimal
+    # categoria (None = parcela sem categoria) → (previsto, parcelas)
+    by_category: dict[uuid.UUID | None, tuple[Decimal, Decimal]] = field(default_factory=dict)
+
+
+def project(
+    months: Sequence[YearMonth],
+    planned: Iterable[Planned],
+    installments: Iterable[tuple[YearMonth, uuid.UUID | None, Decimal]],
+) -> list[ProjectedMonth]:
+    """Previsto e parcelas por mês (de `months`, em ordem) e por categoria."""
+    cells: dict[YearMonth, dict[uuid.UUID | None, list[Decimal]]] = {m: {} for m in months}
+    if months:
+        for item in planned:
+            for month in occurrences(item.rule, months[0], months[-1]):
+                if month in cells:
+                    cells[month].setdefault(item.category_id, [Decimal(0), Decimal(0)])[0] += (
+                        item.amount
+                    )
+    for month, category_id, amount in installments:
+        if month in cells:
+            cells[month].setdefault(category_id, [Decimal(0), Decimal(0)])[1] += amount
+    return [
+        ProjectedMonth(
+            month,
+            sum((v[0] for v in cells[month].values()), Decimal(0)),
+            sum((v[1] for v in cells[month].values()), Decimal(0)),
+            {c: (v[0], v[1]) for c, v in cells[month].items()},
+        )
+        for month in months
+    ]

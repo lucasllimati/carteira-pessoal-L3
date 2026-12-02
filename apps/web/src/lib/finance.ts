@@ -2,7 +2,7 @@
  * Finanças (ADR 0014): contas mudadas de mês, barras do resumo e textos. Sem conta com
  * `number`: valores chegam como string decimal e as somas são em centavos (`decimal.ts`).
  */
-import type { CurrencyCode } from "./format";
+import { formatMonthLong, type CurrencyCode } from "./format";
 import { progressPercent, subtractMoney, sumMoney } from "./decimal";
 
 export type FinanceCategory = {
@@ -209,4 +209,43 @@ export function budgetText(line: { status: string; remaining: string | null }): 
   return line.remaining.startsWith("-")
     ? { label, verb: "passou", amount: line.remaining.slice(1) }
     : { label, verb: "falta", amount: line.remaining };
+}
+
+const MONTH_NAMES = [
+  "janeiro",
+  "fevereiro",
+  "março",
+  "abril",
+  "maio",
+  "junho",
+  "julho",
+  "agosto",
+  "setembro",
+  "outubro",
+  "novembro",
+  "dezembro",
+];
+
+/**
+ * A recorrência de uma previsão como as pessoas falam: "Todo mês", "A cada 2 meses",
+ * "Todo ano em janeiro", "A cada 2 anos, em agosto", "Só em fevereiro de 2027", e
+ * ", até junho de 2027" quando tem fim.
+ */
+export function recurrenceText(item: {
+  start: string;
+  every_months: number | null;
+  end: string | null;
+}): string {
+  const every = item.every_months;
+  const monthName = MONTH_NAMES[Number(item.start.slice(5, 7)) - 1];
+  if (every === null) return `Só em ${formatMonthLong(item.start)}`;
+  const base =
+    every === 1
+      ? "Todo mês"
+      : every === 12
+        ? `Todo ano em ${monthName}`
+        : every % 12 === 0
+          ? `A cada ${every / 12} anos, em ${monthName}`
+          : `A cada ${every} meses`;
+  return item.end ? `${base}, até ${formatMonthLong(item.end)}` : base;
 }

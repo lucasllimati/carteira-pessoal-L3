@@ -1,7 +1,7 @@
 # apps/api/migrations/versions: histórico do schema
 
 | Arquivo | Revisão | O que faz |
-|---|---|---|
+| ------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `20261116_0001_create_users_sessions_imports_trades.py` | `0001` | Cria `users`, `sessions`, `imports` e `trades` com chaves, índices por `user_id`, `UNIQUE (user_id, dedupe_key)`, `UNIQUE (user_id, file_sha256)` e checks de valores. |
 | `20261116_0002_create_assets_targets_income_audit.py` | `0002` | Cria `user_asset_classes` (classe escolhida por ativo, PK usuário+ticker), `allocation_targets` (PK usuário+moeda+classe, meta entre 0 e 100), `income_events` (proventos; `UNIQUE (user_id, dedupe_key)`, índices por usuário e data de pagamento e por `import_id`, checks de valor, tipo, moeda e data com; importação apagada → proventos dela apagados) e `audit_events` (índice por usuário e data). Todas com FK para `users` em cascata. |
 
@@ -27,3 +27,4 @@ Ao criar uma migração, adicione a linha aqui e atualize `docs/architecture/mod
 | `20261129_0020_finance.py` | `0020` | Finanças (ADR 0014): `finance_accounts`, `finance_categories`, `finance_imports`, `finance_transactions` e `finance_rules`, com FKs compostas `(user_id, ...)` e colunas cifradas. |
 | `20261130_0021_finance_cards.py` | `0021` | Finanças F2: conta do tipo cartão (`closing_day`, `due_day`, `credit_limit`, `payment_account_id`, checks), `table_mapping` e a origem `table`; o downgrade solta o outro lado das transferências e apaga os cartões e os lançamentos de planilha. |
 | `20261201_0022_finance_budgets.py` | `0022` | Finanças F3: `finance_budgets` (orçamento por categoria de gasto, em reais: padrão com `month` nulo ou exceção do mês no dia 1º; únicos parciais por padrão e por mês; FK composta com a categoria, em cascata). Downgrade apaga a tabela. |
+| `20261202_0023_finance_forecasts.py` | `0023` | Finanças F3b: `finance_forecasts` (gasto previsto em reais: nome cifrado, categoria, valor, mês de início no dia 1º, `every_months` de 1 a 60 ou nulo = só uma vez, último mês opcional; FK composta com a categoria sem cascata, porque apagar a categoria leva a previsão para a de sobra). Downgrade apaga a tabela. |

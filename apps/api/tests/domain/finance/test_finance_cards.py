@@ -1,6 +1,7 @@
 """Cartão de crédito (F2): fatura pelo fechamento, vencimento e parcelas projetadas."""
 
 import time
+import uuid
 from datetime import date
 from decimal import Decimal
 
@@ -169,3 +170,15 @@ def test_reading_a_long_description_is_fast() -> None:
 
     assert parse_installment(text) == ("LOJA", 1, 2)
     assert time.perf_counter() - started < 0.1
+
+
+def test_projected_installments_keep_the_category_of_the_latest_one() -> None:
+    home, other = uuid.uuid4(), uuid.uuid4()
+    entries = [
+        CardEntry(date(2026, 10, 20), Decimal("-100.00"), "LOJA X PARCELA 2/4", other),
+        CardEntry(date(2026, 11, 20), Decimal("-100.00"), "LOJA X PARCELA 3/4", home),
+    ]
+
+    [projected] = project_installments(entries)
+
+    assert (projected.number, projected.category_id) == (4, home)

@@ -623,6 +623,40 @@ class FinanceBudgetRow(_Timestamps, Base):
     amount: Mapped[Decimal] = mapped_column(Numeric(20, 2))
 
 
+class FinanceForecastRow(_Timestamps, Base):
+    """Gasto previsto (Finanças F3b), em reais: a cada `every_months` meses a partir de
+    `start_month` (nulo = só uma vez), até `end_month` inclusive (opcional). O nome é
+    cifrado (costuma trazer nomes: "escola da Ana"). Apagar a categoria leva a previsão
+    para a de sobra (como os lançamentos e as regras)."""
+
+    __tablename__ = "finance_forecasts"
+    __table_args__ = (
+        Index(None, "user_id"),
+        CheckConstraint("amount > 0", name="amount_positive"),
+        CheckConstraint(
+            "every_months IS NULL OR every_months BETWEEN 1 AND 60", name="every_months_range"
+        ),
+        CheckConstraint("EXTRACT(DAY FROM start_month) = 1", name="start_month_first_day"),
+        CheckConstraint(
+            "end_month IS NULL OR (EXTRACT(DAY FROM end_month) = 1 AND end_month >= start_month)",
+            name="end_month_valid",
+        ),
+        ForeignKeyConstraint(
+            ["user_id", "category_id"],
+            ["finance_categories.user_id", "finance_categories.id"],
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    category_id: Mapped[uuid.UUID] = mapped_column()
+    name: Mapped[bytes] = mapped_column(LargeBinary)
+    amount: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+    start_month: Mapped[date] = mapped_column(Date)
+    every_months: Mapped[int | None] = mapped_column(SmallInteger)
+    end_month: Mapped[date | None] = mapped_column(Date)
+
+
 class FinanceRuleRow(_Timestamps, Base):
     """Regra de categoria: "descrição contém o texto" (cifrado: costuma trazer nomes),
     opcionalmente numa conta e numa faixa de valor absoluto."""

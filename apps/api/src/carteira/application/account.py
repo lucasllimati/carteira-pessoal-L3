@@ -55,7 +55,9 @@ EXPORT_FORMAT: Final = "carteira-export"
 #      colunas da planilha lembradas (`table_mapping`) nas contas de Finanças; origem
 #      `table` nos lançamentos.
 # v17: + orçamentos de Finanças (`budgets`: categoria, mês ou padrão, valor).
-EXPORT_VERSION: Final = 17
+# v18: + previsões de Finanças (`forecasts`: nome, categoria, valor, início, a cada N
+#      meses ou só uma vez, fim).
+EXPORT_VERSION: Final = 18
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
