@@ -1187,6 +1187,14 @@ class InvoiceEntryOut(BaseModel):
     total: int
 
 
+class CardLimitOut(BaseModel):
+    limit: str
+    used: str
+    available: str
+    pct_used: str
+    status: Literal["ok", "warn", "over"]
+
+
 class InvoiceOut(BaseModel):
     card_id: uuid.UUID
     month: str
@@ -1201,6 +1209,8 @@ class InvoiceOut(BaseModel):
     projected: list[InvoiceEntryOut]
     # Pagamentos do extrato ainda não ligados ao cartão (confirmar em transferências).
     pending_transfers: int
+    # Limite comprometido hoje (dívida + parcelas que vêm); nulo sem limite cadastrado.
+    limit: CardLimitOut | None = None
 
 
 class PaymentIn(BaseModel):
@@ -1245,6 +1255,15 @@ def card_invoice(
             for item in result.projected
         ],
         pending_transfers=result.pending_transfers,
+        limit=None
+        if result.limit is None
+        else CardLimitOut(
+            limit=f"{result.limit.limit:.2f}",
+            used=f"{result.limit.used:.2f}",
+            available=f"{result.limit.available:.2f}",
+            pct_used=f"{result.limit.pct_used:.1f}",
+            status=result.limit.status.value,
+        ),
     )
 
 

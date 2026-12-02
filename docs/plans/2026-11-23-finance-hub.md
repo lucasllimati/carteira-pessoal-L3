@@ -294,3 +294,8 @@ Mobile-first, "ocultar valores" em tudo, estados de carregando, vazio e erro, e 
 
 - **Entregue:** na Previsão, quando o mês é o de hoje, o saldo no fim de cada um dos 12 meses: o de hoje nas contas em reais (cartões entram com a dívida) + a receita média − o maior entre o gasto médio e o que já está previsto (previsões + parcelas); resumo em palavras e aviso do primeiro mês negativo.
 - **Decisões (do construtor):** médias dos até 3 últimos meses fechados com movimento (conta nova não puxa a média para baixo); o mês atual conta inteiro, mesmo já começado (aproximação simples, dita na tela pelas médias).
+
+## Limite do cartão (2026-12-02)
+
+- **Entregue:** na aba Cartões, o limite comprometido hoje: o que se deve mais as parcelas que ainda vêm (o banco já as reserva), disponível e situação em palavras (aviso a partir de 80%).
+- **Decisão (do construtor):** um crédito no cartão não libera além do limite; o limite vem junto com a fatura (sem uma segunda leitura pesada).

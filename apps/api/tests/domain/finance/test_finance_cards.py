@@ -9,11 +9,13 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
+from carteira.domain.finance.budget import BudgetStatus
 from carteira.domain.finance.cards import (
     CardEntry,
     add_months,
     invoice_closing_on,
     invoice_of,
+    limit_usage,
     parse_installment,
     project_installments,
 )
@@ -182,3 +184,30 @@ def test_projected_installments_keep_the_category_of_the_latest_one() -> None:
     [projected] = project_installments(entries)
 
     assert (projected.number, projected.category_id) == (4, home)
+
+
+def test_the_limit_counts_the_debt_and_the_installments_still_to_come() -> None:
+    usage = limit_usage(Decimal("5000.00"), debt=Decimal("1200.00"), upcoming=Decimal("2800.00"))
+
+    assert (usage.used, usage.available, usage.pct_used) == (
+        Decimal("4000.00"),
+        Decimal("1000.00"),
+        Decimal("80.0"),
+    )
+    assert usage.status is BudgetStatus.WARN
+
+
+def test_a_credit_on_the_card_does_not_free_more_than_the_limit() -> None:
+    usage = limit_usage(Decimal("1000.00"), debt=Decimal("-50.00"), upcoming=Decimal(0))
+
+    assert (usage.used, usage.available, usage.status) == (
+        Decimal(0),
+        Decimal("1000.00"),
+        BudgetStatus.OK,
+    )
+
+
+def test_going_past_the_limit_is_over_with_a_negative_available() -> None:
+    usage = limit_usage(Decimal("1000.00"), debt=Decimal("900.00"), upcoming=Decimal("300.00"))
+
+    assert (usage.available, usage.status) == (Decimal("-200.00"), BudgetStatus.OVER)

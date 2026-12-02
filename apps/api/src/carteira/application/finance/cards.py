@@ -36,9 +36,11 @@ from carteira.application.limits import require_room
 from carteira.domain.finance.accounts import AccountKind
 from carteira.domain.finance.cards import (
     CardEntry,
+    LimitUsage,
     ProjectedInstallment,
     add_months,
     invoice_closing_on,
+    limit_usage,
     project_installments,
 )
 from carteira.domain.finance.transfers import MAX_DAYS
@@ -64,6 +66,7 @@ class InvoiceView:
     entries: list[TransactionView]
     projected: list[ProjectedInstallment]
     pending_transfers: int = 0  # pagamentos do extrato ainda não ligados ao cartão
+    limit: LimitUsage | None = None  # hoje, não no mês da fatura; sem limite cadastrado, None
 
 
 def _card_or_raise(fin: Finance, card_id: uuid.UUID) -> FinanceAccountRow:
@@ -144,7 +147,30 @@ def invoice(fin: Finance, card_id: uuid.UUID, year: int, month: int, today: date
         entries=entries,
         projected=project_installments(history, previous.closing, this.closing),
         pending_transfers=_pending(fin, card, previous.closing, following.closing),
+        limit=_limit(fin, card, today),
     )
+
+
+def _limit(fin: Finance, card: FinanceAccountRow, today: date) -> LimitUsage | None:
+    """O limite comprometido hoje: a dívida do cartão (saldo inicial e todos os
+    movimentos até hoje, pagamentos inclusive) mais as parcelas que ainda vêm depois de
+    hoje (o banco já as reserva no limite)."""
+    if card.credit_limit is None or card.credit_limit <= 0:
+        return None
+    rows = fin.repo.transactions(
+        fin.user_id, account_id=card.id, start=add_months(today, -_HISTORY_MONTHS), end=today
+    )
+    history = [
+        CardEntry(row.posted_on, row.amount, fin.open(DESCRIPTION, row.description))
+        for row in rows
+        if row.transfer_id is None and row.amount < 0
+    ]
+    upcoming = -sum(
+        (p.amount for p in project_installments(history) if p.posted_on > today), Decimal(0)
+    )
+    moved = fin.repo.transactions(fin.user_id, account_id=card.id, end=today)
+    debt = -card.opening_balance - sum((row.amount for row in moved), Decimal(0))
+    return limit_usage(card.credit_limit, debt=debt, upcoming=upcoming)
 
 
 def _pending(fin: Finance, card: FinanceAccountRow, start: date, end: date) -> int:

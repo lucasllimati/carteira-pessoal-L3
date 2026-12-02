@@ -1672,6 +1672,14 @@ export type CardInvoice = {
   entries: FinanceTransaction[];
   /** Pagamentos do extrato ainda não ligados ao cartão (confirmar no Resumo). */
   pending_transfers: number;
+  /** Limite comprometido hoje (dívida + parcelas que vêm); null sem limite cadastrado. */
+  limit: {
+    limit: string;
+    used: string;
+    available: string;
+    pct_used: string;
+    status: "ok" | "warn" | "over";
+  } | null;
   /** Parcelas que ainda vêm (não somam no total). */
   projected: {
     posted_on: string;
