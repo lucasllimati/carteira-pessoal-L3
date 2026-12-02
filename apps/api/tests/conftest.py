@@ -8,7 +8,7 @@ import base64
 import contextlib
 import os
 from collections.abc import Iterator
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -131,3 +131,32 @@ class FakeCdi:
         days = (end - start).days + 1
         every = (start + timedelta(days=i) for i in range(days))
         return {day: self.rate for day in every if day.weekday() < 5}
+
+
+# Rotas que conferem o código da verificação em duas etapas com `datetime.now(UTC)`.
+_CLOCK_ROUTES = (
+    "carteira.api.routes.two_factor",
+    "carteira.api.routes.auth",
+    "carteira.api.routes.account",
+)
+
+
+def freeze_route_clock(monkeypatch: pytest.MonkeyPatch) -> datetime:
+    """Congela o "agora" dessas rotas no meio do passo de 30 s do TOTP, longe da virada.
+
+    Sem isso, um código gerado no teste pode cair do lado errado da virada do passo
+    entre gerar e o servidor conferir (o teste falhava de vez em quando no CI). Devolve
+    o instante, para o teste gerar os códigos com ele.
+    """
+    real = datetime.now(UTC).replace(microsecond=0)
+    frozen = real - timedelta(seconds=real.timestamp() % 30) + timedelta(seconds=15)
+
+    class _Frozen(datetime):
+        @classmethod
+        def now(cls, tz: object = None) -> "_Frozen":  # type: ignore[override]
+            moment = frozen if tz is not None else frozen.replace(tzinfo=None)
+            return cls.fromtimestamp(moment.timestamp(), tz=moment.tzinfo)
+
+    for module in _CLOCK_ROUTES:
+        monkeypatch.setattr(f"{module}.datetime", _Frozen)
+    return frozen
