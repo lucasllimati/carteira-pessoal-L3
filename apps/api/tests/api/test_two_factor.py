@@ -1,7 +1,6 @@
 """Verificação em duas etapas: cadastro, login em duas etapas, recuperação e limites."""
 
 import hashlib
-import time
 from datetime import UTC, datetime
 
 import pytest
@@ -15,6 +14,7 @@ from sqlalchemy.orm import Session
 from carteira.adapters.persistence.repositories import TwoFactorRepository
 from carteira.application.two_factor import MAX_FAILED_CODES_PER_HOUR
 from carteira.core.totp import TIME_STEP_SECONDS, secret_bytes
+from conftest import freeze_route_clock
 
 pytestmark = pytest.mark.integration
 
@@ -24,9 +24,18 @@ EMAIL = "ana@example.com"
 OTHER = "bia@example.com"
 
 
+_CLOCK: list[datetime] = [datetime.now(UTC)]
+
+
+@pytest.fixture(autouse=True)
+def _frozen_clock(monkeypatch: pytest.MonkeyPatch) -> None:
+    """O código do TOTP e o servidor no mesmo instante, longe da virada do passo."""
+    _CLOCK[0] = freeze_route_clock(monkeypatch)
+
+
 def code(secret: str, offset_steps: int = 0) -> str:
     totp = TOTP(secret_bytes(secret), 6, SHA1(), TIME_STEP_SECONDS, enforce_key_length=False)  # noqa: S303 - RFC 6238
-    return totp.generate(int(time.time()) + offset_steps * TIME_STEP_SECONDS).decode()
+    return totp.generate(int(_CLOCK[0].timestamp()) + offset_steps * TIME_STEP_SECONDS).decode()
 
 
 def sign_up(api: TestClient) -> None:
