@@ -33,7 +33,7 @@ def spend(
     response = api.post("/finance/transactions", json=body, headers=WEB)
     assert response.status_code == 201, response.text
     url = f"/finance/transactions/{response.json()['id']}"
-    assert api.patch(url, json={"category_id": category}, headers=WEB).status_code == 200
+    assert api.patch(url, json={"category_id": category}, headers=WEB).status_code == 204
 
 
 def forecast(api: TestClient, **body: object) -> dict[str, object]:
