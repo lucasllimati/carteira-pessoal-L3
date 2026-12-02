@@ -57,6 +57,8 @@ export function ForecastTab({
   }, [month]);
   const data = useResource(load);
   const [editing, setEditing] = useState<string | null>(null);
+  // Muda a cada previsão nova: o formulário de "Nova previsão" volta vazio.
+  const [created, setCreated] = useState(0);
   const names = new Map(categories.map((c) => [c.id, c.name]));
   const expense = categories.filter((c) => c.kind === "expense");
 
@@ -139,7 +141,16 @@ export function ForecastTab({
           <h2 id="nova-previsao" className="font-semibold">
             Nova previsão
           </h2>
-          <ForecastForm current={null} categories={expense} month={month} onSaved={saved} />
+          <ForecastForm
+            key={created}
+            current={null}
+            categories={expense}
+            month={month}
+            onSaved={async () => {
+              setCreated((value) => value + 1);
+              await saved();
+            }}
+          />
         </section>
       )}
     </div>
@@ -272,7 +283,13 @@ function YearAhead({ months, hidden }: { months: api.ProjectionMonth[]; hidden: 
         />
       )}
       {!empty && (
-        <div className="-mx-4 overflow-x-auto px-4">
+        <div
+          // Rola de lado em tela estreita: recebe foco para rolar pelo teclado (axe).
+          tabIndex={0}
+          role="region"
+          aria-label="Tabela dos próximos 12 meses"
+          className="focus-visible:outline-brand -mx-4 overflow-x-auto rounded-lg px-4 focus-visible:outline-2"
+        >
           <table className="w-full min-w-[34rem] text-sm tabular-nums">
             <caption className="sr-only">Próximos 12 meses, em reais</caption>
             <thead className="text-muted text-left text-xs">
