@@ -268,3 +268,12 @@ def test_the_effect_shows_at_most_the_limit_of_examples() -> None:
     effect = rule_effect(rule("uber", TRANSPORT), [], entries, limit=5)
 
     assert (effect.matched, effect.changed, len(effect.examples)) == (9, 9, 5)
+
+
+def test_defaults_cover_lending_to_others_and_the_common_incomes() -> None:
+    names = {(c.kind, c.name) for c in DEFAULT_CATEGORIES}
+
+    assert (CategoryKind.EXPENSE, "Para terceiros (a receber)") in names
+    for income in ("Pró-labore", "Lucros e dividendos da empresa", "Dívidas recebidas"):
+        assert (CategoryKind.INCOME, income) in names
+    assert all(len(c.name) <= 40 for c in DEFAULT_CATEGORIES)

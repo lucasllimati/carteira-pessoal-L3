@@ -364,3 +364,49 @@ def test_deleting_an_import_keeps_the_portfolio_of_its_trades(engine: Engine) ->
         ).one()
 
     assert (row.portfolio_id, row.import_id) == (first, None)
+
+
+def test_people_already_in_finance_get_the_new_categories_once(
+    migrations: Config, engine: Engine
+) -> None:
+    """0024: quem já tem categorias ganha as padrão novas; nome igual (sem caixa) fica;
+    quem nunca usou Finanças não ganha nada; o downgrade só tira as que nada usa."""
+    command.downgrade(migrations, "0023")
+    with engine.begin() as connection:
+        user, outsider = (
+            _user(connection, "fin24@exemplo.com"),
+            _user(connection, "x24@exemplo.com"),
+        )
+        for kind, name in (("income", "Salário"), ("income", "pró-labore")):
+            connection.execute(
+                text(
+                    "INSERT INTO finance_categories (id, user_id, kind, name) "
+                    "VALUES (gen_random_uuid(), :u, :k, :n)"
+                ),
+                {"u": user, "k": kind, "n": name},
+            )
+
+    command.upgrade(migrations, "head")
+
+    with engine.connect() as connection:
+        names = set(
+            connection.scalars(
+                text("SELECT name FROM finance_categories WHERE user_id = :u"), {"u": user}
+            ).all()
+        )
+        nothing = connection.scalar(
+            text("SELECT count(*) FROM finance_categories WHERE user_id = :u"), {"u": outsider}
+        )
+    assert {"Para terceiros (a receber)", "Dívidas recebidas", "pró-labore"} <= names
+    assert "Pró-labore" not in names
+    assert nothing == 0
+
+    command.downgrade(migrations, "0023")
+    with engine.connect() as connection:
+        left = set(
+            connection.scalars(
+                text("SELECT name FROM finance_categories WHERE user_id = :u"), {"u": user}
+            ).all()
+        )
+    command.upgrade(migrations, "head")
+    assert left == {"Salário", "pró-labore"}

@@ -471,6 +471,11 @@ function Categories({
           Apagar uma categoria leva os lançamentos e as regras dela para Outros (ou Outras
           receitas).
         </p>
+        <p className="text-muted text-sm">
+          Pagou algo para alguém e vai receber de volta? Ponha a compra em &quot;Para terceiros (a
+          receber)&quot; e, quando a pessoa devolver, o Pix recebido na mesma categoria: um abate o
+          outro (não vira gasto nem receita), e o que sobrar é o que ainda te devem.
+        </p>
       </div>
       <form
         className="flex flex-wrap items-end gap-2"

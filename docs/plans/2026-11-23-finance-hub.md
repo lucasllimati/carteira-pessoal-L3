@@ -137,7 +137,8 @@ Itens marcados _(proposta)_ são escolhas minhas, que a pessoa pode trocar ao re
 
 - Categorias padrão em dois níveis (categoria e subcategoria), editáveis:
   - **gastos:** Moradia, Contas da casa, Alimentação, Mercado, Transporte, Saúde, Educação, Lazer, Compras, Assinaturas, Viagem, Pets, Presentes e doações, Impostos e taxas, Outros;
-  - **receitas:** Salário, Rendimentos, Reembolsos, Outras receitas.
+  - **receitas:** Salário, Rendimentos, Reembolsos, Outras receitas; desde 2026-12-02 também Pró-labore, Lucros e dividendos da empresa, Freelas e serviços, 13º, férias e bônus, Aluguéis recebidos, Venda de bens, Presentes recebidos, Dívidas recebidas, Restituição de IR, Cashback e prêmios;
+  - **para terceiros:** "Para terceiros (a receber)" (gasto): a compra feita por alguém e o reembolso dela na mesma categoria se anulam; o saldo é o que ainda te devem.
 - **Regras:**
   - formato: "descrição contém X", opcionalmente restrita a uma conta e a uma faixa de valor, leva à categoria Y;
   - ao recategorizar um lançamento, o app pergunta "aplicar a parecidos?", cria a regra e reaplica aos lançamentos sem categoria manual;
