@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.12.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.11.0...v1.12.0) (2026-12-02)
+
+
+### Features
+
+* **finance:** F3b forecasts, 12-month projection and budget badge ([9745d7a](https://github.com/lucasllimati/carteira-pessoal-L3/commit/9745d7ac3c93c01500b3c5a56a68881b24933694))
+
+
+### Bug Fixes
+
+* **finance:** count card installments in the 12-month projection ([162cabf](https://github.com/lucasllimati/carteira-pessoal-L3/commit/162cabf9df0833374506e02aa8d562d4351d08c8))
+
 ## [1.11.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.10.0...v1.11.0) (2026-12-02)
 
 
