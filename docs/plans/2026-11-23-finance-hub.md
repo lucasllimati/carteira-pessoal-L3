@@ -289,3 +289,8 @@ Mobile-first, "ocultar valores" em tudo, estados de carregando, vazio e erro, e 
 
 - **Entregue:** "Gastos que voltam" na Previsão (assinaturas e contas a intervalos iguais viram previsão com um clique) e "Textos que se repetem" em Regras (texto repetido sem regra vira regra; a categoria vem marcada quando as escolhas à mão concordam). Nada grava sem a pessoa aceitar.
 - **Decisões desta fase (do construtor):** intervalos de 1, 2, 3 ou 12 meses; valores até 30% diferentes (a mesma tolerância do realizado × previsto); só o que ainda está ativo; sem "dispensar sugestão" por enquanto (some ao virar previsão ou regra).
+
+## Saldo projetado (2026-12-02)
+
+- **Entregue:** na Previsão, quando o mês é o de hoje, o saldo no fim de cada um dos 12 meses: o de hoje nas contas em reais (cartões entram com a dívida) + a receita média − o maior entre o gasto médio e o que já está previsto (previsões + parcelas); resumo em palavras e aviso do primeiro mês negativo.
+- **Decisões (do construtor):** médias dos até 3 últimos meses fechados com movimento (conta nova não puxa a média para baixo); o mês atual conta inteiro, mesmo já começado (aproximação simples, dita na tela pelas médias).

@@ -95,7 +95,7 @@ export function ForecastTab({
         label={label}
         hidden={hidden}
       />
-      <YearAhead months={projection.months} hidden={hidden} />
+      <YearAhead months={projection.months} balance={projection.balance} hidden={hidden} />
 
       <section aria-labelledby="previsoes-lista" className="flex flex-col gap-3">
         <h2 id="previsoes-lista" className="font-semibold">
@@ -240,7 +240,15 @@ function MonthOccurrences({
   );
 }
 
-function YearAhead({ months, hidden }: { months: api.ProjectionMonth[]; hidden: boolean }) {
+function YearAhead({
+  months,
+  balance,
+  hidden,
+}: {
+  months: api.ProjectionMonth[];
+  balance: api.BalanceProjection | null;
+  hidden: boolean;
+}) {
   const rows = months.map((m) => {
     const total = sumMoney([m.forecast, m.installments]);
     const hasBudget = m.budget !== "0.00";
@@ -248,7 +256,7 @@ function YearAhead({ months, hidden }: { months: api.ProjectionMonth[]; hidden: 
     const over = hasBudget && subtractMoney(m.budget, total).startsWith("-");
     return { ...m, total, hasBudget, over };
   });
-  const empty = rows.every((r) => r.total === "0.00");
+  const empty = balance === null && rows.every((r) => r.total === "0.00");
   return (
     <section
       aria-labelledby="proximos-12"
@@ -298,6 +306,7 @@ function YearAhead({ months, hidden }: { months: api.ProjectionMonth[]; hidden: 
           }))}
         />
       )}
+      {balance && <BalanceSummary balance={balance} months={months} hidden={hidden} />}
       {!empty && (
         <div
           // Rola de lado em tela estreita: recebe foco para rolar pelo teclado (axe).
@@ -306,7 +315,9 @@ function YearAhead({ months, hidden }: { months: api.ProjectionMonth[]; hidden: 
           aria-label="Tabela dos próximos 12 meses"
           className="focus-visible:outline-brand -mx-4 overflow-x-auto rounded-lg px-4 focus-visible:outline-2"
         >
-          <table className="w-full min-w-[34rem] text-sm tabular-nums">
+          <table
+            className={`w-full ${balance ? "min-w-[42rem]" : "min-w-[34rem]"} text-sm tabular-nums`}
+          >
             <caption className="sr-only">Próximos 12 meses, em reais</caption>
             <thead className="text-muted text-left text-xs">
               <tr>
@@ -325,10 +336,15 @@ function YearAhead({ months, hidden }: { months: api.ProjectionMonth[]; hidden: 
                 <th scope="col" className="py-1.5 text-right font-medium">
                   Orçamento
                 </th>
+                {balance && (
+                  <th scope="col" className="py-1.5 pl-3 text-right font-medium">
+                    Saldo no fim
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody className="divide-line divide-y">
-              {rows.map((r) => (
+              {rows.map((r, index) => (
                 <tr key={r.month}>
                   <th scope="row" className="py-1.5 pr-3 text-left font-normal">
                     {formatMonth(r.month)}
@@ -348,6 +364,11 @@ function YearAhead({ months, hidden }: { months: api.ProjectionMonth[]; hidden: 
                       <span className="text-loss block text-xs font-medium">▲ previsto acima</span>
                     )}
                   </td>
+                  {balance && (
+                    <td className="py-1.5 pl-3 text-right">
+                      <BalanceCell value={balance.balances[index]} hidden={hidden} />
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -355,6 +376,60 @@ function YearAhead({ months, hidden }: { months: api.ProjectionMonth[]; hidden: 
         </div>
       )}
     </section>
+  );
+}
+
+function BalanceCell({ value, hidden }: { value: string | undefined; hidden: boolean }) {
+  if (value === undefined) return <>—</>;
+  const negative = value.startsWith("-");
+  return (
+    <span className={negative && !hidden ? "text-loss font-medium" : ""}>
+      {negative && !hidden ? "▼ " : ""}
+      {formatMoney(value, "BRL", hidden)}
+    </span>
+  );
+}
+
+/**
+ * O saldo projetado em palavras: de onde parte, as médias usadas e onde termina, ou o
+ * primeiro mês em que fica negativo (oculto, só a explicação, sem valores nem aviso).
+ */
+function BalanceSummary({
+  balance,
+  months,
+  hidden,
+}: {
+  balance: api.BalanceProjection;
+  months: api.ProjectionMonth[];
+  hidden: boolean;
+}) {
+  const negative = balance.balances.findIndex((b) => b.startsWith("-"));
+  const last = balance.balances.length - 1;
+  const lastMonth = months[last]?.month;
+  return (
+    <div className="bg-mist flex flex-col gap-1 rounded-xl p-3 text-sm">
+      <p>
+        Saldo projetado: parte de {formatMoney(balance.start, "BRL", hidden)} nas contas hoje, soma
+        a receita média ({formatMoney(balance.income, "BRL", hidden)}) e tira, a cada mês, o maior
+        entre o gasto médio ({formatMoney(balance.expense, "BRL", hidden)}) e o que já está
+        previsto. Médias dos últimos {balance.months_used}{" "}
+        {balance.months_used === 1 ? "mês fechado" : "meses fechados"}.
+      </p>
+      {!hidden &&
+        (negative >= 0 && months[negative] ? (
+          <p className="text-loss font-medium">
+            ▼ Fica negativo em {formatMonthLong(months[negative].month)}:{" "}
+            {formatMoney(balance.balances[negative], "BRL", hidden)}.
+          </p>
+        ) : (
+          lastMonth && (
+            <p className="font-medium">
+              Termina {formatMonthLong(lastMonth)} com{" "}
+              {formatMoney(balance.balances[last], "BRL", hidden)}.
+            </p>
+          )
+        ))}
+    </div>
   );
 }
 

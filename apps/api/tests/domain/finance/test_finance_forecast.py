@@ -14,9 +14,11 @@ from carteira.domain.finance.forecast import (
     Planned,
     Recurrence,
     Spending,
+    first_negative,
     match_realized,
     occurrences,
     project,
+    project_balance,
 )
 
 FOOD, CAR, HOME = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
@@ -143,3 +145,25 @@ def test_the_projection_sums_forecasts_and_installments_per_month_and_category()
         CAR: (Decimal("1500.00"), Decimal(0)),
         HOME: (Decimal(0), Decimal("300.00")),
     }
+
+
+def test_the_balance_walks_with_income_minus_the_bigger_of_average_and_committed() -> None:
+    balances = project_balance(
+        Decimal("1000.00"),
+        income=Decimal("5000.00"),
+        expense=Decimal("4000.00"),
+        committed=[Decimal("3000.00"), Decimal("6500.00"), Decimal(0)],
+    )
+
+    # mês 1: +5000 - 4000 (a média passa o previsto); mês 2: +5000 - 6500 (o previsto passa).
+    assert balances == [Decimal("2000.00"), Decimal("500.00"), Decimal("1500.00")]
+
+
+def test_the_first_month_without_money_is_found() -> None:
+    balances = project_balance(
+        Decimal("100.00"), income=Decimal(0), expense=Decimal("60.00"), committed=[Decimal(0)] * 3
+    )
+
+    assert balances == [Decimal("40.00"), Decimal("-20.00"), Decimal("-80.00")]
+    assert first_negative(balances) == 1
+    assert first_negative([Decimal(1)]) is None

@@ -239,3 +239,37 @@ def test_one_projection_per_person_at_a_time(api: TestClient) -> None:
         api.app.dependency_overrides.pop(get_finance_gate, None)  # type: ignore[attr-defined]
 
     assert response.status_code == 429
+
+
+def test_the_balance_is_projected_from_today_with_the_averages(api: TestClient) -> None:
+    from datetime import date  # noqa: PLC0415
+
+    from carteira.api.deps import today  # noqa: PLC0415
+
+    api.app.dependency_overrides[today] = lambda: date(2026, 12, 2)  # type: ignore[attr-defined]
+    try:
+        sign_up(api)
+        bank = account(api, opening_balance="1000.00")
+        names = categories(api)
+        for month in ("2026-09", "2026-10", "2026-11"):
+            spend(api, bank, f"{month}-05", "5000.00", text="SALARIO", category=names["Salário"])
+            spend(api, bank, f"{month}-10", "-4000.00", text="GASTOS", category=names["Moradia"])
+        forecast(
+            api, name="IPVA", category_id=names["Transporte"], amount="6000.00", start="2027-01"
+        )
+
+        balance = projection(api, "2026-12")["balance"]
+        later = projection(api, "2027-01")["balance"]
+    finally:
+        api.app.dependency_overrides.pop(today, None)  # type: ignore[attr-defined]
+
+    assert isinstance(balance, dict)
+    assert (balance["start"], balance["income"], balance["expense"], balance["months_used"]) == (
+        "4000.00",
+        "5000.00",
+        "4000.00",
+        3,
+    )
+    # dez: +5000 - 4000; jan: +5000 - 6000 (o IPVA passa a média); fev: +5000 - 4000.
+    assert balance["balances"][:3] == ["5000.00", "4000.00", "5000.00"]
+    assert later is None
