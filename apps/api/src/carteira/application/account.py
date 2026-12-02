@@ -54,7 +54,8 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v16: + cartão (`closing_day`, `due_day`, `credit_limit`, `payment_account_id`) e as
 #      colunas da planilha lembradas (`table_mapping`) nas contas de Finanças; origem
 #      `table` nos lançamentos.
-EXPORT_VERSION: Final = 16
+# v17: + orçamentos de Finanças (`budgets`: categoria, mês ou padrão, valor).
+EXPORT_VERSION: Final = 17
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 

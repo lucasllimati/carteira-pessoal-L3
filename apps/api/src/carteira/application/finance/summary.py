@@ -111,24 +111,39 @@ def _window(month: YearMonth) -> list[YearMonth]:
     return [month.shift(offset) for offset in range(1 - min(TREND_MONTHS, available), 1)]
 
 
-def month_summary(fin: Finance, month: YearMonth) -> MonthSummary:
-    # Sem `ensure`: um GET não grava as categorias padrão.
+def category_totals(fin: Finance, month: YearMonth) -> list[CategoryTotal]:
+    """Só os totais do mês por categoria, tipo e moeda (o orçamento usa só isto)."""
     kinds = {row.id: CategoryKind(row.kind) for row in fin.repo.categories(fin.user_id)}
-    money = currencies(fin)
-    months = _window(month)
+    return _totals(fin, month, kinds, currencies(fin))
+
+
+def _totals(
+    fin: Finance,
+    month: YearMonth,
+    kinds: dict[uuid.UUID, CategoryKind],
+    money: dict[uuid.UUID, Currency],
+) -> list[CategoryTotal]:
     rows = fin.repo.transactions(fin.user_id, start=month.first_day(), end=month.last_day())
     sums: dict[tuple[uuid.UUID | None, CategoryKind, Currency], tuple[Decimal, int]] = {}
     for row, kind, signed in _classified(rows, kinds):
         key = (row.category_id, kind, money[row.account_id])
         total, count = sums.get(key, (Decimal(0), 0))
         sums[key] = (total + signed, count + 1)
-    totals = sorted(
+    return sorted(
         (
             CategoryTotal(category, kind, currency, total, count)
             for (category, kind, currency), (total, count) in sums.items()
         ),
         key=lambda t: (t.currency.value, t.kind.value, -t.total),
     )
+
+
+def month_summary(fin: Finance, month: YearMonth) -> MonthSummary:
+    # Sem `ensure`: um GET não grava as categorias padrão.
+    kinds = {row.id: CategoryKind(row.kind) for row in fin.repo.categories(fin.user_id)}
+    money = currencies(fin)
+    months = _window(month)
+    totals = _totals(fin, month, kinds, money)
     window = timedelta(days=MAX_DAYS)
     pairs = count_transfer_suggestions(
         fin, start=month.first_day() - window, end=month.last_day() + window

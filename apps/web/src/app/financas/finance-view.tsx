@@ -10,15 +10,17 @@ import { currentMonth, shiftMonth } from "@/lib/finance";
 import { formatMonthLong } from "@/lib/format";
 
 import { AccountsTab } from "./accounts-tab";
+import { BudgetTab } from "./budget-tab";
 import { CardsTab } from "./cards-tab";
 import { ImportTab } from "./import-tab";
 import { SummaryTab } from "./summary-tab";
 import { TransactionsTab } from "./transactions-tab";
 
-type Tab = "summary" | "transactions" | "cards" | "accounts" | "import";
+type Tab = "summary" | "transactions" | "budget" | "cards" | "accounts" | "import";
 const TABS: { value: Tab; label: string }[] = [
   { value: "summary", label: "Resumo" },
   { value: "transactions", label: "Lançamentos" },
+  { value: "budget", label: "Orçamento" },
   { value: "cards", label: "Cartões" },
   { value: "accounts", label: "Contas" },
   { value: "import", label: "Importar" },
@@ -78,7 +80,7 @@ export function FinanceView() {
         </div>
       </div>
 
-      {(tab === "summary" || tab === "transactions" || tab === "cards") && (
+      {(tab === "summary" || tab === "transactions" || tab === "budget" || tab === "cards") && (
         <MonthNav month={month} onChange={setMonth} />
       )}
 
@@ -118,6 +120,14 @@ export function FinanceView() {
               categories={categories.state.data}
               hidden={hidden}
               onChanged={changed}
+            />
+          )}
+          {tab === "budget" && (
+            <BudgetTab
+              key={`${month}-${version}`}
+              month={month}
+              categories={categories.state.data}
+              hidden={hidden}
             />
           )}
           {tab === "cards" && (

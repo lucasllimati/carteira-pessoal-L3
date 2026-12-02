@@ -40,6 +40,7 @@ from carteira.api.formatting import money_out
 from carteira.api.report_gate import ReportBusyError, ReportGate, get_finance_gate
 from carteira.api.routes.portfolio import MAX_UPLOAD_BYTES
 from carteira.application.finance import accounts as account_cases
+from carteira.application.finance import budgets as budget_cases
 from carteira.application.finance import cards as card_cases
 from carteira.application.finance import imports as import_cases
 from carteira.application.finance import summary as summary_cases
@@ -121,6 +122,21 @@ def _id(raw: str, what: str) -> uuid.UUID:
         return uuid.UUID(raw)
     except ValueError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, what) from None
+
+
+_FIRST_YEAR, _LAST_YEAR = 1971, 2099
+
+
+def _calendar_month(raw: str) -> YearMonth:
+    """Mês de resumo ou orçamento: fora de 1971 a 2099 é erro de validação (perto dos
+    limites do calendário, as contas de datas estouram)."""
+    try:
+        month = YearMonth.parse(raw)
+    except DomainError:
+        month = None
+    if month is None or not _FIRST_YEAR <= month.year <= _LAST_YEAR:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Mês fora do calendário aceito.")
+    return month
 
 
 @contextmanager
@@ -745,7 +761,7 @@ class SummaryOut(BaseModel):
 @router.get("/summary")
 def summary(fin: Fin, month: Annotated[str, Query(pattern=_MONTH)]) -> SummaryOut:
     with _errors():
-        result = summary_cases.month_summary(fin, YearMonth.parse(month))
+        result = summary_cases.month_summary(fin, _calendar_month(month))
     return SummaryOut(
         month=str(result.month),
         accounts=[_account_out(item) for item in result.accounts],
@@ -770,6 +786,83 @@ def summary(fin: Fin, month: Annotated[str, Query(pattern=_MONTH)]) -> SummaryOu
             for f in result.trend
         ],
     )
+
+
+# --- Orçamento (F3) -----------------------------------------------------------------
+
+
+class BudgetIn(BaseModel):
+    amount: Decimal = Field(gt=0, max_digits=15, decimal_places=2)
+    # AAAA-MM: só aquele mês (exceção); sem mês, o padrão de todo mês.
+    month: str | None = Field(default=None, pattern=_MONTH)
+
+
+class BudgetLineOut(BaseModel):
+    category_id: uuid.UUID
+    budget: str | None
+    spent: str
+    remaining: str | None
+    pct_used: str | None
+    status: Literal["ok", "warn", "over", "none"]
+    # O orçamento do mês é a exceção (não o padrão).
+    month_only: bool
+
+
+class MonthBudgetOut(BaseModel):
+    month: str
+    lines: list[BudgetLineOut]
+    total_budget: str
+    total_spent: str
+
+
+def _month(raw: str | None) -> YearMonth | None:
+    return None if raw is None else _calendar_month(raw)
+
+
+@router.get("/budgets")
+def month_budget(fin: Fin, month: Annotated[str, Query(pattern=_MONTH)]) -> MonthBudgetOut:
+    """Orçado, gasto, quanto falta e situação de cada categoria no mês (em reais)."""
+    with _errors():
+        result = budget_cases.month_budget(fin, _calendar_month(month))
+    return MonthBudgetOut(
+        month=str(result.month),
+        lines=[
+            BudgetLineOut(
+                category_id=line.category_id,
+                budget=None if line.budget is None else f"{line.budget:.2f}",
+                spent=f"{line.spent:.2f}",
+                remaining=None if line.remaining is None else f"{line.remaining:.2f}",
+                pct_used=None if line.pct_used is None else f"{line.pct_used:.1f}",
+                status=line.status.value,
+                month_only=line.category_id in result.overridden,
+            )
+            for line in result.lines
+        ],
+        total_budget=f"{result.total_budget:.2f}",
+        total_spent=f"{result.total_spent:.2f}",
+    )
+
+
+@router.put("/budgets/{category_id}", status_code=status.HTTP_204_NO_CONTENT)
+def set_budget(category_id: str, body: BudgetIn, fin: Fin) -> Response:
+    with _errors():
+        budget_cases.set_budget(
+            fin, _id(category_id, "Categoria não encontrada."), body.amount, _month(body.month)
+        )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.delete("/budgets/{category_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_budget(
+    category_id: str,
+    fin: Fin,
+    month: Annotated[str | None, Query(pattern=_MONTH)] = None,
+) -> Response:
+    with _errors():
+        budget_cases.delete_budget(
+            fin, _id(category_id, "Orçamento não encontrado."), _month(month)
+        )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 # --- Cartões (F2) -------------------------------------------------------------------

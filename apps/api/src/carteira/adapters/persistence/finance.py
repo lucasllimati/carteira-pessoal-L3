@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from carteira.adapters.persistence.models import (
     FinanceAccountRow,
+    FinanceBudgetRow,
     FinanceCategoryRow,
     FinanceImportRow,
     FinanceRuleRow,
@@ -186,6 +187,39 @@ class FinanceRepository:
                 FinanceCategoryRow.user_id == user_id, FinanceCategoryRow.id == category_id
             )
         )
+
+    # --- Orçamentos (F3) ----------------------------------------------------------
+
+    def budgets(self, user_id: uuid.UUID) -> Sequence[FinanceBudgetRow]:
+        return self._session.scalars(
+            select(FinanceBudgetRow)
+            .where(FinanceBudgetRow.user_id == user_id)
+            .order_by(FinanceBudgetRow.category_id, FinanceBudgetRow.month.nulls_first())
+        ).all()
+
+    def count_budgets(self, user_id: uuid.UUID) -> int:
+        return self._count(FinanceBudgetRow, user_id)
+
+    def budget(
+        self, user_id: uuid.UUID, category_id: uuid.UUID, month: date | None
+    ) -> FinanceBudgetRow | None:
+        return self._session.scalar(
+            select(FinanceBudgetRow).where(
+                FinanceBudgetRow.user_id == user_id,
+                FinanceBudgetRow.category_id == category_id,
+                FinanceBudgetRow.month.is_(None)
+                if month is None
+                else FinanceBudgetRow.month == month,
+            )
+        )
+
+    def add_budget(self, row: FinanceBudgetRow) -> None:
+        self._session.add(row)
+        self._session.flush()
+
+    def delete_budget(self, row: FinanceBudgetRow) -> None:
+        self._session.delete(row)
+        self._session.flush()
 
     # --- Importações --------------------------------------------------------------
 
@@ -472,7 +506,8 @@ class FinanceRepository:
         table: type[FinanceAccountRow]
         | type[FinanceCategoryRow]
         | type[FinanceTransactionRow]
-        | type[FinanceRuleRow],
+        | type[FinanceRuleRow]
+        | type[FinanceBudgetRow],
         user_id: uuid.UUID,
     ) -> int:
         return (

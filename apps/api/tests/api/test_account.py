@@ -74,7 +74,7 @@ def test_export_has_account_imports_and_trades_as_decimal_strings(api: TestClien
     )
     body = response.json()
     assert body["format"] == "carteira-export"
-    assert body["version"] == 16
+    assert body["version"] == 17
     assert body["tax_opening_losses"] == []
     assert body["watchlist"] == []
     assert body["asset_settings"] == []
@@ -249,6 +249,9 @@ def test_delete_account_removes_everything_and_ends_the_session(
     created = api.post("/finance/transactions", json=entry, headers=WEB).json()["id"]
     rule = {"transaction_id": created, "category_id": entry["category_id"]}
     assert api.post("/finance/rules", json=rule, headers=WEB).status_code == 201
+    orcamento = {"amount": "100.00", "month": None}
+    budget_url = f"/finance/budgets/{entry['category_id']}"
+    assert api.put(budget_url, json=orcamento, headers=WEB).status_code == 204
     statement = (
         b"<OFX><STMTRS><CURDEF>BRL<BANKTRANLIST><STMTTRN><DTPOSTED>20261103"
         b"<TRNAMT>-2,00<FITID>F1<MEMO>Padaria</STMTTRN></BANKTRANLIST></STMTRS></OFX>"
@@ -298,6 +301,7 @@ def test_delete_account_removes_everything_and_ends_the_session(
             "finance_transactions",
             "finance_imports",
             "finance_rules",
+            "finance_budgets",
         ):
             assert connection.scalar(text(f"SELECT count(*) FROM {table}")) == 0  # noqa: S608
 

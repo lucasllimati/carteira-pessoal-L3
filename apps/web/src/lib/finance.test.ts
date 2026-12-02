@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   balanceGap,
   barsTotal,
+  budgetText,
   categoryBars,
   currentMonth,
   institutionLabel,
@@ -144,5 +145,30 @@ describe("monthResult", () => {
   });
   it("is null when the month or currency is not in the series", () => {
     expect(monthResult(trend, "2026-11", "USD")).toBeNull();
+  });
+});
+
+describe("budgetText", () => {
+  it("says what is left or how much it went over, in words", () => {
+    expect(budgetText({ status: "ok", remaining: "50.00" })).toEqual({
+      label: "Dentro",
+      verb: "falta",
+      amount: "50.00",
+    });
+    expect(budgetText({ status: "warn", remaining: "10.00" })).toEqual({
+      label: "Perto do limite",
+      verb: "falta",
+      amount: "10.00",
+    });
+    expect(budgetText({ status: "over", remaining: "-25.50" })).toEqual({
+      label: "Estourou",
+      verb: "passou",
+      amount: "25.50",
+    });
+    expect(budgetText({ status: "none", remaining: null })).toEqual({
+      label: "Sem orçamento",
+      verb: null,
+      amount: null,
+    });
   });
 });
