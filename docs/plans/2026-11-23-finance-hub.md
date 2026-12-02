@@ -284,3 +284,8 @@ Mobile-first, "ocultar valores" em tudo, estados de carregando, vazio e erro, e 
   - a lista de regras saiu da aba Contas.
 - **Decisões desta fase (do construtor):** o teste é sob demanda (botão, não a cada tecla) e vai por POST com corpo, para o texto da regra não ir para a URL nem para os logs.
 - **Próxima fase:** sugerir recorrências e regras a partir do histórico; Pluggy com opt-in.
+
+## Sugestões pelo histórico (2026-12-02)
+
+- **Entregue:** "Gastos que voltam" na Previsão (assinaturas e contas a intervalos iguais viram previsão com um clique) e "Textos que se repetem" em Regras (texto repetido sem regra vira regra; a categoria vem marcada quando as escolhas à mão concordam). Nada grava sem a pessoa aceitar.
+- **Decisões desta fase (do construtor):** intervalos de 1, 2, 3 ou 12 meses; valores até 30% diferentes (a mesma tolerância do realizado × previsto); só o que ainda está ativo; sem "dispensar sugestão" por enquanto (some ao virar previsão ou regra).

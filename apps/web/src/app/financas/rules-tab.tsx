@@ -10,6 +10,8 @@ import { filterRules, ruleRangeText, type FinanceCategory } from "@/lib/finance"
 import { formatDate, formatMoney } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
 
+import { RuleSuggestions } from "./suggestions";
+
 const QUIET = "text-muted hover:bg-mist rounded-full px-3 py-1 text-sm font-medium";
 
 /**
@@ -24,11 +26,16 @@ export function RulesTab({
   categories,
   hidden,
   onChanged,
+  suggested,
+  onSuggestionsChanged,
 }: {
   accounts: api.FinanceAccount[];
   categories: FinanceCategory[];
   hidden: boolean;
   onChanged: () => Promise<void>;
+  /** Textos repetidos sem regra (carregados uma vez em Finanças). */
+  suggested: api.RuleSuggestion[];
+  onSuggestionsChanged: () => Promise<void>;
 }) {
   const rules = useResource(api.listFinanceRules);
   const [editing, setEditing] = useState<string | null>(null);
@@ -78,6 +85,16 @@ export function RulesTab({
           )}
         </section>
       )}
+
+      <RuleSuggestions
+        items={suggested}
+        categories={categories}
+        hidden={hidden}
+        onAccepted={async (recategorized) => {
+          await saved(`Regra criada: ${recategorized} lançamento(s) mudaram de categoria.`);
+          await onSuggestionsChanged();
+        }}
+      />
 
       <section aria-labelledby="regras-lista" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-end justify-between gap-3">

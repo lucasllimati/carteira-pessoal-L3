@@ -1623,6 +1623,26 @@ export const deleteForecast = (id: string) =>
 export const getForecastProjection = (month: string) =>
   request<ForecastProjection>(`/finance/forecast?month=${encodeURIComponent(month)}`);
 
+// --- Sugestões pelo histórico (Finanças) ---------------------------------------------
+
+/** Gasto que volta a intervalos iguais: vira previsão se a pessoa aceitar. */
+export type RecurringSuggestion = {
+  pattern: string;
+  category_id: string | null;
+  amount: string;
+  every_months: number;
+  last: string;
+  next: string;
+  count: number;
+};
+
+/** Texto repetido que nenhuma regra pega (categoria quando as escolhas à mão concordam). */
+export type RuleSuggestion = { pattern: string; category_id: string | null; count: number };
+
+export type FinanceSuggestions = { recurring: RecurringSuggestion[]; rules: RuleSuggestion[] };
+
+export const getFinanceSuggestions = () => request<FinanceSuggestions>("/finance/suggestions");
+
 // --- Cartões (Finanças F2) ---------------------------------------------------------
 
 export type CardInvoice = {

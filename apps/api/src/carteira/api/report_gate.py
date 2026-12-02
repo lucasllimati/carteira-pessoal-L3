@@ -101,6 +101,16 @@ def get_finance_gate() -> ReportGate:
     return _FINANCE_GATE
 
 
+# Sugestões pelo histórico de Finanças: decifram até 25 meses. Trava própria para abrir
+# junto com a projeção ou a fatura (que usam a de Finanças) sem 429 entre elas.
+_FINANCE_SUGGESTIONS_GATE = ReportGate()
+
+
+def get_finance_suggestions_gate() -> ReportGate:
+    """Um por processo (substituível nos testes)."""
+    return _FINANCE_SUGGESTIONS_GATE
+
+
 def get_profile_suggest_gate() -> ReportGate:
     """A mesma trava da busca de proventos (ADR 0012): uma busca na B3 por pessoa de cada
     vez e no máximo duas no processo, qualquer que seja a rota (substituível nos testes)."""

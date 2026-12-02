@@ -7,6 +7,7 @@ import {
   recurrenceText,
   ruleRangeText,
   filterRules,
+  suggestionName,
   categoryBars,
   currentMonth,
   institutionLabel,
@@ -223,5 +224,13 @@ describe("filterRules", () => {
     expect(filterRules(rules, "uber", names).map((r) => r.id)).toEqual(["1"]);
     expect(filterRules(rules, "alimentacao", names).map((r) => r.id)).toEqual(["2"]);
     expect(filterRules(rules, "  ", names)).toHaveLength(2);
+  });
+});
+
+describe("suggestionName", () => {
+  it("turns the shouting bank text into a readable name", () => {
+    expect(suggestionName("NETFLIX.COM")).toBe("Netflix.com");
+    expect(suggestionName("CONTA DE LUZ")).toBe("Conta de luz");
+    expect(suggestionName("X".repeat(100))).toHaveLength(80);
   });
 });

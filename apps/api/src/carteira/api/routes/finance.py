@@ -37,7 +37,12 @@ from carteira.api.deps import (
     users,
 )
 from carteira.api.formatting import money_out
-from carteira.api.report_gate import ReportBusyError, ReportGate, get_finance_gate
+from carteira.api.report_gate import (
+    ReportBusyError,
+    ReportGate,
+    get_finance_gate,
+    get_finance_suggestions_gate,
+)
 from carteira.api.routes.portfolio import MAX_UPLOAD_BYTES
 from carteira.application.finance import accounts as account_cases
 from carteira.application.finance import budgets as budget_cases
@@ -45,6 +50,7 @@ from carteira.application.finance import cards as card_cases
 from carteira.application.finance import forecasts as forecast_cases
 from carteira.application.finance import imports as import_cases
 from carteira.application.finance import rules as rule_cases
+from carteira.application.finance import suggestions as suggestion_cases
 from carteira.application.finance import summary as summary_cases
 from carteira.application.finance import transactions as tx_cases
 from carteira.application.finance.context import (
@@ -1092,6 +1098,60 @@ def forecast_projection(
                 realized=None if o.realized is None else f"{o.realized:.2f}",
             )
             for o in result.occurrences
+        ],
+    )
+
+
+# --- Sugestões pelo histórico --------------------------------------------------------
+
+
+class RecurringOut(BaseModel):
+    pattern: str
+    category_id: uuid.UUID | None
+    amount: str
+    every_months: int
+    last: str
+    next: str
+    count: int
+
+
+class RuleSuggestionOut(BaseModel):
+    pattern: str
+    category_id: uuid.UUID | None
+    count: int
+
+
+class SuggestionsOut(BaseModel):
+    recurring: list[RecurringOut]
+    rules: list[RuleSuggestionOut]
+
+
+SuggestionsGate = Annotated[ReportGate, Depends(get_finance_suggestions_gate)]
+
+
+@router.get("/suggestions")
+def suggestions(fin: Fin, gate: SuggestionsGate, today: Today) -> SuggestionsOut:
+    """Gastos que voltam (para virar previsão) e textos repetidos sem regra (para virar
+    regra), pelo histórico. Só leitura; decifra até 25 meses: uma por pessoa de cada vez
+    e poucas no processo (trava própria, para abrir junto com a projeção)."""
+    with _gate(gate, fin.user_id), _errors():
+        result = suggestion_cases.suggestions(fin, today)
+    return SuggestionsOut(
+        recurring=[
+            RecurringOut(
+                pattern=r.pattern,
+                category_id=r.category_id,
+                amount=f"{r.amount:.2f}",
+                every_months=r.every,
+                last=str(r.last),
+                next=str(r.next),
+                count=r.count,
+            )
+            for r in result.recurring
+        ],
+        rules=[
+            RuleSuggestionOut(pattern=s.pattern, category_id=s.category_id, count=s.count)
+            for s in result.rules
         ],
     )
 
