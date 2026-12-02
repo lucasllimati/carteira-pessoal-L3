@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.13.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.12.1...v1.13.0) (2026-12-02)
+
+
+### Features
+
+* **finance:** F3c rules screen with manual rules, editing and preview ([0a1517b](https://github.com/lucasllimati/carteira-pessoal-L3/commit/0a1517b8623923429d5c465d1c177fea371298ca))
+* **finance:** suggest forecasts and rules from the history ([0b241ce](https://github.com/lucasllimati/carteira-pessoal-L3/commit/0b241ce7410d9e16d54f1a88c2d3d272ad5c31d0))
+* **finance:** suggest forecasts and rules from the history ([6995d83](https://github.com/lucasllimati/carteira-pessoal-L3/commit/6995d83825c3161a1417862c7eef413191651cf9))
+
 ## [1.12.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.12.0...v1.12.1) (2026-12-02)
 
 
