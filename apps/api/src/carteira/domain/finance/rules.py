@@ -13,7 +13,7 @@ escolhida à mão nunca é trocada por regra (isso fica com quem aplica).
 
 import re
 import uuid
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
@@ -65,6 +65,49 @@ def pick(rules: Iterable[Rule], text: str, account_id: uuid.UUID, amount: Decima
     return max(
         found, key=lambda r: (r.account_id is not None, len(r.pattern), r.created_at, str(r.id))
     )
+
+
+@dataclass(frozen=True, slots=True)
+class Entry:
+    """Um lançamento para testar uma regra (fora das transferências)."""
+
+    text: str  # já normalizado
+    account_id: uuid.UUID
+    amount: Decimal
+    category_id: uuid.UUID | None
+    manual: bool  # categoria escolhida à mão: regra nenhuma troca
+
+
+@dataclass(frozen=True, slots=True)
+class RuleEffect:
+    matched: int  # em quantos a regra casa
+    changed: int  # quantos mudariam de categoria com ela
+    kept_manual: int  # casam, mas a categoria foi escolhida à mão e fica
+    examples: list[int]  # índices dos primeiros que casam, na ordem dada
+
+
+def rule_effect(
+    candidate: Rule, others: Sequence[Rule], entries: Sequence[Entry], limit: int = 5
+) -> RuleEffect:
+    """O que a regra faria antes de gravar: onde casa, o que muda (ela ganha das outras
+    pela mesma ordem de `pick`) e o que fica por ter sido escolhido à mão."""
+    every = [*others, candidate]
+    matched = changed = kept = 0
+    examples: list[int] = []
+    for index, item in enumerate(entries):
+        stripped = strip_numbers(item.text)
+        if not candidate.matches(item.text, item.account_id, item.amount, stripped):
+            continue
+        matched += 1
+        if len(examples) < limit:
+            examples.append(index)
+        if item.manual:
+            kept += 1
+            continue
+        winner = pick(every, item.text, item.account_id, item.amount)
+        if winner is candidate and item.category_id != candidate.category_id:
+            changed += 1
+    return RuleEffect(matched, changed, kept, examples)
 
 
 def strip_numbers(text: str) -> str:

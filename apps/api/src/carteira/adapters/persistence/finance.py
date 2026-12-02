@@ -515,6 +515,13 @@ class FinanceRepository:
             .order_by(FinanceRuleRow.created_at, FinanceRuleRow.id)
         ).all()
 
+    def rule(self, user_id: uuid.UUID, rule_id: uuid.UUID) -> FinanceRuleRow | None:
+        return self._session.scalar(
+            select(FinanceRuleRow).where(
+                FinanceRuleRow.user_id == user_id, FinanceRuleRow.id == rule_id
+            )
+        )
+
     def add_rule(self, row: FinanceRuleRow) -> FinanceRuleRow:
         self._session.add(row)
         self._session.flush()

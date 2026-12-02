@@ -2,7 +2,7 @@
  * Finanças (ADR 0014): contas mudadas de mês, barras do resumo e textos. Sem conta com
  * `number`: valores chegam como string decimal e as somas são em centavos (`decimal.ts`).
  */
-import { formatMonthLong, type CurrencyCode } from "./format";
+import { formatMoney, formatMonthLong, type CurrencyCode } from "./format";
 import { progressPercent, subtractMoney, sumMoney } from "./decimal";
 
 export type FinanceCategory = {
@@ -248,4 +248,41 @@ export function recurrenceText(item: {
           ? `A cada ${every / 12} anos, em ${monthName}`
           : `A cada ${every} meses`;
   return item.end ? `${base}, até ${formatMonthLong(item.end)}` : base;
+}
+
+/** Faixa de valor de uma regra em palavras ("de R$ 100,00 a R$ 500,00"); sem faixa, null. */
+export function ruleRangeText(
+  min: string | null,
+  max: string | null,
+  currency: CurrencyCode,
+  hidden: boolean,
+): string | null {
+  const money = (value: string) => formatMoney(value, currency, hidden);
+  if (min && max) return `de ${money(min)} a ${money(max)}`;
+  if (min) return `a partir de ${money(min)}`;
+  if (max) return `até ${money(max)}`;
+  return null;
+}
+
+function plain(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+    .trim();
+}
+
+/** Regras cujo texto ou categoria contém a busca (sem caixa e sem acento). */
+export function filterRules<T extends { pattern: string; category_id: string }>(
+  rules: T[],
+  query: string,
+  names: Map<string, string>,
+): T[] {
+  const wanted = plain(query);
+  if (!wanted) return rules;
+  return rules.filter(
+    (rule) =>
+      plain(rule.pattern).includes(wanted) ||
+      plain(names.get(rule.category_id) ?? "").includes(wanted),
+  );
 }

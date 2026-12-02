@@ -14,16 +14,19 @@ import { BudgetTab } from "./budget-tab";
 import { CardsTab } from "./cards-tab";
 import { ForecastTab } from "./forecast-tab";
 import { ImportTab } from "./import-tab";
+import { RulesTab } from "./rules-tab";
 import { SummaryTab } from "./summary-tab";
 import { TransactionsTab } from "./transactions-tab";
 
-type Tab = "summary" | "transactions" | "budget" | "forecast" | "cards" | "accounts" | "import";
+type Tab =
+  "summary" | "transactions" | "budget" | "forecast" | "cards" | "rules" | "accounts" | "import";
 const TABS: { value: Tab; label: string }[] = [
   { value: "summary", label: "Resumo" },
   { value: "transactions", label: "Lançamentos" },
   { value: "budget", label: "Orçamento" },
   { value: "forecast", label: "Previsão" },
   { value: "cards", label: "Cartões" },
+  { value: "rules", label: "Regras" },
   { value: "accounts", label: "Contas" },
   { value: "import", label: "Importar" },
 ];
@@ -31,7 +34,7 @@ const TABS: { value: Tab; label: string }[] = [
 /**
  * Finanças (ADR 0014): contas, gastos e receitas do dia a dia, por pessoa (não pela
  * carteira de investimentos em uso). Contas e categorias são lidas uma vez e passadas
- * às abas; o mês vale para todas as abas, menos Contas e Importar.
+ * às abas; o mês vale para todas as abas, menos Regras, Contas e Importar.
  */
 export function FinanceView() {
   const { hidden } = usePortfolio();
@@ -83,7 +86,9 @@ export function FinanceView() {
         </div>
       </div>
 
-      {tab !== "accounts" && tab !== "import" && <MonthNav month={month} onChange={setMonth} />}
+      {tab !== "accounts" && tab !== "import" && tab !== "rules" && (
+        <MonthNav month={month} onChange={setMonth} />
+      )}
 
       {failed && (
         <LoadError
@@ -147,6 +152,14 @@ export function FinanceView() {
               hidden={hidden}
               onChanged={changed}
               onOpen={setTab}
+            />
+          )}
+          {tab === "rules" && (
+            <RulesTab
+              accounts={accounts.state.data}
+              categories={categories.state.data}
+              hidden={hidden}
+              onChanged={changed}
             />
           )}
           {tab === "accounts" && (

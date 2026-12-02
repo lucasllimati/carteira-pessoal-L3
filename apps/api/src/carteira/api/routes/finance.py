@@ -44,6 +44,7 @@ from carteira.application.finance import budgets as budget_cases
 from carteira.application.finance import cards as card_cases
 from carteira.application.finance import forecasts as forecast_cases
 from carteira.application.finance import imports as import_cases
+from carteira.application.finance import rules as rule_cases
 from carteira.application.finance import summary as summary_cases
 from carteira.application.finance import transactions as tx_cases
 from carteira.application.finance.context import (
@@ -496,6 +497,88 @@ def rule_from(body: RuleFromIn, fin: Fin) -> CategorizeOut:
     with _errors():
         result = tx_cases.rule_from(fin, body.transaction_id, body.category_id, body.pattern)
     return CategorizeOut(rule_id=result.rule_id, recategorized=result.recategorized)
+
+
+class RuleIn(BaseModel):
+    """Regra feita na tela de regras (F3c): texto, categoria, conta e faixa opcionais."""
+
+    pattern: str = Field(min_length=1, max_length=60)
+    category_id: uuid.UUID
+    account_id: uuid.UUID | None = None
+    min_amount: Amount | None = Field(default=None, ge=0)
+    max_amount: Amount | None = Field(default=None, ge=0)
+
+    def to_draft(self) -> rule_cases.RuleDraft:
+        return rule_cases.RuleDraft(
+            pattern=self.pattern,
+            category_id=self.category_id,
+            account_id=self.account_id,
+            min_amount=self.min_amount,
+            max_amount=self.max_amount,
+        )
+
+
+class RuleExampleOut(BaseModel):
+    posted_on: date
+    description: str
+    amount: str
+    currency: str
+    category_id: uuid.UUID | None
+
+
+class RulePreviewOut(BaseModel):
+    matched: int
+    changed: int
+    kept_manual: int
+    examples: list[RuleExampleOut]
+
+
+@router.post("/rules/manual", status_code=status.HTTP_201_CREATED)
+def create_rule(body: RuleIn, fin: Fin) -> CategorizeOut:
+    """Regra nova pela tela, aplicada aos lançamentos (limite de alterações pesadas)."""
+    with _errors():
+        result = rule_cases.create_rule(fin, body.to_draft())
+    return CategorizeOut(rule_id=result.rule_id, recategorized=result.recategorized)
+
+
+class RulePreviewIn(RuleIn):
+    # Editando: testa a regra como ficaria (no lugar da atual).
+    rule_id: uuid.UUID | None = None
+
+
+@router.post("/rules/preview")
+def preview_rule(body: RulePreviewIn, fin: Fin, gate: Gate) -> RulePreviewOut:
+    """O que a regra faria, sem gravar: em quantos casa, quantos mudam, quantos ficam
+    por escolha à mão e até 5 exemplos. POST com corpo: o texto e a faixa da regra (o
+    texto é cifrado no banco) não vão para a URL nem para os logs de acesso. Decifra os
+    lançamentos: uma leitura pesada por pessoa de cada vez (e o limite de alterações
+    pesadas de `/finance/rules`)."""
+    with _gate(gate, fin.user_id), _errors():
+        result = rule_cases.preview_rule(fin, body.to_draft(), body.rule_id)
+    return RulePreviewOut(
+        matched=result.matched,
+        changed=result.changed,
+        kept_manual=result.kept_manual,
+        examples=[
+            RuleExampleOut(
+                posted_on=e.posted_on,
+                description=e.description,
+                amount=money_out(e.amount),
+                currency=e.amount.currency.value,
+                category_id=e.category_id,
+            )
+            for e in result.examples
+        ],
+    )
+
+
+@router.put("/rules/{rule_id}")
+def update_rule(rule_id: str, body: RuleIn, fin: Fin) -> RecategorizedOut:
+    with _errors():
+        changed = rule_cases.update_rule(
+            fin, _id(rule_id, "Regra não encontrada."), body.to_draft()
+        )
+    return RecategorizedOut(recategorized=changed)
 
 
 @router.delete("/rules/{rule_id}")

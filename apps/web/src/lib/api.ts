@@ -1456,6 +1456,31 @@ export const listFinanceRules = () => request<FinanceRule[]>("/finance/rules");
 export const deleteFinanceRule = (ruleId: string) =>
   jsonRequest<{ recategorized: number }>(`/finance/rules/${id(ruleId)}`, "DELETE");
 
+/** Regra feita na tela de regras (F3c): conta e faixa de valor (absoluto) opcionais. */
+export type FinanceRuleInput = Omit<FinanceRule, "id">;
+
+/** O que a regra faria antes de gravar: onde casa, o que muda e o que fica (à mão). */
+export type FinanceRulePreview = {
+  matched: number;
+  changed: number;
+  kept_manual: number;
+  examples: {
+    posted_on: string;
+    description: string;
+    amount: string;
+    currency: CurrencyCode;
+    category_id: string | null;
+  }[];
+};
+
+export const createFinanceRule = (input: FinanceRuleInput) =>
+  postJson<{ rule_id: string | null; recategorized: number }>("/finance/rules/manual", input);
+export const updateFinanceRule = (ruleId: string, input: FinanceRuleInput) =>
+  jsonRequest<{ recategorized: number }>(`/finance/rules/${id(ruleId)}`, "PUT", input);
+/** POST com corpo: o texto e a faixa da regra não vão para a URL (nem para os logs). */
+export const previewFinanceRule = (input: FinanceRuleInput, ruleId: string | null) =>
+  postJson<FinanceRulePreview>("/finance/rules/preview", { ...input, rule_id: ruleId });
+
 export const listTransferSuggestions = () =>
   request<{ outgoing: FinanceTransaction; incoming: FinanceTransaction }[]>(
     "/finance/transfers/suggestions",

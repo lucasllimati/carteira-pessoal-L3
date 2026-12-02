@@ -274,3 +274,13 @@ Mobile-first, "ocultar valores" em tudo, estados de carregando, vazio e erro, e 
   - a projeção começa no mês escolhido em Finanças e vai 12 meses para a frente;
   - ligar ou desligar à mão uma ocorrência como realizada, conta/cartão e dia do mês na previsão ficam para depois (o plano listava como opcionais).
 - **Próxima fase:** F3c (tela completa de regras). Depois: sugerir recorrências pelo histórico.
+
+## F3c: tela de regras (2026-12-02)
+
+- **Entregue:**
+  - aba Regras: criar regra à mão (descrição contém, categoria, conta ou todas, faixa de valor), ajustar, apagar e filtrar por texto ou categoria;
+  - "Testar" antes de gravar: em quantos lançamentos casa, quantos mudariam de categoria, quantos ficam por escolha à mão e até 5 exemplos;
+  - editar mantém a data de criação (o desempate não muda) e reaplica só onde a regra antiga ou a nova casam;
+  - a lista de regras saiu da aba Contas.
+- **Decisões desta fase (do construtor):** o teste é sob demanda (botão, não a cada tecla) e vai por POST com corpo, para o texto da regra não ir para a URL nem para os logs.
+- **Próxima fase:** sugerir recorrências e regras a partir do histórico; Pluggy com opt-in.
