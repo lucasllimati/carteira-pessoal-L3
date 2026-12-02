@@ -1512,6 +1512,13 @@ export type MonthBudget = {
   total_spent: string;
 };
 
+/** Evento disparado quando Finanças muda (orçamento, lançamentos): o selo do menu relê. */
+export const FINANCE_CHANGED_EVENT = "carteira:finance-changed";
+
+export function financeChanged(): void {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(FINANCE_CHANGED_EVENT));
+}
+
 export const getMonthBudget = (month: string) =>
   request<MonthBudget>(`/finance/budgets?month=${encodeURIComponent(month)}`);
 
@@ -1528,6 +1535,68 @@ export const deleteBudget = (categoryId: string, month: string | null) =>
     `/finance/budgets/${encodeURIComponent(categoryId)}${month ? `?month=${encodeURIComponent(month)}` : ""}`,
     { method: "DELETE" },
   );
+
+// --- Previsão (Finanças F3b) ------------------------------------------------------
+
+/** Gasto previsto: a cada `every_months` meses desde `start` (null = só uma vez), até `end`. */
+export type Forecast = {
+  id: string;
+  name: string;
+  category_id: string;
+  amount: string;
+  start: string;
+  every_months: number | null;
+  end: string | null;
+  /** O próximo mês (a partir deste) em que acontece; null se já acabou. */
+  next: string | null;
+};
+
+export type ForecastInput = Omit<Forecast, "id" | "next">;
+
+export type ProjectionMonth = {
+  month: string;
+  forecast: string;
+  installments: string;
+  budget: string;
+  categories: { category_id: string | null; forecast: string; installments: string }[];
+};
+
+/** Previsão do mês escolhido; `realized` é o gasto que a realizou (null = em aberto). */
+export type ForecastOccurrence = {
+  forecast_id: string;
+  name: string;
+  category_id: string;
+  amount: string;
+  realized: string | null;
+};
+
+export type ForecastProjection = {
+  month: string;
+  months: ProjectionMonth[];
+  occurrences: ForecastOccurrence[];
+};
+
+export const listForecasts = () => request<Forecast[]>("/finance/forecasts");
+
+export const createForecast = (body: ForecastInput) =>
+  request<Forecast>("/finance/forecasts", {
+    method: "POST",
+    body: JSON.stringify(body),
+    headers: { "Content-Type": "application/json" },
+  });
+
+export const updateForecast = (id: string, body: ForecastInput) =>
+  request<Forecast>(`/finance/forecasts/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    body: JSON.stringify(body),
+    headers: { "Content-Type": "application/json" },
+  });
+
+export const deleteForecast = (id: string) =>
+  request<void>(`/finance/forecasts/${encodeURIComponent(id)}`, { method: "DELETE" });
+
+export const getForecastProjection = (month: string) =>
+  request<ForecastProjection>(`/finance/forecast?month=${encodeURIComponent(month)}`);
 
 // --- Cartões (Finanças F2) ---------------------------------------------------------
 

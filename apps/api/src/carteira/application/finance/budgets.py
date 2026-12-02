@@ -34,7 +34,7 @@ class MonthBudget:
     total_spent: Decimal
 
 
-def _expense_category(fin: Finance, category_id: uuid.UUID) -> None:
+def expense_category_or_raise(fin: Finance, category_id: uuid.UUID) -> None:
     row = fin.repo.category(fin.user_id, category_id)
     if row is None:
         raise FinanceNotFoundError("Categoria não encontrada.")
@@ -47,7 +47,7 @@ def set_budget(
 ) -> None:
     """Grava o padrão (`month=None`) ou a exceção do mês, substituindo o que houver."""
     fin.repo.lock_user(fin.user_id)  # pedidos em paralelo não passam do teto nem duplicam
-    _expense_category(fin, category_id)
+    expense_category_or_raise(fin, category_id)
     if not Decimal(0) < amount <= MAX_AMOUNT or amount != amount.quantize(Decimal("0.01")):
         raise InvalidFinanceInputError("Orçamento: valor positivo, até 2 casas.")
     day = None if month is None else month.first_day()

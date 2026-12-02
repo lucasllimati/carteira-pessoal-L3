@@ -42,6 +42,7 @@ from carteira.api.routes.portfolio import MAX_UPLOAD_BYTES
 from carteira.application.finance import accounts as account_cases
 from carteira.application.finance import budgets as budget_cases
 from carteira.application.finance import cards as card_cases
+from carteira.application.finance import forecasts as forecast_cases
 from carteira.application.finance import imports as import_cases
 from carteira.application.finance import summary as summary_cases
 from carteira.application.finance import transactions as tx_cases
@@ -863,6 +864,153 @@ def delete_budget(
             fin, _id(category_id, "Orçamento não encontrado."), _month(month)
         )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# --- Previsão (F3b) -----------------------------------------------------------------
+
+
+class ForecastIn(BaseModel):
+    name: str = Field(min_length=1, max_length=forecast_cases.MAX_NAME)
+    category_id: uuid.UUID
+    amount: Decimal = Field(gt=0, max_digits=15, decimal_places=2)
+    start: str = Field(pattern=_MONTH)
+    # Nulo = só uma vez no mês `start`.
+    every_months: int | None = Field(default=None, ge=1, le=60)
+    end: str | None = Field(default=None, pattern=_MONTH)
+
+
+class ForecastOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    category_id: uuid.UUID
+    amount: str
+    start: str
+    every_months: int | None
+    end: str | None
+    # O próximo mês (a partir deste) em que acontece; nulo se já acabou.
+    next: str | None
+
+
+class ProjectionCategoryOut(BaseModel):
+    category_id: uuid.UUID | None  # nulo = parcela sem categoria
+    forecast: str
+    installments: str
+
+
+class ProjectionMonthOut(BaseModel):
+    month: str
+    forecast: str
+    installments: str
+    budget: str
+    categories: list[ProjectionCategoryOut]
+
+
+class OccurrenceOut(BaseModel):
+    forecast_id: uuid.UUID
+    name: str
+    category_id: uuid.UUID
+    amount: str
+    # O gasto do mês que realizou a previsão; nulo = em aberto.
+    realized: str | None
+
+
+class ProjectionOut(BaseModel):
+    month: str
+    months: list[ProjectionMonthOut]
+    occurrences: list[OccurrenceOut]
+
+
+def _forecast_input(body: ForecastIn) -> forecast_cases.ForecastInput:
+    return forecast_cases.ForecastInput(
+        name=body.name,
+        category_id=body.category_id,
+        amount=body.amount,
+        start=_calendar_month(body.start),
+        every=body.every_months,
+        end=_month(body.end),
+    )
+
+
+def _forecast_out(view: forecast_cases.ForecastView, today: date) -> ForecastOut:
+    upcoming = forecast_cases.next_occurrence(view, today)
+    return ForecastOut(
+        id=view.id,
+        name=view.name,
+        category_id=view.category_id,
+        amount=f"{view.amount:.2f}",
+        start=str(view.start),
+        every_months=view.every,
+        end=None if view.end is None else str(view.end),
+        next=None if upcoming is None else str(upcoming),
+    )
+
+
+@router.get("/forecasts")
+def list_forecasts(fin: Fin, today: Today) -> list[ForecastOut]:
+    with _errors():
+        return [_forecast_out(item, today) for item in forecast_cases.list_forecasts(fin)]
+
+
+@router.post("/forecasts", status_code=status.HTTP_201_CREATED)
+def create_forecast(body: ForecastIn, fin: Fin, today: Today) -> ForecastOut:
+    with _errors():
+        return _forecast_out(forecast_cases.create_forecast(fin, _forecast_input(body)), today)
+
+
+@router.put("/forecasts/{forecast_id}")
+def update_forecast(forecast_id: str, body: ForecastIn, fin: Fin, today: Today) -> ForecastOut:
+    with _errors():
+        view = forecast_cases.update_forecast(
+            fin, _id(forecast_id, "Previsão não encontrada."), _forecast_input(body)
+        )
+        return _forecast_out(view, today)
+
+
+@router.delete("/forecasts/{forecast_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_forecast(forecast_id: str, fin: Fin) -> Response:
+    with _errors():
+        forecast_cases.delete_forecast(fin, _id(forecast_id, "Previsão não encontrada."))
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/forecast")
+def forecast_projection(
+    fin: Fin, gate: Gate, month: Annotated[str, Query(pattern=_MONTH)]
+) -> ProjectionOut:
+    """Os 12 meses a partir de `month`: previsto, parcelas dos cartões e orçamento, por
+    mês e categoria, e as previsões do mês com o que já se realizou (em reais)."""
+    with _gate(gate, fin.user_id), _errors():
+        result = forecast_cases.projection(fin, _calendar_month(month))
+    return ProjectionOut(
+        month=str(result.month),
+        months=[
+            ProjectionMonthOut(
+                month=str(m.month),
+                forecast=f"{m.forecast:.2f}",
+                installments=f"{m.installments:.2f}",
+                budget=f"{result.budgets[m.month]:.2f}",
+                categories=[
+                    ProjectionCategoryOut(
+                        category_id=category_id,
+                        forecast=f"{forecast:.2f}",
+                        installments=f"{installments:.2f}",
+                    )
+                    for category_id, (forecast, installments) in m.by_category.items()
+                ],
+            )
+            for m in result.months
+        ],
+        occurrences=[
+            OccurrenceOut(
+                forecast_id=o.forecast_id,
+                name=o.name,
+                category_id=o.category_id,
+                amount=f"{o.amount:.2f}",
+                realized=None if o.realized is None else f"{o.realized:.2f}",
+            )
+            for o in result.occurrences
+        ],
+    )
 
 
 # --- Cartões (F2) -------------------------------------------------------------------

@@ -13,6 +13,7 @@ ainda vêm.
 
 import calendar
 import re
+import uuid
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
@@ -104,6 +105,7 @@ class CardEntry:
     posted_on: date
     amount: Decimal  # compra negativa
     text: str
+    category_id: uuid.UUID | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -113,12 +115,14 @@ class ProjectedInstallment:
     text: str  # descrição sem a parcela
     number: int
     total: int
+    category_id: uuid.UUID | None = None  # a da parcela mais recente que chegou
 
 
 @dataclass(slots=True)
 class _Purchase:
     explicit: bool
     numbers: dict[int, tuple[date, Decimal]]
+    categories: dict[int, uuid.UUID | None]
 
 
 def _purchases(entries: Iterable[CardEntry]) -> dict[tuple[str, int], _Purchase]:
@@ -130,9 +134,12 @@ def _purchases(entries: Iterable[CardEntry]) -> dict[tuple[str, int], _Purchase]
         parsed = read_installment(item.text)
         if parsed is None:
             continue
-        group = found.setdefault((parsed.base, parsed.total), _Purchase(explicit=False, numbers={}))
+        group = found.setdefault(
+            (parsed.base, parsed.total), _Purchase(explicit=False, numbers={}, categories={})
+        )
         group.explicit = group.explicit or parsed.explicit
         group.numbers[parsed.number] = (item.posted_on, item.amount)
+        group.categories[parsed.number] = item.category_id
     return found
 
 
@@ -162,5 +169,7 @@ def project_installments(
                 continue
             if start is not None and end is not None and not (start <= day < end):
                 continue
-            projected.append(ProjectedInstallment(day, amount, base, number, total))
+            projected.append(
+                ProjectedInstallment(day, amount, base, number, total, group.categories[last])
+            )
     return sorted(projected, key=lambda p: (p.posted_on, p.text, p.number))

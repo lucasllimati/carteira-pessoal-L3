@@ -7,10 +7,13 @@ import { useState } from "react";
  * na linha de base, grade discreta, dica no hover e no foco do teclado, legenda quando
  * há duas séries e uma tabela para leitor de tela. Com `diverging`, a segunda série
  * desce abaixo do eixo (ex.: compras para cima, vendas para baixo), na mesma escala.
+ * Com `stacked`, a segunda série sobe em cima da primeira (2px de espaço entre elas); com
+ * `markers`, um traço horizontal por coluna marca uma referência (ex.: o orçamento do
+ * mês), descrito por uma terceira série de `kind: "mark"`.
  * Os números chegam prontos para desenhar; os textos (já formatados, ou ocultos)
  * vêm de quem chama.
  */
-export type ChartSeries = { name: string; colorClass: string };
+export type ChartSeries = { name: string; colorClass: string; kind?: "bar" | "mark" };
 export type ChartColumn = {
   key: string;
   label: string;
@@ -34,6 +37,8 @@ export function ColumnChart({
   ariaLabel,
   formatTick,
   diverging = false,
+  stacked = false,
+  markers,
   heightClass = "h-56",
 }: {
   columns: ChartColumn[];
@@ -41,12 +46,19 @@ export function ColumnChart({
   ariaLabel: string;
   formatTick: (value: number) => string;
   diverging?: boolean;
+  stacked?: boolean;
+  /** Um valor por coluna (null = sem traço), na mesma escala das colunas. */
+  markers?: (number | null)[];
   heightClass?: string;
 }) {
   const [active, setActive] = useState<number | null>(null);
   if (columns.length === 0) return null;
 
-  const up = Math.max(0, ...columns.map((c) => c.values[0] ?? 0));
+  const up = Math.max(
+    0,
+    ...columns.map((c) => (c.values[0] ?? 0) + (stacked ? (c.values[1] ?? 0) : 0)),
+    ...(markers ?? []).map((m) => m ?? 0),
+  );
   const down = diverging ? Math.max(0, ...columns.map((c) => c.values[1] ?? 0)) : 0;
   if (up === 0 && down === 0) {
     return <p className="text-muted py-6 text-center text-sm">Nada no período.</p>;
@@ -67,7 +79,14 @@ export function ColumnChart({
         <ul className="text-muted flex flex-wrap gap-x-4 gap-y-1 text-sm">
           {series.map((s) => (
             <li key={s.name} className="flex items-center gap-2">
-              <span aria-hidden="true" className={`size-2.5 rounded-sm ${s.colorClass}`} />
+              <span
+                aria-hidden="true"
+                className={
+                  s.kind === "mark"
+                    ? `h-0.5 w-3 ${s.colorClass}`
+                    : `size-2.5 rounded-sm ${s.colorClass}`
+                }
+              />
               {s.name}
             </li>
           ))}
@@ -88,6 +107,7 @@ export function ColumnChart({
           {columns.map((column, index) => {
             const [first = 0, second = 0] = column.values;
             const highlighted = active === null || active === index;
+            const marker = markers?.[index] ?? null;
             return (
               <li key={column.key} className="relative">
                 <button
@@ -99,12 +119,28 @@ export function ColumnChart({
                   className="focus-visible:outline-brand absolute inset-0 rounded-md focus-visible:outline-2"
                 >
                   <span
-                    className={`absolute left-1/2 w-[58%] max-w-7 -translate-x-1/2 rounded-t-[4px] transition-opacity ${series[0]?.colorClass} ${highlighted ? "" : "opacity-40"}`}
+                    className={`absolute left-1/2 w-[58%] max-w-7 -translate-x-1/2 transition-opacity ${stacked && second > 0 ? "" : "rounded-t-[4px]"} ${series[0]?.colorClass} ${highlighted ? "" : "opacity-40"}`}
                     style={{
                       bottom: `${100 - axis}%`,
                       height: first > 0 ? `max(2px, ${(first / span) * 100}%)` : 0,
                     }}
                   />
+                  {stacked && second > 0 && (
+                    <span
+                      className={`absolute left-1/2 w-[58%] max-w-7 -translate-x-1/2 rounded-t-[4px] transition-opacity ${series[1]?.colorClass} ${highlighted ? "" : "opacity-40"}`}
+                      style={{
+                        // 2px de espaço sobre a primeira série (a ponta arredondada fica no topo).
+                        bottom: `calc(${100 - axis + (first / span) * 100}% + ${first > 0 ? 2 : 0}px)`,
+                        height: `max(2px, ${(second / span) * 100}%)`,
+                      }}
+                    />
+                  )}
+                  {marker !== null && marker > 0 && (
+                    <span
+                      className={`absolute left-1/2 h-0.5 w-[78%] max-w-9 -translate-x-1/2 ${series[2]?.colorClass ?? "bg-ink"} ${highlighted ? "" : "opacity-40"}`}
+                      style={{ bottom: `${100 - axis + (marker / span) * 100}%` }}
+                    />
+                  )}
                   {diverging && (
                     <span
                       className={`absolute left-1/2 w-[58%] max-w-7 -translate-x-1/2 rounded-b-[4px] transition-opacity ${series[1]?.colorClass} ${highlighted ? "" : "opacity-40"}`}
@@ -130,7 +166,14 @@ export function ColumnChart({
             <p className="font-semibold">{current.title}</p>
             {series.map((s, i) => (
               <p key={s.name} className="mt-0.5 flex items-center gap-2 tabular-nums">
-                <span aria-hidden="true" className={`size-2 rounded-sm ${s.colorClass}`} />
+                <span
+                  aria-hidden="true"
+                  className={
+                    s.kind === "mark"
+                      ? `h-0.5 w-2 ${s.colorClass}`
+                      : `size-2 rounded-sm ${s.colorClass}`
+                  }
+                />
                 <span className="opacity-80">{s.name}</span>
                 <span className="ml-auto font-medium">{current.texts[i]}</span>
               </p>

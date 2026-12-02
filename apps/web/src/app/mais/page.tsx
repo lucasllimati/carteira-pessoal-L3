@@ -13,6 +13,7 @@ import {
   TaxIcon,
   WalletIcon,
 } from "@/components/icons";
+import { BudgetMenuBadge } from "@/components/budget-attention";
 import { DarfMenuBadge } from "@/components/darf-attention";
 import { SignOutButton } from "@/components/sign-out-button";
 import { ThemeCycleButton } from "@/components/theme-picker";
@@ -73,6 +74,7 @@ export default function MaisPage() {
               <Link href={href} className={ROW}>
                 <Icon className="text-muted size-5" />
                 <span className="flex-1 font-medium">{label}</span>
+                {href === "/financas" && <BudgetMenuBadge />}
               </Link>
             </li>
           ))}

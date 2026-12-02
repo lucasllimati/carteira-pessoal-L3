@@ -4,6 +4,7 @@ import {
   balanceGap,
   barsTotal,
   budgetText,
+  recurrenceText,
   categoryBars,
   currentMonth,
   institutionLabel,
@@ -170,5 +171,27 @@ describe("budgetText", () => {
       verb: null,
       amount: null,
     });
+  });
+});
+
+describe("recurrenceText", () => {
+  it("names every interval the way people say it", () => {
+    expect(recurrenceText({ start: "2026-12", every_months: 1, end: null })).toBe("Todo mês");
+    expect(recurrenceText({ start: "2026-12", every_months: 2, end: null })).toBe("A cada 2 meses");
+    expect(recurrenceText({ start: "2027-01", every_months: 12, end: null })).toBe(
+      "Todo ano em janeiro",
+    );
+    expect(recurrenceText({ start: "2027-08", every_months: 24, end: null })).toBe(
+      "A cada 2 anos, em agosto",
+    );
+    expect(recurrenceText({ start: "2027-02", every_months: null, end: null })).toBe(
+      "Só em fevereiro de 2027",
+    );
+  });
+
+  it("adds the last month when there is one", () => {
+    expect(recurrenceText({ start: "2026-12", every_months: 1, end: "2027-06" })).toBe(
+      "Todo mês, até junho de 2027",
+    );
   });
 });

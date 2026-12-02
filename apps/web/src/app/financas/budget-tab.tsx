@@ -65,6 +65,7 @@ export function BudgetTab({
   );
   const saved = async () => {
     setEditing(null);
+    api.financeChanged(); // o selo do menu relê
     await budget.reload();
   };
 
