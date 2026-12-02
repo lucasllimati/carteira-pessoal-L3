@@ -186,7 +186,11 @@ def _installments(
         ]
         found.extend(
             (YearMonth.from_date(p.posted_on), p.category_id, -p.amount)
-            for p in project_installments(history, start, end)
+            # Sem a janela de `project_installments`: ela é feita para uma fatura (um mês)
+            # e, numa de 12 meses, não acharia as parcelas. Todas as que faltam (no máximo
+            # 48 por compra) e o filtro aqui.
+            for p in project_installments(history)
+            if start <= p.posted_on < end
         )
     return found
 
