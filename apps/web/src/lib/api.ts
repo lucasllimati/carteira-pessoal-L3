@@ -1489,6 +1489,46 @@ export const undoFinanceImport = (importId: string) =>
 export const getFinanceSummary = (month: string) =>
   request<FinanceSummary>(`/finance/summary?month=${encodeURIComponent(month)}`);
 
+// --- Orçamento (Finanças F3) ------------------------------------------------------
+
+export type BudgetStatus = "ok" | "warn" | "over" | "none";
+
+/** Uma categoria no mês: orçado (null = sem orçamento), gasto, quanto falta e situação. */
+export type BudgetLine = {
+  category_id: string;
+  budget: string | null;
+  spent: string;
+  remaining: string | null;
+  pct_used: string | null;
+  status: BudgetStatus;
+  /** O valor do mês é a exceção (não o padrão de todo mês). */
+  month_only: boolean;
+};
+
+export type MonthBudget = {
+  month: string;
+  lines: BudgetLine[];
+  total_budget: string;
+  total_spent: string;
+};
+
+export const getMonthBudget = (month: string) =>
+  request<MonthBudget>(`/finance/budgets?month=${encodeURIComponent(month)}`);
+
+/** `month` (AAAA-MM) grava só aquele mês; `null`, o padrão de todo mês. */
+export const setBudget = (categoryId: string, amount: string, month: string | null) =>
+  request<void>(`/finance/budgets/${encodeURIComponent(categoryId)}`, {
+    method: "PUT",
+    body: JSON.stringify({ amount, month }),
+    headers: { "Content-Type": "application/json" },
+  });
+
+export const deleteBudget = (categoryId: string, month: string | null) =>
+  request<void>(
+    `/finance/budgets/${encodeURIComponent(categoryId)}${month ? `?month=${encodeURIComponent(month)}` : ""}`,
+    { method: "DELETE" },
+  );
+
 // --- Cartões (Finanças F2) ---------------------------------------------------------
 
 export type CardInvoice = {

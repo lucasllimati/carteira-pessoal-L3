@@ -187,3 +187,26 @@ export function monthResult(
     net: subtractMoney(flow.income, flow.expense),
   };
 }
+
+/**
+ * Situação do orçamento em palavras (nunca só cor) e o que falta ou quanto passou, com o
+ * valor em string decimal para `formatMoney`.
+ */
+export function budgetText(line: { status: string; remaining: string | null }): {
+  label: string;
+  verb: "falta" | "passou" | null;
+  amount: string | null;
+} {
+  const label =
+    line.status === "over"
+      ? "Estourou"
+      : line.status === "warn"
+        ? "Perto do limite"
+        : line.status === "ok"
+          ? "Dentro"
+          : "Sem orçamento";
+  if (line.remaining === null) return { label, verb: null, amount: null };
+  return line.remaining.startsWith("-")
+    ? { label, verb: "passou", amount: line.remaining.slice(1) }
+    : { label, verb: "falta", amount: line.remaining };
+}

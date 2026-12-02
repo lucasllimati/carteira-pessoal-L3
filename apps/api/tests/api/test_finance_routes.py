@@ -279,14 +279,17 @@ def test_the_summary_brings_six_months_of_income_and_spending(api: TestClient) -
     assert {p["currency"] for p in summary["trend"]} == {"BRL"}
 
 
-def test_the_six_months_stop_at_the_first_month_of_the_calendar(api: TestClient) -> None:
+def test_a_summary_month_near_the_calendar_limits_is_a_validation_error(
+    api: TestClient,
+) -> None:
+    """Fora de 1971 a 2099, as contas de datas (janela de 6 meses, ±3 dias das
+    transferências) chegariam aos limites do calendário."""
     sign_up(api)
     account(api)
 
-    response = api.get("/finance/summary", params={"month": "1900-02"}, headers=WEB)
-
-    assert response.status_code == 200
-    assert [p["month"] for p in response.json()["trend"]] == ["1900-01", "1900-02"]
+    for month in ("1900-02", "1970-12", "2100-01"):
+        response = api.get("/finance/summary", params={"month": month}, headers=WEB)
+        assert response.status_code == 422, month
 
 
 def test_finance_belongs_to_its_owner(api: TestClient) -> None:
@@ -384,7 +387,7 @@ def test_the_export_carries_finance_decrypted_for_its_owner(api: TestClient) -> 
 
     body = api.get("/account/export", headers=WEB).json()
 
-    assert body["version"] == 16
+    assert body["version"] == 17
     finance = body["finance"]
     assert [a["name"] for a in finance["accounts"]] == ["Conta Inter"]
     assert finance["accounts"][0]["last4"] == "3456"

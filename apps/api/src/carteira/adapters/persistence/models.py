@@ -585,6 +585,44 @@ class FinanceTransactionRow(_Timestamps, Base):
     transfer_id: Mapped[uuid.UUID | None] = mapped_column()
 
 
+class FinanceBudgetRow(_Timestamps, Base):
+    """Orçamento de uma categoria de gasto (Finanças F3), em reais: o padrão de todo mês
+    (`month` nulo) ou a exceção de um mês (`month` = dia 1º). Apagar a categoria apaga."""
+
+    __tablename__ = "finance_budgets"
+    __table_args__ = (
+        Index(None, "user_id"),
+        Index(
+            "uq_finance_budgets__user_id_category_id_default",
+            "user_id",
+            "category_id",
+            unique=True,
+            postgresql_where=text("month IS NULL"),
+        ),
+        Index(
+            "uq_finance_budgets__user_id_category_id_month",
+            "user_id",
+            "category_id",
+            "month",
+            unique=True,
+            postgresql_where=text("month IS NOT NULL"),
+        ),
+        CheckConstraint("amount > 0", name="amount_positive"),
+        CheckConstraint("month IS NULL OR EXTRACT(DAY FROM month) = 1", name="month_first_day"),
+        ForeignKeyConstraint(
+            ["user_id", "category_id"],
+            ["finance_categories.user_id", "finance_categories.id"],
+            ondelete="CASCADE",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    category_id: Mapped[uuid.UUID] = mapped_column()
+    month: Mapped[date | None] = mapped_column(Date)
+    amount: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+
+
 class FinanceRuleRow(_Timestamps, Base):
     """Regra de categoria: "descrição contém o texto" (cifrado: costuma trazer nomes),
     opcionalmente numa conta e numa faixa de valor absoluto."""

@@ -277,6 +277,18 @@ Por pessoa (não por carteira de investimentos). FKs compostas `(user_id, ...)`:
 | account_id | UUID | sim | P3 | Só nesta conta (FK composta, cascade) |
 | min_amount / max_amount | NUMERIC(20,2) | sim | P3 | Faixa de valor absoluto (check: mín ≤ máx) |
 
+### `finance_budgets`
+
+Orçamento por categoria de gasto (Finanças F3, desde a 0022), em reais.
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+|---|---|---|---|---|
+| id / user_id | UUID | não | P3 | Identificador e dono (FK, cascade) |
+| category_id | UUID | não | P3 | Categoria de gasto (FK composta, cascade: apagar a categoria apaga o orçamento) |
+| month | DATE | sim | P2 | Nulo = padrão de todo mês; preenchido = exceção daquele mês (dia 1º, check). Únicos parciais: um padrão e uma exceção por mês por categoria |
+| amount | NUMERIC(20,2) | não | P2 | Valor do mês (check: > 0) |
+| created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
 ## `ticker_aliases`
 
 Troca de código do ativo, de-para (desde a 0018, ADR 0013): "o código antigo agora é o novo", 1 para 1. Por pessoa; vale em todas as carteiras dela e nas importações futuras.

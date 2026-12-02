@@ -255,3 +255,8 @@ Mobile-first, "ocultar valores" em tudo, estados de carregando, vazio e erro, e 
 
 - **Entregue:** o Resumo abre com "Em contas", "Faturas de cartão" e "Sobrou no mês" (receitas − gastos, sem transferências) e um gráfico de receitas × gastos dos últimos 6 meses (`trend` em `GET /finance/summary`); a Visão geral ganhou o cartão "Finanças do mês" (só aparece com conta cadastrada, inclusive com a carteira de investimentos vazia); Finanças saiu de "Em breve" e virou o grupo "Dia a dia" no menu.
 - **Fica para depois:** patrimônio líquido somando investimentos e contas (linha "Depois" acima).
+
+## F3a: orçamento (2026-12-01)
+
+- **Entregue:** orçamento por categoria de gasto em reais (padrão de todo mês e exceção de um mês), tela Orçamento com orçado, gasto, quanto falta e situação em palavras (aviso a partir de 80%, estourado acima de 100%), "Sem orçamento" e novo orçamento; tabela `finance_budgets` (0022); exportação v17.
+- **Fica para a F3b:** previsões "a cada N meses", projeção de 12 meses com as parcelas do cartão, realizado × previsto e o selo no menu quando o orçamento estoura. Depois: tela completa de regras (F3c).

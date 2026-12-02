@@ -29,7 +29,14 @@ def export_finance(fin: Finance) -> dict[str, Json]:
     """Sem gravar nada (é um GET): quem nunca usou Finanças recebe listas vazias, sem
     criar a chave de dados nem as categorias padrão."""
     if not fin.repo.accounts(fin.user_id) and not fin.repo.categories(fin.user_id):
-        return {"accounts": [], "categories": [], "transactions": [], "rules": [], "imports": []}
+        return {
+            "accounts": [],
+            "categories": [],
+            "transactions": [],
+            "rules": [],
+            "imports": [],
+            "budgets": [],
+        }
     mappings: dict[object, Json] = {
         row.id: _mapping(row.table_mapping) for row in fin.repo.accounts(fin.user_id)
     }
@@ -96,5 +103,13 @@ def export_finance(fin: Finance) -> dict[str, Json]:
                 "created_at": i.created_at.isoformat(),
             }
             for i in list_imports(fin)
+        ],
+        "budgets": [
+            {
+                "category_id": str(b.category_id),
+                "month": None if b.month is None else b.month.isoformat()[:7],
+                "amount": _plain(b.amount),
+            }
+            for b in fin.repo.budgets(fin.user_id)
         ],
     }
