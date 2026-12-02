@@ -286,3 +286,9 @@ export function filterRules<T extends { pattern: string; category_id: string }>(
       plain(names.get(rule.category_id) ?? "").includes(wanted),
   );
 }
+
+/** Nome de previsão a partir do texto do banco ("CONTA DE LUZ" → "Conta de luz"), até 80. */
+export function suggestionName(pattern: string): string {
+  const lower = pattern.toLocaleLowerCase("pt-BR").trim();
+  return (lower.charAt(0).toLocaleUpperCase("pt-BR") + lower.slice(1)).slice(0, 80);
+}

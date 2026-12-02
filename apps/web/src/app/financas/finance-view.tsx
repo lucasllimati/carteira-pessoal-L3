@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { LoadError } from "@/components/load-error";
 import { usePortfolio } from "@/components/portfolio-provider";
@@ -43,6 +43,21 @@ export function FinanceView() {
   const [tab, setTab] = useState<Tab>("summary");
   const [month, setMonth] = useState(() => currentMonth());
   const [version, setVersion] = useState(0);
+  // Sugestões pelo histórico: lidas uma vez, ao abrir Previsão ou Regras (não a cada mês),
+  // e de novo depois de aceitar uma. Falhou (servidor ocupado): as abas abrem sem elas.
+  const [suggested, setSuggested] = useState<api.FinanceSuggestions | null>(null);
+  const wantsSuggestions = tab === "forecast" || tab === "rules";
+  const loadSuggestions = useCallback(async () => {
+    try {
+      setSuggested(await api.getFinanceSuggestions());
+    } catch {
+      setSuggested({ recurring: [], rules: [] });
+    }
+  }, []);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- busca ao abrir a aba; o estado só muda depois da resposta da API
+    if (wantsSuggestions && suggested === null) void loadSuggestions();
+  }, [wantsSuggestions, suggested, loadSuggestions]);
   const changed = useCallback(async () => {
     setVersion((value) => value + 1);
     api.financeChanged(); // lançamento ou importação pode estourar (ou desfazer) um orçamento
@@ -142,6 +157,8 @@ export function FinanceView() {
               month={month}
               categories={categories.state.data}
               hidden={hidden}
+              suggested={suggested?.recurring ?? []}
+              onSuggestionsChanged={loadSuggestions}
             />
           )}
           {tab === "cards" && (
@@ -160,6 +177,8 @@ export function FinanceView() {
               categories={categories.state.data}
               hidden={hidden}
               onChanged={changed}
+              suggested={suggested?.rules ?? []}
+              onSuggestionsChanged={loadSuggestions}
             />
           )}
           {tab === "accounts" && (

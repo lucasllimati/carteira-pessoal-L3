@@ -18,6 +18,8 @@ import {
 } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
 
+import { RecurringSuggestions } from "./suggestions";
+
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 // Os intervalos mais comuns; "outro" abre um campo de 1 a 60 meses.
 const REPEATS: { value: string; label: string }[] = [
@@ -43,10 +45,15 @@ export function ForecastTab({
   month,
   categories,
   hidden,
+  suggested,
+  onSuggestionsChanged,
 }: {
   month: string;
   categories: FinanceCategory[];
   hidden: boolean;
+  /** Gastos que voltam (carregados uma vez em Finanças, não a cada mês). */
+  suggested: api.RecurringSuggestion[];
+  onSuggestionsChanged: () => Promise<void>;
 }) {
   const load = useCallback(async (): Promise<Loaded> => {
     const [projection, forecasts] = await Promise.all([
@@ -135,6 +142,15 @@ export function ForecastTab({
           </ul>
         )}
       </section>
+
+      <RecurringSuggestions
+        items={suggested}
+        categories={categories}
+        hidden={hidden}
+        onAccepted={async () => {
+          await Promise.all([data.reload(), onSuggestionsChanged()]);
+        }}
+      />
 
       {!hidden && expense.length > 0 && (
         <section aria-labelledby="nova-previsao" className="flex flex-col gap-3">
