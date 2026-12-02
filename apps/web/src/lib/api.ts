@@ -1514,6 +1514,23 @@ export const undoFinanceImport = (importId: string) =>
 export const getFinanceSummary = (month: string) =>
   request<FinanceSummary>(`/finance/summary?month=${encodeURIComponent(month)}`);
 
+// --- Histórico e calendário (Finanças) ---------------------------------------------
+
+/** Gasto por categoria nos 12 meses até o escolhido, em reais (`category_id` null = sem). */
+export type SpendingHistory = {
+  months: string[];
+  rows: { category_id: string | null; values: string[]; total: string; average: string }[];
+};
+
+export const getSpendingHistory = (month: string) =>
+  request<SpendingHistory>(`/finance/spending-history?month=${encodeURIComponent(month)}`);
+
+/** Receitas e gastos de cada dia do mês com movimento, em reais. */
+export type DayFlow = { day: string; income: string; expense: string };
+
+export const getMonthDays = (month: string) =>
+  request<DayFlow[]>(`/finance/days?month=${encodeURIComponent(month)}`);
+
 // --- Orçamento (Finanças F3) ------------------------------------------------------
 
 export type BudgetStatus = "ok" | "warn" | "over" | "none";

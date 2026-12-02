@@ -1,0 +1,255 @@
+"use client";
+
+import { useCallback } from "react";
+
+import { LoadError } from "@/components/load-error";
+import { useResource } from "@/components/use-resource";
+import * as api from "@/lib/api";
+import { calendarWeeks, type FinanceCategory } from "@/lib/finance";
+import {
+  formatCompactMoney,
+  formatDate,
+  formatMoney,
+  formatMonth,
+  toChartNumber,
+} from "@/lib/format";
+
+const WEEKDAYS = [
+  ["D", "domingo"],
+  ["S", "segunda"],
+  ["T", "terça"],
+  ["Q", "quarta"],
+  ["Q", "quinta"],
+  ["S", "sexta"],
+  ["S", "sábado"],
+] as const;
+
+/** Tom de uma célula pelo tamanho do valor (um só matiz, do claro ao forte; dataviz). */
+function heat(value: string, max: number, hidden: boolean): React.CSSProperties | undefined {
+  const amount = toChartNumber(value);
+  if (hidden || max <= 0 || amount <= 0) return undefined;
+  return {
+    background: `color-mix(in oklab, var(--series-2) ${Math.round(8 + (amount / max) * 30)}%, transparent)`,
+  };
+}
+
+function compact(value: string, hidden: boolean): string {
+  return hidden ? "•••" : formatCompactMoney(toChartNumber(value), "BRL", false);
+}
+
+// No calendário, só o número ("250", "3 mil"): "R$" não cabe no dia em 360 px, e a seção
+// já diz que é em reais. O leitor de tela ouve o valor com a moeda.
+const DAY_NUMBER = new Intl.NumberFormat("pt-BR", {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+
+function dayAmount(value: string, hidden: boolean) {
+  if (hidden) return "•••";
+  return (
+    <>
+      <span aria-hidden="true">{DAY_NUMBER.format(toChartNumber(value))}</span>
+      <span className="sr-only">{formatMoney(value, "BRL", false)}</span>
+    </>
+  );
+}
+
+/**
+ * Calendário de gastos do mês: quanto saiu em cada dia (o tom acompanha o valor) e o que
+ * entrou, em reais. É uma tabela (dias da semana nas colunas), lida em ordem pelo leitor
+ * de tela. Oculto: sem valores e sem tons.
+ */
+export function MonthCalendar({ month, hidden }: { month: string; hidden: boolean }) {
+  const load = useCallback(() => api.getMonthDays(month), [month]);
+  const days = useResource(load);
+  if (days.state.kind === "loading") {
+    return (
+      <div role="status" className="bg-surface h-56 animate-pulse rounded-2xl">
+        <span className="sr-only">Carregando o calendário…</span>
+      </div>
+    );
+  }
+  if (days.state.kind === "error") {
+    return <LoadError message={days.state.message} onRetry={days.reload} />;
+  }
+  const weeks = calendarWeeks(month, days.state.data);
+  const max = Math.max(0, ...days.state.data.map((d) => toChartNumber(d.expense)));
+  return (
+    <section
+      aria-labelledby="fin-calendar"
+      className="bg-surface border-line flex flex-col gap-3 rounded-2xl border p-4"
+    >
+      <div>
+        <h2 id="fin-calendar" className="font-semibold">
+          Calendário de gastos
+        </h2>
+        <p className="text-muted text-sm">
+          Quanto saiu em cada dia (quanto mais forte, mais gasto) e o que entrou. Em reais, sem
+          transferências.
+        </p>
+      </div>
+      {days.state.data.length === 0 ? (
+        <p className="text-muted py-4 text-center text-sm">Nenhum movimento neste mês.</p>
+      ) : (
+        <table className="w-full table-fixed border-separate border-spacing-0.5 text-xs">
+          <caption className="sr-only">Gastos e receitas por dia</caption>
+          <thead>
+            <tr>
+              {WEEKDAYS.map(([short, long], i) => (
+                <th key={i} scope="col" className="text-muted py-1 font-medium">
+                  <abbr title={long} className="no-underline">
+                    {short}
+                  </abbr>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {weeks.map((week, w) => (
+              <tr key={w}>
+                {week.map((cell, i) =>
+                  cell === null ? (
+                    <td key={i} />
+                  ) : (
+                    <td
+                      key={i}
+                      style={heat(cell.expense, max, hidden)}
+                      className="border-line h-14 rounded-md border p-1 align-top"
+                    >
+                      <span className="text-muted block">
+                        <span className="sr-only">{formatDate(cell.iso)}: </span>
+                        <span aria-hidden="true">{cell.day}</span>
+                      </span>
+                      {cell.expense !== "0.00" && (
+                        <span className="block truncate font-medium tabular-nums">
+                          <span className="sr-only">saiu </span>
+                          {dayAmount(cell.expense, hidden)}
+                        </span>
+                      )}
+                      {cell.income !== "0.00" && (
+                        <span className="block truncate tabular-nums">
+                          <span aria-hidden="true">+</span>
+                          <span className="sr-only">entrou </span>
+                          {dayAmount(cell.income, hidden)}
+                        </span>
+                      )}
+                    </td>
+                  ),
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
+  );
+}
+
+/**
+ * Gasto por categoria nos 12 meses até o escolhido: uma linha por categoria (da que mais
+ * gastou para a que menos), um tom por célula pelo valor e a média dos meses com gasto.
+ * Rola de lado em tela estreita (região com foco). Oculto: sem valores e sem tons.
+ */
+export function SpendingHistory({
+  month,
+  categories,
+  hidden,
+}: {
+  month: string;
+  categories: FinanceCategory[];
+  hidden: boolean;
+}) {
+  const load = useCallback(() => api.getSpendingHistory(month), [month]);
+  const history = useResource(load);
+  const names = new Map(categories.map((c) => [c.id, c.name]));
+  if (history.state.kind === "loading") {
+    return (
+      <div role="status" className="bg-surface h-56 animate-pulse rounded-2xl">
+        <span className="sr-only">Carregando os gastos por mês…</span>
+      </div>
+    );
+  }
+  if (history.state.kind === "error") {
+    return <LoadError message={history.state.message} onRetry={history.reload} />;
+  }
+  // Do mês mais recente para o mais antigo: no celular a tabela abre no que importa.
+  const raw = history.state.data;
+  const order = raw.months.map((_, i) => i).reverse();
+  const data = {
+    months: order.map((i) => raw.months[i]),
+    rows: raw.rows.map((r) => ({ ...r, values: order.map((i) => r.values[i]) })),
+  };
+  const max = Math.max(0, ...data.rows.flatMap((r) => r.values.map(toChartNumber)));
+  return (
+    <section
+      aria-labelledby="fin-history"
+      className="bg-surface border-line flex flex-col gap-3 rounded-2xl border p-4"
+    >
+      <div>
+        <h2 id="fin-history" className="font-semibold">
+          Gastos por categoria, mês a mês
+        </h2>
+        <p className="text-muted text-sm">
+          Os últimos 12 meses, do mais recente para o mais antigo, em reais (estornos descontados).
+          A média conta só os meses com algum gasto.
+        </p>
+      </div>
+      {data.rows.length === 0 ? (
+        <p className="text-muted py-4 text-center text-sm">Nenhum gasto nos últimos 12 meses.</p>
+      ) : (
+        <div
+          tabIndex={0}
+          role="region"
+          aria-label="Tabela de gastos por categoria e mês"
+          className="focus-visible:outline-brand -mx-4 overflow-x-auto rounded-lg px-4 focus-visible:outline-2"
+        >
+          <table className="w-full min-w-[56rem] border-separate border-spacing-0.5 text-xs tabular-nums">
+            <caption className="sr-only">Gastos por categoria e mês, em reais</caption>
+            <thead className="text-muted">
+              <tr>
+                <th scope="col" className="py-1 pr-2 text-left font-medium">
+                  Categoria
+                </th>
+                {data.months.map((m) => (
+                  <th key={m} scope="col" className="py-1 text-right font-medium">
+                    {formatMonth(m)}
+                  </th>
+                ))}
+                <th scope="col" className="py-1 pl-2 text-right font-medium">
+                  Média
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.rows.map((row) => (
+                <tr key={row.category_id ?? "none"}>
+                  <th scope="row" className="py-1 pr-2 text-left font-medium whitespace-nowrap">
+                    {row.category_id === null
+                      ? "Sem categoria"
+                      : (names.get(row.category_id) ?? "Categoria")}
+                  </th>
+                  {row.values.map((value, i) => (
+                    <td
+                      key={data.months[i]}
+                      style={heat(value, max, hidden)}
+                      className="rounded px-1 py-1 text-right"
+                    >
+                      {value === "0.00" ? (
+                        <span className="text-muted">—</span>
+                      ) : (
+                        compact(value, hidden)
+                      )}
+                    </td>
+                  ))}
+                  <td className="py-1 pl-2 text-right font-medium">
+                    {formatMoney(row.average, "BRL", hidden)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}

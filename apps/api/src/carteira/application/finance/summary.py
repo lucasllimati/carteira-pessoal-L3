@@ -13,7 +13,7 @@
 import uuid
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 
 from carteira.adapters.persistence.finance import MonthFlowSum
@@ -175,3 +175,76 @@ def average_flow(
     expense = sum((max(f.expense, Decimal(0)) for f in flows), Decimal(0)) / count
     cents = Decimal("0.01")
     return income.quantize(cents), expense.quantize(cents), count
+
+
+HISTORY_MONTHS = 12
+
+
+@dataclass(frozen=True, slots=True)
+class CategoryMonths:
+    category_id: uuid.UUID | None  # None = gasto sem categoria
+    values: list[Decimal]  # gasto em cada mês de `months` (estorno maior que o gasto = 0)
+    total: Decimal
+    average: Decimal  # pelos meses da janela com algum gasto na pessoa
+
+
+@dataclass(frozen=True, slots=True)
+class SpendingHistory:
+    months: list[YearMonth]
+    rows: list[CategoryMonths]  # do maior gasto total para o menor
+
+
+def spending_history(fin: Finance, month: YearMonth) -> SpendingHistory:
+    """Gasto por categoria nos `HISTORY_MONTHS` meses até `month`, em reais, somado no
+    banco (sem decifrar). A média divide pelos meses em que houve algum gasto, para uma
+    conta nova não parecer gastar menos."""
+    months = [month.shift(offset) for offset in range(1 - HISTORY_MONTHS, 1)]
+    kinds = {row.id: CategoryKind(row.kind) for row in fin.repo.categories(fin.user_id)}
+    money = currencies(fin)
+    sums = fin.repo.month_flows(fin.user_id, start=months[0].first_day(), end=month.last_day())
+    index = {m: i for i, m in enumerate(months)}
+    table: dict[uuid.UUID | None, list[Decimal]] = {}
+    for group in sums:
+        key = YearMonth(group.year, group.month)
+        if money.get(group.account_id) is not Currency.BRL or key not in index:
+            continue
+        if _kind(group.category_id, group.total, kinds) is not CategoryKind.EXPENSE:
+            continue
+        row = table.setdefault(group.category_id, [Decimal(0)] * len(months))
+        row[index[key]] -= group.total
+    active = sum(
+        1 for i in range(len(months)) if any(max(v[i], Decimal(0)) > 0 for v in table.values())
+    )
+    rows = []
+    for category, values in table.items():
+        clean = [max(v, Decimal(0)) for v in values]
+        total = sum(clean, Decimal(0))
+        if total <= 0:
+            continue
+        average = (total / active).quantize(Decimal("0.01")) if active else Decimal(0)
+        rows.append(CategoryMonths(category, clean, total, average))
+    rows.sort(key=lambda r: (-r.total, str(r.category_id)))
+    return SpendingHistory(months, rows)
+
+
+@dataclass(frozen=True, slots=True)
+class DayFlow:
+    day: date
+    income: Decimal
+    expense: Decimal  # positivo: o que saiu menos os estornos
+
+
+def month_days(fin: Finance, month: YearMonth) -> list[DayFlow]:
+    """Receitas e gastos de cada dia do mês com movimento, em reais (o calendário)."""
+    kinds = {row.id: CategoryKind(row.kind) for row in fin.repo.categories(fin.user_id)}
+    money = currencies(fin)
+    days: dict[date, list[Decimal]] = {}
+    for group in fin.repo.day_flows(fin.user_id, start=month.first_day(), end=month.last_day()):
+        if money.get(group.account_id) is not Currency.BRL:
+            continue
+        slot = days.setdefault(group.day, [Decimal(0), Decimal(0)])
+        if _kind(group.category_id, group.total, kinds) is CategoryKind.INCOME:
+            slot[0] += group.total
+        else:
+            slot[1] -= group.total
+    return [DayFlow(day, income, expense) for day, (income, expense) in sorted(days.items())]

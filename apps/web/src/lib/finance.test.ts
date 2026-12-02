@@ -8,6 +8,7 @@ import {
   ruleRangeText,
   filterRules,
   suggestionName,
+  calendarWeeks,
   categoryBars,
   currentMonth,
   institutionLabel,
@@ -232,5 +233,22 @@ describe("suggestionName", () => {
     expect(suggestionName("NETFLIX.COM")).toBe("Netflix.com");
     expect(suggestionName("CONTA DE LUZ")).toBe("Conta de luz");
     expect(suggestionName("X".repeat(100))).toHaveLength(80);
+  });
+});
+
+describe("calendarWeeks", () => {
+  it("lays the month in weeks from Sunday, with the day's numbers", () => {
+    // Dezembro de 2026 começa numa terça.
+    const weeks = calendarWeeks("2026-12", [
+      { day: "2026-12-01", income: "0.00", expense: "50.00" },
+      { day: "2026-12-31", income: "10.00", expense: "0.00" },
+    ]);
+
+    expect(weeks).toHaveLength(5);
+    expect(weeks[0].slice(0, 3).map((c) => c?.day ?? null)).toEqual([null, null, 1]);
+    expect(weeks[0][2]?.expense).toBe("50.00");
+    expect(weeks[0][3]?.expense).toBe("0.00");
+    expect(weeks[4].map((c) => c?.day ?? null)).toEqual([27, 28, 29, 30, 31, null, null]);
+    expect(weeks[4][4]?.income).toBe("10.00");
   });
 });

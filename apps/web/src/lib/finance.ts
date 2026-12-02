@@ -292,3 +292,27 @@ export function suggestionName(pattern: string): string {
   const lower = pattern.toLocaleLowerCase("pt-BR").trim();
   return (lower.charAt(0).toLocaleUpperCase("pt-BR") + lower.slice(1)).slice(0, 80);
 }
+
+export type CalendarDay = { day: number; iso: string; income: string; expense: string };
+
+/**
+ * O mês em semanas de domingo a sábado (`null` fora do mês), cada dia com o que entrou e
+ * saiu (zero quando não houve movimento). As datas são do calendário, sem fuso.
+ */
+export function calendarWeeks(
+  month: string,
+  days: { day: string; income: string; expense: string }[],
+): (CalendarDay | null)[][] {
+  const [year, number] = month.split("-").map(Number);
+  const first = new Date(Date.UTC(year, number - 1, 1)).getUTCDay();
+  const length = new Date(Date.UTC(year, number, 0)).getUTCDate();
+  const byDay = new Map(days.map((d) => [d.day, d]));
+  const cells: (CalendarDay | null)[] = Array.from({ length: first }, () => null);
+  for (let day = 1; day <= length; day += 1) {
+    const iso = `${month}-${String(day).padStart(2, "0")}`;
+    const found = byDay.get(iso);
+    cells.push({ day, iso, income: found?.income ?? "0.00", expense: found?.expense ?? "0.00" });
+  }
+  while (cells.length % 7 !== 0) cells.push(null);
+  return Array.from({ length: cells.length / 7 }, (_, i) => cells.slice(i * 7, i * 7 + 7));
+}

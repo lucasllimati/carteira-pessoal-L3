@@ -18,6 +18,7 @@ import {
 import { formatDate, formatMoney, type CurrencyCode } from "@/lib/format";
 
 import type { TabName } from "./finance-view";
+import { MonthCalendar, SpendingHistory } from "./history";
 
 export function SummaryTab({
   month,
@@ -126,6 +127,9 @@ export function SummaryTab({
           />
         </div>
       ))}
+
+      <MonthCalendar month={month} hidden={hidden} />
+      <SpendingHistory month={month} categories={categories} hidden={hidden} />
     </div>
   );
 }

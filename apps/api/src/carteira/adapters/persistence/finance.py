@@ -45,6 +45,16 @@ class NewTransaction:
 
 
 @dataclass(frozen=True, slots=True)
+class DayFlowSum:
+    """Soma de um grupo (dia, conta, categoria, sinal); o sinal do total é o do grupo."""
+
+    day: date
+    account_id: uuid.UUID
+    category_id: uuid.UUID | None
+    total: Decimal
+
+
+@dataclass(frozen=True, slots=True)
 class MonthFlowSum:
     """Soma de um grupo (mês, conta, categoria, sinal); o sinal do total é o do grupo."""
 
@@ -320,6 +330,37 @@ class FinanceRepository:
         return [
             MonthFlowSum(int(y), int(m), account, category, Decimal(total))
             for y, m, account, category, _, total in rows
+        ]
+
+    def day_flows(self, user_id: uuid.UUID, *, start: date, end: date) -> list[DayFlowSum]:
+        """Somas por dia, conta, categoria e sinal fora de transferência (o calendário do
+        mês), no banco, sem carregar linhas nem colunas cifradas."""
+        posted = FinanceTransactionRow.posted_on
+        outgoing = FinanceTransactionRow.amount < 0
+        rows = self._session.execute(
+            select(
+                posted,
+                FinanceTransactionRow.account_id,
+                FinanceTransactionRow.category_id,
+                outgoing,
+                func.sum(FinanceTransactionRow.amount),
+            )
+            .where(
+                FinanceTransactionRow.user_id == user_id,
+                FinanceTransactionRow.transfer_id.is_(None),
+                posted >= start,
+                posted <= end,
+            )
+            .group_by(
+                posted,
+                FinanceTransactionRow.account_id,
+                FinanceTransactionRow.category_id,
+                outgoing,
+            )
+        ).all()
+        return [
+            DayFlowSum(day, account, category, Decimal(total))
+            for day, account, category, _, total in rows
         ]
 
     def transactions(

@@ -878,6 +878,53 @@ def summary(fin: Fin, month: Annotated[str, Query(pattern=_MONTH)]) -> SummaryOu
     )
 
 
+class CategoryMonthsOut(BaseModel):
+    category_id: uuid.UUID | None  # nulo = gasto sem categoria
+    values: list[str]  # na ordem de `months`
+    total: str
+    average: str
+
+
+class SpendingHistoryOut(BaseModel):
+    months: list[str]
+    rows: list[CategoryMonthsOut]
+
+
+@router.get("/spending-history")
+def spending_history(fin: Fin, month: Annotated[str, Query(pattern=_MONTH)]) -> SpendingHistoryOut:
+    """Gasto por categoria nos 12 meses até `month`, em reais (somado no banco)."""
+    with _errors():
+        result = summary_cases.spending_history(fin, _calendar_month(month))
+    return SpendingHistoryOut(
+        months=[str(m) for m in result.months],
+        rows=[
+            CategoryMonthsOut(
+                category_id=r.category_id,
+                values=[f"{v:.2f}" for v in r.values],
+                total=f"{r.total:.2f}",
+                average=f"{r.average:.2f}",
+            )
+            for r in result.rows
+        ],
+    )
+
+
+class DayFlowOut(BaseModel):
+    day: date
+    income: str
+    expense: str
+
+
+@router.get("/days")
+def month_days(fin: Fin, month: Annotated[str, Query(pattern=_MONTH)]) -> list[DayFlowOut]:
+    """Receitas e gastos de cada dia do mês com movimento, em reais (o calendário)."""
+    with _errors():
+        result = summary_cases.month_days(fin, _calendar_month(month))
+    return [
+        DayFlowOut(day=d.day, income=f"{d.income:.2f}", expense=f"{d.expense:.2f}") for d in result
+    ]
+
+
 # --- Orçamento (F3) -----------------------------------------------------------------
 
 
