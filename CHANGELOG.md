@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.15.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.14.0...v1.15.0) (2026-12-02)
+
+
+### Features
+
+* **finance:** categories for paying for others and more income kinds ([951ff01](https://github.com/lucasllimati/carteira-pessoal-L3/commit/951ff010393c6e77a4a2ac65e8cf397c74ec4fba))
+
 ## [1.14.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.13.0...v1.14.0) (2026-12-02)
 
 
