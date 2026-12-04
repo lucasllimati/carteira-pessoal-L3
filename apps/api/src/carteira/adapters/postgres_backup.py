@@ -34,6 +34,16 @@ _COUNT_QUERY = (
     "(SELECT version_num FROM alembic_version)"
 )
 _TABLES_QUERY = "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'"
+# Tabelas que um backup antigo (de antes da migração) pode não ter: só entram na contagem
+# as que existirem no dump restaurado.
+LATER_TABLES = (
+    "finance_accounts",
+    "finance_transactions",
+    "finance_imports",
+    "finance_forecasts",
+    "financial_goals",
+)
+_NAMES_QUERY = "SELECT tablename FROM pg_tables WHERE schemaname = 'public'"
 _IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,62}")
 _CONTAINER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}")
 _TIMEOUT_SECONDS = 600
@@ -185,13 +195,26 @@ def restore_check(data: bytes, *, image: str = CHECK_IMAGE) -> RestoreCheck:
              f"--command={_COUNT_QUERY}"],
             what="A contagem",
         )  # fmt: skip
+        later = _count_later([*base, "psql", *who, "--tuples-only", "--no-align"])
     finally:
         try:
             _run(["docker", "rm", "--force", name], what="Apagar o banco de conferência")
         except BackupError:
             logger.warning("restore check container left behind name=%s", name)
     *numbers, migration = row.decode().strip().split("|")
-    return RestoreCheck(dict(zip(CHECKED_TABLES, map(int, numbers), strict=True)), migration)
+    counts = dict(zip(CHECKED_TABLES, map(int, numbers), strict=True))
+    return RestoreCheck(counts | later, migration)
+
+
+def _count_later(psql: list[str]) -> dict[str, int]:
+    """Linhas das tabelas mais novas que existirem (nomes só da lista fixa acima)."""
+    found = set(_run([*psql, f"--command={_NAMES_QUERY}"], what="A contagem").decode().split())
+    present = [table for table in LATER_TABLES if table in found]
+    if not present:
+        return {}
+    query = "SELECT " + ", ".join(f"(SELECT count(*) FROM {t})" for t in present)  # noqa: S608
+    row = _run([*psql, "--field-separator=|", f"--command={query}"], what="A contagem")
+    return dict(zip(present, map(int, row.decode().strip().split("|")), strict=True))
 
 
 def restore(container: str, *, user: str, database: str, data: bytes) -> None:
