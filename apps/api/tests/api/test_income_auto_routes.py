@@ -447,7 +447,7 @@ def test_the_export_carries_the_dismissed_estimates(api: TestClient, b3: FakeB3)
 
     body = api.get("/account/export", headers=WEB).json()
 
-    assert body["version"] == 20
+    assert body["version"] == 21
     [dismissed] = body["income_auto_dismissals"]
     assert set(dismissed) == {"portfolio_id", "key", "created_at"}
     assert len(dismissed["key"]) == 64
@@ -483,3 +483,124 @@ def test_an_estimate_cannot_be_edited(api: TestClient, b3: FakeB3) -> None:
 
     assert response.status_code == 409
     assert auto(api)[0]["amount"] == jcp["amount"]
+
+
+FUTURE = announcement("ITSA4", IncomeKind.DIVIDEND, "0.05", date(2026, 11, 30), date(2026, 12, 21))
+
+
+def announced(api: TestClient, headers: dict[str, str] | None = None) -> list[dict[str, object]]:
+    response = api.get("/income", headers={**WEB, **(headers or {})})
+    return response.json()["announced"]  # type: ignore[no-any-return]
+
+
+def test_an_announcement_before_the_record_date_is_kept_for_the_agenda(
+    api: TestClient, b3: FakeB3
+) -> None:
+    login_with_trades(api)
+    b3.announced = [FUTURE]
+
+    result = sync(api)
+    sync(api)
+
+    assert result["upcoming"] == 1
+    assert events(api) == []
+    assert announced(api) == [
+        {
+            "ticker": "ITSA4",
+            "kind": "dividendo",
+            "com_date": "2026-11-30",
+            "pay_date": "2026-12-21",
+            "rate": "0.05",
+            "quantity": "1000",
+            "amount": "50.00",
+        }
+    ]
+
+
+def test_an_announcement_b3_no_longer_shows_leaves_the_agenda(api: TestClient, b3: FakeB3) -> None:
+    login_with_trades(api)
+    b3.announced = [FUTURE]
+    sync(api)
+    b3.announced = []
+
+    sync(api)
+
+    assert announced(api) == []
+
+
+def test_a_code_b3_did_not_answer_keeps_its_announcements(api: TestClient, b3: FakeB3) -> None:
+    login_with_trades(api)
+    b3.announced = [FUTURE]
+    sync(api)
+    b3.announced, b3.failing = [], ["ITSA"]
+
+    sync(api)
+
+    assert [item["ticker"] for item in announced(api)] == ["ITSA4"]
+
+
+def test_after_the_record_date_the_value_waits_for_a_new_search(
+    api: TestClient, b3: FakeB3
+) -> None:
+    login_with_trades(api)
+    b3.announced = [FUTURE]
+    sync(api)
+    overrides = api.app.dependency_overrides  # type: ignore[attr-defined]
+
+    overrides[today] = lambda: date(2026, 12, 2)
+    [waiting] = announced(api)
+    sync(api)
+
+    assert (waiting["quantity"], waiting["amount"]) == (None, None)
+    assert announced(api) == []
+    assert [e["amount"] for e in auto(api)] == ["50.00"]
+
+
+def test_announcements_are_private_and_leave_in_the_export(api: TestClient, b3: FakeB3) -> None:
+    login_with_trades(api)
+    b3.announced = [FUTURE]
+    sync(api)
+    body = api.get("/account/export", headers=WEB).json()
+
+    login_with_trades(api, "bia@example.com")
+
+    assert announced(api) == []
+    assert body["version"] == 21
+    [exported] = body["income_announcements"]
+    assert (exported["ticker"], exported["rate"], exported["com_date"]) == (
+        "ITSA4",
+        "0.05",
+        "2026-11-30",
+    )
+
+
+def test_a_search_in_another_portfolio_leaves_my_announcements(api: TestClient, b3: FakeB3) -> None:
+    login_with_trades(api)
+    b3.announced = [FUTURE]
+    sync(api)
+    created = api.post("/portfolios", json={"name": "Outra"}, headers=WEB)
+    assert created.status_code == 201, created.text
+    other = {"x-carteira-portfolio": str(created.json()["id"])}
+    b3.announced = []
+
+    sync(api, other)
+
+    assert announced(api, other) == []
+    assert [item["ticker"] for item in announced(api)] == ["ITSA4"]
+
+
+def test_the_cap_counts_the_announcements_that_stayed(
+    api: TestClient, b3: FakeB3, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("carteira.application.income_auto.MAX_ANNOUNCEMENTS", 1)
+    login_with_trades(api)
+    b3.announced = [FUTURE]
+    sync(api)
+    fii = announcement(
+        "HGLG11", IncomeKind.FII_INCOME, "1.10", date(2026, 11, 30), date(2026, 12, 14)
+    )
+    b3.announced, b3.failing = [fii], ["ITSA"]
+
+    sync(api)
+
+    assert [item["ticker"] for item in announced(api)] == ["ITSA4"]

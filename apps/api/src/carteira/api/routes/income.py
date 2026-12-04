@@ -138,6 +138,17 @@ class TickerIncomeOut(BaseModel):
     yield_on_cost: str | None
 
 
+class AnnouncedOut(BaseModel):
+    ticker: str
+    kind: str
+    com_date: date
+    pay_date: date
+    rate: str  # bruto por ação ou cota, em reais
+    # Estimativa pela quantidade de hoje; nulos quando a data com já passou.
+    quantity: str | None
+    amount: str | None  # líquido estimado, em reais
+
+
 class IncomeOverviewOut(BaseModel):
     summary: list[IncomeSummaryOut]
     months: list[MonthIncomeOut]
@@ -145,6 +156,7 @@ class IncomeOverviewOut(BaseModel):
     # Próximos 12 meses: o registrado e a referência pelo último ano.
     outlook: list[OutlookMonthOut]
     events: list[IncomeEventOut]
+    announced: list[AnnouncedOut]
 
 
 class CreatedOut(BaseModel):
@@ -281,6 +293,20 @@ def analysis(  # noqa: PLR0917 - repositórios e os filtros da consulta
     )
 
 
+def _announced_out(item: auto_cases.Announced) -> AnnouncedOut:
+    found = item.announcement
+    amount = None if item.amount is None else money_out(Money(item.amount, Currency.BRL))
+    return AnnouncedOut(
+        ticker=found.ticker,
+        kind=found.kind.value,
+        com_date=found.com_date,
+        pay_date=found.pay_date,
+        rate=plain(found.rate),
+        quantity=None if item.quantity is None else plain(item.quantity),
+        amount=amount,
+    )
+
+
 @router.get("")
 def overview(
     user_id: CurrentUserId, repo: Ledger, income_repo: Income, today: Today
@@ -290,6 +316,8 @@ def overview(
         state = load_portfolio(repo, user_id).state
         costs = {ticker: position.total_cost for ticker, position in state.positions.items()}
         data = income_cases.income_overview([view.event for view in views], costs, today)
+        quantities = {ticker: position.quantity for ticker, position in state.positions.items()}
+        announced = auto_cases.list_announced(income_repo, user_id, quantities, today=today)
     except (DomainError, ArithmeticError):
         # Dado antigo fora das regras atuais não pode travar a tela inteira com um 500.
         raise HTTPException(
@@ -324,6 +352,7 @@ def overview(
             for t in data.tickers
         ],
         events=[_event_out(view) for view in views],
+        announced=[_announced_out(item) for item in announced],
         outlook=[
             OutlookMonthOut(
                 month=str(m.month),

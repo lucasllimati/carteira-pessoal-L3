@@ -51,3 +51,13 @@
 - **Fiagro e FII fora do tipo 7:** ficam sem estimado (a rota de fundos é chamada só com o tipo de FII).
 - **Desfazer a importação:** os estimados que o arquivo substituiu voltam na busca seguinte.
 - **Próximo passo:** conferência pelo Yahoo (divergência ou ausência vira aviso, sem criar provento).
+
+## Atualização (04/12/2026): anúncios antes da data com
+
+A busca passa a guardar os anúncios cuja data com ainda não passou (`income_announcements`,
+por carteira), para a agenda de Proventos mostrar o que vem. Não viram provento: a
+quantidade só se sabe na data com. A tela estima o líquido pela quantidade de hoje (mesma
+regra de `domain.income_auto.estimate`), fora de qualquer total; depois da data com, a linha
+fica sem valor até a próxima busca, que estima pela posição certa e a retira da lista. Cada
+busca troca as linhas dos códigos respondidos pela B3; código que falhou mantém o que tinha.
+Teto de 500 por carteira. Nenhum dado novo sai do computador.

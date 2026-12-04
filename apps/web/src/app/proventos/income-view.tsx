@@ -16,6 +16,7 @@ import { PRIMARY } from "@/components/trade-form";
 import { useResource } from "@/components/use-resource";
 import { AutoSyncPanel } from "./auto-sync";
 import { IncomeAnalysisCard } from "./income-analysis";
+import { AnnouncedList } from "./announced-list";
 import { OutlookCard } from "./outlook-card";
 import * as api from "@/lib/api";
 import type { IncomeEventItem, IncomeOverview } from "@/lib/api";
@@ -102,7 +103,14 @@ export function IncomeView() {
       )}
       {income.state.kind === "ready" &&
         (income.state.data.events.length === 0 ? (
-          <EmptyIncome onCreate={() => setCreating(true)} />
+          <>
+            {income.state.data.announced.length > 0 && (
+              <section aria-label="Proventos a caminho" className="bg-surface rounded-2xl p-5">
+                <AnnouncedList items={income.state.data.announced} hidden={hidden} />
+              </section>
+            )}
+            <EmptyIncome onCreate={() => setCreating(true)} />
+          </>
         ) : (
           <IncomeDashboard
             data={income.state.data}
@@ -212,6 +220,7 @@ function IncomeDashboard({
       <OutlookCard
         outlook={data.outlook}
         events={data.events}
+        announced={data.announced}
         currency={currency}
         today={todayIso()}
         hidden={hidden}

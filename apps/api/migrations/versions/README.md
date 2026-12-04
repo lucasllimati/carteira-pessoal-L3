@@ -32,3 +32,4 @@ Ao criar uma migração, adicione a linha aqui e atualize `docs/architecture/mod
 | `20261204_0025_financial_goals.py` | `0025` | Metas salvas (`financial_goals`: patrimônio líquido ou renda passiva por mês, uma por pessoa e tipo, mês-alvo opcional no dia 1º; cascata ao apagar a conta). Downgrade apaga a tabela. |
 | `20261204_0026_finance_neutral_categories.py` | `0026` | `finance_categories.is_neutral`: categoria fora dos totais de gasto e receita (ex.: investimentos); desligada nas existentes. Downgrade remove a coluna. |
 | `20261204_0027_finance_import_balance.py` | `0027` | `finance_imports` guarda o saldo informado pelo banco no arquivo (e a data), para desfazer voltar ao das importações que sobram. Downgrade remove as colunas. |
+| `20261204_0028_income_announcements.py` | `0028` | `income_announcements`: anúncios da B3 com data com por vir, por carteira (agenda de Proventos). Downgrade apaga a tabela. |
