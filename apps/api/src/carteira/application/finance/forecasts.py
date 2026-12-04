@@ -16,7 +16,11 @@ from decimal import Decimal
 
 from carteira.adapters.persistence.models import FinanceForecastRow
 from carteira.application.finance.accounts import InvalidFinanceInputError, list_accounts
-from carteira.application.finance.budgets import MAX_AMOUNT, expense_category_or_raise
+from carteira.application.finance.budgets import (
+    MAX_AMOUNT,
+    counted_budgets,
+    expense_category_or_raise,
+)
 from carteira.application.finance.context import DESCRIPTION, Finance, FinanceNotFoundError
 from carteira.application.finance.summary import average_flow
 from carteira.application.limits import require_room
@@ -264,7 +268,7 @@ def projection(fin: Finance, month: YearMonth, today: date | None = None) -> Pro
     views = list_forecasts(fin)
     planned = [Planned(v.category_id, v.amount, Recurrence(v.start, v.every, v.end)) for v in views]
     projected = project(months, planned, _installments(fin, months[0], months[-1]))
-    budget_rows = fin.repo.budgets(fin.user_id)
+    budget_rows = counted_budgets(fin)
     defaults = {r.category_id: r.amount for r in budget_rows if r.month is None}
     overrides = {
         (r.category_id, YearMonth.from_date(r.month)): r.amount

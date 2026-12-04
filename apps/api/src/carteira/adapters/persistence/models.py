@@ -499,6 +499,9 @@ class FinanceCategoryRow(_Timestamps, Base):
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     kind: Mapped[str] = mapped_column(String(8))
     name: Mapped[str] = mapped_column(String(40))
+    # Fora dos totais de gasto e receita (ex.: dinheiro que foi para investimentos); o
+    # saldo da conta continua contando.
+    is_neutral: Mapped[bool] = mapped_column(Boolean, server_default=text("false"), default=False)
 
 
 class FinanceImportRow(_Timestamps, Base):

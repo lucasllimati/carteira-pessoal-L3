@@ -1444,6 +1444,8 @@ export const createFinanceCategory = (kind: "expense" | "income", name: string) 
   postJson<{ id: string }>("/finance/categories", { kind, name });
 export const renameFinanceCategory = (categoryId: string, name: string) =>
   jsonRequest<void>(`/finance/categories/${id(categoryId)}`, "PATCH", { name });
+export const setFinanceCategoryNeutral = (categoryId: string, neutral: boolean) =>
+  jsonRequest<void>(`/finance/categories/${id(categoryId)}/neutral`, "PUT", { neutral });
 export const deleteFinanceCategory = (categoryId: string) =>
   jsonRequest<void>(`/finance/categories/${id(categoryId)}`, "DELETE");
 

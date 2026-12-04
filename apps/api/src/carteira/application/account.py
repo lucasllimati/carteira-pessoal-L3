@@ -58,7 +58,8 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v18: + previsões de Finanças (`forecasts`: nome, categoria, valor, início, a cada N
 #      meses ou só uma vez, fim).
 # v19: + metas salvas (`financial_goals`: patrimônio e renda passiva, valor e mês-alvo).
-EXPORT_VERSION: Final = 19
+# v20: + `neutral` nas categorias de Finanças (fora dos totais).
+EXPORT_VERSION: Final = 20
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 

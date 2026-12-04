@@ -53,11 +53,16 @@ def suggestions(fin: Finance, today: date) -> Suggestions:
         for row in rows
         if row.transfer_id is None
     ]
+    neutral = {c.id for c in fin.repo.categories(fin.user_id) if c.is_neutral}
     planned = [
         Planned(f.category_id, f.amount, Recurrence(f.start, f.every, f.end))
         for f in list_forecasts(fin)
     ]
     return Suggestions(
-        recurring=recurring_expenses([s for s in seen if s.account_id in brl], current, planned),
+        recurring=recurring_expenses(
+            [s for s in seen if s.account_id in brl and s.category_id not in neutral],
+            current,
+            planned,
+        ),
         rules=rule_suggestions(seen, rules(fin)),
     )

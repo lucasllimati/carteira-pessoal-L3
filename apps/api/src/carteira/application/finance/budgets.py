@@ -76,8 +76,14 @@ def delete_budget(fin: Finance, category_id: uuid.UUID, month: YearMonth | None)
     )
 
 
+def counted_budgets(fin: Finance) -> list[FinanceBudgetRow]:
+    """Os orçamentos das categorias que entram nos totais (as neutras ficam de fora)."""
+    neutral = {c.id for c in fin.repo.categories(fin.user_id) if c.is_neutral}
+    return [r for r in fin.repo.budgets(fin.user_id) if r.category_id not in neutral]
+
+
 def month_budget(fin: Finance, month: YearMonth) -> MonthBudget:
-    rows = fin.repo.budgets(fin.user_id)
+    rows = counted_budgets(fin)
     defaults = {r.category_id: r.amount for r in rows if r.month is None}
     overrides = {
         (r.category_id, YearMonth.from_date(r.month)): r.amount for r in rows if r.month is not None

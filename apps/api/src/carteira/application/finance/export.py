@@ -65,7 +65,7 @@ def export_finance(fin: Finance) -> dict[str, Json]:
             for a in list_accounts(fin)
         ],
         "categories": [
-            {"id": str(c.id), "kind": c.kind, "name": c.name}
+            {"id": str(c.id), "kind": c.kind, "name": c.name, "neutral": c.is_neutral}
             for c in fin.repo.categories(fin.user_id)
         ],
         "transactions": [

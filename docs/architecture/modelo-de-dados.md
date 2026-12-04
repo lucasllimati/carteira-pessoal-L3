@@ -237,6 +237,7 @@ Por pessoa (não por carteira de investimentos). FKs compostas `(user_id, ...)`:
 | id / user_id | UUID | não | P3 | Identificador e dono (cascade) |
 | kind | VARCHAR(8) | não | P3 | `expense` ou `income` (check) |
 | name | VARCHAR(40) | não | P3 | Nome (único por pessoa e tipo); as padrão entram no primeiro acesso |
+| is_neutral | BOOLEAN | não | P3 | Fora dos totais de gasto e receita (desde a 0026) |
 
 ### `finance_imports`
 
