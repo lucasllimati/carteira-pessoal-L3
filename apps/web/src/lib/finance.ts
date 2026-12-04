@@ -404,3 +404,16 @@ export const TAB_SLUGS = {
 export function tabFromQuery(value: string | null) {
   return TAB_SLUGS[value as keyof typeof TAB_SLUGS] ?? "summary";
 }
+
+/** O próximo vencimento (AAAA-MM-DD) de um cartão que vence no dia `dueDay`; dia que o
+ * mês não tem vira o último. Datas de calendário, sem fuso. */
+export function nextDueDate(today: string, dueDay: number): string {
+  const [year, month] = today.split("-").map(Number);
+  const on = (offset: number) => {
+    const last = new Date(Date.UTC(year, month + offset, 0)).getUTCDate();
+    const day = new Date(Date.UTC(year, month - 1 + offset, Math.min(dueDay, last)));
+    return day.toISOString().slice(0, 10);
+  };
+  const here = on(0);
+  return here >= today ? here : on(1);
+}
