@@ -60,11 +60,13 @@ class MonthSummary:
 
 
 def _classified(
-    rows: Iterable[FinanceTransactionRow], kinds: dict[uuid.UUID, CategoryKind]
+    rows: Iterable[FinanceTransactionRow],
+    kinds: dict[uuid.UUID, CategoryKind],
+    neutral: set[uuid.UUID],
 ) -> Iterable[tuple[FinanceTransactionRow, CategoryKind, Decimal]]:
     """Cada lançamento fora de transferência, com o tipo e o valor que soma nele."""
     for row in rows:
-        if row.transfer_id is not None:
+        if row.transfer_id is not None or row.category_id in neutral:
             continue
         kind = _kind(row.category_id, row.amount, kinds)
         yield row, kind, -row.amount if kind is CategoryKind.EXPENSE else row.amount
@@ -126,7 +128,8 @@ def _totals(
 ) -> list[CategoryTotal]:
     rows = fin.repo.transactions(fin.user_id, start=month.first_day(), end=month.last_day())
     sums: dict[tuple[uuid.UUID | None, CategoryKind, Currency], tuple[Decimal, int]] = {}
-    for row, kind, signed in _classified(rows, kinds):
+    neutral = {c.id for c in fin.repo.categories(fin.user_id) if c.is_neutral}
+    for row, kind, signed in _classified(rows, kinds, neutral):
         key = (row.category_id, kind, money[row.account_id])
         total, count = sums.get(key, (Decimal(0), 0))
         sums[key] = (total + signed, count + 1)
@@ -184,13 +187,16 @@ def month_summary(fin: Finance, month: YearMonth) -> MonthSummary:
 def average_flow(
     fin: Finance, before: YearMonth, months: int, currency: Currency
 ) -> tuple[Decimal, Decimal, int] | None:
-    """Receita e gasto médios dos `months` meses fechados antes de `before`, contando só
-    os meses com movimento (conta nova não puxa a média para baixo). Somado no banco, sem
-    decifrar. None quando nenhum mês teve movimento."""
+    """Para o saldo projetado, em caixa: o que foi para categorias fora dos totais também
+    saiu da conta. Receita e gasto médios dos `months` meses fechados antes de `before`,
+    contando só os meses com movimento (conta nova não puxa a média para baixo). Somado no
+    banco, sem decifrar. None quando nenhum mês teve movimento."""
     kinds = {row.id: CategoryKind(row.kind) for row in fin.repo.categories(fin.user_id)}
     money = currencies(fin)
     window = [before.shift(-offset) for offset in range(months, 0, -1)]
-    sums = fin.repo.month_flows(fin.user_id, start=window[0].first_day(), end=window[-1].last_day())
+    sums = fin.repo.month_flows(
+        fin.user_id, start=window[0].first_day(), end=window[-1].last_day(), cash=True
+    )
     flows = [
         f
         for f in _trend(sums, kinds, money, window)

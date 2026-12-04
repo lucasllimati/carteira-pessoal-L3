@@ -316,3 +316,8 @@ Mobile-first, "ocultar valores" em tudo, estados de carregando, vazio e erro, e 
 
 - **Entregue:** cartão com o saldo de "Para terceiros (a receber)" em todo o histórico (pagou por alguém menos devoluções).
 - **Decisão (do construtor):** a categoria é achada pelo nome padrão; renomeada, o cartão some.
+
+## Categorias fora dos totais (2026-12-04)
+
+- **Entregue:** "Não contar" em qualquer categoria (ex.: Investimentos): sai de gasto, receita, tendência, calendário, histórico, orçamento e sugestões de recorrentes; o saldo da conta e o saldo projetado continuam contando o dinheiro que saiu.
+- **Decisões (do construtor):** a categoria de sobra e "Para terceiros" sempre contam.

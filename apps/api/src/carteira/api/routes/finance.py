@@ -301,13 +301,16 @@ class CategoryOut(BaseModel):
     kind: str
     name: str
     fallback: bool
+    neutral: bool  # fora dos totais de gasto e receita
 
 
 @router.get("/categories")
 def list_categories(fin: Fin) -> list[CategoryOut]:
     with _errors():
         return [
-            CategoryOut(id=c.id, kind=c.kind.value, name=c.name, fallback=c.fallback)
+            CategoryOut(
+                id=c.id, kind=c.kind.value, name=c.name, fallback=c.fallback, neutral=c.neutral
+            )
             for c in account_cases.list_categories(fin)
         ]
 
@@ -322,6 +325,21 @@ def create_category(body: CategoryIn, fin: Fin) -> CreatedOut:
 def rename_category(category_id: str, body: CategoryNameIn, fin: Fin) -> Response:
     with _errors():
         account_cases.rename_category(fin, _id(category_id, "Categoria não encontrada."), body.name)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+class NeutralIn(BaseModel):
+    neutral: bool
+
+
+@router.put("/categories/{category_id}/neutral", status_code=status.HTTP_204_NO_CONTENT)
+def set_category_neutral(category_id: str, body: NeutralIn, fin: Fin) -> Response:
+    """Categoria fora dos totais (dinheiro que foi para investimentos): não é gasto nem
+    receita; o saldo das contas continua contando."""
+    with _errors():
+        account_cases.set_category_neutral(
+            fin, _id(category_id, "Categoria não encontrada."), neutral=body.neutral
+        )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

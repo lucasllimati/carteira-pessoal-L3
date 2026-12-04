@@ -26,7 +26,12 @@ from carteira.application.holdings import looks_like_account
 from carteira.application.limits import require_room
 from carteira.domain.errors import DomainError
 from carteira.domain.finance.accounts import AccountKind, Institution
-from carteira.domain.finance.categories import DEFAULT_CATEGORIES, CategoryKind, fallback_name
+from carteira.domain.finance.categories import (
+    DEFAULT_CATEGORIES,
+    OWED_CATEGORY,
+    CategoryKind,
+    fallback_name,
+)
 from carteira.domain.ledger import require_business_date
 from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.profile import clean_label
@@ -87,6 +92,7 @@ class CategoryView:
     kind: CategoryKind
     name: str
     fallback: bool  # a de sobra do tipo (não se apaga)
+    neutral: bool = False  # fora dos totais de gasto e receita
 
 
 def clean_name(raw: str, limit: int) -> str:
@@ -309,7 +315,8 @@ def list_categories(fin: Finance) -> list[CategoryView]:
 
 def _category_view(row: FinanceCategoryRow) -> CategoryView:
     kind = CategoryKind(row.kind)
-    return CategoryView(row.id, kind, row.name, row.name == fallback_name(kind))
+    fallback = row.name == fallback_name(kind)
+    return CategoryView(row.id, kind, row.name, fallback, row.is_neutral)
 
 
 def category_or_raise(fin: Finance, category_id: uuid.UUID) -> FinanceCategoryRow:
@@ -351,6 +358,17 @@ def rename_category(fin: Finance, category_id: uuid.UUID, raw_name: str) -> None
     _unique_category(fin, kind, name, category_id)
     row.name = name
     fin.audit.record(fin.user_id, "finance.category_renamed", kind.value)
+
+
+def set_category_neutral(fin: Finance, category_id: uuid.UUID, *, neutral: bool) -> None:
+    """Liga ou desliga "não conta nos totais". A de sobra sempre conta."""
+    fin.repo.lock_user(fin.user_id)
+    row = category_or_raise(fin, category_id)
+    if neutral and row.name in {fallback_name(CategoryKind(row.kind)), OWED_CATEGORY}:
+        # "Para terceiros" precisa contar: o saldo dela é o "Te devem".
+        raise FinanceConflictError("Esta categoria sempre conta nos totais.")
+    row.is_neutral = neutral
+    fin.audit.record(fin.user_id, "finance.category_totals", row.kind)
 
 
 def delete_category(fin: Finance, category_id: uuid.UUID) -> None:

@@ -24,9 +24,9 @@ import {
 } from "./finance";
 
 const CATEGORIES: FinanceCategory[] = [
-  { id: "food", kind: "expense", name: "Alimentação", fallback: false },
-  { id: "home", kind: "expense", name: "Moradia", fallback: false },
-  { id: "pay", kind: "income", name: "Salário", fallback: false },
+  { id: "food", kind: "expense", name: "Alimentação", fallback: false, neutral: false },
+  { id: "home", kind: "expense", name: "Moradia", fallback: false, neutral: false },
+  { id: "pay", kind: "income", name: "Salário", fallback: false, neutral: false },
 ];
 
 function total(

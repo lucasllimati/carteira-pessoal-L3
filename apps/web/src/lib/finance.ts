@@ -10,6 +10,8 @@ export type FinanceCategory = {
   kind: "expense" | "income";
   name: string;
   fallback: boolean;
+  /** Fora dos totais de gasto e receita (ex.: investimentos). */
+  neutral: boolean;
 };
 
 export type CategoryTotal = {

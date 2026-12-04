@@ -472,9 +472,11 @@ function Categories({
           receitas).
         </p>
         <p className="text-muted text-sm">
-          Pagou algo para alguém e vai receber de volta? Ponha a compra em &quot;Para terceiros (a
-          receber)&quot; e, quando a pessoa devolver, o Pix recebido na mesma categoria: um abate o
-          outro (não vira gasto nem receita), e o que sobrar é o que ainda te devem.
+          &quot;Não contar&quot; tira a categoria dos totais de gasto e receita (use no dinheiro que
+          foi para investimentos); o saldo da conta continua certo. Pagou algo para alguém e vai
+          receber de volta? Ponha a compra em &quot;Para terceiros (a receber)&quot; e, quando a
+          pessoa devolver, o Pix recebido na mesma categoria: um abate o outro (não vira gasto nem
+          receita), e o que sobrar é o que ainda te devem.
         </p>
       </div>
       <form
@@ -583,9 +585,28 @@ function CategoryRow({
   }
   return (
     <li className="flex items-center justify-between gap-2 px-3 py-2">
-      <span>{category.name}</span>
+      <span>
+        {category.name}
+        {category.neutral && <span className="text-muted text-xs"> · fora dos totais</span>}
+      </span>
       {!category.fallback && (
-        <span className="flex gap-1">
+        <span className="flex flex-wrap justify-end gap-1">
+          <button
+            type="button"
+            aria-pressed={category.neutral}
+            onClick={() =>
+              void run(
+                () => api.setFinanceCategoryNeutral(category.id, !category.neutral),
+                category.neutral
+                  ? `${category.name} voltou a contar nos totais.`
+                  : `${category.name} saiu dos totais de gasto e receita.`,
+              )
+            }
+            className={QUIET}
+            aria-label={`Fora dos totais: ${category.name}`}
+          >
+            {category.neutral ? "Contar" : "Não contar"}
+          </button>
           <button
             type="button"
             onClick={() => setRenaming(category.name)}

@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import and_, case, delete, exists, func, select, update
+from sqlalchemy import ColumnElement, and_, case, delete, exists, func, or_, select, true, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, SessionTransaction
 
@@ -63,6 +63,17 @@ class MonthFlowSum:
     account_id: uuid.UUID
     category_id: uuid.UUID | None
     total: Decimal
+
+
+def _counts_in_totals(user_id: uuid.UUID) -> ColumnElement[bool]:
+    """Lançamento sem categoria ou de categoria que entra nos totais (não neutra)."""
+    neutral = select(FinanceCategoryRow.id).where(
+        FinanceCategoryRow.user_id == user_id, FinanceCategoryRow.is_neutral
+    )
+    return or_(
+        FinanceTransactionRow.category_id.is_(None),
+        FinanceTransactionRow.category_id.not_in(neutral),
+    )
 
 
 class FinanceRepository:
@@ -301,7 +312,9 @@ class FinanceRepository:
 
     # --- Lançamentos --------------------------------------------------------------
 
-    def month_flows(self, user_id: uuid.UUID, *, start: date, end: date) -> list[MonthFlowSum]:
+    def month_flows(
+        self, user_id: uuid.UUID, *, start: date, end: date, cash: bool = False
+    ) -> list[MonthFlowSum]:
         """Somas por mês, conta, categoria e sinal dos lançamentos fora de transferência, no
         próprio banco: o resumo de 6 meses não carrega linhas (nem as colunas cifradas)."""
         posted = FinanceTransactionRow.posted_on
@@ -320,6 +333,8 @@ class FinanceRepository:
             .where(
                 FinanceTransactionRow.user_id == user_id,
                 FinanceTransactionRow.transfer_id.is_(None),
+                # `cash`: tudo o que mexe no caixa, inclusive categorias fora dos totais.
+                true() if cash else _counts_in_totals(user_id),
                 posted >= start,
                 posted <= end,
             )
@@ -352,6 +367,7 @@ class FinanceRepository:
             .where(
                 FinanceTransactionRow.user_id == user_id,
                 FinanceTransactionRow.transfer_id.is_(None),
+                _counts_in_totals(user_id),
                 posted >= start,
                 posted <= end,
             )
