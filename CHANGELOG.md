@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.17.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.16.0...v1.17.0) (2026-12-04)
+
+
+### Features
+
+* **finance:** show what others still owe in the summary ([90c8b31](https://github.com/lucasllimati/carteira-pessoal-L3/commit/90c8b319b9e88587fd308d1aa29c222d5f4fe061))
+* **finance:** show what others still owe in the summary ([67e3c95](https://github.com/lucasllimati/carteira-pessoal-L3/commit/67e3c95a66b16f0e567cf4e528063a17eeab49f1))
+
 ## [1.16.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.15.0...v1.16.0) (2026-12-04)
 
 
