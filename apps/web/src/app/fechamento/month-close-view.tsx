@@ -98,6 +98,9 @@ export function MonthCloseView() {
           finance={financeStatus}
           categories={categories.state.kind === "ready" ? categories.state.data : null}
           hidden={hidden}
+          // A sobra é da pessoa; o aporte, da carteira em uso: só comparáveis na principal.
+          isMain={activePortfolio?.is_main ?? false}
+          partial={month === currentMonth()}
         />
       ) : null}
     </div>
@@ -110,7 +113,11 @@ function Report({
   finance,
   categories,
   hidden,
+  isMain,
+  partial,
 }: {
+  isMain: boolean;
+  partial: boolean;
   month: string;
   close: ReturnType<typeof monthClose>;
   finance: FinanceStatus;
@@ -131,6 +138,11 @@ function Report({
       : [];
   return (
     <>
+      {partial && (
+        <p className="bg-mist rounded-2xl p-3 text-sm">
+          Mês em andamento: os números vão só até hoje.
+        </p>
+      )}
       <section aria-labelledby="fech-invest" className="flex flex-col gap-3">
         <h2 id="fech-invest" className="font-display text-lg font-semibold">
           Investimentos
@@ -163,12 +175,25 @@ function Report({
             </dd>
           </div>
         </dl>
+        <p className="text-muted text-xs">
+          Compras, vendas e valor aplicado contam o que é negociado em reais (ações, FIIs, ETFs,
+          BDRs). Renda fixa, Tesouro e fundos acompanhados pelo valor e o que está em dólar não
+          entram aqui.
+        </p>
       </section>
 
       <section aria-labelledby="fech-proventos" className="flex flex-col gap-3">
         <h2 id="fech-proventos" className="font-display text-lg font-semibold">
           Proventos recebidos: {money(close.income)}
         </h2>
+        {close.before && (
+          <p className="text-muted text-sm">Mês anterior: {money(close.before.income)}</p>
+        )}
+        {close.estimated !== "0.00" && (
+          <p className="text-muted text-sm">
+            Desse total, {money(close.estimated)} ainda é estimativa do anúncio: confira no extrato.
+          </p>
+        )}
         {close.incomeByTicker.length === 0 ? (
           <p className="text-muted text-sm">Nenhum provento caiu em {formatMonthLong(month)}.</p>
         ) : (
@@ -204,10 +229,16 @@ function Report({
               <div className={TILE}>
                 <dt className="text-muted text-sm">Entrou</dt>
                 <dd className="text-xl font-semibold tabular-nums">{money(close.earned)}</dd>
+                {close.before && (
+                  <dd className="text-muted text-xs">Mês anterior: {money(close.before.earned)}</dd>
+                )}
               </div>
               <div className={TILE}>
                 <dt className="text-muted text-sm">Saiu</dt>
                 <dd className="text-xl font-semibold tabular-nums">{money(close.spent)}</dd>
+                {close.before && (
+                  <dd className="text-muted text-xs">Mês anterior: {money(close.before.spent)}</dd>
+                )}
               </div>
               <div className={TILE}>
                 <dt className="text-muted text-sm">Sobrou</dt>
@@ -226,7 +257,7 @@ function Report({
                 <dd className="text-xl font-semibold tabular-nums">
                   {close.savingsRate === null ? "—" : formatShare(close.savingsRate, hidden)}
                 </dd>
-                {close.investedOfLeftover !== null && (
+                {isMain && close.investedOfLeftover !== null && (
                   <dd className="text-muted text-xs">
                     {formatShare(close.investedOfLeftover, hidden)} da sobra virou aporte
                   </dd>
