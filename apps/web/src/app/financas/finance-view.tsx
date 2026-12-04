@@ -1,12 +1,13 @@
 "use client";
 
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
 import { LoadError } from "@/components/load-error";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
-import { currentMonth, shiftMonth } from "@/lib/finance";
+import { currentMonth, shiftMonth, tabFromQuery, TAB_SLUGS } from "@/lib/finance";
 import { formatMonthLong } from "@/lib/format";
 
 import { AccountsTab } from "./accounts-tab";
@@ -41,7 +42,19 @@ export function FinanceView() {
   const { hidden } = usePortfolio();
   const accounts = useResource(api.listFinanceAccounts);
   const categories = useResource(api.listFinanceCategories);
-  const [tab, setTab] = useState<Tab>("summary");
+  // A aba vem do endereço (?aba=importar): link direto, atalho do "+" e recarregar.
+  const wanted = useSearchParams().get("aba");
+  const router = useRouter();
+  const tab: Tab = tabFromQuery(wanted);
+  const setTab = useCallback(
+    (next: Tab) => {
+      const slug = Object.entries(TAB_SLUGS).find(([, value]) => value === next)?.[0];
+      router.replace(next === "summary" ? "/financas" : `/financas?aba=${slug}`, {
+        scroll: false,
+      });
+    },
+    [router],
+  );
   const [month, setMonth] = useState(() => currentMonth());
   const [version, setVersion] = useState(0);
   // Sugestões pelo histórico: lidas uma vez, ao abrir Previsão ou Regras (não a cada mês),

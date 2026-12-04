@@ -388,3 +388,19 @@ export function firstSteps(state: {
     },
   ];
 }
+
+/** Nomes das abas no endereço (`/financas?aba=importar`), em português. */
+export const TAB_SLUGS = {
+  resumo: "summary",
+  lancamentos: "transactions",
+  orcamento: "budget",
+  previsao: "forecast",
+  cartoes: "cards",
+  regras: "rules",
+  contas: "accounts",
+  importar: "import",
+} as const;
+
+export function tabFromQuery(value: string | null) {
+  return TAB_SLUGS[value as keyof typeof TAB_SLUGS] ?? "summary";
+}

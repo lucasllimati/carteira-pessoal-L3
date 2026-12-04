@@ -9,6 +9,7 @@ import {
   filterRules,
   suggestionName,
   calendarWeeks,
+  tabFromQuery,
   firstSteps,
   batchFileSummary,
   categoryBars,
@@ -296,5 +297,14 @@ describe("firstSteps", () => {
       ["forecast", true],
     ]);
     expect(steps.find((s) => !s.done)?.tab).toBe("transactions");
+  });
+});
+
+describe("tabFromQuery", () => {
+  it("opens the tab named in the address, or the summary", () => {
+    expect(tabFromQuery("importar")).toBe("import");
+    expect(tabFromQuery("lancamentos")).toBe("transactions");
+    expect(tabFromQuery("qualquer")).toBe("summary");
+    expect(tabFromQuery(null)).toBe("summary");
   });
 });
