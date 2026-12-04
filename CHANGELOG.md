@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.23.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.22.1...v1.23.0) (2026-12-04)
+
+
+### Features
+
+* **web:** see the imported entries, and keep start:all alive on cp1252 ([feb8da7](https://github.com/lucasllimati/carteira-pessoal-L3/commit/feb8da743c7119cef401506d04467f2f861559ef))
+* **web:** see the imported entries, and keep start:all alive on cp1252 ([299b8c6](https://github.com/lucasllimati/carteira-pessoal-L3/commit/299b8c6f365ab590e3ec473d039c818df77a46a8))
+
 ## [1.22.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.22.0...v1.22.1) (2026-12-04)
 
 
