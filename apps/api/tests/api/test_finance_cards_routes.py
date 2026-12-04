@@ -444,3 +444,16 @@ def test_a_card_without_a_limit_has_no_limit_block(api: TestClient) -> None:
     card_id = api.post("/finance/accounts", json=body, headers=WEB).json()["id"]
 
     assert invoice(api, card_id, "2026-11")["limit"] is None
+
+
+def test_a_debt_older_than_the_longest_installment_plan_still_counts(api: TestClient) -> None:
+    sign_up(api)
+    card_id = card(api)
+    spend(api, card_id, "2021-03-02", "-700.00", "Compra antiga")
+    spend(api, card_id, "2026-11-05", "-100.00", "Mercado")
+
+    found = invoice(api, card_id, "2026-11")
+
+    # A linha antiga não é lida, mas o que se deve dela entra no limite comprometido.
+    assert found["total"] == "100.00"
+    assert found["limit"]["used"] == "800.00"  # type: ignore[index]

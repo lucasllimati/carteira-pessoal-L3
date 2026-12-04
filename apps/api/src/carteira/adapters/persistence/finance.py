@@ -408,6 +408,41 @@ class FinanceRepository:
             )
         ).all()
 
+    def card_sums(
+        self, user_id: uuid.UUID, account_id: uuid.UUID, *, bought_before: date, paid_before: date
+    ) -> tuple[Decimal, Decimal]:
+        """No banco, sem carregar linhas: o líquido das compras e estornos (fora de
+        transferência) antes de `bought_before` e o que entrou por transferência (pagamentos)
+        antes de `paid_before`."""
+        row = FinanceTransactionRow
+        bought = case(
+            (and_(row.transfer_id.is_(None), row.posted_on < bought_before), row.amount), else_=0
+        )
+        paid = case(
+            (
+                and_(row.transfer_id.is_not(None), row.amount > 0, row.posted_on < paid_before),
+                row.amount,
+            ),
+            else_=0,
+        )
+        found = self._session.execute(
+            select(func.coalesce(func.sum(bought), 0), func.coalesce(func.sum(paid), 0)).where(
+                row.user_id == user_id, row.account_id == account_id
+            )
+        ).one()
+        return Decimal(found[0]), Decimal(found[1])
+
+    def moved_until(self, user_id: uuid.UUID, account_id: uuid.UUID, day: date) -> Decimal:
+        """Soma de tudo o que mexeu na conta até `day` (inclusive), no banco."""
+        total = self._session.scalar(
+            select(func.coalesce(func.sum(FinanceTransactionRow.amount), 0)).where(
+                FinanceTransactionRow.user_id == user_id,
+                FinanceTransactionRow.account_id == account_id,
+                FinanceTransactionRow.posted_on <= day,
+            )
+        )
+        return Decimal(total or 0)
+
     def transaction(
         self, user_id: uuid.UUID, transaction_id: uuid.UUID
     ) -> FinanceTransactionRow | None:
