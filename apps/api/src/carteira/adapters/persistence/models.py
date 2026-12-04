@@ -839,6 +839,28 @@ class ReserveGoalRow(_Timestamps, Base):
     months: Mapped[int] = mapped_column(Integer)
 
 
+class FinancialGoalRow(_Timestamps, Base):
+    """Meta salva da pessoa, em reais: patrimônio líquido ou renda passiva por mês, com
+    mês-alvo opcional. Uma por tipo."""
+
+    __tablename__ = "financial_goals"
+    __table_args__ = (
+        CheckConstraint("kind IN ('net_worth', 'passive_income')", name="kind_valid"),
+        CheckConstraint("target > 0", name="target_positive"),
+        CheckConstraint(
+            "target_month IS NULL OR EXTRACT(DAY FROM target_month) = 1",
+            name="target_month_first_day",
+        ),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    kind: Mapped[str] = mapped_column(String(16), primary_key=True)
+    target: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+    target_month: Mapped[date | None] = mapped_column(Date)
+
+
 class IndexRateRow(_Timestamps, Base):
     """Taxa diária de um índice público (CDI). Referência global: sem `user_id`.
 

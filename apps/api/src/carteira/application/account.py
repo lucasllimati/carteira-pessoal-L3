@@ -57,7 +57,8 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v17: + orçamentos de Finanças (`budgets`: categoria, mês ou padrão, valor).
 # v18: + previsões de Finanças (`forecasts`: nome, categoria, valor, início, a cada N
 #      meses ou só uma vez, fim).
-EXPORT_VERSION: Final = 18
+# v19: + metas salvas (`financial_goals`: patrimônio e renda passiva, valor e mês-alvo).
+EXPORT_VERSION: Final = 19
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -245,6 +246,16 @@ def _holdings_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonVal
                 "created_at": row.created_at.isoformat(),
             }
             for row in data.holdings.entry_rows(user_id)
+        ],
+        "financial_goals": [
+            {
+                "kind": row.kind,
+                "target": str(row.target),
+                "target_month": None
+                if row.target_month is None
+                else row.target_month.isoformat()[:7],
+            }
+            for row in data.reserve.financial_goals(user_id)
         ],
         "reserve_goals": [
             {"currency": row.currency, "monthly_cost": str(row.monthly_cost), "months": row.months}

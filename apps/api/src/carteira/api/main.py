@@ -24,6 +24,7 @@ from carteira.api.routes import (
     auth,
     corporate_events,
     finance,
+    goals,
     holdings,
     income,
     ledger,
@@ -157,6 +158,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(allocation.router)
     app.include_router(holdings.router)
     app.include_router(reserve.router)
+    app.include_router(goals.router)
     app.include_router(corporate_events.router)
     app.include_router(watchlist.router)
     app.include_router(market.router)

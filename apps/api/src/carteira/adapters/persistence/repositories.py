@@ -32,6 +32,7 @@ from carteira.adapters.persistence.models import (
     AuditEventRow,
     CorporateEventRow,
     DarfPaymentRow,
+    FinancialGoalRow,
     HoldingEntryRow,
     HoldingRow,
     ImportExclusionRow,
@@ -1792,10 +1793,37 @@ class HoldingRepository(_PortfolioScoped):
 
 
 class ReserveRepository:
-    """Meta da reserva de emergência por moeda."""
+    """Metas da pessoa: a da reserva de emergência (por moeda) e as de patrimônio e renda
+    passiva (`financial_goals`)."""
 
     def __init__(self, session: Session) -> None:
         self._session = session
+
+    def financial_goals(self, user_id: uuid.UUID) -> Sequence[FinancialGoalRow]:
+        return self._session.scalars(
+            select(FinancialGoalRow)
+            .where(FinancialGoalRow.user_id == user_id)
+            .order_by(FinancialGoalRow.kind)
+        ).all()
+
+    def set_financial_goal(
+        self, user_id: uuid.UUID, kind: str, target: Decimal, target_month: date | None
+    ) -> None:
+        values = {"target": target, "target_month": target_month}
+        statement = insert(FinancialGoalRow).values(user_id=user_id, kind=kind, **values)
+        self._session.execute(
+            statement.on_conflict_do_update(
+                index_elements=["user_id", "kind"], set_={**values, "updated_at": func.now()}
+            )
+        )
+
+    def delete_financial_goal(self, user_id: uuid.UUID, kind: str) -> bool:
+        found = self._session.scalar(
+            delete(FinancialGoalRow)
+            .where(FinancialGoalRow.user_id == user_id, FinancialGoalRow.kind == kind)
+            .returning(FinancialGoalRow.kind)
+        )
+        return found is not None
 
     def goals(self, user_id: uuid.UUID) -> Sequence[ReserveGoalRow]:
         return self._session.scalars(
