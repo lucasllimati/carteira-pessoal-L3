@@ -15,7 +15,8 @@ da página. Ainda não abre o PDF nem grava nada: isso vem com a tela de importa
 | "Nr. nota Folha Data pregão" | número e data do pregão |
 | Linhas `…-BOVESPA C/V VISTA ou FRACIONARIO` | negócio: título, código (só quando a nota traz, como nos FIIs), quantidade, preço e valor |
 | "Líquido para dd/mm/aaaa" | data de liquidação |
-| Taxas de liquidação, registro, termo/opções, A.N.A., emolumentos, transferência de ativos, operacional, execução, custódia, impostos e outros | custos a repartir (`C` abate) |
+| Taxa de liquidação, emolumentos e taxa operacional | custos a repartir (`C` abate) |
+| Registro, termo/opções, A.N.A., transferência de ativos, execução, custódia, impostos e outros | `other_costs`: conferem os totais, fora do custo (dúvida 22) |
 | "I.R.R.F. s/ operações" | imposto retido, fora dos custos |
 
 ## Regras e recusas
@@ -27,5 +28,5 @@ da página. Ainda não abre o PDF nem grava nada: isso vem com a tela de importa
 - Teto: 2 milhões de caracteres, 200 folhas, 2 mil negócios. Mensagens não repetem o conteúdo.
 - Notas de empréstimo (aluguel) ainda não são lidas.
 
-Testes: `tests/adapters/connectors/test_sinacor.py`, com `tests/fixtures/sinacor/notas-sinteticas.txt`
-(notas inventadas).
+Testes: `tests/adapters/connectors/test_sinacor.py`, com as notas inventadas
+`tests/fixtures/sinacor/nota-compra.txt` e `nota-venda.txt`.

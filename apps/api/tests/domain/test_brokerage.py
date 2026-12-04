@@ -55,6 +55,14 @@ def test_a_bigger_trade_takes_a_bigger_share() -> None:
     assert shares == [Decimal("3.00"), Decimal("1.00")]
 
 
+@pytest.mark.fiscal
+def test_buys_and_sales_share_by_their_gross_value() -> None:
+    """Perguntão IRPF 2026, pergunta 708 (caso custos-001)."""
+    trades = [trade("100", "10.00"), trade("300", "10.00", side=TradeSide.SELL)]
+
+    assert apportion(trades, Decimal("4.00")) == [Decimal("1.00"), Decimal("3.00")]
+
+
 def test_no_cost_gives_zero_to_each() -> None:
     assert apportion([trade("1", "5.00")], Decimal(0)) == [Decimal("0.00")]
 

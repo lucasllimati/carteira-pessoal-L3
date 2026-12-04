@@ -1,7 +1,8 @@
 """Nota de corretagem: as operações, o rateio dos custos e o casamento com o que já está
 nos lançamentos (a B3 traz o negócio sem as taxas; a nota traz as taxas; ADR 0002).
 
-- **Rateio:** os custos da nota (corretagem, emolumentos, liquidação) entram no custo da
+- **Rateio:** os custos da nota com fonte (corretagem, emolumentos, liquidação; as
+  outras taxas ficam à parte, dúvida 22) entram no custo da
   compra e saem do valor da venda, repartidos pelo valor de cada operação (Perguntão IRPF
   2026, pergunta 708; IN RFB 1.585/2015, art. 56, §§ 3º e 4º; caso `custos-001`). O IRRF
   não é custo. Nenhuma fonte define os centavos (dúvida 16): os que sobram vão para as
@@ -40,7 +41,8 @@ class BrokerageNote:
     trade_date: date
     settlement_date: date
     trades: tuple[NoteTrade, ...]
-    costs: Decimal  # custos a repartir, sem o IRRF
+    costs: Decimal  # corretagem, emolumentos e liquidação: o que se reparte
+    other_costs: Decimal  # as demais taxas da nota, fora do custo até a dúvida 22
     withheld: Decimal  # IRRF informado na nota
 
 

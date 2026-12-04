@@ -9,10 +9,16 @@ import pytest
 from carteira.adapters.connectors.sinacor.parser import parse_notes
 from carteira.domain.ledger import TradeSide
 
-TEXT = (Path(__file__).parents[2] / "fixtures" / "sinacor" / "notas-sinteticas.txt").read_text(
-    encoding="utf-8"
-)
-BUY, SELL = TEXT.split("\f")
+FIXTURES = Path(__file__).parents[2] / "fixtures" / "sinacor"
+
+
+def fixture(name: str) -> str:
+    return (FIXTURES / name).read_text(encoding="utf-8")
+
+
+BUY, SELL = fixture("nota-compra.txt"), fixture("nota-venda.txt")
+# Uma folha por nota, separadas como o extrator de PDF separa.
+TEXT = BUY + "\f\n" + SELL
 
 
 def test_reads_each_page_with_its_own_totals_as_a_note() -> None:
@@ -48,11 +54,26 @@ def test_reads_the_trades_with_the_ticker_only_when_the_note_has_it() -> None:
     ]
 
 
+@pytest.mark.fiscal
 def test_costs_leave_the_withheld_tax_out() -> None:
+    """Perguntão IRPF 2026, pergunta 708 (caso custos-001): o IRRF não é custo."""
     buy, sell = parse_notes(TEXT).notes
 
     assert (buy.costs, buy.withheld) == (Decimal("5.24"), Decimal("0.00"))
     assert (sell.costs, sell.withheld) == (Decimal("0.18"), Decimal("0.02"))
+
+
+@pytest.mark.fiscal
+def test_fees_without_a_source_are_kept_apart_from_the_cost() -> None:
+    """Dúvida 22: só corretagem, emolumentos e liquidação entram no custo."""
+    changed = BUY.replace(
+        "Taxa de Custódia                0,00", "Taxa de Custódia                2,00 D"
+    )
+    changed = changed.replace("1.055,24 D", "1.057,24 D")
+
+    [note] = parse_notes(changed).notes
+
+    assert (note.costs, note.other_costs) == (Decimal("5.24"), Decimal("2.00"))
 
 
 def test_a_note_continued_on_a_second_page_is_one_note() -> None:

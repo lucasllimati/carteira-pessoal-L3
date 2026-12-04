@@ -10,6 +10,7 @@
 |---|---|---|
 | A | 1.000,00; 1.000,00; 1.000,00 | R$ 1,00 |
 | B | 3.000,00; 1.000,00 | R$ 4,00 |
+| C | compra 1.000,00 e venda 3.000,00 | R$ 4,00 |
 
 ## Cálculo
 
@@ -19,3 +20,6 @@ Parte de cada operação = custos × valor da operação ÷ soma dos valores, tr
 
 - A: R$ 0,34; R$ 0,33; R$ 0,33.
 - B: R$ 3,00; R$ 1,00.
+- C: R$ 1,00 na compra (soma ao custo) e R$ 3,00 na venda (abate do valor).
+
+Entram no custo só a taxa de liquidação, os emolumentos e a taxa operacional (corretagem). As demais taxas da nota ficam à parte (dúvida 22).

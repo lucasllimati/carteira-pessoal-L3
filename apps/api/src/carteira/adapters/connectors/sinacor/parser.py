@@ -4,7 +4,7 @@ desenho da página (uma página por `\\f`).
 Cada folha com "Líquido para" fecha uma nota; folha sem ele continua na seguinte, que
 precisa ter o mesmo número. Só mercado à vista e fracionário. A nota só é aceita quando
 quantidade vezes preço bate em cada linha, as linhas somam o "Valor líquido das operações" e
-os custos listados levam dele ao "Líquido para" (com ou sem o IRRF). Mensagens nunca
+as taxas listadas levam dele ao "Líquido para" (com ou sem o IRRF). Mensagens nunca
 repetem trechos do arquivo.
 """
 
@@ -31,14 +31,15 @@ _TRADE = re.compile(
 )
 _TICKER = re.compile(r"\b([A-Z]{4}\d{1,2})F?\b")
 _OBSERVATION = re.compile(r"[#@\d]+|D")
-_COSTS = (
-    "Taxa de liquidação",
+# Custos com fonte (Perguntão 2026, pergunta 708): corretagem ("Taxa Operacional"),
+# emolumentos e liquidação.
+_COSTS = ("Taxa de liquidação", "Emolumentos", "Taxa Operacional")
+# As outras taxas entram na conferência dos totais, mas não no custo (dúvida 22).
+_OTHER_COSTS = (
     "Taxa de Registro",
     "Taxa de termo/opções",
     "Taxa A.N.A.",
-    "Emolumentos",
     "Taxa de Transf. de Ativos",
-    "Taxa Operacional",
     "Execução",
     "Taxa de Custódia",
     "Impostos",
@@ -100,9 +101,9 @@ def _signed(value: str, letter: str | None) -> Decimal:
     return -_number(value) if letter == "C" else _number(value)
 
 
-def _costs(text: str) -> Decimal:
-    total = _ZERO
-    for label in _COSTS:
+def _sum(text: str, labels: tuple[str, ...]) -> Decimal:
+    total = _ZERO.quantize(_CENT)
+    for label in labels:
         found = re.search(re.escape(label) + r"\s+" + _MONEY + r"(?:[ \t]+([DC])\b)?", text)
         if found:
             total += _signed(found[1], found[2])
@@ -116,13 +117,17 @@ def _close(number: str, day: date, trades: list[NoteTrade], text: str) -> Broker
     traded = sum((t.value if t.side is TradeSide.BUY else -t.value for t in trades), _ZERO)
     stated = _signed(operations[1], operations[2])
     paid = _signed(settlement[2], settlement[3])
-    costs = _costs(text)
+    costs, other = _sum(text, _COSTS), _sum(text, _OTHER_COSTS)
     found = _WITHHELD.search(text)
+    if found is None and "I.R.R.F." in text:
+        raise _NoteError("não deu para ler o IRRF informado.")
     withheld = _number(found[1]) if found else _ZERO.quantize(_CENT)
-    gaps = (paid - stated - costs, paid - stated - costs - withheld)
+    gap = paid - stated - costs - other
+    gaps = (gap, gap - withheld)
     if abs(traded - stated) > _CENT or all(abs(gap) > _CENT for gap in gaps) or costs < 0:
         raise _NoteError("os totais da nota não fecham com os negócios e as taxas lidas.")
-    return BrokerageNote(number, day, _date(settlement[1]), tuple(trades), costs, withheld)
+    settles = _date(settlement[1])
+    return BrokerageNote(number, day, settles, tuple(trades), costs, other, withheld)
 
 
 def _sheet(
