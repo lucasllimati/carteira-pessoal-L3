@@ -74,6 +74,12 @@ Cada skill é uma pasta com `SKILL.md` (quando usar + passos) e, se precisar, `r
 | `tax-validator.md` | só leitura | Mudanças no motor fiscal |
 | `explorer.md` | só leitura | Perguntas amplas sobre o código |
 | `assessor-carteira.md` | só leitura + busca na web | Análise da carteira a partir do resumo baixado na tela Análise (metas × real, oportunidades, próximo aporte, notícias só com pedido e só com os códigos) |
+| `ux-ui-reviewer.md` | só leitura (Sonnet) | Revisão de UX/UI: caminhos, textos, acessibilidade, celular |
+| `data-engineer.md` | só leitura (Sonnet) | Modelo de dados, consultas, migrações, conectores, backup |
+| `data-analyst.md` | só leitura (Sonnet) | Métricas e gráficos: coerência, definições, perguntas sem resposta |
+| `usuario-final.md` | só leitura (Sonnet) | Uso por um familiar leigo: onde trava, confiança, primeiros passos |
+| `qa-analyst.md` | leitura + testes (Sonnet) | Cobertura, casos de borda, testes frágeis, roteiro de regressão |
+| `consultor-investimentos.md` | só leitura (Sonnet) | O produto ajuda a decidir bem? (não analisa carteira de ninguém) |
 
 ## commands/ (atalhos `/nome`)
 
@@ -86,6 +92,7 @@ Cada skill é uma pasta com `SKILL.md` (quando usar + passos) e, se precisar, `r
 | `new-feature.md` | `/new-feature <descrição>` | Branch + fluxo superpowers (plano, TDD, verificação) |
 | `tax-check.md` | `/tax-check [categoria]` | Testes fiscais + validador fiscal |
 | `assessor.md` | `/assessor <resumo.json> [valor] [com notícias]` | Relatório do assessor da carteira (nunca gravado no repositório: tem valores reais) |
+| `revisao-geral.md` | `/revisao-geral [papéis ou área]` | Revisão por papéis com plano priorizado em `docs/plans/` (pergunta quais rodar antes de gastar) |
 
 ## Como alterar
 
