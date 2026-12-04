@@ -222,6 +222,10 @@ export function FinanceView() {
               hidden={hidden}
               onChanged={changed}
               onOpen={setTab}
+              onSeeEntries={(imported) => {
+                setMonth(imported);
+                setTab("transactions");
+              }}
             />
           )}
         </>

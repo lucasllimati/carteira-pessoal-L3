@@ -6,8 +6,8 @@ import { LoadError } from "@/components/load-error";
 import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
-import type { FinanceCategory } from "@/lib/finance";
-import { formatDate, formatMoney } from "@/lib/format";
+import { latestMonth, type FinanceCategory } from "@/lib/finance";
+import { formatDate, formatMoney, formatMonthLong } from "@/lib/format";
 
 import { BatchImport } from "./batch-import";
 import type { TabName } from "./finance-view";
@@ -20,12 +20,15 @@ export function ImportTab({
   hidden,
   onChanged,
   onOpen,
+  onSeeEntries,
 }: {
   accounts: api.FinanceAccount[];
   categories: FinanceCategory[];
   hidden: boolean;
   onChanged: () => Promise<void>;
   onOpen: (tab: TabName) => void;
+  /** Abre os lançamentos no mês que acabou de entrar. */
+  onSeeEntries: (month: string) => void;
 }) {
   const active = accounts.filter((a) => !a.archived);
   const [accountId, setAccountId] = useState(active[0]?.id ?? "");
@@ -38,6 +41,7 @@ export function ImportTab({
   const [changing, setChanging] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [imported, setImported] = useState<string | null>(null);
   const imports = useResource(api.listFinanceImports);
   const fileId = useId();
   const names = new Map(accounts.map((a) => [a.id, a.name]));
@@ -59,6 +63,7 @@ export function ImportTab({
   async function run(action: () => Promise<void>) {
     setBusy(true);
     setMessage(null);
+    setImported(null);
     try {
       await action();
     } catch (err) {
@@ -78,6 +83,7 @@ export function ImportTab({
     run(async () => {
       if (!file) return;
       const result = await api.importStatement(accountId, file, mapping ?? preview?.mapping);
+      setImported(result.inserted > 0 && preview ? latestMonth(preview.rows) : null);
       setPreview(null);
       setFile(null);
       setMessage({
@@ -162,6 +168,15 @@ export function ImportTab({
         >
           {message?.text ?? ""}
         </p>
+        {imported && (
+          <button
+            type="button"
+            onClick={() => onSeeEntries(imported)}
+            className="text-brand self-start text-sm font-semibold hover:underline"
+          >
+            Ver os lançamentos de {formatMonthLong(imported)}
+          </button>
+        )}
 
         {batch.length > 0 && (
           <BatchImport
@@ -171,6 +186,7 @@ export function ImportTab({
             accounts={active}
             categories={categoryNames}
             hidden={hidden}
+            onSeeEntries={onSeeEntries}
             onImported={async () => {
               await Promise.all([imports.reload(), onChanged()]);
             }}

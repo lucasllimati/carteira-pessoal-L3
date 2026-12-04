@@ -417,3 +417,12 @@ export function nextDueDate(today: string, dueDay: number): string {
   const here = on(0);
   return here >= today ? here : on(1);
 }
+
+/** O mês (AAAA-MM) do lançamento novo mais recente de uma prévia; sem novos, null. */
+export function latestMonth(rows: { posted_on: string; duplicate: boolean }[]): string | null {
+  const days = rows
+    .filter((row) => !row.duplicate)
+    .map((row) => row.posted_on)
+    .sort();
+  return days[days.length - 1]?.slice(0, 7) ?? null;
+}
