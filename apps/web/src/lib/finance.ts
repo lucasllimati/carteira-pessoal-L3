@@ -332,3 +332,57 @@ export function batchFileSummary(
     last: days[days.length - 1] ?? null,
   };
 }
+
+export type FirstStep = {
+  id: "account" | "entries" | "categorize" | "budget" | "forecast";
+  title: string;
+  hint: string;
+  tab: "accounts" | "import" | "transactions" | "budget" | "forecast";
+  done: boolean;
+};
+
+/** Os primeiros passos em Finanças, na ordem em que um destrava o outro. */
+export function firstSteps(state: {
+  entries: number;
+  categorized: boolean;
+  budgets: boolean;
+  forecasts: boolean;
+}): FirstStep[] {
+  return [
+    {
+      id: "account",
+      title: "Cadastrar uma conta",
+      hint: "O banco, o cartão ou o dinheiro na carteira.",
+      tab: "accounts",
+      done: true,
+    },
+    {
+      id: "entries",
+      title: "Trazer os lançamentos",
+      hint: "Importe o extrato do banco (vários arquivos de uma vez) ou lance à mão.",
+      tab: "import",
+      done: state.entries > 0,
+    },
+    {
+      id: "categorize",
+      title: "Dar categoria aos gastos",
+      hint: "Escolha a categoria num lançamento e use “Aplicar a parecidos”.",
+      tab: "transactions",
+      done: state.categorized,
+    },
+    {
+      id: "budget",
+      title: "Definir um orçamento",
+      hint: "Quanto pode gastar por mês em uma categoria.",
+      tab: "budget",
+      done: state.budgets,
+    },
+    {
+      id: "forecast",
+      title: "Prever um gasto que volta",
+      hint: "Aluguel, IPVA, uma assinatura.",
+      tab: "forecast",
+      done: state.forecasts,
+    },
+  ];
+}

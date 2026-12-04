@@ -18,6 +18,7 @@ import {
 import { formatDate, formatMoney, type CurrencyCode } from "@/lib/format";
 
 import type { TabName } from "./finance-view";
+import { FirstSteps } from "./first-steps";
 import { MonthCalendar, SpendingHistory } from "./history";
 
 export function SummaryTab({
@@ -66,6 +67,13 @@ export function SummaryTab({
 
   return (
     <div className="flex flex-col gap-6">
+      <FirstSteps
+        month={month}
+        entries={data.accounts.reduce((total, a) => total + a.transactions, 0)}
+        categorized={data.totals.some((t) => t.category_id !== null)}
+        onOpen={onOpen}
+      />
+
       <section aria-label="O mês em números">
         <MonthNumbers summary={data} hidden={hidden} />
       </section>

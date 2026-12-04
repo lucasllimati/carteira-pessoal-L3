@@ -9,6 +9,7 @@ import {
   filterRules,
   suggestionName,
   calendarWeeks,
+  firstSteps,
   batchFileSummary,
   categoryBars,
   currentMonth,
@@ -280,5 +281,20 @@ describe("batchFileSummary", () => {
 
   it("has no period without rows", () => {
     expect(batchFileSummary([])).toMatchObject({ fresh: 0, first: null, last: null });
+  });
+});
+
+describe("firstSteps", () => {
+  it("marks what is done and points at the next step", () => {
+    const steps = firstSteps({ entries: 3, categorized: false, budgets: false, forecasts: true });
+
+    expect(steps.map((s) => [s.id, s.done])).toEqual([
+      ["account", true],
+      ["entries", true],
+      ["categorize", false],
+      ["budget", false],
+      ["forecast", true],
+    ]);
+    expect(steps.find((s) => !s.done)?.tab).toBe("transactions");
   });
 });
