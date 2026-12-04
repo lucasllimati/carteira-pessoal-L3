@@ -15,6 +15,9 @@ class DefaultCategory:
     name: str
 
 
+# O saldo dela (compras menos devoluções, de sempre) é o "Te devem" do Resumo.
+OWED_CATEGORY = "Para terceiros (a receber)"
+
 _EXPENSES = (
     "Moradia",
     "Contas da casa",
@@ -33,7 +36,7 @@ _EXPENSES = (
     # O que você paga por alguém e espera de volta: o reembolso entra na mesma categoria e
     # abate (uma entrada em categoria de gasto conta como estorno); o que sobra é o que
     # ainda te devem.
-    "Para terceiros (a receber)",
+    OWED_CATEGORY,
     "Outros",
 )
 _INCOMES = (

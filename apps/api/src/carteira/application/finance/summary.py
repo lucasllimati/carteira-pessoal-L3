@@ -25,7 +25,7 @@ from carteira.application.finance.transactions import (
     currencies,
 )
 from carteira.domain.calendar import YearMonth
-from carteira.domain.finance.categories import CategoryKind
+from carteira.domain.finance.categories import OWED_CATEGORY, CategoryKind
 from carteira.domain.finance.transfers import MAX_DAYS
 from carteira.domain.money import Currency
 
@@ -56,6 +56,7 @@ class MonthSummary:
     totals: list[CategoryTotal]
     transfer_suggestions: int
     trend: list[MonthFlow]
+    owed: Decimal  # o que ainda devem à pessoa, em reais (zero = nada)
 
 
 def _classified(
@@ -138,6 +139,33 @@ def _totals(
     )
 
 
+def _owed(fin: Finance, money: dict[uuid.UUID, Currency]) -> Decimal:
+    """Saldo de "Para terceiros" em todo o histórico, em reais: o que saiu menos o que
+    voltou. Somado no banco. Devolveram a mais: zero.
+
+    A categoria é achada pelo nome padrão; renomeada, o cartão some."""
+    wanted = next(
+        (
+            row.id
+            for row in fin.repo.categories(fin.user_id)
+            if row.name == OWED_CATEGORY and row.kind == CategoryKind.EXPENSE.value
+        ),
+        None,
+    )
+    if wanted is None:
+        return Decimal(0)
+    sums = fin.repo.month_flows(fin.user_id, start=date(1900, 1, 1), end=date(2099, 12, 31))
+    total = sum(
+        (
+            -group.total
+            for group in sums
+            if group.category_id == wanted and money.get(group.account_id) is Currency.BRL
+        ),
+        Decimal(0),
+    )
+    return max(total, Decimal(0))
+
+
 def month_summary(fin: Finance, month: YearMonth) -> MonthSummary:
     # Sem `ensure`: um GET não grava as categorias padrão.
     kinds = {row.id: CategoryKind(row.kind) for row in fin.repo.categories(fin.user_id)}
@@ -150,7 +178,7 @@ def month_summary(fin: Finance, month: YearMonth) -> MonthSummary:
     )
     flows = fin.repo.month_flows(fin.user_id, start=months[0].first_day(), end=month.last_day())
     trend = _trend(flows, kinds, money, months)
-    return MonthSummary(month, list_accounts(fin), totals, pairs, trend)
+    return MonthSummary(month, list_accounts(fin), totals, pairs, trend, _owed(fin, money))
 
 
 def average_flow(

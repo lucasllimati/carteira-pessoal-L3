@@ -724,3 +724,25 @@ def test_paying_for_someone_and_being_paid_back_nets_out(api: TestClient) -> Non
     mine = [t for t in totals if t["category_id"] == others]
     assert [(t["kind"], t["total"]) for t in mine] == [("expense", "50.00")]
     assert all(t["kind"] != "income" for t in totals)
+
+
+def test_what_others_still_owe_adds_every_month_and_is_never_negative(api: TestClient) -> None:
+    sign_up(api)
+    bank = account(api)
+    others = categories(api)["Para terceiros (a receber)"]
+
+    def owed() -> str:
+        found = api.get("/finance/summary", params={"month": "2026-12"}, headers=WEB)
+        return str(found.json()["owed"])
+
+    def mark(tx: str) -> None:
+        api.patch(f"/finance/transactions/{tx}", json={"category_id": others}, headers=WEB)
+
+    assert owed() == "0.00"
+    mark(spend(api, bank, "-200.00", "Mercado para a mãe", day="05"))
+    mark(spend(api, bank, "50.00", "Pix da mãe", day="06"))
+    assert owed() == "150.00"  # lançado em novembro, ainda devido em dezembro
+    mark(spend(api, bank, "400.00", "Pix a mais", day="07"))
+    assert owed() == "0.00"
+    sign_up(api, "bia@example.com")
+    assert owed() == "0.00"

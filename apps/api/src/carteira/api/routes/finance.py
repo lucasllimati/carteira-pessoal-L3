@@ -945,6 +945,8 @@ class SummaryOut(BaseModel):
     transfer_suggestions: int
     # Receitas e gastos dos 6 meses até `month`, por moeda (mês sem movimento zerado).
     trend: list[MonthFlowOut]
+    # Saldo de "Para terceiros (a receber)" em todo o histórico, em reais ("0.00" = nada).
+    owed: str
 
 
 @router.get("/summary")
@@ -965,6 +967,7 @@ def summary(fin: Fin, month: Annotated[str, Query(pattern=_MONTH)]) -> SummaryOu
             for t in result.totals
         ],
         transfer_suggestions=result.transfer_suggestions,
+        owed=f"{result.owed:.2f}",
         trend=[
             MonthFlowOut(
                 month=str(f.month),
