@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.26.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.25.0...v1.26.0) (2026-12-04)
+
+
+### Features
+
+* **income:** keep announced income waiting for its record date ([0977f70](https://github.com/lucasllimati/carteira-pessoal-L3/commit/0977f70c81f96982bc1b481755b20ad5bb0f5c81))
+* **income:** keep announced income waiting for its record date ([e82d6d2](https://github.com/lucasllimati/carteira-pessoal-L3/commit/e82d6d2026cec594e58df120a34d8ba36aa6b2b3))
+
 ## [1.25.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.24.0...v1.25.0) (2026-12-04)
 
 
