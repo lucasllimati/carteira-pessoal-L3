@@ -11,7 +11,7 @@ import { subtractMoney } from "@/lib/decimal";
 import { categoryBars, currentMonth, shiftMonth } from "@/lib/finance";
 import { formatMoney, formatMonthLong, formatShare } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
-import { monthClose } from "@/lib/month-close";
+import { categoryChanges, monthClose } from "@/lib/month-close";
 
 import { MonthNav } from "../financas/finance-view";
 
@@ -37,6 +37,12 @@ export function MonthCloseView() {
   const loadFinance = useCallback(() => api.getFinanceSummary(month), [month]);
   const finance = useResource(loadFinance);
   const categories = useResource(api.listFinanceCategories);
+  const loadBefore = useCallback(() => api.getFinanceSummary(shiftMonth(month, -1)), [month]);
+  const before = useResource(loadBefore);
+  const beforeData =
+    before.state.kind === "ready" && before.state.data.month === shiftMonth(month, -1)
+      ? before.state.data
+      : null;
 
   const loading = [history, income].some((r) => r.state.kind === "loading");
   // Ao trocar de mês, a resposta anterior continua no estado até a nova chegar: só vale
@@ -98,6 +104,7 @@ export function MonthCloseView() {
           finance={financeStatus}
           categories={categories.state.kind === "ready" ? categories.state.data : null}
           hidden={hidden}
+          before={beforeData}
           // A sobra é da pessoa; o aporte, da carteira em uso: só comparáveis na principal.
           isMain={activePortfolio?.is_main ?? false}
           partial={month === currentMonth()}
@@ -115,7 +122,9 @@ function Report({
   hidden,
   isMain,
   partial,
+  before,
 }: {
+  before: api.FinanceSummary | null;
   isMain: boolean;
   partial: boolean;
   month: string;
@@ -135,6 +144,13 @@ function Report({
             return /^-?0(\.0+)?$/.test(diff) ? 0 : diff.startsWith("-") ? -1 : 1;
           })
           .slice(0, 5)
+      : [];
+  const changes =
+    finance.kind === "ready" && categories && before
+      ? categoryChanges(
+          categoryBars(finance.data.totals, categories, "expense", "BRL"),
+          categoryBars(before.totals, categories, "expense", "BRL"),
+        ).slice(0, 5)
       : [];
   return (
     <>
@@ -281,6 +297,31 @@ function Report({
                     </li>
                   ))}
                 </ol>
+              </div>
+            )}
+            {changes.length > 0 && (
+              <div className="flex flex-col gap-2">
+                <h3 className="font-semibold">O que mudou desde o mês anterior</h3>
+                <ul className="bg-surface divide-line divide-y rounded-2xl text-sm">
+                  {changes.map((item) => (
+                    <li key={item.key} className="flex flex-wrap justify-between gap-3 px-4 py-2.5">
+                      <span>
+                        {item.label}
+                        <span className="text-muted">
+                          {" "}
+                          · {money(item.before)} → {money(item.now)}
+                        </span>
+                      </span>
+                      <span className="tabular-nums">
+                        {hidden
+                          ? "•••••"
+                          : item.diff.startsWith("-")
+                            ? `▼ ${money(item.diff.slice(1))} a menos`
+                            : `▲ ${money(item.diff)} a mais`}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
           </>

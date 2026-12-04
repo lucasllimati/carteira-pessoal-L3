@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { monthClose } from "./month-close";
+import { categoryChanges, monthClose } from "./month-close";
 
 describe("monthClose", () => {
   const base = {
@@ -153,5 +153,26 @@ describe("monthClose estimates and comparison", () => {
 
     expect(close.estimated).toBe("10.00");
     expect(close.before).toBeNull();
+  });
+});
+
+describe("categoryChanges", () => {
+  it("orders by the size of the change, counting what appeared or disappeared", () => {
+    const changes = categoryChanges(
+      [
+        { key: "a", label: "Mercado", total: "500.00" },
+        { key: "b", label: "Lazer", total: "100.00" },
+      ],
+      [
+        { key: "a", label: "Mercado", total: "450.00" },
+        { key: "c", label: "Viagem", total: "900.00" },
+      ],
+    );
+
+    expect(changes).toEqual([
+      { key: "c", label: "Viagem", now: "0.00", before: "900.00", diff: "-900.00" },
+      { key: "b", label: "Lazer", now: "100.00", before: "0.00", diff: "100.00" },
+      { key: "a", label: "Mercado", now: "500.00", before: "450.00", diff: "50.00" },
+    ]);
   });
 });
