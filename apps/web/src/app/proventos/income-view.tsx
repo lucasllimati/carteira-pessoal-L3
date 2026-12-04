@@ -16,6 +16,7 @@ import { PRIMARY } from "@/components/trade-form";
 import { useResource } from "@/components/use-resource";
 import { AutoSyncPanel } from "./auto-sync";
 import { IncomeAnalysisCard } from "./income-analysis";
+import { OutlookCard } from "./outlook-card";
 import * as api from "@/lib/api";
 import type { IncomeEventItem, IncomeOverview } from "@/lib/api";
 import type { CurrencyCode } from "@/lib/format";
@@ -207,6 +208,14 @@ function IncomeDashboard({
           />
         </dl>
       )}
+
+      <OutlookCard
+        outlook={data.outlook}
+        events={data.events}
+        currency={currency}
+        today={todayIso()}
+        hidden={hidden}
+      />
 
       <IncomeAnalysisCard
         currency={currency}

@@ -14,6 +14,7 @@ from carteira.domain.income import (
     IncomeKind,
     income_by_month,
     income_by_ticker,
+    income_outlook,
     income_summary,
     yield_on_cost,
 )
@@ -134,3 +135,36 @@ def test_what_is_still_to_be_paid_is_not_received() -> None:
         brl("35"),
     )
     assert summary.upcoming == brl("47")
+
+
+def test_the_outlook_repeats_the_last_year_for_what_is_still_held() -> None:
+    today = date(2026, 11, 16)
+    events = [
+        event(date(2025, 12, 10), amount="10"),  # dezembro passado, ainda na carteira
+        event(date(2025, 12, 12), "VENDIDO3", "99"),  # não está mais na carteira
+        event(date(2025, 11, 5), amount="500"),  # mais de um ano atrás
+        event(date(2026, 11, 3), amount="7"),  # novembro deste ano
+        event(date(2027, 1, 20), "MXRF11", "40"),  # anunciado
+    ]
+
+    months = income_outlook(events, {"ITSA4", "MXRF11"}, today)[Currency.BRL]
+
+    assert [m.month for m in months][:3] == [
+        YearMonth(2026, 12),
+        YearMonth(2027, 1),
+        YearMonth(2027, 2),
+    ]
+    assert len(months) == 12
+    by = {m.month: (m.announced.amount, m.expected.amount) for m in months}
+    assert by[YearMonth(2026, 12)] == (Decimal(0), Decimal(10))
+    assert by[YearMonth(2027, 1)] == (Decimal(40), Decimal(40))
+    assert by[YearMonth(2027, 11)] == (Decimal(0), Decimal(7))
+
+
+@given(st.decimals(min_value="0.01", max_value=1000, places=2))
+def test_what_is_expected_is_never_below_what_was_announced(amount: Decimal) -> None:
+    events = [event(date(2026, 12, 10), amount=str(amount))]
+
+    months = income_outlook(events, {"ITSA4"}, date(2026, 11, 16))[Currency.BRL]
+
+    assert all(m.expected.amount >= m.announced.amount for m in months)

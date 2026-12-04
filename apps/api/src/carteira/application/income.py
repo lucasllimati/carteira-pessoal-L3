@@ -35,8 +35,10 @@ from carteira.domain.income import (
     IncomeEvent,
     IncomeKind,
     IncomeSummary,
+    OutlookMonth,
     income_by_month,
     income_by_ticker,
+    income_outlook,
     income_summary,
     window_start,
     yield_on_cost,
@@ -93,6 +95,7 @@ class IncomeOverview:
     summaries: dict[Currency, IncomeSummary]
     months: list[MonthIncome]
     tickers: list[TickerIncome]
+    outlook: dict[Currency, list[OutlookMonth]]  # próximos 12 meses
 
 
 def list_income(
@@ -146,7 +149,9 @@ def income_overview(
         for (ticker, currency), total in totals.items()
     ]
     tickers.sort(key=lambda item: (item.last_12_months.amount, item.total.amount), reverse=True)
-    return IncomeOverview(income_summary(events, today), months, tickers)
+    held = {ticker for ticker, cost in cost_by_ticker.items() if cost.amount > 0}
+    outlook = income_outlook(events, held, today)
+    return IncomeOverview(income_summary(events, today), months, tickers, outlook)
 
 
 def _last_month(events: Sequence[IncomeEvent], currency: Currency) -> YearMonth:

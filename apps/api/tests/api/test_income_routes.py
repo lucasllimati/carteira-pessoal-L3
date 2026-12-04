@@ -245,3 +245,17 @@ def test_account_limit_blocks_new_income(api: TestClient, monkeypatch: pytest.Mo
     login_as(api, "ana@example.com")
 
     assert api.post("/income", json=DIVIDEND, headers=WEB).status_code == 422
+
+
+def test_the_outlook_brings_the_next_twelve_months(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    future = {"pay_date": "2027-01-20", "ticker": "ITSA4", "kind": "jcp", "amount": "5.00"}
+    api.post("/income", json=future, headers=WEB)
+
+    outlook = api.get("/income").json()["outlook"]
+
+    assert len(outlook) == 12
+    january = next(m for m in outlook if m["month"] == "2027-01")
+    assert (january["announced"], january["expected"]) == ("5.00", "5.00")
+    login_as(api, "bia@example.com")
+    assert api.get("/income").json()["outlook"] == []
