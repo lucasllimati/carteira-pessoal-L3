@@ -438,7 +438,10 @@ function IncomeCard({
     state.kind === "ready" ? state.data.summary.find((s) => s.currency === currency) : undefined;
   const months =
     state.kind === "ready"
-      ? state.data.months.filter((m) => m.currency === currency).slice(-12)
+      ? // Até o mês atual: o que ainda vai cair não é "recebido" nem empurra a janela.
+        state.data.months
+          .filter((m) => m.currency === currency && m.month <= currentMonth())
+          .slice(-12)
       : [];
 
   return (
@@ -483,6 +486,12 @@ function IncomeCard({
               </dd>
             </div>
           </dl>
+          {summary.upcoming !== "0.00" && (
+            <p className="text-sm">
+              A receber: <strong>{formatMoney(summary.upcoming, currency, hidden)}</strong>
+              <span className="text-muted"> (anunciado ou estimado, com data futura)</span>
+            </p>
+          )}
           <ColumnChart
             heightClass="h-28"
             ariaLabel="Proventos dos últimos 12 meses"

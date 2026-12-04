@@ -421,6 +421,8 @@ export type IncomeSummary = {
   monthly_average: string;
   this_month: string;
   previous_month: string;
+  /** Pagamento depois de hoje: anunciado ou estimado, ainda não recebido. */
+  upcoming: string;
 };
 
 export type IncomeEventItem = {

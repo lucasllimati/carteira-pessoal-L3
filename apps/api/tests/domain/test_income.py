@@ -116,3 +116,21 @@ def test_monthly_sums_add_up_to_the_total(items: list[tuple[date, Decimal]]) -> 
 
     total = sum((e.amount.amount for e in events), Decimal(0))
     assert sum((m.amount for m in by_month.values()), Decimal(0)) == total
+
+
+def test_what_is_still_to_be_paid_is_not_received() -> None:
+    events = [
+        event(date(2026, 11, 2), amount="30"),
+        event(date(2026, 11, 16), amount="5"),  # hoje: já recebido
+        event(date(2026, 11, 25), amount="40"),  # mês atual, ainda não caiu
+        event(date(2027, 1, 20), amount="7"),
+    ]
+
+    summary = income_summary(events, today=date(2026, 11, 16))[Currency.BRL]
+
+    assert (summary.total, summary.last_12_months, summary.this_month) == (
+        brl("35"),
+        brl("35"),
+        brl("35"),
+    )
+    assert summary.upcoming == brl("47")

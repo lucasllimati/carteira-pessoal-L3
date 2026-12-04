@@ -993,10 +993,12 @@ class SpendingHistoryOut(BaseModel):
 
 
 @router.get("/spending-history")
-def spending_history(fin: Fin, month: Annotated[str, Query(pattern=_MONTH)]) -> SpendingHistoryOut:
+def spending_history(
+    fin: Fin, today: Today, month: Annotated[str, Query(pattern=_MONTH)]
+) -> SpendingHistoryOut:
     """Gasto por categoria nos 12 meses até `month`, em reais (somado no banco)."""
     with _errors():
-        result = summary_cases.spending_history(fin, _calendar_month(month))
+        result = summary_cases.spending_history(fin, _calendar_month(month), today)
     return SpendingHistoryOut(
         months=[str(m) for m in result.months],
         rows=[

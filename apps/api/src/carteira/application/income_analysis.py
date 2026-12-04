@@ -135,14 +135,18 @@ def _groups(
 
 
 def analyze_income(
-    events: Iterable[IncomeEvent], classes: Mapping[str, AssetClass], filters: IncomeFilters
+    events: Iterable[IncomeEvent],
+    classes: Mapping[str, AssetClass],
+    filters: IncomeFilters,
+    today: date | None = None,
 ) -> IncomeAnalysis:
+    """`today`: só o que já foi recebido (pagamento até essa data)."""
     if filters.start > filters.end:
         raise InvalidPeriodError("O início do período precisa ser antes do fim.")
     if _months_between(filters.start, filters.end) > MAX_MONTHS:
         raise InvalidPeriodError(f"Escolha um período de até {MAX_MONTHS // 12} anos.")
     months = list(month_range(filters.start, filters.end))
-    every = list(events)
+    every = [e for e in events if today is None or e.pay_date <= today]
 
     def selected(event: IncomeEvent) -> bool:
         month = YearMonth.from_date(event.pay_date)

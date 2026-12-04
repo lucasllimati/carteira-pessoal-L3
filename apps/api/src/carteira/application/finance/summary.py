@@ -222,10 +222,11 @@ class SpendingHistory:
     rows: list[CategoryMonths]  # do maior gasto total para o menor
 
 
-def spending_history(fin: Finance, month: YearMonth) -> SpendingHistory:
+def spending_history(fin: Finance, month: YearMonth, today: date) -> SpendingHistory:
     """Gasto por categoria nos `HISTORY_MONTHS` meses até `month`, em reais, somado no
-    banco (sem decifrar). A média divide pelos meses em que houve algum gasto, para uma
-    conta nova não parecer gastar menos."""
+    banco (sem decifrar). A média usa só os meses fechados (o mês em curso, incompleto,
+    puxaria para baixo) em que houve algum gasto, para uma conta nova não parecer gastar
+    menos."""
     months = [month.shift(offset) for offset in range(1 - HISTORY_MONTHS, 1)]
     kinds = {row.id: CategoryKind(row.kind) for row in fin.repo.categories(fin.user_id)}
     money = currencies(fin)
@@ -240,16 +241,16 @@ def spending_history(fin: Finance, month: YearMonth) -> SpendingHistory:
             continue
         row = table.setdefault(group.category_id, [Decimal(0)] * len(months))
         row[index[key]] -= group.total
-    active = sum(
-        1 for i in range(len(months)) if any(max(v[i], Decimal(0)) > 0 for v in table.values())
-    )
+    closed = [i for i, m in enumerate(months) if m < YearMonth.from_date(today)]
+    active = sum(1 for i in closed if any(v[i] > 0 for v in table.values()))
     rows = []
     for category, values in table.items():
         clean = [max(v, Decimal(0)) for v in values]
         total = sum(clean, Decimal(0))
         if total <= 0:
             continue
-        average = (total / active).quantize(Decimal("0.01")) if active else Decimal(0)
+        spent = sum((clean[i] for i in closed), Decimal(0))
+        average = (spent / active).quantize(Decimal("0.01")) if active else Decimal(0)
         rows.append(CategoryMonths(category, clean, total, average))
     rows.sort(key=lambda r: (-r.total, str(r.category_id)))
     return SpendingHistory(months, rows)

@@ -186,13 +186,25 @@ function IncomeDashboard({
       {summary && (
         <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Kpi label="Últimos 12 meses" value={money(summary.last_12_months)} highlight />
-          <Kpi label="Média por mês" value={money(summary.monthly_average)} />
+          <Kpi
+            label="Média por mês"
+            value={money(summary.monthly_average)}
+            note="Últimos 12 meses ÷ 12"
+          />
           <Kpi
             label="Este mês"
             value={money(summary.this_month)}
             note={`Mês passado: ${money(summary.previous_month)}`}
           />
-          <Kpi label="Total recebido" value={money(summary.total)} />
+          <Kpi
+            label="Total recebido"
+            value={money(summary.total)}
+            note={
+              summary.upcoming === "0.00"
+                ? "Só o que já caiu"
+                : `A receber: ${money(summary.upcoming)}`
+            }
+          />
         </dl>
       )}
 

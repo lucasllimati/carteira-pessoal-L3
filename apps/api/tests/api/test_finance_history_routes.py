@@ -99,3 +99,22 @@ def test_months_outside_the_calendar_are_refused(api: TestClient) -> None:
 
     for path in ("/finance/spending-history", "/finance/days"):
         assert api.get(path, params={"month": "9999-12"}, headers=WEB).status_code == 422
+
+
+def test_the_average_leaves_the_current_month_out(api: TestClient) -> None:
+    from datetime import date  # noqa: PLC0415
+
+    from carteira.api.deps import today  # noqa: PLC0415
+
+    sign_up(api)
+    bank = account(api)
+    market = categories(api)["Mercado"]
+    add(api, bank, "2026-10-05", "-400.00", market)
+    add(api, bank, "2026-11-02", "-10.00", market)  # mês em curso
+    api.app.dependency_overrides[today] = lambda: date(2026, 11, 3)  # type: ignore[attr-defined]
+    try:
+        body = api.get("/finance/spending-history", params={"month": "2026-11"}, headers=WEB).json()
+    finally:
+        api.app.dependency_overrides.pop(today, None)  # type: ignore[attr-defined]
+
+    assert (body["rows"][0]["total"], body["rows"][0]["average"]) == ("410.00", "400.00")

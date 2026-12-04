@@ -3,7 +3,7 @@
 import { ColumnChart } from "@/components/charts/column-chart";
 import { SignedMoney } from "@/components/finance";
 import type * as api from "@/lib/api";
-import { moneyPositions, monthResult } from "@/lib/finance";
+import { currentMonth, moneyPositions, monthResult } from "@/lib/finance";
 import { formatRate, savingsRate } from "@/lib/insights";
 import {
   formatCompactMoney,
@@ -69,7 +69,7 @@ export function MonthNumbers({
             {result && (
               <Tile
                 compact={compact}
-                label="Sobrou no mês"
+                label={summary.month === currentMonth() ? "Sobrou até hoje" : "Sobrou no mês"}
                 hint={compact ? undefined : savedText(result, position.currency, hidden)}
               >
                 <SignedMoney
