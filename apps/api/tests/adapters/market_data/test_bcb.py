@@ -6,7 +6,7 @@ from decimal import Decimal
 
 import httpx
 
-from carteira.adapters.market_data.bcb import BcbCdiProvider, BcbIpcaProvider
+from carteira.adapters.market_data.bcb import BcbCdiProvider, BcbIpcaProvider, BcbPtaxProvider
 from carteira.domain.calendar import YearMonth
 
 
@@ -159,3 +159,51 @@ def test_ipca_dated_on_the_first_of_the_month_of_a_mid_month_start_is_kept() -> 
     rates = ipca.monthly_ipca(date(2021, 11, 30), date(2021, 12, 31))
 
     assert rates == {YearMonth(2021, 11): Decimal("0.95"), YearMonth(2021, 12): Decimal("0.73")}
+
+
+def ptax_provider(handler: object) -> tuple[BcbPtaxProvider, list[httpx.Request]]:
+    seen: list[httpx.Request] = []
+
+    def wrapped(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return handler(request)  # type: ignore[operator, no-any-return]
+
+    client = httpx.Client(transport=httpx.MockTransport(wrapped))
+    return BcbPtaxProvider(client), seen
+
+
+def test_ptax_reads_the_dollar_sell_rate_of_series_1() -> None:
+    ptax, seen = ptax_provider(lambda _: ok([{"data": "03/12/2026", "valor": "5.4321"}]))
+
+    rates = ptax.usd_sell(date(2026, 11, 20), date(2026, 12, 4))
+
+    assert rates == {date(2026, 12, 3): Decimal("5.4321")}
+    assert seen[0].url.path == "/dados/serie/bcdata.sgs.1/dados"
+
+
+def test_ptax_out_of_range_is_no_data() -> None:
+    ptax, _ = ptax_provider(lambda _: ok([{"data": "03/12/2026", "valor": "0"}]))
+
+    assert ptax.usd_sell(date(2026, 11, 20), date(2026, 12, 4)) == {}
+
+
+def test_a_failure_is_asked_again_much_sooner_than_good_data() -> None:
+    now = [0.0]
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(500) if len(seen) == 1 else ok([{"data": "03/12/2026", "valor": "5"}])
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    ptax = BcbPtaxProvider(client, clock=lambda: now[0])
+    window = (date(2026, 11, 20), date(2026, 12, 4))
+
+    assert ptax.usd_sell(*window) == {}
+    now[0] = 60.0
+    assert ptax.usd_sell(*window) == {}
+    now[0] = 11 * 60.0
+    assert ptax.usd_sell(*window) == {date(2026, 12, 3): Decimal(5)}
+    now[0] = 60 * 60.0
+    ptax.usd_sell(*window)
+    assert len(seen) == 2

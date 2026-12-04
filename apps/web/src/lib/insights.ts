@@ -3,7 +3,7 @@
  * reserva medida em meses de gasto e quanto dos gastos os proventos cobrem. Sem conta
  * com `number`: tudo em centavos (`decimal.ts`), a partir das respostas que já existem.
  */
-import { divideMoney, percentOf, ratio, subtractMoney, sumMoney } from "./decimal";
+import { convertMoney, divideMoney, percentOf, ratio, subtractMoney, sumMoney } from "./decimal";
 import type { FinanceMonthFlow } from "./finance";
 import type { CurrencyCode } from "./format";
 
@@ -177,4 +177,26 @@ export function waterfallBars(amounts: string[]): {
   const top = Math.max(0, ...ends);
   const bottom = Math.min(0, ...ends);
   return { bars, top: top === bottom ? top + 1 : top, bottom };
+}
+
+export type NetWorthAmounts = Parameters<typeof netWorth>[0];
+
+/** Há algum valor em outra moeda a converter. */
+export function hasAmounts(amounts: NetWorthAmounts): boolean {
+  return Object.values(amounts).some((value) => !isZero(value));
+}
+
+/** Soma às partes em reais as partes em dólar convertidas pela cotação, parte a parte. */
+export function addConverted(
+  brl: NetWorthAmounts,
+  usd: NetWorthAmounts,
+  rate: string,
+): NetWorthAmounts {
+  const part = (key: keyof NetWorthAmounts) => sumMoney([brl[key], convertMoney(usd[key], rate)]);
+  return {
+    investments: part("investments"),
+    reserve: part("reserve"),
+    cash: part("cash"),
+    cards: part("cards"),
+  };
 }

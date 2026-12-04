@@ -27,14 +27,19 @@ from carteira.api.close_limit import (
 from carteira.api.deps import (
     CurrentUserId,
     Today,
+    get_ptax_provider,
     logged_in_user_id,
     price_history,
     require_web_client,
 )
 from carteira.api.routes.portfolio import get_history_provider, yahoo_provider
-from carteira.application.market import IndicatorValue, market_indicators
+from carteira.application.market import IndicatorValue, latest_usd_rate, market_indicators
 from carteira.application.price_history import HISTORY_START, close_on
-from carteira.domain.market import MarketIndicatorProvider, PriceHistoryProvider
+from carteira.domain.market import (
+    MarketIndicatorProvider,
+    PriceHistoryProvider,
+    UsdRateProvider,
+)
 from carteira.domain.money import Currency
 
 router = APIRouter(prefix="/market", tags=["mercado"])
@@ -83,6 +88,24 @@ def indicators(
     provider: Annotated[MarketIndicatorProvider, Depends(get_market_provider)],
 ) -> MarketOut:
     return MarketOut(items=[_out(item) for item in market_indicators(provider)])
+
+
+class PtaxOut(BaseModel):
+    # Reais por dólar (venda), como o Banco Central publica; nulos sem dado.
+    rate: str | None
+    date: dt.date | None
+
+
+@router.get("/ptax", dependencies=[Depends(require_web_client), Depends(logged_in_user_id)])
+def ptax(
+    provider: Annotated[UsdRateProvider | None, Depends(get_ptax_provider)], current: Today
+) -> PtaxOut:
+    """PTAX de venda mais recente (ADR 0016). Sai só o código da série e o intervalo de
+    datas; nada da pessoa."""
+    found = latest_usd_rate(provider, current)
+    if found is None:
+        return PtaxOut(rate=None, date=None)
+    return PtaxOut(rate=format(found[1], "f"), date=found[0])
 
 
 _CENT = Decimal("0.01")

@@ -96,9 +96,11 @@ export function Overview() {
                   : null,
               failed: income.state.kind === "error",
             }}
-            hasForeign={finance.state.data.accounts.some(
-              (a) => !a.archived && a.currency !== "BRL",
-            )}
+            foreignReserve={
+              reserve.state.kind === "ready"
+                ? reserve.state.data.find((o) => o.currency === "USD")?.current_value
+                : undefined
+            }
             onRetry={() => {
               void Promise.all([reserve.reload(), finance.reload(), income.reload()]);
             }}
@@ -131,11 +133,9 @@ export function Overview() {
     income.state.kind !== "loading" &&
     (reserveBrl !== null ||
       hasAccounts ||
+      data.summary.some((s) => s.currency !== "BRL") ||
       reserve.state.kind === "error" ||
       finance.state.kind === "error");
-  const hasForeign =
-    data.summary.some((s) => s.currency !== "BRL") ||
-    (financeData?.accounts.some((a) => !a.archived && a.currency !== "BRL") ?? false);
 
   return (
     <div className="flex flex-col gap-6">
@@ -171,7 +171,12 @@ export function Overview() {
                   : null,
               failed: income.state.kind === "error",
             }}
-            hasForeign={hasForeign}
+            foreignInvestments={data.summary.find((s) => s.currency === "USD")?.net_worth}
+            foreignReserve={
+              reserve.state.kind === "ready"
+                ? reserve.state.data.find((o) => o.currency === "USD")?.current_value
+                : undefined
+            }
             onRetry={() => {
               void Promise.all([reserve.reload(), finance.reload(), income.reload()]);
             }}

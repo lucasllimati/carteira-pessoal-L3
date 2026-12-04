@@ -50,3 +50,9 @@ class PriceHistoryProvider(Protocol):
     def daily_closes(
         self, requests: Mapping[str, tuple[Currency, date, date]]
     ) -> dict[str, dict[date, Decimal] | None]: ...
+
+
+class UsdRateProvider(Protocol):
+    """PTAX de venda (reais por dólar) por dia publicado; vazio quando não há dado."""
+
+    def usd_sell(self, start: date, end: date) -> Mapping[date, Decimal]: ...
