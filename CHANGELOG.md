@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.21.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.21.0...v1.21.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* **db:** static SQL in migration 0024 and restore the equivalent names ([1cf4b34](https://github.com/lucasllimati/carteira-pessoal-L3/commit/1cf4b3462e0027a9e51dfd5496a29f03839aeebc))
+
 ## [1.21.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.20.0...v1.21.0) (2026-12-04)
 
 
