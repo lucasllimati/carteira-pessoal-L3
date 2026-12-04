@@ -17,7 +17,7 @@ pesam a chegada a Finanças no celular e leituras do histórico inteiro.
 | 9   | Dados | média     | `backup-check` não conta tabelas de Finanças nem metas                                    | P       |                  |
 | 10  | Dados | média     | Fatura e limite releem todo o histórico do cartão                                         | M       |                  |
 | 11  | Dados | média     | Criar, editar e testar regra decifram todos os lançamentos                                | M       |                  |
-| 12  | Dados | média     | Desfazer importação não reverte o saldo informado pelo banco                              | M       |                  |
+| 12  | Dados | média     | Desfazer importação não reverte o saldo informado pelo banco                              | M       | feito |
 | 13  | Dados | baixa     | `payment_account_id` sem FK; N+1 por cartão na previsão; falta medir índice por categoria | P       |                  |
 
 Próximo sugerido: 12 (correto antes de bonito), 3, 9, 4.

@@ -529,6 +529,9 @@ class FinanceImportRow(_Timestamps, Base):
     # HMAC do número da conta que esta importação gravou (primeiro OFX): desfazer o
     # esquece, só se a conta ainda tiver esse número.
     saved_number_mac: Mapped[str | None] = mapped_column(String(64))
+    # Saldo que o banco informou neste arquivo: desfazer volta ao das que sobrarem.
+    bank_balance: Mapped[Decimal | None] = mapped_column(Numeric(20, 2))
+    bank_balance_date: Mapped[date | None] = mapped_column(Date)
 
 
 class FinanceTransactionRow(_Timestamps, Base):
