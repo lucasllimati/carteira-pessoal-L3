@@ -12,7 +12,7 @@ pesam a chegada a Finanças no celular e leituras do histórico inteiro.
 | 4   | UX    | média     | Oito abas em duas ou três linhas no celular, com alvo pequeno                             | M       | feito                 |
 | 5   | UX    | média     | Depois de importar não há "ver lançamentos" do mês importado                              | M       | feito                 |
 | 6   | UX    | média     | Calendário aperta em 360 px; tabela por categoria perde o nome ao rolar                   | P/M     | parcial (coluna fixa) |
-| 7   | UX    | média     | Lista de lançamentos vazia não separa "sem conta", "mês vazio" e "filtro"                 | P       |                       |
+| 7   | UX    | média     | Lista de lançamentos vazia não separa "sem conta", "mês vazio" e "filtro"                 | P       | feito                 |
 | 8   | UX    | média     | "Lançamentos" e "Importar" nomeiam coisas da bolsa e do banco                             | P       | parcial (no "+")      |
 | 9   | Dados | média     | `backup-check` não conta tabelas de Finanças nem metas                                    | P       |                       |
 | 10  | Dados | média     | Fatura e limite releem todo o histórico do cartão                                         | M       |                       |

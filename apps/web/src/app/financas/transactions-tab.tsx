@@ -12,6 +12,8 @@ import type { FinanceCategory } from "@/lib/finance";
 import { formatDate, formatMoney } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
 
+import type { TabName } from "./finance-view";
+
 const SMALL =
   "border-line bg-bg focus-visible:outline-brand rounded-lg border px-2 py-1 text-sm focus-visible:outline-2";
 
@@ -32,12 +34,14 @@ export function TransactionsTab({
   categories,
   hidden,
   onChanged,
+  onOpen,
 }: {
   month: string;
   accounts: api.FinanceAccount[];
   categories: FinanceCategory[];
   hidden: boolean;
   onChanged: () => Promise<void>;
+  onOpen: (tab: TabName) => void;
 }) {
   const [filters, setFilters] = useState<Filters>({ account: "", category: "", q: "" });
   const [query, setQuery] = useState("");
@@ -131,11 +135,16 @@ export function TransactionsTab({
       )}
       {list.state.kind === "ready" &&
         (list.state.data.filter((item) => matches(item.description, filters.q)).length === 0 ? (
-          <p className="bg-surface border-line text-muted rounded-2xl border p-6 text-sm">
-            {active.length === 0
-              ? "Cadastre uma conta em Contas para lançar ou importar."
-              : "Nenhum lançamento neste mês com esses filtros. Importe o extrato OFX ou lance à mão."}
-          </p>
+          <EmptyList
+            noAccount={active.length === 0}
+            filtered={Boolean(filters.account || filters.category || filters.q)}
+            onClear={() => {
+              setQuery("");
+              setFilters({ account: "", category: "", q: "" });
+            }}
+            onNew={() => setEditing("new")}
+            onOpen={onOpen}
+          />
         ) : (
           <ul className="bg-surface border-line divide-line divide-y rounded-2xl border">
             {list.state.data
@@ -552,5 +561,53 @@ function TransactionForm({
         {busy ? "Salvando…" : saved ? "Salvar alterações" : "Adicionar lançamento"}
       </button>
     </form>
+  );
+}
+
+/** Por que a lista está vazia (sem conta, filtro ou mês sem nada) e o que fazer. */
+function EmptyList({
+  noAccount,
+  filtered,
+  onClear,
+  onNew,
+  onOpen,
+}: {
+  noAccount: boolean;
+  filtered: boolean;
+  onClear: () => void;
+  onNew: () => void;
+  onOpen: (tab: TabName) => void;
+}) {
+  const action = "text-brand font-semibold hover:underline";
+  return (
+    <div className="bg-surface border-line flex flex-col items-start gap-2 rounded-2xl border p-6 text-sm">
+      <p className="text-muted">
+        {noAccount
+          ? "Ainda não há conta cadastrada: os lançamentos entram numa conta."
+          : filtered
+            ? "Nada neste mês com esses filtros."
+            : "Nenhum lançamento neste mês. Confira o mês acima, importe o extrato ou lance à mão."}
+      </p>
+      <div className="flex flex-wrap gap-4">
+        {noAccount ? (
+          <button type="button" className={action} onClick={() => onOpen("accounts")}>
+            Cadastrar conta
+          </button>
+        ) : filtered ? (
+          <button type="button" className={action} onClick={onClear}>
+            Limpar filtros
+          </button>
+        ) : (
+          <>
+            <button type="button" className={action} onClick={() => onOpen("import")}>
+              Importar extrato
+            </button>
+            <button type="button" className={action} onClick={onNew}>
+              Lançar à mão
+            </button>
+          </>
+        )}
+      </div>
+    </div>
   );
 }

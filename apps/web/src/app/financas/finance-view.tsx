@@ -167,6 +167,7 @@ export function FinanceView() {
               categories={categories.state.data}
               hidden={hidden}
               onChanged={changed}
+              onOpen={setTab}
             />
           )}
           {tab === "budget" && (
