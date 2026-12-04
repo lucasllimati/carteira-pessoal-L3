@@ -117,3 +117,25 @@ def test_restore_refuses_a_database_with_tables(postgres_container: PostgresCont
 def test_a_broken_dump_fails_the_check_and_leaves_no_container(database_url: str) -> None:
     with pytest.raises(BackupError, match="pg_restore"):
         postgres_backup.restore_check(b"PGDMP lixo")
+
+
+@pytest.mark.parametrize(
+    ("names", "row", "expected"),
+    [
+        (b"users\ntrades\n", b"", {}),  # backup de antes de Finanças
+        (
+            b"financial_goals\nfinance_accounts\n",
+            b"2|1\n",
+            {"finance_accounts": 2, "financial_goals": 1},
+        ),
+    ],
+)
+def test_only_the_tables_the_backup_has_are_counted(
+    monkeypatch: pytest.MonkeyPatch, names: bytes, row: bytes, expected: dict[str, int]
+) -> None:
+    from carteira.adapters import postgres_backup as backup  # noqa: PLC0415
+
+    answers = iter([names, row])
+    monkeypatch.setattr(backup, "_run", lambda *_args, **_kwargs: next(answers))
+
+    assert backup._count_later(["psql"]) == expected

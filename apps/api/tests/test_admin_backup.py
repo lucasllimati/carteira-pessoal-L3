@@ -102,6 +102,8 @@ def test_backup_and_check_round_trip(
     assert pruned.removed == []
     result = run_check(settings, written, identity_file)
     assert (result.counts["users"], result.counts["portfolios"]) == (1, 1)
+    # Finanças e metas também são contadas (vazias aqui, mas presentes no dump).
+    assert {"finance_transactions", "financial_goals"} <= set(result.counts)
     assert result.migration == current_migration()
 
 
