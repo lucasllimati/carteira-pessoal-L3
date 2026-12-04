@@ -9,6 +9,7 @@ import {
   filterRules,
   suggestionName,
   calendarWeeks,
+  batchFileSummary,
   categoryBars,
   currentMonth,
   institutionLabel,
@@ -250,5 +251,34 @@ describe("calendarWeeks", () => {
     expect(weeks[0][3]?.expense).toBe("0.00");
     expect(weeks[4].map((c) => c?.day ?? null)).toEqual([27, 28, 29, 30, 31, null, null]);
     expect(weeks[4][4]?.income).toBe("10.00");
+  });
+});
+
+describe("batchFileSummary", () => {
+  const row = (posted_on: string, amount: string, duplicate = false) => ({
+    posted_on,
+    amount,
+    duplicate,
+  });
+
+  it("counts only the new rows and finds the period of the whole file", () => {
+    expect(
+      batchFileSummary([
+        row("2026-11-20", "-10.10"),
+        row("2026-11-02", "100.00"),
+        row("2026-11-30", "-5.00", true),
+      ]),
+    ).toEqual({
+      fresh: 2,
+      duplicates: 1,
+      income: "100.00",
+      expense: "10.10",
+      first: "2026-11-02",
+      last: "2026-11-30",
+    });
+  });
+
+  it("has no period without rows", () => {
+    expect(batchFileSummary([])).toMatchObject({ fresh: 0, first: null, last: null });
   });
 });

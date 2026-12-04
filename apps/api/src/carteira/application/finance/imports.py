@@ -22,7 +22,7 @@ import re
 import uuid
 from collections import Counter
 from collections.abc import Sequence
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import date
 from decimal import Decimal
 
@@ -103,6 +103,9 @@ class ImportPreview:
     origin: str = "ofx"
     headers: list[str] = field(default_factory=list)  # planilha: para trocar as colunas
     sample: list[list[str]] = field(default_factory=list)
+    # Para o lote: chaves das linhas e HMAC do número da conta do arquivo (não saem na API).
+    keys: list[str] = field(default_factory=list)
+    number_mac: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -231,15 +234,22 @@ def _plan(
     return _Plan(statement, keys, known, categories)
 
 
+def _file_mac(fin: Finance, statement: OfxStatement) -> str | None:
+    """HMAC do número de conta que veio no arquivo, se houver um utilizável."""
+    if not statement.account_number or not any(ch.isdigit() for ch in statement.account_number):
+        return None
+    try:
+        return account_mac(fin, statement.account_number)
+    except DomainError:
+        return None
+
+
 def _number_owner(
     fin: Finance, account: FinanceAccountRow, statement: OfxStatement
 ) -> tuple[bool, uuid.UUID | None]:
     """(é de outra conta, qual conta da pessoa tem esse número)."""
-    if not statement.account_number or not any(ch.isdigit() for ch in statement.account_number):
-        return False, None
-    try:
-        mac = account_mac(fin, statement.account_number)
-    except DomainError:
+    mac = _file_mac(fin, statement)
+    if mac is None:
         return False, None
     owner = fin.repo.account_by_mac(fin.user_id, mac)
     if owner is not None and owner.id != account.id:
@@ -275,6 +285,11 @@ def preview(
         origin=source.origin,
         headers=source.table.headers if source.table else [],
         sample=source.table.rows[:_SAMPLE_ROWS] if source.table else [],
+        keys=plan.keys,
+        # Só um número que a importação guardaria (o mesmo mínimo de dígitos).
+        number_mac=_file_mac(fin, statement)
+        if sum(ch.isdigit() for ch in statement.account_number or "") >= _MIN_DIGITS
+        else None,
     )
 
 
@@ -402,3 +417,131 @@ def undo_import(fin: Finance, import_id: uuid.UUID) -> None:
             account.number_mac = account.number_last4 = None
     fin.repo.delete_import(fin.user_id, import_id)
     fin.audit.record(fin.user_id, "finance.import_undone", "importação desfeita")
+
+
+# --- Lote de arquivos ---------------------------------------------------------------
+
+MAX_BATCH_FILES = 20
+# O teto de bytes não limita o trabalho (20 planilhas compactas): as linhas do lote, sim.
+MAX_BATCH_ROWS = 20_000
+
+
+@dataclass(frozen=True, slots=True)
+class BatchFile:
+    name: str
+    content: bytes
+    account_id: uuid.UUID | None = None  # escolhida pela pessoa; None = descobrir
+
+
+@dataclass(frozen=True, slots=True)
+class BatchPreview:
+    account_id: uuid.UUID
+    detected: bool  # a conta veio do número que está no arquivo
+    preview: ImportPreview | None = None
+    needs_mapping: bool = False  # planilha de formato novo: importar sozinha
+    error: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class BatchImported:
+    account_id: uuid.UUID
+    result: ImportResult | None = None
+    error: str | None = None
+
+
+def _spend(total: int, rows: int) -> int:
+    """Soma as linhas lidas no lote; passou do teto, o lote inteiro é recusado."""
+    total += rows
+    if total > MAX_BATCH_ROWS:
+        raise InvalidFinanceInputError(
+            "Lote grande demais: envie os arquivos em partes (até 20 mil lançamentos)."
+        )
+    return total
+
+
+def _detect(fin: Finance, content: bytes) -> uuid.UUID | None:
+    """A conta da pessoa que tem o número que veio no OFX."""
+    if b"<OFX>" not in content[:_SNIFF].upper():
+        return None
+    try:
+        mac = _file_mac(fin, parse_ofx(content))
+    except OfxFileError:
+        return None
+    owner = fin.repo.account_by_mac(fin.user_id, mac) if mac else None
+    return owner.id if owner else None
+
+
+def _check_accounts(fin: Finance, default: uuid.UUID, files: Sequence[BatchFile]) -> None:
+    """Toda conta citada é da pessoa (senão 404 antes de ler qualquer arquivo)."""
+    for account_id in {default, *(f.account_id for f in files if f.account_id)}:
+        _account_or_raise(fin, account_id)
+
+
+def preview_batch(
+    fin: Finance, default: uuid.UUID, files: Sequence[BatchFile]
+) -> list[BatchPreview]:
+    """Prévia de vários arquivos. A conta de cada um: a escolhida, a do número do OFX ou a
+    padrão. O que um arquivo anterior do lote já traz conta como repetido, e dois números
+    de conta diferentes na mesma conta aparecem como conta errada (a importação, em
+    ordem, recusaria o segundo)."""
+    _check_accounts(fin, default, files)
+    seen: dict[uuid.UUID, set[str]] = {}
+    numbers: dict[uuid.UUID, str] = {}
+    contents: set[tuple[uuid.UUID, bytes]] = set()
+    found: list[BatchPreview] = []
+    total = 0
+    for file in files:
+        detected = None if file.account_id else _detect(fin, file.content)
+        account_id = file.account_id or detected or default
+        try:
+            result = preview(fin, account_id, file.content)
+        except MappingNeededError:
+            found.append(BatchPreview(account_id, detected is not None, needs_mapping=True))
+            continue
+        except DomainError as exc:
+            found.append(BatchPreview(account_id, detected is not None, error=str(exc)))
+            continue
+        total = _spend(total, len(result.rows) + len(result.errors))
+        known = seen.setdefault(account_id, set())
+        rows = [
+            replace(row, duplicate=row.duplicate or key in known)
+            for row, key in zip(result.rows, result.keys, strict=True)
+        ]
+        mismatch = result.account_mismatch or (
+            result.number_mac is not None
+            and numbers.get(account_id, result.number_mac) != result.number_mac
+        )
+        digest = (account_id, hashlib.sha256(file.content).digest())
+        repeated = result.already_imported or digest in contents
+        # Só o que a importação aceitaria conta para os arquivos seguintes.
+        if rows and not (mismatch or result.currency_mismatch or result.kind_mismatch):
+            known.update(result.keys)
+            contents.add(digest)
+            if result.number_mac is not None:
+                numbers[account_id] = result.number_mac
+        result = replace(result, rows=rows, account_mismatch=mismatch, already_imported=repeated)
+        found.append(BatchPreview(account_id, detected is not None, preview=result))
+    return found
+
+
+def import_batch(
+    fin: Finance, default: uuid.UUID, files: Sequence[BatchFile]
+) -> list[BatchImported]:
+    """Importa um arquivo de cada vez, na ordem; o que for recusado não impede os outros
+    (`import_statement` confere tudo antes de gravar)."""
+    fin.repo.lock_user(fin.user_id)
+    _check_accounts(fin, default, files)
+    done: list[BatchImported] = []
+    total = 0
+    for file in files:
+        account_id = file.account_id or _detect(fin, file.content) or default
+        try:
+            # Ponto de retorno: um arquivo recusado não deixa nada gravado pela metade.
+            with fin.repo.savepoint():
+                result = import_statement(fin, account_id, file.name, file.content)
+        except DomainError as exc:
+            done.append(BatchImported(account_id, error=str(exc)))
+        else:
+            total = _spend(total, result.read + len(result.errors))
+            done.append(BatchImported(account_id, result=result))
+    return done

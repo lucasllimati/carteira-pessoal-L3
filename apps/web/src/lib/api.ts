@@ -1507,6 +1507,40 @@ export const importStatement = (accountId: string, file: File, mapping?: TableMa
     method: "POST",
     body: statementForm(accountId, file, mapping),
   });
+/** Um arquivo na prévia do lote: a conta (descoberta pelo número ou a padrão) e o resultado. */
+export type BatchPreviewItem = {
+  account_id: string;
+  detected: boolean;
+  needs_mapping: boolean;
+  error: string | null;
+  preview: FinancePreview | null;
+};
+
+export type BatchImportedItem = {
+  account_id: string;
+  error: string | null;
+  result: FinanceImportResult | null;
+};
+
+/** `accounts`: conta escolhida de cada arquivo, na ordem ("" = descobrir). */
+function batchForm(accountId: string, files: File[], accounts: string[]): FormData {
+  const body = new FormData();
+  body.append("account_id", accountId);
+  body.append("accounts", accounts.join(","));
+  for (const file of files) body.append("files", file);
+  return body;
+}
+export const previewBatch = (accountId: string, files: File[], accounts: string[]) =>
+  request<BatchPreviewItem[]>("/finance/imports/batch/preview", {
+    method: "POST",
+    body: batchForm(accountId, files, accounts),
+  });
+export const importBatch = (accountId: string, files: File[], accounts: string[]) =>
+  request<BatchImportedItem[]>("/finance/imports/batch", {
+    method: "POST",
+    body: batchForm(accountId, files, accounts),
+  });
+
 export const listFinanceImports = () => request<FinanceImport[]>("/finance/imports");
 export const undoFinanceImport = (importId: string) =>
   jsonRequest<void>(`/finance/imports/${id(importId)}`, "DELETE");

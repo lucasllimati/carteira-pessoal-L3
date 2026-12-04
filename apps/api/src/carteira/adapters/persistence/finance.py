@@ -13,7 +13,7 @@ from decimal import Decimal
 
 from sqlalchemy import and_, case, delete, exists, func, select, update
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, SessionTransaction
 
 from carteira.adapters.persistence.models import (
     FinanceAccountRow,
@@ -68,6 +68,10 @@ class MonthFlowSum:
 class FinanceRepository:
     def __init__(self, session: Session) -> None:
         self._session = session
+
+    def savepoint(self) -> SessionTransaction:
+        """Ponto de retorno dentro do pedido (`with`): um erro desfaz só o bloco."""
+        return self._session.begin_nested()
 
     def lock_user(self, user_id: uuid.UUID) -> None:
         """O mesmo advisory lock das importações de investimentos: uma mudança por vez."""
