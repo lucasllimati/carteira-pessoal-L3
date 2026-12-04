@@ -1,0 +1,122 @@
+"""Leitor do texto de nota de corretagem (SINACOR) com notas inventadas."""
+
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+
+from carteira.adapters.connectors.sinacor.parser import parse_notes
+from carteira.domain.ledger import TradeSide
+
+FIXTURES = Path(__file__).parents[2] / "fixtures" / "sinacor"
+
+
+def fixture(name: str) -> str:
+    return (FIXTURES / name).read_text(encoding="utf-8")
+
+
+BUY, SELL = fixture("nota-compra.txt"), fixture("nota-venda.txt")
+# Uma folha por nota, separadas como o extrator de PDF separa.
+TEXT = BUY + "\f\n" + SELL
+
+
+def test_reads_each_page_with_its_own_totals_as_a_note() -> None:
+    result = parse_notes(TEXT)
+
+    assert result.errors == []
+    assert [(n.number, n.trade_date, n.settlement_date) for n in result.notes] == [
+        ("1001", date(2026, 3, 10), date(2026, 3, 12)),
+        ("1002", date(2026, 3, 10), date(2026, 3, 12)),
+    ]
+
+
+def test_reads_the_trades_with_the_ticker_only_when_the_note_has_it() -> None:
+    first = parse_notes(TEXT).notes[0]
+
+    assert [(t.side, t.ticker, t.title, t.quantity, t.price, t.value) for t in first.trades] == [
+        (
+            TradeSide.BUY,
+            "ABCD11",
+            "FII INVENTADO LOG ABCD11 CI",
+            Decimal(10),
+            Decimal("100.00"),
+            Decimal("1000.00"),
+        ),
+        (
+            TradeSide.BUY,
+            None,
+            "EMPRESA INVENTADA ON NM",
+            Decimal(5),
+            Decimal("10.00"),
+            Decimal("50.00"),
+        ),
+    ]
+
+
+@pytest.mark.fiscal
+def test_costs_leave_the_withheld_tax_out() -> None:
+    """Perguntão IRPF 2026, pergunta 708 (caso custos-001): o IRRF não é custo."""
+    buy, sell = parse_notes(TEXT).notes
+
+    assert (buy.costs, buy.withheld) == (Decimal("5.24"), Decimal("0.00"))
+    assert (sell.costs, sell.withheld) == (Decimal("0.18"), Decimal("0.02"))
+
+
+@pytest.mark.fiscal
+def test_every_fee_listed_in_the_note_is_a_cost_and_a_credit_reduces_it() -> None:
+    """Perguntão IRPF 2026, pergunta 708 (caso custos-001): "corretagens, emolumentos etc."."""
+    changed = BUY.replace(
+        "Taxa de Custódia                0,00", "Taxa de Custódia                2,00 D"
+    ).replace("Outros                          0,00", "Outros                          0,50 C")
+    changed = changed.replace("1.055,24 D", "1.056,74 D")
+
+    [note] = parse_notes(changed).notes
+
+    assert note.costs == Decimal("6.74")
+
+
+def test_a_note_continued_on_a_second_page_is_one_note() -> None:
+    head = BUY.split(" 1-BOVESPA")[0]
+    lines = [line for line in BUY.splitlines() if "-BOVESPA " in line]
+    first = head + lines[0] + "\n"
+    second = BUY.replace(lines[0] + "\n", "")
+
+    result = parse_notes(first + "\f\n" + second)
+
+    [note] = result.notes
+    assert (result.errors, len(note.trades)) == ([], 2)
+
+
+def test_a_continuation_with_another_number_is_refused() -> None:
+    first = BUY.split("     Resumo dos")[0]
+
+    result = parse_notes(first + "\f\n" + SELL)
+
+    assert result.notes == []
+    assert "sem o resumo" in result.errors[0].message
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "message"),
+    [
+        ("1.055,24 D", "1.099,00 D", "não fecham"),
+        ("1.050,00 D", "999,00 D", "não fecham"),
+        ("10     100,00     1.000,00 D", "10     100,00     900,00 D", "quantidade vezes preço"),
+        ("C VISTA      FII", "C OPCAO DE COMPRA FII", "mercado"),
+        ("Líquido para 12/03/2026", "Total para 12/03/2026", "incompleta"),
+        ("Nr. nota Folha Data pregão", "Cabeçalho diferente", "reconhecida"),
+    ],
+)
+def test_what_does_not_add_up_is_refused_with_the_reason(old: str, new: str, message: str) -> None:
+    result = parse_notes(BUY.replace(old, new, 1))
+
+    assert result.notes == []
+    assert message in result.errors[0].message
+
+
+def test_a_text_that_is_not_a_note_is_refused() -> None:
+    result = parse_notes("extrato qualquer\nsem nada")
+
+    assert result.notes == []
+    assert result.errors

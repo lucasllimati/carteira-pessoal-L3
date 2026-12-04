@@ -14,7 +14,7 @@ Validado em 20/11/2026 nas fontes oficiais. `confirmado` = conferido; `aberta` =
 
 ## Mecânica (confirmada)
 
-- Custos (corretagem, emolumentos, liquidação) entram no custo de compra e saem do valor de venda; rateio por valor com várias operações no dia (Perguntão 2026, pergunta 708; IN, art. 56, §§ 3º e 4º).
+- Despesas efetivamente pagas destacadas na nota (corretagem, emolumentos etc.) entram no custo de compra e saem do valor de venda; rateio por valor com várias operações no dia (Perguntão 2026, pergunta 708; IN, art. 56, §§ 3º e 4º).
 - Preço médio ponderado por ativo, somando todas as corretoras.
 - Apuração mensal; o prejuízo carrega sem prazo e não volta para meses anteriores (perguntas 710 e 711). O programa **não** traz o prejuízo do ano anterior para janeiro: informe no Demonstrativo.
 - Prejuízo em mês isento é compensável, desde que informado no Demonstrativo (IN, art. 59, § 1º; pergunta 729).

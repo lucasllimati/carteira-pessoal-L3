@@ -12,6 +12,7 @@ Um arquivo por caso: fonte, vigência, entrada, cálculo e resultado esperado. C
 | `fii-002-prejuizo-so-com-fii.md` | Prejuízo de FII só abate lucro de FII |
 | `etf-001-sem-isencao-fora-do-limite.md` | ETF não tem a isenção e não conta no limite das ações |
 | `bdr-001-tributado-como-operacao-comum.md` | BDR paga 15% sem a isenção das ações |
+| `custos-001-rateio-nota.md` | Custos da nota de corretagem repartidos pelo valor de cada operação, fechando no centavo |
 | `darf-001-valor-minimo.md` | DARF abaixo de R$ 10 soma-se ao dos meses seguintes |
 | `irrf-001-sobra-no-ano.md` | IRRF que sobra num mês abate os meses seguintes do ano |
 | `irrf-002-nao-passa-do-ano.md` | Saldo de IRRF no fim do ano vai para a declaração |
