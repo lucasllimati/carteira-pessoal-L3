@@ -1,5 +1,5 @@
 """Séries do SGS (Sistema Gerenciador de Séries) do Banco Central: CDI diário (série 12,
-ADR 0005) e IPCA mensal (série 433, ADR 0015).
+ADR 0005), IPCA mensal (série 433, ADR 0015) e PTAX de venda do dólar (série 1, ADR 0016).
 
 - Só sai o código da série e o intervalo de datas: nenhum dado da pessoa (ADR 0005).
 - `trust_env=False` (proxy e .netrc do ambiente ignorados), sem redirect, User-Agent
@@ -9,7 +9,8 @@ ADR 0005) e IPCA mensal (série 433, ADR 0015).
   dado" (dict vazio): a comparação simplesmente não aparece.
 - Intervalos longos são pedidos em blocos de até 5 anos (o SGS limita séries diárias
   a 10 anos por consulta). Um mesmo intervalo recente não é pedido de novo antes de
-  RETRY_SECONDS (o CDI do dia só sai no dia útil seguinte).
+  RETRY_SECONDS (o CDI do dia só sai no dia útil seguinte); falha ou resposta vazia vale
+  só FAILED_RETRY_SECONDS.
 """
 
 import json
@@ -29,11 +30,14 @@ logger = logging.getLogger(__name__)
 
 SGS_CDI_URL = "https://api.bcb.gov.br/dados/serie/bcdata.sgs.12/dados"
 SGS_IPCA_URL = "https://api.bcb.gov.br/dados/serie/bcdata.sgs.433/dados"
+SGS_PTAX_URL = "https://api.bcb.gov.br/dados/serie/bcdata.sgs.1/dados"
+PTAX_RANGE = (Decimal("0.5"), Decimal(100))  # reais por dólar; fora disso é resposta errada
 IPCA_RANGE = (Decimal(-5), Decimal(5))  # % ao mês; o IPCA desde 1995 ficou bem dentro
 MAX_RESPONSE_BYTES = 512_000
 MAX_DAILY_RATE = Decimal(1)  # % ao dia
 CHUNK_DAYS = 5 * 365
 RETRY_SECONDS = 6 * 3600
+FAILED_RETRY_SECONDS = 10 * 60  # falha passa logo: não deixa todos sem dado por horas
 # Prazo total de uma busca em blocos (o timeout de 5 s vale por operação): o pedido da
 # pessoa não fica preso esperando o Banco Central. O que não coube não é lembrado como
 # falha; o próximo pedido tenta.
@@ -90,11 +94,13 @@ class _SgsProvider:
 
     def _chunk(self, start: date, end: date) -> dict[date, Decimal]:
         key = (start, end)
-        now = time.monotonic()
+        now = self._clock()
         with self._lock:
             cached = self._memo.get(key)
-        if cached is not None and now - cached[0] < RETRY_SECONDS:
-            return cached[1]
+        if cached is not None:
+            wait = RETRY_SECONDS if cached[1] else FAILED_RETRY_SECONDS
+            if now - cached[0] < wait:
+                return cached[1]
         try:
             rates = self._fetch(start, end)
         except Exception as exc:
@@ -146,6 +152,17 @@ class BcbIpcaProvider(_SgsProvider):
 
     def monthly_ipca(self, start: date, end: date) -> dict[YearMonth, Decimal]:
         return {YearMonth.from_date(day): rate for day, rate in self._series(start, end).items()}
+
+
+class BcbPtaxProvider(_SgsProvider):
+    """PTAX de venda do dólar (reais por dólar), só nos dias úteis publicados."""
+
+    _URL = SGS_PTAX_URL
+    _RANGE = PTAX_RANGE
+    _NAME = "ptax"
+
+    def usd_sell(self, start: date, end: date) -> dict[date, Decimal]:
+        return self._series(start, end)
 
 
 def _reject_constant(name: str) -> object:

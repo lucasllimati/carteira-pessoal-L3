@@ -1793,3 +1793,6 @@ export const payCardInvoice = (
   cardId: string,
   input: { from_account_id: string; amount: string; posted_on: string },
 ) => postJson<{ id: string }>(`/finance/cards/${encodeURIComponent(cardId)}/payments`, input);
+
+/** PTAX de venda mais recente (reais por dólar); nulos sem dado ou com a busca desligada. */
+export const getPtax = () => request<{ rate: string | null; date: string | null }>("/market/ptax");

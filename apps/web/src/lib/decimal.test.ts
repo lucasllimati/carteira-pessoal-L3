@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { divideMoney, percentOf, progressPercent, ratio, sumMoney } from "./decimal";
+import { convertMoney, divideMoney, percentOf, progressPercent, ratio, sumMoney } from "./decimal";
 
 describe("sumMoney", () => {
   it("soma em centavos, sem erro de ponto flutuante", () => {
@@ -59,5 +59,19 @@ describe("divideMoney", () => {
     // empate: 0,025 vai para o par (0,02) e 0,035 também (0,04)
     expect(divideMoney("0.10", 4)).toBe("0.02");
     expect(divideMoney("0.14", 4)).toBe("0.04");
+  });
+});
+
+describe("convertMoney", () => {
+  it("multiplies by the rate in cents, half even", () => {
+    expect(convertMoney("100.00", "5.4321")).toBe("543.21");
+    expect(convertMoney("-10.00", "5.4321")).toBe("-54.32");
+    expect(convertMoney("0.01", "2.5")).toBe("0.02");
+    expect(convertMoney("0.03", "2.5")).toBe("0.08");
+  });
+
+  it("refuses a rate that is not a plain decimal", () => {
+    expect(() => convertMoney("1.00", "5,43")).toThrow();
+    expect(() => convertMoney("1.00", "")).toThrow();
   });
 });

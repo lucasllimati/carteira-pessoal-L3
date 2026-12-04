@@ -19,3 +19,4 @@ Use a skill `adr` para criar novos registros.
 | [0013](0013-troca-de-codigo-de-para.md) | Troca de código do ativo (de-para, 1 para 1): linhas reescritas com o código anterior guardado, chaves de deduplicação intactas, importações futuras já no código novo e "Desfazer" | Aceito |
 | [0014](0014-financas-por-pessoa-cifradas.md) | Finanças por pessoa: OFX genérico sem parser XML, descrições e regras cifradas, HMAC na chave e no número da conta, regras que aprendem e transferências que não contam como gasto | Aceito |
 | [0015](0015-rentabilidade-contra-indices.md) | Rentabilidade ponderada no tempo (compras e vendas como fluxo, proventos como retorno) contra CDI, IPCA (SGS 433, cache em memória) e Ibovespa (`^BVSP`, só com opt-in), tabela mês a mês e maior queda | Aceito |
+| [0016](0016-patrimonio-em-reais-pela-ptax.md) | Patrimônio líquido em reais com o dólar convertido pela PTAX de venda (SGS 1), só para exibição | Aceito |

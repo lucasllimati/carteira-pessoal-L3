@@ -85,3 +85,19 @@ export function percentOf(part: string, whole: string): string | null {
 export function divideMoney(value: string, count: number): string {
   return fromCents(roundedDivide(toCents(value), BigInt(count)));
 }
+
+const RATE_TEXT = /^(\d+)(?:\.(\d{1,8}))?$/;
+
+/** A cotação está num formato que `convertMoney` aceita. */
+export function isRate(value: string): boolean {
+  return RATE_TEXT.test(value.trim());
+}
+
+/** Dinheiro em outra moeda × cotação (string decimal), em centavos, meio para o par. */
+export function convertMoney(value: string, rate: string): string {
+  const match = RATE_TEXT.exec(rate.trim());
+  if (!match) throw new Error(`Cotação inválida: ${rate}`);
+  const [, whole, fraction = ""] = match;
+  const scale = BigInt(10) ** BigInt(fraction.length);
+  return fromCents(roundedDivide(toCents(value) * BigInt(whole + fraction), scale));
+}

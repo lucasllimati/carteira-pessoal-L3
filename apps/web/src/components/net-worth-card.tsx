@@ -2,16 +2,21 @@
 
 import { GoalsCard } from "@/components/goals-card";
 import Link from "next/link";
+import { useCallback } from "react";
 
-import type * as api from "@/lib/api";
-import { percentOf, sumMoney } from "@/lib/decimal";
+import { useResource } from "@/components/use-resource";
+
+import * as api from "@/lib/api";
+import { isRate, percentOf, sumMoney } from "@/lib/decimal";
 import { moneyPositions } from "@/lib/finance";
-import { formatMoney } from "@/lib/format";
+import { formatDate, formatMoney, formatPrice } from "@/lib/format";
 import {
   activeMonths,
+  addConverted,
   averageExpense,
   closedMonths,
   formatRate,
+  hasAmounts,
   incomeCoverage,
   monthsLabel,
   netWorth,
@@ -30,20 +35,30 @@ const PART_COLOR: Record<string, string> = {
 /** Um dado da Visão geral: carregado (ou vazio) ou com erro ao carregar. */
 export type Part<T> = { data: T | null; failed: boolean };
 
+const NO_RATE = { rate: null, date: null };
+
+/** A cotação só é pedida quando há dólar para converter. */
+function useDollarRate(needed: boolean) {
+  const load = useCallback(() => (needed ? api.getPtax() : Promise.resolve(NO_RATE)), [needed]);
+  return useResource(load);
+}
+
 /**
  * Patrimônio líquido da pessoa em reais (plano 2026-11-30, fase 1): investimentos da
  * carteira principal (sem a reserva) + reserva + contas de Finanças + cartões (o que
  * devem desconta), com a composição numa barra de partes do todo e três medidas do dia a
  * dia: taxa de poupança, reserva em meses de gasto e quanto dos gastos os proventos
- * cobrem. Uma parte que não carregou é avisada (o total ficaria menor sem dizer); o dólar
- * fica fora até a cotação do dia (fase 2) e também é avisado. Oculto, some a barra.
+ * cobrem. Uma parte que não carregou é avisada (o total ficaria menor sem dizer). O que
+ * está em dólar entra convertido pela PTAX de venda mais recente (ADR 0016); sem ela,
+ * fica fora e a tela avisa. Oculto, some a barra.
  */
 export function NetWorthCard({
   investments,
   reserve,
   finance,
   income,
-  hasForeign,
+  foreignInvestments = "0.00",
+  foreignReserve = "0.00",
   onRetry,
   hidden,
 }: {
@@ -52,20 +67,41 @@ export function NetWorthCard({
   reserve: Part<api.ReserveOverview>;
   finance: Part<api.FinanceSummary>;
   income: Part<api.IncomeSummary>;
-  /** Há investimentos, contas ou cartões em dólar (fora da soma). */
-  hasForeign: boolean;
+  /** Investimentos e reserva em dólar; contas e cartões saem de `finance`. */
+  foreignInvestments?: string;
+  foreignReserve?: string;
   onRetry: () => void;
   hidden: boolean;
 }) {
   const position = finance.data
     ? moneyPositions(finance.data.accounts).find((p) => p.currency === "BRL")
     : undefined;
-  const result = netWorth({
+  const dollar = finance.data
+    ? moneyPositions(finance.data.accounts).find((p) => p.currency === "USD")
+    : undefined;
+  const brl = {
     investments,
     reserve: reserve.data?.current_value ?? "0.00",
     cash: position?.cash ?? "0.00",
     cards: position?.cards ?? "0.00",
-  });
+  };
+  const usd = {
+    investments: foreignInvestments,
+    reserve: foreignReserve,
+    cash: dollar?.cash ?? "0.00",
+    cards: dollar?.cards ?? "0.00",
+  };
+  const hasForeign = hasAmounts(usd);
+  const ptax = useDollarRate(hasForeign);
+  const quote =
+    hasForeign &&
+    ptax.state.kind === "ready" &&
+    ptax.state.data.rate &&
+    isRate(ptax.state.data.rate) &&
+    ptax.state.data.date
+      ? { rate: ptax.state.data.rate, date: ptax.state.data.date }
+      : null;
+  const result = netWorth(quote ? addConverted(brl, usd, quote.rate) : brl);
   const assets = sumMoney(result.parts.map((p) => p.amount));
   const flows = finance.data ? closedMonths(finance.data.trend, "BRL", finance.data.month) : [];
   const months = activeMonths(flows);
@@ -167,8 +203,12 @@ export function NetWorthCard({
         </ul>
 
         {hasForeign && (
-          <p className="text-muted text-sm">
-            Valores em dólar ficam fora desta soma até o app ter a cotação do dia.
+          <p role="status" className="text-muted text-sm">
+            {quote
+              ? `Inclui o que está em dólar, convertido pela PTAX de venda de ${formatDate(quote.date)} (${formatPrice(quote.rate, "BRL")} por dólar). Serve para acompanhar, não para o imposto.`
+              : ptax.state.kind === "loading"
+                ? "Buscando a cotação do dólar no Banco Central…"
+                : "Sem a cotação do dólar agora: o que está em dólar fica fora desta soma."}
           </p>
         )}
 
@@ -223,7 +263,7 @@ export function NetWorthCard({
       <GoalsCard
         current={{
           // Patrimônio só vale com todas as partes carregadas.
-          net_worth: failed.length > 0 ? null : result.total,
+          net_worth: failed.length > 0 || (hasForeign && !quote) ? null : result.total,
           passive_income: income.data?.monthly_average ?? null,
         }}
         hidden={hidden}
