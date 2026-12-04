@@ -4,10 +4,10 @@ O banco tem tudo: lançamentos, proventos, imposto, contas da família. Sem back
 
 ## Antes de tudo: as duas chaves que você precisa guardar
 
-| O quê | Onde fica | Sem ela |
-|---|---|---|
-| **Chave privada dos backups** (arquivo `.agekey`, linha `AGE-SECRET-KEY-...`) | **Fora do computador**: pendrive e gerenciador de senhas. Nunca dentro do projeto nem da pasta de backups (o comando recusa) | Os backups não abrem. Ninguém consegue recuperar. |
-| **`APP_MASTER_KEY`** (no `.env`) | Copie para o gerenciador de senhas | O backup não é aceito (ele é autenticado por ela) e, restaurado, o 2FA e os campos cifrados de cada pessoa não abrem. |
+| O quê                                                                         | Onde fica                                                                                                                    | Sem ela                                                                                                               |
+| ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| **Chave privada dos backups** (arquivo `.agekey`, linha `AGE-SECRET-KEY-...`) | **Fora do computador**: pendrive e gerenciador de senhas. Nunca dentro do projeto nem da pasta de backups (o comando recusa) | Os backups não abrem. Ninguém consegue recuperar.                                                                     |
+| **`APP_MASTER_KEY`** (no `.env`)                                              | Copie para o gerenciador de senhas                                                                                           | O backup não é aceito (ele é autenticado por ela) e, restaurado, o 2FA e os campos cifrados de cada pessoa não abrem. |
 
 Como funciona a proteção:
 
@@ -74,13 +74,15 @@ O comando:
 4. mostra quantas pessoas, carteiras, lançamentos, proventos, investimentos e eventos de auditoria o backup tem, e a versão da migração;
 5. apaga o container, mesmo se algo falhar.
 
+As contagens incluem Finanças (contas, lançamentos, importações, previsões) e as metas, quando o backup já tem essas tabelas.
+
 Confira se os números fazem sentido. "ATENÇÃO" na migração quer dizer que o backup é de antes da última atualização do código. Isso é normal para backups antigos.
 
 Registre só **data, arquivo e OK/falha** (nunca as contagens, que dizem quantas pessoas e lançamentos a família tem):
 
 | Data | Arquivo | OK? |
-|---|---|---|
-| | | |
+| ---- | ------- | --- |
+|      |         |     |
 
 ## Restaurar de verdade (perdi o banco)
 
@@ -105,6 +107,7 @@ A restauração manda o backup direto para o banco, sem gravar nada em claro no 
    ```
 
    O comando usa o usuário e o banco do `.env` (`POSTGRES_USER` e `POSTGRES_DB`).
+
 4. Ponha no `.env` a **mesma** `APP_MASTER_KEY` de antes.
 5. Rode `uv run alembic -c apps/api/alembic.ini upgrade head` e suba a API.
 6. **LGPD:** se alguém apagou a conta depois da data desse backup, a conta voltou com a restauração. Apague de novo, em Conta e privacidade ou pedindo à pessoa. Os backups guardam contas apagadas por até 12 meses: depois disso, elas saem pela retenção.
