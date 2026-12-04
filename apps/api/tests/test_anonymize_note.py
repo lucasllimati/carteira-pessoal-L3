@@ -99,3 +99,11 @@ def test_giving_up_on_a_password_skips_the_file(typed: str, attempts: int) -> No
 
 def is_locked(error: Exception) -> bool:
     return isinstance(error, LockedError)
+
+
+def test_fee_labels_and_exact_abbreviations_stay() -> None:
+    text = "Total CBLC  Taxa A.N.A.  I.R.R.F. s/ operações  Taxa Operacional  Taxa de Transf. Ana"
+
+    result = str(load().anonymize(text, random.Random(7)))  # noqa: S311 - semente fixa no teste
+
+    assert result == text[:-3] + "XXX"  # "Ana" solto é nome: não passa

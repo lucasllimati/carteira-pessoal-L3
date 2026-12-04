@@ -36,11 +36,18 @@ _LABELS = """
     REEMBOLSO REGISTRO REMUNERACAO RENDIMENTO RESUMO RICO SA SEM SOBRE SOMA SUBTOTAL TAXA
     TAXAS TERMO TIPO TITULO TITULOS TOMADOR TOTAL TRANSFERENCIA UNT VALOR VALORES VENCIMENTO
     VENDA VENDAS VISTA XP
+    CARTEIRA CBLC CORRET CUSTODIA DEVOLUCAO DIVERSAS EMISSAO EMOL EXECUCAO IOF LIQUIDANTE
+    LIQUIDAR NEGOCIADO NOMINAL OBSERVACOES OPER OPERACIONAL PUBL QTD QUANT REG REMUN
+    REVERSIVEL REVERSOR TRANSF
 """
 ALLOWED = frozenset(_LABELS.split())
 # Letra solta só C, V e D: um nome com as letras espaçadas não passa.
 _SINGLE = frozenset("CVD")
-_TOKEN = re.compile(r"(?P<date>\b\d{2}/\d{2}/\d{4}\b)|(?P<word>[^\W\d_]+)|(?P<digit>\d)")
+# "label": siglas pontuadas das taxas e "s/", só na forma exata.
+_TOKEN = re.compile(
+    r"(?P<label>\b(?:I\.R\.R\.F\.|A\.N\.A\.|C\.B\.L\.C\.|s/(?= )))"
+    r"|(?P<date>\b\d{2}/\d{2}/\d{4}\b)|(?P<word>[^\W\d_]+)|(?P<digit>\d)"
+)
 
 
 def _plain(word: str) -> str:
@@ -52,6 +59,8 @@ def anonymize(text: str, rng: random.Random) -> str:
     """Troca tudo o que não é rótulo conhecido, mantendo o comprimento e a posição."""
 
     def replace(match: re.Match[str]) -> str:
+        if match["label"]:
+            return match["label"]
         if match["date"]:
             return FAKE_DATE
         if match["digit"]:
