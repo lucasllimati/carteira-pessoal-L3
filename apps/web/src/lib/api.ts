@@ -425,6 +425,14 @@ export type IncomeSummary = {
   upcoming: string;
 };
 
+/** Um dos próximos 12 meses: o registrado e a referência pelo mesmo mês do último ano. */
+export type IncomeOutlookMonth = {
+  month: string;
+  currency: CurrencyCode;
+  announced: string;
+  expected: string;
+};
+
 export type IncomeEventItem = {
   id: string;
   pay_date: string;
@@ -462,6 +470,7 @@ export type IncomeOverview = {
     /** % dos proventos de 12 meses sobre o custo atual; null sem posição. */
     yield_on_cost: string | null;
   }[];
+  outlook: IncomeOutlookMonth[];
   events: IncomeEventItem[];
 };
 

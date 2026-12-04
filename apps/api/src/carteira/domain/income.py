@@ -8,7 +8,8 @@ separados. "Últimos 12 meses" são os 12 meses do calendário terminando no mê
 com data futura) fica fora dos totais e aparece como "a receber".
 """
 
-from collections.abc import Iterable
+from collections import defaultdict
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, localcontext
@@ -135,3 +136,64 @@ def yield_on_cost(income: Money, cost: Money) -> Decimal | None:
         return None
     with localcontext(DOMAIN_DECIMAL_CONTEXT):
         return income.amount / cost.amount * _HUNDRED
+
+
+@dataclass(frozen=True, slots=True)
+class OutlookMonth:
+    month: YearMonth
+    announced: Money  # já registrado com pagamento nesse mês (anunciado ou estimado)
+    expected: Money  # por ativo, o maior entre o anunciado e o do mesmo mês no último ano
+
+
+def income_outlook(
+    events: Iterable[IncomeEvent], held: Collection[str], today: date
+) -> dict[Currency, list[OutlookMonth]]:
+    """Os próximos 12 meses, a partir do que vem: para cada ativo **ainda na carteira**, o
+    maior entre o que já está registrado para o mês e o que ele pagou no mesmo mês do
+    calendário no último ano. É uma referência ("se repetir"), não uma promessa: não
+    considera compras, vendas futuras nem mudança de política de distribuição."""
+    first = YearMonth.from_date(today).next()
+    months = [first.shift(i) for i in range(_WINDOW_MONTHS)]
+    year_ago = today.replace(year=today.year - 1, day=min(today.day, 28))
+    announced: dict[tuple[Currency, str, YearMonth], Decimal] = defaultdict(Decimal)
+    repeated: dict[tuple[Currency, str, int], Decimal] = defaultdict(Decimal)
+    currencies: set[Currency] = set()
+    for item in events:
+        currency, amount = item.amount.currency, item.amount.amount
+        currencies.add(currency)
+        month = YearMonth.from_date(item.pay_date)
+        if item.pay_date > today:
+            announced[(currency, item.ticker, month)] += amount
+        elif item.pay_date > year_ago and item.ticker in held:
+            repeated[(currency, item.ticker, month.month)] += amount
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        result: dict[Currency, list[OutlookMonth]] = {}
+        for currency in sorted(currencies, key=lambda c: c.value):
+            tickers = {t for c, t, _ in [*announced, *repeated] if c is currency}
+            result[currency] = [
+                OutlookMonth(
+                    m,
+                    Money(
+                        sum(
+                            (announced.get((currency, t, m), Decimal(0)) for t in tickers),
+                            Decimal(0),
+                        ),
+                        currency,
+                    ),
+                    Money(
+                        sum(
+                            (
+                                max(
+                                    announced.get((currency, t, m), Decimal(0)),
+                                    repeated.get((currency, t, m.month), Decimal(0)),
+                                )
+                                for t in tickers
+                            ),
+                            Decimal(0),
+                        ),
+                        currency,
+                    ),
+                )
+                for m in months
+            ]
+    return result

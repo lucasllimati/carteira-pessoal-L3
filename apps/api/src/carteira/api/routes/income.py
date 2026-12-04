@@ -117,6 +117,13 @@ class IncomeSummaryOut(BaseModel):
     upcoming: str  # pagamento depois de hoje: ainda não recebido
 
 
+class OutlookMonthOut(BaseModel):
+    month: str
+    currency: str
+    announced: str
+    expected: str
+
+
 class MonthIncomeOut(BaseModel):
     month: str
     currency: str
@@ -135,6 +142,8 @@ class IncomeOverviewOut(BaseModel):
     summary: list[IncomeSummaryOut]
     months: list[MonthIncomeOut]
     tickers: list[TickerIncomeOut]
+    # Próximos 12 meses: o registrado e a referência pelo último ano.
+    outlook: list[OutlookMonthOut]
     events: list[IncomeEventOut]
 
 
@@ -315,6 +324,16 @@ def overview(
             for t in data.tickers
         ],
         events=[_event_out(view) for view in views],
+        outlook=[
+            OutlookMonthOut(
+                month=str(m.month),
+                currency=currency.value,
+                announced=money_out(m.announced),
+                expected=money_out(m.expected),
+            )
+            for currency, months in data.outlook.items()
+            for m in months
+        ],
     )
 
 
