@@ -1,0 +1,58 @@
+                NOTA DE NEGOCIAÇÃO
+                                                           Nr. nota Folha Data pregão
+                                                            1001 1 10/03/2026
+                  CORRETORA INVENTADA CCTVM S.A.
+     Negócios realizados
+     Q Negociação C/V Tipo mercado Prazo Especificação do título Obs. (*) Quantidade Preço / Ajuste Valor Operação / Ajuste D/C
+ 1-BOVESPA C VISTA      FII INVENTADO LOG      ABCD11 CI @ 10     100,00     1.000,00 D
+ 1-BOVESPA C FRACIONARIO EMPRESA INVENTADA ON NM # 5     10,00     50,00 D
+     Resumo dos Negócios                 Resumo Financeiro
+     Debêntures                        0,00 Clearing
+     Vendas à vista                    0,00 Valor líquido das operações 1.050,00 D
+     Compras à vista                   0,00 Taxa de liquidação         0,29 D
+     Opções - compras                  0,00 Taxa de Registro             0,00
+     Opções - vendas                   0,00 Total CBLC                   0,00
+     Operações à termo                 0,00 Bolsa
+     Valor das oper. c/ títulos públ. (v. nom.) 0,00 Taxa de termo/opções 0,00
+     Valor das operações               0,00 Taxa A.N.A.                  0,00
+                                         Emolumentos                     0,05 D
+                                         Taxa de Transf. de Ativos       0,00
+     Especificações diversas             Total Bovespa / Soma            0,00
+                                         Custos Operacionais
+                                         Taxa Operacional                4,90 D
+     A coluna Q indica liquidação no Agente do Qualificado.   Execução   0,00
+                                         Taxa de Custódia                0,00
+                                         Impostos                        0,00
+                                         I.R.R.F. s/ operações, base R$550,00 0,00
+                                         Outros                          0,00
+                                         Total Custos / Despesas         0,00
+     (*) Observações A - Posição futuro T - Liquidação pelo Bruto Líquido para 12/03/2026 1.055,24 D
+
+                NOTA DE NEGOCIAÇÃO
+                                                           Nr. nota Folha Data pregão
+                                                            1002 1 10/03/2026
+                  CORRETORA INVENTADA CCTVM S.A.
+     Negócios realizados
+     Q Negociação C/V Tipo mercado Prazo Especificação do título Obs. (*) Quantidade Preço / Ajuste Valor Operação / Ajuste D/C
+ 1-BOVESPA V VISTA      EMPRESA INVENTADA PN N2 100     5,50     550,00 C
+     Resumo dos Negócios                 Resumo Financeiro
+     Debêntures                        0,00 Clearing
+     Vendas à vista                    0,00 Valor líquido das operações 550,00 C
+     Compras à vista                   0,00 Taxa de liquidação         0,15 D
+     Opções - compras                  0,00 Taxa de Registro             0,00
+     Opções - vendas                   0,00 Total CBLC                   0,00
+     Operações à termo                 0,00 Bolsa
+     Valor das oper. c/ títulos públ. (v. nom.) 0,00 Taxa de termo/opções 0,00
+     Valor das operações               0,00 Taxa A.N.A.                  0,00
+                                         Emolumentos                     0,03 D
+                                         Taxa de Transf. de Ativos       0,00
+     Especificações diversas             Total Bovespa / Soma            0,00
+                                         Custos Operacionais
+                                         Taxa Operacional                0,00 D
+     A coluna Q indica liquidação no Agente do Qualificado.   Execução   0,00
+                                         Taxa de Custódia                0,00
+                                         Impostos                        0,00
+                                         I.R.R.F. s/ operações, base R$550,00 0,02
+                                         Outros                          0,00
+                                         Total Custos / Despesas         0,00
+     (*) Observações A - Posição futuro T - Liquidação pelo Bruto Líquido para 12/03/2026 549,80 C

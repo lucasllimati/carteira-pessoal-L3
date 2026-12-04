@@ -35,3 +35,4 @@ Planos gerados por `/new-feature` (`AAAA-MM-DD-<slug>.md`).
 | `2026-11-29-edit-imported.md` | Editar e excluir negociações e proventos vindos de arquivo: correção no lugar (mesma chave, `edited_at`), exclusão com a chave lembrada (`import_exclusions`), reimportar não traz de volta; provento manual editável; estimado só se exclui. |
 | `2026-11-30-insights-and-charts.md` | Fases depois da rodada de usabilidade: visão consolidada (patrimônio líquido, taxa de poupança, reserva em meses, proventos × gastos), rentabilidade contra índices, Finanças F3, proventos e metas, gráficos da carteira, fechamento do mês, avisos, notas de corretagem e família; regras comuns e o desenho da fase 1. |
 | `2026-12-04-revisao-geral.md` | Achados da revisão de UX e de dados, priorizados, com o que já foi feito |
+| `2026-12-04-brokerage-notes.md` | Notas de corretagem (leitor, importação na tela) e de empréstimo (aluguel, IRPF) |

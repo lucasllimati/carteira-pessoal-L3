@@ -1,0 +1,21 @@
+# custos-001: rateio dos custos da nota de corretagem pelo valor de cada operação
+
+- Fonte: Perguntas e Respostas IRPF 2026, pergunta 708; [IN RFB 1.585/2015](http://normas.receita.fazenda.gov.br/sijut2consulta/link.action?idAto=67494), art. 56, §§ 3º e 4º (os custos entram no custo de aquisição e saem do valor de venda; com várias operações, rateio por valor).
+- Vigência aplicável: IN em vigor desde 31/8/2015.
+- Teste: `apps/api/tests/domain/test_brokerage.py`::test_costs_are_split_by_value_and_add_up_to_the_cent e ::test_a_bigger_trade_takes_a_bigger_share.
+
+## Entrada
+
+| nota | operações (valor) | custos |
+|---|---|---|
+| A | 1.000,00; 1.000,00; 1.000,00 | R$ 1,00 |
+| B | 3.000,00; 1.000,00 | R$ 4,00 |
+
+## Cálculo
+
+Parte de cada operação = custos × valor da operação ÷ soma dos valores, truncada a centavos; os centavos que sobram vão para as maiores frações, na ordem da nota (escolha do app: nenhuma fonte define o arredondamento, dúvida 16). O IRRF da nota não entra nos custos.
+
+## Esperado
+
+- A: R$ 0,34; R$ 0,33; R$ 0,33.
+- B: R$ 3,00; R$ 1,00.
