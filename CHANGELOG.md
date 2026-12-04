@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.25.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.24.0...v1.25.0) (2026-12-04)
+
+
+### Features
+
+* **web:** name the investment and everyday menus apart ([b2f158a](https://github.com/lucasllimati/carteira-pessoal-L3/commit/b2f158a3bf4eba2e2e3a5f5da96747ecc2edfcca))
+
 ## [1.24.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.23.0...v1.24.0) (2026-12-04)
 
 
