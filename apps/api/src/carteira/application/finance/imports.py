@@ -348,6 +348,8 @@ def import_statement(
             file_sha256=sha,
             rows_read=read,
             rows_inserted=0,
+            bank_balance=statement.balance,
+            bank_balance_date=statement.balance_date,
         )
     )
     inserted = fin.repo.add_transactions(fin.user_id, row.id, new)
@@ -399,6 +401,31 @@ def list_imports(fin: Finance) -> list[FinanceImportRow]:
     return list(fin.repo.imports(fin.user_id))
 
 
+def _balance_after(
+    fin: Finance, gone: FinanceImportRow
+) -> tuple[FinanceAccountRow, Decimal | None, date | None] | None:
+    """O saldo do banco que a conta deve mostrar sem a importação `gone`: o mais recente
+    das que sobram. Só mexe se o saldo atual é o que ela trouxe (importações antigas, sem
+    o saldo guardado, não mudam nada)."""
+    account = fin.repo.account(fin.user_id, gone.account_id)
+    if (
+        account is None
+        or gone.bank_balance is None
+        or account.bank_balance != gone.bank_balance
+        or account.bank_balance_date != gone.bank_balance_date
+    ):
+        return None
+    left = [
+        row
+        for row in fin.repo.imports(fin.user_id)
+        if row.id != gone.id and row.account_id == gone.account_id and row.bank_balance is not None
+    ]
+    if not left:
+        return account, None, None
+    latest = max(left, key=lambda r: (r.bank_balance_date or date.min, r.created_at))
+    return account, latest.bank_balance, latest.bank_balance_date
+
+
 def undo_import(fin: Finance, import_id: uuid.UUID) -> None:
     """Os lançamentos da importação saem; as transferências ligadas a eles se desfazem (o
     outro lado volta às regras); o número da conta que ela gravou é esquecido."""
@@ -418,7 +445,11 @@ def undo_import(fin: Finance, import_id: uuid.UUID) -> None:
         # trocado ou outro extrato pode ter gravado outro depois).
         if account is not None and account.number_mac == found.saved_number_mac:
             account.number_mac = account.number_last4 = None
+    restore = _balance_after(fin, found)
     fin.repo.delete_import(fin.user_id, import_id)
+    if restore is not None:
+        account_row, balance, day = restore
+        account_row.bank_balance, account_row.bank_balance_date = balance, day
     fin.audit.record(fin.user_id, "finance.import_undone", "importação desfeita")
 
 

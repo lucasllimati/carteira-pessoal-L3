@@ -248,6 +248,7 @@ Por pessoa (não por carteira de investimentos). FKs compostas `(user_id, ...)`:
 | file_sha256 | VARCHAR(64) | não | P3 | Hash do arquivo (único por conta: o mesmo arquivo responde "já importado") |
 | rows_read / rows_inserted | INTEGER | não | P3 | Contagens |
 | saved_number_mac | VARCHAR(64) | sim | P1 (HMAC) | O HMAC do número da conta que esta importação gravou: desfazer o esquece, só se a conta ainda tiver esse número |
+| bank_balance / bank_balance_date | NUMERIC(20,2) / DATE | sim | P2 | Saldo informado pelo banco no arquivo (desde a 0027) |
 
 ### `finance_transactions`
 
