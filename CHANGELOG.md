@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.22.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.21.1...v1.22.0) (2026-12-04)
+
+
+### Features
+
+* **web:** shortcuts to Finanças from the add button and tab links ([77bbbf1](https://github.com/lucasllimati/carteira-pessoal-L3/commit/77bbbf1382013bd0dcf9ed76427fb27cc58c8e29))
+
 ## [1.21.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.21.0...v1.21.1) (2026-12-04)
 
 
