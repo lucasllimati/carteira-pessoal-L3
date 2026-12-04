@@ -12,6 +12,7 @@ import { formatMonthLong } from "@/lib/format";
 import { AccountsTab } from "./accounts-tab";
 import { BudgetTab } from "./budget-tab";
 import { CardsTab } from "./cards-tab";
+import { Glossary } from "./first-steps";
 import { ForecastTab } from "./forecast-tab";
 import { ImportTab } from "./import-tab";
 import { RulesTab } from "./rules-tab";
@@ -104,6 +105,8 @@ export function FinanceView() {
       {tab !== "accounts" && tab !== "import" && tab !== "rules" && (
         <MonthNav month={month} onChange={setMonth} />
       )}
+
+      <Glossary />
 
       {failed && (
         <LoadError
