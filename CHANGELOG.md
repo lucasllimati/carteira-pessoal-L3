@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.22.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.22.0...v1.22.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* **finance:** undoing an import restores the bank balance ([106969c](https://github.com/lucasllimati/carteira-pessoal-L3/commit/106969c135ca88ba1dc8516639c6044ab1497862))
+* **web:** make the overview income chart readable ([9826449](https://github.com/lucasllimati/carteira-pessoal-L3/commit/9826449c83c07b9d014afefb6dfea3b4a7b20725))
+
 ## [1.22.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.21.1...v1.22.0) (2026-12-04)
 
 
