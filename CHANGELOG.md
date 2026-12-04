@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.21.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.20.0...v1.21.0) (2026-12-04)
+
+
+### Features
+
+* **finance:** categories that stay out of income and spending totals ([2a2f19c](https://github.com/lucasllimati/carteira-pessoal-L3/commit/2a2f19cc4631d7e806ead4d595f6460c8084ef30))
+* **finance:** flag likely own-account transfers in the batch preview ([3ce5e56](https://github.com/lucasllimati/carteira-pessoal-L3/commit/3ce5e56a973d7142f6a5430f1d1a147d76809320))
+* **web:** what changed by category in the month close ([d4d12f2](https://github.com/lucasllimati/carteira-pessoal-L3/commit/d4d12f20879a9c2d33c6b52d9b7593a9112950c5))
+
 ## [1.20.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.19.0...v1.20.0) (2026-12-04)
 
 
