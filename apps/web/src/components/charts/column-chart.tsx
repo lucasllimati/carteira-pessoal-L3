@@ -23,12 +23,21 @@ export type ChartColumn = {
 };
 
 const MAX_LABELS = 7;
+// Tetos "redondos" e próximos do maior valor: com 1,2 mil, o eixo vai a 1,5 mil, não a 2 mil.
+const CEILINGS = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
 
 function niceCeiling(value: number): number {
   if (value <= 0) return 1;
   const power = 10 ** Math.floor(Math.log10(value));
-  const step = [1, 2, 2.5, 5, 10].find((candidate) => candidate * power >= value) ?? 10;
+  const step = CEILINGS.find((candidate) => candidate * power >= value) ?? 10;
   return step * power;
+}
+
+/** Onde fica o valor escrito: logo acima da coluna; se o traço de referência está colado
+ * ao topo dela, acima do traço (para o texto não cair em cima da linha). */
+function labelBase(top: number, marker: number | null, span: number): number {
+  if (marker === null) return top;
+  return marker >= top - span * 0.04 && marker - top < span * 0.1 ? marker : top;
 }
 
 export function ColumnChart({
@@ -40,6 +49,9 @@ export function ColumnChart({
   stacked = false,
   markers,
   heightClass = "h-56",
+  barClass = "max-w-7",
+  maxLabels = MAX_LABELS,
+  valueLabels,
 }: {
   columns: ChartColumn[];
   series: ChartSeries[];
@@ -50,6 +62,12 @@ export function ColumnChart({
   /** Um valor por coluna (null = sem traço), na mesma escala das colunas. */
   markers?: (number | null)[];
   heightClass?: string;
+  /** Largura máxima da barra (gráficos largos pedem barras mais cheias). */
+  barClass?: string;
+  /** Quantos rótulos no eixo X antes de pular meses (em tela estreita, sempre metade). */
+  maxLabels?: number;
+  /** Texto escrito sobre a coluna (seletivo: o maior, o atual); null = nada. */
+  valueLabels?: (string | null)[];
 }) {
   const [active, setActive] = useState<number | null>(null);
   if (columns.length === 0) return null;
@@ -70,7 +88,7 @@ export function ColumnChart({
   const bottom = diverging && down > 0 ? Math.max(raw.bottom, top / 4) : 0;
   const span = top + bottom;
   const axis = (top / span) * 100; // % da altura acima do eixo
-  const step = Math.ceil(columns.length / MAX_LABELS);
+  const step = Math.ceil(columns.length / maxLabels);
   const current = active === null ? null : columns[active];
 
   return (
@@ -119,7 +137,7 @@ export function ColumnChart({
                   className="focus-visible:outline-brand absolute inset-0 rounded-md focus-visible:outline-2"
                 >
                   <span
-                    className={`absolute left-1/2 w-[58%] max-w-7 -translate-x-1/2 transition-opacity ${stacked && second > 0 ? "" : "rounded-t-[4px]"} ${series[0]?.colorClass} ${highlighted ? "" : "opacity-40"}`}
+                    className={`absolute left-1/2 w-[58%] ${barClass} -translate-x-1/2 transition-opacity ${stacked && second > 0 ? "" : "rounded-t-[4px]"} ${series[0]?.colorClass} ${highlighted ? "" : "opacity-40"}`}
                     style={{
                       bottom: `${100 - axis}%`,
                       height: first > 0 ? `max(2px, ${(first / span) * 100}%)` : 0,
@@ -127,13 +145,24 @@ export function ColumnChart({
                   />
                   {stacked && second > 0 && (
                     <span
-                      className={`absolute left-1/2 w-[58%] max-w-7 -translate-x-1/2 rounded-t-[4px] transition-opacity ${series[1]?.colorClass} ${highlighted ? "" : "opacity-40"}`}
+                      className={`absolute left-1/2 w-[58%] ${barClass} -translate-x-1/2 rounded-t-[4px] transition-opacity ${series[1]?.colorClass} ${highlighted ? "" : "opacity-40"}`}
                       style={{
                         // 2px de espaço sobre a primeira série (a ponta arredondada fica no topo).
                         bottom: `calc(${100 - axis + (first / span) * 100}% + ${first > 0 ? 2 : 0}px)`,
                         height: `max(2px, ${(second / span) * 100}%)`,
                       }}
                     />
+                  )}
+                  {valueLabels?.[index] && (
+                    <span
+                      aria-hidden="true"
+                      className="text-ink bg-surface pointer-events-none absolute left-1/2 z-[1] -translate-x-1/2 rounded px-1 text-xs font-medium whitespace-nowrap tabular-nums max-sm:text-[11px]"
+                      style={{
+                        bottom: `calc(${100 - axis + (labelBase(first + (stacked ? second : 0), marker, span) / span) * 100}% + 6px)`,
+                      }}
+                    >
+                      {valueLabels[index]}
+                    </span>
                   )}
                   {marker !== null && marker > 0 && (
                     <span
@@ -143,7 +172,7 @@ export function ColumnChart({
                   )}
                   {diverging && (
                     <span
-                      className={`absolute left-1/2 w-[58%] max-w-7 -translate-x-1/2 rounded-b-[4px] transition-opacity ${series[1]?.colorClass} ${highlighted ? "" : "opacity-40"}`}
+                      className={`absolute left-1/2 w-[58%] ${barClass} -translate-x-1/2 rounded-b-[4px] transition-opacity ${series[1]?.colorClass} ${highlighted ? "" : "opacity-40"}`}
                       style={{
                         top: `${axis}%`,
                         height: second > 0 ? `max(2px, ${(second / span) * 100}%)` : 0,

@@ -27,8 +27,9 @@ import { portfolioAlerts } from "@/lib/alerts";
 import * as api from "@/lib/api";
 import type { ClassSlice, CurrencySummary, Position, ReserveOverview } from "@/lib/api";
 import { CLASS_LABEL } from "@/lib/classes";
-import { progressPercent } from "@/lib/decimal";
+import { progressPercent, subtractMoney, sumMoney } from "@/lib/decimal";
 import { currentMonth } from "@/lib/finance";
+import { todayIso } from "@/lib/forms";
 import { averageExpense, closedMonths, monthsLabel, reserveMonths } from "@/lib/insights";
 import type { CurrencyCode } from "@/lib/format";
 import {
@@ -478,6 +479,31 @@ function IncomeCard({
           .slice(-12)
       : [];
 
+  // O que ainda vai cair neste mês, empilhado sobre o recebido (o resto está em Proventos).
+  const today = todayIso();
+  const stillThisMonth =
+    state.kind === "ready"
+      ? sumMoney(
+          state.data.events
+            .filter(
+              (e) =>
+                e.currency === currency &&
+                e.pay_date > today &&
+                e.pay_date.startsWith(currentMonth()),
+            )
+            .map((e) => e.amount),
+        )
+      : "0.00";
+  // A série da API soma o mês inteiro: no mês atual, o recebido é ela menos o que falta cair.
+  const received = months.map((m) =>
+    m.month === currentMonth() ? subtractMoney(m.amount, stillThisMonth) : m.amount,
+  );
+  const values = months.map((m, i) => ({
+    got: toChartNumber(received[i]),
+    soon: m.month === currentMonth() ? toChartNumber(stillThisMonth) : 0,
+  }));
+  const best = Math.max(0, ...values.map((v) => v.got));
+
   return (
     <section
       aria-labelledby="proventos-resumo"
@@ -527,16 +553,33 @@ function IncomeCard({
             </p>
           )}
           <ColumnChart
-            heightClass="h-28"
-            ariaLabel="Proventos dos últimos 12 meses"
-            series={[{ name: "Recebido", colorClass: "bg-series-1" }]}
+            heightClass="h-52 sm:h-64"
+            barClass="max-w-14"
+            maxLabels={12}
+            stacked
+            ariaLabel="Proventos dos últimos 12 meses, com a média e o que falta cair no mês"
+            series={[
+              { name: "Recebido", colorClass: "bg-series-1" },
+              { name: "A receber neste mês", colorClass: "bg-series-2" },
+              { name: "Média de 12 meses", colorClass: "bg-ink", kind: "mark" },
+            ]}
+            markers={months.map(() => toChartNumber(summary.monthly_average))}
+            valueLabels={months.map((m, i) => {
+              const current = m.month === currentMonth();
+              if (hidden || (!current && values[i].got !== best) || best === 0) return null;
+              return formatCompactMoney(values[i].got + values[i].soon, currency, false);
+            })}
             formatTick={(value) => formatCompactMoney(value, currency, hidden)}
-            columns={months.map((m) => ({
+            columns={months.map((m, i) => ({
               key: m.month,
               label: formatMonth(m.month),
               title: formatMonthLong(m.month),
-              values: [toChartNumber(m.amount)],
-              texts: [formatMoney(m.amount, currency, hidden)],
+              values: [values[i].got, values[i].soon],
+              texts: [
+                formatMoney(m.amount, currency, hidden),
+                formatMoney(m.month === currentMonth() ? stillThisMonth : "0.00", currency, hidden),
+                formatMoney(summary.monthly_average, currency, hidden),
+              ],
             }))}
           />
         </>
