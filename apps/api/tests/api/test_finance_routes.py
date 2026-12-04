@@ -746,3 +746,27 @@ def test_what_others_still_owe_adds_every_month_and_is_never_negative(api: TestC
     assert owed() == "0.00"
     sign_up(api, "bia@example.com")
     assert owed() == "0.00"
+
+
+def test_undoing_an_import_brings_back_the_bank_balance_of_the_ones_left(
+    api: TestClient,
+) -> None:
+    sign_up(api)
+    bank = account(api)
+
+    def with_balance(fitid: str, balance: str, day: str) -> bytes:
+        ledger = f"<LEDGERBAL><BALAMT>{balance}<DTASOF>202611{day}</LEDGERBAL>"
+        return ofx(line(fitid, "-1.00")).replace(b"</STMTRS>", ledger.encode() + b"</STMTRS>")
+
+    def shown() -> tuple[object, object]:
+        item = accounts(api)["Conta Inter"]
+        return item["bank_balance"], item["bank_balance_date"]
+
+    first = upload(api, bank, with_balance("A1", "500.00", "10"))["import_id"]
+    second = upload(api, bank, with_balance("A2", "900.00", "20"))["import_id"]
+    assert shown() == ("900.00", "2026-11-20")
+
+    assert api.delete(f"/finance/imports/{second}", headers=WEB).status_code == 204
+    assert shown() == ("500.00", "2026-11-10")
+    assert api.delete(f"/finance/imports/{first}", headers=WEB).status_code == 204
+    assert shown() == (None, None)
