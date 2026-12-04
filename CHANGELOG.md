@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.20.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.19.0...v1.20.0) (2026-12-04)
+
+
+### Features
+
+* **goals:** saved net worth and passive income goals ([9fbebb4](https://github.com/lucasllimati/carteira-pessoal-L3/commit/9fbebb48cce4b93f767bc4986b74bb28f05df0d0))
+
 ## [1.19.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.18.0...v1.19.0) (2026-12-04)
 
 
