@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.19.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.18.0...v1.19.0) (2026-12-04)
+
+
+### Features
+
+* **web:** first steps and a short glossary in Finanças ([a20bcda](https://github.com/lucasllimati/carteira-pessoal-L3/commit/a20bcda2b0796bfae855df35bb6511e9eec6f73a))
+* **web:** first steps and a short glossary in Finanças ([60bc385](https://github.com/lucasllimati/carteira-pessoal-L3/commit/60bc385aba82344c45fd4de8b9c04a4ec7c1f547))
+
 ## [1.18.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.17.0...v1.18.0) (2026-12-04)
 
 
