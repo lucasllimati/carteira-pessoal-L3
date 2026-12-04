@@ -64,16 +64,16 @@ def test_costs_leave_the_withheld_tax_out() -> None:
 
 
 @pytest.mark.fiscal
-def test_fees_without_a_source_are_kept_apart_from_the_cost() -> None:
-    """Dúvida 22: só corretagem, emolumentos e liquidação entram no custo."""
+def test_every_fee_listed_in_the_note_is_a_cost_and_a_credit_reduces_it() -> None:
+    """Perguntão IRPF 2026, pergunta 708 (caso custos-001): "corretagens, emolumentos etc."."""
     changed = BUY.replace(
         "Taxa de Custódia                0,00", "Taxa de Custódia                2,00 D"
-    )
-    changed = changed.replace("1.055,24 D", "1.057,24 D")
+    ).replace("Outros                          0,00", "Outros                          0,50 C")
+    changed = changed.replace("1.055,24 D", "1.056,74 D")
 
     [note] = parse_notes(changed).notes
 
-    assert (note.costs, note.other_costs) == (Decimal("5.24"), Decimal("2.00"))
+    assert note.costs == Decimal("6.74")
 
 
 def test_a_note_continued_on_a_second_page_is_one_note() -> None:

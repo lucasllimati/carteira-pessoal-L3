@@ -1,12 +1,12 @@
 """Nota de corretagem: as operações, o rateio dos custos e o casamento com o que já está
 nos lançamentos (a B3 traz o negócio sem as taxas; a nota traz as taxas; ADR 0002).
 
-- **Rateio:** os custos da nota com fonte (corretagem, emolumentos, liquidação; as
-  outras taxas ficam à parte, dúvida 22) entram no custo da
-  compra e saem do valor da venda, repartidos pelo valor de cada operação (Perguntão IRPF
-  2026, pergunta 708; IN RFB 1.585/2015, art. 56, §§ 3º e 4º; caso `custos-001`). O IRRF
-  não é custo. Nenhuma fonte define os centavos (dúvida 16): os que sobram vão para as
-  maiores frações, na ordem da nota, e a soma fecha.
+- **Rateio:** as despesas destacadas na nota (corretagem, emolumentos etc.) entram no
+  custo da compra e saem do valor da venda (Perguntão IRPF 2026, pergunta 708; Lei
+  8.383/1991, art. 27; RIR/2018, art. 841, § 2º; IN RFB 1.585/2015, art. 56, § 3º),
+  repartidas pelo valor de cada operação (caso `custos-001`). O IRRF não é despesa.
+  Nenhuma fonte define os centavos (dúvida 16): os que sobram vão para as maiores
+  frações, na ordem da nota, e a soma fecha.
 - **Casamento:** mesmo tipo, quantidade e preço (até 1 centavo), na data do pregão ou na
   da liquidação (o extrato de Movimentação usa a liquidação, ADR 0004). A nota de ações
   não traz o código; quando traz (FII), ele decide. Na dúvida, a pessoa escolhe.
@@ -41,8 +41,7 @@ class BrokerageNote:
     trade_date: date
     settlement_date: date
     trades: tuple[NoteTrade, ...]
-    costs: Decimal  # corretagem, emolumentos e liquidação: o que se reparte
-    other_costs: Decimal  # as demais taxas da nota, fora do custo até a dúvida 22
+    costs: Decimal  # despesas destacadas na nota, o que se reparte (sem o IRRF)
     withheld: Decimal  # IRRF informado na nota
 
 

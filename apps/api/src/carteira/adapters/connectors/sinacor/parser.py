@@ -31,15 +31,16 @@ _TRADE = re.compile(
 )
 _TICKER = re.compile(r"\b([A-Z]{4}\d{1,2})F?\b")
 _OBSERVATION = re.compile(r"[#@\d]+|D")
-# Custos com fonte (Perguntão 2026, pergunta 708): corretagem ("Taxa Operacional"),
-# emolumentos e liquidação.
-_COSTS = ("Taxa de liquidação", "Emolumentos", "Taxa Operacional")
-# As outras taxas entram na conferência dos totais, mas não no custo (dúvida 22).
-_OTHER_COSTS = (
+# Despesas destacadas na nota: todas entram no custo (Perguntão 2026, pergunta 708:
+# "corretagens, emolumentos etc."). Crédito (`C`) abate o que foi pago. O IRRF não é despesa.
+_COSTS = (
+    "Taxa de liquidação",
     "Taxa de Registro",
     "Taxa de termo/opções",
     "Taxa A.N.A.",
+    "Emolumentos",
     "Taxa de Transf. de Ativos",
+    "Taxa Operacional",
     "Execução",
     "Taxa de Custódia",
     "Impostos",
@@ -101,9 +102,9 @@ def _signed(value: str, letter: str | None) -> Decimal:
     return -_number(value) if letter == "C" else _number(value)
 
 
-def _sum(text: str, labels: tuple[str, ...]) -> Decimal:
+def _costs(text: str) -> Decimal:
     total = _ZERO.quantize(_CENT)
-    for label in labels:
+    for label in _COSTS:
         found = re.search(re.escape(label) + r"\s+" + _MONEY + r"(?:[ \t]+([DC])\b)?", text)
         if found:
             total += _signed(found[1], found[2])
@@ -117,17 +118,16 @@ def _close(number: str, day: date, trades: list[NoteTrade], text: str) -> Broker
     traded = sum((t.value if t.side is TradeSide.BUY else -t.value for t in trades), _ZERO)
     stated = _signed(operations[1], operations[2])
     paid = _signed(settlement[2], settlement[3])
-    costs, other = _sum(text, _COSTS), _sum(text, _OTHER_COSTS)
+    costs = _costs(text)
     found = _WITHHELD.search(text)
     if found is None and "I.R.R.F." in text:
         raise _NoteError("não deu para ler o IRRF informado.")
     withheld = _number(found[1]) if found else _ZERO.quantize(_CENT)
-    gap = paid - stated - costs - other
-    gaps = (gap, gap - withheld)
+    gaps = (paid - stated - costs, paid - stated - costs - withheld)
     if abs(traded - stated) > _CENT or all(abs(gap) > _CENT for gap in gaps) or costs < 0:
         raise _NoteError("os totais da nota não fecham com os negócios e as taxas lidas.")
     settles = _date(settlement[1])
-    return BrokerageNote(number, day, settles, tuple(trades), costs, other, withheld)
+    return BrokerageNote(number, day, settles, tuple(trades), costs, withheld)
 
 
 def _sheet(

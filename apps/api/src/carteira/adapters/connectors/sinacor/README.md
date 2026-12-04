@@ -15,8 +15,7 @@ da página. Ainda não abre o PDF nem grava nada: isso vem com a tela de importa
 | "Nr. nota Folha Data pregão" | número e data do pregão |
 | Linhas `…-BOVESPA C/V VISTA ou FRACIONARIO` | negócio: título, código (só quando a nota traz, como nos FIIs), quantidade, preço e valor |
 | "Líquido para dd/mm/aaaa" | data de liquidação |
-| Taxa de liquidação, emolumentos e taxa operacional | custos a repartir (`C` abate) |
-| Registro, termo/opções, A.N.A., transferência de ativos, execução, custódia, impostos e outros | `other_costs`: conferem os totais, fora do custo (dúvida 22) |
+| Taxas de liquidação, registro, termo/opções, A.N.A., emolumentos, transferência de ativos, operacional, execução, custódia, impostos e outros | custos a repartir (`C` abate); Perguntão 2026, pergunta 708 |
 | "I.R.R.F. s/ operações" | imposto retido, fora dos custos |
 
 ## Regras e recusas
