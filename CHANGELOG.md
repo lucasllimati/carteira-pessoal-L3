@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.24.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.23.0...v1.24.0) (2026-12-04)
+
+
+### Features
+
+* **web:** say why the transactions list is empty and offer the way out ([a590ad5](https://github.com/lucasllimati/carteira-pessoal-L3/commit/a590ad5f1c0a08cbc49fe2b20120309691ad69da))
+
+
+### Bug Fixes
+
+* **backup:** count finance tables and goals in the restore check ([32e1a09](https://github.com/lucasllimati/carteira-pessoal-L3/commit/32e1a09c7673d21c467c1425a1b8513e4939d0f6))
+
 ## [1.23.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.22.1...v1.23.0) (2026-12-04)
 
 
