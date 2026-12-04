@@ -1338,6 +1338,8 @@ export type FinanceRule = {
 };
 
 export type FinanceSummary = {
+  /** Saldo de "Para terceiros (a receber)" em todo o histórico, em reais. */
+  owed: string;
   month: string;
   accounts: FinanceAccount[];
   totals: import("./finance").CategoryTotal[];

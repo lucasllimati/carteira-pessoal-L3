@@ -311,3 +311,8 @@ Mobile-first, "ocultar valores" em tudo, estados de carregando, vazio e erro, e 
 - **Entregue:** escolher vários OFX, CSV ou XLSX de uma vez; prévia e importação do lote numa chamada cada; a conta de cada arquivo vem do número do OFX (ou a padrão), trocável; resumo por arquivo e linhas fechadas.
 - **Decisões (do construtor):** até 20 arquivos e 2 MB somados (o limite de corpo do servidor não mudou); planilha de formato novo é importada sozinha, para escolher as colunas.
 - **Fica para depois:** marcar na prévia as transferências entre contas próprias.
+
+## "Te devem" no Resumo (2026-12-04)
+
+- **Entregue:** cartão com o saldo de "Para terceiros (a receber)" em todo o histórico (pagou por alguém menos devoluções).
+- **Decisão (do construtor):** a categoria é achada pelo nome padrão; renomeada, o cartão some.

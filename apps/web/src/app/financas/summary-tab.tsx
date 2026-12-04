@@ -70,6 +70,24 @@ export function SummaryTab({
         <MonthNumbers summary={data} hidden={hidden} />
       </section>
 
+      {data.owed !== "0.00" && (
+        <section
+          aria-labelledby="fin-owed"
+          className="bg-surface border-line rounded-2xl border p-4"
+        >
+          <h2 id="fin-owed" className="text-muted text-sm">
+            Te devem
+          </h2>
+          <p className="text-xl font-semibold tabular-nums">
+            {formatMoney(data.owed, "BRL", hidden)}
+          </p>
+          <p className="text-muted text-xs">
+            Saldo de &quot;Para terceiros (a receber)&quot; desde o começo: o que você pagou por
+            alguém menos o que já devolveram.
+          </p>
+        </section>
+      )}
+
       <section aria-labelledby="fin-accounts" className="flex flex-col gap-3">
         <h2 id="fin-accounts" className="font-semibold">
           Contas
