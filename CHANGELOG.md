@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.27.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.26.0...v1.27.0) (2026-12-04)
+
+
+### Features
+
+* **overview:** count dollar amounts in net worth at the PTAX rate ([a5c39e6](https://github.com/lucasllimati/carteira-pessoal-L3/commit/a5c39e6de6bbd95562636052d42afbd9991fcebd))
+
 ## [1.26.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.25.0...v1.26.0) (2026-12-04)
 
 
