@@ -9,6 +9,7 @@ import {
   filterRules,
   suggestionName,
   calendarWeeks,
+  nextDueDate,
   tabFromQuery,
   firstSteps,
   batchFileSummary,
@@ -306,5 +307,17 @@ describe("tabFromQuery", () => {
     expect(tabFromQuery("lancamentos")).toBe("transactions");
     expect(tabFromQuery("qualquer")).toBe("summary");
     expect(tabFromQuery(null)).toBe("summary");
+  });
+});
+
+describe("nextDueDate", () => {
+  it("is this month while the day has not passed, else the next one", () => {
+    expect(nextDueDate("2026-12-04", 10)).toBe("2026-12-10");
+    expect(nextDueDate("2026-12-10", 10)).toBe("2026-12-10");
+    expect(nextDueDate("2026-12-11", 10)).toBe("2027-01-10");
+  });
+
+  it("falls on the last day of a shorter month", () => {
+    expect(nextDueDate("2027-02-01", 31)).toBe("2027-02-28");
   });
 });

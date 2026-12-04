@@ -4,20 +4,20 @@ Feita com os agentes `ux-ui-reviewer` e `data-engineer`, só leitura do código 
 nem visto em tela real). Veredito: base sólida (isolamento, estados, ocultar valores);
 pesam a chegada a Finanças no celular e leituras do histórico inteiro.
 
-| #   | Quem  | Gravidade | Achado                                                                                    | Esforço | Estado           |
-| --- | ----- | --------- | ----------------------------------------------------------------------------------------- | ------- | ---------------- |
-| 1   | UX    | alta      | O "+" do celular não levava a gasto nem a extrato de Finanças                             | M       | feito            |
-| 2   | UX    | alta      | Aba de Finanças sem link direto; recarregar voltava ao Resumo                             | P/M     | feito            |
-| 3   | UX    | alta      | Visão geral mostra saldo de cartão sem vencimento nem atalho para pagar                   | M       |                  |
-| 4   | UX    | média     | Oito abas em duas ou três linhas no celular, com alvo pequeno                             | M       |                  |
-| 5   | UX    | média     | Depois de importar não há "ver lançamentos" do mês importado                              | M       |                  |
-| 6   | UX    | média     | Calendário aperta em 360 px; tabela por categoria perde o nome ao rolar                   | P/M     |                  |
-| 7   | UX    | média     | Lista de lançamentos vazia não separa "sem conta", "mês vazio" e "filtro"                 | P       |                  |
-| 8   | UX    | média     | "Lançamentos" e "Importar" nomeiam coisas da bolsa e do banco                             | P       | parcial (no "+") |
-| 9   | Dados | média     | `backup-check` não conta tabelas de Finanças nem metas                                    | P       |                  |
-| 10  | Dados | média     | Fatura e limite releem todo o histórico do cartão                                         | M       |                  |
-| 11  | Dados | média     | Criar, editar e testar regra decifram todos os lançamentos                                | M       |                  |
-| 12  | Dados | média     | Desfazer importação não reverte o saldo informado pelo banco                              | M       |                  |
-| 13  | Dados | baixa     | `payment_account_id` sem FK; N+1 por cartão na previsão; falta medir índice por categoria | P       |                  |
+| #   | Quem  | Gravidade | Achado                                                                                    | Esforço | Estado                |
+| --- | ----- | --------- | ----------------------------------------------------------------------------------------- | ------- | --------------------- |
+| 1   | UX    | alta      | O "+" do celular não levava a gasto nem a extrato de Finanças                             | M       | feito                 |
+| 2   | UX    | alta      | Aba de Finanças sem link direto; recarregar voltava ao Resumo                             | P/M     | feito                 |
+| 3   | UX    | alta      | Visão geral mostra saldo de cartão sem vencimento nem atalho para pagar                   | M       | feito                 |
+| 4   | UX    | média     | Oito abas em duas ou três linhas no celular, com alvo pequeno                             | M       | feito                 |
+| 5   | UX    | média     | Depois de importar não há "ver lançamentos" do mês importado                              | M       |                       |
+| 6   | UX    | média     | Calendário aperta em 360 px; tabela por categoria perde o nome ao rolar                   | P/M     | parcial (coluna fixa) |
+| 7   | UX    | média     | Lista de lançamentos vazia não separa "sem conta", "mês vazio" e "filtro"                 | P       |                       |
+| 8   | UX    | média     | "Lançamentos" e "Importar" nomeiam coisas da bolsa e do banco                             | P       | parcial (no "+")      |
+| 9   | Dados | média     | `backup-check` não conta tabelas de Finanças nem metas                                    | P       |                       |
+| 10  | Dados | média     | Fatura e limite releem todo o histórico do cartão                                         | M       |                       |
+| 11  | Dados | média     | Criar, editar e testar regra decifram todos os lançamentos                                | M       |                       |
+| 12  | Dados | média     | Desfazer importação não reverte o saldo informado pelo banco                              | M       |                       |
+| 13  | Dados | baixa     | `payment_account_id` sem FK; N+1 por cartão na previsão; falta medir índice por categoria | P       |                       |
 
 Próximo sugerido: 12 (correto antes de bonito), 3, 9, 4.

@@ -1,12 +1,16 @@
 "use client";
 
+import Link from "next/link";
+
 import { ColumnChart } from "@/components/charts/column-chart";
 import { SignedMoney } from "@/components/finance";
 import type * as api from "@/lib/api";
-import { currentMonth, moneyPositions, monthResult } from "@/lib/finance";
+import { currentMonth, moneyPositions, monthResult, nextDueDate } from "@/lib/finance";
+import { todayIso } from "@/lib/forms";
 import { formatRate, savingsRate } from "@/lib/insights";
 import {
   formatCompactMoney,
+  formatDate,
   formatMoney,
   formatMonth,
   formatMonthLong,
@@ -34,6 +38,7 @@ export function MonthNumbers({
   const shown = compact ? positions.slice(0, 1) : positions;
   return (
     <div className="flex flex-col gap-3">
+      {compact && <CardDueDates accounts={summary.accounts} hidden={hidden} />}
       {shown.map((position) => {
         const result = monthResult(summary.trend, summary.month, position.currency);
         return (
@@ -191,4 +196,34 @@ function savedText(
   return rate.startsWith("-")
     ? `${base} · gastou ${formatRate(rate.slice(1), hidden)} a mais do que entrou`
     : `${base} · guardou ${formatRate(rate, hidden)}`;
+}
+
+/**
+ * Cartões com dívida e dia de vencimento: quando vence o próximo e quanto o cartão deve
+ * hoje (o saldo, não só a fatura que vence), com o atalho para a aba Cartões.
+ */
+function CardDueDates({ accounts, hidden }: { accounts: api.FinanceAccount[]; hidden: boolean }) {
+  const today = todayIso();
+  const due = accounts
+    .filter(
+      (a) => a.kind === "credit_card" && !a.archived && a.due_day && a.balance.startsWith("-"),
+    )
+    .map((a) => ({ card: a, on: nextDueDate(today, a.due_day as number) }))
+    .sort((a, b) => a.on.localeCompare(b.on))
+    .slice(0, 3);
+  if (due.length === 0) return null;
+  return (
+    <ul className="bg-mist flex flex-col gap-1 rounded-xl p-3 text-sm">
+      {due.map(({ card, on }) => (
+        <li key={card.id} className="flex flex-wrap justify-between gap-x-3">
+          <Link href="/financas?aba=cartoes" className="text-brand font-medium hover:underline">
+            {card.name} vence em {formatDate(on)}
+          </Link>
+          <span className="tabular-nums">
+            devendo {formatMoney(card.balance.slice(1), card.currency, hidden)}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
 }

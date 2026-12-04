@@ -207,7 +207,10 @@ export function SpendingHistory({
             <caption className="sr-only">Gastos por categoria e mês, em reais</caption>
             <thead className="text-muted">
               <tr>
-                <th scope="col" className="py-1 pr-2 text-left font-medium">
+                <th
+                  scope="col"
+                  className="bg-surface sticky left-0 py-1 pr-2 text-left font-medium"
+                >
                   Categoria
                 </th>
                 {data.months.map((m) => (
@@ -223,7 +226,10 @@ export function SpendingHistory({
             <tbody>
               {data.rows.map((row) => (
                 <tr key={row.category_id ?? "none"}>
-                  <th scope="row" className="py-1 pr-2 text-left font-medium whitespace-nowrap">
+                  <th
+                    scope="row"
+                    className="bg-surface sticky left-0 py-1 pr-2 text-left font-medium whitespace-nowrap"
+                  >
                     {row.category_id === null
                       ? "Sem categoria"
                       : (names.get(row.category_id) ?? "Categoria")}

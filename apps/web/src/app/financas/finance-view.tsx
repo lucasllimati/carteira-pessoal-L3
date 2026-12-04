@@ -38,6 +38,14 @@ const TABS: { value: Tab; label: string }[] = [
  * carteira de investimentos em uso). Contas e categorias são lidas uma vez e passadas
  * às abas; o mês vale para todas as abas, menos Regras, Contas e Importar.
  */
+/** Rola só a faixa (não a página) até a aba aberta, no celular. */
+function showInStrip(button: HTMLButtonElement | null) {
+  const strip = button?.parentElement;
+  if (button && strip) {
+    strip.scrollLeft = button.offsetLeft - (strip.clientWidth - button.clientWidth) / 2;
+  }
+}
+
 export function FinanceView() {
   const { hidden } = usePortfolio();
   const accounts = useResource(api.listFinanceAccounts);
@@ -97,15 +105,17 @@ export function FinanceView() {
         <div
           role="group"
           aria-label="Parte de Finanças"
-          className="bg-mist inline-flex flex-wrap rounded-full p-1 text-sm font-medium"
+          // No celular, uma faixa que rola de lado (em vez de três linhas de abas).
+          className="bg-mist relative flex max-w-full overflow-x-auto rounded-full p-1 text-sm font-medium"
         >
           {TABS.map((option) => (
             <button
               key={option.value}
               type="button"
               aria-pressed={tab === option.value}
+              ref={tab === option.value ? showInStrip : undefined}
               onClick={() => setTab(option.value)}
-              className={`focus-visible:outline-brand rounded-full px-4 py-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 ${
+              className={`focus-visible:outline-brand min-h-11 shrink-0 rounded-full px-4 py-1.5 focus-visible:outline-2 focus-visible:-outline-offset-2 sm:min-h-0 ${
                 tab === option.value ? "bg-accent text-on-accent" : "text-muted hover:text-ink"
               }`}
             >
