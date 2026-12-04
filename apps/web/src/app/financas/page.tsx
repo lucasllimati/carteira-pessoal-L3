@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
 import { FinanceView } from "./finance-view";
 
@@ -9,5 +10,10 @@ export const instant = false;
 export const metadata: Metadata = { title: "Finanças" };
 
 export default function FinancasPage() {
-  return <FinanceView />;
+  // A visão lê ?aba= (useSearchParams), que pede um limite de Suspense.
+  return (
+    <Suspense fallback={null}>
+      <FinanceView />
+    </Suspense>
+  );
 }

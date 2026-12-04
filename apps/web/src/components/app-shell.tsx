@@ -91,6 +91,16 @@ const MOBILE_RIGHT: NavItem[] = [INCOME, MORE];
 
 const ADD_ACTIONS = [
   {
+    href: "/financas?aba=lancamentos",
+    label: "Gasto ou receita do dia a dia",
+    hint: "Em Finanças, lançado à mão",
+  },
+  {
+    href: "/financas?aba=importar",
+    label: "Extrato do banco ou fatura",
+    hint: "OFX, CSV ou Excel, vários de uma vez",
+  },
+  {
     href: "/lancamentos?novo=1",
     label: "Nova compra ou venda",
     hint: "Lançar à mão, como na Nomad",
@@ -105,7 +115,7 @@ const ADD_ACTIONS = [
     label: "Novo provento",
     hint: "Dividendo, JCP ou rendimento recebido",
   },
-  { href: "/importar", label: "Importar arquivo", hint: "Excel da B3 ou modelo CSV" },
+  { href: "/importar", label: "Importar investimentos", hint: "Excel da B3 ou modelo CSV" },
 ];
 
 function initialOf(email: string): string {
