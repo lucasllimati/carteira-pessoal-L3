@@ -132,8 +132,9 @@ def income_overview(
             MonthIncome(month, currency, by_month.get((month, currency), zero))
             for month in month_range(first, max(current, _last_month(events, currency)))
         )
-    trailing = income_by_ticker(events, since=window_start(today))
-    totals = income_by_ticker(events)
+    received = [event for event in events if event.pay_date <= today]
+    trailing = income_by_ticker(received, since=window_start(today))
+    totals = income_by_ticker(received)
     tickers = [
         TickerIncome(
             ticker=ticker,

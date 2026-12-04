@@ -3,6 +3,9 @@
 O valor guardado é o **recebido**, como informado pela fonte (extrato da B3 ou a
 pessoa). O domínio não calcula IR de JCP nem converte moeda: reais e dólares somam
 separados. "Últimos 12 meses" são os 12 meses do calendário terminando no mês atual.
+
+**Recebido** é o que tem pagamento até hoje; o que ainda vai cair (anunciado ou estimado
+com data futura) fica fora dos totais e aparece como "a receber".
 """
 
 from collections.abc import Iterable
@@ -61,6 +64,7 @@ class IncomeSummary:
     monthly_average: Money
     this_month: Money
     previous_month: Money
+    upcoming: Money  # pagamento depois de hoje: ainda não recebido
 
 
 def income_by_month(events: Iterable[IncomeEvent]) -> dict[tuple[YearMonth, Currency], Money]:
@@ -97,11 +101,14 @@ def income_summary(events: Iterable[IncomeEvent], today: date) -> dict[Currency,
         currency = event.amount.currency
         bucket = sums.setdefault(
             currency,
-            {name: Money.zero(currency) for name in ("total", "window", "this", "previous")},
+            {n: Money.zero(currency) for n in ("total", "window", "this", "previous", "upcoming")},
         )
+        if event.pay_date > today:
+            bucket["upcoming"] += event.amount
+            continue
         month = YearMonth.from_date(event.pay_date)
         bucket["total"] += event.amount
-        if start <= event.pay_date and month <= current:
+        if start <= event.pay_date:
             bucket["window"] += event.amount
         if month == current:
             bucket["this"] += event.amount
@@ -116,6 +123,7 @@ def income_summary(events: Iterable[IncomeEvent], today: date) -> dict[Currency,
                 monthly_average=Money(bucket["window"].amount / _WINDOW_MONTHS, currency),
                 this_month=bucket["this"],
                 previous_month=bucket["previous"],
+                upcoming=bucket["upcoming"],
             )
             for currency, bucket in sums.items()
         }

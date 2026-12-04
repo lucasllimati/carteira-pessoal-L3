@@ -114,6 +114,7 @@ class IncomeSummaryOut(BaseModel):
     monthly_average: str
     this_month: str
     previous_month: str
+    upcoming: str  # pagamento depois de hoje: ainda não recebido
 
 
 class MonthIncomeOut(BaseModel):
@@ -238,7 +239,7 @@ def analysis(  # noqa: PLR0917 - repositórios e os filtros da consulta
         classes = resolve_classes(
             sorted(pairs, key=lambda p: (p[0], p[1].value)), asset_repo.classes(user_id)
         )
-        result = analysis_cases.analyze_income(events, classes, filters)
+        result = analysis_cases.analyze_income(events, classes, filters, today)
     except analysis_cases.InvalidPeriodError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
     except (DomainError, ArithmeticError, ValueError):
@@ -295,6 +296,7 @@ def overview(
                 monthly_average=money_out(item.monthly_average),
                 this_month=money_out(item.this_month),
                 previous_month=money_out(item.previous_month),
+                upcoming=money_out(item.upcoming),
             )
             for item in data.summaries.values()
         ],
