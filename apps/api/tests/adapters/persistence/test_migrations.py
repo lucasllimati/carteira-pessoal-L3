@@ -377,7 +377,12 @@ def test_people_already_in_finance_get_the_new_categories_once(
             _user(connection, "fin24@exemplo.com"),
             _user(connection, "x24@exemplo.com"),
         )
-        for kind, name in (("income", "Salário"), ("income", "pró-labore")):
+        for kind, name in (
+            ("income", "Salário"),
+            ("income", "pró-labore"),
+            ("income", "Retirada de Lucro"),
+            ("expense", "Empréstimos"),
+        ):
             connection.execute(
                 text(
                     "INSERT INTO finance_categories (id, user_id, kind, name) "
@@ -397,8 +402,11 @@ def test_people_already_in_finance_get_the_new_categories_once(
         nothing = connection.scalar(
             text("SELECT count(*) FROM finance_categories WHERE user_id = :u"), {"u": outsider}
         )
-    assert {"Para terceiros (a receber)", "Dívidas recebidas", "pró-labore"} <= names
-    assert "Pró-labore" not in names
+    assert {"Dívidas recebidas", "pró-labore", "Cashback e prêmios"} <= names
+    # Equivalentes que a pessoa já tinha: não ganha a nova.
+    assert names.isdisjoint(
+        {"Pró-labore", "Lucros e dividendos da empresa", "Para terceiros (a receber)"}
+    )
     assert nothing == 0
 
     command.downgrade(migrations, "0023")
@@ -409,4 +417,4 @@ def test_people_already_in_finance_get_the_new_categories_once(
             ).all()
         )
     command.upgrade(migrations, "head")
-    assert left == {"Salário", "pró-labore"}
+    assert left == {"Salário", "pró-labore", "Retirada de Lucro", "Empréstimos"}
