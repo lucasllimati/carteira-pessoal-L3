@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.16.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.15.0...v1.16.0) (2026-12-04)
+
+
+### Features
+
+* **finance:** import several statements at once ([3481404](https://github.com/lucasllimati/carteira-pessoal-L3/commit/348140498487dc7ade162d2bb9d1d474d0c0ec5b))
+* **finance:** import several statements at once ([9ba6949](https://github.com/lucasllimati/carteira-pessoal-L3/commit/9ba69495d045ff2ab86d285b0b995c227651406d))
+
 ## [1.15.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.14.0...v1.15.0) (2026-12-02)
 
 
