@@ -113,3 +113,21 @@ export function monthClose(input: {
         : null,
   };
 }
+
+type Spent = { key: string; label: string; total: string };
+
+/** O que mudou por categoria em relação ao mês anterior, do maior para o menor salto. */
+export function categoryChanges(now: Spent[], before: Spent[]) {
+  const old = new Map(before.map((item) => [item.key, item]));
+  const keys = new Map([...before, ...now].map((item) => [item.key, item.label]));
+  const current = new Map(now.map((item) => [item.key, item.total]));
+  const size = (value: string) => (value.startsWith("-") ? value.slice(1) : value);
+  return [...keys]
+    .map(([key, label]) => {
+      const has = current.get(key) ?? "0.00";
+      const had = old.get(key)?.total ?? "0.00";
+      return { key, label, now: has, before: had, diff: subtractMoney(has, had) };
+    })
+    .filter((item) => !ZERO.test(item.diff))
+    .sort((a, b) => sign(subtractMoney(size(b.diff), size(a.diff))));
+}
