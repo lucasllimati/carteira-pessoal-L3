@@ -30,8 +30,8 @@ const PORTFOLIO = [
   { href: "/fechamento", label: "Fechamento do mês", Icon: CalendarIcon },
   { href: "/renda-fixa", label: "Renda fixa e outros", Icon: FixedIncomeIcon },
   { href: "/reserva", label: "Reserva de emergência", Icon: ReserveIcon },
-  { href: "/lancamentos", label: "Lançamentos", Icon: EntriesIcon },
-  { href: "/importar", label: "Importar arquivo", Icon: ImportIcon },
+  { href: "/lancamentos", label: "Compras e vendas", Icon: EntriesIcon },
+  { href: "/importar", label: "Importar da B3", Icon: ImportIcon },
   { href: "/carteiras", label: "Carteiras", Icon: WalletIcon },
 ];
 

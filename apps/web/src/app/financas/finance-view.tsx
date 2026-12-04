@@ -30,7 +30,7 @@ const TABS: { value: Tab; label: string }[] = [
   { value: "cards", label: "Cartões" },
   { value: "rules", label: "Regras" },
   { value: "accounts", label: "Contas" },
-  { value: "import", label: "Importar" },
+  { value: "import", label: "Importar extrato" },
 ];
 
 /**

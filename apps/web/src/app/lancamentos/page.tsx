@@ -7,7 +7,7 @@ import { EntriesView } from "./entries-view";
 // navegação instantânea do Next não se aplica a páginas protegidas por login.
 export const instant = false;
 
-export const metadata: Metadata = { title: "Lançamentos" };
+export const metadata: Metadata = { title: "Compras e vendas" };
 
 export default function LancamentosPage() {
   // A visão lê ?novo=1 (useSearchParams), que pede um limite de Suspense.
