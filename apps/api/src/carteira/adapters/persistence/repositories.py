@@ -37,6 +37,7 @@ from carteira.adapters.persistence.models import (
     HoldingRow,
     ImportExclusionRow,
     ImportRow,
+    IncomeAnnouncementRow,
     IncomeAutoDismissalRow,
     IncomeEventRow,
     IndexRateRow,
@@ -57,6 +58,7 @@ from carteira.adapters.persistence.models import (
 )
 from carteira.domain.holdings import HoldingEntry, HoldingEntryKind
 from carteira.domain.income import IncomeEvent, IncomeKind
+from carteira.domain.income_auto import Announcement
 from carteira.domain.ledger import (
     CorporateEvent,
     CorporateEventKind,
@@ -221,6 +223,7 @@ _ScopedTable = (
     | type[AssetSettingsRow]
     | type[IncomeEventRow]
     | type[IncomeAutoDismissalRow]
+    | type[IncomeAnnouncementRow]
     | type[ImportExclusionRow]
     | type[CorporateEventRow]
     | type[HoldingRow]
@@ -1404,6 +1407,57 @@ class IncomeRepository(_PortfolioScoped):
                 row.amount
             )
         return found
+
+    def replace_announcements(
+        self,
+        user_id: uuid.UUID,
+        keep_codes: Collection[str],
+        items: Sequence[tuple[str, Announcement]],
+        *,
+        limit: int,
+    ) -> None:
+        """Troca os anúncios guardados pelos desta busca; os dos códigos que a B3 não
+        respondeu (`keep_codes`, 4 letras) ficam como estavam."""
+        owned = self._owned(IncomeAnnouncementRow, user_id)
+        kept = func.substr(IncomeAnnouncementRow.ticker, 1, 4).in_(list(keep_codes))
+        self._session.execute(delete(IncomeAnnouncementRow).where(owned, ~kept))
+        stayed = self._session.scalar(
+            select(func.count()).select_from(IncomeAnnouncementRow).where(owned)
+        )
+        items = items[: max(0, limit - (stayed or 0))]  # o teto vale com os preservados
+        if not items:
+            return
+        rows = [
+            {
+                "id": uuid.uuid4(),
+                "user_id": user_id,
+                "portfolio_id": self._target,
+                "ticker": item.ticker,
+                "kind": item.kind.value,
+                "rate": item.rate,
+                "com_date": item.com_date,
+                "pay_date": item.pay_date,
+                "approved_on": item.approved_on,
+                "dedupe_key": key,
+            }
+            for key, item in items
+        ]
+        self._session.execute(
+            insert(IncomeAnnouncementRow)
+            .values(rows)
+            .on_conflict_do_nothing(index_elements=["portfolio_id", "dedupe_key"])
+        )
+
+    def list_announcements(self, user_id: uuid.UUID) -> Sequence[IncomeAnnouncementRow]:
+        return self._session.scalars(
+            select(IncomeAnnouncementRow)
+            .where(self._owned(IncomeAnnouncementRow, user_id))
+            .order_by(
+                IncomeAnnouncementRow.pay_date,
+                IncomeAnnouncementRow.ticker,
+                IncomeAnnouncementRow.dedupe_key,
+            )
+        ).all()
 
     def dismiss(self, user_id: uuid.UUID, key: str) -> None:
         """Lembra o estimado que a pessoa excluiu (a próxima busca não o recria)."""

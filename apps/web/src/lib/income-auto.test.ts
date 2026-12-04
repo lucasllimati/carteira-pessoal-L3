@@ -35,7 +35,7 @@ describe("syncMessage", () => {
 
   it("explica o que ficou de fora e o que ainda vem", () => {
     expect(syncMessage({ ...base, without_position: 2, upcoming: 1 })).toBe(
-      "Nenhum provento novo. 2 anúncios ficaram de fora porque você não tinha o ativo na data com. 1 anúncio tem a data com ainda por vir: busque de novo depois dela.",
+      "Nenhum provento novo. 2 anúncios ficaram de fora porque você não tinha o ativo na data com. 1 anúncio tem a data com ainda por vir: veja na agenda e busque de novo depois dela.",
     );
   });
 

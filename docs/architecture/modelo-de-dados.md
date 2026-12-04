@@ -10,6 +10,7 @@ erDiagram
     portfolios ||--o{ trades : "agrupa"
     portfolios ||--o{ income_events : "agrupa"
     portfolios ||--o{ income_auto_dismissals : "lembra"
+    portfolios ||--o{ income_announcements : "aguarda"
     portfolios ||--o{ corporate_events : "agrupa"
     portfolios ||--o{ holdings : "agrupa"
     portfolios ||--o{ allocation_targets : "define"
@@ -81,7 +82,7 @@ Carteiras de uma pessoa (desde a 0010, ADR 0009). Os dados de investimento são 
 - **Importação da mesma carteira (desde a 0012):** `trades`, `income_events`, `corporate_events` e `holding_entries` apontam para a importação por `(portfolio_id, import_id) → imports (portfolio_id, id)` (`uq_imports__portfolio_id_id`); desfazer uma importação nunca apaga linha de outra carteira. Em `trades` é `ON DELETE SET NULL (import_id)`: só a importação é anulada, a carteira fica.
 - **Tetos:** os limites de itens (50 mil lançamentos, 50 mil proventos, 10 mil eventos, 500 investimentos, 50 mil movimentos) valem para a pessoa, somando as carteiras.
 - **Reserva:** só investimentos da principal podem ser da reserva de emergência (a API recusa noutra carteira).
-- **Por carteira:** `imports`, `trades`, `income_events`, `income_auto_dismissals`, `corporate_events`, `holdings`, `holding_entries`, `allocation_targets` e `user_asset_settings` têm `portfolio_id` com FK composta `(user_id, portfolio_id) → portfolios(user_id, id)` em cascata: apagar a carteira apaga tudo dela, e uma linha nunca aponta para a carteira de outra pessoa.
+- **Por carteira:** `imports`, `trades`, `income_events`, `income_auto_dismissals`, `income_announcements`, `corporate_events`, `holdings`, `holding_entries`, `allocation_targets` e `user_asset_settings` têm `portfolio_id` com FK composta `(user_id, portfolio_id) → portfolios(user_id, id)` em cascata: apagar a carteira apaga tudo dela, e uma linha nunca aponta para a carteira de outra pessoa.
 - **Por pessoa:** `user_asset_classes`, `watchlist_items`, `reserve_goals`, `tax_opening_losses`, `audit_events`, sessões e 2FA.
 - **LGPD:** exportação v8 lista as carteiras e marca cada linha com `portfolio_id`; apagar a conta apaga as carteiras (cascade).
 
@@ -166,6 +167,25 @@ Provento estimado que a pessoa excluiu (desde a 0015, ADR 0011): a próxima busc
 | created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
 
 - **Únicos:** `uq_income_auto_dismissals__portfolio_id_dedupe_key` · **LGPD:** na exportação v11 (carteira, chave e data); apagar a conta ou a carteira apaga (cascade). O downgrade da 0015 apaga a tabela e os estimados.
+
+## `income_announcements`
+
+Provento anunciado na B3 cuja data com não tinha passado na última busca (desde a 0028, ADR 0011): alimenta a agenda. Não é provento da pessoa; cada busca troca as linhas dos códigos respondidos.
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+|---|---|---|---|---|
+| id | UUID | não | P3 | Identificador |
+| user_id | UUID | não | P3 | Dono (FK, cascade; índice) |
+| portfolio_id | UUID | não | P3 | Carteira (FK composta com `user_id`, cascade) |
+| ticker | VARCHAR(12) | não | P2 | Ativo (diz o que a pessoa acompanha) |
+| kind | VARCHAR(16) | não | P3 | `dividendo`, `jcp`, `rendimento` ou `outro` |
+| rate | NUMERIC(24,12) | não | P3 | Bruto por ação ou cota, em reais (dado público; > 0) |
+| com_date / pay_date | DATE | não | P3 | Data com e pagamento |
+| approved_on | DATE | sim | P3 | Aprovação (alíquota do JCP) |
+| dedupe_key | VARCHAR(64) | não | P3 | A mesma chave do estimado que o anúncio vai gerar |
+| created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+- **Únicos:** `uq_income_announcements__portfolio_id_dedupe_key` · **Teto:** 500 por carteira · **LGPD:** na exportação v21; apagar a conta ou a carteira apaga (cascade). O downgrade da 0028 apaga a tabela (a próxima busca refaz).
 
 ## `import_exclusions`
 
