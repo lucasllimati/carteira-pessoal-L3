@@ -67,9 +67,43 @@ export function Overview() {
   if (!summary) {
     // Nada no patrimônio; se já houver reserva, ela aparece embaixo do convite.
     const hasReserve = data.holdings.some((h) => h.is_emergency_reserve);
+    // Quem só usa Finanças também vê o patrimônio líquido e as metas (na principal).
+    const onlyFinance =
+      (activePortfolio ? activePortfolio.is_main : activePortfolioId === null) &&
+      finance.state.kind === "ready" &&
+      reserve.state.kind !== "loading" &&
+      income.state.kind !== "loading" &&
+      finance.state.data.accounts.some((a) => !a.archived);
     return (
       <div className="flex flex-col gap-6">
         <EmptyPortfolio />
+        {onlyFinance && finance.state.kind === "ready" && (
+          <NetWorthCard
+            investments="0.00"
+            reserve={{
+              data:
+                reserve.state.kind === "ready"
+                  ? (reserve.state.data.find((o) => o.currency === "BRL") ?? null)
+                  : null,
+              failed: reserve.state.kind === "error",
+            }}
+            finance={{ data: finance.state.data, failed: false }}
+            income={{
+              data:
+                income.state.kind === "ready"
+                  ? (income.state.data.summary.find((s) => s.currency === "BRL") ?? null)
+                  : null,
+              failed: income.state.kind === "error",
+            }}
+            hasForeign={finance.state.data.accounts.some(
+              (a) => !a.archived && a.currency !== "BRL",
+            )}
+            onRetry={() => {
+              void Promise.all([reserve.reload(), finance.reload(), income.reload()]);
+            }}
+            hidden={hidden}
+          />
+        )}
         {hasReserve && (
           <ReserveCard currency="BRL" hidden={hidden} reserve={reserve} finance={finance} />
         )}
