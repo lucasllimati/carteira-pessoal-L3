@@ -91,7 +91,12 @@ def invoice(fin: Finance, card_id: uuid.UUID, year: int, month: int, today: date
         after.year, after.month, closing_day=closing_day, due_day=due_day
     )
     currency = Currency(card.currency)
-    rows = fin.repo.transactions(fin.user_id, account_id=card.id, end=following.closing)
+    # As linhas (que precisam ser decifradas) vão só até o maior parcelamento para trás; o
+    # que se deve e o que se pagou, de todo o histórico, o banco soma.
+    oldest = add_months(this.closing, -_HISTORY_MONTHS)
+    rows = fin.repo.transactions(
+        fin.user_id, account_id=card.id, start=oldest, end=following.closing
+    )
     purchases = [row for row in rows if row.transfer_id is None]
     entries = [
         view(fin, row, currency)
@@ -105,20 +110,12 @@ def invoice(fin: Finance, card_id: uuid.UUID, year: int, month: int, today: date
     # Todas as compras contam, mesmo as de antes da data do saldo inicial: o cartão é
     # cadastrado hoje e a fatura antiga importada depois (o saldo inicial do cartão, uma
     # dívida que já existia, soma-se a elas).
-    owed = -card.opening_balance - sum(
-        (row.amount for row in purchases if row.posted_on < this.closing), Decimal(0)
+    bought, payments = fin.repo.card_sums(
+        fin.user_id, card.id, bought_before=this.closing, paid_before=following.closing
     )
-    payments = sum(
-        (
-            row.amount
-            for row in rows
-            if row.transfer_id is not None and row.amount > 0 and row.posted_on < following.closing
-        ),
-        Decimal(0),
-    )
+    owed = -card.opening_balance - bought
     remaining = min(max(owed - payments, Decimal(0)), max(total, Decimal(0)))
     paid = max(total, Decimal(0)) - remaining
-    oldest = add_months(this.closing, -_HISTORY_MONTHS)
     history = [
         CardEntry(row.posted_on, row.amount, fin.open(DESCRIPTION, row.description))
         for row in purchases
@@ -168,8 +165,7 @@ def _limit(fin: Finance, card: FinanceAccountRow, today: date) -> LimitUsage | N
     upcoming = -sum(
         (p.amount for p in project_installments(history) if p.posted_on > today), Decimal(0)
     )
-    moved = fin.repo.transactions(fin.user_id, account_id=card.id, end=today)
-    debt = -card.opening_balance - sum((row.amount for row in moved), Decimal(0))
+    debt = -card.opening_balance - fin.repo.moved_until(fin.user_id, card.id, today)
     return limit_usage(card.credit_limit, debt=debt, upcoming=upcoming)
 
 
