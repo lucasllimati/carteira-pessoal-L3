@@ -23,7 +23,7 @@ import uuid
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field, replace
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from carteira.adapters.connectors.base import ParseError
@@ -52,7 +52,7 @@ from carteira.application.finance.context import (
     FinanceConflictError,
     FinanceNotFoundError,
 )
-from carteira.application.finance.transactions import MAX_TRANSACTIONS
+from carteira.application.finance.transactions import MAX_TRANSACTIONS, currencies
 from carteira.application.holdings import looks_like_account
 from carteira.application.imports import clean_file_name
 from carteira.application.limits import require_room
@@ -60,6 +60,7 @@ from carteira.domain.errors import DomainError
 from carteira.domain.finance.accounts import AccountKind
 from carteira.domain.finance.rules import pick
 from carteira.domain.finance.text import normalize
+from carteira.domain.finance.transfers import MAX_DAYS, Movement, suggest_transfers
 
 _MIN_DIGITS = 4
 _SAMPLE_ROWS = 5
@@ -86,6 +87,8 @@ class PreviewRow:
     description: str
     category_id: uuid.UUID | None
     duplicate: bool
+    # Lote: parece o outro lado de um movimento entre duas contas da pessoa.
+    transfer: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -521,7 +524,60 @@ def preview_batch(
                 numbers[account_id] = result.number_mac
         result = replace(result, rows=rows, account_mismatch=mismatch, already_imported=repeated)
         found.append(BatchPreview(account_id, detected is not None, preview=result))
-    return found
+    return _mark_transfers(fin, found)
+
+
+def _mark_transfers(fin: Finance, found: list[BatchPreview]) -> list[BatchPreview]:
+    """Marca as linhas novas do lote que formam par (mesmo valor, sentidos opostos, outra
+    conta da mesma moeda, até 3 dias) entre si ou com um lançamento já importado. Só
+    avisa: quem liga a transferência é a pessoa, depois, no Resumo."""
+    money = currencies(fin)
+    fresh: dict[uuid.UUID, tuple[int, int]] = {}
+    movements: list[Movement] = []
+    for index, item in enumerate(found):
+        preview_ = item.preview
+        if preview_ is None or preview_.already_imported:
+            continue
+        if preview_.account_mismatch or preview_.currency_mismatch or preview_.kind_mismatch:
+            continue
+        for line, row in enumerate(preview_.rows):
+            if not row.duplicate:
+                key = uuid.uuid4()
+                fresh[key] = (index, line)
+                movements.append(
+                    Movement(
+                        key,
+                        item.account_id,
+                        row.posted_on,
+                        row.amount,
+                        money[item.account_id].value,
+                    )
+                )
+    if not movements:
+        return found
+    window = timedelta(days=MAX_DAYS)
+    days = [m.day for m in movements]
+    for old in fin.repo.transactions(fin.user_id, start=min(days) - window, end=max(days) + window):
+        if old.transfer_id is None and old.category_source != "manual":
+            movements.append(
+                Movement(
+                    old.id, old.account_id, old.posted_on, old.amount, money[old.account_id].value
+                )
+            )
+    marked = {
+        fresh[side] for pair in suggest_transfers(movements) for side in pair if side in fresh
+    }
+    result = []
+    for index, item in enumerate(found):
+        if item.preview is None:
+            result.append(item)
+            continue
+        rows = [
+            replace(row, transfer=(index, line) in marked)
+            for line, row in enumerate(item.preview.rows)
+        ]
+        result.append(replace(item, preview=replace(item.preview, rows=rows)))
+    return result
 
 
 def import_batch(

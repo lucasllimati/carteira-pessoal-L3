@@ -182,6 +182,13 @@ export function BatchImport({
                   </p>
                 )}
                 {problem && <p className="text-loss">{problem}</p>}
+                {!problem && preview?.rows.some((row) => row.transfer) && (
+                  <p className="text-muted">
+                    {preview.rows.filter((row) => row.transfer).length} linha(s) parecem
+                    transferência entre as suas contas: confirme no Resumo depois de importar, para
+                    não contar como gasto nem receita.
+                  </p>
+                )}
                 {preview && preview.rows.length > 0 && (
                   <details>
                     <summary className="text-brand cursor-pointer font-medium">
@@ -207,6 +214,7 @@ export function BatchImport({
                                 ? (categories.get(row.category_id) ?? "Categoria")
                                 : "sem categoria"}
                               {row.duplicate ? " · repetida" : ""}
+                              {row.transfer ? " · parece transferência" : ""}
                             </span>
                           </span>
                           <span className="tabular-nums">{money(row.amount)}</span>

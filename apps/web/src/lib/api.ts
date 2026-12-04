@@ -1379,6 +1379,8 @@ export type FinancePreview = {
     description: string;
     category_id: string | null;
     duplicate: boolean;
+    /** Lote: parece transferência entre contas da pessoa. */
+    transfer?: boolean;
   }[];
   errors: { line: number; message: string }[];
   already_imported: boolean;

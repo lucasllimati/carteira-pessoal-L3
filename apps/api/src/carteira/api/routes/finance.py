@@ -665,6 +665,7 @@ class PreviewRowOut(BaseModel):
     description: str
     category_id: uuid.UUID | None
     duplicate: bool
+    transfer: bool = False  # lote: parece transferência entre contas da pessoa
 
 
 class MappingIn(BaseModel):
@@ -748,6 +749,7 @@ def _preview_out(result: import_cases.ImportPreview) -> PreviewOut:
                 description=r.description,
                 category_id=r.category_id,
                 duplicate=r.duplicate,
+                transfer=r.transfer,
             )
             for r in result.rows
         ],

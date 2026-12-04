@@ -167,3 +167,17 @@ def test_one_heavy_batch_per_person_at_a_time(api: TestClient) -> None:
             assert response.status_code == 429
     finally:
         api.app.dependency_overrides.pop(get_finance_gate, None)  # type: ignore[attr-defined]
+
+
+def test_money_moved_between_my_accounts_is_flagged_in_the_preview(api: TestClient) -> None:
+    sign_up(api)
+    first, second = account(api, "Primeira"), account(api, "Segunda")
+    files = [
+        ofx("11111-1", ("A1", "-500.00"), ("A2", "-7.00")),
+        ofx("22222-2", ("B1", "500.00")),
+    ]
+
+    found = send(api, first, files, preview=True, accounts=f"{first},{second}").json()
+
+    flags = [[row["transfer"] for row in item["preview"]["rows"]] for item in found]
+    assert flags == [[True, False], [True]]
