@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.18.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.17.0...v1.18.0) (2026-12-04)
+
+
+### Features
+
+* **income:** upcoming payments agenda and 12-month outlook ([23dedc6](https://github.com/lucasllimati/carteira-pessoal-L3/commit/23dedc6bdd9bb755b6d51c1cf2055b4ca26907c4))
+* **income:** upcoming payments agenda and 12-month outlook ([e0a60ac](https://github.com/lucasllimati/carteira-pessoal-L3/commit/e0a60aceac20986c3ec6e2be0a89ad0600968a16))
+
+
+### Bug Fixes
+
+* **income:** count only what was already paid as received ([a38c8ce](https://github.com/lucasllimati/carteira-pessoal-L3/commit/a38c8ce6b072758e7e280406298674d1767fc9ad))
+* **income:** count only what was already paid as received ([d3585d6](https://github.com/lucasllimati/carteira-pessoal-L3/commit/d3585d64433f4ba570e4423ddeb7487661dc188e))
+
 ## [1.17.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.16.0...v1.17.0) (2026-12-04)
 
 
