@@ -74,8 +74,8 @@ const GROUPS: { label: string | null; items: NavItem[] }[] = [
   {
     label: "Dados",
     items: [
-      { href: "/lancamentos", label: "Lançamentos", Icon: EntriesIcon },
-      { href: "/importar", label: "Importar", Icon: ImportIcon },
+      { href: "/lancamentos", label: "Compras e vendas", Icon: EntriesIcon },
+      { href: "/importar", label: "Importar da B3", Icon: ImportIcon },
       { href: "/carteiras", label: "Carteiras", Icon: WalletIcon },
     ],
   },

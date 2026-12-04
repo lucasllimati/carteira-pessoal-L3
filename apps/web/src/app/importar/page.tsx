@@ -6,7 +6,7 @@ import { ImportView } from "./import-view";
 // navegação instantânea do Next não se aplica a páginas protegidas por login.
 export const instant = false;
 
-export const metadata: Metadata = { title: "Importar" };
+export const metadata: Metadata = { title: "Importar da B3" };
 
 export default function ImportarPage() {
   return <ImportView />;

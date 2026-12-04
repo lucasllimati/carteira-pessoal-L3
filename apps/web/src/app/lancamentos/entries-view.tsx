@@ -63,7 +63,7 @@ export function EntriesView() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="sr-only">Lançamentos</h1>
+      <h1 className="sr-only">Compras e vendas</h1>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-muted max-w-prose">
           Todas as compras e vendas, de arquivos e lançadas à mão. Use para registrar o que não vem
