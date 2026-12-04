@@ -485,6 +485,20 @@ export type IncomeOverview = {
   }[];
   outlook: IncomeOutlookMonth[];
   events: IncomeEventItem[];
+  announced: IncomeAnnounced[];
+};
+
+/** Provento anunciado na B3, guardado na última busca (valor em reais). */
+export type IncomeAnnounced = {
+  ticker: string;
+  kind: IncomeKind;
+  com_date: string;
+  pay_date: string;
+  /** Bruto por ação ou cota. */
+  rate: string;
+  /** Estimativa pela quantidade de hoje; nulos quando a data com já passou. */
+  quantity: string | null;
+  amount: string | null;
 };
 
 export type IncomeInput = {

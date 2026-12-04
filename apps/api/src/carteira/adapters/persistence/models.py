@@ -401,6 +401,34 @@ class IncomeAutoDismissalRow(_Timestamps, Base):
     dedupe_key: Mapped[str] = mapped_column(String(64))
 
 
+class IncomeAnnouncementRow(_Timestamps, Base):
+    """Provento anunciado na B3 cuja data com ainda não tinha passado na última busca: é
+    o que a agenda mostra. Cada busca troca as linhas dos códigos respondidos. Não é
+    provento da pessoa (a quantidade só se sabe na data com)."""
+
+    __tablename__ = "income_announcements"
+    __table_args__ = (
+        UniqueConstraint("portfolio_id", "dedupe_key"),
+        Index(None, "user_id"),
+        ForeignKeyConstraint(
+            ["user_id", "portfolio_id"], ["portfolios.user_id", "portfolios.id"], ondelete="CASCADE"
+        ),
+        CheckConstraint("rate > 0", name="rate_positive"),
+        CheckConstraint(f"kind IN {_INCOME_KINDS}", name="kind_valid"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    portfolio_id: Mapped[uuid.UUID] = mapped_column()
+    ticker: Mapped[str] = mapped_column(String(12))
+    kind: Mapped[str] = mapped_column(String(16))
+    rate: Mapped[Decimal] = mapped_column(Numeric(24, 12))  # bruto por ação ou cota, em reais
+    com_date: Mapped[date] = mapped_column(Date)
+    pay_date: Mapped[date] = mapped_column(Date)
+    approved_on: Mapped[date | None] = mapped_column(Date)
+    dedupe_key: Mapped[str] = mapped_column(String(64))
+
+
 class ImportExclusionRow(_Timestamps, Base):
     """Linha de arquivo que a pessoa excluiu (negociação ou provento): importar de novo,
     ou outro arquivo com a mesma linha, não a traz de volta. Só a chave (hash), sem valor."""

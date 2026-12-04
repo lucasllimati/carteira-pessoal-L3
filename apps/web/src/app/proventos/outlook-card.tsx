@@ -13,6 +13,8 @@ import {
   type CurrencyCode,
 } from "@/lib/format";
 
+import { AnnouncedList } from "./announced-list";
+
 const MAX_AGENDA = 8;
 
 /**
@@ -23,12 +25,14 @@ const MAX_AGENDA = 8;
 export function OutlookCard({
   outlook,
   events,
+  announced,
   currency,
   today,
   hidden,
 }: {
   outlook: api.IncomeOutlookMonth[];
   events: api.IncomeEventItem[];
+  announced: api.IncomeAnnounced[];
   currency: CurrencyCode;
   today: string;
   hidden: boolean;
@@ -37,7 +41,12 @@ export function OutlookCard({
   const upcoming = events
     .filter((e) => e.currency === currency && e.pay_date > today)
     .sort((a, b) => a.pay_date.localeCompare(b.pay_date));
-  if (months.every((m) => m.expected === "0.00") && upcoming.length === 0) return null;
+  const waiting = currency === "BRL" ? announced : []; // a B3 anuncia em reais
+  if (months.every((m) => m.expected === "0.00") && upcoming.length + waiting.length === 0) {
+    return null;
+  }
+  // Sem nada no último ano nem anunciado como provento, não há total nem gráfico a mostrar.
+  const reference = months.some((m) => m.expected !== "0.00");
   const total = sumMoney(months.map((m) => m.expected));
   return (
     <section
@@ -48,41 +57,45 @@ export function OutlookCard({
         <h2 id="proventos-pela-frente" className="font-display text-lg font-semibold">
           O que vem pela frente
         </h2>
-        <p className="text-muted text-sm">
+        <p className={reference ? "text-muted text-sm" : "hidden"}>
           Próximos 12 meses se os ativos que você ainda tem repetirem o último ano, ou o já
           anunciado quando for maior. É uma referência, não uma promessa.
         </p>
       </div>
-      <p className="font-display text-2xl font-semibold tabular-nums">
-        {formatMoney(total, currency, hidden)}
-        <span className="text-muted text-sm font-normal"> em 12 meses</span>
-      </p>
-      {hidden ? (
-        <p className="text-muted text-sm">Gráfico escondido junto com os valores.</p>
-      ) : (
-        <ColumnChart
-          heightClass="h-40"
-          ariaLabel="Proventos esperados nos próximos 12 meses"
-          series={[{ name: "Esperado", colorClass: "bg-series-1" }]}
-          formatTick={(value) => formatCompactMoney(value, currency, hidden)}
-          columns={months.map((m) => ({
-            key: m.month,
-            label: formatMonth(m.month),
-            title: formatMonthLong(m.month),
-            values: [toChartNumber(m.expected)],
-            texts: [
-              m.announced === "0.00"
-                ? formatMoney(m.expected, currency, hidden)
-                : `${formatMoney(m.expected, currency, hidden)} (anunciado ${formatMoney(m.announced, currency, hidden)})`,
-            ],
-          }))}
-        />
+      {reference && (
+        <>
+          <p className="font-display text-2xl font-semibold tabular-nums">
+            {formatMoney(total, currency, hidden)}
+            <span className="text-muted text-sm font-normal"> em 12 meses</span>
+          </p>
+          {hidden ? (
+            <p className="text-muted text-sm">Gráfico escondido junto com os valores.</p>
+          ) : (
+            <ColumnChart
+              heightClass="h-40"
+              ariaLabel="Proventos esperados nos próximos 12 meses"
+              series={[{ name: "Esperado", colorClass: "bg-series-1" }]}
+              formatTick={(value) => formatCompactMoney(value, currency, hidden)}
+              columns={months.map((m) => ({
+                key: m.month,
+                label: formatMonth(m.month),
+                title: formatMonthLong(m.month),
+                values: [toChartNumber(m.expected)],
+                texts: [
+                  m.announced === "0.00"
+                    ? formatMoney(m.expected, currency, hidden)
+                    : `${formatMoney(m.expected, currency, hidden)} (anunciado ${formatMoney(m.announced, currency, hidden)})`,
+                ],
+              }))}
+            />
+          )}
+        </>
       )}
       <div className="flex flex-col gap-2">
         <h3 className="font-semibold">Agenda</h3>
         {upcoming.length === 0 ? (
           <p className="text-muted text-sm">
-            Nenhum pagamento futuro registrado. A busca automática traz os anúncios cuja data com já
+            Nenhum pagamento futuro registrado. A busca na B3 registra os anúncios cuja data com já
             passou.
           </p>
         ) : (
@@ -102,6 +115,7 @@ export function OutlookCard({
           <p className="text-muted text-xs">E mais {upcoming.length - MAX_AGENDA} no extrato.</p>
         )}
       </div>
+      <AnnouncedList items={waiting} hidden={hidden} />
     </section>
   );
 }

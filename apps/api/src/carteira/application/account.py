@@ -59,7 +59,8 @@ EXPORT_FORMAT: Final = "carteira-export"
 #      meses ou só uma vez, fim).
 # v19: + metas salvas (`financial_goals`: patrimônio e renda passiva, valor e mês-alvo).
 # v20: + `neutral` nas categorias de Finanças (fora dos totais).
-EXPORT_VERSION: Final = 20
+# v21: + anúncios de proventos com data com por vir (`income_announcements`).
+EXPORT_VERSION: Final = 21
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -157,6 +158,19 @@ def export_data(
                 "created_at": row.created_at.isoformat(),
             }
             for row in data.income.list_dismissed(user_id)
+        ],
+        "income_announcements": [
+            {
+                "portfolio_id": str(row.portfolio_id),
+                "ticker": row.ticker,
+                "kind": row.kind,
+                "rate": _plain(row.rate),
+                "com_date": row.com_date.isoformat(),
+                "pay_date": row.pay_date.isoformat(),
+                "approved_on": row.approved_on.isoformat() if row.approved_on else None,
+                "created_at": row.created_at.isoformat(),
+            }
+            for row in data.income.list_announcements(user_id)
         ],
         "import_exclusions": [
             {

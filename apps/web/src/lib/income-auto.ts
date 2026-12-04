@@ -52,7 +52,7 @@ export function syncMessage(result: AutoSyncResult): string {
   }
   if (result.upcoming > 0) {
     parts.push(
-      `${count(result.upcoming, "anúncio tem", "anúncios têm")} a data com ainda por vir: busque de novo depois dela.`,
+      `${count(result.upcoming, "anúncio tem", "anúncios têm")} a data com ainda por vir: veja na agenda e busque de novo depois dela.`,
     );
   }
   if (result.failed.length > 0) {

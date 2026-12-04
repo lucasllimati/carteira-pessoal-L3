@@ -54,6 +54,7 @@ from carteira.domain.ticker_alias import equivalents
 
 _CODE_LENGTH = 4
 _ZERO = Decimal(0)
+MAX_ANNOUNCEMENTS = 500  # por carteira; os de pagamento mais próximo ficam
 _IN_SCOPE = (AssetClass.ACOES, AssetClass.FIIS)
 
 
@@ -136,6 +137,7 @@ class _Plan:
     already: int = 0
     without_position: int = 0
     upcoming: int = 0
+    announced: dict[str, Announcement] = field(default_factory=dict)  # data com por vir
 
 
 def _desired(
@@ -155,6 +157,7 @@ def _desired(
             continue
         if item.com_date > today:
             plan.upcoming += 1
+            plan.announced[_auto_key(item)] = item
         elif item.com_date < scope[item.ticker][1]:
             plan.without_position += 1  # antes do primeiro lançamento do ativo
         else:
@@ -228,6 +231,10 @@ def sync_income(
     fresh = [(r.event, r.gross.amount, key) for key, r in plan.desired.items()]
     require_room(sources.income.count(user_id), len(fresh), MAX_INCOME_PER_USER)
     created = sources.income.add_auto(user_id, fresh)
+    announced = sorted(plan.announced.items(), key=lambda pair: (pair[1].pay_date, pair[0]))
+    sources.income.replace_announcements(
+        user_id, fetched.failed, announced, limit=MAX_ANNOUNCEMENTS
+    )
     return SyncResult(
         created=created,
         updated=len(changes),
@@ -238,3 +245,44 @@ def sync_income(
         ignored=fetched.ignored,
         failed=sorted(fetched.failed),
     )
+
+
+@dataclass(frozen=True, slots=True)
+class Announced:
+    """Linha da agenda. Antes da data com passar, o líquido estimado pela quantidade de
+    hoje; depois, sem valor: quem estima é a próxima busca, pela posição na data com."""
+
+    announcement: Announcement
+    quantity: Decimal | None = None
+    amount: Decimal | None = None
+
+
+def list_announced(
+    income: IncomeRepository,
+    user_id: uuid.UUID,
+    quantities: Mapping[str, Decimal],
+    *,
+    today: date,
+) -> list[Announced]:
+    """Anúncios guardados que ainda não foram pagos, dos ativos que a pessoa ainda tem."""
+    found = []
+    for row in income.list_announcements(user_id):
+        if row.pay_date < today:
+            continue
+        item = Announcement(
+            row.ticker,
+            IncomeKind(row.kind),
+            row.rate,
+            row.com_date,
+            row.pay_date,
+            row.approved_on,
+            row.dedupe_key,
+        )
+        if item.com_date < today:
+            found.append(Announced(item))
+            continue
+        quantity = quantities.get(item.ticker, _ZERO)
+        result = estimate(item, quantity)
+        if result is not None:
+            found.append(Announced(item, quantity, result.event.amount.amount))
+    return found
