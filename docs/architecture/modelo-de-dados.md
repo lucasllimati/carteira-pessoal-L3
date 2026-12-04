@@ -304,6 +304,18 @@ Gasto previsto (Finanças F3b, desde a 0023), em reais: a cada N meses a partir 
 | end_month | DATE | sim | P2 | Último mês em que acontece (dia 1º, não antes do início, check) |
 | created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
 
+## `financial_goals`
+
+Metas salvas da pessoa, em reais (desde a 0025): patrimônio líquido ou renda passiva por mês.
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+|---|---|---|---|---|
+| user_id | UUID | não | P3 | Dono (FK, cascade; PK com `kind`) |
+| kind | VARCHAR(16) | não | P3 | `net_worth` ou `passive_income` (check) |
+| target | NUMERIC(20,2) | não | P2 | Valor da meta (check: > 0) |
+| target_month | DATE | sim | P3 | Mês-alvo (dia 1º, check) |
+| created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
 ## `ticker_aliases`
 
 Troca de código do ativo, de-para (desde a 0018, ADR 0013): "o código antigo agora é o novo", 1 para 1. Por pessoa; vale em todas as carteiras dela e nas importações futuras.

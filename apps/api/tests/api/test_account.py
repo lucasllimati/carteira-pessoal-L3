@@ -74,7 +74,7 @@ def test_export_has_account_imports_and_trades_as_decimal_strings(api: TestClien
     )
     body = response.json()
     assert body["format"] == "carteira-export"
-    assert body["version"] == 18
+    assert body["version"] == 19
     assert body["tax_opening_losses"] == []
     assert body["watchlist"] == []
     assert body["asset_settings"] == []
@@ -260,6 +260,7 @@ def test_delete_account_removes_everything_and_ends_the_session(
         "every_months": 12,
     }
     assert api.post("/finance/forecasts", json=previsao, headers=WEB).status_code == 201
+    assert api.put("/goals/net_worth", json={"target": "1000.00"}, headers=WEB).status_code == 204
     statement = (
         b"<OFX><STMTRS><CURDEF>BRL<BANKTRANLIST><STMTTRN><DTPOSTED>20261103"
         b"<TRNAMT>-2,00<FITID>F1<MEMO>Padaria</STMTTRN></BANKTRANLIST></STMTRS></OFX>"
@@ -311,6 +312,7 @@ def test_delete_account_removes_everything_and_ends_the_session(
             "finance_rules",
             "finance_budgets",
             "finance_forecasts",
+            "financial_goals",
         ):
             assert connection.scalar(text(f"SELECT count(*) FROM {table}")) == 0  # noqa: S608
 

@@ -433,6 +433,19 @@ export type IncomeOutlookMonth = {
   expected: string;
 };
 
+/** Metas salvas da pessoa, em reais: patrimônio líquido ou renda passiva por mês. */
+export type GoalKind = "net_worth" | "passive_income";
+export type Goal = { kind: GoalKind; target: string; target_month: string | null };
+
+export const listGoals = () => request<Goal[]>("/goals");
+export const setGoal = (kind: GoalKind, target: string, targetMonth: string | null) =>
+  request<void>(`/goals/${kind}`, {
+    method: "PUT",
+    body: JSON.stringify({ target, target_month: targetMonth }),
+    headers: { "Content-Type": "application/json" },
+  });
+export const deleteGoal = (kind: GoalKind) => request<void>(`/goals/${kind}`, { method: "DELETE" });
+
 export type IncomeEventItem = {
   id: string;
   pay_date: string;

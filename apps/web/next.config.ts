@@ -59,6 +59,7 @@ const nextConfig: NextConfig = {
         "tax",
         "holdings",
         "reserve",
+        "goals",
         "corporate-events",
         "finance",
       ].map((resource) => ({

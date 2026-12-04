@@ -387,7 +387,7 @@ def test_the_export_carries_finance_decrypted_for_its_owner(api: TestClient) -> 
 
     body = api.get("/account/export", headers=WEB).json()
 
-    assert body["version"] == 18
+    assert body["version"] == 19
     finance = body["finance"]
     assert [a["name"] for a in finance["accounts"]] == ["Conta Inter"]
     assert finance["accounts"][0]["last4"] == "3456"
