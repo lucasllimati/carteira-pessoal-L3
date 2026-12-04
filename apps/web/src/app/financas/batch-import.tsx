@@ -4,8 +4,8 @@ import { useState } from "react";
 
 import { PRIMARY, FIELD } from "@/components/trade-form";
 import * as api from "@/lib/api";
-import { batchFileSummary } from "@/lib/finance";
-import { formatDate, formatMoney } from "@/lib/format";
+import { batchFileSummary, latestMonth } from "@/lib/finance";
+import { formatDate, formatMoney, formatMonthLong } from "@/lib/format";
 
 const MAX_FILES = 20;
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -23,6 +23,7 @@ export function BatchImport({
   categories,
   hidden,
   onImported,
+  onSeeEntries,
 }: {
   files: File[];
   defaultAccount: string;
@@ -30,10 +31,12 @@ export function BatchImport({
   categories: Map<string, string>;
   hidden: boolean;
   onImported: () => Promise<void>;
+  onSeeEntries: (month: string) => void;
 }) {
   const [chosen, setChosen] = useState<string[]>(() => files.map(() => ""));
   const [items, setItems] = useState<api.BatchPreviewItem[] | null>(null);
   const [done, setDone] = useState<api.BatchImportedItem[] | null>(null);
+  const [month, setMonth] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const byId = new Map(accounts.map((a) => [a.id, a]));
@@ -80,6 +83,7 @@ export function BatchImport({
         ready.map(({ index }) => files[index]),
         ready.map(({ item }) => item.account_id),
       );
+      setMonth(latestMonth(ready.flatMap(({ item }) => item.preview!.rows)));
       setDone(result);
       setItems(null);
       await onImported();
@@ -98,6 +102,15 @@ export function BatchImport({
             {byId.get(item.account_id)?.name ?? "Conta"}: {item.error}
           </p>
         ))}
+        {month && inserted > 0 && (
+          <button
+            type="button"
+            onClick={() => onSeeEntries(month)}
+            className="text-brand mt-1 font-semibold hover:underline"
+          >
+            Ver os lançamentos de {formatMonthLong(month)}
+          </button>
+        )}
       </div>
     );
   }

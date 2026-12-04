@@ -9,6 +9,7 @@ import {
   filterRules,
   suggestionName,
   calendarWeeks,
+  latestMonth,
   nextDueDate,
   tabFromQuery,
   firstSteps,
@@ -319,5 +320,18 @@ describe("nextDueDate", () => {
 
   it("falls on the last day of a shorter month", () => {
     expect(nextDueDate("2027-02-01", 31)).toBe("2027-02-28");
+  });
+});
+
+describe("latestMonth", () => {
+  it("is the month of the newest new row, or null without any", () => {
+    expect(
+      latestMonth([
+        { posted_on: "2026-10-30", duplicate: false },
+        { posted_on: "2026-11-02", duplicate: false },
+        { posted_on: "2026-12-01", duplicate: true },
+      ]),
+    ).toBe("2026-11");
+    expect(latestMonth([{ posted_on: "2026-12-01", duplicate: true }])).toBeNull();
   });
 });

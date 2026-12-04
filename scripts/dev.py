@@ -9,6 +9,7 @@ Saída das duas com prefixo `[api]`/`[web]`. Ctrl+C encerra API e web (o banco c
 no Docker; `docker compose stop db` para parar).
 """
 
+import io
 import os
 import shutil
 import signal
@@ -143,6 +144,11 @@ def stop(process: subprocess.Popen[str]) -> None:
 
 
 def main() -> int:
+    # Saída redirecionada no Windows usa cp1252: um "▲" do web derrubaria o repasse (e o
+    # web travaria com o cano cheio). O que não couber vira "?".
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(errors="replace")
     docker, uv, pnpm = tool("docker"), tool("uv"), tool("pnpm")
     for url, what in ((API_HEALTH, "uma API na porta 8000"), (WEB_URL, "um web na porta 3000")):
         if answers(url):
