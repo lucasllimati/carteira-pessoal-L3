@@ -316,3 +316,19 @@ export function calendarWeeks(
   while (cells.length % 7 !== 0) cells.push(null);
   return Array.from({ length: cells.length / 7 }, (_, i) => cells.slice(i * 7, i * 7 + 7));
 }
+
+/** O resumo de um arquivo do lote: novos, repetidos, entradas e saídas novas e o período. */
+export function batchFileSummary(
+  rows: { posted_on: string; amount: string; duplicate: boolean }[],
+) {
+  const fresh = rows.filter((row) => !row.duplicate);
+  const days = rows.map((row) => row.posted_on).sort();
+  return {
+    fresh: fresh.length,
+    duplicates: rows.length - fresh.length,
+    income: sumMoney(fresh.filter((r) => !r.amount.startsWith("-")).map((r) => r.amount)),
+    expense: sumMoney(fresh.filter((r) => r.amount.startsWith("-")).map((r) => r.amount.slice(1))),
+    first: days[0] ?? null,
+    last: days[days.length - 1] ?? null,
+  };
+}

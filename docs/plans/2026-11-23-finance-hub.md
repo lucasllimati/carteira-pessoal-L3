@@ -305,3 +305,9 @@ Mobile-first, "ocultar valores" em tudo, estados de carregando, vazio e erro, e 
 
 - **Entregue:** no Resumo, o calendário de gastos do mês (quanto saiu e entrou em cada dia, com o tom do valor) e a tabela de gasto por categoria nos últimos 12 meses (mais recente primeiro, com a média dos meses com gasto).
 - **Decisões (do construtor):** somas no banco, sem decifrar (sem trava de leitura pesada); só em reais; semana de domingo a sábado.
+
+## Importação de vários arquivos (2026-12-04)
+
+- **Entregue:** escolher vários OFX, CSV ou XLSX de uma vez; prévia e importação do lote numa chamada cada; a conta de cada arquivo vem do número do OFX (ou a padrão), trocável; resumo por arquivo e linhas fechadas.
+- **Decisões (do construtor):** até 20 arquivos e 2 MB somados (o limite de corpo do servidor não mudou); planilha de formato novo é importada sozinha, para escolher as colunas.
+- **Fica para depois:** marcar na prévia as transferências entre contas próprias.

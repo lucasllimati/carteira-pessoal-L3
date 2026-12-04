@@ -721,34 +721,7 @@ def _read(file: UploadFile) -> bytes:
     return content
 
 
-@router.post("/imports/preview")
-def preview_import(
-    fin: Fin,
-    gate: Gate,
-    account_id: Annotated[uuid.UUID, Form()],
-    file: Annotated[UploadFile, File()],
-    mapping: Annotated[str | None, Form(max_length=2000)] = None,
-) -> PreviewOut:
-    content = _read(file)
-    chosen = _mapping(mapping)
-    with _gate(gate, fin.user_id), _errors():
-        try:
-            result = import_cases.preview(fin, account_id, content, chosen)
-        except import_cases.MappingNeededError as needed:
-            # Planilha ainda sem colunas: a tela mostra o cabeçalho para a pessoa escolher.
-            return PreviewOut(
-                rows=[],
-                errors=[],
-                already_imported=False,
-                other_account_id=None,
-                account_mismatch=False,
-                currency_mismatch=False,
-                bank_balance=None,
-                bank_balance_date=None,
-                needs_mapping=True,
-                headers=needed.headers,
-                sample=needed.sample,
-            )
+def _preview_out(result: import_cases.ImportPreview) -> PreviewOut:
     return PreviewOut(
         rows=[
             PreviewRowOut(
@@ -775,6 +748,53 @@ def preview_import(
     )
 
 
+def _needs_mapping(headers: list[str], sample: list[list[str]]) -> PreviewOut:
+    """Planilha ainda sem colunas: a tela mostra o cabeçalho para a pessoa escolher."""
+    return PreviewOut(
+        rows=[],
+        errors=[],
+        already_imported=False,
+        other_account_id=None,
+        account_mismatch=False,
+        currency_mismatch=False,
+        bank_balance=None,
+        bank_balance_date=None,
+        needs_mapping=True,
+        headers=headers,
+        sample=sample,
+    )
+
+
+@router.post("/imports/preview")
+def preview_import(
+    fin: Fin,
+    gate: Gate,
+    account_id: Annotated[uuid.UUID, Form()],
+    file: Annotated[UploadFile, File()],
+    mapping: Annotated[str | None, Form(max_length=2000)] = None,
+) -> PreviewOut:
+    content = _read(file)
+    chosen = _mapping(mapping)
+    with _gate(gate, fin.user_id), _errors():
+        try:
+            result = import_cases.preview(fin, account_id, content, chosen)
+        except import_cases.MappingNeededError as needed:
+            return _needs_mapping(needed.headers, needed.sample)
+    return _preview_out(result)
+
+
+def _import_out(result: import_cases.ImportResult) -> ImportOut:
+    return ImportOut(
+        import_id=result.import_id,
+        read=result.read,
+        inserted=result.inserted,
+        duplicates=result.duplicates,
+        categorized=result.categorized,
+        already_imported=result.already_imported,
+        errors=[LineErrorOut(line=e.line, message=e.message) for e in result.errors],
+    )
+
+
 @router.post("/imports", status_code=status.HTTP_201_CREATED)
 def import_statement(
     fin: Fin,
@@ -788,15 +808,94 @@ def import_statement(
         result = import_cases.import_statement(
             fin, account_id, file.filename or "", content, chosen
         )
-    return ImportOut(
-        import_id=result.import_id,
-        read=result.read,
-        inserted=result.inserted,
-        duplicates=result.duplicates,
-        categorized=result.categorized,
-        already_imported=result.already_imported,
-        errors=[LineErrorOut(line=e.line, message=e.message) for e in result.errors],
-    )
+    return _import_out(result)
+
+
+class BatchPreviewOut(BaseModel):
+    account_id: uuid.UUID
+    detected: bool  # a conta veio do número que está no arquivo
+    needs_mapping: bool
+    error: str | None
+    preview: PreviewOut | None
+
+
+class BatchImportedOut(BaseModel):
+    account_id: uuid.UUID
+    error: str | None
+    result: ImportOut | None
+
+
+def _batch(files: list[UploadFile], accounts: str) -> list[import_cases.BatchFile]:
+    """Os arquivos do lote com a conta escolhida de cada um (`accounts`: ids separados
+    por vírgula na ordem dos arquivos; vazio = descobrir). O lote inteiro cabe no limite
+    de um arquivo: o corpo aceito pelo servidor não muda."""
+    if not 1 <= len(files) <= import_cases.MAX_BATCH_FILES:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            f"Escolha de 1 a {import_cases.MAX_BATCH_FILES} arquivos.",
+        )
+    chosen = accounts.split(",") if accounts else []
+    found: list[import_cases.BatchFile] = []
+    total = 0
+    for index, file in enumerate(files):
+        content = _read(file)
+        total += len(content)
+        if total > MAX_UPLOAD_BYTES:
+            raise HTTPException(
+                status.HTTP_413_CONTENT_TOO_LARGE, "Os arquivos juntos passam de 2 MB."
+            )
+        raw = chosen[index] if index < len(chosen) else ""
+        account_id = _id(raw, "Conta não encontrada.") if raw else None
+        found.append(import_cases.BatchFile(file.filename or "", content, account_id))
+    return found
+
+
+BatchAccounts = Annotated[str, Form(max_length=800)]
+
+
+@router.post("/imports/batch/preview")
+def preview_batch(
+    fin: Fin,
+    gate: Gate,
+    account_id: Annotated[uuid.UUID, Form()],
+    files: Annotated[list[UploadFile], File()],
+    accounts: BatchAccounts = "",
+) -> list[BatchPreviewOut]:
+    """Prévia de vários arquivos numa chamada (um só desconto no limite de importação)."""
+    batch = _batch(files, accounts)
+    with _gate(gate, fin.user_id), _errors():
+        found = import_cases.preview_batch(fin, account_id, batch)
+    return [
+        BatchPreviewOut(
+            account_id=item.account_id,
+            detected=item.detected,
+            needs_mapping=item.needs_mapping,
+            error=item.error,
+            preview=None if item.preview is None else _preview_out(item.preview),
+        )
+        for item in found
+    ]
+
+
+@router.post("/imports/batch", status_code=status.HTTP_201_CREATED)
+def import_batch(
+    fin: Fin,
+    gate: Gate,
+    account_id: Annotated[uuid.UUID, Form()],
+    files: Annotated[list[UploadFile], File()],
+    accounts: BatchAccounts = "",
+) -> list[BatchImportedOut]:
+    batch = _batch(files, accounts)
+    with _gate(gate, fin.user_id), _errors():
+        done = import_cases.import_batch(fin, account_id, batch)
+    return [
+        BatchImportedOut(
+            account_id=item.account_id,
+            error=item.error,
+            result=None if item.result is None else _import_out(item.result),
+        )
+        for item in done
+    ]
 
 
 @router.get("/imports")

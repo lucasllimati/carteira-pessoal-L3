@@ -9,6 +9,7 @@ import * as api from "@/lib/api";
 import type { FinanceCategory } from "@/lib/finance";
 import { formatDate, formatMoney } from "@/lib/format";
 
+import { BatchImport } from "./batch-import";
 import type { TabName } from "./finance-view";
 
 const dateTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
@@ -29,6 +30,8 @@ export function ImportTab({
   const active = accounts.filter((a) => !a.archived);
   const [accountId, setAccountId] = useState(active[0]?.id ?? "");
   const [file, setFile] = useState<File | null>(null);
+  // Dois arquivos ou mais: o lote (`BatchImport`) cuida da prévia e da importação.
+  const [batch, setBatch] = useState<File[]>([]);
   const [preview, setPreview] = useState<api.FinancePreview | null>(null);
   // Colunas da planilha escolhidas pela pessoa (null = as lembradas ou o modelo pronto).
   const [mapping, setMapping] = useState<api.TableMapping | null>(null);
@@ -124,13 +127,17 @@ export function ImportTab({
             </select>
           </label>
           <label className={LABEL} htmlFor={fileId}>
-            Arquivo
+            Arquivos (um ou vários)
             <input
               id={fileId}
               type="file"
+              multiple
               accept=".ofx,.OFX,.csv,.CSV,.xlsx,.XLSX,application/x-ofx,text/csv"
               onChange={(e) => {
-                setFile(e.target.files?.[0] ?? null);
+                const chosen = Array.from(e.target.files ?? []);
+                setFile(chosen.length === 1 ? chosen[0] : null);
+                setBatch(chosen.length > 1 ? chosen : []);
+                setMessage(null);
                 setPreview(null);
                 setMapping(null);
                 setChanging(false);
@@ -138,14 +145,16 @@ export function ImportTab({
               className="text-sm"
             />
           </label>
-          <button
-            type="button"
-            disabled={!file || busy}
-            onClick={() => void look()}
-            className={PRIMARY}
-          >
-            {busy && !preview ? "Lendo…" : "Ver prévia"}
-          </button>
+          {batch.length === 0 && (
+            <button
+              type="button"
+              disabled={!file || busy}
+              onClick={() => void look()}
+              className={PRIMARY}
+            >
+              {busy && !preview ? "Lendo…" : "Ver prévia"}
+            </button>
+          )}
         </div>
         <p
           role="status"
@@ -153,6 +162,20 @@ export function ImportTab({
         >
           {message?.text ?? ""}
         </p>
+
+        {batch.length > 0 && (
+          <BatchImport
+            key={`${accountId}-${batch.map((f) => `${f.name}:${f.size}`).join("|")}`}
+            files={batch}
+            defaultAccount={accountId}
+            accounts={active}
+            categories={categoryNames}
+            hidden={hidden}
+            onImported={async () => {
+              await Promise.all([imports.reload(), onChanged()]);
+            }}
+          />
+        )}
 
         {preview && (preview.needs_mapping || changing) && (
           <MappingForm
