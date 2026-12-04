@@ -50,6 +50,8 @@ describe("monthClose", () => {
       netContribution: "1000.00",
       invested: "10500.00",
       income: "74.80",
+      estimated: "0.00",
+      before: { earned: "5000.00", spent: "5200.00", income: "22.00" },
       incomeByTicker: [
         { ticker: "TAEE11", amount: "52.80" },
         { ticker: "HGLG11", amount: "22.00" },
@@ -128,5 +130,28 @@ describe("monthClose edges", () => {
       trend: [{ month: "2026-11", currency: "BRL" as const, income: "0.00", expense: "50.00" }],
     });
     expect(close.savingsRate).toBeNull();
+  });
+});
+
+describe("monthClose estimates and comparison", () => {
+  const paid = (pay_date: string, source: string) => ({
+    pay_date,
+    ticker: "ITSA4",
+    amount: "10.00",
+    currency: "BRL" as const,
+    source,
+  });
+
+  it("says how much of the income is only estimated", () => {
+    const close = monthClose({
+      month: "2026-11",
+      today: "2026-12-01",
+      history: [],
+      trend: [],
+      income: [paid("2026-11-05", "auto"), paid("2026-11-06", "import")],
+    });
+
+    expect(close.estimated).toBe("10.00");
+    expect(close.before).toBeNull();
   });
 });

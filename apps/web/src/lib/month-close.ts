@@ -4,7 +4,7 @@
  * Contas em centavos (`decimal.ts`).
  */
 import { percentOf, subtractMoney, sumMoney } from "./decimal";
-import type { FinanceMonthFlow } from "./finance";
+import { shiftMonth, type FinanceMonthFlow } from "./finance";
 import type { CurrencyCode } from "./format";
 
 type Flow = {
@@ -14,7 +14,14 @@ type Flow = {
   sold: string;
   invested: string;
 };
-type Income = { pay_date: string; ticker: string; amount: string; currency: CurrencyCode };
+type Income = {
+  pay_date: string;
+  ticker: string;
+  amount: string;
+  currency: CurrencyCode;
+  /** `auto` = estimado do anúncio, ainda sem o valor do extrato. */
+  source?: string;
+};
 
 export type MonthClose = {
   bought: string;
@@ -24,6 +31,10 @@ export type MonthClose = {
   /** Valor aplicado no fim do mês (custo das posições). */
   invested: string | null;
   income: string;
+  /** Parte de `income` que é só estimativa. */
+  estimated: string;
+  /** O mês anterior em Finanças e proventos; `null` sem a série dele. */
+  before: { earned: string; spent: string; income: string } | null;
   incomeByTicker: { ticker: string; amount: string }[];
   /** Finanças: `null` sem a série do mês. */
   earned: string | null;
@@ -57,10 +68,14 @@ export function monthClose(input: {
   const bought = flow?.bought ?? "0.00";
   const sold = flow?.sold ?? "0.00";
   const netContribution = subtractMoney(bought, sold);
-  const paid = input.income.filter(
-    (e) =>
-      e.currency === "BRL" && e.pay_date.startsWith(`${input.month}-`) && e.pay_date <= input.today,
-  );
+  const received = (month: string) =>
+    input.income.filter(
+      (e) =>
+        e.currency === "BRL" && e.pay_date.startsWith(`${month}-`) && e.pay_date <= input.today,
+    );
+  const paid = received(input.month);
+  const previous = shiftMonth(input.month, -1);
+  const last = input.trend.find((f) => f.month === previous && f.currency === "BRL");
   const byTicker = new Map<string, string[]>();
   for (const e of paid) byTicker.set(e.ticker, [...(byTicker.get(e.ticker) ?? []), e.amount]);
   const incomeByTicker = [...byTicker.entries()]
@@ -75,6 +90,14 @@ export function monthClose(input: {
     netContribution,
     invested: flow?.invested ?? null,
     income: sumMoney(paid.map((e) => e.amount)),
+    estimated: sumMoney(paid.filter((e) => e.source === "auto").map((e) => e.amount)),
+    before: last
+      ? {
+          earned: last.income,
+          spent: last.expense,
+          income: sumMoney(received(previous).map((e) => e.amount)),
+        }
+      : null,
     incomeByTicker,
     earned: finance?.income ?? null,
     spent: finance?.expense ?? null,
