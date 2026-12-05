@@ -548,6 +548,9 @@ export const updateObjective = (id: string, input: ObjectiveInput) =>
 export const deleteObjective = (id: string) =>
   request<void>(`/objectives/${encodeURIComponent(id)}`, { method: "DELETE" });
 
+export type BackupStatus = { configured: boolean; last_at: string | null };
+export const getBackupStatus = () => request<BackupStatus>("/account/backup-status");
+
 export const listGoals = () => request<Goal[]>("/goals");
 export const setGoal = (kind: GoalKind, target: string, targetMonth: string | null) =>
   request<void>(`/goals/${kind}`, {

@@ -216,3 +216,8 @@ Em **Objetivos** a pessoa cria alvos como viagem ou entrada do imóvel: valor, m
 ## Etiquetas e conferência dos lançamentos
 
 Cada lançamento aceita até 5 **etiquetas** curtas e a marca **conferido** (com o banco). A lista filtra os não conferidos e busca também por etiqueta; abaixo, a soma do ano por etiqueta, sem transferências. O app não classifica despesa dedutível: a etiqueta só junta o que a pessoa marcou. As marcas sobrevivem à edição do lançamento e saem se a importação for desfeita.
+
+
+## Aviso de backup atrasado
+
+Com `BACKUP_DIR` configurado, a Visão geral avisa quando o último backup passou de 7 dias ou não há nenhum na pasta (`GET /account/backup-status`: só a data, pelo nome do arquivo; nunca o caminho). O app não roda o backup sozinho.

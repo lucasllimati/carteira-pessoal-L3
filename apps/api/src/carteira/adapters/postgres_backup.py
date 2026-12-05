@@ -134,6 +134,23 @@ def write(folder: Path, sealed: bytes, *, now: datetime) -> Path:
     return target
 
 
+def latest(folder: Path, *, now: datetime) -> datetime | None:
+    """O instante do backup mais recente pelo nome (só arquivos; datas no futuro não
+    contam). Pasta ausente ou ilegível = nenhum."""
+    try:
+        stamps = [
+            stamp
+            for path in folder.iterdir()
+            if (stamp := stamp_of(path.name)) is not None
+            and not in_future(stamp, now)
+            and not path.is_symlink()
+            and path.is_file()
+        ]
+    except OSError:
+        return None
+    return max(stamps, default=None)
+
+
 def prune(folder: Path, *, now: datetime, keep: Path) -> Pruned:
     """Apaga os backups fora da retenção (7/4/12). Nunca apaga `keep` (o recém-gravado),
     datas no futuro, links nem nada que não tenha o nome de backup. Falha ao apagar

@@ -7,12 +7,14 @@ anti-CSRF, inclusive o GET de exportação (outro site não dispara o download p
 import logging
 import uuid
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from carteira.adapters import postgres_backup
 from carteira.adapters.persistence.finance import FinanceRepository
 from carteira.adapters.persistence.portfolios import PortfolioRepository
 from carteira.adapters.persistence.repositories import (
@@ -131,6 +133,21 @@ class DeleteAccountIn(BaseModel):
     password: str = Field(max_length=256)
     confirmation: str = Field(max_length=32)
     code: str | None = Field(default=None, max_length=32)
+
+
+class BackupStatusOut(BaseModel):
+    """Se há pasta de backup configurada e quando foi o último. Nunca o caminho."""
+
+    configured: bool
+    last_at: datetime | None
+
+
+@router.get("/backup-status")
+def backup_status(_user: CurrentUserId, settings: AppSettings) -> BackupStatusOut:
+    if not settings.backup_dir:
+        return BackupStatusOut(configured=False, last_at=None)
+    last = postgres_backup.latest(Path(settings.backup_dir), now=datetime.now(UTC))
+    return BackupStatusOut(configured=True, last_at=last)
 
 
 @router.get("/export")
