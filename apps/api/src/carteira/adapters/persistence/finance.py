@@ -390,6 +390,7 @@ class FinanceRepository:
         start: date | None = None,
         end: date | None = None,
         account_id: uuid.UUID | None = None,
+        account_ids: Collection[uuid.UUID] | None = None,
     ) -> Sequence[FinanceTransactionRow]:
         conditions = [FinanceTransactionRow.user_id == user_id]
         if start is not None:
@@ -398,6 +399,8 @@ class FinanceRepository:
             conditions.append(FinanceTransactionRow.posted_on <= end)
         if account_id is not None:
             conditions.append(FinanceTransactionRow.account_id == account_id)
+        if account_ids is not None:  # vazio = nenhuma conta, não a pessoa inteira
+            conditions.append(FinanceTransactionRow.account_id.in_(list(account_ids)))
         return self._session.scalars(
             select(FinanceTransactionRow)
             .where(*conditions)

@@ -188,19 +188,22 @@ def _installments(
     oldest = first.shift(-_HISTORY_MONTHS).first_day()
     # `transactions` inclui o último dia; `project_installments` vai até `end` exclusive.
     found: list[tuple[YearMonth, uuid.UUID | None, Decimal]] = []
-    for card in fin.repo.accounts(fin.user_id):
-        if card.kind != AccountKind.CREDIT_CARD.value or card.currency != Currency.BRL.value:
-            continue
-        rows = fin.repo.transactions(
-            fin.user_id, account_id=card.id, start=oldest, end=last.last_day()
-        )
-        history = [
-            CardEntry(
-                row.posted_on, row.amount, fin.open(DESCRIPTION, row.description), row.category_id
+    cards = [
+        card.id
+        for card in fin.repo.accounts(fin.user_id)
+        if card.kind == AccountKind.CREDIT_CARD.value and card.currency == Currency.BRL.value
+    ]
+    bought: dict[uuid.UUID, list[CardEntry]] = {card_id: [] for card_id in cards}
+    # Uma consulta para todos os cartões; as parcelas são projetadas cartão a cartão.
+    for row in fin.repo.transactions(
+        fin.user_id, account_ids=cards, start=oldest, end=last.last_day()
+    ):
+        if row.transfer_id is None and row.amount < 0:
+            description = fin.open(DESCRIPTION, row.description)
+            bought[row.account_id].append(
+                CardEntry(row.posted_on, row.amount, description, row.category_id)
             )
-            for row in rows
-            if row.transfer_id is None and row.amount < 0
-        ]
+    for history in bought.values():
         found.extend(
             (YearMonth.from_date(p.posted_on), p.category_id, -p.amount)
             # Sem a janela de `project_installments`: ela é feita para uma fatura (um mês)

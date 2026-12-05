@@ -556,6 +556,12 @@ class FinanceAccountRow(_Timestamps, Base):
             name="card_days_range",
         ),
         CheckConstraint("credit_limit IS NULL OR credit_limit > 0", name="credit_limit_positive"),
+        # A conta que paga a fatura é da mesma pessoa (FK composta, desde a 0031). Sem
+        # ação no banco: a aplicação limpa o campo antes de apagar a conta pagadora.
+        ForeignKeyConstraint(
+            ["user_id", "payment_account_id"],
+            ["finance_accounts.user_id", "finance_accounts.id"],
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
