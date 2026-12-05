@@ -8,6 +8,8 @@ import { usePortfolio } from "@/components/portfolio-provider";
 import type { ImportCountKind, ImportResult, ImportSummary } from "@/lib/api";
 import { TEMPLATE_URL } from "@/lib/api";
 
+import { NoteImport } from "./note-import";
+
 const SOURCE_LABEL = {
   template_csv: "modelo CSV",
   b3_negociacao: "Negociação da B3",
@@ -138,6 +140,9 @@ export function ImportView() {
         </div>
 
         <ImportHistory imports={imports} onUndo={(id) => void undoImport(id)} />
+
+        {/* A chave recomeça a seção ao trocar de carteira: prévia e notas são de uma só. */}
+        <NoteImport key={activePortfolio?.id ?? "principal"} />
       </div>
 
       <aside aria-label="Como obter os arquivos" className="flex flex-col gap-4 text-sm">
