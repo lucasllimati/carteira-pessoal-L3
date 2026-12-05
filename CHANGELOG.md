@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.28.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.27.0...v1.28.0) (2026-12-04)
+
+
+### Features
+
+* **import:** read brokerage note text and split its costs ([444a6fb](https://github.com/lucasllimati/carteira-pessoal-L3/commit/444a6fb507912b36b8a58ed0399afa93e0adb73e))
+
 ## [1.27.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.26.0...v1.27.0) (2026-12-04)
 
 
