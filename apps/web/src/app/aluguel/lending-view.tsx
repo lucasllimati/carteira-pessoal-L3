@@ -109,7 +109,8 @@ function Open({ items, hidden }: { items: LendingSettlement[]; hidden: boolean }
         Ainda emprestado
       </h2>
       <p className="text-muted text-sm">
-        Pelo que sobrou na última nota de cada contrato. Contrato sem nota não aparece.
+        Pelo que sobrou na última nota de cada contrato. Contrato sem nota não aparece. Se o prazo
+        já venceu, envie a nota de liquidação ou confira na corretora.
       </p>
       {items.length === 0 ? (
         <p className="text-sm">Nada em aberto nas notas enviadas.</p>
@@ -124,7 +125,7 @@ function Open({ items, hidden }: { items: LendingSettlement[]; hidden: boolean }
                 </span>
               </span>
               <span className="text-sm">
-                {item.lender ? "emprestado" : "tomado"} ·{" "}
+                {item.lender ? "você emprestou" : "você pegou emprestado"} ·{" "}
                 {item.due_on < today ? "venceu em " : "vence em "}
                 {formatDate(item.due_on)}
               </span>
@@ -169,7 +170,7 @@ function Settlement({
     <li className="flex flex-col gap-1 py-3 text-sm">
       <p className="flex flex-wrap justify-between gap-x-4">
         <span className="font-semibold">
-          {item.ticker} · {item.lender ? "doador" : "tomador"}
+          {item.ticker} · {item.lender ? "você emprestou" : "você pegou emprestado"}
         </span>
         <span className="tabular-nums">líquido {money(item.net)}</span>
       </p>

@@ -125,6 +125,7 @@ const ADD_ACTIONS = [
     hint: "Dividendo, JCP ou rendimento recebido",
   },
   { href: "/importar", label: "Importar investimentos", hint: "Excel da B3 ou modelo CSV" },
+  { href: "/aluguel", label: "Nota de empréstimo (aluguel)", hint: "PDF da corretora" },
 ];
 
 function initialOf(email: string): string {

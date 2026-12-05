@@ -81,7 +81,9 @@ export function monthClose(input: {
   const incomeByTicker = [...byTicker.entries()]
     .map(([ticker, amounts]) => ({ ticker, amount: sumMoney(amounts) }))
     .sort((a, b) => sign(subtractMoney(b.amount, a.amount)));
-  const finance = input.trend.find((f) => f.month === input.month && f.currency === "BRL");
+  const found = input.trend.find((f) => f.month === input.month && f.currency === "BRL");
+  // A série traz zero em todo mês sem extrato: sem entrada nem saída, não há o que fechar.
+  const finance = found && !(ZERO.test(found.income) && ZERO.test(found.expense)) ? found : null;
   const leftover = finance ? subtractMoney(finance.income, finance.expense) : null;
   const positiveLeftover = leftover !== null && !leftover.startsWith("-") && !ZERO.test(leftover);
   return {
