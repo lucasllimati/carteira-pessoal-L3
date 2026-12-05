@@ -130,7 +130,7 @@ def _close(number: str, day: date, trades: list[NoteTrade], text: str) -> Broker
         raise _NoteError("os totais da nota não fecham com os negócios e as taxas lidas.")
     settles = _date(settlement[1])
     # A data do pregão pode substituir a do lançamento: tem de combinar com a liquidação.
-    if not day <= settles <= day + _MAX_SETTLEMENT:
+    if not timedelta(0) <= settles - day <= _MAX_SETTLEMENT:
         raise _NoteError("as datas de pregão e liquidação não combinam.")
     return BrokerageNote(number, day, settles, tuple(trades), costs, withheld)
 

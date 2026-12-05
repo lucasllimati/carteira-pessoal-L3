@@ -180,7 +180,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.include_router(portfolio.router)
 
     # Corta corpos grandes antes do parse do multipart (margem para os cabeçalhos).
-    app.add_middleware(BodySizeLimitMiddleware, max_bytes=portfolio.MAX_UPLOAD_BYTES + 64 * 1024)
+    envelope = 64 * 1024  # os outros campos e as bordas do multipart
+    app.add_middleware(
+        BodySizeLimitMiddleware,
+        max_bytes=portfolio.MAX_UPLOAD_BYTES + envelope,
+        larger={
+            # gravar leva, além dos arquivos, as escolhas
+            brokerage_notes.router.prefix: brokerage_notes.MAX_BATCH_BYTES
+            + brokerage_notes.MAX_CHOICES_TEXT
+            + envelope,
+            f"{brokerage_notes.router.prefix}/preview": brokerage_notes.MAX_BATCH_BYTES + envelope,
+        },
+    )
 
     return app
 

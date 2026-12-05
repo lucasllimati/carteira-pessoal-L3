@@ -78,3 +78,25 @@ def test_disconnect_messages_are_forwarded() -> None:
     asyncio.run(BodySizeLimitMiddleware(inner, max_bytes=1)(scope, receive, None))  # type: ignore[arg-type]
 
     assert received == ["http.disconnect"]
+
+
+def test_a_path_with_a_larger_limit_accepts_more_and_the_others_do_not() -> None:
+    def status(path: str) -> list[dict[str, object]]:
+        sent: list[dict[str, object]] = []
+
+        async def inner(scope: object, receive: object, send: object) -> None:
+            await receive()  # type: ignore[operator]
+
+        async def receive() -> dict[str, object]:
+            return {"type": "http.request", "body": b"x" * 20, "more_body": False}
+
+        async def send(message: dict[str, object]) -> None:
+            sent.append(message)
+
+        scope = {"type": "http", "method": "POST", "path": path, "headers": []}
+        app = BodySizeLimitMiddleware(inner, max_bytes=10, larger={"/notes": 30})
+        asyncio.run(app(scope, receive, send))  # type: ignore[arg-type]
+        return sent
+
+    assert status("/notes") == []
+    assert status("/notes-other")[0]["status"] == 413

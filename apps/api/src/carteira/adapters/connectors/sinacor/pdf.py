@@ -43,7 +43,7 @@ class PdfRefusedError(DomainError):
     """PDF que não dá para ler (grande demais, sem texto, quebrado ou lento)."""
 
 
-def extract_text(content: bytes, password: str) -> str:
+def extract_text(content: bytes, password: str, *, timeout: float = TIMEOUT_SECONDS) -> str:
     """O texto do PDF com o desenho da página, uma página por `\\f`."""
     if not content.startswith(b"%PDF-"):
         raise NotAPdfError("O arquivo não é um PDF. Envie a nota como a corretora entrega.")
@@ -54,7 +54,7 @@ def extract_text(content: bytes, password: str) -> str:
             input=header + content,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,  # nunca lido: não pode ocupar a memória da API
-            timeout=TIMEOUT_SECONDS,
+            timeout=timeout,
             env={name: os.environ[name] for name in _ENVIRONMENT if name in os.environ},
             check=False,
         )

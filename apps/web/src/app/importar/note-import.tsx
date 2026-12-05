@@ -11,24 +11,32 @@ import * as api from "@/lib/api";
 import type { NoteLine, NotePreview, NotesPreview, NoteTradeOption, SavedNote } from "@/lib/api";
 import {
   assignments,
+  batchLimit,
   choose,
   defaultChoices,
   lineKey,
+  needsAttention,
+  readable,
   takenElsewhere,
+  tally,
   type Choices,
 } from "@/lib/brokerage";
 import { formatDate, formatMoney, formatQuantity } from "@/lib/format";
 
-type Loaded = { file: File; preview: NotesPreview; choices: Choices };
+type Loaded = { files: File[]; preview: NotesPreview; choices: Choices };
 
-function appliedMessage(done: api.NotesApplied): string {
-  const dates = done.dates_kept
-    ? " As datas ficaram como estavam, porque o pregão deixaria uma venda antes da compra. " +
+const SAVED_SHOWN = 8; // as demais notas aplicadas ficam atrás de "Mostrar todas"
+const COLLAPSE_FROM = 4; // a partir daqui, nota sem pendência vem fechada
+
+function appliedMessage(done: api.NotesApplied, unread: string[]): string {
+  const moved =
+    done.redated > 0 ? ` ${done.redated} passaram da data de liquidação para a do pregão.` : "";
+  const kept = done.dates_kept
+    ? " Em outros a data ficou como estava, porque o pregão deixaria uma venda antes da compra. " +
       "Importar o Excel de Negociação da B3 acerta todas."
-    : done.redated > 0
-      ? ` ${done.redated} passaram da data de liquidação para a do pregão.`
-      : "";
-  return `Taxas gravadas em ${done.trades} lançamento(s).${dates}`;
+    : "";
+  const left = unread.length > 0 ? ` Ficaram sem ler: ${unread.join(", ")}.` : "";
+  return `Taxas de ${done.notes} nota(s) gravadas em ${done.trades} lançamento(s).${moved}${kept}${left}`;
 }
 
 function undoneMessage(done: api.NoteUndone): string {
@@ -38,7 +46,7 @@ function undoneMessage(done: api.NoteUndone): string {
 
 export function NoteImport() {
   const { offline, hidden, refresh } = usePortfolio();
-  const [file, setFile] = useState<File | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
   const [formVersion, setFormVersion] = useState(0);
   const [password, setPassword] = useState("");
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -47,6 +55,7 @@ export function NoteImport() {
   const [message, setMessage] = useState<string | null>(null);
   const saved = useResource(api.listNotes);
   const id = useId();
+  const limit = batchLimit(files);
 
   async function run(label: string, task: () => Promise<void>) {
     setBusy(label);
@@ -63,11 +72,11 @@ export function NoteImport() {
 
   function read(event: React.FormEvent) {
     event.preventDefault();
-    if (!file) return;
-    void run("Lendo a nota…", async () => {
+    if (files.length === 0 || limit) return;
+    void run(files.length > 1 ? `Lendo ${files.length} arquivos…` : "Lendo a nota…", async () => {
       setLoaded(null);
-      const preview = await api.previewNotes(file, password);
-      setLoaded({ file, preview, choices: defaultChoices(preview) });
+      const preview = await api.previewNotes(files, password);
+      setLoaded({ files, preview, choices: defaultChoices(preview) });
     });
   }
 
@@ -75,12 +84,18 @@ export function NoteImport() {
     if (!loaded) return;
     const chosen = assignments(loaded.preview, loaded.choices);
     void run("Gravando as taxas…", async () => {
-      const done = await api.applyNotes(loaded.file, password, chosen);
+      const done = await api.applyNotes(readable(loaded.files, loaded.preview), password, chosen);
+      const unread = loaded.files.filter((_, index) => loaded.preview.files[index]?.error);
       setLoaded(null);
-      setFile(null);
+      setFiles([]);
       setPassword("");
       setFormVersion((version) => version + 1);
-      setMessage(appliedMessage(done));
+      setMessage(
+        appliedMessage(
+          done,
+          unread.map((file) => file.name),
+        ),
+      );
       await Promise.all([refresh(), saved.reload()]);
     });
   }
@@ -105,23 +120,25 @@ export function NoteImport() {
     >
       <div>
         <h2 id={`${id}-title`} className="font-semibold">
-          Nota de corretagem (PDF)
+          Notas de corretagem (PDF)
         </h2>
         <p className="text-muted mt-1 max-w-prose text-sm">
-          Coloca as taxas da nota nas compras e vendas que já estão na carteira, o que acerta o
-          preço médio. Importe antes o Excel da B3 do mesmo período. O PDF não é guardado.
+          Coloca as taxas das notas nas compras e vendas que já estão na carteira, o que acerta o
+          preço médio. Pode escolher vários arquivos de uma vez. Importe antes o Excel da B3 do
+          mesmo período. Os PDFs não são guardados.
         </p>
       </div>
       <form onSubmit={read} className="grid items-start gap-3 sm:grid-cols-2">
         <label className={LABEL}>
-          Arquivo da nota
+          Arquivos das notas
           <input
             key={formVersion}
             type="file"
+            multiple
             accept="application/pdf,.pdf"
             disabled={offline}
             onChange={(event) => {
-              setFile(event.target.files?.[0] ?? null);
+              setFiles(Array.from(event.target.files ?? []));
               setLoaded(null);
               setError(null);
               setMessage(null);
@@ -141,23 +158,23 @@ export function NoteImport() {
             className={FIELD}
           />
           <span id={`${id}-hint`} className="text-muted text-xs font-normal">
-            Só serve para abrir o arquivo e não é guardada.
+            A mesma senha vale para todos os arquivos. Só serve para abri-los e não é guardada.
           </span>
         </div>
         <button
           type="submit"
           className={`${PRIMARY} justify-self-start`}
-          disabled={!file || offline || busy !== null}
+          disabled={files.length === 0 || limit !== null || offline || busy !== null}
         >
-          Ler nota
+          {files.length > 1 ? `Ler ${files.length} arquivos` : "Ler nota"}
         </button>
       </form>
       {/* Fica sempre na árvore (o leitor de tela precisa dela antes do aviso); vazia, anula o vão. */}
       <div aria-live="polite" className="flex flex-col gap-2 text-sm empty:-mt-4">
         {busy && <p className="text-muted animate-pulse">{busy}</p>}
-        {error && (
+        {(error ?? limit) && (
           <p role="alert" className="border-loss/40 text-loss rounded-xl border p-3">
-            {error}
+            {error ?? limit}
           </p>
         )}
         {message && <p className="bg-mist rounded-xl p-3">{message}</p>}
@@ -199,37 +216,52 @@ function Preview({
   onChoose: (note: string, index: number, trade: string) => void;
   onApply: () => void;
 }) {
-  const { preview, choices } = loaded;
+  const { preview, choices, files } = loaded;
   const trades = new Map(preview.trades.map((trade) => [trade.id, trade]));
   const count = new Set(assignments(preview, choices).map((item) => item.trade_id)).size;
+  const several = files.length > 1;
+  const name = (index: number) => files[index]?.name ?? `Arquivo ${index + 1}`;
+  const lines = (note: NotePreview) => (
+    <ul className="divide-line divide-y">
+      {note.lines.map((line, index) => (
+        <LineRow
+          key={index}
+          line={line}
+          tradeDate={note.trade_date}
+          options={line.trade_ids.flatMap((tradeId) => trades.get(tradeId) ?? [])}
+          value={choices[lineKey(note.key, index)] ?? ""}
+          taken={takenElsewhere(preview, choices, note.key, index)}
+          hidden={hidden}
+          onChoose={(trade) => onChoose(note.key, index, trade)}
+        />
+      ))}
+    </ul>
+  );
   return (
     <div className="flex flex-col gap-4">
-      {preview.notes.map((note) => (
-        <article key={note.key} className="border-line flex flex-col gap-3 rounded-xl border p-4">
-          <NoteHeader note={note} hidden={hidden} />
-          <ul className="divide-line divide-y">
-            {note.lines.map((line, index) => (
-              <LineRow
-                key={index}
-                line={line}
-                tradeDate={note.trade_date}
-                options={line.trade_ids.flatMap((tradeId) => trades.get(tradeId) ?? [])}
-                value={choices[lineKey(note.key, index)] ?? ""}
-                taken={takenElsewhere(preview, choices, note.key, index)}
-                hidden={hidden}
-                onChoose={(trade) => onChoose(note.key, index, trade)}
-              />
-            ))}
-          </ul>
-        </article>
-      ))}
-      {preview.errors.length > 0 && (
-        <ul className="bg-warn-bg text-warn-ink flex flex-col gap-1 rounded-xl p-3 text-sm">
-          {preview.errors.map((item, index) => (
-            <li key={index}>{item.message}</li>
-          ))}
-        </ul>
-      )}
+      {(several || preview.notes.length > 1) && <Summary loaded={loaded} />}
+      <Problems preview={preview} name={name} several={several} />
+      {preview.notes.map((note) => {
+        const header = (
+          <NoteHeader note={note} hidden={hidden} file={several ? name(note.file) : null} />
+        );
+        const fold = preview.notes.length >= COLLAPSE_FROM && !needsAttention(note);
+        return (
+          <article key={note.key} className="border-line flex flex-col gap-3 rounded-xl border p-4">
+            {header}
+            {fold ? (
+              <details>
+                <summary className="text-brand focus-visible:outline-brand cursor-pointer text-sm font-medium focus-visible:outline-2">
+                  Tudo casado. Conferir os {note.lines.length} negócio(s)
+                </summary>
+                <div className="mt-3">{lines(note)}</div>
+              </details>
+            ) : (
+              lines(note)
+            )}
+          </article>
+        );
+      })}
       <button
         type="button"
         onClick={onApply}
@@ -242,10 +274,65 @@ function Preview({
   );
 }
 
-function NoteHeader({ note, hidden }: { note: NotePreview; hidden: boolean }) {
+function Summary({ loaded }: { loaded: Loaded }) {
+  const { preview } = loaded;
+  const count = tally(preview);
+  const read = preview.files.filter((file) => file.error === null).length;
+  return (
+    <p className="text-sm font-medium">
+      {preview.notes.length} nota(s) em {read} de {preview.files.length} arquivo(s): {count.matched}{" "}
+      negócio(s) casado(s), {count.ambiguous} para você escolher, {count.missing} não encontrado(s).
+    </p>
+  );
+}
+
+/** Arquivos que não abriram e folhas que a leitura recusou. */
+function Problems({
+  preview,
+  name,
+  several,
+}: {
+  preview: NotesPreview;
+  name: (index: number) => string;
+  several: boolean;
+}) {
+  const unread = preview.files.flatMap((file, index) =>
+    file.error ? [{ index, error: file.error, locked: file.code !== null }] : [],
+  );
+  if (unread.length === 0 && preview.errors.length === 0) return null;
+  return (
+    <ul className="bg-warn-bg text-warn-ink flex flex-col gap-1 rounded-xl p-3 text-sm break-words">
+      {unread.map((item) => (
+        <li key={`file-${item.index}`}>
+          <span className="font-medium">{name(item.index)}:</span> {item.error}
+        </li>
+      ))}
+      {unread.some((item) => item.locked) && (
+        <li>Se esses arquivos usam outra senha, escolha só eles e leia de novo com a certa.</li>
+      )}
+      {preview.errors.map((item, index) => (
+        <li key={index}>
+          {several && <span className="font-medium">{name(item.file)}: </span>}
+          {item.message}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function NoteHeader({
+  note,
+  hidden,
+  file,
+}: {
+  note: NotePreview;
+  hidden: boolean;
+  file: string | null;
+}) {
   return (
     <div className="text-sm">
       <h3 className="text-base font-semibold">Nota {note.number}</h3>
+      {file && <p className="text-muted text-xs break-all">{file}</p>}
       <p className="text-muted">
         Pregão {formatDate(note.trade_date)}, liquidação {formatDate(note.settlement_date)}. Taxas:{" "}
         {formatMoney(note.costs, "BRL", hidden)}.
@@ -358,11 +445,12 @@ function SavedNotes({
   busy: boolean;
   onUndo: (note: SavedNote) => void;
 }) {
+  const [all, setAll] = useState(false);
   return (
     <div className="flex flex-col gap-2">
-      <h3 className="text-sm font-semibold">Notas aplicadas</h3>
+      <h3 className="text-sm font-semibold">Notas aplicadas ({notes.length})</h3>
       <ul className="divide-line border-line divide-y rounded-xl border">
-        {notes.map((note) => (
+        {(all ? notes : notes.slice(0, SAVED_SHOWN)).map((note) => (
           <li key={note.id} className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
             <span className="min-w-0 flex-1">
               <span className="block font-medium">
@@ -384,6 +472,16 @@ function SavedNotes({
           </li>
         ))}
       </ul>
+      {notes.length > SAVED_SHOWN && (
+        <button
+          type="button"
+          onClick={() => setAll(!all)}
+          aria-expanded={all}
+          className="text-brand focus-visible:outline-brand self-start text-sm font-semibold hover:underline focus-visible:outline-2"
+        >
+          {all ? "Mostrar só as últimas" : `Mostrar todas (${notes.length})`}
+        </button>
+      )}
     </div>
   );
 }

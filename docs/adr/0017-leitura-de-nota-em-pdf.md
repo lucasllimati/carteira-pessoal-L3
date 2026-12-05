@@ -25,11 +25,16 @@ endereço). Ler PDF no servidor é abrir, com uma biblioteca grande, um arquivo 
 - **O PDF não é guardado.** Ficam número, datas, totais, nome (3 dígitos ou mais viram `****`)
   e SHA-256 do arquivo e o que mudou em cada lançamento. É uma exceção à camada "raw" das
   importações: guardar a nota seria guardar CPF e endereço sem uso.
-- **Prévia e depois gravação, sem estado no meio:** a tela reenvia arquivo, senha e escolhas; o
-  servidor casa o arquivo inteiro de novo, como na prévia, e só aceita o que o próprio
+- **Vários arquivos num pedido só** (revisão de 2026-12-05): casar tudo junto é o que impede
+  dois arquivos de pegarem o mesmo lançamento e deixa as datas serem conferidas em conjunto.
+  Um pedido conta uma vez no limite de importações. Os arquivos são abertos um a um, com
+  prazo para o envio (a web repassa o pedido por até 30 s).
+- **Prévia e depois gravação, sem estado no meio:** a tela reenvia arquivos, senha e escolhas; o
+  servidor casa o envio inteiro de novo, como na prévia, e só aceita o que o próprio
   casamento oferece. Mais de mil lançamentos iguais num dia são recusados.
 - **A nota não cria negócios:** só acerta taxas e, no que veio pela liquidação, o pregão.
-- **Limites:** 2 MB, limite de alterações de importação, uma leitura por pessoa e duas no processo.
+- **Limites:** até 30 arquivos, 2 MB cada e 10 MB juntos, limite de alterações de importação,
+  uma leitura por pessoa e duas no processo.
 
 ## Alternativas consideradas
 

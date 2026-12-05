@@ -116,6 +116,14 @@ def test_what_does_not_add_up_is_refused_with_the_reason(old: str, new: str, mes
     assert message in result.errors[0].message
 
 
+def test_dates_at_the_end_of_the_calendar_do_not_break_the_reading() -> None:
+    last = BUY.replace("10/03/2026", "31/12/9999").replace("12/03/2026", "31/12/9999")
+
+    result = parse_notes(last)
+
+    assert len(result.notes) + len(result.errors) >= 1
+
+
 @pytest.mark.parametrize("settles", ["09/03/2026", "12/04/2026"])
 def test_a_settlement_before_or_long_after_the_trade_date_is_refused(settles: str) -> None:
     result = parse_notes(BUY.replace("Líquido para 12/03/2026", f"Líquido para {settles}"))

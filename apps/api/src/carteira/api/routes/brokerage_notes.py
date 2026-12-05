@@ -1,20 +1,21 @@
 """Notas de corretagem em PDF: ler (prévia), aplicar as taxas, listar e desfazer (ADR 0017).
 
-Nada é guardado entre a prévia e a gravação: a tela reenvia o arquivo, a senha e as
-escolhas. A senha não entra em validação nem em mensagem de erro (que ecoariam o valor).
+Nada é guardado entre a prévia e a gravação: a tela reenvia os arquivos, a senha e as
+escolhas. Podem ir vários PDFs de uma vez (campo `file` repetido), com a mesma senha. A
+senha não entra em validação nem em mensagem de erro (que ecoariam o valor).
 """
 
 import hashlib
 import uuid
+from collections import Counter
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import date, datetime
-from typing import Annotated, Literal
+from typing import Annotated, Literal, NoReturn
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
-from carteira.adapters.connectors.sinacor.parser import NotesResult
 from carteira.adapters.connectors.sinacor.pdf import NotAPdfError, PdfPasswordError
 from carteira.adapters.persistence.models import TradeRow
 from carteira.adapters.persistence.repositories import BrokerageNoteRepository
@@ -34,7 +35,9 @@ from carteira.domain.errors import DomainError
 router = APIRouter(prefix="/imports/brokerage-notes", tags=["notas de corretagem"])
 
 MAX_PASSWORD = 128
-_MAX_CHOICES_TEXT = 400_000
+MAX_FILES = 30
+MAX_BATCH_BYTES = 10 * 1024 * 1024  # o envio inteiro; cada arquivo segue o limite de 2 MB
+MAX_CHOICES_TEXT = 400_000
 
 Notes = Annotated[BrokerageNoteRepository, Depends(brokerage_notes)]
 ImportRepos = Annotated[imports.Repositories, Depends(import_repositories)]
@@ -67,6 +70,7 @@ class LineOut(BaseModel):
 
 class NoteOut(BaseModel):
     key: str
+    file: int
     number: str
     trade_date: date
     settlement_date: date
@@ -87,10 +91,23 @@ class SavedTradeOut(BaseModel):
     fees: str
 
 
+class FileOut(BaseModel):
+    """Um arquivo do envio, na ordem em que veio: quantas notas deu, ou por que não deu."""
+
+    notes: int
+    error: str | None
+    code: str | None
+
+
+class NoteErrorOut(LineErrorOut):
+    file: int
+
+
 class PreviewOut(BaseModel):
+    files: list[FileOut]
     notes: list[NoteOut]
     trades: list[SavedTradeOut]
-    errors: list[LineErrorOut]
+    errors: list[NoteErrorOut]
 
 
 class AppliedOut(BaseModel):
@@ -136,20 +153,45 @@ def _unprocessable(message: str) -> HTTPException:
     return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, message)
 
 
-def _read(file: UploadFile, password: str) -> tuple[bytes, NotesResult]:
-    content = file.file.read(MAX_UPLOAD_BYTES + 1)
-    if len(content) > MAX_UPLOAD_BYTES:
-        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Arquivo maior que 2 MB.")
+def _contents(files: list[UploadFile], password: str) -> list[bytes]:
     if len(password) > MAX_PASSWORD:
         raise _unprocessable("Senha grande demais.")
-    try:
-        return content, cases.read_notes(content, password)
-    except NotAPdfError as exc:
-        raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, str(exc)) from None
-    except PdfPasswordError:
-        raise  # o `main` responde com o `code` que a tela usa
-    except DomainError as exc:
-        raise _unprocessable(str(exc)) from None
+    if len(files) > MAX_FILES:
+        raise _unprocessable(f"Escolha no máximo {MAX_FILES} arquivos por vez.")
+    found: list[bytes] = []
+    total = 0
+    for number, file in enumerate(files, start=1):
+        content = file.file.read(MAX_UPLOAD_BYTES + 1)
+        if len(content) > MAX_UPLOAD_BYTES:
+            which = f"O arquivo {number} é" if len(files) > 1 else "Arquivo"
+            raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, f"{which} maior que 2 MB.")
+        total += len(content)
+        if total > MAX_BATCH_BYTES:
+            raise HTTPException(
+                status.HTTP_413_CONTENT_TOO_LARGE, "Os arquivos juntos passam de 10 MB."
+            )
+        found.append(content)
+    return found
+
+
+def _refuse(problem: DomainError, number: int | None = None) -> NoReturn:
+    """O motivo de um arquivo não ter sido lido, como resposta do pedido inteiro."""
+    message = f"Arquivo {number}: {problem}" if number else str(problem)
+    if isinstance(problem, NotAPdfError):
+        raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, message)
+    if isinstance(problem, PdfPasswordError):
+        # o `main` responde com o `code` que a tela usa
+        raise PdfPasswordError(message, code=problem.code)
+    raise _unprocessable(message)
+
+
+def _file_out(read: cases.FileRead, notes: int) -> FileOut:
+    problem = read.problem
+    return FileOut(
+        notes=notes,
+        error=str(problem) if problem else None,
+        code=problem.code if isinstance(problem, PdfPasswordError) else None,
+    )
 
 
 def _trade_out(row: TradeRow) -> SavedTradeOut:
@@ -165,10 +207,11 @@ def _trade_out(row: TradeRow) -> SavedTradeOut:
     )
 
 
-def _note_out(item: cases.PlannedNote) -> NoteOut:
+def _note_out(item: cases.PlannedNote, file: int) -> NoteOut:
     note = item.note
     return NoteOut(
         key=item.key,
+        file=file,
         number=note.number,
         trade_date=note.trade_date,
         settlement_date=note.settlement_date,
@@ -200,19 +243,29 @@ def preview(
     repos: ImportRepos,
     notes: Notes,
     gate: Gate,
-    file: Annotated[UploadFile, File()],
+    file: Annotated[list[UploadFile], File()],
     password: Annotated[str, Form()] = "",
 ) -> PreviewOut:
     with _slot(gate, user_id):
-        _, result = _read(file, password)
+        reads = cases.read_files(_contents(file, password), password)
+        if len(reads) == 1 and reads[0].problem:
+            _refuse(reads[0].problem)
+        # posição de cada arquivo lido entre os que vieram
+        where = [index for index, read in enumerate(reads) if read.result]
+        results = [read.result for read in reads if read.result]
         try:
-            found = cases.preview(repos, notes, user_id, result)
+            found = cases.preview(repos, notes, user_id, results)
         except DomainError as exc:
             raise _unprocessable(str(exc)) from None
+    sources = Counter(where[item.source] for item in found.notes)
     return PreviewOut(
-        notes=[_note_out(item) for item in found.notes],
+        files=[_file_out(read, sources[index]) for index, read in enumerate(reads)],
+        notes=[_note_out(item, where[item.source]) for item in found.notes],
         trades=[_trade_out(row) for row in found.candidates],
-        errors=[LineErrorOut(line=e.line, message=e.message) for e in found.errors],
+        errors=[
+            NoteErrorOut(file=where[source], line=e.line, message=e.message)
+            for source, e in found.errors
+        ],
     )
 
 
@@ -223,8 +276,8 @@ def apply(
     repos: ImportRepos,
     notes: Notes,
     gate: Gate,
-    file: Annotated[UploadFile, File()],
-    assignments: Annotated[str, Form(max_length=_MAX_CHOICES_TEXT)],
+    file: Annotated[list[UploadFile], File()],
+    assignments: Annotated[str, Form(max_length=MAX_CHOICES_TEXT)],
     password: Annotated[str, Form()] = "",
 ) -> AppliedOut:
     try:
@@ -235,17 +288,19 @@ def apply(
     except ValidationError:
         raise _unprocessable("Escolhas fora do formato. Leia a nota de novo.") from None
     with _slot(gate, user_id):
-        content, result = _read(file, password)
+        contents = _contents(file, password)
+        sources: list[cases.NoteFile] = []
+        reads = cases.read_files(contents, password)
+        for number, (upload, content, read) in enumerate(
+            zip(file, contents, reads, strict=True), start=1
+        ):
+            if read.result is None:
+                assert read.problem is not None  # noqa: S101 - sem resultado há motivo
+                _refuse(read.problem, number if len(file) > 1 else None)
+            digest = hashlib.sha256(content).hexdigest()
+            sources.append(cases.NoteFile(upload.filename or "", digest, read.result))
         try:
-            done = cases.apply_notes(
-                repos,
-                notes,
-                user_id,
-                result,
-                file_name=file.filename or "",
-                file_sha256=hashlib.sha256(content).hexdigest(),
-                assignments=choices,
-            )
+            done = cases.apply_notes(repos, notes, user_id, sources, assignments=choices)
         except DomainError as exc:
             raise _unprocessable(str(exc)) from None
     return AppliedOut(

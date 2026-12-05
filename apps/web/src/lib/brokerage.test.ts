@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
 
 import type { NoteLine, NotesPreview } from "./api";
-import { assignments, choose, defaultChoices, takenElsewhere } from "./brokerage";
+import {
+  assignments,
+  batchLimit,
+  choose,
+  defaultChoices,
+  needsAttention,
+  readable,
+  takenElsewhere,
+  tally,
+} from "./brokerage";
 
 function line(status: NoteLine["status"], ...trades: string[]): NoteLine {
   return {
@@ -21,6 +30,7 @@ function line(status: NoteLine["status"], ...trades: string[]): NoteLine {
 function preview(...lines: NoteLine[]): NotesPreview {
   const note = {
     key: "n1",
+    file: 0,
     number: "1",
     trade_date: "2026-03-10",
     settlement_date: "2026-03-12",
@@ -29,7 +39,7 @@ function preview(...lines: NoteLine[]): NotesPreview {
     applied: false,
     lines,
   };
-  return { notes: [note], trades: [], errors: [] };
+  return { files: [{ notes: 1, error: null, code: null }], notes: [note], trades: [], errors: [] };
 }
 
 describe("escolhas da nota", () => {
@@ -72,5 +82,38 @@ describe("escolhas da nota", () => {
     const found = preview(line("matched", "a"), line("matched", "a"));
 
     expect(takenElsewhere(found, defaultChoices(found), "n1", 0)).toEqual(new Set());
+  });
+});
+
+describe("vários arquivos de uma vez", () => {
+  const files = (...sizes: number[]) => sizes.map((size, i) => ({ name: `${i}.pdf`, size }));
+  const MB = 1024 * 1024;
+
+  it("barra o envio que passa dos limites antes de mandar", () => {
+    expect(batchLimit(files(MB, MB))).toBeNull();
+    expect(batchLimit(files(...Array<number>(31).fill(1)))).toContain("30");
+    expect(batchLimit(files(1, 3 * MB))).toContain("1.pdf");
+    expect(batchLimit(files(...Array<number>(6).fill(1.9 * MB)))).toContain("10 MB");
+  });
+
+  it("grava só com os arquivos que a prévia leu, na mesma ordem", () => {
+    const found: NotesPreview = {
+      ...preview(),
+      files: [
+        { notes: 1, error: null, code: null },
+        { notes: 0, error: "Senha do PDF incorreta.", code: "wrong_password" },
+        { notes: 0, error: null, code: null },
+      ],
+    };
+
+    expect(readable(["a", "b", "c"], found)).toEqual(["a", "c"]);
+  });
+
+  it("conta o que casou, o que pede escolha e o que falta", () => {
+    const found = preview(line("matched", "a"), line("ambiguous", "b", "c"), line("missing"));
+
+    expect(tally(found)).toEqual({ matched: 1, ambiguous: 1, missing: 1 });
+    expect(needsAttention(found.notes[0])).toBe(true);
+    expect(needsAttention(preview(line("matched", "a")).notes[0])).toBe(false);
   });
 });

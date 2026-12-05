@@ -313,6 +313,8 @@ export type NoteLine = {
 };
 export type NotePreview = {
   key: string;
+  /** Posição do arquivo, no envio, de onde a nota veio. */
+  file: number;
   number: string;
   trade_date: string;
   settlement_date: string;
@@ -331,7 +333,14 @@ export type NoteTradeOption = {
   price: string;
   fees: string;
 };
-export type NotesPreview = { notes: NotePreview[]; trades: NoteTradeOption[]; errors: LineError[] };
+/** Um arquivo do envio: quantas notas deu, ou por que não deu. */
+export type NoteFileResult = { notes: number; error: string | null; code: string | null };
+export type NotesPreview = {
+  files: NoteFileResult[];
+  notes: NotePreview[];
+  trades: NoteTradeOption[];
+  errors: (LineError & { file: number })[];
+};
 export type NoteAssignment = { note: string; line: number; trade_id: string };
 export type NotesApplied = {
   notes: number;
@@ -352,21 +361,21 @@ export type SavedNote = {
 };
 
 /** O PDF e a senha vão a cada pedido: o servidor não guarda nenhum dos dois. */
-function noteForm(file: File, password: string): FormData {
+function noteForm(files: File[], password: string): FormData {
   const body = new FormData();
-  body.append("file", file);
+  for (const file of files) body.append("file", file);
   body.append("password", password);
   return body;
 }
 
-export const previewNotes = (file: File, password: string) =>
+export const previewNotes = (files: File[], password: string) =>
   request<NotesPreview>("/imports/brokerage-notes/preview", {
     method: "POST",
-    body: noteForm(file, password),
+    body: noteForm(files, password),
   });
 
-export function applyNotes(file: File, password: string, chosen: NoteAssignment[]) {
-  const body = noteForm(file, password);
+export function applyNotes(files: File[], password: string, chosen: NoteAssignment[]) {
+  const body = noteForm(files, password);
   body.append("assignments", JSON.stringify(chosen));
   return request<NotesApplied>("/imports/brokerage-notes", { method: "POST", body });
 }
