@@ -1,0 +1,148 @@
+/**
+ * Cobertura do FGC sobre o que está na renda fixa e nas contas. Regra conferida em
+ * 2026-12-05 em https://fgc.org.br/sobre-garantia-fgc:
+ * - até R$ 250 mil por CPF e por instituição ou conglomerado;
+ * - teto de R$ 1 milhão em um período de quatro anos;
+ * - garantidos: conta, poupança, CDB, RDB, LCI, LCD, LCA, LH, LC, conta salário e certas
+ *   operações compromissadas; fora: Tesouro, fundos, CRI, CRA, debêntures, LF, LI, LIG,
+ *   capitalização e depósitos no exterior.
+ * O app não sabe quais bancos são do mesmo conglomerado nem o produto de um nome que não
+ * reconhece: nesses casos mostra "a conferir" em vez de chutar. Contas em `BigInt`.
+ */
+import type { AssetClass } from "./api";
+import { fromCents, toCents } from "./decimal";
+import type { CurrencyCode } from "./format";
+
+export const FGC_SOURCE = "https://fgc.org.br/sobre-garantia-fgc";
+export const FGC_LIMIT = "250000.00";
+export const FGC_CEILING = "1000000.00";
+
+export type FgcProduct = "covered" | "not_covered" | "unknown";
+
+type HoldingLike = {
+  name: string;
+  current_value: string;
+  asset_class: AssetClass;
+  currency: CurrencyCode;
+  closed: boolean;
+};
+
+type AccountLike = {
+  name: string;
+  institution: string;
+  kind: string;
+  balance: string;
+  currency: CurrencyCode;
+  archived: boolean;
+};
+
+export type FgcItem = { label: string; value: string };
+
+export type FgcGroup = {
+  issuer: string;
+  total: string;
+  /** O que passa dos R$ 250 mil. */
+  excess: string;
+  items: FgcItem[];
+};
+
+// Só bancos: conta de corretora ou de pagamento não é depósito garantido por si só.
+const BANKS: Record<string, string> = {
+  inter: "Inter",
+  bradesco: "Bradesco",
+  itau: "Itaú",
+  caixa: "Caixa",
+};
+
+const ZERO = BigInt(0);
+
+const plain = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().trim();
+
+const COVERED = /^(CDB|RDB|LCI|LCA|LCD|LH|LC)\b|\bPOUPANCA\b/;
+const OUTSIDE = /^(TESOURO|DEBENTURES?|DEB|CRI|CRA|LF|LFS|LIG|LI|FUNDO)\b/;
+
+export function classifyProduct(name: string, assetClass: AssetClass): FgcProduct {
+  if (assetClass === "tesouro" || assetClass === "fundos" || assetClass === "cripto") {
+    return "not_covered";
+  }
+  const text = plain(name);
+  if (OUTSIDE.test(text)) return "not_covered";
+  return COVERED.test(text) ? "covered" : "unknown";
+}
+
+const LOOKS_LIKE_BANK = /\b(BANCO|BCO|FINANCEIRA|S\/A|S\.A\.?|CAIXA)(\s|$)/;
+
+/** Nos nomes vindos da B3 ("CDB - código - emissor"), o emissor é o último trecho. */
+export function issuerOf(name: string): string | null {
+  const parts = name.split(" - ").map((part) => part.trim());
+  const last = parts[parts.length - 1];
+  if (parts.length < 2 || !last) return null;
+  if (parts.length >= 3) return last;
+  return LOOKS_LIKE_BANK.test(plain(last)) ? last : null;
+}
+
+/** "Banco Exemplo S.A." e "BANCO EXEMPLO S/A" são o mesmo emissor. */
+const issuerKey = (issuer: string) =>
+  plain(issuer)
+    .replace(/\bS[./ ]?A\.?(?=\s|$)/g, " ")
+    .replace(/\b(BANCO|BCO)\b/g, " ")
+    .replace(/[^A-Z0-9]+/g, " ")
+    .trim();
+
+const excessOver = (value: bigint) => {
+  const over = value - toCents(FGC_LIMIT);
+  return fromCents(over > ZERO ? over : ZERO);
+};
+
+export function fgcCoverage(holdings: HoldingLike[], accounts: AccountLike[]) {
+  const groups = new Map<string, { issuer: string; items: FgcItem[] }>();
+  const noIssuer: (FgcItem & { excess: string })[] = [];
+  const unclear: FgcItem[] = [];
+  let outside = ZERO;
+
+  const add = (issuer: string, item: FgcItem) => {
+    const key = issuerKey(issuer);
+    const group = groups.get(key) ?? { issuer, items: [] };
+    group.items.push(item);
+    groups.set(key, group);
+  };
+
+  for (const holding of holdings) {
+    const value = toCents(holding.current_value);
+    if (holding.closed || holding.currency !== "BRL" || value <= ZERO) continue;
+    const item = { label: holding.name, value: holding.current_value };
+    const product = classifyProduct(holding.name, holding.asset_class);
+    const issuer = issuerOf(holding.name);
+    if (product === "not_covered") outside += value;
+    else if (product === "unknown") unclear.push(item);
+    else if (issuer === null) noIssuer.push({ ...item, excess: excessOver(value) });
+    else add(issuer, item);
+  }
+  for (const account of accounts) {
+    if (account.archived || account.currency !== "BRL" || account.kind === "credit_card") continue;
+    if (account.kind === "cash" || toCents(account.balance) <= ZERO) continue;
+    const item = { label: account.name, value: account.balance };
+    const bank = BANKS[account.institution];
+    if (bank) add(bank, item);
+    else unclear.push(item);
+  }
+
+  let protectedTotal = ZERO;
+  const listed: FgcGroup[] = [...groups.values()]
+    .map(({ issuer, items }) => {
+      const total = items.reduce((sum, item) => sum + toCents(item.value), ZERO);
+      const excess = excessOver(total);
+      protectedTotal += total - toCents(excess);
+      return { issuer, total: fromCents(total), excess, items };
+    })
+    .sort((a, b) => Number(toCents(b.total) - toCents(a.total)));
+
+  return {
+    groups: listed,
+    noIssuer,
+    unclear,
+    outside: fromCents(outside),
+    protected: fromCents(protectedTotal),
+    aboveCeiling: protectedTotal > toCents(FGC_CEILING),
+  };
+}
