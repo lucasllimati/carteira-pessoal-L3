@@ -29,6 +29,7 @@ import {
 } from "@/lib/magic";
 
 import { AssetList } from "./asset-list";
+import { ContributionCard } from "./contribution-card";
 import { GoalForm } from "./goal-form";
 import { MonthDetail } from "./month-detail";
 
@@ -142,6 +143,14 @@ function Report({ report, reload }: { report: MagicReport; reload: () => Promise
       </div>
 
       <Summary assets={inCurrency} basis={basis} currency={currency} hidden={hidden} />
+
+      <ContributionCard
+        key={currency}
+        assets={inCurrency}
+        basis={basis}
+        currency={currency}
+        hidden={hidden}
+      />
 
       <section aria-labelledby="ativos-metas" className="flex flex-col gap-4">
         <h2 id="ativos-metas" className="font-display text-2xl font-semibold">

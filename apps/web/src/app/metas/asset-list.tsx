@@ -5,7 +5,7 @@ import { CLASS_LABEL } from "@/lib/classes";
 import {
   formatDate,
   formatMoney,
-  formatPercent,
+  formatShare,
   formatPerUnit,
   formatQuantity,
   toChartNumber,
@@ -283,7 +283,7 @@ function Bar({ pct, done, hidden }: { pct: string | null; done: boolean; hidden:
       </span>
       <span className={`shrink-0 text-xs ${done ? "text-gain font-semibold" : "text-muted"}`}>
         {done && "✓ "}
-        {formatPercent(pct, hidden)}
+        {formatShare(pct, hidden)}
       </span>
     </span>
   );

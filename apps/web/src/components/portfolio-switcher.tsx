@@ -58,10 +58,13 @@ export function PortfolioSwitcher() {
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
         aria-label={`Carteira em uso: ${activePortfolio.name}. Trocar de carteira`}
-        className="border-line bg-surface hover:bg-mist focus-visible:outline-brand flex max-w-[11rem] items-center gap-2 rounded-full border px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 sm:max-w-[16rem]"
+        className="border-line bg-surface hover:bg-mist focus-visible:outline-brand flex max-w-[8rem] items-center gap-2 rounded-full border px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 sm:max-w-[16rem]"
       >
         <WalletIcon className="size-4 shrink-0" />
-        <span className="truncate">{activePortfolio.name}</span>
+        {/* No celular, com uma carteira só, o nome não ajuda e tira espaço do título. */}
+        <span className={`truncate ${portfolios.length > 1 ? "" : "hidden sm:inline"}`}>
+          {activePortfolio.name}
+        </span>
         <span aria-hidden="true" className="text-muted text-xs">
           ▾
         </span>

@@ -2,7 +2,7 @@
  * Visão da família (ADR 0018): arruma o que a carteira compartilhada traz para a tela.
  * Os valores chegam prontos da API; aqui só se escolhe e ordena, sem conta em `number`.
  */
-import { toCents } from "./decimal";
+import { percentOf, sumMoney, toCents } from "./decimal";
 import type { CurrencyCode } from "./format";
 
 type PositionLike = { currency: CurrencyCode; total_cost: string; market_value: string | null };
@@ -36,4 +36,15 @@ export function receivedMonths<T extends Currencied & { month: string }>(
   current: string,
 ): T[] {
   return months.filter((m) => m.currency === currency && m.month <= current).slice(-12);
+}
+
+/** Quanto de uma moeda está em cada classe, da maior fatia à menor. */
+export function classShares<C extends string>(rows: { asset_class: C; value: string }[]) {
+  const total = sumMoney(rows.map((r) => r.value));
+  return [...new Set(rows.map((r) => r.asset_class))]
+    .map((assetClass) => {
+      const value = sumMoney(rows.filter((r) => r.asset_class === assetClass).map((r) => r.value));
+      return { assetClass, value, share: percentOf(value, total) ?? "0.0" };
+    })
+    .sort((a, b) => Number(toCents(b.value) - toCents(a.value)));
 }

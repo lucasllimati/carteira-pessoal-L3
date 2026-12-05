@@ -453,7 +453,7 @@ function EventRow({
 
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3.5">
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
         <p className="font-semibold">
           {event.ticker}
           <span className="text-muted ml-2 text-sm font-normal">{KIND_LABEL[event.kind]}</span>
@@ -486,7 +486,7 @@ function EventRow({
         +{formatMoney(event.amount, event.currency, hidden)}
       </span>
       {confirming ? (
-        <span className="flex items-center gap-2 text-sm">
+        <span className="ml-auto flex flex-wrap items-center gap-2 text-sm">
           <span className="text-muted">
             {event.source === "auto"
               ? "Excluir? A busca na B3 não traz de volta."
@@ -515,7 +515,7 @@ function EventRow({
           </button>
         </span>
       ) : (
-        <span className="flex items-center gap-1 text-sm">
+        <span className="ml-auto flex items-center gap-1 text-sm">
           {event.source !== "auto" && (
             <button
               type="button"
