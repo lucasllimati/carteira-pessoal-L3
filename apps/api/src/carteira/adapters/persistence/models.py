@@ -504,6 +504,51 @@ class ImportExclusionRow(_Timestamps, Base):
     dedupe_key: Mapped[str] = mapped_column(String(64))
 
 
+class LendingSettlementRow(_Timestamps, Base):
+    """Liquidação de um contrato de aluguel lida de uma nota (carteira). Nem o PDF nem o
+    número do contrato são guardados; valores com o sinal impresso na nota."""
+
+    __tablename__ = "lending_settlements"
+    __table_args__ = (
+        UniqueConstraint("portfolio_id", "dedupe_key"),
+        Index(None, "user_id", "portfolio_id"),
+        ForeignKeyConstraint(
+            ["user_id", "portfolio_id"], ["portfolios.user_id", "portfolios.id"], ondelete="CASCADE"
+        ),
+        CheckConstraint(
+            "quantity_original >= 0 AND quantity_settled >= 0 AND quantity_open >= 0",
+            name="quantities_not_negative",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    portfolio_id: Mapped[uuid.UUID] = mapped_column()
+    note_number: Mapped[str] = mapped_column(String(15))
+    contract_ref: Mapped[str] = mapped_column(String(64))
+    dedupe_key: Mapped[str] = mapped_column(String(64))
+    lender: Mapped[bool] = mapped_column(Boolean)
+    ticker: Mapped[str] = mapped_column(String(12))
+    opened_on: Mapped[date] = mapped_column(Date)
+    due_on: Mapped[date] = mapped_column(Date)
+    settled_on: Mapped[date] = mapped_column(Date)
+    rate: Mapped[Decimal] = mapped_column(Numeric(10, 6))
+    quantity_original: Mapped[int] = mapped_column(BigInteger)
+    quantity_settled: Mapped[int] = mapped_column(BigInteger)
+    quantity_open: Mapped[int] = mapped_column(BigInteger)
+    contract_value: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+    settlement_value: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+    gross: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+    emoluments: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+    withheld: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+    execution: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+    clearing: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+    broker_tax: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+    net: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+    file_name: Mapped[str] = mapped_column(String(255))
+    file_sha256: Mapped[str] = mapped_column(String(64))
+
+
 class BrokerageNoteRow(_Timestamps, Base):
     """Nota de corretagem aplicada a uma carteira (ADR 0017). O PDF não é guardado: só o
     número, as datas, os totais e o SHA-256 do arquivo."""

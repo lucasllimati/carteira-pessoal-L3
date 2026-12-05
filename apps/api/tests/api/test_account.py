@@ -1,5 +1,8 @@
 """Conta e privacidade (LGPD): exportar, sair dos outros dispositivos e apagar (banco real)."""
 
+from collections.abc import Callable
+from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
@@ -11,6 +14,9 @@ pytestmark = pytest.mark.integration
 WEB = {"x-carteira-client": "web"}
 PASSWORD = "cavalo bateria grampo correto"
 COOKIE = "carteira_session"
+LENDING_NOTE = (
+    Path(__file__).parents[1] / "fixtures" / "sinacor" / "nota-emprestimo.txt"
+).read_text(encoding="utf-8")
 CSV = "\n".join(
     [
         "data;ticker;operacao;quantidade;preco;custos",
@@ -74,7 +80,7 @@ def test_export_has_account_imports_and_trades_as_decimal_strings(api: TestClien
     )
     body = response.json()
     assert body["format"] == "carteira-export"
-    assert body["version"] == 26
+    assert body["version"] == 27
     assert body["tax_opening_losses"] == []
     assert body["watchlist"] == []
     assert body["asset_settings"] == []
@@ -225,7 +231,7 @@ def test_login_flood_cannot_reset_the_password_check_limit(
 
 
 def test_delete_account_removes_everything_and_ends_the_session(
-    api: TestClient, engine: Engine
+    api: TestClient, engine: Engine, note_pdf: Callable[..., bytes]
 ) -> None:
     other_device = sign_up(api, "ana@example.com")
     sign_in(api, "ana@example.com")
@@ -274,6 +280,8 @@ def test_delete_account_removes_everything_and_ends_the_session(
         headers=WEB,
     )
     assert imported.status_code == 201, imported.text
+    lent = {"file": ("aluguel.pdf", note_pdf([LENDING_NOTE]), "application/pdf")}
+    assert api.post("/imports/lending-notes", files=lent, headers=WEB).json()["saved"] == 2
 
     assert delete_account(api) == 204
 
@@ -319,6 +327,7 @@ def test_delete_account_removes_everything_and_ends_the_session(
             "finance_forecasts",
             "financial_goals",
             "objectives",
+            "lending_settlements",
         ):
             assert connection.scalar(text(f"SELECT count(*) FROM {table}")) == 0  # noqa: S608
 

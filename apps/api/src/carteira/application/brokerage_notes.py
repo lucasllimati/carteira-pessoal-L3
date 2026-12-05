@@ -157,7 +157,7 @@ def read_notes(content: bytes, password: str, *, timeout: float = TIMEOUT_SECOND
         reason = result.errors[0].message if result.errors else "Nenhuma folha com negócios."
         raise EmptyNoteError(
             f"Nenhuma nota de negociação foi lida. {reason} "
-            "Notas de empréstimo (aluguel) ainda não são lidas aqui."
+            "Notas de aluguel têm tela própria: Aluguel de ações."
         )
     return result
 

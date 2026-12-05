@@ -19,6 +19,7 @@ from carteira.adapters.persistence.repositories import (
     HoldingRepository,
     IncomeRepository,
     LedgerRepository,
+    LendingRepository,
     ReserveRepository,
     SessionRepository,
     TaxRepository,
@@ -69,7 +70,9 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v23: + a parte de cada venda no IRRF impresso na nota (`withheld`).
 # v24: + metas por ativo (`asset_goals`: carteira, ativo, tipo e cada etapa).
 # v25: + visão da família (`shares_given` e `shares_received`).
-EXPORT_VERSION: Final = 26
+# v26: + vencimento e taxa dos investimentos, objetivos, etiquetas e "conferido".
+# v27: + liquidações de aluguel (`lending_settlements`).
+EXPORT_VERSION: Final = 27
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -111,6 +114,7 @@ class AccountData:
     profiles: AssetProfileRepository
     aliases: TickerAliasRepository
     notes: BrokerageNoteRepository
+    lending: LendingRepository
     asset_goals: AssetGoalRepository
     shares: ShareRepository
 
@@ -142,6 +146,37 @@ def _notes_export(notes: BrokerageNoteRepository, user_id: uuid.UUID) -> list[Js
             ],
         }
         for row, _count in notes.list_notes(user_id)
+    ]
+
+
+def _lending_export(lending: LendingRepository, user_id: uuid.UUID) -> list[JsonValue]:
+    return [
+        {
+            "note_number": row.note_number,
+            "lender": row.lender,
+            "ticker": row.ticker,
+            "quantity_original": row.quantity_original,
+            "quantity_settled": row.quantity_settled,
+            "quantity_open": row.quantity_open,
+            "file_name": row.file_name,
+            "file_sha256": row.file_sha256,
+            "opened_on": row.opened_on.isoformat(),
+            "due_on": row.due_on.isoformat(),
+            "settled_on": row.settled_on.isoformat(),
+            "created_at": row.created_at.isoformat(),
+            "portfolio_id": str(row.portfolio_id),
+            "contract_value": str(row.contract_value),
+            "settlement_value": str(row.settlement_value),
+            "gross": str(row.gross),
+            "emoluments": str(row.emoluments),
+            "withheld": str(row.withheld),
+            "execution": str(row.execution),
+            "clearing": str(row.clearing),
+            "broker_tax": str(row.broker_tax),
+            "net": str(row.net),
+            "rate": _plain(row.rate),
+        }
+        for row in lending.list_rows(user_id)
     ]
 
 
@@ -240,6 +275,7 @@ def export_data(
             for row in data.income.list_announcements(user_id)
         ],
         "brokerage_notes": _notes_export(data.notes, user_id),
+        "lending_settlements": _lending_export(data.lending, user_id),
         "import_exclusions": [
             {
                 "portfolio_id": str(row.portfolio_id),

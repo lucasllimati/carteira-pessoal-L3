@@ -10,6 +10,7 @@ from sqlalchemy.exc import DataError, IntegrityError, OperationalError
 
 from carteira import __version__
 from carteira.adapters.connectors.sinacor.pdf import PdfPasswordError
+from carteira.api import note_upload
 from carteira.api.deps import (
     PORTFOLIO_NOT_FOUND,
     PORTFOLIO_NOT_FOUND_CODE,
@@ -30,6 +31,7 @@ from carteira.api.routes import (
     holdings,
     income,
     ledger,
+    lending,
     magic_number,
     market,
     net_worth,
@@ -55,6 +57,22 @@ def _portfolio_not_found() -> JSONResponse:
     return JSONResponse(
         status_code=404,
         content={"detail": PORTFOLIO_NOT_FOUND, "code": PORTFOLIO_NOT_FOUND_CODE},
+    )
+
+
+def _limit_bodies(app: FastAPI) -> None:
+    """Corta corpos grandes antes do parse do multipart (margem para os cabeçalhos)."""
+    envelope = 64 * 1024  # os outros campos e as bordas do multipart
+    batch = note_upload.MAX_BATCH_BYTES + envelope
+    app.add_middleware(
+        BodySizeLimitMiddleware,
+        max_bytes=portfolio.MAX_UPLOAD_BYTES + envelope,
+        larger={
+            lending.router.prefix: batch,
+            # gravar leva, além dos arquivos, as escolhas
+            brokerage_notes.router.prefix: batch + brokerage_notes.MAX_CHOICES_TEXT,
+            f"{brokerage_notes.router.prefix}/preview": batch,
+        },
     )
 
 
@@ -170,6 +188,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(ledger.router)
     app.include_router(magic_number.router)
     app.include_router(brokerage_notes.router)
+    app.include_router(lending.router)
     app.include_router(returns.router)
     app.include_router(trades.router)
     app.include_router(income.router)
@@ -194,19 +213,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     if not settings.is_protected_env:
         app.include_router(portfolio.router)
 
-    # Corta corpos grandes antes do parse do multipart (margem para os cabeçalhos).
-    envelope = 64 * 1024  # os outros campos e as bordas do multipart
-    app.add_middleware(
-        BodySizeLimitMiddleware,
-        max_bytes=portfolio.MAX_UPLOAD_BYTES + envelope,
-        larger={
-            # gravar leva, além dos arquivos, as escolhas
-            brokerage_notes.router.prefix: brokerage_notes.MAX_BATCH_BYTES
-            + brokerage_notes.MAX_CHOICES_TEXT
-            + envelope,
-            f"{brokerage_notes.router.prefix}/preview": brokerage_notes.MAX_BATCH_BYTES + envelope,
-        },
-    )
+    _limit_bodies(app)
 
     return app
 

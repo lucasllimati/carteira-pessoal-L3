@@ -18,6 +18,11 @@ erDiagram
     portfolios ||--o{ asset_goals : "persegue"
     portfolios ||--o{ brokerage_notes : "recebe"
     users ||--o{ brokerage_notes : "aplica"
+    portfolios ||--o{ lending_settlements : "recebe"
+    portfolios ||--o{ portfolio_shares : "é mostrada em"
+    users ||--o{ portfolio_shares : "vê"
+    users ||--o{ objectives : "persegue"
+    finance_accounts |o--o{ objectives : "guarda"
     brokerage_notes ||--o{ brokerage_note_fees : "mudou"
     trades ||--o| brokerage_note_fees : "recebe taxa de"
     users ||--o{ imports : "faz"
@@ -88,7 +93,7 @@ Carteiras de uma pessoa (desde a 0010, ADR 0009). Os dados de investimento são 
 - **Importação da mesma carteira (desde a 0012):** `trades`, `income_events`, `corporate_events` e `holding_entries` apontam para a importação por `(portfolio_id, import_id) → imports (portfolio_id, id)` (`uq_imports__portfolio_id_id`); desfazer uma importação nunca apaga linha de outra carteira. Em `trades` é `ON DELETE SET NULL (import_id)`: só a importação é anulada, a carteira fica.
 - **Tetos:** os limites de itens (50 mil lançamentos, 50 mil proventos, 10 mil eventos, 500 investimentos, 50 mil movimentos) valem para a pessoa, somando as carteiras.
 - **Reserva:** só investimentos da principal podem ser da reserva de emergência (a API recusa noutra carteira).
-- **Por carteira:** `imports`, `trades`, `income_events`, `income_auto_dismissals`, `income_announcements`, `corporate_events`, `holdings`, `holding_entries`, `allocation_targets`, `user_asset_settings`, `asset_goals`, `brokerage_notes` e `brokerage_note_fees` têm `portfolio_id` com FK composta `(user_id, portfolio_id) → portfolios(user_id, id)` em cascata: apagar a carteira apaga tudo dela, e uma linha nunca aponta para a carteira de outra pessoa.
+- **Por carteira:** `imports`, `trades`, `income_events`, `income_auto_dismissals`, `income_announcements`, `corporate_events`, `holdings`, `holding_entries`, `allocation_targets`, `user_asset_settings`, `asset_goals`, `brokerage_notes`, `brokerage_note_fees` e `lending_settlements` têm `portfolio_id` com FK composta `(user_id, portfolio_id) → portfolios(user_id, id)` em cascata: apagar a carteira apaga tudo dela, e uma linha nunca aponta para a carteira de outra pessoa.
 - **Por pessoa:** `user_asset_classes`, `watchlist_items`, `reserve_goals`, `tax_opening_losses`, `audit_events`, sessões e 2FA.
 - **LGPD:** exportação v8 lista as carteiras e marca cada linha com `portfolio_id`; apagar a conta apaga as carteiras (cascade).
 
@@ -252,6 +257,65 @@ O que uma nota mudou em um lançamento, com o valor anterior, para desfazer (des
 - **Únicos:** `uq_brokerage_note_fees__trade_id` · **Índice:** `ix_brokerage_note_fees__user_id_portfolio_id_note_id`
 - Desfazer só volta a taxa e a data que continuam como a nota deixou; se outra fonte confirmou o pregão depois, os valores "de antes" passam a ser os dela. Editar um lançamento manual (que é recriado) leva o registro para o novo; se a edição muda o negócio (e não só a taxa), `withheld` fica nulo.
 - **LGPD:** `withheld` na exportação v23. O downgrade da 0030 apaga a coluna; a apuração volta a estimar. Nota aplicada antes da 0030 fica sem valor: ler o PDF e aplicar de novo.
+
+## `lending_settlements`
+
+Liquidação de um contrato de aluguel de ações lida de uma nota de empréstimo (desde a 0037). Nem o PDF, nem a senha, nem o número do contrato são guardados.
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+|---|---|---|---|---|
+| id / user_id / portfolio_id | UUID | não | P3 | Identificador, dono e carteira (FK composta, cascade) |
+| note_number | VARCHAR(15) | não | P2 | Número da nota |
+| contract_ref | VARCHAR(64) | não | P3 | SHA-256 do lado e do número do contrato (liga as liquidações do mesmo contrato) |
+| dedupe_key | VARCHAR(64) | não | P3 | SHA-256 da liquidação e da sua ordem na nota |
+| lender | BOOLEAN | não | P2 | Verdadeiro = doador (emprestou) |
+| ticker | VARCHAR(12) | não | P2 | Papel |
+| opened_on / due_on / settled_on | DATE | não | P2 | Abertura, vencimento e liquidação |
+| rate | NUMERIC(10,6) | não | P2 | Taxa anual em %, como impressa |
+| quantity_original / quantity_settled / quantity_open | BIGINT | não | P2 | Quantidades do contrato, ≥ 0 (check) |
+| contract_value / settlement_value | NUMERIC(20,2) | não | P2 | Valor do contrato e da liquidação, em reais |
+| gross / emoluments / withheld / execution / clearing / broker_tax / net | NUMERIC(20,2) | não | P2 | Remuneração, custos, IRRF e líquido, com o sinal impresso na nota |
+| file_name | VARCHAR(255) | não | P2 | Nome do arquivo, com sequências de 3 dígitos ou mais trocadas por `****` |
+| file_sha256 | VARCHAR(64) | não | P3 | SHA-256 do arquivo |
+| created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+- **Únicos:** `uq_lending_settlements__portfolio_id_dedupe_key` · **Índice:** `ix_lending_settlements__user_id_portfolio_id`
+- Não altera posição, proventos nem imposto.
+- **Teto:** 5 mil por pessoa · **LGPD:** na exportação v27; apagar a conta ou a carteira apaga (cascade). O downgrade da 0037 apaga a tabela.
+
+## `portfolio_shares`
+
+Carteira compartilhada só para ver (desde a 0033).
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+|---|---|---|---|---|
+| id | UUID | não | P3 | Identificador |
+| user_id / portfolio_id | UUID | não | P3 | Dono e carteira (FK composta, cascade) |
+| viewer_id | UUID | não | P3 | Quem pode ver (FK, cascade); diferente do dono (check) |
+| allow_quotes | BOOLEAN | não | P3 | Permite consultar cotação para quem vê |
+| last_viewed_at | TIMESTAMPTZ | sim | P2 | Última visualização |
+| created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+- **Únicos:** `uq_portfolio_shares__portfolio_id_viewer_id` · **Índices:** `user_id`, `viewer_id`
+
+## `objectives`
+
+Objetivo com nome e prazo (desde a 0035), em reais.
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+|---|---|---|---|---|
+| id / user_id | UUID | não | P3 | Identificador e dono (FK, cascade) |
+| name | VARCHAR(60) | não | P2 | Nome dado pela pessoa |
+| target | NUMERIC(20,2) | não | P2 | Valor-alvo (check: > 0) |
+| saved | NUMERIC(20,2) | não | P2 | Guardado informado, ≥ 0 (check) |
+| target_month | DATE | sim | P3 | Mês-alvo (dia 1º, check) |
+| account_id | UUID | sim | P3 | Conta das finanças cujo saldo conta (FK composta; apagar a conta só desliga) |
+| created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+## Colunas somadas depois
+
+- `holdings.maturity_date` (DATE, nulo, P2) e `holdings.rate_label` (VARCHAR(40), nulo, P2): vencimento e taxa contratada, como texto (desde a 0034).
+- `finance_transactions.tags` (VARCHAR(24)[], P2, em claro) e `finance_transactions.reconciled` (BOOLEAN, P3): etiquetas e "conferido" (desde a 0036).
 
 ## `user_asset_classes`
 

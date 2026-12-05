@@ -11,6 +11,7 @@ desenho da página e interpreta. Quem grava é o caso de uso `application/broker
 | `pdf_worker.py` | O processo: abre com `pdfplumber` (até 30 páginas, folha até 3.000 pontos, 2 milhões de caracteres, 1 GiB de memória) e lê só o que está dentro da folha. Senha e arquivo entram pela entrada padrão; nada vai para disco nem log. |
 | `win_memory.py` | Teto de memória no Windows (Job Object via `ctypes`); nos outros sistemas o `pdf_worker.py` usa `RLIMIT_AS`. |
 | `parser.py` | `parse_notes(texto)` devolve `NotesResult` (notas e erros por folha). |
+| `lending.py` | `parse_lending(texto)` lê a nota de empréstimo (aluguel): um contrato por bloco "Lado:". |
 
 ## Como usar
 
@@ -47,8 +48,22 @@ novo substitui.
 - Teto: 2 MB no envio, 30 páginas, 2 milhões de caracteres, 200 folhas, 2 mil negócios; no
   casamento, mil lançamentos iguais num dia. Mensagens não repetem o conteúdo.
 - PDF que é foto (sem texto) é recusado: não há OCR.
-- Notas de empréstimo (aluguel) ainda não são lidas.
+- Notas de empréstimo (aluguel) têm leitor próprio (abaixo).
 
 Testes: `tests/adapters/connectors/test_sinacor.py` (notas inventadas
 `tests/fixtures/sinacor/nota-compra.txt` e `nota-venda.txt`), `test_sinacor_pdf.py` e
 `tests/api/test_brokerage_notes_routes.py`.
+
+## Nota de empréstimo (aluguel)
+
+Mesma origem e mesmo leitor de PDF. De cada contrato saem: lado (doador ou tomador), papel,
+abertura, vencimento, taxa, quantidades (original, liquidada e atual), valor do contrato, valor
+de liquidação, remuneração, emolumento, I.R.R.F, corretagens, IR sobre a corretagem e valor
+líquido, com o sinal impresso. A data de liquidação e o número vêm do cabeçalho da folha. O
+número do contrato só entra em chaves (hash).
+
+Recusa a folha inteira quando falta um campo. Quando o resumo financeiro difere da soma dos
+contratos, grava e **avisa**: o layout foi conferido em notas anonimizadas (números sorteados),
+então a regra do resumo ainda não foi validada com uma nota real. Gravar de novo a mesma nota
+não repete. Testes: `tests/adapters/connectors/test_sinacor_lending.py` (nota inventada
+`tests/fixtures/sinacor/nota-emprestimo.txt`) e `tests/api/test_lending_routes.py`.

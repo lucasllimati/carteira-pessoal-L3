@@ -20,6 +20,7 @@ Coração do sistema. Código **sem I/O**: não acessa banco, rede, arquivo nem 
 | `portfolio` | Carteira derivada do ledger: posições abertas, preço médio e resultados realizados (ver [portfolio/README.md](portfolio/README.md)). |
 | `tax` | Motor fiscal: regras versionadas com fonte, apuração mensal de renda variável, DARF, dias úteis e códigos do IRPF (ver [tax/README.md](tax/README.md)). |
 | `net_worth.py` | Patrimônio total no fim de cada mês: ações e fundos pelo custo, investimentos por valor no fim do mês, contas (saldo inicial mais lançamentos) e cartões (dívida negativa). |
+| `lending.py` | Aluguel de ações: o que segue emprestado (liquidação mais recente de cada contrato) e o rendimento por ano de quem emprestou. Não entra no IR. |
 
 ## Exemplo
 

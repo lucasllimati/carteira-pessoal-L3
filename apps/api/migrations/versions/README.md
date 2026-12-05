@@ -41,3 +41,4 @@ Ao criar uma migração, adicione a linha aqui e atualize `docs/architecture/mod
 | `20261206_0034_holding_maturity.py` | `0034` | `holdings`: vencimento (`maturity_date`) e taxa combinada em texto (`rate_label`), opcionais |
 | `20261206_0035_objectives.py` | `0035` | `objectives`: objetivos com nome, alvo, guardado, mês-alvo e conta ligada (limpa se a conta sair) |
 | `20261206_0036_transaction_marks.py` | `0036` | `finance_transactions`: etiquetas (`tags`) e marca de conferido (`reconciled`) |
+| `20261206_0037_lending_settlements.py` | Tabela `lending_settlements`: liquidações de contratos de aluguel lidas das notas, por carteira. |
