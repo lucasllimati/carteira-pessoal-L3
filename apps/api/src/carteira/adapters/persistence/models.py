@@ -1026,6 +1026,32 @@ class FinancialGoalRow(_Timestamps, Base):
     target_month: Mapped[date | None] = mapped_column(Date)
 
 
+class ObjectiveRow(_Timestamps, Base):
+    """Objetivo com nome da pessoa, em reais (viagem, carro, entrada): quanto quer, quanto
+    já guardou (ou o saldo da conta ligada) e o mês-alvo opcional."""
+
+    __tablename__ = "objectives"
+    __table_args__ = (
+        Index(None, "user_id"),
+        CheckConstraint("target > 0", name="target_positive"),
+        CheckConstraint("saved >= 0", name="saved_not_negative"),
+        CheckConstraint(
+            "target_month IS NULL OR EXTRACT(DAY FROM target_month) = 1",
+            name="target_month_first_day",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(60))
+    target: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+    saved: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+    target_month: Mapped[date | None] = mapped_column(Date)
+    account_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("finance_accounts.id", ondelete="SET NULL")
+    )
+
+
 class IndexRateRow(_Timestamps, Base):
     """Taxa diária de um índice público (CDI). Referência global: sem `user_id`.
 

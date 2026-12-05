@@ -35,6 +35,7 @@ from carteira.adapters.persistence.models import (
     BrokerageNoteRow,
     CorporateEventRow,
     DarfPaymentRow,
+    FinanceAccountRow,
     FinancialGoalRow,
     HoldingEntryRow,
     HoldingRow,
@@ -45,6 +46,7 @@ from carteira.adapters.persistence.models import (
     IncomeEventRow,
     IndexRateRow,
     LoginChallengeRow,
+    ObjectiveRow,
     PasswordResetTokenRow,
     PortfolioRow,
     PriceCoverageRow,
@@ -2145,6 +2147,51 @@ class ReserveRepository:
             delete(FinancialGoalRow)
             .where(FinancialGoalRow.user_id == user_id, FinancialGoalRow.kind == kind)
             .returning(FinancialGoalRow.kind)
+        )
+        return found is not None
+
+    def objectives(self, user_id: uuid.UUID) -> Sequence[ObjectiveRow]:
+        return self._session.scalars(
+            select(ObjectiveRow)
+            .where(ObjectiveRow.user_id == user_id)
+            .order_by(ObjectiveRow.created_at, ObjectiveRow.id)
+        ).all()
+
+    def objective(self, user_id: uuid.UUID, objective_id: uuid.UUID) -> ObjectiveRow | None:
+        return self._session.scalar(
+            select(ObjectiveRow).where(
+                ObjectiveRow.user_id == user_id, ObjectiveRow.id == objective_id
+            )
+        )
+
+    def count_objectives(self, user_id: uuid.UUID) -> int:
+        return (
+            self._session.scalar(
+                select(func.count())
+                .select_from(ObjectiveRow)
+                .where(ObjectiveRow.user_id == user_id)
+            )
+            or 0
+        )
+
+    def owns_finance_account(self, user_id: uuid.UUID, account_id: uuid.UUID) -> bool:
+        found = self._session.scalar(
+            select(FinanceAccountRow.id).where(
+                FinanceAccountRow.user_id == user_id, FinanceAccountRow.id == account_id
+            )
+        )
+        return found is not None
+
+    def add_objective(self, row: ObjectiveRow) -> uuid.UUID:
+        self._session.add(row)
+        self._session.flush()
+        return row.id
+
+    def delete_objective(self, user_id: uuid.UUID, objective_id: uuid.UUID) -> bool:
+        found = self._session.scalar(
+            delete(ObjectiveRow)
+            .where(ObjectiveRow.user_id == user_id, ObjectiveRow.id == objective_id)
+            .returning(ObjectiveRow.id)
         )
         return found is not None
 

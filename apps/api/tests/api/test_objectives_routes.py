@@ -1,0 +1,99 @@
+"""Objetivos com nome e prazo: criar, editar, ligar a uma conta, apagar, isolamento."""
+
+import uuid
+
+import pytest
+from fastapi.testclient import TestClient
+
+pytestmark = pytest.mark.integration
+
+WEB = {"x-carteira-client": "web"}
+PASSWORD = "cavalo bateria grampo correto"
+TRIP = {"name": "Viagem", "target": "8000.00", "saved": "1500.00", "target_month": "2027-07"}
+
+
+def sign_up(api: TestClient, email: str = "ana@example.com") -> None:
+    api.cookies.clear()
+    response = api.post("/auth/register", json={"email": email, "password": PASSWORD}, headers=WEB)
+    assert response.status_code == 201
+
+
+def listed(api: TestClient) -> list[dict[str, object]]:
+    return api.get("/objectives", headers=WEB).json()  # type: ignore[no-any-return]
+
+
+def create(api: TestClient, **body: object) -> str:
+    response = api.post("/objectives", json={**TRIP, **body}, headers=WEB)
+    assert response.status_code == 201, response.text
+    return str(response.json()["id"])
+
+
+def account(api: TestClient) -> str:
+    body = {"name": "Caixinha", "institution": "inter", "opening_date": "2026-11-01"}
+    response = api.post("/finance/accounts", json=body, headers=WEB)
+    assert response.status_code == 201, response.text
+    return str(response.json()["id"])
+
+
+def test_an_objective_is_created_edited_and_deleted(api: TestClient) -> None:
+    sign_up(api)
+    objective = create(api)
+    linked = account(api)
+
+    edit = {**TRIP, "target": "9000.00", "target_month": None, "account_id": linked}
+    assert api.put(f"/objectives/{objective}", json=edit, headers=WEB).status_code == 204
+
+    assert listed(api) == [{"id": objective, **edit, "saved": "1500.00"}]
+    assert api.delete(f"/objectives/{objective}", headers=WEB).status_code == 204
+    assert api.delete(f"/objectives/{objective}", headers=WEB).status_code == 404
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"name": "   "},
+        {"name": "x" * 61},
+        {"name": "Conta 12345-6"},
+        {"target": "0"},
+        {"saved": "-1"},
+        {"target_month": "2027-13"},
+        {"account_id": str(uuid.uuid4())},
+    ],
+)
+def test_bad_objectives_are_refused(api: TestClient, body: dict[str, object]) -> None:
+    sign_up(api)
+
+    assert api.post("/objectives", json={**TRIP, **body}, headers=WEB).status_code in {404, 422}
+    assert listed(api) == []
+
+
+def test_there_is_a_limit_per_person(api: TestClient) -> None:
+    sign_up(api)
+    for number in range(30):
+        create(api, name=f"Objetivo {number}")
+
+    assert api.post("/objectives", json=TRIP, headers=WEB).status_code == 422
+
+
+def test_another_person_cannot_see_edit_delete_or_link_mine(api: TestClient) -> None:
+    sign_up(api, "ana@example.com")
+    objective = create(api, account_id=account(api))
+    export = api.get("/account/export", headers=WEB).json()
+    mine = str(export["objectives"][0]["account_id"])
+    sign_up(api, "bia@example.com")
+
+    assert listed(api) == []
+    assert api.put(f"/objectives/{objective}", json=TRIP, headers=WEB).status_code == 404
+    assert api.delete(f"/objectives/{objective}", headers=WEB).status_code == 404
+    assert (
+        api.post("/objectives", json={**TRIP, "account_id": mine}, headers=WEB).status_code == 404
+    )
+    assert api.put("/objectives/nao-e-uuid", json=TRIP, headers=WEB).status_code == 404
+    assert export["objectives"][0]["name"] == "Viagem"
+
+
+def test_objectives_need_session_and_web_header(api: TestClient) -> None:
+    assert api.get("/objectives", headers=WEB).status_code == 401
+    sign_up(api)
+
+    assert api.get("/objectives").status_code == 403

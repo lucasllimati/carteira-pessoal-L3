@@ -524,6 +524,30 @@ export type IncomeOutlookMonth = {
 export type GoalKind = "net_worth" | "passive_income";
 export type Goal = { kind: GoalKind; target: string; target_month: string | null };
 
+/** Objetivo com nome e prazo, em reais. */
+export type Objective = {
+  id: string;
+  name: string;
+  target: string;
+  /** Valor guardado informado; com conta ligada, vale o saldo dela. */
+  saved: string;
+  target_month: string | null;
+  account_id: string | null;
+};
+export type ObjectiveInput = Omit<Objective, "id">;
+
+export const listObjectives = () => request<Objective[]>("/objectives");
+export const createObjective = (input: ObjectiveInput) =>
+  postJson<{ id: string }>("/objectives", input);
+export const updateObjective = (id: string, input: ObjectiveInput) =>
+  request<void>(`/objectives/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    body: JSON.stringify(input),
+    headers: { "Content-Type": "application/json" },
+  });
+export const deleteObjective = (id: string) =>
+  request<void>(`/objectives/${encodeURIComponent(id)}`, { method: "DELETE" });
+
 export const listGoals = () => request<Goal[]>("/goals");
 export const setGoal = (kind: GoalKind, target: string, targetMonth: string | null) =>
   request<void>(`/goals/${kind}`, {

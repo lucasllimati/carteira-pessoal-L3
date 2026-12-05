@@ -206,3 +206,8 @@ flowchart LR
 ## Vencimentos da renda fixa
 
 Cada investimento acompanhado pelo valor pode ter **vencimento** e **taxa combinada** (texto como "110% do CDI"; o app não projeta o valor com ela). Com data e valor, o investimento entra na Agenda e no arquivo de calendário; passado o vencimento sem encerrar, aparece como pendente.
+
+
+## Objetivos com nome e prazo
+
+Em **Objetivos** a pessoa cria alvos como viagem ou entrada do imóvel: valor, mês-alvo opcional e o que já guardou, ou o saldo de uma conta de Finanças ligada. A tela mostra quanto falta e quanto guardar por mês. São da pessoa (não da carteira), até 30, e entram na exportação.

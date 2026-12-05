@@ -316,6 +316,7 @@ def test_delete_account_removes_everything_and_ends_the_session(
             "finance_budgets",
             "finance_forecasts",
             "financial_goals",
+            "objectives",
         ):
             assert connection.scalar(text(f"SELECT count(*) FROM {table}")) == 0  # noqa: S608
 

@@ -34,3 +34,5 @@
 Páginas protegidas por login exportam `instant = false`: a moldura mostra login ou "servidor indisponível" no lugar delas, e a validação de navegação instantânea do Next 16 não se aplica.
 
 Novas rotas: crie uma pasta com `page.tsx` e o README dela, e adicione o item em `components/app-shell.tsx`.
+
+- `objetivos/`: objetivos com nome e prazo (`/objetivos`).

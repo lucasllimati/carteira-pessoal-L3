@@ -342,6 +342,18 @@ def _holdings_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonVal
             }
             for row in data.reserve.financial_goals(user_id)
         ],
+        "objectives": [
+            {
+                "name": row.name,
+                "target": str(row.target),
+                "saved": str(row.saved),
+                "target_month": None
+                if row.target_month is None
+                else row.target_month.isoformat()[:7],
+                "account_id": str(row.account_id) if row.account_id else None,
+            }
+            for row in data.reserve.objectives(user_id)
+        ],
         "reserve_goals": [
             {"currency": row.currency, "monthly_cost": str(row.monthly_cost), "months": row.months}
             for row in data.reserve.goals(user_id)

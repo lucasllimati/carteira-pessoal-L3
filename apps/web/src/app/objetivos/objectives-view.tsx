@@ -1,0 +1,186 @@
+"use client";
+
+import { useState } from "react";
+
+import { LoadError } from "@/components/load-error";
+import { Modal } from "@/components/modal";
+import { usePortfolio } from "@/components/portfolio-provider";
+import { PRIMARY } from "@/components/trade-form";
+import { useResource } from "@/components/use-resource";
+import * as api from "@/lib/api";
+import type { FinanceAccount, Objective } from "@/lib/api";
+import { formatMoney, formatMonthLong, formatShare } from "@/lib/format";
+import { todayIso } from "@/lib/forms";
+import { objectiveView } from "@/lib/objectives";
+
+import { ObjectiveForm } from "./objective-form";
+
+const LINK = "text-brand text-sm font-medium underline-offset-4 hover:underline";
+
+export function ObjectivesView() {
+  const { hidden } = usePortfolio();
+  const objectives = useResource(api.listObjectives);
+  const accounts = useResource(api.listFinanceAccounts);
+  const [editing, setEditing] = useState<Objective | "new" | null>(null);
+  const known = accounts.state.kind === "ready" ? accounts.state.data : [];
+
+  return (
+    <div className="flex flex-col gap-5">
+      <h1 className="sr-only">Objetivos</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-muted max-w-prose">
+          Viagem, carro, entrada do imóvel: quanto quer, até quando e quanto guardar por mês. Valem
+          para você, em todas as carteiras.
+        </p>
+        <button type="button" onClick={() => setEditing("new")} className={PRIMARY}>
+          Novo objetivo
+        </button>
+      </div>
+
+      {accounts.state.kind === "error" && (
+        <p role="alert" className="bg-warn-bg text-warn-ink rounded-2xl p-4 text-sm">
+          As contas de Finanças não carregaram.{" "}
+          <button type="button" onClick={() => void accounts.reload()} className="underline">
+            Tentar de novo
+          </button>
+        </p>
+      )}
+      {objectives.state.kind === "loading" || accounts.state.kind === "loading" ? (
+        <div role="status" aria-label="Carregando os objetivos" className="animate-pulse">
+          <div className="bg-surface h-40 rounded-2xl" />
+        </div>
+      ) : objectives.state.kind === "error" ? (
+        <LoadError message={objectives.state.message} onRetry={objectives.reload} />
+      ) : objectives.state.data.length === 0 ? (
+        <p className="bg-surface text-muted rounded-2xl p-5 text-sm">
+          Nenhum objetivo ainda. Crie o primeiro em “Novo objetivo”.
+        </p>
+      ) : (
+        <ul className="grid gap-4 lg:grid-cols-2">
+          {objectives.state.data.map((objective) => (
+            <Card
+              key={objective.id}
+              objective={objective}
+              accounts={known}
+              hidden={hidden}
+              onEdit={() => setEditing(objective)}
+              onDeleted={objectives.reload}
+            />
+          ))}
+        </ul>
+      )}
+
+      <Modal
+        open={editing !== null}
+        onClose={() => setEditing(null)}
+        title={editing === "new" ? "Novo objetivo" : "Editar objetivo"}
+      >
+        {editing !== null && (
+          <ObjectiveForm
+            key={editing === "new" ? "new" : editing.id}
+            objective={editing === "new" ? undefined : editing}
+            accounts={known}
+            onSaved={async () => {
+              setEditing(null);
+              await objectives.reload();
+            }}
+          />
+        )}
+      </Modal>
+    </div>
+  );
+}
+
+function Card({
+  objective,
+  accounts,
+  hidden,
+  onEdit,
+  onDeleted,
+}: {
+  objective: Objective;
+  accounts: FinanceAccount[];
+  hidden: boolean;
+  onEdit: () => void;
+  onDeleted: () => Promise<void>;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const view = objectiveView(objective, accounts, todayIso());
+  const money = (value: string) => formatMoney(value, "BRL", hidden);
+  const width = hidden || view.unknown ? 0 : Math.min(Number(view.pct), 100);
+
+  async function remove() {
+    setError(null);
+    try {
+      await api.deleteObjective(objective.id);
+      await onDeleted();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Não foi possível apagar.");
+    }
+  }
+
+  return (
+    <li className="bg-surface flex flex-col gap-3 rounded-2xl p-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
+        <h2 className="font-display text-lg font-semibold break-words">{objective.name}</h2>
+        <span className="font-semibold tabular-nums">
+          {view.unknown ? "—" : formatShare(view.pct, hidden)}
+        </span>
+      </div>
+      <span aria-hidden="true" className="bg-mist h-2 rounded-full">
+        <span className="bg-brand block h-full rounded-full" style={{ width: `${width}%` }} />
+      </span>
+      <p className="text-sm tabular-nums">
+        {view.unknown ? "saldo indisponível" : money(view.current)} de {money(objective.target)}
+        {view.account && <span className="text-muted"> · saldo de {view.account}</span>}
+      </p>
+      {!view.unknown && (
+        <p className="text-sm">
+          {view.reached ? (
+            <span className="text-gain font-semibold">✓ Objetivo alcançado</span>
+          ) : view.late ? (
+            <span className="text-loss font-semibold">
+              ! Prazo vencido: faltam {money(view.missing)}
+            </span>
+          ) : view.perMonth !== null ? (
+            <>
+              Faltam {money(view.missing)}: <strong>{money(view.perMonth)} por mês</strong> até{" "}
+              {formatMonthLong(objective.target_month!)}.
+            </>
+          ) : (
+            <>Faltam {money(view.missing)}.</>
+          )}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-4">
+        <button type="button" onClick={onEdit} className={LINK}>
+          Editar<span className="sr-only"> {objective.name}</span>
+        </button>
+        {confirming ? (
+          <>
+            <button
+              type="button"
+              onClick={() => void remove()}
+              className="text-loss text-sm font-semibold underline"
+            >
+              Confirmar exclusão
+            </button>
+            <button type="button" onClick={() => setConfirming(false)} className={LINK}>
+              Cancelar
+            </button>
+          </>
+        ) : (
+          <button type="button" onClick={() => setConfirming(true)} className={LINK}>
+            Apagar<span className="sr-only"> {objective.name}</span>
+          </button>
+        )}
+      </div>
+      {error && (
+        <p role="alert" className="text-loss text-sm">
+          {error}
+        </p>
+      )}
+    </li>
+  );
+}
