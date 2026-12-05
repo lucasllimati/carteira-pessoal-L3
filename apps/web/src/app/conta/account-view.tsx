@@ -412,6 +412,8 @@ const ACTION_LABEL: Record<string, string> = {
   "holding.entry_added": "Movimento registrado",
   "holding.entry_deleted": "Movimento excluído",
   "reserve.goal_set": "Meta da reserva definida",
+  "objective.saved": "Objetivo salvo",
+  "objective.deleted": "Objetivo apagado",
   "reserve.goal_deleted": "Meta da reserva removida",
   "event.created": "Evento lançado",
   "event.cost_set": "Custo do evento informado",
