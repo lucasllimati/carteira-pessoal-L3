@@ -1,7 +1,8 @@
 """Sobe tudo para usar o app no dia a dia, num terminal só: `pnpm start:all`.
 
 1. Docker no ar (abre o Docker Desktop se precisar) e o banco (`docker compose up -d db`).
-2. Migrações (`alembic upgrade head`): banco sempre na versão do código.
+2. Migrações (`alembic upgrade head`): banco sempre na versão do código. Havendo migração
+   nova num banco com dados, faz o backup antes; sem backup, só segue se você disser "sim".
 3. API (uvicorn, recarrega ao editar) e, **só depois que ela responde**, o web (next dev).
 4. Abre http://localhost:3000 no navegador.
 
@@ -11,6 +12,7 @@ no Docker; `docker compose stop db` para parar).
 
 import io
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -91,6 +93,45 @@ def ensure_database(docker: str) -> None:
         raise SystemExit(1)
 
 
+def needs_backup(current: str) -> bool:
+    """Pela saída de `alembic current`: há revisão aplicada que não é a última do código.
+    Sem revisão, o banco é novo e não há o que perder."""
+    applied = re.findall(r"^[0-9a-f]{4,}\b.*$", current, flags=re.MULTILINE)
+    return any("(head)" not in line for line in applied)
+
+
+def may_migrate(*, backed_up: bool, ask: Callable[[str], str]) -> bool:
+    if backed_up:
+        return True
+    try:
+        answer = ask('[dev] Continuar SEM backup? Digite "sim" para migrar assim mesmo: ')
+    except EOFError:
+        return False
+    return answer.strip().lower() == "sim"
+
+
+def backup_before_migrating(uv: str) -> None:
+    current = subprocess.run(
+        [uv, "run", "alembic", "-c", "apps/api/alembic.ini", "current"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+    # Sem saber a revisão (falha no comando), trata como pendente.
+    if current.returncode == 0 and not needs_backup(current.stdout):
+        return
+    say("Há migrações a aplicar: fazendo backup do banco antes...")
+    done = subprocess.run(
+        [uv, "run", "python", "-m", "carteira.admin", "backup", "--keep-all"], cwd=ROOT, check=False
+    )
+    if not may_migrate(backed_up=done.returncode == 0, ask=input):
+        say("Nada foi alterado. Configure o backup (docs/runbooks/backup-restore.md).")
+        raise SystemExit(1)
+
+
 def migrate(uv: str) -> None:
     say("Aplicando as migrações...")
     done = subprocess.run(
@@ -154,8 +195,13 @@ def main() -> int:
         if answers(url):
             say(f"Já tem {what} rodando (outro terminal?). Feche-o e rode de novo.")
             return 1
+    if os.environ.get("CARTEIRA_DATABASE_URL"):
+        # A migração iria para esse banco e o backup para o do compose.
+        say("Há CARTEIRA_DATABASE_URL neste terminal. Remova a variável e rode de novo.")
+        return 1
     ensure_docker(docker)
     ensure_database(docker)
+    backup_before_migrating(uv)
     migrate(uv)
     running: list[subprocess.Popen[str]] = []
     try:

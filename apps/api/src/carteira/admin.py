@@ -116,7 +116,7 @@ def _master(settings: Settings) -> str:
 
 
 def run_backup(
-    settings: Settings, *, container: str | None, now: datetime
+    settings: Settings, *, container: str | None, now: datetime, prune: bool = True
 ) -> tuple[Path, postgres_backup.Pruned]:
     if not settings.backup_age_recipient:
         raise BackupError(
@@ -131,7 +131,12 @@ def run_backup(
     sealed = seal(data, recipient=settings.backup_age_recipient, master_key=master)
     folder = Path(settings.backup_dir)
     written = postgres_backup.write(folder, sealed, now=now)
-    pruned = postgres_backup.prune(folder, now=now, keep=written)
+    # Antes de uma migração nada sai: a cópia de mais cedo pode ser a única boa.
+    pruned = (
+        postgres_backup.prune(folder, now=now, keep=written)
+        if prune
+        else postgres_backup.Pruned([], [], [])
+    )
     logger.info(
         "backup written bytes=%s removed=%s future=%s failed=%s",
         len(sealed),
@@ -191,7 +196,9 @@ def _keygen(args: argparse.Namespace) -> str:
 
 
 def _backup(args: argparse.Namespace) -> str:
-    written, pruned = run_backup(get_settings(), container=args.container, now=datetime.now(UTC))
+    written, pruned = run_backup(
+        get_settings(), container=args.container, now=datetime.now(UTC), prune=not args.keep_all
+    )
     lines = [f"Backup cifrado: {written}", f"Antigos apagados pela retenção: {len(pruned.removed)}"]
     if pruned.future:
         lines.append(
@@ -243,6 +250,7 @@ def _parser() -> argparse.ArgumentParser:
     key.set_defaults(run=_keygen)
     backup = commands.add_parser("backup", help="backup cifrado com retenção 7/4/12")
     backup.add_argument("--container", help="container do PostgreSQL (padrão: serviço db)")
+    backup.add_argument("--keep-all", action="store_true", help="não apaga backups antigos")
     backup.set_defaults(run=_backup)
     check = commands.add_parser("backup-check", help="confere um backup num banco descartável")
     check.add_argument("file")

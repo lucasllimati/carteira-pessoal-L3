@@ -85,3 +85,20 @@ def test_periods_without_percentage_or_cdi_are_left_out() -> None:
     ]
 
     assert compare_periods(periods, rates) is None
+
+
+def test_a_hole_inside_the_period_gives_no_comparison() -> None:
+    rates = business_days(date(2026, 1, 1), date(2026, 1, 30), "0.05")
+    rates |= business_days(date(2026, 3, 2), date(2026, 3, 31), "0.05")
+
+    assert compound_pct(rates, date(2026, 1, 5), date(2026, 3, 20)) is None
+    assert compound_pct(rates, date(2026, 2, 10), date(2026, 3, 20)) is None
+    assert compound_pct(rates, date(2026, 1, 5), date(2026, 1, 9)) == chained("0.05", 4)
+    assert compound_pct(rates, date(2026, 3, 9), date(2026, 3, 13)) == chained("0.05", 4)
+
+
+def test_carnival_is_not_a_hole() -> None:
+    rates = business_days(date(2026, 2, 2), date(2026, 2, 27), "0.05")
+    del rates[date(2026, 2, 16)], rates[date(2026, 2, 17)]
+
+    assert compound_pct(rates, date(2026, 2, 9), date(2026, 2, 23)) == chained("0.05", 8)

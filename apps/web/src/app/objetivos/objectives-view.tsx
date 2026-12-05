@@ -149,6 +149,8 @@ function Card({
             <span className="text-loss font-semibold">
               ! Prazo vencido: faltam {money(view.missing)}
             </span>
+          ) : view.dueNow ? (
+            <span className="font-semibold">Vence este mês: faltam {money(view.missing)}</span>
           ) : view.perMonth !== null ? (
             <>
               Faltam {money(view.missing)}: <strong>{money(view.perMonth)} por mês</strong> até{" "}

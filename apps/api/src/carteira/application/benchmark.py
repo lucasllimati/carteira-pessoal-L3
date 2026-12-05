@@ -16,7 +16,7 @@ from decimal import Decimal, localcontext
 
 from carteira.adapters.persistence.repositories import IndexRateRepository
 from carteira.application.holdings import HoldingView
-from carteira.domain.benchmark import Comparison, RateProvider, compare_periods
+from carteira.domain.benchmark import Comparison, RateProvider, compare_periods, holes
 from carteira.domain.holdings import valuation_periods
 from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency
 
@@ -70,6 +70,8 @@ def _missing(stored: Rates, start: date, end: date) -> list[tuple[date, date]]:
     first, last = min(stored), max(stored)
     if first > start + _HEAD_SLACK:
         ranges.append((start, first - timedelta(days=1)))
+    # Dois pedidos distantes deixam um buraco no meio do cache.
+    ranges.extend(holes(stored))
     if last < end:
         ranges.append((last + timedelta(days=1), end))
     return ranges

@@ -22,6 +22,8 @@ export function goalProgress(
     months,
     perMonth: months !== null && !reached ? divideMoney(missing, months) : null,
     reached,
-    late: !reached && until !== null && until <= 0,
+    // No próprio mês-alvo ainda dá tempo: vence, mas não está atrasado.
+    dueNow: !reached && until === 0,
+    late: !reached && until !== null && until < 0,
   };
 }

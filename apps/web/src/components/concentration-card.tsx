@@ -56,9 +56,9 @@ export function ConcentrationCard({
           Concentração
         </h2>
         <p className="text-muted max-w-prose text-sm">
-          Escolha quanto aceita em um só ativo e em uma só classe. Conta as posições desta moeda
-          (renda fixa e fundos acompanhados pelo valor ficam fora). Os limites ficam neste
-          navegador.
+          Escolha quanto aceita em um só ativo e em uma só classe. O peso de um ativo é sobre as
+          posições desta moeda; o peso de uma classe também soma a renda fixa e os fundos
+          acompanhados pelo valor (a reserva fica fora). Os limites ficam neste navegador.
         </p>
       </div>
       <div className="grid gap-3 sm:max-w-md sm:grid-cols-2">

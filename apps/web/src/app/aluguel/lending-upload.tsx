@@ -40,9 +40,13 @@ export function LendingUpload({
         message: savedMessage(result),
         notes: [...fileProblems(result, names), ...sheetNotes(result, names)],
       });
-      setFiles([]);
-      setPassword("");
-      setFormVersion((version) => version + 1);
+      // Com algum arquivo recusado, a escolha e a senha ficam para tentar de novo
+      // (reenviar o que já entrou não duplica).
+      if (!result.files.some((file) => file.error)) {
+        setFiles([]);
+        setPassword("");
+        setFormVersion((version) => version + 1);
+      }
       await onSaved();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Erro inesperado.");

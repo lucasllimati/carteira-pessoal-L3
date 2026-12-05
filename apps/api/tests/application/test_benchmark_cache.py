@@ -62,3 +62,13 @@ def test_without_provider_uses_only_what_is_stored() -> None:
     rates = cdi_rates(repo, None, date(2026, 1, 1), date(2026, 1, 10), TODAY)  # type: ignore[arg-type]
 
     assert rates == {date(2026, 1, 6): Decimal("0.04")}
+
+
+def test_a_hole_in_the_middle_of_the_cache_is_fetched_too() -> None:
+    stored = {date(2025, 1, d): Decimal("0.05") for d in range(2, 11)}
+    stored |= {date(2026, 1, d): Decimal("0.05") for d in range(5, 16)}
+    repo, provider = MemoryRepo(stored), FakeProvider()
+
+    cdi_rates(repo, provider, date(2025, 1, 2), date(2026, 1, 15), TODAY)  # type: ignore[arg-type]
+
+    assert provider.asked == [(date(2025, 1, 11), date(2026, 1, 4))]
