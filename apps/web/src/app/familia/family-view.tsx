@@ -67,7 +67,7 @@ export function FamilyView() {
                     Ver carteira
                   </button>
                   <RemoveButton
-                    label="Sair"
+                    label="Deixar de ver"
                     question="Deixar de ver?"
                     onConfirm={() => api.removeShare(item.id).then(reload)}
                   />

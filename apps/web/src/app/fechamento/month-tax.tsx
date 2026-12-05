@@ -3,6 +3,7 @@
 import Link from "next/link";
 
 import { LoadError } from "@/components/load-error";
+import { usePortfolio } from "@/components/portfolio-provider";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import type { DarfStatus } from "@/lib/api";
@@ -19,6 +20,9 @@ const STATUS: Record<DarfStatus, string> = {
 /** O imposto da bolsa no mês escolhido e a situação do DARF. */
 export function MonthTax({ month, hidden }: { month: string; hidden: boolean }) {
   const tax = useResource(api.getMonthlyTax);
+  const { portfolios, activePortfolioId } = usePortfolio();
+  // O imposto é sempre da principal; em outra carteira, o título precisa dizer.
+  const elsewhere = portfolios.some((item) => item.id === activePortfolioId && !item.is_main);
   const found =
     tax.state.kind === "ready" ? tax.state.data.months.find((m) => m.month === month) : undefined;
   const owes = found?.due_date != null;
@@ -26,7 +30,7 @@ export function MonthTax({ month, hidden }: { month: string; hidden: boolean }) 
   return (
     <section aria-labelledby="fech-imposto" className="flex flex-col gap-3">
       <h2 id="fech-imposto" className="font-display text-lg font-semibold">
-        Imposto do mês
+        Imposto do mês{elsewhere ? " (carteira principal)" : ""}
       </h2>
       {tax.state.kind === "loading" ? (
         <div role="status" className="bg-surface h-16 animate-pulse rounded-2xl">

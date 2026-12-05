@@ -48,6 +48,10 @@ Esforço: P (horas), M (um dia), G (vários dias). Situação: **corrigir** (em 
 
 "Contratos liquidados" conta liquidações (métricas, P); nota de corretagem fica órfã ao desfazer a importação (dados, P); `backup-check` não conta todas as tabelas (dados, P); auditoria sem prazo de retenção (dados, P); validação relê todo o histórico a cada escrita (dados, M); alvos de toque pequenos em "Apagar" e "Editar" (UX, P); termos da Visão geral sem glossário (usuário, P); "Guardei mais" nos objetivos (usuário, P); FGC sem aviso de "perto do limite" (investimentos, P); "ainda cabem R$ X isentos" não diz até que data considera (investimentos, P); testes de virada de ano e de conta ligada apagada (testes, P).
 
+## Segundo lote (usabilidade, feito)
+
+Tela inicial vazia com três caminhos; aviso no cadastro; "Compras e vendas" com link na importação; aluguel no "+", na importação e no grupo Carteira do celular; "você emprestou / pegou emprestado" e o que fazer com prazo vencido; "Deixar de ver" na Família; "carteira principal" no imposto do fechamento; mês sem entrada nem saída tratado como sem movimento; o aviso de apagar carteira cita notas, aluguel e compartilhamento (itens 11, 18, 19, 29 e partes de 10, 21, 22 e 24).
+
 ## Ideias novas
 
 | Ideia | Depende do dono? |

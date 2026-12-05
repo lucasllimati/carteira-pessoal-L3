@@ -64,6 +64,13 @@ describe("monthClose", () => {
     });
   });
 
+  it("treats a month with nothing in or out as having no Finanças data", () => {
+    const trend = [{ month: "2026-11", currency: "BRL" as const, income: "0.00", expense: "0.00" }];
+    const close = monthClose({ ...base, trend });
+
+    expect([close.earned, close.spent, close.leftover]).toEqual([null, null, null]);
+  });
+
   it("leaves the finance part empty without Finanças data for the month", () => {
     const close = monthClose({ ...base, month: "2026-09", trend: [] });
 

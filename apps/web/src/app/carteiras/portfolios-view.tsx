@@ -285,7 +285,8 @@ export function PortfoliosView() {
         ) : (
           <p className="text-sm">
             Apaga a carteira <strong>{confirm?.portfolio.name}</strong> e tudo o que está nela:
-            lançamentos, importações, proventos, eventos, renda fixa, metas e preço teto.{" "}
+            lançamentos, importações, proventos, eventos, renda fixa, metas, preço teto, notas de
+            corretagem e de aluguel, e o acesso de quem recebeu essa carteira.{" "}
             <strong>Não dá para desfazer.</strong>
           </p>
         )}

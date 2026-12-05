@@ -241,6 +241,13 @@ export function AuthScreen() {
                 </details>
               )}
 
+              {signup && (
+                <p className="text-muted mt-4 text-sm">
+                  Se aparecer “Cadastro fechado”, peça a quem administra o app para liberar a sua
+                  conta.
+                </p>
+              )}
+
               <p className="text-muted mt-6 text-sm">
                 {signup ? "Já tem conta?" : "Primeiro acesso?"}{" "}
                 <button

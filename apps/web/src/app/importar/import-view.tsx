@@ -242,8 +242,11 @@ function LastImport({ result }: { result: ImportResult }) {
           </summary>
           <p className="mt-2">
             O extrato costuma começar no meio do histórico: uma venda sem a compra anterior (de
-            outra corretora ou de antes do período) não fecha. Lance a compra em Lançamentos,
-            desfaça esta importação e envie de novo.
+            outra corretora ou de antes do período) não fecha. Lance a compra em{" "}
+            <Link href="/lancamentos" className="font-semibold underline underline-offset-4">
+              Compras e vendas
+            </Link>
+            , desfaça esta importação e envie de novo.
           </p>
           <LineList errors={rejected} />
         </details>
@@ -264,7 +267,11 @@ function LastImport({ result }: { result: ImportResult }) {
           </summary>
           <p className="text-muted mt-2">
             Não mudam a carteira: empréstimo de ações, transferências entre corretoras, direitos de
-            subscrição e linhas só informativas.
+            subscrição e linhas só informativas. O aluguel você acompanha enviando as notas em{" "}
+            <Link href="/aluguel" className="text-ink font-medium underline underline-offset-4">
+              Aluguel de ações
+            </Link>
+            .
           </p>
           <ul className="mt-2 space-y-1">
             {result.skipped.map((item) => (
