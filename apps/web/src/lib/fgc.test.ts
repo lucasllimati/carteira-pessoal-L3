@@ -72,6 +72,35 @@ describe("issuerOf", () => {
   });
 });
 
+describe("issuerOf com sufixos", () => {
+  it("não confunde ano ou taxa com o banco", () => {
+    expect(issuerOf("CDB - Banco Exemplo - 2028")).toBe("Banco Exemplo");
+    expect(issuerOf("CDB - Banco Exemplo - 110% CDI")).toBe("Banco Exemplo");
+    expect(issuerOf("CDB - Viagem - 2028")).toBeNull();
+  });
+
+  it("aceita o emissor sem 'banco' no nome quando o meio é um código", () => {
+    expect(issuerOf("CDB - CDB1234XYZ - Emissora Exemplo")).toBe("Emissora Exemplo");
+  });
+});
+
+describe("apelidos do mesmo banco", () => {
+  it("junta a conta com o CDB do mesmo banco", () => {
+    const result = fgcCoverage(
+      [
+        holding("CDB - A1B2C3 - ITAU UNIBANCO S.A.", "200000.00"),
+        holding("CDB - D4E5F6 - CAIXA ECONOMICA FEDERAL", "200000.00"),
+      ],
+      [account("itau", "100000.00"), account("caixa", "100000.00")],
+    );
+
+    expect(result.groups.map((g) => [g.total, g.excess])).toEqual([
+      ["300000.00", "50000.00"],
+      ["300000.00", "50000.00"],
+    ]);
+  });
+});
+
 describe("fgcCoverage", () => {
   it("soma por emissor, mesmo escrito de formas diferentes, e aponta o que passa", () => {
     const result = fgcCoverage(

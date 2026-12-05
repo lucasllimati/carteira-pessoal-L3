@@ -72,22 +72,39 @@ export function classifyProduct(name: string, assetClass: AssetClass): FgcProduc
 
 const LOOKS_LIKE_BANK = /\b(BANCO|BCO|FINANCEIRA|S\/A|S\.A\.?|CAIXA)(\s|$)/;
 
-/** Nos nomes vindos da B3 ("CDB - código - emissor"), o emissor é o último trecho. */
+const SECURITY_CODE = /^(?=.*\d)[A-Z0-9]{5,}$/;
+const NO_NUMBERS = /^[^0-9%]+$/;
+
+/** O trecho que parece banco; no formato da B3 ("CDB - código - emissor"), o último,
+ * mesmo sem "banco" no nome. Ano, taxa ou apelido no fim do nome não viram emissor. */
 export function issuerOf(name: string): string | null {
   const parts = name.split(" - ").map((part) => part.trim());
-  const last = parts[parts.length - 1];
-  if (parts.length < 2 || !last) return null;
-  if (parts.length >= 3) return last;
-  return LOOKS_LIKE_BANK.test(plain(last)) ? last : null;
+  const named = parts
+    .slice(1)
+    .reverse()
+    .find((part) => LOOKS_LIKE_BANK.test(plain(part)));
+  if (named) return named;
+  const [, code, last] = parts;
+  return parts.length === 3 && SECURITY_CODE.test(plain(code)) && NO_NUMBERS.test(last)
+    ? last
+    : null;
 }
 
+// O mesmo banco pelo nome completo e pelo nome da conta.
+const ALIASES: [RegExp, string][] = [
+  [/^ITAU( UNIBANCO)?( HOLDING)?$/, "ITAU"],
+  [/^CAIXA( ECONOMICA)?( FEDERAL)?$/, "CAIXA"],
+];
+
 /** "Banco Exemplo S.A." e "BANCO EXEMPLO S/A" são o mesmo emissor. */
-const issuerKey = (issuer: string) =>
-  plain(issuer)
+function issuerKey(issuer: string): string {
+  const key = plain(issuer)
     .replace(/\bS[./ ]?A\.?(?=\s|$)/g, " ")
     .replace(/\b(BANCO|BCO)\b/g, " ")
     .replace(/[^A-Z0-9]+/g, " ")
     .trim();
+  return ALIASES.find(([pattern]) => pattern.test(key))?.[1] ?? key;
+}
 
 const excessOver = (value: bigint) => {
   const over = value - toCents(FGC_LIMIT);

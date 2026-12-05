@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addDays, buildAgenda, toIcs, type AgendaSources } from "./agenda";
+import { addDays, buildAgenda, toIcs, type AgendaSources, settlesEarlier } from "./agenda";
 
 const TODAY = "2026-12-05";
 
@@ -188,5 +188,13 @@ describe("vencimentos", () => {
 
     expect(agenda.upcoming.map((i) => i.title)).toEqual(["CDB a"]);
     expect(agenda.overdue.map((i) => i.title)).toEqual(["CDB b"]);
+  });
+});
+
+describe("settlesEarlier", () => {
+  it("só uma fatura com compras e quitada prova que não há dívida anterior", () => {
+    expect(settlesEarlier({ total: "100.00", paid: "100.00" })).toBe(true);
+    expect(settlesEarlier({ total: "100.00", paid: "40.00" })).toBe(false);
+    expect(settlesEarlier({ total: "0.00", paid: "0.00" })).toBe(false);
   });
 });

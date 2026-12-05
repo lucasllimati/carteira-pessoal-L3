@@ -52,6 +52,12 @@ Esforço: P (horas), M (um dia), G (vários dias). Situação: **corrigir** (em 
 
 Tela inicial vazia com três caminhos; aviso no cadastro; "Compras e vendas" com link na importação; aluguel no "+", na importação e no grupo Carteira do celular; "você emprestou / pegou emprestado" e o que fazer com prazo vencido; "Deixar de ver" na Família; "carteira principal" no imposto do fechamento; mês sem entrada nem saída tratado como sem movimento; o aviso de apagar carteira cita notas, aluguel e compartilhamento (itens 11, 18, 19, 29 e partes de 10, 21, 22 e 24).
 
+## Terceiro lote (feito)
+
+FGC lê o banco mesmo com ano ou taxa no fim do nome e junta os apelidos de Itaú e Caixa (12); a Agenda volta até achar uma fatura quitada e alcança o terceiro mês à frente (13); aviso de objetivos na mesma conta (23, parte); "Quando o dinheiro volta" na renda fixa (27); aviso de carteira recebida na Visão geral (24, parte).
+
+O item 17 **não muda no número mágico**: a média do ano dividida pelo mês atual foi pedida pelo dono.
+
 ## Ideias novas
 
 | Ideia | Depende do dono? |

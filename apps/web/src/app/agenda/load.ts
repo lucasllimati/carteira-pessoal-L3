@@ -1,5 +1,5 @@
 /** Busca o que a agenda mostra. Uma fonte que falhe não derruba as outras. */
-import type { AgendaSources } from "@/lib/agenda";
+import { type AgendaSources, settlesEarlier } from "@/lib/agenda";
 import * as api from "@/lib/api";
 import { currentMonth, shiftMonth } from "@/lib/finance";
 
@@ -27,8 +27,10 @@ async function whenFree<T>(read: () => Promise<T>): Promise<T> {
   }
 }
 
-// Mês anterior (fatura vencida) até dois à frente (a janela de 60 dias).
-const INVOICE_MONTHS = [-1, 0, 1, 2];
+// Deste mês até três à frente (a janela de 60 dias pode alcançar o terceiro).
+const AHEAD = [0, 1, 2, 3];
+// Para trás, até achar uma fatura quitada (que prova não haver dívida mais antiga).
+const MAX_BEHIND = 6;
 
 async function loadInvoices(): Promise<AgendaSources["invoices"]> {
   const accounts = await api.listFinanceAccounts();
@@ -36,10 +38,15 @@ async function loadInvoices(): Promise<AgendaSources["invoices"]> {
   const invoices: AgendaSources["invoices"] = [];
   // Um pedido por vez: cada fatura relê os lançamentos do cartão.
   for (const card of cards) {
-    for (const offset of INVOICE_MONTHS) {
+    const read = async (offset: number) => {
       const month = shiftMonth(currentMonth(), offset);
       const invoice = await whenFree(() => api.getCardInvoice(card.id, month));
       invoices.push({ ...invoice, card_name: card.name });
+      return invoice;
+    };
+    for (const offset of AHEAD) await read(offset);
+    for (let back = 1; back <= MAX_BEHIND; back += 1) {
+      if (settlesEarlier(await read(-back))) break;
     }
   }
   return invoices;

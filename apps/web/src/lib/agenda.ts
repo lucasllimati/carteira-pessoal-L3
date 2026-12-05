@@ -113,6 +113,12 @@ function invoiceItems(invoices: AgendaSources["invoices"]): AgendaItem[] {
   });
 }
 
+/** O pagamento do cartão é acumulado: uma fatura com compras e sem nada a pagar prova que
+ * não há dívida anterior a ela. */
+export function settlesEarlier(invoice: { total: string; paid: string }): boolean {
+  return toCents(invoice.total) > 0 && toCents(subtractMoney(invoice.total, invoice.paid)) <= 0;
+}
+
 /** Investimento com vencimento informado e ainda com valor. */
 function maturityItems(holdings: NonNullable<AgendaSources["holdings"]>): AgendaItem[] {
   return holdings.flatMap((h) =>
