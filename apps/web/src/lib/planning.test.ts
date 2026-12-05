@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { monthlyRate, reachedText, simulate, simulatorInputErrors } from "./planning";
+import {
+  monthlyRate,
+  reachedText,
+  simulate,
+  simulatorInputErrors,
+  realYearlyRate,
+  targetForIncome,
+} from "./planning";
 
 describe("monthlyRate", () => {
   it("turns a yearly rate into the equivalent monthly one", () => {
@@ -112,5 +119,25 @@ describe("reachedText", () => {
     expect(reachedText(0)).toBe("Você já tem o valor da meta.");
     expect(reachedText(null)).toBe("Em 50 anos você não chega à meta com esses números.");
     expect(reachedText(14)).toBe("Você chega à meta em 1 ano e 2 meses");
+  });
+});
+
+describe("realYearlyRate", () => {
+  it("desconta a inflação da rentabilidade (não é subtração simples)", () => {
+    expect(realYearlyRate("10", "0")).toBe("10.00000000");
+    expect(realYearlyRate("15.5", "5")).toBe("10.00000000");
+    expect(realYearlyRate("4", "5")).toBe("-0.95238095");
+  });
+});
+
+describe("targetForIncome", () => {
+  it("é o patrimônio cujo rendimento do mês paga a renda, arredondado para cima", () => {
+    expect(targetForIncome("1000.00", "1.00000000")).toBe("100000.00");
+    expect(targetForIncome("100.00", "0.30000000")).toBe("33333.34");
+  });
+
+  it("sem rendimento acima da inflação não há meta possível", () => {
+    expect(targetForIncome("1000.00", "0.00000000")).toBeNull();
+    expect(targetForIncome("1000.00", "-0.10000000")).toBeNull();
   });
 });

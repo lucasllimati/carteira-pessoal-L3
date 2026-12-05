@@ -13,18 +13,64 @@ import {
   toChartNumber,
 } from "@/lib/format";
 import { parseDecimalInput } from "@/lib/forms";
-import { monthlyRate, reachedText, simulate, simulatorInputErrors } from "@/lib/planning";
+import {
+  monthlyRate,
+  reachedText,
+  realYearlyRate,
+  simulate,
+  simulatorInputErrors,
+  targetForIncome,
+} from "@/lib/planning";
 
 const HORIZON_MONTHS = 600; // 50 anos
 
-type Fields = { start: string; monthly: string; yearly: string; target: string };
+type Fields = {
+  start: string;
+  monthly: string;
+  yearly: string;
+  inflation: string;
+  target: string;
+};
+
+type Mode = "amount" | "income";
+
+const MODE_LABEL: Record<Mode, string> = {
+  amount: "Juntar um valor",
+  income: "Viver de renda",
+};
 
 const LABELS: Record<keyof Fields, string> = {
   start: "Hoje você tem (R$)",
   monthly: "Aporte por mês (R$)",
   yearly: "Rende ao ano (%)",
+  inflation: "Inflação ao ano (%)",
   target: "Meta (R$)",
 };
+
+/** Dos campos à conta: a meta (direta ou pela renda desejada) e a taxa já sem inflação. */
+function plan(fields: Fields, mode: Mode) {
+  const yearly = parseDecimalInput(fields.yearly, 2)!;
+  const inflation = parseDecimalInput(fields.inflation, 2)!;
+  const rate = monthlyRate(realYearlyRate(yearly, inflation));
+  const typed = parseDecimalInput(fields.target, 2)!;
+  const target = mode === "amount" ? typed : targetForIncome(typed, rate);
+  return { rate, target };
+}
+
+function errorsOf(fields: Fields): Partial<Record<keyof Fields, string>> {
+  const { start, monthly, yearly, target, inflation } = fields;
+  const errors: Partial<Record<keyof Fields, string>> = simulatorInputErrors({
+    start,
+    monthly,
+    yearly,
+    target,
+  });
+  const parsed = parseDecimalInput(inflation, 2);
+  if (parsed === null || parsed.startsWith("-") || Number(parsed) > 1000) {
+    errors.inflation = "Use de 0% a 1.000% ao ano.";
+  }
+  return errors;
+}
 
 function monthKey(start: Date, offset: number): string {
   const d = new Date(Date.UTC(start.getFullYear(), start.getMonth() + offset, 1));
@@ -35,7 +81,9 @@ function monthKey(start: Date, offset: number): string {
  * Simulador (plano 2026-11-30, fase 4): a partir de quanto você tem (o patrimônio da
  * carteira, que acompanha a tela até você editar o campo), quanto aporta por mês e uma
  * rentabilidade ao ano, em quanto tempo chega à meta, com o saldo projetado contra o
- * total aportado. Estimativa simples: rendimento constante, sem imposto nem inflação.
+ * total aportado. Estimativa simples: rendimento constante e sem imposto; a inflação informada sai da
+ * rentabilidade (valores de hoje). Em "viver de renda", a meta é o patrimônio cujo
+ * rendimento do mês paga a renda desejada.
  * Contas em centavos (`lib/planning.ts`); cada campo diz o próprio erro. Com os valores
  * ocultos, o simulador fica fechado (o ponto de partida é o patrimônio).
  */
@@ -47,27 +95,34 @@ export function SimulatorCard({
   hidden: boolean;
 }) {
   const [edited, setEdited] = useState<Partial<Fields>>({});
+  const [mode, setMode] = useState<Mode>("amount");
   const fields: Fields = {
     start: edited.start ?? startingPoint.replace(".", ","),
     monthly: edited.monthly ?? "1000",
     yearly: edited.yearly ?? "10",
-    target: edited.target ?? "1000000",
+    inflation: edited.inflation ?? "0",
+    target: edited.target ?? (mode === "amount" ? "1000000" : "5000"),
   };
   // A conta (até 600 meses, com textos formatados) roda fora da digitação.
   // Chave em texto: o objeto muda a cada render, o texto só quando um campo muda.
-  const deferredKey = useDeferredValue(JSON.stringify(fields));
-  const errors = simulatorInputErrors(fields);
+  const deferredKey = useDeferredValue(JSON.stringify({ fields, mode }));
+  const errors = errorsOf(fields);
   const valid = Object.keys(errors).length === 0;
   const result = useMemo(() => {
-    const deferred = JSON.parse(deferredKey) as Fields;
-    if (Object.keys(simulatorInputErrors(deferred)).length > 0) return null;
-    return simulate({
-      start: parseDecimalInput(deferred.start, 2)!,
-      monthly: parseDecimalInput(deferred.monthly, 2)!,
-      monthlyRatePct: monthlyRate(parseDecimalInput(deferred.yearly, 2)!),
-      target: parseDecimalInput(deferred.target, 2)!,
-      months: HORIZON_MONTHS,
-    });
+    const deferred = JSON.parse(deferredKey) as { fields: Fields; mode: Mode };
+    if (Object.keys(errorsOf(deferred.fields)).length > 0) return null;
+    const { rate, target } = plan(deferred.fields, deferred.mode);
+    if (target === null) return { target: null, points: [], reachedAt: null };
+    return {
+      target,
+      ...simulate({
+        start: parseDecimalInput(deferred.fields.start, 2)!,
+        monthly: parseDecimalInput(deferred.fields.monthly, 2)!,
+        monthlyRatePct: rate,
+        target,
+        months: HORIZON_MONTHS,
+      }),
+    };
   }, [deferredKey]);
 
   if (hidden) {
@@ -96,15 +151,33 @@ export function SimulatorCard({
           Simulador
         </h2>
         <p className="text-muted max-w-prose text-sm">
-          Em quanto tempo você chega lá aportando todo mês. Estimativa simples: rendimento
-          constante, sem imposto nem inflação. O ponto de partida é o patrimônio da carteira; edite
-          à vontade.
+          Em quanto tempo você chega lá aportando todo mês. Estimativa simples: rendimento constante
+          e sem imposto. Informando a inflação, os valores são os de hoje. O ponto de partida é o
+          patrimônio da carteira; edite à vontade.
         </p>
       </div>
-      <div className="grid gap-3 sm:grid-cols-4">
+      <fieldset className="flex flex-wrap gap-4 text-sm">
+        <legend className="sr-only">Objetivo</legend>
+        {(Object.keys(MODE_LABEL) as Mode[]).map((option) => (
+          <label key={option} className="flex items-center gap-2">
+            <input
+              type="radio"
+              name="simulador-objetivo"
+              checked={mode === option}
+              onChange={() => {
+                setMode(option);
+                setEdited({ ...edited, target: undefined });
+              }}
+              className="accent-brand size-4"
+            />
+            {MODE_LABEL[option]}
+          </label>
+        ))}
+      </fieldset>
+      <div className="grid gap-3 sm:grid-cols-5">
         {(Object.keys(LABELS) as (keyof Fields)[]).map((key) => (
           <label key={key} className={LABEL}>
-            {LABELS[key]}
+            {key === "target" && mode === "income" ? "Renda por mês (R$)" : LABELS[key]}
             <input
               inputMode="decimal"
               value={fields[key]}
@@ -121,6 +194,18 @@ export function SimulatorCard({
           </label>
         ))}
       </div>
+      {valid && result && result.target === null && (
+        <p role="status" className="text-loss text-sm">
+          Com rentabilidade igual ou menor que a inflação não dá para viver de renda sem consumir o
+          patrimônio.
+        </p>
+      )}
+      {valid && result && result.target !== null && mode === "income" && (
+        <p className="text-sm">
+          Para essa renda sem gastar o principal:{" "}
+          <strong className="tabular-nums">{formatMoney(result.target, "BRL")}</strong>.
+        </p>
+      )}
       {valid && result && last && (
         <>
           <p role="status" className="text-lg">

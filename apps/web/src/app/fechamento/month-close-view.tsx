@@ -3,6 +3,7 @@
 import { useCallback, useState } from "react";
 
 import { SignedMoney } from "@/components/finance";
+import { GoalMilestones } from "@/components/goal-milestones";
 import { LoadError } from "@/components/load-error";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { useResource } from "@/components/use-resource";
@@ -14,6 +15,7 @@ import { todayIso } from "@/lib/forms";
 import { categoryChanges, monthClose } from "@/lib/month-close";
 
 import { MonthNav } from "../financas/finance-view";
+import { MonthTax } from "./month-tax";
 
 const TILE = "bg-surface flex flex-col gap-0.5 rounded-2xl p-4";
 
@@ -110,6 +112,11 @@ export function MonthCloseView() {
           partial={month === currentMonth()}
         />
       ) : null}
+
+      <MonthTax month={month} hidden={hidden} />
+      <div className="print:hidden">
+        <GoalMilestones currency="BRL" />
+      </div>
     </div>
   );
 }

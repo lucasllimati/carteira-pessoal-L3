@@ -1,0 +1,126 @@
+/**
+ * Pacote para o contador: um arquivo HTML único (abre no navegador e imprime em PDF) com
+ * o que a API já apurou do ano: Bens e Direitos, rendimentos e DARFs. Nada é recalculado
+ * aqui. Todo texto é escapado e o arquivo não carrega nada de fora.
+ */
+import type { Irpf, IrpfIncomeGroup, MonthlyTax } from "./api";
+import { formatDate, formatMoney, formatQuantity } from "./format";
+
+const ENTITIES: Record<string, string> = {
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+  "'": "&#39;",
+};
+const escape = (text: string) => text.replace(/[&<>"']/g, (char) => ENTITIES[char]);
+const money = (value: string) => escape(formatMoney(value, "BRL"));
+
+type Cell = { text: string; number?: boolean };
+const text = (value: string): Cell => ({ text: escape(value) });
+const amount = (value: string): Cell => ({ text: money(value), number: true });
+
+function table(head: string[], rows: Cell[][], empty: string): string {
+  if (rows.length === 0) return `<p>${escape(empty)}</p>`;
+  const header = head.map((h) => `<th>${escape(h)}</th>`).join("");
+  const body = rows
+    .map(
+      (row) =>
+        `<tr>${row.map((c) => `<td${c.number ? ' class="n"' : ""}>${c.text}</td>`).join("")}</tr>`,
+    )
+    .join("");
+  return `<table><thead><tr>${header}</tr></thead><tbody>${body}</tbody></table>`;
+}
+
+const SHEET: Record<string, string> = {
+  isentos: "Rendimentos Isentos e Não Tributáveis",
+  exclusivos: "Rendimentos Sujeitos à Tributação Exclusiva",
+};
+
+function incomeSection(title: string, group: IrpfIncomeGroup): string {
+  const where = [
+    group.sheet ? (SHEET[group.sheet] ?? group.sheet) : null,
+    group.code ? `código ${group.code}` : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
+  return `<h3>${escape(title)}: ${money(group.total)}</h3>${where ? `<p>${escape(where)}</p>` : ""}${table(
+    ["Ativo", "Valor"],
+    group.items.map((i) => [text(i.ticker), amount(i.amount)]),
+    "Nada no ano.",
+  )}`;
+}
+
+const STYLE =
+  "body{font:14px/1.45 system-ui,sans-serif;max-width:60rem;margin:2rem auto;padding:0 1rem;color:#111}" +
+  "table{width:100%;border-collapse:collapse;margin:.5rem 0 1.5rem}th,td{border-bottom:1px solid #ccc;" +
+  "padding:.35rem .5rem;text-align:left;vertical-align:top}td.n{text-align:right;white-space:nowrap}";
+
+export function accountantReport(input: {
+  irpf: Irpf;
+  monthly: MonthlyTax;
+  generatedOn: string;
+}): string {
+  const { irpf, monthly } = input;
+  const darfs = monthly.months.filter(
+    (m) => m.month.startsWith(`${irpf.year}-`) && m.due_date !== null,
+  );
+  const exempt = irpf.income.exempt_stock_gains;
+  const parts = [
+    `<h1>Informações para a declaração</h1>`,
+    `<p>Ano-calendário ${irpf.year}. Gerado em ${formatDate(input.generatedOn)}.</p>`,
+    `<p><strong>${escape(irpf.disclaimer)}</strong></p>`,
+    "<h2>Bens e Direitos (bolsa, pelo custo)</h2>",
+    table(
+      ["Ativo", "Código", "Quantidade", `31/12/${irpf.year - 1}`, `31/12/${irpf.year}`, "Texto"],
+      irpf.assets.map((a) => [
+        text(a.ticker),
+        text(a.code ?? "conferir"),
+        text(formatQuantity(a.quantity)),
+        amount(a.cost_before),
+        amount(a.cost),
+        text(a.cost_pending ? `${a.description} (custo incompleto: conferir)` : a.description),
+      ]),
+      "Nenhum bem de bolsa nas duas datas.",
+    ),
+    "<h2>Pendentes de conferência</h2>",
+    table(
+      ["Item", "Motivo"],
+      irpf.pending.map((p) => [text(p.name), text(p.reason)]),
+      "Nada pendente.",
+    ),
+    "<h2>Rendimentos</h2>",
+    incomeSection("Dividendos", irpf.income.dividends),
+    incomeSection("Rendimentos de fundos imobiliários", irpf.income.fii_income),
+    incomeSection("Juros sobre capital próprio", irpf.income.jcp),
+    incomeSection("Bonificações", irpf.income.bonus),
+    `<h3>Ganhos isentos com ações: ${money(exempt.amount)}</h3>`,
+    "<h3>Outros rendimentos</h3>",
+    table(
+      ["Ativo", "Valor", "Observação"],
+      irpf.other_income.map((o) => [
+        text(o.ticker),
+        { text: escape(formatMoney(o.amount, o.currency)), number: true },
+        text(o.reason),
+      ]),
+      "Nada.",
+    ),
+    `<h2>DARFs de ${irpf.year}</h2>`,
+    table(
+      ["Mês", "Apurado", "Vencimento", "Pago em", "Total pago"],
+      darfs.map((m) => [
+        text(`${m.month.slice(5)}/${m.month.slice(0, 4)}`),
+        amount(m.darf),
+        text(formatDate(m.due_date!)),
+        text(m.payment ? formatDate(m.payment.paid_on) : "não informado"),
+        m.payment ? amount(m.payment.total) : text("—"),
+      ]),
+      "Nenhum DARF no ano.",
+    ),
+  ];
+  return (
+    '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">' +
+    "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'\">" +
+    `<title>Declaração ${irpf.year}</title><style>${STYLE}</style></head><body>${parts.join("")}</body></html>`
+  );
+}

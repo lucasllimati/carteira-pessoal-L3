@@ -5,6 +5,7 @@
  */
 import { compareDecimal } from "./analysis";
 import type { AssetClass, ClassSlice, Position, TickerTarget, WatchItem } from "./api";
+import { concentration, NO_LIMITS, type Limits } from "./concentration";
 import type { CurrencyCode } from "./format";
 import { tickerTargetsSum } from "./rebalance";
 
@@ -14,7 +15,8 @@ export type AlertKind =
   | "ticker_targets_sum"
   | "cost_pending"
   | "above_ceiling"
-  | "watch_below_ceiling";
+  | "watch_below_ceiling"
+  | "concentration";
 
 export type Alert = { kind: AlertKind; count: number };
 
@@ -25,12 +27,14 @@ export function portfolioAlerts({
   classes: allClasses,
   watch = [],
   tickerTargets = [],
+  limits = NO_LIMITS,
   currency,
 }: {
   positions: Position[];
   classes: ClassSlice[];
   watch?: WatchItem[];
   tickerTargets?: TickerTarget[];
+  limits?: Limits;
   currency: CurrencyCode;
 }): Alert[] {
   const positions = all.filter((p) => p.currency === currency);
@@ -48,6 +52,9 @@ export function portfolioAlerts({
     return sum !== null && sum !== 10000;
   }).length;
   if (offSum > 0) alerts.push({ kind: "ticker_targets_sum", count: offSum });
+  const over = concentration(positions, classes, currency, limits);
+  const concentrated = over.assets.length + over.classes.length;
+  if (concentrated > 0) alerts.push({ kind: "concentration", count: concentrated });
   const pending = positions.filter((p) => p.cost_pending).length;
   if (pending > 0) alerts.push({ kind: "cost_pending", count: pending });
   const above = positions.filter(

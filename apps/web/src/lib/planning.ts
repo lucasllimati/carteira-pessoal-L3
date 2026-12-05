@@ -2,8 +2,8 @@
  * Simulador (plano 2026-11-30, fase 4): "aportando R$ X por mês, quando chego a R$ Y?".
  * Dinheiro em centavos com `BigInt` (regra money-and-dates), juros do mês arredondados
  * meio para o par; só a taxa anual → mensal passa por `number`, arredondada a 8 casas
- * (é parâmetro, não dinheiro). Uma estimativa: rendimento constante, sem imposto nem
- * inflação.
+ * (é parâmetro, não dinheiro). Uma estimativa: rendimento constante e sem imposto; a
+ * inflação, se informada, é descontada da rentabilidade (valores de hoje).
  */
 import { fromCents, toCents } from "./decimal";
 import { DECIMAL_HINT, parseDecimalInput } from "./forms";
@@ -37,6 +37,24 @@ export function monthlyRate(yearlyPct: string): string {
   const yearly = Number(yearlyPct.replace(",", "."));
   if (!Number.isFinite(yearly) || yearly <= -100) return "0.00000000";
   return ((Math.pow(1 + yearly / 100, 1 / 12) - 1) * 100).toFixed(8);
+}
+
+/** Rentabilidade ao ano acima da inflação: (1 + r) ÷ (1 + i) − 1, em % com 8 casas. */
+export function realYearlyRate(yearlyPct: string, inflationPct: string): string {
+  const rate = Number(yearlyPct) / 100;
+  const inflation = Number(inflationPct) / 100;
+  return (((1 + rate) / (1 + inflation) - 1) * 100).toFixed(8);
+}
+
+/**
+ * Patrimônio cujo rendimento de um mês paga a renda desejada sem consumir o principal.
+ * Arredonda para cima; sem rendimento positivo, não existe (`null`).
+ */
+export function targetForIncome(monthlyIncome: string, monthlyRatePct: string): string | null {
+  const units = rateUnits(monthlyRatePct);
+  if (units <= ZERO) return null;
+  const numerator = toCents(monthlyIncome) * RATE_SCALE;
+  return fromCents((numerator + units - ONE) / units);
 }
 
 export type SimulationPoint = { month: number; balance: string; contributed: string };
