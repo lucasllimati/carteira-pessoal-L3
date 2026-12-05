@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.29.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.28.0...v1.29.0) (2026-12-05)
+
+
+### Features
+
+* **import:** apply the fees of a brokerage note PDF ([ad415c1](https://github.com/lucasllimati/carteira-pessoal-L3/commit/ad415c19a766ff574b14acfed5ad36a559f97230))
+* **import:** apply the fees of a brokerage note PDF to saved trades ([303f781](https://github.com/lucasllimati/carteira-pessoal-L3/commit/303f781cd8ffad1257e4286345f3d586cdb4afbf))
+* **web:** upload brokerage notes on the import page ([1cc89ea](https://github.com/lucasllimati/carteira-pessoal-L3/commit/1cc89eab79e1d372a6ba4074bc7d0241440dd8c6))
+
 ## [1.28.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.27.0...v1.28.0) (2026-12-04)
 
 
