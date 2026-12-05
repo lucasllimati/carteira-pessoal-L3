@@ -3,7 +3,8 @@
 - `GET /portfolio/magic-number`: por ativo, quantas unidades são precisas para o
   rendimento comprar mais uma (média do ano, 12 meses e último pagamento), o mês a mês
   desde janeiro e o progresso da meta. Com `quotes=true`, busca cotações (só os códigos
-  saem do computador). Sempre com o header anti-CSRF.
+  saem do computador). Sempre com o header
+  anti-CSRF; um relatório por pessoa de cada vez e até 300 ativos.
 - `PUT /portfolio/asset-goals`: troca as metas (quantidade ou valor, em etapas) de um ou
   vários ativos de uma vez; etapas vazias apagam. 404 se algum nunca foi negociado pela
   pessoa nesta carteira.
@@ -34,6 +35,7 @@ from carteira.api.deps import (
     require_web_client,
 )
 from carteira.api.formatting import cents, money_out, pct_out, plain
+from carteira.api.report_gate import ReportBusyError, ReportGate, get_magic_gate
 from carteira.api.routes.portfolio import get_quote_provider
 from carteira.application import magic_number as cases
 from carteira.application.allocation import AssetNotFoundError
@@ -129,6 +131,7 @@ class GoalsIn(BaseModel):
 def magic_number_report(
     *,
     user_id: CurrentUserId,
+    gate: Annotated[ReportGate, Depends(get_magic_gate)],
     repo: Ledger,
     asset_repo: Assets,
     income_repo: Income,
@@ -139,14 +142,25 @@ def magic_number_report(
 ) -> ReportOut:
     repos = cases.Repositories(repo, asset_repo, income_repo, goal_repo)
     try:
-        items = cases.load_report(
-            repos, user_id, today=today, provider=provider if quotes else None
-        )
-        return ReportOut(
-            quotes_requested=quotes,
-            month=today.strftime("%Y-%m"),
-            assets=[_asset_out(item) for item in items],
-        )
+        with gate.slot(user_id):
+            items = cases.load_report(
+                repos, user_id, today=today, provider=provider if quotes else None
+            )
+            return ReportOut(
+                quotes_requested=quotes,
+                month=today.strftime("%Y-%m"),
+                assets=[_asset_out(item) for item in items],
+            )
+    except ReportBusyError as busy:
+        if busy.per_user:
+            raise HTTPException(
+                status.HTTP_429_TOO_MANY_REQUESTS, "As metas já estão sendo montadas. Aguarde."
+            ) from None
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE, "Servidor ocupado. Tente de novo em instantes."
+        ) from None
+    except cases.TooManyAssetsError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
     except (DomainError, ArithmeticError):
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,

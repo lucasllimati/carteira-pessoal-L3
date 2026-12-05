@@ -7,6 +7,7 @@ import { EmptyPortfolio } from "@/components/finance";
 import { LoadError } from "@/components/load-error";
 import { Modal } from "@/components/modal";
 import { usePortfolio } from "@/components/portfolio-provider";
+import { RevealGate } from "@/components/reveal-gate";
 import { PRIMARY } from "@/components/trade-form";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
@@ -214,11 +215,13 @@ function Report({ report, reload }: { report: MagicReport; reload: () => Promise
         title={editing?.length === 1 ? `Meta de ${editing[0]}` : "Meta para vários ativos"}
       >
         {editing && (
-          <GoalForm
-            assets={editing.flatMap((ticker) => find(ticker) ?? [])}
-            currency={currency}
-            onDone={saved}
-          />
+          <RevealGate hidden={hidden}>
+            <GoalForm
+              assets={editing.flatMap((ticker) => find(ticker) ?? [])}
+              currency={currency}
+              onDone={saved}
+            />
+          </RevealGate>
         )}
       </Modal>
       <Modal

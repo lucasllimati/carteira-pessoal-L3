@@ -48,12 +48,17 @@ from carteira.domain.portfolio.magic import (
 from carteira.domain.portfolio.position import Position, build_portfolio, positions_at
 
 MAX_TICKERS = 200
+MAX_REPORT_ASSETS = 300  # como a série de valor: a resposta leva 12 meses por ativo
 _HUNDRED = Decimal(100)
 _AUDIT_DETAIL_MAX = 200
 
 
 class MixedCurrencyGoalError(DomainError):
     """Meta por valor para ativos em moedas diferentes."""
+
+
+class TooManyAssetsError(DomainError):
+    """Relatório com mais ativos do que o limite."""
 
 
 class PriceSource(StrEnum):
@@ -163,6 +168,8 @@ def load_report(
     currencies |= {code: p.total_cost.currency for code, p in positions.items()}
     if not currencies:
         return []
+    if len(currencies) > MAX_REPORT_ASSETS:
+        raise TooManyAssetsError(f"Esta tela aceita até {MAX_REPORT_ASSETS} ativos por carteira.")
     quotes = {} if provider is None else provider.get_quotes(currencies)
     months = [date(today.year, number, 1) for number in range(1, today.month + 1)]
     pictures = positions_at(entries, [month_end(first, today) for first in months])
@@ -212,7 +219,10 @@ def set_goals(
     codes = _codes(change.tickers)
     steps = validate_steps(change.kind, change.steps) if change.steps else ()
     ledger_repo.lock_user(user_id)  # o histórico não muda entre a conferência e a gravação
-    currencies: Mapping[str, Currency] = ledger_repo.currencies_of(user_id, codes)
+    currencies = ledger_repo.currencies_of(user_id, codes)
+    if not steps:  # apagar vale também para meta que ficou num código fora do histórico
+        saved = load_goals(goal_repo, user_id)
+        currencies |= {c: saved[c].currency for c in codes if c in saved and c not in currencies}
     if any(code not in currencies for code in codes):
         raise AssetNotFoundError("Ativo não encontrado na sua carteira.")
     if steps and change.kind is GoalKind.VALUE and len(set(currencies.values())) > 1:

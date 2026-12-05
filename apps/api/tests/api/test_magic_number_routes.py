@@ -1,5 +1,6 @@
 """Número mágico e metas por ativo (banco real, cotação falsa)."""
 
+import uuid
 from collections.abc import Iterator
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -10,9 +11,11 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session, sessionmaker
 
 from carteira.adapters.persistence.portfolios import PortfolioRepository
-from carteira.adapters.persistence.repositories import UserRepository
+from carteira.adapters.persistence.repositories import AssetGoalRepository, UserRepository
 from carteira.api.deps import today
+from carteira.api.report_gate import ReportGate, get_magic_gate
 from carteira.api.routes.portfolio import get_quote_provider
+from carteira.application import magic_number as cases
 from carteira.domain.market import Quote
 from carteira.domain.money import Currency, Money
 
@@ -286,3 +289,50 @@ def test_goals_leave_with_the_import_and_appear_in_the_export_and_activity(
     actions = {a["action"]: a["detail"] for a in after["activity"]}
     assert actions["asset.goals_set"] == "Meta por ativo definida: ITSA4"
     assert actions["asset.goals_dropped"] == "Metas removidas: ITSA4"
+
+
+def test_a_second_report_while_one_is_running_is_refused(api: TestClient) -> None:
+    sign_up(api, with_file=False)
+
+    class Busy(ReportGate):
+        def __init__(self) -> None:
+            super().__init__(total=1, wait_seconds=0)
+
+    gate = Busy()
+    api.app.dependency_overrides[get_magic_gate] = lambda: gate  # type: ignore[attr-defined]
+    user = uuid.UUID(int=0)
+    with gate.slot(user):  # a única vaga do processo está ocupada
+        response = api.get("/portfolio/magic-number", headers=WEB)
+    api.app.dependency_overrides.pop(get_magic_gate)  # type: ignore[attr-defined]
+
+    assert response.status_code == 503
+
+
+def test_a_report_with_too_many_assets_is_refused(
+    api: TestClient, quotes: FakeQuotes, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sign_up(api)
+    monkeypatch.setattr(cases, "MAX_REPORT_ASSETS", 3)
+
+    response = api.get("/portfolio/magic-number", headers=WEB)
+
+    assert response.status_code == 422
+    assert "3 ativos" in response.json()["detail"]
+
+
+def test_a_goal_left_on_a_code_out_of_the_history_can_still_be_removed(
+    api: TestClient, quotes: FakeQuotes, session_factory: sessionmaker[Session]
+) -> None:
+    sign_up(api)
+    with session_factory.begin() as session:
+        user = UserRepository(session).get_by_email("ana@example.com")
+        assert user is not None
+        main = PortfolioRepository(session).main(user.id).id
+        AssetGoalRepository(session, main).replace(
+            user.id, "SOBRA3", currency="BRL", kind="quantity", steps=[Decimal(10)]
+        )
+
+    assert set_goals(api, ["SOBRA3"], ["20"], "quantity") == 404
+    assert set_goals(api, ["SOBRA3"], [], "quantity") == 204
+    assert "SOBRA3" not in assets(api)
+    assert set_goals(api, ["SOBRA3"], [], "quantity") == 404

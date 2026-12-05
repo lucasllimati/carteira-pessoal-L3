@@ -124,3 +124,12 @@ def get_profile_suggest_gate() -> ReportGate:
     """A mesma trava da busca de proventos (ADR 0012): uma busca na B3 por pessoa de cada
     vez e no máximo duas no processo, qualquer que seja a rota (substituível nos testes)."""
     return _INCOME_SYNC_GATE
+
+
+# Número mágico: reproduz o ledger e lê todos os proventos; trava própria.
+_MAGIC_GATE = ReportGate()
+
+
+def get_magic_gate() -> ReportGate:
+    """Um por processo (substituível nos testes)."""
+    return _MAGIC_GATE

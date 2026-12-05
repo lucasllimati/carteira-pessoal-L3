@@ -67,7 +67,8 @@ def magic_number(price: Decimal, income: Decimal, periods: int = 1) -> int | Non
         if ratio > MAX_MAGIC:
             return None
         settled = ratio.quantize(_NOISE, rounding=ROUND_HALF_EVEN)
-        return int(settled.to_integral_value(rounding=ROUND_CEILING))
+        # Preço irrisório perto do rendimento: ainda é preciso ter uma unidade.
+        return max(1, int(settled.to_integral_value(rounding=ROUND_CEILING)))
 
 
 def income_bases(

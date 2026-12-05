@@ -144,3 +144,7 @@ def test_months_before_the_first_payment_have_no_average() -> None:
     assert months[0].average is None
     assert months[1].average is not None
     assert months[1].average.periods == 2
+
+
+def test_an_income_far_above_the_price_still_needs_one_unit() -> None:
+    assert magic_number(Decimal("0.00000001"), Decimal(100000)) == 1
