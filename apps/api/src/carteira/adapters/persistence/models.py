@@ -22,7 +22,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from carteira.adapters.persistence.db import Base
@@ -745,6 +745,9 @@ class FinanceTransactionRow(_Timestamps, Base):
     origin: Mapped[str] = mapped_column(String(6))
     dedupe_key: Mapped[str] = mapped_column(String(64))
     transfer_id: Mapped[uuid.UUID | None] = mapped_column()
+    # Etiquetas escolhidas pela pessoa e a marca de "conferi com o banco".
+    tags: Mapped[list[str]] = mapped_column(ARRAY(String(24)), server_default="{}")
+    reconciled: Mapped[bool] = mapped_column(Boolean, server_default="false")
 
 
 class FinanceBudgetRow(_Timestamps, Base):

@@ -52,6 +52,7 @@ from carteira.application.finance import imports as import_cases
 from carteira.application.finance import rules as rule_cases
 from carteira.application.finance import suggestions as suggestion_cases
 from carteira.application.finance import summary as summary_cases
+from carteira.application.finance import tags as tag_cases
 from carteira.application.finance import transactions as tx_cases
 from carteira.application.finance.context import (
     Finance,
@@ -404,6 +405,8 @@ class TransactionOut(BaseModel):
     origin: str
     import_id: uuid.UUID | None
     transfer_id: uuid.UUID | None
+    tags: list[str]
+    reconciled: bool
 
 
 def _tx_out(item: tx_cases.TransactionView) -> TransactionOut:
@@ -420,7 +423,52 @@ def _tx_out(item: tx_cases.TransactionView) -> TransactionOut:
         origin=item.origin,
         import_id=item.import_id,
         transfer_id=item.transfer_id,
+        tags=list(item.tags),
+        reconciled=item.reconciled,
     )
+
+
+class MarksIn(BaseModel):
+    tags: list[Annotated[str, Field(max_length=60)]] = Field(max_length=20)
+    reconciled: bool = False
+
+
+class TagTotalOut(BaseModel):
+    tag: str
+    currency: str
+    spent: str
+    received: str
+    count: int
+
+
+@router.put("/transactions/{transaction_id}/marks", status_code=status.HTTP_204_NO_CONTENT)
+def set_marks(transaction_id: str, body: MarksIn, fin: Fin) -> Response:
+    with _errors():
+        tag_cases.set_marks(
+            fin,
+            _id(transaction_id, "Lançamento não encontrado."),
+            body.tags,
+            reconciled=body.reconciled,
+        )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/tags")
+def tag_totals(
+    fin: Fin, year: Annotated[int, Query(ge=_FIRST_YEAR, le=_LAST_YEAR)]
+) -> list[TagTotalOut]:
+    """Quanto saiu e entrou por etiqueta no ano."""
+    with _errors():
+        return [
+            TagTotalOut(
+                tag=t.tag,
+                currency=t.currency.value,
+                spent=f"{t.spent:.2f}",
+                received=f"{t.received:.2f}",
+                count=t.count,
+            )
+            for t in tag_cases.tag_totals(fin, year)
+        ]
 
 
 @router.get("/transactions")

@@ -1543,7 +1543,26 @@ export type FinanceTransaction = {
   origin: "manual" | "ofx";
   import_id: string | null;
   transfer_id: string | null;
+  tags: string[];
+  /** Marcado pela pessoa como conferido com o banco. */
+  reconciled: boolean;
 };
+
+export type TagTotal = {
+  tag: string;
+  currency: CurrencyCode;
+  spent: string;
+  received: string;
+  count: number;
+};
+
+export const setTransactionMarks = (id: string, tags: string[], reconciled: boolean) =>
+  request<void>(`/finance/transactions/${encodeURIComponent(id)}/marks`, {
+    method: "PUT",
+    body: JSON.stringify({ tags, reconciled }),
+    headers: { "Content-Type": "application/json" },
+  });
+export const getTagTotals = (year: number) => request<TagTotal[]>(`/finance/tags?year=${year}`);
 
 export type FinanceTransactionInput = {
   account_id: string;
