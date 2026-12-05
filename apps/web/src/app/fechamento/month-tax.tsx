@@ -1,0 +1,58 @@
+"use client";
+
+import Link from "next/link";
+
+import { LoadError } from "@/components/load-error";
+import { useResource } from "@/components/use-resource";
+import * as api from "@/lib/api";
+import type { DarfStatus } from "@/lib/api";
+import { formatDate, formatMoney, formatMonthLong } from "@/lib/format";
+
+const STATUS: Record<DarfStatus, string> = {
+  nothing_due: "Nada a pagar",
+  due: "A pagar",
+  overdue: "Atrasado",
+  paid: "Pago",
+  paid_partial: "Pago em parte",
+};
+
+/** O imposto da bolsa no mês escolhido e a situação do DARF. */
+export function MonthTax({ month, hidden }: { month: string; hidden: boolean }) {
+  const tax = useResource(api.getMonthlyTax);
+  const found =
+    tax.state.kind === "ready" ? tax.state.data.months.find((m) => m.month === month) : undefined;
+  const owes = found?.due_date != null;
+
+  return (
+    <section aria-labelledby="fech-imposto" className="flex flex-col gap-3">
+      <h2 id="fech-imposto" className="font-display text-lg font-semibold">
+        Imposto do mês
+      </h2>
+      {tax.state.kind === "loading" ? (
+        <div role="status" className="bg-surface h-16 animate-pulse rounded-2xl">
+          <span className="sr-only">Calculando o imposto…</span>
+        </div>
+      ) : tax.state.kind === "error" ? (
+        <LoadError message={tax.state.message} onRetry={tax.reload} />
+      ) : !found ? (
+        <p className="text-muted text-sm">Nenhuma venda na bolsa em {formatMonthLong(month)}.</p>
+      ) : (
+        <p className="bg-surface rounded-2xl p-4 text-sm">
+          {owes ? (
+            <>
+              DARF de{" "}
+              <strong className="tabular-nums">{formatMoney(found.darf, "BRL", hidden)}</strong>,
+              vence em {formatDate(found.due_date!)}
+              {found.status ? ` · ${STATUS[found.status]}` : ""}.
+            </>
+          ) : (
+            "Houve venda, sem DARF a pagar."
+          )}{" "}
+          <Link href="/imposto" className="text-brand underline print:hidden">
+            Ver a apuração
+          </Link>
+        </p>
+      )}
+    </section>
+  );
+}

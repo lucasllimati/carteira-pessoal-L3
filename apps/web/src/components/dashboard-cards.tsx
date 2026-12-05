@@ -160,6 +160,11 @@ const ALERT: Record<
     href: "/carteira",
     action: "Ajustar",
   },
+  concentration: {
+    text: (n) => `${n} ativo(s) ou classe(s) acima do seu limite de concentração.`,
+    href: "/analise#concentracao",
+    action: "Ver",
+  },
   cost_pending: {
     text: (n) => `${n} ativo(s) com bonificação ou subscrição sem custo: o preço médio está menor.`,
     href: "/lancamentos#eventos",

@@ -24,6 +24,7 @@ import { StaleBalances } from "@/components/stale-balances";
 import { NetWorthCard } from "@/components/net-worth-card";
 import { useResource, type Resource } from "@/components/use-resource";
 import { EvolutionCard } from "@/components/value-evolution-card";
+import { useConcentrationLimits } from "@/components/use-concentration-limits";
 import { portfolioAlerts } from "@/lib/alerts";
 import * as api from "@/lib/api";
 import type { ClassSlice, CurrencySummary, Position, ReserveOverview } from "@/lib/api";
@@ -54,6 +55,7 @@ export function Overview() {
   const loadFinance = useCallback(() => api.getFinanceSummary(currentMonth()), []);
   const finance = useResource(loadFinance);
   const income = useResource(api.getIncome);
+  const limits = useConcentrationLimits();
 
   if (!data) {
     if (offline) return <PortfolioUnavailable />;
@@ -214,6 +216,7 @@ export function Overview() {
             classes: data.classes,
             watch: watchItems,
             tickerTargets: data.ticker_targets,
+            limits,
             currency,
           })}
         />

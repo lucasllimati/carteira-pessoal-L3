@@ -194,3 +194,10 @@ flowchart LR
 - **Regra:** a documentação é atualizada no mesmo commit da mudança.
 - `check_docs.py` garante que cada pasta tem README citando todos os seus arquivos e subpastas. O conteúdo é conferido no review (`code-reviewer`).
 - Exceções: `.github/SOBRE.md` (o GitHub usaria `.github/README.md` como página do repositório) e `.claude/README.md` único (README dentro de `rules/`, `commands/` ou `agents/` seria carregado como regra, comando ou agente).
+
+## Concentração, viver de renda, fechamento e contador
+
+- **Concentração** (Análise): a pessoa escolhe o máximo por ativo e por classe; o que passa aparece no cartão e em "Para fazer" na visão geral. Só posições da moeda; limites no navegador.
+- **Simulador:** além de juntar um valor, "viver de renda" calcula o patrimônio cujo rendimento do mês paga a renda desejada sem consumir o principal. A inflação informada sai da rentabilidade ((1+r)/(1+i)−1) e os valores ficam em reais de hoje.
+- **Fechamento do mês:** passa a mostrar o imposto do mês (DARF e situação) e as etapas das metas.
+- **Pacote para o contador** (Imposto, declaração anual): um HTML montado no navegador com o ano apurado; não sai nada do computador.

@@ -13,6 +13,8 @@ import { CLASS_LABEL } from "@/lib/classes";
 import { formatMoney, formatQuantity } from "@/lib/format";
 import { monthTitle } from "@/lib/tax";
 
+import { AccountantPackage } from "./accountant-package";
+
 const CARD = "bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6";
 const money = (value: string, hidden: boolean) => formatMoney(value, "BRL", hidden);
 /** Valor como o programa da Receita pede ("1234,56", sem separador de milhar). */
@@ -85,6 +87,7 @@ export function AnnualTaxPanel({ hidden }: { hidden: boolean }) {
       {data.pending.length > 0 && <PendingCard data={data} hidden={hidden} />}
       <IncomeCard data={data} hidden={hidden} />
       <VariableIncomeCard data={data} hidden={hidden} />
+      <AccountantPackage irpf={data} hidden={hidden} />
       <details className="text-muted text-xs">
         <summary className="cursor-pointer font-semibold">Fontes dos códigos</summary>
         <ul className="mt-2 flex flex-col gap-1">

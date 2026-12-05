@@ -16,6 +16,7 @@ import { formatMoney } from "@/lib/format";
 
 import { ReturnsCard } from "@/components/returns-card";
 import { PortfolioComposition } from "@/components/portfolio-composition";
+import { ConcentrationCard } from "@/components/concentration-card";
 import { SimulatorCard } from "@/components/simulator-card";
 import { EvolutionCard } from "@/components/value-evolution-card";
 import { AdvisorDownload } from "./advisor-download";
@@ -156,6 +157,12 @@ export function AnalysisView() {
           hidden={hidden}
         />
       )}
+      <ConcentrationCard
+        positions={data.positions}
+        classes={data.classes}
+        currency={currency}
+        hidden={hidden}
+      />
       <div className="grid gap-8 lg:grid-cols-2">
         <OpportunitiesCard
           positions={positions}
