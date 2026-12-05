@@ -52,3 +52,9 @@ A evolução mostra aplicado × valor de mercado, mas não responde "minha carte
   - entrar o dólar convertido pela PTAX (somar as moedas);
   - houver renda fixa marcada a mercado na série;
   - a pessoa pedir rentabilidade por ativo.
+
+## Acréscimo (2026-12-05): dólar e S&P 500
+
+- Mesmo provedor, cache e opt-in do Ibovespa, com os símbolos fixos `BRL=X` e `^GSPC` (lista fechada no provedor; o `^` e o `=` impedem lançamento com esses códigos).
+- Na carteira em reais, o S&P 500 é o fechamento vezes o dólar do mesmo dia (ou o último até 5 dias antes). Na carteira em dólar, só o S&P 500.
+- O IFIX ficou de fora: a série no provedor atual não foi validada.

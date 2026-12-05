@@ -818,9 +818,13 @@ export type ReturnsPoint = {
   cdi: string | null;
   ipca: string | null;
   ibovespa: string | null;
+  /** Dólar em reais (só na carteira em reais). */
+  dollar: string | null;
+  /** S&P 500 na moeda da carteira. */
+  sp500: string | null;
 };
 
-export type ReturnsBenchmark = "portfolio" | "cdi" | "ipca" | "ibovespa";
+export type ReturnsBenchmark = "portfolio" | "cdi" | "ipca" | "ibovespa" | "dollar" | "sp500";
 
 /** Rentabilidade ponderada no tempo (ADR 0015): aportes e vendas não contam como ganho. */
 export type PortfolioReturns = {

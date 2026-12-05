@@ -1,4 +1,5 @@
-"""Rentabilidade da carteira contra índices (ADR 0015): `GET /portfolio/returns`."""
+"""Rentabilidade da carteira contra CDI, IPCA, Ibovespa, dólar e S&P 500 (ADR 0015):
+`GET /portfolio/returns`."""
 
 from datetime import date
 from typing import Annotated, Literal
@@ -46,6 +47,8 @@ class ReturnsPointOut(BaseModel):
     cdi: str | None
     ipca: str | None
     ibovespa: str | None
+    dollar: str | None
+    sp500: str | None
 
 
 class ReturnsMonthOut(BaseModel):
@@ -138,6 +141,8 @@ def portfolio_returns(
                 cdi=index_out(p.cdi),
                 ipca=index_out(p.ipca),
                 ibovespa=index_out(p.ibovespa),
+                dollar=index_out(p.dollar),
+                sp500=index_out(p.sp500),
             )
             for p in result.points
         ],

@@ -13,9 +13,11 @@ Entre dois pontos da série de valor (`value_history`):
 - Queda (`drawdown`): quanto o índice está abaixo do maior valor até ali, em %.
 - Índices de comparação nos mesmos dias, em 100 no primeiro: CDI composto dia a dia
   (taxa do dia vale até o dia seguinte), IPCA mês a mês depois do mês de início e um
-  índice de fechamentos (Ibovespa) pelo último fechamento até o dia.
+  índice de fechamentos (Ibovespa, dólar, S&P 500) pelo último fechamento até o dia.
+  O S&P 500 em reais é o fechamento vezes o dólar do mesmo dia (ou o último até 5 dias antes).
 """
 
+from bisect import bisect_right
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -28,6 +30,9 @@ from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency
 from carteira.domain.portfolio.value_history import ValuePoint
 
 _HUNDRED = Decimal(100)
+_RATE_AGE = timedelta(days=5)
+# Acima disso é dado estragado na fonte: fica de fora para não derrubar o relatório.
+_INDEX_CEILING = Decimal("1E+12")
 _ZERO = Decimal(0)
 _SLACK = timedelta(days=7)  # CDI: começo e fim podem cair num feriado longo
 _MAX_GAP = timedelta(days=10)
@@ -231,6 +236,21 @@ def period_pct(values: Sequence[Decimal | None]) -> Decimal | None:
         return (known[-1] / known[0] - 1) * _HUNDRED
 
 
+def converted_closes(
+    closes: Mapping[date, Decimal], rates: Mapping[date, Decimal]
+) -> dict[date, Decimal]:
+    """Fechamentos em outra moeda: cada um vezes a cotação do dia (ou a última até `_RATE_AGE`
+    antes). Dia sem cotação recente fica de fora."""
+    known = sorted(rates)
+    result: dict[date, Decimal] = {}
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        for day, close in closes.items():
+            position = bisect_right(known, day)
+            if position and day - known[position - 1] <= _RATE_AGE:
+                result[day] = close * rates[known[position - 1]]
+    return result
+
+
 def close_index(days: Sequence[date], closes: Mapping[date, Decimal]) -> list[Decimal | None]:
     """Índice de fechamentos (Ibovespa) em base 100 no primeiro fechamento até o primeiro
     dia; antes de haver fechamento, `None`."""
@@ -248,5 +268,6 @@ def close_index(days: Sequence[date], closes: Mapping[date, Decimal]) -> list[De
             close = closes[ordered[cursor]]
             if base is None:
                 base = close
-            result.append(close / base * _HUNDRED)
+            value = close / base * _HUNDRED
+            result.append(value if value < _INDEX_CEILING else None)
     return result

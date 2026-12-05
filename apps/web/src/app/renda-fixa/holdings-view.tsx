@@ -20,6 +20,8 @@ import type { CurrencyCode } from "@/lib/format";
 import { sumMoney } from "@/lib/decimal";
 import { formatDate, formatMoney, formatPercent } from "@/lib/format";
 
+import { FgcCard } from "./fgc-card";
+
 const CURRENCIES: CurrencyCode[] = ["BRL", "USD"];
 
 export function HoldingsView() {
@@ -80,6 +82,7 @@ export function HoldingsView() {
           <>
             <StaleBalances holdings={holdings.state.data} onOpen={setSelected} />
             <HoldingsList holdings={holdings.state.data} hidden={hidden} onOpen={setSelected} />
+            <FgcCard holdings={holdings.state.data} hidden={hidden} />
           </>
         ))}
 
