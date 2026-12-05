@@ -96,7 +96,7 @@ def ensure_database(docker: str) -> None:
 def needs_backup(current: str) -> bool:
     """Pela saída de `alembic current`: há revisão aplicada que não é a última do código.
     Sem revisão, o banco é novo e não há o que perder."""
-    applied = re.findall(r"^\d{4,}\b.*$", current, flags=re.MULTILINE)
+    applied = re.findall(r"^[0-9a-f]{4,}\b.*$", current, flags=re.MULTILINE)
     return any("(head)" not in line for line in applied)
 
 
@@ -125,7 +125,7 @@ def backup_before_migrating(uv: str) -> None:
         return
     say("Há migrações a aplicar: fazendo backup do banco antes...")
     done = subprocess.run(
-        [uv, "run", "python", "-m", "carteira.admin", "backup"], cwd=ROOT, check=False
+        [uv, "run", "python", "-m", "carteira.admin", "backup", "--keep-all"], cwd=ROOT, check=False
     )
     if not may_migrate(backed_up=done.returncode == 0, ask=input):
         say("Nada foi alterado. Configure o backup (docs/runbooks/backup-restore.md).")
@@ -195,6 +195,10 @@ def main() -> int:
         if answers(url):
             say(f"Já tem {what} rodando (outro terminal?). Feche-o e rode de novo.")
             return 1
+    if os.environ.get("CARTEIRA_DATABASE_URL"):
+        # A migração iria para esse banco e o backup para o do compose.
+        say("Há CARTEIRA_DATABASE_URL neste terminal. Remova a variável e rode de novo.")
+        return 1
     ensure_docker(docker)
     ensure_database(docker)
     backup_before_migrating(uv)

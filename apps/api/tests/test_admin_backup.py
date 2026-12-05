@@ -2,7 +2,7 @@
 restauração (os que precisam do PostgreSQL usam o container de teste)."""
 
 import base64
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -56,6 +56,25 @@ def test_backup_refuses_without_the_public_key(tmp_path: Path) -> None:
         run_backup(settings_for(tmp_path, ""), container="qualquer", now=NOW)
 
     assert list(tmp_path.iterdir()) == []
+
+
+def test_a_backup_before_migrating_prunes_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from carteira.adapters import postgres_backup  # noqa: PLC0415
+
+    monkeypatch.setattr(postgres_backup, "dump", lambda *_, **__: b"PGDMP inventado")
+    public = keygen(tmp_path / "chave.agekey", forbidden=[])
+    settings = settings_for(tmp_path / "backups", public)
+    first, _ = run_backup(settings, container="qualquer", now=NOW)
+
+    second, pruned = run_backup(
+        settings, container="qualquer", now=NOW + timedelta(hours=1), prune=False
+    )
+
+    assert first.exists()
+    assert second.exists()
+    assert pruned.removed == []
 
 
 def test_restore_needs_an_explicit_yes(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

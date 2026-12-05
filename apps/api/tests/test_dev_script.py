@@ -24,6 +24,7 @@ def load() -> ModuleType:
         ("", False),  # banco novo: não há o que perder
         ("0037 (head)\n", False),
         ("0036\n", True),
+        ("a1b2c3d4e5f6\n", True),  # id sem número também conta
         ("INFO  [alembic] Context impl PostgresqlImpl.\n0036\n", True),
     ],
 )

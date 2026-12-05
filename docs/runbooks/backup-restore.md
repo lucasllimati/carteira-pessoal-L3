@@ -52,7 +52,7 @@ schtasks /Create /TN "Carteira - backup" /SC DAILY /ST 03:00 /F `
 
 - **Quando roda:** a tarefa roda **só com você logado**, com o computador ligado e o Docker Desktop aberto. Se não rodar num dia, o próximo cobre.
 - **Se falhar:** o app avisa na Visão geral quando o backup mais novo passa de 7 dias. O motivo fica no fim de `%LOCALAPPDATA%\carteira-backup.log`.
-- **Antes de migrar:** o `pnpm start:all` faz um backup sozinho quando há migração nova.
+- **Antes de migrar:** o `pnpm start:all` faz um backup sozinho quando há migração nova, sem apagar os antigos (`backup --keep-all`).
 - **Branch:** o backup roda o código que estiver na pasta. Deixe-a na `main`, não num branch em desenvolvimento.
 - **Retenção automática:** a cada backup ficam o mais recente de cada um dos últimos 7 dias, de cada uma das últimas 4 semanas e de cada um dos últimos 12 meses, no horário de Brasília.
   - Só arquivos com o padrão `carteira-*.dump.age` são apagados. Outros arquivos da pasta nunca são tocados.
