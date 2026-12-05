@@ -18,6 +18,8 @@ export function TransactionMarks({
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  // A marca aparece no clique; se o servidor recusar, volta ao que estava.
+  const [pending, setPending] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   async function save(tags: string[], reconciled: boolean) {
@@ -44,9 +46,13 @@ export function TransactionMarks({
       <label className="flex items-center gap-1.5 py-1 text-sm">
         <input
           type="checkbox"
-          checked={item.reconciled}
+          checked={pending ?? item.reconciled}
           disabled={busy}
-          onChange={(event) => void save(item.tags, event.target.checked)}
+          onChange={(event) => {
+            const checked = event.target.checked;
+            setPending(checked);
+            void save(item.tags, checked).finally(() => setPending(null));
+          }}
           className="accent-brand size-4"
         />
         Conferido<span className="sr-only">: {item.description}</span>
