@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.31.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.30.0...v1.31.0) (2026-12-05)
+
+
+### Features
+
+* **tax:** use the withholding printed on brokerage notes ([d3cfdb7](https://github.com/lucasllimati/carteira-pessoal-L3/commit/d3cfdb7064c55536450b8ba91a10233d1597a8c6))
+
+
+### Bug Fixes
+
+* **finance:** tie the card payer to its owner and load cards in one query ([f634513](https://github.com/lucasllimati/carteira-pessoal-L3/commit/f634513999e9ed87de775770310e31cd231cb7cd))
+
 ## [1.30.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.29.0...v1.30.0) (2026-12-05)
 
 
