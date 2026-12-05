@@ -1,5 +1,5 @@
 /** Escolhas da tela de nota de corretagem: que lançamento recebe as taxas de cada linha. */
-import type { NoteAssignment, NotePreview, NotesPreview } from "./api";
+import type { NoteAssignment, NoteLine, NotePreview, NotesPreview } from "./api";
 
 /** Por linha (`nota:índice`), o id do lançamento; vazio = não aplicar. */
 export type Choices = Record<string, string>;
@@ -54,6 +54,34 @@ export function takenElsewhere(
     Object.entries(choices).flatMap(([key, trade]) => (trade && !own.has(key) ? [trade] : [])),
   );
 }
+
+export const MAX_NOTE_FILES = 30;
+const MAX_FILE_BYTES = 2 * 1024 * 1024;
+const MAX_TOTAL_BYTES = 10 * 1024 * 1024;
+
+/** Por que o envio não pode ir (os mesmos limites da API); `null` quando pode. */
+export function batchLimit(files: { name: string; size: number }[]): string | null {
+  if (files.length > MAX_NOTE_FILES) return `Escolha no máximo ${MAX_NOTE_FILES} arquivos por vez.`;
+  const big = files.find((file) => file.size > MAX_FILE_BYTES);
+  if (big) return `${big.name} passa de 2 MB.`;
+  const total = files.reduce((sum, file) => sum + file.size, 0);
+  return total > MAX_TOTAL_BYTES ? "Os arquivos juntos passam de 10 MB. Envie em partes." : null;
+}
+
+/** Os arquivos que voltam na gravação: os que a prévia conseguiu ler, na mesma ordem. */
+export function readable<T>(files: T[], preview: NotesPreview): T[] {
+  return files.filter((_, index) => preview.files[index]?.error === null);
+}
+
+export function tally(preview: NotesPreview): Record<NoteLine["status"], number> {
+  const count = { matched: 0, ambiguous: 0, missing: 0 };
+  for (const note of preview.notes) for (const line of note.lines) count[line.status] += 1;
+  return count;
+}
+
+/** Nota que pede um olhar: tem negócio para escolher ou que não está na carteira. */
+export const needsAttention = (note: NotePreview) =>
+  note.applied || note.lines.some((line) => line.status !== "matched");
 
 export function assignments(preview: NotesPreview, choices: Choices): NoteAssignment[] {
   return preview.notes.flatMap((note) =>

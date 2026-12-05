@@ -8,18 +8,21 @@ desfazer (plano 2026-12-04, parte 2; ADR 0017).
 - Aplicar de novo a mesma nota substitui o que ela tinha gravado (nunca soma duas vezes).
 - A prévia e a gravação casam as linhas do mesmo jeito; a escolha da pessoa só vale entre
   os lançamentos que o casamento ofereceu.
+- Vários PDFs de uma vez são casados juntos (dois arquivos nunca pegam o mesmo lançamento),
+  com um prazo para o envio inteiro; um arquivo que não abre não impede os outros.
 """
 
 import hashlib
+import time
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
 
 from carteira.adapters.connectors.base import ParseError
 from carteira.adapters.connectors.sinacor.parser import NotesResult, parse_notes
-from carteira.adapters.connectors.sinacor.pdf import extract_text
+from carteira.adapters.connectors.sinacor.pdf import TIMEOUT_SECONDS, extract_text
 from carteira.adapters.persistence.models import BrokerageNoteFeeRow, BrokerageNoteRow, TradeRow
 from carteira.adapters.persistence.repositories import BrokerageNoteRepository
 from carteira.application.dedupe import normalized
@@ -41,11 +44,16 @@ from carteira.domain.portfolio.position import build_portfolio
 
 MAX_NOTES_PER_USER = 5_000
 MAX_ASSIGNMENTS = 2_000
+BATCH_SECONDS = 20.0  # a web repassa o pedido por até 30 s
 _STALE = "As escolhas não batem com a nota ou com os lançamentos. Leia a nota de novo."
 
 
 class EmptyNoteError(DomainError):
     """O PDF não trouxe nenhuma nota de negociação."""
+
+
+class BatchTimeError(DomainError):
+    """O prazo do envio acabou antes de este arquivo ser lido."""
 
 
 class NoteChoiceError(DomainError):
@@ -66,6 +74,21 @@ class Assignment:
 
 
 @dataclass(frozen=True, slots=True)
+class FileRead:
+    """O que saiu de um PDF do envio: as notas, ou o motivo de não ter saído nada."""
+
+    result: NotesResult | None
+    problem: DomainError | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class NoteFile:
+    name: str
+    sha256: str
+    result: NotesResult
+
+
+@dataclass(frozen=True, slots=True)
 class PlannedLine:
     trade: NoteTrade
     fee: Decimal
@@ -79,13 +102,14 @@ class PlannedNote:
     note: BrokerageNote
     applied: bool  # já aplicada nesta carteira: aplicar de novo substitui
     lines: tuple[PlannedLine, ...]
+    source: int  # posição do arquivo de onde ela veio
 
 
 @dataclass(frozen=True, slots=True)
 class Preview:
     notes: tuple[PlannedNote, ...]
     candidates: tuple[TradeRow, ...]  # os lançamentos citados nas linhas
-    errors: tuple[ParseError, ...]
+    errors: tuple[tuple[int, ParseError], ...]  # (posição do arquivo, erro)
 
 
 @dataclass(frozen=True, slots=True)
@@ -111,8 +135,8 @@ class _DateChange:
     record: BrokerageNoteFeeRow | None = None
 
 
-def read_notes(content: bytes, password: str) -> NotesResult:
-    result = parse_notes(extract_text(content, password))
+def read_notes(content: bytes, password: str, *, timeout: float = TIMEOUT_SECONDS) -> NotesResult:
+    result = parse_notes(extract_text(content, password, timeout=timeout))
     if not result.notes:
         reason = result.errors[0].message if result.errors else "Nenhuma folha com negócios."
         raise EmptyNoteError(
@@ -120,6 +144,27 @@ def read_notes(content: bytes, password: str) -> NotesResult:
             "Notas de empréstimo (aluguel) ainda não são lidas aqui."
         )
     return result
+
+
+def read_files(
+    contents: Sequence[bytes], password: str, *, clock: Callable[[], float] = time.monotonic
+) -> list[FileRead]:
+    """Lê um PDF por vez. Num envio de vários, o que passar de `BATCH_SECONDS` fica sem ler."""
+    several = len(contents) > 1
+    started = clock()
+    found: list[FileRead] = []
+    for content in contents:
+        left = BATCH_SECONDS - (clock() - started)
+        if several and left <= 0:
+            late = BatchTimeError("Não deu tempo de ler este arquivo. Envie de novo com menos.")
+            found.append(FileRead(None, late))
+            continue
+        timeout = min(left, TIMEOUT_SECONDS) if several else TIMEOUT_SECONDS
+        try:
+            found.append(FileRead(read_notes(content, password, timeout=timeout)))
+        except DomainError as exc:
+            found.append(FileRead(None, exc))
+    return found
 
 
 def note_key(note: BrokerageNote) -> str:
@@ -131,16 +176,26 @@ def note_key(note: BrokerageNote) -> str:
     return hashlib.sha256(raw.encode()).hexdigest()
 
 
-def _unique(result: NotesResult) -> tuple[list[tuple[str, BrokerageNote]], list[ParseError]]:
-    seen: dict[str, BrokerageNote] = {}
-    repeated: list[ParseError] = []
-    for note in result.notes:
-        key = note_key(note)
-        if key in seen:
-            repeated.append(ParseError(0, f"A nota {note.number} está repetida no arquivo."))
-        else:
-            seen[key] = note
-    return list(seen.items()), repeated
+type _Sourced = tuple[str, BrokerageNote, int]  # chave, nota, posição do arquivo
+
+
+def _unique(results: Sequence[NotesResult]) -> tuple[list[_Sourced], list[tuple[int, ParseError]]]:
+    """As notas do envio, sem repetir, da mais antiga para a mais nova."""
+    seen: dict[str, _Sourced] = {}
+    problems: list[tuple[int, ParseError]] = []
+    for source, result in enumerate(results):
+        problems += [(source, error) for error in result.errors]
+        for note in result.notes:
+            key = note_key(note)
+            first = seen.get(key)
+            if first is None:
+                seen[key] = (key, note, source)
+                continue
+            where = "no arquivo" if first[2] == source else ": já veio em outro arquivo"
+            gap = "" if where.startswith(":") else " "
+            message = f"A nota {note.number} está repetida{gap}{where}."
+            problems.append((source, ParseError(0, message)))
+    return sorted(seen.values(), key=lambda item: item[1].trade_date), problems
 
 
 def _known(row: TradeRow) -> Known:
@@ -175,11 +230,11 @@ def _plan(
     repos: Repositories,
     notes_repo: BrokerageNoteRepository,
     user_id: uuid.UUID,
-    notes: Sequence[tuple[str, BrokerageNote]],
+    notes: Sequence[_Sourced],
 ) -> tuple[list[PlannedNote], Sequence[TradeRow]]:
     """O lançamento de cada linha. Um lançamento com taxas de outra nota fica de fora, e o
-    que uma nota do arquivo pegou não é oferecido à seguinte."""
-    days = {day for _, note in notes for day in (note.trade_date, note.settlement_date)}
+    que uma nota do envio pegou não é oferecido à seguinte."""
+    days = {day for _, note, _ in notes for day in (note.trade_date, note.settlement_date)}
     rows = repos.ledger.trade_rows_on(user_id, days)
     saved = _saved_by_day(rows)
     noted = {fee.trade_id: fee.note_id for fee in notes_repo.fees(user_id)}
@@ -187,7 +242,7 @@ def _plan(
     aliases = repos.aliases.mapping(user_id)
     used: set[uuid.UUID] = set()
     planned: list[PlannedNote] = []
-    for key, note in notes:
+    for key, note, source in notes:
         existing = notes_repo.find_by_key(user_id, key)
         own = existing.id if existing is not None else None
         known = [
@@ -202,7 +257,7 @@ def _plan(
         shares = apportion(note.trades, note.costs)
         picks = earlier_picks(matches, changed.get(own, ()))
         found = tuple(map(PlannedLine, note.trades, shares, matches, picks))
-        planned.append(PlannedNote(key, note, existing is not None, found))
+        planned.append(PlannedNote(key, note, existing is not None, found, source))
     return planned, rows
 
 
@@ -210,13 +265,13 @@ def preview(
     repos: Repositories,
     notes_repo: BrokerageNoteRepository,
     user_id: uuid.UUID,
-    result: NotesResult,
+    results: Sequence[NotesResult],
 ) -> Preview:
-    notes, repeated = _unique(result)
+    notes, problems = _unique(results)
     planned, rows = _plan(repos, notes_repo, user_id, notes)
     cited = {key for note in planned for line in note.lines for key in line.match.keys}
     candidates = tuple(row for row in rows if str(row.id) in cited)
-    return Preview(tuple(planned), candidates, (*result.errors, *repeated))
+    return Preview(tuple(planned), candidates, tuple(problems))
 
 
 def _resolve(
@@ -278,23 +333,41 @@ def _write(
     return _DateChange(trade, *before, record) if day != before[0] else None
 
 
-def _validate(repos: Repositories, user_id: uuid.UUID, changes: Sequence[_DateChange]) -> bool:
-    """Revalida o histórico. `False` se as datas novas precisaram voltar atrás (ex.: uma
-    venda passaria para antes da compra, que ainda está na data de liquidação)."""
+def _consistent(repos: Repositories, user_id: uuid.UUID) -> bool:
     try:
         build_portfolio(repos.ledger.list_ledger(user_id))
     except DomainError:
-        if not changes:
-            raise
-    else:
-        return True
-    for change in changes:
-        change.row.trade_date = change.day
-        change.row.is_settlement_date = change.is_settlement
-        if change.record is not None:
-            change.record.applied_date = change.day
-    build_portfolio(repos.ledger.list_ledger(user_id))
-    return False
+        return False
+    return True
+
+
+def _flip(change: _DateChange) -> _DateChange:
+    """Troca a data do lançamento pela outra guardada na mudança (e vice-versa)."""
+    now = (change.row.trade_date, change.row.is_settlement_date)
+    change.row.trade_date = change.day
+    change.row.is_settlement_date = change.is_settlement
+    if change.record is not None:
+        change.record.applied_date = change.day
+    return replace(change, day=now[0], is_settlement=now[1])
+
+
+def _validate(repos: Repositories, user_id: uuid.UUID, changes: Sequence[_DateChange]) -> int:
+    """Revalida o histórico e devolve quantas datas novas ficaram. Quando o conjunto não
+    fecha (ex.: uma venda passaria para antes da compra, que ainda está na liquidação), as
+    datas entram dia a dia, do mais antigo, e só o dia que quebra volta atrás."""
+    if _consistent(repos, user_id):
+        return len(changes)
+    waiting = [_flip(change) for change in changes]  # tudo como estava
+    build_portfolio(repos.ledger.list_ledger(user_id))  # sem mudança de data, tem de fechar
+    kept = 0
+    for day in sorted({change.day for change in waiting}):
+        moved = [_flip(change) for change in waiting if change.day == day]
+        if _consistent(repos, user_id):
+            kept += len(moved)
+        else:
+            for change in moved:
+                _flip(change)
+    return kept
 
 
 def _revert(
@@ -328,20 +401,18 @@ def apply_notes(
     repos: Repositories,
     notes_repo: BrokerageNoteRepository,
     user_id: uuid.UUID,
-    result: NotesResult,
+    files: Sequence[NoteFile],
     *,
-    file_name: str,
-    file_sha256: str,
     assignments: Sequence[Assignment],
 ) -> Applied:
-    notes, _ = _unique(result)
+    notes, _ = _unique([file.result for file in files])
     wanted = {choice.note for choice in assignments}
     if not assignments:
         raise NoteChoiceError("Escolha pelo menos uma linha para aplicar.")
-    if len(assignments) > MAX_ASSIGNMENTS or not wanted <= {key for key, _ in notes}:
+    if len(assignments) > MAX_ASSIGNMENTS or not wanted <= {key for key, _, _ in notes}:
         raise NoteChoiceError(_STALE)
     repos.ledger.lock_user(user_id)
-    # Casa o arquivo inteiro, como a prévia: o lançamento que casa com uma nota não escolhida
+    # Casa o envio inteiro, como a prévia: o lançamento que casa com uma nota não escolhida
     # continua reservado a ela.
     everything, _rows = _plan(repos, notes_repo, user_id, notes)
     planned = [item for item in everything if item.key in wanted]
@@ -353,7 +424,7 @@ def apply_notes(
     require_room(notes_repo.count(user_id), len(planned), MAX_NOTES_PER_USER)
     changes: list[_DateChange] = []
     written = 0
-    safe_name = safe_file_name(file_name)
+    names = [safe_file_name(file.name) for file in files]
     for item in planned:
         note = item.note
         row = notes_repo.add(
@@ -364,8 +435,8 @@ def apply_notes(
                 settlement_date=note.settlement_date,
                 costs=note.costs,
                 withheld=note.withheld,
-                file_name=safe_name,
-                file_sha256=file_sha256,
+                file_name=names[item.source],
+                file_sha256=files[item.source].sha256,
                 dedupe_key=item.key,
             )
         )
@@ -376,13 +447,14 @@ def apply_notes(
             change = _write(notes_repo, row, trade, fee=fee)
             changes += [change] if change else []
             written += 1
-    dated = _validate(repos, user_id, changes)
+    redated = _validate(repos, user_id, changes)
+    label = names[0] if len(names) == 1 else f"{len(names)} arquivos"
     repos.audit.record(
         user_id,
         "brokerage_note.applied",
-        f"{safe_name}: {len(planned)} nota(s), {written} item(ns)",
+        f"{label}: {len(planned)} nota(s), {written} item(ns)",
     )
-    return Applied(len(planned), written, len(changes) if dated else 0, not dated)
+    return Applied(len(planned), written, redated, redated < len(changes))
 
 
 def undo_note(
@@ -397,9 +469,9 @@ def undo_note(
         raise NoteNotFoundError("Nota não encontrada.")
     file_name = row.file_name
     restored, kept, changes = _revert(repos, notes_repo, user_id, note_id)
-    dated = _validate(repos, user_id, changes)
+    returned = _validate(repos, user_id, changes)
     repos.audit.record(user_id, "brokerage_note.deleted", f"{file_name}: {restored} item(ns)")
-    return Undone(restored, kept, not dated)
+    return Undone(restored, kept, returned < len(changes))
 
 
 def note_summaries(

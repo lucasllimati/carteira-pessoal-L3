@@ -472,3 +472,151 @@ def test_sending_needs_the_web_client_header(api: TestClient, path: str) -> None
     sign_up(api)
 
     assert api.post(path, files=upload(LOCKED), data={"assignments": "[]"}).status_code == 403
+
+
+# Vários PDFs de uma vez.
+
+EARLIER_BUY = BUY.replace("1001 1 10/03/2026", "1003 1 03/03/2026").replace(
+    "12/03/2026", "05/03/2026"
+)
+
+
+def uploads(*contents: bytes) -> list[tuple[str, tuple[str, bytes, str]]]:
+    return [
+        ("file", (f"nota-{index}.pdf", content, "application/pdf"))
+        for index, content in enumerate(contents, start=1)
+    ]
+
+
+def preview_all(api: TestClient, *contents: bytes, password: str = "") -> dict[str, Any]:
+    response = api.post(
+        f"{URL}/preview", files=uploads(*contents), data={"password": password}, headers=WEB
+    )
+    assert response.status_code == 200, response.text
+    return response.json()  # type: ignore[no-any-return]
+
+
+def apply_all(api: TestClient, *contents: bytes) -> dict[str, Any]:
+    choices = matched(preview_all(api, *contents))
+    data = {"assignments": json.dumps(choices)}
+    response = api.post(URL, files=uploads(*contents), data=data, headers=WEB)
+    assert response.status_code == 201, response.text
+    return response.json()  # type: ignore[no-any-return]
+
+
+def test_several_files_are_read_and_applied_together(
+    api: TestClient, session_factory: sessionmaker[Session], note_pdf: MakePdf
+) -> None:
+    sign_up(api)
+    bought(api, session_factory)
+    trade(api, "2026-01-05", "WXYZ4", "100", "4.00")
+    trade(api, "2026-03-10", "WXYZ4", "100", "5.50", side="sell")
+    first, second = note_pdf([BUY]), note_pdf([SELL])
+
+    found = preview_all(api, first, second)
+    done = apply_all(api, first, second)
+
+    assert [(n["number"], n["file"]) for n in found["notes"]] == [("1001", 0), ("1002", 1)]
+    assert found["files"] == [{"notes": 1, "error": None, "code": None}] * 2
+    assert (done["notes"], done["trades"]) == (2, 3)
+    assert {(n["number"], n["file_name"]) for n in notes(api)} == {
+        ("1001", "nota-1.pdf"),
+        ("1002", "nota-2.pdf"),
+    }
+
+
+def test_a_file_that_cannot_be_read_does_not_stop_the_others(
+    api: TestClient, session_factory: sessionmaker[Session], note_pdf: MakePdf
+) -> None:
+    sign_up(api)
+    bought(api, session_factory)
+
+    found = preview_all(api, b"a;b", note_pdf([BUY]), LOCKED)
+
+    assert [(f["notes"], f["code"]) for f in found["files"]] == [
+        (0, None),
+        (1, None),
+        (0, "password_required"),
+    ]
+    assert "não é um PDF" in found["files"][0]["error"]
+    assert [(n["number"], n["file"]) for n in found["notes"]] == [("1001", 1)]
+
+
+def test_the_same_note_in_two_files_is_read_once(
+    api: TestClient, session_factory: sessionmaker[Session], note_pdf: MakePdf
+) -> None:
+    sign_up(api)
+    bought(api, session_factory)
+
+    found = preview_all(api, note_pdf([BUY]), note_pdf([BUY]))
+
+    assert [(n["number"], n["file"]) for n in found["notes"]] == [("1001", 0)]
+    [repeated] = found["errors"]
+    assert (repeated["file"], "repetida" in repeated["message"]) == (1, True)
+
+
+def test_two_files_never_get_the_same_trade(api: TestClient, note_pdf: MakePdf) -> None:
+    sign_up(api)
+    twin = SELL.replace("1002 1", "1004 1")
+    trade(api, "2026-01-05", "WXYZ4", "100", "4.00")
+    sale = trade(api, "2026-03-10", "WXYZ4", "100", "5.50", side="sell")
+
+    found = preview_all(api, note_pdf([SELL]), note_pdf([twin]))
+
+    lines = [n["lines"][0] for n in found["notes"]]
+    assert [(line["status"], line["trade_ids"]) for line in lines] == [
+        ("matched", [sale]),
+        ("missing", []),
+    ]
+
+
+def test_one_day_that_cannot_move_does_not_hold_the_other_dates(
+    api: TestClient, session_factory: sessionmaker[Session], note_pdf: MakePdf
+) -> None:
+    sign_up(api)
+    trade(api, "2026-03-03", "ABCD11", "10", "100.00")
+    stock = trade(api, "2026-03-05", "WXYZ3", "5", "10.00")
+    came_settled(session_factory, stock)
+    trade(api, "2026-03-11", "WXYZ4", "100", "4.00")  # compra depois do pregão da venda
+    sale = trade(api, "2026-03-12", "WXYZ4", "100", "5.50", side="sell")
+    came_settled(session_factory, sale)
+
+    done = apply_all(api, note_pdf([SELL]), note_pdf([EARLIER_BUY]))
+
+    assert done == {"notes": 2, "trades": 3, "redated": 1, "dates_kept": True}
+    assert saved(api)["WXYZ3"][0] == "2026-03-03"
+    [sold] = [t for t in api.get("/trades", headers=WEB).json() if t["side"] == "sell"]
+    assert sold["trade_date"] == "2026-03-12"
+
+
+def test_a_batch_has_a_limit_of_files_and_of_size_per_file(
+    api: TestClient, note_pdf: MakePdf
+) -> None:
+    sign_up(api)
+    url = f"{URL}/preview"
+    small = note_pdf(["Recibo qualquer"])
+    big = b"%PDF-" + b"0" * (2 * 1024 * 1024)
+
+    many = api.post(url, files=uploads(*[small] * 31), headers=WEB)
+    large = api.post(url, files=uploads(small, big), headers=WEB)
+
+    assert (many.status_code, large.status_code) == (422, 413)
+    assert "30" in many.json()["detail"]
+    assert "arquivo 2" in large.json()["detail"].lower()
+
+
+def test_applying_a_batch_with_a_file_that_cannot_be_read_writes_nothing(
+    api: TestClient, session_factory: sessionmaker[Session], note_pdf: MakePdf
+) -> None:
+    sign_up(api)
+    bought(api, session_factory)
+    good = note_pdf([BUY])
+    choices = matched(preview(api, good))
+
+    response = api.post(
+        URL, files=uploads(good, b"a;b"), data={"assignments": json.dumps(choices)}, headers=WEB
+    )
+
+    assert response.status_code == 415
+    assert response.json()["detail"].startswith("Arquivo 2:")
+    assert notes(api) == []
