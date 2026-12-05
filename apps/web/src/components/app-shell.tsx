@@ -16,6 +16,7 @@ import {
   BudgetIcon,
   CalendarIcon,
   EntriesIcon,
+  FamilyIcon,
   EyeIcon,
   EyeOffIcon,
   FixedIncomeIcon,
@@ -79,6 +80,7 @@ const GROUPS: { label: string | null; items: NavItem[] }[] = [
       { href: "/lancamentos", label: "Compras e vendas", Icon: EntriesIcon },
       { href: "/importar", label: "Importar da B3", Icon: ImportIcon },
       { href: "/carteiras", label: "Carteiras", Icon: WalletIcon },
+      { href: "/familia", label: "Família", Icon: FamilyIcon },
     ],
   },
 ];

@@ -3,13 +3,16 @@
 import { useCallback, useState } from "react";
 
 import { IndexChart, type IndexSeries } from "@/components/charts/index-chart";
+import { StatRow } from "@/components/charts/stat-row";
 import { LoadError } from "@/components/load-error";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
+import { returnStats } from "@/lib/chart-stats";
 import {
   formatDate,
   formatMonth,
+  formatMonthLong,
   formatPercent,
   toChartNumber,
   type CurrencyCode,
@@ -176,6 +179,7 @@ function ReturnsBody({
         />
       )}
 
+      {!hidden && <MonthStats months={data.months} />}
       <MonthTable rows={monthGrid(data.months, data.years)} hidden={hidden} />
     </>
   );
@@ -189,6 +193,32 @@ function tint(pct: string, peak: number): React.CSSProperties | undefined {
   return {
     background: `color-mix(in oklab, var(${value > 0 ? "--gain" : "--loss"}) ${share}%, transparent)`,
   };
+}
+
+function MonthStats({ months }: { months: api.PortfolioReturns["months"] }) {
+  const stats = returnStats(months);
+  if (!stats) return null;
+  return (
+    <StatRow
+      stats={[
+        { label: "Meses positivos", value: `${stats.positive} de ${stats.months}` },
+        {
+          label: "Meses acima do CDI",
+          value: stats.withCdi === 0 ? "Sem CDI" : `${stats.aboveCdi} de ${stats.withCdi}`,
+        },
+        {
+          label: "Melhor mês",
+          value: formatPercent(stats.best.amount),
+          note: formatMonthLong(stats.best.key),
+        },
+        {
+          label: "Pior mês",
+          value: formatPercent(stats.worst.amount),
+          note: formatMonthLong(stats.worst.key),
+        },
+      ]}
+    />
+  );
 }
 
 function MonthTable({ rows, hidden }: { rows: YearRow[]; hidden: boolean }) {

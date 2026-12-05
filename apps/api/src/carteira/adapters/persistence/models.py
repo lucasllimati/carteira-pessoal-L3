@@ -361,6 +361,32 @@ class AssetGoalRow(_Timestamps, Base):
     kind: Mapped[str] = mapped_column(String(8))
 
 
+class PortfolioShareRow(_Timestamps, Base):
+    """Acesso só de leitura a uma carteira dado a outra conta (ADR 0018).
+
+    `user_id` é quem dá o acesso (dono da carteira); `viewer_id` é quem pode ver.
+    """
+
+    __tablename__ = "portfolio_shares"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["user_id", "portfolio_id"], ["portfolios.user_id", "portfolios.id"], ondelete="CASCADE"
+        ),
+        UniqueConstraint("portfolio_id", "viewer_id"),
+        Index(None, "user_id"),
+        Index(None, "viewer_id"),
+        CheckConstraint("viewer_id <> user_id", name="viewer_is_someone_else"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    portfolio_id: Mapped[uuid.UUID] = mapped_column()
+    viewer_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    # Buscar cotações na visão manda os códigos do dono a um terceiro: só se ele deixar.
+    allow_quotes: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    last_viewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class IncomeEventRow(_Timestamps, Base):
     """Provento. `origin`: `manual` (lançado à mão), `import` (arquivo; desfazer a
     importação apaga) ou `auto` (estimado do anúncio público da B3, ADR 0011)."""

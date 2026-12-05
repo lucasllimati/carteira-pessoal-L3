@@ -27,6 +27,7 @@
 | GET | `/portfolio` | Sim | todos | Carteira salva (com cotações opcionais, classe de cada posição, classes com metas, investimentos por valor e patrimônio total) |
 | GET | `/portfolio/history` | Sim | todos | Aportes e valor aplicado mês a mês |
 | GET `/portfolio/magic-number`, PUT `/portfolio/asset-goals` | `/portfolio` | Sim | todos | Número mágico por ativo e metas por quantidade ou valor, em etapas |
+| GET/POST `/shares`, DELETE `/shares/{id}`, GET `/shared/{id}` | `/shares`, `/shared` | Sim | todos | Visão da família (ADR 0018): acessos dados e recebidos e a leitura da carteira compartilhada |
 | GET/POST, PUT/DELETE `/{id}` | `/trades` | Sim | todos | Extrato e lançamentos: manuais e do arquivo (este corrigido no lugar ou excluído com a chave lembrada) |
 | GET/POST, PUT/DELETE `/{id}` | `/income` | Sim | todos | Proventos: visão geral, extrato, cadastro manual e correção de manuais e importados (estimado só se exclui) |
 | GET/POST, GET/PUT/DELETE `/{id}`, POST/DELETE `/{id}/entries` | `/holdings` | Sim | todos | Renda fixa e outros (investimentos por valor) e seus movimentos |

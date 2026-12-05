@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { ColumnChart } from "@/components/charts/column-chart";
+import { StatRow } from "@/components/charts/stat-row";
 import { EventsSection } from "@/components/corporate-events";
 import { CurrencySwitch } from "@/components/currency-switch";
 import { LoadError } from "@/components/load-error";
@@ -17,6 +18,8 @@ import { TradeForm, PRIMARY } from "@/components/trade-form";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import type { MonthFlow, TradeItem } from "@/lib/api";
+import { tradeStats } from "@/lib/chart-stats";
+import { subtractMoney } from "@/lib/decimal";
 import type { CurrencyCode } from "@/lib/format";
 import {
   formatCompactMoney,
@@ -131,6 +134,8 @@ function FlowsCard({ flows, hidden }: { flows: MonthFlow[]; hidden: boolean }) {
   const [chosen, setChosen] = useState<CurrencyCode>(currencies[0] ?? "BRL");
   const currency = currencies.includes(chosen) ? chosen : (currencies[0] ?? "BRL");
   const months = flows.filter((f) => f.currency === currency).slice(-12);
+  const stats = tradeStats(months);
+  const money = (value: string) => formatMoney(value, currency, hidden);
 
   return (
     <section
@@ -146,7 +151,22 @@ function FlowsCard({ flows, hidden }: { flows: MonthFlow[]; hidden: boolean }) {
         </div>
         <CurrencySwitch options={currencies} value={currency} onChange={setChosen} tone="surface" />
       </div>
+      {stats && (
+        <StatRow
+          stats={[
+            { label: "Comprado", value: money(stats.bought), note: "nos meses do gráfico" },
+            { label: "Vendido", value: money(stats.sold), note: "nos meses do gráfico" },
+            { label: "Aporte líquido", value: money(stats.net), note: "compras menos vendas" },
+            {
+              label: "Média líquida por mês",
+              value: money(stats.netAverage),
+              note: stats.months === 1 ? "em 1 mês" : `em ${stats.months} meses`,
+            },
+          ]}
+        />
+      )}
       <ColumnChart
+        extraNames={["Líquido"]}
         ariaLabel={`Compras e vendas por mês, em ${currency === "BRL" ? "reais" : "dólares"}`}
         diverging
         series={[
@@ -159,7 +179,8 @@ function FlowsCard({ flows, hidden }: { flows: MonthFlow[]; hidden: boolean }) {
           label: formatMonth(m.month),
           title: formatMonthLong(m.month),
           values: [toChartNumber(m.bought), toChartNumber(m.sold)],
-          texts: [formatMoney(m.bought, currency, hidden), formatMoney(m.sold, currency, hidden)],
+          texts: [money(m.bought), money(m.sold)],
+          extras: [money(subtractMoney(m.bought, m.sold))],
         }))}
       />
     </section>

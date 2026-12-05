@@ -7,6 +7,7 @@ import {
   BudgetIcon,
   CalendarIcon,
   EntriesIcon,
+  FamilyIcon,
   FixedIncomeIcon,
   ImportIcon,
   ReserveIcon,
@@ -35,6 +36,7 @@ const PORTFOLIO = [
   { href: "/lancamentos", label: "Compras e vendas", Icon: EntriesIcon },
   { href: "/importar", label: "Importar da B3", Icon: ImportIcon },
   { href: "/carteiras", label: "Carteiras", Icon: WalletIcon },
+  { href: "/familia", label: "Família: compartilhar carteira", Icon: FamilyIcon },
 ];
 
 const DAILY = [

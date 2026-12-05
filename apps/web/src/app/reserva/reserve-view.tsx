@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { ColumnChart } from "@/components/charts/column-chart";
+import { StatRow } from "@/components/charts/stat-row";
 import { CurrencySwitch } from "@/components/currency-switch";
 import { SignedMoney } from "@/components/finance";
 import { HoldingDetail } from "@/components/holding-detail";
@@ -16,6 +17,7 @@ import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import type { Holding, ReserveOverview } from "@/lib/api";
+import { yieldStats } from "@/lib/chart-stats";
 import { progressPercent } from "@/lib/decimal";
 import type { CurrencyCode } from "@/lib/format";
 import {
@@ -174,6 +176,7 @@ function ReserveDashboard({
   );
   // Só mostra a série "Perdeu" (abaixo do eixo) quando algum mês teve perda.
   const hasLoss = overview.monthly.some((month) => month.amount.startsWith("-"));
+  const earned = yieldStats(overview.monthly);
 
   return (
     <>
@@ -233,6 +236,28 @@ function ReserveDashboard({
             gráfico não ficar com buracos.
           </p>
         </div>
+        {earned && (
+          <StatRow
+            stats={[
+              { label: "Somado no gráfico", value: money(earned.total) },
+              {
+                label: "Média por mês",
+                value: money(earned.average),
+                note: earned.known === 1 ? "1 mês com saldo" : `${earned.known} meses com saldo`,
+              },
+              {
+                label: "Melhor mês",
+                value: money(earned.best.amount),
+                note: formatMonthLong(earned.best.key),
+              },
+              {
+                label: "Meses sem saldo",
+                value: String(earned.unknown),
+                note: earned.unknown === 0 ? "nenhum buraco" : "informe para completar",
+              },
+            ]}
+          />
+        )}
         <ColumnChart
           ariaLabel={`Rendimento da reserva por mês, em ${currency === "BRL" ? "reais" : "dólares"}`}
           diverging={hasLoss}

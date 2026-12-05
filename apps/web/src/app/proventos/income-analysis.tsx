@@ -7,6 +7,8 @@ import { KIND_LABEL } from "@/components/income-form";
 import { LoadError } from "@/components/load-error";
 import { usePortfolio } from "@/components/portfolio-provider";
 import * as api from "@/lib/api";
+import { amountStats } from "@/lib/chart-stats";
+import { subtractMoney } from "@/lib/decimal";
 import type { IncomeAnalysis, IncomeGroup, IncomeKind } from "@/lib/api";
 import { CLASS_LABEL } from "@/lib/classes";
 import type { AssetClass } from "@/lib/api";
@@ -111,6 +113,7 @@ export function IncomeAnalysisCard({
 
   const total = data?.totals.find((t) => t.currency === currency);
   const months = useMemo(() => (data ? ofCurrency(data.by_month) : []), [data, currency]); // eslint-disable-line react-hooks/exhaustive-deps
+  const best = amountStats(months.map((m) => ({ key: m.month, amount: m.amount })))?.best;
   const byTicker = data ? ofCurrency(data.by_ticker) : [];
 
   return (
@@ -274,7 +277,7 @@ export function IncomeAnalysisCard({
               Atualizando com os filtros escolhidos…
             </p>
           )}
-          <dl className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+          <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Stat label={`Total (${formatMonth(data.start)} a ${formatMonth(data.end)})`}>
               {money(total.total)}
             </Stat>
@@ -283,6 +286,9 @@ export function IncomeAnalysisCard({
             >
               {money(total.monthly_average)}
             </Stat>
+            {best && (
+              <Stat label={`Melhor mês (${formatMonth(best.key)})`}>{money(best.amount)}</Stat>
+            )}
             {byTicker[0] && (
               <Stat label="Ativo que mais pagou no período">
                 {byTicker[0].key} · {money(byTicker[0].total)}
@@ -291,15 +297,21 @@ export function IncomeAnalysisCard({
           </dl>
 
           <ColumnChart
+            extraNames={["Diferença da média"]}
+            markers={months.map(() => toChartNumber(total.monthly_average))}
             ariaLabel={`Proventos por mês no período filtrado, em ${currency === "BRL" ? "reais" : "dólares"}`}
-            series={[{ name: "Recebido", colorClass: "bg-series-1" }]}
+            series={[
+              { name: "Recebido", colorClass: "bg-series-1" },
+              { name: "Média do período", colorClass: "bg-ink", kind: "mark" },
+            ]}
             formatTick={(value) => formatCompactMoney(value, currency, hidden)}
             columns={months.map((m) => ({
               key: m.month,
               label: formatMonth(m.month),
               title: formatMonthLong(m.month),
               values: [toChartNumber(m.amount)],
-              texts: [money(m.amount)],
+              texts: [money(m.amount), money(total.monthly_average)],
+              extras: [money(subtractMoney(m.amount, total.monthly_average))],
             }))}
           />
 

@@ -421,6 +421,12 @@ const ACTION_LABEL: Record<string, string> = {
   "2fa.recovery_codes": "Novos códigos de recuperação",
   "2fa.recovery_used": "Entrada com código de recuperação",
   "2fa.code_failed": "Senha certa, mas código errado no login",
+  "share.granted": "Carteira compartilhada",
+  "share.received": "Carteira compartilhada com você",
+  "share.viewed": "Carteira compartilhada aberta",
+  "share.revoked": "Acesso retirado",
+  "share.ended": "Acesso encerrado",
+  "share.left": "Saída de uma carteira compartilhada",
   "tax.opening_losses": "Prejuízo inicial do IR atualizado",
 };
 

@@ -27,6 +27,7 @@ from carteira.adapters.persistence.repositories import (
     UserRepository,
     WatchlistRepository,
 )
+from carteira.adapters.persistence.shares import ShareRepository
 from carteira.application.brokerage_notes import fees_by_note
 from carteira.core.security import hash_token, verify_password
 from carteira.domain.errors import DomainError
@@ -67,7 +68,8 @@ EXPORT_FORMAT: Final = "carteira-export"
 #      mudou em cada lançamento).
 # v23: + a parte de cada venda no IRRF impresso na nota (`withheld`).
 # v24: + metas por ativo (`asset_goals`: carteira, ativo, tipo e cada etapa).
-EXPORT_VERSION: Final = 24
+# v25: + visão da família (`shares_given` e `shares_received`).
+EXPORT_VERSION: Final = 25
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -110,6 +112,7 @@ class AccountData:
     aliases: TickerAliasRepository
     notes: BrokerageNoteRepository
     asset_goals: AssetGoalRepository
+    shares: ShareRepository
 
 
 def _notes_export(notes: BrokerageNoteRepository, user_id: uuid.UUID) -> list[JsonValue]:
@@ -140,6 +143,31 @@ def _notes_export(notes: BrokerageNoteRepository, user_id: uuid.UUID) -> list[Js
         }
         for row, _count in notes.list_notes(user_id)
     ]
+
+
+def _shares_export(shares: ShareRepository, user_id: uuid.UUID) -> dict[str, JsonValue]:
+    return {
+        "shares_given": [
+            {
+                "portfolio_id": str(entry.row.portfolio_id),
+                "viewer_email": entry.email,
+                "allow_quotes": entry.row.allow_quotes,
+                "created_at": entry.row.created_at.isoformat(),
+                "last_viewed_at": None
+                if entry.row.last_viewed_at is None
+                else entry.row.last_viewed_at.isoformat(),
+            }
+            for entry in shares.given(user_id)
+        ],
+        "shares_received": [
+            {
+                "owner_email": entry.email,
+                "portfolio_name": entry.portfolio_name,
+                "created_at": entry.row.created_at.isoformat(),
+            }
+            for entry in shares.received(user_id)
+        ],
+    }
 
 
 def export_data(
@@ -339,6 +367,7 @@ def _holdings_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonVal
             }
             for row in data.asset_goals.list_rows(user_id)
         ],
+        **_shares_export(data.shares, user_id),
         "watchlist": [
             {
                 "ticker": row.ticker,

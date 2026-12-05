@@ -1823,8 +1823,12 @@ class AuditRepository:
     def record(self, user_id: uuid.UUID, action: str, detail: str) -> None:
         self._session.add(AuditEventRow(user_id=user_id, action=action, detail=detail[:200]))
 
-    def count_since(self, user_id: uuid.UUID, action: str, since: datetime) -> int:
-        """Quantas vezes a ação aconteceu desde `since` (índice user_id + created_at)."""
+    def count_since(
+        self, user_id: uuid.UUID, action: str, since: datetime, *, detail: str | None = None
+    ) -> int:
+        """Quantas vezes a ação aconteceu desde `since` (índice user_id + created_at);
+        com `detail`, só as com exatamente esse resumo."""
+        wanted = [] if detail is None else [AuditEventRow.detail == detail[:200]]
         return (
             self._session.scalar(
                 select(func.count())
@@ -1833,6 +1837,7 @@ class AuditRepository:
                     AuditEventRow.user_id == user_id,
                     AuditEventRow.created_at >= since,
                     AuditEventRow.action == action,
+                    *wanted,
                 )
             )
             or 0

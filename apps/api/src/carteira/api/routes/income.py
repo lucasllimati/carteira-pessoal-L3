@@ -311,6 +311,14 @@ def _announced_out(item: auto_cases.Announced) -> AnnouncedOut:
 def overview(
     user_id: CurrentUserId, repo: Ledger, income_repo: Income, today: Today
 ) -> IncomeOverviewOut:
+    return build_overview(repo, income_repo, user_id, today)
+
+
+def build_overview(
+    repo: LedgerRepository, income_repo: IncomeRepository, user_id: uuid.UUID, today: date
+) -> IncomeOverviewOut:
+    """A resposta de `GET /income`; a visão compartilhada usa a mesma, com os repositórios
+    do dono (`routes/shares.py`)."""
     try:
         views = income_cases.list_income(income_repo, repo, user_id)
         state = load_portfolio(repo, user_id).state
