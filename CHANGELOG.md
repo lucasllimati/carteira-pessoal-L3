@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.30.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.29.0...v1.30.0) (2026-12-05)
+
+
+### Features
+
+* **imports:** read and apply several brokerage note PDFs at once ([287f605](https://github.com/lucasllimati/carteira-pessoal-L3/commit/287f60534814c38df9b95ee744ed915415d2e0f2))
+* **imports:** read and apply several brokerage note PDFs at once ([637c2e7](https://github.com/lucasllimati/carteira-pessoal-L3/commit/637c2e75ba15a7d83b16682c87ba7ff72a110868))
+
+
+### Bug Fixes
+
+* **imports:** bound batch note uploads and check new dates per asset ([5d16db7](https://github.com/lucasllimati/carteira-pessoal-L3/commit/5d16db75b28ec23f49fef3327f9e430c20bfb6b9))
+
 ## [1.29.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.28.0...v1.29.0) (2026-12-05)
 
 
