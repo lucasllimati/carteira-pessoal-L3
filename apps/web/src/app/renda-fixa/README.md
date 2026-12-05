@@ -5,6 +5,7 @@
 | `page.tsx`          | Rota e título; `instant = false` porque só aparece com sessão; `Suspense` por causa do `?novo=1`.                                                                                               |
 | `holdings-view.tsx` | A tela de investimentos acompanhados pelo valor, descrita abaixo.                                                                                                                               |
 | `fgc-card.tsx`      | Cobertura do FGC por banco emissor, o que passa do limite, o que fica fora e o que o app não sabe classificar (`lib/fgc.ts`); com os valores ocultos, não diz quem passou nem ordena por valor. |
+| `maturity-card.tsx` | "Quando o dinheiro volta": saldo por prazo de vencimento (`lib/maturity-ladder.ts`).                                                                                                            |
 
 ## O que a tela mostra
 

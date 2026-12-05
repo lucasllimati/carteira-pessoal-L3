@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Objective } from "./api";
-import { objectiveView } from "./objectives";
+import { objectiveView, sharedAccounts } from "./objectives";
 
 const objective = (extra: Partial<Objective> = {}): Objective => ({
   id: "o1",
@@ -37,5 +37,19 @@ describe("objectiveView", () => {
     const view = objectiveView(objective({ account_id: "zz" }), accounts, "2026-12-05");
 
     expect(view.unknown).toBe(true);
+  });
+});
+
+describe("sharedAccounts", () => {
+  it("aponta a conta usada por mais de um objetivo", () => {
+    const list = [
+      objective({ id: "1", account_id: "a1" }),
+      objective({ id: "2", account_id: "a1" }),
+      objective({ id: "3", account_id: "a2" }),
+      objective({ id: "4" }),
+      objective({ id: "5" }),
+    ];
+
+    expect([...sharedAccounts(list)]).toEqual(["a1"]);
   });
 });

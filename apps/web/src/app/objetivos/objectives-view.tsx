@@ -12,7 +12,7 @@ import * as api from "@/lib/api";
 import type { FinanceAccount, Objective } from "@/lib/api";
 import { formatMoney, formatMonthLong, formatShare } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
-import { objectiveView } from "@/lib/objectives";
+import { objectiveView, sharedAccounts } from "@/lib/objectives";
 
 import { ObjectiveForm } from "./objective-form";
 
@@ -24,6 +24,8 @@ export function ObjectivesView() {
   const accounts = useResource(api.listFinanceAccounts);
   const [editing, setEditing] = useState<Objective | "new" | null>(null);
   const known = accounts.state.kind === "ready" ? accounts.state.data : [];
+
+  const shared = sharedAccounts(objectives.state.kind === "ready" ? objectives.state.data : []);
 
   return (
     <div className="flex flex-col gap-5">
@@ -63,6 +65,7 @@ export function ObjectivesView() {
               key={objective.id}
               objective={objective}
               accounts={known}
+              shared={shared.has(objective.account_id ?? "")}
               hidden={hidden}
               onEdit={() => setEditing(objective)}
               onDeleted={objectives.reload}
@@ -99,12 +102,14 @@ export function ObjectivesView() {
 function Card({
   objective,
   accounts,
+  shared,
   hidden,
   onEdit,
   onDeleted,
 }: {
   objective: Objective;
   accounts: FinanceAccount[];
+  shared: boolean;
   hidden: boolean;
   onEdit: () => void;
   onDeleted: () => Promise<void>;
@@ -140,6 +145,11 @@ function Card({
         {view.unknown ? "saldo indisponível" : money(view.current)} de {money(objective.target)}
         {view.account && <span className="text-muted"> · saldo de {view.account}</span>}
       </p>
+      {shared && (
+        <p className="text-muted text-xs">
+          Outro objetivo usa a mesma conta: o saldo aparece inteiro em cada um, não somem.
+        </p>
+      )}
       {/* Oculto, nem "alcançado" ou "vencido": diriam quanto já há. */}
       {!view.unknown && !hidden && (
         <p className="text-sm">
