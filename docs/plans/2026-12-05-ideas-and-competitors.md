@@ -26,9 +26,9 @@ Carteira (B3, notas SINACOR, CSV, manual), preço médio, proventos (manual, ext
 |---|---|---|---|---|
 | 1 | **Conferência com a posição da B3**: importar o Excel de Posição e apontar onde a quantidade calculada difere | Confiança nos números; acha evento corporativo ou nota faltando | Médio | Um arquivo de exemplo anonimizado |
 | 2 | **Renda fixa com vencimento e indexador** (CDB, LCI/LCA, Tesouro), com os vencimentos na Agenda | Saber quando o dinheiro volta e quanto deve valer | Grande | Modelo novo; regras de cada indexador |
-| 3 | **Cobertura do FGC por instituição** | Ver o que passa do limite em cada banco | Pequeno | Conferir a regra e os produtos cobertos no regulamento do FGC |
+| 3 | **Cobertura do FGC por instituição** — **feito** | Ver o que passa do limite em cada banco | Pequeno | Conferir a regra e os produtos cobertos no regulamento do FGC |
 | 4 | **Objetivos com nome e prazo** (viagem, carro, entrada do imóvel) ligados a contas ou investimentos | Hoje há só meta de patrimônio e de renda passiva | Médio | Nada |
-| 5 | **Mais índices de comparação** (IFIX, S&P 500, dólar) | Comparar FIIs e exterior com o índice certo | Pequeno a médio | Fonte pública de cada série |
+| 5 | **Mais índices de comparação** (IFIX, S&P 500, dólar) — **feito em parte**: dólar e S&P 500; falta o IFIX, sem série validada | Comparar FIIs e exterior com o índice certo | Pequeno a médio | Fonte pública de cada série |
 | 6 | **Etiquetas e conciliação** nos lançamentos | Juntar gastos de um evento e conferir o saldo com o banco | Médio | Nada |
 | 7 | **Despesas dedutíveis do IR com comprovantes anexados** | Juntar saúde e educação ao longo do ano | Médio | Regra fiscal com fonte legal; arquivos cifrados |
 | 8 | **Exterior no IR (Lei 14.754)** e câmbio pela PTAX | Fechar a declaração de quem investe fora | Grande | Casos documentados e validação fiscal |
@@ -37,6 +37,23 @@ Carteira (B3, notas SINACOR, CSV, manual), preço médio, proventos (manual, ext
 | 11 | **Assistente que responde sobre a carteira** | O que Gorila e Monarch destacam | Médio | Escolha do provedor e consentimento: dados sairiam do computador |
 | 12 | **Foto de recibo vira lançamento** | Menos digitação no dia a dia | Grande | Leitura no próprio computador ou consentimento |
 
-## Recomendação
+## Novas sugestões (segunda rodada, 2026-12-05)
 
-Começar por 1 (dá confiança em tudo o que já existe), depois 3 e 5 (pequenos e visíveis) e 2.
+Saíram da leitura do próprio projeto, não de pesquisa nova em concorrentes.
+
+| # | Ideia | O que resolve | Tamanho | Depende de |
+|---|---|---|---|---|
+| 13 | **Alerta de concentração**: limite por ativo e por classe, com aviso na Visão geral | Perceber quando um ativo ficou grande demais | Pequeno | Os limites são seus |
+| 14 | **Evolução do patrimônio total mês a mês** (investimentos, contas e dívidas de cartão) | Ver se o patrimônio cresce, não só a carteira | Médio | Histórico de saldos e de cotações |
+| 15 | **Aviso de backup atrasado** na tela inicial | Não descobrir a falta de cópia só quando precisar | Pequeno | Registrar a data do último backup |
+| 16 | **Pacote para o contador**: um arquivo com o relatório do IRPF, os DARFs e os proventos do ano | Entregar tudo de uma vez | Médio | Nada |
+| 17 | **Importar extrato de corretora do exterior** (Avenue, Nomad e outras) em CSV | Menos digitação para quem investe fora | Médio | Um arquivo de exemplo anonimizado |
+| 18 | **Simulador de independência financeira**: aporte mensal, retorno real e renda desejada | Responder "quando chego lá?" | Médio | As premissas são suas e aparecem na tela |
+| 19 | **Revisão do mês em uma tela**: aportes, proventos, gastos, metas e imposto | Um ritual de fechamento em 5 minutos | Pequeno a médio | Nada |
+
+## Ordem de implementação
+
+1. Feitos nesta rodada: 3 (FGC) e 5 (dólar e S&P 500).
+2. Em seguida, sem depender de você: 4 (objetivos com nome e prazo), 13 (concentração), 15 (backup), 6 (etiquetas e conciliação) e 2 (renda fixa com vencimento).
+3. Esperam um arquivo seu anonimizado: 1 (posição da B3) e 17 (exterior).
+4. Esperam decisão ou conta sua: 9, 10 e 11.
