@@ -15,6 +15,10 @@ erDiagram
     portfolios ||--o{ holdings : "agrupa"
     portfolios ||--o{ allocation_targets : "define"
     portfolios ||--o{ user_asset_settings : "define"
+    portfolios ||--o{ brokerage_notes : "recebe"
+    users ||--o{ brokerage_notes : "aplica"
+    brokerage_notes ||--o{ brokerage_note_fees : "mudou"
+    trades ||--o| brokerage_note_fees : "recebe taxa de"
     users ||--o{ imports : "faz"
     users ||--o{ trades : "possui"
     imports |o--o{ trades : "originou"
@@ -82,7 +86,7 @@ Carteiras de uma pessoa (desde a 0010, ADR 0009). Os dados de investimento são 
 - **Importação da mesma carteira (desde a 0012):** `trades`, `income_events`, `corporate_events` e `holding_entries` apontam para a importação por `(portfolio_id, import_id) → imports (portfolio_id, id)` (`uq_imports__portfolio_id_id`); desfazer uma importação nunca apaga linha de outra carteira. Em `trades` é `ON DELETE SET NULL (import_id)`: só a importação é anulada, a carteira fica.
 - **Tetos:** os limites de itens (50 mil lançamentos, 50 mil proventos, 10 mil eventos, 500 investimentos, 50 mil movimentos) valem para a pessoa, somando as carteiras.
 - **Reserva:** só investimentos da principal podem ser da reserva de emergência (a API recusa noutra carteira).
-- **Por carteira:** `imports`, `trades`, `income_events`, `income_auto_dismissals`, `income_announcements`, `corporate_events`, `holdings`, `holding_entries`, `allocation_targets` e `user_asset_settings` têm `portfolio_id` com FK composta `(user_id, portfolio_id) → portfolios(user_id, id)` em cascata: apagar a carteira apaga tudo dela, e uma linha nunca aponta para a carteira de outra pessoa.
+- **Por carteira:** `imports`, `trades`, `income_events`, `income_auto_dismissals`, `income_announcements`, `corporate_events`, `holdings`, `holding_entries`, `allocation_targets`, `user_asset_settings`, `brokerage_notes` e `brokerage_note_fees` têm `portfolio_id` com FK composta `(user_id, portfolio_id) → portfolios(user_id, id)` em cascata: apagar a carteira apaga tudo dela, e uma linha nunca aponta para a carteira de outra pessoa.
 - **Por pessoa:** `user_asset_classes`, `watchlist_items`, `reserve_goals`, `tax_opening_losses`, `audit_events`, sessões e 2FA.
 - **LGPD:** exportação v8 lista as carteiras e marca cada linha com `portfolio_id`; apagar a conta apaga as carteiras (cascade).
 
@@ -123,10 +127,11 @@ Ledger de compras e vendas: a fonte da verdade. Posição, preço médio e resul
 | dedupe_key | VARCHAR(64) | não | P3 | SHA-256 de data, ticker, lado, quantidade, preço, custos, moeda e ordem de ocorrência no arquivo |
 | is_settlement_date | BOOLEAN | não | P3 | `true` quando a data é a da liquidação (extrato de Movimentação), não a do pregão: o mês do IR fica como estimativa. Padrão `false`; a importação do extrato marca e a correção da data por outra fonte (`retime_trade`) desmarca. Desde a 0008 (backfill: o que veio do extrato) |
 
-- **Únicos:** `uq_trades__portfolio_id_dedupe_key` (idempotência)
+- **Únicos:** `uq_trades__portfolio_id_dedupe_key` (idempotência) e `uq_trades__portfolio_id_id` (alvo da FK das taxas de nota, desde a 0029)
 - **Índices:** `ix_trades__user_id_portfolio_id_trade_date`, `ix_trades__user_id_portfolio_id_ticker` (por ticker desde a 0009; com a carteira desde a 0011)
 - **Linha do arquivo corrigida:** `edited_at` (TIMESTAMPTZ, nulo; desde a 0019) marca a correção feita pela pessoa; id, `import_id` e `dedupe_key` ficam (reimportar acha a linha e não traz a versão do arquivo de volta). Data corrigida de uma liquidação passa a valer como pregão.
 - **Origem:** conectores `template_csv` e `b3_negociacao` via `POST /imports`, ou lançamento manual (`POST /trades`, `import_id` nulo). Todos editáveis e excluíveis (`PUT`/`DELETE /trades/{id}`); o do arquivo excluído deixa a chave em `import_exclusions`.
+- **Nota de corretagem (ADR 0017):** aplicar uma nota grava em `fees` a parte dos custos de cada negócio e passa a data de liquidação para a do pregão; a `dedupe_key` não muda, e outra fonte que traga o pregão não apaga a taxa.
 - **Derivados:** posição, preço médio, resultado realizado e alocação (`GET /portfolio`); IR mensal e relatório do IRPF (`GET /tax/monthly`, `GET /tax/irpf`), recalculados a cada consulta
 
 ## `income_events`
@@ -203,6 +208,46 @@ Linha de arquivo (negociação ou provento) que a pessoa excluiu (desde a 0019):
 - **Únicos:** `uq_import_exclusions__portfolio_id_kind_dedupe_key`
 - **Uso:** `existing_keys` de negociações e de proventos inclui as chaves excluídas, então a importação as pula sem mudar o resto do fluxo. Desfazer a importação não as apaga.
 - **LGPD:** na exportação v14 (carteira, tipo, chave e data); apagar a conta ou a carteira apaga (cascade). O downgrade da 0019 só esquece as chaves (as linhas já tinham saído).
+
+## `brokerage_notes`
+
+Nota de corretagem aplicada a uma carteira (desde a 0029, ADR 0017). O PDF e a senha **não** são guardados.
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+|---|---|---|---|---|
+| id | UUID | não | P3 | Identificador |
+| user_id | UUID | não | P3 | Dono (FK, cascade) |
+| portfolio_id | UUID | não | P3 | Carteira (FK composta com `user_id`, cascade) |
+| number | VARCHAR(15) | não | P2 | Número da nota |
+| trade_date / settlement_date | DATE | não | P2 | Pregão e liquidação |
+| costs | NUMERIC(20,2) | não | P2 | Custos da nota, ≥ 0 (check) |
+| withheld | NUMERIC(20,2) | não | P2 | IRRF informado na nota, ≥ 0 (check); não é custo |
+| file_name | VARCHAR(255) | não | P2 | Nome do arquivo, com sequências de 3 dígitos ou mais trocadas por `****` |
+| file_sha256 | VARCHAR(64) | não | P3 | SHA-256 do arquivo |
+| dedupe_key | VARCHAR(64) | não | P3 | SHA-256 do número, do pregão e dos negócios (a mesma nota em outro PDF) |
+| created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+- **Únicos:** `uq_brokerage_notes__portfolio_id_dedupe_key` (aplicar de novo substitui) e `uq_brokerage_notes__portfolio_id_id` · **Índice:** `ix_brokerage_notes__user_id_portfolio_id`
+- **Teto:** 5 mil por pessoa · **LGPD:** na exportação v22; apagar a conta ou a carteira apaga (cascade). O downgrade da 0029 apaga a tabela; as taxas já escritas ficam nos lançamentos.
+
+## `brokerage_note_fees`
+
+O que uma nota mudou em um lançamento, com o valor anterior, para desfazer (desde a 0029).
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+|---|---|---|---|---|
+| id | UUID | não | P3 | Identificador |
+| user_id | UUID | não | P3 | Dono (FK, cascade) |
+| portfolio_id | UUID | não | P3 | Carteira (FKs compostas) |
+| note_id | UUID | não | P3 | Nota (FK composta com `portfolio_id`, cascade) |
+| trade_id | UUID | não | P3 | Lançamento (FK composta com `portfolio_id`, cascade); um registro por lançamento |
+| previous_fees / applied_fees | NUMERIC(20,2) | não | P2 | Taxa de antes e a gravada pela nota, ≥ 0 (checks) |
+| previous_date / applied_date | DATE | não | P2 | Data de antes e a gravada |
+| previous_is_settlement | BOOLEAN | não | P3 | Se a data de antes era a de liquidação |
+| created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+- **Únicos:** `uq_brokerage_note_fees__trade_id` · **Índice:** `ix_brokerage_note_fees__user_id_portfolio_id_note_id`
+- Desfazer só volta a taxa e a data que continuam como a nota deixou; se outra fonte confirmou o pregão depois, os valores "de antes" passam a ser os dela. Editar um lançamento manual (que é recriado) leva o registro para o novo.
 
 ## `user_asset_classes`
 

@@ -9,6 +9,7 @@ from psycopg.errors import QueryCanceled
 from sqlalchemy.exc import DataError, IntegrityError, OperationalError
 
 from carteira import __version__
+from carteira.adapters.connectors.sinacor.pdf import PdfPasswordError
 from carteira.api.deps import (
     PORTFOLIO_NOT_FOUND,
     PORTFOLIO_NOT_FOUND_CODE,
@@ -22,6 +23,7 @@ from carteira.api.routes import (
     allocation,
     asset_profiles,
     auth,
+    brokerage_notes,
     corporate_events,
     finance,
     goals,
@@ -121,6 +123,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             },
         )
 
+    @app.exception_handler(PdfPasswordError)
+    def pdf_password(_request: Request, exc: PdfPasswordError) -> JSONResponse:
+        # A tela usa o `code` para pedir ou corrigir a senha do PDF.
+        return JSONResponse(status_code=422, content={"detail": str(exc), "code": exc.code})
+
     @app.exception_handler(PortfolioNotFoundError)
     def portfolio_not_found(_request: Request, _exc: PortfolioNotFoundError) -> JSONResponse:
         return _portfolio_not_found()
@@ -150,6 +157,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(auth.router)
     app.include_router(account.router)
     app.include_router(ledger.router)
+    app.include_router(brokerage_notes.router)
     app.include_router(returns.router)
     app.include_router(trades.router)
     app.include_router(income.router)

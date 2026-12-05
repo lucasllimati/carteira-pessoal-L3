@@ -1,7 +1,7 @@
 """Repositórios: toda consulta a dado de usuário filtra por `user_id` aqui (regra sql.md)."""
 
 import uuid
-from collections.abc import Collection, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from datetime import date, datetime
 from decimal import Decimal
 
@@ -30,6 +30,8 @@ from carteira.adapters.persistence.models import (
     AssetProfileRow,
     AssetSettingsRow,
     AuditEventRow,
+    BrokerageNoteFeeRow,
+    BrokerageNoteRow,
     CorporateEventRow,
     DarfPaymentRow,
     FinancialGoalRow,
@@ -214,6 +216,18 @@ class PasswordResetRepository:
 
 _LOCK_SPACE = 2**63 - 1  # chave do advisory lock precisa caber em bigint
 INSERT_BATCH_SIZE = 1000  # 11 parâmetros por linha; o Postgres aceita até 65.535
+# O que o registro de uma nota leva para o lançamento que substitui o dele.
+_NOTE_FEE_COPIED = (
+    "user_id",
+    "portfolio_id",
+    "note_id",
+    "previous_fees",
+    "applied_fees",
+    "previous_date",
+    "applied_date",
+    "previous_is_settlement",
+    "created_at",
+)
 
 
 _ScopedTable = (
@@ -225,6 +239,8 @@ _ScopedTable = (
     | type[IncomeAutoDismissalRow]
     | type[IncomeAnnouncementRow]
     | type[ImportExclusionRow]
+    | type[BrokerageNoteRow]
+    | type[BrokerageNoteFeeRow]
     | type[CorporateEventRow]
     | type[HoldingRow]
     | type[HoldingEntryRow]
@@ -455,19 +471,45 @@ class LedgerRepository(_PortfolioScoped):
         """Data do pregão (e custos) no lugar da data de liquidação de um negócio salvo.
 
         A `dedupe_key` não muda: reimportar o extrato continua reconhecendo o negócio.
+        Taxas gravadas por uma nota de corretagem valem mais que as da outra fonte; desfazer
+        a nota depois volta ao que essa fonte trouxe (o pregão que ela confirmou fica).
         """
         row = self.get_trade(user_id, trade_id)
         # Linha que a pessoa corrigiu: a correção vale (a outra fonte só não duplica).
-        if row is not None and row.edited_at is None:
-            row.trade_date = trade_date
+        if row is None or row.edited_at is not None:
+            return
+        row.trade_date = trade_date
+        row.is_settlement_date = False
+        noted = self._session.scalar(
+            select(BrokerageNoteFeeRow).where(
+                self._owned(BrokerageNoteFeeRow, user_id),
+                BrokerageNoteFeeRow.trade_id == trade_id,
+            )
+        )
+        if noted is None:
             row.fees = fees
-            row.is_settlement_date = False
+            return
+        noted.previous_date = noted.applied_date = trade_date
+        noted.previous_is_settlement = False
+        noted.previous_fees = fees
 
     def list_trade_rows(self, user_id: uuid.UUID) -> Sequence[TradeRow]:
         """Lançamentos como estão gravados (com id e importação), para a exportação."""
         return self._session.scalars(
             select(TradeRow)
             .where(self._owned(TradeRow, user_id))
+            .order_by(TradeRow.trade_date, TradeRow.created_at, TradeRow.id)
+        ).all()
+
+    def trade_rows_on(self, user_id: uuid.UUID, days: Collection[date]) -> Sequence[TradeRow]:
+        """Negociações em reais nesses dias, para casar com as notas de corretagem."""
+        return self._session.scalars(
+            select(TradeRow)
+            .where(
+                self._owned(TradeRow, user_id),
+                TradeRow.trade_date.in_(days),
+                TradeRow.currency == Currency.BRL.value,
+            )
             .order_by(TradeRow.trade_date, TradeRow.created_at, TradeRow.id)
         ).all()
 
@@ -600,6 +642,30 @@ class LedgerRepository(_PortfolioScoped):
             delete(TradeRow).where(self._owned(TradeRow, user_id), TradeRow.id == trade_id)
         )
 
+    def replace_trade(
+        self, user_id: uuid.UUID, trade_id: uuid.UUID, add: Callable[[], uuid.UUID]
+    ) -> uuid.UUID:
+        """Troca um lançamento manual pelo que `add` cria. O registro da nota de corretagem
+        (apagado em cascata com o antigo) passa para o novo: desfazer a nota ainda tira a
+        taxa."""
+        noted = self._session.scalar(
+            select(BrokerageNoteFeeRow).where(
+                self._owned(BrokerageNoteFeeRow, user_id),
+                BrokerageNoteFeeRow.trade_id == trade_id,
+            )
+        )
+        kept: dict[str, object] = {}
+        if noted is not None:
+            kept = {name: getattr(noted, name) for name in _NOTE_FEE_COPIED}
+            self._session.delete(noted)
+            self._session.flush()
+        self.delete_trade(user_id, trade_id)
+        new_id = add()
+        if kept:
+            self._session.add(BrokerageNoteFeeRow(**kept, trade_id=new_id))
+            self._session.flush()
+        return new_id
+
     def edit_trade(self, user_id: uuid.UUID, row: TradeRow, trade: Trade) -> None:
         """Corrige uma linha do arquivo no lugar: mantém id, importação e chave (reimportar
         acha a linha e não traz a versão do arquivo de volta). `trade.ticker` é o código
@@ -644,6 +710,79 @@ class LedgerRepository(_PortfolioScoped):
         )
         self._session.execute(
             delete(ImportRow).where(self._owned(ImportRow, user_id), ImportRow.id == import_id)
+        )
+
+
+class BrokerageNoteRepository(_PortfolioScoped):
+    """Notas de corretagem aplicadas e o que cada uma mudou nos lançamentos (ADR 0017)."""
+
+    def find_by_key(self, user_id: uuid.UUID, dedupe_key: str) -> BrokerageNoteRow | None:
+        return self._session.scalar(
+            select(BrokerageNoteRow).where(
+                self._owned(BrokerageNoteRow, user_id), BrokerageNoteRow.dedupe_key == dedupe_key
+            )
+        )
+
+    def get(self, user_id: uuid.UUID, note_id: uuid.UUID) -> BrokerageNoteRow | None:
+        return self._session.scalar(
+            select(BrokerageNoteRow).where(
+                self._owned(BrokerageNoteRow, user_id), BrokerageNoteRow.id == note_id
+            )
+        )
+
+    def list_notes(self, user_id: uuid.UUID) -> list[tuple[BrokerageNoteRow, int]]:
+        """Notas da mais recente para a mais antiga, com quantos lançamentos cada uma tem."""
+        rows = self._session.execute(
+            select(BrokerageNoteRow, func.count(BrokerageNoteFeeRow.id))
+            .outerjoin(BrokerageNoteFeeRow, BrokerageNoteFeeRow.note_id == BrokerageNoteRow.id)
+            .where(self._owned(BrokerageNoteRow, user_id))
+            .group_by(BrokerageNoteRow.id)
+            .order_by(BrokerageNoteRow.trade_date.desc(), BrokerageNoteRow.number)
+        ).all()
+        return [(row, count) for row, count in rows]
+
+    def count(self, user_id: uuid.UUID) -> int:
+        """Para o teto: a pessoa inteira, todas as carteiras."""
+        return (
+            self._session.scalar(
+                select(func.count())
+                .select_from(BrokerageNoteRow)
+                .where(BrokerageNoteRow.user_id == user_id)
+            )
+            or 0
+        )
+
+    def add(self, row: BrokerageNoteRow) -> BrokerageNoteRow:
+        row.portfolio_id = self._target
+        self._session.add(row)
+        self._session.flush()
+        return row
+
+    def add_fee(self, row: BrokerageNoteFeeRow) -> None:
+        row.portfolio_id = self._target
+        self._session.add(row)
+
+    def fees(self, user_id: uuid.UUID) -> Sequence[BrokerageNoteFeeRow]:
+        """Todas as mudanças gravadas por notas nesta carteira (ou na pessoa inteira)."""
+        return self._session.scalars(
+            select(BrokerageNoteFeeRow)
+            .where(self._owned(BrokerageNoteFeeRow, user_id))
+            .order_by(BrokerageNoteFeeRow.created_at, BrokerageNoteFeeRow.id)
+        ).all()
+
+    def fees_of(self, user_id: uuid.UUID, note_id: uuid.UUID) -> Sequence[BrokerageNoteFeeRow]:
+        return self._session.scalars(
+            select(BrokerageNoteFeeRow).where(
+                self._owned(BrokerageNoteFeeRow, user_id), BrokerageNoteFeeRow.note_id == note_id
+            )
+        ).all()
+
+    def delete(self, user_id: uuid.UUID, note_id: uuid.UUID) -> None:
+        """A nota e, em cascata, o registro do que ela mudou (os lançamentos ficam)."""
+        self._session.execute(
+            delete(BrokerageNoteRow).where(
+                self._owned(BrokerageNoteRow, user_id), BrokerageNoteRow.id == note_id
+            )
         )
 
 

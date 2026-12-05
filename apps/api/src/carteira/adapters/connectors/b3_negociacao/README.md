@@ -23,7 +23,7 @@ Cobre compras e vendas em bolsa de todas as corretoras brasileiras (XP, Rico, Nu
 
 ## Limitações conhecidas
 
-- **Sem custos:** a B3 não informa corretagem/emolumentos; o preço médio fica sem eles até existir o leitor de notas de corretagem. Para incluí-los agora, use o modelo CSV.
+- **Sem custos:** a B3 não informa corretagem/emolumentos. Para o preço médio, envie depois as notas de corretagem na mesma tela ([conector](../sinacor/README.md)) ou use o modelo CSV.
 - **Mercado fracionário:** `ITSA4F` vira `ITSA4` (mesmo ativo do lote padrão).
 - **Histórico parcial:** se o período exportado não incluir as compras, a primeira venda falha com "venda maior que a posição em carteira".
 - **Day trade:** compra e venda do mesmo ativo no mesmo dia são recusadas pelo motor de posição (ver `domain/portfolio`).

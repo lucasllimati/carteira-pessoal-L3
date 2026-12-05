@@ -141,8 +141,7 @@ def update_trade(
     row = _row_or_raise(repo, user_id, trade_id)
     trade = _original(row, trade, repo.ticker_aliases(user_id))
     if row.import_id is None:
-        repo.delete_trade(user_id, trade_id)
-        new_id = _insert(repo, user_id, trade)
+        new_id = repo.replace_trade(user_id, trade_id, lambda: _insert(repo, user_id, trade))
     else:
         repo.edit_trade(user_id, row, trade)
         new_id = row.id

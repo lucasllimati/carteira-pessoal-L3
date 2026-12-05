@@ -20,3 +20,4 @@ Use a skill `adr` para criar novos registros.
 | [0014](0014-financas-por-pessoa-cifradas.md) | Finanças por pessoa: OFX genérico sem parser XML, descrições e regras cifradas, HMAC na chave e no número da conta, regras que aprendem e transferências que não contam como gasto | Aceito |
 | [0015](0015-rentabilidade-contra-indices.md) | Rentabilidade ponderada no tempo (compras e vendas como fluxo, proventos como retorno) contra CDI, IPCA (SGS 433, cache em memória) e Ibovespa (`^BVSP`, só com opt-in), tabela mês a mês e maior queda | Aceito |
 | [0016](0016-patrimonio-em-reais-pela-ptax.md) | Patrimônio líquido em reais com o dólar convertido pela PTAX de venda (SGS 1), só para exibição | Aceito |
+| [0017](0017-leitura-de-nota-em-pdf.md) | Nota de corretagem em PDF lida no servidor com `pdfplumber`, num processo separado e sem segredos, sem guardar o arquivo nem a senha; só acerta taxas e o pregão dos lançamentos | Aceito |

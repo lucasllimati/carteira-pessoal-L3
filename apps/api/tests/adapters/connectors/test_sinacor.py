@@ -1,5 +1,6 @@
 """Leitor do texto de nota de corretagem (SINACOR) com notas inventadas."""
 
+import time
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -113,6 +114,25 @@ def test_what_does_not_add_up_is_refused_with_the_reason(old: str, new: str, mes
 
     assert result.notes == []
     assert message in result.errors[0].message
+
+
+@pytest.mark.parametrize("settles", ["09/03/2026", "12/04/2026"])
+def test_a_settlement_before_or_long_after_the_trade_date_is_refused(settles: str) -> None:
+    result = parse_notes(BUY.replace("Líquido para 12/03/2026", f"Líquido para {settles}"))
+
+    assert result.notes == []
+    assert "datas" in result.errors[0].message
+
+
+def test_a_long_run_of_spaces_does_not_stall_the_reader() -> None:
+    """Texto posto na folha para a expressão regular retroceder (auditoria, ADR 0017)."""
+    bait = " 1-BOVESPA C VISTA X" * 6 + " " * 300_000 + "!"
+    started = time.monotonic()
+
+    result = parse_notes(BUY.replace(" 1-BOVESPA C VISTA", f"{bait}\n 1-BOVESPA C VISTA", 1))
+
+    assert time.monotonic() - started < 3
+    assert result.errors
 
 
 def test_a_text_that_is_not_a_note_is_refused() -> None:
