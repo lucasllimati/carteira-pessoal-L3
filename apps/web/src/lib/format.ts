@@ -96,6 +96,17 @@ export function formatCompactMoney(amount: number, currency: CurrencyCode, hidde
   return compactFormatters[currency].format(amount);
 }
 
+/** Rendimento por cota: de 2 a 4 casas (centavos quebrados importam). */
+export function formatPerUnit(amount: string, currency: CurrencyCode, hidden = false): string {
+  if (hidden) return HIDDEN;
+  return new Intl.NumberFormat("pt-BR", {
+    style: "currency",
+    currency,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 4,
+  }).format(Number(amount));
+}
+
 /** Converte a string decimal da API em número **só para desenhar** (altura de barra). */
 export function toChartNumber(amount: string): number {
   const value = Number(amount);
