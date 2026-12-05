@@ -4,12 +4,14 @@
   até o dia útil seguinte. Um saldo é o do fim do dia, então o período de S a E rende
   as taxas dos dias úteis d com S <= d < E.
 - Sem taxas cobrindo o período inteiro (com folga para fins de semana e feriados), não
-  há comparação: melhor nada do que um número errado.
+  há comparação: melhor nada do que um número errado. Isso vale também para um buraco
+  no meio do período.
 - Vários períodos seguidos são encadeados: (1 + a)(1 + b) - 1, no rendimento e no CDI.
 - "% do CDI" = rendimento / CDI x 100, só com CDI positivo.
 """
 
-from collections.abc import Mapping, Sequence
+import itertools
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal, localcontext
@@ -22,6 +24,8 @@ _HUNDRED = Decimal(100)
 # Folga para fins de semana e feriados emendados (Carnaval: sábado a quarta).
 _START_SLACK = timedelta(days=4)
 _END_SLACK = timedelta(days=5)
+# Entre dois dias úteis seguidos há no máximo 5 dias (Carnaval); mais que isso é falta.
+_MAX_GAP = timedelta(days=6)
 
 
 class RateProvider(Protocol):
@@ -45,11 +49,20 @@ class Comparison:
             return self.yield_pct / self.benchmark_pct * _HUNDRED
 
 
+def holes(days: Iterable[date]) -> list[tuple[date, date]]:
+    """Trechos (primeiro e último dia) em que faltam taxas entre dois dias conhecidos."""
+    known = sorted(days)
+    one = timedelta(days=1)
+    return [(a + one, b - one) for a, b in itertools.pairwise(known) if b - a > _MAX_GAP]
+
+
 def compound_pct(rates: Mapping[date, Decimal], start: date, end: date) -> Decimal | None:
     """CDI acumulado (%) dos dias úteis de `start` (inclusive) a `end` (exclusive)."""
     if not rates or end <= start:
         return None
     if min(rates) > start + _START_SLACK or max(rates) < end - _END_SLACK:
+        return None
+    if any(low < end and high >= start for low, high in holes(rates)):
         return None
     factor = Decimal(1)
     with localcontext(DOMAIN_DECIMAL_CONTEXT):

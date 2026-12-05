@@ -148,7 +148,7 @@ function Year({ total, hidden }: { total: LendingYear; hidden: boolean }) {
           { label: "Remuneração", value: money(total.gross) },
           { label: "Imposto retido na fonte", value: money(total.withheld) },
           { label: "Líquido", value: money(total.net) },
-          { label: "Contratos liquidados", value: String(total.count) },
+          { label: "Liquidações", value: String(total.count) },
         ]}
       />
     </section>

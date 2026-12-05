@@ -51,7 +51,8 @@ schtasks /Create /TN "Carteira - backup" /SC DAILY /ST 03:00 /F `
 ```
 
 - **Quando roda:** a tarefa roda **só com você logado**, com o computador ligado e o Docker Desktop aberto. Se não rodar num dia, o próximo cobre.
-- **Ninguém avisa se falhar.** Uma vez por semana, olhe o fim de `%LOCALAPPDATA%\carteira-backup.log` e a data do arquivo mais novo em `BACKUP_DIR`.
+- **Se falhar:** o app avisa na Visão geral quando o backup mais novo passa de 7 dias. O motivo fica no fim de `%LOCALAPPDATA%\carteira-backup.log`.
+- **Antes de migrar:** o `pnpm start:all` faz um backup sozinho quando há migração nova.
 - **Branch:** o backup roda o código que estiver na pasta. Deixe-a na `main`, não num branch em desenvolvimento.
 - **Retenção automática:** a cada backup ficam o mais recente de cada um dos últimos 7 dias, de cada uma das últimas 4 semanas e de cada um dos últimos 12 meses, no horário de Brasília.
   - Só arquivos com o padrão `carteira-*.dump.age` são apagados. Outros arquivos da pasta nunca são tocados.
@@ -88,6 +89,8 @@ Registre só **data, arquivo e OK/falha** (nunca as contagens, que dizem quantas
 
 A restauração manda o backup direto para o banco, sem gravar nada em claro no disco, e **só roda num banco vazio**.
 
+Primeiro, ponha no `.env` a **mesma** `APP_MASTER_KEY` de antes: conferir e restaurar precisam dela. Não use `pnpm start:all` antes de restaurar: ele cria as tabelas.
+
 1. Rode antes o `backup-check` no arquivo escolhido.
 2. Deixe o banco vazio. Escolha um dos caminhos:
    - **Disco novo ou volume perdido:** `docker compose up -d db` já cria um banco vazio.
@@ -108,9 +111,8 @@ A restauração manda o backup direto para o banco, sem gravar nada em claro no 
 
    O comando usa o usuário e o banco do `.env` (`POSTGRES_USER` e `POSTGRES_DB`).
 
-4. Ponha no `.env` a **mesma** `APP_MASTER_KEY` de antes.
-5. Rode `uv run alembic -c apps/api/alembic.ini upgrade head` e suba a API.
-6. **LGPD:** se alguém apagou a conta depois da data desse backup, a conta voltou com a restauração. Apague de novo, em Conta e privacidade ou pedindo à pessoa. Os backups guardam contas apagadas por até 12 meses: depois disso, elas saem pela retenção.
+4. Rode `uv run alembic -c apps/api/alembic.ini upgrade head` e suba a API.
+5. **LGPD:** se alguém apagou a conta depois da data desse backup, a conta voltou com a restauração. Apague de novo, em Conta e privacidade ou pedindo à pessoa. Os backups guardam contas apagadas por até 12 meses: depois disso, elas saem pela retenção.
 
 ## Rotação da chave mestra (pendente)
 

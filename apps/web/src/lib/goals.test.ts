@@ -10,6 +10,7 @@ describe("goalProgress", () => {
       months: 12,
       perMonth: "6250.00",
       reached: false,
+      dueNow: false,
       late: false,
     });
   });
@@ -27,6 +28,22 @@ describe("goalProgress", () => {
       late: true,
       months: null,
       perMonth: null,
+    });
+  });
+
+  it("is not late during the target month itself", () => {
+    expect(goalProgress("10.00", "100.00", "2026-12", "2026-12")).toMatchObject({
+      late: false,
+      dueNow: true,
+      months: null,
+    });
+  });
+
+  it("turns the year without counting January as past", () => {
+    expect(goalProgress("10.00", "100.00", "2027-01", "2026-12")).toMatchObject({
+      late: false,
+      dueNow: false,
+      months: 1,
     });
   });
 

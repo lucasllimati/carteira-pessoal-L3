@@ -96,6 +96,7 @@ export function GoalsCard({
                         : `${formatShare(progress.pct)} · faltam ${formatMoney(progress.missing, "BRL", false)}`}
                       {progress.perMonth &&
                         ` · ${formatMoney(progress.perMonth, "BRL", false)} por mês nos próximos ${progress.months} meses`}
+                      {progress.dueNow && " · vence este mês"}
                       {progress.late && " · o mês-alvo já passou"}
                     </p>
                   </>

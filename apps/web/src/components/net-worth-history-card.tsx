@@ -45,7 +45,8 @@ export function NetWorthHistoryCard({ hidden }: { hidden: boolean }) {
         <p className="text-muted max-w-prose text-sm">
           Investimentos, renda fixa, contas e dívidas de cartão em reais, no fim de cada mês. Ações
           e fundos entram pelo custo (preço médio), sem a cotação; o que está no exterior fica de
-          fora.
+          fora. Por isso, e por incluir contas arquivadas, pode diferir do patrimônio líquido de
+          hoje.
         </p>
       </div>
       {state.kind === "loading" && <div className="bg-mist h-56 animate-pulse rounded-xl" />}
