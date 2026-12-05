@@ -177,8 +177,8 @@ function Settlement({
         Liquidado em {formatDate(item.settled_on)}:{" "}
         {formatQuantity(String(item.quantity_settled), hidden)} de{" "}
         {formatQuantity(String(item.quantity_original), hidden)} ações · taxa{" "}
-        {item.rate.replace(".", ",")}% · remuneração {money(item.gross)} · imposto{" "}
-        {money(item.withheld)}
+        {item.rate.replace(".", ",")}% · remuneração {money(item.gross)} · imposto retido{" "}
+        {money(item.withheld.replace("-", ""))}
       </p>
       <p className="flex flex-wrap gap-x-4">
         <span className="text-muted">
