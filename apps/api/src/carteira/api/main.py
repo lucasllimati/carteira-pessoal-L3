@@ -184,10 +184,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(
         BodySizeLimitMiddleware,
         max_bytes=portfolio.MAX_UPLOAD_BYTES + envelope,
-        larger=dict.fromkeys(
-            (brokerage_notes.router.prefix, f"{brokerage_notes.router.prefix}/preview"),
-            brokerage_notes.MAX_BATCH_BYTES + envelope,
-        ),
+        larger={
+            # gravar leva, além dos arquivos, as escolhas
+            brokerage_notes.router.prefix: brokerage_notes.MAX_BATCH_BYTES
+            + brokerage_notes.MAX_CHOICES_TEXT
+            + envelope,
+            f"{brokerage_notes.router.prefix}/preview": brokerage_notes.MAX_BATCH_BYTES + envelope,
+        },
     )
 
     return app

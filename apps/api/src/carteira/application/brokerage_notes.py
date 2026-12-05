@@ -39,11 +39,13 @@ from carteira.domain.brokerage import (
     match_trades,
 )
 from carteira.domain.errors import DomainError
-from carteira.domain.ledger import TradeSide
+from carteira.domain.ledger import LedgerEntry, TradeSide
 from carteira.domain.portfolio.position import build_portfolio
 
 MAX_NOTES_PER_USER = 5_000
 MAX_ASSIGNMENTS = 2_000
+MAX_NOTES_PER_UPLOAD = 200  # o envio inteiro: casar e conferir datas custa por nota
+MAX_TRADES_PER_UPLOAD = 2_000
 BATCH_SECONDS = 20.0  # a web repassa o pedido por até 30 s
 _STALE = "As escolhas não batem com a nota ou com os lançamentos. Leia a nota de novo."
 
@@ -54,6 +56,10 @@ class EmptyNoteError(DomainError):
 
 class BatchTimeError(DomainError):
     """O prazo do envio acabou antes de este arquivo ser lido."""
+
+
+class TooManyNotesError(DomainError):
+    """Notas ou negócios demais num envio só."""
 
 
 class NoteChoiceError(DomainError):
@@ -195,6 +201,12 @@ def _unique(results: Sequence[NotesResult]) -> tuple[list[_Sourced], list[tuple[
             gap = "" if where.startswith(":") else " "
             message = f"A nota {note.number} está repetida{gap}{where}."
             problems.append((source, ParseError(0, message)))
+    trades = sum(len(note.trades) for _, note, _ in seen.values())
+    if len(seen) > MAX_NOTES_PER_UPLOAD or trades > MAX_TRADES_PER_UPLOAD:
+        raise TooManyNotesError(
+            f"Notas demais num envio só (até {MAX_NOTES_PER_UPLOAD} notas e "
+            f"{MAX_TRADES_PER_UPLOAD} negócios). Envie em partes."
+        )
     return sorted(seen.values(), key=lambda item: item[1].trade_date), problems
 
 
@@ -310,7 +322,7 @@ def _write(
     trade: TradeRow,
     *,
     fee: Decimal,
-) -> _DateChange | None:
+) -> _DateChange:
     """Grava a taxa (e o pregão) num lançamento, guardando o que havia antes."""
     # O que veio na data de liquidação passa para o pregão; data que a pessoa corrigiu fica.
     settled = trade.is_settlement_date and trade.edited_at is None
@@ -330,12 +342,12 @@ def _write(
     trade.fees = fee
     trade.trade_date = day
     trade.is_settlement_date = before[1] and not settled
-    return _DateChange(trade, *before, record) if day != before[0] else None
+    return _DateChange(trade, *before, record)
 
 
-def _consistent(repos: Repositories, user_id: uuid.UUID) -> bool:
+def _consistent(entries: Sequence[LedgerEntry]) -> bool:
     try:
-        build_portfolio(repos.ledger.list_ledger(user_id))
+        build_portfolio(entries)
     except DomainError:
         return False
     return True
@@ -351,22 +363,48 @@ def _flip(change: _DateChange) -> _DateChange:
     return replace(change, day=now[0], is_settlement=now[1])
 
 
-def _validate(repos: Repositories, user_id: uuid.UUID, changes: Sequence[_DateChange]) -> int:
-    """Revalida o histórico e devolve quantas datas novas ficaram. Quando o conjunto não
-    fecha (ex.: uma venda passaria para antes da compra, que ainda está na liquidação), as
-    datas entram dia a dia, do mais antigo, e só o dia que quebra volta atrás."""
-    if _consistent(repos, user_id):
-        return len(changes)
-    waiting = [_flip(change) for change in changes]  # tudo como estava
-    build_portfolio(repos.ledger.list_ledger(user_id))  # sem mudança de data, tem de fechar
-    kept = 0
+def _try(
+    repos: Repositories, user_id: uuid.UUID, ticker: str, waiting: Sequence[_DateChange]
+) -> bool:
+    """Passa estas datas para as novas, se o ativo continuar fechando."""
+    moved = [_flip(change) for change in waiting]
+    if _consistent(repos.ledger.list_ledger_of(user_id, ticker)):
+        return True
+    for change in moved:
+        _flip(change)
+    return False
+
+
+def _move(
+    repos: Repositories, user_id: uuid.UUID, ticker: str, waiting: list[_DateChange]
+) -> list[_DateChange]:
+    """As datas de um ativo: todas juntas ou, se não fecham, dia a dia do mais antigo."""
+    if _try(repos, user_id, ticker, waiting):
+        return waiting
+    kept: list[_DateChange] = []
     for day in sorted({change.day for change in waiting}):
-        moved = [_flip(change) for change in waiting if change.day == day]
-        if _consistent(repos, user_id):
-            kept += len(moved)
-        else:
-            for change in moved:
-                _flip(change)
+        group = [change for change in waiting if change.day == day]
+        if _try(repos, user_id, ticker, group):
+            kept += group
+    return kept
+
+
+def _validate(
+    repos: Repositories, user_id: uuid.UUID, changes: Sequence[_DateChange]
+) -> list[_DateChange]:
+    """Revalida o histórico e devolve as mudanças de data que ficaram. Cada mudança guarda a
+    data de antes do pedido. Quando o conjunto não fecha (ex.: uma venda passaria para antes
+    da compra, que ainda está na liquidação), tudo volta e entra ativo a ativo."""
+    if _consistent(repos.ledger.list_ledger(user_id)):
+        return list(changes)
+    waiting = [_flip(change) for change in changes]  # tudo como antes do pedido
+    build_portfolio(repos.ledger.list_ledger(user_id))  # assim tem de fechar
+    tickers: dict[str, list[_DateChange]] = {}
+    for change in waiting:
+        tickers.setdefault(change.row.ticker, []).append(change)
+    kept: list[_DateChange] = []
+    for ticker, mine in sorted(tickers.items()):
+        kept += _move(repos, user_id, ticker, mine)
     return kept
 
 
@@ -417,12 +455,14 @@ def apply_notes(
     everything, _rows = _plan(repos, notes_repo, user_id, notes)
     planned = [item for item in everything if item.key in wanted]
     fees = _resolve(planned, assignments)
+    # Lançamento → mudança de data com o estado de antes do pedido (para onde voltar).
+    touched: dict[uuid.UUID, _DateChange] = {}
     for item in planned:
         existing = notes_repo.find_by_key(user_id, item.key)
         if existing is not None:
-            _revert(repos, notes_repo, user_id, existing.id)
+            _, _, back = _revert(repos, notes_repo, user_id, existing.id)
+            touched.update({change.row.id: change for change in back})
     require_room(notes_repo.count(user_id), len(planned), MAX_NOTES_PER_USER)
-    changes: list[_DateChange] = []
     written = 0
     names = [safe_file_name(file.name) for file in files]
     for item in planned:
@@ -445,16 +485,21 @@ def apply_notes(
             if trade is None:
                 raise NoteChoiceError(_STALE)
             change = _write(notes_repo, row, trade, fee=fee)
-            changes += [change] if change else []
+            origin = touched.get(trade.id)
+            if origin is not None:
+                change = replace(change, day=origin.day, is_settlement=origin.is_settlement)
+            touched[trade.id] = change
             written += 1
-    redated = _validate(repos, user_id, changes)
+    changes = [change for change in touched.values() if change.row.trade_date != change.day]
+    kept = _validate(repos, user_id, changes)
+    redated = sum(1 for change in kept if change.record is not None)
     label = names[0] if len(names) == 1 else f"{len(names)} arquivos"
     repos.audit.record(
         user_id,
         "brokerage_note.applied",
         f"{label}: {len(planned)} nota(s), {written} item(ns)",
     )
-    return Applied(len(planned), written, redated, redated < len(changes))
+    return Applied(len(planned), written, redated, len(kept) < len(changes))
 
 
 def undo_note(
@@ -469,7 +514,7 @@ def undo_note(
         raise NoteNotFoundError("Nota não encontrada.")
     file_name = row.file_name
     restored, kept, changes = _revert(repos, notes_repo, user_id, note_id)
-    returned = _validate(repos, user_id, changes)
+    returned = len(_validate(repos, user_id, changes))
     repos.audit.record(user_id, "brokerage_note.deleted", f"{file_name}: {restored} item(ns)")
     return Undone(restored, kept, returned < len(changes))
 

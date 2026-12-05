@@ -438,15 +438,29 @@ class LedgerRepository(_PortfolioScoped):
         """Negociações e eventos corporativos: tudo que deriva as posições."""
         return [*self.list_trades(user_id), *self._corporate_events(user_id)]
 
+    def list_ledger_of(self, user_id: uuid.UUID, ticker: str) -> list[LedgerEntry]:
+        """O ledger de um ativo só: os ativos não interferem entre si."""
+        rows = self._session.scalars(
+            select(TradeRow)
+            .where(self._owned(TradeRow, user_id), TradeRow.ticker == ticker)
+            .order_by(TradeRow.trade_date, TradeRow.created_at, TradeRow.id)
+        ).all()
+        return [*(_to_trade(row) for row in rows), *self._corporate_events(user_id, ticker)]
+
     def list_ledger_flagged(self, user_id: uuid.UUID) -> list[tuple[LedgerEntry, bool]]:
         """O ledger com a marca de data de liquidação em cada negociação (IR mensal)."""
         events = ((event, False) for event in self._corporate_events(user_id))
         return [*self.list_trades_flagged(user_id), *events]
 
-    def _corporate_events(self, user_id: uuid.UUID) -> list[CorporateEvent]:
+    def _corporate_events(
+        self, user_id: uuid.UUID, ticker: str | None = None
+    ) -> list[CorporateEvent]:
+        wanted = [self._owned(CorporateEventRow, user_id)]
+        if ticker is not None:
+            wanted.append(CorporateEventRow.ticker == ticker)
         rows = self._session.scalars(
             select(CorporateEventRow)
-            .where(self._owned(CorporateEventRow, user_id))
+            .where(*wanted)
             .order_by(
                 CorporateEventRow.event_date, CorporateEventRow.created_at, CorporateEventRow.id
             )

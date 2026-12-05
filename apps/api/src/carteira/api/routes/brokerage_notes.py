@@ -37,7 +37,7 @@ router = APIRouter(prefix="/imports/brokerage-notes", tags=["notas de corretagem
 MAX_PASSWORD = 128
 MAX_FILES = 30
 MAX_BATCH_BYTES = 10 * 1024 * 1024  # o envio inteiro; cada arquivo segue o limite de 2 MB
-_MAX_CHOICES_TEXT = 400_000
+MAX_CHOICES_TEXT = 400_000
 
 Notes = Annotated[BrokerageNoteRepository, Depends(brokerage_notes)]
 ImportRepos = Annotated[imports.Repositories, Depends(import_repositories)]
@@ -159,11 +159,17 @@ def _contents(files: list[UploadFile], password: str) -> list[bytes]:
     if len(files) > MAX_FILES:
         raise _unprocessable(f"Escolha no máximo {MAX_FILES} arquivos por vez.")
     found: list[bytes] = []
+    total = 0
     for number, file in enumerate(files, start=1):
         content = file.file.read(MAX_UPLOAD_BYTES + 1)
         if len(content) > MAX_UPLOAD_BYTES:
             which = f"O arquivo {number} é" if len(files) > 1 else "Arquivo"
             raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, f"{which} maior que 2 MB.")
+        total += len(content)
+        if total > MAX_BATCH_BYTES:
+            raise HTTPException(
+                status.HTTP_413_CONTENT_TOO_LARGE, "Os arquivos juntos passam de 10 MB."
+            )
         found.append(content)
     return found
 
@@ -271,7 +277,7 @@ def apply(
     notes: Notes,
     gate: Gate,
     file: Annotated[list[UploadFile], File()],
-    assignments: Annotated[str, Form(max_length=_MAX_CHOICES_TEXT)],
+    assignments: Annotated[str, Form(max_length=MAX_CHOICES_TEXT)],
     password: Annotated[str, Form()] = "",
 ) -> AppliedOut:
     try:

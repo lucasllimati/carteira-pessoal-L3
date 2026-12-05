@@ -620,3 +620,35 @@ def test_applying_a_batch_with_a_file_that_cannot_be_read_writes_nothing(
     assert response.status_code == 415
     assert response.json()["detail"].startswith("Arquivo 2:")
     assert notes(api) == []
+
+
+def test_an_asset_that_cannot_move_does_not_hold_another_of_the_same_day(
+    api: TestClient, session_factory: sessionmaker[Session], note_pdf: MakePdf
+) -> None:
+    sign_up(api)
+    bought(api, session_factory)
+    trade(api, "2026-03-11", "WXYZ4", "100", "4.00")  # compra depois do pregão da venda
+    sale = trade(api, "2026-03-12", "WXYZ4", "100", "5.50", side="sell")
+    came_settled(session_factory, sale)
+
+    done = apply_all(api, note_pdf([BUY]), note_pdf([SELL]))
+
+    assert (done["redated"], done["dates_kept"]) == (1, True)
+    assert saved(api)["WXYZ3"][0] == "2026-03-10"
+
+
+def test_applying_again_survives_a_sale_made_after_the_new_date(
+    api: TestClient, session_factory: sessionmaker[Session], note_pdf: MakePdf
+) -> None:
+    sign_up(api)
+    bought(api, session_factory)
+    apply(api, note_pdf([BUY]))
+    trade(api, "2026-03-11", "WXYZ3", "5", "11.00", side="sell")  # só cabe com o pregão
+    trade(api, "2026-03-11", "WXYZ4", "100", "4.00")
+    blocked = trade(api, "2026-03-12", "WXYZ4", "100", "5.50", side="sell")
+    came_settled(session_factory, blocked)
+
+    done = apply_all(api, note_pdf([BUY]), note_pdf([SELL]))
+
+    assert (done["notes"], done["dates_kept"]) == (2, True)
+    assert saved(api)["ABCD11"] == ("2026-03-10", "4.99", False)
