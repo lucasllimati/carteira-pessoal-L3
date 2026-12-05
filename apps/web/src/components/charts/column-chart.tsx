@@ -9,7 +9,7 @@ import { useState } from "react";
  * desce abaixo do eixo (ex.: compras para cima, vendas para baixo), na mesma escala.
  * Com `stacked`, a segunda série sobe em cima da primeira (2px de espaço entre elas); com
  * `markers`, um traço horizontal por coluna marca uma referência (ex.: o orçamento do
- * mês), descrito por uma terceira série de `kind: "mark"`.
+ * mês), descrito pela série de `kind: "mark"`.
  * Os números chegam prontos para desenhar; os textos (já formatados, ou ocultos)
  * vêm de quem chama.
  */
@@ -70,6 +70,7 @@ export function ColumnChart({
   valueLabels?: (string | null)[];
 }) {
   const [active, setActive] = useState<number | null>(null);
+  const markClass = series.find((s) => s.kind === "mark")?.colorClass ?? "bg-ink";
   if (columns.length === 0) return null;
 
   const up = Math.max(
@@ -166,7 +167,7 @@ export function ColumnChart({
                   )}
                   {marker !== null && marker > 0 && (
                     <span
-                      className={`absolute left-1/2 h-0.5 w-[78%] max-w-9 -translate-x-1/2 ${series[2]?.colorClass ?? "bg-ink"} ${highlighted ? "" : "opacity-40"}`}
+                      className={`absolute left-1/2 h-0.5 w-[78%] max-w-9 -translate-x-1/2 ${markClass} ${highlighted ? "" : "opacity-40"}`}
                       style={{ bottom: `${100 - axis + (marker / span) * 100}%` }}
                     />
                   )}

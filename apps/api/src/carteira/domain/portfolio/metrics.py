@@ -10,7 +10,7 @@
 """
 
 from collections.abc import Iterable
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal, localcontext
 
 from carteira.domain.income import IncomeEvent
@@ -74,6 +74,15 @@ def dividends_per_share(
             total += amount / quantity
             found = True
     return total if found else None
+
+
+def rolling_year_start(today: date) -> date:
+    """Primeiro dia da janela móvel de 12 meses que termina hoje."""
+    try:
+        start = today.replace(year=today.year - 1)
+    except ValueError:  # 29 de fevereiro
+        start = today.replace(year=today.year - 1, day=28)
+    return start + timedelta(days=1)
 
 
 def bazin_ceiling(

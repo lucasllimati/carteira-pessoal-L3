@@ -31,6 +31,10 @@ class IncomeKind(StrEnum):
     OTHER = "outro"
 
 
+# Proventos que se repetem: base da sugestão Bazin e do número mágico.
+RECURRING_INCOME = frozenset({IncomeKind.DIVIDEND, IncomeKind.JCP, IncomeKind.FII_INCOME})
+
+
 @dataclass(frozen=True, slots=True)
 class IncomeEvent:
     pay_date: date

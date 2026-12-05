@@ -17,6 +17,7 @@ from carteira.adapters.persistence.finance import FinanceRepository
 from carteira.adapters.persistence.portfolios import PortfolioRepository
 from carteira.adapters.persistence.repositories import (
     AllocationRepository,
+    AssetGoalRepository,
     AssetProfileRepository,
     AssetRepository,
     AssetSettingsRepository,
@@ -98,6 +99,7 @@ def _account_data(user_repo: Users, session_repo: Sessions, db: DbSession) -> ac
         ledger=LedgerRepository(db, None),
         income=IncomeRepository(db, None),
         notes=BrokerageNoteRepository(db, None),
+        asset_goals=AssetGoalRepository(db, None),
         assets=AssetRepository(db),
         allocation=AllocationRepository(db, None),
         audit=AuditRepository(db),

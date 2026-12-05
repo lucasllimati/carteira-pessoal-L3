@@ -103,14 +103,20 @@ _AUDIT_DETAIL_MAX = 200
 def forget_orphans(
     ledger_repo: LedgerRepository, audit: AuditRepository, user_id: uuid.UUID
 ) -> None:
-    """Fim de desfazer importação ou excluir/editar lançamento ou evento: teto e metas de
-    ativos que saíram do histórico saem também, e o cadastro (setor, segmento, gestora) dos
-    que não estão em nenhuma carteira da pessoa; tudo na auditoria (sem valores)."""
+    """Fim de desfazer importação ou excluir/editar lançamento ou evento: teto, metas na
+    classe e metas por ativo de quem saiu do histórico saem também, e o cadastro (setor,
+    segmento, gestora) dos que não estão em nenhuma carteira da pessoa; tudo na auditoria
+    (sem valores)."""
     for action, label, dropped in (
         (
             "asset.settings_dropped",
             "Preço teto e metas removidos: ",
             ledger_repo.drop_orphan_asset_settings(user_id),
+        ),
+        (
+            "asset.goals_dropped",
+            "Metas removidas: ",
+            ledger_repo.drop_orphan_asset_goals(user_id),
         ),
         (
             "asset.profiles_dropped",

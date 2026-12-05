@@ -656,6 +656,69 @@ export const setTargets = (currency: CurrencyCode, targets: Partial<Record<Asset
     headers: { "Content-Type": "application/json" },
   });
 
+export type AssetGoalKind = "quantity" | "value";
+export type MagicBasisKey = "year_average" | "twelve_months" | "last_payment";
+
+/** Uma base de rendimento aplicada à posição de hoje. */
+export type MagicBasis = {
+  income_per_unit: string;
+  magic_number: number | null;
+  missing_quantity: string | null;
+  missing_cost: string | null;
+  /** O que a quantidade de hoje rende por período. */
+  income: string;
+  progress_pct: string | null;
+};
+
+export type MagicMonth = {
+  month: string;
+  income_per_unit: string;
+  average_per_unit: string | null;
+  magic_number: number | null;
+  quantity: string;
+};
+
+/** Meta do ativo: `current`, `active` e `missing` na unidade da meta. */
+export type AssetGoal = {
+  kind: AssetGoalKind;
+  steps: { target: string; reached: boolean }[];
+  current: string | null;
+  active: string | null;
+  progress_pct: string | null;
+  missing: string | null;
+  missing_quantity: string | null;
+  missing_cost: string | null;
+  done: boolean;
+};
+
+export type MagicAsset = {
+  ticker: string;
+  currency: CurrencyCode;
+  asset_class: AssetClass;
+  quantity: string;
+  price: string | null;
+  price_source: "quote" | "average_cost" | null;
+  months_paid: number;
+  last_paid_on: string | null;
+  bases: Record<MagicBasisKey, MagicBasis | null>;
+  months: MagicMonth[];
+  goal: AssetGoal | null;
+};
+
+export type MagicReport = { quotes_requested: boolean; month: string; assets: MagicAsset[] };
+
+/** Número mágico e metas; com `quotes`, só os códigos saem do computador. */
+export const getMagicNumber = (quotes: boolean) =>
+  request<MagicReport>(quotes ? "/portfolio/magic-number?quotes=true" : "/portfolio/magic-number");
+
+/** Troca as etapas de um ou vários ativos de uma vez; lista vazia apaga. */
+export const setAssetGoals = (tickers: string[], kind: AssetGoalKind, steps: string[]) =>
+  request<void>("/portfolio/asset-goals", {
+    method: "PUT",
+    body: JSON.stringify({ tickers, kind, steps }),
+    headers: { "Content-Type": "application/json" },
+  });
+
 export const setCeiling = (ticker: string, price: string) =>
   request<{ ticker: string; ceiling_price: string; currency: CurrencyCode }>(
     `/assets/${encodeURIComponent(ticker)}/ceiling`,

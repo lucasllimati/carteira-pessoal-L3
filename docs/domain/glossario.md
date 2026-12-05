@@ -37,3 +37,5 @@
 | Orçamento | `Budget` | Limite mensal por categoria |
 | Importação | `Import` | Execução de uma importação (arquivo/conector), com status e conciliação |
 | Chave de deduplicação | `dedupe_key` | Hash que garante idempotência |
+| Número mágico | `magic_number` | Quantas unidades de um ativo é preciso ter para o rendimento delas comprar mais uma: preço ÷ rendimento por unidade, arredondado para cima |
+| Meta por ativo | `AssetGoal` (`asset_goals`) | Quantidade ou valor de mercado a alcançar num ativo, em etapas |

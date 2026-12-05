@@ -30,6 +30,7 @@ from carteira.api.routes import (
     holdings,
     income,
     ledger,
+    magic_number,
     market,
     portfolio,
     portfolios,
@@ -157,6 +158,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(auth.router)
     app.include_router(account.router)
     app.include_router(ledger.router)
+    app.include_router(magic_number.router)
     app.include_router(brokerage_notes.router)
     app.include_router(returns.router)
     app.include_router(trades.router)

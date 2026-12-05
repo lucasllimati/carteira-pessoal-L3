@@ -335,6 +335,32 @@ class AssetSettingsRow(_Timestamps, Base):
     target_pct: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
 
 
+class AssetGoalRow(_Timestamps, Base):
+    """Meta por ativo, uma linha por etapa: quantidade ou valor a alcançar.
+
+    As etapas de um ativo têm o mesmo tipo (a aplicação troca todas juntas). O progresso
+    não é gravado: vem do ledger e do preço de hoje.
+    """
+
+    __tablename__ = "asset_goals"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["user_id", "portfolio_id"], ["portfolios.user_id", "portfolios.id"], ondelete="CASCADE"
+        ),
+        Index(None, "user_id", "portfolio_id"),
+        CheckConstraint(f"currency IN {_CURRENCIES}", name="currency_valid"),
+        CheckConstraint("kind IN ('quantity', 'value')", name="kind_valid"),
+        CheckConstraint("target > 0", name="target_positive"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    portfolio_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    ticker: Mapped[str] = mapped_column(String(12), primary_key=True)
+    target: Mapped[Decimal] = mapped_column(Numeric(28, 10), primary_key=True)
+    currency: Mapped[str] = mapped_column(String(3))
+    kind: Mapped[str] = mapped_column(String(8))
+
+
 class IncomeEventRow(_Timestamps, Base):
     """Provento. `origin`: `manual` (lançado à mão), `import` (arquivo; desfazer a
     importação apaga) ou `auto` (estimado do anúncio público da B3, ADR 0011)."""

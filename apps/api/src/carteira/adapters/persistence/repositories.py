@@ -27,6 +27,7 @@ from sqlalchemy.orm import Session, aliased
 from carteira.adapters.persistence.models import (
     AllocationTargetRow,
     AssetClassRow,
+    AssetGoalRow,
     AssetProfileRow,
     AssetSettingsRow,
     AuditEventRow,
@@ -236,6 +237,7 @@ _ScopedTable = (
     | type[TradeRow]
     | type[AllocationTargetRow]
     | type[AssetSettingsRow]
+    | type[AssetGoalRow]
     | type[IncomeEventRow]
     | type[IncomeAutoDismissalRow]
     | type[IncomeAnnouncementRow]
@@ -632,6 +634,24 @@ class LedgerRepository(_PortfolioScoped):
         )
         return sorted(dropped)
 
+    def drop_orphan_asset_goals(self, user_id: uuid.UUID) -> list[str]:
+        """Como o preço teto: metas de ativos que saíram do histórico desta carteira."""
+        dropped = self._session.scalars(
+            delete(AssetGoalRow)
+            .where(
+                self._owned(AssetGoalRow, user_id),
+                ~exists().where(
+                    self._owned(TradeRow, user_id), TradeRow.ticker == AssetGoalRow.ticker
+                ),
+                ~exists().where(
+                    self._owned(CorporateEventRow, user_id),
+                    CorporateEventRow.ticker == AssetGoalRow.ticker,
+                ),
+            )
+            .returning(AssetGoalRow.ticker)
+        )
+        return sorted(set(dropped))
+
     def drop_orphan_profiles(self, user_id: uuid.UUID) -> list[str]:
         """Cadastro (setor, segmento, gestora) de ativos que não estão em nenhuma carteira
         da pessoa: o cadastro é por pessoa, então olha todas as carteiras."""
@@ -978,6 +998,7 @@ class TickerAliasRepository:
         self._merge_class(user_id, old, new)
         self._merge_profile(user_id, old, new)
         self._merge_asset_settings(user_id, old, new)
+        self._merge_asset_goals(user_id, old, new)
 
     def _merge_class(self, user_id: uuid.UUID, old: str, new: str) -> None:
         twin = aliased(AssetClassRow)
@@ -1084,6 +1105,28 @@ class TickerAliasRepository:
             delete(AssetSettingsRow).where(
                 AssetSettingsRow.user_id == user_id, AssetSettingsRow.ticker == old
             )
+        )
+
+    def _merge_asset_goals(self, user_id: uuid.UUID, old: str, new: str) -> None:
+        """Por carteira: se o código novo já tem metas, valem as dele; senão, as do antigo."""
+        twin = aliased(AssetGoalRow)
+        self._session.execute(
+            update(AssetGoalRow)
+            .where(
+                AssetGoalRow.user_id == user_id,
+                AssetGoalRow.ticker == old,
+                ~exists()
+                .where(
+                    twin.user_id == user_id,
+                    twin.portfolio_id == AssetGoalRow.portfolio_id,
+                    twin.ticker == new,
+                )
+                .correlate(AssetGoalRow),
+            )
+            .values(ticker=new)
+        )
+        self._session.execute(
+            delete(AssetGoalRow).where(AssetGoalRow.user_id == user_id, AssetGoalRow.ticker == old)
         )
 
 
@@ -1305,6 +1348,45 @@ class AssetSettingsRepository(_PortfolioScoped):
                 )
             )
             self._session.execute(statement)
+
+
+class AssetGoalRepository(_PortfolioScoped):
+    """Metas por ativo da carteira (uma linha por etapa)."""
+
+    def list_rows(self, user_id: uuid.UUID) -> Sequence[AssetGoalRow]:
+        return self._session.scalars(
+            select(AssetGoalRow)
+            .where(self._owned(AssetGoalRow, user_id))
+            .order_by(AssetGoalRow.ticker, AssetGoalRow.portfolio_id, AssetGoalRow.target)
+        ).all()
+
+    def replace(
+        self,
+        user_id: uuid.UUID,
+        ticker: str,
+        *,
+        currency: str,
+        kind: str,
+        steps: Sequence[Decimal],
+    ) -> None:
+        """Troca todas as etapas do ativo (dentro da transação da requisição); vazio apaga."""
+        self._session.execute(
+            delete(AssetGoalRow).where(
+                self._owned(AssetGoalRow, user_id), AssetGoalRow.ticker == ticker
+            )
+        )
+        self._session.add_all(
+            AssetGoalRow(
+                user_id=user_id,
+                portfolio_id=self._target,
+                ticker=ticker,
+                currency=currency,
+                kind=kind,
+                target=step,
+            )
+            for step in steps
+        )
+        self._session.flush()
 
 
 class WatchlistRepository:

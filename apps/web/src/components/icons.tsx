@@ -39,6 +39,13 @@ export const ImportIcon = (p: IconProps) => (
     <path d="M12 3v12M7 10l5 5 5-5M4 21h16" />
   </Svg>
 );
+export const TargetIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <circle cx="12" cy="12" r="4.5" />
+    <path d="M12 12h.01" />
+  </Svg>
+);
 export const IncomeIcon = (p: IconProps) => (
   <Svg {...p}>
     <circle cx="12" cy="12" r="8" />

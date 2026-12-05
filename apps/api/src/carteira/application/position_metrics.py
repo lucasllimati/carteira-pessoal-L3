@@ -18,23 +18,23 @@ do dia em dinheiro, preço teto (com a sugestão Bazin) e o balanceamento dentro
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date
 from decimal import Decimal, localcontext
 
 from carteira.application.asset_settings import TickerTargets
-from carteira.domain.income import IncomeEvent, IncomeKind, income_by_ticker
+from carteira.domain.income import RECURRING_INCOME, IncomeEvent, income_by_ticker
 from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency, Money
 from carteira.domain.portfolio.classes import AssetClass
 from carteira.domain.portfolio.metrics import (
     bazin_ceiling,
     ceiling_gap_pct,
     dividends_per_share,
+    rolling_year_start,
     total_return,
 )
 from carteira.domain.portfolio.valuation import ValuedPosition
 
 _HUNDRED = Decimal(100)
-_RECURRING = frozenset({IncomeKind.DIVIDEND, IncomeKind.JCP, IncomeKind.FII_INCOME})
 _SUSPICIOUS_BASE = Decimal(1)  # 100 + var%: abaixo disso a cotação é suspeita
 
 
@@ -146,7 +146,7 @@ def _bazin(item: ValuedPosition, events: Iterable[IncomeEvent], today: date | No
         return None
     position = item.position
     dps = dividends_per_share(
-        events, since=_year_before(today), until=today, quantity_now=position.quantity
+        events, since=rolling_year_start(today), until=today, quantity_now=position.quantity
     )
     if dps is None:
         return None
@@ -178,20 +178,11 @@ def effective_targets(targets: Mapping[str, Decimal]) -> dict[str, Decimal]:
         return {ticker: value / total * _HUNDRED for ticker, value in targets.items()}
 
 
-def _year_before(today: date) -> date:
-    """Primeiro dia da janela móvel de 12 meses que termina hoje."""
-    try:
-        start = today.replace(year=today.year - 1)
-    except ValueError:  # 29 de fevereiro
-        start = today.replace(year=today.year - 1, day=28)
-    return start + timedelta(days=1)
-
-
 def _recurring_by_ticker(
     events: Iterable[IncomeEvent],
 ) -> dict[tuple[str, Currency], list[IncomeEvent]]:
     result: dict[tuple[str, Currency], list[IncomeEvent]] = {}
     for event in events:
-        if event.kind in _RECURRING:
+        if event.kind in RECURRING_INCOME:
             result.setdefault((event.ticker, event.amount.currency), []).append(event)
     return result
