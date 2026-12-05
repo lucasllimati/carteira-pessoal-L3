@@ -779,25 +779,23 @@ class LedgerRepository(_PortfolioScoped):
 class LendingRepository(_PortfolioScoped):
     """Liquidações de aluguel lidas das notas, por carteira."""
 
-    def add_new(self, user_id: uuid.UUID, rows: Sequence[LendingSettlementRow]) -> int:
-        """Grava as que ainda não existem (mesma `dedupe_key` na carteira); devolve quantas."""
-        known = set(
+    def known_keys(self, user_id: uuid.UUID, keys: Sequence[str]) -> set[str]:
+        """Quais destas `dedupe_key` a carteira já tem."""
+        return set(
             self._session.scalars(
                 select(LendingSettlementRow.dedupe_key).where(
                     self._owned(LendingSettlementRow, user_id),
-                    LendingSettlementRow.dedupe_key.in_([row.dedupe_key for row in rows]),
+                    LendingSettlementRow.dedupe_key.in_(keys),
                 )
             )
         )
-        added = 0
+
+    def add(self, rows: Sequence[LendingSettlementRow]) -> None:
+        """Grava na carteira em uso; o chamador já tirou as repetidas."""
         for row in rows:
-            if row.dedupe_key in known:
-                continue
             row.portfolio_id = self._target
             self._session.add(row)
-            added += 1
         self._session.flush()
-        return added
 
     def list_rows(self, user_id: uuid.UUID) -> Sequence[LendingSettlementRow]:
         return self._session.scalars(

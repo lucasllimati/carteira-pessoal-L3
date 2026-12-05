@@ -60,6 +60,24 @@ def test_sending_the_same_note_again_adds_nothing(api: TestClient, note_pdf: Mak
     assert len(shown(api)["settlements"]) == 2
 
 
+def test_the_limit_does_not_count_what_is_already_saved(
+    api: TestClient, note_pdf: MakePdf, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from carteira.application import lending  # noqa: PLC0415
+
+    monkeypatch.setattr(lending, "MAX_SETTLEMENTS_PER_USER", 2)
+    sign_up(api)
+    assert send(api, note_pdf([NOTE])).status_code == 201
+
+    again = send(api, note_pdf([NOTE]))
+    other = send(api, note_pdf([NOTE.replace("55001", "55002")]))
+
+    assert again.status_code == 201, again.text
+    assert (again.json()["saved"], again.json()["repeated"]) == (0, 2)
+    assert other.status_code == 422, other.text
+    assert len(shown(api)["settlements"]) == 2
+
+
 def test_a_trading_note_is_refused(api: TestClient, note_pdf: MakePdf) -> None:
     sign_up(api)
 

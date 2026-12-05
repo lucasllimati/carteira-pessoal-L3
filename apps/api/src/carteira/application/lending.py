@@ -99,10 +99,13 @@ def save_notes(
 ) -> Saved:
     repos.ledger.lock_user(user_id)
     rows = _rows(user_id, files)
-    require_room(lending.count(user_id), len(rows), MAX_SETTLEMENTS_PER_USER)
-    added = lending.add_new(user_id, rows)
-    repos.audit.record(user_id, "lending_note.imported", f"{added} contrato(s) de aluguel")
-    return Saved(added, len(rows) - added)
+    known = lending.known_keys(user_id, [row.dedupe_key for row in rows])
+    new = [row for row in rows if row.dedupe_key not in known]
+    # Só as novas contam no teto: reenviar o que já está gravado nunca é recusado.
+    require_room(lending.count(user_id), len(new), MAX_SETTLEMENTS_PER_USER)
+    lending.add(new)
+    repos.audit.record(user_id, "lending_note.imported", f"{len(new)} contrato(s) de aluguel")
+    return Saved(len(new), len(rows) - len(new))
 
 
 def overview(lending: LendingRepository, user_id: uuid.UUID) -> Overview:
