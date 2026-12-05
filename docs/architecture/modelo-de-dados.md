@@ -294,7 +294,7 @@ Por pessoa (não por carteira de investimentos). FKs compostas `(user_id, ...)`:
 | is_archived | BOOLEAN | não | P3 | Escondida das telas, mantida no histórico |
 | closing_day / due_day | SMALLINT | sim | P3 | Cartão (desde a 0021): dias de fechamento e vencimento, 1 a 31; obrigatórios só em cartão (check) |
 | credit_limit | NUMERIC(20,2) | sim | P2 | Cartão: limite (> 0) |
-| payment_account_id | UUID | sim | P3 | Cartão: a conta que paga a fatura (da mesma pessoa, conferida na aplicação; apagar a conta limpa o campo) |
+| payment_account_id | UUID | sim | P3 | Cartão: a conta que paga a fatura (da mesma pessoa: conferida na aplicação e por FK composta `(user_id, payment_account_id)` desde a 0031; a aplicação limpa o campo antes de apagar a conta) |
 | table_mapping | JSONB | sim | P3 | Colunas da planilha (CSV/XLSX) lembradas da última importação: nomes do cabeçalho, formato da data, sinal |
 
 ### `finance_categories`

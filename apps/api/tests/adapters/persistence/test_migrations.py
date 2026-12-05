@@ -1,3 +1,5 @@
+import uuid
+
 import pytest
 from alembic import command
 from alembic.autogenerate import compare_metadata
@@ -418,3 +420,76 @@ def test_people_already_in_finance_get_the_new_categories_once(
         )
     command.upgrade(migrations, "head")
     assert left == {"Salário", "pró-labore", "Retirada de Lucro", "Empréstimos"}
+
+
+def _account(
+    connection: Connection, user_id: object, name: str, *, payer: object = None, card: bool = False
+) -> object:
+    return connection.scalar(
+        text(
+            "INSERT INTO finance_accounts (id, user_id, name, institution, kind, currency, "
+            "opening_date, closing_day, due_day, payment_account_id) VALUES (gen_random_uuid(), "
+            ":u, :n, 'outro', :k, 'BRL', '2026-01-01', :c, :d, :p) RETURNING id"
+        ),
+        {
+            "u": user_id,
+            "n": name,
+            "k": "credit_card" if card else "checking",
+            "c": 1 if card else None,
+            "d": 10 if card else None,
+            "p": payer,
+        },
+    )
+
+
+def test_a_card_is_never_paid_by_another_persons_account(engine: Engine) -> None:
+    """0031: a conta que paga a fatura é da mesma pessoa (FK composta)."""
+    with engine.begin() as connection:
+        ana, bia = (_user(connection, f"{n}-fatura@exemplo.com") for n in ("ana", "bia"))
+        hers = _account(connection, bia, "Conta da Bia")
+
+    with pytest.raises(IntegrityError), engine.begin() as connection:
+        _account(connection, ana, "Cartão", payer=hers, card=True)
+
+
+def test_deleting_a_person_takes_cards_and_the_accounts_that_pay_them(engine: Engine) -> None:
+    with engine.begin() as connection:
+        user_id = _user(connection, "apaga-fatura@exemplo.com")
+        payer = _account(connection, user_id, "Conta")
+        _account(connection, user_id, "Cartão", payer=payer, card=True)
+
+    with engine.begin() as connection:
+        connection.execute(text("DELETE FROM users WHERE id = :u"), {"u": user_id})
+
+        left = connection.scalar(
+            text("SELECT count(*) FROM finance_accounts WHERE user_id = :u"), {"u": user_id}
+        )
+    assert left == 0
+
+
+def test_card_payers_that_point_nowhere_are_cleared_before_the_key(
+    migrations: Config, engine: Engine
+) -> None:
+    """0031: o que apontava para conta que não existe, ou de outra pessoa, fica vazio."""
+    command.downgrade(migrations, "0030")
+    with engine.begin() as connection:
+        ana, bia = (_user(connection, f"{n}-limpa@exemplo.com") for n in ("ana", "bia"))
+        payer = _account(connection, ana, "Conta")
+        hers = _account(connection, bia, "Conta da Bia")
+        _account(connection, ana, "Certo", payer=payer, card=True)
+        _account(connection, ana, "Alheio", payer=hers, card=True)
+        _account(connection, ana, "Sumido", payer=uuid.uuid4(), card=True)
+
+    command.upgrade(migrations, "head")
+
+    with engine.connect() as connection:
+        payers = dict(
+            connection.execute(
+                text(
+                    "SELECT name, payment_account_id FROM finance_accounts "
+                    "WHERE user_id = :u AND kind = 'credit_card'"
+                ),
+                {"u": ana},
+            ).all()
+        )
+    assert payers == {"Certo": payer, "Alheio": None, "Sumido": None}
