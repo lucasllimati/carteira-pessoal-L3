@@ -13,6 +13,7 @@ from carteira.adapters.persistence.repositories import (
     AssetRepository,
     AssetSettingsRepository,
     AuditRepository,
+    BrokerageNoteRepository,
     CorporateEventRepository,
     HoldingRepository,
     IncomeRepository,
@@ -25,6 +26,7 @@ from carteira.adapters.persistence.repositories import (
     UserRepository,
     WatchlistRepository,
 )
+from carteira.application.brokerage_notes import fees_by_note
 from carteira.core.security import hash_token, verify_password
 from carteira.domain.errors import DomainError
 
@@ -60,7 +62,9 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v19: + metas salvas (`financial_goals`: patrimônio e renda passiva, valor e mês-alvo).
 # v20: + `neutral` nas categorias de Finanças (fora dos totais).
 # v21: + anúncios de proventos com data com por vir (`income_announcements`).
-EXPORT_VERSION: Final = 21
+# v22: + notas de corretagem aplicadas (`brokerage_notes`: número, datas, totais e o que
+#      mudou em cada lançamento).
+EXPORT_VERSION: Final = 22
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -101,6 +105,36 @@ class AccountData:
     portfolios: PortfolioRepository
     profiles: AssetProfileRepository
     aliases: TickerAliasRepository
+    notes: BrokerageNoteRepository
+
+
+def _notes_export(notes: BrokerageNoteRepository, user_id: uuid.UUID) -> list[JsonValue]:
+    changed = fees_by_note(notes, user_id)
+    return [
+        {
+            "portfolio_id": str(row.portfolio_id),
+            "number": row.number,
+            "trade_date": row.trade_date.isoformat(),
+            "settlement_date": row.settlement_date.isoformat(),
+            "costs": str(row.costs),
+            "withheld": str(row.withheld),
+            "file_name": row.file_name,
+            "file_sha256": row.file_sha256,
+            "created_at": row.created_at.isoformat(),
+            "trades": [
+                {
+                    "trade_id": str(fee.trade_id),
+                    "previous_fees": str(fee.previous_fees),
+                    "applied_fees": str(fee.applied_fees),
+                    "previous_date": fee.previous_date.isoformat(),
+                    "applied_date": fee.applied_date.isoformat(),
+                    "previous_is_settlement": fee.previous_is_settlement,
+                }
+                for fee in changed.get(row.id, [])
+            ],
+        }
+        for row, _count in notes.list_notes(user_id)
+    ]
 
 
 def export_data(
@@ -172,6 +206,7 @@ def export_data(
             }
             for row in data.income.list_announcements(user_id)
         ],
+        "brokerage_notes": _notes_export(data.notes, user_id),
         "import_exclusions": [
             {
                 "portfolio_id": str(row.portfolio_id),

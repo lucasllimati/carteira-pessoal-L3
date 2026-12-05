@@ -7,22 +7,33 @@ nos lançamentos (a B3 traz o negócio sem as taxas; a nota traz as taxas; ADR 0
   repartidas pelo valor de cada operação (caso `custos-001`). O IRRF não é despesa.
   Nenhuma fonte define os centavos (dúvida 16): os que sobram vão para as maiores
   frações, na ordem da nota, e a soma fecha.
-- **Casamento:** mesmo tipo, quantidade e preço (até 1 centavo), na data do pregão ou na
-  da liquidação (o extrato de Movimentação usa a liquidação, ADR 0004). A nota de ações
-  não traz o código; quando traz (FII), ele decide. Na dúvida, a pessoa escolhe.
+- **Casamento:** mesmo tipo, quantidade e preço (até 1 centavo), na data que o lançamento
+  representa: o pregão, ou a liquidação quando veio do extrato de Movimentação (ADR 0004).
+  A nota de ações não traz o código; quando traz (FII), ele decide. Na dúvida, a pessoa
+  escolhe. Há teto de lançamentos iguais num dia, para uma nota não custar sem limite.
 """
 
-from collections.abc import Sequence
+from bisect import bisect_left, bisect_right
+from collections import Counter
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import ROUND_DOWN, ROUND_HALF_EVEN, Decimal, localcontext
 from enum import StrEnum
+from operator import itemgetter
 
+from carteira.domain.errors import DomainError
 from carteira.domain.ledger import TradeSide
 from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT
 
+MAX_SAME = 1000  # lançamentos do mesmo lado, quantidade e preço num dia
+MAX_OFFERED = 50  # candidatos mostrados numa linha ambígua
 _CENT = Decimal("0.01")
 _ZERO = Decimal(0)
+
+
+class TooManyAlikeError(DomainError):
+    """Lançamentos iguais demais num dia para casar com a nota."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,6 +66,7 @@ class Known:
     side: TradeSide
     quantity: Decimal
     price: Decimal
+    settled: bool  # `day` é a liquidação (extrato de Movimentação), não o pregão
 
 
 class MatchStatus(StrEnum):
@@ -84,14 +96,36 @@ def apportion(trades: Sequence[NoteTrade], costs: Decimal) -> list[Decimal]:
     return shares
 
 
-def _fits(line: NoteTrade, item: Known, days: tuple[date, date]) -> bool:
-    return (
-        item.side is line.side
-        and item.day in days
-        and item.quantity == line.quantity
-        and abs(item.price - line.price) <= _CENT
-        and (line.ticker is None or item.ticker == line.ticker)
-    )
+type _Bucket = list[tuple[Decimal, int, Known]]  # preço, posição de chegada, lançamento
+type _Index = dict[tuple[TradeSide, Decimal], _Bucket]
+
+
+def _index(known: Sequence[Known], trade_date: date, settlement_date: date) -> _Index:
+    """Os lançamentos nas datas da nota, por lado e quantidade, em ordem de preço."""
+    found: _Index = {}
+    for position, item in enumerate(known):
+        if item.day == (settlement_date if item.settled else trade_date):
+            found.setdefault((item.side, item.quantity), []).append((item.price, position, item))
+    for bucket in found.values():
+        bucket.sort(key=itemgetter(0, 1))
+    return found
+
+
+def _options(line: NoteTrade, index: _Index, used: set[str]) -> list[Known]:
+    """Os lançamentos livres que servem à linha, na ordem em que chegaram."""
+    bucket = index.get((line.side, line.quantity), [])
+    low = bisect_left(bucket, line.price - _CENT, key=itemgetter(0))
+    high = bisect_right(bucket, line.price + _CENT, key=itemgetter(0))
+    if high - low > MAX_SAME:
+        raise TooManyAlikeError(
+            "Há lançamentos iguais demais num mesmo dia para casar com a nota. "
+            "Confira em Compras e vendas se há repetidos."
+        )
+    return [
+        item
+        for _, _, item in sorted(bucket[low:high], key=itemgetter(1))
+        if item.key not in used and (line.ticker is None or item.ticker == line.ticker)
+    ]
 
 
 def _added_up(lines: Sequence[NoteTrade]) -> NoteTrade:
@@ -104,20 +138,19 @@ def _added_up(lines: Sequence[NoteTrade]) -> NoteTrade:
     return NoteTrade(first.side, first.ticker, first.title, quantity, price, value)
 
 
-def _one_to_one(
-    lines: Sequence[NoteTrade], known: Sequence[Known], days: tuple[date, date]
-) -> list[Match]:
+def _one_to_one(lines: Sequence[NoteTrade], index: _Index) -> list[Match]:
     used: set[str] = set()
     found: list[Match] = []
+    same = Counter(lines)
     for line in lines:
-        options = [k for k in known if k.key not in used and _fits(line, k, days)]
-        same = sum(1 for other in lines if other == line)
+        options = _options(line, index, used)
         # Linhas iguais e a mesma quantidade de lançamentos iguais: tanto faz qual é qual.
-        if options and (len(options) == 1 or (same >= len(options) and _alike(options))):
+        if options and (len(options) == 1 or (same[line] >= len(options) and _alike(options))):
             used.add(options[0].key)
             found.append(Match(MatchStatus.MATCHED, (options[0].key,)))
         elif options:
-            found.append(Match(MatchStatus.AMBIGUOUS, tuple(k.key for k in options)))
+            offered = tuple(k.key for k in options[:MAX_OFFERED])
+            found.append(Match(MatchStatus.AMBIGUOUS, offered))
         else:
             found.append(Match(MatchStatus.MISSING))
     return found
@@ -132,8 +165,8 @@ def match_trades(
 ) -> list[Match]:
     """O lançamento de cada linha da nota. O que não casou sozinho é tentado somado às
     outras linhas do mesmo título e lado (o extrato da B3 pode juntá-las)."""
-    days = (trade_date, settlement_date)
-    found = _one_to_one(lines, known, days)
+    lookup = _index(known, trade_date, settlement_date)
+    found = _one_to_one(lines, lookup)
     used = {m.keys[0] for m in found if m.status is MatchStatus.MATCHED}
     groups: dict[tuple[TradeSide, str], list[int]] = {}
     for index, (line, match) in enumerate(zip(lines, found, strict=True)):
@@ -143,9 +176,22 @@ def match_trades(
         if len(indexes) == 1:
             continue
         total = _added_up([lines[i] for i in indexes])
-        options = [k for k in known if k.key not in used and _fits(total, k, days)]
+        options = _options(total, lookup, used)
         if len(options) == 1:
             used.add(options[0].key)
             for i in indexes:
                 found[i] = Match(MatchStatus.MATCHED, (options[0].key,))
     return found
+
+
+def earlier_picks(found: Sequence[Match], applied: Collection[str]) -> list[str | None]:
+    """Numa nota lida de novo, o lançamento que cada linha ambígua recebeu antes: sem isso,
+    aplicar outra vez tiraria a taxa que a pessoa já tinha escolhido."""
+    free = set(applied) - {m.keys[0] for m in found if m.status is MatchStatus.MATCHED}
+    picks: list[str | None] = []
+    for match in found:
+        options = match.keys if match.status is MatchStatus.AMBIGUOUS else ()
+        pick = next((key for key in options if key in free), None)
+        free.discard(pick or "")
+        picks.append(pick)
+    return picks

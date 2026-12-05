@@ -24,6 +24,7 @@ from carteira.adapters.persistence.repositories import (
     AssetRepository,
     AssetSettingsRepository,
     AuditRepository,
+    BrokerageNoteRepository,
     CorporateEventRepository,
     HoldingRepository,
     IncomeRepository,
@@ -197,6 +198,10 @@ def two_factor(db: DbSession) -> TwoFactorRepository:
 
 def ledger(db: DbSession, portfolio_id: CurrentPortfolio) -> LedgerRepository:
     return LedgerRepository(db, portfolio_id)
+
+
+def brokerage_notes(db: DbSession, portfolio_id: CurrentPortfolio) -> BrokerageNoteRepository:
+    return BrokerageNoteRepository(db, portfolio_id)
 
 
 def assets(db: DbSession) -> AssetRepository:

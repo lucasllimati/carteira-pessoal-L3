@@ -6,10 +6,14 @@ from decimal import Decimal
 import pytest
 
 from carteira.domain.brokerage import (
+    MAX_OFFERED,
+    MAX_SAME,
     Known,
     MatchStatus,
     NoteTrade,
+    TooManyAlikeError,
     apportion,
+    earlier_picks,
     match_trades,
 )
 from carteira.domain.ledger import TradeSide
@@ -33,8 +37,11 @@ def known(
     day: date = LIQUIDA,
     side: TradeSide = TradeSide.BUY,
     ticker: str = "ITSA4",
+    settled: bool | None = None,
 ) -> Known:
-    return Known(key, day, ticker, side, Decimal(quantity), Decimal(price))
+    """Por padrão, como o extrato: dia da liquidação é data de liquidação."""
+    came_settled = day == LIQUIDA if settled is None else settled
+    return Known(key, day, ticker, side, Decimal(quantity), Decimal(price), came_settled)
 
 
 @pytest.mark.fiscal
@@ -96,6 +103,19 @@ def test_a_different_trade_is_not_matched(other: Known) -> None:
     assert (found.status, found.keys) == (MatchStatus.MISSING, ())
 
 
+@pytest.mark.parametrize(
+    "other",
+    [
+        known("a", "100", "10.00", day=LIQUIDA, settled=False),  # negócio de outro pregão
+        known("a", "100", "10.00", day=PREGAO, settled=True),  # liquidação de outra nota
+    ],
+)
+def test_the_date_must_be_the_one_the_row_stands_for(other: Known) -> None:
+    [found] = match_trades([trade("100", "10.00")], [other], PREGAO, LIQUIDA)
+
+    assert found.status is MatchStatus.MISSING
+
+
 def test_two_candidates_are_left_for_the_person_to_choose() -> None:
     options = [known("a", "100", "10.00"), known("b", "100", "10.00", ticker="PETR4")]
 
@@ -122,6 +142,36 @@ def test_two_equal_lines_take_the_two_equal_trades() -> None:
     found = match_trades(lines, options, PREGAO, LIQUIDA)
 
     assert sorted(m.keys[0] for m in found) == ["a", "b"]
+
+
+@pytest.mark.parametrize(
+    ("applied", "expected"),
+    [((), [None, None]), (("b",), ["b", None]), (("a", "b"), ["a", "b"])],
+)
+def test_ambiguous_lines_remember_the_trades_they_got_before(
+    applied: tuple[str, ...], expected: list[str | None]
+) -> None:
+    lines = [trade("100", "10.00"), trade("100", "10.00")]
+    options = [known("a", "100", "10.00"), known("b", "100", "10.00", ticker="PETR4")]
+
+    found = match_trades(lines, options, PREGAO, LIQUIDA)
+
+    assert earlier_picks(found, applied) == expected
+
+
+def test_too_many_equal_trades_on_a_day_are_refused() -> None:
+    options = [known(str(i), "1", "10.00") for i in range(MAX_SAME + 1)]
+
+    with pytest.raises(TooManyAlikeError):
+        match_trades([trade("1", "10.00")], options, PREGAO, LIQUIDA)
+
+
+def test_an_ambiguous_line_offers_a_limited_list() -> None:
+    options = [known(str(i), "1", "10.00", ticker=f"AAAA{i % 9}") for i in range(MAX_OFFERED + 5)]
+
+    [found] = match_trades([trade("1", "10.00")], options, PREGAO, LIQUIDA)
+
+    assert (found.status, len(found.keys)) == (MatchStatus.AMBIGUOUS, MAX_OFFERED)
 
 
 def test_lines_that_b3_added_together_match_one_trade() -> None:

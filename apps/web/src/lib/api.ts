@@ -299,6 +299,82 @@ export function importFile(file: File): Promise<ImportResult> {
   return request<ImportResult>("/imports", { method: "POST", body });
 }
 
+export type NoteLine = {
+  side: "buy" | "sell";
+  ticker: string | null;
+  title: string;
+  quantity: string;
+  price: string;
+  value: string;
+  fee: string;
+  status: "matched" | "ambiguous" | "missing";
+  trade_ids: string[];
+  previous_trade_id: string | null;
+};
+export type NotePreview = {
+  key: string;
+  number: string;
+  trade_date: string;
+  settlement_date: string;
+  costs: string;
+  withheld: string;
+  applied: boolean;
+  lines: NoteLine[];
+};
+export type NoteTradeOption = {
+  id: string;
+  trade_date: string;
+  is_settlement_date: boolean;
+  ticker: string;
+  side: "buy" | "sell";
+  quantity: string;
+  price: string;
+  fees: string;
+};
+export type NotesPreview = { notes: NotePreview[]; trades: NoteTradeOption[]; errors: LineError[] };
+export type NoteAssignment = { note: string; line: number; trade_id: string };
+export type NotesApplied = {
+  notes: number;
+  trades: number;
+  redated: number;
+  dates_kept: boolean;
+};
+export type NoteUndone = { restored: number; kept: number; dates_kept: boolean };
+export type SavedNote = {
+  id: string;
+  number: string;
+  trade_date: string;
+  costs: string;
+  withheld: string;
+  file_name: string;
+  trades: number;
+  created_at: string;
+};
+
+/** O PDF e a senha vão a cada pedido: o servidor não guarda nenhum dos dois. */
+function noteForm(file: File, password: string): FormData {
+  const body = new FormData();
+  body.append("file", file);
+  body.append("password", password);
+  return body;
+}
+
+export const previewNotes = (file: File, password: string) =>
+  request<NotesPreview>("/imports/brokerage-notes/preview", {
+    method: "POST",
+    body: noteForm(file, password),
+  });
+
+export function applyNotes(file: File, password: string, chosen: NoteAssignment[]) {
+  const body = noteForm(file, password);
+  body.append("assignments", JSON.stringify(chosen));
+  return request<NotesApplied>("/imports/brokerage-notes", { method: "POST", body });
+}
+
+export const listNotes = () => request<SavedNote[]>("/imports/brokerage-notes");
+export const undoNote = (id: string) =>
+  request<NoteUndone>(`/imports/brokerage-notes/${encodeURIComponent(id)}`, { method: "DELETE" });
+
 export const listImports = () => request<ImportSummary[]>("/imports");
 export const deleteImport = (id: string) =>
   request<void>(`/imports/${encodeURIComponent(id)}`, { method: "DELETE" });

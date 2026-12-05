@@ -163,6 +163,8 @@ class TradeRow(_Timestamps, Base):
     __tablename__ = "trades"
     __table_args__ = (
         UniqueConstraint("portfolio_id", "dedupe_key"),
+        # Alvo da FK composta das taxas de nota.
+        UniqueConstraint("portfolio_id", "id"),
         Index(None, "user_id", "portfolio_id", "trade_date"),
         Index(None, "user_id", "portfolio_id", "ticker"),
         ForeignKeyConstraint(
@@ -448,6 +450,70 @@ class ImportExclusionRow(_Timestamps, Base):
     portfolio_id: Mapped[uuid.UUID] = mapped_column()
     kind: Mapped[str] = mapped_column(String(6))
     dedupe_key: Mapped[str] = mapped_column(String(64))
+
+
+class BrokerageNoteRow(_Timestamps, Base):
+    """Nota de corretagem aplicada a uma carteira (ADR 0017). O PDF não é guardado: só o
+    número, as datas, os totais e o SHA-256 do arquivo."""
+
+    __tablename__ = "brokerage_notes"
+    __table_args__ = (
+        UniqueConstraint("portfolio_id", "dedupe_key"),
+        # Alvo da FK composta (carteira, nota) das taxas gravadas.
+        UniqueConstraint("portfolio_id", "id"),
+        Index(None, "user_id", "portfolio_id"),
+        ForeignKeyConstraint(
+            ["user_id", "portfolio_id"], ["portfolios.user_id", "portfolios.id"], ondelete="CASCADE"
+        ),
+        CheckConstraint("costs >= 0", name="costs_not_negative"),
+        CheckConstraint("withheld >= 0", name="withheld_not_negative"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    portfolio_id: Mapped[uuid.UUID] = mapped_column()
+    number: Mapped[str] = mapped_column(String(15))
+    trade_date: Mapped[date] = mapped_column(Date)
+    settlement_date: Mapped[date] = mapped_column(Date)
+    costs: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+    withheld: Mapped[Decimal] = mapped_column(Numeric(20, 2))  # IRRF informado na nota
+    file_name: Mapped[str] = mapped_column(String(255))
+    file_sha256: Mapped[str] = mapped_column(String(64))
+    dedupe_key: Mapped[str] = mapped_column(String(64))
+
+
+class BrokerageNoteFeeRow(_Timestamps, Base):
+    """O que uma nota mudou num lançamento, com o valor anterior, para poder desfazer."""
+
+    __tablename__ = "brokerage_note_fees"
+    __table_args__ = (
+        UniqueConstraint("trade_id"),  # um lançamento recebe as taxas de uma nota só
+        Index(None, "user_id", "portfolio_id", "note_id"),
+        ForeignKeyConstraint(
+            ["user_id", "portfolio_id"], ["portfolios.user_id", "portfolios.id"], ondelete="CASCADE"
+        ),
+        ForeignKeyConstraint(
+            ["portfolio_id", "note_id"],
+            ["brokerage_notes.portfolio_id", "brokerage_notes.id"],
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["portfolio_id", "trade_id"], ["trades.portfolio_id", "trades.id"], ondelete="CASCADE"
+        ),
+        CheckConstraint("previous_fees >= 0", name="previous_fees_not_negative"),
+        CheckConstraint("applied_fees >= 0", name="applied_fees_not_negative"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    portfolio_id: Mapped[uuid.UUID] = mapped_column()
+    note_id: Mapped[uuid.UUID] = mapped_column()
+    trade_id: Mapped[uuid.UUID] = mapped_column()
+    previous_fees: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+    applied_fees: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+    previous_date: Mapped[date] = mapped_column(Date)
+    applied_date: Mapped[date] = mapped_column(Date)  # o pregão da nota, se a data mudou
+    previous_is_settlement: Mapped[bool] = mapped_column(Boolean)
 
 
 _FINANCE_KINDS = "('checking', 'savings', 'cash', 'credit_card')"

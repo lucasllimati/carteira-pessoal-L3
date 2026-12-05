@@ -42,6 +42,8 @@ LATER_TABLES = (
     "finance_imports",
     "finance_forecasts",
     "financial_goals",
+    "brokerage_notes",
+    "brokerage_note_fees",
 )
 _NAMES_QUERY = "SELECT tablename FROM pg_tables WHERE schemaname = 'public'"
 _IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,62}")

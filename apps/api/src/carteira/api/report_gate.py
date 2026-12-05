@@ -111,6 +111,15 @@ def get_finance_suggestions_gate() -> ReportGate:
     return _FINANCE_SUGGESTIONS_GATE
 
 
+# Notas de corretagem: abrir um PDF sobe um processo; uma por pessoa e duas no app.
+_NOTES_GATE = ReportGate()
+
+
+def get_notes_gate() -> ReportGate:
+    """Um por processo (substituível nos testes)."""
+    return _NOTES_GATE
+
+
 def get_profile_suggest_gate() -> ReportGate:
     """A mesma trava da busca de proventos (ADR 0012): uma busca na B3 por pessoa de cada
     vez e no máximo duas no processo, qualquer que seja a rota (substituível nos testes)."""

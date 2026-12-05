@@ -20,6 +20,7 @@ Toda importação e exclusão fica na auditoria (nome do arquivo e contagens, se
 """
 
 import hashlib
+import re
 import unicodedata
 import uuid
 from collections.abc import Mapping, Sequence
@@ -133,6 +134,17 @@ def event_dedupe_keys(events: Sequence[CorporateEvent]) -> list[str]:
 def clean_file_name(raw: str) -> str:
     cleaned = "".join(c for c in raw if not unicodedata.category(c).startswith("C"))
     return cleaned.strip()[-255:] or "arquivo"
+
+
+# 3 dígitos ou mais, mesmo com separadores (CPF 123.456.789-00, conta 12.345-6).
+_DIGITS = re.compile(r"\d(?:[\s./-]?\d){2,}")
+
+
+def safe_file_name(raw: str) -> str:
+    """Nome do arquivo sem sequências de 3 dígitos ou mais (com ou sem separadores):
+    bancos e corretoras põem o número da conta ou o CPF no nome (ex.:
+    `NU_12345678_01NOV.ofx`), e ele fica em claro na lista."""
+    return _DIGITS.sub("****", clean_file_name(raw))
 
 
 def _total_read(parsed: ParseResult) -> int:

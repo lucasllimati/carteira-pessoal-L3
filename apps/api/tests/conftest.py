@@ -7,7 +7,7 @@ as migrações do Alembic são aplicadas nele, e as tabelas são esvaziadas apó
 import base64
 import contextlib
 import os
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator, Sequence
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -100,6 +100,50 @@ def make_settings(env: AppEnv = AppEnv.LOCAL) -> Settings:
         postgres_password="db-password",
         allow_registration=True,
     )
+
+
+def make_pdf(pages: Sequence[str], *, size: tuple[int, int] = (700, 900)) -> bytes:
+    """PDF mínimo (Courier, uma linha de texto por linha), para as notas inventadas."""
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>",
+    ]
+    kids: list[int] = []
+    for page in pages:
+        shown = []
+        for index, line in enumerate(page.splitlines()):
+            if line.strip():
+                escaped = line.encode("cp1252").replace(b"\\", b"\\\\")
+                escaped = escaped.replace(b"(", b"\\(").replace(b")", b"\\)")
+                top = size[1] - 20 - index * 10
+                shown.append(b"BT /F1 7 Tf 20 %d Td (%s) Tj ET" % (top, escaped))
+        stream = b"\n".join(shown)
+        kids.append(len(objects) + 1)
+        objects.append(
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %d %d] "
+            b"/Resources << /Font << /F1 3 0 R >> >> /Contents %d 0 R >>"
+            % (size[0], size[1], len(objects) + 2)
+        )
+        objects.append(b"<< /Length %d >>\nstream\n%s\nendstream" % (len(stream), stream))
+    listed = b" ".join(b"%d 0 R" % number for number in kids)
+    objects[1] = b"<< /Type /Pages /Count %d /Kids [%s] >>" % (len(kids), listed)
+    out = bytearray(b"%PDF-1.4\n")
+    offsets: list[int] = []
+    for number, body in enumerate(objects, start=1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n%s\nendobj\n" % (number, body)
+    table = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1)
+    out += b"".join(b"%010d 00000 n \n" % offset for offset in offsets)
+    out += b"trailer\n<< /Size %d /Root 1 0 R >>\n" % (len(objects) + 1)
+    out += b"startxref\n%d\n%%%%EOF\n" % table
+    return bytes(out)
+
+
+@pytest.fixture
+def note_pdf() -> Callable[..., bytes]:
+    return make_pdf
 
 
 @pytest.fixture

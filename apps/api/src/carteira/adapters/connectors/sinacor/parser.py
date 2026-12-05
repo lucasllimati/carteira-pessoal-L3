@@ -10,7 +10,7 @@ repetem trechos do arquivo.
 
 import re
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from carteira.adapters.connectors.base import ParseError
@@ -20,6 +20,7 @@ from carteira.domain.ledger import TradeSide
 MAX_CHARS = 2_000_000
 MAX_PAGES = 200
 MAX_TRADES = 2000
+_MAX_SETTLEMENT = timedelta(days=10)  # D+2, com folga para feriados
 _CENT = Decimal("0.01")
 _ZERO = Decimal(0)
 _MONEY = r"(\d{1,3}(?:\.\d{3}){0,4},\d{2})"
@@ -82,7 +83,8 @@ def _header(lines: list[str]) -> tuple[str, date]:
 
 
 def _trade(line: str) -> NoteTrade:
-    found = _TRADE.search(line)
+    # Espaços repetidos fariam a expressão retroceder sem fim numa linha forjada.
+    found = _TRADE.search(" ".join(line.split()))
     if found is None:
         raise _NoteError("há um negócio em mercado ou formato ainda não suportado.")
     words = found["spec"].split()
@@ -127,6 +129,9 @@ def _close(number: str, day: date, trades: list[NoteTrade], text: str) -> Broker
     if abs(traded - stated) > _CENT or all(abs(gap) > _CENT for gap in gaps) or costs < 0:
         raise _NoteError("os totais da nota não fecham com os negócios e as taxas lidas.")
     settles = _date(settlement[1])
+    # A data do pregão pode substituir a do lançamento: tem de combinar com a liquidação.
+    if not day <= settles <= day + _MAX_SETTLEMENT:
+        raise _NoteError("as datas de pregão e liquidação não combinam.")
     return BrokerageNote(number, day, settles, tuple(trades), costs, withheld)
 
 
