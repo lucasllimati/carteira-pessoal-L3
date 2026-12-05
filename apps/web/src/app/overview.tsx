@@ -13,6 +13,7 @@ import {
 import { ColumnChart } from "@/components/charts/column-chart";
 import { CurrencySwitch } from "@/components/currency-switch";
 import { EmptyPortfolio, SignedMoney, SignedPercent } from "@/components/finance";
+import { GoalMilestones } from "@/components/goal-milestones";
 import { MonthNumbers } from "@/components/finance-month";
 import { BudgetIcon, ReserveIcon } from "@/components/icons";
 import { LoadError } from "@/components/load-error";
@@ -158,6 +159,7 @@ export function Overview() {
         </div>
       </div>
       <StaleBalances holdings={data.holdings} />
+      <GoalMilestones currency={currency} />
       {showNetWorth &&
         (isMain ? (
           <NetWorthCard

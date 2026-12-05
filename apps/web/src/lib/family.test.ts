@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { positionRows, receivedMonths, shareCurrencies } from "./family";
+import { classShares, positionRows, receivedMonths, shareCurrencies } from "./family";
 
 const position = (
   ticker: string,
@@ -56,5 +56,24 @@ describe("receivedMonths", () => {
     expect(result).toHaveLength(12);
     expect(result[0].month).toBe("2025-02");
     expect(result.at(-1)?.month).toBe("2026-01");
+  });
+});
+
+describe("classShares", () => {
+  it("soma o valor por classe e diz a fatia de cada uma, da maior à menor", () => {
+    const rows = [
+      { asset_class: "fiis", value: "100.00" },
+      { asset_class: "acoes", value: "250.00" },
+      { asset_class: "fiis", value: "50.00" },
+    ];
+
+    expect(classShares(rows)).toEqual([
+      { assetClass: "acoes", value: "250.00", share: "62.5" },
+      { assetClass: "fiis", value: "150.00", share: "37.5" },
+    ]);
+  });
+
+  it("sem valor, não há fatia", () => {
+    expect(classShares([])).toEqual([]);
   });
 });

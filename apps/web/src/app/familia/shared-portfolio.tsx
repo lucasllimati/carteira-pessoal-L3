@@ -12,7 +12,7 @@ import { usePortfolio } from "@/components/portfolio-provider";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import { CLASS_LABEL } from "@/lib/classes";
-import { positionRows, receivedMonths, shareCurrencies } from "@/lib/family";
+import { classShares, positionRows, receivedMonths, shareCurrencies } from "@/lib/family";
 import { currentMonth } from "@/lib/finance";
 import type { CurrencyCode } from "@/lib/format";
 import {
@@ -130,6 +130,32 @@ function Content({ view }: { view: api.SharedView }) {
           ]}
         />
       </div>
+
+      {rows.length > 0 && (
+        <section aria-labelledby="compartilhada-classes" className={CARD}>
+          <h2 id="compartilhada-classes" className="font-display text-lg font-semibold">
+            Ativos por classe
+          </h2>
+          <ul className="flex flex-col gap-3">
+            {classShares(rows).map((slice) => (
+              <li key={slice.assetClass} className="flex flex-col gap-1 text-sm">
+                <p className="flex items-baseline justify-between gap-3">
+                  <span className="font-semibold">{CLASS_LABEL[slice.assetClass]}</span>
+                  <span className="tabular-nums">
+                    {money(slice.value)} · {formatShare(slice.share, hidden)}
+                  </span>
+                </p>
+                <span aria-hidden="true" className="bg-mist h-1.5 rounded-full">
+                  <span
+                    className="bg-brand block h-full rounded-full"
+                    style={{ width: `${hidden ? 0 : toChartNumber(slice.share)}%` }}
+                  />
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section aria-labelledby="compartilhada-ativos" className={CARD}>
         <h2 id="compartilhada-ativos" className="font-display text-lg font-semibold">

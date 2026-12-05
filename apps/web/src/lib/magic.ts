@@ -142,3 +142,16 @@ export function parseSteps(
   if (parsed.length > MAX_STEPS) return { error: `A meta tem no máximo ${MAX_STEPS} etapas.` };
   return { steps: parsed.sort(compareDecimal) };
 }
+
+/** O que já foi alcançado, para o aviso da Visão geral. */
+export function milestones(assets: MagicAsset[], basis: MagicBasisKey) {
+  const tickers = (keep: (asset: MagicAsset) => boolean) =>
+    assets
+      .filter(keep)
+      .map((a) => a.ticker)
+      .sort((a, b) => a.localeCompare(b));
+  return {
+    goalsDone: tickers((a) => a.goal?.done === true),
+    magicReached: tickers((a) => isReached(a.bases[basis])),
+  };
+}

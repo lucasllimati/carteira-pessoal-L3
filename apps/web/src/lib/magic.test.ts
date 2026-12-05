@@ -9,6 +9,7 @@ import {
   goalsSummary,
   isReached,
   magicSummary,
+  milestones,
   parseSteps,
   sortAssets,
 } from "./magic";
@@ -159,5 +160,21 @@ describe("bases", () => {
   it("explains the year average with the current month as divisor", () => {
     expect(basisExplanation("year_average", "2026-12")).toContain("÷ 12");
     expect(basisExplanation("year_average", "2026-04")).toContain("÷ 4");
+  });
+});
+
+describe("milestones", () => {
+  it("lista os ativos com todas as etapas alcançadas e os que chegaram ao número mágico", () => {
+    const assets = [
+      asset("BBBB11", basis({ missing_quantity: "0" }), { goal: goal({ done: true }) }),
+      asset("AAAA11", basis({ missing_quantity: "0" })),
+      asset("CCCC11", basis(), { goal: goal({ done: false }) }),
+      asset("DDDD11", null),
+    ];
+
+    expect(milestones(assets, "year_average")).toEqual({
+      goalsDone: ["BBBB11"],
+      magicReached: ["AAAA11", "BBBB11"],
+    });
   });
 });
