@@ -413,6 +413,8 @@ const ACTION_LABEL: Record<string, string> = {
   "holding.entry_deleted": "Movimento excluído",
   "reserve.goal_set": "Meta da reserva definida",
   "objective.saved": "Objetivo salvo",
+  "lending_note.imported": "Notas de aluguel enviadas",
+  "lending_note.deleted": "Contrato de aluguel apagado",
   "finance.transaction_marked": "Etiquetas ou conferência",
   "objective.deleted": "Objetivo apagado",
   "reserve.goal_deleted": "Meta da reserva removida",

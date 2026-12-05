@@ -58,6 +58,7 @@ const GROUPS: { label: string | null; items: NavItem[] }[] = [
       POSITIONS,
       { href: "/analise", label: "Análise", Icon: AnalysisIcon },
       INCOME,
+      { href: "/aluguel", label: "Aluguel de ações", Icon: IncomeIcon },
       { href: "/metas", label: "Metas por ativo", Icon: TargetIcon },
       { href: "/imposto", label: "Imposto de renda", Icon: TaxIcon },
       { href: "/fechamento", label: "Fechamento do mês", Icon: CalendarIcon },

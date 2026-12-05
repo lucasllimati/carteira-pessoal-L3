@@ -386,6 +386,53 @@ export const listNotes = () => request<SavedNote[]>("/imports/brokerage-notes");
 export const undoNote = (id: string) =>
   request<NoteUndone>(`/imports/brokerage-notes/${encodeURIComponent(id)}`, { method: "DELETE" });
 
+export type LendingSettlement = {
+  id: string;
+  note_number: string;
+  lender: boolean;
+  ticker: string;
+  opened_on: string;
+  due_on: string;
+  settled_on: string;
+  rate: string;
+  quantity_original: number;
+  quantity_settled: number;
+  quantity_open: number;
+  contract_value: string;
+  gross: string;
+  /** Com o sinal impresso na nota. */
+  withheld: string;
+  net: string;
+};
+export type LendingYear = {
+  year: number;
+  count: number;
+  gross: string;
+  withheld: string;
+  net: string;
+};
+export type Lending = {
+  open: LendingSettlement[];
+  years: LendingYear[];
+  settlements: LendingSettlement[];
+};
+export type LendingSheet = { file: number; line: number; message: string };
+export type LendingSaved = {
+  saved: number;
+  repeated: number;
+  files: { contracts: number; error: string | null; code: string | null }[];
+  errors: LendingSheet[];
+  warnings: LendingSheet[];
+};
+export const getLending = () => request<Lending>("/imports/lending-notes");
+export const uploadLendingNotes = (files: File[], password: string) =>
+  request<LendingSaved>("/imports/lending-notes", {
+    method: "POST",
+    body: noteForm(files, password),
+  });
+export const deleteLendingSettlement = (id: string) =>
+  request<void>(`/imports/lending-notes/${encodeURIComponent(id)}`, { method: "DELETE" });
+
 export const listImports = () => request<ImportSummary[]>("/imports");
 export const deleteImport = (id: string) =>
   request<void>(`/imports/${encodeURIComponent(id)}`, { method: "DELETE" });

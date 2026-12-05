@@ -36,3 +36,4 @@ Páginas protegidas por login exportam `instant = false`: a moldura mostra login
 Novas rotas: crie uma pasta com `page.tsx` e o README dela, e adicione o item em `components/app-shell.tsx`.
 
 - `objetivos/`: objetivos com nome e prazo (`/objetivos`).
+- `aluguel/`: aluguel de ações pelas notas de empréstimo (`/aluguel`).
