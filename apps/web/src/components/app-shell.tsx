@@ -136,7 +136,7 @@ function SideLink({ item, pathname }: { item: NavItem; pathname: string }) {
     <Link
       href={item.href}
       aria-current={active ? "page" : undefined}
-      className={`focus-visible:outline-brand flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium focus-visible:outline-2 ${
+      className={`focus-visible:outline-brand flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium focus-visible:outline-2 [@media(max-height:900px)]:py-1.5 ${
         active ? "bg-surface text-ink" : "text-muted hover:bg-surface/60 hover:text-ink"
       }`}
     >
@@ -191,16 +191,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         <aside
           aria-label="Menu lateral"
-          className="sticky top-0 hidden h-screen w-56 shrink-0 flex-col px-3 py-6 lg:flex print:hidden"
+          className="sticky top-0 hidden h-screen w-56 shrink-0 flex-col px-3 py-6 lg:flex print:hidden [@media(max-height:900px)]:py-3"
         >
-          <Link href="/" className="mb-8 px-2" aria-label="Carteira: visão geral">
+          <Link
+            href="/"
+            className="mb-8 px-2 [@media(max-height:900px)]:mb-3"
+            aria-label="Carteira: visão geral"
+          >
             <Wordmark />
           </Link>
           <nav aria-label="Principal" className="flex flex-1 flex-col overflow-y-auto">
             {GROUPS.map((group) => (
               <div key={group.label ?? "principal"} className="flex flex-col gap-0.5">
                 {group.label && (
-                  <p className="text-muted mt-6 mb-1.5 px-3 text-xs">{group.label}</p>
+                  <p className="text-muted mt-6 mb-1.5 px-3 text-xs [@media(max-height:900px)]:mt-3 [@media(max-height:900px)]:mb-0.5">
+                    {group.label}
+                  </p>
                 )}
                 {group.items.map((item) => (
                   <SideLink key={item.href} item={item} pathname={pathname} />
@@ -208,7 +214,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
             ))}
           </nav>
-          <div className="border-line mt-6 flex flex-col gap-1 border-t pt-4">
+          <div className="border-line mt-6 flex flex-col gap-1 border-t pt-4 [@media(max-height:900px)]:mt-2 [@media(max-height:900px)]:gap-0 [@media(max-height:900px)]:pt-2">
             <Link
               href={ACCOUNT.href}
               aria-current={isActive(pathname, ACCOUNT.href) ? "page" : undefined}
@@ -239,10 +245,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="bg-bg/85 sticky top-0 z-20 flex w-full max-w-[1600px] items-center justify-between gap-3 px-4 py-3 backdrop-blur sm:px-6 lg:px-8 lg:pt-6 print:hidden">
-            <Link href="/" className="lg:hidden" aria-label="Carteira: visão geral">
+            <Link href="/" className="hidden sm:block lg:hidden" aria-label="Carteira: visão geral">
               <BrandMark className="size-8" />
             </Link>
-            <p className="font-display min-w-0 flex-1 truncate text-xl font-semibold lg:text-2xl">
+            <p className="font-display min-w-0 flex-1 truncate text-lg font-semibold sm:text-xl lg:text-2xl">
               {current?.label ?? "Carteira"}
             </p>
             <div className="flex shrink-0 items-center gap-2">
