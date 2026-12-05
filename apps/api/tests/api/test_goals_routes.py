@@ -55,7 +55,7 @@ def test_another_person_sees_and_deletes_nothing_of_mine(api: TestClient) -> Non
 
     assert goals(api) == []
     assert api.delete("/goals/passive_income", headers=WEB).status_code == 404
-    assert export["version"] == 22
+    assert export["version"] == 23
     assert export["financial_goals"] == [
         {"kind": "passive_income", "target": "3000.00", "target_month": "2031-01"}
     ]

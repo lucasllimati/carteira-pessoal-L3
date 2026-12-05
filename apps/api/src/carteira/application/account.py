@@ -64,7 +64,8 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v21: + anúncios de proventos com data com por vir (`income_announcements`).
 # v22: + notas de corretagem aplicadas (`brokerage_notes`: número, datas, totais e o que
 #      mudou em cada lançamento).
-EXPORT_VERSION: Final = 22
+# v23: + a parte de cada venda no IRRF impresso na nota (`withheld`).
+EXPORT_VERSION: Final = 23
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -129,6 +130,7 @@ def _notes_export(notes: BrokerageNoteRepository, user_id: uuid.UUID) -> list[Js
                     "previous_date": fee.previous_date.isoformat(),
                     "applied_date": fee.applied_date.isoformat(),
                     "previous_is_settlement": fee.previous_is_settlement,
+                    "withheld": None if fee.withheld is None else str(fee.withheld),
                 }
                 for fee in changed.get(row.id, [])
             ],

@@ -18,13 +18,14 @@ from collections import Counter
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import date
-from decimal import ROUND_DOWN, ROUND_HALF_EVEN, Decimal, localcontext
+from decimal import ROUND_DOWN, ROUND_HALF_EVEN, ROUND_UP, Decimal, localcontext
 from enum import StrEnum
 from operator import itemgetter
 
 from carteira.domain.errors import DomainError
 from carteira.domain.ledger import TradeSide
 from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT
+from carteira.domain.tax.rules import WITHHOLDING_RATE, in_force, monthly_rules_cover
 
 MAX_SAME = 1000  # lançamentos do mesmo lado, quantidade e preço num dia
 MAX_OFFERED = 50  # candidatos mostrados numa linha ambígua
@@ -54,6 +55,33 @@ class BrokerageNote:
     trades: tuple[NoteTrade, ...]
     costs: Decimal  # despesas destacadas na nota, o que se reparte (sem o IRRF)
     withheld: Decimal  # IRRF informado na nota
+    # O "Líquido para" confirma o IRRF impresso (saiu do dinheiro, ou a nota diz zero): só
+    # assim ele vale como imposto retido (caso irrf-007).
+    withheld_retained: bool = False
+
+
+def withholding_within_law(withheld: Decimal, trades: Sequence[NoteTrade], day: date) -> bool:
+    """O IRRF impresso cabe no que a lei manda reter das vendas da nota (0,005%, Lei
+    11.033/2004, art. 2º, § 1º), com um centavo de folga para o arredondamento da
+    corretora. Sem regra para a data, não cabe."""
+    if not monthly_rules_cover(day):
+        return False
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        sold = sum((t.value for t in trades if t.side is TradeSide.SELL), _ZERO)
+        ceiling = (sold * in_force(WITHHOLDING_RATE, day)).quantize(_CENT, ROUND_UP) + _CENT
+    return withheld <= ceiling
+
+
+def apportion_withholding(note: BrokerageNote) -> list[Decimal | None]:
+    """O IRRF da nota repartido entre as vendas dela, pelo valor, fechando no centavo
+    (caso irrf-006), na ordem das linhas. Compra não leva; sem a confirmação do líquido,
+    nenhuma venda leva valor e o imposto segue estimado."""
+    if not note.withheld_retained:
+        return [None] * len(note.trades)
+    sales = [i for i, trade in enumerate(note.trades) if trade.side is TradeSide.SELL]
+    shares = apportion([note.trades[i] for i in sales], note.withheld)
+    found = dict(zip(sales, shares, strict=True))
+    return [found.get(index) for index in range(len(note.trades))]
 
 
 @dataclass(frozen=True, slots=True)

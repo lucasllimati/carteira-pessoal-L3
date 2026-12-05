@@ -652,3 +652,119 @@ def test_applying_again_survives_a_sale_made_after_the_new_date(
 
     assert (done["notes"], done["dates_kept"]) == (2, True)
     assert saved(api)["ABCD11"] == ("2026-03-10", "4.99", False)
+
+
+def june(api: TestClient) -> dict[str, Any]:
+    months = api.get("/tax/monthly", headers=WEB).json()["months"]
+    return next(m for m in months if m["month"] == "2026-03")
+
+
+def test_the_monthly_tax_uses_the_withholding_printed_on_the_note(
+    api: TestClient, note_pdf: MakePdf
+) -> None:
+    sign_up(api)
+    trade(api, "2026-01-05", "WXYZ4", "100", "4.00")
+    trade(api, "2026-03-10", "WXYZ4", "100", "5.50", side="sell")
+
+    before = june(api)
+    apply(api, note_pdf([SELL]))
+    after = june(api)
+    [exported] = api.get("/account/export", headers=WEB).json()["brokerage_notes"]
+    assert [item["withheld"] for item in exported["trades"]] == ["0.02"]
+    api.delete(f"{URL}/{notes(api)[0]['id']}", headers=WEB)
+    undone = june(api)
+
+    assert (before["withholding"], before["withholding_noted"]) == ("0.00", "0.00")
+    assert (after["withholding"], after["withholding_noted"]) == ("0.02", "0.02")
+    assert (undone["withholding"], undone["withholding_noted"]) == ("0.00", "0.00")
+
+
+def test_editing_the_sale_keeps_the_withholding_of_the_note(
+    api: TestClient, note_pdf: MakePdf
+) -> None:
+    sign_up(api)
+    trade(api, "2026-01-05", "WXYZ4", "100", "4.00")
+    sale = trade(api, "2026-03-10", "WXYZ4", "100", "5.50", side="sell")
+    apply(api, note_pdf([SELL]))
+    body = {
+        "trade_date": "2026-03-10",
+        "ticker": "WXYZ4",
+        "side": "sell",
+        "quantity": "100",
+        "unit_price": "5.50",
+        "fees": "0.20",
+    }
+
+    assert api.put(f"/trades/{sale}", json=body, headers=WEB).status_code == 200
+
+    assert june(api)["withholding_noted"] == "0.02"
+
+
+def noted_by_month(api: TestClient) -> set[str]:
+    months = api.get("/tax/monthly", headers=WEB).json()["months"]
+    return {month["withholding_noted"] for month in months}
+
+
+@pytest.mark.fiscal
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("trade_date", "2026-04-10"),
+        ("quantity", "90"),
+        ("unit_price", "5.60"),
+        ("ticker", "ZZZZ4"),
+        ("side", "buy"),
+    ],
+)
+@pytest.mark.parametrize("imported", [False, True], ids=["manual", "from-file"])
+def test_changing_the_sale_itself_drops_the_withholding_of_the_note(
+    api: TestClient, note_pdf: MakePdf, field: str, value: str, imported: bool
+) -> None:
+    """irrf-007: a parte no IRRF é daquela venda; se o negócio muda, volta a estimar."""
+    sign_up(api)
+    trade(api, "2026-01-06", "ZZZZ4", "100", "4.00")
+    if imported:
+        rows = [
+            "data;ticker;operacao;quantidade;preco;custos",
+            "05/01/2026;WXYZ4;compra;100;4,00;0",
+            "10/03/2026;WXYZ4;venda;100;5,50;0",
+        ]
+        files = {"file": ("c.csv", chr(10).join(rows), "text/csv")}
+        assert api.post("/imports", files=files, headers=WEB).status_code == 201
+        [sale] = [t["id"] for t in api.get("/trades", headers=WEB).json() if t["side"] == "sell"]
+    else:
+        trade(api, "2026-01-05", "WXYZ4", "100", "4.00")
+        sale = trade(api, "2026-03-10", "WXYZ4", "100", "5.50", side="sell")
+    apply(api, note_pdf([SELL]))
+    assert june(api)["withholding_noted"] == "0.02"
+    body = {
+        "trade_date": "2026-03-10",
+        "ticker": "WXYZ4",
+        "side": "sell",
+        "quantity": "100",
+        "unit_price": "5.50",
+        "fees": "0.18",
+    }
+
+    response = api.put(f"/trades/{sale}", json={**body, field: value}, headers=WEB)
+
+    assert response.status_code == 200, response.text
+    assert noted_by_month(api) <= {"0.00"}
+    [exported] = api.get("/account/export", headers=WEB).json()["brokerage_notes"]
+    assert [item["withheld"] for item in exported["trades"]] == [None]
+
+
+@pytest.mark.fiscal
+def test_lines_the_exchange_joined_add_up_their_withholding(
+    api: TestClient, note_pdf: MakePdf
+) -> None:
+    """irrf-006: duas linhas da nota que a B3 juntou num lançamento levam a soma das partes."""
+    sign_up(api)
+    trade(api, "2026-01-05", "WXYZ4", "100", "4.00")
+    trade(api, "2026-03-10", "WXYZ4", "100", "5.50", side="sell")
+    [line] = [row for row in SELL.splitlines() if "-BOVESPA " in row]
+    half = line.replace("N2 100 ", "N2 50 ").replace("550,00 C", "275,00 C")
+
+    apply(api, note_pdf([SELL.replace(line, chr(10).join([half, half]))]))
+
+    assert june(api)["withholding_noted"] == "0.02"

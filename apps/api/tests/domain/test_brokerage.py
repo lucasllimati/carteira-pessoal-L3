@@ -8,11 +8,13 @@ import pytest
 from carteira.domain.brokerage import (
     MAX_OFFERED,
     MAX_SAME,
+    BrokerageNote,
     Known,
     MatchStatus,
     NoteTrade,
     TooManyAlikeError,
     apportion,
+    apportion_withholding,
     earlier_picks,
     match_trades,
 )
@@ -180,3 +182,22 @@ def test_lines_that_b3_added_together_match_one_trade() -> None:
     found = match_trades(lines, [known("a", "100", "10.00")], PREGAO, LIQUIDA)
 
     assert [(m.status, m.keys) for m in found] == [(MatchStatus.MATCHED, ("a",))] * 2
+
+
+@pytest.mark.fiscal
+@pytest.mark.parametrize(
+    ("retained", "shares"),
+    [(True, ["0.03", "0.03", "0.02", None]), (False, [None, None, None, None])],
+)
+def test_the_withholding_of_a_note_is_shared_by_its_sales_only(
+    retained: bool, shares: list[str | None]
+) -> None:
+    """irrf-006. IRRF de R$ 0,08 em três vendas iguais e uma compra: fecha no centavo."""
+    sale = trade("55", "10.00", side=TradeSide.SELL)
+    lines = (sale, sale, sale, trade("100", "10.00"))
+    day = date(2026, 3, 10)
+    note = BrokerageNote("1", day, day, lines, Decimal(0), Decimal("0.08"), retained)
+
+    found = apportion_withholding(note)
+
+    assert found == [None if s is None else Decimal(s) for s in shares]

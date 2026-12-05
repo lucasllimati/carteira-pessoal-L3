@@ -4,7 +4,7 @@ Validado em 20/11/2026 nas fontes oficiais. `confirmado` = conferido; `aberta` =
 
 | Categoria | Alíquota | Isenção | IRRF | Compensação | Fonte | Status |
 |---|---|---|---|---|---|---|
-| Ações, operações comuns | 15% | Alienações de ações no mês ≤ R$ 20.000 (só ações; ouro tem limite próprio) | 0,005% da alienação | Com qualquer operação comum (à vista, opções, futuro, termo) | Lei 11.033/2004, arts. 2º, II e 3º, I; IN RFB 1.585/2015, arts. 57, 59 e 64; Perguntão 2026, perguntas 707 e 709 | confirmado |
+| Ações, operações comuns | 15% | Alienações de ações no mês ≤ R$ 20.000 (só ações; ouro tem limite próprio) | 0,005% da alienação | Com qualquer operação comum (à vista, opções, futuro, termo) | Lei 11.033/2004, arts. 2º, II e 3º, I; IN RFB 1.585/2015, arts. 57, 59, 63 e 64; Perguntão 2026, perguntas 706, 707 e 709 | confirmado |
 | Day trade | 20% | Nenhuma | 1% do resultado | Só com day trade | IN RFB 1.585/2015, art. 65 | confirmado (não implementado: o ledger recusa day trade) |
 | FII / Fiagro | 20% | Nenhuma | 0,005% da alienação | Só com FII/Fiagro | Lei 8.668/1993, arts. 18 e 20-D; IN RFB 1.585/2015, arts. 37 e 63 | confirmado (Fiagro: compensação parcial, dúvida 13) |
 | ETF de renda variável | 15% | Nenhuma (não entra no limite) | 0,005% | Com operações comuns | IN RFB 1.585/2015, arts. 27, 56 e 59, § 2º | confirmado |
@@ -19,7 +19,7 @@ Validado em 20/11/2026 nas fontes oficiais. `confirmado` = conferido; `aberta` =
 - Apuração mensal; o prejuízo carrega sem prazo e não volta para meses anteriores (perguntas 710 e 711). O programa **não** traz o prejuízo do ano anterior para janeiro: informe no Demonstrativo.
 - Prejuízo em mês isento é compensável, desde que informado no Demonstrativo (IN, art. 59, § 1º; pergunta 729).
 - O limite de R$ 20 mil usa a data do pregão (pergunta 745) e vale por pessoa (IN, art. 59, § 3º).
-- IRRF de 0,005%: dispensado quando a soma do imposto do mês é ≤ R$ 1,00 (Lei 11.033, art. 2º, §§ 4º e 5º). Abate o imposto do mês e, se sobrar, o dos meses seguintes até dezembro; o saldo vai para a declaração (art. 2º, § 7º; Ajuda do IRPF 2026).
+- IRRF de 0,005%: dispensado quando a soma do imposto do mês é ≤ R$ 1,00 (Lei 11.033, art. 2º, §§ 4º e 5º). Abate o imposto do mês e, se sobrar, o dos meses seguintes até dezembro; o saldo vai para a declaração (art. 2º, § 7º; Ajuda do IRPF 2026). Venda com nota aplicada usa o IRRF que a nota mostra como descontado (casos irrf-006 e irrf-007); as demais são estimadas.
 - Eventos: desdobramento e grupamento ajustam quantidade e PM sem mudar o custo total; bonificação entra pelo custo atribuído pela companhia (Lei 9.249/1995, art. 10, § 1º). Leilão de frações: dúvida 6.
 
 ## Mudanças recentes

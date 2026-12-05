@@ -320,6 +320,8 @@ export type NotePreview = {
   settlement_date: string;
   costs: string;
   withheld: string;
+  /** O IRRF impresso saiu do líquido da nota: vale na apuração do imposto. */
+  withheld_retained: boolean;
   applied: boolean;
   lines: NoteLine[];
 };
@@ -881,6 +883,10 @@ export type TaxMonth = {
   pools: TaxPoolMonth[];
   tax_due: string;
   withholding: string;
+  /** A parte do `withholding` que veio impressa nas notas de corretagem. */
+  withholding_noted: string;
+  /** Pelas vendas do mês: todas com nota, nenhuma, ou parte. */
+  withholding_source: "notes" | "estimated" | "mixed";
   withholding_used: string;
   withholding_left: string;
   carried_in: string;

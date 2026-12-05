@@ -35,6 +35,7 @@ from carteira.domain.brokerage import (
     MatchStatus,
     NoteTrade,
     apportion,
+    apportion_withholding,
     earlier_picks,
     match_trades,
 )
@@ -100,6 +101,15 @@ class PlannedLine:
     fee: Decimal
     match: Match
     previous: str | None  # nota já aplicada: o lançamento que esta linha ambígua tinha
+    withheld: Decimal | None  # só na venda: a parte dela no IRRF da nota
+
+
+@dataclass(frozen=True, slots=True)
+class _Share:
+    """O que as linhas escolhidas levam a um lançamento."""
+
+    fee: Decimal
+    withheld: Decimal | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -268,7 +278,9 @@ def _plan(
         used |= {uuid.UUID(m.keys[0]) for m in matches if m.status is MatchStatus.MATCHED}
         shares = apportion(note.trades, note.costs)
         picks = earlier_picks(matches, changed.get(own, ()))
-        found = tuple(map(PlannedLine, note.trades, shares, matches, picks))
+        found = tuple(
+            map(PlannedLine, note.trades, shares, matches, picks, apportion_withholding(note))
+        )
         planned.append(PlannedNote(key, note, existing is not None, found, source))
     return planned, rows
 
@@ -288,8 +300,8 @@ def preview(
 
 def _resolve(
     planned: Sequence[PlannedNote], assignments: Sequence[Assignment]
-) -> dict[str, dict[uuid.UUID, Decimal]]:
-    """Nota → lançamento → taxas, conferindo cada escolha contra o casamento."""
+) -> dict[str, dict[uuid.UUID, _Share]]:
+    """Nota → lançamento → taxas e IRRF, conferindo cada escolha contra o casamento."""
     lines = {(p.key, i): line for p in planned for i, line in enumerate(p.lines)}
     matched: dict[str, set[tuple[str, int]]] = {}  # lançamento → as linhas que casaram nele
     for spot, found in lines.items():
@@ -297,7 +309,7 @@ def _resolve(
             matched.setdefault(found.match.keys[0], set()).add(spot)
     picked: dict[uuid.UUID, set[tuple[str, int]]] = {}
     seen: set[tuple[str, int]] = set()
-    fees: dict[str, dict[uuid.UUID, Decimal]] = {}
+    fees: dict[str, dict[uuid.UUID, _Share]] = {}
     for choice in assignments:
         spot = (choice.note, choice.line)
         line = lines.get(spot)
@@ -306,7 +318,11 @@ def _resolve(
         seen.add(spot)
         picked.setdefault(choice.trade_id, set()).add(spot)
         note = fees.setdefault(choice.note, {})
-        note[choice.trade_id] = note.get(choice.trade_id, Decimal(0)) + line.fee
+        had = note.get(choice.trade_id, _Share(Decimal(0), None))
+        held = had.withheld
+        if line.withheld is not None:
+            held = line.withheld + (held or Decimal(0))
+        note[choice.trade_id] = _Share(had.fee + line.fee, held)
     for trade_id, spots in picked.items():
         group = matched.get(str(trade_id), set())
         if len(group) > 1 and spots != group:
@@ -321,7 +337,7 @@ def _write(
     note: BrokerageNoteRow,
     trade: TradeRow,
     *,
-    fee: Decimal,
+    share: _Share,
 ) -> _DateChange:
     """Grava a taxa (e o pregão) num lançamento, guardando o que havia antes."""
     # O que veio na data de liquidação passa para o pregão; data que a pessoa corrigiu fica.
@@ -333,13 +349,14 @@ def _write(
         note_id=note.id,
         trade_id=trade.id,
         previous_fees=trade.fees,
-        applied_fees=fee,
+        applied_fees=share.fee,
+        withheld=share.withheld,
         previous_date=before[0],
         applied_date=day,
         previous_is_settlement=before[1],
     )
     notes_repo.add_fee(record)
-    trade.fees = fee
+    trade.fees = share.fee
     trade.trade_date = day
     trade.is_settlement_date = before[1] and not settled
     return _DateChange(trade, *before, record)
@@ -480,11 +497,11 @@ def apply_notes(
                 dedupe_key=item.key,
             )
         )
-        for trade_id, fee in fees[item.key].items():
+        for trade_id, share in fees[item.key].items():
             trade = repos.ledger.get_trade(user_id, trade_id)
             if trade is None:
                 raise NoteChoiceError(_STALE)
-            change = _write(notes_repo, row, trade, fee=fee)
+            change = _write(notes_repo, row, trade, share=share)
             origin = touched.get(trade.id)
             if origin is not None:
                 change = replace(change, day=origin.day, is_settlement=origin.is_settlement)

@@ -10,6 +10,7 @@ import {
   readable,
   takenElsewhere,
   tally,
+  withheldText,
 } from "./brokerage";
 
 function line(status: NoteLine["status"], ...trades: string[]): NoteLine {
@@ -36,6 +37,7 @@ function preview(...lines: NoteLine[]): NotesPreview {
     settlement_date: "2026-03-12",
     costs: "1.00",
     withheld: "0.00",
+    withheld_retained: true,
     applied: false,
     lines,
   };
@@ -115,5 +117,34 @@ describe("vários arquivos de uma vez", () => {
     expect(tally(found)).toEqual({ matched: 1, ambiguous: 1, missing: 1 });
     expect(needsAttention(found.notes[0])).toBe(true);
     expect(needsAttention(preview(line("matched", "a")).notes[0])).toBe(false);
+  });
+});
+
+describe("IRRF da nota", () => {
+  const note = (withheld: string, retained: boolean, side: "buy" | "sell" = "sell") => ({
+    withheld,
+    withheld_retained: retained,
+    lines: [{ ...line("matched", "a"), side }],
+  });
+
+  it("diz que foi retido quando a nota confirma", () => {
+    expect(withheldText(note("0.02", true), "R$ 0,02")).toBe(
+      "IRRF retido: R$ 0,02 (imposto adiantado: não entra no preço médio e abate o IR).",
+    );
+  });
+
+  it("avisa que a estimativa continua quando a nota não confirma", () => {
+    expect(withheldText(note("0.02", false), "R$ 0,02")).toContain(
+      "a tela Imposto segue com a estimativa",
+    );
+  });
+
+  it("avisa quando a nota informa zero numa venda", () => {
+    expect(withheldText(note("0.00", true), "R$ 0,00")).toContain("sem estimativa");
+  });
+
+  it("não diz nada de uma compra ou de uma nota sem a linha", () => {
+    expect(withheldText(note("0.00", true, "buy"), "R$ 0,00")).toBeNull();
+    expect(withheldText(note("0.00", false), "R$ 0,00")).toBeNull();
   });
 });

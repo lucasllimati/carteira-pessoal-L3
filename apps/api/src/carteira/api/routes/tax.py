@@ -23,7 +23,7 @@ from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from datetime import date
 from decimal import Decimal
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel, ConfigDict, Field
@@ -117,6 +117,8 @@ class MonthOut(BaseModel):
     pools: list[PoolOut]
     tax_due: str
     withholding: str
+    withholding_noted: str
+    withholding_source: Literal["notes", "estimated", "mixed"]
     withholding_used: str
     withholding_left: str
     carried_in: str
@@ -225,6 +227,8 @@ def _month_out(
         pools=[_pool_out(pool, item.pools[pool]) for pool in TaxPool],
         tax_due=money_out(item.tax_due),
         withholding=money_out(item.withholding),
+        withholding_noted=money_out(item.withholding_noted),
+        withholding_source=item.withholding_source.value,
         withholding_used=money_out(item.withholding_used),
         withholding_left=money_out(item.withholding_left),
         carried_in=money_out(item.carried_in),

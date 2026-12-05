@@ -142,7 +142,7 @@ def test_export_v8_lists_portfolios_and_tags_each_row(
 
     body = api.get("/account/export", headers=WEB).json()
 
-    assert body["version"] == 22
+    assert body["version"] == 23
     names = {p["id"]: (p["name"], p["is_main"]) for p in body["portfolios"]}
     assert names[second] == ("Carteira 2", False)
     assert sorted(names.values()) == [("Carteira 2", False), ("Carteira principal", True)]

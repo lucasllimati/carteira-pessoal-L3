@@ -14,7 +14,7 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from carteira.adapters.connectors.base import ParseError
-from carteira.domain.brokerage import BrokerageNote, NoteTrade
+from carteira.domain.brokerage import BrokerageNote, NoteTrade, withholding_within_law
 from carteira.domain.ledger import TradeSide
 
 MAX_CHARS = 2_000_000
@@ -132,7 +132,14 @@ def _close(number: str, day: date, trades: list[NoteTrade], text: str) -> Broker
     # A data do pregão pode substituir a do lançamento: tem de combinar com a liquidação.
     if not timedelta(0) <= settles - day <= _MAX_SETTLEMENT:
         raise _NoteError("as datas de pregão e liquidação não combinam.")
-    return BrokerageNote(number, day, settles, tuple(trades), costs, withheld)
+    # Só se compensa o que foi retido: o valor impresso conta quando saiu do líquido e
+    # cabe no que a lei manda reter (um número lido errado não zera o DARF).
+    retained = (
+        found is not None
+        and (withheld == 0 or abs(gaps[1]) < abs(gaps[0]))
+        and withholding_within_law(withheld, trades, day)
+    )
+    return BrokerageNote(number, day, settles, tuple(trades), costs, withheld, retained)
 
 
 def _sheet(

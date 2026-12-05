@@ -13,7 +13,7 @@ O único dado fiscal guardado é o prejuízo a compensar de antes do primeiro la
 
 import uuid
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 
@@ -74,6 +74,8 @@ class TaxData:
     flagged: list[tuple[LedgerEntry, bool]]  # ledger com a marca de data de liquidação
     classes: dict[str, AssetClass]
     opening_losses: dict[TaxPool, Money]
+    # id() da venda → a parte dela no IRRF impresso na nota de corretagem
+    withheld: Mapping[int, Money] = field(default_factory=dict)
 
     @property
     def entries(self) -> list[LedgerEntry]:
@@ -98,12 +100,16 @@ def load_tax_data(
     user_id: uuid.UUID,
     extra: Iterable[tuple[str, Currency]] = (),
 ) -> TaxData:
-    flagged = ledger.list_ledger_flagged(user_id)
+    rows = ledger.list_ledger_for_tax(user_id)
+    flagged = [(entry, flag) for entry, flag, _ in rows]
     pairs = entry_pairs(entry for entry, _ in flagged) | set(extra)
     return TaxData(
         flagged=flagged,
         classes=resolve_classes(sorted(pairs), assets.classes(user_id)),
         opening_losses=opening_losses(tax, user_id),
+        withheld={
+            id(entry): Money(held, Currency.BRL) for entry, _, held in rows if held is not None
+        },
     )
 
 
@@ -166,6 +172,7 @@ def tax_report_from(data: TaxData) -> TaxReport:
                 settlement_date=id(trade) in settlement,
                 cost_pending=result.cost_pending,
                 is_unit=kind is SaleKind.STOCK and is_unit_ticker(trade.ticker),
+                withheld=data.withheld.get(id(trade)),
             )
         )
     months = monthly_tax(sales, opening_losses=data.opening_losses)

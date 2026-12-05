@@ -553,8 +553,14 @@ function MonthItem({
             )}
           </dl>
           <p className="text-muted">
-            IRRF estimado do mês {money(item.withholding, hidden)}; abatido{" "}
-            {money(item.withholding_used, hidden)}
+            {item.withholding_source === "estimated" && "IRRF estimado do mês "}
+            {item.withholding_source === "notes" && "IRRF do mês, das notas de corretagem, "}
+            {item.withholding_source === "mixed" && "IRRF do mês "}
+            {money(item.withholding, hidden)}
+            {item.withholding_source === "mixed" && (
+              <> ({money(item.withholding_noted, hidden)} das notas, o resto estimado)</>
+            )}
+            ; abatido {money(item.withholding_used, hidden)}
             {positive(item.withholding_left) && (
               <> · sobra para os próximos meses do ano {money(item.withholding_left, hidden)}</>
             )}
@@ -691,6 +697,8 @@ function outsideMonth(month: string, payment: DarfPayment): TaxMonth {
     pools: [],
     tax_due: "0.00",
     withholding: "0.00",
+    withholding_noted: "0.00",
+    withholding_source: "estimated",
     withholding_used: "0.00",
     withholding_left: "0.00",
     carried_in: "0.00",
