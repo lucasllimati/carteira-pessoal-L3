@@ -39,13 +39,16 @@ _LABELS = """
     CARTEIRA CBLC CORRET CUSTODIA DEVOLUCAO DIVERSAS EMISSAO EMOL EXECUCAO IOF LIQUIDANTE
     LIQUIDAR NEGOCIADO NOMINAL OBSERVACOES OPER OPERACIONAL PUBL QTD QUANT REG REMUN
     REVERSIVEL REVERSOR TRANSF
+    ABERTURA ANTECIPACAO ANTECIPADA ANTECIPADO ATUAL AUTO AUTOMATICA CARENCIA LADO MODALIDADE
+    NAO NEUTRO NUMERO ORIGINAL REF REFERENCIA RENOVACAO SALDO SIM
 """
 ALLOWED = frozenset(_LABELS.split())
 # Letra solta só C, V e D: um nome com as letras espaçadas não passa.
 _SINGLE = frozenset("CVD")
-# "label": siglas pontuadas das taxas e "s/", só na forma exata.
+# "label": siglas pontuadas das taxas e "s/", só na forma exata (a nota de empréstimo escreve
+# o IRRF sem o último ponto).
 _TOKEN = re.compile(
-    r"(?P<label>\b(?:I\.R\.R\.F\.|A\.N\.A\.|C\.B\.L\.C\.|s/(?= )))"
+    r"(?P<label>\b(?:I\.R\.R\.F\.?(?![^\W\d_])|A\.N\.A\.|C\.B\.L\.C\.|s/(?= )))"
     r"|(?P<date>\b\d{2}/\d{2}/\d{4}\b)|(?P<word>[^\W\d_]+)|(?P<digit>\d)"
 )
 

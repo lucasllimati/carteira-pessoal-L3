@@ -107,3 +107,15 @@ def test_fee_labels_and_exact_abbreviations_stay() -> None:
     result = str(load().anonymize(text, random.Random(7)))  # noqa: S311 - semente fixa no teste
 
     assert result == text[:-3] + "XXX"  # "Ana" solto é nome: não passa
+
+
+def test_lending_note_labels_stay_and_names_do_not() -> None:
+    text = (
+        "Número da Nota   Lado: Doador   Abertura: Carência: Qtd. Original:\n"
+        "Renovação Automática?: Sim   Antecipação: Não   Saldo Atual:   X (I.R.R.F): I.R.R.F:\n"
+        "Modalidade: Neutro   Beltrana Fulano"
+    )
+
+    result = str(load().anonymize(text, random.Random(7)))  # noqa: S311 - semente fixa no teste
+
+    assert result == text.removesuffix("Beltrana Fulano") + "XXXXXXXX XXXXXX"
