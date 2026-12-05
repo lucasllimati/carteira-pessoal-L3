@@ -42,10 +42,12 @@ from carteira.domain.holdings import (
     monthly_yield,
     summarize_holding,
 )
+from carteira.domain.ledger import require_business_date
 from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.classes import AssetClass, require_class_for_currency
 
 MAX_NAME = 80
+MAX_RATE_LABEL = 40
 # Texto livre não é lugar de dado bancário: "ag 0001", "cc 1234", "12345-6", CPF.
 _ACCOUNT_LIKE = re.compile(
     r"\b(?:ag(?:[eê]ncia)?|c/?c|conta|cpf)\b\W{0,3}\d|\d{4,}-\d|\d{3}\.\d{3}\.\d{3}-?\d{2}",
@@ -80,17 +82,23 @@ class HoldingDraft:
     currency: Currency
     institution: str | None
     is_emergency_reserve: bool
+    maturity_date: date | None = None
+    rate_label: str | None = None
 
     def __post_init__(self) -> None:
+        if self.maturity_date is not None:
+            require_business_date(self.maturity_date, "Vencimento")
+        rate = clean_text(self.rate_label or "", "Taxa combinada", MAX_RATE_LABEL)
+        object.__setattr__(self, "rate_label", rate or None)
         object.__setattr__(self, "name", clean_text(self.name, "Nome"))
         if not self.name:
             raise InvalidTransactionError("Dê um nome ao investimento.")
         institution = clean_text(self.institution or "", "Instituição")
         object.__setattr__(self, "institution", institution or None)
-        for text in (self.name, institution):
+        for text in (self.name, institution, rate):
             if looks_like_account(text):
                 raise InvalidTransactionError(
-                    "Não coloque número de conta, agência ou CPF no nome nem na instituição."
+                    "Não coloque número de conta, agência ou CPF no nome, instituição ou taxa."
                 )
         require_class_for_currency(self.asset_class, self.currency)
 
@@ -114,6 +122,8 @@ class HoldingView:
     imported: bool
     summary: HoldingSummary
     entries: tuple[EntryView, ...]
+    maturity_date: date | None = None
+    rate_label: str | None = None
 
     def monthly(self, until: YearMonth) -> list[MonthYield]:
         return monthly_yield([e.entry for e in self.entries], self.currency, until)
@@ -172,6 +182,8 @@ def _view(row: HoldingRow, entries: Sequence[HoldingEntryRow]) -> HoldingView:
         imported=row.source_ref is not None,
         summary=summarize_holding((v.entry for v in views), currency),
         entries=views,
+        maturity_date=row.maturity_date,
+        rate_label=row.rate_label,
     )
 
 
@@ -231,6 +243,8 @@ def create_holding(  # noqa: PLR0917 - repositórios + dados do cadastro
         currency=draft.currency.value,
         institution=draft.institution,
         is_emergency_reserve=draft.is_emergency_reserve,
+        maturity_date=draft.maturity_date,
+        rate_label=draft.rate_label,
     )
     if first_entry is not None:
         require_room(repo.count_entries(user_id), 1, MAX_HOLDING_ENTRIES_PER_USER)
@@ -256,6 +270,8 @@ def update_holding(  # noqa: PLR0917 - repositórios + dados do cadastro
     row.asset_class = draft.asset_class.value
     row.institution = draft.institution
     row.is_emergency_reserve = draft.is_emergency_reserve
+    row.maturity_date = draft.maturity_date
+    row.rate_label = draft.rate_label
     audit.record(user_id, "holding.updated", draft.name)
 
 

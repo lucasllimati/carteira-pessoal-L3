@@ -11,7 +11,20 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import ColumnElement, and_, case, delete, exists, func, or_, select, true, update
+from sqlalchemy import (
+    ColumnElement,
+    Date,
+    and_,
+    case,
+    cast,
+    delete,
+    exists,
+    func,
+    or_,
+    select,
+    true,
+    update,
+)
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, SessionTransaction
 
@@ -411,6 +424,25 @@ class FinanceRepository:
             )
         ).all()
 
+    def tagged_amounts(
+        self, user_id: uuid.UUID, *, start: date, end: date
+    ) -> list[tuple[uuid.UUID, Decimal, list[str]]]:
+        """Só os lançamentos com etiqueta (sem transferências), do mais antigo ao mais
+        novo, sem ler as colunas cifradas: (conta, valor, etiquetas)."""
+        row = FinanceTransactionRow
+        found = self._session.execute(
+            select(row.account_id, row.amount, row.tags)
+            .where(
+                row.user_id == user_id,
+                row.posted_on >= start,
+                row.posted_on <= end,
+                row.transfer_id.is_(None),
+                func.cardinality(row.tags) > 0,
+            )
+            .order_by(row.posted_on, row.created_at, row.id.desc())
+        ).all()
+        return [(account, amount, list(tags)) for account, amount, tags in found]
+
     def card_sums(
         self, user_id: uuid.UUID, account_id: uuid.UUID, *, bought_before: date, paid_before: date
     ) -> tuple[Decimal, Decimal]:
@@ -434,6 +466,23 @@ class FinanceRepository:
             )
         ).one()
         return Decimal(found[0]), Decimal(found[1])
+
+    def monthly_flows(self, user_id: uuid.UUID) -> Sequence[tuple[uuid.UUID, date, Decimal]]:
+        """No banco: (conta, primeiro dia do mês, soma do mês), só desde a data do saldo
+        inicial de cada conta (como em `account_totals`)."""
+        row = FinanceTransactionRow
+        month = cast(func.date_trunc("month", row.posted_on), Date)
+        found = self._session.execute(
+            select(row.account_id, month, func.sum(row.amount))
+            .join(
+                FinanceAccountRow,
+                (FinanceAccountRow.user_id == row.user_id)
+                & (FinanceAccountRow.id == row.account_id),
+            )
+            .where(row.user_id == user_id, row.posted_on >= FinanceAccountRow.opening_date)
+            .group_by(row.account_id, month)
+        ).all()
+        return [(account, first, Decimal(total)) for account, first, total in found]
 
     def moved_until(self, user_id: uuid.UUID, account_id: uuid.UUID, day: date) -> Decimal:
         """Soma de tudo o que mexeu na conta até `day` (inclusive), no banco."""

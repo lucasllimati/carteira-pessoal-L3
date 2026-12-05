@@ -64,6 +64,8 @@ class TransactionView:
     origin: str
     import_id: uuid.UUID | None
     transfer_id: uuid.UUID | None
+    tags: tuple[str, ...] = ()
+    reconciled: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -123,6 +125,8 @@ def view(fin: Finance, row: FinanceTransactionRow, currency: Currency) -> Transa
         origin=row.origin,
         import_id=row.import_id,
         transfer_id=row.transfer_id,
+        tags=tuple(row.tags or ()),
+        reconciled=bool(row.reconciled),
     )
 
 

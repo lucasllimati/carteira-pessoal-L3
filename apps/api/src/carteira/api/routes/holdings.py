@@ -78,6 +78,8 @@ class HoldingIn(BaseModel):
     currency: Literal["BRL", "USD"] = "BRL"
     institution: str | None = Field(default=None, max_length=200)
     is_emergency_reserve: bool = False
+    maturity_date: date | None = None
+    rate_label: str | None = Field(default=None, max_length=40)
     first_entry: FirstEntryIn | None = None
 
     def to_draft(self) -> cases.HoldingDraft:
@@ -87,6 +89,8 @@ class HoldingIn(BaseModel):
             currency=Currency(self.currency),
             institution=self.institution,
             is_emergency_reserve=self.is_emergency_reserve,
+            maturity_date=self.maturity_date,
+            rate_label=self.rate_label,
         )
 
 
@@ -113,6 +117,8 @@ class HoldingOut(BaseModel):
     closed: bool
     entries: int
     incomplete: bool  # resgate sem aplicação conhecida: rendimento desconhecido
+    maturity_date: date | None
+    rate_label: str | None
 
 
 class EntryOut(BaseModel):
@@ -177,6 +183,8 @@ def holding_out(view: cases.HoldingView) -> HoldingOut:
         closed=summary.closed,
         entries=len(view.entries),
         incomplete=summary.incomplete,
+        maturity_date=view.maturity_date,
+        rate_label=view.rate_label,
     )
 
 

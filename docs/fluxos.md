@@ -201,3 +201,27 @@ flowchart LR
 - **Simulador:** além de juntar um valor, "viver de renda" calcula o patrimônio cujo rendimento do mês paga a renda desejada sem consumir o principal. A inflação informada sai da rentabilidade ((1+r)/(1+i)−1) e os valores ficam em reais de hoje.
 - **Fechamento do mês:** passa a mostrar o imposto do mês (DARF e situação) e as etapas das metas.
 - **Pacote para o contador** (Imposto, declaração anual): um HTML montado no navegador com o ano apurado; não sai nada do computador.
+
+
+## Vencimentos da renda fixa
+
+Cada investimento acompanhado pelo valor pode ter **vencimento** e **taxa combinada** (texto como "110% do CDI"; o app não projeta o valor com ela). Com data e valor, o investimento entra na Agenda e no arquivo de calendário; passado o vencimento sem encerrar, aparece como pendente.
+
+
+## Objetivos com nome e prazo
+
+Em **Objetivos** a pessoa cria alvos como viagem ou entrada do imóvel: valor, mês-alvo opcional e o que já guardou, ou o saldo de uma conta de Finanças ligada. A tela mostra quanto falta e quanto guardar por mês. São da pessoa (não da carteira), até 30, e entram na exportação.
+
+
+## Patrimônio mês a mês
+
+A Visão geral (carteira principal) mostra o total em reais no fim de cada um dos últimos 12 meses: ações e fundos **pelo custo** (sem cotação), investimentos por valor, contas (saldo inicial mais lançamentos) e dívidas de cartão (`GET /net-worth/history`). Exterior fica de fora. Nada é gravado: tudo é derivado dos lançamentos.
+
+## Etiquetas e conferência dos lançamentos
+
+Cada lançamento aceita até 5 **etiquetas** curtas e a marca **conferido** (com o banco). A lista filtra os não conferidos e busca também por etiqueta; abaixo, a soma do ano por etiqueta, sem transferências. O app não classifica despesa dedutível: a etiqueta só junta o que a pessoa marcou. As marcas sobrevivem à edição do lançamento e saem se a importação for desfeita.
+
+
+## Aviso de backup atrasado
+
+Com `BACKUP_DIR` configurado, a Visão geral avisa quando o último backup passou de 7 dias ou não há nenhum na pasta (`GET /account/backup-status`: só a data, pelo nome do arquivo; nunca o caminho). O app não roda o backup sozinho.

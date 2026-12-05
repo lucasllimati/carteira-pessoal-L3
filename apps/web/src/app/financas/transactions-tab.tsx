@@ -13,19 +13,23 @@ import { formatDate, formatMoney } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
 
 import type { TabName } from "./finance-view";
+import { TagTotals } from "./tag-totals";
+import { TransactionMarks } from "./transaction-marks";
 
 const SMALL =
   "border-line bg-bg focus-visible:outline-brand rounded-lg border px-2 py-1 text-sm focus-visible:outline-2";
 
-type Filters = { account: string; category: string; q: string };
+type Filters = { account: string; category: string; q: string; pending: boolean };
 
 /** Busca no navegador: o texto procurado (às vezes um nome) não vai à API nem ao log. */
 function plain(text: string): string {
   return text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
 }
 
-function matches(description: string, query: string): boolean {
-  return query === "" || plain(description).includes(plain(query));
+function matches(item: api.FinanceTransaction, filters: Filters): boolean {
+  if (filters.pending && item.reconciled) return false;
+  const text = plain([item.description, ...item.tags].join(" "));
+  return filters.q === "" || text.includes(plain(filters.q));
 }
 
 export function TransactionsTab({
@@ -43,7 +47,13 @@ export function TransactionsTab({
   onChanged: () => Promise<void>;
   onOpen: (tab: TabName) => void;
 }) {
-  const [filters, setFilters] = useState<Filters>({ account: "", category: "", q: "" });
+  const [filters, setFilters] = useState<Filters>({
+    account: "",
+    category: "",
+    q: "",
+    pending: false,
+  });
+  const [marked, setMarked] = useState(0);
   const [query, setQuery] = useState("");
   const load = useCallback(
     () =>
@@ -102,7 +112,7 @@ export function TransactionsTab({
           }}
         >
           <label className="flex flex-col gap-1 text-xs">
-            <span className="text-muted">Buscar na descrição</span>
+            <span className="text-muted">Buscar na descrição ou etiqueta</span>
             <input
               value={query}
               maxLength={60}
@@ -115,6 +125,15 @@ export function TransactionsTab({
             Buscar
           </button>
         </form>
+        <label className="flex items-center gap-1.5 py-1 text-sm">
+          <input
+            type="checkbox"
+            checked={filters.pending}
+            onChange={(e) => setFilters({ ...filters, pending: e.target.checked })}
+            className="accent-brand size-4"
+          />
+          Só os não conferidos
+        </label>
         <button
           type="button"
           onClick={() => setEditing("new")}
@@ -134,13 +153,13 @@ export function TransactionsTab({
         <LoadError message={list.state.message} onRetry={list.reload} />
       )}
       {list.state.kind === "ready" &&
-        (list.state.data.filter((item) => matches(item.description, filters.q)).length === 0 ? (
+        (list.state.data.filter((item) => matches(item, filters)).length === 0 ? (
           <EmptyList
             noAccount={active.length === 0}
-            filtered={Boolean(filters.account || filters.category || filters.q)}
+            filtered={Boolean(filters.account || filters.category || filters.q || filters.pending)}
             onClear={() => {
               setQuery("");
-              setFilters({ account: "", category: "", q: "" });
+              setFilters({ account: "", category: "", q: "", pending: false });
             }}
             onNew={() => setEditing("new")}
             onOpen={onOpen}
@@ -148,7 +167,7 @@ export function TransactionsTab({
         ) : (
           <ul className="bg-surface border-line divide-line divide-y rounded-2xl border">
             {list.state.data
-              .filter((item) => matches(item.description, filters.q))
+              .filter((item) => matches(item, filters))
               .map((item) => (
                 <Row
                   key={item.id}
@@ -159,10 +178,16 @@ export function TransactionsTab({
                   onEdit={() => setEditing(item)}
                   onReload={list.reload}
                   onChanged={refresh}
+                  onMarked={async () => {
+                    await list.reload();
+                    setMarked((n) => n + 1);
+                  }}
                 />
               ))}
           </ul>
         ))}
+
+      <TagTotals year={Number(month.slice(0, 4))} version={marked} hidden={hidden} />
 
       <Modal
         open={editing !== null}
@@ -240,6 +265,7 @@ function Row({
   onEdit,
   onReload,
   onChanged,
+  onMarked,
 }: {
   item: api.FinanceTransaction;
   account: string;
@@ -250,6 +276,7 @@ function Row({
   onReload: () => Promise<void>;
   /** Tudo (saldos e contagens): excluir e desfazer transferência. */
   onChanged: () => Promise<void>;
+  onMarked: () => Promise<void>;
 }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
@@ -286,7 +313,7 @@ function Row({
     });
 
   return (
-    <li className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4">
+    <li className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4">
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium">{item.description}</p>
         <p className="text-muted text-sm">
@@ -409,6 +436,7 @@ function Row({
           </button>
         </p>
       )}
+      <TransactionMarks item={item} onSaved={onMarked} />
       <p
         role="status"
         className={`text-sm empty:hidden sm:basis-full ${message?.ok === false ? "text-loss" : "text-muted"}`}

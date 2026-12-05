@@ -524,6 +524,46 @@ export type IncomeOutlookMonth = {
 export type GoalKind = "net_worth" | "passive_income";
 export type Goal = { kind: GoalKind; target: string; target_month: string | null };
 
+/** Objetivo com nome e prazo, em reais. */
+export type Objective = {
+  id: string;
+  name: string;
+  target: string;
+  /** Valor guardado informado; com conta ligada, vale o saldo dela. */
+  saved: string;
+  target_month: string | null;
+  account_id: string | null;
+};
+export type ObjectiveInput = Omit<Objective, "id">;
+
+export const listObjectives = () => request<Objective[]>("/objectives");
+export const createObjective = (input: ObjectiveInput) =>
+  postJson<{ id: string }>("/objectives", input);
+export const updateObjective = (id: string, input: ObjectiveInput) =>
+  request<void>(`/objectives/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    body: JSON.stringify(input),
+    headers: { "Content-Type": "application/json" },
+  });
+export const deleteObjective = (id: string) =>
+  request<void>(`/objectives/${encodeURIComponent(id)}`, { method: "DELETE" });
+
+/** Patrimônio em reais no fim de cada mês (o mês atual vai até hoje). */
+export type NetWorthPoint = {
+  month: string;
+  /** Ações e fundos pelo custo (preço médio), sem cotação. */
+  invested: string;
+  holdings: string;
+  accounts: string;
+  /** Negativo = dívida. */
+  cards: string;
+  total: string;
+};
+export const getNetWorthHistory = () => request<NetWorthPoint[]>("/net-worth/history");
+
+export type BackupStatus = { configured: boolean; last_at: string | null };
+export const getBackupStatus = () => request<BackupStatus>("/account/backup-status");
+
 export const listGoals = () => request<Goal[]>("/goals");
 export const setGoal = (kind: GoalKind, target: string, targetMonth: string | null) =>
   request<void>(`/goals/${kind}`, {
@@ -1206,6 +1246,10 @@ export type Holding = {
   entries: number;
   /** Resgate sem aplicação conhecida (extrato do meio do histórico): rendimento desconhecido. */
   incomplete: boolean;
+  /** Vencimento informado pela pessoa. */
+  maturity_date: string | null;
+  /** Taxa combinada, em texto ("110% do CDI"); o app não calcula com ela. */
+  rate_label: string | null;
 };
 
 export type HoldingEntryItem = {
@@ -1256,6 +1300,8 @@ export type HoldingInput = {
   currency: CurrencyCode;
   institution: string | null;
   is_emergency_reserve: boolean;
+  maturity_date?: string | null;
+  rate_label?: string | null;
   first_entry?: { entry_date: string; kind: "deposit" | "balance"; amount: string } | null;
 };
 
@@ -1513,7 +1559,26 @@ export type FinanceTransaction = {
   origin: "manual" | "ofx";
   import_id: string | null;
   transfer_id: string | null;
+  tags: string[];
+  /** Marcado pela pessoa como conferido com o banco. */
+  reconciled: boolean;
 };
+
+export type TagTotal = {
+  tag: string;
+  currency: CurrencyCode;
+  spent: string;
+  received: string;
+  count: number;
+};
+
+export const setTransactionMarks = (id: string, tags: string[], reconciled: boolean) =>
+  request<void>(`/finance/transactions/${encodeURIComponent(id)}/marks`, {
+    method: "PUT",
+    body: JSON.stringify({ tags, reconciled }),
+    headers: { "Content-Type": "application/json" },
+  });
+export const getTagTotals = (year: number) => request<TagTotal[]>(`/finance/tags?year=${year}`);
 
 export type FinanceTransactionInput = {
   account_id: string;

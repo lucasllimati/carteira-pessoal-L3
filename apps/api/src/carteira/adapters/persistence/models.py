@@ -22,7 +22,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from carteira.adapters.persistence.db import Base
@@ -745,6 +745,9 @@ class FinanceTransactionRow(_Timestamps, Base):
     origin: Mapped[str] = mapped_column(String(6))
     dedupe_key: Mapped[str] = mapped_column(String(64))
     transfer_id: Mapped[uuid.UUID | None] = mapped_column()
+    # Etiquetas escolhidas pela pessoa e a marca de "conferi com o banco".
+    tags: Mapped[list[str]] = mapped_column(ARRAY(String(24)), server_default="{}")
+    reconciled: Mapped[bool] = mapped_column(Boolean, server_default="false")
 
 
 class FinanceBudgetRow(_Timestamps, Base):
@@ -939,6 +942,9 @@ class HoldingRow(_Timestamps, Base):
     currency: Mapped[str] = mapped_column(String(3))
     institution: Mapped[str | None] = mapped_column(String(80))
     is_emergency_reserve: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    maturity_date: Mapped[date | None] = mapped_column(Date)
+    # Texto curto combinado na aplicação ("110% do CDI"); o app não calcula com ele.
+    rate_label: Mapped[str | None] = mapped_column(String(40))
     source_ref: Mapped[str | None] = mapped_column(String(64))
 
 
@@ -1021,6 +1027,36 @@ class FinancialGoalRow(_Timestamps, Base):
     kind: Mapped[str] = mapped_column(String(16), primary_key=True)
     target: Mapped[Decimal] = mapped_column(Numeric(20, 2))
     target_month: Mapped[date | None] = mapped_column(Date)
+
+
+class ObjectiveRow(_Timestamps, Base):
+    """Objetivo com nome da pessoa, em reais (viagem, carro, entrada): quanto quer, quanto
+    já guardou (ou o saldo da conta ligada) e o mês-alvo opcional."""
+
+    __tablename__ = "objectives"
+    __table_args__ = (
+        Index(None, "user_id"),
+        # Conta da mesma pessoa; apagar a conta só desfaz a ligação.
+        ForeignKeyConstraint(
+            ["user_id", "account_id"],
+            ["finance_accounts.user_id", "finance_accounts.id"],
+            ondelete="SET NULL (account_id)",
+        ),
+        CheckConstraint("target > 0", name="target_positive"),
+        CheckConstraint("saved >= 0", name="saved_not_negative"),
+        CheckConstraint(
+            "target_month IS NULL OR EXTRACT(DAY FROM target_month) = 1",
+            name="target_month_first_day",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(60))
+    target: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+    saved: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+    target_month: Mapped[date | None] = mapped_column(Date)
+    account_id: Mapped[uuid.UUID | None] = mapped_column()
 
 
 class IndexRateRow(_Timestamps, Base):

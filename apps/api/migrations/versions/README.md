@@ -38,3 +38,6 @@ Ao criar uma migração, adicione a linha aqui e atualize `docs/architecture/mod
 | `20261205_0031_card_payer_key.py` | `0031` | FK composta da conta que paga a fatura (`finance_accounts.payment_account_id`): antes, limpa o que apontava para conta inexistente ou de outra pessoa. O downgrade tira a chave. |
 | `20261205_0032_asset_goals.py` | `0032` | `asset_goals`: metas por ativo e carteira, uma linha por etapa (quantidade ou valor; checks de tipo, moeda e etapa > 0; FK composta com a carteira, em cascata). O downgrade apaga a tabela. |
 | `20261205_0033_portfolio_shares.py` | `0033` | `portfolio_shares`: acesso só de leitura a uma carteira dado a outra conta (FK composta com a carteira e FK de quem vê, em cascata; único por carteira e conta; check de que não é a própria pessoa). O downgrade apaga a tabela. |
+| `20261206_0034_holding_maturity.py` | `0034` | `holdings`: vencimento (`maturity_date`) e taxa combinada em texto (`rate_label`), opcionais |
+| `20261206_0035_objectives.py` | `0035` | `objectives`: objetivos com nome, alvo, guardado, mês-alvo e conta ligada (limpa se a conta sair) |
+| `20261206_0036_transaction_marks.py` | `0036` | `finance_transactions`: etiquetas (`tags`) e marca de conferido (`reconciled`) |

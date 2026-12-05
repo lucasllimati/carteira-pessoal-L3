@@ -312,6 +312,8 @@ function HoldingRow({
           </span>
           <span className="text-muted block text-xs">
             {holding.institution ? `${holding.institution} · ` : ""}
+            {holding.rate_label ? `${holding.rate_label} · ` : ""}
+            {holding.maturity_date ? `vence em ${formatDate(holding.maturity_date)} · ` : ""}
             {holding.as_of
               ? `saldo de ${formatDate(holding.as_of)}`
               : holding.closed

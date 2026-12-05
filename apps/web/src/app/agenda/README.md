@@ -9,3 +9,5 @@
 
 - Regras da agenda e do arquivo: `lib/agenda.ts`.
 - Os DARFs vêm de `components/darf-attention` (o cálculo já roda ao abrir o app).
+
+Além de DARF, faturas e proventos, entram os vencimentos de investimentos com data e valor (renda fixa).

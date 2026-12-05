@@ -21,6 +21,8 @@ function holding(changes: Partial<Holding>): Holding {
     closed: false,
     entries: 1,
     incomplete: false,
+    maturity_date: null,
+    rate_label: null,
     ...changes,
   };
 }

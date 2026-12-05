@@ -19,6 +19,7 @@ Coração do sistema. Código **sem I/O**: não acessa banco, rede, arquivo nem 
 | `market.py` | `Quote` (preço, variação do dia em %, horário) e a porta `QuoteProvider` (ticker → moeda da posição; devolve só as cotações obtidas, nunca lança por um ativo). Porta `MarketIndicatorProvider` (`get_symbols`: símbolo do provedor → moeda esperada, vindo de uma lista fixa do servidor; devolve as cotações obtidas chaveadas pelo símbolo pedido, nunca lança). Também a porta `UsdRateProvider` (PTAX de venda por dia). |
 | `portfolio` | Carteira derivada do ledger: posições abertas, preço médio e resultados realizados (ver [portfolio/README.md](portfolio/README.md)). |
 | `tax` | Motor fiscal: regras versionadas com fonte, apuração mensal de renda variável, DARF, dias úteis e códigos do IRPF (ver [tax/README.md](tax/README.md)). |
+| `net_worth.py` | Patrimônio total no fim de cada mês: ações e fundos pelo custo, investimentos por valor no fim do mês, contas (saldo inicial mais lançamentos) e cartões (dívida negativa). |
 
 ## Exemplo
 

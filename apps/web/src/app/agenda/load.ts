@@ -47,15 +47,16 @@ async function loadInvoices(): Promise<AgendaSources["invoices"]> {
 
 export async function loadAgenda(): Promise<AgendaData> {
   const bills = loadInvoices();
-  const [invoices, income, forecast] = await Promise.allSettled([
+  const [invoices, income, forecast, holdings] = await Promise.allSettled([
     bills,
     api.getIncome(),
     // Depois das faturas: as duas leituras são de Finanças e disputariam a mesma vez.
     bills
       .catch(() => undefined)
       .then(() => whenFree(() => api.getForecastProjection(currentMonth()))),
+    api.listHoldings(),
   ]);
-  const results = [invoices, income, forecast];
+  const results = [invoices, income, forecast, holdings];
   // Sem sessão ou sem servidor, a tela inteira trata (login ou aviso).
   for (const result of results) {
     if (result.status === "rejected" && result.reason instanceof api.UnauthorizedError) {
@@ -65,7 +66,7 @@ export async function loadAgenda(): Promise<AgendaData> {
   if (results.every((r) => r.status === "rejected")) {
     throw (invoices as PromiseRejectedResult).reason;
   }
-  const names = ["faturas de cartão", "proventos", "gastos previstos"];
+  const names = ["faturas de cartão", "proventos", "gastos previstos", "vencimentos"];
   return {
     invoices: invoices.status === "fulfilled" ? invoices.value : [],
     events: income.status === "fulfilled" ? income.value.events : [],
@@ -74,6 +75,7 @@ export async function loadAgenda(): Promise<AgendaData> {
       forecast.status === "fulfilled"
         ? forecast.value.occurrences.filter((o) => o.realized === null)
         : [],
+    holdings: holdings.status === "fulfilled" ? holdings.value : [],
     failed: names.filter((_, index) => results[index].status === "rejected"),
   };
 }

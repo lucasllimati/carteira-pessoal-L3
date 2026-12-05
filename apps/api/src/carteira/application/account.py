@@ -69,7 +69,7 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v23: + a parte de cada venda no IRRF impresso na nota (`withheld`).
 # v24: + metas por ativo (`asset_goals`: carteira, ativo, tipo e cada etapa).
 # v25: + visão da família (`shares_given` e `shares_received`).
-EXPORT_VERSION: Final = 25
+EXPORT_VERSION: Final = 26
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -312,6 +312,8 @@ def _holdings_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonVal
                 "currency": row.currency,
                 "institution": row.institution,
                 "is_emergency_reserve": row.is_emergency_reserve,
+                "maturity_date": row.maturity_date.isoformat() if row.maturity_date else None,
+                "rate_label": row.rate_label,
                 "imported": row.source_ref is not None,
                 "created_at": row.created_at.isoformat(),
             }
@@ -339,6 +341,18 @@ def _holdings_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonVal
                 else row.target_month.isoformat()[:7],
             }
             for row in data.reserve.financial_goals(user_id)
+        ],
+        "objectives": [
+            {
+                "name": row.name,
+                "target": str(row.target),
+                "saved": str(row.saved),
+                "target_month": None
+                if row.target_month is None
+                else row.target_month.isoformat()[:7],
+                "account_id": str(row.account_id) if row.account_id else None,
+            }
+            for row in data.reserve.objectives(user_id)
         ],
         "reserve_goals": [
             {"currency": row.currency, "monthly_cost": str(row.monthly_cost), "months": row.months}

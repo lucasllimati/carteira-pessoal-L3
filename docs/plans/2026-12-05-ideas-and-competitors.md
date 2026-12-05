@@ -25,11 +25,11 @@ Carteira (B3, notas SINACOR, CSV, manual), preço médio, proventos (manual, ext
 | # | Ideia | O que resolve | Tamanho | Depende de |
 |---|---|---|---|---|
 | 1 | **Conferência com a posição da B3**: importar o Excel de Posição e apontar onde a quantidade calculada difere | Confiança nos números; acha evento corporativo ou nota faltando | Médio | Um arquivo de exemplo anonimizado |
-| 2 | **Renda fixa com vencimento e indexador** (CDB, LCI/LCA, Tesouro), com os vencimentos na Agenda | Saber quando o dinheiro volta e quanto deve valer | Grande | Modelo novo; regras de cada indexador |
+| 2 | **Renda fixa com vencimento e indexador** (CDB, LCI/LCA, Tesouro), com os vencimentos na Agenda — **feito em parte**: vencimento e taxa combinada (texto) e Agenda; falta projetar quanto vai valer | Saber quando o dinheiro volta e quanto deve valer | Grande | Modelo novo; regras de cada indexador |
 | 3 | **Cobertura do FGC por instituição** — **feito** | Ver o que passa do limite em cada banco | Pequeno | Conferir a regra e os produtos cobertos no regulamento do FGC |
-| 4 | **Objetivos com nome e prazo** (viagem, carro, entrada do imóvel) ligados a contas ou investimentos | Hoje há só meta de patrimônio e de renda passiva | Médio | Nada |
+| 4 | **Objetivos com nome e prazo** (viagem, carro, entrada do imóvel) ligados a contas ou investimentos — **feito**: ligados a uma conta de Finanças ou com valor informado | Hoje há só meta de patrimônio e de renda passiva | Médio | Nada |
 | 5 | **Mais índices de comparação** (IFIX, S&P 500, dólar) — **feito em parte**: dólar e S&P 500; falta o IFIX, sem série validada | Comparar FIIs e exterior com o índice certo | Pequeno a médio | Fonte pública de cada série |
-| 6 | **Etiquetas e conciliação** nos lançamentos | Juntar gastos de um evento e conferir o saldo com o banco | Médio | Nada |
+| 6 | **Etiquetas e conciliação** nos lançamentos — **feito**: etiquetas e marca de conferido | Juntar gastos de um evento e conferir o saldo com o banco | Médio | Nada |
 | 7 | **Despesas dedutíveis do IR com comprovantes anexados** | Juntar saúde e educação ao longo do ano | Médio | Regra fiscal com fonte legal; arquivos cifrados |
 | 8 | **Exterior no IR (Lei 14.754)** e câmbio pela PTAX | Fechar a declaração de quem investe fora | Grande | Casos documentados e validação fiscal |
 | 9 | **Acesso fora de casa** (Cloudflare Tunnel com Access), depois **notificações** e **passkeys** | Usar no celular em qualquer lugar | Médio | Sua conta e um domínio |
@@ -43,17 +43,26 @@ Saíram da leitura do próprio projeto, não de pesquisa nova em concorrentes.
 
 | # | Ideia | O que resolve | Tamanho | Depende de |
 |---|---|---|---|---|
-| 13 | **Alerta de concentração**: limite por ativo e por classe, com aviso na Visão geral | Perceber quando um ativo ficou grande demais | Pequeno | Os limites são seus |
-| 14 | **Evolução do patrimônio total mês a mês** (investimentos, contas e dívidas de cartão) | Ver se o patrimônio cresce, não só a carteira | Médio | Histórico de saldos e de cotações |
-| 15 | **Aviso de backup atrasado** na tela inicial | Não descobrir a falta de cópia só quando precisar | Pequeno | Registrar a data do último backup |
-| 16 | **Pacote para o contador**: um arquivo com o relatório do IRPF, os DARFs e os proventos do ano | Entregar tudo de uma vez | Médio | Nada |
+| 13 | **Alerta de concentração**: limite por ativo e por classe, com aviso na Visão geral — **feito** | Perceber quando um ativo ficou grande demais | Pequeno | Os limites são seus |
+| 14 | **Evolução do patrimônio total mês a mês** (investimentos, contas e dívidas de cartão) — **feito**: 12 meses, em reais, ações pelo custo | Ver se o patrimônio cresce, não só a carteira | Médio | Histórico de saldos e de cotações |
+| 15 | **Aviso de backup atrasado** na tela inicial — **feito** | Não descobrir a falta de cópia só quando precisar | Pequeno | Registrar a data do último backup |
+| 16 | **Pacote para o contador**: um arquivo com o relatório do IRPF, os DARFs e os proventos do ano — **feito** | Entregar tudo de uma vez | Médio | Nada |
 | 17 | **Importar extrato de corretora do exterior** (Avenue, Nomad e outras) em CSV | Menos digitação para quem investe fora | Médio | Um arquivo de exemplo anonimizado |
-| 18 | **Simulador de independência financeira**: aporte mensal, retorno real e renda desejada | Responder "quando chego lá?" | Médio | As premissas são suas e aparecem na tela |
-| 19 | **Revisão do mês em uma tela**: aportes, proventos, gastos, metas e imposto | Um ritual de fechamento em 5 minutos | Pequeno a médio | Nada |
+| 18 | **Simulador de independência financeira**: aporte mensal, retorno real e renda desejada — **feito** no simulador que já existia | Responder "quando chego lá?" | Médio | As premissas são suas e aparecem na tela |
+| 19 | **Revisão do mês em uma tela**: aportes, proventos, gastos, metas e imposto — **feito** no Fechamento do mês que já existia | Um ritual de fechamento em 5 minutos | Pequeno a médio | Nada |
 
-## Ordem de implementação
+## Situação
 
-1. Feitos nesta rodada: 3 (FGC) e 5 (dólar e S&P 500).
-2. Em seguida, sem depender de você: 4 (objetivos com nome e prazo), 13 (concentração), 15 (backup), 6 (etiquetas e conciliação) e 2 (renda fixa com vencimento).
-3. Esperam um arquivo seu anonimizado: 1 (posição da B3) e 17 (exterior).
-4. Esperam decisão ou conta sua: 9, 10 e 11.
+Feitas: 3, 4, 6, 13, 14, 15, 16, 18 e 19; em parte: 2 (sem projeção de valor) e 5 (falta o IFIX).
+
+O que falta e de que depende:
+
+| Ideia | Depende de |
+|---|---|
+| 1 (posição da B3) e 17 (corretora do exterior) | Um arquivo de exemplo anonimizado |
+| 5 (IFIX) | Uma série pública validada |
+| 7 (dedutíveis com comprovante) | Regra fiscal com fonte legal e arquivos cifrados |
+| 8 (exterior no IR) | Casos documentados e validação fiscal |
+| 9 (acesso fora de casa) | Sua conta Cloudflare e um domínio |
+| 10 (Open Finance) | Adiado por você |
+| 11 (assistente) e 12 (foto de recibo) | Escolha do provedor e consentimento, ou leitura só no computador |

@@ -161,3 +161,32 @@ describe("toIcs", () => {
     expect(text).not.toContain("\r\nATTENDEE");
   });
 });
+
+describe("vencimentos", () => {
+  const holding = (id: string, maturity_date: string | null, closed = false) => ({
+    id,
+    name: `CDB ${id}`,
+    currency: "BRL" as const,
+    current_value: "1000.00",
+    closed,
+    maturity_date,
+  });
+
+  it("entra o que tem data e valor; o que passou e continua aberto fica em atrasados", () => {
+    const agenda = buildAgenda(
+      sources({
+        holdings: [
+          holding("a", "2026-12-20"),
+          holding("b", "2026-11-01"),
+          holding("c", "2026-11-01", true),
+          holding("d", null),
+        ],
+      }),
+      TODAY,
+      60,
+    );
+
+    expect(agenda.upcoming.map((i) => i.title)).toEqual(["CDB a"]);
+    expect(agenda.overdue.map((i) => i.title)).toEqual(["CDB b"]);
+  });
+});

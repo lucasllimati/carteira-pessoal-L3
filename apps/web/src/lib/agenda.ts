@@ -1,5 +1,6 @@
 /**
- * Agenda: o que vence ou entra nos próximos dias (DARF, faturas de cartão, proventos),
+ * Agenda: o que vence ou entra nos próximos dias (DARF, faturas de cartão, proventos e
+ * vencimentos de investimentos),
  * montada no navegador com o que a API já entrega, e o arquivo de calendário (.ics) com
  * lembrete. O arquivo só leva valores se a pessoa pedir: o calendário pode sincronizar
  * com um serviço de fora.
@@ -8,7 +9,7 @@ import type { IncomeKind } from "./api";
 import { subtractMoney, toCents } from "./decimal";
 import type { CurrencyCode } from "./format";
 
-export type AgendaKind = "darf" | "invoice" | "income";
+export type AgendaKind = "darf" | "invoice" | "income" | "maturity";
 
 export type AgendaItem = {
   id: string;
@@ -22,6 +23,14 @@ export type AgendaItem = {
 };
 
 export type AgendaSources = {
+  holdings?: {
+    id: string;
+    name: string;
+    currency: CurrencyCode;
+    current_value: string;
+    closed: boolean;
+    maturity_date: string | null;
+  }[];
   darfs: { month: string; due_date: string | null; darf: string }[];
   invoices: {
     card_id: string;
@@ -55,6 +64,7 @@ export const AGENDA_KIND_LABEL: Record<AgendaKind, string> = {
   darf: "DARF",
   invoice: "Faturas de cartão",
   income: "Proventos",
+  maturity: "Vencimentos",
 };
 
 const INCOME_NAME: Record<IncomeKind, string> = {
@@ -103,6 +113,24 @@ function invoiceItems(invoices: AgendaSources["invoices"]): AgendaItem[] {
   });
 }
 
+/** Investimento com vencimento informado e ainda com valor. */
+function maturityItems(holdings: NonNullable<AgendaSources["holdings"]>): AgendaItem[] {
+  return holdings.flatMap((h) =>
+    h.maturity_date === null || h.closed
+      ? []
+      : {
+          id: `maturity-${h.id}`,
+          kind: "maturity" as const,
+          date: h.maturity_date,
+          title: h.name,
+          amount: h.current_value,
+          currency: h.currency,
+          // É o último saldo informado, não o valor no vencimento.
+          estimated: true,
+        },
+  );
+}
+
 function incomeItems(sources: AgendaSources): AgendaItem[] {
   const key = (ticker: string, kind: string, date: string) => `${ticker}|${kind}|${date}`;
   const recorded = new Set(sources.events.map((e) => key(e.ticker, e.kind, e.pay_date)));
@@ -131,13 +159,14 @@ function incomeItems(sources: AgendaSources): AgendaItem[] {
   return [...events, ...announced];
 }
 
-/** Atrasados (DARF e fatura sem pagamento) e o que vem de hoje até `days` dias. */
+/** Atrasados (DARF e fatura sem pagamento, vencimento ainda com valor) e o que vem de hoje até `days` dias. */
 export function buildAgenda(sources: AgendaSources, today: string, days: number) {
   const until = addDays(today, days);
   const all = [
     ...darfItems(sources.darfs),
     ...invoiceItems(sources.invoices),
     ...incomeItems(sources),
+    ...maturityItems(sources.holdings ?? []),
   ].sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title));
   return {
     overdue: all.filter((i) => i.kind !== "income" && i.date < today),

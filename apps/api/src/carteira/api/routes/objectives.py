@@ -1,0 +1,156 @@
+"""Objetivos com nome e prazo (viagem, carro, entrada do imóvel), em reais.
+
+O progresso é calculado na tela: o saldo da conta ligada ou o valor guardado informado.
+Sempre da pessoa da sessão; objetivo ou conta de outra pessoa = 404.
+"""
+
+import uuid
+from datetime import date
+from decimal import Decimal
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Response, status
+from pydantic import BaseModel, Field
+
+from carteira.adapters.persistence.models import ObjectiveRow
+from carteira.adapters.persistence.repositories import (
+    AuditRepository,
+    LedgerRepository,
+    ReserveRepository,
+)
+from carteira.api.deps import CurrentUserId, audit, person_ledger, require_web_client, reserve
+from carteira.application.holdings import clean_text, looks_like_account
+from carteira.domain.errors import InvalidTransactionError
+from carteira.domain.money import Currency
+
+router = APIRouter(
+    prefix="/objectives", tags=["objetivos"], dependencies=[Depends(require_web_client)]
+)
+Objectives = Annotated[ReserveRepository, Depends(reserve)]
+Ledger = Annotated[LedgerRepository, Depends(person_ledger)]
+Audit = Annotated[AuditRepository, Depends(audit)]
+
+MAX_OBJECTIVES = 30
+MAX_NAME = 60
+_NOT_FOUND = "Objetivo não encontrado."
+# Só dígitos ASCII: `\d` aceitaria outros alfabetos e a data estouraria em 500.
+_MONTH = r"^20[0-9]{2}-(0[1-9]|1[0-2])$"
+
+
+class ObjectiveIn(BaseModel):
+    name: str = Field(min_length=1, max_length=MAX_NAME)
+    target: Decimal = Field(gt=0, max_digits=15, decimal_places=2)
+    saved: Decimal = Field(default=Decimal(0), ge=0, max_digits=15, decimal_places=2)
+    target_month: str | None = Field(default=None, pattern=_MONTH)
+    account_id: uuid.UUID | None = None
+
+
+class ObjectiveOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    target: str
+    saved: str
+    target_month: str | None
+    account_id: uuid.UUID | None
+
+
+class CreatedOut(BaseModel):
+    id: uuid.UUID
+
+
+def _values(body: ObjectiveIn, user_id: uuid.UUID, repo: ReserveRepository) -> dict[str, object]:
+    try:
+        name = clean_text(body.name, "Nome", MAX_NAME)
+    except InvalidTransactionError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
+    if not name or looks_like_account(name):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Dê um nome ao objetivo, sem número de conta, agência ou CPF.",
+        )
+    if body.account_id is not None:
+        account = repo.finance_account(user_id, body.account_id)
+        if account is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Conta não encontrada.")
+        if account.currency != Currency.BRL.value or account.kind == "credit_card":
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "Dá para acompanhar só uma conta em reais que não seja cartão.",
+            )
+    month = None if body.target_month is None else date.fromisoformat(f"{body.target_month}-01")
+    return {
+        "name": name,
+        "target": body.target,
+        "saved": body.saved,
+        "target_month": month,
+        "account_id": body.account_id,
+    }
+
+
+def _row(repo: ReserveRepository, user_id: uuid.UUID, raw: str) -> ObjectiveRow:
+    try:
+        objective_id = uuid.UUID(raw)
+    except ValueError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, _NOT_FOUND) from None
+    row = repo.objective(user_id, objective_id)
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, _NOT_FOUND)
+    return row
+
+
+@router.get("")
+def list_objectives(user_id: CurrentUserId, repo: Objectives) -> list[ObjectiveOut]:
+    return [
+        ObjectiveOut(
+            id=row.id,
+            name=row.name,
+            target=f"{row.target:.2f}",
+            saved=f"{row.saved:.2f}",
+            target_month=None if row.target_month is None else row.target_month.isoformat()[:7],
+            account_id=row.account_id,
+        )
+        for row in repo.objectives(user_id)
+    ]
+
+
+@router.post("", status_code=status.HTTP_201_CREATED)
+def create_objective(
+    body: ObjectiveIn, user_id: CurrentUserId, repo: Objectives, lock: Ledger, audit_repo: Audit
+) -> CreatedOut:
+    lock.lock_user(user_id)  # a contagem do limite não corre com outro pedido
+    if repo.count_objectives(user_id) >= MAX_OBJECTIVES:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, f"Até {MAX_OBJECTIVES} objetivos."
+        )
+    row = ObjectiveRow(user_id=user_id, **_values(body, user_id, repo))
+    created = repo.add_objective(row)
+    audit_repo.record(user_id, "objective.saved", "objetivo salvo")  # sem nome nem valor
+    return CreatedOut(id=created)
+
+
+@router.put("/{objective_id}", status_code=status.HTTP_204_NO_CONTENT)
+def update_objective(
+    *,
+    objective_id: str,
+    body: ObjectiveIn,
+    user_id: CurrentUserId,
+    repo: Objectives,
+    lock: Ledger,
+    audit_repo: Audit,
+) -> Response:
+    lock.lock_user(user_id)  # não corre com a exclusão do mesmo objetivo
+    row = _row(repo, user_id, objective_id)
+    for key, value in _values(body, user_id, repo).items():
+        setattr(row, key, value)
+    audit_repo.record(user_id, "objective.saved", "objetivo salvo")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.delete("/{objective_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_objective(
+    objective_id: str, user_id: CurrentUserId, repo: Objectives, lock: Ledger, audit_repo: Audit
+) -> Response:
+    lock.lock_user(user_id)
+    repo.delete_objective(user_id, _row(repo, user_id, objective_id).id)
+    audit_repo.record(user_id, "objective.deleted", "objetivo apagado")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

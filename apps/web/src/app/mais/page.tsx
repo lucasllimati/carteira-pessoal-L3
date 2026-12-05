@@ -42,6 +42,7 @@ const PORTFOLIO = [
 const DAILY = [
   { href: "/financas", label: "Finanças: contas, cartões e gastos", Icon: BudgetIcon },
   { href: "/agenda", label: "Agenda: vencimentos e proventos", Icon: CalendarIcon },
+  { href: "/objetivos", label: "Objetivos com nome e prazo", Icon: TargetIcon },
 ];
 
 const LIST = "bg-surface divide-line flex flex-col divide-y overflow-hidden rounded-2xl";

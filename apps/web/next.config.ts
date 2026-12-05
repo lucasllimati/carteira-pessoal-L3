@@ -60,6 +60,8 @@ const nextConfig: NextConfig = {
         "holdings",
         "reserve",
         "goals",
+        "objectives",
+        "net-worth",
         "corporate-events",
         "finance",
         "shares",

@@ -22,9 +22,11 @@ import { usePortfolio } from "@/components/portfolio-provider";
 import { PortfolioUnavailable } from "@/components/service-status";
 import { StaleBalances } from "@/components/stale-balances";
 import { NetWorthCard } from "@/components/net-worth-card";
+import { NetWorthHistoryCard } from "@/components/net-worth-history-card";
 import { useResource, type Resource } from "@/components/use-resource";
 import { EvolutionCard } from "@/components/value-evolution-card";
 import { useConcentrationLimits } from "@/components/use-concentration-limits";
+import { BackupNotice } from "@/components/backup-notice";
 import { portfolioAlerts } from "@/lib/alerts";
 import * as api from "@/lib/api";
 import type { ClassSlice, CurrencySummary, Position, ReserveOverview } from "@/lib/api";
@@ -110,6 +112,7 @@ export function Overview() {
             hidden={hidden}
           />
         )}
+        {onlyFinance && <NetWorthHistoryCard hidden={hidden} />}
         {hasReserve && (
           <ReserveCard currency="BRL" hidden={hidden} reserve={reserve} finance={finance} />
         )}
@@ -143,6 +146,7 @@ export function Overview() {
   return (
     <div className="flex flex-col gap-6">
       <DarfAlertCard />
+      <BackupNotice />
       {/* Sem cotações, o convite fica só no "Hoje no mercado" (antes aparecia três vezes). */}
       {quotes && <MarketTape />}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
@@ -192,6 +196,7 @@ export function Overview() {
             Troque para a carteira principal no seletor do topo para vê-lo.
           </p>
         ))}
+      {showNetWorth && isMain && <NetWorthHistoryCard hidden={hidden} />}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
         <div className="xl:col-span-8">
           <EvolutionCard currency={currency} assetClass={null} hidden={hidden} quotes={quotes} />
