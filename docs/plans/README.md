@@ -36,3 +36,4 @@ Planos gerados por `/new-feature` (`AAAA-MM-DD-<slug>.md`).
 | `2026-11-30-insights-and-charts.md` | Fases depois da rodada de usabilidade: visão consolidada (patrimônio líquido, taxa de poupança, reserva em meses, proventos × gastos), rentabilidade contra índices, Finanças F3, proventos e metas, gráficos da carteira, fechamento do mês, avisos, notas de corretagem e família; regras comuns e o desenho da fase 1. |
 | `2026-12-04-revisao-geral.md` | Achados da revisão de UX e de dados, priorizados, com o que já foi feito |
 | `2026-12-04-brokerage-notes.md` | Notas de corretagem (leitor, importação na tela) e de empréstimo (aluguel, IRPF) |
+| `2026-12-05-magic-number-asset-goals.md` | Número mágico por ativo e metas por quantidade ou valor, em etapas: requisitos confirmados, decisões e tarefas |
