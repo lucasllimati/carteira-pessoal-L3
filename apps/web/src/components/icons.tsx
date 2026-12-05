@@ -46,6 +46,13 @@ export const TargetIcon = (p: IconProps) => (
     <path d="M12 12h.01" />
   </Svg>
 );
+export const FamilyIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="9" cy="8" r="3.5" />
+    <path d="M2.5 20c0-3.6 2.9-6.5 6.5-6.5s6.5 2.9 6.5 6.5" />
+    <path d="M16 5.2a3.5 3.5 0 0 1 0 5.6M18 14.2c2.1.9 3.5 3.1 3.5 5.8" />
+  </Svg>
+);
 export const IncomeIcon = (p: IconProps) => (
   <Svg {...p}>
     <circle cx="12" cy="12" r="8" />

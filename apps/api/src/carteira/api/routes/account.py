@@ -36,6 +36,7 @@ from carteira.adapters.persistence.repositories import (
     UserRepository,
     WatchlistRepository,
 )
+from carteira.adapters.persistence.shares import ShareRepository
 from carteira.api.cookies import set_session_cookie
 from carteira.api.deps import (
     SESSION_COOKIE,
@@ -100,6 +101,7 @@ def _account_data(user_repo: Users, session_repo: Sessions, db: DbSession) -> ac
         income=IncomeRepository(db, None),
         notes=BrokerageNoteRepository(db, None),
         asset_goals=AssetGoalRepository(db, None),
+        shares=ShareRepository(db),
         assets=AssetRepository(db),
         allocation=AllocationRepository(db, None),
         audit=AuditRepository(db),

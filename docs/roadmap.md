@@ -30,7 +30,7 @@ Estrutura, qualidade, segurança de pipeline, configuração do Claude Code (ADR
 - Categorização com LLM opt-in.
 
 ## Fase 3: Família e planejamento
-- Grupo familiar (visão consolidada, só leitura).
+- Grupo familiar (visão consolidada, só leitura). ✅ Primeira parte (2026-12-05, ADR 0018): compartilhar uma carteira, só para ver, com outra conta.
 - Pluggy/Open Finance (opt-in).
 - Metas (reserva, objetivos). ✅ Rebalanceamento por classe (% ideal e plano de aporte).
 - Despesas dedutíveis no IRPF; anexos de comprovantes; simulador de independência financeira.

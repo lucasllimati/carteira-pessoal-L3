@@ -39,3 +39,4 @@
 | Chave de deduplicação | `dedupe_key` | Hash que garante idempotência |
 | Número mágico | `magic_number` | Quantas unidades de um ativo é preciso ter para o rendimento delas comprar mais uma: preço ÷ rendimento por unidade, arredondado para cima |
 | Meta por ativo | `AssetGoal` (`asset_goals`) | Quantidade ou valor de mercado a alcançar num ativo, em etapas |
+| Visão da família | `PortfolioShare` (`portfolio_shares`) | Acesso só de leitura a uma carteira, dado a outra conta do app |

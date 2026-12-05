@@ -38,6 +38,7 @@ TABLES = {
     "portfolios",
     "darf_payments",
     "asset_goals",
+    "portfolio_shares",
 }
 
 

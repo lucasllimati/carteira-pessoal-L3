@@ -36,6 +36,7 @@ from carteira.api.routes import (
     portfolios,
     reserve,
     returns,
+    shares,
     tax,
     trades,
     two_factor,
@@ -55,6 +56,16 @@ def _portfolio_not_found() -> JSONResponse:
     )
 
 
+def _add_limiters(app: FastAPI) -> None:
+    """Os limitadores em memória, um de cada por processo."""
+    app.state.login_throttle = LoginThrottle()
+    # Separada do login: um flood de logins não descarta o contador de senha de /account.
+    app.state.reauth_throttle = LoginThrottle()
+    # Dar acesso à carteira: conta todo pedido e não zera quando dá certo.
+    app.state.share_throttle = LoginThrottle()
+    app.state.mutation_limiter = MutationLimiter()
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings if settings is not None else get_settings()
     configure_logging(settings.app_log_level)
@@ -70,10 +81,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
 
     app.state.settings = settings
-    app.state.login_throttle = LoginThrottle()
-    # Separada do login: um flood de logins não descarta o contador de senha de /account.
-    app.state.reauth_throttle = LoginThrottle()
-    app.state.mutation_limiter = MutationLimiter()
+    _add_limiters(app)
 
     @app.middleware("http")
     async def limit_mutations(
@@ -175,6 +183,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(tax.router)
     app.include_router(two_factor.router)
     app.include_router(portfolios.router)
+    app.include_router(shares.router)
     app.include_router(finance.router)
 
     # Prévia de carteira sem login: só em local/test.

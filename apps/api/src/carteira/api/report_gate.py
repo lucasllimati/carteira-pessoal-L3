@@ -126,6 +126,15 @@ def get_profile_suggest_gate() -> ReportGate:
     return _INCOME_SYNC_GATE
 
 
+# Carteira compartilhada: reproduz o ledger de outra pessoa; trava própria.
+_SHARED_GATE = ReportGate()
+
+
+def get_shared_gate() -> ReportGate:
+    """Um por processo (substituível nos testes)."""
+    return _SHARED_GATE
+
+
 # Número mágico: reproduz o ledger e lê todos os proventos; trava própria.
 _MAGIC_GATE = ReportGate()
 

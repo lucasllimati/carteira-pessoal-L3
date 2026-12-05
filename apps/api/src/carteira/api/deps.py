@@ -41,8 +41,10 @@ from carteira.adapters.persistence.repositories import (
     UserRepository,
     WatchlistRepository,
 )
+from carteira.adapters.persistence.shares import ShareRepository
 from carteira.application.auth import user_for_token
 from carteira.application.imports import Repositories
+from carteira.application.shares import Repositories as ShareCases
 from carteira.core.config import Settings, get_settings
 from carteira.domain.benchmark import RateProvider
 from carteira.domain.market import UsdRateProvider
@@ -257,6 +259,16 @@ def main_income(db: DbSession, portfolio_id: MainPortfolio) -> IncomeRepository:
 
 def main_holdings(db: DbSession, portfolio_id: MainPortfolio) -> HoldingRepository:
     return HoldingRepository(db, portfolio_id)
+
+
+def share_repositories(db: DbSession) -> ShareCases:
+    """Visão da família: a pessoa inteira, sem carteira ativa (o acesso diz qual é)."""
+    return ShareCases(
+        shares=ShareRepository(db),
+        portfolios=PortfolioRepository(db),
+        users=UserRepository(db),
+        audit=AuditRepository(db),
+    )
 
 
 def reserve(db: DbSession) -> ReserveRepository:

@@ -148,6 +148,13 @@ flowchart LR
 - Lançamentos, importações, proventos, eventos, renda fixa, metas e preço teto são por carteira. Classe do ativo, lista de acompanhamento, meta da reserva e prejuízo inicial do IR são da pessoa.
 - `/imposto` e `/reserva` usam sempre a principal. Tornar outra carteira principal (tela **Carteiras**, com confirmação) move o imposto para ela; nada é apagado.
 
+### Visão da família (ADR 0018)
+
+- Na tela **Família**, a pessoa escolhe uma carteira, informa o e-mail de outra conta do app e confirma a senha (e o código, com 2FA). Pode permitir ou não cotações.
+- Quem recebe abre em **Compartilhadas com você** e vê posições, renda fixa e outros e proventos, sem alterar nada. Finanças nunca entram.
+- A leitura passa só por `GET /shared/{id}`; as rotas normais continuam respondendo 404 para carteira de outra pessoa.
+- Cada abertura aparece na atividade de quem compartilhou. O acesso sai quando essa pessoa tira, quando quem vê sai, ou quando a carteira ou uma das contas é apagada.
+
 ## 5. Segurança
 
 ```mermaid

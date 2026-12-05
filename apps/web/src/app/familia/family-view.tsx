@@ -1,0 +1,165 @@
+"use client";
+
+import { useState } from "react";
+
+import { LoadError } from "@/components/load-error";
+import { PRIMARY } from "@/components/trade-form";
+import { useResource } from "@/components/use-resource";
+import * as api from "@/lib/api";
+import { formatDate } from "@/lib/format";
+
+import { ShareForm } from "./share-form";
+import { SharedPortfolio } from "./shared-portfolio";
+
+const SECONDARY =
+  "border-line hover:bg-mist focus-visible:outline-brand rounded-full border px-3.5 py-1.5 text-sm font-semibold focus-visible:outline-2";
+const CARD = "bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6";
+const ROW = "flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0";
+
+const when = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
+
+export function FamilyView() {
+  const { state, reload } = useResource(api.getShares);
+  const [open, setOpen] = useState<string | null>(null);
+
+  if (state.kind === "loading") {
+    return (
+      <div role="status" aria-label="Carregando os acessos" className="animate-pulse">
+        <div className="bg-surface h-56 rounded-2xl" />
+      </div>
+    );
+  }
+  if (state.kind === "error") return <LoadError message={state.message} onRetry={reload} />;
+
+  const viewing = state.data.received.find((item) => item.id === open);
+  if (viewing) {
+    return <SharedPortfolio key={viewing.id} share={viewing} onBack={() => setOpen(null)} />;
+  }
+
+  return (
+    <div className="flex max-w-3xl flex-col gap-5">
+      <h1 className="sr-only">Família</h1>
+      <p className="text-muted max-w-prose">
+        Mostre uma carteira a alguém da família, <strong className="text-ink">só para ver</strong>:
+        posições, investimentos e proventos. Finanças, contas e cartões nunca entram. Você tira o
+        acesso quando quiser, e cada vez que a pessoa abre fica registrado na sua conta.
+      </p>
+
+      <section aria-labelledby="recebidas" className={CARD}>
+        <h2 id="recebidas" className="font-display text-lg font-semibold">
+          Compartilhadas com você
+        </h2>
+        {state.data.received.length === 0 ? (
+          <p className="text-muted text-sm">
+            Ninguém compartilhou uma carteira com você. Para isso, a pessoa informa o e-mail da sua
+            conta na tela Família dela.
+          </p>
+        ) : (
+          <ul className="divide-line flex flex-col divide-y">
+            {state.data.received.map((item) => (
+              <li key={item.id} className={ROW}>
+                <div className="min-w-0">
+                  <p className="font-semibold break-words">{item.portfolio_name}</p>
+                  <p className="text-muted text-sm break-all">de {item.owner_email}</p>
+                </div>
+                <div className="flex gap-2">
+                  <button type="button" onClick={() => setOpen(item.id)} className={PRIMARY}>
+                    Ver carteira
+                  </button>
+                  <RemoveButton
+                    label="Sair"
+                    question="Deixar de ver?"
+                    onConfirm={() => api.removeShare(item.id).then(reload)}
+                  />
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section aria-labelledby="dadas" className={CARD}>
+        <h2 id="dadas" className="font-display text-lg font-semibold">
+          Quem vê as suas
+        </h2>
+        {state.data.given.length === 0 ? (
+          <p className="text-muted text-sm">Ninguém vê as suas carteiras.</p>
+        ) : (
+          <ul className="divide-line flex flex-col divide-y">
+            {state.data.given.map((item) => (
+              <li key={item.id} className={ROW}>
+                <div className="min-w-0">
+                  <p className="font-semibold break-all">{item.email}</p>
+                  <p className="text-muted text-sm">
+                    vê “{item.portfolio_name}” desde {formatDate(item.created_at.slice(0, 10))}
+                    {item.allow_quotes ? ", com cotações" : ""} ·{" "}
+                    {item.last_viewed_at
+                      ? `abriu em ${when.format(new Date(item.last_viewed_at))}`
+                      : "ainda não abriu"}
+                  </p>
+                </div>
+                <RemoveButton
+                  label="Tirar acesso"
+                  question="Tirar o acesso?"
+                  onConfirm={() => api.removeShare(item.id).then(reload)}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <ShareForm onShared={reload} />
+    </div>
+  );
+}
+
+/** Um clique pergunta, o segundo faz. */
+function RemoveButton({
+  label,
+  question,
+  onConfirm,
+}: {
+  label: string;
+  question: string;
+  onConfirm: () => Promise<void>;
+}) {
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function confirm() {
+    setBusy(true);
+    setError(null);
+    try {
+      await onConfirm();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Não foi possível concluir.");
+      setBusy(false);
+    }
+  }
+
+  if (!asking) {
+    return (
+      <button type="button" onClick={() => setAsking(true)} className={SECONDARY}>
+        {label}
+      </button>
+    );
+  }
+  return (
+    <div role="group" aria-label={question} className="flex flex-wrap items-center gap-2 text-sm">
+      <span>{question}</span>
+      <button type="button" disabled={busy} onClick={() => void confirm()} className={SECONDARY}>
+        Sim
+      </button>
+      <button type="button" disabled={busy} onClick={() => setAsking(false)} className={SECONDARY}>
+        Não
+      </button>
+      {error && (
+        <span role="alert" className="text-loss">
+          {error}
+        </span>
+      )}
+    </div>
+  );
+}

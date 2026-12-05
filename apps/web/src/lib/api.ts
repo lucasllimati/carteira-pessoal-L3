@@ -1950,3 +1950,91 @@ export const payCardInvoice = (
 
 /** PTAX de venda mais recente (reais por dólar); nulos sem dado ou com a busca desligada. */
 export const getPtax = () => request<{ rate: string | null; date: string | null }>("/market/ptax");
+
+// Visão da família (ADR 0018): acesso só de leitura entre contas.
+export type Given = {
+  id: string;
+  portfolio_id: string;
+  portfolio_name: string;
+  email: string;
+  allow_quotes: boolean;
+  created_at: string;
+  last_viewed_at: string | null;
+};
+export type Received = {
+  id: string;
+  portfolio_name: string;
+  owner_email: string;
+  /** O dono deixou ver com cotações. */
+  allow_quotes: boolean;
+  created_at: string;
+};
+export type SharedView = {
+  portfolio_name: string;
+  owner_email: string;
+  quotes_allowed: boolean;
+  /** Só os campos que a visão mostra: vendas, instituição e metas não saem. */
+  portfolio: {
+    quotes_requested: boolean;
+    summary: Pick<
+      CurrencySummary,
+      | "currency"
+      | "total_cost"
+      | "market_value"
+      | "unrealized_profit"
+      | "current_value"
+      | "holdings_value"
+      | "net_worth"
+      | "income_received"
+    >[];
+    positions: Pick<
+      Position,
+      | "ticker"
+      | "asset_class"
+      | "currency"
+      | "quantity"
+      | "average_cost"
+      | "total_cost"
+      | "market_price"
+      | "market_value"
+      | "weight_pct"
+      | "income_received"
+      | "quote_as_of"
+    >[];
+    holdings: Pick<
+      Holding,
+      | "id"
+      | "name"
+      | "asset_class"
+      | "currency"
+      | "is_emergency_reserve"
+      | "current_value"
+      | "as_of"
+      | "closed"
+    >[];
+  };
+  income: {
+    summary: Pick<IncomeSummary, "currency" | "total" | "last_12_months" | "monthly_average">[];
+    months: IncomeOverview["months"];
+    events: Pick<
+      IncomeEventItem,
+      "id" | "pay_date" | "ticker" | "kind" | "amount" | "currency" | "source"
+    >[];
+  };
+};
+
+export const getShares = () => request<{ given: Given[]; received: Received[] }>("/shares");
+/** Dar acesso pede a senha de novo e, com o 2FA ligado, um código. */
+export const createShare = (body: {
+  portfolio_id: string;
+  email: string;
+  allow_quotes: boolean;
+  password: string;
+  code?: string;
+}) => postJson<{ id: string }>("/shares", body);
+/** O dono tira o acesso, ou quem vê sai. */
+export const removeShare = (id: string) =>
+  request<void>(`/shares/${encodeURIComponent(id)}`, { method: "DELETE" });
+/** Cada pedido fica registrado na conta do dono. */
+export const getSharedView = (id: string, quotes: boolean) =>
+  request<SharedView>(`/shared/${encodeURIComponent(id)}${quotes ? "?quotes=true" : ""}`);
