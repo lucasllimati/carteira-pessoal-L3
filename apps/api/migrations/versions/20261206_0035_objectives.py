@@ -48,10 +48,10 @@ def upgrade() -> None:
             ondelete="CASCADE",
         ),
         sa.ForeignKeyConstraint(
-            ["account_id"],
-            ["finance_accounts.id"],
-            name=op.f("fk_objectives__account_id__finance_accounts"),
-            ondelete="SET NULL",
+            ["user_id", "account_id"],
+            ["finance_accounts.user_id", "finance_accounts.id"],
+            name=op.f("fk_objectives__user_id__finance_accounts"),
+            ondelete="SET NULL (account_id)",
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_objectives")),
     )

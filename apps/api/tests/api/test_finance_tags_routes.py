@@ -102,3 +102,15 @@ def test_marks_need_the_web_client_header(api: TestClient) -> None:
     response = api.put(f"/finance/transactions/{tx}/marks", json={"tags": []})
 
     assert response.status_code == 403
+
+
+def test_marking_leaves_a_trail_without_the_tags(api: TestClient) -> None:
+    sign_up(api)
+    tx = transaction(api, account(api), "2026-03-10", "-10.00")
+
+    assert mark(api, tx, ["segredo"]) == 204
+
+    events = api.get("/account/export", headers=WEB).json()["activity"]
+    found = [e for e in events if e["action"] == "finance.transaction_marked"]
+    assert len(found) == 1
+    assert "segredo" not in str(found)

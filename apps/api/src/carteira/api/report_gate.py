@@ -142,3 +142,13 @@ _MAGIC_GATE = ReportGate()
 def get_magic_gate() -> ReportGate:
     """Um por processo (substituível nos testes)."""
     return _MAGIC_GATE
+
+
+# Patrimônio mês a mês: reproduz o ledger e lê os investimentos; trava própria (a Visão
+# geral pede junto com a evolução).
+_NET_WORTH_GATE = ReportGate()
+
+
+def get_net_worth_gate() -> ReportGate:
+    """Um por processo (substituível nos testes)."""
+    return _NET_WORTH_GATE

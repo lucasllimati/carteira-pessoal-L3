@@ -97,3 +97,27 @@ def test_objectives_need_session_and_web_header(api: TestClient) -> None:
     sign_up(api)
 
     assert api.get("/objectives").status_code == 403
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [{"kind": "credit_card", "closing_day": 1, "due_day": 10}, {"currency": "USD"}],
+)
+def test_only_a_non_card_account_in_reais_can_be_followed(
+    api: TestClient, extra: dict[str, object]
+) -> None:
+    sign_up(api)
+    body = {"name": "Outra", "institution": "inter", "opening_date": "2026-11-01", **extra}
+    created = api.post("/finance/accounts", json=body, headers=WEB)
+    assert created.status_code == 201, created.text
+
+    linked = {**TRIP, "account_id": created.json()["id"]}
+
+    assert api.post("/objectives", json=linked, headers=WEB).status_code == 422
+
+
+def test_objectives_do_not_depend_on_the_portfolio_header(api: TestClient) -> None:
+    sign_up(api)
+    stale = {**WEB, "X-Carteira-Portfolio": str(uuid.uuid4())}
+
+    assert api.post("/objectives", json=TRIP, headers=stale).status_code == 201

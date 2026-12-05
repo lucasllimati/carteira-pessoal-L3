@@ -18,15 +18,16 @@ from carteira.adapters.persistence.repositories import (
     LedgerRepository,
     ReserveRepository,
 )
-from carteira.api.deps import CurrentUserId, audit, ledger, require_web_client, reserve
+from carteira.api.deps import CurrentUserId, audit, person_ledger, require_web_client, reserve
 from carteira.application.holdings import clean_text, looks_like_account
 from carteira.domain.errors import InvalidTransactionError
+from carteira.domain.money import Currency
 
 router = APIRouter(
     prefix="/objectives", tags=["objetivos"], dependencies=[Depends(require_web_client)]
 )
 Objectives = Annotated[ReserveRepository, Depends(reserve)]
-Ledger = Annotated[LedgerRepository, Depends(ledger)]
+Ledger = Annotated[LedgerRepository, Depends(person_ledger)]
 Audit = Annotated[AuditRepository, Depends(audit)]
 
 MAX_OBJECTIVES = 30
@@ -67,8 +68,15 @@ def _values(body: ObjectiveIn, user_id: uuid.UUID, repo: ReserveRepository) -> d
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             "Dê um nome ao objetivo, sem número de conta, agência ou CPF.",
         )
-    if body.account_id is not None and not repo.owns_finance_account(user_id, body.account_id):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Conta não encontrada.")
+    if body.account_id is not None:
+        account = repo.finance_account(user_id, body.account_id)
+        if account is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Conta não encontrada.")
+        if account.currency != Currency.BRL.value or account.kind == "credit_card":
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "Dá para acompanhar só uma conta em reais que não seja cartão.",
+            )
     month = None if body.target_month is None else date.fromisoformat(f"{body.target_month}-01")
     return {
         "name": name,
@@ -122,12 +130,15 @@ def create_objective(
 
 @router.put("/{objective_id}", status_code=status.HTTP_204_NO_CONTENT)
 def update_objective(
+    *,
     objective_id: str,
     body: ObjectiveIn,
     user_id: CurrentUserId,
     repo: Objectives,
+    lock: Ledger,
     audit_repo: Audit,
 ) -> Response:
+    lock.lock_user(user_id)  # não corre com a exclusão do mesmo objetivo
     row = _row(repo, user_id, objective_id)
     for key, value in _values(body, user_id, repo).items():
         setattr(row, key, value)
@@ -137,8 +148,9 @@ def update_objective(
 
 @router.delete("/{objective_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_objective(
-    objective_id: str, user_id: CurrentUserId, repo: Objectives, audit_repo: Audit
+    objective_id: str, user_id: CurrentUserId, repo: Objectives, lock: Ledger, audit_repo: Audit
 ) -> Response:
+    lock.lock_user(user_id)
     repo.delete_objective(user_id, _row(repo, user_id, objective_id).id)
     audit_repo.record(user_id, "objective.deleted", "objetivo apagado")
     return Response(status_code=status.HTTP_204_NO_CONTENT)

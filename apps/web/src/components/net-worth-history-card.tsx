@@ -78,23 +78,31 @@ export function NetWorthHistoryCard({ hidden }: { hidden: boolean }) {
                 : []),
             ]}
           />
-          <ColumnChart
-            ariaLabel="Patrimônio total no fim de cada mês"
-            columns={netWorthColumns(points, hidden)}
-            diverging={hasNegativeTotal(points)}
-            series={
-              hasNegativeTotal(points)
-                ? [
-                    { name: "Patrimônio", colorClass: "bg-series-1" },
-                    { name: "Dívidas acima dos bens", colorClass: "bg-loss" },
-                  ]
-                : [{ name: "Patrimônio", colorClass: "bg-series-1" }]
-            }
-            extraNames={NET_WORTH_PARTS}
-            formatTick={(value) => formatCompactMoney(value, "BRL", hidden)}
-          />
+          {/* Oculto, a altura das barras entregaria a tendência, o tamanho e o sinal. */}
+          {hidden ? (
+            <p className="bg-mist text-muted rounded-xl p-4 text-sm">
+              O gráfico some junto com os valores. Mostre os valores para vê-lo.
+            </p>
+          ) : (
+            <ColumnChart
+              ariaLabel="Patrimônio total no fim de cada mês"
+              columns={netWorthColumns(points, false)}
+              diverging={hasNegativeTotal(points)}
+              series={
+                hasNegativeTotal(points)
+                  ? [
+                      { name: "Patrimônio", colorClass: "bg-series-1" },
+                      { name: "Dívidas acima dos bens", colorClass: "bg-loss" },
+                    ]
+                  : [{ name: "Patrimônio", colorClass: "bg-series-1" }]
+              }
+              extraNames={NET_WORTH_PARTS}
+              formatTick={(value) => formatCompactMoney(value, "BRL")}
+            />
+          )}
           <p className="text-muted text-xs">
-            Passe o mouse ou toque em um mês para ver a divisão. O mês atual vai até hoje.
+            {hidden ? "" : "Passe o mouse ou toque em um mês para ver a divisão. "}O mês atual vai
+            até hoje.
           </p>
         </>
       )}

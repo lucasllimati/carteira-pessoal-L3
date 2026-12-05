@@ -1036,6 +1036,12 @@ class ObjectiveRow(_Timestamps, Base):
     __tablename__ = "objectives"
     __table_args__ = (
         Index(None, "user_id"),
+        # Conta da mesma pessoa; apagar a conta só desfaz a ligação.
+        ForeignKeyConstraint(
+            ["user_id", "account_id"],
+            ["finance_accounts.user_id", "finance_accounts.id"],
+            ondelete="SET NULL (account_id)",
+        ),
         CheckConstraint("target > 0", name="target_positive"),
         CheckConstraint("saved >= 0", name="saved_not_negative"),
         CheckConstraint(
@@ -1050,9 +1056,7 @@ class ObjectiveRow(_Timestamps, Base):
     target: Mapped[Decimal] = mapped_column(Numeric(20, 2))
     saved: Mapped[Decimal] = mapped_column(Numeric(20, 2))
     target_month: Mapped[date | None] = mapped_column(Date)
-    account_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("finance_accounts.id", ondelete="SET NULL")
-    )
+    account_id: Mapped[uuid.UUID | None] = mapped_column()
 
 
 class IndexRateRow(_Timestamps, Base):

@@ -2174,13 +2174,14 @@ class ReserveRepository:
             or 0
         )
 
-    def owns_finance_account(self, user_id: uuid.UUID, account_id: uuid.UUID) -> bool:
-        found = self._session.scalar(
-            select(FinanceAccountRow.id).where(
+    def finance_account(
+        self, user_id: uuid.UUID, account_id: uuid.UUID
+    ) -> FinanceAccountRow | None:
+        return self._session.scalar(
+            select(FinanceAccountRow).where(
                 FinanceAccountRow.user_id == user_id, FinanceAccountRow.id == account_id
             )
         )
-        return found is not None
 
     def add_objective(self, row: ObjectiveRow) -> uuid.UUID:
         self._session.add(row)

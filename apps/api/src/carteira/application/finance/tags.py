@@ -52,30 +52,31 @@ def set_marks(
     fin: Finance, transaction_id: uuid.UUID, tags: Sequence[str], *, reconciled: bool
 ) -> None:
     cleaned = clean_tags(tags)
+    fin.repo.lock_user(fin.user_id)  # não corre com exclusão ou desfazer da importação
     row = fin.repo.transaction(fin.user_id, transaction_id)
     if row is None:
         raise FinanceNotFoundError("Lançamento não encontrado.")
     row.tags = cleaned
     row.reconciled = reconciled
+    # Sem o texto das etiquetas: a atividade só registra que mudou.
+    fin.audit.record(fin.user_id, "finance.transaction_marked", "etiquetas ou conferência")
 
 
 def tag_totals(fin: Finance, year: int) -> list[TagTotal]:
     money = currencies(fin)
     names: dict[str, str] = {}
     sums: dict[tuple[str, Currency], tuple[Decimal, Decimal, int]] = {}
-    rows = fin.repo.transactions(fin.user_id, start=date(year, 1, 1), end=date(year, 12, 31))
+    rows = fin.repo.tagged_amounts(fin.user_id, start=date(year, 1, 1), end=date(year, 12, 31))
     # Do mais antigo ao mais novo: a grafia mostrada é a do primeiro uso no ano.
-    for row in reversed(rows):
-        if row.transfer_id is not None:
-            continue
-        for tag in row.tags:
-            key = (tag.casefold(), money[row.account_id])
+    for account_id, amount, tags in rows:
+        for tag in tags:
+            key = (tag.casefold(), money[account_id])
             names.setdefault(key[0], tag)
             spent, received, count = sums.get(key, (Decimal("0.00"), Decimal("0.00"), 0))
-            if row.amount < 0:
-                spent -= row.amount
+            if amount < 0:
+                spent -= amount
             else:
-                received += row.amount
+                received += amount
             sums[key] = (spent, received, count + 1)
     found = [TagTotal(names[tag], currency, *values) for (tag, currency), values in sums.items()]
     return sorted(found, key=lambda t: (-t.spent, t.tag.casefold(), t.currency.value))

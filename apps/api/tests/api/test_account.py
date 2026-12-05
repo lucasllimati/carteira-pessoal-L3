@@ -261,6 +261,8 @@ def test_delete_account_removes_everything_and_ends_the_session(
     }
     assert api.post("/finance/forecasts", json=previsao, headers=WEB).status_code == 201
     assert api.put("/goals/net_worth", json={"target": "1000.00"}, headers=WEB).status_code == 204
+    objective = {"name": "Viagem", "target": "500.00", "account_id": finance_account}
+    assert api.post("/objectives", json=objective, headers=WEB).status_code == 201
     statement = (
         b"<OFX><STMTRS><CURDEF>BRL<BANKTRANLIST><STMTTRN><DTPOSTED>20261103"
         b"<TRNAMT>-2,00<FITID>F1<MEMO>Padaria</STMTTRN></BANKTRANLIST></STMTRS></OFX>"

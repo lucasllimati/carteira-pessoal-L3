@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { LoadError } from "@/components/load-error";
 import { Modal } from "@/components/modal";
+import { RevealGate } from "@/components/reveal-gate";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { PRIMARY } from "@/components/trade-form";
 import { useResource } from "@/components/use-resource";
@@ -76,15 +77,19 @@ export function ObjectivesView() {
         title={editing === "new" ? "Novo objetivo" : "Editar objetivo"}
       >
         {editing !== null && (
-          <ObjectiveForm
+          <RevealGate
             key={editing === "new" ? "new" : editing.id}
-            objective={editing === "new" ? undefined : editing}
-            accounts={known}
-            onSaved={async () => {
-              setEditing(null);
-              await objectives.reload();
-            }}
-          />
+            hidden={hidden && editing !== "new"}
+          >
+            <ObjectiveForm
+              objective={editing === "new" ? undefined : editing}
+              accounts={known}
+              onSaved={async () => {
+                setEditing(null);
+                await objectives.reload();
+              }}
+            />
+          </RevealGate>
         )}
       </Modal>
     </div>
@@ -135,7 +140,8 @@ function Card({
         {view.unknown ? "saldo indisponível" : money(view.current)} de {money(objective.target)}
         {view.account && <span className="text-muted"> · saldo de {view.account}</span>}
       </p>
-      {!view.unknown && (
+      {/* Oculto, nem "alcançado" ou "vencido": diriam quanto já há. */}
+      {!view.unknown && !hidden && (
         <p className="text-sm">
           {view.reached ? (
             <span className="text-gain font-semibold">✓ Objetivo alcançado</span>
