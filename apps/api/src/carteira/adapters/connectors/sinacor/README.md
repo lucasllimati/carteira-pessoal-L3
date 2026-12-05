@@ -27,7 +27,7 @@ guardado.
 | Linhas `…-BOVESPA C/V VISTA ou FRACIONARIO` | negócio: título, código (só quando a nota traz, como nos FIIs), quantidade, preço e valor |
 | "Líquido para dd/mm/aaaa" | data de liquidação |
 | Taxas de liquidação, registro, termo/opções, A.N.A., emolumentos, transferência de ativos, operacional, execução, custódia, impostos e outros | custos a repartir (`C` abate); Perguntão 2026, pergunta 708 |
-| "I.R.R.F. s/ operações" | imposto retido, fora dos custos |
+| "I.R.R.F. s/ operações" | imposto retido, fora dos custos; vale na apuração do IR quando o "Líquido para" mostra que saiu do dinheiro (ou quando a nota diz zero) e não passa de 0,005% das vendas; casos irrf-006 e irrf-007 |
 
 ## Onde grava
 

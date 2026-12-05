@@ -122,6 +122,26 @@ def _original(row: TradeRow, trade: Trade, mapping: Mapping[str, str]) -> Trade:
     return replace(trade, ticker=row.ticker_before or row.ticker)
 
 
+def _same_operation(row: TradeRow, trade: Trade) -> bool:
+    """Só o que não identifica o negócio mudou (as taxas)? `trade` vem com o código original."""
+    before = (
+        row.trade_date,
+        row.ticker_before or row.ticker,
+        row.side,
+        row.quantity,
+        row.unit_price,
+        row.currency,
+    )
+    return before == (
+        trade.trade_date,
+        trade.ticker,
+        trade.side.value,
+        trade.quantity,
+        trade.unit_price.amount,
+        trade.unit_price.currency.value,
+    )
+
+
 def _origin_label(row: TradeRow) -> str:
     return " (arquivo)" if row.import_id is not None else ""
 
@@ -140,11 +160,14 @@ def update_trade(
     repo.lock_user(user_id)
     row = _row_or_raise(repo, user_id, trade_id)
     trade = _original(row, trade, repo.ticker_aliases(user_id))
+    same = _same_operation(row, trade)  # antes de mexer: a edição no lugar atualiza `row`
     if row.import_id is None:
         new_id = repo.replace_trade(user_id, trade_id, lambda: _insert(repo, user_id, trade))
     else:
         repo.edit_trade(user_id, row, trade)
         new_id = row.id
+    if not same:
+        repo.forget_withholding(user_id, new_id)
     repo.reapply_aliases(user_id, {trade.ticker})
     build_portfolio(repo.list_ledger(user_id))  # erro desfaz a transação inteira
     forget_orphans(repo, audit, user_id)  # o código do ativo pode ter mudado

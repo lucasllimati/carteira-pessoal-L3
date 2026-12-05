@@ -76,6 +76,7 @@ class NoteOut(BaseModel):
     settlement_date: date
     costs: str
     withheld: str
+    withheld_retained: bool  # saiu do líquido: vale na apuração do IR
     applied: bool
     lines: list[LineOut]
 
@@ -217,6 +218,7 @@ def _note_out(item: cases.PlannedNote, file: int) -> NoteOut:
         settlement_date=note.settlement_date,
         costs=cents(note.costs),
         withheld=cents(note.withheld),
+        withheld_retained=note.withheld_retained,
         applied=item.applied,
         lines=[
             LineOut(

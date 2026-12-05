@@ -9,9 +9,11 @@ Mecânica (fontes em `rules.py` e nos casos de `docs/fiscal/casos/`):
    Fiagro têm o seu grupo (20%). O prejuízo de um grupo só abate ganho do mesmo grupo,
    sem prazo.
 3. **Imposto do grupo** = (resultado do mês - prejuízo usado) x alíquota, em centavos.
-4. **IRRF estimado** (0,005% das alienações do mês; soma até R$ 1,00 dispensada)
-   abate o imposto das **operações comuns** do mês; o que sobrar abate os meses
-   seguintes **do mesmo ano** (o saldo do fim do ano vai para a declaração).
+4. **IRRF** abate o imposto das **operações comuns** do mês; o que sobrar abate os meses
+   seguintes **do mesmo ano** (o saldo do fim do ano vai para a declaração). Venda com
+   nota de corretagem aplicada usa a parte dela no IRRF **impresso na nota** (o que foi
+   retido, caso irrf-006); as demais são **estimadas** (0,005%; soma do mês até R$ 1,00
+   dispensada).
 5. **DARF** abaixo do mínimo não é pago: soma-se ao dos meses seguintes. Vencimento no
    último dia útil do mês seguinte ao da apuração (IN RFB 1.585/2015, art. 56, § 5º).
    O Perguntão 2026 (pergunta 745) conta do mês da liquidação; usar o do pregão dá
@@ -25,6 +27,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import ROUND_DOWN, ROUND_HALF_EVEN, ROUND_HALF_UP, Decimal, localcontext
+from enum import StrEnum
 from types import MappingProxyType
 
 from carteira.domain.calendar import YearMonth
@@ -66,6 +69,14 @@ def _cents(value: Decimal, rounding: str = RESULT_ROUNDING) -> Decimal:
         return value.quantize(_CENT, rounding=rounding)
 
 
+class WithholdingSource(StrEnum):
+    """De onde veio o IRRF do mês: das notas, da estimativa ou de ambas."""
+
+    NOTES = "notes"
+    ESTIMATED = "estimated"
+    MIXED = "mixed"
+
+
 @dataclass(frozen=True, slots=True)
 class TaxableSale:
     """Uma venda no mercado à vista no Brasil, em reais.
@@ -84,6 +95,8 @@ class TaxableSale:
     # Unit (certificado de depósito de ações): entra como ação, mas a Receita não tem
     # posição oficial sobre a isenção (docs/fiscal/duvidas.md).
     is_unit: bool = False
+    # A parte desta venda no IRRF impresso na nota de corretagem; `None` = sem nota.
+    withheld: Money | None = None
 
     def __post_init__(self) -> None:
         require_business_date(self.day, "Data da venda")
@@ -92,6 +105,10 @@ class TaxableSale:
             raise InvalidTransactionError("A apuração mensal só vale para vendas em reais.")
         if self.gross.amount < 0:
             raise InvalidTransactionError("Valor da venda não pode ser negativo.")
+        if self.withheld is not None and (
+            self.withheld.currency is not BRL or self.withheld.amount < 0
+        ):
+            raise InvalidTransactionError("IRRF da nota deve ser em reais e positivo.")
 
     @property
     def pool(self) -> TaxPool:
@@ -120,7 +137,9 @@ class MonthTax:
     stock_exempt: bool
     pools: Mapping[TaxPool, PoolMonth] = field(hash=False)
     tax_due: Money
-    withholding: Money  # IRRF estimado do mês
+    withholding: Money  # IRRF do mês: o das notas mais o estimado
+    withholding_noted: Money  # a parte que veio impressa nas notas
+    withholding_source: WithholdingSource  # pelas vendas, mesmo que o valor seja zero
     withholding_used: Money  # do mês e de meses anteriores do ano
     withholding_left: Money  # sobra para os meses seguintes do ano
     carried_in: Money  # DARF abaixo do mínimo vindo de meses anteriores
@@ -201,7 +220,8 @@ def _month(
         pool: _pool_month(pool, items, losses[pool], exempt=exempt, day=day) for pool in TaxPool
     }
     tax_due = _total(p.tax for p in pools.values())
-    withholding = _withholding(items, day)
+    noted = _total(i.withheld for i in items if i.withheld is not None)
+    withholding = noted + _estimated_withholding(items, day)
     available = withholding + withholding_left
     # O IRRF só abate o imposto das operações comuns: o demonstrativo de FII do programa
     # não tem a linha de IR fonte (dúvida 17). O que sobra segue para os meses do ano.
@@ -217,6 +237,8 @@ def _month(
         pools=pools,
         tax_due=tax_due,
         withholding=withholding,
+        withholding_noted=noted,
+        withholding_source=_withholding_source(items),
         withholding_used=used,
         withholding_left=available - used,
         carried_in=carried_in,
@@ -256,17 +278,26 @@ def _pool_month(
     return PoolMonth(result, exempt_gain, loss_before, used, loss_before - used, taxable, rate, tax)
 
 
-def _withholding(items: tuple[TaxableSale, ...], day: date) -> Money:
-    """IRRF estimado: 0,005% das alienações do mês; a soma do mês até R$ 1,00 é dispensada.
+def _withholding_source(items: tuple[TaxableSale, ...]) -> WithholdingSource:
+    noted = sum(1 for item in items if item.withheld is not None)
+    if not noted:
+        return WithholdingSource.ESTIMATED
+    return WithholdingSource.NOTES if noted == len(items) else WithholdingSource.MIXED
+
+
+def _estimated_withholding(items: tuple[TaxableSale, ...], day: date) -> Money:
+    """IRRF estimado das vendas sem nota: 0,005%. A soma do mês até R$ 1,00 é dispensada,
+    e a conta da dispensa olha todas as vendas do mês, com e sem nota.
 
     Lei 11.033/2004, art. 2º, §§ 4º e 5º (o limite olha a soma de todas as operações do
     mês). Supõe uma corretora só: com várias, cada uma retém sobre as suas.
     """
     rate, waiver = in_force(WITHHOLDING_RATE, day), in_force(WITHHOLDING_WAIVER, day)
     with localcontext(DOMAIN_DECIMAL_CONTEXT):
-        raw = sum((item.gross.amount for item in items), Decimal(0)) * rate
+        month = sum((item.gross.amount for item in items), Decimal(0)) * rate
+        raw = sum((i.gross.amount for i in items if i.withheld is None), Decimal(0)) * rate
     # A dispensa olha o valor sem arredondar; o crédito estimado vai para baixo.
-    return Money(_cents(raw, CREDIT_ROUNDING) if raw > waiver else Decimal(0), BRL)
+    return Money(_cents(raw, CREDIT_ROUNDING) if month > waiver else Decimal(0), BRL)
 
 
 def _total(values: Iterable[Money]) -> Money:

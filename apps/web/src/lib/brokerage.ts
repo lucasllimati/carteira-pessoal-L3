@@ -91,3 +91,19 @@ export function assignments(preview: NotesPreview, choices: Choices): NoteAssign
     }),
   );
 }
+
+/** O que a prévia diz sobre o IRRF da nota (`amount` já formatado); `null` = nada a dizer. */
+export function withheldText(
+  note: Pick<NotePreview, "withheld" | "withheld_retained" | "lines">,
+  amount: string,
+): string | null {
+  if (note.withheld === "0.00") {
+    const sold = note.lines.some((line) => line.side === "sell");
+    return note.withheld_retained && sold
+      ? "A nota informa IRRF zero: as vendas dela ficam sem estimativa."
+      : null;
+  }
+  return note.withheld_retained
+    ? `IRRF retido: ${amount} (imposto adiantado: não entra no preço médio e abate o IR).`
+    : `IRRF impresso: ${amount}. A nota não confirma que ele foi retido (não saiu do líquido, ou passa do que a lei manda reter), então a tela Imposto segue com a estimativa.`;
+}

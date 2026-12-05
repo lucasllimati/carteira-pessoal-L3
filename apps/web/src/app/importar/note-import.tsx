@@ -19,6 +19,7 @@ import {
   readable,
   takenElsewhere,
   tally,
+  withheldText,
   type Choices,
 } from "@/lib/brokerage";
 import { formatDate, formatMoney, formatQuantity } from "@/lib/format";
@@ -329,15 +330,14 @@ function NoteHeader({
   hidden: boolean;
   file: string | null;
 }) {
+  const irrf = withheldText(note, formatMoney(note.withheld, "BRL", hidden));
   return (
     <div className="text-sm">
       <h3 className="text-base font-semibold">Nota {note.number}</h3>
       {file && <p className="text-muted text-xs break-all">{file}</p>}
       <p className="text-muted">
         Pregão {formatDate(note.trade_date)}, liquidação {formatDate(note.settlement_date)}. Taxas:{" "}
-        {formatMoney(note.costs, "BRL", hidden)}.
-        {note.withheld !== "0.00" &&
-          ` IRRF retido: ${formatMoney(note.withheld, "BRL", hidden)} (imposto adiantado, não entra no preço médio).`}
+        {formatMoney(note.costs, "BRL", hidden)}.{irrf && ` ${irrf}`}
       </p>
       {note.applied && (
         <p className="bg-warn-bg text-warn-ink mt-2 rounded-lg p-2">

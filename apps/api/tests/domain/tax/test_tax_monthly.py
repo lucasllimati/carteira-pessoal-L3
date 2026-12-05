@@ -13,7 +13,7 @@ from hypothesis import strategies as st
 from carteira.domain.calendar import YearMonth
 from carteira.domain.errors import InvalidTransactionError
 from carteira.domain.money import Currency, Money
-from carteira.domain.tax.monthly import MonthTax, TaxableSale, monthly_tax
+from carteira.domain.tax.monthly import MonthTax, TaxableSale, WithholdingSource, monthly_tax
 from carteira.domain.tax.rules import SaleKind, TaxPool
 
 STOCK, ETF, BDR, FII = SaleKind.STOCK, SaleKind.ETF, SaleKind.BDR, SaleKind.FII
@@ -32,6 +32,7 @@ def sale(
     profit: str,
     ticker: str = "ITSA4",
     settlement: bool = False,
+    withheld: str | None = None,
 ) -> TaxableSale:
     return TaxableSale(
         day=day,
@@ -40,6 +41,7 @@ def sale(
         gross=brl(gross),
         profit=brl(profit),
         settlement_date=settlement,
+        withheld=None if withheld is None else brl(withheld),
     )
 
 
@@ -390,3 +392,72 @@ def test_withholding_offsets_only_the_common_pool() -> None:
     assert month.withholding_used == brl("0")
     assert month.withholding_left == brl("2.00")
     assert month.darf == brl("200.00")
+
+
+@pytest.mark.fiscal
+def test_the_withholding_printed_on_the_note_replaces_the_estimate_of_that_sale() -> None:
+    """irrf-006. Lei 11.033/2004, art. 2º, §§ 1º e 7º; Perguntão IRPF 2026, pergunta 706: o
+    retido na fonte é a antecipação que se compensa. Venda sem nota segue estimada."""
+    month = only(
+        monthly_tax(
+            [
+                sale(date(2026, 6, 10), gross="550.00", profit="10.00", withheld="0.02"),
+                sale(date(2026, 6, 11), gross="40000.00", profit="5000.00", ticker="PETR4"),
+            ]
+        )
+    )
+
+    assert month.withholding_noted == brl("0.02")
+    assert month.withholding == brl("2.02")  # 0,02 da nota + 2,00 estimado
+    assert month.withholding_used == brl("2.02")
+
+
+@pytest.mark.fiscal
+def test_a_note_without_withholding_is_not_estimated_again() -> None:
+    """irrf-007. O que a nota diz que reteve é o que há para compensar, mesmo que a soma do
+    mês passe da dispensa de R$ 1,00."""
+    month = only(
+        monthly_tax([sale(date(2026, 6, 10), gross="40000.00", profit="5000.00", withheld="0")])
+    )
+
+    assert (month.withholding, month.withholding_noted) == (brl("0"), brl("0"))
+    assert month.darf == month.tax_due
+
+
+@pytest.mark.fiscal
+def test_the_waiver_for_sales_without_a_note_still_looks_at_the_whole_month() -> None:
+    """irrf-006. A dispensa de R$ 1,00 olha todas as vendas do mês, com e sem nota."""
+    waived = only(
+        monthly_tax(
+            [
+                sale(date(2026, 6, 10), gross="550.00", profit="1.00", withheld="0.02"),
+                sale(date(2026, 6, 11), gross="9000.00", profit="1.00", ticker="PETR4"),
+            ]
+        )
+    )
+
+    assert waived.withholding == brl("0.02")  # o mês estimado seria 0,47: nada além da nota
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "source"),
+    [
+        ("0", "0", WithholdingSource.NOTES),
+        ("0", None, WithholdingSource.MIXED),
+        (None, None, WithholdingSource.ESTIMATED),
+    ],
+)
+def test_the_month_says_where_its_withholding_came_from(
+    first: str | None, second: str | None, source: WithholdingSource
+) -> None:
+    """Uma nota que diz zero continua sendo a origem: zero das notas não é estimativa."""
+    month = only(
+        monthly_tax(
+            [
+                sale(date(2026, 6, 10), gross="550.00", profit="1.00", withheld=first),
+                sale(date(2026, 6, 11), gross="900.00", profit="1.00", withheld=second),
+            ]
+        )
+    )
+
+    assert month.withholding_source is source

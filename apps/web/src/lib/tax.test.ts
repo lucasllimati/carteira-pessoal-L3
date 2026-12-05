@@ -43,6 +43,8 @@ function month(key: string, extra: Partial<TaxMonth> = {}): TaxMonth {
     ],
     tax_due: "0.00",
     withholding: "0.00",
+    withholding_noted: "0.00",
+    withholding_source: "estimated",
     withholding_used: "0.00",
     withholding_left: "0.00",
     carried_in: "0.00",

@@ -226,6 +226,7 @@ _NOTE_FEE_COPIED = (
     "previous_date",
     "applied_date",
     "previous_is_settlement",
+    "withheld",
     "created_at",
 )
 
@@ -447,10 +448,23 @@ class LedgerRepository(_PortfolioScoped):
         ).all()
         return [*(_to_trade(row) for row in rows), *self._corporate_events(user_id, ticker)]
 
-    def list_ledger_flagged(self, user_id: uuid.UUID) -> list[tuple[LedgerEntry, bool]]:
-        """O ledger com a marca de data de liquidação em cada negociação (IR mensal)."""
-        events = ((event, False) for event in self._corporate_events(user_id))
-        return [*self.list_trades_flagged(user_id), *events]
+    def list_ledger_for_tax(
+        self, user_id: uuid.UUID
+    ) -> list[tuple[LedgerEntry, bool, Decimal | None]]:
+        """O ledger com o que o IR mensal precisa em cada negociação: a marca de data de
+        liquidação e, na venda com nota de corretagem aplicada, a parte dela no IRRF."""
+        noted = self._session.execute(
+            select(BrokerageNoteFeeRow.trade_id, BrokerageNoteFeeRow.withheld).where(
+                self._owned(BrokerageNoteFeeRow, user_id),
+                BrokerageNoteFeeRow.withheld.is_not(None),
+            )
+        )
+        held = {row.trade_id: row.withheld for row in noted}
+        trades = [
+            (_to_trade(row), row.is_settlement_date, held.get(row.id))
+            for row in self.list_trade_rows(user_id)
+        ]
+        return [*trades, *((event, False, None) for event in self._corporate_events(user_id))]
 
     def _corporate_events(
         self, user_id: uuid.UUID, ticker: str | None = None
@@ -679,6 +693,17 @@ class LedgerRepository(_PortfolioScoped):
             self._session.add(BrokerageNoteFeeRow(**kept, trade_id=new_id))
             self._session.flush()
         return new_id
+
+    def forget_withholding(self, user_id: uuid.UUID, trade_id: uuid.UUID) -> None:
+        """A venda mudou: a parte dela no IRRF da nota não vale mais (volta a estimar)."""
+        self._session.execute(
+            update(BrokerageNoteFeeRow)
+            .where(
+                self._owned(BrokerageNoteFeeRow, user_id),
+                BrokerageNoteFeeRow.trade_id == trade_id,
+            )
+            .values(withheld=None)
+        )
 
     def edit_trade(self, user_id: uuid.UUID, row: TradeRow, trade: Trade) -> None:
         """Corrige uma linha do arquivo no lugar: mantém id, importação e chave (reimportar

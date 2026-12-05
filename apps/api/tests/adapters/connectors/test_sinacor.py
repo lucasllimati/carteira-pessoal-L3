@@ -65,6 +65,56 @@ def test_costs_leave_the_withheld_tax_out() -> None:
 
 
 @pytest.mark.fiscal
+@pytest.mark.parametrize(
+    ("net", "line", "retained"),
+    [
+        ("549,80 C", "base R$550,00 0,02", True),  # saiu do líquido: foi retido
+        ("549,82 C", "base R$550,00 0,02", False),  # impresso, mas não descontado
+        ("549,82 C", "base R$550,00 0,00", True),  # a nota diz que nada foi retido
+    ],
+)
+def test_the_withheld_tax_counts_only_when_the_net_amount_shows_it(
+    net: str, line: str, retained: bool
+) -> None:
+    """irrf-007. Só se compensa o que foi retido (Lei 11.033/2004, art. 2º, § 1º): o "Líquido
+    para" mostra se o valor impresso saiu do dinheiro."""
+    changed = SELL.replace("549,80 C", net).replace("base R$550,00 0,02", line)
+
+    [note] = parse_notes(changed).notes
+
+    assert note.withheld_retained is retained
+
+
+@pytest.mark.fiscal
+@pytest.mark.parametrize(
+    ("net", "printed", "retained"),
+    [("549,78 C", "0,04", True), ("549,77 C", "0,05", False), ("544,82 C", "5,00", False)],
+)
+def test_a_withholding_bigger_than_the_law_takes_is_not_trusted(
+    net: str, printed: str, retained: bool
+) -> None:
+    """irrf-007. Lei 11.033/2004, art. 2º, § 1º: 0,005% das vendas. Muito acima disso é
+    leitura errada ou arquivo adulterado, mesmo que o líquido feche."""
+    changed = SELL.replace("549,80 C", net).replace(
+        "base R$550,00 0,02", f"base R$550,00 {printed}"
+    )
+
+    [note] = parse_notes(changed).notes
+
+    assert note.withheld_retained is retained
+
+
+def test_a_note_without_the_withholding_line_says_nothing_about_it() -> None:
+    silent = SELL.replace("I.R.R.F. s/ operações, base R$550,00 0,02", "").replace(
+        "549,80 C", "549,82 C"
+    )
+
+    [note] = parse_notes(silent).notes
+
+    assert (note.withheld, note.withheld_retained) == (Decimal("0.00"), False)
+
+
+@pytest.mark.fiscal
 def test_every_fee_listed_in_the_note_is_a_cost_and_a_credit_reduces_it() -> None:
     """Perguntão IRPF 2026, pergunta 708 (caso custos-001): "corretagens, emolumentos etc."."""
     changed = BUY.replace(

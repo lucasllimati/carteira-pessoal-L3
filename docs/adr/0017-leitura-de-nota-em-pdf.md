@@ -33,6 +33,11 @@ endereço). Ler PDF no servidor é abrir, com uma biblioteca grande, um arquivo 
   servidor casa o envio inteiro de novo, como na prévia, e só aceita o que o próprio
   casamento oferece. Mais de mil lançamentos iguais num dia são recusados.
 - **A nota não cria negócios:** só acerta taxas e, no que veio pela liquidação, o pregão.
+- **IRRF da nota** (decisão de 2026-12-05): quando o "Líquido para" mostra que o valor saiu
+  do dinheiro (ou a nota diz zero), ele é repartido entre as vendas pelo valor, guardado junto
+  do que a nota mudou e usado na apuração do mês no lugar da estimativa (casos irrf-006 e
+  irrf-007). Valor acima de 0,005% das vendas (um centavo de folga) não é aceito. Desfazer a
+  nota, ou editar a venda (data, ativo, lado, quantidade, preço ou moeda), volta à estimativa.
 - **Limites:** até 30 arquivos, 2 MB cada e 10 MB juntos, limite de alterações de importação,
   uma leitura por pessoa e duas no processo.
 

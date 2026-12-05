@@ -244,10 +244,12 @@ O que uma nota mudou em um lançamento, com o valor anterior, para desfazer (des
 | previous_fees / applied_fees | NUMERIC(20,2) | não | P2 | Taxa de antes e a gravada pela nota, ≥ 0 (checks) |
 | previous_date / applied_date | DATE | não | P2 | Data de antes e a gravada |
 | previous_is_settlement | BOOLEAN | não | P3 | Se a data de antes era a de liquidação |
+| withheld | NUMERIC(20,2) | sim | P2 | Só venda: a parte dela no IRRF confirmado da nota, ≥ 0 (check); nulo = estimar (desde a 0030) |
 | created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
 
 - **Únicos:** `uq_brokerage_note_fees__trade_id` · **Índice:** `ix_brokerage_note_fees__user_id_portfolio_id_note_id`
-- Desfazer só volta a taxa e a data que continuam como a nota deixou; se outra fonte confirmou o pregão depois, os valores "de antes" passam a ser os dela. Editar um lançamento manual (que é recriado) leva o registro para o novo.
+- Desfazer só volta a taxa e a data que continuam como a nota deixou; se outra fonte confirmou o pregão depois, os valores "de antes" passam a ser os dela. Editar um lançamento manual (que é recriado) leva o registro para o novo; se a edição muda o negócio (e não só a taxa), `withheld` fica nulo.
+- **LGPD:** `withheld` na exportação v23. O downgrade da 0030 apaga a coluna; a apuração volta a estimar. Nota aplicada antes da 0030 fica sem valor: ler o PDF e aplicar de novo.
 
 ## `user_asset_classes`
 

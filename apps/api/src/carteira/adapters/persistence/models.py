@@ -502,6 +502,7 @@ class BrokerageNoteFeeRow(_Timestamps, Base):
         ),
         CheckConstraint("previous_fees >= 0", name="previous_fees_not_negative"),
         CheckConstraint("applied_fees >= 0", name="applied_fees_not_negative"),
+        CheckConstraint("withheld >= 0", name="withheld_not_negative"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
@@ -514,6 +515,9 @@ class BrokerageNoteFeeRow(_Timestamps, Base):
     previous_date: Mapped[date] = mapped_column(Date)
     applied_date: Mapped[date] = mapped_column(Date)  # o pregão da nota, se a data mudou
     previous_is_settlement: Mapped[bool] = mapped_column(Boolean)
+    # Só nas vendas: a parte do lançamento no IRRF impresso na nota. Nulo: compra, ou nota
+    # aplicada antes de o app guardar isso (o imposto segue estimado).
+    withheld: Mapped[Decimal | None] = mapped_column(Numeric(20, 2))
 
 
 _FINANCE_KINDS = "('checking', 'savings', 'cash', 'credit_card')"
