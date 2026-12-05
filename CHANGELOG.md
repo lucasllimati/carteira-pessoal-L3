@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.34.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.33.0...v1.34.0) (2026-12-05)
+
+
+### Features
+
+* read share lending notes ([cd5b23c](https://github.com/lucasllimati/carteira-pessoal-L3/commit/cd5b23c3f83262175a8456a0697a8433c7a6ecda))
+
 ## [1.33.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.32.0...v1.33.0) (2026-12-05)
 
 
