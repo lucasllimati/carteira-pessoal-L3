@@ -303,11 +303,8 @@ def test_the_view_only_shows_the_shared_portfolio_and_the_declared_fields(
         headers=WEB | {"x-carteira-portfolio": other},
     )
     assert imported.status_code == 201, imported.text
-    sold = api.post(
-        "/imports",
-        files={"file": ("v.csv", CSV.replace(b"compra;100", b"venda;10"), "text/csv")},
-        headers=WEB,
-    )
+    sale = CSV.replace(b"10/01/2026", b"20/01/2026").replace(b"compra;100", b"venda;10")
+    sold = api.post("/imports", files={"file": ("v.csv", sale, "text/csv")}, headers=WEB)
     assert sold.status_code == 201, sold.text
     sign_in(api, VIEWER)
 
