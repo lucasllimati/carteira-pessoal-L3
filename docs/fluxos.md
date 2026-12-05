@@ -213,6 +213,10 @@ Cada investimento acompanhado pelo valor pode ter **vencimento** e **taxa combin
 Em **Objetivos** a pessoa cria alvos como viagem ou entrada do imóvel: valor, mês-alvo opcional e o que já guardou, ou o saldo de uma conta de Finanças ligada. A tela mostra quanto falta e quanto guardar por mês. São da pessoa (não da carteira), até 30, e entram na exportação.
 
 
+## Aluguel de ações
+
+Em **Aluguel de ações** a pessoa envia as notas de empréstimo em PDF (com a senha, se houver). Cada contrato liquidado vira um registro da carteira em uso (`POST /imports/lending-notes`); a mesma nota não entra duas vezes e o PDF não é guardado. A tela mostra o que segue emprestado (quantidade atual da última nota de cada contrato) e o rendimento por ano. **Não mexe na posição** (as ações emprestadas continuam contando) **nem no IR ou nos proventos**: isso espera a fonte legal.
+
 ## Patrimônio mês a mês
 
 A Visão geral (carteira principal) mostra o total em reais no fim de cada um dos últimos 12 meses: ações e fundos **pelo custo** (sem cotação), investimentos por valor, contas (saldo inicial mais lançamentos) e dívidas de cartão (`GET /net-worth/history`). Exterior fica de fora. Nada é gravado: tudo é derivado dos lançamentos.

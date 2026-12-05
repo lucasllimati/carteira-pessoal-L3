@@ -31,6 +31,7 @@ from carteira.adapters.persistence.repositories import (
     IncomeRepository,
     IndexRateRepository,
     LedgerRepository,
+    LendingRepository,
     PasswordResetRepository,
     PriceHistoryRepository,
     ReserveRepository,
@@ -205,6 +206,10 @@ def ledger(db: DbSession, portfolio_id: CurrentPortfolio) -> LedgerRepository:
 
 def brokerage_notes(db: DbSession, portfolio_id: CurrentPortfolio) -> BrokerageNoteRepository:
     return BrokerageNoteRepository(db, portfolio_id)
+
+
+def lending(db: DbSession, portfolio_id: CurrentPortfolio) -> LendingRepository:
+    return LendingRepository(db, portfolio_id)
 
 
 def assets(db: DbSession) -> AssetRepository:

@@ -26,6 +26,7 @@
 | `portfolio.py` | `POST /portfolio/preview[?quotes=true]`: recebe um arquivo (multipart, campo `file`, até 2 MB) e devolve a carteira calculada: `summary` por moeda (custo, `current_value` = patrimônio estimado com valor de mercado onde há cotação e custo onde não há, lucro realizado e, com cotações, valor de mercado, resultado não realizado e quantos ativos ficaram sem cotação), `positions` (com `weight_pct`, o % do ativo no valor atual da moeda, e, quando `quotes=true`, cotação, variação do dia, valor de mercado e resultado), `realized`, `errors` por linha e `quotes_requested`; valores como string decimal com 2 casas. Os provedores vêm das dependências `get_quote_provider` e `get_history_provider` (o mesmo Yahoo por processo, `yahoo_provider()`, também usado por `market.py`; substituíveis nos testes). Com cotação, cada posição traz também `price_vs_average_pct` (cotação × preço médio). `GET /portfolio/template.csv`: baixa o modelo CSV. |
 | `objectives.py` | `/objectives`: objetivos com nome e prazo em reais (até 30 por pessoa), ligados ou não a uma conta de Finanças em reais (não cartão) da própria pessoa; de outra = 404. |
 | `net_worth.py` | `GET /net-worth/history`: patrimônio em reais mês a mês (sessão e header anti-CSRF; só leitura, só da pessoa; um pedido por pessoa de cada vez, 429/503). |
+| `lending.py` | `/imports/lending-notes`: `POST` (PDFs e senha), `GET` (emprestado, anos e liquidações da carteira em uso) e `DELETE /{id}`; sessão e header anti-CSRF; alheio = 404. |
 
 ## Respostas de erro (`detail` em pt-BR)
 

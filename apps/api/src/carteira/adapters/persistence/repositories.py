@@ -45,6 +45,7 @@ from carteira.adapters.persistence.models import (
     IncomeAutoDismissalRow,
     IncomeEventRow,
     IndexRateRow,
+    LendingSettlementRow,
     LoginChallengeRow,
     ObjectiveRow,
     PasswordResetTokenRow,
@@ -245,6 +246,7 @@ _ScopedTable = (
     | type[IncomeAnnouncementRow]
     | type[ImportExclusionRow]
     | type[BrokerageNoteRow]
+    | type[LendingSettlementRow]
     | type[BrokerageNoteFeeRow]
     | type[CorporateEventRow]
     | type[HoldingRow]
@@ -771,6 +773,60 @@ class LedgerRepository(_PortfolioScoped):
         )
         self._session.execute(
             delete(ImportRow).where(self._owned(ImportRow, user_id), ImportRow.id == import_id)
+        )
+
+
+class LendingRepository(_PortfolioScoped):
+    """Liquidações de aluguel lidas das notas, por carteira."""
+
+    def add_new(self, user_id: uuid.UUID, rows: Sequence[LendingSettlementRow]) -> int:
+        """Grava as que ainda não existem (mesma `dedupe_key` na carteira); devolve quantas."""
+        known = set(
+            self._session.scalars(
+                select(LendingSettlementRow.dedupe_key).where(
+                    self._owned(LendingSettlementRow, user_id),
+                    LendingSettlementRow.dedupe_key.in_([row.dedupe_key for row in rows]),
+                )
+            )
+        )
+        added = 0
+        for row in rows:
+            if row.dedupe_key in known:
+                continue
+            row.portfolio_id = self._target
+            self._session.add(row)
+            added += 1
+        self._session.flush()
+        return added
+
+    def list_rows(self, user_id: uuid.UUID) -> Sequence[LendingSettlementRow]:
+        return self._session.scalars(
+            select(LendingSettlementRow)
+            .where(self._owned(LendingSettlementRow, user_id))
+            .order_by(
+                LendingSettlementRow.settled_on.desc(),
+                LendingSettlementRow.ticker,
+                LendingSettlementRow.id,
+            )
+        ).all()
+
+    def delete(self, user_id: uuid.UUID, row_id: uuid.UUID) -> bool:
+        found = self._session.scalar(
+            delete(LendingSettlementRow)
+            .where(self._owned(LendingSettlementRow, user_id), LendingSettlementRow.id == row_id)
+            .returning(LendingSettlementRow.id)
+        )
+        return found is not None
+
+    def count(self, user_id: uuid.UUID) -> int:
+        """Para o teto: a pessoa inteira, todas as carteiras."""
+        return (
+            self._session.scalar(
+                select(func.count())
+                .select_from(LendingSettlementRow)
+                .where(LendingSettlementRow.user_id == user_id)
+            )
+            or 0
         )
 
 

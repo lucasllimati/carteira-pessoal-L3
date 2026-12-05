@@ -1,0 +1,26 @@
+                                     Data de Emissão Data de Liquidação Número da Nota
+               NOTA DE EMPRÉSTIMO
+                                       20/03/2026 - 18:05 20/03/2026 55001 1
+     CORRETORA INVENTADA CCTVM S.A.
+    Operações
+             Lado:         Doador     Abertura:   02/03/2026 Valor Liquidação: 1.000,00
+            Contrato: 1000000000000000000001-1 Vencimento: 02/04/2026 Remuneração: 12,00
+             Taxa:          5,20%     Qtd. Atual:    0      Emolumento:     0,00
+             Papel:        WXYZ3     Qtd. Original:  100        I.R.R.F:    -2,70
+        Liquidação Antecipada?:   Não    Qtd. Liquidação: 100    Corret. Execução: 0,00
+        Valor do Contrato: 1.000,00  IR s/ Corret.: 0,00   Corret. Clearing: 0,00
+                                                            Valor líquido   9,30
+             Lado:         Doador     Abertura:   05/03/2026 Valor Liquidação: 2.500,00
+            Contrato: 1000000000000000000002-2 Vencimento: 05/06/2026 Remuneração: 8,00
+             Taxa:          3,10%     Qtd. Atual:    1.500      Emolumento:     -0,40
+             Papel:        ABCD11    Qtd. Original:  2.000        I.R.R.F:    -1,71
+        Liquidação Antecipada?:   Sim    Qtd. Liquidação: 500    Corret. Execução: 0,00
+        Valor do Contrato: 10.000,00  IR s/ Corret.: 0,00   Corret. Clearing: 0,00
+                                                            Valor líquido   5,89
+    Resumo Financeiro
+    Valor Bruto                                                            20,00
+    Emolumentos                                                            -0,40
+    I.R.R.F                                                                -4,41
+    Execução                                                                0,00
+    Clearing                                                                0,00
+    Valor líquido                                                          15,19

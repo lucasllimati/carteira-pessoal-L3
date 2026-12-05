@@ -13,6 +13,7 @@
 | `cookies.py` | Cookies HttpOnly da sessão (`set_session_cookie`, SameSite=Lax) e do desafio do 2FA (`set_challenge_cookie`, SameSite=Strict, `CHALLENGE_COOKIE`); Secure fora do local ou atrás de https. Usados pelo login (`/auth`) e pela troca de senha (`/account`), sem uma rota importar a outra. |
 | `routes` | Rotas por recurso (ver [routes/README.md](routes/README.md)). |
 | `main.py` | `create_app(settings=None)` monta a aplicação (inclui os handlers que transformam banco indisponível em 503 com mensagem clara e conflito de banco, `IntegrityError`/`DataError`, em 409 genérico, logando só o nome da constraint: o DETAIL do PostgreSQL traria valores do usuário): usa as `Settings` recebidas (testes) ou `get_settings()`, configura o logging com redação de PII, liga a documentação interativa só fora de staging/prod e registra as rotas. Expõe `app` para o uvicorn (`carteira.api.main:app`); em staging/prod com segredos fracos, a importação falha (fail-fast). Inclui o roteador de metas. PDF com senha vira 422 com `code` (`password_required` ou `wrong_password`), sem ecoar o que foi digitado. |
+| `note_upload.py` | O que os envios de nota em PDF compartilham: limites (2 MB por arquivo, 30 arquivos, 10 MB), uma leitura por pessoa e respostas de erro sem senha. |
 
 ## Rotas atuais
 
