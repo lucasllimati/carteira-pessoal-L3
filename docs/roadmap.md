@@ -39,6 +39,7 @@ Estrutura, qualidade, segurança de pipeline, configuração do Claude Code (ADR
 
 ## Fase 4: Inteligência
 - Insights (variação de gastos, assinaturas esquecidas, concentração da carteira).
+- ✅ Agenda de vencimentos e proventos com arquivo de calendário (2026-12-05).
 - Notificações push no PWA (data-com, pagamento, DARF, vencimentos).
 
 

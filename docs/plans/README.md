@@ -37,3 +37,4 @@ Planos gerados por `/new-feature` (`AAAA-MM-DD-<slug>.md`).
 | `2026-12-04-revisao-geral.md` | Achados da revisão de UX e de dados, priorizados, com o que já foi feito |
 | `2026-12-04-brokerage-notes.md` | Notas de corretagem (leitor, importação na tela) e de empréstimo (aluguel, IRPF) |
 | `2026-12-05-magic-number-asset-goals.md` | Número mágico por ativo e metas por quantidade ou valor, em etapas: requisitos confirmados, decisões e tarefas |
+| `2026-12-05-ideas-and-competitors.md` | O que apps parecidos oferecem, o que o projeto já cobre e as próximas ideias em ordem sugerida |
