@@ -65,7 +65,10 @@ const GROUPS: { label: string | null; items: NavItem[] }[] = [
   },
   {
     label: "Dia a dia",
-    items: [{ href: "/financas", label: "Finanças", Icon: BudgetIcon }],
+    items: [
+      { href: "/financas", label: "Finanças", Icon: BudgetIcon },
+      { href: "/agenda", label: "Agenda", Icon: CalendarIcon },
+    ],
   },
   {
     label: "Pelo valor",

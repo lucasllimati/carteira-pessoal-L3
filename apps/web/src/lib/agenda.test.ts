@@ -1,0 +1,163 @@
+import { describe, expect, it } from "vitest";
+
+import { addDays, buildAgenda, toIcs, type AgendaSources } from "./agenda";
+
+const TODAY = "2026-12-05";
+
+function sources(extra: Partial<AgendaSources> = {}): AgendaSources {
+  return { darfs: [], invoices: [], events: [], announced: [], ...extra };
+}
+
+const darf = (month: string, due: string, value = "150.00") => ({
+  month,
+  due_date: due,
+  darf: value,
+});
+
+const invoice = (due: string, total: string, paid = "0.00") => ({
+  card_id: "c1",
+  card_name: "Cartão azul",
+  month: due.slice(0, 7),
+  due,
+  total,
+  paid,
+  status: "closed" as const,
+  currency: "BRL" as const,
+});
+
+const event = (id: string, pay_date: string, ticker = "MXRF11") => ({
+  id,
+  ticker,
+  kind: "rendimento" as const,
+  pay_date,
+  amount: "40.00",
+  currency: "BRL" as const,
+  source: "manual" as const,
+});
+
+const announced = (pay_date: string, amount: string | null, ticker = "ITSA4") => ({
+  ticker,
+  kind: "jcp" as const,
+  com_date: "2026-12-01",
+  pay_date,
+  amount,
+});
+
+describe("addDays", () => {
+  it("vira o mês e o ano", () => {
+    expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
+    expect(addDays("2026-02-28", 1)).toBe("2026-03-01");
+  });
+});
+
+describe("buildAgenda", () => {
+  it("junta as fontes em ordem de data, só dentro da janela", () => {
+    const agenda = buildAgenda(
+      sources({
+        darfs: [darf("2026-11", "2026-12-31")],
+        invoices: [invoice("2026-12-10", "900.00")],
+        events: [event("e1", "2026-12-15"), event("e2", "2027-06-15"), event("e3", "2026-11-15")],
+      }),
+      TODAY,
+      60,
+    );
+
+    expect(agenda.upcoming.map((i) => [i.kind, i.date])).toEqual([
+      ["invoice", "2026-12-10"],
+      ["income", "2026-12-15"],
+      ["darf", "2026-12-31"],
+    ]);
+    expect(agenda.overdue).toEqual([]);
+  });
+
+  it("separa o que venceu sem pagamento e mostra só o que falta da fatura", () => {
+    const agenda = buildAgenda(
+      sources({
+        darfs: [darf("2026-10", "2026-11-30")],
+        invoices: [
+          invoice("2026-11-10", "900.00", "300.00"),
+          invoice("2026-12-04", "50.00", "50.00"),
+        ],
+      }),
+      TODAY,
+      60,
+    );
+
+    expect(agenda.overdue.map((i) => [i.kind, i.amount])).toEqual([
+      ["invoice", "600.00"],
+      ["darf", "150.00"],
+    ]);
+    expect(agenda.upcoming).toEqual([]);
+  });
+
+  it("não repete o anunciado que já virou provento e ignora o sem valor", () => {
+    const agenda = buildAgenda(
+      sources({
+        events: [{ ...event("e1", "2026-12-20", "ITSA4"), kind: "jcp", source: "auto" }],
+        announced: [
+          announced("2026-12-20", "10.00"),
+          announced("2026-12-22", null),
+          announced("2026-12-23", "12.00"),
+        ],
+      }),
+      TODAY,
+      60,
+    );
+
+    expect(agenda.upcoming.map((i) => [i.date, i.estimated])).toEqual([
+      ["2026-12-20", true],
+      ["2026-12-23", true],
+    ]);
+  });
+
+  it("o que vence hoje ainda não está atrasado", () => {
+    const agenda = buildAgenda(sources({ invoices: [invoice(TODAY, "10.00")] }), TODAY, 60);
+
+    expect([agenda.upcoming.length, agenda.overdue.length]).toEqual([1, 0]);
+  });
+});
+
+describe("toIcs", () => {
+  const items = buildAgenda(
+    sources({
+      invoices: [{ ...invoice("2026-12-31", "900.00"), card_name: "Casa; carro, viagem" }],
+      events: [event("e1", "2026-12-15")],
+    }),
+    TODAY,
+    60,
+  ).upcoming;
+  const options = { stamp: "2026-12-05T12:00:00.000Z", format: (a: string) => `R$ ${a}` };
+
+  it("gera um evento de dia inteiro por item, com identificador estável", () => {
+    const text = toIcs(items, { ...options, withValues: false });
+
+    expect(text.startsWith("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n")).toBe(true);
+    expect(text.endsWith("END:VCALENDAR\r\n")).toBe(true);
+    expect(text.match(/BEGIN:VEVENT/g)).toHaveLength(2);
+    expect(text).toContain("UID:invoice-c1-2026-12@carteira\r\n");
+    expect(text).toContain("DTSTART;VALUE=DATE:20261231\r\nDTEND;VALUE=DATE:20270101\r\n");
+    expect(text).toContain("DTSTAMP:20261205T120000Z\r\n");
+  });
+
+  it("sem pedir, nenhum valor sai no arquivo", () => {
+    expect(toIcs(items, { ...options, withValues: false })).not.toContain("R$");
+    expect(toIcs(items, { ...options, withValues: true })).toContain("R$ 900.00");
+  });
+
+  it("escapa o texto, põe lembrete só no que se paga e dobra linhas longas", () => {
+    const text = toIcs(items, { ...options, withValues: true });
+
+    expect(text).toContain("Casa\\; carro\\, viagem");
+    expect(text.match(/BEGIN:VALARM/g)).toHaveLength(1);
+    const bytes = new TextEncoder();
+    expect(text.split("\r\n").every((line) => bytes.encode(line).length <= 75)).toBe(true);
+  });
+
+  it("quebra de linha no nome não cria campo novo", () => {
+    const hostile = [{ ...items[0], title: "Fatura\r\nATTENDEE:x@exemplo.com" }];
+
+    const text = toIcs(hostile, { ...options, withValues: false });
+
+    expect(text).not.toContain("\r\nATTENDEE");
+  });
+});

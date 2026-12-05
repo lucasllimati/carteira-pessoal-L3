@@ -1,0 +1,222 @@
+/**
+ * Agenda: o que vence ou entra nos próximos dias (DARF, faturas de cartão, proventos),
+ * montada no navegador com o que a API já entrega, e o arquivo de calendário (.ics) com
+ * lembrete. O arquivo só leva valores se a pessoa pedir: o calendário pode sincronizar
+ * com um serviço de fora.
+ */
+import type { IncomeKind } from "./api";
+import { subtractMoney, toCents } from "./decimal";
+import type { CurrencyCode } from "./format";
+
+export type AgendaKind = "darf" | "invoice" | "income";
+
+export type AgendaItem = {
+  id: string;
+  kind: AgendaKind;
+  date: string;
+  title: string;
+  amount: string;
+  currency: CurrencyCode;
+  /** Valor estimado (anúncio da B3), a conferir. */
+  estimated: boolean;
+};
+
+export type AgendaSources = {
+  darfs: { month: string; due_date: string | null; darf: string }[];
+  invoices: {
+    card_id: string;
+    card_name: string;
+    month: string;
+    due: string;
+    total: string;
+    paid: string;
+    status: "open" | "closed" | "paid" | "overdue";
+    currency: CurrencyCode;
+  }[];
+  events: {
+    id: string;
+    ticker: string;
+    kind: IncomeKind;
+    pay_date: string;
+    amount: string;
+    currency: CurrencyCode;
+    source: string;
+  }[];
+  announced: {
+    ticker: string;
+    kind: IncomeKind;
+    com_date: string;
+    pay_date: string;
+    amount: string | null;
+  }[];
+};
+
+export const AGENDA_KIND_LABEL: Record<AgendaKind, string> = {
+  darf: "DARF",
+  invoice: "Faturas de cartão",
+  income: "Proventos",
+};
+
+const INCOME_NAME: Record<IncomeKind, string> = {
+  dividendo: "Dividendo",
+  jcp: "JCP",
+  rendimento: "Rendimento",
+  outro: "Provento",
+};
+
+export function addDays(isoDate: string, days: number): string {
+  const date = new Date(`${isoDate}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+function darfItems(darfs: AgendaSources["darfs"]): AgendaItem[] {
+  return darfs.flatMap((d) =>
+    d.due_date === null
+      ? []
+      : {
+          id: `darf-${d.month}`,
+          kind: "darf" as const,
+          date: d.due_date,
+          title: `DARF de ${d.month.slice(5, 7)}/${d.month.slice(0, 4)}`,
+          amount: d.darf,
+          currency: "BRL" as const,
+          estimated: false,
+        },
+  );
+}
+
+function invoiceItems(invoices: AgendaSources["invoices"]): AgendaItem[] {
+  return invoices.flatMap((i) => {
+    const owed = subtractMoney(i.total, i.paid);
+    if (toCents(owed) <= 0) return [];
+    return {
+      id: `invoice-${i.card_id}-${i.month}`,
+      kind: "invoice" as const,
+      date: i.due,
+      title: `Fatura ${i.card_name}`,
+      amount: owed,
+      currency: i.currency,
+      // Fatura aberta ainda pode crescer até o fechamento.
+      estimated: i.status === "open",
+    };
+  });
+}
+
+function incomeItems(sources: AgendaSources): AgendaItem[] {
+  const key = (ticker: string, kind: string, date: string) => `${ticker}|${kind}|${date}`;
+  const recorded = new Set(sources.events.map((e) => key(e.ticker, e.kind, e.pay_date)));
+  const events = sources.events.map((e) => ({
+    id: `income-${e.id}`,
+    kind: "income" as const,
+    date: e.pay_date,
+    title: `${INCOME_NAME[e.kind]} de ${e.ticker}`,
+    amount: e.amount,
+    currency: e.currency,
+    estimated: e.source === "auto",
+  }));
+  const announced = sources.announced.flatMap((a) =>
+    a.amount === null || recorded.has(key(a.ticker, a.kind, a.pay_date))
+      ? []
+      : {
+          id: `announced-${a.ticker}-${a.kind}-${a.com_date}-${a.pay_date}`,
+          kind: "income" as const,
+          date: a.pay_date,
+          title: `${INCOME_NAME[a.kind]} de ${a.ticker}`,
+          amount: a.amount,
+          currency: "BRL" as const,
+          estimated: true,
+        },
+  );
+  return [...events, ...announced];
+}
+
+/** Atrasados (DARF e fatura sem pagamento) e o que vem de hoje até `days` dias. */
+export function buildAgenda(sources: AgendaSources, today: string, days: number) {
+  const until = addDays(today, days);
+  const all = [
+    ...darfItems(sources.darfs),
+    ...invoiceItems(sources.invoices),
+    ...incomeItems(sources),
+  ].sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title));
+  return {
+    overdue: all.filter((i) => i.kind !== "income" && i.date < today),
+    upcoming: all.filter((i) => i.date >= today && i.date <= until),
+  };
+}
+
+const MAX_LINE = 75;
+
+/** Texto de um campo iCalendar (RFC 5545 §3.3.11). */
+const escapeText = (text: string) =>
+  text
+    .replace(/\\/g, "\\\\")
+    .replace(/;/g, "\\;")
+    .replace(/,/g, "\\,")
+    .replace(/\r\n|\r|\n/g, "\\n");
+
+/** Linhas de até 75 bytes; a continuação começa com um espaço (RFC 5545 §3.1). */
+function fold(line: string): string {
+  const encoder = new TextEncoder();
+  const parts: string[] = [];
+  let current = "";
+  for (const char of line) {
+    if (encoder.encode(current + char).length > MAX_LINE) {
+      parts.push(current);
+      current = " ";
+    }
+    current += char;
+  }
+  parts.push(current);
+  return parts.join("\r\n");
+}
+
+const compact = (isoDate: string) => isoDate.replace(/-/g, "");
+
+export function toIcs(
+  items: AgendaItem[],
+  options: {
+    stamp: string;
+    withValues: boolean;
+    format: (amount: string, currency: CurrencyCode) => string;
+  },
+): string {
+  const stamp = options.stamp.replace(/[-:]/g, "").replace(/\.\d+/, "");
+  const events = items.flatMap((item) => {
+    const value = options.withValues ? `: ${options.format(item.amount, item.currency)}` : "";
+    const due = item.kind === "income" ? "" : " vence";
+    const estimated = item.estimated ? " (estimado)" : "";
+    const summary = escapeText(`${item.title}${due}${value}${estimated}`);
+    // O que se paga avisa na véspera, às 9h; provento só aparece no dia.
+    const alarm =
+      item.kind === "income"
+        ? []
+        : [
+            "BEGIN:VALARM",
+            "ACTION:DISPLAY",
+            `DESCRIPTION:${summary}`,
+            "TRIGGER:-PT15H",
+            "END:VALARM",
+          ];
+    return [
+      "BEGIN:VEVENT",
+      `UID:${item.id}@carteira`,
+      `DTSTAMP:${stamp}`,
+      `DTSTART;VALUE=DATE:${compact(item.date)}`,
+      `DTEND;VALUE=DATE:${compact(addDays(item.date, 1))}`,
+      `SUMMARY:${summary}`,
+      "TRANSP:TRANSPARENT",
+      ...alarm,
+      "END:VEVENT",
+    ];
+  });
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Carteira Pessoal//Agenda//PT-BR",
+    "CALSCALE:GREGORIAN",
+    ...events,
+    "END:VCALENDAR",
+  ];
+  return `${lines.map(fold).join("\r\n")}\r\n`;
+}

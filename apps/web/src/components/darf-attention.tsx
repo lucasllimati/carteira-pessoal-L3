@@ -56,6 +56,9 @@ function useAttention(): Attention | null {
   return useContext(AttentionContext);
 }
 
+/** Os DARFs que pedem atenção, já calculados pela moldura (a Agenda lê daqui). */
+export const useDarfAttention = useAttention;
+
 /** Quantos DARFs pedem atenção e se algum já venceu (0 = nada a mostrar). */
 export function useDarfAttentionCount(): { count: number; overdue: boolean } {
   const attention = useAttention();

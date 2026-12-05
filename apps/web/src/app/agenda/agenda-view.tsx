@@ -1,0 +1,152 @@
+"use client";
+
+import Link from "next/link";
+
+import { useDarfAttention } from "@/components/darf-attention";
+import { LoadError } from "@/components/load-error";
+import { usePortfolio } from "@/components/portfolio-provider";
+import { useResource } from "@/components/use-resource";
+import type { AgendaItem } from "@/lib/agenda";
+import { buildAgenda } from "@/lib/agenda";
+import { formatDate, formatMoney } from "@/lib/format";
+import { todayIso } from "@/lib/forms";
+
+import { CalendarFile } from "./calendar-file";
+import { loadAgenda, type AgendaData } from "./load";
+
+const DAYS = 60;
+const CARD = "bg-surface flex flex-col gap-3 rounded-2xl p-5";
+const HREF = { darf: "/imposto", invoice: "/financas?aba=cartoes", income: "/proventos" } as const;
+
+export function AgendaView() {
+  const { state, reload } = useResource(loadAgenda);
+  if (state.kind === "loading") {
+    return (
+      <div role="status" aria-label="Carregando a agenda" className="animate-pulse">
+        <div className="bg-surface h-72 rounded-2xl" />
+      </div>
+    );
+  }
+  if (state.kind === "error") return <LoadError message={state.message} onRetry={reload} />;
+  return <Content data={state.data} reload={reload} />;
+}
+
+function Content({ data, reload }: { data: AgendaData; reload: () => Promise<void> }) {
+  const { hidden } = usePortfolio();
+  // O imposto já é calculado ao abrir o app: pedir de novo disputaria o mesmo cálculo.
+  const darf = useDarfAttention();
+  const agenda = buildAgenda(
+    { ...data, darfs: darf ? [...darf.past, ...darf.upcoming] : [] },
+    todayIso(),
+    DAYS,
+  );
+
+  return (
+    <div className="flex flex-col gap-5">
+      <h1 className="sr-only">Agenda</h1>
+      <p className="text-muted max-w-prose">
+        O que vence e o que entra nos próximos {DAYS} dias: DARF, faturas de cartão e proventos
+        registrados ou anunciados na carteira em uso.
+      </p>
+      {data.failed.length > 0 && (
+        <p role="alert" className="bg-warn-bg text-warn-ink rounded-2xl p-4 text-sm">
+          Não foi possível carregar: {data.failed.join(", ")}.{" "}
+          <button type="button" onClick={() => void reload()} className="font-semibold underline">
+            Tentar de novo
+          </button>
+        </p>
+      )}
+      {!darf && (
+        <p className="text-muted text-sm" role="status">
+          O imposto ainda está sendo calculado (ou o servidor está ocupado): os DARFs entram quando
+          ficar pronto.
+        </p>
+      )}
+
+      {agenda.overdue.length > 0 && (
+        <section aria-labelledby="agenda-atrasados" className="bg-loss/10 rounded-2xl p-5">
+          <h2 id="agenda-atrasados" className="font-display text-lg font-semibold">
+            Venceu e não consta pagamento
+          </h2>
+          <Items items={agenda.overdue} hidden={hidden} />
+        </section>
+      )}
+
+      <section aria-labelledby="agenda-proximos" className={CARD}>
+        <h2 id="agenda-proximos" className="font-display text-lg font-semibold">
+          Próximos {DAYS} dias
+        </h2>
+        {agenda.upcoming.length === 0 ? (
+          <p className="text-muted text-sm">
+            Nada com data por aqui. Cadastre um cartão em{" "}
+            <Link href="/financas?aba=cartoes" className="text-brand underline">
+              Finanças
+            </Link>{" "}
+            ou busque os anúncios em{" "}
+            <Link href="/proventos" className="text-brand underline">
+              Proventos
+            </Link>
+            .
+          </p>
+        ) : (
+          <Items items={agenda.upcoming} hidden={hidden} />
+        )}
+      </section>
+
+      {data.planned.length > 0 && (
+        <section aria-labelledby="agenda-previstos" className={CARD}>
+          <div>
+            <h2 id="agenda-previstos" className="font-display text-lg font-semibold">
+              Previstos neste mês, sem dia certo
+            </h2>
+            <p className="text-muted text-sm">
+              Gastos da sua previsão que ainda não apareceram nos lançamentos.
+            </p>
+          </div>
+          <ul className="divide-line divide-y text-sm">
+            {data.planned.map((p) => (
+              <li key={p.forecast_id} className="flex justify-between gap-3 py-2.5">
+                <span className="min-w-0 break-words">{p.name}</span>
+                <span className="tabular-nums">{formatMoney(p.amount, "BRL", hidden)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {agenda.upcoming.length > 0 && <CalendarFile items={agenda.upcoming} />}
+    </div>
+  );
+}
+
+function Items({ items, hidden }: { items: AgendaItem[]; hidden: boolean }) {
+  return (
+    <ul className="divide-line divide-y">
+      {items.map((item) => (
+        <li key={item.id} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 py-3">
+          <span className="text-muted basis-full text-sm tabular-nums sm:w-24 sm:shrink-0 sm:basis-auto">
+            {formatDate(item.date)}
+          </span>
+          <Link
+            href={HREF[item.kind]}
+            className="min-w-0 flex-1 font-medium underline-offset-4 hover:underline"
+          >
+            {item.title}
+            {item.estimated && (
+              <span className="text-muted text-sm font-normal">
+                {item.kind === "invoice" ? " · ainda aberta" : " · estimado"}
+              </span>
+            )}
+          </Link>
+          <span
+            className={`font-semibold tabular-nums ${item.kind === "income" ? "text-gain" : ""}`}
+          >
+            <span className="sr-only">{item.kind === "income" ? "a receber " : "a pagar "}</span>
+            {item.kind === "income" ? "+" : "−"}
+            {formatMoney(item.amount, item.currency, hidden)}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
