@@ -37,6 +37,7 @@ TABLES = {
     "login_challenges",
     "portfolios",
     "darf_payments",
+    "asset_goals",
 }
 
 

@@ -9,6 +9,7 @@ from typing import Final
 from carteira.adapters.persistence.portfolios import PortfolioRepository
 from carteira.adapters.persistence.repositories import (
     AllocationRepository,
+    AssetGoalRepository,
     AssetProfileRepository,
     AssetRepository,
     AssetSettingsRepository,
@@ -65,7 +66,8 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v22: + notas de corretagem aplicadas (`brokerage_notes`: número, datas, totais e o que
 #      mudou em cada lançamento).
 # v23: + a parte de cada venda no IRRF impresso na nota (`withheld`).
-EXPORT_VERSION: Final = 23
+# v24: + metas por ativo (`asset_goals`: carteira, ativo, tipo e cada etapa).
+EXPORT_VERSION: Final = 24
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -107,6 +109,7 @@ class AccountData:
     profiles: AssetProfileRepository
     aliases: TickerAliasRepository
     notes: BrokerageNoteRepository
+    asset_goals: AssetGoalRepository
 
 
 def _notes_export(notes: BrokerageNoteRepository, user_id: uuid.UUID) -> list[JsonValue]:
@@ -325,6 +328,16 @@ def _holdings_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonVal
                 "target_pct": str(row.target_pct) if row.target_pct is not None else None,
             }
             for row in data.asset_settings.list_rows(user_id)
+        ],
+        "asset_goals": [
+            {
+                "portfolio_id": str(row.portfolio_id),
+                "ticker": row.ticker,
+                "currency": row.currency,
+                "kind": row.kind,
+                "target": _plain(row.target),
+            }
+            for row in data.asset_goals.list_rows(user_id)
         ],
         "watchlist": [
             {
