@@ -1,10 +1,10 @@
 # apps/web/src/app/renda-fixa: Renda fixa e outros (`/renda-fixa`)
 
-| Arquivo             | Para que serve                                                                                                                |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `page.tsx`          | Rota e título; `instant = false` porque só aparece com sessão; `Suspense` por causa do `?novo=1`.                             |
-| `holdings-view.tsx` | A tela de investimentos acompanhados pelo valor, descrita abaixo.                                                             |
-| `fgc-card.tsx`      | Cobertura do FGC por banco emissor, o que passa do limite, o que fica fora e o que o app não sabe classificar (`lib/fgc.ts`). |
+| Arquivo             | Para que serve                                                                                                                                                                                  |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `page.tsx`          | Rota e título; `instant = false` porque só aparece com sessão; `Suspense` por causa do `?novo=1`.                                                                                               |
+| `holdings-view.tsx` | A tela de investimentos acompanhados pelo valor, descrita abaixo.                                                                                                                               |
+| `fgc-card.tsx`      | Cobertura do FGC por banco emissor, o que passa do limite, o que fica fora e o que o app não sabe classificar (`lib/fgc.ts`); com os valores ocultos, não diz quem passou nem ordena por valor. |
 
 ## O que a tela mostra
 

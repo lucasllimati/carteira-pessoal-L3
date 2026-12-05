@@ -7,7 +7,9 @@ ledger; os índices vêm dos caches e provedores de sempre:
 - IPCA: provedor mensal (cache em memória), quando ligado;
 - Ibovespa: `price_history` (`^BVSP`), só com o opt-in de cotações.
 
-Os índices só valem para o real; em dólar, sai só a carteira.
+- Dólar (`BRL=X`) e S&P 500 (`^GSPC`): mesmo cache e opt-in do Ibovespa.
+
+Em dólar, só o S&P 500 compara; os demais valem para o real.
 """
 
 import uuid

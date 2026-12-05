@@ -296,3 +296,11 @@ def test_converted_closes_skip_days_without_a_recent_rate() -> None:
     rates = {date(2026, 1, 5): Decimal(5)}
 
     assert converted_closes(closes, rates) == {}
+
+
+def test_an_absurd_close_is_left_out_instead_of_breaking_the_index() -> None:
+    closes = {D1: Decimal("0.00000001"), D2: Decimal("1E+18"), D3: Decimal("0.00000002")}
+
+    result = close_index([D1, D2, D3], closes)
+
+    assert result == [Decimal("100"), None, Decimal("200")]

@@ -31,6 +31,8 @@ from carteira.domain.portfolio.value_history import ValuePoint
 
 _HUNDRED = Decimal(100)
 _RATE_AGE = timedelta(days=5)
+# Acima disso é dado estragado na fonte: fica de fora para não derrubar o relatório.
+_INDEX_CEILING = Decimal("1E+12")
 _ZERO = Decimal(0)
 _SLACK = timedelta(days=7)  # CDI: começo e fim podem cair num feriado longo
 _MAX_GAP = timedelta(days=10)
@@ -266,5 +268,6 @@ def close_index(days: Sequence[date], closes: Mapping[date, Decimal]) -> list[De
             close = closes[ordered[cursor]]
             if base is None:
                 base = close
-            result.append(close / base * _HUNDRED)
+            value = close / base * _HUNDRED
+            result.append(value if value < _INDEX_CEILING else None)
     return result

@@ -260,12 +260,13 @@ def test_one_returns_per_person_at_a_time(api: TestClient, fakes: None) -> None:
     assert response.status_code == 429
 
 
-def test_a_trade_cannot_use_the_index_symbol(api: TestClient, fakes: None) -> None:
-    """`^BVSP` fica no cache global de fechamentos; ninguém pode lançar esse código."""
+@pytest.mark.parametrize("symbol", ["^BVSP", "^GSPC", "BRL=X"])
+def test_a_trade_cannot_use_the_index_symbol(api: TestClient, fakes: None, symbol: str) -> None:
+    """Os índices ficam no cache global de fechamentos; ninguém pode lançar esses códigos."""
     sign_up(api)
     body = {
         "trade_date": "2026-01-12",
-        "ticker": "^BVSP",
+        "ticker": symbol,
         "side": "buy",
         "quantity": "1",
         "unit_price": "1.00",

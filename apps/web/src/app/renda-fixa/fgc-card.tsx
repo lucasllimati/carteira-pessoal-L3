@@ -14,6 +14,13 @@ export function FgcCard({ holdings, hidden }: { holdings: Holding[]; hidden: boo
   const result = fgcCoverage(holdings, accounts.state.kind === "ready" ? accounts.state.data : []);
   const money = (value: string) => formatMoney(value, "BRL", hidden);
   const over = [...result.groups, ...result.noIssuer].filter((g) => toCents(g.excess) > 0).length;
+  // Oculto, nem a ordem por valor nem o aviso de excesso podem entregar quanto há.
+  const groups = hidden
+    ? [...result.groups].sort((a, b) => a.issuer.localeCompare(b.issuer, "pt-BR"))
+    : result.groups;
+  const noIssuer = hidden
+    ? [...result.noIssuer].sort((a, b) => a.label.localeCompare(b.label, "pt-BR"))
+    : result.noIssuer;
   if (result.groups.length + result.noIssuer.length + result.unclear.length === 0) return null;
 
   return (
@@ -34,7 +41,10 @@ export function FgcCard({ holdings, hidden }: { holdings: Holding[]; hidden: boo
       <StatRow
         stats={[
           { label: "Dentro do limite", value: money(result.protected), note: "nos bancos abaixo" },
-          { label: "Acima do limite", value: over === 0 ? "Nenhum" : `${over} para olhar` },
+          {
+            label: "Acima do limite",
+            value: hidden ? "Oculto" : over === 0 ? "Nenhum" : `${over} para olhar`,
+          },
           {
             label: "Fora da garantia",
             value: money(result.outside),
@@ -50,14 +60,14 @@ export function FgcCard({ holdings, hidden }: { holdings: Holding[]; hidden: boo
           </button>
         </p>
       )}
-      {result.aboveCeiling && (
+      {!hidden && result.aboveCeiling && (
         <p className="bg-warn-bg text-warn-ink rounded-xl p-3 text-sm">
           A soma protegida passa do teto de R$ 1 milhão em 4 anos.
         </p>
       )}
-      {result.groups.length > 0 && (
+      {groups.length > 0 && (
         <ul className="flex flex-col gap-3">
-          {result.groups.map((group) => (
+          {groups.map((group) => (
             <Bank
               key={group.issuer}
               name={group.issuer}
@@ -68,14 +78,14 @@ export function FgcCard({ holdings, hidden }: { holdings: Holding[]; hidden: boo
           ))}
         </ul>
       )}
-      {result.noIssuer.length > 0 && (
+      {noIssuer.length > 0 && (
         <div className="flex flex-col gap-3">
           <p className="text-muted text-sm">
             Sem o banco no nome, cada um aparece sozinho. Para somar por banco, renomeie como “CDB -
             Banco X S/A”.
           </p>
           <ul className="flex flex-col gap-3">
-            {result.noIssuer.map((item, index) => (
+            {noIssuer.map((item, index) => (
               <Bank
                 key={`${item.label}-${index}`}
                 name={item.label}
@@ -107,7 +117,7 @@ function Bank({
   excess: string;
   hidden: boolean;
 }) {
-  const above = toCents(excess) > 0;
+  const above = !hidden && toCents(excess) > 0;
   const width = hidden ? 0 : Math.min((toChartNumber(total) / toChartNumber(FGC_LIMIT)) * 100, 100);
   return (
     <li className="flex flex-col gap-1 text-sm">
