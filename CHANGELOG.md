@@ -1,5 +1,32 @@
 # Changelog
 
+## [1.33.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.32.0...v1.33.0) (2026-12-05)
+
+
+### Features
+
+* FGC coverage and dollar / S&P 500 comparison ([dc2e04d](https://github.com/lucasllimati/carteira-pessoal-L3/commit/dc2e04dcdc1aec4b894e605fa4aec4aef26ffe5f))
+* **finance:** tags and a reconciliation mark on transactions ([0adc138](https://github.com/lucasllimati/carteira-pessoal-L3/commit/0adc138422fe7b0eb77c134264e4e46e37ec2478))
+* monthly net worth history ([6ef2dcb](https://github.com/lucasllimati/carteira-pessoal-L3/commit/6ef2dcbbb8bc9b09e14919ea2bae0cd0f83bca06))
+* named objectives with a target and an optional month ([440ec57](https://github.com/lucasllimati/carteira-pessoal-L3/commit/440ec578178902214b9340f1d315979b201dba10))
+* objectives, tags, maturity dates, backup warning and monthly net worth ([a388467](https://github.com/lucasllimati/carteira-pessoal-L3/commit/a388467a178be3bcec48d11a34534a1c9b87a359))
+* **portfolio:** compare returns with the dollar and the S&P 500 ([8240a1c](https://github.com/lucasllimati/carteira-pessoal-L3/commit/8240a1c3974d3f883f79490f04c502ce8db3843d))
+* **portfolio:** maturity date and agreed rate for fixed income ([0b14693](https://github.com/lucasllimati/carteira-pessoal-L3/commit/0b14693669eaf420571d9cc1581a4a6bb7ef4d10))
+* warn in the overview when the backup is late ([6734775](https://github.com/lucasllimati/carteira-pessoal-L3/commit/6734775e92fba10b6c7e1253add515efec6ef43c))
+* **web:** agenda of due dates with a calendar file ([62cf68d](https://github.com/lucasllimati/carteira-pessoal-L3/commit/62cf68d76bff3c26eddcc96505bc613680b55afa))
+* **web:** agenda of due dates with a calendar file ([9f4251a](https://github.com/lucasllimati/carteira-pessoal-L3/commit/9f4251a076a29e71bd0125e3f7e0252c517d10ad))
+* **web:** concentration limits, income goal, month tax and accountant file ([fdb33db](https://github.com/lucasllimati/carteira-pessoal-L3/commit/fdb33db3d5b0489996f5d07d07ab31c5e3fa213a))
+* **web:** concentration limits, income goal, month tax and accountant file ([44987cb](https://github.com/lucasllimati/carteira-pessoal-L3/commit/44987cbcb6eb4859f2b98568c1686926cdd7af87))
+* **web:** label objective events in the account activity ([45ead64](https://github.com/lucasllimati/carteira-pessoal-L3/commit/45ead6447e6bf4b81dc78a1e5d9e2f68b5bf26a6))
+* **web:** show FGC coverage per issuing bank ([cb04a68](https://github.com/lucasllimati/carteira-pessoal-L3/commit/cb04a68d5686882ae8d26ba345b120c4a4a0238f))
+
+
+### Bug Fixes
+
+* address the audit of objectives, tags and net worth ([dd21364](https://github.com/lucasllimati/carteira-pessoal-L3/commit/dd213640bdddf1fc28b26227c3a6565768f38ef6))
+* harden hidden FGC values and the comparison indexes ([53a54d4](https://github.com/lucasllimati/carteira-pessoal-L3/commit/53a54d422de950c4ccfa5e08be79029ae7e27293))
+* **web:** forward the objectives and net worth routes to the API ([4e67075](https://github.com/lucasllimati/carteira-pessoal-L3/commit/4e67075b314967ea1be4dc322903ace8dfad2312))
+
 ## [1.32.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.31.0...v1.32.0) (2026-12-05)
 
 
