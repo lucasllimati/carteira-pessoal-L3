@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.35.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.34.0...v1.35.0) (2026-12-05)
+
+
+### Features
+
+* **web:** next items of the full review ([fc02cbb](https://github.com/lucasllimati/carteira-pessoal-L3/commit/fc02cbb29d31db446f602dcc4224a81295938f0d))
+* **web:** next items of the full review ([671d0ba](https://github.com/lucasllimati/carteira-pessoal-L3/commit/671d0ba96e5d1fd0be41490066dbc111280e013c))
+
+
+### Bug Fixes
+
+* address the serious findings of the full review ([a959d1b](https://github.com/lucasllimati/carteira-pessoal-L3/commit/a959d1bbe6f219968fad991f4748a4af49ffc31a))
+* keep the pre-migration backup and close the audit notes ([aa11c68](https://github.com/lucasllimati/carteira-pessoal-L3/commit/aa11c682a6ef99f12d8275f2a2a8d79acc6cfac6))
+* serious findings from the full review ([7b5b805](https://github.com/lucasllimati/carteira-pessoal-L3/commit/7b5b8050bf5e193b65787a0d2dccb1a2205d5336))
+* **web:** quick usability findings from the full review ([4f7eb98](https://github.com/lucasllimati/carteira-pessoal-L3/commit/4f7eb987ae4daed6b5381d28612301b7a12775aa))
+* **web:** quick usability findings from the full review ([368c435](https://github.com/lucasllimati/carteira-pessoal-L3/commit/368c43525af54e3be5913a1c6fe464088dff8efd))
+
 ## [1.34.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.33.0...v1.34.0) (2026-12-05)
 
 
