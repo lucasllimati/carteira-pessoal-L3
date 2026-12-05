@@ -939,6 +939,9 @@ class HoldingRow(_Timestamps, Base):
     currency: Mapped[str] = mapped_column(String(3))
     institution: Mapped[str | None] = mapped_column(String(80))
     is_emergency_reserve: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    maturity_date: Mapped[date | None] = mapped_column(Date)
+    # Texto curto combinado na aplicação ("110% do CDI"); o app não calcula com ele.
+    rate_label: Mapped[str | None] = mapped_column(String(40))
     source_ref: Mapped[str | None] = mapped_column(String(64))
 
 

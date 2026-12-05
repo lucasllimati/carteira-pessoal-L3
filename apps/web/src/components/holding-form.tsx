@@ -16,6 +16,8 @@ type Values = {
   currency: CurrencyCode;
   institution: string;
   is_emergency_reserve: boolean;
+  maturity_date: string;
+  rate_label: string;
   first_kind: "deposit" | "balance";
   first_amount: string;
   first_date: string;
@@ -32,7 +34,10 @@ function toInput(values: Values, editing: boolean): HoldingInput | string {
     currency: values.currency,
     institution: values.institution.trim() || null,
     is_emergency_reserve: values.is_emergency_reserve,
+    maturity_date: values.maturity_date || null,
+    rate_label: values.rate_label.trim() || null,
   };
+  if (values.rate_label.trim().length > 40) return "Taxa combinada: até 40 caracteres.";
   if (editing || values.first_amount.trim() === "") return input;
   const amount = parseDecimalInput(values.first_amount, 2);
   if (amount === null) return `Valor inválido (${DECIMAL_HINT}).`;
@@ -66,6 +71,8 @@ export function HoldingForm({
     currency: holding?.currency ?? "BRL",
     institution: holding?.institution ?? "",
     is_emergency_reserve: holding?.is_emergency_reserve ?? reserve,
+    maturity_date: holding?.maturity_date ?? "",
+    rate_label: holding?.rate_label ?? "",
     first_kind: "deposit",
     first_amount: "",
     first_date: todayIso(),
@@ -116,6 +123,27 @@ export function HoldingForm({
           Um nome que você reconheça. Não coloque número de conta.
         </span>
       </label>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className={LABEL}>
+          Vencimento (opcional)
+          <input
+            type="date"
+            value={values.maturity_date}
+            onChange={set("maturity_date")}
+            className={FIELD}
+          />
+        </label>
+        <label className={LABEL}>
+          Taxa combinada (opcional)
+          <input
+            value={values.rate_label}
+            onChange={set("rate_label")}
+            placeholder="110% do CDI"
+            maxLength={40}
+            className={FIELD}
+          />
+        </label>
+      </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <label className={LABEL}>
           Classe

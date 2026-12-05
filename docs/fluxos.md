@@ -201,3 +201,8 @@ flowchart LR
 - **Simulador:** além de juntar um valor, "viver de renda" calcula o patrimônio cujo rendimento do mês paga a renda desejada sem consumir o principal. A inflação informada sai da rentabilidade ((1+r)/(1+i)−1) e os valores ficam em reais de hoje.
 - **Fechamento do mês:** passa a mostrar o imposto do mês (DARF e situação) e as etapas das metas.
 - **Pacote para o contador** (Imposto, declaração anual): um HTML montado no navegador com o ano apurado; não sai nada do computador.
+
+
+## Vencimentos da renda fixa
+
+Cada investimento acompanhado pelo valor pode ter **vencimento** e **taxa combinada** (texto como "110% do CDI"; o app não projeta o valor com ela). Com data e valor, o investimento entra na Agenda e no arquivo de calendário; passado o vencimento sem encerrar, aparece como pendente.

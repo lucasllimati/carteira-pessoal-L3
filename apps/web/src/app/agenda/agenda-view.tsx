@@ -16,7 +16,14 @@ import { loadAgenda, type AgendaData } from "./load";
 
 const DAYS = 60;
 const CARD = "bg-surface flex flex-col gap-3 rounded-2xl p-5";
-const HREF = { darf: "/imposto", invoice: "/financas?aba=cartoes", income: "/proventos" } as const;
+const HREF = {
+  darf: "/imposto",
+  invoice: "/financas?aba=cartoes",
+  income: "/proventos",
+  maturity: "/renda-fixa",
+} as const;
+
+const incoming = (item: AgendaItem) => item.kind === "income" || item.kind === "maturity";
 
 export function AgendaView() {
   const { state, reload } = useResource(loadAgenda);
@@ -45,8 +52,8 @@ function Content({ data, reload }: { data: AgendaData; reload: () => Promise<voi
     <div className="flex flex-col gap-5">
       <h1 className="sr-only">Agenda</h1>
       <p className="text-muted max-w-prose">
-        O que vence e o que entra nos próximos {DAYS} dias: DARF, faturas de cartão e proventos
-        registrados ou anunciados na carteira em uso.
+        O que vence e o que entra nos próximos {DAYS} dias: DARF, faturas de cartão, proventos e
+        vencimentos de investimentos da carteira em uso.
       </p>
       {data.failed.length > 0 && (
         <p role="alert" className="bg-warn-bg text-warn-ink rounded-2xl p-4 text-sm">
@@ -66,7 +73,7 @@ function Content({ data, reload }: { data: AgendaData; reload: () => Promise<voi
       {agenda.overdue.length > 0 && (
         <section aria-labelledby="agenda-atrasados" className="bg-loss/10 rounded-2xl p-5">
           <h2 id="agenda-atrasados" className="font-display text-lg font-semibold">
-            Venceu e não consta pagamento
+            Venceu e continua pendente
           </h2>
           <Items items={agenda.overdue} hidden={hidden} />
         </section>
@@ -138,11 +145,9 @@ function Items({ items, hidden }: { items: AgendaItem[]; hidden: boolean }) {
               </span>
             )}
           </Link>
-          <span
-            className={`font-semibold tabular-nums ${item.kind === "income" ? "text-gain" : ""}`}
-          >
-            <span className="sr-only">{item.kind === "income" ? "a receber " : "a pagar "}</span>
-            {item.kind === "income" ? "+" : "−"}
+          <span className={`font-semibold tabular-nums ${incoming(item) ? "text-gain" : ""}`}>
+            <span className="sr-only">{incoming(item) ? "a receber " : "a pagar "}</span>
+            {incoming(item) ? "+" : "−"}
             {formatMoney(item.amount, item.currency, hidden)}
           </span>
         </li>

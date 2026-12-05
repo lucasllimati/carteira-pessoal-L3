@@ -295,3 +295,32 @@ def test_usd_holdings_have_no_cdi_comparison(api: TestClient) -> None:
     entry(api, holding_id, "2026-10-01", "balance", "101.00")
 
     assert api.get(f"/holdings/{holding_id}").json()["vs_cdi"] is None
+
+
+def test_maturity_and_agreed_rate_are_saved_edited_and_exported(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    holding_id = create(api, {**CDB, "maturity_date": "2028-03-10", "rate_label": "110% do CDI"})
+
+    saved = api.get(f"/holdings/{holding_id}").json()["holding"]
+    exported = api.get("/account/export", headers=WEB).json()
+    edited = {k: v for k, v in CDB.items() if k != "first_entry"}
+    assert api.put(f"/holdings/{holding_id}", json=edited, headers=WEB).status_code < 300
+    cleared = api.get(f"/holdings/{holding_id}").json()["holding"]
+
+    assert (saved["maturity_date"], saved["rate_label"]) == ("2028-03-10", "110% do CDI")
+    assert exported["holdings"][0]["maturity_date"] == "2028-03-10"
+    assert (cleared["maturity_date"], cleared["rate_label"]) == (None, None)
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {"maturity_date": "2150-01-01"},
+        {"rate_label": "conta 12345-6"},
+        {"rate_label": "x" * 41},
+    ],
+)
+def test_bad_maturity_or_rate_is_refused(api: TestClient, extra: dict[str, str]) -> None:
+    login_as(api, "ana@example.com")
+
+    assert api.post("/holdings", json={**CDB, **extra}, headers=WEB).status_code == 422

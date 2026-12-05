@@ -1206,6 +1206,10 @@ export type Holding = {
   entries: number;
   /** Resgate sem aplicação conhecida (extrato do meio do histórico): rendimento desconhecido. */
   incomplete: boolean;
+  /** Vencimento informado pela pessoa. */
+  maturity_date: string | null;
+  /** Taxa combinada, em texto ("110% do CDI"); o app não calcula com ela. */
+  rate_label: string | null;
 };
 
 export type HoldingEntryItem = {
@@ -1256,6 +1260,8 @@ export type HoldingInput = {
   currency: CurrencyCode;
   institution: string | null;
   is_emergency_reserve: boolean;
+  maturity_date?: string | null;
+  rate_label?: string | null;
   first_entry?: { entry_date: string; kind: "deposit" | "balance"; amount: string } | null;
 };
 

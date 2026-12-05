@@ -1972,6 +1972,8 @@ class HoldingRepository(_PortfolioScoped):
         institution: str | None,
         is_emergency_reserve: bool,
         source_ref: str | None = None,
+        maturity_date: date | None = None,
+        rate_label: str | None = None,
     ) -> HoldingRow:
         row = HoldingRow(
             user_id=user_id,
@@ -1982,6 +1984,8 @@ class HoldingRepository(_PortfolioScoped):
             institution=institution,
             is_emergency_reserve=is_emergency_reserve,
             source_ref=source_ref,
+            maturity_date=maturity_date,
+            rate_label=rate_label,
         )
         self._session.add(row)
         self._session.flush()

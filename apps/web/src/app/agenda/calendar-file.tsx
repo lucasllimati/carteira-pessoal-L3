@@ -20,7 +20,9 @@ function download(text: string) {
 
 /** O arquivo de calendário: a pessoa escolhe o que vai e se os valores vão junto. */
 export function CalendarFile({ items }: { items: AgendaItem[] }) {
-  const [kinds, setKinds] = useState<ReadonlySet<AgendaKind>>(new Set(["darf", "invoice"]));
+  const [kinds, setKinds] = useState<ReadonlySet<AgendaKind>>(
+    new Set(["darf", "invoice", "maturity"]),
+  );
   const [withValues, setWithValues] = useState(false);
   const chosen = items.filter((item) => kinds.has(item.kind));
 
@@ -41,9 +43,9 @@ export function CalendarFile({ items }: { items: AgendaItem[] }) {
           Levar para o calendário
         </h2>
         <p className="text-muted max-w-prose text-sm">
-          Baixe um arquivo e abra no calendário do celular ou do computador: DARF e fatura avisam na
-          véspera. O app não envia nada; se o seu calendário sincroniza com a nuvem, o conteúdo do
-          arquivo vai junto.
+          Baixe um arquivo e abra no calendário do celular ou do computador: DARF, fatura e
+          vencimento avisam na véspera. O app não envia nada; se o seu calendário sincroniza com a
+          nuvem, o conteúdo do arquivo vai junto.
         </p>
       </div>
       <fieldset className="flex flex-wrap gap-4 text-sm">
