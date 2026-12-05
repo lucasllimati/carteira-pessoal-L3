@@ -213,6 +213,10 @@ Cada investimento acompanhado pelo valor pode ter **vencimento** e **taxa combin
 Em **Objetivos** a pessoa cria alvos como viagem ou entrada do imóvel: valor, mês-alvo opcional e o que já guardou, ou o saldo de uma conta de Finanças ligada. A tela mostra quanto falta e quanto guardar por mês. São da pessoa (não da carteira), até 30, e entram na exportação.
 
 
+## Patrimônio mês a mês
+
+A Visão geral (carteira principal) mostra o total em reais no fim de cada um dos últimos 12 meses: ações e fundos **pelo custo** (sem cotação), investimentos por valor, contas (saldo inicial mais lançamentos) e dívidas de cartão (`GET /net-worth/history`). Exterior fica de fora. Nada é gravado: tudo é derivado dos lançamentos.
+
 ## Etiquetas e conferência dos lançamentos
 
 Cada lançamento aceita até 5 **etiquetas** curtas e a marca **conferido** (com o banco). A lista filtra os não conferidos e busca também por etiqueta; abaixo, a soma do ano por etiqueta, sem transferências. O app não classifica despesa dedutível: a etiqueta só junta o que a pessoa marcou. As marcas sobrevivem à edição do lançamento e saem se a importação for desfeita.

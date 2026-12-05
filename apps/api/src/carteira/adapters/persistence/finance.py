@@ -11,7 +11,20 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import ColumnElement, and_, case, delete, exists, func, or_, select, true, update
+from sqlalchemy import (
+    ColumnElement,
+    Date,
+    and_,
+    case,
+    cast,
+    delete,
+    exists,
+    func,
+    or_,
+    select,
+    true,
+    update,
+)
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, SessionTransaction
 
@@ -434,6 +447,17 @@ class FinanceRepository:
             )
         ).one()
         return Decimal(found[0]), Decimal(found[1])
+
+    def monthly_flows(self, user_id: uuid.UUID) -> Sequence[tuple[uuid.UUID, date, Decimal]]:
+        """No banco: (conta, primeiro dia do mês, soma do mês) de tudo da pessoa."""
+        row = FinanceTransactionRow
+        month = cast(func.date_trunc("month", row.posted_on), Date)
+        found = self._session.execute(
+            select(row.account_id, month, func.sum(row.amount))
+            .where(row.user_id == user_id)
+            .group_by(row.account_id, month)
+        ).all()
+        return [(account, first, Decimal(total)) for account, first, total in found]
 
     def moved_until(self, user_id: uuid.UUID, account_id: uuid.UUID, day: date) -> Decimal:
         """Soma de tudo o que mexeu na conta até `day` (inclusive), no banco."""

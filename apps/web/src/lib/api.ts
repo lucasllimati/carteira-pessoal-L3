@@ -548,6 +548,19 @@ export const updateObjective = (id: string, input: ObjectiveInput) =>
 export const deleteObjective = (id: string) =>
   request<void>(`/objectives/${encodeURIComponent(id)}`, { method: "DELETE" });
 
+/** Patrimônio em reais no fim de cada mês (o mês atual vai até hoje). */
+export type NetWorthPoint = {
+  month: string;
+  /** Ações e fundos pelo custo (preço médio), sem cotação. */
+  invested: string;
+  holdings: string;
+  accounts: string;
+  /** Negativo = dívida. */
+  cards: string;
+  total: string;
+};
+export const getNetWorthHistory = () => request<NetWorthPoint[]>("/net-worth/history");
+
 export type BackupStatus = { configured: boolean; last_at: string | null };
 export const getBackupStatus = () => request<BackupStatus>("/account/backup-status");
 
