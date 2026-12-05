@@ -3,10 +3,12 @@
 import { useCallback, useState } from "react";
 
 import { ColumnChart } from "@/components/charts/column-chart";
+import { StatRow } from "@/components/charts/stat-row";
 import { LoadError } from "@/components/load-error";
 import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
+import { budgetStats } from "@/lib/chart-stats";
 import { subtractMoney, sumMoney } from "@/lib/decimal";
 import { recurrenceText, type FinanceCategory } from "@/lib/finance";
 import {
@@ -257,6 +259,8 @@ function YearAhead({
     return { ...m, total, hasBudget, over };
   });
   const empty = balance === null && rows.every((r) => r.total === "0.00");
+  const stats = budgetStats(rows);
+  const money = (value: string) => formatMoney(value, "BRL", hidden);
   return (
     <section
       aria-labelledby="proximos-12"
@@ -282,29 +286,54 @@ function YearAhead({
           ver.
         </p>
       ) : (
-        <ColumnChart
-          ariaLabel="Gastos previstos e parcelas por mês, com o orçamento, em reais"
-          stacked
-          heightClass="h-48"
-          series={[
-            { name: "Previsto", colorClass: "bg-series-1" },
-            { name: "Parcelas", colorClass: "bg-series-2" },
-            { name: "Orçamento", colorClass: "bg-ink", kind: "mark" },
-          ]}
-          markers={rows.map((r) => (r.hasBudget ? toChartNumber(r.budget) : null))}
-          formatTick={(value) => formatCompactMoney(value, "BRL", hidden)}
-          columns={rows.map((r) => ({
-            key: r.month,
-            label: formatMonth(r.month),
-            title: formatMonthLong(r.month),
-            values: [toChartNumber(r.forecast), toChartNumber(r.installments)],
-            texts: [
-              formatMoney(r.forecast, "BRL", hidden),
-              formatMoney(r.installments, "BRL", hidden),
-              r.hasBudget ? formatMoney(r.budget, "BRL", hidden) : "sem orçamento",
-            ],
-          }))}
-        />
+        <>
+          {stats && (
+            <StatRow
+              stats={[
+                { label: "Total em 12 meses", value: money(stats.total) },
+                { label: "Média por mês", value: money(stats.average) },
+                {
+                  label: "Mês mais pesado",
+                  value: money(stats.heaviest.amount),
+                  note: formatMonthLong(stats.heaviest.key),
+                },
+                {
+                  label: "Acima do orçamento",
+                  value:
+                    stats.withBudget === 0
+                      ? "Sem orçamento"
+                      : `${stats.over} de ${stats.withBudget}`,
+                  note: stats.withBudget === 0 ? "defina um para comparar" : "meses com orçamento",
+                },
+              ]}
+            />
+          )}
+          <ColumnChart
+            extraNames={["Total do mês", "Folga no orçamento"]}
+            ariaLabel="Gastos previstos e parcelas por mês, com o orçamento, em reais"
+            stacked
+            heightClass="h-48"
+            series={[
+              { name: "Previsto", colorClass: "bg-series-1" },
+              { name: "Parcelas", colorClass: "bg-series-2" },
+              { name: "Orçamento", colorClass: "bg-ink", kind: "mark" },
+            ]}
+            markers={rows.map((r) => (r.hasBudget ? toChartNumber(r.budget) : null))}
+            formatTick={(value) => formatCompactMoney(value, "BRL", hidden)}
+            columns={rows.map((r) => ({
+              key: r.month,
+              label: formatMonth(r.month),
+              title: formatMonthLong(r.month),
+              values: [toChartNumber(r.forecast), toChartNumber(r.installments)],
+              texts: [
+                formatMoney(r.forecast, "BRL", hidden),
+                formatMoney(r.installments, "BRL", hidden),
+                r.hasBudget ? formatMoney(r.budget, "BRL", hidden) : "sem orçamento",
+              ],
+              extras: [money(r.total), r.hasBudget ? money(subtractMoney(r.budget, r.total)) : "—"],
+            }))}
+          />
+        </>
       )}
       {balance && <BalanceSummary balance={balance} months={months} hidden={hidden} />}
       {!empty && (

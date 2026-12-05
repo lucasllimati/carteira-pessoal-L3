@@ -1,8 +1,10 @@
 "use client";
 
 import { ColumnChart } from "@/components/charts/column-chart";
+import { StatRow } from "@/components/charts/stat-row";
 import type * as api from "@/lib/api";
-import { sumMoney } from "@/lib/decimal";
+import { amountStats } from "@/lib/chart-stats";
+import { divideMoney, sumMoney } from "@/lib/decimal";
 import {
   formatCompactMoney,
   formatDate,
@@ -48,6 +50,8 @@ export function OutlookCard({
   // Sem nada no último ano nem anunciado como provento, não há total nem gráfico a mostrar.
   const reference = months.some((m) => m.expected !== "0.00");
   const total = sumMoney(months.map((m) => m.expected));
+  const stats = amountStats(months.map((m) => ({ key: m.month, amount: m.expected })));
+  const money = (value: string) => formatMoney(value, currency, hidden);
   return (
     <section
       aria-labelledby="proventos-pela-frente"
@@ -71,23 +75,51 @@ export function OutlookCard({
           {hidden ? (
             <p className="text-muted text-sm">Gráfico escondido junto com os valores.</p>
           ) : (
-            <ColumnChart
-              heightClass="h-40"
-              ariaLabel="Proventos esperados nos próximos 12 meses"
-              series={[{ name: "Esperado", colorClass: "bg-series-1" }]}
-              formatTick={(value) => formatCompactMoney(value, currency, hidden)}
-              columns={months.map((m) => ({
-                key: m.month,
-                label: formatMonth(m.month),
-                title: formatMonthLong(m.month),
-                values: [toChartNumber(m.expected)],
-                texts: [
-                  m.announced === "0.00"
-                    ? formatMoney(m.expected, currency, hidden)
-                    : `${formatMoney(m.expected, currency, hidden)} (anunciado ${formatMoney(m.announced, currency, hidden)})`,
-                ],
-              }))}
-            />
+            <>
+              {stats && (
+                <StatRow
+                  stats={[
+                    {
+                      label: "Média por mês",
+                      value: money(divideMoney(total, months.length)),
+                      note: "esperado nos 12 meses",
+                    },
+                    {
+                      label: "Melhor mês",
+                      value: money(stats.best.amount),
+                      note: formatMonthLong(stats.best.key),
+                    },
+                    {
+                      label: "Já anunciado",
+                      value: money(sumMoney(months.map((m) => m.announced))),
+                      note: "com valor e data informados",
+                    },
+                    {
+                      label: "Meses sem previsão",
+                      value: String(months.filter((m) => m.expected === "0.00").length),
+                      note: `de ${months.length}`,
+                    },
+                  ]}
+                />
+              )}
+              <ColumnChart
+                heightClass="h-40"
+                ariaLabel="Proventos esperados nos próximos 12 meses"
+                series={[{ name: "Esperado", colorClass: "bg-series-1" }]}
+                formatTick={(value) => formatCompactMoney(value, currency, hidden)}
+                columns={months.map((m) => ({
+                  key: m.month,
+                  label: formatMonth(m.month),
+                  title: formatMonthLong(m.month),
+                  values: [toChartNumber(m.expected)],
+                  texts: [
+                    m.announced === "0.00"
+                      ? formatMoney(m.expected, currency, hidden)
+                      : `${formatMoney(m.expected, currency, hidden)} (anunciado ${formatMoney(m.announced, currency, hidden)})`,
+                  ],
+                }))}
+              />
+            </>
           )}
         </>
       )}

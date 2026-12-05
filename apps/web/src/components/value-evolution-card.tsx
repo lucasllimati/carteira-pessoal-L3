@@ -3,6 +3,7 @@
 import { useCallback, useState } from "react";
 
 import { ColumnChart } from "@/components/charts/column-chart";
+import { StatRow } from "@/components/charts/stat-row";
 import { ValueChart } from "@/components/charts/value-chart";
 import { SignedMoney } from "@/components/finance";
 import { LoadError } from "@/components/load-error";
@@ -10,6 +11,7 @@ import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import { lastMonths, monthEnds } from "@/lib/analysis";
 import type { AssetClass } from "@/lib/api";
+import { gainStats, periodChange } from "@/lib/chart-stats";
 import type { CurrencyCode } from "@/lib/format";
 import {
   formatCompactMoney,
@@ -57,6 +59,9 @@ export function EvolutionCard({
   const points = state.kind === "ready" ? lastMonths(state.data.points, months) : [];
   const withoutPrice = points.some((p) => p.without_price > 0);
   const last = points.at(-1);
+  const change = periodChange(points);
+  // Oculto, o ganho não diz nem em que mês subiu ou caiu.
+  const swings = hidden ? null : gainStats(monthEnds(points));
 
   return (
     <section
@@ -150,6 +155,26 @@ export function EvolutionCard({
             {last.without_price > 0 &&
               ` ${last.without_price === 1 ? "Um ativo está" : `${last.without_price} ativos estão`} sem preço hoje e ${last.without_price === 1 ? "entra" : "entram"} pelo custo, sem ganho nem perda.`}
           </p>
+          {swings && (
+            <StatRow
+              stats={[
+                {
+                  label: "Mês em que o ganho mais subiu",
+                  value: (
+                    <SignedMoney amount={swings.best.amount} currency={currency} hidden={false} />
+                  ),
+                  note: formatMonthLong(swings.best.key),
+                },
+                {
+                  label: "Mês em que o ganho mais caiu",
+                  value: (
+                    <SignedMoney amount={swings.worst.amount} currency={currency} hidden={false} />
+                  ),
+                  note: formatMonthLong(swings.worst.key),
+                },
+              ]}
+            />
+          )}
           {/* Ocultando valores, só o tamanho num tom neutro: sem sentido nem cor de ganho. */}
           <ColumnChart
             ariaLabel={`Ganho de capital no fim de cada mês, em ${currency === "BRL" ? "reais" : "dólares"}`}
@@ -189,6 +214,36 @@ export function EvolutionCard({
             })}
           />
         </>
+      )}
+      {state.kind === "ready" && last && view === "value" && change && (
+        <StatRow
+          stats={[
+            {
+              label: quotes ? "Valor de mercado" : "Custo hoje",
+              value: formatMoney(last.market_value, currency, hidden),
+              note: `aplicado: ${formatMoney(last.invested, currency, hidden)}`,
+            },
+            {
+              label: "Aplicado a mais no período",
+              value: formatMoney(change.invested, currency, hidden),
+              note: `desde ${formatDate(change.since)}`,
+            },
+            ...(quotes
+              ? [
+                  {
+                    label: "Ganho de capital no período",
+                    value: <SignedMoney amount={change.gain} currency={currency} hidden={hidden} />,
+                    note: "quanto o ganho no papel mudou",
+                  },
+                ]
+              : []),
+            {
+              label: "Proventos no período",
+              value: formatMoney(change.income, currency, hidden),
+              note: `desde ${formatDate(change.since)}`,
+            },
+          ]}
+        />
       )}
       {state.kind === "ready" && last && view === "value" && (
         <ValueChart

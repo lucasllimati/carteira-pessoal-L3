@@ -20,6 +20,8 @@ export type ChartColumn = {
   title: string;
   values: number[];
   texts: string[];
+  /** Linhas a mais da dica, na ordem de `extraNames` (não são desenhadas). */
+  extras?: string[];
 };
 
 const MAX_LABELS = 7;
@@ -52,6 +54,7 @@ export function ColumnChart({
   barClass = "max-w-7",
   maxLabels = MAX_LABELS,
   valueLabels,
+  extraNames = [],
 }: {
   columns: ChartColumn[];
   series: ChartSeries[];
@@ -68,6 +71,8 @@ export function ColumnChart({
   maxLabels?: number;
   /** Texto escrito sobre a coluna (seletivo: o maior, o atual); null = nada. */
   valueLabels?: (string | null)[];
+  /** Nomes das linhas a mais da dica e da tabela (ex.: "Saldo do mês"). */
+  extraNames?: string[];
 }) {
   const [active, setActive] = useState<number | null>(null);
   const markClass = series.find((s) => s.kind === "mark")?.colorClass ?? "bg-ink";
@@ -131,7 +136,10 @@ export function ColumnChart({
               <li key={column.key} className="relative">
                 <button
                   type="button"
-                  aria-label={`${column.title}: ${column.texts.join(", ")}`}
+                  aria-label={[
+                    `${column.title}: ${column.texts.join(", ")}`,
+                    ...extraNames.map((name, i) => `${name} ${column.extras?.[i] ?? "—"}`),
+                  ].join(", ")}
                   onMouseEnter={() => setActive(index)}
                   onFocus={() => setActive(index)}
                   onBlur={() => setActive(null)}
@@ -208,6 +216,13 @@ export function ColumnChart({
                 <span className="ml-auto font-medium">{current.texts[i]}</span>
               </p>
             ))}
+            {extraNames.map((name, i) => (
+              <p key={name} className="mt-0.5 flex items-center gap-2 tabular-nums">
+                <span aria-hidden="true" className="size-2" />
+                <span className="opacity-80">{name}</span>
+                <span className="ml-auto font-medium">{current.extras?.[i] ?? "—"}</span>
+              </p>
+            ))}
           </div>
         )}
       </div>
@@ -242,6 +257,11 @@ export function ColumnChart({
                   {s.name}
                 </th>
               ))}
+              {extraNames.map((name) => (
+                <th key={name} scope="col">
+                  {name}
+                </th>
+              ))}
             </tr>
           </thead>
           <tbody>
@@ -250,6 +270,9 @@ export function ColumnChart({
                 <th scope="row">{column.title}</th>
                 {column.texts.map((text, i) => (
                   <td key={series[i]?.name ?? i}>{text}</td>
+                ))}
+                {extraNames.map((name, i) => (
+                  <td key={name}>{column.extras?.[i] ?? "—"}</td>
                 ))}
               </tr>
             ))}

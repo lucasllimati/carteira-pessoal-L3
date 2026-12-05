@@ -3,11 +3,14 @@
 import Link from "next/link";
 
 import { ColumnChart } from "@/components/charts/column-chart";
+import { StatRow } from "@/components/charts/stat-row";
 import { SignedMoney } from "@/components/finance";
 import type * as api from "@/lib/api";
+import { cashflowStats } from "@/lib/chart-stats";
+import { subtractMoney } from "@/lib/decimal";
 import { currentMonth, moneyPositions, monthResult, nextDueDate } from "@/lib/finance";
 import { todayIso } from "@/lib/forms";
-import { formatRate, savingsRate } from "@/lib/insights";
+import { closedMonths, formatRate, savingsRate } from "@/lib/insights";
 import {
   formatCompactMoney,
   formatDate,
@@ -136,6 +139,9 @@ export function FlowChart({
 }) {
   const months = trend.filter((f) => f.currency === currency);
   if (months.length === 0) return null;
+  // As médias deixam de fora o mês em curso, que ainda está pela metade.
+  const stats = cashflowStats(closedMonths(trend, currency, currentMonth()));
+  const money = (value: string) => formatMoney(value, currency, hidden);
   // Oculto, nem o desenho aparece: a altura das barras contaria se o gasto passou da receita.
   const chart = hidden ? (
     <p className="text-muted py-6 text-center text-sm">
@@ -155,8 +161,23 @@ export function FlowChart({
           Receitas acima da linha, gastos abaixo. Transferências entre suas contas não contam.
         </p>
       </div>
+      {chart === null && stats && (
+        <StatRow
+          stats={[
+            { label: "Receita média", value: money(stats.income), note: "meses fechados" },
+            { label: "Gasto médio", value: money(stats.expense), note: "meses fechados" },
+            { label: "Sobra média", value: money(stats.net), note: "receita menos gasto" },
+            {
+              label: "Meses no azul",
+              value: `${stats.positive} de ${stats.months}`,
+              note: "entrou mais do que saiu",
+            },
+          ]}
+        />
+      )}
       {chart ?? (
         <ColumnChart
+          extraNames={["Sobrou"]}
           ariaLabel={`Receitas e gastos por mês, em ${currency === "BRL" ? "reais" : "dólares"}`}
           diverging
           heightClass="h-48"
@@ -170,10 +191,8 @@ export function FlowChart({
             label: formatMonth(m.month),
             title: formatMonthLong(m.month),
             values: [toChartNumber(m.income), Math.max(0, toChartNumber(m.expense))],
-            texts: [
-              formatMoney(m.income, currency, hidden),
-              formatMoney(m.expense, currency, hidden),
-            ],
+            texts: [money(m.income), money(m.expense)],
+            extras: [money(subtractMoney(m.income, m.expense))],
           }))}
         />
       )}
