@@ -26,7 +26,13 @@ class FakeHistory:
     def daily_closes(
         self, requests: Mapping[str, tuple[Currency, date, date]]
     ) -> dict[str, dict[date, Decimal] | None]:
-        base = {"ITSA4": Decimal(10), "^BVSP": Decimal(100000), "VOO": Decimal(500)}
+        base = {
+            "ITSA4": Decimal(10),
+            "^BVSP": Decimal(100000),
+            "VOO": Decimal(500),
+            "BRL=X": Decimal(5),
+            "^GSPC": Decimal(4000),
+        }
         return {
             ticker: {
                 start + timedelta(days=i): base.get(ticker, Decimal(1))
@@ -149,6 +155,38 @@ def test_in_dollars_there_are_no_brazilian_indexes(api: TestClient, fakes: None)
 
     assert totals["portfolio"] == "10.00"  # type: ignore[index]
     assert (totals["cdi"], totals["ipca"], totals["ibovespa"]) == (None, None, None)  # type: ignore[index]
+
+
+def test_in_reais_the_dollar_and_the_sp500_converted_are_compared(
+    api: TestClient, fakes: None
+) -> None:
+    sign_up(api)
+    buy(api, "2026-01-12", "ITSA4", "100", "10.00")
+
+    result = returns(api, "quotes=true")
+
+    totals = result["totals"]
+    assert (totals["dollar"], totals["sp500"]) == ("10.00", "21.00")  # type: ignore[index]
+    first = result["points"][0]  # type: ignore[index]
+    assert (first["dollar"], first["sp500"]) == ("100.0000", "100.0000")
+
+
+def test_in_dollars_the_sp500_is_compared_without_conversion(api: TestClient, fakes: None) -> None:
+    sign_up(api)
+    buy(api, "2026-01-12", "VOO", "1", "500.00", currency="USD")
+
+    totals = returns(api, "currency=USD&quotes=true")["totals"]
+
+    assert (totals["sp500"], totals["dollar"]) == ("10.00", None)  # type: ignore[index]
+
+
+def test_without_quotes_the_foreign_indexes_stay_empty(api: TestClient, fakes: None) -> None:
+    sign_up(api)
+    buy(api, "2026-01-12", "ITSA4", "100", "10.00")
+
+    totals = returns(api, "")["totals"]
+
+    assert (totals["sp500"], totals["dollar"]) == (None, None)  # type: ignore[index]
 
 
 def test_another_person_sees_nothing_of_my_returns(api: TestClient, fakes: None) -> None:

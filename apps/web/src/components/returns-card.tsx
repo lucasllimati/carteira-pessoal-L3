@@ -34,12 +34,21 @@ const SERIES: { key: api.ReturnsBenchmark; name: string; color: string }[] = [
   { key: "cdi", name: "CDI", color: "var(--cat-1)" },
   { key: "ipca", name: "IPCA", color: "var(--cat-2)" },
   { key: "ibovespa", name: "Ibovespa", color: "var(--cat-6)" },
+  { key: "dollar", name: "Dólar", color: "var(--cat-4)" },
+  { key: "sp500", name: "S&P 500", color: "var(--cat-5)" },
 ];
+
+// Muitas linhas juntas embaralham o gráfico: o exterior entra quando a pessoa pede.
+const FIRST_SHOWN: Record<CurrencyCode, api.ReturnsBenchmark[]> = {
+  BRL: ["cdi", "ipca", "ibovespa"],
+  USD: ["sp500"],
+};
 
 const MONTHS = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
 
 /**
- * Rentabilidade ponderada no tempo (ADR 0015): a carteira contra CDI, IPCA e Ibovespa em
+ * Rentabilidade ponderada no tempo (ADR 0015): a carteira contra os índices escolhidos
+ * (CDI, IPCA, Ibovespa, dólar e S&P 500; em dólar, o S&P 500) em
  * base 100 no período escolhido, os totais, a maior queda e a tabela ano × mês (verde
  * quando sobe, vermelho quando cai, sempre com o número e o sinal). Precisa das cotações
  * (sem elas o valor de cada dia seria o custo). Oculto, somem o gráfico e os números.
@@ -47,6 +56,13 @@ const MONTHS = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "
 export function ReturnsCard({ currency }: { currency: CurrencyCode }) {
   const { quotes, hidden } = usePortfolio();
   const [period, setPeriod] = useState<ReturnsPeriod>("12m");
+  const [picked, setPicked] = useState<Partial<Record<CurrencyCode, api.ReturnsBenchmark[]>>>({});
+  const compared = picked[currency] ?? FIRST_SHOWN[currency];
+  const compare = (key: api.ReturnsBenchmark) =>
+    setPicked({
+      ...picked,
+      [currency]: compared.includes(key) ? compared.filter((k) => k !== key) : [...compared, key],
+    });
   const since = periodStart(period, todayIso());
   const load = useCallback(
     () => api.getReturns(currency, quotes, since),
@@ -65,7 +81,9 @@ export function ReturnsCard({ currency }: { currency: CurrencyCode }) {
           </h2>
           <p className="text-muted max-w-prose text-sm">
             Ponderada no tempo: aportes e vendas não contam como ganho; proventos contam.
-            {currency === "BRL" ? " Comparada com CDI, IPCA e Ibovespa nos mesmos dias." : ""}
+            {currency === "BRL"
+              ? " Comparada com índices nos mesmos dias; o S&P 500 aparece convertido em reais."
+              : " Comparada com o S&P 500 nos mesmos dias."}
           </p>
         </div>
         <div
@@ -91,7 +109,13 @@ export function ReturnsCard({ currency }: { currency: CurrencyCode }) {
         </div>
       </div>
       {quotes ? (
-        <ReturnsBody key={`${currency}-${since}`} load={load} hidden={hidden} />
+        <ReturnsBody
+          key={`${currency}-${since}`}
+          load={load}
+          hidden={hidden}
+          compared={compared}
+          onCompare={compare}
+        />
       ) : (
         <p className="text-muted text-sm">
           Ligue as cotações para ver a rentabilidade: sem elas, o valor de cada dia seria o custo, e
@@ -105,9 +129,13 @@ export function ReturnsCard({ currency }: { currency: CurrencyCode }) {
 function ReturnsBody({
   load,
   hidden,
+  compared,
+  onCompare,
 }: {
   load: () => Promise<api.PortfolioReturns>;
   hidden: boolean;
+  compared: api.ReturnsBenchmark[];
+  onCompare: (key: api.ReturnsBenchmark) => void;
 }) {
   const returns = useResource(load);
   if (returns.state.kind === "loading") {
@@ -124,9 +152,10 @@ function ReturnsBody({
   if (data.points.length === 0) {
     return <p className="text-muted text-sm">Ainda sem histórico neste período.</p>;
   }
-  const shown = SERIES.filter(
+  const available = SERIES.filter(
     (s) => data.totals[s.key] !== null && data.totals[s.key] !== undefined,
   );
+  const shown = available.filter((s) => s.key === "portfolio" || compared.includes(s.key));
   const series: IndexSeries[] = shown.map((s) => ({
     key: s.key,
     name: s.name,
@@ -140,7 +169,26 @@ function ReturnsBody({
 
   return (
     <>
-      <dl className="grid grid-cols-2 gap-4 sm:grid-cols-5">
+      <div role="group" aria-label="Comparar com" className="flex flex-wrap gap-2 text-sm">
+        {available
+          .filter((s) => s.key !== "portfolio")
+          .map((s) => (
+            <button
+              key={s.key}
+              type="button"
+              aria-pressed={compared.includes(s.key)}
+              onClick={() => onCompare(s.key)}
+              className={`focus-visible:outline-brand rounded-full border px-3 py-1 focus-visible:outline-2 ${
+                compared.includes(s.key)
+                  ? "bg-accent text-on-accent border-transparent font-semibold"
+                  : "border-line text-muted hover:text-ink"
+              }`}
+            >
+              {s.name}
+            </button>
+          ))}
+      </div>
+      <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4 xl:grid-cols-7">
         {shown.map((s) => (
           <div key={s.key} className="flex flex-col gap-0.5">
             <dt className="text-muted flex items-center gap-2 text-sm">

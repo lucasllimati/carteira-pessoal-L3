@@ -27,6 +27,7 @@ from carteira.domain.portfolio.returns import (
     ReturnPoint,
     cash_flows,
     close_index,
+    converted_closes,
     max_drawdown,
     monthly_index,
     monthly_returns,
@@ -37,6 +38,8 @@ from carteira.domain.portfolio.returns import (
 )
 
 IBOVESPA = "^BVSP"
+DOLLAR = "BRL=X"  # reais por dólar
+SP500 = "^GSPC"
 
 
 class InflationProvider(Protocol):
@@ -58,6 +61,8 @@ class ReturnsPoint:
     cdi: Decimal | None
     ipca: Decimal | None
     ibovespa: Decimal | None
+    dollar: Decimal | None
+    sp500: Decimal | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -121,6 +126,30 @@ def _months_and_years(
     )
 
 
+def _market_indexes(
+    sources: value_history_cases.Sources, currency: Currency, days: list[date], today: date
+) -> dict[str, list[Decimal | None]]:
+    """Ibovespa, dólar e S&P 500 em base 100, na moeda da carteira (em dólar, só o S&P).
+    Sem cotações ligadas, nada é pedido. Os símbolos são fixos: nada da pessoa sai."""
+    empty: list[Decimal | None] = [None] * len(days)
+    result = {"ibovespa": empty, "dollar": empty, "sp500": empty}
+    if sources.history is None:
+        return result
+    in_reais = currency is Currency.BRL
+    wanted: dict[str, tuple[Currency, date | None]] = {SP500: (Currency.USD, None)}
+    if in_reais:
+        wanted |= {IBOVESPA: (Currency.BRL, None), DOLLAR: (Currency.BRL, None)}
+    closes = closes_for(sources.prices, sources.history, wanted, days, today)
+    sp500 = closes.get(SP500, {})
+    if in_reais:
+        rates = closes.get(DOLLAR, {})
+        sp500 = converted_closes(sp500, rates)
+        result["ibovespa"] = close_index(days, closes.get(IBOVESPA, {}))
+        result["dollar"] = close_index(days, rates)
+    result["sp500"] = close_index(days, sp500)
+    return result
+
+
 def load_returns(
     sources: value_history_cases.Sources,
     benchmarks: Benchmarks,
@@ -148,16 +177,14 @@ def load_returns(
     days = [p.day for p in portfolio]
     cdi = rate_index(days, rates) if rates else [None] * len(days)
     ipca = monthly_index(days, monthly) if monthly else [None] * len(days)
-    ibovespa: list[Decimal | None] = [None] * len(days)
-    if currency is Currency.BRL and sources.history is not None:
-        closes = closes_for(
-            sources.prices, sources.history, {IBOVESPA: (Currency.BRL, None)}, days, today
-        ).get(IBOVESPA, {})
-        ibovespa = close_index(days, closes)
+    markets = _market_indexes(sources, currency, days, today)
+    ibovespa, dollar, sp500 = (markets[key] for key in ("ibovespa", "dollar", "sp500"))
     months, years = _months_and_years(whole, rates)
     return Returns(
         points=[
-            ReturnsPoint(p.day, p.index, p.drawdown, cdi[i], ipca[i], ibovespa[i])
+            ReturnsPoint(
+                p.day, p.index, p.drawdown, cdi[i], ipca[i], ibovespa[i], dollar[i], sp500[i]
+            )
             for i, p in enumerate(portfolio)
         ],
         months=months,
@@ -168,5 +195,7 @@ def load_returns(
             "cdi": period_pct(cdi),
             "ipca": period_pct(ipca),
             "ibovespa": period_pct(ibovespa),
+            "dollar": period_pct(dollar),
+            "sp500": period_pct(sp500),
         },
     )

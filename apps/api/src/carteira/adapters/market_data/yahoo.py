@@ -103,7 +103,7 @@ type _CacheKey = tuple[str, str, Currency]
 
 # Índices de comparação (ADR 0015): pedidos como estão, sem `.SA`. Lista fechada: o
 # símbolo não vem da pessoa.
-INDEX_SYMBOLS = frozenset({"^BVSP"})
+INDEX_SYMBOLS = frozenset({"^BVSP", "^GSPC", "BRL=X"})
 
 
 def _ticker_symbol(ticker: str, currency: Currency) -> str:

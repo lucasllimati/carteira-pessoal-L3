@@ -13,6 +13,7 @@ from carteira.domain.portfolio.returns import (
     Flows,
     cash_flows,
     close_index,
+    converted_closes,
     max_drawdown,
     monthly_index,
     monthly_returns,
@@ -279,3 +280,19 @@ def test_ipca_without_the_recent_months_is_no_comparison() -> None:
     old = {YearMonth(2020, 1): Decimal("0.2"), YearMonth(2020, 2): Decimal("0.3")}
 
     assert monthly_index(days, old) == [None, None]
+
+
+def test_converted_closes_use_the_rate_of_the_day_or_the_last_one_before() -> None:
+    closes = {date(2026, 1, 5): Decimal(100), date(2026, 1, 7): Decimal(110)}
+    rates = {date(2026, 1, 5): Decimal(5), date(2026, 1, 6): Decimal(6)}
+
+    result = converted_closes(closes, rates)
+
+    assert result == {date(2026, 1, 5): Decimal(500), date(2026, 1, 7): Decimal(660)}
+
+
+def test_converted_closes_skip_days_without_a_recent_rate() -> None:
+    closes = {date(2026, 1, 2): Decimal(100), date(2026, 3, 2): Decimal(100)}
+    rates = {date(2026, 1, 5): Decimal(5)}
+
+    assert converted_closes(closes, rates) == {}
