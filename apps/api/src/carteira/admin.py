@@ -1,6 +1,7 @@
 """Comandos de quem administra o servidor (rodam na máquina do servidor, nunca pela web).
 
     uv run python -m carteira.admin reset-link pessoa@exemplo.com --base-url http://localhost:3000
+    uv run python -m carteira.admin invite --base-url https://carteira.exemplo.com
     uv run python -m carteira.admin backup-keygen --out E:/chave-backup.agekey
     uv run python -m carteira.admin backup
     uv run python -m carteira.admin backup-check <arquivo> --identity E:/chave-backup.agekey
@@ -8,6 +9,8 @@
 
 - `reset-link`: link de redefinição de senha de uso único, válido por 30 minutos
   (ADR 0010). Entregue à pessoa por um canal de confiança; ele não é gravado em log.
+- `invite`: convite de uso único para abrir uma conta, válido por 7 dias. Vale também onde o
+  cadastro está fechado. Entregue à pessoa por um canal de confiança; não é gravado em log.
 - `backup-keygen`: par de chaves age. A privada vai para um arquivo novo **fora** do
   repositório e da pasta de backups (guarde fora desta máquina); a pública vai para
   `BACKUP_AGE_RECIPIENT` no `.env`.
@@ -40,10 +43,11 @@ from carteira.adapters.persistence.db import (
 )
 from carteira.adapters.persistence.repositories import (
     AuditRepository,
+    InviteRepository,
     PasswordResetRepository,
     UserRepository,
 )
-from carteira.application import passwords
+from carteira.application import invites, passwords
 from carteira.core.backup import BackupError, new_key_pair, seal, unseal
 from carteira.core.config import Settings, get_settings
 from carteira.core.crypto import master_key_ready
@@ -78,6 +82,18 @@ def issue_reset_link(
         )
     logger.info("password reset link issued user_id=%s", user_id)
     return f"{base}/redefinir-senha#{token}"
+
+
+def issue_invite(
+    factory: sessionmaker[Session], *, base_url: str, now: datetime | None = None
+) -> str:
+    """Link `<base>/#convite=<token>`; o token vai depois do `#` (fora de logs e do `Referer`)."""
+    moment = now or datetime.now(UTC)
+    base = _base(base_url)
+    with transaction(factory) as session:
+        token = invites.create_invite(InviteRepository(session), now=moment)
+    logger.info("invite issued")
+    return f"{base}/#convite={token}"
 
 
 def current_migration() -> str:
@@ -184,6 +200,15 @@ def _reset_link(args: argparse.Namespace) -> str:
     return f"Link de redefinição (uso único, vale 30 minutos). Envie só para a pessoa:\n{url}\n"
 
 
+def _invite(args: argparse.Namespace) -> str:
+    engine = make_engine(database_url(get_settings()))
+    try:
+        url = issue_invite(make_session_factory(engine), base_url=args.base_url)
+    finally:
+        engine.dispose()
+    return f"Convite (uso único, vale 7 dias). Envie só para a pessoa:\n{url}\n"
+
+
 def _keygen(args: argparse.Namespace) -> str:
     settings = get_settings()
     forbidden = [REPOSITORY, *([Path(settings.backup_dir)] if settings.backup_dir else [])]
@@ -245,6 +270,9 @@ def _parser() -> argparse.ArgumentParser:
     link.add_argument("email")
     link.add_argument("--base-url", default="http://localhost:3000")
     link.set_defaults(run=_reset_link)
+    invite = commands.add_parser("invite", help="convite de cadastro (uso único, 7 dias)")
+    invite.add_argument("--base-url", default="http://localhost:3000")
+    invite.set_defaults(run=_invite)
     key = commands.add_parser("backup-keygen", help="par de chaves age dos backups")
     key.add_argument("--out", required=True, help="arquivo novo para a chave privada")
     key.set_defaults(run=_keygen)

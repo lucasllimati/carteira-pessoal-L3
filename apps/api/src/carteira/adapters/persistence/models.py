@@ -98,6 +98,17 @@ class PasswordResetTokenRow(_Timestamps, Base):
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class InviteRow(_Timestamps, Base):
+    """Convite de uso único para abrir uma conta, emitido por quem administra o servidor."""
+
+    __tablename__ = "invites"
+
+    # SHA-256 do token do convite; o token em si nunca é gravado.
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class LoginChallengeRow(_Timestamps, Base):
     """Segunda etapa do login com 2FA: desafio curto (cookie HttpOnly), poucas tentativas."""
 

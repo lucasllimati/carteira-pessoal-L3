@@ -43,6 +43,7 @@ class ReserveView:
     goal: ReserveGoal | None
     months_covered: Decimal | None
     holdings: int
+    locked_value: Money  # parte que só vence depois de hoje (não dá para sacar já)
 
 
 def reserve_overview(
@@ -72,9 +73,11 @@ def _overview(
 ) -> ReserveView:
     month = YearMonth.from_date(today)
     zero = Money.zero(currency)
-    value, deposits, gained = zero, zero, zero
+    value, deposits, gained, locked = zero, zero, zero, zero
     for view in views:
         value += view.summary.current_value
+        if view.maturity_date is not None and view.maturity_date > today:
+            locked += view.summary.current_value
         deposits += view.summary.deposits
         gained += view.summary.yield_amount
     series = combine_monthly(view.monthly(month) for view in views)
@@ -94,6 +97,7 @@ def _overview(
         goal=goal,
         months_covered=months_covered(value, goal) if goal is not None else None,
         holdings=len(views),
+        locked_value=locked,
     )
 
 

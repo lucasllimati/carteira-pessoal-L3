@@ -75,6 +75,7 @@ class ReserveOut(BaseModel):
     goal: GoalOut | None
     months_covered: str | None
     holdings: int
+    locked_value: str
     cdi: "ReserveCdiOut | None" = None
 
 
@@ -109,6 +110,7 @@ def reserve_out(view: cases.ReserveView) -> ReserveOut:
         ),
         months_covered=pct_out(view.months_covered),
         holdings=view.holdings,
+        locked_value=money_out(view.locked_value),
     )
 
 

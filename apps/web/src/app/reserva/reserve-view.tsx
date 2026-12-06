@@ -431,6 +431,12 @@ function ReserveHero({
               </>
             )}
           </p>
+          {Number(overview.locked_value) > 0 && (
+            <p className="text-on-panel-muted text-sm">
+              {formatMoney(overview.locked_value, currency, hidden)} só vence depois de hoje: não dá
+              para sacar já.
+            </p>
+          )}
           <button
             type="button"
             onClick={onGoal}

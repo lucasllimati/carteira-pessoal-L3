@@ -286,8 +286,8 @@ export const login = (email: string, password: string) =>
   postJson<LoginResult>("/auth/login", { email, password });
 /** Segunda etapa: código do aplicativo autenticador ou um código de recuperação. */
 export const loginSecondStep = (code: string) => postJson<Account>("/auth/login/2fa", { code });
-export const register = (email: string, password: string) =>
-  postJson<Account>("/auth/register", { email, password });
+export const register = (email: string, password: string, invite?: string) =>
+  postJson<Account>("/auth/register", invite ? { email, password, invite } : { email, password });
 export const logout = () => request<void>("/auth/logout", { method: "POST" });
 
 export const getPortfolio = (quotes: boolean) =>
@@ -1386,6 +1386,8 @@ export type ReserveOverview = {
   goal: { monthly_cost: string; months: number; target: string } | null;
   months_covered: string | null;
   holdings: number;
+  /** Parte da reserva que só vence depois de hoje. */
+  locked_value: string;
   /** 12 meses contra o CDI (média ponderada pelo valor) e o de cada investimento. */
   cdi: {
     pct_of_cdi: string | null;

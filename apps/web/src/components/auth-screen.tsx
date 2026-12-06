@@ -15,6 +15,9 @@ type Mode = "signin" | "signup";
 export function AuthScreen() {
   const { signIn, signUp, confirmTwoFactor } = usePortfolio();
   const [mode, setMode] = useState<Mode>("signin");
+  // Convite de quem administra o app: vem no `#convite=...` do link e nunca vai ao servidor
+  // até o cadastro (o navegador não envia o que fica depois do `#`).
+  const [invite, setInvite] = useState<string | null>(null);
   // Segunda etapa: a senha estava certa e falta o código do aplicativo autenticador.
   const [needsCode, setNeedsCode] = useState(false);
   const [code, setCode] = useState("");
@@ -26,6 +29,17 @@ export function AuthScreen() {
   // Ao voltar da etapa do código para a senha, o foco vai para o título (não cai no body).
   const passwordHeading = useRef<HTMLHeadingElement>(null);
   const cameBack = useRef(false);
+
+  useEffect(() => {
+    const found = new URLSearchParams(window.location.hash.slice(1)).get("convite");
+    if (!found) return;
+    // Fora do histórico e da barra de endereço assim que lido.
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    // Só lê o que veio no link, depois da primeira exibição.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setInvite(found);
+    setMode("signup");
+  }, []);
 
   useEffect(() => {
     if (!needsCode && cameBack.current) passwordHeading.current?.focus();
@@ -51,7 +65,7 @@ export function AuthScreen() {
       if (mode === "signin") {
         if ((await signIn(email, password)) === "two_factor") setNeedsCode(true);
       } else {
-        await signUp(email, password);
+        await signUp(email, password, invite ?? undefined);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Não foi possível entrar.");
@@ -241,9 +255,14 @@ export function AuthScreen() {
                 </details>
               )}
 
-              {signup && (
+              {signup && invite && (
                 <p className="text-muted mt-4 text-sm">
-                  Se aparecer “Cadastro fechado”, peça a quem administra o app para liberar a sua
+                  Você chegou por um convite: ele vale para uma conta só.
+                </p>
+              )}
+              {signup && !invite && (
+                <p className="text-muted mt-4 text-sm">
+                  Se aparecer “Cadastro fechado”, peça a quem administra o app um convite para a sua
                   conta.
                 </p>
               )}

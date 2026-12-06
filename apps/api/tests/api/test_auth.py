@@ -247,3 +247,80 @@ def test_ip_over_its_limit_does_not_create_new_keys(api: TestClient) -> None:
 
     # 20 pares (e-mail, IP) + a chave do IP; os 5 pedidos já bloqueados não somam nada
     assert throttle.tracked_keys() == 21
+
+
+def _closed_client(session_factory: object) -> TestClient:
+    from carteira.api.deps import get_session_factory  # noqa: PLC0415
+    from carteira.api.main import create_app  # noqa: PLC0415
+    from conftest import make_settings  # noqa: PLC0415
+
+    settings = make_settings()
+    settings.allow_registration = False
+    app = create_app(settings)
+    app.dependency_overrides[get_session_factory] = lambda: session_factory
+    client = TestClient(app)
+    first = {"email": "ana@example.com", "password": PASSWORD}
+    assert client.post("/auth/register", json=first, headers=WEB).status_code == 201
+    client.cookies.clear()
+    return client
+
+
+def _invite(session_factory: object) -> str:
+    from carteira.admin import issue_invite  # noqa: PLC0415
+
+    link = issue_invite(session_factory, base_url="http://localhost:3000")  # type: ignore[arg-type]
+    return link.split("#convite=")[1]
+
+
+def test_an_invite_opens_one_account_where_registration_is_closed(
+    session_factory: object,
+) -> None:
+    client = _closed_client(session_factory)
+    token = _invite(session_factory)
+    body = {"email": "bia@example.com", "password": PASSWORD, "invite": token}
+
+    assert client.post("/auth/register", json=body, headers=WEB).status_code == 201
+    client.cookies.clear()
+    again = {**body, "email": "caio@example.com"}
+    assert client.post("/auth/register", json=again, headers=WEB).status_code == 403
+
+
+def test_a_wrong_invite_is_refused_and_a_taken_email_keeps_the_invite(
+    session_factory: object,
+) -> None:
+    client = _closed_client(session_factory)
+    token = _invite(session_factory)
+    wrong = {"email": "bia@example.com", "password": PASSWORD, "invite": "x" * 40}
+    taken = {"email": "ana@example.com", "password": PASSWORD, "invite": token}
+    fine = {"email": "bia@example.com", "password": PASSWORD, "invite": token}
+
+    assert client.post("/auth/register", json=wrong, headers=WEB).status_code == 403
+    assert client.post("/auth/register", json=taken, headers=WEB).status_code == 409
+    assert client.post("/auth/register", json=fine, headers=WEB).status_code == 201
+
+
+def test_an_expired_invite_is_refused(session_factory: object) -> None:
+    from datetime import UTC, datetime, timedelta  # noqa: PLC0415
+
+    from carteira.admin import issue_invite  # noqa: PLC0415
+
+    client = _closed_client(session_factory)
+    old = datetime.now(UTC) - timedelta(days=8)
+    link = issue_invite(session_factory, base_url="http://localhost:3000", now=old)  # type: ignore[arg-type]
+    body = {"email": "bia@example.com", "password": PASSWORD, "invite": link.split("=")[1]}
+
+    assert client.post("/auth/register", json=body, headers=WEB).status_code == 403
+
+
+def test_the_invite_is_stored_only_as_a_hash(session_factory: object) -> None:
+    from sqlalchemy import text  # noqa: PLC0415
+
+    token = _invite(session_factory)
+
+    with session_factory.begin() as session:  # type: ignore[attr-defined]
+        stored = session.execute(text("SELECT token_hash FROM invites")).scalars().all()
+
+    from carteira.core.security import hash_token  # noqa: PLC0415
+
+    assert token not in stored
+    assert hash_token(token) in stored

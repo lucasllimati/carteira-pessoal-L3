@@ -58,7 +58,7 @@ type PortfolioContextValue = {
   /** "two_factor": a senha está certa e falta o código (`confirmTwoFactor`). */
   signIn: (email: string, password: string) => Promise<"signed-in" | "two_factor">;
   confirmTwoFactor: (code: string) => Promise<void>;
-  signUp: (email: string, password: string) => Promise<void>;
+  signUp: (email: string, password: string, invite?: string) => Promise<void>;
   signOut: () => Promise<void>;
   /** Apaga a conta na API e volta ao login sem nada dela na memória. Erros sobem para a tela. */
   deleteAccount: (password: string, confirmation: string, code?: string) => Promise<void>;
@@ -305,7 +305,8 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
         return "signed-in";
       },
       confirmTwoFactor: async (code) => signedIn(await api.loginSecondStep(code)),
-      signUp: async (email, password) => signedIn(await api.register(email, password)),
+      signUp: async (email, password, invite) =>
+        signedIn(await api.register(email, password, invite)),
       signOut: async () => {
         try {
           await api.logout();

@@ -30,6 +30,7 @@ from carteira.adapters.persistence.repositories import (
     HoldingRepository,
     IncomeRepository,
     IndexRateRepository,
+    InviteRepository,
     LedgerRepository,
     LendingRepository,
     PasswordResetRepository,
@@ -190,6 +191,10 @@ def users(db: DbSession) -> UserRepository:
 
 def password_resets(db: DbSession) -> PasswordResetRepository:
     return PasswordResetRepository(db)
+
+
+def invites(db: DbSession) -> InviteRepository:
+    return InviteRepository(db)
 
 
 def sessions(db: DbSession) -> SessionRepository:
