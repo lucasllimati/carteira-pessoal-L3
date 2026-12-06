@@ -12,7 +12,7 @@ import * as api from "@/lib/api";
 import type { DarfPayment, MonthlyTax, TaxLosses, TaxMonth } from "@/lib/api";
 import { compareDecimal } from "@/lib/analysis";
 import { formatDate, formatMoney, formatMonthLong } from "@/lib/format";
-import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
+import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
 import {
   carriedLosses,
   darfsByStatus,
@@ -125,7 +125,8 @@ function ThermometerCard({ data, hidden, now }: { data: MonthlyTax; hidden: bool
         ) : (
           <>
             Ainda cabem <strong>{money(gauge.remaining, hidden)}</strong> em vendas de ações com o
-            lucro isento neste mês.
+            lucro isento neste mês. Conta só as vendas já lançadas até hoje,{" "}
+            {formatDate(todayIso())}.
           </>
         )}
       </p>

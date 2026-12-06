@@ -12,7 +12,8 @@ import * as api from "@/lib/api";
 import type { FinanceAccount, Objective } from "@/lib/api";
 import { formatMoney, formatMonthLong, formatShare } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
-import { objectiveView, sharedAccounts } from "@/lib/objectives";
+import { DECIMAL_HINT } from "@/lib/forms";
+import { addSaved, objectiveView, sharedAccounts } from "@/lib/objectives";
 
 import { ObjectiveForm } from "./objective-form";
 
@@ -116,6 +117,7 @@ function Card({
 }) {
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [adding, setAdding] = useState<string | null>(null);
   const view = objectiveView(objective, accounts, todayIso());
   const money = (value: string) => formatMoney(value, "BRL", hidden);
   const width = hidden || view.unknown ? 0 : Math.min(Number(view.pct), 100);
@@ -127,6 +129,29 @@ function Card({
       await onDeleted();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Não foi possível apagar.");
+    }
+  }
+
+  async function addMore(event: React.FormEvent) {
+    event.preventDefault();
+    const total = addSaved(objective.saved, adding ?? "");
+    if (total === null) {
+      setError(`Valor inválido (${DECIMAL_HINT}).`);
+      return;
+    }
+    setError(null);
+    try {
+      await api.updateObjective(objective.id, {
+        name: objective.name,
+        target: objective.target,
+        saved: total,
+        target_month: objective.target_month,
+        account_id: objective.account_id,
+      });
+      setAdding(null);
+      await onDeleted();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Não foi possível salvar.");
     }
   }
 
@@ -171,6 +196,33 @@ function Card({
           )}
         </p>
       )}
+      {objective.account_id === null &&
+        (adding === null ? (
+          <button type="button" onClick={() => setAdding("")} className={`${LINK} self-start`}>
+            Guardei mais<span className="sr-only"> em {objective.name}</span>
+          </button>
+        ) : (
+          <form onSubmit={(event) => void addMore(event)} className="flex flex-wrap gap-2">
+            <label className="sr-only" htmlFor={`add-${objective.id}`}>
+              Quanto você guardou a mais (R$)
+            </label>
+            <input
+              id={`add-${objective.id}`}
+              inputMode="decimal"
+              autoFocus
+              value={adding}
+              onChange={(event) => setAdding(event.target.value)}
+              placeholder="R$ guardado agora"
+              className="border-line bg-bg min-h-11 rounded-xl border px-3 text-sm"
+            />
+            <button type="submit" className={PRIMARY}>
+              Somar
+            </button>
+            <button type="button" onClick={() => setAdding(null)} className={LINK}>
+              Cancelar
+            </button>
+          </form>
+        ))}
       <div className="flex flex-wrap gap-4">
         <button type="button" onClick={onEdit} className={LINK}>
           Editar<span className="sr-only"> {objective.name}</span>

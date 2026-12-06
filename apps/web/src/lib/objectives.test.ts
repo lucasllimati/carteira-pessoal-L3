@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Objective } from "./api";
-import { objectiveView, sharedAccounts } from "./objectives";
+import { addSaved, objectiveView, sharedAccounts } from "./objectives";
 
 const objective = (extra: Partial<Objective> = {}): Objective => ({
   id: "o1",
@@ -51,5 +51,16 @@ describe("sharedAccounts", () => {
     ];
 
     expect([...sharedAccounts(list)]).toEqual(["a1"]);
+  });
+});
+
+describe("addSaved", () => {
+  it("soma em centavos e recusa valor inválido, zero ou negativo", () => {
+    expect(addSaved("100.10", "50,20")).toBe("150.30");
+    expect(addSaved("0.00", "1.000,50")).toBe("1000.50");
+    expect(addSaved("10.00", "")).toBeNull();
+    expect(addSaved("10.00", "0")).toBeNull();
+    expect(addSaved("10.00", "-5")).toBeNull();
+    expect(addSaved("10.00", "abc")).toBeNull();
   });
 });
