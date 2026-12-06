@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.38.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.37.0...v1.38.0) (2026-12-06)
+
+
+### Features
+
+* aviso de fonte que entra tarde no histórico e mais testes ([6e479d0](https://github.com/lucasllimati/carteira-pessoal-L3/commit/6e479d00ff847bf465e593fdbc091c1dcdc4c2c4))
+* warn when a source enters the net worth history late; more tests ([553baed](https://github.com/lucasllimati/carteira-pessoal-L3/commit/553baed1e077c0e846456d662242913695648f67))
+* **web:** glossário, "Guardei mais" nos objetivos e data dos isentos ([c9bd636](https://github.com/lucasllimati/carteira-pessoal-L3/commit/c9bd6366f3552f4e04d4eb6c04983513dba3db70))
+
 ## [1.37.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.36.0...v1.37.0) (2026-12-06)
 
 
