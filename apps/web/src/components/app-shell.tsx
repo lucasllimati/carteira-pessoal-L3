@@ -112,7 +112,7 @@ const ADD_ACTIONS = [
   {
     href: "/lancamentos?novo=1",
     label: "Nova compra ou venda",
-    hint: "Lançar à mão, como na Nomad",
+    hint: "Lançar à mão, sem importar arquivo",
   },
   {
     href: "/renda-fixa?novo=1",
@@ -171,7 +171,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   if (session.kind === "checking") {
     return (
-      <div className="grid min-h-screen place-items-center" aria-live="polite">
+      <div className="grid min-h-screen place-items-center" role="status">
         <span className="text-muted flex items-center gap-3">
           <BrandMark className="size-7 animate-pulse" />
           Abrindo sua carteira…

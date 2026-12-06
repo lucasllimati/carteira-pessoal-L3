@@ -3,6 +3,7 @@
 Pedido do dono, em 22/11, sobre a aba Imposto: "isso aqui me notifica se eu preciso pagar imposto, tem como confirmar que foi pago?". Ele aprovou a proposta com "sim".
 
 **Objetivo:**
+
 - marcar o DARF de um mês como pago, com a data e o valor;
 - ver a situação de cada mês: a pagar, vencido sem pagamento, pago ou pago a menor;
 - ser avisado fora da aba Imposto, no menu e na Visão geral.
@@ -19,6 +20,7 @@ Pedido do dono, em 22/11, sobre a aba Imposto: "isso aqui me notifica se eu prec
   - juros.
 
   **Sem calcular multa e juros de atraso**: a regra precisa de fonte legal e vigência conferidas (skill `tax-rules`), e fica fora desta entrega.
+
 - **Situação de cada mês (`status`), derivada na consulta:**
   - `nothing_due`: DARF zero e sem pagamento;
   - `due`: a pagar, vence hoje ou depois;

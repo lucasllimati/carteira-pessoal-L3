@@ -15,14 +15,14 @@ Hoje o app só importa arquivos e mostra as posições. Para centralizar tudo, a
 
 ## Escopo desta fase (A)
 
-| Bloco | Entrega |
-|---|---|
-| Lançamentos | `/lancamentos`: gráfico de aportes por mês (compras × vendas), extrato com busca, novo, editar e excluir lançamento manual. API `GET/POST /trades`, `PUT/DELETE /trades/{id}`, com o ledger revalidado a cada mudança. |
+| Bloco           | Entrega                                                                                                                                                                                                                                                                                                                                             |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Lançamentos     | `/lancamentos`: gráfico de aportes por mês (compras × vendas), extrato com busca, novo, editar e excluir lançamento manual. API `GET/POST /trades`, `PUT/DELETE /trades/{id}`, com o ledger revalidado a cada mudança.                                                                                                                              |
 | Classes e metas | A classe de cada ativo é sugerida pelo código e editável (`PUT /assets/{ticker}`). As posições ficam agrupadas por classe, com a % atual contra a meta. As metas por classe e moeda usam `PUT /allocation/targets`, e o plano de aporte (`POST /allocation/plan`, valor no corpo, nunca na URL) mostra quanto colocar em cada classe, só comprando. |
-| Proventos | `/proventos`: indicadores (12 meses, média mensal, total, este mês), barras por mês, histórico ano × mês, ranking por ativo com yield on cost e lista com cadastro e exclusão manual. Importação do Excel de **Movimentação** da B3 (dividendos, JCP e rendimentos) pelo mesmo `POST /imports`. |
-| Evolução | `GET /portfolio/history`: aportes por mês e valor aplicado acumulado por moeda, derivados do ledger. Gráfico na visão geral. |
-| Auditoria | Tabela `audit_events` (ação + resumo, sem valores), gravada em cada mudança. "Atividade recente" em `/conta`, incluída na exportação. |
-| Navegação | Proventos e Lançamentos saem do "em breve". No celular, botão central "+" com novo lançamento, novo provento e importar. |
+| Proventos       | `/proventos`: indicadores (12 meses, média mensal, total, este mês), barras por mês, histórico ano × mês, ranking por ativo com yield on cost e lista com cadastro e exclusão manual. Importação do Excel de **Movimentação** da B3 (dividendos, JCP e rendimentos) pelo mesmo `POST /imports`.                                                     |
+| Evolução        | `GET /portfolio/history`: aportes por mês e valor aplicado acumulado por moeda, derivados do ledger. Gráfico na visão geral.                                                                                                                                                                                                                        |
+| Auditoria       | Tabela `audit_events` (ação + resumo, sem valores), gravada em cada mudança. "Atividade recente" em `/conta`, incluída na exportação.                                                                                                                                                                                                               |
+| Navegação       | Proventos e Lançamentos saem do "em breve". No celular, botão central "+" com novo lançamento, novo provento e importar.                                                                                                                                                                                                                            |
 
 **Fora desta fase (B em diante):**
 

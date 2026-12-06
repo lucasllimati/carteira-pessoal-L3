@@ -5,6 +5,7 @@
 **Status:** em implementação na branch `feat/position-metrics-rebalance`, empilhada sobre `feat/cdi-benchmark` (PR #27).
 
 **Pedido:**
+
 - Um lugar para cadastrar e atualizar o **preço teto** de cada ativo.
 - Para cada posição: preço de hoje e variação, **valor aplicado**, **valor de mercado** e resultado, em R$ e %.
 - **Resultado com proventos** (valorização + proventos recebidos).

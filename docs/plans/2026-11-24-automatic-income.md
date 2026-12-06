@@ -12,6 +12,7 @@ Pedido do dono, em 23/11: "quero e preciso que implementem os proventos automát
   - FIIs: `fundsProxy/fundsCall/GetListedSupplementFunds`.
 
   Não são documentadas e podem mudar: cada resposta é validada, e o que não passa vira "não consegui buscar X", sem travar nada. Sai só o código de 4 letras da empresa ou do fundo, num clique explícito ("Buscar proventos na B3"). ADR 0011.
+
 - **Do anúncio ao ativo:** o ISIN identifica a classe.
   - `BRITSAACNOR0` → ITSA3 e `BRITSAACNPR7` → ITSA4 (ON 3, PN 4, PNA 5, PNB 6);
   - units (`CDAM`) e cotas de FII (`CTF`) → 11;

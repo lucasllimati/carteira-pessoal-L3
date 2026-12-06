@@ -5,6 +5,7 @@
 **Objetivo:** cada pessoa tem N carteiras (como no Investidor10). Uma é a **principal**, a única com imposto de renda; as outras são de acompanhamento (valor, preço teto, simulação).
 
 **Arquitetura:**
+
 - **Repositório amarrado à carteira.** A dependência `current_portfolio` lê o header `X-Carteira-Portfolio`, confere que a carteira é da pessoa da sessão (senão 404) e devolve o id. Os repositórios de dados por carteira nascem com esse id e filtram por ele além do `user_id`. Os casos de uso (`application/`) não mudam de assinatura.
 - **Integridade no banco.** FK composta `(user_id, portfolio_id) → portfolios(user_id, id)`: uma linha nunca aponta para a carteira de outra pessoa.
 
@@ -17,6 +18,7 @@
 Pedido do dono, em 21/11: "quero fazer tipo o que tem na investor10, lá após logar você pode fazer N carteiras. [...] O IR [...] deve ser feito somente na carteira principal, talvez criar uma flag que só pode estar atrelada a uma carteira por usuário, as outras seriam mais simplificadas, só para acompanhar o valor, alerta, simulação".
 
 **Por carteira:**
+
 - importações (`imports`);
 - lançamentos (`trades`);
 - proventos (`income_events`);
@@ -26,6 +28,7 @@ Pedido do dono, em 21/11: "quero fazer tipo o que tem na investor10, lá após l
 - preço teto e metas por ativo (`user_asset_settings`).
 
 **Por pessoa:**
+
 - classe de cada ativo (`user_asset_classes`);
 - lista de acompanhamento (`watchlist_items`);
 - meta da reserva (`reserve_goals`);
@@ -33,22 +36,26 @@ Pedido do dono, em 21/11: "quero fazer tipo o que tem na investor10, lá após l
 - auditoria, sessões e 2FA.
 
 **Carteira principal:**
+
 - Uma por pessoa: índice único parcial `uq_portfolios__user_id_main` em `(user_id) WHERE is_main`.
 - O cadastro cria a "Carteira principal".
 - A migração cria uma principal para cada pessoa existente e põe todo o histórico nela.
 
 **Imposto e reserva:**
+
 - `/tax/*` e `/reserve` usam **sempre a principal**, seja qual for a carteira ativa.
 - A tela de Imposto diz isso.
 - A reserva é dinheiro real da pessoa, por isso fica na principal; a meta da reserva é por pessoa.
 
 **Carteira ativa:**
+
 - A web guarda o id em `localStorage` (preferência de interface: só um id, sem dado sensível) e manda `X-Carteira-Portfolio` em todo pedido.
 - Sem o header, vale a principal.
 - Carteira de outra pessoa ou inexistente: 404.
 - Na web, um 404 da carteira ativa volta para a principal.
 
 **Rotas novas (`/portfolios`):**
+
 - `GET /portfolios`: lista com `id`, `name`, `is_main`, `assets` (tickers distintos com lançamento ou evento) e `created_at`.
 - `POST /portfolios {name}`.
 - `PATCH /portfolios/{id} {name}`.
@@ -56,6 +63,7 @@ Pedido do dono, em 21/11: "quero fazer tipo o que tem na investor10, lá após l
 - `DELETE /portfolios/{id}`: apaga a carteira e tudo dela, em cascata. A principal não pode ser apagada (409).
 
 **Limites:**
+
 - Até 10 carteiras por pessoa.
 - Nome com 1 a 60 caracteres, sem caracteres de controle e com a mesma recusa de número de conta (`looks_like_account`).
 - Os tetos atuais (50 mil lançamentos etc.) continuam valendo **por pessoa**, somando as carteiras (decidido na revisão de segurança: por carteira, a exportação ficaria até 10 vezes maior).
@@ -63,11 +71,13 @@ Pedido do dono, em 21/11: "quero fazer tipo o que tem na investor10, lá após l
 **Exportação v8:** `portfolios` (lista) e `portfolio_id` em cada linha de dado por carteira.
 
 **Escolhas minhas (o dono pode corrigir):**
+
 - Sem visão consolidada de todas as carteiras nesta entrega.
 - O seletor mostra o nº de ativos, não o resultado: o resultado exige cotações por carteira, e isso fica para o polimento.
 - Trocar a principal pede confirmação na tela, porque muda o IR.
 
 **Fora do escopo (anti-objetivos):**
+
 - Compartilhar carteira entre pessoas.
 - Mover lançamentos de uma carteira para outra.
 - IR em carteira de acompanhamento.
@@ -94,11 +104,13 @@ Pedido do dono, em 21/11: "quero fazer tipo o que tem na investor10, lá após l
 ### Task 1: Tabela `portfolios`, coluna `portfolio_id` e migração 0010
 
 **Arquivos:**
+
 - Modificar: `apps/api/src/carteira/adapters/persistence/models.py`
 - Criar: `apps/api/migrations/versions/20261122_0010_portfolios.py`
 - Teste: `apps/api/tests/adapters/persistence/test_migrations.py`
 
 **Interfaces produzidas:**
+
 - `PortfolioRow(id, user_id, name, is_main, created_at, updated_at)`, tabela `portfolios`, com `UniqueConstraint("user_id", "id")` (alvo da FK composta).
 - Índice único parcial `uq_portfolios__user_id_main` em `(user_id) WHERE is_main`.
 - `portfolio_id: Mapped[uuid.UUID]` em `ImportRow`, `TradeRow`, `IncomeEventRow`, `CorporateEventRow`, `HoldingRow`, `HoldingEntryRow`, `AllocationTargetRow` e `AssetSettingsRow`. Cada um tem `ForeignKeyConstraint(["user_id", "portfolio_id"], ["portfolios.user_id", "portfolios.id"], ondelete="CASCADE")`.
@@ -130,11 +142,13 @@ Pedido do dono, em 21/11: "quero fazer tipo o que tem na investor10, lá após l
 ### Task 2: Repositórios amarrados à carteira
 
 **Arquivos:**
+
 - Modificar: `apps/api/src/carteira/adapters/persistence/repositories.py`
 - Criar: `apps/api/src/carteira/adapters/persistence/portfolios.py` (`PortfolioRepository`)
 - Teste: `apps/api/tests/adapters/persistence/test_portfolio_scope.py`
 
 **Interfaces:**
+
 - **Consome:** a Task 1.
 - **Produz:**
   - `LedgerRepository`, `IncomeRepository`, `CorporateEventRepository`, `HoldingRepository`, `AllocationRepository` e `AssetSettingsRepository` passam a ser construídos com `(session, portfolio_id: uuid.UUID | None)`.
@@ -167,10 +181,12 @@ Pedido do dono, em 21/11: "quero fazer tipo o que tem na investor10, lá após l
 ### Task 3: Dependência `current_portfolio`, cadastro e rotas existentes
 
 **Arquivos:**
+
 - Modificar: `apps/api/src/carteira/api/deps.py`, `apps/api/src/carteira/application/auth.py` (`register` cria a principal), todas as rotas que usam os repositórios da Task 2 e `application/account.py` (`AccountData` com `portfolio_id=None`; `EXPORT_VERSION = 8`).
 - Teste: `apps/api/tests/api/test_portfolio_header.py`
 
 **Interfaces:**
+
 - **Produz:**
   - `PORTFOLIO_HEADER = "X-Carteira-Portfolio"`.
   - `current_portfolio(request, user_id: CurrentUserId, db) -> uuid.UUID`:
@@ -197,11 +213,13 @@ Pedido do dono, em 21/11: "quero fazer tipo o que tem na investor10, lá após l
 ### Task 4: Rotas `/portfolios`
 
 **Arquivos:**
+
 - Criar: `apps/api/src/carteira/api/routes/portfolios.py` e `apps/api/src/carteira/application/portfolios.py`
 - Modificar: `apps/api/src/carteira/api/main.py`
 - Teste: `apps/api/tests/api/test_portfolios_routes.py`
 
 **Interfaces:**
+
 - **Produz:**
   - `MAX_PORTFOLIOS = 10`.
   - `PortfolioOut(id, name, is_main, assets, created_at)`.
@@ -233,12 +251,14 @@ Pedido do dono, em 21/11: "quero fazer tipo o que tem na investor10, lá após l
 ### Task 6: Web (seletor, header e telas)
 
 **Arquivos:**
+
 - Modificar: `apps/web/src/lib/api.ts` (header em `send`; `listPortfolios`, `createPortfolio`, `renamePortfolio`, `makeMainPortfolio`, `deletePortfolio`; tipo `Portfolio`), `apps/web/src/components/portfolio-provider.tsx` (carteira ativa) e `apps/web/src/components/app-shell.tsx` (seletor no topo).
 - Criar: `apps/web/src/lib/active-portfolio.ts`, `apps/web/src/components/portfolio-switcher.tsx` e `apps/web/src/app/carteiras/` (gerenciar: criar, renomear, tornar principal, apagar).
 - Teste: `apps/web/src/lib/active-portfolio.test.ts` e `apps/web/src/lib/api.test.ts`.
 - `next.config`: rewrite de `/api/portfolios/*`.
 
 **Interfaces:**
+
 - **Produz:**
   - `getActivePortfolio(): string | null`, `setActivePortfolio(id: string | null)` (`localStorage` com `try/catch`, chave `carteira:active-portfolio`).
   - `send` acrescenta `X-Carteira-Portfolio` quando há uma carteira ativa.
