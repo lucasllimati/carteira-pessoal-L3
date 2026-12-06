@@ -152,3 +152,15 @@ def test_deleting_a_note_never_touches_another_person_or_portfolio(
     sign_up(api, "bia@example.com")
 
     assert api.delete(f"{URL}/by-note/{number}", headers=WEB).status_code == 404
+
+
+def test_the_lending_list_follows_a_ticker_rename(api: TestClient, note_pdf: MakePdf) -> None:
+    sign_up(api)
+    send(api, note_pdf([NOTE]))
+    renamed = api.put("/assets/aliases", json={"old": "ABCD11", "new": "WXYZ11"}, headers=WEB)
+    assert renamed.status_code == 200, renamed.text
+
+    found = shown(api)
+
+    assert {s["ticker"] for s in found["settlements"]} == {"WXYZ11", "WXYZ3"}
+    assert [s["ticker"] for s in found["open"]] == ["WXYZ11"]

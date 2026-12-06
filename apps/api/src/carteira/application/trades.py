@@ -4,8 +4,9 @@
   no lugar (mesmo id, importação e chave, com `edited_at`) ou excluído com a chave
   lembrada, então reimportar não traz de volta a versão errada nem a excluída. Desfazer
   a importação apaga também as linhas corrigidas.
-- Toda mudança trava o usuário (como a importação) e revalida o ledger inteiro: se uma
-  venda posterior ficar maior que a posição, o erro sobe e nada é gravado.
+- Toda mudança trava o usuário (como a importação) e revalida os ativos tocados
+  (o novo e o antigo; os ativos não interferem entre si): se uma venda posterior ficar maior
+  que a posição, o erro sobe e nada é gravado.
 - Auditoria: ação + ticker e tipo (sem valores).
 """
 
@@ -94,6 +95,14 @@ def _summary(trade: Trade) -> str:
     return f"{trade.ticker} {_SIDE_LABEL[trade.side]} em {trade.trade_date:%d/%m/%Y}"
 
 
+def _revalidate(repo: LedgerRepository, user_id: uuid.UUID, *codes: str) -> None:
+    """Refaz só os ativos tocados: os ativos não interferem entre si, então reler o ledger
+    inteiro a cada escrita só custava mais com o histórico crescendo. Erro desfaz tudo."""
+    aliases = repo.ticker_aliases(user_id)
+    for code in {resolve(aliases, code) for code in codes}:
+        build_portfolio(repo.list_ledger_of(user_id, code))
+
+
 def create_trade(
     repo: LedgerRepository, audit: AuditRepository, user_id: uuid.UUID, trade: Trade
 ) -> uuid.UUID:
@@ -102,7 +111,7 @@ def create_trade(
     require_room(repo.count_trades(user_id), 1, MAX_TRADES_PER_USER)
     trade_id = _insert(repo, user_id, trade)
     repo.reapply_aliases(user_id, {trade.ticker})  # código antigo vira o de hoje (ADR 0013)
-    build_portfolio(repo.list_ledger(user_id))  # erro desfaz a transação inteira
+    _revalidate(repo, user_id, trade.ticker)
     audit.record(user_id, "trade.created", _summary(trade))
     return trade_id
 
@@ -160,6 +169,7 @@ def update_trade(
     repo.lock_user(user_id)
     row = _row_or_raise(repo, user_id, trade_id)
     trade = _original(row, trade, repo.ticker_aliases(user_id))
+    old_code = row.ticker  # a edição no lugar atualiza `row`: guarda o código de antes
     same = _same_operation(row, trade)  # antes de mexer: a edição no lugar atualiza `row`
     if row.import_id is None:
         new_id = repo.replace_trade(user_id, trade_id, lambda: _insert(repo, user_id, trade))
@@ -169,7 +179,7 @@ def update_trade(
     if not same:
         repo.forget_withholding(user_id, new_id)
     repo.reapply_aliases(user_id, {trade.ticker})
-    build_portfolio(repo.list_ledger(user_id))  # erro desfaz a transação inteira
+    _revalidate(repo, user_id, old_code, trade.ticker)
     forget_orphans(repo, audit, user_id)  # o código do ativo pode ter mudado
     [today] = renamed([trade], repo.ticker_aliases(user_id))
     audit.record(user_id, "trade.updated", _summary(today) + _origin_label(row))
@@ -190,7 +200,7 @@ def delete_trade(
         require_room(repo.count_exclusions(user_id), 1, MAX_IMPORT_EXCLUSIONS_PER_USER)
         repo.exclude_trade(user_id, row)
     try:
-        build_portfolio(repo.list_ledger(user_id))
+        _revalidate(repo, user_id, row.ticker)
     except DomainError:
         raise TradeInUseError(
             "Não dá para excluir: vendas posteriores dependem deste lançamento."

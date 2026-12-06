@@ -114,6 +114,7 @@ def register(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
     user_repo: Users,
     session_repo: Sessions,
     invite_repo: Invites,
+    audit_repo: Audit,
     ip: ClientIp,
 ) -> AccountOut:
     if settings.is_protected_env and body.invite is None:
@@ -143,6 +144,10 @@ def register(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from None
     except HashingBusyError:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, _BUSY) from None
+    if body.invite is not None:
+        new = user_repo.get_by_email(email)
+        if new is not None:
+            audit_repo.record(new.id, "account.created", "Conta aberta com convite")
     cookies.set_session_cookie(request, response, token, settings)
     return AccountOut(email=email)
 

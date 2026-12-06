@@ -21,6 +21,15 @@ Fora do computador local o cadastro é fechado: só entra quem recebe um convite
 
 4. A pessoa abre o link, escolhe e-mail e senha e já entra. Se a senha for fraca ou o e-mail já existir, o convite continua valendo para a próxima tentativa.
 
+## Ver e cancelar convites
+
+```bash
+uv run python -m carteira.admin invite-list
+uv run python -m carteira.admin invite-revoke <código>
+```
+
+A lista mostra o código curto de cada convite, quando foi emitido, quando vence e se está pendente, usado ou vencido. Para cancelar um pendente (link enviado para a pessoa errada), use o código com 6 ou mais caracteres. Quando alguém usa um convite, a conta nova registra "Conta aberta com convite" na própria auditoria.
+
 ## Se der errado
 
 - "Convite inválido ou vencido": gere outro (o anterior não precisa ser cancelado; ele vence sozinho).

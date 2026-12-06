@@ -3,7 +3,8 @@
  * da API; aqui só há subtração exata em centavos e conversão para desenhar.
  */
 import type { ChartColumn } from "@/components/charts/column-chart";
-import type { NetWorthPoint } from "@/lib/api";
+import type { CurrencySummary, NetWorthPoint } from "@/lib/api";
+import { fromCents, toCents } from "@/lib/decimal";
 import { subtractMoney } from "@/lib/decimal";
 import { formatMoney, formatMonth, formatMonthLong, isNegative, toChartNumber } from "@/lib/format";
 
@@ -70,4 +71,32 @@ export function lateSources(points: NetWorthPoint[]): { label: string; month: st
     if (first > 0) found.push({ label, month: points[first].month });
   }
   return found.sort((a, b) => a.month.localeCompare(b.month));
+}
+
+export type BridgeRow = { label: string; amount: string };
+
+/**
+ * Do total do último mês do histórico até o "Patrimônio estimado" de hoje, em reais:
+ * tira contas e cartões (que o estimado não conta), põe a valorização das ações pela
+ * cotação (o histórico usa o custo) e deixa o resto como "outras diferenças".
+ */
+export function netWorthBridge(
+  last: NetWorthPoint,
+  summary: Pick<CurrencySummary, "currency" | "current_value" | "total_cost" | "net_worth">,
+): { rows: BridgeRow[]; other: string } | null {
+  if (summary.currency !== "BRL") return null;
+  const finance = toCents(last.accounts) + toCents(last.cards);
+  const appreciation = toCents(summary.current_value) - toCents(summary.total_cost);
+  const reached = toCents(last.total) - finance + appreciation;
+  const other = toCents(summary.net_worth) - reached;
+  return {
+    rows: [
+      { label: "Contas e cartões (o estimado não conta)", amount: fromCents(-finance) },
+      {
+        label: "Valorização das ações pela cotação (o histórico usa o custo)",
+        amount: fromCents(appreciation),
+      },
+    ],
+    other: fromCents(other),
+  };
 }

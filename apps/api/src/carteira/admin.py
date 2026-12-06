@@ -2,6 +2,8 @@
 
     uv run python -m carteira.admin reset-link pessoa@exemplo.com --base-url http://localhost:3000
     uv run python -m carteira.admin invite --base-url https://carteira.exemplo.com
+    uv run python -m carteira.admin invite-list
+    uv run python -m carteira.admin invite-revoke <código>
     uv run python -m carteira.admin backup-keygen --out E:/chave-backup.agekey
     uv run python -m carteira.admin backup
     uv run python -m carteira.admin backup-check <arquivo> --identity E:/chave-backup.agekey
@@ -11,6 +13,8 @@
   (ADR 0010). Entregue à pessoa por um canal de confiança; ele não é gravado em log.
 - `invite`: convite de uso único para abrir uma conta, válido por 7 dias. Vale também onde o
   cadastro está fechado. Entregue à pessoa por um canal de confiança; não é gravado em log.
+- `invite-list`: todos os convites (código curto, emitido em, vence em, situação). `invite-revoke`:
+  cancela um pendente pelo código mostrado na lista.
 - `backup-keygen`: par de chaves age. A privada vai para um arquivo novo **fora** do
   repositório e da pasta de backups (guarde fora desta máquina); a pública vai para
   `BACKUP_AGE_RECIPIENT` no `.env`.
@@ -94,6 +98,32 @@ def issue_invite(
         token = invites.create_invite(InviteRepository(session), now=moment)
     logger.info("invite issued")
     return f"{base}/#convite={token}"
+
+
+def list_invites(factory: sessionmaker[Session], *, now: datetime | None = None) -> str:
+    """Uma linha por convite: código curto (começo do hash), datas e situação."""
+    moment = now or datetime.now(UTC)
+    with transaction(factory) as session:
+        rows = InviteRepository(session).list_all()
+        lines = []
+        for row in rows:
+            if row.used_at is not None:
+                state = f"usado em {row.used_at:%d/%m/%Y %H:%M}"
+            elif row.expires_at <= moment:
+                state = "vencido"
+            else:
+                state = "pendente"
+            lines.append(
+                f"{row.token_hash[:8]}  emitido {row.created_at:%d/%m/%Y %H:%M}  "
+                f"vence {row.expires_at:%d/%m/%Y %H:%M}  {state}"
+            )
+    return "\n".join(lines) if lines else "Nenhum convite."
+
+
+def revoke_invite(factory: sessionmaker[Session], prefix: str) -> None:
+    with transaction(factory) as session:
+        invites.revoke_invite(InviteRepository(session), prefix)
+    logger.info("invite revoked")
 
 
 def current_migration() -> str:
@@ -209,6 +239,24 @@ def _invite(args: argparse.Namespace) -> str:
     return f"Convite (uso único, vale 7 dias). Envie só para a pessoa:\n{url}\n"
 
 
+def _invite_list(args: argparse.Namespace) -> str:
+    del args
+    engine = make_engine(database_url(get_settings()))
+    try:
+        return list_invites(make_session_factory(engine)) + "\n"
+    finally:
+        engine.dispose()
+
+
+def _invite_revoke(args: argparse.Namespace) -> str:
+    engine = make_engine(database_url(get_settings()))
+    try:
+        revoke_invite(make_session_factory(engine), args.code)
+    finally:
+        engine.dispose()
+    return "Convite cancelado.\n"
+
+
 def _keygen(args: argparse.Namespace) -> str:
     settings = get_settings()
     forbidden = [REPOSITORY, *([Path(settings.backup_dir)] if settings.backup_dir else [])]
@@ -273,6 +321,11 @@ def _parser() -> argparse.ArgumentParser:
     invite = commands.add_parser("invite", help="convite de cadastro (uso único, 7 dias)")
     invite.add_argument("--base-url", default="http://localhost:3000")
     invite.set_defaults(run=_invite)
+    listing = commands.add_parser("invite-list", help="convites emitidos e a situação de cada um")
+    listing.set_defaults(run=_invite_list)
+    revoke = commands.add_parser("invite-revoke", help="cancela um convite pendente")
+    revoke.add_argument("code", help="começo do código mostrado em invite-list (6+ caracteres)")
+    revoke.set_defaults(run=_invite_revoke)
     key = commands.add_parser("backup-keygen", help="par de chaves age dos backups")
     key.add_argument("--out", required=True, help="arquivo novo para a chave privada")
     key.set_defaults(run=_keygen)
