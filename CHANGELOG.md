@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.41.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.40.0...v1.41.0) (2026-12-06)
+
+
+### Features
+
+* **web:** month summary in plain sentences on the monthly close ([8ec1ac5](https://github.com/lucasllimati/carteira-pessoal-L3/commit/8ec1ac52b56ceba5f2465e4dd36b4b068dbb9ec3))
+* **web:** o mês em poucas palavras no fechamento ([345c714](https://github.com/lucasllimati/carteira-pessoal-L3/commit/345c714b9851584b3e3592b5ab6d49ee071417f7))
+
 ## [1.40.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.39.0...v1.40.0) (2026-12-06)
 
 

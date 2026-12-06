@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/confirm-dialog";
 import { useState } from "react";
 
 import * as api from "@/lib/api";
@@ -142,6 +143,7 @@ function EventList({
   onCost: (event: CorporateEventItem) => void;
   onDelete: (event: CorporateEventItem) => Promise<void>;
 }) {
+  const ask = useConfirm();
   // Pendentes primeiro: é o que pede ação.
   const ordered = [...events].sort((a, b) => Number(b.cost_pending) - Number(a.cost_pending));
   const pending = events.filter((e) => e.cost_pending).length;
@@ -189,7 +191,9 @@ function EventList({
                 type="button"
                 aria-label={`Excluir ${EVENT_LABEL[event.kind].toLowerCase()} de ${event.ticker}`}
                 onClick={() => {
-                  if (window.confirm("Excluir este evento?")) void onDelete(event);
+                  void ask("Excluir este evento?", { confirmLabel: "Excluir" }).then((yes) => {
+                    if (yes) void onDelete(event);
+                  });
                 }}
                 className="text-muted hover:text-loss focus-visible:outline-brand rounded-full px-2 py-1 text-xs font-semibold focus-visible:outline-2"
               >

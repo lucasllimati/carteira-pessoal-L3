@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Bricolage_Grotesque, IBM_Plex_Sans } from "next/font/google";
 
 import { AppShell } from "@/components/app-shell";
+import { ConfirmProvider } from "@/components/confirm-dialog";
 import { PortfolioProvider } from "@/components/portfolio-provider";
 import { THEME_BOOT_SCRIPT } from "@/lib/theme";
 
@@ -38,7 +39,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="min-h-full font-sans">
         <PortfolioProvider>
-          <AppShell>{children}</AppShell>
+          <ConfirmProvider>
+            <AppShell>{children}</AppShell>
+          </ConfirmProvider>
         </PortfolioProvider>
       </body>
     </html>
