@@ -51,3 +51,23 @@ export function netWorthChange(
     since: points[0].month,
   };
 }
+
+const SOURCES = [
+  ["invested", "ações e fundos"],
+  ["holdings", "renda fixa e outros"],
+  ["accounts", "contas"],
+  ["cards", "cartões"],
+] as const;
+
+/**
+ * Fontes que só aparecem depois do primeiro mês (conta ou investimento cadastrado mais
+ * tarde): o salto que elas causam é cadastro, não rendimento.
+ */
+export function lateSources(points: NetWorthPoint[]): { label: string; month: string }[] {
+  const found: { label: string; month: string }[] = [];
+  for (const [key, label] of SOURCES) {
+    const first = points.findIndex((p) => Number(p[key]) !== 0);
+    if (first > 0) found.push({ label, month: points[first].month });
+  }
+  return found.sort((a, b) => a.month.localeCompare(b.month));
+}

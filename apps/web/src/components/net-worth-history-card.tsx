@@ -9,6 +9,7 @@ import * as api from "@/lib/api";
 import { formatCompactMoney, formatMoney, formatMonthLong } from "@/lib/format";
 import {
   hasNegativeTotal,
+  lateSources,
   NET_WORTH_PARTS,
   netWorthChange,
   netWorthColumns,
@@ -20,6 +21,7 @@ export function NetWorthHistoryCard({ hidden }: { hidden: boolean }) {
   const points = state.kind === "ready" ? state.data : [];
   const last = points.at(-1);
   const change = netWorthChange(points);
+  const late = lateSources(points);
   const delta = (amount: string) =>
     hidden ? (
       formatMoney(amount, "BRL", true)
@@ -79,6 +81,13 @@ export function NetWorthHistoryCard({ hidden }: { hidden: boolean }) {
                 : []),
             ]}
           />
+          {late.length > 0 && (
+            <p className="bg-mist text-muted rounded-xl p-3 text-sm">
+              {late.map((item) => `${item.label} desde ${formatMonthLong(item.month)}`).join("; ")}:
+              esses valores entram no histórico só a partir dessa data, então o salto do mês vem do
+              cadastro, não de rendimento.
+            </p>
+          )}
           {/* Oculto, a altura das barras entregaria a tendência, o tamanho e o sinal. */}
           {hidden ? (
             <p className="bg-mist text-muted rounded-xl p-4 text-sm">
