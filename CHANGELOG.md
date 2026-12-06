@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.35.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.35.0...v1.35.1) (2026-12-06)
+
+
+### Bug Fixes
+
+* **backup:** restore the dump in a single transaction ([443aaa2](https://github.com/lucasllimati/carteira-pessoal-L3/commit/443aaa2a5ab3530c7f52517c9dbce668170d9f5e))
+* dívida do cartão coerente em todas as telas e restauração em transação única ([2fd7f4f](https://github.com/lucasllimati/carteira-pessoal-L3/commit/2fd7f4f71d25ec034606ceaf820127fa8fb964fc))
+* **finance:** count every card purchase in balance and net worth ([81a8364](https://github.com/lucasllimati/carteira-pessoal-L3/commit/81a8364e75d9f6d63a20f0f6a8acde663d3c730b))
+* **imports:** drop brokerage notes left without trades when undoing an import ([2ba35b3](https://github.com/lucasllimati/carteira-pessoal-L3/commit/2ba35b33d619b90f8c4126b383f031ecb2e893b0))
+
 ## [1.35.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.34.0...v1.35.0) (2026-12-05)
 
 
