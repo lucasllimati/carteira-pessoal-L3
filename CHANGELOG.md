@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.42.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.42.0...v1.42.1) (2026-12-06)
+
+
+### Performance Improvements
+
+* **api:** revalidar só os ativos tocados; admin cleanup ([7dc7e7d](https://github.com/lucasllimati/carteira-pessoal-L3/commit/7dc7e7d0bb9a3b9639fefcb0cab0cd57dcad9a47))
+
 ## [1.42.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.41.0...v1.42.0) (2026-12-06)
 
 
