@@ -1,5 +1,7 @@
 /** Objetivos com nome: o que já há (guardado ou saldo da conta ligada) e o ritmo. */
 import type { Objective } from "./api";
+import { sumMoney, toCents } from "./decimal";
+import { parseDecimalInput } from "./forms";
 import { goalProgress } from "./goals";
 
 /** Contas que contam em mais de um objetivo: o saldo aparece inteiro em cada um. */
@@ -29,4 +31,11 @@ export function objectiveView(
     account: linked?.name ?? null,
     unknown,
   };
+}
+
+/** Soma o que a pessoa guardou agora ao já guardado; null se o valor digitado não vale. */
+export function addSaved(saved: string, typed: string): string | null {
+  const extra = parseDecimalInput(typed, 2);
+  if (extra === null || extra.startsWith("-") || toCents(extra) === BigInt(0)) return null;
+  return sumMoney([saved, extra]);
 }

@@ -10,6 +10,7 @@ import {
   TopOpportunitiesCard,
   TopRecommendationsCard,
 } from "@/components/dashboard-cards";
+import { Glossary } from "@/components/glossary";
 import { ColumnChart } from "@/components/charts/column-chart";
 import { CurrencySwitch } from "@/components/currency-switch";
 import { EmptyPortfolio, SignedMoney, SignedPercent } from "@/components/finance";
@@ -229,6 +230,7 @@ export function Overview() {
         />
       </div>
       <IncomeCard currency={currency} hidden={hidden} income={income} />
+      <Glossary />
     </div>
   );
 }
