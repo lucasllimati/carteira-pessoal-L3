@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.37.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.36.0...v1.37.0) (2026-12-06)
+
+
+### Features
+
+* apagar nota de aluguel inteira, backup-check completo, IP do Cloudflare e aviso do FGC ([f1d228e](https://github.com/lucasllimati/carteira-pessoal-L3/commit/f1d228e269bbfeacec93287b1dfa8d6deb63796d))
+
 ## [1.36.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.35.1...v1.36.0) (2026-12-06)
 
 
