@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import type { NetWorthPoint } from "@/lib/api";
-import { lateSources, netWorthChange, netWorthColumns } from "@/lib/net-worth-history";
+import {
+  lateSources,
+  netWorthBridge,
+  netWorthChange,
+  netWorthColumns,
+} from "@/lib/net-worth-history";
 
 const point = (month: string, total: string, cards = "0.00"): NetWorthPoint => ({
   month,
@@ -71,5 +76,51 @@ describe("lateSources", () => {
 
   it("não acusa nada quando tudo já existia no começo", () => {
     expect(lateSources([bare("2026-10", { accounts: "10.00" })])).toEqual([]);
+  });
+});
+
+describe("netWorthBridge", () => {
+  const last: NetWorthPoint = {
+    month: "2026-11",
+    invested: "1000.00",
+    holdings: "500.00",
+    accounts: "300.00",
+    cards: "-100.00",
+    total: "1700.00",
+  };
+
+  it("liga o histórico ao estimado: tira contas e cartões e põe a valorização", () => {
+    const bridge = netWorthBridge(last, {
+      currency: "BRL",
+      current_value: "1200.00",
+      total_cost: "1000.00",
+      net_worth: "1700.00",
+    });
+
+    expect(bridge?.rows.map((r) => r.amount)).toEqual(["-200.00", "200.00"]);
+    // 1700 − 200 + 200 = 1700: nada sobra.
+    expect(bridge?.other).toBe("0.00");
+  });
+
+  it("mostra o que sobra quando algo mais difere (conta arquivada, por exemplo)", () => {
+    const bridge = netWorthBridge(last, {
+      currency: "BRL",
+      current_value: "1000.00",
+      total_cost: "1000.00",
+      net_worth: "1550.00",
+    });
+
+    expect(bridge?.other).toBe("50.00");
+  });
+
+  it("só vale em reais", () => {
+    expect(
+      netWorthBridge(last, {
+        currency: "USD",
+        current_value: "1.00",
+        total_cost: "1.00",
+        net_worth: "1.00",
+      }),
+    ).toBeNull();
   });
 });

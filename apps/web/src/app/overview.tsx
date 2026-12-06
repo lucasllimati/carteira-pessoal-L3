@@ -199,7 +199,7 @@ export function Overview() {
             Troque para a carteira principal no seletor do topo para vê-lo.
           </p>
         ))}
-      {showNetWorth && isMain && <NetWorthHistoryCard hidden={hidden} />}
+      {showNetWorth && isMain && <NetWorthHistoryCard hidden={hidden} summary={summary} />}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
         <div className="xl:col-span-8">
           <EvolutionCard currency={currency} assetClass={null} hidden={hidden} quotes={quotes} />

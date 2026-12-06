@@ -6,22 +6,32 @@ import { SignedMoney } from "@/components/finance";
 import { LoadError } from "@/components/load-error";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
+import type { CurrencySummary } from "@/lib/api";
 import { formatCompactMoney, formatMoney, formatMonthLong } from "@/lib/format";
 import {
   hasNegativeTotal,
   lateSources,
   NET_WORTH_PARTS,
+  netWorthBridge,
   netWorthChange,
   netWorthColumns,
 } from "@/lib/net-worth-history";
 
 /** Patrimônio total em reais no fim de cada mês, nos últimos 12. Só leitura. */
-export function NetWorthHistoryCard({ hidden }: { hidden: boolean }) {
+export function NetWorthHistoryCard({
+  hidden,
+  summary,
+}: {
+  hidden: boolean;
+  /** Resumo da carteira em reais, para ligar o histórico ao patrimônio estimado. */
+  summary?: CurrencySummary;
+}) {
   const { state, reload } = useResource(api.getNetWorthHistory);
   const points = state.kind === "ready" ? state.data : [];
   const last = points.at(-1);
   const change = netWorthChange(points);
   const late = lateSources(points);
+  const bridge = last && summary ? netWorthBridge(last, summary) : null;
   const delta = (amount: string) =>
     hidden ? (
       formatMoney(amount, "BRL", true)
@@ -109,6 +119,39 @@ export function NetWorthHistoryCard({ hidden }: { hidden: boolean }) {
               extraNames={NET_WORTH_PARTS}
               formatTick={(value) => formatCompactMoney(value, "BRL")}
             />
+          )}
+          {bridge && summary && (
+            <details className="text-sm">
+              <summary className="text-brand cursor-pointer font-medium">
+                Por que difere do patrimônio estimado de hoje?
+              </summary>
+              <ul className="divide-line mt-2 divide-y">
+                <li className="flex justify-between gap-3 py-2">
+                  <span>Total do histórico em {formatMonthLong(last.month)}</span>
+                  <span className="tabular-nums">{formatMoney(last.total, "BRL", hidden)}</span>
+                </li>
+                {bridge.rows.map((row) => (
+                  <li key={row.label} className="flex justify-between gap-3 py-2">
+                    <span className="min-w-0">{row.label}</span>
+                    <span className="tabular-nums">{delta(row.amount)}</span>
+                  </li>
+                ))}
+                {Number(bridge.other) !== 0 && (
+                  <li className="flex justify-between gap-3 py-2">
+                    <span className="min-w-0">
+                      Outras diferenças (contas arquivadas, o que está no exterior, o dia do mês)
+                    </span>
+                    <span className="tabular-nums">{delta(bridge.other)}</span>
+                  </li>
+                )}
+                <li className="flex justify-between gap-3 py-2 font-semibold">
+                  <span>Patrimônio estimado hoje</span>
+                  <span className="tabular-nums">
+                    {formatMoney(summary.net_worth, "BRL", hidden)}
+                  </span>
+                </li>
+              </ul>
+            </details>
           )}
           <p className="text-muted text-xs">
             {hidden ? "" : "Passe o mouse ou toque em um mês para ver a divisão. "}O mês atual vai

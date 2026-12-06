@@ -256,8 +256,10 @@ class InviteRepository:
         matches = self._session.scalars(select(InviteRow.token_hash).where(like, pending)).all()
         if len(matches) != 1:
             return len(matches) if len(matches) > 1 else 0
-        self._session.execute(delete(InviteRow).where(InviteRow.token_hash == matches[0]))
-        return 1
+        gone = self._session.execute(
+            delete(InviteRow).where(InviteRow.token_hash == matches[0], pending)
+        )
+        return int(gone.rowcount)  # type: ignore[attr-defined]  # CursorResult
 
 
 _LOCK_SPACE = 2**63 - 1  # chave do advisory lock precisa caber em bigint
