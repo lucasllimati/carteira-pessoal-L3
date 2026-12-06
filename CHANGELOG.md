@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.36.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.35.1...v1.36.0) (2026-12-06)
+
+
+### Features
+
+* convite de cadastro para a família e aviso de reserva travada ([c93134f](https://github.com/lucasllimati/carteira-pessoal-L3/commit/c93134fa5ba6632673a3e16910bd5b67eb1e3cb5))
+
 ## [1.35.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.35.0...v1.35.1) (2026-12-06)
 
 
