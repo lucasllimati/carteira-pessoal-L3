@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/confirm-dialog";
 import { useState } from "react";
 
 import { StatRow } from "@/components/charts/stat-row";
@@ -28,10 +29,11 @@ function Lending({ hidden, offline }: { hidden: boolean; offline: boolean }) {
   const lending = useResource(api.getLending);
   const [visible, setVisible] = useState(SHOWN);
   const [error, setError] = useState<string | null>(null);
+  const ask = useConfirm();
 
   async function remove(item: LendingSettlement) {
     const question = `Apagar o contrato de ${item.ticker} liquidado em ${formatDate(item.settled_on)}?`;
-    if (!window.confirm(question)) return;
+    if (!(await ask(question, { confirmLabel: "Apagar", title: "Apagar contrato" }))) return;
     setError(null);
     try {
       await api.deleteLendingSettlement(item.id);
@@ -43,7 +45,7 @@ function Lending({ hidden, offline }: { hidden: boolean; offline: boolean }) {
 
   async function removeNote(item: LendingSettlement) {
     const question = `Apagar todos os contratos da nota ${item.note_number}? Use se enviou o arquivo errado.`;
-    if (!window.confirm(question)) return;
+    if (!(await ask(question, { confirmLabel: "Apagar", title: "Apagar contrato" }))) return;
     setError(null);
     try {
       await api.deleteLendingNote(item.note_number);

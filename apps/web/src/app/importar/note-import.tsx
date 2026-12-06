@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/confirm-dialog";
 import { useId, useState } from "react";
 
 import { LoadError } from "@/components/load-error";
@@ -46,6 +47,7 @@ function undoneMessage(done: api.NoteUndone): string {
 }
 
 export function NoteImport() {
+  const ask = useConfirm();
   const { offline, hidden, refresh } = usePortfolio();
   const [files, setFiles] = useState<File[]>([]);
   const [formVersion, setFormVersion] = useState(0);
@@ -101,11 +103,11 @@ export function NoteImport() {
     });
   }
 
-  function undo(note: SavedNote) {
+  async function undo(note: SavedNote) {
     const question =
       `Desfazer a nota ${note.number}? As taxas e as datas voltam ao que eram. ` +
       "O que você corrigiu depois fica como está.";
-    if (!window.confirm(question)) return;
+    if (!(await ask(question, { confirmLabel: "Desfazer", title: "Desfazer nota" }))) return;
     void run("Desfazendo a nota…", async () => {
       const done = await api.undoNote(note.id);
       setLoaded(null);
