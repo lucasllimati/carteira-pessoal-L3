@@ -28,6 +28,7 @@ from carteira.adapters.persistence.repositories import BrokerageNoteRepository
 from carteira.application.dedupe import normalized
 from carteira.application.imports import Repositories, safe_file_name
 from carteira.application.limits import require_room
+from carteira.application.revalidate import ledger_of_tickers, revalidate
 from carteira.domain.brokerage import (
     BrokerageNote,
     Known,
@@ -412,10 +413,11 @@ def _validate(
     """Revalida o histórico e devolve as mudanças de data que ficaram. Cada mudança guarda a
     data de antes do pedido. Quando o conjunto não fecha (ex.: uma venda passaria para antes
     da compra, que ainda está na liquidação), tudo volta e entra ativo a ativo."""
-    if _consistent(repos.ledger.list_ledger(user_id)):
+    touched = {change.row.ticker for change in changes}
+    if _consistent(ledger_of_tickers(repos.ledger, user_id, touched)):
         return list(changes)
     waiting = [_flip(change) for change in changes]  # tudo como antes do pedido
-    build_portfolio(repos.ledger.list_ledger(user_id))  # assim tem de fechar
+    revalidate(repos.ledger, user_id, touched)  # assim tem de fechar
     tickers: dict[str, list[_DateChange]] = {}
     for change in waiting:
         tickers.setdefault(change.row.ticker, []).append(change)

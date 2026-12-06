@@ -62,6 +62,7 @@ from carteira.application.reconcile import (
     settled_duplicates,
     traded_duplicates,
 )
+from carteira.application.revalidate import revalidate
 from carteira.application.ticker_aliases import known_flags, renamed
 from carteira.domain.errors import DomainError
 from carteira.domain.holdings import HoldingEntryKind
@@ -383,7 +384,8 @@ def _store_positions(
     trades = repo.add_trades(user_id, import_id, new_trades, settlement_dates=True)
     events = repos.events.add_events(user_id, import_id, new_events)
     repo.reapply_aliases(user_id, {raw.ticker for _, raw, _, _ in accepted})
-    build_portfolio(repo.list_ledger(user_id))  # o que entrou fecha; erro desfaz tudo
+    # O que entrou fecha, ativo a ativo; erro desfaz tudo.
+    revalidate(repo, user_id, {raw.ticker for _, raw, _, _ in accepted})
     rejected = tuple(
         ParseError(candidates[i][3], f"Não entrou ({candidates[i][1].ticker}): {reason}")
         for i, reason in outcome.rejected
