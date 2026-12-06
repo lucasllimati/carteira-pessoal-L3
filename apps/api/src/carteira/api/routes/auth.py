@@ -127,7 +127,8 @@ def register(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
     # No local, só a primeira conta, ou todas com ALLOW_REGISTRATION=true; com convite, sempre.
     if body.invite is None and not (settings.allow_registration or user_repo.count() == 0):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Cadastro fechado.")
-    if not _throttle(request).attempt({f"ip:{ip}": MAX_FAILURES_PER_IP}):
+    # Balde próprio: chutes de convite não esgotam o limite do login.
+    if not _throttle(request).attempt({f"register:{ip}": MAX_FAILURES_PER_IP}):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, _TOO_MANY)
     # Se o cadastro falhar adiante (e-mail em uso), a transação desfaz e o convite não some.
     if body.invite is not None and not invite_cases.spend_invite(
