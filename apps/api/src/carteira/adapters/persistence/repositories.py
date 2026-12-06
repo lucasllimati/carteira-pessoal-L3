@@ -45,6 +45,7 @@ from carteira.adapters.persistence.models import (
     IncomeAutoDismissalRow,
     IncomeEventRow,
     IndexRateRow,
+    InviteRow,
     LendingSettlementRow,
     LoginChallengeRow,
     ObjectiveRow,
@@ -216,6 +217,32 @@ class PasswordResetRepository:
             .values(used_at=now)
             .returning(PasswordResetTokenRow.user_id)
         )
+
+
+class InviteRepository:
+    """Convites de cadastro (só o SHA-256 do token; uso único)."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def add(self, token_hash: str, expires_at: datetime) -> None:
+        self._session.add(InviteRow(token_hash=token_hash, expires_at=expires_at))
+        self._session.flush()
+
+    def consume(self, token_hash: str, now: datetime) -> bool:
+        """Gasta o convite; False se não existe, venceu ou já foi usado. Um `UPDATE ...
+        RETURNING` só: dois cadastros ao mesmo tempo não usam o mesmo convite."""
+        used = self._session.scalar(
+            update(InviteRow)
+            .where(
+                InviteRow.token_hash == token_hash,
+                InviteRow.used_at.is_(None),
+                InviteRow.expires_at > now,
+            )
+            .values(used_at=now)
+            .returning(InviteRow.token_hash)
+        )
+        return used is not None
 
 
 _LOCK_SPACE = 2**63 - 1  # chave do advisory lock precisa caber em bigint

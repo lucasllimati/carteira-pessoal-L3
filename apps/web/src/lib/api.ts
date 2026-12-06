@@ -286,8 +286,8 @@ export const login = (email: string, password: string) =>
   postJson<LoginResult>("/auth/login", { email, password });
 /** Segunda etapa: código do aplicativo autenticador ou um código de recuperação. */
 export const loginSecondStep = (code: string) => postJson<Account>("/auth/login/2fa", { code });
-export const register = (email: string, password: string) =>
-  postJson<Account>("/auth/register", { email, password });
+export const register = (email: string, password: string, invite?: string) =>
+  postJson<Account>("/auth/register", invite ? { email, password, invite } : { email, password });
 export const logout = () => request<void>("/auth/logout", { method: "POST" });
 
 export const getPortfolio = (quotes: boolean) =>

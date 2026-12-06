@@ -42,6 +42,7 @@ Orquestra o domínio com as portas de I/O. Cada caso de uso é uma operação qu
 | `portfolio_preview.py` | `parse_file` escolhe o leitor; `preview_portfolio(nome, bytes)` detecta o formato (Excel pelos bytes iniciais `PK`, CSV pela extensão), lê com o conector certo e calcula a carteira com `build_portfolio`, sem gravar nada (no extrato de Movimentação, com eventos e a mesma tolerância da importação). Formato desconhecido → `UnsupportedFileTypeError`. |
 | `net_worth.py` | `load_net_worth`: últimos 12 meses em reais, juntando o ledger e os investimentos da carteira em uso com as contas de Finanças da pessoa; corta os meses vazios do começo. |
 | `lending.py` | Notas de aluguel: `read_files`, `save_notes` (idempotente, trava a pessoa, teto de 5.000), `overview` e `delete_settlement`. O PDF e o número do contrato não são guardados. |
+| `invites.py` | Convite de cadastro de uso único: `create_invite` (token de 256 bits, grava só o SHA-256, vale 7 dias) e `spend_invite` (gasta de forma atômica). |
 
 Planejados:
 

@@ -744,3 +744,14 @@ Intervalo de dias já pedido ao provedor por ativo, com ou sem pregão no meio, 
 | created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
 
 - Cresce só por pedidos contíguos (frente ou fim), com `least`/`greatest` no upsert; pedido que falhou não muda a cobertura.
+
+## `invites`
+
+Convite de uso único para abrir uma conta, emitido por quem administra o servidor (desde a 0038). O token vai no link, depois do `#`; só o hash fica. Não pertence a ninguém: a conta ainda não existe.
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+|---|---|---|---|---|
+| token_hash | VARCHAR(64) | não | P0 | SHA-256 do token do convite (PK) |
+| expires_at | TIMESTAMPTZ | não | P3 | 7 dias depois de gerado |
+| used_at | TIMESTAMPTZ | sim | P3 | Quando foi usado (uso único, marcado de forma atômica) |
+| created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
