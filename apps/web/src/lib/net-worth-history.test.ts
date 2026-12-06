@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { NetWorthPoint } from "@/lib/api";
-import { netWorthChange, netWorthColumns } from "@/lib/net-worth-history";
+import { lateSources, netWorthChange, netWorthColumns } from "@/lib/net-worth-history";
 
 const point = (month: string, total: string, cards = "0.00"): NetWorthPoint => ({
   month,
@@ -45,5 +45,31 @@ describe("netWorthChange", () => {
 
   it("needs two months", () => {
     expect(netWorthChange([point("2026-11", "1.00")])).toBeNull();
+  });
+});
+
+describe("lateSources", () => {
+  const bare = (month: string, extra: Partial<NetWorthPoint>): NetWorthPoint => ({
+    month,
+    invested: "0.00",
+    holdings: "0.00",
+    accounts: "0.00",
+    cards: "0.00",
+    total: "0.00",
+    ...extra,
+  });
+
+  it("aponta o que entrou depois do primeiro mês e ignora o que já estava lá", () => {
+    const points = [
+      bare("2026-09", { invested: "500.00" }),
+      bare("2026-10", { invested: "500.00" }),
+      bare("2026-11", { invested: "500.00", accounts: "200.00" }),
+    ];
+
+    expect(lateSources(points)).toEqual([{ label: "contas", month: "2026-11" }]);
+  });
+
+  it("não acusa nada quando tudo já existia no começo", () => {
+    expect(lateSources([bare("2026-10", { accounts: "10.00" })])).toEqual([]);
   });
 });

@@ -121,3 +121,15 @@ def test_objectives_do_not_depend_on_the_portfolio_header(api: TestClient) -> No
     stale = {**WEB, "X-Carteira-Portfolio": str(uuid.uuid4())}
 
     assert api.post("/objectives", json=TRIP, headers=stale).status_code == 201
+
+
+def test_deleting_the_linked_account_keeps_the_objective_unlinked(api: TestClient) -> None:
+    sign_up(api)
+    acct = account(api)
+    objective = create(api, account_id=acct)
+
+    assert api.delete(f"/finance/accounts/{acct}", headers=WEB).status_code == 204
+
+    [found] = listed(api)
+    assert found["id"] == objective
+    assert (found["account_id"], found["saved"]) == (None, "1500.00")

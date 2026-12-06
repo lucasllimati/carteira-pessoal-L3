@@ -62,6 +62,10 @@ O item 17 **não muda no número mágico**: a média do ano dividida pelo mês a
 
 Cartão: toda compra importada conta no saldo e no patrimônio (item 5, decisão do dono); restauração do backup em transação única (item 28); desfazer a importação apaga a nota de corretagem que ficou sem nenhum negócio. Conferidos e sem mudança: item 16 (o total "com proventos" soma só posições abertas, cada uma com os próprios proventos) e a parte do item 25 sobre o preço teto (o ativo acima do teto já fica fora do plano; o limite de concentração só existe no navegador e fica na fila).
 
+## Quarto lote (feito)
+
+Convite de cadastro, reserva travada, aluguel por nota, `backup-check` completo, IP do Cloudflare, aviso do FGC, glossário, "Guardei mais", data dos isentos, aviso de fonte que entra depois no histórico (item 9, e a explicação do item 6), testes de virada de ano e de conta ligada apagada. Continuam fora: retenção da auditoria, "para terceiros" e o item 15 (decisões do dono), limite de concentração no servidor e a ponte numérica entre o patrimônio de hoje e o histórico.
+
 ## Ideias novas
 
 | Ideia | Depende do dono? |

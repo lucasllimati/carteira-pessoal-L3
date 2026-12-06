@@ -84,3 +84,23 @@ def test_card_purchases_before_the_opening_date_count_as_debt() -> None:
         ("2026-10", Decimal("-140.00")),
         ("2026-11", Decimal("-80.00")),
     ]
+
+
+def test_the_series_turns_the_year_without_losing_the_balance() -> None:
+    bank = AccountHistory(
+        card=False,
+        opening_date=date(2026, 11, 1),
+        opening=Decimal("100.00"),
+        flows={YearMonth(2026, 12): Decimal("-30.00"), YearMonth(2027, 1): Decimal("10.00")},
+    )
+    months = [YearMonth(2026, 11), YearMonth(2026, 12), YearMonth(2027, 1)]
+
+    points = net_worth_by_month(
+        months, today=date(2027, 1, 20), invested={}, holdings=[], accounts=[bank]
+    )
+
+    assert [(str(p.month), p.accounts) for p in points] == [
+        ("2026-11", Decimal("100.00")),
+        ("2026-12", Decimal("70.00")),
+        ("2027-01", Decimal("80.00")),
+    ]
