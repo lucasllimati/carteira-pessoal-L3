@@ -139,3 +139,40 @@ def test_only_the_tables_the_backup_has_are_counted(
     monkeypatch.setattr(backup, "_run", lambda *_args, **_kwargs: next(answers))
 
     assert backup._count_later(["psql"]) == expected
+
+
+def _psql(container: PostgresContainer, database: str, sql: str) -> str:
+    result = container.exec(["psql", "-U", container.username, "-d", database, "-tA", "-c", sql])
+    assert result.exit_code == 0, result.output
+    return str(result.output.decode().strip())
+
+
+@pytest.mark.integration
+def test_restore_into_an_empty_database_is_all_or_nothing(
+    postgres_container: PostgresContainer, session_factory: sessionmaker[Session]
+) -> None:
+    with session_factory.begin() as session:
+        UserRepository(session).add("ana@example.com", "hash-qualquer")
+    who = {
+        "container": container_id(postgres_container),
+        "user": postgres_container.username,
+    }
+    data = postgres_backup.dump(**who, database=postgres_container.dbname)
+    _psql(postgres_container, postgres_container.dbname, "CREATE DATABASE restaurado")
+
+    postgres_backup.restore(**who, database="restaurado", data=data)
+
+    assert _psql(postgres_container, "restaurado", "SELECT count(*) FROM users") == "1"
+
+    _psql(postgres_container, postgres_container.dbname, "CREATE DATABASE quebrado")
+    broken = data[: len(data) // 2]
+    with pytest.raises(BackupError, match="pg_restore"):
+        postgres_backup.restore(**who, database="quebrado", data=broken)
+    assert (
+        _psql(
+            postgres_container,
+            "quebrado",
+            "SELECT count(*) FROM pg_tables WHERE schemaname='public'",
+        )
+        == "0"
+    )
