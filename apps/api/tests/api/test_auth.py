@@ -379,3 +379,11 @@ def test_the_cloudflare_header_is_ignored_from_a_peer_outside_the_loopback(
     codes = _lockout_after(client, [f"203.0.113.{n}" for n in range(1, 30)])
 
     assert 429 in codes
+
+
+def test_ipv6_addresses_of_the_same_prefix_share_one_limit(session_factory: object) -> None:
+    client = _client_with(session_factory, trust=True)
+
+    codes = _lockout_after(client, [f"2001:db8:1:2::{n:x}" for n in range(1, 30)])
+
+    assert 429 in codes

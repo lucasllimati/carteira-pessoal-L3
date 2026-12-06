@@ -119,6 +119,23 @@ describe("fgcCoverage", () => {
     expect(result.protected).toBe("251000.00");
   });
 
+  it("avisa quando o banco está a 90% do limite ou mais, sem passar dele", () => {
+    const result = fgcCoverage(
+      [
+        holding("CDB - A1 - BANCO PERTO S/A", "230000.00"),
+        holding("CDB - A2 - BANCO FOLGADO S/A", "100000.00"),
+        holding("CDB - A3 - BANCO PASSOU S/A", "300000.00"),
+      ],
+      [],
+    );
+
+    expect(result.groups.map((g) => [g.issuer, g.near])).toEqual([
+      ["BANCO PASSOU S/A", false],
+      ["BANCO PERTO S/A", true],
+      ["BANCO FOLGADO S/A", false],
+    ]);
+  });
+
   it("inclui conta e poupança de banco conhecido; conta de pagamento fica a conferir", () => {
     const result = fgcCoverage(
       [],

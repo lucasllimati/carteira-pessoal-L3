@@ -186,7 +186,7 @@ def show(user_id: CurrentUserId, repo: Lending) -> LendingOut:
 
 @router.delete("/by-note/{note_number}", status_code=status.HTTP_204_NO_CONTENT)
 def remove_note(
-    note_number: Annotated[str, Path(max_length=15)],
+    note_number: Annotated[str, Path(min_length=1, max_length=15, pattern=r"^[0-9A-Za-z-]+$")],
     user_id: CurrentUserId,
     repos: ImportRepos,
     repo: Lending,

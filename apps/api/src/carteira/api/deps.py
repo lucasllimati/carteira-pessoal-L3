@@ -103,9 +103,15 @@ def client_ip(request: Request) -> str:
         return peer
     forwarded = request.headers.get("cf-connecting-ip", "").strip()
     try:
-        return str(ipaddress.ip_address(forwarded))
+        address = ipaddress.ip_address(forwarded)
     except ValueError:
         return peer
+    if isinstance(address, ipaddress.IPv6Address):
+        if address.ipv4_mapped is not None:
+            return str(address.ipv4_mapped)
+        # Quem tem um prefixo IPv6 troca de endereço a cada tentativa: conta o /64 inteiro.
+        return str(ipaddress.ip_network(f"{address}/64", strict=False))
+    return str(address)
 
 
 def require_web_client(
