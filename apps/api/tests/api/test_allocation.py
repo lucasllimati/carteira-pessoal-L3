@@ -253,3 +253,83 @@ def test_targets_accept_every_class_of_the_currency_at_once(api: TestClient) -> 
     )
 
     assert response.status_code == 204, response.text
+
+
+def test_concentration_limits_round_trip_and_validate(api: TestClient) -> None:
+    login_with_portfolio(api)
+
+    assert api.get("/allocation/limits", headers=WEB).json() == {
+        "asset_pct": None,
+        "class_pct": None,
+    }
+    saved = api.put(
+        "/allocation/limits", json={"asset_pct": "12.5", "class_pct": "40"}, headers=WEB
+    )
+
+    assert saved.json() == {"asset_pct": "12.5", "class_pct": "40"}
+    assert api.get("/allocation/limits", headers=WEB).json() == saved.json()
+    assert api.get("/account/export", headers=WEB).json()["concentration_limits"] == saved.json()
+    for bad in ({"asset_pct": "0"}, {"class_pct": "101"}, {"asset_pct": "abc"}):
+        assert api.put("/allocation/limits", json=bad, headers=WEB).status_code == 422
+    cleared = api.put("/allocation/limits", json={}, headers=WEB)
+    assert cleared.json() == {"asset_pct": None, "class_pct": None}
+
+
+def test_concentration_limits_are_private_and_need_the_web_header(api: TestClient) -> None:
+    login_with_portfolio(api, "ana@example.com")
+    api.put("/allocation/limits", json={"class_pct": "30"}, headers=WEB)
+    api.cookies.clear()
+    api.post("/auth/register", json={"email": "bia@example.com", "password": PASSWORD}, headers=WEB)
+
+    assert api.get("/allocation/limits", headers=WEB).json() == {
+        "asset_pct": None,
+        "class_pct": None,
+    }
+    assert api.put("/allocation/limits", json={"class_pct": "30"}).status_code == 403
+    api.cookies.clear()
+    assert api.get("/allocation/limits", headers=WEB).status_code == 401
+
+
+def test_the_plan_flags_a_class_that_ends_above_the_limit(api: TestClient) -> None:
+    login_with_portfolio(api)
+    api.put(
+        "/allocation/targets",
+        json={"currency": "BRL", "targets": {"acoes": "50", "fiis": "50"}},
+        headers=WEB,
+    )
+    api.put("/allocation/limits", json={"class_pct": "50"}, headers=WEB)
+
+    body = api.post(
+        "/allocation/plan", json={"currency": "BRL", "amount": "500.00"}, headers=WEB
+    ).json()
+
+    assert body["class_limit_pct"] == "50"
+    over = {item["asset_class"]: item["over_class_limit"] for item in body["items"]}
+    # Depois do aporte: ações 1.000 de 2.000 = 50% (não passa); FIIs 1.000 = 50%.
+    assert over == {"acoes": False, "fiis": False}
+    api.put("/allocation/limits", json={"class_pct": "49"}, headers=WEB)
+    again = api.post(
+        "/allocation/plan", json={"currency": "BRL", "amount": "500.00"}, headers=WEB
+    ).json()
+    assert {i["asset_class"]: i["over_class_limit"] for i in again["items"]} == {
+        "acoes": True,
+        "fiis": True,
+    }
+
+
+def test_the_plan_uses_only_my_own_concentration_limit(api: TestClient) -> None:
+    login_with_portfolio(api, "ana@example.com")
+    api.put("/allocation/limits", json={"class_pct": "1"}, headers=WEB)
+    login_with_portfolio(api, "bia@example.com")
+    api.put(
+        "/allocation/targets",
+        json={"currency": "BRL", "targets": {"acoes": "50", "fiis": "50"}},
+        headers=WEB,
+    )
+
+    body = api.post(
+        "/allocation/plan", json={"currency": "BRL", "amount": "500.00"}, headers=WEB
+    ).json()
+
+    assert body["class_limit_pct"] is None
+    assert not any(item["over_class_limit"] for item in body["items"])

@@ -35,14 +35,14 @@ flowchart TD
 
 Depois do merge não sobram versões paralelas: o GitHub apaga a branch remota (`delete_branch_on_merge`), o `git pull` com `fetch.prune` limpa a referência e a branch local é removida com `git branch -d` (ou `commit-commands:clean_gone` para todas de uma vez).
 
-| Etapa | Ferramenta | Onde está definida |
-|---|---|---|
-| Planejar | `superpowers:brainstorming`, `writing-plans` | `.claude/commands/new-feature.md` |
-| Implementar | TDD, skills do projeto | `.claude/skills/`, `.claude/rules/` |
-| Formatar | Hook PostToolUse | `.claude/hooks/format_file.py` |
-| Commitar | pre-commit (14 hooks) | `.pre-commit-config.yaml` |
-| Integrar | GitHub Actions | `.github/workflows/` |
-| Versionar | release-please | `.github/workflows/release.yml` |
+| Etapa       | Ferramenta                                   | Onde está definida                  |
+| ----------- | -------------------------------------------- | ----------------------------------- |
+| Planejar    | `superpowers:brainstorming`, `writing-plans` | `.claude/commands/new-feature.md`   |
+| Implementar | TDD, skills do projeto                       | `.claude/skills/`, `.claude/rules/` |
+| Formatar    | Hook PostToolUse                             | `.claude/hooks/format_file.py`      |
+| Commitar    | pre-commit (14 hooks)                        | `.pre-commit-config.yaml`           |
+| Integrar    | GitHub Actions                               | `.github/workflows/`                |
+| Versionar   | release-please                               | `.github/workflows/release.yml`     |
 
 ## 2. Claude Code
 
@@ -198,21 +198,18 @@ flowchart LR
 
 ## Concentração, viver de renda, fechamento e contador
 
-- **Concentração** (Análise): a pessoa escolhe o máximo por ativo e por classe; o que passa aparece no cartão e em "Para fazer" na visão geral. Só posições da moeda; limites no navegador.
+- **Concentração** (Análise): a pessoa escolhe o máximo por ativo e por classe; o que passa aparece no cartão e em "Para fazer" na visão geral. Só posições da moeda. Os limites ficam na conta (`/allocation/limits`, uma linha por pessoa); o plano de aporte avisa quando uma classe passaria do limite.
 - **Simulador:** além de juntar um valor, "viver de renda" calcula o patrimônio cujo rendimento do mês paga a renda desejada sem consumir o principal. A inflação informada sai da rentabilidade ((1+r)/(1+i)−1) e os valores ficam em reais de hoje.
 - **Fechamento do mês:** passa a mostrar o imposto do mês (DARF e situação) e as etapas das metas.
 - **Pacote para o contador** (Imposto, declaração anual): um HTML montado no navegador com o ano apurado; não sai nada do computador.
-
 
 ## Vencimentos da renda fixa
 
 Cada investimento acompanhado pelo valor pode ter **vencimento** e **taxa combinada** (texto como "110% do CDI"; o app não projeta o valor com ela). Com data e valor, o investimento entra na Agenda e no arquivo de calendário; passado o vencimento sem encerrar, aparece como pendente.
 
-
 ## Objetivos com nome e prazo
 
 Em **Objetivos** a pessoa cria alvos como viagem ou entrada do imóvel: valor, mês-alvo opcional e o que já guardou, ou o saldo de uma conta de Finanças ligada. A tela mostra quanto falta e quanto guardar por mês. São da pessoa (não da carteira), até 30, e entram na exportação.
-
 
 ## Aluguel de ações
 
@@ -225,7 +222,6 @@ A Visão geral (carteira principal) mostra o total em reais no fim de cada um do
 ## Etiquetas e conferência dos lançamentos
 
 Cada lançamento aceita até 5 **etiquetas** curtas e a marca **conferido** (com o banco). A lista filtra os não conferidos e busca também por etiqueta; abaixo, a soma do ano por etiqueta, sem transferências. O app não classifica despesa dedutível: a etiqueta só junta o que a pessoa marcou. As marcas sobrevivem à edição do lançamento e saem se a importação for desfeita.
-
 
 ## Aviso de backup atrasado
 

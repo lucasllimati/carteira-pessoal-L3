@@ -17,6 +17,7 @@ import { formatMoney } from "@/lib/format";
 import { ReturnsCard } from "@/components/returns-card";
 import { PortfolioComposition } from "@/components/portfolio-composition";
 import { ConcentrationCard } from "@/components/concentration-card";
+import { DollarExposureCard } from "@/components/dollar-exposure-card";
 import { SimulatorCard } from "@/components/simulator-card";
 import { EvolutionCard } from "@/components/value-evolution-card";
 import { AdvisorDownload } from "./advisor-download";
@@ -71,6 +72,7 @@ export function AnalysisView() {
   const selected = assetClass !== "all" && classes.includes(assetClass) ? assetClass : null;
   const positions = selected ? inCurrency.filter((p) => p.asset_class === selected) : inCurrency;
   const summary = data.summary.find((s) => s.currency === currency);
+  const usdNetWorth = data.summary.find((s) => s.currency === "USD")?.net_worth;
 
   return (
     <div className="flex flex-col gap-8">
@@ -154,6 +156,13 @@ export function AnalysisView() {
       {currency === "BRL" && (
         <SimulatorCard
           startingPoint={data.summary.find((s) => s.currency === "BRL")?.net_worth ?? "0.00"}
+          hidden={hidden}
+        />
+      )}
+      {currency === "BRL" && usdNetWorth && (
+        <DollarExposureCard
+          brl={data.summary.find((s) => s.currency === "BRL")?.net_worth ?? "0.00"}
+          usd={usdNetWorth}
           hidden={hidden}
         />
       )}

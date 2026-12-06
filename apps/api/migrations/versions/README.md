@@ -43,3 +43,4 @@ Ao criar uma migração, adicione a linha aqui e atualize `docs/architecture/mod
 | `20261206_0036_transaction_marks.py` | `0036` | `finance_transactions`: etiquetas (`tags`) e marca de conferido (`reconciled`) |
 | `20261206_0037_lending_settlements.py` | `0037` | Tabela `lending_settlements`: liquidações de contratos de aluguel lidas das notas, por carteira. |
 | `20261206_0038_invites.py` | `0038` | `invites`: convites de cadastro de uso único (só o hash do token, vencimento de 7 dias e `used_at`) |
+| `20261207_0039_concentration_limits.py` | `0039` | `concentration_limits`: limites de concentração por pessoa (ativo e classe, 1 a 100), antes só no navegador |

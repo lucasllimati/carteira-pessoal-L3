@@ -1188,6 +1188,26 @@ class WatchlistItemRow(_Timestamps, Base):
     note: Mapped[str | None] = mapped_column(String(120))
 
 
+class ConcentrationLimitRow(_Timestamps, Base):
+    """Limite de concentração da pessoa (% da carteira), por ativo e por classe.
+
+    Acima dele o ativo ou a classe é apontado; o plano de aporte também avisa. Sem linha
+    ou com campo vazio, nada é apontado.
+    """
+
+    __tablename__ = "concentration_limits"
+    __table_args__ = (
+        CheckConstraint("asset_pct IS NULL OR asset_pct BETWEEN 1 AND 100", name="asset_pct_range"),
+        CheckConstraint("class_pct IS NULL OR class_pct BETWEEN 1 AND 100", name="class_pct_range"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    asset_pct: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    class_pct: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+
+
 class TaxOpeningLossRow(_Timestamps, Base):
     """Prejuízo a compensar de antes do primeiro lançamento, por grupo de compensação
     (operações comuns ou FII), informado pela pessoa. O saldo dos meses seguintes é
