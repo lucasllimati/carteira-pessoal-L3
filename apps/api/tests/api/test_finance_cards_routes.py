@@ -457,3 +457,23 @@ def test_a_debt_older_than_the_longest_installment_plan_still_counts(api: TestCl
     # A linha antiga não é lida, mas o que se deve dela entra no limite comprometido.
     assert found["total"] == "100.00"
     assert found["limit"]["used"] == "800.00"  # type: ignore[index]
+
+
+def test_the_card_balance_counts_purchases_before_the_opening_date(api: TestClient) -> None:
+    """Regra do dono: tudo o que foi importado conta; o saldo inicial é só dívida de fora."""
+    sign_up(api)
+    body = {
+        "name": "Cartão Novo",
+        "institution": "nubank",
+        "kind": "credit_card",
+        "opening_date": "2026-11-30",
+        "opening_balance": "-50.00",
+        "closing_day": 10,
+        "due_day": 17,
+    }
+    card_id = api.post("/finance/accounts", json=body, headers=WEB).json()["id"]
+    spend(api, card_id, "2026-11-05", "-100.00", "Mercado")
+
+    found = next(a for a in api.get("/finance/accounts", headers=WEB).json() if a["id"] == card_id)
+
+    assert found["balance"]["amount"] == "-150.00"

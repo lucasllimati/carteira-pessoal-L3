@@ -353,7 +353,7 @@ Por pessoa (não por carteira de investimentos). FKs compostas `(user_id, ...)`:
 | institution | VARCHAR(20) | não | P3 | `inter`, `nubank`, `bradesco`, `itau`, `mercado_pago`, `rico`, `xp`, `amex`, `porto_seguro`, `caixa` ou `outra` |
 | kind | VARCHAR(12) | não | P3 | `checking`, `savings`, `cash` ou `credit_card` (desde a 0021; check) |
 | currency | VARCHAR(3) | não | P3 | `BRL` ou `USD` (check) |
-| opening_balance / opening_date | NUMERIC(20,2) / DATE | não | P2 | Saldo inicial e a data dele (saldo = inicial + lançamentos a partir da data) |
+| opening_balance / opening_date | NUMERIC(20,2) / DATE | não | P2 | Saldo inicial e a data dele (conta corrente: saldo = inicial + lançamentos a partir da data; cartão: saldo = inicial + todos os lançamentos, o inicial é só a dívida que nenhum arquivo traz) |
 | number_last4 | BYTEA | sim | **P1, cifrado** | 4 últimos dígitos da conta (AES-GCM, chave da pessoa) |
 | number_mac | VARCHAR(64) | sim | P1 (HMAC) | HMAC do número da conta sem zeros à esquerda (chave derivada da mestra e a pessoa): reconhece o OFX; o número nunca fica em claro. Único por pessoa (`uq_finance_accounts__user_id_number_mac`, parcial) |
 | bank_balance / bank_balance_date | NUMERIC(20,2) / DATE | sim | P2 | Saldo informado pelo último OFX, só para conferência |

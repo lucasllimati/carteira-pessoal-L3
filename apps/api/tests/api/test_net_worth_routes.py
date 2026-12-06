@@ -137,3 +137,29 @@ def test_the_history_is_refused_while_the_server_is_busy(api: TestClient) -> Non
     api.app.dependency_overrides.pop(get_net_worth_gate)  # type: ignore[attr-defined]
 
     assert response.status_code == 503
+
+
+def test_card_purchases_before_the_opening_date_weigh_on_the_history(api: TestClient) -> None:
+    sign_up(api)
+    seed(api)
+    card = {
+        "name": "Cartão",
+        "institution": "nubank",
+        "kind": "credit_card",
+        "opening_date": "2026-11-01",
+        "closing_day": 10,
+        "due_day": 17,
+    }
+    card_id = api.post("/finance/accounts", json=card, headers=WEB).json()["id"]
+    older = {
+        "account_id": card_id,
+        "posted_on": "2026-10-20",
+        "amount": "-300.00",
+        "description": "Compra antes do saldo inicial",
+    }
+    assert api.post("/finance/transactions", json=older, headers=WEB).status_code == 201
+
+    assert [(p["month"], p["cards"]) for p in history(api)] == [
+        ("2026-10", "-300.00"),
+        ("2026-11", "-300.00"),
+    ]
