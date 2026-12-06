@@ -25,11 +25,11 @@ from carteira.application.limits import (
     check_trade_ranges,
     require_room,
 )
+from carteira.application.revalidate import revalidate
 from carteira.application.ticker_aliases import renamed
 from carteira.domain.errors import DomainError
 from carteira.domain.ledger import Trade, TradeSide
 from carteira.domain.money import Currency, Money
-from carteira.domain.portfolio.position import build_portfolio
 from carteira.domain.ticker_alias import resolve
 
 _SIDE_LABEL = {TradeSide.BUY: "compra", TradeSide.SELL: "venda"}
@@ -98,9 +98,7 @@ def _summary(trade: Trade) -> str:
 def _revalidate(repo: LedgerRepository, user_id: uuid.UUID, *codes: str) -> None:
     """Refaz só os ativos tocados: os ativos não interferem entre si, então reler o ledger
     inteiro a cada escrita só custava mais com o histórico crescendo. Erro desfaz tudo."""
-    aliases = repo.ticker_aliases(user_id)
-    for code in {resolve(aliases, code) for code in codes}:
-        build_portfolio(repo.list_ledger_of(user_id, code))
+    revalidate(repo, user_id, codes)
 
 
 def create_trade(

@@ -34,3 +34,7 @@ A lista mostra o código curto de cada convite, quando foi emitido, quando vence
 
 - "Convite inválido ou vencido": gere outro (o anterior não precisa ser cancelado; ele vence sozinho).
 - A pessoa esqueceu a senha depois: veja [password-reset](password-reset.md).
+
+## Limpeza periódica
+
+`python -m carteira.admin cleanup` apaga sessões, desafios do 2FA, links de redefinição e convites vencidos há mais de 30 dias. Os convites recentes continuam visíveis em `invite-list`. Rode de vez em quando (ou agende no computador do servidor); é seguro repetir.
