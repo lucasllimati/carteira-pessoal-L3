@@ -851,6 +851,18 @@ class LendingRepository(_PortfolioScoped):
         )
         return found is not None
 
+    def delete_note(self, user_id: uuid.UUID, note_number: str) -> int:
+        """Apaga todos os contratos da nota (na carteira em uso); devolve quantos."""
+        found = self._session.scalars(
+            delete(LendingSettlementRow)
+            .where(
+                self._owned(LendingSettlementRow, user_id),
+                LendingSettlementRow.note_number == note_number,
+            )
+            .returning(LendingSettlementRow.id)
+        ).all()
+        return len(found)
+
     def count(self, user_id: uuid.UUID) -> int:
         """Para o teto: a pessoa inteira, todas as carteiras."""
         return (

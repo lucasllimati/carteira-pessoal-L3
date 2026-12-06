@@ -14,6 +14,7 @@ export function FgcCard({ holdings, hidden }: { holdings: Holding[]; hidden: boo
   const result = fgcCoverage(holdings, accounts.state.kind === "ready" ? accounts.state.data : []);
   const money = (value: string) => formatMoney(value, "BRL", hidden);
   const over = [...result.groups, ...result.noIssuer].filter((g) => toCents(g.excess) > 0).length;
+  const near = result.groups.filter((g) => g.near).length;
   // Oculto, nem a ordem por valor nem o aviso de excesso podem entregar quanto há.
   const groups = hidden
     ? [...result.groups].sort((a, b) => a.issuer.localeCompare(b.issuer, "pt-BR"))
@@ -44,6 +45,7 @@ export function FgcCard({ holdings, hidden }: { holdings: Holding[]; hidden: boo
           {
             label: "Acima do limite",
             value: hidden ? "Oculto" : over === 0 ? "Nenhum" : `${over} para olhar`,
+            note: !hidden && near > 0 ? `${near} perto do limite` : undefined,
           },
           {
             label: "Fora da garantia",
@@ -73,6 +75,7 @@ export function FgcCard({ holdings, hidden }: { holdings: Holding[]; hidden: boo
               name={group.issuer}
               total={group.total}
               excess={group.excess}
+              near={group.near}
               hidden={hidden}
             />
           ))}
@@ -110,11 +113,13 @@ function Bank({
   name,
   total,
   excess,
+  near = false,
   hidden,
 }: {
   name: string;
   total: string;
   excess: string;
+  near?: boolean;
   hidden: boolean;
 }) {
   const above = !hidden && toCents(excess) > 0;
@@ -131,6 +136,11 @@ function Bank({
           style={{ width: `${width}%` }}
         />
       </span>
+      {!hidden && near && (
+        <p className="text-warn-ink font-medium">
+          Perto do limite: faltam poucos reais para os R$ 250 mil.
+        </p>
+      )}
       {above && (
         <p className="text-loss font-semibold">
           ! {formatMoney(excess, "BRL", hidden)} acima do limite

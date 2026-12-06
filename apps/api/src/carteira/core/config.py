@@ -50,6 +50,11 @@ class Settings(BaseSettings):
     # pode ser criada; depois, contas novas exigem ALLOW_REGISTRATION=true.
     allow_registration: bool = False
 
+    # Atrás do Cloudflare Tunnel todo pedido chega do próprio computador; com a flag ligada,
+    # o limite de tentativas usa o `CF-Connecting-IP`, mas só se a conexão for do loopback
+    # (quem chega de fora nunca escolhe o próprio IP). Deixe desligada sem o túnel.
+    trust_cloudflare_ip: bool = False
+
     # Comparação com o CDI: busca a série pública do Banco Central (só o código da
     # série e o intervalo de datas; nenhum dado da pessoa). Desligue para não sair
     # nenhuma requisição (ADR 0005).

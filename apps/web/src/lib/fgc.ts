@@ -16,6 +16,8 @@ import type { CurrencyCode } from "./format";
 export const FGC_SOURCE = "https://fgc.org.br/sobre-garantia-fgc";
 export const FGC_LIMIT = "250000.00";
 export const FGC_CEILING = "1000000.00";
+/** A partir de quanto do limite o banco já merece um aviso de "perto". */
+export const NEAR_PCT = BigInt(90);
 
 export type FgcProduct = "covered" | "not_covered" | "unknown";
 
@@ -43,6 +45,8 @@ export type FgcGroup = {
   total: string;
   /** O que passa dos R$ 250 mil. */
   excess: string;
+  /** Ainda dentro do limite, mas a 90% ou mais dele. */
+  near: boolean;
   items: FgcItem[];
 };
 
@@ -150,7 +154,8 @@ export function fgcCoverage(holdings: HoldingLike[], accounts: AccountLike[]) {
       const total = items.reduce((sum, item) => sum + toCents(item.value), ZERO);
       const excess = excessOver(total);
       protectedTotal += total - toCents(excess);
-      return { issuer, total: fromCents(total), excess, items };
+      const near = toCents(excess) === ZERO && total * BigInt(100) >= toCents(FGC_LIMIT) * NEAR_PCT;
+      return { issuer, total: fromCents(total), excess, near, items };
     })
     .sort((a, b) => Number(toCents(b.total) - toCents(a.total)));
 

@@ -19,7 +19,8 @@
   - `POSTGRES_PASSWORD` estiver vazio.
 - Em `local`/`test` os segredos podem ficar vazios para facilitar o desenvolvimento.
 - `benchmarks_enabled` (`BENCHMARKS_ENABLED`, padrão `true`): busca o CDI público do Banco Central para comparar o rendimento (só código da série e datas; ADR 0005). Com `false`, nenhuma requisição sai e a comparação usa só o que já está guardado.
-- `allow_registration` (`ALLOW_REGISTRATION`, padrão `false`): sem ela, só a primeira conta pode ser criada no local; fora do local o cadastro é sempre fechado.
+- `allow_registration` (`ALLOW_REGISTRATION`, padrão `false`): sem ela, só a primeira conta pode ser criada no local; fora do local o cadastro é sempre fechado (só entra quem tem convite: `python -m carteira.admin invite`).
+- `trust_cloudflare_ip` (`TRUST_CLOUDFLARE_IP`, padrão `false`): atrás do Cloudflare Tunnel, o limite de tentativas usa o `CF-Connecting-IP`, mas só se a conexão vier do loopback e o valor for um IP válido. Sem o túnel, deixe desligada.
 
 ## logging.py em detalhe
 

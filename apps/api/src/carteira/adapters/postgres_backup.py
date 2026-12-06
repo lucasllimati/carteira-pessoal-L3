@@ -34,21 +34,9 @@ _COUNT_QUERY = (
     "(SELECT version_num FROM alembic_version)"
 )
 _TABLES_QUERY = "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'"
-# Tabelas que um backup antigo (de antes da migração) pode não ter: só entram na contagem
-# as que existirem no dump restaurado.
-LATER_TABLES = (
-    "finance_accounts",
-    "finance_transactions",
-    "finance_imports",
-    "finance_forecasts",
-    "financial_goals",
-    "brokerage_notes",
-    "brokerage_note_fees",
-    "asset_goals",
-    "portfolio_shares",
-    "objectives",
-    "lending_settlements",
-)
+# Todas as tabelas do dump restaurado entram na contagem (as de CHECKED_TABLES já vêm na
+# consulta fixa; `alembic_version` só dá a versão). Backup antigo simplesmente tem menos.
+_SKIPPED = {*CHECKED_TABLES, "alembic_version"}
 _NAMES_QUERY = "SELECT tablename FROM pg_tables WHERE schemaname = 'public'"
 _IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,62}")
 _CONTAINER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}")
@@ -230,12 +218,13 @@ def restore_check(data: bytes, *, image: str = CHECK_IMAGE) -> RestoreCheck:
 
 
 def _count_later(psql: list[str]) -> dict[str, int]:
-    """Linhas das tabelas mais novas que existirem (nomes só da lista fixa acima)."""
-    found = set(_run([*psql, f"--command={_NAMES_QUERY}"], what="A contagem").decode().split())
-    present = [table for table in LATER_TABLES if table in found]
+    """Linhas de todas as outras tabelas do dump restaurado. Os nomes vêm do catálogo e só
+    entram na consulta se forem identificadores simples (entre aspas)."""
+    found = _run([*psql, f"--command={_NAMES_QUERY}"], what="A contagem").decode().split()
+    present = sorted(t for t in found if t not in _SKIPPED and _IDENTIFIER.fullmatch(t))
     if not present:
         return {}
-    query = "SELECT " + ", ".join(f"(SELECT count(*) FROM {t})" for t in present)  # noqa: S608
+    query = "SELECT " + ", ".join(f'(SELECT count(*) FROM "{t}")' for t in present)  # noqa: S608
     row = _run([*psql, "--field-separator=|", f"--command={query}"], what="A contagem")
     return dict(zip(present, map(int, row.decode().strip().split("|")), strict=True))
 

@@ -75,7 +75,7 @@ O comando:
 4. mostra quantas pessoas, carteiras, lançamentos, proventos, investimentos e eventos de auditoria o backup tem, e a versão da migração;
 5. apaga o container, mesmo se algo falhar.
 
-As contagens incluem Finanças (contas, lançamentos, importações, previsões) e as metas, quando o backup já tem essas tabelas.
+As contagens cobrem **todas** as tabelas do backup (as que o backup ainda não tem, por ser antigo, simplesmente não aparecem).
 
 Confira se os números fazem sentido. "ATENÇÃO" na migração quer dizer que o backup é de antes da última atualização do código. Isso é normal para backups antigos.
 

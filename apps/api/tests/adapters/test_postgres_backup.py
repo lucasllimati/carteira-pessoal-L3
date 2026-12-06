@@ -176,3 +176,19 @@ def test_restore_into_an_empty_database_is_all_or_nothing(
         )
         == "0"
     )
+
+
+@pytest.mark.integration
+def test_the_check_counts_every_table_of_the_dump(
+    postgres_container: PostgresContainer,
+) -> None:
+    data = postgres_backup.dump(
+        container_id(postgres_container),
+        user=postgres_container.username,
+        database=postgres_container.dbname,
+    )
+
+    counts = postgres_backup.restore_check(data).counts
+
+    assert {"invites", "lending_settlements", "objectives", "sessions"} <= set(counts)
+    assert "alembic_version" not in counts
