@@ -437,3 +437,21 @@ def test_using_an_invite_is_audited_on_the_new_account(session_factory: object) 
         ).scalar()
 
     assert found == 1
+
+
+def test_cleanup_removes_only_what_is_no_longer_useful(session_factory: object) -> None:
+    from datetime import UTC, datetime, timedelta  # noqa: PLC0415
+
+    from carteira.admin import cleanup, list_invites  # noqa: PLC0415
+    from carteira.core.security import hash_token  # noqa: PLC0415
+
+    token = _invite(session_factory)
+    code = hash_token(token)[:8]
+
+    now = datetime.now(UTC)
+    # Hoje: o convite pendente fica; nada vence ainda.
+    assert "convites" in cleanup(session_factory, now=now)  # type: ignore[arg-type]
+    assert code in list_invites(session_factory)  # type: ignore[arg-type]
+    # Daqui a 40 dias o convite venceu há mais de 30: sai.
+    cleanup(session_factory, now=now + timedelta(days=40))  # type: ignore[arg-type]
+    assert code not in list_invites(session_factory)  # type: ignore[arg-type]

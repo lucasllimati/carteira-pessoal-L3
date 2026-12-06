@@ -156,8 +156,9 @@ class SessionRepository:
     def remove(self, token_hash: str) -> None:
         self._session.execute(delete(SessionRow).where(SessionRow.token_hash == token_hash))
 
-    def remove_expired(self, now: datetime) -> None:
-        self._session.execute(delete(SessionRow).where(SessionRow.expires_at <= now))
+    def remove_expired(self, now: datetime) -> int:
+        gone = self._session.execute(delete(SessionRow).where(SessionRow.expires_at <= now))
+        return int(gone.rowcount)  # type: ignore[attr-defined]  # CursorResult
 
     def list_active(self, user_id: uuid.UUID, now: datetime) -> Sequence[SessionRow]:
         return self._session.scalars(
@@ -198,6 +199,16 @@ class PasswordResetRepository:
             PasswordResetTokenRow(user_id=user_id, token_hash=token_hash, expires_at=expires_at)
         )
         self._session.flush()
+
+    def remove_expired(self, now: datetime) -> int:
+        """Apaga os links vencidos ou já usados (o token em si nunca foi gravado)."""
+        gone = self._session.execute(
+            delete(PasswordResetTokenRow).where(
+                (PasswordResetTokenRow.expires_at <= now)
+                | PasswordResetTokenRow.used_at.is_not(None)
+            )
+        )
+        return int(gone.rowcount)  # type: ignore[attr-defined]  # CursorResult
 
     def remove_for(self, user_id: uuid.UUID) -> None:
         """Cancela os links pendentes da pessoa (ela trocou a senha logada)."""
@@ -244,6 +255,15 @@ class InviteRepository:
             .returning(InviteRow.token_hash)
         )
         return used is not None
+
+    def remove_old(self, before: datetime) -> int:
+        """Apaga convites usados ou vencidos há tempo (`before` = limite de idade)."""
+        gone = self._session.execute(
+            delete(InviteRow).where(
+                (InviteRow.expires_at <= before) | (InviteRow.used_at <= before)
+            )
+        )
+        return int(gone.rowcount)  # type: ignore[attr-defined]  # CursorResult
 
     def list_all(self) -> Sequence[InviteRow]:
         """Todos os convites, do mais novo ao mais antigo (só hash, datas e uso)."""
@@ -2778,5 +2798,8 @@ class TwoFactorRepository:
         acertou a senha antiga não termina o login com o código."""
         self._session.execute(delete(LoginChallengeRow).where(LoginChallengeRow.user_id == user_id))
 
-    def remove_expired_challenges(self, now: datetime) -> None:
-        self._session.execute(delete(LoginChallengeRow).where(LoginChallengeRow.expires_at <= now))
+    def remove_expired_challenges(self, now: datetime) -> int:
+        gone = self._session.execute(
+            delete(LoginChallengeRow).where(LoginChallengeRow.expires_at <= now)
+        )
+        return int(gone.rowcount)  # type: ignore[attr-defined]  # CursorResult

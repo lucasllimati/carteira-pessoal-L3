@@ -30,7 +30,7 @@ import argparse
 import logging
 import os
 import sys
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -49,6 +49,8 @@ from carteira.adapters.persistence.repositories import (
     AuditRepository,
     InviteRepository,
     PasswordResetRepository,
+    SessionRepository,
+    TwoFactorRepository,
     UserRepository,
 )
 from carteira.application import invites, passwords
@@ -118,6 +120,21 @@ def list_invites(factory: sessionmaker[Session], *, now: datetime | None = None)
                 f"vence {row.expires_at:%d/%m/%Y %H:%M}  {state}"
             )
     return "\n".join(lines) if lines else "Nenhum convite."
+
+
+def cleanup(factory: sessionmaker[Session], *, now: datetime | None = None) -> str:
+    """Apaga o que venceu e não serve mais: sessões, desafios do 2FA, links de redefinição e
+    convites (estes só depois de 30 dias, para o `invite-list` ainda mostrar o recente)."""
+    moment = now or datetime.now(UTC)
+    with transaction(factory) as session:
+        sessions = SessionRepository(session).remove_expired(moment)
+        challenges = TwoFactorRepository(session).remove_expired_challenges(moment)
+        resets = PasswordResetRepository(session).remove_expired(moment)
+        old_invites = InviteRepository(session).remove_old(moment - timedelta(days=30))
+    return (
+        f"Apagados: {sessions} sessões, {challenges} desafios do 2FA, "
+        f"{resets} links de redefinição, {old_invites} convites.\n"
+    )
 
 
 def revoke_invite(factory: sessionmaker[Session], prefix: str) -> None:
@@ -248,6 +265,15 @@ def _invite_list(args: argparse.Namespace) -> str:
         engine.dispose()
 
 
+def _cleanup(args: argparse.Namespace) -> str:
+    del args
+    engine = make_engine(database_url(get_settings()))
+    try:
+        return cleanup(make_session_factory(engine))
+    finally:
+        engine.dispose()
+
+
 def _invite_revoke(args: argparse.Namespace) -> str:
     engine = make_engine(database_url(get_settings()))
     try:
@@ -326,6 +352,9 @@ def _parser() -> argparse.ArgumentParser:
     revoke = commands.add_parser("invite-revoke", help="cancela um convite pendente")
     revoke.add_argument("code", help="começo do código mostrado em invite-list (6+ caracteres)")
     revoke.set_defaults(run=_invite_revoke)
+    clean = commands.add_parser("cleanup", help="apaga sessões, links e convites vencidos")
+    clean.set_defaults(run=_cleanup)
+
     key = commands.add_parser("backup-keygen", help="par de chaves age dos backups")
     key.add_argument("--out", required=True, help="arquivo novo para a chave privada")
     key.set_defaults(run=_keygen)
