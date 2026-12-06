@@ -125,3 +125,30 @@ def test_the_routes_need_session_and_web_header(api: TestClient, note_pdf: MakeP
     assert api.get(URL).status_code == 403
     files = {"file": ("aluguel.pdf", note_pdf([NOTE]), "application/pdf")}
     assert api.post(URL, files=files).status_code == 403
+
+
+def test_every_contract_of_a_note_can_be_deleted_at_once(
+    api: TestClient, note_pdf: MakePdf
+) -> None:
+    sign_up(api)
+    send(api, note_pdf([NOTE]))
+    number = shown(api)["settlements"][0]["note_number"]
+
+    assert api.delete(f"{URL}/by-note/{number}", headers=WEB).status_code == 204
+
+    assert shown(api)["settlements"] == []
+    assert api.delete(f"{URL}/by-note/{number}", headers=WEB).status_code == 404
+
+
+def test_deleting_a_note_never_touches_another_person_or_portfolio(
+    api: TestClient, note_pdf: MakePdf
+) -> None:
+    sign_up(api, "ana@example.com")
+    send(api, note_pdf([NOTE]))
+    number = shown(api)["settlements"][0]["note_number"]
+    created = api.post("/portfolios", json={"name": "Outra"}, headers=WEB)
+    other = {**WEB, "X-Carteira-Portfolio": str(created.json()["id"])}
+    assert api.delete(f"{URL}/by-note/{number}", headers=other).status_code == 404
+    sign_up(api, "bia@example.com")
+
+    assert api.delete(f"{URL}/by-note/{number}", headers=WEB).status_code == 404

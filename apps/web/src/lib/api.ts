@@ -430,6 +430,10 @@ export const uploadLendingNotes = (files: File[], password: string) =>
     method: "POST",
     body: noteForm(files, password),
   });
+export const deleteLendingNote = (number: string) =>
+  request<void>(`/imports/lending-notes/by-note/${encodeURIComponent(number)}`, {
+    method: "DELETE",
+  });
 export const deleteLendingSettlement = (id: string) =>
   request<void>(`/imports/lending-notes/${encodeURIComponent(id)}`, { method: "DELETE" });
 

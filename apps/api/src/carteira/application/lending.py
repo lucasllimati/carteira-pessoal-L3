@@ -126,6 +126,18 @@ def delete_settlement(
     repos.audit.record(user_id, "lending_note.deleted", "1 contrato de aluguel")
 
 
+def delete_note(
+    repos: Repositories, lending: LendingRepository, user_id: uuid.UUID, note_number: str
+) -> int:
+    """Apaga de uma vez todos os contratos de uma nota (a pessoa errou o arquivo)."""
+    repos.ledger.lock_user(user_id)
+    removed = lending.delete_note(user_id, note_number)
+    if removed == 0:
+        raise LendingNotFoundError("Nota não encontrada.")
+    repos.audit.record(user_id, "lending_note.deleted", f"{removed} contrato(s) de aluguel")
+    return removed
+
+
 def _rows(user_id: uuid.UUID, files: Sequence[LendingFile]) -> list[LendingSettlementRow]:
     """Uma linha por chave: a mesma nota em dois arquivos do envio entra uma vez só."""
     found: dict[str, LendingSettlementRow] = {}

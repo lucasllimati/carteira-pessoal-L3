@@ -8,7 +8,17 @@ import uuid
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Path,
+    Response,
+    UploadFile,
+    status,
+)
 from pydantic import BaseModel
 
 from carteira.adapters.connectors.sinacor.pdf import PdfPasswordError
@@ -172,6 +182,20 @@ def show(user_id: CurrentUserId, repo: Lending) -> LendingOut:
         ],
         settlements=[_out(row) for row in found.rows],
     )
+
+
+@router.delete("/by-note/{note_number}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_note(
+    note_number: Annotated[str, Path(max_length=15)],
+    user_id: CurrentUserId,
+    repos: ImportRepos,
+    repo: Lending,
+) -> Response:
+    try:
+        cases.delete_note(repos, repo, user_id, note_number)
+    except cases.LendingNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Nota não encontrada.") from None
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.delete("/{settlement_id}", status_code=status.HTTP_204_NO_CONTENT)

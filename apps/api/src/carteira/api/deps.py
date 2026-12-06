@@ -1,5 +1,6 @@
 """Dependências compartilhadas: banco, configurações, usuário e carteira atuais, anti-CSRF."""
 
+import ipaddress
 import uuid
 from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta, timezone
@@ -86,13 +87,25 @@ def app_settings(request: Request) -> Settings:
     return settings
 
 
+_LOOPBACK = frozenset({"127.0.0.1", "::1", "testclient"})
+
+
 def client_ip(request: Request) -> str:
     """IP de quem chamou, para o limite de tentativas.
 
-    Usa só o endereço da conexão: headers como X-Forwarded-For são forjáveis. Atrás do
-    Cloudflare Tunnel, trocar por `CF-Connecting-IP` quando a origem for o túnel.
+    Usa o endereço da conexão: headers como X-Forwarded-For são forjáveis. Com
+    `TRUST_CLOUDFLARE_IP=true` (Cloudflare Tunnel), vale o `CF-Connecting-IP`, mas só quando
+    a conexão vem do loopback (o túnel na mesma máquina) e o valor é um IP de verdade.
     """
-    return request.client.host if request.client else "desconhecido"
+    peer = request.client.host if request.client else "desconhecido"
+    settings: Settings = request.app.state.settings
+    if not settings.trust_cloudflare_ip or peer not in _LOOPBACK:
+        return peer
+    forwarded = request.headers.get("cf-connecting-ip", "").strip()
+    try:
+        return str(ipaddress.ip_address(forwarded))
+    except ValueError:
+        return peer
 
 
 def require_web_client(

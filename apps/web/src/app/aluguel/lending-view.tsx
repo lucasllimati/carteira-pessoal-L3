@@ -41,6 +41,18 @@ function Lending({ hidden, offline }: { hidden: boolean; offline: boolean }) {
     }
   }
 
+  async function removeNote(item: LendingSettlement) {
+    const question = `Apagar todos os contratos da nota ${item.note_number}? Use se enviou o arquivo errado.`;
+    if (!window.confirm(question)) return;
+    setError(null);
+    try {
+      await api.deleteLendingNote(item.note_number);
+      await lending.reload();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Não foi possível apagar.");
+    }
+  }
+
   return (
     <div className="flex flex-col gap-5">
       <h1 className="sr-only">Aluguel de ações</h1>
@@ -85,6 +97,7 @@ function Lending({ hidden, offline }: { hidden: boolean; offline: boolean }) {
                     item={item}
                     hidden={hidden}
                     onDelete={() => void remove(item)}
+                    onDeleteNote={() => void removeNote(item)}
                   />
                 ))}
               </ul>
@@ -160,10 +173,12 @@ function Settlement({
   item,
   hidden,
   onDelete,
+  onDeleteNote,
 }: {
   item: LendingSettlement;
   hidden: boolean;
   onDelete: () => void;
+  onDeleteNote: () => void;
 }) {
   const money = (value: string) => formatMoney(value, "BRL", hidden);
   return (
@@ -189,13 +204,20 @@ function Settlement({
         <button
           type="button"
           onClick={onDelete}
-          className="text-brand font-medium underline-offset-4 hover:underline"
+          className="text-brand -my-2 min-h-11 py-2 font-medium underline-offset-4 hover:underline"
         >
           Apagar
           <span className="sr-only">
             {" "}
             o contrato de {item.ticker} de {formatDate(item.settled_on)}
           </span>
+        </button>
+        <button
+          type="button"
+          onClick={onDeleteNote}
+          className="text-brand -my-2 min-h-11 py-2 font-medium underline-offset-4 hover:underline"
+        >
+          Apagar a nota {item.note_number} inteira
         </button>
       </p>
     </li>
