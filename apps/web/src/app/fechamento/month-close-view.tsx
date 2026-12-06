@@ -12,7 +12,7 @@ import { subtractMoney } from "@/lib/decimal";
 import { categoryBars, currentMonth, shiftMonth } from "@/lib/finance";
 import { formatMoney, formatMonthLong, formatShare } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
-import { categoryChanges, monthClose } from "@/lib/month-close";
+import { categoryChanges, monthClose, monthSentences } from "@/lib/month-close";
 
 import { MonthNav } from "../financas/finance-view";
 import { MonthTax } from "./month-tax";
@@ -142,6 +142,7 @@ function Report({
   hidden: boolean;
 }) {
   const money = (value: string) => formatMoney(value, "BRL", hidden);
+  const sentences = monthSentences(close, money);
   // Os maiores pelo valor (a lista de barras põe "Sem categoria" no fim, mesmo maior).
   const spending =
     finance.kind === "ready" && categories
@@ -165,6 +166,18 @@ function Report({
         <p className="bg-mist rounded-2xl p-3 text-sm">
           Mês em andamento: os números vão só até hoje.
         </p>
+      )}
+      {sentences.length > 0 && (
+        <section aria-labelledby="fech-resumo" className="bg-surface rounded-2xl p-5">
+          <h2 id="fech-resumo" className="font-display text-lg font-semibold">
+            O mês em poucas palavras
+          </h2>
+          <ul className="mt-2 flex flex-col gap-1.5 text-sm">
+            {sentences.map((sentence) => (
+              <li key={sentence}>{sentence}</li>
+            ))}
+          </ul>
+        </section>
       )}
       <section aria-labelledby="fech-invest" className="flex flex-col gap-3">
         <h2 id="fech-invest" className="font-display text-lg font-semibold">

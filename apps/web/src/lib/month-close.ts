@@ -133,3 +133,47 @@ export function categoryChanges(now: Spent[], before: Spent[]) {
     .filter((item) => !ZERO.test(item.diff))
     .sort((a, b) => sign(subtractMoney(size(b.diff), size(a.diff))));
 }
+
+/**
+ * O mês em frases simples, para ler sem olhar tabela. Só diz o que os números sustentam:
+ * sem a série de Finanças não fala de gasto, sem movimento na bolsa não fala de aporte.
+ * `money` formata (e esconde, se for o caso) cada valor.
+ */
+export function monthSentences(close: MonthClose, money: (value: string) => string): string[] {
+  const out: string[] = [];
+  if (close.earned !== null && close.spent !== null && close.leftover !== null) {
+    const rate =
+      close.savingsRate !== null && sign(close.leftover) > 0
+        ? ` (${close.savingsRate.replace(".", ",")}% do que entrou)`
+        : "";
+    out.push(
+      sign(close.leftover) < 0
+        ? `Entrou ${money(close.earned)} e saiu ${money(close.spent)}: faltou ${money(close.leftover.slice(1))}.`
+        : `Entrou ${money(close.earned)} e saiu ${money(close.spent)}: sobrou ${money(close.leftover)}${rate}.`,
+    );
+    if (close.before) {
+      const diff = subtractMoney(close.spent, close.before.spent);
+      if (sign(diff) !== 0)
+        out.push(
+          `Você gastou ${money(sign(diff) > 0 ? diff : diff.slice(1))} ${
+            sign(diff) > 0 ? "a mais" : "a menos"
+          } do que no mês anterior.`,
+        );
+    }
+  }
+  if (sign(close.netContribution) > 0)
+    out.push(`Você colocou ${money(close.netContribution)} na bolsa, já descontadas as vendas.`);
+  else if (sign(close.netContribution) < 0)
+    out.push(
+      `Você vendeu ${money(close.netContribution.slice(1))} a mais do que comprou na bolsa.`,
+    );
+  if (sign(close.income) > 0)
+    out.push(
+      `Os proventos pagaram ${money(close.income)}${
+        sign(close.estimated) > 0
+          ? `, dos quais ${money(close.estimated)} ainda são estimativa`
+          : ""
+      }.`,
+    );
+  return out;
+}
