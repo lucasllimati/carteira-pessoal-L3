@@ -198,6 +198,7 @@ flowchart LR
 
 ## Concentração, viver de renda, fechamento e contador
 
+- **Onde está o dinheiro** (Análise): contas e investimentos em reais somados por instituição, com a parte de cada uma (cartões, dívidas e dólar ficam de fora).
 - **Concentração** (Análise): a pessoa escolhe o máximo por ativo e por classe; o que passa aparece no cartão e em "Para fazer" na visão geral. Só posições da moeda. Os limites ficam na conta (`/allocation/limits`, uma linha por pessoa); o plano de aporte avisa quando uma classe passaria do limite.
 - **Simulador:** além de juntar um valor, "viver de renda" calcula o patrimônio cujo rendimento do mês paga a renda desejada sem consumir o principal. A inflação informada sai da rentabilidade ((1+r)/(1+i)−1) e os valores ficam em reais de hoje.
 - **Fechamento do mês:** passa a mostrar o imposto do mês (DARF e situação) e as etapas das metas.
