@@ -12,6 +12,7 @@ import * as api from "@/lib/api";
 import type { LendingSettlement, LendingYear } from "@/lib/api";
 import { formatDate, formatMoney, formatQuantity } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
+import { lendingByTicker } from "@/lib/lending-summary";
 
 import { LendingUpload } from "./lending-upload";
 
@@ -85,6 +86,7 @@ function Lending({ hidden, offline }: { hidden: boolean; offline: boolean }) {
         ) : (
           <>
             <Open items={lending.state.data.open} hidden={hidden} />
+            <ByTicker items={lending.state.data.settlements} hidden={hidden} />
             {lending.state.data.years.map((year) => (
               <Year key={year.year} total={year} hidden={hidden} />
             ))}
@@ -113,6 +115,34 @@ function Lending({ hidden, offline }: { hidden: boolean; offline: boolean }) {
           </>
         ))}
     </div>
+  );
+}
+
+function ByTicker({ items, hidden }: { items: LendingSettlement[]; hidden: boolean }) {
+  const rows = lendingByTicker(items, todayIso());
+  if (rows.length === 0) return null;
+  return (
+    <section aria-labelledby="por-ativo" className={CARD}>
+      <h2 id="por-ativo" className={TITLE}>
+        Por ativo nos últimos 12 meses
+      </h2>
+      <p className="text-muted text-sm">
+        O que cada ativo emprestado rendeu, líquido, pelos contratos liquidados no período.
+      </p>
+      <ul className="divide-line divide-y">
+        {rows.map((row) => (
+          <li key={row.ticker} className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2">
+            <span className="font-semibold">
+              {row.ticker}{" "}
+              <span className="text-muted font-normal">
+                {row.contracts} {row.contracts === 1 ? "contrato" : "contratos"}
+              </span>
+            </span>
+            <span className="tabular-nums">{formatMoney(row.net, "BRL", hidden)}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

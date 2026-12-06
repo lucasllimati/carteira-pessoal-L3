@@ -23,6 +23,14 @@ export type AgendaItem = {
 };
 
 export type AgendaSources = {
+  /** Contratos de aluguel ainda abertos (`due_on` é o fim do prazo). */
+  lending?: {
+    id: string;
+    ticker: string;
+    lender: boolean;
+    due_on: string;
+    contract_value: string;
+  }[];
   holdings?: {
     id: string;
     name: string;
@@ -137,6 +145,19 @@ function maturityItems(holdings: NonNullable<AgendaSources["holdings"]>): Agenda
   );
 }
 
+/** Contrato de aluguel aberto: o prazo é um vencimento; o valor é o do contrato (estimado). */
+function lendingItems(lending: NonNullable<AgendaSources["lending"]>): AgendaItem[] {
+  return lending.map((c) => ({
+    id: `lending-${c.id}`,
+    kind: "maturity" as const,
+    date: c.due_on,
+    title: `Aluguel de ${c.ticker} (${c.lender ? "emprestado" : "tomado"})`,
+    amount: c.contract_value,
+    currency: "BRL" as const,
+    estimated: true,
+  }));
+}
+
 function incomeItems(sources: AgendaSources): AgendaItem[] {
   const key = (ticker: string, kind: string, date: string) => `${ticker}|${kind}|${date}`;
   const recorded = new Set(sources.events.map((e) => key(e.ticker, e.kind, e.pay_date)));
@@ -173,6 +194,7 @@ export function buildAgenda(sources: AgendaSources, today: string, days: number)
     ...invoiceItems(sources.invoices),
     ...incomeItems(sources),
     ...maturityItems(sources.holdings ?? []),
+    ...lendingItems(sources.lending ?? []),
   ].sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title));
   return {
     overdue: all.filter((i) => i.kind !== "income" && i.date < today),

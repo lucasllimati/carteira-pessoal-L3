@@ -198,3 +198,27 @@ describe("settlesEarlier", () => {
     expect(settlesEarlier({ total: "0.00", paid: "0.00" })).toBe(false);
   });
 });
+
+describe("aluguel na agenda", () => {
+  it("o prazo de um contrato aberto entra como vencimento, com o ativo no título", () => {
+    const agenda = buildAgenda(
+      sources({
+        lending: [
+          {
+            id: "l1",
+            ticker: "AAAA3",
+            lender: true,
+            due_on: "2026-12-20",
+            contract_value: "500.00",
+          },
+        ],
+      }),
+      TODAY,
+      60,
+    );
+
+    expect(agenda.upcoming.map((i) => [i.kind, i.title, i.amount])).toEqual([
+      ["maturity", "Aluguel de AAAA3 (emprestado)", "500.00"],
+    ]);
+  });
+});
