@@ -17,6 +17,7 @@ import { formatMoney } from "@/lib/format";
 import { ReturnsCard } from "@/components/returns-card";
 import { PortfolioComposition } from "@/components/portfolio-composition";
 import { ConcentrationCard } from "@/components/concentration-card";
+import { InstitutionCard } from "@/components/institution-card";
 import { DollarExposureCard } from "@/components/dollar-exposure-card";
 import { SimulatorCard } from "@/components/simulator-card";
 import { EvolutionCard } from "@/components/value-evolution-card";
@@ -166,6 +167,7 @@ export function AnalysisView() {
           hidden={hidden}
         />
       )}
+      {currency === "BRL" && <InstitutionCard holdings={data.holdings} hidden={hidden} />}
       <ConcentrationCard
         positions={data.positions}
         classes={data.classes}
