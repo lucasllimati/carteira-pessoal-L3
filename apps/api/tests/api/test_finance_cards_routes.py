@@ -476,4 +476,4 @@ def test_the_card_balance_counts_purchases_before_the_opening_date(api: TestClie
 
     found = next(a for a in api.get("/finance/accounts", headers=WEB).json() if a["id"] == card_id)
 
-    assert found["balance"]["amount"] == "-150.00"
+    assert found["balance"] == "-150.00"
