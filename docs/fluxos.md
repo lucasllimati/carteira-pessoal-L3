@@ -219,7 +219,7 @@ Em **Aluguel de ações** a pessoa envia as notas de empréstimo em PDF (com a s
 
 ## Patrimônio mês a mês
 
-A Visão geral (carteira principal) mostra o total em reais no fim de cada um dos últimos 12 meses: ações e fundos **pelo custo** (sem cotação), investimentos por valor, contas (saldo inicial mais lançamentos) e dívidas de cartão (`GET /net-worth/history`). Exterior fica de fora. Nada é gravado: tudo é derivado dos lançamentos.
+A Visão geral (carteira principal) mostra o total em reais no fim de cada um dos últimos 12 meses: ações e fundos **pelo custo** (sem cotação), investimentos por valor, contas (saldo inicial mais lançamentos) e dívidas de cartão, em que toda compra importada conta, mesmo a anterior ao saldo inicial (`GET /net-worth/history`). Exterior fica de fora. Nada é gravado: tudo é derivado dos lançamentos.
 
 ## Etiquetas e conferência dos lançamentos
 

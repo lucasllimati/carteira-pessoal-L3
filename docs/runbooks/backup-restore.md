@@ -87,7 +87,7 @@ Registre só **data, arquivo e OK/falha** (nunca as contagens, que dizem quantas
 
 ## Restaurar de verdade (perdi o banco)
 
-A restauração manda o backup direto para o banco, sem gravar nada em claro no disco, e **só roda num banco vazio**.
+A restauração manda o backup direto para o banco, sem gravar nada em claro no disco, e **só roda num banco vazio**. Ela acontece em uma transação só: se falhar no meio, o banco continua vazio e dá para tentar de novo sem apagar nada.
 
 Primeiro, ponha no `.env` a **mesma** `APP_MASTER_KEY` de antes: conferir e restaurar precisam dela. Não use `pnpm start:all` antes de restaurar: ele cria as tabelas.
 

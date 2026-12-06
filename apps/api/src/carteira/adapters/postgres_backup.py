@@ -257,8 +257,17 @@ def restore(container: str, *, user: str, database: str, data: bytes) -> None:
             "O banco já tem tabelas: a restauração só roda num banco vazio. Veja o runbook "
             "(apagar o volume ou o banco antes de restaurar)."
         )
+    # Transação única: se algo falhar no meio, o banco continua vazio em vez de meio restaurado.
     _run(
-        [*base, "pg_restore", *who, "--no-owner", "--no-privileges", "--exit-on-error"],
+        [
+            *base,
+            "pg_restore",
+            *who,
+            "--no-owner",
+            "--no-privileges",
+            "--exit-on-error",
+            "--single-transaction",
+        ],
         data=data,
         what="O pg_restore",
     )

@@ -3,7 +3,9 @@
 - Investimentos de bolsa: pelo custo (valor aplicado), sem oscilação de mercado.
 - Investimentos por valor: o valor ao fim do mês, pelos movimentos até ali.
 - Contas: saldo inicial mais tudo até o fim do mês; antes da data do saldo inicial a
-  conta não existe. Cartão entra com o saldo (negativo é dívida).
+  conta não existe.
+- Cartão: entra com o saldo (negativo é dívida) e toda compra conta, inclusive as de antes
+  da data do saldo inicial; o saldo inicial é só a dívida que nenhum arquivo traz.
 """
 
 from collections.abc import Iterable, Mapping, Sequence
@@ -41,11 +43,13 @@ class NetWorthPoint:
 
 
 def _balance(account: AccountHistory, month: YearMonth) -> Decimal:
-    if month < YearMonth.from_date(account.opening_date):
-        return _ZERO
-    return account.opening + sum(
-        (value for when, value in account.flows.items() if when <= month), _ZERO
-    )
+    flows = sum((value for when, value in account.flows.items() if when <= month), _ZERO)
+    started = month >= YearMonth.from_date(account.opening_date)
+    if account.card:
+        # Cartão: toda compra importada é dívida, mesmo a anterior ao saldo inicial; o saldo
+        # inicial é só a dívida que não está em arquivo nenhum e vale desde o mês dele.
+        return (account.opening if started else _ZERO) + flows
+    return account.opening + flows if started else _ZERO
 
 
 def net_worth_by_month(

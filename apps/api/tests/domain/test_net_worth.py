@@ -64,3 +64,23 @@ def test_flows_before_the_series_count_in_the_balance() -> None:
     )
 
     assert point.total == Decimal("15.00")
+
+
+def test_card_purchases_before_the_opening_date_count_as_debt() -> None:
+    """Cartão: toda compra importada conta; o saldo inicial só vale desde o mês dele."""
+    card = AccountHistory(
+        card=True,
+        opening_date=date(2026, 10, 1),
+        opening=Decimal("-40.00"),
+        flows={YearMonth(2026, 9): Decimal("-100.00"), YearMonth(2026, 11): Decimal("60.00")},
+    )
+
+    points = net_worth_by_month(
+        MONTHS, today=date(2026, 11, 15), invested={}, holdings=[], accounts=[card]
+    )
+
+    assert [(str(p.month), p.cards) for p in points] == [
+        ("2026-09", Decimal("-100.00")),
+        ("2026-10", Decimal("-140.00")),
+        ("2026-11", Decimal("-80.00")),
+    ]

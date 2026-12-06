@@ -142,10 +142,12 @@ class FinanceRepository:
         return self._count(FinanceAccountRow, user_id)
 
     def account_totals(self, user_id: uuid.UUID) -> dict[uuid.UUID, tuple[Decimal, int]]:
-        """Por conta: soma dos lançamentos desde a data do saldo inicial e quantos há."""
+        """Por conta: soma dos lançamentos e quantos há. Em conta corrente só valem os desde a
+        data do saldo inicial; no cartão vale tudo (o saldo inicial é só a dívida de fora)."""
         moved = case(
             (
-                FinanceTransactionRow.posted_on >= FinanceAccountRow.opening_date,
+                (FinanceAccountRow.kind == "credit_card")
+                | (FinanceTransactionRow.posted_on >= FinanceAccountRow.opening_date),
                 FinanceTransactionRow.amount,
             ),
             else_=0,
@@ -469,7 +471,7 @@ class FinanceRepository:
 
     def monthly_flows(self, user_id: uuid.UUID) -> Sequence[tuple[uuid.UUID, date, Decimal]]:
         """No banco: (conta, primeiro dia do mês, soma do mês), só desde a data do saldo
-        inicial de cada conta (como em `account_totals`)."""
+        inicial de cada conta, menos no cartão, em que tudo conta (como em `account_totals`)."""
         row = FinanceTransactionRow
         month = cast(func.date_trunc("month", row.posted_on), Date)
         found = self._session.execute(
@@ -479,7 +481,11 @@ class FinanceRepository:
                 (FinanceAccountRow.user_id == row.user_id)
                 & (FinanceAccountRow.id == row.account_id),
             )
-            .where(row.user_id == user_id, row.posted_on >= FinanceAccountRow.opening_date)
+            .where(
+                row.user_id == user_id,
+                (FinanceAccountRow.kind == "credit_card")
+                | (row.posted_on >= FinanceAccountRow.opening_date),
+            )
             .group_by(row.account_id, month)
         ).all()
         return [(account, first, Decimal(total)) for account, first, total in found]
