@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.39.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.38.0...v1.39.0) (2026-12-06)
+
+
+### Features
+
+* aluguel segue troca de código, convites revogáveis e ponte do patrimônio ([3b1c484](https://github.com/lucasllimati/carteira-pessoal-L3/commit/3b1c484fe54153a02eaf0249b792d840bb174355))
+* **api:** lending follows ticker renames, invite list/revoke, revalidate only touched tickers ([92ba3dc](https://github.com/lucasllimati/carteira-pessoal-L3/commit/92ba3dc336d1bf893e0b2ab2219d169cf3f6a239))
+* **net-worth:** bridge from history to today and harden invite revoke ([059b725](https://github.com/lucasllimati/carteira-pessoal-L3/commit/059b725eae5eba64714540f1db37f363ca31da83))
+
 ## [1.38.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.37.0...v1.38.0) (2026-12-06)
 
 
