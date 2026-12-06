@@ -324,3 +324,15 @@ def test_bad_maturity_or_rate_is_refused(api: TestClient, extra: dict[str, str])
     login_as(api, "ana@example.com")
 
     assert api.post("/holdings", json={**CDB, **extra}, headers=WEB).status_code == 422
+
+
+def test_reserve_separates_what_only_matures_later(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    create(api, RESERVA)
+    create(api, {**RESERVA, "name": "CDB longo", "maturity_date": "2028-03-10"})
+    create(api, {**RESERVA, "name": "CDB vencido", "maturity_date": "2026-10-01"})
+
+    [reserve] = api.get("/reserve").json()
+
+    assert reserve["current_value"] == "30000.00"
+    assert reserve["locked_value"] == "10000.00"

@@ -1386,6 +1386,8 @@ export type ReserveOverview = {
   goal: { monthly_cost: string; months: number; target: string } | null;
   months_covered: string | null;
   holdings: number;
+  /** Parte da reserva que só vence depois de hoje. */
+  locked_value: string;
   /** 12 meses contra o CDI (média ponderada pelo valor) e o de cada investimento. */
   cdi: {
     pct_of_cdi: string | null;
