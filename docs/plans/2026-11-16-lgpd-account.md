@@ -32,21 +32,21 @@ Hoje só existe o logout da sessão atual.
 
 ## Abordagens consideradas
 
-| Abordagem | Prós | Contras |
-|---|---|---|
-| **A. Endpoints novos em `/account` + página "Conta e privacidade" (escolhida)** | Separa privacidade de autenticação; uma página só para tudo o que é da conta | Mais uma rota no proxy do Next |
-| B. Tudo dentro de `/auth` | Nenhum proxy novo | Mistura login com exportação de dados; `/auth` cresce sem coesão |
-| C. Exclusão "suave" (`deleted_at`) com expurgo depois | Permite desfazer | Dado continua no banco; contraria "apagar"; exige filtrar `deleted_at` em toda consulta |
+| Abordagem                                                                       | Prós                                                                         | Contras                                                                                 |
+| ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| **A. Endpoints novos em `/account` + página "Conta e privacidade" (escolhida)** | Separa privacidade de autenticação; uma página só para tudo o que é da conta | Mais uma rota no proxy do Next                                                          |
+| B. Tudo dentro de `/auth`                                                       | Nenhum proxy novo                                                            | Mistura login com exportação de dados; `/auth` cresce sem coesão                        |
+| C. Exclusão "suave" (`deleted_at`) com expurgo depois                           | Permite desfazer                                                             | Dado continua no banco; contraria "apagar"; exige filtrar `deleted_at` em toda consulta |
 
 ## Design (decisões padrão, reversíveis: avise se quiser outra)
 
 ### API (`api/routes/account.py`, caso de uso `application/account.py`)
 
-| Rota | O que faz |
-|---|---|
-| `GET /account/export` | JSON `carteira-export-AAAA-MM-DD.json` (`Content-Disposition: attachment`, `Cache-Control: no-store`). Exige o header anti-CSRF, para que outro site não dispare o download por navegação. |
-| `POST /account/sessions/revoke-others` | Corpo `{password}`. Apaga as sessões do usuário, menos a do cookie atual. Devolve `{"revoked": n}`. A senha foi incluída depois da auditoria de segurança: só o cookie roubado não pode expulsar o dono em loop. |
-| `POST /account/delete` | Corpo `{password, confirmation: "APAGAR"}`. Exige a senha de novo. As duas rotas com senha somam 5 tentativas por usuário em 15 min, num limitador separado do login. Apaga o `users` (o `ON DELETE CASCADE` leva sessões, importações e lançamentos), apaga o cookie e devolve 204. |
+| Rota                                   | O que faz                                                                                                                                                                                                                                                                            |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /account/export`                  | JSON `carteira-export-AAAA-MM-DD.json` (`Content-Disposition: attachment`, `Cache-Control: no-store`). Exige o header anti-CSRF, para que outro site não dispare o download por navegação.                                                                                           |
+| `POST /account/sessions/revoke-others` | Corpo `{password}`. Apaga as sessões do usuário, menos a do cookie atual. Devolve `{"revoked": n}`. A senha foi incluída depois da auditoria de segurança: só o cookie roubado não pode expulsar o dono em loop.                                                                     |
+| `POST /account/delete`                 | Corpo `{password, confirmation: "APAGAR"}`. Exige a senha de novo. As duas rotas com senha somam 5 tentativas por usuário em 15 min, num limitador separado do login. Apaga o `users` (o `ON DELETE CASCADE` leva sessões, importações e lançamentos), apaga o cookie e devolve 204. |
 
 Regras comuns às três rotas:
 
@@ -60,10 +60,33 @@ Regras comuns às três rotas:
   "format": "carteira-export",
   "version": 1,
   "exported_at": "2026-11-16T22:00:00+00:00",
-  "account": {"email": "...", "created_at": "..."},
-  "sessions": [{"created_at": "...", "expires_at": "...", "current": true}],
-  "imports": [{"id": "...", "source": "...", "file_name": "...", "file_sha256": "...", "trades_read": 2, "trades_inserted": 2, "created_at": "..."}],
-  "trades": [{"id": "...", "import_id": "...", "trade_date": "2026-01-10", "ticker": "ITSA4", "side": "buy", "quantity": "100", "unit_price": "10", "fees": "0.00", "currency": "BRL", "created_at": "..."}]
+  "account": { "email": "...", "created_at": "..." },
+  "sessions": [{ "created_at": "...", "expires_at": "...", "current": true }],
+  "imports": [
+    {
+      "id": "...",
+      "source": "...",
+      "file_name": "...",
+      "file_sha256": "...",
+      "trades_read": 2,
+      "trades_inserted": 2,
+      "created_at": "..."
+    }
+  ],
+  "trades": [
+    {
+      "id": "...",
+      "import_id": "...",
+      "trade_date": "2026-01-10",
+      "ticker": "ITSA4",
+      "side": "buy",
+      "quantity": "100",
+      "unit_price": "10",
+      "fees": "0.00",
+      "currency": "BRL",
+      "created_at": "..."
+    }
+  ]
 }
 ```
 

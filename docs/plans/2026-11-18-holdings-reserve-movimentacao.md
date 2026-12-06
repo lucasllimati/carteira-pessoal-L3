@@ -7,6 +7,7 @@
 **Objetivo:** centralizar todo o patrimônio, incluindo o que não tem código na bolsa (renda fixa, Tesouro, fundos, cripto e saldo em conta), separar a reserva de emergência do patrimônio sem perder o controle do rendimento e montar a carteira só com o Excel de Movimentação da B3.
 
 **Arquitetura:**
+
 - Dois ledgers convivem.
   - O de **negociações** (compras, vendas e agora eventos corporativos) deriva posições e preço médio.
   - O de **investimentos por valor** (aportes, resgates e saldos informados) deriva valor atual e rendimento.
@@ -24,22 +25,22 @@
 
 A leitura foi local e só da estrutura (cabeçalhos, tipos de linha, contagens e razões). Nenhum valor do arquivo entra no repositório, nos testes ou na documentação; os testes usam planilhas sintéticas montadas no próprio teste.
 
-| Linha da B3 (Movimentação) | O que vira | Regra |
-|---|---|---|
-| Transferência - Liquidação, Crédito com preço | Compra | Data de liquidação, preço unitário, sem custos (o arquivo não traz corretagem nem emolumentos). |
-| Transferência - Liquidação, Débito com preço | Venda | Idem. |
-| Transferência - Liquidação, Débito **sem** preço | Nada | São ações saindo para empréstimo (aluguel): continuam suas. |
-| Crédito com preço que devolve um empréstimo | Nada | Mesmo ativo e quantidade de uma saída sem preço anterior, com linha "Empréstimo" da mesma quantidade até 3 dias antes. |
-| Desdobro (Crédito) | Evento `split` | Soma a quantidade recebida; custo total igual. |
-| Grupamento (Crédito) | Evento `reverse_split` | A quantidade passa a ser a informada (soma das linhas do dia); custo total igual. |
-| Bonificação em Ativos (Crédito) | Evento `bonus` | Soma a quantidade; custo = quantidade × custo unitário informado pela companhia (Lei 9.249/1995, art. 10, § 1º). O arquivo não traz esse custo: o evento entra **com custo pendente** até a pessoa informar. |
-| Atualização (Crédito) | Evento `subscription` | Recibo de subscrição convertido em ações ou cotas. Soma a quantidade; custo = preço de subscrição, também pendente até ser informado. |
-| Leilão de Fração (Crédito com preço) | Venda da fração | Na data do leilão. A classificação fiscal fica em aberto (dúvida 6); para posição e PM, baixa a fração com custo proporcional. |
-| Fração em Ativos (Débito) | Nada | Informativa; a baixa acontece no leilão. |
-| Dividendo, JCP, Rendimento | Provento | Como já era. |
-| APLICAÇÃO, COMPRA / VENDA, Compra (renda fixa, Crédito) | Aporte num investimento por valor | O investimento é identificado pelo texto do Produto e criado na primeira vez (classe Tesouro Direto se começar com "Tesouro"; senão, Renda fixa). |
-| VENCIMENTO, RESGATE ANTECIPADO, Resgate (renda fixa, Débito) | Resgate | Valor da Operação. |
-| Direitos e recibos de subscrição, Cessão de Direitos, Empréstimo, Reembolso, Transferência (custódia) | Nada | Contados no resumo como "ignoradas" e listados por tipo. |
+| Linha da B3 (Movimentação)                                                                            | O que vira                        | Regra                                                                                                                                                                                                        |
+| ----------------------------------------------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Transferência - Liquidação, Crédito com preço                                                         | Compra                            | Data de liquidação, preço unitário, sem custos (o arquivo não traz corretagem nem emolumentos).                                                                                                              |
+| Transferência - Liquidação, Débito com preço                                                          | Venda                             | Idem.                                                                                                                                                                                                        |
+| Transferência - Liquidação, Débito **sem** preço                                                      | Nada                              | São ações saindo para empréstimo (aluguel): continuam suas.                                                                                                                                                  |
+| Crédito com preço que devolve um empréstimo                                                           | Nada                              | Mesmo ativo e quantidade de uma saída sem preço anterior, com linha "Empréstimo" da mesma quantidade até 3 dias antes.                                                                                       |
+| Desdobro (Crédito)                                                                                    | Evento `split`                    | Soma a quantidade recebida; custo total igual.                                                                                                                                                               |
+| Grupamento (Crédito)                                                                                  | Evento `reverse_split`            | A quantidade passa a ser a informada (soma das linhas do dia); custo total igual.                                                                                                                            |
+| Bonificação em Ativos (Crédito)                                                                       | Evento `bonus`                    | Soma a quantidade; custo = quantidade × custo unitário informado pela companhia (Lei 9.249/1995, art. 10, § 1º). O arquivo não traz esse custo: o evento entra **com custo pendente** até a pessoa informar. |
+| Atualização (Crédito)                                                                                 | Evento `subscription`             | Recibo de subscrição convertido em ações ou cotas. Soma a quantidade; custo = preço de subscrição, também pendente até ser informado.                                                                        |
+| Leilão de Fração (Crédito com preço)                                                                  | Venda da fração                   | Na data do leilão. A classificação fiscal fica em aberto (dúvida 6); para posição e PM, baixa a fração com custo proporcional.                                                                               |
+| Fração em Ativos (Débito)                                                                             | Nada                              | Informativa; a baixa acontece no leilão.                                                                                                                                                                     |
+| Dividendo, JCP, Rendimento                                                                            | Provento                          | Como já era.                                                                                                                                                                                                 |
+| APLICAÇÃO, COMPRA / VENDA, Compra (renda fixa, Crédito)                                               | Aporte num investimento por valor | O investimento é identificado pelo texto do Produto e criado na primeira vez (classe Tesouro Direto se começar com "Tesouro"; senão, Renda fixa).                                                            |
+| VENCIMENTO, RESGATE ANTECIPADO, Resgate (renda fixa, Débito)                                          | Resgate                           | Valor da Operação.                                                                                                                                                                                           |
+| Direitos e recibos de subscrição, Cessão de Direitos, Empréstimo, Reembolso, Transferência (custódia) | Nada                              | Contados no resumo como "ignoradas" e listados por tipo.                                                                                                                                                     |
 
 ## Decisões (padrões, reversíveis)
 
@@ -100,6 +101,7 @@ A leitura foi local e só da estrutura (cabeçalhos, tipos de linha, contagens e
 ### Tarefa 1: domínio
 
 **Arquivos:**
+
 - `domain/portfolio/classes.py` (classes novas por moeda);
 - `domain/holdings.py` (novo);
 - `domain/ledger.py` (`CorporateEvent`, `CorporateEventKind`);
@@ -108,6 +110,7 @@ A leitura foi local e só da estrutura (cabeçalhos, tipos de linha, contagens e
 - testes espelhados.
 
 **Interfaces:**
+
 - `HoldingEntry(entry_date, kind: HoldingEntryKind, amount: Money)`, com `HoldingEntryKind` = `deposit`, `withdrawal` ou `balance`.
 - `summarize_holding(entries) -> HoldingSummary`, com estes campos:
   - `deposits`, `withdrawals`, `current_value`, `yield_amount`;
@@ -119,6 +122,7 @@ A leitura foi local e só da estrutura (cabeçalhos, tipos de linha, contagens e
 - `apply_candidates(existing, candidates) -> CandidateOutcome(accepted: list[int], rejected: list[tuple[int, str]])`. Levanta erro se um lançamento já salvo falhar.
 
 **Testes:**
+
 - desdobro mantém o custo;
 - grupamento define a quantidade;
 - bonificação pendente marca `cost_pending`;
@@ -129,12 +133,14 @@ A leitura foi local e só da estrutura (cabeçalhos, tipos de linha, contagens e
 ### Tarefa 2: persistência
 
 **Arquivos:**
+
 - `models.py`;
 - migração `0003`;
 - `repositories.py`;
 - `tests/adapters/test_repositories_holdings.py`.
 
 **Tabelas:**
+
 - `holdings`: id, user_id, name, asset_class, currency, institution, is_emergency_reserve, source_ref;
 - `holding_entries`: id, user_id, holding_id, import_id, entry_date, kind, amount, dedupe_key;
 - `corporate_events`: id, user_id, import_id, event_date, ticker, kind, quantity, unit_cost, currency, dedupe_key;
@@ -143,6 +149,7 @@ A leitura foi local e só da estrutura (cabeçalhos, tipos de linha, contagens e
 Os CHECK de classe de `user_asset_classes` e `allocation_targets` passam a aceitar as classes novas.
 
 **Repositórios:**
+
 - `HoldingRepository`;
 - `CorporateEventRepository`;
 - `ReserveRepository`;
@@ -152,6 +159,7 @@ Os CHECK de classe de `user_asset_classes` e `allocation_targets` passam a aceit
 ### Tarefa 3: leitor de Movimentação
 
 **Arquivos:**
+
 - `adapters/connectors/b3_movimentacao/parser.py`;
 - `base.py`, onde `ParseResult` ganha `events`, `fixed_income`, `skipped`, `trade_lines` e `event_lines`;
 - `tests/adapters/test_b3_movimentacao.py`.
@@ -161,6 +169,7 @@ Os CHECK de classe de `user_asset_classes` e `allocation_targets` passam a aceit
 ### Tarefa 4: casos de uso e rotas
 
 **Arquivos:**
+
 - `application/holdings.py`, `application/corporate_events.py` e `application/reconcile.py` (casar fontes);
 - `application/imports.py` (Movimentação completa, resumo);
 - `application/allocation.py` e `api/routes/portfolio.py` (patrimônio, classes e plano com investimentos por valor);
@@ -168,6 +177,7 @@ Os CHECK de classe de `user_asset_classes` e `allocation_targets` passam a aceit
 - rotas `holdings.py`, `corporate_events.py`, `reserve.py`.
 
 **Rotas:**
+
 - `GET /holdings`, `POST /holdings`;
 - `GET/PUT/DELETE /holdings/{id}`;
 - `POST /holdings/{id}/entries`, `DELETE /holdings/{id}/entries/{entry_id}`;

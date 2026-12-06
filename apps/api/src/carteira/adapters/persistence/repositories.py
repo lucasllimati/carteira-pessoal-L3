@@ -264,6 +264,8 @@ class InviteRepository:
 
 
 _LOCK_SPACE = 2**63 - 1  # chave do advisory lock precisa caber em bigint
+# Chaves por consulta `IN`: cada uma é um parâmetro e o Postgres aceita até 65.535.
+KEY_QUERY_SIZE = 20_000
 INSERT_BATCH_SIZE = 1000  # 11 parâmetros por linha; o Postgres aceita até 65.535
 # O que o registro de uma nota leva para o lançamento que substitui o dele.
 _NOTE_FEE_COPIED = (
@@ -429,12 +431,18 @@ class LedgerRepository(_PortfolioScoped):
         wanted = list(keys)
         if not wanted:
             return set()
-        found = self._session.scalars(
-            select(TradeRow.dedupe_key).where(
-                self._owned(TradeRow, user_id), TradeRow.dedupe_key.in_(wanted)
+        found: set[str] = set()
+        for start in range(0, len(wanted), KEY_QUERY_SIZE):
+            chunk = wanted[start : start + KEY_QUERY_SIZE]
+            found.update(
+                self._session.scalars(
+                    select(TradeRow.dedupe_key).where(
+                        self._owned(TradeRow, user_id), TradeRow.dedupe_key.in_(chunk)
+                    )
+                )
             )
-        )
-        return set(found) | self._excluded(user_id, "trade", wanted)
+            found |= self._excluded(user_id, "trade", chunk)
+        return found
 
     def add_trades(
         self,
@@ -1651,12 +1659,19 @@ class IncomeRepository(_PortfolioScoped):
         wanted = list(keys)
         if not wanted:
             return set()
-        found = self._session.scalars(
-            select(IncomeEventRow.dedupe_key).where(
-                self._owned(IncomeEventRow, user_id), IncomeEventRow.dedupe_key.in_(wanted)
+        found: set[str] = set()
+        for start in range(0, len(wanted), KEY_QUERY_SIZE):
+            chunk = wanted[start : start + KEY_QUERY_SIZE]
+            found.update(
+                self._session.scalars(
+                    select(IncomeEventRow.dedupe_key).where(
+                        self._owned(IncomeEventRow, user_id),
+                        IncomeEventRow.dedupe_key.in_(chunk),
+                    )
+                )
             )
-        )
-        return set(found) | self._excluded(user_id, "income", wanted)
+            found |= self._excluded(user_id, "income", chunk)
+        return found
 
     def add_events(
         self,

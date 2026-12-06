@@ -3,17 +3,20 @@
 > **Para agentes:** execute com `superpowers:executing-plans` (TDD, commits pequenos). Passos em checkbox.
 
 **Objetivo:** uma tela **Análise** para decidir o próximo aporte, com:
+
 - evolução do valor aplicado × valor de mercado (e proventos) com filtros;
 - rankings;
 - preço de hoje × preço médio e × preço teto;
 - recomendação de compra para rebalancear.
 
 **Arquitetura:**
+
 - **Histórico de preços:** só os preços de **fechamento públicos** de cada ativo por dia, numa tabela global **sem dado pessoal** (como o CDI, ADR 0005).
 - **Valor da carteira em cada data:** recalculado na hora, a partir do ledger salvo. Nenhum valor da pessoa é gravado de novo.
 - **Rankings, oportunidades e recomendação:** saem dos números que `/portfolio` já devolve (PR #29), mais o "preço × preço médio".
 
 **Tecnologias:**
+
 - API: FastAPI, SQLAlchemy 2.1, Alembic (migração 0006), Postgres, `httpx`, pytest/hypothesis.
 - Web: Next 16, gráficos próprios em `components/charts` (skill `dataviz`) e Vitest.
 
@@ -36,7 +39,7 @@
 1. **Tabelas novas (migração 0006), globais, sem `user_id`** (regra sql.md: referência pública):
    - `price_history`: `(ticker, currency, price_date)` como PK, `close NUMERIC(20,8)` > 0. Só dias passados e fechados.
    - `price_coverage`: `(ticker, currency)` como PK, com `covered_from` e `covered_until`. Guarda o intervalo já pedido ao provedor, para não repetir o pedido de um buraco (ativo sem negociação, código trocado) nem de fim de semana.
-   - Residual: a tabela mostra que *alguém* da família consultou um ativo, sem quantidade nem valor. Vai para o threat model.
+   - Residual: a tabela mostra que _alguém_ da família consultou um ativo, sem quantidade nem valor. Vai para o threat model.
 2. **Busca no Yahoo** (endpoint de gráfico, `interval=1d`, `events=split`):
    - Só com o opt-in de cotações (`?quotes=true` + header anti-CSRF). Só os códigos saem do computador.
    - O "close" do Yahoo já vem **ajustado por desdobramento**, e o ledger guarda as quantidades da época. Por isso o adaptador **desfaz o ajuste**: multiplica os fechamentos anteriores a cada desdobramento/grupamento pela proporção dele.
@@ -106,17 +109,20 @@
 ### Tarefa 1: domínio (preço × PM e série de valor)
 
 **Arquivos:**
+
 - `apps/api/src/carteira/domain/portfolio/metrics.py`: `price_vs_average_pct(price: Money, average_cost: Money) -> Decimal | None`.
 - Criar `apps/api/src/carteira/domain/portfolio/value_history.py`.
 - Testes: `apps/api/tests/domain/test_metrics.py` e `test_value_history.py`.
 
 **Interfaces produzidas:**
+
 - `ValuePoint(point_date: date, currency: Currency, invested: Money, market_value: Money, income: Money, without_price: int)`.
 - `type Closes = Mapping[str, Mapping[date, Decimal]]`: ticker → dia → fechamento.
 - `value_series(entries: Iterable[LedgerEntry], closes: Closes, points: Sequence[date], *, include: Callable[[str], bool] = lambda _: True, income: Iterable[IncomeEvent] = (), live: Mapping[str, Money] | None = None) -> list[ValuePoint]`. `live` vale só no último ponto.
 - `month_end_points(first: date, today: date) -> list[date]`: fins de mês de `first` até o mês anterior a `today`, e depois `today`.
 
 **Passos:**
+
 - [ ] Testes:
   - `price_vs_average_pct(brl("9"), brl("10")) == -10`; PM zero → `None`; moedas diferentes → `None`.
   - Série com compra em jan e venda parcial em mar: aplicado e mercado nos fins de mês.
@@ -132,11 +138,13 @@
 ### Tarefa 2: adaptador (histórico do Yahoo)
 
 **Arquivos:**
+
 - `apps/api/src/carteira/domain/market.py`: porta `PriceHistoryProvider.daily_closes(requests: Mapping[str, tuple[Currency, date, date]]) -> dict[str, dict[date, Decimal] | None]`. `None` = falhou e não grava cobertura.
 - `apps/api/src/carteira/adapters/market_data/yahoo.py`: `YahooQuoteProvider.daily_closes`, com `period1`/`period2` em UTC, `interval=1d` e `events=split`.
 - Teste: `tests/adapters/market_data/test_yahoo.py`.
 
 **Passos:**
+
 - [ ] Testes:
   - Parse dos fechamentos por data no fuso da bolsa (`gmtoffset` do meta).
   - `null` no meio é ignorado.
@@ -149,6 +157,7 @@
 ### Tarefa 3: dados e cache (migração 0006)
 
 **Arquivos:**
+
 - Modelos `PriceHistoryRow` e `PriceCoverageRow`.
 - Migração `20261119_0006_create_price_history.py`.
 - `PriceHistoryRepository.closes(ticker, currency, start, end)`, `coverage(...)`, `save(...)` (upsert, `ON CONFLICT DO NOTHING`) e `extend_coverage(...)`.
@@ -158,6 +167,7 @@
 - Testes: `tests/application/test_price_history_cache.py` e o de migrações.
 
 **Passos:**
+
 - [ ] Testes:
   - Primeira busca grava preços e cobertura; a segunda não chama o provedor.
   - Só o que falta, na frente e atrás.
@@ -170,6 +180,7 @@
 ### Tarefa 4: API
 
 **Arquivos:**
+
 - `api/routes/portfolio.py`: `PositionOut.price_vs_average_pct`.
 - `api/routes/ledger.py`: `GET /portfolio/value-history?currency=BRL&asset_class=...&quotes=true`, com resposta `ValueHistoryOut`:
   - `currency`;
@@ -180,6 +191,7 @@
 - Teste: `tests/api/test_value_history_routes.py`.
 
 **Passos:**
+
 - [ ] Testes:
   - Série com histórico falso.
   - Filtro de classe e moeda.
@@ -193,6 +205,7 @@
 ### Tarefa 5: web
 
 **Arquivos:**
+
 - `lib/analysis.ts` (+ teste): `compareDecimal`, `rankings(positions, kind, limit=5)`, `opportunities(positions)` e `buyRecommendations(positions)`.
 - `lib/api.ts`: `getValueHistory`.
 - `components/charts/line-area-chart.tsx` (duas séries: área do mercado e linha do aplicado) e `components/charts/diverging-bars.tsx`.
@@ -200,6 +213,7 @@
 - Menu: `app-shell.tsx` e `app/mais`.
 
 **Passos:**
+
 - [ ] Testes Vitest de `lib/analysis.ts`: ordem exata com decimais, empates por ticker, prejuízo só negativos, quedas só com variação, classificação das oportunidades e recomendação sem os acima do teto.
 - [ ] Tela com estados de carregando, vazio e erro, "Ocultar valores" e 360 px.
 - [ ] QA com Playwright + axe na demonstração, com carteira fictícia.

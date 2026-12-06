@@ -20,6 +20,7 @@ Item 13 da lista aprovada pelo dono em 23/11 ("Sim, implemente tudo"): antes de 
   - `POST /auth/password/reset` troca a senha com o token. O uso é atômico, então o mesmo link não vale duas vezes. Link inválido, usado ou vencido recebe uma mensagem única. Há limite de tentativas por IP.
   - A redefinição **encerra todas as sessões** e **não desliga o 2FA**: quem pegar o link ainda precisa do segundo fator para entrar. Não abre sessão sozinha; a pessoa entra com a senha nova. Vai para a auditoria (`password.reset`).
   - E-mail desconhecido no comando: erro no terminal. É o administrador quem roda, então não há enumeração pela internet.
+
 - **Quem administra pode redefinir a senha de qualquer conta.** Não é poder novo: o dono do servidor já tem o banco e a `APP_MASTER_KEY`. Fica registrado no ADR e no threat model.
 - **A chave de dados de cada pessoa não depende da senha** (ADR 0008: embrulhada pela chave mestra), então redefinir não perde nada cifrado.
 

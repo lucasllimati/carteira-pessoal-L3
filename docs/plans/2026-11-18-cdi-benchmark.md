@@ -7,6 +7,7 @@
 **Objetivo:** dizer se a reserva e a renda fixa estão rendendo bem, em "% do CDI", e lembrar de atualizar os saldos, já que o rendimento só aparece com eles.
 
 **Arquitetura:**
+
 - Rendimento por **período entre dois saldos informados**, pelo método de Modified Dietz: os aportes são ponderados pelos dias.
 - O CDI é composto **dia a dia no mesmo período**, pela série 12 do SGS do Banco Central.
 - A comparação continua certa mesmo para quem informa o saldo a cada dois ou três meses.
