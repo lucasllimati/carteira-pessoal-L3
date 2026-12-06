@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/confirm-dialog";
 import { useCallback, useState } from "react";
 
 import * as api from "@/lib/api";
@@ -104,6 +105,7 @@ function DetailView({
   onChanged: () => Promise<void>;
   onDeleted: () => Promise<void>;
 }) {
+  const ask = useConfirm();
   const { holding } = data;
   const money = (value: string) => formatMoney(value, holding.currency, hidden);
   const [error, setError] = useState<string | null>(null);
@@ -242,11 +244,15 @@ function DetailView({
                       type="button"
                       aria-label={`Excluir ${ENTRY_LABEL[entry.kind].toLowerCase()} de ${formatDate(entry.entry_date)}`}
                       onClick={() => {
-                        if (window.confirm("Excluir este movimento?"))
-                          void remove(
-                            () => api.deleteHoldingEntry(holding.id, entry.id),
-                            onChanged,
-                          );
+                        void ask("Excluir este movimento?", { confirmLabel: "Excluir" }).then(
+                          (yes) => {
+                            if (yes)
+                              void remove(
+                                () => api.deleteHoldingEntry(holding.id, entry.id),
+                                onChanged,
+                              );
+                          },
+                        );
                       }}
                       className="text-muted hover:text-loss focus-visible:outline-brand rounded-full px-2 py-1 text-xs font-semibold focus-visible:outline-2"
                     >
@@ -278,12 +284,12 @@ function DetailView({
         <button
           type="button"
           onClick={() => {
-            if (
-              window.confirm(
-                `Excluir ${holding.name} e todos os movimentos? Isto não pode ser desfeito.`,
-              )
-            )
-              void remove(() => api.deleteHolding(holding.id), onDeleted);
+            void ask(`Excluir ${holding.name} e todos os movimentos? Isto não pode ser desfeito.`, {
+              confirmLabel: "Excluir",
+              title: "Excluir investimento",
+            }).then((yes) => {
+              if (yes) void remove(() => api.deleteHolding(holding.id), onDeleted);
+            });
           }}
           className="text-loss text-sm font-semibold underline-offset-4 hover:underline"
         >

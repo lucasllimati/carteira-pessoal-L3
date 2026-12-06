@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/confirm-dialog";
 import { useId, useState } from "react";
 
 import { LoadError } from "@/components/load-error";
@@ -30,6 +31,7 @@ export function ImportTab({
   /** Abre os lançamentos no mês que acabou de entrar. */
   onSeeEntries: (month: string) => void;
 }) {
+  const ask = useConfirm();
   const active = accounts.filter((a) => !a.archived);
   const [accountId, setAccountId] = useState(active[0]?.id ?? "");
   const [file, setFile] = useState<File | null>(null);
@@ -373,16 +375,17 @@ export function ImportTab({
                     type="button"
                     disabled={busy}
                     onClick={() => {
-                      if (
-                        window.confirm(
-                          `Desfazer a importação de ${item.file_name}? Os lançamentos que ela trouxe saem, inclusive as categorias escolhidas neles.`,
-                        )
-                      )
-                        void run(async () => {
-                          await api.undoFinanceImport(item.id);
-                          setMessage({ ok: true, text: "Importação desfeita." });
-                          await Promise.all([imports.reload(), onChanged()]);
-                        });
+                      void ask(
+                        `Desfazer a importação de ${item.file_name}? Os lançamentos que ela trouxe saem, inclusive as categorias escolhidas neles.`,
+                        { confirmLabel: "Desfazer", title: "Desfazer importação" },
+                      ).then((yes) => {
+                        if (yes)
+                          void run(async () => {
+                            await api.undoFinanceImport(item.id);
+                            setMessage({ ok: true, text: "Importação desfeita." });
+                            await Promise.all([imports.reload(), onChanged()]);
+                          });
+                      });
                     }}
                     className="border-line hover:bg-mist focus-visible:outline-brand rounded-full border px-3 py-1.5 font-medium focus-visible:outline-2"
                   >
