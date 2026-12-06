@@ -10,6 +10,7 @@ import { AuthScreen } from "./auth-screen";
 import { BudgetMenuBadge } from "./budget-attention";
 import { DarfAttentionProvider, DarfMenuBadge } from "./darf-attention";
 import { BrandMark, Wordmark } from "./brand";
+import { GoTo } from "./go-to";
 import {
   AccountIcon,
   AnalysisIcon,
@@ -258,6 +259,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {current?.label ?? "Carteira"}
             </p>
             <div className="flex shrink-0 items-center gap-2">
+              <GoTo items={[...NAV, MORE, ACCOUNT].map(({ href, label }) => ({ href, label }))} />
               <PortfolioSwitcher />
               <button
                 type="button"
