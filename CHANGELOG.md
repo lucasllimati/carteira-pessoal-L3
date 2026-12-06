@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.42.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.41.0...v1.42.0) (2026-12-06)
+
+
+### Features
+
+* **web:** busca "Ir para…" no topo ([b342074](https://github.com/lucasllimati/carteira-pessoal-L3/commit/b3420746d315c52b4162aa6e22c638195b847d61))
+
+
+### Bug Fixes
+
+* lotes de chaves, acessibilidade do modal, testes de isolamento e revisão do projeto ([e49a951](https://github.com/lucasllimati/carteira-pessoal-L3/commit/e49a951e3ac1ccf74734a5515a95c672bbcf4171))
+
 ## [1.41.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.40.0...v1.41.0) (2026-12-06)
 
 
