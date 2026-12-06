@@ -87,7 +87,7 @@ def app_settings(request: Request) -> Settings:
     return settings
 
 
-_LOOPBACK = frozenset({"127.0.0.1", "::1", "testclient"})
+_LOOPBACK = frozenset({"127.0.0.1", "::1"})
 
 
 def client_ip(request: Request) -> str:

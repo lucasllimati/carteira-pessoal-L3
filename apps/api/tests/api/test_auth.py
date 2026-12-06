@@ -326,7 +326,7 @@ def test_the_invite_is_stored_only_as_a_hash(session_factory: object) -> None:
     assert hash_token(token) in stored
 
 
-def _client_with(session_factory: object, *, trust: bool) -> TestClient:
+def _client_with(session_factory: object, *, trust: bool, peer: str = "127.0.0.1") -> TestClient:
     from carteira.api.deps import get_session_factory  # noqa: PLC0415
     from carteira.api.main import create_app  # noqa: PLC0415
     from conftest import make_settings  # noqa: PLC0415
@@ -335,7 +335,7 @@ def _client_with(session_factory: object, *, trust: bool) -> TestClient:
     settings.trust_cloudflare_ip = trust
     app = create_app(settings)
     app.dependency_overrides[get_session_factory] = lambda: session_factory
-    return TestClient(app)
+    return TestClient(app, client=(peer, 50000))
 
 
 def _lockout_after(client: TestClient, header_ips: list[str]) -> list[int]:
@@ -367,5 +367,15 @@ def test_a_bad_cloudflare_header_falls_back_to_the_connection(session_factory: o
     client = _client_with(session_factory, trust=True)
 
     codes = _lockout_after(client, ["not-an-ip"] * 29)
+
+    assert 429 in codes
+
+
+def test_the_cloudflare_header_is_ignored_from_a_peer_outside_the_loopback(
+    session_factory: object,
+) -> None:
+    client = _client_with(session_factory, trust=True, peer="198.51.100.20")
+
+    codes = _lockout_after(client, [f"203.0.113.{n}" for n in range(1, 30)])
 
     assert 429 in codes
