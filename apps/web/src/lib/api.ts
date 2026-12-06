@@ -854,7 +854,21 @@ export type PlanItem = {
   above_ceiling: string[];
   /** Com preço teto e sem cotação agora: ficaram de fora (só com cotações). */
   unpriced: string[];
+  /** Depois do aporte a classe passa do limite de concentração da pessoa. */
+  over_class_limit: boolean;
 };
+
+export type ConcentrationLimits = { asset_pct: string | null; class_pct: string | null };
+
+/** Limites de concentração da pessoa (% da carteira por ativo e por classe). */
+export const getConcentrationLimits = () => request<ConcentrationLimits>("/allocation/limits");
+
+export const putConcentrationLimits = (limits: ConcentrationLimits) =>
+  request<ConcentrationLimits>("/allocation/limits", {
+    method: "PUT",
+    body: JSON.stringify(limits),
+    headers: { "Content-Type": "application/json" },
+  });
 
 /** Plano de aporte: o valor vai no corpo (nunca na URL, que aparece em logs). */
 export const planContribution = (currency: CurrencyCode, amount: string, quotes: boolean) =>
@@ -862,6 +876,7 @@ export const planContribution = (currency: CurrencyCode, amount: string, quotes:
     currency: CurrencyCode;
     amount: string;
     quotes_requested: boolean;
+    class_limit_pct: string | null;
     items: PlanItem[];
   }>("/allocation/plan", { currency, amount, quotes });
 

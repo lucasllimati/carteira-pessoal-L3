@@ -15,6 +15,7 @@ from carteira.adapters.persistence.repositories import (
     AssetSettingsRepository,
     AuditRepository,
     BrokerageNoteRepository,
+    ConcentrationRepository,
     CorporateEventRepository,
     HoldingRepository,
     IncomeRepository,
@@ -72,7 +73,8 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v25: + visão da família (`shares_given` e `shares_received`).
 # v26: + vencimento e taxa dos investimentos, objetivos, etiquetas e "conferido".
 # v27: + liquidações de aluguel (`lending_settlements`).
-EXPORT_VERSION: Final = 27
+# v28: + limites de concentração (`concentration_limits`).
+EXPORT_VERSION: Final = 28
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -109,6 +111,7 @@ class AccountData:
     asset_settings: AssetSettingsRepository
     watchlist: WatchlistRepository
     tax: TaxRepository
+    concentration: ConcentrationRepository
     two_factor: TwoFactorRepository
     portfolios: PortfolioRepository
     profiles: AssetProfileRepository
@@ -321,6 +324,14 @@ def export_data(
     }
 
 
+def _limits_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonValue]:
+    asset_pct, class_pct = data.concentration.get(user_id)
+    return {
+        "asset_pct": _plain(asset_pct) if asset_pct is not None else None,
+        "class_pct": _plain(class_pct) if class_pct is not None else None,
+    }
+
+
 def _holdings_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonValue]:
     return {
         "corporate_events": [
@@ -436,6 +447,7 @@ def _holdings_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonVal
         "tax_opening_losses": [
             {"pool": row.pool, "amount": str(row.amount)} for row in data.tax.list_rows(user_id)
         ],
+        "concentration_limits": _limits_export(data, user_id),
         "darf_payments": [
             {
                 "month": row.period.strftime("%Y-%m"),

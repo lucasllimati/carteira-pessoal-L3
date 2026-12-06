@@ -27,6 +27,7 @@ from carteira.adapters.persistence.repositories import (
     AssetSettingsRepository,
     AuditRepository,
     BrokerageNoteRepository,
+    ConcentrationRepository,
     CorporateEventRepository,
     HoldingRepository,
     IncomeRepository,
@@ -298,6 +299,10 @@ def share_repositories(db: DbSession) -> ShareCases:
         users=UserRepository(db),
         audit=AuditRepository(db),
     )
+
+
+def concentration(db: DbSession) -> ConcentrationRepository:
+    return ConcentrationRepository(db)
 
 
 def reserve(db: DbSession) -> ReserveRepository:

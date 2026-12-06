@@ -33,6 +33,7 @@ from carteira.adapters.persistence.models import (
     AuditEventRow,
     BrokerageNoteFeeRow,
     BrokerageNoteRow,
+    ConcentrationLimitRow,
     CorporateEventRow,
     DarfPaymentRow,
     FinanceAccountRow,
@@ -2530,6 +2531,31 @@ def to_income_event(row: IncomeEventRow) -> IncomeEvent:
         ex_date=row.ex_date,
         quantity=row.quantity,
     )
+
+
+class ConcentrationRepository:
+    """Limites de concentração da pessoa (sempre do usuário da sessão)."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def get(self, user_id: uuid.UUID) -> tuple[Decimal | None, Decimal | None]:
+        row = self._session.execute(
+            select(ConcentrationLimitRow.asset_pct, ConcentrationLimitRow.class_pct).where(
+                ConcentrationLimitRow.user_id == user_id
+            )
+        ).first()
+        return (row[0], row[1]) if row is not None else (None, None)
+
+    def set(self, user_id: uuid.UUID, asset_pct: Decimal | None, class_pct: Decimal | None) -> None:
+        self._session.execute(
+            insert(ConcentrationLimitRow)
+            .values(user_id=user_id, asset_pct=asset_pct, class_pct=class_pct)
+            .on_conflict_do_update(
+                index_elements=["user_id"],
+                set_={"asset_pct": asset_pct, "class_pct": class_pct, "updated_at": func.now()},
+            )
+        )
 
 
 class TaxRepository:

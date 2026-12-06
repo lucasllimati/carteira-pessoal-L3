@@ -294,6 +294,11 @@ function PlanForm({ currency, hidden }: { currency: CurrencyCode; hidden: boolea
                   {formatMoney(item.amount, currency, hidden)}
                 </span>
               </div>
+              {item.over_class_limit && (
+                <p className="text-warn-ink text-xs">
+                  Passa do seu limite de concentração por classe (a conta do aporte não muda).
+                </p>
+              )}
               <PlanTickers item={item} currency={currency} hidden={hidden} quotes={quotes} />
             </li>
           ))}

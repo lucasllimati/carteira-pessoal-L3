@@ -1,7 +1,7 @@
 /**
  * Concentração: o que passa do limite que a pessoa escolheu, por ativo e por classe,
- * entre as posições da carteira numa moeda. Os limites são preferência de interface
- * (ficam no navegador); sem limite, nada é apontado.
+ * entre as posições da carteira numa moeda. Os limites ficam na conta da pessoa
+ * (`/allocation/limits`); sem limite, nada é apontado.
  */
 import { compareDecimal } from "./analysis";
 import type { AssetClass, ClassSlice, Position } from "./api";
@@ -45,15 +45,4 @@ export function concentration(
       weight: c.weight_pct,
     })),
   };
-}
-
-/** Texto guardado → limites válidos; qualquer coisa estranha vira "sem limite". */
-export function readLimits(stored: string | null): Limits {
-  try {
-    const data = JSON.parse(stored ?? "null") as Partial<Record<keyof Limits, unknown>> | null;
-    const read = (value: unknown) => (typeof value === "string" ? parseLimit(value) : null);
-    return { asset: read(data?.asset), class: read(data?.class) };
-  } catch {
-    return NO_LIMITS;
-  }
 }

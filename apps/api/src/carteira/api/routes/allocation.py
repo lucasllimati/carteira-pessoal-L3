@@ -24,6 +24,7 @@ from carteira.adapters.persistence.repositories import (
     AssetRepository,
     AssetSettingsRepository,
     AuditRepository,
+    ConcentrationRepository,
     HoldingRepository,
     LedgerRepository,
 )
@@ -33,6 +34,7 @@ from carteira.api.deps import (
     asset_settings,
     assets,
     audit,
+    concentration,
     holdings,
     ledger,
     require_web_client,
@@ -54,6 +56,7 @@ router = APIRouter(tags=["alocação"], dependencies=[Depends(require_web_client
 Ledger = Annotated[LedgerRepository, Depends(ledger)]
 Assets = Annotated[AssetRepository, Depends(assets)]
 Allocation = Annotated[AllocationRepository, Depends(allocation)]
+Concentration = Annotated[ConcentrationRepository, Depends(concentration)]
 Audit = Annotated[AuditRepository, Depends(audit)]
 Holdings = Annotated[HoldingRepository, Depends(holdings)]
 Settings = Annotated[AssetSettingsRepository, Depends(asset_settings)]
@@ -121,13 +124,49 @@ class PlanItemOut(BaseModel):
     above_ceiling: list[str] = []
     # Com preço teto e sem cotação agora: ficam de fora (só com `quotes`).
     unpriced: list[str] = []
+    # Depois do aporte a classe passa do limite de concentração da pessoa (se houver).
+    over_class_limit: bool = False
 
 
 class PlanOut(BaseModel):
     currency: str
     amount: str
     quotes_requested: bool
+    class_limit_pct: str | None = None
     items: list[PlanItemOut]
+
+
+class LimitsIn(BaseModel):
+    """Limite de concentração (% da carteira); vazio = sem limite."""
+
+    asset_pct: Decimal | None = Field(default=None, ge=1, le=100, decimal_places=2)
+    class_pct: Decimal | None = Field(default=None, ge=1, le=100, decimal_places=2)
+
+
+class LimitsOut(BaseModel):
+    asset_pct: str | None
+    class_pct: str | None
+
+
+def _limits_out(limits: tuple[Decimal | None, Decimal | None]) -> LimitsOut:
+    return LimitsOut(
+        asset_pct=plain(limits[0]) if limits[0] is not None else None,
+        class_pct=plain(limits[1]) if limits[1] is not None else None,
+    )
+
+
+@router.get("/allocation/limits")
+def get_limits(user_id: CurrentUserId, limits_repo: Concentration) -> LimitsOut:
+    return _limits_out(limits_repo.get(user_id))
+
+
+@router.put("/allocation/limits")
+def set_limits(
+    body: LimitsIn, user_id: CurrentUserId, limits_repo: Concentration, audit_repo: Audit
+) -> LimitsOut:
+    limits_repo.set(user_id, body.asset_pct, body.class_pct)
+    audit_repo.record(user_id, "allocation.limits_set", "Limites de concentração")
+    return _limits_out(limits_repo.get(user_id))
 
 
 def _unprocessable(exc: DomainError) -> HTTPException:
@@ -268,6 +307,7 @@ def plan(
     allocation_repo: Allocation,
     holding_repo: Holdings,
     settings_repo: Settings,
+    limits_repo: Concentration,
     provider: Annotated[QuoteProvider, Depends(get_quote_provider)],
 ) -> PlanOut:
     currency = Currency(body.currency)
@@ -311,7 +351,9 @@ def plan(
     except (DomainError, ArithmeticError) as exc:
         message = str(exc) if isinstance(exc, DomainError) else "Valores fora do intervalo."
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, message) from None
+    class_limit = limits_repo.get(user_id)[1]
     return PlanOut(
+        class_limit_pct=plain(class_limit) if class_limit is not None else None,
         currency=currency,
         amount=money_out(Money(body.amount, currency)),
         quotes_requested=body.quotes,
@@ -326,6 +368,7 @@ def plan(
                 tickers=[_plan_ticker_out(ticker) for ticker in item.tickers],
                 above_ceiling=list(item.above_ceiling),
                 unpriced=list(item.unpriced),
+                over_class_limit=class_limit is not None and item.after_pct > class_limit,
             )
             for item in items
         ],

@@ -17,7 +17,7 @@ const FIELDS: { key: keyof Limits; label: string }[] = [
   { key: "class", label: "Máximo em uma classe (%)" },
 ];
 
-/** O que passa do limite escolhido pela pessoa. Os limites ficam neste navegador. */
+/** O que passa do limite escolhido pela pessoa. Os limites ficam na conta (servidor). */
 export function ConcentrationCard({
   positions,
   classes,
@@ -58,7 +58,8 @@ export function ConcentrationCard({
         <p className="text-muted max-w-prose text-sm">
           Escolha quanto aceita em um só ativo e em uma só classe. O peso de um ativo é sobre as
           posições desta moeda; o peso de uma classe também soma a renda fixa e os fundos
-          acompanhados pelo valor (a reserva fica fora). Os limites ficam neste navegador.
+          acompanhados pelo valor (a reserva fica fora). Os limites ficam guardados na sua conta e o
+          plano de aporte avisa quando uma classe passaria do limite.
         </p>
       </div>
       <div className="grid gap-3 sm:max-w-md sm:grid-cols-2">
