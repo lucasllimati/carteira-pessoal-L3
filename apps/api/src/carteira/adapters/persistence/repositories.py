@@ -244,6 +244,21 @@ class InviteRepository:
         )
         return used is not None
 
+    def list_all(self) -> Sequence[InviteRow]:
+        """Todos os convites, do mais novo ao mais antigo (só hash, datas e uso)."""
+        return self._session.scalars(select(InviteRow).order_by(InviteRow.created_at.desc())).all()
+
+    def revoke(self, prefix: str) -> int:
+        """Apaga o convite ainda não usado cujo hash começa com `prefix`. Prefixo curto ou
+        que case com mais de um não apaga nada (devolve 0 ou o excesso, sem mexer)."""
+        like = InviteRow.token_hash.startswith(prefix, autoescape=True)
+        pending = InviteRow.used_at.is_(None)
+        matches = self._session.scalars(select(InviteRow.token_hash).where(like, pending)).all()
+        if len(matches) != 1:
+            return len(matches) if len(matches) > 1 else 0
+        self._session.execute(delete(InviteRow).where(InviteRow.token_hash == matches[0]))
+        return 1
+
 
 _LOCK_SPACE = 2**63 - 1  # chave do advisory lock precisa caber em bigint
 INSERT_BATCH_SIZE = 1000  # 11 parâmetros por linha; o Postgres aceita até 65.535

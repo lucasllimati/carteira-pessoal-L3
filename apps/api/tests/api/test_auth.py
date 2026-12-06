@@ -387,3 +387,53 @@ def test_ipv6_addresses_of_the_same_prefix_share_one_limit(session_factory: obje
     codes = _lockout_after(client, [f"2001:db8:1:2::{n:x}" for n in range(1, 30)])
 
     assert 429 in codes
+
+
+def test_the_invite_list_and_revoke_follow_each_state(session_factory: object) -> None:
+    from carteira.admin import list_invites, revoke_invite  # noqa: PLC0415
+    from carteira.application.invites import InviteRevocationError  # noqa: PLC0415
+
+    token = _invite(session_factory)
+    from carteira.core.security import hash_token  # noqa: PLC0415
+
+    code = hash_token(token)[:8]
+
+    assert f"{code}" in list_invites(session_factory)  # type: ignore[arg-type]
+    assert "pendente" in list_invites(session_factory)  # type: ignore[arg-type]
+    with pytest.raises(InviteRevocationError):
+        revoke_invite(session_factory, "abc")  # type: ignore[arg-type]
+    revoke_invite(session_factory, code)  # type: ignore[arg-type]
+    assert code not in list_invites(session_factory)  # type: ignore[arg-type]
+    with pytest.raises(InviteRevocationError):
+        revoke_invite(session_factory, code)  # type: ignore[arg-type]
+
+
+def test_a_revoked_invite_cannot_open_an_account(session_factory: object) -> None:
+    from carteira.admin import revoke_invite  # noqa: PLC0415
+    from carteira.core.security import hash_token  # noqa: PLC0415
+
+    client = _closed_client(session_factory)
+    token = _invite(session_factory)
+    revoke_invite(session_factory, hash_token(token)[:8])  # type: ignore[arg-type]
+    body = {"email": "bia@example.com", "password": PASSWORD, "invite": token}
+
+    assert client.post("/auth/register", json=body, headers=WEB).status_code == 403
+
+
+def test_using_an_invite_is_audited_on_the_new_account(session_factory: object) -> None:
+    from sqlalchemy import text  # noqa: PLC0415
+
+    client = _closed_client(session_factory)
+    token = _invite(session_factory)
+    body = {"email": "bia@example.com", "password": PASSWORD, "invite": token}
+    assert client.post("/auth/register", json=body, headers=WEB).status_code == 201
+
+    with session_factory.begin() as session:  # type: ignore[attr-defined]
+        found = session.execute(
+            text(
+                "SELECT count(*) FROM audit_events a JOIN users u ON u.id = a.user_id "
+                "WHERE u.email = 'bia@example.com' AND a.action = 'account.created'"
+            )
+        ).scalar()
+
+    assert found == 1

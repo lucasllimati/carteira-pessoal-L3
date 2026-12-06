@@ -5,6 +5,7 @@ o PDF não é guardado e a senha não aparece em validação nem em erro.
 
 import hashlib
 import uuid
+from collections.abc import Mapping
 from datetime import date
 from typing import Annotated
 
@@ -32,6 +33,7 @@ from carteira.api.routes.portfolio import LineErrorOut
 from carteira.application import imports
 from carteira.application import lending as cases
 from carteira.domain.errors import DomainError
+from carteira.domain.ticker_alias import resolve
 
 router = APIRouter(
     prefix="/imports/lending-notes",
@@ -94,12 +96,12 @@ class LendingOut(BaseModel):
     settlements: list[SettlementOut]
 
 
-def _out(row: LendingSettlementRow) -> SettlementOut:
+def _out(row: LendingSettlementRow, aliases: Mapping[str, str]) -> SettlementOut:
     return SettlementOut(
         id=row.id,
         note_number=row.note_number,
         lender=row.lender,
-        ticker=row.ticker,
+        ticker=resolve(aliases, row.ticker),
         opened_on=row.opened_on,
         due_on=row.due_on,
         settled_on=row.settled_on,
@@ -166,10 +168,12 @@ def upload(
 
 
 @router.get("")
-def show(user_id: CurrentUserId, repo: Lending) -> LendingOut:
+def show(user_id: CurrentUserId, repo: Lending, repos: ImportRepos) -> LendingOut:
     found = cases.overview(repo, user_id)
+    # O código de hoje: "TRPL4 agora é ISAE4" vale aqui também.
+    aliases = repos.aliases.mapping(user_id)
     return LendingOut(
-        open=[_out(row) for row in found.open],
+        open=[_out(row, aliases) for row in found.open],
         years=[
             LendingYearOut(
                 year=t.year,
@@ -180,7 +184,7 @@ def show(user_id: CurrentUserId, repo: Lending) -> LendingOut:
             )
             for t in found.years
         ],
-        settlements=[_out(row) for row in found.rows],
+        settlements=[_out(row, aliases) for row in found.rows],
     )
 
 
