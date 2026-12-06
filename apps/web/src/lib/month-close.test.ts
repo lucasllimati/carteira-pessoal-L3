@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { categoryChanges, monthClose } from "./month-close";
+import { categoryChanges, monthClose, monthSentences } from "./month-close";
 
 describe("monthClose", () => {
   const base = {
@@ -181,5 +181,62 @@ describe("categoryChanges", () => {
       { key: "b", label: "Lazer", now: "100.00", before: "0.00", diff: "100.00" },
       { key: "a", label: "Mercado", now: "500.00", before: "450.00", diff: "50.00" },
     ]);
+  });
+});
+
+describe("monthSentences", () => {
+  const close = {
+    bought: "1200.00",
+    sold: "200.00",
+    netContribution: "1000.00",
+    invested: "10500.00",
+    income: "50.00",
+    estimated: "10.00",
+    before: { earned: "5000.00", spent: "3000.00", income: "40.00" },
+    incomeByTicker: [],
+    earned: "5000.00",
+    spent: "3500.00",
+    leftover: "1500.00",
+    savingsRate: "30.0",
+    investedOfLeftover: "66.7",
+  };
+  const money = (value: string) => `R$ ${value}`;
+
+  it("conta o mês em frases com o que os números sustentam", () => {
+    expect(monthSentences(close, money)).toEqual([
+      "Entrou R$ 5000.00 e saiu R$ 3500.00: sobrou R$ 1500.00 (30,0% do que entrou).",
+      "Você gastou R$ 500.00 a mais do que no mês anterior.",
+      "Você colocou R$ 1000.00 na bolsa, já descontadas as vendas.",
+      "Os proventos pagaram R$ 50.00, dos quais R$ 10.00 ainda são estimativa.",
+    ]);
+  });
+
+  it("diz quando faltou e quando vendeu mais do que comprou", () => {
+    const sentences = monthSentences(
+      {
+        ...close,
+        spent: "6000.00",
+        leftover: "-1000.00",
+        savingsRate: "-20.0",
+        before: null,
+        netContribution: "-300.00",
+        income: "0.00",
+      },
+      money,
+    );
+
+    expect(sentences).toEqual([
+      "Entrou R$ 5000.00 e saiu R$ 6000.00: faltou R$ 1000.00.",
+      "Você vendeu R$ 300.00 a mais do que comprou na bolsa.",
+    ]);
+  });
+
+  it("sem a série de Finanças não fala de gasto", () => {
+    const sentences = monthSentences(
+      { ...close, earned: null, spent: null, leftover: null, savingsRate: null, before: null },
+      money,
+    );
+
+    expect(sentences.some((s) => s.includes("saiu"))).toBe(false);
   });
 });
