@@ -58,6 +58,10 @@ FGC lê o banco mesmo com ano ou taxa no fim do nome e junta os apelidos de Ita�
 
 O item 17 **não muda no número mágico**: a média do ano dividida pelo mês atual foi pedida pelo dono.
 
+## Terceiro lote (robustez)
+
+Cartão: toda compra importada conta no saldo e no patrimônio (item 5, decisão do dono); restauração do backup em transação única (item 28); desfazer a importação apaga a nota de corretagem que ficou sem nenhum negócio. Conferidos e sem mudança: item 16 (o total "com proventos" soma só posições abertas, cada uma com os próprios proventos) e a parte do item 25 sobre o preço teto (o ativo acima do teto já fica fora do plano; o limite de concentração só existe no navegador e fica na fila).
+
 ## Ideias novas
 
 | Ideia | Depende do dono? |

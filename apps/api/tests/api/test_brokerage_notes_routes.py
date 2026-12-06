@@ -11,7 +11,12 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
-from carteira.adapters.persistence.models import BrokerageNoteFeeRow, BrokerageNoteRow, TradeRow
+from carteira.adapters.persistence.models import (
+    BrokerageNoteFeeRow,
+    BrokerageNoteRow,
+    ImportRow,
+    TradeRow,
+)
 from carteira.adapters.persistence.repositories import LedgerRepository
 from carteira.domain import brokerage
 
@@ -768,3 +773,31 @@ def test_lines_the_exchange_joined_add_up_their_withholding(
     apply(api, note_pdf([SELL.replace(line, chr(10).join([half, half]))]))
 
     assert june(api)["withholding_noted"] == "0.02"
+
+
+def test_undoing_the_import_of_the_trades_drops_the_note_left_without_trades(
+    api: TestClient, session_factory: sessionmaker[Session], note_pdf: MakePdf
+) -> None:
+    sign_up(api)
+    bought(api, session_factory)
+    apply(api, note_pdf([BUY]))
+    with session_factory.begin() as session:
+        portfolio = session.scalar(select(TradeRow.portfolio_id).limit(1))
+        user = session.scalar(select(TradeRow.user_id).limit(1))
+        imported = ImportRow(
+            user_id=user,
+            portfolio_id=portfolio,
+            source="b3_movimentacao",
+            file_name="extrato.xlsx",
+            file_sha256="0" * 64,
+            trades_read=2,
+            trades_inserted=2,
+        )
+        session.add(imported)
+        session.flush()
+        session.execute(update(TradeRow).values(import_id=imported.id))
+        import_id = imported.id
+
+    assert api.delete(f"/imports/{import_id}", headers=WEB).status_code == 204
+
+    assert notes(api) == []

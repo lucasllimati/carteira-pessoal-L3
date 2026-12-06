@@ -774,6 +774,14 @@ class LedgerRepository(_PortfolioScoped):
         self._session.execute(
             delete(ImportRow).where(self._owned(ImportRow, user_id), ImportRow.id == import_id)
         )
+        # Os negócios levaram junto o registro do que as notas mudaram (cascata): nota sem
+        # nenhum negócio aplicado não serve mais e não deve ficar na lista com "0 lançamentos".
+        self._session.execute(
+            delete(BrokerageNoteRow).where(
+                self._owned(BrokerageNoteRow, user_id),
+                ~exists().where(BrokerageNoteFeeRow.note_id == BrokerageNoteRow.id),
+            )
+        )
 
 
 class LendingRepository(_PortfolioScoped):
