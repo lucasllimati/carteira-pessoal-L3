@@ -46,6 +46,13 @@ export const TargetIcon = (p: IconProps) => (
     <path d="M12 12h.01" />
   </Svg>
 );
+/** Objetivo de vida (bandeira), diferente do alvo das metas por ativo. */
+export const FlagIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M5 21V4" />
+    <path d="M5 4h11l-2 4 2 4H5" />
+  </Svg>
+);
 export const FamilyIcon = (p: IconProps) => (
   <Svg {...p}>
     <circle cx="9" cy="8" r="3.5" />

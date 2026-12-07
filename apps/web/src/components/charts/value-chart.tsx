@@ -138,7 +138,7 @@ export function ValueChart({
               <div
                 className={`mr-[4.5rem] border-t ${fraction === 1 ? "border-muted/50" : "border-line border-dashed"}`}
               />
-              <span className="text-muted absolute right-0 w-[4.25rem] -translate-y-1/2 text-right text-[11px] tabular-nums">
+              <span className="text-muted absolute right-0 w-[4.25rem] -translate-y-1/2 text-right text-xs tabular-nums">
                 {formatTick(max * (1 - fraction))}
               </span>
             </div>
