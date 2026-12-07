@@ -9,8 +9,9 @@ Idempotência (regra pipelines.md):
 
 Dois tipos de arquivo:
 - negociações (modelo CSV, Excel de Negociação da B3): toda importação revalida o
-  ledger inteiro com `build_portfolio`; se ficar inconsistente (venda maior que a
-  posição, day trade), o erro sobe e a transação inteira é desfeita;
+  ledger dos ativos do arquivo (`revalidate`: os outros ativos não interferem e já
+  fechavam); se ficar inconsistente (venda maior que a posição, day trade), o erro sobe
+  e a transação inteira é desfeita. Desfazer a importação confere só os ativos dela;
 - extrato de Movimentação da B3: compras e vendas (liquidações), eventos, proventos e
   renda fixa. Como o extrato costuma começar no meio do histórico, o que não fecha
   (venda sem compra anterior, desdobro de ativo que veio de outra corretora, day
@@ -62,7 +63,7 @@ from carteira.application.reconcile import (
     settled_duplicates,
     traded_duplicates,
 )
-from carteira.application.revalidate import revalidate
+from carteira.application.revalidate import ledger_of_tickers, revalidate
 from carteira.application.ticker_aliases import known_flags, renamed
 from carteira.domain.errors import DomainError
 from carteira.domain.holdings import HoldingEntryKind
@@ -201,7 +202,8 @@ def import_file(
     inserted = repo.add_trades(user_id, row.id, new)
     repo.reapply_aliases(user_id, {trade.ticker for trade, _ in new})
     row.trades_inserted = inserted
-    build_portfolio(repo.list_ledger(user_id))  # valida o ledger inteiro; erro desfaz tudo
+    # Os ativos do arquivo (novos e os que mudaram de data) fecham; erro desfaz tudo.
+    revalidate(repo, user_id, {trade.ticker for trade in trades})
     repos.audit.record(user_id, "import.created", f"{safe_name}: {inserted} lançamento(s) novo(s)")
     notes = _source_notes(match, statement_first=True)
     return ImportResult(
@@ -377,7 +379,9 @@ def _store_positions(
         for i, (event, key) in enumerate(zip(parsed_events, event_keys, strict=True))
         if not known_events[i]
     ]
-    outcome = apply_candidates(repo.list_ledger(user_id), [entry for entry, *_ in candidates])
+    # Só o ledger dos ativos candidatos: os outros não interferem (ver `apply_candidates`).
+    saved_ledger = ledger_of_tickers(repo, user_id, {entry.ticker for entry, *_ in candidates})
+    outcome = apply_candidates(saved_ledger, [entry for entry, *_ in candidates])
     accepted = [candidates[i] for i in outcome.accepted]
     new_trades = [(raw, key) for _, raw, key, _ in accepted if isinstance(raw, Trade)]
     new_events = [(raw, key) for _, raw, key, _ in accepted if isinstance(raw, CorporateEvent)]
@@ -539,11 +543,12 @@ def delete_import(repos: Repositories, user_id: uuid.UUID, import_id: uuid.UUID)
         raise ImportNotFoundError("Importação não encontrada.")
     file_name = row.file_name
     touched = repos.holdings.holdings_of_import(user_id, import_id)
+    tickers = repo.tickers_of_import(user_id, import_id)  # antes de apagar
     # Proventos, eventos e movimentos importados saem junto (ON DELETE CASCADE).
     repo.delete_import(user_id, import_id)
     repos.holdings.delete_empty_imported(user_id, touched)
     try:
-        build_portfolio(repo.list_ledger(user_id))
+        revalidate(repo, user_id, tickers)
     except DomainError:
         raise ImportInUseError(
             "Não é possível desfazer: lançamentos de outras importações dependem desta."

@@ -1,8 +1,11 @@
 """Conferência do histórico só dos ativos tocados.
 
 Os ativos não interferem entre si no ledger: reler e refazer a carteira inteira a cada
-escrita custava mais a cada negociação nova. Estas funções leem só o ledger de cada ativo
-(já com o código de hoje, por apelido). Erro de domínio sobe e desfaz a transação.
+escrita custava mais a cada negociação nova. Estas funções leem só o ledger dos ativos
+citados (já com o código de hoje, por apelido), numa leitura só (duas consultas) e na
+mesma ordem do ledger inteiro, e refazem tudo num único `build_portfolio`: o erro é o
+mesmo que a leitura do ledger inteiro daria, porque os outros ativos já fechavam (toda
+escrita passa por aqui). Erro de domínio sobe e desfaz a transação.
 """
 
 import uuid
@@ -18,15 +21,13 @@ def ledger_of_tickers(
     repo: LedgerRepository, user_id: uuid.UUID, codes: Iterable[str]
 ) -> list[LedgerEntry]:
     """O ledger dos ativos citados (códigos antigos viram o de hoje), sem repetir."""
+    wanted = set(codes)
+    if not wanted:
+        return []
     aliases = repo.ticker_aliases(user_id)
-    entries: list[LedgerEntry] = []
-    for code in sorted({resolve(aliases, code) for code in codes}):
-        entries += repo.list_ledger_of(user_id, code)
-    return entries
+    return repo.list_ledger_of_tickers(user_id, {resolve(aliases, code) for code in wanted})
 
 
 def revalidate(repo: LedgerRepository, user_id: uuid.UUID, codes: Iterable[str]) -> None:
     """Refaz só os ativos citados; `DomainError` se o histórico deles deixou de fechar."""
-    aliases = repo.ticker_aliases(user_id)
-    for code in sorted({resolve(aliases, code) for code in codes}):
-        build_portfolio(repo.list_ledger_of(user_id, code))
+    build_portfolio(ledger_of_tickers(repo, user_id, codes))

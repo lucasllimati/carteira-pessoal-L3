@@ -9,18 +9,20 @@ from sqlalchemy import (
     ColumnElement,
     String,
     and_,
+    any_,
     case,
     column,
     delete,
     exists,
     func,
+    literal,
     select,
     text,
     tuple_,
     update,
     values,
 )
-from sqlalchemy.dialects.postgresql import distinct_on, insert
+from sqlalchemy.dialects.postgresql import ARRAY, distinct_on, insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased
 
@@ -520,12 +522,33 @@ class LedgerRepository(_PortfolioScoped):
 
     def list_ledger_of(self, user_id: uuid.UUID, ticker: str) -> list[LedgerEntry]:
         """O ledger de um ativo só: os ativos não interferem entre si."""
+        return self.list_ledger_of_tickers(user_id, [ticker])
+
+    def list_ledger_of_tickers(
+        self, user_id: uuid.UUID, tickers: Collection[str]
+    ) -> list[LedgerEntry]:
+        """O ledger de vários ativos em duas consultas (negociações e eventos), na mesma
+        ordem de `list_ledger`: é o ledger inteiro sem os outros ativos. Vazio sem ativo.
+        Os códigos vão num parâmetro só (`= ANY`), sem bater no limite de parâmetros."""
+        wanted = sorted(set(tickers))
+        if not wanted:
+            return []
         rows = self._session.scalars(
             select(TradeRow)
-            .where(self._owned(TradeRow, user_id), TradeRow.ticker == ticker)
+            .where(self._owned(TradeRow, user_id), TradeRow.ticker == _any_of(wanted))
             .order_by(TradeRow.trade_date, TradeRow.created_at, TradeRow.id)
         ).all()
-        return [*(_to_trade(row) for row in rows), *self._corporate_events(user_id, ticker)]
+        return [*(_to_trade(row) for row in rows), *self._corporate_events(user_id, wanted)]
+
+    def tickers_of_import(self, user_id: uuid.UUID, import_id: uuid.UUID) -> set[str]:
+        """Códigos das negociações e dos eventos de uma importação (o que desfazê-la mexe)."""
+        trades = select(TradeRow.ticker).where(
+            self._owned(TradeRow, user_id), TradeRow.import_id == import_id
+        )
+        events = select(CorporateEventRow.ticker).where(
+            self._owned(CorporateEventRow, user_id), CorporateEventRow.import_id == import_id
+        )
+        return set(self._session.scalars(trades.union(events)).all())
 
     def list_ledger_for_tax(
         self, user_id: uuid.UUID
@@ -546,11 +569,11 @@ class LedgerRepository(_PortfolioScoped):
         return [*trades, *((event, False, None) for event in self._corporate_events(user_id))]
 
     def _corporate_events(
-        self, user_id: uuid.UUID, ticker: str | None = None
+        self, user_id: uuid.UUID, tickers: Collection[str] | None = None
     ) -> list[CorporateEvent]:
         wanted = [self._owned(CorporateEventRow, user_id)]
-        if ticker is not None:
-            wanted.append(CorporateEventRow.ticker == ticker)
+        if tickers is not None:
+            wanted.append(CorporateEventRow.ticker == _any_of(tickers))
         rows = self._session.scalars(
             select(CorporateEventRow)
             .where(*wanted)
@@ -665,7 +688,7 @@ class LedgerRepository(_PortfolioScoped):
         result: dict[str, Currency] = {}
         trades = self._session.execute(
             select(TradeRow.ticker, TradeRow.currency)
-            .where(self._owned(TradeRow, user_id), TradeRow.ticker.in_(wanted))
+            .where(self._owned(TradeRow, user_id), TradeRow.ticker == _any_of(wanted))
             .ext(distinct_on(TradeRow.ticker))
             .order_by(TradeRow.ticker, TradeRow.trade_date.desc(), TradeRow.created_at.desc())
         )
@@ -992,6 +1015,11 @@ class BrokerageNoteRepository(_PortfolioScoped):
                 self._owned(BrokerageNoteRow, user_id), BrokerageNoteRow.id == note_id
             )
         )
+
+
+def _any_of(values: Collection[str]) -> ColumnElement[bool]:
+    """`= ANY(:array)`: uma lista de qualquer tamanho num parâmetro só."""
+    return any_(literal(sorted(values), ARRAY(String)))
 
 
 def _to_trade(row: TradeRow) -> Trade:
