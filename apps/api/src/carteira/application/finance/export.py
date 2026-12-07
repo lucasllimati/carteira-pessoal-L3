@@ -8,7 +8,7 @@ from carteira.application.finance.accounts import list_accounts
 from carteira.application.finance.context import Finance
 from carteira.application.finance.forecasts import list_forecasts
 from carteira.application.finance.imports import list_imports
-from carteira.application.finance.transactions import list_rules, list_transactions
+from carteira.application.finance.transactions import all_transactions, list_rules
 
 type Json = str | int | bool | list[Json] | dict[str, Json] | None
 
@@ -84,7 +84,7 @@ def export_finance(fin: Finance) -> dict[str, Json]:
                 "tags": list(t.tags),
                 "reconciled": t.reconciled,
             }
-            for t in list_transactions(fin, start=None, end=None)
+            for t in all_transactions(fin)
         ],
         "rules": [
             {

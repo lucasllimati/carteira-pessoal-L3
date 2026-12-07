@@ -137,12 +137,14 @@ def currencies(fin: Finance) -> dict[uuid.UUID, Currency]:
 def list_transactions(
     fin: Finance,
     *,
-    start: date | None,
-    end: date | None,
+    start: date,
+    end: date,
     account_id: uuid.UUID | None = None,
     category_id: uuid.UUID | None = None,
     uncategorized: bool = False,
 ) -> list[TransactionView]:
+    """Os lançamentos de um período (obrigatório): decifra só o que cai nele. A
+    exportação, que precisa de tudo, usa `all_transactions`."""
     money = currencies(fin)
     found: list[TransactionView] = []
     for row in fin.repo.transactions(fin.user_id, start=start, end=end, account_id=account_id):
@@ -152,6 +154,12 @@ def list_transactions(
             continue
         found.append(view(fin, row, money[row.account_id]))
     return found
+
+
+def all_transactions(fin: Finance) -> list[TransactionView]:
+    """Todo o histórico decifrado: só para a exportação dos dados da pessoa (LGPD)."""
+    money = currencies(fin)
+    return [view(fin, row, money[row.account_id]) for row in fin.repo.transactions(fin.user_id)]
 
 
 def list_rules(fin: Finance) -> list[RuleView]:
