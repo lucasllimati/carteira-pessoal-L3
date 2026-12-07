@@ -113,7 +113,7 @@ export function DonutChart({
         x={SIZE / 2}
         y={SIZE / 2 - 6}
         textAnchor="middle"
-        className="fill-muted text-[11px]"
+        className="fill-muted text-xs"
         aria-hidden="true"
       >
         {shown ? shown.label.slice(0, 22) : totalLabel}

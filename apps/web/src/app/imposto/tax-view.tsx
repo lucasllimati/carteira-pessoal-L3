@@ -1,5 +1,6 @@
 "use client";
 
+import { moveTab } from "@/lib/tabs";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -49,7 +50,7 @@ export function TaxView() {
           )}
         </p>
         <div
-          role="group"
+          role="tablist"
           aria-label="Visão do imposto"
           className="bg-mist inline-flex rounded-full p-1 text-sm font-medium"
         >
@@ -57,7 +58,24 @@ export function TaxView() {
             <button
               key={option.value}
               type="button"
-              aria-pressed={tab === option.value}
+              role="tab"
+              aria-selected={tab === option.value}
+              tabIndex={tab === option.value ? 0 : -1}
+              data-tab={option.value}
+              onKeyDown={(event) => {
+                const next = moveTab(
+                  TABS.map((t) => t.value),
+                  tab,
+                  event.key,
+                );
+                if (next === null) return;
+                event.preventDefault();
+                setTab(next);
+                if (next === "annual") setAnnualOpened(true);
+                event.currentTarget.parentElement
+                  ?.querySelector<HTMLButtonElement>(`[data-tab="${next}"]`)
+                  ?.focus();
+              }}
               onClick={() => {
                 setTab(option.value);
                 if (option.value === "annual") setAnnualOpened(true);

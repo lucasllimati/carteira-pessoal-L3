@@ -211,3 +211,30 @@ def test_going_past_the_limit_is_over_with_a_negative_available() -> None:
     usage = limit_usage(Decimal("1000.00"), debt=Decimal("900.00"), upcoming=Decimal("300.00"))
 
     assert (usage.available, usage.status) == (Decimal("-200.00"), BudgetStatus.OVER)
+
+
+@pytest.mark.parametrize(
+    ("purchase", "closing", "due"),
+    [
+        (date(2028, 2, 10), date(2028, 2, 29), date(2028, 3, 5)),  # bissexto: fecha em 29/02
+        (date(2028, 2, 28), date(2028, 2, 29), date(2028, 3, 5)),  # véspera: ainda entra
+        (date(2028, 2, 29), date(2028, 3, 29), date(2028, 4, 5)),  # no dia: a seguinte
+        (date(2027, 2, 10), date(2027, 2, 28), date(2027, 3, 5)),  # não bissexto: 28/02
+        (date(2027, 2, 28), date(2027, 3, 29), date(2027, 4, 5)),  # 28/02 já é o fechamento
+        (date(2027, 1, 29), date(2027, 2, 28), date(2027, 3, 5)),  # janeiro pula para 28/02
+    ],
+)
+def test_a_card_closing_on_the_29th_in_february(purchase: date, closing: date, due: date) -> None:
+    invoice = invoice_of(purchase, closing_day=29, due_day=5)
+
+    assert (invoice.closing, invoice.due) == (closing, due)
+
+
+@pytest.mark.parametrize(
+    ("year", "closing"),
+    [(2028, date(2028, 2, 29)), (2027, date(2027, 2, 28)), (2100, date(2100, 2, 28))],
+)
+def test_the_march_invoice_of_a_card_closing_on_the_29th(year: int, closing: date) -> None:
+    invoice = invoice_closing_on(year, 3, closing_day=29, due_day=5)
+
+    assert (invoice.closing, invoice.due) == (closing, date(year, 3, 5))

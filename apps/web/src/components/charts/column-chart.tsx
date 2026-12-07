@@ -165,7 +165,7 @@ export function ColumnChart({
                   {valueLabels?.[index] && (
                     <span
                       aria-hidden="true"
-                      className="text-ink bg-surface pointer-events-none absolute left-1/2 z-[1] -translate-x-1/2 rounded px-1 text-xs font-medium whitespace-nowrap tabular-nums max-sm:text-[11px]"
+                      className="text-ink bg-surface pointer-events-none absolute left-1/2 z-[1] -translate-x-1/2 rounded px-1 text-xs font-medium whitespace-nowrap tabular-nums max-sm:text-xs"
                       style={{
                         bottom: `calc(${100 - axis + (labelBase(first + (stacked ? second : 0), marker, span) / span) * 100}% + 6px)`,
                       }}
@@ -289,7 +289,7 @@ function GridLine({ at, label, strong = false }: { at: number; label: string; st
       <div
         className={`mr-[4.5rem] border-t ${strong ? "border-muted/50" : "border-line border-dashed"}`}
       />
-      <span className="text-muted absolute right-0 w-[4.25rem] -translate-y-1/2 text-right text-[11px] tabular-nums">
+      <span className="text-muted absolute right-0 w-[4.25rem] -translate-y-1/2 text-right text-xs tabular-nums">
         {label}
       </span>
     </div>

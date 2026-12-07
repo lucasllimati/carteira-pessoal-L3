@@ -8,6 +8,7 @@ import {
   CalendarIcon,
   EntriesIcon,
   FamilyIcon,
+  FlagIcon,
   FixedIncomeIcon,
   ImportIcon,
   IncomeIcon,
@@ -36,7 +37,7 @@ const PORTFOLIO = [
   { href: "/renda-fixa", label: "Renda fixa e outros", Icon: FixedIncomeIcon },
   { href: "/reserva", label: "Reserva de emergência", Icon: ReserveIcon },
   { href: "/lancamentos", label: "Compras e vendas", Icon: EntriesIcon },
-  { href: "/importar", label: "Importar da B3", Icon: ImportIcon },
+  { href: "/importar", label: "Importar investimentos", Icon: ImportIcon },
   { href: "/carteiras", label: "Carteiras", Icon: WalletIcon },
   { href: "/familia", label: "Família: compartilhar carteira", Icon: FamilyIcon },
 ];
@@ -44,7 +45,7 @@ const PORTFOLIO = [
 const DAILY = [
   { href: "/financas", label: "Finanças: contas, cartões e gastos", Icon: BudgetIcon },
   { href: "/agenda", label: "Agenda: vencimentos e proventos", Icon: CalendarIcon },
-  { href: "/objetivos", label: "Objetivos com nome e prazo", Icon: TargetIcon },
+  { href: "/objetivos", label: "Objetivos com nome e prazo", Icon: FlagIcon },
 ];
 
 const LIST = "bg-surface divide-line flex flex-col divide-y overflow-hidden rounded-2xl";
