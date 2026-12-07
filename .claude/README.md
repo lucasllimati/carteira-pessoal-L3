@@ -14,7 +14,7 @@ Ensina o Claude Code a trabalhar neste projeto gastando o mínimo de contexto: o
 | `skills/<nome>/SKILL.md` | Quando a tarefa casa com a `description` ou você pede a skill | Só o corpo curto; `references/` sob demanda |
 | `agents/*.md` | Quando o Claude delega; roda em contexto isolado e devolve só a conclusão | Fora do contexto principal |
 | `commands/*.md` | Quando você digita `/<nome>` | Só ao usar |
-| `hooks/` | Executado pelo harness após Edit/Write; o modelo não lê | Zero |
+| `hooks/` | Executado pelo harness após Edit/Write e após comandos `git commit`/`push`/`merge`; o modelo não lê | Zero |
 
 ## settings.json
 
@@ -25,13 +25,14 @@ Configuração versionada e compartilhada (a pessoal fica em `settings.local.jso
   - **segredos:** leitura/escrita de `.env*`, `secrets/`, `*.pem`, `*.key`, `*.age` (isso inclui o `.env.example`, que deve ser editado à mão);
   - **economia de tokens:** `data/`, `uploads/`, `backups/`, `node_modules`, `.venv`, `.next`, builds, coverage, caches, notebooks e lockfiles;
   - **destrutivos:** `rm -rf`, force push, `--no-verify`, `git reset --hard`, `cat .env`, qualquer deploy para prod.
-- `hooks.PostToolUse`: após `Edit|Write|MultiEdit`, roda `hooks/format_file.py`.
+- `hooks.PostToolUse`: após `Edit|Write|MultiEdit`, roda `hooks/format_file.py`; após `Bash`, roda `hooks/check_conflicts.py` (só age em `git commit`, `push` ou `merge`).
 
 ## hooks/
 
 | Arquivo | O que faz |
 |---|---|
 | `format_file.py` | Lê o JSON do hook no stdin, pega `tool_input.file_path` e formata **só aquele arquivo**: `.py` → `ruff format` + `ruff check --fix`; `.sql` → `sqlfluff fix` (ambos com `uv run --no-sync`, para uma edição nunca disparar instalação/build de pacote sem confirmação); arquivos de `apps/web` → `prettier --write` chamado direto pelo `node` (no Windows o `pnpm` é um `.cmd`, que o subprocess não executa sem shell). Ignora caminhos fora do repositório. Nunca bloqueia: executável ausente ou erro vão para stderr e o exit é 0. |
+| `check_conflicts.py` | Depois de `git commit`, `push` ou `merge` numa branch que não é a `main`: `git fetch` e `git merge-tree` (sem tocar no working tree) contra a `origin/main` e a branch de cada PR aberto (`gh pr list`). Havendo conflito, devolve ao Claude os arquivos e o que fazer (merge da main e resolver; ou combinar a ordem de merge entre PRs). Nunca bloqueia: rede, `gh` ausente ou erro viram silêncio. |
 
 ## rules/ (carregadas por caminho)
 
