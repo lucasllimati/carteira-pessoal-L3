@@ -75,7 +75,7 @@ export function EmptyPortfolio() {
           className="bg-accent text-on-accent focus-visible:outline-accent inline-flex items-center gap-2 rounded-full px-5 py-3 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           <ImportIcon className="size-4" />
-          Importar da B3
+          Importar investimentos
         </Link>
         <Link
           href="/renda-fixa?novo=1"

@@ -4,6 +4,8 @@ import json
 from pathlib import Path
 
 import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
 from carteira.adapters.connectors.ofx.parser import (
     MAX_TRANSACTIONS,
@@ -138,3 +140,30 @@ def test_a_card_statement_says_it_is_a_card() -> None:
 
     assert (statement.kind, statement.account_number) == ("card", "5555444433332222")
     assert parse_ofx(_one("-1,00")).kind == "bank"
+
+
+@settings(max_examples=200)
+@given(st.data())
+def test_a_truncated_file_keeps_a_prefix_of_the_rows_or_is_a_file_error(
+    data: st.DataObject,
+) -> None:
+    """Arquivo cortado (download interrompido): nunca outro erro, nunca lançamento a mais
+    ou pela metade; só os lançamentos completos do começo, na ordem."""
+    content = (FIXTURES / "banco-v1.ofx").read_bytes()
+    full = parse_ofx(content).transactions
+    cut = data.draw(st.integers(0, len(content)))
+
+    try:
+        statement = parse_ofx(content[:cut])
+    except OfxFileError:
+        return
+
+    assert statement.transactions == full[: len(statement.transactions)]
+
+
+def test_a_file_cut_before_the_first_row_has_no_rows() -> None:
+    content = (FIXTURES / "banco-v1.ofx").read_bytes()
+
+    statement = parse_ofx(content[: content.upper().find(b"<STMTTRN>")])
+
+    assert (statement.transactions, statement.errors) == ([], [])

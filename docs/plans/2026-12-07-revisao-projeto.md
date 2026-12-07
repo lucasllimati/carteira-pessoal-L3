@@ -18,7 +18,7 @@ dele (ver [pendências](2026-12-07-pendencias.md)).
 | ~~Alta~~ feito | ~~`list_ledger` relê o ledger inteiro a cada importação, lançamento, edição e exclusão (até 2 vezes por operação)~~ | Feito: ver "Ledger só dos ativos tocados" abaixo |
 | Alta      | Rotas de leitura (histórico, retorno, número mágico, proventos) refazem o cálculo todo                             | Memoizar por versão do ledger: **não implementado**, ver abaixo; guardar posição por mês (reconstruível) segue aberto |
 | Média     | `audit_events` sem retenção; exportação traz tudo                                                                  | Dono decide a retenção (D3); paginar a exportação                                         |
-| Média     | `transactions` de Finanças sem período obrigatório decifra tudo                                                    | Período obrigatório ou paginação por chave                                                |
+| Média     | ~~`transactions` de Finanças sem período obrigatório decifra tudo~~ (feito)                                        | `month` obrigatório (1971 a 2099); o caso de uso exige período; exportação à parte        |
 | Média     | Limpeza de sessões, desafios e links de redefinição vencidos só ocorre dentro do login                             | Tarefa periódica                                                                          |
 | Média     | `list_ledger_for_tax` lê tudo a cada apuração                                                                      | Cachear por mês fechado                                                                   |
 | Baixa     | Conferir índices `CONCURRENTLY` nas migrações em tabelas grandes; passo mensal de restauração no runbook de backup |                                                                                           |
@@ -62,13 +62,13 @@ guardar a posição por mês (reconstruível do ledger), como a sugestão origin
 
 ## UX e UI
 
-| Gravidade | Achado                                                                                                                        | Sugestão                                               |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| Alta      | Finanças fora da barra de baixo do celular                                                                                    | Trocar Proventos por Finanças ou destacar em Mais      |
-| Alta      | `window.confirm` nativo para excluir e substituir (6 lugares)                                                                 | `ConfirmDialog` sobre o `Modal`; ou desfazer por 5 s   |
-| Média     | Texto de 11 px em eixos e rótulos; abas que rolam sem indício e com `aria-pressed` em vez de `tablist`                        | Mínimo de 12 px; gradiente na borda; semântica de abas |
-| Média     | "Importar da B3", "Importar investimentos" e "Extrato do banco" parecem iguais; Metas por ativo e Objetivos com o mesmo ícone | Nomes e ícones distintos                               |
-| Baixa     | Abertura de Finanças com jargão (OFX); rótulo do olho com leitura dupla                                                       | Frase com a ação primeiro                              |
+| Gravidade | Achado                                                                                                                        | Sugestão                                                                                       |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Alta      | Finanças fora da barra de baixo do celular                                                                                    | Trocar Proventos por Finanças ou destacar em Mais                                              |
+| Alta      | `window.confirm` nativo para excluir e substituir (6 lugares)                                                                 | `ConfirmDialog` sobre o `Modal`; ou desfazer por 5 s                                           |
+| Média     | Texto de 11 px em eixos e rótulos; abas que rolam sem indício e com `aria-pressed` em vez de `tablist`                        | Mínimo de 12 px; gradiente na borda; semântica de abas (feito em 07/12: `feat/ux-a11y-polish`) |
+| Média     | "Importar da B3", "Importar investimentos" e "Extrato do banco" parecem iguais; Metas por ativo e Objetivos com o mesmo ícone | Nomes e ícones distintos (feito em 07/12: `feat/ux-a11y-polish`)                               |
+| Baixa     | Abertura de Finanças com jargão (OFX); rótulo do olho com leitura dupla                                                       | Frase com a ação primeiro (feito em 07/12: `feat/ux-a11y-polish`)                              |
 
 ## Testes
 
