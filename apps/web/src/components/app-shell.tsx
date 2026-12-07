@@ -29,6 +29,7 @@ import {
   PlusIcon,
   PositionsIcon,
   TargetIcon,
+  FlagIcon,
   ReserveIcon,
   TaxIcon,
   WalletIcon,
@@ -70,7 +71,7 @@ const GROUPS: { label: string | null; items: NavItem[] }[] = [
     items: [
       { href: "/financas", label: "Finanças", Icon: BudgetIcon },
       { href: "/agenda", label: "Agenda", Icon: CalendarIcon },
-      { href: "/objetivos", label: "Objetivos", Icon: TargetIcon },
+      { href: "/objetivos", label: "Objetivos", Icon: FlagIcon },
     ],
   },
   {
@@ -84,7 +85,7 @@ const GROUPS: { label: string | null; items: NavItem[] }[] = [
     label: "Dados",
     items: [
       { href: "/lancamentos", label: "Compras e vendas", Icon: EntriesIcon },
-      { href: "/importar", label: "Importar da B3", Icon: ImportIcon },
+      { href: "/importar", label: "Importar investimentos", Icon: ImportIcon },
       { href: "/carteiras", label: "Carteiras", Icon: WalletIcon },
       { href: "/familia", label: "Família", Icon: FamilyIcon },
     ],
@@ -265,7 +266,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 type="button"
                 onClick={toggleHidden}
                 aria-pressed={hidden}
-                aria-label={hidden ? "Mostrar valores" : "Ocultar valores"}
+                aria-label="Ocultar valores"
                 className="border-line bg-surface hover:bg-mist focus-visible:outline-brand flex items-center gap-2 rounded-full border px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
               >
                 {hidden ? <EyeOffIcon className="size-4" /> : <EyeIcon className="size-4" />}
@@ -322,7 +323,7 @@ function MobileLink({ item, pathname }: { item: NavItem; pathname: string }) {
     <Link
       href={item.href}
       aria-current={active ? "page" : undefined}
-      className={`relative flex flex-col items-center gap-1 pt-3 pb-2.5 text-[11px] font-medium ${
+      className={`relative flex flex-col items-center gap-1 pt-3 pb-2.5 text-xs font-medium ${
         active ? "text-ink" : "text-muted"
       }`}
     >

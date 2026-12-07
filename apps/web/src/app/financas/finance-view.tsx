@@ -1,5 +1,6 @@
 "use client";
 
+import { moveTab } from "@/lib/tabs";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
@@ -99,11 +100,11 @@ export function FinanceView() {
       <h1 className="sr-only">Finanças</h1>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <p className="text-muted max-w-prose text-sm">
-          Contas, gastos e receitas do dia a dia. Importe o extrato OFX do banco ou lance à mão; as
-          categorias aprendem com as suas correções. Descrições ficam cifradas.
+          Importe o extrato do banco ou lance à mão as contas, os gastos e as receitas do dia a dia.
+          As categorias aprendem com as suas correções, e as descrições ficam cifradas.
         </p>
         <div
-          role="group"
+          role="tablist"
           aria-label="Parte de Finanças"
           // No celular, uma faixa que rola de lado (em vez de três linhas de abas).
           className="bg-mist relative flex max-w-full overflow-x-auto rounded-full p-1 text-sm font-medium"
@@ -112,7 +113,23 @@ export function FinanceView() {
             <button
               key={option.value}
               type="button"
-              aria-pressed={tab === option.value}
+              role="tab"
+              aria-selected={tab === option.value}
+              tabIndex={tab === option.value ? 0 : -1}
+              data-tab={option.value}
+              onKeyDown={(event) => {
+                const next = moveTab(
+                  TABS.map((t) => t.value),
+                  tab,
+                  event.key,
+                );
+                if (next === null) return;
+                event.preventDefault();
+                setTab(next);
+                event.currentTarget.parentElement
+                  ?.querySelector<HTMLButtonElement>(`[data-tab="${next}"]`)
+                  ?.focus();
+              }}
               ref={tab === option.value ? showInStrip : undefined}
               onClick={() => setTab(option.value)}
               className={`focus-visible:outline-brand min-h-11 shrink-0 rounded-full px-4 py-1.5 focus-visible:outline-2 focus-visible:-outline-offset-2 sm:min-h-0 ${
