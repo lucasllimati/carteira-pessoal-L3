@@ -3,7 +3,7 @@
 Comece por **[fluxos.md](fluxos.md)**: como tudo se conecta (desenvolvimento, Claude Code, dados, segurança, documentação).
 
 | Item | Conteúdo | Atualize quando |
-|---|---|---|
+| --- | --- | --- |
 | `fluxos.md` | Visão ponta a ponta de todos os fluxos, com diagramas | Mudar processo, pipeline, camada ou ferramenta |
 | `roadmap.md` | Fases 0 a 4 e o que entra em cada uma | Concluir ou repriorizar uma fase |
 | `adr` | Decisões de arquitetura numeradas (skill `adr`) | Tomar ou rever uma decisão relevante |

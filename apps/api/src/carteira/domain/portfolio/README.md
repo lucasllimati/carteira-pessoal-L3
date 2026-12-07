@@ -1,7 +1,7 @@
 # carteira.domain.portfolio: carteira derivada do ledger
 
 | Arquivo | Para que serve |
-|---|---|
+| --- | --- |
 | `position.py` | `build_portfolio(lançamentos)` processa o ledger e devolve `PortfolioState` com as posições abertas (`Position`: quantidade, custo total, `average_cost` e `cost_pending`) e os resultados realizados (`SaleResult`: quantidade, valor líquido da venda `proceeds`, custo baixado `cost_basis`, `profit` e `cost_pending`). `replay(lançamentos)` reproduz o mesmo processamento passo a passo (`ReplayStep`: lançamento + resultado da venda, quando houver); é a base das séries no tempo. `positions_at(lançamentos, datas)` tira uma foto (cópia) das posições abertas no fim de cada data, numa passada só: base da série de valor no tempo. `apply_candidates(salvos, novos)` → `CandidateOutcome` (índices aceitos e recusados com motivo): usado na importação do extrato de Movimentação, que costuma começar no meio do histórico. |
 | `profile.py` | Cadastro do ativo para a distribuição: `Region` (nacional, internacional), `default_region` (dólar ou BDR, stock, ETF do exterior e REIT = internacional), `clean_label` (aparado, espaços repetidos viram um, sem caractere de controle nem invisível, com limite: 60 para setor e segmento, 80 para gestora), `Industry` (setor, subsetor, segmento da B3) e a porta `IndustryProvider`/`IndustryFetch`. `clean_label` recusa também surrogate solto, uso privado e não atribuído. `FundInfo`/`FundFetch`/`FundRegistryProvider` (gestora e administrador da CVM) e `MAX_ADMINISTRATOR`. |
 | `classes.py` | `AssetClass` (Ações, FIIs, ETFs, BDRs, Tesouro Direto e Fundos em reais; Stocks, ETFs exterior e REITs em dólares; Renda fixa, Cripto, Saldo em conta e Outros nas duas), `classes_for(moeda)` (ordem de exibição por moeda), `require_class_for_currency` e `suggest_asset_class(ticker, moeda)`: em BRL, final 3 a 8 → Ações, 32/33/34/35/39 → BDRs, 11 → FIIs, salvo listas curtas de ETFs e units (ações); em USD, listas curtas de ETFs e REITs, o resto Stocks. É só sugestão: a escolha da pessoa vence. `is_unit_ticker` (final 11 da B3; na classe Ações, unit), usado pelo IR para avisar units em mês isento. `is_fixed_income_etf` (IMAB11, IRFM11, FIXA11, B5P211, DEBB11): ETF de renda fixa, fora da apuração mensal. |
@@ -17,7 +17,7 @@
 ## Regras do `build_portfolio`
 
 | Lançamento | Efeito |
-|---|---|
+| --- | --- |
 | Compra | Quantidade += q; custo total += preço × q + custos da operação |
 | Venda | Exige posição suficiente (venda a descoberto não é suportada). O preço médio **não muda**: baixa o custo proporcional (custo total × q ÷ quantidade) e registra o resultado = (preço × q − custos) − custo baixado. Vender tudo baixa o custo exato e fecha a posição. |
 | Desdobro (`CorporateEvent`) | Quantidade += ações recebidas; custo total mantido. Exige posição (`NoPositionError`). |

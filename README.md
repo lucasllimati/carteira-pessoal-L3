@@ -12,7 +12,7 @@ Plataforma pessoal (e familiar) para controlar **todos os investimentos e as fin
 ## Stack
 
 | Camada | Tecnologia | Situação |
-|---|---|---|
+| --- | --- | --- |
 | API e motor de cálculo | Python 3.12, FastAPI, SQLAlchemy 2, Alembic, Pydantic v2 | instalado |
 | Banco | PostgreSQL 16 (Docker) | instalado |
 | Web | Next.js 16 (App Router), React 19, TypeScript, Tailwind 4 | instalado |
@@ -62,7 +62,7 @@ A carteira fica salva na sua conta: recarregar a página ou voltar outro dia man
 Cada pasta tem um README explicando seus arquivos. Visão ponta a ponta em **[docs/fluxos.md](docs/fluxos.md)**.
 
 | Pasta | Conteúdo |
-|---|---|
+| --- | --- |
 | `apps` | Aplicações: `api` (Python) e `web` (Next.js) |
 | `docs` | Fluxos, ADRs, regras fiscais, segurança, glossário, dados, runbooks, roadmap |
 | `scripts` | Ferramentas do repositório (verificação de docs, audit de dependências) |
@@ -73,7 +73,7 @@ Cada pasta tem um README explicando seus arquivos. Visão ponta a ponta em **[do
 ## Arquivos da raiz
 
 | Arquivo | Para que serve |
-|---|---|
+| --- | --- |
 | `CLAUDE.md` | Instruções carregadas pelo Claude Code em toda sessão (comandos, mapa, regras inegociáveis) |
 | `pyproject.toml` | Raiz do workspace uv: dependências de dev e configuração de ruff, mypy, pytest, coverage e sqlfluff |
 | `uv.lock` | Versões travadas das dependências Python (gerado pelo uv; não editar à mão) |

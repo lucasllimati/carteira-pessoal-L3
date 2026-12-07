@@ -3,7 +3,7 @@
 Cobre compras e vendas em bolsa de todas as corretoras brasileiras (XP, Rico, Nubank) num só arquivo (ADR 0002).
 
 | Arquivo | Para que serve |
-|---|---|
+| --- | --- |
 | `parser.py` | `parse_b3_negociacao(bytes) -> ParseResult`. Abre o .xlsx com openpyxl em modo somente leitura (XML lido via `defusedxml`), localiza as colunas pelo nome no cabeçalho e converte cada linha em `Trade` em BRL. |
 
 ## Como obter o arquivo

@@ -15,8 +15,8 @@
 ## Alternativas consideradas
 
 | Alternativa | Por que não |
-|---|---|
-| | |
+| --- | --- |
+|  |  |
 
 ## Consequências
 

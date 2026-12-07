@@ -1,7 +1,7 @@
 # carteira.api: camada HTTP (FastAPI)
 
 | Arquivo | Para que serve |
-|---|---|
+| --- | --- |
 | `middleware.py` | `BodySizeLimitMiddleware`: recusa com 413 corpos acima de 2 MB + 64 KB antes do parse (10 MB + 64 KB na prévia das notas de corretagem, que recebe vários PDFs, e mais o tamanho das escolhas na gravação), pelo `Content-Length` declarado e pela contagem dos bytes recebidos (cobre envio chunked). |
 | `formatting.py` | Números na borda HTTP como string decimal, com arredondamento explícito (`cents`, `money_out`, `pct_out`, `plain`, e `index`/`index_out` para os índices em base 100 com 4 casas). |
 | `deps.py` | Dependências: uma transação de banco por requisição (`get_db`), `current_user_id` (sempre da sessão do cookie; 401 sem sessão válida), `logged_in_user_id` (o mesmo login, mas com transação própria que fecha antes da rota: para rotas que não usam o banco e esperam um terceiro lento, como os indicadores do mercado, sem prender conexão do pool), `client_ip` (endereço da conexão; headers forjáveis são ignorados), repositórios e `require_web_client` (anti-CSRF: header `X-Carteira-Client: web` e recusa de `Sec-Fetch-Site: cross-site`). Repositórios por requisição (`users`, `sessions`, `ledger`, `assets`, `allocation`, `income`, `asset_goals`, `audit`, `events`, `holdings`, `reserve`, `index_rates` e o pacote `import_repositories` da importação, todos na mesma transação), `get_rate_provider` (CDI do Banco Central, um por processo; `None` com `BENCHMARKS_ENABLED=false`; substituível nos testes) e `today` (data de hoje no fuso do app, com UTC−3 fixo se o sistema não tiver a base de fusos; substituível nos testes). `tax` (repositório do prejuízo a compensar inicial). `two_factor` (repositório da verificação em duas etapas). **Carteira ativa (ADR 0009):** `current_portfolio` / `CurrentPortfolio` lê o header `X-Carteira-Portfolio` e só aceita uma carteira da pessoa da sessão (formato inválido, apagada ou alheia = 404 "Carteira não encontrada."); sem o header, a principal. `main_portfolio` / `MainPortfolio` é sempre a principal. As fábricas `ledger`, `income`, `events`, `holdings`, `allocation`, `asset_settings` e `import_repositories` usam a carteira ativa; `main_ledger`, `main_income` e `main_holdings` (imposto e reserva) usam a principal; `portfolios` dá o `PortfolioRepository`. `current_portfolio` levanta `PortfolioNotFoundError`, que o `main.py` responde como 404 `{detail: "Carteira não encontrada.", code: "portfolio_not_found"}`; o mesmo código sai quando a FK composta `fk_*__portfolios` recusa uma gravação porque a carteira foi apagada no meio (outra aba). `person_ledger` (pessoa inteira, sem carteira) para rotas de dado por pessoa que só precisam do lock (lista de acompanhamento, exclusão da conta): um header velho não as bloqueia. `resolve_portfolio` (a conferência da carteira do header, para rotas que abrem a própria transação) e `PortfolioHeader`. |
@@ -19,7 +19,7 @@
 ## Rotas atuais
 
 | Método | Caminho | Auth | Ambientes | Resposta |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | GET | `/health` | Não | todos | `{"status": "ok", "version": "<versão>"}`, usado por healthcheck e DAST |
 | GET | `/docs`, `/redoc`, `/openapi.json` | Não | só `local` e `test` | Documentação interativa e esquema OpenAPI (404 em staging/prod) |
 | POST | `/auth/register`, `/auth/login`, `/auth/login/2fa`, `/auth/logout` | — | todos (cadastro só em local) | Conta, sessão e a segunda etapa do login com 2FA ([routes/README.md](routes/README.md)) |

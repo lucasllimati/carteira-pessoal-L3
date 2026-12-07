@@ -3,7 +3,7 @@
 > Este arquivo se chama `SOBRE.md` e não `README.md` de propósito: o GitHub exibe `.github/README.md` no lugar do README da raiz na página do repositório.
 
 | Item | Para que serve |
-|---|---|
+| --- | --- |
 | `workflows` | Pipelines do GitHub Actions (CI, segurança, release). Detalhes em [workflows/README.md](workflows/README.md). |
 | `CODEOWNERS` | Quem precisa aprovar PRs por caminho. Hoje usa o placeholder `@OWNER`; troque pelo seu usuário. As áreas críticas (motor fiscal, `core/`, `docs/fiscal/`, `.github/`) estão listadas à parte para exigir revisão explícita. |
 | `dependabot.yml` | Atualizações automáticas, sempre **agrupadas** (um PR por ecossistema): Python (uv) e JS (pnpm) semanais; GitHub Actions e imagens Docker da API mensais, mantendo SHAs e digests fixados. **Não** propõe troca de versão do Python (minor/major da imagem `python`): isso exige mudar `requires-python`, `uv.lock` e CI juntos e é decisão de projeto. O TypeScript 7 (major) fica de fora até o typescript-eslint suportar: a subida automática para 7.0.2 quebrou o lint da CI em 2026-11-19. |
@@ -12,7 +12,7 @@
 ## Configurações do repositório (já aplicadas)
 
 | Configuração | Valor | Efeito |
-|---|---|---|
+| --- | --- | --- |
 | Visibilidade | público (desde 06/12/2026) | Qualquer pessoa vê o código e o histórico; dados reais nunca entram no repositório |
 | Automatically delete head branches (`delete_branch_on_merge`) | ligado | A branch do PR é apagada no GitHub assim que o PR é mergeado na `main`; não ficam branches antigas acumuladas |
 

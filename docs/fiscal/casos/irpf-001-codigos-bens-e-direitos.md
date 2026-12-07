@@ -6,8 +6,8 @@
 
 ## Entrada
 
-| classe | | | |
-|---|---|---|---|
+| classe |  |  |  |
+| --- | --- | --- | --- |
 | ação | BDR | FII | ETF |
 
 ## Cálculo

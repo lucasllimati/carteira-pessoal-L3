@@ -35,14 +35,14 @@ flowchart TD
 
 Depois do merge não sobram versões paralelas: o GitHub apaga a branch remota (`delete_branch_on_merge`), o `git pull` com `fetch.prune` limpa a referência e a branch local é removida com `git branch -d` (ou `commit-commands:clean_gone` para todas de uma vez).
 
-| Etapa       | Ferramenta                                   | Onde está definida                  |
-| ----------- | -------------------------------------------- | ----------------------------------- |
-| Planejar    | `superpowers:brainstorming`, `writing-plans` | `.claude/commands/new-feature.md`   |
-| Implementar | TDD, skills do projeto                       | `.claude/skills/`, `.claude/rules/` |
-| Formatar    | Hook PostToolUse                             | `.claude/hooks/format_file.py`      |
-| Commitar    | pre-commit (14 hooks)                        | `.pre-commit-config.yaml`           |
-| Integrar    | GitHub Actions                               | `.github/workflows/`                |
-| Versionar   | release-please                               | `.github/workflows/release.yml`     |
+| Etapa | Ferramenta | Onde está definida |
+| --- | --- | --- |
+| Planejar | `superpowers:brainstorming`, `writing-plans` | `.claude/commands/new-feature.md` |
+| Implementar | TDD, skills do projeto | `.claude/skills/`, `.claude/rules/` |
+| Formatar | Hook PostToolUse | `.claude/hooks/format_file.py` |
+| Commitar | pre-commit (14 hooks) | `.pre-commit-config.yaml` |
+| Integrar | GitHub Actions | `.github/workflows/` |
+| Versionar | release-please | `.github/workflows/release.yml` |
 
 ## 2. Claude Code
 

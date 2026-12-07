@@ -7,7 +7,7 @@ Esforço: P (horas), M (um dia), G (vários dias). Situação: **corrigir** (em 
 ## Alta gravidade
 
 | # | Achado | Quem | Esforço | Conferido | Situação |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | 1 | Objetivo ou meta com prazo no mês atual aparece como "Prazo vencido" desde o dia 1 | UX, testes | P | sim | corrigir |
 | 2 | Cache do CDI com buraco no meio não é completado: CDI sai baixo e o "% do CDI" inflado | testes | M | sim | corrigir |
 | 3 | `pnpm start:all` migra o banco real sem backup antes | dados | P | sim | corrigir |
@@ -23,7 +23,7 @@ Esforço: P (horas), M (um dia), G (vários dias). Situação: **corrigir** (em 
 ## Média gravidade
 
 | # | Achado | Quem | Esforço |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 12 | FGC: o emissor lido do nome pode ser o ano ou a taxa; apelidos do mesmo banco não se juntam | testes | M |
 | 13 | Fatura vencida há 2 meses ou mais some da Agenda | testes | M |
 | 14 | "Para terceiros (a receber)" conta como gasto nas médias e na poupança | métricas | M |
@@ -69,7 +69,7 @@ Convite de cadastro, reserva travada, aluguel por nota, `backup-check` completo,
 ## Ideias novas
 
 | Ideia | Depende do dono? |
-|---|---|
+| --- | --- |
 | "O que atualizar este mês": data do último dado de cada fonte, com botão de envio | não |
 | Cascata "por que meu patrimônio mudou no mês" (sobra, valorização, proventos, câmbio) | não |
 | Escada de liquidez: quanto dá para usar hoje, em 30, 90 dias e depois | prazo de resgate de cada investimento |

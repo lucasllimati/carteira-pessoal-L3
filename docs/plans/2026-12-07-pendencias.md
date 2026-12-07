@@ -7,7 +7,7 @@ item abaixo, marque-o e registre o PR.
 ## Decisões
 
 | # | Pendência | Recomendação | Status |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | D1 | "Para terceiros (a receber)" fica fora das médias de gasto e da taxa de poupança? | Sim | aberto |
 | D2 | Item 15: gasto médio contra a cobertura da reserva (depende de D1) | Fazer depois de D1 | aberto |
 | D3 | Retenção da auditoria | 2 anos | aberto |
@@ -17,7 +17,7 @@ item abaixo, marque-o e registre o PR.
 ## Material ou conta que só o dono tem
 
 | # | Pendência | Como conseguir | Status |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | M1 | IRPF do aluguel (texto oficial 2026) | Perguntão do IRPF da Receita; colar o trecho e o link | aberto |
 | M2 | Arquivo "Posição" da B3 anonimizado | Portal do Investidor, Extratos; anonimizar e guardar em `anonimizado` | aberto |
 | M3 | CSV de corretora estrangeira anonimizado | Exportar o histórico, remover nome e conta | aberto |

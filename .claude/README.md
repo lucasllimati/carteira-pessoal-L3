@@ -7,7 +7,7 @@ Ensina o Claude Code a trabalhar neste projeto gastando o mínimo de contexto: o
 ## Como o Claude carrega cada parte
 
 | Parte | Quando entra no contexto | Custo |
-|---|---|---|
+| --- | --- | --- |
 | `CLAUDE.md` (raiz) | Sempre, no início da sessão | Fixo; por isso é curto |
 | `settings.json` | Sempre (lido pelo harness, não pelo modelo) | Zero |
 | `rules/*.md` | Automaticamente quando o arquivo em edição casa com o `paths:` da regra | Só a regra relevante |
@@ -30,14 +30,14 @@ Configuração versionada e compartilhada (a pessoal fica em `settings.local.jso
 ## hooks/
 
 | Arquivo | O que faz |
-|---|---|
+| --- | --- |
 | `format_file.py` | Lê o JSON do hook no stdin, pega `tool_input.file_path` e formata **só aquele arquivo**: `.py` → `ruff format` + `ruff check --fix`; `.sql` → `sqlfluff fix` (ambos com `uv run --no-sync`, para uma edição nunca disparar instalação/build de pacote sem confirmação); arquivos de `apps/web` → `prettier --write` chamado direto pelo `node` (no Windows o `pnpm` é um `.cmd`, que o subprocess não executa sem shell). Ignora caminhos fora do repositório. Nunca bloqueia: executável ausente ou erro vão para stderr e o exit é 0. |
 | `check_conflicts.py` | Depois de `git commit`, `push` ou `merge` numa branch que não é a `main`: `git fetch` e `git merge-tree` (sem tocar no working tree) contra a `origin/main` e a branch de cada PR aberto (`gh pr list`). Havendo conflito, devolve ao Claude os arquivos e o que fazer (merge da main e resolver; ou combinar a ordem de merge entre PRs). Nunca bloqueia: rede, `gh` ausente ou erro viram silêncio. |
 
 ## rules/ (carregadas por caminho)
 
 | Arquivo | Vale para | Conteúdo |
-|---|---|---|
+| --- | --- | --- |
 | `python.md` | `apps/api/**/*.py` | Camadas, tipagem estrita, erros, logging sem PII |
 | `money-and-dates.md` | código da API, migrações, web | `Decimal`, `NUMERIC`, moeda, câmbio datado, fuso horário |
 | `sql.md` | `*.sql`, migrações, persistência | Nomes, `user_id`, colunas obrigatórias, proibido `SELECT *`, upsert, migrações |
@@ -52,7 +52,7 @@ Configuração versionada e compartilhada (a pessoal fica em `settings.local.jso
 Cada skill é uma pasta com `SKILL.md` (quando usar + passos) e, se precisar, `references/` com detalhes carregados só quando necessário.
 
 | Skill | Use quando |
-|---|---|
+| --- | --- |
 | `tax-rules` | Criar/alterar cálculo de IR, DARF, IRPF; regras por categoria com status `confirmar` |
 | `new-connector` | Nova fonte de dados (B3, OFX, notas, template, Pluggy, provedores de mercado) |
 | `new-endpoint` | Criar/alterar rota HTTP com authz e teste de isolamento |
@@ -68,7 +68,7 @@ Cada skill é uma pasta com `SKILL.md` (quando usar + passos) e, se precisar, `r
 ## agents/ (contexto isolado)
 
 | Arquivo | Ferramentas | Delegue quando |
-|---|---|---|
+| --- | --- | --- |
 | `code-reviewer.md` | só leitura | Revisar diff antes do PR |
 | `test-writer.md` | leitura + escrita + bash | Escrever testes para código existente |
 | `security-auditor.md` | só leitura | Mudanças em auth, rotas, uploads, conectores, cripto, infra |
@@ -85,7 +85,7 @@ Cada skill é uma pasta com `SKILL.md` (quando usar + passos) e, se precisar, `r
 ## commands/ (atalhos `/nome`)
 
 | Arquivo | Comando | Faz |
-|---|---|---|
+| --- | --- | --- |
 | `review.md` | `/review` | Revisão do diff com os agentes certos |
 | `commit.md` | `/commit` | Mensagem Conventional Commits detalhada + commit |
 | `doc-connector.md` | `/doc-connector <nome>` | README do conector + dicionário de dados |

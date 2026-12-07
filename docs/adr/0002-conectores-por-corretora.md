@@ -13,7 +13,7 @@ As corretoras e bancos em uso são **XP, Rico, Nubank (NuInvest + conta) e Nomad
 Implementar os conectores nesta ordem:
 
 | # | Conector | Cobre | Observação |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | **Excel da Área do Investidor B3** (negociação, movimentação, posição) | Todas as corretoras BR (XP, Rico, Nubank): compras, vendas, proventos, eventos, Tesouro | Base do MVP. Não traz corretagem/emolumentos |
 | 2 | **Template próprio CSV/XLSX** (BR e exterior) | Nomad e qualquer fonte sem conector, mais ajustes manuais | Garante cobertura total desde o MVP |
 | 3 | **OFX** | Conta Nubank e demais bancos (central financeira) | Padrão aberto; parser com `defusedxml` |
@@ -26,7 +26,7 @@ Regras comuns: idempotência por `dedupe_key`, fixtures só anonimizadas, um REA
 ## Alternativas consideradas
 
 | Alternativa | Por que não |
-|---|---|
+| --- | --- |
 | Começar pelas notas de corretagem | Cobrem só parte do histórico e exigem um parser por layout; a B3 cobre todas as corretoras de uma vez |
 | Só Pluggy | Depende de terceiro e do escopo de dados de investimento disponível; fica como opcional |
 | Scraping das corretoras | Viola termos de uso, é frágil e exigiria guardar credenciais |

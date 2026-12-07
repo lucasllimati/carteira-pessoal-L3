@@ -7,7 +7,7 @@
 ## Entrada
 
 | data | operação | ativo | valor | resultado |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 06/05/2026 | venda | ação | R$ 10.000,00 | resultado −R$ 1.000,00 |
 | 03/06/2026 | venda | ação | R$ 30.000,00 | resultado R$ 2.000,00 |
 

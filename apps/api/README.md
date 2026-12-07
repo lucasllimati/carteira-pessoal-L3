@@ -3,7 +3,7 @@
 Pacote Python `carteira-api` (import `carteira`), membro do workspace uv da raiz.
 
 | Item | Para que serve |
-|---|---|
+| --- | --- |
 | `src` | Código-fonte em *src layout*: `src/carteira/` (ver [src/carteira/README.md](src/carteira/README.md)). |
 | `tests` | Testes pytest espelhando `src/` (ver [tests/README.md](tests/README.md)). |
 | `alembic.ini` | Configuração do Alembic (sem URL nem senha; a URL vem do `.env`). |
@@ -14,7 +14,7 @@ Pacote Python `carteira-api` (import `carteira`), membro do workspace uv da raiz
 ## Dependências de runtime e por quê
 
 | Pacote | Uso |
-|---|---|
+| --- | --- |
 | fastapi, uvicorn | Servidor HTTP e rotas |
 | pydantic-settings | Configuração tipada lida do ambiente |
 | sqlalchemy, alembic, psycopg | ORM, migrações e driver PostgreSQL |

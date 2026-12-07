@@ -9,7 +9,7 @@
 Nota de venda de R$ 550,00 com R$ 0,18 de taxas.
 
 | "I.R.R.F. s/ operações" | "Líquido para" | o IRRF saiu do dinheiro? | o que o IR usa |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | R$ 0,02 | R$ 549,80 (550,00 − 0,18 − 0,02) | sim | R$ 0,02 da nota |
 | R$ 0,02 | R$ 549,82 (550,00 − 0,18) | não | a estimativa, como sem nota |
 | R$ 0,00 | R$ 549,82 | a nota diz que nada foi retido | zero |

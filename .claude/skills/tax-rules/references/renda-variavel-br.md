@@ -3,7 +3,7 @@
 Validado em 20/11/2026 nas fontes oficiais. `confirmado` = conferido; `aberta` = ver `docs/fiscal/duvidas.md`. Implementado em `apps/api/src/carteira/domain/tax/` (regras versionadas em `rules.py`).
 
 | Categoria | Alíquota | Isenção | IRRF | Compensação | Fonte | Status |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | Ações, operações comuns | 15% | Alienações de ações no mês ≤ R$ 20.000 (só ações; ouro tem limite próprio) | 0,005% da alienação | Com qualquer operação comum (à vista, opções, futuro, termo) | Lei 11.033/2004, arts. 2º, II e 3º, I; IN RFB 1.585/2015, arts. 57, 59, 63 e 64; Perguntão 2026, perguntas 706, 707 e 709 | confirmado |
 | Day trade | 20% | Nenhuma | 1% do resultado | Só com day trade | IN RFB 1.585/2015, art. 65 | confirmado (não implementado: o ledger recusa day trade) |
 | FII / Fiagro | 20% | Nenhuma | 0,005% da alienação | Só com FII/Fiagro | Lei 8.668/1993, arts. 18 e 20-D; IN RFB 1.585/2015, arts. 37 e 63 | confirmado (Fiagro: compensação parcial, dúvida 13) |

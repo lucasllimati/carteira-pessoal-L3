@@ -7,7 +7,7 @@
 ## Entrada
 
 | data | quantidade | custo |
-|---|---|---|
+| --- | --- | --- |
 | 31/12/2025 | 1.500 ações ITSA4 | custo total R$ 15.225,75 |
 
 ## Cálculo

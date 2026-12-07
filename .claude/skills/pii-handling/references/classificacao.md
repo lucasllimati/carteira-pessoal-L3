@@ -1,7 +1,7 @@
 # Classificação de dados
 
 | Nível | Exemplos | Armazenamento | Log | Exibição |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | P0 segredo | Senha, segredo TOTP, tokens/credenciais de conector, chave mestra | Hash Argon2id (senha) ou AES-GCM; chave mestra só em env | Nunca | Nunca |
 | P1 identificador | CPF, nº de conta/agência, nº de cartão, código de cliente na corretora, arquivos importados | AES-GCM por usuário + HMAC para busca | Nunca | Mascarado |
 | P2 financeiro | Valores, posições, transações, proventos, IR | Claro no banco (disco cifrado), isolado por `user_id` | Só agregados sem valor | Normal, com modo "ocultar valores" |

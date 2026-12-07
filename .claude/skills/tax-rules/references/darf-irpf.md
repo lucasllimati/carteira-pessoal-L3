@@ -13,7 +13,7 @@ Validado em 20/11/2026. Implementado em `apps/api/src/carteira/domain/tax/` (`mo
 ## IRPF: Bens e Direitos (tabela do programa IRPF 2026, ano-calendário 2025)
 
 | Ativo | Grupo.Código | Status |
-|---|---|---|
+| --- | --- | --- |
 | Ações no Brasil | 03.01 | confirmado |
 | BDR | 04.04 | confirmado |
 | FII | 07.03 | confirmado |
@@ -33,7 +33,7 @@ Validado em 20/11/2026. Implementado em `apps/api/src/carteira/domain/tax/` (`mo
 ## IRPF: rendimentos (programa IRPF 2026)
 
 | Rendimento | Ficha | Código | Status |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Dividendos | Isentos | 09 | confirmado |
 | Rendimentos de FII e Fiagro | Isentos | 99 (Outros) | confirmado (condições de isenção: dúvida 12) |
 | Lucro em vendas de ações ≤ R$ 20 mil/mês | Isentos | 20 (ouro: 21) | confirmado |

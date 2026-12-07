@@ -24,7 +24,7 @@ Quando uma pessoa da família esquece a senha (ADR 0010). Leva 1 minuto. Nenhum 
 ## Se algo der errado
 
 | Situação | O que fazer |
-|---|---|
+| --- | --- |
 | "Nenhuma conta com esse e-mail." | Confira o e-mail da conta (o que a pessoa usa para entrar). |
 | "Link inválido ou vencido." | Passaram 30 minutos, o link já foi usado ou outro foi gerado depois. Gere um novo. |
 | A pessoa também perdeu o celular do 2FA | Ela entra com um código de recuperação. Sem nenhum código, não há como desligar o 2FA pela web; peça ajuda ao dono do projeto. |

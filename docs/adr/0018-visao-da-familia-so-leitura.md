@@ -20,7 +20,7 @@ O pedido original inclui a família ver carteiras. O isolamento entre pessoas (t
 ## Alternativas consideradas
 
 | Alternativa | Por que não |
-|---|---|
+| --- | --- |
 | Aceitar a carteira compartilhada no header `X-Carteira-Portfolio` das rotas normais | Cada rota, inclusive as de escrita, passaria a precisar lembrar que a carteira pode ser alheia. Um esquecimento vira escrita ou vazamento. |
 | Visão consolidada somando a família | Mistura patrimônios e imposto; o dono preferiu compartilhar uma carteira escolhida. |
 | Convite por e-mail pendente, sem conta | O app não envia e-mail nem confirma endereços: um erro de digitação daria acesso a quem se cadastrasse depois. |

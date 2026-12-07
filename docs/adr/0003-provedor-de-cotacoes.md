@@ -20,7 +20,7 @@ A tela da carteira precisa de cotação atual para mostrar valor de mercado e re
 ## Alternativas consideradas
 
 | Alternativa | Por que não |
-|---|---|
+| --- | --- |
 | brapi como padrão | Exige token para qualquer ticker; fica como alternativa quando houver `BRAPI_TOKEN` |
 | Biblioteca `yfinance` | Dependência maior, faz scraping de páginas e muda com frequência; o endpoint de gráficos basta |
 | Buscar sempre, sem opt-in | Contraria a regra de dados a terceiros só com consentimento |

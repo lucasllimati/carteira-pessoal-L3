@@ -3,7 +3,7 @@
 Transformam arquivos e respostas externas em lançamentos do ledger (`Trade`) e proventos (`IncomeEvent`). Não gravam nada: devolvem um `ParseResult`.
 
 | Item | Para que serve |
-|---|---|
+| --- | --- |
 | `base.py` | Tipos comuns: `ParseResult` (lançamentos, proventos, eventos, movimentos de renda fixa `FixedIncomeMovement`, linhas ignoradas por tipo, linhas de origem e erros; `clear()` descarta tudo), `ParseError` (linha 1 = cabeçalho, 0 = arquivo inteiro) e `RowError`. Funções de leitura tolerantes ao formato brasileiro: `parse_date` (DD/MM/AAAA ou AAAA-MM-DD), `parse_decimal` ("R$", milhar, vírgula decimal; float de célula convertido pela menor representação decimal), `parse_side` (compra/venda, C/V), `parse_ticker` (1 a 12 caracteres: letras, números, ponto ou hífen) e `normalize_label` (sem acentos/maiúsculas). Números com mais de 48 caracteres (antes de qualquer conta), mais de 20 dígitos significativos ou ordem de grandeza acima de 10^15 são recusados. |
 | `template_csv` | Modelo CSV próprio, BR e exterior ([README](template_csv/README.md)). |
 | `ofx` | Extrato bancário OFX v1 e v2 para Finanças, sem parser XML ([README](ofx/README.md)). |

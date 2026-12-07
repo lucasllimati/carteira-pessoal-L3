@@ -31,7 +31,7 @@ A evolução mostra aplicado × valor de mercado, mas não responde "minha carte
 ## Alternativas consideradas
 
 | Alternativa | Por que não |
-|---|---|
+| --- | --- |
 | Comparar valor de mercado com aplicado (o que já existe) | Aporte vira "ganho" e venda vira "perda"; não dá para comparar com índice |
 | Dietz modificado por mês | Precisaria do dia de cada fluxo dentro do mês. Com pontos diários, a TWR por ponto é mais simples e mais exata |
 | Guardar o IPCA em `index_rates` | Exigiria migração para relaxar `rate >= 0 AND rate < 1`, tudo por uns poucos pontos mensais |

@@ -39,13 +39,13 @@ O dono quer ver o app em outras bases visuais e escolher. Por isso a troca é in
 
 ### Opções (chamadas "Aparência" em Conta)
 
-| Tema                | Base                                   | Marca e botões | Painel do patrimônio | Dados (gráficos, ganho e perda) |
-| ------------------- | -------------------------------------- | -------------- | -------------------- | ------------------------------- |
-| Automático (padrão) | Mata: claro ou escuro, segue o sistema | verde-mata     | verde                | verde e âmbar                   |
-| Mata claro          | `#f1f3ef`                              | verde-mata     | verde                | verde e âmbar                   |
-| Mata escuro         | `#0b130f`                              | verde-claro    | verde escuro         | verde e âmbar                   |
-| Branco              | branco e cinza neutro                  | preto          | preto                | verde e âmbar                   |
-| Preto               | preto puro (OLED)                      | branco         | cinza quase preto    | verde e âmbar                   |
+| Tema | Base | Marca e botões | Painel do patrimônio | Dados (gráficos, ganho e perda) |
+| --- | --- | --- | --- | --- |
+| Automático (padrão) | Mata: claro ou escuro, segue o sistema | verde-mata | verde | verde e âmbar |
+| Mata claro | `#f1f3ef` | verde-mata | verde | verde e âmbar |
+| Mata escuro | `#0b130f` | verde-claro | verde escuro | verde e âmbar |
+| Branco | branco e cinza neutro | preto | preto | verde e âmbar |
+| Preto | preto puro (OLED) | branco | cinza quase preto | verde e âmbar |
 
 - **Princípio:** nos temas Branco e Preto a interface é neutra e só o dado tem cor. O ipê (âmbar) segue como acento do item ativo.
 - **Cores dos gráficos:** validadas com o `validate_palette.js` da skill dataviz em branco (`#ffffff`) e em preto (`#0d0d0d`, `#141414`), com todas as verificações passando. Cinza puro como série foi recusado, porque lê como "sem cor".

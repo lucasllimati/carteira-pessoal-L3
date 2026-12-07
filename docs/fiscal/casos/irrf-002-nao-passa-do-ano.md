@@ -7,7 +7,7 @@
 ## Entrada
 
 | data | operação | ativo | valor | resultado |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 02/12/2026 | venda | ETF | R$ 40.000,00 | resultado R$ 0,00 |
 | 13/01/2027 | venda | ação | R$ 30.000,00 | resultado R$ 1.000,00 |
 

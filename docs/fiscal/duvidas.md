@@ -3,7 +3,7 @@
 Validação nas fontes oficiais em 20/11/2026 (Leis 11.033/2004, 8.668/1993, 9.430/1996 e 9.250/1995; IN RFB 1.585/2015; Perguntas e Respostas IRPF 2026; Ajuda do programa IRPF 2026). O que ficou sem resposta oficial está aqui, com o que o app faz enquanto isso.
 
 | # | Tema | Dúvida | O que o app faz | Status |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 1 | Exterior | Qual PTAX (compra/venda) e qual data usar na conversão de custo, venda e dividendos (Lei 14.754/2023 e IN regulamentadora) | Vendas e bens do exterior ficam fora da apuração mensal e aparecem no IRPF "para conferir", na moeda original | aberta |
 | 2 | Proventos | Lei 15.270/2025: IRRF de 10% sobre dividendos acima de R$ 50 mil/mês da mesma empresa (desde 2026) e tributação mínima (IRPFM) a partir da declaração de 2027, com ganhos em bolsa na base | Não calcula; a forma de declarar ainda não foi regulamentada | aberta |
 | 3 | BDR | Tratamento dos dividendos de BDR (carnê-leão mensal ou outra regra vigente) | Dividendo de BDR fica fora do código 09, na lista "fora destas linhas" com o motivo; rendimento de outra classe que não FII fica fora do 99 | aberta |

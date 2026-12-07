@@ -7,7 +7,7 @@
 ## Entrada
 
 | data | operação | ativo | quantidade | valor |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 15/07/2025 | compra | BBAS3 | 100 | R$ 2.500,00 |
 | 16/07/2025 | venda | BBAS3 | 100 | R$ 2.400,00 |
 
