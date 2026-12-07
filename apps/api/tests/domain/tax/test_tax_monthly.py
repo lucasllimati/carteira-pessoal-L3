@@ -461,3 +461,71 @@ def test_the_month_says_where_its_withholding_came_from(
     )
 
     assert month.withholding_source is source
+
+
+@pytest.mark.fiscal
+def test_stock_sales_of_exactly_the_limit_are_exempt_and_one_cent_more_is_not() -> None:
+    """acoes-005. Lei 11.033/2004, art. 3º, I: "até R$ 20.000,00" inclui o próprio limite,
+    somando todas as vendas de ações do mês; um centavo acima já tributa o mês todo."""
+    march, april = monthly_tax(
+        [
+            sale(date(2026, 3, 9), gross="12000.00", profit="2000.00"),
+            sale(date(2026, 3, 23), gross="8000.00", profit="1000.00", ticker="BBAS3"),
+            sale(date(2026, 4, 8), gross="12000.00", profit="2000.00"),
+            sale(date(2026, 4, 22), gross="8000.01", profit="1000.00", ticker="BBAS3"),
+        ]
+    )
+
+    assert march.stock_sales == brl("20000.00")
+    assert march.stock_exempt is True
+    assert march.pools[COMMON].exempt_gain == brl("3000.00")
+    assert march.tax_due == brl("0")
+    assert march.darf == brl("0")
+    assert april.stock_sales == brl("20000.01")
+    assert april.stock_exempt is False
+    assert april.pools[COMMON].taxable == brl("3000.00")
+    assert april.tax_due == brl("450.00")
+    assert april.withholding == brl("1.00")  # 1,0000005 > 1,00: retido, para baixo
+    assert april.darf == brl("449.00")
+    assert april.due_date == date(2026, 5, 29)
+
+
+@pytest.mark.fiscal
+def test_a_december_loss_offsets_the_gain_of_january_but_its_withholding_does_not() -> None:
+    """acoes-006. IN RFB 1.585/2015, art. 64; Perguntão 2026, perguntas 710 e 711: o
+    prejuízo passa de um ano para o outro, sem prazo. Lei 11.033/2004, art. 2º, § 7º: o
+    IRRF que sobra em dezembro vai para a declaração, não para janeiro (irrf-002)."""
+    december, january = monthly_tax(
+        [
+            sale(date(2026, 12, 9), gross="25000.00", profit="-2000.00"),
+            sale(date(2027, 1, 13), gross="30000.00", profit="5000.00"),
+        ]
+    )
+
+    assert december.pools[COMMON].loss_after == brl("2000.00")
+    assert december.withholding_left == brl("1.25")
+    assert january.pools[COMMON].loss_before == brl("2000.00")
+    assert january.pools[COMMON].loss_used == brl("2000.00")
+    assert january.pools[COMMON].taxable == brl("3000.00")
+    assert january.tax_due == brl("450.00")
+    assert january.withholding_used == brl("1.50")  # só o de janeiro
+    assert january.darf == brl("448.50")
+    assert january.due_date == date(2027, 2, 26)  # 27 e 28/2/2027 caem no fim de semana
+
+
+@pytest.mark.fiscal
+def test_a_loss_from_an_exempt_december_is_still_carried_years_later() -> None:
+    """acoes-006 com acoes-004. Prejuízo em mês isento (IN RFB 1.585/2015, art. 59, § 1º)
+    continua compensável na virada e sem prazo (Perguntão 2026, pergunta 710)."""
+    december, february = monthly_tax(
+        [
+            sale(date(2025, 12, 15), gross="10000.00", profit="-1000.00"),
+            sale(date(2027, 2, 10), gross="30000.00", profit="2000.00"),
+        ]
+    )
+
+    assert december.stock_exempt is True
+    assert december.pools[COMMON].loss_after == brl("1000.00")
+    assert february.pools[COMMON].loss_used == brl("1000.00")
+    assert february.pools[COMMON].taxable == brl("1000.00")
+    assert february.tax_due == brl("150.00")
