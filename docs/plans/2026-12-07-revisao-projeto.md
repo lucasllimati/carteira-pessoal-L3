@@ -16,13 +16,50 @@ dele (ver [pendências](2026-12-07-pendencias.md)).
 
 | Gravidade | Achado                                                                                                             | Sugestão                                                                                  |
 | --------- | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
-| Alta      | `list_ledger` relê o ledger inteiro a cada importação, lançamento, edição e exclusão (até 2 vezes por operação)    | Validar só os ativos tocados (`list_ledger_of`) e um único `build_portfolio` por operação |
-| Alta      | Rotas de leitura (histórico, retorno, número mágico, proventos) refazem o cálculo todo                             | Memoizar por versão do ledger ou guardar posição por mês (reconstruível)                  |
+| ~~Alta~~ feito | ~~`list_ledger` relê o ledger inteiro a cada importação, lançamento, edição e exclusão (até 2 vezes por operação)~~ | Feito: ver "Ledger só dos ativos tocados" abaixo |
+| Alta      | Rotas de leitura (histórico, retorno, número mágico, proventos) refazem o cálculo todo                             | Memoizar por versão do ledger: **não implementado**, ver abaixo; guardar posição por mês (reconstruível) segue aberto |
 | Média     | `audit_events` sem retenção; exportação traz tudo                                                                  | Dono decide a retenção (D3); paginar a exportação                                         |
 | Média     | Isolamento de mercado, 2FA e eventos corporativos; importar o mesmo OFX duas vezes e em duas carteiras; virada de ano com prejuízo a compensar e venda no limite da isenção |
 | Média     | Isolamento de mercado, 2FA e eventos corporativos; importar o mesmo OFX duas vezes e em duas carteiras; virada de ano com prejuízo a compensar e venda no limite da isenção |
 | Média     | `list_ledger_for_tax` lê tudo a cada apuração                                                                      | Cachear por mês fechado                                                                   |
 | Baixa     | Conferir índices `CONCURRENTLY` nas migrações em tabelas grandes; passo mensal de restauração no runbook de backup | **Feito:** nenhuma usa (`migrations/README.md`); lembrete no runbook                      |
+
+### Ledger só dos ativos tocados (feito)
+
+- Importar negociações, desfazer importação, lançar e excluir evento conferem só os ativos
+  tocados (`revalidate`), como já faziam os lançamentos manuais e as notas: uma leitura
+  (`list_ledger_of_tickers`, duas consultas com `ticker = ANY(:array)`, um parâmetro só, pelo índice
+  `user_id, portfolio_id, ticker`) e um único `build_portfolio` por operação, em vez de
+  uma leitura e um `build_portfolio` por ativo.
+- O extrato de Movimentação confere os candidatos (`apply_candidates`) só contra o ledger
+  salvo dos ativos deles; depois confere os que entraram. Antes eram o ledger inteiro mais
+  a conferência.
+- Mesmo comportamento: a leitura vem na ordem do ledger inteiro, então o erro (tipo e
+  mensagem) é o mesmo; os outros ativos já fechavam, porque toda escrita passa pela mesma
+  conferência. Testes: `tests/application/test_revalidate.py` (sem banco) e, com banco,
+  `test_ledger_of_tickers.py` (duas consultas) e `test_ledger_touched_writes.py` (nenhuma
+  chamada a `list_ledger` nas escritas, as mesmas recusas).
+- Sem `EXPLAIN` local (Docker desligado); o índice por ticker já existe em `trades`.
+  `corporate_events` filtra pelo índice `user_id, portfolio_id, event_date` (tabela pequena).
+
+### Memoizar as rotas de leitura pela versão do ledger (não feito, por quê)
+
+Avaliado e não implementado, por não ser seguro hoje:
+
+- **Não há versão do ledger.** Edições no lugar (`edit_trade`, `retime_trade`, custo do
+  evento, nota de corretagem, troca de código) não mudam contagem nem `created_at`; uma
+  versão confiável pede uma coluna nova incrementada em toda escrita (migração e disciplina
+  em todos os caminhos). Um caminho esquecido serviria número velho sem aviso.
+- **O resultado não depende só do ledger.** Histórico, retorno e número mágico usam
+  cotações, câmbio, CDI, proventos, metas e a data de hoje; proventos automáticos mudam
+  sem escrita da pessoa. A chave teria de incluir tudo isso.
+- **Vários processos.** Cache em memória não vê a escrita feita em outro worker; cache
+  compartilhado (banco ou Redis) é infraestrutura nova.
+- **Isolamento e PII.** Um cache de resultados financeiros por pessoa e carteira em memória
+  é mais um lugar onde um erro de chave mostra dado alheio.
+
+Caminho mais seguro, se a lentidão aparecer: medir as rotas com volume sintético e
+guardar a posição por mês (reconstruível do ledger), como a sugestão original.
 
 ## UX e UI
 
