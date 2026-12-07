@@ -30,6 +30,7 @@ import { EvolutionCard } from "@/components/value-evolution-card";
 import { useConcentrationLimits } from "@/components/use-concentration-limits";
 import { BackupNotice } from "@/components/backup-notice";
 import { SharedNotice } from "@/components/shared-notice";
+import { AssumptionsReview } from "@/components/assumptions-review";
 import { portfolioAlerts } from "@/lib/alerts";
 import * as api from "@/lib/api";
 import type { ClassSlice, CurrencySummary, Position, ReserveOverview } from "@/lib/api";
@@ -151,6 +152,7 @@ export function Overview() {
       <DarfAlertCard />
       <BackupNotice />
       <SharedNotice />
+      <AssumptionsReview />
       {/* Sem cotações, o convite fica só no "Hoje no mercado" (antes aparecia três vezes). */}
       {quotes && <MarketTape />}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
