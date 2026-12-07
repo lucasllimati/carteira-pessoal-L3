@@ -70,7 +70,7 @@ def test_trades_go_to_the_portfolio_in_the_header(
     assert tickers(api, WEB) == []
 
 
-@pytest.mark.parametrize("header", ["abc", str(uuid.uuid4()), "' OR 1=1 --"])
+@pytest.mark.parametrize("header", ["abc", "00000000-0000-4000-8000-000000000000", "' OR 1=1 --"])
 def test_a_malformed_or_unknown_header_is_404(api: TestClient, header: str) -> None:
     sign_up(api)
 

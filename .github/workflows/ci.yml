@@ -1,8 +1,8 @@
 name: ci
 
-# Cota de Actions (repositório privado: 2.000 min/mês). O PR valida o código; o merge não
-# roda tudo de novo na main (era o dobro do consumo, e a cota estourou em nov/2026, com
-# falhas de 4 s e e-mails a cada push). Mudança só de documentação não dispara a CI (o
+# O PR valida o código; o merge não roda tudo de novo na main (regra da época em que o
+# repositório era privado e a cota de minutos acabou, em nov e dez/2026; desde 06/12/2026 ele
+# é público e os minutos são grátis). Mudança só de documentação não dispara a CI (o
 # pre-commit local confere os docs). Uma execução semanal na main pega o que entrar sem PR.
 on:
   pull_request:
@@ -35,7 +35,7 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy
-      - run: uv run pytest --cov --cov-report=xml
+      - run: uv run pytest -n auto --cov --cov-report=xml
       - name: documentação por pasta
         run: uv run python scripts/check_docs.py
 

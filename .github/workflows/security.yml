@@ -3,10 +3,10 @@ name: security
 # Actions fixadas por SHA de commit (tags podem ser movidas/apagadas, como
 # aconteceu com aquasecurity/trivy-action). O Dependabot atualiza os SHAs.
 
-# Como a CI: roda no PR e na varredura semanal, não de novo no merge (cota de Actions).
-# Exceção: o gitleaks roda em todo push na main (~1 min). Sem secret scanning do GitHub no
-# plano gratuito, um segredo enviado direto para a main ficaria até 7 dias sem alerta. Os
-# outros jobs são pulados no push (job pulado não gasta minutos).
+# Como a CI: roda no PR e na varredura semanal, não de novo no merge.
+# Exceção: o gitleaks roda em todo push na main (~1 min), como segunda camada do secret
+# scanning e do push protection do GitHub (ligados em 06/12/2026, quando o repositório ficou
+# público). Os outros jobs são pulados no push.
 on:
   pull_request:
   push:

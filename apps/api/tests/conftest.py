@@ -15,12 +15,14 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
+from argon2 import PasswordHasher
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
 from sqlalchemy.orm import Session, sessionmaker
 from testcontainers.community.postgres import PostgresContainer
 
 from carteira.adapters.persistence.db import make_engine, make_session_factory
+from carteira.core import security
 from carteira.core.config import AppEnv, Settings
 
 ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
@@ -31,6 +33,29 @@ def alembic_config(url: str) -> Config:
     config = Config(str(ALEMBIC_INI))
     config.attributes["database_url"] = url
     return config
+
+
+_PRODUCTION_HASHER = security._hasher
+_CHEAP_HASHER = PasswordHasher(time_cost=1, memory_cost=8, parallelism=1)
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _cheap_password_hashing() -> Iterator[None]:
+    """Argon2id no custo mínimo durante os testes.
+
+    O de produção (64 MiB, 3 passadas) é lento de propósito; com um cadastro por teste de
+    API, tomava boa parte da suíte. A produção não muda, e `real_password_hashing` devolve
+    o hasher de verdade ao teste que confere os parâmetros.
+    """
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(security, "_hasher", _CHEAP_HASHER)
+        yield
+
+
+@pytest.fixture
+def real_password_hashing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """O hasher de produção, para o teste que confere os parâmetros."""
+    monkeypatch.setattr(security, "_hasher", _PRODUCTION_HASHER)
 
 
 @pytest.fixture(scope="session")
