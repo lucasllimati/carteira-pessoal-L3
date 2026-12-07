@@ -770,3 +770,71 @@ def test_undoing_an_import_brings_back_the_bank_balance_of_the_ones_left(
     assert shown() == ("500.00", "2026-11-10")
     assert api.delete(f"/finance/imports/{first}", headers=WEB).status_code == 204
     assert shown() == (None, None)
+
+
+def test_the_same_ofx_twice_adds_no_row_nor_import(api: TestClient) -> None:
+    sign_up(api)
+    account_id = account(api, opening="0.00")
+    upload(api, account_id, V1)
+
+    again = upload(api, account_id, V1)
+
+    assert (again["inserted"], again["already_imported"]) == (0, True)
+    assert len(transactions(api)) == 4
+    assert len(api.get("/finance/imports", headers=WEB).json()) == 1
+    assert accounts(api)["Conta Inter"]["balance"] == "3708.20"
+
+
+def test_the_same_ofx_in_another_persons_account_does_not_cross(api: TestClient) -> None:
+    """O mesmo arquivo na conta de outra pessoa entra inteiro para ela (o "já importado"
+    e os lançamentos conhecidos são por pessoa) e nada muda na da primeira."""
+    sign_up(api, "ana@example.com")
+    upload(api, account(api, opening="0.00"), V1)
+    sign_up(api, "bia@example.com")
+    bia_account = account(api, "Conta da Bia", opening="0.00")
+
+    result = upload(api, bia_account, V1)
+
+    assert (result["inserted"], result["already_imported"]) == (4, False)
+    assert len(transactions(api)) == 4
+    assert list(accounts(api)) == ["Conta da Bia"]
+    login(api, "ana@example.com")
+    assert len(transactions(api)) == 4
+    assert len(api.get("/finance/imports", headers=WEB).json()) == 1
+    assert accounts(api)["Conta Inter"]["balance"] == "3708.20"
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        b"",
+        b"<OFX></OFX>",
+        V1[: V1.upper().find(b"<STMTTRN>")],  # cortado antes do primeiro lançamento
+    ],
+    ids=["empty", "no-statement", "truncated-before-rows"],
+)
+def test_an_empty_or_truncated_ofx_is_a_clear_error(api: TestClient, content: bytes) -> None:
+    sign_up(api)
+    account_id = account(api)
+
+    response = api.post(
+        "/finance/imports",
+        data={"account_id": account_id},
+        files={"file": ("x.ofx", content, "application/octet-stream")},
+        headers=WEB,
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"]
+    assert transactions(api) == []
+
+
+def test_an_ofx_truncated_mid_row_keeps_only_the_complete_rows(api: TestClient) -> None:
+    sign_up(api)
+    account_id = account(api, opening="0.00")
+    upper = V1.upper()
+    rows = [i for i in range(len(upper)) if upper.startswith(b"<STMTTRN>", i)]
+
+    result = upload(api, account_id, V1[: rows[3] + 20])  # corta no meio do 4º lançamento
+
+    assert (result["inserted"], len(transactions(api))) == (3, 3)

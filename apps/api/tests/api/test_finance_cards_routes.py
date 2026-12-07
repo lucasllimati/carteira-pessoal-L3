@@ -477,3 +477,43 @@ def test_the_card_balance_counts_purchases_before_the_opening_date(api: TestClie
     found = next(a for a in api.get("/finance/accounts", headers=WEB).json() if a["id"] == card_id)
 
     assert found["balance"] == "-150.00"
+
+
+def leap_card(api: TestClient) -> str:
+    body = {
+        "name": "Cartão Fecha 29",
+        "institution": "nubank",
+        "kind": "credit_card",
+        "opening_date": "2026-11-01",
+        "closing_day": 29,
+        "due_day": 5,
+    }
+    response = api.post("/finance/accounts", json=body, headers=WEB)
+    assert response.status_code == 201, response.text
+    return str(response.json()["id"])
+
+
+def test_a_card_closing_on_the_29th_closes_on_29_february_in_a_leap_year(api: TestClient) -> None:
+    sign_up(api)
+    card_id = leap_card(api)
+    spend(api, card_id, "2024-02-28", "-10.00", "Mercado")
+    spend(api, card_id, "2024-02-29", "-20.00", "Farmácia")  # dia do fechamento: a seguinte
+
+    march = invoice(api, card_id, "2024-03")
+    april = invoice(api, card_id, "2024-04")
+
+    assert (march["closing"], march["due"], march["total"]) == ("2024-02-29", "2024-03-05", "10.00")
+    assert (april["closing"], april["due"], april["total"]) == ("2024-03-29", "2024-04-05", "20.00")
+
+
+def test_a_card_closing_on_the_29th_closes_on_28_february_otherwise(api: TestClient) -> None:
+    sign_up(api)
+    card_id = leap_card(api)
+    spend(api, card_id, "2025-02-27", "-10.00", "Mercado")
+    spend(api, card_id, "2025-02-28", "-20.00", "Farmácia")  # o último dia já é o fechamento
+
+    march = invoice(api, card_id, "2025-03")
+    april = invoice(api, card_id, "2025-04")
+
+    assert (march["closing"], march["due"], march["total"]) == ("2025-02-28", "2025-03-05", "10.00")
+    assert (april["closing"], april["due"], april["total"]) == ("2025-03-29", "2025-04-05", "20.00")
