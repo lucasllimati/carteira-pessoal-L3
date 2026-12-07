@@ -37,4 +37,6 @@ A lista mostra o código curto de cada convite, quando foi emitido, quando vence
 
 ## Limpeza periódica
 
-`python -m carteira.admin cleanup` apaga sessões, desafios do 2FA, links de redefinição e convites vencidos há mais de 30 dias. Os convites recentes continuam visíveis em `invite-list`. Rode de vez em quando (ou agende no computador do servidor); é seguro repetir.
+A API apaga sozinha, ao subir e depois a cada hora, as sessões, os desafios do 2FA e os links de redefinição vencidos e os convites vencidos ou usados há mais de 30 dias. Os convites recentes continuam visíveis em `invite-list`. O intervalo vem de `AUTH_CLEANUP_INTERVAL_MINUTES` no `.env` (em minutos; `0` desliga).
+
+Para rodar na hora, sem esperar: `python -m carteira.admin cleanup`. É seguro repetir.
