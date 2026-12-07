@@ -19,3 +19,18 @@
 **/*.age
 img-exemplo/
 apps/web
+# dados reais (espelha o .gitignore)
+**/images-exemplo
+**/img-exemplo
+**/*.pdf
+**/*.csv
+**/*.xls*
+**/*.ods
+**/*.dump
+**/*.sql
+**/*.sql.gz
+**/*.agekey
+**/resumo-carteira-*.json
+**/carteira-export-*.json
+**/declaracao-*.html
+**/anonimizado

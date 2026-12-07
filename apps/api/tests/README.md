@@ -33,3 +33,5 @@ Regras completas: `.claude/rules/testing.md`.
 
 `test_anonymize_note.py` cobre o `scripts/anonymize_note.py` (texto sintético, sem PDF).
 | `test_dev_script.py` | Quando o `scripts/dev.py` faz backup antes de migrar. |
+
+**Velocidade:** o `conftest.py` troca o hasher de senha por um Argon2id barato em toda a sessão (`_cheap_password_hashing`); o teste que confere os parâmetros de produção usa `real_password_hashing`. Em paralelo: `uv run pytest -n auto` (pytest-xdist; cada processo sobe o próprio PostgreSQL), como na CI.

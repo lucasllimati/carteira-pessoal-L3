@@ -9,14 +9,40 @@ data/
 uploads/
 *.ofx
 *.qfx
+# Notas de corretagem e extratos em PDF ou planilha: o repositório é público.
+*.pdf
+*.csv
+*.xls
+*.xlsx
+*.ods
 # exceção: fixtures sintéticas/anonimizadas de teste
 !apps/api/tests/fixtures/**/*.ofx
+!apps/api/tests/fixtures/**/*.pdf
+!apps/api/tests/fixtures/**/*.csv
+!apps/api/tests/fixtures/**/*.xlsx
 backups/
 *.dump
 # Chave privada dos backups (age): nunca no repositório.
 *.agekey
 *.sql.gz
 *.age
+
+# Arquivos que o próprio app gera com dados reais
+carteira-export-*.json
+declaracao-*.html
+*.ics
+anonimizado/
+*.sql
+*.backup
+*.xlsm
+*.xlsb
+*.pfx
+*.p12
+*.[dD][eE][cC]
+*.[rR][eE][cC]
+*.[dD][bB][kK]
+.envrc
+CLAUDE.local.md
 
 # --- Segredos ---
 .env

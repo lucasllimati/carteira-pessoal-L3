@@ -13,7 +13,7 @@
 
 | Configuração | Valor | Efeito |
 |---|---|---|
-| Visibilidade | privado | Só você (e quem convidar) vê o código |
+| Visibilidade | público (desde 06/12/2026) | Qualquer pessoa vê o código e o histórico; dados reais nunca entram no repositório |
 | Automatically delete head branches (`delete_branch_on_merge`) | ligado | A branch do PR é apagada no GitHub assim que o PR é mergeado na `main`; não ficam branches antigas acumuladas |
 
 No clone local, `git config fetch.prune true` faz o `git fetch`/`git pull` remover as referências de branches apagadas no GitHub. A branch local você remove com `git branch -d <branch>` (ou a skill `commit-commands:clean_gone`, que apaga todas as locais cuja remota sumiu).

@@ -11,10 +11,13 @@ from carteira.core.security import (
 )
 
 
+@pytest.mark.usefixtures("real_password_hashing")
 def test_password_hash_is_argon2id_and_verifies() -> None:
+    """Produção: Argon2id no perfil de baixa memória da RFC 9106 (os demais testes usam um
+    hasher barato, ver conftest)."""
     hashed = hash_password("uma senha longa o bastante")
 
-    assert hashed.startswith("$argon2id$")
+    assert hashed.startswith("$argon2id$v=19$m=65536,t=3,p=4$")
     assert verify_password(hashed, "uma senha longa o bastante")
     assert not verify_password(hashed, "outra senha qualquer!!")
 

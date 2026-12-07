@@ -254,7 +254,7 @@ def test_a_second_view_in_parallel_is_refused(api: TestClient, quotes: FakeQuote
     assert response.status_code == 429
 
 
-@pytest.mark.parametrize("path", ["/shares", f"/shared/{uuid.uuid4()}"])
+@pytest.mark.parametrize("path", ["/shares", "/shared/00000000-0000-4000-8000-000000000000"])
 def test_routes_need_login_and_the_web_header(api: TestClient, path: str) -> None:
     api.cookies.clear()
 
