@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.43.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.42.1...v1.43.0) (2026-12-07)
+
+
+### Features
+
+* **web:** aluguel por ativo em 12 meses e prazos na Agenda ([882c42f](https://github.com/lucasllimati/carteira-pessoal-L3/commit/882c42fc0df13ade7c1977bf17d611d0354276ba))
+* **web:** onde está o dinheiro, por instituição ([f179cb8](https://github.com/lucasllimati/carteira-pessoal-L3/commit/f179cb81580734c09e8017b82bb94ec48a560bd7))
+
 ## [1.42.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.42.0...v1.42.1) (2026-12-06)
 
 
