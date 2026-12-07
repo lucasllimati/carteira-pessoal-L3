@@ -22,6 +22,7 @@ import { MarketTape } from "@/components/market-tape";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { PortfolioUnavailable } from "@/components/service-status";
 import { StaleBalances } from "@/components/stale-balances";
+import { StaleQuotes } from "@/components/stale-quotes";
 import { NetWorthCard } from "@/components/net-worth-card";
 import { NetWorthHistoryCard } from "@/components/net-worth-history-card";
 import { useResource, type Resource } from "@/components/use-resource";
@@ -168,6 +169,7 @@ export function Overview() {
         </div>
       </div>
       <StaleBalances holdings={data.holdings} />
+      <StaleQuotes positions={data.positions} />
       <GoalMilestones currency={currency} />
       {showNetWorth &&
         (isMain ? (
