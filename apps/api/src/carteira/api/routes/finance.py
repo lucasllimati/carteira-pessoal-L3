@@ -482,9 +482,9 @@ def list_transactions(
 ) -> list[TransactionOut]:
     """Os lançamentos de um mês. A busca por texto é feita no navegador: o texto
     procurado (às vezes um nome) não vai na URL nem no log de acesso."""
+    # Sempre um mês do calendário aceito: decifra só o período, nunca o histórico inteiro.
+    period = _calendar_month(month)
     with _errors():
-        # Sempre um mês (a busca decifra só o período, nunca o histórico inteiro).
-        period = YearMonth.parse(month)
         items = tx_cases.list_transactions(
             fin,
             start=period.first_day(),

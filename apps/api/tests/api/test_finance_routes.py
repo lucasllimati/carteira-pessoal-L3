@@ -566,6 +566,50 @@ def test_the_list_needs_a_month(api: TestClient) -> None:
     assert api.get("/finance/transactions", headers=WEB).status_code == 422
 
 
+def test_the_list_brings_only_the_asked_month(api: TestClient) -> None:
+    """A listagem decifra só o mês pedido, nunca o histórico inteiro."""
+    sign_up(api)
+    account_id = account(api)
+    november = spend(api, account_id, "-5.00", "Padaria")
+    body = {
+        "account_id": account_id,
+        "posted_on": "2026-12-01",
+        "amount": "-7.00",
+        "description": "Farmácia",
+    }
+    december = api.post("/finance/transactions", json=body, headers=WEB).json()["id"]
+
+    assert [t["id"] for t in transactions(api, month="2026-11")] == [november]
+    assert [t["id"] for t in transactions(api, month="2026-12")] == [december]
+    assert transactions(api, month="2026-10") == []
+
+
+def test_a_list_month_outside_the_calendar_is_a_validation_error(api: TestClient) -> None:
+    sign_up(api)
+
+    for month in ("2026-13", "2026-00", "1900-02", "2100-01", "26-11"):
+        response = api.get("/finance/transactions", params={"month": month}, headers=WEB)
+        assert response.status_code == 422, month
+
+
+def test_another_person_lists_nothing_with_my_filters(api: TestClient) -> None:
+    """Isolamento: com a conta e a categoria de A no filtro, B recebe lista vazia."""
+    sign_up(api, "ana@example.com")
+    account_id = account(api)
+    names = categories(api)
+    tx = spend(api, account_id, "-5.00", "Café")
+    api.patch(
+        f"/finance/transactions/{tx}", json={"category_id": names["Alimentação"]}, headers=WEB
+    )
+    sign_up(api, "bia@example.com")
+
+    assert transactions(api) == []
+    assert transactions(api, account_id=account_id) == []
+    assert transactions(api, category_id=names["Alimentação"]) == []
+    only_loose = {"uncategorized": "true"}
+    assert transactions(api, **only_loose) == []
+
+
 def test_categories_are_unique_ignoring_case_and_the_fallbacks_are_fixed(api: TestClient) -> None:
     sign_up(api)
     names = categories(api)
