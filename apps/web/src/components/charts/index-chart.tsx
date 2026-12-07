@@ -137,7 +137,7 @@ export function IndexChart({
               <div
                 className={`mr-[3.5rem] border-t ${value === 100 ? "border-muted/50" : "border-line border-dashed"}`}
               />
-              <span className="text-muted absolute right-0 w-[3.25rem] -translate-y-1/2 text-right text-[11px] tabular-nums">
+              <span className="text-muted absolute right-0 w-[3.25rem] -translate-y-1/2 text-right text-xs tabular-nums">
                 {pctTick(value)}
               </span>
             </div>
