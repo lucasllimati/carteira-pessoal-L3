@@ -80,6 +80,16 @@
             "timeout": 60
           }
         ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/check_conflicts.py\"",
+            "timeout": 90
+          }
+        ]
       }
     ]
   }
