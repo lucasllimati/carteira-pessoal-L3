@@ -4,7 +4,7 @@ Status: `confirmar` em todas as linhas até validação.
 
 ## Tabela regressiva (CDB, Tesouro Direto, debêntures comuns, fundos de longo prazo no resgate)
 | Prazo da aplicação | Alíquota |
-|---|---|
+| --- | --- |
 | até 180 dias | 22,5% |
 | 181 a 360 dias | 20% |
 | 361 a 720 dias | 17,5% |

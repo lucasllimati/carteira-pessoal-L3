@@ -1,7 +1,7 @@
 # Conector: Excel de Movimentação da B3 (extrato completo)
 
 | Item | Detalhe |
-|---|---|
+| --- | --- |
 | Fonte | Área do Investidor da B3 → Extratos → Movimentação → baixar em Excel (`.xlsx`). Planilhas que juntam vários anos (com colunas extras, como "Ticket") também servem, em qualquer ordem de linhas |
 | Tipo | Arquivo enviado pela pessoa (`POST /imports`); nada sai do computador |
 | O que entra | Compras e vendas (liquidações), eventos (desdobro, grupamento, bonificação, subscrição), leilões de fração, proventos e aportes/resgates de renda fixa e Tesouro |
@@ -12,7 +12,7 @@
 As regras saíram da leitura **estrutural** de um extrato real (só tipos de linha, contagens e razões, localmente). Nenhum valor real está no repositório; os testes usam planilhas sintéticas.
 
 | Movimentação (e lado) | Vira | Regra |
-|---|---|---|
+| --- | --- | --- |
 | Dividendo, Juros Sobre Capital Próprio, Rendimento (crédito, inclusive "- Transferido") | Provento (`IncomeEvent`) | Valor da Operação, até 2 casas |
 | Transferência - Liquidação com preço | Compra (crédito) ou venda (débito) | Data de **liquidação**, preço unitário, custos zero (o extrato não traz corretagem nem emolumentos) |
 | Transferência - Liquidação **sem** preço (débito) | Nada | Ações saindo para empréstimo (aluguel): continuam suas |
@@ -46,7 +46,7 @@ As regras saíram da leitura **estrutural** de um extrato real (só tipos de lin
 - A chave de deduplicação não usa a instituição: exporte o extrato consolidado da B3.
 
 | Arquivo | Para que serve |
-|---|---|
+| --- | --- |
 | `parser.py` | `parse_b3_movimentacao(conteúdo)` → `ParseResult` com `trades`, `events`, `income`, `fixed_income`, `skipped`, `errors` e as linhas de origem (`trade_lines`, `event_lines`). |
 | `__init__.py` | Marca o pacote. |
 

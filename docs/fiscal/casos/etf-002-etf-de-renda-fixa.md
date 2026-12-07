@@ -7,8 +7,8 @@
 ## Entrada
 
 | data | operação | ativo | valor | resultado |
-|---|---|---|---|---|
-| 10/03/2026 | compra | IMAB11 (ETF de renda fixa) | R$ 1.000,00 | |
+| --- | --- | --- | --- | --- |
+| 10/03/2026 | compra | IMAB11 (ETF de renda fixa) | R$ 1.000,00 |  |
 | 12/05/2026 | venda | IMAB11 | R$ 1.100,00 | R$ 100,00 |
 
 ## Cálculo

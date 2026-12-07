@@ -1,7 +1,7 @@
 # .github/workflows/: pipelines do GitHub Actions
 
 | Arquivo | Quando roda | Jobs | Bloqueia merge? |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `ci.yml` | Todo PR (menos os só de documentação: `*.md` e `docs/`, mas `.claude/` sempre roda), segunda 06h BRT na `main` e à mão (`workflow_dispatch`); só o PR cancela a execução anterior | **api**: ruff, format, mypy, pytest em paralelo (`-n auto`, um PostgreSQL por processo) + cobertura (≥ 80%), verificação de documentação. **web**: prettier, eslint, typecheck, vitest, build. **commits** (só PR): valida cada mensagem em Conventional Commits, ignorando merges | Não: não há regra exigindo checks (o PR do release-please não dispara workflows e ficaria travado); a falha avisa, a disciplina é manual |
 | `security.yml` | Todo PR, segunda 06h BRT e à mão; no push na `main`, **só o gitleaks** (os outros jobs são pulados); só o PR cancela a execução anterior | **gitleaks** (histórico inteiro); **dependency audit** (`scripts/pip_audit_lock.py` + `pnpm audit --audit-level high`); **semgrep** (python, typescript, secrets, OWASP Top 10); **docker build + trivy** (build, *smoke test* que importa a aplicação dentro da imagem final e Trivy, que falha em HIGH/CRITICAL com correção disponível); **owasp zap baseline** (DAST, só no agendamento) | Não (idem) |
 | `release.yml` | Push na `main` | **release-please**: abre/atualiza o PR de release com changelog e versão a partir dos commits | Não |

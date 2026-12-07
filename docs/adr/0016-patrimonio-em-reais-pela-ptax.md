@@ -27,7 +27,7 @@ dólar ficavam fora. Para uma visão única falta uma cotação, e a pessoa prec
 ## Alternativas consideradas
 
 | Alternativa | Por que não |
-|---|---|
+| --- | --- |
 | Dólar do Yahoo (indicadores) | Depende do opt-in de cotações e não é uma taxa oficial. |
 | PTAX de compra | Qualquer uma serve para acompanhar; a de venda é a série mais citada e fica explícita na tela. |
 | Guardar o histórico em tabela | Só a taxa do dia é usada; a evolução em dólar convertido pede outra decisão. |

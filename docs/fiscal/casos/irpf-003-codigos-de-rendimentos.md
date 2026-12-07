@@ -7,7 +7,7 @@
 ## Entrada
 
 | rendimento | classe do ativo | ano | valor |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | dividendo ITSA4 | Ações | 2025 | R$ 30,00 + R$ 20,00 |
 | rendimento HGLG11 | FIIs | 2025 | R$ 11,00 |
 | lucro isento (maio/2025, vendas de R$ 6.000,00) | Ações | 2025 | R$ 997,50 |

@@ -1,7 +1,7 @@
 # apps/: aplicações do monorepo
 
 | Pasta | O que é | Stack | Gerenciador |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `api` | API HTTP + motor de cálculo (posições, preço médio, proventos, IR) + conectores de dados | Python 3.12, FastAPI, SQLAlchemy, PostgreSQL | uv (workspace na raiz) |
 | `web` | Interface web responsiva/PWA (carteira, proventos, IR, central financeira) | Next.js 16, React 19, TypeScript, Tailwind | pnpm (workspace na raiz) |
 

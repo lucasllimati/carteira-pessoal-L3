@@ -43,7 +43,7 @@ Projeto pessoal para consolidar investimentos (BR e exterior), proventos, IR/DAR
 ## Alternativas consideradas
 
 | Alternativa | Por que não |
-|---|---|
+| --- | --- |
 | Databricks + PySpark + Azure | Custo e complexidade desproporcionais ao volume; dificulta rodar local e o uso pela família |
 | Streamlit/Reflex (só Python) | UX limitada para app financeiro mobile e multiusuário |
 | Next.js full-stack + Prisma | Ecossistema mais fraco para cálculo decimal, parsing de PDF/OFX/XLSX e dados de mercado |

@@ -47,7 +47,7 @@ Até aqui cada pessoa tinha uma carteira só, implícita: todo dado de investime
 ## Alternativas consideradas
 
 | Alternativa | Por que não |
-|---|---|
+| --- | --- |
 | Passar `portfolio_id` em cada chamada dos casos de uso e dos repositórios | Mudaria centenas de assinaturas para o mesmo efeito; um esquecimento vazaria dados entre carteiras sem erro de tipo. Com o repositório amarrado, esquecer é impossível. |
 | Carteira como "usuário filho" (uma conta por carteira) | Misturaria autenticação com organização de dados; classe do ativo, lista de acompanhamento e prejuízo do IR são da pessoa, não da carteira. |
 | Esquema ou banco por carteira | Custo operacional (migrações, conexões) desproporcional para um app familiar. |

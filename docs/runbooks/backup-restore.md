@@ -4,10 +4,10 @@ O banco tem tudo: lançamentos, proventos, imposto, contas da família. Sem back
 
 ## Antes de tudo: as duas chaves que você precisa guardar
 
-| O quê                                                                         | Onde fica                                                                                                                    | Sem ela                                                                                                               |
-| ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| **Chave privada dos backups** (arquivo `.agekey`, linha `AGE-SECRET-KEY-...`) | **Fora do computador**: pendrive e gerenciador de senhas. Nunca dentro do projeto nem da pasta de backups (o comando recusa) | Os backups não abrem. Ninguém consegue recuperar.                                                                     |
-| **`APP_MASTER_KEY`** (no `.env`)                                              | Copie para o gerenciador de senhas                                                                                           | O backup não é aceito (ele é autenticado por ela) e, restaurado, o 2FA e os campos cifrados de cada pessoa não abrem. |
+| O quê | Onde fica | Sem ela |
+| --- | --- | --- |
+| **Chave privada dos backups** (arquivo `.agekey`, linha `AGE-SECRET-KEY-...`) | **Fora do computador**: pendrive e gerenciador de senhas. Nunca dentro do projeto nem da pasta de backups (o comando recusa) | Os backups não abrem. Ninguém consegue recuperar. |
+| **`APP_MASTER_KEY`** (no `.env`) | Copie para o gerenciador de senhas | O backup não é aceito (ele é autenticado por ela) e, restaurado, o 2FA e os campos cifrados de cada pessoa não abrem. |
 
 Como funciona a proteção:
 
@@ -82,8 +82,8 @@ Confira se os números fazem sentido. "ATENÇÃO" na migração quer dizer que o
 Registre só **data, arquivo e OK/falha** (nunca as contagens, que dizem quantas pessoas e lançamentos a família tem):
 
 | Data | Arquivo | OK? |
-| ---- | ------- | --- |
-|      |         |     |
+| --- | --- | --- |
+|  |  |  |
 
 ### Lembrete do mês
 

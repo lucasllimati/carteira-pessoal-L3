@@ -1,7 +1,7 @@
 # carteira.core: infraestrutura transversal
 
 | Arquivo | Para que serve |
-|---|---|
+| --- | --- |
 | `config.py` | `Settings` (pydantic-settings) lê as variáveis do ambiente/`.env`: ambiente (`AppEnv`), log, fuso, PostgreSQL, chave mestra e segredo de sessão (como `SecretStr`, nunca impressos). `get_settings()` devolve uma instância única em cache. Backup: `BACKUP_DIR` (pasta) e `BACKUP_AGE_RECIPIENT` (chave pública age). |
 | `security.py` | Senhas e sessões: `validate_password` (mínimo de 12 caracteres, recusa senhas óbvias), `hash_password`/`verify_password` (Argon2id, no máximo 4 simultâneos; acima disso `HashingBusyError` → 503, para não estourar memória), `new_session_token` (256 bits) e `hash_token` (SHA-256; só isso vai ao banco). |
 | `crypto.py` | Cifra campo a campo (AES-256-GCM, só `cryptography`): `new_wrapped_data_key(chave mestra, owner=...)` cria a chave de dados (DEK) de uma pessoa já embrulhada pela chave mestra (`APP_MASTER_KEY`), com a pessoa no contexto do embrulho; `FieldCipher.for_user(chave mestra, DEK embrulhada, owner=...)` cifra e decifra com nonce aleatório e um contexto (AAD) que amarra o valor à coluna e à pessoa. Formato: versão + nonce + texto cifrado com a tag. Qualquer adulteração, troca de contexto, DEK copiada de outra pessoa, outra DEK ou outra chave mestra levanta `DecryptionError`. `master_key_ready` diz se a chave mestra é base64 válido de 32 bytes (a API responde 503 explicando quando não é). `keyed_hash` (HMAC-SHA256 com chave derivada da mestra por HKDF, por finalidade) guarda segredos curtos que só precisam ser comparados, como os códigos de recuperação. `keyed_mac`/`keyed_mac_matches`: HMAC-SHA256 de bytes com chave derivada por finalidade (o backup usa `backup-auth`), conferido em tempo constante. |

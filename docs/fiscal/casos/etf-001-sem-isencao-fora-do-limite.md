@@ -7,7 +7,7 @@
 ## Entrada
 
 | data | operação | ativo | valor | resultado |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 08/07/2026 | venda | ação | R$ 10.000,00 | resultado R$ 500,00 |
 | 09/07/2026 | venda | BOVA11 (ETF) | R$ 15.000,00 | resultado R$ 800,00 |
 

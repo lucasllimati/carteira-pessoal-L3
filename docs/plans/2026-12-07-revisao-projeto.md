@@ -14,15 +14,15 @@ dele (ver [pendências](2026-12-07-pendencias.md)).
 
 ## Dados e desempenho
 
-| Gravidade | Achado                                                                                                             | Sugestão                                                                                  |
-| --------- | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| Gravidade | Achado | Sugestão |
+| --- | --- | --- |
 | ~~Alta~~ feito | ~~`list_ledger` relê o ledger inteiro a cada importação, lançamento, edição e exclusão (até 2 vezes por operação)~~ | Feito: ver "Ledger só dos ativos tocados" abaixo |
-| Alta      | Rotas de leitura (histórico, retorno, número mágico, proventos) refazem o cálculo todo                             | Memoizar por versão do ledger: **não implementado**, ver abaixo; guardar posição por mês (reconstruível) segue aberto |
-| Média     | `audit_events` sem retenção; exportação traz tudo                                                                  | Dono decide a retenção (D3); paginar a exportação                                         |
-| Média     | Isolamento de mercado, 2FA e eventos corporativos; importar o mesmo OFX duas vezes e em duas carteiras; virada de ano com prejuízo a compensar e venda no limite da isenção |
-| Média     | Isolamento de mercado, 2FA e eventos corporativos; importar o mesmo OFX duas vezes e em duas carteiras; virada de ano com prejuízo a compensar e venda no limite da isenção |
-| Média     | `list_ledger_for_tax` lê tudo a cada apuração                                                                      | Cachear por mês fechado                                                                   |
-| Baixa     | Conferir índices `CONCURRENTLY` nas migrações em tabelas grandes; passo mensal de restauração no runbook de backup | **Feito:** nenhuma usa (`migrations/README.md`); lembrete no runbook                      |
+| Alta | Rotas de leitura (histórico, retorno, número mágico, proventos) refazem o cálculo todo | Memoizar por versão do ledger: **não implementado**, ver abaixo; guardar posição por mês (reconstruível) segue aberto |
+| Média | `audit_events` sem retenção; exportação traz tudo | Dono decide a retenção (D3); paginar a exportação |
+| Média | Isolamento de mercado, 2FA e eventos corporativos; importar o mesmo OFX duas vezes e em duas carteiras; virada de ano com prejuízo a compensar e venda no limite da isenção |
+| Média | Isolamento de mercado, 2FA e eventos corporativos; importar o mesmo OFX duas vezes e em duas carteiras; virada de ano com prejuízo a compensar e venda no limite da isenção |
+| Média | `list_ledger_for_tax` lê tudo a cada apuração | Cachear por mês fechado |
+| Baixa | Conferir índices `CONCURRENTLY` nas migrações em tabelas grandes; passo mensal de restauração no runbook de backup | **Feito:** nenhuma usa (`migrations/README.md`); lembrete no runbook |
 
 ### Ledger só dos ativos tocados (feito)
 
@@ -63,33 +63,33 @@ guardar a posição por mês (reconstruível do ledger), como a sugestão origin
 
 ## UX e UI
 
-| Gravidade | Achado                                                                                                                        | Sugestão                                                                                       |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| Alta      | Finanças fora da barra de baixo do celular                                                                                    | Trocar Proventos por Finanças ou destacar em Mais                                              |
-| Alta      | `window.confirm` nativo para excluir e substituir (6 lugares)                                                                 | `ConfirmDialog` sobre o `Modal`; ou desfazer por 5 s                                           |
-| Média     | Texto de 11 px em eixos e rótulos; abas que rolam sem indício e com `aria-pressed` em vez de `tablist`                        | Mínimo de 12 px; gradiente na borda; semântica de abas (feito em 07/12: `feat/ux-a11y-polish`) |
-| Média     | "Importar da B3", "Importar investimentos" e "Extrato do banco" parecem iguais; Metas por ativo e Objetivos com o mesmo ícone | Nomes e ícones distintos (feito em 07/12: `feat/ux-a11y-polish`)                               |
-| Baixa     | Abertura de Finanças com jargão (OFX); rótulo do olho com leitura dupla                                                       | Frase com a ação primeiro (feito em 07/12: `feat/ux-a11y-polish`)                              |
+| Gravidade | Achado | Sugestão |
+| --- | --- | --- |
+| Alta | Finanças fora da barra de baixo do celular | Trocar Proventos por Finanças ou destacar em Mais |
+| Alta | `window.confirm` nativo para excluir e substituir (6 lugares) | `ConfirmDialog` sobre o `Modal`; ou desfazer por 5 s |
+| Média | Texto de 11 px em eixos e rótulos; abas que rolam sem indício e com `aria-pressed` em vez de `tablist` | Mínimo de 12 px; gradiente na borda; semântica de abas (feito em 07/12: `feat/ux-a11y-polish`) |
+| Média | "Importar da B3", "Importar investimentos" e "Extrato do banco" parecem iguais; Metas por ativo e Objetivos com o mesmo ícone | Nomes e ícones distintos (feito em 07/12: `feat/ux-a11y-polish`) |
+| Baixa | Abertura de Finanças com jargão (OFX); rótulo do olho com leitura dupla | Frase com a ação primeiro (feito em 07/12: `feat/ux-a11y-polish`) |
 
 ## Testes
 
-| Gravidade | Lacuna                                                                                                                                                                      |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Alta      | ~~Fuso: `today` às 22h em São Paulo (virada de dia em UTC) sem teste em `tests/api`~~ feito                                                                                 |
-| Alta      | Web só tem teste de `lib/`; nenhum teste de tela nem e2e (Playwright: login, importar, carteira, DARF)                                                                      |
-| Média     | Isolamento de mercado, 2FA e eventos corporativos; importar o mesmo OFX duas vezes e em duas carteiras; ~~virada de ano com prejuízo a compensar e venda no limite da isenção~~ (feito) |
-| Baixa     | ~~Testes com `datetime.now` real perto do limite do TOTP; tabela de entradas de `forms.ts`/`decimal.ts`~~ (feito); cartão em 29/02 e OFX vazio ou truncado                  |
+| Gravidade | Lacuna |
+| --- | --- |
+| Alta | ~~Fuso: `today` às 22h em São Paulo (virada de dia em UTC) sem teste em `tests/api`~~ feito |
+| Alta | Web só tem teste de `lib/`; nenhum teste de tela nem e2e (Playwright: login, importar, carteira, DARF) |
+| Média | Isolamento de mercado, 2FA e eventos corporativos; importar o mesmo OFX duas vezes e em duas carteiras; ~~virada de ano com prejuízo a compensar e venda no limite da isenção~~ (feito) |
+| Baixa | ~~Testes com `datetime.now` real perto do limite do TOTP; tabela de entradas de `forms.ts`/`decimal.ts`~~ (feito); cartão em 29/02 e OFX vazio ou truncado |
 
 ## Produto (lacunas novas)
 
-| Prioridade | Ideia                                                               | Dono?                   |
-| ---------- | ------------------------------------------------------------------- | ----------------------- |
-| 1          | Selo de dados velhos (cotação, saldo manual, câmbio) na Visão geral | não                     |
-| 2          | Reserva em meses com cenário "sem renda"                            | sim (item 15)           |
-| 3          | Concentração por emissor, país e moeda                              | limites são seus        |
-| 4          | ~~Revisão anual de premissas (metas, simulador)~~ feito             | não                     |
-| 5          | Calendário anual de decisões fiscais e de aporte                    | prazos só com fonte     |
-| 6          | Ficha do "plano B" da família, sem senhas                           | decidir o que cadastrar |
-| 7          | Escada de liquidez (precisa de prazo de resgate por investimento)   | sim                     |
-| 8          | Rentabilidade líquida de IR em renda fixa; custos e taxas por ano   | regra fiscal com fonte  |
-| 9          | Apólices, dívidas e financiamentos, previdência e FGTS              | dados e regras do dono  |
+| Prioridade | Ideia | Dono? |
+| --- | --- | --- |
+| 1 | Selo de dados velhos (cotação, saldo manual, câmbio) na Visão geral | não |
+| 2 | Reserva em meses com cenário "sem renda" | sim (item 15) |
+| 3 | Concentração por emissor, país e moeda | limites são seus |
+| 4 | ~~Revisão anual de premissas (metas, simulador)~~ feito | não |
+| 5 | Calendário anual de decisões fiscais e de aporte | prazos só com fonte |
+| 6 | Ficha do "plano B" da família, sem senhas | decidir o que cadastrar |
+| 7 | Escada de liquidez (precisa de prazo de resgate por investimento) | sim |
+| 8 | Rentabilidade líquida de IR em renda fixa; custos e taxas por ano | regra fiscal com fonte |
+| 9 | Apólices, dívidas e financiamentos, previdência e FGTS | dados e regras do dono |

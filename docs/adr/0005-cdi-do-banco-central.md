@@ -29,7 +29,7 @@
 ## Alternativas consideradas
 
 | Alternativa | Por que não |
-|---|---|
+| --- | --- |
 | CDI mensal (SGS 4391) contra o rendimento do mês civil | Errado quando o saldo não é informado no fim de cada mês, o caso comum. |
 | Pedir opt-in por pessoa, como nas cotações | Não há dado da pessoa na consulta; o opt-in só esconderia uma informação útil. O desligamento global atende quem não quer nenhuma saída. |
 | Guardar o CDI só em memória | Perde tudo a cada reinício e contraria a regra de não rebuscar dado fechado. |

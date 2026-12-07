@@ -29,7 +29,7 @@ Restrições:
 ## Alternativas consideradas
 
 | Alternativa | Por que não |
-|---|---|
+| --- | --- |
 | Foto diária da carteira de cada pessoa, cifrada com chave por usuário | O histórico só começaria a partir de agora. Exigiria uma rotina diária (não há agendador), e cada gráfico e soma teria de decifrar tudo antes. Mesmo cifrado, é um dado pessoal novo em repouso. |
 | Foto diária sem cifra | Grava valores da pessoa abertos no banco: o contrário do pedido. |
 | Buscar o histórico do provedor a cada visita, sem cache | Repetiria pedidos ao terceiro (bloqueio, lentidão) e enviaria os códigos a cada visita, contrariando a regra de não rebuscar dado fechado. |

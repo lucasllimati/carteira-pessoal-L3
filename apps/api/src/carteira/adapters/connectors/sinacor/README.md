@@ -6,7 +6,7 @@ desenho da página e interpreta. Quem grava é o caso de uso `application/broker
 [plano](../../../../../../../docs/plans/2026-12-04-brokerage-notes.md)).
 
 | Arquivo | Para que serve |
-|---|---|
+| --- | --- |
 | `pdf.py` | `extract_text(bytes, senha)`: confere o `%PDF-` e chama o leitor num processo separado, sem as variáveis de ambiente do app, com 30 s de limite (`timeout` menor quando o prazo do envio está acabando) e o erro padrão descartado. Erros: não é PDF, falta senha ou senha errada (`PdfPasswordError.code`), recusado. |
 | `pdf_worker.py` | O processo: abre com `pdfplumber` (até 30 páginas, folha até 3.000 pontos, 2 milhões de caracteres, 1 GiB de memória) e lê só o que está dentro da folha. Senha e arquivo entram pela entrada padrão; nada vai para disco nem log. |
 | `win_memory.py` | Teto de memória no Windows (Job Object via `ctypes`); nos outros sistemas o `pdf_worker.py` usa `RLIMIT_AS`. |
@@ -23,7 +23,7 @@ guardado.
 ## O que é lido
 
 | Da nota | Vai para |
-|---|---|
+| --- | --- |
 | "Nr. nota Folha Data pregão" | número e data do pregão |
 | Linhas `…-BOVESPA C/V VISTA ou FRACIONARIO` | negócio: título, código (só quando a nota traz, como nos FIIs), quantidade, preço e valor |
 | "Líquido para dd/mm/aaaa" | data de liquidação |

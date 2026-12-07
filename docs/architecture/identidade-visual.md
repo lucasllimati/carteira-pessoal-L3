@@ -16,7 +16,7 @@ O resto é quieto: fundo claro levemente esverdeado e superfícies brancas sem b
 ## Paleta (claro / escuro)
 
 | Token | Claro | Escuro | Uso |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `--bg` | `#f1f3ef` | `#0b130f` | Fundo da página |
 | `--surface` | `#ffffff` | `#121c17` | Cartões, tabelas, campos |
 | `--ink` / `--muted` | `#0f1d16` / `#55675c` | `#e5eee8` / `#9aaea2` | Texto principal / secundário |
@@ -37,7 +37,7 @@ Contraste conferido com o validador da skill `dataviz`. Barras e ganho/perda tê
 A pessoa escolhe em Conta (ou no atalho "Tema: …" da barra lateral e de Mais). A escolha fica no navegador (`lib/theme.ts`):
 
 | Tema | Base | Marca e painel | Dados |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Automático (padrão) | Mata claro ou escuro, como o sistema | verde-mata | verde e âmbar |
 | Mata claro / Mata escuro | a paleta acima, fixa | verde-mata | verde e âmbar |
 | Branco | `#f5f5f4` / `#ffffff`, texto `#111111` | preto (`#111111`) | verde e âmbar do Mata claro |

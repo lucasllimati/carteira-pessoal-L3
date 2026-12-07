@@ -7,7 +7,7 @@
 ## Entrada
 
 | data | operação | ativo | valor | resultado |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 20/01/2026 | venda | HGLG11 (FII) | R$ 5.000,00 | resultado R$ 1.000,00 |
 
 ## Cálculo

@@ -7,7 +7,7 @@
 ## Entrada
 
 | mês de apuração | último dia do mês seguinte |
-|---|---|
+| --- | --- |
 | outubro/2026 | 30/11/2026 (segunda) |
 | abril/2026 | 31/05/2026 (domingo) |
 | janeiro/2028 | 29/02/2028 (terça de carnaval) |

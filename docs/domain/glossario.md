@@ -1,7 +1,7 @@
 # Glossário (PT-BR ↔ código)
 
 | Termo | Código | Definição |
-|---|---|---|
+| --- | --- | --- |
 | Ativo | `Asset` | Instrumento negociável (ticker, título, fundo) |
 | Classe de ativo | `AssetClass` | `stock_br`, `fii`, `fiagro`, `etf_br`, `etf_fixed_income`, `bdr`, `stock_us`, `reit`, `etf_foreign`, `treasury`, `fixed_income`, `fund` |
 | Lançamento | `LedgerEntry` | Qualquer registro do ledger: negociação (`Trade`) ou evento corporativo (hoje só `Split`) |

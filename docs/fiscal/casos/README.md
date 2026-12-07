@@ -3,7 +3,7 @@
 Um arquivo por caso: fonte, vigência, entrada, cálculo e resultado esperado. Cada caso tem um teste `@pytest.mark.fiscal`.
 
 | Arquivo | Caso |
-|---|---|
+| --- | --- |
 | `acoes-001-isencao-vendas-ate-20-mil.md` | Vendas de ações no mês até R$ 20 mil têm o lucro isento |
 | `acoes-002-acima-do-limite.md` | Vendas de ações acima de R$ 20 mil pagam 15% menos o IRRF |
 | `acoes-003-compensacao-de-prejuizo.md` | Prejuízo de um mês abate o ganho dos meses seguintes |
