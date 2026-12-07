@@ -10,7 +10,7 @@ from sqlalchemy.exc import DataError, IntegrityError, OperationalError
 
 from carteira import __version__
 from carteira.adapters.connectors.sinacor.pdf import PdfPasswordError
-from carteira.api import note_upload
+from carteira.api import maintenance, note_upload
 from carteira.api.deps import (
     PORTFOLIO_NOT_FOUND,
     PORTFOLIO_NOT_FOUND_CODE,
@@ -98,6 +98,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         docs_url="/docs" if docs_enabled else None,
         redoc_url="/redoc" if docs_enabled else None,
         openapi_url="/openapi.json" if docs_enabled else None,
+        lifespan=maintenance.lifespan_for(settings.auth_cleanup_interval_minutes),
     )
 
     app.state.settings = settings

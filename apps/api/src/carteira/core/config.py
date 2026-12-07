@@ -65,6 +65,11 @@ class Settings(BaseSettings):
     backup_dir: str = ""
     backup_age_recipient: str = ""
 
+    # Limpeza periódica (minutos) de sessões, desafios do 2FA e links de redefinição
+    # vencidos, feita pela própria API. 0 desliga (fica só o `admin cleanup` à mão); no
+    # máximo 7 dias.
+    auth_cleanup_interval_minutes: int = Field(default=60, ge=0, le=7 * 24 * 60)
+
     @property
     def is_protected_env(self) -> bool:
         """Ambientes com dados reais: exigem segredos fortes e escondem /docs."""

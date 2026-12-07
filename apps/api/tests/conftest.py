@@ -124,6 +124,8 @@ def make_settings(env: AppEnv = AppEnv.LOCAL) -> Settings:
         app_session_secret="s" * 32,
         postgres_password="db-password",
         allow_registration=True,
+        # Sem a limpeza periódica: os testes controlam o que vence e quando.
+        auth_cleanup_interval_minutes=0,
     )
 
 
