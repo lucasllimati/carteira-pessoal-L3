@@ -85,6 +85,22 @@ Registre só **data, arquivo e OK/falha** (nunca as contagens, que dizem quantas
 | ---- | ------- | --- |
 |      |         |     |
 
+### Lembrete do mês
+
+Para não esquecer, crie uma vez um lembrete no Agendador de Tarefas. Ele só mostra uma mensagem no dia 1 de cada mês, às 10:00. Não roda o teste nem lê a chave. O `msg` existe no Windows Pro; no Home, use a agenda do celular:
+
+```powershell
+schtasks /Create /TN "Carteira - testar restauracao" /SC MONTHLY /D 1 /ST 10:00 /F `
+  /TR "msg %USERNAME% Carteira: teste a restauracao do backup (docs/runbooks/backup-restore.md)"
+```
+
+Pegue o backup **mais novo** de `BACKUP_DIR`. Uma vez por trimestre, teste também um backup mensal antigo, para ver se a retenção guarda arquivos que ainda abrem.
+
+**Se o teste falhar:** não apague nenhum backup. Rode o `backup` na hora e teste o arquivo novo:
+
+- se o novo passar, o problema era só aquele arquivo. Anote na tabela;
+- se o novo também falhar, os backups não estão servindo. Confira a chave do pendrive (é a par da `BACKUP_AGE_RECIPIENT`?), a `APP_MASTER_KEY` do `.env` e se o Docker está aberto. Até resolver, não rode migração nem apague dados.
+
 ## Restaurar de verdade (perdi o banco)
 
 A restauração manda o backup direto para o banco, sem gravar nada em claro no disco, e **só roda num banco vazio**. Ela acontece em uma transação só: se falhar no meio, o banco continua vazio e dá para tentar de novo sem apagar nada.

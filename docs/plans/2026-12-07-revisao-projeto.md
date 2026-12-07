@@ -19,9 +19,9 @@ dele (ver [pendências](2026-12-07-pendencias.md)).
 | Alta      | Rotas de leitura (histórico, retorno, número mágico, proventos) refazem o cálculo todo                             | Memoizar por versão do ledger ou guardar posição por mês (reconstruível)                  |
 | Média     | `audit_events` sem retenção; exportação traz tudo                                                                  | Dono decide a retenção (D3); paginar a exportação                                         |
 | Média     | `transactions` de Finanças sem período obrigatório decifra tudo                                                    | Período obrigatório ou paginação por chave                                                |
-| Média     | Limpeza de sessões, desafios e links de redefinição vencidos só ocorre dentro do login                             | Tarefa periódica                                                                          |
+| Média     | Limpeza de sessões, desafios e links de redefinição vencidos só ocorre dentro do login                             | **Feito:** tarefa periódica no lifespan da API (`api/maintenance.py`)                     |
 | Média     | `list_ledger_for_tax` lê tudo a cada apuração                                                                      | Cachear por mês fechado                                                                   |
-| Baixa     | Conferir índices `CONCURRENTLY` nas migrações em tabelas grandes; passo mensal de restauração no runbook de backup |                                                                                           |
+| Baixa     | Conferir índices `CONCURRENTLY` nas migrações em tabelas grandes; passo mensal de restauração no runbook de backup | **Feito:** nenhuma usa (`migrations/README.md`); lembrete no runbook                      |
 
 ## UX e UI
 
