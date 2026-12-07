@@ -10,6 +10,7 @@ dele (ver [pendências](2026-12-07-pendencias.md)).
 - Modal: botão Fechar com alvo de toque de 44 px no celular e `aria-labelledby` único (`useId`).
 - Texto do menu "+" sem citar marca; tela "Abrindo sua carteira…" com `role="status"`.
 - Testes de isolamento: apagar importação alheia, meta da reserva e histórico da carteira.
+- Testes de borda (QA): `today` às 22h em São Paulo com o dia já virado em UTC (unidade e rota `/market/ptax`, relógio congelado); virada de ano com prejuízo a compensar e venda exatamente no limite da isenção (casos fiscais acoes-005 e acoes-006); TOTP nas bordas do passo de 30 s com relógio controlado; tabelas de entradas de `forms.ts` e `decimal.ts` (Vitest). Nenhum revelou defeito.
 
 ## Dados e desempenho
 
@@ -74,10 +75,10 @@ guardar a posição por mês (reconstruível do ledger), como a sugestão origin
 
 | Gravidade | Lacuna                                                                                                                                                                      |
 | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Alta      | Fuso: `today` às 22h em São Paulo (virada de dia em UTC) sem teste em `tests/api`                                                                                           |
+| Alta      | ~~Fuso: `today` às 22h em São Paulo (virada de dia em UTC) sem teste em `tests/api`~~ feito                                                                                 |
 | Alta      | Web só tem teste de `lib/`; nenhum teste de tela nem e2e (Playwright: login, importar, carteira, DARF)                                                                      |
-| Média     | Isolamento de mercado, 2FA e eventos corporativos; importar o mesmo OFX duas vezes e em duas carteiras; virada de ano com prejuízo a compensar e venda no limite da isenção |
-| Baixa     | Testes com `datetime.now` real perto do limite do TOTP; tabela de entradas de `forms.ts`/`decimal.ts`; cartão em 29/02 e OFX vazio ou truncado                              |
+| Média     | Isolamento de mercado, 2FA e eventos corporativos; importar o mesmo OFX duas vezes e em duas carteiras; ~~virada de ano com prejuízo a compensar e venda no limite da isenção~~ (feito) |
+| Baixa     | ~~Testes com `datetime.now` real perto do limite do TOTP; tabela de entradas de `forms.ts`/`decimal.ts`~~ (feito); cartão em 29/02 e OFX vazio ou truncado                  |
 
 ## Produto (lacunas novas)
 
