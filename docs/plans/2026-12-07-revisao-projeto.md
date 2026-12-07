@@ -86,7 +86,7 @@ guardar a posição por mês (reconstruível do ledger), como a sugestão origin
 | 1          | Selo de dados velhos (cotação, saldo manual, câmbio) na Visão geral | não                     |
 | 2          | Reserva em meses com cenário "sem renda"                            | sim (item 15)           |
 | 3          | Concentração por emissor, país e moeda                              | limites são seus        |
-| 4          | Revisão anual de premissas (metas, simulador)                       | não                     |
+| 4          | ~~Revisão anual de premissas (metas, simulador)~~ feito             | não                     |
 | 5          | Calendário anual de decisões fiscais e de aporte                    | prazos só com fonte     |
 | 6          | Ficha do "plano B" da família, sem senhas                           | decidir o que cadastrar |
 | 7          | Escada de liquidez (precisa de prazo de resgate por investimento)   | sim                     |
