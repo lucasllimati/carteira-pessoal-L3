@@ -25,13 +25,13 @@ dele (ver [pendências](2026-12-07-pendencias.md)).
 
 ## UX e UI
 
-| Gravidade | Achado                                                                                                                        | Sugestão                                               |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| Alta      | Finanças fora da barra de baixo do celular                                                                                    | Trocar Proventos por Finanças ou destacar em Mais      |
-| Alta      | `window.confirm` nativo para excluir e substituir (6 lugares)                                                                 | `ConfirmDialog` sobre o `Modal`; ou desfazer por 5 s   |
-| Média     | Texto de 11 px em eixos e rótulos; abas que rolam sem indício e com `aria-pressed` em vez de `tablist`                        | Mínimo de 12 px; gradiente na borda; semântica de abas |
-| Média     | "Importar da B3", "Importar investimentos" e "Extrato do banco" parecem iguais; Metas por ativo e Objetivos com o mesmo ícone | Nomes e ícones distintos                               |
-| Baixa     | Abertura de Finanças com jargão (OFX); rótulo do olho com leitura dupla                                                       | Frase com a ação primeiro                              |
+| Gravidade | Achado                                                                                                                        | Sugestão                                                                                       |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Alta      | Finanças fora da barra de baixo do celular                                                                                    | Trocar Proventos por Finanças ou destacar em Mais                                              |
+| Alta      | `window.confirm` nativo para excluir e substituir (6 lugares)                                                                 | `ConfirmDialog` sobre o `Modal`; ou desfazer por 5 s                                           |
+| Média     | Texto de 11 px em eixos e rótulos; abas que rolam sem indício e com `aria-pressed` em vez de `tablist`                        | Mínimo de 12 px; gradiente na borda; semântica de abas (feito em 07/12: `feat/ux-a11y-polish`) |
+| Média     | "Importar da B3", "Importar investimentos" e "Extrato do banco" parecem iguais; Metas por ativo e Objetivos com o mesmo ícone | Nomes e ícones distintos (feito em 07/12: `feat/ux-a11y-polish`)                               |
+| Baixa     | Abertura de Finanças com jargão (OFX); rótulo do olho com leitura dupla                                                       | Frase com a ação primeiro (feito em 07/12: `feat/ux-a11y-polish`)                              |
 
 ## Testes
 
