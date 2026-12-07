@@ -30,7 +30,7 @@ import argparse
 import logging
 import os
 import sys
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -49,11 +49,9 @@ from carteira.adapters.persistence.repositories import (
     AuditRepository,
     InviteRepository,
     PasswordResetRepository,
-    SessionRepository,
-    TwoFactorRepository,
     UserRepository,
 )
-from carteira.application import invites, passwords
+from carteira.application import invites, maintenance, passwords
 from carteira.core.backup import BackupError, new_key_pair, seal, unseal
 from carteira.core.config import Settings, get_settings
 from carteira.core.crypto import master_key_ready
@@ -127,13 +125,10 @@ def cleanup(factory: sessionmaker[Session], *, now: datetime | None = None) -> s
     convites (estes só depois de 30 dias, para o `invite-list` ainda mostrar o recente)."""
     moment = now or datetime.now(UTC)
     with transaction(factory) as session:
-        sessions = SessionRepository(session).remove_expired(moment)
-        challenges = TwoFactorRepository(session).remove_expired_challenges(moment)
-        resets = PasswordResetRepository(session).remove_expired(moment)
-        old_invites = InviteRepository(session).remove_old(moment - timedelta(days=30))
+        gone = maintenance.purge_expired(session, moment)
     return (
-        f"Apagados: {sessions} sessões, {challenges} desafios do 2FA, "
-        f"{resets} links de redefinição, {old_invites} convites.\n"
+        f"Apagados: {gone.sessions} sessões, {gone.challenges} desafios do 2FA, "
+        f"{gone.resets} links de redefinição, {gone.invites} convites.\n"
     )
 
 
