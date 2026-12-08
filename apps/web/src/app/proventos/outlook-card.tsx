@@ -3,8 +3,8 @@
 import { ColumnChart } from "@/components/charts/column-chart";
 import { StatRow } from "@/components/charts/stat-row";
 import type * as api from "@/lib/api";
-import { amountStats } from "@/lib/chart-stats";
-import { divideMoney, sumMoney } from "@/lib/decimal";
+import { amountStats, outlookParts } from "@/lib/chart-stats";
+import { divideMoney, subtractMoney, sumMoney } from "@/lib/decimal";
 import {
   formatCompactMoney,
   formatDate,
@@ -19,10 +19,25 @@ import { AnnouncedList } from "./announced-list";
 
 const MAX_AGENDA = 8;
 
+const PART_NAMES = [
+  ["recorded", "lançado"],
+  ["estimated", "estimado"],
+  ["announced", "anunciado"],
+] as const;
+
+function columnText(m: api.IncomeOutlookMonth, money: (value: string) => string): string {
+  const parts = PART_NAMES.filter(([key]) => m[key] !== "0.00").map(
+    ([key, name]) => `${name} ${money(m[key])}`,
+  );
+  return parts.length === 0 ? money(m.expected) : `${money(m.expected)} (${parts.join(", ")})`;
+}
+
 /**
  * O que vem pela frente: a agenda (pagamentos já registrados com data futura) e a
  * referência dos próximos 12 meses "se repetir" o último ano nos ativos que continuam na
- * carteira. Oculto: sem valores e sem gráfico.
+ * carteira. O esperado se abre em lançado (real), estimado (data com que passou),
+ * anunciado (data com por vir, pela quantidade de hoje) e o que vem só da repetição.
+ * Oculto: sem valores e sem gráfico.
  */
 export function OutlookCard({
   outlook,
@@ -51,6 +66,11 @@ export function OutlookCard({
   const reference = months.some((m) => m.expected !== "0.00");
   const total = sumMoney(months.map((m) => m.expected));
   const stats = amountStats(months.map((m) => ({ key: m.month, amount: m.expected })));
+  const parts = outlookParts(months);
+  const repeated = subtractMoney(
+    total,
+    sumMoney([parts.recorded, parts.estimated, parts.announced]),
+  );
   const money = (value: string) => formatMoney(value, currency, hidden);
   return (
     <section
@@ -62,8 +82,9 @@ export function OutlookCard({
           O que vem pela frente
         </h2>
         <p className={reference ? "text-muted text-sm" : "hidden"}>
-          Próximos 12 meses se os ativos que você ainda tem repetirem o último ano, ou o já
-          anunciado quando for maior. É uma referência, não uma promessa.
+          Próximos 12 meses: o que já está lançado, estimado ou anunciado na B3, ou o que os ativos
+          que você ainda tem pagaram no último ano, quando for maior. É uma referência, não uma
+          promessa.
         </p>
       </div>
       {reference && (
@@ -90,11 +111,6 @@ export function OutlookCard({
                       note: formatMonthLong(stats.best.key),
                     },
                     {
-                      label: "Já anunciado",
-                      value: money(sumMoney(months.map((m) => m.announced))),
-                      note: "com valor e data informados",
-                    },
-                    {
                       label: "Meses sem previsão",
                       value: String(months.filter((m) => m.expected === "0.00").length),
                       note: `de ${months.length}`,
@@ -102,6 +118,33 @@ export function OutlookCard({
                   ]}
                 />
               )}
+              <div className="flex flex-col gap-2">
+                <h3 className="text-sm font-semibold">De onde vem o esperado</h3>
+                <StatRow
+                  stats={[
+                    {
+                      label: "Lançado",
+                      value: money(parts.recorded),
+                      note: "do arquivo da B3 ou à mão",
+                    },
+                    {
+                      label: "Estimado",
+                      value: money(parts.estimated),
+                      note: "pela posição na data com",
+                    },
+                    {
+                      label: "Anunciado",
+                      value: money(parts.announced),
+                      note: "data com por vir, pela quantidade de hoje",
+                    },
+                    {
+                      label: "Repetição do último ano",
+                      value: money(repeated),
+                      note: "o que ainda não foi anunciado",
+                    },
+                  ]}
+                />
+              </div>
               <ColumnChart
                 heightClass="h-40"
                 ariaLabel="Proventos esperados nos próximos 12 meses"
@@ -112,11 +155,7 @@ export function OutlookCard({
                   label: formatMonth(m.month),
                   title: formatMonthLong(m.month),
                   values: [toChartNumber(m.expected)],
-                  texts: [
-                    m.announced === "0.00"
-                      ? formatMoney(m.expected, currency, hidden)
-                      : `${formatMoney(m.expected, currency, hidden)} (anunciado ${formatMoney(m.announced, currency, hidden)})`,
-                  ],
+                  texts: [columnText(m, money)],
                 }))}
               />
             </>

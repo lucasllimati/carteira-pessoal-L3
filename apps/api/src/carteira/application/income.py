@@ -118,9 +118,17 @@ def list_income(
 
 
 def income_overview(
-    events: Sequence[IncomeEvent], cost_by_ticker: Mapping[str, Money], today: date
+    recorded: Sequence[IncomeEvent],
+    cost_by_ticker: Mapping[str, Money],
+    today: date,
+    *,
+    estimated: Sequence[IncomeEvent] = (),
+    announced: Sequence[IncomeEvent] = (),
 ) -> IncomeOverview:
-    """Indicadores por moeda, série mensal do primeiro provento até hoje e ranking."""
+    """Indicadores por moeda, série mensal do primeiro provento até hoje e ranking, com os
+    proventos registrados (real e estimado). Os anunciados com a data com por vir entram
+    só na projeção, separados do real e do estimado."""
+    events = [*recorded, *estimated]
     current = YearMonth.from_date(today)
     by_month = income_by_month(events)
     months: list[MonthIncome] = []
@@ -150,7 +158,7 @@ def income_overview(
     ]
     tickers.sort(key=lambda item: (item.last_12_months.amount, item.total.amount), reverse=True)
     held = {ticker for ticker, cost in cost_by_ticker.items() if cost.amount > 0}
-    outlook = income_outlook(events, held, today)
+    outlook = income_outlook(recorded, held, today, estimated=estimated, announced=announced)
     return IncomeOverview(income_summary(events, today), months, tickers, outlook)
 
 

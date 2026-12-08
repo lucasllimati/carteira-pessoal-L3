@@ -38,6 +38,16 @@ export function amountStats(rows: KeyedAmount[]) {
   };
 }
 
+/** De onde vem a projeção de proventos: real lançado, estimado pela data com que passou e
+ * anunciado com a data com por vir (pela quantidade de hoje), cada um somado à parte. */
+export function outlookParts(months: { recorded: string; estimated: string; announced: string }[]) {
+  return {
+    recorded: sumMoney(months.map((m) => m.recorded)),
+    estimated: sumMoney(months.map((m) => m.estimated)),
+    announced: sumMoney(months.map((m) => m.announced)),
+  };
+}
+
 export function tradeStats(flows: { month: string; bought: string; sold: string }[]) {
   const since = fromFirst(flows, (f) => !isZero(f.bought) || !isZero(f.sold));
   if (since.length === 0) return null;

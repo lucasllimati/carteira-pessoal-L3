@@ -604,3 +604,83 @@ def test_the_cap_counts_the_announcements_that_stayed(
     sync(api)
 
     assert [item["ticker"] for item in announced(api)] == ["ITSA4"]
+
+
+def december(api: TestClient, headers: dict[str, str] | None = None) -> dict[str, object]:
+    response = api.get("/income", headers={**WEB, **(headers or {})})
+    outlook = response.json()["outlook"]
+    return next(m for m in outlook if m["month"] == "2026-12")  # type: ignore[no-any-return]
+
+
+def test_the_outlook_shows_the_announcement_apart(api: TestClient, b3: FakeB3) -> None:
+    login_with_trades(api)
+    b3.announced = [FUTURE]
+    sync(api)
+
+    month = december(api)
+
+    assert (month["recorded"], month["estimated"], month["announced"]) == (
+        "0.00",
+        "0.00",
+        "50.00",
+    )
+    assert month["expected"] == "50.00"
+
+
+def test_after_the_record_date_the_announcement_becomes_the_estimate_once(
+    api: TestClient, b3: FakeB3
+) -> None:
+    login_with_trades(api)
+    b3.announced = [FUTURE]
+    sync(api)
+    overrides = api.app.dependency_overrides  # type: ignore[attr-defined]
+    overrides[today] = lambda: date(2026, 12, 2)
+
+    sync(api)
+    sync(api)
+
+    # Dezembro já é o mês corrente (a projeção começa em janeiro): o estimado vai para
+    # "a receber" e nada fica como anunciado.
+    body = api.get("/income", headers=WEB).json()
+    assert {m["announced"] for m in body["outlook"]} == {"0.00"}
+    assert [s["upcoming"] for s in body["summary"]] == ["50.00"]
+    assert [e["amount"] for e in auto(api)] == ["50.00"]
+    assert announced(api) == []
+
+
+def test_a_corrected_announcement_replaces_the_old_one(api: TestClient, b3: FakeB3) -> None:
+    login_with_trades(api)
+    b3.announced = [FUTURE]
+    sync(api)
+    b3.announced = [replace(FUTURE, rate=Decimal("0.07"), source_ref="corrigido")]
+
+    sync(api)
+
+    assert [item["amount"] for item in announced(api)] == ["70.00"]
+    assert december(api)["announced"] == "70.00"
+
+
+def test_a_cancelled_announcement_leaves_the_outlook(api: TestClient, b3: FakeB3) -> None:
+    login_with_trades(api)
+    b3.announced = [FUTURE]
+    sync(api)
+    b3.announced = []
+
+    sync(api)
+
+    assert december(api)["announced"] == "0.00"
+
+
+def test_the_announced_outlook_stays_with_its_owner_and_portfolio(
+    api: TestClient, b3: FakeB3
+) -> None:
+    login_with_trades(api)
+    b3.announced = [FUTURE]
+    sync(api)
+    created = api.post("/portfolios", json={"name": "Outra"}, headers=WEB)
+    assert created.status_code == 201, created.text
+    other = {"x-carteira-portfolio": str(created.json()["id"])}
+
+    assert api.get("/income", headers={**WEB, **other}).json()["outlook"] == []
+    login_with_trades(api, "bia@example.com")
+    assert api.get("/income", headers=WEB).json()["outlook"] == []
