@@ -12,6 +12,7 @@ from fastapi import Cookie, Depends, Header, HTTPException, Request, status
 from sqlalchemy.orm import Session, sessionmaker
 
 from carteira.adapters.market_data.bcb import BcbCdiProvider, BcbIpcaProvider, BcbPtaxProvider
+from carteira.adapters.market_data.tesouro_transparente import TesouroTransparenteProvider
 from carteira.adapters.persistence.db import (
     database_url,
     make_engine,
@@ -51,6 +52,7 @@ from carteira.application.imports import Repositories
 from carteira.application.shares import Repositories as ShareCases
 from carteira.core.config import Settings, get_settings
 from carteira.domain.benchmark import RateProvider
+from carteira.domain.fixed_income import TreasuryPriceProvider
 from carteira.domain.market import UsdRateProvider
 
 SESSION_COOKIE = "carteira_session"
@@ -359,6 +361,17 @@ def get_ptax_provider(request: Request) -> UsdRateProvider | None:
     """PTAX do Banco Central; `None` com BENCHMARKS_ENABLED=false."""
     settings: Settings = request.app.state.settings
     return _bcb_ptax() if settings.benchmarks_enabled else None
+
+
+@lru_cache(maxsize=1)
+def _tesouro() -> TesouroTransparenteProvider:
+    """Um por processo: o arquivo público vale o dia para todos (ADR 0020)."""
+    return TesouroTransparenteProvider()
+
+
+def get_treasury_provider() -> TreasuryPriceProvider:
+    """Preços do Tesouro Transparente; as rotas só chamam com o opt-in de cotações."""
+    return _tesouro()
 
 
 def import_repositories(db: DbSession, portfolio_id: CurrentPortfolio) -> Repositories:

@@ -72,8 +72,10 @@
 | `magic.test.ts` | Testes Vitest de `magic.ts`. |
 | `contribution.ts` | `planContribution`: com um valor em mãos, o que comprar para fechar mais metas ou chegar ao número mágico (mais barato primeiro, unidades inteiras, custo arredondado para cima), quanto sobra e quanto renderia a mais. Tudo em `BigInt`. |
 | `contribution.test.ts` | Testes do plano de aporte: ordem, sobra, arredondamento, rendimento, sem preço, etapa da meta. |
-| `agenda.ts` | Agenda: junta DARF, faturas e proventos (atrasados e próximos dias, sem repetir anunciado já registrado) e gera o arquivo `.ics` (texto escapado, linhas dobradas, valores só se pedidos). |
+| `agenda.ts` | Agenda: junta DARF, faturas e proventos (atrasados e próximos dias, sem repetir anunciado já registrado) e gera o arquivo `.ics` (texto escapado, linhas dobradas, valores só se pedidos). Vencimento com projeção na curva usa o valor estimado no vencimento ("estimativa bruta, antes do IR"); sem ela, o último saldo informado. |
 | `agenda.test.ts` | Testes da agenda e do arquivo de calendário, incluindo nome com quebra de linha. |
+| `fixed-income.ts` | Indexador e título do Tesouro (ADR 0020): rótulos, `parseIndexer` e `parseTreasury` (mesmas faixas da API; o valor enviado é texto), `describeIndexer` e o rótulo "Estimativa bruta, antes do IR". |
+| `fixed-income.test.ts` | Testes da leitura do indexador e do título e do texto do indexador. |
 | `fgc.ts` | Cobertura do FGC: classifica o produto pelo nome (sem chutar), tira o emissor do formato da B3, soma por banco e aponta o que passa de R$ 250 mil e o teto de R$ 1 milhão; fonte no topo do arquivo. |
 | `fgc.test.ts` | Testes da cobertura do FGC. |
 | `forms.test.ts` | Testes Vitest da leitura de números (inclui frações com ponto e os casos ambíguos) e da data de hoje. |

@@ -361,6 +361,12 @@ def _holdings_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonVal
                 "is_emergency_reserve": row.is_emergency_reserve,
                 "maturity_date": row.maturity_date.isoformat() if row.maturity_date else None,
                 "rate_label": row.rate_label,
+                "index_kind": row.index_kind,
+                "index_rate": None if row.index_rate is None else str(row.index_rate),
+                "treasury_bond": row.treasury_bond,
+                "treasury_quantity": (
+                    None if row.treasury_quantity is None else str(row.treasury_quantity)
+                ),
                 "imported": row.source_ref is not None,
                 "created_at": row.created_at.isoformat(),
             }

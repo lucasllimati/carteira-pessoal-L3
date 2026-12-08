@@ -2,14 +2,19 @@
 
 Sempre do usuário da sessão. Investimento ou movimento de outra pessoa (ou id
 inválido) = 404. Excluir movimento importado = 409 (sai desfazendo a importação).
+
+Lista e detalhe trazem a projeção na curva (estimativa bruta, antes do IR) de quem tem
+indexador e, com `?quotes=true` (opt-in de cotações), o valor de hoje do título do
+Tesouro ligado, pelo PU de resgate público (ADR 0020).
 """
 
 import uuid
+from collections.abc import Mapping
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, status
 from pydantic import BaseModel, Field
 
 from carteira.adapters.persistence.repositories import (
@@ -24,7 +29,9 @@ from carteira.api.deps import (
     MainPortfolio,
     Today,
     audit,
+    get_inflation_provider,
     get_rate_provider,
+    get_treasury_provider,
     holdings,
     index_rates,
     ledger,
@@ -32,10 +39,19 @@ from carteira.api.deps import (
 )
 from carteira.api.formatting import money_out, pct_out
 from carteira.application import benchmark
+from carteira.application import fixed_income as curve
 from carteira.application import holdings as cases
 from carteira.domain.benchmark import Comparison, RateProvider
 from carteira.domain.calendar import YearMonth
 from carteira.domain.errors import DomainError
+from carteira.domain.fixed_income import (
+    Indexer,
+    IndexKind,
+    TreasuryBond,
+    TreasuryKey,
+    TreasuryPrice,
+    TreasuryPriceProvider,
+)
 from carteira.domain.holdings import HoldingEntry, HoldingEntryKind, MonthYield
 from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.classes import AssetClass
@@ -46,8 +62,12 @@ Ledger = Annotated[LedgerRepository, Depends(ledger)]
 Audit = Annotated[AuditRepository, Depends(audit)]
 IndexRates = Annotated[IndexRateRepository, Depends(index_rates)]
 Rates = Annotated[RateProvider | None, Depends(get_rate_provider)]
+Ipca = Annotated[curve.InflationProvider | None, Depends(get_inflation_provider)]
+Treasury = Annotated[TreasuryPriceProvider, Depends(get_treasury_provider)]
+Quotes = Annotated[bool, Query(description="Preço do Tesouro (arquivo público inteiro)")]
 _NOT_FOUND = "Investimento não encontrado."
 _SERIES_MONTHS = 24
+_HUNDREDTH = Decimal("0.01")
 
 ClassName = Literal[
     "acoes",
@@ -72,6 +92,33 @@ class FirstEntryIn(BaseModel):
     amount: Decimal = Field(ge=0, max_digits=20, decimal_places=2)
 
 
+IndexName = Literal["prefixed", "cdi", "ipca"]
+BondName = Literal[
+    "selic",
+    "prefixado",
+    "prefixado_juros",
+    "ipca",
+    "ipca_juros",
+    "igpm_juros",
+    "renda_mais",
+    "educa_mais",
+]
+
+
+class IndexerIn(BaseModel):
+    """prefixed: % a.a.; cdi: % do CDI; ipca: IPCA + % a.a."""
+
+    kind: IndexName
+    rate: Decimal = Field(ge=0, le=300, max_digits=9, decimal_places=4)
+
+
+class TreasuryIn(BaseModel):
+    """Título do Tesouro Direto (o vencimento é `maturity_date`) e quantidade."""
+
+    bond: BondName
+    quantity: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
+
+
 class HoldingIn(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     asset_class: ClassName
@@ -80,6 +127,8 @@ class HoldingIn(BaseModel):
     is_emergency_reserve: bool = False
     maturity_date: date | None = None
     rate_label: str | None = Field(default=None, max_length=40)
+    indexer: IndexerIn | None = None
+    treasury: TreasuryIn | None = None
     first_entry: FirstEntryIn | None = None
 
     def to_draft(self) -> cases.HoldingDraft:
@@ -91,6 +140,16 @@ class HoldingIn(BaseModel):
             is_emergency_reserve=self.is_emergency_reserve,
             maturity_date=self.maturity_date,
             rate_label=self.rate_label,
+            indexer=(
+                None
+                if self.indexer is None
+                else Indexer(IndexKind(self.indexer.kind), self.indexer.rate)
+            ),
+            treasury=(
+                None
+                if self.treasury is None
+                else (TreasuryBond(self.treasury.bond), self.treasury.quantity)
+            ),
         )
 
 
@@ -98,6 +157,40 @@ class EntryIn(BaseModel):
     entry_date: date
     kind: Literal["deposit", "withdrawal", "balance", "close"]
     amount: Decimal = Field(ge=0, max_digits=20, decimal_places=2)
+
+
+class IndexerOut(BaseModel):
+    kind: str
+    rate: str
+
+
+class TreasuryOut(BaseModel):
+    bond: str
+    quantity: str
+
+
+class ProjectionOut(BaseModel):
+    """Estimativa bruta, antes do IR, pela premissa (ver `PremisesOut`)."""
+
+    value_today: str | None
+    at_maturity: str | None
+    annual_pct: str | None
+
+
+class TreasuryQuoteOut(BaseModel):
+    """Valor de hoje = PU de resgate do Tesouro Transparente x quantidade."""
+
+    value: str
+    unit_price: str
+    rate: str | None
+    base_date: date
+
+
+class PremisesOut(BaseModel):
+    cdi_annual_pct: str | None
+    cdi_days: int
+    ipca_12m_pct: str | None
+    ipca_until: str | None
 
 
 class HoldingOut(BaseModel):
@@ -119,6 +212,10 @@ class HoldingOut(BaseModel):
     incomplete: bool  # resgate sem aplicação conhecida: rendimento desconhecido
     maturity_date: date | None
     rate_label: str | None
+    indexer: IndexerOut | None = None
+    treasury: TreasuryOut | None = None
+    projection: ProjectionOut | None = None  # só na lista e no detalhe
+    treasury_quote: TreasuryQuoteOut | None = None  # só com ?quotes=true
 
 
 class EntryOut(BaseModel):
@@ -158,6 +255,8 @@ class HoldingDetailOut(BaseModel):
     monthly: list[MonthYieldOut]
     # Só em reais e com saldos informados; nulo se o CDI não estiver disponível.
     vs_cdi: HoldingVsCdiOut | None = None
+    # Premissas da projeção (só quando algum indexador as usa).
+    premises: PremisesOut | None = None
 
 
 class CreatedOut(BaseModel):
@@ -185,7 +284,64 @@ def holding_out(view: cases.HoldingView) -> HoldingOut:
         incomplete=summary.incomplete,
         maturity_date=view.maturity_date,
         rate_label=view.rate_label,
+        indexer=(
+            None
+            if view.indexer is None
+            else IndexerOut(kind=view.indexer.kind.value, rate=str(view.indexer.rate.normalize()))
+        ),
+        treasury=(
+            None
+            if view.treasury is None
+            else TreasuryOut(
+                bond=view.treasury[0].value, quantity=str(view.treasury[1].quantize(_HUNDREDTH))
+            )
+        ),
     )
+
+
+def _with_curve(
+    view: cases.HoldingView,
+    found: curve.Premises,
+    prices: Mapping[TreasuryKey, TreasuryPrice],
+    today: date,
+) -> HoldingOut:
+    out = holding_out(view)
+    projected = curve.projection(view, found, today)
+    if projected is not None:
+        out.projection = ProjectionOut(
+            value_today=None if projected.value_today is None else money_out(projected.value_today),
+            at_maturity=None if projected.at_maturity is None else money_out(projected.at_maturity),
+            annual_pct=pct_out(projected.annual_pct),
+        )
+    quote = curve.treasury_quote(view, prices)
+    if quote is not None:
+        out.treasury_quote = TreasuryQuoteOut(
+            value=money_out(quote.value),
+            unit_price=money_out(Money(quote.price.redemption_price, Currency.BRL)),
+            rate=pct_out(quote.price.redemption_rate),
+            base_date=quote.price.base_date,
+        )
+    return out
+
+
+def premises_out(found: curve.Premises) -> PremisesOut | None:
+    if found.cdi_annual_pct is None and found.ipca_12m_pct is None:
+        return None
+    return PremisesOut(
+        cdi_annual_pct=pct_out(found.cdi_annual_pct),
+        cdi_days=found.cdi_days,
+        ipca_12m_pct=pct_out(found.ipca_12m_pct),
+        ipca_until=None if found.ipca_until is None else str(found.ipca_until),
+    )
+
+
+def _prices(
+    views: list[cases.HoldingView], provider: TreasuryPriceProvider, *, quotes: bool
+) -> Mapping[TreasuryKey, TreasuryPrice]:
+    """Só com o opt-in e só se algum investimento tem título ligado."""
+    if not quotes or not any(view.treasury is not None for view in views):
+        return {}
+    return provider.prices()
 
 
 def comparison_out(item: Comparison | None) -> ComparisonOut | None:
@@ -248,8 +404,25 @@ def _reserve_only_in_main(body: "HoldingIn", portfolio_id: object, main_id: obje
 
 
 @router.get("")
-def list_holdings(user_id: CurrentUserId, repo: Holdings) -> list[HoldingOut]:
-    return [holding_out(view) for view in cases.list_holdings(repo, user_id)]
+def list_holdings(
+    *,
+    user_id: CurrentUserId,
+    repo: Holdings,
+    today: Today,
+    rate_repo: IndexRates,
+    provider: Rates,
+    ipca: Ipca,
+    treasury: Treasury,
+    quotes: Quotes = False,
+    x_carteira_client: Annotated[str | None, Header()] = None,
+    sec_fetch_site: Annotated[str | None, Header()] = None,
+) -> list[HoldingOut]:
+    if quotes:
+        require_web_client(x_carteira_client, sec_fetch_site)
+    views = cases.list_holdings(repo, user_id)
+    found = curve.premises(views, rates_for(rate_repo, provider, today), ipca, today)
+    prices = _prices(views, treasury, quotes=quotes)
+    return [_with_curve(view, found, prices, today) for view in views]
 
 
 @router.post("", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_web_client)])
@@ -281,22 +454,32 @@ def create_holding(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
 
 
 @router.get("/{holding_id}")
-def get_holding(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
+def get_holding(
+    *,
     holding_id: str,
     user_id: CurrentUserId,
     repo: Holdings,
     today: Today,
     rate_repo: IndexRates,
     provider: Rates,
+    ipca: Ipca,
+    treasury: Treasury,
+    quotes: Quotes = False,
+    x_carteira_client: Annotated[str | None, Header()] = None,
+    sec_fetch_site: Annotated[str | None, Header()] = None,
 ) -> HoldingDetailOut:
+    if quotes:
+        require_web_client(x_carteira_client, sec_fetch_site)
     try:
         view = cases.get_holding(repo, user_id, _parse_id(holding_id))
     except cases.HoldingNotFoundError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, _NOT_FOUND) from None
+    found = curve.premises([view], rates_for(rate_repo, provider, today), ipca, today)
     month = YearMonth.from_date(today)
     monthly = [m for m in view.monthly(month) if m.month > month.shift(-_SERIES_MONTHS)]
     return HoldingDetailOut(
-        holding=holding_out(view),
+        holding=_with_curve(view, found, _prices([view], treasury, quotes=quotes), today),
+        premises=premises_out(found),
         entries=[
             EntryOut(
                 id=e.id,
