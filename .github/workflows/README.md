@@ -28,7 +28,7 @@
 - **Secret scanning e push protection** (*Settings → Code security*): ligados em 06/12/2026. O push protection recusa um push que traga um token conhecido; o gitleaks continua como segunda camada.
 - **Sem regra exigindo checks no merge:** o PR do release-please é aberto pelo `GITHUB_TOKEN` e não dispara workflows, então ficaria travado esperando checks que nunca rodam.
 - **release.yml** precisa de *Settings → Actions → General → Workflow permissions → "Allow GitHub Actions to create and approve pull requests"* ligado. Sem isso o job falha com `GitHub Actions is not permitted to create or approve pull requests` (aconteceu em todos os pushes na `main` até 13/11/2026). É uma permissão a mais para o `GITHUB_TOKEN`: liga-se de forma consciente, pelo dono do repositório.
-- Merges devem ser **squash** com título em Conventional Commits. Merge commits (`Merge pull request #N ...`) não seguem o padrão; o release-please os ignora com o aviso `unexpected token`, e eles não entram no changelog.
+- Merge do PR: **merge commit** (o padrão usado) ou squash. Nos dois casos o título do PR fica em Conventional Commits: no merge commit o GitHub põe o título no corpo da mensagem, e o release-please o usa no changelog (a v1.43.0 saiu assim). Os commits de dentro do PR também seguem o padrão, conferido pelo job **commits**.
 
 ## Como investigar uma falha
 
