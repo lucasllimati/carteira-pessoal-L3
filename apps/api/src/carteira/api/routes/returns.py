@@ -1,5 +1,6 @@
 """Rentabilidade da carteira contra CDI, IPCA, Ibovespa, dólar e S&P 500 (ADR 0015):
-`GET /portfolio/returns`."""
+`GET /portfolio/returns`. Com `combined=true` (em reais), a carteira inteira, com o dólar
+pela PTAX de cada dia (ADR 0019)."""
 
 from datetime import date
 from typing import Annotated, Literal
@@ -19,6 +20,7 @@ from carteira.api.deps import (
     Today,
     assets,
     get_inflation_provider,
+    get_ptax_provider,
     get_rate_provider,
     index_rates,
     ledger,
@@ -33,7 +35,7 @@ from carteira.application import returns as returns_cases
 from carteira.application import value_history as value_history_cases
 from carteira.domain.benchmark import RateProvider
 from carteira.domain.errors import DomainError
-from carteira.domain.market import PriceHistoryProvider, QuoteProvider
+from carteira.domain.market import PriceHistoryProvider, QuoteProvider, UsdRateProvider
 from carteira.domain.money import Currency
 
 router = APIRouter(tags=["carteira"], dependencies=[Depends(require_web_client)])
@@ -66,6 +68,9 @@ class ReturnsYearOut(BaseModel):
 class ReturnsOut(BaseModel):
     currency: str
     quotes_requested: bool
+    # A soma em reais ocorreu (pedida e com dólar; PTAX de cada dia) e, nela, falta de PTAX.
+    combined: bool
+    fx_missing: bool
     points: list[ReturnsPointOut]
     months: list[ReturnsMonthOut]
     years: list[ReturnsYearOut]
@@ -86,17 +91,25 @@ def portfolio_returns(
     rates: Annotated[IndexRateRepository, Depends(index_rates)],
     cdi: Annotated[RateProvider | None, Depends(get_rate_provider)],
     ipca: Annotated[returns_cases.InflationProvider | None, Depends(get_inflation_provider)],
+    ptax: Annotated[UsdRateProvider | None, Depends(get_ptax_provider)],
     today: Today,
     quote_provider: Annotated[QuoteProvider, Depends(get_quote_provider)],
     history_provider: Annotated[PriceHistoryProvider, Depends(get_history_provider)],
     currency: Literal["BRL", "USD"] = "BRL",
     quotes: Annotated[bool, Query(description="Busca preços (envia só os tickers)")] = False,
     since: Annotated[date | None, Query(description="Recomeça em 100 nessa data")] = None,
+    combined: Annotated[
+        bool, Query(description="Em reais: soma o dólar pela PTAX de cada dia")
+    ] = False,
 ) -> ReturnsOut:
     """Rentabilidade ponderada no tempo da carteira em uso, com CDI, IPCA e Ibovespa nos
     mesmos dias (real), meses e maior queda. Uma série por pessoa de cada vez. Sem
     `quotes=true`, o valor de cada dia é o custo (a tela pede para ligar as cotações)."""
     money = Currency(currency)
+    if combined and money is not Currency.BRL:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "A carteira inteira só sai em reais."
+        )
     sources = value_history_cases.Sources(
         ledger=repo,
         assets=asset_repo,
@@ -109,11 +122,12 @@ def portfolio_returns(
         with gate.slot(user_id):
             result = returns_cases.load_returns(
                 sources,
-                returns_cases.Benchmarks(rates=rates, cdi=cdi, ipca=ipca),
+                returns_cases.Benchmarks(rates=rates, cdi=cdi, ipca=ipca, ptax=ptax),
                 user_id,
                 currency=money,
                 today=today,
                 since=since,
+                combined=combined,
             )
     except ReportBusyError as busy:
         if busy.per_user:
@@ -133,6 +147,8 @@ def portfolio_returns(
     return ReturnsOut(
         currency=money,
         quotes_requested=quotes,
+        combined=result.combined,
+        fx_missing=result.fx_missing,
         points=[
             ReturnsPointOut(
                 date=p.day,

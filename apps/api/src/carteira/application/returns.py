@@ -10,6 +10,10 @@ ledger; os índices vêm dos caches e provedores de sempre:
 - Dólar (`BRL=X`) e S&P 500 (`^GSPC`): mesmo cache e opt-in do Ibovespa.
 
 Em dólar, só o S&P 500 compara; os demais valem para o real.
+
+- Carteira inteira em reais (`combined`, ADR 0019): a série em reais mais a em dólar
+  convertida pela PTAX de venda de cada dia (série 1 do SGS, a mesma porta da ADR 0016),
+  pedida numa janela fixa antes de montar as séries e só se houver lançamento em dólar.
 """
 
 import uuid
@@ -24,12 +28,16 @@ from carteira.application import value_history as value_history_cases
 from carteira.application.price_history import closes_for
 from carteira.domain.benchmark import RateProvider
 from carteira.domain.calendar import YearMonth
+from carteira.domain.ledger import CorporateEvent, LedgerEntry, Trade
+from carteira.domain.market import UsdRateProvider
 from carteira.domain.money import Currency
 from carteira.domain.portfolio.returns import (
+    Flows,
     ReturnPoint,
     cash_flows,
     close_index,
     converted_closes,
+    in_reais,
     max_drawdown,
     monthly_index,
     monthly_returns,
@@ -38,6 +46,7 @@ from carteira.domain.portfolio.returns import (
     time_weighted,
     yearly_returns,
 )
+from carteira.domain.portfolio.value_history import ValuePoint
 
 IBOVESPA = "^BVSP"
 DOLLAR = "BRL=X"  # reais por dólar
@@ -53,6 +62,7 @@ class Benchmarks:
     rates: IndexRateRepository
     cdi: RateProvider | None
     ipca: InflationProvider | None
+    ptax: UsdRateProvider | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,6 +98,10 @@ class Returns:
     years: list[ReturnsYear]
     max_drawdown: Decimal
     totals: dict[str, Decimal | None]
+    # Carteira inteira em reais sem PTAX para algum dia com dólar: nada sai (ADR 0019).
+    fx_missing: bool = False
+    # A soma das moedas de fato ocorreu (pedida, em reais e com lançamento em dólar).
+    combined: bool = False
 
 
 def _window_start(today: date) -> date:
@@ -152,6 +166,46 @@ def _market_indexes(
     return result
 
 
+def _in_dollars(entries: list[LedgerEntry]) -> bool:
+    return any(
+        (isinstance(e, Trade) and e.unit_price.currency is Currency.USD)
+        or (isinstance(e, CorporateEvent) and e.currency is Currency.USD)
+        for e in entries
+    )
+
+
+def _series(
+    sources: value_history_cases.Sources,
+    benchmarks: Benchmarks,
+    user_id: uuid.UUID,
+    entries: list[LedgerEntry],
+    *,
+    currency: Currency,
+    today: date,
+    combined: bool,
+) -> tuple[list[ValuePoint], dict[date, Flows]] | None:
+    """Pontos e fluxos na moeda; com `combined`, a carteira inteira em reais (`None` sem
+    PTAX para algum dia com dólar)."""
+
+    def one(money: Currency) -> tuple[list[ValuePoint], dict[date, Flows]]:
+        points = value_history_cases.load_value_history(
+            sources, user_id, currency=money, asset_class=None, today=today, max_stale_days=None
+        )
+        return points, cash_flows(entries, money, include=lambda _: True)
+
+    if not combined:
+        return one(currency)
+    # Antes das séries (que gravam no cache de preços), numa janela fixa: o Banco Central
+    # não vê quando a pessoa começou a investir no exterior.
+    ptax = (
+        dict(benchmarks.ptax.usd_sell(_window_start(today), today))
+        if benchmarks.ptax is not None
+        else {}
+    )
+    (brl_points, brl_flows), (usd_points, usd_flows) = one(Currency.BRL), one(Currency.USD)
+    return in_reais(brl_points, usd_points, brl_flows, usd_flows, ptax)
+
+
 def load_returns(
     sources: value_history_cases.Sources,
     benchmarks: Benchmarks,
@@ -160,14 +214,20 @@ def load_returns(
     currency: Currency,
     today: date,
     since: date | None = None,
+    combined: bool = False,
 ) -> Returns:
     """`since`: o período recomeça em 100 no primeiro ponto a partir dessa data (pontos,
-    totais e queda); a tabela de meses fica com o histórico inteiro."""
+    totais e queda); a tabela de meses fica com o histórico inteiro. `combined` (só em
+    reais): a carteira inteira, com o dólar pela PTAX de cada dia (ADR 0019)."""
     rates, monthly = _benchmark_rates(benchmarks, currency, today)
-    points = value_history_cases.load_value_history(
-        sources, user_id, currency=currency, asset_class=None, today=today, max_stale_days=None
+    entries = sources.ledger.list_ledger(user_id)
+    combined = combined and currency is Currency.BRL and _in_dollars(entries)
+    series = _series(
+        sources, benchmarks, user_id, entries, currency=currency, today=today, combined=combined
     )
-    flows = cash_flows(sources.ledger.list_ledger(user_id), currency, include=lambda _: True)
+    if series is None:
+        return Returns([], [], [], Decimal(0), {}, fx_missing=True, combined=True)
+    points, flows = series
     whole = time_weighted(points, flows)
     portfolio = (
         whole
@@ -200,4 +260,5 @@ def load_returns(
             "dollar": period_pct(dollar),
             "sp500": period_pct(sp500),
         },
+        combined=combined,
     )

@@ -52,10 +52,20 @@ const MONTHS = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "
  * base 100 no período escolhido, os totais, a maior queda e a tabela ano × mês (verde
  * quando sobe, vermelho quando cai, sempre com o número e o sinal). Precisa das cotações
  * (sem elas o valor de cada dia seria o custo). Oculto, somem o gráfico e os números.
+ * Em reais, quem tem dólar escolhe entre só os reais e a carteira inteira (o dólar pela
+ * PTAX de venda de cada dia, ADR 0019); começa na carteira inteira.
  */
-export function ReturnsCard({ currency }: { currency: CurrencyCode }) {
+export function ReturnsCard({
+  currency,
+  hasDollars = false,
+}: {
+  currency: CurrencyCode;
+  hasDollars?: boolean;
+}) {
   const { quotes, hidden } = usePortfolio();
   const [period, setPeriod] = useState<ReturnsPeriod>("12m");
+  const [onlyReais, setOnlyReais] = useState(false);
+  const combined = currency === "BRL" && hasDollars && !onlyReais;
   const [picked, setPicked] = useState<Partial<Record<CurrencyCode, api.ReturnsBenchmark[]>>>({});
   const compared = picked[currency] ?? FIRST_SHOWN[currency];
   const compare = (key: api.ReturnsBenchmark) =>
@@ -65,8 +75,8 @@ export function ReturnsCard({ currency }: { currency: CurrencyCode }) {
     });
   const since = periodStart(period, todayIso());
   const load = useCallback(
-    () => api.getReturns(currency, quotes, since),
-    [currency, quotes, since],
+    () => api.getReturns(currency, quotes, since, combined),
+    [currency, quotes, since, combined],
   );
 
   return (
@@ -84,8 +94,36 @@ export function ReturnsCard({ currency }: { currency: CurrencyCode }) {
             {currency === "BRL"
               ? " Comparada com índices nos mesmos dias; o S&P 500 aparece convertido em reais."
               : " Comparada com o S&P 500 nos mesmos dias."}
+            {combined &&
+              " Na carteira inteira, a parte em dólar entra pela PTAX de venda de cada dia, e a alta ou a queda do dólar conta como rentabilidade."}
           </p>
         </div>
+        {currency === "BRL" && hasDollars && (
+          <div
+            role="group"
+            aria-label="O que entra na rentabilidade"
+            className="bg-mist inline-flex rounded-full p-1 text-sm"
+          >
+            {[
+              { only: false, label: "Carteira inteira" },
+              { only: true, label: "Só em reais" },
+            ].map((option) => (
+              <button
+                key={option.label}
+                type="button"
+                aria-pressed={onlyReais === option.only}
+                onClick={() => setOnlyReais(option.only)}
+                className={`focus-visible:outline-brand rounded-full px-3 py-1 focus-visible:outline-2 ${
+                  onlyReais === option.only
+                    ? "bg-accent text-on-accent font-semibold"
+                    : "text-muted hover:text-ink"
+                }`}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+        )}
         <div
           role="group"
           aria-label="Período da rentabilidade"
@@ -110,11 +148,12 @@ export function ReturnsCard({ currency }: { currency: CurrencyCode }) {
       </div>
       {quotes ? (
         <ReturnsBody
-          key={`${currency}-${since}`}
+          key={`${currency}-${since}-${combined}`}
           load={load}
           hidden={hidden}
           compared={compared}
           onCompare={compare}
+          onOnlyReais={() => setOnlyReais(true)}
         />
       ) : (
         <p className="text-muted text-sm">
@@ -131,11 +170,13 @@ function ReturnsBody({
   hidden,
   compared,
   onCompare,
+  onOnlyReais,
 }: {
   load: () => Promise<api.PortfolioReturns>;
   hidden: boolean;
   compared: api.ReturnsBenchmark[];
   onCompare: (key: api.ReturnsBenchmark) => void;
+  onOnlyReais: () => void;
 }) {
   const returns = useResource(load);
   if (returns.state.kind === "loading") {
@@ -149,6 +190,32 @@ function ReturnsBody({
     return <LoadError message={returns.state.message} onRetry={returns.reload} />;
   }
   const data = returns.state.data;
+  if (data.fx_missing) {
+    return (
+      <div role="status" className="flex flex-col items-start gap-3 text-sm">
+        <p className="text-muted max-w-prose">
+          Faltou a cotação do dólar (PTAX do Banco Central) em algum dia, e a carteira inteira não
+          sai sem ela. Tente de novo em instantes ou veja só a parte em reais.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={returns.reload}
+            className="border-line hover:text-ink focus-visible:outline-brand rounded-full border px-3 py-1 focus-visible:outline-2"
+          >
+            Tentar de novo
+          </button>
+          <button
+            type="button"
+            onClick={onOnlyReais}
+            className="border-line hover:text-ink focus-visible:outline-brand rounded-full border px-3 py-1 focus-visible:outline-2"
+          >
+            Ver só em reais
+          </button>
+        </div>
+      </div>
+    );
+  }
   if (data.points.length === 0) {
     return <p className="text-muted text-sm">Ainda sem histórico neste período.</p>;
   }

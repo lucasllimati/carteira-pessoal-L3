@@ -15,7 +15,7 @@ Regras de todas as fases:
 | Fase | Entrega | Fonte / dependência | Estado |
 | --- | --- | --- | --- |
 | 1. Visão consolidada | Patrimônio líquido (investimentos da carteira principal + reserva + contas − faturas) com a composição em barra; taxa de poupança; reserva medida em meses de gasto; quanto dos gastos os proventos cobrem | Dados que já existem | feito (PR #64) |
-| 2. Rentabilidade | Carteira × CDI × IPCA × Ibovespa em base 100; tabela de rentabilidade mês a mês; maior queda; patrimônio em reais com o dólar do dia | BCB (CDI, IPCA, PTAX) e Ibovespa (opt-in); ADR nova | rentabilidade, mês a mês e maior queda feitos (ADR 0015); falta o dólar pela PTAX |
+| 2. Rentabilidade | Carteira × CDI × IPCA × Ibovespa em base 100; tabela de rentabilidade mês a mês; maior queda; patrimônio em reais com o dólar do dia | BCB (CDI, IPCA, PTAX) e Ibovespa (opt-in); ADR nova | rentabilidade, mês a mês e maior queda feitos (ADR 0015); carteira inteira em reais com o dólar pela PTAX de cada dia feita (ADR 0019, 2026-12-08) |
 | 3. Finanças F3 | Orçamento × gasto com aviso; recorrências e assinaturas esquecidas; saldo projetado de 12 meses; parcelas comprometidas por mês; limite do cartão; categorias mês a mês; calendário de gastos | Plano `2026-11-23-finance-hub.md` | orçamento (F3a), previsão com 12 meses e parcelas (F3b), regras (F3c) e assinaturas pelo histórico feitos; feito (saldo projetado, limite do cartão, categorias mês a mês e calendário de gastos incluídos) |
 | 4. Proventos e metas | Agenda de proventos (data com e pagamento); projeção de 12 meses; renda passiva × meta; metas de patrimônio e reserva com prazo; simulador "aportando R$ X por mês, quando chego a R$ Y" | Anúncios da B3 (já usados) | simulador feito (Análise); agenda (pagamentos registrados) e projeção de 12 meses feitas em Proventos; metas salvas de patrimônio e renda passiva feitas; falta guardar anúncios com data com futura |
 | 5. Gráficos da carteira | De onde veio o patrimônio (cascata: aportes, valorização, proventos, vendas); alocação atual × meta; concentração (mapa de blocos classe → ativo) | Dados que já existem | feito: cascata do ganho e mapa de blocos na Análise; alocação × meta já existia (barra com o traço da meta em Posições) |
@@ -28,7 +28,7 @@ Regras de todas as fases:
 
 - **Patrimônio líquido (em reais):** investimentos da carteira principal (`net_worth` do resumo, sem a reserva) + reserva de emergência + contas de Finanças − o que os cartões devem. Aparece na Visão geral **só quando a carteira em uso é a principal**. Nas outras carteiras, explica que a soma da pessoa usa a principal. A composição vai numa barra de partes do todo, com legenda e valores escritos.
   - Risco conhecido: se a reserva também estiver cadastrada como conta em Finanças, ela conta duas vezes. A composição mostra cada parte para a pessoa perceber.
-  - Dólar: fica fora até a fase 2 trazer a PTAX do dia (a tela avisa quando houver).
+  - Dólar: a rentabilidade em reais soma a parte em dólar pela PTAX de cada dia (ADR 0019).
 - **Taxa de poupança:** (receitas − gastos) ÷ receitas, sem transferências, nos meses fechados da série de 6 meses. Aparece no Resumo de Finanças (no mês) e na Visão geral (média).
 - **Reserva em meses:** valor da reserva ÷ gasto médio dos meses fechados.
 - **Proventos × gastos:** média mensal dos proventos dos últimos 12 meses ÷ gasto médio, em %.

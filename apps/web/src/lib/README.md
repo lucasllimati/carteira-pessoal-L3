@@ -27,7 +27,7 @@
 | `active-portfolio.test.ts` | Testes Vitest da carteira ativa: lembra e esquece o id, armazenamento bloqueado e valor que não é UUID, header em todo pedido, volta para a principal repetindo só a leitura (gravação vira erro). |
 | `navigation.ts` | `isActive(rota, href)`: item de menu ativo por segmento inteiro (`/carteiras` não acende `/carteira`). |
 | `navigation.test.ts` | Testes Vitest de `isActive`: raiz, rota e filhas, e `/carteiras` sem acender `/carteira`. |
-| `api.test.ts` | Testes Vitest do cliente: header anti-CSRF e JSON, 401 → `UnauthorizedError`, mensagem da API nos erros, rede fora e 5xx sem corpo → `ServiceUnavailableError`, 5xx com mensagem da API continua erro comum, `checkHealth`, cotações só com opt-in. |
+| `api.test.ts` | Testes Vitest do cliente: header anti-CSRF e JSON, 401 → `UnauthorizedError`, mensagem da API nos erros, rede fora e 5xx sem corpo → `ServiceUnavailableError`, 5xx com mensagem da API continua erro comum, `checkHealth`, cotações só com opt-in, carteira inteira em reais só na moeda real. |
 | `account.ts` | `DELETE_CONFIRMATION` (`APAGAR`) e `deleteConfirmationReady(senha, digitado, twoFactor?)`: o botão de apagar a conta só fica ativo com a senha e a palavra exata e, com o 2FA ligado, um código. |
 | `account.test.ts` | Testes Vitest da confirmação de exclusão. |
 | `chart-stats.ts` | Os números que acompanham os gráficos: total, média e melhor mês, aportes líquidos, médias de receita e gasto, previsão contra o orçamento, rendimento da reserva, variação no período da evolução, meses em que o ganho mais subiu e caiu e meses positivos ou acima do CDI. Dinheiro só em centavos. |

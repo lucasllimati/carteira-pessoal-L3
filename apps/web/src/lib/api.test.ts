@@ -12,6 +12,7 @@ import {
   ServiceUnavailableError,
   UnauthorizedError,
   getMonthlyTax,
+  getReturns,
   invalidateMonthlyTax,
 } from "./api";
 
@@ -241,5 +242,16 @@ describe("imposto mensal depois de marcar um DARF como pago", () => {
     await expect(before).resolves.toMatchObject({ stale: true });
     await expect(after).resolves.toMatchObject({ stale: false });
     expect(fetchMock).toHaveBeenCalledTimes(2); // um depois do outro, nunca ao mesmo tempo
+  });
+
+  it("pede a carteira inteira em reais só na moeda real", async () => {
+    const fetchMock = mockFetch(200, {});
+
+    await getReturns("BRL", true, null, true);
+    await getReturns("USD", true, null, true);
+
+    const urls = fetchMock.mock.calls.map((call) => call[0] as string);
+    expect(urls[0]).toBe("/api/portfolio/returns?currency=BRL&quotes=true&combined=true");
+    expect(urls[1]).toBe("/api/portfolio/returns?currency=USD&quotes=true");
   });
 });

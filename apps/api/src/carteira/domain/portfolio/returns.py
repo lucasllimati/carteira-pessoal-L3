@@ -15,6 +15,10 @@ Entre dois pontos da série de valor (`value_history`):
   (taxa do dia vale até o dia seguinte), IPCA mês a mês depois do mês de início e um
   índice de fechamentos (Ibovespa, dólar, S&P 500) pelo último fechamento até o dia.
   O S&P 500 em reais é o fechamento vezes o dólar do mesmo dia (ou o último até 5 dias antes).
+- Carteira inteira em reais (ADR 0019): a parte em dólar entra pela PTAX de venda de cada
+  dia (ou a última até `PTAX_MAX_AGE` antes), nunca pela taxa de hoje. Compras e vendas
+  usam a PTAX do dia do negócio; proventos, a do ponto em que chegaram (viram caixa e
+  não são reavaliados). Dia que só um mercado tem segue com o último valor do outro.
 """
 
 from bisect import bisect_right
@@ -26,7 +30,7 @@ from itertools import pairwise
 
 from carteira.domain.calendar import YearMonth
 from carteira.domain.ledger import CorporateEvent, CorporateEventKind, LedgerEntry, Trade, TradeSide
-from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency
+from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency, Money
 from carteira.domain.portfolio.value_history import ValuePoint
 
 _HUNDRED = Decimal(100)
@@ -37,6 +41,8 @@ _ZERO = Decimal(0)
 _SLACK = timedelta(days=7)  # CDI: começo e fim podem cair num feriado longo
 _MAX_GAP = timedelta(days=10)
 _IPCA_LAG_MONTHS = 3
+# Fins de semana, feriados longos e a PTAX de hoje ainda não publicada cabem numa semana.
+PTAX_MAX_AGE = timedelta(days=7)
 
 
 @dataclass(frozen=True, slots=True)
@@ -245,10 +251,97 @@ def converted_closes(
     result: dict[date, Decimal] = {}
     with localcontext(DOMAIN_DECIMAL_CONTEXT):
         for day, close in closes.items():
-            position = bisect_right(known, day)
-            if position and day - known[position - 1] <= _RATE_AGE:
-                result[day] = close * rates[known[position - 1]]
+            rate = _rate_on(known, rates, day, _RATE_AGE)
+            if rate is not None:
+                result[day] = close * rate
     return result
+
+
+def _rate_on(
+    known: Sequence[date], rates: Mapping[date, Decimal], day: date, max_age: timedelta
+) -> Decimal | None:
+    """A cotação do dia ou a última até `max_age` antes; nunca uma posterior."""
+    position = bisect_right(known, day)
+    if position and day - known[position - 1] <= max_age:
+        return rates[known[position - 1]]
+    return None
+
+
+class _NoPtaxError(Exception):
+    """Dia com dólar sem PTAX recente."""
+
+
+def in_reais(
+    brl: Sequence[ValuePoint],
+    usd: Sequence[ValuePoint],
+    brl_flows: Mapping[date, Flows],
+    usd_flows: Mapping[date, Flows],
+    ptax: Mapping[date, Decimal],
+) -> tuple[list[ValuePoint], dict[date, Flows]] | None:
+    """Série e fluxos da carteira inteira em reais, com o dólar pela PTAX datada.
+
+    `None` quando algum dia com dólar (valor, provento ou negócio) não tem PTAX até
+    `PTAX_MAX_AGE` antes: sem câmbio do dia, a soma não sai (nunca a taxa de hoje)."""
+    if not usd and not usd_flows:
+        return list(brl), dict(brl_flows)
+    known = sorted(ptax)
+
+    def rate(day: date) -> Decimal:
+        found = _rate_on(known, ptax, day, PTAX_MAX_AGE)
+        if found is None:
+            raise _NoPtaxError
+        return found
+
+    try:
+        with localcontext(DOMAIN_DECIMAL_CONTEXT):
+            # Proventos: cada aumento do acumulado entra pela PTAX do ponto em que chegou.
+            usd_income: dict[date, Decimal] = {}
+            received = previous = _ZERO
+            for p in usd:
+                if p.income.amount != previous:
+                    received += (p.income.amount - previous) * rate(p.point_date)
+                    previous = p.income.amount
+                usd_income[p.point_date] = received
+            by_brl = {p.point_date: p for p in brl}
+            by_usd = {p.point_date: p for p in usd}
+            points: list[ValuePoint] = []
+            last_brl: ValuePoint | None = None
+            last_usd: ValuePoint | None = None
+            for day in sorted({*by_brl, *by_usd}):
+                last_brl = by_brl.get(day, last_brl)
+                last_usd = by_usd.get(day, last_usd)
+                invested = market = income = _ZERO
+                without = 0
+                if last_brl is not None:
+                    invested = last_brl.invested.amount
+                    market = last_brl.market_value.amount
+                    income = last_brl.income.amount
+                    without = last_brl.without_price
+                if last_usd is not None:
+                    if last_usd.market_value.amount or last_usd.invested.amount:
+                        fx = rate(day)
+                        invested += last_usd.invested.amount * fx
+                        market += last_usd.market_value.amount * fx
+                    income += usd_income[last_usd.point_date]
+                    without += last_usd.without_price
+                points.append(
+                    ValuePoint(
+                        day,
+                        Currency.BRL,
+                        Money(invested, Currency.BRL),
+                        Money(market, Currency.BRL),
+                        Money(income, Currency.BRL),
+                        without,
+                    )
+                )
+            flows = dict(brl_flows)
+            for day, flow in usd_flows.items():
+                fx = rate(day)
+                before = flows.get(day, Flows(_ZERO, _ZERO))
+                flows[day] = Flows(before.buys + flow.buys * fx, before.sales + flow.sales * fx)
+    except _NoPtaxError:
+        return None
+    return points, dict(sorted(flows.items()))
 
 
 def close_index(days: Sequence[date], closes: Mapping[date, Decimal]) -> list[Decimal | None]:

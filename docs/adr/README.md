@@ -22,3 +22,4 @@ Use a skill `adr` para criar novos registros.
 | [0016](0016-patrimonio-em-reais-pela-ptax.md) | Patrimônio líquido em reais com o dólar convertido pela PTAX de venda (SGS 1), só para exibição | Aceito |
 | [0017](0017-leitura-de-nota-em-pdf.md) | Nota de corretagem em PDF lida no servidor com `pdfplumber`, num processo separado e sem segredos, sem guardar o arquivo nem a senha; só acerta taxas e o pregão dos lançamentos | Aceito |
 | [0018](0018-visao-da-familia-so-leitura.md) | Visão da família: acesso só de leitura a uma carteira, dado a outra conta, por rota própria, com cada abertura auditada e cotações só com permissão | Aceito |
+| [0019](0019-rentabilidade-em-reais-com-o-dolar-pela-ptax.md) | Rentabilidade da carteira inteira em reais (`combined=true`), com o dólar pela PTAX de venda de cada dia, sem total quando falta câmbio | Aceito |
