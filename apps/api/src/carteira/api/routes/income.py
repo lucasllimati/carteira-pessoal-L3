@@ -120,7 +120,9 @@ class IncomeSummaryOut(BaseModel):
 class OutlookMonthOut(BaseModel):
     month: str
     currency: str
-    announced: str
+    recorded: str  # real (manual ou do arquivo) com pagamento no mês
+    estimated: str  # estimado pela posição na data com (anúncio da B3 já passado)
+    announced: str  # anúncio com a data com por vir, pela quantidade de hoje
     expected: str
 
 
@@ -153,7 +155,7 @@ class IncomeOverviewOut(BaseModel):
     summary: list[IncomeSummaryOut]
     months: list[MonthIncomeOut]
     tickers: list[TickerIncomeOut]
-    # Próximos 12 meses: o registrado e a referência pelo último ano.
+    # Próximos 12 meses: real, estimado e anunciado separados, e a referência do último ano.
     outlook: list[OutlookMonthOut]
     events: list[IncomeEventOut]
     announced: list[AnnouncedOut]
@@ -323,9 +325,15 @@ def build_overview(
         views = income_cases.list_income(income_repo, repo, user_id)
         state = load_portfolio(repo, user_id).state
         costs = {ticker: position.total_cost for ticker, position in state.positions.items()}
-        data = income_cases.income_overview([view.event for view in views], costs, today)
         quantities = {ticker: position.quantity for ticker, position in state.positions.items()}
         announced = auto_cases.list_announced(income_repo, user_id, quantities, today=today)
+        data = income_cases.income_overview(
+            [view.event for view in views if view.origin != "auto"],
+            costs,
+            today,
+            estimated=[view.event for view in views if view.origin == "auto"],
+            announced=[item.event for item in announced if item.event is not None],
+        )
     except (DomainError, ArithmeticError):
         # Dado antigo fora das regras atuais não pode travar a tela inteira com um 500.
         raise HTTPException(
@@ -365,6 +373,8 @@ def build_overview(
             OutlookMonthOut(
                 month=str(m.month),
                 currency=currency.value,
+                recorded=money_out(m.recorded),
+                estimated=money_out(m.estimated),
                 announced=money_out(m.announced),
                 expected=money_out(m.expected),
             )

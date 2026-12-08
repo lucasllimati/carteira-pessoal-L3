@@ -145,59 +145,84 @@ def yield_on_cost(income: Money, cost: Money) -> Decimal | None:
 @dataclass(frozen=True, slots=True)
 class OutlookMonth:
     month: YearMonth
-    announced: Money  # já registrado com pagamento nesse mês (anunciado ou estimado)
-    expected: Money  # por ativo, o maior entre o anunciado e o do mesmo mês no último ano
+    recorded: Money  # real (manual ou do arquivo) com pagamento nesse mês
+    estimated: Money  # estimado pela posição na data com que já passou (anúncio da B3)
+    announced: Money  # anúncio com a data com por vir, pela quantidade de hoje
+    expected: Money  # por ativo, o maior entre a soma dos três e o do mesmo mês no último ano
+
+
+type _Key = tuple[Currency, str, YearMonth]
+
+
+def _upcoming(
+    events: Iterable[IncomeEvent], today: date, currencies: set[Currency]
+) -> dict[_Key, Decimal]:
+    found: dict[_Key, Decimal] = defaultdict(Decimal)
+    for item in events:
+        if item.pay_date > today:
+            currency = item.amount.currency
+            currencies.add(currency)
+            month = YearMonth.from_date(item.pay_date)
+            found[(currency, item.ticker, month)] += item.amount.amount
+    return found
+
+
+def _sum(values: Iterable[Decimal]) -> Decimal:
+    return sum(values, Decimal(0))
 
 
 def income_outlook(
-    events: Iterable[IncomeEvent], held: Collection[str], today: date
+    events: Iterable[IncomeEvent],
+    held: Collection[str],
+    today: date,
+    *,
+    estimated: Iterable[IncomeEvent] = (),
+    announced: Iterable[IncomeEvent] = (),
 ) -> dict[Currency, list[OutlookMonth]]:
-    """Os próximos 12 meses, a partir do que vem: para cada ativo **ainda na carteira**, o
-    maior entre o que já está registrado para o mês e o que ele pagou no mesmo mês do
-    calendário no último ano. É uma referência ("se repetir"), não uma promessa: não
-    considera compras, vendas futuras nem mudança de política de distribuição."""
+    """Os próximos 12 meses, a partir do que vem, em três partes separadas: o **real**
+    registrado (`events`, manual ou do arquivo), o **estimado** pela posição na data com
+    (`estimated`) e o **anunciado** com a data com por vir (`announced`, pela quantidade
+    de hoje). O esperado é, para cada ativo **ainda na carteira**, o maior entre a soma
+    das três partes no mês e o que ele pagou no mesmo mês do calendário no último ano
+    (real ou estimado). É uma referência ("se repetir"), não uma promessa: não considera
+    compras, vendas futuras nem mudança de política de distribuição."""
+    events, estimated = list(events), list(estimated)
     first = YearMonth.from_date(today).next()
     months = [first.shift(i) for i in range(_WINDOW_MONTHS)]
     year_ago = today.replace(year=today.year - 1, day=min(today.day, 28))
-    announced: dict[tuple[Currency, str, YearMonth], Decimal] = defaultdict(Decimal)
-    repeated: dict[tuple[Currency, str, int], Decimal] = defaultdict(Decimal)
     currencies: set[Currency] = set()
-    for item in events:
-        currency, amount = item.amount.currency, item.amount.amount
-        currencies.add(currency)
-        month = YearMonth.from_date(item.pay_date)
-        if item.pay_date > today:
-            announced[(currency, item.ticker, month)] += amount
-        elif item.pay_date > year_ago and item.ticker in held:
-            repeated[(currency, item.ticker, month.month)] += amount
+    parts = (
+        _upcoming(events, today, currencies),
+        _upcoming(estimated, today, currencies),
+        _upcoming(announced, today, currencies),
+    )
+    repeated: dict[tuple[Currency, str, int], Decimal] = defaultdict(Decimal)
+    for item in [*events, *estimated]:
+        currencies.add(item.amount.currency)
+        if year_ago < item.pay_date <= today and item.ticker in held:
+            month = YearMonth.from_date(item.pay_date).month
+            repeated[(item.amount.currency, item.ticker, month)] += item.amount.amount
     with localcontext(DOMAIN_DECIMAL_CONTEXT):
         result: dict[Currency, list[OutlookMonth]] = {}
         for currency in sorted(currencies, key=lambda c: c.value):
-            tickers = {t for c, t, _ in [*announced, *repeated] if c is currency}
-            result[currency] = [
-                OutlookMonth(
-                    m,
-                    Money(
-                        sum(
-                            (announced.get((currency, t, m), Decimal(0)) for t in tickers),
-                            Decimal(0),
-                        ),
-                        currency,
-                    ),
-                    Money(
-                        sum(
-                            (
-                                max(
-                                    announced.get((currency, t, m), Decimal(0)),
-                                    repeated.get((currency, t, m.month), Decimal(0)),
-                                )
-                                for t in tickers
-                            ),
-                            Decimal(0),
-                        ),
-                        currency,
-                    ),
+            keys = [*repeated, *(key for part in parts for key in part)]
+            tickers = sorted({t for c, t, _ in keys if c is currency})
+            rows = []
+            for m in months:
+                found = [
+                    [part.get((currency, t, m), Decimal(0)) for part in parts] for t in tickers
+                ]
+                expected = _sum(
+                    max(_sum(values), repeated.get((currency, t, m.month), Decimal(0)))
+                    for t, values in zip(tickers, found, strict=True)
                 )
-                for m in months
-            ]
+                recorded, estimated_sum, announced_sum = (
+                    Money(_sum(values[i] for values in found), currency) for i in range(len(parts))
+                )
+                rows.append(
+                    OutlookMonth(
+                        m, recorded, estimated_sum, announced_sum, Money(expected, currency)
+                    )
+                )
+            result[currency] = rows
     return result

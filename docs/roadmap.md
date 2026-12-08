@@ -49,7 +49,7 @@ Estrutura, qualidade, segurança de pipeline, configuração do Claude Code (ADR
 
 - ✅ Análise da carteira (2026-11-19): evolução do valor, rankings, cotação × preço médio × preço teto e lista de acompanhamento; distribuição por setor, segmento e gestora (2026-11-28); composição e cascata do ganho (2026-12-01); concentração com limites por ativo e classe (2026-12-05, no servidor em 2026-12-06), exposição ao dólar (2026-12-06), FGC por banco emissor (2026-12-05) e onde está o dinheiro por instituição (2026-12-06).
 - ✅ Insights de gastos: "Gastos que voltam" e "Textos que se repetem" (2026-12-02), o que mudou por categoria e o mês em poucas palavras no Fechamento do mês (2026-12-01, 2026-12-04 e 2026-12-06).
-- ✅ Agenda de proventos: anunciados e projeção de 12 meses (2026-12-04); Agenda de vencimentos (DARF, faturas, proventos, renda fixa, aluguel) com arquivo de calendário (2026-12-05).
+- ✅ Agenda de proventos: anunciados e projeção de 12 meses (2026-12-04), com os anunciados separados do lançado e do estimado na projeção (2026-12-08, ADR 0011); Agenda de vencimentos (DARF, faturas, proventos, renda fixa, aluguel) com arquivo de calendário (2026-12-05).
 - Notificações push no PWA (depende de M6: o PWA exige HTTPS). O app ainda não é instalável (sem manifesto).
 
 ## Próximos passos priorizados
@@ -63,7 +63,7 @@ Estrutura, qualidade, segurança de pipeline, configuração do Claude Code (ADR
 | 5 | Renda fixa e Tesouro com indexador e vencimento | Parcial: pelo valor informado (2026-11-19), com vencimento e taxa combinada em texto (2026-12-05); falta marcação na curva |
 | 6 | Patrimônio total em reais | ✅ 2026-12-04 (ADR 0016) |
 | 7 | Metas de patrimônio e renda passiva | ✅ 2026-12-04 |
-| 8 | Agenda de proventos a receber | ✅ 2026-12-04 |
+| 8 | Agenda de proventos a receber | ✅ 2026-12-04; anunciados na projeção em 2026-12-08 |
 | 9 | Notas de corretagem (PDF SINACOR) | ✅ 2026-12-04 (ADR 0017) |
 | 10 | Central financeira: OFX, categorias, cartões, orçamento | ✅ F1 2026-11-29, F2 2026-11-30, F3 2026-12-01 a 2026-12-07 |
 | 11 | Análise da carteira: concentração, setores, alertas | ✅ 2026-11-19 a 2026-12-06 |

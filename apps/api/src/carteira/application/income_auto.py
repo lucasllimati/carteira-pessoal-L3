@@ -19,6 +19,9 @@ juntos.
   sentido (anúncio remarcado ou corrigido, real que chegou, posição que sumiu). Só apaga
   dentro da janela que a B3 devolveu para aquele código (da data com mais antiga da
   resposta em diante): o que ela não mostra mais fica como está.
+- Anúncio com a data com por vir fica em `income_announcements` (trocado a cada busca):
+  a agenda e a projeção o mostram como "anunciado", pela quantidade de hoje. Depois da
+  data com, a busca o troca pelo estimado com a mesma `dedupe_key`, sem duplicar.
 - Estimado que a pessoa excluiu não volta (`dismissed_keys`), nem depois de uma troca de
   código (a chave do código antigo também vale).
 """
@@ -30,7 +33,7 @@ from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import Decimal
 
-from carteira.adapters.persistence.models import IncomeEventRow
+from carteira.adapters.persistence.models import IncomeAnnouncementRow, IncomeEventRow
 from carteira.adapters.persistence.repositories import (
     AssetRepository,
     IncomeRepository,
@@ -38,7 +41,7 @@ from carteira.adapters.persistence.repositories import (
 )
 from carteira.application.allocation import resolve_classes
 from carteira.application.limits import MAX_INCOME_PER_USER, require_room
-from carteira.domain.income import IncomeKind
+from carteira.domain.income import IncomeEvent, IncomeKind
 from carteira.domain.income_auto import (
     Announcement,
     AnnouncementFetch,
@@ -250,11 +253,25 @@ def sync_income(
 @dataclass(frozen=True, slots=True)
 class Announced:
     """Linha da agenda. Antes da data com passar, o líquido estimado pela quantidade de
-    hoje; depois, sem valor: quem estima é a próxima busca, pela posição na data com."""
+    hoje (`event`, que entra na projeção como "anunciado"); depois, sem valor: quem estima
+    é a próxima busca, pela posição na data com."""
 
     announcement: Announcement
     quantity: Decimal | None = None
     amount: Decimal | None = None
+    event: IncomeEvent | None = None
+
+
+def _from_row(row: IncomeAnnouncementRow) -> Announcement:
+    return Announcement(
+        row.ticker,
+        IncomeKind(row.kind),
+        row.rate,
+        row.com_date,
+        row.pay_date,
+        row.approved_on,
+        row.dedupe_key,
+    )
 
 
 def list_announced(
@@ -264,25 +281,31 @@ def list_announced(
     *,
     today: date,
 ) -> list[Announced]:
-    """Anúncios guardados que ainda não foram pagos, dos ativos que a pessoa ainda tem."""
-    found = []
-    for row in income.list_announcements(user_id):
-        if row.pay_date < today:
-            continue
-        item = Announcement(
-            row.ticker,
-            IncomeKind(row.kind),
-            row.rate,
-            row.com_date,
-            row.pay_date,
-            row.approved_on,
-            row.dedupe_key,
-        )
+    """Anúncios guardados que ainda não foram pagos, dos ativos que a pessoa ainda tem.
+
+    Sem duplicar o provento: sai o anúncio cuja chave já virou provento (o estimado da
+    busca depois da data com tem a mesma `dedupe_key`) ou foi excluída pela pessoa, e o
+    que já tem o real lançado no mesmo ativo, tipo e pagamento (`without_real`)."""
+    items = [_from_row(row) for row in income.list_announcements(user_id) if row.pay_date >= today]
+    taken = income.existing_keys(user_id, [item.source_ref for item in items])
+    taken |= income.dismissed_keys(user_id)
+    items = [item for item in items if item.source_ref not in taken]
+    found: list[Announced] = []
+    for item in items:
         if item.com_date < today:
             found.append(Announced(item))
             continue
         quantity = quantities.get(item.ticker, _ZERO)
         result = estimate(item, quantity)
         if result is not None:
-            found.append(Announced(item, quantity, result.event.amount.amount))
-    return found
+            found.append(Announced(item, quantity, result.event.amount.amount, result.event))
+    groups: dict[tuple[str, IncomeKind, date], list[int]] = {}
+    for index, entry in enumerate(found):
+        a = entry.announcement
+        groups.setdefault((a.ticker, a.kind, a.pay_date), []).append(index)
+    real = income.real_amounts(user_id)
+    kept: set[int] = set()
+    for group_key, indexes in groups.items():
+        amounts = [found[i].amount for i in indexes]
+        kept.update(indexes[i] for i in without_real(amounts, real.get(group_key, [])))
+    return [entry for index, entry in enumerate(found) if index in kept]
