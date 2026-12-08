@@ -38,7 +38,7 @@ import { CLASS_LABEL } from "@/lib/classes";
 import { progressPercent, subtractMoney, sumMoney } from "@/lib/decimal";
 import { currentMonth } from "@/lib/finance";
 import { todayIso } from "@/lib/forms";
-import { averageExpense, closedMonths, monthsLabel, reserveMonths } from "@/lib/insights";
+import { monthsLabel, realSpending, reserveMonths } from "@/lib/insights";
 import type { CurrencyCode } from "@/lib/format";
 import {
   formatCompactMoney,
@@ -696,10 +696,7 @@ function ReserveCard({
   // Pelo gasto real de Finanças (meses fechados), não pelo custo mensal digitado na meta.
   const realMonths =
     overview && overview.currency === "BRL" && finance.state.kind === "ready"
-      ? reserveMonths(
-          overview.current_value,
-          averageExpense(closedMonths(finance.state.data.trend, "BRL", finance.state.data.month)),
-        )
+      ? reserveMonths(overview.current_value, realSpending(finance.state.data))
       : null;
   return (
     <section

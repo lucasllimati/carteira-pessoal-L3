@@ -10,6 +10,7 @@ import {
   monthsLabel,
   incomeCoverage,
   netWorth,
+  realSpending,
   reserveMonths,
   savingsRate,
   waterfallBars,
@@ -66,6 +67,20 @@ describe("reserveMonths", () => {
     expect(reserveMonths("12600.00", "3000.00")).toBe("4.2");
     expect(reserveMonths("12600.00", null)).toBeNull();
     expect(reserveMonths("12600.00", "0.00")).toBeNull();
+  });
+});
+
+describe("realSpending", () => {
+  it("is the one average every screen measures the reserve against", () => {
+    // Meses fechados antes de novembro, em reais, só os com movimento: 3000 de média.
+    const average = realSpending({ month: "2026-11", trend: TREND });
+    expect(average).toBe("3000.00");
+    expect(reserveMonths("12600.00", average)).toBe("4.2");
+  });
+
+  it("is null without the finance summary or any closed month", () => {
+    expect(realSpending(null)).toBeNull();
+    expect(realSpending({ month: "2026-06", trend: TREND })).toBeNull();
   });
 });
 
