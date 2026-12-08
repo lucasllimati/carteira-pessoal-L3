@@ -86,6 +86,25 @@ def _add_limiters(app: FastAPI) -> None:
     app.state.mutation_limiter = MutationLimiter()
 
 
+def _private_responses(app: FastAPI) -> None:
+    """Dado financeiro nunca fica em cache (navegador, proxy ou túnel) nem é reinterpretado."""
+
+    @app.middleware("http")
+    async def private_responses(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        response = await call_next(request)
+        response.headers.setdefault("Cache-Control", "no-store")
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        return response
+
+
+def _add_outer_middlewares(app: FastAPI) -> None:
+    """Adicionados por último, envolvem tudo: o 413 e o 429 também saem sem cache."""
+    _limit_bodies(app)
+    _private_responses(app)
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings if settings is not None else get_settings()
     configure_logging(settings.app_log_level)
@@ -214,7 +233,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     if not settings.is_protected_env:
         app.include_router(portfolio.router)
 
-    _limit_bodies(app)
+    _add_outer_middlewares(app)
 
     return app
 
