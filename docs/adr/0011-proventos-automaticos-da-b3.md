@@ -61,3 +61,15 @@ regra de `domain.income_auto.estimate`), fora de qualquer total; depois da data 
 fica sem valor até a próxima busca, que estima pela posição certa e a retira da lista. Cada
 busca troca as linhas dos códigos respondidos pela B3; código que falhou mantém o que tinha.
 Teto de 500 por carteira. Nenhum dado novo sai do computador.
+
+## Atualização (08/12/2026): anunciado na projeção de 12 meses
+
+O anúncio guardado entra também na projeção "O que vem pela frente", como **anunciado**,
+separado do **lançado** (real, do arquivo ou à mão) e do **estimado** (pela posição na data
+com): cada mês traz as três partes e o esperado, que por ativo é o maior entre a soma delas
+e o mesmo mês do último ano. A quantidade é a de hoje e só se confirma na data com; depois
+dela, a próxima busca troca o anúncio pelo estimado com a mesma `dedupe_key`. Para não
+contar duas vezes, a leitura deixa de fora o anúncio cuja chave já virou provento ou foi
+excluída pela pessoa e o que já tem o real no mesmo ativo, tipo e pagamento
+(`without_real`). "Hoje" é a data em America/Sao_Paulo. Nada novo sai do computador: é a
+mesma busca, com o mesmo opt-in (o clique em "Buscar proventos na B3").

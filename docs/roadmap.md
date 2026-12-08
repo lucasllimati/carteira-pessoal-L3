@@ -69,7 +69,7 @@ Ordem sugerida pelo valor para centralizar tudo e pelo que já existe no modelo 
 | 5 | **Renda fixa e Tesouro** (CDB, LCI/LCA, Tesouro com indexador e vencimento) | Hoje só entram ativos negociados por quantidade | Modelo novo: aplicação, indexador, marcação na curva |
 | 6 | ✅ **Patrimônio total em reais** (2026-12-04, ADR 0016: dólar pela PTAX de venda) | Uma visão única com o exterior junto | Série PTAX datada (BCB) |
 | 7 | **Metas de patrimônio e renda passiva** | "Quando chego a R$ X" e "quanto falta para R$ Y por mês de proventos" | Histórico (fase A) e proventos (fase A) |
-| 8 | **Agenda de proventos a receber** | Data com e pagamento futuros; projeção dos próximos 12 meses | Fonte pública de eventos, opt-in |
+| 8 | ✅ **Agenda de proventos a receber** (2026-12-08, ADR 0011: anúncios com data com futura na agenda e na projeção como "anunciado") | Data com e pagamento futuros; projeção dos próximos 12 meses | Fonte pública de eventos, opt-in |
 | 9 | ✅ **Notas de corretagem (PDF SINACOR)** (2026-12-04, ADR 0017) | Custos exatos por operação e IRRF | Conector novo |
 | 10 | ✅ **Central financeira (Mobills)**: OFX, categorias com regras, cartões (F1 e F2; orçamento na F3) | Gastos e investimentos no mesmo lugar; patrimônio líquido completo | Modelo de contas e lançamentos financeiros |
 | 11 | **Análise da carteira**: concentração, setores, melhores e piores do período, alertas de desequilíbrio | Insights que hoje exigem planilha | Classes (fase A) e cotações |

@@ -563,10 +563,13 @@ export type IncomeSummary = {
   upcoming: string;
 };
 
-/** Um dos próximos 12 meses: o registrado e a referência pelo mesmo mês do último ano. */
+/** Um dos próximos 12 meses: real lançado, estimado pela data com, anunciado com a data
+ * com por vir (quantidade de hoje) e a referência pelo mesmo mês do último ano. */
 export type IncomeOutlookMonth = {
   month: string;
   currency: CurrencyCode;
+  recorded: string;
+  estimated: string;
   announced: string;
   expected: string;
 };

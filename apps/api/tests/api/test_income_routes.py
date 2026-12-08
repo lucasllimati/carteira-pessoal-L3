@@ -256,6 +256,11 @@ def test_the_outlook_brings_the_next_twelve_months(api: TestClient) -> None:
 
     assert len(outlook) == 12
     january = next(m for m in outlook if m["month"] == "2027-01")
-    assert (january["announced"], january["expected"]) == ("5.00", "5.00")
+    assert (january["recorded"], january["estimated"], january["announced"]) == (
+        "5.00",
+        "0.00",
+        "0.00",
+    )
+    assert january["expected"] == "5.00"
     login_as(api, "bia@example.com")
     assert api.get("/income").json()["outlook"] == []

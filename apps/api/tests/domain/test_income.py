@@ -155,10 +155,50 @@ def test_the_outlook_repeats_the_last_year_for_what_is_still_held() -> None:
         YearMonth(2027, 2),
     ]
     assert len(months) == 12
-    by = {m.month: (m.announced.amount, m.expected.amount) for m in months}
+    by = {m.month: (m.recorded.amount, m.expected.amount) for m in months}
     assert by[YearMonth(2026, 12)] == (Decimal(0), Decimal(10))
     assert by[YearMonth(2027, 1)] == (Decimal(40), Decimal(40))
     assert by[YearMonth(2027, 11)] == (Decimal(0), Decimal(7))
+
+
+def test_the_outlook_keeps_recorded_estimated_and_announced_apart() -> None:
+    today = date(2026, 11, 16)
+    recorded = [event(date(2026, 12, 10), "MXRF11", "8")]  # real com pagamento futuro
+    estimated = [event(date(2026, 12, 15), amount="5")]  # estimado pela data com que passou
+    announced = [event(date(2027, 1, 20), amount="12", kind=IncomeKind.JCP)]  # data com por vir
+
+    months = income_outlook(
+        recorded, {"ITSA4", "MXRF11"}, today, estimated=estimated, announced=announced
+    )[Currency.BRL]
+
+    by = {
+        m.month: (m.recorded.amount, m.estimated.amount, m.announced.amount, m.expected.amount)
+        for m in months
+    }
+    assert by[YearMonth(2026, 12)] == (Decimal(8), Decimal(5), Decimal(0), Decimal(13))
+    assert by[YearMonth(2027, 1)] == (Decimal(0), Decimal(0), Decimal(12), Decimal(12))
+
+
+def test_a_past_estimate_counts_for_the_repeat_and_an_announcement_beats_it() -> None:
+    today = date(2026, 11, 16)
+    estimated = [event(date(2026, 1, 20), amount="10")]  # janeiro passado, estimado
+    announced = [event(date(2027, 1, 20), amount="4")]
+
+    months = income_outlook([], {"ITSA4"}, today, estimated=estimated, announced=announced)[
+        Currency.BRL
+    ]
+
+    january = next(m for m in months if m.month == YearMonth(2027, 1))
+    assert (january.announced.amount, january.expected.amount) == (Decimal(4), Decimal(10))
+
+
+def test_only_announcements_bring_the_outlook() -> None:
+    announced = [event(date(2026, 12, 21), amount="50")]
+
+    months = income_outlook([], set(), date(2026, 11, 20), announced=announced)[Currency.BRL]
+
+    assert sum(m.announced.amount for m in months) == Decimal(50)
+    assert sum(m.expected.amount for m in months) == Decimal(50)
 
 
 @given(st.decimals(min_value="0.01", max_value=1000, places=2))
@@ -167,4 +207,24 @@ def test_what_is_expected_is_never_below_what_was_announced(amount: Decimal) -> 
 
     months = income_outlook(events, {"ITSA4"}, date(2026, 11, 16))[Currency.BRL]
 
-    assert all(m.expected.amount >= m.announced.amount for m in months)
+    assert all(m.expected.amount >= m.recorded.amount for m in months)
+
+
+@given(
+    st.decimals(min_value="0.01", max_value=1000, places=2),
+    st.decimals(min_value="0.01", max_value=1000, places=2),
+    st.decimals(min_value="0.01", max_value=1000, places=2),
+)
+def test_what_is_expected_covers_every_part(real: Decimal, guess: Decimal, news: Decimal) -> None:
+    pay = date(2026, 12, 10)
+    months = income_outlook(
+        [event(pay, amount=str(real))],
+        {"ITSA4"},
+        date(2026, 11, 16),
+        estimated=[event(pay, amount=str(guess))],
+        announced=[event(pay, amount=str(news))],
+    )[Currency.BRL]
+
+    december = months[0]
+    parts = december.recorded.amount + december.estimated.amount + december.announced.amount
+    assert december.expected.amount == parts
