@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.45.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.44.0...v1.45.0) (2026-12-08)
+
+
+### Features
+
+* **finance:** leave paying for others out of averages and unify reserve coverage ([2fa1cec](https://github.com/lucasllimati/carteira-pessoal-L3/commit/2fa1ceca8deb12ae6e99169ee95b92bf1874d363))
+* **finance:** leave paying for others out of averages and unify reserve coverage ([324b139](https://github.com/lucasllimati/carteira-pessoal-L3/commit/324b1395aa0d33d76db3c3b2c0e92fb6e189f44f))
+
 ## [1.44.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.43.0...v1.44.0) (2026-12-08)
 
 
