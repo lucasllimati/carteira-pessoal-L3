@@ -3,7 +3,6 @@ paths:
   - "apps/api/tests/**"
   - "apps/web/**/*.test.ts"
   - "apps/web/**/*.test.tsx"
-  - "apps/web/e2e/**"
 ---
 
 # Testes
@@ -15,10 +14,10 @@ paths:
 - Parsers (OFX, B3, SINACOR, template): golden files em `tests/fixtures/<fonte>/` (entrada + saída esperada em JSON).
 - Endpoint novo: teste de **isolamento entre usuários** (usuário B recebe 404 para recurso de A, nunca 403 ou dado).
 - Persistência: integração com Postgres real (testcontainers), `@pytest.mark.integration`; nunca SQLite como substituto.
-- Web: Vitest para lógica (`lib/`), Playwright para fluxos críticos (login, importar, ver carteira).
+- Web: Vitest para lógica (`lib/`, teste ao lado do arquivo); fluxos no navegador com a skill `qa-browser` (Playwright + axe, só local, fora da CI).
 
 ## Estrutura
-- Espelhar `src/`: `tests/domain/tax/test_swing_trade.py`.
+- Espelhar `src/`: `domain/tax/monthly.py` → `tests/domain/tax/test_tax_monthly.py`; uma linha por arquivo de teste no README de `tests/`.
 - Nome: `test_<comportamento>_<condição>` (`test_sale_below_20k_is_exempt`).
 - Arrange / Act / Assert separados por linha em branco; um comportamento por teste.
 - Fixtures em `conftest.py` do nível mais próximo; factories (`make_trade(...)`) em vez de objetos gigantes.

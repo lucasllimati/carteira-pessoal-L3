@@ -145,7 +145,7 @@ export function AnalysisView() {
         }
       />
       <EvolutionCard currency={currency} assetClass={selected} hidden={hidden} quotes={quotes} />
-      <ReturnsCard currency={currency} />
+      <ReturnsCard currency={currency} hasDollars={currencies.includes("USD")} />
       {summary && (
         <PortfolioComposition
           positions={inCurrency}

@@ -2,7 +2,7 @@
 
 > **Para agentes:** execute com `superpowers:executing-plans` (TDD, commits pequenos).
 
-**Status:** em implementação na branch `feat/cdi-benchmark`, empilhada sobre `feat/holdings-reserve-movimentacao`.
+**Status:** concluído (PR #27, 2026-11-19).
 
 **Objetivo:** dizer se a reserva e a renda fixa estão rendendo bem, em "% do CDI", e lembrar de atualizar os saldos, já que o rendimento só aparece com eles.
 

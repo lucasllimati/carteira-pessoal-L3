@@ -1,6 +1,6 @@
 # Central de investimentos: lançamentos, classes, metas, proventos e evolução
 
-**Status:** em implementação na branch `feat/investment-hub`, empilhada sobre `feat/visual-identity` (PR #22).
+**Status:** concluído (PR #24, 2026-11-17).
 **Pedido:** deixar o app completo para centralizar e atualizar tudo num lugar só. Referências: as telas do Investidor10, StatusInvest e Mobills em `img-exemplo/`, usadas só como ideias de layout; nenhum dado delas entra no projeto.
 
 ## Por quê

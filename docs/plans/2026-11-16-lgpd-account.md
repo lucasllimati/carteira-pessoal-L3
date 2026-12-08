@@ -1,6 +1,6 @@
 # LGPD: exportar dados, apagar conta e sair dos outros dispositivos
 
-**Status:** em implementação na branch `feat/lgpd-account`, empilhada sobre `feat/offline-handling` (PR #19), que mexe nos mesmos arquivos da web.
+**Status:** concluído (PR #21, 2026-11-16).
 
 ## Por quê
 

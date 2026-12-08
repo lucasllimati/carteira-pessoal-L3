@@ -939,6 +939,10 @@ export type ReturnsBenchmark = "portfolio" | "cdi" | "ipca" | "ibovespa" | "doll
 export type PortfolioReturns = {
   currency: CurrencyCode;
   quotes_requested: boolean;
+  /** Carteira inteira em reais: a parte em dólar pela PTAX de venda de cada dia (ADR 0019). */
+  combined: boolean;
+  /** Na carteira inteira, algum dia com dólar ficou sem PTAX: nada sai (`points` vazio). */
+  fx_missing: boolean;
   points: ReturnsPoint[];
   /** % de cada mês e de cada ano no histórico inteiro (o CDI ao lado, em real). */
   months: { month: string; portfolio: string; cdi: string | null }[];
@@ -948,11 +952,20 @@ export type PortfolioReturns = {
   totals: Partial<Record<ReturnsBenchmark, string | null>>;
 };
 
-/** `since` (AAAA-MM-DD) recomeça o período em 100; com `quotes`, só os códigos saem. */
-export const getReturns = (currency: CurrencyCode, quotes: boolean, since: string | null) => {
+/**
+ * `since` (AAAA-MM-DD) recomeça o período em 100; com `quotes`, só os códigos saem.
+ * `combined` (só em reais): a carteira inteira, com o dólar pela PTAX de cada dia.
+ */
+export const getReturns = (
+  currency: CurrencyCode,
+  quotes: boolean,
+  since: string | null,
+  combined = false,
+) => {
   const params = new URLSearchParams({ currency });
   if (quotes) params.set("quotes", "true");
   if (since) params.set("since", since);
+  if (combined && currency === "BRL") params.set("combined", "true");
   return request<PortfolioReturns>(`/portfolio/returns?${params.toString()}`);
 };
 

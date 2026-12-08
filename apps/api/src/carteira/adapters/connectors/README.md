@@ -10,8 +10,8 @@ Transformam arquivos e respostas externas em lançamentos do ledger (`Trade`) e 
 | `finance_table` | Extrato ou fatura em planilha CSV/XLSX com colunas mapeadas para Finanças ([README](finance_table/README.md)). |
 | `xlsx.py` | Defesas comuns às planilhas da B3: `is_safe_zip` (membros, tamanho descomprimido e taxa de compressão), `READ_ERRORS` (falhas de leitura que viram erro genérico), limites e `first_row_labels` (cabeçalho normalizado, para saber qual relatório chegou). Contra planilha hostil: `scan_rows` limita as linhas **percorridas**, inclusive as vazias (60 mil; arquivo esparso com a linha 10^12 não prende a API), `reject_oversized` transforma célula acima de 256 caracteres em erro do arquivo inteiro e `sharedStrings.xml` tem teto de 5 MB. |
 | `b3_negociacao` | Excel "Negociação" da Área do Investidor B3 ([README](b3_negociacao/README.md)). |
-| `b3_movimentacao` | Excel "Movimentação" da Área do Investidor B3: só os proventos ([README](b3_movimentacao/README.md)). |
-| `sinacor` | Nota de corretagem SINACOR em PDF (Rico e XP): texto em processo isolado e leitor ([README](sinacor/README.md)). |
+| `b3_movimentacao` | Excel "Movimentação" da Área do Investidor B3: negociações, eventos corporativos, proventos e renda fixa ([README](b3_movimentacao/README.md)). |
+| `sinacor` | Notas SINACOR em PDF (Rico e XP), de corretagem e de empréstimo de ações (aluguel): texto em processo isolado e leitores ([README](sinacor/README.md)). |
 
 ## Regras
 
@@ -19,4 +19,4 @@ Transformam arquivos e respostas externas em lançamentos do ledger (`Trade`) e 
 - Problema estrutural (arquivo vazio/corrompido, coluna obrigatória ausente) devolve só o erro, sem lançamentos.
 - Arquivo hostil (corrompido, XML malformado, DTD, zip bomb, campos gigantes) vira erro genérico de arquivo, nunca exceção 500, e a mensagem nunca repete trechos do conteúdo.
 - Nunca logar conteúdo do arquivo. Fixtures de teste sempre sintéticas.
-- Próximos conectores (ADR 0002): notas de empréstimo (aluguel), extrato Nomad, Pluggy. Use a skill `new-connector`.
+- Próximos conectores (ADR 0002): extrato Nomad, CSV de corretora estrangeira (depende de arquivo anonimizado do dono, M3 em `docs/plans/2026-12-07-pendencias.md`), Pluggy (M7). Use a skill `new-connector`.

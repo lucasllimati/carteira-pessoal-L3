@@ -5,7 +5,7 @@ description: Gera ou atualiza documentação de dados em Markdown, como o dicion
 
 # Documentação de dados
 
-1. Fonte da verdade: modelos SQLAlchemy em `adapters/persistence/models/` (use Grep/Glob; não leia o projeto inteiro).
+1. Fonte da verdade: modelos SQLAlchemy em `adapters/persistence/models.py` (use Grep/Glob; não leia o projeto inteiro).
 2. Dicionário: um arquivo por domínio em `docs/data/<dominio>.md` no formato de `references/template-dicionario.md`.
 3. ER: bloco Mermaid `erDiagram` no topo do arquivo do domínio; só tabelas do domínio + FKs para fora.
 4. Valide o Mermaid com a skill `mermaid-validator` (drillspark) se disponível.

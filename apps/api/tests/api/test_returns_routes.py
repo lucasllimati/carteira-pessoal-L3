@@ -4,11 +4,17 @@ from collections.abc import Iterator, Mapping
 from datetime import date, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
+from typing import ClassVar
 
 import pytest
 from fastapi.testclient import TestClient
 
-from carteira.api.deps import get_inflation_provider, get_rate_provider, today
+from carteira.api.deps import (
+    get_inflation_provider,
+    get_ptax_provider,
+    get_rate_provider,
+    today,
+)
 from carteira.api.routes.portfolio import get_history_provider, get_quote_provider
 from carteira.domain.calendar import YearMonth
 from carteira.domain.market import Quote
@@ -63,6 +69,27 @@ class FakeIpca:
         return {YearMonth(2026, 2): Decimal("0.5"), YearMonth(2026, 3): Decimal("0.3")}
 
 
+class FakePtax:
+    """R$ 5,00 por dólar até a alta e R$ 5,50 depois; só dias úteis."""
+
+    asked: ClassVar[list[tuple[date, date]]] = []
+
+    def usd_sell(self, start: date, end: date) -> dict[date, Decimal]:
+        FakePtax.asked.append((start, end))
+        return {
+            start + timedelta(days=i): Decimal("5.5")
+            if start + timedelta(days=i) >= RISE
+            else Decimal(5)
+            for i in range((end - start).days + 1)
+            if (start + timedelta(days=i)).weekday() < 5
+        }
+
+
+class NoPtax:
+    def usd_sell(self, start: date, end: date) -> dict[date, Decimal]:
+        return {}
+
+
 @pytest.fixture
 def fakes(api: TestClient) -> Iterator[None]:
     overrides = api.app.dependency_overrides  # type: ignore[attr-defined]
@@ -71,6 +98,8 @@ def fakes(api: TestClient) -> Iterator[None]:
     overrides[get_quote_provider] = NoQuotes
     overrides[get_rate_provider] = FakeCdi
     overrides[get_inflation_provider] = FakeIpca
+    overrides[get_ptax_provider] = FakePtax
+    FakePtax.asked = []
     yield
     for dependency in (
         today,
@@ -78,6 +107,7 @@ def fakes(api: TestClient) -> Iterator[None]:
         get_quote_provider,
         get_rate_provider,
         get_inflation_provider,
+        get_ptax_provider,
     ):
         overrides.pop(dependency, None)
 
@@ -284,3 +314,74 @@ def test_benchmarks_switched_off_send_nothing_out() -> None:
 
     assert get_inflation_provider(off) is None  # type: ignore[arg-type]
     assert get_rate_provider(off) is None  # type: ignore[arg-type]
+
+
+def test_the_whole_portfolio_in_reais_adds_the_dollars_by_the_ptax_of_each_day(
+    api: TestClient, fakes: None
+) -> None:
+    sign_up(api)
+    buy(api, "2026-01-12", "ITSA4", "100", "10.00")  # R$ 1.000 → R$ 1.100
+    buy(api, "2026-01-12", "VOO", "1", "500.00", currency="USD")  # R$ 2.500 → R$ 3.025
+
+    result = returns(api, "quotes=true&combined=true")
+
+    assert (result["combined"], result["fx_missing"]) == (True, False)
+    # (1.100 + 3.025) ÷ (1.000 + 2.500): a alta do dólar conta em reais
+    assert result["totals"]["portfolio"] == "17.86"  # type: ignore[index]
+    assert result["totals"]["cdi"] is not None  # type: ignore[index]
+    # Só reais continua igual
+    assert returns(api)["totals"]["portfolio"] == "10.00"  # type: ignore[index]
+
+
+def test_the_ptax_is_asked_in_a_fixed_window_not_from_my_first_trade(
+    api: TestClient, fakes: None
+) -> None:
+    sign_up(api)
+    buy(api, "2026-01-12", "VOO", "1", "500.00", currency="USD")
+
+    returns(api, "quotes=true&combined=true")
+
+    assert FakePtax.asked == [(date(2001, 4, 1), TODAY)]
+
+
+def test_without_dollars_the_ptax_is_not_asked(api: TestClient, fakes: None) -> None:
+    sign_up(api)
+    buy(api, "2026-01-12", "ITSA4", "100", "10.00")
+
+    result = returns(api, "quotes=true&combined=true")
+
+    assert result["totals"]["portfolio"] == "10.00"  # type: ignore[index]
+    assert result["combined"] is False
+    assert FakePtax.asked == []
+
+
+def test_without_ptax_the_whole_portfolio_is_not_made_up(api: TestClient, fakes: None) -> None:
+    sign_up(api)
+    buy(api, "2026-01-12", "VOO", "1", "500.00", currency="USD")
+    api.app.dependency_overrides[get_ptax_provider] = NoPtax  # type: ignore[attr-defined]
+
+    result = returns(api, "quotes=true&combined=true")
+
+    assert result["fx_missing"] is True
+    assert (result["points"], result["totals"]) == ([], {})
+
+
+def test_the_whole_portfolio_only_comes_in_reais(api: TestClient, fakes: None) -> None:
+    sign_up(api)
+
+    response = api.get("/portfolio/returns?currency=USD&combined=true", headers=WEB)
+
+    assert response.status_code == 422
+
+
+def test_another_person_sees_nothing_of_my_whole_portfolio(api: TestClient, fakes: None) -> None:
+    sign_up(api, "ana@example.com")
+    buy(api, "2026-01-12", "ITSA4", "100", "10.00")
+    buy(api, "2026-01-12", "VOO", "1", "500.00", currency="USD")
+    sign_up(api, "bia@example.com")
+
+    result = returns(api, "quotes=true&combined=true")
+
+    assert (result["points"], result["months"], result["totals"]) == ([], [], {})
+    assert result["fx_missing"] is False
+    assert FakePtax.asked == []
