@@ -9,6 +9,7 @@ import {
   PORTFOLIO_NOT_FOUND_CODE,
   resetActivePortfolio,
 } from "./active-portfolio";
+import type { HoldingIndexer, HoldingTreasury } from "./fixed-income";
 import type { CurrencyCode } from "./format";
 
 export type Position = {
@@ -1332,6 +1333,38 @@ export type Holding = {
   maturity_date: string | null;
   /** Taxa combinada, em texto ("110% do CDI"); o app não calcula com ela. */
   rate_label: string | null;
+  /** Indexador para a projeção na curva (ADR 0020). */
+  indexer?: HoldingIndexer | null;
+  /** Título do Tesouro ligado (o vencimento é `maturity_date`) e quantidade. */
+  treasury?: HoldingTreasury | null;
+  /** Estimativa bruta, antes do IR (só na lista e no detalhe de /holdings). */
+  projection?: HoldingProjection | null;
+  /** Valor de hoje pelo PU de resgate do Tesouro × quantidade (só com cotações ligadas). */
+  treasury_quote?: TreasuryQuote | null;
+};
+
+export type HoldingProjection = {
+  /** Na curva, hoje. */
+  value_today: string | null;
+  /** No vencimento, se ainda por vir. */
+  at_maturity: string | null;
+  /** Taxa anual equivalente pela premissa. */
+  annual_pct: string | null;
+};
+
+export type TreasuryQuote = {
+  value: string;
+  unit_price: string;
+  rate: string | null;
+  base_date: string;
+};
+
+/** Premissas da projeção: CDI médio recente anualizado e IPCA de 12 meses. */
+export type CurvePremises = {
+  cdi_annual_pct: string | null;
+  cdi_days: number;
+  ipca_12m_pct: string | null;
+  ipca_until: string | null;
 };
 
 export type HoldingEntryItem = {
@@ -1374,6 +1407,8 @@ export type HoldingDetail = {
   monthly: MonthYield[];
   /** Só em reais, com saldos informados e o CDI disponível. */
   vs_cdi: HoldingVsCdi | null;
+  /** Premissas da projeção, quando o indexador usa CDI ou IPCA. */
+  premises?: CurvePremises | null;
 };
 
 export type HoldingInput = {
@@ -1384,14 +1419,17 @@ export type HoldingInput = {
   is_emergency_reserve: boolean;
   maturity_date?: string | null;
   rate_label?: string | null;
+  indexer?: HoldingIndexer | null;
+  treasury?: HoldingTreasury | null;
   first_entry?: { entry_date: string; kind: "deposit" | "balance"; amount: string } | null;
 };
 
 export type HoldingEntryInput = { entry_date: string; kind: HoldingEntryKind; amount: string };
 
 export const listHoldings = () => request<Holding[]>("/holdings");
-export const getHolding = (id: string) =>
-  request<HoldingDetail>(`/holdings/${encodeURIComponent(id)}`);
+/** Com `quotes`, o valor do título do Tesouro ligado (o arquivo público inteiro é baixado). */
+export const getHolding = (id: string, quotes = false) =>
+  request<HoldingDetail>(`/holdings/${encodeURIComponent(id)}${quotes ? "?quotes=true" : ""}`);
 export const createHolding = (input: HoldingInput) => postJson<{ id: string }>("/holdings", input);
 export const updateHolding = (id: string, input: HoldingInput) =>
   request<void>(`/holdings/${encodeURIComponent(id)}`, {

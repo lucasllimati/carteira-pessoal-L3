@@ -1,0 +1,9 @@
+Tipo Titulo;Data Vencimento;Data Base;Taxa Compra Manha;Taxa Venda Manha;PU Compra Manha;PU Venda Manha;PU Base Manha
+Tesouro Selic;01/03/2029;04/12/2026;0,07;0,08;20400,00;20390,10;20390,10
+Tesouro Selic;01/03/2029;07/12/2026;0,07;0,08;20429,64;20414,63;20414,63
+Tesouro Prefixado;01/01/2029;07/12/2026;13,95;14,07;765,36;763,32;763,32
+Tesouro IPCA+;15/05/2035;07/12/2026;7,10;7,22;2500,00;2480,55;2480,55
+Tesouro IPCA+ com Juros Semestrais;15/08/2032;07/12/2026;;7,01;0,00;4200,40;4200,40
+Tesouro Educa+;15/12/2030;07/12/2026;7,30;7,42;3100,00;0,00;3090,00
+Tesouro Novo Inventado;01/01/2040;07/12/2026;10,00;10,10;100,00;99,00;99,00
+Tesouro Prefixado;01/01/2024;28/12/2023;10,00;10,10;990,00;989,50;989,50
