@@ -176,7 +176,7 @@ def test_another_person_cannot_turn_off_my_two_factor(api: TestClient) -> None:
     )
 
     assert response.status_code == 409  # a Bia não tem 2FA; nada da Ana muda
-    assert log_in(api, ANA) == {"email": ANA, "two_factor_required": True}
+    assert log_in(api, ANA) == {"email": None, "two_factor_required": True}
 
 
 @pytest.mark.usefixtures("frozen_clock")
@@ -185,7 +185,7 @@ def test_my_valid_code_does_not_open_another_persons_login_challenge(api: TestCl
     ana_secret = turn_on(api)
     sign_up(api, BIA)
     turn_on(api)
-    assert log_in(api, BIA) == {"email": BIA, "two_factor_required": True}
+    assert log_in(api, BIA) == {"email": None, "two_factor_required": True}
 
     response = api.post("/auth/login/2fa", json={"code": code(ana_secret)}, headers=WEB)
 
