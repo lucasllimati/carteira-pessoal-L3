@@ -11,13 +11,11 @@ import type {
   HoldingVsCdi,
 } from "@/lib/api";
 import { CLASS_LABEL } from "@/lib/classes";
-import { describeIndexer, GROSS_ESTIMATE, TREASURY_LABEL } from "@/lib/fixed-income";
 import { formatDate, formatMoney, formatMonthLong, formatPercent } from "@/lib/format";
 
 import { SignedMoney } from "./finance";
 import { ENTRY_LABEL, HoldingEntryForm, HoldingForm } from "./holding-form";
 import { LoadError } from "./load-error";
-import { usePortfolio } from "./portfolio-provider";
 import { useResource } from "./use-resource";
 
 type Mode = { kind: "view" } | { kind: "entry"; entry: HoldingEntryKind } | { kind: "edit" };
@@ -40,8 +38,7 @@ export function HoldingDetail({
   onChanged: () => Promise<void>;
   onDeleted: () => Promise<void>;
 }) {
-  const { quotes } = usePortfolio();
-  const load = useCallback(() => api.getHolding(holdingId, quotes), [holdingId, quotes]);
+  const load = useCallback(() => api.getHolding(holdingId), [holdingId]);
   const detail = useResource(load);
   const [mode, setMode] = useState<Mode>({ kind: "view" });
 
@@ -85,7 +82,6 @@ export function HoldingDetail({
     <DetailView
       data={data}
       hidden={hidden}
-      quotes={quotes}
       onAction={(entry) => setMode({ kind: "entry", entry })}
       onEdit={() => setMode({ kind: "edit" })}
       onChanged={changed}
@@ -97,7 +93,6 @@ export function HoldingDetail({
 function DetailView({
   data,
   hidden,
-  quotes,
   onAction,
   onEdit,
   onChanged,
@@ -105,7 +100,6 @@ function DetailView({
 }: {
   data: Detail;
   hidden: boolean;
-  quotes: boolean;
   onAction: (entry: HoldingEntryKind) => void;
   onEdit: () => void;
   onChanged: () => Promise<void>;
@@ -196,10 +190,6 @@ function DetailView({
           Editar
         </button>
       </div>
-
-      {(holding.indexer || holding.treasury) && !holding.closed && (
-        <Curve data={data} hidden={hidden} quotes={quotes} />
-      )}
 
       {data.vs_cdi && <VsCdi comparison={data.vs_cdi} hidden={hidden} />}
 
@@ -353,85 +343,4 @@ function VsCdi({ comparison, hidden }: { comparison: HoldingVsCdi; hidden: boole
 
 function formatNumberPct(value: string): string {
   return `${formatPercent(value).replace("+", "")}`;
-}
-
-/**
- * Valor de hoje pelo Tesouro (com as cotações ligadas) e a projeção na curva até o
- * vencimento, sempre como estimativa bruta, antes do IR, com as premissas à vista.
- */
-function Curve({ data, hidden, quotes }: { data: Detail; hidden: boolean; quotes: boolean }) {
-  const { holding, premises } = data;
-  const money = (value: string) => formatMoney(value, holding.currency, hidden);
-  const projection = holding.projection;
-  const quote = holding.treasury_quote;
-  const notes: string[] = [];
-  if (holding.indexer) {
-    const annual = projection?.annual_pct
-      ? ` ≈ ${formatNumberPct(projection.annual_pct)} ao ano`
-      : "";
-    notes.push(`${describeIndexer(holding.indexer)}${annual}.`);
-  }
-  if (premises?.cdi_annual_pct) {
-    notes.push(
-      `Premissa do CDI: ${formatNumberPct(premises.cdi_annual_pct)} ao ano (média dos ${premises.cdi_days} dias com CDI publicado nos últimos 30 dias; nos dias passados vale o CDI de cada dia).`,
-    );
-  }
-  if (premises?.ipca_12m_pct) {
-    const until = premises.ipca_until ? formatMonthLong(premises.ipca_until) : "o último mês";
-    notes.push(
-      `Premissa do IPCA: ${formatNumberPct(premises.ipca_12m_pct)} ao ano (12 meses até ${until}).`,
-    );
-  }
-  if (holding.indexer) notes.push("Parte do último saldo informado; 252 dias úteis por ano.");
-  return (
-    <section aria-labelledby="curva" className="bg-mist flex flex-col gap-2 rounded-2xl p-4">
-      <h3 id="curva" className="font-semibold">
-        Projeção na curva
-      </h3>
-      <p className="text-muted text-xs font-semibold">{GROSS_ESTIMATE}</p>
-      <dl className="flex flex-col gap-2 text-sm">
-        {holding.treasury && (
-          <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-            <dt className="text-muted">Valor de hoje pelo Tesouro</dt>
-            <dd className="tabular-nums">
-              {quote ? (
-                <>
-                  <span className="font-semibold">{money(quote.value)}</span>
-                  <span className="text-muted block text-xs">
-                    PU de resgate {money(quote.unit_price)} em {formatDate(quote.base_date)} ×{" "}
-                    {hidden ? "••" : holding.treasury.quantity.replace(".", ",")} títulos (
-                    {TREASURY_LABEL[holding.treasury.bond]})
-                  </span>
-                </>
-              ) : (
-                <span className="text-muted">
-                  {quotes
-                    ? "Sem preço público para este título e vencimento."
-                    : "Ligue as cotações para buscar o preço do Tesouro."}
-                </span>
-              )}
-            </dd>
-          </div>
-        )}
-        {projection?.value_today && (
-          <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-            <dt className="text-muted">Na curva hoje</dt>
-            <dd className="font-semibold tabular-nums">{money(projection.value_today)}</dd>
-          </div>
-        )}
-        {projection?.at_maturity && holding.maturity_date && (
-          <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-            <dt className="text-muted">No vencimento ({formatDate(holding.maturity_date)})</dt>
-            <dd className="font-semibold tabular-nums">{money(projection.at_maturity)}</dd>
-          </div>
-        )}
-      </dl>
-      {holding.indexer && !projection && (
-        <p className="text-muted text-sm">
-          Sem projeção agora: falta a premissa (CDI ou IPCA indisponível) ou um valor para projetar.
-        </p>
-      )}
-      {notes.length > 0 && <p className="text-muted text-xs">{notes.join(" ")}</p>}
-    </section>
-  );
 }

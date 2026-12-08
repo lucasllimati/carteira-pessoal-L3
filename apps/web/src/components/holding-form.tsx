@@ -5,14 +5,6 @@ import { useState } from "react";
 import * as api from "@/lib/api";
 import type { AssetClass, Holding, HoldingEntryKind, HoldingInput } from "@/lib/api";
 import { CLASS_LABEL, holdingClasses } from "@/lib/classes";
-import {
-  INDEX_LABEL,
-  type IndexKind,
-  parseIndexer,
-  parseTreasury,
-  TREASURY_LABEL,
-  type TreasuryBond,
-} from "@/lib/fixed-income";
 import type { CurrencyCode } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
 
@@ -26,10 +18,6 @@ type Values = {
   is_emergency_reserve: boolean;
   maturity_date: string;
   rate_label: string;
-  index_kind: IndexKind | "";
-  index_rate: string;
-  treasury_bond: TreasuryBond | "";
-  treasury_quantity: string;
   first_kind: "deposit" | "balance";
   first_amount: string;
   first_date: string;
@@ -50,15 +38,6 @@ function toInput(values: Values, editing: boolean): HoldingInput | string {
     rate_label: values.rate_label.trim() || null,
   };
   if (values.rate_label.trim().length > 40) return "Taxa combinada: até 40 caracteres.";
-  const brl = values.currency === "BRL";
-  const indexer = brl ? parseIndexer(values.index_kind, values.index_rate) : null;
-  if (typeof indexer === "string") return indexer;
-  const treasury = brl
-    ? parseTreasury(values.treasury_bond, values.treasury_quantity, values.maturity_date)
-    : null;
-  if (typeof treasury === "string") return treasury;
-  input.indexer = indexer;
-  input.treasury = treasury;
   if (editing || values.first_amount.trim() === "") return input;
   const amount = parseDecimalInput(values.first_amount, 2);
   if (amount === null) return `Valor inválido (${DECIMAL_HINT}).`;
@@ -94,10 +73,6 @@ export function HoldingForm({
     is_emergency_reserve: holding?.is_emergency_reserve ?? reserve,
     maturity_date: holding?.maturity_date ?? "",
     rate_label: holding?.rate_label ?? "",
-    index_kind: holding?.indexer?.kind ?? "",
-    index_rate: holding?.indexer?.rate.replace(".", ",") ?? "",
-    treasury_bond: holding?.treasury?.bond ?? "",
-    treasury_quantity: holding?.treasury?.quantity.replace(".", ",") ?? "",
     first_kind: "deposit",
     first_amount: "",
     first_date: todayIso(),
@@ -169,64 +144,6 @@ export function HoldingForm({
           />
         </label>
       </div>
-      {values.currency === "BRL" && (
-        <fieldset className="border-line grid gap-4 rounded-xl border p-4 sm:grid-cols-2">
-          <legend className="px-1 text-sm font-medium">Projeção na curva (opcional)</legend>
-          <label className={LABEL}>
-            Indexador
-            <select value={values.index_kind} onChange={set("index_kind")} className={FIELD}>
-              <option value="">Sem projeção</option>
-              {(Object.keys(INDEX_LABEL) as IndexKind[]).map((kind) => (
-                <option key={kind} value={kind}>
-                  {INDEX_LABEL[kind]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className={LABEL}>
-            Taxa
-            <input
-              inputMode="decimal"
-              value={values.index_rate}
-              onChange={set("index_rate")}
-              placeholder={values.index_kind === "cdi" ? "110" : "12,5"}
-              disabled={values.index_kind === ""}
-              className={FIELD}
-            />
-          </label>
-          <label className={LABEL}>
-            Título do Tesouro Direto
-            <select
-              value={values.treasury_bond}
-              onChange={set("treasury_bond")}
-              className={FIELD}
-              aria-describedby="tesouro-dica"
-            >
-              <option value="">Nenhum</option>
-              {(Object.keys(TREASURY_LABEL) as TreasuryBond[]).map((bond) => (
-                <option key={bond} value={bond}>
-                  {TREASURY_LABEL[bond]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className={LABEL}>
-            Quantidade de títulos
-            <input
-              inputMode="decimal"
-              value={values.treasury_quantity}
-              onChange={set("treasury_quantity")}
-              placeholder="2,37"
-              disabled={values.treasury_bond === ""}
-              className={FIELD}
-            />
-          </label>
-          <p id="tesouro-dica" className="text-muted text-xs sm:col-span-2">
-            A projeção é uma estimativa bruta, antes do IR. Com o título do Tesouro e as cotações
-            ligadas, o valor de hoje vem do preço de resgate público (use o vencimento do título).
-          </p>
-        </fieldset>
-      )}
       <div className="grid gap-4 sm:grid-cols-2">
         <label className={LABEL}>
           Classe

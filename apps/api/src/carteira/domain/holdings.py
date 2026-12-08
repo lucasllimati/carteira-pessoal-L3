@@ -184,28 +184,6 @@ def summarize_holding(entries: Iterable[HoldingEntry], currency: Currency) -> Ho
     )
 
 
-def curve_basis(entries: Iterable[HoldingEntry], currency: Currency) -> list[tuple[date, Decimal]]:
-    """Fluxos para a marcação na curva: o último saldo conhecido e o que veio depois.
-
-    Sem saldo informado, todos os aportes e resgates. Investimento zerado (encerrado,
-    resgatado por inteiro) não tem curva: lista vazia.
-    """
-    flows: list[tuple[date, Decimal]] = []
-    value = Decimal(0)
-    for step in _steps(entries, currency):
-        day, kind = step.entry.entry_date, step.entry.kind
-        value = step.value_after
-        if value == 0:
-            flows = []
-        elif kind is HoldingEntryKind.BALANCE:
-            flows = [(day, value)]
-        elif kind is HoldingEntryKind.DEPOSIT:
-            flows.append((day, step.deposited))
-        elif kind is HoldingEntryKind.WITHDRAWAL:
-            flows.append((day, -step.withdrawn))
-    return flows if value > 0 else []
-
-
 @dataclass(frozen=True, slots=True)
 class MonthYield:
     month: YearMonth

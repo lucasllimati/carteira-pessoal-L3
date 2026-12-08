@@ -7,7 +7,6 @@
  */
 import type { IncomeKind } from "./api";
 import { subtractMoney, toCents } from "./decimal";
-import { GROSS_NOTE } from "./fixed-income";
 import type { CurrencyCode } from "./format";
 
 export type AgendaKind = "darf" | "invoice" | "income" | "maturity";
@@ -21,8 +20,6 @@ export type AgendaItem = {
   currency: CurrencyCode;
   /** Valor estimado (anúncio da B3), a conferir. */
   estimated: boolean;
-  /** De onde vem o valor estimado, quando não é óbvio (vencimentos). */
-  note?: string;
 };
 
 export type AgendaSources = {
@@ -41,8 +38,6 @@ export type AgendaSources = {
     current_value: string;
     closed: boolean;
     maturity_date: string | null;
-    /** Projeção na curva (ADR 0020): estimativa bruta, antes do IR. */
-    projection?: { at_maturity: string | null } | null;
   }[];
   darfs: { month: string; due_date: string | null; darf: string }[];
   invoices: {
@@ -132,23 +127,22 @@ export function settlesEarlier(invoice: { total: string; paid: string }): boolea
   return toCents(invoice.total) > 0 && toCents(subtractMoney(invoice.total, invoice.paid)) <= 0;
 }
 
-/** Investimento com vencimento informado e ainda com valor: pela projeção na curva,
- * quando há indexador, ou pelo último saldo informado. */
+/** Investimento com vencimento informado e ainda com valor. */
 function maturityItems(holdings: NonNullable<AgendaSources["holdings"]>): AgendaItem[] {
-  return holdings.flatMap((h) => {
-    if (h.maturity_date === null || h.closed) return [];
-    const projected = h.projection?.at_maturity ?? null;
-    return {
-      id: `maturity-${h.id}`,
-      kind: "maturity" as const,
-      date: h.maturity_date,
-      title: h.name,
-      amount: projected ?? h.current_value,
-      currency: h.currency,
-      estimated: true,
-      note: projected ? GROSS_NOTE : "último saldo informado",
-    };
-  });
+  return holdings.flatMap((h) =>
+    h.maturity_date === null || h.closed
+      ? []
+      : {
+          id: `maturity-${h.id}`,
+          kind: "maturity" as const,
+          date: h.maturity_date,
+          title: h.name,
+          amount: h.current_value,
+          currency: h.currency,
+          // É o último saldo informado, não o valor no vencimento.
+          estimated: true,
+        },
+  );
 }
 
 /** Contrato de aluguel aberto: o prazo é um vencimento; o valor é o do contrato (estimado). */
@@ -248,7 +242,7 @@ export function toIcs(
   const events = items.flatMap((item) => {
     const value = options.withValues ? `: ${options.format(item.amount, item.currency)}` : "";
     const due = item.kind === "income" ? "" : " vence";
-    const estimated = item.estimated ? ` (${item.note ?? "estimado"})` : "";
+    const estimated = item.estimated ? " (estimado)" : "";
     const summary = escapeText(`${item.title}${due}${value}${estimated}`);
     // O que se paga avisa na véspera, às 9h; provento só aparece no dia.
     const alarm =

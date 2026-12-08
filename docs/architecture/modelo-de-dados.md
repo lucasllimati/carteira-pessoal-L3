@@ -332,8 +332,6 @@ Objetivo com nome e prazo (desde a 0035), em reais.
 ## Colunas somadas depois
 
 - `holdings.maturity_date` (DATE, nulo, P2) e `holdings.rate_label` (VARCHAR(40), nulo, P2): vencimento e taxa contratada, como texto (desde a 0034).
-- `holdings.index_kind` (VARCHAR(16), nulo, P2; `prefixed`, `cdi` ou `ipca`) e `holdings.index_rate` (NUMERIC(9,4), nulo, P2; 0 a 300, em par com o tipo): indexador para a projeção bruta na curva (desde a 0040, ADR 0020).
-- `holdings.treasury_bond` (VARCHAR(24), nulo, P2; tipo do título do Tesouro Direto) e `holdings.treasury_quantity` (NUMERIC(28,10), nulo, P2; > 0, em par com o título, exige `maturity_date`): título ligado para o valor pelo PU de resgate público (desde a 0040, ADR 0020).
 - `finance_transactions.tags` (VARCHAR(24)[], P2, em claro) e `finance_transactions.reconciled` (BOOLEAN, P3): etiquetas e "conferido" (desde a 0036).
 
 ## `user_asset_classes`

@@ -24,8 +24,6 @@ from testcontainers.community.postgres import PostgresContainer
 from carteira.adapters.persistence.db import make_engine, make_session_factory
 from carteira.core import security
 from carteira.core.config import AppEnv, Settings
-from carteira.domain.calendar import YearMonth, month_range
-from carteira.domain.fixed_income import TreasuryBond, TreasuryKey, TreasuryPrice
 
 ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
 WEB_HEADERS = {"x-carteira-client": "web"}
@@ -178,21 +176,13 @@ def note_pdf() -> Callable[..., bytes]:
 @pytest.fixture
 def api(session_factory: sessionmaker[Session]) -> Iterator[TestClient]:
     """Cliente HTTP da API ligado ao banco de teste."""
-    from carteira.api.deps import (  # noqa: PLC0415
-        get_inflation_provider,
-        get_rate_provider,
-        get_session_factory,
-        get_treasury_provider,
-    )
+    from carteira.api.deps import get_rate_provider, get_session_factory  # noqa: PLC0415
     from carteira.api.main import create_app  # noqa: PLC0415
 
     app = create_app(make_settings())
     app.dependency_overrides[get_session_factory] = lambda: session_factory
-    # Sem rede nos testes: CDI falso, 0,04% em todo dia de semana; IPCA falso, 0,4% em
-    # todo mês; Tesouro falso (só o Prefixado 2029, ADR 0020).
+    # Sem rede nos testes: CDI falso, 0,04% em todo dia de semana.
     app.dependency_overrides[get_rate_provider] = fake_cdi
-    app.dependency_overrides[get_inflation_provider] = FakeIpca
-    app.dependency_overrides[get_treasury_provider] = FakeTreasury
     with TestClient(app) as client:
         yield client
 
@@ -212,23 +202,6 @@ class FakeCdi:
         days = (end - start).days + 1
         every = (start + timedelta(days=i) for i in range(days))
         return {day: self.rate for day in every if day.weekday() < 5}
-
-
-class FakeIpca:
-    def monthly_ipca(self, start: date, end: date) -> dict[YearMonth, Decimal]:
-        months = month_range(YearMonth.from_date(start), YearMonth.from_date(end).previous())
-        return dict.fromkeys(months, Decimal("0.4"))
-
-
-class FakeTreasury:
-    def __init__(self) -> None:
-        self.calls = 0
-
-    def prices(self) -> dict[TreasuryKey, TreasuryPrice]:
-        self.calls += 1
-        bond, maturity = TreasuryBond.PREFIXED, date(2029, 1, 1)
-        price = TreasuryPrice(bond, maturity, date(2026, 11, 13), Decimal("763.32"), Decimal(14))
-        return {(bond, maturity): price}
 
 
 # Rotas que conferem o código da verificação em duas etapas com `datetime.now(UTC)`.

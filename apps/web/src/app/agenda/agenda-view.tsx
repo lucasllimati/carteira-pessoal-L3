@@ -141,7 +141,7 @@ function Items({ items, hidden }: { items: AgendaItem[]; hidden: boolean }) {
             {item.title}
             {item.estimated && (
               <span className="text-muted text-sm font-normal">
-                {item.kind === "invoice" ? " · ainda aberta" : ` · ${item.note ?? "estimado"}`}
+                {item.kind === "invoice" ? " · ainda aberta" : " · estimado"}
               </span>
             )}
           </Link>

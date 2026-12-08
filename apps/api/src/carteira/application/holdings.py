@@ -17,7 +17,6 @@ from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
-from decimal import Decimal
 
 from carteira.adapters.persistence.models import HoldingEntryRow, HoldingRow
 from carteira.adapters.persistence.repositories import (
@@ -35,7 +34,6 @@ from carteira.application.limits import (
 )
 from carteira.domain.calendar import YearMonth
 from carteira.domain.errors import DomainError, InvalidTransactionError
-from carteira.domain.fixed_income import Indexer, IndexKind, TreasuryBond
 from carteira.domain.holdings import (
     HoldingEntry,
     HoldingEntryKind,
@@ -50,8 +48,6 @@ from carteira.domain.portfolio.classes import AssetClass, require_class_for_curr
 
 MAX_NAME = 80
 MAX_RATE_LABEL = 40
-MAX_TREASURY_QUANTITY = Decimal(1_000_000)
-_TREASURY_PLACES = 2  # o Tesouro Direto negocia em centésimos de título
 # Texto livre não é lugar de dado bancário: "ag 0001", "cc 1234", "12345-6", CPF.
 _ACCOUNT_LIKE = re.compile(
     r"\b(?:ag(?:[eê]ncia)?|c/?c|conta|cpf)\b\W{0,3}\d|\d{4,}-\d|\d{3}\.\d{3}\.\d{3}-?\d{2}",
@@ -88,16 +84,10 @@ class HoldingDraft:
     is_emergency_reserve: bool
     maturity_date: date | None = None
     rate_label: str | None = None
-    indexer: Indexer | None = None
-    treasury: tuple[TreasuryBond, Decimal] | None = None  # título e quantidade
 
     def __post_init__(self) -> None:
         if self.maturity_date is not None:
             require_business_date(self.maturity_date, "Vencimento")
-        if self.indexer is not None and self.currency is not Currency.BRL:
-            raise InvalidTransactionError("Indexador só para investimento em reais.")
-        if self.treasury is not None:
-            check_treasury(self.treasury, self.currency, self.maturity_date)
         rate = clean_text(self.rate_label or "", "Taxa combinada", MAX_RATE_LABEL)
         object.__setattr__(self, "rate_label", rate or None)
         object.__setattr__(self, "name", clean_text(self.name, "Nome"))
@@ -134,45 +124,9 @@ class HoldingView:
     entries: tuple[EntryView, ...]
     maturity_date: date | None = None
     rate_label: str | None = None
-    indexer: Indexer | None = None
-    treasury: tuple[TreasuryBond, Decimal] | None = None
 
     def monthly(self, until: YearMonth) -> list[MonthYield]:
         return monthly_yield([e.entry for e in self.entries], self.currency, until)
-
-
-def check_treasury(
-    treasury: tuple[TreasuryBond, Decimal], currency: Currency, maturity: date | None
-) -> None:
-    """Título do Tesouro: em reais, com vencimento e quantidade em centésimos."""
-    bond, quantity = treasury
-    try:
-        TreasuryBond(bond)
-    except ValueError:
-        raise InvalidTransactionError("Título do Tesouro desconhecido.") from None
-    if currency is not Currency.BRL:
-        raise InvalidTransactionError("Título do Tesouro é em reais.")
-    if maturity is None:
-        raise InvalidTransactionError("Informe o vencimento do título do Tesouro.")
-    if not isinstance(quantity, Decimal) or not quantity.is_finite():
-        raise InvalidTransactionError("Quantidade de títulos inválida.")
-    exponent = quantity.as_tuple().exponent
-    if isinstance(exponent, int) and exponent < -_TREASURY_PLACES:
-        raise InvalidTransactionError("Quantidade de títulos: até 2 casas decimais.")
-    if not 0 < quantity <= MAX_TREASURY_QUANTITY:
-        raise InvalidTransactionError("Quantidade de títulos fora da faixa aceita.")
-
-
-def _indexer(row: HoldingRow) -> Indexer | None:
-    if row.index_kind is None or row.index_rate is None:
-        return None
-    return Indexer(IndexKind(row.index_kind), row.index_rate)
-
-
-def _treasury(row: HoldingRow) -> tuple[TreasuryBond, Decimal] | None:
-    if row.treasury_bond is None or row.treasury_quantity is None:
-        return None
-    return TreasuryBond(row.treasury_bond), row.treasury_quantity
 
 
 def clean_text(raw: str, field: str, limit: int = MAX_NAME) -> str:
@@ -230,8 +184,6 @@ def _view(row: HoldingRow, entries: Sequence[HoldingEntryRow]) -> HoldingView:
         entries=views,
         maturity_date=row.maturity_date,
         rate_label=row.rate_label,
-        indexer=_indexer(row),
-        treasury=_treasury(row),
     )
 
 
@@ -293,10 +245,6 @@ def create_holding(  # noqa: PLR0917 - repositórios + dados do cadastro
         is_emergency_reserve=draft.is_emergency_reserve,
         maturity_date=draft.maturity_date,
         rate_label=draft.rate_label,
-        index_kind=None if draft.indexer is None else draft.indexer.kind.value,
-        index_rate=None if draft.indexer is None else draft.indexer.rate,
-        treasury_bond=None if draft.treasury is None else draft.treasury[0].value,
-        treasury_quantity=None if draft.treasury is None else draft.treasury[1],
     )
     if first_entry is not None:
         require_room(repo.count_entries(user_id), 1, MAX_HOLDING_ENTRIES_PER_USER)
@@ -324,10 +272,6 @@ def update_holding(  # noqa: PLR0917 - repositórios + dados do cadastro
     row.is_emergency_reserve = draft.is_emergency_reserve
     row.maturity_date = draft.maturity_date
     row.rate_label = draft.rate_label
-    row.index_kind = None if draft.indexer is None else draft.indexer.kind.value
-    row.index_rate = None if draft.indexer is None else draft.indexer.rate
-    row.treasury_bond = None if draft.treasury is None else draft.treasury[0].value
-    row.treasury_quantity = None if draft.treasury is None else draft.treasury[1]
     audit.record(user_id, "holding.updated", draft.name)
 
 

@@ -2158,10 +2158,6 @@ class HoldingRepository(_PortfolioScoped):
         source_ref: str | None = None,
         maturity_date: date | None = None,
         rate_label: str | None = None,
-        index_kind: str | None = None,
-        index_rate: Decimal | None = None,
-        treasury_bond: str | None = None,
-        treasury_quantity: Decimal | None = None,
     ) -> HoldingRow:
         row = HoldingRow(
             user_id=user_id,
@@ -2174,10 +2170,6 @@ class HoldingRepository(_PortfolioScoped):
             source_ref=source_ref,
             maturity_date=maturity_date,
             rate_label=rate_label,
-            index_kind=index_kind,
-            index_rate=index_rate,
-            treasury_bond=treasury_bond,
-            treasury_quantity=treasury_quantity,
         )
         self._session.add(row)
         self._session.flush()
