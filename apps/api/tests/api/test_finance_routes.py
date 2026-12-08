@@ -770,6 +770,41 @@ def test_paying_for_someone_and_being_paid_back_nets_out(api: TestClient) -> Non
     assert all(t["kind"] != "income" for t in totals)
 
 
+def test_paying_for_others_stays_out_of_the_monthly_series(api: TestClient) -> None:
+    """Decisão D1: "Para terceiros" não é gasto seu. A série dos 6 meses (base do gasto
+    médio, da taxa de poupança e da reserva em meses) deixa a categoria de fora, também o
+    reembolso que chega no mês seguinte; o total da categoria no mês continua."""
+    sign_up(api)
+    bank = account(api)
+    names = categories(api)
+    others = names["Para terceiros (a receber)"]
+    for amount, memo, category in [
+        ("-200.00", "Mercado para a mãe", others),
+        ("-100.00", "Mercado", names["Mercado"]),
+        ("1000.00", "Salário", names["Salário"]),
+    ]:
+        tx = spend(api, bank, amount, memo)
+        api.patch(f"/finance/transactions/{tx}", json={"category_id": category}, headers=WEB)
+    body = {
+        "account_id": bank,
+        "posted_on": "2026-12-02",
+        "amount": "200.00",
+        "description": "Pix da mãe",
+    }
+    back = api.post("/finance/transactions", json=body, headers=WEB).json()["id"]
+    api.patch(f"/finance/transactions/{back}", json={"category_id": others}, headers=WEB)
+
+    summary = api.get("/finance/summary", params={"month": "2026-12"}, headers=WEB).json()
+    november = api.get("/finance/summary", params={"month": "2026-11"}, headers=WEB).json()
+
+    flows = {p["month"]: (p["income"], p["expense"]) for p in summary["trend"]}
+    assert flows["2026-11"] == ("1000.00", "100.00")
+    assert flows["2026-12"] == ("0.00", "0.00")
+    # O resumo do mês ainda mostra a categoria (o que saiu por alguém em novembro).
+    assert [t["total"] for t in november["totals"] if t["category_id"] == others] == ["200.00"]
+    assert summary["owed"] == "0.00"
+
+
 def test_what_others_still_owe_adds_every_month_and_is_never_negative(api: TestClient) -> None:
     sign_up(api)
     bank = account(api)
