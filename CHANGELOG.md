@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.46.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.45.0...v1.46.0) (2026-12-08)
+
+
+### Features
+
+* **holdings:** marcação na curva da renda fixa e preços do Tesouro Transparente ([ed65007](https://github.com/lucasllimati/carteira-pessoal-L3/commit/ed650076b1877652ec9bd54ccfa77a62df2eaa51))
+
 ## [1.45.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.44.0...v1.45.0) (2026-12-08)
 
 
