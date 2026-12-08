@@ -21,6 +21,11 @@ Pacote Python `carteira-api` (import `carteira`), membro do workspace uv da raiz
 | argon2-cffi | Hash de senha (Argon2id) |
 | cryptography | Cifra de campos sensíveis (AES-256-GCM) |
 | httpx | Chamadas a provedores externos |
+| python-multipart | Upload de arquivos (`multipart/form-data`) |
+| openpyxl, defusedxml | Planilhas XLSX da B3 e de Finanças, com XML protegido |
+| pdfplumber (com pdfminer-six numa versão mínima fixada) | Texto das notas SINACOR em PDF, num processo separado (ADR 0017) |
+| pyrage | Cifra do backup com age (chave pública) |
+| segno | QR code do cadastro do 2FA |
 
 ## Rodar
 

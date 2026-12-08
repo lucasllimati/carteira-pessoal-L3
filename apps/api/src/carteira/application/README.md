@@ -46,12 +46,6 @@ Orquestra o domínio com as portas de I/O. Cada caso de uso é uma operação qu
 | `invites.py` | Convite de cadastro de uso único: `create_invite` (token de 256 bits, grava só o SHA-256, vale 7 dias) `spend_invite` (gasta de forma atômica) e `revoke_invite` (cancela um pendente pelo código curto). |
 | `revalidate.py` | `revalidate` e `ledger_of_tickers`: conferem o histórico só dos ativos tocados por uma escrita (importação, desfazer importação, lançamento, evento, nota de corretagem) numa leitura só (`list_ledger_of_tickers`, duas consultas) e num único `build_portfolio`, em vez da carteira inteira; os ativos não interferem entre si e a ordem é a do ledger inteiro, então o erro é o mesmo de antes. O extrato confere os candidatos (`apply_candidates`) só contra o ledger salvo dos ativos deles. **Invariante:** toda escrita em negociações ou eventos chama `revalidate` com os ativos que mudou (rota nova que grave no ledger sem isso deixaria um ativo inconsistente sem que outra escrita perceba). |
 
-Planejados:
-
-| Caso de uso | O que faz |
-| --- | --- |
-| `imports` | Recebe arquivo/conector → parse → pré-visualização → grava no ledger (idempotente) → dispara recálculo |
-| `recompute` | Recalcula posições, preço médio e proventos elegíveis a partir de uma data |
-| `jobs` | Tarefas agendadas: cotações, proventos anunciados, índices (CDI/IPCA), PTAX |
+Não há passo de recálculo guardado: posição, preço médio, IR e patrimônio são derivados do ledger a cada leitura, e cada escrita revalida só os ativos tocados (`revalidate.py`). A única tarefa agendada é a limpeza da autenticação (`maintenance.py`, ligada em `api/maintenance.py`); cotações, proventos anunciados e índices são buscados quando a pessoa pede, com cache.
 
 Regras: `.claude/rules/pipelines.md`.

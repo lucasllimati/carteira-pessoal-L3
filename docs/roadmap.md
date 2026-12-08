@@ -1,76 +1,76 @@
 # Roadmap
 
+Situação conferida em 2026-12-07 (main até o PR #191). ✅ = entregue, com a data do merge. O que depende de decisão, material ou conta do dono está em [plans/2026-12-07-pendencias.md](plans/2026-12-07-pendencias.md) (itens D1–D5 e M1–M9).
+
 ## Fase 0: Fundação ✅
+
 Estrutura, qualidade, segurança de pipeline, configuração do Claude Code (ADR 0001).
 
-## Fase 1: MVP de investimentos + finanças básicas
-- ✅ Núcleo do domínio: `Money`, lançamentos (`Trade`, `Split`), posição e preço médio com resultado realizado (puro, sem persistência).
-- ✅ Auth (Argon2id + TOTP), usuários isolados, criptografia de PII: verificação em duas etapas, chave de dados por pessoa, limite de alterações e `statement_timeout` (ADR 0008). Troca de senha e redefinição por link do administrador, sem e-mail (2026-11-23, ADR 0010). Pendente: passkeys com o túnel, rotação da chave mestra.
+## Fase 1: MVP de investimentos + finanças básicas ✅
+
+- ✅ Núcleo do domínio: `Money`, lançamentos (`Trade`, `Split`, `CorporateEvent`), posição e preço médio com resultado realizado.
+- ✅ Auth (Argon2id + TOTP), usuários isolados, criptografia de PII: verificação em duas etapas, chave de dados por pessoa, limite de alterações e `statement_timeout` (2026-11-22, ADR 0008). Troca de senha e redefinição por link do administrador, sem e-mail (2026-11-23, ADR 0010). Limpeza periódica de sessões, desafios, links e convites vencidos (2026-12-07, #188).
 - ✅ Classe de ativo (sugerida pelo código, editável) e persistência do ledger (PostgreSQL + Alembic).
 - ✅ Lançamentos manuais (criar, editar, excluir) com extrato e aportes por mês; evolução do valor aplicado.
-- ✅ Prévia da carteira sem login e sem banco: upload do modelo CSV ou do Excel de Negociação da B3 → tela `/carteira` com posições, preço médio, vendas e resumo por moeda (só no ambiente local).
-- ✅ Cotação atual (Yahoo Finance, opt-in): valor de mercado, resultado não realizado (R$ e %) e variação do dia por ativo e por moeda.
-- ✅ Interface do app: menu lateral/barra inferior, Visão geral (patrimônio, alocação, variações), Posições, Importar e páginas "em breve" de Proventos, IR e Finanças.
-- ✅ Carteira salva (API): PostgreSQL + Alembic, login com Argon2id e sessão por cookie, importação idempotente com desfazer, isolamento entre usuários. Web com tela de entrar/criar conta, carteira lida do banco e histórico de importações com desfazer.
-- Importação persistida e idempotente: Excel B3, template próprio (BR/exterior), OFX.
-- ✅ Posições por classe com metas e plano de aporte (rebalancear só comprando).
-- Cotações (brapi, Tesouro), PTAX, CDI/IPCA.
-- ✅ Proventos recebidos: manual e Excel de Movimentação da B3, com indicadores, meses, ranking e yield on cost. Proventos automáticos estimados dos anúncios públicos da B3 (2026-11-24, ADR 0011). Pendente: conferência pelo Yahoo e agenda de proventos a receber.
+- ✅ Prévia da carteira sem login e sem banco (só no ambiente local).
+- ✅ Cotação atual (Yahoo Finance, opt-in): valor de mercado, resultado não realizado e variação do dia; aviso de cotação desatualizada na Visão geral (2026-12-07, #183).
+- ✅ Interface do app: menu lateral e barra inferior, Visão geral, Posições, Importar, busca "Ir para…" com Ctrl/Cmd+K (2026-12-06, #173) e temas (2026-11-28).
+- ✅ Carteira salva (API): login, importação idempotente com desfazer, isolamento entre usuários. Várias carteiras por pessoa (2026-11-22, ADR 0009).
+- ✅ Importação persistida e idempotente: Excel de Negociação e de Movimentação da B3, modelo CSV próprio (BR e exterior) e OFX (Finanças, 2026-11-29).
+- ✅ Posições por classe com metas e plano de aporte (rebalancear só comprando), com metas e preço teto por ativo (2026-11-19).
+- Cotações e índices: ✅ CDI (2026-11-19, ADR 0005), IPCA (2026-12-01, ADR 0015) e PTAX (2026-12-04, ADR 0016) do Banco Central. Falta: brapi e Tesouro Transparente.
+- ✅ Proventos recebidos (manual e Excel de Movimentação), com indicadores, ranking e yield on cost. Proventos automáticos estimados dos anúncios da B3 (2026-11-24, ADR 0011). Falta: conferência pelo Yahoo.
 - ✅ Auditoria de mudanças (`audit_events`) visível em Conta.
-- Patrimônio e rentabilidade vs CDI/IBOV.
-- ✅ Central financeira F1 (2026-11-30, PR #60, ADR 0014): contas por pessoa, extrato OFX, categorias com regras, transferências e resumo do mês. Patrimônio líquido consolidado (investimentos da carteira principal + reserva + contas − faturas), taxa de poupança, reserva em meses de gasto e proventos × gastos: fase 1 do plano `2026-11-30-insights-and-charts.md`.
-- ✅ Edição dos lançamentos importados (2026-11-30, PR #59) e troca de código de-para (2026-11-30, PR #58, ADR 0013).
+- ✅ Patrimônio e rentabilidade: rentabilidade ponderada no tempo contra CDI, IPCA e Ibovespa (2026-12-01, ADR 0015), dólar e S&P 500 (2026-12-05); patrimônio total em reais pela PTAX (2026-12-04); patrimônio mês a mês (2026-12-05).
+- ✅ Central financeira F1 (2026-11-29, ADR 0014): contas, extrato OFX, categorias com regras, transferências e resumo do mês. Visão consolidada: patrimônio líquido, taxa de poupança, reserva em meses e proventos × gastos (2026-11-30).
+- ✅ Edição dos lançamentos importados e troca de código de-para (2026-11-29, ADR 0013).
 
 ## Fase 2: Fiscal + finanças avançadas
-- ✅ Apuração mensal de IR por categoria, prejuízo a compensar, DARF (2026-11-20). Registro de DARF pago, com a situação de cada mês e avisos no menu e na Visão geral (2026-11-22). Pendente: day trade e exterior (PTAX).
-- ✅ IRPF anual: Bens e Direitos e rendimentos, com "copiar descrição" (2026-11-20). Pendente: exterior e valor de renda fixa (dúvidas 10 e 11).
-- ✅ Notas de corretagem SINACOR em PDF (2026-12-04, ADR 0017): taxas exatas nos lançamentos, com prévia e "Desfazer". Pendente: notas de empréstimo (aluguel) e o imposto delas (plano `2026-12-04-brokerage-notes.md`).
-- ✅ Cartão (F2, 2026-11-30, PR #61): faturas pelo fechamento, pagamento como transferência, parcelas previstas e importação de planilha CSV/XLSX.
-- Finanças F3 (próxima): orçamento × gasto com alertas, recorrências "a cada N meses", fluxo de caixa projetado de 12 meses e tela completa de regras. Depois: tags e conciliação.
-- Categorização com LLM opt-in.
+
+- ✅ Apuração mensal de IR por categoria, prejuízo a compensar e DARF (2026-11-21, ADR 0007). DARF pago, situação de cada mês e avisos (2026-11-23). Falta: day trade e exterior (depende de M5).
+- ✅ IRPF anual: Bens e Direitos e rendimentos com "copiar descrição" (2026-11-21). Pacote para o contador em HTML (2026-12-05). Falta: exterior e valor de renda fixa (dúvidas 10 e 11 em `docs/fiscal/duvidas.md`).
+- ✅ Notas de corretagem SINACOR em PDF: taxas exatas, várias de uma vez e o IRRF da nota na apuração (2026-12-04 e 2026-12-05, ADR 0017).
+- ✅ Notas de empréstimo (aluguel de ações): contratos, rendimento por ano e por ativo em 12 meses, prazos na Agenda (2026-12-05 a 2026-12-06). Falta: imposto e IRPF do aluguel (depende de M1; conferência do resumo, M9).
+- ✅ Cartão (F2, 2026-11-30): faturas pelo fechamento, pagamento como transferência, parcelas previstas e planilha CSV/XLSX.
+- ✅ Finanças F3: orçamento × gasto com aviso (2026-12-01), previsões "a cada N meses" e saldo projetado de 12 meses (2026-12-02), tela completa de regras e sugestões pelo histórico (2026-12-02), calendário de gastos e limite do cartão (2026-12-02), importação de vários extratos (2026-12-04), etiquetas e marca "conferido" (2026-12-05), lista de lançamentos sempre de um mês (2026-12-07).
+- Categorização com LLM opt-in (depende de M7).
 
 ## Fase 3: Família e planejamento
-- Grupo familiar (visão consolidada, só leitura). ✅ Primeira parte (2026-12-05, ADR 0018): compartilhar uma carteira, só para ver, com outra conta.
-- Pluggy/Open Finance (opt-in).
-- Metas (reserva, objetivos). ✅ Rebalanceamento por classe (% ideal e plano de aporte).
-- Despesas dedutíveis no IRPF; anexos de comprovantes; simulador de independência financeira.
-- LGPD: exportar/apagar dados. Acesso remoto via Cloudflare Tunnel + Access.
-- ✅ Backup diário cifrado (age, chave pública), retenção 7/4/12 e teste de restauração (2026-11-23, runbook `backup-restore.md`).
+
+- ✅ Família (2026-12-05, ADR 0018): compartilhar uma carteira, só para ver, com outra conta; convite de cadastro de uso único gerado pelo administrador, com lista e revogação (2026-12-06). Falta: visão consolidada da família inteira.
+- Pluggy/Open Finance, opt-in (depende de M7).
+- ✅ Metas: reserva de emergência (2026-11-19), rebalanceamento por classe e por ativo (2026-11-19), metas de patrimônio e renda passiva (2026-12-04), número mágico e metas por ativo em etapas (2026-12-05), objetivos com nome e prazo (2026-12-05) e simulador de meta e de "viver de renda" (2026-12-01 e 2026-12-05). Revisão anual das premissas (2026-12-07).
+- Despesas dedutíveis no IRPF: as etiquetas juntam o que a pessoa marcou, sem classificar (recibos dependem de M4); anexos de comprovantes ainda não.
+- ✅ LGPD: exportar e apagar os dados (2026-11-16). Acesso remoto via Cloudflare Tunnel + Access: falta (depende de M6; `TRUST_CLOUDFLARE_IP` já existe, desligado).
+- ✅ Backup diário cifrado (age), retenção 7/4/12 e teste de restauração (2026-11-23); aviso de backup atrasado (2026-12-05). Falta: segunda cópia (depende de D4).
+- Pendente de segurança: passkeys (com o túnel) e rotação da chave mestra.
 
 ## Fase 4: Inteligência
-- Insights (variação de gastos, assinaturas esquecidas, concentração da carteira).
-- ✅ Agenda de vencimentos e proventos com arquivo de calendário (2026-12-05).
-- Notificações push no PWA (data-com, pagamento, DARF, vencimentos).
 
+- ✅ Análise da carteira (2026-11-19): evolução do valor, rankings, cotação × preço médio × preço teto e lista de acompanhamento; distribuição por setor, segmento e gestora (2026-11-28); composição e cascata do ganho (2026-12-01); concentração com limites por ativo e classe (2026-12-05, no servidor em 2026-12-06), exposição ao dólar (2026-12-06), FGC por banco emissor (2026-12-05) e onde está o dinheiro por instituição (2026-12-06).
+- ✅ Insights de gastos: "Gastos que voltam" e "Textos que se repetem" (2026-12-02), o que mudou por categoria e o mês em poucas palavras no Fechamento do mês (2026-12-01, 2026-12-04 e 2026-12-06).
+- ✅ Agenda de proventos: anunciados e projeção de 12 meses (2026-12-04); Agenda de vencimentos (DARF, faturas, proventos, renda fixa, aluguel) com arquivo de calendário (2026-12-05).
+- Notificações push no PWA (depende de M6: o PWA exige HTTPS). O app ainda não é instalável (sem manifesto).
 
-## Fase B (2026-11-18): renda fixa e outros, reserva e extrato completo
+## Próximos passos priorizados
 
-- Feito: investimentos acompanhados pelo valor (renda fixa, Tesouro, fundos, cripto, saldo em conta), reserva de emergência fora do patrimônio com meta e rendimento, eventos corporativos com custo a informar e o extrato de Movimentação da B3 montando a carteira inteira (ADR 0004, plano `docs/plans/2026-11-18-holdings-reserve-movimentacao.md`).
-- Itens 1 e 5 da tabela abaixo: o 1 está feito; o 5 está feito pelo valor (saldo informado), e falta o indexador com marcação na curva.
-- Feito depois (2026-11-19): rendimento da reserva e da renda fixa comparado ao CDI dos mesmos dias (ADR 0005) e aviso de saldo desatualizado.
-- Novos próximos passos:
-  - aluguel de ações e reembolsos do extrato como proventos;
-  - custo de bonificação e subscrição sugerido por fonte pública (opt-in).
+| # | Ideia | Situação |
+| --- | --- | --- |
+| 1 | Eventos corporativos do extrato de Movimentação (desdobro, grupamento, bonificação, subscrição) | ✅ 2026-11-19 (ADR 0004); custo de bonificação e subscrição informado à mão |
+| 2 | IR mensal: termômetro dos R$ 20 mil e DARF | ✅ 2026-11-21 (ADR 0007) |
+| 3 | IRPF: Bens e Direitos prontos para copiar | ✅ 2026-11-21; exterior e renda fixa a conferir |
+| 4 | Rentabilidade real contra CDI, IPCA, Ibovespa, dólar e S&P 500 | ✅ 2026-12-01 e 2026-12-05 (ADR 0015) |
+| 5 | Renda fixa e Tesouro com indexador e vencimento | Parcial: pelo valor informado (2026-11-19), com vencimento e taxa combinada em texto (2026-12-05); falta marcação na curva |
+| 6 | Patrimônio total em reais | ✅ 2026-12-04 (ADR 0016) |
+| 7 | Metas de patrimônio e renda passiva | ✅ 2026-12-04 |
+| 8 | Agenda de proventos a receber | ✅ 2026-12-04 |
+| 9 | Notas de corretagem (PDF SINACOR) | ✅ 2026-12-04 (ADR 0017) |
+| 10 | Central financeira: OFX, categorias, cartões, orçamento | ✅ F1 2026-11-29, F2 2026-11-30, F3 2026-12-01 a 2026-12-07 |
+| 11 | Análise da carteira: concentração, setores, alertas | ✅ 2026-11-19 a 2026-12-06 |
+| 12 | Família e celular | Família ✅ 2026-12-05; PWA instalável e avisos dependem de M6 |
 
-## Plano de 2026-11-30
+## O que falta
 
-As próximas entregas seguem as fases de `docs/plans/2026-11-30-insights-and-charts.md`: visão consolidada, rentabilidade contra índices, Finanças F3, proventos e metas, gráficos da carteira, fechamento do mês, avisos, notas de corretagem e família.
+**Sem depender do dono:** conferência dos proventos pelo Yahoo, cotações do Tesouro Transparente, marcação na curva da renda fixa, day trade no motor de posição, visão consolidada da família, passkeys e rotação da chave mestra, anexos de comprovantes e os achados abertos em [plans/2026-12-07-revisao-projeto.md](plans/2026-12-07-revisao-projeto.md).
 
-## Próximos passos priorizados (depois da fase A)
-
-Ordem sugerida pelo valor para centralizar tudo e pelo que já existe no modelo de dados.
-
-| # | Ideia | Por quê | Depende de |
-| --- | --- | --- | --- |
-| 1 | **Eventos corporativos do Excel de Movimentação** (desdobramento, grupamento, bonificação) | O extrato da B3 já traz essas linhas; hoje elas são ignoradas e o preço médio fica errado depois de um desdobro | `Split` já existe no domínio; falta persistir e ler do extrato |
-| 2 | ✅ **IR mensal: termômetro dos R$ 20 mil e DARF** (2026-11-20, ADR 0007) | Vendas por mês e categoria, isenção, prejuízo a compensar, código e vencimento do DARF | Skill `tax-rules`, `tax-validator` e casos em `docs/fiscal/casos/` |
-| 3 | ✅ **IRPF: Bens e Direitos prontos para copiar** (2026-11-20; exterior e renda fixa ficam para conferir) | Posição em 31/12 a custo por grupo e código da Receita, rendimentos isentos e JCP | Item 2 e documentação fiscal |
-| 4 | ✅ **Rentabilidade real** (2026-12-01, ADR 0015: ponderada no tempo contra CDI, IPCA e Ibovespa, mês a mês e maior queda; falta o dólar pela PTAX) (patrimônio a mercado mês a mês, contra CDI e IBOV) | O gráfico mais pedido nos apps de referência; tabela ano × mês | Cotações históricas (opt-in) e série do CDI (BCB SGS), em ADR nova |
-| 5 | **Renda fixa e Tesouro** (CDB, LCI/LCA, Tesouro com indexador e vencimento) | Hoje só entram ativos negociados por quantidade | Modelo novo: aplicação, indexador, marcação na curva |
-| 6 | ✅ **Patrimônio total em reais** (2026-12-04, ADR 0016: dólar pela PTAX de venda) | Uma visão única com o exterior junto | Série PTAX datada (BCB) |
-| 7 | **Metas de patrimônio e renda passiva** | "Quando chego a R$ X" e "quanto falta para R$ Y por mês de proventos" | Histórico (fase A) e proventos (fase A) |
-| 8 | **Agenda de proventos a receber** | Data com e pagamento futuros; projeção dos próximos 12 meses | Fonte pública de eventos, opt-in |
-| 9 | ✅ **Notas de corretagem (PDF SINACOR)** (2026-12-04, ADR 0017) | Custos exatos por operação e IRRF | Conector novo |
-| 10 | ✅ **Central financeira (Mobills)**: OFX, categorias com regras, cartões (F1 e F2; orçamento na F3) | Gastos e investimentos no mesmo lugar; patrimônio líquido completo | Modelo de contas e lançamentos financeiros |
-| 11 | **Análise da carteira**: concentração, setores, melhores e piores do período, alertas de desequilíbrio | Insights que hoje exigem planilha | Classes (fase A) e cotações |
-| 12 | **Família e celular**: convite com visão consolidada só leitura; PWA instalável com avisos (data com, DARF) | Pedido original do projeto | Auditoria (fase A) e Cloudflare Tunnel |
+**Depende do dono** ([pendências](plans/2026-12-07-pendencias.md)): decisões D1 a D4 (gasto "para terceiros", média de gasto da reserva, retenção da auditoria, segunda cópia do backup); IRPF do aluguel (M1); arquivo de Posição da B3 (M2); CSV de corretora estrangeira (M3); recibos (M4); IR no exterior (M5); domínio e HTTPS para o túnel e as notificações (M6); Pluggy e IA (M7); série do IFIX (M8); nota de aluguel para conferência (M9).

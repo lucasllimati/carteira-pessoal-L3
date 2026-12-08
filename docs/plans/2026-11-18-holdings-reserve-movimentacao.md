@@ -2,7 +2,7 @@
 
 > **Para agentes:** execute tarefa a tarefa com `superpowers:executing-plans` (TDD, commits pequenos).
 
-**Status:** em implementação na branch `feat/holdings-reserve-movimentacao`, empilhada sobre `feat/investment-hub` (PR #24).
+**Status:** concluído (PR #26, 2026-11-19).
 
 **Objetivo:** centralizar todo o patrimônio, incluindo o que não tem código na bolsa (renda fixa, Tesouro, fundos, cripto e saldo em conta), separar a reserva de emergência do patrimônio sem perder o controle do rendimento e montar a carteira só com o Excel de Movimentação da B3.
 

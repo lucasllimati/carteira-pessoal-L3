@@ -12,11 +12,11 @@ Esforço: P (horas), M (um dia), G (vários dias). Situação: **corrigir** (em 
 | 2 | Cache do CDI com buraco no meio não é completado: CDI sai baixo e o "% do CDI" inflado | testes | M | sim | corrigir |
 | 3 | `pnpm start:all` migra o banco real sem backup antes | dados | P | sim | corrigir |
 | 4 | Envio de aluguel com todos os arquivos recusados diz "Nada novo." e apaga a seleção e a senha | UX | P | sim | corrigir |
-| 5 | Cartão: fatura cobra compras anteriores ao saldo inicial, mas saldo e patrimônio as ignoram | testes | M | sim | **decisão**: qual regra vale |
+| 5 | Cartão: fatura cobra compras anteriores ao saldo inicial, mas saldo e patrimônio as ignoram | testes | M | sim | feito (PR #154, 2026-12-06): toda compra do cartão conta no saldo e no patrimônio |
 | 6 | "Patrimônio líquido" e histórico mensal usam bases diferentes (mercado, dólar, contas arquivadas) | métricas | M | sim | corrigir o texto; ponte entre os dois na fila |
 | 7 | Concentração: o texto diz que renda fixa fica fora, mas o peso por classe a inclui | investimentos | P/M | sim | corrigir o texto |
 | 8 | Telas de imposto não avisam que o aluguel está fora do relatório | investimentos | P | sim | corrigir |
-| 9 | Conta ou investimento cadastrado depois parece crescimento no histórico | métricas | M | não | fila |
+| 9 | Conta ou investimento cadastrado depois parece crescimento no histórico | métricas | M | não | feito (PR #161, 2026-12-06): a tela avisa que o salto vem do cadastro |
 | 10 | "Cadastro fechado" sem dizer o que fazer; não há convite | usuário | P/M | não | corrigir o texto; convite na fila |
 | 11 | Quem só quer anotar gastos cai numa tela que só fala de B3 | usuário | P | não | corrigir |
 

@@ -24,15 +24,17 @@ Idioma: docs, UI e conversa em pt-BR; código, nomes de arquivo e commits em ing
 
 ```text
 apps/api/src/carteira/
-  domain/        regras puras (posição, PM, proventos, IR); sem I/O
-  application/   casos de uso (importar, apurar, recalcular)
-  adapters/      persistence/, connectors/ (B3, OFX, notas, Pluggy), market_data/
+  domain/        regras puras (posição, PM, proventos, IR, finanças); sem I/O
+  application/   casos de uso (importar, apurar, Finanças, família)
+  adapters/      persistence/, connectors/ (B3, notas SINACOR, OFX, planilhas), market_data/
   api/           FastAPI: rotas, schemas, auth
-  core/          config, logging com redação de PII, crypto
+  core/          config, logging com redação de PII, crypto, backup
+  admin.py       comandos do administrador (convite, reset-link, backup, cleanup)
+apps/api/migrations/  migrações Alembic
 apps/api/tests/  espelha src/; fixtures/ só sintéticas
-apps/web/        Next.js 16 (App Router, PWA), lib/format.ts p/ dinheiro
-docs/            fluxos.md (comece aqui), adr/, fiscal/, security/, domain/, data/, architecture/, runbooks/, plans/
-scripts/         check_docs.py, pip_audit_lock.py
+apps/web/        Next.js 16 (App Router), lib/api.ts (cliente), lib/format.ts p/ dinheiro
+docs/            fluxos.md (comece aqui), roadmap.md, adr/, fiscal/, security/, domain/, architecture/ (inclui modelo de dados), runbooks/, plans/
+scripts/         check_docs.py, pip_audit_lock.py, dev.py (pnpm start:all), anonymize_note.py
 .claude/         rules/ (por caminho), skills/, agents/, commands/, hooks/ (índice em .claude/README.md)
 ```
 
@@ -75,7 +77,8 @@ Cada pasta tem README com o papel de cada arquivo: leia o da pasta antes de mexe
 
 - Regras por tipo de arquivo: `.claude/rules/` (carregadas automaticamente pelo caminho).
 - Fluxos ponta a ponta: `docs/fluxos.md`. Configuração do Claude: `.claude/README.md`.
-- Decisões: `docs/adr/` (0001 estrutura, 0002 conectores por corretora, 0003 cotações). Roadmap e fases: `docs/roadmap.md`.
+- Decisões: `docs/adr/` (0001–0018; índice em `docs/adr/README.md`). Roadmap: `docs/roadmap.md`; o que depende do dono: `docs/plans/2026-12-07-pendencias.md`.
+- Mapa funcionalidade → arquivos: skill `project-map`. Modelo de dados: `docs/architecture/modelo-de-dados.md`.
 - Fiscal: `docs/fiscal/` + skill `tax-rules`. Segurança: `docs/security/threat-model.md`.
 - Glossário PT-BR ↔ código: `docs/domain/glossario.md`.
 

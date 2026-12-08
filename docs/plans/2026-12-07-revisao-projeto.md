@@ -19,8 +19,7 @@ dele (ver [pendências](2026-12-07-pendencias.md)).
 | ~~Alta~~ feito | ~~`list_ledger` relê o ledger inteiro a cada importação, lançamento, edição e exclusão (até 2 vezes por operação)~~ | Feito: ver "Ledger só dos ativos tocados" abaixo |
 | Alta | Rotas de leitura (histórico, retorno, número mágico, proventos) refazem o cálculo todo | Memoizar por versão do ledger: **não implementado**, ver abaixo; guardar posição por mês (reconstruível) segue aberto |
 | Média | `audit_events` sem retenção; exportação traz tudo | Dono decide a retenção (D3); paginar a exportação |
-| Média | Isolamento de mercado, 2FA e eventos corporativos; importar o mesmo OFX duas vezes e em duas carteiras; virada de ano com prejuízo a compensar e venda no limite da isenção |
-| Média | Isolamento de mercado, 2FA e eventos corporativos; importar o mesmo OFX duas vezes e em duas carteiras; virada de ano com prejuízo a compensar e venda no limite da isenção |
+| ~~Média~~ feito | ~~Isolamento de mercado, 2FA e eventos corporativos; importar o mesmo OFX duas vezes e em duas carteiras; virada de ano com prejuízo a compensar e venda no limite da isenção~~ | Feito: testes dos PRs #184 e #187 |
 | Média | `list_ledger_for_tax` lê tudo a cada apuração | Cachear por mês fechado |
 | Baixa | Conferir índices `CONCURRENTLY` nas migrações em tabelas grandes; passo mensal de restauração no runbook de backup | **Feito:** nenhuma usa (`migrations/README.md`); lembrete no runbook |
 

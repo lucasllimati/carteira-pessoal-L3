@@ -30,6 +30,8 @@ flowchart TD
   CI --> MG[squash merge na main]
   MG --> DEL[GitHub apaga a branch do PR automaticamente]
   MG --> RL[release-please: changelog + versão]
+  CM --> CC[hook check_conflicts: conflito com a main e PRs abertos?]
+  CC -->|sim| TDD
   DEL --> LOC["local: git switch main; git pull (prune); git branch -d branch"]
 ```
 
@@ -40,7 +42,8 @@ Depois do merge não sobram versões paralelas: o GitHub apaga a branch remota (
 | Planejar | `superpowers:brainstorming`, `writing-plans` | `.claude/commands/new-feature.md` |
 | Implementar | TDD, skills do projeto | `.claude/skills/`, `.claude/rules/` |
 | Formatar | Hook PostToolUse | `.claude/hooks/format_file.py` |
-| Commitar | pre-commit (14 hooks) | `.pre-commit-config.yaml` |
+| Commitar | pre-commit (18 hooks) | `.pre-commit-config.yaml` |
+| Conferir conflitos | Hook PostToolUse depois de `git commit`/`push`/`merge` | `.claude/hooks/check_conflicts.py` |
 | Integrar | GitHub Actions | `.github/workflows/` |
 | Versionar | release-please | `.github/workflows/release.yml` |
 
@@ -54,6 +57,7 @@ flowchart LR
   D[Busca ampla / review / testes] --> AG[agent em contexto isolado → só a conclusão]
   U["Você digita /comando"] --> CO[commands/*.md]
   W[Edit/Write] --> HO[hook formata o arquivo]
+  G[git commit/push/merge] --> HC[hook confere conflitos com a main e PRs abertos]
 ```
 
 Princípio: **contexto mínimo fixo, conhecimento sob demanda**. Detalhes em [.claude/README.md](../.claude/README.md).
@@ -79,13 +83,12 @@ flowchart LR
 flowchart LR
   subgraph Fontes
     B3[Excel Área do Investidor B3]
-    NT[Notas SINACOR: XP, Rico, Nubank]
-    TP[Template próprio: Nomad e exterior]
-    OFX[OFX bancário]
-    PL[Pluggy, opt-in]
-    MK[brapi, Yahoo, Tesouro, BCB]
+    NT[Notas SINACOR em PDF: corretagem e aluguel]
+    TP[Modelo CSV próprio: Nomad e exterior]
+    OFX[OFX e planilha CSV/XLSX de Finanças]
+    MK[Yahoo, BCB, B3, CVM: só com opt-in]
   end
-  B3 & NT & TP & OFX & PL --> RAW[raw: arquivo cifrado + hash]
+  B3 & NT & TP & OFX --> RAW[upload lido em memória: só o nome mascarado e o hash ficam]
   RAW --> PAR[parsed: linhas validadas + erros]
   PAR --> PRE[pré-visualização: novas / duplicadas / erros]
   PRE -->|usuário confirma| LED[(ledger: lançamentos canônicos)]
@@ -94,7 +97,9 @@ flowchart LR
   DER --> API[API] --> WEB[Web]
 ```
 
-- **Ledger é a fonte da verdade**; tudo o mais é recalculável (`recompute(user, since=data)`).
+- **Ledger é a fonte da verdade**; posição, PM, IR e patrimônio são recalculados a cada leitura, e cada escrita revalida o ledger só dos ativos tocados.
+- Previstos e ainda não implementados: Pluggy (opt-in, M7 em [plans/2026-12-07-pendencias.md](plans/2026-12-07-pendencias.md)), brapi e Tesouro Transparente.
+- A pré-visualização antes de gravar existe em Finanças e nas notas em PDF; os arquivos da B3 e o modelo CSV entram direto e podem ser desfeitos.
 - **Idempotência:** `dedupe_key` + hash do arquivo, então reimportar não duplica.
 - **Lançamentos manuais e proventos:** compras e vendas podem ser lançadas, editadas e excluídas à mão (`/trades`), com o ledger revalidado a cada mudança. As que vieram de arquivo também: a correção fica no lugar (mesma chave, "corrigido") e a exclusão é lembrada, então reimportar não traz de volta a versão errada nem a excluída; o mesmo vale para os proventos, que também podem ser corrigidos ([plans/2026-11-29-edit-imported.md](plans/2026-11-29-edit-imported.md)). Os proventos entram à mão (`/income`) ou pelo Excel de Movimentação da B3 (mesmo `POST /imports`, que reconhece o relatório pelo cabeçalho). Classes de ativo são sugeridas pelo código e editáveis; as metas por classe e moeda alimentam o plano de aporte. Dentro de cada classe, metas por ativo (`PUT /allocation/tickers`) e preço teto (`PUT /assets/{ticker}/ceiling`, com sugestão pelo método Bazin) levam o plano ao 2º nível: o valor da classe vai para os ativos que estão abaixo da meta, sem os que estão acima do teto. Cada posição mostra o resultado com proventos (valor de mercado − valor aplicado + proventos recebidos) ([plans/2026-11-19-position-metrics-rebalance.md](plans/2026-11-19-position-metrics-rebalance.md)). Toda mudança vai para a auditoria (`audit_events`). Plano: [plans/2026-11-16-investment-hub.md](plans/2026-11-16-investment-hub.md).
 - **Proventos automáticos** (ADR 0011): em Proventos, "Buscar proventos na B3" envia só os códigos de 4 letras das empresas e fundos da carteira, lê os anúncios públicos (tipo, data com, pagamento, valor por ação) e concilia o estimado com a quantidade na data com (JCP com o IR retido: 15% até 2025, 17,5% desde 2026; na virada, a maior das duas entre aprovação e pagamento): cria o novo, atualiza quando a posição mudou e apaga o que perdeu o sentido. Anúncio com a data com ainda por vir fica guardado e aparece na agenda como "Anunciados na B3", com o líquido estimado pela quantidade de hoje, fora dos totais; a busca depois da data com estima pela posição certa. O real (Excel de Movimentação ou lançamento manual) substitui o estimado; estimado excluído não volta; no IRPF, o estimado fica fora das linhas. A B3 é chamada sem conexão do banco aberta, e a gravação acontece sob a trava da pessoa.
@@ -119,6 +124,7 @@ flowchart LR
 - **Fechamento do mês** (`/fechamento`): o mês num lugar só, a partir de `/portfolio/history`, `/income` e `/finance/summary`; imprimir ou salvar em PDF pelo navegador.
 - **LGPD:** cada pessoa exporta tudo o que é dela em JSON (`GET /account/export`) e pode apagar a conta, com senha e a palavra `APAGAR`; o `ON DELETE CASCADE` leva sessões, importações, lançamentos, eventos, proventos, investimentos por valor, reserva, classes, metas, preço teto, metas por ativo, lista de acompanhamento e auditoria. Também pode sair dos outros dispositivos. Plano: [plans/2026-11-16-lgpd-account.md](plans/2026-11-16-lgpd-account.md). Entram também as carteiras e os DARFs pagos.
 - Cotações: só com opt-in do usuário, enviando apenas os tickers ([ADR 0003](adr/0003-provedor-de-cotacoes.md)). Os indicadores do mercado da visão geral (`GET /market/indicators`: dólar, euro, Ibovespa, S&P 500, Dow Jones, Nasdaq, Brent, ouro e bitcoin) seguem o mesmo opt-in e enviam só símbolos fixos do servidor, nada da pessoa.
+- **Cotação parada:** posição cuja última cotação tem mais de 7 dias (ativo deslistado, código trocado ou fonte fora) ganha um aviso na Visão geral, ao lado do de saldos desatualizados.
 - Prioridade dos conectores e formato por corretora: [ADR 0002](adr/0002-conectores-por-corretora.md).
 - Regras: `.claude/rules/pipelines.md`. Diagrama de sequência: [architecture/overview.md](architecture/overview.md).
 
@@ -173,6 +179,8 @@ flowchart TD
 - **Login com verificação em duas etapas** (opcional por pessoa, ADR 0008): senha certa → desafio de 5 min em cookie HttpOnly → código do aplicativo (ou de recuperação) → sessão. Até 5 tentativas por desafio e 10 códigos errados por hora (30 por dia) por pessoa; cada erro aparece na atividade da conta. Com o 2FA ligado, sair dos outros dispositivos e apagar a conta pedem também o código.
 - **Convite para a família:** fora do computador local o cadastro é fechado. Quem administra o servidor roda `python -m carteira.admin invite --base-url <endereço>` e entrega o link `<endereço>/#convite=...` à pessoa; ele vale uma conta e 7 dias. Ao abrir o link, a tela já vem no "Criar conta"; o token fica depois do `#` (não vai ao servidor até o cadastro) e é apagado da barra de endereço. Se o cadastro falhar (e-mail já em uso, senha fraca), o convite continua valendo. Runbook: [convite-familia](runbooks/family-invite.md).
 - **Trocar e redefinir a senha** (ADR 0010): em Conta e privacidade, a troca pede a senha atual (e o código, com 2FA), encerra os outros aparelhos e troca o cookie deste. Quem esqueceu pede a quem administra o servidor, que roda `python -m carteira.admin reset-link <e-mail>` e entrega o link (uso único, 30 min, token depois do `#`); a página `/redefinir-senha` grava a senha nova, encerra todas as sessões e mantém o 2FA. Passo a passo em `docs/runbooks/password-reset.md`.
+- **Limpeza periódica:** sessões, desafios do 2FA e links de redefinição vencidos, e convites vencidos ou usados há mais de 30 dias, são apagados por uma tarefa da própria API a cada `AUTH_CLEANUP_INTERVAL_MINUTES` (padrão 60; 0 desliga) e por `python -m carteira.admin cleanup`.
+- **Repositório público** (desde 06/12/2026): secret scanning e push protection do GitHub, gitleaks no PR e no push, `main` protegida contra force push e exclusão, `.gitignore` que barra PDFs, planilhas, exportações e dumps; nunca commitar dado real.
 - **Limites de uso:** alterações por IP e por sessão por minuto (429), `statement_timeout` de 15 s em toda consulta ("a operação demorou demais"), limitadores próprios para login, cadastro e reautenticação.
 - **Cifra campo a campo:** segredo TOTP com a chave de dados da pessoa (AES-256-GCM, embrulhada pela `APP_MASTER_KEY`); códigos de recuperação só como HMAC.
 - Achado **crítico/alto bloqueia o merge**.
@@ -186,7 +194,7 @@ flowchart LR
   M[Mudança em arquivo] --> RD[README da pasta]
   M --> DD{tipo de mudança}
   DD -->|decisão| ADR[docs/adr]
-  DD -->|tabela/coluna| DATA[docs/data]
+  DD -->|tabela/coluna| DATA[docs/architecture/modelo-de-dados.md]
   DD -->|regra fiscal| FIS[docs/fiscal]
   DD -->|superfície de ataque| SEC[docs/security]
   DD -->|processo/ferramenta| FLX[docs/fluxos.md]
@@ -215,7 +223,7 @@ Em **Objetivos** a pessoa cria alvos como viagem ou entrada do imóvel: valor, m
 
 ## Aluguel de ações
 
-Em **Aluguel de ações** a pessoa envia as notas de empréstimo em PDF (com a senha, se houver). Cada contrato liquidado vira um registro da carteira em uso (`POST /imports/lending-notes`); a mesma nota não entra duas vezes e o PDF não é guardado. A tela mostra o que segue emprestado (quantidade atual da última nota de cada contrato) e o rendimento por ano. **Não mexe na posição** (as ações emprestadas continuam contando) **nem no IR ou nos proventos**: isso espera a fonte legal.
+Em **Aluguel de ações** a pessoa envia as notas de empréstimo em PDF (com a senha, se houver). Cada contrato liquidado vira um registro da carteira em uso (`POST /imports/lending-notes`); a mesma nota não entra duas vezes e o PDF não é guardado. A tela mostra o que segue emprestado (quantidade atual da última nota de cada contrato), o rendimento por ativo nos últimos 12 meses e por ano; os prazos dos contratos abertos entram na Agenda. Uma nota enviada por engano pode ser apagada inteira. **Não mexe na posição** (as ações emprestadas continuam contando) **nem no IR ou nos proventos**: isso espera a fonte legal.
 
 ## Patrimônio mês a mês
 
