@@ -39,4 +39,5 @@ dólar ficavam fora. Para uma visão única falta uma cotação, e a pessoa prec
 - **Negativas / custos:** depende da API do Banco Central; a conversão é pela taxa do dia, não
   pelo custo histórico.
 - **Revisar quando:** a evolução do patrimônio ou a rentabilidade somarem as moedas, ou o
-  motor fiscal do exterior definir as taxas datadas.
+  motor fiscal do exterior definir as taxas datadas. A rentabilidade já soma, com a PTAX de
+  cada dia, pela mesma porta (ADR 0019).

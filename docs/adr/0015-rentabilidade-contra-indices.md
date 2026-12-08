@@ -58,3 +58,7 @@ A evolução mostra aplicado × valor de mercado, mas não responde "minha carte
 - Mesmo provedor, cache e opt-in do Ibovespa, com os símbolos fixos `BRL=X` e `^GSPC` (lista fechada no provedor; o `^` e o `=` impedem lançamento com esses códigos).
 - Na carteira em reais, o S&P 500 é o fechamento vezes o dólar do mesmo dia (ou o último até 5 dias antes). Na carteira em dólar, só o S&P 500.
 - O IFIX ficou de fora: a série no provedor atual não foi validada.
+
+## Acréscimo (2026-12-08): carteira inteira em reais
+
+- A soma das moedas, com o dólar pela PTAX de cada dia, está na ADR 0019 (`combined=true`).

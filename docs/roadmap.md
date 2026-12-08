@@ -21,7 +21,7 @@ Estrutura, qualidade, segurança de pipeline, configuração do Claude Code (ADR
 - Cotações e índices: ✅ CDI (2026-11-19, ADR 0005), IPCA (2026-12-01, ADR 0015) e PTAX (2026-12-04, ADR 0016) do Banco Central. Falta: brapi e Tesouro Transparente.
 - ✅ Proventos recebidos (manual e Excel de Movimentação), com indicadores, ranking e yield on cost. Proventos automáticos estimados dos anúncios da B3 (2026-11-24, ADR 0011). Falta: conferência pelo Yahoo.
 - ✅ Auditoria de mudanças (`audit_events`) visível em Conta.
-- ✅ Patrimônio e rentabilidade: rentabilidade ponderada no tempo contra CDI, IPCA e Ibovespa (2026-12-01, ADR 0015), dólar e S&P 500 (2026-12-05); patrimônio total em reais pela PTAX (2026-12-04); patrimônio mês a mês (2026-12-05).
+- ✅ Patrimônio e rentabilidade: rentabilidade ponderada no tempo contra CDI, IPCA e Ibovespa (2026-12-01, ADR 0015), dólar e S&P 500 (2026-12-05); carteira inteira em reais, com o dólar pela PTAX de cada dia (2026-12-08, ADR 0019); patrimônio total em reais pela PTAX (2026-12-04); patrimônio mês a mês (2026-12-05).
 - ✅ Central financeira F1 (2026-11-29, ADR 0014): contas, extrato OFX, categorias com regras, transferências e resumo do mês. Visão consolidada: patrimônio líquido, taxa de poupança, reserva em meses e proventos × gastos (2026-11-30).
 - ✅ Edição dos lançamentos importados e troca de código de-para (2026-11-29, ADR 0013).
 
@@ -59,7 +59,7 @@ Estrutura, qualidade, segurança de pipeline, configuração do Claude Code (ADR
 | 1 | Eventos corporativos do extrato de Movimentação (desdobro, grupamento, bonificação, subscrição) | ✅ 2026-11-19 (ADR 0004); custo de bonificação e subscrição informado à mão |
 | 2 | IR mensal: termômetro dos R$ 20 mil e DARF | ✅ 2026-11-21 (ADR 0007) |
 | 3 | IRPF: Bens e Direitos prontos para copiar | ✅ 2026-11-21; exterior e renda fixa a conferir |
-| 4 | Rentabilidade real contra CDI, IPCA, Ibovespa, dólar e S&P 500 | ✅ 2026-12-01 e 2026-12-05 (ADR 0015) |
+| 4 | Rentabilidade real contra CDI, IPCA, Ibovespa, dólar e S&P 500 | ✅ 2026-12-01, 2026-12-05 (ADR 0015) e carteira inteira em reais em 2026-12-08 (ADR 0019) |
 | 5 | Renda fixa e Tesouro com indexador e vencimento | Parcial: pelo valor informado (2026-11-19), com vencimento e taxa combinada em texto (2026-12-05); falta marcação na curva |
 | 6 | Patrimônio total em reais | ✅ 2026-12-04 (ADR 0016) |
 | 7 | Metas de patrimônio e renda passiva | ✅ 2026-12-04 |
