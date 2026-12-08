@@ -668,7 +668,9 @@ def test_a_cancelled_announcement_leaves_the_outlook(api: TestClient, b3: FakeB3
 
     sync(api)
 
-    assert december(api)["announced"] == "0.00"
+    # Sem o anúncio não sobra nada esperado: o mês some da projeção ou fica sem anunciado.
+    outlook = api.get("/income", headers=WEB).json()["outlook"]
+    assert all(month["announced"] == "0.00" for month in outlook)
 
 
 def test_the_announced_outlook_stays_with_its_owner_and_portfolio(
