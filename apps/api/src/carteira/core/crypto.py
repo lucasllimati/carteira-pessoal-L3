@@ -12,14 +12,19 @@ Formato: versão (1 byte) + nonce (12) + texto cifrado com a tag (16). Nada de p
 própria: só `cryptography` (AEAD, HKDF e HMAC).
 
 `keyed_hash` serve para segredos curtos que só precisam ser comparados (códigos de
-recuperação): HMAC-SHA256 com uma chave derivada da mestra (HKDF, por finalidade). Um
-dump do banco sem a chave mestra não permite testar os códigos por força bruta.
+recuperação): HMAC-SHA256 com uma chave derivada da chave dos HMACs (HKDF, por
+finalidade). Um dump do banco sem essa chave não permite testar os códigos por força bruta.
+
+`Keys` junta as duas chaves do ambiente: a **mestra** (embrulha as DEKs; pode ser trocada
+com `admin rotate-master-key`) e a **dos HMACs** (`APP_HASH_KEY`, ou a mestra quando
+vazia). Os HMACs não podem ser refeitos sem o valor original, então a chave deles fica
+fixa quando a mestra muda.
 """
 
 import base64
 import binascii
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Self
 
 from cryptography.exceptions import InvalidSignature, InvalidTag
@@ -33,6 +38,14 @@ _KEY_BYTES = 32
 _WRAP_CONTEXT = "carteira:data-key:v1:{owner}"
 _HASH_CONTEXT = "carteira:keyed-hash:v1:{purpose}"
 _MIN_SEALED = len(_VERSION) + _NONCE_BYTES + 16
+
+
+@dataclass(frozen=True, slots=True)
+class Keys:
+    """Chave mestra (embrulho das DEKs) e chave dos HMACs, ambas base64 de 32 bytes."""
+
+    master: str = field(repr=False)
+    hashing: str = field(repr=False)
 
 
 class DecryptionError(Exception):

@@ -136,9 +136,9 @@ def test_an_invalid_public_key_is_refused(recipient: str) -> None:
 def test_a_sealed_backup_opens_with_the_same_master_key() -> None:
     private, public = new_key_pair()
 
-    sealed = seal(b"PGDMP dados", recipient=public, master_key=MASTER)
+    sealed = seal(b"PGDMP dados", recipient=public, auth_key=MASTER)
 
-    assert unseal(sealed, identity=private, master_key=MASTER) == b"PGDMP dados"
+    assert unseal(sealed, identity=private, auth_key=MASTER) == b"PGDMP dados"
 
 
 def test_a_backup_forged_with_only_the_public_key_is_refused() -> None:
@@ -147,12 +147,12 @@ def test_a_backup_forged_with_only_the_public_key_is_refused() -> None:
     forged = encrypt(b"PGDMP SQL plantado", public)
 
     with pytest.raises(BackupError, match="não foi gerado por este servidor"):
-        unseal(forged, identity=private, master_key=MASTER)
+        unseal(forged, identity=private, auth_key=MASTER)
 
 
 def test_a_backup_from_another_master_key_is_refused() -> None:
     private, public = new_key_pair()
-    sealed = seal(b"PGDMP dados", recipient=public, master_key=OTHER_MASTER)
+    sealed = seal(b"PGDMP dados", recipient=public, auth_key=OTHER_MASTER)
 
     with pytest.raises(BackupError, match="APP_MASTER_KEY"):
-        unseal(sealed, identity=private, master_key=MASTER)
+        unseal(sealed, identity=private, auth_key=MASTER)

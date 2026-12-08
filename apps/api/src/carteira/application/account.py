@@ -318,7 +318,7 @@ def export_data(
         ],
         "activity": [
             {"action": row.action, "detail": row.detail, "created_at": row.created_at.isoformat()}
-            for row in data.audit.recent(user_id, limit=None)
+            for row in data.audit.iter_all(user_id)
         ],
         **_holdings_export(data, user_id),
     }
