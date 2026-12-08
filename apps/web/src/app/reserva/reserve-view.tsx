@@ -19,6 +19,7 @@ import * as api from "@/lib/api";
 import type { Holding, ReserveOverview } from "@/lib/api";
 import { yieldStats } from "@/lib/chart-stats";
 import { progressPercent } from "@/lib/decimal";
+import { currentMonth } from "@/lib/finance";
 import type { CurrencyCode } from "@/lib/format";
 import {
   formatCompactMoney,
@@ -30,6 +31,9 @@ import {
   toChartNumber,
 } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
+import { monthsLabel, realSpending, reserveMonths } from "@/lib/insights";
+
+const loadFinance = () => api.getFinanceSummary(currentMonth());
 
 const MONTHS = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
 const SECONDARY =
@@ -75,6 +79,8 @@ function MainReserveView() {
   const { hidden, refresh } = usePortfolio();
   const reserve = useResource(api.getReserve);
   const holdings = useResource(api.listHoldings);
+  // Gasto médio real de Finanças: a mesma base da Visão geral (item 15). Sem Finanças, some.
+  const finance = useResource(loadFinance);
   const [adding, setAdding] = useState(false);
 
   async function changed() {
@@ -101,6 +107,7 @@ function MainReserveView() {
           <ReserveDashboard
             overviews={reserve.state.data}
             holdings={holdings.state.data.filter((h) => h.is_emergency_reserve && !h.closed)}
+            spending={finance.state.kind === "ready" ? realSpending(finance.state.data) : null}
             hidden={hidden}
             onAdd={() => setAdding(true)}
             onChanged={changed}
@@ -153,11 +160,13 @@ function ReserveDashboard({
   overviews,
   holdings,
   hidden,
+  spending,
   onAdd,
   onChanged,
 }: {
   overviews: ReserveOverview[];
   holdings: Holding[];
+  spending: string | null;
   hidden: boolean;
   onAdd: () => void;
   onChanged: () => Promise<void>;
@@ -182,6 +191,7 @@ function ReserveDashboard({
     <>
       <ReserveHero
         overview={overview}
+        spending={currency === "BRL" ? spending : null}
         hidden={hidden}
         currencies={currencies}
         onCurrency={setChosen}
@@ -362,12 +372,14 @@ function ReserveDashboard({
 
 function ReserveHero({
   overview,
+  spending,
   hidden,
   currencies,
   onCurrency,
   onGoal,
 }: {
   overview: ReserveOverview;
+  spending: string | null;
   hidden: boolean;
   currencies: CurrencyCode[];
   onCurrency: (currency: CurrencyCode) => void;
@@ -375,6 +387,7 @@ function ReserveHero({
 }) {
   const { currency, goal } = overview;
   const progress = goal ? progressPercent(overview.current_value, goal.target) : 0;
+  const realMonths = reserveMonths(overview.current_value, spending);
   return (
     <section
       aria-labelledby="reserva-titulo"
@@ -402,6 +415,13 @@ function ReserveHero({
           </>
         )}
       </p>
+      {realMonths !== null && (
+        <p className="text-on-panel-muted mt-2 text-sm">
+          Pelo seu gasto médio real em Finanças, cobre{" "}
+          <strong className="text-on-panel">{hidden ? "•••••" : monthsLabel(realMonths)}</strong>. O
+          gasto &quot;Para terceiros&quot; fica de fora.
+        </p>
+      )}
       {goal ? (
         <div className="mt-6 flex max-w-xl flex-col gap-2">
           <div

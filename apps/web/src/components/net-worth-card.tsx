@@ -13,13 +13,13 @@ import { formatDate, formatMoney, formatPrice } from "@/lib/format";
 import {
   activeMonths,
   addConverted,
-  averageExpense,
   closedMonths,
   formatRate,
   hasAmounts,
   incomeCoverage,
   monthsLabel,
   netWorth,
+  realSpending,
   reserveMonths,
   savingsRate,
 } from "@/lib/insights";
@@ -105,7 +105,7 @@ export function NetWorthCard({
   const assets = sumMoney(result.parts.map((p) => p.amount));
   const flows = finance.data ? closedMonths(finance.data.trend, "BRL", finance.data.month) : [];
   const months = activeMonths(flows);
-  const average = averageExpense(flows);
+  const average = realSpending(finance.data ?? null);
   const rate = savingsRate(flows);
   const covered = reserve.data ? reserveMonths(reserve.data.current_value, average) : null;
   const coverage = income.data ? incomeCoverage(income.data.monthly_average, average) : null;
