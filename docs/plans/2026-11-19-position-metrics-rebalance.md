@@ -2,7 +2,7 @@
 
 > **Para agentes:** execute com `superpowers:executing-plans` (TDD, commits pequenos).
 
-**Status:** em implementação na branch `feat/position-metrics-rebalance`, empilhada sobre `feat/cdi-benchmark` (PR #27).
+**Status:** concluído (PR #29, 2026-11-19).
 
 **Pedido:**
 

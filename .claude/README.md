@@ -20,11 +20,12 @@ Ensina o Claude Code a trabalhar neste projeto gastando o mínimo de contexto: o
 
 Configuração versionada e compartilhada (a pessoal fica em `settings.local.json`, ignorado pelo git).
 
-- `permissions.allow`: comandos seguros que rodam sem pedir confirmação (pytest, ruff, mypy, sqlfluff lint, pre-commit, pip-audit, uv sync/tree, pnpm lint/typecheck/test/build/audit, git status/diff/log/show/branch).
+- `permissions.allow`: comandos seguros que rodam sem pedir confirmação (pytest, ruff, mypy, sqlfluff lint, pre-commit, pip-audit, uv tree, pnpm lint/typecheck/test/build/audit e os mesmos com `--filter @carteira/web`, git status/branch).
 - `permissions.deny`, que vence qualquer `allow`:
   - **segredos:** leitura/escrita de `.env*`, `secrets/`, `*.pem`, `*.key`, `*.age` (isso inclui o `.env.example`, que deve ser editado à mão);
+  - **dados reais:** `img-exemplo/`, `images-exemplo/`, OFX na raiz e extratos (OFX, PDF, planilhas) em `~/Downloads`;
   - **economia de tokens:** `data/`, `uploads/`, `backups/`, `node_modules`, `.venv`, `.next`, builds, coverage, caches, notebooks e lockfiles;
-  - **destrutivos:** `rm -rf`, force push, `--no-verify`, `git reset --hard`, `cat .env`, qualquer deploy para prod.
+  - **destrutivos:** `rm -rf`, force push, `--no-verify`, `git reset --hard`, `cat .env`, qualquer deploy para prod e o compose de prod.
 - `hooks.PostToolUse`: após `Edit|Write|MultiEdit`, roda `hooks/format_file.py`; após `Bash`, roda `hooks/check_conflicts.py` (só age em `git commit`, `push` ou `merge`).
 
 ## hooks/
@@ -41,7 +42,7 @@ Configuração versionada e compartilhada (a pessoal fica em `settings.local.jso
 | `python.md` | `apps/api/**/*.py` | Camadas, tipagem estrita, erros, logging sem PII |
 | `money-and-dates.md` | código da API, migrações, web | `Decimal`, `NUMERIC`, moeda, câmbio datado, fuso horário |
 | `sql.md` | `*.sql`, migrações, persistência | Nomes, `user_id`, colunas obrigatórias, proibido `SELECT *`, upsert, migrações |
-| `pipelines.md` | conectores, market data, imports, jobs | raw → parsed → ledger, idempotência, recompute, qualidade de dados |
+| `pipelines.md` | conectores, market data, importações (B3, notas, aluguel, Finanças), limpeza | upload → parsed → ledger, idempotência, revalidação dos ativos tocados, provedores, qualidade de dados |
 | `testing.md` | testes da API e da web | O que testar, propriedades, golden files, isolamento, dados sintéticos |
 | `fiscal.md` | `domain/tax`, testes fiscais, `docs/fiscal` | Regras versionadas, fonte legal, compensação, DARF, revisão fiscal |
 | `security.md` | API, core, adapters, web, Docker | Authz, auth, criptografia, upload, LGPD |

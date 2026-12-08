@@ -14,6 +14,7 @@ from carteira.domain.portfolio.returns import (
     cash_flows,
     close_index,
     converted_closes,
+    in_reais,
     max_drawdown,
     monthly_index,
     monthly_returns,
@@ -304,3 +305,125 @@ def test_an_absurd_close_is_left_out_instead_of_breaking_the_index() -> None:
     result = close_index([D1, D2, D3], closes)
 
     assert result == [Decimal("100"), None, Decimal("200")]
+
+
+# Carteira inteira em reais: o dólar pela PTAX de cada dia (ADR 0019)
+
+USD = Currency.USD
+
+
+def usd_point(day: date, market: str, income: str = "0", invested: str | None = None) -> ValuePoint:
+    def usd(value: str) -> Money:
+        return Money(Decimal(value), USD)
+
+    return ValuePoint(day, USD, usd(invested or market), usd(market), usd(income), 0)
+
+
+def amounts(points: list[ValuePoint]) -> list[tuple[date, str, str]]:
+    return [
+        (p.point_date, f"{p.market_value.amount:.2f}", f"{p.income.amount:.2f}") for p in points
+    ]
+
+
+def test_dollar_points_are_converted_by_the_ptax_of_each_day() -> None:
+    usd = [usd_point(D1, "100"), usd_point(D2, "100")]
+    ptax = {D1: Decimal("5.0"), D2: Decimal("5.5")}
+
+    combined = in_reais([], usd, {}, {D1: Flows(Decimal(100), Decimal(0))}, ptax)
+
+    assert combined is not None
+    points, flows = combined
+    assert amounts(points) == [(D1, "500.00", "0.00"), (D2, "550.00", "0.00")]
+    assert all(p.currency is BRL for p in points)
+    assert flows == {D1: Flows(Decimal(500), Decimal(0))}
+    # Em reais, a alta do dólar é rentabilidade
+    assert indexes(points, flows) == ["100.00", "110.00"]
+
+
+def test_both_currencies_add_up_on_the_same_day() -> None:
+    brl_points = [point(D1, "1000"), point(D2, "1100")]
+    usd = [usd_point(D1, "100"), usd_point(D2, "100")]
+    flows_brl = {D1: Flows(Decimal(1000), Decimal(0))}
+    flows_usd = {D1: Flows(Decimal(100), Decimal(0))}
+    ptax = {D1: Decimal(5), D2: Decimal(5)}
+
+    combined = in_reais(brl_points, usd, flows_brl, flows_usd, ptax)
+
+    assert combined is not None
+    points, flows = combined
+    assert amounts(points) == [(D1, "1500.00", "0.00"), (D2, "1600.00", "0.00")]
+    assert flows == {D1: Flows(Decimal(1500), Decimal(0))}
+
+
+def test_a_day_missing_in_one_market_keeps_its_last_value() -> None:
+    """Feriado só na B3 (ou só em Nova York): a outra parte segue com o último valor."""
+    brl_points = [point(D1, "1000"), point(D3, "1000")]
+    usd = [usd_point(D1, "100"), usd_point(D2, "120"), usd_point(D3, "120")]
+    ptax = {D1: Decimal(5), D2: Decimal(5), D3: Decimal(5)}
+
+    combined = in_reais(brl_points, usd, {}, {}, ptax)
+
+    assert combined is not None
+    assert amounts(combined[0]) == [
+        (D1, "1500.00", "0.00"),
+        (D2, "1600.00", "0.00"),
+        (D3, "1600.00", "0.00"),
+    ]
+
+
+def test_a_day_without_ptax_uses_the_last_one_up_to_a_week_before() -> None:
+    usd = [usd_point(D1, "100"), usd_point(D4, "100")]
+    ptax = {D1 - timedelta(days=3): Decimal(5), D3: Decimal(6)}
+
+    combined = in_reais([], usd, {}, {D1: Flows(Decimal(100), Decimal(0))}, ptax)
+
+    assert combined is not None
+    points, flows = combined
+    assert amounts(points) == [(D1, "500.00", "0.00"), (D4, "600.00", "0.00")]
+    assert flows[D1].buys == Decimal(500)
+
+
+def test_without_a_recent_ptax_there_is_no_total_in_reais() -> None:
+    """Nunca a taxa de hoje num ponto antigo: sem PTAX recente, não há soma."""
+    usd = [usd_point(D1, "100")]
+
+    assert in_reais([], usd, {}, {}, {D1 - timedelta(days=8): Decimal(5)}) is None
+    assert in_reais([], usd, {}, {}, {D2: Decimal(5)}) is None
+
+
+def test_a_dollar_flow_without_ptax_blocks_the_total() -> None:
+    usd = [usd_point(D2, "0")]
+    flows_usd = {D1: Flows(Decimal(0), Decimal(100))}
+
+    assert in_reais([], usd, {}, flows_usd, {D2: Decimal(5)}) is None
+
+
+def test_dollar_income_keeps_the_rate_of_the_day_it_arrived() -> None:
+    """Provento recebido vira caixa: não é reavaliado quando o dólar sobe depois."""
+    usd = [usd_point(D1, "100"), usd_point(D2, "100", "10"), usd_point(D3, "100", "10")]
+    ptax = {D1: Decimal(5), D2: Decimal(5), D3: Decimal(6)}
+
+    combined = in_reais([], usd, {}, {}, ptax)
+
+    assert combined is not None
+    assert [i for _, _, i in amounts(combined[0])] == ["0.00", "50.00", "50.00"]
+
+
+def test_without_dollars_the_reais_stay_as_they_are_and_need_no_ptax() -> None:
+    brl_points = [point(D1, "1000"), point(D2, "1100")]
+    flows_brl = {D1: Flows(Decimal(1000), Decimal(0))}
+
+    combined = in_reais(brl_points, [], flows_brl, {}, {})
+
+    assert combined == (brl_points, flows_brl)
+
+
+def test_an_empty_dollar_position_needs_no_ptax() -> None:
+    """Depois de vender tudo no exterior, os pontos em dólar zerados não pedem câmbio."""
+    brl_points = [point(D1, "1000"), point(D2, "1000")]
+    usd = [usd_point(D1, "0", invested="0"), usd_point(D2, "0", invested="0")]
+
+    combined = in_reais(brl_points, usd, {}, {}, {})
+
+    assert combined is not None
+    assert amounts(combined[0]) == [(D1, "1000.00", "0.00"), (D2, "1000.00", "0.00")]

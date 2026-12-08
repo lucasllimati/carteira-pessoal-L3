@@ -7,7 +7,7 @@ paths:
 
 - Next 16 tem APIs novas: antes de usar API do Next que não está no código, ler `apps/web/node_modules/next/dist/docs/`.
 - Server Components por padrão; `"use client"` só onde há estado/interação.
-- Dados da API via cliente tipado gerado do OpenAPI (`packages/api-client`); nada de `fetch` solto com tipos à mão.
+- Dados da API só pelo cliente `lib/api.ts` (tipos escritos à mão espelhando os schemas da API, tudo via `/api/*`); nada de `fetch` solto nos componentes.
 - Dinheiro: só via `lib/format.ts` (`formatMoney`), recebendo string decimal; nunca `toFixed` ou conta com float para exibir saldo.
 - Modo "ocultar valores" (olho) respeitado em todo componente que mostra valor.
 - Todo componente de dados tem estados: carregando (skeleton), vazio (com ação), erro (com retry).
@@ -17,4 +17,4 @@ paths:
 - Gráficos: carregar a skill `dataviz` antes de criar.
 - Textos de UI em pt-BR, revisados com `design:ux-copy` quando forem mensagens de erro ou vazio.
 - Nada de dado sensível em `localStorage`; só preferências de UI.
-- Componentes base: shadcn/ui em `components/ui/`; componentes de domínio em `components/<dominio>/`.
+- Componentes em `components/` (um arquivo por componente, Tailwind e tokens de `globals.css`; sem shadcn/ui por enquanto); lógica sem UI em `lib/`, com teste Vitest ao lado.

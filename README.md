@@ -3,9 +3,13 @@
 Plataforma pessoal (e familiar) para controlar **todos os investimentos e as finanças** num só lugar:
 
 - **Investimentos:** ações, FIIs/Fiagro, ETFs nacionais e internacionais, stocks, REITs, BDRs, Tesouro Direto, renda fixa e fundos (corretoras: XP, Rico, Nubank, Nomad).
-- **Proventos automáticos:** recebidos e a receber, calculados a partir da posição na data-com.
-- **Imposto de renda:** apuração mensal por categoria, DARF, compensação de prejuízo e relatório de IRPF (Bens e Direitos, rendimentos).
-- **Central financeira:** contas, cartões, importação de OFX, categorização de gastos, orçamento e fluxo de caixa.
+- **Proventos automáticos:** recebidos e a receber, estimados dos anúncios públicos da B3 pela posição na data com; aluguel de ações pelas notas de empréstimo.
+- **Imposto de renda:** apuração mensal por categoria, DARF, compensação de prejuízo, IRRF das notas de corretagem e relatório de IRPF (Bens e Direitos, rendimentos), com pacote para o contador.
+- **Central financeira:** contas, cartões e faturas, importação de OFX e planilhas, categorias com regras, etiquetas, orçamento, previsões e saldo projetado de 12 meses.
+- **Planejamento:** análise da carteira (rentabilidade contra índices, concentração, FGC), metas de patrimônio e renda passiva, número mágico, objetivos, simulador, agenda com arquivo de calendário e fechamento do mês.
+- **Família:** cada pessoa com os dados isolados; uma carteira pode ser compartilhada só para ver com outra conta.
+
+O que já foi entregue e o que falta: [docs/roadmap.md](docs/roadmap.md).
 
 > Ferramenta de apoio. Os cálculos fiscais devem ser conferidos com um contador.
 
@@ -16,10 +20,10 @@ Plataforma pessoal (e familiar) para controlar **todos os investimentos e as fin
 | API e motor de cálculo | Python 3.12, FastAPI, SQLAlchemy 2, Alembic, Pydantic v2 | instalado |
 | Banco | PostgreSQL 16 (Docker) | instalado |
 | Web | Next.js 16 (App Router), React 19, TypeScript, Tailwind 4 | instalado |
-| Web (próximos) | shadcn/ui, PWA, Playwright | planejado |
-| Qualidade | uv, pnpm, ruff, mypy strict, pytest + hypothesis, Vitest, pre-commit | instalado |
+| Web (próximos) | PWA instalável com notificações (depende de HTTPS) | planejado |
+| Qualidade | uv, pnpm, ruff, mypy strict, pytest + hypothesis (+ xdist na CI), Vitest, pre-commit; QA no navegador com Playwright + axe (skill `qa-browser`, só local) | instalado |
 | Segurança | gitleaks, semgrep, pip-audit, pnpm audit, Trivy, OWASP ZAP | instalado (CI) |
-| Segurança (app) | Argon2id, AES-256-GCM (envelope), TOTP | planejado (Fase 1) |
+| Segurança (app) | Argon2id, AES-256-GCM (envelope, chave por pessoa), TOTP, HMAC | instalado |
 
 Os motivos de cada escolha estão em [docs/adr/0001-estrutura-inicial.md](docs/adr/0001-estrutura-inicial.md).
 
@@ -65,7 +69,7 @@ Cada pasta tem um README explicando seus arquivos. Visão ponta a ponta em **[do
 | --- | --- |
 | `apps` | Aplicações: `api` (Python) e `web` (Next.js) |
 | `docs` | Fluxos, ADRs, regras fiscais, segurança, glossário, dados, runbooks, roadmap |
-| `scripts` | Ferramentas do repositório (verificação de docs, audit de dependências) |
+| `scripts` | Ferramentas do repositório (verificação de docs, audit de dependências, `start:all`, anonimizar notas) |
 | `.claude` | Regras, skills, agentes, comandos e hooks do Claude Code ([.claude/README.md](.claude/README.md)) |
 | `.github` | CI, segurança, release, Dependabot, templates ([.github/SOBRE.md](.github/SOBRE.md)) |
 | `.vscode` | Configuração e extensões recomendadas do editor |

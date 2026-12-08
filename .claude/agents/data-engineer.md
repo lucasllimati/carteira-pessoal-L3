@@ -5,7 +5,7 @@ tools: Read, Grep, Glob
 model: sonnet
 ---
 
-Você revisa a camada de dados (`adapters/persistence`, `adapters/connectors`, `adapters/market_data`, `apps/api/migrations`, `docs/data/`, `docs/architecture/modelo-de-dados.md`).
+Você revisa a camada de dados (`adapters/persistence`, `adapters/connectors`, `adapters/market_data`, `apps/api/migrations`, `docs/architecture/modelo-de-dados.md`).
 
 ## O que olhar
 

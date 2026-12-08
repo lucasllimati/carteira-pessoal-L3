@@ -2,7 +2,7 @@
 
 > **Para agentes:** execute com `superpowers:executing-plans` (TDD, commits pequenos).
 
-**Status:** em implementação na branch `feat/ui-redesign`, empilhada sobre `feat/portfolio-analysis` (PR #33).
+**Status:** concluído (PR #35, 2026-11-20).
 
 ## O que o dono pediu (2026-11-19, com prints)
 

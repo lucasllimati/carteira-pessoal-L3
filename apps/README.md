@@ -15,6 +15,6 @@ flowchart LR
   A --> EXT[Provedores de mercado]
 ```
 
-- A web **não calcula** nada financeiro: só exibe o que a API devolve.
-- O contrato é o OpenAPI gerado pela API; a web terá um cliente tipado gerado a partir dele.
+- Posição, preço médio, imposto e tudo o que é gravado vêm da API. A web só faz contas de exibição e simulação (fechamento do mês, simulador, aporte sugerido), em centavos inteiros (`lib/decimal.ts`), nunca com `number` sobre dinheiro, e sem gravar nada.
+- O contrato é o OpenAPI gerado pela API (`/openapi.json`, só com a documentação ligada); a web usa o cliente `src/lib/api.ts`, com os tipos escritos à mão, e fala só com `/api/*`, repassado pelo Next.
 - Toda regra de negócio fica na API (`apps/api/src/carteira/domain`).

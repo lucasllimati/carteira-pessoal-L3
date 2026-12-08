@@ -1,4 +1,6 @@
-# Modelo de dados: contas, importações, lançamentos, proventos, metas, preço teto, eventos, investimentos por valor e IR
+# Modelo de dados
+
+Todas as tabelas até a migração 0039 (conferido em 2026-12-07): contas e autenticação, carteiras, importações, lançamentos, proventos, notas, aluguel, metas, preço teto, eventos, investimentos por valor, IR, família, Finanças, objetivos e caches públicos.
 
 > Dicionário de dados (skill `data-doc`). Fica em `docs/architecture/` porque a regra `Read(./data/**)` do `.claude/settings.json` também bloqueia `docs/data/`.
 
@@ -49,6 +51,20 @@ erDiagram
     holdings ||--o{ holding_entries : "movimenta"
     imports |o--o{ holding_entries : "originou"
     users ||--o{ reserve_goals : "define"
+    portfolios ||--o{ import_exclusions : "lembra"
+    users ||--o{ ticker_aliases : "troca"
+    users ||--o{ user_asset_profiles : "cadastra"
+    users ||--o{ financial_goals : "persegue"
+    users ||--o{ finance_accounts : "tem"
+    users ||--o{ finance_categories : "classifica"
+    finance_accounts ||--o{ finance_imports : "recebe"
+    finance_accounts ||--o{ finance_transactions : "movimenta"
+    finance_imports |o--o{ finance_transactions : "originou"
+    finance_categories |o--o{ finance_transactions : "classifica"
+    finance_categories ||--o{ finance_rules : "recebe"
+    finance_categories ||--o{ finance_budgets : "limita"
+    finance_categories ||--o{ finance_forecasts : "prevê"
+    invites
     index_rates
     price_history
     price_coverage
@@ -94,8 +110,8 @@ Carteiras de uma pessoa (desde a 0010, ADR 0009). Os dados de investimento são 
 - **Importação da mesma carteira (desde a 0012):** `trades`, `income_events`, `corporate_events` e `holding_entries` apontam para a importação por `(portfolio_id, import_id) → imports (portfolio_id, id)` (`uq_imports__portfolio_id_id`); desfazer uma importação nunca apaga linha de outra carteira. Em `trades` é `ON DELETE SET NULL (import_id)`: só a importação é anulada, a carteira fica.
 - **Tetos:** os limites de itens (50 mil lançamentos, 50 mil proventos, 10 mil eventos, 500 investimentos, 50 mil movimentos) valem para a pessoa, somando as carteiras.
 - **Reserva:** só investimentos da principal podem ser da reserva de emergência (a API recusa noutra carteira).
-- **Por carteira:** `imports`, `trades`, `income_events`, `income_auto_dismissals`, `income_announcements`, `corporate_events`, `holdings`, `holding_entries`, `allocation_targets`, `user_asset_settings`, `asset_goals`, `brokerage_notes`, `brokerage_note_fees` e `lending_settlements` têm `portfolio_id` com FK composta `(user_id, portfolio_id) → portfolios(user_id, id)` em cascata: apagar a carteira apaga tudo dela, e uma linha nunca aponta para a carteira de outra pessoa.
-- **Por pessoa:** `concentration_limits`, `user_asset_classes`, `watchlist_items`, `reserve_goals`, `tax_opening_losses`, `audit_events`, sessões e 2FA.
+- **Por carteira:** `imports`, `trades`, `income_events`, `income_auto_dismissals`, `income_announcements`, `corporate_events`, `holdings`, `holding_entries`, `allocation_targets`, `user_asset_settings`, `asset_goals`, `brokerage_notes`, `brokerage_note_fees`, `lending_settlements`, `import_exclusions` e `portfolio_shares` têm `portfolio_id` com FK composta `(user_id, portfolio_id) → portfolios(user_id, id)` em cascata: apagar a carteira apaga tudo dela, e uma linha nunca aponta para a carteira de outra pessoa.
+- **Por pessoa:** `concentration_limits`, `user_asset_classes`, `user_asset_profiles`, `ticker_aliases`, `watchlist_items`, `reserve_goals`, `tax_opening_losses`, `darf_payments`, `financial_goals`, `objectives`, as tabelas de Finanças, `audit_events`, sessões e 2FA.
 - **LGPD:** exportação v8 lista as carteiras e marca cada linha com `portfolio_id`; apagar a conta apaga as carteiras (cascade).
 
 ## `imports`
