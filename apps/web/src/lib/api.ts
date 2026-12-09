@@ -1298,7 +1298,7 @@ export const disableTwoFactor = (password: string, code: string) =>
 export const newRecoveryCodes = (password: string, code: string) =>
   postJson<{ recovery_codes: string[] }>("/account/2fa/recovery-codes", { password, code });
 
-// --- Passkeys (ADR 0021) ---------------------------------------------------------
+// --- Passkeys (ADR 0022) ---------------------------------------------------------
 
 export type Passkey = {
   id: string;
