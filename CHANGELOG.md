@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.48.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.47.0...v1.48.0) (2026-12-09)
+
+
+### Features
+
+* **finance:** comprovantes cifrados nos lançamentos ([be080b1](https://github.com/lucasllimati/carteira-pessoal-L3/commit/be080b1946a50fb340cd3ffba31569146830e986))
+
 ## [1.47.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.46.0...v1.47.0) (2026-12-09)
 
 
