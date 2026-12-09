@@ -46,6 +46,9 @@ Depois do merge não sobram versões paralelas: o GitHub apaga a branch remota (
 | Conferir conflitos | Hook PostToolUse depois de `git commit`/`push`/`merge` | `.claude/hooks/check_conflicts.py` |
 | Integrar | GitHub Actions | `.github/workflows/` |
 | Versionar | release-please | `.github/workflows/release.yml` |
+| Conferir no navegador | QA com pessoa sintética (`qa-browser`) e testes de ponta a ponta (`scripts/e2e/`) | `.claude/skills/qa-browser/`, `scripts/e2e/README.md` |
+
+**Testes de ponta a ponta (fora da CI).** `scripts/e2e/` cobre entrar, importar o CSV sintético, ver a carteira e o DARF do mês com Playwright, contra o ambiente de QA do `qa.sh` (Postgres descartável, API e build de produção da web, sem `.env`). Rodam na máquina antes do PR que toca esses fluxos (`python -m pytest scripts/e2e`); **não** entram na CI, porque precisam do ambiente de QA inteiro (banco, migrações, API e build da web) e de um Chrome, e a CI só roda testes que sobem sozinhos. Detalhes em `scripts/e2e/README.md`.
 
 ## 2. Claude Code
 

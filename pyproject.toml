@@ -54,6 +54,8 @@ ignore = [
 # Ferramentas do repositório: subprocess com argumentos fixos (sem entrada externa).
 ".claude/hooks/**" = ["T20", "S603", "S607"]
 "scripts/**" = ["T20", "S603", "S607"]
+# Testes de ponta a ponta: assert do pytest e pessoa sintética do QA.
+"scripts/e2e/**" = ["T20", "S101", "S105"]
 
 [tool.ruff.lint.flake8-tidy-imports]
 ban-relative-imports = "all"
