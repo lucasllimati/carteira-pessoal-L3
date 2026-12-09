@@ -450,8 +450,8 @@ def test_cleanup_removes_only_what_is_no_longer_useful(session_factory: object) 
 
     now = datetime.now(UTC)
     # Hoje: o convite pendente fica; nada vence ainda.
-    assert "convites" in cleanup(session_factory, now=now)  # type: ignore[arg-type]
+    assert "convites" in cleanup(session_factory, audit_days=730, now=now)  # type: ignore[arg-type]
     assert code in list_invites(session_factory)  # type: ignore[arg-type]
     # Daqui a 40 dias o convite venceu há mais de 30: sai.
-    cleanup(session_factory, now=now + timedelta(days=40))  # type: ignore[arg-type]
+    cleanup(session_factory, audit_days=730, now=now + timedelta(days=40))  # type: ignore[arg-type]
     assert code not in list_invites(session_factory)  # type: ignore[arg-type]

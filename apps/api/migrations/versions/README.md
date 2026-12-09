@@ -45,3 +45,4 @@ Ao criar uma migração, adicione a linha aqui e atualize `docs/architecture/mod
 | `20261206_0038_invites.py` | `0038` | `invites`: convites de cadastro de uso único (só o hash do token, vencimento de 7 dias e `used_at`) |
 | `20261207_0039_concentration_limits.py` | `0039` | `concentration_limits`: limites de concentração por pessoa (ativo e classe, 1 a 100), antes só no navegador |
 | `20261208_0040_holding_indexer_and_treasury.py` | `0040` | `holdings`: indexador (`index_kind`, `index_rate`) e título do Tesouro (`treasury_bond`, `treasury_quantity`), opcionais e em par, com checks (ADR 0020) |
+| `20261209_0041_key_checks.py` | `0041` | `key_checks`: impressão (HMAC de um texto fixo) da `APP_HASH_KEY`, para os comandos do administrador notarem uma chave errada |

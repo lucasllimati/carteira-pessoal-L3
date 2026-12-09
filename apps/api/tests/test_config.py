@@ -49,3 +49,22 @@ def test_protected_env_rejects_weak_or_missing_secret(
 ) -> None:
     with pytest.raises(ValidationError, match=message):
         make_settings(app_env=env, **{field: value})
+
+
+def test_hash_key_defaults_to_the_master_key_and_must_be_valid() -> None:
+    other = base64.b64encode(b"h" * 32).decode()
+
+    assert make_settings().hash_key == VALID_MASTER_KEY
+    assert make_settings(app_hash_key=other).hash_key == other
+    assert make_settings(app_hash_key=other).keys.master == VALID_MASTER_KEY
+    with pytest.raises(ValidationError, match="APP_HASH_KEY"):
+        make_settings(app_hash_key="curta")
+
+
+def test_validation_errors_never_echo_the_secrets() -> None:
+    with pytest.raises(ValidationError) as error:
+        make_settings(app_hash_key="curta-mas-secreta")
+
+    assert VALID_MASTER_KEY not in str(error.value)
+    assert "curta-mas-secreta" not in str(error.value)
+    assert "db-password" not in str(error.value)

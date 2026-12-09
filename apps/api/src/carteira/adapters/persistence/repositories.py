@@ -1,7 +1,7 @@
 """Repositórios: toda consulta a dado de usuário filtra por `user_id` aqui (regra sql.md)."""
 
 import uuid
-from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from datetime import date, datetime
 from decimal import Decimal
 
@@ -16,6 +16,7 @@ from sqlalchemy import (
     exists,
     func,
     literal,
+    or_,
     select,
     text,
     tuple_,
@@ -115,14 +116,18 @@ class UserRepository:
         """Chave de dados embrulhada da pessoa; grava `new_key` só se ainda não houver.
 
         `UPDATE ... WHERE data_key IS NULL` e releitura: duas requisições ao mesmo tempo
-        acabam usando a mesma chave.
+        acabam usando a mesma chave. A releitura é `FOR SHARE` até o fim da transação: a
+        troca da chave mestra (`FOR UPDATE`) espera os pedidos em andamento, e os que
+        chegam depois leem a chave nova (e falham fechados se a API ainda tem a antiga).
         """
         self._session.execute(
             update(UserRow)
             .where(UserRow.id == user_id, UserRow.data_key.is_(None))
             .values(data_key=new_key)
         )
-        key = self._session.scalar(select(UserRow.data_key).where(UserRow.id == user_id))
+        key = self._session.scalar(
+            select(UserRow.data_key).where(UserRow.id == user_id).with_for_update(read=True)
+        )
         if key is None:  # pragma: no cover - a linha da pessoa sempre existe aqui
             raise LookupError("user")
         return key
@@ -2027,16 +2032,41 @@ class AuditRepository:
             or 0
         )
 
-    def recent(self, user_id: uuid.UUID, limit: int | None = 50) -> Sequence[AuditEventRow]:
-        """Mais recentes primeiro; `limit=None` traz tudo (exportação LGPD)."""
-        query = (
+    def recent(self, user_id: uuid.UUID, limit: int = 50) -> Sequence[AuditEventRow]:
+        """Os `limit` mais recentes primeiro (tela de atividade)."""
+        return self._session.scalars(
             select(AuditEventRow)
             .where(AuditEventRow.user_id == user_id)
             .order_by(AuditEventRow.created_at.desc(), AuditEventRow.id)
-        )
-        if limit is not None:
-            query = query.limit(limit)
-        return self._session.scalars(query).all()
+            .limit(limit)
+        ).all()
+
+    def iter_all(self, user_id: uuid.UUID, page_size: int = 1000) -> Iterator[AuditEventRow]:
+        """Todos os eventos da pessoa, mais recentes primeiro, em páginas de `page_size`
+        (keyset por `created_at`, `id`, pelo índice `user_id` + `created_at`): a
+        exportação nunca pede a tabela inteira numa consulta só."""
+        last: tuple[datetime, uuid.UUID] | None = None
+        while True:
+            query = select(AuditEventRow).where(AuditEventRow.user_id == user_id)
+            if last is not None:
+                query = query.where(
+                    or_(
+                        AuditEventRow.created_at < last[0],
+                        and_(AuditEventRow.created_at == last[0], AuditEventRow.id > last[1]),
+                    )
+                )
+            page = self._session.scalars(
+                query.order_by(AuditEventRow.created_at.desc(), AuditEventRow.id).limit(page_size)
+            ).all()
+            yield from page
+            if len(page) < page_size:
+                return
+            last = (page[-1].created_at, page[-1].id)
+
+    def remove_older_than(self, cutoff: datetime) -> int:
+        """Retenção (D3): apaga os eventos de antes de `cutoff`, de todas as pessoas."""
+        gone = self._session.execute(delete(AuditEventRow).where(AuditEventRow.created_at < cutoff))
+        return int(gone.rowcount)  # type: ignore[attr-defined]  # CursorResult
 
 
 class CorporateEventRepository(_PortfolioScoped):

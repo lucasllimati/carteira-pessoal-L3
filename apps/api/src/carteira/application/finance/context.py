@@ -3,8 +3,9 @@
 A descrição dos lançamentos (PIX traz nome de terceiros), a observação, o texto das
 regras e os 4 últimos dígitos da conta são cifrados com a chave de dados da pessoa
 (`FieldCipher`, AES-256-GCM), com contexto por coluna e pessoa. Chaves de deduplicação e
-o número da conta viram HMAC com chave derivada da mestra: um dump do banco não permite
-testar palpites de valor e descrição.
+o número da conta viram HMAC com chave derivada da chave dos HMACs (`Keys.hashing`, fixa
+quando a mestra é trocada): um dump do banco não permite testar palpites de valor e
+descrição.
 """
 
 import uuid
@@ -12,7 +13,7 @@ from dataclasses import dataclass, field
 
 from carteira.adapters.persistence.finance import FinanceRepository
 from carteira.adapters.persistence.repositories import AuditRepository, UserRepository
-from carteira.core.crypto import FieldCipher, keyed_hash, new_wrapped_data_key
+from carteira.core.crypto import FieldCipher, Keys, keyed_hash, new_wrapped_data_key
 from carteira.domain.errors import DomainError
 
 DESCRIPTION = "finance_transactions.description"
@@ -34,7 +35,7 @@ class Finance:
     repo: FinanceRepository
     users: UserRepository
     audit: AuditRepository
-    master_key: str
+    keys: Keys
     user_id: uuid.UUID
     _cipher: FieldCipher | None = field(default=None, repr=False)
 
@@ -42,9 +43,9 @@ class Finance:
         if self._cipher is None:
             owner = str(self.user_id)
             wrapped = self.users.ensure_data_key(
-                self.user_id, new_wrapped_data_key(self.master_key, owner=owner)
+                self.user_id, new_wrapped_data_key(self.keys.master, owner=owner)
             )
-            self._cipher = FieldCipher.for_user(self.master_key, wrapped, owner=owner)
+            self._cipher = FieldCipher.for_user(self.keys.master, wrapped, owner=owner)
         return self._cipher
 
     def seal(self, column: str, value: str) -> bytes:
@@ -55,4 +56,4 @@ class Finance:
 
     def mac(self, purpose: str, value: str) -> str:
         """HMAC da pessoa para comparar sem guardar o valor (chave, número da conta)."""
-        return keyed_hash(self.master_key, f"{self.user_id}|{value}", purpose=purpose)
+        return keyed_hash(self.keys.hashing, f"{self.user_id}|{value}", purpose=purpose)

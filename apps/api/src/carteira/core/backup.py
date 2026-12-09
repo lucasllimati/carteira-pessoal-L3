@@ -4,8 +4,9 @@
   fora da máquina. Quem tem o computador ou a pasta de backups não lê os backups.
 - **Autenticação:** o age não diz quem cifrou (qualquer um com a chave pública cifra).
   Por isso, dentro do arquivo cifrado vão um cabeçalho e um HMAC-SHA256 do dump com uma
-  chave derivada da `APP_MASTER_KEY`. Conferir e restaurar recusam backup sem HMAC
-  válido: um dump plantado na pasta não roda no banco.
+  chave derivada da chave dos HMACs (`APP_HASH_KEY`, ou a `APP_MASTER_KEY` quando vazia:
+  ela não muda na troca da chave mestra, então backups antigos continuam aceitos).
+  Conferir e restaurar recusam backup sem HMAC válido: um dump plantado na pasta não roda no banco.
 - **Retenção:** o mais recente de cada um dos últimos 7 dias, 4 semanas ISO e 12 meses,
   contados no fuso de São Paulo. Datas no futuro (relógio errado, arquivo de outra
   máquina) não ocupam vaga nem são apagadas: aparecem como aviso.
@@ -118,22 +119,22 @@ def decrypt(data: bytes, identity: str) -> bytes:
     return opened
 
 
-def seal(dump: bytes, *, recipient: str, master_key: str) -> bytes:
-    """Cabeçalho + HMAC do dump (chave mestra) + dump, tudo cifrado para a chave pública."""
-    tag = keyed_mac(master_key, dump, purpose=_PURPOSE)
+def seal(dump: bytes, *, recipient: str, auth_key: str) -> bytes:
+    """Cabeçalho + HMAC do dump (chave dos HMACs) + dump, cifrado para a chave pública."""
+    tag = keyed_mac(auth_key, dump, purpose=_PURPOSE)
     return encrypt(_HEADER + tag + dump, recipient)
 
 
-def unseal(sealed: bytes, *, identity: str, master_key: str) -> bytes:
-    """Decifra e confere que o backup foi gerado com esta `APP_MASTER_KEY`."""
+def unseal(sealed: bytes, *, identity: str, auth_key: str) -> bytes:
+    """Decifra e confere que o backup foi gerado com esta chave dos HMACs."""
     opened = decrypt(sealed, identity)
     body = opened[len(_HEADER) :]
     tag, dump = body[:_TAG_BYTES], body[_TAG_BYTES:]
     if not opened.startswith(_HEADER) or not keyed_mac_matches(
-        master_key, dump, tag, purpose=_PURPOSE
+        auth_key, dump, tag, purpose=_PURPOSE
     ):
         raise BackupError(
             "Backup recusado: não foi gerado por este servidor (ou a APP_MASTER_KEY é "
-            "outra). Não restaure arquivos de origem desconhecida."
+            "outra; veja APP_HASH_KEY). Não restaure arquivos de origem desconhecida."
         )
     return dump

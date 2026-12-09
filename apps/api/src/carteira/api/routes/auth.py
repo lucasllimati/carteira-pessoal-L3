@@ -219,7 +219,7 @@ def login_second_step(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
             audit_repo,
             token=challenge,
             code=body.code,
-            master_key=settings.app_master_key.get_secret_value(),
+            keys=settings.keys,
             now=datetime.now(UTC),
         )
     except second_step.ChallengeExpiredError as exc:

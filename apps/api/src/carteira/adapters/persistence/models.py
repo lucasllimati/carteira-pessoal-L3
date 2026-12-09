@@ -1285,3 +1285,15 @@ class DarfPaymentRow(_Timestamps, Base):
     fine: Mapped[Decimal] = mapped_column(Numeric(20, 2), server_default="0")
     interest: Mapped[Decimal] = mapped_column(Numeric(20, 2), server_default="0")
     currency: Mapped[str] = mapped_column(String(3), server_default="BRL")
+
+
+class KeyCheckRow(_Timestamps, Base):
+    """Impressão de uma chave do servidor (desde a 0040): o HMAC de um texto fixo com a
+    chave daquela finalidade (hoje só `hash-key`, a `APP_HASH_KEY`). Nunca guarda a chave;
+    serve para os comandos do administrador notarem uma chave errada antes de os HMACs
+    deixarem de bater. Não pertence a ninguém."""
+
+    __tablename__ = "key_checks"
+
+    purpose: Mapped[str] = mapped_column(String(40), primary_key=True)
+    fingerprint: Mapped[str] = mapped_column(String(64))

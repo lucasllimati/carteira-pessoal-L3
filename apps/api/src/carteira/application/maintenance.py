@@ -1,8 +1,9 @@
-"""Limpeza do que venceu na autenticação e não serve mais para nada.
+"""Limpeza do que venceu na autenticação e da auditoria fora da retenção.
 
 Roda numa tarefa periódica da API (`carteira.api.maintenance`) e no comando
 `python -m carteira.admin cleanup`. Só apaga linhas vencidas ou usadas, de todas as pessoas:
-nenhuma delas dá acesso a nada depois do vencimento, e repetir é seguro.
+nenhuma delas dá acesso a nada depois do vencimento, e repetir é seguro. A auditoria
+(`audit_events`) fica `AUDIT_RETENTION_DAYS` dias (D3: 2 anos) e depois sai.
 """
 
 from dataclasses import dataclass
@@ -11,6 +12,7 @@ from datetime import datetime, timedelta
 from sqlalchemy.orm import Session
 
 from carteira.adapters.persistence.repositories import (
+    AuditRepository,
     InviteRepository,
     PasswordResetRepository,
     SessionRepository,
@@ -27,10 +29,12 @@ class PurgeResult:
     challenges: int
     resets: int
     invites: int
+    audit_events: int
 
 
-def purge_expired(session: Session, now: datetime) -> PurgeResult:
-    """Apaga sessões, desafios do 2FA e links de redefinição vencidos e convites antigos.
+def purge_expired(session: Session, now: datetime, *, audit_keep: timedelta) -> PurgeResult:
+    """Apaga sessões, desafios do 2FA e links de redefinição vencidos, convites antigos e
+    a auditoria de antes de `now - audit_keep`.
 
     Desafios antes de sessões: a mesma ordem do segundo passo do login (`two_factor`), para
     as duas transações nunca esperarem uma pela outra (deadlock)."""
@@ -41,4 +45,5 @@ def purge_expired(session: Session, now: datetime) -> PurgeResult:
         challenges=challenges,
         resets=PasswordResetRepository(session).remove_expired(now),
         invites=InviteRepository(session).remove_old(now - INVITE_KEEP),
+        audit_events=AuditRepository(session).remove_older_than(now - audit_keep),
     )
