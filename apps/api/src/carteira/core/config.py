@@ -89,7 +89,7 @@ class Settings(BaseSettings):
     # contam eventos recentes).
     audit_retention_days: int = Field(default=730, ge=30, le=36500)
 
-    # Passkeys (WebAuthn, ADR 0021). O RP ID é o domínio da web (sem esquema nem porta) e
+    # Passkeys (WebAuthn, ADR 0022). O RP ID é o domínio da web (sem esquema nem porta) e
     # as origens são as URLs exatas de onde a tela da web abre, separadas por vírgula. A
     # passkey fica presa a esse domínio: trocar o RP ID invalida as cadastradas.
     webauthn_rp_id: str = "localhost"

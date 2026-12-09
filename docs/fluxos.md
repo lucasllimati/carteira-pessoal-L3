@@ -46,6 +46,9 @@ Depois do merge não sobram versões paralelas: o GitHub apaga a branch remota (
 | Conferir conflitos | Hook PostToolUse depois de `git commit`/`push`/`merge` | `.claude/hooks/check_conflicts.py` |
 | Integrar | GitHub Actions | `.github/workflows/` |
 | Versionar | release-please | `.github/workflows/release.yml` |
+| Conferir no navegador | QA com pessoa sintética (`qa-browser`) e testes de ponta a ponta (`scripts/e2e/`) | `.claude/skills/qa-browser/`, `scripts/e2e/README.md` |
+
+**Testes de ponta a ponta (fora da CI).** `scripts/e2e/` cobre entrar, importar o CSV sintético, ver a carteira e o DARF do mês com Playwright, contra o ambiente de QA do `qa.sh` (Postgres descartável, API e build de produção da web, sem `.env`). Rodam na máquina antes do PR que toca esses fluxos (`python -m pytest scripts/e2e`); **não** entram na CI, porque precisam do ambiente de QA inteiro (banco, migrações, API e build da web) e de um Chrome, e a CI só roda testes que sobem sozinhos. Detalhes em `scripts/e2e/README.md`.
 
 ## 2. Claude Code
 
@@ -165,6 +168,7 @@ flowchart LR
 - Quem recebe abre em **Compartilhadas com você** e vê posições, renda fixa e outros e proventos, sem alterar nada. Finanças nunca entram.
 - A leitura passa só por `GET /shared/{id}`; as rotas normais continuam respondendo 404 para carteira de outra pessoa.
 - Cada abertura aparece na atividade de quem compartilhou. O acesso sai quando essa pessoa tira, quando quem vê sai, ou quando a carteira ou uma das contas é apagada.
+- **Patrimônio da família** (ADR 0021): com alguma carteira compartilhada com ela, a pessoa clica em **Somar** e vê o total em reais (dólar pela PTAX), por pessoa e por classe: as carteiras dela mais as compartilhadas. Só leitura, por `GET /family/overview`; cada carteira alheia somada aparece na atividade do dono, e um acesso tirado sai da soma na hora.
 
 ## 5. Segurança
 
@@ -178,7 +182,7 @@ flowchart TD
 ```
 
 - **Login com verificação em duas etapas** (opcional por pessoa, ADR 0008): senha certa → desafio de 5 min em cookie HttpOnly → código do aplicativo (ou de recuperação) → sessão. Até 5 tentativas por desafio e 10 códigos errados por hora (30 por dia) por pessoa; cada erro aparece na atividade da conta. Com o 2FA ligado, sair dos outros dispositivos e apagar a conta pedem também o código.
-- **Login com passkey** (ADR 0021): em Conta, a pessoa confirma a senha (e o código, com 2FA) e cadastra uma passkey no aparelho (digital, rosto ou PIN). Na entrada, **Entrar com passkey** pede um desafio de uso único (5 min, cookie HttpOnly), o aparelho assina e a sessão abre sem senha e sem código do 2FA (a verificação do usuário já é obrigatória). A senha continua valendo. Trocar ou redefinir a senha apaga as passkeys. Domínio e origens vêm de `WEBAUTHN_RP_ID` e `WEBAUTHN_ORIGINS` (https fora de `localhost`).
+- **Login com passkey** (ADR 0022): em Conta, a pessoa confirma a senha (e o código, com 2FA) e cadastra uma passkey no aparelho (digital, rosto ou PIN). Na entrada, **Entrar com passkey** pede um desafio de uso único (5 min, cookie HttpOnly), o aparelho assina e a sessão abre sem senha e sem código do 2FA (a verificação do usuário já é obrigatória). A senha continua valendo. Trocar ou redefinir a senha apaga as passkeys. Domínio e origens vêm de `WEBAUTHN_RP_ID` e `WEBAUTHN_ORIGINS` (https fora de `localhost`).
 - **Convite para a família:** fora do computador local o cadastro é fechado. Quem administra o servidor roda `python -m carteira.admin invite --base-url <endereço>` e entrega o link `<endereço>/#convite=...` à pessoa; ele vale uma conta e 7 dias. Ao abrir o link, a tela já vem no "Criar conta"; o token fica depois do `#` (não vai ao servidor até o cadastro) e é apagado da barra de endereço. Se o cadastro falhar (e-mail já em uso, senha fraca), o convite continua valendo. Runbook: [convite-familia](runbooks/family-invite.md).
 - **Trocar e redefinir a senha** (ADR 0010): em Conta e privacidade, a troca pede a senha atual (e o código, com 2FA), encerra os outros aparelhos e troca o cookie deste. Quem esqueceu pede a quem administra o servidor, que roda `python -m carteira.admin reset-link <e-mail>` e entrega o link (uso único, 30 min, token depois do `#`); a página `/redefinir-senha` grava a senha nova, encerra todas as sessões e mantém o 2FA. Passo a passo em `docs/runbooks/password-reset.md`.
 - **Limpeza periódica:** sessões, desafios do 2FA e das passkeys e links de redefinição vencidos, convites vencidos ou usados há mais de 30 dias e a auditoria com mais de `AUDIT_RETENTION_DAYS` dias (padrão 730, decisão D3), são apagados por uma tarefa da própria API a cada `AUTH_CLEANUP_INTERVAL_MINUTES` (padrão 60; 0 desliga) e por `python -m carteira.admin cleanup`.

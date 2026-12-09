@@ -1,6 +1,6 @@
 /**
  * Passkeys (WebAuthn) no navegador: converte as opções JSON da API (base64url) para o que
- * `navigator.credentials` espera e a resposta do aparelho de volta para JSON (ADR 0021).
+ * `navigator.credentials` espera e a resposta do aparelho de volta para JSON (ADR 0022).
  *
  * A API decide tudo (desafio, RP ID, verificação do usuário); aqui só há tradução de
  * formato e mensagens em pt-BR para o cancelamento e a falta de suporte.

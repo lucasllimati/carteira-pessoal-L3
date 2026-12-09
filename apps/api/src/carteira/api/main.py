@@ -26,6 +26,7 @@ from carteira.api.routes import (
     auth,
     brokerage_notes,
     corporate_events,
+    family,
     finance,
     goals,
     holdings,
@@ -106,7 +107,7 @@ def _add_outer_middlewares(app: FastAPI) -> None:
     _private_responses(app)
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:  # noqa: PLR0915 - um include por rota
+def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings if settings is not None else get_settings()
     configure_logging(settings.app_log_level)
 
@@ -206,33 +207,38 @@ def create_app(settings: Settings | None = None) -> FastAPI:  # noqa: PLR0915 - 
     def health() -> dict[str, str]:
         return {"status": "ok", "version": __version__}
 
-    app.include_router(auth.router)
-    app.include_router(account.router)
-    app.include_router(ledger.router)
-    app.include_router(magic_number.router)
-    app.include_router(brokerage_notes.router)
-    app.include_router(lending.router)
-    app.include_router(returns.router)
-    app.include_router(trades.router)
-    app.include_router(income.router)
-    # Antes da alocação: `/assets/aliases` e `/assets/profiles` antes de `/assets/{ticker}`.
-    app.include_router(asset_profiles.router)
-    app.include_router(allocation.router)
-    app.include_router(holdings.router)
-    app.include_router(reserve.router)
-    app.include_router(goals.router)
-    app.include_router(net_worth.router)
-    app.include_router(objectives.router)
-    app.include_router(corporate_events.router)
-    app.include_router(watchlist.router)
-    app.include_router(market.router)
-    app.include_router(tax.router)
-    app.include_router(two_factor.router)
+    # A ordem importa: `/assets/aliases` e `/assets/profiles` antes de `/assets/{ticker}`.
+    for module in (
+        auth,
+        account,
+        ledger,
+        magic_number,
+        brokerage_notes,
+        lending,
+        returns,
+        trades,
+        income,
+        asset_profiles,
+        allocation,
+        holdings,
+        reserve,
+        goals,
+        net_worth,
+        objectives,
+        corporate_events,
+        watchlist,
+        market,
+        tax,
+        two_factor,
+        portfolios,
+        shares,
+        family,
+        finance,
+    ):
+        app.include_router(module.router)
+    # Passkeys: um router na conta e outro no login (ADR 0022).
     app.include_router(passkeys.account_router)
     app.include_router(passkeys.auth_router)
-    app.include_router(portfolios.router)
-    app.include_router(shares.router)
-    app.include_router(finance.router)
 
     # Prévia de carteira sem login: só em local/test.
     if not settings.is_protected_env:

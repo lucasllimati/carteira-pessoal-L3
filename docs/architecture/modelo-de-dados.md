@@ -99,7 +99,7 @@ Uma sessão de login aberta (cookie `carteira_session`).
 
 ## `passkeys`
 
-Passkey (credencial WebAuthn) da pessoa, ADR 0021. Só a chave pública: nada aqui abre a conta sem o aparelho.
+Passkey (credencial WebAuthn) da pessoa, ADR 0022. Só a chave pública: nada aqui abre a conta sem o aparelho.
 
 | Coluna | Tipo | Nulo | PII | Descrição |
 | --- | --- | --- | --- | --- |

@@ -1,4 +1,4 @@
-"""Passkeys (WebAuthn) e os desafios de uso único do cadastro e do login (ADR 0021).
+"""Passkeys (WebAuthn) e os desafios de uso único do cadastro e do login (ADR 0022).
 
 Toda leitura ou mudança de uma passkey filtra por `user_id`; a única busca sem a pessoa é
 a do login, pelo `credential_id` (único no banco), que devolve a dona para a sessão.

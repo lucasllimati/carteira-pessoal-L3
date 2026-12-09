@@ -33,7 +33,7 @@
 | `adapters/connectors/test_ofx.py` | Golden files OFX v1 e v2 em `fixtures/ofx/`, arquivo que não é OFX, arquivo cortado em qualquer ponto só com os lançamentos completos do começo (propriedade), lançamentos demais, valores e textos absurdos, caracteres invisíveis. Também cobre a fatura de cartão. |
 | `adapters/connectors/test_sinacor.py` | Texto de nota de corretagem, notas inventadas em `fixtures/sinacor/`. |
 | `adapters/connectors/test_sinacor_pdf.py` | PDF sintético montado no teste e `nota-com-senha.pdf`: texto, senha certa, errada e ausente, não PDF, páginas e folha grandes demais, sem texto, quebrado, demora, e o processo do leitor sem os segredos do app. |
-| `adapters/connectors/test_template_csv.py` | Formatos BR/internacional, codificações, erros por linha. |
+| `adapters/connectors/test_template_csv.py` | Formatos BR/internacional, codificações, erros por linha e o CSV dos testes de ponta a ponta (`fixtures/template_csv/`). |
 | `adapters/connectors/test_xlsx_hardening.py` | Os dois leitores da B3 contra planilha esparsa, célula gigante e `sharedStrings.xml` enorme; número com milhares de caracteres. |
 | `adapters/market_data/test_b3_profile.py` | Setor e segmento com respostas sintéticas, respostas estranhas viram falha, só códigos de 4 letras, cache de um dia. |
 | `adapters/market_data/test_bcb.py` | CDI do Banco Central com transporte simulado (só série e datas na URL, blocos de 5 anos, respostas quebradas ou hostis viram "sem dado", sem nova busca imediata, rede fora). |

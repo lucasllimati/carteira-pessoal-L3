@@ -30,6 +30,7 @@ from carteira.domain.sharing import (
 )
 
 VIEWED = "share.viewed"
+FAMILY_VIEW = " na visão consolidada"
 GRANTED = "share.granted"
 _DAY = timedelta(days=1)
 
@@ -130,16 +131,30 @@ def remove(repos: Repositories, person_id: uuid.UUID, share_id: uuid.UUID) -> No
 
 
 def open_shared(
-    repos: Repositories, viewer_id: uuid.UUID, share_id: uuid.UUID, now: datetime
+    repos: Repositories,
+    viewer_id: uuid.UUID,
+    share_id: uuid.UUID,
+    now: datetime,
+    *,
+    family_view: bool = False,
 ) -> None:
-    """Confere o acesso e registra a abertura na auditoria do dono."""
+    """Confere o acesso e registra a abertura na auditoria do dono.
+
+    `family_view` diz ao dono que a leitura veio da visão consolidada (ADR 0021); o teto
+    por acesso soma as aberturas das duas telas.
+    """
     entry = _received(repos, viewer_id, share_id)
     owner_id = entry.row.user_id
     viewer = mask_email(_email_of(repos.users, viewer_id))
-    detail = f"{viewer} abriu a carteira “{entry.portfolio_name}”"
+    plain = f"{viewer} abriu a carteira “{entry.portfolio_name}”"
+    detail = plain + FAMILY_VIEW if family_view else plain
     since = now - _DAY
+    this_share = sum(
+        repos.audit.count_since(owner_id, VIEWED, since, detail=text)
+        for text in (plain, plain + FAMILY_VIEW)
+    )
     if (
-        repos.audit.count_since(owner_id, VIEWED, since, detail=detail) >= MAX_VIEWS_PER_SHARE
+        this_share >= MAX_VIEWS_PER_SHARE
         or repos.audit.count_since(owner_id, VIEWED, since) >= MAX_VIEWS_PER_DAY
     ):
         raise TooManyViewsError("Muitas aberturas hoje. Tente de novo amanhã.")

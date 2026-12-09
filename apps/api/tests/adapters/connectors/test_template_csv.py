@@ -1,5 +1,6 @@
 from datetime import date
 from decimal import Decimal
+from pathlib import Path
 
 from carteira.adapters.connectors.template_csv.parser import TEMPLATE_HEADER, parse_template_csv
 from carteira.domain.ledger import TradeSide
@@ -122,3 +123,19 @@ def test_unknown_currency_is_a_line_error() -> None:
 
     assert result.trades == []
     assert result.errors[0].line == 2
+
+
+def test_end_to_end_fixture_parses_without_errors() -> None:
+    """O CSV sintético dos testes de ponta a ponta (scripts/e2e) continua válido."""
+    fixture = (
+        Path(__file__).parents[2] / "fixtures" / "template_csv" / "carteira-e2e.csv"
+    ).read_bytes()
+
+    result = parse_template_csv(fixture)
+
+    assert result.errors == []
+    assert [(t.ticker, t.side, t.quantity) for t in result.trades] == [
+        ("ITSA4", TradeSide.BUY, Decimal("1500")),
+        ("HGLG11", TradeSide.BUY, Decimal("10")),
+        ("ITSA4", TradeSide.SELL, Decimal("1000")),
+    ]

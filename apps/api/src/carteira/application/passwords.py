@@ -6,7 +6,7 @@ A chave de dados da pessoa não depende da senha (ADR 0008), então nada cifrado
 
 Senha nova, troca ou redefinição, derruba tudo o que dava acesso com a antiga: as
 sessões, os desafios do 2FA já abertos, os links de redefinição pendentes e as passkeys
-(que entram sem senha; ADR 0021).
+(que entram sem senha; ADR 0022).
 """
 
 import uuid
@@ -61,7 +61,7 @@ def _end_access(access: Access, user_id: uuid.UUID) -> None:
     access.challenges.remove_challenges_for(user_id)
     access.resets.remove_for(user_id)
     # A passkey entra sem a senha: com a senha trocada, quem cadastrou uma às escondidas
-    # perderia só a senha. Saem as passkeys e os desafios abertos (ADR 0021).
+    # perderia só a senha. Saem as passkeys e os desafios abertos (ADR 0022).
     access.passkeys.remove_all_for(user_id)
 
 

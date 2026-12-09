@@ -1,10 +1,11 @@
 # apps/web/src/app/familia: Família (`/familia`)
 
-Compartilhar uma carteira, só para ver, com outra conta do app (ADR 0018).
+Compartilhar uma carteira, só para ver, com outra conta do app (ADR 0018), e somar o seu patrimônio com o que compartilharam com você (ADR 0021).
 
 | Arquivo | Para que serve |
 | --- | --- |
 | `page.tsx` | A rota. |
 | `family-view.tsx` | Compartilhadas com você (ver ou sair), quem vê as suas (com a última abertura e tirar o acesso, em dois cliques) e estados de carregando, vazio e erro. |
+| `family-overview.tsx` | Patrimônio da família (ADR 0021): só carrega ao clicar em Somar; total em reais (dólar pela PTAX, sem ela fica fora e avisa), por pessoa e por classe, com cotações só onde permitidas, carteiras fora da soma pelo teto diário e "ocultar valores". |
 | `share-form.tsx` | Dar acesso: carteira, e-mail da conta, permitir cotações (desligado por padrão), senha e, com 2FA, o código. |
 | `shared-portfolio.tsx` | A carteira de outra pessoa, só leitura: resumo por moeda, ativos por classe, ativos, renda fixa e outros, proventos por mês e os últimos recebidos. Cotações só se permitidas, com um botão próprio; respeita "ocultar valores". |

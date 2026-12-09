@@ -1,4 +1,4 @@
-"""Passkeys (WebAuthn, ADR 0021): cadastro, lista, nome e remoção na conta; login sem senha.
+"""Passkeys (WebAuthn, ADR 0022): cadastro, lista, nome e remoção na conta; login sem senha.
 
 Conta (`/account/passkeys`, sessão + header anti-CSRF; sempre as da pessoa da sessão):
 - `GET ""`: lista (nome, quando, último uso; nunca a chave).

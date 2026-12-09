@@ -1,4 +1,4 @@
-"""Passkeys (WebAuthn): cadastro com reautenticação, lista, nome, remoção e login (ADR 0021).
+"""Passkeys (WebAuthn): cadastro com reautenticação, lista, nome, remoção e login (ADR 0022).
 
 - **Desafio:** aleatório (32 bytes), guardado no servidor por 5 minutos e ligado ao
   navegador por um cookie HttpOnly (o banco guarda só o SHA-256 do token do cookie). Vale

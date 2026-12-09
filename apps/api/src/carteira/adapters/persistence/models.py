@@ -129,7 +129,7 @@ class PasskeyRow(_Timestamps, Base):
     """Passkey (credencial WebAuthn) da pessoa: só a chave pública, nunca um segredo.
 
     O `credential_id` é único no banco inteiro: a mesma credencial nunca vale para duas
-    pessoas (ADR 0021).
+    pessoas (ADR 0022).
     """
 
     __tablename__ = "passkeys"
