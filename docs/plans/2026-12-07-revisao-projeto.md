@@ -20,7 +20,7 @@ dele (ver [pendências](2026-12-07-pendencias.md)).
 | Alta | Rotas de leitura (histórico, retorno, número mágico, proventos) refazem o cálculo todo | Memoizar por versão do ledger: **não implementado**, ver abaixo; guardar posição por mês (reconstruível) segue aberto |
 | ~~Média~~ feito | ~~`audit_events` sem retenção; exportação traz tudo~~ | Feito: retenção de 2 anos (D3, `AUDIT_RETENTION_DAYS`) na limpeza periódica e exportação lida em páginas de 1.000 (`AuditRepository.iter_all`) |
 | ~~Média~~ feito | ~~Isolamento de mercado, 2FA e eventos corporativos; importar o mesmo OFX duas vezes e em duas carteiras; virada de ano com prejuízo a compensar e venda no limite da isenção~~ | Feito: testes dos PRs #184 e #187 |
-| Média | `list_ledger_for_tax` lê tudo a cada apuração | Cachear por mês fechado |
+| Média | `list_ledger_for_tax` lê tudo a cada apuração | Cachear por mês fechado: **não implementado**, ver "Cache da apuração por mês fechado" abaixo |
 | Baixa | Conferir índices `CONCURRENTLY` nas migrações em tabelas grandes; passo mensal de restauração no runbook de backup | **Feito:** nenhuma usa (`migrations/README.md`); lembrete no runbook |
 
 ### Ledger só dos ativos tocados (feito)
@@ -59,6 +59,36 @@ Avaliado e não implementado, por não ser seguro hoje:
 
 Caminho mais seguro, se a lentidão aparecer: medir as rotas com volume sintético e
 guardar a posição por mês (reconstruível do ledger), como a sugestão original.
+
+### Cache da apuração por mês fechado (não feito, por quê)
+
+Avaliado em 09/12/2026 e não implementado: a invalidação não cobre com segurança toda
+escrita que muda um mês já fechado.
+
+- **"Mês fechado" não é imutável.** Qualquer escrita com data anterior muda o preço médio
+  e, com ele, o resultado de todos os meses seguintes: importação de extrato antigo
+  (`add_import`/`add_trades`), lançamento manual (`add_trade`), edição e troca
+  (`edit_trade`, `replace_trade`, `retime_trade`, que muda o mês do pregão), exclusão
+  (`delete_trade`, `delete_import`), eventos corporativos (`add_events`, custo da
+  bonificação informado depois), nota de corretagem (custos rateados e IRRF da nota em
+  `brokerage_note_fees`, apagados com a nota) e troca de código (`save`/`delete` dos
+  apelidos e `merge_settings`, que reescrevem o ticker do histórico).
+- **Não depende só do ledger.** A classe de cada ativo (`set_class`) decide se a venda é
+  ação, ETF, BDR, FII ou fica fora; o prejuízo inicial (`set_opening_losses`) muda todos
+  os meses; o day trade (PR #208) casa compras e vendas do dia inteiro, então um
+  lançamento novo no mesmo dia muda o mês. As regras são por vigência e o código pode
+  mudar uma regra antiga.
+- **Sem versão do ledger.** Como na seção anterior: edições no lugar não mudam contagem
+  nem `created_at`. Invalidar "a partir do mês da escrita" pede passar o mês de cada uma
+  dessas escritas para o cache, em cada caminho; um esquecido serviria um DARF velho sem
+  aviso, que é o pior erro possível nesta tela.
+- **Vários processos e isolamento:** os mesmos motivos da seção anterior.
+
+Se a apuração ficar lenta: medir com volume sintético e, primeiro, ler menos (só as
+colunas usadas, sem montar `TradeRow` inteiro). Um cache só faria sentido com uma coluna
+de versão por pessoa incrementada por gatilho no banco (em `trades`, `corporate_events`,
+`brokerage_note_fees`, `ticker_aliases`, classes e prejuízo inicial), que não depende
+de disciplina em cada caminho do código.
 
 ## UX e UI
 
