@@ -92,6 +92,8 @@
 | `accountant.test.ts` | Testes Vitest do pacote: seções, DARFs só do ano, escape e ausência de recurso externo. |
 | `objectives.ts` | `addSaved` (soma o que foi guardado agora) e `objectiveView`: progresso de um objetivo (valor guardado ou saldo da conta ligada) e quanto guardar por mês. |
 | `objectives.test.ts` | Testes Vitest do progresso dos objetivos. |
+| `receipts.ts` | Comprovantes: `receiptError` (vazio ou acima de 2 MB, antes de enviar; o tipo a API confere pelos bytes), `RECEIPT_ACCEPT` e `formatBytes`. |
+| `receipts.test.ts` | Testes de `receipts.ts`. |
 | `tags.ts` | `parseTags` e `tagError`: etiquetas digitadas separadas por vírgula e os limites. |
 | `tags.test.ts` | Testes Vitest das etiquetas. |
 | `backup.ts` | `backupWarning`: texto do aviso quando o último backup passou de 7 dias ou não existe. |

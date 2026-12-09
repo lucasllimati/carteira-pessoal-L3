@@ -26,10 +26,11 @@ from sqlalchemy import (
     update,
 )
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.orm import Session, SessionTransaction
+from sqlalchemy.orm import Session, SessionTransaction, undefer
 
 from carteira.adapters.persistence.models import (
     FinanceAccountRow,
+    FinanceAttachmentRow,
     FinanceBudgetRow,
     FinanceCategoryRow,
     FinanceForecastRow,
@@ -691,6 +692,67 @@ class FinanceRepository:
 
     def count_rules(self, user_id: uuid.UUID) -> int:
         return self._count(FinanceRuleRow, user_id)
+
+    # --- Comprovantes -----------------------------------------------------------------
+    # O conteúdo (cifrado) só é lido no download: as listas não o carregam.
+
+    def add_attachment(
+        self,
+        user_id: uuid.UUID,
+        transaction_id: uuid.UUID,
+        *,
+        kind: str,
+        size_bytes: int,
+        content: bytes,
+    ) -> FinanceAttachmentRow:
+        row = FinanceAttachmentRow(
+            user_id=user_id,
+            transaction_id=transaction_id,
+            kind=kind,
+            size_bytes=size_bytes,
+            content=content,
+        )
+        self._session.add(row)
+        self._session.flush()
+        return row
+
+    def attachments(
+        self, user_id: uuid.UUID, transaction_id: uuid.UUID | None = None
+    ) -> Sequence[FinanceAttachmentRow]:
+        """Os da pessoa (de um lançamento, se informado), do mais antigo ao mais novo."""
+        query = select(FinanceAttachmentRow).where(FinanceAttachmentRow.user_id == user_id)
+        if transaction_id is not None:
+            query = query.where(FinanceAttachmentRow.transaction_id == transaction_id)
+        order = (FinanceAttachmentRow.created_at, FinanceAttachmentRow.id)
+        return self._session.scalars(query.order_by(*order)).all()
+
+    def attachment(
+        self, user_id: uuid.UUID, attachment_id: uuid.UUID, *, with_content: bool = False
+    ) -> FinanceAttachmentRow | None:
+        query = select(FinanceAttachmentRow).where(
+            FinanceAttachmentRow.user_id == user_id, FinanceAttachmentRow.id == attachment_id
+        )
+        if with_content:
+            query = query.options(undefer(FinanceAttachmentRow.content))
+        return self._session.scalar(query)
+
+    def count_attachments(self, user_id: uuid.UUID, transaction_id: uuid.UUID | None = None) -> int:
+        query = (
+            select(func.count())
+            .select_from(FinanceAttachmentRow)
+            .where(FinanceAttachmentRow.user_id == user_id)
+        )
+        if transaction_id is not None:
+            query = query.where(FinanceAttachmentRow.transaction_id == transaction_id)
+        return self._session.scalar(query) or 0
+
+    def delete_attachment(self, user_id: uuid.UUID, attachment_id: uuid.UUID) -> bool:
+        result = self._session.execute(
+            delete(FinanceAttachmentRow).where(
+                FinanceAttachmentRow.user_id == user_id, FinanceAttachmentRow.id == attachment_id
+            )
+        )
+        return bool(getattr(result, "rowcount", 0))
 
     def _count(
         self,

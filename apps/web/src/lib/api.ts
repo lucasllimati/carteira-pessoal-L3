@@ -2262,3 +2262,32 @@ export type FamilyOverview = {
 /** Cada carteira alheia somada fica registrada na conta de quem compartilhou. */
 export const getFamilyOverview = (quotes: boolean) =>
   request<FamilyOverview>(`/family/overview${quotes ? "?quotes=true" : ""}`);
+// Comprovantes dos lançamentos de Finanças (PDF ou imagem, até 2 MB), cifrados na API.
+export type Receipt = {
+  id: string;
+  transaction_id: string;
+  kind: "pdf" | "png" | "jpeg" | "webp";
+  size_bytes: number;
+  /** Nome montado pela API (o nome enviado não é guardado). */
+  file_name: string;
+  created_at: string;
+};
+export const listReceipts = (transactionId: string) =>
+  request<Receipt[]>(`/finance/transactions/${encodeURIComponent(transactionId)}/attachments`);
+export function addReceipt(transactionId: string, file: File): Promise<Receipt> {
+  const body = new FormData();
+  body.append("file", file);
+  return request<Receipt>(
+    `/finance/transactions/${encodeURIComponent(transactionId)}/attachments`,
+    { method: "POST", body },
+  );
+}
+/** O arquivo, sempre como download (a API manda `attachment` e `no-store`). */
+export async function downloadReceipt(receipt: Receipt): Promise<ExportedFile> {
+  const response = await send(`/finance/attachments/${encodeURIComponent(receipt.id)}`, {
+    cache: "no-store",
+  });
+  return { blob: await response.blob(), fileName: receipt.file_name };
+}
+export const deleteReceipt = (id: string) =>
+  request<void>(`/finance/attachments/${encodeURIComponent(id)}`, { method: "DELETE" });

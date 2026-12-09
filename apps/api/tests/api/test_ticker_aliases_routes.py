@@ -158,7 +158,7 @@ def test_the_export_carries_the_aliases(api: TestClient) -> None:
 
     body = api.get("/account/export", headers=WEB).json()
 
-    assert body["version"] == 28
+    assert body["version"] == 29
     assert body["ticker_aliases"] == [{"old": "TRPL4", "new": "ISAE4"}]
     codes = {(t["ticker"], t["ticker_before"]) for t in body["trades"]}
     assert codes == {("ISAE4", None), ("ISAE4", "TRPL4")}
