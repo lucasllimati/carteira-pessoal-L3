@@ -304,6 +304,7 @@ def test_a_credential_of_someone_else_cannot_be_registered(api: TestClient) -> N
     sign_up(api, ANA)
     key = SoftKey()
     add_passkey(api, key)
+    ana_handle = key.user_handle
     sign_up(api, BIA)
 
     options = register_options(api)
@@ -317,7 +318,9 @@ def test_a_credential_of_someone_else_cannot_be_registered(api: TestClient) -> N
     assert api.get("/account/passkeys", headers=WEB).json() == []
     api.cookies.clear()
     login, _ = login_options(api)
-    entered = api.post("/auth/passkey", json={"credential": key.get(login)}, headers=WEB)
+    entered = api.post(
+        "/auth/passkey", json={"credential": key.get(login, user_handle=ana_handle)}, headers=WEB
+    )
     assert entered.json() == {"email": ANA}  # continua sendo da Ana
 
 
