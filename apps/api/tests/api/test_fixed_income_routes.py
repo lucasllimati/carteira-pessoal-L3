@@ -100,12 +100,15 @@ def test_prefixed_and_ipca_projections(api: TestClient) -> None:
     with localcontext(DOMAIN_DECIMAL_CONTEXT):
         expected = 1000 * Decimal("1.12") ** (Decimal(days) / 252)
         ipca_year = (Decimal("1.004") ** 12 - 1) * 100
+        # (1 + IPCA) x (1 + 6%) ao ano, levado ao dia útil e composto até o vencimento.
+        ipca_daily = ((1 + ipca_year / 100) * Decimal("1.06")) ** (Decimal(1) / 252)
+        ipca_expected = 1000 * ipca_daily**days
     assert prefixed["holding"]["projection"]["at_maturity"] == str(expected.quantize(CENTS))
     assert prefixed["holding"]["projection"]["value_today"] == "1000.00"
     assert prefixed["premises"] is None  # prefixado não usa premissa
     assert ipca_detail["premises"]["ipca_12m_pct"] == str(ipca_year.quantize(CENTS))
     assert ipca_detail["premises"]["ipca_until"] == "2026-10"
-    assert Decimal(ipca_detail["holding"]["projection"]["at_maturity"]) > expected
+    assert ipca_detail["holding"]["projection"]["at_maturity"] == str(ipca_expected.quantize(CENTS))
 
 
 def test_without_indexer_or_past_maturity_there_is_no_projection(api: TestClient) -> None:
