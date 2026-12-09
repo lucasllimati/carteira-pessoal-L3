@@ -35,7 +35,7 @@
 | --- | --- |
 | 413 | Arquivo maior que 2 MB |
 | 415 | Nem `.xlsx` (verificado pelos bytes iniciais) nem `.csv`/`.txt` |
-| 422 | Regra de domínio (venda maior que a posição, day trade, moedas misturadas) ou valores fora do intervalo aceito |
+| 422 | Regra de domínio (venda maior que a posição, moedas misturadas) ou valores fora do intervalo aceito |
 
 ## Segurança
 

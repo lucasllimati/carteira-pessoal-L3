@@ -48,6 +48,9 @@ class TaxPool(StrEnum):
 
     COMMON = "comum"  # operações comuns: ações, ETF de renda variável e BDR
     FII = "fii"  # cotas de FII e Fiagro
+    # Day trade (ações, ETF e BDR): o prejuízo só compensa ganho de day trade
+    # (IN RFB 1.585/2015, art. 65, §§ 10 e 11; Perguntão 2026, pergunta 709).
+    DAY_TRADE = "day_trade"
 
 
 class SaleKind(StrEnum):
@@ -104,6 +107,18 @@ RATES: dict[TaxPool, tuple[Versioned[Decimal], ...]] = {
             ),
         ),
     ),
+    TaxPool.DAY_TRADE: (
+        Versioned(
+            Decimal("0.20"),
+            _SINCE_2005,
+            None,
+            (
+                LegalSource("Lei 11.033/2004, art. 2º, I", _LEI_11033),
+                LegalSource("IN RFB 1.585/2015, art. 65, §§ 10 e 11", _IN_1585),
+                LegalSource("Perguntas e Respostas IRPF 2026, pergunta 706", _PERGUNTAO_2026),
+            ),
+        ),
+    ),
 }
 
 # Isenção do ganho de ações (só ações) quando as alienações do mês somam até o limite.
@@ -128,6 +143,27 @@ WITHHOLDING_RATE: tuple[Versioned[Decimal], ...] = (
         (
             LegalSource("Lei 11.033/2004, art. 2º, § 1º, IV", _LEI_11033),
             LegalSource("IN RFB 1.585/2015, art. 63", _IN_1585),
+        ),
+    ),
+)
+
+# IRRF de 1% sobre o resultado positivo do day trade no dia (perdas do mesmo dia
+# compensam; sem dispensa por valor mínimo). Abate o imposto do mês e, se sobrar, o dos
+# meses seguintes até dezembro (IN RFB 1.585/2015, art. 65, caput e §§ 1º, 4º, 8º e 9º;
+# Perguntão 2026, perguntas 712, 714 e 715).
+# A Lei 9.959/2000 é anterior, mas o app só tem regras a partir de 2005.
+_LEI_9959 = "https://www.planalto.gov.br/ccivil_03/leis/l9959.htm"
+DAY_TRADE_WITHHOLDING_RATE: tuple[Versioned[Decimal], ...] = (
+    Versioned(
+        Decimal("0.01"),
+        _SINCE_2005,
+        None,
+        (
+            LegalSource("Lei 9.959/2000, art. 8º", _LEI_9959),
+            LegalSource("IN RFB 1.585/2015, art. 65, caput e §§ 1º, 4º, 8º e 9º", _IN_1585),
+            LegalSource(
+                "Perguntas e Respostas IRPF 2026, perguntas 712, 714 e 715", _PERGUNTAO_2026
+            ),
         ),
     ),
 )
@@ -170,6 +206,7 @@ def sources_in_force(day: date) -> list[LegalSource]:
         *RATES.values(),
         STOCK_EXEMPTION_LIMIT,
         WITHHOLDING_RATE,
+        DAY_TRADE_WITHHOLDING_RATE,
         WITHHOLDING_WAIVER,
         DARF_MINIMUM,
         DARF_CODE,
@@ -188,6 +225,7 @@ def monthly_rules_cover(day: date) -> bool:
         *RATES.values(),
         STOCK_EXEMPTION_LIMIT,
         WITHHOLDING_RATE,
+        DAY_TRADE_WITHHOLDING_RATE,
         WITHHOLDING_WAIVER,
         DARF_MINIMUM,
         DARF_CODE,

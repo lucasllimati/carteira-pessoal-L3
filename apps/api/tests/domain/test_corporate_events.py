@@ -4,6 +4,7 @@ from decimal import Decimal
 import pytest
 
 from carteira.domain.errors import (
+    InsufficientPositionError,
     InvalidTransactionError,
     NoPositionError,
     UnsupportedOperationError,
@@ -165,14 +166,14 @@ def test_candidates_that_do_not_fit_are_rejected_and_the_rest_is_accepted() -> N
     assert all(reason for _, reason in outcome.rejected)
 
 
-def test_candidate_day_trade_is_rejected_but_saved_entries_stay() -> None:
+def test_candidate_day_trade_with_a_saved_buy_is_accepted() -> None:
     existing = [buy(D1, "ITSA4", "100", "10"), buy(D2, "ITSA4", "10", "10")]
     candidates = [sell(D2, "ITSA4", "10", "11"), buy(D3, "ITSA4", "1", "10")]
 
     outcome = apply_candidates(existing, candidates)
 
-    assert outcome.accepted == (1,)
-    assert outcome.rejected[0][0] == 0
+    assert outcome.accepted == (0, 1)
+    assert outcome.rejected == ()
 
 
 def test_candidate_that_would_break_a_saved_entry_is_rejected() -> None:
@@ -190,20 +191,44 @@ def test_candidate_that_would_break_a_saved_entry_is_rejected() -> None:
     assert outcome.accepted == (1,)
 
 
-def test_candidate_buy_and_sell_on_the_same_day_are_both_rejected() -> None:
+def test_candidate_buy_and_sell_on_the_same_day_are_both_accepted() -> None:
     candidates = [buy(D1, "ITSA4", "10", "10"), sell(D1, "ITSA4", "10", "11")]
 
     outcome = apply_candidates([], candidates)
 
-    assert outcome.accepted == ()
-    assert [index for index, _ in outcome.rejected] == [0, 1]
+    assert outcome.accepted == (0, 1)
+
+
+def test_candidate_day_trade_selling_more_than_held_is_rejected() -> None:
+    # Compra 10 e vende 15 no dia sem posição anterior: a sobra (5) não tem de onde sair.
+    candidates = [buy(D1, "ITSA4", "10", "10"), sell(D1, "ITSA4", "15", "11")]
+
+    outcome = apply_candidates([], candidates)
+
+    assert outcome.accepted == (0,)
+    assert [index for index, _ in outcome.rejected] == [1]
+
+
+def test_rejected_day_trade_candidate_does_not_change_the_day_match() -> None:
+    # A venda de 20 no dia não cabe e sai; sem ela, a compra de 10 vai para a posição e a
+    # venda do dia seguinte cabe.
+    candidates = [
+        buy(D1, "ITSA4", "10", "10"),
+        sell(D1, "ITSA4", "20", "11"),
+        sell(D2, "ITSA4", "10", "12"),
+    ]
+
+    outcome = apply_candidates([], candidates)
+
+    assert outcome.accepted == (0, 2)
+    assert [index for index, _ in outcome.rejected] == [1]
 
 
 def test_inconsistent_saved_ledger_raises() -> None:
-    existing = [buy(D1, "ITSA4", "1", "10"), sell(D1, "ITSA4", "1", "10")]
+    existing = [buy(D1, "ITSA4", "1", "10"), sell(D2, "ITSA4", "2", "10")]
 
-    with pytest.raises(UnsupportedOperationError):
-        apply_candidates(existing, [])
+    with pytest.raises(InsufficientPositionError):
+        apply_candidates(existing, [buy(D3, "ITSA4", "1", "10")])
 
 
 def test_reverse_split_must_reduce_the_quantity() -> None:

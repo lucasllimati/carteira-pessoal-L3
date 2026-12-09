@@ -114,6 +114,8 @@ class SaleOut(BaseModel):
     currency: str
     # Custo baixado inclui ações de bonificação ou subscrição com custo a informar.
     cost_pending: bool = False
+    # Parte casada com compra do mesmo dia (day trade): fora do preço médio.
+    day_trade: bool = False
 
 
 class LineErrorOut(BaseModel):
@@ -388,6 +390,7 @@ def _build_response(
                 profit=_amount(s.profit),
                 currency=s.cost_basis.currency,
                 cost_pending=s.cost_pending,
+                day_trade=s.day_trade,
             )
             for s in result.state.realized
         ],

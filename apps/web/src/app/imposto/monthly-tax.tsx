@@ -25,7 +25,11 @@ import {
 
 const CARD = "bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6";
 const KIND_LABEL: Record<string, string> = { acao: "Ação", etf: "ETF", bdr: "BDR", fii: "FII" };
-const POOL_LABEL: Record<string, string> = { comum: "Ações, ETF e BDR", fii: "FII" };
+const POOL_LABEL: Record<string, string> = {
+  comum: "Ações, ETF e BDR",
+  fii: "FII",
+  day_trade: "Day trade",
+};
 
 const money = (value: string, hidden: boolean) => formatMoney(value, "BRL", hidden);
 const positive = (value: string) => compareDecimal(value, "0") > 0;
@@ -269,18 +273,20 @@ function LossesCard({
         </button>
       </div>
       <dl className="grid gap-3 sm:grid-cols-2">
-        {(["comum", "fii"] as const).map((pool) => (
-          <div key={pool} className="bg-mist/60 flex flex-col gap-1 rounded-xl p-4">
-            <dt className="text-muted text-sm">{POOL_LABEL[pool]}</dt>
-            <dd className="font-display text-2xl font-semibold tabular-nums">
-              {money(carried[pool], hidden)}
-            </dd>
-          </div>
-        ))}
+        {(["comum", "fii", "day_trade"] as const)
+          .filter((pool) => pool !== "day_trade" || positive(carried.day_trade ?? "0"))
+          .map((pool) => (
+            <div key={pool} className="bg-mist/60 flex flex-col gap-1 rounded-xl p-4">
+              <dt className="text-muted text-sm">{POOL_LABEL[pool]}</dt>
+              <dd className="font-display text-2xl font-semibold tabular-nums">
+                {money(carried[pool] ?? "0.00", hidden)}
+              </dd>
+            </div>
+          ))}
       </dl>
       <p className="text-muted text-xs">
-        O prejuízo de ações, ETF e BDR abate só lucro desse grupo; o de FII, só lucro de FII. Não
-        tem prazo para acabar.
+        O prejuízo de ações, ETF e BDR abate só lucro desse grupo; o de FII, só lucro de FII; o de
+        day trade, só lucro de day trade. Não tem prazo para acabar.
       </p>
       <Modal open={editing} onClose={() => setEditing(false)} title="Prejuízo de antes do app">
         {editing && (
@@ -470,6 +476,7 @@ function MonthItem({
   const detailsId = `mes-${item.month}`;
   const common = item.pools.find((p) => p.pool === "comum");
   const fii = item.pools.find((p) => p.pool === "fii");
+  const dayTrade = item.day_trade ? item.pools.find((p) => p.pool === "day_trade") : undefined;
   return (
     <li className="border-line rounded-xl border">
       <button
@@ -528,7 +535,7 @@ function MonthItem({
             )
           )}
           <dl className="grid gap-3 sm:grid-cols-2">
-            {[common, fii].map(
+            {[common, fii, dayTrade].map(
               (pool) =>
                 pool && (
                   <div key={pool.pool} className="flex flex-col gap-1">
@@ -560,6 +567,9 @@ function MonthItem({
             {money(item.withholding, hidden)}
             {item.withholding_source === "mixed" && (
               <> ({money(item.withholding_noted, hidden)} das notas, o resto estimado)</>
+            )}
+            {positive(item.withholding_day_trade) && (
+              <> (day trade, estimado: {money(item.withholding_day_trade, hidden)})</>
             )}
             ; abatido {money(item.withholding_used, hidden)}
             {positive(item.withholding_left) && (
@@ -613,6 +623,7 @@ function MonthItem({
                     <td className="py-1.5 pr-3">
                       {sale.ticker}{" "}
                       <span className="text-muted text-xs">{KIND_LABEL[sale.kind]}</span>
+                      {sale.day_trade && <span className="block text-xs">day trade</span>}
                       {sale.cost_pending && (
                         <span className="text-warn-ink block text-xs">custo a informar</span>
                       )}
@@ -632,6 +643,14 @@ function MonthItem({
             <p className="bg-warn-bg text-warn-ink rounded-xl p-3">
               Alguma venda deste mês (ou do começo do mês seguinte) está com a data de liquidação do
               extrato da B3. Importe o Excel de Negociação para usar a data do pregão.
+            </p>
+          )}
+          {item.day_trade && (
+            <p className="bg-warn-bg text-warn-ink rounded-xl p-3">
+              Este mês tem day trade (compra e venda do mesmo ativo no mesmo dia). O app casa a
+              quantidade do dia pelo preço médio das compras e das vendas e supõe uma corretora só;
+              a Receita casa pela ordem dos negócios, na mesma corretora. Confira com a nota de
+              corretagem antes de pagar.
             </p>
           )}
           {item.units_exempt && (
@@ -699,6 +718,7 @@ function outsideMonth(month: string, payment: DarfPayment): TaxMonth {
     tax_due: "0.00",
     withholding: "0.00",
     withholding_noted: "0.00",
+    withholding_day_trade: "0.00",
     withholding_source: "estimated",
     withholding_used: "0.00",
     withholding_left: "0.00",
@@ -709,6 +729,7 @@ function outsideMonth(month: string, payment: DarfPayment): TaxMonth {
     due_date: null,
     estimated: false,
     cost_pending: false,
+    day_trade: false,
     units_exempt: false,
     sales: [],
     status: "paid",
