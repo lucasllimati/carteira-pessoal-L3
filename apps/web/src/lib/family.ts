@@ -2,7 +2,7 @@
  * Visão da família (ADR 0018): arruma o que a carteira compartilhada traz para a tela.
  * Os valores chegam prontos da API; aqui só se escolhe e ordena, sem conta em `number`.
  */
-import { percentOf, sumMoney, toCents } from "./decimal";
+import { convertMoney, percentOf, sumMoney, toCents } from "./decimal";
 import type { CurrencyCode } from "./format";
 
 type PositionLike = { currency: CurrencyCode; total_cost: string; market_value: string | null };
@@ -47,4 +47,44 @@ export function classShares<C extends string>(rows: { asset_class: C; value: str
       return { assetClass, value, share: percentOf(value, total) ?? "0.0" };
     })
     .sort((a, b) => Number(toCents(b.value) - toCents(a.value)));
+}
+
+type FamilyClassLike<C extends string> = {
+  currency: CurrencyCode;
+  asset_class: C;
+  current_value: string;
+};
+
+/**
+ * Visão consolidada (ADR 0021): tudo em reais. O dólar entra pela PTAX (`rate`, ADR 0016);
+ * sem ela, fica fora da soma e `dollarsLeftOut` diz quanto (em dólares) não entrou.
+ */
+export function consolidate<C extends string>(
+  people: { classes: FamilyClassLike<C>[] }[],
+  rate: string | null,
+) {
+  const inReais = (c: FamilyClassLike<C>): string | null =>
+    c.currency === "BRL" ? c.current_value : rate ? convertMoney(c.current_value, rate) : null;
+  const left: string[] = [];
+  const all: { asset_class: C; value: string }[] = [];
+  const totals = people.map((person) => {
+    const values: string[] = [];
+    for (const c of person.classes) {
+      const value = inReais(c);
+      if (value === null) {
+        left.push(c.current_value);
+        continue;
+      }
+      values.push(value);
+      all.push({ asset_class: c.asset_class, value });
+    }
+    return sumMoney(values);
+  });
+  const total = sumMoney(totals);
+  return {
+    total,
+    people: totals.map((value) => ({ value, share: percentOf(value, total) ?? "0.0" })),
+    classes: classShares(all),
+    dollarsLeftOut: sumMoney(left),
+  };
 }

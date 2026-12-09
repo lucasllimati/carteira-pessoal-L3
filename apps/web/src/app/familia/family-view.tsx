@@ -8,6 +8,7 @@ import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import { formatDate } from "@/lib/format";
 
+import { FamilyOverviewCard } from "./family-overview";
 import { ShareForm } from "./share-form";
 import { SharedPortfolio } from "./shared-portfolio";
 
@@ -44,6 +45,8 @@ export function FamilyView() {
         posições, investimentos e proventos. Finanças, contas e cartões nunca entram. Você tira o
         acesso quando quiser, e cada vez que a pessoa abre fica registrado na sua conta.
       </p>
+
+      {state.data.received.length > 0 && <FamilyOverviewCard />}
 
       <section aria-labelledby="recebidas" className={CARD}>
         <h2 id="recebidas" className="font-display text-lg font-semibold">

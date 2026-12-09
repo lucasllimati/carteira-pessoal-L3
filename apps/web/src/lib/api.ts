@@ -2255,3 +2255,26 @@ export const removeShare = (id: string) =>
 /** Cada pedido fica registrado na conta do dono. */
 export const getSharedView = (id: string, quotes: boolean) =>
   request<SharedView>(`/shared/${encodeURIComponent(id)}${quotes ? "?quotes=true" : ""}`);
+
+// Visão consolidada da família (ADR 0021): o que é seu somado ao que compartilharam.
+export type FamilyClass = {
+  currency: CurrencyCode;
+  asset_class: AssetClass;
+  current_value: string;
+};
+export type FamilyPerson = {
+  is_self: boolean;
+  /** De quem compartilhou; nulo para você. */
+  email: string | null;
+  portfolios: { name: string; share_id: string | null; quotes_used: boolean }[];
+  classes: FamilyClass[];
+};
+export type FamilyOverview = {
+  quotes_requested: boolean;
+  people: FamilyPerson[];
+  /** Compartilhadas que ficaram fora da soma (teto diário de aberturas). */
+  skipped: { share_id: string; portfolio_name: string; owner_email: string; reason: string }[];
+};
+/** Cada carteira alheia somada fica registrada na conta de quem compartilhou. */
+export const getFamilyOverview = (quotes: boolean) =>
+  request<FamilyOverview>(`/family/overview${quotes ? "?quotes=true" : ""}`);

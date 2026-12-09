@@ -46,6 +46,9 @@ Depois do merge não sobram versões paralelas: o GitHub apaga a branch remota (
 | Conferir conflitos | Hook PostToolUse depois de `git commit`/`push`/`merge` | `.claude/hooks/check_conflicts.py` |
 | Integrar | GitHub Actions | `.github/workflows/` |
 | Versionar | release-please | `.github/workflows/release.yml` |
+| Conferir no navegador | QA com pessoa sintética (`qa-browser`) e testes de ponta a ponta (`scripts/e2e/`) | `.claude/skills/qa-browser/`, `scripts/e2e/README.md` |
+
+**Testes de ponta a ponta (fora da CI).** `scripts/e2e/` cobre entrar, importar o CSV sintético, ver a carteira e o DARF do mês com Playwright, contra o ambiente de QA do `qa.sh` (Postgres descartável, API e build de produção da web, sem `.env`). Rodam na máquina antes do PR que toca esses fluxos (`python -m pytest scripts/e2e`); **não** entram na CI, porque precisam do ambiente de QA inteiro (banco, migrações, API e build da web) e de um Chrome, e a CI só roda testes que sobem sozinhos. Detalhes em `scripts/e2e/README.md`.
 
 ## 2. Claude Code
 
@@ -166,6 +169,7 @@ flowchart LR
 - Quem recebe abre em **Compartilhadas com você** e vê posições, renda fixa e outros e proventos, sem alterar nada. Finanças nunca entram.
 - A leitura passa só por `GET /shared/{id}`; as rotas normais continuam respondendo 404 para carteira de outra pessoa.
 - Cada abertura aparece na atividade de quem compartilhou. O acesso sai quando essa pessoa tira, quando quem vê sai, ou quando a carteira ou uma das contas é apagada.
+- **Patrimônio da família** (ADR 0021): com alguma carteira compartilhada com ela, a pessoa clica em **Somar** e vê o total em reais (dólar pela PTAX), por pessoa e por classe: as carteiras dela mais as compartilhadas. Só leitura, por `GET /family/overview`; cada carteira alheia somada aparece na atividade do dono, e um acesso tirado sai da soma na hora.
 
 ## 5. Segurança
 
