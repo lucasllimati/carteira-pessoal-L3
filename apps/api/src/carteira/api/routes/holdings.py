@@ -287,7 +287,10 @@ def holding_out(view: cases.HoldingView) -> HoldingOut:
         indexer=(
             None
             if view.indexer is None
-            else IndexerOut(kind=view.indexer.kind.value, rate=str(view.indexer.rate.normalize()))
+            else IndexerOut(
+                kind=view.indexer.kind.value,
+                rate=format(view.indexer.rate.normalize(), "f"),
+            )
         ),
         treasury=(
             None
