@@ -6,20 +6,24 @@ Mecânica (fontes em `rules.py` e nos casos de `docs/fiscal/casos/`):
    (`STOCK_EXEMPTION_LIMIT`), o resultado líquido positivo das ações no mês é isento
    (`exempt_gain`); resultado negativo continua sendo prejuízo a compensar.
 2. **Grupos de compensação:** ações, ETF e BDR formam as operações comuns (15%); FII e
-   Fiagro têm o seu grupo (20%). O prejuízo de um grupo só abate ganho do mesmo grupo,
-   sem prazo.
+   Fiagro têm o seu grupo (20%); o day trade de ações, ETF e BDR tem o seu (20%, sem
+   isenção). O prejuízo de um grupo só abate ganho do mesmo grupo, sem prazo.
 3. **Imposto do grupo** = (resultado do mês - prejuízo usado) x alíquota, em centavos.
-4. **IRRF** abate o imposto das **operações comuns** do mês; o que sobrar abate os meses
+4. **IRRF** abate o imposto das **operações comuns e do day trade** do mês (o mesmo
+   demonstrativo do programa); o que sobrar abate os meses
    seguintes **do mesmo ano** (o saldo do fim do ano vai para a declaração). Venda com
    nota de corretagem aplicada usa a parte dela no IRRF **impresso na nota** (o que foi
    retido, caso irrf-006); as demais são **estimadas** (0,005%; soma do mês até R$ 1,00
-   dispensada).
+   dispensada). O IRRF do day trade é estimado: 1% do resultado positivo de cada dia
+   (as perdas do mesmo dia compensam), sem dispensa por valor mínimo.
 5. **DARF** abaixo do mínimo não é pago: soma-se ao dos meses seguintes. Vencimento no
    último dia útil do mês seguinte ao da apuração (IN RFB 1.585/2015, art. 56, § 5º).
    O Perguntão 2026 (pergunta 745) conta do mês da liquidação; usar o do pregão dá
    uma data igual ou anterior à real (nunca sugere pagar atrasado).
 
-Day trade não entra: o ledger recusa compra e venda do mesmo ativo no mesmo dia.
+Day trade: as alienações em day trade de ações contam no limite de R$ 20 mil (lado
+seguro: o limite fica mais perto), mas o ganho delas nunca é isento (art. 65, § 15). O
+mês com day trade fica marcado para conferir com a nota (dúvida 5).
 """
 
 from collections import defaultdict
@@ -38,6 +42,7 @@ from carteira.domain.tax.business_days import last_business_day
 from carteira.domain.tax.rules import (
     DARF_CODE,
     DARF_MINIMUM,
+    DAY_TRADE_WITHHOLDING_RATE,
     POOL_OF,
     RATES,
     STOCK_EXEMPTION_LIMIT,
@@ -97,6 +102,7 @@ class TaxableSale:
     is_unit: bool = False
     # A parte desta venda no IRRF impresso na nota de corretagem; `None` = sem nota.
     withheld: Money | None = None
+    day_trade: bool = False  # parte casada com compra do mesmo dia
 
     def __post_init__(self) -> None:
         require_business_date(self.day, "Data da venda")
@@ -109,10 +115,12 @@ class TaxableSale:
             self.withheld.currency is not BRL or self.withheld.amount < 0
         ):
             raise InvalidTransactionError("IRRF da nota deve ser em reais e positivo.")
+        if self.day_trade and self.kind is SaleKind.FII:
+            raise InvalidTransactionError("Day trade de FII não entra na apuração mensal.")
 
     @property
     def pool(self) -> TaxPool:
-        return POOL_OF[self.kind]
+        return TaxPool.DAY_TRADE if self.day_trade else POOL_OF[self.kind]
 
 
 @dataclass(frozen=True, slots=True)
@@ -137,7 +145,8 @@ class MonthTax:
     stock_exempt: bool
     pools: Mapping[TaxPool, PoolMonth] = field(hash=False)
     tax_due: Money
-    withholding: Money  # IRRF do mês: o das notas mais o estimado
+    withholding: Money  # IRRF do mês: o das notas mais o estimado (com o de day trade)
+    withholding_day_trade: Money  # parte estimada do day trade (1% do resultado do dia)
     withholding_noted: Money  # a parte que veio impressa nas notas
     withholding_source: WithholdingSource  # pelas vendas, mesmo que o valor seja zero
     withholding_used: Money  # do mês e de meses anteriores do ano
@@ -150,6 +159,7 @@ class MonthTax:
     estimated: bool  # alguma venda pode ter a data da liquidação
     cost_pending: bool  # algum resultado usa preço médio com custo a informar
     units_exempt: bool  # mês isento com venda de unit: conferir com um contador
+    day_trade: bool  # tem day trade: conferir com a nota (corretora e ordem dos negócios)
     sales: tuple[TaxableSale, ...]
 
     def __post_init__(self) -> None:
@@ -221,11 +231,13 @@ def _month(
     }
     tax_due = _total(p.tax for p in pools.values())
     noted = _total(i.withheld for i in items if i.withheld is not None)
-    withholding = noted + _estimated_withholding(items, day)
+    day_trade_withholding = _day_trade_withholding(items, day)
+    withholding = noted + _estimated_withholding(items, day) + day_trade_withholding
     available = withholding + withholding_left
-    # O IRRF só abate o imposto das operações comuns: o demonstrativo de FII do programa
-    # não tem a linha de IR fonte (dúvida 17). O que sobra segue para os meses do ano.
-    common_tax = pools[TaxPool.COMMON].tax
+    # O IRRF só abate o imposto das operações comuns e do day trade (mesmo demonstrativo):
+    # o de FII do programa não tem a linha de IR fonte (dúvida 17). O que sobra segue
+    # para os meses do ano.
+    common_tax = pools[TaxPool.COMMON].tax + pools[TaxPool.DAY_TRADE].tax
     used = available if available.amount <= common_tax.amount else common_tax
     owed = tax_due - used + carried_in
     payable = owed.amount >= in_force(DARF_MINIMUM, day)
@@ -237,6 +249,7 @@ def _month(
         pools=pools,
         tax_due=tax_due,
         withholding=withholding,
+        withholding_day_trade=day_trade_withholding,
         withholding_noted=noted,
         withholding_source=_withholding_source(items),
         withholding_used=used,
@@ -249,6 +262,7 @@ def _month(
         estimated=estimated,
         cost_pending=any(i.cost_pending for i in items),
         units_exempt=exempt and any(i.is_unit for i in items if i.kind is SaleKind.STOCK),
+        day_trade=any(i.day_trade for i in items),
         sales=items,
     )
 
@@ -265,6 +279,8 @@ def _pool_month(
     stock_net = _total(i.profit for i in mine if i.kind is SaleKind.STOCK)
     others = _total(i.profit for i in mine if i.kind is not SaleKind.STOCK)
     # Mês isento: o ganho líquido das ações sai da conta; prejuízo continua compensável.
+    # Só nas operações comuns: a isenção não vale para day trade (art. 65, § 15).
+    exempt = exempt and pool is TaxPool.COMMON
     exempt_gain = stock_net if exempt and stock_net.amount > 0 else ZERO
     exempt_gain = Money(_cents(exempt_gain.amount), BRL)
     result = Money(_cents((others + stock_net).amount), BRL) - exempt_gain
@@ -293,11 +309,26 @@ def _estimated_withholding(items: tuple[TaxableSale, ...], day: date) -> Money:
     mês). Supõe uma corretora só: com várias, cada uma retém sobre as suas.
     """
     rate, waiver = in_force(WITHHOLDING_RATE, day), in_force(WITHHOLDING_WAIVER, day)
+    common = [item for item in items if not item.day_trade]  # day trade tem o seu (1%)
     with localcontext(DOMAIN_DECIMAL_CONTEXT):
-        month = sum((item.gross.amount for item in items), Decimal(0)) * rate
-        raw = sum((i.gross.amount for i in items if i.withheld is None), Decimal(0)) * rate
+        month = sum((item.gross.amount for item in common), Decimal(0)) * rate
+        raw = sum((i.gross.amount for i in common if i.withheld is None), Decimal(0)) * rate
     # A dispensa olha o valor sem arredondar; o crédito estimado vai para baixo.
     return Money(_cents(raw, CREDIT_ROUNDING) if month > waiver else Decimal(0), BRL)
+
+
+def _day_trade_withholding(items: tuple[TaxableSale, ...], day: date) -> Money:
+    """IRRF estimado do day trade: 1% do resultado positivo de cada dia, somando os
+    ativos (as perdas do mesmo dia compensam). Supõe uma corretora só (dúvida 15).
+    """
+    rate = in_force(DAY_TRADE_WITHHOLDING_RATE, day)
+    by_day: defaultdict[date, Decimal] = defaultdict(Decimal)
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        for item in items:
+            if item.day_trade:
+                by_day[item.day] += item.profit.amount
+        raw = sum((max(net, Decimal(0)) * rate for net in by_day.values()), Decimal(0))
+    return Money(_cents(raw, CREDIT_ROUNDING), BRL)
 
 
 def _total(values: Iterable[Money]) -> Money:

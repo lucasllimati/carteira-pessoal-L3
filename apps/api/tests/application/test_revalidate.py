@@ -152,9 +152,9 @@ def test_nothing_touched_reads_nothing() -> None:
 CANDIDATES: list[LedgerEntry] = [
     sell("ITSA4", 6, "150"),  # acima da posição salva
     buy("ITSA4", 7),
-    sell("ITSA4", 7, "10"),  # day trade com o candidato acima
+    sell("ITSA4", 7, "10"),  # day trade com o candidato acima (entra)
     split("PETR4", 3),  # sem posição
-    sell("WEGE3", 2, "10"),  # day trade com a compra salva de WEGE3
+    sell("WEGE3", 2, "10"),  # day trade com a compra salva de WEGE3 (entra)
     buy("VALE3", 8),
 ]
 

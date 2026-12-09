@@ -71,8 +71,8 @@ export function carriedLosses(months: TaxMonth[], opening: TaxLosses): TaxLosses
   const last = months.at(-1);
   if (!last) return opening;
   const after = (pool: keyof TaxLosses) =>
-    last.pools.find((p) => p.pool === pool)?.loss_after ?? opening[pool];
-  return { comum: after("comum"), fii: after("fii") };
+    last.pools.find((p) => p.pool === pool)?.loss_after ?? opening[pool] ?? "0.00";
+  return { comum: after("comum"), fii: after("fii"), day_trade: after("day_trade") };
 }
 
 export function taxYears(months: TaxMonth[]): number[] {

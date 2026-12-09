@@ -97,6 +97,7 @@ class SaleOut(BaseModel):
     profit: str
     settlement_date: bool
     cost_pending: bool
+    day_trade: bool
 
 
 class PaymentOut(BaseModel):
@@ -118,6 +119,7 @@ class MonthOut(BaseModel):
     tax_due: str
     withholding: str
     withholding_noted: str
+    withholding_day_trade: str
     withholding_source: Literal["notes", "estimated", "mixed"]
     withholding_used: str
     withholding_left: str
@@ -129,6 +131,7 @@ class MonthOut(BaseModel):
     estimated: bool
     cost_pending: bool
     units_exempt: bool
+    day_trade: bool
     sales: list[SaleOut]
     # Só no mensal (o IRPF não traz): situação do DARF (nothing_due, due, overdue, paid
     # ou paid_partial) e o pagamento informado.
@@ -143,11 +146,14 @@ class OutsideOut(BaseModel):
     currency: str
     profit: str
     reason: str
+    day_trade: bool
 
 
 class LossesOut(BaseModel):
     comum: str
     fii: str
+    # Prejuízo de day trade: só o dos meses (o inicial informado ainda não tem campo).
+    day_trade: str = "0.00"
 
 
 class LossesSavedOut(LossesOut):
@@ -228,6 +234,7 @@ def _month_out(
         tax_due=money_out(item.tax_due),
         withholding=money_out(item.withholding),
         withholding_noted=money_out(item.withholding_noted),
+        withholding_day_trade=money_out(item.withholding_day_trade),
         withholding_source=item.withholding_source.value,
         withholding_used=money_out(item.withholding_used),
         withholding_left=money_out(item.withholding_left),
@@ -239,6 +246,7 @@ def _month_out(
         estimated=item.estimated,
         cost_pending=item.cost_pending,
         units_exempt=item.units_exempt,
+        day_trade=item.day_trade,
         sales=[
             SaleOut(
                 trade_date=s.day,
@@ -248,6 +256,7 @@ def _month_out(
                 profit=money_out(s.profit),
                 settlement_date=s.settlement_date,
                 cost_pending=s.cost_pending,
+                day_trade=s.day_trade,
             )
             for s in item.sales
         ],
@@ -257,7 +266,11 @@ def _month_out(
 
 
 def _losses_out(losses: Mapping[TaxPool, Money]) -> LossesOut:
-    return LossesOut(comum=money_out(losses[TaxPool.COMMON]), fii=money_out(losses[TaxPool.FII]))
+    return LossesOut(
+        comum=money_out(losses[TaxPool.COMMON]),
+        fii=money_out(losses[TaxPool.FII]),
+        day_trade=money_out(losses[TaxPool.DAY_TRADE]),
+    )
 
 
 _BUSY_PERSON = "O cálculo do imposto ainda está rodando. Tente de novo em instantes."
@@ -313,6 +326,7 @@ def monthly(  # noqa: PLR0917 - repositórios, limite e cabeçalhos do relatóri
                 currency=o.currency.value,
                 profit=money_out(o.profit),
                 reason=o.reason,
+                day_trade=o.day_trade,
             )
             for o in report.outside
         ],

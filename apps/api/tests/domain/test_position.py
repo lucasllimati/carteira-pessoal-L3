@@ -7,7 +7,6 @@ from carteira.domain.errors import (
     CurrencyMismatchError,
     InsufficientPositionError,
     InvalidTransactionError,
-    UnsupportedOperationError,
 )
 from carteira.domain.ledger import Split, Trade, TradeSide
 from carteira.domain.money import Currency, Money
@@ -16,6 +15,7 @@ from carteira.domain.portfolio.position import (
     Position,
     build_portfolio,
     positions_at,
+    replay,
 )
 
 D1 = date(2026, 3, 2)
@@ -132,18 +132,125 @@ def test_entries_are_processed_in_date_order() -> None:
     assert state.positions["PETR4"].quantity == Decimal("50")
 
 
-def test_same_day_buy_and_sell_of_same_ticker_is_rejected() -> None:
-    with pytest.raises(UnsupportedOperationError) as excinfo:
-        build_portfolio(
+def test_day_trade_stays_out_of_the_position_and_average_cost() -> None:
+    state = build_portfolio(
+        [
+            buy(D1, "PETR4", "100", "10.00"),
+            buy(D2, "PETR4", "100", "20.00", "1.00"),
+            sell(D2, "PETR4", "100", "21.00", "1.00"),
+        ]
+    )
+
+    position = state.positions["PETR4"]
+    assert position.quantity == Decimal("100")
+    assert position.total_cost == brl("1000.00")
+    (sale,) = state.realized
+    assert sale.day_trade
+    assert sale.quantity == Decimal("100")
+    assert sale.proceeds == brl("2099.00")
+    assert sale.cost_basis == brl("2001.00")
+    assert sale.gross == brl("2100.00")
+    assert sale.profit == brl("98.00")
+
+
+def test_day_trade_extra_buy_enters_the_position_at_the_day_average() -> None:
+    # Compra 300 (100 a 10 e 200 a 13: média 12) e vende 100 a 15: 100 casadas, 200 ficam.
+    state = build_portfolio(
+        [
+            sell(D2, "PETR4", "100", "15.00"),
+            buy(D2, "PETR4", "100", "10.00"),
+            buy(D2, "PETR4", "200", "13.00"),
+        ]
+    )
+
+    position = state.positions["PETR4"]
+    assert position.quantity == Decimal("200")
+    assert position.total_cost == brl("2400.00")
+    (sale,) = state.realized
+    assert sale.day_trade
+    assert sale.profit == brl("300.00")
+
+
+def test_day_trade_extra_sale_leaves_the_position_at_the_average_cost() -> None:
+    # Tinha 100 a 10; no dia compra 50 a 20 e vende 150 a 22: 50 casadas, 100 da posição.
+    state = build_portfolio(
+        [
+            buy(D1, "PETR4", "100", "10.00"),
+            buy(D2, "PETR4", "50", "20.00"),
+            sell(D2, "PETR4", "150", "22.00"),
+        ]
+    )
+
+    assert state.positions == {}
+    by_kind = {sale.day_trade: sale for sale in state.realized}
+    assert by_kind[True].quantity == Decimal("50")
+    assert by_kind[True].profit == brl("100.00")
+    assert by_kind[False].quantity == Decimal("100")
+    assert by_kind[False].cost_basis == brl("1000.00")
+    assert by_kind[False].profit == brl("1200.00")
+    assert by_kind[False].gross == brl("2200.00")
+
+
+def test_day_trade_result_does_not_depend_on_the_import_order() -> None:
+    entries = [
+        buy(D1, "PETR4", "100", "10.00"),
+        buy(D2, "PETR4", "30", "11.00", "0.50"),
+        sell(D2, "PETR4", "50", "12.00", "0.70"),
+        buy(D2, "PETR4", "40", "11.50"),
+        sell(D2, "PETR4", "60", "12.50", "0.30"),
+    ]
+
+    forward = build_portfolio(entries)
+    backward = build_portfolio(list(reversed(entries)))
+
+    assert forward.positions == backward.positions
+
+    def totals(state: PortfolioState) -> dict[bool, Decimal]:
+        out: dict[bool, Decimal] = {}
+        for sale in state.realized:
+            out[sale.day_trade] = out.get(sale.day_trade, Decimal(0)) + sale.profit.amount
+        # Só o último dos 34 dígitos pode mudar com a ordem: compara em centavos.
+        return {kind: total.quantize(Decimal("0.01")) for kind, total in out.items()}
+
+    assert totals(forward) == totals(backward)
+
+
+def test_day_trade_sale_larger_than_the_day_and_the_position_is_rejected() -> None:
+    with pytest.raises(InsufficientPositionError):
+        build_portfolio([buy(D2, "PETR4", "10", "10.00"), sell(D2, "PETR4", "15", "11.00")])
+
+
+def test_day_trade_in_mixed_currencies_is_rejected() -> None:
+    usd_sell = Trade(
+        trade_date=D2,
+        ticker="PETR4",
+        side=TradeSide.SELL,
+        quantity=Decimal("10"),
+        unit_price=Money(Decimal("2"), Currency.USD),
+        fees=Money(Decimal("0"), Currency.USD),
+    )
+
+    with pytest.raises(CurrencyMismatchError):
+        build_portfolio([buy(D2, "PETR4", "10", "10.00"), usd_sell])
+
+
+def test_replay_splits_a_day_trade_sale_in_two_parts() -> None:
+    steps = list(
+        replay(
             [
                 buy(D1, "PETR4", "100", "10.00"),
-                buy(D2, "PETR4", "100", "20.00"),
-                sell(D2, "PETR4", "100", "21.00"),
+                buy(D2, "PETR4", "50", "20.00"),
+                sell(D2, "PETR4", "150", "22.00"),
             ]
         )
+    )
 
-    assert excinfo.value.ticker == "PETR4"
-    assert excinfo.value.trade_date == D2
+    last = steps[-1]
+    assert last.day_trade is not None
+    assert last.day_trade.quantity == Decimal("50")
+    assert last.sale is not None
+    assert last.sale.quantity == Decimal("100")
+    assert [part.day_trade for part in last.sales] == [True, False]
 
 
 def test_same_day_buy_and_sell_of_different_tickers_is_allowed() -> None:

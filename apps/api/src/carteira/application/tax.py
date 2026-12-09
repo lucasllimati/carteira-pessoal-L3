@@ -42,6 +42,10 @@ MAX_OPENING_LOSS = Decimal("1000000000000")
 FOREIGN = "Exterior: apuração anual na declaração (Lei 14.754/2023)."
 BEFORE_RULES = "Antes de 2005: as regras dessa época não estão cadastradas no app."
 FIXED_INCOME_ETF = "ETF de renda fixa: regra própria (Lei 13.043/2014), fora do DARF desta tela."
+FII_DAY_TRADE = (
+    "Day trade de FII: não há regra clara de compensação (só com FII ou só com day "
+    "trade), confira com um contador."
+)
 OTHER_CLASS = (
     "Esta classe não tem apuração mensal aqui. Se for ação, FII, ETF ou BDR negociado em "
     "bolsa, ajuste a classe em Posições."
@@ -58,6 +62,7 @@ class OutsideSale:
     currency: Currency
     profit: Money
     reason: str
+    day_trade: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -144,37 +149,45 @@ def tax_report_from(data: TaxData) -> TaxReport:
     sales: list[TaxableSale] = []
     outside: list[OutsideSale] = []
     for step in replay(data.entries):
-        if step.sale is None or not isinstance(step.entry, Trade):
+        if not isinstance(step.entry, Trade):
             continue
-        trade, result = step.entry, step.sale  # só venda gera resultado
-        asset_class = data.classes[trade.ticker]
-        reason = _outside_reason(trade, asset_class)
-        if reason is not None:
-            outside.append(
-                OutsideSale(
-                    trade.trade_date,
-                    trade.ticker,
-                    asset_class,
-                    trade.unit_price.currency,
-                    result.profit,
-                    reason,
+        trade = step.entry
+        # Venda com day trade: a nota não separa o IRRF de cada parte, então as duas
+        # ficam estimadas (a tela avisa que o mês com day trade é para conferir).
+        withheld = None if step.day_trade is not None else data.withheld.get(id(trade))
+        for result in step.sales:  # só venda gera resultado
+            asset_class = data.classes[trade.ticker]
+            reason = _outside_reason(trade, asset_class)
+            if reason is None and result.day_trade and asset_class is AssetClass.FIIS:
+                reason = FII_DAY_TRADE
+            if reason is not None:
+                outside.append(
+                    OutsideSale(
+                        trade.trade_date,
+                        trade.ticker,
+                        asset_class,
+                        trade.unit_price.currency,
+                        result.profit,
+                        reason,
+                        day_trade=result.day_trade,
+                    )
+                )
+                continue
+            kind = KIND_OF_CLASS[asset_class]
+            sales.append(
+                TaxableSale(
+                    day=trade.trade_date,
+                    ticker=trade.ticker,
+                    kind=kind,
+                    gross=result.gross or trade.gross_value,
+                    profit=result.profit,
+                    settlement_date=id(trade) in settlement,
+                    cost_pending=result.cost_pending,
+                    is_unit=kind is SaleKind.STOCK and is_unit_ticker(trade.ticker),
+                    withheld=withheld,
+                    day_trade=result.day_trade,
                 )
             )
-            continue
-        kind = KIND_OF_CLASS[asset_class]
-        sales.append(
-            TaxableSale(
-                day=trade.trade_date,
-                ticker=trade.ticker,
-                kind=kind,
-                gross=trade.gross_value,
-                profit=result.profit,
-                settlement_date=id(trade) in settlement,
-                cost_pending=result.cost_pending,
-                is_unit=kind is SaleKind.STOCK and is_unit_ticker(trade.ticker),
-                withheld=data.withheld.get(id(trade)),
-            )
-        )
     months = monthly_tax(sales, opening_losses=data.opening_losses)
     return TaxReport(months, outside, data.opening_losses)
 

@@ -75,9 +75,11 @@ def monthly_history(
             cost = trade.gross_value + trade.fees
             bought[key] = bought.get(key, zero) + cost
             running[currency] = running.get(currency, zero) + cost
-        elif step.sale is not None:
-            sold[key] = sold.get(key, zero) + step.sale.proceeds
-            running[currency] = running.get(currency, zero) - step.sale.cost_basis
+        else:
+            # Venda com day trade traz duas partes (casada no dia e da posição).
+            for sale in step.sales:
+                sold[key] = sold.get(key, zero) + sale.proceeds
+                running[currency] = running.get(currency, zero) - sale.cost_basis
         invested_at[key] = running[currency]
 
     if first is None or last is None:
