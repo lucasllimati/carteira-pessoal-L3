@@ -1,11 +1,11 @@
 """O que todo caso de uso de Finanças recebe: repositórios, chave mestra e a pessoa.
 
 A descrição dos lançamentos (PIX traz nome de terceiros), a observação, o texto das
-regras e os 4 últimos dígitos da conta são cifrados com a chave de dados da pessoa
-(`FieldCipher`, AES-256-GCM), com contexto por coluna e pessoa. Chaves de deduplicação e
-o número da conta viram HMAC com chave derivada da chave dos HMACs (`Keys.hashing`, fixa
-quando a mestra é trocada): um dump do banco não permite testar palpites de valor e
-descrição.
+regras, os 4 últimos dígitos da conta e os comprovantes anexados são cifrados com a
+chave de dados da pessoa (`FieldCipher`, AES-256-GCM), com contexto por coluna e pessoa.
+Chaves de deduplicação e o número da conta viram HMAC com chave derivada da chave dos
+HMACs (`Keys.hashing`, fixa quando a mestra é trocada): um dump do banco não permite
+testar palpites de valor e descrição.
 """
 
 import uuid
@@ -53,6 +53,13 @@ class Finance:
 
     def open(self, column: str, sealed: bytes) -> str:
         return self._field().decrypt(sealed, context=f"{column}:{self.user_id}")
+
+    def seal_bytes(self, column: str, value: bytes) -> bytes:
+        """Conteúdo binário (comprovantes), no mesmo envelope e contexto."""
+        return self._field().encrypt_bytes(value, context=f"{column}:{self.user_id}")
+
+    def open_bytes(self, column: str, sealed: bytes) -> bytes:
+        return self._field().decrypt_bytes(sealed, context=f"{column}:{self.user_id}")
 
     def mac(self, purpose: str, value: str) -> str:
         """HMAC da pessoa para comparar sem guardar o valor (chave, número da conta)."""

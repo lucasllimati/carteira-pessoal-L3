@@ -146,3 +146,10 @@ class FieldCipher:
 
     def decrypt(self, sealed: bytes, *, context: str) -> str:
         return _open(self._aead, sealed, context.encode()).decode()
+
+    def encrypt_bytes(self, value: bytes, *, context: str) -> bytes:
+        """Para conteúdo binário (comprovantes); mesmo formato de `encrypt`."""
+        return _seal(self._aead, value, context.encode())
+
+    def decrypt_bytes(self, sealed: bytes, *, context: str) -> bytes:
+        return _open(self._aead, sealed, context.encode())

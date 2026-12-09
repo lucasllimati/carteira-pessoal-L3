@@ -100,12 +100,13 @@ def _rotate_user(
     count = 0
     for column in SEALED_COLUMNS:
         context = f"{column.name}:{user_id}"
-        resealed = [
-            (key, new.encrypt(old.decrypt(sealed, context=context), context=context))
-            for key, sealed in repo.sealed_values(column, user_id)
-        ]
-        repo.reseal(column, user_id, resealed)
-        count += len(resealed)
+        for batch in repo.sealed_batches(column, user_id):
+            resealed = [
+                (key, new.encrypt_bytes(old.decrypt_bytes(value, context=context), context=context))
+                for key, value in batch
+            ]
+            repo.reseal(column, user_id, resealed)
+            count += len(resealed)
     repo.set_data_key(user_id, wrapped)
     return count
 

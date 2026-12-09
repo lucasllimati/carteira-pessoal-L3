@@ -89,3 +89,19 @@ def test_keyed_hash_depends_on_the_master_key_and_the_purpose() -> None:
     # Um dump do banco sem a chave mestra não permite testar códigos por força bruta.
     assert first != hashlib.sha256(b"ABCDE12345").hexdigest()
     assert len(first) == 64
+
+
+def test_bytes_round_trip_keeps_binary_content_and_matches_text_sealing() -> None:
+    wrapped = new_wrapped_data_key(MASTER, owner=ANA)
+    cipher = FieldCipher.for_user(MASTER, wrapped, owner=ANA)
+    content = b"\x89PNG\r\n\x1a\n\xff\x00\xfe"
+    context = "finance_attachments.content:ana"
+
+    sealed = cipher.encrypt_bytes(content, context=context)
+    text = cipher.encrypt("descrição", context=context)
+
+    assert content not in sealed
+    assert cipher.decrypt_bytes(sealed, context=context) == content
+    assert cipher.decrypt_bytes(text, context=context) == "descrição".encode()
+    with pytest.raises(DecryptionError):
+        cipher.decrypt_bytes(sealed, context="finance_attachments.content:bia")
