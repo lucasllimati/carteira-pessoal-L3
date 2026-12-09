@@ -21,6 +21,8 @@ Fora do computador local o cadastro é fechado: só entra quem recebe um convite
 
 4. A pessoa abre o link, escolhe e-mail e senha e já entra. Se a senha for fraca ou o e-mail já existir, o convite continua valendo para a próxima tentativa.
 
+5. Para a pessoa poder entrar com passkey (ADR 0021) por esse endereço, o `.env` da API precisa de `WEBAUTHN_RP_ID` igual ao domínio (ex.: `carteira.exemplo.com`) e `WEBAUTHN_ORIGINS` com a URL exata (ex.: `https://carteira.exemplo.com`). Sem isso, a passkey só funciona em `localhost`. Trocar o domínio depois invalida as passkeys cadastradas.
+
 ## Ver e cancelar convites
 
 ```bash

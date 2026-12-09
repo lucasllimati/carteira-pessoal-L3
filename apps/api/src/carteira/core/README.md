@@ -21,6 +21,7 @@
 - `benchmarks_enabled` (`BENCHMARKS_ENABLED`, padrão `true`): busca o CDI público do Banco Central para comparar o rendimento (só código da série e datas; ADR 0005). Com `false`, nenhuma requisição sai e a comparação usa só o que já está guardado.
 - `allow_registration` (`ALLOW_REGISTRATION`, padrão `false`): sem ela, só a primeira conta pode ser criada no local; fora do local o cadastro é sempre fechado (só entra quem tem convite: `python -m carteira.admin invite`).
 - `trust_cloudflare_ip` (`TRUST_CLOUDFLARE_IP`, padrão `false`): atrás do Cloudflare Tunnel, o limite de tentativas usa o `CF-Connecting-IP`, mas só se a conexão vier do loopback e o valor for um IP válido. Sem o túnel, deixe desligada.
+- Passkeys (ADR 0021): `webauthn_rp_id` (`WEBAUTHN_RP_ID`, padrão `localhost`; o domínio da web, sem esquema nem porta), `webauthn_rp_name` (`WEBAUTHN_RP_NAME`) e `webauthn_origins` (`WEBAUTHN_ORIGINS`, padrão `http://localhost:3000`; URLs exatas separadas por vírgula). A validação recusa origem fora do domínio do RP ID, origem com caminho, `http` fora de `localhost` e RP ID sem ponto (sufixo público). Trocar o RP ID invalida as passkeys cadastradas.
 
 ## logging.py em detalhe
 

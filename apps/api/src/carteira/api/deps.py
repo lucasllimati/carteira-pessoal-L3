@@ -19,6 +19,7 @@ from carteira.adapters.persistence.db import (
     make_session_factory,
     transaction,
 )
+from carteira.adapters.persistence.passkeys import PasskeyRepository
 from carteira.adapters.persistence.portfolios import PortfolioRepository
 from carteira.adapters.persistence.repositories import (
     AllocationRepository,
@@ -221,6 +222,10 @@ def invites(db: DbSession) -> InviteRepository:
 
 def sessions(db: DbSession) -> SessionRepository:
     return SessionRepository(db)
+
+
+def passkeys(db: DbSession) -> PasskeyRepository:
+    return PasskeyRepository(db)
 
 
 def two_factor(db: DbSession) -> TwoFactorRepository:

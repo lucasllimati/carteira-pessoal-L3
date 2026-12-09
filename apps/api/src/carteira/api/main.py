@@ -36,6 +36,7 @@ from carteira.api.routes import (
     market,
     net_worth,
     objectives,
+    passkeys,
     portfolio,
     portfolios,
     reserve,
@@ -105,7 +106,7 @@ def _add_outer_middlewares(app: FastAPI) -> None:
     _private_responses(app)
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None) -> FastAPI:  # noqa: PLR0915 - um include por rota
     settings = settings if settings is not None else get_settings()
     configure_logging(settings.app_log_level)
 
@@ -227,6 +228,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(market.router)
     app.include_router(tax.router)
     app.include_router(two_factor.router)
+    app.include_router(passkeys.account_router)
+    app.include_router(passkeys.auth_router)
     app.include_router(portfolios.router)
     app.include_router(shares.router)
     app.include_router(finance.router)

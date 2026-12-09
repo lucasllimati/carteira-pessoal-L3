@@ -13,6 +13,7 @@ from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from carteira.adapters.persistence.passkeys import PasskeyRepository
 from carteira.adapters.persistence.repositories import (
     AuditRepository,
     InviteRepository,
@@ -30,6 +31,7 @@ from carteira.api.deps import (
     audit,
     client_ip,
     invites,
+    passkeys,
     password_resets,
     require_web_client,
     sessions,
@@ -54,6 +56,7 @@ Audit = Annotated[AuditRepository, Depends(audit)]
 AppSettings = Annotated[Settings, Depends(app_settings)]
 ClientIp = Annotated[str, Depends(client_ip)]
 Resets = Annotated[PasswordResetRepository, Depends(password_resets)]
+Passkeys = Annotated[PasskeyRepository, Depends(passkeys)]
 Invites = Annotated[InviteRepository, Depends(invites)]
 
 _TOO_MANY = "Muitas tentativas. Aguarde alguns minutos e tente de novo."
@@ -285,20 +288,21 @@ def reset_password(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
     user_repo: Users,
     session_repo: Sessions,
     reset_repo: Resets,
+    passkey_repo: Passkeys,
     second_repo: TwoFactor,
     audit_repo: Audit,
     ip: ClientIp,
 ) -> JSONResponse | None:
     """Senha nova com o link de uso único gerado pelo administrador (ADR 0010).
 
-    Encerra todas as sessões e não abre outra: a pessoa entra com a senha nova (e o
-    código do 2FA, que continua ligado). Link inválido, usado ou vencido: mensagem única.
+    Encerra todas as sessões, apaga as passkeys e não abre sessão: a pessoa entra com a
+    senha nova (e o código do 2FA, que continua ligado). Link inválido: mensagem única.
     """
     if not _throttle(request).attempt({f"reset-ip:{ip}": MAX_FAILURES_PER_IP}):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, _TOO_MANY)
     try:
         user_id = passwords.reset_password(
-            passwords.Access(user_repo, session_repo, second_repo, reset_repo),
+            passwords.Access(user_repo, session_repo, second_repo, reset_repo, passkey_repo),
             token=body.token,
             new_password=body.new_password,
             now=datetime.now(UTC),

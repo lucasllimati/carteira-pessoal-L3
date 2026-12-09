@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 
 from carteira.adapters import postgres_backup
 from carteira.adapters.persistence.finance import FinanceRepository
+from carteira.adapters.persistence.passkeys import PasskeyRepository
 from carteira.adapters.persistence.portfolios import PortfolioRepository
 from carteira.adapters.persistence.repositories import (
     AllocationRepository,
@@ -48,6 +49,7 @@ from carteira.api.deps import (
     DbSession,
     app_settings,
     audit,
+    passkeys,
     password_resets,
     person_ledger,
     require_web_client,
@@ -71,6 +73,7 @@ Ledger = Annotated[LedgerRepository, Depends(person_ledger)]
 Audit = Annotated[AuditRepository, Depends(audit)]
 TwoFactor = Annotated[TwoFactorRepository, Depends(two_factor)]
 Resets = Annotated[PasswordResetRepository, Depends(password_resets)]
+Passkeys = Annotated[PasskeyRepository, Depends(passkeys)]
 AppSettings = Annotated[Settings, Depends(app_settings)]
 # `current_user_id` já garantiu que o cookie existe e é válido.
 SessionToken = Annotated[str, Cookie(alias=SESSION_COOKIE)]
@@ -117,6 +120,7 @@ def _account_data(user_repo: Users, session_repo: Sessions, db: DbSession) -> ac
         watchlist=WatchlistRepository(db),
         tax=TaxRepository(db),
         concentration=ConcentrationRepository(db),
+        passkeys=PasskeyRepository(db),
         two_factor=TwoFactorRepository(db),
         portfolios=PortfolioRepository(db),
         profiles=AssetProfileRepository(db),
@@ -196,6 +200,7 @@ def revoke_others(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
     session_repo: Sessions,
     audit_repo: Audit,
     second_repo: TwoFactor,
+    passkey_repo: Passkeys,
     settings: AppSettings,
 ) -> RevokeOut:
     with password_check(request, user_id):
@@ -215,6 +220,8 @@ def revoke_others(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
             password=body.password,
             now=datetime.now(UTC),
         )
+    # Um cadastro de passkey aberto noutro aparelho também cai (as passkeys ficam na lista).
+    passkey_repo.remove_challenges_for(user_id)
     logger.info("other sessions revoked user_id=%s count=%s", user_id, revoked)
     audit_repo.record(user_id, "sessions.revoked", f"{revoked} sessão(ões) encerrada(s)")
     return RevokeOut(revoked=revoked)
@@ -231,6 +238,7 @@ def change_password(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
     audit_repo: Audit,
     second_repo: TwoFactor,
     reset_repo: Resets,
+    passkey_repo: Passkeys,
     settings: AppSettings,
 ) -> None:
     """Troca a senha: pede a atual (e o código, com 2FA), encerra os outros aparelhos e
@@ -251,7 +259,7 @@ def change_password(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
         )
         try:
             token = passwords.change_password(
-                passwords.Access(user_repo, session_repo, second_repo, reset_repo),
+                passwords.Access(user_repo, session_repo, second_repo, reset_repo, passkey_repo),
                 user_id=user_id,
                 current_password=body.current_password,
                 new_password=body.new_password,

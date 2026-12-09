@@ -12,6 +12,7 @@ import { MIN_PASSWORD_LENGTH, newPasswordError } from "@/lib/credentials";
 
 import { ThemePicker } from "@/components/theme-picker";
 
+import { PasskeysCard } from "./passkeys-card";
 import { TwoFactorCard } from "./two-factor-card";
 
 type Outcome = { kind: "idle" } | { kind: "busy" } | { kind: "done" | "error"; message: string };
@@ -376,6 +377,7 @@ export function AccountView() {
       <ThemePicker />
       <ActivityCard />
       <TwoFactorCard state={twoFactor.state} reload={twoFactor.reload} />
+      <PasskeysCard askCode={askCode} />
       <ExportCard />
       <PasswordCard askCode={askCode} />
       <SessionsCard askCode={askCode} />
@@ -426,6 +428,12 @@ const ACTION_LABEL: Record<string, string> = {
   "2fa.recovery_codes": "Novos códigos de recuperação",
   "2fa.recovery_used": "Entrada com código de recuperação",
   "2fa.code_failed": "Senha certa, mas código errado no login",
+  "passkey.added": "Passkey cadastrada",
+  "passkey.renamed": "Passkey renomeada",
+  "passkey.removed": "Passkey removida",
+  "passkey.login": "Entrada com passkey",
+  "passkey.refused": "Passkey recusada no login",
+  "passkey.cloned": "Passkey recusada: possível cópia",
   "share.granted": "Carteira compartilhada",
   "share.received": "Carteira compartilhada com você",
   "share.viewed": "Carteira compartilhada aberta",

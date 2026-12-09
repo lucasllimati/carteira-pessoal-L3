@@ -6,6 +6,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Final
 
+from carteira.adapters.persistence.passkeys import PasskeyRepository
 from carteira.adapters.persistence.portfolios import PortfolioRepository
 from carteira.adapters.persistence.repositories import (
     AllocationRepository,
@@ -74,7 +75,8 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v26: + vencimento e taxa dos investimentos, objetivos, etiquetas e "conferido".
 # v27: + liquidações de aluguel (`lending_settlements`).
 # v28: + limites de concentração (`concentration_limits`).
-EXPORT_VERSION: Final = 28
+# v29: + passkeys (`passkeys`: nome, quando, último uso, sincronizada; nunca a chave).
+EXPORT_VERSION: Final = 29
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -120,6 +122,7 @@ class AccountData:
     lending: LendingRepository
     asset_goals: AssetGoalRepository
     shares: ShareRepository
+    passkeys: PasskeyRepository
 
 
 def _notes_export(notes: BrokerageNoteRepository, user_id: uuid.UUID) -> list[JsonValue]:
@@ -450,6 +453,16 @@ def _holdings_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonVal
             "enabled": (totp := data.two_factor.get(user_id)) is not None
             and totp.enabled_at is not None,
         },
+        # Só o que a pessoa vê na tela; a chave pública e o id da credencial ficam de fora.
+        "passkeys": [
+            {
+                "name": row.name,
+                "created_at": row.created_at.isoformat(),
+                "last_used_at": row.last_used_at.isoformat() if row.last_used_at else None,
+                "backed_up": row.backed_up,
+            }
+            for row in data.passkeys.list_for(user_id)
+        ],
         "tax_opening_losses": [
             {"pool": row.pool, "amount": str(row.amount)} for row in data.tax.list_rows(user_id)
         ],
