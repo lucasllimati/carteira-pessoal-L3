@@ -13,7 +13,7 @@ Nomes conferidos no código em 2026-12-07. Classes de domínio ficam em `apps/ap
 | Custos da operação | `fees` | Corretagem, emolumentos e taxa de liquidação somados (somados ao custo na compra, abatidos na venda) |
 | Desdobramento / grupamento | `Split` (`from_quantity`, `to_quantity`) | Cada `from_quantity` ações viram `to_quantity`, mantendo o custo total |
 | Evento corporativo | `CorporateEvent` / `CorporateEventKind` (`split`, `reverse_split`, `bonus`, `subscription`) | Evento da empresa que muda a quantidade; bonificação e subscrição ficam com custo a informar (`cost_pending`) |
-| Day trade | `UnsupportedOperationError` | Compra e venda do mesmo ativo no mesmo dia; ainda recusado pelo motor de posição |
+| Day trade | `SaleResult.day_trade`, `TaxPool.DAY_TRADE` | Compra e venda do mesmo ativo no mesmo dia; a quantidade casada fica fora do preço médio e tem apuração própria (20%) |
 | Data-ex / data-com | `ex_date` | No provento, a data com usada para saber a quantidade com direito |
 | Ledger | `build_portfolio` | Lançamentos canônicos, a fonte da verdade; posição, PM e IR são derivados dele |
 | Posição | `Position` | Quantidade e custo total de um ativo (derivado) |

@@ -94,7 +94,7 @@
 | `domain/test_bounds.py` | Datas entre 1970 e 2100, códigos de ativo ASCII sem espaço, invisíveis ou largura total. |
 | `domain/test_calendar.py` | `YearMonth`: navegação entre anos, último dia, validação. |
 | `domain/test_classes.py` | Sugestão de classe por ticker e moeda, classes por moeda, inclusive as sem código na bolsa. |
-| `domain/test_corporate_events.py` | Desdobro, grupamento, bonificação e subscrição com e sem custo, custo pendente que segue as vendas, ordem na mesma data e `apply_candidates`: recusa com motivo, day trade, candidato que quebraria um salvo. |
+| `domain/test_corporate_events.py` | Desdobro, grupamento, bonificação e subscrição com e sem custo, custo pendente que segue as vendas, ordem na mesma data e `apply_candidates`: recusa com motivo, day trade aceito (e a sobra sem posição recusada), candidato que quebraria um salvo. |
 | `domain/test_history.py` | Aportes, vendas pelo líquido, valor aplicado, meses vazios, moedas separadas, `replay` igual ao `build_portfolio`. |
 | `domain/test_holdings.py` | Investimentos por valor: períodos entre saldos com Modified Dietz, valor de partida e capital desconhecido; saldo, rendimento, resgate acima do valor, encerramento, rendimento mensal por Simple Dietz, meta da reserva; propriedade "valor = aportes − resgates + rendimento e nunca negativo". |
 | `domain/test_fixed_income.py` | Dias úteis, faixas do indexador, premissas (CDI anualizado, IPCA encadeado), base da curva, projeção prefixada, % do CDI, IPCA +, CDI publicado nos dias passados, fluxos de datas diferentes, valor nunca menor com taxa positiva (hypothesis) e o valor do Tesouro. |
@@ -102,7 +102,7 @@
 | `domain/test_ledger.py` | Validações de `Trade`/`Split`, conversão de `side`, datas. |
 | `domain/test_metrics.py` | Resultado com proventos, distância até o preço teto, proventos por ação com o mesmo pagamento em várias corretoras e pagamento futuro fora, e teto Bazin, cotação × preço médio. |
 | `domain/test_money.py` | Aritmética e validações de `Money`. |
-| `domain/test_position.py` | Compra, venda, reabertura, desdobramento/grupamento 3:1, data-ex, day trade recusado, moedas, contexto decimal, imutabilidade, mensagens sem valores. |
+| `domain/test_position.py` | Compra, venda, reabertura, desdobramento/grupamento 3:1, data-ex, day trade (fora do PM, sobra de compra ou de venda, ordem de importação, moedas, `replay` em duas partes), moedas, contexto decimal, imutabilidade, mensagens sem valores. |
 | `domain/test_position_properties.py` | Invariantes com hypothesis sobre sequências de compras, vendas e eventos. |
 | `domain/test_profile.py` | Região automática, limpeza e recusa dos textos do cadastro. |
 | `domain/test_rebalance.py` | Plano de aporte por classe ou ativo: déficits, centavos exatos, metas inválidas, ativos fora por preço teto, pesos quando ninguém falta; propriedades com hypothesis. |

@@ -5,7 +5,7 @@ Validado em 20/11/2026 nas fontes oficiais. `confirmado` = conferido; `aberta` =
 | Categoria | Alíquota | Isenção | IRRF | Compensação | Fonte | Status |
 | --- | --- | --- | --- | --- | --- | --- |
 | Ações, operações comuns | 15% | Alienações de ações no mês ≤ R$ 20.000 (só ações; ouro tem limite próprio) | 0,005% da alienação | Com qualquer operação comum (à vista, opções, futuro, termo) | Lei 11.033/2004, arts. 2º, II e 3º, I; IN RFB 1.585/2015, arts. 57, 59, 63 e 64; Perguntão 2026, perguntas 706, 707 e 709 | confirmado |
-| Day trade | 20% | Nenhuma | 1% do resultado | Só com day trade | IN RFB 1.585/2015, art. 65 | confirmado (não implementado: o ledger recusa day trade) |
+| Day trade | 20% | Nenhuma | 1% do resultado positivo do dia (perdas do mesmo dia compensam; sem dispensa de R$ 1); abate o imposto do mês e dos meses seguintes até dezembro | Só com day trade | Lei 11.033/2004, art. 2º, I; Lei 9.959/2000, art. 8º; IN RFB 1.585/2015, art. 65; Perguntão 2026, perguntas 705, 706, 709 e 712 a 715 (conferido em 08/12/2026) | confirmado (casamento pela ordem e mesma corretora: dúvida 5; FII: dúvida 26) |
 | FII / Fiagro | 20% | Nenhuma | 0,005% da alienação | Só com FII/Fiagro | Lei 8.668/1993, arts. 18 e 20-D; IN RFB 1.585/2015, arts. 37 e 63 | confirmado (Fiagro: compensação parcial, dúvida 13) |
 | ETF de renda variável | 15% | Nenhuma (não entra no limite) | 0,005% | Com operações comuns | IN RFB 1.585/2015, arts. 27, 56 e 59, § 2º | confirmado |
 | BDR | 15% | Nenhuma | 0,005% | Com operações comuns | Solução de Consulta Cosit 39/2022 | confirmado |
