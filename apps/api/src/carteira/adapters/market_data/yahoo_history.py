@@ -98,13 +98,16 @@ def parse_dividends(
             if not isinstance(stamp, int) or isinstance(stamp, bool):
                 raise InvalidHistoryError("dividend")
             amount = _price(item.get("amount"))
+            if stamp > datetime.now(tz=UTC).timestamp() + 86_400:
+                continue  # data-ex futura já anunciada: ainda não é histórico
             day = _local_date(stamp, offset)
             if amount is None or day is None or not start <= day <= end:
                 continue
             unadjusted = _price(amount * factors[bisect_right(split_days, day)])
             if unadjusted is not None:
                 by_day[day] = by_day.get(day, Decimal(0)) + unadjusted
-    return sorted(by_day.items())
+    # A soma do dia passa pela mesma faixa (vários valores perto do teto não estouram).
+    return [(day, total) for day, value in sorted(by_day.items()) if (total := _price(value))]
 
 
 def _series(result: Mapping[str, object]) -> tuple[list[int], list[object]]:

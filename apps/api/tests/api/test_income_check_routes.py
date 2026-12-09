@@ -66,7 +66,7 @@ def test_check_lists_missing_and_different_without_changing_anything(
     setup_ana(api)
     before = api.get("/income").json()["events"]
 
-    response = api.get("/income/yahoo-check?months=12")
+    response = api.get("/income/yahoo-check?months=12", headers=WEB)
 
     assert response.status_code == 200, response.text
     body = response.json()
@@ -87,7 +87,7 @@ def test_check_only_sees_and_sends_the_session_users_data(
     setup_ana(api)
     login_as(api, "bia@example.com")
 
-    response = api.get("/income/yahoo-check")
+    response = api.get("/income/yahoo-check", headers=WEB)
 
     assert response.status_code == 200
     assert response.json()["items"] == []
@@ -97,6 +97,17 @@ def test_check_only_sees_and_sends_the_session_users_data(
 
 def test_check_needs_a_session_and_a_valid_period(api: TestClient, fake: FakeDividends) -> None:
     api.cookies.clear()
-    assert api.get("/income/yahoo-check").status_code == 401
+    assert api.get("/income/yahoo-check", headers=WEB).status_code == 401
     login_as(api, "ana@example.com")
-    assert api.get("/income/yahoo-check?months=61").status_code == 422
+    assert api.get("/income/yahoo-check?months=61", headers=WEB).status_code == 422
+
+
+def test_check_without_the_web_client_header_sends_nothing(
+    api: TestClient, fake: FakeDividends
+) -> None:
+    setup_ana(api)
+
+    response = api.get("/income/yahoo-check", headers={"sec-fetch-site": "cross-site"})
+
+    assert response.status_code == 403
+    assert fake.asked == []

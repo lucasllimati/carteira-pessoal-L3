@@ -41,7 +41,12 @@ from carteira.api.deps import (
     resolve_portfolio,
 )
 from carteira.api.formatting import cents, money_out, pct_out, plain
-from carteira.api.report_gate import ReportBusyError, ReportGate, get_income_sync_gate
+from carteira.api.report_gate import (
+    ReportBusyError,
+    ReportGate,
+    get_income_check_gate,
+    get_income_sync_gate,
+)
 from carteira.api.routes.holdings import ClassName
 from carteira.api.routes.portfolio import yahoo_provider
 from carteira.application import income as income_cases
@@ -598,20 +603,40 @@ def _check_item_out(item: CheckItem) -> CheckItemOut:
     )
 
 
-@router.get("/yahoo-check")
-def yahoo_check(  # noqa: PLR0917 - repositórios, provedor e o período
-    user_id: CurrentUserId,
-    repo: Ledger,
-    income_repo: Income,
-    today: Today,
+@router.get("/yahoo-check", dependencies=[Depends(require_web_client)])
+def yahoo_check(  # noqa: PLR0917 - sessão, provedor, trava, data e período
+    user_id: Annotated[uuid.UUID, Depends(logged_in_user_id)],
+    factory: Annotated[sessionmaker[Session], Depends(get_session_factory)],
     provider: Annotated[DividendHistoryProvider, Depends(get_dividend_provider)],
+    gate: Annotated[ReportGate, Depends(get_income_check_gate)],
+    today: Today,
     months: Annotated[int, Query(ge=1, le=check_cases.MAX_MONTHS)] = 24,
+    x_carteira_portfolio: PortfolioHeader = None,
 ) -> IncomeCheckOut:
-    """Diferenças entre os proventos lançados e os do Yahoo (só leitura, opt-in)."""
+    """Diferenças entre os proventos lançados e os do Yahoo (só leitura, opt-in pelo
+    clique). Lê numa transação curta e chama o Yahoo sem conexão do banco aberta."""
     try:
-        result = check_cases.check_income(
-            repo, income_repo, user_id, provider, today=today, months=months
-        )
+        with gate.slot(user_id):
+            with transaction(factory) as session:
+                portfolio_id = resolve_portfolio(
+                    PortfolioRepository(session), user_id, x_carteira_portfolio
+                )
+                data = check_cases.load_check_input(
+                    LedgerRepository(session, portfolio_id),
+                    IncomeRepository(session, portfolio_id),
+                    user_id,
+                    today=today,
+                    months=months,
+                )
+            result = check_cases.check_income(data, provider, today=today)
+    except ReportBusyError as busy:
+        if busy.per_user:
+            raise HTTPException(
+                status.HTTP_429_TOO_MANY_REQUESTS, "A conferência já está rodando."
+            ) from None
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE, "Servidor ocupado. Tente de novo em instantes."
+        ) from None
     except (DomainError, ArithmeticError):
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,

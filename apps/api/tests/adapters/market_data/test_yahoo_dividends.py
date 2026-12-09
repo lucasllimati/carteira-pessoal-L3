@@ -95,3 +95,9 @@ def test_absurd_amounts_are_skipped() -> None:
     found, _ = dividends_of(body([(date(2025, 3, 3), -1), (date(2025, 4, 1), 1e12)]))
 
     assert found == []
+
+
+def test_future_ex_date_is_skipped_without_failing_the_asset() -> None:
+    found, _ = dividends_of(body([(date(2025, 3, 3), 0.1), (date(2100, 1, 4), 0.2)]))
+
+    assert found == [(date(2025, 3, 3), Decimal("0.10000000"))]
