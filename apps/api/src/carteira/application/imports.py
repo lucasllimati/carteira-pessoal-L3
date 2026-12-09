@@ -14,8 +14,8 @@ Dois tipos de arquivo:
   e a transação inteira é desfeita. Desfazer a importação confere só os ativos dela;
 - extrato de Movimentação da B3: compras e vendas (liquidações), eventos, proventos e
   renda fixa. Como o extrato costuma começar no meio do histórico, o que não fecha
-  (venda sem compra anterior, desdobro de ativo que veio de outra corretora, day
-  trade) é recusado com o motivo e o resto entra (`apply_candidates`).
+  (venda sem compra anterior, desdobro de ativo que veio de outra corretora) é
+  recusado com o motivo e o resto entra (`apply_candidates`).
 
 Toda importação e exclusão fica na auditoria (nome do arquivo e contagens, sem valores).
 """

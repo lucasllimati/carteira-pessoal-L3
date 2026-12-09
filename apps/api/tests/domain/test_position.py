@@ -7,6 +7,7 @@ from carteira.domain.errors import (
     CurrencyMismatchError,
     InsufficientPositionError,
     InvalidTransactionError,
+    UnsupportedOperationError,
 )
 from carteira.domain.ledger import Split, Trade, TradeSide
 from carteira.domain.money import Currency, Money
@@ -220,6 +221,17 @@ def test_day_trade_sale_larger_than_the_day_and_the_position_is_rejected() -> No
         build_portfolio([buy(D2, "PETR4", "10", "10.00"), sell(D2, "PETR4", "15", "11.00")])
 
 
+def test_day_trade_outside_reais_is_rejected() -> None:
+    usd = Money(Decimal("2"), Currency.USD)
+    entries = [
+        Trade(D2, "AAPL", TradeSide.BUY, Decimal("1"), usd, Money.zero(Currency.USD)),
+        Trade(D2, "AAPL", TradeSide.SELL, Decimal("1"), usd, Money.zero(Currency.USD)),
+    ]
+
+    with pytest.raises(UnsupportedOperationError):
+        build_portfolio(entries)
+
+
 def test_day_trade_in_mixed_currencies_is_rejected() -> None:
     usd_sell = Trade(
         trade_date=D2,
@@ -230,7 +242,7 @@ def test_day_trade_in_mixed_currencies_is_rejected() -> None:
         fees=Money(Decimal("0"), Currency.USD),
     )
 
-    with pytest.raises(CurrencyMismatchError):
+    with pytest.raises(UnsupportedOperationError):
         build_portfolio([buy(D2, "PETR4", "10", "10.00"), usd_sell])
 
 

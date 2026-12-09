@@ -148,13 +148,14 @@ def tax_report_from(data: TaxData) -> TaxReport:
     settlement = {id(entry) for entry, flag in data.flagged if flag}
     sales: list[TaxableSale] = []
     outside: list[OutsideSale] = []
-    for step in replay(data.entries):
-        if not isinstance(step.entry, Trade):
-            continue
-        trade = step.entry
-        # Venda com day trade: a nota não separa o IRRF de cada parte, então as duas
-        # ficam estimadas (a tela avisa que o mês com day trade é para conferir).
-        withheld = None if step.day_trade is not None else data.withheld.get(id(trade))
+    steps = [
+        (trade, step) for step in replay(data.entries) if isinstance(trade := step.entry, Trade)
+    ]
+    # Num dia com day trade, o IRRF impresso na nota mistura o 1% do day trade com o
+    # 0,005% e é repartido entre todas as vendas: as vendas do dia ficam estimadas.
+    day_trade_days = {trade.trade_date for trade, step in steps if step.day_trade is not None}
+    for trade, step in steps:
+        withheld = None if trade.trade_date in day_trade_days else data.withheld.get(id(trade))
         for result in step.sales:  # só venda gera resultado
             asset_class = data.classes[trade.ticker]
             reason = _outside_reason(trade, asset_class)

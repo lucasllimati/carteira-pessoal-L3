@@ -166,3 +166,21 @@ def test_ledger_day_trade_reaches_the_monthly_tax_and_fii_stays_outside() -> Non
     assert outside.ticker == "HGLG11"
     assert outside.day_trade is True
     assert outside.reason == FII_DAY_TRADE
+
+
+@pytest.mark.fiscal
+def test_day_trade_withholding_left_offsets_the_next_months_of_the_year() -> None:
+    """daytrade-005. IN RFB 1.585/2015, art. 65, §§ 8º e 9º; Perguntão 2026, p. 714."""
+    months = monthly_tax(
+        [
+            sale(date(2026, 1, 5), gross="2000.00", profit="100.00", day_trade=True),
+            sale(date(2026, 1, 6), gross="2000.00", profit="-200.00", day_trade=True),
+            sale(date(2026, 2, 10), gross="30000.00", profit="1000.00"),
+        ]
+    )
+
+    january, february = months
+    assert january.withholding_day_trade == brl("1.00")
+    assert january.withholding_left == brl("1.00")
+    assert february.withholding_used == brl("2.50")  # 1,50 do mês + 1,00 de janeiro
+    assert february.darf == brl("147.50")

@@ -209,6 +209,21 @@ def test_candidate_day_trade_selling_more_than_held_is_rejected() -> None:
     assert [index for index, _ in outcome.rejected] == [1]
 
 
+def test_rejected_day_trade_candidate_does_not_change_the_day_match() -> None:
+    # A venda de 20 no dia não cabe e sai; sem ela, a compra de 10 vai para a posição e a
+    # venda do dia seguinte cabe.
+    candidates = [
+        buy(D1, "ITSA4", "10", "10"),
+        sell(D1, "ITSA4", "20", "11"),
+        sell(D2, "ITSA4", "10", "12"),
+    ]
+
+    outcome = apply_candidates([], candidates)
+
+    assert outcome.accepted == (0, 2)
+    assert [index for index, _ in outcome.rejected] == [1]
+
+
 def test_inconsistent_saved_ledger_raises() -> None:
     existing = [buy(D1, "ITSA4", "1", "10"), sell(D2, "ITSA4", "2", "10")]
 

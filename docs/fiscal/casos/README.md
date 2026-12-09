@@ -36,3 +36,4 @@ Um arquivo por caso: fonte, vigência, entrada, cálculo e resultado esperado. C
 | `daytrade-002-prejuizo-so-com-day-trade.md` | Prejuízo de day trade só abate lucro de day trade |
 | `daytrade-003-irrf-do-dia.md` | O IRRF de 1% olha o resultado de cada dia, com as perdas do dia |
 | `daytrade-004-limite-dos-20-mil.md` | Venda em day trade conta no limite de R$ 20 mil das ações |
+| `daytrade-005-irrf-que-sobra.md` | O IRRF de day trade que sobra abate os meses seguintes do ano |

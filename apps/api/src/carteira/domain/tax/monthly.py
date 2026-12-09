@@ -1,4 +1,4 @@
-"""Apuração mensal do IR de renda variável no Brasil (operações comuns e FII).
+"""Apuração mensal do IR de renda variável no Brasil (operações comuns, FII e day trade).
 
 Mecânica (fontes em `rules.py` e nos casos de `docs/fiscal/casos/`):
 
@@ -327,8 +327,12 @@ def _day_trade_withholding(items: tuple[TaxableSale, ...], day: date) -> Money:
         for item in items:
             if item.day_trade:
                 by_day[item.day] += item.profit.amount
-        raw = sum((max(net, Decimal(0)) * rate for net in by_day.values()), Decimal(0))
-    return Money(_cents(raw, CREDIT_ROUNDING), BRL)
+        # Retido dia a dia: cada dia vai a centavos para baixo (crédito do lado seguro).
+        total = sum(
+            (_cents(max(net, Decimal(0)) * rate, CREDIT_ROUNDING) for net in by_day.values()),
+            Decimal(0),
+        )
+    return Money(total, BRL)
 
 
 def _total(values: Iterable[Money]) -> Money:

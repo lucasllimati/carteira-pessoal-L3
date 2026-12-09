@@ -20,7 +20,9 @@ Regras:
   não depende da ordem de importação (a B3 não informa a sequência intradiária; a
   regra oficial casa pela ordem dos negócios, dúvida 5 de docs/fiscal/duvidas.md).
   A sobra de um lado só (compra a mais entra na posição pelo custo médio do dia;
-  venda a mais sai da posição pelo preço médio) segue como operação comum.
+  venda a mais sai da posição pelo preço médio) segue como operação comum. Só em
+  reais (bolsa no Brasil): no exterior, ou com moedas misturadas, compra e venda no
+  mesmo dia são recusadas (`UnsupportedOperationError`), sem regra para o custo.
 - Posição zerada sai das posições abertas. Venda a descoberto não é suportada.
 - Contas no contexto DOMAIN_DECIMAL_CONTEXT (34 dígitos significativos).
 """
@@ -49,7 +51,7 @@ from carteira.domain.ledger import (
     Trade,
     TradeSide,
 )
-from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Money
+from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency, Money
 
 # Na mesma data: eventos antes das negociações, em ordem fixa por tipo (a ordem da
 # lista, que vem do banco, não pode mudar o resultado).
@@ -167,7 +169,7 @@ class _DayGroup:
 
 
 def _day_groups(entries: Sequence[LedgerEntry]) -> dict[_DayKey, _DayGroup | None]:
-    """Dias com compra e venda do mesmo ticker; None = moedas misturadas no dia."""
+    """Dias com compra e venda do mesmo ticker; None = fora de reais (sem suporte)."""
     trades: defaultdict[_DayKey, list[Trade]] = defaultdict(list)
     for entry in entries:
         if isinstance(entry, Trade):
@@ -177,10 +179,12 @@ def _day_groups(entries: Sequence[LedgerEntry]) -> dict[_DayKey, _DayGroup | Non
         for key, items in trades.items():
             if {item.side for item in items} != set(TradeSide):
                 continue
-            if len({item.unit_price.currency for item in items}) > 1:
+            currencies = {item.unit_price.currency for item in items}
+            if currencies != {Currency.BRL}:
+                # Moedas misturadas, ou day trade fora da B3 (exterior): sem regra.
                 groups[key] = None
                 continue
-            currency = items[0].unit_price.currency
+            currency = Currency.BRL
             zero = Money.zero(currency)
             buys = [item for item in items if item.side is TradeSide.BUY]
             sells = [item for item in items if item.side is TradeSide.SELL]
@@ -239,8 +243,11 @@ class _Engine:
 
     def _apply_day_trade(self, trade: Trade, group: _DayGroup | None) -> ReplayStep:
         if group is None:
-            raise CurrencyMismatchError(
-                f"Compra e venda de {trade.ticker} no mesmo dia em moedas diferentes."
+            raise UnsupportedOperationError(
+                f"Compra e venda de {trade.ticker} no mesmo dia (day trade) só são "
+                "suportadas em reais.",
+                ticker=trade.ticker,
+                trade_date=trade.trade_date,
             )
         if trade.side is TradeSide.BUY:
             matched = min(trade.quantity, group.buys_left)
@@ -362,23 +369,14 @@ class _Budget:
 def _check_ticker(
     saved: list[_Tagged], new: list[_Tagged], rejected: dict[int, str], budget: _Budget
 ) -> None:
-    if _run(saved + new, rejected, skip_failed_candidates=True) is None:
+    if _first_pass(saved, new, rejected, budget) is None:
         return
     # Um lançamento salvo deixou de caber. Sem candidatos ele cabe? Se não, o ledger
     # salvo já estava inconsistente: erro, como em `build_portfolio`.
     base = _run(saved, {}, skip_failed_candidates=False)
     if base is not None:
         raise base[1]
-    work = len(new) * (len(saved) + len(new))
-    if work > budget.left:
-        ticker = saved[0][0].ticker if saved else new[0][0].ticker
-        raise UnsupportedOperationError(
-            f"Lançamentos demais de {ticker} conflitam com os já salvos. Desfaça a "
-            "importação anterior deste período e importe de novo.",
-            ticker=ticker,
-            trade_date=_date_and_rank(new[0][0])[0],
-        )
-    budget.left -= work
+    _spend(budget, len(new) * (len(saved) + len(new)), saved, new)
     # Decide candidato a candidato, na ordem: entra só o que mantém tudo cabendo.
     accepted: list[_Tagged] = []
     for item in sorted(new, key=_tagged_order):
@@ -391,6 +389,50 @@ def _check_ticker(
         else:
             failed_index, error = failure
             rejected[index] = str(error) if failed_index == index else BREAKS_SAVED_REASON
+
+
+def _spend(budget: _Budget, work: int, saved: list[_Tagged], new: list[_Tagged]) -> None:
+    if work > budget.left:
+        ticker = saved[0][0].ticker if saved else new[0][0].ticker
+        raise UnsupportedOperationError(
+            f"Lançamentos demais de {ticker} conflitam com os já salvos. Desfaça a "
+            "importação anterior deste período e importe de novo.",
+            ticker=ticker,
+            trade_date=_date_and_rank(new[0][0])[0],
+        )
+    budget.left -= work
+
+
+def _first_pass(
+    saved: list[_Tagged], new: list[_Tagged], rejected: dict[int, str], budget: _Budget
+) -> tuple[int | None, DomainError] | None:
+    """Aplica tudo pulando os candidatos que não cabem.
+
+    Um candidato recusado num dia de day trade mudaria a quantidade casada daquele dia:
+    refaz sem ele (cada volta gasta do orçamento), até nenhuma recusa nova mexer num dia
+    de day trade. Assim o estado segue mesmo como se o recusado não existisse.
+    """
+    items = saved + new
+    days = set(_day_groups([entry for entry, _ in items]))
+    dropped: dict[int, str] = {}  # recusados em dia de day trade: saem da próxima volta
+    while True:
+        local: dict[int, str] = {}
+        kept = [item for item in items if item[1] is None or item[1] not in dropped]
+        failure = _run(kept, local, skip_failed_candidates=True)
+        in_day_trade = {
+            index: local[index]
+            for entry, index in new
+            if index is not None
+            and index in local
+            and isinstance(entry, Trade)
+            and (entry.trade_date, entry.ticker) in days
+        }
+        if failure is not None or not in_day_trade:
+            rejected.update(dropped)
+            rejected.update(local)
+            return failure
+        dropped.update(in_day_trade)
+        _spend(budget, len(items), saved, new)
 
 
 def _run(

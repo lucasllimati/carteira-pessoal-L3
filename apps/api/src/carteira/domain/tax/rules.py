@@ -114,7 +114,7 @@ RATES: dict[TaxPool, tuple[Versioned[Decimal], ...]] = {
             None,
             (
                 LegalSource("Lei 11.033/2004, art. 2º, I", _LEI_11033),
-                LegalSource("IN RFB 1.585/2015, art. 65, § 11", _IN_1585),
+                LegalSource("IN RFB 1.585/2015, art. 65, §§ 10 e 11", _IN_1585),
                 LegalSource("Perguntas e Respostas IRPF 2026, pergunta 706", _PERGUNTAO_2026),
             ),
         ),
@@ -149,7 +149,8 @@ WITHHOLDING_RATE: tuple[Versioned[Decimal], ...] = (
 
 # IRRF de 1% sobre o resultado positivo do day trade no dia (perdas do mesmo dia
 # compensam; sem dispensa por valor mínimo). Abate o imposto do mês e, se sobrar, o dos
-# meses seguintes até dezembro (art. 65, §§ 1º, 4º, 8º e 9º; perguntas 712, 714 e 715).
+# meses seguintes até dezembro (IN RFB 1.585/2015, art. 65, caput e §§ 1º, 4º, 8º e 9º;
+# Perguntão 2026, perguntas 712, 714 e 715).
 # A Lei 9.959/2000 é anterior, mas o app só tem regras a partir de 2005.
 _LEI_9959 = "https://www.planalto.gov.br/ccivil_03/leis/l9959.htm"
 DAY_TRADE_WITHHOLDING_RATE: tuple[Versioned[Decimal], ...] = (
@@ -159,8 +160,10 @@ DAY_TRADE_WITHHOLDING_RATE: tuple[Versioned[Decimal], ...] = (
         None,
         (
             LegalSource("Lei 9.959/2000, art. 8º", _LEI_9959),
-            LegalSource("IN RFB 1.585/2015, art. 65, caput e §§ 1º, 4º e 8º", _IN_1585),
-            LegalSource("Perguntas e Respostas IRPF 2026, perguntas 712 e 714", _PERGUNTAO_2026),
+            LegalSource("IN RFB 1.585/2015, art. 65, caput e §§ 1º, 4º, 8º e 9º", _IN_1585),
+            LegalSource(
+                "Perguntas e Respostas IRPF 2026, perguntas 712, 714 e 715", _PERGUNTAO_2026
+            ),
         ),
     ),
 )
