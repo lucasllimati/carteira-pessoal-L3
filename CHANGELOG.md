@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.46.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.45.0...v1.46.0) (2026-12-09)
+
+
+### Features
+
+* **holdings:** marcação na curva da renda fixa e preços do Tesouro Transparente ([ed65007](https://github.com/lucasllimati/carteira-pessoal-L3/commit/ed650076b1877652ec9bd54ccfa77a62df2eaa51))
+* **security:** audit retention, second backup copy and master key rotation ([8efe023](https://github.com/lucasllimati/carteira-pessoal-L3/commit/8efe023a62c88e53c389ee960bdee40e13757d9f))
+
+
+### Bug Fixes
+
+* **holdings:** plain decimal indexer rate and exact IPCA+ projection test ([21065ae](https://github.com/lucasllimati/carteira-pessoal-L3/commit/21065ae23e0f8a34fe069133430b0c09858ec297))
+* **holdings:** plain decimal indexer rate and exact IPCA+ projection test ([f458b75](https://github.com/lucasllimati/carteira-pessoal-L3/commit/f458b75e03ee4971b3a72a33533bbf61e8759682))
+
 ## [1.46.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.45.0...v1.46.0) (2026-12-08)
 
 
