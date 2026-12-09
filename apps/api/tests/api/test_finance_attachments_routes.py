@@ -1,6 +1,7 @@
 """Comprovantes nos lançamentos de Finanças: tipo pelos magic bytes, cifrado no banco, só
 para a dona, apagado com o lançamento, listado na exportação. Arquivos sintéticos."""
 
+from datetime import datetime
 from typing import Any
 
 import pytest
@@ -182,15 +183,15 @@ def test_the_export_lists_the_receipts_without_their_content(api: TestClient) ->
     body = api.get("/account/export", headers=WEB).json()
 
     assert body["version"] == 29
-    assert body["finance"]["attachments"] == [
-        {
-            "id": created["id"],
-            "transaction_id": tx,
-            "kind": "pdf",
-            "size_bytes": len(PDF),
-            "created_at": created["created_at"],
-        }
-    ]
+    [listed] = body["finance"]["attachments"]
+    when = listed.pop("created_at")
+    assert listed == {
+        "id": created["id"],
+        "transaction_id": tx,
+        "kind": "pdf",
+        "size_bytes": len(PDF),
+    }
+    assert datetime.fromisoformat(when) == datetime.fromisoformat(created["created_at"])
     assert "SEGREDO-FICTICIO" not in str(body)
 
 
