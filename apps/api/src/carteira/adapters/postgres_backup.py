@@ -6,14 +6,18 @@ em `core/backup.py`).
   container são validados antes de virar argumento.
 - A **conferência** restaura num container descartável, **sem rede** e longe do banco de
   produção (`docker run --rm --network none`), apagado no fim mesmo se algo falhar.
+- A **segunda cópia** (opcional) copia o arquivo já cifrado para outra pasta, com a mesma
+  retenção.
 - A **restauração** manda o dump por stdin (nenhum arquivo em claro no disco) e só num
   banco vazio.
 - As mensagens de erro não repetem a saída do banco (que pode ter dados).
 """
 
 import logging
+import os
 import re
 import secrets
+import shutil
 import subprocess
 import time
 from dataclasses import dataclass, field
@@ -43,6 +47,7 @@ _CONTAINER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}")
 _TIMEOUT_SECONDS = 600
 _READY_SECONDS = 60
 _PARTIAL = ".parcial"
+_BINARY = getattr(os, "O_BINARY", 0)  # Windows: sem tradução de fim de linha
 
 
 @dataclass(frozen=True, slots=True)
@@ -120,6 +125,22 @@ def write(folder: Path, sealed: bytes, *, now: datetime) -> Path:
     target = folder / backup_name(now)
     partial = target.with_name(target.name + _PARTIAL)
     partial.write_bytes(sealed)
+    partial.replace(target)
+    return target
+
+
+def copy(written: Path, folder: Path) -> Path:
+    """Segunda cópia (D4): o **mesmo arquivo já cifrado**, byte a byte, gravado na outra
+    pasta do mesmo jeito atômico (temporário e depois renomeado). Nada é decifrado."""
+    folder.mkdir(parents=True, exist_ok=True)
+    for stale in folder.glob(f"carteira-*{_PARTIAL}"):
+        stale.unlink(missing_ok=True)
+    target = folder / written.name
+    partial = target.with_name(target.name + _PARTIAL)
+    # O_EXCL: nunca segue um link plantado com o nome do temporário.
+    descriptor = os.open(partial, os.O_WRONLY | os.O_CREAT | os.O_EXCL | _BINARY, 0o600)
+    with os.fdopen(descriptor, "wb") as out, written.open("rb") as source:
+        shutil.copyfileobj(source, out)
     partial.replace(target)
     return target
 

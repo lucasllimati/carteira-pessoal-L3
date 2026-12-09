@@ -19,7 +19,7 @@ from carteira.api.throttle import MAX_FAILURES, LoginThrottle
 from carteira.application import account
 from carteira.application import two_factor as second_step
 from carteira.core.config import Settings
-from carteira.core.crypto import DecryptionError, master_key_ready
+from carteira.core.crypto import DecryptionError, Keys, master_key_ready
 from carteira.core.security import HashingBusyError
 
 _TOO_MANY = "Muitas tentativas. Aguarde alguns minutos e tente de novo."
@@ -48,20 +48,19 @@ def password_check(request: Request, user_id: uuid.UUID) -> Iterator[None]:
     throttle.reset(key)
 
 
-def master_key(settings: Settings) -> str:
-    """A chave mestra do ambiente, ou 503 com a explicação (nunca um erro genérico)."""
-    key = settings.app_master_key.get_secret_value()
-    if not master_key_ready(key):
+def master_key(settings: Settings) -> Keys:
+    """As chaves do ambiente, ou 503 com a explicação (nunca um erro genérico)."""
+    if not master_key_ready(settings.app_master_key.get_secret_value()):
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,
             "A verificação em duas etapas precisa da chave de cifra do servidor "
             "(APP_MASTER_KEY). Configure-a e reinicie a API.",
         )
-    return key
+    return settings.keys
 
 
 @contextmanager
-def code_check(request: Request, user_id: uuid.UUID, settings: Settings) -> Iterator[str]:
+def code_check(request: Request, user_id: uuid.UUID, settings: Settings) -> Iterator[Keys]:
     """Bloco de uma operação do 2FA: entrega a chave mestra e traduz os erros."""
     master = master_key(settings)
     key = f"2fa-code:{user_id}"
@@ -95,5 +94,5 @@ def confirm_code_if_enabled(
         return
     with code_check(request, user_id, settings) as master:
         second_step.confirm_if_enabled(
-            users, repo, user_id, code=code, master_key=master, now=datetime.now(UTC)
+            users, repo, user_id, code=code, keys=master, now=datetime.now(UTC)
         )

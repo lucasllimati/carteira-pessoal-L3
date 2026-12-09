@@ -9,6 +9,8 @@ from typing import Self
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from carteira.core.crypto import Keys
+
 MASTER_KEY_BYTES = 32
 MIN_SESSION_SECRET_LENGTH = 32
 
@@ -31,7 +33,10 @@ def _is_valid_master_key(value: str) -> bool:
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    # Erro de validação nunca repete a entrada: ela tem as chaves e a senha do banco.
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", extra="ignore", hide_input_in_errors=True
+    )
 
     app_env: AppEnv = AppEnv.LOCAL
     app_log_level: str = "INFO"
@@ -45,6 +50,11 @@ class Settings(BaseSettings):
 
     app_master_key: SecretStr = Field(default=SecretStr(""))
     app_session_secret: SecretStr = Field(default=SecretStr(""))
+    # Chave dos HMACs (deduplicação de Finanças, número da conta, códigos de recuperação e
+    # assinatura dos backups). Vazia = a própria APP_MASTER_KEY (como sempre foi). Antes de
+    # trocar a chave mestra, ponha aqui o valor atual dela: o HMAC não pode ser refeito sem
+    # o valor original, então esta chave fica fixa (runbook key-rotation.md).
+    app_hash_key: SecretStr = Field(default=SecretStr(""))
 
     # Cadastro de novas contas (fora de staging/prod). Sem a flag, só a primeira conta
     # pode ser criada; depois, contas novas exigem ALLOW_REGISTRATION=true.
@@ -64,16 +74,40 @@ class Settings(BaseSettings):
     # age (age1...) para cifrar. A chave privada nunca fica nesta máquina.
     backup_dir: str = ""
     backup_age_recipient: str = ""
+    # Segunda cópia (opcional, desligada se vazia): pasta fora do repositório, de
+    # preferência em outro disco. Recebe o mesmo arquivo já cifrado e a mesma retenção.
+    backup_copy_dir: str = ""
 
     # Limpeza periódica (minutos) de sessões, desafios do 2FA e links de redefinição
     # vencidos, feita pela própria API. 0 desliga (fica só o `admin cleanup` à mão); no
     # máximo 7 dias.
     auth_cleanup_interval_minutes: int = Field(default=60, ge=0, le=7 * 24 * 60)
 
+    # Retenção da auditoria (`audit_events`), em dias: a mesma limpeza periódica apaga o
+    # que passou disso. Decisão do dono (D3): 2 anos. Mínimo de 30 dias (os limites do 2FA
+    # contam eventos recentes).
+    audit_retention_days: int = Field(default=730, ge=30, le=36500)
+
+    @property
+    def hash_key(self) -> str:
+        """Chave dos HMACs: `APP_HASH_KEY` ou, sem ela, a `APP_MASTER_KEY`."""
+        return self.app_hash_key.get_secret_value() or self.app_master_key.get_secret_value()
+
+    @property
+    def keys(self) -> Keys:
+        return Keys(master=self.app_master_key.get_secret_value(), hashing=self.hash_key)
+
     @property
     def is_protected_env(self) -> bool:
         """Ambientes com dados reais: exigem segredos fortes e escondem /docs."""
         return self.app_env in PROTECTED_ENVS
+
+    @model_validator(mode="after")
+    def _valid_hash_key(self) -> Self:
+        key = self.app_hash_key.get_secret_value()
+        if key and not _is_valid_master_key(key):
+            raise ValueError(f"APP_HASH_KEY must be base64 of {MASTER_KEY_BYTES} bytes")
+        return self
 
     @model_validator(mode="after")
     def _require_strong_secrets_in_protected_envs(self) -> Self:

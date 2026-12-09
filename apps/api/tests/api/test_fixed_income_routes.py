@@ -1,0 +1,222 @@
+"""Marcação na curva (estimativa bruta) e valor pelo Tesouro dos investimentos por valor
+(ADR 0020), com CDI, IPCA e Tesouro falsos do conftest e dados sintéticos."""
+
+from collections.abc import Iterator
+from datetime import date, timedelta
+from decimal import Decimal, localcontext
+
+import pytest
+from fastapi.testclient import TestClient
+
+from carteira.api.deps import get_treasury_provider, today
+from carteira.domain.fixed_income import business_days
+from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT
+
+pytestmark = pytest.mark.integration
+
+WEB = {"x-carteira-client": "web"}
+PASSWORD = "cavalo bateria grampo correto"
+TODAY = date(2026, 11, 16)
+CENTS = Decimal("0.01")
+CDB = {
+    "name": "CDB Exemplo",
+    "asset_class": "renda_fixa",
+    "currency": "BRL",
+    "maturity_date": "2028-01-03",
+    "indexer": {"kind": "cdi", "rate": "110"},
+    "first_entry": {"entry_date": "2026-01-05", "kind": "deposit", "amount": "1000.00"},
+}
+PREFIXADO = {
+    "name": "Tesouro Prefixado 2029",
+    "asset_class": "tesouro",
+    "currency": "BRL",
+    "maturity_date": "2029-01-01",
+    "indexer": {"kind": "prefixed", "rate": "12"},
+    "treasury": {"bond": "prefixado", "quantity": "2.37"},
+    "first_entry": {"entry_date": "2026-11-16", "kind": "deposit", "amount": "1000.00"},
+}
+
+
+@pytest.fixture(autouse=True)
+def fixed_today(api: TestClient) -> Iterator[None]:
+    api.app.dependency_overrides[today] = lambda: TODAY  # type: ignore[attr-defined]
+    yield
+    api.app.dependency_overrides.pop(today, None)  # type: ignore[attr-defined]
+
+
+def login_as(api: TestClient, email: str) -> None:
+    api.cookies.clear()
+    response = api.post("/auth/register", json={"email": email, "password": PASSWORD}, headers=WEB)
+    assert response.status_code == 201
+
+
+def create(api: TestClient, payload: dict[str, object]) -> str:
+    response = api.post("/holdings", json=payload, headers=WEB)
+    assert response.status_code == 201, response.text
+    return str(response.json()["id"])
+
+
+def weekdays(start: date, end: date) -> int:
+    return sum(1 for i in range((end - start).days) if (start + timedelta(i)).weekday() < 5)
+
+
+def test_cdi_holding_is_marked_with_published_cdi_and_projected_to_maturity(
+    api: TestClient,
+) -> None:
+    login_as(api, "ana@example.com")
+    holding_id = create(api, CDB)
+
+    detail = api.get(f"/holdings/{holding_id}").json()
+    [listed] = api.get("/holdings").json()
+
+    projection = detail["holding"]["projection"]
+    # Dias passados: o CDI falso (0,04% em todo dia de semana) já guardado, a 110%.
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        today_value = 1000 * (1 + Decimal("0.0004") * Decimal("1.1")) ** weekdays(
+            date(2026, 1, 5), TODAY
+        )
+        cdi_year = ((1 + Decimal("0.0004")) ** 252 - 1) * 100
+        later = business_days(TODAY, date(2028, 1, 3))
+        daily = ((1 + cdi_year / 100) ** (Decimal(1) / 252) - 1) * Decimal("1.1")
+        at_maturity = today_value * (1 + daily) ** later
+    assert projection["value_today"] == str(today_value.quantize(CENTS))
+    assert projection["at_maturity"] == str(at_maturity.quantize(CENTS))
+    assert detail["premises"]["cdi_annual_pct"] == str(cdi_year.quantize(CENTS))
+    assert detail["premises"]["cdi_days"] > 0
+    assert detail["holding"]["indexer"] == {"kind": "cdi", "rate": "110"}
+    assert listed["projection"] == projection
+
+
+def test_prefixed_and_ipca_projections(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    prefixed_id = create(api, {**PREFIXADO, "treasury": None})
+    ipca = {**PREFIXADO, "name": "IPCA+", "indexer": {"kind": "ipca", "rate": "6"}}
+    ipca_id = create(api, {**ipca, "treasury": None})
+
+    prefixed = api.get(f"/holdings/{prefixed_id}").json()
+    ipca_detail = api.get(f"/holdings/{ipca_id}").json()
+
+    days = business_days(TODAY, date(2029, 1, 1))
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        expected = 1000 * Decimal("1.12") ** (Decimal(days) / 252)
+        ipca_year = (Decimal("1.004") ** 12 - 1) * 100
+        # (1 + IPCA) x (1 + 6%) ao ano, levado ao dia útil e composto até o vencimento.
+        ipca_daily = ((1 + ipca_year / 100) * Decimal("1.06")) ** (Decimal(1) / 252)
+        ipca_expected = 1000 * ipca_daily**days
+    assert prefixed["holding"]["projection"]["at_maturity"] == str(expected.quantize(CENTS))
+    assert prefixed["holding"]["projection"]["value_today"] == "1000.00"
+    assert prefixed["premises"] is None  # prefixado não usa premissa
+    assert ipca_detail["premises"]["ipca_12m_pct"] == str(ipca_year.quantize(CENTS))
+    assert ipca_detail["premises"]["ipca_until"] == "2026-10"
+    assert ipca_detail["holding"]["projection"]["at_maturity"] == str(ipca_expected.quantize(CENTS))
+
+
+def test_without_indexer_or_past_maturity_there_is_no_projection(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    plain = create(api, {**CDB, "indexer": None})
+    matured = create(api, {**CDB, "maturity_date": "2026-10-01"})
+
+    assert api.get(f"/holdings/{plain}").json()["holding"]["projection"] is None
+    projection = api.get(f"/holdings/{matured}").json()["holding"]["projection"]
+    assert projection["at_maturity"] is None
+    assert projection["value_today"] is not None
+
+
+def test_treasury_value_comes_only_with_the_quotes_opt_in(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    holding_id = create(api, PREFIXADO)
+    other_id = create(api, {**PREFIXADO, "maturity_date": "2035-05-15"})
+
+    without = api.get(f"/holdings/{holding_id}").json()["holding"]
+    with_quotes = api.get(f"/holdings/{holding_id}?quotes=true", headers=WEB).json()["holding"]
+    listed = {h["id"]: h for h in api.get("/holdings?quotes=true", headers=WEB).json()}
+
+    assert without["treasury_quote"] is None
+    assert without["treasury"] == {"bond": "prefixado", "quantity": "2.37"}
+    assert with_quotes["treasury_quote"] == {
+        "value": "1809.07",
+        "unit_price": "763.32",
+        "rate": "14.00",
+        "base_date": "2026-11-13",
+    }
+    assert listed[holding_id]["treasury_quote"]["value"] == "1809.07"
+    assert listed[other_id]["treasury_quote"] is None  # título sem preço no arquivo
+
+
+def test_treasury_provider_is_not_called_without_opt_in(api: TestClient) -> None:
+    class Exploding:
+        def prices(self) -> dict[object, object]:
+            raise AssertionError("sem opt-in nada sai")
+
+    api.app.dependency_overrides[get_treasury_provider] = Exploding  # type: ignore[attr-defined]
+    login_as(api, "ana@example.com")
+    holding_id = create(api, PREFIXADO)
+
+    assert api.get(f"/holdings/{holding_id}").status_code == 200
+    assert api.get("/holdings").status_code == 200
+    # Com opt-in mas sem título ligado também não busca.
+    plain = create(api, {**PREFIXADO, "treasury": None})
+    api.delete(f"/holdings/{holding_id}", headers=WEB)
+    assert api.get(f"/holdings/{plain}?quotes=true", headers=WEB).status_code == 200
+
+
+def test_quotes_opt_in_requires_the_web_header(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    holding_id = create(api, PREFIXADO)
+
+    assert api.get("/holdings?quotes=true").status_code == 403
+    assert api.get(f"/holdings/{holding_id}?quotes=true").status_code == 403
+    cross = {**WEB, "sec-fetch-site": "cross-site"}
+    assert api.get("/holdings?quotes=true", headers=cross).status_code == 403
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {"indexer": {"kind": "cdi", "rate": "0"}},
+        {"indexer": {"kind": "cdi", "rate": "301"}},
+        {"indexer": {"kind": "prefixed", "rate": "150"}},
+        {"indexer": {"kind": "ipca", "rate": "31"}},
+        {"indexer": {"kind": "selic", "rate": "100"}},
+        {"indexer": {"kind": "cdi", "rate": "100.12345"}},
+        {"treasury": {"bond": "prefixado", "quantity": "1.001"}},
+        {"treasury": {"bond": "prefixado", "quantity": "0"}},
+        {"treasury": {"bond": "inventado", "quantity": "1"}},
+        {"treasury": {"bond": "prefixado", "quantity": "1"}, "maturity_date": None},
+        {"currency": "USD", "asset_class": "caixa"},
+    ],
+)
+def test_bad_indexer_or_treasury_is_refused(api: TestClient, extra: dict[str, object]) -> None:
+    login_as(api, "ana@example.com")
+
+    response = api.post("/holdings", json={**PREFIXADO, **extra}, headers=WEB)
+
+    assert response.status_code == 422, response.text
+
+
+def test_indexer_and_treasury_are_edited_cleared_and_exported(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    holding_id = create(api, PREFIXADO)
+
+    exported = api.get("/account/export", headers=WEB).json()["holdings"][0]
+    edited = {k: v for k, v in PREFIXADO.items() if k not in {"first_entry", "treasury"}}
+    edited["indexer"] = None
+    assert api.put(f"/holdings/{holding_id}", json=edited, headers=WEB).status_code == 204
+    cleared = api.get(f"/holdings/{holding_id}").json()["holding"]
+
+    assert (exported["index_kind"], exported["index_rate"]) == ("prefixed", "12.0000")
+    assert (exported["treasury_bond"], exported["treasury_quantity"]) == (
+        "prefixado",
+        "2.3700000000",
+    )
+    assert (cleared["indexer"], cleared["treasury"], cleared["projection"]) == (None, None, None)
+
+
+def test_people_never_see_each_others_curve_or_treasury(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    holding_id = create(api, PREFIXADO)
+    login_as(api, "bia@example.com")
+
+    assert api.get("/holdings?quotes=true", headers=WEB).json() == []
+    assert api.get(f"/holdings/{holding_id}?quotes=true", headers=WEB).status_code == 404
+    assert api.put(f"/holdings/{holding_id}", json=PREFIXADO, headers=WEB).status_code == 404

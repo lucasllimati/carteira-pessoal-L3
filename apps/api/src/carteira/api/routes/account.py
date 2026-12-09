@@ -170,7 +170,7 @@ def export(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
     key = settings.app_master_key.get_secret_value()
     data["finance"] = None
     if master_key_ready(key):
-        fin = Finance(FinanceRepository(db), repos.users, audit_repo, key, user_id)
+        fin = Finance(FinanceRepository(db), repos.users, audit_repo, settings.keys, user_id)
         try:
             data["finance"] = export_finance(fin)
         except DecryptionError:

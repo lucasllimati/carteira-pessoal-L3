@@ -90,7 +90,7 @@ def finance(
             "Finanças cifra as descrições e precisa da chave de cifra do servidor "
             "(APP_MASTER_KEY). Configure-a e reinicie a API.",
         )
-    return Finance(FinanceRepository(db), user_repo, audit_repo, key, user_id)
+    return Finance(FinanceRepository(db), user_repo, audit_repo, settings.keys, user_id)
 
 
 Fin = Annotated[Finance, Depends(finance)]

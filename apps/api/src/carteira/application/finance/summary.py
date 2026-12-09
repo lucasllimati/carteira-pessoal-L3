@@ -5,7 +5,9 @@
 - Sem categoria: o que saiu e o que entrou sem categoria (e fora de transferência).
 - Por moeda: real e dólar nunca se somam.
 - Tendência: receitas e gastos (pelas mesmas regras) dos `TREND_MONTHS` meses até o
-  escolhido, mês sem movimento zerado, para cada moeda das contas da pessoa. Somada no
+  escolhido, mês sem movimento zerado, para cada moeda das contas da pessoa. Sem "Para
+  terceiros (a receber)" (decisão D1): o que se paga por alguém não é gasto seu, e a série
+  é a base do gasto médio, da taxa de poupança e da reserva em meses. Somada no
   banco (`month_flows`): não carrega as linhas nem decifra nada. A janela não passa do
   primeiro mês do calendário (1900-01).
 """
@@ -86,13 +88,17 @@ def _trend(
     kinds: dict[uuid.UUID, CategoryKind],
     money: dict[uuid.UUID, Currency],
     months: list[YearMonth],
+    skip: uuid.UUID | None = None,
 ) -> list[MonthFlow]:
+    """`skip`: categoria deixada de fora (a de "Para terceiros", na série do resumo)."""
     flows = {
         (month, currency): [Decimal(0), Decimal(0)]
         for currency in sorted(set(money.values()), key=lambda c: c.value)
         for month in months
     }
     for group in sums:
+        if skip is not None and group.category_id == skip:
+            continue
         kind = _kind(group.category_id, group.total, kinds)
         key = (YearMonth(group.year, group.month), money[group.account_id])
         if key in flows:
@@ -142,12 +148,10 @@ def _totals(
     )
 
 
-def _owed(fin: Finance, money: dict[uuid.UUID, Currency]) -> Decimal:
-    """Saldo de "Para terceiros" em todo o histórico, em reais: o que saiu menos o que
-    voltou. Somado no banco. Devolveram a mais: zero.
-
-    A categoria é achada pelo nome padrão; renomeada, o cartão some."""
-    wanted = next(
+def _owed_category(fin: Finance) -> uuid.UUID | None:
+    """A categoria "Para terceiros", achada pelo nome padrão (renomeada, volta a ser um
+    gasto comum)."""
+    return next(
         (
             row.id
             for row in fin.repo.categories(fin.user_id)
@@ -155,6 +159,11 @@ def _owed(fin: Finance, money: dict[uuid.UUID, Currency]) -> Decimal:
         ),
         None,
     )
+
+
+def _owed(fin: Finance, money: dict[uuid.UUID, Currency], wanted: uuid.UUID | None) -> Decimal:
+    """Saldo de "Para terceiros" em todo o histórico, em reais: o que saiu menos o que
+    voltou. Somado no banco. Devolveram a mais: zero. Sem a categoria, o cartão some."""
     if wanted is None:
         return Decimal(0)
     sums = fin.repo.month_flows(fin.user_id, start=date(1900, 1, 1), end=date(2099, 12, 31))
@@ -180,17 +189,21 @@ def month_summary(fin: Finance, month: YearMonth) -> MonthSummary:
         fin, start=month.first_day() - window, end=month.last_day() + window
     )
     flows = fin.repo.month_flows(fin.user_id, start=months[0].first_day(), end=month.last_day())
-    trend = _trend(flows, kinds, money, months)
-    return MonthSummary(month, list_accounts(fin), totals, pairs, trend, _owed(fin, money))
+    owed_category = _owed_category(fin)
+    trend = _trend(flows, kinds, money, months, skip=owed_category)
+    return MonthSummary(
+        month, list_accounts(fin), totals, pairs, trend, _owed(fin, money, owed_category)
+    )
 
 
 def average_flow(
     fin: Finance, before: YearMonth, months: int, currency: Currency
 ) -> tuple[Decimal, Decimal, int] | None:
-    """Para o saldo projetado, em caixa: o que foi para categorias fora dos totais também
-    saiu da conta. Receita e gasto médios dos `months` meses fechados antes de `before`,
-    contando só os meses com movimento (conta nova não puxa a média para baixo). Somado no
-    banco, sem decifrar. None quando nenhum mês teve movimento."""
+    """Para o saldo projetado, em caixa: o que foi para categorias fora dos totais (e para
+    "Para terceiros", que sai e volta pela conta) também saiu da conta. Receita e gasto
+    médios dos `months` meses fechados antes de `before`, contando só os meses com
+    movimento (conta nova não puxa a média para baixo). Somado no banco, sem decifrar.
+    None quando nenhum mês teve movimento."""
     kinds = {row.id: CategoryKind(row.kind) for row in fin.repo.categories(fin.user_id)}
     money = currencies(fin)
     window = [before.shift(-offset) for offset in range(months, 0, -1)]
