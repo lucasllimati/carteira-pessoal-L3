@@ -16,6 +16,7 @@ from carteira.adapters.persistence.key_rotation import SEALED_COLUMNS
 from carteira.adapters.persistence.models import (
     Base,
     FinanceAccountRow,
+    FinanceAttachmentRow,
     FinanceCategoryRow,
     FinanceForecastRow,
     FinanceRuleRow,
@@ -25,12 +26,14 @@ from carteira.adapters.persistence.models import (
 )
 from carteira.adapters.persistence.repositories import AuditRepository, UserRepository
 from carteira.admin import check_hash_key, main, rotate_keys
+from carteira.application.finance.attachments import CONTENT
 from carteira.application.finance.context import DESCRIPTION, LAST4, NOTE, PATTERN, Finance
 from carteira.application.finance.forecasts import NAME
 from carteira.application.key_rotation import KeyRotationError
 from carteira.core.config import Settings
 from carteira.core.crypto import DecryptionError, FieldCipher, Keys, new_wrapped_data_key
 
+RECEIPT = b"\x89PNG\r\n\x1a\n\xff\x00"  # binário que não é UTF-8
 OLD = base64.b64encode(b"o" * 32).decode()
 NEW = base64.b64encode(b"n" * 32).decode()
 THIRD = base64.b64encode(b"t" * 32).decode()
@@ -86,20 +89,29 @@ def _person(factory: sessionmaker[Session], email: str) -> uuid.UUID:
         category = FinanceCategoryRow(user_id=user.id, kind="expense", name="Casa")
         session.add_all([account, category])
         session.flush()
-        session.add_all(
-            [
-                FinanceTransactionRow(
-                    user_id=user.id,
-                    account_id=account.id,
-                    posted_on=date(2026, 2, i + 1),
-                    amount=Decimal("-10.00"),
-                    description=fin.seal(DESCRIPTION, f"PIX Fulano {i}"),
-                    note=fin.seal(NOTE, "obs") if i == 0 else None,
-                    origin="manual",
-                    dedupe_key=f"k{i}",
-                )
-                for i in range(3)
-            ]
+        txs = [
+            FinanceTransactionRow(
+                user_id=user.id,
+                account_id=account.id,
+                posted_on=date(2026, 2, i + 1),
+                amount=Decimal("-10.00"),
+                description=fin.seal(DESCRIPTION, f"PIX Fulano {i}"),
+                note=fin.seal(NOTE, "obs") if i == 0 else None,
+                origin="manual",
+                dedupe_key=f"k{i}",
+            )
+            for i in range(3)
+        ]
+        session.add_all(txs)
+        session.flush()
+        session.add(
+            FinanceAttachmentRow(
+                user_id=user.id,
+                transaction_id=txs[0].id,
+                kind="png",
+                size_bytes=len(RECEIPT),
+                content=fin.seal_bytes(CONTENT, RECEIPT),
+            )
         )
         session.add(
             FinanceForecastRow(
@@ -141,7 +153,12 @@ def _plain(factory: sessionmaker[Session], user_id: uuid.UUID, master: str) -> d
             select(FinanceRuleRow).where(FinanceRuleRow.user_id == user_id)
         ).one()
         assert account.number_last4 is not None
+        receipt = session.scalar(
+            select(FinanceAttachmentRow.content).where(FinanceAttachmentRow.user_id == user_id)
+        )
+        assert receipt is not None
         return {
+            "receipt": fin.open_bytes(CONTENT, receipt),
             "totp": cipher.decrypt(totp, context=f"user_totp.secret:{user_id}"),
             "descriptions": [fin.open(DESCRIPTION, tx.description) for tx in txs],
             "notes": [fin.open(NOTE, tx.note) if tx.note else None for tx in txs],
@@ -152,6 +169,7 @@ def _plain(factory: sessionmaker[Session], user_id: uuid.UUID, master: str) -> d
 
 
 EXPECTED = {
+    "receipt": b"\x89PNG\r\n\x1a\n\xff\x00",
     "totp": "JBSWY3DPEHPK3PXP",
     "descriptions": ["PIX Fulano 0", "PIX Fulano 1", "PIX Fulano 2"],
     "notes": ["obs", None, None],
@@ -188,8 +206,8 @@ def test_rotation_reencrypts_everything_and_is_idempotent(
 
     assert (result.rotated, result.already) == (2, 0)
     assert result.values == 2 * (
-        1 + 1 + 3 + 1 + 1 + 1
-    )  # totp, last4, 3 desc, nota, previsão, regra
+        1 + 1 + 3 + 1 + 1 + 1 + 1
+    )  # totp, last4, 3 desc, nota, previsão, regra, comprovante
     for person in (ana, bia):
         assert _plain(session_factory, person, NEW) == EXPECTED
         with pytest.raises(DecryptionError):

@@ -85,15 +85,17 @@ def test_preview_reports_line_errors_and_still_computes() -> None:
     assert body["errors"] == [{"line": 3, "message": body["errors"][0]["message"]}]
 
 
-def test_day_trade_is_rejected_with_a_readable_message() -> None:
+def test_day_trade_is_shown_apart_from_the_position() -> None:
     content = "\n".join(
         [HEADER, "10/01/2026;ITSA4;compra;100;10;0", "10/01/2026;ITSA4;venda;100;11;0"]
     ).encode()
 
     response = upload(make_client(), content)
 
-    assert response.status_code == 422  # type: ignore[attr-defined]
-    assert "mesmo dia" in response.json()["detail"]  # type: ignore[attr-defined]
+    assert response.status_code == 200  # type: ignore[attr-defined]
+    body = response.json()  # type: ignore[attr-defined]
+    assert body["positions"] == []
+    assert [(s["day_trade"], s["profit"]) for s in body["realized"]] == [(True, "100.00")]
 
 
 def test_sale_without_position_is_rejected_with_a_readable_message() -> None:

@@ -15,6 +15,7 @@ import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
 import type { TabName } from "./finance-view";
 import { TagTotals } from "./tag-totals";
 import { TransactionMarks } from "./transaction-marks";
+import { TransactionReceipts } from "./transaction-receipts";
 
 const SMALL =
   "border-line bg-bg focus-visible:outline-brand rounded-lg border px-2 py-1 text-sm focus-visible:outline-2";
@@ -437,6 +438,7 @@ function Row({
         </p>
       )}
       <TransactionMarks item={item} onSaved={onMarked} />
+      <TransactionReceipts item={item} />
       <p
         role="status"
         className={`text-sm empty:hidden sm:basis-full ${message?.ok === false ? "text-loss" : "text-muted"}`}

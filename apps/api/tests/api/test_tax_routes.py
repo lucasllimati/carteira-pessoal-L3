@@ -77,6 +77,7 @@ def test_opening_losses_offset_the_first_gains(api: TestClient) -> None:
     assert saved.json() == {
         "comum": "1000.00",
         "fii": "0.00",
+        "day_trade": "0.00",
         "disclaimer": "Confira com um contador; regras podem mudar.",
     }
     assert february["tax_due"] == "750.00"
@@ -115,7 +116,7 @@ def test_each_person_sees_only_their_own_tax(api: TestClient) -> None:
 
     assert body["months"] == []
     assert body["outside"] == []
-    assert body["opening_losses"] == {"comum": "0.00", "fii": "0.00"}
+    assert body["opening_losses"] == {"comum": "0.00", "fii": "0.00", "day_trade": "0.00"}
 
 
 def test_opening_losses_leave_with_the_data_export(api: TestClient) -> None:
@@ -165,6 +166,7 @@ def test_one_person_saving_losses_does_not_touch_another(api: TestClient) -> Non
     assert api.get("/tax/monthly", headers=WEB).json()["opening_losses"] == {
         "comum": "1000.00",
         "fii": "50.00",
+        "day_trade": "0.00",
     }
 
 

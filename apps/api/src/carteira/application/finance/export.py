@@ -5,6 +5,7 @@ Valores como string decimal; sem `dedupe_key`, sem o HMAC do número da conta (s
 """
 
 from carteira.application.finance.accounts import list_accounts
+from carteira.application.finance.attachments import all_attachments
 from carteira.application.finance.context import Finance
 from carteira.application.finance.forecasts import list_forecasts
 from carteira.application.finance.imports import list_imports
@@ -38,6 +39,7 @@ def export_finance(fin: Finance) -> dict[str, Json]:
             "imports": [],
             "budgets": [],
             "forecasts": [],
+            "attachments": [],
         }
     mappings: dict[object, Json] = {
         row.id: _mapping(row.table_mapping) for row in fin.repo.accounts(fin.user_id)
@@ -126,5 +128,16 @@ def export_finance(fin: Finance) -> dict[str, Json]:
                 "end": None if f.end is None else str(f.end),
             }
             for f in list_forecasts(fin)
+        ],
+        # Os comprovantes entram listados (o conteúdo se baixa um a um, na tela).
+        "attachments": [
+            {
+                "id": str(a.id),
+                "transaction_id": str(a.transaction_id),
+                "kind": a.kind.value,
+                "size_bytes": a.size_bytes,
+                "created_at": a.created_at.isoformat(),
+            }
+            for a in all_attachments(fin)
         ],
     }

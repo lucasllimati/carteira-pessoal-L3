@@ -10,12 +10,12 @@ Idempotência (regra pipelines.md):
 Dois tipos de arquivo:
 - negociações (modelo CSV, Excel de Negociação da B3): toda importação revalida o
   ledger dos ativos do arquivo (`revalidate`: os outros ativos não interferem e já
-  fechavam); se ficar inconsistente (venda maior que a posição, day trade), o erro sobe
+  fechavam); se ficar inconsistente (venda maior que a posição), o erro sobe
   e a transação inteira é desfeita. Desfazer a importação confere só os ativos dela;
 - extrato de Movimentação da B3: compras e vendas (liquidações), eventos, proventos e
   renda fixa. Como o extrato costuma começar no meio do histórico, o que não fecha
-  (venda sem compra anterior, desdobro de ativo que veio de outra corretora, day
-  trade) é recusado com o motivo e o resto entra (`apply_candidates`).
+  (venda sem compra anterior, desdobro de ativo que veio de outra corretora) é
+  recusado com o motivo e o resto entra (`apply_candidates`).
 
 Toda importação e exclusão fica na auditoria (nome do arquivo e contagens, sem valores).
 """

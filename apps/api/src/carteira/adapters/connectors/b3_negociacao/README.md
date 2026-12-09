@@ -26,5 +26,5 @@ Cobre compras e vendas em bolsa de todas as corretoras brasileiras (XP, Rico, Nu
 - **Sem custos:** a B3 não informa corretagem/emolumentos. Para o preço médio, envie depois as notas de corretagem na mesma tela ([conector](../sinacor/README.md)) ou use o modelo CSV.
 - **Mercado fracionário:** `ITSA4F` vira `ITSA4` (mesmo ativo do lote padrão).
 - **Histórico parcial:** se o período exportado não incluir as compras, a primeira venda falha com "venda maior que a posição em carteira".
-- **Day trade:** compra e venda do mesmo ativo no mesmo dia são recusadas pelo motor de posição (ver `domain/portfolio`).
+- **Day trade:** compra e venda do mesmo ativo no mesmo dia entram; o motor de posição separa a parte casada (ver `domain/portfolio`).
 - Layout validado só com planilhas sintéticas; confirmar com uma exportação real anonimizada (pendência do ADR 0002).

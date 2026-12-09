@@ -11,7 +11,7 @@ deixaria o valor preso à chave de dados antiga.
 """
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 
 from sqlalchemy import Column, Table, bindparam, func, select, text, update
@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 
 from carteira.adapters.persistence.models import (
     FinanceAccountRow,
+    FinanceAttachmentRow,
     FinanceForecastRow,
     FinanceRuleRow,
     FinanceTransactionRow,
@@ -29,6 +30,7 @@ from carteira.adapters.persistence.models import (
 )
 
 _BATCH = 1000
+_VALUE_BATCH = 50  # valores lidos por vez na troca (comprovantes: até ~100 MB)
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,6 +62,7 @@ SEALED_COLUMNS: tuple[SealedColumn, ...] = (
     _sealed(FinanceTransactionRow, "note"),
     _sealed(FinanceForecastRow, "name"),
     _sealed(FinanceRuleRow, "pattern"),
+    _sealed(FinanceAttachmentRow, "content"),
 )
 
 
@@ -78,18 +81,27 @@ class KeyRotationRepository:
     def set_data_key(self, user_id: uuid.UUID, wrapped: bytes) -> None:
         self._session.execute(update(UserRow).where(UserRow.id == user_id).values(data_key=wrapped))
 
-    def sealed_values(
+    def sealed_batches(
         self, column: SealedColumn, user_id: uuid.UUID
-    ) -> Sequence[tuple[object, bytes]]:
-        """(chave primária, valor cifrado) da pessoa nesta coluna, sem os nulos."""
+    ) -> Iterator[list[tuple[object, bytes]]]:
+        """(chave primária, valor cifrado) da pessoa nesta coluna, sem os nulos, em lotes de
+        `_VALUE_BATCH`: um comprovante tem até 2 MB, e a memória fica limitada ao lote."""
         value = column.table.c[column.column]
         # FOR UPDATE: um pedido que mude o valor no meio espera a troca (sem "lost update").
-        rows = self._session.execute(
-            select(column.key, value)
+        keys = self._session.scalars(
+            select(column.key)
             .where(column.table.c.user_id == user_id, value.is_not(None))
+            .order_by(column.key)
             .with_for_update()
         ).all()
-        return [(row[0], row[1]) for row in rows]
+        for start in range(0, len(keys), _VALUE_BATCH):
+            chunk = keys[start : start + _VALUE_BATCH]
+            rows = self._session.execute(
+                select(column.key, value).where(
+                    column.table.c.user_id == user_id, column.key.in_(chunk)
+                )
+            ).all()
+            yield [(row[0], row[1]) for row in rows]
 
     def reseal(
         self, column: SealedColumn, user_id: uuid.UUID, values: Sequence[tuple[object, bytes]]

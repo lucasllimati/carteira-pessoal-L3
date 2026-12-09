@@ -34,8 +34,8 @@ export function TaxView() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <p className="text-muted max-w-prose text-sm">
           Calculado a partir dos seus lançamentos: vendas de ações, FIIs, ETFs e BDRs negociados no
-          Brasil. Day trade e exterior ficam de fora. O aluguel de ações também não entra aqui nem
-          no arquivo do contador:{" "}
+          Brasil, com o day trade em grupo próprio. O exterior fica de fora. O aluguel de ações
+          também não entra aqui nem no arquivo do contador:{" "}
           <Link href="/aluguel" className="text-brand font-medium underline underline-offset-4">
             veja o que foi lido das notas
           </Link>

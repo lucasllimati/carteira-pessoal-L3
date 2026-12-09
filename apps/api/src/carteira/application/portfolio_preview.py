@@ -50,7 +50,7 @@ def parse_file(filename: str, content: bytes) -> tuple[str, ParseResult]:
 
 def preview_portfolio(filename: str, content: bytes) -> PortfolioPreview:
     """Calcula a carteira do arquivo. Erros de linha não impedem o cálculo; erros de
-    domínio (venda maior que a posição, day trade, moedas misturadas) propagam."""
+    domínio (venda maior que a posição, moedas misturadas) propagam."""
     source, parsed = parse_file(filename, content)
     if source != "b3_movimentacao":
         return PortfolioPreview(

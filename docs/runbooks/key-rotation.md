@@ -90,3 +90,7 @@ Não há comando para trocar a `APP_HASH_KEY`. Até haver, além da troca da mes
 
 - Não muda a `APP_HASH_KEY`. Trocá-la exigiria gerar códigos de recuperação novos para todos, recusar os backups antigos e aceitar que a próxima importação de cada extrato repita lançamentos.
 - Não decifra nem regrava backups antigos. Eles continuam cifrados com a chave age e abrem com a chave mestra da época.
+
+## Custo com comprovantes
+
+Os comprovantes de Finanças (até 2 MB cada, até 500 por pessoa) também são cifrados de novo. A troca lê e regrava 50 valores por vez, então a memória fica em torno de 100 MB no pior caso. O tempo e o WAL crescem com o total guardado, porque tudo vai numa transação só.
