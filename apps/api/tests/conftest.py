@@ -107,7 +107,7 @@ def engine(database_url: str) -> Iterator[Engine]:
         connection.execute(
             text(
                 "TRUNCATE users, sessions, imports, trades, index_rates, price_history, "
-                "price_coverage CASCADE"
+                "price_coverage, key_checks CASCADE"
             )
         )
     engine.dispose()
