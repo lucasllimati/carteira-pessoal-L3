@@ -14,7 +14,8 @@
   alguém acertou a senha dela.
 - **Desligar, gerar novos códigos, encerrar outras sessões ou apagar a conta:** senha e
   um código válido (`confirm_if_enabled`).
-- **Códigos de recuperação:** só o HMAC com uma chave derivada da mestra (`keyed_hash`);
+- **Códigos de recuperação:** só o HMAC com uma chave derivada da chave dos HMACs
+  (`Keys.hashing`, que não muda quando a mestra é trocada; `keyed_hash`);
   um dump do banco não permite testá-los por força bruta.
 """
 
@@ -33,7 +34,7 @@ from carteira.adapters.persistence.repositories import (
 )
 from carteira.application.account import verify_current_password
 from carteira.application.auth import SESSION_TTL
-from carteira.core.crypto import FieldCipher, keyed_hash, new_wrapped_data_key
+from carteira.core.crypto import FieldCipher, Keys, keyed_hash, new_wrapped_data_key
 from carteira.core.security import hash_token, new_session_token
 from carteira.core.totp import new_secret, provisioning_uri, verify_code
 from carteira.domain.errors import DomainError
@@ -133,14 +134,14 @@ def start_setup(
     user_id: uuid.UUID,
     *,
     password: str,
-    master_key: str,
+    keys: Keys,
     label: str,
 ) -> Setup:
     verify_current_password(users, user_id, password)
     if is_enabled(repo, user_id):
         raise AlreadyEnabledError("A verificação em duas etapas já está ligada.")
     secret = new_secret()
-    cipher = _cipher(users, user_id, master_key)
+    cipher = _cipher(users, user_id, keys.master)
     repo.save_pending(user_id, cipher.encrypt(secret, context=_context(user_id)))
     uri = provisioning_uri(secret, label=label)
     qr = segno.make(uri, error="m").svg_data_uri(scale=5, border=2)
@@ -148,12 +149,12 @@ def start_setup(
 
 
 def _secret(
-    users: UserRepository, repo: TwoFactorRepository, user_id: uuid.UUID, master_key: str
+    users: UserRepository, repo: TwoFactorRepository, user_id: uuid.UUID, keys: Keys
 ) -> _StoredSecret:
     row = repo.get(user_id)
     if row is None:
         raise NotEnabledError("Comece o cadastro da verificação em duas etapas.")
-    value = _cipher(users, user_id, master_key).decrypt(row.secret, context=_context(user_id))
+    value = _cipher(users, user_id, keys.master).decrypt(row.secret, context=_context(user_id))
     return _StoredSecret(value, row.secret, row.last_step)
 
 
@@ -163,13 +164,13 @@ def enable(
     user_id: uuid.UUID,
     *,
     code: str,
-    master_key: str,
+    keys: Keys,
     now: datetime,
 ) -> list[str]:
     """Liga com o primeiro código certo; devolve os códigos de recuperação (uma vez)."""
     if is_enabled(repo, user_id):
         raise AlreadyEnabledError("A verificação em duas etapas já está ligada.")
-    stored = _secret(users, repo, user_id, master_key)
+    stored = _secret(users, repo, user_id, keys)
     step = verify_code(stored.value, code, int(now.timestamp()), last_step=None)
     if step is None:
         raise InvalidCodeError("Código incorreto. Confira o horário do celular e tente de novo.")
@@ -178,14 +179,12 @@ def enable(
     # ligam um segredo que o celular não tem.
     if not repo.enable(user_id, now, step, secret=stored.sealed):
         raise AlreadyEnabledError("A verificação em duas etapas mudou em outra tela. Recarregue.")
-    return _new_recovery_codes(repo, user_id, master_key)
+    return _new_recovery_codes(repo, user_id, keys)
 
 
-def _new_recovery_codes(
-    repo: TwoFactorRepository, user_id: uuid.UUID, master_key: str
-) -> list[str]:
+def _new_recovery_codes(repo: TwoFactorRepository, user_id: uuid.UUID, keys: Keys) -> list[str]:
     codes = [_new_recovery_code() for _ in range(RECOVERY_CODES)]
-    repo.replace_recovery_codes(user_id, [_recovery_hash(c, master_key) for c in codes])
+    repo.replace_recovery_codes(user_id, [_recovery_hash(c, keys.hashing) for c in codes])
     return codes
 
 
@@ -195,7 +194,7 @@ def check_code(
     user_id: uuid.UUID,
     *,
     code: str,
-    master_key: str,
+    keys: Keys,
     now: datetime,
 ) -> str:
     """Confere um código do aplicativo ou de recuperação; devolve qual foi usado.
@@ -204,11 +203,11 @@ def check_code(
     """
     if not is_enabled(repo, user_id):
         raise NotEnabledError("A verificação em duas etapas não está ligada.")
-    stored = _secret(users, repo, user_id, master_key)
+    stored = _secret(users, repo, user_id, keys)
     step = verify_code(stored.value, code, int(now.timestamp()), last_step=stored.last_step)
     if step is not None and repo.use_step(user_id, step):
         return "app"
-    if repo.use_recovery_code(user_id, _recovery_hash(code, master_key), now):
+    if repo.use_recovery_code(user_id, _recovery_hash(code, keys.hashing), now):
         return "recovery"
     raise InvalidCodeError("Código incorreto ou já usado.")
 
@@ -219,7 +218,7 @@ def confirm_if_enabled(
     user_id: uuid.UUID,
     *,
     code: str | None,
-    master_key: str,
+    keys: Keys,
     now: datetime,
 ) -> None:
     """Com o 2FA ligado, ações sensíveis (encerrar sessões, apagar a conta) pedem o código:
@@ -228,7 +227,7 @@ def confirm_if_enabled(
         return
     if not code or not code.strip():
         raise CodeRequiredError("Digite também o código do aplicativo (ou um de recuperação).")
-    check_code(users, repo, user_id, code=code, master_key=master_key, now=now)
+    check_code(users, repo, user_id, code=code, keys=keys, now=now)
 
 
 def disable(
@@ -238,11 +237,11 @@ def disable(
     *,
     password: str,
     code: str,
-    master_key: str,
+    keys: Keys,
     now: datetime,
 ) -> None:
     verify_current_password(users, user_id, password)
-    check_code(users, repo, user_id, code=code, master_key=master_key, now=now)
+    check_code(users, repo, user_id, code=code, keys=keys, now=now)
     repo.remove(user_id)
 
 
@@ -253,12 +252,12 @@ def regenerate_recovery_codes(
     *,
     password: str,
     code: str,
-    master_key: str,
+    keys: Keys,
     now: datetime,
 ) -> list[str]:
     verify_current_password(users, user_id, password)
-    check_code(users, repo, user_id, code=code, master_key=master_key, now=now)
-    return _new_recovery_codes(repo, user_id, master_key)
+    check_code(users, repo, user_id, code=code, keys=keys, now=now)
+    return _new_recovery_codes(repo, user_id, keys)
 
 
 def start_challenge(repo: TwoFactorRepository, user_id: uuid.UUID, now: datetime) -> str:
@@ -277,7 +276,7 @@ def finish_challenge(
     *,
     token: str,
     code: str,
-    master_key: str,
+    keys: Keys,
     now: datetime,
 ) -> tuple[uuid.UUID, str, str]:
     """Troca o desafio por uma sessão: (pessoa, token da sessão, tipo de código usado)."""
@@ -291,7 +290,7 @@ def finish_challenge(
     repo.lock_user(user_id)
     _check_failure_budget(audit, user_id, now)
     try:
-        used = check_code(users, repo, user_id, code=code, master_key=master_key, now=now)
+        used = check_code(users, repo, user_id, code=code, keys=keys, now=now)
     except InvalidCodeError:
         audit.record(user_id, FAILED_CODE_ACTION, "Senha certa, mas código errado no login")
         if attempts >= MAX_CHALLENGE_ATTEMPTS:

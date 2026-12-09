@@ -26,8 +26,8 @@ Esforço: P (horas), M (um dia), G (vários dias). Situação: **corrigir** (em 
 | --- | --- | --- | --- |
 | 12 | FGC: o emissor lido do nome pode ser o ano ou a taxa; apelidos do mesmo banco não se juntam | testes | M |
 | 13 | Fatura vencida há 2 meses ou mais some da Agenda | testes | M |
-| 14 | "Para terceiros (a receber)" conta como gasto nas médias e na poupança | métricas | M |
-| 15 | "Gasto médio" e cobertura da reserva têm bases diferentes entre telas | métricas, investimentos | M |
+| 14 | "Para terceiros (a receber)" conta como gasto nas médias e na poupança (feito: D1) | métricas | M |
+| 15 | "Gasto médio" e cobertura da reserva têm bases diferentes entre telas (feito: D2, `realSpending`) | métricas, investimentos | M |
 | 16 | "Com proventos" soma proventos de posições já zeradas sobre o custo atual | métricas | M |
 | 17 | Número mágico e média de proventos dividem por meses em que a pessoa não tinha o ativo | métricas | M |
 | 18 | Mês sem importação aparece como "Entrou 0, Saiu 0" | métricas | P |

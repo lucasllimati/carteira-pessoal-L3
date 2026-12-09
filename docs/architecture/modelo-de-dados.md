@@ -65,6 +65,7 @@ erDiagram
     finance_categories ||--o{ finance_budgets : "limita"
     finance_categories ||--o{ finance_forecasts : "prevê"
     invites
+    key_checks
     index_rates
     price_history
     price_coverage
@@ -332,6 +333,8 @@ Objetivo com nome e prazo (desde a 0035), em reais.
 ## Colunas somadas depois
 
 - `holdings.maturity_date` (DATE, nulo, P2) e `holdings.rate_label` (VARCHAR(40), nulo, P2): vencimento e taxa contratada, como texto (desde a 0034).
+- `holdings.index_kind` (VARCHAR(16), nulo, P2; `prefixed`, `cdi` ou `ipca`) e `holdings.index_rate` (NUMERIC(9,4), nulo, P2; 0 a 300, em par com o tipo): indexador para a projeção bruta na curva (desde a 0040, ADR 0020).
+- `holdings.treasury_bond` (VARCHAR(24), nulo, P2; tipo do título do Tesouro Direto) e `holdings.treasury_quantity` (NUMERIC(28,10), nulo, P2; > 0, em par com o título, exige `maturity_date`): título ligado para o valor pelo PU de resgate público (desde a 0040, ADR 0020).
 - `finance_transactions.tags` (VARCHAR(24)[], P2, em claro) e `finance_transactions.reconciled` (BOOLEAN, P3): etiquetas e "conferido" (desde a 0036).
 
 ## `user_asset_classes`
@@ -667,7 +670,8 @@ O que mudou na conta e quando, sem valores (importar, desfazer, lançamentos, pr
 | action | VARCHAR(48) | não | P3 | Ex.: `import.created`, `trade.deleted`, `targets.updated`, `asset.ceiling_set`, `targets.tickers_updated`, `watchlist.saved` |
 | detail | VARCHAR(200) | não | P2 | Resumo: ativo e tipo, ou nome do arquivo e contagem; nunca valores |
 
-- **Índices:** `ix_audit_events__user_id_created_at` · **Leitura:** `GET /account/activity` e exportação
+- **Índices:** `ix_audit_events__user_id_created_at` · **Leitura:** `GET /account/activity` e exportação (lida em páginas de 1.000, keyset por `created_at` e `id`)
+- **Retenção (D3):** 2 anos (`AUDIT_RETENTION_DAYS`, padrão 730, mínimo 30). A limpeza periódica da API e o `admin cleanup` apagam o que passou disso, de todas as pessoas
 
 ## `corporate_events`
 
@@ -786,3 +790,16 @@ Convite de uso único para abrir uma conta, emitido por quem administra o servid
 | expires_at | TIMESTAMPTZ | não | P3 | 7 dias depois de gerado |
 | used_at | TIMESTAMPTZ | sim | P3 | Quando foi usado (uso único, marcado de forma atômica) |
 | created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+## `key_checks`
+
+Impressão de uma chave do servidor, desde a 0041: o HMAC de um texto fixo com a chave daquela finalidade. Hoje só `hash-key` (a `APP_HASH_KEY`), gravada no fim de cada `admin rotate-master-key`. Não pertence a ninguém e nunca guarda a chave.
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+| --- | --- | --- | --- | --- |
+| purpose | VARCHAR(40) | não | P3 | Finalidade (PK), ex.: `hash-key` |
+| fingerprint | VARCHAR(64) | não | P1 | HMAC-SHA256 (hex) de um texto fixo com a chave; permite conferir a chave, não recuperá-la |
+| created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+- **Leitura:** `admin rotate-master-key` e `admin backup` conferem a `APP_HASH_KEY` contra ela (sem linha, a chave precisa ser igual à `APP_MASTER_KEY`)
+- **LGPD:** não é dado de pessoa: fica fora da exportação e da exclusão

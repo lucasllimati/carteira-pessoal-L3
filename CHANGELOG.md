@@ -1,5 +1,47 @@
 # Changelog
 
+## [1.46.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.45.0...v1.46.0) (2026-12-08)
+
+
+### Features
+
+* **holdings:** marcação na curva da renda fixa e preços do Tesouro Transparente ([ed65007](https://github.com/lucasllimati/carteira-pessoal-L3/commit/ed650076b1877652ec9bd54ccfa77a62df2eaa51))
+
+## [1.45.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.44.0...v1.45.0) (2026-12-08)
+
+
+### Features
+
+* **finance:** leave paying for others out of averages and unify reserve coverage ([2fa1cec](https://github.com/lucasllimati/carteira-pessoal-L3/commit/2fa1ceca8deb12ae6e99169ee95b92bf1874d363))
+* **finance:** leave paying for others out of averages and unify reserve coverage ([324b139](https://github.com/lucasllimati/carteira-pessoal-L3/commit/324b1395aa0d33d76db3c3b2c0e92fb6e189f44f))
+
+## [1.44.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.43.0...v1.44.0) (2026-12-08)
+
+
+### Features
+
+* **api:** purge expired auth records on a schedule ([b8c6b99](https://github.com/lucasllimati/carteira-pessoal-L3/commit/b8c6b994ca74f8f94e10b4cabb7e2cba6098f766))
+* **income:** show announced income apart in the 12-month outlook ([5733af5](https://github.com/lucasllimati/carteira-pessoal-L3/commit/5733af56a0c622a4a23dbc49ef5258662e77d54f))
+* **income:** show announced income apart in the 12-month outlook ([3135c5a](https://github.com/lucasllimati/carteira-pessoal-L3/commit/3135c5acfc5a39bc15d23b7a3146107fc93d9378))
+* **returns:** whole portfolio in reais with the dollar by each day's PTAX ([84b5d46](https://github.com/lucasllimati/carteira-pessoal-L3/commit/84b5d46de0c98cd7f60cec22771d9efc1b80b41d))
+* **web:** abas acessíveis, texto mínimo de 12 px e nomes de importação distintos ([acb499d](https://github.com/lucasllimati/carteira-pessoal-L3/commit/acb499df6b43d44df83594918dac0e24b99ed91f))
+* **web:** lembrete anual para revisar premissas ([c4b7f77](https://github.com/lucasllimati/carteira-pessoal-L3/commit/c4b7f776cbf937507c7ac0f7b984bb3582a834f3))
+* **web:** warn about stale quotes on the overview ([51ab2e8](https://github.com/lucasllimati/carteira-pessoal-L3/commit/51ab2e8465ba8efabcf15e81b99bfc485f477031))
+
+
+### Bug Fixes
+
+* **api:** send no-store and nosniff on every response ([b9906b8](https://github.com/lucasllimati/carteira-pessoal-L3/commit/b9906b8cce71c159110cb7554249b962da855b45))
+* **finance:** bound the transactions list to a calendar month ([ca0fd84](https://github.com/lucasllimati/carteira-pessoal-L3/commit/ca0fd84ae865c3146ed5e30e16e63c2fad55a638))
+* green main again (2FA isolation tests and ZAP cache headers) ([726c3a9](https://github.com/lucasllimati/carteira-pessoal-L3/commit/726c3a94d9326b01ad4f5112a30dbe4d3b9249ce))
+* main green after [#193](https://github.com/lucasllimati/carteira-pessoal-L3/issues/193) and document the merge method ([367e3c3](https://github.com/lucasllimati/carteira-pessoal-L3/commit/367e3c3cedc235aa695303c59f9886becfffe60c))
+
+
+### Performance Improvements
+
+* **api:** validate only touched tickers on every ledger write ([8adc101](https://github.com/lucasllimati/carteira-pessoal-L3/commit/8adc101fef7ab44584c54637389ad820877a3d97))
+* **api:** validate only touched tickers on every ledger write ([ad67941](https://github.com/lucasllimati/carteira-pessoal-L3/commit/ad67941a0e1c65dc840a1c5b31700e97411bdb75))
+
 ## [1.43.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.42.1...v1.43.0) (2026-12-07)
 
 

@@ -99,7 +99,7 @@ def setup(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
     label = user.email.split("@", 1)[0] if user else "conta"
     with code_check(request, user_id, settings) as master, password_check(request, user_id):
         found = cases.start_setup(
-            user_repo, repo, user_id, password=body.password, master_key=master, label=label
+            user_repo, repo, user_id, password=body.password, keys=master, label=label
         )
     _no_store(response)
     return SetupOut(secret=found.secret, qr_data_uri=found.qr_data_uri)
@@ -120,7 +120,7 @@ def enable(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
 ) -> RecoveryCodesOut:
     now = datetime.now(UTC)
     with code_check(request, user_id, settings) as master:
-        codes = cases.enable(user_repo, repo, user_id, code=body.code, master_key=master, now=now)
+        codes = cases.enable(user_repo, repo, user_id, code=body.code, keys=master, now=now)
     # Quem já tinha uma sessão (talvez roubada) precisa entrar de novo, agora com o código.
     revoke_sessions_except(session_repo, user_id, token, now)
     audit_repo.record(user_id, "2fa.enabled", "Verificação em duas etapas ligada")
@@ -145,7 +145,7 @@ def disable(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
             user_id,
             password=body.password,
             code=body.code,
-            master_key=master,
+            keys=master,
             now=datetime.now(UTC),
         )
     audit_repo.record(user_id, "2fa.disabled", "Verificação em duas etapas desligada")
@@ -169,7 +169,7 @@ def new_recovery_codes(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
             user_id,
             password=body.password,
             code=body.code,
-            master_key=master,
+            keys=master,
             now=datetime.now(UTC),
         )
     audit_repo.record(user_id, "2fa.recovery_codes", "Novos códigos de recuperação gerados")

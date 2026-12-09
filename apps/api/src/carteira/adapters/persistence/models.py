@@ -223,6 +223,11 @@ _ASSET_CLASSES = (
 _EVENT_KINDS = "('split', 'reverse_split', 'bonus', 'subscription')"
 _HOLDING_ENTRY_KINDS = "('deposit', 'withdrawal', 'balance', 'close')"
 _INDEX_SERIES = "('cdi')"
+_INDEX_KINDS = "('prefixed', 'cdi', 'ipca')"
+_TREASURY_BONDS = (
+    "('selic', 'prefixado', 'prefixado_juros', 'ipca', 'ipca_juros', 'igpm_juros', "
+    "'renda_mais', 'educa_mais')"
+)
 _INCOME_KINDS = "('dividendo', 'jcp', 'rendimento', 'outro')"
 _INCOME_ORIGINS = "('manual', 'import', 'auto')"
 _CURRENCIES = "('BRL', 'USD')"
@@ -987,6 +992,24 @@ class HoldingRow(_Timestamps, Base):
         UniqueConstraint("portfolio_id", "id"),
         CheckConstraint(f"asset_class IN {_ASSET_CLASSES}", name="asset_class_valid"),
         CheckConstraint(f"currency IN {_CURRENCIES}", name="currency_valid"),
+        # Indexador e título do Tesouro (ADR 0020): opcionais, sempre em par.
+        CheckConstraint(f"index_kind IN {_INDEX_KINDS}", name="index_kind_valid"),
+        CheckConstraint("(index_kind IS NULL) = (index_rate IS NULL)", name="index_pair"),
+        CheckConstraint(
+            "index_rate IS NULL OR (index_rate >= 0 AND index_rate <= 300)",
+            name="index_rate_range",
+        ),
+        CheckConstraint(f"treasury_bond IN {_TREASURY_BONDS}", name="treasury_bond_valid"),
+        CheckConstraint(
+            "(treasury_bond IS NULL) = (treasury_quantity IS NULL)", name="treasury_pair"
+        ),
+        CheckConstraint(
+            "treasury_quantity IS NULL OR treasury_quantity > 0",
+            name="treasury_quantity_positive",
+        ),
+        CheckConstraint(
+            "treasury_bond IS NULL OR maturity_date IS NOT NULL", name="treasury_needs_maturity"
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
@@ -1001,6 +1024,14 @@ class HoldingRow(_Timestamps, Base):
     maturity_date: Mapped[date | None] = mapped_column(Date)
     # Texto curto combinado na aplicação ("110% do CDI"); o app não calcula com ele.
     rate_label: Mapped[str | None] = mapped_column(String(40))
+    # Indexador estruturado para a projeção bruta (prefixed: % a.a.; cdi: % do CDI;
+    # ipca: IPCA + % a.a.).
+    index_kind: Mapped[str | None] = mapped_column(String(16))
+    index_rate: Mapped[Decimal | None] = mapped_column(Numeric(9, 4))
+    # Título do Tesouro Direto (o vencimento é `maturity_date`) e quantidade de títulos:
+    # valor de hoje = PU de resgate público x quantidade, com o opt-in de cotações.
+    treasury_bond: Mapped[str | None] = mapped_column(String(24))
+    treasury_quantity: Mapped[Decimal | None] = mapped_column(Numeric(28, 10))
     source_ref: Mapped[str | None] = mapped_column(String(64))
 
 
@@ -1254,3 +1285,15 @@ class DarfPaymentRow(_Timestamps, Base):
     fine: Mapped[Decimal] = mapped_column(Numeric(20, 2), server_default="0")
     interest: Mapped[Decimal] = mapped_column(Numeric(20, 2), server_default="0")
     currency: Mapped[str] = mapped_column(String(3), server_default="BRL")
+
+
+class KeyCheckRow(_Timestamps, Base):
+    """Impressão de uma chave do servidor (desde a 0040): o HMAC de um texto fixo com a
+    chave daquela finalidade (hoje só `hash-key`, a `APP_HASH_KEY`). Nunca guarda a chave;
+    serve para os comandos do administrador notarem uma chave errada antes de os HMACs
+    deixarem de bater. Não pertence a ninguém."""
+
+    __tablename__ = "key_checks"
+
+    purpose: Mapped[str] = mapped_column(String(40), primary_key=True)
+    fingerprint: Mapped[str] = mapped_column(String(64))

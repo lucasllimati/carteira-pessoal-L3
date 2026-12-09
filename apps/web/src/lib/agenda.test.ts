@@ -189,6 +189,26 @@ describe("vencimentos", () => {
     expect(agenda.upcoming.map((i) => i.title)).toEqual(["CDB a"]);
     expect(agenda.overdue.map((i) => i.title)).toEqual(["CDB b"]);
   });
+
+  it("com projeção na curva, mostra o valor estimado no vencimento, bruto e antes do IR", () => {
+    const projected = {
+      ...holding("a", "2026-12-20"),
+      projection: { value_today: "1010.00", at_maturity: "1020.55", annual_pct: "12.00" },
+    };
+    const [item] = buildAgenda(sources({ holdings: [projected] }), TODAY, 60).upcoming;
+
+    expect([item.amount, item.estimated, item.note]).toEqual([
+      "1020.55",
+      true,
+      "estimativa bruta, antes do IR",
+    ]);
+    const [plain] = buildAgenda(
+      sources({ holdings: [holding("b", "2026-12-20")] }),
+      TODAY,
+      60,
+    ).upcoming;
+    expect([plain.amount, plain.note]).toEqual(["1000.00", "último saldo informado"]);
+  });
 });
 
 describe("settlesEarlier", () => {
