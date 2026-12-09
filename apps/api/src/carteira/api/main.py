@@ -26,6 +26,7 @@ from carteira.api.routes import (
     auth,
     brokerage_notes,
     corporate_events,
+    family,
     finance,
     finance_attachments,
     goals,
@@ -231,6 +232,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         two_factor,
         portfolios,
         shares,
+        family,
         finance,
         finance_attachments,
     ):

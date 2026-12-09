@@ -30,4 +30,4 @@ O pedido original inclui a família ver carteiras. O isolamento entre pessoas (t
 
 - **Positivas:** nenhuma rota de escrita muda; a superfície nova cabe em um arquivo; o dono vê quem abriu e tira o acesso na hora.
 - **Negativas / custos:** quem dá acesso descobre se um e-mail tem conta neste app (limitado pela senha, pelo limitador próprio e pelo teto diário); telas novas de leitura não aparecem sozinhas na visão; registros de abertura aparecem entre as atividades recentes da conta.
-- **Revisar quando:** a família pedir para editar, ver Finanças ou ver o consolidado; ou o cadastro passar a ser aberto.
+- **Revisar quando:** a família pedir para editar ou ver Finanças; ou o cadastro passar a ser aberto. O consolidado veio na ADR 0021.
