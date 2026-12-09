@@ -8,10 +8,10 @@ item abaixo, marque-o e registre o PR.
 
 | # | Pendência | Recomendação | Status |
 | --- | --- | --- | --- |
-| D1 | "Para terceiros (a receber)" fica fora das médias de gasto e da taxa de poupança? | Sim | aberto |
-| D2 | Item 15: gasto médio contra a cobertura da reserva (depende de D1) | Fazer depois de D1 | aberto |
-| D3 | Retenção da auditoria | 2 anos | aberto |
-| D4 | Destino da segunda cópia do backup (pasta, disco ou nuvem) | Pasta fora do projeto, opcional e desligada por padrão | aberto |
+| D1 | "Para terceiros (a receber)" fica fora das médias de gasto e da taxa de poupança? | Sim | decidido (implementado) |
+| D2 | Item 15: gasto médio contra a cobertura da reserva (depende de D1) | Fazer depois de D1 | decidido (implementado) |
+| D3 | Retenção da auditoria | 2 anos | decidido (2 anos) e implementado: `AUDIT_RETENTION_DAYS` (padrão 730) na limpeza periódica; exportação em páginas |
+| D4 | Destino da segunda cópia do backup (pasta, disco ou nuvem) | Pasta fora do projeto, opcional e desligada por padrão | decidido e implementado: `BACKUP_COPY_DIR` (arquivo já cifrado, mesma retenção, recusada dentro do repositório) |
 | D5 | Item 17: média de proventos do ano ÷ mês atual no número mágico | Não mudar: é regra explícita do dono | decidido (mantido) |
 
 ## Material ou conta que só o dono tem

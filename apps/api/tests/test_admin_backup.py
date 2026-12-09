@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from testcontainers.community.postgres import PostgresContainer
 
 from carteira.adapters.persistence.repositories import UserRepository
-from carteira.admin import current_migration, keygen, main, run_backup, run_check
+from carteira.admin import current_migration, keygen, main, run_backup, run_check, run_copy
 from carteira.core.backup import BackupError, backup_name, encrypt, new_key_pair
 from carteira.core.config import Settings, get_settings
 
@@ -148,3 +148,141 @@ def test_another_key_cannot_check_the_backup(
 
     assert code == 1
     assert "chave" in capsys.readouterr().err
+
+
+def _fake_dump(monkeypatch: pytest.MonkeyPatch) -> None:
+    from carteira.adapters import postgres_backup  # noqa: PLC0415
+
+    monkeypatch.setattr(postgres_backup, "dump", lambda *_, **__: b"PGDMP inventado")
+
+
+def test_the_second_copy_is_off_by_default(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _fake_dump(monkeypatch)
+    public = keygen(tmp_path / "chave.agekey", forbidden=[])
+    settings = settings_for(tmp_path / "backups", public)
+    written, _ = run_backup(settings, container="qualquer", now=NOW)
+
+    assert run_copy(settings, written, now=NOW) is None
+
+
+def test_the_second_copy_is_the_same_encrypted_file_with_the_same_retention(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _fake_dump(monkeypatch)
+    public = keygen(tmp_path / "chave.agekey", forbidden=[])
+    settings = settings_for(tmp_path / "backups", public).model_copy(
+        update={"backup_copy_dir": str(tmp_path / "copia")}
+    )
+    # Dois backups antigos do mesmo dia na cópia: a retenção guarda só o mais novo do dia.
+    (tmp_path / "copia").mkdir()
+    old = tmp_path / "copia" / backup_name(NOW - timedelta(days=3, hours=1))
+    old.write_bytes(b"antigo")
+    (tmp_path / "copia" / backup_name(NOW - timedelta(days=3))).write_bytes(b"mais novo")
+
+    written, _ = run_backup(settings, container="qualquer", now=NOW)
+    copied = run_copy(settings, written, now=NOW)
+
+    assert copied is not None
+    assert copied.path == tmp_path / "copia" / written.name
+    assert copied.path.read_bytes() == written.read_bytes()  # cifrado, byte a byte
+    assert not copied.path.read_bytes().startswith(b"PGDMP")
+    assert copied.pruned.removed == [old]
+    assert not any(p.name.endswith(".parcial") for p in (tmp_path / "copia").iterdir())
+
+
+def test_the_second_copy_refuses_the_repository_and_the_main_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from carteira.admin import REPOSITORY  # noqa: PLC0415
+
+    dumped: list[int] = []
+    monkeypatch.setattr(
+        "carteira.adapters.postgres_backup.dump", lambda *_, **__: dumped.append(1) or b"PGDMP"
+    )
+    public = keygen(tmp_path / "chave.agekey", forbidden=[])
+    base = settings_for(tmp_path / "backups", public)
+    inside = base.model_copy(update={"backup_copy_dir": str(REPOSITORY / "backups-copia")})
+    same = base.model_copy(update={"backup_copy_dir": str(tmp_path / "backups")})
+    nested = base.model_copy(update={"backup_copy_dir": str(tmp_path / "backups" / "copia")})
+
+    with pytest.raises(BackupError, match="fora do repositório"):
+        run_backup(inside, container="qualquer", now=NOW)
+    with pytest.raises(BackupError, match="outra pasta"):
+        run_backup(same, container="qualquer", now=NOW)
+    with pytest.raises(BackupError, match="outra pasta"):
+        run_backup(nested, container="qualquer", now=NOW)
+
+    assert dumped == []  # recusa antes do dump
+    assert not (REPOSITORY / "backups-copia").exists()
+
+
+def test_a_failed_second_copy_keeps_the_main_backup(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _fake_dump(monkeypatch)
+    public = keygen(tmp_path / "chave.agekey", forbidden=[])
+    blocker = tmp_path / "arquivo"
+    blocker.write_text("não é pasta", encoding="utf-8")
+    settings = settings_for(tmp_path / "backups", public).model_copy(
+        update={"backup_copy_dir": str(blocker / "copia")}
+    )
+
+    written, _ = run_backup(settings, container="qualquer", now=NOW)
+    copied = run_copy(settings, written, now=NOW)
+
+    assert copied is not None
+    assert copied.failed
+    assert written.exists()
+
+
+def test_keygen_also_refuses_the_copy_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    get_settings.cache_clear()
+    monkeypatch.setenv("BACKUP_COPY_DIR", str(tmp_path / "copia"))
+    try:
+        code = main(["backup-keygen", "--out", str(tmp_path / "copia" / "chave.agekey")])
+    finally:
+        get_settings.cache_clear()
+
+    assert code == 1
+    assert "fora do repositório" in capsys.readouterr().err
+
+
+def test_backups_stay_valid_after_the_master_key_changes(tmp_path: Path) -> None:
+    """A assinatura usa a chave dos HMACs: com APP_HASH_KEY = mestra antiga, o backup de
+    antes da troca continua aceito com a mestra nova."""
+    from carteira.core.backup import seal, unseal  # noqa: PLC0415
+
+    private, public = new_key_pair()
+    before = settings_for(tmp_path, public)
+    after = before.model_copy(
+        update={
+            "app_master_key": SecretStr(base64.b64encode(b"n" * 32).decode()),
+            "app_hash_key": SecretStr(MASTER),
+        }
+    )
+    sealed = seal(b"PGDMP dados", recipient=public, auth_key=before.hash_key)
+
+    assert unseal(sealed, identity=private, auth_key=after.hash_key) == b"PGDMP dados"
+
+
+def test_the_copy_never_follows_a_planted_link(tmp_path: Path) -> None:
+    from carteira.adapters import postgres_backup  # noqa: PLC0415
+
+    written = tmp_path / backup_name(NOW)
+    written.write_bytes(b"cifrado")
+    folder = tmp_path / "copia"
+    folder.mkdir()
+    partial = folder / (written.name + ".parcial")
+    target = tmp_path / "alvo"
+    try:
+        partial.symlink_to(target)
+    except OSError:
+        pytest.skip("sem permissão para criar link neste sistema")
+
+    copied = postgres_backup.copy(written, folder)
+
+    assert copied.read_bytes() == b"cifrado"
+    assert not target.exists()

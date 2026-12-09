@@ -7,12 +7,12 @@ O banco tem tudo: lançamentos, proventos, imposto, contas da família. Sem back
 | O quê | Onde fica | Sem ela |
 | --- | --- | --- |
 | **Chave privada dos backups** (arquivo `.agekey`, linha `AGE-SECRET-KEY-...`) | **Fora do computador**: pendrive e gerenciador de senhas. Nunca dentro do projeto nem da pasta de backups (o comando recusa) | Os backups não abrem. Ninguém consegue recuperar. |
-| **`APP_MASTER_KEY`** (no `.env`) | Copie para o gerenciador de senhas | O backup não é aceito (ele é autenticado por ela) e, restaurado, o 2FA e os campos cifrados de cada pessoa não abrem. |
+| **`APP_MASTER_KEY`** e, se existir, **`APP_HASH_KEY`** (no `.env`) | Copie para o gerenciador de senhas | O backup não é aceito (ele é autenticado pela `APP_HASH_KEY`, ou pela `APP_MASTER_KEY` quando ela está vazia) e, restaurado, o 2FA e os campos cifrados de cada pessoa não abrem. |
 
 Como funciona a proteção:
 
 - **Cifra:** o backup é cifrado para a chave **pública** (`age1...`). Quem tiver o computador ou a pasta dos backups não consegue lê-los.
-- **Autenticação:** dentro de cada backup vai uma assinatura (HMAC) feita com a `APP_MASTER_KEY`. Conferir e restaurar recusam arquivos sem essa assinatura. Um backup forjado por quem só tem a chave pública nunca chega ao banco.
+- **Autenticação:** dentro de cada backup vai uma assinatura (HMAC) feita com a `APP_HASH_KEY` (ou a `APP_MASTER_KEY`, se a primeira estiver vazia). Ela não muda quando a chave mestra é trocada. Conferir e restaurar recusam arquivos sem essa assinatura. Um backup forjado por quem só tem a chave pública nunca chega ao banco.
 
 ## Configurar (uma vez)
 
@@ -40,6 +40,20 @@ Como funciona a proteção:
    O backup é gravado em `BACKUP_DIR` com o nome `carteira-AAAAMMDDTHHMMSSZ.dump.age`.
    - O horário no nome é em **UTC**. Um backup às 03:00 de Brasília vira `T060000Z`.
    - O arquivo só aparece com esse nome depois de completo.
+
+## Segunda cópia (opcional)
+
+Desligada por padrão. Ligue para ter o backup também em outro lugar: outro disco, um pendrive que fica conectado ou uma pasta sincronizada com a nuvem. No `.env`:
+
+```dotenv
+BACKUP_COPY_DIR=E:\Backups\Carteira-copia
+```
+
+- **O que vai:** o mesmo arquivo `.dump.age`, já cifrado, copiado byte a byte. Nada é decifrado.
+- **Onde pode ficar:** fora do repositório do projeto e numa pasta diferente da `BACKUP_DIR`. O comando recusa os dois casos antes de fazer o dump. A chave privada do `backup-keygen` também não pode ir para essa pasta.
+- **Retenção:** a mesma da pasta principal (7 diários, 4 semanais, 12 mensais), aplicada à cópia a cada backup. No `--keep-all`, nada é apagado nas duas pastas.
+- **Se a cópia falhar** (disco desconectado, sem espaço): o backup principal fica gravado e a saída mostra um **AVISO**. Confira no log da tarefa.
+- **Teste:** no teste mensal, alterne entre um arquivo da pasta principal e um da cópia.
 
 ## Backup diário (Agendador de Tarefas do Windows)
 
@@ -130,9 +144,6 @@ Primeiro, ponha no `.env` a **mesma** `APP_MASTER_KEY` de antes: conferir e rest
 4. Rode `uv run alembic -c apps/api/alembic.ini upgrade head` e suba a API.
 5. **LGPD:** se alguém apagou a conta depois da data desse backup, a conta voltou com a restauração. Apague de novo, em Conta e privacidade ou pedindo à pessoa. Os backups guardam contas apagadas por até 12 meses: depois disso, elas saem pela retenção.
 
-## Rotação da chave mestra (pendente)
+## Troca da chave mestra
 
-1. Gerar a nova chave; recifrar as chaves de usuário (envelope) com a nova; os dados não precisam ser recifrados.
-2. Atualizar o segredo do ambiente; revogar a antiga após validação.
-
-Ainda não há comando para isso (roadmap). Atenção: backups feitos com a chave antiga só são aceitos com a chave antiga.
+Passo a passo em [key-rotation.md](key-rotation.md) (`python -m carteira.admin rotate-master-key`). Os backups são assinados pela `APP_HASH_KEY`, que não muda na troca: os de antes continuam aceitos. Um backup restaurado de antes da troca volta com os dados na chave antiga; o runbook explica como trazê-lo para a nova.

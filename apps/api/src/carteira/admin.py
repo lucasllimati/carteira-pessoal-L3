@@ -8,6 +8,7 @@
     uv run python -m carteira.admin backup
     uv run python -m carteira.admin backup-check <arquivo> --identity E:/chave-backup.agekey
     uv run python -m carteira.admin backup-restore <arquivo> --identity E:/chave.agekey --yes
+    uv run python -m carteira.admin rotate-master-key --yes
 
 - `reset-link`: link de redefinição de senha de uso único, válido por 30 minutos
   (ADR 0010). Entregue à pessoa por um canal de confiança; ele não é gravado em log.
@@ -18,19 +19,26 @@
 - `backup-keygen`: par de chaves age. A privada vai para um arquivo novo **fora** do
   repositório e da pasta de backups (guarde fora desta máquina); a pública vai para
   `BACKUP_AGE_RECIPIENT` no `.env`.
-- `backup`: dump cifrado e autenticado (HMAC com a `APP_MASTER_KEY`) em `BACKUP_DIR`, com
-  retenção de 7 diários, 4 semanais e 12 mensais.
+- `backup`: dump cifrado e autenticado (HMAC com a chave dos HMACs: `APP_HASH_KEY` ou a
+  `APP_MASTER_KEY`) em `BACKUP_DIR`, com retenção de 7 diários, 4 semanais e 12 mensais. Com
+  `BACKUP_COPY_DIR` (fora do repositório), copia o mesmo arquivo cifrado para lá, com a
+  mesma retenção (D4).
 - `backup-check`: confere a origem, restaura num container descartável sem rede, conta
   as linhas e apaga o container.
 - `backup-restore`: confere a origem e restaura por stdin no banco do app, só se ele
   estiver vazio. Nenhum arquivo em claro vai para o disco.
+- `rotate-master-key`: troca a `APP_MASTER_KEY` (runbook `key-rotation.md`). Pede a chave
+  nova sem eco (nunca por argumento: ficaria no histórico), exige `APP_HASH_KEY` no `.env`
+  e cifra de novo, numa transação, as chaves de dados e todos os campos cifrados.
 """
 
 import argparse
+import getpass
 import logging
 import os
 import sys
-from datetime import UTC, datetime
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -45,6 +53,7 @@ from carteira.adapters.persistence.db import (
     make_session_factory,
     transaction,
 )
+from carteira.adapters.persistence.key_rotation import KeyRotationRepository
 from carteira.adapters.persistence.repositories import (
     AuditRepository,
     InviteRepository,
@@ -52,6 +61,12 @@ from carteira.adapters.persistence.repositories import (
     UserRepository,
 )
 from carteira.application import invites, maintenance, passwords
+from carteira.application.key_rotation import (
+    KeyRotationError,
+    RotationResult,
+    rotate_master_key,
+    verify_hash_key,
+)
 from carteira.core.backup import BackupError, new_key_pair, seal, unseal
 from carteira.core.config import Settings, get_settings
 from carteira.core.crypto import master_key_ready
@@ -120,15 +135,17 @@ def list_invites(factory: sessionmaker[Session], *, now: datetime | None = None)
     return "\n".join(lines) if lines else "Nenhum convite."
 
 
-def cleanup(factory: sessionmaker[Session], *, now: datetime | None = None) -> str:
-    """Apaga o que venceu e não serve mais: sessões, desafios do 2FA, links de redefinição e
-    convites (estes só depois de 30 dias, para o `invite-list` ainda mostrar o recente)."""
+def cleanup(factory: sessionmaker[Session], *, audit_days: int, now: datetime | None = None) -> str:
+    """Apaga o que venceu e não serve mais: sessões, desafios do 2FA, links de redefinição,
+    convites (estes só depois de 30 dias, para o `invite-list` ainda mostrar o recente) e a
+    auditoria com mais de `audit_days` dias (D3: 730 por padrão)."""
     moment = now or datetime.now(UTC)
     with transaction(factory) as session:
-        gone = maintenance.purge_expired(session, moment)
+        gone = maintenance.purge_expired(session, moment, audit_keep=timedelta(days=audit_days))
     return (
         f"Apagados: {gone.sessions} sessões, {gone.challenges} desafios do 2FA, "
-        f"{gone.resets} links de redefinição, {gone.invites} convites.\n"
+        f"{gone.resets} links de redefinição, {gone.invites} convites, "
+        f"{gone.audit_events} eventos de auditoria antigos.\n"
     )
 
 
@@ -166,11 +183,58 @@ def keygen(out: Path, *, forbidden: list[Path]) -> str:
     return public
 
 
-def _master(settings: Settings) -> str:
-    key = settings.app_master_key.get_secret_value()
+def _auth_key(settings: Settings) -> str:
+    """A chave que autentica os backups: a dos HMACs (`APP_HASH_KEY` ou a mestra)."""
+    key = settings.hash_key
     if not master_key_ready(key):
         raise BackupError("Configure a APP_MASTER_KEY: ela autentica os backups.")
     return key
+
+
+def copy_folder(settings: Settings) -> Path | None:
+    """A pasta da segunda cópia (D4), ou `None` se desligada. Recusa o repositório (o
+    `.gitignore` não é proteção: um `git add` errado publicaria os backups) e a própria
+    pasta principal (não seria uma segunda cópia)."""
+    if not settings.backup_copy_dir:
+        return None
+    folder = Path(settings.backup_copy_dir)
+    if _inside(folder, REPOSITORY):
+        raise BackupError("BACKUP_COPY_DIR precisa ficar fora do repositório do projeto.")
+    primary = Path(settings.backup_dir) if settings.backup_dir else None
+    if primary is not None and (_inside(folder, primary) or _inside(primary, folder)):
+        raise BackupError(
+            "BACKUP_COPY_DIR precisa ser outra pasta, fora da BACKUP_DIR (nem dentro dela)."
+        )
+    return folder
+
+
+@dataclass(frozen=True, slots=True)
+class CopyResult:
+    path: Path | None
+    pruned: postgres_backup.Pruned
+    failed: bool
+
+
+def run_copy(
+    settings: Settings, written: Path, *, now: datetime, prune: bool = True
+) -> CopyResult | None:
+    """Copia o backup já cifrado para a `BACKUP_COPY_DIR` e aplica a mesma retenção. Uma
+    falha (disco desligado) não desfaz o backup principal: vira aviso."""
+    folder = copy_folder(settings)
+    if folder is None:
+        return None
+    try:
+        copied = postgres_backup.copy(written, folder)
+        pruned = (
+            postgres_backup.prune(folder, now=now, keep=copied)
+            if prune
+            else postgres_backup.Pruned([], [], [])
+        )
+    except OSError as exc:
+        logger.warning("backup copy failed error=%s", type(exc).__name__)
+        return CopyResult(None, postgres_backup.Pruned([], [], []), failed=True)
+    logger.info("backup copied removed=%s", len(pruned.removed))
+    return CopyResult(copied, pruned, failed=False)
 
 
 def run_backup(
@@ -183,10 +247,11 @@ def run_backup(
         )
     if not settings.backup_dir:
         raise BackupError("Configure BACKUP_DIR (pasta dos backups) no .env.")
-    master = _master(settings)
+    auth_key = _auth_key(settings)
+    copy_folder(settings)  # configuração errada falha antes do dump
     target = container or postgres_backup.compose_container()
     data = postgres_backup.dump(target, user=settings.postgres_user, database=settings.postgres_db)
-    sealed = seal(data, recipient=settings.backup_age_recipient, master_key=master)
+    sealed = seal(data, recipient=settings.backup_age_recipient, auth_key=auth_key)
     folder = Path(settings.backup_dir)
     written = postgres_backup.write(folder, sealed, now=now)
     # Antes de uma migração nada sai: a cópia de mais cedo pode ser a única boa.
@@ -215,7 +280,7 @@ def read_identity(identity_file: Path) -> str:
 def open_backup(settings: Settings, file: Path, identity_file: Path) -> bytes:
     """Decifra e confere que o backup é deste servidor (em memória; nada vai ao disco)."""
     return unseal(
-        file.read_bytes(), identity=read_identity(identity_file), master_key=_master(settings)
+        file.read_bytes(), identity=read_identity(identity_file), auth_key=_auth_key(settings)
     )
 
 
@@ -262,11 +327,67 @@ def _invite_list(args: argparse.Namespace) -> str:
 
 def _cleanup(args: argparse.Namespace) -> str:
     del args
-    engine = make_engine(database_url(get_settings()))
+    settings = get_settings()
+    engine = make_engine(database_url(settings))
     try:
-        return cleanup(make_session_factory(engine))
+        return cleanup(make_session_factory(engine), audit_days=settings.audit_retention_days)
     finally:
         engine.dispose()
+
+
+def rotate_keys(
+    factory: sessionmaker[Session], settings: Settings, new_key: str, *, force: bool = False
+) -> RotationResult:
+    """Troca a chave mestra no banco (a do `.env` é a antiga). Recusa sem `APP_HASH_KEY`:
+    sem ela, os HMACs passariam a usar a chave nova e deixariam de bater (importações
+    duplicadas, códigos de recuperação e backups recusados). Recusa também com outras
+    conexões no banco (a API no ar), salvo `force`: um pedido que já abriu a chave antiga
+    poderia gravar depois da troca."""
+    if not settings.app_hash_key.get_secret_value():
+        raise KeyRotationError(
+            "Antes de trocar, ponha no .env APP_HASH_KEY com o valor ATUAL da APP_MASTER_KEY "
+            "(veja docs/runbooks/key-rotation.md)."
+        )
+    with transaction(factory) as session:
+        repo = KeyRotationRepository(session)
+        if not force and repo.other_connections() > 0:
+            raise KeyRotationError(
+                "Há outras conexões no banco: pare a API antes de trocar a chave (ou, se tiver "
+                "certeza de que nada está gravando, rode com --force)."
+            )
+        result = rotate_master_key(
+            repo,
+            old_key=settings.app_master_key.get_secret_value(),
+            new_key=new_key.strip(),
+            hash_key=settings.hash_key,
+        )
+    logger.info(
+        "master key rotated users=%d already=%d values=%d",
+        result.rotated,
+        result.already,
+        result.values,
+    )
+    return result
+
+
+def _rotate(args: argparse.Namespace) -> str:
+    if not args.yes:
+        raise KeyRotationError(
+            "A troca cifra de novo os dados com a chave nova. Faça um backup antes e rode de "
+            "novo com --yes (passo a passo em docs/runbooks/key-rotation.md)."
+        )
+    settings = get_settings()
+    new_key = getpass.getpass("Nova APP_MASTER_KEY (não aparece na tela): ")
+    engine = make_engine(database_url(settings))
+    try:
+        result = rotate_keys(make_session_factory(engine), settings, new_key, force=args.force)
+    finally:
+        engine.dispose()
+    return (
+        f"Chave trocada: {result.rotated} pessoa(s) cifradas de novo ({result.values} campos); "
+        f"{result.already} já estavam na chave nova.\n"
+        "Agora troque a APP_MASTER_KEY no .env pela nova e reinicie a API.\n"
+    )
 
 
 def _invite_revoke(args: argparse.Namespace) -> str:
@@ -280,7 +401,8 @@ def _invite_revoke(args: argparse.Namespace) -> str:
 
 def _keygen(args: argparse.Namespace) -> str:
     settings = get_settings()
-    forbidden = [REPOSITORY, *([Path(settings.backup_dir)] if settings.backup_dir else [])]
+    folders = [settings.backup_dir, settings.backup_copy_dir]
+    forbidden = [REPOSITORY, *(Path(folder) for folder in folders if folder)]
     public = keygen(Path(args.out), forbidden=forbidden)
     return (
         f"Chave privada gravada em {args.out}: guarde FORA deste computador "
@@ -289,11 +411,38 @@ def _keygen(args: argparse.Namespace) -> str:
     )
 
 
+def check_hash_key(factory: sessionmaker[Session], settings: Settings) -> None:
+    """Antes do backup: a chave que vai assiná-lo é a que gerou os HMACs do banco."""
+    with transaction(factory) as session:
+        verify_hash_key(
+            KeyRotationRepository(session),
+            hash_key=settings.hash_key,
+            master_key=settings.app_master_key.get_secret_value(),
+        )
+
+
 def _backup(args: argparse.Namespace) -> str:
+    settings = get_settings()
+    engine = make_engine(database_url(settings))
+    try:
+        check_hash_key(make_session_factory(engine), settings)
+    finally:
+        engine.dispose()
+    now = datetime.now(UTC)
     written, pruned = run_backup(
-        get_settings(), container=args.container, now=datetime.now(UTC), prune=not args.keep_all
+        settings, container=args.container, now=now, prune=not args.keep_all
     )
     lines = [f"Backup cifrado: {written}", f"Antigos apagados pela retenção: {len(pruned.removed)}"]
+    copied = run_copy(settings, written, now=now, prune=not args.keep_all)
+    if copied is not None and copied.failed:
+        lines.append(
+            "AVISO: a segunda cópia (BACKUP_COPY_DIR) falhou (disco desligado ou sem espaço?). "
+            "O backup principal foi gravado."
+        )
+    elif copied is not None:
+        lines.append(
+            f"Segunda cópia: {copied.path} (antigos apagados: {len(copied.pruned.removed)})"
+        )
     if pruned.future:
         lines.append(
             f"AVISO: {len(pruned.future)} backup(s) com data no futuro (relógio errado ou "
@@ -349,6 +498,12 @@ def _parser() -> argparse.ArgumentParser:
     revoke.set_defaults(run=_invite_revoke)
     clean = commands.add_parser("cleanup", help="apaga sessões, links e convites vencidos")
     clean.set_defaults(run=_cleanup)
+    rotate = commands.add_parser("rotate-master-key", help="troca a APP_MASTER_KEY")
+    rotate.add_argument("--yes", action="store_true", help="confirma a troca")
+    rotate.add_argument(
+        "--force", action="store_true", help="troca mesmo com outras conexões no banco"
+    )
+    rotate.set_defaults(run=_rotate)
 
     key = commands.add_parser("backup-keygen", help="par de chaves age dos backups")
     key.add_argument("--out", required=True, help="arquivo novo para a chave privada")

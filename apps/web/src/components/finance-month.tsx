@@ -158,7 +158,8 @@ export function FlowChart({
           Receitas e gastos nos últimos 6 meses{currency === "BRL" ? "" : ` (${currency})`}
         </h2>
         <p className="text-muted text-sm">
-          Receitas acima da linha, gastos abaixo. Transferências entre suas contas não contam.
+          Receitas acima da linha, gastos abaixo. Transferências entre suas contas e o gasto
+          &quot;Para terceiros&quot; não contam.
         </p>
       </div>
       {chart === null && stats && (

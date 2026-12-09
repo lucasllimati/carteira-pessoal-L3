@@ -7,7 +7,7 @@
 
 ## O que a tela mostra
 
-- **Destaque:** valor da reserva (fora do patrimônio, das metas e do plano) e, com meta, a barra de progresso (`role="progressbar"`) com a % da meta, o valor da meta e quantos meses de custo a reserva cobre.
+- **Destaque:** valor da reserva (fora do patrimônio, das metas e do plano) e, com meta, a barra de progresso (`role="progressbar"`) com a % da meta, o valor da meta e quantos meses de custo a reserva cobre. Com Finanças, em reais, também "Pelo seu gasto médio real em Finanças, cobre N meses" (`realSpending`, a mesma base da Visão geral; sem "Para terceiros").
 - **Indicadores:** quanto rendeu no último mês com saldo informado (com o % do mês), em 12 meses e no total, e o total aplicado.
 - **Rendimento por mês:** colunas dos últimos 12 meses; meses sem saldo informado aparecem vazios ("sem saldo informado" na dica). A série "Perdeu" (abaixo do eixo) só aparece se algum mês teve perda.
 - **Onde está a reserva:** os investimentos marcados, com "Atualizar saldo" (abre o mesmo detalhe de Renda fixa e outros) e "Adicionar à reserva".
