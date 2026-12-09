@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.47.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.46.0...v1.47.0) (2026-12-09)
+
+
+### Features
+
+* **family:** consolidated family net worth across shared portfolios ([53ba351](https://github.com/lucasllimati/carteira-pessoal-L3/commit/53ba351a5354649022ef9e30ef2e93dead974236))
+* **family:** patrimônio consolidado da família ([5cbb55e](https://github.com/lucasllimati/carteira-pessoal-L3/commit/5cbb55eb799179600cf11b322e991b1c1b1d24c9))
+
 ## [1.46.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.45.0...v1.46.0) (2026-12-09)
 
 
