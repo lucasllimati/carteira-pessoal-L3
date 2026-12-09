@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { classShares, positionRows, receivedMonths, shareCurrencies } from "./family";
+import { classShares, consolidate, positionRows, receivedMonths, shareCurrencies } from "./family";
 
 const position = (
   ticker: string,
@@ -75,5 +75,44 @@ describe("classShares", () => {
 
   it("sem valor, não há fatia", () => {
     expect(classShares([])).toEqual([]);
+  });
+});
+
+describe("consolidate", () => {
+  const people = [
+    {
+      classes: [
+        { currency: "BRL" as const, asset_class: "acoes", current_value: "100.00" },
+        { currency: "USD" as const, asset_class: "stocks", current_value: "10.00" },
+      ],
+    },
+    { classes: [{ currency: "BRL" as const, asset_class: "acoes", current_value: "250.00" }] },
+  ];
+
+  it("converte o dólar pela PTAX e soma por pessoa e por classe", () => {
+    const result = consolidate(people, "5.5");
+
+    expect(result.total).toBe("405.00");
+    expect(result.people.map((p) => p.value)).toEqual(["155.00", "250.00"]);
+    expect(result.classes.map((c) => [c.assetClass, c.value])).toEqual([
+      ["acoes", "350.00"],
+      ["stocks", "55.00"],
+    ]);
+    expect(result.dollarsLeftOut).toBe("0.00");
+  });
+
+  it("sem PTAX deixa o dólar fora e diz quanto ficou de fora", () => {
+    const result = consolidate(people, null);
+
+    expect(result.total).toBe("350.00");
+    expect(result.dollarsLeftOut).toBe("10.00");
+    expect(result.classes.map((c) => c.assetClass)).toEqual(["acoes"]);
+  });
+
+  it("sem nada soma zero", () => {
+    const result = consolidate([{ classes: [] }], null);
+
+    expect(result.total).toBe("0.00");
+    expect(result.people).toEqual([{ value: "0.00", share: "0.0" }]);
   });
 });
