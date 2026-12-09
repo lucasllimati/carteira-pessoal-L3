@@ -66,6 +66,7 @@ const nextConfig: NextConfig = {
         "finance",
         "shares",
         "shared",
+        "family",
       ].map((resource) => ({
         source: `/api/${resource}/:path*`,
         destination: `${API_URL}/${resource}/:path*`,
