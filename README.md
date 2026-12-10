@@ -20,7 +20,8 @@ O que já foi entregue e o que falta: [docs/roadmap.md](docs/roadmap.md).
 | API e motor de cálculo | Python 3.12, FastAPI, SQLAlchemy 2, Alembic, Pydantic v2 | instalado |
 | Banco | PostgreSQL 16 (Docker) | instalado |
 | Web | Next.js 16 (App Router), React 19, TypeScript, Tailwind 4 | instalado |
-| Web (próximos) | PWA instalável com notificações (depende de HTTPS) | planejado |
+| Web: app instalável | Manifest e ícones (PWA), sem service worker nem cache offline | instalado |
+| Web (próximos) | Notificações do PWA (dependem de HTTPS) | planejado |
 | Qualidade | uv, pnpm, ruff, mypy strict, pytest + hypothesis (+ xdist na CI), Vitest, pre-commit; QA no navegador com Playwright + axe (skill `qa-browser`, só local) | instalado |
 | Segurança | gitleaks, semgrep, pip-audit, pnpm audit, Trivy, OWASP ZAP | instalado (CI) |
 | Segurança (app) | Argon2id, AES-256-GCM (envelope, chave por pessoa), TOTP, HMAC | instalado |

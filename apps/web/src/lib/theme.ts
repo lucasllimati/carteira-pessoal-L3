@@ -18,6 +18,12 @@ export const THEMES = [
 
 export type ThemeId = (typeof THEMES)[number]["id"];
 
+/**
+ * Fundo (`--bg` de globals.css) do tema automático, claro e escuro, para o que fica fora
+ * do CSS: a cor da barra do navegador (`themeColor`) e o manifest do app instalado.
+ */
+export const APP_BACKGROUND = { light: "#f1f3ef", dark: "#0b130f" } as const;
+
 const IDS: readonly string[] = THEMES.map((theme) => theme.id);
 
 /** O mínimo do `<html>` que o tema usa (permite testar sem DOM). */

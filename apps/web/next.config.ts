@@ -18,6 +18,9 @@ const CONTENT_SECURITY_POLICY = [
   "base-uri 'self'",
   "form-action 'self'",
   "object-src 'none'",
+  // PWA sem service worker: o manifest só da própria origem e nenhum worker.
+  "manifest-src 'self'",
+  "worker-src 'none'",
 ].join("; ");
 
 const SECURITY_HEADERS = [
