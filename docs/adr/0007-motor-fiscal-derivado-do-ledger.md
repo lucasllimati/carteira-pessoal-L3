@@ -17,7 +17,7 @@ A MP 1.303/2025 perdeu a vigência. A Lei 15.270/2025 não muda a apuração men
 
 Restrições:
 - o histórico de muita gente vem do extrato de Movimentação da B3, que traz a data de **liquidação**, não a do pregão;
-- day trade é recusado pelo ledger;
+- day trade era recusado pelo ledger (desde 12/2026 tem grupo próprio na apuração; dúvidas 5, 25 e 26);
 - o exterior segue a apuração anual da Lei 14.754/2023 e ainda depende da PTAX (dúvida 1).
 
 ## Decisão

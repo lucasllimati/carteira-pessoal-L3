@@ -28,6 +28,7 @@ from carteira.api.routes import (
     corporate_events,
     family,
     finance,
+    finance_attachments,
     goals,
     holdings,
     income,
@@ -145,7 +146,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     "/finance/rules",
                     "/finance/transfers",
                 )
-            )
+            ) or request.url.path.endswith("/attachments")  # envio de comprovante
             if not limiter.allow(request.cookies.get(SESSION_COOKIE), ip, is_import=heavy):
                 return JSONResponse(
                     status_code=429,
@@ -234,6 +235,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         shares,
         family,
         finance,
+        finance_attachments,
     ):
         app.include_router(module.router)
     # Passkeys: um router na conta e outro no login (ADR 0022).

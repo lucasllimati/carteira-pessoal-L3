@@ -57,7 +57,7 @@ def test_a_neutral_category_leaves_the_totals_but_not_the_balance(api: TestClien
     history = api.get("/finance/spending-history", params=params, headers=WEB).json()
     assert [r["category_id"] for r in history["rows"]] == [names["Mercado"]]
     export = api.get("/account/export", headers=WEB).json()
-    assert export["version"] == 29
+    assert export["version"] == 30
     assert [c["name"] for c in export["finance"]["categories"] if c["neutral"]] == ["Investimentos"]
 
 

@@ -62,6 +62,8 @@ export type Sale = {
   currency: CurrencyCode;
   /** O custo baixado inclui ações de bonificação ou subscrição com custo a informar. */
   cost_pending: boolean;
+  /** Parte casada com compra do mesmo dia (day trade): fora do preço médio. */
+  day_trade?: boolean;
 };
 
 export type CurrencySummary = {
@@ -1038,7 +1040,7 @@ export const getMarketIndicators = () =>
 
 // --- Imposto de renda: apuração mensal (renda variável no Brasil) ----------------
 
-export type TaxPool = "comum" | "fii";
+export type TaxPool = "comum" | "fii" | "day_trade";
 
 export type TaxPoolMonth = {
   pool: TaxPool;
@@ -1062,6 +1064,8 @@ export type TaxSale = {
   profit: string;
   settlement_date: boolean;
   cost_pending: boolean;
+  /** Parte casada com compra do mesmo dia (grupo próprio, 20%). */
+  day_trade: boolean;
 };
 
 export type TaxMonth = {
@@ -1075,6 +1079,8 @@ export type TaxMonth = {
   withholding: string;
   /** A parte do `withholding` que veio impressa nas notas de corretagem. */
   withholding_noted: string;
+  /** A parte estimada do day trade (1% do resultado positivo de cada dia). */
+  withholding_day_trade: string;
   /** Pelas vendas do mês: todas com nota, nenhuma, ou parte. */
   withholding_source: "notes" | "estimated" | "mixed";
   withholding_used: string;
@@ -1088,6 +1094,8 @@ export type TaxMonth = {
   cost_pending: boolean;
   /** Mês isento com venda de unit: a Receita não tem posição oficial. */
   units_exempt: boolean;
+  /** Tem day trade: conferir com a nota (mesma corretora e ordem dos negócios). */
+  day_trade: boolean;
   sales: TaxSale[];
   /** Só no mensal: situação do DARF e o pagamento informado (no IRPF vêm nulos). */
   status?: DarfStatus | null;
@@ -1120,9 +1128,11 @@ export type TaxOutsideSale = {
   currency: CurrencyCode;
   profit: string;
   reason: string;
+  day_trade: boolean;
 };
 
-export type TaxLosses = Record<TaxPool, string>;
+/** O de day trade só vem na resposta (o inicial informado ainda não tem campo). */
+export type TaxLosses = { comum: string; fii: string; day_trade?: string };
 
 export type MonthlyTax = {
   disclaimer: string;
@@ -2285,3 +2295,32 @@ export type FamilyOverview = {
 /** Cada carteira alheia somada fica registrada na conta de quem compartilhou. */
 export const getFamilyOverview = (quotes: boolean) =>
   request<FamilyOverview>(`/family/overview${quotes ? "?quotes=true" : ""}`);
+// Comprovantes dos lançamentos de Finanças (PDF ou imagem, até 2 MB), cifrados na API.
+export type Receipt = {
+  id: string;
+  transaction_id: string;
+  kind: "pdf" | "png" | "jpeg" | "webp";
+  size_bytes: number;
+  /** Nome montado pela API (o nome enviado não é guardado). */
+  file_name: string;
+  created_at: string;
+};
+export const listReceipts = (transactionId: string) =>
+  request<Receipt[]>(`/finance/transactions/${encodeURIComponent(transactionId)}/attachments`);
+export function addReceipt(transactionId: string, file: File): Promise<Receipt> {
+  const body = new FormData();
+  body.append("file", file);
+  return request<Receipt>(
+    `/finance/transactions/${encodeURIComponent(transactionId)}/attachments`,
+    { method: "POST", body },
+  );
+}
+/** O arquivo, sempre como download (a API manda `attachment` e `no-store`). */
+export async function downloadReceipt(receipt: Receipt): Promise<ExportedFile> {
+  const response = await send(`/finance/attachments/${encodeURIComponent(receipt.id)}`, {
+    cache: "no-store",
+  });
+  return { blob: await response.blob(), fileName: receipt.file_name };
+}
+export const deleteReceipt = (id: string) =>
+  request<void>(`/finance/attachments/${encodeURIComponent(id)}`, { method: "DELETE" });

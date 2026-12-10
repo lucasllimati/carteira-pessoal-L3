@@ -46,7 +46,7 @@ WebAuthn exige um contexto seguro: https, ou `localhost` no uso local. Por isso 
 - **Senha nova derruba as passkeys.** Trocar a senha ou redefini-la pelo link do administrador apaga as passkeys e os desafios abertos. Uma passkey entra sem a senha: se alguém a cadastrou às escondidas, trocar a senha precisa tirar esse acesso. A pessoa cadastra de novo as suas.
 - **Sair dos outros dispositivos** derruba também os desafios de passkey abertos. As passkeys continuam, cada uma com o botão de remover.
 - **Remover pede a senha** (e o código, com 2FA). Renomear não pede.
-- **Exportação (LGPD):** v29 traz nome, datas e se a passkey está sincronizada. Nunca traz a chave pública nem o id da credencial.
+- **Exportação (LGPD):** v30 traz nome, datas e se a passkey está sincronizada. Nunca traz a chave pública nem o id da credencial.
 
 ## Alternativas consideradas
 

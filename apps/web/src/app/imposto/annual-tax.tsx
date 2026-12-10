@@ -431,6 +431,13 @@ function VariableIncomeCard({ data, hidden }: { data: Irpf; hidden: boolean }) {
           hidden={hidden}
         />
         <Summary label="Prejuízo a compensar: FII" value={data.losses_end.fii} hidden={hidden} />
+        {compareDecimal(data.losses_end.day_trade ?? "0", "0") > 0 && (
+          <Summary
+            label="Prejuízo a compensar: day trade"
+            value={data.losses_end.day_trade ?? "0.00"}
+            hidden={hidden}
+          />
+        )}
         <Summary label="IRRF que sobrou no ano" value={data.withholding_left_end} hidden={hidden} />
       </dl>
       <p className="text-muted text-xs">

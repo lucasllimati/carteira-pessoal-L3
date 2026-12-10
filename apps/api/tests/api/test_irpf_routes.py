@@ -91,7 +91,7 @@ def test_irpf_report_of_the_declaration_year(api: TestClient) -> None:
     assert income["jcp"]["items"] == [{"ticker": "ITSA4", "amount": "8.50"}]
     assert income["exempt_stock_gains"]["amount"] == "997.50"  # 6.000 - 5.002,50
     assert [m["month"] for m in body["months"]] == ["2025-05", "2025-07"]
-    assert body["losses_end"] == {"comum": "100.00", "fii": "0.00"}
+    assert body["losses_end"] == {"comum": "100.00", "fii": "0.00", "day_trade": "0.00"}
     assert body["disclaimer"] == "Confira com um contador; regras podem mudar."
 
 
@@ -124,7 +124,7 @@ def test_each_person_sees_only_their_own_declaration(api: TestClient) -> None:
     assert body["income"]["exempt_stock_gains"]["amount"] == "0.00"
     assert body["other_income"] == []
     assert body["months"] == []
-    assert body["losses_end"] == {"comum": "0.00", "fii": "0.00"}
+    assert body["losses_end"] == {"comum": "0.00", "fii": "0.00", "day_trade": "0.00"}
     assert body["years"] == [2026, 2025]  # sem dados: o ano corrente e o anterior
 
 

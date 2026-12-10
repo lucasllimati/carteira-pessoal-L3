@@ -66,6 +66,7 @@ erDiagram
     finance_categories ||--o{ finance_rules : "recebe"
     finance_categories ||--o{ finance_budgets : "limita"
     finance_categories ||--o{ finance_forecasts : "prevê"
+    finance_transactions ||--o{ finance_attachments : "comprova"
     invites
     key_checks
     index_rates
@@ -488,6 +489,19 @@ Gasto previsto (Finanças F3b, desde a 0023), em reais: a cada N meses a partir 
 | start_month | DATE | não | P2 | Mês âncora (dia 1º, check) |
 | every_months | SMALLINT | sim | P3 | A cada quantos meses (check: 1 a 60); nulo = só uma vez no mês âncora |
 | end_month | DATE | sim | P2 | Último mês em que acontece (dia 1º, não antes do início, check) |
+| created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+### `finance_attachments`
+
+Comprovante (PDF ou imagem) de um lançamento de Finanças (desde a 0043). O nome do arquivo enviado não é guardado; o download usa `comprovante-<id>.<extensão>`.
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+| --- | --- | --- | --- | --- |
+| id / user_id | UUID | não | P3 | Identificador e dono (FK, cascade) |
+| transaction_id | UUID | não | P3 | Lançamento (FK composta com `user_id` sobre o único `(user_id, id)` de `finance_transactions`, cascade: apagar o lançamento apaga o comprovante) |
+| kind | VARCHAR(4) | não | P3 | `pdf`, `png`, `jpeg` ou `webp`, lido dos primeiros bytes (check) |
+| size_bytes | INTEGER | não | P3 | Tamanho original (check: 1 a 2 MB) |
+| content | BYTEA | não | **P1, cifrado** | O arquivo, cifrado com a chave da pessoa (AES-256-GCM, contexto `finance_attachments.content:<pessoa>`); só carregado no download |
 | created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
 
 ## `financial_goals`

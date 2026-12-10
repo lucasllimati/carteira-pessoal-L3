@@ -47,7 +47,7 @@ state.realized[0].profit  # R$ 192,00 (596,00 líquido − 404,00 de custo)
 ## Ainda não coberto (próximas etapas)
 
 - Amortização e incorporação; o custo de bonificação e subscrição vem da pessoa (o extrato da B3 não traz).
-- Day trade: compra e venda do mesmo ticker no mesmo dia são **recusadas** (`UnsupportedOperationError`) até existir a separação de day trade (o preço médio do swing trade exclui essas operações).
+- Day trade: compra e venda do mesmo ticker no mesmo dia são separadas da operação comum (a quantidade casada fica fora do preço médio; ver `portfolio/README.md`).
 - Cadastro global de ativos (`Asset`: setor, CNPJ, tipo para regras fiscais). A classe de alocação já existe (`portfolio/classes.py`).
 
 > Os custos da operação entram no preço médio, convenção das plataformas e base do cálculo de IR. A regra foi validada (Perguntão IRPF 2026, pergunta 708; IN RFB 1.585/2015, art. 56, § 3º) e o motor fiscal usa `SaleResult.profit` (ver `tax/`).

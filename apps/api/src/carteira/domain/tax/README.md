@@ -13,4 +13,5 @@ Regras puras, sem I/O. Toda alíquota, limite e código é um objeto **versionad
 
 - **Derivado, não guardado:** o IR sai do ledger a cada consulta; só o prejuízo de antes do primeiro lançamento é guardado (`tax_opening_losses`). Corrigir um lançamento corrige o imposto.
 - **Do lado seguro quando a fonte não decide:** vencimento pelo mês do pregão (o Perguntão 2026 conta da liquidação, que é igual ou depois), fechamentos bancários como dias não úteis, arredondamento contra quem paga menos e IRRF só contra as operações comuns.
-- **Fora daqui:** day trade (o ledger recusa), exterior (apuração anual da Lei 14.754/2023), renda fixa e fundos (retenção na fonte).
+- **Day trade:** grupo próprio (`TaxPool.DAY_TRADE`, 20%, sem isenção, prejuízo só com day trade) e IRRF de 1% estimado sobre o resultado positivo de cada dia (`DAY_TRADE_WITHHOLDING_RATE`); a venda conta no limite de R$ 20 mil (dúvida 25); FII em day trade fica fora (dúvida 26). `MonthTax.day_trade` marca o mês para conferir.
+- **Fora daqui:** exterior (apuração anual da Lei 14.754/2023), renda fixa e fundos (retenção na fonte).

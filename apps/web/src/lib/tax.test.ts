@@ -44,6 +44,7 @@ function month(key: string, extra: Partial<TaxMonth> = {}): TaxMonth {
     tax_due: "0.00",
     withholding: "0.00",
     withholding_noted: "0.00",
+    withholding_day_trade: "0.00",
     withholding_source: "estimated",
     withholding_used: "0.00",
     withholding_left: "0.00",
@@ -55,6 +56,7 @@ function month(key: string, extra: Partial<TaxMonth> = {}): TaxMonth {
     estimated: false,
     cost_pending: false,
     units_exempt: false,
+    day_trade: false,
     sales: [],
     ...extra,
   };
@@ -167,6 +169,7 @@ describe("carriedLosses", () => {
     expect(carriedLosses(months, { comum: "50.00", fii: "0.00" })).toEqual({
       comum: "0.00",
       fii: "100.00",
+      day_trade: "0.00",
     });
   });
 

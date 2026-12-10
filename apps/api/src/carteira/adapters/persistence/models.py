@@ -811,6 +811,8 @@ class FinanceTransactionRow(_Timestamps, Base):
 
     __tablename__ = "finance_transactions"
     __table_args__ = (
+        # Alvo da FK composta dos comprovantes: anexo só aponta para lançamento da pessoa.
+        UniqueConstraint("user_id", "id"),
         UniqueConstraint("account_id", "dedupe_key"),
         Index(None, "user_id", "posted_on"),
         Index(None, "account_id", "posted_on"),
@@ -859,6 +861,32 @@ class FinanceTransactionRow(_Timestamps, Base):
     # Etiquetas escolhidas pela pessoa e a marca de "conferi com o banco".
     tags: Mapped[list[str]] = mapped_column(ARRAY(String(24)), server_default="{}")
     reconciled: Mapped[bool] = mapped_column(Boolean, server_default="false")
+
+
+class FinanceAttachmentRow(_Timestamps, Base):
+    """Comprovante (PDF ou imagem) de um lançamento de Finanças. O conteúdo fica cifrado
+    com a chave da pessoa; o nome do arquivo enviado não é guardado. Apagar o lançamento
+    (ou a pessoa) apaga o anexo."""
+
+    __tablename__ = "finance_attachments"
+    __table_args__ = (
+        Index(None, "user_id"),
+        Index(None, "transaction_id"),
+        CheckConstraint("kind IN ('pdf', 'png', 'jpeg', 'webp')", name="kind_valid"),
+        CheckConstraint("size_bytes BETWEEN 1 AND 2097152", name="size_range"),
+        ForeignKeyConstraint(
+            ["user_id", "transaction_id"],
+            ["finance_transactions.user_id", "finance_transactions.id"],
+            ondelete="CASCADE",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    transaction_id: Mapped[uuid.UUID] = mapped_column()
+    kind: Mapped[str] = mapped_column(String(4))
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    content: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)
 
 
 class FinanceBudgetRow(_Timestamps, Base):

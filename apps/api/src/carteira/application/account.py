@@ -75,8 +75,10 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v26: + vencimento e taxa dos investimentos, objetivos, etiquetas e "conferido".
 # v27: + liquidações de aluguel (`lending_settlements`).
 # v28: + limites de concentração (`concentration_limits`).
-# v29: + passkeys (`passkeys`: nome, quando, último uso, sincronizada; nunca a chave).
-EXPORT_VERSION: Final = 29
+# v29: + comprovantes de Finanças listados (`finance.attachments`: lançamento, tipo,
+#      tamanho e data; o conteúdo se baixa na tela).
+# v30: + passkeys (`passkeys`: nome, quando, último uso, sincronizada; nunca a chave).
+EXPORT_VERSION: Final = 30
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 

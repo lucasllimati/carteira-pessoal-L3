@@ -20,7 +20,7 @@
   - O encerramento zera sem inventar rendimento (vencimento com valor zerado no extrato).
 - **Reserva de emergência.** É uma marca no investimento por valor. Os marcados ficam fora do patrimônio, das classes, das metas e do plano de aporte. A meta é custo mensal × meses.
 - **Importação tolerante só no extrato de Movimentação** (`apply_candidates`).
-  - O que não fecha com o ledger salvo é recusado com linha e motivo, e o resto entra: venda sem compra, desdobro sem posição, day trade, ou algo que quebraria um lançamento salvo.
+  - O que não fecha com o ledger salvo é recusado com linha e motivo, e o resto entra: venda sem compra, desdobro sem posição, ou algo que quebraria um lançamento salvo.
   - Um lançamento salvo nunca é descartado.
   - Negociação e CSV continuam estritos.
 - **Casamento entre fontes.**
