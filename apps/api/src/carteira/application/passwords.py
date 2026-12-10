@@ -5,13 +5,15 @@ e o entrega à pessoa. O link leva um token de 256 bits; o banco guarda só o SH
 A chave de dados da pessoa não depende da senha (ADR 0008), então nada cifrado se perde.
 
 Senha nova, troca ou redefinição, derruba tudo o que dava acesso com a antiga: as
-sessões, os desafios do 2FA já abertos e os links de redefinição pendentes.
+sessões, os desafios do 2FA já abertos, os links de redefinição pendentes e as passkeys
+(que entram sem senha; ADR 0022).
 """
 
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
+from carteira.adapters.persistence.passkeys import PasskeyRepository
 from carteira.adapters.persistence.repositories import (
     PasswordResetRepository,
     SessionRepository,
@@ -45,18 +47,22 @@ class UnknownAccountError(DomainError):
 
 @dataclass(frozen=True, slots=True)
 class Access:
-    """Tudo o que dá acesso à conta: senha, sessões, desafios do 2FA e links."""
+    """Tudo o que dá acesso à conta: senha, sessões, desafios do 2FA, links e passkeys."""
 
     users: UserRepository
     sessions: SessionRepository
     challenges: TwoFactorRepository
     resets: PasswordResetRepository
+    passkeys: PasskeyRepository
 
 
 def _end_access(access: Access, user_id: uuid.UUID) -> None:
     access.sessions.remove_all(user_id)
     access.challenges.remove_challenges_for(user_id)
     access.resets.remove_for(user_id)
+    # A passkey entra sem a senha: com a senha trocada, quem cadastrou uma às escondidas
+    # perderia só a senha. Saem as passkeys e os desafios abertos (ADR 0022).
+    access.passkeys.remove_all_for(user_id)
 
 
 def check_new_password(new_password: str) -> None:

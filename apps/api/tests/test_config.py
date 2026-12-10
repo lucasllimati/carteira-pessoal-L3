@@ -68,3 +68,38 @@ def test_validation_errors_never_echo_the_secrets() -> None:
     assert VALID_MASTER_KEY not in str(error.value)
     assert "curta-mas-secreta" not in str(error.value)
     assert "db-password" not in str(error.value)
+
+
+def test_webauthn_defaults_to_localhost() -> None:
+    settings = make_settings()
+
+    assert settings.webauthn_rp_id == "localhost"
+    assert settings.webauthn_origin_list == ["http://localhost:3000"]
+
+
+def test_webauthn_accepts_https_origins_of_the_rp_domain() -> None:
+    settings = make_settings(
+        webauthn_rp_id="carteira.example.com",
+        webauthn_origins="https://carteira.example.com, https://app.carteira.example.com/",
+    )
+
+    assert settings.webauthn_origin_list == [
+        "https://carteira.example.com",
+        "https://app.carteira.example.com",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("rp_id", "origins"),
+    [
+        ("carteira.example.com", "https://outro.example.com"),  # fora do domínio
+        ("carteira.example.com", "http://carteira.example.com"),  # sem https
+        ("carteira.example.com", "https://carteira.example.com/login"),  # não é origem
+        ("https://carteira.example.com", "https://carteira.example.com"),  # RP ID com esquema
+        ("carteira.example.com", ""),  # sem origem
+        ("com", "https://com"),  # sufixo público, não um domínio
+    ],
+)
+def test_webauthn_rejects_inconsistent_configuration(rp_id: str, origins: str) -> None:
+    with pytest.raises(ValidationError):
+        make_settings(webauthn_rp_id=rp_id, webauthn_origins=origins)

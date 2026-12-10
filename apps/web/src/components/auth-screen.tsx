@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { ApiError } from "@/lib/api";
 import { credentialsError, MIN_PASSWORD_LENGTH } from "@/lib/credentials";
+import { passkeyErrorMessage, passkeysSupported } from "@/lib/passkeys";
 
 import { Wordmark } from "./brand";
 import { PasswordInput } from "./password-input";
@@ -13,7 +14,8 @@ type Mode = "signin" | "signup";
 
 /** Entrar ou criar conta. Mostrada no lugar do app quando não há sessão. */
 export function AuthScreen() {
-  const { signIn, signUp, confirmTwoFactor } = usePortfolio();
+  const { signIn, signUp, confirmTwoFactor, signInWithPasskey } = usePortfolio();
+  const [canUsePasskey, setCanUsePasskey] = useState(false);
   const [mode, setMode] = useState<Mode>("signin");
   // Convite de quem administra o app: vem no `#convite=...` do link e nunca vai ao servidor
   // até o cadastro (o navegador não envia o que fica depois do `#`).
@@ -45,6 +47,12 @@ export function AuthScreen() {
     if (!needsCode && cameBack.current) passwordHeading.current?.focus();
   }, [needsCode]);
 
+  // Só depois de montar: o servidor não sabe se o navegador tem passkeys.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setCanUsePasskey(passkeysSupported());
+  }, []);
+
   function backToPassword() {
     cameBack.current = true;
     setNeedsCode(false);
@@ -69,6 +77,18 @@ export function AuthScreen() {
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Não foi possível entrar.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function enterWithPasskey() {
+    setError(null);
+    setBusy(true);
+    try {
+      await signInWithPasskey();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : passkeyErrorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -242,6 +262,28 @@ export function AuthScreen() {
                   {busy ? "Aguarde…" : signup ? "Criar conta" : "Entrar"}
                 </button>
               </form>
+
+              {!signup && canUsePasskey && (
+                <div className="mt-4 flex flex-col gap-2">
+                  <p className="text-muted flex items-center gap-3 text-xs" aria-hidden="true">
+                    <span className="bg-line h-px flex-1" />
+                    ou
+                    <span className="bg-line h-px flex-1" />
+                  </p>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void enterWithPasskey()}
+                    className="border-line bg-surface hover:bg-mist focus-visible:outline-brand rounded-full border px-4 py-3 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60"
+                  >
+                    Entrar com passkey
+                  </button>
+                  <p className="text-muted text-xs">
+                    Sem senha: o celular ou o computador confirma que é você (digital, rosto ou
+                    PIN). Cadastre a passkey em Conta, depois de entrar.
+                  </p>
+                </div>
+              )}
 
               {!signup && (
                 <details className="text-muted mt-6 text-sm">

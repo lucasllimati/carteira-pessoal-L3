@@ -11,6 +11,7 @@ from datetime import datetime, timedelta
 
 from sqlalchemy.orm import Session
 
+from carteira.adapters.persistence.passkeys import PasskeyRepository
 from carteira.adapters.persistence.repositories import (
     AuditRepository,
     InviteRepository,
@@ -33,12 +34,13 @@ class PurgeResult:
 
 
 def purge_expired(session: Session, now: datetime, *, audit_keep: timedelta) -> PurgeResult:
-    """Apaga sessões, desafios do 2FA e links de redefinição vencidos, convites antigos e
-    a auditoria de antes de `now - audit_keep`.
+    """Apaga sessões, desafios do 2FA e das passkeys e links de redefinição vencidos,
+    convites antigos e a auditoria de antes de `now - audit_keep`.
 
     Desafios antes de sessões: a mesma ordem do segundo passo do login (`two_factor`), para
     as duas transações nunca esperarem uma pela outra (deadlock)."""
     challenges = TwoFactorRepository(session).remove_expired_challenges(now)
+    challenges += PasskeyRepository(session).remove_expired_challenges(now)
     sessions = SessionRepository(session).remove_expired(now)
     return PurgeResult(
         sessions=sessions,

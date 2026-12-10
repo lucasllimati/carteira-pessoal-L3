@@ -18,6 +18,7 @@ import {
 } from "@/lib/active-portfolio";
 import * as api from "@/lib/api";
 import type { Account, ImportResult, ImportSummary, Portfolio } from "@/lib/api";
+import { signWithPasskey } from "@/lib/passkeys";
 
 type Session =
   | { kind: "checking" }
@@ -58,6 +59,8 @@ type PortfolioContextValue = {
   /** "two_factor": a senha está certa e falta o código (`confirmTwoFactor`). */
   signIn: (email: string, password: string) => Promise<"signed-in" | "two_factor">;
   confirmTwoFactor: (code: string) => Promise<void>;
+  /** Login sem senha: o aparelho escolhe a passkey e confirma a pessoa (biometria ou PIN). */
+  signInWithPasskey: () => Promise<void>;
   signUp: (email: string, password: string, invite?: string) => Promise<void>;
   signOut: () => Promise<void>;
   /** Apaga a conta na API e volta ao login sem nada dela na memória. Erros sobem para a tela. */
@@ -305,6 +308,10 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
         return "signed-in";
       },
       confirmTwoFactor: async (code) => signedIn(await api.loginSecondStep(code)),
+      signInWithPasskey: async () => {
+        const { publicKey } = await api.passkeyLoginOptions();
+        await signedIn(await api.loginWithPasskey(await signWithPasskey(publicKey)));
+      },
       signUp: async (email, password, invite) =>
         signedIn(await api.register(email, password, invite)),
       signOut: async () => {

@@ -5,6 +5,7 @@ import binascii
 from enum import StrEnum
 from functools import lru_cache
 from typing import Self
+from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -88,6 +89,17 @@ class Settings(BaseSettings):
     # contam eventos recentes).
     audit_retention_days: int = Field(default=730, ge=30, le=36500)
 
+    # Passkeys (WebAuthn, ADR 0022). O RP ID é o domínio da web (sem esquema nem porta) e
+    # as origens são as URLs exatas de onde a tela da web abre, separadas por vírgula. A
+    # passkey fica presa a esse domínio: trocar o RP ID invalida as cadastradas.
+    webauthn_rp_id: str = "localhost"
+    webauthn_rp_name: str = "Carteira Pessoal"
+    webauthn_origins: str = "http://localhost:3000"
+
+    @property
+    def webauthn_origin_list(self) -> list[str]:
+        return [o.strip().rstrip("/") for o in self.webauthn_origins.split(",") if o.strip()]
+
     @property
     def hash_key(self) -> str:
         """Chave dos HMACs: `APP_HASH_KEY` ou, sem ela, a `APP_MASTER_KEY`."""
@@ -107,6 +119,27 @@ class Settings(BaseSettings):
         key = self.app_hash_key.get_secret_value()
         if key and not _is_valid_master_key(key):
             raise ValueError(f"APP_HASH_KEY must be base64 of {MASTER_KEY_BYTES} bytes")
+        return self
+
+    @model_validator(mode="after")
+    def _valid_webauthn(self) -> Self:
+        """Cada origem tem de estar no domínio do RP ID e, fora de localhost, ser https."""
+        rp_id = self.webauthn_rp_id.strip().lower()
+        origins = self.webauthn_origin_list
+        bare = rp_id and "/" not in rp_id and ":" not in rp_id
+        # Um domínio de verdade (com ponto), nunca um sufixo como "com"; ou localhost.
+        if not bare or (rp_id != "localhost" and "." not in rp_id) or not origins:
+            raise ValueError("WEBAUTHN_RP_ID must be a bare host and WEBAUTHN_ORIGINS non-empty")
+        for origin in origins:
+            parsed = urlsplit(origin)
+            host = (parsed.hostname or "").lower()
+            if parsed.scheme not in {"http", "https"} or parsed.path or parsed.query:
+                raise ValueError(f"WEBAUTHN_ORIGINS has an invalid origin: {origin}")
+            if host != rp_id and not host.endswith(f".{rp_id}"):
+                raise ValueError(f"WEBAUTHN_ORIGINS {origin} is outside WEBAUTHN_RP_ID")
+            # O navegador só aceita http em localhost; fora dele, a origem é https.
+            if rp_id != "localhost" and parsed.scheme != "https":
+                raise ValueError(f"WEBAUTHN_ORIGINS must use https in {self.app_env}")
         return self
 
     @model_validator(mode="after")
