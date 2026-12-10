@@ -28,4 +28,5 @@ Planos gerados por `/new-feature` (`AAAA-MM-DD-<slug>.md`) e revisões por papé
 | `2026-12-05-magic-number-asset-goals.md` | Número mágico por ativo e metas por quantidade ou valor, em etapas. | Concluído (PRs #138 e #141, 2026-12-05) |
 | `2026-12-05-ideas-and-competitors.md` | O que apps parecidos oferecem, o que o projeto já cobre e as próximas ideias em ordem. | Lista viva; itens marcados como feitos ou em parte |
 | `2026-12-07-revisao-projeto.md` | Revisão por papéis (investimentos, UX, dados, QA): o que foi feito e a fila priorizada. | Em andamento: fila aberta (memoização das leituras não feita, com o motivo) |
-| `2026-12-07-pendencias.md` | Lista viva do que depende do dono (decisões, materiais e contas), com recomendação e status. | Viva: D5 decidido; D1–D4 e M1–M9 abertos |
+| `2026-12-07-pendencias.md` | Lista viva do que depende do dono (decisões, materiais e contas), com recomendação e status. | Viva: D1–D5 decididos; M1–M9 abertos |
+| `2026-12-10-revisao-geral.md` | Revisão por papéis (investimentos, dados, UX, usuário final) do que falta para o app ficar completo: top 10, achados por área e ordem sugerida. | Aberta: nenhum item implementado |
