@@ -3,6 +3,9 @@
 Sempre do usuário da sessão. Provento de outra pessoa (ou id inválido) = 404.
 Provento importado: editar corrige no lugar; excluir lembra a chave (reimportar não o
 traz de volta). Editar estimado = 409.
+
+`GET /income/yahoo-check` é o opt-in da conferência com o Yahoo: só é chamado quando a
+pessoa pede, envia só os tickers e devolve as diferenças, sem alterar nada.
 """
 
 import threading
@@ -38,17 +41,26 @@ from carteira.api.deps import (
     resolve_portfolio,
 )
 from carteira.api.formatting import cents, money_out, pct_out, plain
-from carteira.api.report_gate import ReportBusyError, ReportGate, get_income_sync_gate
+from carteira.api.report_gate import (
+    ReportBusyError,
+    ReportGate,
+    get_income_check_gate,
+    get_income_sync_gate,
+)
 from carteira.api.routes.holdings import ClassName
+from carteira.api.routes.portfolio import yahoo_provider
 from carteira.application import income as income_cases
 from carteira.application import income_analysis as analysis_cases
 from carteira.application import income_auto as auto_cases
+from carteira.application import income_check as check_cases
 from carteira.application.allocation import resolve_classes
 from carteira.application.imports import load_portfolio
 from carteira.domain.calendar import YearMonth
 from carteira.domain.errors import DomainError
 from carteira.domain.income import IncomeEvent, IncomeKind
 from carteira.domain.income_auto import AnnouncementProvider
+from carteira.domain.income_check import CheckItem
+from carteira.domain.market import DividendHistoryProvider
 from carteira.domain.money import Currency, Money
 
 router = APIRouter(prefix="/income", tags=["proventos"])
@@ -541,4 +553,100 @@ def auto_sync(  # noqa: PLR0917 - sessão, provedor, trava e data injetados
         upcoming=result.upcoming,
         ignored=result.ignored,
         failed=result.failed,
+    )
+
+
+CHECK_DISCLAIMER = (
+    "Conferência com o histórico do Yahoo Finance, para revisar: nada foi alterado. O "
+    "lançado é o valor recebido (JCP e exterior líquidos do imposto retido) e o Yahoo pode "
+    "trazer o bruto; o pareamento é pela data. Confira no informe da corretora."
+)
+
+
+class CheckItemOut(BaseModel):
+    ticker: str
+    currency: str
+    status: Literal["missing", "extra", "different"]
+    ex_date: date | None
+    pay_date: date | None
+    quantity: str | None
+    per_share: str | None
+    expected: str | None
+    recorded: str | None
+
+
+class IncomeCheckOut(BaseModel):
+    start: date
+    items: list[CheckItemOut]
+    checked: list[str]
+    failed: list[str]
+    skipped: list[str]
+    disclaimer: str
+
+
+def get_dividend_provider() -> DividendHistoryProvider:
+    """Proventos por ação do Yahoo (o mesmo provedor das cotações; substituível nos testes)."""
+    return yahoo_provider()
+
+
+def _check_item_out(item: CheckItem) -> CheckItemOut:
+    return CheckItemOut(
+        ticker=item.ticker,
+        currency=item.currency.value,
+        status=item.status.value,
+        ex_date=item.ex_date,
+        pay_date=item.pay_date,
+        quantity=None if item.quantity is None else plain(item.quantity),
+        per_share=None if item.per_share is None else plain(item.per_share),
+        expected=None if item.expected is None else money_out(item.expected),
+        recorded=None if item.recorded is None else money_out(item.recorded),
+    )
+
+
+@router.get("/yahoo-check", dependencies=[Depends(require_web_client)])
+def yahoo_check(  # noqa: PLR0917 - sessão, provedor, trava, data e período
+    user_id: Annotated[uuid.UUID, Depends(logged_in_user_id)],
+    factory: Annotated[sessionmaker[Session], Depends(get_session_factory)],
+    provider: Annotated[DividendHistoryProvider, Depends(get_dividend_provider)],
+    gate: Annotated[ReportGate, Depends(get_income_check_gate)],
+    today: Today,
+    months: Annotated[int, Query(ge=1, le=check_cases.MAX_MONTHS)] = 24,
+    x_carteira_portfolio: PortfolioHeader = None,
+) -> IncomeCheckOut:
+    """Diferenças entre os proventos lançados e os do Yahoo (só leitura, opt-in pelo
+    clique). Lê numa transação curta e chama o Yahoo sem conexão do banco aberta."""
+    try:
+        with gate.slot(user_id):
+            with transaction(factory) as session:
+                portfolio_id = resolve_portfolio(
+                    PortfolioRepository(session), user_id, x_carteira_portfolio
+                )
+                data = check_cases.load_check_input(
+                    LedgerRepository(session, portfolio_id),
+                    IncomeRepository(session, portfolio_id),
+                    user_id,
+                    today=today,
+                    months=months,
+                )
+            result = check_cases.check_income(data, provider, today=today)
+    except ReportBusyError as busy:
+        if busy.per_user:
+            raise HTTPException(
+                status.HTTP_429_TOO_MANY_REQUESTS, "A conferência já está rodando."
+            ) from None
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE, "Servidor ocupado. Tente de novo em instantes."
+        ) from None
+    except (DomainError, ArithmeticError):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Não foi possível conferir os proventos com os dados salvos.",
+        ) from None
+    return IncomeCheckOut(
+        start=result.start,
+        items=[_check_item_out(item) for item in result.items],
+        checked=result.checked,
+        failed=result.failed,
+        skipped=result.skipped,
+        disclaimer=CHECK_DISCLAIMER,
     )

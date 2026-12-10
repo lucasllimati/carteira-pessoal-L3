@@ -52,6 +52,19 @@ class PriceHistoryProvider(Protocol):
     ) -> dict[str, dict[date, Decimal] | None]: ...
 
 
+class DividendHistoryProvider(Protocol):
+    """Porta de proventos por ação: ticker → (moeda, de, até), inclusive.
+
+    Devolve, por ticker, os pares (data-ex, valor por ação da época, sem ajuste de
+    desdobramento) em ordem, ou `None` quando o pedido falhou. Resposta válida sem
+    proventos é `[]`. Nunca lança. Só o ticker sai da máquina.
+    """
+
+    def dividends(
+        self, requests: Mapping[str, tuple[Currency, date, date]]
+    ) -> dict[str, list[tuple[date, Decimal]] | None]: ...
+
+
 class UsdRateProvider(Protocol):
     """PTAX de venda (reais por dólar) por dia publicado; vazio quando não há dado."""
 

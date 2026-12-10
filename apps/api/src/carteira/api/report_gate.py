@@ -91,6 +91,15 @@ def get_income_sync_gate() -> ReportGate:
     return _INCOME_SYNC_GATE
 
 
+# Conferência dos proventos com o Yahoo: até 100 pedidos ao terceiro; uma por pessoa.
+_INCOME_CHECK_GATE = ReportGate()
+
+
+def get_income_check_gate() -> ReportGate:
+    """Um por processo (substituível nos testes)."""
+    return _INCOME_CHECK_GATE
+
+
 # Finanças (ADR 0014): fatura do cartão e prévia de planilha decifram e leem muito; uma
 # por pessoa de cada vez e no máximo duas no processo.
 _FINANCE_GATE = ReportGate()

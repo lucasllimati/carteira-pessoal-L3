@@ -15,6 +15,7 @@ import { ShowMore } from "@/components/show-more";
 import { PRIMARY } from "@/components/trade-form";
 import { useResource } from "@/components/use-resource";
 import { AutoSyncPanel } from "./auto-sync";
+import { YahooCheckPanel } from "./yahoo-check";
 import { IncomeAnalysisCard } from "./income-analysis";
 import { AnnouncedList } from "./announced-list";
 import { OutlookCard } from "./outlook-card";
@@ -90,6 +91,7 @@ export function IncomeView() {
         </button>
       </div>
       <AutoSyncPanel onDone={income.reload} />
+      <YahooCheckPanel />
 
       {income.state.kind === "loading" && (
         <div className="grid gap-4 sm:grid-cols-4">

@@ -15,6 +15,9 @@
 - Também entrega fechamentos diários (`daily_closes`, porta `PriceHistoryProvider`),
   com os mesmos limites; a leitura e o desajuste de desdobramentos ficam em
   `yahoo_history.py`. 404 = ativo desconhecido (resposta válida e vazia).
+- Também entrega os proventos por ação na data-ex (`dividends`, porta
+  `DividendHistoryProvider`), para conferir os lançados; mesmo executor do histórico,
+  limites e falha guardada por ativo (lista própria).
 - Endpoint não oficial: pode mudar sem aviso; fica atrás das portas.
 """
 
@@ -34,7 +37,7 @@ from urllib.parse import quote as url_quote
 
 import httpx
 
-from carteira.adapters.market_data.yahoo_history import parse_closes
+from carteira.adapters.market_data.yahoo_history import parse_closes, parse_dividends
 from carteira.domain.market import Quote
 from carteira.domain.money import Currency, Money
 
@@ -131,6 +134,7 @@ class YahooQuoteProvider:
         self._history_executor = ThreadPoolExecutor(max_workers=MAX_PARALLEL_HISTORY)
         self._market_executor = ThreadPoolExecutor(max_workers=MAX_PARALLEL_MARKET)
         self._history_failed: dict[tuple[str, Currency], float] = {}
+        self._dividends_failed: dict[tuple[str, Currency], float] = {}
         # Chave (tipo, nome, moeda): ticker da carteira e símbolo de mercado não se misturam.
         self._cache: OrderedDict[_CacheKey, tuple[float, Quote | None]] = OrderedDict()
         self._lock = Lock()
@@ -170,13 +174,24 @@ class YahooQuoteProvider:
     def daily_closes(
         self, requests: Mapping[str, tuple[Currency, date, date]]
     ) -> dict[str, dict[date, Decimal] | None]:
+        return self._batch(requests, self._history_one, self._history_failed)
+
+    def dividends(
+        self, requests: Mapping[str, tuple[Currency, date, date]]
+    ) -> dict[str, list[tuple[date, Decimal]] | None]:
+        return self._batch(requests, self._dividends_one, self._dividends_failed)
+
+    def _batch[T](
+        self,
+        requests: Mapping[str, tuple[Currency, date, date]],
+        one: Callable[[str, Currency, date, date, float], T | None],
+        failures: dict[tuple[str, Currency], float],
+    ) -> dict[str, T | None]:
+        """Um pedido por ativo no executor do histórico, dentro do prazo total; falha
+        guardada por ativo em `failures` (prazo estourado não conta)."""
         now = time.monotonic()
         with self._lock:
-            failed = {
-                key
-                for key, at in self._history_failed.items()
-                if now - at < HISTORY_FAILURE_TTL_SECONDS
-            }
+            failed = {key for key, at in failures.items() if now - at < HISTORY_FAILURE_TTL_SECONDS}
         valid = [
             (t, r)
             for t, r in sorted(requests.items())
@@ -188,15 +203,13 @@ class YahooQuoteProvider:
             return dict(skipped)
         deadline = time.monotonic() + TOTAL_DEADLINE_SECONDS
         futures = {
-            ticker: self._history_executor.submit(
-                self._history_one, ticker, currency, start, end, deadline
-            )
+            ticker: self._history_executor.submit(one, ticker, currency, start, end, deadline)
             for ticker, (currency, start, end) in wanted
         }
         done, pending = wait(futures.values(), timeout=TOTAL_DEADLINE_SECONDS)
         for future in pending:
             future.cancel()
-        result: dict[str, dict[date, Decimal] | None] = dict(skipped)
+        result: dict[str, T | None] = dict(skipped)
         currencies = {ticker: request[0] for ticker, request in wanted}
         with self._lock:
             for ticker, future in futures.items():
@@ -208,12 +221,40 @@ class YahooQuoteProvider:
                 if not ok:
                     continue
                 if result[ticker] is None:
-                    self._history_failed[key] = time.monotonic()
+                    failures[key] = time.monotonic()
                 else:
-                    self._history_failed.pop(key, None)
-            while len(self._history_failed) > CACHE_MAX_ENTRIES:
-                self._history_failed.pop(next(iter(self._history_failed)))
+                    failures.pop(key, None)
+            while len(failures) > CACHE_MAX_ENTRIES:
+                failures.pop(next(iter(failures)))
         return result
+
+    def _dividends_one(
+        self, ticker: str, currency: Currency, start: date, end: date, deadline: float
+    ) -> list[tuple[date, Decimal]] | None:
+        symbol = _ticker_symbol(ticker, currency)
+        params = {
+            "period1": str(_epoch(start - timedelta(days=1))),
+            # Até hoje: o valor por ação vem ajustado pelos desdobramentos até hoje.
+            "period2": str(_epoch(datetime.now(tz=UTC).date() + timedelta(days=2))),
+            "interval": "1d",
+            "events": "div,split",
+        }
+        try:
+            body = self._download(
+                BASE_URL + url_quote(symbol, safe=""),
+                deadline,
+                params,
+                not_found_empty=True,
+                limit=MAX_HISTORY_BYTES,
+            )
+            if body is None:
+                return None
+            return [] if body == b"" else parse_dividends(body, currency, start, end)
+        except _DeadlineError:
+            raise  # prazo da tela, não falha do ativo
+        except Exception as exc:  # borda com terceiro: qualquer resposta estranha = falha
+            logger.debug("dividends failed for %s: %s", ticker, type(exc).__name__)
+            return None
 
     def _history_one(
         self, ticker: str, currency: Currency, start: date, end: date, deadline: float

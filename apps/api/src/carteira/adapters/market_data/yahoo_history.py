@@ -11,6 +11,9 @@
 - O desajuste usa o fator acumulado dos desdobramentos posteriores (bisseção), não
   uma volta por desdobramento em cada barra.
 - Moeda diferente da posição é uma resposta válida e vazia (o preço não serve).
+- Proventos (`parse_dividends`): o valor por ação do Yahoo também vem ajustado por
+  desdobramento; o ajuste é desfeito do mesmo jeito (valor da época, por ação da época).
+  Até `MAX_DIVIDENDS` eventos, valor em (0, `MAX_PRICE`) com 8 casas.
 """
 
 import json
@@ -26,6 +29,7 @@ MAX_PRICE = Decimal(10) ** 9
 PRICE_STEP = Decimal("0.00000001")
 MAX_POINTS = 20_000
 MAX_SPLITS = 50
+MAX_DIVIDENDS = 2_000
 MAX_GMT_OFFSET_SECONDS = 14 * 3600
 MIN_SPLIT_RATIO = Decimal("0.0001")
 MAX_SPLIT_RATIO = Decimal(10_000)
@@ -64,6 +68,46 @@ def parse_closes(body: bytes, currency: Currency, start: date, end: date) -> dic
             if unadjusted is not None:
                 prices[day] = unadjusted
     return prices
+
+
+def parse_dividends(
+    body: bytes, currency: Currency, start: date, end: date
+) -> list[tuple[date, Decimal]]:
+    """Proventos por ação na data-ex (dia da bolsa), dentro do período, sem o ajuste de
+    desdobramento. Mais de um no mesmo dia: somados. Moeda diferente → `[]`."""
+    try:
+        data = json.loads(body, parse_float=Decimal, parse_constant=_reject_constant)
+        result = data["chart"]["result"][0]
+        meta = result["meta"]
+    except (ValueError, KeyError, IndexError, TypeError) as exc:
+        raise InvalidHistoryError(type(exc).__name__) from None
+    if meta.get("currency") != currency.value:
+        return []
+    offset = _gmt_offset(meta.get("gmtoffset", 0))
+    events = result.get("events") or {}
+    split_days, factors = _factors(_splits(events, offset))
+    raw = events.get("dividends") if isinstance(events, Mapping) else None
+    if not raw:
+        return []
+    if not isinstance(raw, Mapping) or len(raw) > MAX_DIVIDENDS:
+        raise InvalidHistoryError("dividends")
+    by_day: dict[date, Decimal] = {}
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        for item in raw.values():
+            stamp = item.get("date") if isinstance(item, Mapping) else None
+            if not isinstance(stamp, int) or isinstance(stamp, bool):
+                raise InvalidHistoryError("dividend")
+            amount = _price(item.get("amount"))
+            if stamp > datetime.now(tz=UTC).timestamp() + 86_400:
+                continue  # data-ex futura já anunciada: ainda não é histórico
+            day = _local_date(stamp, offset)
+            if amount is None or day is None or not start <= day <= end:
+                continue
+            unadjusted = _price(amount * factors[bisect_right(split_days, day)])
+            if unadjusted is not None:
+                by_day[day] = by_day.get(day, Decimal(0)) + unadjusted
+    # A soma do dia passa pela mesma faixa (vários valores perto do teto não estouram).
+    return [(day, total) for day, value in sorted(by_day.items()) if (total := _price(value))]
 
 
 def _series(result: Mapping[str, object]) -> tuple[list[int], list[object]]:
