@@ -1,10 +1,10 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, IBM_Plex_Sans } from "next/font/google";
 
 import { AppShell } from "@/components/app-shell";
 import { ConfirmProvider } from "@/components/confirm-dialog";
 import { PortfolioProvider } from "@/components/portfolio-provider";
-import { THEME_BOOT_SCRIPT } from "@/lib/theme";
+import { APP_BACKGROUND, THEME_BOOT_SCRIPT } from "@/lib/theme";
 
 import "./globals.css";
 
@@ -23,6 +23,17 @@ const bricolage = Bricolage_Grotesque({
 export const metadata: Metadata = {
   title: { default: "Carteira Pessoal", template: "%s · Carteira Pessoal" },
   description: "Investimentos, proventos, imposto de renda e finanças num só lugar",
+  // Instalado na tela inicial do iPhone: abre sem a barra do Safari, com o nome curto.
+  // O ícone vem de `apple-icon.png` e o manifest de `manifest.ts` (convenções do Next).
+  appleWebApp: { capable: true, title: "Carteira", statusBarStyle: "default" },
+};
+
+// Cor da barra do navegador e do app instalado: o fundo do tema automático (claro/escuro).
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: APP_BACKGROUND.light },
+    { media: "(prefers-color-scheme: dark)", color: APP_BACKGROUND.dark },
+  ],
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
