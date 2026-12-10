@@ -180,7 +180,8 @@ EXPECTED = {
 
 
 def test_every_binary_column_is_rotated() -> None:
-    """Toda coluna binária é um campo cifrado com a chave da pessoa (menos a própria DEK):
+    """Toda coluna binária é um campo cifrado com a chave da pessoa (menos a DEK e as das
+    passkeys, que não são segredo):
     coluna cifrada nova sem entrar em SEALED_COLUMNS ficaria presa à chave antiga."""
     binary = {
         f"{table.name}.{column.name}"
@@ -189,7 +190,15 @@ def test_every_binary_column_is_rotated() -> None:
         if isinstance(column.type, LargeBinary)
     }
 
-    assert binary - {"users.data_key"} == {column.name for column in SEALED_COLUMNS}
+    # Binárias que não são segredo nem cifradas: a DEK (já embrulhada) e as passkeys
+    # (chave pública, id da credencial e o desafio aleatório; ADR 0022).
+    plain = {
+        "users.data_key",
+        "passkeys.credential_id",
+        "passkeys.public_key",
+        "passkey_challenges.challenge",
+    }
+    assert binary - plain == {column.name for column in SEALED_COLUMNS}
 
 
 @pytest.mark.integration

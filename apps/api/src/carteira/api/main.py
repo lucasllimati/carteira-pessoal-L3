@@ -38,6 +38,7 @@ from carteira.api.routes import (
     market,
     net_worth,
     objectives,
+    passkeys,
     portfolio,
     portfolios,
     reserve,
@@ -237,6 +238,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         finance_attachments,
     ):
         app.include_router(module.router)
+    # Passkeys: um router na conta e outro no login (ADR 0022).
+    app.include_router(passkeys.account_router)
+    app.include_router(passkeys.auth_router)
 
     # Prévia de carteira sem login: só em local/test.
     if not settings.is_protected_env:

@@ -1,4 +1,5 @@
-"""Cookies da sessão e do desafio do 2FA (HttpOnly; Secure fora do local ou atrás de https).
+"""Cookies da sessão e dos desafios do 2FA e da passkey (HttpOnly; Secure fora do local
+ou atrás de https).
 
 Ficam fora das rotas para a troca de senha (`/account`) e o login (`/auth`) gravarem o
 cookie do mesmo jeito, sem uma rota importar a outra.
@@ -7,7 +8,7 @@ cookie do mesmo jeito, sem uma rota importar a outra.
 from fastapi import Request, Response
 
 from carteira.api.deps import SESSION_COOKIE
-from carteira.application import auth
+from carteira.application import auth, passkeys
 from carteira.application import two_factor as second_step
 from carteira.core.config import Settings
 
@@ -41,6 +42,24 @@ def set_challenge_cookie(
         CHALLENGE_COOKIE,
         token,
         max_age=int(second_step.CHALLENGE_TTL.total_seconds()),
+        httponly=True,
+        samesite="strict",
+        secure=_secure(request, settings),
+        path="/",
+    )
+
+
+PASSKEY_COOKIE = "carteira_passkey"
+
+
+def set_passkey_cookie(
+    request: Request, response: Response, token: str, settings: Settings
+) -> None:
+    """Liga o desafio da passkey (cadastro ou login) a este navegador por 5 minutos."""
+    response.set_cookie(
+        PASSKEY_COOKIE,
+        token,
+        max_age=int(passkeys.CHALLENGE_TTL.total_seconds()),
         httponly=True,
         samesite="strict",
         secure=_secure(request, settings),

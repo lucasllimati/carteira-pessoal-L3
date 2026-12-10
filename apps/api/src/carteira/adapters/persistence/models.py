@@ -125,6 +125,56 @@ class LoginChallengeRow(_Timestamps, Base):
     attempts: Mapped[int] = mapped_column(Integer, server_default="0")
 
 
+class PasskeyRow(_Timestamps, Base):
+    """Passkey (credencial WebAuthn) da pessoa: só a chave pública, nunca um segredo.
+
+    O `credential_id` é único no banco inteiro: a mesma credencial nunca vale para duas
+    pessoas (ADR 0022).
+    """
+
+    __tablename__ = "passkeys"
+    __table_args__ = (
+        Index(None, "user_id"),
+        UniqueConstraint("credential_id"),
+        CheckConstraint("sign_count >= 0", name="sign_count_not_negative"),
+        CheckConstraint("octet_length(credential_id) <= 1023", name="credential_id_size"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    credential_id: Mapped[bytes] = mapped_column(LargeBinary)
+    # Chave pública COSE (CBOR), como o autenticador entregou no cadastro.
+    public_key: Mapped[bytes] = mapped_column(LargeBinary)
+    # Contador de assinaturas: um valor que não sobe indica cópia da credencial.
+    sign_count: Mapped[int] = mapped_column(BigInteger)
+    name: Mapped[str] = mapped_column(String(60))
+    # Sincronizada na nuvem do aparelho (flag BE), só para mostrar na tela.
+    backed_up: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class PasskeyChallengeRow(_Timestamps, Base):
+    """Desafio de uso único de um cadastro ou login com passkey (5 min).
+
+    O token vai num cookie HttpOnly; o banco guarda só o SHA-256 dele, ao lado do
+    desafio aleatório que o navegador assina. Cadastro leva a pessoa; login, não.
+    """
+
+    __tablename__ = "passkey_challenges"
+    __table_args__ = (
+        Index(None, "user_id"),
+        Index(None, "expires_at"),
+        CheckConstraint("purpose IN ('register', 'login')", name="purpose_valid"),
+        CheckConstraint("(purpose = 'login') = (user_id IS NULL)", name="owner_matches_purpose"),
+    )
+
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    purpose: Mapped[str] = mapped_column(String(8))
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    challenge: Mapped[bytes] = mapped_column(LargeBinary)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class PortfolioRow(_Timestamps, Base):
     """Carteira de uma pessoa. Uma só é a principal (índice único parcial): a do imposto."""
 

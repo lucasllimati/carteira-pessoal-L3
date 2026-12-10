@@ -1334,6 +1334,39 @@ export const disableTwoFactor = (password: string, code: string) =>
 export const newRecoveryCodes = (password: string, code: string) =>
   postJson<{ recovery_codes: string[] }>("/account/2fa/recovery-codes", { password, code });
 
+// --- Passkeys (ADR 0022) ---------------------------------------------------------
+
+export type Passkey = {
+  id: string;
+  name: string;
+  created_at: string;
+  last_used_at: string | null;
+  backed_up: boolean;
+};
+/** `publicKey` em JSON (base64url); `lib/passkeys.ts` converte para o navegador. */
+export type PasskeyOptions = { publicKey: Record<string, unknown> };
+
+export const listPasskeys = () => request<Passkey[]>("/account/passkeys");
+/** Reautenticação (senha e, com o 2FA, o código) e o desafio do cadastro. */
+export const passkeyRegistrationOptions = (password: string, code?: string) =>
+  postJson<PasskeyOptions>("/account/passkeys/options", code ? { password, code } : { password });
+export const addPasskey = (name: string, credential: Record<string, unknown>) =>
+  postJson<Passkey>("/account/passkeys", { name, credential });
+export const renamePasskey = (id: string, name: string) =>
+  request<Passkey>(`/account/passkeys/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify({ name }),
+    headers: { "Content-Type": "application/json" },
+  });
+export const removePasskey = (id: string, password: string, code?: string) =>
+  postJson<void>(
+    `/account/passkeys/${encodeURIComponent(id)}/remove`,
+    code ? { password, code } : { password },
+  );
+export const passkeyLoginOptions = () => postJson<PasskeyOptions>("/auth/passkey/options", {});
+export const loginWithPasskey = (credential: Record<string, unknown>) =>
+  postJson<Account>("/auth/passkey", { credential });
+
 // --- Atividade da conta ----------------------------------------------------------
 
 export type ActivityItem = { id: string; action: string; detail: string; created_at: string };
