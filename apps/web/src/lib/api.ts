@@ -697,6 +697,32 @@ export type IncomeInput = {
 
 export const getIncome = () => request<IncomeOverview>("/income");
 
+export type IncomeCheckItem = {
+  ticker: string;
+  currency: CurrencyCode;
+  /** missing: o Yahoo tem e não há lançamento; extra: lançado sem par; different: valor. */
+  status: "missing" | "extra" | "different";
+  ex_date: string | null;
+  pay_date: string | null;
+  quantity: string | null;
+  per_share: string | null;
+  expected: string | null;
+  recorded: string | null;
+};
+
+export type IncomeCheck = {
+  start: string;
+  items: IncomeCheckItem[];
+  checked: string[];
+  failed: string[];
+  skipped: string[];
+  disclaimer: string;
+};
+
+/** Conferência com o Yahoo (opt-in: só os tickers saem). Só leitura; nada é alterado. */
+export const checkIncomeWithYahoo = (months = 24) =>
+  request<IncomeCheck>(`/income/yahoo-check?months=${months}`);
+
 /** Um agrupamento da análise de proventos (tipo, classe ou ativo). */
 export type IncomeGroup = {
   key: string;
