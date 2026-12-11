@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.54.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.53.0...v1.54.0) (2026-12-11)
+
+
+### Features
+
+* **web:** Visão geral abre com patrimônio líquido, próximos 7 dias e este mês ([3479118](https://github.com/lucasllimati/carteira-pessoal-L3/commit/34791185ae0ff3c6e96fdeb0e5a4b3e3c78e1ee1))
+
 ## [1.53.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.52.0...v1.53.0) (2026-12-11)
 
 
