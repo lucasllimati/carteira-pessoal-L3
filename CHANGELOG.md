@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.56.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.55.1...v1.56.0) (2026-12-11)
+
+
+### Features
+
+* **web:** grouped navigation with section tabs ([60019b9](https://github.com/lucasllimati/carteira-pessoal-L3/commit/60019b9af6ea0dac03dcc296e5e7a3bac2b82b38))
+* **web:** menu agrupado com abas nas telas irmãs ([3ed4184](https://github.com/lucasllimati/carteira-pessoal-L3/commit/3ed418429650e5a6c0e2d43dd00a8ee781c98d25))
+
 ## [1.55.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.55.0...v1.55.1) (2026-12-11)
 
 
