@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.49.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.48.0...v1.49.0) (2026-12-10)
+
+
+### Features
+
+* **auth:** sign in with passkeys (WebAuthn) ([f407460](https://github.com/lucasllimati/carteira-pessoal-L3/commit/f407460a24713cd32dfc6c22da840eab524238f6))
+
 ## [1.48.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.47.0...v1.48.0) (2026-12-09)
 
 

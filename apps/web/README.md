@@ -1,14 +1,15 @@
 # apps/web: frontend (@carteira/web)
 
-Interface web responsiva, futura PWA, em Next.js 16 (App Router) + React 19 + TypeScript + Tailwind 4. Setup geral no [README raiz](../../README.md).
+Interface web responsiva e instalável (PWA, sem service worker; ver `src/app/manifest.ts`), em Next.js 16 (App Router) + React 19 + TypeScript + Tailwind 4. Setup geral no [README raiz](../../README.md).
 
 > Next.js 16 tem APIs diferentes das versões antigas: antes de usar uma API nova, consulte `node_modules/next/dist/docs/` (ver `AGENTS.md`).
 
 | Item | Para que serve |
 | --- | --- |
+| `public` | Arquivos estáticos servidos na raiz: os ícones do app instalado ([README](public/README.md)). |
 | `src` | Código da aplicação: rotas em `src/app`, componentes em `src/components`, utilitários e cliente da API em `src/lib` (ver [src/README.md](src/README.md)). |
 | `package.json` | Dependências e scripts: `dev` e `start` (escutam só em 127.0.0.1, fora da rede local), `build`, `lint` (eslint), `typecheck` (`next typegen` + `tsc`, porque o Next 16 gera tipos globais de rota como `LayoutProps`), `format` / `format:check` (prettier), `test` (vitest). |
-| `next.config.ts` | Configuração do Next: `cacheComponents`, `partialPrefetching`, loader do Tailwind; **proxy** só de `/api/health`, `/api/portfolio/*`, `/api/auth/*`, `/api/imports/*`, `/api/account/*`, `/api/trades/*`, `/api/income/*`, `/api/assets/*`, `/api/allocation/*`, `/api/holdings/*`, `/api/reserve/*` e `/api/corporate-events/*` para a API (`API_URL`, padrão `http://localhost:8000`); headers de segurança em todas as páginas (CSP, `nosniff`, `no-referrer`, `DENY` em frames, HSTS) e sem `X-Powered-By`. |
+| `next.config.ts` | Configuração do Next: `cacheComponents`, `partialPrefetching`, loader do Tailwind; **proxy** só de `/api/health`, `/api/portfolio/*`, `/api/auth/*`, `/api/imports/*`, `/api/account/*`, `/api/trades/*`, `/api/income/*`, `/api/assets/*`, `/api/allocation/*`, `/api/holdings/*`, `/api/reserve/*` e `/api/corporate-events/*` para a API (`API_URL`, padrão `http://localhost:8000`); headers de segurança em todas as páginas (CSP, com `manifest-src 'self'` e `worker-src 'none'` porque não há service worker, `nosniff`, `no-referrer`, `DENY` em frames, HSTS) e sem `X-Powered-By`. |
 | `tsconfig.json` | TypeScript estrito, alias `@/*` → `src/*`, plugin do Next. |
 | `eslint.config.mjs` | ESLint com as regras `core-web-vitals` e `typescript` do Next; ignora `.next/`, `out/`, `build/`. |
 | `vitest.config.ts` | Vitest com o mesmo atalho `@/` → `src/` do tsconfig, para testar componentes que o usam. |

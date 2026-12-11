@@ -43,6 +43,8 @@ erDiagram
     users ||--o| user_totp : "protege"
     users ||--o{ user_recovery_codes : "guarda"
     users ||--o{ login_challenges : "abre"
+    users ||--o{ passkeys : "entra com"
+    users |o--o{ passkey_challenges : "abre"
     users ||--o{ password_reset_tokens : "recebe"
     users ||--o{ audit_events : "registra"
     users ||--o{ corporate_events : "possui"
@@ -95,6 +97,35 @@ Uma sessão de login aberta (cookie `carteira_session`).
 | token_hash | VARCHAR(64) | não | P0 | SHA-256 do token do cookie (PK); o token em si não é gravado |
 | user_id | UUID | não | P3 | Dono (FK, cascade) |
 | expires_at | TIMESTAMPTZ | não | P3 | Expira em 30 dias; expiradas são apagadas a cada login |
+
+## `passkeys`
+
+Passkey (credencial WebAuthn) da pessoa, ADR 0022. Só a chave pública: nada aqui abre a conta sem o aparelho.
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+| --- | --- | --- | --- | --- |
+| id | UUID | não | P3 | PK |
+| user_id | UUID | não | P3 | Dona (FK, cascade) |
+| credential_id | BYTEA | não | P2 | Id da credencial; único no banco inteiro, até 1023 bytes (CHECK) |
+| public_key | BYTEA | não | P3 | Chave pública COSE (CBOR) |
+| sign_count | BIGINT | não | P3 | Contador de assinaturas (>= 0); tem de subir a cada uso, salvo passkeys que mandam sempre 0 |
+| name | VARCHAR(60) | não | P2 | Nome dado pela pessoa (sem número de conta) |
+| backed_up | BOOLEAN | não | P3 | Sincronizada na nuvem do aparelho (flag BE) |
+| last_used_at | TIMESTAMPTZ | sim | P3 | Último login com ela |
+
+Apagadas quando a senha é trocada ou redefinida.
+
+## `passkey_challenges`
+
+Desafio de uso único do cadastro ou do login com passkey (5 min), apagado ao ser lido.
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+| --- | --- | --- | --- | --- |
+| token_hash | VARCHAR(64) | não | P0 | SHA-256 do token do cookie `carteira_passkey` (PK) |
+| purpose | VARCHAR(8) | não | P3 | `register` ou `login` (CHECK) |
+| user_id | UUID | sim | P3 | Quem cadastra (FK, cascade); vazio no login (CHECK) |
+| challenge | BYTEA | não | P3 | 32 bytes aleatórios que o aparelho assina |
+| expires_at | TIMESTAMPTZ | não | P3 | Vence em 5 min (índice; limpeza a cada desafio novo e periódica) |
 
 ## `portfolios`
 
