@@ -145,6 +145,17 @@ export function barsTotal(bars: CategoryBar[]): string {
   return sumMoney(bars.map((bar) => bar.total));
 }
 
+/**
+ * Quanto dos gastos do mês está sem categoria, em % inteiro (só para exibir): algo sem
+ * categoria nunca aparece como 0%. Null quando tudo tem categoria ou o total não é positivo.
+ */
+export function uncategorizedShare(bars: CategoryBar[]): number | null {
+  const none = Number(bars.find((bar) => bar.key === "none")?.total ?? "0");
+  const all = Number(barsTotal(bars));
+  if (none <= 0 || all <= 0) return null;
+  return Math.min(100, Math.max(1, Math.round((none / all) * 100)));
+}
+
 /** Diferença entre o saldo calculado e o do banco (null quando não há o do banco). */
 export function balanceGap(balance: string, bank: string | null): string | null {
   if (bank === null) return null;

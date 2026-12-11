@@ -10,6 +10,8 @@
   é a base do gasto médio, da taxa de poupança e da reserva em meses. Somada no
   banco (`month_flows`): não carrega as linhas nem decifra nada. A janela não passa do
   primeiro mês do calendário (1900-01).
+- Calendário e gasto por categoria mês a mês: também sem "Para terceiros" (D1), pelo mesmo
+  motivo; o cartão "Te devem" mostra esse valor.
 """
 
 import uuid
@@ -250,11 +252,14 @@ def spending_history(fin: Finance, month: YearMonth, today: date) -> SpendingHis
     kinds = {row.id: CategoryKind(row.kind) for row in fin.repo.categories(fin.user_id)}
     money = currencies(fin)
     sums = fin.repo.month_flows(fin.user_id, start=months[0].first_day(), end=month.last_day())
+    owed = _owed_category(fin)
     index = {m: i for i, m in enumerate(months)}
     table: dict[uuid.UUID | None, list[Decimal]] = {}
     for group in sums:
         key = YearMonth(group.year, group.month)
         if money.get(group.account_id) is not Currency.BRL or key not in index:
+            continue
+        if owed is not None and group.category_id == owed:
             continue
         if _kind(group.category_id, group.total, kinds) is not CategoryKind.EXPENSE:
             continue
@@ -283,12 +288,16 @@ class DayFlow:
 
 
 def month_days(fin: Finance, month: YearMonth) -> list[DayFlow]:
-    """Receitas e gastos de cada dia do mês com movimento, em reais (o calendário)."""
+    """Receitas e gastos de cada dia do mês com movimento, em reais (o calendário), sem
+    "Para terceiros"."""
     kinds = {row.id: CategoryKind(row.kind) for row in fin.repo.categories(fin.user_id)}
     money = currencies(fin)
+    owed = _owed_category(fin)
     days: dict[date, list[Decimal]] = {}
     for group in fin.repo.day_flows(fin.user_id, start=month.first_day(), end=month.last_day()):
         if money.get(group.account_id) is not Currency.BRL:
+            continue
+        if owed is not None and group.category_id == owed:
             continue
         slot = days.setdefault(group.day, [Decimal(0), Decimal(0)])
         if _kind(group.category_id, group.total, kinds) is CategoryKind.INCOME:

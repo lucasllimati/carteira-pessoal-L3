@@ -16,6 +16,7 @@ import {
   batchFileSummary,
   categoryBars,
   owedSpending,
+  uncategorizedShare,
   currentMonth,
   institutionLabel,
   invoiceRemaining,
@@ -116,6 +117,39 @@ describe("categoryBars", () => {
     const [bar] = categoryBars([total("gone", "10.00")], CATEGORIES, "expense", "BRL");
 
     expect(bar.label).toBe("Categoria apagada");
+  });
+});
+
+describe("uncategorizedShare", () => {
+  it("is the share of the spending without a category, rounded", () => {
+    const bars = categoryBars(
+      [total("food", "700.00"), total(null, "300.00")],
+      CATEGORIES,
+      "expense",
+      "BRL",
+    );
+
+    expect(uncategorizedShare(bars)).toBe(30);
+  });
+
+  it("never shows 0% when there is something without a category", () => {
+    const bars = categoryBars(
+      [total("food", "9999.00"), total(null, "1.00")],
+      CATEGORIES,
+      "expense",
+      "BRL",
+    );
+
+    expect(uncategorizedShare(bars)).toBe(1);
+  });
+
+  it("is null when everything has a category or nothing was spent", () => {
+    const named = categoryBars([total("food", "10.00")], CATEGORIES, "expense", "BRL");
+    const refund = categoryBars([total(null, "-5.00")], CATEGORIES, "expense", "BRL");
+
+    expect(uncategorizedShare(named)).toBeNull();
+    expect(uncategorizedShare([])).toBeNull();
+    expect(uncategorizedShare(refund)).toBeNull();
   });
 });
 

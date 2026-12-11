@@ -12,6 +12,7 @@ import {
   barsTotal,
   categoryBars,
   owedSpending,
+  uncategorizedShare,
   institutionLabel,
   type CategoryBar,
   type FinanceCategory,
@@ -145,6 +146,9 @@ export function SummaryTab({
             hidden={hidden}
             empty="Nenhum gasto neste mês."
             owed={owedSpending(data.totals, categories, currency)}
+            uncategorized={uncategorizedShare(
+              categoryBars(data.totals, categories, "expense", currency),
+            )}
           />
           <Bars
             title={currencies.length > 1 ? `Receitas do mês (${currency})` : "Receitas do mês"}
@@ -169,6 +173,7 @@ function Bars({
   hidden,
   empty,
   owed = null,
+  uncategorized = null,
 }: {
   title: string;
   bars: CategoryBar[];
@@ -177,6 +182,8 @@ function Bars({
   empty: string;
   /** O que a pessoa pagou por outras pessoas no mês: fica fora das barras e do total. */
   owed?: string | null;
+  /** % dos gastos sem categoria (só nos gastos; null = tudo classificado). */
+  uncategorized?: number | null;
 }) {
   return (
     <section className="bg-surface border-line flex flex-col gap-3 rounded-2xl border p-4">
@@ -216,6 +223,12 @@ function Bars({
             </li>
           ))}
         </ol>
+      )}
+      {uncategorized !== null && (
+        <p className="text-sm">
+          {uncategorized}% dos gastos estão sem categoria. Em Lançamentos, filtre por &quot;Sem
+          categoria&quot; para saber para onde foi.
+        </p>
       )}
       {owed && (
         <p className="text-muted text-xs">
