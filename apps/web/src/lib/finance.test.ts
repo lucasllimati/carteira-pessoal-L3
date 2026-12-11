@@ -15,6 +15,7 @@ import {
   firstSteps,
   batchFileSummary,
   categoryBars,
+  owedSpending,
   currentMonth,
   institutionLabel,
   invoiceRemaining,
@@ -78,6 +79,37 @@ describe("categoryBars", () => {
     const [bar] = categoryBars([total("food", "-20.00")], CATEGORIES, "expense", "BRL");
 
     expect([bar.total, bar.width]).toEqual(["-20.00", 0]);
+  });
+
+  it("leaves out what was paid for someone else (D1), like the month's 'saiu'", () => {
+    const withOwed: FinanceCategory[] = [
+      ...CATEGORIES,
+      {
+        id: "owed",
+        kind: "expense",
+        name: "Para terceiros (a receber)",
+        fallback: false,
+        neutral: false,
+      },
+    ];
+    const totals = [total("food", "300.00"), total("owed", "150.00")];
+
+    const bars = categoryBars(totals, withOwed, "expense", "BRL");
+
+    expect(bars.map((b) => b.label)).toEqual(["Alimentação"]);
+    expect(barsTotal(bars)).toBe("300.00");
+    expect(owedSpending(totals, withOwed, "BRL")).toBe("150.00");
+  });
+
+  it("treats a renamed third-party category as an ordinary expense", () => {
+    const renamed: FinanceCategory[] = [
+      ...CATEGORIES,
+      { id: "owed", kind: "expense", name: "Empréstimos", fallback: false, neutral: false },
+    ];
+    const totals = [total("owed", "150.00")];
+
+    expect(categoryBars(totals, renamed, "expense", "BRL")).toHaveLength(1);
+    expect(owedSpending(totals, renamed, "BRL")).toBeNull();
   });
 
   it("names a deleted category", () => {

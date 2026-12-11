@@ -82,10 +82,36 @@ export function currentMonth(now: Date = new Date()): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 }
 
+/** Nome padrão da categoria do que se paga por alguém (igual ao `OWED_CATEGORY` da API). */
+export const OWED_CATEGORY = "Para terceiros (a receber)";
+
+/** A categoria "Para terceiros", pelo nome padrão; renomeada, volta a ser gasto comum (como na API). */
+function owedCategoryId(categories: FinanceCategory[]): string | null {
+  return categories.find((c) => c.kind === "expense" && c.name === OWED_CATEGORY)?.id ?? null;
+}
+
+/**
+ * O que a pessoa pagou por outras pessoas no mês, numa moeda (null = nada ou sem a categoria).
+ * Fica fora das barras de gasto, como fica fora do "saiu" e da taxa de poupança (D1).
+ */
+export function owedSpending(
+  totals: CategoryTotal[],
+  categories: FinanceCategory[],
+  currency: CurrencyCode,
+): string | null {
+  const owed = owedCategoryId(categories);
+  const row = totals.find(
+    (t) =>
+      t.category_id === owed && owed !== null && t.kind === "expense" && t.currency === currency,
+  );
+  return row && row.total !== "0.00" ? row.total : null;
+}
+
 /**
  * Barras do resumo: um tipo (gasto ou receita) numa moeda, do maior para o menor; "Sem
  * categoria" sempre no fim. Totais negativos (estorno maior que o gasto) ficam com barra
- * vazia, mas aparecem com o valor.
+ * vazia, mas aparecem com o valor. Nos gastos, "Para terceiros" fica de fora (D1: não é
+ * gasto da pessoa; `owedSpending` dá o valor), para o total bater com o "saiu" do mês.
  */
 export function categoryBars(
   totals: CategoryTotal[],
@@ -94,7 +120,10 @@ export function categoryBars(
   currency: CurrencyCode,
 ): CategoryBar[] {
   const names = new Map(categories.map((c) => [c.id, c.name]));
-  const rows = totals.filter((t) => t.kind === kind && t.currency === currency);
+  const owed = kind === "expense" ? owedCategoryId(categories) : null;
+  const rows = totals.filter(
+    (t) => t.kind === kind && t.currency === currency && (owed === null || t.category_id !== owed),
+  );
   const max = rows.reduce(
     (best, row) => (subtractMoney(row.total, best).startsWith("-") ? best : row.total),
     "0.00",
