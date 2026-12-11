@@ -1,5 +1,6 @@
 "use client";
 
+import { TermHint } from "@/components/term-hint";
 import Link from "next/link";
 import { useCallback, useState } from "react";
 
@@ -267,9 +268,12 @@ function Hero({
       className="bg-panel text-on-panel rounded-[28px] px-6 pt-6 pb-7 sm:px-9 sm:pt-8 sm:pb-9"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 id="patrimonio" className="text-on-panel-muted font-medium">
-          Patrimônio estimado
-        </h1>
+        <div className="flex items-center gap-1.5">
+          <h1 id="patrimonio" className="text-on-panel-muted font-medium">
+            Patrimônio estimado
+          </h1>
+          <TermHint term="Patrimônio estimado" className="text-on-panel-muted" />
+        </div>
         <CurrencySwitch options={currencies} value={currency} onChange={onCurrency} />
       </div>
       <p className="font-display mt-4 text-[clamp(2.6rem,8vw,4.5rem)] leading-none font-semibold">
