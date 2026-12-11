@@ -1,5 +1,6 @@
 "use client";
 
+import { TermHint } from "@/components/term-hint";
 import Link from "next/link";
 
 import { buyRecommendations } from "@/lib/analysis";
@@ -30,9 +31,12 @@ export function RecommendationsCard({
     >
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <div>
-          <h2 id="recomendacao" className="font-display text-lg font-semibold">
-            Comprar para rebalancear
-          </h2>
+          <div className="flex items-center gap-1.5">
+            <h2 id="recomendacao" className="font-display text-lg font-semibold">
+              Comprar para rebalancear
+            </h2>
+            <TermHint term="Rebalancear" className="text-muted" />
+          </div>
           <p className="text-muted text-sm">
             Abaixo da meta na classe e sem passar do preço teto, pelo que falta.
           </p>

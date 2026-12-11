@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { GLOSSARY } from "./glossary";
+import { GLOSSARY, glossaryMeaning } from "./glossary";
 
 describe("GLOSSARY", () => {
   it("não repete termo nem deixa explicação vazia", () => {
@@ -8,5 +8,12 @@ describe("GLOSSARY", () => {
 
     expect(new Set(terms).size).toBe(terms.length);
     expect(GLOSSARY.every((item) => item.meaning.length > 20)).toBe(true);
+  });
+});
+
+describe("glossaryMeaning", () => {
+  it("dá o texto do termo, o mesmo da lista", () => {
+    expect(glossaryMeaning("p.p.")).toContain("Pontos percentuais");
+    expect(glossaryMeaning("Taxa de poupança")).toContain("20%");
   });
 });

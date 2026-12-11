@@ -73,14 +73,14 @@ Também altos, fora do top 10: metas em três telas e sem ritmo real (U, I; ver 
 | Links de texto com cerca de 20 px de altura; abas de Finanças sem indício de rolagem (feito) | Média | P | `objetivos/objectives-view.tsx:201`, `financas/finance-view.tsx:106` |
 | Quem só usa Finanças vê primeiro "Por onde você quer começar?" (feito) | Média | P | `overview.tsx:87` |
 | Menu: grupos e ícones repetidos; "Pelo valor" sem sentido para a pessoa (feito) | Baixa | P | `app-shell.tsx:55` |
-| Família: primeiro uso com dois cartões vazios e o formulário por último | Baixa | P | `familia/family-view.tsx:49` |
+| Família: primeiro uso com dois cartões vazios e o formulário por último (feito) | Baixa | P | `familia/family-view.tsx:49` |
 | Ocultar valores ainda mostra proporções em barras e no gráfico de proventos | Baixa | P | `overview.tsx:409`, `summary-tab.tsx:202` |
 
 ## Usuário final (F)
 
 | Achado | Grav. | Esf. | Onde |
 | --- | --- | --- | --- |
-| Glossário com 8 termos, recolhido no fim; faltam patrimônio líquido, taxa de poupança, PTAX, aporte, classe, PM, rebalancear, p.p. | Média | M | `lib/glossary.ts:2`, `dashboard-cards.tsx:86` → "?" ao lado de cada termo |
+| Glossário com 8 termos, recolhido no fim; faltam patrimônio líquido, taxa de poupança, PTAX, aporte, classe, PM, rebalancear, p.p. (feito: 15 termos e "?" ao lado) | Média | M | `lib/glossary.ts:2`, `dashboard-cards.tsx:86` → "?" ao lado de cada termo |
 | Dois "patrimônios" que se contradizem no texto (reserva fora no Hero, dentro no líquido) | Média | P | `overview.tsx:302`, `lib/glossary.ts:31`, `net-worth-card.tsx:131` → "Investimentos hoje" e "Tudo o que tenho menos o que devo" |
 | Posições só pelo código (ITSA4), sem nome | Média | M | `carteira/result-view.tsx:145`, `lib/api.ts:15` |
 | Primeira importação da B3: link não clicável, termos sem tradução, "Desfazer" com 6 frases (feito) | Média | M | `importar/import-view.tsx:153`, `:332` |

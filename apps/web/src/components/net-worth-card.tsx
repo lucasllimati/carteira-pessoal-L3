@@ -1,5 +1,7 @@
 "use client";
 
+import { TermHint } from "@/components/term-hint";
+import type { GlossaryTerm } from "@/lib/glossary";
 import { GoalsCard } from "@/components/goals-card";
 import Link from "next/link";
 import { useCallback } from "react";
@@ -124,9 +126,12 @@ export function NetWorthCard({
       >
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h2 id="patrimonio-liquido" className="font-display text-lg font-semibold">
-              Patrimônio líquido
-            </h2>
+            <div className="flex items-center gap-1.5">
+              <h2 id="patrimonio-liquido" className="font-display text-lg font-semibold">
+                Patrimônio líquido
+              </h2>
+              <TermHint term="Patrimônio líquido" className="text-muted" />
+            </div>
             <p className="text-muted max-w-prose text-sm">
               Investimentos da carteira principal + reserva + contas − faturas de cartão, em reais.
             </p>
@@ -215,6 +220,7 @@ export function NetWorthCard({
         <dl className="border-line grid gap-4 border-t pt-4 sm:grid-cols-3">
           <Measure
             label="Taxa de poupança"
+            term="Taxa de poupança"
             value={rate === null ? null : formatRate(rate, hidden)}
             hint={
               financeHint ??
@@ -277,15 +283,21 @@ function Measure({
   value,
   hint,
   href,
+  term,
 }: {
   label: string;
+  /** Termo do glossário: põe o "?" ao lado do rótulo. */
+  term?: GlossaryTerm;
   value: string | null;
   hint: string;
   href?: string;
 }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <dt className="text-muted text-sm">{label}</dt>
+      <dt className="text-muted flex items-center gap-1.5 text-sm">
+        {label}
+        {term && <TermHint term={term} />}
+      </dt>
       <dd className="text-xl font-semibold tabular-nums">{value ?? "—"}</dd>
       <dd className="text-muted text-xs">
         {href ? (

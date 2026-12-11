@@ -1,5 +1,6 @@
 "use client";
 
+import { TermHint } from "@/components/term-hint";
 import { useCallback, useState } from "react";
 
 import { SignedMoney } from "@/components/finance";
@@ -289,7 +290,10 @@ function Report({
                 </dd>
               </div>
               <div className={TILE}>
-                <dt className="text-muted text-sm">Taxa de poupança</dt>
+                <dt className="text-muted flex items-center gap-1.5 text-sm">
+                  Taxa de poupança
+                  <TermHint term="Taxa de poupança" />
+                </dt>
                 <dd className="text-xl font-semibold tabular-nums">
                   {close.savingsRate === null ? "—" : formatShare(close.savingsRate, hidden)}
                 </dd>

@@ -109,8 +109,8 @@
 | `lending.test.ts` | Contagens, arquivo recusado e avisos por folha. |
 | `maturity-ladder.ts` | Renda fixa por prazo de vencimento (já venceu, 30, 90, 365 dias, depois, sem data). |
 | `maturity-ladder.test.ts` | Limites de cada prazo e o que não entra. |
-| `glossary.ts` | Termos da Visão geral em palavras simples (patrimônio, valor aplicado, preço médio, resultado, com proventos, reserva, preço teto). A reserva fica fora do patrimônio estimado e entra no patrimônio líquido (termo próprio no glossário). |
-| `glossary.test.ts` | Testes Vitest do glossário (sem termo repetido nem explicação vazia). |
+| `glossary.ts` | Termos da Visão geral em palavras simples (patrimônio, valor aplicado, preço médio, resultado, com proventos, reserva, preço teto). A reserva fica fora do patrimônio estimado e entra no patrimônio líquido (termo próprio no glossário). Também aporte, classe, rebalancear, p.p., taxa de poupança e PTAX. A lista é `as const`: `GlossaryTerm` (os termos) e `glossaryMeaning` servem ao `TermHint`. |
+| `glossary.test.ts` | Testes Vitest do glossário (sem termo repetido nem explicação vazia). e `glossaryMeaning`. |
 | `dollar-exposure.ts` | Exposição ao dólar (`dollarExposure`, parte do total) e o efeito em reais de uma variação (`dollarEffect`, `parseVariation` de -90 a 200). |
 | `dollar-exposure.test.ts` | Conversão pela cotação, efeito com sinal, vírgula ou ponto e variações fora do razoável. |
 | `go-to.ts` | `filterDestinations`: filtra as telas pelo nome, sem acento, com o início das palavras antes. |
