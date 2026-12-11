@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { addDays, buildAgenda, toIcs, type AgendaSources, settlesEarlier } from "./agenda";
+import {
+  addDays,
+  buildAgenda,
+  nextDays,
+  toIcs,
+  type AgendaItem,
+  type AgendaSources,
+  settlesEarlier,
+} from "./agenda";
 
 const TODAY = "2026-12-05";
 
@@ -240,5 +248,39 @@ describe("aluguel na agenda", () => {
     expect(agenda.upcoming.map((i) => [i.kind, i.title, i.amount])).toEqual([
       ["maturity", "Aluguel de AAAA3 (emprestado)", "500.00"],
     ]);
+  });
+});
+
+describe("nextDays", () => {
+  const item = (id: string, date: string): AgendaItem => ({
+    id,
+    kind: "invoice",
+    date,
+    title: id,
+    amount: "10.00",
+    currency: "BRL",
+    estimated: false,
+  });
+
+  it("puts what is overdue first, marked, then the coming days", () => {
+    const result = nextDays({
+      overdue: [item("a", "2026-12-01")],
+      upcoming: [item("b", "2026-12-12")],
+    });
+
+    expect(result.items.map((i) => [i.id, i.overdue])).toEqual([
+      ["a", true],
+      ["b", false],
+    ]);
+    expect(result.more).toBe(0);
+  });
+
+  it("shows at most the limit and counts the rest", () => {
+    const upcoming = ["1", "2", "3", "4", "5", "6"].map((d) => item(d, `2026-12-1${d}`));
+
+    const result = nextDays({ overdue: [], upcoming }, 4);
+
+    expect(result.items).toHaveLength(4);
+    expect(result.more).toBe(2);
   });
 });

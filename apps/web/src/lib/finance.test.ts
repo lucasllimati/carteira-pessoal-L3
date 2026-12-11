@@ -16,6 +16,7 @@ import {
   batchFileSummary,
   categoryBars,
   owedSpending,
+  topSpending,
   uncategorizedShare,
   currentMonth,
   institutionLabel,
@@ -150,6 +151,36 @@ describe("uncategorizedShare", () => {
     expect(uncategorizedShare(named)).toBeNull();
     expect(uncategorizedShare([])).toBeNull();
     expect(uncategorizedShare(refund)).toBeNull();
+  });
+});
+
+describe("topSpending", () => {
+  it("takes the largest named categories, without the uncategorized one", () => {
+    const more: FinanceCategory[] = [
+      ...CATEGORIES,
+      { id: "fun", kind: "expense", name: "Lazer", fallback: false, neutral: false },
+      { id: "car", kind: "expense", name: "Carro", fallback: false, neutral: false },
+    ];
+    const bars = categoryBars(
+      [
+        total("food", "300.00"),
+        total(null, "999.00"),
+        total("home", "2000.00"),
+        total("fun", "50.00"),
+        total("car", "400.00"),
+      ],
+      more,
+      "expense",
+      "BRL",
+    );
+
+    expect(topSpending(bars, 3).map((b) => b.label)).toEqual(["Moradia", "Carro", "Alimentação"]);
+  });
+
+  it("leaves out categories where refunds were larger than the spending", () => {
+    const bars = categoryBars([total("food", "-20.00")], CATEGORIES, "expense", "BRL");
+
+    expect(topSpending(bars)).toEqual([]);
   });
 });
 

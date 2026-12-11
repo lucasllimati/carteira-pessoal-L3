@@ -141,6 +141,13 @@ export function categoryBars(
 }
 
 /** Total de um grupo de barras (string decimal). */
+/** As `n` categorias com mais gasto (já em ordem nas barras), sem "Sem categoria" e sem estorno maior que o gasto. */
+export function topSpending(bars: CategoryBar[], n = 3): CategoryBar[] {
+  return bars
+    .filter((bar) => bar.key !== "none" && !bar.total.startsWith("-") && bar.total !== "0.00")
+    .slice(0, n);
+}
+
 export function barsTotal(bars: CategoryBar[]): string {
   return sumMoney(bars.map((bar) => bar.total));
 }

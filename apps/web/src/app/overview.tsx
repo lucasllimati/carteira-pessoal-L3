@@ -31,6 +31,9 @@ import { useConcentrationLimits } from "@/components/use-concentration-limits";
 import { BackupNotice } from "@/components/backup-notice";
 import { SharedNotice } from "@/components/shared-notice";
 import { AssumptionsReview } from "@/components/assumptions-review";
+import { NextDaysCard } from "./next-days-card";
+import { ReturnsSnapshot } from "./returns-snapshot";
+import { ThisMonthCard } from "./this-month-card";
 import { portfolioAlerts } from "@/lib/alerts";
 import * as api from "@/lib/api";
 import type { ClassSlice, CurrencySummary, Position, ReserveOverview } from "@/lib/api";
@@ -154,16 +157,71 @@ export function Overview() {
       reserve.state.kind === "error" ||
       finance.state.kind === "error");
 
+  const netWorthOnTop = showNetWorth && isMain;
+  const netWorth = (
+    <NetWorthCard
+      investments={data.summary.find((s) => s.currency === "BRL")?.net_worth ?? "0.00"}
+      reserve={{ data: reserveBrl, failed: reserve.state.kind === "error" }}
+      finance={{ data: financeData, failed: finance.state.kind === "error" }}
+      income={{
+        data:
+          income.state.kind === "ready"
+            ? (income.state.data.summary.find((s) => s.currency === "BRL") ?? null)
+            : null,
+        failed: income.state.kind === "error",
+      }}
+      foreignInvestments={data.summary.find((s) => s.currency === "USD")?.net_worth}
+      foreignReserve={
+        reserve.state.kind === "ready"
+          ? reserve.state.data.find((o) => o.currency === "USD")?.current_value
+          : undefined
+      }
+      onRetry={() => {
+        void Promise.all([reserve.reload(), finance.reload(), income.reload()]);
+      }}
+      hidden={hidden}
+    />
+  );
+  const hasDollars = data.summary.some((s) => s.currency === "USD");
+
+  // Ordem (revisão geral, item 7): primeiro o retrato da vida inteira (patrimônio líquido,
+  // quanto rendeu, os próximos 7 dias e o mês em Finanças), depois os avisos recolhidos
+  // e só então o detalhe dos investimentos. DARF vencido fica fora do recolhido.
   return (
     <div className="flex flex-col gap-6">
       <DarfAlertCard />
-      <BackupNotice />
-      <SharedNotice />
-      <AssumptionsReview />
+      {netWorthOnTop && (
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+          <div className="flex flex-col gap-4 xl:col-span-8">
+            {netWorth}
+            <ReturnsSnapshot hasDollars={hasDollars} />
+          </div>
+          <div className="xl:col-span-4">
+            <NextDaysCard hidden={hidden} />
+          </div>
+        </div>
+      )}
+      {(hasAccounts || finance.state.kind === "error") && (
+        <ThisMonthCard hidden={hidden} finance={finance} />
+      )}
+      {/* Os avisos decidem sozinhos se aparecem; sem nenhum, o recolhido some (:has). */}
+      <details className="bg-surface group rounded-2xl p-4 has-[>div:empty]:hidden">
+        <summary className="text-brand flex min-h-11 cursor-pointer items-center text-sm font-medium">
+          Avisos da carteira
+        </summary>
+        <div className="mt-3 flex flex-col gap-4">
+          <BackupNotice />
+          <SharedNotice />
+          <AssumptionsReview />
+          <StaleBalances holdings={data.holdings} />
+          <StaleQuotes positions={data.positions} />
+          <GoalMilestones currency={currency} />
+        </div>
+      </details>
       {/* Sem cotações, o convite fica só no "Hoje no mercado" (antes aparecia três vezes). */}
       {quotes && <MarketTape />}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-        <div className="xl:col-span-8">
+        <div className="flex flex-col gap-4 xl:col-span-8">
           <Hero
             summary={summary}
             currencies={currencies}
@@ -171,53 +229,27 @@ export function Overview() {
             hidden={hidden}
             hasMarket={data.quotes_requested && summary.market_value !== null}
           />
+          {!netWorthOnTop && <ReturnsSnapshot hasDollars={hasDollars} />}
         </div>
         <div className="flex flex-col gap-6 xl:col-span-4">
           <TodayCard positions={positions} currency={currency} />
           <ReserveCard currency={currency} hidden={hidden} reserve={reserve} finance={finance} />
+          {!netWorthOnTop && <NextDaysCard hidden={hidden} />}
         </div>
       </div>
-      <StaleBalances holdings={data.holdings} />
-      <StaleQuotes positions={data.positions} />
-      <GoalMilestones currency={currency} />
-      {showNetWorth &&
-        (isMain ? (
-          <NetWorthCard
-            investments={data.summary.find((s) => s.currency === "BRL")?.net_worth ?? "0.00"}
-            reserve={{ data: reserveBrl, failed: reserve.state.kind === "error" }}
-            finance={{ data: financeData, failed: finance.state.kind === "error" }}
-            income={{
-              data:
-                income.state.kind === "ready"
-                  ? (income.state.data.summary.find((s) => s.currency === "BRL") ?? null)
-                  : null,
-              failed: income.state.kind === "error",
-            }}
-            foreignInvestments={data.summary.find((s) => s.currency === "USD")?.net_worth}
-            foreignReserve={
-              reserve.state.kind === "ready"
-                ? reserve.state.data.find((o) => o.currency === "USD")?.current_value
-                : undefined
-            }
-            onRetry={() => {
-              void Promise.all([reserve.reload(), finance.reload(), income.reload()]);
-            }}
-            hidden={hidden}
-          />
-        ) : (
-          <p className="bg-surface text-muted rounded-2xl p-4 text-sm">
-            O patrimônio líquido soma a carteira principal com a reserva e as contas de Finanças.
-            Troque para a carteira principal no seletor do topo para vê-lo.
-          </p>
-        ))}
-      {showNetWorth && isMain && <NetWorthHistoryCard hidden={hidden} summary={summary} />}
+      {showNetWorth && !isMain && (
+        <p className="bg-surface text-muted rounded-2xl p-4 text-sm">
+          O patrimônio líquido soma a carteira principal com a reserva e as contas de Finanças.
+          Troque para a carteira principal no seletor do topo para vê-lo.
+        </p>
+      )}
+      {netWorthOnTop && <NetWorthHistoryCard hidden={hidden} summary={summary} />}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
         <div className="xl:col-span-8">
           <EvolutionCard currency={currency} assetClass={null} hidden={hidden} quotes={quotes} />
         </div>
         <div className="flex flex-col gap-6 xl:col-span-4">
           <WhereCard positions={positions} classes={classes} currency={currency} hidden={hidden} />
-          <FinanceCard hidden={hidden} finance={finance} />
         </div>
       </div>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-3">
