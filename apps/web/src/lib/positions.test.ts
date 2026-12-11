@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Position } from "./api";
-import { classCounts, filterPositions, sortPositions } from "./positions";
+import { classCounts, filterPositions, positionTotals, sortPositions } from "./positions";
 
 function position(ticker: string, extra: Partial<Position> = {}): Position {
   return {
@@ -87,5 +87,38 @@ describe("sortPositions", () => {
 
   it("por código em ordem alfabética", () => {
     expect(sortPositions(brl, "ticker").map((p) => p.ticker)).toEqual(["BBAS3", "ITSA4", "MXRF11"]);
+  });
+});
+
+describe("positionTotals", () => {
+  it("sums what was invested, the current value and the result of the quoted ones", () => {
+    const totals = positionTotals([
+      position("ITSA4", {
+        total_cost: "100.00",
+        market_value: "130.00",
+        unrealized_profit: "30.00",
+        income_received: "5.00",
+      }),
+      position("XPLG11", { total_cost: "50.00", income_received: "2.50" }),
+    ]);
+
+    expect(totals).toEqual({
+      cost: "150.00",
+      value: "180.00",
+      result: "30.00",
+      income: "7.50",
+      withoutQuote: 1,
+    });
+  });
+
+  it("has no result when nothing has a quote", () => {
+    expect(positionTotals([position("A")]).result).toBeNull();
+    expect(positionTotals([])).toEqual({
+      cost: "0.00",
+      value: "0.00",
+      result: null,
+      income: "0.00",
+      withoutQuote: 0,
+    });
   });
 });
