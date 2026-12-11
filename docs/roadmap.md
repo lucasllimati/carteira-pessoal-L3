@@ -68,6 +68,36 @@ Estrutura, qualidade, segurança de pipeline, configuração do Claude Code (ADR
 | 10 | Central financeira: OFX, categorias, cartões, orçamento | ✅ F1 2026-11-29, F2 2026-11-30, F3 2026-12-01 a 2026-12-07 |
 | 11 | Análise da carteira: concentração, setores, alertas | ✅ 2026-11-19 a 2026-12-06 |
 | 12 | Família e celular | Família ✅ 2026-12-05; PWA instalável e avisos dependem de M6 |
+| 13 | Número mágico em níveis, como XP (pedido em 2026-12-11) | A fazer: ver abaixo |
+
+### 13. Número mágico em níveis (XP)
+
+Pedido do dono em 2026-12-11, para refinar o número mágico e as metas por ativo (`/metas`).
+
+**O que ele quer:**
+
+- **Ver sempre o próximo nível do número mágico de cada ativo**, como um nível de XP.
+  - Nível 1: a média de proventos de um mês compra 1 cota.
+  - Nível N: a média de proventos compra N cotas por mês.
+- **Exemplo dado:** a ação custa R$ 10 e rende R$ 10 por mês, na média. O nível 1 está batido, porque dá para comprar uma ação por mês; o próximo é o 2.
+- **Níveis seguintes, como ele disse:** 1, 2, 5, 10, 15, 20, 25, 100 "e assim sucessivamente".
+- **Exemplo de uso:** "No ALZR11, quero poder comprar 10 cotas todo mês. Quanto falta, considerando a média?"
+
+**Proposta, a confirmar com o dono:**
+
+- **A conta.** Hoje o número mágico é `preço ÷ rendimento por cota`. O nível N pede `N × preço ÷ rendimento por cota` cotas. O que falta é `cotas do nível − cotas que tenho`, mostrado em cotas e em reais (`× preço`).
+  - O preço é o mesmo usado hoje: a cotação quando ela está ligada, senão o preço médio.
+  - O rendimento por cota segue a mesma base escolhida na tela: média do ano, último rendimento ou 12 meses.
+- **Escada de níveis.** Fixa e igual para todos os ativos. O dono listou 1, 2, 5, 10, 15, 20, 25 e 100. Falta confirmar se entre 25 e 100 entram 50 e 75, e o que vem depois de 100.
+- **Na tela, por ativo:**
+  - o nível atual;
+  - uma barra até o próximo nível;
+  - o que falta, em cotas e em reais;
+  - a opção de escolher um nível-alvo (no exemplo, 10 no ALZR11).
+- **Integração.** O nível-alvo pode virar uma etapa das metas por ativo que já existem, e entrar no "Tenho um valor para aportar".
+- **Cuidados:**
+  - Rendimento zero ou sem histórico: sem nível, como hoje.
+  - É uma meta pessoal pela média passada, não uma promessa de renda. O texto da tela tem que dizer isso.
 
 ## O que falta
 
