@@ -150,19 +150,32 @@ export function ImportView() {
         <section className="bg-surface rounded-2xl p-5">
           <h2 className="font-semibold">Excel da B3</h2>
           <ol className="text-muted mt-2 list-decimal space-y-1.5 pl-5">
-            <li>Entre em investidor.b3.com.br.</li>
             <li>
-              Abra Extratos e depois <strong className="text-ink">Movimentação</strong> (tudo:
-              compras, vendas, desdobros, bonificações, proventos e renda fixa) ou{" "}
-              <strong className="text-ink">Negociação</strong> (só compras e vendas, na data do
-              pregão).
+              Entre na{" "}
+              <a
+                href="https://www.investidor.b3.com.br"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-brand font-medium underline underline-offset-2"
+              >
+                Área do Investidor da B3
+                <span className="sr-only"> (abre em outra aba)</span>
+              </a>{" "}
+              com o seu CPF.
+            </li>
+            <li>
+              Abra Extratos e depois <strong className="text-ink">Movimentação</strong>. Ela traz
+              tudo: compras, vendas, proventos, renda fixa e eventos como desdobramento (uma ação
+              vira várias) e bonificação (ações que a empresa dá). A outra opção,{" "}
+              <strong className="text-ink">Negociação</strong>, traz só compras e vendas.
             </li>
             <li>Escolha o período desde a sua primeira compra.</li>
             <li>Baixe em Excel e envie aqui. O app reconhece qual dos dois é.</li>
           </ol>
           <p className="text-muted mt-3">
-            Pode enviar os dois: o mesmo negócio não entra duas vezes. A B3 não informa corretagem
-            nem o custo de bonificações e subscrições; o app avisa o que falta.
+            Pode enviar os dois: a mesma compra não entra duas vezes. A B3 não informa a taxa da
+            corretora (corretagem) nem quanto custaram as ações de bonificação e subscrição (direito
+            de comprar ações novas); o app avisa o que falta.
           </p>
         </section>
         <section className="bg-surface rounded-2xl p-5">
@@ -330,11 +343,11 @@ function ImportHistory({
               type="button"
               onClick={() => {
                 void ask(
-                  `Desfazer a importação de ${item.file_name}? Sai da carteira tudo o que ela trouxe, ` +
-                    "inclusive as linhas que você corrigiu. As que você excluiu continuam de fora " +
-                    "se importar de novo. Se outro arquivo cobria o mesmo período, desfaça e importe " +
-                    "esse também de novo: o que ele não gravou por já existir volta assim. " +
-                    "Ativos que saírem da carteira perdem o preço teto e as metas.",
+                  `Desfazer a importação de ${item.file_name}? Sai da carteira tudo o que este ` +
+                    "arquivo trouxe, inclusive as linhas que você corrigiu; as que você excluiu " +
+                    "continuam de fora. " +
+                    "Ativos que saírem perdem o preço teto e as metas. " +
+                    "Se outro arquivo cobria o mesmo período, desfaça e importe ele de novo também.",
                   { confirmLabel: "Desfazer", title: "Desfazer importação" },
                 ).then((yes) => {
                   if (yes) onUndo(item.id);
