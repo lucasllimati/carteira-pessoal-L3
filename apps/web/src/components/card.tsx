@@ -1,0 +1,125 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+
+import { BTN_LINK, CARD, CARD_TITLE, SUBTITLE } from "./ui";
+
+/**
+ * Cartão padrão. `as="section"` com `labelledBy` dá nome à região para leitor de tela.
+ * `className` só para posição na grade (col-span, h-full), nunca para mudar o visual.
+ */
+export function Card({
+  children,
+  className = "",
+  as: Tag = "section",
+  labelledBy,
+}: {
+  children: ReactNode;
+  className?: string;
+  as?: "section" | "div" | "article";
+  labelledBy?: string;
+}) {
+  return (
+    <Tag aria-labelledby={labelledBy} className={`${CARD} ${className}`}>
+      {children}
+    </Tag>
+  );
+}
+
+/** Ação do cabeçalho: link ("Ver tudo") ou botão, sempre no topo à direita. */
+export type CardAction = { label: string; href: string } | ReactNode;
+
+function isLinkAction(action: CardAction): action is { label: string; href: string } {
+  return typeof action === "object" && action !== null && "href" in action && "label" in action;
+}
+
+/** Título (h2) + subtítulo opcional à esquerda e uma ação à direita. */
+export function CardHeader({
+  id,
+  title,
+  subtitle,
+  action,
+}: {
+  id?: string;
+  title: ReactNode;
+  subtitle?: ReactNode;
+  action?: CardAction;
+}) {
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+      <div className="flex min-w-0 flex-col gap-1">
+        <h2 id={id} className={CARD_TITLE}>
+          {title}
+        </h2>
+        {subtitle && <p className={SUBTITLE}>{subtitle}</p>}
+      </div>
+      {action &&
+        (isLinkAction(action) ? (
+          <Link href={action.href} className={BTN_LINK}>
+            {action.label}
+          </Link>
+        ) : (
+          action
+        ))}
+    </div>
+  );
+}
+
+/** Esqueleto de carregamento: anuncia o que carrega e reserva a altura do bloco. */
+export function Skeleton({ label, className = "h-40" }: { label: string; className?: string }) {
+  return (
+    <div role="status" className={`bg-surface animate-pulse rounded-2xl ${className}`}>
+      <span className="sr-only">{label}</span>
+    </div>
+  );
+}
+
+/** Vazio de cartão: uma frase e, quando houver, a ação que resolve. */
+export function EmptyState({
+  children,
+  action,
+}: {
+  children: ReactNode;
+  action?: { label: string; href: string };
+}) {
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <p className="text-muted text-sm">{children}</p>
+      {action && (
+        <Link href={action.href} className={BTN_LINK}>
+          {action.label}
+        </Link>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Bloco recolhido que só aparece se algum filho renderizou algo, com a contagem no
+ * título. Os avisos decidem sozinhos se aparecem; o bloco observa quantos apareceram
+ * (uma regra CSS esconderia, mas não sabe contar).
+ */
+export function CollapsedIfEmpty({ summary, children }: { summary: string; children: ReactNode }) {
+  const body = useRef<HTMLDivElement>(null);
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    const el = body.current;
+    if (!el) return;
+    const update = () => setCount(el.childElementCount);
+    update();
+    const observer = new MutationObserver(update);
+    observer.observe(el, { childList: true });
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <details className={`bg-surface rounded-2xl px-5 py-1 sm:px-6 ${count === 0 ? "hidden" : ""}`}>
+      <summary className="text-brand flex min-h-11 cursor-pointer items-center text-sm font-medium">
+        {summary} ({count})
+      </summary>
+      <div ref={body} className="flex flex-col gap-4 pb-4">
+        {children}
+      </div>
+    </details>
+  );
+}

@@ -11,10 +11,10 @@ import { CLASS_LABEL } from "@/lib/classes";
 import { isRate } from "@/lib/decimal";
 import { consolidate } from "@/lib/family";
 import { formatDate, formatMoney, formatShare, toChartNumber } from "@/lib/format";
+import { CARD } from "@/components/ui";
 
 const SECONDARY =
   "border-line hover:bg-mist focus-visible:outline-brand rounded-full border px-3.5 py-1.5 text-sm font-semibold focus-visible:outline-2";
-const CARD = "bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6";
 
 /**
  * Patrimônio da família (ADR 0021): o seu somado às carteiras compartilhadas com você,

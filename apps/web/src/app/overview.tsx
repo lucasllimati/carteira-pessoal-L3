@@ -29,6 +29,7 @@ import { NetWorthHistoryCard } from "@/components/net-worth-history-card";
 import { useResource, type Resource } from "@/components/use-resource";
 import { EvolutionCard } from "@/components/value-evolution-card";
 import { useConcentrationLimits } from "@/components/use-concentration-limits";
+import { CollapsedIfEmpty } from "@/components/card";
 import { BackupNotice } from "@/components/backup-notice";
 import { SharedNotice } from "@/components/shared-notice";
 import { AssumptionsReview } from "@/components/assumptions-review";
@@ -206,20 +207,15 @@ export function Overview() {
       {(hasAccounts || finance.state.kind === "error") && (
         <ThisMonthCard hidden={hidden} finance={finance} />
       )}
-      {/* Os avisos decidem sozinhos se aparecem; sem nenhum, o recolhido some (:has). */}
-      <details className="bg-surface group rounded-2xl p-4 has-[>div:empty]:hidden">
-        <summary className="text-brand flex min-h-11 cursor-pointer items-center text-sm font-medium">
-          Avisos da carteira
-        </summary>
-        <div className="mt-3 flex flex-col gap-4">
-          <BackupNotice />
-          <SharedNotice />
-          <AssumptionsReview />
-          <StaleBalances holdings={data.holdings} />
-          <StaleQuotes positions={data.positions} />
-          <GoalMilestones currency={currency} />
-        </div>
-      </details>
+      {/* Os avisos decidem sozinhos se aparecem; sem nenhum, o recolhido some. */}
+      <CollapsedIfEmpty summary="Avisos da carteira">
+        <BackupNotice />
+        <SharedNotice />
+        <AssumptionsReview />
+        <StaleBalances holdings={data.holdings} />
+        <StaleQuotes positions={data.positions} />
+        <GoalMilestones currency={currency} />
+      </CollapsedIfEmpty>
       {/* Sem cotações, o convite fica só no "Hoje no mercado" (antes aparecia três vezes). */}
       {quotes && <MarketTape />}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
