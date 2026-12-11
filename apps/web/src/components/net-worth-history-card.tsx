@@ -2,12 +2,11 @@
 
 import { ColumnChart } from "@/components/charts/column-chart";
 import { StatRow } from "@/components/charts/stat-row";
-import { SignedMoney } from "@/components/finance";
 import { LoadError } from "@/components/load-error";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import type { CurrencySummary } from "@/lib/api";
-import { formatCompactMoney, formatMoney, formatMonthLong } from "@/lib/format";
+import { formatCompactMoney, formatMoney, formatMonthLong, isNegative } from "@/lib/format";
 import {
   hasNegativeTotal,
   lateSources,
@@ -32,17 +31,16 @@ export function NetWorthHistoryCard({
   const change = netWorthChange(points);
   const late = lateSources(points);
   const bridge = last && summary ? netWorthBridge(last, summary) : null;
+  // Cor neutra, sem seta de ganho: com ações pelo custo, a variação é quase toda dinheiro
+  // novo (aportes, saldos e cadastros), não rendimento. Pintar de verde parecia ganho.
   const delta = (amount: string) =>
     hidden ? (
       formatMoney(amount, "BRL", true)
     ) : (
-      <SignedMoney
-        amount={amount}
-        currency="BRL"
-        hidden={false}
-        gainLabel="a mais"
-        lossLabel="a menos"
-      />
+      <span className="font-semibold tabular-nums">
+        {isNegative(amount) ? "" : "+"}
+        {formatMoney(amount, "BRL", false)}
+      </span>
     );
 
   return (
@@ -81,9 +79,13 @@ export function NetWorthHistoryCard({
               },
               ...(change
                 ? [
-                    { label: "No mês", value: delta(change.month), note: "contra o mês anterior" },
                     {
-                      label: "No período",
+                      label: "Variação no mês",
+                      value: delta(change.month),
+                      note: "aportes e saldos, não rendimento",
+                    },
+                    {
+                      label: "Variação no período",
                       value: delta(change.period),
                       note: `desde ${formatMonthLong(change.since)}`,
                     },

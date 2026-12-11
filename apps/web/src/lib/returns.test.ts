@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { indexPct, monthGrid, periodStart } from "./returns";
+import { annualized, indexPct, monthGrid, periodStart, shareOfCdi } from "./returns";
 
 describe("periodStart", () => {
   it("goes back one or five years, or keeps everything", () => {
@@ -39,5 +39,34 @@ describe("monthGrid", () => {
     expect(grid[0].months[1]).toBeNull();
     expect(grid[1].months[10]).toEqual({ portfolio: "1.50", cdi: "0.90" });
     expect(grid[1].total).toEqual({ portfolio: "1.50", cdi: "0.90" });
+  });
+});
+
+describe("annualized", () => {
+  it("turns the period return into a yearly rate (CAGR)", () => {
+    // 21% in two years = 10% a year.
+    expect(annualized("21.00", "2025-01-01", "2027-01-01")).toBe("10.00");
+  });
+
+  it("is null under a year, where annualizing would only exaggerate", () => {
+    expect(annualized("5.00", "2026-01-01", "2026-12-30")).toBeNull();
+  });
+
+  it("is null without a number or after losing everything", () => {
+    expect(annualized(null, "2020-01-01", "2026-01-01")).toBeNull();
+    expect(annualized("-100.00", "2020-01-01", "2026-01-01")).toBeNull();
+  });
+});
+
+describe("shareOfCdi", () => {
+  it("says how much of the CDI the portfolio made", () => {
+    expect(shareOfCdi("12.00", "10.00")).toBe("120");
+    expect(shareOfCdi("-2.00", "10.00")).toBe("-20");
+  });
+
+  it("is null when the CDI is missing or not positive", () => {
+    expect(shareOfCdi("12.00", null)).toBeNull();
+    expect(shareOfCdi("12.00", "0.00")).toBeNull();
+    expect(shareOfCdi(null, "10.00")).toBeNull();
   });
 });

@@ -11,6 +11,7 @@ import {
   balanceGap,
   barsTotal,
   categoryBars,
+  owedSpending,
   institutionLabel,
   type CategoryBar,
   type FinanceCategory,
@@ -143,6 +144,7 @@ export function SummaryTab({
             currency={currency}
             hidden={hidden}
             empty="Nenhum gasto neste mês."
+            owed={owedSpending(data.totals, categories, currency)}
           />
           <Bars
             title={currencies.length > 1 ? `Receitas do mês (${currency})` : "Receitas do mês"}
@@ -166,12 +168,15 @@ function Bars({
   currency,
   hidden,
   empty,
+  owed = null,
 }: {
   title: string;
   bars: CategoryBar[];
   currency: CurrencyCode;
   hidden: boolean;
   empty: string;
+  /** O que a pessoa pagou por outras pessoas no mês: fica fora das barras e do total. */
+  owed?: string | null;
 }) {
   return (
     <section className="bg-surface border-line flex flex-col gap-3 rounded-2xl border p-4">
@@ -211,6 +216,12 @@ function Bars({
             </li>
           ))}
         </ol>
+      )}
+      {owed && (
+        <p className="text-muted text-xs">
+          Fora do total: {formatMoney(owed, currency, hidden)} que você pagou por outras pessoas
+          (&quot;Para terceiros (a receber)&quot;). Não é gasto seu.
+        </p>
       )}
     </section>
   );
