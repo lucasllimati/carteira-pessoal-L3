@@ -9,7 +9,7 @@ import { progressPercent } from "@/lib/decimal";
 import { currentMonth } from "@/lib/finance";
 import { formatMoney, formatMonthLong, formatShare } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
-import { goalProgress } from "@/lib/goals";
+import { goalPace, goalProgress } from "@/lib/goals";
 
 const LABELS: Record<api.GoalKind, string> = {
   net_worth: "Patrimônio líquido",
@@ -18,7 +18,7 @@ const LABELS: Record<api.GoalKind, string> = {
 
 /**
  * Metas salvas em reais: patrimônio líquido e renda passiva (média mensal de proventos),
- * com o quanto falta e quanto por mês até o mês-alvo. Oculto: sem valores, barra nem
+ * com o quanto falta e o ritmo até o mês-alvo (em reais por mês só no patrimônio). Oculto: sem valores, barra nem
  * edição. `current[kind]` nulo = o número não carregou (a meta aparece sem progresso).
  */
 export function GoalsCard({
@@ -94,8 +94,7 @@ export function GoalsCard({
                       {progress.reached
                         ? "Meta alcançada."
                         : `${formatShare(progress.pct)} · faltam ${formatMoney(progress.missing, "BRL", false)}`}
-                      {progress.perMonth &&
-                        ` · ${formatMoney(progress.perMonth, "BRL", false)} por mês nos próximos ${progress.months} meses`}
+                      {goalPace(kind, progress) && ` · ${goalPace(kind, progress)}`}
                       {progress.dueNow && " · vence este mês"}
                       {progress.late && " · o mês-alvo já passou"}
                     </p>
@@ -110,8 +109,8 @@ export function GoalsCard({
         );
       })}
       <p className="text-muted text-xs">
-        Renda passiva = média mensal dos proventos recebidos nos últimos 12 meses. O ritmo por mês
-        não considera rendimento.
+        Renda passiva = média mensal dos proventos recebidos nos últimos 12 meses. O ritmo do
+        patrimônio por mês não considera rendimento.
       </p>
     </section>
   );

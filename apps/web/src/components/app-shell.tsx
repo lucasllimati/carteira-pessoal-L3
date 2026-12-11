@@ -49,6 +49,7 @@ type NavItem = {
 const OVERVIEW: NavItem = { href: "/", label: "Visão geral", Icon: OverviewIcon };
 const POSITIONS: NavItem = { href: "/carteira", label: "Posições", Icon: PositionsIcon };
 const INCOME: NavItem = { href: "/proventos", label: "Proventos", Icon: IncomeIcon };
+const FINANCES: NavItem = { href: "/financas", label: "Finanças", Icon: BudgetIcon };
 
 // Grupos da barra lateral: a bolsa, o dinheiro do dia a dia (Finanças), o que é acompanhado
 // pelo valor e de onde vêm os dados.
@@ -69,7 +70,7 @@ const GROUPS: { label: string | null; items: NavItem[] }[] = [
   {
     label: "Dia a dia",
     items: [
-      { href: "/financas", label: "Finanças", Icon: BudgetIcon },
+      FINANCES,
       { href: "/agenda", label: "Agenda", Icon: CalendarIcon },
       { href: "/objetivos", label: "Objetivos", Icon: FlagIcon },
     ],
@@ -95,10 +96,10 @@ const NAV: NavItem[] = GROUPS.flatMap((group) => group.items);
 
 const MORE: NavItem = { href: "/mais", label: "Mais", Icon: MoreIcon };
 const ACCOUNT: NavItem = { href: "/conta", label: "Conta e privacidade", Icon: AccountIcon };
-// Celular: Início, Posições, + (adicionar), Proventos e Mais.
+// Celular: Início, Finanças, + (adicionar), Posições e Mais (Proventos fica em Mais).
 // Pelos itens, não pela posição na lista (que muda quando entra uma tela nova).
-const MOBILE_LEFT: NavItem[] = [OVERVIEW, POSITIONS];
-const MOBILE_RIGHT: NavItem[] = [INCOME, MORE];
+const MOBILE_LEFT: NavItem[] = [OVERVIEW, FINANCES];
+const MOBILE_RIGHT: NavItem[] = [POSITIONS, MORE];
 
 const ADD_ACTIONS = [
   {
@@ -260,6 +261,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {current?.label ?? "Carteira"}
             </p>
             <div className="flex shrink-0 items-center gap-2">
+              <AddButton variant="header" />
               <GoTo items={[...NAV, MORE, ACCOUNT].map(({ href, label }) => ({ href, label }))} />
               <PortfolioSwitcher />
               <button
@@ -345,18 +347,37 @@ function MobileLink({ item, pathname }: { item: NavItem; pathname: string }) {
 }
 
 /** Botão central do celular: atalhos para adicionar (lançamento, provento, arquivo). */
-function AddButton() {
+/**
+ * "Adicionar": o botão redondo do meio da barra do celular (`fab`) ou o botão do
+ * cabeçalho no computador (`header`, só a partir de `lg`), com a mesma lista de ações.
+ */
+function AddButton({ variant = "fab" }: { variant?: "fab" | "header" }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="flex items-center justify-center">
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-label="Adicionar"
-        className="bg-accent text-on-accent focus-visible:outline-brand ring-bg -mt-5 grid size-13 place-items-center rounded-full shadow-lg ring-4 focus-visible:outline-2 focus-visible:outline-offset-2"
-      >
-        <PlusIcon className="size-6" />
-      </button>
+    <div
+      className={
+        variant === "fab" ? "flex items-center justify-center" : "hidden items-center lg:flex"
+      }
+    >
+      {variant === "fab" ? (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-label="Adicionar"
+          className="bg-accent text-on-accent focus-visible:outline-brand ring-bg -mt-5 grid size-13 place-items-center rounded-full shadow-lg ring-4 focus-visible:outline-2 focus-visible:outline-offset-2"
+        >
+          <PlusIcon className="size-6" />
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="bg-accent text-on-accent focus-visible:outline-brand flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
+        >
+          <PlusIcon className="size-4" />
+          Adicionar
+        </button>
+      )}
       <Modal open={open} onClose={() => setOpen(false)} title="Adicionar">
         <ul className="divide-line -mx-1 flex flex-col divide-y">
           {ADD_ACTIONS.map((action) => (

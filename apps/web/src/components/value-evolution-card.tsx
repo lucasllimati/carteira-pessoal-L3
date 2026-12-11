@@ -77,8 +77,8 @@ export function EvolutionCard({
           </h2>
           <p className="text-muted text-sm">
             {view === "value"
-              ? "A cada pregão (antes de 5 anos, uma vez por semana) e hoje, recalculado dos seus lançamentos com os preços de fechamento públicos."
-              : "No fim de cada mês e hoje, recalculado dos seus lançamentos com os preços de fechamento públicos."}
+              ? "Só o que está na bolsa (ações, FIIs, ETFs e BDRs), sem renda fixa e investimentos pelo valor. A cada pregão (antes de 5 anos, uma vez por semana) e hoje, recalculado dos seus lançamentos com os preços de fechamento públicos."
+              : "Só o que está na bolsa (ações, FIIs, ETFs e BDRs). No fim de cada mês e hoje, recalculado dos seus lançamentos com os preços de fechamento públicos."}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

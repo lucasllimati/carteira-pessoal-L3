@@ -92,7 +92,9 @@ export function ReturnsCard({
             Rentabilidade
           </h2>
           <p className="text-muted max-w-prose text-sm">
-            Ponderada no tempo: aportes e vendas não contam como ganho; proventos contam.
+            Só o que está na bolsa (ações, FIIs, ETFs e BDRs): renda fixa, Tesouro e outros
+            investimentos pelo valor ficam de fora. Ponderada no tempo: aportes e vendas não contam
+            como ganho; proventos contam.
             {currency === "BRL"
               ? " Comparada com índices nos mesmos dias; o S&P 500 aparece convertido em reais."
               : " Comparada com o S&P 500 nos mesmos dias."}

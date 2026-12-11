@@ -29,6 +29,7 @@ export const instant = false;
 export const metadata: Metadata = { title: "Mais" };
 
 const PORTFOLIO = [
+  { href: "/proventos", label: "Proventos", Icon: IncomeIcon },
   { href: "/analise", label: "Análise e oportunidades", Icon: AnalysisIcon },
   { href: "/metas", label: "Metas e número mágico", Icon: TargetIcon },
   { href: "/aluguel", label: "Aluguel de ações", Icon: IncomeIcon },
@@ -57,22 +58,6 @@ export default function MaisPage() {
   return (
     <nav aria-label="Outras seções" className="flex flex-col gap-6">
       <h1 className="sr-only">Mais</h1>
-      <section aria-labelledby="mais-carteira" className="flex flex-col gap-2">
-        <h2 id="mais-carteira" className="text-muted px-1 text-sm">
-          Carteira
-        </h2>
-        <ul className={LIST}>
-          {PORTFOLIO.map(({ href, label, Icon }) => (
-            <li key={href}>
-              <Link href={href} className={ROW}>
-                <Icon className="text-muted size-5" />
-                <span className="flex-1 font-medium">{label}</span>
-                {href === "/imposto" && <DarfMenuBadge />}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
       <section aria-labelledby="mais-dia" className="flex flex-col gap-2">
         <h2 id="mais-dia" className="text-muted px-1 text-sm">
           Dia a dia
@@ -84,6 +69,22 @@ export default function MaisPage() {
                 <Icon className="text-muted size-5" />
                 <span className="flex-1 font-medium">{label}</span>
                 {href === "/financas" && <BudgetMenuBadge />}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section aria-labelledby="mais-carteira" className="flex flex-col gap-2">
+        <h2 id="mais-carteira" className="text-muted px-1 text-sm">
+          Carteira
+        </h2>
+        <ul className={LIST}>
+          {PORTFOLIO.map(({ href, label, Icon }) => (
+            <li key={href}>
+              <Link href={href} className={ROW}>
+                <Icon className="text-muted size-5" />
+                <span className="flex-1 font-medium">{label}</span>
+                {href === "/imposto" && <DarfMenuBadge />}
               </Link>
             </li>
           ))}
