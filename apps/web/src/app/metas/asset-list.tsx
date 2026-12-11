@@ -11,9 +11,9 @@ import {
   toChartNumber,
 } from "@/lib/format";
 import { goalStepText, isReached } from "@/lib/magic";
+import { ROW_ACTION } from "@/components/ui";
 
-const SECONDARY =
-  "border-line hover:bg-mist focus-visible:outline-brand rounded-full border px-3 py-1.5 text-xs font-semibold whitespace-nowrap focus-visible:outline-2";
+const SECONDARY = ROW_ACTION;
 const TH = "px-3 py-3 font-medium";
 const TD = "px-3 py-3.5 align-top tabular-nums";
 

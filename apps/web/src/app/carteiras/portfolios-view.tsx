@@ -7,13 +7,11 @@ import { PasswordInput } from "@/components/password-input";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
+import { BTN_DANGER, BTN_PRIMARY, BTN_SECONDARY } from "@/components/ui";
 
-const BUTTON =
-  "border-line bg-surface hover:bg-mist focus-visible:outline-brand rounded-full border px-3.5 py-1.5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60";
-const PRIMARY =
-  "bg-brand text-on-brand hover:bg-brand-strong focus-visible:outline-brand rounded-full px-4 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60";
-const DANGER =
-  "border-loss text-loss hover:bg-loss/10 focus-visible:outline-loss rounded-full border px-4 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60";
+const BUTTON = BTN_SECONDARY;
+const PRIMARY = BTN_PRIMARY;
+const DANGER = BTN_DANGER;
 const INPUT =
   "border-line bg-bg focus-visible:outline-brand w-full rounded-xl border px-3 py-2 text-base focus-visible:outline-2 sm:text-sm";
 
@@ -131,7 +129,7 @@ export function PortfoliosView() {
     <div className="flex max-w-3xl flex-col gap-5">
       <h1 className="sr-only">Carteiras</h1>
       <section className="bg-surface flex flex-col gap-3 rounded-2xl p-5 sm:p-6">
-        <h2 className="text-lg font-semibold">Suas carteiras</h2>
+        <h2 className="font-display text-lg font-semibold">Suas carteiras</h2>
         <p className="text-muted text-sm">
           A <strong className="text-ink">carteira principal</strong> é a do imposto de renda e da
           reserva de emergência. As outras servem para acompanhar e simular: posições, proventos,

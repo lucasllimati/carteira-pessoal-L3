@@ -19,11 +19,11 @@ import { ENTRY_LABEL, HoldingEntryForm, HoldingForm } from "./holding-form";
 import { LoadError } from "./load-error";
 import { usePortfolio } from "./portfolio-provider";
 import { useResource } from "./use-resource";
+import { BTN_SECONDARY } from "./ui";
 
 type Mode = { kind: "view" } | { kind: "entry"; entry: HoldingEntryKind } | { kind: "edit" };
 
-const SECONDARY =
-  "border-line hover:bg-mist focus-visible:outline-brand rounded-full border px-4 py-2 text-sm font-semibold focus-visible:outline-2";
+const SECONDARY = BTN_SECONDARY;
 
 /**
  * Conteúdo da janela de um investimento por valor: resumo, ações (aportar, resgatar,

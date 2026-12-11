@@ -11,10 +11,9 @@ import { formatDate } from "@/lib/format";
 import { FamilyOverviewCard } from "./family-overview";
 import { ShareForm } from "./share-form";
 import { SharedPortfolio } from "./shared-portfolio";
-import { CARD } from "@/components/ui";
+import { BTN_SECONDARY, CARD } from "@/components/ui";
 
-const SECONDARY =
-  "border-line hover:bg-mist focus-visible:outline-brand rounded-full border px-3.5 py-1.5 text-sm font-semibold focus-visible:outline-2";
+const SECONDARY = BTN_SECONDARY;
 const ROW = "flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0";
 
 const when = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });

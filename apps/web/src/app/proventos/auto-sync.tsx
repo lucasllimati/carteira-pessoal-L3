@@ -5,11 +5,11 @@ import { useState } from "react";
 import { usePortfolio } from "@/components/portfolio-provider";
 import * as api from "@/lib/api";
 import { syncMessage } from "@/lib/income-auto";
+import { BTN_SECONDARY } from "@/components/ui";
 
 type State = { kind: "idle" } | { kind: "busy" } | { kind: "done" | "error"; message: string };
 
-const BUTTON =
-  "border-line bg-surface hover:bg-mist focus-visible:outline-brand rounded-full border px-4 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60";
+const BUTTON = BTN_SECONDARY;
 
 /**
  * Proventos automáticos (ADR 0011): um clique busca os proventos anunciados na B3 para

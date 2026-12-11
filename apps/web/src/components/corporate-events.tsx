@@ -14,6 +14,7 @@ import { Modal } from "./modal";
 import { ShowMore } from "./show-more";
 import { FIELD, LABEL, PRIMARY } from "./trade-form";
 import { useResource } from "./use-resource";
+import { BTN_SECONDARY } from "./ui";
 
 export const EVENT_LABEL: Record<CorporateEventKind, string> = {
   split: "Desdobro",
@@ -32,8 +33,7 @@ const QUANTITY_HELP: Record<CorporateEventKind, string> = {
 const COST_HELP =
   "Bonificação: o valor por ação que a empresa informa no aviso aos acionistas. Subscrição: o preço pago por ação ou cota.";
 
-const SECONDARY =
-  "border-line hover:bg-mist focus-visible:outline-brand rounded-full border px-4 py-2 text-sm font-semibold focus-visible:outline-2";
+const SECONDARY = BTN_SECONDARY;
 
 /** Eventos da B3 em Lançamentos: lista, custo pendente e cadastro manual. */
 export function EventsSection({

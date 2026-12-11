@@ -32,12 +32,12 @@ import {
 } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
 import { monthsLabel, realSpending, reserveMonths } from "@/lib/insights";
+import { BTN_SECONDARY } from "@/components/ui";
 
 const loadFinance = () => api.getFinanceSummary(currentMonth());
 
 const MONTHS = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
-const SECONDARY =
-  "border-line hover:bg-mist focus-visible:outline-brand rounded-full border px-4 py-2 text-sm font-semibold focus-visible:outline-2";
+const SECONDARY = BTN_SECONDARY;
 
 export function ReserveView() {
   const { activePortfolio } = usePortfolio();

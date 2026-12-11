@@ -76,7 +76,7 @@ export function TransactionMarks({
             value={text}
             onChange={(event) => setText(event.target.value)}
             placeholder="viagem, saúde"
-            className="border-line bg-bg focus-visible:outline-brand w-52 rounded-lg border px-2 py-1 text-sm focus-visible:outline-2"
+            className="border-line bg-bg focus-visible:outline-brand w-52 rounded-xl border px-2 py-1 text-sm focus-visible:outline-2"
           />
           <button type="submit" disabled={busy} className={LINK}>
             Salvar

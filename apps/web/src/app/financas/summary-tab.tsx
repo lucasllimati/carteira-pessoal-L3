@@ -53,8 +53,8 @@ export function SummaryTab({
   const active = data.accounts.filter((a) => !a.archived);
   if (active.length === 0) {
     return (
-      <section className="bg-surface border-line flex flex-col items-start gap-3 rounded-2xl border p-6">
-        <h2 className="text-lg font-semibold">Comece por uma conta</h2>
+      <section className="bg-surface flex flex-col items-start gap-4 rounded-2xl p-5 sm:p-6">
+        <h2 className="font-display text-lg font-semibold">Comece por uma conta</h2>
         <p className="text-muted max-w-prose text-sm">
           Cadastre a conta do banco (ou o dinheiro na carteira) com o saldo de um dia. Depois
           importe o extrato OFX ou lance os gastos à mão.
@@ -81,10 +81,7 @@ export function SummaryTab({
       </section>
 
       {data.owed !== "0.00" && (
-        <section
-          aria-labelledby="fin-owed"
-          className="bg-surface border-line rounded-2xl border p-4"
-        >
+        <section aria-labelledby="fin-owed" className="bg-surface rounded-2xl p-5 sm:p-6">
           <h2 id="fin-owed" className="text-muted text-sm">
             Te devem
           </h2>
@@ -99,14 +96,14 @@ export function SummaryTab({
       )}
 
       <section aria-labelledby="fin-accounts" className="flex flex-col gap-3">
-        <h2 id="fin-accounts" className="font-semibold">
+        <h2 id="fin-accounts" className="font-display text-lg font-semibold">
           Contas
         </h2>
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {active.map((account) => {
             const gap = balanceGap(account.balance, account.bank_balance);
             return (
-              <li key={account.id} className="bg-surface border-line rounded-2xl border p-4">
+              <li key={account.id} className="bg-surface rounded-2xl p-5 sm:p-6">
                 <p className="text-muted text-sm">
                   {institutionLabel(account.institution)}
                   {account.last4 ? ` · final ${account.last4}` : ""}
@@ -186,9 +183,9 @@ function Bars({
   uncategorized?: number | null;
 }) {
   return (
-    <section className="bg-surface border-line flex flex-col gap-3 rounded-2xl border p-4">
+    <section className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="font-semibold">{title}</h2>
+        <h2 className="font-display text-lg font-semibold">{title}</h2>
         {bars.length > 0 && (
           <p className="font-semibold tabular-nums">
             {formatMoney(barsTotal(bars), currency, hidden)}
@@ -266,7 +263,7 @@ function Transfers({ hidden, onChanged }: { hidden: boolean; onChanged: () => Pr
       className="border-line bg-mist flex flex-col gap-3 rounded-2xl border p-4"
     >
       <div>
-        <h2 id="fin-transfers" className="font-semibold">
+        <h2 id="fin-transfers" className="font-display text-lg font-semibold">
           Parecem transferências entre suas contas
         </h2>
         <p className="text-muted text-sm">

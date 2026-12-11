@@ -8,11 +8,10 @@ import { usePortfolio } from "@/components/portfolio-provider";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import { createPasskey, passkeyErrorMessage, passkeysSupported } from "@/lib/passkeys";
+import { BTN_PRIMARY, BTN_SECONDARY } from "@/components/ui";
 
-const BUTTON =
-  "border-line bg-surface hover:bg-mist focus-visible:outline-brand rounded-full border px-4 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60";
-const PRIMARY =
-  "bg-brand text-on-brand hover:bg-brand-strong focus-visible:outline-brand rounded-full px-4 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60";
+const BUTTON = BTN_SECONDARY;
+const PRIMARY = BTN_PRIMARY;
 const INPUT =
   "border-line bg-bg focus-visible:outline-brand w-full rounded-xl border px-3.5 py-2.5 text-base focus-visible:outline-2 sm:text-sm";
 const LINK =
@@ -120,7 +119,7 @@ export function PasskeysCard({ askCode }: { askCode: boolean }) {
       aria-labelledby={`${id}-title`}
       className="bg-surface flex flex-col gap-3 rounded-2xl p-5 sm:p-6"
     >
-      <h2 id={`${id}-title`} className="text-lg font-semibold">
+      <h2 id={`${id}-title`} className="font-display text-lg font-semibold">
         Passkeys
       </h2>
       <p className="text-muted text-sm">

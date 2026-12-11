@@ -93,7 +93,7 @@ export function BatchImport({
     const inserted = done.reduce((n, item) => n + (item.result?.inserted ?? 0), 0);
     const failed = done.filter((item) => item.error);
     return (
-      <div role="status" className="bg-surface border-line rounded-2xl border p-4 text-sm">
+      <div role="status" className="bg-surface rounded-2xl p-5 text-sm sm:p-6">
         <p>
           {inserted} lançamento(s) novo(s) em {done.length - failed.length} arquivo(s).
         </p>
@@ -141,7 +141,7 @@ export function BatchImport({
         {limit ?? message ?? ""}
       </p>
       {items && (
-        <ul className="bg-surface border-line divide-line divide-y rounded-2xl border text-sm">
+        <ul className="bg-surface divide-line divide-y rounded-2xl text-sm">
           {items.map((item, index) => {
             const account = byId.get(item.account_id);
             const name = files[index]?.name ?? `Arquivo ${index + 1}`;

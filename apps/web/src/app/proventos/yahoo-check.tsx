@@ -6,6 +6,7 @@ import { usePortfolio } from "@/components/portfolio-provider";
 import * as api from "@/lib/api";
 import { formatDate, formatMoney, formatQuantity } from "@/lib/format";
 import { CHECK_STATUS_LABEL, checkSummary } from "@/lib/income-check";
+import { BTN_SECONDARY } from "@/components/ui";
 
 type State =
   | { kind: "idle" }
@@ -13,8 +14,7 @@ type State =
   | { kind: "done"; result: api.IncomeCheck }
   | { kind: "error"; message: string };
 
-const BUTTON =
-  "border-line bg-surface hover:bg-mist focus-visible:outline-brand rounded-full border px-4 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60";
+const BUTTON = BTN_SECONDARY;
 
 /**
  * Conferência com o Yahoo (opt-in): compara os proventos lançados com o histórico de

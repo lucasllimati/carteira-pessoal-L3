@@ -7,11 +7,11 @@ import { usePortfolio } from "@/components/portfolio-provider";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import { formatQuantity } from "@/lib/format";
+import { BTN_SECONDARY } from "@/components/ui";
 
 const FIELD =
-  "border-line bg-bg focus-visible:outline-brand w-28 rounded-lg border px-2.5 py-1.5 text-sm uppercase focus-visible:outline-2";
-const BUTTON =
-  "border-line bg-surface hover:bg-mist focus-visible:outline-brand rounded-full border px-4 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60";
+  "border-line bg-bg focus-visible:outline-brand w-28 rounded-xl border px-2.5 py-1.5 text-sm uppercase focus-visible:outline-2";
+const BUTTON = BTN_SECONDARY;
 
 /**
  * Códigos que mudaram (de-para, ADR 0013): "TRPL4 agora é ISAE4" junta o histórico do

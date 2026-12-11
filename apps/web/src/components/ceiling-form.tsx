@@ -9,9 +9,9 @@ import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
 
 import { usePortfolio } from "./portfolio-provider";
 import { FIELD, LABEL, PRIMARY, toField } from "./trade-form";
+import { BTN_SECONDARY } from "./ui";
 
-const SECONDARY =
-  "border-line hover:bg-mist focus-visible:outline-brand rounded-full border px-4 py-2 text-sm font-semibold focus-visible:outline-2";
+const SECONDARY = BTN_SECONDARY;
 
 /**
  * Preço teto de um ativo, na moeda dele. A sugestão Bazin só preenche o campo: quem

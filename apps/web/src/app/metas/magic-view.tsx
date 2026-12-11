@@ -32,9 +32,9 @@ import { AssetList } from "./asset-list";
 import { ContributionCard } from "./contribution-card";
 import { GoalForm } from "./goal-form";
 import { MonthDetail } from "./month-detail";
+import { BTN_SECONDARY } from "@/components/ui";
 
-const SECONDARY =
-  "border-line hover:bg-mist focus-visible:outline-brand rounded-full border px-3.5 py-1.5 text-sm font-semibold focus-visible:outline-2";
+const SECONDARY = BTN_SECONDARY;
 const FIELD =
   "border-line bg-bg focus-visible:outline-brand rounded-full border px-3.5 py-1.5 text-sm focus-visible:outline-2";
 

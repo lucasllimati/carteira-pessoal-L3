@@ -7,11 +7,10 @@ import * as api from "@/lib/api";
 import { formatDate, formatMoney, formatMonthLong } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
 import { compareDecimal } from "@/lib/analysis";
+import { BTN_PRIMARY, BTN_SECONDARY } from "@/components/ui";
 
-const PRIMARY =
-  "bg-brand text-on-brand hover:bg-brand-strong focus-visible:outline-brand rounded-full px-4 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60";
-const BUTTON =
-  "border-line bg-surface hover:bg-mist focus-visible:outline-brand rounded-full border px-3.5 py-1.5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60";
+const PRIMARY = BTN_PRIMARY;
+const BUTTON = BTN_SECONDARY;
 const INPUT =
   "border-line bg-bg focus-visible:outline-brand w-full rounded-xl border px-3 py-2 text-base focus-visible:outline-2 sm:text-sm";
 

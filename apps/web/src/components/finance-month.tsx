@@ -116,7 +116,7 @@ function Tile({
     );
   }
   return (
-    <div className="bg-surface border-line flex flex-col gap-0.5 rounded-2xl border p-4">
+    <div className="bg-surface flex flex-col gap-0.5 rounded-2xl p-4 sm:p-5">
       <dt className="text-muted text-sm">{label}</dt>
       <dd className="text-xl font-semibold tabular-nums">{children}</dd>
       {hint && <dd className="text-muted text-xs tabular-nums">{hint}</dd>}
@@ -151,10 +151,10 @@ export function FlowChart({
   return (
     <section
       aria-labelledby={`fin-flow-${currency}`}
-      className="bg-surface border-line flex flex-col gap-3 rounded-2xl border p-4"
+      className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6"
     >
       <div>
-        <h2 id={`fin-flow-${currency}`} className="font-semibold">
+        <h2 id={`fin-flow-${currency}`} className="font-display text-lg font-semibold">
           Receitas e gastos nos últimos 6 meses{currency === "BRL" ? "" : ` (${currency})`}
         </h2>
         <p className="text-muted text-sm">

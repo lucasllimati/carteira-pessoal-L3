@@ -100,7 +100,7 @@ export function ForecastTab({
       <YearAhead months={projection.months} balance={projection.balance} hidden={hidden} />
 
       <section aria-labelledby="previsoes-lista" className="flex flex-col gap-3">
-        <h2 id="previsoes-lista" className="font-semibold">
+        <h2 id="previsoes-lista" className="font-display text-lg font-semibold">
           Gastos previstos
         </h2>
         {forecasts.length === 0 ? (
@@ -156,7 +156,7 @@ export function ForecastTab({
 
       {!hidden && expense.length > 0 && (
         <section aria-labelledby="nova-previsao" className="flex flex-col gap-3">
-          <h2 id="nova-previsao" className="font-semibold">
+          <h2 id="nova-previsao" className="font-display text-lg font-semibold">
             Nova previsão
           </h2>
           <ForecastForm
@@ -190,7 +190,7 @@ function MonthOccurrences({
   return (
     <section aria-labelledby="previsto-mes" className="flex flex-col gap-3">
       <div>
-        <h2 id="previsto-mes" className="font-semibold">
+        <h2 id="previsto-mes" className="font-display text-lg font-semibold">
           Previsto para {formatMonthLong(month)}
         </h2>
         <p className="text-muted text-sm">
@@ -264,10 +264,10 @@ function YearAhead({
   return (
     <section
       aria-labelledby="proximos-12"
-      className="bg-surface border-line flex flex-col gap-3 rounded-2xl border p-4"
+      className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6"
     >
       <div>
-        <h2 id="proximos-12" className="font-semibold">
+        <h2 id="proximos-12" className="font-display text-lg font-semibold">
           Próximos 12 meses
         </h2>
         <p className="text-muted text-sm">

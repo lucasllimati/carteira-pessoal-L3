@@ -95,7 +95,7 @@ export function BudgetTab({
       </dl>
 
       <section aria-labelledby="orcamento-lista" className="flex flex-col gap-3">
-        <h2 id="orcamento-lista" className="font-semibold">
+        <h2 id="orcamento-lista" className="font-display text-lg font-semibold">
           Categorias com orçamento
         </h2>
         {planned.length === 0 ? (
@@ -185,7 +185,7 @@ export function BudgetTab({
 
       {unplanned.length > 0 && (
         <section aria-labelledby="sem-orcamento" className="flex flex-col gap-3">
-          <h2 id="sem-orcamento" className="font-semibold">
+          <h2 id="sem-orcamento" className="font-display text-lg font-semibold">
             Sem orçamento
           </h2>
           <p className="text-muted text-sm">Gastaram neste mês e não têm um valor definido.</p>
@@ -356,7 +356,7 @@ function NewBudget({
   if (!category) return null;
   return (
     <section aria-labelledby="novo-orcamento" className="flex flex-col gap-3">
-      <h2 id="novo-orcamento" className="font-semibold">
+      <h2 id="novo-orcamento" className="font-display text-lg font-semibold">
         Novo orçamento
       </h2>
       <label className={`${LABEL} max-w-xs`}>

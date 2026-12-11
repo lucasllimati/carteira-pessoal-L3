@@ -12,13 +12,12 @@ import { FUND_CLASSES } from "@/lib/distribution";
 import { parseProfilesCsv, profilesCsv } from "@/lib/profile-csv";
 
 import { TickerAliases } from "./ticker-aliases";
+import { BTN_PRIMARY, BTN_SECONDARY } from "@/components/ui";
 
 const FIELD =
-  "border-line bg-bg focus-visible:outline-brand w-full min-w-0 rounded-lg border px-2.5 py-1.5 text-sm focus-visible:outline-2";
-const BUTTON =
-  "border-line bg-surface hover:bg-mist focus-visible:outline-brand rounded-full border px-4 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60";
-const PRIMARY =
-  "bg-brand text-on-brand hover:bg-brand-strong focus-visible:outline-brand rounded-full px-4 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60";
+  "border-line bg-bg focus-visible:outline-brand w-full min-w-0 rounded-xl border px-2.5 py-1.5 text-sm focus-visible:outline-2";
+const BUTTON = BTN_SECONDARY;
+const PRIMARY = BTN_PRIMARY;
 
 /** Classificação usual de FIIs (sugestões no campo; a pessoa escreve o que quiser). */
 const FII_SECTORS = ["Tijolo", "Papel", "Híbrido", "Fundo de Fundos", "Desenvolvimento"];

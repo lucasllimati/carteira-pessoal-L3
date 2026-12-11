@@ -37,8 +37,8 @@ export function CardsTab({
 
   if (!card) {
     return (
-      <section className="bg-surface border-line flex flex-col items-start gap-3 rounded-2xl border p-6">
-        <h2 className="text-lg font-semibold">Nenhum cartão ainda</h2>
+      <section className="bg-surface flex flex-col items-start gap-4 rounded-2xl p-5 sm:p-6">
+        <h2 className="font-display text-lg font-semibold">Nenhum cartão ainda</h2>
         <p className="text-muted max-w-prose text-sm">
           Cadastre o cartão em Contas, com os dias de fechamento e vencimento. Depois importe a
           fatura (OFX ou CSV) ou lance as compras à mão.
@@ -115,10 +115,10 @@ function Invoice({
     <div className="flex flex-col gap-4">
       <section
         aria-labelledby="card-invoice"
-        className="bg-surface border-line grid gap-4 rounded-2xl border p-4 sm:grid-cols-4"
+        className="bg-surface grid gap-4 rounded-2xl p-4 sm:grid-cols-4 sm:p-5"
       >
         <div className="sm:col-span-2">
-          <h2 id="card-invoice" className="font-semibold">
+          <h2 id="card-invoice" className="font-display text-lg font-semibold">
             Fatura de {card.name}
           </h2>
           <p className="text-muted text-sm">
@@ -173,21 +173,26 @@ function Invoice({
       )}
 
       <section aria-labelledby="card-entries" className="flex flex-col gap-2">
-        <h2 id="card-entries" className="font-semibold">
+        <h2 id="card-entries" className="font-display text-lg font-semibold">
           Compras e estornos
         </h2>
         {data.entries.length === 0 ? (
           <p className="text-muted text-sm">Nenhuma compra nesta fatura.</p>
         ) : (
-          <ul className="bg-surface border-line divide-line divide-y rounded-2xl border text-sm">
+          <ul className="bg-surface divide-line divide-y rounded-2xl text-sm">
             {data.entries.map((item) => (
-              <li key={item.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
+              <li key={item.id} className="flex items-center justify-between gap-3 px-4 py-3">
                 <span className="min-w-0">
                   <span className="block truncate font-medium">{item.description}</span>
                   <span className="text-muted">{formatDate(item.posted_on)}</span>
                 </span>
-                <span className="tabular-nums">
-                  {item.amount.startsWith("-") ? "" : "+ "}
+                {/* Mesmo sinal do extrato: compra sai (−), estorno entra (+, em verde). */}
+                <span
+                  className={`tabular-nums ${item.amount.startsWith("-") ? "" : "text-gain font-semibold"}`}
+                >
+                  {!hidden && (
+                    <span aria-hidden="true">{item.amount.startsWith("-") ? "− " : "+ "}</span>
+                  )}
                   {formatMoney(item.amount.replace("-", ""), item.currency, hidden)}
                   <span className="sr-only">
                     {item.amount.startsWith("-") ? " (compra)" : " (estorno)"}
@@ -201,7 +206,7 @@ function Invoice({
 
       {data.projected.length > 0 && (
         <section aria-labelledby="card-projected" className="flex flex-col gap-2">
-          <h2 id="card-projected" className="font-semibold">
+          <h2 id="card-projected" className="font-display text-lg font-semibold">
             Parcelas previstas nesta fatura
           </h2>
           <p className="text-muted text-sm">
@@ -261,10 +266,10 @@ function CardLimit({
   return (
     <section
       aria-labelledby="card-limit"
-      className="bg-surface border-line flex flex-col gap-2 rounded-2xl border p-4"
+      className="bg-surface flex flex-col gap-2 rounded-2xl p-5 sm:p-6"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h2 id="card-limit" className="font-semibold">
+        <h2 id="card-limit" className="font-display text-lg font-semibold">
           Limite
         </h2>
         <span className="text-sm tabular-nums">

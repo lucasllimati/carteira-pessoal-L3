@@ -52,8 +52,8 @@ export function ImportTab({
 
   if (active.length === 0) {
     return (
-      <section className="bg-surface border-line flex flex-col items-start gap-3 rounded-2xl border p-6">
-        <h2 className="text-lg font-semibold">Primeiro, a conta</h2>
+      <section className="bg-surface flex flex-col items-start gap-4 rounded-2xl p-5 sm:p-6">
+        <h2 className="font-display text-lg font-semibold">Primeiro, a conta</h2>
         <p className="text-muted text-sm">O extrato entra numa conta cadastrada.</p>
         <button type="button" onClick={() => onOpen("accounts")} className={PRIMARY}>
           Cadastrar conta
@@ -106,7 +106,7 @@ export function ImportTab({
     <div className="flex flex-col gap-8">
       <section aria-labelledby="fin-import" className="flex flex-col gap-4">
         <div>
-          <h2 id="fin-import" className="font-semibold">
+          <h2 id="fin-import" className="font-display text-lg font-semibold">
             Importar extrato ou fatura
           </h2>
           <p className="text-muted max-w-prose text-sm">
@@ -213,7 +213,7 @@ export function ImportTab({
           />
         )}
         {preview && !preview.needs_mapping && !changing && (
-          <div className="bg-surface border-line flex flex-col gap-3 rounded-2xl border p-4">
+          <div className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6">
             {preview.origin === "table" && (
               <button
                 type="button"
@@ -346,7 +346,7 @@ export function ImportTab({
       </section>
 
       <section aria-labelledby="fin-imports" className="flex flex-col gap-3">
-        <h2 id="fin-imports" className="font-semibold">
+        <h2 id="fin-imports" className="font-display text-lg font-semibold">
           Extratos importados
         </h2>
         {imports.state.kind === "error" && (
@@ -356,7 +356,7 @@ export function ImportTab({
           (imports.state.data.length === 0 ? (
             <p className="text-muted text-sm">Nenhum extrato importado ainda.</p>
           ) : (
-            <ul className="bg-surface border-line divide-line divide-y rounded-2xl border text-sm">
+            <ul className="bg-surface divide-line divide-y rounded-2xl text-sm">
               {imports.state.data.map((item) => (
                 <li
                   key={item.id}
@@ -455,7 +455,7 @@ function MappingForm({
   return (
     <form
       aria-label="Colunas da planilha"
-      className="bg-surface border-line flex flex-col gap-4 rounded-2xl border p-4"
+      className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6"
       onSubmit={(e) => {
         e.preventDefault();
         onChoose({

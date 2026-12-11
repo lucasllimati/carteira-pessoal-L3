@@ -77,10 +77,10 @@ export function MonthCalendar({ month, hidden }: { month: string; hidden: boolea
   return (
     <section
       aria-labelledby="fin-calendar"
-      className="bg-surface border-line flex flex-col gap-3 rounded-2xl border p-4"
+      className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6"
     >
       <div>
-        <h2 id="fin-calendar" className="font-semibold">
+        <h2 id="fin-calendar" className="font-display text-lg font-semibold">
           Calendário de gastos
         </h2>
         <p className="text-muted text-sm">
@@ -183,10 +183,10 @@ export function SpendingHistory({
   return (
     <section
       aria-labelledby="fin-history"
-      className="bg-surface border-line flex flex-col gap-3 rounded-2xl border p-4"
+      className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6"
     >
       <div>
-        <h2 id="fin-history" className="font-semibold">
+        <h2 id="fin-history" className="font-display text-lg font-semibold">
           Gastos por categoria, mês a mês
         </h2>
         <p className="text-muted text-sm">
