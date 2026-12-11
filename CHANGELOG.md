@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.55.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.55.0...v1.55.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **web:** alvos de toque de 44 px e campos de 16 px no celular ([8556a9d](https://github.com/lucasllimati/carteira-pessoal-L3/commit/8556a9d66f61225f0595f444337ca51ef983f58f))
+
 ## [1.55.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.54.0...v1.55.0) (2026-12-11)
 
 
