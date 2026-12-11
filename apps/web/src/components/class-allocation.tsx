@@ -14,10 +14,10 @@ import { CurrencySwitch } from "./currency-switch";
 import { Modal } from "./modal";
 import { usePortfolio } from "./portfolio-provider";
 import { FIELD, LABEL, PRIMARY, toField } from "./trade-form";
+import { BTN_SECONDARY } from "./ui";
 
 const percent = (value: string) => formatPercent(value).replace("+", "");
-const SECONDARY =
-  "border-line hover:bg-mist focus-visible:outline-brand rounded-full border px-4 py-2 text-sm font-semibold focus-visible:outline-2";
+const SECONDARY = BTN_SECONDARY;
 
 /**
  * Alocação por classe numa moeda: barra com a % atual e um traço na meta (quando há).

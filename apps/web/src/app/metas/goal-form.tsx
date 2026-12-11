@@ -8,9 +8,9 @@ import type { AssetGoalKind, MagicAsset } from "@/lib/api";
 import type { CurrencyCode } from "@/lib/format";
 import { formatMoney, formatQuantity } from "@/lib/format";
 import { MAX_STEPS, parseSteps } from "@/lib/magic";
+import { BTN_SECONDARY } from "@/components/ui";
 
-const SECONDARY =
-  "border-line hover:bg-mist focus-visible:outline-brand rounded-full border px-4 py-2 text-sm font-semibold focus-visible:outline-2";
+const SECONDARY = BTN_SECONDARY;
 const CURRENCY_NAME: Record<CurrencyCode, string> = { BRL: "reais", USD: "dólares" };
 
 /** Meta em etapas para um ativo (com o que ele já tem) ou para vários de uma vez. */

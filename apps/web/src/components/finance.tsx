@@ -108,9 +108,9 @@ export function InvestInvite() {
   return (
     <section
       aria-labelledby="invest-invite"
-      className="bg-surface border-line flex flex-col gap-3 rounded-2xl border p-4"
+      className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6"
     >
-      <h2 id="invest-invite" className="font-semibold">
+      <h2 id="invest-invite" className="font-display text-lg font-semibold">
         Quer acompanhar seus investimentos também?
       </h2>
       <p className="text-muted max-w-prose text-sm">

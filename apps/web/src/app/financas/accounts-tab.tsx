@@ -30,7 +30,7 @@ export function AccountsTab({
     <div className="flex flex-col gap-8">
       <section aria-labelledby="fin-accounts-list" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="fin-accounts-list" className="font-semibold">
+          <h2 id="fin-accounts-list" className="font-display text-lg font-semibold">
             Contas
           </h2>
           <button type="button" onClick={() => setEditing("new")} className={PRIMARY}>
@@ -38,12 +38,12 @@ export function AccountsTab({
           </button>
         </div>
         {accounts.length === 0 ? (
-          <p className="bg-surface border-line text-muted rounded-2xl border p-6 text-sm">
+          <p className="bg-surface text-muted rounded-2xl p-5 text-sm sm:p-6">
             Nenhuma conta ainda. Cadastre a conta do banco com o saldo de um dia; depois importe o
             extrato OFX ou lance à mão.
           </p>
         ) : (
-          <ul className="bg-surface border-line divide-line divide-y rounded-2xl border">
+          <ul className="bg-surface divide-line divide-y rounded-2xl">
             {accounts.map((account) => (
               <AccountRow
                 key={account.id}
@@ -163,7 +163,7 @@ function AccountRow({
               <input
                 value={word}
                 onChange={(e) => setWord(e.target.value)}
-                className="border-line bg-bg w-32 rounded-lg border px-2 py-1"
+                className="border-line bg-bg w-32 rounded-xl border px-2 py-1"
                 autoComplete="off"
               />
             </label>
@@ -464,7 +464,7 @@ function Categories({
   return (
     <section aria-labelledby="fin-categories" className="flex flex-col gap-3">
       <div>
-        <h2 id="fin-categories" className="font-semibold">
+        <h2 id="fin-categories" className="font-display text-lg font-semibold">
           Categorias
         </h2>
         <p className="text-muted text-sm">
@@ -496,7 +496,7 @@ function Categories({
           <select
             value={adding.kind}
             onChange={(e) => setAdding({ ...adding, kind: e.target.value as "expense" | "income" })}
-            className="border-line bg-bg rounded-lg border px-2 py-1.5 text-sm"
+            className="border-line bg-bg rounded-xl border px-2 py-1.5 text-sm"
           >
             <option value="expense">Gasto</option>
             <option value="income">Receita</option>
@@ -508,7 +508,7 @@ function Categories({
             value={adding.name}
             maxLength={40}
             onChange={(e) => setAdding({ ...adding, name: e.target.value })}
-            className="border-line bg-bg rounded-lg border px-2 py-1.5 text-sm"
+            className="border-line bg-bg rounded-xl border px-2 py-1.5 text-sm"
           />
         </label>
         <button type="submit" className={LINK}>
@@ -526,7 +526,7 @@ function Categories({
           <ul
             key={kind}
             aria-label={kind === "expense" ? "Categorias de gasto" : "Categorias de receita"}
-            className="bg-surface border-line divide-line divide-y rounded-2xl border text-sm"
+            className="bg-surface divide-line divide-y rounded-2xl text-sm"
           >
             {categories
               .filter((c) => c.kind === kind)
@@ -571,7 +571,7 @@ function CategoryRow({
             maxLength={40}
             autoFocus
             onChange={(e) => setRenaming(e.target.value)}
-            className="border-line bg-bg flex-1 rounded-lg border px-2 py-1"
+            className="border-line bg-bg flex-1 rounded-xl border px-2 py-1"
           />
           <button type="submit" className={LINK}>
             Salvar

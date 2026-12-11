@@ -14,11 +14,11 @@ import { ThemePicker } from "@/components/theme-picker";
 
 import { PasskeysCard } from "./passkeys-card";
 import { TwoFactorCard } from "./two-factor-card";
+import { BTN_SECONDARY } from "@/components/ui";
 
 type Outcome = { kind: "idle" } | { kind: "busy" } | { kind: "done" | "error"; message: string };
 
-const BUTTON =
-  "border-line bg-surface hover:bg-mist focus-visible:outline-brand rounded-full border px-4 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60";
+const BUTTON = BTN_SECONDARY;
 const INPUT =
   "border-line bg-bg focus-visible:outline-brand w-full rounded-xl border px-3.5 py-2.5 text-base focus-visible:outline-2 sm:text-sm";
 
@@ -119,7 +119,7 @@ function ExportCard() {
   const { outcome, run } = useAction();
   return (
     <Card>
-      <h2 className="text-lg font-semibold">Baixar meus dados</h2>
+      <h2 className="font-display text-lg font-semibold">Baixar meus dados</h2>
       <p className="text-muted text-sm">
         Um arquivo JSON com tudo o que a carteira guarda sobre você: conta, importações,
         lançamentos, eventos, proventos, renda fixa e outros, reserva, classes, metas e atividade.
@@ -168,7 +168,7 @@ function SessionsCard({ askCode }: { askCode: boolean }) {
 
   return (
     <Card>
-      <h2 className="text-lg font-semibold">Sair dos outros dispositivos</h2>
+      <h2 className="font-display text-lg font-semibold">Sair dos outros dispositivos</h2>
       <p className="text-muted text-sm">
         Encerra o acesso em todos os outros navegadores e celulares, como um aparelho perdido ou
         emprestado. Este aqui continua conectado. Pedimos a senha
@@ -228,7 +228,7 @@ function PasswordCard({ askCode }: { askCode: boolean }) {
 
   return (
     <Card>
-      <h2 className="text-lg font-semibold">Trocar senha</h2>
+      <h2 className="font-display text-lg font-semibold">Trocar senha</h2>
       <p className="text-muted text-sm">
         Depois da troca, os outros navegadores e celulares saem e precisam entrar com a senha nova.
       </p>
@@ -310,7 +310,7 @@ function DeleteCard({ askCode }: { askCode: boolean }) {
 
   return (
     <Card danger>
-      <h2 className="text-loss text-lg font-semibold">Apagar minha conta</h2>
+      <h2 className="text-loss font-display text-lg font-semibold">Apagar minha conta</h2>
       <p className="text-muted text-sm">
         Apaga para sempre sua conta e tudo o que está nela (importações, lançamentos, proventos,
         renda fixa e outros, reserva, metas e atividade), e desconecta todos os dispositivos.{" "}
@@ -450,7 +450,7 @@ function ActivityCard() {
   const { state, reload } = useResource(api.getActivity);
   return (
     <Card>
-      <h2 className="text-lg font-semibold">Atividade recente</h2>
+      <h2 className="font-display text-lg font-semibold">Atividade recente</h2>
       <p className="text-muted text-sm">
         O que mudou na sua conta e quando. Valores nunca aparecem aqui.
       </p>

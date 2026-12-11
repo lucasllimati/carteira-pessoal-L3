@@ -64,7 +64,7 @@ export function RulesTab({
       {!hidden && (
         <section aria-labelledby="nova-regra" className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-3">
-            <h2 id="nova-regra" className="font-semibold">
+            <h2 id="nova-regra" className="font-display text-lg font-semibold">
               Nova regra
             </h2>
             {editing !== "new" && (
@@ -98,7 +98,7 @@ export function RulesTab({
 
       <section aria-labelledby="regras-lista" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <h2 id="regras-lista" className="font-semibold">
+          <h2 id="regras-lista" className="font-display text-lg font-semibold">
             Suas regras
           </h2>
           <label className={`${LABEL} w-full sm:w-64`}>

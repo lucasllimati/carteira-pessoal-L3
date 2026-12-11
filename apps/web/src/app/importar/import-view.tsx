@@ -148,7 +148,7 @@ export function ImportView() {
 
       <aside aria-label="Como obter os arquivos" className="flex flex-col gap-4 text-sm">
         <section className="bg-surface rounded-2xl p-5">
-          <h2 className="font-semibold">Excel da B3</h2>
+          <h2 className="font-display text-lg font-semibold">Excel da B3</h2>
           <ol className="text-muted mt-2 list-decimal space-y-1.5 pl-5">
             <li>
               Entre na{" "}
@@ -179,7 +179,7 @@ export function ImportView() {
           </p>
         </section>
         <section className="bg-surface rounded-2xl p-5">
-          <h2 className="font-semibold">Modelo CSV</h2>
+          <h2 className="font-display text-lg font-semibold">Modelo CSV</h2>
           <p className="text-muted mt-2">
             Para incluir corretagem, ativos do exterior (Nomad) ou ajustes. Uma linha por compra ou
             venda.
@@ -325,7 +325,7 @@ function ImportHistory({
   if (imports.length === 0) return null;
   return (
     <section aria-labelledby="historico" className="flex flex-col gap-3">
-      <h2 id="historico" className="font-semibold">
+      <h2 id="historico" className="font-display text-lg font-semibold">
         Importações salvas
       </h2>
       <ul className="divide-line bg-surface divide-y overflow-hidden rounded-2xl">

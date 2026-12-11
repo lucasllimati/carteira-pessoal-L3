@@ -6,9 +6,9 @@ import { Modal } from "@/components/modal";
 import type { Portfolio, WatchItem } from "@/lib/api";
 import { advisorSummary, downloadAdvisorSummary } from "@/lib/advisor";
 import type { CurrencyCode } from "@/lib/format";
+import { BTN_SECONDARY } from "@/components/ui";
 
-const BUTTON =
-  "border-line hover:bg-mist focus-visible:outline-brand rounded-full border px-3.5 py-1.5 text-sm font-semibold focus-visible:outline-2";
+const BUTTON = BTN_SECONDARY;
 
 /**
  * Botão do resumo para o `/assessor`. Antes de baixar, diz para onde o conteúdo vai

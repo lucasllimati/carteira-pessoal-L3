@@ -7,6 +7,7 @@ import { Wordmark } from "@/components/brand";
 import { PasswordInput } from "@/components/password-input";
 import * as api from "@/lib/api";
 import { MIN_PASSWORD_LENGTH, newPasswordError } from "@/lib/credentials";
+import { BTN_PRIMARY } from "@/components/ui";
 
 type Step =
   | { kind: "reading" }
@@ -19,8 +20,7 @@ const INVALID_LINK = "reset_link_invalid";
 
 const INPUT =
   "border-line bg-surface focus-visible:outline-brand rounded-xl border px-3.5 py-3 text-base font-normal focus-visible:outline-2";
-const PRIMARY =
-  "bg-brand text-on-brand hover:bg-brand-strong focus-visible:outline-brand rounded-full px-5 py-3 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60";
+const PRIMARY = BTN_PRIMARY;
 
 /**
  * Senha nova com o link gerado por quem administra o app (`/redefinir-senha#token`).

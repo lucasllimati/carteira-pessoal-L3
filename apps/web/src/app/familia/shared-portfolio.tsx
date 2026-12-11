@@ -26,10 +26,9 @@ import {
   toChartNumber,
 } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
-import { CARD } from "@/components/ui";
+import { BTN_SECONDARY, CARD } from "@/components/ui";
 
-const SECONDARY =
-  "border-line hover:bg-mist focus-visible:outline-brand rounded-full border px-3.5 py-1.5 text-sm font-semibold focus-visible:outline-2";
+const SECONDARY = BTN_SECONDARY;
 const LATEST = 10;
 
 /** A carteira de outra pessoa, só para ver. Cada carga conta como uma abertura. */

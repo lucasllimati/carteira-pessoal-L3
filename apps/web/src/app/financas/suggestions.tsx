@@ -29,7 +29,7 @@ export function RecurringSuggestions({
   return (
     <section aria-labelledby="gastos-que-voltam" className="flex flex-col gap-3">
       <div>
-        <h2 id="gastos-que-voltam" className="font-semibold">
+        <h2 id="gastos-que-voltam" className="font-display text-lg font-semibold">
           Gastos que voltam
         </h2>
         <p className="text-muted text-sm">
@@ -82,7 +82,7 @@ export function RuleSuggestions({
   return (
     <section aria-labelledby="textos-repetidos" className="flex flex-col gap-3">
       <div>
-        <h2 id="textos-repetidos" className="font-semibold">
+        <h2 id="textos-repetidos" className="font-display text-lg font-semibold">
           Textos que se repetem
         </h2>
         <p className="text-muted text-sm">

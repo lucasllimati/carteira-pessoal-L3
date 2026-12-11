@@ -58,10 +58,10 @@ export function FirstSteps({
   return (
     <section
       aria-labelledby="primeiros-passos"
-      className="bg-surface border-line flex flex-col gap-3 rounded-2xl border p-4"
+      className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="primeiros-passos" className="font-semibold">
+        <h2 id="primeiros-passos" className="font-display text-lg font-semibold">
           Primeiros passos · {done} de {steps.length}
         </h2>
         <button

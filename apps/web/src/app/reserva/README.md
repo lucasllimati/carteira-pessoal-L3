@@ -3,7 +3,7 @@
 | Arquivo | Para que serve |
 | --- | --- |
 | `page.tsx` | Rota e título; `instant = false` porque só aparece com sessão. |
-| `reserve-view.tsx` | A tela da reserva, descrita abaixo. Fora da carteira principal, mostra que a reserva fica na principal, com o botão **Usar a carteira principal**, e não lista nem cadastra nada (ADR 0009). Títulos com `font-display`; esqueleto com `role="status"`. |
+| `reserve-view.tsx` | A tela da reserva, descrita abaixo. Fora da carteira principal, mostra que a reserva fica na principal, com o botão **Usar a carteira principal**, e não lista nem cadastra nada (ADR 0009). Títulos com `font-display`; esqueleto com `role="status"`. Padrão visual (2026-12-11): botões pelas constantes de `components/ui.ts` (mesma altura lado a lado), títulos `font-display text-lg` e cartões sem borda. |
 
 ## O que a tela mostra
 

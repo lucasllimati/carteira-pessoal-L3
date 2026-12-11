@@ -18,7 +18,7 @@ import { TransactionMarks } from "./transaction-marks";
 import { TransactionReceipts } from "./transaction-receipts";
 
 const SMALL =
-  "border-line bg-bg focus-visible:outline-brand rounded-lg border px-2 py-1 text-sm focus-visible:outline-2";
+  "border-line bg-bg focus-visible:outline-brand rounded-xl border px-2 py-1 text-sm focus-visible:outline-2";
 
 type Filters = { account: string; category: string; q: string; pending: boolean };
 
@@ -166,7 +166,7 @@ export function TransactionsTab({
             onOpen={onOpen}
           />
         ) : (
-          <ul className="bg-surface border-line divide-line divide-y rounded-2xl border">
+          <ul className="bg-surface divide-line divide-y rounded-2xl">
             {list.state.data
               .filter((item) => matches(item, filters))
               .map((item) => (
@@ -610,7 +610,7 @@ function EmptyList({
 }) {
   const action = "text-brand font-semibold hover:underline";
   return (
-    <div className="bg-surface border-line flex flex-col items-start gap-2 rounded-2xl border p-6 text-sm">
+    <div className="bg-surface flex flex-col items-start gap-2 rounded-2xl p-5 text-sm sm:p-6">
       <p className="text-muted">
         {noAccount
           ? "Ainda não há conta cadastrada: os lançamentos entram numa conta."

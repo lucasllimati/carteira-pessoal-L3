@@ -122,7 +122,7 @@ export function NoteImport() {
       className="bg-surface flex flex-col gap-4 rounded-2xl p-5"
     >
       <div>
-        <h2 id={`${id}-title`} className="font-semibold">
+        <h2 id={`${id}-title`} className="font-display text-lg font-semibold">
           Notas de corretagem (PDF)
         </h2>
         <p className="text-muted mt-1 max-w-prose text-sm">
