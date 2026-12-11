@@ -228,11 +228,15 @@ export function Overview() {
             hidden={hidden}
             hasMarket={data.quotes_requested && summary.market_value !== null}
           />
+          {/* O número e, logo abaixo, como ele chegou até aqui: as colunas ficam com a
+              mesma altura e o painel não sobra sozinho ao lado de três cartões. */}
+          <EvolutionCard currency={currency} assetClass={null} hidden={hidden} quotes={quotes} />
           {!netWorthOnTop && <ReturnsSnapshot hasDollars={hasDollars} />}
         </div>
         <div className="flex flex-col gap-6 xl:col-span-4">
           <TodayCard positions={positions} currency={currency} />
           <ReserveCard currency={currency} hidden={hidden} reserve={reserve} finance={finance} />
+          <WhereCard positions={positions} classes={classes} currency={currency} hidden={hidden} />
           {!netWorthOnTop && <NextDaysCard hidden={hidden} />}
         </div>
       </div>
@@ -243,14 +247,6 @@ export function Overview() {
         </p>
       )}
       {netWorthOnTop && <NetWorthHistoryCard hidden={hidden} summary={summary} />}
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-        <div className="flex flex-col *:flex-1 xl:col-span-8">
-          <EvolutionCard currency={currency} assetClass={null} hidden={hidden} quotes={quotes} />
-        </div>
-        <div className="flex flex-col gap-6 *:flex-1 xl:col-span-4">
-          <WhereCard positions={positions} classes={classes} currency={currency} hidden={hidden} />
-        </div>
-      </div>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-3">
         <TopOpportunitiesCard
           positions={positions}
@@ -336,6 +332,7 @@ function Hero({
               )}
             {summary.positions_without_quote > 0 &&
               `; ${summary.positions_without_quote} ativo(s) sem cotação entram pelo custo`}
+            .
           </>
         ) : (
           "Na bolsa, valor a preço de custo, sem cotação do dia."
