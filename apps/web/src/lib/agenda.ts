@@ -208,6 +208,21 @@ export function buildAgenda(sources: AgendaSources, today: string, days: number)
   };
 }
 
+/**
+ * "Próximos dias" da Visão geral: o que venceu e não foi pago primeiro (marcado), depois o
+ * que vem, até `limit` itens; `more` conta o que ficou de fora (está na Agenda).
+ */
+export function nextDays(
+  agenda: { overdue: AgendaItem[]; upcoming: AgendaItem[] },
+  limit = 5,
+): { items: (AgendaItem & { overdue: boolean })[]; more: number } {
+  const all = [
+    ...agenda.overdue.map((item) => ({ ...item, overdue: true })),
+    ...agenda.upcoming.map((item) => ({ ...item, overdue: false })),
+  ];
+  return { items: all.slice(0, limit), more: Math.max(0, all.length - limit) };
+}
+
 const MAX_LINE = 75;
 
 /** Texto de um campo iCalendar (RFC 5545 §3.3.11). */

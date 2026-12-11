@@ -32,7 +32,7 @@ const AHEAD = [0, 1, 2, 3];
 // Para trás, até achar uma fatura quitada (que prova não haver dívida mais antiga).
 const MAX_BEHIND = 6;
 
-async function loadInvoices(): Promise<AgendaSources["invoices"]> {
+async function loadInvoices(ahead: number[]): Promise<AgendaSources["invoices"]> {
   const accounts = await api.listFinanceAccounts();
   const cards = accounts.filter((a) => a.kind === "credit_card" && !a.archived);
   const invoices: AgendaSources["invoices"] = [];
@@ -44,7 +44,7 @@ async function loadInvoices(): Promise<AgendaSources["invoices"]> {
       invoices.push({ ...invoice, card_name: card.name });
       return invoice;
     };
-    for (const offset of AHEAD) await read(offset);
+    for (const offset of ahead) await read(offset);
     for (let back = 1; back <= MAX_BEHIND; back += 1) {
       if (settlesEarlier(await read(-back))) break;
     }
@@ -52,8 +52,8 @@ async function loadInvoices(): Promise<AgendaSources["invoices"]> {
   return invoices;
 }
 
-export async function loadAgenda(): Promise<AgendaData> {
-  const bills = loadInvoices();
+export async function loadAgenda(ahead: number[] = AHEAD): Promise<AgendaData> {
+  const bills = loadInvoices(ahead);
   const [invoices, income, forecast, holdings, lending] = await Promise.allSettled([
     bills,
     api.getIncome(),
@@ -88,3 +88,9 @@ export async function loadAgenda(): Promise<AgendaData> {
     failed: names.filter((_, index) => results[index].status === "rejected"),
   };
 }
+
+/**
+ * Para "Próximos 7 dias" da Visão geral: as faturas só deste mês e do próximo (a janela
+ * curta não alcança mais), para abrir a tela com menos leituras de Finanças.
+ */
+export const loadNextDays = () => loadAgenda([0, 1]);
