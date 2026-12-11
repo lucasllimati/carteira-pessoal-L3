@@ -69,3 +69,26 @@ export function monthGrid(
   }
   return [...byYear.values()].sort((a, b) => b.year - a.year);
 }
+
+const DAY_MS = 86_400_000;
+
+/**
+ * Rentabilidade ao ano (CAGR) de um % do período entre duas datas AAAA-MM-DD, com duas
+ * casas: (1 + r)^(365 / dias) − 1. Abaixo de um ano dá `null`: anualizar meses
+ * exageraria o número. Conta em `number` como as taxas do simulador (só exibição).
+ */
+export function annualized(periodPct: string | null, start: string, end: string): string | null {
+  if (periodPct === null) return null;
+  const days = (Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / DAY_MS;
+  const growth = 1 + Number(periodPct) / 100;
+  if (!(days >= 365) || !(growth > 0)) return null;
+  return ((Math.pow(growth, 365 / days) - 1) * 100).toFixed(2);
+}
+
+/** Quanto do CDI a carteira fez no mesmo período, em % inteiro; sem CDI positivo, `null`. */
+export function shareOfCdi(portfolioPct: string | null, cdiPct: string | null): string | null {
+  if (portfolioPct === null || cdiPct === null) return null;
+  const cdi = Number(cdiPct);
+  if (!(cdi > 0)) return null;
+  return Math.round((Number(portfolioPct) / cdi) * 100).toString();
+}

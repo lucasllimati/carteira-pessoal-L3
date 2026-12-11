@@ -20,9 +20,11 @@ import {
 import { todayIso } from "@/lib/forms";
 import {
   PERIOD_LABEL,
+  annualized,
   indexPct,
   monthGrid,
   periodStart,
+  shareOfCdi,
   type ReturnsPeriod,
   type YearRow,
 } from "@/lib/returns";
@@ -225,6 +227,13 @@ function ReturnsBody({
     (s) => data.totals[s.key] !== null && data.totals[s.key] !== undefined,
   );
   const shown = available.filter((s) => s.key === "portfolio" || compared.includes(s.key));
+  const portfolioPct = data.totals.portfolio ?? null;
+  const yearly = annualized(
+    portfolioPct,
+    data.points[0].date,
+    data.points[data.points.length - 1].date,
+  );
+  const ofCdi = shareOfCdi(portfolioPct, data.totals.cdi ?? null);
   const series: IndexSeries[] = shown.map((s) => ({
     key: s.key,
     name: s.name,
@@ -279,7 +288,25 @@ function ReturnsBody({
           <dt className="text-muted text-sm">Maior queda</dt>
           <dd className="text-lg tabular-nums">{formatPercent(data.max_drawdown, hidden)}</dd>
         </div>
+        {yearly !== null && (
+          <div className="flex flex-col gap-0.5">
+            <dt className="text-muted text-sm">Carteira ao ano</dt>
+            <dd className="text-lg tabular-nums">{formatPercent(yearly, hidden)}</dd>
+          </div>
+        )}
+        {ofCdi !== null && (
+          <div className="flex flex-col gap-0.5">
+            <dt className="text-muted text-sm">Do CDI</dt>
+            <dd className="text-lg tabular-nums">{hidden ? "•••" : `${ofCdi}%`}</dd>
+          </div>
+        )}
       </dl>
+      {(yearly !== null || ofCdi !== null) && (
+        <p className="text-muted -mt-2 text-xs">
+          Ao ano: o % do período convertido numa taxa anual equivalente (só com um ano ou mais). Do
+          CDI: quanto a carteira fez do que o CDI rendeu no mesmo período (100% = igual ao CDI).
+        </p>
+      )}
 
       {hidden ? (
         <p className="text-muted py-6 text-center text-sm">
