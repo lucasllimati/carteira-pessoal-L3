@@ -30,7 +30,7 @@ Camadas: `domain` (puro) → `application` (casos de uso) → `adapters` (banco,
 | Finanças (contas, cartões, OFX, planilha, categorias, regras, transferências) | `api:domain/finance/`, `api:application/finance/`, `api:adapters/persistence/finance.py`, `api:adapters/connectors/ofx/`, `api:adapters/connectors/finance_table/`, `api:api/routes/finance.py` | `web:app/financas/`, `web:lib/finance.ts`, `web:components/finance.tsx`, `web:components/finance-month.tsx` | `test:domain/finance/`, `test:api/test_finance_routes.py`, `test:api/test_finance_cards_routes.py`, `test:adapters/connectors/test_ofx.py`, `test:adapters/connectors/test_finance_table.py` | `doc:adr/0014-financas-por-pessoa-cifradas.md`, `doc:plans/2026-11-23-finance-hub.md` |
 | Fechamento do mês | (usa `/portfolio/history`, `/income` e `/finance/summary`) | `web:app/fechamento/`, `web:lib/month-close.ts` | `web:lib/month-close.test.ts` | `doc:plans/2026-11-30-insights-and-charts.md` |
 | Backup cifrado | `api:core/backup.py`, `api:adapters/postgres_backup.py`, `api:admin.py` |  | `test:core/test_backup.py`, `test:test_admin_backup.py` | `doc:runbooks/backup-restore.md` |
-| Casca do app, tema, gráficos |  | `web:components/app-shell.tsx`, `web:lib/navigation.ts`, `web:components/theme-picker.tsx`, `web:lib/theme.ts`, `web:app/globals.css`, `web:components/charts/`, `web:lib/format.ts` |  | `doc:architecture/identidade-visual.md`, `doc:plans/2026-11-19-ui-redesign.md` |
+| Casca do app, tema, gráficos |  | `web:components/app-shell.tsx`, `web:lib/navigation.ts`, `web:components/nav-items.ts`, `web:components/section-tabs.tsx`, `web:components/theme-picker.tsx`, `web:lib/theme.ts`, `web:app/globals.css`, `web:components/charts/`, `web:lib/format.ts` |  | `doc:architecture/identidade-visual.md`, `doc:plans/2026-11-19-ui-redesign.md` |
 
 Transversal: modelos em `api:adapters/persistence/models.py`, repositórios em `api:adapters/persistence/repositories.py`, migrações em `apps/api/migrations/versions/`, dependências da rota em `api:api/deps.py`, limites de leitura pesada em `api:api/report_gate.py`, cifra em `api:core/crypto.py`, app em `api:api/main.py`.
 
@@ -38,7 +38,7 @@ Transversal: modelos em `api:adapters/persistence/models.py`, repositórios em `
 
 - **Coluna ou tabela nova:** `api:adapters/persistence/models.py` → migração (skill `migration`) → `doc:architecture/modelo-de-dados.md` → se for dado da pessoa, exportação em `api:application/account.py` (subir `EXPORT_VERSION` e o teste em `test:api/test_account.py`).
 - **Rota nova:** arquivo em `api:api/routes/` (skill `new-endpoint`) → cliente em `web:lib/api.ts` → teste de isolamento entre pessoas → README de `api:api/routes/`.
-- **Tela nova:** pasta em `web:app/` + item em `web:lib/navigation.ts` (skill `ui-component`; gráfico: `dataviz`) → QA com a skill `qa-browser`.
+- **Tela nova:** pasta em `web:app/` + item em `web:components/nav-items.ts` (aba nova: `SECTIONS`) (skill `ui-component`; gráfico: `dataviz`) → QA com a skill `qa-browser`.
 - **Fonte de arquivo nova:** pasta em `api:adapters/connectors/` (skill `new-connector`) com golden files sintéticos em `test:fixtures/`.
 - **Regra fiscal:** skill `tax-rules` → caso em `doc:fiscal/casos/` → `api:domain/tax/` → `/tax-check`.
 - **Status do roadmap:** `doc:roadmap.md`; plano ativo em `doc:plans/`.

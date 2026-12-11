@@ -36,7 +36,7 @@
 ## Direção visual
 
 - Cores, tipografia e padrões de tela: [docs/architecture/identidade-visual.md](../../../../docs/architecture/identidade-visual.md) e os tokens de `globals.css`.
-- **Navegação:** menu lateral no desktop; no celular, barra inferior (Início, Posições, "+", Proventos e Mais) e a busca "Ir para…" (Ctrl/Cmd+K) no topo.
+- **Navegação:** menu lateral no desktop em grupos (`components/nav-items.ts`), com as telas irmãs como abas no topo; no celular, barra inferior (Início, Finanças, "+", Posições e Mais) e a busca "Ir para…" (Ctrl/Cmd+K) no topo.
 
 Páginas protegidas por login exportam `instant = false`: a moldura mostra login ou "servidor indisponível" no lugar delas, e a validação de navegação instantânea do Next 16 não se aplica.
 

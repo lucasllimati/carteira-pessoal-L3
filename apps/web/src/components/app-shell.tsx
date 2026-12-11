@@ -4,100 +4,29 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 
-import { isActive } from "@/lib/navigation";
+import { currentDestination, isActive, isEntryActive } from "@/lib/navigation";
 
 import { AuthScreen } from "./auth-screen";
 import { BudgetMenuBadge } from "./budget-attention";
 import { DarfAttentionProvider, DarfMenuBadge } from "./darf-attention";
 import { BrandMark, Wordmark } from "./brand";
 import { GoTo } from "./go-to";
-import {
-  AccountIcon,
-  AnalysisIcon,
-  BudgetIcon,
-  CalendarIcon,
-  EntriesIcon,
-  FamilyIcon,
-  EyeIcon,
-  EyeOffIcon,
-  FixedIncomeIcon,
-  ImportIcon,
-  LendIcon,
-  MonthCloseIcon,
-  IncomeIcon,
-  LogoutIcon,
-  MoreIcon,
-  OverviewIcon,
-  PlusIcon,
-  PositionsIcon,
-  TargetIcon,
-  FlagIcon,
-  ReserveIcon,
-  TaxIcon,
-  WalletIcon,
-} from "./icons";
+import { EyeIcon, EyeOffIcon, LogoutIcon, PlusIcon } from "./icons";
 import { Modal } from "./modal";
+import {
+  ACCOUNT,
+  DESTINATIONS,
+  GROUPS,
+  MOBILE_LEFT,
+  MOBILE_RIGHT,
+  PORTFOLIOS,
+  type NavItem,
+} from "./nav-items";
 import { usePortfolio } from "./portfolio-provider";
 import { PortfolioSwitcher } from "./portfolio-switcher";
 import { OfflineBanner, UnavailableScreen } from "./service-status";
+import { SectionTabs } from "./section-tabs";
 import { ThemeCycleButton } from "./theme-picker";
-
-type NavItem = {
-  href: string;
-  label: string;
-  Icon: (props: { className?: string }) => React.ReactNode;
-};
-
-const OVERVIEW: NavItem = { href: "/", label: "Visão geral", Icon: OverviewIcon };
-const POSITIONS: NavItem = { href: "/carteira", label: "Posições", Icon: PositionsIcon };
-const INCOME: NavItem = { href: "/proventos", label: "Proventos", Icon: IncomeIcon };
-const FINANCES: NavItem = { href: "/financas", label: "Finanças", Icon: BudgetIcon };
-
-// Grupos da barra lateral pelo que a pessoa procura: os investimentos (bolsa, renda fixa e
-// reserva juntos, que é como ela pensa no patrimônio), o dinheiro do dia a dia e, por fim,
-// de onde vêm os dados e com quem ela divide. Um ícone por item, sem repetir.
-const GROUPS: { label: string | null; items: NavItem[] }[] = [
-  { label: null, items: [OVERVIEW] },
-  {
-    label: "Investimentos",
-    items: [
-      POSITIONS,
-      { href: "/renda-fixa", label: "Renda fixa e outros", Icon: FixedIncomeIcon },
-      { href: "/reserva", label: "Reserva", Icon: ReserveIcon },
-      INCOME,
-      { href: "/aluguel", label: "Aluguel de ações", Icon: LendIcon },
-      { href: "/analise", label: "Análise", Icon: AnalysisIcon },
-      { href: "/metas", label: "Metas por ativo", Icon: TargetIcon },
-      { href: "/imposto", label: "Imposto de renda", Icon: TaxIcon },
-    ],
-  },
-  {
-    label: "Dia a dia",
-    items: [
-      FINANCES,
-      { href: "/agenda", label: "Agenda", Icon: CalendarIcon },
-      { href: "/objetivos", label: "Objetivos", Icon: FlagIcon },
-      { href: "/fechamento", label: "Fechamento do mês", Icon: MonthCloseIcon },
-    ],
-  },
-  {
-    label: "Dados e família",
-    items: [
-      { href: "/lancamentos", label: "Compras e vendas", Icon: EntriesIcon },
-      { href: "/importar", label: "Importar investimentos", Icon: ImportIcon },
-      { href: "/carteiras", label: "Carteiras", Icon: WalletIcon },
-      { href: "/familia", label: "Família", Icon: FamilyIcon },
-    ],
-  },
-];
-const NAV: NavItem[] = GROUPS.flatMap((group) => group.items);
-
-const MORE: NavItem = { href: "/mais", label: "Mais", Icon: MoreIcon };
-const ACCOUNT: NavItem = { href: "/conta", label: "Conta e privacidade", Icon: AccountIcon };
-// Celular: Início, Finanças, + (adicionar), Posições e Mais (Proventos fica em Mais).
-// Pelos itens, não pela posição na lista (que muda quando entra uma tela nova).
-const MOBILE_LEFT: NavItem[] = [OVERVIEW, FINANCES];
-const MOBILE_RIGHT: NavItem[] = [POSITIONS, MORE];
 
 const ADD_ACTIONS = [
   {
@@ -138,12 +67,12 @@ function ActiveDot() {
 }
 
 function SideLink({ item, pathname }: { item: NavItem; pathname: string }) {
-  const active = isActive(pathname, item.href);
+  const active = isEntryActive(pathname, item);
   return (
     <Link
       href={item.href}
       aria-current={active ? "page" : undefined}
-      className={`focus-visible:outline-brand flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium focus-visible:outline-2 [@media(max-height:900px)]:py-1.5 ${
+      className={`focus-visible:outline-brand flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium focus-visible:outline-2 [@media(max-height:800px)]:py-1 [@media(max-height:900px)]:py-1.5 ${
         active ? "bg-surface text-ink" : "text-muted hover:bg-surface/60 hover:text-ink"
       }`}
     >
@@ -184,7 +113,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (session.kind === "anonymous") return <AuthScreen />;
 
   const email = session.account.email;
-  const current = [...NAV, MORE, ACCOUNT].find((item) => isActive(pathname, item.href));
+  const current = currentDestination(pathname, DESTINATIONS);
 
   return (
     <DarfAttentionProvider>
@@ -211,7 +140,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {GROUPS.map((group) => (
               <div key={group.label ?? "principal"} className="flex flex-col gap-0.5">
                 {group.label && (
-                  <p className="text-muted mt-6 mb-1.5 px-3 text-xs [@media(max-height:900px)]:mt-3 [@media(max-height:900px)]:mb-0.5">
+                  <p className="text-muted mt-6 mb-1.5 px-3 text-xs [@media(max-height:800px)]:mt-2 [@media(max-height:900px)]:mt-3 [@media(max-height:900px)]:mb-0.5">
                     {group.label}
                   </p>
                 )}
@@ -222,6 +151,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             ))}
           </nav>
           <div className="border-line mt-6 flex flex-col gap-1 border-t pt-4 [@media(max-height:900px)]:mt-2 [@media(max-height:900px)]:gap-0 [@media(max-height:900px)]:pt-2">
+            <SideLink item={PORTFOLIOS} pathname={pathname} />
             <Link
               href={ACCOUNT.href}
               aria-current={isActive(pathname, ACCOUNT.href) ? "page" : undefined}
@@ -260,7 +190,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </p>
             <div className="flex shrink-0 items-center gap-2">
               <AddButton variant="header" />
-              <GoTo items={[...NAV, MORE, ACCOUNT].map(({ href, label }) => ({ href, label }))} />
+              <GoTo items={[...DESTINATIONS]} />
               <PortfolioSwitcher />
               <button
                 type="button"
@@ -296,6 +226,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             id="conteudo"
             className="w-full max-w-[1600px] flex-1 px-4 pt-4 pb-28 sm:px-6 lg:px-8 lg:pt-6 lg:pb-12"
           >
+            <SectionTabs pathname={pathname} />
             {children}
           </main>
         </div>
@@ -318,7 +249,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 }
 
 function MobileLink({ item, pathname }: { item: NavItem; pathname: string }) {
-  const active = isActive(pathname, item.href);
+  const active = isEntryActive(pathname, item);
   return (
     <Link
       href={item.href}

@@ -1,26 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import {
-  AccountIcon,
-  AnalysisIcon,
-  BudgetIcon,
-  CalendarIcon,
-  EntriesIcon,
-  FamilyIcon,
-  FlagIcon,
-  FixedIncomeIcon,
-  ImportIcon,
-  IncomeIcon,
-  LendIcon,
-  MonthCloseIcon,
-  ReserveIcon,
-  TargetIcon,
-  TaxIcon,
-  WalletIcon,
-} from "@/components/icons";
+import { AccountIcon } from "@/components/icons";
 import { BudgetMenuBadge } from "@/components/budget-attention";
 import { DarfMenuBadge } from "@/components/darf-attention";
+import {
+  GROUPS,
+  MOBILE_LEFT,
+  MOBILE_RIGHT,
+  PORTFOLIOS,
+  type NavItem,
+} from "@/components/nav-items";
 import { SignOutButton } from "@/components/sign-out-button";
 import { ThemeCycleButton } from "@/components/theme-picker";
 
@@ -30,73 +20,66 @@ export const instant = false;
 
 export const metadata: Metadata = { title: "Mais" };
 
-const PORTFOLIO = [
-  { href: "/proventos", label: "Proventos", Icon: IncomeIcon },
-  { href: "/analise", label: "Análise e oportunidades", Icon: AnalysisIcon },
-  { href: "/metas", label: "Metas e número mágico", Icon: TargetIcon },
-  { href: "/aluguel", label: "Aluguel de ações", Icon: LendIcon },
-  { href: "/imposto", label: "Imposto de renda", Icon: TaxIcon },
-  { href: "/renda-fixa", label: "Renda fixa e outros", Icon: FixedIncomeIcon },
-  { href: "/reserva", label: "Reserva de emergência", Icon: ReserveIcon },
-  { href: "/lancamentos", label: "Compras e vendas", Icon: EntriesIcon },
-  { href: "/importar", label: "Importar investimentos", Icon: ImportIcon },
-  { href: "/carteiras", label: "Carteiras", Icon: WalletIcon },
-  { href: "/familia", label: "Família: compartilhar carteira", Icon: FamilyIcon },
-];
-
-const DAILY = [
-  { href: "/financas", label: "Finanças: contas, cartões e gastos", Icon: BudgetIcon },
-  { href: "/agenda", label: "Agenda: vencimentos e proventos", Icon: CalendarIcon },
-  { href: "/objetivos", label: "Objetivos com nome e prazo", Icon: FlagIcon },
-  { href: "/fechamento", label: "Fechamento do mês", Icon: MonthCloseIcon },
-];
-
 const LIST = "bg-surface divide-line flex flex-col divide-y overflow-hidden rounded-2xl";
 const ROW =
   "hover:bg-mist focus-visible:outline-brand flex w-full items-center gap-3 px-4 py-4 focus-visible:outline-2 focus-visible:-outline-offset-2";
 
-/** Menu do celular: conta e as seções que não cabem na barra inferior. */
+// O que já está na barra de baixo (Início, Finanças, Posições) não se repete aqui.
+const IN_BAR = new Set([...MOBILE_LEFT, ...MOBILE_RIGHT].map((item) => item.href));
+// Mesma ordem da barra lateral do computador, com o dia a dia primeiro (é o uso diário).
+const SECTIONS = [...GROUPS]
+  .filter((group) => group.label)
+  .sort((a, b) => Number(b.label === "Dia a dia") - Number(a.label === "Dia a dia"))
+  .map((group) => ({
+    label: group.label as string,
+    items: group.items.filter((item) => !IN_BAR.has(item.href)),
+  }));
+
+function Row({ item }: { item: NavItem }) {
+  return (
+    <Link href={item.href} className={ROW}>
+      <item.Icon className="text-muted size-5 shrink-0" />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="font-medium">{item.label}</span>
+        {item.hint && <span className="text-muted text-sm">{item.hint}</span>}
+      </span>
+      {item.href === "/imposto" && <DarfMenuBadge />}
+      {item.href === "/financas" && <BudgetMenuBadge />}
+    </Link>
+  );
+}
+
+/** Menu do celular: as seções que não cabem na barra inferior e a conta. */
 export default function MaisPage() {
   return (
     <nav aria-label="Outras seções" className="flex flex-col gap-6">
       <h1 className="sr-only">Mais</h1>
-      <section aria-labelledby="mais-dia" className="flex flex-col gap-2">
-        <h2 id="mais-dia" className="text-muted px-1 text-sm">
-          Dia a dia
-        </h2>
-        <ul className={LIST}>
-          {DAILY.map(({ href, label, Icon }) => (
-            <li key={href}>
-              <Link href={href} className={ROW}>
-                <Icon className="text-muted size-5" />
-                <span className="flex-1 font-medium">{label}</span>
-                {href === "/financas" && <BudgetMenuBadge />}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
-      <section aria-labelledby="mais-carteira" className="flex flex-col gap-2">
-        <h2 id="mais-carteira" className="text-muted px-1 text-sm">
-          Carteira
-        </h2>
-        <ul className={LIST}>
-          {PORTFOLIO.map(({ href, label, Icon }) => (
-            <li key={href}>
-              <Link href={href} className={ROW}>
-                <Icon className="text-muted size-5" />
-                <span className="flex-1 font-medium">{label}</span>
-                {href === "/imposto" && <DarfMenuBadge />}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
+      {SECTIONS.map((section, index) => (
+        <section
+          key={section.label}
+          aria-labelledby={`mais-${index}`}
+          className="flex flex-col gap-2"
+        >
+          <h2 id={`mais-${index}`} className="text-muted px-1 text-sm">
+            {section.label}
+          </h2>
+          <ul className={LIST}>
+            {section.items.map((item) => (
+              <li key={item.href}>
+                <Row item={item} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
       <section aria-labelledby="mais-conta" className="flex flex-col gap-2">
         <h2 id="mais-conta" className="text-muted px-1 text-sm">
           Sua conta
         </h2>
         <ul className={LIST}>
+          <li>
+            <Row item={PORTFOLIOS} />
+          </li>
           <li>
             <Link href="/conta" className={ROW}>
               <AccountIcon className="text-muted size-5" />
