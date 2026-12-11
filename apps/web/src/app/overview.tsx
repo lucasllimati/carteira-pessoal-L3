@@ -13,7 +13,7 @@ import {
 import { Glossary } from "@/components/glossary";
 import { ColumnChart } from "@/components/charts/column-chart";
 import { CurrencySwitch } from "@/components/currency-switch";
-import { EmptyPortfolio, SignedMoney, SignedPercent } from "@/components/finance";
+import { EmptyPortfolio, InvestInvite, SignedMoney, SignedPercent } from "@/components/finance";
 import { GoalMilestones } from "@/components/goal-milestones";
 import { MonthNumbers } from "@/components/finance-month";
 import { BudgetIcon, ReserveIcon } from "@/components/icons";
@@ -86,7 +86,13 @@ export function Overview() {
       finance.state.data.accounts.some((a) => !a.archived);
     return (
       <div className="flex flex-col gap-6">
-        <EmptyPortfolio />
+        {/* Quem só usa Finanças vê primeiro os próprios números; o convite vai para o fim.
+            Enquanto Finanças carrega, nada no topo (o convite grande piscaria). */}
+        {onlyFinance || finance.state.kind === "loading" ? (
+          <h1 className="sr-only">Visão geral</h1>
+        ) : (
+          <EmptyPortfolio />
+        )}
         {onlyFinance && finance.state.kind === "ready" && (
           <NetWorthCard
             investments="0.00"
@@ -121,6 +127,7 @@ export function Overview() {
           <ReserveCard currency="BRL" hidden={hidden} reserve={reserve} finance={finance} />
         )}
         <FinanceCard hidden={hidden} finance={finance} />
+        {onlyFinance && <InvestInvite />}
       </div>
     );
   }

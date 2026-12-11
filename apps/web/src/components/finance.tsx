@@ -100,6 +100,42 @@ export function EmptyPortfolio() {
   );
 }
 
+/**
+ * Convite curto para quem já usa Finanças e ainda não tem investimentos: fica depois dos
+ * números do dia a dia, em vez do convite grande no topo (`EmptyPortfolio`).
+ */
+export function InvestInvite() {
+  return (
+    <section
+      aria-labelledby="invest-invite"
+      className="bg-surface border-line flex flex-col gap-3 rounded-2xl border p-4"
+    >
+      <h2 id="invest-invite" className="font-semibold">
+        Quer acompanhar seus investimentos também?
+      </h2>
+      <p className="text-muted max-w-prose text-sm">
+        Importe o extrato de Movimentação da B3 ou cadastre renda fixa à mão. Eles entram no seu
+        patrimônio aqui na Visão geral.
+      </p>
+      <div className="flex flex-wrap gap-3">
+        <Link
+          href="/importar"
+          className="bg-accent text-on-accent focus-visible:outline-brand inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
+        >
+          <ImportIcon className="size-4" />
+          Importar investimentos
+        </Link>
+        <Link
+          href="/renda-fixa?novo=1"
+          className="border-line hover:bg-mist focus-visible:outline-brand inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
+        >
+          Cadastrar renda fixa
+        </Link>
+      </div>
+    </section>
+  );
+}
+
 export const CURRENCY_NAME: Record<CurrencyCode, string> = {
   BRL: "em reais",
   USD: "em dólares",
