@@ -1,5 +1,6 @@
 /** Metas salvas: o quanto falta e o ritmo até o mês-alvo. Contas em centavos. */
 import { divideMoney, percentOf, subtractMoney } from "./decimal";
+import { formatMoney } from "./format";
 
 const isNegative = (value: string) => value.startsWith("-") && !/^-0(\.0+)?$/.test(value);
 
@@ -26,4 +27,18 @@ export function goalProgress(
     dueNow: !reached && until === 0,
     late: !reached && until !== null && until < 0,
   };
+}
+
+/**
+ * O ritmo até o mês-alvo em uma frase. Só a meta de patrimônio vira "R$ X por mês":
+ * na de renda passiva o que falta é renda mensal, e dividir esse número pelos meses
+ * pareceria um aporte (o aporte depende do rendimento, que o simulador da Análise usa).
+ */
+export function goalPace(
+  kind: "net_worth" | "passive_income",
+  progress: ReturnType<typeof goalProgress>,
+): string | null {
+  if (progress.perMonth === null || progress.months === null) return null;
+  if (kind === "passive_income") return "para saber quanto aportar, use o simulador da Análise";
+  return `${formatMoney(progress.perMonth, "BRL", false)} por mês nos próximos ${progress.months} meses`;
 }

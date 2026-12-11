@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { goalProgress } from "./goals";
+import { goalPace, goalProgress } from "./goals";
 
 describe("goalProgress", () => {
   it("says how far it is and how much per month until the target month", () => {
@@ -49,5 +49,29 @@ describe("goalProgress", () => {
 
   it("counts a negative net worth as zero progress", () => {
     expect(goalProgress("-50.00", "100.00", null, "2026-12").pct).toBe("0.0");
+  });
+});
+
+describe("goalPace", () => {
+  const progress = goalProgress("25000.00", "100000.00", "2027-12", "2026-12");
+
+  it("gives the net worth pace as money to put in each month", () => {
+    expect(goalPace("net_worth", progress)?.replace(/\s/g, " ")).toBe(
+      "R$ 6.250,00 por mês nos próximos 12 meses",
+    );
+  });
+
+  it("never shows the income gap as a monthly contribution", () => {
+    const income = goalProgress("300.00", "1000.00", "2027-12", "2026-12");
+    expect(goalPace("passive_income", income)).toBe(
+      "para saber quanto aportar, use o simulador da Análise",
+    );
+  });
+
+  it("says nothing without a target month or once reached", () => {
+    expect(goalPace("net_worth", goalProgress("1.00", "2.00", null, "2026-12"))).toBeNull();
+    expect(
+      goalPace("passive_income", goalProgress("3.00", "2.00", "2027-01", "2026-12")),
+    ).toBeNull();
   });
 });
