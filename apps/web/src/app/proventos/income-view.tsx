@@ -76,8 +76,9 @@ export function IncomeView() {
       <h1 className="sr-only">Proventos</h1>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-muted max-w-prose">
-          Dividendos, JCP e rendimentos que caíram na conta. Importe o Excel de Movimentação da B3
-          em{" "}
+          Dividendos, JCP (juros sobre capital próprio, um tipo de dividendo que já chega com o
+          imposto descontado) e rendimentos de FIIs que caíram na conta. Importe o Excel de
+          Movimentação da B3 em{" "}
           <Link
             href="/importar"
             className="text-brand font-medium underline-offset-4 hover:underline"
@@ -90,8 +91,6 @@ export function IncomeView() {
           Registrar provento
         </button>
       </div>
-      <AutoSyncPanel onDone={income.reload} />
-      <YahooCheckPanel />
 
       {income.state.kind === "loading" && (
         <div className="grid gap-4 sm:grid-cols-4">
@@ -121,6 +120,22 @@ export function IncomeView() {
             onEdit={setEditing}
           />
         ))}
+
+      {income.state.kind === "ready" && (
+        <details
+          // Sem nenhum provento, as ferramentas abrem: buscar os estimados é o primeiro passo.
+          open={income.state.data.events.length === 0}
+          className="bg-surface group rounded-2xl p-5 sm:p-6"
+        >
+          <summary className="font-display cursor-pointer text-lg font-semibold">
+            Buscar e conferir proventos
+          </summary>
+          <div className="mt-4 flex flex-col gap-6">
+            <AutoSyncPanel onDone={income.reload} />
+            <YahooCheckPanel />
+          </div>
+        </details>
+      )}
 
       <Modal
         open={creating || editing !== null}
@@ -243,7 +258,8 @@ function IncomeDashboard({
           Quem mais pagou
         </h2>
         <p className="text-muted mb-4 text-sm">
-          Últimos 12 meses. Yield on cost = proventos ÷ quanto você pagou pelo ativo.
+          Últimos 12 meses. Yield on cost é o rendimento sobre o que você pagou: proventos ÷ custo
+          do ativo.
         </p>
         <TickerRanking tickers={tickers} money={money} hidden={hidden} />
       </section>
