@@ -28,7 +28,12 @@ export const GLOSSARY: { term: string; meaning: string }[] = [
   {
     term: "Reserva de emergência",
     meaning:
-      "O dinheiro separado para imprevistos. Ela aparece à parte e não entra no patrimônio nem nas metas.",
+      "O dinheiro separado para imprevistos. Fica fora do patrimônio estimado (só investimentos), mas entra no patrimônio líquido.",
+  },
+  {
+    term: "Patrimônio líquido",
+    meaning:
+      "Tudo o que você tem menos o que deve: investimentos, reserva e saldo das contas, menos as faturas de cartão em aberto.",
   },
   {
     term: "Preço teto",
