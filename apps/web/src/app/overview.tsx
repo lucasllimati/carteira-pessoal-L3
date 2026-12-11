@@ -646,7 +646,14 @@ function FinanceCard({
       </div>
     );
   }
-  if (summary.state.kind === "error") return null;
+  if (summary.state.kind === "error") {
+    return (
+      <LoadError
+        message={`Finanças do mês não carregou: ${summary.state.message}`}
+        onRetry={summary.reload}
+      />
+    );
+  }
   const data = summary.state.data;
   if (!data.accounts.some((a) => !a.archived)) return null;
   return (
@@ -686,7 +693,11 @@ function ReserveCard({
   finance: Loaded<api.FinanceSummary>;
 }) {
   if (reserve.state.kind === "loading") {
-    return <div className="bg-surface h-36 animate-pulse rounded-2xl" />;
+    return (
+      <div role="status" className="bg-surface h-36 animate-pulse rounded-2xl">
+        <span className="sr-only">Carregando a reserva…</span>
+      </div>
+    );
   }
   if (reserve.state.kind === "error") {
     return <LoadError message={reserve.state.message} onRetry={reserve.reload} />;
