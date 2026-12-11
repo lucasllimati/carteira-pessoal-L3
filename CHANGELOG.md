@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.55.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.54.0...v1.55.0) (2026-12-11)
+
+
+### Features
+
+* **api:** 12-month rolling average in the income analysis ([6bae616](https://github.com/lucasllimati/carteira-pessoal-L3/commit/6bae61620c609521e2a6a82c34929ded31e9be41))
+* média móvel de 12 meses nos gráficos de proventos ([5f00dcf](https://github.com/lucasllimati/carteira-pessoal-L3/commit/5f00dcfd55d5ee486ad57b22c1c4d82bb84c11f4))
+* **web:** income charts show the 12-month rolling average per month ([5a293a1](https://github.com/lucasllimati/carteira-pessoal-L3/commit/5a293a1bca527c80e66c31e8a9877566b3c62022))
+
 ## [1.54.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.53.0...v1.54.0) (2026-12-11)
 
 
