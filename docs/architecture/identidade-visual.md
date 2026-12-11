@@ -64,6 +64,8 @@ A pessoa escolhe em Conta (ou no atalho "Tema: …" da barra lateral e de Mais).
 - **Botões:** pílulas (`rounded-full`). O principal é verde-mata. Sobre o painel, o principal é ipê.
 - **Celular:** tabelas largas viram cartões (Posições), sem rolagem lateral. A barra inferior marca a aba ativa com um traço ipê.
 - **Títulos de página:** o cabeçalho da moldura mostra o nome da página. Quando a página repetiria o mesmo nome, o `h1` fica só para leitores de tela.
+- **Peças prontas:** cartão, títulos, números (três níveis), botões, ações de linha e campos estão em `apps/web/src/components/ui.ts` e `card.tsx`. Tela nova importa de lá, em vez de redefinir classes (plano `docs/plans/2026-12-11-padronizacao-e-historia.md`, seção 4).
+- **Toque:** em telas de toque (`pointer: coarse`), tudo que se toca tem no mínimo 44 px de altura e os campos têm 16 px, para o iOS não dar zoom ao focar. É uma regra só, no `globals.css`. Com mouse, o tamanho é o das classes. Links dentro de texto corrido ficam do tamanho do texto, exceção que a WCAG 2.5.8 aceita.
 
 ## Evitar
 
