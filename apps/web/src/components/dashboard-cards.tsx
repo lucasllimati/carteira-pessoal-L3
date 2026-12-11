@@ -83,8 +83,8 @@ export function TopOpportunitiesCard({
               <span className="w-32 text-right text-xs tabular-nums">
                 {row.vsAverage !== null
                   ? isNegative(row.vsAverage)
-                    ? `${unsigned(row.vsAverage)} abaixo do PM`
-                    : `${unsigned(row.vsAverage)} acima do PM`
+                    ? `${unsigned(row.vsAverage)} abaixo do preço médio`
+                    : `${unsigned(row.vsAverage)} acima do preço médio`
                   : row.ceilingGap !== null && !isNegative(row.ceilingGap)
                     ? `${unsigned(row.ceilingGap)} abaixo do teto`
                     : row.ceilingGap !== null
@@ -124,17 +124,22 @@ export function TopRecommendationsCard({
       ) : rows.length === 0 ? (
         <p className="text-muted text-sm">Nenhum ativo abaixo da meta e dentro do teto agora.</p>
       ) : (
-        <ol className="divide-line -my-2 divide-y text-sm">
-          {rows.map((row, index) => (
-            <li key={row.ticker} className="flex items-center gap-3 py-2">
-              <span className="text-muted w-5 tabular-nums">{index + 1}º</span>
-              <span className="flex-1 font-semibold">{row.ticker}</span>
-              <span className="text-brand font-semibold tabular-nums">
-                faltam {formatMoney(row.missing, row.currency, hidden)}
-              </span>
-            </li>
-          ))}
-        </ol>
+        <>
+          <ol className="divide-line -my-2 divide-y text-sm">
+            {rows.map((row, index) => (
+              <li key={row.ticker} className="flex items-center gap-3 py-2">
+                <span className="text-muted w-5 tabular-nums">{index + 1}º</span>
+                <span className="flex-1 font-semibold">{row.ticker}</span>
+                <span className="text-brand font-semibold tabular-nums">
+                  faltam {formatMoney(row.missing, row.currency, hidden)}
+                </span>
+              </li>
+            ))}
+          </ol>
+          <p className="text-muted text-xs">
+            Conta pelas suas metas, não é recomendação de compra.
+          </p>
+        </>
       )}
     </section>
   );
@@ -190,7 +195,10 @@ export function AlertsCard({ alerts }: { alerts: Alert[] }) {
         Para fazer
       </h2>
       {alerts.length === 0 ? (
-        <p className="text-muted text-sm">Tudo em dia: metas definidas e nada pendente.</p>
+        <p className="text-muted text-sm">
+          Nada pendente nos investimentos: metas definidas e preços dentro do combinado. Faturas e
+          DARF aparecem nos avisos do topo e na Agenda.
+        </p>
       ) : (
         <ul className="flex flex-col gap-2 text-sm">
           {alerts.map((alert) => (
