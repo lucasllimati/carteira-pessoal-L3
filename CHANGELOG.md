@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.51.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.50.2...v1.51.0) (2026-12-11)
+
+
+### Features
+
+* **web:** totais no topo de Posições e metas por classe depois da lista ([57c46dd](https://github.com/lucasllimati/carteira-pessoal-L3/commit/57c46dd5463d5374f079a13957c61c349625ff75))
+
+
+### Bug Fixes
+
+* **web:** quem só usa Finanças vê os próprios números primeiro na Visão geral ([9e939d1](https://github.com/lucasllimati/carteira-pessoal-L3/commit/9e939d1165e0b5ff295c88ca77f3a717372f593a))
+
 ## [1.50.2](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.50.1...v1.50.2) (2026-12-11)
 
 
