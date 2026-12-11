@@ -68,7 +68,7 @@ Também altos, fora do top 10: metas em três telas e sem ritmo real (U, I; ver 
 | --- | --- | --- | --- |
 | Metas em três telas: página única com abas (patrimônio e renda, por ativo, objetivos) e cartão-resumo na Visão geral | Alta | G | `net-worth-card.tsx:263`, `metas/magic-view.tsx:95`, `objetivos/objectives-view.tsx:33` |
 | Erros silenciosos em `FinanceCard` e `GoalsCard`; esqueleto da reserva sem `role="status"` | Média | P | `overview.tsx:649`, `goals-card.tsx:33` |
-| Análise com 13 blocos sem índice; filtro de classe não vale para Composição e Concentração | Média | M | `analise/analysis-view.tsx:73` |
+| Análise com 13 blocos sem índice; filtro de classe não vale para Composição e Concentração (feito: índice e aviso do filtro) | Média | M | `analise/analysis-view.tsx:73` |
 | Posições sem totais no topo; metas por classe abrem antes da lista (feito) | Média | M | `carteira/positions-view.tsx:69` |
 | Links de texto com cerca de 20 px de altura; abas de Finanças sem indício de rolagem | Média | P | `objetivos/objectives-view.tsx:201`, `financas/finance-view.tsx:106` |
 | Quem só usa Finanças vê primeiro "Por onde você quer começar?" (feito) | Média | P | `overview.tsx:87` |
