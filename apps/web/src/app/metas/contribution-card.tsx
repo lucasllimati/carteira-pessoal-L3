@@ -38,9 +38,12 @@ export function ContributionCard({
   const per = basis === "last_payment" ? "por pagamento" : "por mês";
 
   return (
-    <section aria-labelledby="aporte" className="bg-surface flex flex-col gap-4 rounded-2xl p-5">
+    <section
+      aria-labelledby="aporte"
+      className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6"
+    >
       <div>
-        <h2 id="aporte" className="font-display text-xl font-semibold">
+        <h2 id="aporte" className="font-display text-lg font-semibold">
           Tenho um valor para aportar
         </h2>
         <p className="text-muted max-w-prose text-sm">

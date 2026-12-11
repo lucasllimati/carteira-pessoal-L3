@@ -67,7 +67,8 @@ export function HoldingsView() {
       </div>
 
       {holdings.state.kind === "loading" && (
-        <div className="flex flex-col gap-3">
+        <div role="status" className="flex flex-col gap-3">
+          <span className="sr-only">Carregando os investimentos…</span>
           {[0, 1, 2].map((i) => (
             <div key={i} className="bg-surface h-20 animate-pulse rounded-2xl" />
           ))}
@@ -177,7 +178,7 @@ function HoldingsList({
         );
       })}
       {closed.length > 0 && (
-        <details className="bg-surface rounded-2xl p-5">
+        <details className="bg-surface rounded-2xl p-5 sm:p-6">
           <summary className="cursor-pointer font-semibold">Encerrados ({closed.length})</summary>
           <ul className="divide-line mt-3 divide-y">
             {closed.map((holding) => (
@@ -224,7 +225,7 @@ function CurrencyGroup({
         <div className="bg-surface flex flex-col gap-1 rounded-2xl p-4 sm:p-5">
           {/* Só o que está no patrimônio: a reserva mostra o rendimento dela ao lado. */}
           <dt className="text-muted text-sm">Rendimento no patrimônio</dt>
-          <dd className="text-lg">
+          <dd className="font-display text-2xl font-semibold tabular-nums">
             <SignedMoney
               amount={sum(outside, "yield_amount")}
               currency={currency}
@@ -234,7 +235,7 @@ function CurrencyGroup({
         </div>
         <div className="bg-surface flex flex-col gap-1 rounded-2xl p-4 sm:p-5">
           <dt className="text-muted text-sm">Na reserva</dt>
-          <dd className="font-display text-lg font-semibold tabular-nums">
+          <dd className="font-display text-2xl font-semibold tabular-nums">
             {formatMoney(sum(reserve, "current_value"), currency, hidden)}
           </dd>
           {reserve.length > 0 && (
@@ -275,9 +276,7 @@ function ClassBlock({
 }) {
   return (
     <div className="flex flex-col gap-2">
-      <h3 className="text-muted text-sm font-semibold tracking-wide uppercase">
-        {CLASS_LABEL[assetClass]}
-      </h3>
+      <h3 className="text-muted text-sm font-semibold">{CLASS_LABEL[assetClass]}</h3>
       <ul className="bg-surface divide-line divide-y overflow-hidden rounded-2xl">
         {holdings.map((holding) => (
           <HoldingRow key={holding.id} holding={holding} hidden={hidden} onOpen={onOpen} />

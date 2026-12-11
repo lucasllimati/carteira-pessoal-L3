@@ -56,7 +56,7 @@ function Lending({ hidden, offline }: { hidden: boolean; offline: boolean }) {
   }
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       <h1 className="sr-only">Aluguel de ações</h1>
       <p className="text-muted max-w-prose">
         O que você emprestou e quanto rendeu, pelas notas de empréstimo da corretora. As ações
@@ -79,7 +79,7 @@ function Lending({ hidden, offline }: { hidden: boolean; offline: boolean }) {
       )}
       {lending.state.kind === "ready" &&
         (lending.state.data.settlements.length === 0 ? (
-          <p className="bg-surface text-muted rounded-2xl p-5 text-sm">
+          <p className="bg-surface text-muted rounded-2xl p-5 text-sm sm:p-6">
             Nenhum contrato ainda. Envie acima a primeira nota de empréstimo.
           </p>
         ) : (

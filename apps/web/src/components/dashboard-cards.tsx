@@ -7,9 +7,9 @@ import { buyRecommendations, opportunities } from "@/lib/analysis";
 import type { Position, WatchItem } from "@/lib/api";
 import type { CurrencyCode } from "@/lib/format";
 import { formatMoney, formatPercent, isNegative } from "@/lib/format";
-import { CARD } from "./ui";
+import { BTN_LINK, CARD } from "./ui";
 
-const LINK = "text-brand text-sm font-medium underline-offset-4 hover:underline";
+const LINK = BTN_LINK;
 const TOP = 5;
 
 function CardHeader({

@@ -153,7 +153,7 @@ function Report({ report, reload }: { report: MagicReport; reload: () => Promise
       />
 
       <section aria-labelledby="ativos-metas" className="flex flex-col gap-4">
-        <h2 id="ativos-metas" className="font-display text-2xl font-semibold">
+        <h2 id="ativos-metas" className="font-display text-xl font-semibold">
           Por ativo
         </h2>
         <div className="flex flex-wrap items-center gap-2">

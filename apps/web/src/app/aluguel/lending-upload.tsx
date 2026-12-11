@@ -58,7 +58,7 @@ export function LendingUpload({
   return (
     <section
       aria-labelledby={`${id}-title`}
-      className="bg-surface flex flex-col gap-4 rounded-2xl p-5"
+      className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6"
     >
       <div>
         <h2 id={`${id}-title`} className="font-display text-lg font-semibold">

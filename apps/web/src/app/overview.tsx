@@ -54,6 +54,7 @@ import {
   formatPercent,
   toChartNumber,
 } from "@/lib/format";
+import { BTN_LINK } from "@/components/ui";
 
 export function Overview() {
   const { data, hidden, status, offline, quotes, activePortfolio, activePortfolioId } =
@@ -195,7 +196,7 @@ export function Overview() {
       <DarfAlertCard />
       {netWorthOnTop && (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-          <div className="flex flex-col gap-4 xl:col-span-8">
+          <div className="flex flex-col gap-6 xl:col-span-8">
             {netWorth}
             <ReturnsSnapshot hasDollars={hasDollars} />
           </div>
@@ -219,7 +220,7 @@ export function Overview() {
       {/* Sem cotações, o convite fica só no "Hoje no mercado" (antes aparecia três vezes). */}
       {quotes && <MarketTape />}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-        <div className="flex flex-col gap-4 xl:col-span-8">
+        <div className="flex flex-col gap-6 xl:col-span-8">
           <Hero
             summary={summary}
             currencies={currencies}
@@ -243,10 +244,10 @@ export function Overview() {
       )}
       {netWorthOnTop && <NetWorthHistoryCard hidden={hidden} summary={summary} />}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-        <div className="xl:col-span-8">
+        <div className="flex flex-col *:flex-1 xl:col-span-8">
           <EvolutionCard currency={currency} assetClass={null} hidden={hidden} quotes={quotes} />
         </div>
-        <div className="flex flex-col gap-6 xl:col-span-4">
+        <div className="flex flex-col gap-6 *:flex-1 xl:col-span-4">
           <WhereCard positions={positions} classes={classes} currency={currency} hidden={hidden} />
         </div>
       </div>
@@ -582,10 +583,7 @@ function IncomeCard({
         <h2 id="proventos-resumo" className="font-display text-lg font-semibold">
           Proventos
         </h2>
-        <Link
-          href="/proventos"
-          className="text-brand text-sm font-medium underline-offset-4 hover:underline"
-        >
+        <Link href="/proventos" className={BTN_LINK}>
           Ver tudo
         </Link>
       </div>
@@ -717,10 +715,7 @@ function FinanceCard({
           <BudgetIcon className="text-brand size-5" />
           Finanças do mês
         </h2>
-        <Link
-          href="/financas"
-          className="text-brand text-sm font-medium underline-offset-4 hover:underline"
-        >
+        <Link href="/financas" className={BTN_LINK}>
           Abrir Finanças
         </Link>
       </div>
@@ -770,10 +765,7 @@ function ReserveCard({
           <ReserveIcon className="text-brand size-5" />
           Reserva de emergência
         </h2>
-        <Link
-          href="/reserva"
-          className="text-brand text-sm font-medium underline-offset-4 hover:underline"
-        >
+        <Link href="/reserva" className={BTN_LINK}>
           {overview ? "Ver reserva" : "Criar"}
         </Link>
       </div>

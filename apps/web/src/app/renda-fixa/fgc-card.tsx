@@ -25,7 +25,10 @@ export function FgcCard({ holdings, hidden }: { holdings: Holding[]; hidden: boo
   if (result.groups.length + result.noIssuer.length + result.unclear.length === 0) return null;
 
   return (
-    <section aria-labelledby="fgc" className="bg-surface flex flex-col gap-4 rounded-2xl p-5">
+    <section
+      aria-labelledby="fgc"
+      className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6"
+    >
       <div>
         <h2 id="fgc" className="font-display text-lg font-semibold">
           Cobertura do FGC

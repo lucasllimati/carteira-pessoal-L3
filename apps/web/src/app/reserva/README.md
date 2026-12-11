@@ -3,7 +3,7 @@
 | Arquivo | Para que serve |
 | --- | --- |
 | `page.tsx` | Rota e título; `instant = false` porque só aparece com sessão. |
-| `reserve-view.tsx` | A tela da reserva, descrita abaixo. Fora da carteira principal, mostra que a reserva fica na principal, com o botão **Usar a carteira principal**, e não lista nem cadastra nada (ADR 0009). |
+| `reserve-view.tsx` | A tela da reserva, descrita abaixo. Fora da carteira principal, mostra que a reserva fica na principal, com o botão **Usar a carteira principal**, e não lista nem cadastra nada (ADR 0009). Títulos com `font-display`; esqueleto com `role="status"`. |
 
 ## O que a tela mostra
 

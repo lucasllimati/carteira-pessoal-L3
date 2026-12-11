@@ -8,6 +8,7 @@ import type { Position } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
 
 import { Tags } from "./tags";
+import { BTN_LINK } from "@/components/ui";
 
 /**
  * O que comprar para rebalancear: ativos abaixo da meta deles na classe e que não
@@ -41,10 +42,7 @@ export function RecommendationsCard({
             Abaixo da meta na classe e sem passar do preço teto, pelo que falta.
           </p>
         </div>
-        <Link
-          href="/carteira"
-          className="text-brand text-sm font-medium underline-offset-4 hover:underline"
-        >
+        <Link href="/carteira" className={BTN_LINK}>
           Planejar aporte
         </Link>
       </div>
