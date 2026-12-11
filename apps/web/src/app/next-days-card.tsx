@@ -1,9 +1,8 @@
 "use client";
 
-import Link from "next/link";
+import { Card, CardHeader } from "@/components/card";
 
 import { useDarfAttention } from "@/components/darf-attention";
-import { CalendarIcon } from "@/components/icons";
 import { LoadError } from "@/components/load-error";
 import { useResource } from "@/components/use-resource";
 import { buildAgenda, nextDays, type AgendaItem } from "@/lib/agenda";
@@ -46,20 +45,18 @@ export function NextDaysCard({ hidden }: { hidden: boolean }) {
   const { items, more } = nextDays(agenda);
 
   return (
-    <section
-      aria-labelledby="proximos-dias"
-      className="bg-surface flex h-full flex-col gap-3 rounded-2xl p-5"
-    >
-      <h2 id="proximos-dias" className="flex items-center gap-2 font-semibold">
-        <CalendarIcon className="text-brand size-5" />
-        Próximos 7 dias
-      </h2>
+    <Card labelledBy="proximos-dias" className="h-full">
+      <CardHeader
+        id="proximos-dias"
+        title="Próximos 7 dias"
+        action={{ label: more > 0 ? `Ver agenda (mais ${more})` : "Ver agenda", href: "/agenda" }}
+      />
       {items.length === 0 ? (
         <p className="text-muted text-sm">Nada vencendo nem para receber nos próximos 7 dias.</p>
       ) : (
         <ul className="divide-line flex flex-col divide-y text-sm">
           {items.map((item) => (
-            <li key={item.id} className="flex items-baseline justify-between gap-3 py-2">
+            <li key={item.id} className="flex items-baseline justify-between gap-3 py-3">
               <span className="min-w-0">
                 <span className="text-muted tabular-nums">
                   {DAY.format(new Date(`${item.date}T00:00:00Z`))}
@@ -84,12 +81,6 @@ export function NextDaysCard({ hidden }: { hidden: boolean }) {
       {state.data.failed.length > 0 && (
         <p className="text-muted text-xs">Sem {state.data.failed.join(", ")} agora.</p>
       )}
-      <Link
-        href="/agenda"
-        className="text-brand mt-auto inline-flex min-h-11 items-center text-sm font-medium underline-offset-4 hover:underline"
-      >
-        {more > 0 ? `Ver agenda (mais ${more})` : "Ver agenda"}
-      </Link>
-    </section>
+    </Card>
   );
 }

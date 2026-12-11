@@ -57,7 +57,7 @@ export function AnalysisView() {
   if (data.positions.length === 0 && data.realized.length === 0) {
     // Sem carteira ainda: o convite para importar e a lista de quem só quer acompanhar.
     return (
-      <div className="flex flex-col gap-8">
+      <div className="flex flex-col gap-6">
         <h1 className="sr-only">Análise</h1>
         <EmptyPortfolio />
         <WatchlistCard state={watch.state} reload={watch.reload} currency="BRL" hidden={hidden} />
@@ -76,7 +76,7 @@ export function AnalysisView() {
   const usdNetWorth = data.summary.find((s) => s.currency === "USD")?.net_worth;
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="sr-only">Análise</h1>
@@ -214,7 +214,7 @@ export function AnalysisView() {
         currency={currency}
         hidden={hidden}
       />
-      <div className="grid gap-8 lg:grid-cols-2">
+      <div className="grid items-stretch gap-6 lg:grid-cols-2">
         <Anchor id="oportunidades">
           <OpportunitiesCard
             positions={positions}
@@ -275,16 +275,16 @@ function Totals({
   const returns = positions.flatMap((p) => (p.total_return === null ? [] : [p.total_return]));
   const missing = positions.filter((p) => p.market_value === null).length;
   return (
-    <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <dl className="grid grid-cols-2 gap-3 xl:grid-cols-4">
       <Kpi label="Valor aplicado" value={formatMoney(invested, currency, hidden)} />
       <Kpi
         label={quotes ? "Valor de mercado" : "Valor atual (pelo custo)"}
         value={formatMoney(current, currency, hidden)}
         hint={quotes && missing > 0 ? `${missing} ativo(s) sem cotação, pelo custo` : undefined}
       />
-      <div className="bg-surface flex flex-col gap-1 rounded-2xl p-4">
+      <div className="bg-surface flex flex-col gap-1 rounded-2xl p-4 sm:p-5">
         <dt className="text-muted text-sm">Resultado com proventos</dt>
-        <dd className="text-lg">
+        <dd className="font-display text-2xl font-semibold tabular-nums">
           {returns.length === 0 ? (
             <span className="text-muted text-sm">precisa das cotações</span>
           ) : (
@@ -302,9 +302,9 @@ function Totals({
 
 function Kpi({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
-    <div className="bg-surface flex flex-col gap-1 rounded-2xl p-4">
+    <div className="bg-surface flex flex-col gap-1 rounded-2xl p-4 sm:p-5">
       <dt className="text-muted text-sm">{label}</dt>
-      <dd className="text-lg font-semibold tabular-nums">{value}</dd>
+      <dd className="font-display text-2xl font-semibold tabular-nums">{value}</dd>
       {hint && <dd className="text-muted text-xs">{hint}</dd>}
     </div>
   );
@@ -312,14 +312,14 @@ function Kpi({ label, value, hint }: { label: string; value: string; hint?: stri
 
 function AnalysisSkeleton() {
   return (
-    <div className="flex flex-col gap-8" aria-busy="true" aria-label="Carregando a análise">
+    <div className="flex flex-col gap-6" aria-busy="true" aria-label="Carregando a análise">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[0, 1, 2, 3].map((key) => (
           <div key={key} className="bg-surface h-20 animate-pulse rounded-2xl" />
         ))}
       </div>
       <div className="bg-surface h-72 animate-pulse rounded-2xl" />
-      <div className="grid gap-8 lg:grid-cols-2">
+      <div className="grid gap-6 lg:grid-cols-2">
         <div className="bg-surface h-64 animate-pulse rounded-2xl" />
         <div className="bg-surface h-64 animate-pulse rounded-2xl" />
       </div>
@@ -330,7 +330,7 @@ function AnalysisSkeleton() {
 /** Alvo de um link do índice "Nesta página" (a margem deixa o cabeçalho fixo de fora). */
 function Anchor({ id, children }: { id: string; children: React.ReactNode }) {
   return (
-    <div id={id} className="scroll-mt-24">
+    <div id={id} className="flex scroll-mt-24 flex-col *:flex-1">
       {children}
     </div>
   );

@@ -93,7 +93,8 @@ export function IncomeView() {
       </div>
 
       {income.state.kind === "loading" && (
-        <div className="grid gap-4 sm:grid-cols-4">
+        <div role="status" className="grid gap-3 sm:grid-cols-4">
+          <span className="sr-only">Carregando os proventos…</span>
           {[0, 1, 2, 3].map((i) => (
             <div key={i} className="bg-surface h-24 animate-pulse rounded-2xl" />
           ))}
@@ -106,7 +107,10 @@ export function IncomeView() {
         (income.state.data.events.length === 0 ? (
           <>
             {income.state.data.announced.length > 0 && (
-              <section aria-label="Proventos a caminho" className="bg-surface rounded-2xl p-5">
+              <section
+                aria-label="Proventos a caminho"
+                className="bg-surface rounded-2xl p-5 sm:p-6"
+              >
                 <AnnouncedList items={income.state.data.announced} hidden={hidden} />
               </section>
             )}
@@ -210,7 +214,7 @@ function IncomeDashboard({
         <CurrencySwitch options={currencies} value={currency} onChange={setChosen} tone="surface" />
       </div>
       {summary && (
-        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <dl className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           <Kpi label="Últimos 12 meses" value={money(summary.last_12_months)} highlight />
           <Kpi
             label="Média por mês"

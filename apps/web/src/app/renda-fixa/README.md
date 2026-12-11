@@ -3,8 +3,8 @@
 | Arquivo | Para que serve |
 | --- | --- |
 | `page.tsx` | Rota e título; `instant = false` porque só aparece com sessão; `Suspense` por causa do `?novo=1`. |
-| `holdings-view.tsx` | A tela de investimentos acompanhados pelo valor, descrita abaixo. |
-| `fgc-card.tsx` | Cobertura do FGC por banco emissor, o que passa do limite, o que fica fora e o que o app não sabe classificar (`lib/fgc.ts`); com os valores ocultos, não diz quem passou nem ordena por valor. |
+| `holdings-view.tsx` | A tela de investimentos acompanhados pelo valor, descrita abaixo. Os três números do topo no mesmo tamanho (o primeiro em verde, número principal da tela); grupos sem caixa alta; esqueleto com `role="status"`. |
+| `fgc-card.tsx` | Cobertura do FGC por banco emissor, o que passa do limite, o que fica fora e o que o app não sabe classificar (`lib/fgc.ts`); com os valores ocultos, não diz quem passou nem ordena por valor. Cartão no padrão (`p-5 sm:p-6`). |
 | `maturity-card.tsx` | "Quando o dinheiro volta": saldo por prazo de vencimento (`lib/maturity-ladder.ts`). |
 
 ## O que a tela mostra

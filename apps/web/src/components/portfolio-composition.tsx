@@ -128,7 +128,7 @@ function GainWaterfall({
         <Hidden />
       ) : (
         <figure aria-label="De onde veio o ganho" className="flex flex-col gap-2">
-          <div aria-hidden="true" className="relative h-48">
+          <div aria-hidden="true" className="relative h-56">
             <div
               className="border-muted/50 absolute inset-x-0 border-t"
               style={{ top: `${y(0)}%` }}

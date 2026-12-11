@@ -52,7 +52,10 @@ export function GoalsCard({
     await goals.reload();
   };
   return (
-    <section aria-labelledby="metas" className="bg-surface flex flex-col gap-4 rounded-2xl p-5">
+    <section
+      aria-labelledby="metas"
+      className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6"
+    >
       <h2 id="metas" className="font-display text-lg font-semibold">
         Metas
       </h2>

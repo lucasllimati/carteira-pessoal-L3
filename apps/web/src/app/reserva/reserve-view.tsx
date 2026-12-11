@@ -55,7 +55,7 @@ function ReserveOnlyInMain() {
     <div className="flex flex-col gap-6">
       <h1 className="sr-only">Reserva de emergência</h1>
       <section className="bg-surface flex max-w-2xl flex-col gap-3 rounded-2xl p-5 sm:p-6">
-        <h2 className="text-lg font-semibold">A reserva fica na carteira principal</h2>
+        <h2 className="font-display text-lg font-semibold">A reserva fica na carteira principal</h2>
         <p className="text-muted text-sm">
           A reserva de emergência é dinheiro de verdade, então ela e a meta dela ficam só na
           carteira principal{main ? ` (${main.name})` : ""}, junto com o imposto de renda. As outras
@@ -91,7 +91,9 @@ function MainReserveView() {
     <div className="flex flex-col gap-6">
       <h1 className="sr-only">Reserva de emergência</h1>
       {(reserve.state.kind === "loading" || holdings.state.kind === "loading") && (
-        <div className="bg-surface h-56 animate-pulse rounded-[28px]" />
+        <div role="status" className="bg-surface h-56 animate-pulse rounded-[28px]">
+          <span className="sr-only">Carregando a reserva…</span>
+        </div>
       )}
       {reserve.state.kind === "error" && (
         <LoadError message={reserve.state.message} onRetry={reserve.reload} />

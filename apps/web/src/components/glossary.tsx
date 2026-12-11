@@ -3,7 +3,7 @@ import { GLOSSARY } from "@/lib/glossary";
 /** O que cada termo da tela quer dizer, recolhido para não pesar. */
 export function Glossary() {
   return (
-    <details className="bg-surface rounded-2xl p-5">
+    <details className="bg-surface rounded-2xl p-5 sm:p-6">
       <summary className="text-brand cursor-pointer text-sm font-medium">
         O que significam estes termos?
       </summary>

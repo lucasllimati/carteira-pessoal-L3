@@ -75,7 +75,7 @@ export function OutlookCard({
   return (
     <section
       aria-labelledby="proventos-pela-frente"
-      className="bg-surface flex flex-col gap-4 rounded-2xl p-5"
+      className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6"
     >
       <div>
         <h2 id="proventos-pela-frente" className="font-display text-lg font-semibold">

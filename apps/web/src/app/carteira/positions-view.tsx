@@ -70,7 +70,7 @@ export function PositionsView() {
   const targetsSum = selected ? tickerTargetsSum(data.ticker_targets, currency, selected) : null;
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       <h1 className="sr-only">Posições</h1>
       {data.positions.some((p) => p.cost_pending) && (
         <p className="bg-warn-bg text-warn-ink rounded-2xl p-4 text-sm">
@@ -87,7 +87,7 @@ export function PositionsView() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2
               id="ativos"
-              className="font-display flex items-baseline gap-2 text-2xl font-semibold"
+              className="font-display flex items-baseline gap-2 text-xl font-semibold"
             >
               Ativos
               <span className="text-muted font-sans text-sm font-normal">
@@ -337,7 +337,7 @@ function PositionsSkeleton() {
       role="status"
       aria-busy="true"
       aria-label="Carregando as posições"
-      className="flex flex-col gap-8"
+      className="flex flex-col gap-6"
     >
       <div className="bg-surface h-40 animate-pulse rounded-2xl" />
       <div className="bg-surface h-10 w-2/3 animate-pulse rounded-full" />
@@ -407,10 +407,7 @@ function ViewSwitch({ value, onChange }: { value: View; onChange: (view: View) =
 function SalesSection({ sales, hidden }: { sales: Sale[]; hidden: boolean }) {
   return (
     <section aria-labelledby="vendas">
-      <h2
-        id="vendas"
-        className="font-display mb-3 flex items-baseline gap-2 text-2xl font-semibold"
-      >
+      <h2 id="vendas" className="font-display mb-3 flex items-baseline gap-2 text-xl font-semibold">
         Vendas
         <span className="text-muted font-sans text-sm font-normal">
           {sales.length} {sales.length === 1 ? "venda" : "vendas"}
