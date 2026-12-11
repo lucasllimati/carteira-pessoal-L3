@@ -10,6 +10,7 @@ import {
   returnStats,
   tradeStats,
   yieldStats,
+  rollingAverages,
 } from "./chart-stats";
 
 const point = (date: string, invested: string, gain: string, income: string) => ({
@@ -205,5 +206,30 @@ describe("outlookParts", () => {
 
   it("sem meses, tudo zero", () => {
     expect(outlookParts([])).toEqual({ recorded: "0.00", estimated: "0.00", announced: "0.00" });
+  });
+});
+
+describe("rollingAverages", () => {
+  it("averages the twelve months ending at each month, fewer at the start", () => {
+    const months = ["10.00", "20.00", "30.00"].map((amount, i) => ({
+      key: `2026-0${i + 1}`,
+      amount,
+    }));
+
+    expect(rollingAverages(months)).toEqual([
+      { amount: "10.00", months: 1 },
+      { amount: "15.00", months: 2 },
+      { amount: "20.00", months: 3 },
+    ]);
+  });
+
+  it("drops what is older than twelve months", () => {
+    const months = Array.from({ length: 13 }, (_, i) => ({
+      key: String(i),
+      amount: i === 0 ? "120.00" : "12.00",
+    }));
+
+    expect(rollingAverages(months).at(-1)).toEqual({ amount: "12.00", months: 12 });
+    expect(rollingAverages(months)[11]).toEqual({ amount: "21.00", months: 12 });
   });
 });

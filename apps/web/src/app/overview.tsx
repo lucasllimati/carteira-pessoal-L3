@@ -43,6 +43,7 @@ import { progressPercent, subtractMoney, sumMoney } from "@/lib/decimal";
 import { currentMonth } from "@/lib/finance";
 import { todayIso } from "@/lib/forms";
 import { monthsLabel, realSpending, reserveMonths } from "@/lib/insights";
+import { rollingAverages } from "@/lib/chart-stats";
 import type { CurrencyCode } from "@/lib/format";
 import {
   formatCompactMoney,
@@ -537,13 +538,13 @@ function IncomeCard({
   const { state, reload } = income;
   const summary =
     state.kind === "ready" ? state.data.summary.find((s) => s.currency === currency) : undefined;
-  const months =
+  // Até o mês atual: o que ainda vai cair não é "recebido" nem empurra a janela. O
+  // histórico inteiro serve à média móvel; o gráfico mostra os últimos 12 meses.
+  const history =
     state.kind === "ready"
-      ? // Até o mês atual: o que ainda vai cair não é "recebido" nem empurra a janela.
-        state.data.months
-          .filter((m) => m.currency === currency && m.month <= currentMonth())
-          .slice(-12)
+      ? state.data.months.filter((m) => m.currency === currency && m.month <= currentMonth())
       : [];
+  const months = history.slice(-12);
 
   // O que ainda vai cair neste mês, empilhado sobre o recebido (o resto está em Proventos).
   const today = todayIso();
@@ -561,9 +562,15 @@ function IncomeCard({
         )
       : "0.00";
   // A série da API soma o mês inteiro: no mês atual, o recebido é ela menos o que falta cair.
-  const received = months.map((m) =>
+  const receivedAll = history.map((m) =>
     m.month === currentMonth() ? subtractMoney(m.amount, stillThisMonth) : m.amount,
   );
+  const received = receivedAll.slice(-12);
+  // Média móvel: em cada mês, a média dos 12 meses que terminam nele (menos no começo do
+  // histórico). Mostra a tendência, em vez de um traço igual em todas as colunas.
+  const rolling = rollingAverages(
+    history.map((m, i) => ({ key: m.month, amount: receivedAll[i] })),
+  ).slice(-12);
   const values = months.map((m, i) => ({
     got: toChartNumber(received[i]),
     soon: m.month === currentMonth() ? toChartNumber(stillThisMonth) : 0,
@@ -623,13 +630,13 @@ function IncomeCard({
             barClass="max-w-14"
             maxLabels={12}
             stacked
-            ariaLabel="Proventos dos últimos 12 meses, com a média e o que falta cair no mês"
+            ariaLabel="Proventos dos últimos 12 meses, com a média móvel de 12 meses e o que falta cair no mês"
             series={[
               { name: "Recebido", colorClass: "bg-series-1" },
               { name: "A receber neste mês", colorClass: "bg-series-2" },
-              { name: "Média de 12 meses", colorClass: "bg-ink", kind: "mark" },
+              { name: "Média dos 12 meses até o mês", colorClass: "bg-ink", kind: "mark" },
             ]}
-            markers={months.map(() => toChartNumber(summary.monthly_average))}
+            markers={rolling.map((r) => toChartNumber(r.amount))}
             valueLabels={months.map((m, i) => {
               const current = m.month === currentMonth();
               if (hidden || (!current && values[i].got !== best) || best === 0) return null;
@@ -644,10 +651,15 @@ function IncomeCard({
               texts: [
                 formatMoney(m.amount, currency, hidden),
                 formatMoney(m.month === currentMonth() ? stillThisMonth : "0.00", currency, hidden),
-                formatMoney(summary.monthly_average, currency, hidden),
+                formatMoney(rolling[i].amount, currency, hidden) +
+                  (rolling[i].months < 12 ? ` (${rolling[i].months} meses)` : ""),
               ],
             }))}
           />
+          <p className="text-muted text-xs">
+            O traço de cada mês é a média dos 12 meses que terminam nele: subindo, a renda está
+            crescendo. No começo do histórico, a média usa os meses que existem.
+          </p>
         </>
       )}
     </section>

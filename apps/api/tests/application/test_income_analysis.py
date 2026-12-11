@@ -162,3 +162,47 @@ def test_a_long_period_is_refused_without_listing_its_months(
 
     with pytest.raises(InvalidPeriodError, match="30 anos"):
         analyze_income(EVENTS, CLASSES, period("1900-01", "9999-12"))
+
+
+def rolling(result: income_analysis.IncomeAnalysis, currency: Currency = BRL) -> list:
+    return [
+        (str(r.month), r.amount.amount, r.months)
+        for r in result.rolling_average
+        if r.currency == currency
+    ]
+
+
+def test_the_rolling_average_ends_in_each_month_and_counts_only_months_since_the_first() -> None:
+    # Dezembro de 2025 (99) fica fora do período, mas entra na média que termina em 2026.
+    result = analyze_income(EVENTS, CLASSES, period())
+
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        february = Decimal(169) / 3
+    assert rolling(result) == [
+        ("2026-01", Decimal("69.5"), 2),  # (99 + 40) / 2 meses desde dezembro
+        ("2026-02", february, 3),
+        ("2026-03", Decimal("47.25"), 4),  # 189 / 4
+    ]
+
+
+def test_the_rolling_average_uses_at_most_the_last_twelve_months() -> None:
+    events = [
+        event("2025-01-10", "ITSA4", IncomeKind.DIVIDEND, "120.00"),  # 13 meses antes
+        event("2026-01-10", "ITSA4", IncomeKind.DIVIDEND, "24.00"),
+    ]
+
+    result = analyze_income(events, CLASSES, period("2026-01", "2026-01"))
+
+    assert rolling(result) == [("2026-01", Decimal(2), 12)]  # só 24, em 12 meses
+
+
+def test_the_rolling_average_follows_the_filters_and_skips_months_before_any_income() -> None:
+    result = analyze_income(
+        EVENTS, CLASSES, period("2025-11", "2026-03", tickers=frozenset({"HGLG11"}))
+    )
+
+    assert rolling(result) == [
+        ("2026-01", Decimal(30), 1),
+        ("2026-02", Decimal(30), 2),
+        ("2026-03", Decimal(20), 3),
+    ]
