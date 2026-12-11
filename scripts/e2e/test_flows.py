@@ -39,7 +39,7 @@ def test_login_opens_the_app(chrome_page: Page, account: str) -> None:
     _login(chrome_page, account, PASSWORD)
 
     expect(chrome_page.get_by_role("heading", name="Entrar na sua carteira")).to_be_hidden()
-    expect(chrome_page.get_by_role("link", name="Importar").first).to_be_visible()
+    expect(chrome_page.get_by_role("link", name="Compras e vendas").first).to_be_visible()
 
 
 def test_import_the_synthetic_csv_once(person: Person) -> None:

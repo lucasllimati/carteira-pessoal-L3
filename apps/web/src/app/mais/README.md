@@ -2,4 +2,4 @@
 
 | Arquivo | Para que serve |
 | --- | --- |
-| `page.tsx` | Menu do celular em três grupos, nesta ordem: "Dia a dia" (Finanças, Agenda, Objetivos), "Carteira" (Proventos, que saiu da barra de baixo para dar lugar a Finanças; Análise e oportunidades, Metas, Aluguel, Imposto de renda, Fechamento do mês, Renda fixa e outros, Reserva, Compras e vendas, Importar, Carteiras, Família) e "Sua conta" (Conta e privacidade, tema, Sair). No desktop isso fica no menu lateral. O item "Imposto de renda" mostra o selo de DARF que pede atenção e Finanças o de orçamento. |
+| `page.tsx` | Menu do celular montado de `components/nav-items.ts`: "Dia a dia" e "Investimentos" com o nome e uma linha do que tem em cada tela (sem repetir o que já está na barra de baixo), e "Sua conta" com Carteiras e família, Conta e privacidade, o atalho de tema e Sair. Selos de DARF (Imposto) e de orçamento (Finanças). |

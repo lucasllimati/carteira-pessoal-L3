@@ -1,0 +1,169 @@
+/**
+ * A lista única de navegação: barra lateral, "Mais" do celular, "Ir para…" (Ctrl/⌘ + K),
+ * título do cabeçalho e as abas no topo das telas agrupadas saem daqui.
+ */
+import {
+  AccountIcon,
+  AnalysisIcon,
+  BudgetIcon,
+  CalendarIcon,
+  EntriesIcon,
+  FixedIncomeIcon,
+  FlagIcon,
+  IncomeIcon,
+  MonthCloseIcon,
+  MoreIcon,
+  OverviewIcon,
+  PositionsIcon,
+  TaxIcon,
+  WalletIcon,
+} from "./icons";
+
+export type NavItem = {
+  href: string;
+  label: string;
+  /** Uma linha do que tem lá dentro, para a lista do "Mais" no celular. */
+  hint?: string;
+  /** Telas filhas que acendem este item (elas aparecem como abas no topo). */
+  also?: readonly string[];
+  Icon: (props: { className?: string }) => React.ReactNode;
+};
+
+export type Tab = { href: string; label: string };
+
+export const OVERVIEW: NavItem = { href: "/", label: "Visão geral", Icon: OverviewIcon };
+export const POSITIONS: NavItem = {
+  href: "/carteira",
+  label: "Posições",
+  hint: "Ativos e metas por ativo",
+  also: ["/metas"],
+  Icon: PositionsIcon,
+};
+export const FINANCES: NavItem = {
+  href: "/financas",
+  label: "Finanças",
+  hint: "Contas, cartões e gastos",
+  Icon: BudgetIcon,
+};
+export const PORTFOLIOS: NavItem = {
+  href: "/carteiras",
+  label: "Carteiras e família",
+  hint: "Outras carteiras e compartilhar com a família",
+  also: ["/familia"],
+  Icon: WalletIcon,
+};
+export const MORE: NavItem = { href: "/mais", label: "Mais", Icon: MoreIcon };
+export const ACCOUNT: NavItem = {
+  href: "/conta",
+  label: "Conta e privacidade",
+  Icon: AccountIcon,
+};
+
+/**
+ * Grupos da barra lateral pelo que a pessoa procura: os investimentos e o dinheiro do dia a
+ * dia. Telas irmãs viram abas de um item só (Reserva dentro de Renda fixa, Aluguel dentro de
+ * Proventos…), para o menu caber sem rolar. Carteiras e família ficam no rodapé, com a conta.
+ */
+export const GROUPS: { label: string | null; items: NavItem[] }[] = [
+  { label: null, items: [OVERVIEW] },
+  {
+    label: "Investimentos",
+    items: [
+      POSITIONS,
+      {
+        href: "/renda-fixa",
+        label: "Renda fixa e reserva",
+        hint: "Tesouro, CDB, cripto, saldos e a reserva de emergência",
+        also: ["/reserva"],
+        Icon: FixedIncomeIcon,
+      },
+      {
+        href: "/proventos",
+        label: "Proventos",
+        hint: "Dividendos, JCP, rendimentos e aluguel de ações",
+        also: ["/aluguel"],
+        Icon: IncomeIcon,
+      },
+      {
+        href: "/analise",
+        label: "Análise",
+        hint: "Oportunidades, riscos e rentabilidade",
+        Icon: AnalysisIcon,
+      },
+      {
+        href: "/lancamentos",
+        label: "Compras e vendas",
+        hint: "Extrato de operações e importar arquivos",
+        also: ["/importar"],
+        Icon: EntriesIcon,
+      },
+      {
+        href: "/imposto",
+        label: "Imposto de renda",
+        hint: "DARF do mês e declaração anual",
+        Icon: TaxIcon,
+      },
+    ],
+  },
+  {
+    label: "Dia a dia",
+    items: [
+      FINANCES,
+      {
+        href: "/objetivos",
+        label: "Objetivos",
+        hint: "Metas com nome, valor e prazo",
+        Icon: FlagIcon,
+      },
+      {
+        href: "/agenda",
+        label: "Agenda",
+        hint: "Vencimentos e proventos a receber",
+        Icon: CalendarIcon,
+      },
+      {
+        href: "/fechamento",
+        label: "Fechamento do mês",
+        hint: "O mês em uma página",
+        Icon: MonthCloseIcon,
+      },
+    ],
+  },
+];
+
+/** Abas no topo das telas agrupadas; a primeira é a tela do item do menu. */
+export const SECTIONS: readonly (readonly Tab[])[] = [
+  [
+    { href: "/carteira", label: "Ativos" },
+    { href: "/metas", label: "Metas por ativo" },
+  ],
+  [
+    { href: "/renda-fixa", label: "Renda fixa e outros" },
+    { href: "/reserva", label: "Reserva de emergência" },
+  ],
+  [
+    { href: "/proventos", label: "Proventos" },
+    { href: "/aluguel", label: "Aluguel de ações" },
+  ],
+  [
+    { href: "/lancamentos", label: "Compras e vendas" },
+    { href: "/importar", label: "Importar investimentos" },
+  ],
+  [
+    { href: "/carteiras", label: "Carteiras" },
+    { href: "/familia", label: "Família" },
+  ],
+];
+
+const MENU: NavItem[] = [...GROUPS.flatMap((group) => group.items), PORTFOLIOS, MORE, ACCOUNT];
+
+/** Toda tela com nome: título do cabeçalho e a busca "Ir para…" (que acha as abas também). */
+export const DESTINATIONS: readonly Tab[] = [
+  ...MENU,
+  ...SECTIONS.flat().filter((tab) => !MENU.some((item) => item.href === tab.href)),
+].map(({ href, label }) => ({ href, label }));
+
+// Celular: Início, Finanças, + (adicionar), Posições e Mais. Pelos itens, não pela posição na
+// lista (que muda quando entra uma tela nova).
+export const MOBILE_LEFT: NavItem[] = [OVERVIEW, FINANCES];
+export const MOBILE_RIGHT: NavItem[] = [POSITIONS, MORE];

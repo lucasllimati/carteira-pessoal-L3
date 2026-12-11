@@ -85,7 +85,8 @@ As peças ficam em `components/ui.ts`, com `<Card>`, `<CardHeader>`, `<Skeleton>
 | Dia a dia | Finanças · Patrimônio (← `/objetivos`) · Agenda · Fechamento do mês |
 | Rodapé (avatar) | Conta e privacidade · Carteiras e família · Tema · Sair |
 
-- Uma única lista em `lib/navigation.ts` alimenta a lateral, o "Mais" e o Ctrl+K.
+- Uma única lista (`components/nav-items.ts`, com as regras puras em `lib/navigation.ts`) alimenta a lateral, o "Mais", o título do cabeçalho e o Ctrl+K.
+- As telas filhas aparecem como abas no topo da tela-mãe (`SectionTabs`). Até o PR 8, "Objetivos" segue com esse nome.
 - As URLs antigas continuam valendo, porque há links internos para elas.
 - A barra do celular continua igual.
 
