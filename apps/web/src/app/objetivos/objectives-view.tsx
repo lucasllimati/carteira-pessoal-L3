@@ -17,7 +17,9 @@ import { addSaved, objectiveView, sharedAccounts } from "@/lib/objectives";
 
 import { ObjectiveForm } from "./objective-form";
 
-const LINK = "text-brand text-sm font-medium underline-offset-4 hover:underline";
+// Botões em forma de link com 44 px de altura de toque (o texto continua pequeno).
+const LINK =
+  "text-brand inline-flex min-h-11 items-center text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-brand focus-visible:outline-2";
 
 export function ObjectivesView() {
   const { hidden } = usePortfolio();
