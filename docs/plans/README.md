@@ -30,3 +30,4 @@ Planos gerados por `/new-feature` (`AAAA-MM-DD-<slug>.md`) e revisões por papé
 | `2026-12-07-revisao-projeto.md` | Revisão por papéis (investimentos, UX, dados, QA): o que foi feito e a fila priorizada. | Em andamento: fila aberta (memoização das leituras não feita, com o motivo) |
 | `2026-12-07-pendencias.md` | Lista viva do que depende do dono (decisões, materiais e contas), com recomendação e status. | Viva: D1–D5 decididos; M1–M9 abertos |
 | `2026-12-10-revisao-geral.md` | Revisão por papéis (investimentos, dados, UX, usuário final) do que falta para o app ficar completo: top 10, achados por área e ordem sugerida. | Aberta: nenhum item implementado |
+| `2026-12-11-padronizacao-e-historia.md` | Padronização visual (cartão, botões, números, estados), menu de 11 itens, uma história por tela, Visão geral só de investimentos e sugestões comparadas ao mercado. | Aberto: entregas 1 a 9 em andamento |
