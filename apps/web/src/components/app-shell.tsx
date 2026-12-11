@@ -22,6 +22,8 @@ import {
   EyeOffIcon,
   FixedIncomeIcon,
   ImportIcon,
+  LendIcon,
+  MonthCloseIcon,
   IncomeIcon,
   LogoutIcon,
   MoreIcon,
@@ -51,20 +53,22 @@ const POSITIONS: NavItem = { href: "/carteira", label: "Posições", Icon: Posit
 const INCOME: NavItem = { href: "/proventos", label: "Proventos", Icon: IncomeIcon };
 const FINANCES: NavItem = { href: "/financas", label: "Finanças", Icon: BudgetIcon };
 
-// Grupos da barra lateral: a bolsa, o dinheiro do dia a dia (Finanças), o que é acompanhado
-// pelo valor e de onde vêm os dados.
+// Grupos da barra lateral pelo que a pessoa procura: os investimentos (bolsa, renda fixa e
+// reserva juntos, que é como ela pensa no patrimônio), o dinheiro do dia a dia e, por fim,
+// de onde vêm os dados e com quem ela divide. Um ícone por item, sem repetir.
 const GROUPS: { label: string | null; items: NavItem[] }[] = [
+  { label: null, items: [OVERVIEW] },
   {
-    label: null,
+    label: "Investimentos",
     items: [
-      OVERVIEW,
       POSITIONS,
-      { href: "/analise", label: "Análise", Icon: AnalysisIcon },
+      { href: "/renda-fixa", label: "Renda fixa e outros", Icon: FixedIncomeIcon },
+      { href: "/reserva", label: "Reserva", Icon: ReserveIcon },
       INCOME,
-      { href: "/aluguel", label: "Aluguel de ações", Icon: IncomeIcon },
+      { href: "/aluguel", label: "Aluguel de ações", Icon: LendIcon },
+      { href: "/analise", label: "Análise", Icon: AnalysisIcon },
       { href: "/metas", label: "Metas por ativo", Icon: TargetIcon },
       { href: "/imposto", label: "Imposto de renda", Icon: TaxIcon },
-      { href: "/fechamento", label: "Fechamento do mês", Icon: CalendarIcon },
     ],
   },
   {
@@ -73,17 +77,11 @@ const GROUPS: { label: string | null; items: NavItem[] }[] = [
       FINANCES,
       { href: "/agenda", label: "Agenda", Icon: CalendarIcon },
       { href: "/objetivos", label: "Objetivos", Icon: FlagIcon },
+      { href: "/fechamento", label: "Fechamento do mês", Icon: MonthCloseIcon },
     ],
   },
   {
-    label: "Pelo valor",
-    items: [
-      { href: "/renda-fixa", label: "Renda fixa e outros", Icon: FixedIncomeIcon },
-      { href: "/reserva", label: "Reserva", Icon: ReserveIcon },
-    ],
-  },
-  {
-    label: "Dados",
+    label: "Dados e família",
     items: [
       { href: "/lancamentos", label: "Compras e vendas", Icon: EntriesIcon },
       { href: "/importar", label: "Importar investimentos", Icon: ImportIcon },
