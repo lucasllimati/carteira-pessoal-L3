@@ -11,6 +11,23 @@ import { usePortfolio } from "./portfolio-provider";
 
 type Attention = { upcoming: api.TaxMonth[]; past: api.TaxMonth[] };
 
+/** Sicalc Web, onde a Receita emite o DARF (página oficial; o app não envia nada para lá). */
+export const SICALC_URL = "https://sicalc.receita.fazenda.gov.br/sicalc/principal";
+
+/** Link para o Sicalc, aberto em outra aba. */
+export function SicalcLink() {
+  return (
+    <a
+      href={SICALC_URL}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="font-medium underline underline-offset-4"
+    >
+      Sicalc da Receita
+    </a>
+  );
+}
+
 const AttentionContext = createContext<Attention | null>(null);
 
 /**
@@ -122,7 +139,10 @@ export function DarfAlertCard() {
           </p>
         )}
         {overdue.length > 0 && (
-          <p>Se já pagou, marque como pago; se não, emita a guia com multa e juros no Sicalc.</p>
+          <p>
+            Se já pagou, marque como pago; se não, emita a guia no <SicalcLink />, que já soma multa
+            e juros.
+          </p>
         )}
         {estimated && (
           <p>
