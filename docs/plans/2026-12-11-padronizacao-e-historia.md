@@ -20,7 +20,7 @@ O tour de referência deu 76 de 76 OK: axe sem violações, sem rolagem lateral 
 | # | Achado | Onde | Gravidade |
 | --- | --- | --- | --- |
 | 1 | Legenda da barra do patrimônio líquido se sobrepõe ("R$ 63.61■,40" com "Reserva" por cima) | Visão geral, 1366 px | alta |
-| 2 | "Avisos da carteira" vazio aparece como um cartão em branco (o `has-[>div:empty]` não pega) | Visão geral | alta |
+| 2 | "Avisos da carteira" recolhido parece um cartão em branco: não diz quantos avisos há dentro | Visão geral | média |
 | 3 | "Próximos 7 dias" vira um cartão alto e quase vazio ao lado de três blocos empilhados | Visão geral | média |
 | 4 | A Análise tem 13 seções numa rolagem só (cerca de 5300 px); o cadastro dos ativos é uma tabela de manutenção no meio da análise | Análise | alta |
 | 5 | O patrimônio aparece em 5 blocos da home, com dois totais diferentes (líquido × estimado) que o próprio app precisa explicar | Visão geral | alta |
