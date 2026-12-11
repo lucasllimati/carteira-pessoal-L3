@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.50.2](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.50.1...v1.50.2) (2026-12-11)
+
+
+### Bug Fixes
+
+* **finance:** "Para terceiros" fora do calendário e do histórico; % sem categoria ([8e9656a](https://github.com/lucasllimati/carteira-pessoal-L3/commit/8e9656ac3ed2b9381ddf451ae9cdd841e34152a2))
+
 ## [1.50.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.50.0...v1.50.1) (2026-12-11)
 
 
