@@ -257,6 +257,28 @@ body {
   letter-spacing: -0.02em;
 }
 
+/*
+ * Telas de toque (celular, tablet): alvo mínimo de 44 px em tudo que se toca e campos com
+ * 16 px (abaixo disso o iOS dá zoom ao focar). Fora de camada de propósito, para valer sobre
+ * as utilidades (chips com py-1, ações de linha com min-h-8). Com mouse, nada muda. Links
+ * dentro de texto corrido são inline e não crescem (a WCAG 2.5.8 aceita essa exceção).
+ */
+@media (pointer: coarse) {
+  button,
+  a[href],
+  summary,
+  select,
+  [role="tab"],
+  [role="button"] {
+    min-height: 44px;
+  }
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
