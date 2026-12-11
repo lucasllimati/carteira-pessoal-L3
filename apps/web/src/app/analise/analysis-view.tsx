@@ -10,6 +10,7 @@ import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import type { AssetClass, Position } from "@/lib/api";
 import { CLASS_LABEL, CLASSES_BY_CURRENCY } from "@/lib/classes";
+import { analysisSections } from "@/lib/analysis";
 import { sumMoney } from "@/lib/decimal";
 import type { CurrencyCode } from "@/lib/format";
 import { formatMoney } from "@/lib/format";
@@ -133,32 +134,68 @@ export function AnalysisView() {
         </div>
       )}
 
-      <Totals
-        positions={positions}
-        currency={currency}
-        hidden={hidden}
-        quotes={quotes}
-        allIncome={
-          selected === null
-            ? data.summary.find((s) => s.currency === currency)?.income_received
-            : undefined
-        }
-      />
-      <EvolutionCard currency={currency} assetClass={selected} hidden={hidden} quotes={quotes} />
-      <ReturnsCard currency={currency} hasDollars={currencies.includes("USD")} />
-      {summary && (
-        <PortfolioComposition
-          positions={inCurrency}
-          summary={summary}
+      <nav aria-label="Nesta página" className="flex flex-col gap-2">
+        <ul className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 text-sm">
+          {analysisSections({
+            composition: Boolean(summary),
+            brl: currency === "BRL",
+            dollars: currency === "BRL" && Boolean(usdNetWorth),
+          }).map((section) => (
+            <li key={section.id} className="shrink-0">
+              <a
+                href={`#${section.id}`}
+                className="border-line hover:bg-mist focus-visible:outline-brand inline-flex min-h-11 items-center rounded-full border px-3.5 font-medium focus-visible:outline-2"
+              >
+                {section.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+        {selected && (
+          <p className="text-muted text-xs">
+            O filtro de {CLASS_LABEL[selected]} vale para o resumo, a evolução, as oportunidades, o
+            rebalanceamento e os rankings. Composição, concentração e distribuição mostram a
+            carteira toda.
+          </p>
+        )}
+      </nav>
+
+      <Anchor id="resumo">
+        <Totals
+          positions={positions}
           currency={currency}
           hidden={hidden}
+          quotes={quotes}
+          allIncome={
+            selected === null
+              ? data.summary.find((s) => s.currency === currency)?.income_received
+              : undefined
+          }
         />
+      </Anchor>
+      <Anchor id="evolucao">
+        <EvolutionCard currency={currency} assetClass={selected} hidden={hidden} quotes={quotes} />
+      </Anchor>
+      <Anchor id="rentabilidade">
+        <ReturnsCard currency={currency} hasDollars={currencies.includes("USD")} />
+      </Anchor>
+      {summary && (
+        <Anchor id="composicao">
+          <PortfolioComposition
+            positions={inCurrency}
+            summary={summary}
+            currency={currency}
+            hidden={hidden}
+          />
+        </Anchor>
       )}
       {currency === "BRL" && (
-        <SimulatorCard
-          startingPoint={data.summary.find((s) => s.currency === "BRL")?.net_worth ?? "0.00"}
-          hidden={hidden}
-        />
+        <Anchor id="simulador">
+          <SimulatorCard
+            startingPoint={data.summary.find((s) => s.currency === "BRL")?.net_worth ?? "0.00"}
+            hidden={hidden}
+          />
+        </Anchor>
       )}
       {currency === "BRL" && usdNetWorth && (
         <DollarExposureCard
@@ -167,7 +204,11 @@ export function AnalysisView() {
           hidden={hidden}
         />
       )}
-      {currency === "BRL" && <InstitutionCard holdings={data.holdings} hidden={hidden} />}
+      {currency === "BRL" && (
+        <Anchor id="instituicoes">
+          <InstitutionCard holdings={data.holdings} hidden={hidden} />
+        </Anchor>
+      )}
       <ConcentrationCard
         positions={data.positions}
         classes={data.classes}
@@ -175,28 +216,38 @@ export function AnalysisView() {
         hidden={hidden}
       />
       <div className="grid gap-8 lg:grid-cols-2">
-        <OpportunitiesCard
-          positions={positions}
-          watch={watch.state.kind === "ready" ? watch.state.data.items : []}
+        <Anchor id="oportunidades">
+          <OpportunitiesCard
+            positions={positions}
+            watch={watch.state.kind === "ready" ? watch.state.data.items : []}
+            currency={currency}
+            hidden={hidden}
+            quotes={quotes}
+          />
+        </Anchor>
+        <Anchor id="rebalancear">
+          <RecommendationsCard positions={positions} hidden={hidden} quotes={quotes} />
+        </Anchor>
+      </div>
+      <Anchor id="distribuicao">
+        <DistributionCard
+          positions={data.positions}
+          holdings={data.holdings}
           currency={currency}
           hidden={hidden}
-          quotes={quotes}
         />
-        <RecommendationsCard positions={positions} hidden={hidden} quotes={quotes} />
-      </div>
-      <DistributionCard
-        positions={data.positions}
-        holdings={data.holdings}
-        currency={currency}
-        hidden={hidden}
-      />
-      <RankingsCard positions={positions} hidden={hidden} quotes={quotes} />
-      <WatchlistCard
-        state={watch.state}
-        reload={watch.reload}
-        currency={currency}
-        hidden={hidden}
-      />
+      </Anchor>
+      <Anchor id="rankings">
+        <RankingsCard positions={positions} hidden={hidden} quotes={quotes} />
+      </Anchor>
+      <Anchor id="acompanhar">
+        <WatchlistCard
+          state={watch.state}
+          reload={watch.reload}
+          currency={currency}
+          hidden={hidden}
+        />
+      </Anchor>
       <p className="text-muted max-w-prose text-xs">
         Informação de apoio para as suas decisões, a partir dos seus lançamentos e critérios (metas
         e preço teto). Não é recomendação de investimento de consultor registrado na CVM.
@@ -273,6 +324,15 @@ function AnalysisSkeleton() {
         <div className="bg-surface h-64 animate-pulse rounded-2xl" />
         <div className="bg-surface h-64 animate-pulse rounded-2xl" />
       </div>
+    </div>
+  );
+}
+
+/** Alvo de um link do índice "Nesta página" (a margem deixa o cabeçalho fixo de fora). */
+function Anchor({ id, children }: { id: string; children: React.ReactNode }) {
+  return (
+    <div id={id} className="scroll-mt-24">
+      {children}
     </div>
   );
 }
