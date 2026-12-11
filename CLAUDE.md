@@ -17,6 +17,7 @@ Idioma: docs, UI e conversa em pt-BR; código, nomes de arquivo e commits em ing
 | Testes | `uv run pytest` · `uv run pytest -m fiscal` · `pnpm test` |
 | Tudo (gate) | `uv run pre-commit run --all-files && uv run pytest` |
 | Docs / audit | `uv run python scripts/check_docs.py` · `uv run python scripts/pip_audit_lock.py` |
+| Depois do merge | `pnpm sync` (atualiza a `main`, apaga branches/worktrees já mesclados e as tags locais; `--dry-run` só mostra) |
 | Build | `pnpm build` · `docker build -f apps/api/Dockerfile .` |
 | Deploy | Não existe deploy automatizado. **Nunca** faça deploy em prod. |
 
