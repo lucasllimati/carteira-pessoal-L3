@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.53.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.52.0...v1.53.0) (2026-12-11)
+
+
+### Features
+
+* **web:** "?" ao lado dos termos e glossário com 15 termos ([517d362](https://github.com/lucasllimati/carteira-pessoal-L3/commit/517d362c12ade9b4bd86d2054ac9c4a1bd06b1e1))
+* **web:** "?" next to key terms, glossary with 15 terms ([843e91a](https://github.com/lucasllimati/carteira-pessoal-L3/commit/843e91a84aa973aa903cfd89bcd5e74226aa5740))
+
 ## [1.52.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.51.0...v1.52.0) (2026-12-11)
 
 
