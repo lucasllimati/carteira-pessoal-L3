@@ -5,7 +5,11 @@ Tudo em Decimal, por moeda (nunca soma moedas diferentes):
   provento), em precisão cheia: arredondar (HALF_EVEN) é da borda, na API;
 - série mês a mês do período, com zero nos meses sem provento;
 - agrupamentos por tipo, por classe e por ativo, com a participação no total da moeda, a
-  média mensal e em quantos meses houve pagamento.
+  média mensal e em quantos meses houve pagamento;
+- **média móvel de 12 meses** de cada mês do período: a soma dos 12 meses que terminam
+  nele (com os mesmos filtros de tipo, classe e ativo, mesmo antes do início do período)
+  dividida pelos meses desde o primeiro provento filtrado da moeda, no máximo 12. Mês
+  antes do primeiro provento fica sem média (não é zero: ainda não havia o que medir).
 
 As opções dos filtros (`available_*`) listam tudo o que tem provento, em qualquer
 período, para a pessoa poder trocar de filtro sem ficar presa ao resultado atual.
@@ -65,6 +69,17 @@ class IncomeGroup:
 
 
 @dataclass(frozen=True, slots=True)
+class RollingAverage:
+    month: YearMonth
+    currency: Currency
+    amount: Money
+    months: int  # quantos meses entraram na conta (12, ou menos no começo do histórico)
+
+
+ROLLING_MONTHS = 12
+
+
+@dataclass(frozen=True, slots=True)
 class IncomeAnalysis:
     start: YearMonth
     end: YearMonth
@@ -77,6 +92,7 @@ class IncomeAnalysis:
     available_kinds: list[str]
     available_classes: list[str]
     available_tickers: list[str]
+    rolling_average: list[RollingAverage] = field(default_factory=list)
 
 
 def default_period(today: date) -> tuple[YearMonth, YearMonth]:
@@ -148,16 +164,19 @@ def analyze_income(
     months = list(month_range(filters.start, filters.end))
     every = [e for e in events if today is None or e.pay_date <= today]
 
-    def selected(event: IncomeEvent) -> bool:
-        month = YearMonth.from_date(event.pay_date)
+    def matches(event: IncomeEvent) -> bool:
         return (
-            filters.start <= month <= filters.end
-            and (not filters.kinds or event.kind.value in filters.kinds)
+            (not filters.kinds or event.kind.value in filters.kinds)
             and (not filters.classes or _class_of(event, classes) in filters.classes)
             and (not filters.tickers or event.ticker in filters.tickers)
         )
 
-    chosen = [event for event in every if selected(event)]
+    filtered = [event for event in every if matches(event)]
+    chosen = [
+        event
+        for event in filtered
+        if filters.start <= YearMonth.from_date(event.pay_date) <= filters.end
+    ]
     totals: dict[Currency, Decimal] = defaultdict(Decimal)
     per_month: dict[tuple[YearMonth, Currency], Decimal] = defaultdict(Decimal)
     for event in chosen:
@@ -186,4 +205,28 @@ def analyze_income(
         available_kinds=sorted({e.kind.value for e in every}),
         available_classes=sorted({_class_of(e, classes) for e in every}),
         available_tickers=sorted({e.ticker for e in every}),
+        rolling_average=_rolling(filtered, months),
     )
+
+
+def _rolling(events: Sequence[IncomeEvent], months: Sequence[YearMonth]) -> list[RollingAverage]:
+    """Média móvel de 12 meses de cada mês de `months`, por moeda (ver o docstring do
+    módulo). Soma por mês uma vez e percorre só a janela de cada mês."""
+    per_month: dict[Currency, dict[YearMonth, Decimal]] = defaultdict(lambda: defaultdict(Decimal))
+    for event in events:
+        per_month[event.amount.currency][YearMonth.from_date(event.pay_date)] += event.amount.amount
+    result: list[RollingAverage] = []
+    for currency in sorted(per_month, key=lambda c: c.value):
+        sums = per_month[currency]
+        first = min(sums)
+        for month in months:
+            if month < first:
+                continue
+            count = min(ROLLING_MONTHS, _months_between(first, month))
+            total = sum(
+                (sums.get(month.shift(-back), Decimal(0)) for back in range(count)), Decimal(0)
+            )
+            result.append(
+                RollingAverage(month, currency, Money(_average(total, count), currency), count)
+            )
+    return result

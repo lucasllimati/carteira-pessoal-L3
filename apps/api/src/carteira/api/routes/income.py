@@ -211,6 +211,13 @@ class GroupOut(BaseModel):
     months_paid: int
 
 
+class RollingOut(BaseModel):
+    month: str
+    currency: str
+    amount: str
+    months: int
+
+
 class AnalysisOut(BaseModel):
     start: str
     end: str
@@ -223,6 +230,9 @@ class AnalysisOut(BaseModel):
     available_kinds: list[str]
     available_classes: list[str]
     available_tickers: list[str]
+    # Média móvel de 12 meses de cada mês do período (meses antes do primeiro provento
+    # ficam de fora); `months` < 12 no começo do histórico.
+    rolling_average: list[RollingOut]
 
 
 def _group_out(group: analysis_cases.IncomeGroup) -> GroupOut:
@@ -304,6 +314,15 @@ def analysis(  # noqa: PLR0917 - repositórios e os filtros da consulta
         available_kinds=result.available_kinds,
         available_classes=result.available_classes,
         available_tickers=result.available_tickers,
+        rolling_average=[
+            RollingOut(
+                month=str(r.month),
+                currency=r.currency.value,
+                amount=money_out(r.amount),
+                months=r.months,
+            )
+            for r in result.rolling_average
+        ],
     )
 
 

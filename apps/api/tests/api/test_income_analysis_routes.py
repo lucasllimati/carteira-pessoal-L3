@@ -176,3 +176,20 @@ def test_the_portfolio_of_another_person_is_404(
     response = api.get("/income/analysis", headers={**WEB, "x-carteira-portfolio": hers})
 
     assert response.status_code == 404
+
+
+def test_the_rolling_average_comes_per_month_with_how_many_months_it_used(
+    api: TestClient,
+) -> None:
+    sign_up_with_income(api)
+
+    body = api.get(
+        "/income/analysis", params={"start": "2025-12", "end": "2026-03"}, headers=WEB
+    ).json()
+
+    # Dezembro, antes do primeiro provento, fica de fora; depois, 40, 70/2, 90/3.
+    assert body["rolling_average"] == [
+        {"month": "2026-01", "currency": "BRL", "amount": "40.00", "months": 1},
+        {"month": "2026-02", "currency": "BRL", "amount": "35.00", "months": 2},
+        {"month": "2026-03", "currency": "BRL", "amount": "30.00", "months": 3},
+    ]
