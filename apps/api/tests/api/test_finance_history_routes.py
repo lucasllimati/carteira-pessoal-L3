@@ -118,3 +118,22 @@ def test_the_average_leaves_the_current_month_out(api: TestClient) -> None:
         api.app.dependency_overrides.pop(today, None)  # type: ignore[attr-defined]
 
     assert (body["rows"][0]["total"], body["rows"][0]["average"]) == ("410.00", "400.00")
+
+
+def test_what_was_paid_for_others_stays_out_of_the_calendar_and_history(
+    api: TestClient,
+) -> None:
+    # Decisão D1: "Para terceiros" não é gasto da pessoa (o cartão "Te devem" mostra).
+    sign_up(api)
+    bank = account(api)
+    names = categories(api)
+    owed = names["Para terceiros (a receber)"]
+    add(api, bank, "2026-11-05", "-40.00", names["Mercado"])
+    add(api, bank, "2026-11-05", "-200.00", owed)
+    add(api, bank, "2026-11-06", "-80.00", owed)
+
+    days = api.get("/finance/days", params={"month": "2026-11"}, headers=WEB).json()
+    body = api.get("/finance/spending-history", params={"month": "2026-11"}, headers=WEB).json()
+
+    assert days == [{"day": "2026-11-05", "income": "0.00", "expense": "40.00"}]
+    assert [r["category_id"] for r in body["rows"]] == [names["Mercado"]]
