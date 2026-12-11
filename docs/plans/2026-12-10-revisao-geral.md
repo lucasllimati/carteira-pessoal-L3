@@ -73,7 +73,7 @@ Também altos, fora do top 10: metas em três telas e sem ritmo real (U, I; ver 
 | Links de texto com cerca de 20 px de altura; abas de Finanças sem indício de rolagem | Média | P | `objetivos/objectives-view.tsx:201`, `financas/finance-view.tsx:106` |
 | Quem só usa Finanças vê primeiro "Por onde você quer começar?" (feito) | Média | P | `overview.tsx:87` |
 | Menu: grupos e ícones repetidos; "Pelo valor" sem sentido para a pessoa | Baixa | P | `app-shell.tsx:55` |
-| Família: primeiro uso com dois cartões vazios e o formulário por último | Baixa | P | `familia/family-view.tsx:49` |
+| Família: primeiro uso com dois cartões vazios e o formulário por último (feito) | Baixa | P | `familia/family-view.tsx:49` |
 | Ocultar valores ainda mostra proporções em barras e no gráfico de proventos | Baixa | P | `overview.tsx:409`, `summary-tab.tsx:202` |
 
 ## Usuário final (F)
