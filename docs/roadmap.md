@@ -54,20 +54,50 @@ Estrutura, qualidade, segurança de pipeline, configuração do Claude Code (ADR
 
 ## Próximos passos priorizados
 
-| # | Ideia | Situação |
-| --- | --- | --- |
-| 1 | Eventos corporativos do extrato de Movimentação (desdobro, grupamento, bonificação, subscrição) | ✅ 2026-11-19 (ADR 0004); custo de bonificação e subscrição informado à mão |
-| 2 | IR mensal: termômetro dos R$ 20 mil e DARF | ✅ 2026-11-21 (ADR 0007) |
-| 3 | IRPF: Bens e Direitos prontos para copiar | ✅ 2026-11-21; exterior e renda fixa a conferir |
-| 4 | Rentabilidade real contra CDI, IPCA, Ibovespa, dólar e S&P 500 | ✅ 2026-12-01, 2026-12-05 (ADR 0015) e carteira inteira em reais em 2026-12-08 (ADR 0019) |
-| 5 | Renda fixa e Tesouro com indexador e vencimento | Parcial: pelo valor informado (2026-11-19), com vencimento e taxa combinada em texto (2026-12-05); falta marcação na curva |
-| 6 | Patrimônio total em reais | ✅ 2026-12-04 (ADR 0016) |
-| 7 | Metas de patrimônio e renda passiva | ✅ 2026-12-04 |
-| 8 | Agenda de proventos a receber | ✅ 2026-12-04; anunciados na projeção em 2026-12-08 |
-| 9 | Notas de corretagem (PDF SINACOR) | ✅ 2026-12-04 (ADR 0017) |
-| 10 | Central financeira: OFX, categorias, cartões, orçamento | ✅ F1 2026-11-29, F2 2026-11-30, F3 2026-12-01 a 2026-12-07 |
-| 11 | Análise da carteira: concentração, setores, alertas | ✅ 2026-11-19 a 2026-12-06 |
-| 12 | Família e celular | Família ✅ 2026-12-05; PWA instalável e avisos dependem de M6 |
+| #   | Ideia                                                                                           | Situação                                                                                                                   |
+| --- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Eventos corporativos do extrato de Movimentação (desdobro, grupamento, bonificação, subscrição) | ✅ 2026-11-19 (ADR 0004); custo de bonificação e subscrição informado à mão                                                |
+| 2   | IR mensal: termômetro dos R$ 20 mil e DARF                                                      | ✅ 2026-11-21 (ADR 0007)                                                                                                   |
+| 3   | IRPF: Bens e Direitos prontos para copiar                                                       | ✅ 2026-11-21; exterior e renda fixa a conferir                                                                            |
+| 4   | Rentabilidade real contra CDI, IPCA, Ibovespa, dólar e S&P 500                                  | ✅ 2026-12-01, 2026-12-05 (ADR 0015) e carteira inteira em reais em 2026-12-08 (ADR 0019)                                  |
+| 5   | Renda fixa e Tesouro com indexador e vencimento                                                 | Parcial: pelo valor informado (2026-11-19), com vencimento e taxa combinada em texto (2026-12-05); falta marcação na curva |
+| 6   | Patrimônio total em reais                                                                       | ✅ 2026-12-04 (ADR 0016)                                                                                                   |
+| 7   | Metas de patrimônio e renda passiva                                                             | ✅ 2026-12-04                                                                                                              |
+| 8   | Agenda de proventos a receber                                                                   | ✅ 2026-12-04; anunciados na projeção em 2026-12-08                                                                        |
+| 9   | Notas de corretagem (PDF SINACOR)                                                               | ✅ 2026-12-04 (ADR 0017)                                                                                                   |
+| 10  | Central financeira: OFX, categorias, cartões, orçamento                                         | ✅ F1 2026-11-29, F2 2026-11-30, F3 2026-12-01 a 2026-12-07                                                                |
+| 11  | Análise da carteira: concentração, setores, alertas                                             | ✅ 2026-11-19 a 2026-12-06                                                                                                 |
+| 12  | Família e celular                                                                               | Família ✅ 2026-12-05; PWA instalável e avisos dependem de M6                                                              |
+| 13  | Número mágico em níveis, como XP (pedido em 2026-12-11)                                         | A fazer: ver abaixo                                                                                                        |
+
+### 13. Número mágico em níveis (XP)
+
+Pedido do dono em 2026-12-11, para refinar o número mágico e as metas por ativo (`/metas`).
+
+**O que ele quer:**
+
+- **Ver sempre o próximo nível do número mágico de cada ativo**, como um nível de XP.
+  - Nível 1: a média de proventos de um mês compra 1 cota.
+  - Nível N: a média de proventos compra N cotas por mês.
+- **Exemplo dado:** a ação custa R$ 10 e rende R$ 10 por mês, na média. O nível 1 está batido, porque dá para comprar uma ação por mês; o próximo é o 2.
+- **Níveis seguintes, como ele disse:** 1, 2, 5, 10, 15, 20, 25, 100 "e assim sucessivamente".
+- **Exemplo de uso:** "No ALZR11, quero poder comprar 10 cotas todo mês. Quanto falta, considerando a média?"
+
+**Proposta, a confirmar com o dono:**
+
+- **A conta.** Hoje o número mágico é `preço ÷ rendimento por cota`. O nível N pede `N × preço ÷ rendimento por cota` cotas. O que falta é `cotas do nível − cotas que tenho`, mostrado em cotas e em reais (`× preço`).
+  - O preço é o mesmo usado hoje: a cotação quando ela está ligada, senão o preço médio.
+  - O rendimento por cota segue a mesma base escolhida na tela: média do ano, último rendimento ou 12 meses.
+- **Escada de níveis.** Fixa e igual para todos os ativos. O dono listou 1, 2, 5, 10, 15, 20, 25 e 100. Falta confirmar se entre 25 e 100 entram 50 e 75, e o que vem depois de 100.
+- **Na tela, por ativo:**
+  - o nível atual;
+  - uma barra até o próximo nível;
+  - o que falta, em cotas e em reais;
+  - a opção de escolher um nível-alvo (no exemplo, 10 no ALZR11).
+- **Integração.** O nível-alvo pode virar uma etapa das metas por ativo que já existem, e entrar no "Tenho um valor para aportar".
+- **Cuidados:**
+  - Rendimento zero ou sem histórico: sem nível, como hoje.
+  - É uma meta pessoal pela média passada, não uma promessa de renda. O texto da tela tem que dizer isso.
 
 ## O que falta
 
