@@ -16,7 +16,13 @@ import { CLASS_LABEL } from "@/lib/classes";
 import type { CurrencyCode } from "@/lib/format";
 import { formatDate, formatMoney, formatQuantity } from "@/lib/format";
 import type { SortKey } from "@/lib/positions";
-import { SORT_LABEL, classCounts, filterPositions, sortPositions } from "@/lib/positions";
+import {
+  SORT_LABEL,
+  classCounts,
+  filterPositions,
+  positionTotals,
+  sortPositions,
+} from "@/lib/positions";
 import { tickerTargetsSum } from "@/lib/rebalance";
 
 import { BalanceCards, BalanceTable } from "./balance-view";
@@ -66,7 +72,6 @@ export function PositionsView() {
   return (
     <div className="flex flex-col gap-8">
       <h1 className="sr-only">Posições</h1>
-      <ClassAllocation slices={data.classes} hidden={hidden} />
       {data.positions.some((p) => p.cost_pending) && (
         <p className="bg-warn-bg text-warn-ink rounded-2xl p-4 text-sm">
           Há bonificação ou subscrição sem custo informado: o preço médio dos ativos marcados está
@@ -134,6 +139,16 @@ export function PositionsView() {
               </select>
             </div>
           </div>
+
+          {rows.length > 0 && (
+            <Totals
+              rows={rows}
+              currency={currency}
+              hidden={hidden}
+              showResult={data.quotes_requested}
+              filtered={rows.length < inCurrency.length}
+            />
+          )}
 
           {view === "balance" &&
             (selected ? (
@@ -217,6 +232,7 @@ export function PositionsView() {
         </section>
       )}
 
+      <ClassAllocation slices={data.classes} hidden={hidden} />
       <SalesSection sales={data.realized} hidden={hidden} />
       <p className="text-muted max-w-prose text-xs">
         Preço médio inclui os custos informados. Resultado considera só a cotação; &quot;com
@@ -250,6 +266,67 @@ export function PositionsView() {
           />
         )}
       </Modal>
+    </div>
+  );
+}
+
+/** Totais do que a lista mostra (segue o filtro de classe e a busca). */
+function Totals({
+  rows,
+  currency,
+  hidden,
+  showResult,
+  filtered,
+}: {
+  rows: Position[];
+  currency: CurrencyCode;
+  hidden: boolean;
+  showResult: boolean;
+  filtered: boolean;
+}) {
+  const totals = positionTotals(rows);
+  return (
+    <div className="flex flex-col gap-2">
+      <dl className="bg-surface grid grid-cols-2 gap-4 rounded-2xl p-4 sm:grid-cols-4">
+        <div>
+          <dt className="text-muted text-sm">Valor atual</dt>
+          <dd className="text-lg font-semibold tabular-nums">
+            {formatMoney(totals.value, currency, hidden)}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-muted text-sm">Investido</dt>
+          <dd className="text-lg font-semibold tabular-nums">
+            {formatMoney(totals.cost, currency, hidden)}
+          </dd>
+        </div>
+        {showResult && (
+          <div>
+            <dt className="text-muted text-sm">Resultado pela cotação</dt>
+            <dd className="text-lg font-semibold tabular-nums">
+              {totals.result === null ? (
+                <span className="text-muted">sem cotação</span>
+              ) : (
+                <SignedMoney amount={totals.result} currency={currency} hidden={hidden} />
+              )}
+            </dd>
+          </div>
+        )}
+        <div>
+          <dt className="text-muted text-sm">Proventos recebidos</dt>
+          <dd className="text-lg font-semibold tabular-nums">
+            {formatMoney(totals.income, currency, hidden)}
+          </dd>
+        </div>
+      </dl>
+      {(filtered || (showResult && totals.withoutQuote > 0)) && (
+        <p className="text-muted text-xs">
+          {filtered && "Totais só dos ativos da lista abaixo (filtro ativo). "}
+          {showResult &&
+            totals.withoutQuote > 0 &&
+            `${totals.withoutQuote} ${totals.withoutQuote === 1 ? "ativo sem cotação entra" : "ativos sem cotação entram"} no valor atual pelo custo.`}
+        </p>
+      )}
     </div>
   );
 }

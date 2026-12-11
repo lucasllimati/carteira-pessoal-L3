@@ -5,6 +5,7 @@
 import { compareDecimal } from "./analysis";
 import type { AssetClass, Position } from "./api";
 import { CLASSES_BY_CURRENCY } from "./classes";
+import { sumMoney } from "./decimal";
 import type { CurrencyCode } from "./format";
 
 export type PositionFilter = {
@@ -72,4 +73,28 @@ export function sortPositions(positions: Position[], key: SortKey): Position[] {
     const order = compareDecimal(x, y);
     return (descending ? -order : order) || a.ticker.localeCompare(b.ticker);
   });
+}
+
+export type PositionTotals = {
+  /** Quanto foi aplicado (custo, com as taxas). */
+  cost: string;
+  /** Valor de mercado de quem tem cotação; o custo de quem não tem (como `current_value`). */
+  value: string;
+  /** Resultado só dos ativos com cotação; null quando nenhum tem. */
+  result: string | null;
+  /** Proventos recebidos dos ativos (todo o histórico). */
+  income: string;
+  withoutQuote: number;
+};
+
+/** Totais das posições mostradas (já filtradas, numa moeda), somados em centavos. */
+export function positionTotals(positions: Position[]): PositionTotals {
+  const quoted = positions.filter((p) => p.unrealized_profit !== null);
+  return {
+    cost: sumMoney(positions.map((p) => p.total_cost)),
+    value: sumMoney(positions.map((p) => p.market_value ?? p.total_cost)),
+    result: quoted.length > 0 ? sumMoney(quoted.map((p) => p.unrealized_profit ?? "0.00")) : null,
+    income: sumMoney(positions.map((p) => p.income_received)),
+    withoutQuote: positions.filter((p) => p.market_value === null).length,
+  };
 }
