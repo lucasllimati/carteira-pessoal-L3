@@ -106,8 +106,10 @@ export function FinanceView() {
         <div
           role="tablist"
           aria-label="Parte de Finanças"
-          // No celular, uma faixa que rola de lado (em vez de três linhas de abas).
-          className="bg-mist relative flex max-w-full overflow-x-auto rounded-full p-1 text-sm font-medium"
+          // No celular, uma faixa que rola de lado (em vez de três linhas de abas); a borda
+          // direita esmaece para mostrar que há mais abas, e o espaço no fim deixa a última
+          // aba sair do esmaecido.
+          className="bg-mist relative flex max-w-full overflow-x-auto rounded-full [mask-image:linear-gradient(to_right,black_calc(100%-2.5rem),transparent)] p-1 text-sm font-medium lg:[mask-image:none]"
         >
           {TABS.map((option) => (
             <button
@@ -139,6 +141,7 @@ export function FinanceView() {
               {option.label}
             </button>
           ))}
+          <span aria-hidden="true" className="w-10 shrink-0 lg:hidden" />
         </div>
       </div>
 
