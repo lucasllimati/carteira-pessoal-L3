@@ -50,7 +50,7 @@
 | `concentration-card.tsx` | `ConcentrationCard` (Análise): limites por ativo e por classe e o que passa deles; com valores ocultos não lista. |
 | `use-concentration-limits.ts` | Limites de concentração guardados na conta (servidor, `/allocation/limits`; o que havia no navegador é descartado e deve ser digitado de novo), lidos pela Análise e pelos avisos da visão geral. |
 | `backup-notice.tsx` | `BackupNotice` (visão geral): faixa de backup atrasado, com o comando. |
-| `net-worth-history-card.tsx` | `NetWorthHistoryCard` (visão geral, carteira principal): patrimônio total mês a mês em colunas, com a divisão na dica e na tabela; carregando, vazio e erro; respeita ocultar valores. |
+| `net-worth-history-card.tsx` | `NetWorthHistoryCard` (visão geral, carteira principal): patrimônio total mês a mês em colunas, com a divisão na dica e na tabela; carregando, vazio e erro; respeita ocultar valores. "Variação no mês" e "Variação no período" em cor neutra, com "+" e sem seta de ganho, e a nota "aportes e saldos, não rendimento": com ações pelo custo, o que muda é quase só dinheiro novo. |
 | `shared-notice.tsx` | Aviso na Visão geral para quem recebeu uma carteira compartilhada. |
 | `assumptions-review.tsx` | `AssumptionsReview` (Visão geral): lembrete de revisar as premissas das metas e do simulador (retorno, inflação, aporte e prazo), com **Abrir o simulador** e **Já revisei** (dispensa até o ano seguinte). Sem data de atualização vinda da API, aparece em janeiro. |
 | `glossary.tsx` | `Glossary`: "O que significam estes termos?" no fim da Visão geral (texto em `lib/glossary.ts`). |
