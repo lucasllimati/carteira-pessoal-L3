@@ -14,8 +14,8 @@ import { formatMoney, formatQuantity } from "@/lib/format";
 import { monthTitle } from "@/lib/tax";
 
 import { AccountantPackage } from "./accountant-package";
+import { CARD } from "@/components/ui";
 
-const CARD = "bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6";
 const money = (value: string, hidden: boolean) => formatMoney(value, "BRL", hidden);
 /** Valor como o programa da Receita pede ("1234,56", sem separador de milhar). */
 const typed = (value: string) => value.replace(".", ",");

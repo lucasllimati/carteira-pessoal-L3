@@ -29,7 +29,6 @@ import { RankingsCard } from "./rankings-card";
 import { RecommendationsCard } from "./recommendations-card";
 import { WatchlistCard } from "./watchlist-card";
 
-export const CARD = "bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6";
 const SELECT =
   "border-line bg-bg focus-visible:outline-brand rounded-full border px-3 py-1.5 text-sm focus-visible:outline-2";
 

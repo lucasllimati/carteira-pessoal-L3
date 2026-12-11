@@ -23,8 +23,8 @@ import {
   thermometer,
   yearSummary,
 } from "@/lib/tax";
+import { CARD } from "@/components/ui";
 
-const CARD = "bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6";
 const KIND_LABEL: Record<string, string> = { acao: "Ação", etf: "ETF", bdr: "BDR", fii: "FII" };
 const POOL_LABEL: Record<string, string> = {
   comum: "Ações, ETF e BDR",

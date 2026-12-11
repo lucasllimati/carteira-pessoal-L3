@@ -7,8 +7,8 @@ import { buyRecommendations, opportunities } from "@/lib/analysis";
 import type { Position, WatchItem } from "@/lib/api";
 import type { CurrencyCode } from "@/lib/format";
 import { formatMoney, formatPercent, isNegative } from "@/lib/format";
+import { CARD } from "./ui";
 
-const CARD = "bg-surface flex flex-col gap-4 rounded-2xl p-5";
 const LINK = "text-brand text-sm font-medium underline-offset-4 hover:underline";
 const TOP = 5;
 

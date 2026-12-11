@@ -13,9 +13,9 @@ import { todayIso } from "@/lib/forms";
 
 import { CalendarFile } from "./calendar-file";
 import { loadAgenda, type AgendaData } from "./load";
+import { CARD } from "@/components/ui";
 
 const DAYS = 60;
-const CARD = "bg-surface flex flex-col gap-3 rounded-2xl p-5";
 const HREF = {
   darf: "/imposto",
   invoice: "/financas?aba=cartoes",

@@ -172,35 +172,38 @@ export function NetWorthCard({
           </div>
         )}
 
-        <ul className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
+        <ul className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-4">
           {result.parts.map((part) => {
             const share = percentOf(part.amount, assets);
             return (
-              <li key={part.key} className="flex items-center gap-2">
-                <span
-                  aria-hidden="true"
-                  className="size-2.5 shrink-0 rounded-sm"
-                  style={{ background: PART_COLOR[part.key] }}
-                />
-                <span className="text-muted">
+              // Rótulo em cima e valor embaixo: lado a lado, os dois se sobrepunham em 4 colunas.
+              <li key={part.key} className="flex min-w-0 flex-col gap-0.5">
+                <span className="text-muted flex items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className="size-2.5 shrink-0 rounded-sm"
+                    style={{ background: PART_COLOR[part.key] }}
+                  />
                   {part.label}
                   {share && !hidden && result.parts.length > 1
                     ? ` · ${formatRate(share, false)}`
                     : ""}
                 </span>
-                <span className="ml-auto font-medium tabular-nums">
+                <span className="font-medium tabular-nums">
                   {formatMoney(part.amount, "BRL", hidden)}
                 </span>
               </li>
             );
           })}
           {result.debts.map((debt) => (
-            <li key={debt.key} className="flex items-center gap-2">
-              <span aria-hidden="true" className="text-muted w-2.5 text-center">
-                −
+            <li key={debt.key} className="flex min-w-0 flex-col gap-0.5">
+              <span className="text-muted flex items-center gap-2">
+                <span aria-hidden="true" className="w-2.5 text-center">
+                  −
+                </span>
+                {debt.label}
               </span>
-              <span className="text-muted">{debt.label}</span>
-              <span className="ml-auto font-medium tabular-nums">
+              <span className="font-medium tabular-nums">
                 {formatMoney(debt.amount, "BRL", hidden)}
               </span>
             </li>

@@ -10,11 +10,11 @@ import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
 
 import { ClosePriceHint } from "./close-price-hint";
 
-export const FIELD =
-  "border-line bg-bg focus-visible:outline-brand w-full rounded-xl border px-3.5 py-2.5 text-base focus-visible:outline-2 sm:text-sm";
-export const LABEL = "flex flex-col gap-1.5 text-sm font-medium";
-export const PRIMARY =
-  "bg-brand text-on-brand hover:bg-brand-strong focus-visible:outline-brand rounded-full px-5 py-2.5 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60";
+// Mantidos aqui porque 33 arquivos importam deste módulo; a fonte é o padrão em ./ui.
+import { BTN_PRIMARY, FIELD, LABEL } from "./ui";
+
+export { FIELD, LABEL };
+export const PRIMARY = BTN_PRIMARY;
 
 /** "1234.5" (API) → "1234,5" (campo). */
 export function toField(value: string): string {

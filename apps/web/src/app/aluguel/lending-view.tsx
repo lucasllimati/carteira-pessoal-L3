@@ -15,10 +15,9 @@ import { todayIso } from "@/lib/forms";
 import { lendingByTicker } from "@/lib/lending-summary";
 
 import { LendingUpload } from "./lending-upload";
+import { CARD, CARD_TITLE } from "@/components/ui";
 
 const SHOWN = 8;
-const CARD = "bg-surface flex flex-col gap-3 rounded-2xl p-5";
-const TITLE = "font-display text-lg font-semibold";
 
 export function LendingView() {
   const { hidden, offline, activePortfolioId } = usePortfolio();
@@ -91,7 +90,7 @@ function Lending({ hidden, offline }: { hidden: boolean; offline: boolean }) {
               <Year key={year.year} total={year} hidden={hidden} />
             ))}
             <section aria-labelledby="liquidacoes" className={CARD}>
-              <h2 id="liquidacoes" className={TITLE}>
+              <h2 id="liquidacoes" className={CARD_TITLE}>
                 Contratos das notas
               </h2>
               <ul className="divide-line divide-y">
@@ -123,7 +122,7 @@ function ByTicker({ items, hidden }: { items: LendingSettlement[]; hidden: boole
   if (rows.length === 0) return null;
   return (
     <section aria-labelledby="por-ativo" className={CARD}>
-      <h2 id="por-ativo" className={TITLE}>
+      <h2 id="por-ativo" className={CARD_TITLE}>
         Por ativo nos últimos 12 meses
       </h2>
       <p className="text-muted text-sm">
@@ -150,7 +149,7 @@ function Open({ items, hidden }: { items: LendingSettlement[]; hidden: boolean }
   const today = todayIso();
   return (
     <section aria-labelledby="emprestado" className={CARD}>
-      <h2 id="emprestado" className={TITLE}>
+      <h2 id="emprestado" className={CARD_TITLE}>
         Ainda emprestado
       </h2>
       <p className="text-muted text-sm">
@@ -186,7 +185,7 @@ function Year({ total, hidden }: { total: LendingYear; hidden: boolean }) {
   const money = (value: string) => formatMoney(value, "BRL", hidden);
   return (
     <section aria-labelledby={`ano-${total.year}`} className={CARD}>
-      <h2 id={`ano-${total.year}`} className={TITLE}>
+      <h2 id={`ano-${total.year}`} className={CARD_TITLE}>
         Rendimento em {total.year}
       </h2>
       <StatRow
