@@ -48,16 +48,13 @@ export function FamilyView() {
 
       {state.data.received.length > 0 && <FamilyOverviewCard />}
 
-      <section aria-labelledby="recebidas" className={CARD}>
-        <h2 id="recebidas" className="font-display text-lg font-semibold">
-          Compartilhadas com você
-        </h2>
-        {state.data.received.length === 0 ? (
-          <p className="text-muted text-sm">
-            Ninguém compartilhou uma carteira com você. Para isso, a pessoa informa o e-mail da sua
-            conta na tela Família dela.
-          </p>
-        ) : (
+      {/* Só as listas com alguém: no primeiro uso, o formulário vem logo depois do texto
+          (em vez de dois cartões vazios antes dele). */}
+      {state.data.received.length > 0 && (
+        <section aria-labelledby="recebidas" className={CARD}>
+          <h2 id="recebidas" className="font-display text-lg font-semibold">
+            Compartilhadas com você
+          </h2>
           <ul className="divide-line flex flex-col divide-y">
             {state.data.received.map((item) => (
               <li key={item.id} className={ROW}>
@@ -78,16 +75,14 @@ export function FamilyView() {
               </li>
             ))}
           </ul>
-        )}
-      </section>
+        </section>
+      )}
 
-      <section aria-labelledby="dadas" className={CARD}>
-        <h2 id="dadas" className="font-display text-lg font-semibold">
-          Quem vê as suas
-        </h2>
-        {state.data.given.length === 0 ? (
-          <p className="text-muted text-sm">Ninguém vê as suas carteiras.</p>
-        ) : (
+      {state.data.given.length > 0 && (
+        <section aria-labelledby="dadas" className={CARD}>
+          <h2 id="dadas" className="font-display text-lg font-semibold">
+            Quem vê as suas
+          </h2>
           <ul className="divide-line flex flex-col divide-y">
             {state.data.given.map((item) => (
               <li key={item.id} className={ROW}>
@@ -109,10 +104,17 @@ export function FamilyView() {
               </li>
             ))}
           </ul>
-        )}
-      </section>
+        </section>
+      )}
 
       <ShareForm onShared={reload} />
+
+      {state.data.received.length === 0 && (
+        <p className="text-muted text-sm">
+          Para ver a carteira de outra pessoa, ela informa o e-mail da sua conta na tela Família
+          dela. A carteira aparece aqui.
+        </p>
+      )}
     </div>
   );
 }
