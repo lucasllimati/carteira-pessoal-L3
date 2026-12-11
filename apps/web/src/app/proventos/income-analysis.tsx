@@ -115,6 +115,15 @@ export function IncomeAnalysisCard({
   const months = useMemo(() => (data ? ofCurrency(data.by_month) : []), [data, currency]); // eslint-disable-line react-hooks/exhaustive-deps
   const best = amountStats(months.map((m) => ({ key: m.month, amount: m.amount })))?.best;
   const byTicker = data ? ofCurrency(data.by_ticker) : [];
+  // Média móvel de 12 meses por mês (com os mesmos filtros, inclusive antes do período).
+  const rollingOf = new Map(
+    (data ? ofCurrency(data.rolling_average) : []).map((r) => [r.month, r]),
+  );
+  const rollingText = (month: string) => {
+    const r = rollingOf.get(month);
+    if (!r) return "—";
+    return money(r.amount) + (r.months < 12 ? ` (${r.months} meses)` : "");
+  };
 
   return (
     <section
@@ -127,7 +136,8 @@ export function IncomeAnalysisCard({
         </h2>
         <p className="text-muted text-sm">
           Escolha o período e filtre por tipo, classe ou ativo: os números e os gráficos acompanham.
-          A média mensal divide o total por todos os meses do período, inclusive os sem provento.
+          A média mensal divide o total por todos os meses do período, inclusive os sem provento. No
+          gráfico, o traço de cada mês é a média dos 12 meses que terminam nele.
         </p>
       </div>
 
@@ -298,11 +308,14 @@ export function IncomeAnalysisCard({
 
           <ColumnChart
             extraNames={["Diferença da média"]}
-            markers={months.map(() => toChartNumber(total.monthly_average))}
+            markers={months.map((m) => {
+              const r = rollingOf.get(m.month);
+              return r ? toChartNumber(r.amount) : null;
+            })}
             ariaLabel={`Proventos por mês no período filtrado, em ${currency === "BRL" ? "reais" : "dólares"}`}
             series={[
               { name: "Recebido", colorClass: "bg-series-1" },
-              { name: "Média do período", colorClass: "bg-ink", kind: "mark" },
+              { name: "Média dos 12 meses até o mês", colorClass: "bg-ink", kind: "mark" },
             ]}
             formatTick={(value) => formatCompactMoney(value, currency, hidden)}
             columns={months.map((m) => ({
@@ -310,8 +323,12 @@ export function IncomeAnalysisCard({
               label: formatMonth(m.month),
               title: formatMonthLong(m.month),
               values: [toChartNumber(m.amount)],
-              texts: [money(m.amount), money(total.monthly_average)],
-              extras: [money(subtractMoney(m.amount, total.monthly_average))],
+              texts: [money(m.amount), rollingText(m.month)],
+              extras: [
+                rollingOf.has(m.month)
+                  ? money(subtractMoney(m.amount, rollingOf.get(m.month)!.amount))
+                  : "—",
+              ],
             }))}
           />
 

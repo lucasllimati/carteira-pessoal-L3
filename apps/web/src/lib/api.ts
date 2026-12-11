@@ -746,6 +746,8 @@ export type IncomeAnalysis = {
   available_kinds: string[];
   available_classes: string[];
   available_tickers: string[];
+  /** Média móvel de 12 meses de cada mês (sem os meses antes do primeiro provento). */
+  rolling_average: { month: string; currency: CurrencyCode; amount: string; months: number }[];
 };
 
 /** `query` vem de `analysisQuery` (lib/income-filters.ts). */

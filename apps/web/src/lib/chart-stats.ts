@@ -26,6 +26,21 @@ function fromFirst<T>(rows: T[], moved: (row: T) => boolean): T[] {
   return first < 0 ? [] : rows.slice(first);
 }
 
+/**
+ * Média móvel de 12 meses de cada linha (meses seguidos, do primeiro provento em diante,
+ * como a série de `GET /income`): a soma dos 12 que terminam nela dividida por quantos
+ * existem, no máximo 12. A mesma regra da análise de proventos na API.
+ */
+export function rollingAverages(rows: KeyedAmount[], window = 12) {
+  return rows.map((_, index) => {
+    const slice = rows.slice(Math.max(0, index - window + 1), index + 1);
+    return {
+      amount: divideMoney(sumMoney(slice.map((row) => row.amount)), slice.length),
+      months: slice.length,
+    };
+  });
+}
+
 export function amountStats(rows: KeyedAmount[]) {
   const since = fromFirst(rows, (row) => !isZero(row.amount));
   if (since.length === 0) return null;
