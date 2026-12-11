@@ -5,6 +5,7 @@ import { useState } from "react";
 import { DarfPaymentSummary, DarfPayButton } from "./darf-payment";
 
 import { CopyButton } from "@/components/copy-button";
+import { SicalcLink } from "@/components/darf-attention";
 import { SignedMoney } from "@/components/finance";
 import { Modal } from "@/components/modal";
 import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
@@ -188,10 +189,26 @@ function DarfCard({
               <dd className="font-semibold">{formatDate(next.due_date as string)}</dd>
             </div>
           </dl>
+          <div className="bg-mist/60 flex flex-col gap-2 rounded-xl p-3 text-sm">
+            <p>
+              DARF é a guia do imposto federal. Aqui ela paga o imposto sobre o lucro das vendas na
+              bolsa do mês, que a própria pessoa recolhe. O código diz à Receita que imposto é.
+            </p>
+            <p className="font-semibold">Como pagar</p>
+            <ol className="flex list-decimal flex-col gap-1 pl-5">
+              <li>
+                Abra o <SicalcLink />, escolha Pessoa Física e informe CPF e data de nascimento.
+              </li>
+              <li>
+                Em Preenchimento rápido, informe o código, o mês de referência e o valor, e clique
+                em Emitir Darf.
+              </li>
+              <li>Pague a guia no aplicativo do banco e marque aqui &quot;Já paguei&quot;.</li>
+            </ol>
+          </div>
           <p className="text-muted text-xs">
-            Emita a guia no Sicalc da Receita. O vencimento aqui conta do mês do pregão e considera
-            feriados nacionais e fechamentos bancários: fica igual ou antes do oficial. Confira a
-            data no Sicalc.
+            O vencimento aqui conta do mês do pregão e considera feriados nacionais e fechamentos
+            bancários: fica igual ou antes do oficial. Confira a data no Sicalc.
           </p>
           <div>
             <DarfPayButton
@@ -231,7 +248,7 @@ function DarfCard({
             ))}
           </ul>
           <p className="text-muted text-xs">
-            Pago com atraso tem multa e juros: o Sicalc calcula na emissão.
+            Pago com atraso tem multa e juros: o <SicalcLink /> calcula na emissão.
           </p>
         </div>
       )}
