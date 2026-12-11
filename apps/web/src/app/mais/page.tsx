@@ -12,6 +12,8 @@ import {
   FixedIncomeIcon,
   ImportIcon,
   IncomeIcon,
+  LendIcon,
+  MonthCloseIcon,
   ReserveIcon,
   TargetIcon,
   TaxIcon,
@@ -32,9 +34,8 @@ const PORTFOLIO = [
   { href: "/proventos", label: "Proventos", Icon: IncomeIcon },
   { href: "/analise", label: "Análise e oportunidades", Icon: AnalysisIcon },
   { href: "/metas", label: "Metas e número mágico", Icon: TargetIcon },
-  { href: "/aluguel", label: "Aluguel de ações", Icon: IncomeIcon },
+  { href: "/aluguel", label: "Aluguel de ações", Icon: LendIcon },
   { href: "/imposto", label: "Imposto de renda", Icon: TaxIcon },
-  { href: "/fechamento", label: "Fechamento do mês", Icon: CalendarIcon },
   { href: "/renda-fixa", label: "Renda fixa e outros", Icon: FixedIncomeIcon },
   { href: "/reserva", label: "Reserva de emergência", Icon: ReserveIcon },
   { href: "/lancamentos", label: "Compras e vendas", Icon: EntriesIcon },
@@ -47,6 +48,7 @@ const DAILY = [
   { href: "/financas", label: "Finanças: contas, cartões e gastos", Icon: BudgetIcon },
   { href: "/agenda", label: "Agenda: vencimentos e proventos", Icon: CalendarIcon },
   { href: "/objetivos", label: "Objetivos com nome e prazo", Icon: FlagIcon },
+  { href: "/fechamento", label: "Fechamento do mês", Icon: MonthCloseIcon },
 ];
 
 const LIST = "bg-surface divide-line flex flex-col divide-y overflow-hidden rounded-2xl";

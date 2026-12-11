@@ -148,3 +148,15 @@ export const ReserveIcon = (p: IconProps) => (
     <path d="m9 12 2 2 4-4" />
   </Svg>
 );
+/** Aluguel de ações: duas setas em sentidos opostos (empresta e recebe de volta). */
+export const LendIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4 8h14l-3-3M20 16H6l3 3" />
+  </Svg>
+);
+/** Fechamento do mês: uma lista com um visto. */
+export const MonthCloseIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M9 6h11M9 12h11M9 18h11M3.5 12l1.5 1.5L7.5 11" />
+  </Svg>
+);
