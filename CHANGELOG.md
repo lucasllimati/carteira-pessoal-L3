@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.50.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.50.0...v1.50.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **web:** cartões da Visão geral sem prometer demais ([6ef5bfa](https://github.com/lucasllimati/carteira-pessoal-L3/commit/6ef5bfa728ffbafc2bb33b78ed291ea1f5c32f02))
+* **web:** erros da Visão geral com "Tentar de novo" em vez de sumir ([c35b26c](https://github.com/lucasllimati/carteira-pessoal-L3/commit/c35b26c6b123efa724560e79da40e816e54fecd5))
+
 ## [1.50.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.49.0...v1.50.0) (2026-12-11)
 
 
