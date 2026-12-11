@@ -123,3 +123,106 @@ O que os concorrentes fazem e o projeto ainda não faz, em ordem de valor para o
 | 10 | **Indicadores do ativo** (DY, P/VP, P/L) ao lado do teto | Ajuda a decidir o teto | Status Invest, Investidor10; depende de fonte pública confiável e gratuita, ainda a escolher |
 
 Os itens 1, 3, 5 e 6 dependem só de código e entram logo depois das entregas da seção 6. Os itens 2 e 10 dependem de um arquivo de exemplo ou de uma fonte de dados, e vão para `2026-12-07-pendencias.md`.
+
+## 8. Tudo o que falta, numa lista só (2026-12-11)
+
+Esta seção junta, sem repetição, o que segue aberto de:
+
+- as seções 6 e 7 deste plano;
+- a revisão de 2026-12-10 (`2026-12-10-revisao-geral.md`, com os papéis de dados e de usuário final);
+- os pedidos do dono ainda não feitos.
+
+Feito desde a revisão de 10/12 (só para referência):
+
+| Item | PR |
+| --- | --- |
+| Meta de renda passiva | #220 |
+| "Só bolsa" no texto | #220 |
+| DARF explicado | #220 |
+| Barra do celular | #220 |
+| "Para terceiros" fora dos gastos | #221, #229 |
+| CAGR e % do CDI | #222 |
+| Variação neutra no patrimônio | #224 |
+| Proventos com números primeiro | #225 |
+| Índice da Análise | #234 |
+| Totais em Posições | #231 |
+| Menu agrupado | #236 |
+| Glossário com "?" | #241 |
+| Topo da Visão geral | #243 |
+| Média móvel dos proventos | #246 |
+| Peças visuais | #249 |
+| Toque de 44 px | #250 |
+
+Ordem: **P1** muda decisão ou confiança no número; **P2** deixa mais fácil e mais claro; **P3** é complemento.
+
+### 8.1 Estrutura e visual (UX)
+
+| P | O que | Por quê |
+| --- | --- | --- |
+| P1 | Telas de investimento no padrão (`Card`, `CardHeader`, números em 3 níveis, gaps, `h-full`, alturas de gráfico) — entrega 3 | Leitura igual em todas as telas; hoje cada uma tem seu tamanho |
+| P1 | Finanças e dia a dia no padrão, botões e ações de linha únicos — entrega 4 | Fim do segundo estilo de cartão; botões lado a lado com a mesma altura |
+| P1 | Menu de 11 itens sem rolagem, uma lista para lateral, "Mais" e Ctrl+K — entrega 5 | Achar as coisas sem rolar; menos telas soltas |
+| P2 | Análise em abas (Desempenho, Oportunidades, Risco, Simulador); cadastro dos ativos vai para Posições — entrega 9 | Hoje é uma rolagem de 5300 px |
+| P2 | Estados iguais em todas as telas: esqueleto com o formato do bloco, vazio com ação, erro com "Tentar de novo" | A pessoa sempre sabe o que fazer |
+| P2 | Ocultar valores também esconde proporções em barras e no gráfico de proventos | Hoje dá para deduzir valores pelas barras |
+| P3 | Nome do ativo ao lado do código (ITSA4 → Itaúsa) | Quem não decora código entende a lista |
+
+### 8.2 A história do relatório (storytelling)
+
+| P | O que | Por quê |
+| --- | --- | --- |
+| P1 | Visão geral só de investimentos na ordem quanto → como mudou → onde está → o que rende → o que fazer — entrega 7 | Em 10 segundos a pessoa sabe como está |
+| P1 | Página **Patrimônio**: patrimônio líquido, mês a mês, taxa de poupança, objetivos e metas de patrimônio e renda — entrega 8 | Tira de três telas o que é "estou ficando mais rico?" |
+| P1 | Um "patrimônio" só por tela, com nome que diz a base: "Investido hoje" (mercado) e "Tudo o que tenho menos o que devo" (líquido) | Hoje o estimado e o líquido aparecem lado a lado com números diferentes |
+| P2 | Frase-resumo no topo de cada tela, gerada dos números ("Sua carteira subiu 1,8% no mês, acima do CDI; recebeu R$ 146 de proventos; 2 ativos abaixo do teto") | Conta a história antes dos gráficos |
+| P2 | Fechamento do mês com patrimônio, rentabilidade do mês e "% sem categoria"; atalho na Visão geral nos 10 primeiros dias | O ritual do mês fica completo |
+| P2 | Relatório anual do investidor: patrimônio em 31/12, rentabilidade, aportes, proventos, IR, alocação (PDF como o Fechamento) | Retrato do ano para guardar e comparar |
+| P3 | Retrato em data passada (hoje × 31/12 × 12 meses atrás) | Ver como a carteira mudou de forma |
+
+### 8.3 Análise de dados (números certos e comparáveis)
+
+| P | O que | Por quê |
+| --- | --- | --- |
+| P1 | Ganho em R$ por mês e por ano (posições + vendas + proventos) na API — entrega 6 | "Quanto ganhei" em dinheiro; derivar no navegador transforma venda com lucro em "queda" |
+| P1 | "Dinheiro novo" com uma definição só (compras − vendas), separado de "valorizou" | Hoje "aporte" tem duas contas diferentes |
+| P1 | Rentabilidade com renda fixa: série "Bolsa" (renomeada) e outra da carteira inteira com a renda fixa pelo rendimento | "Carteira" hoje é só bolsa |
+| P2 | Patrimônio a mercado mês a mês, por vários anos, e tabela por ano (inicial + aportes + rendimento = final) | Crescimento real, não pelo custo |
+| P2 | De onde veio o resultado: retorno e contribuição por classe e por ativo | Saber o que puxou para cima ou para baixo |
+| P2 | Médias com a mesma janela (12 meses fechados) em todas as telas | Hoje há 3, 5, 11 e 12 meses e 365 dias |
+| P2 | Risco simples: queda atual contra o pico, pior 12 meses, tempo de recuperação | Saber o tamanho do susto possível |
+| P2 | Proventos: DY da carteira, yield on cost por ativo, ano contra ano, por classe em 24 meses, projeção dos próximos 12 meses | Ver se a renda passiva cresce e de onde vem |
+| P2 | Proventos: filtro por segmento (papel/tijolo) e "Dividir por" empilhado com valor e % (pedido do dono, "PR B") | Comparar tipos de FII e classes no mesmo gráfico |
+| P3 | Comparar com IBOV, IFIX e IPCA por ano | Índice certo para cada classe (IFIX depende de série pública) |
+| P3 | Vendas com subtotal por ano e por ativo; custos de negociação somados | Quanto o giro custa |
+
+### 8.4 Inconsistências e confiança
+
+| P | O que | Por quê |
+| --- | --- | --- |
+| P1 | **Central de inconsistências** em Posições:<br>• selo e lista no topo;<br>• modal com todas as transações do ativo, a com problema primeiro e o motivo;<br>• correção ali mesmo.<br><br>Casos: custo a informar, custo zero (troca de ticker como TRPL4 → ISAE4), preço fora da curva do dia, venda maior que a posição. | Número errado na base contamina tudo |
+| P1 | Vincular ticker antigo ao novo (sugestão automática quando um some e outro aparece com a mesma quantidade) | Resolve custo zero de troca de código |
+| P2 | Conferência com o Excel de Posição da B3 (depende de um arquivo de exemplo anonimizado) | Fonte oficial para a quantidade |
+| P2 | Aviso quando a cotação, o saldo da renda fixa ou o CDI estão velhos, com a data | Saber se o número é de hoje |
+
+### 8.5 Mais automático e mais fácil (usuário)
+
+| P | O que | Por quê |
+| --- | --- | --- |
+| P1 | Cotações ligadas depois da primeira vez, com o aviso do que sai (só os códigos) | Sem cotação, metade das telas mostra "ligue as cotações" |
+| P1 | Oportunidades filtradas: abaixo do PM ou do teto, com peso e alerta de concentração, e quantos ativos estão sem teto | Hoje mostra até ativo acima do PM |
+| P2 | Alerta de preço como selo no menu (cruzou o teto, caiu X% abaixo do PM); push depois (M6) | A oportunidade vem até a pessoa |
+| P2 | Lançar mais rápido: "repetir última compra", quantidade sugerida pelo plano de aporte, "Registrar aporte do mês" | Lançar é a tarefa mais repetida |
+| P2 | Simulador e metas com o ritmo real ("no ritmo atual, chega em MM/AAAA"), preenchidos com aporte médio, retorno realizado e IPCA | Meta sem prazo realista desanima |
+| P2 | Aporte mensal planejado × feito, guardado | Saber se cumpriu o combinado |
+| P2 | Primeiros passos para a família (importar B3, conferir, metas, cotações) | Quem não é técnico precisa de um caminho |
+| P2 | Agenda agrupada (hoje, semana, mês) com subtotais | Ver o que vem pela frente sem somar de cabeça |
+| P2 | Cartão "Quem vê o quê" em Conta (administrador, o que sai do app, backups) — texto decidido pelo dono | Confiança para a família usar |
+| P3 | Níveis do número mágico (XP: 1, 2, 5, 10, 15, 20, 25, 100) — escada a confirmar | Meta por ativo que dá vontade de cumprir |
+| P3 | "E se eu vender?" com o IR estimado | Decidir venda sabendo o imposto |
+| P3 | Resumo semanal numa tela | Hábito sem precisar lembrar |
+| P3 | Indicadores do ativo (DY, P/VP, P/L) ao lado do teto | Ajuda a decidir o teto; depende de fonte pública |
+
+### 8.6 Em andamento ou dependente do dono
+
+- Prejuízo de abertura no day trade: branch `feat/day-trade-opening-loss`, com trabalho local.
+- M1 a M9 em `2026-12-07-pendencias.md`: acesso fora de casa, push, Open Finance, exterior no IR e outros.
