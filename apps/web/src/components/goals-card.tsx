@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { LoadError } from "@/components/load-error";
 import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
@@ -30,7 +31,21 @@ export function GoalsCard({
 }) {
   const goals = useResource(api.listGoals);
   const [editing, setEditing] = useState<api.GoalKind | null>(null);
-  if (goals.state.kind !== "ready") return null;
+  if (goals.state.kind === "loading") {
+    return (
+      <div role="status" className="bg-surface h-36 animate-pulse rounded-2xl">
+        <span className="sr-only">Carregando as metas…</span>
+      </div>
+    );
+  }
+  if (goals.state.kind === "error") {
+    return (
+      <LoadError
+        message={`As metas não carregaram: ${goals.state.message}`}
+        onRetry={goals.reload}
+      />
+    );
+  }
   const saved = new Map(goals.state.data.map((g) => [g.kind, g]));
   const done = async () => {
     setEditing(null);
