@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.50.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.49.0...v1.50.0) (2026-12-11)
+
+
+### Features
+
+* **web:** rentabilidade ao ano e % do CDI ([963b068](https://github.com/lucasllimati/carteira-pessoal-L3/commit/963b0680250fb89b61ad6cc97fd8a9ad5d24b0e9))
+* **web:** yearly return and share of the CDI in the returns card ([d26dec7](https://github.com/lucasllimati/carteira-pessoal-L3/commit/d26dec7715057d1844b1b7cfa93b6783f272e91c))
+
+
+### Bug Fixes
+
+* **web:** correções rápidas da revisão de 10/12 ([e33f9ac](https://github.com/lucasllimati/carteira-pessoal-L3/commit/e33f9acd5f022033027798c627bb45d3d6c0ed22))
+* **web:** gasto pago por terceiros fora das barras do mês ([494182a](https://github.com/lucasllimati/carteira-pessoal-L3/commit/494182adaecf47fe59b30f9b75bc0ea227336bba))
+* **web:** keep money paid for others out of the month's spending bars ([614bc8f](https://github.com/lucasllimati/carteira-pessoal-L3/commit/614bc8f38933eb30b6e73a8e4d70dbe6569aab3b))
+* **web:** net worth change no longer looks like a gain ([672b678](https://github.com/lucasllimati/carteira-pessoal-L3/commit/672b6785dcd3b4ed2357cc508fcfcfab9318c385))
+* **web:** quick wins from the 2026-12-10 review ([28f51f9](https://github.com/lucasllimati/carteira-pessoal-L3/commit/28f51f96821ce9262e25f16eb24c4f606851babc))
+* **web:** variação do patrimônio sem parecer ganho e glossário coerente ([77fddc4](https://github.com/lucasllimati/carteira-pessoal-L3/commit/77fddc46f24e4ae725afa195df467cf9f1cbe49b))
+
 ## [1.49.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.48.0...v1.49.0) (2026-12-10)
 
 
