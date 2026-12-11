@@ -39,22 +39,32 @@ export function UnavailableScreen() {
           voltar, a tela atualiza sozinha.
         </p>
         <RetryButton className="mt-6" />
-        <details className="bg-surface mt-8 rounded-2xl p-4 text-sm">
-          <summary className="cursor-pointer font-medium">Está rodando no seu computador?</summary>
-          <ol className="text-muted mt-3 list-decimal space-y-1.5 pl-5">
-            <li>Abra o Docker Desktop e espere “Engine running”.</li>
-            <li>
-              Num terminal, na pasta do projeto:{" "}
-              <code className="bg-mist rounded px-1">docker compose up -d db</code>
-            </li>
-            <li>
-              Em outro terminal:{" "}
-              <code className="bg-mist rounded px-1">
-                uv run uvicorn carteira.api.main:app --reload
-              </code>
-            </li>
-          </ol>
-        </details>
+        {/* Os comandos só servem para quem roda o projeto: em produção (a família, pelo
+            túnel), a tela diz só o que fazer. */}
+        {process.env.NODE_ENV === "production" ? (
+          <p className="text-muted mt-6 text-sm">
+            Se continuar assim por muito tempo, avise quem instalou e cuida do app.
+          </p>
+        ) : (
+          <details className="bg-surface mt-8 rounded-2xl p-4 text-sm">
+            <summary className="cursor-pointer font-medium">
+              Está rodando no seu computador?
+            </summary>
+            <ol className="text-muted mt-3 list-decimal space-y-1.5 pl-5">
+              <li>Abra o Docker Desktop e espere “Engine running”.</li>
+              <li>
+                Num terminal, na pasta do projeto:{" "}
+                <code className="bg-mist rounded px-1">docker compose up -d db</code>
+              </li>
+              <li>
+                Em outro terminal:{" "}
+                <code className="bg-mist rounded px-1">
+                  uv run uvicorn carteira.api.main:app --reload
+                </code>
+              </li>
+            </ol>
+          </details>
+        )}
       </section>
     </main>
   );

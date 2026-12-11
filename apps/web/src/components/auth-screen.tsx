@@ -291,8 +291,9 @@ export function AuthScreen() {
                     Esqueci a senha
                   </summary>
                   <p className="mt-2">
-                    Peça a quem administra o app um link para redefinir a senha. Ele vale por 30
-                    minutos e uma vez só. Seus dados continuam salvos.
+                    Peça um link para redefinir a senha a quem te convidou para o app (a pessoa que
+                    instalou e cuida dele). O link vale por 30 minutos e uma vez só. Seus dados
+                    continuam salvos.
                   </p>
                 </details>
               )}
@@ -304,8 +305,8 @@ export function AuthScreen() {
               )}
               {signup && !invite && (
                 <p className="text-muted mt-4 text-sm">
-                  Se aparecer “Cadastro fechado”, peça a quem administra o app um convite para a sua
-                  conta.
+                  Se aparecer “Cadastro fechado”, peça um convite a quem instalou e cuida do app (em
+                  geral, quem te falou dele).
                 </p>
               )}
 

@@ -86,7 +86,7 @@ Também altos, fora do top 10: metas em três telas e sem ritmo real (U, I; ver 
 | Primeira importação da B3: link não clicável, termos sem tradução, "Desfazer" com 6 frases | Média | M | `importar/import-view.tsx:153`, `:332` |
 | Proventos: painéis técnicos antes dos números; "data com", "Data-ex", "Yield on cost", JCP sem explicação | Média | P | `proventos/income-view.tsx:93`, `auto-sync.tsx:50` |
 | "Para fazer" parece ordem de compra e diz "Tudo em dia" com fatura ou DARF vencendo | Média | P | `dashboard-cards.tsx:148`, `:193` |
-| Familiar começando sozinho: pessoas só por e-mail; "peça a quem administra" sem dizer quem; comandos Docker na tela pública de servidor fora do ar | Média | M | `familia/family-view.tsx:65`, `auth-screen.tsx:252`, `service-status.tsx:42` |
+| Familiar começando sozinho: pessoas só por e-mail; "peça a quem administra" sem dizer quem; comandos Docker na tela pública de servidor fora do ar (feito: textos e comandos só fora de produção; pessoas por e-mail continuam) | Média | M | `familia/family-view.tsx:65`, `auth-screen.tsx:252`, `service-status.tsx:42` |
 
 Pontos bons citados: "O mês em poucas palavras" do Fechamento, a prévia do extrato em Finanças e o "Tirar acesso" da Família.
 
