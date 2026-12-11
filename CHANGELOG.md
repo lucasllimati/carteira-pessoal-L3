@@ -1,5 +1,27 @@
 # Changelog
 
+## [1.52.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.51.0...v1.52.0) (2026-12-11)
+
+
+### Features
+
+* **web:** "Nesta página" index on Análise ([3d09d9b](https://github.com/lucasllimati/carteira-pessoal-L3/commit/3d09d9ba1546693713c166ea0d9280737a9cff26))
+* **web:** índice "Nesta página" na Análise ([b8977c4](https://github.com/lucasllimati/carteira-pessoal-L3/commit/b8977c4c45789e371e43b726b9606b0e43ff1bdd))
+
+
+### Bug Fixes
+
+* **web:** 44 px touch targets in Objetivos, scroll hint on Finanças tabs ([c729858](https://github.com/lucasllimati/carteira-pessoal-L3/commit/c729858ec26205323186a817a7e645971f1fc4da))
+* **web:** alvos de toque de 44 px em Objetivos e indício de rolagem nas abas de Finanças ([7b08b82](https://github.com/lucasllimati/carteira-pessoal-L3/commit/7b08b826cd4f2286f7e2a7ebf5c53d947ae19f2c))
+* **web:** Família no primeiro uso abre no formulário, sem cartões vazios ([59f16b7](https://github.com/lucasllimati/carteira-pessoal-L3/commit/59f16b746dcfdcb9e397c945ca08b731359e108e))
+* **web:** familiar sabe a quem pedir; comandos de Docker só fora de produção ([4320dd7](https://github.com/lucasllimati/carteira-pessoal-L3/commit/4320dd7c71e5943027b8e83ec894b21d9a25a159))
+* **web:** family screen opens on the share form the first time ([5015428](https://github.com/lucasllimati/carteira-pessoal-L3/commit/501542813170163a0925797b6c882d6c83dfb390))
+* **web:** group the menu by what people look for, one icon per item ([ab2de6a](https://github.com/lucasllimati/carteira-pessoal-L3/commit/ab2de6a1ed40a75b7592e38e0ccbd7ac9248ab38))
+* **web:** menu agrupado pelo que a pessoa procura, um ícone por item ([e4bbb95](https://github.com/lucasllimati/carteira-pessoal-L3/commit/e4bbb954b721feac31f261e0b59aaa717723f731))
+* **web:** plainer first B3 import, shorter undo question ([9efbaf8](https://github.com/lucasllimati/carteira-pessoal-L3/commit/9efbaf8d317504787f1cf46bad2dbcb306a54633))
+* **web:** primeira importação da B3 mais clara e "Desfazer" mais curto ([cf6dbfe](https://github.com/lucasllimati/carteira-pessoal-L3/commit/cf6dbfeb9a806d6d748bf132c6416d31fc2b7745))
+* **web:** tell family members who to ask, hide dev commands in production ([972fb4c](https://github.com/lucasllimati/carteira-pessoal-L3/commit/972fb4cc5163fe1375d2052bbf79d6d4d5853a05))
+
 ## [1.51.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.50.2...v1.51.0) (2026-12-11)
 
 
