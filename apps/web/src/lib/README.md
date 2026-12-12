@@ -104,14 +104,14 @@
 | `tags.test.ts` | Testes Vitest das etiquetas. |
 | `backup.ts` | `backupWarning`: texto do aviso quando o último backup passou de 7 dias ou não existe. |
 | `backup.test.ts` | Testes Vitest do aviso de backup. |
-| `net-worth-history.ts` | Colunas e variações do patrimônio mês a mês (subtração exata; total negativo desce abaixo do eixo) `lateSources` (fontes que só aparecem depois do primeiro mês) e `netWorthBridge` (ponte entre o último mês do histórico e o patrimônio estimado de hoje: contas e cartões, valorização pela cotação e o resíduo). |
+| `net-worth-history.ts` | Colunas e variações do patrimônio mês a mês (a ponte `netWorthBridge` vai do último mês até o "Investido hoje") (subtração exata; total negativo desce abaixo do eixo) `lateSources` (fontes que só aparecem depois do primeiro mês) e `netWorthBridge` (ponte entre o último mês do histórico e o patrimônio estimado de hoje: contas e cartões, valorização pela cotação e o resíduo). |
 | `net-worth-history.test.ts` | Colunas com total negativo, valores ocultos, variações do patrimônio mensal, fontes que entram depois e a ponte até o patrimônio de hoje. |
 | `api-rewrites.test.ts` | Toda rota que o cliente da API chama precisa estar na lista de repasse do `next.config.ts`. |
 | `lending.ts` | Frases sobre o que um envio de notas de aluguel gravou e o que não leu. |
 | `lending.test.ts` | Contagens, arquivo recusado e avisos por folha. |
 | `maturity-ladder.ts` | Renda fixa por prazo de vencimento (já venceu, 30, 90, 365 dias, depois, sem data). |
 | `maturity-ladder.test.ts` | Limites de cada prazo e o que não entra. |
-| `glossary.ts` | Termos da Visão geral em palavras simples (patrimônio, valor aplicado, preço médio, resultado, com proventos, reserva, preço teto). A reserva fica fora do patrimônio estimado e entra no patrimônio líquido (termo próprio no glossário). Também aporte, classe, rebalancear, p.p., taxa de poupança e PTAX. A lista é `as const`: `GlossaryTerm` (os termos) e `glossaryMeaning` servem ao `TermHint`. |
+| `glossary.ts` | Termos da Visão geral em palavras simples (patrimônio, valor aplicado, preço médio, resultado, com proventos, reserva, preço teto). A reserva fica fora do investido hoje e entra no patrimônio líquido (termo próprio no glossário). Também aporte, classe, rebalancear, p.p., taxa de poupança e PTAX. A lista é `as const`: `GlossaryTerm` (os termos) e `glossaryMeaning` servem ao `TermHint`. |
 | `glossary.test.ts` | Testes Vitest do glossário (sem termo repetido nem explicação vazia). e `glossaryMeaning`. |
 | `dollar-exposure.ts` | Exposição ao dólar (`dollarExposure`, parte do total) e o efeito em reais de uma variação (`dollarEffect`, `parseVariation` de -90 a 200). |
 | `dollar-exposure.test.ts` | Conversão pela cotação, efeito com sinal, vírgula ou ponto e variações fora do razoável. |

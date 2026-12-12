@@ -76,8 +76,8 @@ export function lateSources(points: NetWorthPoint[]): { label: string; month: st
 export type BridgeRow = { label: string; amount: string };
 
 /**
- * Do total do último mês do histórico até o "Patrimônio estimado" de hoje, em reais:
- * tira contas e cartões (que o estimado não conta), põe a valorização das ações pela
+ * Do total do último mês do histórico até o "Investido hoje", em reais:
+ * tira contas e cartões (que o investido não conta), põe a valorização das ações pela
  * cotação (o histórico usa o custo) e deixa o resto como "outras diferenças".
  */
 export function netWorthBridge(
@@ -91,7 +91,7 @@ export function netWorthBridge(
   const other = toCents(summary.net_worth) - reached;
   return {
     rows: [
-      { label: "Contas e cartões (o estimado não conta)", amount: fromCents(-finance) },
+      { label: "Contas e cartões (o investido não conta)", amount: fromCents(-finance) },
       {
         label: "Valorização das ações pela cotação (o histórico usa o custo)",
         amount: fromCents(appreciation),

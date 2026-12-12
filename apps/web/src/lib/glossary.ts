@@ -4,7 +4,7 @@
  */
 export const GLOSSARY = [
   {
-    term: "Patrimônio estimado",
+    term: "Investido hoje",
     meaning:
       "O que você tem investido hoje. Na bolsa vale pela cotação do dia; sem cotação, pelo que você pagou. A reserva de emergência fica de fora.",
   },
@@ -31,7 +31,7 @@ export const GLOSSARY = [
   {
     term: "Reserva de emergência",
     meaning:
-      "O dinheiro separado para imprevistos. Fica fora do patrimônio estimado (só investimentos), mas entra no patrimônio líquido.",
+      "O dinheiro separado para imprevistos. Fica fora do investido hoje, mas entra no patrimônio líquido.",
   },
   {
     term: "Patrimônio líquido",
