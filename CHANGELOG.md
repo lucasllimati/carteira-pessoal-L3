@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.58.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.57.0...v1.58.0) (2026-12-12)
+
+
+### Features
+
+* **api:** ganho em R$ por mês, por ano e no período ([cf13486](https://github.com/lucasllimati/carteira-pessoal-L3/commit/cf13486fee080e66b852727e7b10b04129736060))
+
 ## [1.57.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.56.1...v1.57.0) (2026-12-12)
 
 
