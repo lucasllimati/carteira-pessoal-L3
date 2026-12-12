@@ -140,7 +140,7 @@ export function GoalForm({
       <div className="flex flex-wrap justify-between gap-3">
         {withGoal > 0 ? (
           <button type="button" disabled={busy} onClick={() => void send([])} className={SECONDARY}>
-            Remover meta
+            Usar a meta automática
           </button>
         ) : (
           <span />

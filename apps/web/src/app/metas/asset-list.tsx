@@ -1,6 +1,6 @@
 "use client";
 
-import type { MagicAsset, MagicBasisKey } from "@/lib/api";
+import type { MagicAsset, MagicBasisKey, MagicLevel } from "@/lib/api";
 import { CLASS_LABEL } from "@/lib/classes";
 import {
   formatDate,
@@ -10,7 +10,7 @@ import {
   formatQuantity,
   toChartNumber,
 } from "@/lib/format";
-import { goalStepText, isReached } from "@/lib/magic";
+import { goalStepText, isReached, levelMeaning } from "@/lib/magic";
 import { ROW_ACTION } from "@/components/ui";
 
 const SECONDARY = ROW_ACTION;
@@ -48,7 +48,7 @@ export function AssetList(props: Props) {
               <Field label="Número mágico">
                 <Magic asset={asset} {...props} />
               </Field>
-              <Field label="Para chegar lá">
+              <Field label="Próximo nível">
                 <Missing asset={asset} {...props} />
               </Field>
               <div className="col-span-2 flex flex-col gap-1">
@@ -79,7 +79,7 @@ export function AssetList(props: Props) {
                 Número mágico
               </th>
               <th scope="col" className={TH}>
-                Para chegar lá
+                Próximo nível
               </th>
               <th scope="col" className={TH}>
                 Meta
@@ -214,31 +214,66 @@ function Magic({ asset, basis, hidden }: Cell) {
     <div className="flex flex-col gap-1">
       <span className="font-display text-lg font-semibold">
         {formatQuantity(String(view.magic_number), hidden)}
+        <span className="text-muted font-sans text-sm font-normal"> cotas</span>
       </span>
       <Bar pct={view.progress_pct} done={isReached(view)} hidden={hidden} />
+      {view.level !== null && !hidden && (
+        <span className="text-muted text-xs">
+          {view.level === 0
+            ? "você está no nível 0: o rendimento ainda não compra 1 cota"
+            : `você está no nível ${view.level}: ${levelMeaning(view.level, basis)}`}
+        </span>
+      )}
     </div>
   );
 }
 
 function Missing({ asset, basis, hidden }: Cell) {
   const view = asset.bases[basis];
-  if (!view || view.magic_number === null) return <span className="text-muted">—</span>;
-  if (isReached(view)) return <span className="text-gain font-semibold">✓ já chegou</span>;
+  if (!view || view.magic_number === null || view.next_level === null) {
+    return <span className="text-muted">—</span>;
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      <Step step={view.next_level} asset={asset} hidden={hidden} />
+      {view.round_level && <Step step={view.round_level} asset={asset} hidden={hidden} secondary />}
+    </div>
+  );
+}
+
+/** Quanto falta investir para um degrau: em R$ e em cotas. */
+function Step({
+  step,
+  asset,
+  hidden,
+  secondary = false,
+}: {
+  step: MagicLevel;
+  asset: MagicAsset;
+  hidden: boolean;
+  secondary?: boolean;
+}) {
+  // O alvo por extenso: "Nível 9 = 1.296 cotas"; embaixo, quanto falta investir.
+  const name = hidden ? "Próximo nível" : `Nível ${step.level}`;
   return (
     <div className="flex flex-col">
-      <span className="font-medium">
-        {formatMoney(view.missing_cost ?? "0", asset.currency, hidden)}
+      <span className={secondary ? "text-sm" : "font-medium"}>
+        {secondary && <span className="text-muted font-normal">Marco redondo: </span>}
+        {name}
+        {step.level === 1 && !hidden && " (número mágico)"} ={" "}
+        {formatQuantity(step.quantity, hidden)} cotas
       </span>
       <span className="text-muted text-xs">
-        faltam {formatQuantity(view.missing_quantity ?? "0", hidden)} cotas
+        faltam {formatQuantity(step.missing_quantity, hidden)} cotas ·{" "}
+        {formatMoney(step.missing_cost, asset.currency, hidden)}
       </span>
     </div>
   );
 }
 
-function Goal({ asset, hidden }: Cell) {
+function Goal({ asset, basis, hidden }: Cell) {
   const goal = asset.goal;
-  if (goal === null) return <span className="text-muted">sem meta</span>;
+  if (goal === null) return <AutoGoal asset={asset} basis={basis} hidden={hidden} />;
   const amount = (value: string) =>
     goal.kind === "value"
       ? formatMoney(value, asset.currency, hidden)
@@ -246,6 +281,7 @@ function Goal({ asset, hidden }: Cell) {
   const target = goal.active ?? goal.steps[goal.steps.length - 1]?.target ?? "0";
   return (
     <div className="flex flex-col gap-1">
+      <span className="text-muted text-xs">Sua meta: {amount(target)}</span>
       <span className="font-medium">
         {goal.current === null ? "sem preço para medir" : amount(goal.current)}
         <span className="text-muted font-normal"> de {amount(target)}</span>
@@ -264,6 +300,28 @@ function Goal({ asset, hidden }: Cell) {
                 : ""}
           </>
         )}
+      </span>
+    </div>
+  );
+}
+
+/** Sem meta manual, a meta é o próximo nível do número mágico. */
+function AutoGoal({ asset, basis, hidden }: Pick<Cell, "asset" | "basis" | "hidden">) {
+  const step = asset.bases[basis]?.next_level;
+  if (!step) return <span className="text-muted">sem meta</span>;
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-muted text-xs">Meta automática</span>
+      <span className="font-medium">
+        {formatQuantity(step.quantity, hidden)} cotas
+        <span className="text-muted font-normal">
+          {" "}
+          ({hidden ? "próximo nível" : `nível ${step.level}`})
+        </span>
+      </span>
+      <Bar pct={step.progress_pct} done={false} hidden={hidden} />
+      <span className="text-muted text-xs">
+        você tem {formatQuantity(asset.quantity, hidden)} de {formatQuantity(step.quantity, hidden)}
       </span>
     </div>
   );

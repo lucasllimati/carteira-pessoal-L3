@@ -11,6 +11,9 @@ function basis(missing: string, incomePerUnit = "0.10"): MagicBasis {
     missing_cost: null,
     income: "0.00",
     progress_pct: "50.00",
+    level: 0,
+    next_level: null,
+    round_level: null,
   };
 }
 

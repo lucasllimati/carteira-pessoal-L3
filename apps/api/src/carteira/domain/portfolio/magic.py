@@ -10,6 +10,10 @@ JCP e rendimentos) já pagos:
 - último pagamento: o que foi pago na data de pagamento mais recente (se foi nos
   últimos 12 meses; quem parou de pagar não tem número).
 
+Nível: quantas vezes a pessoa já tem o número mágico, ou seja, quantas unidades por período
+o rendimento compra. A escada sobe de um em um até 10 e depois por números redondos (15, 20,
+25, 50, 100 e de 50 em 50); o "marco redondo" pula de 5 para 10.
+
 A soma e o divisor andam separados (`IncomeBase`) para a divisão ser feita uma vez só:
 1,00 por unidade em 12 meses e preço de 1,00 dá 12, e não 13 por causa de uma dízima.
 """
@@ -17,7 +21,7 @@ A soma e o divisor andam separados (`IncomeBase`) para a divisão ser feita uma 
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, timedelta
-from decimal import ROUND_CEILING, ROUND_HALF_EVEN, Decimal, localcontext
+from decimal import ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_EVEN, Decimal, localcontext
 
 from carteira.domain.income import RECURRING_INCOME, IncomeEvent
 from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT
@@ -27,6 +31,42 @@ from carteira.domain.portfolio.metrics import dividends_per_share, rolling_year_
 MAX_MAGIC = 10**12
 _NOISE = Decimal("1E-12")  # resto de dízima na 13ª casa não vira uma unidade a mais
 _MONTHS = 12
+
+
+# Degraus depois de 10; acima de 100, de 50 em 50.
+_ROUND_STEPS = (10, 15, 20, 25, 50, 100)
+_STEP_AFTER_100 = 50
+_ONE_BY_ONE_UNTIL = 10
+_ROUND_ONE_BY_ONE_UNTIL = 5
+
+
+def magic_level(quantity: Decimal, magic: int) -> int:
+    """⌊quantidade ÷ número mágico⌋: quantas unidades por período o rendimento já compra."""
+    if magic <= 0 or quantity <= 0:
+        return 0
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        return int((quantity / magic).to_integral_value(rounding=ROUND_FLOOR))
+
+
+def next_level(level: int) -> int:
+    """Próximo degrau: 1, 2, …, 10, depois 15, 20, 25, 50, 100, 150, 200…"""
+    return _next(level, _ONE_BY_ONE_UNTIL)
+
+
+def next_round_level(level: int) -> int:
+    """Próximo marco redondo: 1, 2, 3, 4, 5, 10, 15, 20, 25, 50, 100, 150…"""
+    return _next(level, _ROUND_ONE_BY_ONE_UNTIL)
+
+
+def _next(level: int, one_by_one_until: int) -> int:
+    if level < 0:
+        raise ValueError(f"nível negativo: {level}")
+    if level < one_by_one_until:
+        return level + 1
+    for step in _ROUND_STEPS:
+        if step > level:
+            return step
+    return (level // _STEP_AFTER_100 + 1) * _STEP_AFTER_100
 
 
 @dataclass(frozen=True, slots=True)

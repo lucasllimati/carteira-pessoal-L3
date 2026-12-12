@@ -8,6 +8,7 @@ import {
   goalStepText,
   goalsSummary,
   isReached,
+  levelMeaning,
   magicSummary,
   milestones,
   parseSteps,
@@ -22,6 +23,9 @@ function basis(extra: Partial<MagicBasis> = {}): MagicBasis {
     missing_cost: "720.00",
     income: "7.50",
     progress_pct: "62.50",
+    level: 0,
+    next_level: null,
+    round_level: null,
     ...extra,
   };
 }
@@ -176,5 +180,13 @@ describe("milestones", () => {
       goalsDone: ["BBBB11"],
       magicReached: ["AAAA11", "BBBB11"],
     });
+  });
+});
+
+describe("níveis", () => {
+  it("diz quantas cotas o rendimento compra, por mês ou por pagamento", () => {
+    expect(levelMeaning(6, "year_average")).toBe("compra 6 cotas por mês");
+    expect(levelMeaning(1, "twelve_months")).toBe("compra 1 cota por mês");
+    expect(levelMeaning(5, "last_payment")).toBe("compra 5 cotas por pagamento");
   });
 });
