@@ -122,6 +122,16 @@ def test_the_magic_number_uses_the_year_average_by_default(
         "missing_cost": "720.00",
         "income": "7.50",
         "progress_pct": "62.50",
+        # Ainda no nível 0: o próximo é o próprio número mágico, sem marco redondo à parte.
+        "level": 0,
+        "next_level": {
+            "level": 1,
+            "quantity": "160",
+            "missing_quantity": "60",
+            "missing_cost": "720.00",
+            "progress_pct": "62.50",
+        },
+        "round_level": None,
     }
     assert itsa["bases"]["last_payment"]["magic_number"] == 120
     assert itsa["bases"]["twelve_months"]["magic_number"] == 480
@@ -135,6 +145,38 @@ def test_the_magic_number_uses_the_year_average_by_default(
         ("2026-03", "0.1", "0.1", 120, "100"),
         ("2026-04", "0", "0.075", 160, "100"),
     ]
+
+
+def test_levels_show_the_next_step_and_the_next_round_milestone(
+    api: TestClient, quotes: FakeQuotes
+) -> None:
+    sign_up(api)
+    add_income(api, "MXRF11", "2026-03-15", "60.00")  # 0,60 por cota no último pagamento
+
+    view = assets(api, with_quotes=False)["MXRF11"]["bases"]["last_payment"]
+
+    # Preço médio 10,00 ÷ 0,60 → 17 cotas; 100 cotas = 5 vezes: compra 5 cotas por pagamento.
+    assert (view["magic_number"], view["level"]) == (17, 5)
+    assert view["next_level"] == {
+        "level": 6,
+        "quantity": "102",
+        "missing_quantity": "2",
+        "missing_cost": "20.00",
+        "progress_pct": "98.04",
+    }
+    assert view["round_level"] == {
+        "level": 10,
+        "quantity": "170",
+        "missing_quantity": "70",
+        "missing_cost": "700.00",
+        "progress_pct": "58.82",
+    }
+
+
+def test_without_income_there_is_no_level(api: TestClient, quotes: FakeQuotes) -> None:
+    sign_up(api)
+
+    assert assets(api)["ITSA4"]["bases"]["year_average"] is None
 
 
 def test_without_quotes_the_average_price_is_used_and_nothing_leaves(

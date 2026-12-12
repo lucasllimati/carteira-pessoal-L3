@@ -56,6 +56,14 @@ _UNIT_STEP = Decimal("0.00000001")  # preço e rendimento por unidade, como no b
 type KindName = Literal["quantity", "value"]
 
 
+class LevelOut(BaseModel):
+    level: int
+    quantity: str
+    missing_quantity: str
+    missing_cost: str
+    progress_pct: str
+
+
 class BasisOut(BaseModel):
     income_per_unit: str
     magic_number: int | None
@@ -63,6 +71,9 @@ class BasisOut(BaseModel):
     missing_cost: str | None
     income: str
     progress_pct: str | None
+    level: int | None
+    next_level: LevelOut | None
+    round_level: LevelOut | None
 
 
 class BasesOut(BaseModel):
@@ -236,6 +247,21 @@ def _basis_out(view: cases.BasisView | None) -> BasisOut | None:
         missing_cost=None if view.missing_cost is None else money_out(view.missing_cost),
         income=money_out(view.income),
         progress_pct=pct_out(view.progress_pct),
+        level=view.level,
+        next_level=_level_out(view.next_level),
+        round_level=_level_out(view.round_level),
+    )
+
+
+def _level_out(step: cases.LevelStep | None) -> LevelOut | None:
+    if step is None:
+        return None
+    return LevelOut(
+        level=step.level,
+        quantity=plain(step.quantity),
+        missing_quantity=plain(step.missing_quantity),
+        missing_cost=money_out(step.missing_cost),
+        progress_pct=pct_out(step.progress_pct) or "0",
     )
 
 

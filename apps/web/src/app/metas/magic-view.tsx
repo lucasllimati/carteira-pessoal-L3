@@ -96,7 +96,9 @@ function Report({ report, reload }: { report: MagicReport; reload: () => Promise
       <p className="text-muted max-w-prose">
         <strong className="text-ink">Número mágico</strong> é quantas cotas você precisa ter para o
         rendimento delas comprar mais uma. Marque um ou vários ativos para definir uma meta por
-        quantidade ou por valor.
+        quantidade ou por valor; sem meta sua, a meta é o próximo nível (quantas cotas por mês o
+        rendimento compra). Os níveis usam o que já foi pago: são uma meta, não uma promessa de
+        renda.
       </p>
 
       {!quotes && (

@@ -143,6 +143,12 @@ export function parseSteps(
   return { steps: parsed.sort(compareDecimal) };
 }
 
+/** O que o nível quer dizer: quantas cotas o rendimento compra por mês (ou por pagamento). */
+export function levelMeaning(level: number, basis: MagicBasisKey): string {
+  const per = basis === "last_payment" ? "por pagamento" : "por mês";
+  return `compra ${level} ${level === 1 ? "cota" : "cotas"} ${per}`;
+}
+
 /** O que já foi alcançado, para o aviso da Visão geral. */
 export function milestones(assets: MagicAsset[], basis: MagicBasisKey) {
   const tickers = (keep: (asset: MagicAsset) => boolean) =>

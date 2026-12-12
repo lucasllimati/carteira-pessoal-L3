@@ -68,7 +68,7 @@ Estrutura, qualidade, segurança de pipeline, configuração do Claude Code (ADR
 | 10 | Central financeira: OFX, categorias, cartões, orçamento | ✅ F1 2026-11-29, F2 2026-11-30, F3 2026-12-01 a 2026-12-07 |
 | 11 | Análise da carteira: concentração, setores, alertas | ✅ 2026-11-19 a 2026-12-06 |
 | 12 | Família e celular | Família ✅ 2026-12-05; PWA instalável e avisos dependem de M6 |
-| 13 | Número mágico em níveis, como XP (pedido em 2026-12-11) | A fazer: ver abaixo |
+| 13 | Número mágico em níveis, como XP (pedido em 2026-12-11) | ✅ 2026-12-11: níveis, próximo degrau, marco redondo e meta automática; falta o nível-alvo no "Tenho um valor para aportar" |
 
 ### 13. Número mágico em níveis (XP)
 
@@ -83,12 +83,13 @@ Pedido do dono em 2026-12-11, para refinar o número mágico e as metas por ativ
 - **Níveis seguintes, como ele disse:** 1, 2, 5, 10, 15, 20, 25, 100 "e assim sucessivamente".
 - **Exemplo de uso:** "No ALZR11, quero poder comprar 10 cotas todo mês. Quanto falta, considerando a média?"
 
-**Proposta, a confirmar com o dono:**
+**Como ficou (escada confirmada pelo dono em 2026-12-11, opção A):**
 
 - **A conta.** Hoje o número mágico é `preço ÷ rendimento por cota`. O nível N pede `N × preço ÷ rendimento por cota` cotas. O que falta é `cotas do nível − cotas que tenho`, mostrado em cotas e em reais (`× preço`).
   - O preço é o mesmo usado hoje: a cotação quando ela está ligada, senão o preço médio.
   - O rendimento por cota segue a mesma base escolhida na tela: média do ano, último rendimento ou 12 meses.
-- **Escada de níveis.** Fixa e igual para todos os ativos. O dono listou 1, 2, 5, 10, 15, 20, 25 e 100. Falta confirmar se entre 25 e 100 entram 50 e 75, e o que vem depois de 100.
+- **Escada de níveis.** Fixa e igual para todos os ativos: 1, 2, 3 … 10, depois 15, 20, 25, 50, 100 e de 50 em 50. Ao lado, o **marco redondo** (1 a 5, 10, 15, 20, 25, 50, 100…): no ALZR11 no nível 6, o próximo nível é 7 e o marco redondo é 10, cada um com quanto falta investir.
+- **Meta automática.** Sem meta manual, a meta do ativo é o próximo nível; a manual continua valendo e, removida, volta a automática.
 - **Na tela, por ativo:**
   - o nível atual;
   - uma barra até o próximo nível;

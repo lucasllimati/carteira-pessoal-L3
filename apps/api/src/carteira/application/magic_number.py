@@ -41,9 +41,12 @@ from carteira.domain.portfolio.magic import (
     IncomeBase,
     MonthIncome,
     income_bases,
+    magic_level,
     magic_number,
     month_end,
     monthly_income,
+    next_level,
+    next_round_level,
 )
 from carteira.domain.portfolio.position import Position, build_portfolio, positions_at
 
@@ -67,6 +70,17 @@ class PriceSource(StrEnum):
 
 
 @dataclass(frozen=True, slots=True)
+class LevelStep:
+    """Um degrau: ter `level` vezes o número mágico (`quantity` unidades)."""
+
+    level: int
+    quantity: Decimal
+    missing_quantity: Decimal
+    missing_cost: Money
+    progress_pct: Decimal
+
+
+@dataclass(frozen=True, slots=True)
 class BasisView:
     """Uma base de rendimento aplicada à posição de hoje."""
 
@@ -76,6 +90,11 @@ class BasisView:
     missing_cost: Money | None
     income: Money  # o que a quantidade de hoje rende por período
     progress_pct: Decimal | None
+    # Quantas unidades por período o rendimento já compra, o próximo degrau (1 a 10, depois
+    # 15, 20, 25, 50, 100…) e o próximo marco redondo, quando ele é outro degrau.
+    level: int | None = None
+    next_level: LevelStep | None = None
+    round_level: LevelStep | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -309,6 +328,9 @@ def _basis(base: IncomeBase | None, asset: _Asset) -> BasisView | None:
         if price is None or needed is None:
             return BasisView(base.per_period, None, None, None, income, None)
         missing = max(Decimal(needed) - asset.quantity, Decimal(0))
+        level = magic_level(asset.quantity, needed)
+        following = next_level(level)
+        milestone = next_round_level(level)
         return BasisView(
             income_per_unit=base.per_period,
             magic_number=needed,
@@ -316,6 +338,24 @@ def _basis(base: IncomeBase | None, asset: _Asset) -> BasisView | None:
             missing_cost=price * missing,
             income=income,
             progress_pct=asset.quantity / needed * _HUNDRED,
+            level=level,
+            next_level=_step(following, needed, asset.quantity, price),
+            round_level=(
+                None if milestone == following else _step(milestone, needed, asset.quantity, price)
+            ),
+        )
+
+
+def _step(level: int, magic: int, quantity: Decimal, price: Money) -> LevelStep:
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        target = Decimal(level * magic)
+        missing = max(target - quantity, Decimal(0))
+        return LevelStep(
+            level=level,
+            quantity=target,
+            missing_quantity=missing,
+            missing_cost=price * missing,
+            progress_pct=quantity / target * _HUNDRED,
         )
 
 

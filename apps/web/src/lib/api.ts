@@ -785,6 +785,15 @@ export type AssetGoalKind = "quantity" | "value";
 export type MagicBasisKey = "year_average" | "twelve_months" | "last_payment";
 
 /** Uma base de rendimento aplicada à posição de hoje. */
+/** Um degrau do número mágico: ter `level` vezes ele (`quantity` cotas). */
+export type MagicLevel = {
+  level: number;
+  quantity: string;
+  missing_quantity: string;
+  missing_cost: string;
+  progress_pct: string;
+};
+
 export type MagicBasis = {
   income_per_unit: string;
   magic_number: number | null;
@@ -793,6 +802,12 @@ export type MagicBasis = {
   /** O que a quantidade de hoje rende por período. */
   income: string;
   progress_pct: string | null;
+  /** Quantas cotas por período o rendimento já compra (vezes o número mágico). */
+  level: number | null;
+  /** Próximo degrau: 1 a 10, depois 15, 20, 25, 50, 100, 150… */
+  next_level: MagicLevel | null;
+  /** Próximo marco redondo (1–5, 10, 15…), só quando é outro degrau. */
+  round_level: MagicLevel | null;
 };
 
 export type MagicMonth = {
