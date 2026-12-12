@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.61.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.60.1...v1.61.0) (2026-12-12)
+
+
+### Features
+
+* **web:** Análise em abas e cadastro dos ativos em Posições ([5820b78](https://github.com/lucasllimati/carteira-pessoal-L3/commit/5820b788d7922653927f376733298582c7ad1603))
+* **web:** analysis tabs and the asset registry under Positions ([65417fb](https://github.com/lucasllimati/carteira-pessoal-L3/commit/65417fbf9d10cbfdf5f3a18de68add58818a0900))
+
 ## [1.60.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.60.0...v1.60.1) (2026-12-12)
 
 
