@@ -124,7 +124,7 @@ def value_series(
         ),
         key=lambda pair: pair[0],
     )
-    lookup = _PriceLookup(closes, max_stale_days)
+    lookup = PriceLookup(closes, max_stale_days)
     series: list[ValuePoint] = []
     zero = Money.zero(currency)
     income_total, next_income = zero, 0
@@ -147,7 +147,7 @@ def value_series(
 def _point(  # noqa: PLR0917 - um ponto da série com o que ele precisa
     day: date,
     picture: Mapping[str, Position],
-    lookup: "_PriceLookup",
+    lookup: "PriceLookup",
     currency: Currency,
     include: Callable[[str], bool],
     income: Money,
@@ -174,7 +174,7 @@ def _point(  # noqa: PLR0917 - um ponto da série com o que ele precisa
     return ValuePoint(day, currency, invested, market, income, without_price)
 
 
-class _PriceLookup:
+class PriceLookup:
     """Último fechamento até uma data (de no máximo `max_stale_days` antes, ou sem limite
     com `None`), por bisseção nas datas ordenadas uma vez por ativo."""
 

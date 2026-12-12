@@ -92,6 +92,16 @@ def get_returns_gate() -> ReportGate:
     return _RETURNS_GATE
 
 
+# De onde veio o resultado (`GET /portfolio/contributions`): reproduz o ledger e lê os
+# fechamentos como a evolução, que abre na mesma tela. Trava própria pelo mesmo motivo.
+_CONTRIBUTIONS_GATE = ReportGate()
+
+
+def get_contributions_gate() -> ReportGate:
+    """Um por processo (substituível nos testes)."""
+    return _CONTRIBUTIONS_GATE
+
+
 # Busca de proventos na B3: chama um terceiro e segura uma conexão; uma por pessoa.
 _INCOME_SYNC_GATE = ReportGate()
 

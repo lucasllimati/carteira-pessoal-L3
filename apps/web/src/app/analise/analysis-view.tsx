@@ -22,10 +22,12 @@ import { DollarExposureCard } from "@/components/dollar-exposure-card";
 import { SimulatorCard } from "@/components/simulator-card";
 import { EvolutionCard } from "@/components/value-evolution-card";
 import { AdvisorDownload } from "./advisor-download";
+
 import { DistributionCard } from "./distribution-card";
 import { OpportunitiesCard } from "./opportunities-card";
 import { RankingsCard } from "./rankings-card";
 import { RecommendationsCard } from "./recommendations-card";
+import { ResultSourcesCard } from "./result-sources-card";
 import { RiskCard } from "./risk-card";
 import { WatchlistCard } from "./watchlist-card";
 
@@ -192,6 +194,12 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
             currency={currency}
             assetClass={selected}
             yearTable
+            hidden={hidden}
+            quotes={quotes}
+          />
+          <ResultSourcesCard
+            currency={currency}
+            assetClass={selected}
             hidden={hidden}
             quotes={quotes}
           />
