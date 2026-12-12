@@ -21,6 +21,8 @@
 | `month-close.test.ts` | Testes Vitest do fechamento: o mês em reais (dólar fora) e sem Finanças no mês. Também: provento ainda a pagar fora, venda maior que a compra, sobra negativa e mês sem receita. Também o % sem categoria e o lembrete dos 10 primeiros dias. |
 | `annual-report.ts` | Relatório anual: `annualReport` (o ano em reais: valor a mercado no início e no fim pela série de valor, dinheiro novo e valorização da ponte, ganho do ano com os proventos, compras e vendas, rentabilidade do ano, proventos recebidos por ativo até hoje e DARF calculado e pago) e `reportYears` (anos com movimento e o de hoje). Dinheiro em centavos. |
 | `annual-report.test.ts` | Testes do relatório anual: ponte do ano e ganho com os proventos, somas só do ano e em reais, ano em curso sem provento futuro, primeiro ano do zero, ano sem série e a lista de anos. |
+| `year-by-year.ts` | `yearByYear`: linhas da tabela "Ano a ano" a partir da série de valor (último ponto de cada ano): início + dinheiro novo + valorização = fim, proventos do ano (pelo acumulado da série) e ganho = valorização + proventos; o primeiro ano começa do zero. Dinheiro em centavos. |
+| `year-by-year.test.ts` | Testes do "Ano a ano": ponte de cada ano, primeiro ano do zero, ano de hoje até hoje e série vazia. |
 | `income-auto.ts` | `AutoSyncResult` e `syncMessage` (resumo da busca de proventos na B3: criados, atualizados, removidos, já existentes, sem posição na data com, data com por vir e códigos que falharam). |
 | `income-auto.test.ts` | Testes Vitest do resumo (plural, nada novo, mudanças, o que ficou de fora, falhas). |
 | `income-check.ts` | `CHECK_STATUS_LABEL` e `checkSummary` (resumo da conferência com o Yahoo, sem valores: diferenças, ativos conferidos, os que falharam e os de fora). |
