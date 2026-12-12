@@ -361,11 +361,90 @@ def test_contributions_of_a_year_not_started_are_refused(
 def test_another_user_never_sees_my_contributions(
     api: TestClient, fakes: tuple[FakeHistory, FakeQuotes]
 ) -> None:
+    """As duas pessoas têm carteira e proventos: cada uma só vê os próprios números."""
     login_with_portfolio(api, "ana@example.com")
+    body = {"pay_date": "2026-02-27", "ticker": "ITSA4", "kind": "dividendo", "amount": "50.00"}
+    assert api.post("/income", json=body, headers=WEB).status_code == 201
     api.cookies.clear()
     api.post("/auth/register", json={"email": "bia@example.com", "password": PASSWORD}, headers=WEB)
+    trade = {
+        "trade_date": "2026-03-02",
+        "ticker": "ITSA4",
+        "side": "buy",
+        "quantity": "10",
+        "unit_price": "11.00",
+        "fees": "0",
+    }
+    assert api.post("/trades", json=trade, headers=WEB).status_code == 201
 
-    assert contributions(api, "year=2026&quotes=true")["assets"] == []
+    rows = contributions(api, "year=2026&quotes=true")["assets"]
+
+    # Bia: 10 x 12 (cotação de agora) - 110, sem o provento nem as compras da Ana.
+    assert rows == [
+        {
+            "ticker": "ITSA4",
+            "asset_class": "acoes",
+            "start": "0.00",
+            "end": "120.00",
+            "money_in": "110.00",
+            "income": "0.00",
+            "gain": "10.00",
+        }
+    ]
+
+
+def test_contributions_without_quotes_never_read_the_cache(
+    api: TestClient, fakes: tuple[FakeHistory, FakeQuotes]
+) -> None:
+    history, quotes = fakes
+    login_with_portfolio(api)
+
+    cold = contributions(api, "year=2026")
+    contributions(api, "year=2026&quotes=true")  # com permissão: completa o cache
+    warm = contributions(api, "year=2026")
+
+    # Sem o opt-in, vale o custo: o cache global não revela o que outra pessoa consultou.
+    for data in (cold, warm):
+        ends = {r["ticker"]: r["end"] for r in data["assets"]}  # type: ignore[attr-defined]
+        assert ends == {"ITSA4": "1000.00", "MXRF11": "1000.00"}
+    assert len(history.asked) == 1
+    assert set(quotes.requested) == {"ITSA4", "MXRF11"}
+
+
+def test_contributions_have_a_cap_on_the_number_of_assets(
+    api: TestClient, fakes: tuple[FakeHistory, FakeQuotes], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from carteira.application import value_history  # noqa: PLC0415
+
+    monkeypatch.setattr(value_history, "MAX_SERIES_TICKERS", 1)
+    login_with_portfolio(api)
+
+    response = api.get("/portfolio/contributions", headers=WEB)
+
+    assert response.status_code == 422
+    assert "até 1 ativos" in response.json()["detail"]
+
+
+def test_one_contributions_request_per_person_at_a_time(
+    api: TestClient, fakes: tuple[FakeHistory, FakeQuotes]
+) -> None:
+    from carteira.api.report_gate import (  # noqa: PLC0415
+        ReportBusyError,
+        get_contributions_gate,
+    )
+
+    class Busy:
+        def slot(self, _user: object) -> object:
+            raise ReportBusyError(per_user=True)
+
+    login_with_portfolio(api)
+    api.app.dependency_overrides[get_contributions_gate] = Busy  # type: ignore[attr-defined]
+    try:
+        response = api.get("/portfolio/contributions", headers=WEB)
+    finally:
+        api.app.dependency_overrides.pop(get_contributions_gate, None)  # type: ignore[attr-defined]
+
+    assert response.status_code == 429
 
 
 def test_contributions_need_login_and_the_web_header(
