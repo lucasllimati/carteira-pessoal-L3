@@ -1,24 +1,20 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useState } from "react";
 
+import { Card, CardHeader } from "@/components/card";
+import { SignedMoney } from "@/components/finance";
 import { usePortfolio } from "@/components/portfolio-provider";
+import { BTN_SECONDARY, KPI_LABEL } from "@/components/ui";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import { todayIso } from "@/lib/forms";
-import { formatDate, formatPercent } from "@/lib/format";
-import { periodStart } from "@/lib/returns";
-
-const BUTTON =
-  "border-line hover:bg-mist focus-visible:outline-brand inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold focus-visible:outline-2 disabled:opacity-60";
-const LINK =
-  "text-brand inline-flex min-h-11 items-center text-sm font-medium underline-offset-4 hover:underline";
+import { formatDate, formatMoney, formatPercent, isNegative } from "@/lib/format";
+import { gainSummary, type GainLine } from "@/lib/returns";
 
 /**
- * Faixa do topo da Visão geral: quanto a bolsa rendeu em 12 meses ao lado do CDI (a mesma
- * conta da Rentabilidade, ponderada no tempo; carteira com menos de um ano: desde o
- * início), o botão de cotações e o atalho para a Rentabilidade. Sem cotações, só o
+ * "Quanto a bolsa rendeu": o ganho em reais e em % no mês, no ano e desde o início, com o
+ * CDI ao lado (a mesma conta da Rentabilidade: aporte não é ganho). Sem cotações, só o
  * convite para ligá-las (a conta precisa delas).
  */
 export function ReturnsSnapshot({ hasDollars }: { hasDollars: boolean }) {
@@ -27,17 +23,22 @@ export function ReturnsSnapshot({ hasDollars }: { hasDollars: boolean }) {
   const busy = refreshing || status.kind === "loading";
 
   return (
-    <div className="bg-surface flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-2xl px-5 py-3">
-      <p className="text-sm">
-        {quotes ? (
-          <Twelve hasDollars={hasDollars} hidden={hidden} />
-        ) : (
-          <span className="text-muted">
-            Ligue as cotações para ver quanto a bolsa rendeu ao lado do CDI.
-          </span>
-        )}
-      </p>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+    <Card labelledBy="quanto-rendeu">
+      <CardHeader
+        id="quanto-rendeu"
+        title="Quanto a bolsa rendeu"
+        subtitle="Ganho em reais (valorização, vendas e proventos), sem contar o que você aportou."
+        action={{ label: "Ver rentabilidade", href: "/analise#rentabilidade" }}
+      />
+      {quotes ? (
+        <Gains hasDollars={hasDollars} hidden={hidden} />
+      ) : (
+        <p className="text-muted text-sm">
+          Ligue as cotações para ver quanto a bolsa rendeu no mês, no ano e desde o início, ao lado
+          do CDI.
+        </p>
+      )}
+      <div>
         <button
           type="button"
           disabled={busy}
@@ -49,45 +50,71 @@ export function ReturnsSnapshot({ hasDollars }: { hasDollars: boolean }) {
             setRefreshing(true);
             void refresh().finally(() => setRefreshing(false));
           }}
-          className={BUTTON}
+          className={BTN_SECONDARY}
         >
           {!quotes ? "Ligar cotações" : busy ? "Atualizando…" : "Atualizar cotações"}
         </button>
-        <Link href="/analise#rentabilidade" className={LINK}>
-          Ver quanto cresceu
-        </Link>
       </div>
-    </div>
+    </Card>
   );
 }
 
-function Twelve({ hasDollars, hidden }: { hasDollars: boolean; hidden: boolean }) {
-  const since = periodStart("12m", todayIso());
-  const load = useCallback(
-    () => api.getReturns("BRL", true, since, hasDollars),
-    [since, hasDollars],
-  );
+function Gains({ hasDollars, hidden }: { hasDollars: boolean; hidden: boolean }) {
+  const load = useCallback(() => api.getReturns("BRL", true, null, hasDollars), [hasDollars]);
   const { state } = useResource(load);
   if (state.kind === "loading") {
-    return <span className="text-muted">Calculando quanto rendeu…</span>;
+    return (
+      <p role="status" className="text-muted text-sm">
+        Calculando quanto rendeu…
+      </p>
+    );
   }
-  const data = state.kind === "ready" ? state.data : null;
-  const portfolio = data?.totals.portfolio ?? null;
-  if (!data || portfolio === null || data.points.length === 0) {
-    return <span className="text-muted">Ainda sem rentabilidade para mostrar.</span>;
+  const summary = state.kind === "ready" ? gainSummary(state.data, todayIso()) : null;
+  if (!summary) {
+    return <p className="text-muted text-sm">Ainda sem rentabilidade para mostrar.</p>;
   }
-  const start = data.points[0].date;
-  const span = since !== null && start <= since ? "em 12 meses" : `desde ${formatDate(start)}`;
-  const cdi = data.totals.cdi ?? null;
   return (
-    <>
-      Na bolsa, rendeu <strong>{formatPercent(portfolio, hidden)}</strong> {span}
-      {cdi !== null && (
-        <>
-          ; o CDI rendeu <strong>{formatPercent(cdi, hidden)}</strong>
-        </>
-      )}
-      .
-    </>
+    <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <Line label="Este mês" line={summary.month} hidden={hidden} />
+      <Line label="Este ano" line={summary.year} hidden={hidden} />
+      <Line
+        label={summary.total ? `Desde ${formatDate(summary.total.since)}` : "Desde o início"}
+        line={summary.total}
+        hidden={hidden}
+      />
+    </dl>
+  );
+}
+
+function Line({ label, line, hidden }: { label: string; line: GainLine | null; hidden: boolean }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <dt className={KPI_LABEL}>{label}</dt>
+      <dd className="flex flex-col gap-0.5">
+        {line === null ? (
+          <span className="text-muted">sem dado ainda</span>
+        ) : (
+          <>
+            <SignedMoney
+              amount={line.gain}
+              currency="BRL"
+              hidden={hidden}
+              className="text-lg font-semibold tabular-nums"
+              gainLabel="ganho"
+              lossLabel="perda"
+            />
+            <span className="text-muted text-xs tabular-nums">
+              {line.pct !== null && `${formatPercent(line.pct, hidden)} `}
+              {line.cdi !== null && `· CDI ${formatPercent(line.cdi, hidden)}`}
+            </span>
+            {!isNegative(line.income) && line.income !== "0.00" && (
+              <span className="text-muted text-xs">
+                {formatMoney(line.income, "BRL", hidden)} em proventos
+              </span>
+            )}
+          </>
+        )}
+      </dd>
+    </div>
   );
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   buyRecommendations,
+  homeOpportunities,
   compareDecimal,
   dayNumber,
   labelIndexes,
@@ -124,6 +125,52 @@ describe("opportunities", () => {
       ["WEGE3", "acompanhamento", ["below_ceiling"]],
       ["ABOVE", "carteira", ["below_average", "above_ceiling"]],
       ["NEAR", "carteira", ["near_average"]],
+    ]);
+  });
+});
+
+describe("homeOpportunities", () => {
+  const rows = [
+    position("ABOVE", {
+      market_price: "12",
+      price_vs_average_pct: "-20.00",
+      ceiling_gap_pct: "-5.00",
+      weight_pct: "30.00",
+    }),
+    position("NEAR", { market_price: "10.3", price_vs_average_pct: "3.00", weight_pct: "5.00" }),
+    position("CHEAP", {
+      market_price: "9",
+      price_vs_average_pct: "-10.00",
+      ceiling_gap_pct: "10.00",
+      weight_pct: "8.00",
+    }),
+    position("UP", { market_price: "15", price_vs_average_pct: "25.00", weight_pct: "4.00" }),
+  ];
+
+  it("só traz quem está abaixo do preço médio ou do teto", () => {
+    const result = homeOpportunities(rows, [], { asset: null, class: null });
+
+    expect(result.map((row) => row.ticker)).toEqual(["CHEAP", "ABOVE"]);
+  });
+
+  it("mostra o peso e avisa quem já passou do limite por ativo", () => {
+    const result = homeOpportunities(rows, [], { asset: "25", class: null });
+
+    expect(result.map((row) => [row.ticker, row.weight, row.overLimit])).toEqual([
+      ["CHEAP", "8.00", false],
+      ["ABOVE", "30.00", true],
+    ]);
+  });
+
+  it("um ativo acompanhado abaixo do teto entra, sem peso", () => {
+    const result = homeOpportunities(
+      [],
+      [watch("WEGE3", { market_price: "40.00", ceiling_gap_pct: "20.00" })],
+      { asset: "25", class: null },
+    );
+
+    expect(result.map((row) => [row.ticker, row.weight, row.overLimit])).toEqual([
+      ["WEGE3", null, false],
     ]);
   });
 });

@@ -3,7 +3,8 @@
 import Link from "next/link";
 
 import type { Alert } from "@/lib/alerts";
-import { buyRecommendations, opportunities } from "@/lib/analysis";
+import { buyRecommendations, homeOpportunities } from "@/lib/analysis";
+import type { Limits } from "@/lib/concentration";
 import type { Position, WatchItem } from "@/lib/api";
 import type { CurrencyCode } from "@/lib/format";
 import { formatMoney, formatPercent, isNegative } from "@/lib/format";
@@ -37,23 +38,30 @@ function CardHeader({
 
 const unsigned = (value: string) => formatPercent(value.replace("-", "")).replace("+", "");
 
-/** Os 5 primeiros de "Oportunidades" (abaixo do teto e do preço médio primeiro). */
+/**
+ * Até 5 oportunidades: só quem está abaixo do preço médio ou do teto (abaixo do teto
+ * primeiro), com as duas distâncias, o peso na carteira e um aviso quando o ativo já
+ * passou do limite por ativo (comprar mais aumenta a concentração).
+ */
 export function TopOpportunitiesCard({
   positions,
   watch,
   currency,
   hidden,
   quotes,
+  limits,
 }: {
   positions: Position[];
   watch: WatchItem[];
   currency: CurrencyCode;
   hidden: boolean;
   quotes: boolean;
+  limits: Limits;
 }) {
-  const rows = opportunities(
+  const rows = homeOpportunities(
     positions,
     watch.filter((w) => w.currency === currency),
+    limits,
   ).slice(0, TOP);
   return (
     <section aria-labelledby="painel-oportunidades" className={CARD}>
@@ -66,31 +74,38 @@ export function TopOpportunitiesCard({
       {!quotes ? (
         <p className="text-muted text-sm">Ligue as cotações para comparar com o preço de hoje.</p>
       ) : rows.length === 0 ? (
-        <p className="text-muted text-sm">Nenhum ativo com cotação agora.</p>
+        <p className="text-muted text-sm">Nada abaixo do preço médio ou do preço teto agora.</p>
       ) : (
         <ul className="divide-line -my-2 divide-y text-sm">
           {rows.map((row) => (
-            <li key={`${row.source}-${row.ticker}`} className="flex items-center gap-3 py-2">
-              <span className="flex-1 font-semibold">
-                {row.ticker}
-                {row.source === "acompanhamento" && (
-                  <span className="text-muted ml-1.5 text-xs font-normal">acompanhando</span>
-                )}
+            <li key={`${row.source}-${row.ticker}`} className="flex flex-col gap-0.5 py-3">
+              <span className="flex items-baseline gap-3">
+                <span className="flex-1 font-semibold">
+                  {row.ticker}
+                  {row.source === "acompanhamento" && (
+                    <span className="text-muted ml-1.5 text-xs font-normal">acompanhando</span>
+                  )}
+                </span>
+                <span className="text-muted tabular-nums">
+                  {formatMoney(row.price, row.currency, hidden)}
+                </span>
               </span>
-              <span className="text-muted tabular-nums">
-                {formatMoney(row.price, row.currency, hidden)}
+              <span className="text-muted text-xs tabular-nums">
+                {[
+                  row.vsAverage !== null &&
+                    `${unsigned(row.vsAverage)} ${isNegative(row.vsAverage) ? "abaixo" : "acima"} do preço médio`,
+                  row.ceilingGap !== null &&
+                    `${unsigned(row.ceilingGap)} ${isNegative(row.ceilingGap) ? "acima" : "abaixo"} do teto`,
+                  row.weight !== null && `pesa ${formatPercent(row.weight, hidden)}`,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
               </span>
-              <span className="w-32 text-right text-xs tabular-nums">
-                {row.vsAverage !== null
-                  ? isNegative(row.vsAverage)
-                    ? `${unsigned(row.vsAverage)} abaixo do preço médio`
-                    : `${unsigned(row.vsAverage)} acima do preço médio`
-                  : row.ceilingGap !== null && !isNegative(row.ceilingGap)
-                    ? `${unsigned(row.ceilingGap)} abaixo do teto`
-                    : row.ceilingGap !== null
-                      ? `${unsigned(row.ceilingGap)} acima do teto`
-                      : ""}
-              </span>
+              {row.overLimit && (
+                <span className="text-warn-ink text-xs font-medium">
+                  ⚠ Já passou do seu limite por ativo: comprar mais concentra a carteira.
+                </span>
+              )}
             </li>
           ))}
         </ul>

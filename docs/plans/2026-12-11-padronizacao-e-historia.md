@@ -100,7 +100,7 @@ As peças ficam em `components/ui.ts`, com `<Card>`, `<CardHeader>`, `<Skeleton>
 | 4 | `refactor(web): finance and daily screens on the standard` | Fim do estilo de Finanças; botões, campos e ações de linha únicos |
 | 5 | `feat(web): grouped navigation` | Menu de 11 itens, abas que absorvem páginas, redirects |
 | 6 | `feat(api): period gain in BRL` | Ganho em R$ por mês e por ano (posições abertas + vendas + proventos), com TDD e teste de isolamento. Em `GET /portfolio/returns`: `gain`/`income` em meses e anos e `period_gain` |
-| 7 | `feat(web): investment-only overview` | A história da seção 3 para a home; oportunidades filtradas |
+| 7 | `feat(web): investment-only overview` | A história da seção 3 para a home; oportunidades filtradas. Primeira parte: "Quanto a bolsa rendeu" (mês, ano e desde o início em R$ e %, com o CDI) e oportunidades filtradas com peso e limite. Os cartões de Finanças saem da home junto com o PR 8 (Patrimônio), para nada sumir antes |
 | 8 | `feat(web): net worth page` | Página Patrimônio; quem só usa Finanças abre em `/financas` |
 | 9 | `feat(web): analysis tabs` | Análise em abas; cadastro dos ativos vai para Posições |
 

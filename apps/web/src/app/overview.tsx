@@ -254,6 +254,7 @@ export function Overview() {
           currency={currency}
           hidden={hidden}
           quotes={quotes}
+          limits={limits}
         />
         <TopRecommendationsCard positions={positions} hidden={hidden} />
         <AlertsCard
