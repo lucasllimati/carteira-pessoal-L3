@@ -191,6 +191,7 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
           <EvolutionCard
             currency={currency}
             assetClass={selected}
+            yearTable
             hidden={hidden}
             quotes={quotes}
           />

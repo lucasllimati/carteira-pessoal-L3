@@ -8,11 +8,14 @@ import { ValueChart } from "@/components/charts/value-chart";
 import { SignedMoney } from "@/components/finance";
 import { LoadError } from "@/components/load-error";
 import { useResource } from "@/components/use-resource";
+import { YearByYearTable } from "@/components/year-by-year-table";
 import * as api from "@/lib/api";
 import { lastMonths, monthEnds } from "@/lib/analysis";
 import type { AssetClass } from "@/lib/api";
 import { gainStats, periodChange } from "@/lib/chart-stats";
 import type { CurrencyCode } from "@/lib/format";
+import { todayIso } from "@/lib/forms";
+import { yearByYear } from "@/lib/year-by-year";
 import {
   formatCompactMoney,
   formatDate,
@@ -42,11 +45,14 @@ export function EvolutionCard({
   assetClass,
   hidden,
   quotes,
+  yearTable = false,
 }: {
   currency: CurrencyCode;
   assetClass: AssetClass | null;
   hidden: boolean;
   quotes: boolean;
+  /** Mostra a tabela "Ano a ano" (na Análise; a Visão geral fica só com o gráfico). */
+  yearTable?: boolean;
 }) {
   const load = useCallback(
     () => api.getValueHistory(currency, assetClass, quotes),
@@ -66,7 +72,7 @@ export function EvolutionCard({
   return (
     <section
       aria-labelledby="evolucao-valor"
-      className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6"
+      className="bg-surface flex min-w-0 flex-col gap-4 rounded-2xl p-5 sm:p-6"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -272,6 +278,15 @@ export function EvolutionCard({
             ? "Alguns dias têm ativos sem preço de fechamento; nesses dias eles entram pelo custo."
             : "Sem as cotações ligadas, a evolução mostra o custo: ligue-as para ver o valor de mercado."}
         </p>
+      )}
+      {/* Todos os anos da série, qualquer que seja o período do gráfico; precisa do valor de mercado. */}
+      {yearTable && state.kind === "ready" && view === "value" && quotes && (
+        <YearByYearTable
+          rows={yearByYear(state.data.points, todayIso())}
+          currency={currency}
+          hidden={hidden}
+          reportLink={currency === "BRL" && assetClass === null}
+        />
       )}
     </section>
   );

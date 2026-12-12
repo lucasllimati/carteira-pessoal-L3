@@ -187,7 +187,7 @@ Ordem: **P1** muda decisão ou confiança no número; **P2** deixa mais fácil e
 | P1 | Ganho em R$ por mês e por ano (posições + vendas + proventos) na API — entrega 6 | "Quanto ganhei" em dinheiro; derivar no navegador transforma venda com lucro em "queda" |
 | P1 | ~~"Dinheiro novo" com uma definição só (compras − vendas), separado de "valorizou"~~ **feito:** `money_in` no domínio, `contributed` na série de valor e "Dinheiro novo no período" na evolução | Hoje "aporte" tem duas contas diferentes |
 | P1 | ~~Rentabilidade com renda fixa: série "Bolsa" (renomeada) e outra da carteira inteira com a renda fixa pelo rendimento~~ **feito:** "Bolsa" / "Bolsa + renda fixa" (`fixed_income=true`, ADR 0015) | "Carteira" hoje é só bolsa |
-| P2 | Patrimônio a mercado mês a mês, por vários anos, e tabela por ano (inicial + aportes + rendimento = final) | Crescimento real, não pelo custo |
+| P2 | ~~Patrimônio a mercado mês a mês, por vários anos, e tabela por ano (inicial + aportes + rendimento = final)~~ **feito:** o gráfico de evolução já ia a 5 anos e tudo; a tabela "Ano a ano" fica abaixo dele na Análise (`year-by-year.ts`) | Crescimento real, não pelo custo |
 | P2 | De onde veio o resultado: retorno e contribuição por classe e por ativo | Saber o que puxou para cima ou para baixo |
 | P2 | Médias com a mesma janela (12 meses fechados) em todas as telas | Hoje há 3, 5, 11 e 12 meses e 365 dias |
 | P2 | ~~Risco simples: queda atual contra o pico, pior 12 meses, tempo de recuperação~~ **feito:** "Quedas da bolsa" na aba Risco (`risk-card.tsx`, `lib/risk.ts`) | Saber o tamanho do susto possível |
