@@ -7,7 +7,7 @@ import { buyRecommendations, homeOpportunities } from "@/lib/analysis";
 import type { Limits } from "@/lib/concentration";
 import type { Position, WatchItem } from "@/lib/api";
 import type { CurrencyCode } from "@/lib/format";
-import { formatMoney, formatPercent, isNegative } from "@/lib/format";
+import { formatMoney, formatPercent, formatShare, isNegative } from "@/lib/format";
 import { BTN_LINK, CARD } from "./ui";
 
 const LINK = BTN_LINK;
@@ -96,7 +96,7 @@ export function TopOpportunitiesCard({
                     `${unsigned(row.vsAverage)} ${isNegative(row.vsAverage) ? "abaixo" : "acima"} do preço médio`,
                   row.ceilingGap !== null &&
                     `${unsigned(row.ceilingGap)} ${isNegative(row.ceilingGap) ? "acima" : "abaixo"} do teto`,
-                  row.weight !== null && `pesa ${formatPercent(row.weight, hidden)}`,
+                  row.weight !== null && `pesa ${formatShare(row.weight, hidden)}`,
                 ]
                   .filter(Boolean)
                   .join(" · ")}
