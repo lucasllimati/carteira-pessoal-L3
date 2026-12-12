@@ -174,7 +174,7 @@ Ordem: **P1** muda decisão ou confiança no número; **P2** deixa mais fácil e
 | --- | --- | --- |
 | P1 | Visão geral só de investimentos na ordem quanto → como mudou → onde está → o que rende → o que fazer — entrega 7 | Em 10 segundos a pessoa sabe como está |
 | P1 | Página **Patrimônio**: patrimônio líquido, mês a mês, taxa de poupança, objetivos e metas de patrimônio e renda — entrega 8 | Tira de três telas o que é "estou ficando mais rico?" |
-| P1 | Um "patrimônio" só por tela, com nome que diz a base: "Investido hoje" (mercado) e "Tudo o que tenho menos o que devo" (líquido) | Hoje o estimado e o líquido aparecem lado a lado com números diferentes |
+| P1 | ~~Um "patrimônio" só por tela, com nome que diz a base: "Investido hoje" (mercado) e "Tudo o que tenho menos o que devo" (líquido)~~ **feito:** a Visão geral, a ponte do mês a mês e a família dizem "Investido hoje"; "Patrimônio líquido" só em /patrimonio | Hoje o estimado e o líquido aparecem lado a lado com números diferentes |
 | P2 | Frase-resumo no topo de cada tela, gerada dos números ("Sua carteira subiu 1,8% no mês, acima do CDI; recebeu R$ 146 de proventos; 2 ativos abaixo do teto") | Conta a história antes dos gráficos |
 | P2 | Fechamento do mês com patrimônio, rentabilidade do mês e "% sem categoria"; atalho na Visão geral nos 10 primeiros dias | O ritual do mês fica completo |
 | P2 | Relatório anual do investidor: patrimônio em 31/12, rentabilidade, aportes, proventos, IR, alocação (PDF como o Fechamento) | Retrato do ano para guardar e comparar |
@@ -185,7 +185,7 @@ Ordem: **P1** muda decisão ou confiança no número; **P2** deixa mais fácil e
 | P | O que | Por quê |
 | --- | --- | --- |
 | P1 | Ganho em R$ por mês e por ano (posições + vendas + proventos) na API — entrega 6 | "Quanto ganhei" em dinheiro; derivar no navegador transforma venda com lucro em "queda" |
-| P1 | "Dinheiro novo" com uma definição só (compras − vendas), separado de "valorizou" | Hoje "aporte" tem duas contas diferentes |
+| P1 | ~~"Dinheiro novo" com uma definição só (compras − vendas), separado de "valorizou"~~ **feito:** `money_in` no domínio, `contributed` na série de valor e "Dinheiro novo no período" na evolução | Hoje "aporte" tem duas contas diferentes |
 | P1 | ~~Rentabilidade com renda fixa: série "Bolsa" (renomeada) e outra da carteira inteira com a renda fixa pelo rendimento~~ **feito:** "Bolsa" / "Bolsa + renda fixa" (`fixed_income=true`, ADR 0015) | "Carteira" hoje é só bolsa |
 | P2 | Patrimônio a mercado mês a mês, por vários anos, e tabela por ano (inicial + aportes + rendimento = final) | Crescimento real, não pelo custo |
 | P2 | De onde veio o resultado: retorno e contribuição por classe e por ativo | Saber o que puxou para cima ou para baixo |
@@ -200,7 +200,7 @@ Ordem: **P1** muda decisão ou confiança no número; **P2** deixa mais fácil e
 
 | P | O que | Por quê |
 | --- | --- | --- |
-| P1 | **Central de inconsistências** em Posições:<br>• selo e lista no topo;<br>• modal com todas as transações do ativo, a com problema primeiro e o motivo;<br>• correção ali mesmo.<br><br>Casos: custo a informar, custo zero (troca de ticker como TRPL4 → ISAE4), preço fora da curva do dia, venda maior que a posição. | Número errado na base contamina tudo |
+| P1 | **Central de inconsistências** em Posições:<br>• selo e lista no topo;<br>• modal com todas as transações do ativo, a com problema primeiro e o motivo;<br>• correção ali mesmo.<br><br>Casos: custo a informar, custo zero (troca de ticker como TRPL4 → ISAE4), preço fora da curva do dia, venda maior que a posição. **Feito** (`GET /portfolio/issues` + `IssuesCard`); venda maior que a posição já é recusada ao gravar. Troca de código sugerida pela mesma central (item seguinte). | Número errado na base contamina tudo |
 | P1 | Vincular ticker antigo ao novo (sugestão automática quando um some e outro aparece com a mesma quantidade) | Resolve custo zero de troca de código |
 | P2 | Conferência com o Excel de Posição da B3 (depende de um arquivo de exemplo anonimizado) | Fonte oficial para a quantidade |
 | P2 | Aviso quando a cotação, o saldo da renda fixa ou o CDI estão velhos, com a data | Saber se o número é de hoje |

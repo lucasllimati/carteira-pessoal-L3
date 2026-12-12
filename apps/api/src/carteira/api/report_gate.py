@@ -71,6 +71,16 @@ def get_series_gate() -> ReportGate:
     return _SERIES_GATE
 
 
+# Central de inconsistências: reproduz o ledger e, com cotações, lê os fechamentos de
+# cada negociação. Trava própria, para não tirar a vaga da evolução na mesma tela.
+_ISSUES_GATE = ReportGate()
+
+
+def get_issues_gate() -> ReportGate:
+    """Um por processo (substituível nos testes)."""
+    return _ISSUES_GATE
+
+
 # Rentabilidade (ADR 0015): monta a série de valor e busca os índices. Trava própria: a
 # Análise pede a evolução e a rentabilidade ao mesmo tempo, e uma não pode tirar a vaga
 # da outra (daria 429 na tela).

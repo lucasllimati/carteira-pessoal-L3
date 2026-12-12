@@ -1,0 +1,48 @@
+import type { PortfolioIssue } from "./api";
+import { formatDate, formatPrice, formatShare } from "./format";
+
+export type IssueText = { title: string; detail: string };
+
+/** O que está errado e por que importa, em palavras de quem não é técnico. */
+export function describeIssue(issue: PortfolioIssue, hidden = false): IssueText {
+  switch (issue.kind) {
+    case "cost_pending":
+      return {
+        title: "Custo a informar",
+        detail:
+          "Bonificação ou subscrição sem o valor por ação: o preço médio está menor do que o real.",
+      };
+    case "zero_cost":
+      return {
+        title: "Custo zero",
+        detail: "A posição não custou nada: confira o preço das compras deste ativo.",
+      };
+    case "ticker_change":
+      return {
+        title: `Parece que ${issue.other} virou ${issue.ticker}`,
+        detail: `${issue.ticker} entrou sem custo com a mesma quantidade de ${issue.other}, que parou de mudar. Juntar o histórico leva o preço médio de ${issue.other} para ${issue.ticker}.`,
+      };
+    case "price_outlier": {
+      const currency = issue.currency ?? "BRL";
+      const deviation = issue.deviation ?? "0";
+      const direction = deviation.startsWith("-") ? "abaixo" : "acima";
+      const price = (amount: string | null) =>
+        hidden ? "••••" : formatPrice(amount ?? "0", currency);
+      return {
+        title: "Preço fora da curva",
+        detail: `Em ${formatDate(issue.trade_date ?? "")}, ${price(issue.price)} por ação, ${formatShare(deviation.replace("-", ""))} ${direction} do fechamento do dia (${price(issue.close)}).`,
+      };
+    }
+  }
+}
+
+/** Os que mudam o preço médio primeiro, depois os de preço; dentro de cada, pelo código. */
+export function sortIssues(items: readonly PortfolioIssue[]): PortfolioIssue[] {
+  const rank = { ticker_change: 0, cost_pending: 1, zero_cost: 2, price_outlier: 3 } as const;
+  return [...items].sort(
+    (a, b) =>
+      rank[a.kind] - rank[b.kind] ||
+      a.ticker.localeCompare(b.ticker) ||
+      (a.trade_date ?? "").localeCompare(b.trade_date ?? ""),
+  );
+}

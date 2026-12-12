@@ -205,9 +205,9 @@ function Hero({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-1.5">
           <h1 id="patrimonio" className="text-on-panel-muted font-medium">
-            Patrimônio estimado
+            Investido hoje
           </h1>
-          <TermHint term="Patrimônio estimado" className="text-on-panel-muted" />
+          <TermHint term="Investido hoje" className="text-on-panel-muted" />
         </div>
         <CurrencySwitch options={currencies} value={currency} onChange={onCurrency} />
       </div>

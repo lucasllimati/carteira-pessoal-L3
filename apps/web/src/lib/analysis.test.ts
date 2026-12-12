@@ -204,6 +204,7 @@ describe("lastMonths", () => {
     without_price: 0,
     gain: "0.00",
     gain_pct: "0.00",
+    contributed: "1.00",
   });
   const points = [
     "2025-03-31",
@@ -238,6 +239,7 @@ describe("monthEnds", () => {
     without_price: 0,
     gain: "0.00",
     gain_pct: "0.00",
+    contributed: "1.00",
   });
 
   it("fica com o último ponto de cada mês e com o de hoje", () => {
@@ -293,6 +295,7 @@ describe("lastMonths com pontos diários", () => {
     without_price: 0,
     gain: "0.00",
     gain_pct: "0.00",
+    contributed: "1.00",
   });
 
   it("corta no mesmo dia, N meses antes", () => {

@@ -105,7 +105,7 @@ function Content({ view }: { view: api.SharedView }) {
       <div className={CARD}>
         <StatRow
           stats={[
-            { label: "Patrimônio", value: summary ? money(summary.net_worth) : "—" },
+            { label: "Investido hoje", value: summary ? money(summary.net_worth) : "—" },
             { label: "Aplicado em ativos", value: summary ? money(summary.total_cost) : "—" },
             {
               label: "Ganho no papel",

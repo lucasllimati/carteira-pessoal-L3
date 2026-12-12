@@ -224,9 +224,9 @@ export function EvolutionCard({
               note: `aplicado: ${formatMoney(last.invested, currency, hidden)}`,
             },
             {
-              label: "Aplicado a mais no período",
-              value: formatMoney(change.invested, currency, hidden),
-              note: `desde ${formatDate(change.since)}`,
+              label: "Dinheiro novo no período",
+              value: formatMoney(change.contributed, currency, hidden),
+              note: `compras − vendas, desde ${formatDate(change.since)}`,
             },
             ...(quotes
               ? [

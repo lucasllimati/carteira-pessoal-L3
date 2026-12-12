@@ -103,7 +103,12 @@ export function BalanceTable({
   showClass?: boolean;
 }) {
   return (
-    <div className="bg-surface hidden overflow-x-auto rounded-2xl md:block">
+    <div
+      role="region"
+      aria-label="Tabela de ativos (role para o lado para ver todas as colunas)"
+      tabIndex={0}
+      className="bg-surface focus-visible:outline-brand hidden overflow-x-auto rounded-2xl focus-visible:outline-2 md:block"
+    >
       <table aria-labelledby={labelledBy} className="w-full text-sm">
         <thead className="border-line text-muted border-b text-left">
           <tr>

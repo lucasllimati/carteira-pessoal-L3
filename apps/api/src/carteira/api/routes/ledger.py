@@ -39,8 +39,13 @@ from carteira.api.deps import (
     require_web_client,
 )
 from carteira.api.deps import income as income_repository
-from carteira.api.formatting import money_out, pct_out
-from carteira.api.report_gate import ReportBusyError, ReportGate, get_series_gate
+from carteira.api.formatting import money_out, pct_out, plain
+from carteira.api.report_gate import (
+    ReportBusyError,
+    ReportGate,
+    get_issues_gate,
+    get_series_gate,
+)
 from carteira.api.routes.holdings import ClassName
 from carteira.api.routes.portfolio import (
     MAX_UPLOAD_BYTES,
@@ -51,6 +56,7 @@ from carteira.api.routes.portfolio import (
     get_quote_provider,
 )
 from carteira.application import history, imports
+from carteira.application import position_issues as issues_cases
 from carteira.application import value_history as value_history_cases
 from carteira.application.allocation import parse_targets
 from carteira.application.asset_settings import ceilings, load_settings, ticker_targets
@@ -59,7 +65,7 @@ from carteira.application.portfolio_preview import UnsupportedFileTypeError
 from carteira.application.position_metrics import MetricsInput
 from carteira.domain.errors import DomainError
 from carteira.domain.market import PriceHistoryProvider, QuoteProvider
-from carteira.domain.money import Currency
+from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.classes import AssetClass, classes_for
 
 router = APIRouter(tags=["carteira"])
@@ -249,6 +255,8 @@ class ValuePointOut(BaseModel):
     # Ganho de capital se vendesse tudo nesse dia: mercado menos aplicado (e % do aplicado).
     gain: str
     gain_pct: str | None
+    # Dinheiro novo acumulado até o dia: compras com custos menos o líquido das vendas.
+    contributed: str
 
 
 class ValueHistoryOut(BaseModel):
@@ -323,6 +331,7 @@ def value_history(
                 without_price=point.without_price,
                 gain=money_out(point.gain),
                 gain_pct=pct_out(point.gain_pct),
+                contributed=money_out(point.contributed or Money.zero(point.currency)),
             )
             for point in points
         ],
@@ -346,3 +355,69 @@ def portfolio_history(user_id: CurrentUserId, repo: Ledger, today: Today) -> lis
         )
         for flow in flows
     ]
+
+
+class IssueOut(BaseModel):
+    kind: Literal["cost_pending", "zero_cost", "ticker_change", "price_outlier"]
+    ticker: str
+    other: str | None
+    trade_id: uuid.UUID | None
+    trade_date: date | None
+    price: str | None
+    currency: str | None
+    close: str | None
+    deviation: str | None
+
+
+class IssuesOut(BaseModel):
+    items: list[IssueOut]
+    prices_checked: bool
+
+
+@router.get("/portfolio/issues", dependencies=[Depends(require_web_client)])
+def portfolio_issues(
+    *,
+    user_id: CurrentUserId,
+    gate: Annotated[ReportGate, Depends(get_issues_gate)],
+    repo: Ledger,
+    prices: Annotated[PriceHistoryRepository, Depends(price_history)],
+    today: Today,
+    history_provider: Annotated[PriceHistoryProvider, Depends(get_history_provider)],
+    quotes: Annotated[bool, Query(description="Compara os preços (envia só os tickers)")] = False,
+) -> IssuesOut:
+    """O que deixa o preço médio ou o resultado errado na carteira em uso: custo a
+    informar, custo zero, troca de código e, com `quotes=true`, preço fora da curva."""
+    try:
+        with gate.slot(user_id):
+            report = issues_cases.load_issues(
+                repo, prices, history_provider if quotes else None, user_id, today=today
+            )
+    except ReportBusyError as busy:
+        if busy.per_user:
+            raise HTTPException(
+                status.HTTP_429_TOO_MANY_REQUESTS, "A conferência já está rodando. Aguarde."
+            ) from None
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE, "Servidor ocupado. Tente de novo em instantes."
+        ) from None
+    except DomainError as exc:
+        raise _unprocessable(str(exc)) from None
+    except ArithmeticError:
+        raise _unprocessable("Valores fora do intervalo aceito.") from None
+    return IssuesOut(
+        items=[
+            IssueOut(
+                kind=view.issue.kind.value,
+                ticker=view.issue.ticker,
+                other=view.issue.other,
+                trade_id=view.trade_id,
+                trade_date=view.issue.trade_date,
+                price=None if view.issue.price is None else plain(view.issue.price.amount),
+                currency=None if view.issue.price is None else view.issue.price.currency.value,
+                close=None if view.issue.close is None else str(view.issue.close),
+                deviation=None if view.issue.deviation is None else str(view.issue.deviation),
+            )
+            for view in report.items
+        ],
+        prices_checked=report.prices_checked,
+    )

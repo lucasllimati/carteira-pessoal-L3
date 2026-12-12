@@ -131,12 +131,14 @@ describe("yieldStats", () => {
 describe("periodChange", () => {
   it("compara o fim do período com o começo", () => {
     const points = [
-      point("2026-01-02", "100.00", "10.00", "1.00"),
-      point("2026-02-02", "150.00", "-5.00", "4.50"),
+      { ...point("2026-01-02", "100.00", "10.00", "1.00"), contributed: "100.00" },
+      // Vendeu com lucro: o aplicado cai pelo custo, o dinheiro novo pelo que voltou.
+      { ...point("2026-02-02", "150.00", "-5.00", "4.50"), contributed: "130.00" },
     ];
 
     expect(periodChange(points)).toEqual({
       since: "2026-01-02",
+      contributed: "30.00",
       invested: "50.00",
       gain: "-15.00",
       income: "3.50",
@@ -144,7 +146,9 @@ describe("periodChange", () => {
   });
 
   it("com um ponto só não há variação", () => {
-    expect(periodChange([point("2026-01-02", "1.00", "0.00", "0.00")])).toBeNull();
+    expect(
+      periodChange([{ ...point("2026-01-02", "1.00", "0.00", "0.00"), contributed: "1.00" }]),
+    ).toBeNull();
   });
 });
 

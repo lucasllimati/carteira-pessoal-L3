@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 
 import { CeilingForm } from "@/components/ceiling-form";
@@ -26,6 +25,7 @@ import {
 import { tickerTargetsSum } from "@/lib/rebalance";
 
 import { BalanceCards, BalanceTable } from "./balance-view";
+import { IssuesCard } from "./issues-card";
 import { ResultCards, ResultTable } from "./result-view";
 import { CostPending, td, th } from "./shared";
 import { BTN_SECONDARY } from "@/components/ui";
@@ -72,15 +72,7 @@ export function PositionsView() {
   return (
     <div className="flex flex-col gap-6">
       <h1 className="sr-only">Posições</h1>
-      {data.positions.some((p) => p.cost_pending) && (
-        <p className="bg-warn-bg text-warn-ink rounded-2xl p-4 text-sm">
-          Há bonificação ou subscrição sem custo informado: o preço médio dos ativos marcados está
-          menor do que o real.{" "}
-          <Link href="/lancamentos#eventos" className="font-semibold underline underline-offset-4">
-            Informar em Lançamentos
-          </Link>
-        </p>
-      )}
+      <IssuesCard />
 
       {data.positions.length > 0 && (
         <section aria-labelledby="ativos" className="flex flex-col gap-4">
@@ -437,7 +429,12 @@ function SalesSection({ sales, hidden }: { sales: Sale[]; hidden: boolean }) {
               </li>
             ))}
           </ul>
-          <div className="bg-surface hidden overflow-x-auto rounded-2xl md:block">
+          <div
+            role="region"
+            aria-label="Vendas (role para o lado para ver todas as colunas)"
+            tabIndex={0}
+            className="bg-surface focus-visible:outline-brand hidden overflow-x-auto rounded-2xl focus-visible:outline-2 md:block"
+          >
             <table className="w-full text-sm">
               <thead className="border-line text-muted border-b text-left">
                 <tr>

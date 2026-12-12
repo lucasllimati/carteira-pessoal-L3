@@ -22,7 +22,7 @@ export function NetWorthHistoryCard({
   summary,
 }: {
   hidden: boolean;
-  /** Resumo da carteira em reais, para ligar o histórico ao patrimônio estimado. */
+  /** Resumo da carteira em reais, para ligar o histórico ao investido hoje. */
   summary?: CurrencySummary;
 }) {
   const { state, reload } = useResource(api.getNetWorthHistory);
@@ -125,7 +125,7 @@ export function NetWorthHistoryCard({
           {bridge && summary && (
             <details className="text-sm">
               <summary className="text-brand cursor-pointer font-medium">
-                Por que difere do patrimônio estimado de hoje?
+                Por que difere do investido hoje?
               </summary>
               <ul className="divide-line mt-2 divide-y">
                 <li className="flex justify-between gap-3 py-2">
@@ -147,7 +147,7 @@ export function NetWorthHistoryCard({
                   </li>
                 )}
                 <li className="flex justify-between gap-3 py-2 font-semibold">
-                  <span>Patrimônio estimado hoje</span>
+                  <span>Investido hoje (a mercado)</span>
                   <span className="tabular-nums">
                     {formatMoney(summary.net_worth, "BRL", hidden)}
                   </span>
