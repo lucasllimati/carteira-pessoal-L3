@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.60.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.59.0...v1.60.0) (2026-12-12)
+
+
+### Features
+
+* **web:** net worth page and an investment-only overview ([5c49039](https://github.com/lucasllimati/carteira-pessoal-L3/commit/5c49039978b935f239018564e05430fd2096665d))
+* **web:** página Patrimônio e Visão geral só de investimentos ([ebbe27e](https://github.com/lucasllimati/carteira-pessoal-L3/commit/ebbe27e7f129a2794276841a396e91a86e6d7c12))
+
 ## [1.59.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.58.0...v1.59.0) (2026-12-12)
 
 
