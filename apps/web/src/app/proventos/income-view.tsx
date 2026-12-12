@@ -30,6 +30,7 @@ import {
   toChartNumber,
 } from "@/lib/format";
 import { sumMoney } from "@/lib/decimal";
+import { portfolioYield, yearOverYear, type YearChange } from "@/lib/income-yield";
 import { todayIso } from "@/lib/forms";
 
 const MONTH_NAMES = [
@@ -207,6 +208,13 @@ function IncomeDashboard({
   const tickers = data.tickers.filter((t) => t.currency === currency);
   const events = data.events.filter((e) => e.currency === currency);
   const money = (value: string) => formatMoney(value, currency, hidden);
+  const { data: portfolio, quotes } = usePortfolio();
+  const dy = summary
+    ? portfolioYield(
+        summary.last_12_months,
+        portfolio?.summary.find((s) => s.currency === currency),
+      )
+    : null;
 
   return (
     <>
@@ -215,7 +223,18 @@ function IncomeDashboard({
       </div>
       {summary && (
         <dl className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-          <Kpi label="Últimos 12 meses" value={money(summary.last_12_months)} highlight />
+          <Kpi
+            label="Últimos 12 meses"
+            value={money(summary.last_12_months)}
+            note={
+              dy !== null
+                ? `Dividend yield: ${formatPercent(dy, hidden).replace("+", "")} do valor de hoje`
+                : quotes
+                  ? undefined
+                  : "Ligue as cotações para ver o dividend yield"
+            }
+            highlight
+          />
           <Kpi
             label="Média por mês"
             value={money(summary.monthly_average)}
@@ -272,9 +291,10 @@ function IncomeDashboard({
           Histórico por ano
         </h2>
         <p className="text-muted mb-4 text-sm">
-          Quanto mais escuro o mês, mais ele pagou dentro do histórico todo.
+          Quanto mais escuro o mês, mais ele pagou dentro do histórico todo. O ano de hoje é
+          comparado com os mesmos meses do ano anterior.
         </p>
-        <YearTable months={months} money={money} hidden={hidden} />
+        <YearTable months={months} money={money} hidden={hidden} today={todayIso()} />
       </section>
 
       <section aria-labelledby="extrato-proventos" className="flex flex-col gap-3">
@@ -367,11 +387,14 @@ function YearTable({
   months,
   money,
   hidden,
+  today,
 }: {
   months: IncomeOverview["months"];
   money: (value: string) => string;
   hidden: boolean;
+  today: string;
 }) {
+  const changes = yearOverYear(months, today);
   const years = [...new Set(months.map((m) => m.month.slice(0, 4)))].sort().reverse();
   const value = (year: string, month: number) =>
     months.find((m) => m.month === `${year}-${String(month).padStart(2, "0")}`)?.amount ?? null;
@@ -407,6 +430,9 @@ function YearTable({
             <th scope="col" className="py-2 pl-2 text-right font-medium">
               Total
             </th>
+            <th scope="col" className="py-2 pl-3 text-right font-medium">
+              Contra o ano anterior
+            </th>
           </tr>
         </thead>
         <tbody className="divide-line divide-y">
@@ -436,11 +462,30 @@ function YearTable({
                   ),
                 ).replace(/^R\$\s?|^US\$\s?/, "")}
               </td>
+              <td className="py-2.5 pl-3 text-right text-xs whitespace-nowrap tabular-nums">
+                <YearChangeText change={changes.get(year)} hidden={hidden} />
+              </td>
             </tr>
           ))}
         </tbody>
       </table>
     </div>
+  );
+}
+
+function YearChangeText({ change, hidden }: { change: YearChange | undefined; hidden: boolean }) {
+  if (!change || change.change === null) return <span className="text-muted">–</span>;
+  const down = change.change.startsWith("-");
+  return (
+    <span className="flex flex-col items-end">
+      <span className={hidden ? "" : down ? "text-loss" : "text-gain"}>
+        {hidden ? "" : <span aria-hidden="true">{down ? "▼ " : "▲ "}</span>}
+        {formatPercent(change.change, hidden)}
+      </span>
+      {change.through !== null && (
+        <span className="text-muted">até {MONTH_NAMES[change.through - 1]}</span>
+      )}
+    </span>
   );
 }
 
