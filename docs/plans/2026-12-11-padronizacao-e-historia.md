@@ -200,7 +200,7 @@ Ordem: **P1** muda decisão ou confiança no número; **P2** deixa mais fácil e
 
 | P | O que | Por quê |
 | --- | --- | --- |
-| P1 | **Central de inconsistências** em Posições:<br>• selo e lista no topo;<br>• modal com todas as transações do ativo, a com problema primeiro e o motivo;<br>• correção ali mesmo.<br><br>Casos: custo a informar, custo zero (troca de ticker como TRPL4 → ISAE4), preço fora da curva do dia, venda maior que a posição. | Número errado na base contamina tudo |
+| P1 | **Central de inconsistências** em Posições:<br>• selo e lista no topo;<br>• modal com todas as transações do ativo, a com problema primeiro e o motivo;<br>• correção ali mesmo.<br><br>Casos: custo a informar, custo zero (troca de ticker como TRPL4 → ISAE4), preço fora da curva do dia, venda maior que a posição. **Feito** (`GET /portfolio/issues` + `IssuesCard`); venda maior que a posição já é recusada ao gravar. Troca de código sugerida pela mesma central (item seguinte). | Número errado na base contamina tudo |
 | P1 | Vincular ticker antigo ao novo (sugestão automática quando um some e outro aparece com a mesma quantidade) | Resolve custo zero de troca de código |
 | P2 | Conferência com o Excel de Posição da B3 (depende de um arquivo de exemplo anonimizado) | Fonte oficial para a quantidade |
 | P2 | Aviso quando a cotação, o saldo da renda fixa ou o CDI estão velhos, com a data | Saber se o número é de hoje |
