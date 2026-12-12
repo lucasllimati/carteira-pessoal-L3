@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.62.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.61.0...v1.62.0) (2026-12-12)
+
+
+### Features
+
+* central de inconsistências em Posições ([e9d8582](https://github.com/lucasllimati/carteira-pessoal-L3/commit/e9d8582d568d8ae370e430896ebc50441523b7cb))
+
 ## [1.61.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.60.1...v1.61.0) (2026-12-12)
 
 
