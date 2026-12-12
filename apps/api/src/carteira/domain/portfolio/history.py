@@ -1,5 +1,8 @@
 """Séries mensais derivadas do ledger: aportes (compras e vendas) e valor aplicado.
 
+`money_in` é a definição única de "dinheiro novo" (compras - vendas), usada também na
+série de valor (`value_history.ValuePoint.contributed`).
+
 - `bought`: compras do mês (preço x quantidade + custos).
 - `sold`: vendas do mês pelo valor líquido (preço x quantidade - custos).
 - `invested`: custo das posições abertas no fim do mês, o "valor aplicado". Sobe com
@@ -15,6 +18,7 @@ buracos: um mês sem negócios repete o valor aplicado do mês anterior.
 
 from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import date
 
 from carteira.domain.calendar import YearMonth, month_range
 from carteira.domain.ledger import (
@@ -35,6 +39,42 @@ class MonthlyFlow:
     bought: Money
     sold: Money
     invested: Money
+
+
+@dataclass(frozen=True, slots=True)
+class MoneyIn:
+    """Dinheiro novo de um lançamento: positivo saiu do bolso, negativo voltou."""
+
+    day: date
+    ticker: str
+    amount: Money
+
+
+def money_in(entries: Iterable[LedgerEntry]) -> list[MoneyIn]:
+    """A definição única de "dinheiro novo": compras com custos e subscrições menos o
+    líquido das vendas (as mesmas contas de `bought` e `sold` abaixo). Bonificação,
+    desdobro e grupamento não saem do bolso."""
+    flows: list[MoneyIn] = []
+    for step in replay(entries):
+        entry = step.entry
+        if isinstance(entry, CorporateEvent):
+            if entry.kind is CorporateEventKind.SUBSCRIPTION and entry.added_cost.amount:
+                flows.append(MoneyIn(entry.event_date, entry.ticker, entry.added_cost))
+            continue
+        if not isinstance(entry, Trade):
+            continue
+        if entry.side is TradeSide.BUY:
+            flows.append(MoneyIn(entry.trade_date, entry.ticker, entry.gross_value + entry.fees))
+        else:
+            for sale in step.sales:
+                flows.append(
+                    MoneyIn(
+                        entry.trade_date,
+                        entry.ticker,
+                        Money.zero(sale.proceeds.currency) - sale.proceeds,
+                    )
+                )
+    return flows
 
 
 def monthly_history(
