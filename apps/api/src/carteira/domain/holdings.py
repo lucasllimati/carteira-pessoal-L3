@@ -207,6 +207,31 @@ def curve_basis(entries: Iterable[HoldingEntry], currency: Currency) -> list[tup
 
 
 @dataclass(frozen=True, slots=True)
+class HoldingMark:
+    """Valor do investimento depois de um movimento e o dinheiro que entrou ou saiu nele."""
+
+    day: date
+    value: Decimal
+    deposited: Decimal
+    withdrawn: Decimal
+
+
+def value_marks(entries: Iterable[HoldingEntry], currency: Currency) -> list[HoldingMark]:
+    """Um marco por movimento, para somar o investimento a uma série de valor.
+
+    O valor de partida (primeiro saldo, sem aporte antes) entra como aporte; o resgate sem
+    capital conhecido entra e sai junto, então não move nada.
+    """
+    marks: list[HoldingMark] = []
+    for step in _steps(entries, currency):
+        unknown = step.implicit and step.entry.kind is HoldingEntryKind.WITHDRAWAL
+        deposited = Decimal(0) if unknown else step.deposited
+        withdrawn = Decimal(0) if unknown else step.withdrawn
+        marks.append(HoldingMark(step.entry.entry_date, step.value_after, deposited, withdrawn))
+    return marks
+
+
+@dataclass(frozen=True, slots=True)
 class MonthYield:
     month: YearMonth
     amount: Money

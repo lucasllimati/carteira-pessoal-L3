@@ -1009,6 +1009,8 @@ export type PortfolioReturns = {
   quotes_requested: boolean;
   /** Carteira inteira em reais: a parte em dólar pela PTAX de venda de cada dia (ADR 0019). */
   combined: boolean;
+  /** A série soma a renda fixa e os outros investimentos acompanhados pelo valor (fora a reserva). */
+  with_holdings: boolean;
   /** Na carteira inteira, algum dia com dólar ficou sem PTAX: nada sai (`points` vazio). */
   fx_missing: boolean;
   points: ReturnsPoint[];
@@ -1031,17 +1033,20 @@ export type ReturnsGain = { gain: string; income: string };
 /**
  * `since` (AAAA-MM-DD) recomeça o período em 100; com `quotes`, só os códigos saem.
  * `combined` (só em reais): a carteira inteira, com o dólar pela PTAX de cada dia.
+ * `fixedIncome`: soma a renda fixa e os outros investimentos (fora a reserva) à bolsa.
  */
 export const getReturns = (
   currency: CurrencyCode,
   quotes: boolean,
   since: string | null,
   combined = false,
+  fixedIncome = false,
 ) => {
   const params = new URLSearchParams({ currency });
   if (quotes) params.set("quotes", "true");
   if (since) params.set("since", since);
   if (combined && currency === "BRL") params.set("combined", "true");
+  if (fixedIncome) params.set("fixed_income", "true");
   return request<PortfolioReturns>(`/portfolio/returns?${params.toString()}`);
 };
 

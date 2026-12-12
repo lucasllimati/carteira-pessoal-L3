@@ -32,7 +32,7 @@ import {
 // Cor fixa por série (skill dataviz): a carteira no verde da marca, os índices na
 // paleta categórica validada.
 const SERIES: { key: api.ReturnsBenchmark; name: string; color: string }[] = [
-  { key: "portfolio", name: "Carteira", color: "var(--series-1)" },
+  { key: "portfolio", name: "Bolsa", color: "var(--series-1)" },
   { key: "cdi", name: "CDI", color: "var(--cat-1)" },
   { key: "ipca", name: "IPCA", color: "var(--cat-2)" },
   { key: "ibovespa", name: "Ibovespa", color: "var(--cat-6)" },
@@ -55,7 +55,9 @@ const MONTHS = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "
  * quando sobe, vermelho quando cai, sempre com o número e o sinal). Precisa das cotações
  * (sem elas o valor de cada dia seria o custo). Oculto, somem o gráfico e os números.
  * Em reais, quem tem dólar escolhe entre só os reais e a carteira inteira (o dólar pela
- * PTAX de venda de cada dia, ADR 0019); começa na carteira inteira.
+ * PTAX de venda de cada dia, ADR 0019); começa na carteira inteira. A série principal é a
+ * "Bolsa"; com "Bolsa + renda fixa", soma os investimentos acompanhados pelo valor (fora a
+ * reserva), que rendem no dia do saldo informado.
  */
 export function ReturnsCard({
   currency,
@@ -67,6 +69,7 @@ export function ReturnsCard({
   const { quotes, hidden } = usePortfolio();
   const [period, setPeriod] = useState<ReturnsPeriod>("12m");
   const [onlyReais, setOnlyReais] = useState(false);
+  const [fixedIncome, setFixedIncome] = useState(false);
   const combined = currency === "BRL" && hasDollars && !onlyReais;
   const [picked, setPicked] = useState<Partial<Record<CurrencyCode, api.ReturnsBenchmark[]>>>({});
   const compared = picked[currency] ?? FIRST_SHOWN[currency];
@@ -77,8 +80,8 @@ export function ReturnsCard({
     });
   const since = periodStart(period, todayIso());
   const load = useCallback(
-    () => api.getReturns(currency, quotes, since, combined),
-    [currency, quotes, since, combined],
+    () => api.getReturns(currency, quotes, since, combined, fixedIncome),
+    [currency, quotes, since, combined, fixedIncome],
   );
 
   return (
@@ -92,14 +95,15 @@ export function ReturnsCard({
             Rentabilidade
           </h2>
           <p className="text-muted max-w-prose text-sm">
-            Só o que está na bolsa (ações, FIIs, ETFs e BDRs): renda fixa, Tesouro e outros
-            investimentos pelo valor ficam de fora. Ponderada no tempo: aportes e vendas não contam
-            como ganho; proventos contam.
+            {fixedIncome
+              ? "A bolsa (ações, FIIs, ETFs e BDRs) com a renda fixa, o Tesouro e os outros investimentos acompanhados pelo valor, fora a reserva de emergência; o rendimento deles entra no dia do saldo informado."
+              : "Só o que está na bolsa (ações, FIIs, ETFs e BDRs): renda fixa, Tesouro e outros investimentos pelo valor ficam de fora."}{" "}
+            Ponderada no tempo: aportes e vendas não contam como ganho; proventos contam.
             {currency === "BRL"
               ? " Comparada com índices nos mesmos dias; o S&P 500 aparece convertido em reais."
               : " Comparada com o S&P 500 nos mesmos dias."}
             {combined &&
-              " Na carteira inteira, a parte em dólar entra pela PTAX de venda de cada dia, e a alta ou a queda do dólar conta como rentabilidade."}
+              " Com reais + dólar, a parte em dólar entra pela PTAX de venda de cada dia, e a alta ou a queda do dólar conta como rentabilidade."}
           </p>
         </div>
         {currency === "BRL" && hasDollars && (
@@ -109,7 +113,7 @@ export function ReturnsCard({
             className="bg-mist inline-flex rounded-full p-1 text-sm"
           >
             {[
-              { only: false, label: "Carteira inteira" },
+              { only: false, label: "Reais + dólar" },
               { only: true, label: "Só em reais" },
             ].map((option) => (
               <button
@@ -128,6 +132,30 @@ export function ReturnsCard({
             ))}
           </div>
         )}
+        <div
+          role="group"
+          aria-label="O que a rentabilidade soma"
+          className="bg-mist inline-flex rounded-full p-1 text-sm"
+        >
+          {[
+            { on: false, label: "Bolsa" },
+            { on: true, label: "Bolsa + renda fixa" },
+          ].map((option) => (
+            <button
+              key={option.label}
+              type="button"
+              aria-pressed={fixedIncome === option.on}
+              onClick={() => setFixedIncome(option.on)}
+              className={`focus-visible:outline-brand rounded-full px-3 py-1 focus-visible:outline-2 ${
+                fixedIncome === option.on
+                  ? "bg-accent text-on-accent font-semibold"
+                  : "text-muted hover:text-ink"
+              }`}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
         <div
           role="group"
           aria-label="Período da rentabilidade"
@@ -152,7 +180,7 @@ export function ReturnsCard({
       </div>
       {quotes ? (
         <ReturnsBody
-          key={`${currency}-${since}-${combined}`}
+          key={`${currency}-${since}-${combined}-${fixedIncome}`}
           load={load}
           hidden={hidden}
           compared={compared}
@@ -198,8 +226,8 @@ function ReturnsBody({
     return (
       <div role="status" className="flex flex-col items-start gap-3 text-sm">
         <p className="text-muted max-w-prose">
-          Faltou a cotação do dólar (PTAX do Banco Central) em algum dia, e a carteira inteira não
-          sai sem ela. Tente de novo em instantes ou veja só a parte em reais.
+          Faltou a cotação do dólar (PTAX do Banco Central) em algum dia, e a soma de reais + dólar
+          não sai sem ela. Tente de novo em instantes ou veja só a parte em reais.
         </p>
         <div className="flex flex-wrap gap-2">
           <button
@@ -225,6 +253,8 @@ function ReturnsBody({
   }
   const available = SERIES.filter(
     (s) => data.totals[s.key] !== null && data.totals[s.key] !== undefined,
+  ).map((s) =>
+    s.key === "portfolio" && data.with_holdings ? { ...s, name: "Bolsa + renda fixa" } : s,
   );
   const shown = available.filter((s) => s.key === "portfolio" || compared.includes(s.key));
   const portfolioPct = data.totals.portfolio ?? null;
@@ -290,7 +320,7 @@ function ReturnsBody({
         </div>
         {yearly !== null && (
           <div className="flex flex-col gap-0.5">
-            <dt className="text-muted text-sm">Carteira ao ano</dt>
+            <dt className="text-muted text-sm">Ao ano</dt>
             <dd className="text-lg tabular-nums">{formatPercent(yearly, hidden)}</dd>
           </div>
         )}

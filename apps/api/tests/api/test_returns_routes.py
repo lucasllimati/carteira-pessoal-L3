@@ -418,3 +418,67 @@ def test_another_person_sees_nothing_of_my_whole_portfolio(api: TestClient, fake
     assert (result["points"], result["months"], result["totals"]) == ([], [], {})
     assert result["fx_missing"] is False
     assert FakePtax.asked == []
+
+
+CDB = {
+    "name": "CDB Exemplo",
+    "asset_class": "renda_fixa",
+    "currency": "BRL",
+    "first_entry": {"entry_date": "2026-01-12", "kind": "deposit", "amount": "1000.00"},
+}
+RESERVE = {
+    "name": "Conta remunerada",
+    "asset_class": "caixa",
+    "currency": "BRL",
+    "is_emergency_reserve": True,
+    "first_entry": {"entry_date": "2026-01-12", "kind": "deposit", "amount": "1000.00"},
+}
+
+
+def holding(api: TestClient, payload: dict[str, object], balance: tuple[str, str]) -> None:
+    response = api.post("/holdings", json=payload, headers=WEB)
+    assert response.status_code == 201, response.text
+    entry = {"entry_date": balance[0], "kind": "balance", "amount": balance[1]}
+    created = api.post(f"/holdings/{response.json()['id']}/entries", json=entry, headers=WEB)
+    assert created.status_code == 201, created.text
+
+
+def test_the_whole_portfolio_adds_the_fixed_income_but_not_the_reserve(
+    api: TestClient, fakes: None
+) -> None:
+    sign_up(api)
+    buy(api, "2026-01-12", "ITSA4", "100", "10.00")
+    holding(api, CDB, ("2026-03-02", "1050.00"))
+    holding(api, RESERVE, ("2026-03-02", "2000.00"))
+
+    stocks = returns(api)
+    whole = returns(api, "quotes=true&fixed_income=true")
+
+    assert (stocks["totals"]["portfolio"], stocks["with_holdings"]) == ("10.00", False)  # type: ignore[index]
+    # 2000 → 2100 com a alta de fevereiro → 2150 com o rendimento do CDB: +7,5%
+    assert (whole["totals"]["portfolio"], whole["with_holdings"]) == ("7.50", True)  # type: ignore[index]
+
+
+def test_another_person_fixed_income_stays_out_of_my_returns(api: TestClient, fakes: None) -> None:
+    sign_up(api, "ana@example.com")
+    holding(api, CDB, ("2026-03-02", "1500.00"))
+    sign_up(api, "bia@example.com")
+    buy(api, "2026-01-12", "ITSA4", "100", "10.00")
+
+    whole = returns(api, "quotes=true&fixed_income=true")
+
+    assert whole["totals"]["portfolio"] == "10.00"  # type: ignore[index]
+
+
+def test_the_fixed_income_of_another_portfolio_of_mine_stays_out(
+    api: TestClient, fakes: None
+) -> None:
+    sign_up(api)
+    buy(api, "2026-01-12", "ITSA4", "100", "10.00")
+    second = api.post("/portfolios", json={"name": "Acompanhamento"}, headers=WEB).json()["id"]
+    created = api.post("/holdings", json=CDB, headers=on(second))
+    assert created.status_code == 201, created.text
+
+    whole = returns(api, "quotes=true&fixed_income=true")
+
+    assert whole["totals"]["portfolio"] == "10.00"  # type: ignore[index]

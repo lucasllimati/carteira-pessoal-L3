@@ -32,7 +32,7 @@ converter um ponto de 2022 pela taxa de hoje inventaria ganho ou perda.
   partir de hoje), antes de montar as séries, e só se houver lançamento em dólar. Só o código
   da série e as datas saem; desligada com `BENCHMARKS_ENABLED=false`.
 - **Índices:** os de sempre da carteira em reais (CDI, IPCA, Ibovespa, dólar e S&P 500 em reais).
-- **Tela:** em reais, quem tem dólar escolhe "Carteira inteira" (padrão) ou "Só em reais".
+- **Tela:** em reais, quem tem dólar escolhe "Carteira inteira" (padrão) ou "Só em reais" (desde 2026-12-12 o botão diz "Reais + dólar", para não confundir com a soma da renda fixa, ADR 0015).
 - **Não é regra fiscal:** a PTAX do imposto no exterior segue em aberto (`docs/fiscal/duvidas.md`, dúvida 1).
 
 ## Alternativas consideradas
