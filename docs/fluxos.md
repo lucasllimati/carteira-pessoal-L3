@@ -222,6 +222,7 @@ flowchart LR
 - **Concentração** (Análise): a pessoa escolhe o máximo por ativo e por classe; o que passa aparece no cartão e em "Para fazer" na visão geral. Só posições da moeda. Os limites ficam na conta (`/allocation/limits`, uma linha por pessoa); o plano de aporte avisa quando uma classe passaria do limite.
 - **Simulador:** além de juntar um valor, "viver de renda" calcula o patrimônio cujo rendimento do mês paga a renda desejada sem consumir o principal. A inflação informada sai da rentabilidade ((1+r)/(1+i)−1) e os valores ficam em reais de hoje.
 - **Fechamento do mês:** passa a mostrar o imposto do mês (DARF e situação) e as etapas das metas.
+- **Relatório anual** (`/relatorio-anual`, aba do Fechamento do mês): o ano da bolsa em reais numa página para guardar: valor a mercado no início e no fim com a ponte início + dinheiro novo + valorização = fim, o ganho do ano com os proventos, rentabilidade contra o CDI (com as cotações), compras e vendas, proventos por ativo e o DARF do ano; imprimir ou salvar em PDF.
 - **Fechamento do mês (2026-12-12):** mostra também a rentabilidade e o ganho da bolsa no mês (com o CDI; só com as cotações ligadas), o patrimônio no fim do mês e o % dos gastos sem categoria, com atalho para categorizar; nos 10 primeiros dias, a Visão geral lembra de abrir o fechamento do mês passado.
 - **Pacote para o contador** (Imposto, declaração anual): um HTML montado no navegador com o ano apurado; não sai nada do computador.
 

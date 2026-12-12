@@ -177,7 +177,7 @@ Ordem: **P1** muda decisão ou confiança no número; **P2** deixa mais fácil e
 | P1 | ~~Um "patrimônio" só por tela, com nome que diz a base: "Investido hoje" (mercado) e "Tudo o que tenho menos o que devo" (líquido)~~ **feito:** a Visão geral, a ponte do mês a mês e a família dizem "Investido hoje"; "Patrimônio líquido" só em /patrimonio | Hoje o estimado e o líquido aparecem lado a lado com números diferentes |
 | P2 | Frase-resumo no topo de cada tela, gerada dos números ("Sua carteira subiu 1,8% no mês, acima do CDI; recebeu R$ 146 de proventos; 2 ativos abaixo do teto") | Conta a história antes dos gráficos |
 | P2 | ~~Fechamento do mês com patrimônio, rentabilidade do mês e "% sem categoria"; atalho na Visão geral nos 10 primeiros dias~~ **feito** (`month-performance.tsx`, `MonthCloseReminder`) | O ritual do mês fica completo |
-| P2 | Relatório anual do investidor: patrimônio em 31/12, rentabilidade, aportes, proventos, IR, alocação (PDF como o Fechamento) | Retrato do ano para guardar e comparar |
+| P2 | ~~Relatório anual do investidor: patrimônio em 31/12, rentabilidade, aportes, proventos, IR, alocação (PDF como o Fechamento)~~ **feito** em `/relatorio-anual` (sem a alocação: a de 31/12 não é guardada; a de hoje está em Análise) | Retrato do ano para guardar e comparar |
 | P3 | Retrato em data passada (hoje × 31/12 × 12 meses atrás) | Ver como a carteira mudou de forma |
 
 ### 8.3 Análise de dados (números certos e comparáveis)
