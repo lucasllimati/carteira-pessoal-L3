@@ -13,9 +13,10 @@ import { subtractMoney } from "@/lib/decimal";
 import { categoryBars, currentMonth, shiftMonth } from "@/lib/finance";
 import { formatMoney, formatMonthLong, formatShare } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
-import { categoryChanges, monthClose, monthSentences } from "@/lib/month-close";
+import { categoryChanges, monthClose, monthSentences, uncategorizedShare } from "@/lib/month-close";
 
 import { MonthNav } from "../financas/finance-view";
+import { MonthPerformance } from "./month-performance";
 import { MonthTax } from "./month-tax";
 
 const TILE = "bg-surface flex flex-col gap-0.5 rounded-2xl p-4";
@@ -154,6 +155,10 @@ function Report({
           })
           .slice(0, 5)
       : [];
+  const withoutCategory =
+    finance.kind === "ready" && categories
+      ? uncategorizedShare(categoryBars(finance.data.totals, categories, "expense", "BRL"))
+      : null;
   const changes =
     finance.kind === "ready" && categories && before
       ? categoryChanges(
@@ -212,6 +217,7 @@ function Report({
             </dd>
           </div>
         </dl>
+        <MonthPerformance month={month} hidden={hidden} />
         <p className="text-muted text-xs">
           Compras, vendas e valor aplicado contam o que é negociado em reais (ações, FIIs, ETFs,
           BDRs). Renda fixa, Tesouro e fundos acompanhados pelo valor e o que está em dólar não
@@ -307,6 +313,17 @@ function Report({
             {spending.length > 0 && (
               <div className="flex flex-col gap-2">
                 <h3 className="font-semibold">Maiores gastos</h3>
+                {withoutCategory !== null && withoutCategory !== "0.0" && (
+                  <p className="text-muted text-sm">
+                    {formatShare(withoutCategory, hidden)} dos gastos do mês estão sem categoria.{" "}
+                    <a
+                      href="/financas?aba=lancamentos"
+                      className="text-brand font-medium underline-offset-2 hover:underline print:hidden"
+                    >
+                      Categorizar
+                    </a>
+                  </p>
+                )}
                 <ol className="bg-surface divide-line divide-y rounded-2xl text-sm">
                   {spending.map((bar) => (
                     <li key={bar.key} className="flex justify-between gap-3 px-4 py-2.5">

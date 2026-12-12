@@ -32,6 +32,7 @@ import { CollapsedIfEmpty } from "@/components/card";
 import { BackupNotice } from "@/components/backup-notice";
 import { SharedNotice } from "@/components/shared-notice";
 import { AssumptionsReview } from "@/components/assumptions-review";
+import { MonthCloseReminder } from "@/components/month-close-reminder";
 import { NextDaysCard } from "./next-days-card";
 import { ReturnsSnapshot } from "./returns-snapshot";
 import { portfolioAlerts } from "@/lib/alerts";
@@ -118,6 +119,7 @@ export function Overview() {
       <CollapsedIfEmpty summary="Avisos da carteira">
         <BackupNotice />
         <SharedNotice />
+        <MonthCloseReminder />
         <AssumptionsReview />
         <StaleBalances holdings={data.holdings} />
         <StaleQuotes positions={data.positions} />

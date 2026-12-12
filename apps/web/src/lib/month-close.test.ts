@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { categoryChanges, monthClose, monthSentences } from "./month-close";
+import {
+  categoryChanges,
+  closeReminder,
+  monthClose,
+  monthSentences,
+  uncategorizedShare,
+} from "./month-close";
 
 describe("monthClose", () => {
   const base = {
@@ -238,5 +244,32 @@ describe("monthSentences", () => {
     );
 
     expect(sentences.some((s) => s.includes("saiu"))).toBe(false);
+  });
+});
+
+describe("uncategorizedShare", () => {
+  const bar = (key: string, total: string) => ({ key, label: key, total, count: 1, width: 0 });
+
+  it("diz quanto dos gastos ficou sem categoria", () => {
+    expect(uncategorizedShare([bar("a", "300.00"), bar("none", "100.00")])).toBe("25.0");
+  });
+
+  it("sem gasto sem categoria é zero", () => {
+    expect(uncategorizedShare([bar("a", "300.00")])).toBe("0.0");
+  });
+
+  it("sem gasto nenhum não há percentual", () => {
+    expect(uncategorizedShare([])).toBeNull();
+  });
+});
+
+describe("closeReminder", () => {
+  it("nos 10 primeiros dias lembra de fechar o mês passado", () => {
+    expect(closeReminder("2026-12-01")).toBe("2026-11");
+    expect(closeReminder("2027-01-10")).toBe("2026-12");
+  });
+
+  it("depois do dia 10 não lembra", () => {
+    expect(closeReminder("2026-12-11")).toBeNull();
   });
 });
