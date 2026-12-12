@@ -16,7 +16,7 @@ import { BTN_SECONDARY, CARD } from "@/components/ui";
 const SECONDARY = BTN_SECONDARY;
 
 /**
- * Patrimônio da família (ADR 0021): o seu somado às carteiras compartilhadas com você,
+ * Investimentos da família (ADR 0021): o seu somado às carteiras compartilhadas com você,
  * em reais, por pessoa e por classe. Só carrega quando a pessoa pede, porque cada carga
  * fica registrada na conta de quem compartilhou.
  */
@@ -26,7 +26,7 @@ export function FamilyOverviewCard() {
     <section aria-labelledby="familia-soma" className={CARD}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="familia-soma" className="font-display text-lg font-semibold">
-          Patrimônio da família
+          Investimentos da família
         </h2>
         {!open && (
           <button type="button" onClick={() => setOpen(true)} className={PRIMARY}>

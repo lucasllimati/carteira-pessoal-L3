@@ -174,7 +174,7 @@ Ordem: **P1** muda decisão ou confiança no número; **P2** deixa mais fácil e
 | --- | --- | --- |
 | P1 | Visão geral só de investimentos na ordem quanto → como mudou → onde está → o que rende → o que fazer — entrega 7 | Em 10 segundos a pessoa sabe como está |
 | P1 | Página **Patrimônio**: patrimônio líquido, mês a mês, taxa de poupança, objetivos e metas de patrimônio e renda — entrega 8 | Tira de três telas o que é "estou ficando mais rico?" |
-| P1 | Um "patrimônio" só por tela, com nome que diz a base: "Investido hoje" (mercado) e "Tudo o que tenho menos o que devo" (líquido) | Hoje o estimado e o líquido aparecem lado a lado com números diferentes |
+| P1 | ~~Um "patrimônio" só por tela, com nome que diz a base: "Investido hoje" (mercado) e "Tudo o que tenho menos o que devo" (líquido)~~ **feito:** a Visão geral, a ponte do mês a mês e a família dizem "Investido hoje"; "Patrimônio líquido" só em /patrimonio | Hoje o estimado e o líquido aparecem lado a lado com números diferentes |
 | P2 | Frase-resumo no topo de cada tela, gerada dos números ("Sua carteira subiu 1,8% no mês, acima do CDI; recebeu R$ 146 de proventos; 2 ativos abaixo do teto") | Conta a história antes dos gráficos |
 | P2 | Fechamento do mês com patrimônio, rentabilidade do mês e "% sem categoria"; atalho na Visão geral nos 10 primeiros dias | O ritual do mês fica completo |
 | P2 | Relatório anual do investidor: patrimônio em 31/12, rentabilidade, aportes, proventos, IR, alocação (PDF como o Fechamento) | Retrato do ano para guardar e comparar |
