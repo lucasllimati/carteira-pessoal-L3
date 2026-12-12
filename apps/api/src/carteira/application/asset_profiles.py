@@ -6,7 +6,8 @@
   textos limpos no domínio; auditoria sem os textos.
 - Sugestão (ADR 0012), em duas pontas com os terceiros no meio sem conexão aberta:
   `wanted_codes` (ações para a B3, FIIs para a CVM), `apply_industries` (setor e segmento
-  das ações) e `apply_funds` (gestora e administrador dos FIIs, dados abertos da CVM);
+  das ações), `apply_funds` (gestora e administrador dos FIIs, dados abertos da CVM) e
+  `apply_fii_types` (setor e segmento dos FIIs pela lista fixa do domínio, nada sai);
   sempre só no que está vazio, o que a pessoa escreveu nunca é trocado.
 """
 
@@ -25,6 +26,7 @@ from carteira.application.holdings import looks_like_account
 from carteira.domain.ledger import LedgerEntry, normalize_ticker
 from carteira.domain.money import Currency
 from carteira.domain.portfolio.classes import AssetClass
+from carteira.domain.portfolio.fii_types import fii_type
 from carteira.domain.portfolio.position import build_portfolio
 from carteira.domain.portfolio.profile import (
     MAX_ADMINISTRATOR,
@@ -214,6 +216,24 @@ def wanted_codes(
     }
 
 
+def funds_lacking_registry(
+    ledger: LedgerRepository,
+    assets: AssetRepository,
+    profiles: AssetProfileRepository,
+    user_id: uuid.UUID,
+) -> set[str]:
+    """Códigos de 4 letras dos FIIs em reais ainda sem gestora ou administrador: sem
+    nenhum, a CVM nem é consultada."""
+    rows = profiles.list_rows(user_id)
+    return {
+        ticker[:_CODE_LENGTH]
+        for ticker, (found, currency) in _classes(ledger, assets, user_id).items()
+        if found is AssetClass.FIIS
+        and currency is Currency.BRL
+        and not ((row := rows.get(ticker)) and row.manager and row.administrator)
+    }
+
+
 def apply_funds(  # noqa: PLR0917 - repositórios e a resposta da CVM
     ledger: LedgerRepository,
     assets: AssetRepository,
@@ -240,6 +260,31 @@ def apply_funds(  # noqa: PLR0917 - repositórios e a resposta da CVM
     if filled:
         audit.record(user_id, "asset.profiles_suggested", f"CVM: {filled} FII(s) com gestora")
     return filled, kept
+
+
+def apply_fii_types(
+    ledger: LedgerRepository,
+    assets: AssetRepository,
+    profiles: AssetProfileRepository,
+    audit: AuditRepository,
+    user_id: uuid.UUID,
+) -> int:
+    """Setor (o tipo) e segmento dos FIIs conhecidos (`fii_types`), só no que está vazio.
+    Quantos ganharam alguma coisa."""
+    rows = profiles.list_rows(user_id)
+    filled = 0
+    for ticker, (asset_class, currency) in sorted(_classes(ledger, assets, user_id).items()):
+        if asset_class is not AssetClass.FIIS or currency is not Currency.BRL:
+            continue
+        known = fii_type(ticker)
+        row = rows.get(ticker)
+        if known is None or (row and row.sector and row.segment):
+            continue
+        profiles.fill_industry(user_id, ticker, sector=known.sector, segment=known.segment)
+        filled += 1
+    if filled:
+        audit.record(user_id, "asset.profiles_suggested", f"lista fixa: {filled} FII(s) com tipo")
+    return filled
 
 
 def apply_industries(  # noqa: PLR0917 - repositórios e a resposta da B3

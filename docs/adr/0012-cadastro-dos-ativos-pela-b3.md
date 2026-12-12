@@ -52,3 +52,11 @@
 - **Exceção na regra:** o dono registra em `.claude/rules/pipelines.md` a exceção, que agora abrange proventos e cadastro. Enquanto isso, valem os ADRs 0011 e 0012.
 - **Rotas não documentadas:** podem mudar. A validação estrita transforma mudança em "a B3 não respondeu para X", nunca em dado errado.
 - **Dado do cadastro:** é da pessoa (`user_asset_profiles`), entra na exportação LGPD v12 e sai com a conta.
+
+## Acréscimo (2026-12-12): tipo e segmento dos FIIs por uma lista fixa
+
+- Pedido do dono: os FIIs ficavam com setor e segmento em branco ("falta") e cada pessoa tinha de inventar um padrão. Agora a sugestão preenche, **só no que está vazio**, o **setor = tipo do FII** (Tijolo, Papel, Híbrido ou Fundo de fundos) e o **segmento = onde investe** (Logística, Shoppings, Lajes corporativas, Renda urbana, Híbrido, Recebíveis (CRI), Fundo de fundos).
+- A fonte é uma **lista fixa no domínio** (`domain/portfolio/fii_types.py`) com os FIIs mais negociados, pelo código de 4 letras. Nada sai do computador, então roda junto da parte da CVM, inclusive quando a tela chama sozinha.
+- Alternativa rejeitada de novo: o segmento da CVM (autodeclarado, não bate com o mercado). Alternativa adiada: buscar a classificação num site de mercado (raspagem e mais um terceiro).
+- Consequência: fundo fora da lista continua a ser preenchido à mão, e a lista precisa de revisão quando um fundo muda de estratégia (fusão, troca de gestor ou de mandato).
+- Campo de FII que a pessoa apaga e deixa vazio volta a ser sugerido na próxima abertura do cadastro (o que ela escreve nunca é trocado). A CVM só é consultada quando algum FII ainda está sem gestora ou administrador.

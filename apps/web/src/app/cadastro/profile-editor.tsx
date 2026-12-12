@@ -81,6 +81,9 @@ function suggestionMessage(result: api.ProfileSuggestion): string {
   if (result.funds_filled > 0) {
     parts.push(`${result.funds_filled} FII(s) com gestora e administrador da CVM.`);
   }
+  if (result.fund_types_filled > 0) {
+    parts.push(`${result.fund_types_filled} FII(s) com tipo e segmento (tijolo, papel...).`);
+  }
   const failed = [...result.failed, ...result.funds_failed];
   if (failed.length > 0) parts.push(`Sem resposta para ${failed.join(", ")} agora.`);
   return parts.join(" ");
@@ -91,7 +94,7 @@ function suggestionMessage(result: api.ProfileSuggestion): string {
  * de cada ativo aberto; as mudanças ficam num rascunho (mantido ao fechar) até "Salvar
  * alterações", que grava tudo de uma vez (tudo ou nada). "Preencher automaticamente"
  * traz setor e segmento das ações (B3) e gestora e administrador dos FIIs (dados abertos
- * da CVM), só no que está vazio. A planilha (CSV) baixa e importa o cadastro inteiro.
+ * da CVM) e tipo e segmento dos FIIs conhecidos (lista fixa), só no que está vazio. A planilha (CSV) baixa e importa o cadastro inteiro.
  */
 export function ProfileEditor({
   state,

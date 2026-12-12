@@ -22,13 +22,15 @@ export function useAssetProfiles() {
       (item) =>
         item.asset_class === "fiis" &&
         item.currency === "BRL" &&
-        (!item.manager || !item.administrator),
+        (!item.manager || !item.administrator || !item.sector || !item.segment),
     );
     if (!lacking) return;
     triedCvm.current = true;
     void api
       .suggestAssetProfiles("cvm")
-      .then((result) => (result.funds_filled > 0 ? reload() : undefined))
+      .then((result) =>
+        result.funds_filled > 0 || result.fund_types_filled > 0 ? reload() : undefined,
+      )
       .catch(() => undefined); // sem a CVM agora: a pessoa ainda pode clicar no cadastro
   }, [state, reload]);
   return profiles;

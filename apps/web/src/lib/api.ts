@@ -1699,6 +1699,8 @@ export type ProfileSuggestion = {
   funds_filled: number;
   funds_kept: number;
   funds_failed: string[];
+  /** FIIs com tipo (setor) e segmento novos, da lista fixa de FIIs conhecidos (nada sai). */
+  fund_types_filled: number;
 };
 export const getAssetProfiles = () => request<AssetProfile[]>("/assets/profiles");
 export const saveAssetProfile = (ticker: string, input: AssetProfileInput) =>
