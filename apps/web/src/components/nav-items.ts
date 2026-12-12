@@ -9,12 +9,12 @@ import {
   CalendarIcon,
   EntriesIcon,
   FixedIncomeIcon,
-  FlagIcon,
   IncomeIcon,
   MonthCloseIcon,
   MoreIcon,
   OverviewIcon,
   PositionsIcon,
+  TargetIcon,
   TaxIcon,
   WalletIcon,
 } from "./icons";
@@ -110,10 +110,11 @@ export const GROUPS: { label: string | null; items: NavItem[] }[] = [
     items: [
       FINANCES,
       {
-        href: "/objetivos",
-        label: "Objetivos",
-        hint: "Metas com nome, valor e prazo",
-        Icon: FlagIcon,
+        href: "/patrimonio",
+        label: "Patrimônio",
+        hint: "Patrimônio líquido, taxa de poupança e objetivos",
+        also: ["/objetivos"],
+        Icon: TargetIcon,
       },
       {
         href: "/agenda",
@@ -148,6 +149,10 @@ export const SECTIONS: readonly (readonly Tab[])[] = [
   [
     { href: "/lancamentos", label: "Compras e vendas" },
     { href: "/importar", label: "Importar investimentos" },
+  ],
+  [
+    { href: "/patrimonio", label: "Patrimônio" },
+    { href: "/objetivos", label: "Objetivos" },
   ],
   [
     { href: "/carteiras", label: "Carteiras" },

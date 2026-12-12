@@ -1,0 +1,8 @@
+# apps/web/src/app/patrimonio: patrimônio líquido
+
+Rota `/patrimonio` ("Estou ficando mais rico?"), com a aba Objetivos (`/objetivos`). Dados de `/portfolio` (carteira principal), `/reserve`, `/finance/summary`, `/income` e `/net-worth/history`.
+
+| Arquivo | Papel |
+| --- | --- |
+| `page.tsx` | Rota e título. |
+| `net-worth-view.tsx` | Patrimônio líquido (`NetWorthCard`: investimentos da carteira principal + reserva + contas − faturas, taxa de poupança, quanto a reserva e os proventos cobrem e as metas de patrimônio e de renda passiva) e o mês a mês (`NetWorthHistoryCard`). Sem investimentos, o convite curto (`InvestInvite`) no fim. Em outra carteira, só o aviso para trocar para a principal (ADR 0009). Esqueleto com `role="status"` enquanto carrega. |

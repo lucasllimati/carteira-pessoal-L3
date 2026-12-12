@@ -1,6 +1,6 @@
 # apps/web/src/app/objetivos: objetivos com nome e prazo
 
-Rota `/objetivos`. Dados de `/objectives` e `/finance/accounts`.
+Rota `/objetivos`, aba da página Patrimônio (`/patrimonio`; o menu acende "Patrimônio"). Dados de `/objectives` e `/finance/accounts`.
 
 | Arquivo | Papel |
 | --- | --- |
