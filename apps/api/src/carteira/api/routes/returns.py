@@ -57,12 +57,22 @@ class ReturnsMonthOut(BaseModel):
     month: str
     portfolio: str
     cdi: str | None
+    # Ganho em dinheiro no mês (valorização, vendas e proventos) e a parte dos proventos.
+    gain: str
+    income: str
 
 
 class ReturnsYearOut(BaseModel):
     year: int
     portfolio: str
     cdi: str | None
+    gain: str
+    income: str
+
+
+class GainOut(BaseModel):
+    gain: str
+    income: str
 
 
 class ReturnsOut(BaseModel):
@@ -77,6 +87,8 @@ class ReturnsOut(BaseModel):
     max_drawdown: str
     # Rentabilidade no período inteiro, em % (nulo sem dado).
     totals: dict[str, str | None]
+    # Ganho em dinheiro no período pedido (nulo sem série).
+    period_gain: GainOut | None
 
 
 @router.get("/portfolio/returns")
@@ -163,13 +175,33 @@ def portfolio_returns(
             for p in result.points
         ],
         months=[
-            ReturnsMonthOut(month=str(m.month), portfolio=cents(m.portfolio), cdi=pct_out(m.cdi))
+            ReturnsMonthOut(
+                month=str(m.month),
+                portfolio=cents(m.portfolio),
+                cdi=pct_out(m.cdi),
+                gain=cents(m.gain.gain),
+                income=cents(m.gain.income),
+            )
             for m in result.months
         ],
         years=[
-            ReturnsYearOut(year=y.year, portfolio=cents(y.portfolio), cdi=pct_out(y.cdi))
+            ReturnsYearOut(
+                year=y.year,
+                portfolio=cents(y.portfolio),
+                cdi=pct_out(y.cdi),
+                gain=cents(y.gain.gain),
+                income=cents(y.gain.income),
+            )
             for y in result.years
         ],
         max_drawdown=cents(result.max_drawdown),
         totals={key: pct_out(value) for key, value in result.totals.items()},
+        period_gain=(
+            None
+            if result.period_gain is None
+            else GainOut(
+                gain=cents(result.period_gain.gain),
+                income=cents(result.period_gain.income),
+            )
+        ),
     )

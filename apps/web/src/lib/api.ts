@@ -990,13 +990,21 @@ export type PortfolioReturns = {
   /** Na carteira inteira, algum dia com dólar ficou sem PTAX: nada sai (`points` vazio). */
   fx_missing: boolean;
   points: ReturnsPoint[];
-  /** % de cada mês e de cada ano no histórico inteiro (o CDI ao lado, em real). */
-  months: { month: string; portfolio: string; cdi: string | null }[];
-  years: { year: number; portfolio: string; cdi: string | null }[];
+  /**
+   * % de cada mês e de cada ano no histórico inteiro (o CDI ao lado, em real) e o ganho
+   * em dinheiro: valorização, vendas e proventos (aporte não conta), com a parte dos proventos.
+   */
+  months: ({ month: string; portfolio: string; cdi: string | null } & ReturnsGain)[];
+  years: ({ year: number; portfolio: string; cdi: string | null } & ReturnsGain)[];
   max_drawdown: string;
   /** % no período (`null` sem dado do índice). */
   totals: Partial<Record<ReturnsBenchmark, string | null>>;
+  /** Ganho em dinheiro no período pedido (`null` sem série). */
+  period_gain: ReturnsGain | null;
 };
+
+/** Ganho em dinheiro (string decimal na moeda da carteira) e a parte dele que veio de proventos. */
+export type ReturnsGain = { gain: string; income: string };
 
 /**
  * `since` (AAAA-MM-DD) recomeça o período em 100; com `quotes`, só os códigos saem.

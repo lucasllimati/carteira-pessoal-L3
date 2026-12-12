@@ -19,7 +19,7 @@ Em dólar, só o S&P 500 compara; os demais valem para o real.
 import uuid
 from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from typing import Protocol
 
 from carteira.adapters.persistence.repositories import IndexRateRepository
@@ -30,7 +30,7 @@ from carteira.domain.benchmark import RateProvider
 from carteira.domain.calendar import YearMonth
 from carteira.domain.ledger import CorporateEvent, LedgerEntry, Trade
 from carteira.domain.market import UsdRateProvider
-from carteira.domain.money import Currency
+from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency
 from carteira.domain.portfolio.returns import (
     Flows,
     ReturnPoint,
@@ -39,11 +39,13 @@ from carteira.domain.portfolio.returns import (
     converted_closes,
     in_reais,
     max_drawdown,
+    monthly_gains,
     monthly_index,
     monthly_returns,
     period_pct,
     rate_index,
     time_weighted,
+    yearly_gains,
     yearly_returns,
 )
 from carteira.domain.portfolio.value_history import ValuePoint
@@ -78,10 +80,22 @@ class ReturnsPoint:
 
 
 @dataclass(frozen=True, slots=True)
+class Gain:
+    """Ganho em dinheiro (valorização, vendas e proventos) e a parte dos proventos."""
+
+    gain: Decimal
+    income: Decimal
+
+
+_NO_GAIN = Gain(Decimal(0), Decimal(0))
+
+
+@dataclass(frozen=True, slots=True)
 class ReturnsMonth:
     month: YearMonth
     portfolio: Decimal
     cdi: Decimal | None
+    gain: Gain = _NO_GAIN
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,6 +103,7 @@ class ReturnsYear:
     year: int
     portfolio: Decimal
     cdi: Decimal | None
+    gain: Gain = _NO_GAIN
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,6 +117,8 @@ class Returns:
     fx_missing: bool = False
     # A soma das moedas de fato ocorreu (pedida, em reais e com lançamento em dólar).
     combined: bool = False
+    # Ganho em dinheiro no período pedido (`since` em diante, ou tudo).
+    period_gain: Gain | None = None
 
 
 def _window_start(today: date) -> date:
@@ -124,9 +141,12 @@ def _benchmark_rates(
 
 
 def _months_and_years(
-    whole: list[ReturnPoint], rates: dict[date, Decimal]
+    whole: list[ReturnPoint],
+    rates: dict[date, Decimal],
+    series: tuple[list[ValuePoint], dict[date, Flows]],
 ) -> tuple[list[ReturnsMonth], list[ReturnsYear]]:
-    """Meses e anos do histórico inteiro, com o CDI do mesmo período (quando cobre)."""
+    """Meses e anos do histórico inteiro, com o CDI do mesmo período (quando cobre) e o
+    ganho em dinheiro."""
     days = [p.day for p in whole]
     cdi = rate_index(days, rates) if rates else [None] * len(days)
     cdi_points = (
@@ -136,10 +156,28 @@ def _months_and_years(
     )
     cdi_months = {m.month: m.pct for m in monthly_returns(cdi_points)}
     cdi_years = {y.year: y.pct for y in yearly_returns(cdi_points)}
+    gain_months = {g.month: Gain(g.gain, g.income) for g in monthly_gains(*series)}
+    gain_years = {g.year: Gain(g.gain, g.income) for g in yearly_gains(*series)}
     return (
-        [ReturnsMonth(m.month, m.pct, cdi_months.get(m.month)) for m in monthly_returns(whole)],
-        [ReturnsYear(y.year, y.pct, cdi_years.get(y.year)) for y in yearly_returns(whole)],
+        [
+            ReturnsMonth(
+                m.month, m.pct, cdi_months.get(m.month), gain_months.get(m.month, _NO_GAIN)
+            )
+            for m in monthly_returns(whole)
+        ],
+        [
+            ReturnsYear(y.year, y.pct, cdi_years.get(y.year), gain_years.get(y.year, _NO_GAIN))
+            for y in yearly_returns(whole)
+        ],
     )
+
+
+def _period_gain(points: list[ValuePoint], flows: dict[date, Flows]) -> Gain:
+    years = yearly_gains(points, flows)
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        return Gain(
+            sum((y.gain for y in years), Decimal(0)), sum((y.income for y in years), Decimal(0))
+        )
 
 
 def _market_indexes(
@@ -241,7 +279,8 @@ def load_returns(
     ipca = monthly_index(days, monthly) if monthly else [None] * len(days)
     markets = _market_indexes(sources, currency, days, today)
     ibovespa, dollar, sp500 = (markets[key] for key in ("ibovespa", "dollar", "sp500"))
-    months, years = _months_and_years(whole, rates)
+    months, years = _months_and_years(whole, rates, (points, flows))
+    in_period = points if since is None else [p for p in points if p.point_date >= since]
     return Returns(
         points=[
             ReturnsPoint(
@@ -261,4 +300,5 @@ def load_returns(
             "sp500": period_pct(sp500),
         },
         combined=combined,
+        period_gain=_period_gain(in_period, flows),
     )

@@ -99,7 +99,7 @@ As peças ficam em `components/ui.ts`, com `<Card>`, `<CardHeader>`, `<Skeleton>
 | 3 | `refactor(web): investment screens on the standard` | Visão geral, Posições, Análise, Proventos, Renda fixa, Reserva, Metas, Aluguel, Imposto |
 | 4 | `refactor(web): finance and daily screens on the standard` | Fim do estilo de Finanças; botões, campos e ações de linha únicos |
 | 5 | `feat(web): grouped navigation` | Menu de 11 itens, abas que absorvem páginas, redirects |
-| 6 | `feat(api): period gain in BRL` | Ganho em R$ por mês e por ano (posições abertas + vendas + proventos), com TDD e teste de isolamento |
+| 6 | `feat(api): period gain in BRL` | Ganho em R$ por mês e por ano (posições abertas + vendas + proventos), com TDD e teste de isolamento. Em `GET /portfolio/returns`: `gain`/`income` em meses e anos e `period_gain` |
 | 7 | `feat(web): investment-only overview` | A história da seção 3 para a home; oportunidades filtradas |
 | 8 | `feat(web): net worth page` | Página Patrimônio; quem só usa Finanças abre em `/financas` |
 | 9 | `feat(web): analysis tabs` | Análise em abas; cadastro dos ativos vai para Posições |

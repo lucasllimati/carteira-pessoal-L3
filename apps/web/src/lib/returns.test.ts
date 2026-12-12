@@ -25,12 +25,12 @@ describe("monthGrid", () => {
   it("puts each month in its year row, newest year first, with the year total", () => {
     const grid = monthGrid(
       [
-        { month: "2025-11", portfolio: "1.50", cdi: "0.90" },
-        { month: "2026-01", portfolio: "-2.00", cdi: "1.00" },
+        { month: "2025-11", portfolio: "1.50", cdi: "0.90", gain: "15.00", income: "0.00" },
+        { month: "2026-01", portfolio: "-2.00", cdi: "1.00", gain: "-20.00", income: "0.00" },
       ],
       [
-        { year: 2025, portfolio: "1.50", cdi: "0.90" },
-        { year: 2026, portfolio: "-2.00", cdi: "1.00" },
+        { year: 2025, portfolio: "1.50", cdi: "0.90", gain: "15.00", income: "0.00" },
+        { year: 2026, portfolio: "-2.00", cdi: "1.00", gain: "-20.00", income: "0.00" },
       ],
     );
 
