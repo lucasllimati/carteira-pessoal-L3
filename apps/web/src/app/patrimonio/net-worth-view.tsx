@@ -1,0 +1,84 @@
+"use client";
+
+import { useCallback } from "react";
+
+import { Skeleton } from "@/components/card";
+import { InvestInvite } from "@/components/finance";
+import { NetWorthCard } from "@/components/net-worth-card";
+import { NetWorthHistoryCard } from "@/components/net-worth-history-card";
+import { usePortfolio } from "@/components/portfolio-provider";
+import { PortfolioUnavailable } from "@/components/service-status";
+import { useResource } from "@/components/use-resource";
+import * as api from "@/lib/api";
+import { currentMonth } from "@/lib/finance";
+
+/**
+ * "Estou ficando mais rico?": patrimônio líquido (investimentos da carteira principal +
+ * reserva + contas − faturas), taxa de poupança, metas de patrimônio e de renda passiva
+ * e o mês a mês. Só a carteira principal é patrimônio real (ADR 0009).
+ */
+export function NetWorthView() {
+  const { data, hidden, status, offline, activePortfolio, activePortfolioId } = usePortfolio();
+  const reserve = useResource(api.getReserve);
+  const loadFinance = useCallback(() => api.getFinanceSummary(currentMonth()), []);
+  const finance = useResource(loadFinance);
+  const income = useResource(api.getIncome);
+
+  const isMain = activePortfolio ? activePortfolio.is_main : activePortfolioId === null;
+  if (!isMain) {
+    return (
+      <p className="bg-surface text-muted rounded-2xl p-5 text-sm">
+        O patrimônio soma a carteira principal com a reserva e as contas de Finanças. Troque para a
+        carteira principal no seletor do topo para vê-lo.
+      </p>
+    );
+  }
+  if (!data && offline) return <PortfolioUnavailable />;
+  const waiting =
+    (!data && status.kind === "loading") ||
+    reserve.state.kind === "loading" ||
+    finance.state.kind === "loading" ||
+    income.state.kind === "loading";
+  if (waiting) {
+    return (
+      <div className="flex flex-col gap-6">
+        <Skeleton label="Carregando o patrimônio" className="h-72" />
+        <Skeleton label="Carregando o mês a mês" className="h-64" />
+      </div>
+    );
+  }
+  const brl = data?.summary.find((s) => s.currency === "BRL");
+  const reserves = reserve.state.kind === "ready" ? reserve.state.data : [];
+  const incomeData = income.state.kind === "ready" ? income.state.data : null;
+  const financeData = finance.state.kind === "ready" ? finance.state.data : null;
+
+  return (
+    <div className="flex flex-col gap-6">
+      <h1 className="sr-only">Patrimônio</h1>
+      <NetWorthCard
+        investments={brl?.net_worth ?? "0.00"}
+        reserve={{
+          data: reserves.find((o) => o.currency === "BRL") ?? null,
+          failed: reserve.state.kind === "error",
+        }}
+        finance={{
+          data: financeData,
+          failed: finance.state.kind === "error",
+        }}
+        income={{
+          data: incomeData?.summary.find((s) => s.currency === "BRL") ?? null,
+          failed: income.state.kind === "error",
+        }}
+        foreignInvestments={data?.summary.find((s) => s.currency === "USD")?.net_worth}
+        foreignReserve={reserves.find((o) => o.currency === "USD")?.current_value}
+        onRetry={() => {
+          void Promise.all([reserve.reload(), finance.reload(), income.reload()]);
+        }}
+        hidden={hidden}
+      />
+      <NetWorthHistoryCard hidden={hidden} summary={brl} />
+      {/* Quem ainda não investe (só usa Finanças) vê o convite curto aqui. */}
+      {!brl && <InvestInvite />}
+    </div>
+  );
+}

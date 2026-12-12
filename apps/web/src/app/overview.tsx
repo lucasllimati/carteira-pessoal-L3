@@ -2,7 +2,8 @@
 
 import { TermHint } from "@/components/term-hint";
 import Link from "next/link";
-import { useCallback, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
 
 import { DarfAlertCard } from "@/components/darf-attention";
 import { AllocationList } from "@/components/allocation-list";
@@ -14,7 +15,7 @@ import {
 import { Glossary } from "@/components/glossary";
 import { ColumnChart } from "@/components/charts/column-chart";
 import { CurrencySwitch } from "@/components/currency-switch";
-import { EmptyPortfolio, InvestInvite, SignedMoney, SignedPercent } from "@/components/finance";
+import { EmptyPortfolio, SignedMoney, SignedPercent } from "@/components/finance";
 import { GoalMilestones } from "@/components/goal-milestones";
 import { MonthNumbers } from "@/components/finance-month";
 import { BudgetIcon, ReserveIcon } from "@/components/icons";
@@ -24,8 +25,6 @@ import { usePortfolio } from "@/components/portfolio-provider";
 import { PortfolioUnavailable } from "@/components/service-status";
 import { StaleBalances } from "@/components/stale-balances";
 import { StaleQuotes } from "@/components/stale-quotes";
-import { NetWorthCard } from "@/components/net-worth-card";
-import { NetWorthHistoryCard } from "@/components/net-worth-history-card";
 import { useResource, type Resource } from "@/components/use-resource";
 import { EvolutionCard } from "@/components/value-evolution-card";
 import { useConcentrationLimits } from "@/components/use-concentration-limits";
@@ -35,7 +34,6 @@ import { SharedNotice } from "@/components/shared-notice";
 import { AssumptionsReview } from "@/components/assumptions-review";
 import { NextDaysCard } from "./next-days-card";
 import { ReturnsSnapshot } from "./returns-snapshot";
-import { ThisMonthCard } from "./this-month-card";
 import { portfolioAlerts } from "@/lib/alerts";
 import * as api from "@/lib/api";
 import type { ClassSlice, CurrencySummary, Position, ReserveOverview } from "@/lib/api";
@@ -62,8 +60,8 @@ export function Overview() {
   const [chosen, setChosen] = useState<CurrencyCode | null>(null);
   const loadWatch = useCallback(() => api.getWatchlist(quotes), [quotes]);
   const watch = useResource(loadWatch);
-  // Carregados uma vez e repartidos: reserva, Finanças e proventos alimentam mais de um
-  // cartão (o do patrimônio líquido usa os três).
+  // Carregados uma vez e repartidos: a reserva usa Finanças (gasto médio) e o cartão de
+  // proventos usa o resumo. O patrimônio líquido fica na página Patrimônio.
   const reserve = useResource(api.getReserve);
   const loadFinance = useCallback(() => api.getFinanceSummary(currentMonth()), []);
   const finance = useResource(loadFinance);
@@ -84,130 +82,38 @@ export function Overview() {
   if (!summary) {
     // Nada no patrimônio; se já houver reserva, ela aparece embaixo do convite.
     const hasReserve = data.holdings.some((h) => h.is_emergency_reserve);
-    // Quem só usa Finanças também vê o patrimônio líquido e as metas (na principal).
+    // Quem só usa Finanças (carteira principal vazia e alguma conta) abre direto em
+    // Finanças: a Visão geral é dos investimentos. Uma carteira extra vazia mostra o convite.
     const onlyFinance =
       (activePortfolio ? activePortfolio.is_main : activePortfolioId === null) &&
       finance.state.kind === "ready" &&
-      reserve.state.kind !== "loading" &&
-      income.state.kind !== "loading" &&
       finance.state.data.accounts.some((a) => !a.archived);
+    if (onlyFinance) return <GoToFinances />;
     return (
       <div className="flex flex-col gap-6">
-        {/* Quem só usa Finanças vê primeiro os próprios números; o convite vai para o fim.
-            Enquanto Finanças carrega, nada no topo (o convite grande piscaria). */}
-        {onlyFinance || finance.state.kind === "loading" ? (
+        {finance.state.kind === "loading" ? (
           <h1 className="sr-only">Visão geral</h1>
         ) : (
           <EmptyPortfolio />
         )}
-        {onlyFinance && finance.state.kind === "ready" && (
-          <NetWorthCard
-            investments="0.00"
-            reserve={{
-              data:
-                reserve.state.kind === "ready"
-                  ? (reserve.state.data.find((o) => o.currency === "BRL") ?? null)
-                  : null,
-              failed: reserve.state.kind === "error",
-            }}
-            finance={{ data: finance.state.data, failed: false }}
-            income={{
-              data:
-                income.state.kind === "ready"
-                  ? (income.state.data.summary.find((s) => s.currency === "BRL") ?? null)
-                  : null,
-              failed: income.state.kind === "error",
-            }}
-            foreignReserve={
-              reserve.state.kind === "ready"
-                ? reserve.state.data.find((o) => o.currency === "USD")?.current_value
-                : undefined
-            }
-            onRetry={() => {
-              void Promise.all([reserve.reload(), finance.reload(), income.reload()]);
-            }}
-            hidden={hidden}
-          />
-        )}
-        {onlyFinance && <NetWorthHistoryCard hidden={hidden} />}
         {hasReserve && (
           <ReserveCard currency="BRL" hidden={hidden} reserve={reserve} finance={finance} />
         )}
         <FinanceCard hidden={hidden} finance={finance} />
-        {onlyFinance && <InvestInvite />}
       </div>
     );
   }
   const positions = data.positions.filter((p) => p.currency === currency);
   const classes = data.classes.filter((c) => c.currency === currency);
   const watchItems = watch.state.kind === "ready" ? watch.state.data.items : [];
-  const reserveBrl =
-    reserve.state.kind === "ready"
-      ? (reserve.state.data.find((o) => o.currency === "BRL") ?? null)
-      : null;
-  const financeData = finance.state.kind === "ready" ? finance.state.data : null;
-  const hasAccounts = financeData?.accounts.some((a) => !a.archived) ?? false;
-  // Só a carteira principal é patrimônio real (ADR 0009); sem reserva nem contas, o
-  // patrimônio líquido repetiria o painel verde.
-  // Sem a lista de carteiras ainda, só vale como principal se nenhuma outra foi escolhida.
-  const isMain = activePortfolio ? activePortfolio.is_main : activePortfolioId === null;
-  const showNetWorth =
-    reserve.state.kind !== "loading" &&
-    finance.state.kind !== "loading" &&
-    income.state.kind !== "loading" &&
-    (reserveBrl !== null ||
-      hasAccounts ||
-      data.summary.some((s) => s.currency !== "BRL") ||
-      reserve.state.kind === "error" ||
-      finance.state.kind === "error");
-
-  const netWorthOnTop = showNetWorth && isMain;
-  const netWorth = (
-    <NetWorthCard
-      investments={data.summary.find((s) => s.currency === "BRL")?.net_worth ?? "0.00"}
-      reserve={{ data: reserveBrl, failed: reserve.state.kind === "error" }}
-      finance={{ data: financeData, failed: finance.state.kind === "error" }}
-      income={{
-        data:
-          income.state.kind === "ready"
-            ? (income.state.data.summary.find((s) => s.currency === "BRL") ?? null)
-            : null,
-        failed: income.state.kind === "error",
-      }}
-      foreignInvestments={data.summary.find((s) => s.currency === "USD")?.net_worth}
-      foreignReserve={
-        reserve.state.kind === "ready"
-          ? reserve.state.data.find((o) => o.currency === "USD")?.current_value
-          : undefined
-      }
-      onRetry={() => {
-        void Promise.all([reserve.reload(), finance.reload(), income.reload()]);
-      }}
-      hidden={hidden}
-    />
-  );
   const hasDollars = data.summary.some((s) => s.currency === "USD");
 
-  // Ordem (revisão geral, item 7): primeiro o retrato da vida inteira (patrimônio líquido,
-  // quanto rendeu, os próximos 7 dias e o mês em Finanças), depois os avisos recolhidos
-  // e só então o detalhe dos investimentos. DARF vencido fica fora do recolhido.
+  // A história dos investimentos (plano 2026-12-11, seção 3): DARF vencido, avisos
+  // recolhidos, o patrimônio investido e quanto rendeu, onde está, oportunidades e
+  // proventos. Patrimônio líquido e o mês de Finanças ficam nas páginas deles.
   return (
     <div className="flex flex-col gap-6">
       <DarfAlertCard />
-      {netWorthOnTop && (
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-          <div className="flex flex-col gap-6 xl:col-span-8">
-            {netWorth}
-            <ReturnsSnapshot hasDollars={hasDollars} />
-          </div>
-          <div className="xl:col-span-4">
-            <NextDaysCard hidden={hidden} />
-          </div>
-        </div>
-      )}
-      {(hasAccounts || finance.state.kind === "error") && (
-        <ThisMonthCard hidden={hidden} finance={finance} />
-      )}
       {/* Os avisos decidem sozinhos se aparecem; sem nenhum, o recolhido some. */}
       <CollapsedIfEmpty summary="Avisos da carteira">
         <BackupNotice />
@@ -231,22 +137,15 @@ export function Overview() {
           {/* O número e, logo abaixo, como ele chegou até aqui: as colunas ficam com a
               mesma altura e o painel não sobra sozinho ao lado de três cartões. */}
           <EvolutionCard currency={currency} assetClass={null} hidden={hidden} quotes={quotes} />
-          {!netWorthOnTop && <ReturnsSnapshot hasDollars={hasDollars} />}
+          <ReturnsSnapshot hasDollars={hasDollars} />
         </div>
         <div className="flex flex-col gap-6 xl:col-span-4">
           <TodayCard positions={positions} currency={currency} />
           <ReserveCard currency={currency} hidden={hidden} reserve={reserve} finance={finance} />
           <WhereCard positions={positions} classes={classes} currency={currency} hidden={hidden} />
-          {!netWorthOnTop && <NextDaysCard hidden={hidden} />}
+          <NextDaysCard hidden={hidden} />
         </div>
       </div>
-      {showNetWorth && !isMain && (
-        <p className="bg-surface text-muted rounded-2xl p-4 text-sm">
-          O patrimônio líquido soma a carteira principal com a reserva e as contas de Finanças.
-          Troque para a carteira principal no seletor do topo para vê-lo.
-        </p>
-      )}
-      {netWorthOnTop && <NetWorthHistoryCard hidden={hidden} summary={summary} />}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-3">
         <TopOpportunitiesCard
           positions={positions}
@@ -272,6 +171,15 @@ export function Overview() {
       <Glossary />
     </div>
   );
+}
+
+/** Quem só usa Finanças: vai direto para Finanças (a Visão geral é dos investimentos). */
+function GoToFinances() {
+  const router = useRouter();
+  useEffect(() => {
+    router.replace("/financas");
+  }, [router]);
+  return <OverviewSkeleton label="Abrindo Finanças…" />;
 }
 
 function Hero({
