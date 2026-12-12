@@ -1,0 +1,109 @@
+"use client";
+
+import { useCallback } from "react";
+
+import { SignedMoney } from "@/components/finance";
+import { LoadError } from "@/components/load-error";
+import { usePortfolio } from "@/components/portfolio-provider";
+import { useResource } from "@/components/use-resource";
+import * as api from "@/lib/api";
+import { formatMoney, formatPercent } from "@/lib/format";
+
+const TILE = "bg-surface flex flex-col gap-0.5 rounded-2xl p-4";
+
+/**
+ * Como o mês rendeu e onde ele terminou: a rentabilidade da bolsa no mês (ponderada no
+ * tempo, com o CDI do mesmo mês) e o ganho em reais, que só saem com as cotações ligadas,
+ * e o patrimônio no fim do mês (o mesmo do mês a mês do Patrimônio: investimentos pelo
+ * custo, contas e cartões). Tudo em reais.
+ */
+export function MonthPerformance({ month, hidden }: { month: string; hidden: boolean }) {
+  const { quotes } = usePortfolio();
+  const loadReturns = useCallback(
+    () => (quotes ? api.getReturns("BRL", true, null) : Promise.resolve(null)),
+    [quotes],
+  );
+  const returns = useResource(loadReturns);
+  const netWorth = useResource(api.getNetWorthHistory);
+
+  const row =
+    returns.state.kind === "ready" && returns.state.data
+      ? (returns.state.data.months.find((m) => m.month === month) ?? null)
+      : null;
+  const point =
+    netWorth.state.kind === "ready"
+      ? (netWorth.state.data.find((p) => p.month === month) ?? null)
+      : null;
+
+  return (
+    <div className="flex flex-col gap-2">
+      <dl className="grid gap-3 sm:grid-cols-3">
+        <div className={TILE}>
+          <dt className="text-muted text-sm">Rentabilidade da bolsa no mês</dt>
+          {!quotes ? (
+            <dd className="text-muted text-sm">Ligue as cotações para ver.</dd>
+          ) : returns.state.kind === "loading" ? (
+            <dd className="bg-mist h-7 w-24 animate-pulse rounded" aria-label="Carregando" />
+          ) : returns.state.kind === "error" ? (
+            <dd>
+              <LoadError message={returns.state.message} onRetry={returns.reload} />
+            </dd>
+          ) : row === null ? (
+            <dd className="text-muted text-sm">Sem bolsa neste mês.</dd>
+          ) : (
+            <>
+              <dd className="text-xl font-semibold tabular-nums">
+                {formatPercent(row.portfolio, hidden)}
+              </dd>
+              {row.cdi !== null && (
+                <dd className="text-muted text-xs">CDI {formatPercent(row.cdi, hidden)}</dd>
+              )}
+            </>
+          )}
+        </div>
+        <div className={TILE}>
+          <dt className="text-muted text-sm">Ganho da bolsa no mês</dt>
+          {row === null ? (
+            <dd className="text-muted text-sm">—</dd>
+          ) : (
+            <>
+              <dd className="text-xl">
+                <SignedMoney
+                  amount={row.gain}
+                  currency="BRL"
+                  hidden={hidden}
+                  gainLabel="ganho"
+                  lossLabel="perda"
+                />
+              </dd>
+              <dd className="text-muted text-xs">
+                valorização, vendas e proventos, sem o dinheiro novo
+              </dd>
+            </>
+          )}
+        </div>
+        <div className={TILE}>
+          <dt className="text-muted text-sm">Patrimônio no fim do mês</dt>
+          {netWorth.state.kind === "loading" ? (
+            <dd className="bg-mist h-7 w-28 animate-pulse rounded" aria-label="Carregando" />
+          ) : netWorth.state.kind === "error" ? (
+            <dd>
+              <LoadError message={netWorth.state.message} onRetry={netWorth.reload} />
+            </dd>
+          ) : point === null ? (
+            <dd className="text-muted text-sm">—</dd>
+          ) : (
+            <>
+              <dd className="text-xl font-semibold tabular-nums">
+                {formatMoney(point.total, "BRL", hidden)}
+              </dd>
+              <dd className="text-muted text-xs">
+                investimentos pelo custo, contas e cartões, como no mês a mês do Patrimônio
+              </dd>
+            </>
+          )}
+        </div>
+      </dl>
+    </div>
+  );
+}

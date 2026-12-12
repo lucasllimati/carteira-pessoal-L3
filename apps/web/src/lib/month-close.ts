@@ -177,3 +177,17 @@ export function monthSentences(close: MonthClose, money: (value: string) => stri
     );
   return out;
 }
+
+/**
+ * % dos gastos do mês sem categoria (as barras de `categoryBars`, já sem "Para terceiros");
+ * `null` sem gasto nenhum.
+ */
+export function uncategorizedShare(bars: { key: string; total: string }[]): string | null {
+  const none = bars.filter((bar) => bar.key === "none").map((bar) => bar.total);
+  return percentOf(sumMoney(none), sumMoney(bars.map((bar) => bar.total)));
+}
+
+/** Nos 10 primeiros dias do mês, o mês passado a fechar (AAAA-MM); depois, `null`. */
+export function closeReminder(today: string): string | null {
+  return Number(today.slice(8, 10)) <= 10 ? shiftMonth(today.slice(0, 7), -1) : null;
+}
