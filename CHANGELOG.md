@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.57.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.56.1...v1.57.0) (2026-12-12)
+
+
+### Features
+
+* número mágico em níveis e meta automática por ativo ([0bd0fd1](https://github.com/lucasllimati/carteira-pessoal-L3/commit/0bd0fd1503be4d82625b2d04b515668d0e53e8a0))
+
 ## [1.56.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.56.0...v1.56.1) (2026-12-11)
 
 
