@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.65.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.64.0...v1.65.0) (2026-12-12)
+
+
+### Features
+
+* **web:** annual investor report next to the month close ([498f8a6](https://github.com/lucasllimati/carteira-pessoal-L3/commit/498f8a65488619b66e576be1a4c78bc95fdc8777))
+* **web:** relatório anual do investidor ao lado do Fechamento ([48a92f9](https://github.com/lucasllimati/carteira-pessoal-L3/commit/48a92f92bfe034f990d41aa332df16ee76cb479f))
+
 ## [1.64.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.63.0...v1.64.0) (2026-12-12)
 
 
