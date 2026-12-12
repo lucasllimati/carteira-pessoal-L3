@@ -1,0 +1,159 @@
+"""`GET /portfolio/issues`: a central de inconsistências da carteira em uso."""
+
+from collections.abc import Iterator, Mapping
+from datetime import date, timedelta
+from decimal import Decimal
+
+import pytest
+from fastapi.testclient import TestClient
+
+from carteira.api.deps import today
+from carteira.api.routes.portfolio import get_history_provider
+from carteira.domain.money import Currency
+
+pytestmark = pytest.mark.integration
+
+WEB = {"x-carteira-client": "web"}
+PASSWORD = "cavalo bateria grampo correto"
+TODAY = date(2026, 4, 2)
+CSV = "\n".join(
+    [
+        "data;ticker;operacao;quantidade;preco;custos;moeda",
+        "12/01/2026;ITSA4;compra;100;10,00;0;BRL",
+        # Digitou o preço do lote no lugar do unitário: 100 no lugar de 10.
+        "12/02/2026;ITSA4;compra;10;100,00;0;BRL",
+    ]
+).encode()
+
+
+class FakeHistory:
+    """Fechamento de 10 todo dia para qualquer ativo."""
+
+    def __init__(self) -> None:
+        self.asked: list[set[str]] = []
+
+    def daily_closes(
+        self, requests: Mapping[str, tuple[Currency, date, date]]
+    ) -> dict[str, dict[date, Decimal] | None]:
+        self.asked.append(set(requests))
+        return {
+            ticker: {start + timedelta(days=i): Decimal(10) for i in range((end - start).days + 1)}
+            for ticker, (_currency, start, end) in requests.items()
+        }
+
+
+@pytest.fixture
+def history(api: TestClient) -> Iterator[FakeHistory]:
+    fake = FakeHistory()
+    overrides = api.app.dependency_overrides  # type: ignore[attr-defined]
+    overrides[today] = lambda: TODAY
+    overrides[get_history_provider] = lambda: fake
+    yield fake
+    for dependency in (today, get_history_provider):
+        overrides.pop(dependency, None)
+
+
+def login(api: TestClient, email: str = "ana@example.com") -> None:
+    api.cookies.clear()
+    response = api.post("/auth/register", json={"email": email, "password": PASSWORD}, headers=WEB)
+    assert response.status_code == 201
+    imported = api.post("/imports", files={"file": ("c.csv", CSV, "text/csv")}, headers=WEB)
+    assert imported.status_code == 201, imported.text
+
+
+def issues(api: TestClient, query: str = "") -> dict[str, object]:
+    response = api.get(f"/portfolio/issues?{query}", headers=WEB)
+    assert response.status_code == 200, response.text
+    return response.json()  # type: ignore[no-any-return]
+
+
+def add_bonus_without_cost(api: TestClient, ticker: str, quantity: str) -> None:
+    body = {
+        "event_date": "2026-03-02",
+        "ticker": ticker,
+        "kind": "bonus",
+        "quantity": quantity,
+        "currency": "BRL",
+    }
+    response = api.post("/corporate-events", json=body, headers=WEB)
+    assert response.status_code == 201, response.text
+
+
+def test_a_bonus_without_cost_is_listed_without_asking_for_prices(
+    api: TestClient, history: FakeHistory
+) -> None:
+    login(api)
+    add_bonus_without_cost(api, "ITSA4", "11")
+
+    body = issues(api)
+
+    assert body["prices_checked"] is False
+    assert [(i["kind"], i["ticker"]) for i in body["items"]] == [("cost_pending", "ITSA4")]  # type: ignore[union-attr]
+    assert history.asked == []  # sem o opt-in, nem o código sai
+
+
+def test_a_new_code_with_the_same_quantity_suggests_joining_the_history(
+    api: TestClient, history: FakeHistory
+) -> None:
+    login(api)
+    add_bonus_without_cost(api, "ITSB4", "110")
+
+    items = issues(api)["items"]
+
+    assert [(i["kind"], i["ticker"], i["other"]) for i in items] == [  # type: ignore[union-attr]
+        ("ticker_change", "ITSB4", "ITSA4")
+    ]
+
+
+def test_with_quotes_a_price_far_from_the_close_points_to_the_trade(
+    api: TestClient, history: FakeHistory
+) -> None:
+    login(api)
+
+    body = issues(api, "quotes=true")
+
+    assert body["prices_checked"] is True
+    [item] = body["items"]  # type: ignore[misc]
+    trades = api.get("/trades", headers=WEB).json()
+    wrong = next(t for t in trades if t["unit_price"].startswith("100"))
+    assert item["kind"] == "price_outlier"
+    assert item["trade_id"] == wrong["id"]
+    assert (item["trade_date"], item["close"], item["deviation"]) == (
+        "2026-02-12",
+        "10.00",
+        "900.00",
+    )
+    assert history.asked == [{"ITSA4"}]
+
+
+def test_another_person_never_sees_my_issues(api: TestClient, history: FakeHistory) -> None:
+    login(api, "ana@example.com")
+    add_bonus_without_cost(api, "ITSA4", "11")
+    api.cookies.clear()
+    api.post("/auth/register", json={"email": "bia@example.com", "password": PASSWORD}, headers=WEB)
+
+    assert issues(api, "quotes=true") == {"items": [], "prices_checked": True}
+
+
+def test_issues_need_login_and_the_web_header(api: TestClient, history: FakeHistory) -> None:
+    assert api.get("/portfolio/issues", headers=WEB).status_code == 401
+    login(api)
+
+    assert api.get("/portfolio/issues").status_code == 403
+
+
+def test_one_check_per_person_at_a_time(api: TestClient, history: FakeHistory) -> None:
+    from carteira.api.report_gate import ReportBusyError, get_issues_gate  # noqa: PLC0415
+
+    class Busy:
+        def slot(self, _user: object) -> object:
+            raise ReportBusyError(per_user=True)
+
+    login(api)
+    api.app.dependency_overrides[get_issues_gate] = Busy  # type: ignore[attr-defined]
+    try:
+        response = api.get("/portfolio/issues", headers=WEB)
+    finally:
+        api.app.dependency_overrides.pop(get_issues_gate, None)  # type: ignore[attr-defined]
+
+    assert response.status_code == 429

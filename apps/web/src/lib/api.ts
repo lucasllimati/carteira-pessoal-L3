@@ -528,6 +528,26 @@ export type TradeInput = {
 };
 
 export const listTrades = () => request<TradeItem[]>("/trades");
+
+// Central de inconsistências (Posições): o que deixa o preço médio ou o resultado errado.
+export type PortfolioIssueKind = "cost_pending" | "zero_cost" | "ticker_change" | "price_outlier";
+export type PortfolioIssue = {
+  kind: PortfolioIssueKind;
+  ticker: string;
+  /** Troca de código: o código antigo, com a mesma quantidade. */
+  other: string | null;
+  /** Preço fora da curva: a negociação, o preço lançado, o fechamento do dia e a diferença em %. */
+  trade_id: string | null;
+  trade_date: string | null;
+  price: string | null;
+  currency: CurrencyCode | null;
+  close: string | null;
+  deviation: string | null;
+};
+export type PortfolioIssues = { items: PortfolioIssue[]; prices_checked: boolean };
+/** Com `quotes`, compara os preços com os fechamentos (só os códigos saem). */
+export const getPortfolioIssues = (quotes: boolean) =>
+  request<PortfolioIssues>(`/portfolio/issues${quotes ? "?quotes=true" : ""}`);
 export const createTrade = (input: TradeInput) => postJson<{ id: string }>("/trades", input);
 export const updateTrade = (id: string, input: TradeInput) =>
   request<{ id: string }>(`/trades/${encodeURIComponent(id)}`, {
