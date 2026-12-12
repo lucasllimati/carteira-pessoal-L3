@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.60.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.60.0...v1.60.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* revisão com o Docker ligado (peso sem sinal e e2e atualizado) ([6158dc7](https://github.com/lucasllimati/carteira-pessoal-L3/commit/6158dc71319e77124cbf9a8541c36c1efd177a78))
+
 ## [1.60.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.59.0...v1.60.0) (2026-12-12)
 
 
