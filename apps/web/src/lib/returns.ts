@@ -92,3 +92,37 @@ export function shareOfCdi(portfolioPct: string | null, cdiPct: string | null): 
   if (!(cdi > 0)) return null;
   return Math.round((Number(portfolioPct) / cdi) * 100).toString();
 }
+
+export type GainLine = { gain: string; income: string; pct: string | null; cdi: string | null };
+
+export type GainSummary = {
+  month: GainLine | null;
+  year: GainLine | null;
+  total: (GainLine & { since: string }) | null;
+};
+
+/**
+ * Ganho em dinheiro e % do mês e do ano de `today` e desde o início (a série inteira),
+ * com o CDI do mesmo período. Mês ou ano ainda sem ponto ficam vazios: o último da
+ * série seria outro período.
+ */
+export function gainSummary(data: PortfolioReturns, today: string): GainSummary | null {
+  if (data.period_gain === null || data.points.length === 0) return null;
+  const month = data.months.find((m) => m.month === today.slice(0, 7));
+  const year = data.years.find((y) => y.year === Number(today.slice(0, 4)));
+  return {
+    month: month
+      ? { gain: month.gain, income: month.income, pct: month.portfolio, cdi: month.cdi }
+      : null,
+    year: year
+      ? { gain: year.gain, income: year.income, pct: year.portfolio, cdi: year.cdi }
+      : null,
+    total: {
+      gain: data.period_gain.gain,
+      income: data.period_gain.income,
+      pct: data.totals.portfolio ?? null,
+      cdi: data.totals.cdi ?? null,
+      since: data.points[0].date,
+    },
+  };
+}

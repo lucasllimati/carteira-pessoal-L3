@@ -4,6 +4,7 @@
  * forma exata (`compareDecimal`, com `BigInt`), nunca com `number`.
  */
 import type { Position, ValuePoint, WatchItem } from "./api";
+import type { Limits } from "./concentration";
 import type { CurrencyCode } from "./format";
 
 const DECIMAL = /^(-?)(\d+)(?:\.(\d+))?$/;
@@ -143,6 +144,36 @@ export function opportunities(positions: Position[], watch: WatchItem[]): Opport
       a.ticker.localeCompare(b.ticker),
   );
   return rows;
+}
+
+export type HomeOpportunity = Opportunity & {
+  /** Peso do ativo na carteira, em % (`null` para quem só é acompanhado). */
+  weight: string | null;
+  /** Já passou do limite por ativo: comprar mais aumenta a concentração. */
+  overLimit: boolean;
+};
+
+/**
+ * Oportunidades da Visão geral: só quem está abaixo do preço médio ou do preço teto, com
+ * o peso na carteira e um aviso quando ele já passou do limite por ativo.
+ */
+export function homeOpportunities(
+  positions: Position[],
+  watch: WatchItem[],
+  limits: Limits,
+): HomeOpportunity[] {
+  const weights = new Map(positions.map((p) => [p.ticker, p.weight_pct]));
+  return opportunities(positions, watch)
+    .filter((row) => row.tags.includes("below_average") || row.tags.includes("below_ceiling"))
+    .map((row) => {
+      const weight = row.source === "carteira" ? (weights.get(row.ticker) ?? null) : null;
+      return {
+        ...row,
+        weight,
+        overLimit:
+          weight !== null && limits.asset !== null && compareDecimal(weight, limits.asset) > 0,
+      };
+    });
 }
 
 export type Recommendation = {

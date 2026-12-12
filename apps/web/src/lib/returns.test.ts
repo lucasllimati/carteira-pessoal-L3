@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { annualized, indexPct, monthGrid, periodStart, shareOfCdi } from "./returns";
+import type { PortfolioReturns } from "./api";
+import { annualized, gainSummary, indexPct, monthGrid, periodStart, shareOfCdi } from "./returns";
 
 describe("periodStart", () => {
   it("goes back one or five years, or keeps everything", () => {
@@ -68,5 +69,41 @@ describe("shareOfCdi", () => {
     expect(shareOfCdi("12.00", null)).toBeNull();
     expect(shareOfCdi("12.00", "0.00")).toBeNull();
     expect(shareOfCdi(null, "10.00")).toBeNull();
+  });
+});
+
+describe("gainSummary", () => {
+  const data = {
+    months: [
+      { month: "2026-11", portfolio: "2.00", cdi: "0.90", gain: "200.00", income: "10.00" },
+      { month: "2026-12", portfolio: "-1.00", cdi: "0.40", gain: "-110.00", income: "5.00" },
+    ],
+    years: [
+      { year: 2025, portfolio: "5.00", cdi: "11.00", gain: "300.00", income: "20.00" },
+      { year: 2026, portfolio: "8.00", cdi: "12.00", gain: "700.00", income: "60.00" },
+    ],
+    totals: { portfolio: "13.40", cdi: "24.30" },
+    period_gain: { gain: "1000.00", income: "80.00" },
+    points: [{ date: "2025-03-10" }],
+  } as unknown as PortfolioReturns;
+
+  it("junta o mês, o ano e desde o início, com o CDI ao lado", () => {
+    expect(gainSummary(data, "2026-12-12")).toEqual({
+      month: { gain: "-110.00", income: "5.00", pct: "-1.00", cdi: "0.40" },
+      year: { gain: "700.00", income: "60.00", pct: "8.00", cdi: "12.00" },
+      total: { gain: "1000.00", income: "80.00", pct: "13.40", cdi: "24.30", since: "2025-03-10" },
+    });
+  });
+
+  it("mês ou ano sem ponto ainda fica vazio, não pega o anterior", () => {
+    const summary = gainSummary(data, "2027-01-04");
+
+    expect(summary?.month).toBeNull();
+    expect(summary?.year).toBeNull();
+    expect(summary?.total?.gain).toBe("1000.00");
+  });
+
+  it("sem série não há resumo", () => {
+    expect(gainSummary({ ...data, period_gain: null, points: [] }, "2026-12-12")).toBeNull();
   });
 });
