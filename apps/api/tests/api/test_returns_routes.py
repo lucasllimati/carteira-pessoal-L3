@@ -219,6 +219,38 @@ def test_without_quotes_the_foreign_indexes_stay_empty(api: TestClient, fakes: N
     assert (totals["sp500"], totals["dollar"]) == (None, None)  # type: ignore[index]
 
 
+def test_the_gain_in_reais_counts_the_rise_but_not_the_new_money(
+    api: TestClient, fakes: None
+) -> None:
+    sign_up(api)
+    buy(api, "2026-01-12", "ITSA4", "100", "10.00")  # R$ 1.000
+    buy(api, "2026-03-02", "ITSA4", "100", "11.00")  # aporte de R$ 1.100: não é ganho
+
+    result = returns(api)
+
+    months = result["months"]
+    assert isinstance(months, list)
+    assert [(m["month"], m["gain"], m["income"]) for m in months] == [
+        ("2026-01", "0.00", "0.00"),
+        ("2026-02", "100.00", "0.00"),  # subiu 10%
+        ("2026-03", "0.00", "0.00"),
+        ("2026-04", "0.00", "0.00"),
+    ]
+    years = result["years"]
+    assert isinstance(years, list)
+    assert [(y["year"], y["gain"]) for y in years] == [(2026, "100.00")]
+    assert result["period_gain"] == {"gain": "100.00", "income": "0.00"}
+
+
+def test_the_gain_of_a_period_starts_at_its_first_day(api: TestClient, fakes: None) -> None:
+    sign_up(api)
+    buy(api, "2026-01-12", "ITSA4", "100", "10.00")
+
+    result = returns(api, "quotes=true&since=2026-03-02")
+
+    assert result["period_gain"] == {"gain": "0.00", "income": "0.00"}
+
+
 def test_another_person_sees_nothing_of_my_returns(api: TestClient, fakes: None) -> None:
     sign_up(api, "ana@example.com")
     buy(api, "2026-01-12", "ITSA4", "100", "10.00")
@@ -227,6 +259,7 @@ def test_another_person_sees_nothing_of_my_returns(api: TestClient, fakes: None)
     result = returns(api)
 
     assert (result["points"], result["months"], result["totals"]) == ([], [], {})
+    assert result["period_gain"] is None
 
 
 def test_the_route_needs_the_web_client_header(api: TestClient, fakes: None) -> None:

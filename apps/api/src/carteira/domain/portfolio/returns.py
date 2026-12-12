@@ -10,6 +10,9 @@ Entre dois pontos da série de valor (`value_history`):
 - Proventos são retorno; bonificação, desdobro e grupamento não são fluxo.
 - Sem base (nada investido e nada comprado), o período não rende. A série começa no
   primeiro ponto com valor, em 100.
+- Ganho em dinheiro (`monthly_gains`, `yearly_gains`): entre dois pontos,
+  `valor_final - valor_inicial - compras + vendas + proventos`; o aporte não é ganho, e a
+  venda devolve à conta o que saiu do valor. O primeiro ponto com valor é o ponto de partida.
 - Queda (`drawdown`): quanto o índice está abaixo do maior valor até ali, em %.
 - Índices de comparação nos mesmos dias, em 100 no primeiro: CDI composto dia a dia
   (taxa do dia vale até o dia seguinte), IPCA mês a mês depois do mês de início e um
@@ -168,6 +171,64 @@ def yearly_returns(points: Sequence[ReturnPoint]) -> list[YearReturn]:
             if previous:
                 result.append(YearReturn(year, (last[year] / previous - 1) * _HUNDRED))
             previous = last[year]
+    return result
+
+
+@dataclass(frozen=True, slots=True)
+class MonthGain:
+    month: YearMonth
+    gain: Decimal  # tudo: valorização, resultado das vendas e proventos
+    income: Decimal  # a parte que veio de proventos
+
+
+@dataclass(frozen=True, slots=True)
+class YearGain:
+    year: int
+    gain: Decimal
+    income: Decimal
+
+
+def monthly_gains(points: Sequence[ValuePoint], flows: Mapping[date, Flows]) -> list[MonthGain]:
+    """Ganho em dinheiro de cada mês, desde o primeiro ponto com valor."""
+    totals: dict[YearMonth, tuple[Decimal, Decimal]] = {}
+    for day, gain, income in _gains(points, flows):
+        month = YearMonth.from_date(day)
+        before = totals.get(month, (_ZERO, _ZERO))
+        with localcontext(DOMAIN_DECIMAL_CONTEXT):
+            totals[month] = (before[0] + gain, before[1] + income)
+    return [MonthGain(m, *totals[m]) for m in sorted(totals)]
+
+
+def yearly_gains(points: Sequence[ValuePoint], flows: Mapping[date, Flows]) -> list[YearGain]:
+    """Ganho em dinheiro de cada ano: a soma dos meses."""
+    totals: dict[int, tuple[Decimal, Decimal]] = {}
+    for month in monthly_gains(points, flows):
+        before = totals.get(month.month.year, (_ZERO, _ZERO))
+        with localcontext(DOMAIN_DECIMAL_CONTEXT):
+            totals[month.month.year] = (before[0] + month.gain, before[1] + month.income)
+    return [YearGain(y, *totals[y]) for y in sorted(totals)]
+
+
+def _gains(
+    points: Sequence[ValuePoint], flows: Mapping[date, Flows]
+) -> list[tuple[date, Decimal, Decimal]]:
+    """(dia, ganho, proventos) de cada intervalo; o ponto de partida entra com zero."""
+    start = next((i for i, p in enumerate(points) if p.market_value.amount > 0), None)
+    if start is None:
+        return []
+    days = sorted(d for d in flows if d > points[start].point_date)
+    cursor = 0
+    result = [(points[start].point_date, _ZERO, _ZERO)]
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        for before, after in pairwise(points[start:]):
+            buys = sales = _ZERO
+            while cursor < len(days) and days[cursor] <= after.point_date:
+                buys += flows[days[cursor]].buys
+                sales += flows[days[cursor]].sales
+                cursor += 1
+            income = after.income.amount - before.income.amount
+            change = after.market_value.amount - before.market_value.amount
+            result.append((after.point_date, change - buys + sales + income, income))
     return result
 
 

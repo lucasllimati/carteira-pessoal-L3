@@ -62,3 +62,9 @@ A evolução mostra aplicado × valor de mercado, mas não responde "minha carte
 ## Acréscimo (2026-12-08): carteira inteira em reais
 
 - A soma das moedas, com o dólar pela PTAX de cada dia, está na ADR 0019 (`combined=true`).
+
+## Acréscimo (2026-12-12): ganho em reais
+
+- Além do %, cada mês e cada ano trazem o **ganho em dinheiro**: `valor final − valor inicial − compras + vendas + proventos` entre os pontos da mesma série. A parte dos proventos vem separada.
+- Aporte não é ganho, como no %. O ganho do período pedido (`since`) recomeça no primeiro ponto dele.
+- O % (TWR) e o ganho em dinheiro podem ter sinais diferentes num mês com aporte grande: o % mede a gestão; o ganho, quanto o patrimônio cresceu sem contar o dinheiro novo.
