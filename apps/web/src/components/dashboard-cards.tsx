@@ -68,7 +68,7 @@ export function TopOpportunitiesCard({
       <CardHeader
         id="painel-oportunidades"
         title="Oportunidades"
-        href="/analise"
+        href="/analise/oportunidades"
         action="Ver análise"
       />
       {!quotes ? (
@@ -182,7 +182,7 @@ const ALERT: Record<
   },
   concentration: {
     text: (n) => `${n} ativo(s) ou classe(s) acima do seu limite de concentração.`,
-    href: "/analise#concentracao",
+    href: "/analise/risco#concentracao",
     action: "Ver",
   },
   cost_pending: {
@@ -192,12 +192,12 @@ const ALERT: Record<
   },
   above_ceiling: {
     text: (n) => `${n} ativo(s) da carteira acima do seu preço teto.`,
-    href: "/analise",
+    href: "/analise/oportunidades",
     action: "Ver",
   },
   watch_below_ceiling: {
     text: (n) => `${n} ativo(s) da lista de acompanhamento abaixo do preço teto.`,
-    href: "/analise",
+    href: "/analise/oportunidades",
     action: "Ver",
   },
 };

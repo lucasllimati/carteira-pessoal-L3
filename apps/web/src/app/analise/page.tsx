@@ -9,5 +9,5 @@ export const instant = false;
 export const metadata: Metadata = { title: "Análise" };
 
 export default function AnalisePage() {
-  return <AnalysisView />;
+  return <AnalysisView tab="desempenho" />;
 }

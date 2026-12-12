@@ -32,9 +32,10 @@ function Cell({
 }
 
 /**
- * Tabela do cadastro dos ativos (plano 2026-11-28-asset-distribution): todas as posições
+ * Tabela do cadastro dos ativos (plano 2026-11-28-asset-distribution), na tela Cadastro
+ * dos ativos (Posições): todas as posições
  * da moeda com valor, %, classe, setor, segmento, gestora, administrador e região, o que
- * falta marcado. Filtros: a classe escolhida no gráfico, busca pelo código e "Só o que
+ * falta marcado. Filtros: a classe escolhida, busca pelo código e "Só o que
  * falta"; ordem por valor, código ou o que mais falta. "Corrigir" abre o cadastro no ativo.
  */
 export function ProfileTable({
@@ -71,11 +72,11 @@ export function ProfileTable({
   const pending = allRows.filter((row) => row.missing.length > 0).length;
 
   return (
-    <section aria-labelledby={titleId} className="border-line mt-6 min-w-0 border-t pt-5">
+    <section aria-labelledby={titleId} className="bg-surface min-w-0 rounded-2xl p-5 sm:p-6">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h3 id={titleId} className="font-semibold">
-          Cadastro dos ativos
-        </h3>
+        <h2 id={titleId} className="font-display text-lg font-semibold">
+          Setor, segmento e gestora
+        </h2>
         <p className="text-muted text-sm" role="status">
           {loading
             ? "Carregando…"

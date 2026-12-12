@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { DESTINATIONS, POSITIONS, SECTIONS } from "@/components/nav-items";
+
 import { currentDestination, isActive, isEntryActive, sectionTabs } from "./navigation";
 
 describe("isActive", () => {
@@ -78,6 +80,21 @@ describe("sectionTabs", () => {
 
   it("não mostra abas no detalhe de um ativo nem em tela sem seção", () => {
     expect(sectionTabs("/carteira/ITSA4", sections)).toBeUndefined();
-    expect(sectionTabs("/analise", sections)).toBeUndefined();
+    expect(sectionTabs("/conta", sections)).toBeUndefined();
+  });
+});
+
+describe("abas do menu de verdade", () => {
+  it("a Análise tem quatro abas, iguais em todas elas", () => {
+    const tabs = ["/analise", "/analise/oportunidades", "/analise/risco", "/analise/simulador"];
+    for (const href of tabs) {
+      expect(sectionTabs(href, SECTIONS)?.map((tab) => tab.href)).toEqual(tabs);
+    }
+    expect(currentDestination("/analise/risco", DESTINATIONS)?.label).toBe("Risco");
+  });
+
+  it("o cadastro dos ativos é uma aba de Posições e acende Posições", () => {
+    expect(sectionTabs("/cadastro", SECTIONS)?.[0].href).toBe("/carteira");
+    expect(isEntryActive("/cadastro", POSITIONS)).toBe(true);
   });
 });

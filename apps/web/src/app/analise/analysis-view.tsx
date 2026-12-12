@@ -10,7 +10,6 @@ import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import type { AssetClass, Position } from "@/lib/api";
 import { CLASS_LABEL, CLASSES_BY_CURRENCY } from "@/lib/classes";
-import { analysisSections } from "@/lib/analysis";
 import { sumMoney } from "@/lib/decimal";
 import type { CurrencyCode } from "@/lib/format";
 import { formatMoney } from "@/lib/format";
@@ -32,8 +31,42 @@ import { WatchlistCard } from "./watchlist-card";
 const SELECT =
   "border-line bg-bg focus-visible:outline-brand rounded-full border px-3 py-1.5 text-sm focus-visible:outline-2";
 
-/** Tela para decidir o próximo aporte: evolução, oportunidades, recomendação e rankings. */
-export function AnalysisView() {
+/** As abas da Análise (cada uma é uma página: `/analise`, `/analise/oportunidades`...). */
+export type AnalysisTab = "desempenho" | "oportunidades" | "risco" | "simulador";
+
+const INTRO: Record<AnalysisTab, string> = {
+  desempenho: "Como a carteira evoluiu, quanto rendeu contra o CDI e quem mais pesa no resultado.",
+  oportunidades:
+    "Quem está barato pelo seu preço médio e preço teto, o que comprar para voltar às metas e a sua lista de acompanhamento.",
+  risco:
+    "Onde o dinheiro está concentrado: por ativo, classe, instituição, dólar, setor e gestora.",
+  simulador: "Quanto a carteira pode valer com aportes, retorno e inflação que você escolher.",
+};
+
+/** A classe escolhida filtra só estas abas; Risco e Simulador olham a carteira toda. */
+const CLASS_FILTER: readonly AnalysisTab[] = ["desempenho", "oportunidades"];
+
+/** Moeda e classe escolhidas valem para as outras abas enquanto a aba do navegador viver. */
+function useTabFilter<T extends string>(key: string, initial: T) {
+  // Lido no primeiro render: o HTML pré-gerado mostra o esqueleto (sem carteira), então a
+  // escolha salva não muda nada do que foi gerado no servidor.
+  const [value, setValue] = useState<T>(() =>
+    typeof window === "undefined"
+      ? initial
+      : ((window.sessionStorage.getItem(key) as T | null) ?? initial),
+  );
+  const save = useCallback(
+    (next: T) => {
+      setValue(next);
+      window.sessionStorage.setItem(key, next);
+    },
+    [key],
+  );
+  return [value, save] as const;
+}
+
+/** Tela para decidir o próximo aporte, em abas: desempenho, oportunidades, risco e simulador. */
+export function AnalysisView({ tab }: { tab: AnalysisTab }) {
   const { data, hidden, offline, quotes, setQuotes, status } = usePortfolio();
   // Moedas com posição ou com vendas (quem vendeu tudo ainda vê a evolução).
   const currencies = useMemo(
@@ -46,8 +79,8 @@ export function AnalysisView() {
       ] as CurrencyCode[],
     [data],
   );
-  const [chosen, setChosen] = useState<CurrencyCode>("BRL");
-  const [assetClass, setAssetClass] = useState<AssetClass | "all">("all");
+  const [chosen, setChosen] = useTabFilter<CurrencyCode>("analise:moeda", "BRL");
+  const [assetClass, setAssetClass] = useTabFilter<AssetClass | "all">("analise:classe", "all");
   const loadWatch = useCallback(() => api.getWatchlist(quotes), [quotes]);
   const watch = useResource(loadWatch);
   if (!data) {
@@ -70,7 +103,9 @@ export function AnalysisView() {
   const classes = CLASSES_BY_CURRENCY[currency].filter((c) =>
     inCurrency.some((p) => p.asset_class === c),
   );
-  const selected = assetClass !== "all" && classes.includes(assetClass) ? assetClass : null;
+  const filtersClass = CLASS_FILTER.includes(tab);
+  const selected =
+    filtersClass && assetClass !== "all" && classes.includes(assetClass) ? assetClass : null;
   const positions = selected ? inCurrency.filter((p) => p.asset_class === selected) : inCurrency;
   const summary = data.summary.find((s) => s.currency === currency);
   const usdNetWorth = data.summary.find((s) => s.currency === "USD")?.net_worth;
@@ -80,10 +115,7 @@ export function AnalysisView() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="sr-only">Análise</h1>
-          <p className="text-muted max-w-prose text-sm">
-            Para decidir o próximo aporte: como a carteira evoluiu, quem está barato pelo seu preço
-            médio e preço teto, e o que falta para as metas.
-          </p>
+          <p className="text-muted max-w-prose text-sm">{INTRO[tab]}</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <CurrencySwitch
@@ -92,21 +124,23 @@ export function AnalysisView() {
             onChange={setChosen}
             tone="surface"
           />
-          <label className="flex items-center gap-2 text-sm">
-            <span className="text-muted">Classe</span>
-            <select
-              value={selected ?? "all"}
-              onChange={(event) => setAssetClass(event.target.value as AssetClass | "all")}
-              className={SELECT}
-            >
-              <option value="all">Todas</option>
-              {classes.map((c) => (
-                <option key={c} value={c}>
-                  {CLASS_LABEL[c]}
-                </option>
-              ))}
-            </select>
-          </label>
+          {filtersClass && (
+            <label className="flex items-center gap-2 text-sm">
+              <span className="text-muted">Classe</span>
+              <select
+                value={selected ?? "all"}
+                onChange={(event) => setAssetClass(event.target.value as AssetClass | "all")}
+                className={SELECT}
+              >
+                <option value="all">Todas</option>
+                {classes.map((c) => (
+                  <option key={c} value={c}>
+                    {CLASS_LABEL[c]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <AdvisorDownload
             portfolio={data}
             watch={watch.state.kind === "ready" ? watch.state.data.items : []}
@@ -115,7 +149,7 @@ export function AnalysisView() {
         </div>
       </div>
 
-      {!quotes && (
+      {!quotes && tab !== "simulador" && (
         <div className="bg-warn-bg text-warn-ink flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4 text-sm">
           <p className="max-w-prose">
             Ligue as cotações para ver valor de mercado, oportunidades e o histórico de preços. Só
@@ -133,120 +167,107 @@ export function AnalysisView() {
         </div>
       )}
 
-      <nav aria-label="Nesta página" className="flex flex-col gap-2">
-        <ul className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 text-sm">
-          {analysisSections({
-            composition: Boolean(summary),
-            brl: currency === "BRL",
-            dollars: currency === "BRL" && Boolean(usdNetWorth),
-          }).map((section) => (
-            <li key={section.id} className="shrink-0">
-              <a
-                href={`#${section.id}`}
-                className="border-line hover:bg-mist focus-visible:outline-brand inline-flex min-h-11 items-center rounded-full border px-3.5 font-medium focus-visible:outline-2"
-              >
-                {section.label}
-              </a>
-            </li>
-          ))}
-        </ul>
-        {selected && (
-          <p className="text-muted text-xs">
-            O filtro de {CLASS_LABEL[selected]} vale para o resumo, a evolução, as oportunidades, o
-            rebalanceamento e os rankings. Composição, concentração e distribuição mostram a
-            carteira toda.
-          </p>
-        )}
-      </nav>
+      {selected && (
+        <p className="text-muted -mt-3 text-xs">
+          Mostrando só {CLASS_LABEL[selected]}. O filtro vale para Desempenho e Oportunidades; Risco
+          e Simulador mostram a carteira toda.
+        </p>
+      )}
 
-      <Anchor id="resumo">
-        <Totals
-          positions={positions}
-          currency={currency}
-          hidden={hidden}
-          quotes={quotes}
-          allIncome={
-            selected === null
-              ? data.summary.find((s) => s.currency === currency)?.income_received
-              : undefined
-          }
-        />
-      </Anchor>
-      <Anchor id="evolucao">
-        <EvolutionCard currency={currency} assetClass={selected} hidden={hidden} quotes={quotes} />
-      </Anchor>
-      <Anchor id="rentabilidade">
-        <ReturnsCard currency={currency} hasDollars={currencies.includes("USD")} />
-      </Anchor>
-      {summary && (
-        <Anchor id="composicao">
-          <PortfolioComposition
-            positions={inCurrency}
-            summary={summary}
+      {tab === "desempenho" && (
+        <>
+          <Totals
+            positions={positions}
+            currency={currency}
+            hidden={hidden}
+            quotes={quotes}
+            allIncome={
+              selected === null
+                ? data.summary.find((s) => s.currency === currency)?.income_received
+                : undefined
+            }
+          />
+          <EvolutionCard
+            currency={currency}
+            assetClass={selected}
+            hidden={hidden}
+            quotes={quotes}
+          />
+          <ReturnsCard currency={currency} hasDollars={currencies.includes("USD")} />
+          {summary && (
+            <PortfolioComposition
+              positions={inCurrency}
+              summary={summary}
+              currency={currency}
+              hidden={hidden}
+            />
+          )}
+          <RankingsCard positions={positions} hidden={hidden} quotes={quotes} />
+        </>
+      )}
+
+      {tab === "oportunidades" && (
+        <>
+          <div className="grid items-stretch gap-6 lg:grid-cols-2">
+            <Stretch>
+              <OpportunitiesCard
+                positions={positions}
+                watch={watch.state.kind === "ready" ? watch.state.data.items : []}
+                currency={currency}
+                hidden={hidden}
+                quotes={quotes}
+              />
+            </Stretch>
+            <Stretch>
+              <RecommendationsCard positions={positions} hidden={hidden} quotes={quotes} />
+            </Stretch>
+          </div>
+          <WatchlistCard
+            state={watch.state}
+            reload={watch.reload}
             currency={currency}
             hidden={hidden}
           />
-        </Anchor>
+        </>
       )}
-      {currency === "BRL" && (
-        <Anchor id="simulador">
+
+      {tab === "risco" && (
+        <>
+          <ConcentrationCard
+            positions={data.positions}
+            classes={data.classes}
+            currency={currency}
+            hidden={hidden}
+          />
+          {currency === "BRL" && usdNetWorth && (
+            <DollarExposureCard
+              brl={data.summary.find((s) => s.currency === "BRL")?.net_worth ?? "0.00"}
+              usd={usdNetWorth}
+              hidden={hidden}
+            />
+          )}
+          {currency === "BRL" && <InstitutionCard holdings={data.holdings} hidden={hidden} />}
+          <DistributionCard
+            positions={data.positions}
+            holdings={data.holdings}
+            currency={currency}
+            hidden={hidden}
+          />
+        </>
+      )}
+
+      {tab === "simulador" &&
+        (currency === "BRL" ? (
           <SimulatorCard
             startingPoint={data.summary.find((s) => s.currency === "BRL")?.net_worth ?? "0.00"}
             hidden={hidden}
           />
-        </Anchor>
-      )}
-      {currency === "BRL" && usdNetWorth && (
-        <DollarExposureCard
-          brl={data.summary.find((s) => s.currency === "BRL")?.net_worth ?? "0.00"}
-          usd={usdNetWorth}
-          hidden={hidden}
-        />
-      )}
-      {currency === "BRL" && (
-        <Anchor id="instituicoes">
-          <InstitutionCard holdings={data.holdings} hidden={hidden} />
-        </Anchor>
-      )}
-      <ConcentrationCard
-        positions={data.positions}
-        classes={data.classes}
-        currency={currency}
-        hidden={hidden}
-      />
-      <div className="grid items-stretch gap-6 lg:grid-cols-2">
-        <Anchor id="oportunidades">
-          <OpportunitiesCard
-            positions={positions}
-            watch={watch.state.kind === "ready" ? watch.state.data.items : []}
-            currency={currency}
-            hidden={hidden}
-            quotes={quotes}
-          />
-        </Anchor>
-        <Anchor id="rebalancear">
-          <RecommendationsCard positions={positions} hidden={hidden} quotes={quotes} />
-        </Anchor>
-      </div>
-      <Anchor id="distribuicao">
-        <DistributionCard
-          positions={data.positions}
-          holdings={data.holdings}
-          currency={currency}
-          hidden={hidden}
-        />
-      </Anchor>
-      <Anchor id="rankings">
-        <RankingsCard positions={positions} hidden={hidden} quotes={quotes} />
-      </Anchor>
-      <Anchor id="acompanhar">
-        <WatchlistCard
-          state={watch.state}
-          reload={watch.reload}
-          currency={currency}
-          hidden={hidden}
-        />
-      </Anchor>
+        ) : (
+          <p className="bg-surface text-muted rounded-2xl p-5 text-sm">
+            O simulador usa a carteira em reais. Escolha BRL acima para simular.
+          </p>
+        ))}
+
       <p className="text-muted max-w-prose text-xs">
         Informação de apoio para as suas decisões, a partir dos seus lançamentos e critérios (metas
         e preço teto). Não é recomendação de investimento de consultor registrado na CVM.
@@ -327,11 +348,7 @@ function AnalysisSkeleton() {
   );
 }
 
-/** Alvo de um link do índice "Nesta página" (a margem deixa o cabeçalho fixo de fora). */
-function Anchor({ id, children }: { id: string; children: React.ReactNode }) {
-  return (
-    <div id={id} className="flex scroll-mt-24 flex-col *:flex-1">
-      {children}
-    </div>
-  );
+/** Cartões lado a lado com a mesma altura: estica o filho. */
+function Stretch({ children }: { children: React.ReactNode }) {
+  return <div className="flex flex-col *:flex-1">{children}</div>;
 }

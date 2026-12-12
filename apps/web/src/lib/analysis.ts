@@ -263,34 +263,3 @@ export function labelIndexes(days: number[], max: number): number[] {
   );
   return [...new Set(chosen)];
 }
-
-export type AnalysisSection = { id: string; label: string };
-
-/**
- * O índice "Nesta página" da Análise, na ordem dos blocos. Os `id` são as âncoras da tela
- * (`concentracao` e `dolar` já são usados por links de fora). Só entram os blocos que
- * aparecem: composição com resumo da moeda; simulador e onde está o dinheiro em reais;
- * exposição ao dólar em reais com patrimônio em dólar.
- */
-export function analysisSections(show: {
-  composition: boolean;
-  brl: boolean;
-  dollars: boolean;
-}): AnalysisSection[] {
-  const all: (AnalysisSection & { when?: boolean })[] = [
-    { id: "resumo", label: "Resumo" },
-    { id: "evolucao", label: "Evolução" },
-    { id: "rentabilidade", label: "Rentabilidade" },
-    { id: "composicao", label: "Composição", when: show.composition },
-    { id: "simulador", label: "Simulador", when: show.brl },
-    { id: "dolar", label: "Dólar", when: show.dollars },
-    { id: "instituicoes", label: "Onde está o dinheiro", when: show.brl },
-    { id: "concentracao", label: "Concentração" },
-    { id: "oportunidades", label: "Oportunidades" },
-    { id: "rebalancear", label: "Rebalancear" },
-    { id: "distribuicao", label: "Distribuição" },
-    { id: "rankings", label: "Rankings" },
-    { id: "acompanhar", label: "Acompanhar" },
-  ];
-  return all.filter((s) => s.when !== false).map(({ id, label }) => ({ id, label }));
-}

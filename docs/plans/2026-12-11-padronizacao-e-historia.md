@@ -102,7 +102,7 @@ As peças ficam em `components/ui.ts`, com `<Card>`, `<CardHeader>`, `<Skeleton>
 | 6 | `feat(api): period gain in BRL` | Ganho em R$ por mês e por ano (posições abertas + vendas + proventos), com TDD e teste de isolamento. Em `GET /portfolio/returns`: `gain`/`income` em meses e anos e `period_gain` |
 | 7 | `feat(web): investment-only overview` | A história da seção 3 para a home; oportunidades filtradas. Primeira parte: "Quanto a bolsa rendeu" (mês, ano e desde o início em R$ e %, com o CDI) e oportunidades filtradas com peso e limite. Os cartões de Finanças saem da home junto com o PR 8 (Patrimônio), para nada sumir antes |
 | 8 | `feat(web): net worth page` | Página Patrimônio (`/patrimonio`, aba Objetivos): patrimônio líquido, taxa de poupança, metas de patrimônio e renda passiva e o mês a mês saem da Visão geral, junto com "Este mês" de Finanças; quem só usa Finanças abre em `/financas`. A reserva segue como cartão na home (a faixa de risco fica para depois) |
-| 9 | `feat(web): analysis tabs` | Análise em abas; cadastro dos ativos vai para Posições |
+| 9 | `feat(web): analysis tabs` | Análise em abas; cadastro dos ativos vai para Posições. Abas como páginas: Desempenho (`/analise`: resumo, evolução, rentabilidade, composição, rankings), Oportunidades (`/analise/oportunidades`: preço × PM × teto, rebalancear, acompanhar), Risco (`/analise/risco`: concentração, dólar, onde está o dinheiro, distribuição) e Simulador (`/analise/simulador`); moeda e classe valem entre as abas. O cadastro vira a aba `/cadastro` de Posições |
 
 Cada PR passa por lint, typecheck, vitest, build e check_docs, e pelo tour no navegador (`tour.py`, 1366 e 390 px, com axe e prints antes e depois).
 

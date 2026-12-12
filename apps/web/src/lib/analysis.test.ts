@@ -11,7 +11,6 @@ import {
   opportunities,
   pointAt,
   rankings,
-  analysisSections,
 } from "./analysis";
 import type { Position, ValuePoint, WatchItem } from "./api";
 
@@ -314,39 +313,5 @@ describe("lastMonths com pontos diários", () => {
       "2026-03-02",
       "2026-03-31",
     ]);
-  });
-});
-
-describe("analysisSections", () => {
-  it("lists every block of the page in order when all of them show", () => {
-    const ids = analysisSections({ composition: true, brl: true, dollars: true }).map((s) => s.id);
-
-    expect(ids).toEqual([
-      "resumo",
-      "evolucao",
-      "rentabilidade",
-      "composicao",
-      "simulador",
-      "dolar",
-      "instituicoes",
-      "concentracao",
-      "oportunidades",
-      "rebalancear",
-      "distribuicao",
-      "rankings",
-      "acompanhar",
-    ]);
-  });
-
-  it("leaves out the blocks that do not show in dollars", () => {
-    const ids = analysisSections({ composition: false, brl: false, dollars: false }).map(
-      (s) => s.id,
-    );
-
-    expect(ids).not.toContain("simulador");
-    expect(ids).not.toContain("dolar");
-    expect(ids).not.toContain("instituicoes");
-    expect(ids).not.toContain("composicao");
-    expect(ids).toContain("concentracao");
   });
 });
