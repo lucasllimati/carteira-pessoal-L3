@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.64.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.63.0...v1.64.0) (2026-12-12)
+
+
+### Features
+
+* tipo e segmento dos FIIs preenchidos sozinhos no cadastro ([d45635a](https://github.com/lucasllimati/carteira-pessoal-L3/commit/d45635a44bed018298ad60de3c882c1dc8f22c6b))
+
 ## [1.63.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.62.0...v1.63.0) (2026-12-12)
 
 
