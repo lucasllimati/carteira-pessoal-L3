@@ -45,12 +45,14 @@ def test_login_opens_the_app(chrome_page: Page, account: str) -> None:
 def test_import_the_synthetic_csv_once(person: Person) -> None:
     page = person.page
     page.goto("/importar")
-    page.locator("input[type=file]").set_input_files(FIXTURE)
+    # A tela tem também o campo das notas de corretagem (PDF): o da planilha aceita CSV.
+    sheet = page.locator("input[type=file][accept*='.csv']")
+    sheet.set_input_files(FIXTURE)
 
     expect(page.get_by_text("3 item(ns) novo(s) salvos")).to_be_visible()
 
     # Idempotente: o mesmo arquivo de novo não duplica nada.
-    page.locator("input[type=file]").set_input_files(FIXTURE)
+    sheet.set_input_files(FIXTURE)
     expect(page.get_by_text("Este arquivo já tinha sido importado.")).to_be_visible()
 
 
@@ -60,8 +62,9 @@ def test_portfolio_shows_the_imported_positions(person: Person) -> None:
     page.goto("/carteira")
 
     main = page.locator("main")
-    expect(main.get_by_text("ITSA4").first).to_be_visible()
-    expect(main.get_by_text("HGLG11").first).to_be_visible()
+    # A lista do celular fica escondida no computador: vale o que está à vista.
+    expect(main.get_by_text("ITSA4").filter(visible=True).first).to_be_visible()
+    expect(main.get_by_text("HGLG11").filter(visible=True).first).to_be_visible()
     # Sobram 500 ITSA4 pelo preço médio de R$ 10,00 (R$ 5.000,00 aplicados).
     expect(main).to_contain_text(_money("R$ 5.000,00"))
     expect(main).to_contain_text(_money("R$ 1.600,00"))
@@ -75,5 +78,5 @@ def test_monthly_tax_shows_the_darf(person: Person) -> None:
     months = page.locator("section", has=page.get_by_role("heading", name="Meses com venda"))
     months.get_by_role("group", name="Ano").get_by_role("button", name="2026").click()
     expect(months).to_contain_text(_money("R$ 35.000,00"))  # vendas de ações no ano
-    expect(months).to_contain_text("novembro")
+    expect(months).to_contain_text("novembro", ignore_case=True)
     expect(months).to_contain_text(_money("R$ 3.748,25"))  # DARF do ano
