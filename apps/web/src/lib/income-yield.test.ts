@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+
+import { portfolioYield, yearOverYear } from "./income-yield";
+
+const summary = (market: string | null, withoutQuote = 0) => ({
+  market_value: market,
+  positions_without_quote: withoutQuote,
+});
+
+describe("portfolioYield", () => {
+  it("proventos de 12 meses ÷ valor de mercado de hoje", () => {
+    expect(portfolioYield("1200.00", summary("20000.00"))).toBe("6.0");
+  });
+
+  it("sem cotação de todos os ativos, sem percentual", () => {
+    expect(portfolioYield("1200.00", summary(null))).toBeNull();
+    expect(portfolioYield("1200.00", summary("20000.00", 1))).toBeNull();
+    expect(portfolioYield("1200.00", summary("0.00"))).toBeNull();
+    expect(portfolioYield("1200.00", undefined)).toBeNull();
+  });
+});
+
+const month = (m: string, amount: string) => ({ month: m, amount });
+
+describe("yearOverYear", () => {
+  const months = [
+    month("2024-03", "100.00"),
+    month("2024-11", "100.00"),
+    month("2025-02", "150.00"),
+    month("2025-12", "100.00"),
+    month("2026-01", "90.00"),
+    month("2026-02", "90.00"),
+    month("2026-03", "50.00"),
+  ];
+
+  it("ano fechado contra o ano anterior inteiro", () => {
+    const rows = yearOverYear(months, "2026-02-20");
+
+    expect(rows.get("2025")).toEqual({ total: "250.00", change: "25.0", through: null });
+    expect(rows.get("2024")).toEqual({ total: "200.00", change: null, through: null });
+  });
+
+  it("o ano de hoje contra os mesmos meses do ano anterior, até o mês corrente", () => {
+    // jan–fev de 2026 (180) contra jan–fev de 2025 (150); o provento futuro de março não conta.
+    expect(yearOverYear(months, "2026-02-20").get("2026")).toEqual({
+      total: "180.00",
+      change: "20.0",
+      through: 2,
+    });
+  });
+
+  it("ano anterior sem provento não tem comparação", () => {
+    expect(yearOverYear([month("2026-01", "10.00")], "2026-05-01").get("2026")?.change).toBeNull();
+  });
+});

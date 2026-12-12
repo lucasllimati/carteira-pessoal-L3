@@ -1,0 +1,59 @@
+/**
+ * Proventos: o rendimento da carteira e o ano contra o ano anterior (plano 2026-12-11,
+ * 8.3). Dinheiro em centavos (`decimal.ts`).
+ */
+import { percentOf, subtractMoney, sumMoney, toCents } from "./decimal";
+
+/**
+ * Dividend yield da carteira: proventos dos últimos 12 meses ÷ valor de mercado de hoje
+ * (`"6.0"` = 6%). Sem cotação de algum ativo, não há percentual: o custo no lugar do preço
+ * daria um número errado.
+ */
+export function portfolioYield(
+  last12Months: string,
+  summary: { market_value: string | null; positions_without_quote: number } | undefined,
+): string | null {
+  if (!summary || summary.market_value === null || summary.positions_without_quote > 0) {
+    return null;
+  }
+  if (toCents(summary.market_value) <= BigInt(0)) return null;
+  return percentOf(last12Months, summary.market_value);
+}
+
+export type YearChange = {
+  total: string;
+  /** % contra o ano anterior (`null` sem provento nele). */
+  change: string | null;
+  /** No ano de hoje, o último mês contado (a comparação usa os mesmos meses). */
+  through: number | null;
+};
+
+/** Total de cada ano e a variação contra o anterior; o ano de hoje vai só até o mês corrente. */
+export function yearOverYear(
+  months: { month: string; amount: string }[],
+  today: string,
+): Map<string, YearChange> {
+  const current = today.slice(0, 4);
+  const currentMonth = Number(today.slice(5, 7));
+  const total = (year: string, upTo = 12) =>
+    sumMoney(
+      months
+        .filter((m) => m.month.startsWith(`${year}-`) && Number(m.month.slice(5, 7)) <= upTo)
+        .map((m) => m.amount),
+    );
+  const years = [...new Set(months.map((m) => m.month.slice(0, 4)))].filter(
+    (year) => year <= current,
+  );
+  const result = new Map<string, YearChange>();
+  for (const year of years) {
+    const upTo = year === current ? currentMonth : 12;
+    const mine = total(year, upTo);
+    const before = total(String(Number(year) - 1), upTo);
+    result.set(year, {
+      total: mine,
+      change: toCents(before) === BigInt(0) ? null : percentOf(subtractMoney(mine, before), before),
+      through: year === current ? currentMonth : null,
+    });
+  }
+  return result;
+}

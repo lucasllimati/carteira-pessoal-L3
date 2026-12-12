@@ -191,7 +191,7 @@ Ordem: **P1** muda decisão ou confiança no número; **P2** deixa mais fácil e
 | P2 | De onde veio o resultado: retorno e contribuição por classe e por ativo | Saber o que puxou para cima ou para baixo |
 | P2 | Médias com a mesma janela (12 meses fechados) em todas as telas | Hoje há 3, 5, 11 e 12 meses e 365 dias |
 | P2 | ~~Risco simples: queda atual contra o pico, pior 12 meses, tempo de recuperação~~ **feito:** "Quedas da bolsa" na aba Risco (`risk-card.tsx`, `lib/risk.ts`) | Saber o tamanho do susto possível |
-| P2 | Proventos: DY da carteira, yield on cost por ativo, ano contra ano, por classe em 24 meses, projeção dos próximos 12 meses | Ver se a renda passiva cresce e de onde vem |
+| P2 | ~~Proventos: DY da carteira, yield on cost por ativo, ano contra ano, por classe em 24 meses, projeção dos próximos 12 meses~~ **feito:** DY da carteira no destaque de 12 meses e "Contra o ano anterior" no histórico por ano (`income-yield.ts`); yield on cost, projeção de 12 meses e classe por período já existiam | Ver se a renda passiva cresce e de onde vem |
 | P2 | Proventos: filtro por segmento (papel/tijolo) e "Dividir por" empilhado com valor e % (pedido do dono, "PR B") | Comparar tipos de FII e classes no mesmo gráfico |
 | P3 | Comparar com IBOV, IFIX e IPCA por ano | Índice certo para cada classe (IFIX depende de série pública) |
 | P3 | Vendas com subtotal por ano e por ativo; custos de negociação somados | Quanto o giro custa |
