@@ -115,14 +115,21 @@ export function yieldStats(months: { month: string; amount: string; known: boole
 }
 
 type EvolutionPoint = { date: string; invested: string; gain: string; income: string };
+type FlowPoint = EvolutionPoint & { contributed: string };
 
 /** O que mudou do primeiro ao último ponto mostrado. */
-export function periodChange(points: EvolutionPoint[]) {
+/**
+ * O que mudou do começo ao fim do período. `contributed` é o dinheiro novo (compras com
+ * custos menos o líquido das vendas), a mesma conta dos "Aportes por mês"; `invested` é
+ * o custo das posições, que numa venda cai pelo custo e não pelo que voltou.
+ */
+export function periodChange(points: FlowPoint[]) {
   const first = points[0];
   const last = points.at(-1);
   if (!first || !last || points.length < 2) return null;
   return {
     since: first.date,
+    contributed: subtractMoney(last.contributed, first.contributed),
     invested: subtractMoney(last.invested, first.invested),
     gain: subtractMoney(last.gain, first.gain),
     income: subtractMoney(last.income, first.income),

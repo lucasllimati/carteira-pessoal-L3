@@ -162,6 +162,18 @@ def test_filter_by_class_and_currency(
     assert bad.status_code == 422
 
 
+def test_each_point_has_the_new_money_so_far(
+    api: TestClient, fakes: tuple[FakeHistory, FakeQuotes]
+) -> None:
+    login_with_portfolio(api)
+
+    by = by_date(series(api))
+
+    # Compras de ITSA4 (10/01) e MXRF11 (12/02); o VOO é em dólar e fica de fora.
+    assert by["2026-01-30"]["contributed"] == "1000.00"
+    assert by["2026-04-02"]["contributed"] == "2000.00"
+
+
 def test_without_quotes_nothing_leaves_and_not_even_the_cache_is_read(
     api: TestClient, fakes: tuple[FakeHistory, FakeQuotes]
 ) -> None:

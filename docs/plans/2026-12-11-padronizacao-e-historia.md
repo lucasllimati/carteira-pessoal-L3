@@ -185,7 +185,7 @@ Ordem: **P1** muda decisão ou confiança no número; **P2** deixa mais fácil e
 | P | O que | Por quê |
 | --- | --- | --- |
 | P1 | Ganho em R$ por mês e por ano (posições + vendas + proventos) na API — entrega 6 | "Quanto ganhei" em dinheiro; derivar no navegador transforma venda com lucro em "queda" |
-| P1 | "Dinheiro novo" com uma definição só (compras − vendas), separado de "valorizou" | Hoje "aporte" tem duas contas diferentes |
+| P1 | ~~"Dinheiro novo" com uma definição só (compras − vendas), separado de "valorizou"~~ **feito:** `money_in` no domínio, `contributed` na série de valor e "Dinheiro novo no período" na evolução | Hoje "aporte" tem duas contas diferentes |
 | P1 | Rentabilidade com renda fixa: série "Bolsa" (renomeada) e outra da carteira inteira com a renda fixa pelo rendimento | "Carteira" hoje é só bolsa |
 | P2 | Patrimônio a mercado mês a mês, por vários anos, e tabela por ano (inicial + aportes + rendimento = final) | Crescimento real, não pelo custo |
 | P2 | De onde veio o resultado: retorno e contribuição por classe e por ativo | Saber o que puxou para cima ou para baixo |

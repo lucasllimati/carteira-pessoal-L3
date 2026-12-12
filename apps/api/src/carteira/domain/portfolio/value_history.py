@@ -20,13 +20,14 @@ ledger (`positions_at`) e são multiplicadas pelo fechamento público do ativo.
 
 from bisect import bisect_right
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import Decimal, localcontext
 
 from carteira.domain.income import IncomeEvent
 from carteira.domain.ledger import LedgerEntry
 from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency, Money
+from carteira.domain.portfolio.history import money_in
 from carteira.domain.portfolio.position import Position, positions_at
 
 MAX_STALE_DAYS = 10
@@ -42,6 +43,8 @@ class ValuePoint:
     market_value: Money
     income: Money
     without_price: int
+    # Dinheiro novo acumulado até o dia (compras com custos - vendas líquidas, `money_in`).
+    contributed: Money | None = None
 
     @property
     def gain(self) -> Money:
@@ -113,18 +116,31 @@ def value_series(
         ),
         key=lambda pair: pair[0],  # `Money` não tem ordem: só a data decide
     )
+    flows = sorted(
+        (
+            (flow.day, flow.amount)
+            for flow in money_in(entries)
+            if flow.amount.currency == currency and include(flow.ticker)
+        ),
+        key=lambda pair: pair[0],
+    )
     lookup = _PriceLookup(closes, max_stale_days)
     series: list[ValuePoint] = []
     zero = Money.zero(currency)
     income_total, next_income = zero, 0
+    contributed, next_flow = zero, 0
     for index, (day, picture) in enumerate(zip(days, pictures, strict=True)):
         while next_income < len(received) and received[next_income][0] <= day:
             income_total = income_total + received[next_income][1]
             next_income += 1
+        while next_flow < len(flows) and flows[next_flow][0] <= day:
+            contributed = contributed + flows[next_flow][1]
+            next_flow += 1
         last = index == len(days) - 1
-        series.append(
-            _point(day, picture, lookup, currency, include, income_total, live if last else None)
+        point = _point(
+            day, picture, lookup, currency, include, income_total, live if last else None
         )
+        series.append(replace(point, contributed=contributed))
     return series
 
 

@@ -943,6 +943,8 @@ export type ValuePoint = {
   gain: string;
   /** Ganho em % do aplicado (nulo sem aplicado). */
   gain_pct: string | null;
+  /** Dinheiro novo acumulado até a data: compras com custos menos o líquido das vendas. */
+  contributed: string;
 };
 
 export type ValueHistory = {

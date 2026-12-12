@@ -88,9 +88,10 @@ def test_series_values_each_point_with_the_last_close_and_the_cost_then() -> Non
     series = value_series(entries, prices, [JAN, FEB, MAR], currency=BRL)
 
     assert series == [
-        ValuePoint(JAN, BRL, brl("1000"), brl("1100"), brl("0"), 0),
-        ValuePoint(FEB, BRL, brl("1000"), brl("900"), brl("0"), 0),
-        ValuePoint(MAR, BRL, brl("500"), brl("600"), brl("0"), 0),
+        ValuePoint(JAN, BRL, brl("1000"), brl("1100"), brl("0"), 0, brl("1000")),
+        ValuePoint(FEB, BRL, brl("1000"), brl("900"), brl("0"), 0, brl("1000")),
+        # Vendeu 50 a 12: o aplicado cai pelo custo (500); o dinheiro novo, pelo que voltou.
+        ValuePoint(MAR, BRL, brl("500"), brl("600"), brl("0"), 0, brl("400")),
     ]
 
 
@@ -259,3 +260,40 @@ def test_the_boundary_day_is_already_daily() -> None:
     assert date(2021, 3, 9) in points  # terça na fronteira
     assert date(2021, 3, 8) not in points  # segunda antes dela: parte semanal
     assert date(2021, 3, 5) in points  # a sexta da parte semanal
+
+
+def test_new_money_counts_buys_with_fees_minus_what_sales_returned() -> None:
+    entries = [
+        Trade(
+            trade_date=date(2026, 1, 10),
+            ticker="ITSA4",
+            side=TradeSide.BUY,
+            quantity=Decimal(100),
+            unit_price=brl("10"),
+            fees=brl("1.50"),
+        ),
+        trade(date(2026, 1, 12), "VOO", TradeSide.BUY, "1", "500"),  # outra classe na série
+        CorporateEvent(
+            event_date=date(2026, 2, 2),
+            ticker="ITSA4",
+            kind=CorporateEventKind.BONUS,
+            quantity=Decimal(10),
+            currency=BRL,
+            unit_cost=brl("5"),
+        ),
+        CorporateEvent(
+            event_date=date(2026, 2, 3),
+            ticker="ITSA4",
+            kind=CorporateEventKind.SUBSCRIPTION,
+            quantity=Decimal(10),
+            currency=BRL,
+            unit_cost=brl("8"),
+        ),
+    ]
+
+    series = value_series(
+        entries, {}, [JAN, FEB], currency=BRL, include=lambda ticker: ticker == "ITSA4"
+    )
+
+    # Compra com custos (1.001,50); a bonificação não sai do bolso; a subscrição sai (80).
+    assert [p.contributed for p in series] == [brl("1001.50"), brl("1081.50")]

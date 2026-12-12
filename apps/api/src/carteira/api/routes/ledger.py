@@ -59,7 +59,7 @@ from carteira.application.portfolio_preview import UnsupportedFileTypeError
 from carteira.application.position_metrics import MetricsInput
 from carteira.domain.errors import DomainError
 from carteira.domain.market import PriceHistoryProvider, QuoteProvider
-from carteira.domain.money import Currency
+from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.classes import AssetClass, classes_for
 
 router = APIRouter(tags=["carteira"])
@@ -249,6 +249,8 @@ class ValuePointOut(BaseModel):
     # Ganho de capital se vendesse tudo nesse dia: mercado menos aplicado (e % do aplicado).
     gain: str
     gain_pct: str | None
+    # Dinheiro novo acumulado até o dia: compras com custos menos o líquido das vendas.
+    contributed: str
 
 
 class ValueHistoryOut(BaseModel):
@@ -323,6 +325,7 @@ def value_history(
                 without_price=point.without_price,
                 gain=money_out(point.gain),
                 gain_pct=pct_out(point.gain_pct),
+                contributed=money_out(point.contributed or Money.zero(point.currency)),
             )
             for point in points
         ],
