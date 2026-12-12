@@ -97,4 +97,12 @@ describe("abas do menu de verdade", () => {
     expect(sectionTabs("/cadastro", SECTIONS)?.[0].href).toBe("/carteira");
     expect(isEntryActive("/cadastro", POSITIONS)).toBe(true);
   });
+
+  it("o relatório anual é uma aba do Fechamento do mês", () => {
+    expect(sectionTabs("/relatorio-anual", SECTIONS)?.map((tab) => tab.href)).toEqual([
+      "/fechamento",
+      "/relatorio-anual",
+    ]);
+    expect(currentDestination("/relatorio-anual", DESTINATIONS)?.label).toBe("Relatório anual");
+  });
 });
