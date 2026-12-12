@@ -20,6 +20,8 @@ valor da pessoa é gravado (ADR 0006).
   mais antigo) e até `MAX_SERIES_TICKERS` ativos.
 - Investimentos acompanhados pelo valor (renda fixa e outros) ficam fora: é a série
   "na bolsa".
+- `load_contributions`: de onde veio o resultado de um período, por ativo e com a
+  classe de cada um (`contributions`), com as mesmas fontes e a mesma regra de preço.
 """
 
 import uuid
@@ -40,6 +42,7 @@ from carteira.domain.ledger import CorporateEvent, LedgerEntry, Trade
 from carteira.domain.market import PriceHistoryProvider, QuoteProvider
 from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.classes import AssetClass
+from carteira.domain.portfolio.contribution import Contribution, contributions
 from carteira.domain.portfolio.position import build_portfolio
 from carteira.domain.portfolio.value_history import (
     MAX_STALE_DAYS,
@@ -122,6 +125,64 @@ def load_value_history(
         live=live,
         max_stale_days=max_stale_days,
     )
+
+
+@dataclass(frozen=True, slots=True)
+class AssetContribution:
+    contribution: Contribution
+    asset_class: AssetClass
+
+
+def load_contributions(
+    sources: Sources,
+    user_id: uuid.UUID,
+    *,
+    currency: Currency,
+    start: date | None,
+    end: date,
+    today: date,
+) -> list[AssetContribution]:
+    """Ganho de cada ativo da moeda entre o fim de `start` (ou do zero) e `end`.
+
+    A cotação de agora só entra quando o período termina hoje.
+    """
+    every_entry = sources.ledger.list_ledger(user_id)
+    first, last = _dates(every_entry, currency)
+    if not first:
+        return []
+    if len(first) > MAX_SERIES_TICKERS:
+        raise TooManyAssetsError(f"A conta aceita até {MAX_SERIES_TICKERS} ativos.")
+    classes = resolve_classes(((t, currency) for t in first), sources.assets.classes(user_id))
+    entries = [entry for entry in every_entry if entry.ticker in first]
+    open_now = {
+        ticker
+        for ticker, position in build_portfolio(entries).positions.items()
+        if ticker in first and position.total_cost.currency is currency
+    }
+    live = _live(sources.quotes, open_now, currency) if end >= today else {}
+    points = [day for day in (start, end) if day is not None]
+    closes = (
+        closes_for(
+            sources.prices,
+            sources.history,
+            {t: (currency, None if t in open_now else last[t]) for t in sorted(first)},
+            points,
+            today,
+        )
+        if sources.history is not None
+        else {}
+    )
+    rows = contributions(
+        entries,
+        closes,
+        start=start,
+        end=min(end, today),
+        currency=currency,
+        include=first.__contains__,
+        income=[e for e in sources.income.list_events(user_id) if e.pay_date <= today],
+        live=live,
+    )
+    return [AssetContribution(row, classes[row.ticker]) for row in rows]
 
 
 def _trading_days(

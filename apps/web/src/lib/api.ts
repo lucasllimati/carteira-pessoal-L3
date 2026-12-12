@@ -974,6 +974,32 @@ export type ValueHistory = {
   points: ValuePoint[];
 };
 
+/** De onde veio o resultado: ganho de cada ativo no período (`fim - início - dinheiro novo + proventos`). */
+export type Contributions = {
+  currency: CurrencyCode;
+  year: number | null;
+  quotes_requested: boolean;
+  start: string | null;
+  end: string;
+  assets: {
+    ticker: string;
+    asset_class: AssetClass;
+    start: string;
+    end: string;
+    money_in: string;
+    income: string;
+    gain: string;
+  }[];
+};
+
+/** Ano (de 31/12 do anterior até 31/12 ou hoje) ou, sem ano, desde o começo. */
+export const getContributions = (currency: CurrencyCode, year: number | null, quotes: boolean) => {
+  const params = new URLSearchParams({ currency });
+  if (year !== null) params.set("year", String(year));
+  if (quotes) params.set("quotes", "true");
+  return request<Contributions>(`/portfolio/contributions?${params.toString()}`);
+};
+
 /** Recalculada do ledger com fechamentos públicos; com `quotes`, só os códigos saem. */
 export const getValueHistory = (
   currency: CurrencyCode,

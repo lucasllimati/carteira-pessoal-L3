@@ -305,3 +305,93 @@ def test_one_series_per_person_at_a_time(
         api.app.dependency_overrides.pop(get_series_gate, None)  # type: ignore[attr-defined]
 
     assert response.status_code == 429
+
+
+def contributions(api: TestClient, query: str) -> dict[str, object]:
+    response = api.get(f"/portfolio/contributions?{query}", headers=WEB)
+    assert response.status_code == 200, response.text
+    return response.json()  # type: ignore[no-any-return]
+
+
+def test_contributions_show_where_the_result_came_from(
+    api: TestClient, fakes: tuple[FakeHistory, FakeQuotes]
+) -> None:
+    """Ganho de cada ativo no ano, com a classe: ITSA4 na cotação de agora (12), MXRF11
+    no último fechamento (9), comprados por 1.000 cada em 2026."""
+    login_with_portfolio(api)
+    body = {"pay_date": "2026-02-27", "ticker": "MXRF11", "kind": "rendimento", "amount": "8.00"}
+    assert api.post("/income", json=body, headers=WEB).status_code == 201
+
+    data = contributions(api, "year=2026&quotes=true")
+
+    assert (data["start"], data["end"]) == ("2025-12-31", "2026-04-02")
+    rows = {r["ticker"]: r for r in data["assets"]}  # type: ignore[attr-defined]
+    assert set(rows) == {"ITSA4", "MXRF11"}  # o VOO é em dólar
+    assert rows["ITSA4"] == {
+        "ticker": "ITSA4",
+        "asset_class": "acoes",
+        "start": "0.00",
+        "end": "1200.00",
+        "money_in": "1000.00",
+        "income": "0.00",
+        "gain": "200.00",
+    }
+    assert (rows["MXRF11"]["asset_class"], rows["MXRF11"]["gain"]) == ("fiis", "-92.00")
+
+
+def test_contributions_in_dollars_and_since_the_beginning(
+    api: TestClient, fakes: tuple[FakeHistory, FakeQuotes]
+) -> None:
+    login_with_portfolio(api)
+
+    data = contributions(api, "currency=USD&quotes=true")
+
+    assert (data["year"], data["start"]) == (None, None)
+    assert [(r["ticker"], r["gain"]) for r in data["assets"]] == [("VOO", "-499.00")]  # type: ignore[attr-defined]
+
+
+def test_contributions_of_a_year_not_started_are_refused(
+    api: TestClient, fakes: tuple[FakeHistory, FakeQuotes]
+) -> None:
+    login_with_portfolio(api)
+
+    assert api.get("/portfolio/contributions?year=2027", headers=WEB).status_code == 422
+
+
+def test_another_user_never_sees_my_contributions(
+    api: TestClient, fakes: tuple[FakeHistory, FakeQuotes]
+) -> None:
+    login_with_portfolio(api, "ana@example.com")
+    api.cookies.clear()
+    api.post("/auth/register", json={"email": "bia@example.com", "password": PASSWORD}, headers=WEB)
+
+    assert contributions(api, "year=2026&quotes=true")["assets"] == []
+
+
+def test_contributions_need_login_and_the_web_header(
+    api: TestClient, fakes: tuple[FakeHistory, FakeQuotes]
+) -> None:
+    assert api.get("/portfolio/contributions", headers=WEB).status_code == 401
+    login_with_portfolio(api)
+
+    assert api.get("/portfolio/contributions").status_code == 403
+
+
+def test_contributions_do_not_take_the_series_slot(
+    api: TestClient, fakes: tuple[FakeHistory, FakeQuotes]
+) -> None:
+    """A Análise pede a evolução e as contribuições juntas: travas separadas, sem 429."""
+    from carteira.api.report_gate import ReportBusyError, get_series_gate  # noqa: PLC0415
+
+    class Busy:
+        def slot(self, _user: object) -> object:
+            raise ReportBusyError(per_user=True)
+
+    login_with_portfolio(api)
+    api.app.dependency_overrides[get_series_gate] = Busy  # type: ignore[attr-defined]
+    try:
+        response = api.get("/portfolio/contributions?year=2026", headers=WEB)
+    finally:
+        api.app.dependency_overrides.pop(get_series_gate, None)  # type: ignore[attr-defined]
+
+    assert response.status_code == 200

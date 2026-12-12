@@ -43,6 +43,7 @@ from carteira.api.formatting import money_out, pct_out, plain
 from carteira.api.report_gate import (
     ReportBusyError,
     ReportGate,
+    get_contributions_gate,
     get_issues_gate,
     get_series_gate,
 )
@@ -334,6 +335,98 @@ def value_history(
                 contributed=money_out(point.contributed or Money.zero(point.currency)),
             )
             for point in points
+        ],
+    )
+
+
+class ContributionOut(BaseModel):
+    ticker: str
+    asset_class: str
+    # Valor no início e no fim, dinheiro novo e proventos do período, em reais ou dólares.
+    start: str
+    end: str
+    money_in: str
+    income: str
+    # fim - início - dinheiro novo + proventos.
+    gain: str
+
+
+class ContributionsOut(BaseModel):
+    currency: str
+    year: int | None
+    quotes_requested: bool
+    start: date | None
+    end: date
+    assets: list[ContributionOut]
+
+
+@router.get("/portfolio/contributions", dependencies=[Depends(require_web_client)])
+def portfolio_contributions(
+    *,
+    user_id: CurrentUserId,
+    gate: Annotated[ReportGate, Depends(get_contributions_gate)],
+    repo: Ledger,
+    asset_repo: Assets,
+    more: Annotated[PortfolioExtras, Depends()],
+    prices: Annotated[PriceHistoryRepository, Depends(price_history)],
+    today: Today,
+    quote_provider: Annotated[QuoteProvider, Depends(get_quote_provider)],
+    history_provider: Annotated[PriceHistoryProvider, Depends(get_history_provider)],
+    currency: Literal["BRL", "USD"] = "BRL",
+    year: Annotated[int | None, Query(ge=1900, description="Sem ano: desde o começo")] = None,
+    quotes: Annotated[bool, Query(description="Busca preços (envia só os tickers)")] = False,
+) -> ContributionsOut:
+    """De onde veio o resultado: ganho de cada ativo no ano (de 31/12 do ano anterior até
+    31/12 ou hoje) ou desde o começo, com a mesma base da evolução (ledger e fechamentos
+    públicos; sem `quotes`, vale o custo). Mesma fila da série, uma por pessoa por vez.
+    """
+    if year is not None and year > today.year:
+        raise _unprocessable("Esse ano ainda não começou.")
+    money = Currency(currency)
+    start = None if year is None else date(year - 1, 12, 31)
+    end = today if year is None else min(date(year, 12, 31), today)
+    sources = value_history_cases.Sources(
+        ledger=repo,
+        assets=asset_repo,
+        income=more.income,
+        prices=prices,
+        history=history_provider if quotes else None,
+        quotes=quote_provider if quotes else None,
+    )
+    try:
+        with gate.slot(user_id):
+            rows = value_history_cases.load_contributions(
+                sources, user_id, currency=money, start=start, end=end, today=today
+            )
+    except ReportBusyError as busy:
+        if busy.per_user:
+            raise HTTPException(
+                status.HTTP_429_TOO_MANY_REQUESTS, "A conta já está sendo montada. Aguarde."
+            ) from None
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE, "Servidor ocupado. Tente de novo em instantes."
+        ) from None
+    except value_history_cases.TooManyAssetsError as exc:
+        raise _unprocessable(str(exc)) from None
+    except (DomainError, ArithmeticError):
+        raise _unprocessable("Não foi possível montar a conta com os dados salvos.") from None
+    return ContributionsOut(
+        currency=money,
+        year=year,
+        quotes_requested=quotes,
+        start=start,
+        end=end,
+        assets=[
+            ContributionOut(
+                ticker=row.contribution.ticker,
+                asset_class=row.asset_class.value,
+                start=money_out(row.contribution.start),
+                end=money_out(row.contribution.end),
+                money_in=money_out(row.contribution.money_in),
+                income=money_out(row.contribution.income),
+                gain=money_out(row.contribution.gain),
+            )
+            for row in rows
         ],
     )
 
