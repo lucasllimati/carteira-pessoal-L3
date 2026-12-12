@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.59.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.58.0...v1.59.0) (2026-12-12)
+
+
+### Features
+
+* **web:** visão geral com ganho em R$ e oportunidades filtradas ([d4530f4](https://github.com/lucasllimati/carteira-pessoal-L3/commit/d4530f49687d4ebca213dc26f0a2453ef5d3c691))
+
 ## [1.58.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.57.0...v1.58.0) (2026-12-12)
 
 
