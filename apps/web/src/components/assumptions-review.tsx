@@ -54,7 +54,7 @@ export function AssumptionsReview({ updatedAt = null }: { updatedAt?: string | n
       </div>
       <div className="flex flex-wrap gap-2">
         <Link
-          href="/analise#simulador"
+          href="/analise/simulador"
           className="bg-brand text-on-brand hover:bg-brand-strong focus-visible:outline-brand inline-flex min-h-11 items-center rounded-full px-4 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           Abrir o simulador

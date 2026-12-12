@@ -1,20 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useMemo, useState } from "react";
 
 import { DonutChart, sliceColor } from "@/components/charts/donut-chart";
 import { LoadError } from "@/components/load-error";
-import { Modal } from "@/components/modal";
-import { useResource } from "@/components/use-resource";
-import * as api from "@/lib/api";
+import { useAssetProfiles } from "@/components/use-asset-profiles";
 import type { AssetClass, Holding, Position } from "@/lib/api";
 import { CLASS_LABEL } from "@/lib/classes";
 import { DIMENSIONS, distribution, type Dimension, type ProfileInfo } from "@/lib/distribution";
 import type { CurrencyCode } from "@/lib/format";
 import { formatMoney } from "@/lib/format";
-
-import { type Drafts, pendingDrafts, ProfileEditor } from "./profile-editor";
-import { ProfileTable } from "./profile-table";
 
 const CHIP =
   "border-line hover:border-muted focus-visible:outline-brand aria-pressed:bg-accent aria-pressed:text-on-accent aria-pressed:border-accent rounded-full border px-3 py-1.5 focus-visible:outline-2";
@@ -24,8 +20,8 @@ const OTHER_KEY = "__outros__";
  * Distribuição da carteira (plano 2026-11-28-asset-distribution): rosca e lista do valor
  * investido da moeda escolhida, por tipo, ativo, setor, segmento, gestora, administrador
  * ou região, filtrável por classe (ex.: só FIIs por ativo). A lista traz todas as
- * partes; a rosca junta a cauda em "Outros". Abaixo, a tabela do cadastro com o que
- * falta preencher. Ao abrir, a gestora e o administrador dos FIIs vêm sozinhos dos dados
+ * partes; a rosca junta a cauda em "Outros". O cadastro (setor, segmento, gestora) fica
+ * em Posições → Cadastro dos ativos. Ao abrir, a gestora e o administrador dos FIIs vêm sozinhos dos dados
  * abertos da CVM (nada sai do computador); a B3 só no clique.
  */
 export function DistributionCard({
@@ -39,43 +35,12 @@ export function DistributionCard({
   currency: CurrencyCode;
   hidden: boolean;
 }) {
-  const profiles = useResource(api.getAssetProfiles);
+  const profiles = useAssetProfiles();
   const [dimension, setDimension] = useState<Dimension>("classe");
   const [assetClass, setAssetClass] = useState<AssetClass | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const [pinned, setPinned] = useState<string | null>(null);
   const active = hovered ?? pinned;
-  const [editing, setEditing] = useState<{ focus: string | null } | null>(null);
-  // Rascunho do cadastro: fica aqui (não no modal) para sobreviver a fechar e reabrir.
-  const [drafts, setDrafts] = useState<Drafts>({});
-  const unsaved =
-    profiles.state.kind === "ready" ? pendingDrafts(profiles.state.data, drafts).length : 0;
-  useEffect(() => {
-    if (unsaved === 0) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [unsaved]);
-
-  // Gestora e administrador dos FIIs pela CVM, sozinho, uma vez por visita: os arquivos
-  // são públicos e baixados inteiros (nada da carteira sai). Só preenche o vazio.
-  const triedCvm = useRef(false);
-  const { reload } = profiles;
-  useEffect(() => {
-    if (profiles.state.kind !== "ready" || triedCvm.current) return;
-    const lacking = profiles.state.data.some(
-      (item) =>
-        item.asset_class === "fiis" &&
-        item.currency === "BRL" &&
-        (!item.manager || !item.administrator),
-    );
-    if (!lacking) return;
-    triedCvm.current = true;
-    void api
-      .suggestAssetProfiles("cvm")
-      .then((result) => (result.funds_filled > 0 ? reload() : undefined))
-      .catch(() => undefined); // sem a CVM agora: a pessoa ainda pode clicar no cadastro
-  }, [profiles.state, reload]);
 
   const byTicker = useMemo(() => {
     const map: Record<string, ProfileInfo> = {};
@@ -124,7 +89,6 @@ export function DistributionCard({
     setHovered(null);
     setPinned(null);
   };
-  const open = (focus: string | null = null) => setEditing({ focus });
 
   return (
     <section
@@ -135,13 +99,12 @@ export function DistributionCard({
         <h2 id="distribuicao" className="font-display text-lg font-semibold">
           Distribuição da carteira
         </h2>
-        <button
-          type="button"
-          onClick={() => open()}
+        <Link
+          href="/cadastro"
           className="text-brand focus-visible:outline-brand rounded-sm text-sm font-semibold whitespace-nowrap hover:underline focus-visible:outline-2"
         >
           Editar cadastro
-        </button>
+        </Link>
       </div>
       <p className="text-muted mt-1 text-sm">
         Valor investido: custo dos ativos e saldo informado da renda fixa e outros (sem a reserva).
@@ -269,19 +232,15 @@ export function DistributionCard({
           lista mostra cada uma.
         </p>
       )}
-      {unsaved > 0 && !editing && (
-        <p className="bg-warn-bg text-warn-ink mt-4 rounded-xl px-3 py-2 text-sm">
-          {unsaved === 1
-            ? "1 ativo com alteração não salva"
-            : `${unsaved} ativos com alterações não salvas`}{" "}
-          no cadastro.{" "}
-          <button
-            type="button"
-            onClick={() => open()}
-            className="focus-visible:outline-brand rounded-sm font-semibold underline focus-visible:outline-2"
+      {needsProfiles && !waiting && result.parts.some((part) => part.label.startsWith("Sem ")) && (
+        <p className="text-muted mt-4 text-sm">
+          Tem ativo sem {dimensionLabel.toLowerCase()} no cadastro.{" "}
+          <Link
+            href="/cadastro"
+            className="text-brand focus-visible:outline-brand rounded-sm font-semibold hover:underline focus-visible:outline-2"
           >
-            Abrir e salvar
-          </button>
+            Completar o cadastro
+          </Link>
         </p>
       )}
       {currency !== "BRL" && (
@@ -289,31 +248,6 @@ export function DistributionCard({
           Real e dólar ficam separados (a conversão pela PTAX ainda não existe aqui).
         </p>
       )}
-
-      <ProfileTable
-        positions={positions}
-        profiles={profiles.state.kind === "ready" ? profiles.state.data : []}
-        loading={profiles.state.kind === "loading"}
-        currency={currency}
-        assetClass={chosenClass}
-        hidden={hidden}
-        onFix={open}
-      />
-
-      <Modal
-        open={editing !== null}
-        onClose={() => setEditing(null)}
-        title="Cadastro dos ativos"
-        wide
-      >
-        <ProfileEditor
-          state={profiles.state}
-          reload={profiles.reload}
-          drafts={drafts}
-          setDrafts={setDrafts}
-          focus={editing?.focus ?? null}
-        />
-      </Modal>
     </section>
   );
 }

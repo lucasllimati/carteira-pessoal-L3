@@ -35,8 +35,8 @@ export const OVERVIEW: NavItem = { href: "/", label: "Visão geral", Icon: Overv
 export const POSITIONS: NavItem = {
   href: "/carteira",
   label: "Posições",
-  hint: "Ativos e metas por ativo",
-  also: ["/metas"],
+  hint: "Ativos, metas por ativo e cadastro",
+  also: ["/metas", "/cadastro"],
   Icon: PositionsIcon,
 };
 export const FINANCES: NavItem = {
@@ -137,6 +137,13 @@ export const SECTIONS: readonly (readonly Tab[])[] = [
   [
     { href: "/carteira", label: "Ativos" },
     { href: "/metas", label: "Metas por ativo" },
+    { href: "/cadastro", label: "Cadastro dos ativos" },
+  ],
+  [
+    { href: "/analise", label: "Desempenho" },
+    { href: "/analise/oportunidades", label: "Oportunidades" },
+    { href: "/analise/risco", label: "Risco" },
+    { href: "/analise/simulador", label: "Simulador" },
   ],
   [
     { href: "/renda-fixa", label: "Renda fixa e outros" },
