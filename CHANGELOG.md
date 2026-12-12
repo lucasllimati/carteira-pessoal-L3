@@ -6,6 +6,17 @@
 ### Features
 
 * rentabilidade da Bolsa ou da Bolsa + renda fixa ([c8c0ecf](https://github.com/lucasllimati/carteira-pessoal-L3/commit/c8c0ecf7023511fb56b345e5b57f0c820427ae4d))
+* **web:** fechamento do mês com rentabilidade, patrimônio e % sem categoria ([9eebc3b](https://github.com/lucasllimati/carteira-pessoal-L3/commit/9eebc3bdc0d896a323d64815e293bf8f2ac415ee))
+* **web:** month close with the month's return, net worth and uncategorized share ([01e7469](https://github.com/lucasllimati/carteira-pessoal-L3/commit/01e7469de194d606670a1f62c6609c774276b544))
+* **web:** quedas da bolsa na aba Risco ([cbe4016](https://github.com/lucasllimati/carteira-pessoal-L3/commit/cbe40164418dadb30f678eec3c2ceacc8f113d0e))
+* **web:** stock drawdowns on the Risk tab ([4b37ea9](https://github.com/lucasllimati/carteira-pessoal-L3/commit/4b37ea9861b72f169759c5736937e8875bbf356e))
+
+## [1.63.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.62.0...v1.63.0) (2026-12-12)
+
+
+### Features
+
+* rentabilidade da Bolsa ou da Bolsa + renda fixa ([c8c0ecf](https://github.com/lucasllimati/carteira-pessoal-L3/commit/c8c0ecf7023511fb56b345e5b57f0c820427ae4d))
 
 ## [1.62.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.61.0...v1.62.0) (2026-12-12)
 
