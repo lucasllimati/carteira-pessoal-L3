@@ -26,6 +26,7 @@ import { DistributionCard } from "./distribution-card";
 import { OpportunitiesCard } from "./opportunities-card";
 import { RankingsCard } from "./rankings-card";
 import { RecommendationsCard } from "./recommendations-card";
+import { RiskCard } from "./risk-card";
 import { WatchlistCard } from "./watchlist-card";
 
 const SELECT =
@@ -233,6 +234,7 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
 
       {tab === "risco" && (
         <>
+          <RiskCard currency={currency} />
           <ConcentrationCard
             positions={data.positions}
             classes={data.classes}
