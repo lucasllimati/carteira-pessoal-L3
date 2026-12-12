@@ -468,3 +468,17 @@ def test_another_person_fixed_income_stays_out_of_my_returns(api: TestClient, fa
     whole = returns(api, "quotes=true&fixed_income=true")
 
     assert whole["totals"]["portfolio"] == "10.00"  # type: ignore[index]
+
+
+def test_the_fixed_income_of_another_portfolio_of_mine_stays_out(
+    api: TestClient, fakes: None
+) -> None:
+    sign_up(api)
+    buy(api, "2026-01-12", "ITSA4", "100", "10.00")
+    second = api.post("/portfolios", json={"name": "Acompanhamento"}, headers=WEB).json()["id"]
+    created = api.post("/holdings", json=CDB, headers=on(second))
+    assert created.status_code == 201, created.text
+
+    whole = returns(api, "quotes=true&fixed_income=true")
+
+    assert whole["totals"]["portfolio"] == "10.00"  # type: ignore[index]
