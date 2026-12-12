@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.56.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.56.0...v1.56.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **web:** visão geral sem espaço em branco ao lado do painel ([6d52951](https://github.com/lucasllimati/carteira-pessoal-L3/commit/6d5295149cc860167635e5545e8197185383f575))
+
 ## [1.56.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.55.1...v1.56.0) (2026-12-11)
 
 
