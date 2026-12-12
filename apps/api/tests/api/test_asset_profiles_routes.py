@@ -445,3 +445,16 @@ def test_my_fii_type_suggestion_does_not_touch_another_person(
     assert api.post("/auth/login", json=login, headers=WEB).status_code == 200
     hglg = profiles(api)["HGLG11"]
     assert (hglg["sector"], hglg["segment"]) == (None, None)
+
+
+def test_the_cvm_is_not_asked_when_every_fii_has_its_registry(
+    api: TestClient, b3: FakeB3, cvm: FakeCvm
+) -> None:
+    login_with_trades(api)
+    body = {"manager": "Minha gestora", "administrator": "Meu administrador"}
+    api.put("/assets/HGLG11/profile", json=body, headers=WEB)
+
+    result = api.post("/assets/profiles/suggest?sources=cvm", headers=WEB).json()
+
+    assert cvm.asked == []
+    assert result["fund_types_filled"] == 1

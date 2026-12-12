@@ -216,6 +216,24 @@ def wanted_codes(
     }
 
 
+def funds_lacking_registry(
+    ledger: LedgerRepository,
+    assets: AssetRepository,
+    profiles: AssetProfileRepository,
+    user_id: uuid.UUID,
+) -> set[str]:
+    """Códigos de 4 letras dos FIIs em reais ainda sem gestora ou administrador: sem
+    nenhum, a CVM nem é consultada."""
+    rows = profiles.list_rows(user_id)
+    return {
+        ticker[:_CODE_LENGTH]
+        for ticker, (found, currency) in _classes(ledger, assets, user_id).items()
+        if found is AssetClass.FIIS
+        and currency is Currency.BRL
+        and not ((row := rows.get(ticker)) and row.manager and row.administrator)
+    }
+
+
 def apply_funds(  # noqa: PLR0917 - repositórios e a resposta da CVM
     ledger: LedgerRepository,
     assets: AssetRepository,

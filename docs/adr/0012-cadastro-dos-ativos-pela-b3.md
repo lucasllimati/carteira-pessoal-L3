@@ -59,3 +59,4 @@
 - A fonte é uma **lista fixa no domínio** (`domain/portfolio/fii_types.py`) com os FIIs mais negociados, pelo código de 4 letras. Nada sai do computador, então roda junto da parte da CVM, inclusive quando a tela chama sozinha.
 - Alternativa rejeitada de novo: o segmento da CVM (autodeclarado, não bate com o mercado). Alternativa adiada: buscar a classificação num site de mercado (raspagem e mais um terceiro).
 - Consequência: fundo fora da lista continua a ser preenchido à mão, e a lista precisa de revisão quando um fundo muda de estratégia (fusão, troca de gestor ou de mandato).
+- Campo de FII que a pessoa apaga e deixa vazio volta a ser sugerido na próxima abertura do cadastro (o que ela escreve nunca é trocado). A CVM só é consultada quando algum FII ainda está sem gestora ou administrador.

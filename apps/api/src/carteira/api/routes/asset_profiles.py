@@ -249,7 +249,9 @@ def _suggest(
         companies = cases.wanted_codes(
             ledger_repo, AssetRepository(session), user_id, AssetClass.ACOES
         )
-        funds = cases.wanted_codes(ledger_repo, AssetRepository(session), user_id, AssetClass.FIIS)
+        funds = cases.funds_lacking_registry(
+            ledger_repo, AssetRepository(session), AssetProfileRepository(session), user_id
+        )
     # Só CVM: nada sai do computador (a tela chama sozinha ao abrir); a B3 só no clique.
     fetched = IndustryFetch() if only_funds else industry.industries(companies)
     fund_fetch = registry.funds(funds) if funds else FundFetch()
