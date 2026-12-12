@@ -148,6 +148,7 @@ def test_b3_fills_only_what_is_empty(api: TestClient, b3: FakeB3) -> None:
         "funds_filled": 1,
         "funds_kept": 0,
         "funds_failed": [],
+        "fund_types_filled": 1,
     }
     assert b3.asked == [["ITSA", "WEGE"]]  # só ações em reais: nada de FII nem BDR
     found = profiles(api)
@@ -403,3 +404,44 @@ def test_only_cvm_sends_nothing_to_b3(api: TestClient, b3: FakeB3, cvm: FakeCvm)
 
     assert b3.asked == []
     assert (result["filled"], result["funds_filled"]) == (0, 1)
+
+
+def test_a_known_fii_gets_its_type_and_segment_without_asking_anyone(
+    api: TestClient, b3: FakeB3, cvm: FakeCvm
+) -> None:
+    login_with_trades(api)
+
+    result = api.post("/assets/profiles/suggest?sources=cvm", headers=WEB).json()
+
+    assert b3.asked == []
+    assert result["fund_types_filled"] == 1
+    hglg = profiles(api)["HGLG11"]
+    assert (hglg["sector"], hglg["segment"]) == ("Tijolo", "Logística")
+
+
+def test_the_fii_type_never_replaces_what_the_person_wrote(
+    api: TestClient, b3: FakeB3, cvm: FakeCvm
+) -> None:
+    login_with_trades(api)
+    body = {"sector": "Meu tipo", "segment": "Meu segmento"}
+    api.put("/assets/HGLG11/profile", json=body, headers=WEB)
+
+    result = api.post("/assets/profiles/suggest?sources=cvm", headers=WEB).json()
+
+    assert result["fund_types_filled"] == 0
+    hglg = profiles(api)["HGLG11"]
+    assert (hglg["sector"], hglg["segment"]) == ("Meu tipo", "Meu segmento")
+
+
+def test_my_fii_type_suggestion_does_not_touch_another_person(
+    api: TestClient, b3: FakeB3, cvm: FakeCvm
+) -> None:
+    login_with_trades(api, "ana@example.com")
+    api.put("/assets/HGLG11/profile", json={"manager": "Pátria"}, headers=WEB)
+    login_with_trades(api, "bia@example.com")
+    api.post("/assets/profiles/suggest?sources=cvm", headers=WEB)
+
+    login = {"email": "ana@example.com", "password": PASSWORD}
+    assert api.post("/auth/login", json=login, headers=WEB).status_code == 200
+    hglg = profiles(api)["HGLG11"]
+    assert (hglg["sector"], hglg["segment"]) == (None, None)

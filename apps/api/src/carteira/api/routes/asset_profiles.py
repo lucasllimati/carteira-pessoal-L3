@@ -117,6 +117,7 @@ class SuggestOut(BaseModel):
     funds_filled: int = 0  # FIIs com gestora e administrador novos (CVM)
     funds_kept: int = 0
     funds_failed: list[str] = []
+    fund_types_filled: int = 0  # FIIs com tipo e segmento novos (lista fixa)
 
 
 def _out(view: cases.ProfileView) -> ProfileOut:
@@ -228,6 +229,7 @@ class _Suggested:
     companies: cases.SuggestResult
     funds: tuple[int, int]
     funds_failed: list[str]
+    fund_types: int = 0
 
 
 def _suggest(
@@ -264,6 +266,7 @@ def _suggest(
             companies=cases.apply_industries(*repos, user_id, fetched),
             funds=cases.apply_funds(*repos, user_id, fund_fetch),
             funds_failed=sorted(fund_fetch.failed),
+            fund_types=cases.apply_fii_types(*repos, user_id),
         )
 
 
@@ -278,7 +281,8 @@ def suggest_profiles(  # noqa: PLR0917 - sessão, provedores, trava e header inj
     sources: Literal["todas", "cvm"] = "todas",
 ) -> SuggestOut:
     """Setor e segmento das ações pela B3 (só o código de 4 letras sai) e gestora e
-    administrador dos FIIs pelos dados abertos da CVM (nada sai), só no que está vazio.
+    administrador dos FIIs pelos dados abertos da CVM (nada sai) e tipo e segmento dos FIIs
+    conhecidos pela lista fixa (nada sai), só no que está vazio.
     `sources=cvm` faz só a parte da CVM (a tela pode chamar sem a pessoa clicar)."""
     try:
         with gate.slot(user_id):
@@ -304,6 +308,7 @@ def suggest_profiles(  # noqa: PLR0917 - sessão, provedores, trava e header inj
         funds_filled=result.funds[0],
         funds_kept=result.funds[1],
         funds_failed=result.funds_failed,
+        fund_types_filled=result.fund_types,
     )
 
 
