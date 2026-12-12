@@ -26,12 +26,13 @@ Entre dois pontos da série de valor (`value_history`):
 
 from bisect import bisect_right
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import Decimal, localcontext
 from itertools import pairwise
 
 from carteira.domain.calendar import YearMonth
+from carteira.domain.holdings import HoldingMark
 from carteira.domain.ledger import CorporateEvent, CorporateEventKind, LedgerEntry, Trade, TradeSide
 from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency, Money
 from carteira.domain.portfolio.value_history import ValuePoint
@@ -100,6 +101,37 @@ def cash_flows(
     return {
         day: Flows(buys.get(day, _ZERO), sales.get(day, _ZERO)) for day in sorted({*buys, *sales})
     }
+
+
+def with_holdings(
+    points: Sequence[ValuePoint],
+    flows: Mapping[date, Flows],
+    holdings: Iterable[Sequence[HoldingMark]],
+) -> tuple[list[ValuePoint], dict[date, Flows]]:
+    """A carteira inteira: soma a cada ponto o valor dos investimentos acompanhados pelo
+    valor (o do último movimento até a data) e junta aportes e resgates aos fluxos.
+
+    O rendimento da renda fixa aparece no dia do saldo informado (ou do resgate acima do
+    valor), que é quando ele fica conhecido.
+    """
+    extra = [_ZERO] * len(points)
+    merged = {day: (f.buys, f.sales) for day, f in flows.items()}
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        for marks in holdings:
+            days = [m.day for m in marks]
+            for i, p in enumerate(points):
+                at = bisect_right(days, p.point_date)
+                if at:
+                    extra[i] += marks[at - 1].value
+            for m in marks:
+                if m.deposited or m.withdrawn:
+                    buys, sales = merged.get(m.day, (_ZERO, _ZERO))
+                    merged[m.day] = (buys + m.deposited, sales + m.withdrawn)
+        joined = [
+            replace(p, market_value=Money(p.market_value.amount + extra[i], p.currency))
+            for i, p in enumerate(points)
+        ]
+    return joined, {day: Flows(*merged[day]) for day in sorted(merged)}
 
 
 def time_weighted(points: Sequence[ValuePoint], flows: Mapping[date, Flows]) -> list[ReturnPoint]:

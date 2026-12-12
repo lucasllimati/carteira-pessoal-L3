@@ -2,6 +2,7 @@
 `GET /portfolio/returns`. Com `combined=true` (em reais), a carteira inteira, com o dólar
 pela PTAX de cada dia (ADR 0019)."""
 
+import uuid
 from datetime import date
 from typing import Annotated, Literal
 
@@ -10,6 +11,7 @@ from pydantic import BaseModel
 
 from carteira.adapters.persistence.repositories import (
     AssetRepository,
+    HoldingRepository,
     IncomeRepository,
     IndexRateRepository,
     LedgerRepository,
@@ -22,6 +24,7 @@ from carteira.api.deps import (
     get_inflation_provider,
     get_ptax_provider,
     get_rate_provider,
+    holdings,
     index_rates,
     ledger,
     price_history,
@@ -31,10 +34,12 @@ from carteira.api.deps import income as income_repository
 from carteira.api.formatting import cents, index, index_out, pct_out
 from carteira.api.report_gate import ReportBusyError, ReportGate, get_returns_gate
 from carteira.api.routes.portfolio import get_history_provider, get_quote_provider
+from carteira.application import holdings as holdings_cases
 from carteira.application import returns as returns_cases
 from carteira.application import value_history as value_history_cases
 from carteira.domain.benchmark import RateProvider
 from carteira.domain.errors import DomainError
+from carteira.domain.holdings import HoldingMark, value_marks
 from carteira.domain.market import PriceHistoryProvider, QuoteProvider, UsdRateProvider
 from carteira.domain.money import Currency
 
@@ -80,6 +85,8 @@ class ReturnsOut(BaseModel):
     quotes_requested: bool
     # A soma em reais ocorreu (pedida e com dólar; PTAX de cada dia) e, nela, falta de PTAX.
     combined: bool
+    # A série soma a renda fixa e os outros investimentos (fora da reserva).
+    with_holdings: bool
     fx_missing: bool
     points: list[ReturnsPointOut]
     months: list[ReturnsMonthOut]
@@ -89,6 +96,18 @@ class ReturnsOut(BaseModel):
     totals: dict[str, str | None]
     # Ganho em dinheiro no período pedido (nulo sem série).
     period_gain: GainOut | None
+
+
+def _holding_marks(
+    repo: HoldingRepository, user_id: uuid.UUID, currency: Currency
+) -> list[list[HoldingMark]]:
+    """Os investimentos da moeda, fora a reserva de emergência (também os encerrados, que
+    fizeram parte da carteira enquanto existiram)."""
+    return [
+        value_marks([e.entry for e in view.entries], currency)
+        for view in holdings_cases.list_holdings(repo, user_id)
+        if view.currency is currency and not view.is_emergency_reserve
+    ]
 
 
 @router.get("/portfolio/returns")
@@ -101,6 +120,7 @@ def portfolio_returns(
     income: Annotated[IncomeRepository, Depends(income_repository)],
     prices: Annotated[PriceHistoryRepository, Depends(price_history)],
     rates: Annotated[IndexRateRepository, Depends(index_rates)],
+    holding_repo: Annotated[HoldingRepository, Depends(holdings)],
     cdi: Annotated[RateProvider | None, Depends(get_rate_provider)],
     ipca: Annotated[returns_cases.InflationProvider | None, Depends(get_inflation_provider)],
     ptax: Annotated[UsdRateProvider | None, Depends(get_ptax_provider)],
@@ -112,6 +132,9 @@ def portfolio_returns(
     since: Annotated[date | None, Query(description="Recomeça em 100 nessa data")] = None,
     combined: Annotated[
         bool, Query(description="Em reais: soma o dólar pela PTAX de cada dia")
+    ] = False,
+    fixed_income: Annotated[
+        bool, Query(description="Soma a renda fixa e os outros investimentos, fora a reserva")
     ] = False,
 ) -> ReturnsOut:
     """Rentabilidade ponderada no tempo da carteira em uso, com CDI, IPCA e Ibovespa nos
@@ -140,6 +163,7 @@ def portfolio_returns(
                 today=today,
                 since=since,
                 combined=combined,
+                holdings=_holding_marks(holding_repo, user_id, money) if fixed_income else None,
             )
     except ReportBusyError as busy:
         if busy.per_user:
@@ -160,6 +184,7 @@ def portfolio_returns(
         currency=money,
         quotes_requested=quotes,
         combined=result.combined,
+        with_holdings=result.with_holdings,
         fx_missing=result.fx_missing,
         points=[
             ReturnsPointOut(

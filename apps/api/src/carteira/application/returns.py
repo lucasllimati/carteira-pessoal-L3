@@ -17,6 +17,7 @@ Em dólar, só o S&P 500 compara; os demais valem para o real.
 """
 
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, localcontext
@@ -28,6 +29,7 @@ from carteira.application import value_history as value_history_cases
 from carteira.application.price_history import closes_for
 from carteira.domain.benchmark import RateProvider
 from carteira.domain.calendar import YearMonth
+from carteira.domain.holdings import HoldingMark
 from carteira.domain.ledger import CorporateEvent, LedgerEntry, Trade
 from carteira.domain.market import UsdRateProvider
 from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency
@@ -45,6 +47,7 @@ from carteira.domain.portfolio.returns import (
     period_pct,
     rate_index,
     time_weighted,
+    with_holdings,
     yearly_gains,
     yearly_returns,
 )
@@ -119,6 +122,8 @@ class Returns:
     combined: bool = False
     # Ganho em dinheiro no período pedido (`since` em diante, ou tudo).
     period_gain: Gain | None = None
+    # A série soma a renda fixa e os outros investimentos acompanhados pelo valor.
+    with_holdings: bool = False
 
 
 def _window_start(today: date) -> date:
@@ -253,10 +258,12 @@ def load_returns(
     today: date,
     since: date | None = None,
     combined: bool = False,
+    holdings: Sequence[Sequence[HoldingMark]] | None = None,
 ) -> Returns:
     """`since`: o período recomeça em 100 no primeiro ponto a partir dessa data (pontos,
     totais e queda); a tabela de meses fica com o histórico inteiro. `combined` (só em
-    reais): a carteira inteira, com o dólar pela PTAX de cada dia (ADR 0019)."""
+    reais): a carteira inteira, com o dólar pela PTAX de cada dia (ADR 0019). `holdings`:
+    marcos dos investimentos acompanhados pelo valor, na moeda da série, somados à bolsa."""
     rates, monthly = _benchmark_rates(benchmarks, currency, today)
     entries = sources.ledger.list_ledger(user_id)
     combined = combined and currency is Currency.BRL and _in_dollars(entries)
@@ -266,6 +273,8 @@ def load_returns(
     if series is None:
         return Returns([], [], [], Decimal(0), {}, fx_missing=True, combined=True)
     points, flows = series
+    if holdings is not None:
+        points, flows = with_holdings(points, flows, holdings)
     whole = time_weighted(points, flows)
     portfolio = (
         whole
@@ -301,4 +310,5 @@ def load_returns(
         },
         combined=combined,
         period_gain=_period_gain(in_period, flows),
+        with_holdings=holdings is not None,
     )

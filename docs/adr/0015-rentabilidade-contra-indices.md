@@ -68,3 +68,10 @@ A evolução mostra aplicado × valor de mercado, mas não responde "minha carte
 - Além do %, cada mês e cada ano trazem o **ganho em dinheiro**: `valor final − valor inicial − compras + vendas + proventos` entre os pontos da mesma série. A parte dos proventos vem separada.
 - Aporte não é ganho, como no %. O ganho do período pedido (`since`) recomeça no primeiro ponto dele.
 - O % (TWR) e o ganho em dinheiro podem ter sinais diferentes num mês com aporte grande: o % mede a gestão; o ganho, quanto o patrimônio cresceu sem contar o dinheiro novo.
+
+## Acréscimo (2026-12-12): bolsa com a renda fixa
+
+- A série da bolsa passa a se chamar **Bolsa**. Com `fixed_income=true`, a série soma a renda fixa, o Tesouro e os outros investimentos acompanhados pelo valor (fora a reserva de emergência), na moeda da série: **Bolsa + renda fixa**.
+- Cada investimento entra pelo valor do último movimento até a data (aporte, resgate, saldo informado ou encerramento); aportes e resgates são fluxos, como compras e vendas. O primeiro saldo sem aporte antes conta como aporte (não é ganho); resgate sem capital conhecido não move nada.
+- O rendimento da renda fixa aparece no dia em que o saldo é informado, não dia a dia. Alternativa rejeitada: marcar na curva todo dia (indexador e taxa nem sempre cadastrados, e a curva diária não é o valor de resgate). Quem informa saldo todo mês vê os meses certos; quem informa raramente vê o rendimento concentrado.
+- Investimentos em dólar entram só na série em dólar; na soma de reais + dólar, só os em reais. Sem nenhum negócio na bolsa, a série não começa.
