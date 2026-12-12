@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.66.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.65.0...v1.66.0) (2026-12-12)
+
+
+### Features
+
+* de onde veio o resultado, por classe e por ativo ([d040fd7](https://github.com/lucasllimati/carteira-pessoal-L3/commit/d040fd72725f740f290685c555f9f136fbab53cb))
+* show where the result came from, by class and by asset ([01356f8](https://github.com/lucasllimati/carteira-pessoal-L3/commit/01356f81f53b8988b7e59ca015d9ee942b24d3d4))
+* **web:** tabela "Ano a ano" abaixo da evolução na Análise ([e171ce3](https://github.com/lucasllimati/carteira-pessoal-L3/commit/e171ce3bdce14e02b7a220c20879262d568c0d73))
+* **web:** year-by-year table under the value evolution in Analysis ([481b884](https://github.com/lucasllimati/carteira-pessoal-L3/commit/481b8845d96226e4ddc2169d058ddc2bd1f9cdaf))
+
 ## [1.65.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.64.0...v1.65.0) (2026-12-12)
 
 
