@@ -3,7 +3,7 @@
 import { ColumnChart } from "@/components/charts/column-chart";
 import { StatRow } from "@/components/charts/stat-row";
 import { LoadError } from "@/components/load-error";
-import { useResource } from "@/components/use-resource";
+import type { Resource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import type { CurrencySummary } from "@/lib/api";
 import { formatCompactMoney, formatMoney, formatMonthLong, isNegative } from "@/lib/format";
@@ -20,12 +20,15 @@ import {
 export function NetWorthHistoryCard({
   hidden,
   summary,
+  history,
 }: {
   hidden: boolean;
   /** Resumo da carteira em reais, para ligar o histórico ao investido hoje. */
   summary?: CurrencySummary;
+  /** Carregado pela página (a meta de patrimônio usa o mesmo): um pedido só por pessoa. */
+  history: { state: Resource<api.NetWorthPoint[]>; reload: () => Promise<void> };
 }) {
-  const { state, reload } = useResource(api.getNetWorthHistory);
+  const { state, reload } = history;
   const points = state.kind === "ready" ? state.data : [];
   const last = points.at(-1);
   const change = netWorthChange(points);

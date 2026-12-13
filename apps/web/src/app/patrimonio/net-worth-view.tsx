@@ -23,6 +23,8 @@ export function NetWorthView() {
   const loadFinance = useCallback(() => api.getFinanceSummary(currentMonth()), []);
   const finance = useResource(loadFinance);
   const income = useResource(api.getIncome);
+  // Um pedido só: a rota tem trava por pessoa, e o mês a mês e a meta usam a mesma série.
+  const history = useResource(api.getNetWorthHistory);
 
   const isMain = activePortfolio ? activePortfolio.is_main : activePortfolioId === null;
   if (!isMain) {
@@ -74,9 +76,10 @@ export function NetWorthView() {
         onRetry={() => {
           void Promise.all([reserve.reload(), finance.reload(), income.reload()]);
         }}
+        netWorthHistory={history.state.kind === "ready" ? history.state.data : null}
         hidden={hidden}
       />
-      <NetWorthHistoryCard hidden={hidden} summary={brl} />
+      <NetWorthHistoryCard hidden={hidden} summary={brl} history={history} />
       {/* Quem ainda não investe (só usa Finanças) vê o convite curto aqui. */}
       {!brl && <InvestInvite />}
     </div>

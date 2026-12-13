@@ -4,6 +4,8 @@ import { useDeferredValue, useMemo, useState } from "react";
 
 import { ValueChart } from "@/components/charts/value-chart";
 import { FIELD, LABEL } from "@/components/trade-form";
+import { useResource } from "@/components/use-resource";
+import * as api from "@/lib/api";
 import { subtractMoney } from "@/lib/decimal";
 import {
   formatCompactMoney,
@@ -12,7 +14,8 @@ import {
   formatMonthLong,
   toChartNumber,
 } from "@/lib/format";
-import { parseDecimalInput } from "@/lib/forms";
+import { parseDecimalInput, todayIso } from "@/lib/forms";
+import { averageNewMoney } from "@/lib/pace";
 import {
   monthlyRate,
   reachedText,
@@ -23,6 +26,8 @@ import {
 } from "@/lib/planning";
 
 const HORIZON_MONTHS = 600; // 50 anos
+/** Só o dinheiro novo importa aqui: sem cotações, a série sai mais rápido e nada vai para fora. */
+const loadHistory = () => api.getValueHistory("BRL", null, false);
 
 type Fields = {
   start: string;
@@ -96,9 +101,12 @@ export function SimulatorCard({
 }) {
   const [edited, setEdited] = useState<Partial<Fields>>({});
   const [mode, setMode] = useState<Mode>("amount");
+  const { state: history } = useResource(loadHistory);
+  const average =
+    history.kind === "ready" ? averageNewMoney(history.data.points, todayIso()) : null;
   const fields: Fields = {
     start: edited.start ?? startingPoint.replace(".", ","),
-    monthly: edited.monthly ?? "1000",
+    monthly: edited.monthly ?? (average ? average.perMonth.replace(".", ",") : "1000"),
     yearly: edited.yearly ?? "10",
     inflation: edited.inflation ?? "0",
     target: edited.target ?? (mode === "amount" ? "1000000" : "5000"),
@@ -194,6 +202,12 @@ export function SimulatorCard({
           </label>
         ))}
       </div>
+      {average && edited.monthly === undefined && (
+        <p className="text-muted text-sm">
+          O aporte por mês é o seu ritmo real: o dinheiro novo que entrou na carteira nos últimos{" "}
+          {average.months} meses, dividido pelos meses. Mude para simular outro valor.
+        </p>
+      )}
       {valid && result && result.target === null && (
         <p role="status" className="text-loss text-sm">
           Com rentabilidade igual ou menor que a inflação não dá para viver de renda sem consumir o
