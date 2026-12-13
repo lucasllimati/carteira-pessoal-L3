@@ -21,6 +21,7 @@ import { MonthNumbers } from "@/components/finance-month";
 import { BudgetIcon, ReserveIcon } from "@/components/icons";
 import { LoadError } from "@/components/load-error";
 import { MarketTape } from "@/components/market-tape";
+import { PortfolioFirstSteps } from "@/components/portfolio-first-steps";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { PortfolioUnavailable } from "@/components/service-status";
 import { StaleBalances } from "@/components/stale-balances";
@@ -139,6 +140,7 @@ export function Overview() {
   return (
     <div className="flex flex-col gap-6">
       <DarfAlertCard />
+      <PortfolioFirstSteps classTargets={data.classes.some((c) => c.target_pct !== null)} />
       {/* Os avisos decidem sozinhos se aparecem; sem nenhum, o recolhido some. */}
       <CollapsedIfEmpty summary="Avisos da carteira">
         <BackupNotice />
