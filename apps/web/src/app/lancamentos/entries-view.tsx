@@ -15,10 +15,12 @@ import { ShowMore } from "@/components/show-more";
 import { EditedBadge } from "@/components/edited-badge";
 import { RevealGate } from "@/components/reveal-gate";
 import { TradeForm, PRIMARY } from "@/components/trade-form";
+import { BTN_SECONDARY } from "@/components/ui";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import type { MonthFlow, TradeItem } from "@/lib/api";
 import { tradeStats } from "@/lib/chart-stats";
+import { lastBuy } from "@/lib/trade-repeat";
 import { subtractMoney } from "@/lib/decimal";
 import type { CurrencyCode } from "@/lib/format";
 import {
@@ -44,6 +46,8 @@ export function EntriesView() {
   const history = useResource(api.getHistory);
   const [editing, setEditing] = useState<TradeItem | null>(null);
   const [creating, setCreating] = useState(false);
+  const [repeating, setRepeating] = useState<TradeItem | null>(null);
+  const latestBuy = trades.state.kind === "ready" ? lastBuy(trades.state.data) : null;
 
   // Atalho do botão "+" do celular: /lancamentos?novo=1 já abre o formulário.
   // Atalho do "+" do celular (?novo=1): abre o formulário, inclusive quando a página
@@ -61,6 +65,7 @@ export function EntriesView() {
   async function saved() {
     setCreating(false);
     setEditing(null);
+    setRepeating(null);
     await Promise.all([trades.reload(), history.reload(), refresh()]);
   }
 
@@ -72,9 +77,21 @@ export function EntriesView() {
           Todas as compras e vendas, de arquivos e lançadas à mão. Use para registrar o que não vem
           da B3, como a Nomad, e para corrigir algo.
         </p>
-        <button type="button" onClick={() => setCreating(true)} className={PRIMARY}>
-          Novo lançamento
-        </button>
+        <div className="flex flex-wrap gap-2">
+          {latestBuy && (
+            <button
+              type="button"
+              onClick={() => setRepeating(latestBuy)}
+              aria-label={`Repetir a última compra (${latestBuy.ticker})`}
+              className={BTN_SECONDARY}
+            >
+              Repetir última compra
+            </button>
+          )}
+          <button type="button" onClick={() => setCreating(true)} className={PRIMARY}>
+            Novo lançamento
+          </button>
+        </div>
       </div>
 
       {history.state.kind === "loading" && (
@@ -98,6 +115,7 @@ export function EntriesView() {
           trades={trades.state.data}
           hidden={hidden}
           onEdit={setEditing}
+          onRepeat={setRepeating}
           onChanged={saved}
           onCreate={() => setCreating(true)}
         />
@@ -111,15 +129,25 @@ export function EntriesView() {
       />
 
       <Modal
-        open={creating || editing !== null}
+        open={creating || editing !== null || repeating !== null}
         onClose={() => {
           setCreating(false);
           setEditing(null);
+          setRepeating(null);
         }}
-        title={editing ? `Editar ${editing.ticker}` : "Novo lançamento"}
+        title={
+          editing
+            ? `Editar ${editing.ticker}`
+            : repeating
+              ? `Repetir ${repeating.ticker}`
+              : "Novo lançamento"
+        }
       >
-        <RevealGate key={editing?.id ?? "novo"} hidden={hidden && editing !== null}>
-          <TradeForm trade={editing} onSaved={saved} />
+        <RevealGate
+          key={editing?.id ?? (repeating ? `repetir-${repeating.id}` : "novo")}
+          hidden={hidden && (editing !== null || repeating !== null)}
+        >
+          <TradeForm trade={editing} template={repeating} onSaved={saved} />
         </RevealGate>
       </Modal>
     </div>
@@ -191,12 +219,14 @@ function Statement({
   trades,
   hidden,
   onEdit,
+  onRepeat,
   onChanged,
   onCreate,
 }: {
   trades: TradeItem[];
   hidden: boolean;
   onEdit: (trade: TradeItem) => void;
+  onRepeat: (trade: TradeItem) => void;
   onChanged: () => Promise<void>;
   onCreate: () => void;
 }) {
@@ -293,6 +323,7 @@ function Statement({
                 trade={trade}
                 hidden={hidden}
                 onEdit={onEdit}
+                onRepeat={onRepeat}
                 onChanged={onChanged}
               />
             ))}
@@ -313,11 +344,13 @@ function TradeRow({
   trade,
   hidden,
   onEdit,
+  onRepeat,
   onChanged,
 }: {
   trade: TradeItem;
   hidden: boolean;
   onEdit: (trade: TradeItem) => void;
+  onRepeat: (trade: TradeItem) => void;
   onChanged: () => Promise<void>;
 }) {
   const [confirming, setConfirming] = useState(false);
@@ -406,6 +439,14 @@ function TradeRow({
               className="text-brand hover:bg-mist rounded-full px-3 py-1 font-medium"
             >
               Editar
+            </button>
+            <button
+              type="button"
+              onClick={() => onRepeat(trade)}
+              aria-label={`Repetir ${trade.ticker} de ${formatDate(trade.trade_date)} com a data de hoje`}
+              className="text-brand hover:bg-mist rounded-full px-3 py-1 font-medium"
+            >
+              Repetir
             </button>
             <button
               type="button"

@@ -212,7 +212,7 @@ Ordem: **P1** muda decisão ou confiança no número; **P2** deixa mais fácil e
 | P1 | Cotações ligadas depois da primeira vez, com o aviso do que sai (só os códigos) | Sem cotação, metade das telas mostra "ligue as cotações" |
 | P1 | Oportunidades filtradas: abaixo do PM ou do teto, com peso e alerta de concentração, e quantos ativos estão sem teto | Hoje mostra até ativo acima do PM |
 | P2 | ~~Alerta de preço como selo no menu (cruzou o teto, caiu X% abaixo do PM)~~ **feito:** selo em "Análise" com os ativos no preço teto ou abaixo dele (`PriceAlertBadge`); o "X% abaixo do PM" espera o dono escolher o X; push depois (M6) | A oportunidade vem até a pessoa |
-| P2 | Lançar mais rápido: "repetir última compra", quantidade sugerida pelo plano de aporte, "Registrar aporte do mês" | Lançar é a tarefa mais repetida |
+| P2 | Lançar mais rápido: ~~"repetir última compra"~~ **feito** ("Repetir" em cada linha e "Repetir última compra" em Compras e vendas), quantidade sugerida pelo plano de aporte, "Registrar aporte do mês" | Lançar é a tarefa mais repetida |
 | P2 | Simulador e metas com o ritmo real ("no ritmo atual, chega em MM/AAAA"), preenchidos com aporte médio, retorno realizado e IPCA | Meta sem prazo realista desanima |
 | P2 | Aporte mensal planejado × feito, guardado | Saber se cumpriu o combinado |
 | P2 | Primeiros passos para a família (importar B3, conferir, metas, cotações) | Quem não é técnico precisa de um caminho |
