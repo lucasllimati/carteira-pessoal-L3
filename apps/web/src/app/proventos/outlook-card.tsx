@@ -146,6 +146,7 @@ export function OutlookCard({
                 />
               </div>
               <ColumnChart
+                hidden={hidden}
                 heightClass="h-40"
                 ariaLabel="Proventos esperados nos próximos 12 meses"
                 series={[{ name: "Esperado", colorClass: "bg-series-1" }]}

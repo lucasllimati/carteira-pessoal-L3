@@ -71,7 +71,7 @@
 | `positions.test.ts` | Testes Vitest de filtro, contagem por classe e ordem. |
 | `market.ts` | `formatIndicator`: indicador do mercado com a unidade e as casas do tipo (moeda até 4, índice em pontos, commodity 2, cripto sem casas). `changeSuffix`: "hoje" quando a cotação é do dia em Brasília; senão, a data do último pregão ("em 14/11"). |
 | `market.test.ts` | Testes Vitest de `formatIndicator`. |
-| `alerts.ts` | `portfolioAlerts`: o que pede ação na visão geral, só na moeda escolhida (metas por classe, metas dos ativos, metas dos ativos que não somam 100%, custo a informar, acima do teto, lista abaixo do teto sem os ativos que já estão na carteira). |
+| `alerts.ts` | `portfolioAlerts`: o que pede ação na visão geral, só na moeda escolhida (metas por classe, metas dos ativos, metas dos ativos que não somam 100%, custo a informar, acima do teto, lista abaixo do teto sem os ativos que já estão na carteira). `belowCeiling(positions)`: ativos no preço teto ou abaixo dele (o selo do menu). |
 | `alerts.test.ts` | Testes Vitest de `portfolioAlerts`. |
 | `advisor.ts` | `advisorSummary` (resumo da carteira de uma moeda para o assessor, em português; **sem valores** por padrão: percentuais, metas, preço teto e cotações, com a distância ao PM e o resultado de cada ativo em faixas (`percentBand`), porque o número exato com a cotação daria o PM; com `withValues`, também quantidades, preço médio, valores, proventos e notas; sempre diz se as cotações estavam ligadas e quantos ativos ficaram sem cotação), `advisorFileName` (data local) e `downloadAdvisorSummary` (baixa `resumo-carteira-AAAA-MM-DD.json`). |
 | `advisor.test.ts` | Testes Vitest do resumo do assessor (sem valores não tem nenhuma chave de dinheiro, quantidade, nota nem percentual exato por ativo; faixas; completo; nome com a data local). |
@@ -86,7 +86,7 @@
 | `magic.test.ts` | Testes Vitest de `magic.ts`. |
 | `contribution.ts` | `planContribution`: com um valor em mãos, o que comprar para fechar mais metas ou chegar ao número mágico (mais barato primeiro, unidades inteiras, custo arredondado para cima), quanto sobra e quanto renderia a mais. Tudo em `BigInt`. |
 | `contribution.test.ts` | Testes do plano de aporte: ordem, sobra, arredondamento, rendimento, sem preço, etapa da meta. |
-| `agenda.ts` | Agenda: junta DARF, faturas e proventos (atrasados e próximos dias, sem repetir anunciado já registrado) e gera o arquivo `.ics` (texto escapado, linhas dobradas, valores só se pedidos). Vencimento com projeção na curva usa o valor estimado no vencimento ("estimativa bruta, antes do IR"); sem ela, o último saldo informado. `nextDays` (vencidos primeiro, marcados, e os próximos até um limite, com quantos ficaram de fora). |
+| `agenda.ts` | Agenda: junta DARF, faturas e proventos (atrasados e próximos dias, sem repetir anunciado já registrado) e gera o arquivo `.ics` (texto escapado, linhas dobradas, valores só se pedidos). Vencimento com projeção na curva usa o valor estimado no vencimento ("estimativa bruta, antes do IR"); sem ela, o último saldo informado. `groupAgenda` separa o que vem em hoje, resto da semana (até domingo), resto do mês e depois, com entra/sai por moeda (`isIncoming`: provento e vencimento entram). `nextDays` (vencidos primeiro, marcados, e os próximos até um limite, com quantos ficaram de fora). |
 | `agenda.test.ts` | Testes da agenda e do arquivo de calendário, incluindo nome com quebra de linha. |
 | `fixed-income.ts` | Indexador e título do Tesouro (ADR 0020): rótulos, `parseIndexer` e `parseTreasury` (mesmas faixas da API; o valor enviado é texto), `describeIndexer` e o rótulo "Estimativa bruta, antes do IR". |
 | `fixed-income.test.ts` | Testes da leitura do indexador e do título e do texto do indexador. |
@@ -114,6 +114,8 @@
 | `receipts.test.ts` | Testes de `receipts.ts`. |
 | `tags.ts` | `parseTags` e `tagError`: etiquetas digitadas separadas por vírgula e os limites. |
 | `tags.test.ts` | Testes Vitest das etiquetas. |
+| `trade-repeat.ts` | Lançar mais rápido: `repeatValues` (o lançamento repetido com o mesmo ativo, operação, quantidade, custos e moeda, data de hoje e preço vazio para a sugestão do fechamento) e `lastBuy` (a compra mais recente). |
+| `trade-repeat.test.ts` | Testes de `trade-repeat.ts`: campos copiados, custos zerados e fração com vírgula, a última compra pela data e pela criação, e sem compra. |
 | `backup.ts` | `backupWarning`: texto do aviso quando o último backup passou de 7 dias ou não existe. |
 | `backup.test.ts` | Testes Vitest do aviso de backup. |
 | `net-worth-history.ts` | Colunas e variações do patrimônio mês a mês (a ponte `netWorthBridge` vai do último mês até o "Investido hoje") (subtração exata; total negativo desce abaixo do eixo) `lateSources` (fontes que só aparecem depois do primeiro mês) e `netWorthBridge` (ponte entre o último mês do histórico e o patrimônio estimado de hoje: contas e cartões, valorização pela cotação e o resíduo). |

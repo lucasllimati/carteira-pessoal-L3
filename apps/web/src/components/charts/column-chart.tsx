@@ -55,6 +55,7 @@ export function ColumnChart({
   maxLabels = MAX_LABELS,
   valueLabels,
   extraNames = [],
+  hidden = false,
 }: {
   columns: ChartColumn[];
   series: ChartSeries[];
@@ -73,10 +74,19 @@ export function ColumnChart({
   valueLabels?: (string | null)[];
   /** Nomes das linhas a mais da dica e da tabela (ex.: "Saldo do mês"). */
   extraNames?: string[];
+  /** "Ocultar valores": a altura das colunas contaria os valores, então nem o desenho aparece. */
+  hidden?: boolean;
 }) {
   const [active, setActive] = useState<number | null>(null);
   const markClass = series.find((s) => s.kind === "mark")?.colorClass ?? "bg-ink";
   if (columns.length === 0) return null;
+  if (hidden) {
+    return (
+      <p className="bg-mist text-muted rounded-xl p-4 text-sm">
+        Gráfico escondido junto com os valores. Use &quot;Mostrar valores&quot;, no topo, para ver.
+      </p>
+    );
+  }
 
   const up = Math.max(
     0,
