@@ -73,3 +73,12 @@ export function portfolioAlerts({
   if (cheap > 0) alerts.push({ kind: "watch_below_ceiling", count: cheap });
   return alerts;
 }
+
+/**
+ * Selo de preço no menu (plano 2026-12-11, 8.5): ativos da carteira com cotação no preço
+ * teto que a pessoa definiu ou abaixo dele (o teto é o alerta dela). Mesma regra das
+ * oportunidades da Análise.
+ */
+export function belowCeiling(positions: Position[]): Position[] {
+  return positions.filter((p) => p.ceiling_gap_pct !== null && !isNegative(p.ceiling_gap_pct));
+}
