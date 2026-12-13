@@ -30,6 +30,7 @@ import {
   toChartNumber,
 } from "@/lib/format";
 import { sumMoney } from "@/lib/decimal";
+import { incomeStory } from "@/lib/income-story";
 import { portfolioYield, yearOverYear, type YearChange } from "@/lib/income-yield";
 import { todayIso } from "@/lib/forms";
 
@@ -215,10 +216,16 @@ function IncomeDashboard({
         portfolio?.summary.find((s) => s.currency === currency),
       )
     : null;
+  const story = summary ? incomeStory(summary, hidden) : null;
 
   return (
     <>
-      <div className="flex justify-end">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        {story ? (
+          <p className="font-display max-w-3xl text-lg leading-snug text-balance">{story}</p>
+        ) : (
+          <span />
+        )}
         <CurrencySwitch options={currencies} value={currency} onChange={setChosen} tone="surface" />
       </div>
       {summary && (
