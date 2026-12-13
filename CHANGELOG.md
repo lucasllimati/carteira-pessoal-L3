@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.68.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.67.0...v1.68.0) (2026-12-13)
+
+
+### Features
+
+* **web:** frase-resumo no topo da Visão geral ([f157d1d](https://github.com/lucasllimati/carteira-pessoal-L3/commit/f157d1d62f94b49e9e939ab54868e38163a3d2cf))
+
 ## [1.67.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.66.0...v1.67.0) (2026-12-12)
 
 
