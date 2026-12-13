@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.67.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.66.0...v1.67.0) (2026-12-12)
+
+
+### Features
+
+* **web:** dividend yield da carteira e ano contra ano em Proventos ([5dd9c21](https://github.com/lucasllimati/carteira-pessoal-L3/commit/5dd9c21e74f51841cb9bb3126c3c1a6d03a7552a))
+
 ## [1.66.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.65.0...v1.66.0) (2026-12-12)
 
 
