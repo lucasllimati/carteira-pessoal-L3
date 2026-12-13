@@ -11,6 +11,7 @@ import { currentMonth } from "@/lib/finance";
 import { formatMoney, formatMonthLong, formatShare } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
 import { goalPace, goalProgress } from "@/lib/goals";
+import { goalArrival } from "@/lib/pace";
 
 const LABELS: Record<api.GoalKind, string> = {
   net_worth: "Patrimônio líquido",
@@ -24,9 +25,12 @@ const LABELS: Record<api.GoalKind, string> = {
  */
 export function GoalsCard({
   current,
+  netWorthHistory = null,
   hidden,
 }: {
   current: Record<api.GoalKind, string | null>;
+  /** Mês a mês do patrimônio: com ele, a meta de patrimônio diz quando chega no ritmo atual. */
+  netWorthHistory?: api.NetWorthPoint[] | null;
   hidden: boolean;
 }) {
   const goals = useResource(api.listGoals);
@@ -116,6 +120,11 @@ export function GoalsCard({
                       {progress.dueNow && " · vence este mês"}
                       {progress.late && " · o mês-alvo já passou"}
                     </p>
+                    {kind === "net_worth" && !progress.reached && netWorthHistory && (
+                      <ArrivalLine
+                        arrival={goalArrival(netWorthHistory, progress.missing, currentMonth())}
+                      />
+                    )}
                   </>
                 )}
               </>
@@ -211,5 +220,20 @@ function GoalForm({
         {message ?? ""}
       </p>
     </form>
+  );
+}
+
+/** "No ritmo atual, chega em ..." pela média de crescimento do patrimônio em 12 meses. */
+function ArrivalLine({ arrival }: { arrival: ReturnType<typeof goalArrival> }) {
+  if (!arrival) return null;
+  const pace = `${formatMoney(arrival.perMonth, "BRL", false)} por mês nos últimos ${arrival.months} meses`;
+  return (
+    <p className="text-sm">
+      {arrival.month
+        ? `No ritmo atual (${pace}), chega em ${formatMonthLong(arrival.month)}.`
+        : arrival.perMonth.startsWith("-") || arrival.perMonth === "0.00"
+          ? "No ritmo atual, o patrimônio não está crescendo: a meta não tem data."
+          : `No ritmo atual (${pace}), levaria mais de 50 anos.`}
+    </p>
   );
 }
