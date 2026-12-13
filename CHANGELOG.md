@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.69.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.68.0...v1.69.0) (2026-12-13)
+
+
+### Features
+
+* **web:** agenda agrupada em hoje, semana, mês e depois ([465f7cf](https://github.com/lucasllimati/carteira-pessoal-L3/commit/465f7cfbd50bb5868a5bfe11c0cf8654f3a93bb0))
+* **web:** frase-resumo no topo de Proventos ([81b4553](https://github.com/lucasllimati/carteira-pessoal-L3/commit/81b455310d62d7821a27c3b62fc3cdddfa7967d6))
+* **web:** ocultar valores esconde também gráficos e barras proporcionais ([6f1b2c2](https://github.com/lucasllimati/carteira-pessoal-L3/commit/6f1b2c2ea9ea049e4c6155ff679129773b0f0ac3))
+* **web:** primeiros passos da carteira na Visão geral ([de4e309](https://github.com/lucasllimati/carteira-pessoal-L3/commit/de4e309c0fa34be8dd404b62bf88ab42b93af5ce))
+* **web:** repetir lançamento e "Repetir última compra" ([4c71cad](https://github.com/lucasllimati/carteira-pessoal-L3/commit/4c71cad8a163b3c3c13b7829dc33f8cba8e86cea))
+* **web:** selo de preço no item Análise do menu ([3cd8be9](https://github.com/lucasllimati/carteira-pessoal-L3/commit/3cd8be97b1078a024caba05cd3c4c21559b16bf5))
+* **web:** simulador e meta de patrimônio no ritmo real ([7188724](https://github.com/lucasllimati/carteira-pessoal-L3/commit/7188724ff809dd2461b467aa2b9f579903fbae57))
+
 ## [1.68.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.67.0...v1.68.0) (2026-12-13)
 
 
