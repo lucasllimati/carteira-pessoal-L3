@@ -13,6 +13,7 @@
 ## Lançamentos manuais
 
 - **"Novo lançamento"** abre o formulário numa janela. `/lancamentos?novo=1` já abre aberto (atalho do "+" no celular), inclusive quando a página já estava aberta: a visão lê a URL com `useSearchParams` (por isso `page.tsx` a envolve em `Suspense`).
+- **"Repetir"** em cada linha e **"Repetir última compra"** ao lado de "Novo lançamento" abrem um lançamento novo com o mesmo ativo, operação, quantidade, custos e moeda, a data de hoje e o preço sugerido pelo fechamento do dia. Com os valores ocultos, o formulário repetido pede para mostrar antes, como a edição.
 - Todos podem ser editados ou excluídos (exclusão em dois passos). Os importados mostram o arquivo e "(corrigido)" depois de editados; a correção vale mesmo se o arquivo for importado de novo, e a exclusão avisa que reimportar não traz de volta. Desfazer a importação apaga as linhas corrigidas.
 - Erros da API (venda maior que a posição, exclusão de compra que uma venda usa) aparecem no formulário ou na linha.
 - Depois de cada mudança, o extrato, os aportes e a carteira são relidos.
