@@ -166,6 +166,7 @@ function FlowsCard({ flows, hidden }: { flows: MonthFlow[]; hidden: boolean }) {
         />
       )}
       <ColumnChart
+        hidden={hidden}
         extraNames={["Líquido"]}
         ariaLabel={`Compras e vendas por mês, em ${currency === "BRL" ? "reais" : "dólares"}`}
         diverging

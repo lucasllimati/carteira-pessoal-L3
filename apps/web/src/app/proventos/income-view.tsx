@@ -369,7 +369,11 @@ function TickerRanking({
           <span aria-hidden="true" className="bg-mist h-2 overflow-hidden rounded-full">
             <span
               className="bg-chart block h-full rounded-full"
-              style={{ width: `${Math.max((toChartNumber(t.last_12_months) / max) * 100, 2)}%` }}
+              style={{
+                width: hidden
+                  ? "0%"
+                  : `${Math.max((toChartNumber(t.last_12_months) / max) * 100, 2)}%`,
+              }}
             />
           </span>
           <span className="text-muted text-right text-xs tabular-nums">

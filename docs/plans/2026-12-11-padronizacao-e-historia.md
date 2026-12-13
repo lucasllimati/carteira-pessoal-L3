@@ -165,7 +165,7 @@ Ordem: **P1** muda decisão ou confiança no número; **P2** deixa mais fácil e
 | P1 | Menu de 11 itens sem rolagem, uma lista para lateral, "Mais" e Ctrl+K — entrega 5 | Achar as coisas sem rolar; menos telas soltas |
 | P2 | Análise em abas (Desempenho, Oportunidades, Risco, Simulador); cadastro dos ativos vai para Posições — entrega 9 | Hoje é uma rolagem de 5300 px |
 | P2 | Estados iguais em todas as telas: esqueleto com o formato do bloco, vazio com ação, erro com "Tentar de novo" | A pessoa sempre sabe o que fazer |
-| P2 | Ocultar valores também esconde proporções em barras e no gráfico de proventos | Hoje dá para deduzir valores pelas barras |
+| P2 | ~~Ocultar valores também esconde proporções em barras e no gráfico de proventos~~ (feito) | Hoje dá para deduzir valores pelas barras |
 | P3 | Nome do ativo ao lado do código (ITSA4 → Itaúsa) | Quem não decora código entende a lista |
 
 ### 8.2 A história do relatório (storytelling)
