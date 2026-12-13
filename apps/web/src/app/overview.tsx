@@ -36,6 +36,7 @@ import { MonthCloseReminder } from "@/components/month-close-reminder";
 import { NextDaysCard } from "./next-days-card";
 import { ReturnsSnapshot } from "./returns-snapshot";
 import { portfolioAlerts } from "@/lib/alerts";
+import { compareDecimal } from "@/lib/analysis";
 import * as api from "@/lib/api";
 import type { ClassSlice, CurrencySummary, Position, ReserveOverview } from "@/lib/api";
 import { CLASS_LABEL } from "@/lib/classes";
@@ -44,6 +45,8 @@ import { currentMonth } from "@/lib/finance";
 import { todayIso } from "@/lib/forms";
 import { monthsLabel, realSpending, reserveMonths } from "@/lib/insights";
 import { rollingAverages } from "@/lib/chart-stats";
+import { overviewStory } from "@/lib/overview-story";
+import { gainSummary } from "@/lib/returns";
 import type { CurrencyCode } from "@/lib/format";
 import {
   formatCompactMoney,
@@ -68,6 +71,13 @@ export function Overview() {
   const finance = useResource(loadFinance);
   const income = useResource(api.getIncome);
   const limits = useConcentrationLimits();
+  // Uma busca só da rentabilidade: "Quanto a bolsa rendeu" e a frase-resumo do topo.
+  const anyDollars = data?.summary.some((s) => s.currency === "USD") ?? false;
+  const loadReturns = useCallback(
+    () => (quotes ? api.getReturns("BRL", true, null, anyDollars) : Promise.resolve(null)),
+    [quotes, anyDollars],
+  );
+  const returns = useResource(loadReturns);
 
   if (!data) {
     if (offline) return <PortfolioUnavailable />;
@@ -107,7 +117,21 @@ export function Overview() {
   const positions = data.positions.filter((p) => p.currency === currency);
   const classes = data.classes.filter((c) => c.currency === currency);
   const watchItems = watch.state.kind === "ready" ? watch.state.data.items : [];
-  const hasDollars = data.summary.some((s) => s.currency === "USD");
+  const story = overviewStory({
+    month:
+      currency === "BRL" && returns.state.kind === "ready" && returns.state.data
+        ? (gainSummary(returns.state.data, todayIso())?.month ?? null)
+        : null,
+    incomeThisMonth:
+      income.state.kind === "ready"
+        ? (income.state.data.summary.find((s) => s.currency === currency)?.this_month ?? null)
+        : null,
+    belowCeiling: positions.filter(
+      (p) => p.ceiling_gap_pct !== null && compareDecimal(p.ceiling_gap_pct, "0") >= 0,
+    ).length,
+    currency,
+    hidden,
+  });
 
   // A história dos investimentos (plano 2026-12-11, seção 3): DARF vencido, avisos
   // recolhidos, o patrimônio investido e quanto rendeu, onde está, oportunidades e
@@ -125,6 +149,11 @@ export function Overview() {
         <StaleQuotes positions={data.positions} />
         <GoalMilestones currency={currency} />
       </CollapsedIfEmpty>
+      {story && (
+        <p className="font-display max-w-4xl text-lg leading-snug text-balance sm:text-xl">
+          {story}
+        </p>
+      )}
       {/* Sem cotações, o convite fica só no "Hoje no mercado" (antes aparecia três vezes). */}
       {quotes && <MarketTape />}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
@@ -139,7 +168,7 @@ export function Overview() {
           {/* O número e, logo abaixo, como ele chegou até aqui: as colunas ficam com a
               mesma altura e o painel não sobra sozinho ao lado de três cartões. */}
           <EvolutionCard currency={currency} assetClass={null} hidden={hidden} quotes={quotes} />
-          <ReturnsSnapshot hasDollars={hasDollars} />
+          <ReturnsSnapshot returns={returns.state} />
         </div>
         <div className="flex flex-col gap-6 xl:col-span-4">
           <TodayCard positions={positions} currency={currency} />

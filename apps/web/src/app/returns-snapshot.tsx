@@ -1,13 +1,13 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useState } from "react";
 
 import { Card, CardHeader } from "@/components/card";
 import { SignedMoney } from "@/components/finance";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { BTN_SECONDARY, KPI_LABEL } from "@/components/ui";
-import { useResource } from "@/components/use-resource";
-import * as api from "@/lib/api";
+import type { Resource } from "@/components/use-resource";
+import type { PortfolioReturns } from "@/lib/api";
 import { todayIso } from "@/lib/forms";
 import { formatDate, formatMoney, formatPercent, isNegative } from "@/lib/format";
 import { gainSummary, type GainLine } from "@/lib/returns";
@@ -15,9 +15,10 @@ import { gainSummary, type GainLine } from "@/lib/returns";
 /**
  * "Quanto a bolsa rendeu": o ganho em reais e em % no mês, no ano e desde o início, com o
  * CDI ao lado (a mesma conta da Rentabilidade: aporte não é ganho). Sem cotações, só o
- * convite para ligá-las (a conta precisa delas).
+ * convite para ligá-las (a conta precisa delas). A rentabilidade vem da Visão geral, que a
+ * busca uma vez para este cartão e para a frase-resumo do topo.
  */
-export function ReturnsSnapshot({ hasDollars }: { hasDollars: boolean }) {
+export function ReturnsSnapshot({ returns }: { returns: Resource<PortfolioReturns | null> }) {
   const { quotes, setQuotes, refresh, status, hidden } = usePortfolio();
   const [refreshing, setRefreshing] = useState(false);
   const busy = refreshing || status.kind === "loading";
@@ -31,7 +32,7 @@ export function ReturnsSnapshot({ hasDollars }: { hasDollars: boolean }) {
         action={{ label: "Ver rentabilidade", href: "/analise#rentabilidade" }}
       />
       {quotes ? (
-        <Gains hasDollars={hasDollars} hidden={hidden} />
+        <Gains state={returns} hidden={hidden} />
       ) : (
         <p className="text-muted text-sm">
           Ligue as cotações para ver quanto a bolsa rendeu no mês, no ano e desde o início, ao lado
@@ -59,9 +60,7 @@ export function ReturnsSnapshot({ hasDollars }: { hasDollars: boolean }) {
   );
 }
 
-function Gains({ hasDollars, hidden }: { hasDollars: boolean; hidden: boolean }) {
-  const load = useCallback(() => api.getReturns("BRL", true, null, hasDollars), [hasDollars]);
-  const { state } = useResource(load);
+function Gains({ state, hidden }: { state: Resource<PortfolioReturns | null>; hidden: boolean }) {
   if (state.kind === "loading") {
     return (
       <p role="status" className="text-muted text-sm">
@@ -69,7 +68,7 @@ function Gains({ hasDollars, hidden }: { hasDollars: boolean; hidden: boolean })
       </p>
     );
   }
-  const summary = state.kind === "ready" ? gainSummary(state.data, todayIso()) : null;
+  const summary = state.kind === "ready" && state.data ? gainSummary(state.data, todayIso()) : null;
   if (!summary) {
     return <p className="text-muted text-sm">Ainda sem rentabilidade para mostrar.</p>;
   }
