@@ -216,7 +216,7 @@ Ordem: **P1** muda decisão ou confiança no número; **P2** deixa mais fácil e
 | P2 | Simulador e metas com o ritmo real ("no ritmo atual, chega em MM/AAAA"), preenchidos com aporte médio, retorno realizado e IPCA | Meta sem prazo realista desanima |
 | P2 | Aporte mensal planejado × feito, guardado | Saber se cumpriu o combinado |
 | P2 | Primeiros passos para a família (importar B3, conferir, metas, cotações) | Quem não é técnico precisa de um caminho |
-| P2 | Agenda agrupada (hoje, semana, mês) com subtotais | Ver o que vem pela frente sem somar de cabeça |
+| P2 | ~~Agenda agrupada (hoje, semana, mês) com subtotais~~ (feito) | Ver o que vem pela frente sem somar de cabeça |
 | P2 | Cartão "Quem vê o quê" em Conta (administrador, o que sai do app, backups) — texto decidido pelo dono | Confiança para a família usar |
 | P3 | Níveis do número mágico (XP: 1, 2, 5, 10, 15, 20, 25, 100) — escada a confirmar | Meta por ativo que dá vontade de cumprir |
 | P3 | "E se eu vender?" com o IR estimado | Decidir venda sabendo o imposto |

@@ -6,8 +6,8 @@ import { useDarfAttention } from "@/components/darf-attention";
 import { LoadError } from "@/components/load-error";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { useResource } from "@/components/use-resource";
-import type { AgendaItem } from "@/lib/agenda";
-import { buildAgenda } from "@/lib/agenda";
+import type { AgendaGroup, AgendaItem } from "@/lib/agenda";
+import { buildAgenda, groupAgenda, isIncoming } from "@/lib/agenda";
 import { formatDate, formatMoney } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
 
@@ -22,8 +22,6 @@ const HREF = {
   income: "/proventos",
   maturity: "/renda-fixa",
 } as const;
-
-const incoming = (item: AgendaItem) => item.kind === "income" || item.kind === "maturity";
 
 export function AgendaView() {
   const { state, reload } = useResource(loadAgenda);
@@ -42,9 +40,10 @@ function Content({ data, reload }: { data: AgendaData; reload: () => Promise<voi
   const { hidden } = usePortfolio();
   // O imposto já é calculado ao abrir o app: pedir de novo disputaria o mesmo cálculo.
   const darf = useDarfAttention();
+  const today = todayIso();
   const agenda = buildAgenda(
     { ...data, darfs: darf ? [...darf.past, ...darf.upcoming] : [] },
-    todayIso(),
+    today,
     DAYS,
   );
 
@@ -96,7 +95,9 @@ function Content({ data, reload }: { data: AgendaData; reload: () => Promise<voi
             .
           </p>
         ) : (
-          <Items items={agenda.upcoming} hidden={hidden} />
+          groupAgenda(agenda.upcoming, today).map((group) => (
+            <Group key={group.key} group={group} hidden={hidden} />
+          ))
         )}
       </section>
 
@@ -126,6 +127,36 @@ function Content({ data, reload }: { data: AgendaData; reload: () => Promise<voi
   );
 }
 
+function Group({ group, hidden }: { group: AgendaGroup; hidden: boolean }) {
+  const id = `agenda-${group.key}`;
+  return (
+    <section aria-labelledby={id}>
+      <div className="border-line flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b pb-1.5">
+        <h3 id={id} className="font-semibold">
+          {group.label}
+        </h3>
+        <p className="text-muted text-sm tabular-nums">
+          {group.totals.map((t, index) => (
+            <span key={t.currency}>
+              {index > 0 && " · "}
+              {t.incoming !== "0.00" && (
+                <span className="text-gain">
+                  entra +{formatMoney(t.incoming, t.currency, hidden)}
+                </span>
+              )}
+              {t.incoming !== "0.00" && t.outgoing !== "0.00" && ", "}
+              {t.outgoing !== "0.00" && (
+                <span>sai −{formatMoney(t.outgoing, t.currency, hidden)}</span>
+              )}
+            </span>
+          ))}
+        </p>
+      </div>
+      <Items items={group.items} hidden={hidden} />
+    </section>
+  );
+}
+
 function Items({ items, hidden }: { items: AgendaItem[]; hidden: boolean }) {
   return (
     <ul className="divide-line divide-y">
@@ -145,9 +176,9 @@ function Items({ items, hidden }: { items: AgendaItem[]; hidden: boolean }) {
               </span>
             )}
           </Link>
-          <span className={`font-semibold tabular-nums ${incoming(item) ? "text-gain" : ""}`}>
-            <span className="sr-only">{incoming(item) ? "a receber " : "a pagar "}</span>
-            {incoming(item) ? "+" : "−"}
+          <span className={`font-semibold tabular-nums ${isIncoming(item) ? "text-gain" : ""}`}>
+            <span className="sr-only">{isIncoming(item) ? "a receber " : "a pagar "}</span>
+            {isIncoming(item) ? "+" : "−"}
             {formatMoney(item.amount, item.currency, hidden)}
           </span>
         </li>

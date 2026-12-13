@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   addDays,
   buildAgenda,
+  groupAgenda,
   nextDays,
   toIcs,
   type AgendaItem,
@@ -282,5 +283,65 @@ describe("nextDays", () => {
 
     expect(result.items).toHaveLength(4);
     expect(result.more).toBe(2);
+  });
+});
+
+describe("groupAgenda", () => {
+  const item = (
+    id: string,
+    date: string,
+    kind: AgendaItem["kind"],
+    amount: string,
+    currency: "BRL" | "USD" = "BRL",
+  ): AgendaItem => ({
+    id,
+    kind,
+    date,
+    title: id,
+    amount,
+    currency,
+    estimated: false,
+  });
+
+  // 2026-12-09 é uma quarta: a semana vai até o domingo, 13.
+  const today = "2026-12-09";
+
+  it("separa hoje, o resto da semana, o resto do mês e depois, sem grupo vazio", () => {
+    const groups = groupAgenda(
+      [
+        item("a", "2026-12-09", "darf", "10.00"),
+        item("b", "2026-12-13", "income", "5.00"),
+        item("c", "2026-12-14", "invoice", "20.00"),
+        item("d", "2027-01-02", "income", "7.00"),
+      ],
+      today,
+    );
+    expect(groups.map((g) => [g.label, g.items.map((i) => i.id)])).toEqual([
+      ["Hoje", ["a"]],
+      ["Esta semana", ["b"]],
+      ["Este mês", ["c"]],
+      ["Depois", ["d"]],
+    ]);
+  });
+
+  it("soma o que entra e o que sai por moeda", () => {
+    const [group] = groupAgenda(
+      [
+        item("a", "2026-12-10", "darf", "10.50"),
+        item("b", "2026-12-11", "invoice", "20.00"),
+        item("c", "2026-12-12", "income", "5.25"),
+        item("d", "2026-12-12", "maturity", "1.00", "USD"),
+      ],
+      today,
+    );
+    expect(group.totals).toEqual([
+      { currency: "BRL", incoming: "5.25", outgoing: "30.50" },
+      { currency: "USD", incoming: "1.00", outgoing: "0.00" },
+    ]);
+  });
+
+  it("no domingo, a semana acaba hoje e o resto vai para o mês", () => {
+    const groups = groupAgenda([item("a", "2026-12-14", "darf", "1.00")], "2026-12-13");
+    expect(groups.map((g) => g.label)).toEqual(["Este mês"]);
   });
 });
