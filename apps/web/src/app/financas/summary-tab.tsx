@@ -212,7 +212,7 @@ function Bars({
                 <div
                   className="h-full rounded-full"
                   style={{
-                    width: `${bar.width}%`,
+                    width: `${hidden ? 0 : bar.width}%`,
                     background: bar.key === "none" ? "var(--cat-other)" : "var(--series-1)",
                   }}
                 />

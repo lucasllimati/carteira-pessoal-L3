@@ -6,7 +6,7 @@
  * com um serviço de fora.
  */
 import type { IncomeKind } from "./api";
-import { subtractMoney, toCents } from "./decimal";
+import { subtractMoney, sumMoney, toCents } from "./decimal";
 import { GROSS_NOTE } from "./fixed-income";
 import type { CurrencyCode } from "./format";
 
@@ -206,6 +206,58 @@ export function buildAgenda(sources: AgendaSources, today: string, days: number)
     overdue: all.filter((i) => i.kind !== "income" && i.date < today),
     upcoming: all.filter((i) => i.date >= today && i.date <= until),
   };
+}
+
+/** Provento e vencimento entram na conta; DARF e fatura saem. */
+export function isIncoming(item: AgendaItem): boolean {
+  return item.kind === "income" || item.kind === "maturity";
+}
+
+export type AgendaGroupTotal = { currency: CurrencyCode; incoming: string; outgoing: string };
+export type AgendaGroup = {
+  key: "today" | "week" | "month" | "later";
+  label: string;
+  items: AgendaItem[];
+  totals: AgendaGroupTotal[];
+};
+
+const GROUP_LABELS: Record<AgendaGroup["key"], string> = {
+  today: "Hoje",
+  week: "Esta semana",
+  month: "Este mês",
+  later: "Depois",
+};
+
+/**
+ * Agrupa o que vem (já ordenado por data) em hoje, o resto da semana (até domingo), o resto
+ * do mês e depois, com o total que entra e o que sai por moeda. Grupo vazio não aparece.
+ */
+export function groupAgenda(items: AgendaItem[], today: string): AgendaGroup[] {
+  const weekday = new Date(`${today}T00:00:00Z`).getUTCDay();
+  const weekEnd = addDays(today, (7 - weekday) % 7);
+  const month = today.slice(0, 7);
+  const keyOf = (date: string): AgendaGroup["key"] => {
+    if (date <= today) return "today";
+    if (date <= weekEnd) return "week";
+    if (date.slice(0, 7) === month) return "month";
+    return "later";
+  };
+  const order: AgendaGroup["key"][] = ["today", "week", "month", "later"];
+  return order
+    .map((key) => {
+      const own = items.filter((i) => keyOf(i.date) === key);
+      const currencies = [...new Set(own.map((i) => i.currency))].sort();
+      const totals = currencies.map((currency) => {
+        const mine = own.filter((i) => i.currency === currency);
+        return {
+          currency,
+          incoming: sumMoney(mine.filter(isIncoming).map((i) => i.amount)),
+          outgoing: sumMoney(mine.filter((i) => !isIncoming(i)).map((i) => i.amount)),
+        };
+      });
+      return { key, label: GROUP_LABELS[key], items: own, totals };
+    })
+    .filter((g) => g.items.length > 0);
 }
 
 /**

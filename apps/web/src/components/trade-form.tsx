@@ -3,6 +3,7 @@
 import { useId, useRef, useState } from "react";
 
 import * as api from "@/lib/api";
+import { repeatValues } from "@/lib/trade-repeat";
 import type { TradeInput, TradeItem } from "@/lib/api";
 import type { CurrencyCode } from "@/lib/format";
 import { autofillPrice, clearAutofill } from "@/lib/close-price";
@@ -57,17 +58,22 @@ function toInput(values: Values): TradeInput | string {
   return { ...values, ticker, quantity, unit_price: unitPrice, fees };
 }
 
-/** Novo lançamento ou correção de um salvo (manual ou do arquivo). Erros da API aparecem
- * no próprio formulário. */
+/** Novo lançamento ou correção de um salvo (manual ou do arquivo). Com `template`, um
+ * novo lançamento que repete aquele (`repeatValues`: data de hoje, preço sugerido pelo
+ * fechamento). Erros da API aparecem no próprio formulário. */
 export function TradeForm({
   trade,
+  template = null,
   onSaved,
 }: {
   trade: TradeItem | null;
+  template?: TradeItem | null;
   onSaved: () => Promise<void> | void;
 }) {
   const id = useId();
-  const [values, setValues] = useState<Values>(() => initialValues(trade));
+  const [values, setValues] = useState<Values>(() =>
+    trade === null && template !== null ? repeatValues(template, todayIso()) : initialValues(trade),
+  );
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const set = (key: keyof Values) => (event: { target: { value: string } }) =>

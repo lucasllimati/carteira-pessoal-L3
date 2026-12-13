@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { portfolioAlerts } from "./alerts";
+import { belowCeiling, portfolioAlerts } from "./alerts";
 import type { ClassSlice, Position, WatchItem } from "./api";
 
 const base: Omit<Position, "ticker"> = {
@@ -122,5 +122,19 @@ describe("portfolioAlerts", () => {
     });
 
     expect(alerts.map((a) => [a.kind, a.count])).toEqual([["ticker_targets_sum", 1]]);
+  });
+});
+
+describe("belowCeiling", () => {
+  it("conta os ativos com cotação no preço teto ou abaixo dele, em qualquer moeda", () => {
+    const positions = [
+      position("ITSA4", { ceiling_gap_pct: "4.20" }),
+      position("BBAS3", { ceiling_gap_pct: "0.00" }),
+      position("PETR4", { ceiling_gap_pct: "-3.10" }),
+      position("WEGE3", { ceiling_gap_pct: null }),
+      position("VOO", { currency: "USD", ceiling_gap_pct: "1.00" }),
+    ];
+
+    expect(belowCeiling(positions).map((p) => p.ticker)).toEqual(["ITSA4", "BBAS3", "VOO"]);
   });
 });

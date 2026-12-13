@@ -307,6 +307,7 @@ export function IncomeAnalysisCard({
           </dl>
 
           <ColumnChart
+            hidden={hidden}
             extraNames={["Diferença da média"]}
             markers={months.map((m) => {
               const r = rollingOf.get(m.month);

@@ -271,6 +271,7 @@ function ReserveDashboard({
           />
         )}
         <ColumnChart
+          hidden={hidden}
           ariaLabel={`Rendimento da reserva por mês, em ${currency === "BRL" ? "reais" : "dólares"}`}
           diverging={hasLoss}
           series={
@@ -437,7 +438,7 @@ function ReserveHero({
           >
             <span
               className="bg-accent block h-full rounded-full"
-              style={{ width: `${progress}%` }}
+              style={{ width: `${hidden ? 0 : progress}%` }}
             />
           </div>
           <p className="text-sm">

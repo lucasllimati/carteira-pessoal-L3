@@ -77,7 +77,7 @@ export function RankingsCard({
                 <span aria-hidden="true" className="bg-mist block h-2 overflow-hidden rounded-full">
                   <span
                     className="bg-chart block h-full rounded-full"
-                    style={{ width: `${size}%` }}
+                    style={{ width: `${hidden ? 0 : size}%` }}
                   />
                 </span>
                 <span className="tabular-nums">{text}</span>

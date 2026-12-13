@@ -165,7 +165,7 @@ Ordem: **P1** muda decisão ou confiança no número; **P2** deixa mais fácil e
 | P1 | Menu de 11 itens sem rolagem, uma lista para lateral, "Mais" e Ctrl+K — entrega 5 | Achar as coisas sem rolar; menos telas soltas |
 | P2 | Análise em abas (Desempenho, Oportunidades, Risco, Simulador); cadastro dos ativos vai para Posições — entrega 9 | Hoje é uma rolagem de 5300 px |
 | P2 | Estados iguais em todas as telas: esqueleto com o formato do bloco, vazio com ação, erro com "Tentar de novo" | A pessoa sempre sabe o que fazer |
-| P2 | Ocultar valores também esconde proporções em barras e no gráfico de proventos | Hoje dá para deduzir valores pelas barras |
+| P2 | ~~Ocultar valores também esconde proporções em barras e no gráfico de proventos~~ (feito) | Hoje dá para deduzir valores pelas barras |
 | P3 | Nome do ativo ao lado do código (ITSA4 → Itaúsa) | Quem não decora código entende a lista |
 
 ### 8.2 A história do relatório (storytelling)
@@ -211,12 +211,12 @@ Ordem: **P1** muda decisão ou confiança no número; **P2** deixa mais fácil e
 | --- | --- | --- |
 | P1 | Cotações ligadas depois da primeira vez, com o aviso do que sai (só os códigos) | Sem cotação, metade das telas mostra "ligue as cotações" |
 | P1 | Oportunidades filtradas: abaixo do PM ou do teto, com peso e alerta de concentração, e quantos ativos estão sem teto | Hoje mostra até ativo acima do PM |
-| P2 | Alerta de preço como selo no menu (cruzou o teto, caiu X% abaixo do PM); push depois (M6) | A oportunidade vem até a pessoa |
-| P2 | Lançar mais rápido: "repetir última compra", quantidade sugerida pelo plano de aporte, "Registrar aporte do mês" | Lançar é a tarefa mais repetida |
+| P2 | ~~Alerta de preço como selo no menu (cruzou o teto, caiu X% abaixo do PM)~~ **feito:** selo em "Análise" com os ativos no preço teto ou abaixo dele (`PriceAlertBadge`); o "X% abaixo do PM" espera o dono escolher o X; push depois (M6) | A oportunidade vem até a pessoa |
+| P2 | Lançar mais rápido: ~~"repetir última compra"~~ **feito** ("Repetir" em cada linha e "Repetir última compra" em Compras e vendas), quantidade sugerida pelo plano de aporte, "Registrar aporte do mês" | Lançar é a tarefa mais repetida |
 | P2 | Simulador e metas com o ritmo real ("no ritmo atual, chega em MM/AAAA"), preenchidos com aporte médio, retorno realizado e IPCA | Meta sem prazo realista desanima |
 | P2 | Aporte mensal planejado × feito, guardado | Saber se cumpriu o combinado |
 | P2 | ~~Primeiros passos para a família (importar B3, conferir, metas, cotações)~~ (feito) | Quem não é técnico precisa de um caminho |
-| P2 | Agenda agrupada (hoje, semana, mês) com subtotais | Ver o que vem pela frente sem somar de cabeça |
+| P2 | ~~Agenda agrupada (hoje, semana, mês) com subtotais~~ (feito) | Ver o que vem pela frente sem somar de cabeça |
 | P2 | Cartão "Quem vê o quê" em Conta (administrador, o que sai do app, backups) — texto decidido pelo dono | Confiança para a família usar |
 | P3 | Níveis do número mágico (XP: 1, 2, 5, 10, 15, 20, 25, 100) — escada a confirmar | Meta por ativo que dá vontade de cumprir |
 | P3 | "E se eu vender?" com o IR estimado | Decidir venda sabendo o imposto |
