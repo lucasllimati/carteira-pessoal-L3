@@ -181,10 +181,10 @@ export function EvolutionCard({
               ]}
             />
           )}
-          {/* Ocultando valores, só o tamanho num tom neutro: sem sentido nem cor de ganho. */}
           <ColumnChart
+            hidden={hidden}
             ariaLabel={`Ganho de capital no fim de cada mês, em ${currency === "BRL" ? "reais" : "dólares"}`}
-            diverging={!hidden}
+            diverging
             series={
               hidden
                 ? [{ name: "Ganho ou perda", colorClass: "bg-series-1" }]

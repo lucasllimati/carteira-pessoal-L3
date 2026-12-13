@@ -557,6 +557,7 @@ function IncomeCard({
             </p>
           )}
           <ColumnChart
+            hidden={hidden}
             heightClass="h-52 sm:h-64"
             barClass="max-w-14"
             maxLabels={12}
