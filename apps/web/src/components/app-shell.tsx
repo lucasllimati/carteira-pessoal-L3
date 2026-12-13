@@ -9,6 +9,7 @@ import { currentDestination, isActive, isEntryActive } from "@/lib/navigation";
 import { AuthScreen } from "./auth-screen";
 import { BudgetMenuBadge } from "./budget-attention";
 import { DarfAttentionProvider, DarfMenuBadge } from "./darf-attention";
+import { PriceAlertBadge } from "./price-alert-badge";
 import { BrandMark, Wordmark } from "./brand";
 import { GoTo } from "./go-to";
 import { EyeIcon, EyeOffIcon, LogoutIcon, PlusIcon } from "./icons";
@@ -83,6 +84,8 @@ function SideLink({ item, pathname }: { item: NavItem; pathname: string }) {
         <DarfMenuBadge fallback={active ? <ActiveDot /> : null} />
       ) : item.href === "/financas" ? (
         <BudgetMenuBadge fallback={active ? <ActiveDot /> : null} />
+      ) : item.href === "/analise" ? (
+        <PriceAlertBadge fallback={active ? <ActiveDot /> : null} />
       ) : (
         active && <ActiveDot />
       )}
