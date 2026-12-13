@@ -116,6 +116,8 @@
 | `backup.test.ts` | Testes Vitest do aviso de backup. |
 | `net-worth-history.ts` | Colunas e variações do patrimônio mês a mês (a ponte `netWorthBridge` vai do último mês até o "Investido hoje") (subtração exata; total negativo desce abaixo do eixo) `lateSources` (fontes que só aparecem depois do primeiro mês) e `netWorthBridge` (ponte entre o último mês do histórico e o patrimônio estimado de hoje: contas e cartões, valorização pela cotação e o resíduo). |
 | `net-worth-history.test.ts` | Colunas com total negativo, valores ocultos, variações do patrimônio mensal, fontes que entram depois e a ponte até o patrimônio de hoje. |
+| `overview-story.ts` | `overviewStory`: a frase-resumo da Visão geral (a bolsa no mês contra o CDI, proventos do mês, ativos abaixo do teto), sem números quando os valores estão ocultos; `null` sem nada a contar. |
+| `overview-story.test.ts` | Testes da frase: tudo junto, queda abaixo do CDI e um ativo, só proventos, valores ocultos e nada a contar. |
 | `api-rewrites.test.ts` | Toda rota que o cliente da API chama precisa estar na lista de repasse do `next.config.ts`. |
 | `lending.ts` | Frases sobre o que um envio de notas de aluguel gravou e o que não leu. |
 | `lending.test.ts` | Contagens, arquivo recusado e avisos por folha. |
