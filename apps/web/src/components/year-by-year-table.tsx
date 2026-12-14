@@ -44,8 +44,8 @@ export function YearByYearTable({
         Ano a ano
       </h3>
       <p className="text-muted text-sm">
-        Início + dinheiro novo + valorização = fim. O ganho soma os proventos, que caem em dinheiro
-        e não ficam no valor de mercado.
+        Início + dinheiro novo + resultado (preço + vendas) = fim. O ganho soma os proventos, que
+        caem em dinheiro e não ficam no valor de mercado.
       </p>
       <div
         role="region"
@@ -66,7 +66,7 @@ export function YearByYearTable({
                 Dinheiro novo
               </th>
               <th scope="col" className={TH}>
-                Valorização
+                Preço + vendas
               </th>
               <th scope="col" className={TH}>
                 Proventos

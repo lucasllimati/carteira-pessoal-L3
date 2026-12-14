@@ -26,7 +26,7 @@
 | `redefinir-senha` | `/redefinir-senha` | Página pública (fora da moldura e sem sessão) do link de redefinição de senha gerado pelo administrador ([README](redefinir-senha/README.md)). |
 | `mais` | `/mais` | Menu do celular para as seções fora da barra inferior ([README](mais/README.md)). |
 | `fechamento` | `/fechamento` | Fechamento do mês: investimentos, proventos, dinheiro do dia a dia e maiores gastos num lugar só, com impressão em PDF ([README](fechamento/README.md)). |
-| `relatorio-anual` | `/relatorio-anual` | Relatório anual do investidor (aba do Fechamento do mês): valor a mercado no início e no fim do ano com a ponte início + dinheiro novo + valorização = fim, o ganho do ano com os proventos, rentabilidade contra o CDI, compras e vendas, proventos por ativo e DARF do ano; imprimir ou salvar em PDF. |
+| `relatorio-anual` | `/relatorio-anual` | Relatório anual do investidor (aba do Fechamento do mês): valor a mercado no início e no fim do ano com a ponte início + dinheiro novo + resultado (preço + vendas) = fim, o ganho do ano com os proventos, rentabilidade contra o CDI, compras e vendas, proventos por ativo e DARF do ano; imprimir ou salvar em PDF. |
 | `objetivos` | `/objetivos` | Objetivos com nome, valor e prazo ([README](objetivos/README.md)). |
 | `aluguel` | `/aluguel` | Aluguel de ações pelas notas de empréstimo ([README](aluguel/README.md)). |
 | `favicon.ico` | — | Ícone da aba do navegador. |

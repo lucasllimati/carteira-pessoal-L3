@@ -83,7 +83,7 @@ export function MonthPerformance({ month, hidden }: { month: string; hidden: boo
           )}
         </div>
         <div className={TILE}>
-          <dt className="text-muted text-sm">Patrimônio no fim do mês</dt>
+          <dt className="text-muted text-sm">Patrimônio no fim do mês, pelo custo</dt>
           {netWorth.state.kind === "loading" ? (
             <dd className="bg-mist h-7 w-28 animate-pulse rounded" aria-label="Carregando" />
           ) : netWorth.state.kind === "error" ? (
