@@ -140,7 +140,8 @@ export function SimulatorCard({
           Simulador
         </h2>
         <p className="text-muted text-sm">
-          Escondido junto com os valores. Use &quot;Mostrar valores&quot;, no topo, para simular.
+          Escondido junto com os valores. Toque no olho no topo (&quot;Mostrar valores&quot;) para
+          simular.
         </p>
       </section>
     );
@@ -202,10 +203,22 @@ export function SimulatorCard({
           </label>
         ))}
       </div>
-      {average && edited.monthly === undefined && (
+      {edited.monthly === undefined && history.kind !== "loading" && (
         <p className="text-muted text-sm">
-          O aporte por mês é o seu ritmo real: o dinheiro novo que entrou na carteira nos últimos{" "}
-          {average.months} meses, dividido pelos meses. Mude para simular outro valor.
+          {average ? (
+            <>
+              O aporte por mês é o seu ritmo real na bolsa: o dinheiro novo (compras menos vendas)
+              dos últimos {average.months} meses, dividido pelos meses. Depósitos em renda fixa não
+              entram. Mude para simular outro valor.
+            </>
+          ) : (
+            <>
+              Ainda não há histórico de compras para calcular o seu ritmo: R$ 1.000 por mês é só um
+              exemplo.
+            </>
+          )}{" "}
+          Os demais campos também são exemplos até você mudar; sem inflação, os valores são
+          nominais.
         </p>
       )}
       {valid && result && result.target === null && (

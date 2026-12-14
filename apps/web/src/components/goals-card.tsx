@@ -1,6 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
+
+import { useConfirm } from "@/components/confirm-dialog";
 
 import { LoadError } from "@/components/load-error";
 import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
@@ -136,8 +139,13 @@ export function GoalsCard({
         );
       })}
       <p className="text-muted text-xs">
-        Renda passiva = média mensal dos proventos recebidos nos últimos 12 meses. O ritmo do
-        patrimônio por mês não considera rendimento.
+        Renda passiva = média mensal dos proventos recebidos nos últimos 12 meses. O &quot;por
+        mês&quot; até o mês-alvo divide o que falta, sem rendimento; o &quot;ritmo atual&quot; é
+        quanto o patrimônio cresceu (aportes e valorização). Para incluir rendimento, use o{" "}
+        <Link href="/analise/simulador" className="text-brand font-medium hover:underline">
+          simulador
+        </Link>
+        .
       </p>
     </section>
   );
@@ -156,6 +164,7 @@ function GoalForm({
   const [month, setMonth] = useState(goal?.target_month ?? "");
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const ask = useConfirm();
 
   async function run(action: () => Promise<void>) {
     setBusy(true);
@@ -210,7 +219,12 @@ function GoalForm({
         <button
           type="button"
           disabled={busy}
-          onClick={() => void run(() => api.deleteGoal(kind))}
+          onClick={async () => {
+            const question =
+              "A meta some daqui e dos avisos. Dá para definir de novo quando quiser.";
+            if (!(await ask(question, { confirmLabel: "Apagar", title: "Apagar meta" }))) return;
+            await run(() => api.deleteGoal(kind));
+          }}
           className="text-loss text-sm font-medium hover:underline"
         >
           Apagar meta
@@ -226,7 +240,7 @@ function GoalForm({
 /** "No ritmo atual, chega em ..." pela média de crescimento do patrimônio em 12 meses. */
 function ArrivalLine({ arrival }: { arrival: ReturnType<typeof goalArrival> }) {
   if (!arrival) return null;
-  const pace = `${formatMoney(arrival.perMonth, "BRL", false)} por mês nos últimos ${arrival.months} meses`;
+  const pace = `o patrimônio cresceu ${formatMoney(arrival.perMonth, "BRL", false)} por mês nos últimos ${arrival.months} meses, com aportes e valorização`;
   return (
     <p className="text-sm">
       {arrival.month

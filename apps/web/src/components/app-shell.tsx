@@ -198,8 +198,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={toggleHidden}
-                aria-pressed={hidden}
-                aria-label="Ocultar valores"
+                aria-label={hidden ? "Mostrar valores" : "Ocultar valores"}
                 className="border-line bg-surface hover:bg-mist focus-visible:outline-brand flex items-center gap-2 rounded-full border px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
               >
                 {hidden ? <EyeOffIcon className="size-4" /> : <EyeIcon className="size-4" />}

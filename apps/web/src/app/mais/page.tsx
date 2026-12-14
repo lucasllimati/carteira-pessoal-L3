@@ -4,6 +4,7 @@ import Link from "next/link";
 import { AccountIcon } from "@/components/icons";
 import { BudgetMenuBadge } from "@/components/budget-attention";
 import { DarfMenuBadge } from "@/components/darf-attention";
+import { PriceAlertBadge } from "@/components/price-alert-badge";
 import {
   GROUPS,
   MOBILE_LEFT,
@@ -45,6 +46,7 @@ function Row({ item }: { item: NavItem }) {
       </span>
       {item.href === "/imposto" && <DarfMenuBadge />}
       {item.href === "/financas" && <BudgetMenuBadge />}
+      {item.href === "/analise" && <PriceAlertBadge />}
     </Link>
   );
 }
