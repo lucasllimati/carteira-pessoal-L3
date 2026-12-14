@@ -49,6 +49,19 @@ def test_file_names_lose_control_characters_and_are_capped() -> None:
     assert len(clean_file_name("a" * 400 + ".csv")) == 255
 
 
+def test_ledger_file_names_hide_cpf_and_long_numbers_but_keep_dates() -> None:
+    from carteira.application.imports import ledger_file_name  # noqa: PLC0415
+
+    # Dado de exemplo: CPF e conta sintéticos.
+    assert ledger_file_name("extrato 123.456.789-09.xlsx") == "extrato ****.xlsx"
+    assert ledger_file_name("mov_12345678901.xlsx") == "mov_****.xlsx"
+    assert ledger_file_name("conta-87654321.csv") == "conta-****.csv"
+    assert ledger_file_name("negociacao-2026-12-14-10-30-15.xlsx") == (
+        "negociacao-2026-12-14-10-30-15.xlsx"
+    )
+    assert ledger_file_name("carteira\x00.csv") == "carteira.csv"
+
+
 def test_trade_key_formula_never_changes() -> None:
     """Chaves já gravadas precisam continuar casando: mudar a fórmula duplicaria tudo."""
     import hashlib  # noqa: PLC0415
