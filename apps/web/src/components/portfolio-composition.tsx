@@ -111,9 +111,9 @@ function GainWaterfall({
     color: isNegative(c.amount) ? "var(--loss)" : "var(--gain)",
   }));
   const note = withoutQuotes
-    ? " Sem as cotações ligadas, a valorização fica de fora."
+    ? " Sem as cotações ligadas, o resultado das posições fica de fora."
     : missingQuotes > 0
-      ? ` ${missingQuotes} ${missingQuotes === 1 ? "ativo sem cotação ficou" : "ativos sem cotação ficaram"} fora da valorização.`
+      ? ` ${missingQuotes} ${missingQuotes === 1 ? "ativo sem cotação ficou" : "ativos sem cotação ficaram"} fora do resultado das posições.`
       : "";
 
   return (
@@ -121,8 +121,8 @@ function GainWaterfall({
       <div>
         <h2 className="font-display text-lg font-semibold">De onde veio o ganho</h2>
         <p className="text-muted text-sm">
-          Valorização das posições abertas, resultado das vendas e proventos, somando no ganho
-          total.{note}
+          Resultado das posições abertas, lucro nas vendas e proventos, somando no ganho total.
+          {note}
         </p>
       </div>
       {hidden ? (

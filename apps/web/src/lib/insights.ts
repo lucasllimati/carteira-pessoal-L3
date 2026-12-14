@@ -136,15 +136,15 @@ export function monthsLabel(months: string): string {
 export type GainStep = { key: "unrealized" | "realized" | "income"; label: string; amount: string };
 
 /**
- * De onde veio o ganho (plano 2026-11-30, fase 5): valorização das posições abertas
- * (mercado − custo; sem cotações fica fora e é avisado), resultado das vendas e
+ * De onde veio o ganho (plano 2026-11-30, fase 5): resultado das posições abertas
+ * (mercado − custo; sem cotações fica fora e é avisado), lucro nas vendas e
  * proventos recebidos, somados em centavos.
  */
 export function gainSteps(summary: {
   unrealized_profit: string | null;
   realized_profit: string;
   income_received: string;
-  /** Posições sem cotação: ficam fora da valorização (o ganho sai menor e é avisado). */
+  /** Posições sem cotação: ficam fora do resultado das posições (o ganho sai menor e é avisado). */
   positions_without_quote?: number;
 }): { steps: GainStep[]; total: string; withoutQuotes: boolean; missingQuotes: number } {
   const steps: GainStep[] = [
@@ -153,11 +153,11 @@ export function gainSteps(summary: {
       : [
           {
             key: "unrealized" as const,
-            label: "Valorização das posições",
+            label: "Resultado das posições",
             amount: summary.unrealized_profit,
           },
         ]),
-    { key: "realized", label: "Resultado nas vendas", amount: summary.realized_profit },
+    { key: "realized", label: "Lucro nas vendas", amount: summary.realized_profit },
     { key: "income", label: "Proventos recebidos", amount: summary.income_received },
   ];
   return {

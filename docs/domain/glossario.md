@@ -77,3 +77,31 @@ Nomes conferidos no código em 2026-12-07. Classes de domínio ficam em `apps/ap
 | Patrimônio líquido | `NetWorthPoint` / `net_worth_by_month` | Investimentos (bolsa pelo custo, os pelo valor pelo valor), reserva e contas menos a dívida dos cartões; o histórico é ao fim de cada mês |
 | Meta de patrimônio / renda passiva | `financial_goals` (`net_worth`, `passive_income`) | Valor a alcançar, com mês-alvo opcional |
 | Objetivo | `objectives` | Meta com nome, valor e prazo, pelo saldo de uma conta ou pelo valor guardado informado |
+
+## Métricas (um nome por conta)
+
+Revisão geral de 2026-12-14, item 2: cada conta tem um nome só, e cada nome, uma conta só. Regra das palavras:
+
+- **Resultado** é só das posições abertas, ainda sem vender.
+- **Lucro nas vendas** é o que já foi vendido.
+- **Ganho** é uma soma num período, sem o dinheiro novo.
+- **Rentabilidade** é sempre porcentagem.
+- **Patrimônio** inclui contas e cartões; **Investido** não.
+
+O mesmo texto em palavras simples fica no "?" das telas (`apps/web/src/lib/glossary.ts`).
+
+| Nome na tela | Conta | Onde sai |
+| --- | --- | --- |
+| Investido hoje | Bolsa pela cotação do dia (sem cotação, pelo custo) mais os investimentos pelo valor, sem a reserva | `GET /portfolio` (`net_worth`), Visão geral |
+| Valor aplicado (custo) | O que foi pago pelo que ainda se tem, com as taxas | `Position.total_cost` |
+| Resultado | Valor de mercado − custo das posições abertas | `domain/portfolio/valuation.py` (`unrealized_profit`) |
+| Lucro nas vendas | Valor líquido da venda − custo baixado pelo preço médio | `SaleResult` (`realized_profit`) |
+| Com proventos | Resultado + proventos recebidos do ativo | Posições, visão Resultado |
+| Ganho total | Resultado das posições + lucro nas vendas + proventos recebidos | `gainSteps` (`lib/insights.ts`), "De onde veio o ganho" |
+| Ganho da bolsa no mês / no período | Variação do valor de mercado, vendas e proventos, sem o dinheiro novo, a partir do primeiro fechamento | `GET /portfolio/returns` (`gain`) |
+| Ganho com preço e vendas | O ganho do ano sem os proventos, que aparecem à parte | `lib/annual-report.ts` (`result`) |
+| Rentabilidade | Ganho em %, ponderado no tempo (mês a mês, encadeado); "Bolsa" ou "Bolsa + renda fixa" | `GET /portfolio/returns` (ADR 0015) |
+| Dinheiro novo | Compras − vendas no período (aporte líquido) | `contributed` da série de valor |
+| Patrimônio líquido | Investimentos, reserva e contas − faturas em aberto; hoje a mercado, no mês a mês com a bolsa pelo custo | `NetWorthPoint`, `/patrimonio` |
+| Dividend yield (DY) | Proventos dos 12 meses fechados ÷ valor de hoje | `lib/income-yield.ts` |
+| Yield on cost (YoC) | Proventos dos 12 meses fechados ÷ custo | `lib/income-yield.ts` |
