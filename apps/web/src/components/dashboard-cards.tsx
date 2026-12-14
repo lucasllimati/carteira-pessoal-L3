@@ -8,6 +8,7 @@ import type { Limits } from "@/lib/concentration";
 import type { Position, WatchItem } from "@/lib/api";
 import type { CurrencyCode } from "@/lib/format";
 import { formatMoney, formatPercent, formatShare, isNegative } from "@/lib/format";
+import { PLAN_HREF } from "@/lib/buy-link";
 import { BTN_LINK, CARD } from "./ui";
 
 const LINK = BTN_LINK;
@@ -131,8 +132,8 @@ export function TopRecommendationsCard({
       <CardHeader
         id="painel-comprar"
         title="Comprar para rebalancear"
-        href="/carteira"
-        action="Planejar aporte"
+        href={PLAN_HREF}
+        action="Registrar aporte do mês"
       />
       {!hasTargets ? (
         <p className="text-muted text-sm">

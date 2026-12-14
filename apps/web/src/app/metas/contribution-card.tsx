@@ -1,10 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 
 import { StatRow } from "@/components/charts/stat-row";
+import { BTN_LINK } from "@/components/ui";
 import { FIELD, LABEL } from "@/components/trade-form";
 import type { MagicAsset, MagicBasisKey } from "@/lib/api";
+import { buyHref } from "@/lib/buy-link";
 import type { ContributionItem, ContributionTarget } from "@/lib/contribution";
 import { planContribution } from "@/lib/contribution";
 import type { CurrencyCode } from "@/lib/format";
@@ -110,7 +113,7 @@ export function ContributionCard({
             />
             <ul className="divide-line divide-y">
               {plan.items.map((item) => (
-                <Line
+                <ContributionLine
                   key={item.ticker}
                   item={item}
                   target={target}
@@ -130,7 +133,7 @@ export function ContributionCard({
   );
 }
 
-function Line({
+export function ContributionLine({
   item,
   target,
   currency,
@@ -151,7 +154,18 @@ function Line({
           {formatPerUnit(item.price, currency, hidden)}
         </span>
       </p>
-      <p className="font-semibold tabular-nums">{formatMoney(item.cost, currency, hidden)}</p>
+      <p className="flex items-baseline gap-3">
+        <span className="font-semibold tabular-nums">
+          {formatMoney(item.cost, currency, hidden)}
+        </span>
+        <Link
+          href={buyHref({ ticker: item.ticker, quantity: item.units, price: item.price, currency })}
+          className={BTN_LINK}
+          aria-label={`Lançar a compra de ${item.ticker}`}
+        >
+          Lançar
+        </Link>
+      </p>
       <p className="text-muted basis-full text-sm">
         {item.completes ? (
           <span className="text-gain font-semibold">✓ {done}</span>

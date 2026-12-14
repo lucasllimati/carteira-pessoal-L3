@@ -6,6 +6,7 @@ import Link from "next/link";
 import { buyRecommendations, type ClassGap } from "@/lib/analysis";
 import type { Position } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
+import { PLAN_HREF } from "@/lib/buy-link";
 
 import { Tags } from "./tags";
 import { BTN_LINK } from "@/components/ui";
@@ -45,7 +46,7 @@ export function RecommendationsCard({
             aporte, classe que já chegou à meta fica de fora.
           </p>
         </div>
-        <Link href="/carteira" className={BTN_LINK}>
+        <Link href={PLAN_HREF} className={BTN_LINK}>
           Planejar aporte
         </Link>
       </div>

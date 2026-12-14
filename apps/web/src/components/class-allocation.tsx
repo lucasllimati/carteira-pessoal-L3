@@ -1,9 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
 
 import * as api from "@/lib/api";
 import type { AssetClass, ClassSlice, PlanItem } from "@/lib/api";
+import { buyHref, opensPlan } from "@/lib/buy-link";
 import { CLASS_LABEL, CLASSES_BY_CURRENCY, targetsError, targetsPayload } from "@/lib/classes";
 import type { CurrencyCode } from "@/lib/format";
 import { formatMoney, formatPercent, formatQuantity, toChartNumber } from "@/lib/format";
@@ -14,7 +16,7 @@ import { CurrencySwitch } from "./currency-switch";
 import { Modal } from "./modal";
 import { usePortfolio } from "./portfolio-provider";
 import { FIELD, LABEL, PRIMARY, toField } from "./trade-form";
-import { BTN_SECONDARY } from "./ui";
+import { BTN_LINK, BTN_SECONDARY } from "./ui";
 
 const percent = (value: string) => formatPercent(value).replace("+", "");
 const SECONDARY = BTN_SECONDARY;
@@ -30,6 +32,15 @@ export function ClassAllocation({ slices, hidden }: { slices: ClassSlice[]; hidd
   const currency = currencies.includes(chosen) ? chosen : (currencies[0] ?? "BRL");
   const rows = slices.filter((s) => s.currency === currency);
   const hasTargets = rows.some((s) => s.target_pct !== null);
+
+  // "Registrar aporte do mês" (/carteira?aporte=1): já abre o plano, se há metas. A URL
+  // volta a /carteira para fechar e recarregar não abrir de novo.
+  useEffect(() => {
+    if (!opensPlan(window.location.search)) return;
+    window.history.replaceState(null, "", window.location.pathname);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reage à URL de entrada
+    if (hasTargets) setDialog("plan");
+  }, [hasTargets]);
 
   if (rows.length === 0) return null;
 
@@ -347,7 +358,22 @@ function PlanTickers({
                   </span>
                 )}
               </span>
-              <span className="tabular-nums">{formatMoney(ticker.amount, currency, hidden)}</span>
+              <span className="flex items-baseline gap-3">
+                <span className="tabular-nums">{formatMoney(ticker.amount, currency, hidden)}</span>
+                {/* Com cotas sugeridas, a compra vai preenchida; sem cotações, só o ativo. */}
+                <Link
+                  href={buyHref({
+                    ticker: ticker.ticker,
+                    quantity: ticker.quantity === "0" ? null : ticker.quantity,
+                    price: ticker.quantity === "0" ? null : ticker.price,
+                    currency,
+                  })}
+                  className={BTN_LINK}
+                  aria-label={`Lançar a compra de ${ticker.ticker}`}
+                >
+                  Lançar
+                </Link>
+              </span>
             </li>
           ))}
         </ul>
