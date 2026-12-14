@@ -150,6 +150,7 @@ function Group({ group, hidden }: { group: AgendaGroup; hidden: boolean }) {
               )}
             </span>
           ))}
+          {group.estimated && <span> (inclui estimados)</span>}
         </p>
       </div>
       <Items items={group.items} hidden={hidden} />

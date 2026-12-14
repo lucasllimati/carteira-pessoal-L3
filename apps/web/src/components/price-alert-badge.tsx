@@ -15,7 +15,12 @@ export function PriceAlertBadge({ fallback = null }: { fallback?: React.ReactNod
   const count = quotes && data ? belowCeiling(data.positions).length : 0;
   if (hidden || count === 0) return fallback;
   return (
-    <span className="bg-gain/15 text-gain grid min-w-[1.125rem] place-items-center rounded-full px-1 text-xs font-semibold">
+    <span
+      title={
+        count === 1 ? "1 ativo no preço teto ou abaixo" : `${count} ativos no preço teto ou abaixo`
+      }
+      className="bg-gain/15 text-ink grid min-w-[1.125rem] place-items-center rounded-full px-1 text-xs font-semibold"
+    >
       <span aria-hidden="true">{count}</span>
       <span className="sr-only">
         {count === 1

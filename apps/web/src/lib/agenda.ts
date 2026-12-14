@@ -219,6 +219,8 @@ export type AgendaGroup = {
   label: string;
   items: AgendaItem[];
   totals: AgendaGroupTotal[];
+  /** Algum valor do grupo é estimado (fatura aberta, provento anunciado, vencimento na curva). */
+  estimated: boolean;
 };
 
 const GROUP_LABELS: Record<AgendaGroup["key"], string> = {
@@ -255,7 +257,13 @@ export function groupAgenda(items: AgendaItem[], today: string): AgendaGroup[] {
           outgoing: sumMoney(mine.filter((i) => !isIncoming(i)).map((i) => i.amount)),
         };
       });
-      return { key, label: GROUP_LABELS[key], items: own, totals };
+      return {
+        key,
+        label: GROUP_LABELS[key],
+        items: own,
+        totals,
+        estimated: own.some((i) => i.estimated),
+      };
     })
     .filter((g) => g.items.length > 0);
 }

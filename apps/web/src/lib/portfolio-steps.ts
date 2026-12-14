@@ -28,7 +28,7 @@ export function portfolioFirstSteps(state: {
     {
       id: "check",
       title: "Conferir as posições",
-      hint: "Compare quantidade e preço médio com o extrato da corretora; as pendências aparecem em Carteira.",
+      hint: "Compare quantidade e preço médio com o extrato da corretora; as pendências aparecem em Posições.",
       href: "/carteira",
       done: state.checked,
     },

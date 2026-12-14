@@ -83,7 +83,8 @@ export function ColumnChart({
   if (hidden) {
     return (
       <p className="bg-mist text-muted rounded-xl p-4 text-sm">
-        Gráfico escondido junto com os valores. Use &quot;Mostrar valores&quot;, no topo, para ver.
+        Gráfico escondido junto com os valores. Toque no olho no topo (&quot;Mostrar valores&quot;)
+        para ver.
       </p>
     );
   }

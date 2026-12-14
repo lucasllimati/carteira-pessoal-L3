@@ -84,13 +84,8 @@ export function EntriesView() {
         </p>
         <div className="flex flex-wrap gap-2">
           {latestBuy && (
-            <button
-              type="button"
-              onClick={() => setRepeating(latestBuy)}
-              aria-label={`Repetir a última compra (${latestBuy.ticker})`}
-              className={BTN_SECONDARY}
-            >
-              Repetir última compra
+            <button type="button" onClick={() => setRepeating(latestBuy)} className={BTN_SECONDARY}>
+              Repetir última compra ({latestBuy.ticker})
             </button>
           )}
           <button type="button" onClick={() => setCreating(true)} className={PRIMARY}>
@@ -152,6 +147,12 @@ export function EntriesView() {
           key={editing?.id ?? (repeating ? `repetir-${repeating.id}` : "novo")}
           hidden={hidden && (editing !== null || repeating !== null)}
         >
+          {repeating && (
+            <p className="bg-mist mb-4 rounded-xl p-3 text-sm">
+              Nova compra igual à de {formatDate(repeating.trade_date)}, com a data de hoje. Confira
+              o preço e os custos antes de salvar.
+            </p>
+          )}
           <TradeForm trade={editing} template={repeating} ticker={missingTicker} onSaved={saved} />
         </RevealGate>
       </Modal>
