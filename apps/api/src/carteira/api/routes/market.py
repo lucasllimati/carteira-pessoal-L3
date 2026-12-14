@@ -9,8 +9,9 @@
   a busca o cache global nunca é lido (ninguém descobre o que outra pessoa consultou).
   Limite por pessoa: uma de cada vez e 20 por minuto (429).
 - `GET /market/premises`: CDI recente anualizado e IPCA de 12 meses (Banco Central, as
-  mesmas contas da marcação na curva), ponto de partida do simulador. Exige login; não
-  lê nem devolve nada da pessoa. Com BENCHMARKS_ENABLED=false, tudo `null`.
+  mesmas contas da marcação na curva), ponto de partida do simulador. Exige login e o
+  header anti-CSRF (pode disparar chamada ao Banco Central); não lê nem devolve nada da
+  pessoa. Com BENCHMARKS_ENABLED=false, tudo `null`.
 """
 
 import datetime as dt
@@ -181,7 +182,7 @@ def close(
     )
 
 
-@router.get("/premises", dependencies=[Depends(logged_in_user_id)])
+@router.get("/premises", dependencies=[Depends(require_web_client), Depends(logged_in_user_id)])
 def premises(
     today: Today,
     rate_repo: Annotated[IndexRateRepository, Depends(index_rates)],

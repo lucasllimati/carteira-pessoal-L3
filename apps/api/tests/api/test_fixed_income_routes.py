@@ -226,7 +226,7 @@ def test_market_premises_give_cdi_and_ipca_without_any_holding(api: TestClient) 
     """O simulador parte do CDI e do IPCA de 12 meses mesmo sem renda fixa cadastrada."""
     login_as(api, "ana@example.com")
 
-    response = api.get("/market/premises")
+    response = api.get("/market/premises", headers=WEB)
 
     with localcontext(DOMAIN_DECIMAL_CONTEXT):
         cdi_year = ((1 + Decimal("0.0004")) ** 252 - 1) * 100
@@ -248,7 +248,7 @@ def test_market_premises_are_empty_with_benchmarks_off(api: TestClient) -> None:
     overrides[get_inflation_provider] = lambda: None
     try:
         login_as(api, "bia@example.com")
-        body = api.get("/market/premises").json()
+        body = api.get("/market/premises", headers=WEB).json()
     finally:
         overrides.update(saved)
     assert body["cdi_annual_pct"] is None
@@ -257,4 +257,9 @@ def test_market_premises_are_empty_with_benchmarks_off(api: TestClient) -> None:
 
 def test_market_premises_need_login(api: TestClient) -> None:
     api.cookies.clear()
-    assert api.get("/market/premises").status_code == 401
+    assert api.get("/market/premises", headers=WEB).status_code == 401
+
+
+def test_market_premises_need_the_web_header(api: TestClient) -> None:
+    login_as(api, "caio@example.com")
+    assert api.get("/market/premises").status_code == 403
