@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.72.2](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.72.1...v1.72.2) (2026-12-14)
+
+
+### Performance Improvements
+
+* **api:** poucos pontos de preço lidos um a um, sem o intervalo de anos ([c5904ac](https://github.com/lucasllimati/carteira-pessoal-L3/commit/c5904acca8f645c35ab35d10396b77ec4a965fbb))
+
 ## [1.72.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.72.0...v1.72.1) (2026-12-14)
 
 
