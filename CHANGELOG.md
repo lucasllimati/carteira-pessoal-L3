@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.72.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.71.0...v1.72.0) (2026-12-14)
+
+
+### Features
+
+* **web:** aviso de histórico curto nas quedas da bolsa ([b8b7f93](https://github.com/lucasllimati/carteira-pessoal-L3/commit/b8b7f93c86eac2a1e8d0190f183605bb02b9f796))
+* **web:** Visão geral no celular na ordem do dia a dia ([d012c16](https://github.com/lucasllimati/carteira-pessoal-L3/commit/d012c169f2aee450ac1668a984c7d7675436f388))
+
+
+### Bug Fixes
+
+* **db:** check de moeda em trades.currency (migração 0046) ([5f27b14](https://github.com/lucasllimati/carteira-pessoal-L3/commit/5f27b144089cd055bcfe76158a193eb0fd4fe54e))
+* **db:** pool cabe todas as travas e transação parada é encerrada ([15c38c7](https://github.com/lucasllimati/carteira-pessoal-L3/commit/15c38c77850bed5f5712d77ea34f98b9a31f95be))
+* **finance:** gasto médio único, com os 12 meses fechados ([701bdf5](https://github.com/lucasllimati/carteira-pessoal-L3/commit/701bdf509d25b62697fedee27683424f78c191db))
+* **income:** média de proventos com os 12 meses fechados ([578ebf9](https://github.com/lucasllimati/carteira-pessoal-L3/commit/578ebf97e00f173d345dc0738552e14c998dc92c))
+
 ## [1.71.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.70.0...v1.71.0) (2026-12-14)
 
 
