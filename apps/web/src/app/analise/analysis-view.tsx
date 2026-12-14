@@ -229,7 +229,12 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
               />
             </Stretch>
             <Stretch>
-              <RecommendationsCard positions={positions} hidden={hidden} quotes={quotes} />
+              <RecommendationsCard
+                positions={positions}
+                classes={data.classes}
+                hidden={hidden}
+                quotes={quotes}
+              />
             </Stretch>
           </div>
           <WatchlistCard

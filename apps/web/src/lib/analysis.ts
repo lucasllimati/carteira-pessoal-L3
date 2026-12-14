@@ -3,7 +3,7 @@
  * números que a API já devolve (strings decimais). A ordem compara os decimais de
  * forma exata (`compareDecimal`, com `BigInt`), nunca com `number`.
  */
-import type { Position, ValuePoint, WatchItem } from "./api";
+import type { ClassSlice, Position, ValuePoint, WatchItem } from "./api";
 import type { Limits } from "./concentration";
 import type { CurrencyCode } from "./format";
 
@@ -183,9 +183,29 @@ export type Recommendation = {
   tags: OpportunityTag[];
 };
 
-/** Quem está abaixo da meta na classe e não passou do teto, pelo que falta em R$. */
-export function buyRecommendations(positions: Position[]): Recommendation[] {
+/** A meta da classe, como `GET /portfolio` devolve em `classes`. */
+export type ClassGap = Pick<ClassSlice, "currency" | "asset_class" | "target_pct" | "target_gap">;
+
+/**
+ * Quem está abaixo da meta na classe e não passou do teto, pelo que falta em R$. Segue a
+ * regra do plano de aporte (`domain/portfolio/rebalance.py`): classe com meta e já na meta
+ * ou acima não recebe nada, então os ativos dela ficam de fora; sem meta na classe, vale só
+ * a meta do ativo.
+ */
+export function buyRecommendations(
+  positions: Position[],
+  classes: readonly ClassGap[] = [],
+): Recommendation[] {
+  const full = new Set(
+    classes
+      .filter(
+        (c) =>
+          c.target_pct !== null && c.target_gap !== null && compareDecimal(c.target_gap, "0") <= 0,
+      )
+      .map((c) => `${c.currency}:${c.asset_class}`),
+  );
   const rows = positions.flatMap((p) => {
+    if (full.has(`${p.currency}:${p.asset_class}`)) return [];
     if (p.target_gap === null || compareDecimal(p.target_gap, "0") <= 0) return [];
     if (p.ceiling_gap_pct !== null && isNegative(p.ceiling_gap_pct)) return [];
     return [

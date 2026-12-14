@@ -193,6 +193,27 @@ describe("buyRecommendations", () => {
       ["SMALL", []],
     ]);
   });
+  it("deixa de fora a classe que já está na meta ou acima, como o plano de aporte", () => {
+    const fiis = (ticker: string, gap: string) =>
+      position(ticker, { asset_class: "fiis", target_gap: gap });
+    const classes = [
+      { currency: "BRL", asset_class: "acoes", target_pct: "60.00", target_gap: "800.00" },
+      { currency: "BRL", asset_class: "fiis", target_pct: "40.00", target_gap: "-200.00" },
+    ] as const;
+    const rows = buyRecommendations(
+      [position("ITSA4", { target_gap: "100.00" }), fiis("HGLG11", "900.00")],
+      classes,
+    );
+    expect(rows.map((row) => row.ticker)).toEqual(["ITSA4"]);
+  });
+
+  it("sem meta na classe, segue só a meta do ativo", () => {
+    const rows = buyRecommendations(
+      [position("ITSA4", { target_gap: "100.00" })],
+      [{ currency: "BRL", asset_class: "acoes", target_pct: null, target_gap: null }],
+    );
+    expect(rows.map((row) => row.ticker)).toEqual(["ITSA4"]);
+  });
 });
 
 describe("lastMonths", () => {

@@ -3,7 +3,7 @@
 import Link from "next/link";
 
 import type { Alert } from "@/lib/alerts";
-import { buyRecommendations, homeOpportunities } from "@/lib/analysis";
+import { buyRecommendations, type ClassGap, homeOpportunities } from "@/lib/analysis";
 import type { Limits } from "@/lib/concentration";
 import type { Position, WatchItem } from "@/lib/api";
 import type { CurrencyCode } from "@/lib/format";
@@ -117,12 +117,14 @@ export function TopOpportunitiesCard({
 /** Os 5 primeiros de "Comprar para rebalancear" (abaixo da meta e dentro do teto). */
 export function TopRecommendationsCard({
   positions,
+  classes,
   hidden,
 }: {
   positions: Position[];
+  classes: readonly ClassGap[];
   hidden: boolean;
 }) {
-  const rows = buyRecommendations(positions).slice(0, TOP);
+  const rows = buyRecommendations(positions, classes).slice(0, TOP);
   const hasTargets = positions.some((p) => p.target_pct !== null);
   return (
     <section aria-labelledby="painel-comprar" className={CARD}>
@@ -137,7 +139,9 @@ export function TopRecommendationsCard({
           Defina as metas dos ativos em Posições para ver o que falta comprar.
         </p>
       ) : rows.length === 0 ? (
-        <p className="text-muted text-sm">Nenhum ativo abaixo da meta e dentro do teto agora.</p>
+        <p className="text-muted text-sm">
+          Nenhum ativo abaixo da meta, dentro do teto e numa classe que ainda falta completar.
+        </p>
       ) : (
         <>
           <ol className="divide-line -my-2 divide-y text-sm">
