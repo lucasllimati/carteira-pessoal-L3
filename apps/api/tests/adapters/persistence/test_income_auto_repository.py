@@ -197,3 +197,38 @@ def test_the_file_replaces_the_automatic_ones(session_factory: sessionmaker[Sess
 
     assert removed == 1
     assert left == ["a2"]
+
+
+def test_many_estimates_are_updated_at_once_and_a_manual_row_never(
+    session_factory: sessionmaker[Session],
+) -> None:
+    """DE-12: um UPDATE em lote; a linha manual com o mesmo id pedido fica como está."""
+    with session_factory.begin() as session:
+        user_id, portfolio = person(session)
+        repo = IncomeRepository(session, portfolio)
+        jcp = event("ITSA4", IncomeKind.JCP, "20.00", date(2026, 3, 2))
+        repo.add_auto(
+            user_id,
+            [
+                (jcp, Decimal("24.24"), "a1"),
+                (event("ITSA3", IncomeKind.JCP, "8.00", date(2026, 3, 2)), Decimal("9"), "a2"),
+            ],
+        )
+        repo.add_events(user_id, None, [(jcp, "m1")])
+        autos = {row.dedupe_key: row.id for row in repo.list_auto(user_id)}
+        manual = next(r for r in repo.list_rows(user_id) if r.dedupe_key == "m1")
+        changed = event("ITSA4", IncomeKind.JCP, "1.00", date(2026, 3, 2))
+
+        repo.update_auto(
+            user_id,
+            [
+                (autos["a1"], changed, Decimal(1)),
+                (autos["a2"], event("ITSA3", IncomeKind.JCP, "2.00", date(2026, 3, 2)), Decimal(2)),
+                (manual.id, changed, Decimal(1)),
+            ],
+        )
+        session.expire_all()
+
+        left = sorted((r.dedupe_key, r.amount) for r in repo.list_rows(user_id))
+
+    assert left == [("a1", Decimal("1.00")), ("a2", Decimal("2.00")), ("m1", Decimal("20.00"))]

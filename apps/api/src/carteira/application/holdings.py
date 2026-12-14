@@ -243,10 +243,9 @@ def list_holdings(repo: HoldingRepository, user_id: uuid.UUID) -> list[HoldingVi
 
 
 def get_holding(repo: HoldingRepository, user_id: uuid.UUID, holding_id: uuid.UUID) -> HoldingView:
-    for view in list_holdings(repo, user_id):
-        if view.id == holding_id:
-            return view
-    raise HoldingNotFoundError("Investimento não encontrado.")
+    """Só esse investimento e os movimentos dele (DE-12: antes carregava todos)."""
+    row = _row_or_raise(repo, user_id, holding_id)
+    return _view(row, list(repo.entry_rows(user_id, holding_id)))
 
 
 def _row_or_raise(repo: HoldingRepository, user_id: uuid.UUID, holding_id: uuid.UUID) -> HoldingRow:
