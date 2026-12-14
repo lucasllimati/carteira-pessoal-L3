@@ -72,6 +72,66 @@ export const GLOSSARY = [
     meaning:
       "A cotação oficial do dólar do Banco Central, usada para converter o que está em dólar.",
   },
+  {
+    term: "CDI",
+    meaning:
+      "A taxa que os bancos usam para emprestar entre si, quase igual à Selic. É a régua da renda fixa: um CDB de 100% do CDI rende o mesmo que ela.",
+  },
+  {
+    term: "IPCA",
+    meaning:
+      "A inflação oficial do Brasil, medida pelo IBGE. Render acima dele é ganhar poder de compra.",
+  },
+  {
+    term: "DARF",
+    meaning:
+      "A guia para pagar à Receita o imposto sobre o lucro nas vendas. O app calcula o valor; você paga no app do banco até o último dia útil do mês seguinte ao da venda.",
+  },
+  {
+    term: "IRRF",
+    meaning:
+      "Imposto retido na fonte: o que a corretora ou a empresa já descontou antes de o dinheiro chegar. Na venda de ações ele é pequeno e abate do DARF.",
+  },
+  {
+    term: "IRPF",
+    meaning:
+      "A declaração anual do imposto de renda. O app monta Bens e Direitos e os rendimentos para você copiar no programa da Receita.",
+  },
+  {
+    term: "JCP",
+    meaning:
+      "Juros sobre capital próprio: um jeito de a empresa dividir o lucro, como o dividendo, mas que já chega com imposto descontado.",
+  },
+  {
+    term: "Data com",
+    meaning:
+      "O último dia em que é preciso ter o ativo para receber o provento anunciado. Quem compra depois dela não recebe aquele pagamento.",
+  },
+  {
+    term: "Dividend yield (DY)",
+    meaning:
+      "Quanto o ativo pagou de proventos nos últimos 12 meses dividido pelo preço de hoje. Mostra a renda em relação ao que ele vale agora.",
+  },
+  {
+    term: "Yield on cost (YoC)",
+    meaning:
+      "Os proventos dos últimos 12 meses divididos pelo que você pagou (o preço médio), e não pelo preço de hoje.",
+  },
+  {
+    term: "FII",
+    meaning:
+      "Fundo imobiliário: cotas negociadas na bolsa de um fundo que tem imóveis ou títulos do setor e reparte os aluguéis, em geral todo mês.",
+  },
+  {
+    term: "ETF",
+    meaning:
+      "Fundo de índice: uma cota negociada na bolsa que segue um índice, como o Ibovespa ou o S&P 500, sem precisar comprar ação por ação.",
+  },
+  {
+    term: "BDR",
+    meaning:
+      "Recibo negociado na B3 que representa ações de empresas de fora, como Apple ou Microsoft, em reais.",
+  },
 ] as const satisfies readonly { term: string; meaning: string }[];
 
 export type GlossaryTerm = (typeof GLOSSARY)[number]["term"];

@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 
+import { TermHint } from "@/components/term-hint";
 import { CopyButton } from "@/components/copy-button";
 import { SignedMoney } from "@/components/finance";
 import { LoadError } from "@/components/load-error";
@@ -384,10 +385,10 @@ function VariableIncomeCard({ data, hidden }: { data: Irpf; hidden: boolean }) {
                   IR devido
                 </th>
                 <th scope="col" className="py-1 pr-3 text-right font-medium">
-                  IRRF
+                  IRRF <TermHint term="IRRF" />
                 </th>
                 <th scope="col" className="py-1 text-right font-medium">
-                  DARF
+                  DARF <TermHint term="DARF" />
                 </th>
               </tr>
             </thead>

@@ -6,6 +6,7 @@ import { QuotesInvite } from "@/components/quotes-invite";
 import { Card, CardHeader } from "@/components/card";
 import { SignedMoney } from "@/components/finance";
 import { usePortfolio } from "@/components/portfolio-provider";
+import { TermHint } from "@/components/term-hint";
 import { BTN_SECONDARY, KPI_LABEL } from "@/components/ui";
 import type { Resource } from "@/components/use-resource";
 import type { PortfolioReturns } from "@/lib/api";
@@ -29,7 +30,12 @@ export function ReturnsSnapshot({ returns }: { returns: Resource<PortfolioReturn
       <CardHeader
         id="quanto-rendeu"
         title="Quanto a bolsa rendeu"
-        subtitle="Ganho em reais (valorização, vendas e proventos), sem contar o que você aportou."
+        subtitle={
+          <>
+            Ganho em reais (valorização, vendas e proventos), sem contar o que você aportou, ao lado
+            do CDI <TermHint term="CDI" />
+          </>
+        }
         action={{ label: "Ver rentabilidade", href: "/analise#rentabilidade" }}
       />
       {quotes ? (

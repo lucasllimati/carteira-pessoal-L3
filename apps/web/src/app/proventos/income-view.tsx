@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
+import { TermHint } from "@/components/term-hint";
 import { CurrencySwitch } from "@/components/currency-switch";
 import { EditedBadge } from "@/components/edited-badge";
 import { IncomeForm, KIND_LABEL } from "@/components/income-form";
@@ -22,6 +23,7 @@ import { OutlookCard } from "./outlook-card";
 import * as api from "@/lib/api";
 import type { IncomeEventItem, IncomeOverview } from "@/lib/api";
 import type { CurrencyCode } from "@/lib/format";
+import type { GlossaryTerm } from "@/lib/glossary";
 import {
   formatDate,
   formatMoney,
@@ -240,6 +242,7 @@ function IncomeDashboard({
                   ? undefined
                   : "Ligue as cotações para ver o dividend yield"
             }
+            hint={dy !== null ? "Dividend yield (DY)" : undefined}
             highlight
           />
           <Kpi
@@ -331,11 +334,13 @@ function Kpi({
   label,
   value,
   note,
+  hint,
   highlight = false,
 }: {
   label: string;
   value: string;
   note?: string;
+  hint?: GlossaryTerm;
   highlight?: boolean;
 }) {
   return (
@@ -345,7 +350,10 @@ function Kpi({
       <dt className={`text-sm ${highlight ? "text-on-panel-muted" : "text-muted"}`}>{label}</dt>
       <dd className="font-display text-2xl font-semibold tabular-nums">{value}</dd>
       {note && (
-        <dd className={`text-xs ${highlight ? "text-on-panel-muted" : "text-muted"}`}>{note}</dd>
+        <dd className={`text-xs ${highlight ? "text-on-panel-muted" : "text-muted"}`}>
+          {note}
+          {hint && <TermHint term={hint} className="ml-1" />}
+        </dd>
       )}
     </div>
   );
