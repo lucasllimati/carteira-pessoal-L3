@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.72.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.72.0...v1.72.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **web:** DY só com os ativos de hoje, e YoC da carteira ([31b9898](https://github.com/lucasllimati/carteira-pessoal-L3/commit/31b9898b6d28dbf74b5a939eefe1360abab88223))
+
 ## [1.72.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.71.0...v1.72.0) (2026-12-14)
 
 
