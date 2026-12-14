@@ -14,6 +14,7 @@ import { CLASS_LABEL, CLASSES_BY_CURRENCY } from "@/lib/classes";
 import { sumMoney } from "@/lib/decimal";
 import type { CurrencyCode } from "@/lib/format";
 import { formatMoney } from "@/lib/format";
+import { count, pick } from "@/lib/plural";
 
 import { ReturnsCard } from "@/components/returns-card";
 import { PortfolioComposition } from "@/components/portfolio-composition";
@@ -307,7 +308,9 @@ function Totals({
       <Kpi
         label={quotes ? "Valor de mercado" : "Valor atual (pelo custo)"}
         value={formatMoney(current, currency, hidden)}
-        hint={quotes && missing > 0 ? `${missing} ativo(s) sem cotação, pelo custo` : undefined}
+        hint={
+          quotes && missing > 0 ? `${count(missing, "ativo")} sem cotação, pelo custo` : undefined
+        }
       />
       <div className="bg-surface flex flex-col gap-1 rounded-2xl p-4 sm:p-5">
         <dt className="text-muted text-sm">Resultado com proventos</dt>
@@ -319,7 +322,9 @@ function Totals({
           )}
         </dd>
         {returns.length > 0 && missing > 0 && (
-          <dd className="text-muted text-xs">{missing} ativo(s) sem cotação ficam de fora</dd>
+          <dd className="text-muted text-xs">
+            {count(missing, "ativo")} sem cotação {pick(missing, "fica", "ficam")} de fora
+          </dd>
         )}
       </div>
       <Kpi label="Proventos recebidos" value={formatMoney(income, currency, hidden)} />

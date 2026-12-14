@@ -6,6 +6,7 @@ import { PRIMARY, FIELD } from "@/components/trade-form";
 import * as api from "@/lib/api";
 import { batchFileSummary, latestMonth } from "@/lib/finance";
 import { formatDate, formatMoney, formatMonthLong } from "@/lib/format";
+import { count, pick } from "@/lib/plural";
 
 const MAX_FILES = 20;
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -95,7 +96,8 @@ export function BatchImport({
     return (
       <div role="status" className="bg-surface rounded-2xl p-5 text-sm sm:p-6">
         <p>
-          {inserted} lançamento(s) novo(s) em {done.length - failed.length} arquivo(s).
+          {count(inserted, "lançamento novo", "lançamentos novos")} em{" "}
+          {count(done.length - failed.length, "arquivo")}.
         </p>
         {failed.map((item, index) => (
           <p key={index} className="text-loss">
@@ -133,7 +135,9 @@ export function BatchImport({
             onClick={() => void confirm()}
             className={PRIMARY}
           >
-            {busy ? "Importando…" : `Importar ${total} lançamento(s) de ${ready.length} arquivo(s)`}
+            {busy
+              ? "Importando…"
+              : `Importar ${count(total, "lançamento")} de ${count(ready.length, "arquivo")}`}
           </button>
         )}
       </div>
@@ -189,15 +193,20 @@ export function BatchImport({
                 )}
                 {summary && summary.first && summary.last && (
                   <p>
-                    <strong>{summary.fresh}</strong> novo(s), {summary.duplicates} repetido(s) ·{" "}
-                    {formatDate(summary.first)} a {formatDate(summary.last)} · entradas{" "}
-                    {money(summary.income)} · saídas {money(summary.expense)}
+                    <strong>{summary.fresh}</strong> {pick(summary.fresh, "novo", "novos")},{" "}
+                    {count(summary.duplicates, "repetido")} · {formatDate(summary.first)} a{" "}
+                    {formatDate(summary.last)} · entradas {money(summary.income)} · saídas{" "}
+                    {money(summary.expense)}
                   </p>
                 )}
                 {problem && <p className="text-loss">{problem}</p>}
                 {!problem && preview?.rows.some((row) => row.transfer) && (
                   <p className="text-muted">
-                    {preview.rows.filter((row) => row.transfer).length} linha(s) parecem
+                    {count(
+                      preview.rows.filter((row) => row.transfer).length,
+                      "linha parece",
+                      "linhas parecem",
+                    )}
                     transferência entre as suas contas: confirme no Resumo depois de importar, para
                     não contar como gasto nem receita.
                   </p>
