@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.72.3](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.72.2...v1.72.3) (2026-12-14)
+
+
+### Performance Improvements
+
+* **api:** estimados atualizados em lote e um investimento lido pelo id ([5d2f4c4](https://github.com/lucasllimati/carteira-pessoal-L3/commit/5d2f4c416fded5c9b02123baf08c7e400a537246))
+
 ## [1.72.2](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.72.1...v1.72.2) (2026-12-14)
 
 
