@@ -149,6 +149,17 @@ def safe_file_name(raw: str) -> str:
     return _DIGITS.sub("****", clean_file_name(raw))
 
 
+# CPF formatado ou 8 dígitos seguidos ou mais (CPF sem pontos, conta): as datas dos
+# arquivos da B3 (`negociacao-2026-12-14-10-30-15.xlsx`) têm separador e ficam.
+_LONG_NUMBER = re.compile(r"\d{3}\.\d{3}\.\d{3}-\d{2}|\d{8,}")
+
+
+def ledger_file_name(raw: str) -> str:
+    """Nome do arquivo do ledger sem CPF nem número longo (conta), mantendo as datas.
+    Mais estreito que `safe_file_name`, que apagaria as datas do nome."""
+    return _LONG_NUMBER.sub("****", clean_file_name(raw))
+
+
 def _total_read(parsed: ParseResult) -> int:
     return len(parsed.trades) + len(parsed.events) + len(parsed.income) + len(parsed.fixed_income)
 
@@ -165,7 +176,7 @@ def import_file(
     check_trade_ranges(parsed.trades)
     repo = repos.ledger
     file_hash = hashlib.sha256(content).hexdigest()
-    safe_name = clean_file_name(file_name)
+    safe_name = ledger_file_name(file_name)
 
     repo.lock_user(user_id)
     existing = repo.find_import_by_hash(user_id, file_hash)
@@ -241,7 +252,7 @@ def _import_statement(  # noqa: PLR0917 - etapa interna de import_file
     check_entry_ranges(m.entry for m in parsed.fixed_income)
     repo = repos.ledger
     file_hash = hashlib.sha256(content).hexdigest()
-    safe_name = clean_file_name(file_name)
+    safe_name = ledger_file_name(file_name)
 
     repo.lock_user(user_id)
     existing = repo.find_import_by_hash(user_id, file_hash)

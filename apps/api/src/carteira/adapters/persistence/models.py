@@ -242,6 +242,7 @@ class TradeRow(_Timestamps, Base):
         CheckConstraint("unit_price >= 0", name="unit_price_not_negative"),
         CheckConstraint("fees >= 0", name="fees_not_negative"),
         CheckConstraint("side IN ('buy', 'sell')", name="side_valid"),
+        CheckConstraint("currency IN ('BRL', 'USD')", name="currency_valid"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)

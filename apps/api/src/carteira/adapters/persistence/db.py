@@ -40,6 +40,16 @@ def database_url(settings: Settings) -> URL:
 
 
 STATEMENT_TIMEOUT_MS = 15_000
+# Transação aberta e parada (esperando o Yahoo, pedido travado): o servidor a encerra.
+# Folgado acima do prazo total dos provedores, que fica em segundos.
+IDLE_IN_TRANSACTION_TIMEOUT_MS = 60_000
+# Pool (DE-1): as travas das leituras pesadas (`report_gate`, 13 x 2 hoje) mais folga para
+# os pedidos leves. O padrão do SQLAlchemy (5 + 10) era menor que só as travas.
+POOL_SIZE = 10
+POOL_MAX_OVERFLOW = 30
+LIGHT_REQUESTS_HEADROOM = 10
+# Sem conexão livre, falha em segundos (503) em vez de segurar o pedido 30 s.
+POOL_TIMEOUT_SECONDS = 10
 
 
 def make_engine(url: URL | str) -> Engine:
@@ -48,11 +58,17 @@ def make_engine(url: URL | str) -> Engine:
     return create_engine(
         url,
         pool_pre_ping=True,
+        pool_size=POOL_SIZE,
+        max_overflow=POOL_MAX_OVERFLOW,
+        pool_timeout=POOL_TIMEOUT_SECONDS,
         hide_parameters=True,
         connect_args={
             "connect_timeout": CONNECT_TIMEOUT_SECONDS,
             # Nenhuma consulta passa disso: um relatório lento não segura a conexão para sempre.
-            "options": f"-c statement_timeout={STATEMENT_TIMEOUT_MS}",
+            "options": (
+                f"-c statement_timeout={STATEMENT_TIMEOUT_MS} "
+                f"-c idle_in_transaction_session_timeout={IDLE_IN_TRANSACTION_TIMEOUT_MS}"
+            ),
         },
     )
 

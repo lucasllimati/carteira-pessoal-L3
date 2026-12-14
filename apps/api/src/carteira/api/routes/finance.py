@@ -1015,6 +1015,17 @@ class SummaryOut(BaseModel):
     trend: list[MonthFlowOut]
     # Saldo de "Para terceiros (a receber)" em todo o histórico, em reais ("0.00" = nada).
     owed: str
+    # Os 12 meses fechados antes de `month`, pelas mesmas regras: base do gasto médio.
+    closed: list[MonthFlowOut]
+
+
+def _flow_out(flow: summary_cases.MonthFlow) -> MonthFlowOut:
+    return MonthFlowOut(
+        month=str(flow.month),
+        currency=flow.currency.value,
+        income=f"{flow.income:.2f}",
+        expense=f"{flow.expense:.2f}",
+    )
 
 
 @router.get("/summary")
@@ -1036,15 +1047,8 @@ def summary(fin: Fin, month: Annotated[str, Query(pattern=_MONTH)]) -> SummaryOu
         ],
         transfer_suggestions=result.transfer_suggestions,
         owed=f"{result.owed:.2f}",
-        trend=[
-            MonthFlowOut(
-                month=str(f.month),
-                currency=f.currency.value,
-                income=f"{f.income:.2f}",
-                expense=f"{f.expense:.2f}",
-            )
-            for f in result.trend
-        ],
+        trend=[_flow_out(f) for f in result.trend],
+        closed=[_flow_out(f) for f in result.closed],
     )
 
 

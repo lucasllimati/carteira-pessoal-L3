@@ -47,14 +47,14 @@ export function averageExpense(flows: FinanceMonthFlow[]): string | null {
 }
 
 /**
- * O gasto médio real, a base única da reserva em meses em toda tela (item 15): meses
- * fechados antes do mês do resumo, em reais, só os com movimento. A série já vem sem
- * "Para terceiros (a receber)" (decisão D1). `null` sem resumo ou sem gasto.
+ * O gasto médio real, a base única da reserva em meses em toda tela (item 15): os 12
+ * meses fechados antes do mês do resumo (`closed`), em reais, só os com movimento. A
+ * série já vem sem "Para terceiros (a receber)" (decisão D1). `null` sem resumo ou gasto.
  */
 export function realSpending(
-  summary: { month: string; trend: FinanceMonthFlow[] } | null,
+  summary: { month: string; closed: FinanceMonthFlow[] } | null,
 ): string | null {
-  return summary ? averageExpense(closedMonths(summary.trend, "BRL", summary.month)) : null;
+  return summary ? averageExpense(closedMonths(summary.closed, "BRL", summary.month)) : null;
 }
 
 /** A parte da reserva que dá para sacar já: sem o que só vence depois de hoje. */

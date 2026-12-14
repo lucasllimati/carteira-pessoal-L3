@@ -130,17 +130,22 @@ function Tile({
  */
 export function FlowChart({
   trend,
+  closed,
+  month,
   currency,
   hidden,
 }: {
   trend: api.FinanceSummary["trend"];
+  /** Os 12 meses fechados antes de `month`: as médias usam só eles. */
+  closed: api.FinanceSummary["closed"];
+  month: string;
   currency: CurrencyCode;
   hidden: boolean;
 }) {
   const months = trend.filter((f) => f.currency === currency);
   if (months.length === 0) return null;
-  // As médias deixam de fora o mês em curso, que ainda está pela metade.
-  const stats = cashflowStats(closedMonths(trend, currency, currentMonth()));
+  // As médias são dos 12 meses fechados (a mesma base da reserva e da Visão geral).
+  const stats = cashflowStats(closedMonths(closed, currency, month));
   const money = (value: string) => formatMoney(value, currency, hidden);
   // Oculto, nem o desenho aparece: a altura das barras contaria se o gasto passou da receita.
   const chart = hidden ? (
@@ -166,8 +171,8 @@ export function FlowChart({
       {chart === null && stats && (
         <StatRow
           stats={[
-            { label: "Receita média", value: money(stats.income), note: "meses fechados" },
-            { label: "Gasto médio", value: money(stats.expense), note: "meses fechados" },
+            { label: "Receita média", value: money(stats.income), note: "12 meses fechados" },
+            { label: "Gasto médio", value: money(stats.expense), note: "12 meses fechados" },
             { label: "Sobra média", value: money(stats.net), note: "receita menos gasto" },
             {
               label: "Meses no azul",
