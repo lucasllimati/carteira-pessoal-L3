@@ -31,6 +31,8 @@ de demonstração) ficam em `QA_DIR`, que por padrão é `$TMPDIR/carteira-qa`.
 
 Mudou só a API? Reinicie `api`. Mudou a web? `stop`, `build`, e suba `web` de novo.
 
+Para testar à mão com uma carteira grande e antiga (todas as classes, ganhos e perdas, eventos, proventos desde 2019): `uv run python scripts/demo_portfolio.py` com API e web de pé; entra com `demo@exemplo.com` e a senha impressa.
+
 ## 2. Roteiro
 
 Escreva o roteiro na pasta temporária da sessão, **não** no repo, usando `scripts/qa_kit.py`
