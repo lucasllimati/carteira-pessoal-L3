@@ -228,6 +228,7 @@ class TradeRow(_Timestamps, Base):
         UniqueConstraint("portfolio_id", "id"),
         Index(None, "user_id", "portfolio_id", "trade_date"),
         Index(None, "user_id", "portfolio_id", "ticker"),
+        Index(None, "import_id"),  # desfazer a importação não varre a tabela
         ForeignKeyConstraint(
             ["user_id", "portfolio_id"], ["portfolios.user_id", "portfolios.id"], ondelete="CASCADE"
         ),

@@ -1,5 +1,7 @@
 # apps/api/migrations/versions: histórico do schema
 
+A numeração pula a `0042`: o número ficou com um PR que não entrou, e a `0043` aponta direto para a `0041`. Não reaproveite números; a próxima revisão segue a maior que existe.
+
 | Arquivo | Revisão | O que faz |
 | --- | --- | --- |
 | `20261116_0001_create_users_sessions_imports_trades.py` | `0001` | Cria `users`, `sessions`, `imports` e `trades` com chaves, índices por `user_id`, `UNIQUE (user_id, dedupe_key)`, `UNIQUE (user_id, file_sha256)` e checks de valores. |
@@ -48,3 +50,4 @@ Ao criar uma migração, adicione a linha aqui e atualize `docs/architecture/mod
 | `20261209_0041_key_checks.py` | `0041` | `key_checks`: impressão (HMAC de um texto fixo) da `APP_HASH_KEY`, para os comandos do administrador notarem uma chave errada |
 | `20261209_0043_finance_attachments.py` | `0043` | `finance_attachments`: comprovantes dos lançamentos de Finanças (conteúdo cifrado, tipo e tamanho com check, sem o nome do arquivo; cascata com o lançamento e a pessoa) |
 | `20261209_0044_passkeys.py` | `0044` | `passkeys` (credencial WebAuthn: id único global com até 1023 bytes, chave pública COSE, contador, nome, sincronizada, último uso; FK da pessoa em cascata) e `passkey_challenges` (desafio de uso único de cadastro ou login, SHA-256 do token do cookie, índices em `user_id` e `expires_at`). Revisa a `0043` |
+| `20261214_0045_trades_import_index.py` | `0045` | Índice em `trades.import_id`, a única FK de importação sem índice: desfazer a importação não varre a tabela (revisão DE-7) |

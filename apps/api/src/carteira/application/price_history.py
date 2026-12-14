@@ -13,6 +13,12 @@
   fechamento que veio: o provedor pode publicar o pregão de ontem com atraso.
 - Ativo vendido só precisa de preço até a venda (`last`).
 - Pedido que falhou não marca o intervalo: a próxima visita tenta de novo.
+- Resposta vazia (ativo deslistado, código errado) também não marca, mas fica lembrada
+  na memória do processo até o fim do dia (`EMPTY_ANSWERS`, só ticker e moeda): não é
+  pedida de novo a cada tela. Vale só quando o intervalo inclui dias já publicados; o
+  vazio dos últimos `SETTLE_DAYS` é atraso do provedor e continua sendo pedido. O preço
+  de um dia pedido no formulário (`close_on`) não usa nem grava esse cache: ali a
+  pessoa pede de propósito, e um código novo ou corrigido precisa de resposta na hora.
 - Leitura: a parte diária da série (últimos 5 anos) num intervalo só; a parte semanal,
   só o último fechamento até cada ponto (`MAX_STALE_DAYS` antes), no máximo uma linha
   por ponto e ativo: nunca o histórico inteiro de cada ativo.
@@ -31,6 +37,8 @@ type Key = tuple[str, Currency]
 HISTORY_START = date(2000, 1, 1)
 SETTLE_DAYS = 3
 _DAY = timedelta(days=1)
+# Ativo e moeda cuja resposta veio vazia, com o dia em que veio (cache negativo de um dia).
+EMPTY_ANSWERS: dict[Key, date] = {}
 
 
 class PriceStore(Protocol):
@@ -59,6 +67,8 @@ def closes_for(
     wanted: Mapping[str, tuple[Currency, date | None]],
     points: Sequence[date],
     today: date,
+    *,
+    remember_empty: bool = True,
 ) -> dict[str, dict[date, Decimal]]:
     """Fechamentos perto de cada ponto, por ativo; com o provedor, completa o cache.
 
@@ -73,7 +83,7 @@ def closes_for(
             ticker: (currency, yesterday if last is None else min(last, yesterday))
             for ticker, (currency, last) in wanted.items()
         }
-        _fill(store, provider, ends, today)
+        _fill(store, provider, ends, today, remember_empty=remember_empty)
     keys = [(ticker, currency) for ticker, (currency, _) in wanted.items()]
     first_daily = daily_start(today)
     daily = [point for point in points if point >= first_daily]
@@ -96,7 +106,17 @@ def _fill(
     provider: PriceHistoryProvider,
     ends: Mapping[str, tuple[Currency, date]],
     today: date,
+    *,
+    remember_empty: bool,
 ) -> None:
+    if remember_empty:
+        for key in [key for key, day in EMPTY_ANSWERS.items() if day != today]:
+            EMPTY_ANSWERS.pop(key, None)
+        ends = {
+            ticker: value
+            for ticker, value in ends.items()
+            if EMPTY_ANSWERS.get((ticker, value[0])) != today
+        }
     covered = store.coverages((ticker, currency) for ticker, (currency, _) in ends.items())
     heads: dict[str, tuple[Currency, date, date]] = {}
     tails: dict[str, tuple[Currency, date, date]] = {}
@@ -116,6 +136,8 @@ def _fill(
                 continue
             currency, low, high = request
             kept = {day: close for day, close in prices.items() if low <= day <= high}
+            if remember_empty and not kept and low <= settled:
+                EMPTY_ANSWERS[ticker, currency] = today
             store.save(ticker, currency, kept, _covered(low, high, kept, settled))
 
 
@@ -166,7 +188,14 @@ def close_on(
     atraso de publicação): se o provedor falhou, não devolve o que outra pessoa da
     instalação deixou no cache."""
     last_closed = min(day, today - _DAY)
-    closes = closes_for(store, provider, {ticker: (currency, None)}, [last_closed], today)
+    closes = closes_for(
+        store,
+        provider,
+        {ticker: (currency, None)},
+        [last_closed],
+        today,
+        remember_empty=False,
+    )
     covered = store.coverages([(ticker, currency)]).get((ticker, currency))
     if covered is None or covered[1] < min(last_closed, today - timedelta(days=SETTLE_DAYS)):
         return None

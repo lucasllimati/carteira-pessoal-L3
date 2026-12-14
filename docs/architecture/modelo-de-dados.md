@@ -185,7 +185,7 @@ Ledger de compras e vendas: a fonte da verdade. Posição, preço médio e resul
 | is_settlement_date | BOOLEAN | não | P3 | `true` quando a data é a da liquidação (extrato de Movimentação), não a do pregão: o mês do IR fica como estimativa. Padrão `false`; a importação do extrato marca e a correção da data por outra fonte (`retime_trade`) desmarca. Desde a 0008 (backfill: o que veio do extrato) |
 
 - **Únicos:** `uq_trades__portfolio_id_dedupe_key` (idempotência) e `uq_trades__portfolio_id_id` (alvo da FK das taxas de nota, desde a 0029)
-- **Índices:** `ix_trades__user_id_portfolio_id_trade_date`, `ix_trades__user_id_portfolio_id_ticker` (por ticker desde a 0009; com a carteira desde a 0011)
+- **Índices:** `ix_trades__user_id_portfolio_id_trade_date`, `ix_trades__user_id_portfolio_id_ticker` (por ticker desde a 0009; com a carteira desde a 0011), `ix_trades__import_id` (desde a 0045: desfazer a importação sem varrer a tabela)
 - **Linha do arquivo corrigida:** `edited_at` (TIMESTAMPTZ, nulo; desde a 0019) marca a correção feita pela pessoa; id, `import_id` e `dedupe_key` ficam (reimportar acha a linha e não traz a versão do arquivo de volta). Data corrigida de uma liquidação passa a valer como pregão.
 - **Origem:** conectores `template_csv` e `b3_negociacao` via `POST /imports`, ou lançamento manual (`POST /trades`, `import_id` nulo). Todos editáveis e excluíveis (`PUT`/`DELETE /trades/{id}`); o do arquivo excluído deixa a chave em `import_exclusions`.
 - **Nota de corretagem (ADR 0017):** aplicar uma nota grava em `fees` a parte dos custos de cada negócio e passa a data de liquidação para a do pregão; a `dedupe_key` não muda, e outra fonte que traga o pregão não apaga a taxa.
@@ -263,7 +263,7 @@ Linha de arquivo (negociação ou provento) que a pessoa excluiu (desde a 0019):
 | created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
 
 - **Únicos:** `uq_import_exclusions__portfolio_id_kind_dedupe_key`
-- **Uso:** `existing_keys` de negociações e de proventos inclui as chaves excluídas, então a importação as pula sem mudar o resto do fluxo. Desfazer a importação não as apaga.
+- **Uso:** `existing_keys` de negociações e de proventos inclui as chaves excluídas, então a importação as pula sem mudar o resto do fluxo; `count_excluded` conta quantas linhas do arquivo foram puladas assim, e o resultado ganha um aviso em `notes`. Desfazer a importação não as apaga.
 - **LGPD:** na exportação v14 (carteira, tipo, chave e data); apagar a conta ou a carteira apaga (cascade). O downgrade da 0019 só esquece as chaves (as linhas já tinham saído).
 
 ## `brokerage_notes`

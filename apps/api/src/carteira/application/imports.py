@@ -216,7 +216,9 @@ def import_file(
     # Os ativos do arquivo (novos e os que mudaram de data) fecham; erro desfaz tudo.
     revalidate(repo, user_id, {trade.ticker for trade in trades})
     repos.audit.record(user_id, "import.created", f"{safe_name}: {inserted} lançamento(s) novo(s)")
-    notes = _source_notes(match, statement_first=True)
+    notes = _source_notes(match, statement_first=True) + _excluded_note(
+        repo.count_excluded(user_id, "trade", keys)
+    )
     return ImportResult(
         import_id=row.id,
         source=source,
@@ -310,7 +312,11 @@ def _import_statement(  # noqa: PLR0917 - etapa interna de import_file
             ImportCount("fixed_income", len(parsed.fixed_income), fixed),
         ),
         skipped=tuple(sorted(parsed.skipped.items(), key=lambda item: (-item[1], item[0]))),
-        notes=_statement_notes(parsed, positions),
+        notes=_statement_notes(parsed, positions)
+        + _excluded_note(
+            repo.count_excluded(user_id, "trade", dedupe_keys(parsed.trades))
+            + repos.income.count_excluded(user_id, "income", income_dedupe_keys(parsed.income))
+        ),
     )
 
 
@@ -455,6 +461,16 @@ def _source_notes(match: SourceMatch, *, statement_first: bool) -> tuple[str, ..
             "Lançamentos para não contar duas vezes."
         )
     return tuple(notes)
+
+
+def _excluded_note(count: int) -> tuple[str, ...]:
+    """Linhas que a pessoa excluiu antes não voltam; sem o aviso pareceriam duplicadas."""
+    if not count:
+        return ()
+    return (
+        f"{count} linha(s) que você excluiu antes não voltaram. Se quiser alguma de volta, "
+        "lance à mão em Compras e vendas ou em Proventos.",
+    )
 
 
 def _holding_ref(product: str) -> str:
