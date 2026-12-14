@@ -31,6 +31,7 @@
 | `aluguel` | `/aluguel` | Aluguel de ações pelas notas de empréstimo ([README](aluguel/README.md)). |
 | `favicon.ico` | — | Ícone da aba do navegador. |
 | `manifest.ts` | `/manifest.webmanifest` | Web app manifest (convenção do Next): nome "Carteira Pessoal", nome curto "Carteira", abre em `/` em tela cheia (`standalone`), `pt-BR`, cores do fundo do Mata claro (`APP_BACKGROUND` de `lib/theme.ts`) e os ícones de `public/icons` (192, 512, SVG e maskable). Sem service worker: nada fica guardado para uso offline. |
+| `tokens.test.ts` | — | Lê o `globals.css` e confere, em cada tema, que `--gain` e `--loss` têm 5:1 ou mais em `--surface`, `--bg` e `--mist` (texto de 12 px; revisão 2026-12-14). |
 | `manifest.test.ts` | — | Testes Vitest do manifest: campos, cores iguais ao `--bg` de `globals.css` e cada ícone existente com o tamanho declarado (lê o cabeçalho do PNG), além do `apple-icon.png` de 180 px. |
 | `apple-icon.png` | — | Ícone 180×180 da tela inicial do iPhone (convenção do Next: vira o `<link rel="apple-touch-icon">`); fundo cheio, o mesmo desenho de `public/icons`. |
 
