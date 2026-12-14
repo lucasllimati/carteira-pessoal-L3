@@ -30,7 +30,7 @@ import { StaleQuotes } from "@/components/stale-quotes";
 import { useResource, type Resource } from "@/components/use-resource";
 import { EvolutionCard } from "@/components/value-evolution-card";
 import { useConcentrationLimits } from "@/components/use-concentration-limits";
-import { CollapsedIfEmpty } from "@/components/card";
+import { CollapsedIfEmpty, Pulse } from "@/components/card";
 import { BackupNotice } from "@/components/backup-notice";
 import { SharedNotice } from "@/components/shared-notice";
 import { AssumptionsReview } from "@/components/assumptions-review";
@@ -551,7 +551,9 @@ function IncomeCard({
           Ver tudo
         </Link>
       </div>
-      {state.kind === "loading" && <div className="bg-mist h-36 animate-pulse rounded-xl" />}
+      {state.kind === "loading" && (
+        <Pulse label="Carregando os proventos…" className="bg-mist h-36 rounded-xl" />
+      )}
       {state.kind === "error" && (
         <LoadError message={state.message} onRetry={reload} className="bg-mist" />
       )}

@@ -11,6 +11,7 @@ import type { WatchItem } from "@/lib/api";
 import type { CurrencyCode } from "@/lib/format";
 import { formatMoney, formatPercent, isNegative } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
+import { Pulse } from "@/components/card";
 
 const REMOVE =
   "text-muted hover:text-loss focus-visible:outline-brand rounded-full px-2 py-1 text-xs font-semibold focus-visible:outline-2";
@@ -47,7 +48,9 @@ export function WatchlistCard({
         </p>
       </div>
       <AddForm currency={currency} onSaved={reload} />
-      {state.kind === "loading" && <div className="bg-mist h-16 animate-pulse rounded-xl" />}
+      {state.kind === "loading" && (
+        <Pulse label="Carregando a lista de observação…" className="bg-mist h-16 rounded-xl" />
+      )}
       {state.kind === "error" && (
         <LoadError message={state.message} onRetry={reload} className="bg-mist" />
       )}

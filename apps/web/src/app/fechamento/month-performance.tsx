@@ -43,7 +43,9 @@ export function MonthPerformance({ month, hidden }: { month: string; hidden: boo
           {!quotes ? (
             <dd className="text-muted text-sm">Ligue as cotações para ver.</dd>
           ) : returns.state.kind === "loading" ? (
-            <dd className="bg-mist h-7 w-24 animate-pulse rounded" aria-label="Carregando" />
+            <dd className="bg-mist h-7 w-24 animate-pulse rounded">
+              <span className="sr-only">Carregando…</span>
+            </dd>
           ) : returns.state.kind === "error" ? (
             <dd>
               <LoadError message={returns.state.message} onRetry={returns.reload} />
@@ -85,7 +87,9 @@ export function MonthPerformance({ month, hidden }: { month: string; hidden: boo
         <div className={TILE}>
           <dt className="text-muted text-sm">Patrimônio no fim do mês, pelo custo</dt>
           {netWorth.state.kind === "loading" ? (
-            <dd className="bg-mist h-7 w-28 animate-pulse rounded" aria-label="Carregando" />
+            <dd className="bg-mist h-7 w-28 animate-pulse rounded">
+              <span className="sr-only">Carregando…</span>
+            </dd>
           ) : netWorth.state.kind === "error" ? (
             <dd>
               <LoadError message={netWorth.state.message} onRetry={netWorth.reload} />

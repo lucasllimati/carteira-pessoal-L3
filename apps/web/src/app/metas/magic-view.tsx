@@ -338,7 +338,8 @@ function Chip({
 
 function Skeleton() {
   return (
-    <div role="status" aria-label="Carregando metas" className="flex animate-pulse flex-col gap-4">
+    <div role="status" className="flex animate-pulse flex-col gap-4">
+      <span className="sr-only">Carregando as metas…</span>
       <div className="bg-surface h-12 rounded-2xl" />
       <div className="bg-surface h-28 rounded-2xl" />
       <div className="bg-surface h-72 rounded-2xl" />

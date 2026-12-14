@@ -15,6 +15,7 @@ import {
   netWorthChange,
   netWorthColumns,
 } from "@/lib/net-worth-history";
+import { Pulse } from "@/components/card";
 
 /** Patrimônio total em reais no fim de cada mês, nos últimos 12. Só leitura. */
 export function NetWorthHistoryCard({
@@ -62,7 +63,9 @@ export function NetWorthHistoryCard({
           hoje.
         </p>
       </div>
-      {state.kind === "loading" && <div className="bg-mist h-56 animate-pulse rounded-xl" />}
+      {state.kind === "loading" && (
+        <Pulse label="Carregando o histórico do patrimônio…" className="bg-mist h-56 rounded-xl" />
+      )}
       {state.kind === "error" && (
         <LoadError message={state.message} onRetry={reload} className="bg-mist" />
       )}

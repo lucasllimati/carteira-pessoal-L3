@@ -26,6 +26,7 @@ import {
   isNegative,
   toChartNumber,
 } from "@/lib/format";
+import { Pulse } from "@/components/card";
 
 type View = "value" | "gain";
 const VIEWS: { value: View; label: string }[] = [
@@ -132,7 +133,9 @@ export function EvolutionCard({
           </div>
         </div>
       </div>
-      {state.kind === "loading" && <div className="bg-mist h-56 animate-pulse rounded-xl" />}
+      {state.kind === "loading" && (
+        <Pulse label="Carregando a evolução…" className="bg-mist h-56 rounded-xl" />
+      )}
       {state.kind === "error" && (
         <LoadError message={state.message} onRetry={reload} className="bg-mist" />
       )}
