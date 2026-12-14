@@ -101,13 +101,20 @@ def compose_container(service: str = "db") -> str:
     return _container(container[0])
 
 
+# Cache público de fechamentos (ADR 0006): rebuscado pelo app, e a cobertura vai junto
+# para o restaurado não achar que já tem a série (DE-13). As tabelas ficam, vazias.
+CACHE_TABLES = ("price_history", "price_coverage")
+
+
 def dump(container: str, *, user: str, database: str) -> bytes:
-    """`pg_dump --format=custom` (comprimido), sem dono nem permissões no arquivo."""
+    """`pg_dump --format=custom` (comprimido), sem dono nem permissões no arquivo e sem os
+    dados do cache público de preços."""
     data = _run(
         [
             "docker", "exec", _container(container), "pg_dump", "--format=custom",
             "--no-owner", "--no-privileges", f"--username={_identifier(user, 'Usuário')}",
             f"--dbname={_identifier(database, 'Banco')}",
+            *(f"--exclude-table-data={table}" for table in CACHE_TABLES),
         ],
         what="O pg_dump",
     )  # fmt: skip

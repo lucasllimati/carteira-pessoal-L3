@@ -1,7 +1,8 @@
 """Gravação e retenção na pasta (só sistema de arquivos) e, com Docker, dump, conferência
 num container descartável e restauração (PostgreSQL real)."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -9,8 +10,9 @@ from sqlalchemy.orm import Session, sessionmaker
 from testcontainers.community.postgres import PostgresContainer
 
 from carteira.adapters import postgres_backup
-from carteira.adapters.persistence.repositories import UserRepository
+from carteira.adapters.persistence.repositories import PriceHistoryRepository, UserRepository
 from carteira.core.backup import BackupError, backup_name
+from carteira.domain.money import Currency
 
 NOW = datetime(2026, 11, 23, 6, 0, tzinfo=UTC)
 
@@ -100,6 +102,29 @@ def test_dump_check_and_restore_round_trip(
     assert data.startswith(b"PGDMP")
     assert (check.counts["users"], check.counts["portfolios"]) == (1, 1)
     assert check.migration
+
+
+@pytest.mark.integration
+def test_the_dump_leaves_out_the_public_price_cache(
+    postgres_container: PostgresContainer, session_factory: sessionmaker[Session]
+) -> None:
+    """DE-13: fechamentos públicos e a cobertura deles ficam fora (as tabelas, vazias,
+    ficam). Sem a cobertura junto, o restaurado acharia que já tem a série e nunca a
+    buscaria de novo."""
+    day = date(2026, 3, 2)
+    with session_factory.begin() as session:
+        UserRepository(session).add("cache@example.com", "hash-qualquer")
+        PriceHistoryRepository(session).save("ITSA4", Currency.BRL, {day: Decimal(10)}, (day, day))
+
+    data = postgres_backup.dump(
+        container_id(postgres_container),
+        user=postgres_container.username,
+        database=postgres_container.dbname,
+    )
+    check = postgres_backup.restore_check(data)
+
+    assert (check.counts["price_history"], check.counts["price_coverage"]) == (0, 0)
+    assert check.counts["users"] >= 1
 
 
 @pytest.mark.integration
