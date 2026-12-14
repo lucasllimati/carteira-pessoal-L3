@@ -40,6 +40,7 @@ from carteira.domain.income import (
     income_by_ticker,
     income_outlook,
     income_summary,
+    window_end,
     window_start,
     yield_on_cost,
 )
@@ -144,7 +145,7 @@ def income_overview(
             for month in month_range(first, max(current, _last_month(events, currency)))
         )
     received = [event for event in events if event.pay_date <= today]
-    trailing = income_by_ticker(received, since=window_start(today))
+    trailing = income_by_ticker(received, since=window_start(today), before=window_end(today))
     totals = income_by_ticker(received)
     tickers = [
         TickerIncome(

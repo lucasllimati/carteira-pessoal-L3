@@ -122,7 +122,7 @@ function Content({ view }: { view: api.SharedView }) {
               note: summary?.unrealized_profit != null ? undefined : "precisa de cotações",
             },
             {
-              label: "Proventos em 12 meses",
+              label: "Proventos em 12 meses fechados",
               value: received ? money(received.last_12_months) : "—",
               note: received ? `média por mês: ${money(received.monthly_average)}` : undefined,
             },

@@ -259,7 +259,7 @@ export function NetWorthCard({
                 : (financeHint ??
                   (coverage === null
                     ? "Precisa de gastos em Finanças e de proventos recebidos."
-                    : "dos seus gastos médios (média de 12 meses de proventos)"))
+                    : "dos seus gastos médios (média dos 12 meses fechados de proventos)"))
             }
           />
         </dl>

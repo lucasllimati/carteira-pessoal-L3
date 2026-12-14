@@ -525,7 +525,7 @@ function IncomeCard({
         <>
           <dl className="grid grid-cols-2 gap-4">
             <div>
-              <dt className="text-muted text-sm">Últimos 12 meses</dt>
+              <dt className="text-muted text-sm">12 meses fechados</dt>
               <dd className="font-display text-2xl font-semibold tabular-nums">
                 {formatMoney(summary.last_12_months, currency, hidden)}
               </dd>

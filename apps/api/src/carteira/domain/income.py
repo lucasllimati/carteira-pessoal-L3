@@ -81,11 +81,13 @@ def income_by_month(events: Iterable[IncomeEvent]) -> dict[tuple[YearMonth, Curr
 
 
 def income_by_ticker(
-    events: Iterable[IncomeEvent], since: date | None = None
+    events: Iterable[IncomeEvent], since: date | None = None, before: date | None = None
 ) -> dict[tuple[str, Currency], Money]:
     totals: dict[tuple[str, Currency], Money] = {}
     for event in events:
         if since is not None and event.pay_date < since:
+            continue
+        if before is not None and event.pay_date >= before:
             continue
         key = (event.ticker, event.amount.currency)
         totals[key] = totals.get(key, Money.zero(event.amount.currency)) + event.amount
@@ -93,8 +95,13 @@ def income_by_ticker(
 
 
 def window_start(today: date) -> date:
-    """Primeiro dia da janela de 12 meses que termina no mês de `today`."""
-    return YearMonth.from_date(today).shift(1 - _WINDOW_MONTHS).first_day()
+    """Primeiro dia da janela dos 12 meses fechados (os 12 antes do mês de `today`)."""
+    return YearMonth.from_date(today).shift(-_WINDOW_MONTHS).first_day()
+
+
+def window_end(today: date) -> date:
+    """Primeiro dia do mês em curso: a janela fechada vai até o dia anterior."""
+    return YearMonth.from_date(today).first_day()
 
 
 def income_summary(events: Iterable[IncomeEvent], today: date) -> dict[Currency, IncomeSummary]:
@@ -113,7 +120,7 @@ def income_summary(events: Iterable[IncomeEvent], today: date) -> dict[Currency,
             continue
         month = YearMonth.from_date(event.pay_date)
         bucket["total"] += event.amount
-        if start <= event.pay_date:
+        if start <= event.pay_date and month != current:
             bucket["window"] += event.amount
         if month == current:
             bucket["this"] += event.amount
