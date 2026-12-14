@@ -1,5 +1,33 @@
 # Changelog
 
+## [1.70.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.69.0...v1.70.0) (2026-12-14)
+
+
+### Features
+
+* simulador parte do CDI e do IPCA de 12 meses ([986cebc](https://github.com/lucasllimati/carteira-pessoal-L3/commit/986cebca7daada8b516d43c9a64dc208ab4cf0d2))
+* simulator starts from the recent CDI and the 12-month IPCA ([89134eb](https://github.com/lucasllimati/carteira-pessoal-L3/commit/89134eb8dc9e96923dd26e3dca4b52ba2bd97baf))
+* **web:** "Lançar a compra de X" quando a importação não tem a compra ([3c8f38a](https://github.com/lucasllimati/carteira-pessoal-L3/commit/3c8f38acd4426207d72cea5032b5933cca6d7cbf))
+* **web:** convite único para ligar as cotações ([f747dfd](https://github.com/lucasllimati/carteira-pessoal-L3/commit/f747dfd9ee4b7025829784c4e7e7942692de5b29))
+* **web:** glossary acronyms and an explained DARF card ([bd9aa8b](https://github.com/lucasllimati/carteira-pessoal-L3/commit/bd9aa8b1e19ce1e5de5ebe13ca0f5c5d822eea5f))
+* **web:** offer "Lançar a compra de X" when an import lacks the buy ([e0fbf60](https://github.com/lucasllimati/carteira-pessoal-L3/commit/e0fbf60ea61b8c9373a89e37baccb7a8b77eab59))
+* **web:** siglas no glossário e DARF explicado ([95427fc](https://github.com/lucasllimati/carteira-pessoal-L3/commit/95427fc947455fa6fd9b6cc6008ffcd7809dd9a7))
+* **web:** single quotes invite with the same privacy notice ([4175c54](https://github.com/lucasllimati/carteira-pessoal-L3/commit/4175c546625b1c5e7997ab4a8ae8a4096e3fc120))
+
+
+### Bug Fixes
+
+* **api:** require the anti-CSRF header on GET /market/premises ([4a393a0](https://github.com/lucasllimati/carteira-pessoal-L3/commit/4a393a03f28ad633f51da40cf1d51422c9cfc911))
+* **web:** "chega em" da meta com meses fechados e uma base só ([8d4f526](https://github.com/lucasllimati/carteira-pessoal-L3/commit/8d4f5268e1f00ecbace8d7c7a87c9ba92969fdb7))
+* **web:** "Comprar para rebalancear" segue a regra de classe do plano de aporte ([40fd01c](https://github.com/lucasllimati/carteira-pessoal-L3/commit/40fd01c14eb7f8d4f2e949e87fe480bb2e223e66))
+* **web:** buy list follows the contribution plan's class rule ([9872dfb](https://github.com/lucasllimati/carteira-pessoal-L3/commit/9872dfb47722367d0fe046890622a2d9105fec80))
+* **web:** first round of fixes from the role reviews ([8415a83](https://github.com/lucasllimati/carteira-pessoal-L3/commit/8415a83c6d8ea34075802e7785b70919b95f91b3))
+* **web:** goal arrival uses closed months and one value basis ([ed786cc](https://github.com/lucasllimati/carteira-pessoal-L3/commit/ed786cc5946a8a0640c100d62620a986dfb628c4))
+* **web:** name the value basis where it changes ([4c2c8d6](https://github.com/lucasllimati/carteira-pessoal-L3/commit/4c2c8d6257e98a559f1e3aaa4267eb7b2de667a2))
+* **web:** nome da base onde o valor muda (pelo custo, preço + vendas) ([9f6534f](https://github.com/lucasllimati/carteira-pessoal-L3/commit/9f6534f80ae5cafaac53e586e49ac722b3b3a2a6))
+* **web:** primeira rodada de correções da revisão por papéis ([c2a7068](https://github.com/lucasllimati/carteira-pessoal-L3/commit/c2a7068633853af03a8bbd20ad65b1ef7efbf347))
+* **web:** simulator text when only the CDI arrives ([5f5b4f3](https://github.com/lucasllimati/carteira-pessoal-L3/commit/5f5b4f3e6445bab2a30ee58bb9a410cb4b6667c8))
+
 ## [1.69.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.68.0...v1.69.0) (2026-12-13)
 
 
