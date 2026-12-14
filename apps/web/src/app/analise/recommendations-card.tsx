@@ -3,7 +3,7 @@
 import { TermHint } from "@/components/term-hint";
 import Link from "next/link";
 
-import { buyRecommendations } from "@/lib/analysis";
+import { buyRecommendations, type ClassGap } from "@/lib/analysis";
 import type { Position } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
 
@@ -16,14 +16,16 @@ import { BTN_LINK } from "@/components/ui";
  */
 export function RecommendationsCard({
   positions,
+  classes,
   hidden,
   quotes,
 }: {
   positions: Position[];
+  classes: readonly ClassGap[];
   hidden: boolean;
   quotes: boolean;
 }) {
-  const rows = buyRecommendations(positions);
+  const rows = buyRecommendations(positions, classes);
   const hasTargets = positions.some((p) => p.target_pct !== null);
   return (
     <section
@@ -39,7 +41,8 @@ export function RecommendationsCard({
             <TermHint term="Rebalancear" className="text-muted" />
           </div>
           <p className="text-muted text-sm">
-            Abaixo da meta na classe e sem passar do preço teto, pelo que falta.
+            Abaixo da meta na classe e sem passar do preço teto, pelo que falta. Como no plano de
+            aporte, classe que já chegou à meta fica de fora.
           </p>
         </div>
         <Link href="/carteira" className={BTN_LINK}>

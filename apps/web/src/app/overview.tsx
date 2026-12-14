@@ -187,7 +187,7 @@ export function Overview() {
           quotes={quotes}
           limits={limits}
         />
-        <TopRecommendationsCard positions={positions} hidden={hidden} />
+        <TopRecommendationsCard positions={positions} classes={classes} hidden={hidden} />
         <AlertsCard
           alerts={portfolioAlerts({
             positions: data.positions,
