@@ -212,9 +212,11 @@ Proventos recebidos (dividendos, JCP, rendimentos de FII), manuais ou do Excel d
 | origin | VARCHAR(8) | não | P3 | `manual`, `import` ou `auto` (estimado do anúncio público da B3, ADR 0011); desde a 0015 |
 | gross_amount | NUMERIC(20,2) | sim | P2 | Bruto antes do IRRF, só nos estimados (`amount` é o líquido; ≥ amount) |
 | edited_at | TIMESTAMPTZ | sim | P3 | Provento corrigido pela pessoa (desde a 0019): o do arquivo mantém id, importação e chave; o manual ganha a chave dos campos novos |
+| per_share | NUMERIC(20,10) | sim | P2 | Valor por cota do lançado à mão (desde a 0047, ADR 0023). Com ele, `quantity` é a posição no fim de `ex_date` e `amount` = por cota vezes quantidade, refeitos em toda escrita no ledger do ativo; só no `manual` com data com e quantidade (check `ck_income_events__per_share_manual`) |
 
 - **Únicos:** `uq_income_events__portfolio_id_dedupe_key` · **Índices:** `ix_income_events__user_id_portfolio_id_pay_date` e `ix_income_events__import_id` (desfazer importação em cascata)
 - **Derivados:** indicadores, série mensal, ranking e yield on cost (`GET /income`)
+- **Refeito do ledger (ADR 0023):** nas linhas por cota, `quantity`, `amount` e `dedupe_key` acompanham o ledger; sem cotas na data com a linha fica como está e a central de inconsistências avisa
 
 ## `income_auto_dismissals`
 

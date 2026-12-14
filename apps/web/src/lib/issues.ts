@@ -1,5 +1,5 @@
 import type { PortfolioIssue } from "./api";
-import { formatDate, formatPrice, formatShare } from "./format";
+import { formatDate, formatPrice, formatQuantity, formatShare } from "./format";
 
 export type IssueText = { title: string; detail: string };
 
@@ -33,12 +33,29 @@ export function describeIssue(issue: PortfolioIssue, hidden = false): IssueText 
         detail: `Em ${formatDate(issue.trade_date ?? "")}, ${price(issue.price)} por ação, ${formatShare(deviation.replace("-", ""))} ${direction} do fechamento do dia (${price(issue.close)}).`,
       };
     }
+    case "income_without_position":
+      return {
+        title: "Provento sem cotas na data com",
+        detail: `${issue.ticker} pago em ${formatDate(issue.pay_date ?? "")}: em ${formatDate(issue.ex_date ?? "")} a carteira não tinha cotas. O valor ficou como estava; confira o lançamento ou exclua o provento.`,
+      };
+    case "income_quantity_mismatch":
+      return {
+        title: "Provento do extrato não bate com a carteira",
+        detail: `${issue.ticker} pago em ${formatDate(issue.pay_date ?? "")}: o extrato pagou por ${formatQuantity(issue.quantity ?? "0", hidden)} cotas e a carteira tem ${formatQuantity(issue.held ?? "0", hidden)}. Falta lançar alguma compra ou venda?`,
+      };
   }
 }
 
 /** Os que mudam o preço médio primeiro, depois os de preço; dentro de cada, pelo código. */
 export function sortIssues(items: readonly PortfolioIssue[]): PortfolioIssue[] {
-  const rank = { ticker_change: 0, cost_pending: 1, zero_cost: 2, price_outlier: 3 } as const;
+  const rank = {
+    ticker_change: 0,
+    cost_pending: 1,
+    zero_cost: 2,
+    price_outlier: 3,
+    income_without_position: 4,
+    income_quantity_mismatch: 5,
+  } as const;
   return [...items].sort(
     (a, b) =>
       rank[a.kind] - rank[b.kind] ||

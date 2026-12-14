@@ -28,6 +28,7 @@ import {
   formatDate,
   formatMoney,
   formatPercent,
+  formatPerUnit,
   formatQuantity,
   toChartNumber,
 } from "@/lib/format";
@@ -570,6 +571,13 @@ function EventRow({
               : ", registrado à mão"}
         </p>
         {event.edited_at && <EditedBadge />}
+        {event.per_share && event.quantity && (
+          <p className="text-muted text-xs">
+            {formatPerUnit(event.per_share, event.currency, hidden)} por cota ×{" "}
+            {formatQuantity(event.quantity, hidden)} na data com. Muda sozinho se você corrigir as
+            compras.
+          </p>
+        )}
         {event.source === "auto" && (
           <p className="text-muted text-xs">
             <span className="bg-mist text-ink mr-1.5 rounded-full px-2 py-0.5 font-medium">

@@ -530,7 +530,13 @@ export type TradeInput = {
 export const listTrades = () => request<TradeItem[]>("/trades");
 
 // Central de inconsistências (Posições): o que deixa o preço médio ou o resultado errado.
-export type PortfolioIssueKind = "cost_pending" | "zero_cost" | "ticker_change" | "price_outlier";
+export type PortfolioIssueKind =
+  | "cost_pending"
+  | "zero_cost"
+  | "ticker_change"
+  | "price_outlier"
+  | "income_without_position"
+  | "income_quantity_mismatch";
 export type PortfolioIssue = {
   kind: PortfolioIssueKind;
   ticker: string;
@@ -543,6 +549,12 @@ export type PortfolioIssue = {
   currency: CurrencyCode | null;
   close: string | null;
   deviation: string | null;
+  /** Avisos de provento (ADR 0023): o provento, as datas, a quantidade gravada e a da carteira. */
+  income_id: string | null;
+  pay_date: string | null;
+  ex_date: string | null;
+  quantity: string | null;
+  held: string | null;
 };
 export type PortfolioIssues = { items: PortfolioIssue[]; prices_checked: boolean };
 /** Com `quotes`, compara os preços com os fechamentos (só os códigos saem). */
@@ -663,6 +675,8 @@ export type IncomeEventItem = {
   source: "manual" | "import" | "auto";
   /** Só nos estimados: o bruto antes do IR retido; `amount` é o líquido. */
   gross_amount: string | null;
+  /** Lançado por cota (ADR 0023): o total acompanha a posição na data com. */
+  per_share: string | null;
   import_file_name: string | null;
   created_at: string;
   /** Provento corrigido pela pessoa. */
@@ -705,11 +719,13 @@ export type IncomeAnnounced = {
   amount: string | null;
 };
 
+/** O total (`amount`) ou o valor por cota com a data com (`per_share`); nunca os dois. */
 export type IncomeInput = {
   pay_date: string;
   ticker: string;
   kind: IncomeKind;
-  amount: string;
+  amount?: string | null;
+  per_share?: string | null;
   currency: CurrencyCode;
   ex_date?: string | null;
   quantity?: string | null;

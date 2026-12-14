@@ -6,13 +6,18 @@ separados. "Últimos 12 meses" são os 12 meses do calendário terminando no mê
 
 **Recebido** é o que tem pagamento até hoje; o que ainda vai cair (anunciado ou estimado
 com data futura) fica fora dos totais e aparece como "a receber".
+
+**Por cota** (ADR 0023): o lançado à mão pode guardar o valor por cota com a data com.
+O total é por cota vezes a posição no fim da data com (`per_share_amount`) e é refeito
+(`rescale`) sempre que o ledger do ativo muda, como o resto que vem do ledger.
 """
 
+import uuid
 from collections import defaultdict
-from collections.abc import Collection, Iterable
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal, localcontext
+from decimal import ROUND_HALF_EVEN, Decimal, localcontext
 from enum import StrEnum
 
 from carteira.domain.calendar import YearMonth
@@ -43,6 +48,7 @@ class IncomeEvent:
     amount: Money
     ex_date: date | None = None
     quantity: Decimal | None = None
+    per_share: Decimal | None = None  # lançado por cota: o total acompanha a posição
 
     def __post_init__(self) -> None:
         require_business_date(self.pay_date, "Data de pagamento")
@@ -59,6 +65,13 @@ class IncomeEvent:
                 raise InvalidTransactionError("A data com não pode ser depois do pagamento.")
         if self.quantity is not None and (not self.quantity.is_finite() or self.quantity <= 0):
             raise InvalidTransactionError("Quantidade do provento deve ser positiva.")
+        if self.per_share is not None:
+            if not self.per_share.is_finite() or self.per_share <= 0:
+                raise InvalidTransactionError("Valor por cota deve ser positivo.")
+            if self.ex_date is None:
+                raise InvalidTransactionError("Provento por cota precisa da data com.")
+            if self.quantity is None:
+                raise InvalidTransactionError("Provento por cota precisa da quantidade.")
 
 
 @dataclass(frozen=True, slots=True)
@@ -233,3 +246,61 @@ def income_outlook(
                 )
             result[currency] = rows
     return result
+
+
+_CENT = Decimal("0.01")
+
+
+def per_share_amount(per_share: Decimal, quantity: Decimal) -> Decimal:
+    """Total de um provento por cota: por cota vezes a quantidade, em centavos (meio para o par)."""
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        return (per_share * quantity).quantize(_CENT, rounding=ROUND_HALF_EVEN)
+
+
+@dataclass(frozen=True, slots=True)
+class PerShareRow:
+    """Um provento por cota como está gravado."""
+
+    id: uuid.UUID
+    ticker: str
+    ex_date: date
+    per_share: Decimal
+    quantity: Decimal
+    amount: Decimal
+
+
+@dataclass(frozen=True, slots=True)
+class Rescaled:
+    id: uuid.UUID
+    quantity: Decimal
+    amount: Decimal
+
+
+@dataclass(frozen=True, slots=True)
+class RescalePlan:
+    changes: list[Rescaled]
+    without_position: list[uuid.UUID]  # sem cotas na data com: ficam como estão
+
+
+def rescale(rows: Sequence[PerShareRow], held: Mapping[tuple[str, date], Decimal]) -> RescalePlan:
+    """O que muda nos proventos por cota com a posição de hoje do ledger.
+
+    `held` é a quantidade no fim da data com, por ativo e data (ausente = zero). Sem
+    cotas, ou com um total que arredonda a zero centavo, a linha fica como está e é
+    devolvida em `without_position`: o valor não pode ser zero e apagar o que a pessoa
+    lançou seria pior que avisar.
+    """
+    changes: list[Rescaled] = []
+    without: list[uuid.UUID] = []
+    for row in rows:
+        quantity = held.get((row.ticker, row.ex_date), Decimal(0))
+        if quantity <= 0:
+            without.append(row.id)
+            continue
+        amount = per_share_amount(row.per_share, quantity)
+        if amount <= 0:
+            without.append(row.id)
+            continue
+        if quantity != row.quantity or amount != row.amount:
+            changes.append(Rescaled(row.id, quantity, amount))
+    return RescalePlan(changes, without)

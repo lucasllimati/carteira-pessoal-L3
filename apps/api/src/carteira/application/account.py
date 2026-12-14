@@ -78,7 +78,8 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v29: + comprovantes de Finanças listados (`finance.attachments`: lançamento, tipo,
 #      tamanho e data; o conteúdo se baixa na tela).
 # v30: + passkeys (`passkeys`: nome, quando, último uso, sincronizada; nunca a chave).
-EXPORT_VERSION: Final = 30
+# v31: + valor por cota dos proventos (`income_events.per_share`, ADR 0023).
+EXPORT_VERSION: Final = 31
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -253,6 +254,7 @@ def export_data(
                 "kind": row.kind,
                 "amount": str(row.amount),
                 "quantity": _plain(row.quantity) if row.quantity is not None else None,
+                "per_share": _plain(row.per_share) if row.per_share is not None else None,
                 "currency": row.currency,
                 "origin": row.origin,
                 "gross_amount": str(row.gross_amount) if row.gross_amount is not None else None,
