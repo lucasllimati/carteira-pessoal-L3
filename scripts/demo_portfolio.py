@@ -1,0 +1,440 @@
+"""Monta uma carteira de demonstração antiga e variada para testar o app à mão.
+
+Pessoa sintética com quase oito anos de histórico (2019-2026): ações (com unit, ganho,
+prejuízo, day trade, bonificação e desdobramento), FIIs, ETFs (inclusive de renda fixa),
+BDRs, stocks, ETFs no exterior, REITs, Tesouro, CDB, LCI, fundo, cripto, reserva de
+emergência, proventos mês a mês, preços teto, metas, objetivo, acompanhamento e um
+pouco de Finanças. Nada aqui é dado real.
+
+Só roda contra o próprio computador (127.0.0.1 ou localhost), de preferência o ambiente
+de QA (`bash .claude/skills/qa-browser/scripts/qa.sh db|build|api|web`):
+
+    uv run python scripts/demo_portfolio.py                 # web de QA em :3029
+    uv run python scripts/demo_portfolio.py --base http://127.0.0.1:3000
+
+Leva uns 10 minutos: a API aceita até 120 alterações por minuto por sessão, e o
+script espera quando chega no limite. Depois, entre com o e-mail e a senha impressos
+no fim. Rodar de novo com o mesmo e-mail
+recusa (a carteira já existe); use `--email` para criar outra pessoa.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+import urllib.error
+import urllib.request
+from collections import defaultdict
+from datetime import date
+from decimal import ROUND_HALF_EVEN, Decimal
+from typing import Any
+from urllib.parse import urlparse
+
+PASSWORD = "senha de demonstracao longa"  # noqa: S105 - pessoa sintética de demonstração
+HEADERS = {"X-Carteira-Client": "web", "Content-Type": "application/json"}
+LOCAL = {"127.0.0.1", "localhost", "::1"}
+TODAY = date(2026, 12, 13)
+CENT = Decimal("0.01")
+
+# (data, código, compra/venda, quantidade, preço, moeda). Fees fixas por moeda.
+TRADES: list[tuple[str, str, str, str, str, str]] = [
+    # Ações: aportes desde 2019, com venda com lucro, venda com prejuízo e day trade.
+    ("2019-03-12", "ITSA4", "buy", "500", "13.20", "BRL"),
+    ("2019-03-12", "BBAS3", "buy", "100", "48.90", "BRL"),
+    ("2019-08-07", "WEGE3", "buy", "80", "22.40", "BRL"),
+    ("2019-11-20", "TAEE11", "buy", "120", "30.10", "BRL"),
+    ("2020-03-18", "PETR4", "buy", "300", "14.80", "BRL"),
+    ("2020-03-18", "VALE3", "buy", "100", "38.50", "BRL"),
+    ("2020-06-10", "MGLU3", "buy", "200", "21.30", "BRL"),
+    ("2020-11-04", "EGIE3", "buy", "60", "42.00", "BRL"),
+    ("2021-02-09", "BBSE3", "buy", "150", "33.70", "BRL"),
+    ("2021-05-12", "ABEV3", "buy", "300", "17.80", "BRL"),
+    ("2021-08-18", "B3SA3", "buy", "200", "16.90", "BRL"),
+    ("2022-01-19", "MGLU3", "buy", "300", "6.10", "BRL"),
+    ("2022-06-15", "PETR4", "sell", "150", "29.40", "BRL"),
+    ("2022-09-14", "ITSA4", "buy", "300", "8.90", "BRL"),
+    ("2023-03-08", "MGLU3", "sell", "500", "3.20", "BRL"),
+    ("2023-07-12", "BBAS3", "buy", "60", "47.50", "BRL"),
+    ("2024-02-07", "WEGE3", "buy", "40", "36.80", "BRL"),
+    ("2024-04-10", "PETR4", "buy", "100", "41.20", "BRL"),
+    ("2024-04-10", "PETR4", "sell", "100", "42.05", "BRL"),
+    ("2024-09-11", "VALE3", "sell", "50", "61.30", "BRL"),
+    ("2025-03-12", "ITSA4", "buy", "200", "9.90", "BRL"),
+    ("2025-10-08", "EGIE3", "buy", "40", "40.10", "BRL"),
+    ("2026-05-13", "BBSE3", "sell", "50", "36.90", "BRL"),
+    ("2026-11-11", "B3SA3", "buy", "100", "13.40", "BRL"),
+    # FIIs (e um Fiagro), com venda.
+    ("2019-05-15", "HGLG11", "buy", "20", "158.00", "BRL"),
+    ("2019-05-15", "KNRI11", "buy", "25", "151.00", "BRL"),
+    ("2020-04-14", "MXRF11", "buy", "1000", "9.80", "BRL"),
+    ("2020-09-16", "XPML11", "buy", "40", "102.00", "BRL"),
+    ("2021-03-17", "VISC11", "buy", "40", "108.00", "BRL"),
+    ("2022-05-18", "BTLG11", "buy", "30", "97.50", "BRL"),
+    ("2022-10-19", "HGRU11", "buy", "25", "118.00", "BRL"),
+    ("2023-06-14", "KNCA11", "buy", "60", "92.00", "BRL"),
+    ("2024-08-14", "VISC11", "sell", "15", "116.30", "BRL"),
+    ("2025-06-11", "MXRF11", "buy", "500", "9.45", "BRL"),
+    ("2026-09-16", "HGLG11", "buy", "10", "156.00", "BRL"),
+    # ETFs da B3 (ações e renda fixa).
+    ("2019-10-09", "BOVA11", "buy", "30", "100.50", "BRL"),
+    ("2020-08-12", "IVVB11", "buy", "40", "185.00", "BRL"),
+    ("2021-07-14", "SMAL11", "buy", "50", "135.00", "BRL"),
+    ("2023-11-08", "IMAB11", "buy", "60", "86.00", "BRL"),
+    ("2025-01-15", "IVVB11", "buy", "15", "330.00", "BRL"),
+    # BDRs.
+    ("2021-04-14", "AAPL34", "buy", "100", "64.00", "BRL"),
+    ("2022-03-16", "MSFT34", "buy", "60", "78.50", "BRL"),
+    ("2023-09-13", "AMZO34", "buy", "120", "42.30", "BRL"),
+    # Exterior em dólar: stocks, ETFs e REITs.
+    ("2020-10-06", "AAPL", "buy", "15", "113.20", "USD"),
+    ("2021-06-08", "MSFT", "buy", "8", "253.50", "USD"),
+    ("2023-02-07", "NVDA", "buy", "20", "22.40", "USD"),
+    ("2025-07-08", "NVDA", "sell", "8", "158.00", "USD"),
+    ("2021-01-12", "VOO", "buy", "6", "347.00", "USD"),
+    ("2024-03-12", "SCHD", "buy", "40", "77.80", "USD"),
+    ("2022-02-08", "O", "buy", "30", "64.50", "USD"),
+    ("2023-05-09", "AMT", "buy", "6", "199.00", "USD"),
+]
+
+# Eventos societários (quantidade recebida).
+EVENTS: list[dict[str, str]] = [
+    {
+        "event_date": "2023-12-20",
+        "ticker": "ITSA4",
+        "kind": "bonus",
+        "quantity": "80",
+        "unit_cost": "9.40",
+    },
+    {"event_date": "2021-04-20", "ticker": "WEGE3", "kind": "split", "quantity": "80"},
+]
+
+# Proventos por cota: (código, tipo, valor por cota, meses do ano, moeda).
+INCOME_RULES = [
+    ("HGLG11", "rendimento", "1.10", range(1, 13), "BRL"),
+    ("KNRI11", "rendimento", "0.95", range(1, 13), "BRL"),
+    ("MXRF11", "rendimento", "0.09", range(1, 13), "BRL"),
+    ("XPML11", "rendimento", "0.82", range(1, 13), "BRL"),
+    ("VISC11", "rendimento", "0.78", range(1, 13), "BRL"),
+    ("BTLG11", "rendimento", "0.76", range(1, 13), "BRL"),
+    ("HGRU11", "rendimento", "0.85", range(1, 13), "BRL"),
+    ("KNCA11", "rendimento", "1.05", range(1, 13), "BRL"),
+    ("ITSA4", "jcp", "0.02", range(1, 13), "BRL"),
+    ("ITSA4", "dividendo", "0.15", (3, 8), "BRL"),
+    ("BBAS3", "dividendo", "0.55", (3, 6, 9, 12), "BRL"),
+    ("BBAS3", "jcp", "0.40", (3, 9), "BRL"),
+    ("TAEE11", "dividendo", "1.20", (5, 8, 11), "BRL"),
+    ("PETR4", "dividendo", "1.10", (2, 5, 8, 11), "BRL"),
+    ("VALE3", "dividendo", "2.10", (3, 9), "BRL"),
+    ("EGIE3", "dividendo", "0.90", (4, 10), "BRL"),
+    ("BBSE3", "dividendo", "1.60", (2, 8), "BRL"),
+    ("WEGE3", "jcp", "0.12", (3, 6, 9, 12), "BRL"),
+    ("ABEV3", "dividendo", "0.25", (1, 12), "BRL"),
+    ("AAPL", "dividendo", "0.24", (2, 5, 8, 11), "USD"),
+    ("MSFT", "dividendo", "0.75", (3, 6, 9, 12), "USD"),
+    ("SCHD", "dividendo", "0.65", (3, 6, 9, 12), "USD"),
+    ("VOO", "dividendo", "1.70", (3, 6, 9, 12), "USD"),
+    ("O", "dividendo", "0.26", range(1, 13), "USD"),
+    ("AMT", "dividendo", "1.60", (1, 4, 7, 10), "USD"),
+]
+
+CEILINGS = {
+    "ITSA4": "11.50",
+    "BBAS3": "30.00",
+    "TAEE11": "38.00",
+    "WEGE3": "40.00",
+    "PETR4": "35.00",
+    "EGIE3": "45.00",
+    "BBSE3": "38.00",
+    "HGLG11": "165.00",
+    "MXRF11": "10.20",
+    "KNRI11": "150.00",
+    "XPML11": "110.00",
+    "BTLG11": "105.00",
+}
+
+HOLDINGS: list[dict[str, Any]] = [
+    {
+        "name": "Tesouro Selic 2029",
+        "asset_class": "tesouro",
+        "maturity_date": "2029-03-01",
+        "treasury": {"bond": "selic", "quantity": "1.50"},
+        "first_entry": {"entry_date": "2020-02-10", "kind": "deposit", "amount": "15000.00"},
+    },
+    {
+        "name": "Tesouro IPCA+ 2035",
+        "asset_class": "tesouro",
+        "maturity_date": "2035-05-15",
+        "indexer": {"kind": "ipca", "rate": "5.80"},
+        "first_entry": {"entry_date": "2021-09-14", "kind": "deposit", "amount": "10000.00"},
+    },
+    {
+        "name": "CDB Banco Exemplo 110% CDI",
+        "asset_class": "renda_fixa",
+        "institution": "Banco Exemplo",
+        "maturity_date": "2027-02-20",
+        "indexer": {"kind": "cdi", "rate": "110"},
+        "rate_label": "110% do CDI",
+        "first_entry": {"entry_date": "2024-02-20", "kind": "deposit", "amount": "20000.00"},
+    },
+    {
+        "name": "LCI Exemplo 95% CDI",
+        "asset_class": "renda_fixa",
+        "institution": "Banco Exemplo",
+        "maturity_date": "2027-01-10",
+        "indexer": {"kind": "cdi", "rate": "95"},
+        "rate_label": "95% do CDI",
+        "first_entry": {"entry_date": "2025-01-10", "kind": "deposit", "amount": "8000.00"},
+    },
+    {
+        "name": "Fundo Multimercado Exemplo",
+        "asset_class": "fundos",
+        "first_entry": {"entry_date": "2022-04-05", "kind": "deposit", "amount": "6000.00"},
+    },
+    {
+        "name": "Bitcoin",
+        "asset_class": "cripto",
+        "first_entry": {"entry_date": "2021-11-03", "kind": "deposit", "amount": "3000.00"},
+    },
+    {
+        "name": "Conta remunerada (reserva)",
+        "asset_class": "caixa",
+        "is_emergency_reserve": True,
+        "first_entry": {"entry_date": "2019-01-05", "kind": "deposit", "amount": "18000.00"},
+    },
+    {
+        "name": "Saldo na corretora americana",
+        "asset_class": "caixa",
+        "currency": "USD",
+        "first_entry": {"entry_date": "2021-01-05", "kind": "deposit", "amount": "350.00"},
+    },
+]
+
+# Movimento depois do primeiro: (nome do investimento, data, tipo, valor).
+ENTRIES = [
+    ("Fundo Multimercado Exemplo", "2023-04-05", "balance", "6420.00"),
+    ("Fundo Multimercado Exemplo", "2024-04-05", "balance", "6890.00"),
+    ("Fundo Multimercado Exemplo", "2025-04-05", "balance", "6610.00"),
+    ("Fundo Multimercado Exemplo", "2026-11-28", "balance", "7340.00"),
+    ("Bitcoin", "2022-06-30", "balance", "1400.00"),
+    ("Bitcoin", "2024-03-31", "balance", "6900.00"),
+    ("Bitcoin", "2026-11-28", "balance", "9800.00"),
+    ("Conta remunerada (reserva)", "2023-06-01", "deposit", "4000.00"),
+    ("Conta remunerada (reserva)", "2026-11-30", "balance", "27150.00"),
+    ("Saldo na corretora americana", "2026-11-30", "balance", "412.30"),
+]
+
+
+class RateLimitedError(Exception):
+    """A API pediu para esperar (429)."""
+
+
+class Api:
+    """Cliente mínimo da API pelo proxy do web, com o cookie de sessão guardado à mão."""
+
+    def __init__(self, base: str) -> None:
+        self.base = base.rstrip("/") + "/api"
+        self.cookies: dict[str, str] = {}
+
+    def call(self, method: str, path: str, data: object = None) -> Any:  # noqa: ANN401 - JSON da API
+        """Chama a API; no limite de alterações por minuto (429), espera e tenta de novo."""
+        for _ in range(5):
+            try:
+                return self._call(method, path, data)
+            except RateLimitedError:
+                print("  limite de alterações por minuto: esperando 61 s...")
+                time.sleep(61)
+        raise SystemExit(f"{method} {path}: continua no limite depois de 5 tentativas")
+
+    def _call(self, method: str, path: str, data: object) -> Any:  # noqa: ANN401 - JSON da API
+        body = None if data is None else json.dumps(data).encode()
+        headers = dict(HEADERS)
+        if self.cookies:
+            headers["Cookie"] = "; ".join(f"{k}={v}" for k, v in self.cookies.items())
+        request = urllib.request.Request(  # noqa: S310 - só loopback, conferido em main()
+            self.base + path, data=body, method=method, headers=headers
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=60) as response:  # noqa: S310
+                for raw in response.headers.get_all("Set-Cookie") or []:
+                    name, _, rest = raw.partition("=")
+                    self.cookies[name.strip()] = rest.split(";", 1)[0]
+                text = response.read().decode()
+        except urllib.error.HTTPError as error:
+            if error.code == 429:  # noqa: PLR2004 - "Too Many Requests"
+                raise RateLimitedError from None
+            detail = error.read().decode()[:200]
+            raise SystemExit(f"{method} {path}: {error.code} {detail}") from None
+        return json.loads(text) if text else None
+
+
+def held_on(ticker: str, day: date) -> Decimal:
+    """Quantidade do ativo no fim do dia (compras, vendas e eventos até a data)."""
+    total = Decimal(0)
+    for when, code, side, quantity, _, _ in TRADES:
+        if code == ticker and date.fromisoformat(when) <= day:
+            total += Decimal(quantity) if side == "buy" else -Decimal(quantity)
+    for event in EVENTS:
+        if event["ticker"] == ticker and date.fromisoformat(event["event_date"]) <= day:
+            total += Decimal(event["quantity"])
+    return total
+
+
+def income_events() -> list[dict[str, str]]:
+    out: list[dict[str, str]] = []
+    for ticker, kind, per_unit, months, currency in INCOME_RULES:
+        for year in range(2019, 2027):
+            for month in months:
+                pay = date(year, month, 15)
+                if pay > TODAY.replace(day=28):
+                    continue
+                quantity = held_on(ticker, date(year, month, 1))
+                if quantity <= 0:
+                    continue
+                amount = (quantity * Decimal(per_unit)).quantize(CENT, ROUND_HALF_EVEN)
+                if amount <= 0:
+                    continue
+                out.append(
+                    {
+                        "pay_date": pay.isoformat(),
+                        "ticker": ticker,
+                        "kind": kind,
+                        "amount": str(amount),
+                        "currency": currency,
+                    }
+                )
+    return out
+
+
+def finance(api: Api) -> None:
+    account = api.call(
+        "POST",
+        "/finance/accounts",
+        {
+            "name": "Conta corrente",
+            "institution": "inter",
+            "opening_date": "2026-09-01",
+            "opening_balance": "5200.00",
+        },
+    )
+    account_id = account["id"] if isinstance(account, dict) else account
+    lines: dict[str, list[tuple[str, str, str]]] = defaultdict(list)
+    for month in ("2026-09", "2026-10", "2026-11", "2026-12"):
+        lines[month] += [
+            ("01", "7800.00", "Salário"),
+            ("03", "-2100.00", "Aluguel"),
+            ("06", "-640.25", "Supermercado"),
+            ("10", "-119.90", "Internet e celular"),
+            ("14", "-230.00", "Farmácia"),
+            ("20", "-1500.00", "Aporte na corretora"),
+        ]
+    for month, items in lines.items():
+        for day, amount, description in items:
+            posted = f"{month}-{day}"
+            if date.fromisoformat(posted) > TODAY:
+                continue
+            api.call(
+                "POST",
+                "/finance/transactions",
+                {
+                    "account_id": account_id,
+                    "posted_on": posted,
+                    "amount": amount,
+                    "description": description,
+                },
+            )
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "--base", default="http://127.0.0.1:3029", help="endereço do web (só loopback)"
+    )
+    parser.add_argument("--email", default="demo@exemplo.com")
+    args = parser.parse_args()
+    if urlparse(args.base).hostname not in LOCAL:
+        print("Recusado: este script só roda contra 127.0.0.1 ou localhost.", file=sys.stderr)
+        return 2
+
+    api = Api(args.base)
+    api.call("POST", "/auth/register", {"email": args.email, "password": PASSWORD})
+    print("pessoa criada; lançando compras e vendas...")
+    for when, ticker, side, quantity, price, currency in TRADES:
+        fees = "4.90" if currency == "BRL" else "0.00"
+        api.call(
+            "POST",
+            "/trades",
+            {
+                "trade_date": when,
+                "ticker": ticker,
+                "side": side,
+                "quantity": quantity,
+                "unit_price": price,
+                "fees": fees,
+                "currency": currency,
+            },
+        )
+    for event in EVENTS:
+        api.call("POST", "/corporate-events", event)
+    incomes = income_events()
+    print(
+        f"{len(TRADES)} negociações e {len(EVENTS)} eventos; lançando {len(incomes)} proventos..."
+    )
+    for item in incomes:
+        api.call("POST", "/income", item)
+    print("renda fixa, fundo, cripto e reserva...")
+    ids: dict[str, str] = {}
+    for holding in HOLDINGS:
+        created = api.call("POST", "/holdings", {"currency": "BRL", **holding})
+        ids[holding["name"]] = created["id"] if isinstance(created, dict) else str(created)
+    for name, when, kind, amount in ENTRIES:
+        api.call(
+            "POST",
+            f"/holdings/{ids[name]}/entries",
+            {"entry_date": when, "kind": kind, "amount": amount},
+        )
+    for ticker, price in CEILINGS.items():
+        api.call("PUT", f"/assets/{ticker}/ceiling", {"price": price})
+    api.call(
+        "PUT",
+        "/allocation/targets",
+        {
+            "currency": "BRL",
+            "targets": {
+                "acoes": "30",
+                "fiis": "25",
+                "etfs": "10",
+                "bdrs": "5",
+                "renda_fixa": "15",
+                "tesouro": "10",
+                "fundos": "3",
+                "cripto": "2",
+            },
+        },
+    )
+    api.call("PUT", "/reserve/goal/BRL", {"monthly_cost": "4800.00", "months": 6})
+    api.call("PUT", "/goals/net_worth", {"target": "1000000.00", "target_month": "2040-12"})
+    api.call("PUT", "/goals/passive_income", {"target": "5000.00", "target_month": None})
+    api.call(
+        "POST",
+        "/objectives",
+        {
+            "name": "Troca do carro",
+            "target": "60000.00",
+            "saved": "18500.00",
+            "target_month": "2028-06",
+            "account_id": None,
+        },
+    )
+    for ticker, currency in (("KLBN11", "BRL"), ("RBRF11", "BRL"), ("GOOGL", "USD")):
+        api.call("PUT", f"/watchlist/{ticker}", {"currency": currency})
+    print("Finanças...")
+    finance(api)
+    print(f"\nPronto. Entre em {args.base} com:\n  e-mail: {args.email}\n  senha:  {PASSWORD}")
+    print("Ligue as cotações para ver valor de mercado, variação e oportunidades.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
