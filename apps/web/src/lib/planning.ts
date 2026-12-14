@@ -126,3 +126,31 @@ export function reachedText(reachedAt: number | null): string {
   if (reachedAt === 0) return "Você já tem o valor da meta.";
   return `Você chega à meta em ${duration(reachedAt)}`;
 }
+
+/** O que o simulador usa de partida: CDI e IPCA do Banco Central (`GET /market/premises`). */
+export type SimulatorPremises = {
+  cdi_annual_pct: string | null;
+  ipca_12m_pct: string | null;
+  ipca_until: string | null;
+};
+
+/**
+ * Rentabilidade e inflação de partida do simulador. Com CDI e IPCA, a conta sai em valores
+ * de hoje a partir de um rendimento de renda fixa (`fromMarket`). Sem eles, 10% e 0% são só
+ * exemplos (a tela diz isso).
+ */
+export function simulatorRates(premises: SimulatorPremises | null): {
+  yearly: string;
+  inflation: string;
+  fromMarket: boolean;
+  ipcaUntil: string | null;
+} {
+  const cdi = premises?.cdi_annual_pct ?? null;
+  const ipca = premises?.ipca_12m_pct ?? null;
+  return {
+    yearly: cdi === null ? "10" : cdi.replace(".", ","),
+    inflation: ipca === null ? "0" : ipca.replace(".", ","),
+    fromMarket: cdi !== null && ipca !== null,
+    ipcaUntil: ipca === null ? null : (premises?.ipca_until ?? null),
+  };
+}

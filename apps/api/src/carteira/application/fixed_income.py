@@ -7,7 +7,8 @@
     0005), anualizada em 252 dias úteis. Nos dias passados, vale o CDI publicado.
   - IPCA: acumulado dos 12 últimos meses publicados (provedor do Banco Central, cache
     em memória, ADR 0015). Sem os 12 meses, não há projeção de IPCA.
-- Só busca CDI ou IPCA se algum investimento usa aquele indexador.
+- Só busca CDI ou IPCA se algum investimento usa aquele indexador. `market_premises`
+  busca os dois, para o simulador (`GET /market/premises`).
 - Tesouro: com o opt-in de cotações, o valor de hoje do título ligado = PU de resgate
   do arquivo público x quantidade. Sem o preço daquele título, fica sem valor.
 """
@@ -87,6 +88,24 @@ def premises(
             flows = curve_basis((e.entry for e in view.entries), view.currency)
             if flows:
                 earliest = min(earliest, flows[0][0])
+    return _premises_for(kinds, earliest, rates_for, ipca, today)
+
+
+def market_premises(rates_for: RatesFor, ipca: InflationProvider | None, today: date) -> Premises:
+    """CDI e IPCA recentes sem depender de investimento cadastrado (ponto de partida do
+    simulador). As mesmas contas e janelas da projeção."""
+    return _premises_for(
+        {IndexKind.CDI, IndexKind.IPCA}, today - CDI_WINDOW, rates_for, ipca, today
+    )
+
+
+def _premises_for(
+    kinds: set[IndexKind],
+    earliest: date,
+    rates_for: RatesFor,
+    ipca: InflationProvider | None,
+    today: date,
+) -> Premises:
     published: dict[date, Decimal] = {}
     cdi_annual: Decimal | None = None
     recent: list[Decimal] = []

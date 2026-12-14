@@ -220,3 +220,41 @@ def test_people_never_see_each_others_curve_or_treasury(api: TestClient) -> None
     assert api.get("/holdings?quotes=true", headers=WEB).json() == []
     assert api.get(f"/holdings/{holding_id}?quotes=true", headers=WEB).status_code == 404
     assert api.put(f"/holdings/{holding_id}", json=PREFIXADO, headers=WEB).status_code == 404
+
+
+def test_market_premises_give_cdi_and_ipca_without_any_holding(api: TestClient) -> None:
+    """O simulador parte do CDI e do IPCA de 12 meses mesmo sem renda fixa cadastrada."""
+    login_as(api, "ana@example.com")
+
+    response = api.get("/market/premises")
+
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        cdi_year = ((1 + Decimal("0.0004")) ** 252 - 1) * 100
+        ipca_year = (Decimal("1.004") ** 12 - 1) * 100
+    assert response.status_code == 200
+    body = response.json()
+    assert body["cdi_annual_pct"] == str(cdi_year.quantize(CENTS))
+    assert body["cdi_days"] > 0
+    assert body["ipca_12m_pct"] == str(ipca_year.quantize(CENTS))
+    assert body["ipca_until"] == "2026-10"
+
+
+def test_market_premises_are_empty_with_benchmarks_off(api: TestClient) -> None:
+    from carteira.api.deps import get_inflation_provider, get_rate_provider  # noqa: PLC0415
+
+    overrides = api.app.dependency_overrides  # type: ignore[attr-defined]
+    saved = {dep: overrides[dep] for dep in (get_rate_provider, get_inflation_provider)}
+    overrides[get_rate_provider] = lambda: None
+    overrides[get_inflation_provider] = lambda: None
+    try:
+        login_as(api, "bia@example.com")
+        body = api.get("/market/premises").json()
+    finally:
+        overrides.update(saved)
+    assert body["cdi_annual_pct"] is None
+    assert body["ipca_12m_pct"] is None
+
+
+def test_market_premises_need_login(api: TestClient) -> None:
+    api.cookies.clear()
+    assert api.get("/market/premises").status_code == 401

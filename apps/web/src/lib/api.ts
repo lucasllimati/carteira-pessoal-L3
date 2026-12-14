@@ -2291,6 +2291,9 @@ export const payCardInvoice = (
 /** PTAX de venda mais recente (reais por dólar); nulos sem dado ou com a busca desligada. */
 export const getPtax = () => request<{ rate: string | null; date: string | null }>("/market/ptax");
 
+/** CDI recente anualizado e IPCA de 12 meses (Banco Central): partida do simulador. */
+export const getMarketPremises = () => request<CurvePremises>("/market/premises");
+
 // Visão da família (ADR 0018): acesso só de leitura entre contas.
 export type Given = {
   id: string;

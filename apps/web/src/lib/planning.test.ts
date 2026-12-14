@@ -4,6 +4,7 @@ import {
   monthlyRate,
   reachedText,
   simulate,
+  simulatorRates,
   simulatorInputErrors,
   realYearlyRate,
   targetForIncome,
@@ -139,5 +140,37 @@ describe("targetForIncome", () => {
   it("sem rendimento acima da inflação não há meta possível", () => {
     expect(targetForIncome("1000.00", "0.00000000")).toBeNull();
     expect(targetForIncome("1000.00", "-0.10000000")).toBeNull();
+  });
+});
+
+describe("simulatorRates", () => {
+  it("starts from the recent CDI and the 12-month IPCA", () => {
+    expect(
+      simulatorRates({
+        cdi_annual_pct: "10.65",
+        ipca_12m_pct: "4.87",
+        ipca_until: "2026-10",
+      }),
+    ).toEqual({ yearly: "10,65", inflation: "4,87", fromMarket: true, ipcaUntil: "2026-10" });
+  });
+
+  it("falls back to labelled examples without Banco Central data", () => {
+    expect(simulatorRates(null)).toEqual({
+      yearly: "10",
+      inflation: "0",
+      fromMarket: false,
+      ipcaUntil: null,
+    });
+  });
+
+  it("uses only what came: CDI without IPCA keeps inflation at zero", () => {
+    const rates = simulatorRates({
+      cdi_annual_pct: "10.65",
+      ipca_12m_pct: null,
+      ipca_until: null,
+    });
+    expect(rates.yearly).toBe("10,65");
+    expect(rates.inflation).toBe("0");
+    expect(rates.fromMarket).toBe(false);
   });
 });
