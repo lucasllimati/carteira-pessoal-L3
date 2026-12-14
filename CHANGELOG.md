@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.75.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.74.1...v1.75.0) (2026-12-14)
+
+
+### Features
+
+* **income:** per-share income redone when the ledger changes ([fe11e0e](https://github.com/lucasllimati/carteira-pessoal-L3/commit/fe11e0e76198a4c21145046ed9110c90ef6ce661))
+* **income:** provento por cota refeito quando o passado muda ([1f13d96](https://github.com/lucasllimati/carteira-pessoal-L3/commit/1f13d968663f94e113a971a1a8a7dbdb218cee52))
+* **scripts:** carteira de demonstração dentro da sua conta ([88237cd](https://github.com/lucasllimati/carteira-pessoal-L3/commit/88237cd151a72fd094676b3f2fa9a17fef41cac2))
+* **scripts:** load the demo portfolio into your own account ([ae3a650](https://github.com/lucasllimati/carteira-pessoal-L3/commit/ae3a650b8be729f7437d627ad585bb54e5c31329))
+
+
+### Bug Fixes
+
+* **income:** batch per-share rescale and keep identical rows apart ([be1696d](https://github.com/lucasllimati/carteira-pessoal-L3/commit/be1696dc86c68da92cac45a65c9709e43f63b3cf))
+* **scripts:** clear message when the app is off or the e-mail is missing ([59c2c7b](https://github.com/lucasllimati/carteira-pessoal-L3/commit/59c2c7b96e04a607f810863d4d1df721682fa0f4))
+
 ## [1.74.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.74.0...v1.74.1) (2026-12-14)
 
 
