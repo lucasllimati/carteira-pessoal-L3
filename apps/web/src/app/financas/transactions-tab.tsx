@@ -11,6 +11,7 @@ import * as api from "@/lib/api";
 import type { FinanceCategory } from "@/lib/finance";
 import { formatDate, formatMoney } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
+import { count } from "@/lib/plural";
 
 import type { TabName } from "./finance-view";
 import { TagTotals } from "./tag-totals";
@@ -310,7 +311,7 @@ function Row({
     run(async () => {
       const result = await api.createRuleFrom(item.id, categoryId);
       setSimilar(null);
-      return `Regra criada: ${result.recategorized} lançamento(s) parecido(s) também mudaram.`;
+      return `Regra criada: ${count(result.recategorized, "lançamento parecido também mudou", "lançamentos parecidos também mudaram")}.`;
     });
 
   return (

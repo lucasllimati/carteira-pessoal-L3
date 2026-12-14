@@ -57,6 +57,7 @@ import {
   formatPercent,
   toChartNumber,
 } from "@/lib/format";
+import { count } from "@/lib/plural";
 import { BTN_LINK } from "@/components/ui";
 
 export function Overview() {
@@ -311,7 +312,7 @@ function Hero({
                 </>
               )}
             {summary.positions_without_quote > 0 &&
-              `; ${summary.positions_without_quote} ativo(s) sem cotação entram pelo custo`}
+              `; ${count(summary.positions_without_quote, "ativo sem cotação entra", "ativos sem cotação entram")} pelo custo`}
             .
           </>
         ) : (

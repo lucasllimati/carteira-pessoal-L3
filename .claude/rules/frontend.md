@@ -15,6 +15,6 @@ paths:
 - Acessibilidade: contraste AA, foco visível, `aria-label` em ícones, gráficos com tabela/resumo textual alternativo.
 - Cores semânticas por token (positivo/negativo/neutro), nunca hex solto; nunca só cor para indicar ganho/perda (usar sinal e ícone).
 - Gráficos: carregar a skill `dataviz` antes de criar.
-- Textos de UI em pt-BR, revisados com `design:ux-copy` quando forem mensagens de erro ou vazio.
+- Textos de UI em pt-BR, revisados com `design:ux-copy` quando forem mensagens de erro ou vazio. Palavras e plurais: `docs/architecture/textos-da-interface.md` (nunca "(s)": `count`/`pick` de `lib/plural.ts`).
 - Nada de dado sensível em `localStorage`; só preferências de UI.
 - Componentes em `components/` (um arquivo por componente, Tailwind e tokens de `globals.css`; sem shadcn/ui por enquanto); lógica sem UI em `lib/`, com teste Vitest ao lado.

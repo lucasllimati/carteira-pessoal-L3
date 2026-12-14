@@ -7,6 +7,7 @@ import { usePortfolio } from "@/components/portfolio-provider";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import { formatQuantity } from "@/lib/format";
+import { count, pick } from "@/lib/plural";
 import { BTN_SECONDARY } from "@/components/ui";
 
 const FIELD =
@@ -56,10 +57,10 @@ export function TickerAliases({ onChanged }: { onChanged: () => Promise<void> })
       setPending(null);
       const twins =
         result.twins > 0
-          ? ` Atenção: ${result.twins} negociação(ões) de ${result.new} parecem repetidas (mesmo lado, quantidade e preço em datas próximas, uma de cada código). Confira em Lançamentos.`
+          ? ` Atenção: ${count(result.twins, "lançamento")} de ${result.new} ${pick(result.twins, "parece repetido", "parecem repetidos")} (mesmo lado, quantidade e preço em datas próximas, uma de cada código). Confira em Lançamentos.`
           : "";
       await done(
-        `${result.old} agora é ${result.new}: ${result.rows} lançamento(s), evento(s) e provento(s) juntos.${twins}`,
+        `${result.old} agora é ${result.new}: ${count(result.rows, "registro")} (lançamentos, eventos e proventos) juntos.${twins}`,
       );
     } catch (error) {
       await failed(error);

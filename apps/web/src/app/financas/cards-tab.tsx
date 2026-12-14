@@ -10,6 +10,7 @@ import { INVOICE_STATUS, invoiceRemaining } from "@/lib/finance";
 import { progressPercent } from "@/lib/decimal";
 import { formatDate, formatMoney, formatShare } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
+import { count, pick } from "@/lib/plural";
 
 import type { TabName } from "./finance-view";
 
@@ -147,8 +148,9 @@ function Invoice({
 
       {data.pending_transfers > 0 && (
         <p className="bg-mist rounded-2xl p-4 text-sm">
-          {data.pending_transfers} pagamento(s) do extrato ainda não estão ligados ao cartão: até
-          confirmar, contam como estorno e a fatura não aparece paga.{" "}
+          {count(data.pending_transfers, "pagamento")} do extrato ainda não{" "}
+          {pick(data.pending_transfers, "está ligado", "estão ligados")} ao cartão: até confirmar,
+          contam como estorno e a fatura não aparece paga.{" "}
           <button
             type="button"
             onClick={() => onOpen("summary")}

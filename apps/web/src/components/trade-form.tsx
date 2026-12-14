@@ -47,7 +47,7 @@ function initialValues(trade: TradeItem | null): Values {
 function toInput(values: Values): TradeInput | string {
   const ticker = values.ticker.trim().toUpperCase();
   if (!ticker) return "Informe o código do ativo, como ITSA4 ou VOO.";
-  if (!values.trade_date) return "Informe a data da negociação.";
+  if (!values.trade_date) return "Informe a data da compra ou venda.";
   const quantity = parseDecimalInput(values.quantity, 10);
   if (quantity === null || /^0(\.0*)?$/.test(quantity))
     return `Informe uma quantidade maior que zero (${DECIMAL_HINT}).`;
