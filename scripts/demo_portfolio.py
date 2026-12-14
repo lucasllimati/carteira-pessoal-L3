@@ -16,11 +16,24 @@ Leva uns 10 minutos: a API aceita até 120 alterações por minuto por sessão, 
 script espera quando chega no limite. Depois, entre com o e-mail e a senha impressos
 no fim. Rodar de novo com o mesmo e-mail
 recusa (a carteira já existe); use `--email` para criar outra pessoa.
+
+Na sua própria conta, como uma carteira a mais (a principal e as outras ficam intactas):
+
+    uv run python scripts/demo_portfolio.py --minha-conta --email voce@exemplo.com \
+        --base http://localhost:3000
+
+A senha (e o código de seis dígitos, se a verificação em duas etapas estiver ligada) é
+digitada no terminal, sem aparecer. O script cria a carteira "Carteira de demonstração"
+e grava nela só o que é por carteira (ADR 0009): negociações, eventos, proventos,
+renda fixa e outros, preço teto e metas por classe. O que é da pessoa (reserva, metas
+de patrimônio e renda, objetivos, acompanhamento e Finanças) fica de fora, para não
+mexer nos seus dados. Para apagar tudo depois, exclua a carteira em "Gerenciar carteiras".
 """
 
 from __future__ import annotations
 
 import argparse
+import getpass
 import json
 import sys
 import time
@@ -236,6 +249,7 @@ class Api:
     def __init__(self, base: str) -> None:
         self.base = base.rstrip("/") + "/api"
         self.cookies: dict[str, str] = {}
+        self.portfolio: str | None = None  # carteira ativa (header da ADR 0009)
 
     def call(self, method: str, path: str, data: object = None) -> Any:  # noqa: ANN401 - JSON da API
         """Chama a API; no limite de alterações por minuto (429), espera e tenta de novo."""
@@ -250,6 +264,8 @@ class Api:
     def _call(self, method: str, path: str, data: object) -> Any:  # noqa: ANN401 - JSON da API
         body = None if data is None else json.dumps(data).encode()
         headers = dict(HEADERS)
+        if self.portfolio:
+            headers["X-Carteira-Portfolio"] = self.portfolio
         if self.cookies:
             headers["Cookie"] = "; ".join(f"{k}={v}" for k, v in self.cookies.items())
         request = urllib.request.Request(  # noqa: S310 - só loopback, conferido em main()
@@ -266,6 +282,10 @@ class Api:
                 raise RateLimitedError from None
             detail = error.read().decode()[:200]
             raise SystemExit(f"{method} {path}: {error.code} {detail}") from None
+        except urllib.error.URLError as error:
+            raise SystemExit(
+                f"Sem resposta em {self.base}: o app está ligado (API e web)? ({error.reason})"
+            ) from None
         return json.loads(text) if text else None
 
 
@@ -346,20 +366,52 @@ def finance(api: Api) -> None:
             )
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument(
-        "--base", default="http://127.0.0.1:3029", help="endereço do web (só loopback)"
-    )
-    parser.add_argument("--email", default="demo@exemplo.com")
-    args = parser.parse_args()
-    if urlparse(args.base).hostname not in LOCAL:
-        print("Recusado: este script só roda contra 127.0.0.1 ou localhost.", file=sys.stderr)
-        return 2
+def secret(prompt: str) -> str:
+    """Pede um segredo sem eco no terminal; com a entrada redirecionada, lê uma linha dela."""
+    if sys.stdin.isatty():
+        return getpass.getpass(prompt)
+    return sys.stdin.readline().rstrip("\r\n")
 
-    api = Api(args.base)
-    api.call("POST", "/auth/register", {"email": args.email, "password": PASSWORD})
-    print("pessoa criada; lançando compras e vendas...")
+
+def into_account(api: Api, email: str, name: str) -> None:
+    """Entra na conta da pessoa e ativa uma carteira nova, vazia, só para a demonstração."""
+    password = secret(f"Senha de {email}: ")
+    answer = api.call("POST", "/auth/login", {"email": email, "password": password})
+    if isinstance(answer, dict) and answer.get("two_factor_required"):
+        code = secret("Código de seis dígitos (ou de recuperação): ")
+        api.call("POST", "/auth/login/2fa", {"code": code.strip()})
+    existing = api.call("GET", "/portfolios")
+    if any(item["name"] == name for item in existing):
+        raise SystemExit(f'Já existe a carteira "{name}". Apague-a ou use --nome.')
+    created = api.call("POST", "/portfolios", {"name": name})
+    api.portfolio = created["id"]
+    print(f'carteira "{name}" criada; lançando compras e vendas...')
+
+
+def per_person(api: Api) -> None:
+    """O que é da pessoa, não da carteira: só na pessoa de demonstração."""
+    api.call("PUT", "/reserve/goal/BRL", {"monthly_cost": "4800.00", "months": 6})
+    api.call("PUT", "/goals/net_worth", {"target": "1000000.00", "target_month": "2040-12"})
+    api.call("PUT", "/goals/passive_income", {"target": "5000.00", "target_month": None})
+    api.call(
+        "POST",
+        "/objectives",
+        {
+            "name": "Troca do carro",
+            "target": "60000.00",
+            "saved": "18500.00",
+            "target_month": "2028-06",
+            "account_id": None,
+        },
+    )
+    for ticker, currency in (("KLBN11", "BRL"), ("RBRF11", "BRL"), ("GOOGL", "USD")):
+        api.call("PUT", f"/watchlist/{ticker}", {"currency": currency})
+    print("Finanças...")
+    finance(api)
+
+
+def per_portfolio(api: Api, *, own_account: bool) -> None:
+    """O que é da carteira ativa: negociações, eventos, proventos, investimentos, teto e metas."""
     for when, ticker, side, quantity, price, currency in TRADES:
         fees = "4.90" if currency == "BRL" else "0.00"
         api.call(
@@ -386,7 +438,10 @@ def main() -> int:
     print("renda fixa, fundo, cripto e reserva...")
     ids: dict[str, str] = {}
     for holding in HOLDINGS:
-        created = api.call("POST", "/holdings", {"currency": "BRL", **holding})
+        body = {"currency": "BRL", **holding}
+        if own_account:  # a reserva é só da carteira principal (ADR 0009)
+            body["is_emergency_reserve"] = False
+        created = api.call("POST", "/holdings", body)
         ids[holding["name"]] = created["id"] if isinstance(created, dict) else str(created)
     for name, when, kind, amount in ENTRIES:
         api.call(
@@ -413,25 +468,41 @@ def main() -> int:
             },
         },
     )
-    api.call("PUT", "/reserve/goal/BRL", {"monthly_cost": "4800.00", "months": 6})
-    api.call("PUT", "/goals/net_worth", {"target": "1000000.00", "target_month": "2040-12"})
-    api.call("PUT", "/goals/passive_income", {"target": "5000.00", "target_month": None})
-    api.call(
-        "POST",
-        "/objectives",
-        {
-            "name": "Troca do carro",
-            "target": "60000.00",
-            "saved": "18500.00",
-            "target_month": "2028-06",
-            "account_id": None,
-        },
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "--base", default="http://127.0.0.1:3029", help="endereço do web (só loopback)"
     )
-    for ticker, currency in (("KLBN11", "BRL"), ("RBRF11", "BRL"), ("GOOGL", "USD")):
-        api.call("PUT", f"/watchlist/{ticker}", {"currency": currency})
-    print("Finanças...")
-    finance(api)
-    print(f"\nPronto. Entre em {args.base} com:\n  e-mail: {args.email}\n  senha:  {PASSWORD}")
+    parser.add_argument("--email", default="demo@exemplo.com")
+    parser.add_argument(
+        "--minha-conta",
+        action="store_true",
+        help="entra na conta do --email (senha pedida no terminal) e cria uma carteira nova",
+    )
+    parser.add_argument("--nome", default="Carteira de demonstração", help="nome da carteira")
+    args = parser.parse_args()
+    if urlparse(args.base).hostname not in LOCAL:
+        print("Recusado: este script só roda contra 127.0.0.1 ou localhost.", file=sys.stderr)
+        return 2
+    if args.minha_conta and ("@" not in args.email or args.email == "demo@exemplo.com"):
+        print("Com --minha-conta, informe o seu e-mail em --email.", file=sys.stderr)
+        return 2
+
+    api = Api(args.base)
+    if args.minha_conta:
+        into_account(api, args.email, args.nome)
+    else:
+        api.call("POST", "/auth/register", {"email": args.email, "password": PASSWORD})
+        print("pessoa criada; lançando compras e vendas...")
+    per_portfolio(api, own_account=args.minha_conta)
+    if args.minha_conta:
+        print(f'\nPronto. Em {args.base}, troque para a carteira "{args.nome}" no topo.')
+        print("Reserva, metas de patrimônio e renda, objetivos e Finanças não foram tocados.")
+    else:
+        per_person(api)
+        print(f"\nPronto. Entre em {args.base} com:\n  e-mail: {args.email}\n  senha:  {PASSWORD}")
     print("Ligue as cotações para ver valor de mercado, variação e oportunidades.")
     return 0
 
