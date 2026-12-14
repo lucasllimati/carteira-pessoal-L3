@@ -85,11 +85,12 @@ export function annualized(periodPct: string | null, start: string, end: string)
   return ((Math.pow(growth, 365 / days) - 1) * 100).toFixed(2);
 }
 
-/** Quanto do CDI a carteira fez no mesmo período, em % inteiro; sem CDI positivo, `null`. */
+/** Quanto do CDI a carteira fez no mesmo período, em % inteiro. Sem CDI positivo ou com a
+ * carteira no negativo, `null`: "−20% do CDI" não diz nada (o CDI fica ao lado). */
 export function shareOfCdi(portfolioPct: string | null, cdiPct: string | null): string | null {
   if (portfolioPct === null || cdiPct === null) return null;
   const cdi = Number(cdiPct);
-  if (!(cdi > 0)) return null;
+  if (!(cdi > 0) || Number(portfolioPct) < 0) return null;
   return Math.round((Number(portfolioPct) / cdi) * 100).toString();
 }
 
