@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.74.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.74.0...v1.74.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **web:** leitor de tela anuncia todo carregamento ([f1f2f3f](https://github.com/lucasllimati/carteira-pessoal-L3/commit/f1f2f3f3195d8a53d7848b5d0e30e35b0860404d))
+
 ## [1.74.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.73.0...v1.74.0) (2026-12-14)
 
 
