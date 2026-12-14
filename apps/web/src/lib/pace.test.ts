@@ -87,3 +87,62 @@ describe("goalArrival", () => {
     ).toBeNull();
   });
 });
+
+describe("averageNewMoney: bordas (revisão 2026-12-14, QA)", () => {
+  it("com buraco no histórico, divide pelos meses que passaram de fato desde a base", () => {
+    // Nenhum ponto entre jan/2025 e jun/2026: a base é o de jan/2025, 23 meses antes de hoje.
+    const points = [point("2025-01-10", "100.00"), point("2026-06-10", "2400.00")];
+    expect(averageNewMoney(points, "2026-12-14")).toEqual({ perMonth: "100.00", months: 23 });
+  });
+
+  it("dia 31: o mês só conta quando o dia chega, mesmo em mês mais curto", () => {
+    const points = [point("2025-12-31", "0.00"), point("2026-02-27", "600.00")];
+    // 31/12 → 28/02: um mês inteiro (31/01 passou), o segundo ainda não.
+    expect(averageNewMoney(points, "2026-02-28")).toEqual({ perMonth: "600.00", months: 1 });
+    expect(averageNewMoney(points, "2026-03-31")).toEqual({ perMonth: "200.00", months: 3 });
+  });
+
+  it("hoje em 29/02: a data de um ano antes não existe, e a base continua certa", () => {
+    const points = [point("2027-02-28", "1000.00"), point("2028-02-20", "2200.00")];
+    expect(averageNewMoney(points, "2028-02-29")).toEqual({ perMonth: "100.00", months: 12 });
+  });
+});
+
+describe("goalArrival: bordas (revisão 2026-12-14, QA)", () => {
+  // Ritmo de 100,00 por mês: base nov/2024, último fechado nov/2025.
+  const steady = [nw("2024-11", "0.00"), nw("2025-11", "1200.00"), nw("2025-12", "1200.00")];
+
+  it("600 meses ainda é previsão; 601, não", () => {
+    expect(goalArrival(steady, "61200.00", "2025-12")?.month).toBe("2075-12");
+    expect(goalArrival(steady, "61200.01", "2025-12")?.month).toBeNull();
+  });
+
+  it("série no negativo (dívida maior que o investido) também anda pelo ritmo", () => {
+    const points = [
+      nw("2024-11", "-2400.00"),
+      nw("2025-11", "-1200.00"),
+      nw("2025-12", "-1200.00"),
+    ];
+    expect(goalArrival(points, "0.00", "2025-12")).toEqual({
+      perMonth: "100.00",
+      months: 12,
+      missing: "1200.00",
+      month: "2026-12",
+    });
+  });
+
+  it("ritmo negativo: sem previsão", () => {
+    const points = [nw("2024-11", "1200.00"), nw("2025-11", "0.00"), nw("2025-12", "0.00")];
+    expect(goalArrival(points, "500.00", "2025-12")?.month).toBeNull();
+  });
+
+  it("na virada do ano, dezembro é o último mês fechado e o ritmo cruza o ano", () => {
+    const points = [nw("2025-12", "0.00"), nw("2026-12", "1200.00"), nw("2027-01", "1250.00")];
+    expect(goalArrival(points, "1550.00", "2027-01")).toEqual({
+      perMonth: "100.00",
+      months: 12,
+      missing: "300.00",
+      month: "2027-04",
+    });
+  });
+});
