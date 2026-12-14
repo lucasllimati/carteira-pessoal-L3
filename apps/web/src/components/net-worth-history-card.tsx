@@ -53,7 +53,7 @@ export function NetWorthHistoryCard({
     >
       <div>
         <h2 id="patrimonio-mensal" className="font-display text-lg font-semibold">
-          Patrimônio mês a mês
+          Patrimônio mês a mês, pelo custo
         </h2>
         <p className="text-muted max-w-prose text-sm">
           Investimentos, renda fixa, contas e dívidas de cartão em reais, no fim de cada mês. Ações
@@ -110,7 +110,7 @@ export function NetWorthHistoryCard({
             </p>
           ) : (
             <ColumnChart
-              ariaLabel="Patrimônio total no fim de cada mês"
+              ariaLabel="Patrimônio no fim de cada mês, com a bolsa pelo custo"
               columns={netWorthColumns(points, false)}
               diverging={hasNegativeTotal(points)}
               series={

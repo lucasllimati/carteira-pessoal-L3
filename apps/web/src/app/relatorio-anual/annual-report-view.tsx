@@ -18,7 +18,7 @@ const BUTTON =
 /**
  * Relatório anual do investidor (plano 2026-12-11, 8.2): o ano da carteira em uso numa
  * página para guardar e comparar. Valor a mercado no início e no fim do ano com a ponte
- * (início + dinheiro novo + valorização = fim), o ganho do ano com os proventos, a
+ * (início + dinheiro novo + resultado (preço + vendas) = fim), o ganho do ano com os proventos, a
  * rentabilidade contra o CDI,
  * compras e vendas, proventos por ativo e o DARF do ano. Tudo em reais, só a bolsa;
  * "Imprimir ou salvar em PDF" como no Fechamento. Respeita "ocultar valores".
@@ -161,7 +161,7 @@ function Report({
                 <dd className="text-muted text-xs">compras − vendas</dd>
               </div>
               <div className={TILE}>
-                <dt className="text-muted text-sm">Valorização</dt>
+                <dt className="text-muted text-sm">Resultado (preço + vendas)</dt>
                 <dd className="text-xl">
                   {report.result === null ? (
                     "—"
@@ -198,7 +198,7 @@ function Report({
                   />
                 </span>
                 <span className="text-muted text-xs">
-                  valorização + {money(report.income)} de proventos recebidos
+                  resultado (preço + vendas) + {money(report.income)} de proventos recebidos
                 </span>
               </p>
             )}
