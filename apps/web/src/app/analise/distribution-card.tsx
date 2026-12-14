@@ -11,6 +11,7 @@ import { CLASS_LABEL } from "@/lib/classes";
 import { DIMENSIONS, distribution, type Dimension, type ProfileInfo } from "@/lib/distribution";
 import type { CurrencyCode } from "@/lib/format";
 import { formatMoney } from "@/lib/format";
+import { EmptyState } from "@/components/card";
 
 const CHIP =
   "border-line hover:border-muted focus-visible:outline-brand aria-pressed:bg-accent aria-pressed:text-on-accent aria-pressed:border-accent rounded-full border px-3 py-1.5 focus-visible:outline-2";
@@ -167,7 +168,11 @@ export function DistributionCard({
           <span className="sr-only">Carregando o cadastro dos ativos…</span>
         </div>
       ) : result.parts.length === 0 ? (
-        <p className="text-muted mt-6 text-sm">Nada investido nesta moeda ainda.</p>
+        <div className="mt-6">
+          <EmptyState action={{ label: "Lançar uma compra", href: "/lancamentos" }}>
+            Nada investido nesta moeda ainda.
+          </EmptyState>
+        </div>
       ) : (
         <div className="mt-5 grid items-start gap-6 @xl:grid-cols-[16rem_minmax(0,1fr)]">
           <div className="@xl:sticky @xl:top-4">
