@@ -8,6 +8,7 @@ import type { TradeInput, TradeItem } from "@/lib/api";
 import type { CurrencyCode } from "@/lib/format";
 import { autofillPrice, clearAutofill } from "@/lib/close-price";
 import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
+import type { BuyPrefill } from "@/lib/buy-link";
 
 import { ClosePriceHint } from "./close-price-hint";
 
@@ -44,6 +45,16 @@ function initialValues(trade: TradeItem | null): Values {
   };
 }
 
+function prefilled(prefill: BuyPrefill): Partial<Values> {
+  return {
+    ticker: prefill.ticker,
+    side: "buy",
+    ...(prefill.quantity ? { quantity: toField(prefill.quantity) } : {}),
+    ...(prefill.unitPrice ? { unit_price: toField(prefill.unitPrice) } : {}),
+    ...(prefill.currency ? { currency: prefill.currency } : {}),
+  };
+}
+
 function toInput(values: Values): TradeInput | string {
   const ticker = values.ticker.trim().toUpperCase();
   if (!ticker) return "Informe o código do ativo, como ITSA4 ou VOO.";
@@ -64,20 +75,21 @@ function toInput(values: Values): TradeInput | string {
 export function TradeForm({
   trade,
   template = null,
-  ticker = null,
+  prefill = null,
   onSaved,
 }: {
   trade: TradeItem | null;
   template?: TradeItem | null;
-  /** Novo lançamento já com o ativo (ex.: a compra que faltou na importação). */
-  ticker?: string | null;
+  /** Nova compra já preenchida pela URL (`lib/buy-link.ts`): a compra que faltou na
+   * importação (só o ativo) ou a sugerida pelo plano de aporte (quantidade e preço). */
+  prefill?: BuyPrefill | null;
   onSaved: () => Promise<void> | void;
 }) {
   const id = useId();
   const [values, setValues] = useState<Values>(() =>
     trade === null && template !== null
       ? repeatValues(template, todayIso())
-      : { ...initialValues(trade), ...(trade === null && ticker ? { ticker } : {}) },
+      : { ...initialValues(trade), ...(trade === null && prefill ? prefilled(prefill) : {}) },
   );
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
