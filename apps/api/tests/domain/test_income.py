@@ -70,21 +70,24 @@ def test_income_by_month_sums_per_currency() -> None:
     }
 
 
-def test_summary_uses_the_last_12_calendar_months() -> None:
+def test_summary_uses_the_12_closed_months() -> None:
+    """O mês em curso fica de fora da janela e da média (está em `this_month`): um mês
+    pela metade não puxa a média para baixo nem é comparado com meses cheios."""
     events = [
-        event(date(2025, 11, 30), amount="100"),  # fora: 13 meses atrás
+        event(date(2025, 10, 31), amount="1000"),  # fora: antes dos 12 meses fechados
+        event(date(2025, 11, 1), amount="100"),
         event(date(2025, 12, 1), amount="10"),
-        event(date(2026, 10, 15), amount="20"),
-        event(date(2026, 11, 2), amount="30"),
+        event(date(2026, 10, 15), amount="10"),
+        event(date(2026, 11, 2), amount="30"),  # mês em curso
     ]
 
     summary = income_summary(events, today=date(2026, 11, 16))[Currency.BRL]
 
-    assert summary.last_12_months == brl("60")
-    assert summary.monthly_average == brl("5")
-    assert summary.total == brl("160")
+    assert summary.last_12_months == brl("120")
+    assert summary.monthly_average == brl("10")
+    assert summary.total == brl("1150")
     assert summary.this_month == brl("30")
-    assert summary.previous_month == brl("20")
+    assert summary.previous_month == brl("10")
 
 
 def test_income_by_ticker_since_a_date() -> None:
@@ -98,6 +101,16 @@ def test_income_by_ticker_since_a_date() -> None:
     )
 
     assert totals == {("ITSA4", Currency.BRL): brl("15")}
+
+
+def test_income_by_ticker_before_a_date_leaves_the_current_month_out() -> None:
+    totals = income_by_ticker(
+        [event(date(2026, 10, 5), "ITSA4", "10"), event(date(2026, 11, 5), "ITSA4", "5")],
+        since=date(2025, 11, 1),
+        before=date(2026, 11, 1),
+    )
+
+    assert totals == {("ITSA4", Currency.BRL): brl("10")}
 
 
 def test_yield_on_cost() -> None:
@@ -131,7 +144,7 @@ def test_what_is_still_to_be_paid_is_not_received() -> None:
 
     assert (summary.total, summary.last_12_months, summary.this_month) == (
         brl("35"),
-        brl("35"),
+        brl("0"),  # o mês em curso não entra na janela fechada
         brl("35"),
     )
     assert summary.upcoming == brl("47")
