@@ -1820,17 +1820,32 @@ class IncomeRepository(_PortfolioScoped):
     def update_auto(
         self, user_id: uuid.UUID, changes: Sequence[tuple[uuid.UUID, IncomeEvent, Decimal]]
     ) -> None:
-        """Novo valor de um estimado (a posição na data com mudou no ledger)."""
-        for row_id, event, gross in changes:
-            self._session.execute(
-                update(IncomeEventRow)
-                .where(
-                    self._owned(IncomeEventRow, user_id),
-                    IncomeEventRow.origin == "auto",
-                    IncomeEventRow.id == row_id,
-                )
-                .values(amount=event.amount.amount, gross_amount=gross, quantity=event.quantity)
-            )
+        """Novo valor de cada estimado (a posição na data com mudou no ledger), num UPDATE
+        em lote por id (DE-12); o filtro da pessoa, da carteira e da origem `auto` vale para
+        cada linha, então id alheio ou de provento manual não muda nada."""
+        if not changes:
+            return
+        self._session.execute(
+            update(IncomeEventRow).where(
+                self._owned(IncomeEventRow, user_id), IncomeEventRow.origin == "auto"
+            ),
+            [
+                {
+                    "id": row_id,
+                    "amount": event.amount.amount,
+                    "gross_amount": gross,
+                    "quantity": event.quantity,
+                }
+                for row_id, event, gross in changes
+            ],
+            # O lote com filtro extra não sincroniza a sessão: os objetos já carregados
+            # desses ids expiram e são relidos no próximo acesso.
+            execution_options={"synchronize_session": None},
+        )
+        ids = {row_id for row_id, _, _ in changes}
+        for obj in list(self._session.identity_map.values()):
+            if isinstance(obj, IncomeEventRow) and obj.id in ids:
+                self._session.expire(obj)
 
     def delete_ids(self, user_id: uuid.UUID, ids: Sequence[uuid.UUID]) -> int:
         """Apaga estimados pelo id (o anúncio mudou ou a posição sumiu). Quantos."""
@@ -2267,12 +2282,17 @@ class HoldingRepository(_PortfolioScoped):
         )
         return len(result.all())
 
-    def entry_rows(self, user_id: uuid.UUID) -> Sequence[HoldingEntryRow]:
-        """Todos os movimentos do usuário, por data (para resumos e exportação)."""
+    def entry_rows(
+        self, user_id: uuid.UUID, holding_id: uuid.UUID | None = None
+    ) -> Sequence[HoldingEntryRow]:
+        """Os movimentos do usuário (ou de um investimento), por data."""
+        query = select(HoldingEntryRow).where(self._owned(HoldingEntryRow, user_id))
+        if holding_id is not None:
+            query = query.where(HoldingEntryRow.holding_id == holding_id)
         return self._session.scalars(
-            select(HoldingEntryRow)
-            .where(self._owned(HoldingEntryRow, user_id))
-            .order_by(HoldingEntryRow.entry_date, HoldingEntryRow.created_at, HoldingEntryRow.id)
+            query.order_by(
+                HoldingEntryRow.entry_date, HoldingEntryRow.created_at, HoldingEntryRow.id
+            )
         ).all()
 
     def count_entries(self, user_id: uuid.UUID) -> int:
