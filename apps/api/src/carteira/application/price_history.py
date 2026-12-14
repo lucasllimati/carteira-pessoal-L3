@@ -21,7 +21,9 @@
   pessoa pede de propósito, e um código novo ou corrigido precisa de resposta na hora.
 - Leitura: a parte diária da série (últimos 5 anos) num intervalo só; a parte semanal,
   só o último fechamento até cada ponto (`MAX_STALE_DAYS` antes), no máximo uma linha
-  por ponto e ativo: nunca o histórico inteiro de cada ativo.
+  por ponto e ativo: nunca o histórico inteiro de cada ativo. Poucos pontos diários
+  (até `SPARSE_POINTS`, como as datas das negociações) também vão ponto a ponto: o
+  intervalo entre o primeiro e o último leria anos de dias para usar meia dúzia (DE-3).
 """
 
 from collections.abc import Iterable, Mapping, Sequence
@@ -36,6 +38,7 @@ from carteira.domain.portfolio.value_history import MAX_STALE_DAYS, daily_start
 type Key = tuple[str, Currency]
 HISTORY_START = date(2000, 1, 1)
 SETTLE_DAYS = 3
+SPARSE_POINTS = 60  # até isto, os pontos diários são lidos um a um, não num intervalo
 _DAY = timedelta(days=1)
 # Ativo e moeda cuja resposta veio vazia, com o dia em que veio (cache negativo de um dia).
 EMPTY_ANSWERS: dict[Key, date] = {}
@@ -88,6 +91,8 @@ def closes_for(
     first_daily = daily_start(today)
     daily = [point for point in points if point >= first_daily]
     weekly = [point for point in points if point < first_daily]
+    if len(daily) <= SPARSE_POINTS:
+        weekly, daily = weekly + daily, []
     closes: dict[str, dict[date, Decimal]] = {ticker: {} for ticker in wanted}
     parts: list[dict[str, dict[date, Decimal]]] = []
     if daily:
