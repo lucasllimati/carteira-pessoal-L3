@@ -273,3 +273,26 @@ def test_the_balance_is_projected_from_today_with_the_averages(api: TestClient) 
     # dez: +5000 - 4000; jan: +5000 - 6000 (o IPVA passa a média); fev: +5000 - 4000.
     assert balance["balances"][:3] == ["5000.00", "4000.00", "5000.00"]
     assert later is None
+
+
+def test_the_projection_averages_the_12_closed_months(api: TestClient) -> None:
+    """A mesma janela do gasto médio das outras telas: um mês de 7 meses atrás conta."""
+    from datetime import date  # noqa: PLC0415
+
+    from carteira.api.deps import today  # noqa: PLC0415
+
+    api.app.dependency_overrides[today] = lambda: date(2026, 12, 2)  # type: ignore[attr-defined]
+    try:
+        sign_up(api)
+        bank = account(api, opening_balance="1000.00")
+        names = categories(api)
+        for month in ("2026-05", "2026-11"):
+            spend(api, bank, f"{month}-05", "5000.00", text="SALARIO", category=names["Salário"])
+            spend(api, bank, f"{month}-10", "-4000.00", text="GASTOS", category=names["Moradia"])
+
+        balance = projection(api, "2026-12")["balance"]
+    finally:
+        api.app.dependency_overrides.pop(today, None)  # type: ignore[attr-defined]
+
+    assert isinstance(balance, dict)
+    assert balance["months_used"] == 2

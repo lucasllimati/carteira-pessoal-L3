@@ -108,7 +108,7 @@ export function NetWorthCard({
       : null;
   const result = netWorth(quote ? addConverted(brl, usd, quote.rate) : brl);
   const assets = sumMoney(result.parts.map((p) => p.amount));
-  const flows = finance.data ? closedMonths(finance.data.trend, "BRL", finance.data.month) : [];
+  const flows = finance.data ? closedMonths(finance.data.closed, "BRL", finance.data.month) : [];
   const months = activeMonths(flows);
   const average = realSpending(finance.data ?? null);
   const rate = savingsRate(flows);

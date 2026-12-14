@@ -22,7 +22,7 @@ from carteira.application.finance.budgets import (
     expense_category_or_raise,
 )
 from carteira.application.finance.context import DESCRIPTION, Finance, FinanceNotFoundError
-from carteira.application.finance.summary import average_flow
+from carteira.application.finance.summary import AVERAGE_MONTHS, average_flow
 from carteira.application.limits import require_room
 from carteira.domain.calendar import YearMonth
 from carteira.domain.finance.accounts import AccountKind
@@ -241,9 +241,6 @@ def _realized(fin: Finance, month: YearMonth, due: list[Occurrence]) -> list[Occ
         )
         for o in due
     ]
-
-
-AVERAGE_MONTHS = 3
 
 
 def _balance(

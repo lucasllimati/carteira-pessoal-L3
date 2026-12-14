@@ -277,6 +277,13 @@ def test_the_summary_brings_six_months_of_income_and_spending(api: TestClient) -
         ("2026-11", "0.00", "0.00"),
     ]
     assert {p["currency"] for p in summary["trend"]} == {"BRL"}
+    # A base do gasto médio: os 12 meses fechados antes do mês, pelas mesmas regras.
+    closed = [(p["month"], p["expense"]) for p in summary["closed"]]
+    assert [m for m, _ in closed] == [f"2025-{m:02d}" for m in (11, 12)] + [
+        f"2026-{m:02d}" for m in range(1, 11)
+    ]
+    assert dict(closed)["2026-06"] == "80.00"
+    assert dict(closed)["2026-09"] == "150.00"
 
 
 def test_a_summary_month_near_the_calendar_limits_is_a_validation_error(
