@@ -7,6 +7,28 @@
 
 * **admin:** warm the public price cache for chosen codes ([69a9f53](https://github.com/lucasllimati/carteira-pessoal-L3/commit/69a9f53779524837e3c8cb715596a18d5d1f10a8))
 * **admin:** warm-prices aquece o cache de cotações (DE-4, parte 2) ([095ac77](https://github.com/lucasllimati/carteira-pessoal-L3/commit/095ac77b7df8e4f55db5fcde2950ba4326c6c52e))
+* **web:** one name per metric across screens ([ca40749](https://github.com/lucasllimati/carteira-pessoal-L3/commit/ca407493a055bcd16610ef865dce8f5df6147fcc))
+* **web:** um nome por métrica em todas as telas (revisão, item 2) ([abebc78](https://github.com/lucasllimati/carteira-pessoal-L3/commit/abebc784f9a15b2562bceead76fb0c188476fd81))
+
+
+### Bug Fixes
+
+* **web:** darker gain green so 12px values keep AA with margin ([edcc0fe](https://github.com/lucasllimati/carteira-pessoal-L3/commit/edcc0fec77636c711efddad953c3bc465575cbf4))
+* **web:** verde de ganho mais escuro, contraste AA com folga em 12 px ([1248d43](https://github.com/lucasllimati/carteira-pessoal-L3/commit/1248d435e102a3c26a7edbdec625dff2607f2fdf))
+
+
+### Performance Improvements
+
+* **api:** cache de cotações gravado em transação própria (DE-4) ([3a8f1dd](https://github.com/lucasllimati/carteira-pessoal-L3/commit/3a8f1dd3a95e1c7d28a54e7dd17ead82f62fd520))
+* **api:** write the price cache in its own short transaction ([1c32a8e](https://github.com/lucasllimati/carteira-pessoal-L3/commit/1c32a8edcb712871e458ddaa564166ec60d72c18))
+
+## [1.73.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.72.3...v1.73.0) (2026-12-14)
+
+
+### Features
+
+* **admin:** warm the public price cache for chosen codes ([69a9f53](https://github.com/lucasllimati/carteira-pessoal-L3/commit/69a9f53779524837e3c8cb715596a18d5d1f10a8))
+* **admin:** warm-prices aquece o cache de cotações (DE-4, parte 2) ([095ac77](https://github.com/lucasllimati/carteira-pessoal-L3/commit/095ac77b7df8e4f55db5fcde2950ba4326c6c52e))
 
 
 ### Performance Improvements
