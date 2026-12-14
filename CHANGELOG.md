@@ -1,5 +1,29 @@
 # Changelog
 
+## [1.71.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.70.0...v1.71.0) (2026-12-14)
+
+
+### Features
+
+* **web:** peso de cada ativo também na carteira inteira ([3b0c21f](https://github.com/lucasllimati/carteira-pessoal-L3/commit/3b0c21f5e3a2efa5bc48c877a17fd2c1c550a3e3))
+* **web:** show each asset's weight in the whole portfolio too ([c3857af](https://github.com/lucasllimati/carteira-pessoal-L3/commit/c3857af4ae065c172a81900a303c5b326caaaf0d))
+
+
+### Bug Fixes
+
+* **api:** importação avisa quantas linhas excluídas antes ficaram de fora ([7dcb35c](https://github.com/lucasllimati/carteira-pessoal-L3/commit/7dcb35c67aa6eae48e29461920536d07b8c101f4))
+* **api:** mask CPF and long numbers in ledger file names ([3bc9212](https://github.com/lucasllimati/carteira-pessoal-L3/commit/3bc92129f999c252b65fe5136d8095ed7c4d2811))
+* **api:** nome do arquivo do ledger sem CPF nem número longo ([27596c8](https://github.com/lucasllimati/carteira-pessoal-L3/commit/27596c822791b5f67096f108a80e9ebefea25b09))
+* **api:** remember an empty price answer until the end of the day ([f335a71](https://github.com/lucasllimati/carteira-pessoal-L3/commit/f335a714a26e9082ab93a2f7648c4e6dd46dfe95))
+* **api:** resposta vazia do Yahoo fica lembrada até o fim do dia ([7557c7c](https://github.com/lucasllimati/carteira-pessoal-L3/commit/7557c7c9de44168eeaa00defd691f06851903012))
+* **api:** tell how many previously deleted lines an import skipped ([b42e5a8](https://github.com/lucasllimati/carteira-pessoal-L3/commit/b42e5a8658d3bf05b4d24619c20f0cb1622b1ef0))
+
+
+### Performance Improvements
+
+* **db:** index trades.import_id (migration 0045) ([b98497d](https://github.com/lucasllimati/carteira-pessoal-L3/commit/b98497dec71c18eb1d5e8579aa805e77f6bc89e4))
+* **db:** índice em trades.import_id (migração 0045) ([2b22ee0](https://github.com/lucasllimati/carteira-pessoal-L3/commit/2b22ee046895c39c5f5893646e1a9c56d7f56749))
+
 ## [1.70.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.69.0...v1.70.0) (2026-12-14)
 
 

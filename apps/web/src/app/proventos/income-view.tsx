@@ -243,7 +243,7 @@ function IncomeDashboard({
       {summary && (
         <dl className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           <Kpi
-            label="Últimos 12 meses"
+            label="12 meses fechados"
             value={money(summary.last_12_months)}
             note={
               [
@@ -265,7 +265,7 @@ function IncomeDashboard({
           <Kpi
             label="Média por mês"
             value={money(summary.monthly_average)}
-            note="Últimos 12 meses ÷ 12"
+            note="12 meses fechados ÷ 12, sem o mês em curso"
           />
           <Kpi
             label="Este mês"
@@ -308,8 +308,8 @@ function IncomeDashboard({
           Quem mais pagou
         </h2>
         <p className="text-muted mb-4 text-sm">
-          Últimos 12 meses. Yield on cost é o rendimento sobre o que você pagou: proventos ÷ custo
-          do ativo.
+          Nos 12 meses fechados (sem o mês em curso). Yield on cost é o rendimento sobre o que você
+          pagou: proventos ÷ custo do ativo.
         </p>
         <TickerRanking tickers={tickers} money={money} hidden={hidden} />
       </section>
@@ -387,7 +387,7 @@ function TickerRanking({
 }) {
   const active = tickers.filter((t) => toChartNumber(t.last_12_months) > 0).slice(0, 10);
   if (active.length === 0)
-    return <p className="text-muted text-sm">Nenhum provento nos últimos 12 meses.</p>;
+    return <p className="text-muted text-sm">Nenhum provento nos 12 meses fechados.</p>;
   const max = Math.max(...active.map((t) => toChartNumber(t.last_12_months)));
   return (
     <ol className="flex flex-col gap-3.5">

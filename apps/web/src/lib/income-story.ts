@@ -1,6 +1,6 @@
 /**
  * Frase-resumo de Proventos (plano 2026-12-11, 8.2, nas outras telas): o mês contra a
- * média de 12 meses e o que ainda vem com data marcada, com o resumo que a tela já tem.
+ * média dos 12 meses fechados e o que ainda vem com data marcada, com o resumo que a tela já tem.
  * Com "ocultar valores", a frase fica sem números.
  */
 import { compareDecimal } from "./analysis";
@@ -27,7 +27,7 @@ export function incomeStory(
     if (hasAverage) {
       const vs = compareDecimal(summary.this_month, summary.monthly_average);
       const where = vs > 0 ? "acima da" : vs < 0 ? "abaixo da" : "igual à";
-      text += `, ${where} média de 12 meses${hidden ? "" : ` (${money(summary.monthly_average)})`}`;
+      text += `, ${where} média dos 12 meses fechados${hidden ? "" : ` (${money(summary.monthly_average)})`}`;
     }
   } else {
     text = "Nenhum provento caiu este mês ainda";

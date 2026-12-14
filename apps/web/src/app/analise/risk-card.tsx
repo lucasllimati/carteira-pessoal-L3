@@ -65,53 +65,61 @@ export function RiskCard({ currency }: { currency: CurrencyCode }) {
 function Stats({ data, hidden }: { data: api.PortfolioReturns | null; hidden: boolean }) {
   const stats = data ? riskStats(data.points, data.months) : null;
   if (!stats) return <p className="text-muted text-sm">Ainda sem histórico para medir quedas.</p>;
-  const { current, worst, worst12 } = stats;
+  const { current, worst, worst12, shortHistory } = stats;
   const atPeak = Number(current) === 0;
   return (
-    <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <div className={TILE}>
-        <dt className="text-muted text-sm">Agora, abaixo do pico</dt>
-        <dd className="text-xl font-semibold tabular-nums">
-          {atPeak ? "No pico" : formatPercent(current, hidden)}
-        </dd>
-      </div>
-      <div className={TILE}>
-        <dt className="text-muted text-sm">Maior queda</dt>
-        <dd className="text-xl font-semibold tabular-nums">{formatPercent(worst.pct, hidden)}</dd>
-        {Number(worst.pct) < 0 && (
-          <dd className="text-muted text-xs">
-            de {formatDate(worst.peak)} a {formatDate(worst.trough)}
+    <>
+      {shortHistory && (
+        <p className="bg-mist rounded-xl px-4 py-3 text-sm">
+          Ainda há menos de 12 meses de histórico: é pouco tempo para comparar quedas. Estes números
+          mudam bastante até a série ter alguns anos.
+        </p>
+      )}
+      <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className={TILE}>
+          <dt className="text-muted text-sm">Agora, abaixo do pico</dt>
+          <dd className="text-xl font-semibold tabular-nums">
+            {atPeak ? "No pico" : formatPercent(current, hidden)}
           </dd>
-        )}
-      </div>
-      <div className={TILE}>
-        <dt className="text-muted text-sm">Tempo para voltar ao pico</dt>
-        <dd className="text-xl font-semibold">
-          {Number(worst.pct) === 0
-            ? "—"
-            : worst.days === null
-              ? "Ainda não voltou"
-              : duration(worst.days)}
-        </dd>
-        {worst.recovered && (
-          <dd className="text-muted text-xs">voltou em {formatDate(worst.recovered)}</dd>
-        )}
-      </div>
-      <div className={TILE}>
-        <dt className="text-muted text-sm">Pior período de 12 meses</dt>
-        {worst12 === null ? (
-          <dd className="text-muted text-sm">Precisa de 12 meses de histórico.</dd>
-        ) : (
-          <>
-            <dd className="text-xl font-semibold tabular-nums">
-              {formatPercent(worst12.pct, hidden)}
-            </dd>
+        </div>
+        <div className={TILE}>
+          <dt className="text-muted text-sm">Maior queda</dt>
+          <dd className="text-xl font-semibold tabular-nums">{formatPercent(worst.pct, hidden)}</dd>
+          {Number(worst.pct) < 0 && (
             <dd className="text-muted text-xs">
-              de {formatMonth(worst12.from)} a {formatMonth(worst12.to)}
+              de {formatDate(worst.peak)} a {formatDate(worst.trough)}
             </dd>
-          </>
-        )}
-      </div>
-    </dl>
+          )}
+        </div>
+        <div className={TILE}>
+          <dt className="text-muted text-sm">Tempo para voltar ao pico</dt>
+          <dd className="text-xl font-semibold">
+            {Number(worst.pct) === 0
+              ? "—"
+              : worst.days === null
+                ? "Ainda não voltou"
+                : duration(worst.days)}
+          </dd>
+          {worst.recovered && (
+            <dd className="text-muted text-xs">voltou em {formatDate(worst.recovered)}</dd>
+          )}
+        </div>
+        <div className={TILE}>
+          <dt className="text-muted text-sm">Pior período de 12 meses</dt>
+          {worst12 === null ? (
+            <dd className="text-muted text-sm">Precisa de 12 meses de histórico.</dd>
+          ) : (
+            <>
+              <dd className="text-xl font-semibold tabular-nums">
+                {formatPercent(worst12.pct, hidden)}
+              </dd>
+              <dd className="text-muted text-xs">
+                de {formatMonth(worst12.from)} a {formatMonth(worst12.to)}
+              </dd>
+            </>
+          )}
+        </div>
+      </dl>
+    </>
   );
 }

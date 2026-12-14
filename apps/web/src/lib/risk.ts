@@ -22,6 +22,8 @@ export type RiskStats = {
   current: string;
   worst: Drawdown;
   worst12: { pct: string; from: string; to: string } | null;
+  /** Menos de 12 meses de histórico: pouco tempo para comparar uma queda. */
+  shortHistory: boolean;
 };
 
 const DAY = 86_400_000;
@@ -68,5 +70,6 @@ export function riskStats(points: Point[], months: Month[]): RiskStats | null {
     current: Number(points[points.length - 1].drawdown).toFixed(2),
     worst: worstDrawdown(points),
     worst12: worstTwelve(months),
+    shortHistory: months.length < 12,
   };
 }

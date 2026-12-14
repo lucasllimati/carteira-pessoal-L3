@@ -16,10 +16,10 @@ const summary = (this_month: string, monthly_average: string, upcoming = "0.00")
 describe("incomeStory", () => {
   it("compara o mês com a média e diz o que ainda vem", () => {
     expect(story(summary("150.00", "100.00", "40.00"), false)).toBe(
-      "Este mês você recebeu R$ 150,00 de proventos, acima da média de 12 meses (R$ 100,00); ainda vêm R$ 40,00 com data marcada.",
+      "Este mês você recebeu R$ 150,00 de proventos, acima da média dos 12 meses fechados (R$ 100,00); ainda vêm R$ 40,00 com data marcada.",
     );
     expect(story(summary("80.00", "100.00"), false)).toBe(
-      "Este mês você recebeu R$ 80,00 de proventos, abaixo da média de 12 meses (R$ 100,00).",
+      "Este mês você recebeu R$ 80,00 de proventos, abaixo da média dos 12 meses fechados (R$ 100,00).",
     );
   });
 
@@ -31,7 +31,7 @@ describe("incomeStory", () => {
 
   it("com valores ocultos, sem números", () => {
     expect(story(summary("150.00", "100.00", "40.00"), true)).toBe(
-      "Este mês você recebeu proventos, acima da média de 12 meses; ainda vem mais com data marcada.",
+      "Este mês você recebeu proventos, acima da média dos 12 meses fechados; ainda vem mais com data marcada.",
     );
   });
 

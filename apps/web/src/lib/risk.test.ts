@@ -59,6 +59,15 @@ describe("riskStats", () => {
     expect(riskStats(points, [{ month: "2025-01", portfolio: "1" }])?.worst12).toBeNull();
   });
 
+  it("avisa quando o histórico tem menos de 12 meses", () => {
+    const year = Array.from({ length: 12 }, (_, i) => ({
+      month: `2025-${String(i + 1).padStart(2, "0")}`,
+      portfolio: "1",
+    }));
+    expect(riskStats(points, year.slice(0, 11))?.shortHistory).toBe(true);
+    expect(riskStats(points, year)?.shortHistory).toBe(false);
+  });
+
   it("sem pontos não há nada", () => {
     expect(riskStats([], [])).toBeNull();
   });

@@ -126,6 +126,13 @@ def test_queries_have_a_statement_timeout(engine: Engine) -> None:
         assert connection.scalar(text("SHOW statement_timeout")) == "15s"
 
 
+def test_a_forgotten_open_transaction_is_closed_by_the_server(engine: Engine) -> None:
+    """DE-1: conexão parada no meio de uma transação (espera do Yahoo, pedido travado)
+    não fica presa para sempre."""
+    with engine.connect() as connection:
+        assert connection.scalar(text("SHOW idle_in_transaction_session_timeout")) == "1min"
+
+
 def _user(connection: Connection, email: str) -> object:
     return connection.scalar(
         text(
@@ -495,3 +502,26 @@ def test_card_payers_that_point_nowhere_are_cleared_before_the_key(
             ).all()
         )
     assert payers == {"Certo": payer, "Alheio": None, "Sumido": None}
+
+
+def test_a_trade_needs_a_known_currency(engine: Engine) -> None:
+    """0046: `trades.currency` tem o mesmo check de moeda das outras tabelas."""
+    with engine.begin() as connection:
+        user_id = _user(connection, "moeda-trade@exemplo.com")
+        portfolio_id = connection.scalar(
+            text(
+                "INSERT INTO portfolios (id, user_id, name, is_main) "
+                "VALUES (gen_random_uuid(), :u, 'Principal', true) RETURNING id"
+            ),
+            {"u": user_id},
+        )
+
+    with pytest.raises(IntegrityError), engine.begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO trades (id, user_id, portfolio_id, trade_date, ticker, side, "
+                "quantity, unit_price, fees, currency, dedupe_key) VALUES (gen_random_uuid(), "
+                ":u, :p, '2026-03-03', 'ITSA4', 'buy', 1, 10, 0, 'EUR', 'moeda')"
+            ),
+            {"u": user_id, "p": portfolio_id},
+        )
