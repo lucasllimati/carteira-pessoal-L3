@@ -10,12 +10,20 @@
   dia. O fechamento do provedor vem ajustado pelos desdobramentos e grupamentos
   posteriores; o preço lançado é o da época, então é dividido pelo mesmo fator.
 
+- **Provento sem cotas** (ADR 0023): provento por cota cuja data com ficou sem posição
+  depois de uma correção no ledger. Ele fica como estava; a pessoa decide.
+- **Extrato que não bate:** provento do extrato com quantidade diferente da posição. Com
+  a data com, compara com ela; sem ela (o extrato da B3 não traz), aceita a posição no
+  pagamento ou 45 dias antes, para uma venda entre a data com e o pagamento não virar
+  ruído.
+
 Venda maior que a posição não chega aqui: o ledger recusa na hora de gravar.
 """
 
+import uuid
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from decimal import ROUND_HALF_EVEN, Decimal
 from enum import StrEnum
 
@@ -28,7 +36,7 @@ from carteira.domain.ledger import (
     TradeSide,
 )
 from carteira.domain.money import Money
-from carteira.domain.portfolio.position import build_portfolio, replay
+from carteira.domain.portfolio.position import build_portfolio, positions_at, replay
 
 # Acima disso (para mais ou para menos) o preço parece errado: digitação, preço do
 # lote em vez do unitário, vírgula no lugar errado. Variação de um dia raramente passa.
@@ -41,6 +49,8 @@ class IssueKind(StrEnum):
     ZERO_COST = "zero_cost"
     TICKER_CHANGE = "ticker_change"
     PRICE_OUTLIER = "price_outlier"
+    INCOME_WITHOUT_POSITION = "income_without_position"
+    INCOME_QUANTITY_MISMATCH = "income_quantity_mismatch"
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,6 +62,10 @@ class Issue:
     price: Money | None = None  # o preço lançado
     close: Decimal | None = None  # o fechamento do dia, na escala do preço lançado
     deviation: Decimal | None = None  # % do preço lançado acima (+) ou abaixo do fechamento
+    pay_date: date | None = None  # provento: pagamento
+    ex_date: date | None = None  # provento: data com
+    quantity: Decimal | None = None  # provento: a quantidade gravada (do extrato ou a última)
+    held: Decimal | None = None  # provento: a posição do ledger na data comparada
 
 
 def position_issues(entries: Iterable[LedgerEntry]) -> list[Issue]:
@@ -192,3 +206,65 @@ def _quantity_after(entry: LedgerEntry, quantity: Decimal) -> Decimal:
             if entry.kind is CorporateEventKind.REVERSE_SPLIT:
                 return entry.quantity
             return quantity + entry.quantity
+
+
+# Sem a data com, a posição no pagamento ou tantos dias antes (FII: data com ~2 semanas antes).
+_EX_DATE_WINDOW = timedelta(days=45)
+
+
+@dataclass(frozen=True, slots=True)
+class IncomeCheck:
+    """O que a central precisa de um provento gravado."""
+
+    id: uuid.UUID
+    ticker: str
+    pay_date: date
+    ex_date: date | None
+    quantity: Decimal | None
+    per_share: bool  # lançado por cota (refeito pelo ledger)
+    imported: bool  # veio do extrato
+
+
+def income_issues(
+    entries: Iterable[LedgerEntry], rows: Sequence[IncomeCheck]
+) -> list[tuple[uuid.UUID, Issue]]:
+    """Proventos por cota sem cotas na data com e do extrato com quantidade que não bate."""
+    ledger = list(entries)
+    wanted: list[tuple[IncomeCheck, list[date]]] = []
+    for row in rows:
+        if row.per_share and row.ex_date is not None:
+            wanted.append((row, [row.ex_date]))
+        elif row.imported and row.quantity is not None:
+            days = [row.ex_date] if row.ex_date else [row.pay_date, row.pay_date - _EX_DATE_WINDOW]
+            wanted.append((row, days))
+    if not wanted:
+        return []
+    days = sorted({day for _, row_days in wanted for day in row_days})
+    pictures = dict(zip(days, positions_at(ledger, days), strict=True))
+
+    def held(ticker: str, day: date) -> Decimal:
+        position = pictures[day].get(ticker)
+        return position.quantity if position is not None else Decimal(0)
+
+    found: list[tuple[uuid.UUID, Issue]] = []
+    for row, row_days in wanted:
+        first = held(row.ticker, row_days[0])
+        if row.per_share:
+            if first <= 0:
+                kind = IssueKind.INCOME_WITHOUT_POSITION
+                found.append((row.id, _income_issue(kind, row, first)))
+        elif all(held(row.ticker, day) != row.quantity for day in row_days):
+            kind = IssueKind.INCOME_QUANTITY_MISMATCH
+            found.append((row.id, _income_issue(kind, row, first)))
+    return found
+
+
+def _income_issue(kind: IssueKind, row: IncomeCheck, held: Decimal) -> Issue:
+    return Issue(
+        kind,
+        row.ticker,
+        pay_date=row.pay_date,
+        ex_date=row.ex_date,
+        quantity=row.quantity,
+        held=held,
+    )

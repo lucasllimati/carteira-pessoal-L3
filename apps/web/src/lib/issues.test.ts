@@ -13,7 +13,61 @@ const base: PortfolioIssue = {
   currency: null,
   close: null,
   deviation: null,
+  income_id: null,
+  pay_date: null,
+  ex_date: null,
+  quantity: null,
+  held: null,
 };
+
+describe("describeIssue: proventos", () => {
+  it("provento por cota que ficou sem cotas na data com", () => {
+    const text = describeIssue({
+      ...base,
+      kind: "income_without_position",
+      ticker: "HGLG11",
+      income_id: "i1",
+      pay_date: "2020-06-15",
+      ex_date: "2020-05-29",
+      quantity: "10",
+      held: "0",
+    });
+    expect(text.title).toBe("Provento sem cotas na data com");
+    expect(text.detail).toBe(
+      "HGLG11 pago em 15/06/2020: em 29/05/2020 a carteira não tinha cotas. O valor ficou como estava; confira o lançamento ou exclua o provento.",
+    );
+  });
+
+  it("extrato que não bate com a carteira", () => {
+    const text = describeIssue({
+      ...base,
+      kind: "income_quantity_mismatch",
+      ticker: "ITSA4",
+      income_id: "i2",
+      pay_date: "2026-09-15",
+      quantity: "1000",
+      held: "100",
+    });
+    expect(text.title).toBe("Provento do extrato não bate com a carteira");
+    expect(text.detail).toBe(
+      "ITSA4 pago em 15/09/2026: o extrato pagou por 1.000 cotas e a carteira tem 100. Falta lançar alguma compra ou venda?",
+    );
+  });
+
+  it("esconde as quantidades com os valores ocultos", () => {
+    const text = describeIssue(
+      {
+        ...base,
+        kind: "income_quantity_mismatch",
+        pay_date: "2026-09-15",
+        quantity: "1000",
+        held: "100",
+      },
+      true,
+    );
+    expect(text.detail).not.toContain("1.000");
+  });
+});
 
 describe("describeIssue", () => {
   it("diz qual código virou qual", () => {

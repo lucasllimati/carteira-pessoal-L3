@@ -525,3 +525,46 @@ def test_a_trade_needs_a_known_currency(engine: Engine) -> None:
             ),
             {"u": user_id, "p": portfolio_id},
         )
+
+
+def _income_sql(per_share: str, origin: str, ex_date: str, quantity: str, key: str) -> str:
+    return (  # valores fixos do próprio teste, nunca de fora
+        "INSERT INTO income_events (id, user_id, portfolio_id, ticker, kind, pay_date, "  # noqa: S608
+        "ex_date, quantity, amount, currency, dedupe_key, origin, per_share) VALUES "
+        f"(gen_random_uuid(), :u, :p, 'HGLG11', 'rendimento', '2020-06-15', {ex_date}, "
+        f"{quantity}, 11, 'BRL', '{key}', '{origin}', {per_share})"
+    )
+
+
+@pytest.mark.parametrize(
+    ("origin", "ex_date", "quantity"),
+    [
+        ("import", "'2020-05-29'", "10"),  # o do extrato não é por cota
+        ("auto", "'2020-05-29'", "10"),
+        ("manual", "NULL", "10"),  # sem data com não dá para refazer
+        ("manual", "'2020-05-29'", "NULL"),
+    ],
+)
+def test_per_share_only_on_manual_rows_with_date_and_quantity(
+    engine: Engine, origin: str, ex_date: str, quantity: str
+) -> None:
+    """0047: o por cota (ADR 0023) só existe no manual com data com e quantidade."""
+    with engine.begin() as connection:
+        user_id = _user(connection, f"por-cota-{origin}-{ex_date[:3]}-{quantity}@exemplo.com")
+        portfolio_id = connection.scalar(
+            text(
+                "INSERT INTO portfolios (id, user_id, name, is_main) "
+                "VALUES (gen_random_uuid(), :u, 'Principal', true) RETURNING id"
+            ),
+            {"u": user_id},
+        )
+        connection.execute(
+            text(_income_sql("1.10", "manual", "'2020-05-29'", "10", "certo")),
+            {"u": user_id, "p": portfolio_id},
+        )
+
+    with pytest.raises(IntegrityError), engine.begin() as connection:
+        connection.execute(
+            text(_income_sql("1.10", origin, ex_date, quantity, "errado")),
+            {"u": user_id, "p": portfolio_id},
+        )

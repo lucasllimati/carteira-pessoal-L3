@@ -66,8 +66,8 @@
 | `tabs.test.ts` | Testes Vitest de `moveTab`: setas em ciclo, pontas, tecla sem efeito. |
 | `brokerage.ts` | Escolhas da nota de corretagem: `defaultChoices` (o que casou sozinho e, numa nota já aplicada, a escolha de antes), `choose` (linhas que a B3 juntou vão juntas), `takenElsewhere` (não repete lançamento), `assignments` (o que a API recebe), `batchLimit` (limites do envio), `readable` (arquivos que voltam na gravação), `tally` e `needsAttention` (resumo da prévia) e `withheldText` (o que dizer do IRRF impresso). |
 | `brokerage.test.ts` | Testes Vitest das escolhas da nota: padrão, escolha de antes, linhas juntas, sem repetir lançamento e o envio de vários arquivos. |
-| `issues.ts` | Central de inconsistências: `describeIssue(item)` (título e explicação em pt-BR de custo a informar, custo zero, troca de código e preço fora da curva, com data, preço lançado, diferença e fechamento) e `sortIssues` (troca de código e custo antes do preço, depois pelo código). Testes em `issues.test.ts`. |
-| `issues.test.ts` | Testes Vitest de `describeIssue` e `sortIssues`. |
+| `issues.ts` | Central de inconsistências: `describeIssue(item)` (título e explicação em pt-BR de custo a informar, custo zero, troca de código e preço fora da curva, com data, preço lançado, diferença e fechamento) e `sortIssues` (troca de código e custo antes do preço, depois pelo código). Testes em `issues.test.ts`. Também os avisos de provento: "Provento sem cotas na data com" e "Provento do extrato não bate com a carteira" (quantidades ocultas com os valores escondidos). |
+| `issues.test.ts` | Testes Vitest de `describeIssue` e `sortIssues`. Inclui os dois avisos de provento. |
 | `holdings.ts` | `staleHoldings(investimentos, hoje)`: abertos sem saldo informado ou com o último há mais de 35 dias (`STALE_AFTER_DAYS`). |
 | `stale-quotes.ts` | `staleQuotes(posições, hoje)`: posições com cotação de mais de 7 dias (`QUOTE_STALE_AFTER_DAYS`); sem cotação não entra. |
 | `stale-quotes.test.ts` | Testes Vitest da cotação parada: limite de 7 dias e posição sem cotação. |
