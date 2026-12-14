@@ -344,4 +344,12 @@ describe("groupAgenda", () => {
     const groups = groupAgenda([item("a", "2026-12-14", "darf", "1.00")], "2026-12-13");
     expect(groups.map((g) => g.label)).toEqual(["Este mês"]);
   });
+
+  it("marca o grupo que soma valor estimado", () => {
+    const estimated = { ...item("e", "2026-12-10", "invoice", "50.00"), estimated: true };
+    const [group] = groupAgenda([item("a", "2026-12-10", "darf", "10.00"), estimated], today);
+    expect(group.estimated).toBe(true);
+    const [plain] = groupAgenda([item("a", "2026-12-10", "darf", "10.00")], today);
+    expect(plain.estimated).toBe(false);
+  });
 });

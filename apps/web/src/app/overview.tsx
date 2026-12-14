@@ -36,8 +36,7 @@ import { AssumptionsReview } from "@/components/assumptions-review";
 import { MonthCloseReminder } from "@/components/month-close-reminder";
 import { NextDaysCard } from "./next-days-card";
 import { ReturnsSnapshot } from "./returns-snapshot";
-import { portfolioAlerts } from "@/lib/alerts";
-import { compareDecimal } from "@/lib/analysis";
+import { belowCeiling, portfolioAlerts } from "@/lib/alerts";
 import * as api from "@/lib/api";
 import type { ClassSlice, CurrencySummary, Position, ReserveOverview } from "@/lib/api";
 import { CLASS_LABEL } from "@/lib/classes";
@@ -127,9 +126,8 @@ export function Overview() {
       income.state.kind === "ready"
         ? (income.state.data.summary.find((s) => s.currency === currency)?.this_month ?? null)
         : null,
-    belowCeiling: positions.filter(
-      (p) => p.ceiling_gap_pct !== null && compareDecimal(p.ceiling_gap_pct, "0") >= 0,
-    ).length,
+    // A regra do selo do menu, só na moeda escolhida (a frase fala dela).
+    belowCeiling: belowCeiling(positions).length,
     currency,
     hidden,
   });

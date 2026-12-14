@@ -82,7 +82,8 @@ export function PortfolioComposition({
 function Hidden() {
   return (
     <p className="text-muted py-6 text-center text-sm">
-      Gráfico escondido junto com os valores. Use &quot;Mostrar valores&quot;, no topo, para ver.
+      Gráfico escondido junto com os valores. Toque no olho no topo (&quot;Mostrar valores&quot;)
+      para ver.
     </p>
   );
 }

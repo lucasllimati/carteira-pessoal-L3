@@ -24,7 +24,7 @@ describe("overviewStory", () => {
         hidden: false,
       }),
     ).toBe(
-      "A bolsa subiu 1,83% este mês, acima do CDI (0,91%); você recebeu R$ 146,00 de proventos; 2 ativos estão abaixo do preço teto.",
+      "Sua carteira na bolsa subiu 1,83% este mês, acima do CDI (0,91%); você recebeu R$ 146,00 de proventos; 2 ativos estão no preço teto ou abaixo.",
     );
   });
 
@@ -38,7 +38,7 @@ describe("overviewStory", () => {
         hidden: false,
       }),
     ).toBe(
-      "A bolsa caiu 0,40% este mês, abaixo do CDI (0,91%); 1 ativo está abaixo do preço teto.",
+      "Sua carteira na bolsa caiu 0,40% este mês, abaixo do CDI (0,91%); 1 ativo está no preço teto ou abaixo.",
     );
   });
 
@@ -58,13 +58,14 @@ describe("overviewStory", () => {
     const text = overviewStory({
       month: month("1.83", null),
       incomeThisMonth: "146.00",
-      belowCeiling: 0,
+      belowCeiling: 2,
       currency: "BRL",
       hidden: true,
     });
 
     expect(text).not.toMatch(/\d/);
-    expect(text).toContain("A bolsa subiu");
+    expect(text).toContain("Sua carteira na bolsa subiu");
+    expect(text).toContain("há ativos no preço teto ou abaixo");
   });
 
   it("nada a contar, sem frase", () => {
