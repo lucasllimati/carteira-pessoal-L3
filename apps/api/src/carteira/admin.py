@@ -9,6 +9,7 @@
     uv run python -m carteira.admin backup-check <arquivo> --identity E:/chave-backup.agekey
     uv run python -m carteira.admin backup-restore <arquivo> --identity E:/chave.agekey --yes
     uv run python -m carteira.admin rotate-master-key --yes
+    uv run python -m carteira.admin warm-prices ITSA4 PETR4 --currency BRL
 
 - `reset-link`: link de redefinição de senha de uso único, válido por 30 minutos
   (ADR 0010). Entregue à pessoa por um canal de confiança; ele não é gravado em log.
@@ -30,6 +31,10 @@
 - `rotate-master-key`: troca a `APP_MASTER_KEY` (runbook `key-rotation.md`). Pede a chave
   nova sem eco (nunca por argumento: ficaria no histórico), exige `APP_HASH_KEY` no `.env`
   e cifra de novo, numa transação, as chaves de dados e todos os campos cifrados.
+- `warm-prices`: aquece o cache público de cotações (DE-4) com a série inteira dos códigos
+  digitados, para a primeira tela não esperar a busca desde 2000. Só os códigos que você
+  digitou vão ao Yahoo: o comando não lê a carteira de ninguém. Cada ativo é gravado e
+  confirmado na hora; rodar de novo só pede o que falta.
 """
 
 import argparse
@@ -38,15 +43,17 @@ import logging
 import os
 import sys
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo
 
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 from sqlalchemy.orm import Session, sessionmaker
 
 from carteira.adapters import postgres_backup
+from carteira.adapters.market_data.yahoo import YahooQuoteProvider
 from carteira.adapters.persistence.db import (
     database_url,
     make_engine,
@@ -58,6 +65,7 @@ from carteira.adapters.persistence.repositories import (
     AuditRepository,
     InviteRepository,
     PasswordResetRepository,
+    PriceHistoryRepository,
     UserRepository,
 )
 from carteira.application import invites, maintenance, passwords
@@ -67,10 +75,14 @@ from carteira.application.key_rotation import (
     rotate_master_key,
     verify_hash_key,
 )
+from carteira.application.price_history import HISTORY_START, closes_for
 from carteira.core.backup import BackupError, new_key_pair, seal, unseal
 from carteira.core.config import Settings, get_settings
 from carteira.core.crypto import master_key_ready
 from carteira.domain.errors import DomainError
+from carteira.domain.ledger import normalize_ticker
+from carteira.domain.market import PriceHistoryProvider
+from carteira.domain.money import Currency
 
 logger = logging.getLogger(__name__)
 ALEMBIC_INI = Path(__file__).resolve().parents[2] / "alembic.ini"
@@ -298,6 +310,53 @@ def run_restore(
     )
 
 
+def warm_prices(
+    factory: sessionmaker[Session],
+    provider: PriceHistoryProvider,
+    codes: list[str],
+    currency: Currency,
+    today: date,
+) -> str:
+    """Busca o que falta da série de cada código (desde `HISTORY_START` até ontem) e diz
+    quantos fechamentos ficaram guardados. Código inválido para tudo antes de qualquer busca."""
+    tickers = sorted({normalize_ticker(code) for code in codes})
+    wanted: dict[str, tuple[Currency, date | None]] = dict.fromkeys(tickers, (currency, None))
+    yesterday = today - timedelta(days=1)
+    with transaction(factory) as session:
+        store = PriceHistoryRepository(session, writer=factory)
+        closes_for(store, provider, wanted, [], today, remember_empty=False)
+        saved = store.closes_between([(t, currency) for t in tickers], HISTORY_START, yesterday)
+    lines = []
+    for ticker in tickers:
+        closes = saved.get(ticker, {})
+        if closes:
+            last = max(closes).strftime("%d/%m/%Y")
+            lines.append(f"{ticker}: {len(closes)} fechamentos até {last}")
+        else:
+            lines.append(f"{ticker}: sem fechamentos (confira o código)")
+    return "\n".join(lines) + "\n"
+
+
+def _local_today(settings: Settings) -> date:
+    return datetime.now(UTC).astimezone(ZoneInfo(settings.app_timezone)).date()
+
+
+def _warm_prices(args: argparse.Namespace) -> str:
+    settings = get_settings()
+    engine = make_engine(database_url(settings))
+    provider = YahooQuoteProvider()
+    try:
+        return warm_prices(
+            make_session_factory(engine),
+            provider,
+            args.codes,
+            Currency(args.currency),
+            _local_today(settings),
+        )
+    finally:
+        engine.dispose()
+
+
 def _reset_link(args: argparse.Namespace) -> str:
     engine = make_engine(database_url(get_settings()))
     try:
@@ -522,6 +581,10 @@ def _parser() -> argparse.ArgumentParser:
     restore.add_argument("--container", help="container do PostgreSQL (padrão: serviço db)")
     restore.add_argument("--yes", action="store_true", help="confirma a restauração")
     restore.set_defaults(run=_restore)
+    warm = commands.add_parser("warm-prices", help="aquece o cache de cotações dos códigos dados")
+    warm.add_argument("codes", nargs="+", help="códigos de negociação (ex.: ITSA4 PETR4)")
+    warm.add_argument("--currency", choices=[c.value for c in Currency], default="BRL")
+    warm.set_defaults(run=_warm_prices)
     return parser
 
 
