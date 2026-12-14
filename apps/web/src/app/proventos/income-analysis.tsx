@@ -23,6 +23,7 @@ import {
 } from "@/lib/format";
 import type { IncomeFilterState, PeriodPreset } from "@/lib/income-filters";
 import { analysisQuery, periodRange, toggle } from "@/lib/income-filters";
+import { Pulse } from "@/components/card";
 
 const PERIODS: { value: PeriodPreset | "custom"; label: string }[] = [
   { value: "12m", label: "12 meses" },
@@ -260,7 +261,9 @@ export function IncomeAnalysisCard({
         )}
       </div>
 
-      {loaded.kind === "loading" && <div className="bg-mist h-56 animate-pulse rounded-xl" />}
+      {loaded.kind === "loading" && (
+        <Pulse label="Carregando a análise dos proventos…" className="bg-mist h-56 rounded-xl" />
+      )}
       {loaded.kind === "error" && (
         <LoadError
           message={loaded.message}

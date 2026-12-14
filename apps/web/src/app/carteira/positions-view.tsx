@@ -328,12 +328,8 @@ function Totals({
 
 function PositionsSkeleton() {
   return (
-    <div
-      role="status"
-      aria-busy="true"
-      aria-label="Carregando as posições"
-      className="flex flex-col gap-6"
-    >
+    <div role="status" aria-busy="true" className="flex flex-col gap-6">
+      <span className="sr-only">Carregando as posições…</span>
       <div className="bg-surface h-40 animate-pulse rounded-2xl" />
       <div className="bg-surface h-10 w-2/3 animate-pulse rounded-full" />
       <div className="bg-surface h-96 animate-pulse rounded-2xl" />

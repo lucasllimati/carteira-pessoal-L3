@@ -17,7 +17,7 @@ import { RevealGate } from "@/components/reveal-gate";
 import { TradeForm, PRIMARY } from "@/components/trade-form";
 import { BTN_SECONDARY } from "@/components/ui";
 import { useResource } from "@/components/use-resource";
-import { tickerFromParam } from "@/lib/missing-buy";
+import { type BuyPrefill, buyFromParams } from "@/lib/buy-link";
 import * as api from "@/lib/api";
 import type { MonthFlow, TradeItem } from "@/lib/api";
 import { tradeStats } from "@/lib/chart-stats";
@@ -33,6 +33,7 @@ import {
   formatQuantity,
   toChartNumber,
 } from "@/lib/format";
+import { Pulse } from "@/components/card";
 
 type Side = "all" | "buy" | "sell";
 const PAGE_SIZE = 40;
@@ -48,8 +49,9 @@ export function EntriesView() {
   const [editing, setEditing] = useState<TradeItem | null>(null);
   const [creating, setCreating] = useState(false);
   const [repeating, setRepeating] = useState<TradeItem | null>(null);
-  // A compra que faltou na importação: /lancamentos?novo=1&ativo=ITSA4.
-  const [missingTicker, setMissingTicker] = useState<string | null>(null);
+  // Compra já preenchida pela URL: a que faltou na importação (?novo=1&ativo=ITSA4) ou a
+  // sugerida pelo plano de aporte (também qtd, preco e moeda; `lib/buy-link.ts`).
+  const [prefill, setPrefill] = useState<BuyPrefill | null>(null);
   const latestBuy = trades.state.kind === "ready" ? lastBuy(trades.state.data) : null;
 
   // Atalho do botão "+" do celular: /lancamentos?novo=1 já abre o formulário.
@@ -60,7 +62,7 @@ export function EntriesView() {
   useEffect(() => {
     if (params.get("novo") === "1") {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- reage à URL
-      setMissingTicker(tickerFromParam(params.get("ativo")));
+      setPrefill(buyFromParams(params));
       setCreating(true);
       router.replace("/lancamentos", { scroll: false });
     }
@@ -70,7 +72,7 @@ export function EntriesView() {
     setCreating(false);
     setEditing(null);
     setRepeating(null);
-    setMissingTicker(null);
+    setPrefill(null);
     await Promise.all([trades.reload(), history.reload(), refresh()]);
   }
 
@@ -95,7 +97,7 @@ export function EntriesView() {
       </div>
 
       {history.state.kind === "loading" && (
-        <div className="bg-surface h-72 animate-pulse rounded-2xl" />
+        <Pulse label="Carregando o histórico…" className="bg-surface h-72 rounded-2xl" />
       )}
       {history.state.kind === "error" && (
         <LoadError message={history.state.message} onRetry={history.reload} />
@@ -105,7 +107,7 @@ export function EntriesView() {
       )}
 
       {trades.state.kind === "loading" && (
-        <div className="bg-surface h-64 animate-pulse rounded-2xl" />
+        <Pulse label="Carregando os lançamentos…" className="bg-surface h-64 rounded-2xl" />
       )}
       {trades.state.kind === "error" && (
         <LoadError message={trades.state.message} onRetry={trades.reload} />
@@ -134,6 +136,7 @@ export function EntriesView() {
           setCreating(false);
           setEditing(null);
           setRepeating(null);
+          setPrefill(null);
         }}
         title={
           editing
@@ -144,7 +147,10 @@ export function EntriesView() {
         }
       >
         <RevealGate
-          key={editing?.id ?? (repeating ? `repetir-${repeating.id}` : "novo")}
+          key={
+            editing?.id ??
+            (repeating ? `repetir-${repeating.id}` : prefill ? `nova-${prefill.ticker}` : "novo")
+          }
           hidden={hidden && (editing !== null || repeating !== null)}
         >
           {repeating && (
@@ -153,7 +159,13 @@ export function EntriesView() {
               o preço e os custos antes de salvar.
             </p>
           )}
-          <TradeForm trade={editing} template={repeating} ticker={missingTicker} onSaved={saved} />
+          {!editing && !repeating && prefill?.quantity && (
+            <p className="bg-mist mb-4 rounded-xl p-3 text-sm">
+              Compra sugerida pelo plano de aporte, com a data de hoje. Confira a quantidade, o
+              preço e os custos antes de salvar.
+            </p>
+          )}
+          <TradeForm trade={editing} template={repeating} prefill={prefill} onSaved={saved} />
         </RevealGate>
       </Modal>
     </div>

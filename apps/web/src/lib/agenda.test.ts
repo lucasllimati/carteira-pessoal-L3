@@ -345,6 +345,37 @@ describe("groupAgenda", () => {
     expect(groups.map((g) => g.label)).toEqual(["Este mês"]);
   });
 
+  it("na virada do ano, a semana cruza para janeiro e o resto vai para depois", () => {
+    // 30/12/2026 é uma quarta: a semana vai até domingo, 03/01/2027.
+    const groups = groupAgenda(
+      [
+        item("a", "2026-12-31", "darf", "1.00"),
+        item("b", "2027-01-02", "income", "2.00"),
+        item("c", "2027-01-05", "invoice", "3.00"),
+      ],
+      "2026-12-30",
+    );
+    expect(groups.map((g) => [g.label, g.items.map((i) => i.id)])).toEqual([
+      ["Esta semana", ["a", "b"]],
+      ["Depois", ["c"]],
+    ]);
+  });
+
+  it("em 31/12, o que vence hoje fica em Hoje e 01/01 já é a semana", () => {
+    const groups = groupAgenda(
+      [item("a", "2026-12-31", "darf", "1.00"), item("b", "2027-01-01", "income", "2.00")],
+      "2026-12-31",
+    );
+    expect(groups.map((g) => [g.label, g.items.map((i) => i.id)])).toEqual([
+      ["Hoje", ["a"]],
+      ["Esta semana", ["b"]],
+    ]);
+  });
+
+  it("sem nada, nenhum grupo", () => {
+    expect(groupAgenda([], today)).toEqual([]);
+  });
+
   it("marca o grupo que soma valor estimado", () => {
     const estimated = { ...item("e", "2026-12-10", "invoice", "50.00"), estimated: true };
     const [group] = groupAgenda([item("a", "2026-12-10", "darf", "10.00"), estimated], today);

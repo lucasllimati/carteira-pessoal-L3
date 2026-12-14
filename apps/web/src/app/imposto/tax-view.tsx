@@ -95,12 +95,8 @@ export function TaxView() {
         className={tab === "monthly" ? "flex flex-col gap-6" : "hidden"}
       >
         {monthly.state.kind === "loading" && (
-          <div
-            role="status"
-            aria-busy="true"
-            aria-label="Carregando o imposto"
-            className="grid gap-6 lg:grid-cols-12"
-          >
+          <div role="status" aria-busy="true" className="grid gap-6 lg:grid-cols-12">
+            <span className="sr-only">Carregando o imposto…</span>
             <div className="bg-surface h-56 animate-pulse rounded-2xl lg:col-span-7" />
             <div className="bg-surface h-56 animate-pulse rounded-2xl lg:col-span-5" />
             <div className="bg-surface h-72 animate-pulse rounded-2xl lg:col-span-12" />

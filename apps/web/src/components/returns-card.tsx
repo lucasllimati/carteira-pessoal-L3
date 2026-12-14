@@ -334,7 +334,8 @@ function ReturnsBody({
       {(yearly !== null || ofCdi !== null) && (
         <p className="text-muted -mt-2 text-xs">
           Ao ano: o % do período convertido numa taxa anual equivalente (só com um ano ou mais). Do
-          CDI: quanto a carteira fez do que o CDI rendeu no mesmo período (100% = igual ao CDI).
+          CDI: quanto a carteira fez do que o CDI rendeu no mesmo período (100% = igual ao CDI; some
+          quando a carteira está no negativo).
         </p>
       )}
 

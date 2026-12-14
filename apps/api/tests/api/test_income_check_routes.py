@@ -6,7 +6,10 @@ from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session, sessionmaker
 
+from carteira.adapters.persistence.portfolios import PortfolioRepository
+from carteira.adapters.persistence.repositories import UserRepository
 from carteira.api.deps import today
 from carteira.api.routes.income import get_dividend_provider
 from carteira.domain.money import Currency
@@ -93,6 +96,24 @@ def test_check_only_sees_and_sends_the_session_users_data(
     assert response.json()["items"] == []
     assert response.json()["checked"] == []
     assert fake.asked == []  # nada da Ana sai para o provedor
+
+
+def test_another_persons_portfolio_is_not_found_and_nothing_is_sent(
+    api: TestClient, fake: FakeDividends, session_factory: sessionmaker[Session]
+) -> None:
+    """Revisão 2026-12-14 (QA): a carteira de outra pessoa no header dá 404, como em toda rota
+    que lê dado de carteira, e nenhum código dela vai ao provedor."""
+    setup_ana(api)
+    with session_factory.begin() as session:
+        ana = UserRepository(session).get_by_email("ana@example.com")
+        assert ana is not None
+        anas = str(PortfolioRepository(session).add(ana.id, "Carteira 2").id)
+    login_as(api, "bia@example.com")
+
+    response = api.get("/income/yahoo-check", headers={**WEB, "x-carteira-portfolio": anas})
+
+    assert response.status_code == 404
+    assert fake.asked == []
 
 
 def test_check_needs_a_session_and_a_valid_period(api: TestClient, fake: FakeDividends) -> None:

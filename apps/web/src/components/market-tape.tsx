@@ -7,6 +7,7 @@ import { usePortfolio } from "@/components/portfolio-provider";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import { changeSuffix, formatIndicator } from "@/lib/market";
+import { Pulse } from "@/components/card";
 
 /**
  * Faixa do mercado no topo da visão geral: dólar, euro, Ibovespa, S&P 500, Dow Jones,
@@ -31,14 +32,7 @@ export function MarketTape() {
 function LiveTape() {
   const { state, reload } = useResource(api.getMarketIndicators);
   if (state.kind === "loading") {
-    return (
-      <div
-        role="status"
-        aria-busy="true"
-        aria-label="Carregando o mercado"
-        className="bg-surface h-[4.5rem] animate-pulse rounded-2xl"
-      />
-    );
+    return <Pulse label="Carregando o mercado…" className="bg-surface h-[4.5rem] rounded-2xl" />;
   }
   if (state.kind === "error") {
     return <LoadError message={state.message} onRetry={reload} className="bg-surface" />;

@@ -344,7 +344,8 @@ function Kpi({ label, value, hint }: { label: string; value: string; hint?: stri
 
 function AnalysisSkeleton() {
   return (
-    <div className="flex flex-col gap-6" aria-busy="true" aria-label="Carregando a análise">
+    <div role="status" className="flex flex-col gap-6" aria-busy="true">
+      <span className="sr-only">Carregando a análise…</span>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[0, 1, 2, 3].map((key) => (
           <div key={key} className="bg-surface h-20 animate-pulse rounded-2xl" />

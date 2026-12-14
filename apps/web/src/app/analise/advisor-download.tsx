@@ -11,9 +11,10 @@ import { BTN_SECONDARY } from "@/components/ui";
 const BUTTON = BTN_SECONDARY;
 
 /**
- * Botão do resumo para o `/assessor`. Antes de baixar, diz para onde o conteúdo vai
- * (Claude, da Anthropic, e o histórico local do Claude Code) e deixa escolher entre o
- * resumo sem valores (padrão) e o completo.
+ * Botão do resumo para o `/assessor`. Antes de baixar, diz para onde o conteúdo vai (a
+ * Anthropic, empresa da IA, e o histórico local do assistente), em texto sem o nome da
+ * ferramenta (revisão 2026-12-14), e deixa escolher entre o resumo sem valores (padrão) e o
+ * completo.
  */
 export function AdvisorDownload({
   portfolio,
@@ -45,13 +46,14 @@ export function AdvisorDownload({
         <div className="flex flex-col gap-4 text-sm">
           <p>
             Gera um arquivo no seu computador com a carteira em{" "}
-            {currency === "BRL" ? "reais" : "dólares"}, para o comando <code>/assessor</code> do
-            Claude Code. O download não passa pelo servidor.
+            {currency === "BRL" ? "reais" : "dólares"}, para pedir uma análise ao assistente de IA
+            (o comando <code>/assessor</code>, usado por quem administra o app). O download não
+            passa pelo servidor.
           </p>
           <p className="bg-warn-bg text-warn-ink rounded-xl p-3">
-            Ao usar no <code>/assessor</code>, o conteúdo do arquivo vai para o Claude (Anthropic) e
-            fica no histórico local do Claude Code. Guarde o arquivo fora da pasta do projeto e
-            apague quando não precisar mais.
+            Ao usar o arquivo com o assistente, o conteúdo vai para a Anthropic (a empresa da IA
+            Claude) e fica no histórico do assistente neste computador. Guarde o arquivo fora da
+            pasta do projeto e apague quando não precisar mais.
           </p>
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-1 font-semibold">O que entra no arquivo</legend>

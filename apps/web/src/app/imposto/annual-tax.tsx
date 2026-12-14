@@ -29,12 +29,8 @@ export function AnnualTaxPanel({ hidden }: { hidden: boolean }) {
 
   if (irpf.state.kind === "loading") {
     return (
-      <div
-        role="status"
-        aria-busy="true"
-        aria-label="Carregando a declaração"
-        className="flex flex-col gap-6"
-      >
+      <div role="status" aria-busy="true" className="flex flex-col gap-6">
+        <span className="sr-only">Carregando a declaração…</span>
         <div className="bg-surface h-64 animate-pulse rounded-2xl" />
         <div className="bg-surface h-48 animate-pulse rounded-2xl" />
       </div>

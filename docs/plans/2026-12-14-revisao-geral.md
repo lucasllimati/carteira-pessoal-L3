@@ -79,7 +79,7 @@ Logo abaixo do top 10, por risco antes de liberar para a família:
 | A primeira entrada não pergunta qual tela abrir. | U | média | M | Escolher a tela inicial na primeira entrada. |
 | O aviso de cadastro fechado só aparece no fim, e falta "esqueci a senha" na tela de entrada. | U | média | P | Aviso no início e link explicando a redefinição pelo administrador. |
 | Há cartões fora do padrão `Card` e controles feitos à mão. | UX | média | M | Migrar para `Card` e para os botões padrão. |
-| Os esqueletos não têm `role`, e os estados vazios não têm ação. | UX | média | M | `role="status"` e uma ação em cada vazio. |
+| Os esqueletos não têm `role`, e os estados vazios não têm ação. | UX | média | M | `role="status"` e uma ação em cada vazio. Esqueletos: feito (`Pulse` em `components/card.tsx`); falta a ação nos vazios. |
 | O texto verde de 12 px tem contraste perto de 4,0–4,4. Dados principais aparecem em 12 px, e as colunas têm 18 px no celular. | UX | baixa | P | Ajustar o token e o tamanho mínimo. |
 | Plurais, "Negociação" × "Movimentação" e subtítulos longos. | UX | baixa | P | Glossário de UI. |
 | O resumo do assessor cita o Claude Code. | U | baixa | P | Texto neutro. |

@@ -14,6 +14,7 @@ import * as api from "@/lib/api";
 import type { PortfolioIssue, TradeItem } from "@/lib/api";
 import { formatDate, formatPrice, formatQuantity } from "@/lib/format";
 import { describeIssue, sortIssues } from "@/lib/issues";
+import { Pulse } from "@/components/card";
 
 const LINK =
   "text-brand focus-visible:outline-brand inline-flex min-h-11 items-center rounded-sm text-sm font-semibold whitespace-nowrap hover:underline focus-visible:outline-2";
@@ -131,7 +132,7 @@ function IssueDetail({ issue, onFixed }: { issue: PortfolioIssue; onFixed: () =>
         <JoinTickers old={issue.other} next={issue.ticker} onJoined={onFixed} />
       )}
       {trades.state.kind === "loading" && (
-        <div className="bg-mist h-40 animate-pulse rounded-xl" aria-busy="true" />
+        <Pulse label="Carregando as pendências…" className="bg-mist h-40 rounded-xl" />
       )}
       {trades.state.kind === "error" && (
         <LoadError message={trades.state.message} onRetry={trades.reload} />

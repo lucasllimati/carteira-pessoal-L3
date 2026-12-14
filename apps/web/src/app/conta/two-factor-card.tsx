@@ -9,6 +9,7 @@ import { usePortfolio } from "@/components/portfolio-provider";
 import type { Resource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import { BTN_PRIMARY, BTN_SECONDARY } from "@/components/ui";
+import { Pulse } from "@/components/card";
 
 const BUTTON = BTN_SECONDARY;
 const PRIMARY = BTN_PRIMARY;
@@ -103,7 +104,12 @@ export function TwoFactorCard({
         {notice}
       </p>
       <div ref={stepStart} tabIndex={-1} className="flex flex-col gap-3 focus:outline-none">
-        {state.kind === "loading" && <div className="bg-mist h-16 animate-pulse rounded-xl" />}
+        {state.kind === "loading" && (
+          <Pulse
+            label="Carregando a verificação em duas etapas…"
+            className="bg-mist h-16 rounded-xl"
+          />
+        )}
         {state.kind === "error" && <LoadError message={state.message} onRetry={reload} />}
         {state.kind === "ready" && step.kind === "codes" && (
           <div className="flex flex-col gap-3">

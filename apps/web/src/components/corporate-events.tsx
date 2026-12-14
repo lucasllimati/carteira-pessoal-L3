@@ -16,6 +16,7 @@ import { ShowMore } from "./show-more";
 import { FIELD, LABEL, PRIMARY } from "./trade-form";
 import { useResource } from "./use-resource";
 import { BTN_SECONDARY } from "./ui";
+import { Pulse } from "@/components/card";
 
 export const EVENT_LABEL: Record<CorporateEventKind, string> = {
   split: "Desdobro",
@@ -79,7 +80,7 @@ export function EventsSection({
       </div>
 
       {events.state.kind === "loading" && (
-        <div className="bg-surface h-24 animate-pulse rounded-2xl" />
+        <Pulse label="Carregando os eventos…" className="bg-surface h-24 rounded-2xl" />
       )}
       {events.state.kind === "error" && (
         <LoadError message={events.state.message} onRetry={events.reload} />

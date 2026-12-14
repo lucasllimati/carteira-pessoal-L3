@@ -62,7 +62,11 @@ describe("annualized", () => {
 describe("shareOfCdi", () => {
   it("says how much of the CDI the portfolio made", () => {
     expect(shareOfCdi("12.00", "10.00")).toBe("120");
-    expect(shareOfCdi("-2.00", "10.00")).toBe("-20");
+    expect(shareOfCdi("0.00", "10.00")).toBe("0");
+  });
+
+  it('is null when the portfolio lost money: "-20% do CDI" says nothing (revisão 2026-12-14)', () => {
+    expect(shareOfCdi("-2.00", "10.00")).toBeNull();
   });
 
   it("is null when the CDI is missing or not positive", () => {
