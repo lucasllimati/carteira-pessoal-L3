@@ -282,6 +282,10 @@ class Api:
                 raise RateLimitedError from None
             detail = error.read().decode()[:200]
             raise SystemExit(f"{method} {path}: {error.code} {detail}") from None
+        except urllib.error.URLError as error:
+            raise SystemExit(
+                f"Sem resposta em {self.base}: o app está ligado (API e web)? ({error.reason})"
+            ) from None
         return json.loads(text) if text else None
 
 
@@ -482,7 +486,7 @@ def main() -> int:
     if urlparse(args.base).hostname not in LOCAL:
         print("Recusado: este script só roda contra 127.0.0.1 ou localhost.", file=sys.stderr)
         return 2
-    if args.minha_conta and args.email == "demo@exemplo.com":
+    if args.minha_conta and ("@" not in args.email or args.email == "demo@exemplo.com"):
         print("Com --minha-conta, informe o seu e-mail em --email.", file=sys.stderr)
         return 2
 
