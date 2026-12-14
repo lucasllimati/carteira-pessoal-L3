@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.73.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.72.3...v1.73.0) (2026-12-14)
+
+
+### Features
+
+* **admin:** warm the public price cache for chosen codes ([69a9f53](https://github.com/lucasllimati/carteira-pessoal-L3/commit/69a9f53779524837e3c8cb715596a18d5d1f10a8))
+* **admin:** warm-prices aquece o cache de cotações (DE-4, parte 2) ([095ac77](https://github.com/lucasllimati/carteira-pessoal-L3/commit/095ac77b7df8e4f55db5fcde2950ba4326c6c52e))
+
+
+### Performance Improvements
+
+* **api:** cache de cotações gravado em transação própria (DE-4) ([3a8f1dd](https://github.com/lucasllimati/carteira-pessoal-L3/commit/3a8f1dd3a95e1c7d28a54e7dd17ead82f62fd520))
+* **api:** write the price cache in its own short transaction ([1c32a8e](https://github.com/lucasllimati/carteira-pessoal-L3/commit/1c32a8edcb712871e458ddaa564166ec60d72c18))
+
 ## [1.72.3](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.72.2...v1.72.3) (2026-12-14)
 
 
