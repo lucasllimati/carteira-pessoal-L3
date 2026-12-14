@@ -77,10 +77,13 @@ _NOT_FOUND = "Provento não encontrado."
 
 
 class IncomeIn(BaseModel):
+    """O total (`amount`) ou o valor por cota com a data com (`per_share`, ADR 0023)."""
+
     pay_date: date
     ticker: str = Field(min_length=1, max_length=12)
     kind: Literal["dividendo", "jcp", "rendimento", "outro"]
-    amount: Decimal = Field(gt=0, max_digits=20, decimal_places=2)
+    amount: Decimal | None = Field(default=None, gt=0, max_digits=20, decimal_places=2)
+    per_share: Decimal | None = Field(default=None, gt=0, max_digits=20, decimal_places=10)
     currency: Literal["BRL", "USD"] = "BRL"
     ex_date: date | None = None
     quantity: Decimal | None = Field(default=None, gt=0, max_digits=28, decimal_places=10)
@@ -89,9 +92,25 @@ class IncomeIn(BaseModel):
     def _ex_date_before_payment(self) -> "IncomeIn":
         if self.ex_date is not None and self.ex_date > self.pay_date:
             raise ValueError("A data com não pode ser depois do pagamento.")
+        if (self.amount is None) == (self.per_share is None):
+            raise ValueError("Informe o valor total ou o valor por cota (um dos dois).")
+        if self.per_share is not None and self.ex_date is None:
+            raise ValueError("O valor por cota precisa da data com.")
         return self
 
-    def to_event(self) -> IncomeEvent:
+    def to_event(self, ledger: LedgerRepository, user_id: uuid.UUID) -> IncomeEvent:
+        if self.per_share is not None and self.ex_date is not None:
+            return income_cases.per_share_event(
+                ledger,
+                user_id,
+                self.pay_date,
+                self.ticker,
+                IncomeKind(self.kind),
+                Currency(self.currency),
+                self.ex_date,
+                self.per_share,
+            )
+        assert self.amount is not None  # noqa: S101 - garantido pelo validador
         return IncomeEvent(
             pay_date=self.pay_date,
             ticker=self.ticker,
@@ -114,6 +133,8 @@ class IncomeEventOut(BaseModel):
     source: Literal["manual", "import", "auto"]
     # Só nos estimados (`auto`): o bruto antes do IRRF; `amount` é o líquido.
     gross_amount: str | None
+    # Lançado por cota (ADR 0023): o total acompanha a posição na data com.
+    per_share: str | None
     import_file_name: str | None
     created_at: datetime
     edited_at: datetime | None  # provento corrigido pela pessoa
@@ -190,6 +211,7 @@ def _event_out(view: income_cases.IncomeView) -> IncomeEventOut:
         currency=event.amount.currency,
         source="auto" if view.origin == "auto" else "import" if view.import_id else "manual",
         gross_amount=cents(view.gross_amount) if view.gross_amount is not None else None,
+        per_share=plain(event.per_share) if event.per_share is not None else None,
         import_file_name=view.import_file_name,
         created_at=view.created_at,
         edited_at=view.edited_at,
@@ -420,7 +442,7 @@ def create_income(
     body: IncomeIn, user_id: CurrentUserId, repo: Ledger, income_repo: Income, audit_repo: Audit
 ) -> CreatedOut:
     try:
-        event = body.to_event()
+        event = body.to_event(repo, user_id)
         return CreatedOut(
             id=income_cases.create_income(income_repo, repo, audit_repo, user_id, event)
         )
@@ -459,7 +481,8 @@ def update_income(  # noqa: PLR0917 - corpo, sessão e repositórios
     except ValueError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, _NOT_FOUND) from None
     try:
-        income_cases.update_income(income_repo, repo, audit_repo, user_id, parsed, body.to_event())
+        event = body.to_event(repo, user_id)
+        income_cases.update_income(income_repo, repo, audit_repo, user_id, parsed, event)
     except income_cases.IncomeNotFoundError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, _NOT_FOUND) from None
     except income_cases.EstimatedIncomeError as exc:

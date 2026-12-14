@@ -22,12 +22,14 @@ from carteira.adapters.persistence.repositories import (
     to_income_event,
 )
 from carteira.application.dedupe import first_free_key, income_fields
+from carteira.application.income_per_share import held_on
 from carteira.application.limits import (
     MAX_IMPORT_EXCLUSIONS_PER_USER,
     MAX_INCOME_PER_USER,
     check_income_ranges,
     require_room,
 )
+from carteira.application.revalidate import ledger_of_tickers
 from carteira.application.ticker_aliases import renamed
 from carteira.domain.calendar import YearMonth, month_range
 from carteira.domain.errors import DomainError
@@ -40,6 +42,7 @@ from carteira.domain.income import (
     income_by_ticker,
     income_outlook,
     income_summary,
+    per_share_amount,
     window_end,
     window_start,
     yield_on_cost,
@@ -61,6 +64,39 @@ class IncomeNotFoundError(DomainError):
 
 class EstimatedIncomeError(DomainError):
     """Provento estimado (anúncio da B3): não se edita, exclui-se ou lança-se o real."""
+
+
+def per_share_event(  # noqa: PLR0917 - os campos do provento
+    ledger_repo: LedgerRepository,
+    user_id: uuid.UUID,
+    pay_date: date,
+    ticker: str,
+    kind: IncomeKind,
+    currency: Currency,
+    ex_date: date,
+    per_share: Decimal,
+) -> IncomeEvent:
+    """O provento por cota (ADR 0023) com a quantidade no fim da data com e o total.
+
+    A posição vem do ledger da carteira em uso, pelo código de hoje (troca de código).
+    Sem cotas na data com, `DomainError`: não há o que receber.
+    """
+    code = resolve(ledger_repo.ticker_aliases(user_id), ticker.strip().upper())
+    entries = ledger_of_tickers(ledger_repo, user_id, {code})
+    quantity = held_on(entries, [(code, ex_date)]).get((code, ex_date), Decimal(0))
+    if quantity <= 0:
+        raise DomainError(
+            f"Na data com ({ex_date:%d/%m/%Y}) você não tinha cotas de {code} nesta carteira."
+        )
+    return IncomeEvent(
+        pay_date=pay_date,
+        ticker=ticker,
+        kind=kind,
+        amount=Money(per_share_amount(per_share, quantity), currency),
+        ex_date=ex_date,
+        quantity=quantity,
+        per_share=per_share,
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -235,6 +271,8 @@ def update_income(  # noqa: PLR0917 - repositórios + dados da mudança
         raise EstimatedIncomeError(
             "Provento estimado não se edita: exclua ou lance o valor recebido."
         )
+    if row.import_id is not None and event.per_share is not None:
+        raise DomainError("Provento do extrato fica com o valor recebido: informe o total.")
     mapping = ledger_repo.ticker_aliases(user_id)
     event = _original(row, event, mapping)
     key = None

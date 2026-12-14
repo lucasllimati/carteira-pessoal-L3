@@ -451,7 +451,14 @@ def portfolio_history(user_id: CurrentUserId, repo: Ledger, today: Today) -> lis
 
 
 class IssueOut(BaseModel):
-    kind: Literal["cost_pending", "zero_cost", "ticker_change", "price_outlier"]
+    kind: Literal[
+        "cost_pending",
+        "zero_cost",
+        "ticker_change",
+        "price_outlier",
+        "income_without_position",
+        "income_quantity_mismatch",
+    ]
     ticker: str
     other: str | None
     trade_id: uuid.UUID | None
@@ -460,6 +467,12 @@ class IssueOut(BaseModel):
     currency: str | None
     close: str | None
     deviation: str | None
+    # Avisos de provento (ADR 0023): o provento, as datas, a quantidade gravada e a do ledger.
+    income_id: uuid.UUID | None = None
+    pay_date: date | None = None
+    ex_date: date | None = None
+    quantity: str | None = None
+    held: str | None = None
 
 
 class IssuesOut(BaseModel):
@@ -509,6 +522,11 @@ def portfolio_issues(
                 currency=None if view.issue.price is None else view.issue.price.currency.value,
                 close=None if view.issue.close is None else str(view.issue.close),
                 deviation=None if view.issue.deviation is None else str(view.issue.deviation),
+                income_id=view.income_id,
+                pay_date=view.issue.pay_date,
+                ex_date=view.issue.ex_date,
+                quantity=None if view.issue.quantity is None else plain(view.issue.quantity),
+                held=None if view.issue.held is None else plain(view.issue.held),
             )
             for view in report.items
         ],

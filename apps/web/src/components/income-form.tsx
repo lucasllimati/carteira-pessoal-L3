@@ -16,26 +16,48 @@ export const KIND_LABEL: Record<IncomeKind, string> = {
   outro: "Outro",
 };
 
-type Values = {
+/** Por cota: valor por cota + data com, e a API calcula o total pelas cotas da carteira
+ * (refeito se as compras mudarem, ADR 0023). Total: o valor que caiu na conta, fixo. */
+export type Mode = "per_share" | "total";
+
+export type Values = {
+  mode: Mode;
   pay_date: string;
   ticker: string;
   kind: IncomeKind;
   amount: string;
+  per_share: string;
   currency: CurrencyCode;
   ex_date: string;
   quantity: string;
 };
 
-function toInput(values: Values): IncomeInput | string {
+const isZero = (value: string) => /^0(\.0*)?$/.test(value);
+
+export function toInput(values: Values): IncomeInput | string {
   const ticker = values.ticker.trim().toUpperCase();
   if (!ticker) return "Informe o código do ativo que pagou.";
   if (!values.pay_date) return "Informe a data em que o dinheiro entrou.";
-  const amount = parseDecimalInput(values.amount, 2);
-  if (amount === null || /^0(\.0*)?$/.test(amount))
-    return `Informe o valor recebido (${DECIMAL_HINT}).`;
   if (values.ex_date && values.ex_date > values.pay_date) {
     return "A data com não pode ser depois do pagamento.";
   }
+  if (values.mode === "per_share") {
+    const perShare = parseDecimalInput(values.per_share, 10);
+    if (perShare === null || isZero(perShare)) return `Informe o valor por cota (${DECIMAL_HINT}).`;
+    if (!values.ex_date) {
+      return "Informe a data com: o valor é calculado pelas cotas que você tinha nela.";
+    }
+    return {
+      pay_date: values.pay_date,
+      ticker,
+      kind: values.kind,
+      per_share: perShare,
+      currency: values.currency,
+      ex_date: values.ex_date,
+    };
+  }
+  const amount = parseDecimalInput(values.amount, 2);
+  if (amount === null || isZero(amount)) return `Informe o valor recebido (${DECIMAL_HINT}).`;
   const quantity = values.quantity.trim() === "" ? null : parseDecimalInput(values.quantity, 10);
   if (quantity === null && values.quantity.trim() !== "") return "Quantidade inválida.";
   return {
@@ -49,20 +71,23 @@ function toInput(values: Values): IncomeInput | string {
   };
 }
 
-function initialValues(event: api.IncomeEventItem | null): Values {
+export function initialValues(event: api.IncomeEventItem | null): Values {
   return {
+    mode: event === null || event.per_share !== null ? "per_share" : "total",
     pay_date: event?.pay_date ?? todayIso(),
     ticker: event?.ticker ?? "",
     kind: event?.kind ?? "dividendo",
     amount: event ? toField(event.amount) : "",
+    per_share: event?.per_share ? toField(event.per_share) : "",
     currency: event?.currency ?? "BRL",
     ex_date: event?.ex_date ?? "",
     quantity: event?.quantity ? toField(event.quantity) : "",
   };
 }
 
-/** Registro manual de provento (o valor que de fato caiu na conta) ou correção de um
- * provento salvo, manual ou do arquivo (`event`). */
+/** Registro manual de provento, por cota (o total segue as cotas da carteira na data com)
+ * ou pelo total que caiu na conta, ou correção de um provento salvo (`event`). O do
+ * extrato fica sempre pelo total recebido. */
 export function IncomeForm({
   event: saved = null,
   onSaved,
@@ -75,6 +100,8 @@ export function IncomeForm({
   const [busy, setBusy] = useState(false);
   const set = (key: keyof Values) => (event: { target: { value: string } }) =>
     setValues((current) => ({ ...current, [key]: event.target.value }));
+  const imported = saved?.source === "import";
+  const perShare = values.mode === "per_share" && !imported;
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -98,6 +125,42 @@ export function IncomeForm({
 
   return (
     <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-4" noValidate>
+      {!imported && (
+        <fieldset className="flex flex-col gap-2 text-sm">
+          <legend className="mb-1 font-medium">Como informar o valor</legend>
+          <label className="flex items-start gap-2">
+            <input
+              type="radio"
+              name="income-mode"
+              value="per_share"
+              checked={values.mode === "per_share"}
+              onChange={set("mode")}
+              className="accent-brand mt-1"
+            />
+            <span>
+              Por cota
+              <span className="text-muted block">
+                O total sai das cotas que você tinha na data com e muda sozinho se você corrigir uma
+                compra ou venda.
+              </span>
+            </span>
+          </label>
+          <label className="flex items-start gap-2">
+            <input
+              type="radio"
+              name="income-mode"
+              value="total"
+              checked={values.mode === "total"}
+              onChange={set("mode")}
+              className="accent-brand mt-1"
+            />
+            <span>
+              Valor total recebido
+              <span className="text-muted block">Fica fixo, como caiu na conta.</span>
+            </span>
+          </label>
+        </fieldset>
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
         <label className={LABEL}>
           Ativo
@@ -120,16 +183,40 @@ export function IncomeForm({
             ))}
           </select>
         </label>
-        <label className={LABEL}>
-          Valor recebido
-          <input
-            inputMode="decimal"
-            value={values.amount}
-            onChange={set("amount")}
-            placeholder="12,34"
-            className={FIELD}
-          />
-        </label>
+        {perShare ? (
+          <>
+            <label className={LABEL}>
+              Valor por cota
+              <input
+                inputMode="decimal"
+                value={values.per_share}
+                onChange={set("per_share")}
+                placeholder="1,10"
+                className={FIELD}
+              />
+            </label>
+            <label className={LABEL}>
+              Data com
+              <input
+                type="date"
+                value={values.ex_date}
+                onChange={set("ex_date")}
+                className={FIELD}
+              />
+            </label>
+          </>
+        ) : (
+          <label className={LABEL}>
+            Valor recebido
+            <input
+              inputMode="decimal"
+              value={values.amount}
+              onChange={set("amount")}
+              placeholder="12,34"
+              className={FIELD}
+            />
+          </label>
+        )}
         <label className={LABEL}>
           Data do pagamento
           <input type="date" value={values.pay_date} onChange={set("pay_date")} className={FIELD} />
@@ -142,27 +229,34 @@ export function IncomeForm({
           </select>
         </label>
       </div>
-      <details className="group text-sm">
-        <summary className="text-brand cursor-pointer font-medium">
-          Mais detalhes (opcional)
-        </summary>
-        <div className="mt-3 grid gap-4 sm:grid-cols-2">
-          <label className={LABEL}>
-            Data com
-            <input type="date" value={values.ex_date} onChange={set("ex_date")} className={FIELD} />
-          </label>
-          <label className={LABEL}>
-            Quantidade que rendeu
-            <input
-              inputMode="decimal"
-              value={values.quantity}
-              onChange={set("quantity")}
-              placeholder="100"
-              className={FIELD}
-            />
-          </label>
-        </div>
-      </details>
+      {!perShare && (
+        <details className="group text-sm">
+          <summary className="text-brand cursor-pointer font-medium">
+            Mais detalhes (opcional)
+          </summary>
+          <div className="mt-3 grid gap-4 sm:grid-cols-2">
+            <label className={LABEL}>
+              Data com
+              <input
+                type="date"
+                value={values.ex_date}
+                onChange={set("ex_date")}
+                className={FIELD}
+              />
+            </label>
+            <label className={LABEL}>
+              Quantidade que rendeu
+              <input
+                inputMode="decimal"
+                value={values.quantity}
+                onChange={set("quantity")}
+                placeholder="100"
+                className={FIELD}
+              />
+            </label>
+          </div>
+        </details>
+      )}
       {saved?.source === "import" && <ImportedNote fileName={saved.import_file_name} />}
       <p role="status" className="text-loss text-sm empty:hidden">
         {error}

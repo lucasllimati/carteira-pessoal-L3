@@ -12,6 +12,7 @@ import uuid
 from collections.abc import Iterable
 
 from carteira.adapters.persistence.repositories import LedgerRepository
+from carteira.application.income_per_share import rescale_income
 from carteira.domain.ledger import LedgerEntry
 from carteira.domain.portfolio.position import build_portfolio
 from carteira.domain.ticker_alias import resolve
@@ -29,5 +30,11 @@ def ledger_of_tickers(
 
 
 def revalidate(repo: LedgerRepository, user_id: uuid.UUID, codes: Iterable[str]) -> None:
-    """Refaz só os ativos citados; `DomainError` se o histórico deles deixou de fechar."""
-    build_portfolio(ledger_of_tickers(repo, user_id, codes))
+    """Refaz só os ativos citados; `DomainError` se o histórico deles deixou de fechar.
+
+    Também refaz os proventos por cota desses ativos (ADR 0023): corrigir o passado
+    corrige o provento dali para frente, na mesma transação.
+    """
+    entries = ledger_of_tickers(repo, user_id, codes)
+    build_portfolio(entries)
+    rescale_income(repo, user_id, entries)

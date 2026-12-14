@@ -58,6 +58,18 @@ def split(ticker: str, day: int) -> CorporateEvent:
     )
 
 
+class FakeIncome:
+    """Proventos por cota: nenhum; guarda de quais ativos foram pedidos (ADR 0023)."""
+
+    def __init__(self) -> None:
+        self.asked: list[set[str]] = []
+
+    def per_share_rows(self, user_id: uuid.UUID, tickers: Collection[str]) -> list[object]:
+        assert user_id == USER
+        self.asked.append(set(tickers))
+        return []
+
+
 class FakeLedger:
     """O ledger salvo, na ordem de `list_ledger` (negociações, depois eventos)."""
 
@@ -65,6 +77,10 @@ class FakeLedger:
         self.entries = list(entries)
         self.aliases = aliases or {}
         self.reads: list[set[str]] = []
+        self.proventos = FakeIncome()
+
+    def income(self) -> FakeIncome:
+        return self.proventos
 
     def ticker_aliases(self, user_id: uuid.UUID) -> dict[str, str]:
         assert user_id == USER
@@ -130,6 +146,8 @@ def test_revalidate_reads_the_touched_tickers_once_whatever_their_number() -> No
     revalidate(repo(fake), USER, ["ITSA4", "PETR4", "ITSA4"])
 
     assert fake.reads == [{"ITSA4", "PETR4"}]
+    # Os proventos por cota refeitos são só os dos ativos tocados, numa consulta.
+    assert fake.proventos.asked == [{"ITSA4", "PETR4"}]
 
 
 def test_old_codes_are_read_with_todays_code() -> None:

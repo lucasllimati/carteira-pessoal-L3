@@ -480,6 +480,12 @@ class IncomeEventRow(_Timestamps, Base):
         CheckConstraint("ex_date IS NULL OR ex_date <= pay_date", name="ex_date_before_payment"),
         CheckConstraint(f"origin IN {_INCOME_ORIGINS}", name="origin_valid"),
         CheckConstraint("gross_amount IS NULL OR gross_amount >= amount", name="gross_not_below"),
+        # Por cota (ADR 0023): só no manual com data com e quantidade, para poder refazer.
+        CheckConstraint(
+            "per_share IS NULL OR (per_share > 0 AND origin = 'manual' "
+            "AND ex_date IS NOT NULL AND quantity IS NOT NULL)",
+            name="per_share_manual",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
@@ -500,6 +506,8 @@ class IncomeEventRow(_Timestamps, Base):
     origin: Mapped[str] = mapped_column(String(8), server_default="manual")
     # Valor bruto (antes do IRRF), só nos estimados: o líquido fica em `amount`.
     gross_amount: Mapped[Decimal | None] = mapped_column(Numeric(20, 2))
+    # Valor por cota do lançado à mão (ADR 0023): `amount` = por cota vezes a posição na data com.
+    per_share: Mapped[Decimal | None] = mapped_column(Numeric(20, 10))
     # Provento corrigido pela pessoa (o do arquivo mantém `import_id` e `dedupe_key`).
     edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 

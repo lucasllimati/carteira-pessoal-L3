@@ -1,6 +1,8 @@
 """Central de inconsistências da carteira em uso (`domain/portfolio/issues.py`).
 
-Custo a informar, custo zero e troca de código saem só do ledger. O preço fora da curva
+Custo a informar, custo zero e troca de código saem só do ledger. Os avisos de provento
+(por cota sem cotas na data com, extrato que não bate; ADR 0023) cruzam o ledger com os
+proventos da mesma carteira. O preço fora da curva
 precisa dos fechamentos públicos: só com o opt-in de cotações (`history` não nulo),
 pelo mesmo cache da série de valor (ADR 0006: vai só o código do ativo, a série inteira),
 e só para negociações na parte diária do cache (últimos 5 anos), onde há o fechamento
@@ -18,7 +20,13 @@ from carteira.application.trades import list_trades
 from carteira.application.value_history import MAX_SERIES_TICKERS
 from carteira.domain.market import PriceHistoryProvider
 from carteira.domain.money import Currency
-from carteira.domain.portfolio.issues import Issue, position_issues, price_outliers
+from carteira.domain.portfolio.issues import (
+    IncomeCheck,
+    Issue,
+    income_issues,
+    position_issues,
+    price_outliers,
+)
 from carteira.domain.portfolio.value_history import daily_start
 
 
@@ -26,6 +34,7 @@ from carteira.domain.portfolio.value_history import daily_start
 class IssueView:
     issue: Issue
     trade_id: uuid.UUID | None = None  # preço fora da curva: a negociação a corrigir
+    income_id: uuid.UUID | None = None  # aviso de provento: o provento a conferir
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,6 +53,21 @@ def load_issues(
 ) -> IssuesReport:
     entries = ledger.list_ledger(user_id)
     items = [IssueView(issue) for issue in position_issues(entries)]
+    checks = [
+        IncomeCheck(
+            id=row.id,
+            ticker=row.ticker,
+            pay_date=row.pay_date,
+            ex_date=row.ex_date,
+            quantity=row.quantity,
+            per_share=row.per_share is not None,
+            imported=row.import_id is not None,
+        )
+        for row in ledger.income().check_rows(user_id)
+    ]
+    items += [
+        IssueView(issue, income_id=row_id) for row_id, issue in income_issues(entries, checks)
+    ]
     if history is None:
         return IssuesReport(items, prices_checked=False)
     first_daily = daily_start(today)
