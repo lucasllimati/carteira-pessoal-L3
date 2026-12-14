@@ -22,12 +22,15 @@ import {
   realYearlyRate,
   simulate,
   simulatorInputErrors,
+  simulatorRates,
   targetForIncome,
 } from "@/lib/planning";
 
 const HORIZON_MONTHS = 600; // 50 anos
 /** Só o dinheiro novo importa aqui: sem cotações, a série sai mais rápido e nada vai para fora. */
 const loadHistory = () => api.getValueHistory("BRL", null, false);
+/** CDI e IPCA públicos; sem eles (ou com erro), o simulador usa exemplos e diz isso. */
+const loadPremises = () => api.getMarketPremises().catch(() => null);
 
 type Fields = {
   start: string;
@@ -102,13 +105,15 @@ export function SimulatorCard({
   const [edited, setEdited] = useState<Partial<Fields>>({});
   const [mode, setMode] = useState<Mode>("amount");
   const { state: history } = useResource(loadHistory);
+  const { state: premisesState } = useResource(loadPremises);
+  const rates = simulatorRates(premisesState.kind === "ready" ? premisesState.data : null);
   const average =
     history.kind === "ready" ? averageNewMoney(history.data.points, todayIso()) : null;
   const fields: Fields = {
     start: edited.start ?? startingPoint.replace(".", ","),
     monthly: edited.monthly ?? (average ? average.perMonth.replace(".", ",") : "1000"),
-    yearly: edited.yearly ?? "10",
-    inflation: edited.inflation ?? "0",
+    yearly: edited.yearly ?? rates.yearly,
+    inflation: edited.inflation ?? rates.inflation,
     target: edited.target ?? (mode === "amount" ? "1000000" : "5000"),
   };
   // A conta (até 600 meses, com textos formatados) roda fora da digitação.
@@ -217,10 +222,33 @@ export function SimulatorCard({
               exemplo.
             </>
           )}{" "}
-          Os demais campos também são exemplos até você mudar; sem inflação, os valores são
-          nominais.
         </p>
       )}
+      {edited.yearly === undefined &&
+        edited.inflation === undefined &&
+        premisesState.kind !== "loading" && (
+          <p className="text-muted text-sm">
+            {rates.source === "market" ? (
+              <>
+                O rendimento parte do CDI recente ({rates.yearly}% ao ano) e a inflação, do IPCA dos
+                12 meses até {rates.ipcaUntil ? formatMonthLong(rates.ipcaUntil) : "o último mês"} (
+                {rates.inflation}%): o resultado sai em valores de hoje. Ações e FIIs podem render
+                mais ou menos que isso, e o passado não garante o futuro.
+              </>
+            ) : rates.source === "cdi" ? (
+              <>
+                O rendimento parte do CDI recente ({rates.yearly}% ao ano). O IPCA do Banco Central
+                não veio agora, então a inflação fica em 0% e os valores são nominais (o dinheiro
+                vale menos lá na frente).
+              </>
+            ) : (
+              <>
+                Sem o CDI e o IPCA do Banco Central agora: 10% ao ano é só um exemplo e, sem
+                inflação, os valores são nominais (o dinheiro vale menos lá na frente).
+              </>
+            )}
+          </p>
+        )}
       {valid && result && result.target === null && (
         <p role="status" className="text-loss text-sm">
           Com rentabilidade igual ou menor que a inflação não dá para viver de renda sem consumir o

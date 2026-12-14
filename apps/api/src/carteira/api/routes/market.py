@@ -8,6 +8,10 @@
   exige o header anti-CSRF; a web só chama com as cotações ligadas ou num clique. Sem
   a busca o cache global nunca é lido (ninguém descobre o que outra pessoa consultou).
   Limite por pessoa: uma de cada vez e 20 por minuto (429).
+- `GET /market/premises`: CDI recente anualizado e IPCA de 12 meses (Banco Central, as
+  mesmas contas da marcação na curva), ponto de partida do simulador. Exige login e o
+  header anti-CSRF (pode disparar chamada ao Banco Central); não lê nem devolve nada da
+  pessoa. Com BENCHMARKS_ENABLED=false, tudo `null`.
 """
 
 import datetime as dt
@@ -18,7 +22,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
 
-from carteira.adapters.persistence.repositories import PriceHistoryRepository
+from carteira.adapters.persistence.repositories import IndexRateRepository, PriceHistoryRepository
 from carteira.api.close_limit import (
     CloseLookupBusyError,
     CloseLookupLimiter,
@@ -27,14 +31,20 @@ from carteira.api.close_limit import (
 from carteira.api.deps import (
     CurrentUserId,
     Today,
+    get_inflation_provider,
     get_ptax_provider,
+    get_rate_provider,
+    index_rates,
     logged_in_user_id,
     price_history,
     require_web_client,
 )
+from carteira.api.routes.holdings import PremisesOut, premises_out, rates_for
 from carteira.api.routes.portfolio import get_history_provider, yahoo_provider
+from carteira.application import fixed_income as curve
 from carteira.application.market import IndicatorValue, latest_usd_rate, market_indicators
 from carteira.application.price_history import HISTORY_START, close_on
+from carteira.domain.benchmark import RateProvider
 from carteira.domain.market import (
     MarketIndicatorProvider,
     PriceHistoryProvider,
@@ -169,4 +179,17 @@ def close(
         date=day,
         close=None if found is None else _price(found[1]),
         close_date=None if found is None else found[0],
+    )
+
+
+@router.get("/premises", dependencies=[Depends(require_web_client), Depends(logged_in_user_id)])
+def premises(
+    today: Today,
+    rate_repo: Annotated[IndexRateRepository, Depends(index_rates)],
+    provider: Annotated[RateProvider | None, Depends(get_rate_provider)],
+    ipca: Annotated[curve.InflationProvider | None, Depends(get_inflation_provider)],
+) -> PremisesOut:
+    found = curve.market_premises(rates_for(rate_repo, provider, today), ipca, today)
+    return premises_out(found) or PremisesOut(
+        cdi_annual_pct=None, cdi_days=0, ipca_12m_pct=None, ipca_until=None
     )
