@@ -1,5 +1,6 @@
 "use client";
 
+import { QuotesInvite } from "@/components/quotes-invite";
 import { SignedPercent } from "@/components/finance";
 import { LoadError } from "@/components/load-error";
 import { usePortfolio } from "@/components/portfolio-provider";
@@ -13,25 +14,14 @@ import { changeSuffix, formatIndicator } from "@/lib/market";
  * só é buscada com as cotações ligadas.
  */
 export function MarketTape() {
-  const { quotes, setQuotes, status } = usePortfolio();
+  const { quotes } = usePortfolio();
   if (!quotes) {
     return (
       <section
         aria-label="Mercado hoje"
         className="bg-surface flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-3 text-sm"
       >
-        <p className="text-muted">
-          Ligue as cotações para ver dólar, Ibovespa, S&amp;P 500, petróleo e outros indicadores do
-          dia. Só os códigos saem do computador.
-        </p>
-        <button
-          type="button"
-          onClick={() => setQuotes(true)}
-          disabled={status.kind === "loading"}
-          className="bg-brand text-on-brand hover:bg-brand-strong focus-visible:outline-brand rounded-full px-4 py-1.5 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60"
-        >
-          Ligar cotações
-        </button>
+        <QuotesInvite reason="Ligue as cotações para ver dólar, Ibovespa, S&P 500, petróleo e outros indicadores do dia." />
       </section>
     );
   }

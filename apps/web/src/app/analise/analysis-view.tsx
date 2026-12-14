@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 
+import { QuotesInvite } from "@/components/quotes-invite";
 import { CurrencySwitch } from "@/components/currency-switch";
 import { EmptyPortfolio, SignedMoney } from "@/components/finance";
 import { usePortfolio } from "@/components/portfolio-provider";
@@ -70,7 +71,7 @@ function useTabFilter<T extends string>(key: string, initial: T) {
 
 /** Tela para decidir o próximo aporte, em abas: desempenho, oportunidades, risco e simulador. */
 export function AnalysisView({ tab }: { tab: AnalysisTab }) {
-  const { data, hidden, offline, quotes, setQuotes, status } = usePortfolio();
+  const { data, hidden, offline, quotes, status } = usePortfolio();
   // Moedas com posição ou com vendas (quem vendeu tudo ainda vê a evolução).
   const currencies = useMemo(
     () =>
@@ -153,21 +154,10 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
       </div>
 
       {!quotes && tab !== "simulador" && (
-        <div className="bg-warn-bg text-warn-ink flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4 text-sm">
-          <p className="max-w-prose">
-            Ligue as cotações para ver valor de mercado, oportunidades e o histórico de preços. Só
-            os códigos dos ativos vão para o Yahoo Finance; quantidades e valores ficam aqui, e o
-            valor da sua carteira nunca é gravado fora dos seus lançamentos.
-          </p>
-          <button
-            type="button"
-            onClick={() => setQuotes(true)}
-            disabled={status.kind === "loading"}
-            className="bg-brand text-on-brand hover:bg-brand-strong focus-visible:outline-brand rounded-full px-4 py-2 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60"
-          >
-            Ligar cotações
-          </button>
-        </div>
+        <QuotesInvite
+          tone="warn"
+          reason="Ligue as cotações para ver valor de mercado, oportunidades e o histórico de preços."
+        />
       )}
 
       {selected && (
