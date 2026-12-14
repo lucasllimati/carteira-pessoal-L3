@@ -12,7 +12,7 @@
 
 ## O que a tela mostra
 
-- **Indicadores:** últimos 12 meses (em destaque no verde, com o **dividend yield** da carteira: proventos de 12 meses ÷ valor de mercado de hoje, só com as cotações de todos os ativos), média por mês, este mês com o anterior ao lado, e total recebido.
+- **Indicadores:** últimos 12 meses (em destaque no verde, com o **dividend yield** da carteira: proventos de 12 meses **só dos ativos que ela tem hoje** ÷ valor de mercado de hoje, e o **yield on cost** (os mesmos proventos ÷ o custo dessas posições, sem precisar das cotações), só com as cotações de todos os ativos), média por mês, este mês com o anterior ao lado, e total recebido.
 - **Proventos por mês:** colunas de 12 meses, 24 meses ou tudo.
 - **Quem mais pagou:** ranking em barras com o yield on cost (proventos de 12 meses ÷ custo atual da posição).
 - **Histórico por ano:** tabela ano × mês na largura toda, com o total do ano, a coluna **"Contra o ano anterior"** (▲/▼ e %; o ano de hoje contra os mesmos meses do anterior, "até mês") e o fundo de cada mês tingido pela intensidade (mapa de calor de um tom; o número continua escrito e o tom some com os valores ocultos). Rola para os lados no celular, dentro de uma região que recebe foco pelo teclado.

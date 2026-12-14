@@ -5,7 +5,25 @@
 import { percentOf, subtractMoney, sumMoney, toCents } from "./decimal";
 
 /**
- * Dividend yield da carteira: proventos dos últimos 12 meses ÷ valor de mercado de hoje
+ * Proventos de 12 meses só dos ativos que a carteira tem hoje: o que veio de um ativo já
+ * vendido não diz quanto a carteira de hoje rende (revisão 2026-12-14).
+ */
+export function heldIncome(
+  tickers: { ticker: string; last_12_months: string }[],
+  held: Iterable<string>,
+): string {
+  const keep = new Set(held);
+  return sumMoney(tickers.filter((t) => keep.has(t.ticker)).map((t) => t.last_12_months));
+}
+
+/** Yield on cost da carteira: proventos dos ativos de hoje ÷ o custo deles (`"6.0"` = 6%). */
+export function portfolioYieldOnCost(income: string, totalCost: string): string | null {
+  if (toCents(totalCost) <= BigInt(0)) return null;
+  return percentOf(income, totalCost);
+}
+
+/**
+ * Dividend yield da carteira: proventos de 12 meses dos ativos de hoje ÷ valor de mercado de hoje
  * (`"6.0"` = 6%). Sem cotação de algum ativo, não há percentual: o custo no lugar do preço
  * daria um número errado.
  */
