@@ -30,6 +30,7 @@ class ReportGate:
     def __init__(
         self, total: int = MAX_CONCURRENT_REPORTS, wait_seconds: float = REPORT_WAIT_SECONDS
     ) -> None:
+        self.total = total  # vagas no processo (o pool do banco precisa caber todas)
         self._slots = BoundedSemaphore(total)
         self._wait = wait_seconds
         self._running: set[uuid.UUID] = set()

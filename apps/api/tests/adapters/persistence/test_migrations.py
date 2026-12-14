@@ -126,6 +126,13 @@ def test_queries_have_a_statement_timeout(engine: Engine) -> None:
         assert connection.scalar(text("SHOW statement_timeout")) == "15s"
 
 
+def test_a_forgotten_open_transaction_is_closed_by_the_server(engine: Engine) -> None:
+    """DE-1: conexão parada no meio de uma transação (espera do Yahoo, pedido travado)
+    não fica presa para sempre."""
+    with engine.connect() as connection:
+        assert connection.scalar(text("SHOW idle_in_transaction_session_timeout")) == "1min"
+
+
 def _user(connection: Connection, email: str) -> object:
     return connection.scalar(
         text(
