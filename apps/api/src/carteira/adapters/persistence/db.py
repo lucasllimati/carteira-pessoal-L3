@@ -50,16 +50,22 @@ POOL_MAX_OVERFLOW = 30
 LIGHT_REQUESTS_HEADROOM = 10
 # Sem conexão livre, falha em segundos (503) em vez de segurar o pedido 30 s.
 POOL_TIMEOUT_SECONDS = 10
+# Gravação do cache público de cotações (DE-4): pool próprio e pequeno, para o pedido que
+# já segura uma conexão do pool principal nunca esperar por outra dele.
+PRICE_WRITER_POOL_SIZE = 2
+PRICE_WRITER_MAX_OVERFLOW = 2
 
 
-def make_engine(url: URL | str) -> Engine:
+def make_engine(
+    url: URL | str, *, pool_size: int = POOL_SIZE, max_overflow: int = POOL_MAX_OVERFLOW
+) -> Engine:
     # hide_parameters: valores das queries nunca aparecem em mensagens de erro/log.
     # connect_timeout: banco parado falha em segundos, em vez de travar a requisição.
     return create_engine(
         url,
         pool_pre_ping=True,
-        pool_size=POOL_SIZE,
-        max_overflow=POOL_MAX_OVERFLOW,
+        pool_size=pool_size,
+        max_overflow=max_overflow,
         pool_timeout=POOL_TIMEOUT_SECONDS,
         hide_parameters=True,
         connect_args={
