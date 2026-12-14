@@ -2,9 +2,11 @@
 
 Pessoa sintética com quase oito anos de histórico (2019-2026): ações (com unit, ganho,
 prejuízo, day trade, bonificação e desdobramento), FIIs, ETFs (inclusive de renda fixa),
-BDRs, stocks, ETFs no exterior, REITs, Tesouro, CDB, LCI, fundo, cripto, reserva de
-emergência, proventos mês a mês, preços teto, metas, objetivo, acompanhamento e um
-pouco de Finanças. Nada aqui é dado real.
+BDRs, stocks (inclusive estrangeiras listadas nos EUA), ETFs no exterior, REITs,
+cripto em dólar (BTC-USD, ETH-USD) e por ETF na B3, Tesouro, CDB, LCI, fundo, reserva
+de emergência, proventos por cota com data com, preços teto, cadastro dos ativos
+(setor, segmento, gestora), metas, objetivo, acompanhamento e um pouco de Finanças.
+Nada aqui é dado real.
 
 Só roda contra o próprio computador (127.0.0.1 ou localhost), de preferência o ambiente
 de QA (`bash .claude/skills/qa-browser/scripts/qa.sh db|build|api|web`):
@@ -27,7 +29,10 @@ digitada no terminal, sem aparecer. O script cria a carteira "Carteira de demons
 e grava nela só o que é por carteira (ADR 0009): negociações, eventos, proventos,
 renda fixa e outros, preço teto e metas por classe. O que é da pessoa (reserva, metas
 de patrimônio e renda, objetivos, acompanhamento e Finanças) fica de fora, para não
-mexer nos seus dados. Para apagar tudo depois, exclua a carteira em "Gerenciar carteiras".
+mexer nos seus dados. A exceção pedida: o cadastro dos ativos (setor, segmento,
+gestora) e a classe Cripto de BTC-USD e ETH-USD, que valem para a pessoa toda, só vão
+para os ativos sem nada cadastrado; o que você já preencheu fica. Para apagar tudo
+depois, exclua a carteira em "Gerenciar carteiras" (o cadastro preenchido continua).
 """
 
 from __future__ import annotations
@@ -40,8 +45,8 @@ import time
 import urllib.error
 import urllib.request
 from collections import defaultdict
-from datetime import date
-from decimal import ROUND_HALF_EVEN, Decimal
+from datetime import date, timedelta
+from decimal import Decimal
 from typing import Any
 from urllib.parse import urlparse
 
@@ -50,6 +55,7 @@ HEADERS = {"X-Carteira-Client": "web", "Content-Type": "application/json"}
 LOCAL = {"127.0.0.1", "localhost", "::1"}
 TODAY = date(2026, 12, 13)
 CENT = Decimal("0.01")
+SATURDAY = 5  # date.weekday(): sábado e domingo não são dia útil
 
 # (data, código, compra/venda, quantidade, preço, moeda). Fees fixas por moeda.
 TRADES: list[tuple[str, str, str, str, str, str]] = [
@@ -90,12 +96,26 @@ TRADES: list[tuple[str, str, str, str, str, str]] = [
     ("2024-08-14", "VISC11", "sell", "15", "116.30", "BRL"),
     ("2025-06-11", "MXRF11", "buy", "500", "9.45", "BRL"),
     ("2026-09-16", "HGLG11", "buy", "10", "156.00", "BRL"),
+    # Mais FIIs: papel, lajes, renda urbana e Fiagro.
+    ("2020-02-12", "KNCR11", "buy", "40", "104.00", "BRL"),
+    ("2021-10-13", "CPTS11", "buy", "300", "9.60", "BRL"),
+    ("2022-07-13", "RECR11", "buy", "30", "98.00", "BRL"),
+    ("2021-09-15", "HGRE11", "buy", "20", "132.00", "BRL"),
+    ("2023-04-12", "ALZR11", "buy", "40", "112.00", "BRL"),
+    ("2024-05-15", "VGIA11", "buy", "200", "9.40", "BRL"),
+    ("2025-11-12", "KNCR11", "buy", "20", "100.50", "BRL"),
+    # Mais ações.
+    ("2021-11-10", "CMIG4", "buy", "200", "13.80", "BRL"),
+    ("2023-10-11", "SAPR11", "buy", "100", "21.40", "BRL"),
     # ETFs da B3 (ações e renda fixa).
     ("2019-10-09", "BOVA11", "buy", "30", "100.50", "BRL"),
     ("2020-08-12", "IVVB11", "buy", "40", "185.00", "BRL"),
     ("2021-07-14", "SMAL11", "buy", "50", "135.00", "BRL"),
     ("2023-11-08", "IMAB11", "buy", "60", "86.00", "BRL"),
     ("2025-01-15", "IVVB11", "buy", "15", "330.00", "BRL"),
+    # Cripto pela B3 (ETFs).
+    ("2021-12-08", "HASH11", "buy", "50", "62.00", "BRL"),
+    ("2024-02-14", "QBTC11", "buy", "40", "21.50", "BRL"),
     # BDRs.
     ("2021-04-14", "AAPL34", "buy", "100", "64.00", "BRL"),
     ("2022-03-16", "MSFT34", "buy", "60", "78.50", "BRL"),
@@ -109,7 +129,87 @@ TRADES: list[tuple[str, str, str, str, str, str]] = [
     ("2024-03-12", "SCHD", "buy", "40", "77.80", "USD"),
     ("2022-02-08", "O", "buy", "30", "64.50", "USD"),
     ("2023-05-09", "AMT", "buy", "6", "199.00", "USD"),
+    ("2021-09-14", "PLD", "buy", "10", "131.00", "USD"),
+    ("2024-06-11", "VICI", "buy", "40", "28.70", "USD"),
+    ("2022-11-08", "AMZN", "buy", "12", "90.10", "USD"),
+    ("2023-08-08", "GOOGL", "buy", "10", "131.40", "USD"),
+    ("2020-05-12", "KO", "buy", "25", "45.20", "USD"),
+    ("2021-03-09", "JNJ", "buy", "8", "158.00", "USD"),
+    ("2026-02-10", "KO", "sell", "10", "71.30", "USD"),
+    ("2022-10-11", "TSM", "buy", "15", "64.80", "USD"),
+    ("2023-01-10", "ASML", "buy", "3", "590.00", "USD"),
+    ("2024-01-09", "NU", "buy", "120", "8.40", "USD"),
+    ("2021-02-09", "QQQ", "buy", "5", "330.00", "USD"),
+    ("2023-03-14", "VT", "buy", "15", "88.50", "USD"),
+    # Cripto em dólar (a classe vira Cripto no fim).
+    ("2020-11-10", "BTC-USD", "buy", "0.05", "15300.00", "USD"),
+    ("2022-06-21", "BTC-USD", "buy", "0.03", "20500.00", "USD"),
+    ("2021-05-25", "ETH-USD", "buy", "0.8", "2600.00", "USD"),
+    ("2024-03-12", "ETH-USD", "sell", "0.3", "3950.00", "USD"),
 ]
+
+CRYPTO = ("BTC-USD", "ETH-USD")  # sem classe própria automática: viram Cripto
+
+# Cadastro (setor/segmento; gestora/administrador nos FIIs). Só vai para os ativos que
+# ainda não têm nada cadastrado na conta: o que a pessoa já preencheu fica.
+PROFILES: dict[str, dict[str, str]] = {
+    "ITSA4": {"sector": "Financeiro", "segment": "Holdings"},
+    "BBAS3": {"sector": "Financeiro", "segment": "Bancos"},
+    "WEGE3": {"sector": "Bens industriais", "segment": "Máquinas e equipamentos"},
+    "TAEE11": {"sector": "Utilidade pública", "segment": "Energia elétrica"},
+    "PETR4": {"sector": "Petróleo, gás e biocombustíveis", "segment": "Exploração e refino"},
+    "VALE3": {"sector": "Materiais básicos", "segment": "Mineração"},
+    "MGLU3": {"sector": "Consumo cíclico", "segment": "Varejo"},
+    "EGIE3": {"sector": "Utilidade pública", "segment": "Energia elétrica"},
+    "BBSE3": {"sector": "Financeiro", "segment": "Seguros"},
+    "ABEV3": {"sector": "Consumo não cíclico", "segment": "Bebidas"},
+    "B3SA3": {"sector": "Financeiro", "segment": "Serviços financeiros"},
+    "CMIG4": {"sector": "Utilidade pública", "segment": "Energia elétrica"},
+    "SAPR11": {"sector": "Utilidade pública", "segment": "Saneamento"},
+    "HGLG11": {"segment": "Logística", "manager": "Pátria", "administrator": "Pátria"},
+    "KNRI11": {"segment": "Híbrido", "manager": "Kinea", "administrator": "Intrag"},
+    "MXRF11": {"segment": "Papel", "manager": "XP Asset", "administrator": "BTG Pactual"},
+    "XPML11": {"segment": "Shoppings", "manager": "XP Asset", "administrator": "XP"},
+    "VISC11": {"segment": "Shoppings", "manager": "Vinci", "administrator": "BRL Trust"},
+    "BTLG11": {"segment": "Logística", "manager": "BTG Pactual", "administrator": "BTG Pactual"},
+    "HGRU11": {"segment": "Renda urbana", "manager": "Pátria", "administrator": "Pátria"},
+    "KNCA11": {"segment": "Fiagro", "manager": "Kinea", "administrator": "Intrag"},
+    "KNCR11": {"segment": "Papel", "manager": "Kinea", "administrator": "Intrag"},
+    "CPTS11": {"segment": "Papel", "manager": "Capitânia", "administrator": "BTG Pactual"},
+    "RECR11": {"segment": "Papel", "manager": "REC Gestão", "administrator": "BRL Trust"},
+    "HGRE11": {"segment": "Lajes corporativas", "manager": "Pátria", "administrator": "Pátria"},
+    "ALZR11": {"segment": "Renda urbana", "manager": "Alianza", "administrator": "BTG Pactual"},
+    "VGIA11": {"segment": "Fiagro", "manager": "Valora", "administrator": "BTG Pactual"},
+    "BOVA11": {"segment": "Índice Ibovespa"},
+    "IVVB11": {"segment": "Índice S&P 500"},
+    "SMAL11": {"segment": "Small caps"},
+    "IMAB11": {"segment": "Renda fixa IPCA"},
+    "HASH11": {"segment": "Cesta de criptoativos"},
+    "QBTC11": {"segment": "Bitcoin"},
+    "AAPL34": {"sector": "Tecnologia", "segment": "Hardware"},
+    "MSFT34": {"sector": "Tecnologia", "segment": "Software"},
+    "AMZO34": {"sector": "Consumo cíclico", "segment": "Comércio eletrônico"},
+    "AAPL": {"sector": "Tecnologia", "segment": "Hardware"},
+    "MSFT": {"sector": "Tecnologia", "segment": "Software"},
+    "NVDA": {"sector": "Tecnologia", "segment": "Semicondutores"},
+    "AMZN": {"sector": "Consumo cíclico", "segment": "Comércio eletrônico"},
+    "GOOGL": {"sector": "Comunicação", "segment": "Internet"},
+    "KO": {"sector": "Consumo não cíclico", "segment": "Bebidas"},
+    "JNJ": {"sector": "Saúde", "segment": "Farmacêutica"},
+    "TSM": {"sector": "Tecnologia", "segment": "Semicondutores"},
+    "ASML": {"sector": "Tecnologia", "segment": "Equipamentos de semicondutores"},
+    "NU": {"sector": "Financeiro", "segment": "Banco digital"},
+    "VOO": {"segment": "Índice S&P 500"},
+    "SCHD": {"segment": "Dividendos EUA"},
+    "QQQ": {"segment": "Índice Nasdaq-100"},
+    "VT": {"segment": "Ações globais"},
+    "O": {"sector": "Imobiliário", "segment": "Varejo net lease"},
+    "AMT": {"sector": "Imobiliário", "segment": "Torres de telecom"},
+    "PLD": {"sector": "Imobiliário", "segment": "Logística"},
+    "VICI": {"sector": "Imobiliário", "segment": "Entretenimento"},
+    "BTC-USD": {"segment": "Bitcoin"},
+    "ETH-USD": {"segment": "Ethereum"},
+}
 
 # Eventos societários (quantidade recebida).
 EVENTS: list[dict[str, str]] = [
@@ -133,6 +233,14 @@ INCOME_RULES = [
     ("BTLG11", "rendimento", "0.76", range(1, 13), "BRL"),
     ("HGRU11", "rendimento", "0.85", range(1, 13), "BRL"),
     ("KNCA11", "rendimento", "1.05", range(1, 13), "BRL"),
+    ("KNCR11", "rendimento", "1.00", range(1, 13), "BRL"),
+    ("CPTS11", "rendimento", "0.08", range(1, 13), "BRL"),
+    ("RECR11", "rendimento", "0.92", range(1, 13), "BRL"),
+    ("HGRE11", "rendimento", "0.60", range(1, 13), "BRL"),
+    ("ALZR11", "rendimento", "0.75", range(1, 13), "BRL"),
+    ("VGIA11", "rendimento", "0.12", range(1, 13), "BRL"),
+    ("CMIG4", "dividendo", "0.70", (6, 12), "BRL"),
+    ("SAPR11", "jcp", "0.45", (6, 12), "BRL"),
     ("ITSA4", "jcp", "0.02", range(1, 13), "BRL"),
     ("ITSA4", "dividendo", "0.15", (3, 8), "BRL"),
     ("BBAS3", "dividendo", "0.55", (3, 6, 9, 12), "BRL"),
@@ -150,6 +258,14 @@ INCOME_RULES = [
     ("VOO", "dividendo", "1.70", (3, 6, 9, 12), "USD"),
     ("O", "dividendo", "0.26", range(1, 13), "USD"),
     ("AMT", "dividendo", "1.60", (1, 4, 7, 10), "USD"),
+    ("PLD", "dividendo", "0.87", (3, 6, 9, 12), "USD"),
+    ("VICI", "dividendo", "0.40", (1, 4, 7, 10), "USD"),
+    ("KO", "dividendo", "0.46", (4, 7, 10, 12), "USD"),
+    ("JNJ", "dividendo", "1.19", (3, 6, 9, 12), "USD"),
+    ("TSM", "dividendo", "0.45", (1, 4, 7, 10), "USD"),
+    ("ASML", "dividendo", "1.50", (2, 5, 8, 11), "USD"),
+    ("QQQ", "dividendo", "0.60", (3, 6, 9, 12), "USD"),
+    ("VT", "dividendo", "0.55", (3, 6, 9, 12), "USD"),
 ]
 
 CEILINGS = {
@@ -165,6 +281,10 @@ CEILINGS = {
     "KNRI11": "150.00",
     "XPML11": "110.00",
     "BTLG11": "105.00",
+    "KNCR11": "106.00",
+    "CPTS11": "8.80",
+    "CMIG4": "12.50",
+    "SAPR11": "26.00",
 }
 
 HOLDINGS: list[dict[str, Any]] = [
@@ -301,7 +421,17 @@ def held_on(ticker: str, day: date) -> Decimal:
     return total
 
 
+def ex_date_for(pay: date) -> date:
+    """Data com fictícia: último dia útil (seg. a sex.) do mês anterior ao pagamento."""
+    day = pay.replace(day=1) - timedelta(days=1)
+    while day.weekday() >= SATURDAY:
+        day -= timedelta(days=1)
+    return day
+
+
 def income_events() -> list[dict[str, str]]:
+    """Proventos por cota (ADR 0023): a API acha a quantidade na data com e o total, e
+    os refaz se você corrigir uma compra antiga. Só onde havia cotas na data com."""
     out: list[dict[str, str]] = []
     for ticker, kind, per_unit, months, currency in INCOME_RULES:
         for year in range(2019, 2027):
@@ -309,22 +439,44 @@ def income_events() -> list[dict[str, str]]:
                 pay = date(year, month, 15)
                 if pay > TODAY.replace(day=28):
                     continue
-                quantity = held_on(ticker, date(year, month, 1))
-                if quantity <= 0:
-                    continue
-                amount = (quantity * Decimal(per_unit)).quantize(CENT, ROUND_HALF_EVEN)
-                if amount <= 0:
+                ex_date = ex_date_for(pay)
+                quantity = held_on(ticker, ex_date)
+                if quantity <= 0 or (quantity * Decimal(per_unit)).quantize(CENT) <= 0:
                     continue
                 out.append(
                     {
                         "pay_date": pay.isoformat(),
+                        "ex_date": ex_date.isoformat(),
                         "ticker": ticker,
                         "kind": kind,
-                        "amount": str(amount),
+                        "per_share": per_unit,
                         "currency": currency,
                     }
                 )
     return out
+
+
+def is_blank(profile: dict[str, Any]) -> bool:
+    """Nada cadastrado: sem setor, segmento, gestora e administrador, região automática."""
+    fields = ("sector", "segment", "manager", "administrator")
+    return profile.get("region_auto", True) and not any(profile.get(k) for k in fields)
+
+
+def assets(api: Api) -> None:
+    """Cripto em dólar vira Cripto e o cadastro vai só para quem não tem nada."""
+    profiles = api.call("GET", "/assets/profiles")
+    current = {item["ticker"]: item for item in profiles} if isinstance(profiles, list) else {}
+    for ticker in CRYPTO:
+        if current.get(ticker, {}).get("asset_class") == "stocks":  # a automática do dólar
+            api.call("PUT", f"/assets/{ticker}", {"asset_class": "cripto"})
+    empty = [
+        {"ticker": ticker, **fields}
+        for ticker, fields in PROFILES.items()
+        if ticker in current and is_blank(current[ticker])
+    ]
+    if empty:
+        api.call("PUT", "/assets/profiles", {"items": empty})
+    print(f"cadastro: {len(empty)} ativos preenchidos, {len(PROFILES) - len(empty)} mantidos")
 
 
 def finance(api: Api) -> None:
@@ -468,6 +620,7 @@ def per_portfolio(api: Api, *, own_account: bool) -> None:
             },
         },
     )
+    assets(api)
 
 
 def main() -> int:

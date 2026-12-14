@@ -31,7 +31,7 @@ de demonstração) ficam em `QA_DIR`, que por padrão é `$TMPDIR/carteira-qa`.
 
 Mudou só a API? Reinicie `api`. Mudou a web? `stop`, `build`, e suba `web` de novo.
 
-Para testar à mão com uma carteira grande e antiga (todas as classes, ganhos e perdas, eventos, proventos desde 2019): `uv run python scripts/demo_portfolio.py` com API e web de pé; entra com `demo@exemplo.com` e a senha impressa. Para a mesma carteira dentro da conta de alguém, como carteira a mais: `--minha-conta --email <e-mail>` (a pessoa digita a senha; nunca rode por ela).
+Para testar à mão com uma carteira grande e antiga (todas as classes, cripto em dólar, ganhos e perdas, eventos, proventos por cota desde 2019, cadastro dos ativos): `uv run python scripts/demo_portfolio.py` com API e web de pé; entra com `demo@exemplo.com` e a senha impressa. Para a mesma carteira dentro da conta de alguém, como carteira a mais: `--minha-conta --email <e-mail>` (a pessoa digita a senha; nunca rode por ela).
 
 ## 2. Roteiro
 
