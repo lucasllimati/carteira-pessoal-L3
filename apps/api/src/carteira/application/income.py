@@ -81,6 +81,9 @@ def per_share_event(  # noqa: PLR0917 - os campos do provento
     A posição vem do ledger da carteira em uso, pelo código de hoje (troca de código).
     Sem cotas na data com, `DomainError`: não há o que receber.
     """
+    # Trava antes de ler a posição: uma escrita no ledger em andamento termina primeiro
+    # (o `revalidate` dela não veria este provento, que ficaria com a quantidade velha).
+    ledger_repo.lock_user(user_id)
     code = resolve(ledger_repo.ticker_aliases(user_id), ticker.strip().upper())
     entries = ledger_of_tickers(ledger_repo, user_id, {code})
     quantity = held_on(entries, [(code, ex_date)]).get((code, ex_date), Decimal(0))

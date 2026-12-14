@@ -7,7 +7,9 @@
   ao ledger dentro da mesma transação. Sem cotas na data com, a linha fica como está e
   a central de inconsistências avisa (`domain.portfolio.issues.income_issues`).
 - A chave de dedupe do manual leva o valor (`income_fields`); ao refazer, a linha ganha
-  a primeira chave livre dos campos novos, como numa edição.
+  a primeira chave livre dos campos novos, como numa edição. Linhas iguais no mesmo lote
+  não pegam a mesma chave; as consultas e o UPDATE são em lote (custo fixo por escrita).
+- Total que não cabe nos limites (`check_income_ranges`) ou arredonda a zero: fica.
 """
 
 import uuid
@@ -17,11 +19,14 @@ from datetime import date
 from decimal import Decimal
 
 from carteira.adapters.persistence.repositories import LedgerRepository, to_income_event
-from carteira.application.dedupe import first_free_key, income_fields
+from carteira.application.dedupe import first_free_key, income_fields, key_for
+from carteira.application.limits import ValueOutOfRangeError, check_income_ranges
 from carteira.domain.income import PerShareRow, rescale
 from carteira.domain.ledger import LedgerEntry
 from carteira.domain.money import Money
 from carteira.domain.portfolio.position import positions_at
+
+_PREFETCH = 4  # ocorrências por linha buscadas de uma vez
 
 
 def held_on(
@@ -58,18 +63,40 @@ def rescale_income(
         ],
         held_on(entries, {(row.ticker, row.ex_date) for row in rows if row.ex_date is not None}),
     )
-    changes: list[tuple[uuid.UUID, Decimal, Decimal, str]] = []
+    fitted: list[tuple[uuid.UUID, Decimal, Decimal, tuple[str, ...]]] = []
     for change in plan.changes:
-        row = by_id[change.id]
-        event = to_income_event(row)
+        stored = to_income_event(by_id[change.id])
         event = replace(
-            event, quantity=change.quantity, amount=Money(change.amount, event.amount.currency)
+            stored,
+            quantity=change.quantity,
+            amount=Money(change.amount, stored.amount.currency),
         )
-        own = row.dedupe_key
+        try:
+            check_income_ranges([event])
+        except ValueOutOfRangeError:
+            continue  # o total não cabe: a linha fica como está
+        fitted.append((change.id, change.quantity, change.amount, income_fields(event)))
+    if not fitted:
+        return
+    # As chaves velhas do lote ficam livres (o repositório as solta antes de gravar) e
+    # as já escolhidas no lote contam como tomadas: duas linhas iguais não colidem.
+    freed = {by_id[row_id].dedupe_key for row_id, *_ in fitted}
+    asked: set[str] = set()
+    found: set[str] = set()
+    assigned: set[str] = set()
 
-        def taken(keys: list[str], own: str = own) -> set[str]:
-            return income.existing_keys(user_id, keys) - {own}
+    def taken(keys: list[str]) -> set[str]:
+        unknown = [key for key in keys if key not in asked]
+        if unknown:
+            found.update(income.existing_keys(user_id, unknown) - freed)
+            asked.update(unknown)
+        return (found | assigned) & set(keys)
 
-        key = first_free_key(income_fields(event), taken)
-        changes.append((change.id, change.quantity, change.amount, key))
+    # Uma consulta para as primeiras ocorrências de todas; as demais só se colidirem.
+    taken([key_for(fields, n) for *_, fields in fitted for n in range(1, _PREFETCH + 1)])
+    changes: list[tuple[uuid.UUID, Decimal, Decimal, str]] = []
+    for row_id, quantity, amount, fields in fitted:
+        key = first_free_key(fields, taken)
+        assigned.add(key)
+        changes.append((row_id, quantity, amount, key))
     income.rescale_rows(user_id, changes)

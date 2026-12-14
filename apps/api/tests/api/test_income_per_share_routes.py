@@ -177,3 +177,57 @@ def test_another_persons_trade_never_rescales_my_income(api: TestClient) -> None
 
     [event] = events(api)
     assert (event["amount"], event["quantity"]) == ("11.00", "10")
+
+
+def test_identical_per_share_rows_are_redone_without_clashing(api: TestClient) -> None:
+    """Dois lançamentos iguais ganham chaves #1 e #2; refazer os dois não pode colidir."""
+    login_as(api, "ana@example.com")
+    trade_id = buy(api)
+    for _ in range(2):
+        assert api.post("/income", json=PER_SHARE, headers=WEB).status_code == 201
+
+    response = api.put(f"/trades/{trade_id}", json={**BUY, "quantity": "1000"}, headers=WEB)
+
+    assert response.status_code == 200, response.text
+    assert [(e["amount"], e["quantity"]) for e in events(api)] == [("1100.00", "1000")] * 2
+
+
+def test_per_share_income_stays_in_its_own_portfolio(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    buy(api)
+    api.post("/income", json=PER_SHARE, headers=WEB)
+    created = api.post("/portfolios", json={"name": "Acompanhamento"}, headers=WEB)
+    assert created.status_code == 201, created.text
+    other = {**WEB, "X-Carteira-Portfolio": created.json()["id"]}
+
+    moved = api.post("/trades", json={**BUY, "quantity": "500"}, headers=other)
+    refused = api.post("/income", json={**PER_SHARE, "ticker": "KNRI11"}, headers=other)
+
+    assert moved.status_code == 201, moved.text
+    [event] = events(api)
+    assert (event["amount"], event["quantity"]) == ("11.00", "10")  # carteira principal
+    assert refused.status_code == 422
+
+
+def test_a_total_too_big_for_the_column_keeps_the_row(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    trade_id = buy(api)
+    api.post("/income", json={**PER_SHARE, "per_share": "9999999999"}, headers=WEB)
+
+    huge = {**BUY, "quantity": "999999999999", "unit_price": "0.01"}
+    response = api.put(f"/trades/{trade_id}", json=huge, headers=WEB)
+
+    assert response.status_code == 200, response.text
+    [event] = events(api)
+    assert event["quantity"] == "10"  # não coube: fica como estava
+
+
+def test_export_keeps_the_per_share_value(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    buy(api)
+    api.post("/income", json=PER_SHARE, headers=WEB)
+
+    body = api.get("/account/export", headers=WEB).json()
+
+    assert body["version"] == 31
+    assert [row["per_share"] for row in body["income_events"]] == ["1.1"]

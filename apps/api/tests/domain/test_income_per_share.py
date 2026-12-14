@@ -115,3 +115,14 @@ def test_rescale_uses_each_row_own_date_and_ticker() -> None:
     }
     plan = rescale([may, june, other], held)
     assert [(c.id, c.amount) for c in plan.changes] == [(june.id, Decimal("1100.00"))]
+
+
+def test_a_total_that_rounds_to_zero_keeps_the_row() -> None:
+    row = PerShareRow(
+        uuid.uuid4(), "HGLG11", date(2020, 5, 29), Decimal("0.001"), Decimal(10), Decimal("0.01")
+    )
+
+    plan = rescale([row], {("HGLG11", date(2020, 5, 29)): Decimal(1)})
+
+    assert plan.changes == []
+    assert plan.without_position == [row.id]

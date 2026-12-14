@@ -1986,7 +1986,9 @@ class IncomeRepository(_PortfolioScoped):
         return removed
 
     def per_share_rows(self, user_id: uuid.UUID, tickers: Iterable[str]) -> list[IncomeEventRow]:
-        """Proventos por cota destes ativos (ADR 0023), na carteira, para refazer o total."""
+        """Proventos por cota destes ativos (ADR 0023), na carteira, para refazer o total.
+        Só com carteira: refazer com o ledger da pessoa inteira misturaria carteiras."""
+        portfolio_id = self._target
         codes = sorted(set(tickers))
         if not codes:
             return []
@@ -1994,6 +1996,7 @@ class IncomeRepository(_PortfolioScoped):
             self._session.scalars(
                 select(IncomeEventRow).where(
                     self._owned(IncomeEventRow, user_id),
+                    IncomeEventRow.portfolio_id == portfolio_id,
                     IncomeEventRow.per_share.is_not(None),
                     IncomeEventRow.ticker.in_(codes),
                 )
@@ -2021,18 +2024,32 @@ class IncomeRepository(_PortfolioScoped):
         self, user_id: uuid.UUID, changes: Sequence[tuple[uuid.UUID, Decimal, Decimal, str]]
     ) -> None:
         """Troca quantidade, valor e chave dos proventos por cota refeitos (id, qtd, valor,
-        chave). Só linhas por cota da pessoa e da carteira; não marca como editado."""
-        for event_id, quantity, amount, key in changes:
+        chave), em lote por id. Só linhas por cota da pessoa e da carteira; não marca como
+        editado. Duas fases: primeiro solta as chaves velhas do lote (uma linha pode
+        herdar a chave de outra), depois grava as novas, sem violar a chave única."""
+        if not changes:
+            return
+        guard = (
+            self._owned(IncomeEventRow, user_id),
+            IncomeEventRow.portfolio_id == self._target,
+            IncomeEventRow.per_share.is_not(None),
+        )
+        for batch in (
+            [{"id": event_id, "dedupe_key": f"rescale:{event_id}"} for event_id, *_ in changes],
+            [
+                {"id": event_id, "quantity": quantity, "amount": amount, "dedupe_key": key}
+                for event_id, quantity, amount, key in changes
+            ],
+        ):
             self._session.execute(
-                update(IncomeEventRow)
-                .where(
-                    self._owned(IncomeEventRow, user_id),
-                    IncomeEventRow.id == event_id,
-                    IncomeEventRow.per_share.is_not(None),
-                )
-                .values(quantity=quantity, amount=amount, dedupe_key=key)
-                .execution_options(synchronize_session="fetch")
+                update(IncomeEventRow).where(*guard),
+                batch,
+                execution_options={"synchronize_session": None},
             )
+        ids = {event_id for event_id, *_ in changes}
+        for obj in list(self._session.identity_map.values()):
+            if isinstance(obj, IncomeEventRow) and obj.id in ids:
+                self._session.expire(obj)
 
     def get(self, user_id: uuid.UUID, event_id: uuid.UUID) -> IncomeEventRow | None:
         return self._session.scalar(

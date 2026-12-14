@@ -286,8 +286,9 @@ def rescale(rows: Sequence[PerShareRow], held: Mapping[tuple[str, date], Decimal
     """O que muda nos proventos por cota com a posição de hoje do ledger.
 
     `held` é a quantidade no fim da data com, por ativo e data (ausente = zero). Sem
-    cotas, a linha fica como está e é devolvida em `without_position`: o valor não pode
-    ser zero e apagar o que a pessoa lançou seria pior que avisar.
+    cotas, ou com um total que arredonda a zero centavo, a linha fica como está e é
+    devolvida em `without_position`: o valor não pode ser zero e apagar o que a pessoa
+    lançou seria pior que avisar.
     """
     changes: list[Rescaled] = []
     without: list[uuid.UUID] = []
@@ -297,6 +298,9 @@ def rescale(rows: Sequence[PerShareRow], held: Mapping[tuple[str, date], Decimal
             without.append(row.id)
             continue
         amount = per_share_amount(row.per_share, quantity)
+        if amount <= 0:
+            without.append(row.id)
+            continue
         if quantity != row.quantity or amount != row.amount:
             changes.append(Rescaled(row.id, quantity, amount))
     return RescalePlan(changes, without)
