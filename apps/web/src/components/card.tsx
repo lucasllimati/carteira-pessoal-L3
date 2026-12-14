@@ -66,13 +66,21 @@ export function CardHeader({
   );
 }
 
-/** Esqueleto de carregamento: anuncia o que carrega e reserva a altura do bloco. */
-export function Skeleton({ label, className = "h-40" }: { label: string; className?: string }) {
+/**
+ * Bloco pulsando no lugar do que carrega: anuncia ao leitor de tela o que está vindo
+ * (`role="status"` com o texto escondido) e reserva a altura. `className` dá fundo, altura e canto.
+ */
+export function Pulse({ label, className }: { label: string; className: string }) {
   return (
-    <div role="status" className={`bg-surface animate-pulse rounded-2xl ${className}`}>
+    <div role="status" className={`animate-pulse ${className}`}>
       <span className="sr-only">{label}</span>
     </div>
   );
+}
+
+/** Esqueleto de cartão: o `Pulse` com o fundo e o canto dos cartões. */
+export function Skeleton({ label, className = "h-40" }: { label: string; className?: string }) {
+  return <Pulse label={label} className={`bg-surface rounded-2xl ${className}`} />;
 }
 
 /** Vazio de cartão: uma frase e, quando houver, a ação que resolve. */

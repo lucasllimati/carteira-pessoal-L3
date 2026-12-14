@@ -20,6 +20,7 @@ import { LoadError } from "./load-error";
 import { usePortfolio } from "./portfolio-provider";
 import { useResource } from "./use-resource";
 import { BTN_SECONDARY } from "./ui";
+import { Pulse } from "@/components/card";
 
 type Mode = { kind: "view" } | { kind: "entry"; entry: HoldingEntryKind } | { kind: "edit" };
 
@@ -51,7 +52,7 @@ export function HoldingDetail({
   }
 
   if (detail.state.kind === "loading") {
-    return <div className="bg-mist h-48 animate-pulse rounded-2xl" />;
+    return <Pulse label="Carregando o ativo…" className="bg-mist h-48 rounded-2xl" />;
   }
   if (detail.state.kind === "error") {
     return <LoadError message={detail.state.message} onRetry={detail.reload} />;

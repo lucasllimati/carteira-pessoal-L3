@@ -14,6 +14,7 @@ import type { CurrencyCode } from "@/lib/format";
 
 import { type Drafts, pendingDrafts, ProfileEditor } from "./profile-editor";
 import { ProfileTable } from "./profile-table";
+import { Pulse } from "@/components/card";
 
 /**
  * Cadastro dos ativos (Posições → Cadastro dos ativos; ADR 0012): a tabela com o que falta
@@ -42,7 +43,7 @@ export function RegistryView() {
   if (!data) {
     if (offline) return <PortfolioUnavailable />;
     return status.kind === "loading" ? (
-      <div className="bg-surface h-72 animate-pulse rounded-2xl" aria-busy="true" />
+      <Pulse label="Carregando o cadastro…" className="bg-surface h-72 rounded-2xl" />
     ) : (
       <EmptyPortfolio />
     );

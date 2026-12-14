@@ -15,6 +15,7 @@ import { ThemePicker } from "@/components/theme-picker";
 import { PasskeysCard } from "./passkeys-card";
 import { TwoFactorCard } from "./two-factor-card";
 import { BTN_SECONDARY } from "@/components/ui";
+import { Pulse } from "@/components/card";
 
 type Outcome = { kind: "idle" } | { kind: "busy" } | { kind: "done" | "error"; message: string };
 
@@ -454,7 +455,9 @@ function ActivityCard() {
       <p className="text-muted text-sm">
         O que mudou na sua conta e quando. Valores nunca aparecem aqui.
       </p>
-      {state.kind === "loading" && <div className="bg-mist h-24 animate-pulse rounded-xl" />}
+      {state.kind === "loading" && (
+        <Pulse label="Carregando a atividade recente…" className="bg-mist h-24 rounded-xl" />
+      )}
       {state.kind === "error" && (
         <LoadError message={state.message} onRetry={reload} className="bg-mist" />
       )}

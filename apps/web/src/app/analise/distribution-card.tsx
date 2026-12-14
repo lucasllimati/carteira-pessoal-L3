@@ -160,6 +160,7 @@ export function DistributionCard({
       )}
       {waiting ? (
         <div
+          role="status"
           aria-busy="true"
           className="mt-5 grid items-center gap-6 @xl:grid-cols-[16rem_minmax(0,1fr)]"
         >

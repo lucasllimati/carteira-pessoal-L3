@@ -33,6 +33,7 @@ import {
   formatQuantity,
   toChartNumber,
 } from "@/lib/format";
+import { Pulse } from "@/components/card";
 
 type Side = "all" | "buy" | "sell";
 const PAGE_SIZE = 40;
@@ -95,7 +96,7 @@ export function EntriesView() {
       </div>
 
       {history.state.kind === "loading" && (
-        <div className="bg-surface h-72 animate-pulse rounded-2xl" />
+        <Pulse label="Carregando o histórico…" className="bg-surface h-72 rounded-2xl" />
       )}
       {history.state.kind === "error" && (
         <LoadError message={history.state.message} onRetry={history.reload} />
@@ -105,7 +106,7 @@ export function EntriesView() {
       )}
 
       {trades.state.kind === "loading" && (
-        <div className="bg-surface h-64 animate-pulse rounded-2xl" />
+        <Pulse label="Carregando os lançamentos…" className="bg-surface h-64 rounded-2xl" />
       )}
       {trades.state.kind === "error" && (
         <LoadError message={trades.state.message} onRetry={trades.reload} />
