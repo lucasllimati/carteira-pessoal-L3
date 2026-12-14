@@ -125,7 +125,7 @@ export function GoalsCard({
                     </p>
                     {kind === "net_worth" && !progress.reached && netWorthHistory && (
                       <ArrivalLine
-                        arrival={goalArrival(netWorthHistory, progress.missing, currentMonth())}
+                        arrival={goalArrival(netWorthHistory, goal.target, currentMonth())}
                       />
                     )}
                   </>
@@ -237,17 +237,27 @@ function GoalForm({
   );
 }
 
-/** "No ritmo atual, chega em ..." pela média de crescimento do patrimônio em 12 meses. */
+/**
+ * "No ritmo atual, chega em ..." pelo crescimento do patrimônio nos últimos 12 meses fechados.
+ * Ritmo e o que falta saem da mesma série mensal, em que a bolsa entra pelo custo.
+ */
 function ArrivalLine({ arrival }: { arrival: ReturnType<typeof goalArrival> }) {
   if (!arrival) return null;
-  const pace = `o patrimônio cresceu ${formatMoney(arrival.perMonth, "BRL", false)} por mês nos últimos ${arrival.months} meses, com aportes e valorização`;
-  return (
-    <p className="text-sm">
-      {arrival.month
-        ? `No ritmo atual (${pace}), chega em ${formatMonthLong(arrival.month)}.`
-        : arrival.perMonth.startsWith("-") || arrival.perMonth === "0.00"
+  const pace = `o patrimônio cresceu ${formatMoney(arrival.perMonth, "BRL", false)} por mês nos últimos ${arrival.months} meses fechados, com aportes, renda fixa e contas; a bolsa conta pelo custo`;
+  if (arrival.month === null) {
+    return (
+      <p className="text-sm">
+        {arrival.perMonth.startsWith("-") || arrival.perMonth === "0.00"
           ? "No ritmo atual, o patrimônio não está crescendo: a meta não tem data."
           : `No ritmo atual (${pace}), levaria mais de 50 anos.`}
+      </p>
+    );
+  }
+  return (
+    <p className="text-sm">
+      {arrival.missing.startsWith("-") || arrival.missing === "0.00"
+        ? "Pelo histórico mês a mês, com a bolsa pelo custo, a meta já está batida: o que falta acima vem das cotações de hoje, abaixo do que você pagou."
+        : `No ritmo atual (${pace}), chega em ${formatMonthLong(arrival.month)}.`}
     </p>
   );
 }

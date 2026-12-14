@@ -37,31 +37,53 @@ describe("averageNewMoney", () => {
 const nw = (month: string, total: string) => ({ month, total });
 
 describe("goalArrival", () => {
-  it("no ritmo dos últimos 12 meses, diz o mês em que chega", () => {
+  it("usa os 12 meses fechados e o que falta na mesma base da série", () => {
     const points = [
-      nw("2025-11", "10000.00"),
-      nw("2025-12", "12000.00"),
-      nw("2026-12", "24000.00"),
+      nw("2024-11", "10000.00"),
+      nw("2024-12", "12000.00"),
+      nw("2025-11", "24000.00"),
+      nw("2025-12", "24500.00"), // mês em curso: fora do ritmo, mas é o "hoje" da série
     ];
-    // +12.000,00 em 12 meses = 1.000,00/mês; faltam 5.500,00 → 6 meses depois de dez/2026.
-    expect(goalArrival(points, "5500.00", "2026-12")).toEqual({
-      perMonth: "1000.00",
+    // Último mês fechado: nov/2025; base 12 meses antes (nov/2024): +14.000,00 em 12 meses
+    // = 1.166,67/mês.
+    // Falta: 30.000,00 − 24.500,00 = 5.500,00 → 5 meses depois de dez/2025.
+    expect(goalArrival(points, "30000.00", "2025-12")).toEqual({
+      perMonth: "1166.67",
       months: 12,
-      month: "2027-06",
+      missing: "5500.00",
+      month: "2026-05",
     });
+  });
+
+  it("o mês em curso não entra no ritmo, mesmo com um salto nele", () => {
+    const points = [nw("2025-10", "1000.00"), nw("2025-11", "2000.00"), nw("2025-12", "90000.00")];
+    // Ritmo só de out→nov: 1.000,00/mês; falta 100.000,00 − 90.000,00 = 10.000,00 → 10 meses.
+    expect(goalArrival(points, "100000.00", "2025-12")).toEqual({
+      perMonth: "1000.00",
+      months: 1,
+      missing: "10000.00",
+      month: "2026-10",
+    });
+  });
+
+  it("já chegou pela série: chega neste mês", () => {
+    const points = [nw("2025-10", "1000.00"), nw("2025-11", "2000.00"), nw("2025-12", "5000.00")];
+    expect(goalArrival(points, "4000.00", "2025-12")?.month).toBe("2025-12");
   });
 
   it("sem crescimento, sem previsão; muito longe, também não", () => {
     expect(
-      goalArrival([nw("2025-12", "100.00"), nw("2026-12", "100.00")], "50.00", "2026-12"),
-    ).toEqual({
-      perMonth: "0.00",
-      months: 12,
-      month: null,
-    });
+      goalArrival([nw("2024-11", "100.00"), nw("2025-11", "100.00")], "150.00", "2025-12"),
+    ).toEqual({ perMonth: "0.00", months: 12, missing: "50.00", month: null });
     expect(
-      goalArrival([nw("2025-12", "0.00"), nw("2026-12", "12.00")], "1000000.00", "2026-12"),
-    ).toEqual({ perMonth: "1.00", months: 12, month: null });
-    expect(goalArrival([nw("2026-12", "100.00")], "50.00", "2026-12")).toBeNull();
+      goalArrival([nw("2024-11", "0.00"), nw("2025-11", "12.00")], "1000000.00", "2025-12"),
+    ).toEqual({ perMonth: "1.00", months: 12, missing: "999988.00", month: null });
+  });
+
+  it("com menos de dois meses fechados, nada", () => {
+    expect(goalArrival([nw("2025-12", "100.00")], "500.00", "2025-12")).toBeNull();
+    expect(
+      goalArrival([nw("2025-11", "100.00"), nw("2025-12", "200.00")], "500.00", "2025-12"),
+    ).toBeNull();
   });
 });
