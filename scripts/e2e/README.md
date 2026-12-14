@@ -1,11 +1,12 @@
 # scripts/e2e: testes de ponta a ponta (Playwright)
 
-Fluxos inteiros no navegador, do jeito que a pessoa usa: entrar, importar, ver a carteira e o DARF do mês. Rodam contra o ambiente de QA do `qa.sh` (Postgres descartável, API e build de produção da web, sem ler o `.env`), sempre com pessoa sintética nova por teste e só com o CSV sintético de `apps/api/tests/fixtures/template_csv/`.
+Fluxos inteiros no navegador, do jeito que a pessoa usa: entrar, importar, ver a carteira e o DARF do mês, e a privacidade (dados separados por pessoa e "Ocultar valores"). Rodam contra o ambiente de QA do `qa.sh` (Postgres descartável, API e build de produção da web, sem ler o `.env`), sempre com pessoa sintética nova por teste e só com o CSV sintético de `apps/api/tests/fixtures/template_csv/`.
 
 | Arquivo | Para que serve |
 | --- | --- |
 | `conftest.py` | Endereço do ambiente (`E2E_BASE_URL` ou `QA_WEB_PORT`, padrão `http://127.0.0.1:3029`), para cedo se ele estiver fora do ar, abre o Chrome (`E2E_BROWSER_CHANNEL`, padrão `chrome`) e cria a pessoa sintética (com ou sem sessão) e a importação do CSV pela API. |
 | `test_flows.py` | Entrar (senha errada mostra o erro; a certa abre o app), importar o CSV pela tela (e de novo, sem duplicar), as posições na carteira e o DARF do ano na tela Imposto. |
+| `test_privacy.py` | Privacidade: outra pessoa não vê as negociações nem as importações da primeira (lista vazia na API e nada em Posições) e recebe 404 ao tentar apagar pelo id; com "Ocultar valores", nenhum valor em reais aparece na Visão geral, Posições, Proventos, Imposto, Compras e vendas e Análise (a escolha vale depois de recarregar). |
 | `pytest.ini` | Configuração própria: estes testes não entram no `uv run pytest` da raiz. |
 
 ## Como rodar
