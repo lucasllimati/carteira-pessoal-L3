@@ -29,6 +29,7 @@ import { IssuesCard } from "./issues-card";
 import { ResultCards, ResultTable } from "./result-view";
 import { CostPending, td, th } from "./shared";
 import { BTN_SECONDARY } from "@/components/ui";
+import { EmptyState } from "@/components/card";
 
 const SECONDARY = BTN_SECONDARY;
 const FIELD =
@@ -404,7 +405,9 @@ function SalesSection({ sales, hidden }: { sales: Sale[]; hidden: boolean }) {
         </span>
       </h2>
       {sales.length === 0 ? (
-        <p className="text-muted text-sm">Nenhuma venda registrada ainda.</p>
+        <EmptyState action={{ label: "Lançar uma venda", href: "/lancamentos" }}>
+          Nenhuma venda registrada ainda.
+        </EmptyState>
       ) : (
         <>
           <ul className="flex flex-col gap-2 md:hidden">

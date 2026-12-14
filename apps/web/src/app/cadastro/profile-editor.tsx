@@ -14,6 +14,7 @@ import { count } from "@/lib/plural";
 
 import { TickerAliases } from "./ticker-aliases";
 import { BTN_PRIMARY, BTN_SECONDARY } from "@/components/ui";
+import { EmptyState } from "@/components/card";
 
 const FIELD =
   "border-line bg-bg focus-visible:outline-brand w-full min-w-0 rounded-xl border px-2.5 py-1.5 text-sm focus-visible:outline-2";
@@ -340,9 +341,23 @@ export function ProfileEditor({
         )}
       </div>
       {items.length === 0 ? (
-        <p className="text-muted text-sm">Nenhum ativo aberto nesta carteira.</p>
+        <EmptyState action={{ label: "Lançar uma compra", href: "/lancamentos" }}>
+          Nenhum ativo aberto nesta carteira.
+        </EmptyState>
       ) : visible.length === 0 ? (
-        <p className="text-muted text-sm">Nenhum ativo com estes filtros.</p>
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <p className="text-muted">Nenhum ativo com estes filtros.</p>
+          <button
+            type="button"
+            onClick={() => {
+              setSearch("");
+              setOnlyMissing(false);
+            }}
+            className={BTN_SECONDARY}
+          >
+            Limpar filtros
+          </button>
+        </div>
       ) : (
         <ul className="divide-line @container flex flex-col divide-y">
           {visible.map((item) => {

@@ -329,7 +329,22 @@ function Statement({
           </select>
         </div>
       </div>
-      {visible.length === 0 && <p className="text-muted text-sm">Nada com esses filtros.</p>}
+      {visible.length === 0 && (
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <p className="text-muted">Nada com esses filtros.</p>
+          <button
+            type="button"
+            onClick={() => {
+              setQuery("");
+              setSide("all");
+              setOrigin("all");
+            }}
+            className={BTN_SECONDARY}
+          >
+            Limpar filtros
+          </button>
+        </div>
+      )}
       {[...byMonth.entries()].map(([month, items]) => (
         <div key={month} className="flex flex-col gap-2">
           <h3 className="text-muted px-1 text-sm font-medium first-letter:uppercase">

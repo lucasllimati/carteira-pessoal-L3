@@ -30,7 +30,7 @@ import { StaleQuotes } from "@/components/stale-quotes";
 import { useResource, type Resource } from "@/components/use-resource";
 import { EvolutionCard } from "@/components/value-evolution-card";
 import { useConcentrationLimits } from "@/components/use-concentration-limits";
-import { CollapsedIfEmpty, Pulse } from "@/components/card";
+import { CollapsedIfEmpty, EmptyState, Pulse } from "@/components/card";
 import { BackupNotice } from "@/components/backup-notice";
 import { SharedNotice } from "@/components/shared-notice";
 import { AssumptionsReview } from "@/components/assumptions-review";
@@ -558,10 +558,10 @@ function IncomeCard({
         <LoadError message={state.message} onRetry={reload} className="bg-mist" />
       )}
       {state.kind === "ready" && !summary && (
-        <p className="text-muted text-sm">
+        <EmptyState action={{ label: "Importar o extrato da B3", href: "/importar" }}>
           Nenhum provento ainda. Importe o Excel de Movimentação da B3 ou registre à mão em
           Proventos.
-        </p>
+        </EmptyState>
       )}
       {summary && (
         <>
