@@ -64,15 +64,20 @@ function toInput(values: Values): TradeInput | string {
 export function TradeForm({
   trade,
   template = null,
+  ticker = null,
   onSaved,
 }: {
   trade: TradeItem | null;
   template?: TradeItem | null;
+  /** Novo lançamento já com o ativo (ex.: a compra que faltou na importação). */
+  ticker?: string | null;
   onSaved: () => Promise<void> | void;
 }) {
   const id = useId();
   const [values, setValues] = useState<Values>(() =>
-    trade === null && template !== null ? repeatValues(template, todayIso()) : initialValues(trade),
+    trade === null && template !== null
+      ? repeatValues(template, todayIso())
+      : { ...initialValues(trade), ...(trade === null && ticker ? { ticker } : {}) },
   );
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

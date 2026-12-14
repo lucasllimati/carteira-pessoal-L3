@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 
 import { ImportIcon } from "@/components/icons";
 import { usePortfolio } from "@/components/portfolio-provider";
+import { missingBuyHref, missingBuyTicker } from "@/lib/missing-buy";
 import type { ImportCountKind, ImportResult, ImportSummary } from "@/lib/api";
 import { TEMPLATE_URL } from "@/lib/api";
 
@@ -135,6 +136,7 @@ export function ImportView() {
             <div role="alert" className="border-loss/40 bg-surface rounded-2xl border p-4 text-sm">
               <p className="text-loss font-semibold">Não foi possível concluir.</p>
               <p className="mt-1">{status.message}</p>
+              <MissingBuyAction message={status.message} />
             </div>
           )}
           {status.kind === "idle" && lastImport && <LastImport result={lastImport} />}
@@ -256,13 +258,11 @@ function LastImport({ result }: { result: ImportResult }) {
           </summary>
           <p className="mt-2">
             O extrato costuma começar no meio do histórico: uma venda sem a compra anterior (de
-            outra corretora ou de antes do período) não fecha. Lance a compra em{" "}
-            <Link href="/lancamentos" className="font-semibold underline underline-offset-4">
-              Compras e vendas
-            </Link>
-            , desfaça esta importação e envie de novo.
+            outra corretora ou de antes do período) não fecha. Lance a compra que falta pelo botão
+            de cada linha, desfaça esta importação (em &quot;Importações salvas&quot;, abaixo) e
+            envie de novo.
           </p>
-          <LineList errors={rejected} />
+          <LineList errors={rejected} withAction />
         </details>
       )}
       {lineErrors.length > 0 && (
@@ -301,16 +301,39 @@ function LastImport({ result }: { result: ImportResult }) {
   );
 }
 
-function LineList({ errors }: { errors: ImportResult["errors"] }) {
+function LineList({
+  errors,
+  withAction = false,
+}: {
+  errors: ImportResult["errors"];
+  withAction?: boolean;
+}) {
   return (
-    <ul className="mt-2 space-y-1">
+    <ul className="mt-2 space-y-2">
       {errors.map((error, index) => (
-        <li key={index}>
-          {error.line > 0 ? `Linha ${error.line}: ` : ""}
-          {error.message}
+        <li key={index} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span>
+            {error.line > 0 ? `Linha ${error.line}: ` : ""}
+            {error.message}
+          </span>
+          {withAction && <MissingBuyAction message={error.message} />}
         </li>
       ))}
     </ul>
+  );
+}
+
+/** "Lançar a compra de X" quando a recusa é de venda ou evento sem a compra anterior. */
+function MissingBuyAction({ message }: { message: string }) {
+  const ticker = missingBuyTicker(message);
+  if (ticker === null) return null;
+  return (
+    <Link
+      href={missingBuyHref(ticker)}
+      className="font-semibold whitespace-nowrap underline underline-offset-4"
+    >
+      Lançar a compra de {ticker}
+    </Link>
   );
 }
 

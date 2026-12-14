@@ -17,6 +17,7 @@ import { RevealGate } from "@/components/reveal-gate";
 import { TradeForm, PRIMARY } from "@/components/trade-form";
 import { BTN_SECONDARY } from "@/components/ui";
 import { useResource } from "@/components/use-resource";
+import { tickerFromParam } from "@/lib/missing-buy";
 import * as api from "@/lib/api";
 import type { MonthFlow, TradeItem } from "@/lib/api";
 import { tradeStats } from "@/lib/chart-stats";
@@ -47,6 +48,8 @@ export function EntriesView() {
   const [editing, setEditing] = useState<TradeItem | null>(null);
   const [creating, setCreating] = useState(false);
   const [repeating, setRepeating] = useState<TradeItem | null>(null);
+  // A compra que faltou na importação: /lancamentos?novo=1&ativo=ITSA4.
+  const [missingTicker, setMissingTicker] = useState<string | null>(null);
   const latestBuy = trades.state.kind === "ready" ? lastBuy(trades.state.data) : null;
 
   // Atalho do botão "+" do celular: /lancamentos?novo=1 já abre o formulário.
@@ -57,6 +60,7 @@ export function EntriesView() {
   useEffect(() => {
     if (params.get("novo") === "1") {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- reage à URL
+      setMissingTicker(tickerFromParam(params.get("ativo")));
       setCreating(true);
       router.replace("/lancamentos", { scroll: false });
     }
@@ -66,6 +70,7 @@ export function EntriesView() {
     setCreating(false);
     setEditing(null);
     setRepeating(null);
+    setMissingTicker(null);
     await Promise.all([trades.reload(), history.reload(), refresh()]);
   }
 
@@ -147,7 +152,7 @@ export function EntriesView() {
           key={editing?.id ?? (repeating ? `repetir-${repeating.id}` : "novo")}
           hidden={hidden && (editing !== null || repeating !== null)}
         >
-          <TradeForm trade={editing} template={repeating} onSaved={saved} />
+          <TradeForm trade={editing} template={repeating} ticker={missingTicker} onSaved={saved} />
         </RevealGate>
       </Modal>
     </div>
