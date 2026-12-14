@@ -263,7 +263,7 @@ Linha de arquivo (negociação ou provento) que a pessoa excluiu (desde a 0019):
 | created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
 
 - **Únicos:** `uq_import_exclusions__portfolio_id_kind_dedupe_key`
-- **Uso:** `existing_keys` de negociações e de proventos inclui as chaves excluídas, então a importação as pula sem mudar o resto do fluxo. Desfazer a importação não as apaga.
+- **Uso:** `existing_keys` de negociações e de proventos inclui as chaves excluídas, então a importação as pula sem mudar o resto do fluxo; `count_excluded` conta quantas linhas do arquivo foram puladas assim, e o resultado ganha um aviso em `notes`. Desfazer a importação não as apaga.
 - **LGPD:** na exportação v14 (carteira, tipo, chave e data); apagar a conta ou a carteira apaga (cascade). O downgrade da 0019 só esquece as chaves (as linhas já tinham saído).
 
 ## `brokerage_notes`

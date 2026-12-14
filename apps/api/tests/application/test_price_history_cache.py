@@ -1,10 +1,13 @@
 """Cache dos fechamentos públicos: série inteira desde uma data fixa (nada de quem
 pede), só o que falta depois, nunca hoje, falha não marca e leitura só perto dos pontos."""
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from datetime import date, timedelta
 from decimal import Decimal
 
+import pytest
+
+from carteira.application import price_history
 from carteira.application.price_history import HISTORY_START, closes_for
 from carteira.domain.money import Currency
 
@@ -71,10 +74,13 @@ class FakeHistory:
     """Um fechamento de 10 por dia pedido (até `published_until`) e um de hoje, que
     nunca pode ser guardado."""
 
-    def __init__(self, fail: bool = False, published_until: date | None = None) -> None:
+    def __init__(
+        self, fail: bool = False, published_until: date | None = None, empty: bool = False
+    ) -> None:
         self.asked: list[dict[str, tuple[Currency, date, date]]] = []
         self.fail = fail
         self.published_until = published_until
+        self.empty = empty
 
     def daily_closes(
         self, requests: Mapping[str, tuple[Currency, date, date]]
@@ -86,7 +92,9 @@ class FakeHistory:
         result: dict[str, dict[date, Decimal] | None] = {}
         for ticker, (_currency, start, end) in requests.items():
             days = (start + timedelta(days=i) for i in range((end - start).days + 1))
-            prices = {d: Decimal(10) for d in days if last is None or d <= last}
+            prices = {
+                d: Decimal(10) for d in days if not self.empty and (last is None or d <= last)
+            }
             prices[TODAY] = Decimal(99)
             result[ticker] = prices
         return result
@@ -94,6 +102,13 @@ class FakeHistory:
 
 POINTS = [date(2026, 1, 31), date(2026, 2, 28), TODAY]
 OPEN = {"ITSA4": (BRL, None)}
+
+
+@pytest.fixture(autouse=True)
+def _no_empty_answers() -> Iterator[None]:
+    price_history.EMPTY_ANSWERS.clear()
+    yield
+    price_history.EMPTY_ANSWERS.clear()
 
 
 def test_first_visit_asks_the_whole_series_from_a_fixed_date_until_yesterday() -> None:
@@ -191,3 +206,44 @@ def test_the_weekly_part_reads_only_the_last_close_at_each_point() -> None:
 
     assert store.read_points == old
     assert store.read_days == []
+
+
+def test_an_empty_answer_is_not_asked_again_on_the_same_day() -> None:
+    # Ativo deslistado: o provedor responde, mas sem nenhum fechamento (DE-5).
+    store, provider = MemoryStore(), FakeHistory(empty=True)
+    closes_for(store, provider, OPEN, POINTS, TODAY)
+
+    closes_for(store, provider, OPEN, POINTS, TODAY)
+
+    assert len(provider.asked) == 1
+    assert store.covered == {}  # nada vira "sem dados" para sempre
+
+
+def test_an_empty_answer_is_asked_again_the_next_day() -> None:
+    store, provider = MemoryStore(), FakeHistory(empty=True)
+    closes_for(store, provider, OPEN, POINTS, TODAY)
+
+    closes_for(store, provider, OPEN, POINTS, TODAY + timedelta(days=1))
+
+    assert len(provider.asked) == 2
+
+
+def test_an_empty_recent_tail_is_asked_again() -> None:
+    # Só os dias que o provedor ainda pode publicar: o vazio é atraso, não deslistagem.
+    store, provider = MemoryStore(), FakeHistory(empty=True)
+    store.covered[("ITSA4", BRL)] = (HISTORY_START, TODAY - timedelta(days=2))
+    closes_for(store, provider, OPEN, POINTS, TODAY)
+
+    closes_for(store, provider, OPEN, POINTS, TODAY)
+
+    assert len(provider.asked) == 2
+
+
+def test_the_form_lookup_neither_uses_nor_records_empty_answers() -> None:
+    store, provider = MemoryStore(), FakeHistory(empty=True)
+
+    for _ in range(2):
+        closes_for(store, provider, OPEN, POINTS, TODAY, remember_empty=False)
+
+    assert len(provider.asked) == 2
+    assert price_history.EMPTY_ANSWERS == {}

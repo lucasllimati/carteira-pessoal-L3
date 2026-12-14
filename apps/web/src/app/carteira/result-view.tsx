@@ -4,10 +4,16 @@ import { SignedMoney, SignedPercent } from "@/components/finance";
 import type { Position } from "@/lib/api";
 import { CLASS_LABEL } from "@/lib/classes";
 import { formatMoney, formatPercent, formatQuantity, isNegative } from "@/lib/format";
+import { wholeWeight } from "@/lib/weights";
 
 import { CostPending, td, th } from "./shared";
 
 const weight = (p: Position) => formatPercent(p.weight_pct).replace("+", "");
+/** Peso na carteira inteira (bolsa + renda fixa e outros, sem a reserva); `null` sem total. */
+const whole = (p: Position, netWorth: string | null) => {
+  const pct = wholeWeight(p, netWorth);
+  return pct === null ? null : formatPercent(pct).replace("+", "");
+};
 const hasIncome = (p: Position) => p.income_received !== "0.00";
 
 /** Visão "Resultado": cotação e variação do dia, aplicado, mercado e resultado com proventos. */
@@ -17,12 +23,15 @@ export function ResultCards({
   hidden,
   labelledBy,
   showClass = false,
+  netWorth = null,
 }: {
   positions: Position[];
   showMarket: boolean;
   hidden: boolean;
   labelledBy: string;
   showClass?: boolean;
+  /** Patrimônio da moeda (`summary.net_worth`) para o peso na carteira inteira. */
+  netWorth?: string | null;
 }) {
   return (
     <ul aria-labelledby={labelledBy} className="flex flex-col gap-2 md:hidden">
@@ -85,7 +94,10 @@ export function ResultCards({
                 ` · proventos recebidos ${formatMoney(p.income_received, p.currency, hidden)}`}
             </p>
           )}
-          <p className="text-muted text-xs tabular-nums">{weight(p)} da carteira</p>
+          <p className="text-muted text-xs tabular-nums">
+            {weight(p)} da bolsa
+            {whole(p, netWorth) !== null && ` · ${whole(p, netWorth)} da carteira inteira`}
+          </p>
         </li>
       ))}
     </ul>
@@ -98,12 +110,15 @@ export function ResultTable({
   hidden,
   labelledBy,
   showClass = false,
+  netWorth = null,
 }: {
   positions: Position[];
   showMarket: boolean;
   hidden: boolean;
   labelledBy: string;
   showClass?: boolean;
+  /** Patrimônio da moeda (`summary.net_worth`) para o peso na carteira inteira. */
+  netWorth?: string | null;
 }) {
   return (
     <div
@@ -140,7 +155,8 @@ export function ResultTable({
               {showMarket ? "Com proventos" : "Proventos recebidos"}
             </th>
             <th scope="col" className={`${th} text-right`}>
-              % da carteira
+              <span className="block">% da bolsa</span>
+              <span className="block text-xs font-normal">e da carteira inteira</span>
             </th>
           </tr>
         </thead>
@@ -220,7 +236,12 @@ export function ResultTable({
                   <span className="text-muted">—</span>
                 )}
               </td>
-              <td className={`${td} text-muted`}>{weight(p)}</td>
+              <td className={`${td} text-muted`}>
+                <span className="block">{weight(p)}</span>
+                {whole(p, netWorth) !== null && (
+                  <span className="block text-xs">{whole(p, netWorth)} do total</span>
+                )}
+              </td>
             </tr>
           ))}
         </tbody>

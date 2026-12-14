@@ -187,6 +187,7 @@ export function PositionsView() {
                 hidden={hidden}
                 labelledBy="ativos"
                 showClass={selected === null}
+                netWorth={summary?.net_worth ?? null}
               />
               <ResultTable
                 positions={rows}
@@ -194,6 +195,7 @@ export function PositionsView() {
                 hidden={hidden}
                 labelledBy="ativos"
                 showClass={selected === null}
+                netWorth={summary?.net_worth ?? null}
               />
             </>
           ) : (
