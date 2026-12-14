@@ -40,25 +40,32 @@ export function averageNewMoney(
 }
 
 /**
- * Em que mês a meta chega se o patrimônio seguir crescendo como nos últimos 12 meses (ou
- * desde o primeiro mês, se o histórico for menor). Sem crescimento ou além de 50 anos, o
- * mês fica `null`; com menos de dois meses de histórico, nada.
+ * Em que mês a meta de patrimônio chega se ele seguir crescendo como nos últimos 12 meses
+ * **fechados** (o mês em curso fica fora do ritmo: está pela metade). Ritmo e o que falta
+ * saem da mesma série (`GET /net-worth/history`, bolsa pelo custo), para não misturar o
+ * patrimônio a mercado da tela com um crescimento a custo. Com histórico menor, desde o
+ * primeiro mês. Sem crescimento ou além de 50 anos, o mês fica `null`; com menos de dois
+ * meses fechados, nada.
  */
 export function goalArrival(
   points: { month: string; total: string }[],
-  missing: string,
+  target: string,
   currentMonth: string,
-): { perMonth: string; months: number; month: string | null } | null {
-  const last = points.at(-1);
-  if (!last || points.length < 2) return null;
-  const cutoff = shiftMonth(last.month, -WINDOW);
-  const base = points.filter((p) => p.month <= cutoff).at(-1) ?? points[0];
-  const months = monthIndex(last.month) - monthIndex(base.month);
+): { perMonth: string; months: number; missing: string; month: string | null } | null {
+  const latest = points.at(-1);
+  const closed = points.filter((p) => p.month < currentMonth);
+  const end = closed.at(-1);
+  if (!latest || !end || closed.length < 2) return null;
+  const cutoff = shiftMonth(end.month, -WINDOW);
+  const base = closed.filter((p) => p.month <= cutoff).at(-1) ?? closed[0];
+  const months = monthIndex(end.month) - monthIndex(base.month);
   if (months < 1) return null;
-  const perMonth = divideMoney(subtractMoney(last.total, base.total), months);
+  const perMonth = divideMoney(subtractMoney(end.total, base.total), months);
+  const missing = subtractMoney(target, latest.total);
+  if (toCents(missing) <= BigInt(0)) return { perMonth, months, missing, month: currentMonth };
   const step = toCents(perMonth);
-  if (step <= BigInt(0)) return { perMonth, months, month: null };
+  if (step <= BigInt(0)) return { perMonth, months, missing, month: null };
   const needed = (toCents(missing) + step - BigInt(1)) / step;
-  if (needed > BigInt(MAX_MONTHS)) return { perMonth, months, month: null };
-  return { perMonth, months, month: shiftMonth(currentMonth, Number(needed)) };
+  if (needed > BigInt(MAX_MONTHS)) return { perMonth, months, missing, month: null };
+  return { perMonth, months, missing, month: shiftMonth(currentMonth, Number(needed)) };
 }
