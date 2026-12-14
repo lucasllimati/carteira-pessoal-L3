@@ -61,3 +61,27 @@ describe("lastBuy", () => {
     expect(lastBuy([trade("b", "2026-12-01", { side: "sell" })])).toBeNull();
   });
 });
+
+describe("bordas (revisão 2026-12-14, QA)", () => {
+  it("repete em dólar e com 10 casas na quantidade", () => {
+    const usd = trade("u", "2026-12-01", { currency: "USD", quantity: "0.1234567891", fees: "0" });
+    expect(repeatValues(usd, "2026-12-14")).toMatchObject({
+      currency: "USD",
+      quantity: "0,1234567891",
+      fees: "",
+    });
+  });
+
+  it("empate na data e na criação: fica a primeira da lista", () => {
+    const a = trade("a", "2026-12-10");
+    const b = trade("b", "2026-12-10");
+    expect(lastBuy([a, b])?.id).toBe("a");
+  });
+
+  it("criação com frações de segundo conta como mais tarde que a hora cheia", () => {
+    const whole = trade("w", "2026-12-10", { created_at: "2026-12-10T12:00:00+00:00" });
+    const later = trade("l", "2026-12-10", { created_at: "2026-12-10T12:00:00.250000+00:00" });
+    expect(lastBuy([whole, later])?.id).toBe("l");
+    expect(lastBuy([later, whole])?.id).toBe("l");
+  });
+});

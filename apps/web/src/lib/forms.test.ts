@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { currentMonth } from "./finance";
 import { parseDecimalInput, todayIso } from "./forms";
 
 describe("parseDecimalInput", () => {
@@ -39,5 +40,27 @@ describe("parseDecimalInput", () => {
 describe("todayIso", () => {
   it("usa a data local", () => {
     expect(todayIso(new Date(2026, 10, 16, 23, 30))).toBe("2026-11-16");
+  });
+});
+
+describe("datas no fuso de São Paulo (revisão 2026-12-14, QA)", () => {
+  const original = process.env.TZ;
+  beforeAll(() => {
+    process.env.TZ = "America/Sao_Paulo";
+  });
+  afterAll(() => {
+    process.env.TZ = original;
+  });
+
+  it("às 22h30 de 30/11 em São Paulo (01h30 de 01/12 em UTC) ainda é 30/11 e novembro", () => {
+    const night = new Date("2026-12-01T01:30:00Z");
+    expect(todayIso(night)).toBe("2026-11-30");
+    expect(currentMonth(night)).toBe("2026-11");
+  });
+
+  it("à meia-noite de 01/01 em São Paulo já é o ano novo", () => {
+    const midnight = new Date("2027-01-01T03:00:00Z");
+    expect(todayIso(midnight)).toBe("2027-01-01");
+    expect(currentMonth(midnight)).toBe("2027-01");
   });
 });
