@@ -2,6 +2,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
 from carteira.adapters.persistence.repositories import PriceHistoryRepository
@@ -113,3 +114,36 @@ def test_last_close_at_each_point_reads_at_most_one_row_per_point(
         "ITSA4": {date(2020, 1, 8): Decimal(9), date(2020, 1, 15): Decimal(11)},
         "VALE3": {},
     }
+
+
+def test_with_a_writer_the_cache_is_committed_on_its_own(
+    session_factory: sessionmaker[Session],
+) -> None:
+    """DE-4: o cache global não fica na transação da pessoa (nem trava outra pessoa no
+    `ON CONFLICT` até o pedido acabar, nem some se o pedido der erro depois)."""
+    day = date(2026, 1, 5)
+    with session_factory() as session:
+        repo = PriceHistoryRepository(session, writer=session_factory)
+        repo.save("ITSA4", BRL, {day: Decimal(10)}, (day, day))
+        session.rollback()
+
+    with session_factory() as other:
+        reader = PriceHistoryRepository(other)
+        assert reader.coverages([("ITSA4", BRL)]) == {("ITSA4", BRL): (day, day)}
+        assert reader.closes_between([("ITSA4", BRL)], day, day) == {"ITSA4": {day: Decimal(10)}}
+
+
+def test_a_failed_cache_write_is_skipped_and_logged(
+    session_factory: sessionmaker[Session], caplog: pytest.LogCaptureFixture
+) -> None:
+    def broken() -> Session:
+        raise OperationalError("connect", {}, Exception("pool timeout"))
+
+    day = date(2026, 1, 5)
+    with session_factory() as session:
+        repo = PriceHistoryRepository(session, writer=broken)  # type: ignore[arg-type]
+        repo.save("ITSA4", BRL, {day: Decimal(10)}, (day, day))
+
+        assert repo.coverages([("ITSA4", BRL)]) == {}
+    assert "price cache write skipped" in caplog.text
+    assert "ITSA4" not in caplog.text

@@ -24,6 +24,8 @@
   por ponto e ativo: nunca o histórico inteiro de cada ativo. Poucos pontos diários
   (até `SPARSE_POINTS`, como as datas das negociações) também vão ponto a ponto: o
   intervalo entre o primeiro e o último leria anos de dias para usar meia dúzia (DE-3).
+- Gravação: na API, cada ativo é gravado e confirmado numa transação própria (o
+  `PriceHistoryRepository` com `writer`, DE-4), nunca na transação de quem pediu.
 """
 
 from collections.abc import Iterable, Mapping, Sequence

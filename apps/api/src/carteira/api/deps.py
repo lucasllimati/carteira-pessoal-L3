@@ -9,11 +9,14 @@ from typing import Annotated
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import Cookie, Depends, Header, HTTPException, Request, status
+from sqlalchemy import URL
 from sqlalchemy.orm import Session, sessionmaker
 
 from carteira.adapters.market_data.bcb import BcbCdiProvider, BcbIpcaProvider, BcbPtaxProvider
 from carteira.adapters.market_data.tesouro_transparente import TesouroTransparenteProvider
 from carteira.adapters.persistence.db import (
+    PRICE_WRITER_MAX_OVERFLOW,
+    PRICE_WRITER_POOL_SIZE,
     database_url,
     make_engine,
     make_session_factory,
@@ -320,8 +323,26 @@ def index_rates(db: DbSession) -> IndexRateRepository:
     return IndexRateRepository(db)
 
 
-def price_history(db: DbSession) -> PriceHistoryRepository:
-    return PriceHistoryRepository(db)
+@lru_cache(maxsize=4)
+def _price_writer(url: URL) -> sessionmaker[Session]:
+    """Um pool pequeno por banco só para gravar o cache de cotações (DE-4). Sai do
+    mesmo endereço da fábrica em uso, então os testes continuam no banco de teste."""
+    return make_session_factory(
+        make_engine(url, pool_size=PRICE_WRITER_POOL_SIZE, max_overflow=PRICE_WRITER_MAX_OVERFLOW)
+    )
+
+
+def price_cache_writer(
+    factory: Annotated[sessionmaker[Session], Depends(get_session_factory)],
+) -> sessionmaker[Session]:
+    bind = factory.kw["bind"]
+    return _price_writer(bind.url)
+
+
+def price_history(
+    db: DbSession, writer: Annotated[sessionmaker[Session], Depends(price_cache_writer)]
+) -> PriceHistoryRepository:
+    return PriceHistoryRepository(db, writer=writer)
 
 
 def watchlist(db: DbSession) -> WatchlistRepository:

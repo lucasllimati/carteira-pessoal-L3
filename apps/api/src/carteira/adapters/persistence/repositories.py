@@ -1,5 +1,6 @@
 """Repositórios: toda consulta a dado de usuário filtra por `user_id` aqui (regra sql.md)."""
 
+import logging
 import uuid
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from datetime import date, datetime
@@ -24,9 +25,10 @@ from sqlalchemy import (
     values,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, distinct_on, insert
-from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, aliased
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from sqlalchemy.orm import Session, aliased, sessionmaker
 
+from carteira.adapters.persistence.db import transaction
 from carteira.adapters.persistence.models import (
     AllocationTargetRow,
     AssetClassRow,
@@ -79,6 +81,8 @@ from carteira.domain.ledger import (
 )
 from carteira.domain.money import Currency, Money
 from carteira.domain.ticker_alias import resolve
+
+logger = logging.getLogger(__name__)
 
 MAIN_PORTFOLIO_NAME = "Carteira principal"
 
@@ -2502,10 +2506,17 @@ class IndexRateRepository:
 
 class PriceHistoryRepository:
     """Fechamentos públicos por ativo e dia e o intervalo já pedido de cada ativo
-    (referência global, sem `user_id`)."""
+    (referência global, sem `user_id`).
 
-    def __init__(self, session: Session) -> None:
+    Com `writer`, cada `save` grava numa transação própria e curta (DE-4): o cache é de
+    todos, então não fica preso à transação de quem pediu (que segurava o `ON CONFLICT`
+    de outra pessoa até o fim do pedido e jogava fora o que veio do provedor se o pedido
+    desse erro depois). Falha ao gravar vira aviso: é só cache, e o intervalo não marcado
+    é pedido de novo na próxima visita."""
+
+    def __init__(self, session: Session, writer: sessionmaker[Session] | None = None) -> None:
         self._session = session
+        self._writer = writer
 
     def coverages(
         self, keys: Iterable[tuple[str, Currency]]
@@ -2597,37 +2608,54 @@ class PriceHistoryRepository:
     ) -> None:
         """Guarda dias novos (os já guardados não mudam) e, com `covered`, estende o
         intervalo pedido."""
-        rows = [
-            {"ticker": ticker, "currency": currency.value, "price_date": day, "close": close}
-            for day, close in sorted(closes.items())
-        ]
-        for start in range(0, len(rows), INSERT_BATCH_SIZE):
-            self._session.execute(
-                insert(PriceHistoryRow)
-                .values(rows[start : start + INSERT_BATCH_SIZE])
-                .on_conflict_do_nothing(index_elements=["ticker", "currency", "price_date"])
-            )
-        if covered is None:
+        if self._writer is None:
+            _save_closes(self._session, ticker, currency, closes, covered)
             return
-        statement = insert(PriceCoverageRow).values(
-            ticker=ticker,
-            currency=currency.value,
-            covered_from=covered[0],
-            covered_until=covered[1],
+        try:
+            with transaction(self._writer) as own:
+                _save_closes(own, ticker, currency, closes, covered)
+        except SQLAlchemyError as exc:
+            logger.warning("price cache write skipped: %s", type(exc).__name__)
+
+
+def _save_closes(
+    session: Session,
+    ticker: str,
+    currency: Currency,
+    closes: Mapping[date, Decimal],
+    covered: tuple[date, date] | None,
+) -> None:
+    rows = [
+        {"ticker": ticker, "currency": currency.value, "price_date": day, "close": close}
+        for day, close in sorted(closes.items())
+    ]
+    for start in range(0, len(rows), INSERT_BATCH_SIZE):
+        session.execute(
+            insert(PriceHistoryRow)
+            .values(rows[start : start + INSERT_BATCH_SIZE])
+            .on_conflict_do_nothing(index_elements=["ticker", "currency", "price_date"])
         )
-        table = PriceCoverageRow.__table__.c
-        self._session.execute(
-            statement.on_conflict_do_update(
-                index_elements=["ticker", "currency"],
-                set_={
-                    "covered_from": func.least(table.covered_from, statement.excluded.covered_from),
-                    "covered_until": func.greatest(
-                        table.covered_until, statement.excluded.covered_until
-                    ),
-                    "updated_at": func.now(),
-                },
-            )
+    if covered is None:
+        return
+    statement = insert(PriceCoverageRow).values(
+        ticker=ticker,
+        currency=currency.value,
+        covered_from=covered[0],
+        covered_until=covered[1],
+    )
+    table = PriceCoverageRow.__table__.c
+    session.execute(
+        statement.on_conflict_do_update(
+            index_elements=["ticker", "currency"],
+            set_={
+                "covered_from": func.least(table.covered_from, statement.excluded.covered_from),
+                "covered_until": func.greatest(
+                    table.covered_until, statement.excluded.covered_until
+                ),
+                "updated_at": func.now(),
+            },
         )
+    )
 
 
 def to_corporate_event(row: CorporateEventRow) -> CorporateEvent:
