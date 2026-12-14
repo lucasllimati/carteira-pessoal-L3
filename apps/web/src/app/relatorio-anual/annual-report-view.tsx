@@ -161,7 +161,7 @@ function Report({
                 <dd className="text-muted text-xs">compras − vendas</dd>
               </div>
               <div className={TILE}>
-                <dt className="text-muted text-sm">Resultado (preço + vendas)</dt>
+                <dt className="text-muted text-sm">Ganho com preço e vendas</dt>
                 <dd className="text-xl">
                   {report.result === null ? (
                     "—"

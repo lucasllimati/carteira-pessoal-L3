@@ -185,8 +185,8 @@ describe("gainSteps", () => {
       }),
     ).toEqual({
       steps: [
-        { key: "unrealized", label: "Valorização das posições", amount: "1200.50" },
-        { key: "realized", label: "Resultado nas vendas", amount: "-150.00" },
+        { key: "unrealized", label: "Resultado das posições", amount: "1200.50" },
+        { key: "realized", label: "Lucro nas vendas", amount: "-150.00" },
         { key: "income", label: "Proventos recebidos", amount: "300.00" },
       ],
       total: "1350.50",

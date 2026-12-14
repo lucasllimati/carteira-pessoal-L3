@@ -29,6 +29,21 @@ export const GLOSSARY = [
     meaning: "O ganho (ou perda) de quem já vendeu, contado pelo preço médio da época.",
   },
   {
+    term: "Ganho",
+    meaning:
+      "O que o dinheiro rendeu num período: resultado das posições, lucro nas vendas e proventos somados. Dinheiro novo não é ganho: comprar mais não aumenta o ganho.",
+  },
+  {
+    term: "Dinheiro novo",
+    meaning:
+      "O que entrou de fora nos investimentos num período: compras menos vendas. É o aporte líquido.",
+  },
+  {
+    term: "Rentabilidade",
+    meaning:
+      "O ganho em porcentagem, medido mês a mês e encadeado, para um aporte grande no meio do caminho não parecer rendimento (rentabilidade ponderada no tempo).",
+  },
+  {
     term: "Reserva de emergência",
     meaning:
       "O dinheiro separado para imprevistos. Fica fora do investido hoje, mas entra no patrimônio líquido.",

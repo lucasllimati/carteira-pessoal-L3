@@ -23,6 +23,23 @@ describe("siglas", () => {
   });
 });
 
+describe("métricas", () => {
+  it("dá um nome só a cada conta de ganho (revisão 2026-12-14, item 2)", () => {
+    const terms: string[] = GLOSSARY.map((item) => item.term);
+    for (const name of [
+      "Resultado",
+      "Lucro nas vendas",
+      "Ganho",
+      "Dinheiro novo",
+      "Rentabilidade",
+    ]) {
+      expect(terms).toContain(name);
+    }
+    expect(glossaryMeaning("Resultado")).toContain("ainda sem vender");
+    expect(glossaryMeaning("Ganho")).toContain("Dinheiro novo não é ganho");
+  });
+});
+
 describe("glossaryMeaning", () => {
   it("dá o texto do termo, o mesmo da lista", () => {
     expect(glossaryMeaning("p.p.")).toContain("Pontos percentuais");
