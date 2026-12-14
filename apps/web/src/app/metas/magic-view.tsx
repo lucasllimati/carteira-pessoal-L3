@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 
+import { QuotesInvite } from "@/components/quotes-invite";
 import { CurrencySwitch } from "@/components/currency-switch";
 import { EmptyPortfolio } from "@/components/finance";
 import { LoadError } from "@/components/load-error";
@@ -50,7 +51,7 @@ export function MagicView() {
 }
 
 function Report({ report, reload }: { report: MagicReport; reload: () => Promise<void> }) {
-  const { hidden, quotes, setQuotes } = usePortfolio();
+  const { hidden, quotes } = usePortfolio();
   const [basis, setBasis] = useState<MagicBasisKey>("year_average");
   const [chosenCurrency, setChosenCurrency] = useState<CurrencyCode>("BRL");
   const [assetClass, setAssetClass] = useState<AssetClass | null>(null);
@@ -102,15 +103,10 @@ function Report({ report, reload }: { report: MagicReport; reload: () => Promise
       </p>
 
       {!quotes && (
-        <div className="bg-warn-bg text-warn-ink flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4 text-sm">
-          <p className="max-w-prose">
-            Sem cotações, as contas usam o seu preço médio. Ligue as cotações para comparar com o
-            preço de hoje (só os códigos dos ativos saem do computador).
-          </p>
-          <button type="button" onClick={() => setQuotes(true)} className={PRIMARY}>
-            Ligar cotações
-          </button>
-        </div>
+        <QuotesInvite
+          tone="warn"
+          reason="Sem cotações, as contas usam o seu preço médio. Ligue as cotações para comparar com o preço de hoje."
+        />
       )}
 
       <div className="flex flex-col gap-3">

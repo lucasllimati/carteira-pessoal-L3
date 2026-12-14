@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { QuotesInvite } from "@/components/quotes-invite";
 import { Card, CardHeader } from "@/components/card";
 import { SignedMoney } from "@/components/finance";
 import { usePortfolio } from "@/components/portfolio-provider";
@@ -19,7 +20,7 @@ import { gainSummary, type GainLine } from "@/lib/returns";
  * busca uma vez para este cartão e para a frase-resumo do topo.
  */
 export function ReturnsSnapshot({ returns }: { returns: Resource<PortfolioReturns | null> }) {
-  const { quotes, setQuotes, refresh, status, hidden } = usePortfolio();
+  const { quotes, refresh, status, hidden } = usePortfolio();
   const [refreshing, setRefreshing] = useState(false);
   const busy = refreshing || status.kind === "loading";
 
@@ -32,30 +33,25 @@ export function ReturnsSnapshot({ returns }: { returns: Resource<PortfolioReturn
         action={{ label: "Ver rentabilidade", href: "/analise#rentabilidade" }}
       />
       {quotes ? (
-        <Gains state={returns} hidden={hidden} />
+        <>
+          <Gains state={returns} hidden={hidden} />
+          <div>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setRefreshing(true);
+                void refresh().finally(() => setRefreshing(false));
+              }}
+              className={BTN_SECONDARY}
+            >
+              {busy ? "Atualizando…" : "Atualizar cotações"}
+            </button>
+          </div>
+        </>
       ) : (
-        <p className="text-muted text-sm">
-          Ligue as cotações para ver quanto a bolsa rendeu no mês, no ano e desde o início, ao lado
-          do CDI.
-        </p>
+        <QuotesInvite reason="Ligue as cotações para ver quanto a bolsa rendeu no mês, no ano e desde o início, ao lado do CDI." />
       )}
-      <div>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => {
-            if (!quotes) {
-              setQuotes(true);
-              return;
-            }
-            setRefreshing(true);
-            void refresh().finally(() => setRefreshing(false));
-          }}
-          className={BTN_SECONDARY}
-        >
-          {!quotes ? "Ligar cotações" : busy ? "Atualizando…" : "Atualizar cotações"}
-        </button>
-      </div>
     </Card>
   );
 }

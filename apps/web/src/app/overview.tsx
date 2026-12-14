@@ -1,5 +1,6 @@
 "use client";
 
+import { QuotesInvite } from "@/components/quotes-invite";
 import { TermHint } from "@/components/term-hint";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -414,7 +415,7 @@ function WhereCard({
 
 /** Maiores variações do dia; sem cotações, explica o que ligar e o que sai do computador. */
 function TodayCard({ positions, currency }: { positions: Position[]; currency: CurrencyCode }) {
-  const { quotes, setQuotes, status, hidden } = usePortfolio();
+  const { quotes, hidden } = usePortfolio();
   const movers = positions
     .filter((p) => p.day_change_pct !== null)
     .sort((a, b) => Math.abs(Number(b.day_change_pct)) - Math.abs(Number(a.day_change_pct)))
@@ -426,21 +427,7 @@ function TodayCard({ positions, currency }: { positions: Position[]; currency: C
         Hoje no mercado
       </h2>
       {!quotes ? (
-        <div className="flex flex-col items-start gap-3">
-          <p className="text-muted text-sm">
-            Ligue as cotações para ver valor de mercado, resultado, a variação do dia e indicadores
-            como dólar e Ibovespa. Só os códigos dos ativos vão para o Yahoo Finance; quantidades e
-            valores ficam aqui.
-          </p>
-          <button
-            type="button"
-            onClick={() => setQuotes(true)}
-            disabled={status.kind === "loading"}
-            className="bg-brand text-on-brand hover:bg-brand-strong focus-visible:outline-brand rounded-full px-4 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60"
-          >
-            {status.kind === "loading" ? "Buscando cotações…" : "Buscar cotações"}
-          </button>
-        </div>
+        <QuotesInvite reason="Ligue as cotações para ver valor de mercado, resultado, a variação do dia e indicadores como dólar e Ibovespa." />
       ) : movers.length === 0 ? (
         <p className="text-muted text-sm">Sem variação disponível para estes ativos agora.</p>
       ) : (
