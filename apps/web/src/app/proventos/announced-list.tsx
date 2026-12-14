@@ -1,3 +1,4 @@
+import { TermHint } from "@/components/term-hint";
 import { KIND_LABEL } from "@/components/income-form";
 import type * as api from "@/lib/api";
 import { formatDate, formatMoney, formatPrice, formatQuantity } from "@/lib/format";
@@ -21,8 +22,8 @@ export function AnnouncedList({
     <div className="flex flex-col gap-2">
       <h3 className="font-semibold">Anunciados na B3</h3>
       <p className="text-muted text-sm">
-        Quem tiver o ativo no fim da data com recebe. O valor é uma estimativa pela quantidade de
-        hoje e fica fora dos totais.
+        Quem tiver o ativo no fim da data com <TermHint term="Data com" /> recebe. O valor é uma
+        estimativa pela quantidade de hoje e fica fora dos totais.
       </p>
       <ul className="divide-line divide-y text-sm">
         {items.slice(0, MAX_ANNOUNCED).map((a) => (

@@ -1,5 +1,6 @@
 "use client";
 
+import { TermHint } from "@/components/term-hint";
 import Link from "next/link";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 
@@ -125,13 +126,18 @@ export function DarfAlertCard() {
       }`}
     >
       <div className="flex flex-col gap-1">
-        <h2 id="darf-alerta" className="font-semibold">
+        <h2 id="darf-alerta" className="flex items-center gap-1 font-semibold">
           {overdue.length > 0
             ? overdue.length === 1
               ? `DARF de ${formatMonthLong(overdue[0].month)} venceu sem pagamento`
               : `${overdue.length} DARFs venceram sem pagamento`
             : "DARF a pagar"}
+          <TermHint term="DARF" />
         </h2>
+        <p>
+          É a guia do imposto sobre o lucro das vendas. O app calcula o valor pelos seus
+          lançamentos; você paga no app do banco.
+        </p>
         {next && (
           <p>
             {formatMoney(next.darf, "BRL", hidden)} de {formatMonthLong(next.month)}, vence em{" "}
@@ -146,8 +152,9 @@ export function DarfAlertCard() {
         )}
         {estimated && (
           <p>
-            Há venda com a data de liquidação do extrato: o vencimento é estimado. Confira a data no
-            Sicalc.
+            Há venda lançada pelo extrato, que traz a data de liquidação (alguns dias depois do
+            pregão): perto da virada do mês, o vencimento certo pode ser antes do mostrado. Confira
+            a data no Sicalc antes de pagar.
           </p>
         )}
       </div>
