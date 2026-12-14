@@ -27,10 +27,12 @@ O resto é quieto: fundo claro levemente esverdeado e superfícies brancas sem b
 | `--accent-ink` | `#7a5800` | `#f5c542` | Texto em tom ipê sobre fundo claro (o ipê puro não tem contraste) |
 | `--chart` | `#0e7c55` | `#3aa776` | Cor única das barras de ranking e da área de evolução |
 | `--series-1` / `--series-2` | `#0e7c55` / `#b07c00` | `#3aa776` / `#bf8516` | Duas séries (compras × vendas; recebido): validadas pelo script da skill `dataviz` (luminosidade, croma, daltonismo, contraste) |
-| `--gain` / `--loss` | `#17784b` / `#b3261e` | `#5fcf96` / `#f0857d` | Ganho e perda, sempre com ▲▼ e texto |
+| `--gain` / `--loss` | `#136b43` / `#b3261e` | `#5fcf96` / `#f0857d` | Ganho e perda, sempre com ▲▼ e texto |
 | `--gain-on-panel` / `--loss-on-panel` | `#8fe3b5` / `#ffb3a7` | iguais | Ganho e perda dentro do painel verde |
 
 Contraste conferido com o validador da skill `dataviz`. Barras e ganho/perda têm 3:1 ou mais nos dois modos; o texto segue AA.
+
+Ganho e perda aparecem como texto de 12 px: por isso pedem **5:1 ou mais** em `--surface`, `--bg` e `--mist` de todos os temas (folga acima dos 4,5 do AA). O verde claro passou de `#17784b` (4,5 no `--mist`) para `#136b43`, o mesmo contraste do vermelho (revisão de 2026-12-14). `apps/web/src/app/tokens.test.ts` confere isso a cada mudança no `globals.css`.
 
 ## Temas (Aparência, desde 28/11/2026)
 

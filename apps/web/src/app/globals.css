@@ -33,7 +33,7 @@
   /* Duas séries (compras × vendas), validadas pela skill dataviz no claro e no escuro. */
   --series-1: #0e7c55;
   --series-2: #b07c00;
-  --gain: #17784b;
+  --gain: #136b43;
   --loss: #b3261e;
   --warn-bg: #fdf1d2;
   --warn-ink: #6b4a00;
@@ -151,7 +151,7 @@
   --chart: #0e7c55;
   --series-1: #0e7c55;
   --series-2: #b07c00;
-  --gain: #17784b;
+  --gain: #136b43;
   --loss: #b3261e;
   --warn-bg: #fdf1d2;
   --warn-ink: #6b4a00;
@@ -319,7 +319,7 @@ body {
     /* Duas séries (compras × vendas), validadas pela skill dataviz no claro e no escuro. */
     --series-1: #0e7c55;
     --series-2: #b07c00;
-    --gain: #17784b;
+    --gain: #136b43;
     --loss: #b3261e;
     --warn-bg: #fdf1d2;
     --warn-ink: #6b4a00;
