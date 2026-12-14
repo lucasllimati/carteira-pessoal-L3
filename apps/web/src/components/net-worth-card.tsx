@@ -23,6 +23,7 @@ import {
   netWorth,
   realSpending,
   reserveMonths,
+  liquidReserve,
   savingsRate,
 } from "@/lib/insights";
 
@@ -112,7 +113,7 @@ export function NetWorthCard({
   const months = activeMonths(flows);
   const average = realSpending(finance.data ?? null);
   const rate = savingsRate(flows);
-  const covered = reserve.data ? reserveMonths(reserve.data.current_value, average) : null;
+  const covered = reserve.data ? reserveMonths(liquidReserve(reserve.data), average) : null;
   const coverage = income.data ? incomeCoverage(income.data.monthly_average, average) : null;
   const failed = [
     reserve.failed ? "a reserva" : null,

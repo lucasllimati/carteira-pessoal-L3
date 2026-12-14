@@ -95,7 +95,8 @@ def _overview(
         last_known=known[-1] if known else None,
         monthly=tuple(recent),
         goal=goal,
-        months_covered=months_covered(value, goal) if goal is not None else None,
+        # Só o que dá para sacar já cobre um imprevisto (revisão 2026-12-14).
+        months_covered=months_covered(value - locked, goal) if goal is not None else None,
         holdings=len(views),
         locked_value=locked,
     )
