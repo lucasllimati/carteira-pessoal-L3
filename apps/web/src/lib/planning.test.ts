@@ -151,14 +151,14 @@ describe("simulatorRates", () => {
         ipca_12m_pct: "4.87",
         ipca_until: "2026-10",
       }),
-    ).toEqual({ yearly: "10,65", inflation: "4,87", fromMarket: true, ipcaUntil: "2026-10" });
+    ).toEqual({ yearly: "10,65", inflation: "4,87", source: "market", ipcaUntil: "2026-10" });
   });
 
   it("falls back to labelled examples without Banco Central data", () => {
     expect(simulatorRates(null)).toEqual({
       yearly: "10",
       inflation: "0",
-      fromMarket: false,
+      source: "example",
       ipcaUntil: null,
     });
   });
@@ -171,6 +171,6 @@ describe("simulatorRates", () => {
     });
     expect(rates.yearly).toBe("10,65");
     expect(rates.inflation).toBe("0");
-    expect(rates.fromMarket).toBe(false);
+    expect(rates.source).toBe("cdi");
   });
 });

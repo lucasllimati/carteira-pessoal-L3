@@ -135,14 +135,14 @@ export type SimulatorPremises = {
 };
 
 /**
- * Rentabilidade e inflação de partida do simulador. Com CDI e IPCA, a conta sai em valores
- * de hoje a partir de um rendimento de renda fixa (`fromMarket`). Sem eles, 10% e 0% são só
- * exemplos (a tela diz isso).
+ * Rentabilidade e inflação de partida do simulador e de onde vieram (a tela diz isso):
+ * `market` = CDI e IPCA (valores de hoje); `cdi` = só o CDI, inflação 0 (nominal; o IPCA
+ * pode faltar quando o Banco Central não responde); `example` = 10% e 0%, só exemplos.
  */
 export function simulatorRates(premises: SimulatorPremises | null): {
   yearly: string;
   inflation: string;
-  fromMarket: boolean;
+  source: "market" | "cdi" | "example";
   ipcaUntil: string | null;
 } {
   const cdi = premises?.cdi_annual_pct ?? null;
@@ -150,7 +150,7 @@ export function simulatorRates(premises: SimulatorPremises | null): {
   return {
     yearly: cdi === null ? "10" : cdi.replace(".", ","),
     inflation: ipca === null ? "0" : ipca.replace(".", ","),
-    fromMarket: cdi !== null && ipca !== null,
+    source: cdi === null ? "example" : ipca === null ? "cdi" : "market",
     ipcaUntil: ipca === null ? null : (premises?.ipca_until ?? null),
   };
 }

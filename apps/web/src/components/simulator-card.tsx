@@ -228,12 +228,18 @@ export function SimulatorCard({
         edited.inflation === undefined &&
         premisesState.kind !== "loading" && (
           <p className="text-muted text-sm">
-            {rates.fromMarket ? (
+            {rates.source === "market" ? (
               <>
                 O rendimento parte do CDI recente ({rates.yearly}% ao ano) e a inflação, do IPCA dos
                 12 meses até {rates.ipcaUntil ? formatMonthLong(rates.ipcaUntil) : "o último mês"} (
                 {rates.inflation}%): o resultado sai em valores de hoje. Ações e FIIs podem render
                 mais ou menos que isso, e o passado não garante o futuro.
+              </>
+            ) : rates.source === "cdi" ? (
+              <>
+                O rendimento parte do CDI recente ({rates.yearly}% ao ano). O IPCA do Banco Central
+                não veio agora, então a inflação fica em 0% e os valores são nominais (o dinheiro
+                vale menos lá na frente).
               </>
             ) : (
               <>
