@@ -8,7 +8,7 @@ from decimal import Decimal
 import pytest
 
 from carteira.application import price_history
-from carteira.application.price_history import HISTORY_START, closes_for
+from carteira.application.price_history import HISTORY_START, SPARSE_POINTS, closes_for
 from carteira.domain.money import Currency
 
 BRL = Currency.BRL
@@ -188,13 +188,30 @@ def test_coverage_that_starts_late_is_completed_without_asking_the_middle() -> N
 
 
 def test_the_daily_part_is_read_as_one_range_ending_yesterday() -> None:
-    """Pontos dos últimos 5 anos: um intervalo do primeiro ponto (10 dias antes) a ontem."""
+    """Muitos pontos dos últimos 5 anos (a série): um intervalo do primeiro ponto (10 dias
+    antes) até o último."""
     store = MemoryStore()
+    days = [date(2025, 11, 1) + timedelta(days=i) for i in range(SPARSE_POINTS + 1)]
 
-    closes_for(store, None, OPEN, [date(2026, 1, 31)], TODAY)
+    closes_for(store, None, OPEN, days, TODAY)
 
-    assert store.read_days[0] == date(2026, 1, 21)
-    assert store.read_days[-1] == date(2026, 1, 31)
+    assert store.read_days[0] == days[0] - timedelta(days=10)
+    assert store.read_days[-1] == days[-1]
+    assert store.read_points == []
+
+
+def test_a_few_recent_points_read_only_the_close_at_each_one() -> None:
+    """Poucos pontos espalhados (datas das negociações, DE-3): o fechamento de cada um, sem
+    ler o intervalo diário inteiro entre o primeiro e o último."""
+    store = MemoryStore()
+    store.save("ITSA4", BRL, {date(2022, 3, 3): Decimal(9), date(2026, 1, 30): Decimal(11)}, None)
+    points = [date(2022, 3, 3), date(2026, 1, 30)]
+
+    result = closes_for(store, None, OPEN, points, TODAY)
+
+    assert store.read_days == []
+    assert store.read_points == points
+    assert result["ITSA4"] == {date(2022, 3, 3): Decimal(9), date(2026, 1, 30): Decimal(11)}
 
 
 def test_the_weekly_part_reads_only_the_last_close_at_each_point() -> None:
