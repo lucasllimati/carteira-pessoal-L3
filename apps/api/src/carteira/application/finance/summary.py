@@ -10,6 +10,9 @@
   é a base do gasto médio, da taxa de poupança e da reserva em meses. Somada no
   banco (`month_flows`): não carrega as linhas nem decifra nada. A janela não passa do
   primeiro mês do calendário (1900-01).
+- Meses fechados (`closed`): os `AVERAGE_MONTHS` (12) meses antes do escolhido, pelas
+  mesmas regras da tendência. É a base única do gasto médio, da taxa de poupança e da
+  reserva em meses em todas as telas (revisão 2026-12-14). Mesma consulta da tendência.
 - Calendário e gasto por categoria mês a mês: também sem "Para terceiros" (D1), pelo mesmo
   motivo; o cartão "Te devem" mostra esse valor.
 """
@@ -34,6 +37,7 @@ from carteira.domain.finance.transfers import MAX_DAYS
 from carteira.domain.money import Currency
 
 TREND_MONTHS = 6
+AVERAGE_MONTHS = 12  # meses fechados do gasto médio (também na projeção do saldo)
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,6 +65,7 @@ class MonthSummary:
     transfer_suggestions: int
     trend: list[MonthFlow]
     owed: Decimal  # o que ainda devem à pessoa, em reais (zero = nada)
+    closed: list[MonthFlow]  # os 12 meses antes de `month` (base do gasto médio)
 
 
 def _classified(
@@ -114,12 +119,12 @@ def _trend(
     ]
 
 
-def _window(month: YearMonth) -> list[YearMonth]:
-    """Os `TREND_MONTHS` meses até `month`, sem passar do primeiro mês do calendário."""
+def _window(month: YearMonth, size: int = TREND_MONTHS) -> list[YearMonth]:
+    """Os `size` meses até `month`, sem passar do primeiro mês do calendário."""
     first = YearMonth(1900, 1)
     index = month.year * 12 + month.month - 1
     available = index - (first.year * 12) + 1
-    return [month.shift(offset) for offset in range(1 - min(TREND_MONTHS, available), 1)]
+    return [month.shift(offset) for offset in range(1 - min(size, available), 1)]
 
 
 def category_totals(fin: Finance, month: YearMonth) -> list[CategoryTotal]:
@@ -184,7 +189,8 @@ def month_summary(fin: Finance, month: YearMonth) -> MonthSummary:
     # Sem `ensure`: um GET não grava as categorias padrão.
     kinds = {row.id: CategoryKind(row.kind) for row in fin.repo.categories(fin.user_id)}
     money = currencies(fin)
-    months = _window(month)
+    months = _window(month, AVERAGE_MONTHS + 1)
+    recent = set(_window(month))
     totals = _totals(fin, month, kinds, money)
     window = timedelta(days=MAX_DAYS)
     pairs = count_transfer_suggestions(
@@ -192,9 +198,15 @@ def month_summary(fin: Finance, month: YearMonth) -> MonthSummary:
     )
     flows = fin.repo.month_flows(fin.user_id, start=months[0].first_day(), end=month.last_day())
     owed_category = _owed_category(fin)
-    trend = _trend(flows, kinds, money, months, skip=owed_category)
+    every = _trend(flows, kinds, money, months, skip=owed_category)
     return MonthSummary(
-        month, list_accounts(fin), totals, pairs, trend, _owed(fin, money, owed_category)
+        month,
+        list_accounts(fin),
+        totals,
+        pairs,
+        [f for f in every if f.month in recent],
+        _owed(fin, money, owed_category),
+        [f for f in every if f.month < month],
     )
 
 

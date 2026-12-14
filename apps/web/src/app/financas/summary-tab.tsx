@@ -131,7 +131,14 @@ export function SummaryTab({
       {data.transfer_suggestions > 0 && <Transfers hidden={hidden} onChanged={onChanged} />}
 
       {currencies.map((currency) => (
-        <FlowChart key={currency} trend={data.trend} currency={currency} hidden={hidden} />
+        <FlowChart
+          key={currency}
+          trend={data.trend}
+          closed={data.closed}
+          month={data.month}
+          currency={currency}
+          hidden={hidden}
+        />
       ))}
 
       {currencies.map((currency) => (

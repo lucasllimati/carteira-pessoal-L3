@@ -73,14 +73,22 @@ describe("reserveMonths", () => {
 describe("realSpending", () => {
   it("is the one average every screen measures the reserve against", () => {
     // Meses fechados antes de novembro, em reais, só os com movimento: 3000 de média.
-    const average = realSpending({ month: "2026-11", trend: TREND });
+    const average = realSpending({ month: "2026-11", closed: TREND });
     expect(average).toBe("3000.00");
     expect(reserveMonths("12600.00", average)).toBe("4.2");
   });
 
   it("is null without the finance summary or any closed month", () => {
     expect(realSpending(null)).toBeNull();
-    expect(realSpending({ month: "2026-06", trend: TREND })).toBeNull();
+    expect(realSpending({ month: "2026-06", closed: TREND })).toBeNull();
+  });
+
+  it("uses the 12 closed months, not the 6-month chart series", () => {
+    // Um gasto de 7 meses atrás está nos meses fechados, mas não na série do gráfico.
+    const closed = [
+      { month: "2026-04", currency: "BRL" as const, income: "0.00", expense: "1200.00" },
+    ];
+    expect(realSpending({ month: "2026-11", closed })).toBe("1200.00");
   });
 });
 

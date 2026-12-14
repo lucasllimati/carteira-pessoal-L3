@@ -1878,6 +1878,8 @@ export type FinanceSummary = {
   transfer_suggestions: number;
   /** Receitas e gastos dos 6 meses até `month`, por moeda (mês sem movimento zerado). */
   trend: import("./finance").FinanceMonthFlow[];
+  /** Os 12 meses fechados antes de `month`: a base única do gasto médio. */
+  closed: import("./finance").FinanceMonthFlow[];
 };
 
 export type FinancePreview = {
