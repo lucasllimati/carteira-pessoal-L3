@@ -24,6 +24,7 @@ import {
   type Choices,
 } from "@/lib/brokerage";
 import { formatDate, formatMoney, formatQuantity } from "@/lib/format";
+import { count as quantity, pick } from "@/lib/plural";
 
 type Loaded = { files: File[]; preview: NotesPreview; choices: Choices };
 
@@ -38,12 +39,12 @@ function appliedMessage(done: api.NotesApplied, unread: string[]): string {
       "Importar o Excel de Negociação da B3 acerta todas."
     : "";
   const left = unread.length > 0 ? ` Ficaram sem ler: ${unread.join(", ")}.` : "";
-  return `Taxas de ${done.notes} nota(s) gravadas em ${done.trades} lançamento(s).${moved}${kept}${left}`;
+  return `Taxas de ${quantity(done.notes, "nota")} gravadas em ${quantity(done.trades, "lançamento")}.${moved}${kept}${left}`;
 }
 
 function undoneMessage(done: api.NoteUndone): string {
   const kept = done.kept > 0 ? ` ${done.kept} ficaram como você corrigiu.` : "";
-  return `Nota desfeita: ${done.restored} lançamento(s) voltaram ao que eram.${kept}`;
+  return `Nota desfeita: ${quantity(done.restored, "lançamento voltou ao que era", "lançamentos voltaram ao que eram")}.${kept}`;
 }
 
 export function NoteImport() {
@@ -255,7 +256,7 @@ function Preview({
             {fold ? (
               <details>
                 <summary className="text-brand focus-visible:outline-brand cursor-pointer text-sm font-medium focus-visible:outline-2">
-                  Tudo casado. Conferir os {note.lines.length} negócio(s)
+                  Tudo casado. Conferir {quantity(note.lines.length, "negócio")}
                 </summary>
                 <div className="mt-3">{lines(note)}</div>
               </details>
@@ -271,7 +272,7 @@ function Preview({
         disabled={busy || count === 0}
         className={`${PRIMARY} self-start`}
       >
-        {count === 0 ? "Nada para aplicar" : `Aplicar taxas em ${count} lançamento(s)`}
+        {count === 0 ? "Nada para aplicar" : `Aplicar taxas em ${quantity(count, "lançamento")}`}
       </button>
     </div>
   );
@@ -283,8 +284,10 @@ function Summary({ loaded }: { loaded: Loaded }) {
   const read = preview.files.filter((file) => file.error === null).length;
   return (
     <p className="text-sm font-medium">
-      {preview.notes.length} nota(s) em {read} de {preview.files.length} arquivo(s): {count.matched}{" "}
-      negócio(s) casado(s), {count.ambiguous} para você escolher, {count.missing} não encontrado(s).
+      {quantity(preview.notes.length, "nota")} em {read} de{" "}
+      {quantity(preview.files.length, "arquivo")}:{" "}
+      {quantity(count.matched, "negócio casado", "negócios casados")}, {count.ambiguous} para você
+      escolher, {count.missing} {pick(count.missing, "não encontrado", "não encontrados")}.
     </p>
   );
 }
@@ -459,7 +462,8 @@ function SavedNotes({
                 Nota {note.number}, pregão {formatDate(note.trade_date)}
               </span>
               <span className="text-muted block text-xs">
-                Taxas {formatMoney(note.costs, "BRL", hidden)} em {note.trades} lançamento(s)
+                Taxas {formatMoney(note.costs, "BRL", hidden)} em{" "}
+                {quantity(note.trades, "lançamento")}
               </span>
             </span>
             <button

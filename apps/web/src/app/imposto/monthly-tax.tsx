@@ -68,7 +68,7 @@ export function MonthlyTaxPanel({
             href="/importar"
             className="text-brand self-start font-semibold underline-offset-4 hover:underline"
           >
-            Importar negociações
+            Importar lançamentos
           </Link>
         </section>
       ) : (

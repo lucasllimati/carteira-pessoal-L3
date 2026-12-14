@@ -9,6 +9,7 @@ import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import { latestMonth, type FinanceCategory } from "@/lib/finance";
 import { formatDate, formatMoney, formatMonthLong } from "@/lib/format";
+import { count, pick } from "@/lib/plural";
 
 import { BatchImport } from "./batch-import";
 import type { TabName } from "./finance-view";
@@ -92,7 +93,7 @@ export function ImportTab({
         ok: true,
         text: result.already_imported
           ? "Este arquivo já tinha sido importado nesta conta: nada mudou."
-          : `${result.inserted} lançamento(s) novo(s), ${result.duplicates} já existiam; ${result.categorized} com categoria pelas regras.`,
+          : `${count(result.inserted, "lançamento novo", "lançamentos novos")}, ${result.duplicates} já ${pick(result.duplicates, "existia", "existiam")}; ${result.categorized} com categoria pelas regras.`,
       });
       await Promise.all([imports.reload(), onChanged()]);
     });
@@ -265,8 +266,12 @@ export function ImportTab({
               </p>
             )}
             <p className="text-sm">
-              <strong>{fresh}</strong> novo(s) de {preview.rows.length} lido(s)
-              {preview.errors.length > 0 ? `; ${preview.errors.length} linha(s) com problema` : ""}.
+              <strong>{fresh}</strong> {pick(fresh, "novo", "novos")} de{" "}
+              {count(preview.rows.length, "lido")}
+              {preview.errors.length > 0
+                ? `; ${count(preview.errors.length, "linha com problema", "linhas com problema")}`
+                : ""}
+              .
             </p>
             <div
               className="focus-visible:outline-brand max-h-96 overflow-auto focus-visible:outline-2"
@@ -331,7 +336,7 @@ export function ImportTab({
                 onClick={() => void confirm()}
                 className={PRIMARY}
               >
-                {busy ? "Importando…" : `Importar ${fresh} lançamento(s)`}
+                {busy ? "Importando…" : `Importar ${count(fresh, "lançamento")}`}
               </button>
               <button
                 type="button"

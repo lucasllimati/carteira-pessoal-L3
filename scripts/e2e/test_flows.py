@@ -49,7 +49,7 @@ def test_import_the_synthetic_csv_once(person: Person) -> None:
     sheet = page.locator("input[type=file][accept*='.csv']")
     sheet.set_input_files(FIXTURE)
 
-    expect(page.get_by_text("3 item(ns) novo(s) salvos")).to_be_visible()
+    expect(page.get_by_text("3 itens novos salvos")).to_be_visible()
 
     # Idempotente: o mesmo arquivo de novo não duplica nada.
     sheet.set_input_files(FIXTURE)

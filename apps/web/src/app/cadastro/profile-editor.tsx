@@ -10,6 +10,7 @@ import type { AssetProfile } from "@/lib/api";
 import { CLASS_LABEL } from "@/lib/classes";
 import { FUND_CLASSES } from "@/lib/distribution";
 import { parseProfilesCsv, profilesCsv } from "@/lib/profile-csv";
+import { count } from "@/lib/plural";
 
 import { TickerAliases } from "./ticker-aliases";
 import { BTN_PRIMARY, BTN_SECONDARY } from "@/components/ui";
@@ -76,7 +77,7 @@ function suggestionMessage(result: api.ProfileSuggestion): string {
   parts.push(
     result.filled === 0
       ? "Nenhuma ação nova com setor."
-      : `${result.filled} ação(ões) com setor e segmento da B3.`,
+      : `${count(result.filled, "ação", "ações")} com setor e segmento da B3.`,
   );
   if (result.funds_filled > 0) {
     parts.push(`${result.funds_filled} FII(s) com gestora e administrador da CVM.`);
@@ -244,7 +245,7 @@ export function ProfileEditor({
     setMessage({
       ok: true,
       text:
-        `Planilha lida: ${changed} ativo(s) com mudanças, ainda não salvas. Confira e clique em ` +
+        `Planilha lida: ${count(changed, "ativo")} com mudanças, ainda não salvas. Confira e clique em ` +
         `"Salvar alterações".` +
         (unknown.length > 0 ? ` Fora desta carteira: ${unknown.join(", ")}.` : ""),
     });
