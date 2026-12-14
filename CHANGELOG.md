@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.74.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.73.0...v1.74.0) (2026-12-14)
+
+
+### Features
+
+* **web:** lançar as compras do plano de aporte e atalho Registrar aporte do mês ([2379f08](https://github.com/lucasllimati/carteira-pessoal-L3/commit/2379f083ec75a2043512022c3b2f952cc9ac6d51))
+* **web:** launch the contribution plan's buys from the plan ([fa48953](https://github.com/lucasllimati/carteira-pessoal-L3/commit/fa48953812a449ce990294d7e629a31a609dab79))
+* **web:** plurais de verdade e uma palavra por coisa nos textos ([c6317c2](https://github.com/lucasllimati/carteira-pessoal-L3/commit/c6317c289081636c98424d1f75972b0e9613b9f1))
+* **web:** real plurals and one word per thing in UI copy ([5313e69](https://github.com/lucasllimati/carteira-pessoal-L3/commit/5313e69a1b39afecc45730708c5a874ccf9653ba))
+
+
+### Bug Fixes
+
+* **web:** advisor download explains where data goes without tool jargon ([26c36e0](https://github.com/lucasllimati/carteira-pessoal-L3/commit/26c36e04e8170d329e5bfb78c584f5db69c6dca3))
+* **web:** esconde "do CDI" quando a carteira está no negativo ([24bee02](https://github.com/lucasllimati/carteira-pessoal-L3/commit/24bee02947c2ee3813fa0be316eee4c2b9445d2a))
+* **web:** hide "do CDI" when the portfolio lost money ([f012875](https://github.com/lucasllimati/carteira-pessoal-L3/commit/f0128755d7b7caa5509a013ca317880954e98bb0))
+* **web:** resumo do assessor explica para onde vão os dados sem jargão ([cf7353d](https://github.com/lucasllimati/carteira-pessoal-L3/commit/cf7353d1dd99398becc63baab30cb39d64b2e0af))
+
 ## [1.73.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.72.3...v1.73.0) (2026-12-14)
 
 
