@@ -4,7 +4,7 @@ import { QuotesInvite } from "@/components/quotes-invite";
 import { TermHint } from "@/components/term-hint";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 
 import { DarfAlertCard } from "@/components/darf-attention";
 import { AllocationList } from "@/components/allocation-list";
@@ -157,52 +157,91 @@ export function Overview() {
       )}
       {/* Sem cotações, o convite fica só no "Hoje no mercado" (antes aparecia três vezes). */}
       {quotes && <MarketTape />}
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-        <div className="flex flex-col gap-6 xl:col-span-8">
-          <Hero
-            summary={summary}
-            currencies={currencies}
-            onCurrency={setChosen}
-            hidden={hidden}
-            hasMarket={data.quotes_requested && summary.market_value !== null}
-          />
+      {/* No celular a ordem é a do dia a dia (revisão 2026-12-14): o número, os próximos 7
+          dias, os proventos e as oportunidades; o resto depois. Abaixo de `xl` as colunas
+          viram `contents` e cada cartão leva a sua ordem; no `xl` volta o painel. */}
+      <div className="flex flex-col gap-6 xl:grid xl:grid-cols-12">
+        <div className="contents xl:col-span-8 xl:flex xl:flex-col xl:gap-6">
+          <Slot className="order-1 xl:order-none">
+            <Hero
+              summary={summary}
+              currencies={currencies}
+              onCurrency={setChosen}
+              hidden={hidden}
+              hasMarket={data.quotes_requested && summary.market_value !== null}
+            />
+          </Slot>
           {/* O número e, logo abaixo, como ele chegou até aqui: as colunas ficam com a
               mesma altura e o painel não sobra sozinho ao lado de três cartões. */}
-          <EvolutionCard currency={currency} assetClass={null} hidden={hidden} quotes={quotes} />
-          <ReturnsSnapshot returns={returns.state} />
+          <Slot className="order-5 xl:order-none">
+            <EvolutionCard currency={currency} assetClass={null} hidden={hidden} quotes={quotes} />
+          </Slot>
+          <Slot className="order-6 xl:order-none">
+            <ReturnsSnapshot returns={returns.state} />
+          </Slot>
         </div>
-        <div className="flex flex-col gap-6 xl:col-span-4">
-          <TodayCard positions={positions} currency={currency} />
-          <ReserveCard currency={currency} hidden={hidden} reserve={reserve} finance={finance} />
-          <WhereCard positions={positions} classes={classes} currency={currency} hidden={hidden} />
-          <NextDaysCard hidden={hidden} />
+        <div className="contents xl:col-span-4 xl:flex xl:flex-col xl:gap-6">
+          <Slot className="order-7 xl:order-none">
+            <TodayCard positions={positions} currency={currency} />
+          </Slot>
+          <Slot className="order-8 xl:order-none">
+            <ReserveCard currency={currency} hidden={hidden} reserve={reserve} finance={finance} />
+          </Slot>
+          <Slot className="order-9 xl:order-none">
+            <WhereCard
+              positions={positions}
+              classes={classes}
+              currency={currency}
+              hidden={hidden}
+            />
+          </Slot>
+          <Slot className="order-2 xl:order-none">
+            <NextDaysCard hidden={hidden} />
+          </Slot>
         </div>
+        <div className="contents xl:col-span-12 xl:grid xl:grid-cols-3 xl:gap-6">
+          <Slot className="order-4 xl:order-none">
+            <TopOpportunitiesCard
+              positions={positions}
+              watch={watchItems}
+              currency={currency}
+              hidden={hidden}
+              quotes={quotes}
+              limits={limits}
+            />
+          </Slot>
+          <Slot className="order-10 xl:order-none">
+            <TopRecommendationsCard positions={positions} classes={classes} hidden={hidden} />
+          </Slot>
+          <Slot className="order-11 xl:order-none">
+            <AlertsCard
+              alerts={portfolioAlerts({
+                positions: data.positions,
+                classes: data.classes,
+                watch: watchItems,
+                tickerTargets: data.ticker_targets,
+                limits,
+                currency,
+              })}
+            />
+          </Slot>
+        </div>
+        <Slot className="order-3 xl:order-none xl:col-span-12">
+          <IncomeCard currency={currency} hidden={hidden} income={income} />
+        </Slot>
       </div>
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-3">
-        <TopOpportunitiesCard
-          positions={positions}
-          watch={watchItems}
-          currency={currency}
-          hidden={hidden}
-          quotes={quotes}
-          limits={limits}
-        />
-        <TopRecommendationsCard positions={positions} classes={classes} hidden={hidden} />
-        <AlertsCard
-          alerts={portfolioAlerts({
-            positions: data.positions,
-            classes: data.classes,
-            watch: watchItems,
-            tickerTargets: data.ticker_targets,
-            limits,
-            currency,
-          })}
-        />
-      </div>
-      <IncomeCard currency={currency} hidden={hidden} income={income} />
       <Glossary />
     </div>
   );
+}
+
+/**
+ * Um cartão da Visão geral com a sua ordem no celular (`order-*`, e `xl:order-none` no
+ * painel). Some quando o cartão não desenha nada, para não sobrar um vão no meio; o
+ * cartão estica para a altura da linha da grade.
+ */
+function Slot({ className, children }: { className: string; children: ReactNode }) {
+  return <div className={`flex flex-col empty:hidden [&>*]:flex-1 ${className}`}>{children}</div>;
 }
 
 /** Quem só usa Finanças: vai direto para Finanças (a Visão geral é dos investimentos). */
