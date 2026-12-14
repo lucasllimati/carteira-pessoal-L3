@@ -31,7 +31,7 @@ import {
   toChartNumber,
 } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
-import { monthsLabel, realSpending, reserveMonths } from "@/lib/insights";
+import { liquidReserve, monthsLabel, realSpending, reserveMonths } from "@/lib/insights";
 import { BTN_SECONDARY } from "@/components/ui";
 
 const loadFinance = () => api.getFinanceSummary(currentMonth());
@@ -390,7 +390,7 @@ function ReserveHero({
 }) {
   const { currency, goal } = overview;
   const progress = goal ? progressPercent(overview.current_value, goal.target) : 0;
-  const realMonths = reserveMonths(overview.current_value, spending);
+  const realMonths = reserveMonths(liquidReserve(overview), spending);
   return (
     <section
       aria-labelledby="reserva-titulo"

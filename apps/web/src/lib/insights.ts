@@ -57,6 +57,11 @@ export function realSpending(
   return summary ? averageExpense(closedMonths(summary.trend, "BRL", summary.month)) : null;
 }
 
+/** A parte da reserva que dá para sacar já: sem o que só vence depois de hoje. */
+export function liquidReserve(overview: { current_value: string; locked_value: string }): string {
+  return subtractMoney(overview.current_value, overview.locked_value);
+}
+
 /** Quantos meses de gasto real a reserva cobre (uma casa). */
 export function reserveMonths(reserve: string, average: string | null): string | null {
   return average === null ? null : ratio(reserve, average, 1);

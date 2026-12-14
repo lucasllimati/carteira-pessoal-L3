@@ -331,8 +331,11 @@ def test_reserve_separates_what_only_matures_later(api: TestClient) -> None:
     create(api, RESERVA)
     create(api, {**RESERVA, "name": "CDB longo", "maturity_date": "2028-03-10"})
     create(api, {**RESERVA, "name": "CDB vencido", "maturity_date": "2026-10-01"})
+    api.put("/reserve/goal/BRL", json={"monthly_cost": "4000.00", "months": 6}, headers=WEB)
 
     [reserve] = api.get("/reserve").json()
 
     assert reserve["current_value"] == "30000.00"
     assert reserve["locked_value"] == "10000.00"
+    # A cobertura conta só o que dá para sacar já: 20 mil ÷ 4 mil.
+    assert reserve["months_covered"] == "5.00"

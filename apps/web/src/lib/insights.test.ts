@@ -11,6 +11,7 @@ import {
   incomeCoverage,
   netWorth,
   realSpending,
+  liquidReserve,
   reserveMonths,
   savingsRate,
   waterfallBars,
@@ -225,5 +226,12 @@ describe("waterfallBars", () => {
   it("keeps a scale when everything is zero", () => {
     const { top, bottom } = waterfallBars(["0.00"]);
     expect(top - bottom).toBeGreaterThan(0);
+  });
+});
+
+describe("liquidReserve", () => {
+  it("leaves out what only matures later", () => {
+    expect(liquidReserve({ current_value: "30000.00", locked_value: "10000.00" })).toBe("20000.00");
+    expect(liquidReserve({ current_value: "500.00", locked_value: "0.00" })).toBe("500.00");
   });
 });
