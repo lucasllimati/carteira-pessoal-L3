@@ -33,7 +33,13 @@ import {
 } from "@/lib/format";
 import { sumMoney } from "@/lib/decimal";
 import { incomeStory } from "@/lib/income-story";
-import { portfolioYield, yearOverYear, type YearChange } from "@/lib/income-yield";
+import {
+  heldIncome,
+  portfolioYield,
+  portfolioYieldOnCost,
+  yearOverYear,
+  type YearChange,
+} from "@/lib/income-yield";
 import { todayIso } from "@/lib/forms";
 
 const MONTH_NAMES = [
@@ -212,12 +218,16 @@ function IncomeDashboard({
   const events = data.events.filter((e) => e.currency === currency);
   const money = (value: string) => formatMoney(value, currency, hidden);
   const { data: portfolio, quotes } = usePortfolio();
-  const dy = summary
-    ? portfolioYield(
-        summary.last_12_months,
-        portfolio?.summary.find((s) => s.currency === currency),
-      )
-    : null;
+  const stock = portfolio?.summary.find((s) => s.currency === currency);
+  // DY e YoC só com os ativos que a carteira tem hoje (os vendidos ficam de fora).
+  const held = heldIncome(
+    tickers,
+    (portfolio?.positions ?? []).filter((p) => p.currency === currency).map((p) => p.ticker),
+  );
+  const dy = summary ? portfolioYield(held, stock) : null;
+  const yoc = summary && stock ? portfolioYieldOnCost(held, stock.total_cost) : null;
+  const yocNote =
+    yoc !== null ? `YoC: ${formatPercent(yoc, hidden).replace("+", "")} do custo` : null;
   const story = summary ? incomeStory(summary, hidden) : null;
 
   return (
@@ -236,13 +246,20 @@ function IncomeDashboard({
             label="12 meses fechados"
             value={money(summary.last_12_months)}
             note={
-              dy !== null
-                ? `Dividend yield: ${formatPercent(dy, hidden).replace("+", "")} do valor de hoje`
-                : quotes
-                  ? undefined
-                  : "Ligue as cotações para ver o dividend yield"
+              [
+                dy !== null
+                  ? `DY: ${formatPercent(dy, hidden).replace("+", "")} do valor de hoje`
+                  : quotes
+                    ? null
+                    : "Ligue as cotações para ver o DY",
+                yocNote,
+              ]
+                .filter(Boolean)
+                .join(" · ") || undefined
             }
-            hint={dy !== null ? "Dividend yield (DY)" : undefined}
+            hint={
+              dy !== null ? "Dividend yield (DY)" : yoc !== null ? "Yield on cost (YoC)" : undefined
+            }
             highlight
           />
           <Kpi

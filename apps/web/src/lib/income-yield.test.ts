@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { portfolioYield, yearOverYear } from "./income-yield";
+import { heldIncome, portfolioYield, portfolioYieldOnCost, yearOverYear } from "./income-yield";
 
 const summary = (market: string | null, withoutQuote = 0) => ({
   market_value: market,
@@ -17,6 +17,28 @@ describe("portfolioYield", () => {
     expect(portfolioYield("1200.00", summary("20000.00", 1))).toBeNull();
     expect(portfolioYield("1200.00", summary("0.00"))).toBeNull();
     expect(portfolioYield("1200.00", undefined)).toBeNull();
+  });
+});
+
+describe("heldIncome", () => {
+  it("soma só os proventos dos ativos que a carteira ainda tem", () => {
+    const tickers = [
+      { ticker: "ITSA4", last_12_months: "100.00" },
+      { ticker: "PETR4", last_12_months: "50.00" }, // vendido: não entra no DY
+      { ticker: "MXRF11", last_12_months: "20.00" },
+    ];
+    expect(heldIncome(tickers, ["ITSA4", "MXRF11"])).toBe("120.00");
+    expect(heldIncome(tickers, [])).toBe("0.00");
+  });
+});
+
+describe("portfolioYieldOnCost", () => {
+  it("proventos dos ativos de hoje ÷ o custo deles", () => {
+    expect(portfolioYieldOnCost("120.00", "2000.00")).toBe("6.0");
+  });
+
+  it("sem custo, sem percentual", () => {
+    expect(portfolioYieldOnCost("120.00", "0.00")).toBeNull();
   });
 });
 
