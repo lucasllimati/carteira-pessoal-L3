@@ -180,7 +180,7 @@ Ledger de compras e vendas: a fonte da verdade. Posição, preço médio e resul
 | quantity | NUMERIC(28,10) | não | P2 | > 0 (check) |
 | unit_price | NUMERIC(20,8) | não | P2 | ≥ 0 (check) |
 | fees | NUMERIC(20,2) | não | P2 | Custos da operação, ≥ 0 (check) |
-| currency | VARCHAR(3) | não | P3 | `BRL` ou `USD` |
+| currency | VARCHAR(3) | não | P3 | `BRL` ou `USD` (check desde a 0046) |
 | dedupe_key | VARCHAR(64) | não | P3 | SHA-256 de data, ticker, lado, quantidade, preço, custos, moeda e ordem de ocorrência no arquivo |
 | is_settlement_date | BOOLEAN | não | P3 | `true` quando a data é a da liquidação (extrato de Movimentação), não a do pregão: o mês do IR fica como estimativa. Padrão `false`; a importação do extrato marca e a correção da data por outra fonte (`retime_trade`) desmarca. Desde a 0008 (backfill: o que veio do extrato) |
 
