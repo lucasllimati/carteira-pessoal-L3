@@ -9,6 +9,7 @@ import type { Position, WatchItem } from "@/lib/api";
 import type { CurrencyCode } from "@/lib/format";
 import { formatMoney, formatPercent, formatShare, isNegative } from "@/lib/format";
 import { PLAN_HREF } from "@/lib/buy-link";
+import { count } from "@/lib/plural";
 import { BTN_LINK, CARD } from "./ui";
 
 const LINK = BTN_LINK;
@@ -181,27 +182,29 @@ const ALERT: Record<
   },
   ticker_targets_sum: {
     text: (n) =>
-      `As metas dos ativos de ${n} classe(s) não somam 100%: até você ajustar, valem na proporção.`,
+      `As metas dos ativos de ${count(n, "classe")} não somam 100%: até você ajustar, valem na proporção.`,
     href: "/carteira",
     action: "Ajustar",
   },
   concentration: {
-    text: (n) => `${n} ativo(s) ou classe(s) acima do seu limite de concentração.`,
+    text: (n) =>
+      `${count(n, "ativo ou classe", "ativos ou classes")} acima do seu limite de concentração.`,
     href: "/analise/risco#concentracao",
     action: "Ver",
   },
   cost_pending: {
-    text: (n) => `${n} ativo(s) com bonificação ou subscrição sem custo: o preço médio está menor.`,
+    text: (n) =>
+      `${count(n, "ativo")} com bonificação ou subscrição sem custo: o preço médio está menor.`,
     href: "/lancamentos#eventos",
     action: "Informar custo",
   },
   above_ceiling: {
-    text: (n) => `${n} ativo(s) da carteira acima do seu preço teto.`,
+    text: (n) => `${count(n, "ativo")} da carteira acima do seu preço teto.`,
     href: "/analise/oportunidades",
     action: "Ver",
   },
   watch_below_ceiling: {
-    text: (n) => `${n} ativo(s) da lista de acompanhamento abaixo do preço teto.`,
+    text: (n) => `${count(n, "ativo")} da lista de acompanhamento abaixo do preço teto.`,
     href: "/analise/oportunidades",
     action: "Ver",
   },

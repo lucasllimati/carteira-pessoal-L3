@@ -9,6 +9,7 @@ import { usePortfolio } from "@/components/portfolio-provider";
 import { missingBuyHref, missingBuyTicker } from "@/lib/missing-buy";
 import type { ImportCountKind, ImportResult, ImportSummary } from "@/lib/api";
 import { TEMPLATE_URL } from "@/lib/api";
+import { count, pick } from "@/lib/plural";
 
 import { NoteImport } from "./note-import";
 
@@ -214,8 +215,10 @@ function LastImport({ result }: { result: ImportResult }) {
               </>
             ) : (
               <>
-                <span className="font-semibold">{result.inserted} item(ns) novo(s) salvos</span> de{" "}
-                {result.file_name}
+                <span className="font-semibold">
+                  {count(result.inserted, "item novo salvo", "itens novos salvos")}
+                </span>{" "}
+                de {result.file_name}
                 {result.duplicates > 0 && ` (${result.duplicates} já estavam na carteira)`}.
               </>
             )}
@@ -254,7 +257,7 @@ function LastImport({ result }: { result: ImportResult }) {
       {rejected.length > 0 && (
         <details className="bg-warn-bg text-warn-ink rounded-xl p-4 text-sm" open>
           <summary className="cursor-pointer font-semibold">
-            {rejected.length} lançamento(s) não entraram
+            {count(rejected.length, "lançamento não entrou", "lançamentos não entraram")}
           </summary>
           <p className="mt-2">
             O extrato costuma começar no meio do histórico: uma venda sem a compra anterior (de
@@ -268,7 +271,7 @@ function LastImport({ result }: { result: ImportResult }) {
       {lineErrors.length > 0 && (
         <details className="bg-warn-bg text-warn-ink rounded-xl p-4 text-sm" open>
           <summary className="cursor-pointer font-semibold">
-            {lineErrors.length} linha(s) com problema
+            {count(lineErrors.length, "linha com problema", "linhas com problema")}
           </summary>
           <LineList errors={lineErrors} />
         </details>
@@ -276,8 +279,12 @@ function LastImport({ result }: { result: ImportResult }) {
       {result.skipped.length > 0 && (
         <details className="bg-surface rounded-xl p-4 text-sm">
           <summary className="cursor-pointer font-semibold">
-            {result.skipped.reduce((total, item) => total + item.count, 0)} linha(s) ignoradas de
-            propósito
+            {count(
+              result.skipped.reduce((total, item) => total + item.count, 0),
+              "linha ignorada",
+              "linhas ignoradas",
+            )}{" "}
+            de propósito
           </summary>
           <p className="text-muted mt-2">
             Não mudam a carteira: empréstimo de ações, transferências entre corretoras, direitos de
@@ -359,7 +366,9 @@ function ImportHistory({
               <span className="text-muted text-xs">
                 {SOURCE_LABEL[item.source]}, {dateTime.format(new Date(item.created_at))},{" "}
                 {item.trades_inserted} de {item.trades_read}{" "}
-                {item.source === "b3_movimentacao" ? "item(ns)" : "lançamento(s)"} novos
+                {item.source === "b3_movimentacao"
+                  ? pick(item.trades_inserted, "item novo", "itens novos")
+                  : pick(item.trades_inserted, "lançamento novo", "lançamentos novos")}
               </span>
             </span>
             <button

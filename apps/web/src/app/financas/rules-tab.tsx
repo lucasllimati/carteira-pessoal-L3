@@ -9,6 +9,7 @@ import * as api from "@/lib/api";
 import { filterRules, ruleRangeText, type FinanceCategory } from "@/lib/finance";
 import { formatDate, formatMoney } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
+import { count, pick } from "@/lib/plural";
 
 import { RuleSuggestions } from "./suggestions";
 
@@ -91,7 +92,9 @@ export function RulesTab({
         categories={categories}
         hidden={hidden}
         onAccepted={async (recategorized) => {
-          await saved(`Regra criada: ${recategorized} lançamento(s) mudaram de categoria.`);
+          await saved(
+            `Regra criada: ${count(recategorized, "lançamento mudou", "lançamentos mudaram")} de categoria.`,
+          );
           await onSuggestionsChanged();
         }}
       />
@@ -308,7 +311,7 @@ function RuleForm({
         ? await api.updateFinanceRule(current.id, body)
         : await api.createFinanceRule(body);
       await onSaved(
-        `${current ? "Regra ajustada" : "Regra criada"}: ${result.recategorized} lançamento(s) mudaram de categoria.`,
+        `${current ? "Regra ajustada" : "Regra criada"}: ${count(result.recategorized, "lançamento mudou", "lançamentos mudaram")} de categoria.`,
       );
     });
   }
@@ -318,7 +321,7 @@ function RuleForm({
     await run(async () => {
       const result = await api.deleteFinanceRule(current.id);
       await onSaved(
-        `Regra apagada: ${result.recategorized} lançamento(s) voltaram às outras regras ou ficaram sem categoria.`,
+        `Regra apagada: ${count(result.recategorized, "lançamento voltou", "lançamentos voltaram")} às outras regras ou ${pick(result.recategorized, "ficou", "ficaram")} sem categoria.`,
       );
     });
   }
@@ -442,9 +445,9 @@ function RuleForm({
           <p>
             {preview.matched === 0
               ? "Não casa com nenhum lançamento por enquanto: vale para os próximos."
-              : `Casa com ${preview.matched} lançamento(s): ${preview.changed} mudaria(m) para esta categoria${
+              : `Casa com ${count(preview.matched, "lançamento")}: ${preview.changed} ${pick(preview.changed, "mudaria", "mudariam")} para esta categoria${
                   preview.kept_manual > 0
-                    ? ` e ${preview.kept_manual} fica(m) como você escolheu à mão`
+                    ? ` e ${preview.kept_manual} ${pick(preview.kept_manual, "fica", "ficam")} como você escolheu à mão`
                     : ""
                 }.`}
           </p>

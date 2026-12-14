@@ -8,6 +8,7 @@ import type { CorporateEventItem, CorporateEventKind } from "@/lib/api";
 import type { CurrencyCode } from "@/lib/format";
 import { formatDate, formatMoney, formatQuantity } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
+import { count } from "@/lib/plural";
 
 import { LoadError } from "./load-error";
 import { Modal } from "./modal";
@@ -151,8 +152,8 @@ function EventList({
     <>
       {pending > 0 && (
         <p className="bg-warn-bg text-warn-ink rounded-2xl p-4 text-sm font-medium">
-          {pending} evento(s) sem custo por ação. Até informar, essas ações entram com custo zero e
-          o preço médio fica menor do que o real.
+          {count(pending, "evento")} sem custo por ação. Até informar, essas ações entram com custo
+          zero e o preço médio fica menor do que o real.
         </p>
       )}
       <ul className="bg-surface divide-line divide-y overflow-hidden rounded-2xl">
