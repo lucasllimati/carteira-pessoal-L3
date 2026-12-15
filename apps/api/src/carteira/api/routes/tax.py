@@ -11,6 +11,9 @@
 - `GET /tax/irpf?year=AAAA`: o que vai para a declaração do ano (padrão: o ano
   anterior). Bens e Direitos de bolsa pelo custo em 31/12, rendimentos por ativo e a
   renda variável do ano; exterior e investimentos pelo valor ficam para conferir.
+- `POST /tax/simulate-sale`: "e se eu vender?", o resultado e o efeito no imposto do mês
+  de uma venda com a data de hoje. Não grava nada. É a única rota daqui que segue a
+  carteira em uso: fora da principal, vem só o resultado, com o motivo.
 
 Sempre do usuário da sessão. Valores em string decimal; toda resposta traz o aviso.
 Os GETs também exigem o header anti-CSRF (são caros: reproduzem o ledger inteiro), saem
@@ -37,10 +40,13 @@ from carteira.adapters.persistence.repositories import (
     TaxRepository,
 )
 from carteira.api.deps import (
+    CurrentPortfolio,
     CurrentUserId,
+    MainPortfolio,
     Today,
     assets,
     audit,
+    ledger,
     main_holdings,
     main_income,
     main_ledger,
@@ -51,9 +57,11 @@ from carteira.api.formatting import cents, money_out, plain
 from carteira.api.report_gate import ReportBusyError, ReportGate, get_report_gate
 from carteira.application import darf_payments as darf_cases
 from carteira.application import irpf as irpf_cases
+from carteira.application import sale_simulation as sale_cases
 from carteira.application import tax as tax_cases
 from carteira.domain.calendar import YearMonth
 from carteira.domain.errors import DomainError
+from carteira.domain.ledger import Trade, TradeSide
 from carteira.domain.money import Currency, Money
 from carteira.domain.tax import irpf as codes
 from carteira.domain.tax.monthly import MonthTax, PoolMonth
@@ -67,6 +75,7 @@ from carteira.domain.tax.rules import (
 
 router = APIRouter(prefix="/tax", tags=["imposto de renda"])
 Ledger = Annotated[LedgerRepository, Depends(main_ledger)]
+ActiveLedger = Annotated[LedgerRepository, Depends(ledger)]
 Assets = Annotated[AssetRepository, Depends(assets)]
 Tax = Annotated[TaxRepository, Depends(tax)]
 Audit = Annotated[AuditRepository, Depends(audit)]
@@ -335,6 +344,146 @@ def monthly(  # noqa: PLR0917 - repositórios, limite e cabeçalhos do relatóri
             for month, payment in sorted(payments.items())
             if month not in {m.month for m in report.months}
         ],
+    )
+
+
+class SaleSimulationIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    ticker: str = Field(min_length=1, max_length=12)
+    quantity: Decimal = Field(gt=0, max_digits=28, decimal_places=10)
+    unit_price: Decimal = Field(gt=0, max_digits=20, decimal_places=8)
+    fees: Decimal = Field(default=Decimal(0), ge=0, max_digits=20, decimal_places=2)
+    currency: Literal["BRL", "USD"] = "BRL"
+
+    def to_trade(self, today: date) -> Trade:
+        currency = Currency(self.currency)
+        return Trade(
+            trade_date=today,
+            ticker=self.ticker,
+            side=TradeSide.SELL,
+            quantity=self.quantity,
+            unit_price=Money(self.unit_price, currency),
+            fees=Money(self.fees, currency),
+        )
+
+
+class LossChangeOut(BaseModel):
+    pool: str
+    change: str  # positivo: sobra mais prejuízo a compensar; negativo: a venda usa
+
+
+class SaleTaxOut(BaseModel):
+    """Efeito da venda no imposto do mês (o mês com ela menos o mês sem ela)."""
+
+    month: str
+    extra_tax: str  # negativo: o prejuízo da venda abate o imposto do mês
+    net_after_tax: str
+    loss_changes: list[LossChangeOut]
+    is_stock: bool
+    stock_sales_before: str
+    stock_sales_after: str
+    stock_exemption_limit: str
+    stock_exempt: bool
+    exempt: bool  # há lucro isento de ações no mês, com a venda
+    loses_exemption: bool  # havia lucro isento no mês, e deixa de ser
+    unit_exempt: bool
+    estimated: bool
+    partial: bool  # uma parte da venda ficou fora da conta (motivo em `tax_note`)
+    darf: str  # o DARF do mês inteiro, com a venda
+    carried_out: str  # abaixo do mínimo: soma ao mês seguinte
+    due_date: date | None
+
+
+class SaleSimulationOut(BaseModel):
+    ticker: str
+    currency: str
+    trade_date: date
+    quantity: str
+    quantity_left: str
+    gross: str
+    proceeds: str
+    cost_basis: str
+    profit: str
+    day_trade: bool
+    cost_pending: bool
+    tax: SaleTaxOut | None
+    tax_note: str | None
+    disclaimer: str
+
+
+def _sale_tax_out(result: sale_cases.SaleSimulation) -> SaleTaxOut | None:
+    tax_effect, net = result.tax, result.net_after_tax
+    if tax_effect is None or net is None:
+        return None
+    month = tax_effect.after
+    return SaleTaxOut(
+        month=str(month.month),
+        extra_tax=money_out(tax_effect.extra_tax),
+        net_after_tax=money_out(net),
+        loss_changes=[
+            LossChangeOut(pool=pool.value, change=money_out(change))
+            for pool, change in tax_effect.loss_changes.items()
+        ],
+        is_stock=tax_effect.is_stock,
+        stock_sales_before=money_out(tax_effect.stock_sales_before),
+        stock_sales_after=money_out(month.stock_sales),
+        stock_exemption_limit=money_out(month.stock_exemption_limit),
+        stock_exempt=month.stock_exempt,
+        exempt=tax_effect.exempt,
+        loses_exemption=tax_effect.loses_exemption,
+        unit_exempt=tax_effect.unit_exempt,
+        estimated=tax_effect.estimated,
+        partial=result.tax_note is not None,
+        darf=money_out(month.darf),
+        carried_out=money_out(month.carried_out),
+        due_date=month.due_date,
+    )
+
+
+@router.post("/simulate-sale", dependencies=[Depends(require_web_client)])
+def simulate_sale(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
+    body: SaleSimulationIn,
+    user_id: CurrentUserId,
+    portfolio_id: CurrentPortfolio,
+    main_id: MainPortfolio,
+    repo: ActiveLedger,
+    asset_repo: Assets,
+    tax_repo: Tax,
+    today: Today,
+    gate: Gate,
+    response: Response,
+) -> SaleSimulationOut:
+    """Resultado e imposto de uma venda hipotética, com a data de hoje. Não grava nada."""
+    _no_store(response)
+    try:
+        sale = body.to_trade(today)
+        with _report_slot(gate, user_id):
+            data = tax_cases.load_tax_data(
+                repo, asset_repo, tax_repo, user_id, [(sale.ticker, sale.unit_price.currency)]
+            )
+            result = sale_cases.simulate_sale(data, sale, main=portfolio_id == main_id)
+    except DomainError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
+    except ArithmeticError:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "Valores fora do intervalo aceito."
+        ) from None
+    return SaleSimulationOut(
+        ticker=sale.ticker,
+        currency=sale.unit_price.currency.value,
+        trade_date=today,
+        quantity=plain(sale.quantity),
+        quantity_left=plain(result.quantity_left),
+        gross=money_out(sale.gross_value),
+        proceeds=money_out(result.proceeds),
+        cost_basis=money_out(result.cost_basis),
+        profit=money_out(result.profit),
+        day_trade=result.day_trade,
+        cost_pending=result.cost_pending,
+        tax=_sale_tax_out(result),
+        tax_note=result.tax_note,
+        disclaimer=DISCLAIMER,
     )
 
 

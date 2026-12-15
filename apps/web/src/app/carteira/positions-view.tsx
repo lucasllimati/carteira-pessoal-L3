@@ -7,6 +7,7 @@ import { ClassAllocation } from "@/components/class-allocation";
 import { CurrencySwitch } from "@/components/currency-switch";
 import { EmptyPortfolio, SignedMoney } from "@/components/finance";
 import { Modal } from "@/components/modal";
+import { SaleSimulator } from "@/components/sale-simulator";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { PortfolioUnavailable } from "@/components/service-status";
 import { TickerTargetsForm } from "@/components/ticker-targets-form";
@@ -51,6 +52,7 @@ export function PositionsView() {
   const [sort, setSort] = useState<SortKey>("value");
   const [adjusting, setAdjusting] = useState<Position | null>(null);
   const [targetsFor, setTargetsFor] = useState<AssetClass | null>(null);
+  const [selling, setSelling] = useState(false);
   if (!data && offline) return <PortfolioUnavailable />;
   if (!data && status.kind === "loading") return <PositionsSkeleton />;
   if (!data || (data.positions.length === 0 && data.realized.length === 0)) {
@@ -95,6 +97,9 @@ export function PositionsView() {
                 tone="surface"
               />
               <ViewSwitch value={view} onChange={setView} />
+              <button type="button" onClick={() => setSelling(true)} className={SECONDARY}>
+                E se eu vender?
+              </button>
             </div>
           </div>
 
@@ -244,6 +249,9 @@ export function PositionsView() {
         {adjusting && (
           <CeilingForm position={adjusting} hidden={hidden} onDone={() => setAdjusting(null)} />
         )}
+      </Modal>
+      <Modal open={selling} onClose={() => setSelling(false)} title="E se eu vender?">
+        <SaleSimulator positions={data.positions} currency={currency} hidden={hidden} />
       </Modal>
       <Modal
         open={targetsFor !== null}

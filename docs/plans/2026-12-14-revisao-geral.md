@@ -61,7 +61,7 @@ Logo abaixo do top 10, por risco antes de liberar para a família:
 | Não existe faixa de risco, e os limites por classe ficam vazios. | C | média | M | Perfil simples (conservador, moderado, arrojado) que sugere os limites. |
 | Não há meta Brasil × exterior. | C | média | G | Meta por região, ao lado da meta por classe. |
 | A queda assusta quando o histórico é curto. | C | média | P | Com menos de 12 meses, dizer que é pouco tempo para comparar. |
-| Falta "E se eu vender?" (resultado, IR e novo peso). | C | média | G | Simulação de venda usando o motor fiscal. |
+| Falta "E se eu vender?" (resultado, IR e novo peso). | C | média | G | Feito: botão em Posições, `POST /tax/simulate-sale`. |
 | As barras da Visão geral escalam pelo maior valor, e o ganho é só da bolsa. | C | baixa | P | Feito: a barra de cada classe e de cada ativo é a parte dele na carteira, e o ganho diz "na bolsa". |
 | "Ao ano" aparece com menos de 365 dias, e "do CDI" aparece com carteira negativa. | DA | baixa | P | Esconder nesses casos. |
 
