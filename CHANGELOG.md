@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.77.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.76.0...v1.77.0) (2026-12-15)
+
+
+### Features
+
+* **web:** primeiro uso mais claro em Finanças, metas e cadastro ([06f4e8f](https://github.com/lucasllimati/carteira-pessoal-L3/commit/06f4e8f376cfe9794410db064984c6af61cee58d))
+
 ## [1.76.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.75.0...v1.76.0) (2026-12-15)
 
 
