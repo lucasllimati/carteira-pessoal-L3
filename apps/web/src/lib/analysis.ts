@@ -79,6 +79,8 @@ export type Opportunity = {
   vsAverage: string | null;
   ceilingGap: string | null;
   tags: OpportunityTag[];
+  /** Dia da cotação (`null`: a lista de acompanhamento não informa). */
+  quotedOn: string | null;
 };
 
 function tags(vsAverage: string | null, ceilingGap: string | null): OpportunityTag[] {
@@ -117,6 +119,7 @@ export function opportunities(positions: Position[], watch: WatchItem[]): Opport
               vsAverage: p.price_vs_average_pct,
               ceilingGap: p.ceiling_gap_pct,
               tags: tags(p.price_vs_average_pct, p.ceiling_gap_pct),
+              quotedOn: p.quote_as_of,
             },
           ],
     ),
@@ -132,6 +135,7 @@ export function opportunities(positions: Position[], watch: WatchItem[]): Opport
               vsAverage: null,
               ceilingGap: w.ceiling_gap_pct,
               tags: tags(null, w.ceiling_gap_pct),
+              quotedOn: null,
             },
           ],
     ),

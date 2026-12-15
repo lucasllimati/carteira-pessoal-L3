@@ -3,6 +3,7 @@
  * só na moeda escolhida. Saldos desatualizados da renda fixa têm o aviso próprio
  * (`StaleBalances`).
  */
+import { isStaleQuote } from "./stale-quotes";
 import { compareDecimal } from "./analysis";
 import type { AssetClass, ClassSlice, Position, TickerTarget, WatchItem } from "./api";
 import { concentration, NO_LIMITS, type Limits } from "./concentration";
@@ -77,8 +78,13 @@ export function portfolioAlerts({
 /**
  * Selo de preço no menu (plano 2026-12-11, 8.5): ativos da carteira com cotação no preço
  * teto que a pessoa definiu ou abaixo dele (o teto é o alerta dela). Mesma regra das
- * oportunidades da Análise.
+ * oportunidades da Análise. Cotação parada não conta: o preço pode não ser mais esse.
  */
-export function belowCeiling(positions: Position[]): Position[] {
-  return positions.filter((p) => p.ceiling_gap_pct !== null && !isNegative(p.ceiling_gap_pct));
+export function belowCeiling(positions: Position[], todayIso: string): Position[] {
+  return positions.filter(
+    (p) =>
+      p.ceiling_gap_pct !== null &&
+      !isNegative(p.ceiling_gap_pct) &&
+      !isStaleQuote(p.quote_as_of, todayIso),
+  );
 }

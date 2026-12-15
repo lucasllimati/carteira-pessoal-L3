@@ -42,17 +42,21 @@ export type YearChange = {
   total: string;
   /** % contra o ano anterior (`null` sem provento nele). */
   change: string | null;
-  /** No ano de hoje, o último mês contado (a comparação usa os mesmos meses). */
+  /** No ano de hoje, o último mês fechado (a comparação usa os mesmos meses). */
   through: number | null;
 };
 
-/** Total de cada ano e a variação contra o anterior; o ano de hoje vai só até o mês corrente. */
+/**
+ * Total de cada ano e a variação contra o anterior. O ano de hoje vai até o último mês
+ * fechado: o mês em curso ainda vai receber e perderia sempre para o mês cheio do ano
+ * passado. Em janeiro não há mês fechado, então não há comparação.
+ */
 export function yearOverYear(
   months: { month: string; amount: string }[],
   today: string,
 ): Map<string, YearChange> {
   const current = today.slice(0, 4);
-  const currentMonth = Number(today.slice(5, 7));
+  const closed = Number(today.slice(5, 7)) - 1;
   const total = (year: string, upTo = 12) =>
     sumMoney(
       months
@@ -64,14 +68,28 @@ export function yearOverYear(
   );
   const result = new Map<string, YearChange>();
   for (const year of years) {
-    const upTo = year === current ? currentMonth : 12;
+    const upTo = year === current ? closed : 12;
     const mine = total(year, upTo);
     const before = total(String(Number(year) - 1), upTo);
     result.set(year, {
       total: mine,
       change: toCents(before) === BigInt(0) ? null : percentOf(subtractMoney(mine, before), before),
-      through: year === current ? currentMonth : null,
+      through: year === current ? closed : null,
     });
+  }
+  return result;
+}
+
+/** O que ainda vai cair, por ano de pagamento: a série mensal soma isso junto com o recebido. */
+export function upcomingByYear(
+  events: { pay_date: string; amount: string }[],
+  today: string,
+): Map<string, string> {
+  const result = new Map<string, string>();
+  for (const event of events) {
+    if (event.pay_date <= today) continue;
+    const year = event.pay_date.slice(0, 4);
+    result.set(year, sumMoney([result.get(year) ?? "0.00", event.amount]));
   }
   return result;
 }

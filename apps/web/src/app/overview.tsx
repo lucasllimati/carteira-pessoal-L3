@@ -129,7 +129,7 @@ export function Overview() {
         ? (income.state.data.summary.find((s) => s.currency === currency)?.this_month ?? null)
         : null,
     // A regra do selo do menu, só na moeda escolhida (a frase fala dela).
-    belowCeiling: belowCeiling(positions).length,
+    belowCeiling: belowCeiling(positions, todayIso()).length,
     currency,
     hidden,
   });
@@ -295,7 +295,7 @@ function Hero({
               hidden={hidden}
               onPanel
             />{" "}
-            em relação ao que você pagou
+            na bolsa, em relação ao que você pagou
             {summary.total_return !== null &&
               summary.total_return !== summary.unrealized_profit && (
                 <>
@@ -413,7 +413,6 @@ function WhereCard({
           {[...held]
             .sort((a, b) => toChartNumber(b.weight_pct) - toChartNumber(a.weight_pct))
             .map((slice) => {
-              const max = Math.max(...held.map((c) => toChartNumber(c.weight_pct)), 1);
               return (
                 <li
                   key={slice.asset_class}
@@ -429,7 +428,8 @@ function WhereCard({
                     <span
                       className="bg-chart block h-full rounded-full"
                       style={{
-                        width: `${Math.max((toChartNumber(slice.weight_pct) / max) * 100, 1.5)}%`,
+                        // A trilha é a carteira inteira: 40% enche 40%.
+                        width: `${Math.max(toChartNumber(slice.weight_pct), 1.5)}%`,
                       }}
                     />
                   </span>

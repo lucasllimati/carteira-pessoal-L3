@@ -1,18 +1,20 @@
 "use client";
 
 import { belowCeiling } from "@/lib/alerts";
+import { todayIso } from "@/lib/forms";
 
 import { usePortfolio } from "./portfolio-provider";
 
 /**
  * Selo do item "Análise" no menu: quantos ativos da carteira estão no preço teto ou abaixo
  * dele (plano 2026-12-11, 8.5: a oportunidade vem até a pessoa). Usa as posições que o app
- * já carregou, então só aparece com as cotações ligadas e não faz pedido novo. Com os
- * valores ocultos, some. Sem nenhum, mostra o `fallback`.
+ * já carregou, então só aparece com as cotações ligadas e não faz pedido novo. Cotação
+ * parada há mais de 7 dias não conta. Com os valores ocultos, some. Sem nenhum, mostra o
+ * `fallback`.
  */
 export function PriceAlertBadge({ fallback = null }: { fallback?: React.ReactNode }) {
   const { data, hidden, quotes } = usePortfolio();
-  const count = quotes && data ? belowCeiling(data.positions).length : 0;
+  const count = quotes && data ? belowCeiling(data.positions, todayIso()).length : 0;
   if (hidden || count === 0) return fallback;
   return (
     <span

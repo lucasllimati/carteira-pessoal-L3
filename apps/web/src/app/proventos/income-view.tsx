@@ -33,12 +33,13 @@ import {
   formatQuantity,
   toChartNumber,
 } from "@/lib/format";
-import { sumMoney } from "@/lib/decimal";
+import { subtractMoney, sumMoney } from "@/lib/decimal";
 import { incomeStory } from "@/lib/income-story";
 import {
   heldIncome,
   portfolioYield,
   portfolioYieldOnCost,
+  upcomingByYear,
   yearOverYear,
   type YearChange,
 } from "@/lib/income-yield";
@@ -337,9 +338,15 @@ function IncomeDashboard({
         </h2>
         <p className="text-muted mb-4 text-sm">
           Quanto mais escuro o mês, mais ele pagou dentro do histórico todo. O ano de hoje é
-          comparado com os mesmos meses do ano anterior.
+          comparado pelos meses já fechados, com os mesmos meses do ano anterior.
         </p>
-        <YearTable months={months} money={money} hidden={hidden} today={todayIso()} />
+        <YearTable
+          months={months}
+          upcoming={upcomingByYear(events, todayIso())}
+          money={money}
+          hidden={hidden}
+          today={todayIso()}
+        />
       </section>
 
       <section aria-labelledby="extrato-proventos" className="flex flex-col gap-3">
@@ -439,11 +446,14 @@ function TickerRanking({
 
 function YearTable({
   months,
+  upcoming,
   money,
   hidden,
   today,
 }: {
   months: IncomeOverview["months"];
+  /** Por ano, o que ainda vai cair: fica fora do total recebido. */
+  upcoming: Map<string, string>;
   money: (value: string) => string;
   hidden: boolean;
   today: string;
@@ -455,6 +465,7 @@ function YearTable({
   // Mapa de calor de um tom só (skill dataviz: sequencial = um matiz, claro → escuro). O
   // número continua escrito, então a cor nunca é a única pista; oculto, some o tom.
   const peak = Math.max(0, ...months.map((m) => toChartNumber(m.amount)));
+  const bare = (amount: string) => money(amount).replace(/^R\$\s?|^US\$\s?/, "");
   const tint = (amount: string | null) => {
     const share = amount === null || peak === 0 || hidden ? 0 : toChartNumber(amount) / peak;
     return share > 0
@@ -482,7 +493,7 @@ function YearTable({
               </th>
             ))}
             <th scope="col" className="py-2 pl-2 text-right font-medium">
-              Total
+              Recebido
             </th>
             <th scope="col" className="py-2 pl-3 text-right font-medium">
               Contra o ano anterior
@@ -503,18 +514,24 @@ function YearTable({
                     style={tint(amount)}
                     className="text-ink px-1 py-2.5 text-right text-xs tabular-nums first-of-type:rounded-l"
                   >
-                    {amount === null || toChartNumber(amount) === 0
-                      ? "–"
-                      : money(amount).replace(/^R\$\s?|^US\$\s?/, "")}
+                    {amount === null || toChartNumber(amount) === 0 ? "–" : bare(amount)}
                   </td>
                 );
               })}
               <td className="py-2.5 pl-2 text-right text-xs font-semibold tabular-nums">
-                {money(
-                  sumMoney(
-                    months.filter((m) => m.month.startsWith(`${year}-`)).map((m) => m.amount),
+                {bare(
+                  subtractMoney(
+                    sumMoney(
+                      months.filter((m) => m.month.startsWith(`${year}-`)).map((m) => m.amount),
+                    ),
+                    upcoming.get(year) ?? "0.00",
                   ),
-                ).replace(/^R\$\s?|^US\$\s?/, "")}
+                )}
+                {upcoming.has(year) && (
+                  <span className="text-muted block font-normal whitespace-nowrap">
+                    + {bare(upcoming.get(year) ?? "0.00")} a receber
+                  </span>
+                )}
               </td>
               <td className="py-2.5 pl-3 text-right text-xs whitespace-nowrap tabular-nums">
                 <YearChangeText change={changes.get(year)} hidden={hidden} />

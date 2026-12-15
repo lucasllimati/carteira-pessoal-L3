@@ -55,8 +55,6 @@ export function AllocationList({
 }) {
   const rows = buildRows(positions);
   if (rows.length === 0) return null;
-  // A maior barra ocupa a largura toda: as diferenças entre os ativos ficam legíveis.
-  const max = Math.max(...rows.filter((row) => row.value !== null).map((row) => row.weight), 1);
 
   return (
     <ol className="@container flex flex-col gap-3.5">
@@ -75,7 +73,8 @@ export function AllocationList({
             <span aria-hidden="true" className="bg-mist h-2 overflow-hidden rounded-full">
               <span
                 className="bg-chart block h-full rounded-full"
-                style={{ width: `${Math.max((row.weight / max) * 100, 1.5)}%` }}
+                // A trilha é a carteira inteira, como em "Por classe".
+                style={{ width: `${Math.max(row.weight, 1.5)}%` }}
               />
             </span>
           )}
