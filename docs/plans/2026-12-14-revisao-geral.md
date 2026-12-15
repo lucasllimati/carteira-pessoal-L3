@@ -76,7 +76,7 @@ Logo abaixo do top 10, por risco antes de liberar para a família:
 | Não dá para ignorar uma linha importada nem restaurar o que foi excluído (ver DE-6). | U, DE | média | M | **Feito** (trazer de volta): ao reenviar o arquivo, o app diz quantas linhas dele foram excluídas e oferece "Trazer de volta". Guardamos só a chave da linha, sem valores, então não há lista com os dados. Para ignorar uma linha, basta excluí-la depois de importar. |
 | Os quatro tipos de meta confundem, e o número mágico não tem exemplo. | U | média | M | Feito: "Qual meta usar?" em Patrimônio e Metas. |
 | A Família não vê Finanças. | U | média | G | **Decisão do dono.** |
-| A primeira entrada não pergunta qual tela abrir. | U | média | M | Escolher a tela inicial na primeira entrada. |
+| A primeira entrada não pergunta qual tela abrir. | U | média | M | Feito: cartão "Tela inicial" na primeira entrada e em Conta. |
 | O aviso de cadastro fechado só aparece no fim, e falta "esqueci a senha" na tela de entrada. | U | média | P | Feito: aviso antes do formulário; "Esqueci a senha" já explicava a redefinição. |
 | Há cartões fora do padrão `Card` e controles feitos à mão. | UX | média | M | Migrar para `Card` e para os botões padrão. |
 | Os esqueletos não têm `role`, e os estados vazios não têm ação. | UX | média | M | `role="status"` e uma ação em cada vazio. Esqueletos: feito (`Pulse` em `components/card.tsx`); falta a ação nos vazios. |

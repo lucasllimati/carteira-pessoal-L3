@@ -11,6 +11,7 @@ import * as api from "@/lib/api";
 import { saveFile } from "@/lib/save-file";
 import { MIN_PASSWORD_LENGTH, newPasswordError } from "@/lib/credentials";
 
+import { StartScreenPicker } from "@/components/start-screen";
 import { ThemePicker } from "@/components/theme-picker";
 
 import { PasskeysCard } from "./passkeys-card";
@@ -362,6 +363,7 @@ export function AccountView() {
         )}
       </div>
       <ThemePicker />
+      <StartScreenPicker />
       <ActivityCard />
       <TwoFactorCard state={twoFactor.state} reload={twoFactor.reload} />
       <PasskeysCard askCode={askCode} />

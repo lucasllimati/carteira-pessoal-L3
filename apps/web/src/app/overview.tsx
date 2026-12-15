@@ -27,6 +27,7 @@ import { usePortfolio } from "@/components/portfolio-provider";
 import { PortfolioUnavailable } from "@/components/service-status";
 import { StaleBalances } from "@/components/stale-balances";
 import { StaleQuotes } from "@/components/stale-quotes";
+import { StartScreenPicker } from "@/components/start-screen";
 import { useResource, type Resource } from "@/components/use-resource";
 import { EvolutionCard } from "@/components/value-evolution-card";
 import { useConcentrationLimits } from "@/components/use-concentration-limits";
@@ -107,7 +108,10 @@ export function Overview() {
         {finance.state.kind === "loading" ? (
           <h1 className="sr-only">Visão geral</h1>
         ) : (
-          <EmptyPortfolio />
+          <>
+            <EmptyPortfolio />
+            <StartScreenPicker />
+          </>
         )}
         {hasReserve && (
           <ReserveCard currency="BRL" hidden={hidden} reserve={reserve} finance={finance} />
