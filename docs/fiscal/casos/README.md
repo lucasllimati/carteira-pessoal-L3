@@ -10,6 +10,7 @@ Um arquivo por caso: fonte, vigência, entrada, cálculo e resultado esperado. C
 | `acoes-004-prejuizo-em-mes-isento.md` | Prejuízo de ações em mês isento continua compensável |
 | `acoes-005-limite-exato-da-isencao.md` | Vendas de ações que somam exatamente R$ 20 mil no mês são isentas; um centavo acima, não |
 | `acoes-006-prejuizo-na-virada-do-ano.md` | Prejuízo de dezembro abate o ganho de janeiro; o IRRF de dezembro, não |
+| `acoes-007-simular-venda-que-passa-do-limite.md` | Simular uma venda que faz o mês passar de R$ 20 mil: o lucro das vendas já feitas também paga |
 | `fii-001-aliquota-20-sem-isencao.md` | Lucro com FII paga 20% em qualquer valor |
 | `fii-002-prejuizo-so-com-fii.md` | Prejuízo de FII só abate lucro de FII |
 | `etf-001-sem-isencao-fora-do-limite.md` | ETF não tem a isenção e não conta no limite das ações |
