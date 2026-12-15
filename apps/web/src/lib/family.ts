@@ -2,7 +2,7 @@
  * Visão da família (ADR 0018): arruma o que a carteira compartilhada traz para a tela.
  * Os valores chegam prontos da API; aqui só se escolhe e ordena, sem conta em `number`.
  */
-import { convertMoney, percentOf, sumMoney, toCents } from "./decimal";
+import { convertMoney, percentOf, progressPercent, sumMoney, toCents } from "./decimal";
 import type { CurrencyCode } from "./format";
 
 type PositionLike = { currency: CurrencyCode; total_cost: string; market_value: string | null };
@@ -87,4 +87,31 @@ export function consolidate<C extends string>(
     classes: classShares(all),
     dollarsLeftOut: sumMoney(left),
   };
+}
+
+type CategoryLike = {
+  name: string | null;
+  kind: "expense" | "income";
+  currency: CurrencyCode;
+  total: string;
+};
+
+/** Categorias de Finanças de um tipo e moeda, da maior à menor, com a barra pela maior. */
+export function financeCategories(
+  items: CategoryLike[],
+  kind: CategoryLike["kind"],
+  currency: CurrencyCode,
+) {
+  const rows = items
+    .filter((item) => item.kind === kind && item.currency === currency)
+    .sort((a, b) => {
+      const diff = toCents(b.total) - toCents(a.total);
+      return diff > 0 ? 1 : diff < 0 ? -1 : 0;
+    });
+  return rows.map((row) => ({
+    key: row.name === null ? "none" : `name:${row.name}`,
+    label: row.name ?? "Sem categoria",
+    total: row.total,
+    width: progressPercent(row.total, rows[0].total),
+  }));
 }

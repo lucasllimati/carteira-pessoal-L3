@@ -28,6 +28,8 @@ import {
 import { todayIso } from "@/lib/forms";
 import { BTN_SECONDARY, CARD } from "@/components/ui";
 
+import { SharedFinanceView } from "./shared-finance";
+
 const SECONDARY = BTN_SECONDARY;
 const LATEST = 10;
 
@@ -35,6 +37,8 @@ const LATEST = 10;
 export function SharedPortfolio({ share, onBack }: { share: api.Received; onBack: () => void }) {
   // Não usa a escolha geral de cotações: aqui os códigos são de outra pessoa.
   const [quotes, setQuotes] = useState(false);
+  // Finanças só carrega ao pedir: cada carga fica registrada na conta do dono.
+  const [finance, setFinance] = useState(false);
   const load = useCallback(() => api.getSharedView(share.id, quotes), [share.id, quotes]);
   const { state, reload } = useResource(load);
 
@@ -47,7 +51,18 @@ export function SharedPortfolio({ share, onBack }: { share: api.Received; onBack
           <p className="text-muted text-sm break-all">de {share.owner_email} · só para ver</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {share.allow_quotes && (
+          {share.allow_finance && (
+            <button
+              type="button"
+              onClick={() => setFinance(!finance)}
+              // A API atende uma leitura por vez.
+              disabled={state.kind === "loading"}
+              className={SECONDARY}
+            >
+              {finance ? "Ver carteira" : "Ver Finanças"}
+            </button>
+          )}
+          {share.allow_quotes && !finance && (
             <button
               type="button"
               aria-pressed={quotes}
@@ -62,13 +77,14 @@ export function SharedPortfolio({ share, onBack }: { share: api.Received; onBack
           </button>
         </div>
       </div>
-      {state.kind === "loading" && (
+      {finance && <SharedFinanceView shareId={share.id} />}
+      {!finance && state.kind === "loading" && (
         <div role="status" aria-label="Carregando a carteira" className="animate-pulse">
           <div className="bg-surface h-72 rounded-2xl" />
         </div>
       )}
-      {state.kind === "error" && <LoadError message={state.message} onRetry={reload} />}
-      {state.kind === "ready" && <Content view={state.data} />}
+      {!finance && state.kind === "error" && <LoadError message={state.message} onRetry={reload} />}
+      {!finance && state.kind === "ready" && <Content view={state.data} />}
     </div>
   );
 }

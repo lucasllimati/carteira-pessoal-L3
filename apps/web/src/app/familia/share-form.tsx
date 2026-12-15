@@ -16,6 +16,7 @@ export function ShareForm({ onShared }: { onShared: () => Promise<void> }) {
   const [chosen, setChosen] = useState("");
   const [email, setEmail] = useState("");
   const [quotes, setQuotes] = useState(false);
+  const [finance, setFinance] = useState(false);
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -36,13 +37,18 @@ export function ShareForm({ onShared }: { onShared: () => Promise<void> }) {
         portfolio_id: portfolio.id,
         email: email.trim(),
         allow_quotes: quotes,
+        allow_finance: finance,
         password,
         code: askCode ? code.trim() : undefined,
       });
       setEmail("");
+      setFinance(false);
       setPassword("");
       setCode("");
-      setMessage({ ok: true, text: `Pronto: a pessoa já pode ver “${portfolio.name}”.` });
+      setMessage({
+        ok: true,
+        text: `Pronto: a pessoa já pode ver “${portfolio.name}”${finance ? " e os totais de Finanças" : ""}.`,
+      });
       await onShared();
     } catch (err) {
       setMessage({
@@ -101,6 +107,22 @@ export function ShareForm({ onShared }: { onShared: () => Promise<void> }) {
             Permitir que ela veja com cotações{" "}
             <span className="text-muted">
               (os códigos dos seus ativos saem para o provedor de preços quando ela pedir)
+            </span>
+          </span>
+        </label>
+        <label className="flex items-start gap-2.5 text-sm">
+          <input
+            type="checkbox"
+            checked={finance}
+            onChange={(event) => setFinance(event.target.checked)}
+            className="accent-brand mt-0.5 size-4"
+          />
+          <span>
+            Permitir que ela veja os totais de Finanças{" "}
+            <span className="text-muted">
+              (de todas as suas contas e cartões, não só desta carteira: saldos e, nos últimos 12
+              meses, quanto entrou e saiu por categoria. Aparecem os nomes das categorias, até os
+              que você criou; os lançamentos e as descrições, não)
             </span>
           </span>
         </label>

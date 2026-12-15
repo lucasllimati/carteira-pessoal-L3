@@ -452,6 +452,8 @@ class PortfolioShareRow(_Timestamps, Base):
     viewer_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     # Buscar cotações na visão manda os códigos do dono a um terceiro: só se ele deixar.
     allow_quotes: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    # Totais do mês em Finanças (ADR 0026): são da pessoa, não da carteira; só se ela deixar.
+    allow_finance: Mapped[bool] = mapped_column(Boolean, server_default="false")
     last_viewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 

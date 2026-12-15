@@ -181,10 +181,11 @@ flowchart LR
 ### Visão da família (ADR 0018)
 
 - Na tela **Família**, a pessoa escolhe uma carteira, informa o e-mail de outra conta do app e confirma a senha (e o código, com 2FA). Pode permitir ou não cotações.
-- Quem recebe abre em **Compartilhadas com você** e vê posições, renda fixa e outros e proventos, sem alterar nada. Finanças nunca entram.
+- Quem recebe abre em **Compartilhadas com você** e vê posições, renda fixa e outros e proventos, sem alterar nada. Os totais de Finanças só com a permissão própria (abaixo).
 - A leitura passa só por `GET /shared/{id}`; as rotas normais continuam respondendo 404 para carteira de outra pessoa.
 - Cada abertura aparece na atividade de quem compartilhou. O acesso sai quando essa pessoa tira, quando quem vê sai, ou quando a carteira ou uma das contas é apagada.
 - **Investimentos da família** (ADR 0021): com alguma carteira compartilhada com ela, a pessoa clica em **Somar** e vê o total em reais (dólar pela PTAX), por pessoa e por classe: as carteiras dela mais as compartilhadas. Só leitura, por `GET /family/overview`; cada carteira alheia somada aparece na atividade do dono, e um acesso tirado sai da soma na hora.
+- **Finanças (ADR 0026):** ao dar o acesso, uma caixa à parte (desligada) deixa a pessoa ver os totais do mês: saldo de contas e cartões, o que entrou e saiu e o total por categoria. Lançamentos e descrições nunca aparecem. Para mudar depois, tirar o acesso e dar de novo.
 
 ## 5. Segurança
 

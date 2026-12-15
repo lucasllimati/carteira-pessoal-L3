@@ -1,8 +1,8 @@
 """Visão da família (ADR 0018).
 
 - `GET /shares`: os acessos que a pessoa deu e os que recebeu.
-- `POST /shares` (`{portfolio_id, email, allow_quotes, password, code?}`): dá acesso de
-  leitura a uma carteira; pede a senha (e o código, com o 2FA ligado) pelo limitador de
+- `POST /shares` (`{portfolio_id, email, allow_quotes, allow_finance, password, code?}`): dá
+  acesso de leitura a uma carteira; pede a senha (e o código, com o 2FA ligado) pelo limitador de
   reautenticação. Além dele, um limitador próprio que **não zera quando dá certo** (5
   pedidos em 15 minutos) e até 10 acessos dados por dia: a resposta "não há conta com
   esse e-mail" não vira consulta em massa. Carteira alheia = 404; e-mail sem conta = 404.
@@ -11,6 +11,10 @@
   o acesso (o resto = 404). A abertura é gravada na auditoria do dono **antes** de montar
   a resposta e de pedir cotações (transação própria). Uma por pessoa de cada vez (429),
   até 100 aberturas por dia por acesso e 500 por dono (429).
+- `GET /shared/{id}/finance?month=AAAA-MM`: os totais do mês em Finanças do dono (ADR
+  0026), só com `allow_finance` no acesso (sem ela = 404). Só somas: saldo das contas e
+  dos cartões por moeda, receitas e gastos do mês e o total por categoria. Até 12 meses. Nada de
+  lançamentos, descrições, nomes de contas ou bancos. Mesma auditoria, tetos e trava.
 
 Todas pedem o header anti-CSRF e respondem `Cache-Control: no-store`. As rotas normais
 não aceitam carteira de outra pessoa: a leitura compartilhada passa só por aqui, e nada
@@ -29,6 +33,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session, sessionmaker
 
 from carteira.adapters.persistence.db import transaction
+from carteira.adapters.persistence.finance import FinanceRepository
 from carteira.adapters.persistence.repositories import (
     AssetRepository,
     HoldingRepository,
@@ -49,17 +54,21 @@ from carteira.api.deps import (
 )
 from carteira.api.reauth import confirm_code_if_enabled, password_check
 from carteira.api.report_gate import ReportBusyError, ReportGate, get_shared_gate
+from carteira.api.routes.finance import calendar_month
 from carteira.api.routes.income import build_overview
 from carteira.api.routes.portfolio import build_portfolio_response, get_quote_provider
 from carteira.api.throttle import MAX_FAILURES, LoginThrottle
 from carteira.application import imports
 from carteira.application import shares as cases
+from carteira.application.finance.summary import shared_month
 from carteira.application.holdings import list_holdings
 from carteira.application.portfolios import PortfolioNotFoundError
 from carteira.application.position_metrics import MetricsInput
 from carteira.core.config import Settings
+from carteira.domain.calendar import YearMonth
 from carteira.domain.errors import DomainError
 from carteira.domain.market import QuoteProvider
+from carteira.domain.sharing import MAX_FINANCE_MONTHS
 
 
 def _no_store(response: Response) -> None:
@@ -81,6 +90,7 @@ class ShareIn(BaseModel, extra="forbid"):
     portfolio_id: uuid.UUID
     email: str = Field(max_length=254)
     allow_quotes: bool = False
+    allow_finance: bool = False
     password: str = Field(max_length=256)
     code: str | None = Field(default=None, max_length=32)
 
@@ -91,6 +101,7 @@ class GivenOut(BaseModel):
     portfolio_name: str
     email: str
     allow_quotes: bool
+    allow_finance: bool
     created_at: datetime
     last_viewed_at: datetime | None
 
@@ -100,6 +111,7 @@ class ReceivedOut(BaseModel):
     portfolio_name: str
     owner_email: str
     allow_quotes: bool
+    allow_finance: bool
     created_at: datetime
 
 
@@ -205,6 +217,7 @@ def _given(entry: ShareEntry) -> GivenOut:
         portfolio_name=entry.portfolio_name,
         email=entry.email,
         allow_quotes=entry.row.allow_quotes,
+        allow_finance=entry.row.allow_finance,
         created_at=entry.row.created_at,
         last_viewed_at=entry.row.last_viewed_at,
     )
@@ -216,6 +229,7 @@ def _received(entry: ShareEntry) -> ReceivedOut:
         portfolio_name=entry.portfolio_name,
         owner_email=entry.email,
         allow_quotes=entry.row.allow_quotes,
+        allow_finance=entry.row.allow_finance,
         created_at=entry.row.created_at,
     )
 
@@ -255,6 +269,7 @@ def create_share(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
         portfolio_id=body.portfolio_id,
         email=body.email,
         allow_quotes=body.allow_quotes,
+        allow_finance=body.allow_finance,
         password=body.password,
     )
     try:
@@ -348,4 +363,87 @@ def _build_view(
         quotes_allowed=access.allow_quotes,
         portfolio=SharedPortfolioOut.model_validate(portfolio),
         income=SharedIncomeOut.model_validate(overview),
+    )
+
+
+class SharedBalanceOut(BaseModel):
+    currency: str
+    cash: str
+    cards: str  # negativo = a pagar
+
+
+class SharedFlowOut(BaseModel):
+    month: str
+    currency: str
+    income: str
+    expense: str
+
+
+class SharedCategoryOut(BaseModel):
+    name: str | None  # nulo = sem categoria
+    kind: str
+    currency: str
+    total: str
+
+
+class SharedFinanceOut(BaseModel):
+    month: str
+    balances: list[SharedBalanceOut]
+    flows: list[SharedFlowOut]
+    categories: list[SharedCategoryOut]
+
+
+@router.get("/shared/{share_id}/finance", dependencies=[Depends(shared_slot)])
+def shared_finance(
+    share_id: uuid.UUID,
+    user_id: Viewer,
+    factory: Factory,
+    today: Today,
+    month: Annotated[str, Query(pattern=r"^\d{4}-\d{2}$")],
+) -> SharedFinanceOut:
+    """Totais do mês em Finanças do dono, com a permissão própria do acesso (ADR 0026)."""
+    wanted = calendar_month(month)
+    current = YearMonth.from_date(today)
+    if not current.shift(1 - MAX_FINANCE_MONTHS) <= wanted <= current:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "Só dá para ver os últimos 12 meses."
+        )
+    try:
+        # Primeiro registra e grava, como em `shared_view`.
+        with transaction(factory) as session:
+            cases.open_shared(
+                share_repositories(session), user_id, share_id, datetime.now(UTC), finance=True
+            )
+        with transaction(factory) as session:
+            access = cases.check_access(
+                share_repositories(session), user_id, share_id, finance=True
+            )
+            result = shared_month(FinanceRepository(session), access.owner_id, wanted)
+    except cases.ShareNotFoundError as exc:
+        raise _not_found(exc) from None
+    except cases.TooManyViewsError as exc:
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, str(exc)) from None
+    return SharedFinanceOut(
+        month=str(result.month),
+        balances=[
+            SharedBalanceOut(
+                currency=b.currency.value, cash=f"{b.cash:.2f}", cards=f"{b.cards:.2f}"
+            )
+            for b in result.balances
+        ],
+        flows=[
+            SharedFlowOut(
+                month=str(f.month),
+                currency=f.currency.value,
+                income=f"{f.income:.2f}",
+                expense=f"{f.expense:.2f}",
+            )
+            for f in result.flows
+        ],
+        categories=[
+            SharedCategoryOut(
+                name=c.name, kind=c.kind.value, currency=c.currency.value, total=f"{c.total:.2f}"
+            )
+            for c in result.categories
+        ],
     )

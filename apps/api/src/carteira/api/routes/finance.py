@@ -136,7 +136,7 @@ def _id(raw: str, what: str) -> uuid.UUID:
 _FIRST_YEAR, _LAST_YEAR = 1971, 2099
 
 
-def _calendar_month(raw: str) -> YearMonth:
+def calendar_month(raw: str) -> YearMonth:
     """Mês de resumo ou orçamento: fora de 1971 a 2099 é erro de validação (perto dos
     limites do calendário, as contas de datas estouram)."""
     try:
@@ -483,7 +483,7 @@ def list_transactions(
     """Os lançamentos de um mês. A busca por texto é feita no navegador: o texto
     procurado (às vezes um nome) não vai na URL nem no log de acesso."""
     # Sempre um mês do calendário aceito: decifra só o período, nunca o histórico inteiro.
-    period = _calendar_month(month)
+    period = calendar_month(month)
     with _errors():
         items = tx_cases.list_transactions(
             fin,
@@ -1031,7 +1031,7 @@ def _flow_out(flow: summary_cases.MonthFlow) -> MonthFlowOut:
 @router.get("/summary")
 def summary(fin: Fin, month: Annotated[str, Query(pattern=_MONTH)]) -> SummaryOut:
     with _errors():
-        result = summary_cases.month_summary(fin, _calendar_month(month))
+        result = summary_cases.month_summary(fin, calendar_month(month))
     return SummaryOut(
         month=str(result.month),
         accounts=[_account_out(item) for item in result.accounts],
@@ -1070,7 +1070,7 @@ def spending_history(
 ) -> SpendingHistoryOut:
     """Gasto por categoria nos 12 meses até `month`, em reais (somado no banco)."""
     with _errors():
-        result = summary_cases.spending_history(fin, _calendar_month(month), today)
+        result = summary_cases.spending_history(fin, calendar_month(month), today)
     return SpendingHistoryOut(
         months=[str(m) for m in result.months],
         rows=[
@@ -1095,7 +1095,7 @@ class DayFlowOut(BaseModel):
 def month_days(fin: Fin, month: Annotated[str, Query(pattern=_MONTH)]) -> list[DayFlowOut]:
     """Receitas e gastos de cada dia do mês com movimento, em reais (o calendário)."""
     with _errors():
-        result = summary_cases.month_days(fin, _calendar_month(month))
+        result = summary_cases.month_days(fin, calendar_month(month))
     return [
         DayFlowOut(day=d.day, income=f"{d.income:.2f}", expense=f"{d.expense:.2f}") for d in result
     ]
@@ -1129,14 +1129,14 @@ class MonthBudgetOut(BaseModel):
 
 
 def _month(raw: str | None) -> YearMonth | None:
-    return None if raw is None else _calendar_month(raw)
+    return None if raw is None else calendar_month(raw)
 
 
 @router.get("/budgets")
 def month_budget(fin: Fin, month: Annotated[str, Query(pattern=_MONTH)]) -> MonthBudgetOut:
     """Orçado, gasto, quanto falta e situação de cada categoria no mês (em reais)."""
     with _errors():
-        result = budget_cases.month_budget(fin, _calendar_month(month))
+        result = budget_cases.month_budget(fin, calendar_month(month))
     return MonthBudgetOut(
         month=str(result.month),
         lines=[
@@ -1248,7 +1248,7 @@ def _forecast_input(body: ForecastIn) -> forecast_cases.ForecastInput:
         name=body.name,
         category_id=body.category_id,
         amount=body.amount,
-        start=_calendar_month(body.start),
+        start=calendar_month(body.start),
         every=body.every_months,
         end=_month(body.end),
     )
@@ -1303,7 +1303,7 @@ def forecast_projection(
     """Os 12 meses a partir de `month`: previsto, parcelas dos cartões e orçamento, por
     mês e categoria, e as previsões do mês com o que já se realizou (em reais)."""
     with _gate(gate, fin.user_id), _errors():
-        result = forecast_cases.projection(fin, _calendar_month(month), today)
+        result = forecast_cases.projection(fin, calendar_month(month), today)
     return ProjectionOut(
         month=str(result.month),
         months=[

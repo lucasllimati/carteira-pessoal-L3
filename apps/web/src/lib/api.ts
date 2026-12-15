@@ -2423,6 +2423,8 @@ export type Given = {
   portfolio_name: string;
   email: string;
   allow_quotes: boolean;
+  /** Vê também os totais do mês em Finanças. */
+  allow_finance: boolean;
   created_at: string;
   last_viewed_at: string | null;
 };
@@ -2432,6 +2434,8 @@ export type Received = {
   owner_email: string;
   /** O dono deixou ver com cotações. */
   allow_quotes: boolean;
+  /** O dono deixou ver os totais do mês em Finanças. */
+  allow_finance: boolean;
   created_at: string;
 };
 export type SharedView = {
@@ -2494,6 +2498,7 @@ export const createShare = (body: {
   portfolio_id: string;
   email: string;
   allow_quotes: boolean;
+  allow_finance: boolean;
   password: string;
   code?: string;
 }) => postJson<{ id: string }>("/shares", body);
@@ -2503,6 +2508,25 @@ export const removeShare = (id: string) =>
 /** Cada pedido fica registrado na conta do dono. */
 export const getSharedView = (id: string, quotes: boolean) =>
   request<SharedView>(`/shared/${encodeURIComponent(id)}${quotes ? "?quotes=true" : ""}`);
+
+/** Finanças de outra pessoa (ADR 0026): só somas, sem lançamentos nem nomes de contas. */
+export type SharedFinance = {
+  month: string;
+  /** `cards` negativo = a pagar. */
+  balances: { currency: CurrencyCode; cash: string; cards: string }[];
+  /** O mês, uma linha por moeda. */
+  flows: import("./finance").FinanceMonthFlow[];
+  /** `name` nulo = sem categoria. */
+  categories: {
+    name: string | null;
+    kind: "expense" | "income";
+    currency: CurrencyCode;
+    total: string;
+  }[];
+};
+/** Cada pedido fica registrado na conta do dono. */
+export const getSharedFinance = (id: string, month: string) =>
+  request<SharedFinance>(`/shared/${encodeURIComponent(id)}/finance?month=${month}`);
 
 // Visão consolidada da família (ADR 0021): o que é seu somado ao que compartilharam.
 export type FamilyClass = {

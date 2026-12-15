@@ -345,6 +345,7 @@ Carteira compartilhada só para ver (desde a 0033).
 | user_id / portfolio_id | UUID | não | P3 | Dono e carteira (FK composta, cascade) |
 | viewer_id | UUID | não | P3 | Quem pode ver (FK, cascade); diferente do dono (check) |
 | allow_quotes | BOOLEAN | não | P3 | Permite consultar cotação para quem vê |
+| allow_finance | BOOLEAN | não | P3 | Permite ver os totais do mês em Finanças (ADR 0026, desde a 0049); desligado por padrão |
 | last_viewed_at | TIMESTAMPTZ | sim | P2 | Última visualização |
 | created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
 

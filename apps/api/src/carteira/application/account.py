@@ -79,7 +79,8 @@ EXPORT_FORMAT: Final = "carteira-export"
 #      tamanho e data; o conteúdo se baixa na tela).
 # v30: + passkeys (`passkeys`: nome, quando, último uso, sincronizada; nunca a chave).
 # v31: + valor por cota dos proventos (`income_events.per_share`, ADR 0023).
-EXPORT_VERSION: Final = 31
+# v32: + permissão de ver os totais de Finanças nos acessos dados (ADR 0026).
+EXPORT_VERSION: Final = 32
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -196,6 +197,7 @@ def _shares_export(shares: ShareRepository, user_id: uuid.UUID) -> dict[str, Jso
                 "portfolio_id": str(entry.row.portfolio_id),
                 "viewer_email": entry.email,
                 "allow_quotes": entry.row.allow_quotes,
+                "allow_finance": entry.row.allow_finance,
                 "created_at": entry.row.created_at.isoformat(),
                 "last_viewed_at": None
                 if entry.row.last_viewed_at is None
