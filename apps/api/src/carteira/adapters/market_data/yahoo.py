@@ -1,8 +1,10 @@
 """Cotações pelo endpoint público de gráficos do Yahoo Finance.
 
 - Ações/FIIs/ETFs da B3 (posição em BRL): símbolo `TICKER.SA`; exterior (USD): `TICKER`.
-- Cripto conhecida (`domain.portfolio.classes.crypto_pair`): o par na moeda do ativo
-  (`BTC` em real = `BTC-BRL`, `ETH` em dólar = `ETH-USD`; `BTC-USD` fica como está).
+- Cripto conhecida (`domain.portfolio.classes.crypto_base`): sempre o par em dólar
+  (`ETH-USD`). Na carteira em real, vezes o dólar (`BRL=X`): em dezembro de 2026 o Yahoo
+  deixou de responder aos pares em real (`BTC-BRL` = 404). No histórico vale o dólar do
+  dia ou, no fim de semana e em feriado, o último antes (`_rate_day`).
 - Indicadores do mercado (`get_symbols`, porta `MarketIndicatorProvider`): símbolo do
   provedor como está (`BRL=X`, `^BVSP`), só os de `MARKET_SYMBOLS` e no formato
   `_VALID_MARKET_SYMBOL` (defesa em profundidade: a lista já é fixa no servidor).
@@ -27,12 +29,13 @@ import json
 import logging
 import re
 import time
+from bisect import bisect_right
 from collections import OrderedDict
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import FIRST_EXCEPTION, Future, ThreadPoolExecutor, wait
 from datetime import UTC, date, datetime, timedelta
 from datetime import time as day_time
-from decimal import ROUND_HALF_EVEN, Decimal
+from decimal import ROUND_HALF_EVEN, Decimal, localcontext
 from http.cookiejar import CookieJar, DefaultCookiePolicy
 from threading import Lock
 from urllib.parse import quote as url_quote
@@ -41,8 +44,8 @@ import httpx
 
 from carteira.adapters.market_data.yahoo_history import parse_closes, parse_dividends
 from carteira.domain.market import Quote
-from carteira.domain.money import Currency, Money
-from carteira.domain.portfolio.classes import crypto_pair
+from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency, Money
+from carteira.domain.portfolio.classes import crypto_base
 
 BASE_URL = "https://query1.finance.yahoo.com/v8/finance/chart/"
 MAX_QUOTED_TICKERS = 100
@@ -110,17 +113,91 @@ type _CacheKey = tuple[str, str, Currency]
 # Índices de comparação (ADR 0015): pedidos como estão, sem `.SA`. Lista fechada: o
 # símbolo não vem da pessoa.
 INDEX_SYMBOLS = frozenset({"^BVSP", "^GSPC", "BRL=X"})
+DOLLAR = "BRL=X"
+# No Yahoo, estas têm um número no código (conferido em 15/12/2026): sem ele, 404.
+_CRYPTO_SYMBOLS = {"POL": "POL28321", "UNI": "UNI7083"}
+# Cripto negocia todo dia e o câmbio não: fim de semana e feriados prolongados.
+MAX_FX_GAP_DAYS = 7
+# O câmbio de um dia útil pode demorar; menos que o `SETTLE_DAYS` de quem grava.
+MAX_FX_DELAY_DAYS = 2
+_FRIDAY = 4
 
 
 def _ticker_symbol(ticker: str, currency: Currency) -> str:
-    """Símbolo no Yahoo de um ativo da carteira: B3 (BRL) com `.SA`; cripto como par na
-    moeda do ativo (BTC em real = BTC-BRL); exterior e índices de comparação como estão."""
+    """Símbolo no Yahoo de um ativo da carteira: B3 (BRL) com `.SA`; cripto como par em
+    dólar (BTC = BTC-USD); exterior e índices de comparação como estão."""
     if ticker in INDEX_SYMBOLS:
         return ticker
-    pair = crypto_pair(ticker, currency)
-    if pair is not None:
-        return pair
+    base = crypto_base(ticker)
+    if base is not None:
+        return f"{_CRYPTO_SYMBOLS.get(base, base)}-{Currency.USD.value}"
     return f"{ticker}.SA" if currency is Currency.BRL else ticker
+
+
+def _needs_dollar(ticker: str, currency: Currency) -> bool:
+    """Cripto na carteira em real: o preço vem em dólar e é convertido aqui."""
+    return currency is Currency.BRL and crypto_base(ticker) is not None
+
+
+def _in_reais(ticker: str, asset: Quote, dollar: Quote) -> Quote | None:
+    """Cotação em dólar vezes o câmbio. A variação do dia junta as duas, e a do câmbio só
+    conta se for do mesmo dia (no sábado, a do dólar é a de sexta). Câmbio velho: nada."""
+    if asset.as_of - dollar.as_of > timedelta(days=MAX_FX_GAP_DAYS):
+        return None
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        price = asset.price.amount * dollar.price.amount
+        if not MIN_PRICE <= price < MAX_PRICE:
+            return None
+        change = asset.day_change_pct
+        if change is not None and asset.as_of.date() == dollar.as_of.date():
+            if dollar.day_change_pct is None:
+                change = None
+            else:
+                change = _change_pct(
+                    ((1 + change / 100) * (1 + dollar.day_change_pct / 100) - 1) * 100
+                )
+        return Quote(
+            ticker=ticker,
+            price=Money(price.quantize(PRICE_STEP, rounding=ROUND_HALF_EVEN), Currency.BRL),
+            day_change_pct=change,
+            as_of=min(asset.as_of, dollar.as_of),
+        )
+
+
+def _rate_day(day: date, days: Sequence[date]) -> date | None:
+    """O dia do câmbio que vale para `day` (`days` em ordem), ou `None` se ainda não dá
+    para saber: um dia útil sem câmbio pode ser feriado ou só atraso do provedor, e o
+    preço gravado não é corrigido depois. É feriado se já existe câmbio mais novo."""
+    index = bisect_right(days, day) - 1
+    if index < 0:
+        return None
+    gap = (day - days[index]).days
+    weekend = gap <= day.weekday() - _FRIDAY  # sábado ou domingo, com o de sexta
+    holiday = days[-1] > day and gap <= MAX_FX_GAP_DAYS
+    return days[index] if gap == 0 or weekend or holiday else None
+
+
+def _closes_in_reais(
+    asset: Mapping[date, Decimal], dollar: Mapping[date, Decimal], today: date
+) -> dict[date, Decimal] | None:
+    """Fechamentos em dólar vezes o câmbio do dia (`_rate_day`). Antes do primeiro câmbio,
+    o dia sai; nos últimos dias, espera o câmbio chegar. Câmbio com buraco é falha: quem
+    guarda o histórico marcaria o período como buscado e o buraco ficaria para sempre."""
+    days = sorted(dollar)
+    result: dict[date, Decimal] = {}
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        for day, close in asset.items():
+            if day < days[0]:
+                continue
+            rate_day = _rate_day(day, days)
+            if rate_day is None:
+                if (today - day).days > MAX_FX_DELAY_DAYS:
+                    return None
+                continue
+            price = close * dollar[rate_day]
+            if MIN_PRICE <= price < MAX_PRICE:
+                result[day] = price.quantize(PRICE_STEP, rounding=ROUND_HALF_EVEN)
+    return result or None
 
 
 def _no_cookies() -> CookieJar:
@@ -144,6 +221,9 @@ class YahooQuoteProvider:
         # Chave (tipo, nome, moeda): ticker da carteira e símbolo de mercado não se misturam.
         self._cache: OrderedDict[_CacheKey, tuple[float, Quote | None]] = OrderedDict()
         self._lock = Lock()
+        # Histórico do câmbio: (quando, de, até, fechamentos).
+        self._dollar: tuple[float, date, date, Mapping[date, Decimal]] | None = None
+        self._dollar_lock = Lock()
 
     def get_quotes(self, tickers: Mapping[str, Currency]) -> dict[str, Quote]:
         wanted = [(t, c) for t, c in sorted(tickers.items()) if _VALID_TICKER.fullmatch(t)]
@@ -237,6 +317,8 @@ class YahooQuoteProvider:
     def _dividends_one(
         self, ticker: str, currency: Currency, start: date, end: date, deadline: float
     ) -> list[tuple[date, Decimal]] | None:
+        if crypto_base(ticker) is not None:
+            return []  # cripto não paga dividendo: nada a perguntar
         symbol = _ticker_symbol(ticker, currency)
         params = {
             "period1": str(_epoch(start - timedelta(days=1))),
@@ -265,7 +347,39 @@ class YahooQuoteProvider:
     def _history_one(
         self, ticker: str, currency: Currency, start: date, end: date, deadline: float
     ) -> dict[date, Decimal] | None:
+        if not _needs_dollar(ticker, currency):
+            return self._closes(_ticker_symbol(ticker, currency), currency, start, end, deadline)
         symbol = _ticker_symbol(ticker, currency)
+        asset = self._closes(symbol, Currency.USD, start, end, deadline)
+        if not asset:
+            return asset
+        since = start - timedelta(days=MAX_FX_GAP_DAYS)
+        dollar = self._dollar_closes(since, end, deadline)
+        # Sem o câmbio é falha (tenta de novo depois), não "ativo sem histórico".
+        return _closes_in_reais(asset, dollar, datetime.now(tz=UTC).date()) if dollar else None
+
+    def _dollar_closes(
+        self, start: date, end: date, deadline: float
+    ) -> Mapping[date, Decimal] | None:
+        """O histórico do câmbio, um download para todas as criptos do mesmo pedido."""
+        if not self._dollar_lock.acquire(timeout=max(0.0, deadline - time.monotonic())):
+            raise _DeadlineError
+        try:
+            if self._dollar is not None:
+                at, low, high, closes = self._dollar
+                fresh = time.monotonic() - at < CACHE_TTL_SECONDS
+                if fresh and low <= start and high >= end:
+                    return closes
+            found = self._closes(DOLLAR, Currency.BRL, start, end, deadline)
+            if found:
+                self._dollar = (time.monotonic(), start, end, found)
+            return found
+        finally:
+            self._dollar_lock.release()
+
+    def _closes(
+        self, symbol: str, currency: Currency, start: date, end: date, deadline: float
+    ) -> dict[date, Decimal] | None:
         params = {
             # Um dia de folga nas pontas: o dia da bolsa não é o dia UTC.
             "period1": str(_epoch(start - timedelta(days=1))),
@@ -289,21 +403,33 @@ class YahooQuoteProvider:
         except _DeadlineError:
             raise  # prazo da tela, não falha do ativo
         except Exception as exc:  # borda com terceiro: qualquer resposta estranha = falha
-            logger.debug("history failed for %s: %s", ticker, type(exc).__name__)
+            logger.debug("history failed for %s: %s", symbol, type(exc).__name__)
             return None
 
     def _get_one(self, ticker: str, currency: Currency, deadline: float) -> Quote | None:
         return self._cached(
-            ("ticker", ticker, currency), lambda: self._fetch(ticker, currency, deadline)
+            ("ticker", ticker, currency), lambda: self._fetch(ticker, currency, deadline), deadline
         )
 
     def _get_market(self, symbol: str, currency: Currency, deadline: float) -> Quote | None:
         return self._cached(
             ("market", symbol, currency),
             lambda: self._fetch_symbol(symbol, currency, deadline, symbol),
+            deadline,
         )
 
-    def _cached(self, key: _CacheKey, load: Callable[[], Quote | None]) -> Quote | None:
+    def _get_dollar(self, deadline: float) -> Quote | None:
+        """O câmbio da conversão, com a guarda de falha curta das cotações: um erro na faixa
+        do mercado (5 minutos) não tira a cotação das criptos."""
+        return self._cached(
+            ("fx", DOLLAR, Currency.BRL),
+            lambda: self._fetch_symbol(DOLLAR, Currency.BRL, deadline, DOLLAR),
+            deadline,
+        )
+
+    def _cached(
+        self, key: _CacheKey, load: Callable[[], Quote | None], deadline: float
+    ) -> Quote | None:
         """Cotação do cache (60 s, falha também) ou do provedor; falha vira `None`.
 
         Prazo estourado não fica no cache: a próxima tela tenta de novo.
@@ -323,6 +449,8 @@ class YahooQuoteProvider:
             return None
         except Exception as exc:
             logger.debug("quote failed for %s: %s", key[1], type(exc).__name__)
+            if time.monotonic() > deadline:
+                return None  # a rede estourou junto com o prazo: também não é falha do ativo
             quote = None
         with self._lock:
             self._cache[key] = (now, quote)
@@ -332,7 +460,16 @@ class YahooQuoteProvider:
         return quote
 
     def _fetch(self, ticker: str, currency: Currency, deadline: float) -> Quote | None:
-        return self._fetch_symbol(_ticker_symbol(ticker, currency), currency, deadline, ticker)
+        symbol = _ticker_symbol(ticker, currency)
+        if not _needs_dollar(ticker, currency):
+            return self._fetch_symbol(symbol, currency, deadline, ticker)
+        asset = self._fetch_symbol(symbol, Currency.USD, deadline, ticker)
+        if asset is None:
+            return None
+        dollar = self._get_dollar(deadline)
+        if dollar is None and time.monotonic() > deadline:
+            raise _DeadlineError  # faltou tempo para o câmbio: não guarda como falha
+        return None if dollar is None else _in_reais(ticker, asset, dollar)
 
     def _fetch_symbol(
         self, symbol: str, currency: Currency, deadline: float, key: str

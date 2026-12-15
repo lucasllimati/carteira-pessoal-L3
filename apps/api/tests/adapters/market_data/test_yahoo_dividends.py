@@ -101,3 +101,16 @@ def test_future_ex_date_is_skipped_without_failing_the_asset() -> None:
     found, _ = dividends_of(body([(date(2025, 3, 3), 0.1), (date(2100, 1, 4), 0.2)]))
 
     assert found == [(date(2025, 3, 3), Decimal("0.10000000"))]
+
+
+def test_crypto_has_no_dividends_and_nothing_is_asked() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(404)
+
+    yahoo = YahooQuoteProvider(client=httpx.Client(transport=httpx.MockTransport(handler)))
+
+    assert yahoo.dividends({"BTC": (BRL, START, END)}) == {"BTC": []}
+    assert seen == []

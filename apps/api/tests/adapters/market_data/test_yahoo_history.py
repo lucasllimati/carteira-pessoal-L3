@@ -8,7 +8,7 @@ from decimal import Decimal
 import httpx
 import pytest
 
-from carteira.adapters.market_data.yahoo import YahooQuoteProvider
+from carteira.adapters.market_data.yahoo import YahooQuoteProvider, _closes_in_reais
 from carteira.domain.money import Currency
 
 BRL = Currency.BRL
@@ -221,3 +221,70 @@ def test_the_ibovespa_symbol_is_asked_as_is_but_other_symbols_are_not() -> None:
     assert set(result) == {"^BVSP"}
     [request] = seen
     assert request.url.raw_path.decode().startswith("/v8/finance/chart/%5EBVSP")
+
+
+def crypto_closes(dollar: httpx.Response) -> dict[date, Decimal] | None:
+    """BTC de quinta (2/jan/2025) a domingo, com o câmbio de `dollar`."""
+    days = [date(2025, 1, day) for day in (2, 3, 4, 5)]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if "BRL" in request.url.path:
+            return dollar
+        assert request.url.path.endswith("/BTC-USD")
+        return httpx.Response(200, content=history(days, [100, 110, 120, 130], currency="USD"))
+
+    yahoo, _ = provider(handler)
+    return yahoo.daily_closes({"BTC": (BRL, date(2025, 1, 2), date(2025, 1, 31))})["BTC"]
+
+
+def test_crypto_in_reais_uses_the_rate_of_the_day_or_the_last_one_before() -> None:
+    rates = history([date(2024, 12, 31), date(2025, 1, 3)], [6, 5])
+
+    assert crypto_closes(httpx.Response(200, content=rates)) == {
+        date(2025, 1, 2): Decimal(600),  # o de 31/12
+        date(2025, 1, 3): Decimal(550),
+        date(2025, 1, 4): Decimal(600),  # sábado e domingo: o de sexta
+        date(2025, 1, 5): Decimal(650),
+    }
+
+
+def test_crypto_without_a_recent_rate_is_not_invented() -> None:
+    assert crypto_closes(httpx.Response(500)) is None  # falha: tenta de novo depois
+    assert crypto_closes(httpx.Response(404)) is None
+    stalled = history([date(2024, 12, 26)], [6])
+    assert crypto_closes(httpx.Response(200, content=stalled)) is None
+
+
+def test_a_late_rate_is_waited_for_and_a_hole_is_a_failure() -> None:
+    """Auditoria: o que é gravado não se corrige, então dia útil sem câmbio não se chuta."""
+    monday, tuesday = date(2026, 12, 14), date(2026, 12, 15)
+    asset = {monday: Decimal(100), tuesday: Decimal(100)}
+    late = {monday: Decimal(5)}
+
+    assert _closes_in_reais(asset, late, date(2026, 12, 16)) == {monday: Decimal(500)}
+    assert _closes_in_reais(asset, late, date(2026, 12, 18)) is None  # não é mais atraso
+    # Feriado: já existe câmbio depois dele.
+    holiday = {monday: Decimal(5), date(2026, 12, 16): Decimal(6)}
+    assert _closes_in_reais(asset, holiday, date(2026, 12, 17)) == {
+        monday: Decimal(500),
+        tuesday: Decimal(500),
+    }
+    # Sábado com o câmbio de sexta ainda sem chegar não usa o de quinta.
+    saturday, thursday = date(2026, 12, 12), date(2026, 12, 10)
+    assert _closes_in_reais({saturday: Decimal(1)}, {thursday: Decimal(5)}, monday) is None
+
+
+def test_the_rate_is_downloaded_once_for_all_cryptos() -> None:
+    days = [date(2025, 1, 2), date(2025, 1, 3)]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        currency = "BRL" if "BRL" in request.url.path else "USD"
+        return httpx.Response(200, content=history(days, [5, 5], currency=currency))
+
+    yahoo, seen = provider(handler)
+    period = (BRL, date(2025, 1, 2), date(2025, 1, 31))
+
+    found = yahoo.daily_closes({"BTC": period, "ETH": period, "SOL": period})
+
+    assert all(closes == {day: Decimal(25) for day in days} for closes in found.values())
+    assert sum("BRL" in request.url.path for request in seen) == 1
