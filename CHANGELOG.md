@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.80.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.79.1...v1.80.0) (2026-12-15)
+
+
+### Features
+
+* **income:** grava os proventos achados no histórico do Yahoo ([46261ae](https://github.com/lucasllimati/carteira-pessoal-L3/commit/46261ae04e07f8857ad30b0bdb286bd798cbc862))
+* **income:** record the income found in the Yahoo history ([616ea73](https://github.com/lucasllimati/carteira-pessoal-L3/commit/616ea7366e072a7b60f99dd2c049ce6827bf5bed))
+
+
+### Bug Fixes
+
+* **income:** match dismissed estimates around holidays ([916c34c](https://github.com/lucasllimati/carteira-pessoal-L3/commit/916c34c8a113fdd5915cd4c3ef1c699927dcae8d))
+
 ## [1.79.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.79.0...v1.79.1) (2026-12-15)
 
 
