@@ -459,20 +459,27 @@ export type SheetTrade = Pick<
   TradeItem,
   "trade_date" | "ticker" | "side" | "quantity" | "unit_price" | "fees" | "currency"
 >;
-export type SheetChange = {
+export type SheetIncome = Pick<
+  IncomeEventItem,
+  "pay_date" | "ex_date" | "ticker" | "kind" | "per_share" | "quantity" | "currency"
+> & {
+  /** `null` em quem é por cota: o total sai da posição, ao gravar. */
+  amount: string | null;
+};
+export type SheetChange<T> = {
   key: string;
   line: number | null;
-  before: SheetTrade | null;
-  after: SheetTrade | null;
+  before: T | null;
+  after: T | null;
 };
 /** `items` traz no máximo 500; `total` conta todos. */
-export type SheetGroup = { total: number; items: SheetChange[] };
-export type SheetPreview = {
-  fingerprint: string;
-  updates: SheetGroup;
-  creates: SheetGroup;
+export type SheetGroup<T> = { total: number; items: SheetChange<T>[] };
+/** Uma aba da planilha comparada com a carteira. */
+export type SheetTab<T> = {
+  updates: SheetGroup<T>;
+  creates: SheetGroup<T>;
   /** Estão na carteira e não na planilha. */
-  missing: SheetGroup;
+  missing: SheetGroup<T>;
   unchanged: number;
   unknown_ids: number;
   can_delete_missing: boolean;
@@ -480,9 +487,22 @@ export type SheetPreview = {
   errors: LineError[];
   error_total: number;
 };
-export type SheetApplied = { updated: number; created: number; deleted: number };
+export type SheetPreview = SheetTab<SheetTrade> & {
+  fingerprint: string;
+  /** `null` quando o arquivo não tem a aba de proventos. `derived_ignored`: por cota com
+   * quantidade ou total mudados, que não são usados. */
+  income: (SheetTab<SheetIncome> & { derived_ignored: number }) | null;
+};
+export type SheetApplied = {
+  updated: number;
+  created: number;
+  deleted: number;
+  income_updated: number;
+  income_created: number;
+  income_deleted: number;
+};
 
-/** Compras e vendas da carteira em uso, para editar e enviar de volta. */
+/** A carteira em uso, para editar e enviar de volta: o Excel leva também os proventos. */
 export async function downloadTradeSheet(format: SheetFormat): Promise<ExportedFile> {
   const response = await send(`/trades/sheet?file_format=${format}`, { cache: "no-store" });
   return { blob: await response.blob(), fileName: attachmentName(response) };
@@ -498,13 +518,19 @@ export function previewTradeSheet(file: File): Promise<SheetPreview> {
 /** Grava o que foi conferido; 409 se a carteira mudou desde então. */
 export function applyTradeSheet(
   file: File,
-  choices: { fingerprint: string; skipped: string[]; deleteMissing: boolean },
+  choices: {
+    fingerprint: string;
+    skipped: string[];
+    deleteMissing: boolean;
+    deleteMissingIncome: boolean;
+  },
 ): Promise<SheetApplied> {
   const body = new FormData();
   body.append("file", file);
   body.append("fingerprint", choices.fingerprint);
   body.append("skipped", choices.skipped.join(","));
   body.append("delete_missing", String(choices.deleteMissing));
+  body.append("delete_missing_income", String(choices.deleteMissingIncome));
   return request<SheetApplied>("/trades/sheet", { method: "POST", body });
 }
 

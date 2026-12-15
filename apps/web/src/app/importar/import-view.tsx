@@ -179,7 +179,10 @@ export function ImportView() {
         <section className="bg-surface rounded-2xl p-5">
           <h2 className="font-display text-lg font-semibold">Editar na planilha</h2>
           <ol className="text-muted mt-2 mb-4 list-decimal space-y-1.5 pl-5">
-            <li>Baixe as compras e vendas desta carteira.</li>
+            <li>
+              Baixe a carteira. O Excel tem duas abas, Compras e vendas e Proventos; o CSV leva só a
+              primeira.
+            </li>
             <li>
               Mude o que quiser. Para incluir um lançamento, crie uma linha com a coluna{" "}
               <strong className="text-ink">id</strong> vazia; nas outras, não mexa no id.
@@ -189,7 +192,10 @@ export function ImportView() {
             </li>
           </ol>
           <SheetDownload />
-          <p className="text-muted mt-3">Proventos, eventos e renda fixa não vão nessa planilha.</p>
+          <p className="text-muted mt-3">
+            No provento por cota, mude o valor por cota: a quantidade e o total vêm da posição na
+            data com. Proventos estimados, eventos e renda fixa não vão nessa planilha.
+          </p>
         </section>
         <section className="bg-surface rounded-2xl p-5">
           <h2 className="font-display text-lg font-semibold">Excel da B3</h2>

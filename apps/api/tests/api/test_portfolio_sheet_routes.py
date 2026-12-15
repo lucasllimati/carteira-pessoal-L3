@@ -133,7 +133,8 @@ def test_ten_becomes_a_hundred_only_after_confirming(api: TestClient) -> None:
     assert (change["before"]["quantity"], change["after"]["quantity"]) == ("10", "100")
     assert trades(api)[0]["quantity"] == "10"  # conferir não grava
 
-    assert confirm(api, content, plan) == {"updated": 1, "created": 0, "deleted": 0}
+    done = confirm(api, content, plan)
+    assert [done[k] for k in ("updated", "created", "deleted")] == [1, 0, 0]
     [item] = trades(api)
     assert (item["id"], item["quantity"], item["unit_price"]) == (trade_id, "100", "150.25")
     # O mesmo arquivo de novo: nada a fazer.
@@ -472,7 +473,7 @@ def test_a_cut_excel_never_offers_to_delete(
     for day in ("10", "11", "12"):
         add(api, {**HGLG, "trade_date": f"2020-03-{day}"})
     content = download(api, "xlsx")
-    for module in ("xlsx", "portfolio_sheet.parser"):
+    for module in ("xlsx", "portfolio_sheet.tab"):
         monkeypatch.setattr(f"carteira.adapters.connectors.{module}.MAX_SCANNED_ROWS", 3)
 
     plan = preview(api, content, "c.xlsx")

@@ -1,4 +1,4 @@
-"""Planilha de compras e vendas da carteira: baixar, conferir a editada e gravar.
+"""Planilha da carteira: baixar, conferir a editada e gravar (compras, vendas e proventos).
 
 Sempre da pessoa da sessão e da carteira do header. `POST /trades/sheet/preview` não grava
 nada; `POST /trades/sheet` exige a impressão digital do que foi conferido (409 se mudou).
@@ -10,13 +10,16 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile, status
 from pydantic import BaseModel
 
+from carteira.adapters.connectors.base import ParseError
+from carteira.adapters.connectors.portfolio_sheet.income import SheetIncome
 from carteira.adapters.persistence.repositories import AuditRepository, LedgerRepository
 from carteira.api.deps import CurrentUserId, audit, ledger, require_web_client
-from carteira.api.formatting import money_out, plain
+from carteira.api.formatting import cents, money_out, plain
 from carteira.api.note_upload import slot
 from carteira.api.report_gate import ReportGate, get_sheet_gate
 from carteira.api.routes.portfolio import MAX_UPLOAD_BYTES, LineErrorOut
 from carteira.application import portfolio_sheet as sheets
+from carteira.application.income_sheet import IncomeChange, IncomePlan, derived_ignored
 from carteira.domain.errors import DomainError
 from carteira.domain.ledger import Trade
 
@@ -58,8 +61,44 @@ class SheetGroupOut(BaseModel):
     items: list[SheetChangeOut]
 
 
+class SheetIncomeOut(BaseModel):
+    pay_date: date
+    ex_date: date | None
+    ticker: str
+    kind: str
+    per_share: str | None
+    amount: str | None  # `None` em quem é por cota: sai da posição, ao gravar
+    quantity: str | None
+    currency: str
+
+
+class IncomeChangeOut(BaseModel):
+    key: str
+    line: int | None
+    before: SheetIncomeOut | None
+    after: SheetIncomeOut | None
+
+
+class IncomeGroupOut(BaseModel):
+    total: int
+    items: list[IncomeChangeOut]
+
+
+class IncomePreviewOut(BaseModel):
+    updates: IncomeGroupOut
+    creates: IncomeGroupOut
+    missing: IncomeGroupOut
+    unchanged: int
+    unknown_ids: int
+    can_delete_missing: bool
+    errors: list[LineErrorOut]
+    error_total: int
+    derived_ignored: int  # por cota com quantidade ou total mudados, que não são usados
+
+
 class SheetPreviewOut(BaseModel):
     fingerprint: str
+    income: IncomePreviewOut | None  # `None`: a planilha não tem a aba de proventos
     updates: SheetGroupOut
     creates: SheetGroupOut
     missing: SheetGroupOut  # na carteira, mas não na planilha
@@ -74,6 +113,9 @@ class SheetAppliedOut(BaseModel):
     updated: int
     created: int
     deleted: int
+    income_updated: int
+    income_created: int
+    income_deleted: int
 
 
 def _trade_out(trade: Trade | None) -> SheetTradeOut | None:
@@ -90,7 +132,7 @@ def _trade_out(trade: Trade | None) -> SheetTradeOut | None:
     )
 
 
-def _group(changes: tuple[sheets.SheetChange, ...]) -> SheetGroupOut:
+def _group(changes: tuple[sheets.TradeChange, ...]) -> SheetGroupOut:
     return SheetGroupOut(
         total=len(changes),
         items=[
@@ -102,6 +144,56 @@ def _group(changes: tuple[sheets.SheetChange, ...]) -> SheetGroupOut:
             )
             for change in changes[:MAX_LISTED]
         ],
+    )
+
+
+def _income_out(income: SheetIncome | None) -> SheetIncomeOut | None:
+    if income is None:
+        return None
+    return SheetIncomeOut(
+        pay_date=income.pay_date,
+        ex_date=income.ex_date,
+        ticker=income.ticker,
+        kind=income.kind.value,
+        per_share=plain(income.per_share) if income.per_share is not None else None,
+        amount=cents(income.amount) if income.amount is not None else None,
+        quantity=plain(income.quantity) if income.quantity is not None else None,
+        currency=income.currency,
+    )
+
+
+def _income_group(changes: tuple[IncomeChange, ...]) -> IncomeGroupOut:
+    return IncomeGroupOut(
+        total=len(changes),
+        items=[
+            IncomeChangeOut(
+                key=change.key,
+                line=change.line,
+                before=_income_out(change.before),
+                after=_income_out(change.after),
+            )
+            for change in changes[:MAX_LISTED]
+        ],
+    )
+
+
+def _errors_out(errors: tuple[ParseError, ...]) -> list[LineErrorOut]:
+    return [LineErrorOut(line=e.line, message=e.message) for e in errors]
+
+
+def _income_preview(plan: IncomePlan | None) -> IncomePreviewOut | None:
+    if plan is None:
+        return None
+    return IncomePreviewOut(
+        updates=_income_group(plan.updates),
+        creates=_income_group(plan.creates),
+        missing=_income_group(plan.missing),
+        unchanged=plan.unchanged,
+        unknown_ids=plan.unknown_ids,
+        can_delete_missing=plan.can_delete_missing,
+        errors=_errors_out(plan.errors),
+        error_total=plan.error_total,
+        derived_ignored=derived_ignored(plan),
     )
 
 
@@ -126,7 +218,8 @@ def download_sheet(
 ) -> Response:
     with slot(gate, user_id, _WAITING):
         content = sheets.export_sheet(repo, audit_repo, user_id, file_format)
-    name = f"compras-e-vendas-{datetime.now(UTC).date().isoformat()}.{file_format}"
+    kind = "carteira" if file_format == "xlsx" else "compras-e-vendas"
+    name = f"{kind}-{datetime.now(UTC).date().isoformat()}.{file_format}"
     return Response(
         content,
         media_type=_MEDIA[file_format],
@@ -149,16 +242,18 @@ def preview_sheet(
         raise _unprocessable(str(exc)) from None
     except ArithmeticError:
         raise _unprocessable("Valores do arquivo fora do intervalo aceito.") from None
+    trades = plan.trades
     return SheetPreviewOut(
         fingerprint=plan.fingerprint,
-        updates=_group(plan.updates),
-        creates=_group(plan.creates),
-        missing=_group(plan.missing),
-        unchanged=plan.unchanged,
-        unknown_ids=plan.unknown_ids,
-        can_delete_missing=plan.can_delete_missing,
-        errors=[LineErrorOut(line=e.line, message=e.message) for e in plan.errors],
-        error_total=plan.error_total,
+        income=_income_preview(plan.income),
+        updates=_group(trades.updates),
+        creates=_group(trades.creates),
+        missing=_group(trades.missing),
+        unchanged=trades.unchanged,
+        unknown_ids=trades.unknown_ids,
+        can_delete_missing=trades.can_delete_missing,
+        errors=_errors_out(trades.errors),
+        error_total=trades.error_total,
     )
 
 
@@ -173,6 +268,7 @@ def apply_sheet(
     fingerprint: Annotated[str, Form(pattern=r"^[0-9a-f]{64}$")],
     skipped: Annotated[str, Form(max_length=60_000, pattern=r"^[0-9a-z,]*$")] = "",
     delete_missing: Annotated[bool, Form()] = False,
+    delete_missing_income: Annotated[bool, Form()] = False,
 ) -> SheetAppliedOut:
     """`skipped`: chaves das linhas desmarcadas, separadas por vírgula."""
     content = _read(file)
@@ -186,6 +282,7 @@ def apply_sheet(
                 fingerprint=fingerprint,
                 skipped=[key for key in skipped.split(",") if key],
                 delete_missing=delete_missing,
+                delete_missing_income=delete_missing_income,
             )
     except sheets.SheetChangedError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from None
@@ -193,4 +290,11 @@ def apply_sheet(
         raise _unprocessable(str(exc)) from None
     except ArithmeticError:
         raise _unprocessable("Valores do arquivo fora do intervalo aceito.") from None
-    return SheetAppliedOut(updated=done.updated, created=done.created, deleted=done.deleted)
+    return SheetAppliedOut(
+        updated=done.trades.updated,
+        created=done.trades.created,
+        deleted=done.trades.deleted,
+        income_updated=done.income.updated,
+        income_created=done.income.created,
+        income_deleted=done.income.deleted,
+    )

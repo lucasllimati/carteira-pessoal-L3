@@ -16,6 +16,7 @@ from carteira.domain.portfolio.position import (
     Position,
     build_portfolio,
     positions_at,
+    quantities_at,
     replay,
 )
 
@@ -429,3 +430,28 @@ def test_positions_at_take_a_picture_at_the_end_of_each_date() -> None:
         {"ITSA4": Decimal(100)},
         {"ITSA4": Decimal(60)},
     ]
+
+
+def test_quantities_at_answers_only_the_asked_pairs() -> None:
+    def trade(day: date, ticker: str, side: TradeSide, quantity: int) -> Trade:
+        zero = Money(Decimal(0), Currency.BRL)
+        price = Money(Decimal(10), Currency.BRL)
+        return Trade(day, ticker, side, Decimal(quantity), price, zero)
+
+    entries = [
+        trade(date(2026, 1, 10), "ITSA4", TradeSide.BUY, 100),
+        trade(date(2026, 1, 10), "PETR4", TradeSide.BUY, 7),
+        trade(date(2026, 2, 10), "ITSA4", TradeSide.SELL, 100),
+    ]
+
+    held = quantities_at(
+        entries,
+        [
+            ("ITSA4", date(2026, 2, 10)),  # vendeu tudo no dia: sem posição
+            ("ITSA4", date(2026, 1, 10)),
+            ("ITSA4", date(2026, 1, 9)),
+            ("VALE3", date(2026, 2, 10)),
+        ],
+    )
+
+    assert held == {("ITSA4", date(2026, 1, 10)): Decimal(100)}

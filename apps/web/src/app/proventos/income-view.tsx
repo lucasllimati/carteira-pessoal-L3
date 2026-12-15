@@ -12,6 +12,7 @@ import { RevealGate } from "@/components/reveal-gate";
 import { LoadError } from "@/components/load-error";
 import { Modal } from "@/components/modal";
 import { usePortfolio } from "@/components/portfolio-provider";
+import { SheetDownload } from "@/components/sheet-download";
 import { ShowMore } from "@/components/show-more";
 import { PRIMARY } from "@/components/trade-form";
 import { useResource } from "@/components/use-resource";
@@ -149,6 +150,22 @@ export function IncomeView() {
             <AutoSyncPanel onDone={income.reload} />
             <YahooCheckPanel />
           </div>
+        </details>
+      )}
+      {income.state.kind === "ready" && income.state.data.events.length > 0 && (
+        <details className="bg-surface rounded-2xl p-5 sm:p-6">
+          <summary className="font-display cursor-pointer text-lg font-semibold">
+            Editar proventos na planilha
+          </summary>
+          <p className="text-muted mt-3 mb-4 max-w-prose text-sm">
+            Baixa a carteira em Excel, com os proventos na segunda aba. Depois de editar, envie o
+            arquivo em{" "}
+            <Link href="/importar" className="text-ink font-medium underline underline-offset-4">
+              Importar investimentos
+            </Link>
+            : você confere o antes e o depois antes de gravar.
+          </p>
+          <SheetDownload excelOnly />
         </details>
       )}
 

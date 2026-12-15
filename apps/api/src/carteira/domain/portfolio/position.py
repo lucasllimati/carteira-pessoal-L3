@@ -324,6 +324,32 @@ def positions_at(
     return pictures
 
 
+def quantities_at(
+    entries: Iterable[LedgerEntry], wanted: Iterable[tuple[str, date]]
+) -> dict[tuple[str, date], Decimal]:
+    """Quantidade de cada ativo pedido no fim da data dele (ausente = sem posição).
+
+    Uma passada só e sem guardar fotos: custa lançamentos mais pares, não ativos vezes
+    datas como `positions_at`.
+    """
+    by_day: defaultdict[date, set[str]] = defaultdict(set)
+    for ticker, day in wanted:
+        by_day[day].add(ticker)
+    held: dict[tuple[str, date], Decimal] = {}
+    pending = _ordered(entries)
+    engine = _Engine(pending)
+    index = 0
+    for day in sorted(by_day):
+        while index < len(pending) and _date_and_rank(pending[index])[0] <= day:
+            engine.apply(pending[index])
+            index += 1
+        for ticker in by_day[day]:
+            position = engine.positions.get(ticker)
+            if position is not None and position.quantity > 0:
+                held[(ticker, day)] = position.quantity
+    return held
+
+
 def apply_candidates(
     existing: Sequence[LedgerEntry], candidates: Sequence[LedgerEntry]
 ) -> CandidateOutcome:

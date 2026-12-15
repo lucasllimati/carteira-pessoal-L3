@@ -21,8 +21,7 @@ from carteira.adapters.persistence.repositories import (
     LedgerRepository,
     to_income_event,
 )
-from carteira.application.dedupe import first_free_key, income_fields
-from carteira.application.income_per_share import held_on
+from carteira.application.dedupe import first_free_key, free_keys, income_fields
 from carteira.application.limits import (
     MAX_IMPORT_EXCLUSIONS_PER_USER,
     MAX_INCOME_PER_USER,
@@ -48,6 +47,7 @@ from carteira.domain.income import (
     yield_on_cost,
 )
 from carteira.domain.money import Currency, Money
+from carteira.domain.portfolio.position import quantities_at
 from carteira.domain.ticker_alias import resolve
 
 KIND_LABEL = {
@@ -86,7 +86,7 @@ def per_share_event(  # noqa: PLR0917 - os campos do provento
     ledger_repo.lock_user(user_id)
     code = resolve(ledger_repo.ticker_aliases(user_id), ticker.strip().upper())
     entries = ledger_of_tickers(ledger_repo, user_id, {code})
-    quantity = held_on(entries, [(code, ex_date)]).get((code, ex_date), Decimal(0))
+    quantity = quantities_at(entries, [(code, ex_date)]).get((code, ex_date), Decimal(0))
     if quantity <= 0:
         raise DomainError(
             f"Na data com ({ex_date:%d/%m/%Y}) você não tinha cotas de {code} nesta carteira."
@@ -254,6 +254,36 @@ def _income_summary(row: IncomeEventRow, event: IncomeEvent) -> str:
     return f"{event.ticker} {KIND_LABEL[event.kind]} em {event.pay_date:%d/%m/%Y}{origin}"
 
 
+def change_rows(
+    income_repo: IncomeRepository,
+    ledger_repo: LedgerRepository,
+    user_id: uuid.UUID,
+    edits: Sequence[tuple[IncomeEventRow, IncomeEvent]],
+) -> list[IncomeEvent]:
+    """Corrige proventos no lugar, sob a trava da pessoa. O do arquivo mantém a chave; o
+    manual ganha a chave dos campos novos (as antigas do lote são soltas antes, como em
+    `trades.change_rows`). Devolve cada um com o código de hoje."""
+    if not edits:
+        return []
+    mapping = ledger_repo.ticker_aliases(user_id)
+    rows = [(row, _original(row, event, mapping)) for row, event in edits]
+    manual = [(row, event) for row, event in rows if row.import_id is None]
+    income_repo.release_keys(user_id, [row for row, _ in manual])
+    keys = free_keys(
+        [income_fields(event) for _, event in manual],
+        lambda wanted: income_repo.existing_keys(user_id, wanted),
+    )
+    new_key = {row.id: key for (row, _), key in zip(manual, keys, strict=True)}
+    income_repo.edit_rows(user_id, [(row, event, new_key.get(row.id)) for row, event in rows])
+    ledger_repo.reapply_aliases(user_id, {event.ticker for _, event in rows})
+    today = renamed([event for _, event in rows], mapping)
+    # O real mudou de ativo, tipo ou data: o estimado que ele cobre agora sai (ADR 0011).
+    income_repo.remove_auto(
+        user_id, [(event.ticker, event.kind, event.pay_date) for event in today]
+    )
+    return today
+
+
 def update_income(  # noqa: PLR0917 - repositórios + dados da mudança
     income_repo: IncomeRepository,
     ledger_repo: LedgerRepository,
@@ -276,19 +306,7 @@ def update_income(  # noqa: PLR0917 - repositórios + dados da mudança
         )
     if row.import_id is not None and event.per_share is not None:
         raise DomainError("Provento do extrato fica com o valor recebido: informe o total.")
-    mapping = ledger_repo.ticker_aliases(user_id)
-    event = _original(row, event, mapping)
-    key = None
-    if row.import_id is None:
-        key = first_free_key(
-            income_fields(event),
-            lambda keys: income_repo.existing_keys(user_id, keys) - {row.dedupe_key},
-        )
-    income_repo.edit(user_id, row, event, key)
-    ledger_repo.reapply_aliases(user_id, {event.ticker})
-    [today] = renamed([event], mapping)
-    # O real mudou de ativo, tipo ou data: o estimado que ele cobre agora sai (ADR 0011).
-    income_repo.remove_auto(user_id, [(today.ticker, today.kind, today.pay_date)])
+    [today] = change_rows(income_repo, ledger_repo, user_id, [(row, event)])
     audit.record(user_id, "income.updated", _income_summary(row, today))
 
 
