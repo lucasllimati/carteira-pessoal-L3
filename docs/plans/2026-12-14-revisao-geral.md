@@ -71,13 +71,13 @@ Logo abaixo do top 10, por risco antes de liberar para a família:
 | --- | --- | --- | --- | --- |
 | O texto de privacidade diz "no seu computador" (`auth-screen.tsx:139,216`, `account-view.tsx:363`). O app vai rodar pelo Cloudflare Tunnel. | U | alta | P | **Decisão do dono:** redação nova. |
 | No celular, a Visão geral põe o Hero baixo, "Próximos 7 dias" tarde e Proventos depois de Oportunidades. | UX | alta | M | Reordenar no celular: Hero, 7 dias, proventos, oportunidades. |
-| Em Finanças, as abas Contas e Importar ficam por último, e "Saldo inicial" e "Saldo do dia" confundem. | U | média | P | Contas primeiro e rótulos com exemplo. |
+| Em Finanças, as abas Contas e Importar ficam por último, e "Saldo inicial" e "Saldo do dia" confundem. | U | média | P | Feito: Contas e Importar extrato logo depois do Resumo e rótulos com exemplo. |
 | Os textos de cartões, terceiros e transferência são técnicos. | U | média | M | Revisão com `design:ux-copy`. |
 | Não dá para ignorar uma linha importada nem restaurar o que foi excluído (ver DE-6). | U, DE | média | M | **Feito** (trazer de volta): ao reenviar o arquivo, o app diz quantas linhas dele foram excluídas e oferece "Trazer de volta". Guardamos só a chave da linha, sem valores, então não há lista com os dados. Para ignorar uma linha, basta excluí-la depois de importar. |
-| Os quatro tipos de meta confundem, e o número mágico não tem exemplo. | U | média | M | Ajuda com exemplo em cada tipo. |
+| Os quatro tipos de meta confundem, e o número mágico não tem exemplo. | U | média | M | Feito: "Qual meta usar?" em Patrimônio e Metas. |
 | A Família não vê Finanças. | U | média | G | **Decisão do dono.** |
 | A primeira entrada não pergunta qual tela abrir. | U | média | M | Escolher a tela inicial na primeira entrada. |
-| O aviso de cadastro fechado só aparece no fim, e falta "esqueci a senha" na tela de entrada. | U | média | P | Aviso no início e link explicando a redefinição pelo administrador. |
+| O aviso de cadastro fechado só aparece no fim, e falta "esqueci a senha" na tela de entrada. | U | média | P | Feito: aviso antes do formulário; "Esqueci a senha" já explicava a redefinição. |
 | Há cartões fora do padrão `Card` e controles feitos à mão. | UX | média | M | Migrar para `Card` e para os botões padrão. |
 | Os esqueletos não têm `role`, e os estados vazios não têm ação. | UX | média | M | `role="status"` e uma ação em cada vazio. Esqueletos: feito (`Pulse` em `components/card.tsx`); falta a ação nos vazios. |
 | O texto verde de 12 px tem contraste perto de 4,0–4,4. Dados principais aparecem em 12 px, e as colunas têm 18 px no celular. | UX | baixa | P | Ajustar o token e o tamanho mínimo. |

@@ -106,11 +106,17 @@ const TERMS: [string, string][] = [
   ["OFX", "Arquivo de extrato que o banco exporta (Money/Quicken). CSV e Excel também servem."],
   ["Categoria", "Em que o dinheiro foi gasto ou de onde veio."],
   ["Regra", "“Descrição contém X” põe o lançamento numa categoria sozinho."],
-  ["Transferência", "Dinheiro entre duas contas suas: não é gasto nem receita."],
+  [
+    "Transferência",
+    "Dinheiro entre duas contas suas, como pagar a fatura do cartão: não é gasto nem receita.",
+  ],
   ["Fatura", "As compras do cartão até o fechamento, pagas no vencimento."],
   ["Orçamento", "Quanto você quer gastar por mês numa categoria."],
   ["Previsão", "Um gasto que ainda vem: todo mês, de tempos em tempos ou uma vez."],
-  ["Para terceiros", "O que você pagou por alguém; a devolução na mesma categoria abate."],
+  [
+    "Para terceiros",
+    "O que você pagou por outra pessoa e vai receber de volta. Não conta como gasto seu.",
+  ],
 ];
 
 export function Glossary() {

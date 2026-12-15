@@ -233,7 +233,7 @@ function AccountForm({
     const negative = raw.startsWith("-");
     const opening = parseDecimalInput(negative ? raw.slice(1) : raw, 2);
     if (opening === null) {
-      setError(`Saldo inicial: ${DECIMAL_HINT}.`);
+      setError(`${card ? "Dívida antiga" : "Saldo no começo do dia"}: ${DECIMAL_HINT}.`);
       return;
     }
     if (!values.name.trim()) {
@@ -313,8 +313,9 @@ function AccountForm({
           </select>
         </label>
         <label className={LABEL}>
-          Saldo inicial
+          {card ? "Dívida antiga (com sinal de menos)" : "Saldo no começo do dia"}
           <input
+            aria-describedby="fin-saldo-dica"
             inputMode="decimal"
             value={values.opening_balance}
             onChange={set("opening_balance")}
@@ -322,7 +323,7 @@ function AccountForm({
           />
         </label>
         <label className={LABEL}>
-          Saldo do dia
+          {card ? "Data dessa dívida" : "De que dia é esse saldo"}
           <input
             type="date"
             value={values.opening_date}
@@ -330,6 +331,11 @@ function AccountForm({
             className={FIELD}
           />
         </label>
+        <p id="fin-saldo-dica" className="text-muted text-xs sm:col-span-2">
+          {card
+            ? "A dívida antiga é só o que você já devia e não vai aparecer em nenhuma fatura importada. Exemplo: -350,00. Se vai importar todas as faturas, deixe 0,00."
+            : "O app parte desse saldo e soma os lançamentos desse dia em diante. Exemplo: se o extrato começa em 1º de março, informe quanto havia na conta antes do primeiro lançamento desse dia."}
+        </p>
         <label className={LABEL}>
           Moeda
           <select value={values.currency} onChange={set("currency")} className={FIELD}>
@@ -472,11 +478,15 @@ function Categories({
           receitas).
         </p>
         <p className="text-muted text-sm">
-          &quot;Não contar&quot; tira a categoria dos totais de gasto e receita (use no dinheiro que
-          foi para investimentos); o saldo da conta continua certo. Pagou algo para alguém e vai
-          receber de volta? Ponha a compra em &quot;Para terceiros (a receber)&quot; e, quando a
-          pessoa devolver, o Pix recebido na mesma categoria: um abate o outro (não vira gasto nem
-          receita), e o que sobrar é o que ainda te devem.
+          <strong className="text-ink">Dinheiro que foi para investimentos:</strong> use &quot;Não
+          contar&quot; na categoria. Ela sai dos gastos e das receitas, e o saldo da conta continua
+          certo.
+        </p>
+        <p className="text-muted text-sm">
+          <strong className="text-ink">Pagou algo para outra pessoa:</strong> ponha a compra em
+          &quot;Para terceiros (a receber)&quot;. Quando a pessoa devolver, ponha o Pix na mesma
+          categoria. Exemplo: você pagou R$ 100,00 e recebeu R$ 60,00; faltam R$ 40,00, e nada disso
+          conta como gasto seu.
         </p>
       </div>
       <form
