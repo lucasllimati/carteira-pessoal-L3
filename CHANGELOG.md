@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.76.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.75.0...v1.76.0) (2026-12-15)
+
+
+### Features
+
+* **assets:** cripto como Cripto e sobrescrever a carteira de demonstração ([ec4c6a8](https://github.com/lucasllimati/carteira-pessoal-L3/commit/ec4c6a844fe981242a7bdef7e59c8620c8ba3373))
+* **assets:** crypto as Cripto and demo overwrite keeping edits ([37131cc](https://github.com/lucasllimati/carteira-pessoal-L3/commit/37131cc0eb31b5374d33558102e083442d82ccad))
+
 ## [1.75.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.74.1...v1.75.0) (2026-12-14)
 
 
