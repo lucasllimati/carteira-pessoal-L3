@@ -11,6 +11,7 @@ import { CurrencySwitch } from "@/components/currency-switch";
 import { LoadError } from "@/components/load-error";
 import { Modal } from "@/components/modal";
 import { usePortfolio } from "@/components/portfolio-provider";
+import { SheetDownload } from "@/components/sheet-download";
 import { ShowMore } from "@/components/show-more";
 import { EditedBadge } from "@/components/edited-badge";
 import { RevealGate } from "@/components/reveal-gate";
@@ -291,6 +292,17 @@ function Statement({
 
   return (
     <section aria-labelledby="extrato" className="flex flex-col gap-4">
+      <details className="bg-surface rounded-2xl p-4 text-sm">
+        <summary className="cursor-pointer font-semibold">Exportar ou editar na planilha</summary>
+        <p className="text-muted mt-2 mb-3 max-w-prose">
+          Baixa todas as compras e vendas desta carteira. Depois de editar, envie o arquivo em{" "}
+          <Link href="/importar" className="text-ink font-medium underline underline-offset-4">
+            Importar investimentos
+          </Link>
+          : você confere o antes e o depois antes de gravar.
+        </p>
+        <SheetDownload />
+      </details>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h2 id="extrato" className="font-display text-xl font-semibold">
           Extrato

@@ -40,6 +40,7 @@ from carteira.api.routes import (
     objectives,
     passkeys,
     portfolio,
+    portfolio_sheet,
     portfolios,
     reserve,
     returns,
@@ -50,6 +51,7 @@ from carteira.api.routes import (
     watchlist,
 )
 from carteira.api.throttle import LoginThrottle
+from carteira.application.portfolio_preview import PortfolioSheetFileError
 from carteira.core.config import Settings, get_settings
 from carteira.core.logging import configure_logging
 
@@ -140,6 +142,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             heavy = request.url.path.startswith(
                 (
                     "/imports",
+                    "/trades/sheet",
                     "/portfolio/preview",
                     "/assets/aliases",
                     "/finance/imports",
@@ -182,6 +185,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # A tela usa o `code` para pedir ou corrigir a senha do PDF.
         return JSONResponse(status_code=422, content={"detail": str(exc), "code": exc.code})
 
+    @app.exception_handler(PortfolioSheetFileError)
+    def portfolio_sheet_file(_request: Request, exc: PortfolioSheetFileError) -> JSONResponse:
+        # A tela usa o `code` para abrir a conferência do antes e depois.
+        return JSONResponse(status_code=409, content={"detail": str(exc), "code": exc.code})
+
     @app.exception_handler(PortfolioNotFoundError)
     def portfolio_not_found(_request: Request, _exc: PortfolioNotFoundError) -> JSONResponse:
         return _portfolio_not_found()
@@ -218,6 +226,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lending,
         returns,
         trades,
+        portfolio_sheet,
         income,
         asset_profiles,
         allocation,

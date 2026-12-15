@@ -28,7 +28,7 @@ REQUIRED_COLUMNS = ("data", "ticker", "operacao", "quantidade", "preco")
 
 def parse_template_csv(content: bytes) -> ParseResult:
     result = ParseResult()
-    text = _decode(content)
+    text = decode_text(content)
     lines = text.splitlines()
     if not lines or not lines[0].strip():
         result.errors.append(ParseError(1, "Arquivo vazio ou sem cabeçalho."))
@@ -63,7 +63,7 @@ def _parse_rows(text: str, delimiter: str, result: ParseResult) -> ParseResult:
     return result
 
 
-def _decode(content: bytes) -> str:
+def decode_text(content: bytes) -> str:
     try:
         return content.decode("utf-8-sig")
     except UnicodeDecodeError:

@@ -3,11 +3,10 @@
 import { useState } from "react";
 
 import * as api from "@/lib/api";
+import { saveFile } from "@/lib/save-file";
 import { formatBytes, RECEIPT_ACCEPT, receiptError } from "@/lib/receipts";
 
 const LINK = "text-brand text-sm font-medium hover:underline";
-// Safari/iOS e PWA abortam o download se o endereço do arquivo some logo após o clique.
-const REVOKE_DOWNLOAD_AFTER_MS = 30_000;
 
 const KIND_LABEL: Record<api.Receipt["kind"], string> = {
   pdf: "PDF",
@@ -15,18 +14,6 @@ const KIND_LABEL: Record<api.Receipt["kind"], string> = {
   jpeg: "Foto JPG",
   webp: "Imagem WebP",
 };
-
-function saveFile({ blob, fileName }: api.ExportedFile): void {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = fileName;
-  link.hidden = true;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), REVOKE_DOWNLOAD_AFTER_MS);
-}
 
 /**
  * Comprovantes de um lançamento (PDF ou imagem, até 2 MB), guardados cifrados. Fechado,

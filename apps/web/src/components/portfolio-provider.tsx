@@ -65,7 +65,8 @@ type PortfolioContextValue = {
   signOut: () => Promise<void>;
   /** Apaga a conta na API e volta ao login sem nada dela na memória. Erros sobem para a tela. */
   deleteAccount: (password: string, confirmation: string, code?: string) => Promise<void>;
-  importFile: (file: File, restoreExcluded?: boolean) => Promise<void>;
+  /** "sheet": é a planilha da carteira, que se confere antes de gravar (nada foi importado). */
+  importFile: (file: File, restoreExcluded?: boolean) => Promise<"sheet" | "done">;
   undoImport: (id: string) => Promise<void>;
   setQuotes: (enabled: boolean) => void;
   toggleHidden: () => void;
@@ -343,8 +344,13 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
           api.ledgerChanged();
           await reload(quotesRef.current);
         } catch (error) {
+          if (error instanceof api.ApiError && error.code === api.PORTFOLIO_SHEET_CODE) {
+            setStatus({ kind: "idle" });
+            return "sheet";
+          }
           handleError(error);
         }
+        return "done";
       },
       undoImport: async (id) => {
         setStatus({ kind: "loading", message: "Desfazendo a importação…" });

@@ -12,7 +12,7 @@ casar e uma reimportação duplicaria tudo.
 import hashlib
 import uuid
 from collections import Counter
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from decimal import Decimal
 
 from carteira.domain.errors import DomainError
@@ -22,6 +22,7 @@ from carteira.domain.ledger import CorporateEvent, Trade
 
 MAX_OCCURRENCES = 1000
 _BATCH = 50
+_SPARE = 5
 
 
 class TooManyDuplicatesError(DomainError):
@@ -100,3 +101,31 @@ def first_free_key(fields: tuple[str, ...], taken: Callable[[list[str]], set[str
             if key not in used:
                 return key
     raise TooManyDuplicatesError("Há lançamentos idênticos demais nesta data.")
+
+
+def free_keys(
+    items: Sequence[tuple[str, ...]], taken: Callable[[list[str]], set[str]]
+) -> list[str]:
+    """`first_free_key` de um lote: uma chave livre por item, sem repetir no lote.
+
+    As primeiras ocorrências de todos saem numa consulta; as demais só quando faltam.
+    """
+    sizes = {
+        fields: min(total + _SPARE, MAX_OCCURRENCES) for fields, total in Counter(items).items()
+    }
+    first = {
+        fields: [key_for(fields, n) for n in range(1, size + 1)] for fields, size in sizes.items()
+    }
+    used = taken([key for keys in first.values() for key in keys])
+
+    def free(fields: tuple[str, ...]) -> Iterator[str]:
+        yield from (key for key in first[fields] if key not in used)
+        for start in range(sizes[fields] + 1, MAX_OCCURRENCES + 1, _BATCH):
+            stop = min(start + _BATCH, MAX_OCCURRENCES + 1)
+            more = [key_for(fields, n) for n in range(start, stop)]
+            in_use = taken(more)
+            yield from (key for key in more if key not in in_use)
+        raise TooManyDuplicatesError("Há lançamentos idênticos demais nesta data.")
+
+    sources = {fields: free(fields) for fields in sizes}
+    return [next(sources[fields]) for fields in items]

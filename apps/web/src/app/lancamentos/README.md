@@ -8,7 +8,7 @@
 ## O que a tela mostra
 
 - **Aportes por mês:** últimos 12 meses, com compras (com custos) acima da linha e vendas (líquidas) abaixo, na mesma escala. A chave Reais/Dólares aparece quando há as duas moedas.
-- **Extrato:** agrupado por mês, com busca por ativo e filtros de tipo (compra ou venda) e de origem (à mão ou importado), 40 por vez com "Mostrar mais".
+- **Extrato:** agrupado por mês, com busca por ativo e filtros de tipo (compra ou venda) e de origem (à mão ou importado), 40 por vez com "Mostrar mais". "Exportar ou editar na planilha" baixa tudo em Excel ou CSV (ADR 0024).
 
 ## Lançamentos manuais
 
