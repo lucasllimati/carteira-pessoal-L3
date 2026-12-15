@@ -40,7 +40,7 @@ from carteira.application.limits import (
 )
 from carteira.domain.income import IncomeEvent, IncomeKind
 from carteira.domain.income_check import CheckItem, CheckStatus
-from carteira.domain.income_estimates import com_date
+from carteira.domain.income_estimates import com_date, nearby
 from carteira.domain.portfolio.classes import AssetClass
 from carteira.domain.ticker_alias import equivalents
 
@@ -110,7 +110,8 @@ def _reconcile(
     wanted: dict[str, IncomeEvent] = {}
     for event, day in _events(stores.assets, user_id, missing):
         codes = equivalents(aliases, event.ticker)
-        marks = {key(code, day) for code in codes for key in (yahoo_key, b3_com_key)}
+        marks = {yahoo_key(code, day) for code in codes}
+        marks |= {b3_com_key(code, near) for code in codes for near in nearby(day)}
         if marks.isdisjoint(dismissed):
             wanted[yahoo_key(event.ticker, day)] = event
     answered = set(checked)

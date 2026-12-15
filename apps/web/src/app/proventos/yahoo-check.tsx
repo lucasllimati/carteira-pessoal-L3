@@ -284,7 +284,7 @@ export function YahooCheckPanel({ onDone }: { onDone: () => Promise<void> }) {
                       {item.quantity && item.per_share && (
                         <span className="text-muted block text-xs">
                           {formatQuantity(item.quantity, hidden)} ×{" "}
-                          {hidden ? "•••" : item.per_share}
+                          {hidden ? "•••" : item.per_share.replace(".", ",")}
                         </span>
                       )}
                     </td>

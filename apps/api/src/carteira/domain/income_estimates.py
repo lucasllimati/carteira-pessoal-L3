@@ -41,6 +41,11 @@ def same_event(first: date, second: date) -> bool:
     return abs(first - second) <= timedelta(days=SAME_EVENT_DAYS)
 
 
+def nearby(day: date) -> list[date]:
+    """Os dias que `same_event` aceita: num feriado, as fontes dão datas com diferentes."""
+    return [day + timedelta(days=n) for n in range(-SAME_EVENT_DAYS, SAME_EVENT_DAYS + 1)]
+
+
 def covered[K](estimates: Sequence[Estimate[K]], real: Iterable[IncomeEvent]) -> set[K]:
     """Os estimados que os proventos reais de `real` substituem."""
     by_ticker: dict[str, list[Estimate[K]]] = {}

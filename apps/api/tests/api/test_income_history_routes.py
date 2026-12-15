@@ -312,7 +312,7 @@ def test_estimates_stay_out_of_the_tax_return(api: TestClient, fake: FakeHistory
     buy(api, "ITSA4", "100")
     apply(api)
 
-    report = api.get("/tax/irpf?year=2026")
+    report = api.get("/tax/irpf?year=2026", headers=WEB)
 
     assert report.status_code == 200, report.text
     body = report.json()

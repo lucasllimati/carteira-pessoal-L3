@@ -50,7 +50,7 @@ from carteira.domain.income_auto import (
     estimate,
     without_real,
 )
-from carteira.domain.income_estimates import Estimate, covered, same_event
+from carteira.domain.income_estimates import Estimate, covered, nearby, same_event
 from carteira.domain.ledger import CorporateEvent, LedgerEntry, Trade
 from carteira.domain.money import Currency
 from carteira.domain.portfolio.classes import AssetClass
@@ -105,7 +105,7 @@ def _was_dismissed(
     excluído era o do Yahoo para a mesma data com (ADR 0025)."""
     return any(
         _auto_key(replace(announcement, ticker=code)) in dismissed
-        or yahoo_key(code, announcement.com_date) in dismissed
+        or any(yahoo_key(code, day) in dismissed for day in nearby(announcement.com_date))
         for code in equivalents(aliases, announcement.ticker)
     )
 
