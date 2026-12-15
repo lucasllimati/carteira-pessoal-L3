@@ -96,7 +96,7 @@ _ELEVEN_EXCEPTIONS = {
 }
 
 # Criptomoedas mais negociadas, pelo código da moeda; aceitas também como par com o real ou
-# o dólar (BTC-BRL, ETH-USD), como o Yahoo as cota. Lista fechada: outro código segue as
+# o dólar (BTC-BRL, ETH-USD). Lista fechada: outro código segue as
 # regras de sempre (HASH11 e QBTC11 são ETFs da B3; COIN é ação).
 _CRYPTO = frozenset(
     {
@@ -130,21 +130,18 @@ def is_unit_ticker(ticker: str) -> bool:
     return _BR_ELEVEN.fullmatch(ticker.strip().upper()) is not None
 
 
-def crypto_pair(ticker: str, currency: Currency) -> str | None:
-    """Par da cripto no Yahoo (BTC na carteira em real = BTC-BRL; BTC-USD fica como está);
-    `None` se o código não é de cripto conhecida."""
-    code = ticker.strip().upper()
-    base, dash, quote = code.partition("-")
-    if base not in _CRYPTO:
+def crypto_base(ticker: str) -> str | None:
+    """Código da cripto conhecida, sem a moeda do par (BTC, BTC-BRL e BTC-USD = BTC);
+    `None` se não é uma."""
+    base, dash, quote = ticker.strip().upper().partition("-")
+    if base not in _CRYPTO or (dash and quote not in _CRYPTO_QUOTES):
         return None
-    if not dash:
-        return f"{base}-{currency.value}"
-    return code if quote in _CRYPTO_QUOTES else None
+    return base
 
 
 def suggest_asset_class(ticker: str, currency: Currency) -> AssetClass:
     code = ticker.strip().upper()
-    if crypto_pair(code, currency) is not None:
+    if crypto_base(code) is not None:
         return AssetClass.CRIPTO
     return _suggest_foreign(code) if currency is Currency.USD else _suggest_brazilian(code)
 
