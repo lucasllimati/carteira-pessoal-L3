@@ -15,7 +15,7 @@ const summary = (market: string | null, withoutQuote = 0) => ({
 
 describe("portfolioYield", () => {
   it("proventos de 12 meses ÷ valor de mercado de hoje", () => {
-    expect(portfolioYield("1200.00", summary("20000.00"))).toBe("6.0");
+    expect(portfolioYield("1200.00", summary("20000.00"))).toBe("6.00");
   });
 
   it("sem cotação de todos os ativos, sem percentual", () => {
@@ -40,7 +40,11 @@ describe("heldIncome", () => {
 
 describe("portfolioYieldOnCost", () => {
   it("proventos dos ativos de hoje ÷ o custo deles", () => {
-    expect(portfolioYieldOnCost("120.00", "2000.00")).toBe("6.0");
+    expect(portfolioYieldOnCost("120.00", "2000.00")).toBe("6.00");
+  });
+
+  it("renda pequena perto do custo não vira 0,00%", () => {
+    expect(portfolioYieldOnCost("571.00", "1400000.00")).toBe("0.04");
   });
 
   it("sem custo, sem percentual", () => {
@@ -64,7 +68,7 @@ describe("yearOverYear", () => {
   it("ano fechado contra o ano anterior inteiro", () => {
     const rows = yearOverYear(months, "2026-02-20");
 
-    expect(rows.get("2025")).toEqual({ total: "250.00", change: "25.0", through: null });
+    expect(rows.get("2025")).toEqual({ total: "250.00", change: "25.00", through: null });
     expect(rows.get("2024")).toEqual({ total: "200.00", change: null, through: null });
   });
 
@@ -72,7 +76,7 @@ describe("yearOverYear", () => {
     // Em março: jan–fev de 2026 (180) contra jan–fev de 2025 (150); março não fechou.
     expect(yearOverYear(months, "2026-03-20").get("2026")).toEqual({
       total: "180.00",
-      change: "20.0",
+      change: "20.00",
       through: 2,
     });
   });

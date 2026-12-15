@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 
 import { TermHint } from "@/components/term-hint";
 import { CurrencySwitch } from "@/components/currency-switch";
@@ -61,7 +61,7 @@ const MONTH_NAMES = [
 ];
 
 export function IncomeView() {
-  const { hidden } = usePortfolio();
+  const { hidden, refresh, activePortfolioId } = usePortfolio();
   const income = useResource(api.getIncome);
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<IncomeEventItem | null>(null);
@@ -81,7 +81,12 @@ export function IncomeView() {
   async function saved() {
     setCreating(false);
     setEditing(null);
-    await income.reload();
+    await recalculated();
+  }
+
+  // Os proventos entram no resultado e no DY das outras telas: recarrega a carteira junto.
+  async function recalculated() {
+    await Promise.all([income.reload(), refresh()]);
   }
 
   return (
@@ -133,25 +138,16 @@ export function IncomeView() {
           <IncomeDashboard
             data={income.state.data}
             hidden={hidden}
-            onChanged={income.reload}
+            onChanged={recalculated}
             onEdit={setEditing}
           />
         ))}
 
       {income.state.kind === "ready" && (
-        <details
-          // Sem nenhum provento, as ferramentas abrem: buscar os estimados é o primeiro passo.
-          open={income.state.data.events.length === 0}
-          className="bg-surface group rounded-2xl p-5 sm:p-6"
-        >
-          <summary className="font-display cursor-pointer text-lg font-semibold">
-            Buscar e conferir proventos
-          </summary>
-          <div className="mt-4 flex flex-col gap-6">
-            <AutoSyncPanel onDone={income.reload} />
-            <YahooCheckPanel />
-          </div>
-        </details>
+        <IncomeTools startOpen={income.state.data.events.length === 0}>
+          <AutoSyncPanel onDone={recalculated} />
+          <YahooCheckPanel key={activePortfolioId ?? "principal"} onDone={recalculated} />
+        </IncomeTools>
       )}
       {income.state.kind === "ready" && income.state.data.events.length > 0 && (
         <details className="bg-surface rounded-2xl p-5 sm:p-6">
@@ -183,6 +179,22 @@ export function IncomeView() {
         </RevealGate>
       </Modal>
     </div>
+  );
+}
+
+/**
+ * Sem nenhum provento, as ferramentas abrem: buscar os estimados é o primeiro passo. Só a
+ * chegada decide: depois de gravar, o bloco fica aberto para mostrar o resultado.
+ */
+function IncomeTools({ startOpen, children }: { startOpen: boolean; children: ReactNode }) {
+  const [open] = useState(startOpen);
+  return (
+    <details open={open} className="bg-surface group rounded-2xl p-5 sm:p-6">
+      <summary className="font-display cursor-pointer text-lg font-semibold">
+        Buscar e conferir proventos
+      </summary>
+      <div className="mt-4 flex flex-col gap-6">{children}</div>
+    </details>
   );
 }
 
@@ -601,7 +613,9 @@ function EventRow({
           {event.source === "import"
             ? `, do arquivo ${event.import_file_name ?? "importado"}`
             : event.source === "auto"
-              ? ", estimado do anúncio da B3"
+              ? event.per_share
+                ? ", estimado pelo histórico do Yahoo (data-ex)"
+                : ", estimado do anúncio da B3"
               : ", registrado à mão"}
         </p>
         {event.edited_at && <EditedBadge />}
@@ -617,13 +631,16 @@ function EventRow({
             <span className="bg-mist text-ink mr-1.5 rounded-full px-2 py-0.5 font-medium">
               estimado
             </span>
-            {event.quantity
+            {event.quantity && !event.per_share
               ? `${formatQuantity(event.quantity, hidden)} ${event.kind === "rendimento" ? "cotas" : "ações"} na data com`
               : ""}
             {event.gross_amount && event.gross_amount !== event.amount
               ? ` · bruto ${formatMoney(event.gross_amount, event.currency, hidden)}, IR retido na fonte descontado`
               : ""}
-            . O Excel de Movimentação da B3 traz o valor exato e substitui este.
+            {event.per_share ? "Sem descontar imposto retido" : ""}.{" "}
+            {event.currency === "BRL"
+              ? "O Excel de Movimentação da B3 traz o valor exato e substitui este."
+              : "Registre à mão o valor recebido para substituir este."}
           </p>
         )}
       </div>
@@ -634,7 +651,7 @@ function EventRow({
         <span className="ml-auto flex flex-wrap items-center gap-2 text-sm">
           <span className="text-muted">
             {event.source === "auto"
-              ? "Excluir? A busca na B3 não traz de volta."
+              ? "Excluir? A busca e a conferência não trazem de volta."
               : event.source === "import"
                 ? "Excluir? Reimportar este arquivo não traz de volta."
                 : "Excluir?"}

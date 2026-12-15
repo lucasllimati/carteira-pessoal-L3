@@ -435,7 +435,7 @@ def test_estimates_stay_out_of_the_irpf_lines(api: TestClient, b3: FakeB3) -> No
     assert body["income"]["fii_income"]["items"] == []
     out = {(o["ticker"], o["amount"]): o["reason"] for o in body["other_income"]}
     assert set(out) == {("ITSA4", "20.00"), ("HGLG11", "35.10")}
-    assert all(reason.startswith("Estimado do anúncio da B3") for reason in out.values())
+    assert all(reason.startswith("Estimado (anúncio da B3") for reason in out.values())
 
 
 def test_the_export_carries_the_dismissed_estimates(api: TestClient, b3: FakeB3) -> None:
@@ -448,9 +448,12 @@ def test_the_export_carries_the_dismissed_estimates(api: TestClient, b3: FakeB3)
     body = api.get("/account/export", headers=WEB).json()
 
     assert body["version"] == 31
-    [dismissed] = body["income_auto_dismissals"]
-    assert set(dismissed) == {"portfolio_id", "key", "created_at"}
-    assert len(dismissed["key"]) == 64
+    # A chave do anúncio e a da data com (para o Yahoo também não o trazer, ADR 0025).
+    first, second = body["income_auto_dismissals"]
+    for dismissed in (first, second):
+        assert set(dismissed) == {"portfolio_id", "key", "created_at"}
+        assert len(dismissed["key"]) == 64
+    assert first["key"] != second["key"]
 
 
 def test_a_deleted_estimate_stays_deleted_after_a_ticker_change(

@@ -15,7 +15,7 @@
 ## Cálculo
 
 1. Provento estimado (`origin = 'auto'`) nunca entra nos códigos do IRPF nem no botão de copiar.
-2. Ele aparece em "fora destas linhas" com o motivo "Estimado do anúncio da B3: declare o valor do informe de rendimentos da corretora".
+2. Ele aparece em "fora destas linhas" com o motivo "Estimado (anúncio da B3 ou histórico do Yahoo): declare o valor do informe de rendimentos da corretora".
 3. Os proventos manuais e importados seguem o caso irpf-003.
 
 ## Esperado

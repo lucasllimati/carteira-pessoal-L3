@@ -5,11 +5,14 @@ Provento importado: editar corrige no lugar; excluir lembra a chave (reimportar 
 traz de volta). Editar estimado = 409.
 
 `GET /income/yahoo-check` é o opt-in da conferência com o Yahoo: só é chamado quando a
-pessoa pede, envia só os tickers e devolve as diferenças, sem alterar nada.
+pessoa pede, envia só os tickers e devolve as diferenças, sem alterar nada. O `POST` no
+mesmo endereço refaz a conta e grava o que ela escolheu (ADR 0025).
 """
 
 import threading
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
@@ -53,6 +56,7 @@ from carteira.application import income as income_cases
 from carteira.application import income_analysis as analysis_cases
 from carteira.application import income_auto as auto_cases
 from carteira.application import income_check as check_cases
+from carteira.application import income_estimates as estimate_cases
 from carteira.application.allocation import resolve_classes
 from carteira.application.imports import load_portfolio
 from carteira.domain.calendar import YearMonth
@@ -599,7 +603,7 @@ def auto_sync(  # noqa: PLR0917 - sessão, provedor, trava e data injetados
 
 
 CHECK_DISCLAIMER = (
-    "Conferência com o histórico do Yahoo Finance, para revisar: nada foi alterado. O "
+    "Conferência com o histórico do Yahoo Finance: nada muda até você pedir. O "
     "lançado é o valor recebido (JCP e exterior líquidos do imposto retido) e o Yahoo pode "
     "trazer o bruto; o pareamento é pela data. Confira no informe da corretora."
 )
@@ -615,6 +619,7 @@ class CheckItemOut(BaseModel):
     per_share: str | None
     expected: str | None
     recorded: str | None
+    fix_id: str | None  # lançado à mão com total fixo que pode virar por cota (ADR 0025)
 
 
 class IncomeCheckOut(BaseModel):
@@ -642,7 +647,29 @@ def _check_item_out(item: CheckItem) -> CheckItemOut:
         per_share=None if item.per_share is None else plain(item.per_share),
         expected=None if item.expected is None else money_out(item.expected),
         recorded=None if item.recorded is None else money_out(item.recorded),
+        fix_id=None if item.fix_id is None else str(item.fix_id),
     )
+
+
+@contextmanager
+def _check_slot(gate: ReportGate, user_id: uuid.UUID) -> Iterator[None]:
+    """Uma conferência por pessoa de cada vez, com os erros já em respostas da API."""
+    try:
+        with gate.slot(user_id):
+            yield
+    except ReportBusyError as busy:
+        if busy.per_user:
+            raise HTTPException(
+                status.HTTP_429_TOO_MANY_REQUESTS, "A conferência já está rodando."
+            ) from None
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE, "Servidor ocupado. Tente de novo em instantes."
+        ) from None
+    except (DomainError, ArithmeticError):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Não foi possível conferir os proventos com os dados salvos.",
+        ) from None
 
 
 @router.get("/yahoo-check", dependencies=[Depends(require_web_client)])
@@ -657,33 +684,19 @@ def yahoo_check(  # noqa: PLR0917 - sessão, provedor, trava, data e período
 ) -> IncomeCheckOut:
     """Diferenças entre os proventos lançados e os do Yahoo (só leitura, opt-in pelo
     clique). Lê numa transação curta e chama o Yahoo sem conexão do banco aberta."""
-    try:
-        with gate.slot(user_id):
-            with transaction(factory) as session:
-                portfolio_id = resolve_portfolio(
-                    PortfolioRepository(session), user_id, x_carteira_portfolio
-                )
-                data = check_cases.load_check_input(
-                    LedgerRepository(session, portfolio_id),
-                    IncomeRepository(session, portfolio_id),
-                    user_id,
-                    today=today,
-                    months=months,
-                )
-            result = check_cases.check_income(data, provider, today=today)
-    except ReportBusyError as busy:
-        if busy.per_user:
-            raise HTTPException(
-                status.HTTP_429_TOO_MANY_REQUESTS, "A conferência já está rodando."
-            ) from None
-        raise HTTPException(
-            status.HTTP_503_SERVICE_UNAVAILABLE, "Servidor ocupado. Tente de novo em instantes."
-        ) from None
-    except (DomainError, ArithmeticError):
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT,
-            "Não foi possível conferir os proventos com os dados salvos.",
-        ) from None
+    with _check_slot(gate, user_id):
+        with transaction(factory) as session:
+            portfolio_id = resolve_portfolio(
+                PortfolioRepository(session), user_id, x_carteira_portfolio
+            )
+            data = check_cases.load_check_input(
+                LedgerRepository(session, portfolio_id),
+                IncomeRepository(session, portfolio_id),
+                user_id,
+                today=today,
+                months=months,
+            )
+        result = check_cases.check_income(data, provider, today=today)
     return IncomeCheckOut(
         start=result.start,
         items=[_check_item_out(item) for item in result.items],
@@ -691,4 +704,88 @@ def yahoo_check(  # noqa: PLR0917 - sessão, provedor, trava, data e período
         failed=result.failed,
         skipped=result.skipped,
         disclaimer=CHECK_DISCLAIMER,
+    )
+
+
+class HistoryIn(BaseModel):
+    """O que gravar da conferência: pelo menos um dos dois."""
+
+    months: Annotated[int, Field(ge=1, le=check_cases.MAX_MONTHS)]
+    add_missing: bool = False
+    # Só os que a pessoa viu e escolheu (`fix_id` da conferência).
+    fix: Annotated[list[uuid.UUID], Field(max_length=1000)] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def something_to_do(self) -> "HistoryIn":
+        if not (self.add_missing or self.fix):
+            raise ValueError("Escolha o que acertar.")
+        return self
+
+
+class HistoryOut(BaseModel):
+    created: int
+    removed: int
+    corrected: int
+    failed: list[str]  # ativos sem resposta agora: nada mudou neles
+    skipped: list[str]  # além do teto de ativos por pedido
+
+
+@router.post("/yahoo-check", dependencies=[Depends(require_web_client)])
+def apply_yahoo_history(  # noqa: PLR0917 - corpo, sessão, provedor, trava e data
+    body: HistoryIn,
+    user_id: Annotated[uuid.UUID, Depends(logged_in_user_id)],
+    factory: Annotated[sessionmaker[Session], Depends(get_session_factory)],
+    provider: Annotated[DividendHistoryProvider, Depends(get_dividend_provider)],
+    gate: Annotated[ReportGate, Depends(get_income_check_gate)],
+    today: Today,
+    x_carteira_portfolio: PortfolioHeader = None,
+) -> HistoryOut:
+    """Grava o que a conferência achou (ADR 0025): o que falta entra estimado por cota e os
+    lançados à mão escolhidos, de total fixo, viram por cota. Três fases, como a busca na B3: lê,
+    pergunta ao Yahoo sem conexão aberta e, sob a trava da pessoa, lê de novo e grava."""
+
+    def load(stores: estimate_cases.Stores) -> check_cases.CheckInput:
+        return check_cases.load_check_input(
+            stores.ledger, stores.income, user_id, today=today, months=body.months
+        )
+
+    def stores_of(session: Session) -> estimate_cases.Stores:
+        portfolio_id = resolve_portfolio(
+            PortfolioRepository(session), user_id, x_carteira_portfolio
+        )
+        return estimate_cases.Stores(
+            LedgerRepository(session, portfolio_id),
+            IncomeRepository(session, portfolio_id),
+            AssetRepository(session),
+        )
+
+    with _check_slot(gate, user_id):
+        with transaction(factory) as session:
+            data = load(stores_of(session))
+        dividends = check_cases.fetch(data, provider, today=today)
+        with transaction(factory) as session:
+            # A trava antes da conferência: carteira apagada no meio dá 404, não 200 vazio.
+            LedgerRepository(session, None).lock_user(user_id)
+            stores = stores_of(session)
+            result = estimate_cases.apply_history(
+                stores,
+                user_id,
+                load(stores),
+                dividends,
+                add_missing=body.add_missing,
+                fix=set(body.fix),
+            )
+            if result.changed:
+                AuditRepository(session).record(
+                    user_id,
+                    "income.history_applied",
+                    f"Yahoo: {result.created} estimado(s), {result.removed} removido(s), "
+                    f"{result.corrected} corrigido(s)",
+                )
+    return HistoryOut(
+        created=result.created,
+        removed=result.removed,
+        corrected=result.corrected,
+        failed=result.failed,
+        skipped=result.skipped,
     )

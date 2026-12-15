@@ -387,6 +387,7 @@ const ACTION_LABEL: Record<string, string> = {
   "income.created": "Provento registrado",
   "income.updated": "Provento corrigido",
   "income.deleted": "Provento excluído",
+  "income.history_applied": "Proventos acertados pelo Yahoo",
   "asset.class_changed": "Classe alterada",
   "asset.class_reset": "Classe sugerida de volta",
   "targets.updated": "Metas atualizadas",

@@ -1,0 +1,178 @@
+"""Proventos pelo histórico do Yahoo (ADR 0025): grava o que a conferência encontra.
+
+`income_check.py` compara; aqui a pessoa pede para acertar. Como na busca da B3, são duas
+transações com o Yahoo no meio: ler, perguntar sem conexão aberta e, sob a trava da pessoa,
+ler e comparar de novo antes de gravar (o que mudou no intervalo entra na conta).
+
+- **Faltando** (`add_missing`): entra como estimado (`origin = 'auto'`) com o valor por cota
+  e a data com. Assim acompanha a posição em toda escrita no ledger (`rescale_income`) e
+  fica fora do imposto. O Yahoo não diz quando pagou: o pagamento fica na data-ex. O valor é
+  o do histórico, sem descontar imposto retido.
+- A cada pedido os estimados do Yahoo ficam iguais ao histórico e ao ledger de hoje: o que
+  perdeu o sentido sai. Só mexe nos ativos que o Yahoo respondeu e no período pedido.
+- Estimado que a pessoa excluiu não volta (`dismissed_keys`), nem com o código antigo.
+- **Total fixo** (`fix`): só os lançamentos que a pessoa escolheu, e só se ainda forem
+  corrigíveis (`CheckItem.fix_id`: rendimento de FII lançado à mão só com o total, com par
+  certo e valor diferente). O do extrato e o que já é por cota nunca mudam aqui.
+"""
+
+import uuid
+from collections.abc import Collection, Iterable, Mapping, Sequence
+from dataclasses import dataclass, field, replace
+from datetime import date
+
+from carteira.adapters.persistence.models import IncomeEventRow
+from carteira.adapters.persistence.repositories import (
+    AssetRepository,
+    IncomeRepository,
+    LedgerRepository,
+)
+from carteira.application.allocation import resolve_classes
+from carteira.application.dedupe import b3_com_key, yahoo_key
+from carteira.application.income import change_rows
+from carteira.application.income_check import CheckInput, Dividends, compare
+from carteira.application.limits import (
+    MAX_HISTORY_INCOME_PER_USER,
+    MAX_INCOME_PER_USER,
+    ValueOutOfRangeError,
+    check_income_ranges,
+    require_room,
+)
+from carteira.domain.income import IncomeEvent, IncomeKind
+from carteira.domain.income_check import CheckItem, CheckStatus
+from carteira.domain.income_estimates import com_date, nearby
+from carteira.domain.portfolio.classes import AssetClass
+from carteira.domain.ticker_alias import equivalents
+
+
+@dataclass(frozen=True, slots=True)
+class ApplyResult:
+    created: int = 0  # estimados novos
+    removed: int = 0  # estimados que perderam o sentido
+    corrected: int = 0  # lançados à mão que passaram a ser por cota
+    failed: list[str] = field(default_factory=list)  # sem resposta agora: nada mudou
+    skipped: list[str] = field(default_factory=list)  # além do teto de ativos
+
+    @property
+    def changed(self) -> bool:
+        return bool(self.created or self.removed or self.corrected)
+
+
+@dataclass(frozen=True, slots=True)
+class Stores:
+    ledger: LedgerRepository
+    income: IncomeRepository
+    assets: AssetRepository
+
+
+def _fits(event: IncomeEvent) -> bool:
+    try:
+        check_income_ranges([event])
+    except ValueOutOfRangeError:
+        return False
+    return True
+
+
+def _events(
+    assets: AssetRepository, user_id: uuid.UUID, items: Sequence[CheckItem]
+) -> list[tuple[IncomeEvent, date]]:
+    """O provento por cota de cada item da conferência, com a data com dele."""
+    classes = resolve_classes({(i.ticker, i.currency) for i in items}, assets.classes(user_id))
+    found: list[tuple[IncomeEvent, date]] = []
+    for item in items:
+        if item.ex_date is None or item.expected is None or item.expected.amount <= 0:
+            continue
+        fund = classes[item.ticker] is AssetClass.FIIS
+        event = IncomeEvent(
+            pay_date=item.ex_date,
+            ticker=item.ticker,
+            kind=IncomeKind.FII_INCOME if fund else IncomeKind.DIVIDEND,
+            amount=item.expected,
+            ex_date=com_date(item.ex_date),
+            quantity=item.quantity,
+            per_share=item.per_share,
+        )
+        if _fits(event):
+            found.append((event, com_date(item.ex_date)))
+    return found
+
+
+def _reconcile(
+    stores: Stores,
+    user_id: uuid.UUID,
+    data: CheckInput,
+    missing: Sequence[CheckItem],
+    checked: Iterable[str],
+) -> tuple[int, int]:
+    """Deixa os estimados do Yahoo iguais aos itens que faltam: (criados, removidos)."""
+    aliases: Mapping[str, str] = stores.ledger.ticker_aliases(user_id)
+    dismissed = stores.income.dismissed_keys(user_id)
+    wanted: dict[str, IncomeEvent] = {}
+    for event, day in _events(stores.assets, user_id, missing):
+        codes = equivalents(aliases, event.ticker)
+        marks = {yahoo_key(code, day) for code in codes}
+        marks |= {b3_com_key(code, near) for code in codes for near in nearby(day)}
+        if marks.isdisjoint(dismissed):
+            wanted[yahoo_key(event.ticker, day)] = event
+    answered = set(checked)
+    stale: list[uuid.UUID] = []
+    for view in data.yahoo:
+        if view.event.ticker not in answered or view.event.pay_date < data.start:
+            continue
+        if wanted.get(view.dedupe_key) == view.event:
+            del wanted[view.dedupe_key]
+        else:
+            stale.append(view.id)
+    removed = stores.income.delete_ids(user_id, stale)
+    require_room(stores.income.count_history(user_id), len(wanted), MAX_HISTORY_INCOME_PER_USER)
+    require_room(stores.income.count(user_id), len(wanted), MAX_INCOME_PER_USER)
+    created = stores.income.add_auto(user_id, [(event, None, key) for key, event in wanted.items()])
+    return created, removed
+
+
+def _correct(
+    stores: Stores, user_id: uuid.UUID, items: Sequence[CheckItem], chosen: Collection[uuid.UUID]
+) -> int:
+    """Os escolhidos passam a ser por cota, com a posição na data com. O que deixou de ser
+    corrigível desde a conferência (mudou, saiu, o par não é mais certo) fica como está."""
+    wanted = {item.fix_id: item for item in items if item.fix_id in chosen}
+    if not wanted:
+        return 0
+    edits: list[tuple[IncomeEventRow, IncomeEvent]] = []
+    for row in stores.income.list_rows(user_id):
+        item = wanted.get(row.id)
+        if item is None or item.ex_date is None or item.expected is None:
+            continue
+        if item.expected.amount <= 0:
+            continue
+        event = replace(
+            item.events[0],
+            amount=item.expected,
+            ex_date=com_date(item.ex_date),
+            quantity=item.quantity,
+            per_share=item.per_share,
+        )
+        if _fits(event):
+            edits.append((row, event))
+    change_rows(stores.income, stores.ledger, user_id, edits, keep_history=True)
+    return len(edits)
+
+
+def apply_history(
+    stores: Stores,
+    user_id: uuid.UUID,
+    data: CheckInput,
+    dividends: Dividends,
+    *,
+    add_missing: bool,
+    fix: Collection[uuid.UUID],
+) -> ApplyResult:
+    """Grava o que a pessoa pediu. `data` foi lido nesta transação, já com a trava."""
+    # Sem os estimados do Yahoo na conta: os que já existem contam como esperados.
+    result = compare(data, dividends, with_yahoo=False)
+    corrected = _correct(stores, user_id, result.items, fix)
+    created = removed = 0
+    if add_missing:
+        missing = [item for item in result.items if item.status is CheckStatus.MISSING]
+        created, removed = _reconcile(stores, user_id, data, missing, result.checked)
+    return ApplyResult(created, removed, corrected, result.failed, result.skipped)

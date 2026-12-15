@@ -49,6 +49,12 @@ describe("percentOf", () => {
     expect(percentOf("-200.40", "3000.00")).toBe("-6.7");
     expect(percentOf("1.00", "0.00")).toBeNull();
   });
+
+  it("com duas casas, o percentual pequeno não vira zero", () => {
+    expect(percentOf("571.00", "1400000.00")).toBe("0.0");
+    expect(percentOf("571.00", "1400000.00", 2)).toBe("0.04");
+    expect(percentOf("-200.40", "3000.00", 2)).toBe("-6.68");
+  });
 });
 
 describe("divideMoney", () => {

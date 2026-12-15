@@ -120,7 +120,7 @@ def test_check_needs_a_session_and_a_valid_period(api: TestClient, fake: FakeDiv
     api.cookies.clear()
     assert api.get("/income/yahoo-check", headers=WEB).status_code == 401
     login_as(api, "ana@example.com")
-    assert api.get("/income/yahoo-check?months=61", headers=WEB).status_code == 422
+    assert api.get("/income/yahoo-check?months=241", headers=WEB).status_code == 422
 
 
 def test_check_without_the_web_client_header_sends_nothing(

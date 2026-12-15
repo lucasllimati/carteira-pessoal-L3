@@ -8,11 +8,12 @@
 - A chave de dedupe do manual leva o valor (`income_fields`); ao refazer, a linha ganha
   a primeira chave livre dos campos novos, como numa edição. Linhas iguais no mesmo lote
   não pegam a mesma chave; as consultas e o UPDATE são em lote (custo fixo por escrita).
+- O estimado do Yahoo (ADR 0025) também é por cota e segue a posição; sem cotas, sai.
 - Total que não cabe nos limites (`check_income_ranges`) ou arredonda a zero: fica.
 """
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import replace
 from decimal import Decimal
 
@@ -26,13 +27,15 @@ from carteira.domain.portfolio.position import quantities_at
 
 
 def rescale_income(
-    ledger: LedgerRepository, user_id: uuid.UUID, entries: Sequence[LedgerEntry]
+    ledger: LedgerRepository,
+    user_id: uuid.UUID,
+    codes: Iterable[str],
+    entries: Sequence[LedgerEntry],
 ) -> None:
-    """Refaz os proventos por cota dos ativos de `entries` (o ledger inteiro deles)."""
-    if not entries:
-        return
+    """Refaz os proventos por cota dos ativos `codes` (código de hoje); `entries` é o ledger
+    inteiro deles, vazio quando o ativo perdeu o último lançamento."""
     income = ledger.income()
-    rows = income.per_share_rows(user_id, {entry.ticker for entry in entries})
+    rows = income.per_share_rows(user_id, codes)
     if not rows:
         return
     by_id = {row.id: row for row in rows}
@@ -45,6 +48,7 @@ def rescale_income(
         quantities_at(entries, [(row.ticker, row.ex_date) for row in rows if row.ex_date]),
     )
     fitted: list[tuple[uuid.UUID, Decimal, Decimal, tuple[str, ...]]] = []
+    estimated: list[tuple[uuid.UUID, Decimal, Decimal, str]] = []
     for change in plan.changes:
         stored = to_income_event(by_id[change.id])
         event = replace(
@@ -56,7 +60,15 @@ def rescale_income(
             check_income_ranges([event])
         except ValueOutOfRangeError:
             continue  # o total não cabe: a linha fica como está
-        fitted.append((change.id, change.quantity, change.amount, income_fields(event)))
+        key = by_id[change.id].dedupe_key
+        if by_id[change.id].origin == "auto":
+            # A chave do estimado é a do histórico (ADR 0025), sem o valor: não muda.
+            estimated.append((change.id, change.quantity, change.amount, key))
+        else:
+            fitted.append((change.id, change.quantity, change.amount, income_fields(event)))
+    # Estimado sem cotas na data com não existe: sai (o lançado à mão fica e a central avisa).
+    income.delete_ids(user_id, [i for i in plan.without_position if by_id[i].origin == "auto"])
+    income.rescale_rows(user_id, estimated)
     if not fitted:
         return
     # As chaves velhas do lote ficam livres (o repositório as solta antes de gravar) e duas

@@ -40,6 +40,7 @@ from carteira.adapters.persistence.repositories import (
     LedgerRepository,
 )
 from carteira.application.allocation import resolve_classes
+from carteira.application.dedupe import yahoo_key
 from carteira.application.limits import MAX_INCOME_PER_USER, require_room
 from carteira.domain.income import IncomeEvent, IncomeKind
 from carteira.domain.income_auto import (
@@ -49,6 +50,7 @@ from carteira.domain.income_auto import (
     estimate,
     without_real,
 )
+from carteira.domain.income_estimates import Estimate, covered, nearby, same_event
 from carteira.domain.ledger import CorporateEvent, LedgerEntry, Trade
 from carteira.domain.money import Currency
 from carteira.domain.portfolio.classes import AssetClass
@@ -99,9 +101,11 @@ def _was_dismissed(
     announcement: Announcement, aliases: Mapping[str, str], dismissed: set[str]
 ) -> bool:
     """A pessoa excluiu este estimado, com o código de hoje ou com um código antigo do
-    mesmo papel (a chave leva o código; troca de código, ADR 0013)."""
+    mesmo papel (a chave leva o código; troca de código, ADR 0013). Vale também quando o
+    excluído era o do Yahoo para a mesma data com (ADR 0025)."""
     return any(
         _auto_key(replace(announcement, ticker=code)) in dismissed
+        or any(yahoo_key(code, day) in dismissed for day in nearby(announcement.com_date))
         for code in equivalents(aliases, announcement.ticker)
     )
 
@@ -143,6 +147,35 @@ class _Plan:
     announced: dict[str, Announcement] = field(default_factory=dict)  # data com por vir
 
 
+class _RealOnAnotherDay:
+    """Reais do mesmo ativo e tipo lançados com outro dia de pagamento (quem lança à mão
+    nem sempre põe o dia exato): até `SAME_EVENT_DAYS` de diferença na data com ou no
+    pagamento é o mesmo provento. Cada real cobre um anúncio só."""
+
+    def __init__(
+        self, real: Sequence[IncomeEvent], exact: set[tuple[str, IncomeKind, date]]
+    ) -> None:
+        self._free: dict[tuple[str, IncomeKind], list[IncomeEvent]] = {}
+        for event in real:
+            if (event.ticker, event.kind, event.pay_date) not in exact:
+                self._free.setdefault((event.ticker, event.kind), []).append(event)
+
+    def covers(self, estimated: AutoIncome | None) -> bool:
+        if estimated is None:
+            return False
+        announced = estimated.event
+        free = self._free.get((announced.ticker, announced.kind), [])
+        for index, event in enumerate(free):
+            if same_event(event.pay_date, announced.pay_date) or (
+                event.ex_date is not None
+                and announced.ex_date is not None
+                and same_event(event.ex_date, announced.ex_date)
+            ):
+                del free[index]
+                return True
+        return False
+
+
 def _desired(
     sources: Sources,
     user_id: uuid.UUID,
@@ -171,6 +204,7 @@ def _desired(
     for item in relevant:
         groups.setdefault((item.ticker, item.kind, item.pay_date), []).append(item)
     real = sources.income.real_amounts(user_id)
+    other_day = _RealOnAnotherDay(sources.income.real_events(user_id), set(groups))
     dismissed = sources.income.dismissed_keys(user_id)
     aliases = sources.ledger.ticker_aliases(user_id)
     for group_key, group in groups.items():
@@ -179,7 +213,11 @@ def _desired(
             position = pictures[item.com_date].get(item.ticker)
             found.append(estimate(item, position.quantity if position else _ZERO))
         amounts = [result.event.amount.amount if result else None for result in found]
-        missing = without_real(amounts, real.get(group_key, []))
+        missing = [
+            index
+            for index in without_real(amounts, real.get(group_key, []))
+            if not other_day.covers(found[index])
+        ]
         plan.already += len(group) - len(missing)
         for index in missing:
             key, result = _auto_key(group[index]), found[index]
@@ -214,10 +252,23 @@ def sync_income(
     for item in fetched.announcements:
         code = item.ticker[:_CODE_LENGTH]
         window[code] = min(item.com_date, window.get(code, item.com_date))
-    stale: list[uuid.UUID] = []
+    auto = sources.income.list_auto(user_id)
+    # O anúncio da B3 é mais exato que o histórico do Yahoo (ADR 0025): toma o lugar dele.
+    stale: list[uuid.UUID] = sorted(
+        covered(
+            [
+                Estimate(row.id, row.ticker, row.ex_date)
+                for row in auto
+                if row.per_share is not None and row.ex_date is not None
+            ],
+            [item.event for item in plan.desired.values()],
+        )
+    )
     changes = []
     already = plan.already
-    for row in sources.income.list_auto(user_id):
+    for row in auto:
+        if row.per_share is not None:
+            continue  # do Yahoo: só sai quando um anúncio o cobre
         wanted = plan.desired.pop(row.dedupe_key, None)
         if wanted is not None:
             if _same(row, wanted):

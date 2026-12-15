@@ -21,7 +21,7 @@ from carteira.adapters.persistence.repositories import (
     LedgerRepository,
     to_income_event,
 )
-from carteira.application.dedupe import first_free_key, free_keys, income_fields
+from carteira.application.dedupe import b3_com_key, first_free_key, free_keys, income_fields
 from carteira.application.limits import (
     MAX_IMPORT_EXCLUSIONS_PER_USER,
     MAX_INCOME_PER_USER,
@@ -46,6 +46,7 @@ from carteira.domain.income import (
     window_start,
     yield_on_cost,
 )
+from carteira.domain.income_estimates import Estimate, covered
 from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.position import quantities_at
 from carteira.domain.ticker_alias import resolve
@@ -109,9 +110,10 @@ class IncomeView:
     import_id: uuid.UUID | None
     import_file_name: str | None
     created_at: datetime
-    origin: str = "manual"  # manual, import ou auto (estimado do anúncio da B3)
+    origin: str = "manual"  # manual, import ou auto (estimado: B3 ou Yahoo)
     gross_amount: Decimal | None = None
     edited_at: datetime | None = None  # provento corrigido pela pessoa
+    dedupe_key: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -152,6 +154,7 @@ def list_income(
             origin=row.origin,
             gross_amount=row.gross_amount,
             edited_at=row.edited_at,
+            dedupe_key=row.dedupe_key,
         )
         for row in income_repo.list_rows(user_id)
     ]
@@ -215,6 +218,24 @@ def _yield(income: Money | None, cost: Money | None) -> Decimal | None:
     return yield_on_cost(income, cost)
 
 
+def drop_covered(
+    income_repo: IncomeRepository, user_id: uuid.UUID, real: Sequence[IncomeEvent]
+) -> int:
+    """Apaga os estimados do Yahoo que estes proventos reais substituem (ADR 0025). Quantos."""
+    rows = income_repo.yahoo_rows(user_id, {event.ticker for event in real})
+    estimates = [Estimate(row.id, row.ticker, row.ex_date) for row in rows if row.ex_date]
+    return income_repo.delete_ids(user_id, sorted(covered(estimates, real)))
+
+
+def drop_estimates(
+    income_repo: IncomeRepository, user_id: uuid.UUID, real: Sequence[IncomeEvent]
+) -> int:
+    """O valor real chegou: saem o estimado da B3 do mesmo ativo, tipo e pagamento (ADR
+    0011) e o do Yahoo do mesmo provento. `real` com o código de hoje. Quantos."""
+    removed = income_repo.remove_auto(user_id, [(e.ticker, e.kind, e.pay_date) for e in real])
+    return removed + drop_covered(income_repo, user_id, real)
+
+
 def create_income(
     income_repo: IncomeRepository,
     ledger_repo: LedgerRepository,
@@ -230,7 +251,7 @@ def create_income(
     )
     [today] = renamed([event], ledger_repo.ticker_aliases(user_id))  # código de hoje
     # O real chegou à mão: o estimado do mesmo ativo, tipo e pagamento sai (ADR 0011).
-    income_repo.remove_auto(user_id, [(today.ticker, today.kind, today.pay_date)])
+    drop_estimates(income_repo, user_id, [today])
     [event_id] = income_repo.add_events(user_id, None, [(event, key)])
     ledger_repo.reapply_aliases(user_id, {event.ticker})
     audit.record(
@@ -259,13 +280,17 @@ def change_rows(
     ledger_repo: LedgerRepository,
     user_id: uuid.UUID,
     edits: Sequence[tuple[IncomeEventRow, IncomeEvent]],
+    *,
+    keep_history: bool = False,
 ) -> list[IncomeEvent]:
     """Corrige proventos no lugar, sob a trava da pessoa. O do arquivo mantém a chave; o
     manual ganha a chave dos campos novos (as antigas do lote são soltas antes, como em
-    `trades.change_rows`). Devolve cada um com o código de hoje."""
+    `trades.change_rows`). Devolve cada um com o código de hoje. `keep_history`: não mexe
+    nos estimados do Yahoo (quem corrige é a própria conferência)."""
     if not edits:
         return []
     mapping = ledger_repo.ticker_aliases(user_id)
+    old = [(row.ticker, row.pay_date, row.ex_date) for row, _ in edits]
     rows = [(row, _original(row, event, mapping)) for row, event in edits]
     manual = [(row, event) for row, event in rows if row.import_id is None]
     income_repo.release_keys(user_id, [row for row, _ in manual])
@@ -281,6 +306,16 @@ def change_rows(
     income_repo.remove_auto(
         user_id, [(event.ticker, event.kind, event.pay_date) for event in today]
     )
+    if keep_history:
+        return today
+    # Do Yahoo, só por quem mudou de ativo ou de data: corrigir o valor não tira o
+    # estimado do provento vizinho.
+    moved = [
+        event
+        for event, before in zip(today, old, strict=True)
+        if (event.ticker, event.pay_date, event.ex_date) != before
+    ]
+    drop_covered(income_repo, user_id, moved)
     return today
 
 
@@ -326,6 +361,8 @@ def delete_income(
         income_repo.exclude(user_id, row)  # reimportar não o traz de volta
     elif row.origin == "auto":
         income_repo.dismiss(user_id, row.dedupe_key)  # a próxima busca não o traz de volta
+        if row.per_share is None and row.ex_date is not None:
+            income_repo.dismiss(user_id, b3_com_key(row.ticker, row.ex_date))  # nem o Yahoo
         income_repo.delete(user_id, event_id)
     else:
         income_repo.delete(user_id, event_id)

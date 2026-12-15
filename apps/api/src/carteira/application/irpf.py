@@ -74,8 +74,8 @@ CLASS_REASON = (
 HOLDING_REASON = "Acompanhado pelo valor: use o valor do informe de rendimentos do banco em 31/12."
 # Caso irpf-005 (decisão do dono em 28/11/2026): estimado nunca vai para as linhas.
 ESTIMATED_INCOME = (
-    "Estimado do anúncio da B3: declare o valor do informe de rendimentos da corretora "
-    "(ou importe o Excel de Movimentação, que traz o real)."
+    "Estimado (anúncio da B3 ou histórico do Yahoo): declare o valor do informe de rendimentos "
+    "da corretora (ou importe o Excel de Movimentação, que traz o real)."
 )
 BDR_DIVIDEND = "Dividendo de BDR: regra própria (dúvida aberta); não vai no código 09."
 FII_NOTE = (

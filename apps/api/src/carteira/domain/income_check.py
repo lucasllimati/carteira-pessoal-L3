@@ -14,16 +14,23 @@ Só aponta diferenças para a pessoa revisar; nunca altera nada.
   esperado e no mínimo `MIN_ABSOLUTE_TOLERANCE`). O lançado é o **recebido** (JCP
   líquido do IR; no exterior, líquido da retenção) e o provedor pode trazer o bruto: a
   diferença aparece e a pessoa decide.
+- **Par certo** (`CheckItem.sure`): o pareamento pela data de pagamento é um palpite, bom
+  para avisar e ruim para gravar. Só é certo num rendimento de FII em reais (mensal, pago
+  no mês seguinte, sem imposto retido), lançado uma vez só e com a data com ou com uma
+  única data-ex possível em `FII_PAY_DAYS`, que nenhum outro pagamento disputa.
 """
 
+from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import ROUND_HALF_EVEN, Decimal, localcontext
 from enum import StrEnum
+from uuid import UUID
 
-from carteira.domain.income import RECURRING_INCOME, IncomeEvent
+from carteira.domain.income import RECURRING_INCOME, IncomeEvent, IncomeKind
+from carteira.domain.income_estimates import FII_PAY_DAYS
 from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency, Money
 
 MAX_EX_GAP_DAYS = 7
@@ -56,6 +63,11 @@ class CheckItem:
     per_share: Decimal | None
     expected: Money | None
     recorded: Money | None
+    # Os lançamentos do par (vários no mesmo pagamento contam como um).
+    events: tuple[IncomeEvent, ...] = ()
+    sure: bool = False  # o par não é um palpite (ver o topo do arquivo)
+    # O lançado à mão com total fixo que pode virar por cota (ADR 0025).
+    fix_id: UUID | None = None
 
 
 @dataclass(slots=True)
@@ -65,6 +77,8 @@ class _Expected:
     amount: Money
     recorded: Money | None = None
     pay_date: date | None = None
+    events: list[IncomeEvent] = field(default_factory=list)
+    sure: bool = False
 
 
 def check_ticker(
@@ -82,14 +96,21 @@ def check_ticker(
     pode ser de uma data-ex anterior); só os de `start` em diante podem faltar.
     """
     expected = _expected(provider, quantity_before, currency)
+    dates = [e.dividend.ex_date for e in expected]
     unmatched: list[tuple[date, Money]] = []
-    for pay_date, ex_hint, amount in _grouped(ticker, currency, recorded):
-        target = _match(expected, pay_date, ex_hint)
+    groups = _grouped(ticker, currency, recorded)
+    pays = [pay for pay, *_ in groups]
+    for pay_date, ex_hint, amount, events in groups:
+        target = _match(expected, dates, pay_date, ex_hint)
         if target is None:
             unmatched.append((pay_date, amount))
             continue
         target.recorded = amount if target.recorded is None else target.recorded + amount
         target.pay_date = target.pay_date or pay_date
+        target.events += events
+        target.sure = len(target.events) == 1 and _is_sure(
+            target.events[0], target.dividend.ex_date, dates, pays
+        )
     items = [
         CheckItem(ticker, currency, CheckStatus.EXTRA, None, pay, None, None, None, amount)
         for pay, amount in unmatched
@@ -110,6 +131,8 @@ def check_ticker(
                 item.dividend.per_share,
                 item.amount,
                 item.recorded,
+                tuple(item.events),
+                item.sure,
             )
         )
     return sorted(items, key=lambda i: (i.ex_date or i.pay_date or start, i.status.value))
@@ -133,41 +156,58 @@ def _expected(
 
 def _grouped(
     ticker: str, currency: Currency, recorded: Iterable[IncomeEvent]
-) -> list[tuple[date, date | None, Money]]:
+) -> list[tuple[date, date | None, Money, tuple[IncomeEvent, ...]]]:
     """Lançamentos recorrentes do ativo somados por (pagamento, data com)."""
-    totals: defaultdict[tuple[date, date | None], Money] = defaultdict(lambda: Money.zero(currency))
+    groups: defaultdict[tuple[date, date | None], list[IncomeEvent]] = defaultdict(list)
     for event in recorded:
         if (
             event.ticker == ticker
             and event.amount.currency is currency
             and event.kind in RECURRING_INCOME
         ):
-            totals[(event.pay_date, event.ex_date)] += event.amount
-    return [(pay, ex, amount) for (pay, ex), amount in sorted(totals.items(), key=_key)]
+            groups[(event.pay_date, event.ex_date)].append(event)
+    return [
+        (pay, ex, sum((e.amount for e in events), Money.zero(currency)), tuple(events))
+        for (pay, ex), events in sorted(groups.items(), key=_key)
+    ]
 
 
-def _key(item: tuple[tuple[date, date | None], Money]) -> tuple[date, date]:
+def _key(item: tuple[tuple[date, date | None], list[IncomeEvent]]) -> tuple[date, date]:
     (pay, ex), _ = item
     return (pay, ex or pay)
 
 
-def _match(expected: list[_Expected], pay_date: date, ex_hint: date | None) -> _Expected | None:
+def _match(
+    expected: Sequence[_Expected], dates: Sequence[date], pay_date: date, ex_hint: date | None
+) -> _Expected | None:
+    """O par de um pagamento; `dates` são as datas-ex de `expected`, em ordem."""
     if ex_hint is not None:
-        after = [
-            e
-            for e in expected
-            if timedelta(0) < e.dividend.ex_date - ex_hint <= timedelta(days=MAX_EX_GAP_DAYS)
-        ]
-        return after[0] if after else None
-    before = [
-        e
-        for e in expected
-        if timedelta(0) <= pay_date - e.dividend.ex_date <= timedelta(days=MAX_PAY_GAP_DAYS)
-    ]
-    if not before:
+        index = bisect_right(dates, ex_hint)
+        near = index < len(dates) and dates[index] - ex_hint <= timedelta(days=MAX_EX_GAP_DAYS)
+        return expected[index] if near else None
+    first = bisect_left(dates, pay_date - timedelta(days=MAX_PAY_GAP_DAYS))
+    end = bisect_right(dates, pay_date)
+    if first == end:
         return None
-    free = [e for e in before if e.recorded is None]
-    return (free or before)[-1]
+    for index in range(end - 1, first - 1, -1):
+        if expected[index].recorded is None:
+            return expected[index]
+    return expected[end - 1]
+
+
+def _is_sure(
+    event: IncomeEvent, ex_date: date, dates: Sequence[date], pays: Sequence[date]
+) -> bool:
+    """O par de `event` com `ex_date` é o único possível (datas e pagamentos em ordem)."""
+    if event.kind is not IncomeKind.FII_INCOME or event.amount.currency is not Currency.BRL:
+        return False
+    if event.ex_date is not None:
+        return True
+    window = timedelta(days=FII_PAY_DAYS)
+    first = bisect_left(dates, event.pay_date - window)
+    only_date = bisect_right(dates, event.pay_date) - first == 1 and dates[first] == ex_date
+    only_pay = bisect_right(pays, ex_date + window) - bisect_left(pays, ex_date) == 1
+    return only_date and only_pay
 
 
 def _status(item: _Expected) -> CheckStatus | None:

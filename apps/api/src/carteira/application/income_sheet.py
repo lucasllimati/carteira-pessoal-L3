@@ -21,7 +21,7 @@ from carteira.adapters.persistence.repositories import (
     to_income_event,
 )
 from carteira.application.dedupe import free_keys, income_fields
-from carteira.application.income import change_rows
+from carteira.application.income import change_rows, drop_estimates
 from carteira.application.limits import (
     MAX_IMPORT_EXCLUSIONS_PER_USER,
     MAX_INCOME_PER_USER,
@@ -195,6 +195,6 @@ def apply_income(
         [income_fields(event) for event in new], lambda k: repo.existing_keys(user_id, k)
     )
     # O real chegou: o estimado do mesmo ativo, tipo e pagamento sai (ADR 0011).
-    repo.remove_auto(user_id, [(event.ticker, event.kind, event.pay_date) for event in today])
+    drop_estimates(repo, user_id, today)
     repo.add_events(user_id, None, list(zip(new, keys, strict=True)))
     ledger.reapply_aliases(user_id, {event.ticker for event in new})
