@@ -69,7 +69,7 @@ Logo abaixo do top 10, por risco antes de liberar para a família:
 
 | Achado | Quem | Grav. | Esf. | Próximo passo |
 | --- | --- | --- | --- | --- |
-| O texto de privacidade diz "no seu computador" (`auth-screen.tsx:139,216`, `account-view.tsx:363`). O app vai rodar pelo Cloudflare Tunnel. | U | alta | P | **Decisão do dono:** redação nova. |
+| O texto de privacidade diz "no seu computador" (`auth-screen.tsx:139,216`, `account-view.tsx:363`). O app vai rodar pelo Cloudflare Tunnel. | U | alta | P | Feito (dono, 2026-12-15): "Seus dados ficam no servidor da sua família e não são vendidos nem compartilhados". |
 | No celular, a Visão geral põe o Hero baixo, "Próximos 7 dias" tarde e Proventos depois de Oportunidades. | UX | alta | M | Reordenar no celular: Hero, 7 dias, proventos, oportunidades. |
 | Em Finanças, as abas Contas e Importar ficam por último, e "Saldo inicial" e "Saldo do dia" confundem. | U | média | P | Feito: Contas e Importar extrato logo depois do Resumo e rótulos com exemplo. |
 | Os textos de cartões, terceiros e transferência são técnicos. | U | média | M | Revisão com `design:ux-copy`. |

@@ -136,7 +136,8 @@ export function AuthScreen() {
           </p>
         </div>
         <p className="text-on-panel-muted relative max-w-[22rem] text-sm">
-          Roda no seu computador. Cada pessoa da família tem a própria conta.
+          Seus dados ficam no servidor da sua família e não são vendidos nem compartilhados. Cada
+          pessoa tem a própria conta.
         </p>
       </aside>
 
@@ -213,7 +214,7 @@ export function AuthScreen() {
               </h1>
               <p className="text-muted mt-1 text-sm">
                 {signup
-                  ? "Seus investimentos ficam salvos no seu computador, separados por conta."
+                  ? "Seus dados ficam no servidor da sua família e não são vendidos nem compartilhados. Só você escolhe se outra pessoa da família pode ver a sua carteira."
                   : "Use o e-mail e a senha da sua conta."}
               </p>
 
