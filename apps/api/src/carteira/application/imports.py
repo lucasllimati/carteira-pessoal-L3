@@ -49,6 +49,7 @@ from carteira.application.dedupe import (
     keys_in_order,
     trade_fields,
 )
+from carteira.application.income import drop_estimates
 from carteira.application.limits import (
     MAX_EVENTS_PER_USER,
     MAX_HOLDING_ENTRIES_PER_USER,
@@ -427,9 +428,7 @@ def _store_income(
         lambda wanted: repos.income.existing_keys(user_id, wanted),
     )
     # O valor real chegou: os estimados do mesmo ativo, tipo e pagamento saem (ADR 0011).
-    replaced = repos.income.remove_auto(
-        user_id, [(e.ticker, e.kind, e.pay_date) for e in renamed(raw, mapping)]
-    )
+    replaced = drop_estimates(repos.income, user_id, renamed(raw, mapping))
     new = [
         (event, key)
         for event, key, seen in zip(raw, keys, known, strict=True)

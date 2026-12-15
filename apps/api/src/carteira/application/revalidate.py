@@ -35,6 +35,11 @@ def revalidate(repo: LedgerRepository, user_id: uuid.UUID, codes: Iterable[str])
     Também refaz os proventos por cota desses ativos (ADR 0023): corrigir o passado
     corrige o provento dali para frente, na mesma transação.
     """
-    entries = ledger_of_tickers(repo, user_id, codes)
+    touched = set(codes)
+    if not touched:
+        return
+    aliases = repo.ticker_aliases(user_id)
+    current = {resolve(aliases, code) for code in touched}
+    entries = repo.list_ledger_of_tickers(user_id, current)
     build_portfolio(entries)
-    rescale_income(repo, user_id, entries)
+    rescale_income(repo, user_id, current, entries)

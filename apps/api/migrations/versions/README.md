@@ -53,3 +53,4 @@ Ao criar uma migração, adicione a linha aqui e atualize `docs/architecture/mod
 | `20261214_0045_trades_import_index.py` | `0045` | Índice em `trades.import_id`, a única FK de importação sem índice: desfazer a importação não varre a tabela (revisão DE-7) |
 | `20261214_0046_trades_currency_check.py` | `0046` | Check `currency IN ('BRL', 'USD')` em `trades`, a única coluna de moeda sem ele: entra `NOT VALID` e depois é validado (revisão DE-9) |
 | `20261214_0047_income_per_share.py` | `0047` | `income_events.per_share NUMERIC(20,10)` e o check `ck_income_events__per_share_manual` (só manual, com data com e quantidade); as linhas antigas ficam com o total fixo (ADR 0023) |
+| `20261215_0048_estimated_income_per_share.py` | `0048` | O check de `per_share` aceita também o estimado (`ck_income_events__per_share_followed`, ADR 0025); o downgrade apaga os estimados por cota, que se refazem com um clique |

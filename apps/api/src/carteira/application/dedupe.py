@@ -13,6 +13,7 @@ import hashlib
 import uuid
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator, Sequence
+from datetime import date
 from decimal import Decimal
 
 from carteira.domain.errors import DomainError
@@ -81,6 +82,16 @@ def holding_entry_fields(holding_id: uuid.UUID, entry: HoldingEntry) -> tuple[st
 def key_for(fields: tuple[str, ...], occurrence: int) -> str:
     payload = "|".join((*fields, str(occurrence)))
     return hashlib.sha256(payload.encode()).hexdigest()
+
+
+def yahoo_key(ticker: str, com_date: date) -> str:
+    """Estimado pelo histórico do Yahoo (ADR 0025): sem o valor, que segue a posição."""
+    return hashlib.sha256(f"yahoo|{ticker}|{com_date}".encode()).hexdigest()
+
+
+def b3_com_key(ticker: str, com_date: date) -> str:
+    """Marca do estimado da B3 que a pessoa excluiu: o Yahoo também não o traz de volta."""
+    return hashlib.sha256(f"b3-com|{ticker}|{com_date}".encode()).hexdigest()
 
 
 def keys_in_order(items: Iterable[tuple[str, ...]]) -> list[str]:

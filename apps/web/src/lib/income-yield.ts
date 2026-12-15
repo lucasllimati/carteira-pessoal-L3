@@ -16,15 +16,15 @@ export function heldIncome(
   return sumMoney(tickers.filter((t) => keep.has(t.ticker)).map((t) => t.last_12_months));
 }
 
-/** Yield on cost da carteira: proventos dos ativos de hoje ÷ o custo deles (`"6.0"` = 6%). */
+/** Yield on cost da carteira: proventos dos ativos de hoje ÷ o custo deles (`"6.00"` = 6%). */
 export function portfolioYieldOnCost(income: string, totalCost: string): string | null {
   if (toCents(totalCost) <= BigInt(0)) return null;
-  return percentOf(income, totalCost);
+  return percentOf(income, totalCost, 2);
 }
 
 /**
  * Dividend yield da carteira: proventos de 12 meses dos ativos de hoje ÷ valor de mercado de hoje
- * (`"6.0"` = 6%). Sem cotação de algum ativo, não há percentual: o custo no lugar do preço
+ * (`"6.00"` = 6%). Sem cotação de algum ativo, não há percentual: o custo no lugar do preço
  * daria um número errado.
  */
 export function portfolioYield(
@@ -35,7 +35,7 @@ export function portfolioYield(
     return null;
   }
   if (toCents(summary.market_value) <= BigInt(0)) return null;
-  return percentOf(last12Months, summary.market_value);
+  return percentOf(last12Months, summary.market_value, 2);
 }
 
 export type YearChange = {
@@ -73,7 +73,8 @@ export function yearOverYear(
     const before = total(String(Number(year) - 1), upTo);
     result.set(year, {
       total: mine,
-      change: toCents(before) === BigInt(0) ? null : percentOf(subtractMoney(mine, before), before),
+      change:
+        toCents(before) === BigInt(0) ? null : percentOf(subtractMoney(mine, before), before, 2),
       through: year === current ? closed : null,
     });
   }

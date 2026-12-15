@@ -540,15 +540,16 @@ def _income_sql(per_share: str, origin: str, ex_date: str, quantity: str, key: s
     ("origin", "ex_date", "quantity"),
     [
         ("import", "'2020-05-29'", "10"),  # o do extrato não é por cota
-        ("auto", "'2020-05-29'", "10"),
+        ("auto", "NULL", "10"),  # o estimado também precisa da data com (0048)
         ("manual", "NULL", "10"),  # sem data com não dá para refazer
         ("manual", "'2020-05-29'", "NULL"),
     ],
 )
-def test_per_share_only_on_manual_rows_with_date_and_quantity(
+def test_per_share_needs_date_and_quantity_and_is_never_imported(
     engine: Engine, origin: str, ex_date: str, quantity: str
 ) -> None:
-    """0047: o por cota (ADR 0023) só existe no manual com data com e quantidade."""
+    """0047 e 0048: o por cota (ADR 0023 e 0025) só existe no manual e no estimado, com
+    data com e quantidade; nunca no do extrato."""
     with engine.begin() as connection:
         user_id = _user(connection, f"por-cota-{origin}-{ex_date[:3]}-{quantity}@exemplo.com")
         portfolio_id = connection.scalar(

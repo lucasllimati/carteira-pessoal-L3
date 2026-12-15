@@ -2,30 +2,39 @@
 
 Lê o ledger e os proventos da pessoa, pede ao provedor os proventos por ação dos
 ativos dela (só os tickers saem da máquina) e devolve as diferenças para revisar
-(`domain/income_check.py`). Nada é gravado nem alterado.
+(`domain/income_check.py`). Nada é gravado aqui: quem grava, a pedido da pessoa, é
+`income_estimates.py`, com as mesmas `fetch` e `compare`.
+
+O que já tem um estimado (da B3 ou do Yahoo) não conta como faltando.
 """
 
 import uuid
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
+from decimal import Decimal
 
 from carteira.adapters.persistence.repositories import IncomeRepository, LedgerRepository
-from carteira.application.income import list_income
+from carteira.application.income import IncomeView, list_income
 from carteira.domain.calendar import YearMonth
 from carteira.domain.income import IncomeEvent
 from carteira.domain.income_check import (
     MAX_PAY_GAP_DAYS,
     CheckItem,
+    CheckStatus,
     ProviderDividend,
     check_ticker,
 )
+from carteira.domain.income_estimates import com_date, same_event
 from carteira.domain.ledger import CorporateEvent, LedgerEntry, Trade
 from carteira.domain.market import DividendHistoryProvider
 from carteira.domain.money import Currency
-from carteira.domain.portfolio.position import positions_at
+from carteira.domain.portfolio.position import quantities_at
 
-MAX_MONTHS = 60
+MAX_MONTHS = 240
 MAX_TICKERS = 100  # o mesmo teto de ativos por pedido do provedor
+
+type Dividends = Mapping[str, Sequence[tuple[date, Decimal]] | None]
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,6 +54,10 @@ class CheckInput:
     lookback: date
     entries: list[LedgerEntry]
     recorded: list[IncomeEvent]
+    ids: dict[int, uuid.UUID]  # id() do evento em `recorded` -> id da linha
+    fixed: set[int]  # id() dos lançados à mão só com o total
+    b3: list[IncomeView]  # estimados dos anúncios da B3 (ADR 0011)
+    yahoo: list[IncomeView]  # estimados do Yahoo (ADR 0025)
     currencies: dict[str, Currency]
 
 
@@ -59,58 +72,89 @@ def load_check_input(
     months = max(1, min(months, MAX_MONTHS))
     start = YearMonth.from_date(today).shift(1 - months).first_day()
     entries = ledger.list_ledger(user_id)
-    recorded = [
-        view.event
-        for view in list_income(income_repo, ledger, user_id)
-        if view.origin != "auto" and view.event.pay_date <= today
+    views = list_income(income_repo, ledger, user_id)
+    lookback = start - timedelta(days=MAX_PAY_GAP_DAYS)
+    # Antes de `lookback` um pagamento não tem par possível: nem entra na conta.
+    real = [
+        view for view in views if view.origin != "auto" and lookback <= view.event.pay_date <= today
     ]
+    recorded = [view.event for view in real]
+    estimated = [view for view in views if view.origin == "auto"]
     currencies: dict[str, Currency] = {}
     for entry in entries:
         if isinstance(entry, Trade):
             currencies.setdefault(entry.ticker, entry.unit_price.currency)
         elif isinstance(entry, CorporateEvent):
             currencies.setdefault(entry.ticker, entry.currency)
-    for event in recorded:
+    for event in (view.event for view in views if view.origin != "auto"):
         currencies.setdefault(event.ticker, event.amount.currency)
     return CheckInput(
-        start, start - timedelta(days=MAX_PAY_GAP_DAYS), entries, recorded, currencies
+        start=start,
+        lookback=lookback,
+        entries=entries,
+        recorded=recorded,
+        ids={id(view.event): view.id for view in real},
+        fixed={
+            id(view.event)
+            for view in real
+            if view.origin == "manual" and view.event.per_share is None
+        },
+        b3=[view for view in estimated if view.event.per_share is None],
+        yahoo=[view for view in estimated if view.event.per_share is not None],
+        currencies=currencies,
     )
 
 
-def check_income(
-    data: CheckInput, provider: DividendHistoryProvider, *, today: date
-) -> IncomeCheck:
-    """Pede ao provedor (sem conexão do banco aberta) e compara. Um ativo cuja conta não
-    fecha (resposta absurda) entra em `failed` sem derrubar os outros."""
+def fetch(data: CheckInput, provider: DividendHistoryProvider, *, today: date) -> Dividends:
+    """O histórico dos ativos, sem conexão do banco aberta. `None` ou ausente: sem resposta."""
+    wanted = sorted(data.currencies)[:MAX_TICKERS]
+    requests = {t: (data.currencies[t], data.lookback, today) for t in wanted}
+    return provider.dividends(requests) if requests else {}
+
+
+def compare(data: CheckInput, found: Dividends, *, with_yahoo: bool = True) -> IncomeCheck:
+    """As diferenças. Um ativo cuja conta não fecha (resposta absurda) entra em `failed`
+    sem derrubar os outros. `with_yahoo=False` ignora os estimados que vieram do Yahoo."""
     tickers = sorted(data.currencies)
     wanted, skipped = tickers[:MAX_TICKERS], tickers[MAX_TICKERS:]
-    requests = {t: (data.currencies[t], data.lookback, today) for t in wanted}
-    found = provider.dividends(requests) if requests else {}
     answered = {t: series for t in wanted if (series := found.get(t)) is not None}
-    days = sorted({ex - timedelta(days=1) for series in answered.values() for ex, _ in series})
-    held = dict(zip(days, positions_at(data.entries, days), strict=True))
+    held = quantities_at(
+        data.entries, {(t, com_date(ex)) for t, series in answered.items() for ex, _ in series}
+    )
+    estimated: dict[str, list[date]] = {}
+    for view in [*data.b3, *(data.yahoo if with_yahoo else [])]:
+        if view.event.ex_date is not None:
+            estimated.setdefault(view.event.ticker, []).append(view.event.ex_date)
+    recorded: dict[str, list[IncomeEvent]] = {}
+    for event in data.recorded:
+        recorded.setdefault(event.ticker, []).append(event)
     items: list[CheckItem] = []
     failed = [t for t in wanted if t not in answered]
     checked: list[str] = []
     for ticker, series in answered.items():
-        dividends = [ProviderDividend(ex, amount) for ex, amount in series]
         quantity_before = {
-            d.ex_date: position.quantity
-            for d in dividends
-            if (position := held[d.ex_date - timedelta(days=1)].get(ticker)) is not None
+            ex: quantity
+            for ex, _ in series
+            if (quantity := held.get((ticker, com_date(ex)))) is not None
         }
         try:
-            items += check_ticker(
+            found_items = check_ticker(
                 ticker,
                 data.currencies[ticker],
-                dividends,
+                [ProviderDividend(ex, amount) for ex, amount in series],
                 quantity_before,
-                [event for event in data.recorded if event.ticker == ticker],
+                recorded.get(ticker, []),
                 start=data.start,
             )
         except ArithmeticError:
             failed.append(ticker)
             continue
+        days = estimated.get(ticker, [])
+        items += [
+            replace(item, fix_id=_fix_id(item, data))
+            for item in found_items
+            if not (item.status is CheckStatus.MISSING and _has_estimate(item, days))
+        ]
         checked.append(ticker)
     items.sort(key=lambda i: (i.ex_date or i.pay_date or data.start, i.ticker, i.status.value))
     return IncomeCheck(
@@ -120,3 +164,25 @@ def check_income(
         failed=sorted(failed),
         skipped=skipped,
     )
+
+
+def _has_estimate(item: CheckItem, days: Sequence[date]) -> bool:
+    if item.ex_date is None:
+        return False
+    com = com_date(item.ex_date)
+    return any(same_event(com, day) for day in days)
+
+
+def _fix_id(item: CheckItem, data: CheckInput) -> uuid.UUID | None:
+    """O lançamento que pode virar por cota: valor diferente, par certo, à mão e fixo."""
+    if item.status is not CheckStatus.DIFFERENT or not item.sure:
+        return None
+    key = id(item.events[0])
+    return data.ids[key] if key in data.fixed else None
+
+
+def check_income(
+    data: CheckInput, provider: DividendHistoryProvider, *, today: date
+) -> IncomeCheck:
+    """Pede ao provedor e compara: a conferência inteira, só leitura."""
+    return compare(data, fetch(data, provider, today=today))

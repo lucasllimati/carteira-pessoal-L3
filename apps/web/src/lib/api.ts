@@ -759,11 +759,11 @@ export type IncomeEventItem = {
   amount: string;
   quantity: string | null;
   currency: CurrencyCode;
-  /** `auto` = estimado do anúncio público da B3 (o arquivo da B3 traz o valor exato). */
+  /** `auto` = estimado: do anúncio da B3 ou, com `per_share`, do histórico do Yahoo. */
   source: "manual" | "import" | "auto";
   /** Só nos estimados: o bruto antes do IR retido; `amount` é o líquido. */
   gross_amount: string | null;
-  /** Lançado por cota (ADR 0023): o total acompanha a posição na data com. */
+  /** Por cota (ADR 0023 e 0025): o total acompanha a posição na data com. */
   per_share: string | null;
   import_file_name: string | null;
   created_at: string;
@@ -832,6 +832,8 @@ export type IncomeCheckItem = {
   per_share: string | null;
   expected: string | null;
   recorded: string | null;
+  /** O lançado à mão com total fixo que pode virar por cota (ADR 0025). */
+  fix_id: string | null;
 };
 
 export type IncomeCheck = {
@@ -843,9 +845,23 @@ export type IncomeCheck = {
   disclaimer: string;
 };
 
-/** Conferência com o Yahoo (opt-in: só os tickers saem). Só leitura; nada é alterado. */
+/** Conferência com o Yahoo (opt-in: só os tickers saem). Só leitura. */
 export const checkIncomeWithYahoo = (months = 24) =>
   request<IncomeCheck>(`/income/yahoo-check?months=${months}`);
+
+/** `fix`: os `fix_id` que a pessoa viu e deixou marcados. */
+export type IncomeHistoryInput = { months: number; add_missing: boolean; fix: string[] };
+export type IncomeHistoryResult = {
+  created: number;
+  removed: number;
+  corrected: number;
+  failed: string[];
+  skipped: string[];
+};
+
+/** Grava o que a conferência achou: o que falta vira estimado; o total fixo, por cota. */
+export const applyYahooHistory = (body: IncomeHistoryInput) =>
+  postJson<IncomeHistoryResult>("/income/yahoo-check", body);
 
 /** Um agrupamento da análise de proventos (tipo, classe ou ativo). */
 export type IncomeGroup = {

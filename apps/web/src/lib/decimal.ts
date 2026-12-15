@@ -74,11 +74,15 @@ export function ratio(a: string, b: string, places: number): string | null {
   return withPlaces(roundedDivide(toCents(a) * BigInt(10) ** BigInt(places), whole), places);
 }
 
-/** Percentual com sinal e uma casa (`"68.3"`); `null` quando o todo é zero. */
-export function percentOf(part: string, whole: string): string | null {
+/**
+ * Percentual com sinal e `places` casas (`"68.3"`); `null` quando o todo é zero. Onde a
+ * tela mostra duas casas (`formatPercent`), peça duas: com uma só, 0,04% virava 0,00%.
+ */
+export function percentOf(part: string, whole: string, places = 1): string | null {
   const total = toCents(whole);
   if (total === ZERO) return null;
-  return withPlaces(roundedDivide(toCents(part) * THOUSAND, total), 1);
+  const scale = HUNDRED * BigInt(10) ** BigInt(places);
+  return withPlaces(roundedDivide(toCents(part) * scale, total), places);
 }
 
 /** Dinheiro dividido por uma contagem (média por mês), em centavos. */

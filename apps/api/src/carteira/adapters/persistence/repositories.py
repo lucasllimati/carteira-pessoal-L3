@@ -1879,10 +1879,10 @@ class IncomeRepository(_PortfolioScoped):
         return inserted
 
     def add_auto(
-        self, user_id: uuid.UUID, items: Sequence[tuple[IncomeEvent, Decimal, str]]
+        self, user_id: uuid.UUID, items: Sequence[tuple[IncomeEvent, Decimal | None, str]]
     ) -> int:
-        """Proventos estimados do anúncio público (origem `auto`, com o bruto). Idempotente
-        pela chave; devolve quantos entraram."""
+        """Proventos estimados (origem `auto`): do anúncio da B3, com o bruto, ou do Yahoo,
+        por cota. Idempotente pela chave; devolve quantos entraram."""
         if not items:
             return 0
         rows = [
@@ -1901,6 +1901,7 @@ class IncomeRepository(_PortfolioScoped):
                 "dedupe_key": key,
                 "origin": "auto",
                 "gross_amount": gross,
+                "per_share": event.per_share,
             }
             for event, gross, key in items
         ]
@@ -1967,6 +1968,10 @@ class IncomeRepository(_PortfolioScoped):
             .returning(IncomeEventRow.id)
         ).all()
         return len(removed)
+
+    def real_events(self, user_id: uuid.UUID) -> list[IncomeEvent]:
+        """Proventos manuais e de arquivo (sem os estimados)."""
+        return [to_income_event(row) for row in self.list_rows(user_id) if row.origin != "auto"]
 
     def real_amounts(self, user_id: uuid.UUID) -> dict[tuple[str, IncomeKind, date], list[Decimal]]:
         """Valores dos proventos reais (manuais e do arquivo) por ativo, tipo e pagamento:
@@ -2083,6 +2088,37 @@ class IncomeRepository(_PortfolioScoped):
                 ).all()
             )
         return removed
+
+    def count_history(self, user_id: uuid.UUID) -> int:
+        """Estimados do Yahoo da pessoa inteira, todas as carteiras (teto próprio)."""
+        return (
+            self._session.scalar(
+                select(func.count())
+                .select_from(IncomeEventRow)
+                .where(
+                    IncomeEventRow.user_id == user_id,
+                    IncomeEventRow.origin == "auto",
+                    IncomeEventRow.per_share.is_not(None),
+                )
+            )
+            or 0
+        )
+
+    def yahoo_rows(self, user_id: uuid.UUID, tickers: Iterable[str]) -> list[IncomeEventRow]:
+        """Estimados do histórico do Yahoo (por cota, ADR 0025) destes ativos."""
+        codes = sorted(set(tickers))
+        if not codes:
+            return []
+        return list(
+            self._session.scalars(
+                select(IncomeEventRow).where(
+                    self._owned(IncomeEventRow, user_id),
+                    IncomeEventRow.origin == "auto",
+                    IncomeEventRow.per_share.is_not(None),
+                    IncomeEventRow.ticker.in_(codes),
+                )
+            )
+        )
 
     def per_share_rows(self, user_id: uuid.UUID, tickers: Iterable[str]) -> list[IncomeEventRow]:
         """Proventos por cota destes ativos (ADR 0023), na carteira, para refazer o total.
