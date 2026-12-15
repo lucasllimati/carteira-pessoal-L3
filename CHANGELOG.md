@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.80.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.80.0...v1.80.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **market:** cripto em reais pelo par em dólar ([354c61c](https://github.com/lucasllimati/carteira-pessoal-L3/commit/354c61c77f5b87e822188628acba906ae23cc07a))
+
 ## [1.80.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.79.1...v1.80.0) (2026-12-15)
 
 
