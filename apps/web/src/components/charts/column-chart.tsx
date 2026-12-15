@@ -127,7 +127,11 @@ export function ColumnChart({
           ))}
         </ul>
       )}
-      <div className={`relative ${heightClass}`} onMouseLeave={() => setActive(null)}>
+      {/* Com valores escritos, sobra espaço no alto: o da coluna mais alta não cobre a legenda. */}
+      <div
+        className={`relative ${heightClass} ${valueLabels?.some(Boolean) ? "mt-4" : ""}`}
+        onMouseLeave={() => setActive(null)}
+      >
         {/* Grade: teto, metade e eixo (e o piso, quando diverge). */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
           <GridLine at={0} label={formatTick(top)} />
