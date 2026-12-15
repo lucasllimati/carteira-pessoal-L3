@@ -7,7 +7,7 @@ Nomes conferidos no código em 2026-12-07. Classes de domínio ficam em `apps/ap
 | Termo | Código | Definição |
 | --- | --- | --- |
 | Carteira | `portfolios` (`is_main`) | Conjunto de investimentos de uma pessoa; a principal é a do imposto e da reserva (ADR 0009) |
-| Classe de ativo | `AssetClass` | `acoes`, `fiis`, `etfs`, `bdrs`, `stocks`, `etfs_exterior`, `reits`, `renda_fixa`, `tesouro`, `fundos`, `cripto`, `caixa`, `outros`; sugerida pelo código (`suggest_asset_class`) e editável |
+| Classe de ativo | `AssetClass` | `acoes`, `fiis`, `etfs`, `bdrs`, `stocks`, `etfs_exterior`, `reits`, `renda_fixa`, `tesouro`, `fundos`, `cripto`, `caixa`, `outros`; sugerida pelo código (`suggest_asset_class`; cripto conhecida, como BTC ou ETH-USD, vira `cripto` nas duas moedas) e editável |
 | Lançamento | `LedgerEntry` | Qualquer registro do ledger: `Trade`, `Split` ou `CorporateEvent` |
 | Negociação (compra/venda) | `Trade` / `TradeSide` (`buy`, `sell`) | Operação com data, ticker, quantidade, preço unitário (`unit_price`) e custos (`fees`) |
 | Custos da operação | `fees` | Corretagem, emolumentos e taxa de liquidação somados (somados ao custo na compra, abatidos na venda) |

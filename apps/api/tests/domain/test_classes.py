@@ -94,3 +94,15 @@ def test_fixed_income_etfs_are_known() -> None:
 
     assert is_fixed_income_etf("imab11")
     assert not is_fixed_income_etf("BOVA11")
+
+
+@pytest.mark.parametrize("currency", [Currency.BRL, Currency.USD])
+@pytest.mark.parametrize("ticker", ["BTC", "ETH", "SOL", "btc-usd", "ETH-BRL", "USDT"])
+def test_crypto_is_suggested_as_cripto_in_both_currencies(ticker: str, currency: Currency) -> None:
+    assert suggest_asset_class(ticker, currency) is AssetClass.CRIPTO
+
+
+@pytest.mark.parametrize("ticker", ["BTCX", "BTC-EUR", "HASH11", "QBTC11", "COIN"])
+def test_lookalikes_of_crypto_keep_their_usual_class(ticker: str) -> None:
+    assert suggest_asset_class(ticker, Currency.USD) is not AssetClass.CRIPTO
+    assert suggest_asset_class(ticker, Currency.BRL) is not AssetClass.CRIPTO
