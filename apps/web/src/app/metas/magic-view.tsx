@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 
+import { GoalTypes } from "@/components/goal-types";
 import { QuotesInvite } from "@/components/quotes-invite";
 import { CurrencySwitch } from "@/components/currency-switch";
 import { EmptyPortfolio } from "@/components/finance";
@@ -101,6 +102,7 @@ function Report({ report, reload }: { report: MagicReport; reload: () => Promise
         rendimento compra). Os níveis usam o que já foi pago: são uma meta, não uma promessa de
         renda.
       </p>
+      <GoalTypes />
 
       {!quotes && (
         <QuotesInvite

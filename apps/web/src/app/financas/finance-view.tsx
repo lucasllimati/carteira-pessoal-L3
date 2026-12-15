@@ -23,15 +23,16 @@ import { TransactionsTab } from "./transactions-tab";
 
 type Tab =
   "summary" | "transactions" | "budget" | "forecast" | "cards" | "rules" | "accounts" | "import";
+// Na ordem de quem começa: cadastrar a conta, trazer o extrato e só depois olhar o resto.
 const TABS: { value: Tab; label: string }[] = [
   { value: "summary", label: "Resumo" },
+  { value: "accounts", label: "Contas" },
+  { value: "import", label: "Importar extrato" },
   { value: "transactions", label: "Lançamentos" },
   { value: "budget", label: "Orçamento" },
   { value: "forecast", label: "Previsão" },
   { value: "cards", label: "Cartões" },
   { value: "rules", label: "Regras" },
-  { value: "accounts", label: "Contas" },
-  { value: "import", label: "Importar extrato" },
 ];
 
 /**
