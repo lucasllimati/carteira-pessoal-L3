@@ -403,24 +403,74 @@ def test_no_cookie_stays_in_the_jar() -> None:
     assert len(yahoo._client.cookies.jar) == 0
 
 
-@pytest.mark.parametrize(
-    ("ticker", "currency", "symbol"),
-    [
-        ("BTC", Currency.BRL, "BTC-BRL"),
-        ("ETH", Currency.USD, "ETH-USD"),
-        ("BTC-USD", Currency.USD, "BTC-USD"),
-        ("SOL-BRL", Currency.BRL, "SOL-BRL"),
-    ],
-)
-def test_crypto_is_asked_as_the_pair_in_the_asset_currency(
-    ticker: str, currency: Currency, symbol: str
-) -> None:
-    """Cripto não tem `.SA`: o Yahoo cota o par (BTC-BRL, ETH-USD) na moeda do ativo."""
-    yahoo, requested = provider(
-        lambda request: httpx.Response(200, json=chart(symbol, 512345.67, currency.value))
-    )
+def crypto(
+    *, dollar: httpx.Response | None = None, dollar_day: int = 0
+) -> tuple[YahooQuoteProvider, list[str]]:
+    """BTC a US$ 45.000 (-2%) e o dólar a R$ 5,80 (+1%), `dollar_day` dias antes."""
+    fx = chart("BRL=X", 5.8, "BRL", change=1.0)
+    fx["chart"]["result"][0]["meta"]["regularMarketTime"] -= dollar_day * 86_400  # type: ignore[index]
 
-    quotes = yahoo.get_quotes({ticker: currency})
+    def handler(request: httpx.Request) -> httpx.Response:
+        if "BRL" in request.url.path:
+            return dollar or httpx.Response(200, json=fx)
+        return httpx.Response(200, json=chart("BTC-USD", 45000, "USD", change=-2.0))
 
-    assert requested == [f"/v8/finance/chart/{symbol}"]
-    assert quotes[ticker].price.amount == Decimal("512345.67")
+    return provider(handler)
+
+
+@pytest.mark.parametrize("ticker", ["BTC", "BTC-USD", "BTC-BRL"])
+def test_crypto_in_reais_is_the_dollar_pair_times_the_exchange_rate(ticker: str) -> None:
+    """O Yahoo não responde mais a BTC-BRL (404)."""
+    yahoo, requested = crypto()
+
+    quote = yahoo.get_quotes({ticker: Currency.BRL})[ticker]
+
+    assert requested == ["/v8/finance/chart/BTC-USD", "/v8/finance/chart/BRL=X"]
+    assert quote.price.amount == Decimal(261_000)
+    assert quote.price.currency is Currency.BRL
+    assert quote.day_change_pct == Decimal("-1.02")  # 0,98 x 1,01
+
+
+def test_crypto_in_dollars_needs_no_exchange_rate() -> None:
+    yahoo, requested = crypto()
+
+    quote = yahoo.get_quotes({"BTC": Currency.USD})["BTC"]
+
+    assert requested == ["/v8/finance/chart/BTC-USD"]
+    assert (quote.price.amount, quote.price.currency) == (Decimal(45_000), Currency.USD)
+
+
+def test_crypto_with_a_numbered_code_is_asked_by_it() -> None:
+    yahoo, requested = crypto()
+
+    yahoo.get_quotes({"UNI": Currency.USD})
+
+    assert requested == ["/v8/finance/chart/UNI7083-USD"]
+
+
+def test_the_rate_of_friday_does_not_move_the_crypto_of_sunday() -> None:
+    yahoo, _ = crypto(dollar_day=2)
+
+    quote = yahoo.get_quotes({"BTC": Currency.BRL})["BTC"]
+
+    assert quote.day_change_pct == Decimal(-2)
+    assert quote.as_of == datetime.fromtimestamp(1794585179 - 2 * 86_400, tz=UTC)
+
+
+def test_crypto_without_a_recent_exchange_rate_has_no_quote() -> None:
+    for yahoo, _ in (crypto(dollar=httpx.Response(500)), crypto(dollar_day=8)):
+        assert yahoo.get_quotes({"BTC": Currency.BRL}) == {}
+
+
+def test_a_failed_dollar_indicator_does_not_block_the_crypto() -> None:
+    answers = [httpx.Response(500), httpx.Response(200, json=chart("BRL=X", 5.8, "BRL"))]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if "BRL" in request.url.path:
+            return answers.pop(0)
+        return httpx.Response(200, json=chart("BTC-USD", 45000, "USD"))
+
+    yahoo, _ = provider(handler)
+
+    assert yahoo.get_symbols({"BRL=X": Currency.BRL}) == {}
+    assert "BTC" in yahoo.get_quotes({"BTC": Currency.BRL})
