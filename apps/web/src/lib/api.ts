@@ -162,6 +162,8 @@ export type ImportResult = {
   /** Linhas ignoradas de propósito, por tipo de movimentação. */
   skipped: { label: string; count: number }[];
   notes: string[];
+  /** Linhas deste arquivo que a pessoa excluiu antes e seguem de fora. */
+  excluded: number;
 };
 
 export type ImportSummary = {
@@ -296,9 +298,11 @@ export const logout = () => request<void>("/auth/logout", { method: "POST" });
 export const getPortfolio = (quotes: boolean) =>
   request<Portfolio>(quotes ? "/portfolio?quotes=true" : "/portfolio");
 
-export function importFile(file: File): Promise<ImportResult> {
+/** `restoreExcluded` traz de volta as linhas deste arquivo que a pessoa tinha excluído. */
+export function importFile(file: File, restoreExcluded = false): Promise<ImportResult> {
   const body = new FormData();
   body.append("file", file);
+  if (restoreExcluded) body.append("restore_excluded", "true");
   return request<ImportResult>("/imports", { method: "POST", body });
 }
 

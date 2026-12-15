@@ -43,9 +43,13 @@ export function ImportView() {
   } = usePortfolio();
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  // O último arquivo enviado fica só na memória desta tela: é ele que traz as linhas de volta.
+  // Trocar de carteira limpa o `lastImport`, e o botão some junto.
+  const [sent, setSent] = useState<File | null>(null);
 
   function handle(file: File | undefined) {
     if (!file || offline) return;
+    setSent(file);
     void importFile(file);
     if (inputRef.current) inputRef.current.value = "";
   }
@@ -140,7 +144,12 @@ export function ImportView() {
               <MissingBuyAction message={status.message} />
             </div>
           )}
-          {status.kind === "idle" && lastImport && <LastImport result={lastImport} />}
+          {status.kind === "idle" && lastImport && (
+            <LastImport
+              result={lastImport}
+              onRestore={sent && !offline ? () => void importFile(sent, true) : undefined}
+            />
+          )}
         </div>
 
         <ImportHistory imports={imports} onUndo={(id) => void undoImport(id)} />
@@ -199,7 +208,7 @@ export function ImportView() {
   );
 }
 
-function LastImport({ result }: { result: ImportResult }) {
+function LastImport({ result, onRestore }: { result: ImportResult; onRestore?: () => void }) {
   const rejected = result.rejected;
   const lineErrors = result.errors;
   const statement = result.kind === "statement";
@@ -244,6 +253,7 @@ function LastImport({ result }: { result: ImportResult }) {
           </ul>
         )}
       </div>
+      {result.excluded > 0 && <ExcludedLines amount={result.excluded} onRestore={onRestore} />}
       {result.notes.length > 0 && (
         <ul className="bg-surface flex flex-col gap-2 rounded-xl p-4 text-sm">
           {result.notes.map((note) => (
@@ -303,6 +313,36 @@ function LastImport({ result }: { result: ImportResult }) {
             ))}
           </ul>
         </details>
+      )}
+    </div>
+  );
+}
+
+/** Linha excluída não volta sozinha ao reenviar o arquivo: quem decide é a pessoa. */
+function ExcludedLines({ amount, onRestore }: { amount: number; onRestore?: () => void }) {
+  return (
+    <div className="bg-surface flex flex-wrap items-center justify-between gap-3 rounded-xl p-4 text-sm">
+      <p className="max-w-prose">
+        <span className="font-semibold">
+          {count(
+            amount,
+            "linha que você excluiu continua de fora",
+            "linhas que você excluiu continuam de fora",
+          )}
+          .
+        </span>{" "}
+        {onRestore
+          ? "Trazer de volta recoloca na carteira todas as linhas deste arquivo que você tinha excluído."
+          : "Para trazer de volta, envie o arquivo de novo."}
+      </p>
+      {onRestore && (
+        <button
+          type="button"
+          onClick={onRestore}
+          className="border-line hover:bg-mist focus-visible:outline-brand rounded-full border px-4 py-2 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
+        >
+          Trazer de volta
+        </button>
       )}
     </div>
   );
@@ -377,7 +417,7 @@ function ImportHistory({
                 void ask(
                   `Desfazer a importação de ${item.file_name}? Sai da carteira tudo o que este ` +
                     "arquivo trouxe, inclusive as linhas que você corrigiu; as que você excluiu " +
-                    "continuam de fora. " +
+                    "continuam de fora (ao enviar de novo, dá para trazer de volta). " +
                     "Ativos que saírem perdem o preço teto e as metas. " +
                     "Se outro arquivo cobria o mesmo período, desfaça e importe ele de novo também.",
                   { confirmLabel: "Desfazer", title: "Desfazer importação" },

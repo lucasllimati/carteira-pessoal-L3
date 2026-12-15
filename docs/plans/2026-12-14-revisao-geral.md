@@ -73,7 +73,7 @@ Logo abaixo do top 10, por risco antes de liberar para a família:
 | No celular, a Visão geral põe o Hero baixo, "Próximos 7 dias" tarde e Proventos depois de Oportunidades. | UX | alta | M | Reordenar no celular: Hero, 7 dias, proventos, oportunidades. |
 | Em Finanças, as abas Contas e Importar ficam por último, e "Saldo inicial" e "Saldo do dia" confundem. | U | média | P | Contas primeiro e rótulos com exemplo. |
 | Os textos de cartões, terceiros e transferência são técnicos. | U | média | M | Revisão com `design:ux-copy`. |
-| Não dá para ignorar uma linha importada nem restaurar o que foi excluído (ver DE-6). | U, DE | média | M | Lista de excluídos com "restaurar". |
+| Não dá para ignorar uma linha importada nem restaurar o que foi excluído (ver DE-6). | U, DE | média | M | **Feito** (trazer de volta): ao reenviar o arquivo, o app diz quantas linhas dele foram excluídas e oferece "Trazer de volta". Guardamos só a chave da linha, sem valores, então não há lista com os dados. Para ignorar uma linha, basta excluí-la depois de importar. |
 | Os quatro tipos de meta confundem, e o número mágico não tem exemplo. | U | média | M | Ajuda com exemplo em cada tipo. |
 | A Família não vê Finanças. | U | média | G | **Decisão do dono.** |
 | A primeira entrada não pergunta qual tela abrir. | U | média | M | Escolher a tela inicial na primeira entrada. |
