@@ -19,15 +19,15 @@ MAX_BATCH_BYTES = 10 * 1024 * 1024  # o envio inteiro; cada arquivo segue o limi
 
 
 @contextmanager
-def slot(gate: ReportGate, user_id: uuid.UUID) -> Iterator[None]:
+def slot(
+    gate: ReportGate, user_id: uuid.UUID, waiting: str = "Ainda lendo a nota anterior."
+) -> Iterator[None]:
     try:
         with gate.slot(user_id):
             yield
     except ReportBusyError as busy:
         if busy.per_user:
-            raise HTTPException(
-                status.HTTP_429_TOO_MANY_REQUESTS, "Ainda lendo a nota anterior."
-            ) from None
+            raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, waiting) from None
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE, "Servidor ocupado. Tente de novo em instantes."
         ) from None

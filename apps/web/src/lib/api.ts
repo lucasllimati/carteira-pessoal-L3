@@ -182,6 +182,7 @@ export class ApiError extends Error {
   constructor(
     message: string,
     readonly code: string | null = null,
+    readonly status: number | null = null,
   ) {
     super(message);
   }
@@ -235,7 +236,7 @@ async function send(path: string, init: RequestInit = {}, retried = false): Prom
     if (detail === null && GATEWAY_STATUSES.has(response.status)) {
       throw new ServiceUnavailableError();
     }
-    throw new ApiError(message, code);
+    throw new ApiError(message, code, response.status);
   }
   return response;
 }
@@ -449,6 +450,63 @@ export const deleteImport = (id: string) =>
   request<void>(`/imports/${encodeURIComponent(id)}`, { method: "DELETE" });
 
 export type ExportedFile = { blob: Blob; fileName: string };
+
+export type SheetFormat = "xlsx" | "csv";
+/** `code` da API quando o arquivo enviado em "Importar" é a planilha da carteira. */
+export const PORTFOLIO_SHEET_CODE = "portfolio_sheet";
+
+export type SheetTrade = Pick<
+  TradeItem,
+  "trade_date" | "ticker" | "side" | "quantity" | "unit_price" | "fees" | "currency"
+>;
+export type SheetChange = {
+  key: string;
+  line: number | null;
+  before: SheetTrade | null;
+  after: SheetTrade | null;
+};
+/** `items` traz no máximo 500; `total` conta todos. */
+export type SheetGroup = { total: number; items: SheetChange[] };
+export type SheetPreview = {
+  fingerprint: string;
+  updates: SheetGroup;
+  creates: SheetGroup;
+  /** Estão na carteira e não na planilha. */
+  missing: SheetGroup;
+  unchanged: number;
+  unknown_ids: number;
+  can_delete_missing: boolean;
+  /** As primeiras; `error_total` conta todas. */
+  errors: LineError[];
+  error_total: number;
+};
+export type SheetApplied = { updated: number; created: number; deleted: number };
+
+/** Compras e vendas da carteira em uso, para editar e enviar de volta. */
+export async function downloadTradeSheet(format: SheetFormat): Promise<ExportedFile> {
+  const response = await send(`/trades/sheet?file_format=${format}`, { cache: "no-store" });
+  return { blob: await response.blob(), fileName: attachmentName(response) };
+}
+
+/** Antes e depois da planilha editada; não grava nada. */
+export function previewTradeSheet(file: File): Promise<SheetPreview> {
+  const body = new FormData();
+  body.append("file", file);
+  return request<SheetPreview>("/trades/sheet/preview", { method: "POST", body });
+}
+
+/** Grava o que foi conferido; 409 se a carteira mudou desde então. */
+export function applyTradeSheet(
+  file: File,
+  choices: { fingerprint: string; skipped: string[]; deleteMissing: boolean },
+): Promise<SheetApplied> {
+  const body = new FormData();
+  body.append("file", file);
+  body.append("fingerprint", choices.fingerprint);
+  body.append("skipped", choices.skipped.join(","));
+  body.append("delete_missing", String(choices.deleteMissing));
+  return request<SheetApplied>("/trades/sheet", { method: "POST", body });
+}
 
 const FALLBACK_EXPORT_NAME = "carteira-export.json";
 

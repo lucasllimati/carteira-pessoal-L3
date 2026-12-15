@@ -182,3 +182,12 @@ _NET_WORTH_GATE = ReportGate()
 def get_net_worth_gate() -> ReportGate:
     """Um por processo (substituível nos testes)."""
     return _NET_WORTH_GATE
+
+
+# Planilha da carteira (ADR 0024): gerar e comparar leem todos os lançamentos.
+_SHEET_GATE = ReportGate()
+
+
+def get_sheet_gate() -> ReportGate:
+    """Um por processo (substituível nos testes)."""
+    return _SHEET_GATE

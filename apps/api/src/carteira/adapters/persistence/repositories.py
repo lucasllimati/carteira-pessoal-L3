@@ -2,8 +2,8 @@
 
 import logging
 import uuid
-from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
-from datetime import date, datetime
+from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
@@ -11,6 +11,7 @@ from sqlalchemy import (
     String,
     and_,
     any_,
+    bindparam,
     case,
     column,
     delete,
@@ -298,20 +299,21 @@ _LOCK_SPACE = 2**63 - 1  # chave do advisory lock precisa caber em bigint
 # Chaves por consulta `IN`: cada uma é um parâmetro e o Postgres aceita até 65.535.
 KEY_QUERY_SIZE = 20_000
 EXCLUSION_INSERT_SIZE = 5_000
-INSERT_BATCH_SIZE = 1000  # 11 parâmetros por linha; o Postgres aceita até 65.535
-# O que o registro de uma nota leva para o lançamento que substitui o dele.
-_NOTE_FEE_COPIED = (
-    "user_id",
-    "portfolio_id",
-    "note_id",
-    "previous_fees",
-    "applied_fees",
-    "previous_date",
-    "applied_date",
-    "previous_is_settlement",
-    "withheld",
-    "created_at",
+_EDITED_COLUMNS = (
+    "trade_date",
+    "ticker",
+    "ticker_before",
+    "side",
+    "quantity",
+    "unit_price",
+    "fees",
+    "currency",
+    "dedupe_key",
+    "edited_at",
+    "is_settlement_date",
+    "updated_at",
 )
+INSERT_BATCH_SIZE = 1000  # 11 parâmetros por linha; o Postgres aceita até 65.535
 
 
 _ScopedTable = (
@@ -344,6 +346,10 @@ class _PortfolioScoped:
     def __init__(self, session: Session, portfolio_id: uuid.UUID | None) -> None:
         self._session = session
         self._portfolio_id = portfolio_id
+
+    @property
+    def portfolio_id(self) -> uuid.UUID | None:
+        return self._portfolio_id
 
     def _owned(self, table: _ScopedTable, user_id: uuid.UUID) -> ColumnElement[bool]:
         condition = table.user_id == user_id
@@ -859,65 +865,91 @@ class LedgerRepository(_PortfolioScoped):
             delete(TradeRow).where(self._owned(TradeRow, user_id), TradeRow.id == trade_id)
         )
 
-    def replace_trade(
-        self, user_id: uuid.UUID, trade_id: uuid.UUID, add: Callable[[], uuid.UUID]
-    ) -> uuid.UUID:
-        """Troca um lançamento manual pelo que `add` cria. O registro da nota de corretagem
-        (apagado em cascata com o antigo) passa para o novo: desfazer a nota ainda tira a
-        taxa."""
-        noted = self._session.scalar(
-            select(BrokerageNoteFeeRow).where(
-                self._owned(BrokerageNoteFeeRow, user_id),
-                BrokerageNoteFeeRow.trade_id == trade_id,
-            )
-        )
-        kept: dict[str, object] = {}
-        if noted is not None:
-            kept = {name: getattr(noted, name) for name in _NOTE_FEE_COPIED}
-            self._session.delete(noted)
-            self._session.flush()
-        self.delete_trade(user_id, trade_id)
-        new_id = add()
-        if kept:
-            self._session.add(BrokerageNoteFeeRow(**kept, trade_id=new_id))
-            self._session.flush()
-        return new_id
-
-    def forget_withholding(self, user_id: uuid.UUID, trade_id: uuid.UUID) -> None:
-        """A venda mudou: a parte dela no IRRF da nota não vale mais (volta a estimar)."""
+    def forget_withholding(self, user_id: uuid.UUID, trade_ids: Sequence[uuid.UUID]) -> None:
+        """Vendas que mudaram: a parte delas no IRRF da nota não vale mais (volta a estimar)."""
+        if not trade_ids:
+            return
         self._session.execute(
             update(BrokerageNoteFeeRow)
             .where(
                 self._owned(BrokerageNoteFeeRow, user_id),
-                BrokerageNoteFeeRow.trade_id == trade_id,
+                BrokerageNoteFeeRow.trade_id.in_(trade_ids),
             )
             .values(withheld=None)
-        )
-
-    def edit_trade(self, user_id: uuid.UUID, row: TradeRow, trade: Trade) -> None:
-        """Corrige uma linha do arquivo no lugar: mantém id, importação e chave (reimportar
-        acha a linha e não traz a versão do arquivo de volta). `trade.ticker` é o código
-        original (troca de código: `reapply_aliases` depois). Data nova vale como pregão."""
-        changes: dict[str, object] = {
-            "trade_date": trade.trade_date,
-            "ticker": trade.ticker,
-            "ticker_before": None,
-            "side": trade.side.value,
-            "quantity": trade.quantity,
-            "unit_price": trade.unit_price.amount,
-            "fees": trade.fees.amount,
-            "currency": trade.unit_price.currency.value,
-            "edited_at": func.now(),
-        }
-        if trade.trade_date != row.trade_date:
-            changes["is_settlement_date"] = False
-        # "fetch": o ledger relido logo depois (build_portfolio) vê os valores novos.
-        self._session.execute(
-            update(TradeRow)
-            .where(self._owned(TradeRow, user_id), TradeRow.id == row.id)
-            .values(changes)
             .execution_options(synchronize_session="fetch")
         )
+
+    def release_keys(self, user_id: uuid.UUID, rows: Sequence[TradeRow]) -> None:
+        """Solta as chaves de lançamentos manuais que vão mudar (chave provisória): as novas
+        saem como se as antigas não existissem, sem bater no UNIQUE."""
+        if not rows:
+            return
+        self._session.execute(
+            update(TradeRow)
+            .where(self._owned(TradeRow, user_id), TradeRow.id.in_([row.id for row in rows]))
+            .values(dedupe_key=func.concat("editing:", TradeRow.id))
+            .execution_options(synchronize_session=False)
+        )
+
+    def edit_trades(
+        self, user_id: uuid.UUID, edits: Sequence[tuple[TradeRow, Trade, str | None]]
+    ) -> None:
+        """Corrige lançamentos no lugar (mesmo id), num lote só. O do arquivo (chave `None`)
+        mantém importação e chave: reimportar acha a linha e não traz a versão do arquivo de
+        volta. O manual recebe a chave dos campos novos. `trade.ticker` é o código original
+        (troca de código: `reapply_aliases` depois). Data nova vale como pregão."""
+        if not edits:
+            return
+        now = datetime.now(UTC)
+        table = TradeRow.__table__
+        statement = (
+            update(TradeRow)
+            .where(self._owned(TradeRow, user_id), table.c.id == bindparam("row_id"))
+            .values(
+                {
+                    name: bindparam(f"new_{name}", type_=table.c[name].type)
+                    for name in _EDITED_COLUMNS
+                }
+            )
+            .execution_options(synchronize_session=False)
+        )
+        values = [
+            {
+                "row_id": row.id,
+                "new_trade_date": trade.trade_date,
+                "new_ticker": trade.ticker,
+                "new_ticker_before": None,
+                "new_side": trade.side.value,
+                "new_quantity": trade.quantity,
+                "new_unit_price": trade.unit_price.amount,
+                "new_fees": trade.fees.amount,
+                "new_currency": trade.unit_price.currency.value,
+                "new_dedupe_key": new_key or row.dedupe_key,
+                "new_edited_at": row.edited_at if new_key else now,
+                "new_is_settlement_date": row.is_settlement_date
+                and trade.trade_date == row.trade_date,
+                "new_updated_at": now,
+            }
+            for row, trade, new_key in edits
+        ]
+        self._session.connection().execute(statement, values)
+        # O ledger relido logo depois (`build_portfolio`) vê os valores novos.
+        for row, _, _ in edits:
+            self._session.expire(row)
+
+    def delete_trades(self, user_id: uuid.UUID, rows: Sequence[TradeRow]) -> None:
+        """Exclui vários de uma vez; os de arquivo deixam a chave lembrada."""
+        self.exclude_lines(
+            user_id, "trade", [row.dedupe_key for row in rows if row.import_id is not None]
+        )
+        ids = [row.id for row in rows]
+        for start in range(0, len(ids), KEY_QUERY_SIZE):
+            self._session.execute(
+                delete(TradeRow).where(
+                    self._owned(TradeRow, user_id),
+                    TradeRow.id.in_(ids[start : start + KEY_QUERY_SIZE]),
+                )
+            )
 
     def exclude_trade(self, user_id: uuid.UUID, row: TradeRow) -> None:
         """Exclui uma linha de arquivo e lembra a chave: importar de novo não a traz."""

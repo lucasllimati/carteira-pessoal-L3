@@ -8,6 +8,7 @@ import { PasswordInput } from "@/components/password-input";
 import { useResource } from "@/components/use-resource";
 import { DELETE_CONFIRMATION, deleteConfirmationReady } from "@/lib/account";
 import * as api from "@/lib/api";
+import { saveFile } from "@/lib/save-file";
 import { MIN_PASSWORD_LENGTH, newPasswordError } from "@/lib/credentials";
 
 import { ThemePicker } from "@/components/theme-picker";
@@ -30,21 +31,6 @@ function messageOf(error: unknown): string {
 function revokedMessage(count: number): string {
   if (count === 0) return "Nenhum outro dispositivo estava conectado.";
   return count === 1 ? "1 dispositivo desconectado." : `${count} dispositivos desconectados.`;
-}
-
-// Safari/iOS e PWA abortam o download se o endereço do arquivo some logo após o clique.
-const REVOKE_DOWNLOAD_AFTER_MS = 30_000;
-
-function saveFile({ blob, fileName }: api.ExportedFile): void {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = fileName;
-  link.hidden = true;
-  document.body.append(link); // navegadores antigos ignoram clique em link fora da página
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), REVOKE_DOWNLOAD_AFTER_MS);
 }
 
 /** Região sempre presente: leitores de tela anunciam o sucesso e o erro quando aparecem. */
@@ -394,6 +380,8 @@ const ACTION_LABEL: Record<string, string> = {
   "trade.created": "Lançamento adicionado",
   "trade.updated": "Lançamento editado",
   "trade.deleted": "Lançamento excluído",
+  "trades.exported": "Planilha da carteira baixada",
+  "trades.sheet_applied": "Carteira atualizada pela planilha",
   "income.created": "Provento registrado",
   "income.updated": "Provento corrigido",
   "income.deleted": "Provento excluído",

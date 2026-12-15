@@ -11,7 +11,10 @@ import type { ImportCountKind, ImportResult, ImportSummary } from "@/lib/api";
 import { TEMPLATE_URL } from "@/lib/api";
 import { count, pick } from "@/lib/plural";
 
+import { SheetDownload } from "@/components/sheet-download";
+
 import { NoteImport } from "./note-import";
+import { SheetReview } from "./sheet-review";
 
 const SOURCE_LABEL = {
   template_csv: "modelo CSV",
@@ -46,11 +49,17 @@ export function ImportView() {
   // O último arquivo enviado fica só na memória desta tela: é ele que traz as linhas de volta.
   // Trocar de carteira limpa o `lastImport`, e o botão some junto.
   const [sent, setSent] = useState<File | null>(null);
+  // A planilha da carteira editada: abre a conferência do antes e depois. Trocar de
+  // carteira compara de novo, com a nova.
+  const [sheet, setSheet] = useState<File | null>(null);
 
   function handle(file: File | undefined) {
     if (!file || offline) return;
     setSent(file);
-    void importFile(file);
+    setSheet(null);
+    void importFile(file).then((kind) => {
+      if (kind === "sheet") setSheet(file);
+    });
     if (inputRef.current) inputRef.current.value = "";
   }
 
@@ -104,7 +113,7 @@ export function ImportView() {
           </span>
           <span className="text-base font-semibold">Arraste o arquivo ou clique para escolher</span>
           <span className="text-muted text-sm">
-            Excel de Negociação ou de Movimentação da B3 (.xlsx) ou modelo CSV, até 2 MB
+            Excel da B3 (Negociação ou Movimentação), modelo CSV ou a planilha da carteira, até 2 MB
           </span>
           <input
             ref={inputRef}
@@ -152,6 +161,14 @@ export function ImportView() {
           )}
         </div>
 
+        {sheet && (
+          <SheetReview
+            key={`planilha-${activePortfolio?.id ?? "principal"}`}
+            file={sheet}
+            onClose={() => setSheet(null)}
+          />
+        )}
+
         <ImportHistory imports={imports} onUndo={(id) => void undoImport(id)} />
 
         {/* A chave recomeça a seção ao trocar de carteira: prévia e notas são de uma só. */}
@@ -159,6 +176,21 @@ export function ImportView() {
       </div>
 
       <aside aria-label="Como obter os arquivos" className="flex flex-col gap-4 text-sm">
+        <section className="bg-surface rounded-2xl p-5">
+          <h2 className="font-display text-lg font-semibold">Editar na planilha</h2>
+          <ol className="text-muted mt-2 mb-4 list-decimal space-y-1.5 pl-5">
+            <li>Baixe as compras e vendas desta carteira.</li>
+            <li>
+              Mude o que quiser. Para incluir um lançamento, crie uma linha com a coluna{" "}
+              <strong className="text-ink">id</strong> vazia; nas outras, não mexa no id.
+            </li>
+            <li>
+              Envie o arquivo aqui. O app mostra o antes e o depois e só grava se você confirmar.
+            </li>
+          </ol>
+          <SheetDownload />
+          <p className="text-muted mt-3">Proventos, eventos e renda fixa não vão nessa planilha.</p>
+        </section>
         <section className="bg-surface rounded-2xl p-5">
           <h2 className="font-display text-lg font-semibold">Excel da B3</h2>
           <ol className="text-muted mt-2 list-decimal space-y-1.5 pl-5">

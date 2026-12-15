@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from carteira.adapters.connectors.b3_movimentacao.parser import parse_b3_movimentacao
 from carteira.adapters.connectors.b3_negociacao.parser import parse_b3_negociacao
 from carteira.adapters.connectors.base import ParseError, ParseResult, normalize_label
+from carteira.adapters.connectors.portfolio_sheet.parser import is_portfolio_sheet
 from carteira.adapters.connectors.template_csv.parser import parse_template_csv
 from carteira.adapters.connectors.xlsx import first_row_labels
 from carteira.domain.errors import DomainError
@@ -25,6 +26,18 @@ class UnsupportedFileTypeError(DomainError):
     """Formato de arquivo que nenhum leitor reconhece."""
 
 
+class PortfolioSheetFileError(Exception):
+    """É a planilha que o app gerou (`portfolio_sheet`): mostra o antes e depois, não importa.
+
+    Não é `DomainError`: a API responde com um `code` e a tela abre a conferência.
+    """
+
+    code = "portfolio_sheet"
+
+    def __init__(self) -> None:
+        super().__init__("Esta é a planilha da carteira: confira as mudanças antes de gravar.")
+
+
 @dataclass(frozen=True, slots=True)
 class PortfolioPreview:
     source: str
@@ -35,6 +48,8 @@ class PortfolioPreview:
 
 def parse_file(filename: str, content: bytes) -> tuple[str, ParseResult]:
     """Escolhe o leitor pelo conteúdo (magic bytes do .xlsx e cabeçalho) e pela extensão."""
+    if is_portfolio_sheet(filename, content):
+        raise PortfolioSheetFileError
     if content.startswith(_ZIP_MAGIC):
         labels = set(first_row_labels(content) or [])
         if _MOVIMENTACAO_LABELS.issubset(labels):

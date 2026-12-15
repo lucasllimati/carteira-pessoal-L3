@@ -1,7 +1,7 @@
 """Lançamentos avulsos: listar o extrato e criar, editar ou excluir compras e vendas.
 
-- Editar e excluir valem para todos. O manual é substituído; o do arquivo é corrigido
-  no lugar (mesmo id, importação e chave, com `edited_at`) ou excluído com a chave
+- Editar e excluir valem para todos. A correção é no lugar (o id não muda); a do arquivo
+  mantém importação e chave, com `edited_at`, e a exclusão dele deixa a chave
   lembrada, então reimportar não traz de volta a versão errada nem a excluída. Desfazer
   a importação apaga também as linhas corrigidas.
 - Toda mudança trava o usuário (como a importação) e revalida os ativos tocados
@@ -11,14 +11,14 @@
 """
 
 import uuid
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
 
 from carteira.adapters.persistence.models import TradeRow
 from carteira.adapters.persistence.repositories import AuditRepository, LedgerRepository
 from carteira.application.asset_settings import forget_orphans
-from carteira.application.dedupe import first_free_key, trade_fields
+from carteira.application.dedupe import first_free_key, free_keys, trade_fields
 from carteira.application.limits import (
     MAX_IMPORT_EXCLUSIONS_PER_USER,
     MAX_TRADES_PER_USER,
@@ -153,6 +153,33 @@ def _origin_label(row: TradeRow) -> str:
     return " (arquivo)" if row.import_id is not None else ""
 
 
+def change_rows(
+    repo: LedgerRepository,
+    user_id: uuid.UUID,
+    edits: Sequence[tuple[TradeRow, Trade]],
+) -> list[Trade]:
+    """Grava correções em linhas já travadas; quem chama reaplica os códigos e revalida.
+
+    Manual: a chave sai dos campos novos, então importar depois o mesmo negócio não
+    duplica. As chaves antigas do lote são soltas antes: em "10 vira 20" e "20 vira 30",
+    a de 20 fica com a primeira chave, como se sempre tivesse sido assim. Do arquivo: a
+    chave fica; reimportar não traz a versão do arquivo de volta. Devolve os lançamentos
+    com o código original de cada linha.
+    """
+    mapping = repo.ticker_aliases(user_id)
+    rows = [(row, _original(row, trade, mapping)) for row, trade in edits]
+    changed = [row.id for row, trade in rows if not _same_operation(row, trade)]
+    manual = [(row, trade) for row, trade in rows if row.import_id is None]
+    repo.release_keys(user_id, [row for row, _ in manual])
+    keys = free_keys(
+        [trade_fields(trade) for _, trade in manual], lambda k: repo.existing_keys(user_id, k)
+    )
+    new_key = {row.id: key for (row, _), key in zip(manual, keys, strict=True)}
+    repo.edit_trades(user_id, [(row, trade, new_key.get(row.id)) for row, trade in rows])
+    repo.forget_withholding(user_id, changed)
+    return [trade for _, trade in rows]
+
+
 def update_trade(
     repo: LedgerRepository,
     audit: AuditRepository,
@@ -160,28 +187,19 @@ def update_trade(
     trade_id: uuid.UUID,
     trade: Trade,
 ) -> uuid.UUID:
-    """Corrige um lançamento. Manual: substituído (o id muda; a chave sai dos campos novos,
-    então importar depois o mesmo negócio não duplica). Do arquivo: corrigido no lugar
-    (mesmo id, importação e chave; reimportar não traz a versão do arquivo de volta)."""
+    """Corrige um lançamento no lugar (o id não muda: a planilha exportada antes continua
+    valendo). Ver `change_rows` para a chave."""
     check_trade_ranges([trade])
     repo.lock_user(user_id)
     row = _row_or_raise(repo, user_id, trade_id)
-    trade = _original(row, trade, repo.ticker_aliases(user_id))
     old_code = row.ticker  # a edição no lugar atualiza `row`: guarda o código de antes
-    same = _same_operation(row, trade)  # antes de mexer: a edição no lugar atualiza `row`
-    if row.import_id is None:
-        new_id = repo.replace_trade(user_id, trade_id, lambda: _insert(repo, user_id, trade))
-    else:
-        repo.edit_trade(user_id, row, trade)
-        new_id = row.id
-    if not same:
-        repo.forget_withholding(user_id, new_id)
+    [trade] = change_rows(repo, user_id, [(row, trade)])
     repo.reapply_aliases(user_id, {trade.ticker})
     _revalidate(repo, user_id, old_code, trade.ticker)
     forget_orphans(repo, audit, user_id)  # o código do ativo pode ter mudado
     [today] = renamed([trade], repo.ticker_aliases(user_id))
     audit.record(user_id, "trade.updated", _summary(today) + _origin_label(row))
-    return new_id
+    return row.id
 
 
 def delete_trade(

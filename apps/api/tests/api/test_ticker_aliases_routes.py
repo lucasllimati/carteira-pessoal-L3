@@ -216,7 +216,7 @@ def test_editing_a_renamed_trade_keeps_its_original_code(api: TestClient) -> Non
     assert edited.status_code == 200, edited.text
     assert api.delete("/assets/aliases/TRPL4", headers=WEB).status_code == 204
 
-    assert created["id"] != edited.json()["id"]
+    assert created["id"] == edited.json()["id"]
     assert positions(api) == {"TRPL4": "7"}
 
 
