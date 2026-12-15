@@ -133,8 +133,13 @@ describe("belowCeiling", () => {
       position("PETR4", { ceiling_gap_pct: "-3.10" }),
       position("WEGE3", { ceiling_gap_pct: null }),
       position("VOO", { currency: "USD", ceiling_gap_pct: "1.00" }),
+      position("OIBR3", { ceiling_gap_pct: "50.00", quote_as_of: "2026-12-01" }), // parada
     ];
 
-    expect(belowCeiling(positions).map((p) => p.ticker)).toEqual(["ITSA4", "BBAS3", "VOO"]);
+    expect(belowCeiling(positions, "2026-12-15").map((p) => p.ticker)).toEqual([
+      "ITSA4",
+      "BBAS3",
+      "VOO",
+    ]);
   });
 });

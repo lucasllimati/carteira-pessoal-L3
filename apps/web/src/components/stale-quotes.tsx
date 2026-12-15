@@ -1,6 +1,7 @@
 import type { Position } from "@/lib/api";
+import { formatDate } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
-import { QUOTE_STALE_AFTER_DAYS, staleQuotes } from "@/lib/stale-quotes";
+import { isStaleQuote, QUOTE_STALE_AFTER_DAYS, staleQuotes } from "@/lib/stale-quotes";
 
 /** Aviso de cotação parada: o valor de mercado desses ativos não reflete o preço de hoje. */
 export function StaleQuotes({ positions }: { positions: Position[] }) {
@@ -36,5 +37,15 @@ export function StaleQuotes({ positions }: { positions: Position[] }) {
         )}
       </ul>
     </section>
+  );
+}
+
+/** Numa oportunidade, a idade da cotação quando ela parou: a distância pode não valer mais. */
+export function StaleQuoteNote({ quotedOn }: { quotedOn: string | null }) {
+  if (quotedOn === null || !isStaleQuote(quotedOn, todayIso())) return null;
+  return (
+    <span className="text-warn-ink text-xs font-medium">
+      ⚠ Cotação parada em {formatDate(quotedOn)}: confira o preço antes de decidir.
+    </span>
   );
 }

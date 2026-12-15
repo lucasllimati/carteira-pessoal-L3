@@ -6,6 +6,8 @@ import type { Position, WatchItem } from "@/lib/api";
 import type { CurrencyCode } from "@/lib/format";
 import { formatMoney, formatPercent, isNegative, toChartNumber } from "@/lib/format";
 
+import { StaleQuoteNote } from "@/components/stale-quotes";
+
 import { Tags } from "./tags";
 
 /** Escala das barras: ±40% do preço médio ocupam metade da trilha (passou disso, cheia). */
@@ -73,6 +75,7 @@ function OpportunityRow({ row, hidden }: { row: Opportunity; hidden: boolean }) 
         </span>
         <span className="text-sm tabular-nums">{formatMoney(row.price, row.currency, hidden)}</span>
       </div>
+      <StaleQuoteNote quotedOn={row.quotedOn} />
       {row.vsAverage !== null && <AverageBar pct={row.vsAverage} />}
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <Tags tags={row.tags} />

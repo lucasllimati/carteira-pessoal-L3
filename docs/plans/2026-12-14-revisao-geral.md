@@ -53,16 +53,16 @@ Logo abaixo do top 10, por risco antes de liberar para a família:
 | --- | --- | --- | --- | --- |
 | A média de proventos de 12 meses divide por 12 incluindo o mês em curso. O cartão mostra duas médias, e a frase compara um mês parcial com um mês cheio. | DA, C | média | M | Janela de 12 meses fechados em todas as telas e "mês em curso" separado. |
 | O gasto médio usa janelas de 3, 5 e 11 meses em telas diferentes. | DA | média | M | Uma janela só (os 12 meses fechados) e o rótulo dizendo qual é. |
-| A comparação ano a ano junta mês parcial com mês cheio, e a série inclui proventos a receber. | DA | média | P | Comparar o mesmo intervalo de dias e marcar o "a receber". |
+| A comparação ano a ano junta mês parcial com mês cheio, e a série inclui proventos a receber. | DA | média | P | Feito: o ano de hoje compara só os meses fechados, e o "a receber" saiu do total do ano. |
 | O DY conta ativos já vendidos e não há YoC. | DA, C | média | M | DY só das posições atuais e YoC sobre o custo. |
 | A categoria "Investimentos" de Finanças entra como gasto. Um depósito em renda fixa aparece como "Dinheiro novo". | DA | média | M | Categoria neutra (fora de gasto e de receita) e nomes de "dinheiro novo" unificados. |
 | A cobertura da reserva inclui valor bloqueado, e há duas coberturas diferentes. | C, DA | média | P | Só o valor com liquidez e uma conta só. |
-| O selo de oportunidade usa cotação velha, mesmo em carteira de acompanhamento, e se ancora no PM. | C | média | P | Mostrar a idade da cotação, ignorar a carteira de acompanhamento e comparar também com o preço teto. |
+| O selo de oportunidade usa cotação velha, mesmo em carteira de acompanhamento, e se ancora no PM. | C | média | P | Feito: cotação parada há mais de 7 dias não conta no selo, e a oportunidade mostra a data dela. O selo já usa só o preço teto e a carteira aberta. |
 | Não existe faixa de risco, e os limites por classe ficam vazios. | C | média | M | Perfil simples (conservador, moderado, arrojado) que sugere os limites. |
 | Não há meta Brasil × exterior. | C | média | G | Meta por região, ao lado da meta por classe. |
 | A queda assusta quando o histórico é curto. | C | média | P | Com menos de 12 meses, dizer que é pouco tempo para comparar. |
 | Falta "E se eu vender?" (resultado, IR e novo peso). | C | média | G | Simulação de venda usando o motor fiscal. |
-| As barras da Visão geral escalam pelo maior valor, e o ganho é só da bolsa. | C | baixa | P | Escala a partir de zero e rótulo "só bolsa". |
+| As barras da Visão geral escalam pelo maior valor, e o ganho é só da bolsa. | C | baixa | P | Feito: a barra de cada classe e de cada ativo é a parte dele na carteira, e o ganho diz "na bolsa". |
 | "Ao ano" aparece com menos de 365 dias, e "do CDI" aparece com carteira negativa. | DA | baixa | P | Esconder nesses casos. |
 
 ### Uso e textos (usuário final, UX)

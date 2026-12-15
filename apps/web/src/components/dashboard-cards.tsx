@@ -10,6 +10,7 @@ import type { CurrencyCode } from "@/lib/format";
 import { formatMoney, formatPercent, formatShare, isNegative } from "@/lib/format";
 import { PLAN_HREF } from "@/lib/buy-link";
 import { count } from "@/lib/plural";
+import { StaleQuoteNote } from "./stale-quotes";
 import { BTN_LINK, CARD } from "./ui";
 
 const LINK = BTN_LINK;
@@ -103,6 +104,7 @@ export function TopOpportunitiesCard({
                   .filter(Boolean)
                   .join(" · ")}
               </span>
+              <StaleQuoteNote quotedOn={row.quotedOn} />
               {row.overLimit && (
                 <span className="text-warn-ink text-xs font-medium">
                   ⚠ Já passou do seu limite por ativo: comprar mais concentra a carteira.
