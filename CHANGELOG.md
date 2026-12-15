@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.79.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.78.0...v1.79.0) (2026-12-15)
+
+
+### Features
+
+* **trades:** proventos na segunda aba da planilha da carteira ([5e414d9](https://github.com/lucasllimati/carteira-pessoal-L3/commit/5e414d9dd3f47c3595143e66c9dd9b9d6c93d712))
+
 ## [1.78.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.77.0...v1.78.0) (2026-12-15)
 
 
