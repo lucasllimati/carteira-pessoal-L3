@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.78.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.77.0...v1.78.0) (2026-12-15)
+
+
+### Features
+
+* **trades:** edit the portfolio in a spreadsheet and send it back ([a4d0d66](https://github.com/lucasllimati/carteira-pessoal-L3/commit/a4d0d66cf97ab42fa9d415984df11fe1c91ab632))
+* **trades:** editar a carteira em planilha e enviar de volta ([d92a99b](https://github.com/lucasllimati/carteira-pessoal-L3/commit/d92a99b45186f32f22b0ef95bb62545f07c82957))
+
 ## [1.77.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.76.0...v1.77.0) (2026-12-15)
 
 
