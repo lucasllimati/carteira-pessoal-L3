@@ -99,7 +99,7 @@ def test_a_deleted_imported_trade_does_not_come_back(api: TestClient) -> None:
 
     assert result["inserted"] == 1
     assert quantity(api) == "55"
-    assert any("1 linha(s) que você excluiu" in note for note in result["notes"])
+    assert result["excluded"] == 1
 
 
 def test_undoing_the_import_removes_the_edited_rows(api: TestClient) -> None:
@@ -249,7 +249,7 @@ def test_a_deleted_imported_income_does_not_come_back(api: TestClient) -> None:
     result = send(api, INCOME_AGAIN, "mov-de-novo.xlsx")
 
     assert [e["ticker"] for e in income(api)] == ["MXRF11"]
-    assert any("1 linha(s) que você excluiu" in note for note in result["notes"])
+    assert result["excluded"] == 1
 
 
 def test_manual_income_can_be_edited(api: TestClient) -> None:
@@ -353,7 +353,7 @@ def test_undoing_the_import_keeps_the_exclusions(api: TestClient) -> None:
     assert result["inserted"] == 1
     assert quantity(api) == "50"
     # Sem o aviso, a linha excluída pareceria só mais uma "duplicada" (DE-6).
-    assert any("1 linha(s) que você excluiu" in note for note in result["notes"])
+    assert result["excluded"] == 1
 
 
 def test_a_clean_import_has_no_exclusion_note(api: TestClient) -> None:

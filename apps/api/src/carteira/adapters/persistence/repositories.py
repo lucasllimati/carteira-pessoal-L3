@@ -297,6 +297,7 @@ class InviteRepository:
 _LOCK_SPACE = 2**63 - 1  # chave do advisory lock precisa caber em bigint
 # Chaves por consulta `IN`: cada uma é um parâmetro e o Postgres aceita até 65.535.
 KEY_QUERY_SIZE = 20_000
+EXCLUSION_INSERT_SIZE = 5_000
 INSERT_BATCH_SIZE = 1000  # 11 parâmetros por linha; o Postgres aceita até 65.535
 # O que o registro de uma nota leva para o lançamento que substitui o dele.
 _NOTE_FEE_COPIED = (
@@ -389,12 +390,46 @@ class _PortfolioScoped:
             or 0
         )
 
+    def include_again(self, user_id: uuid.UUID, kind: str, keys: Iterable[str]) -> set[str]:
+        """Esquece as exclusões destas linhas (a pessoa pediu de volta): as que existiam."""
+        wanted = list(dict.fromkeys(keys))
+        freed: set[str] = set()
+        for start in range(0, len(wanted), KEY_QUERY_SIZE):
+            freed.update(
+                self._session.scalars(
+                    delete(ImportExclusionRow)
+                    .where(
+                        ImportExclusionRow.user_id == user_id,
+                        ImportExclusionRow.portfolio_id == self._target,
+                        ImportExclusionRow.kind == kind,
+                        ImportExclusionRow.dedupe_key.in_(wanted[start : start + KEY_QUERY_SIZE]),
+                    )
+                    .returning(ImportExclusionRow.dedupe_key)
+                )
+            )
+        return freed
+
+    def exclude_lines(self, user_id: uuid.UUID, kind: str, keys: Iterable[str]) -> None:
+        """Põe as linhas na lista de excluídas (também a pedida de volta que não coube)."""
+        rows = [
+            {
+                "user_id": user_id,
+                "portfolio_id": self._target,
+                "kind": kind,
+                "dedupe_key": key,
+            }
+            for key in keys
+        ]
+        # 4 parâmetros por linha: o lote fica longe do teto de 65 mil do PostgreSQL.
+        for start in range(0, len(rows), EXCLUSION_INSERT_SIZE):
+            self._session.execute(
+                insert(ImportExclusionRow)
+                .values(rows[start : start + EXCLUSION_INSERT_SIZE])
+                .on_conflict_do_nothing(index_elements=["portfolio_id", "kind", "dedupe_key"])
+            )
+
     def _exclude(self, user_id: uuid.UUID, kind: str, key: str) -> None:
-        self._session.execute(
-            insert(ImportExclusionRow)
-            .values(user_id=user_id, portfolio_id=self._target, kind=kind, dedupe_key=key)
-            .on_conflict_do_nothing(index_elements=["portfolio_id", "kind", "dedupe_key"])
-        )
+        self.exclude_lines(user_id, kind, [key])
 
 
 class LedgerRepository(_PortfolioScoped):
@@ -570,6 +605,19 @@ class LedgerRepository(_PortfolioScoped):
             self._owned(CorporateEventRow, user_id), CorporateEventRow.import_id == import_id
         )
         return set(self._session.scalars(trades.union(events)).all())
+
+    def count_of_import(self, user_id: uuid.UUID, import_id: uuid.UUID) -> int:
+        """Quantas linhas da importação estão na carteira hoje, de todos os tipos."""
+        tables = (TradeRow, CorporateEventRow, IncomeEventRow, HoldingEntryRow)
+        return sum(
+            self._session.scalar(
+                select(func.count())
+                .select_from(table)
+                .where(table.user_id == user_id, table.import_id == import_id)
+            )
+            or 0
+            for table in tables
+        )
 
     def list_ledger_for_tax(
         self, user_id: uuid.UUID

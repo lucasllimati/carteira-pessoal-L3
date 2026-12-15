@@ -8,6 +8,7 @@ from fastapi import (
     APIRouter,
     Depends,
     File,
+    Form,
     Header,
     HTTPException,
     Query,
@@ -115,6 +116,8 @@ class ImportOut(BaseModel):
     breakdown: list[ImportCountOut] = []
     skipped: list[SkippedOut] = []
     notes: list[str] = []
+    # Linhas deste arquivo que a pessoa excluiu e seguem de fora (`restore_excluded` as traz).
+    excluded: int = 0
 
 
 class ImportSummaryOut(BaseModel):
@@ -142,13 +145,23 @@ def _unprocessable(message: str) -> HTTPException:
     "/imports", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_web_client)]
 )
 def create_import(
-    *, user_id: CurrentUserId, repos: ImportRepos, file: Annotated[UploadFile, File()]
+    *,
+    user_id: CurrentUserId,
+    repos: ImportRepos,
+    file: Annotated[UploadFile, File()],
+    restore_excluded: Annotated[bool, Form()] = False,
 ) -> ImportOut:
     content = file.file.read(MAX_UPLOAD_BYTES + 1)
     if len(content) > MAX_UPLOAD_BYTES:
         raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Arquivo maior que 2 MB.")
     try:
-        result = imports.import_file(repos, user_id, file_name=file.filename or "", content=content)
+        result = imports.import_file(
+            repos,
+            user_id,
+            file_name=file.filename or "",
+            content=content,
+            restore_excluded=restore_excluded,
+        )
     except UnsupportedFileTypeError as exc:
         raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, str(exc)) from None
     except DomainError as exc:
@@ -171,6 +184,7 @@ def create_import(
         ],
         skipped=[SkippedOut(label=label, count=count) for label, count in result.skipped],
         notes=list(result.notes),
+        excluded=result.excluded,
     )
 
 

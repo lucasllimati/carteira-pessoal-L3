@@ -65,7 +65,7 @@ type PortfolioContextValue = {
   signOut: () => Promise<void>;
   /** Apaga a conta na API e volta ao login sem nada dela na memória. Erros sobem para a tela. */
   deleteAccount: (password: string, confirmation: string, code?: string) => Promise<void>;
-  importFile: (file: File) => Promise<void>;
+  importFile: (file: File, restoreExcluded?: boolean) => Promise<void>;
   undoImport: (id: string) => Promise<void>;
   setQuotes: (enabled: boolean) => void;
   toggleHidden: () => void;
@@ -332,11 +332,12 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
         await api.deleteAccount(password, confirmation, code);
         signedOut();
       },
-      importFile: async (file) => {
+      importFile: async (file, restoreExcluded = false) => {
         const started = generation.current;
+        setLastImport(null); // se este falhar, o resultado do arquivo anterior não reaparece
         setStatus({ kind: "loading", message: `Importando ${file.name}…` });
         try {
-          const result = await api.importFile(file);
+          const result = await api.importFile(file, restoreExcluded);
           // Trocou de carteira durante a importação: o resultado não é desta carteira.
           if (started === generation.current) setLastImport(result);
           api.ledgerChanged();

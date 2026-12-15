@@ -65,6 +65,19 @@ describe("cliente da API", () => {
     );
   });
 
+  it("só pede as linhas excluídas de volta quando a pessoa escolhe", async () => {
+    const fetchMock = mockFetch(201, { excluded: 0 });
+    const file = new File(["x"], "c.csv");
+
+    await importFile(file);
+    await importFile(file, true);
+
+    const sent = fetchMock.mock.calls.map(([, init]) =>
+      ((init as RequestInit).body as FormData).get("restore_excluded"),
+    );
+    expect(sent).toEqual([null, "true"]);
+  });
+
   it("validação de formato da API vira mensagem em português, não 'erro 422'", async () => {
     mockFetch(422, { detail: [{ type: "too_long", msg: "List should have at most 8 items" }] });
 

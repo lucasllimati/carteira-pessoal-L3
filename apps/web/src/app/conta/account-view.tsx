@@ -389,6 +389,7 @@ export function AccountView() {
 
 const ACTION_LABEL: Record<string, string> = {
   "import.created": "Importação",
+  "import.restored": "Linhas excluídas trazidas de volta",
   "import.deleted": "Importação desfeita",
   "trade.created": "Lançamento adicionado",
   "trade.updated": "Lançamento editado",

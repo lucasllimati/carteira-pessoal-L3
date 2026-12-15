@@ -17,6 +17,9 @@ Dois tipos de arquivo:
   (venda sem compra anterior, desdobro de ativo que veio de outra corretora) é
   recusado com o motivo e o resto entra (`apply_candidates`).
 
+Linha que a pessoa excluiu não volta sozinha; com `restore_excluded` ela pede de volta as
+deste arquivo. Se o arquivo já estava importado, entram só essas, na mesma importação.
+
 Toda importação e exclusão fica na auditoria (nome do arquivo e contagens, sem valores).
 """
 
@@ -24,11 +27,12 @@ import hashlib
 import re
 import unicodedata
 import uuid
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Collection, Mapping, Sequence
+from dataclasses import dataclass, replace
 from decimal import Decimal
 
 from carteira.adapters.connectors.base import FixedIncomeMovement, ParseError, ParseResult
+from carteira.adapters.persistence.models import ImportRow
 from carteira.adapters.persistence.repositories import (
     AuditRepository,
     CorporateEventRepository,
@@ -109,6 +113,7 @@ class ImportResult:
     breakdown: tuple[ImportCount, ...] = ()
     skipped: tuple[tuple[str, int], ...] = ()
     notes: tuple[str, ...] = ()
+    excluded: int = 0  # linhas do arquivo que a pessoa excluiu e seguem de fora
 
 
 @dataclass(frozen=True, slots=True)
@@ -165,11 +170,18 @@ def _total_read(parsed: ParseResult) -> int:
 
 
 def import_file(
-    repos: Repositories, user_id: uuid.UUID, *, file_name: str, content: bytes
+    repos: Repositories,
+    user_id: uuid.UUID,
+    *,
+    file_name: str,
+    content: bytes,
+    restore_excluded: bool = False,
 ) -> ImportResult:
     source, parsed = parse_file(file_name, content)
     if source in STATEMENT_SOURCES:
-        return _import_statement(repos, user_id, file_name, content, source, parsed)
+        return _import_statement(
+            repos, user_id, file_name, content, source, parsed, restore_excluded=restore_excluded
+        )
     if not parsed.trades:
         first = parsed.errors[0].message if parsed.errors else "Arquivo vazio."
         raise EmptyImportError(f"Nenhum lançamento válido no arquivo. {first}")
@@ -179,30 +191,45 @@ def import_file(
     safe_name = ledger_file_name(file_name)
 
     repo.lock_user(user_id)
+    keys = dedupe_keys(parsed.trades)
+    freed = repo.include_again(user_id, "trade", keys) if restore_excluded else set()
     existing = repo.find_import_by_hash(user_id, file_hash)
-    if existing is not None:
+    if existing is not None and not freed:
         return _already_imported(
-            existing.id, existing.file_name, source, "trades", len(parsed.trades), parsed
+            existing.id,
+            existing.file_name,
+            source,
+            "trades",
+            len(parsed.trades),
+            parsed,
+            repo.count_excluded(user_id, "trade", keys),
         )
 
-    require_room(repo.count_trades(user_id), len(parsed.trades), MAX_TRADES_PER_USER)
+    # Arquivo já importado: só as linhas pedidas de volta são candidatas.
+    only = None if existing is None else freed
+    incoming = len(parsed.trades) if only is None else len(only)
+    require_room(repo.count_trades(user_id), incoming, MAX_TRADES_PER_USER)
     # Chave e gravação pelo código do arquivo; comparação e validação pelo de hoje, e a
     # linha já gravada com outro código do mesmo papel conta como conhecida (ADR 0013).
     mapping = repos.aliases.mapping(user_id)
-    keys = dedupe_keys(parsed.trades)
     known = known_flags(
         parsed.trades, trade_fields, mapping, lambda wanted: repo.existing_keys(user_id, wanted)
     )
     trades = renamed(parsed.trades, mapping)
     saved = repo.list_trades_with_source(user_id)
-    match = traded_duplicates(trades, [(trade, source) for _, trade, source in saved])
+    match = _match_unsaved(
+        lambda rows: traded_duplicates(rows, [(trade, source) for _, trade, source in saved]),
+        trades,
+        known,
+        restoring=only is not None,
+    )
     _retime(repo, user_id, trades, saved, match)
     new = [
         (trade, key)
         for index, (trade, key) in enumerate(zip(parsed.trades, keys, strict=True))
-        if not known[index] and index not in match.duplicates
+        if not known[index] and index not in match.duplicates and _wanted(key, only)
     ]
-    row = repo.add_import(
+    row = existing or repo.add_import(
         user_id=user_id,
         source=source,
         file_name=safe_name,
@@ -212,26 +239,54 @@ def import_file(
     )
     inserted = repo.add_trades(user_id, row.id, new)
     repo.reapply_aliases(user_id, {trade.ticker for trade, _ in new})
-    row.trades_inserted = inserted
+    row.trades_inserted = inserted if existing is None else repo.count_of_import(user_id, row.id)
     # Os ativos do arquivo (novos e os que mudaram de data) fecham; erro desfaz tudo.
     revalidate(repo, user_id, {trade.ticker for trade in trades})
-    repos.audit.record(user_id, "import.created", f"{safe_name}: {inserted} lançamento(s) novo(s)")
-    notes = _source_notes(match, statement_first=True) + _excluded_note(
-        repo.count_excluded(user_id, "trade", keys)
+    repos.audit.record(
+        user_id, _action(existing), f"{row.file_name}: {inserted} lançamento(s) novo(s)"
     )
+    excluded = repo.count_excluded(user_id, "trade", keys)
     return ImportResult(
         import_id=row.id,
         source=source,
         kind="trades",
-        file_name=safe_name,
+        file_name=row.file_name,
         trades_read=len(parsed.trades),
         inserted=inserted,
-        duplicates=len(parsed.trades) - inserted,
+        duplicates=incoming - inserted - excluded,
         already_imported=False,
         errors=tuple(parsed.errors),
-        breakdown=(ImportCount("trades", len(parsed.trades), inserted),),
-        notes=notes,
+        breakdown=(ImportCount("trades", incoming, inserted),),
+        notes=_source_notes(match, statement_first=True),
+        excluded=excluded,
     )
+
+
+def _wanted(key: str, only: Collection[str] | None) -> bool:
+    return only is None or key in only
+
+
+def _match_unsaved(
+    find: Callable[[Sequence[Trade]], SourceMatch],
+    trades: Sequence[Trade],
+    known: Sequence[bool],
+    *,
+    restoring: bool,
+) -> SourceMatch:
+    """Comparação entre fontes. Ao trazer linhas de volta, as do arquivo já gravadas ficam
+    fora: uma gêmea gravada tomaria o par da linha pedida, que entraria duplicada."""
+    if not restoring:
+        return find(trades)
+    rows = [index for index, seen in enumerate(known) if not seen]
+    match = find([trades[index] for index in rows])
+    return SourceMatch(
+        duplicates={rows[index]: pair for index, pair in match.duplicates.items()},
+        near_misses=match.near_misses,
+    )
+
+
+def _action(existing: ImportRow | None) -> str:
+    return "import.created" if existing is None else "import.restored"
 
 
 def _import_statement(  # noqa: PLR0917 - etapa interna de import_file
@@ -241,6 +296,8 @@ def _import_statement(  # noqa: PLR0917 - etapa interna de import_file
     content: bytes,
     source: str,
     parsed: ParseResult,
+    *,
+    restore_excluded: bool,
 ) -> ImportResult:
     total = _total_read(parsed)
     if total == 0:
@@ -255,15 +312,42 @@ def _import_statement(  # noqa: PLR0917 - etapa interna de import_file
     safe_name = ledger_file_name(file_name)
 
     repo.lock_user(user_id)
-    existing = repo.find_import_by_hash(user_id, file_hash)
-    if existing is not None:
-        return _already_imported(
-            existing.id, existing.file_name, source, "statement", total, parsed
+    trade_keys = dedupe_keys(parsed.trades)
+    income_keys = income_dedupe_keys(parsed.income)
+
+    def still_excluded() -> int:
+        return repo.count_excluded(user_id, "trade", trade_keys) + repos.income.count_excluded(
+            user_id, "income", income_keys
         )
 
-    require_room(repo.count_trades(user_id), len(parsed.trades), MAX_TRADES_PER_USER)
+    freed_trades: set[str] = set()
+    freed_income: set[str] = set()
+    if restore_excluded:
+        freed_trades = repo.include_again(user_id, "trade", trade_keys)
+        freed_income = repos.income.include_again(user_id, "income", income_keys)
+    existing = repo.find_import_by_hash(user_id, file_hash)
+    if existing is not None:
+        if not freed_trades and not freed_income:
+            return _already_imported(
+                existing.id,
+                existing.file_name,
+                source,
+                "statement",
+                total,
+                parsed,
+                still_excluded(),
+            )
+        # Arquivo já importado: só as linhas pedidas de volta são candidatas. Evento e renda
+        # fixa que a pessoa apagou depois não voltam de carona.
+        parsed = replace(parsed, events=[], event_lines=[], fixed_income=[])
+    only_trades = None if existing is None else freed_trades
+    only_income = None if existing is None else freed_income
+    trades_in = len(parsed.trades) if only_trades is None else len(only_trades)
+    income_in = len(parsed.income) if only_income is None else len(only_income)
+
+    require_room(repo.count_trades(user_id), trades_in, MAX_TRADES_PER_USER)
     require_room(repos.events.count(user_id), len(parsed.events), MAX_EVENTS_PER_USER)
-    require_room(repos.income.count(user_id), len(parsed.income), MAX_INCOME_PER_USER)
+    require_room(repos.income.count(user_id), income_in, MAX_INCOME_PER_USER)
     require_room(
         repos.holdings.count_entries(user_id),
         len(parsed.fixed_income),
@@ -273,7 +357,7 @@ def _import_statement(  # noqa: PLR0917 - etapa interna de import_file
     refs = {_holding_ref(m.product) for m in parsed.fixed_income}
     new_holdings = len(refs) - len(repos.holdings.by_source_refs(user_id, refs))
     require_room(repos.holdings.count(user_id), new_holdings, MAX_HOLDINGS_PER_USER)
-    row = repo.add_import(
+    row = existing or repo.add_import(
         user_id=user_id,
         source=source,
         file_name=safe_name,
@@ -282,15 +366,21 @@ def _import_statement(  # noqa: PLR0917 - etapa interna de import_file
         trades_inserted=0,
     )
     mapping = repos.aliases.mapping(user_id)
-    income, replaced = _store_income(repos, user_id, row.id, parsed.income, mapping)
-    positions = _store_positions(repos, user_id, row.id, parsed, mapping)
+    income, replaced = _store_income(
+        repos, user_id, row.id, parsed.income, mapping, only=only_income
+    )
+    positions = _store_positions(repos, user_id, row.id, parsed, mapping, only=only_trades)
+    refused = freed_trades.intersection(positions.rejected_keys)
+    repo.exclude_lines(user_id, "trade", sorted(refused))
     fixed = _store_fixed_income(repos, user_id, row.id, parsed.fixed_income)
     inserted = income + positions.trades + positions.events + fixed
-    row.trades_inserted = inserted
+    row.trades_inserted = inserted if existing is None else repo.count_of_import(user_id, row.id)
+    excluded = still_excluded()
+    read = total if existing is None else trades_in + income_in
     repos.audit.record(
         user_id,
-        "import.created",
-        f"{safe_name}: {positions.trades} lançamento(s), {positions.events} evento(s), "
+        _action(existing),
+        f"{row.file_name}: {positions.trades} lançamento(s), {positions.events} evento(s), "
         f"{income} provento(s), {fixed} movimento(s) de renda fixa"
         + (f", {replaced} estimado(s) substituído(s)" if replaced else ""),
     )
@@ -298,25 +388,23 @@ def _import_statement(  # noqa: PLR0917 - etapa interna de import_file
         import_id=row.id,
         source=source,
         kind="statement",
-        file_name=safe_name,
+        file_name=row.file_name,
         trades_read=total,
         inserted=inserted,
-        duplicates=total - inserted - len(positions.rejected),
+        # A recusada que voltou para a lista de excluídas já conta nas recusas.
+        duplicates=read - inserted - len(positions.rejected) - (excluded - len(refused)),
         already_imported=False,
         errors=tuple(parsed.errors),
         rejected=positions.rejected,
         breakdown=(
-            ImportCount("trades", len(parsed.trades), positions.trades),
+            ImportCount("trades", trades_in, positions.trades),
             ImportCount("events", len(parsed.events), positions.events),
-            ImportCount("income", len(parsed.income), income),
+            ImportCount("income", income_in, income),
             ImportCount("fixed_income", len(parsed.fixed_income), fixed),
         ),
         skipped=tuple(sorted(parsed.skipped.items(), key=lambda item: (-item[1], item[0]))),
-        notes=_statement_notes(parsed, positions)
-        + _excluded_note(
-            repo.count_excluded(user_id, "trade", dedupe_keys(parsed.trades))
-            + repos.income.count_excluded(user_id, "income", income_dedupe_keys(parsed.income))
-        ),
+        notes=_statement_notes(parsed, positions),
+        excluded=excluded,
     )
 
 
@@ -326,6 +414,8 @@ def _store_income(
     import_id: uuid.UUID,
     raw: list[IncomeEvent],
     mapping: Mapping[str, str],
+    *,
+    only: Collection[str] | None,
 ) -> tuple[int, int]:
     """Grava os proventos do arquivo: (novos, estimados substituídos). Chave e gravação
     pelo código do arquivo, depois o recálculo para o código de hoje (ADR 0013)."""
@@ -340,7 +430,11 @@ def _store_income(
     replaced = repos.income.remove_auto(
         user_id, [(e.ticker, e.kind, e.pay_date) for e in renamed(raw, mapping)]
     )
-    new = [pair for pair, seen in zip(zip(raw, keys, strict=True), known, strict=True) if not seen]
+    new = [
+        (event, key)
+        for event, key, seen in zip(raw, keys, known, strict=True)
+        if not seen and _wanted(key, only)
+    ]
     added = repos.income.add_events(user_id, import_id, new)
     repos.ledger.reapply_aliases(user_id, {event.ticker for event, _ in new})
     return len(added), replaced
@@ -351,6 +445,7 @@ class _PositionsOutcome:
     trades: int
     events: int
     rejected: tuple[ParseError, ...]
+    rejected_keys: tuple[str, ...]
     source_match: SourceMatch
     pending_costs: int
 
@@ -365,6 +460,8 @@ def _store_positions(
     import_id: uuid.UUID,
     parsed: ParseResult,
     mapping: Mapping[str, str],
+    *,
+    only: Collection[str] | None,
 ) -> _PositionsOutcome:
     """Liquidações e eventos novos que cabem no ledger salvo; o resto vira recusa. Chave e
     gravação pelo código do arquivo; comparação e validação pelo código de hoje (ADR 0013)."""
@@ -383,13 +480,18 @@ def _store_positions(
     parsed_trades = renamed(parsed.trades, mapping)
     parsed_events = renamed(parsed.events, mapping)
     saved = [(trade, source) for _, trade, source in repo.list_trades_with_source(user_id)]
-    match = settled_duplicates(parsed_trades, saved)
+    match = _match_unsaved(
+        lambda rows: settled_duplicates(rows, saved),
+        parsed_trades,
+        known_trades,
+        restoring=only is not None,
+    )
 
     # (entrada de hoje, entrada do arquivo, chave, linha), negociações antes dos eventos.
     candidates: list[tuple[LedgerEntry, LedgerEntry, str, int]] = [
         (trade, parsed.trades[i], key, _line(parsed.trade_lines, i))
         for i, (trade, key) in enumerate(zip(parsed_trades, trade_keys, strict=True))
-        if not known_trades[i] and i not in match.duplicates
+        if not known_trades[i] and i not in match.duplicates and _wanted(key, only)
     ]
     candidates += [
         (event, parsed.events[i], key, _line(parsed.event_lines, i))
@@ -415,6 +517,9 @@ def _store_positions(
         trades=trades,
         events=len(events),
         rejected=rejected,
+        rejected_keys=tuple(
+            candidates[i][2] for i, _ in outcome.rejected if isinstance(candidates[i][1], Trade)
+        ),
         source_match=match,
         pending_costs=sum(1 for event, _ in new_events if event.cost_pending),
     )
@@ -461,16 +566,6 @@ def _source_notes(match: SourceMatch, *, statement_first: bool) -> tuple[str, ..
             "Lançamentos para não contar duas vezes."
         )
     return tuple(notes)
-
-
-def _excluded_note(count: int) -> tuple[str, ...]:
-    """Linhas que a pessoa excluiu antes não voltam; sem o aviso pareceriam duplicadas."""
-    if not count:
-        return ()
-    return (
-        f"{count} linha(s) que você excluiu antes não voltaram. Se quiser alguma de volta, "
-        "lance à mão em Compras e vendas ou em Proventos.",
-    )
 
 
 def _holding_ref(product: str) -> str:
@@ -548,6 +643,7 @@ def _already_imported(  # noqa: PLR0917 - campos do resultado
     kind: str,
     read: int,
     parsed: ParseResult,
+    excluded: int,
 ) -> ImportResult:
     return ImportResult(
         import_id=import_id,
@@ -556,9 +652,10 @@ def _already_imported(  # noqa: PLR0917 - campos do resultado
         file_name=file_name,
         trades_read=read,
         inserted=0,
-        duplicates=read,
+        duplicates=read - excluded,
         already_imported=True,
         errors=tuple(parsed.errors),
+        excluded=excluded,
     )
 
 
