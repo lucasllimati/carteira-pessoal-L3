@@ -10,6 +10,7 @@ import { AuthScreen } from "./auth-screen";
 import { BudgetMenuBadge } from "./budget-attention";
 import { DarfAttentionProvider, DarfMenuBadge } from "./darf-attention";
 import { PriceAlertBadge } from "./price-alert-badge";
+import { OpenAtStartScreen } from "./start-screen";
 import { BrandMark, Wordmark } from "./brand";
 import { GoTo } from "./go-to";
 import { EyeIcon, EyeOffIcon, LogoutIcon, PlusIcon } from "./icons";
@@ -229,7 +230,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             className="w-full max-w-[1600px] flex-1 px-4 pt-4 pb-28 sm:px-6 lg:px-8 lg:pt-6 lg:pb-12"
           >
             <SectionTabs pathname={pathname} />
-            {children}
+            <OpenAtStartScreen email={email}>{children}</OpenAtStartScreen>
           </main>
         </div>
 

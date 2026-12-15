@@ -16,6 +16,7 @@ import {
   PORTFOLIO_RESET_EVENT,
   setActivePortfolio,
 } from "@/lib/active-portfolio";
+import { forgetOpened } from "@/lib/start-screen";
 import * as api from "@/lib/api";
 import type { Account, ImportResult, ImportSummary, Portfolio } from "@/lib/api";
 import { signWithPasskey } from "@/lib/passkeys";
@@ -126,6 +127,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
     // A carteira escolhida também é da pessoa: quem entrar depois começa pela principal.
     setActivePortfolio(null);
     setActiveId(null);
+    forgetOpened();
     setPortfolios([]);
     setSession({ kind: "anonymous" });
     setData(null);

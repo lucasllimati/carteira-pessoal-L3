@@ -7,16 +7,10 @@ import { usePortfolio } from "@/components/portfolio-provider";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import { portfolioFirstSteps } from "@/lib/portfolio-steps";
+import { ownerTag } from "@/lib/start-screen";
 
 const DISMISSED = "carteira:portfolio-first-steps";
 const CHECKED = "carteira:portfolio-checked";
-
-/** Resumo curto do e-mail (não criptográfico): a chave separa pessoas sem guardar o e-mail. */
-function ownerTag(email: string): string {
-  let hash = 5381;
-  for (const char of email.toLowerCase()) hash = ((hash * 33) ^ char.charCodeAt(0)) >>> 0;
-  return hash.toString(36);
-}
 
 function read(key: string): string | null {
   try {
