@@ -34,3 +34,19 @@ describe("ColumnChart com ocultar valores", () => {
     expect(html).not.toContain("Gráfico escondido");
   });
 });
+
+it("reserva espaço acima das colunas só quando há valor escrito", () => {
+  const draw = (valueLabels?: (string | null)[]) =>
+    renderToStaticMarkup(
+      createElement(ColumnChart, {
+        columns: [{ key: "a", label: "jan", title: "Janeiro", values: [120], texts: ["R$ 120"] }],
+        series: [{ name: "Recebido", colorClass: "bg-chart" }],
+        ariaLabel: "Proventos",
+        formatTick: String,
+        valueLabels,
+      }),
+    );
+  expect(draw(["R$ 120"])).toContain("relative h-56 mt-4");
+  expect(draw([null])).not.toContain("mt-4");
+  expect(draw()).not.toContain("mt-4");
+});
