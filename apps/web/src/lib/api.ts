@@ -1435,6 +1435,67 @@ export async function unpayDarf(month: string): Promise<void> {
   taxChanged();
 }
 
+export type SaleSimulationInput = {
+  ticker: string;
+  quantity: string;
+  unit_price: string;
+  fees: string;
+  currency: CurrencyCode;
+};
+
+/** Efeito de uma venda simulada no imposto do mês (o mês com ela menos o mês sem ela). */
+export type SaleSimulationTax = {
+  month: string;
+  /** Negativo: o prejuízo da venda abate o imposto do mês. */
+  extra_tax: string;
+  net_after_tax: string;
+  /** Prejuízo a compensar, por grupo: positivo = sobra mais; negativo = a venda usa. */
+  loss_changes: { pool: TaxPool; change: string }[];
+  is_stock: boolean;
+  stock_sales_before: string;
+  stock_sales_after: string;
+  stock_exemption_limit: string;
+  stock_exempt: boolean;
+  /** Há lucro isento de ações no mês, com a venda. */
+  exempt: boolean;
+  /** Havia lucro isento de ações no mês, e com a venda deixa de ser. */
+  loses_exemption: boolean;
+  unit_exempt: boolean;
+  /** Alguma data pode ser a da liquidação (extrato), não a do pregão. */
+  estimated: boolean;
+  /** Uma parte da venda ficou fora da conta do imposto (motivo em `tax_note`). */
+  partial: boolean;
+  /** DARF do mês inteiro, com a venda. */
+  darf: string;
+  carried_out: string;
+  due_date: string | null;
+};
+
+export type SaleSimulation = {
+  ticker: string;
+  currency: CurrencyCode;
+  trade_date: string;
+  quantity: string;
+  quantity_left: string;
+  gross: string;
+  proceeds: string;
+  cost_basis: string;
+  profit: string;
+  day_trade: boolean;
+  cost_pending: boolean;
+  tax: SaleSimulationTax | null;
+  tax_note: string | null;
+  disclaimer: string;
+};
+
+/** "E se eu vender?": resultado e imposto de uma venda de hoje. Não grava nada. */
+export const simulateSale = (input: SaleSimulationInput) =>
+  request<SaleSimulation>("/tax/simulate-sale", {
+    method: "POST",
+    body: JSON.stringify(input),
+    headers: { "Content-Type": "application/json" },
+  });
+
 /** Prejuízo a compensar de antes do primeiro lançamento, por grupo. */
 export const setOpeningLosses = (losses: TaxLosses) =>
   request<TaxLosses & { disclaimer: string }>("/tax/opening-losses", {
