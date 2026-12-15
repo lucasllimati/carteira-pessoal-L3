@@ -217,6 +217,13 @@ export function AuthScreen() {
                   : "Use o e-mail e a senha da sua conta."}
               </p>
 
+              {signup && !invite && (
+                <p className="bg-mist mt-4 rounded-xl p-3 text-sm">
+                  Para criar a conta você pode precisar de um convite. Peça o link a quem instalou e
+                  cuida do app. Sem ele, pode aparecer “Cadastro fechado”.
+                </p>
+              )}
+
               <form onSubmit={submit} className="mt-6 flex flex-col gap-4" noValidate>
                 <label className="flex flex-col gap-1.5 text-sm font-medium">
                   E-mail
@@ -301,12 +308,6 @@ export function AuthScreen() {
               {signup && invite && (
                 <p className="text-muted mt-4 text-sm">
                   Você chegou por um convite: ele vale para uma conta só.
-                </p>
-              )}
-              {signup && !invite && (
-                <p className="text-muted mt-4 text-sm">
-                  Se aparecer “Cadastro fechado”, peça um convite a quem instalou e cuida do app (em
-                  geral, quem te falou dele).
                 </p>
               )}
 

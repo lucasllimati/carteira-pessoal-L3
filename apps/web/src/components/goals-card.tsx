@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { useConfirm } from "@/components/confirm-dialog";
 
+import { GoalTypes } from "@/components/goal-types";
 import { LoadError } from "@/components/load-error";
 import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
 import { useResource } from "@/components/use-resource";
@@ -66,6 +67,7 @@ export function GoalsCard({
       <h2 id="metas" className="font-display text-lg font-semibold">
         Metas
       </h2>
+      <GoalTypes />
       {(Object.keys(LABELS) as api.GoalKind[]).map((kind) => {
         const goal = saved.get(kind);
         const have = current[kind];
