@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.79.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.78.0...v1.79.0) (2026-12-15)
+
+
+### Features
+
+* **trades:** proventos na segunda aba da planilha da carteira ([5e414d9](https://github.com/lucasllimati/carteira-pessoal-L3/commit/5e414d9dd3f47c3595143e66c9dd9b9d6c93d712))
+* **web:** let each person choose the screen the app opens on ([5f0eef9](https://github.com/lucasllimati/carteira-pessoal-L3/commit/5f0eef915e7eb9cd4326075c661d07df90e95100))
+
+
+### Bug Fixes
+
+* **web:** make overview and income numbers compare like with like ([a38701c](https://github.com/lucasllimati/carteira-pessoal-L3/commit/a38701c06e698e3109bc7dd27866a3754694ea5e))
+
 ## [1.78.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.77.0...v1.78.0) (2026-12-15)
 
 
