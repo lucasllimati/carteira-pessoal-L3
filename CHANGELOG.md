@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.79.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.79.0...v1.79.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **web:** keep the tallest column's value off the chart legend ([dbe7a47](https://github.com/lucasllimati/carteira-pessoal-L3/commit/dbe7a47ecad3b4fa5065bcba67765cd2dbbc4be3))
+* **web:** keep the tallest column's value off the chart legend ([2566027](https://github.com/lucasllimati/carteira-pessoal-L3/commit/2566027dbb1c853321419448f6e3f4c2c24c35e7))
+
 ## [1.79.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.78.0...v1.79.0) (2026-12-15)
 
 
