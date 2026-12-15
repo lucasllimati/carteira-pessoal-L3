@@ -128,6 +128,7 @@ def test_the_dump_leaves_out_the_public_price_cache(
 
 
 @pytest.mark.integration
+@pytest.mark.usefixtures("database_url")  # as migrações criam as tabelas
 def test_restore_refuses_a_database_with_tables(postgres_container: PostgresContainer) -> None:
     with pytest.raises(BackupError, match="banco vazio"):
         postgres_backup.restore(
