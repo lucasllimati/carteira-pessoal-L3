@@ -1,6 +1,8 @@
 """Cotações pelo endpoint público de gráficos do Yahoo Finance.
 
 - Ações/FIIs/ETFs da B3 (posição em BRL): símbolo `TICKER.SA`; exterior (USD): `TICKER`.
+- Cripto conhecida (`domain.portfolio.classes.crypto_pair`): o par na moeda do ativo
+  (`BTC` em real = `BTC-BRL`, `ETH` em dólar = `ETH-USD`; `BTC-USD` fica como está).
 - Indicadores do mercado (`get_symbols`, porta `MarketIndicatorProvider`): símbolo do
   provedor como está (`BRL=X`, `^BVSP`), só os de `MARKET_SYMBOLS` e no formato
   `_VALID_MARKET_SYMBOL` (defesa em profundidade: a lista já é fixa no servidor).
@@ -40,6 +42,7 @@ import httpx
 from carteira.adapters.market_data.yahoo_history import parse_closes, parse_dividends
 from carteira.domain.market import Quote
 from carteira.domain.money import Currency, Money
+from carteira.domain.portfolio.classes import crypto_pair
 
 BASE_URL = "https://query1.finance.yahoo.com/v8/finance/chart/"
 MAX_QUOTED_TICKERS = 100
@@ -110,10 +113,13 @@ INDEX_SYMBOLS = frozenset({"^BVSP", "^GSPC", "BRL=X"})
 
 
 def _ticker_symbol(ticker: str, currency: Currency) -> str:
-    """Símbolo no Yahoo de um ativo da carteira: B3 (BRL) com `.SA`; exterior e índices
-    de comparação como estão."""
+    """Símbolo no Yahoo de um ativo da carteira: B3 (BRL) com `.SA`; cripto como par na
+    moeda do ativo (BTC em real = BTC-BRL); exterior e índices de comparação como estão."""
     if ticker in INDEX_SYMBOLS:
         return ticker
+    pair = crypto_pair(ticker, currency)
+    if pair is not None:
+        return pair
     return f"{ticker}.SA" if currency is Currency.BRL else ticker
 
 

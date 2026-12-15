@@ -401,3 +401,26 @@ def test_no_cookie_stays_in_the_jar() -> None:
     yahoo.get_quotes({"AAA3": Currency.BRL})
 
     assert len(yahoo._client.cookies.jar) == 0
+
+
+@pytest.mark.parametrize(
+    ("ticker", "currency", "symbol"),
+    [
+        ("BTC", Currency.BRL, "BTC-BRL"),
+        ("ETH", Currency.USD, "ETH-USD"),
+        ("BTC-USD", Currency.USD, "BTC-USD"),
+        ("SOL-BRL", Currency.BRL, "SOL-BRL"),
+    ],
+)
+def test_crypto_is_asked_as_the_pair_in_the_asset_currency(
+    ticker: str, currency: Currency, symbol: str
+) -> None:
+    """Cripto não tem `.SA`: o Yahoo cota o par (BTC-BRL, ETH-USD) na moeda do ativo."""
+    yahoo, requested = provider(
+        lambda request: httpx.Response(200, json=chart(symbol, 512345.67, currency.value))
+    )
+
+    quotes = yahoo.get_quotes({ticker: currency})
+
+    assert requested == [f"/v8/finance/chart/{symbol}"]
+    assert quotes[ticker].price.amount == Decimal("512345.67")

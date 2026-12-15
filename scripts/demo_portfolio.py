@@ -29,10 +29,20 @@ digitada no terminal, sem aparecer. O script cria a carteira "Carteira de demons
 e grava nela só o que é por carteira (ADR 0009): negociações, eventos, proventos,
 renda fixa e outros, preço teto e metas por classe. O que é da pessoa (reserva, metas
 de patrimônio e renda, objetivos, acompanhamento e Finanças) fica de fora, para não
-mexer nos seus dados. A exceção pedida: o cadastro dos ativos (setor, segmento,
-gestora) e a classe Cripto de BTC-USD e ETH-USD, que valem para a pessoa toda, só vão
-para os ativos sem nada cadastrado; o que você já preencheu fica. Para apagar tudo
-depois, exclua a carteira em "Gerenciar carteiras" (o cadastro preenchido continua).
+mexer nos seus dados.
+
+Para refazer uma carteira de demonstração que você já editou, use `--sobrescrever`: as
+suas compras, vendas e eventos ficam exatamente como estão hoje, os proventos por cota
+são refeitos em cima deles e entram os ativos da demonstração que ela ainda não tem. O
+script lê a carteira atual, monta uma nova com nome provisório e só no fim apaga a
+antiga (senha; com 2FA, um código novo) e dá à nova o mesmo nome. Se algo falhar no
+meio, a antiga continua lá. Proventos e investimentos por valor da antiga não são
+copiados: são refeitos pelo script.
+
+A exceção pedida: o cadastro dos ativos (setor, segmento, gestora) e a classe Cripto de
+BTC-USD e ETH-USD, que valem para a pessoa toda, só vão para os ativos sem nada
+cadastrado; o que você já preencheu fica. Para apagar tudo depois, exclua a carteira em
+"Gerenciar carteiras" (o cadastro preenchido continua).
 """
 
 from __future__ import annotations
@@ -45,6 +55,7 @@ import time
 import urllib.error
 import urllib.request
 from collections import defaultdict
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
@@ -359,6 +370,9 @@ ENTRIES = [
 ]
 
 
+REFUSED = object()  # a API recusou (422) e quem chamou aceita seguir
+
+
 class RateLimitedError(Exception):
     """A API pediu para esperar (429)."""
 
@@ -371,17 +385,18 @@ class Api:
         self.cookies: dict[str, str] = {}
         self.portfolio: str | None = None  # carteira ativa (header da ADR 0009)
 
-    def call(self, method: str, path: str, data: object = None) -> Any:  # noqa: ANN401 - JSON da API
-        """Chama a API; no limite de alterações por minuto (429), espera e tenta de novo."""
+    def call(self, method: str, path: str, data: object = None, *, refused_ok: bool = False) -> Any:  # noqa: ANN401 - JSON da API
+        """Chama a API; no limite de alterações por minuto (429), espera e tenta de novo.
+        Com `refused_ok`, uma recusa de validação (422) devolve `REFUSED` em vez de parar."""
         for _ in range(5):
             try:
-                return self._call(method, path, data)
+                return self._call(method, path, data, refused_ok=refused_ok)
             except RateLimitedError:
                 print("  limite de alterações por minuto: esperando 61 s...")
                 time.sleep(61)
         raise SystemExit(f"{method} {path}: continua no limite depois de 5 tentativas")
 
-    def _call(self, method: str, path: str, data: object) -> Any:  # noqa: ANN401 - JSON da API
+    def _call(self, method: str, path: str, data: object, *, refused_ok: bool) -> Any:  # noqa: ANN401 - JSON da API
         body = None if data is None else json.dumps(data).encode()
         headers = dict(HEADERS)
         if self.portfolio:
@@ -400,6 +415,8 @@ class Api:
         except urllib.error.HTTPError as error:
             if error.code == 429:  # noqa: PLR2004 - "Too Many Requests"
                 raise RateLimitedError from None
+            if error.code == 422 and refused_ok:  # noqa: PLR2004 - recusa de validação
+                return REFUSED
             detail = error.read().decode()[:200]
             raise SystemExit(f"{method} {path}: {error.code} {detail}") from None
         except urllib.error.URLError as error:
@@ -409,15 +426,36 @@ class Api:
         return json.loads(text) if text else None
 
 
-def held_on(ticker: str, day: date) -> Decimal:
-    """Quantidade do ativo no fim do dia (compras, vendas e eventos até a data)."""
+def script_trades() -> list[dict[str, str]]:
+    """As negociações da demonstração no formato da API (taxa fixa por moeda)."""
+    return [
+        {
+            "trade_date": when,
+            "ticker": ticker,
+            "side": side,
+            "quantity": quantity,
+            "unit_price": price,
+            "fees": "4.90" if currency == "BRL" else "0.00",
+            "currency": currency,
+        }
+        for when, ticker, side, quantity, price, currency in TRADES
+    ]
+
+
+def held_on(
+    ticker: str, day: date, trades: list[dict[str, str]], events: list[dict[str, str]]
+) -> Decimal:
+    """Quantidade do ativo no fim do dia (compras, vendas e eventos até a data). Só para
+    não pedir provento sem cotas; quem decide a quantidade é a API."""
     total = Decimal(0)
-    for when, code, side, quantity, _, _ in TRADES:
-        if code == ticker and date.fromisoformat(when) <= day:
-            total += Decimal(quantity) if side == "buy" else -Decimal(quantity)
-    for event in EVENTS:
+    for trade in trades:
+        if trade["ticker"] == ticker and date.fromisoformat(trade["trade_date"]) <= day:
+            quantity = Decimal(trade["quantity"])
+            total += quantity if trade["side"] == "buy" else -quantity
+    for event in events:
         if event["ticker"] == ticker and date.fromisoformat(event["event_date"]) <= day:
-            total += Decimal(event["quantity"])
+            quantity = Decimal(event["quantity"])
+            total += -quantity if event["kind"] == "reverse_split" else quantity
     return total
 
 
@@ -429,7 +467,9 @@ def ex_date_for(pay: date) -> date:
     return day
 
 
-def income_events() -> list[dict[str, str]]:
+def income_events(
+    trades: list[dict[str, str]], events: list[dict[str, str]]
+) -> list[dict[str, str]]:
     """Proventos por cota (ADR 0023): a API acha a quantidade na data com e o total, e
     os refaz se você corrigir uma compra antiga. Só onde havia cotas na data com."""
     out: list[dict[str, str]] = []
@@ -440,7 +480,7 @@ def income_events() -> list[dict[str, str]]:
                 if pay > TODAY.replace(day=28):
                     continue
                 ex_date = ex_date_for(pay)
-                quantity = held_on(ticker, ex_date)
+                quantity = held_on(ticker, ex_date, trades, events)
                 if quantity <= 0 or (quantity * Decimal(per_unit)).quantize(CENT) <= 0:
                     continue
                 out.append(
@@ -525,19 +565,101 @@ def secret(prompt: str) -> str:
     return sys.stdin.readline().rstrip("\r\n")
 
 
-def into_account(api: Api, email: str, name: str) -> None:
-    """Entra na conta da pessoa e ativa uma carteira nova, vazia, só para a demonstração."""
+@dataclass
+class Account:
+    """A conta da pessoa: o que o fim do `--sobrescrever` precisa para apagar a antiga."""
+
+    password: str
+    two_factor: bool
+    new_id: str
+    old_id: str | None = None
+    trades: list[dict[str, str]] = field(default_factory=list)
+    events: list[dict[str, str]] = field(default_factory=list)
+
+
+def copied_ledger(api: Api, portfolio_id: str) -> tuple[list[dict[str, str]], list[dict[str, str]]]:
+    """Negociações e eventos da carteira como estão hoje, no formato de lançar de novo."""
+    api.portfolio = portfolio_id
+    trades = [
+        {
+            key: str(item[key])
+            for key in (
+                "trade_date",
+                "ticker",
+                "side",
+                "quantity",
+                "unit_price",
+                "fees",
+                "currency",
+            )
+        }
+        for item in api.call("GET", "/trades")
+    ]
+    # Por data, compras antes das vendas do mesmo dia: a posição nunca fica negativa.
+    trades.sort(key=lambda trade: (trade["trade_date"], trade["side"] != "buy"))
+    events = []
+    for item in api.call("GET", "/corporate-events"):
+        event = {k: str(item[k]) for k in ("event_date", "ticker", "kind", "quantity", "currency")}
+        if item.get("unit_cost") is not None:
+            event["unit_cost"] = str(item["unit_cost"])
+        events.append(event)
+    events.sort(key=lambda event: event["event_date"])
+    return trades, events
+
+
+def into_account(api: Api, email: str, name: str, *, overwrite: bool) -> Account:
+    """Entra na conta da pessoa e ativa uma carteira nova, vazia, só para a demonstração.
+    Com `overwrite`, copia os lançamentos da carteira de mesmo nome e cria a nova com um
+    nome provisório; a troca acontece em `finish_overwrite`, depois de tudo lançado."""
     password = secret(f"Senha de {email}: ")
     answer = api.call("POST", "/auth/login", {"email": email, "password": password})
-    if isinstance(answer, dict) and answer.get("two_factor_required"):
+    two_factor = isinstance(answer, dict) and bool(answer.get("two_factor_required"))
+    if two_factor:
         code = secret("Código de seis dígitos (ou de recuperação): ")
         api.call("POST", "/auth/login/2fa", {"code": code.strip()})
-    existing = api.call("GET", "/portfolios")
-    if any(item["name"] == name for item in existing):
-        raise SystemExit(f'Já existe a carteira "{name}". Apague-a ou use --nome.')
-    created = api.call("POST", "/portfolios", {"name": name})
+    existing = [item for item in api.call("GET", "/portfolios") if item["name"] == name]
+    if existing and not overwrite:
+        raise SystemExit(f'Já existe a carteira "{name}". Apague-a, use --nome ou --sobrescrever.')
+    if not existing:
+        created = api.call("POST", "/portfolios", {"name": name})
+        api.portfolio = created["id"]
+        print(f'carteira "{name}" criada; lançando compras e vendas...')
+        return Account(password, two_factor, created["id"])
+    old = existing[0]
+    if old["is_main"]:
+        raise SystemExit(f'"{name}" é a sua carteira principal: o script não a sobrescreve.')
+    trades, events = copied_ledger(api, old["id"])
+    created = api.call("POST", "/portfolios", {"name": f"{name} nova"})
     api.portfolio = created["id"]
-    print(f'carteira "{name}" criada; lançando compras e vendas...')
+    print(
+        f'copiados {len(trades)} lançamentos e {len(events)} eventos de "{name}"; '
+        "montando a nova..."
+    )
+    return Account(password, two_factor, created["id"], old["id"], trades, events)
+
+
+def with_missing_assets(
+    trades: list[dict[str, str]], events: list[dict[str, str]]
+) -> tuple[list[dict[str, str]], list[dict[str, str]]]:
+    """Os lançamentos de hoje, intocados, mais os ativos da demonstração que a carteira
+    ainda não tem (cripto, stocks, REITs, FIIs...): mais tipos para testar."""
+    held = {trade["ticker"] for trade in trades}
+    extra = [trade for trade in script_trades() if trade["ticker"] not in held]
+    merged = sorted([*trades, *extra], key=lambda t: (t["trade_date"], t["side"] != "buy"))
+    new_events = [event for event in EVENTS if event["ticker"] not in held]
+    added = len({trade["ticker"] for trade in extra})
+    print(f"  + {added} ativos da demonstração que ainda não estavam na carteira")
+    return merged, sorted([*events, *new_events], key=lambda e: e["event_date"])
+
+
+def finish_overwrite(api: Api, account: Account, name: str) -> None:
+    """Tudo lançado: apaga a antiga e dá à nova o nome dela."""
+    body: dict[str, str] = {"password": account.password}
+    if account.two_factor:
+        body["code"] = secret("Código de seis dígitos para apagar a carteira antiga: ").strip()
+    api.call("DELETE", f"/portfolios/{account.old_id}", body)
+    api.call("PATCH", f"/portfolios/{account.new_id}", {"name": name})
+    print(f'carteira antiga apagada; a nova agora se chama "{name}"')
 
 
 def per_person(api: Api) -> None:
@@ -562,31 +684,25 @@ def per_person(api: Api) -> None:
     finance(api)
 
 
-def per_portfolio(api: Api, *, own_account: bool) -> None:
+def per_portfolio(
+    api: Api,
+    *,
+    own_account: bool,
+    trades: list[dict[str, str]],
+    events: list[dict[str, str]],
+) -> None:
     """O que é da carteira ativa: negociações, eventos, proventos, investimentos, teto e metas."""
-    for when, ticker, side, quantity, price, currency in TRADES:
-        fees = "4.90" if currency == "BRL" else "0.00"
-        api.call(
-            "POST",
-            "/trades",
-            {
-                "trade_date": when,
-                "ticker": ticker,
-                "side": side,
-                "quantity": quantity,
-                "unit_price": price,
-                "fees": fees,
-                "currency": currency,
-            },
-        )
-    for event in EVENTS:
+    for trade in trades:
+        api.call("POST", "/trades", trade)
+    for event in events:
         api.call("POST", "/corporate-events", event)
-    incomes = income_events()
+    incomes = income_events(trades, events)
     print(
-        f"{len(TRADES)} negociações e {len(EVENTS)} eventos; lançando {len(incomes)} proventos..."
+        f"{len(trades)} negociações e {len(events)} eventos; lançando {len(incomes)} proventos..."
     )
-    for item in incomes:
-        api.call("POST", "/income", item)
+    refused = sum(api.call("POST", "/income", item, refused_ok=True) is REFUSED for item in incomes)
+    if refused:
+        print(f"  {refused} proventos pulados: sem cotas na data com")
     print("renda fixa, fundo, cripto e reserva...")
     ids: dict[str, str] = {}
     for holding in HOLDINGS:
@@ -635,6 +751,11 @@ def main() -> int:
         help="entra na conta do --email (senha pedida no terminal) e cria uma carteira nova",
     )
     parser.add_argument("--nome", default="Carteira de demonstração", help="nome da carteira")
+    parser.add_argument(
+        "--sobrescrever",
+        action="store_true",
+        help="com --minha-conta: refaz a carteira de mesmo nome com os lançamentos de hoje",
+    )
     args = parser.parse_args()
     if urlparse(args.base).hostname not in LOCAL:
         print("Recusado: este script só roda contra 127.0.0.1 ou localhost.", file=sys.stderr)
@@ -642,14 +763,23 @@ def main() -> int:
     if args.minha_conta and ("@" not in args.email or args.email == "demo@exemplo.com"):
         print("Com --minha-conta, informe o seu e-mail em --email.", file=sys.stderr)
         return 2
+    if args.sobrescrever and not args.minha_conta:
+        print("--sobrescrever só vale com --minha-conta.", file=sys.stderr)
+        return 2
 
     api = Api(args.base)
+    trades, events = script_trades(), EVENTS
+    account = None
     if args.minha_conta:
-        into_account(api, args.email, args.nome)
+        account = into_account(api, args.email, args.nome, overwrite=args.sobrescrever)
+        if account.old_id:
+            trades, events = with_missing_assets(account.trades, account.events)
     else:
         api.call("POST", "/auth/register", {"email": args.email, "password": PASSWORD})
         print("pessoa criada; lançando compras e vendas...")
-    per_portfolio(api, own_account=args.minha_conta)
+    per_portfolio(api, own_account=args.minha_conta, trades=trades, events=events)
+    if account and account.old_id:
+        finish_overwrite(api, account, args.nome)
     if args.minha_conta:
         print(f'\nPronto. Em {args.base}, troque para a carteira "{args.nome}" no topo.')
         print("Reserva, metas de patrimônio e renda, objetivos e Finanças não foram tocados.")
