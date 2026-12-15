@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.80.2](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.80.1...v1.80.2) (2026-12-15)
+
+
+### Bug Fixes
+
+* **web:** texto de privacidade diz onde os dados ficam ([df9b8f5](https://github.com/lucasllimati/carteira-pessoal-L3/commit/df9b8f5919ede0969338b1f39dd3c0f4c96e41d8))
+
 ## [1.80.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.80.0...v1.80.1) (2026-12-15)
 
 
