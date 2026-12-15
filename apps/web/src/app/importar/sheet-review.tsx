@@ -7,9 +7,15 @@ import { usePortfolio } from "@/components/portfolio-provider";
 import { RevealGate } from "@/components/reveal-gate";
 import { BTN_PRIMARY, BTN_SECONDARY } from "@/components/ui";
 import * as api from "@/lib/api";
-import type { SheetApplied, SheetChange, SheetGroup, SheetPreview } from "@/lib/api";
+import type { SheetApplied, SheetGroup, SheetPreview, SheetTab } from "@/lib/api";
 import { count, pick } from "@/lib/plural";
-import { describeTrade, diffTrade } from "@/lib/sheet-diff";
+import {
+  describeIncome,
+  describeTrade,
+  diffIncome,
+  diffTrade,
+  type FieldDiff,
+} from "@/lib/sheet-diff";
 
 type State =
   | { kind: "loading" }
@@ -21,6 +27,52 @@ type State =
 const messageOf = (error: unknown) =>
   error instanceof Error ? error.message : "Erro inesperado. Tente de novo.";
 
+/** Como a tela chama os itens de cada aba e como os descreve. */
+type Words<T> = {
+  change: [string, string];
+  create: [string, string];
+  missing: [string, string];
+  remove: [string, string];
+  problem: [string, string];
+  deleteLabel: string;
+  describe: (item: T) => string;
+  diff: (before: T, after: T) => FieldDiff[];
+};
+
+const TRADES: Words<api.SheetTrade> = {
+  change: ["lançamento muda", "lançamentos mudam"],
+  create: ["lançamento novo", "lançamentos novos"],
+  missing: [
+    "lançamento da carteira não está na planilha",
+    "lançamentos da carteira não estão na planilha",
+  ],
+  remove: ["lançamento será excluído", "lançamentos serão excluídos"],
+  problem: [
+    "linha com problema fica como está na carteira",
+    "linhas com problema ficam como estão na carteira",
+  ],
+  deleteLabel: "Excluir da carteira o que eu tirei da planilha",
+  describe: describeTrade,
+  diff: diffTrade,
+};
+
+const INCOME: Words<api.SheetIncome> = {
+  change: ["provento muda", "proventos mudam"],
+  create: ["provento novo", "proventos novos"],
+  missing: [
+    "provento da carteira não está na planilha",
+    "proventos da carteira não estão na planilha",
+  ],
+  remove: ["provento será excluído", "proventos serão excluídos"],
+  problem: [
+    "linha de Proventos com problema fica como está na carteira",
+    "linhas de Proventos com problema ficam como estão na carteira",
+  ],
+  deleteLabel: "Excluir da carteira os proventos que eu tirei da planilha",
+  describe: describeIncome,
+  diff: diffIncome,
+};
+
 /**
  * Antes e depois da planilha editada. Nada é gravado até "Gravar"; a API recusa se a
  * carteira mudou desde a conferência, e aí a conferência é refeita.
@@ -30,6 +82,7 @@ export function SheetReview({ file, onClose }: { file: File; onClose: () => void
   const [state, setState] = useState<State>({ kind: "loading" });
   const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
   const [deleteMissing, setDeleteMissing] = useState(false);
+  const [deleteMissingIncome, setDeleteMissingIncome] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -37,6 +90,7 @@ export function SheetReview({ file, onClose }: { file: File; onClose: () => void
       const plan = await api.previewTradeSheet(file);
       setSkipped(new Set());
       setDeleteMissing(false);
+      setDeleteMissingIncome(false);
       setState({ kind: "ready", plan });
     } catch (error) {
       setState({ kind: "error", message: messageOf(error) });
@@ -64,6 +118,7 @@ export function SheetReview({ file, onClose }: { file: File; onClose: () => void
         fingerprint: plan.fingerprint,
         skipped: [...skipped],
         deleteMissing,
+        deleteMissingIncome,
       });
       setState({ kind: "done", result });
       await refresh();
@@ -74,8 +129,12 @@ export function SheetReview({ file, onClose }: { file: File; onClose: () => void
     }
   }
 
-  const chosen = (group: SheetGroup) =>
-    group.total - group.items.filter((item) => skipped.has(item.key)).length;
+  function chosen<T>(group: SheetGroup<T>) {
+    return group.total - group.items.filter((item) => skipped.has(item.key)).length;
+  }
+  function chosenIn<T>(tab: SheetTab<T>, withMissing: boolean) {
+    return chosen(tab.updates) + chosen(tab.creates) + (withMissing ? chosen(tab.missing) : 0);
+  }
 
   if (state.kind === "loading")
     return <Pulse label="Comparando com a carteira…" className="bg-surface h-40 rounded-2xl" />;
@@ -92,7 +151,8 @@ export function SheetReview({ file, onClose }: { file: File; onClose: () => void
       </Card>
     );
   if (state.kind === "done") {
-    const { updated, created, deleted } = state.result;
+    const { updated, created, deleted, income_updated, income_created, income_deleted } =
+      state.result;
     return (
       <Card>
         <p role="status" className="text-sm">
@@ -101,6 +161,9 @@ export function SheetReview({ file, onClose }: { file: File; onClose: () => void
             updated && count(updated, "lançamento corrigido", "lançamentos corrigidos"),
             created && count(created, "lançamento novo", "lançamentos novos"),
             deleted && count(deleted, "lançamento excluído", "lançamentos excluídos"),
+            income_updated && count(income_updated, "provento corrigido", "proventos corrigidos"),
+            income_created && count(income_created, "provento novo", "proventos novos"),
+            income_deleted && count(income_deleted, "provento excluído", "proventos excluídos"),
           ]
             .filter(Boolean)
             .join(", ")}
@@ -115,9 +178,15 @@ export function SheetReview({ file, onClose }: { file: File; onClose: () => void
 
   const { plan } = state;
   const saving = state.kind === "saving";
+  const { income } = plan;
   const total =
-    chosen(plan.updates) + chosen(plan.creates) + (deleteMissing ? chosen(plan.missing) : 0);
-  const nothing = plan.updates.total + plan.creates.total + plan.missing.total === 0;
+    chosenIn(plan, deleteMissing) + (income ? chosenIn(income, deleteMissingIncome) : 0);
+  const found = [plan, income].reduce(
+    (sum, tab) => sum + (tab ? tab.updates.total + tab.creates.total + tab.missing.total : 0),
+    0,
+  );
+  const nothing = found === 0;
+  const unknown = plan.unknown_ids + (income?.unknown_ids ?? 0);
 
   return (
     <Card labelledBy="conferir-planilha">
@@ -135,111 +204,45 @@ export function SheetReview({ file, onClose }: { file: File; onClose: () => void
           {notice}
         </p>
       )}
-      {plan.error_total > 0 && (
-        <details className="bg-warn-bg text-warn-ink rounded-xl p-3 text-sm" open>
-          <summary className="cursor-pointer font-semibold">
-            {count(
-              plan.error_total,
-              "linha com problema fica como está na carteira",
-              "linhas com problema ficam como estão na carteira",
-            )}
-          </summary>
-          <ul className="mt-2 max-h-40 space-y-1 overflow-y-auto">
-            {plan.errors.map((error) => (
-              <li key={`${error.line}-${error.message}`}>
-                {error.line > 0 && `Linha ${error.line}: `}
-                {error.message}
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-      {plan.unknown_ids > 0 && (
+      <Problems tab={plan} words={TRADES} />
+      {income && <Problems tab={income} words={INCOME} />}
+      {income && income.derived_ignored > 0 && (
         <p className="bg-mist rounded-xl p-3 text-sm">
           {count(
-            plan.unknown_ids,
-            "linha não tem lançamento correspondente",
-            "linhas não têm lançamento correspondente",
+            income.derived_ignored,
+            "provento por cota tem quantidade ou total diferente",
+            "proventos por cota têm quantidade ou total diferente",
           )}{" "}
-          nesta carteira: a planilha é de outra carteira, ou o lançamento foi excluído. Elas entram
-          como novas quando não há um lançamento parecido aqui.
+          na planilha, e isso não muda nada: o app calcula os dois pela posição na data com. Para
+          mudar, corrija o valor por cota, ou apague-o e digite o total.
+        </p>
+      )}
+      {unknown > 0 && (
+        <p className="bg-mist rounded-xl p-3 text-sm">
+          {count(unknown, "linha não tem correspondente", "linhas não têm correspondente")} nesta
+          carteira: a planilha é de outra carteira, ou o item foi excluído. Elas entram como novas
+          quando não há um parecido aqui.
         </p>
       )}
 
       <RevealGate hidden={hidden && !nothing}>
-        <Group
-          title={count(plan.updates.total, "lançamento muda", "lançamentos mudam")}
-          group={plan.updates}
+        <TabChanges
+          tab={plan}
+          words={TRADES}
           skipped={skipped}
           onToggle={toggle}
-        >
-          {(change) => <UpdateText change={change} />}
-        </Group>
-        <Group
-          title={count(plan.creates.total, "lançamento novo", "lançamentos novos")}
-          group={plan.creates}
-          skipped={skipped}
-          onToggle={toggle}
-        >
-          {({ after }) =>
-            after && (
-              <>
-                <span className="font-semibold">{after.ticker}</span> {describeTrade(after)}
-              </>
-            )
-          }
-        </Group>
-        {plan.missing.total > 0 && (
-          <div className="flex flex-col gap-3">
-            <p className="text-sm">
-              {count(
-                plan.missing.total,
-                "lançamento da carteira não está na planilha",
-                "lançamentos da carteira não estão na planilha",
-              )}
-              .{" "}
-              {plan.can_delete_missing
-                ? pick(
-                    plan.missing.total,
-                    "Ele continua na carteira, a não ser que você marque a opção abaixo.",
-                    "Eles continuam na carteira, a não ser que você marque a opção abaixo.",
-                  )
-                : "Nada é excluído: para excluir pela planilha, ela precisa da coluna id e de nenhuma linha com problema."}
-            </p>
-            {plan.can_delete_missing && (
-              <label className="flex items-start gap-3 text-sm">
-                <input
-                  type="checkbox"
-                  checked={deleteMissing}
-                  onChange={(event) => setDeleteMissing(event.target.checked)}
-                  className="mt-0.5 size-4 accent-[var(--brand)]"
-                />
-                <span className="font-semibold">
-                  Excluir da carteira o que eu tirei da planilha
-                </span>
-              </label>
-            )}
-            {deleteMissing && (
-              <Group
-                title={count(
-                  plan.missing.total,
-                  "lançamento será excluído",
-                  "lançamentos serão excluídos",
-                )}
-                group={plan.missing}
-                skipped={skipped}
-                onToggle={toggle}
-              >
-                {({ before }) =>
-                  before && (
-                    <>
-                      <span className="font-semibold">{before.ticker}</span> {describeTrade(before)}
-                    </>
-                  )
-                }
-              </Group>
-            )}
-          </div>
+          deleting={deleteMissing}
+          onDeleting={setDeleteMissing}
+        />
+        {income && (
+          <TabChanges
+            tab={income}
+            words={INCOME}
+            skipped={skipped}
+            onToggle={toggle}
+            deleting={deleteMissingIncome}
+            onDeleting={setDeleteMissingIncome}
+          />
         )}
         <div className="flex flex-wrap gap-2">
           {!nothing && (
@@ -261,33 +264,134 @@ export function SheetReview({ file, onClose }: { file: File; onClose: () => void
   );
 }
 
-function UpdateText({ change }: { change: SheetChange }) {
-  const { before, after } = change;
-  if (!before || !after) return null;
+function Problems<T>({ tab, words }: { tab: SheetTab<T>; words: Words<T> }) {
+  if (tab.error_total === 0) return null;
+  return (
+    <details className="bg-warn-bg text-warn-ink rounded-xl p-3 text-sm" open>
+      <summary className="cursor-pointer font-semibold">
+        {count(tab.error_total, ...words.problem)}
+      </summary>
+      <ul className="mt-2 max-h-40 space-y-1 overflow-y-auto">
+        {tab.errors.map((error) => (
+          <li key={`${error.line}-${error.message}`}>
+            {error.line > 0 && `Linha ${error.line}: `}
+            {error.message}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+/** Corrigidos, novos e ausentes de uma aba. */
+function TabChanges<T extends { ticker: string }>({
+  tab,
+  words,
+  skipped,
+  onToggle,
+  deleting,
+  onDeleting,
+}: {
+  tab: SheetTab<T>;
+  words: Words<T>;
+  skipped: ReadonlySet<string>;
+  onToggle: (key: string) => void;
+  deleting: boolean;
+  onDeleting: (value: boolean) => void;
+}) {
+  const line = (item: T | null) =>
+    item && (
+      <>
+        <span className="font-semibold">{item.ticker}</span> {words.describe(item)}
+      </>
+    );
   return (
     <>
-      <span className="font-semibold">{before.ticker}</span> {describeTrade(before)}
-      <span className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
-        {diffTrade(before, after).map((field) => (
-          <span key={field.label} className="tabular-nums">
-            <span className="text-muted">{field.label}: </span>
-            <del className="text-muted">
-              <span className="sr-only">antes </span>
-              {field.before}
-            </del>{" "}
-            <span aria-hidden>→</span>{" "}
-            <ins className="font-semibold no-underline">
-              <span className="sr-only">depois </span>
-              {field.after}
-            </ins>
-          </span>
-        ))}
-      </span>
+      <Group
+        title={count(tab.updates.total, ...words.change)}
+        group={tab.updates}
+        skipped={skipped}
+        onToggle={onToggle}
+      >
+        {({ before, after }) =>
+          before &&
+          after && (
+            <>
+              {line(before)}
+              <Differences fields={words.diff(before, after)} />
+            </>
+          )
+        }
+      </Group>
+      <Group
+        title={count(tab.creates.total, ...words.create)}
+        group={tab.creates}
+        skipped={skipped}
+        onToggle={onToggle}
+      >
+        {({ after }) => line(after)}
+      </Group>
+      {tab.missing.total > 0 && (
+        <div className="flex flex-col gap-3">
+          <p className="text-sm">
+            {count(tab.missing.total, ...words.missing)}.{" "}
+            {tab.can_delete_missing
+              ? pick(
+                  tab.missing.total,
+                  "Ele continua na carteira, a não ser que você marque a opção abaixo.",
+                  "Eles continuam na carteira, a não ser que você marque a opção abaixo.",
+                )
+              : "Nada é excluído: para excluir pela planilha, a aba precisa da coluna id, de pelo menos uma linha e de nenhuma com problema."}
+          </p>
+          {tab.can_delete_missing && (
+            <label className="flex items-start gap-3 text-sm">
+              <input
+                type="checkbox"
+                checked={deleting}
+                onChange={(event) => onDeleting(event.target.checked)}
+                className="mt-0.5 size-4 accent-[var(--brand)]"
+              />
+              <span className="font-semibold">{words.deleteLabel}</span>
+            </label>
+          )}
+          {deleting && (
+            <Group
+              title={count(tab.missing.total, ...words.remove)}
+              group={tab.missing}
+              skipped={skipped}
+              onToggle={onToggle}
+            >
+              {({ before }) => line(before)}
+            </Group>
+          )}
+        </div>
+      )}
     </>
   );
 }
 
-function Group({
+function Differences({ fields }: { fields: FieldDiff[] }) {
+  return (
+    <span className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+      {fields.map((field) => (
+        <span key={field.label} className="tabular-nums">
+          <span className="text-muted">{field.label}: </span>
+          <del className="text-muted">
+            <span className="sr-only">antes </span>
+            {field.before}
+          </del>{" "}
+          <span aria-hidden>→</span>{" "}
+          <ins className="font-semibold no-underline">
+            <span className="sr-only">depois </span>
+            {field.after}
+          </ins>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+function Group<T>({
   title,
   group,
   skipped,
@@ -295,10 +399,10 @@ function Group({
   children,
 }: {
   title: string;
-  group: SheetGroup;
+  group: SheetGroup<T>;
   skipped: ReadonlySet<string>;
   onToggle: (key: string) => void;
-  children: (change: SheetChange) => ReactNode;
+  children: (change: api.SheetChange<T>) => ReactNode;
 }) {
   const id = useId();
   if (group.total === 0) return null;

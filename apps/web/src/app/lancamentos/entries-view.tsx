@@ -295,7 +295,8 @@ function Statement({
       <details className="bg-surface rounded-2xl p-4 text-sm">
         <summary className="cursor-pointer font-semibold">Exportar ou editar na planilha</summary>
         <p className="text-muted mt-2 mb-3 max-w-prose">
-          Baixa todas as compras e vendas desta carteira. Depois de editar, envie o arquivo em{" "}
+          Baixa todas as compras e vendas desta carteira; o Excel leva também os proventos, na
+          segunda aba. Depois de editar, envie o arquivo em{" "}
           <Link href="/importar" className="text-ink font-medium underline underline-offset-4">
             Importar investimentos
           </Link>

@@ -27,6 +27,7 @@ MAX_HOLDING_ENTRIES_PER_USER = 50_000
 _MAX_QUANTITY = Decimal(10) ** 18
 _MAX_UNIT_PRICE = Decimal(10) ** 12
 _MAX_MONEY = Decimal(10) ** 18
+_MAX_PER_SHARE = Decimal(10) ** 10  # NUMERIC(20,10)
 # Casas decimais: NUMERIC(28,10), (20,8) e (20,2).
 _QUANTITY_PLACES = Decimal("1e-10")
 _PRICE_PLACES = Decimal("1e-8")
@@ -81,6 +82,23 @@ def check_income_ranges(events: Iterable[IncomeEvent]) -> None:
             raise ValueOutOfRangeError("Valores fora do intervalo aceito.")
         if not _fits(event.amount.amount, _CENT):
             raise ValueOutOfRangeError("Valores de proventos devem ter até 2 casas decimais.")
+
+
+def check_typed_income(
+    per_share: Decimal | None, quantity: Decimal | None, amount: Decimal | None
+) -> None:
+    """O que a pessoa digita num provento cabe nas colunas sem arredondar em silêncio
+    (na tela, quem confere é o formulário da API)."""
+    if per_share is not None and (
+        per_share >= _MAX_PER_SHARE or not _fits(per_share, _QUANTITY_PLACES)
+    ):
+        raise ValueOutOfRangeError("Valor por cota fora do intervalo aceito (até 10 casas).")
+    if quantity is not None and (
+        quantity >= _MAX_QUANTITY or not _fits(quantity, _QUANTITY_PLACES)
+    ):
+        raise ValueOutOfRangeError("Quantidade fora do intervalo aceito (até 10 casas).")
+    if amount is not None and (amount >= _MAX_MONEY or not _fits(amount, _CENT)):
+        raise ValueOutOfRangeError("Valores de proventos devem ter até 2 casas decimais.")
 
 
 def check_event_ranges(events: Iterable[CorporateEvent]) -> None:

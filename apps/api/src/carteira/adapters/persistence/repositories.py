@@ -313,6 +313,20 @@ _EDITED_COLUMNS = (
     "is_settlement_date",
     "updated_at",
 )
+_EDITED_INCOME_COLUMNS = (
+    "ticker",
+    "ticker_before",
+    "kind",
+    "pay_date",
+    "ex_date",
+    "quantity",
+    "amount",
+    "currency",
+    "per_share",
+    "dedupe_key",
+    "edited_at",
+    "updated_at",
+)
 INSERT_BATCH_SIZE = 1000  # 11 parâmetros por linha; o Postgres aceita até 65.535
 
 
@@ -938,17 +952,20 @@ class LedgerRepository(_PortfolioScoped):
             self._session.expire(row)
 
     def delete_trades(self, user_id: uuid.UUID, rows: Sequence[TradeRow]) -> None:
-        """Exclui vários de uma vez; os de arquivo deixam a chave lembrada."""
+        """Exclui vários de uma vez; os de arquivo deixam a chave lembrada. Sem sincronizar a
+        sessão: conferir cada objeto carregado contra a lista seria quadrático."""
         self.exclude_lines(
             user_id, "trade", [row.dedupe_key for row in rows if row.import_id is not None]
         )
         ids = [row.id for row in rows]
         for start in range(0, len(ids), KEY_QUERY_SIZE):
             self._session.execute(
-                delete(TradeRow).where(
+                delete(TradeRow)
+                .where(
                     self._owned(TradeRow, user_id),
                     TradeRow.id.in_(ids[start : start + KEY_QUERY_SIZE]),
                 )
+                .execution_options(synchronize_session=False)
             )
 
     def exclude_trade(self, user_id: uuid.UUID, row: TradeRow) -> None:
@@ -2061,6 +2078,8 @@ class IncomeRepository(_PortfolioScoped):
                         ).in_(wanted[start : start + INSERT_BATCH_SIZE]),
                     )
                     .returning(IncomeEventRow.id)
+                    # Sem conferir em Python cada provento carregado contra o lote inteiro.
+                    .execution_options(synchronize_session="fetch")
                 ).all()
             )
         return removed
@@ -2138,36 +2157,80 @@ class IncomeRepository(_PortfolioScoped):
             )
         )
 
-    def edit(
-        self,
-        user_id: uuid.UUID,
-        row: IncomeEventRow,
-        event: IncomeEvent,
-        dedupe_key: str | None = None,
-    ) -> None:
-        """Corrige o provento no lugar: mantém id, origem e importação. A chave fica (o do
-        arquivo) ou vem nova (`dedupe_key`, o manual). `event.ticker` é o código original
-        (troca de código: `reapply_aliases` depois)."""
-        changes: dict[str, object] = {
-            "ticker": event.ticker,
-            "ticker_before": None,
-            "kind": event.kind.value,
-            "pay_date": event.pay_date,
-            "ex_date": event.ex_date,
-            "quantity": event.quantity,
-            "amount": event.amount.amount,
-            "currency": event.amount.currency.value,
-            "per_share": event.per_share if row.import_id is None else None,
-            "edited_at": func.now(),
-        }
-        if dedupe_key is not None:
-            changes["dedupe_key"] = dedupe_key
+    def release_keys(self, user_id: uuid.UUID, rows: Sequence[IncomeEventRow]) -> None:
+        """Solta as chaves de proventos manuais que vão mudar (chave provisória): as novas
+        saem como se as antigas não existissem, sem bater no UNIQUE."""
+        if not rows:
+            return
         self._session.execute(
             update(IncomeEventRow)
-            .where(self._owned(IncomeEventRow, user_id), IncomeEventRow.id == row.id)
-            .values(changes)
-            .execution_options(synchronize_session="fetch")
+            .where(
+                self._owned(IncomeEventRow, user_id),
+                IncomeEventRow.id.in_([row.id for row in rows]),
+            )
+            .values(dedupe_key=func.concat("editing:", IncomeEventRow.id))
+            .execution_options(synchronize_session=False)
         )
+
+    def edit_rows(
+        self, user_id: uuid.UUID, edits: Sequence[tuple[IncomeEventRow, IncomeEvent, str | None]]
+    ) -> None:
+        """Corrige proventos no lugar, num lote só: mantém id, origem e importação. A chave
+        fica (`None`, o do arquivo) ou vem nova (o manual). `event.ticker` é o código
+        original (troca de código: `reapply_aliases` depois)."""
+        if not edits:
+            return
+        now = datetime.now(UTC)
+        table = IncomeEventRow.__table__
+        statement = (
+            update(IncomeEventRow)
+            .where(self._owned(IncomeEventRow, user_id), table.c.id == bindparam("row_id"))
+            .values(
+                {
+                    name: bindparam(f"new_{name}", type_=table.c[name].type)
+                    for name in _EDITED_INCOME_COLUMNS
+                }
+            )
+            .execution_options(synchronize_session=False)
+        )
+        values = [
+            {
+                "row_id": row.id,
+                "new_ticker": event.ticker,
+                "new_ticker_before": None,
+                "new_kind": event.kind.value,
+                "new_pay_date": event.pay_date,
+                "new_ex_date": event.ex_date,
+                "new_quantity": event.quantity,
+                "new_amount": event.amount.amount,
+                "new_currency": event.amount.currency.value,
+                "new_per_share": event.per_share if row.import_id is None else None,
+                "new_dedupe_key": new_key or row.dedupe_key,
+                "new_edited_at": now,
+                "new_updated_at": now,
+            }
+            for row, event, new_key in edits
+        ]
+        self._session.connection().execute(statement, values)
+        for row, _, _ in edits:
+            self._session.expire(row)
+
+    def delete_rows(self, user_id: uuid.UUID, rows: Sequence[IncomeEventRow]) -> None:
+        """Exclui vários de uma vez; os de arquivo deixam a chave lembrada. Sem sincronizar a
+        sessão: conferir cada objeto carregado contra a lista seria quadrático."""
+        self.exclude_lines(
+            user_id, "income", [row.dedupe_key for row in rows if row.import_id is not None]
+        )
+        ids = [row.id for row in rows]
+        for start in range(0, len(ids), KEY_QUERY_SIZE):
+            self._session.execute(
+                delete(IncomeEventRow)
+                .where(
+                    self._owned(IncomeEventRow, user_id),
+                    IncomeEventRow.id.in_(ids[start : start + KEY_QUERY_SIZE]),
+                )
+                .execution_options(synchronize_session=False)
+            )
 
     def exclude(self, user_id: uuid.UUID, row: IncomeEventRow) -> None:
         """Exclui um provento de arquivo e lembra a chave: importar de novo não o traz."""

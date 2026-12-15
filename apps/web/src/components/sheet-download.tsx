@@ -8,8 +8,8 @@ import { saveFile } from "@/lib/save-file";
 import { usePortfolio } from "./portfolio-provider";
 import { BTN_SECONDARY } from "./ui";
 
-/** Baixar as compras e vendas da carteira em uso, para editar fora e enviar de volta. */
-export function SheetDownload() {
+/** Baixar a carteira em uso para editar fora e enviar de volta. O CSV não leva proventos. */
+export function SheetDownload({ excelOnly = false }: { excelOnly?: boolean }) {
   const { offline } = usePortfolio();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -37,14 +37,16 @@ export function SheetDownload() {
         >
           Baixar em Excel
         </button>
-        <button
-          type="button"
-          disabled={busy || offline}
-          onClick={() => void download("csv")}
-          className={BTN_SECONDARY}
-        >
-          Baixar em CSV
-        </button>
+        {!excelOnly && (
+          <button
+            type="button"
+            disabled={busy || offline}
+            onClick={() => void download("csv")}
+            className={BTN_SECONDARY}
+          >
+            Baixar em CSV
+          </button>
+        )}
       </div>
       {error && (
         <p role="alert" className="text-loss text-sm">
