@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { classShares, consolidate, positionRows, receivedMonths, shareCurrencies } from "./family";
+import {
+  classShares,
+  consolidate,
+  financeCategories,
+  positionRows,
+  receivedMonths,
+  shareCurrencies,
+} from "./family";
 
 const position = (
   ticker: string,
@@ -114,5 +121,31 @@ describe("consolidate", () => {
 
     expect(result.total).toBe("0.00");
     expect(result.people).toEqual([{ value: "0.00", share: "0.0" }]);
+  });
+});
+
+describe("financeCategories", () => {
+  const row = (name: string | null, total: string, kind: "expense" | "income" = "expense") => ({
+    name,
+    kind,
+    currency: "BRL" as const,
+    total,
+  });
+
+  it("ordena pela maior, dá nome ao que não tem categoria e mede a barra pela maior", () => {
+    const rows = financeCategories(
+      [row(null, "30.00"), row("Saúde", "120.00"), row("Salário", "500.00", "income")],
+      "expense",
+      "BRL",
+    );
+    expect(rows.map((r) => [r.label, r.width])).toEqual([
+      ["Saúde", 100],
+      ["Sem categoria", 25],
+    ]);
+  });
+
+  it("não quebra com estorno maior que o gasto nem sem nada no mês", () => {
+    expect(financeCategories([row("Pets", "-5.00")], "expense", "BRL")[0].width).toBe(0);
+    expect(financeCategories([], "expense", "BRL")).toEqual([]);
   });
 });

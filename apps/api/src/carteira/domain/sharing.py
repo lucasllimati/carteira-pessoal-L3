@@ -4,6 +4,7 @@ MAX_SHARES = 10  # quantos acessos uma pessoa pode manter dados ao mesmo tempo
 MAX_GRANTS_PER_DAY = 10  # acessos dados em 24 horas, contando os já retirados
 MAX_VIEWS_PER_DAY = 500  # aberturas somadas dos acessos dados, em 24 horas
 MAX_VIEWS_PER_SHARE = 100  # de um acesso só: uma pessoa não gasta o teto das outras
+MAX_FINANCE_MONTHS = 12  # o mês atual e os 11 antes dele: é o que o dono aceita mostrar
 _SHOWN = 2
 
 

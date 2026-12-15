@@ -41,8 +41,8 @@ export function FamilyView() {
       <h1 className="sr-only">Família</h1>
       <p className="text-muted max-w-prose">
         Mostre uma carteira a alguém da família, <strong className="text-ink">só para ver</strong>:
-        posições, investimentos e proventos. Finanças, contas e cartões nunca entram. Você tira o
-        acesso quando quiser, e cada vez que a pessoa abre fica registrado na sua conta.
+        posições, investimentos e proventos. Os totais de Finanças só entram se você permitir. Você
+        tira o acesso quando quiser, e cada vez que a pessoa abre fica registrado na sua conta.
       </p>
 
       {state.data.received.length > 0 && <FamilyOverviewCard />}
@@ -89,7 +89,8 @@ export function FamilyView() {
                   <p className="font-semibold break-all">{item.email}</p>
                   <p className="text-muted text-sm">
                     vê “{item.portfolio_name}” desde {formatDate(item.created_at.slice(0, 10))}
-                    {item.allow_quotes ? ", com cotações" : ""} ·{" "}
+                    {item.allow_quotes ? ", com cotações" : ""}
+                    {item.allow_finance ? ", com os totais de Finanças" : ""} ·{" "}
                     {item.last_viewed_at
                       ? `abriu em ${when.format(new Date(item.last_viewed_at))}`
                       : "ainda não abriu"}

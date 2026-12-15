@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
 
-from carteira.adapters.persistence.finance import MonthFlowSum
+from carteira.adapters.persistence.finance import FinanceRepository, MonthFlowSum
 from carteira.adapters.persistence.models import FinanceTransactionRow
 from carteira.application.finance.accounts import AccountView, list_accounts
 from carteira.application.finance.context import Finance
@@ -32,6 +32,7 @@ from carteira.application.finance.transactions import (
     currencies,
 )
 from carteira.domain.calendar import YearMonth
+from carteira.domain.finance.accounts import AccountKind
 from carteira.domain.finance.categories import OWED_CATEGORY, CategoryKind
 from carteira.domain.finance.transfers import MAX_DAYS
 from carteira.domain.money import Currency
@@ -207,6 +208,80 @@ def month_summary(fin: Finance, month: YearMonth) -> MonthSummary:
         [f for f in every if f.month in recent],
         _owed(fin, money, owed_category),
         [f for f in every if f.month < month],
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class SharedCategory:
+    name: str | None  # None = sem categoria
+    kind: CategoryKind
+    currency: Currency
+    total: Decimal
+
+
+@dataclass(frozen=True, slots=True)
+class SharedBalance:
+    currency: Currency
+    cash: Decimal  # contas
+    cards: Decimal  # cartões (negativo = a pagar)
+
+
+@dataclass(frozen=True, slots=True)
+class SharedMonth:
+    """O que outra pessoa da família vê de Finanças (ADR 0026): só somas."""
+
+    month: YearMonth
+    balances: list[SharedBalance]
+    flows: list[MonthFlow]  # o mês, uma linha por moeda
+    categories: list[SharedCategory]
+
+
+def shared_month(repo: FinanceRepository, owner_id: uuid.UUID, month: YearMonth) -> SharedMonth:
+    """Totais do mês do dono, pelas mesmas regras do resumo dele.
+
+    Recebe só o repositório, e não o `Finance`: sem a chave da pessoa, descrição e número
+    de conta não têm como ser abertos aqui. Tudo é somado no banco, e "Para terceiros"
+    fica de fora (D1).
+    """
+    rows = repo.categories(owner_id)
+    kinds = {row.id: CategoryKind(row.kind) for row in rows}
+    names = {row.id: row.name for row in rows}
+    owed = next(
+        (r.id for r in rows if r.name == OWED_CATEGORY and r.kind == CategoryKind.EXPENSE.value),
+        None,
+    )
+    accounts = repo.accounts(owner_id)
+    money = {row.id: Currency(row.currency) for row in accounts}
+    moved = repo.account_totals(owner_id)
+    balances: dict[Currency, list[Decimal]] = {}
+    for row in accounts:
+        if not row.is_archived:
+            pair = balances.setdefault(money[row.id], [Decimal(0), Decimal(0)])
+            is_card = row.kind == AccountKind.CREDIT_CARD.value
+            pair[is_card] += row.opening_balance + moved.get(row.id, (Decimal(0), 0))[0]
+    flows = repo.month_flows(owner_id, start=month.first_day(), end=month.last_day())
+    totals: dict[tuple[uuid.UUID | None, CategoryKind, Currency], Decimal] = {}
+    for group in flows:
+        if owed is not None and group.category_id == owed:
+            continue
+        kind = _kind(group.category_id, group.total, kinds)
+        key = (group.category_id, kind, money[group.account_id])
+        signed = -group.total if kind is CategoryKind.EXPENSE else group.total
+        totals[key] = totals.get(key, Decimal(0)) + signed
+    return SharedMonth(
+        month,
+        [
+            SharedBalance(currency, cash, cards)
+            for currency, (cash, cards) in sorted(balances.items(), key=lambda b: b[0].value)
+        ],
+        _trend(flows, kinds, money, [month], skip=owed),
+        sorted(
+            (
+                SharedCategory(names.get(category) if category else None, kind, currency, total)
+                for (category, kind, currency), total in totals.items()
+            ),
+            key=lambda c: (c.currency.value, c.kind.value, -c.total, c.name or ""),
+        ),
     )
 
 
