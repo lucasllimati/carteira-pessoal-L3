@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.81.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.80.2...v1.81.0) (2026-12-15)
+
+
+### Features
+
+* **family:** let a share show monthly finance totals ([cd56784](https://github.com/lucasllimati/carteira-pessoal-L3/commit/cd56784aa3f5fe526fb3e38a4c044aaac275ff0d))
+* **family:** totais de Finanças para a família, com permissão própria ([65b9fcc](https://github.com/lucasllimati/carteira-pessoal-L3/commit/65b9fcc93a277f431d45c42b2c9d18d1ba0e34e5))
+
 ## [1.80.2](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.80.1...v1.80.2) (2026-12-15)
 
 
