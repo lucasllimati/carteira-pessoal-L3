@@ -8,7 +8,7 @@ import { parseRegionTarget, regionSplit, type RegionSplit } from "@/lib/region";
 
 import { LoadError } from "./load-error";
 import { FIELD, LABEL, toField } from "./trade-form";
-import { BTN_SECONDARY } from "./ui";
+import { CARD, BTN_SECONDARY } from "./ui";
 import { useResource } from "./use-resource";
 
 /** Quanto da carteira está no Brasil e no exterior, com a meta que a pessoa escolheu. */
@@ -40,10 +40,7 @@ export function RegionTargetCard({
   const split = state.kind === "ready" ? regionSplit(brl, usd, state.data[1].rate, target) : null;
 
   return (
-    <section
-      aria-labelledby="regiao-titulo"
-      className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6"
-    >
+    <section aria-labelledby="regiao-titulo" className={CARD}>
       <div>
         <h2 id="regiao-titulo" className="font-display text-lg font-semibold">
           Brasil e exterior

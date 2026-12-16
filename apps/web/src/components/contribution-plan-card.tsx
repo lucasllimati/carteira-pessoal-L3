@@ -13,7 +13,7 @@ import { pick } from "@/lib/plural";
 import { LoadError } from "./load-error";
 import { RevealGate } from "./reveal-gate";
 import { FIELD, LABEL, toField } from "./trade-form";
-import { BTN_SECONDARY } from "./ui";
+import { CARD, BTN_SECONDARY } from "./ui";
 import { useResource } from "./use-resource";
 
 /** Quanto a pessoa combinou aportar por mês e quanto entrou de dinheiro novo. */
@@ -31,10 +31,7 @@ export function ContributionPlanCard({
   const planned = months.at(-1)?.planned ?? null;
 
   return (
-    <section
-      aria-labelledby="aporte-planejado"
-      className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6"
-    >
+    <section aria-labelledby="aporte-planejado" className={CARD}>
       <div>
         <h2 id="aporte-planejado" className="font-display text-lg font-semibold">
           Aporte do mês: planejado e feito

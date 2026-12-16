@@ -59,7 +59,7 @@ Logo abaixo do top 10, por risco antes de liberar para a família:
 | A cobertura da reserva inclui valor bloqueado, e há duas coberturas diferentes. | C, DA | média | P | Só o valor com liquidez e uma conta só. |
 | O selo de oportunidade usa cotação velha, mesmo em carteira de acompanhamento, e se ancora no PM. | C | média | P | Feito: cotação parada há mais de 7 dias não conta no selo, e a oportunidade mostra a data dela. O selo já usa só o preço teto e a carteira aberta. |
 | Não existe faixa de risco, e os limites por classe ficam vazios. | C | média | M | Feito: três perfis em Análise > Risco preenchem os limites, e o cartão avisa quando uma meta passa do limite. |
-| Não há meta Brasil × exterior. | C | média | G | Meta por região, ao lado da meta por classe. |
+| Não há meta Brasil × exterior. | C | média | G | **Feito em 2026-12-16:** meta de exterior em Posições (`RegionTargetCard`). |
 | A queda assusta quando o histórico é curto. | C | média | P | Com menos de 12 meses, dizer que é pouco tempo para comparar. |
 | Falta "E se eu vender?" (resultado, IR e novo peso). | C | média | G | Feito: botão em Posições, `POST /tax/simulate-sale`. |
 | As barras da Visão geral escalam pelo maior valor, e o ganho é só da bolsa. | C | baixa | P | Feito: a barra de cada classe e de cada ativo é a parte dele na carteira, e o ganho diz "na bolsa". |

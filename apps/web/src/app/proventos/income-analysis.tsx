@@ -25,6 +25,7 @@ import type { IncomeFilterState, IncomeSplit, PeriodPreset } from "@/lib/income-
 import { analysisQuery, periodRange, toggle } from "@/lib/income-filters";
 import { monthParts, rowsByMonth, splitParts } from "@/lib/income-split";
 import { Pulse } from "@/components/card";
+import { CARD } from "@/components/ui";
 
 const PERIODS: { value: PeriodPreset | "custom"; label: string }[] = [
   { value: "12m", label: "12 meses" },
@@ -160,10 +161,7 @@ export function IncomeAnalysisCard({
   };
 
   return (
-    <section
-      aria-labelledby={`${id}-titulo`}
-      className="bg-surface flex flex-col gap-5 rounded-2xl p-5 sm:p-6"
-    >
+    <section aria-labelledby={`${id}-titulo`} className={CARD}>
       <div>
         <h2 id={`${id}-titulo`} className="font-display text-lg font-semibold">
           Análise com filtros
