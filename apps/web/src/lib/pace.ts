@@ -74,6 +74,7 @@ export function goalArrival(
 /**
  * "No ritmo atual, chega em ..." da meta de patrimônio. Sem ritmo (pouco histórico), `null`.
  * Ritmo e o que falta saem da mesma série mensal, em que a bolsa entra pelo custo.
+ * A frase traz valores em reais: só use com os valores visíveis.
  */
 export function arrivalText(arrival: ReturnType<typeof goalArrival>): string | null {
   if (!arrival) return null;
