@@ -166,7 +166,7 @@ Ordem: **P1** muda decisão ou confiança no número; **P2** deixa mais fácil e
 | P2 | Análise em abas (Desempenho, Oportunidades, Risco, Simulador); cadastro dos ativos vai para Posições — entrega 9 | Hoje é uma rolagem de 5300 px |
 | P2 | Estados iguais em todas as telas: esqueleto com o formato do bloco, vazio com ação, erro com "Tentar de novo" | A pessoa sempre sabe o que fazer |
 | P2 | ~~Ocultar valores também esconde proporções em barras e no gráfico de proventos~~ (feito) | Hoje dá para deduzir valores pelas barras |
-| P3 | Nome do ativo ao lado do código (ITSA4 → Itaúsa) | Quem não decora código entende a lista |
+| P3 | Nome do ativo ao lado do código (ITSA4 → Itaúsa) (**Feito em 2026-12-16**, com cotações ligadas) | Quem não decora código entende a lista |
 
 ### 8.2 A história do relatório (storytelling)
 

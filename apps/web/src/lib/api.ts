@@ -14,6 +14,8 @@ import type { CurrencyCode } from "./format";
 
 export type Position = {
   ticker: string;
+  /** Nome público ("Itaúsa"), que vem com a cotação; sem cotação, nulo. */
+  name?: string | null;
   quantity: string;
   average_cost: string;
   total_cost: string;
@@ -2563,6 +2565,7 @@ export type SharedView = {
     positions: Pick<
       Position,
       | "ticker"
+      | "name"
       | "asset_class"
       | "currency"
       | "quantity"

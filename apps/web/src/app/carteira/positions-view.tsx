@@ -119,8 +119,8 @@ export function PositionsView() {
                 type="search"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Buscar código"
-                aria-label="Buscar código"
+                placeholder="Código ou nome"
+                aria-label="Buscar código ou nome"
                 className={`${FIELD} w-40`}
               />
               <select

@@ -474,3 +474,40 @@ def test_a_failed_dollar_indicator_does_not_block_the_crypto() -> None:
 
     assert yahoo.get_symbols({"BRL=X": Currency.BRL}) == {}
     assert "BTC" in yahoo.get_quotes({"BTC": Currency.BRL})
+
+
+@pytest.mark.parametrize(
+    ("names", "expected"),
+    [
+        ({"longName": "Itaúsa S.A.", "shortName": "ITAUSA PN"}, "Itaúsa"),
+        ({"shortName": "Exemplo Holding"}, "Exemplo Holding"),
+        ({"longName": ["x"], "shortName": {"a": 1}}, None),
+        ({"longName": "x\u202ey"}, None),
+        ({}, None),
+    ],
+)
+def test_the_public_name_comes_with_the_quote_and_never_blocks_the_price(
+    names: dict[str, object], expected: str | None
+) -> None:
+    body = chart("ITSA4.SA", 13.67, "BRL")
+    body["chart"]["result"][0]["meta"].update(names)  # type: ignore[index]
+    yahoo, requested = provider(lambda _: httpx.Response(200, json=body))
+
+    quote = yahoo.get_quotes({"ITSA4": Currency.BRL})["ITSA4"]
+
+    assert (quote.name, quote.price.amount) == (expected, Decimal("13.67"))
+    assert len(requested) == 1
+
+
+def test_crypto_name_drops_the_currency_of_the_pair() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        crypto = "BTC" in request.url.path
+        body = chart("X", 100.0 if crypto else 5.0, "USD" if crypto else "BRL")
+        body["chart"]["result"][0]["meta"]["longName"] = (  # type: ignore[index]
+            "Bitcoin USD" if crypto else "USD/BRL"
+        )
+        return httpx.Response(200, json=body)
+
+    yahoo, _ = provider(handler)
+
+    assert yahoo.get_quotes({"BTC": Currency.BRL})["BTC"].name == "Bitcoin"

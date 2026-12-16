@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { AssetName } from "@/components/asset-name";
 import { usePortfolio } from "@/components/portfolio-provider";
 import * as api from "@/lib/api";
 import type { AssetClass, Position } from "@/lib/api";
@@ -44,6 +45,7 @@ export function BalanceCards({
               {formatMoney(p.market_value ?? p.total_cost, p.currency, hidden)}
             </span>
           </div>
+          <AssetName name={p.name} ticker={p.ticker} />
           <dl className="grid grid-cols-2 gap-3 text-sm">
             <div>
               <dt className="text-muted text-xs">Na classe</dt>
@@ -145,6 +147,7 @@ export function BalanceTable({
                   {p.ticker}
                   {p.cost_pending && <CostPending />}
                 </span>
+                <AssetName name={p.name} ticker={p.ticker} />
                 {showClass && (
                   <span className="text-muted block text-xs font-normal">
                     {CLASS_LABEL[p.asset_class]}

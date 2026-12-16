@@ -59,6 +59,7 @@ import {
   toChartNumber,
 } from "@/lib/format";
 import { count } from "@/lib/plural";
+import { AssetName } from "@/components/asset-name";
 import { BTN_LINK, CARD } from "@/components/ui";
 
 export function Overview() {
@@ -476,7 +477,10 @@ function TodayCard({ positions, currency }: { positions: Position[]; currency: C
         <ul className="divide-line -my-2.5 divide-y">
           {movers.map((p) => (
             <li key={p.ticker} className="flex items-center gap-3 py-2.5 text-sm">
-              <span className="flex-1 font-semibold">{p.ticker}</span>
+              <span className="min-w-0 flex-1 font-semibold">
+                {p.ticker}
+                <AssetName name={p.name} ticker={p.ticker} />
+              </span>
               <span className="text-muted tabular-nums">
                 {p.market_price && formatMoney(p.market_price, currency, hidden)}
               </span>

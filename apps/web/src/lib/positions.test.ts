@@ -60,6 +60,14 @@ describe("filterPositions", () => {
 });
 
 describe("classCounts", () => {
+  it("busca também pelo nome, sem acento", () => {
+    const list = [position("ITSA4", { name: "Itaúsa" }), position("VALE3")];
+    const found = (search: string) =>
+      filterPositions(list, { currency: "BRL", assetClass: null, search }).map((p) => p.ticker);
+    expect(found("itausa")).toEqual(["ITSA4"]);
+    expect(found("vale")).toEqual(["VALE3"]);
+  });
+
   it("conta os ativos de cada classe da moeda, na ordem das classes", () => {
     expect(classCounts(ALL, "BRL")).toEqual([
       { assetClass: "acoes", count: 2 },

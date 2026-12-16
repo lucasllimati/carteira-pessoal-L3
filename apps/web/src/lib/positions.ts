@@ -14,13 +14,16 @@ export type PositionFilter = {
   search: string;
 };
 
+/** Sem acento nem maiúscula: "itausa" acha "Itaúsa". */
+const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
 export function filterPositions(positions: Position[], filter: PositionFilter): Position[] {
-  const search = filter.search.trim().toUpperCase();
+  const search = plain(filter.search.trim());
   return positions.filter(
     (p) =>
       p.currency === filter.currency &&
       (filter.assetClass === null || p.asset_class === filter.assetClass) &&
-      (search === "" || p.ticker.includes(search)),
+      (search === "" || plain(p.ticker).includes(search) || plain(p.name ?? "").includes(search)),
   );
 }
 

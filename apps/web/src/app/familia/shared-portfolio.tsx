@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 
+import { AssetName } from "@/components/asset-name";
 import { ColumnChart } from "@/components/charts/column-chart";
 import { StatRow } from "@/components/charts/stat-row";
 import { CurrencySwitch } from "@/components/currency-switch";
@@ -182,12 +183,13 @@ function Content({ view }: { view: api.SharedView }) {
             {rows.map((p) => (
               <li key={p.ticker} className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0">
                 <div className="flex items-baseline justify-between gap-3">
-                  <p className="font-semibold">
+                  <div className="min-w-0 font-semibold">
                     {p.ticker}{" "}
                     <span className="text-muted text-sm font-normal">
                       {CLASS_LABEL[p.asset_class]}
                     </span>
-                  </p>
+                    <AssetName name={p.name} ticker={p.ticker} />
+                  </div>
                   <p className="font-semibold tabular-nums">{money(p.value)}</p>
                 </div>
                 <p className="text-muted text-sm tabular-nums">
