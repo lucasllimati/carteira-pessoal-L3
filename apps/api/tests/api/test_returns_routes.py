@@ -156,6 +156,61 @@ def test_returns_follow_the_price_and_sit_next_to_the_indexes(api: TestClient, f
     assert [m["month"] for m in result["months"]] == ["2026-01", "2026-02", "2026-03", "2026-04"]  # type: ignore[union-attr]
 
 
+def test_each_year_sits_next_to_every_index(api: TestClient, fakes: None) -> None:
+    sign_up(api)
+    buy(api, "2025-12-01", "ITSA4", "100", "10.00")
+
+    whole = returns(api)["years"]
+    period = returns(api, "quotes=true&since=2026-03-02")["years"]
+
+    assert isinstance(whole, list)
+    by_year = {y["year"]: y for y in whole}
+    keys = ("portfolio", "ibovespa", "dollar", "sp500", "ipca")
+    # O S&P 500 em reais junta os 10% dele com os 10% do dólar.
+    assert [by_year[2026][k] for k in keys] == ["10.00", "10.00", "10.00", "21.00", None]
+    assert [by_year[2025][k] for k in keys] == ["0.00", "0.00", "0.00", "0.00", None]
+    # A tabela é do histórico inteiro, qualquer que seja o período do gráfico.
+    assert period == whole
+
+
+def test_the_indexes_are_asked_once_even_with_a_period(
+    api: TestClient, fakes: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sign_up(api)
+    buy(api, "2025-12-01", "ITSA4", "100", "10.00")
+    asked: list[str] = []
+
+    def no_answer(
+        _self: FakeHistory, requests: Mapping[str, tuple[Currency, date, date]]
+    ) -> dict[str, dict[date, Decimal] | None]:
+        asked.extend(requests)
+        return dict.fromkeys(requests)
+
+    monkeypatch.setattr(FakeHistory, "daily_closes", no_answer)
+    returns(api, "quotes=true&since=2026-03-02")
+
+    # Sem resposta nada vai para o cache: uma segunda leitura esperaria o provedor de novo.
+    assert asked.count("^BVSP") == 1
+
+
+def test_a_year_has_no_index_without_quotes_and_only_the_sp500_in_dollars(
+    api: TestClient, fakes: None
+) -> None:
+    sign_up(api)
+    buy(api, "2026-01-12", "ITSA4", "100", "10.00")
+    buy(api, "2026-01-12", "VOO", "10", "500.00", currency="USD")
+
+    plain = returns(api, "currency=BRL")["years"]
+    dollars = returns(api, "currency=USD&quotes=true")["years"]
+
+    assert isinstance(plain, list)
+    assert isinstance(dollars, list)
+    # IPCA não depende das cotações: fevereiro (0,5%) e março (0,3%).
+    assert (plain[0]["ibovespa"], plain[0]["sp500"], plain[0]["ipca"]) == (None, None, "0.80")
+    found = {k: dollars[0][k] for k in ("cdi", "ipca", "ibovespa", "dollar", "sp500")}
+    assert found == {"cdi": None, "ipca": None, "ibovespa": None, "dollar": None, "sp500": "10.00"}
+
+
 def test_a_new_contribution_is_not_counted_as_return(api: TestClient, fakes: None) -> None:
     sign_up(api)
     buy(api, "2026-01-12", "ITSA4", "100", "10.00")

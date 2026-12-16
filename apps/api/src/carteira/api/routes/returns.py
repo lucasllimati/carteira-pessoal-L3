@@ -71,6 +71,10 @@ class ReturnsYearOut(BaseModel):
     year: int
     portfolio: str
     cdi: str | None
+    ipca: str | None
+    ibovespa: str | None
+    dollar: str | None
+    sp500: str | None
     gain: str
     income: str
 
@@ -214,6 +218,10 @@ def portfolio_returns(
                 year=y.year,
                 portfolio=cents(y.portfolio),
                 cdi=pct_out(y.cdi),
+                ipca=pct_out(y.ipca),
+                ibovespa=pct_out(y.ibovespa),
+                dollar=pct_out(y.dollar),
+                sp500=pct_out(y.sp500),
                 gain=cents(y.gain.gain),
                 income=cents(y.gain.income),
             )

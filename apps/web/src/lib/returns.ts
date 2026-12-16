@@ -2,7 +2,9 @@
  * Rentabilidade (ADR 0015) na tela: começo do período escolhido, índice base 100 → %
  * e a grade ano × mês. Os % chegam prontos da API (string decimal); aqui só se arruma.
  */
-import type { PortfolioReturns } from "./api";
+import type { PortfolioReturns, ReturnsBenchmark } from "./api";
+import { subtractMoney } from "./decimal";
+import { formatPercent } from "./format";
 
 export type ReturnsPeriod = "12m" | "5y" | "all";
 
@@ -68,6 +70,35 @@ export function monthGrid(
     byYear.set(year, row);
   }
   return [...byYear.values()].sort((a, b) => b.year - a.year);
+}
+
+export type YearComparison = {
+  year: number;
+  portfolio: string;
+  /** Por índice: o % do ano e a carteira menos ele, em pontos percentuais. */
+  indexes: Partial<Record<ReturnsBenchmark, { pct: string; ahead: string }>>;
+};
+
+/** A carteira contra os índices escolhidos em cada ano, do mais recente ao mais antigo. */
+export function yearComparisons(
+  years: PortfolioReturns["years"],
+  keys: ReturnsBenchmark[],
+): YearComparison[] {
+  return [...years]
+    .sort((a, b) => b.year - a.year)
+    .map((y) => {
+      const indexes: YearComparison["indexes"] = {};
+      for (const key of keys) {
+        const pct = key === "portfolio" ? null : y[key];
+        if (pct != null) indexes[key] = { pct, ahead: subtractMoney(y.portfolio, pct) };
+      }
+      return { year: y.year, portfolio: y.portfolio, indexes };
+    });
+}
+
+/** "+2,10 p.p.": diferença entre dois percentuais (pontos percentuais, não %). */
+export function formatPoints(value: string, hidden: boolean): string {
+  return `${formatPercent(value, hidden).replace("%", "")} p.p.`;
 }
 
 const DAY_MS = 86_400_000;
