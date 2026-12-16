@@ -220,7 +220,7 @@ Ordem: **P1** muda decisão ou confiança no número; **P2** deixa mais fácil e
 | P2 | Cartão "Quem vê o quê" em Conta (administrador, o que sai do app, backups) — texto decidido pelo dono | Confiança para a família usar |
 | P3 | Níveis do número mágico (XP: 1, 2, 5, 10, 15, 20, 25, 100) — escada a confirmar | Meta por ativo que dá vontade de cumprir |
 | P3 | "E se eu vender?" com o IR estimado | Decidir venda sabendo o imposto |
-| P3 | Resumo semanal numa tela | Hábito sem precisar lembrar |
+| P3 | ~~Resumo semanal numa tela~~ **feito** em `/resumo` | Hábito sem precisar lembrar |
 | P3 | Indicadores do ativo (DY, P/VP, P/L) ao lado do teto | Ajuda a decidir o teto; depende de fonte pública |
 
 ### 8.6 Em andamento ou dependente do dono

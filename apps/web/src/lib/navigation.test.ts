@@ -98,9 +98,10 @@ describe("abas do menu de verdade", () => {
     expect(isEntryActive("/cadastro", POSITIONS)).toBe(true);
   });
 
-  it("o relatório anual é uma aba do Fechamento do mês", () => {
+  it("o resumo da semana e o relatório anual são abas do Fechamento do mês", () => {
     expect(sectionTabs("/relatorio-anual", SECTIONS)?.map((tab) => tab.href)).toEqual([
       "/fechamento",
+      "/resumo",
       "/relatorio-anual",
     ]);
     expect(currentDestination("/relatorio-anual", DESTINATIONS)?.label).toBe("Relatório anual");

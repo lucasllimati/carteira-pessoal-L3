@@ -1155,10 +1155,15 @@ export type Contributions = {
   }[];
 };
 
-/** Ano (de 31/12 do anterior até 31/12 ou hoje) ou, sem ano, desde o começo. */
-export const getContributions = (currency: CurrencyCode, year: number | null, quotes: boolean) => {
+/** Ano (de 31/12 do anterior até 31/12 ou hoje), do fim de uma data até hoje ou desde o começo. */
+export const getContributions = (
+  currency: CurrencyCode,
+  period: number | { since: string } | null,
+  quotes: boolean,
+) => {
   const params = new URLSearchParams({ currency });
-  if (year !== null) params.set("year", String(year));
+  if (typeof period === "number") params.set("year", String(period));
+  else if (period !== null) params.set("since", period.since);
   if (quotes) params.set("quotes", "true");
   return request<Contributions>(`/portfolio/contributions?${params.toString()}`);
 };

@@ -32,9 +32,11 @@ const byGainDesc = (a: { gain: string }, b: { gain: string }) => {
   return diff > ZERO ? 1 : diff < ZERO ? -1 : 0;
 };
 
+/** Com valores ocultos, as classes vêm por nome: a ordem do ganho diria quem puxou. */
 export function contributionSummary(
   assets: ContributionRow[],
   assetClass: string | null,
+  hidden = false,
   top = 5,
 ): ContributionSummary {
   const rows = assetClass === null ? assets : assets.filter((r) => r.asset_class === assetClass);
@@ -48,7 +50,7 @@ export function contributionSummary(
     total: sumMoney(rows.map((r) => r.gain)),
     byClass: [...classes.entries()]
       .map(([cls, gains]) => ({ assetClass: cls, gain: sumMoney(gains) }))
-      .sort(byGainDesc),
+      .sort((a, b) => (hidden ? a.assetClass.localeCompare(b.assetClass) : byGainDesc(a, b))),
     up: up.slice(0, top),
     down: down.slice(0, top),
     moreUp: Math.max(0, up.length - top),

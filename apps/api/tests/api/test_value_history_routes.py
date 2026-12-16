@@ -350,6 +350,32 @@ def test_contributions_in_dollars_and_since_the_beginning(
     assert [(r["ticker"], r["gain"]) for r in data["assets"]] == [("VOO", "-499.00")]  # type: ignore[attr-defined]
 
 
+def test_contributions_since_a_day(api: TestClient, fakes: tuple[FakeHistory, FakeQuotes]) -> None:
+    """Do fim do dia escolhido até hoje: o resumo da semana."""
+    login_with_portfolio(api)
+
+    data = contributions(api, "since=2026-03-26&quotes=true")
+
+    assert (data["year"], data["start"], data["end"]) == (None, "2026-03-26", "2026-04-02")
+    rows = {r["ticker"]: (r["start"], r["end"], r["gain"]) for r in data["assets"]}  # type: ignore[attr-defined]
+    # ITSA4: fechamento 11 no dia e cotação 12 agora; MXRF11 parado em 9.
+    assert rows == {
+        "ITSA4": ("1100.00", "1200.00", "100.00"),
+        "MXRF11": ("900.00", "900.00", "0.00"),
+    }
+
+
+@pytest.mark.parametrize(
+    "query", ["since=2026-04-02", "since=1899-12-31", "since=2026-01-05&year=2026"]
+)
+def test_contributions_need_a_past_day_and_not_a_year_too(
+    api: TestClient, fakes: tuple[FakeHistory, FakeQuotes], query: str
+) -> None:
+    login_with_portfolio(api)
+
+    assert api.get(f"/portfolio/contributions?{query}", headers=WEB).status_code == 422
+
+
 def test_contributions_of_a_year_not_started_are_refused(
     api: TestClient, fakes: tuple[FakeHistory, FakeQuotes]
 ) -> None:

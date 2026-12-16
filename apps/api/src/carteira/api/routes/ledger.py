@@ -388,16 +388,22 @@ def portfolio_contributions(
     history_provider: Annotated[PriceHistoryProvider, Depends(get_history_provider)],
     currency: Literal["BRL", "USD"] = "BRL",
     year: Annotated[int | None, Query(ge=1900, description="Sem ano: desde o começo")] = None,
+    since: Annotated[
+        date | None, Query(description="Do fim desse dia até hoje (no lugar do ano)")
+    ] = None,
     quotes: Annotated[bool, Query(description="Busca preços (envia só os tickers)")] = False,
 ) -> ContributionsOut:
     """De onde veio o resultado: ganho de cada ativo no ano (de 31/12 do ano anterior até
-    31/12 ou hoje) ou desde o começo, com a mesma base da evolução (ledger e fechamentos
-    públicos; sem `quotes`, vale o custo). Mesma fila da série, uma por pessoa por vez.
+    31/12 ou hoje), desde uma data ou desde o começo, com a mesma base da evolução (ledger e
+    fechamentos públicos; sem `quotes`, vale o custo). Mesma fila da série, uma por pessoa
+    por vez.
     """
     if year is not None and year > today.year:
         raise _unprocessable("Esse ano ainda não começou.")
+    if since is not None and (year is not None or not date(1900, 1, 1) <= since < today):
+        raise _unprocessable("Escolha o ano ou uma data anterior a hoje.")
     money = Currency(currency)
-    start = None if year is None else date(year - 1, 12, 31)
+    start = since if year is None else date(year - 1, 12, 31)
     end = today if year is None else min(date(year, 12, 31), today)
     sources = value_history_cases.Sources(
         ledger=repo,
