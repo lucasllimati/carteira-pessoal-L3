@@ -1,5 +1,27 @@
 # Changelog
 
+## [1.82.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.81.0...v1.82.0) (2026-12-16)
+
+
+### Features
+
+* **allocation:** set a Brazil and abroad target per portfolio ([3f6fb83](https://github.com/lucasllimati/carteira-pessoal-L3/commit/3f6fb83153a85d4b5bbe3110596d7904b5c8443a))
+* **allocation:** set a Brazil and abroad target per portfolio ([a6dc889](https://github.com/lucasllimati/carteira-pessoal-L3/commit/a6dc889bfc55f4e39e091bc26c7f04ca2338aaaa))
+* **analysis:** suggest concentration limits by risk profile ([7ade8ee](https://github.com/lucasllimati/carteira-pessoal-L3/commit/7ade8ee14be1c133db98a6213ed0a943684c0534))
+* **analysis:** suggest concentration limits by risk profile ([4dfc67f](https://github.com/lucasllimati/carteira-pessoal-L3/commit/4dfc67fe3c8836063e574ac4fcf7c761d92440db))
+* **goals:** compare the planned monthly contribution with what was done ([a24c993](https://github.com/lucasllimati/carteira-pessoal-L3/commit/a24c9936ef68aeefc5b6cb710daf36f450ca1ea7))
+* **goals:** compare the planned monthly contribution with what was done ([19bea41](https://github.com/lucasllimati/carteira-pessoal-L3/commit/19bea412988f91aa5426abfedac01e1672ecd9eb))
+* **income:** split monthly income by class, kind or sector ([93322e1](https://github.com/lucasllimati/carteira-pessoal-L3/commit/93322e13c33366dabc77e0e1222f6ded01f14a2b))
+* **income:** split monthly income by class, kind or sector ([c866df9](https://github.com/lucasllimati/carteira-pessoal-L3/commit/c866df9ffd4527b88ac641cea2b5c22898419ba9))
+* **portfolio:** total sales by year and asset with trading costs ([3055a1f](https://github.com/lucasllimati/carteira-pessoal-L3/commit/3055a1f9ea560bc02619129a9ba6359c16d42ebf))
+* **portfolio:** total sales by year and asset with trading costs ([ef268b8](https://github.com/lucasllimati/carteira-pessoal-L3/commit/ef268b8bf51b047d61bec8f3cd75e4e855b9196c))
+
+
+### Bug Fixes
+
+* **api:** answer 422 for NaN in a JSON body instead of 500 ([a6e27df](https://github.com/lucasllimati/carteira-pessoal-L3/commit/a6e27dfb9fa8e0ead60828677fbe46f905af0eab))
+* **api:** answer 422 for NaN in a JSON body instead of 500 ([8503f73](https://github.com/lucasllimati/carteira-pessoal-L3/commit/8503f73b768ffde18d30009918418512c80adb7b))
+
 ## [1.81.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.80.2...v1.81.0) (2026-12-15)
 
 
