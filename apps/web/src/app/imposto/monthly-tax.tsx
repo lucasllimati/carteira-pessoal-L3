@@ -8,11 +8,13 @@ import { CopyButton } from "@/components/copy-button";
 import { SicalcLink } from "@/components/darf-attention";
 import { SignedMoney } from "@/components/finance";
 import { Modal } from "@/components/modal";
+import { Story } from "@/components/story";
 import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
 import * as api from "@/lib/api";
 import type { DarfPayment, MonthlyTax, TaxLosses, TaxMonth } from "@/lib/api";
 import { compareDecimal } from "@/lib/analysis";
 import { formatDate, formatMoney, formatMonthLong } from "@/lib/format";
+import { taxStory } from "@/lib/screen-stories";
 import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
 import {
   carriedLosses,
@@ -52,6 +54,7 @@ export function MonthlyTaxPanel({
 
   return (
     <div className="flex flex-col gap-6">
+      <Story text={taxStory(data.months, data.today, hidden)} />
       <div className="grid gap-6 lg:grid-cols-12">
         <ThermometerCard data={data} hidden={hidden} now={now} />
         <DarfCard months={data.months} today={data.today} hidden={hidden} onChanged={onChanged} />

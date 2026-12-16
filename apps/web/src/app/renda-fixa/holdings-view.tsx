@@ -11,6 +11,7 @@ import { LoadError } from "@/components/load-error";
 import { Modal } from "@/components/modal";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { StaleBalances } from "@/components/stale-balances";
+import { Story } from "@/components/story";
 import { PRIMARY } from "@/components/trade-form";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
@@ -18,6 +19,8 @@ import type { AssetClass, Holding } from "@/lib/api";
 import { CLASS_LABEL, holdingClasses } from "@/lib/classes";
 import type { CurrencyCode } from "@/lib/format";
 import { sumMoney } from "@/lib/decimal";
+import { todayIso } from "@/lib/forms";
+import { fixedIncomeStory } from "@/lib/screen-stories";
 import { formatDate, formatMoney, formatPercent } from "@/lib/format";
 
 import { FgcCard } from "./fgc-card";
@@ -82,6 +85,7 @@ export function HoldingsView() {
           <EmptyHoldings onCreate={() => setCreating(true)} />
         ) : (
           <>
+            <Story text={fixedIncomeStory(holdings.state.data, todayIso(), hidden)} />
             <StaleBalances holdings={holdings.state.data} onOpen={setSelected} />
             <HoldingsList holdings={holdings.state.data} hidden={hidden} onOpen={setSelected} />
             <MaturityCard holdings={holdings.state.data} hidden={hidden} />

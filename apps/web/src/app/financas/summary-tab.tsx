@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 
 import { FlowChart, MonthNumbers } from "@/components/finance-month";
 import { LoadError } from "@/components/load-error";
+import { Story } from "@/components/story";
 import { PRIMARY } from "@/components/trade-form";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
@@ -11,6 +12,7 @@ import {
   balanceGap,
   barsTotal,
   categoryBars,
+  currentMonth,
   owedSpending,
   uncategorizedShare,
   institutionLabel,
@@ -18,6 +20,8 @@ import {
   type FinanceCategory,
 } from "@/lib/finance";
 import { formatDate, formatMoney, type CurrencyCode } from "@/lib/format";
+
+import { financeStory } from "@/lib/screen-stories";
 
 import type { TabName } from "./finance-view";
 import { FirstSteps } from "./first-steps";
@@ -75,6 +79,8 @@ export function SummaryTab({
         categorized={data.totals.some((t) => t.category_id !== null)}
         onOpen={onOpen}
       />
+
+      <Story text={financeStory(data, categories, currentMonth(), hidden)} />
 
       <section aria-label="O mês em números">
         <MonthNumbers summary={data} hidden={hidden} />

@@ -34,6 +34,7 @@ import {
   toChartNumber,
 } from "@/lib/format";
 import { subtractMoney, sumMoney } from "@/lib/decimal";
+import { Story } from "@/components/story";
 import { incomeStory } from "@/lib/income-story";
 import {
   heldIncome,
@@ -264,11 +265,7 @@ function IncomeDashboard({
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-3">
-        {story ? (
-          <p className="font-display max-w-3xl text-lg leading-snug text-balance">{story}</p>
-        ) : (
-          <span />
-        )}
+        {story ? <Story text={story} /> : <span />}
         <CurrencySwitch options={currencies} value={currency} onChange={setChosen} tone="surface" />
       </div>
       {summary && (
