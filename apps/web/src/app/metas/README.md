@@ -10,4 +10,5 @@
 | `goal-form.tsx` | Meta por quantidade ou por valor, de 1 a 10 etapas, para um ou vários ativos; mostra como as etapas foram lidas e permite remover a meta. Padrão visual (2026-12-11): botões pelas constantes de `components/ui.ts` (mesma altura lado a lado), títulos `font-display text-lg` e cartões sem borda. Remover a meta manual ("Usar a meta automática") devolve o ativo à meta automática. |
 | `month-detail.tsx` | Mês a mês desde janeiro: quantidade × número mágico e rendimento por cota × média do ano (dois gráficos, um eixo cada) e a tabela. |
 
+- **Aporte do mês, planejado e feito:** `ContributionPlanCard` (de `components/`), acima de "Tenho um valor para aportar"; aparece também para quem ainda não tem ativo na bolsa.
 - Contas e textos: `lib/magic.ts`. Com **ocultar valores**, números somem e as barras de progresso ficam vazias.

@@ -17,6 +17,7 @@ from carteira.adapters.persistence.repositories import (
     AuditRepository,
     BrokerageNoteRepository,
     ConcentrationRepository,
+    ContributionPlanRepository,
     CorporateEventRepository,
     HoldingRepository,
     IncomeRepository,
@@ -81,7 +82,8 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v31: + valor por cota dos proventos (`income_events.per_share`, ADR 0023).
 # v32: + permissão de ver os totais de Finanças nos acessos dados (ADR 0026).
 # v33: + meta no exterior de cada carteira (`portfolios.exterior_target_pct`).
-EXPORT_VERSION: Final = 33
+# v34: + aporte mensal planejado (`contribution_plans`).
+EXPORT_VERSION: Final = 34
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -126,6 +128,7 @@ class AccountData:
     notes: BrokerageNoteRepository
     lending: LendingRepository
     asset_goals: AssetGoalRepository
+    contribution_plans: ContributionPlanRepository
     shares: ShareRepository
     passkeys: PasskeyRepository
 
@@ -446,6 +449,15 @@ def _holdings_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonVal
                 "target": _plain(row.target),
             }
             for row in data.asset_goals.list_rows(user_id)
+        ],
+        "contribution_plans": [
+            {
+                "portfolio_id": str(row.portfolio_id),
+                "currency": row.currency,
+                "start_month": row.start_month.strftime("%Y-%m"),
+                "monthly_amount": str(row.monthly_amount),
+            }
+            for row in data.contribution_plans.list_rows(user_id)
         ],
         **_shares_export(data.shares, user_id),
         "watchlist": [

@@ -214,7 +214,7 @@ Ordem: **P1** muda decisão ou confiança no número; **P2** deixa mais fácil e
 | P2 | ~~Alerta de preço como selo no menu (cruzou o teto, caiu X% abaixo do PM)~~ **feito:** selo em "Análise" com os ativos no preço teto ou abaixo dele (`PriceAlertBadge`); o "X% abaixo do PM" espera o dono escolher o X; push depois (M6) | A oportunidade vem até a pessoa |
 | P2 | Lançar mais rápido: ~~"repetir última compra"~~ **feito** ("Repetir" em cada linha e "Repetir última compra" em Compras e vendas), ~~quantidade sugerida pelo plano de aporte~~ **feito** ("Lançar" em cada ativo do plano, em Posições e em Metas, abre a compra preenchida), ~~"Registrar aporte do mês"~~ **feito** (atalho na Visão geral que abre o plano de aporte) | Lançar é a tarefa mais repetida |
 | P2 | Simulador e metas com o ritmo real ("no ritmo atual, chega em MM/AAAA"), preenchidos com aporte médio, retorno realizado e IPCA (feito em parte: aporte médio no simulador e data da meta de patrimônio; retorno realizado e IPCA ainda não) | Meta sem prazo realista desanima |
-| P2 | Aporte mensal planejado × feito, guardado | Saber se cumpriu o combinado |
+| P2 | ~~Aporte mensal planejado × feito, guardado~~ **feito:** cartão em Metas por ativo (bolsa e renda fixa, por moeda; o plano vale do mês em que foi definido em diante) | Saber se cumpriu o combinado |
 | P2 | ~~Primeiros passos para a família (importar B3, conferir, metas, cotações)~~ (feito) | Quem não é técnico precisa de um caminho |
 | P2 | ~~Agenda agrupada (hoje, semana, mês) com subtotais~~ (feito) | Ver o que vem pela frente sem somar de cabeça |
 | P2 | Cartão "Quem vê o quê" em Conta (administrador, o que sai do app, backups) — texto decidido pelo dono | Confiança para a família usar |

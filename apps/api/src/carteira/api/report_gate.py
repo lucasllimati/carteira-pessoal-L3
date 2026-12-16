@@ -174,6 +174,16 @@ def get_magic_gate() -> ReportGate:
     return _MAGIC_GATE
 
 
+# Aporte planejado e feito: reproduz o ledger e lê os movimentos dos investimentos; trava
+# própria porque abre na mesma tela do número mágico.
+_CONTRIBUTION_PLAN_GATE = ReportGate()
+
+
+def get_contribution_plan_gate() -> ReportGate:
+    """Um por processo (substituível nos testes)."""
+    return _CONTRIBUTION_PLAN_GATE
+
+
 # Patrimônio mês a mês: reproduz o ledger e lê os investimentos; trava própria (a Visão
 # geral pede junto com a evolução).
 _NET_WORTH_GATE = ReportGate()

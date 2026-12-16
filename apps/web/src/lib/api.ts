@@ -1071,6 +1071,28 @@ export const putRegionTarget = (exteriorPct: string | null) =>
     headers: { "Content-Type": "application/json" },
   });
 
+/** Um mês de aporte: o combinado e o dinheiro novo (entradas menos saídas, reserva fora). */
+export type ContributionMonth = {
+  /** AAAA-MM */
+  month: string;
+  planned: string | null;
+  done: string;
+  stocks: string;
+  holdings: string;
+};
+
+/** Últimos 12 meses por moeda, o atual por último; dólar só com plano ou movimento. */
+export const getContributionPlan = () =>
+  request<{ currency: CurrencyCode; months: ContributionMonth[] }[]>("/contribution-plan");
+
+/** Combina o aporte mensal a partir deste mês; `null` tira o plano. */
+export const putContributionPlan = (currency: CurrencyCode, monthlyAmount: string | null) =>
+  request<void>("/contribution-plan", {
+    method: "PUT",
+    body: JSON.stringify({ currency, monthly_amount: monthlyAmount }),
+    headers: { "Content-Type": "application/json" },
+  });
+
 /** Plano de aporte: o valor vai no corpo (nunca na URL, que aparece em logs). */
 export const planContribution = (currency: CurrencyCode, amount: string, quotes: boolean) =>
   postJson<{
