@@ -11,10 +11,10 @@ import { SaleSimulator } from "@/components/sale-simulator";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { PortfolioUnavailable } from "@/components/service-status";
 import { TickerTargetsForm } from "@/components/ticker-targets-form";
-import type { AssetClass, Position, Sale } from "@/lib/api";
+import type { AssetClass, Position } from "@/lib/api";
 import { CLASS_LABEL } from "@/lib/classes";
 import type { CurrencyCode } from "@/lib/format";
-import { formatDate, formatMoney, formatQuantity } from "@/lib/format";
+import { formatMoney } from "@/lib/format";
 import type { SortKey } from "@/lib/positions";
 import {
   SORT_LABEL,
@@ -28,9 +28,8 @@ import { tickerTargetsSum } from "@/lib/rebalance";
 import { BalanceCards, BalanceTable } from "./balance-view";
 import { IssuesCard } from "./issues-card";
 import { ResultCards, ResultTable } from "./result-view";
-import { CostPending, td, th } from "./shared";
+import { SalesSection } from "./sales-section";
 import { BTN_SECONDARY } from "@/components/ui";
-import { EmptyState } from "@/components/card";
 
 const SECONDARY = BTN_SECONDARY;
 const FIELD =
@@ -233,7 +232,7 @@ export function PositionsView() {
       )}
 
       <ClassAllocation slices={data.classes} hidden={hidden} />
-      <SalesSection sales={data.realized} hidden={hidden} />
+      <SalesSection sales={data.realized} costs={data.trading_costs} hidden={hidden} />
       <p className="text-muted max-w-prose text-xs">
         Preço médio inclui os custos informados. Resultado considera só a cotação; &quot;com
         proventos&quot; soma os proventos recebidos do ativo em todo o histórico. Preço teto e metas
@@ -400,96 +399,5 @@ function ViewSwitch({ value, onChange }: { value: View; onChange: (view: View) =
         );
       })}
     </div>
-  );
-}
-
-function SalesSection({ sales, hidden }: { sales: Sale[]; hidden: boolean }) {
-  return (
-    <section aria-labelledby="vendas">
-      <h2 id="vendas" className="font-display mb-3 flex items-baseline gap-2 text-xl font-semibold">
-        Vendas
-        <span className="text-muted font-sans text-sm font-normal">
-          {sales.length} {sales.length === 1 ? "venda" : "vendas"}
-        </span>
-      </h2>
-      {sales.length === 0 ? (
-        <EmptyState action={{ label: "Lançar uma venda", href: "/lancamentos" }}>
-          Nenhuma venda registrada ainda.
-        </EmptyState>
-      ) : (
-        <>
-          <ul className="flex flex-col gap-2 md:hidden">
-            {sales.map((s, index) => (
-              <li
-                key={`${s.trade_date}-${s.ticker}-${index}`}
-                className="bg-surface rounded-2xl p-4"
-              >
-                <div className="flex items-baseline justify-between gap-3">
-                  <span className="flex items-center gap-2 font-semibold">
-                    {s.ticker}
-                    {s.cost_pending && <CostPending />}
-                  </span>
-                  <SignedMoney amount={s.profit} currency={s.currency} hidden={hidden} />
-                </div>
-                <p className="text-muted mt-1 text-sm tabular-nums">
-                  {formatDate(s.trade_date)}: {formatQuantity(s.quantity, hidden)} vendidos por{" "}
-                  {formatMoney(s.proceeds, s.currency, hidden)}
-                </p>
-              </li>
-            ))}
-          </ul>
-          <div
-            role="region"
-            aria-label="Vendas (role para o lado para ver todas as colunas)"
-            tabIndex={0}
-            className="bg-surface focus-visible:outline-brand hidden overflow-x-auto rounded-2xl focus-visible:outline-2 md:block"
-          >
-            <table className="w-full text-sm">
-              <thead className="border-line text-muted border-b text-left">
-                <tr>
-                  <th scope="col" className={th}>
-                    Data
-                  </th>
-                  <th scope="col" className={th}>
-                    Ativo
-                  </th>
-                  <th scope="col" className={`${th} text-right`}>
-                    Quantidade
-                  </th>
-                  <th scope="col" className={`${th} text-right`}>
-                    Valor líquido
-                  </th>
-                  <th scope="col" className={`${th} text-right`}>
-                    Custo
-                  </th>
-                  <th scope="col" className={`${th} text-right`}>
-                    Resultado
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-line divide-y">
-                {sales.map((s, index) => (
-                  <tr key={`${s.trade_date}-${s.ticker}-${index}`} className="hover:bg-mist/60">
-                    <td className="px-4 py-3.5 tabular-nums">{formatDate(s.trade_date)}</td>
-                    <th scope="row" className="px-4 py-3.5 text-left font-semibold">
-                      <span className="flex items-center gap-2">
-                        {s.ticker}
-                        {s.cost_pending && <CostPending />}
-                      </span>
-                    </th>
-                    <td className={td}>{formatQuantity(s.quantity, hidden)}</td>
-                    <td className={td}>{formatMoney(s.proceeds, s.currency, hidden)}</td>
-                    <td className={td}>{formatMoney(s.cost_basis, s.currency, hidden)}</td>
-                    <td className={td}>
-                      <SignedMoney amount={s.profit} currency={s.currency} hidden={hidden} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
-      )}
-    </section>
   );
 }

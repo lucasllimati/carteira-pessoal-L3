@@ -76,6 +76,7 @@ from carteira.domain.income import IncomeEvent
 from carteira.domain.ledger import CorporateEvent, LedgerEntry, Trade
 from carteira.domain.money import Currency
 from carteira.domain.portfolio.position import apply_candidates, build_portfolio
+from carteira.domain.portfolio.trading_costs import trading_costs
 
 STATEMENT_SOURCES = frozenset({"b3_movimentacao"})
 
@@ -683,5 +684,9 @@ def delete_import(repos: Repositories, user_id: uuid.UUID, import_id: uuid.UUID)
 def load_portfolio(repo: LedgerRepository, user_id: uuid.UUID) -> PortfolioPreview:
     entries = repo.list_ledger(user_id)
     return PortfolioPreview(
-        source="ledger", trades_read=len(entries), errors=(), state=build_portfolio(entries)
+        source="ledger",
+        trades_read=len(entries),
+        errors=(),
+        state=build_portfolio(entries),
+        costs=tuple(trading_costs(entries)),
     )

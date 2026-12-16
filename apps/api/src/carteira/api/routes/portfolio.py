@@ -159,6 +159,12 @@ class TickerTargetOut(BaseModel):
     target_pct: str
 
 
+class YearCostsOut(BaseModel):
+    year: int
+    currency: str
+    amount: str
+
+
 class PreviewOut(BaseModel):
     source: str
     trades_read: int
@@ -170,6 +176,8 @@ class PreviewOut(BaseModel):
     classes: list[ClassSliceOut]
     holdings: list[HoldingOut] = []
     ticker_targets: list[TickerTargetOut] = []
+    # Custos lançados de compras e vendas, por ano (o mais recente primeiro).
+    trading_costs: list[YearCostsOut] = []
 
 
 @lru_cache(maxsize=1)
@@ -393,6 +401,10 @@ def _build_response(
                 day_trade=s.day_trade,
             )
             for s in result.state.realized
+        ],
+        trading_costs=[
+            YearCostsOut(year=item.year, currency=item.amount.currency, amount=_amount(item.amount))
+            for item in result.costs
         ],
     )
 

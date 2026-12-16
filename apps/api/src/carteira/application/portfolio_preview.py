@@ -15,6 +15,7 @@ from carteira.domain.portfolio.position import (
     apply_candidates,
     build_portfolio,
 )
+from carteira.domain.portfolio.trading_costs import YearCosts
 
 _ZIP_MAGIC = b"PK\x03\x04"  # .xlsx é um zip
 _TEXT_SUFFIXES = (".csv", ".txt")
@@ -44,6 +45,8 @@ class PortfolioPreview:
     trades_read: int
     errors: tuple[ParseError, ...]
     state: PortfolioState
+    # Só na carteira salva; a prévia de um arquivo não mostra custos por ano.
+    costs: tuple[YearCosts, ...] = ()
 
 
 def parse_file(filename: str, content: bytes) -> tuple[str, ParseResult]:

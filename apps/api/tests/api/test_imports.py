@@ -80,6 +80,24 @@ def test_import_that_breaks_the_ledger_is_rejected_atomically(api: TestClient) -
     assert api.get("/portfolio").json()["positions"] == []
 
 
+def test_portfolio_adds_up_trading_costs_per_year_for_the_owner_only(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    trades = [
+        "10/03/2025;ITSA4;compra;10;10,00;1,10",
+        "11/08/2025;ITSA4;venda;5;12,00;2,20",
+        "10/02/2026;ITSA4;compra;10;10,00;0,05",
+    ]
+    send(api, "\n".join([HEADER, *trades]).encode())
+
+    assert api.get("/portfolio").json()["trading_costs"] == [
+        {"year": 2026, "currency": "BRL", "amount": "0.05"},
+        {"year": 2025, "currency": "BRL", "amount": "3.30"},
+    ]
+
+    login_as(api, "bia@example.com")
+    assert api.get("/portfolio").json()["trading_costs"] == []
+
+
 def test_users_never_see_each_others_data(api: TestClient) -> None:
     login_as(api, "ana@example.com")
     import_id = send(api, FILE_1)["import_id"]
