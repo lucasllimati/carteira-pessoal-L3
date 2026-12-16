@@ -1,14 +1,16 @@
 # apps/web/src/app/lancamentos: Lançamentos (`/lancamentos`)
 
-| Arquivo            | Para que serve                                                 |
-| ------------------ | -------------------------------------------------------------- |
-| `page.tsx`         | Rota e título; `instant = false` porque só aparece com sessão. |
-| `entries-view.tsx` | A tela de lançamentos, descrita abaixo.                        |
+| Arquivo | Para que serve |
+| --- | --- |
+| `page.tsx` | Rota e título; `instant = false` porque só aparece com sessão. |
+| `entries-view.tsx` | A tela de lançamentos, descrita abaixo. |
+| `edit-effect.tsx` | Aviso depois de salvar: desde quando tudo foi refeito, quantos proventos acompanharam e o link para conferir os outros. |
 
 ## O que a tela mostra
 
-- **Aportes por mês:** últimos 12 meses, com compras (com custos) acima da linha e vendas (líquidas) abaixo, na mesma escala. A chave Reais/Dólares aparece quando há as duas moedas.
-- **Extrato:** agrupado por mês, com busca por ativo e filtros de tipo (compra ou venda) e de origem (à mão ou importado), 40 por vez com "Mostrar mais". "Exportar ou editar na planilha" baixa tudo em Excel ou CSV (ADR 0024).
+- **Coisas para conferir:** a central de inconsistências (`IssuesCard`), com valor ou preço estranho e o botão para corrigir.
+- **Aportes por mês:** 6 meses, 12 meses, 2 anos, 5 anos ou tudo (acima de dois anos, uma coluna por ano), com o "Aplicado hoje" (custo do que ainda está na carteira) e com compras (com custos) acima da linha e vendas (líquidas) abaixo, na mesma escala. A chave Reais/Dólares aparece quando há as duas moedas.
+- **Extrato:** agrupado por mês, com busca por ativo e filtros de período (6 ou 12 meses, ou um ano), de tipo (compra ou venda) e de origem (à mão ou importado), 40 por vez com "Mostrar mais". "Exportar ou editar na planilha" baixa tudo em Excel ou CSV (ADR 0024).
 
 ## Lançamentos manuais
 

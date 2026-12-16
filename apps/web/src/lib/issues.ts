@@ -1,5 +1,5 @@
 import type { PortfolioIssue } from "./api";
-import { formatDate, formatPrice, formatQuantity, formatShare } from "./format";
+import { formatDate, formatMoney, formatPrice, formatQuantity, formatShare } from "./format";
 
 export type IssueText = { title: string; detail: string };
 
@@ -30,7 +30,15 @@ export function describeIssue(issue: PortfolioIssue, hidden = false): IssueText 
         hidden ? "••••" : formatPrice(amount ?? "0", currency);
       return {
         title: "Preço fora da curva",
-        detail: `Em ${formatDate(issue.trade_date ?? "")}, ${price(issue.price)} por ação, ${formatShare(deviation.replace("-", ""))} ${direction} do fechamento do dia (${price(issue.close)}).`,
+        detail: `Em ${formatDate(issue.trade_date ?? "")}, ${price(issue.price)} por ação, ${formatShare(deviation.replace("-", ""))} ${direction} do fechamento (${price(issue.close)}). Se o ativo teve desdobramento ou grupamento depois, lance o evento.`,
+      };
+    }
+    case "value_outlier": {
+      const money = (amount: string | null) =>
+        formatMoney(amount ?? "0", issue.currency ?? "BRL", hidden);
+      return {
+        title: "Valor muito acima do comum",
+        detail: `Em ${formatDate(issue.trade_date ?? "")}, ${formatQuantity(issue.quantity ?? "0", hidden)} unidades no total de ${money(issue.price)}. Os seus lançamentos costumam ficar perto de ${money(issue.close)}. Confira se não sobrou zero na quantidade ou no preço.`,
       };
     }
     case "income_without_position":
@@ -46,15 +54,16 @@ export function describeIssue(issue: PortfolioIssue, hidden = false): IssueText 
   }
 }
 
-/** Os que mudam o preço médio primeiro, depois os de preço; dentro de cada, pelo código. */
+/** Os que mudam o preço médio primeiro, depois os de valor e de preço; dentro de cada, pelo código. */
 export function sortIssues(items: readonly PortfolioIssue[]): PortfolioIssue[] {
   const rank = {
     ticker_change: 0,
     cost_pending: 1,
     zero_cost: 2,
-    price_outlier: 3,
-    income_without_position: 4,
-    income_quantity_mismatch: 5,
+    value_outlier: 3,
+    price_outlier: 4,
+    income_without_position: 5,
+    income_quantity_mismatch: 6,
   } as const;
   return [...items].sort(
     (a, b) =>

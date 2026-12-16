@@ -6,7 +6,7 @@ Vai e volta: o app gera, a pessoa edita no Excel e envia de novo ([ADR 0024](../
 | --- | --- |
 | `writer.py` | Gera `.xlsx` com as abas "Compras e vendas" e "Proventos" (datas e números de verdade) ou `.csv` só com as compras e vendas (`;`, vírgula decimal, DD/MM/AAAA, BOM). |
 | `parser.py` | `is_portfolio_sheet` reconhece o arquivo (CSV pela coluna `id`; Excel pelas colunas) e `parse_portfolio_sheet` acha cada aba pelo cabeçalho e a devolve lida, ou `None` se ela não está no arquivo. |
-| `tab.py` | Leitura de uma aba: `SheetRow` (linha, `id` e valor), `SheetTab` (linhas e erros), `Cells` (células pelo nome da coluna) e `read_tab`. |
+| `tab.py` | Leitura de uma aba: `SheetRow` (linha, `id` e valor), `SheetTab` (linhas e erros), `Cells` (células pelo nome da coluna) e `read_tab`. Número em texto no Excel com um ponto só e três casas ("1.500") é recusado com a explicação, em vez de adivinhar. |
 | `income.py` | Colunas da aba "Proventos" e `SheetIncome`, o provento como a pessoa o informa (por cota ou pelo total). |
 
 Compras e vendas: `data`, `ticker`, `operacao` (compra/venda), `quantidade`, `preco`, `custos`, `moeda` (BRL/USD) e `id`.

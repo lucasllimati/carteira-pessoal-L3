@@ -157,3 +157,57 @@ def test_one_check_per_person_at_a_time(api: TestClient, history: FakeHistory) -
         api.app.dependency_overrides.pop(get_issues_gate, None)  # type: ignore[attr-defined]
 
     assert response.status_code == 429
+
+
+def add_trade(api: TestClient, day: str, ticker: str, quantity: str, price: str) -> str:
+    body = {
+        "trade_date": day,
+        "ticker": ticker,
+        "side": "buy",
+        "quantity": quantity,
+        "unit_price": price,
+        "fees": "0",
+        "currency": "BRL",
+    }
+    response = api.post("/trades", json=body, headers=WEB)
+    assert response.status_code == 201, response.text
+    return str(response.json()["id"])
+
+
+def test_an_old_price_is_also_compared_with_the_week_of_the_trade(
+    api: TestClient, history: FakeHistory
+) -> None:
+    login(api)
+    wrong = add_trade(api, "2020-03-18", "PETR4", "10", "1480.00")
+    add_trade(api, "2020-03-19", "PETR4", "10", "14.00")  # 40% acima: folga do antigo
+
+    items = issues(api, "quotes=true")["items"]
+
+    old = [item for item in items if item["trade_date"] == "2020-03-18"]  # type: ignore[attr-defined]
+    assert [(i["kind"], i["trade_id"], i["close"]) for i in old] == [
+        ("price_outlier", wrong, "10.00")
+    ]
+    assert not [i for i in items if i["trade_date"] == "2020-03-19"]  # type: ignore[attr-defined]
+
+
+def test_a_huge_trade_is_listed_without_quotes_and_once_with_them(
+    api: TestClient, history: FakeHistory
+) -> None:
+    login(api)
+    for day in ("2026-01-13", "2026-01-14", "2026-01-15"):
+        add_trade(api, day, "ITSA4", "100", "10.00")
+    huge = add_trade(api, "2020-03-18", "PETR4", "2640000", "10.00")
+    both = add_trade(api, "2026-01-16", "VALE3", "10000", "100.00")
+
+    without = issues(api)["items"]
+    with_quotes = issues(api, "quotes=true")["items"]
+
+    sizes = [i for i in without if i["kind"] == "value_outlier"]  # type: ignore[attr-defined]
+    assert [(i["trade_id"], i["price"], i["quantity"]) for i in sizes] == [
+        (huge, "26400000", "2640000"),
+        (both, "1000000", "10000"),
+    ]
+    flagged = [(i["kind"], i["trade_id"]) for i in with_quotes]  # type: ignore[attr-defined]
+    assert ("value_outlier", huge) in flagged
+    assert ("price_outlier", both) in flagged
+    assert ("value_outlier", both) not in flagged

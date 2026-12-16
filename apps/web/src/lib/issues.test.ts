@@ -88,7 +88,7 @@ describe("describeIssue", () => {
       deviation: "900.00",
     });
     expect(text.detail.replace(/ /g, " ")).toBe(
-      "Em 12/02/2026, R$ 100,00 por ação, 900,00% acima do fechamento do dia (R$ 10,00).",
+      "Em 12/02/2026, R$ 100,00 por ação, 900,00% acima do fechamento (R$ 10,00). Se o ativo teve desdobramento ou grupamento depois, lance o evento.",
     );
   });
 
@@ -121,7 +121,7 @@ describe("describeIssue com valores ocultos", () => {
       true,
     );
     expect(text.detail).toBe(
-      "Em 12/02/2026, •••• por ação, 900,00% acima do fechamento do dia (••••).",
+      "Em 12/02/2026, •••• por ação, 900,00% acima do fechamento (••••). Se o ativo teve desdobramento ou grupamento depois, lance o evento.",
     );
   });
 });
@@ -134,5 +134,30 @@ describe("sortIssues", () => {
       { ...base, kind: "ticker_change", ticker: "CCCC3" },
     ]);
     expect(sorted.map((i) => i.kind)).toEqual(["ticker_change", "zero_cost", "price_outlier"]);
+  });
+});
+
+describe("valor fora do padrão", () => {
+  const huge: PortfolioIssue = {
+    ...base,
+    kind: "value_outlier",
+    ticker: "PETR4",
+    trade_date: "2020-03-18",
+    price: "26400000",
+    currency: "BRL",
+    close: "1000.00",
+    quantity: "2640000",
+  };
+
+  it("mostra a quantidade, o total e o valor comum", () => {
+    const { title, detail } = describeIssue(huge);
+    expect(title).toBe("Valor muito acima do comum");
+    expect(detail.replaceAll("\u00a0", " ")).toBe(
+      "Em 18/03/2020, 2.640.000 unidades no total de R$ 26.400.000,00. Os seus lançamentos costumam ficar perto de R$ 1.000,00. Confira se não sobrou zero na quantidade ou no preço.",
+    );
+  });
+
+  it("oculto, sem números de dinheiro nem de quantidade", () => {
+    expect(describeIssue(huge, true).detail).not.toMatch(/2\.640\.000|26\.400|1\.000/);
   });
 });

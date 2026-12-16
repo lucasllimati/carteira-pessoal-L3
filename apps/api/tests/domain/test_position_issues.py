@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 
@@ -8,6 +9,7 @@ from carteira.domain.portfolio.issues import (
     position_issues,
     price_outliers,
     split_factor,
+    value_outliers,
 )
 
 D1 = date(2026, 3, 2)
@@ -145,3 +147,36 @@ def test_two_candidates_are_not_guessed() -> None:
         event(D3, "ISAE4", CorporateEventKind.BONUS, "100"),
     ]
     assert kinds(entries) == [(IssueKind.COST_PENDING, "ISAE4")]
+
+
+def test_a_trade_with_extra_zeros_stands_out_without_any_quote() -> None:
+    usual = [(n, buy(D1, "ITSA4", "100", "10.00")) for n in range(5)]
+    wrong = (9, buy(D2, "PETR4", "1000000", "26.40"))
+
+    found = value_outliers([*usual, wrong])
+
+    assert [(key, issue.kind, issue.ticker) for key, issue in found] == [
+        (9, IssueKind.VALUE_OUTLIER, "PETR4")
+    ]
+    issue = found[0][1]
+    assert (issue.price, issue.close, issue.quantity) == (
+        brl("26400000.00"),
+        Decimal("1000.00"),
+        Decimal(1000000),
+    )
+
+
+def test_big_but_plausible_trades_and_short_histories_say_nothing() -> None:
+    usual = [(n, buy(D1, "ITSA4", "100", "10.00")) for n in range(5)]
+    assert value_outliers([*usual, (9, buy(D2, "PETR4", "4900", "10.00"))]) == []
+    assert value_outliers([*usual[:3], (9, buy(D2, "PETR4", "1000000", "10.00"))]) == []
+
+
+def test_each_currency_is_compared_with_itself() -> None:
+    usual = [(n, buy(D1, "ITSA4", "1", "10.00")) for n in range(5)]
+    dollars = replace(
+        buy(D2, "VOO", "10", "500"),
+        unit_price=Money(Decimal(500), Currency.USD),
+        fees=Money(Decimal(0), Currency.USD),
+    )
+    assert value_outliers([*usual, (9, dollars)]) == []

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState, useRef } from "react";
 
 import { TermHint } from "@/components/term-hint";
 import { CurrencySwitch } from "@/components/currency-switch";
@@ -67,6 +67,7 @@ export function IncomeView() {
   const income = useResource(api.getIncome);
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<IncomeEventItem | null>(null);
+  const [checking, setChecking] = useState(false);
 
   // Atalho do "+" do celular (?novo=1): abre o formulário, inclusive quando a página
   // já estava aberta (a URL muda sem remontar o componente).
@@ -76,6 +77,12 @@ export function IncomeView() {
     if (params.get("novo") === "1") {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- reage à URL
       setCreating(true);
+      router.replace("/proventos", { scroll: false });
+    }
+    // Vindo de uma compra ou venda corrigida: abre a conferência, sem rodar nada sozinha
+    // (a consulta ao Yahoo continua no clique da pessoa).
+    if (params.get("conferir") === "1") {
+      setChecking(true);
       router.replace("/proventos", { scroll: false });
     }
   }, [params, router]);
@@ -146,7 +153,11 @@ export function IncomeView() {
         ))}
 
       {income.state.kind === "ready" && (
-        <IncomeTools startOpen={income.state.data.events.length === 0}>
+        <IncomeTools
+          key={checking ? "conferir" : "normal"}
+          startOpen={checking || income.state.data.events.length === 0}
+          focus={checking}
+        >
           <AutoSyncPanel onDone={recalculated} />
           <YahooCheckPanel key={activePortfolioId ?? "principal"} onDone={recalculated} />
         </IncomeTools>
@@ -188,10 +199,23 @@ export function IncomeView() {
  * Sem nenhum provento, as ferramentas abrem: buscar os estimados é o primeiro passo. Só a
  * chegada decide: depois de gravar, o bloco fica aberto para mostrar o resultado.
  */
-function IncomeTools({ startOpen, children }: { startOpen: boolean; children: ReactNode }) {
+function IncomeTools({
+  startOpen,
+  focus,
+  children,
+}: {
+  startOpen: boolean;
+  /** Rola até aqui ao montar (link de Compras e vendas). */
+  focus: boolean;
+  children: ReactNode;
+}) {
   const [open] = useState(startOpen);
+  const box = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (focus) box.current?.scrollIntoView({ block: "start" });
+  }, [focus]);
   return (
-    <details open={open} className="bg-surface group rounded-2xl p-5 sm:p-6">
+    <details ref={box} open={open} className="bg-surface group rounded-2xl p-5 sm:p-6">
       <summary className="font-display cursor-pointer text-lg font-semibold">
         Buscar e conferir proventos
       </summary>

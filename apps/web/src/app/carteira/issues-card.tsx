@@ -14,25 +14,26 @@ import * as api from "@/lib/api";
 import type { PortfolioIssue, TradeItem } from "@/lib/api";
 import { formatDate, formatPrice, formatQuantity } from "@/lib/format";
 import { describeIssue, sortIssues } from "@/lib/issues";
+import { whenFree } from "@/lib/when-free";
 import { Pulse } from "@/components/card";
 
 const LINK =
   "text-brand focus-visible:outline-brand inline-flex min-h-11 items-center rounded-sm text-sm font-semibold whitespace-nowrap hover:underline focus-visible:outline-2";
 
 /**
- * Central de inconsistências (topo de Posições): o que deixa o preço médio ou o resultado
+ * Central de inconsistências (topo de Posições e de Compras e vendas): o que deixa o preço médio ou o resultado
  * errado, com a correção ali mesmo. "Ver lançamentos" abre as negociações do ativo, a com
  * problema primeiro e o motivo; troca de código junta o histórico (ADR 0013). Sem nada
  * a corrigir, some. O preço fora da curva só aparece com as cotações ligadas.
  */
-export function IssuesCard() {
+export function IssuesCard({ onFixed }: { onFixed?: () => Promise<void> } = {}) {
   const { quotes, refresh, hidden } = usePortfolio();
-  const load = useCallback(() => api.getPortfolioIssues(quotes), [quotes]);
+  const load = useCallback(() => whenFree(() => api.getPortfolioIssues(quotes)), [quotes]);
   const issues = useResource(load);
   const [open, setOpen] = useState<PortfolioIssue | null>(null);
 
   const fixed = async () => {
-    await Promise.all([issues.reload(), refresh()]);
+    await Promise.all([issues.reload(), refresh(), onFixed?.()]);
   };
 
   if (issues.state.kind === "loading") return null;
