@@ -136,7 +136,11 @@ export type Portfolio = {
   /** Investimentos acompanhados pelo valor (inclusive os da reserva). */
   holdings: Holding[];
   ticker_targets: TickerTarget[];
+  /** Custos lançados de compras e vendas, por ano (o mais recente primeiro). */
+  trading_costs: YearCosts[];
 };
+
+export type YearCosts = { year: number; currency: CurrencyCode; amount: string };
 
 export type Account = { email: string };
 

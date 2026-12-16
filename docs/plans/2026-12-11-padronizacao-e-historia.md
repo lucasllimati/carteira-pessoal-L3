@@ -194,7 +194,7 @@ Ordem: **P1** muda decisão ou confiança no número; **P2** deixa mais fácil e
 | P2 | ~~Proventos: DY da carteira, yield on cost por ativo, ano contra ano, por classe em 24 meses, projeção dos próximos 12 meses~~ **feito:** DY da carteira no destaque de 12 meses e "Contra o ano anterior" no histórico por ano (`income-yield.ts`); yield on cost, projeção de 12 meses e classe por período já existiam | Ver se a renda passiva cresce e de onde vem |
 | P2 | ~~Proventos: filtro por segmento (papel/tijolo) e "Dividir por" empilhado com valor e % (pedido do dono, "PR B")~~ **feito:** filtro "Setor" (nos FIIs, o tipo do fundo) e "Dividir por" classe, tipo ou setor (`income-split.ts`, `split` em `GET /income/analysis`) | Comparar tipos de FII e classes no mesmo gráfico |
 | P3 | Comparar com IBOV, IFIX e IPCA por ano | Índice certo para cada classe (IFIX depende de série pública) |
-| P3 | Vendas com subtotal por ano e por ativo; custos de negociação somados | Quanto o giro custa |
+| P3 | Vendas com subtotal por ano e por ativo; custos de negociação somados (**Feito em 2026-12-16**) | Quanto o giro custa |
 
 ### 8.4 Inconsistências e confiança
 

@@ -43,7 +43,7 @@ Também altos, fora do top 10: metas em três telas e sem ritmo real (U, I; ver 
 | "E se eu vender?" com IR, reaproveitando o motor mensal | Média | M | `imposto/monthly-tax.tsx` |
 | Relatório anual do investidor (patrimônio 31/12, rentabilidade, aportes, proventos, IR, alocação) | Média | M | `fechamento/`, `imposto/accountant-package.tsx` |
 | Estresse por classe ("se a bolsa cair X%") | Baixa | P/M | `concentration-card.tsx` |
-| Vendas sem subtotal por ano/ativo e custos de negociação não somados | Baixa | P | `carteira/positions-view.tsx:330` |
+| Vendas sem subtotal por ano/ativo e custos de negociação não somados (**Feito em 2026-12-16**) | Baixa | P | `carteira/positions-view.tsx:330` |
 
 ## Proventos e renda passiva (I, D)
 
