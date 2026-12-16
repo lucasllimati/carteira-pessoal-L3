@@ -22,12 +22,14 @@ valor da pessoa é gravado (ADR 0006).
   "na bolsa".
 - `load_contributions`: de onde veio o resultado de um período, por ativo e com a
   classe de cada um (`contributions`), com as mesmas fontes e a mesma regra de preço.
+- `load_snapshot`: a carteira numa data passada ao lado da de hoje (`compare_dates`).
 """
 
 import uuid
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date
+from decimal import Decimal
 
 from carteira.adapters.persistence.repositories import (
     AssetRepository,
@@ -44,6 +46,7 @@ from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.classes import AssetClass
 from carteira.domain.portfolio.contribution import Contribution, contributions
 from carteira.domain.portfolio.position import build_portfolio
+from carteira.domain.portfolio.snapshot import SnapshotRow, compare_dates
 from carteira.domain.portfolio.value_history import (
     MAX_STALE_DAYS,
     ValuePoint,
@@ -146,10 +149,80 @@ def load_contributions(
 
     A cotação de agora só entra quando o período termina hoje.
     """
+    base = _load_base(
+        sources,
+        user_id,
+        currency=currency,
+        points=[day for day in (start, end) if day is not None],
+        today=today,
+        with_live=end >= today,
+    )
+    if base is None:
+        return []
+    rows = contributions(
+        base.entries,
+        base.closes,
+        start=start,
+        end=min(end, today),
+        currency=currency,
+        include=base.classes.__contains__,
+        income=[e for e in sources.income.list_events(user_id) if e.pay_date <= today],
+        live=base.live,
+    )
+    return [AssetContribution(row, base.classes[row.ticker]) for row in rows]
+
+
+@dataclass(frozen=True, slots=True)
+class AssetSnapshot:
+    row: SnapshotRow
+    asset_class: AssetClass
+
+
+def load_snapshot(
+    sources: Sources, user_id: uuid.UUID, *, currency: Currency, day: date, today: date
+) -> list[AssetSnapshot]:
+    """Cada ativo da moeda no fim de `day` e hoje (`compare_dates`)."""
+    base = _load_base(
+        sources, user_id, currency=currency, points=[day, today], today=today, with_live=True
+    )
+    if base is None:
+        return []
+    rows = compare_dates(
+        base.entries,
+        base.closes,
+        day=day,
+        today=today,
+        currency=currency,
+        include=base.classes.__contains__,
+        live=base.live,
+    )
+    return [AssetSnapshot(row, base.classes[row.ticker]) for row in rows]
+
+
+@dataclass(frozen=True, slots=True)
+class _Base:
+    """Lançamentos dos ativos da moeda, com a classe, os fechamentos e a cotação deles."""
+
+    entries: list[LedgerEntry]
+    classes: dict[str, AssetClass]
+    closes: dict[str, dict[date, Decimal]]
+    live: dict[str, Money]
+
+
+def _load_base(
+    sources: Sources,
+    user_id: uuid.UUID,
+    *,
+    currency: Currency,
+    points: list[date],
+    today: date,
+    with_live: bool,
+) -> _Base | None:
+    """O que as contas entre duas datas leem; `None` sem lançamento na moeda."""
     every_entry = sources.ledger.list_ledger(user_id)
     first, last = _dates(every_entry, currency)
     if not first:
-        return []
+        return None
     if len(first) > MAX_SERIES_TICKERS:
         raise TooManyAssetsError(f"A conta aceita até {MAX_SERIES_TICKERS} ativos.")
     classes = resolve_classes(((t, currency) for t in first), sources.assets.classes(user_id))
@@ -159,8 +232,7 @@ def load_contributions(
         for ticker, position in build_portfolio(entries).positions.items()
         if ticker in first and position.total_cost.currency is currency
     }
-    live = _live(sources.quotes, open_now, currency) if end >= today else {}
-    points = [day for day in (start, end) if day is not None]
+    live = _live(sources.quotes, open_now, currency) if with_live else {}
     closes = (
         closes_for(
             sources.prices,
@@ -172,17 +244,7 @@ def load_contributions(
         if sources.history is not None
         else {}
     )
-    rows = contributions(
-        entries,
-        closes,
-        start=start,
-        end=min(end, today),
-        currency=currency,
-        include=first.__contains__,
-        income=[e for e in sources.income.list_events(user_id) if e.pay_date <= today],
-        live=live,
-    )
-    return [AssetContribution(row, classes[row.ticker]) for row in rows]
+    return _Base(entries, {t: classes[t] for t in first}, closes, live)
 
 
 def _trading_days(

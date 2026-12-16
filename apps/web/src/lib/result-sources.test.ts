@@ -32,8 +32,15 @@ describe("contributionSummary", () => {
     ]);
   });
 
+  it("com valores ocultos, as classes não ficam na ordem do ganho", () => {
+    const rows = [row("MXRF11", "fiis", "900.00"), row("ITSA4", "acoes", "1.00")];
+
+    expect(contributionSummary(rows, null).byClass[0].assetClass).toBe("fiis");
+    expect(contributionSummary(rows, null, true).byClass[0].assetClass).toBe("acoes");
+  });
+
   it("separa quem puxou para cima e para baixo, sem os zerados", () => {
-    const summary = contributionSummary(assets, null, 1);
+    const summary = contributionSummary(assets, null, false, 1);
 
     expect(summary.up.map((r) => r.ticker)).toEqual(["ITSA4"]);
     expect(summary.down.map((r) => r.ticker)).toEqual(["PETR4"]);

@@ -178,7 +178,7 @@ Ordem: **P1** muda decisão ou confiança no número; **P2** deixa mais fácil e
 | P2 | Frase-resumo no topo de cada tela, gerada dos números ("Sua carteira subiu 1,8% no mês, acima do CDI; recebeu R$ 146 de proventos; 2 ativos abaixo do teto") **Visão geral feita** (`overview-story.ts`); **Proventos feita** (`income-story.ts`); **Finanças, Patrimônio, Renda fixa e Imposto feitas em 2026-12-16** (`screen-stories.ts`); Posições já abre com os totais | Conta a história antes dos gráficos |
 | P2 | ~~Fechamento do mês com patrimônio, rentabilidade do mês e "% sem categoria"; atalho na Visão geral nos 10 primeiros dias~~ **feito** (`month-performance.tsx`, `MonthCloseReminder`) | O ritual do mês fica completo |
 | P2 | ~~Relatório anual do investidor: patrimônio em 31/12, rentabilidade, aportes, proventos, IR, alocação (PDF como o Fechamento)~~ **feito** em `/relatorio-anual` (sem a alocação: a de 31/12 não é guardada; a de hoje está em Análise) | Retrato do ano para guardar e comparar |
-| P3 | Retrato em data passada (hoje × 31/12 × 12 meses atrás) | Ver como a carteira mudou de forma |
+| P3 | ~~Retrato em data passada (hoje × 31/12 × 12 meses atrás)~~ **feito:** "Como a carteira mudou" na Análise (`GET /portfolio/snapshot`), só a bolsa | Ver como a carteira mudou de forma |
 
 ### 8.3 Análise de dados (números certos e comparáveis)
 
@@ -193,7 +193,7 @@ Ordem: **P1** muda decisão ou confiança no número; **P2** deixa mais fácil e
 | P2 | ~~Risco simples: queda atual contra o pico, pior 12 meses, tempo de recuperação~~ **feito:** "Quedas da bolsa" na aba Risco (`risk-card.tsx`, `lib/risk.ts`) | Saber o tamanho do susto possível |
 | P2 | ~~Proventos: DY da carteira, yield on cost por ativo, ano contra ano, por classe em 24 meses, projeção dos próximos 12 meses~~ **feito:** DY da carteira no destaque de 12 meses e "Contra o ano anterior" no histórico por ano (`income-yield.ts`); yield on cost, projeção de 12 meses e classe por período já existiam | Ver se a renda passiva cresce e de onde vem |
 | P2 | ~~Proventos: filtro por segmento (papel/tijolo) e "Dividir por" empilhado com valor e % (pedido do dono, "PR B")~~ **feito:** filtro "Setor" (nos FIIs, o tipo do fundo) e "Dividir por" classe, tipo ou setor (`income-split.ts`, `split` em `GET /income/analysis`) | Comparar tipos de FII e classes no mesmo gráfico |
-| P3 | Comparar com IBOV, IFIX e IPCA por ano | Índice certo para cada classe (IFIX depende de série pública) |
+| P3 | Comparar com IBOV, IFIX e IPCA por ano (**Feito em 2026-12-16**, sem o IFIX, que segue sem fonte pública) | Índice certo para cada classe (IFIX depende de série pública) |
 | P3 | Vendas com subtotal por ano e por ativo; custos de negociação somados (**Feito em 2026-12-16**) | Quanto o giro custa |
 
 ### 8.4 Inconsistências e confiança
@@ -220,7 +220,7 @@ Ordem: **P1** muda decisão ou confiança no número; **P2** deixa mais fácil e
 | P2 | Cartão "Quem vê o quê" em Conta (administrador, o que sai do app, backups) — texto decidido pelo dono | Confiança para a família usar |
 | P3 | Níveis do número mágico (XP: 1, 2, 5, 10, 15, 20, 25, 100) — escada a confirmar | Meta por ativo que dá vontade de cumprir |
 | P3 | "E se eu vender?" com o IR estimado | Decidir venda sabendo o imposto |
-| P3 | Resumo semanal numa tela | Hábito sem precisar lembrar |
+| P3 | ~~Resumo semanal numa tela~~ **feito** em `/resumo` | Hábito sem precisar lembrar |
 | P3 | Indicadores do ativo (DY, P/VP, P/L) ao lado do teto | Ajuda a decidir o teto; depende de fonte pública |
 
 ### 8.6 Em andamento ou dependente do dono

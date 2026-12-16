@@ -2,30 +2,13 @@
 import { type AgendaSources, settlesEarlier } from "@/lib/agenda";
 import * as api from "@/lib/api";
 import { currentMonth, shiftMonth } from "@/lib/finance";
+import { whenFree } from "@/lib/when-free";
 
 export type AgendaData = Omit<AgendaSources, "darfs"> & {
   /** Gastos previstos do mês ainda sem um gasto que os realize (não têm dia certo). */
   planned: api.ForecastOccurrence[];
   failed: string[];
 };
-
-const ATTEMPTS = 4;
-const WAIT_MS = 500;
-
-/**
- * Finanças atende uma leitura pesada por pessoa de cada vez (429), e o menu também lê
- * ao abrir o app: espera um pouco e tenta de novo. Só leituras passam por aqui.
- */
-async function whenFree<T>(read: () => Promise<T>): Promise<T> {
-  for (let attempt = 1; ; attempt += 1) {
-    try {
-      return await read();
-    } catch (error) {
-      if (!(error instanceof api.ApiError) || attempt === ATTEMPTS) throw error;
-      await new Promise((resolve) => setTimeout(resolve, attempt * WAIT_MS));
-    }
-  }
-}
 
 // Deste mês até três à frente (a janela de 60 dias pode alcançar o terceiro).
 const AHEAD = [0, 1, 2, 3];

@@ -103,6 +103,16 @@ def get_contributions_gate() -> ReportGate:
     return _CONTRIBUTIONS_GATE
 
 
+# Como a carteira mudou (`GET /portfolio/snapshot`): reproduz o ledger e lê os fechamentos
+# de duas datas; abre na mesma tela da evolução e do resultado, então tem trava própria.
+_SNAPSHOT_GATE = ReportGate()
+
+
+def get_snapshot_gate() -> ReportGate:
+    """Um por processo (substituível nos testes)."""
+    return _SNAPSHOT_GATE
+
+
 # Busca de proventos na B3: chama um terceiro e segura uma conexão; uma por pessoa.
 _INCOME_SYNC_GATE = ReportGate()
 

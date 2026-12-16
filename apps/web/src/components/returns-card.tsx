@@ -14,6 +14,7 @@ import {
   formatMonth,
   formatMonthLong,
   formatPercent,
+  isNegative,
   toChartNumber,
   type CurrencyCode,
 } from "@/lib/format";
@@ -26,6 +27,9 @@ import {
   periodStart,
   shareOfCdi,
   type ReturnsPeriod,
+  formatPoints,
+  yearComparisons,
+  type YearComparison,
   type YearRow,
 } from "@/lib/returns";
 import { CARD } from "./ui";
@@ -353,6 +357,14 @@ function ReturnsBody({
       )}
 
       {!hidden && <MonthStats months={data.months} />}
+      <YearTable
+        rows={yearComparisons(
+          data.years,
+          shown.map((s) => s.key),
+        )}
+        series={shown}
+        hidden={hidden}
+      />
       <MonthTable rows={monthGrid(data.months, data.years)} hidden={hidden} />
     </>
   );
@@ -391,6 +403,90 @@ function MonthStats({ months }: { months: api.PortfolioReturns["months"] }) {
         },
       ]}
     />
+  );
+}
+
+/** Cada ano da carteira ao lado dos índices marcados em "Comparar com". */
+export function YearTable({
+  rows,
+  series,
+  hidden,
+}: {
+  rows: YearComparison[];
+  series: { key: api.ReturnsBenchmark; name: string }[];
+  hidden: boolean;
+}) {
+  const indexes = series.filter(
+    (s) => s.key !== "portfolio" && rows.some((r) => r.indexes[s.key] !== undefined),
+  );
+  const main = series.find((s) => s.key === "portfolio")?.name ?? "Bolsa";
+  if (rows.length === 0 || indexes.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-2">
+      <h3 className="font-semibold">Ano a ano contra os índices</h3>
+      <p className="text-muted max-w-prose text-sm">
+        Embaixo de cada índice, quantos pontos percentuais a carteira ficou acima (+) ou abaixo (−)
+        dele. O primeiro ano conta da primeira compra, e o atual vai até hoje
+        {indexes.some((s) => s.key === "ipca") && "; o IPCA, até o último mês publicado"}.
+      </p>
+      <div
+        tabIndex={0}
+        role="region"
+        aria-label="Rentabilidade de cada ano contra os índices (role para os lados)"
+        className="focus-visible:outline-brand -mx-1 overflow-x-auto rounded-lg px-1 focus-visible:outline-2"
+      >
+        <table className="w-full text-sm">
+          <thead className="text-muted text-xs">
+            <tr>
+              <th scope="col" className="py-2 pr-2 text-left font-medium">
+                Ano
+              </th>
+              {[main, ...indexes.map((s) => s.name)].map((name) => (
+                <th key={name} scope="col" className="px-2 py-2 text-right font-medium">
+                  {name}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-line divide-y">
+            {rows.map((row) => (
+              <tr key={row.year}>
+                <th scope="row" className="py-2.5 pr-2 text-left font-semibold">
+                  {row.year}
+                </th>
+                <td className="px-2 py-2.5 text-right font-semibold whitespace-nowrap tabular-nums">
+                  {formatPercent(row.portfolio, hidden)}
+                </td>
+                {indexes.map((s) => {
+                  const cell = row.indexes[s.key];
+                  return (
+                    <td
+                      key={s.key}
+                      className="px-2 py-2.5 text-right whitespace-nowrap tabular-nums"
+                    >
+                      {cell ? formatPercent(cell.pct, hidden) : "–"}
+                      {cell && (
+                        <span
+                          className={`block text-xs ${
+                            hidden
+                              ? "text-muted"
+                              : isNegative(cell.ahead)
+                                ? "text-loss"
+                                : "text-gain"
+                          }`}
+                        >
+                          {formatPoints(cell.ahead, hidden)}
+                        </span>
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
   );
 }
 

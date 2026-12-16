@@ -1157,12 +1157,35 @@ export type Contributions = {
   }[];
 };
 
-/** Ano (de 31/12 do anterior até 31/12 ou hoje) ou, sem ano, desde o começo. */
-export const getContributions = (currency: CurrencyCode, year: number | null, quotes: boolean) => {
+/** Ano (de 31/12 do anterior até 31/12 ou hoje), do fim de uma data até hoje ou desde o começo. */
+export const getContributions = (
+  currency: CurrencyCode,
+  period: number | { since: string } | null,
+  quotes: boolean,
+) => {
   const params = new URLSearchParams({ currency });
-  if (year !== null) params.set("year", String(year));
+  if (typeof period === "number") params.set("year", String(period));
+  else if (period !== null) params.set("since", period.since);
   if (quotes) params.set("quotes", "true");
   return request<Contributions>(`/portfolio/contributions?${params.toString()}`);
+};
+
+/** Um ativo numa das datas; `at_cost`: sem preço nela, o valor é o custo. */
+export type HoldingOnDay = { quantity: string; value: string; at_cost: boolean };
+
+/** A carteira no fim de `day` ao lado da de hoje. */
+export type Snapshot = {
+  currency: CurrencyCode;
+  quotes_requested: boolean;
+  day: string;
+  today: string;
+  assets: { ticker: string; asset_class: AssetClass; then: HoldingOnDay; now: HoldingOnDay }[];
+};
+
+export const getSnapshot = (currency: CurrencyCode, day: string, quotes: boolean) => {
+  const params = new URLSearchParams({ currency, day });
+  if (quotes) params.set("quotes", "true");
+  return request<Snapshot>(`/portfolio/snapshot?${params.toString()}`);
 };
 
 /** Recalculada do ledger com fechamentos públicos; com `quotes`, só os códigos saem. */
@@ -1210,13 +1233,19 @@ export type PortfolioReturns = {
    * em dinheiro: valorização, vendas e proventos (aporte não conta), com a parte dos proventos.
    */
   months: ({ month: string; portfolio: string; cdi: string | null } & ReturnsGain)[];
-  years: ({ year: number; portfolio: string; cdi: string | null } & ReturnsGain)[];
+  years: ReturnsYear[];
   max_drawdown: string;
   /** % no período (`null` sem dado do índice). */
   totals: Partial<Record<ReturnsBenchmark, string | null>>;
   /** Ganho em dinheiro no período pedido (`null` sem série). */
   period_gain: ReturnsGain | null;
 };
+
+/** % do ano da carteira e de cada índice, nos mesmos dias (`null` sem dado do índice). */
+export type ReturnsYear = { year: number; portfolio: string; cdi: string | null } & Partial<
+  Record<Exclude<ReturnsBenchmark, "portfolio" | "cdi">, string | null>
+> &
+  ReturnsGain;
 
 /** Ganho em dinheiro (string decimal na moeda da carteira) e a parte dele que veio de proventos. */
 export type ReturnsGain = { gain: string; income: string };

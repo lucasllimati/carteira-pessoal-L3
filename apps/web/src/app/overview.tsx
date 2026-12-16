@@ -161,6 +161,9 @@ export function Overview() {
           {story}
         </p>
       )}
+      <Link href="/resumo" className={`${BTN_LINK} self-start`}>
+        Ver o resumo da semana
+      </Link>
       {/* Sem cotações, o convite fica só no "Hoje no mercado" (antes aparecia três vezes). */}
       {quotes && <MarketTape />}
       {/* No celular a ordem é a do dia a dia (revisão 2026-12-14): o número, os próximos 7

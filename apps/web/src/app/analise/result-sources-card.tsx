@@ -89,7 +89,7 @@ export function ResultSourcesCard({
           <span className="sr-only">Calculando o resultado de cada ativo…</span>
         </div>
       ) : (
-        <Breakdown
+        <ResultBreakdown
           assets={state.data.assets}
           assetClass={assetClass}
           currency={currency}
@@ -101,7 +101,8 @@ export function ResultSourcesCard({
   );
 }
 
-function Breakdown({
+/** Total, classes e quem mais puxou (também no Resumo da semana). */
+export function ResultBreakdown({
   assets,
   assetClass,
   currency,
@@ -114,7 +115,7 @@ function Breakdown({
   hidden: boolean;
   since: string | null;
 }) {
-  const summary = contributionSummary(assets, assetClass);
+  const summary = contributionSummary(assets, assetClass, hidden);
   const signed = (amount: string) => (
     <SignedMoney
       amount={amount}
@@ -163,22 +164,26 @@ function Breakdown({
         </div>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Movers
-          title="Puxaram para cima"
-          rows={summary.up}
-          more={summary.moreUp}
-          signed={signed}
-          empty="Nenhum ativo ganhou no período."
-        />
-        <Movers
-          title="Puxaram para baixo"
-          rows={summary.down}
-          more={summary.moreDown}
-          signed={signed}
-          empty="Nenhum ativo perdeu no período."
-        />
-      </div>
+      {hidden ? (
+        <p className="text-muted text-sm">Mostre os valores para ver quem puxou o resultado.</p>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Movers
+            title="Puxaram para cima"
+            rows={summary.up}
+            more={summary.moreUp}
+            signed={signed}
+            empty="Nenhum ativo ganhou no período."
+          />
+          <Movers
+            title="Puxaram para baixo"
+            rows={summary.down}
+            more={summary.moreDown}
+            signed={signed}
+            empty="Nenhum ativo perdeu no período."
+          />
+        </div>
+      )}
     </>
   );
 }
