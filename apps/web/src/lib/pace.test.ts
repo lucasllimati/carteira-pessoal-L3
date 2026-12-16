@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { averageNewMoney, goalArrival } from "./pace";
+import { arrivalText, averageNewMoney, goalArrival } from "./pace";
 
 const point = (date: string, contributed: string) => ({ date, contributed });
 
@@ -144,5 +144,32 @@ describe("goalArrival: bordas (revisão 2026-12-14, QA)", () => {
       missing: "300.00",
       month: "2027-04",
     });
+  });
+});
+
+describe("arrivalText", () => {
+  const arrival = { perMonth: "1000.00", months: 12, missing: "5000.00", month: "2026-05" };
+  const text = (change: Partial<{ [K in keyof typeof arrival]: (typeof arrival)[K] | null }>) =>
+    arrivalText({ ...arrival, ...change } as typeof arrival)?.replaceAll("\u00a0", " ");
+
+  it("diz o ritmo e o mês em que a meta chega", () => {
+    expect(text({})).toContain("cresceu R$ 1.000,00 por mês nos últimos 12 meses fechados");
+    expect(text({})).toMatch(/chega em maio de 2026\.$/);
+  });
+
+  it("sem crescimento não promete data, e além de 50 anos diz isso", () => {
+    const still = "No ritmo atual, o patrimônio não está crescendo: a meta não tem data.";
+    expect(text({ month: null, perMonth: "0.00" })).toBe(still);
+    expect(text({ month: null, perMonth: "-10.00" })).toBe(still);
+    expect(text({ month: null })).toMatch(/levaria mais de 50 anos\.$/);
+  });
+
+  it("já batida pelo custo explica a diferença para as cotações", () => {
+    expect(text({ missing: "0.00" })).toContain("a meta já está batida");
+    expect(text({ missing: "-1.00" })).toContain("a meta já está batida");
+  });
+
+  it("sem histórico, sem frase", () => {
+    expect(arrivalText(null)).toBeNull();
   });
 });

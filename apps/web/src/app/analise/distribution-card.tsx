@@ -8,7 +8,13 @@ import { LoadError } from "@/components/load-error";
 import { useAssetProfiles } from "@/components/use-asset-profiles";
 import type { AssetClass, Holding, Position } from "@/lib/api";
 import { CLASS_LABEL } from "@/lib/classes";
-import { DIMENSIONS, distribution, type Dimension, type ProfileInfo } from "@/lib/distribution";
+import {
+  DIMENSIONS,
+  distribution,
+  distributionBasis,
+  type Dimension,
+  type ProfileInfo,
+} from "@/lib/distribution";
 import type { CurrencyCode } from "@/lib/format";
 import { formatMoney } from "@/lib/format";
 import { EmptyState } from "@/components/card";
@@ -19,7 +25,7 @@ const OTHER_KEY = "__outros__";
 
 /**
  * Distribuição da carteira (plano 2026-11-28-asset-distribution): rosca e lista do valor
- * investido da moeda escolhida, por tipo, ativo, setor, segmento, gestora, administrador
+ * atual da moeda escolhida (a mercado; sem cotação, pelo custo), por tipo, ativo, setor, segmento, gestora, administrador
  * ou região, filtrável por classe (ex.: só FIIs por ativo). A lista traz todas as
  * partes; a rosca junta a cauda em "Outros". O cadastro (setor, segmento, gestora) fica
  * em Posições → Cadastro dos ativos. Ao abrir, a gestora e o administrador dos FIIs vêm sozinhos dos dados
@@ -108,7 +114,8 @@ export function DistributionCard({
         </Link>
       </div>
       <p className="text-muted mt-1 text-sm">
-        Valor investido: custo dos ativos e saldo informado da renda fixa e outros (sem a reserva).
+        {distributionBasis(result)} Renda fixa e outros entram pelo saldo informado, e a reserva
+        fica de fora.
       </p>
       <div className="mt-4 flex flex-col gap-2">
         <div
@@ -185,7 +192,7 @@ export function DistributionCard({
                 text: formatMoney(slice.amount, currency, hidden),
                 color: sliceColor(index, Boolean(slice.other)),
               }))}
-              totalLabel="Investido"
+              totalLabel={result.quoted > 0 ? "Valor atual" : "Total"}
               totalText={formatMoney(result.total, currency, hidden)}
               active={active}
               onActive={setHovered}

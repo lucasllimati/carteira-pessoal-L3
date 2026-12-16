@@ -1,10 +1,10 @@
 /**
  * Distribuição da carteira (plano 2026-11-28-asset-distribution): agrupa o valor
- * investido de uma moeda por classe, ativo, setor, segmento, gestora, administrador ou região.
+ * atual de uma moeda por classe, ativo, setor, segmento, gestora, administrador ou região.
  *
- * - Valor investido: custo das posições abertas e saldo informado dos investimentos por
- *   valor (sem a reserva de emergência e sem os encerrados), como o patrimônio da visão
- *   geral. Somas exatas em centavos (`lib/decimal.ts`), nunca com `number`.
+ * - Valor atual: posições abertas a mercado (sem cotação, pelo custo: `positionValue`) e
+ *   saldo informado dos investimentos por valor (sem a reserva de emergência e sem os
+ *   encerrados), a mesma conta do patrimônio da visão geral e dos pesos. Somas exatas em centavos (`lib/decimal.ts`), nunca com `number`.
  * - Até `maxSlices` partes; o resto vira "Outros", que diz quem está nele.
  */
 
@@ -12,6 +12,8 @@ import type { AssetClass, Holding, Position } from "./api";
 import { CLASS_LABEL } from "./classes";
 import { sumMoney } from "./decimal";
 import type { CurrencyCode } from "./format";
+import { count } from "./plural";
+import { positionValue } from "./weights";
 
 export type Dimension =
   "classe" | "ativo" | "setor" | "segmento" | "gestora" | "administrador" | "regiao";
@@ -40,7 +42,10 @@ export type ProfileInfo = {
 export type DistributionInput = {
   currency: CurrencyCode;
   dimension: Dimension;
-  positions: Pick<Position, "ticker" | "total_cost" | "currency" | "asset_class">[];
+  positions: Pick<
+    Position,
+    "ticker" | "market_value" | "total_cost" | "currency" | "asset_class"
+  >[];
   holdings: Pick<
     Holding,
     "name" | "current_value" | "currency" | "asset_class" | "is_emergency_reserve" | "closed"
@@ -134,16 +139,24 @@ export function distribution(input: DistributionInput): {
   total: string;
   slices: Slice[];
   parts: Part[];
+  /** Posições somadas a mercado e pelo custo (sem cotação). */
+  quoted: number;
+  atCost: number;
 } {
   const { currency, dimension, profiles } = input;
   const only = input.assetClass ?? null;
   const groups = new Map<string, string[]>();
   const add = (label: string, amount: string) =>
     groups.set(label, [...(groups.get(label) ?? []), amount]);
+  let quoted = 0;
+  let atCost = 0;
   for (const position of input.positions) {
-    if (position.currency !== currency || !isPositive(position.total_cost)) continue;
+    const value = positionValue(position);
+    if (position.currency !== currency || !isPositive(value)) continue;
     if (only && position.asset_class !== only) continue;
-    add(positionLabel(position, dimension, profiles[position.ticker]), position.total_cost);
+    add(positionLabel(position, dimension, profiles[position.ticker]), value);
+    if (position.market_value === null) atCost += 1;
+    else quoted += 1;
   }
   for (const holding of input.holdings) {
     if (holding.currency !== currency || holding.is_emergency_reserve || holding.closed) continue;
@@ -182,7 +195,15 @@ export function distribution(input: DistributionInput): {
     percent: sharePercent(group.amount, total),
     folded: index >= shown.length,
   }));
-  return { total, slices, parts };
+  return { total, slices, parts, quoted, atCost };
+}
+
+/** Por qual valor os ativos da bolsa entraram na conta. */
+export function distributionBasis({ quoted, atCost }: { quoted: number; atCost: number }): string {
+  if (atCost === 0) return "Ativos pelo valor de mercado.";
+  if (quoted === 0) return "Ativos pelo custo (sem cotação).";
+  const missing = count(atCost, "ativo sem cotação entra", "ativos sem cotação entram");
+  return `Ativos pelo valor de mercado; ${missing} pelo custo.`;
 }
 
 const cents = (value: string) => BigInt(sumMoney([value]).replace(".", ""));

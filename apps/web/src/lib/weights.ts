@@ -7,10 +7,13 @@
  */
 import { percentOf } from "./decimal";
 
-export function wholeWeight(
-  position: { market_value: string | null; total_cost: string },
-  netWorth: string | null,
-): string | null {
+type Valued = { market_value: string | null; total_cost: string };
+
+/** Quanto a posição vale hoje: valor de mercado ou, sem cotação, o custo. */
+export const positionValue = (position: Valued): string =>
+  position.market_value ?? position.total_cost;
+
+export function wholeWeight(position: Valued, netWorth: string | null): string | null {
   if (netWorth === null) return null;
-  return percentOf(position.market_value ?? position.total_cost, netWorth, 2);
+  return percentOf(positionValue(position), netWorth, 2);
 }

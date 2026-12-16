@@ -91,6 +91,8 @@ def test_row_limit_stops_reading(monkeypatch: pytest.MonkeyPatch) -> None:
 
     assert len(result.trades) == 3
     assert result.errors[-1].line == 0
+    # Reenviar o mesmo arquivo não traz o resto: a mensagem diz o que fazer (DE-14).
+    assert "períodos menores" in result.errors[-1].message
 
 
 @pytest.mark.parametrize("raw", ["1E+40", "9E+999999", "123456789012345678901234"])

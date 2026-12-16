@@ -15,7 +15,7 @@ import { currentMonth } from "@/lib/finance";
 import { formatMoney, formatMonthLong, formatShare } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
 import { goalPace, goalProgress } from "@/lib/goals";
-import { goalArrival } from "@/lib/pace";
+import { arrivalText, goalArrival } from "@/lib/pace";
 import { CARD } from "./ui";
 
 const LABELS: Record<api.GoalKind, string> = {
@@ -124,9 +124,9 @@ export function GoalsCard({
                       {progress.late && " · o mês-alvo já passou"}
                     </p>
                     {kind === "net_worth" && !progress.reached && netWorthHistory && (
-                      <ArrivalLine
-                        arrival={goalArrival(netWorthHistory, goal.target, currentMonth())}
-                      />
+                      <p className="text-sm empty:hidden">
+                        {arrivalText(goalArrival(netWorthHistory, goal.target, currentMonth()))}
+                      </p>
                     )}
                   </>
                 )}
@@ -234,30 +234,5 @@ function GoalForm({
         {message ?? ""}
       </p>
     </form>
-  );
-}
-
-/**
- * "No ritmo atual, chega em ..." pelo crescimento do patrimônio nos últimos 12 meses fechados.
- * Ritmo e o que falta saem da mesma série mensal, em que a bolsa entra pelo custo.
- */
-function ArrivalLine({ arrival }: { arrival: ReturnType<typeof goalArrival> }) {
-  if (!arrival) return null;
-  const pace = `o patrimônio cresceu ${formatMoney(arrival.perMonth, "BRL", false)} por mês nos últimos ${arrival.months} meses fechados, com aportes, renda fixa e contas; a bolsa conta pelo custo`;
-  if (arrival.month === null) {
-    return (
-      <p className="text-sm">
-        {arrival.perMonth.startsWith("-") || arrival.perMonth === "0.00"
-          ? "No ritmo atual, o patrimônio não está crescendo: a meta não tem data."
-          : `No ritmo atual (${pace}), levaria mais de 50 anos.`}
-      </p>
-    );
-  }
-  return (
-    <p className="text-sm">
-      {arrival.missing.startsWith("-") || arrival.missing === "0.00"
-        ? "Pelo histórico mês a mês, com a bolsa pelo custo, a meta já está batida: o que falta acima vem das cotações de hoje, abaixo do que você pagou."
-        : `No ritmo atual (${pace}), chega em ${formatMonthLong(arrival.month)}.`}
-    </p>
   );
 }
