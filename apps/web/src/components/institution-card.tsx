@@ -5,6 +5,7 @@ import * as api from "@/lib/api";
 import type { Holding } from "@/lib/api";
 import { formatMoney, formatShare } from "@/lib/format";
 import { byInstitution } from "@/lib/institutions";
+import { CARD } from "./ui";
 
 /** Onde está o dinheiro em reais: contas e investimentos somados por instituição. */
 export function InstitutionCard({ holdings, hidden }: { holdings: Holding[]; hidden: boolean }) {
@@ -18,7 +19,7 @@ export function InstitutionCard({ holdings, hidden }: { holdings: Holding[]; hid
     <section
       id="instituicoes"
       aria-labelledby="instituicoes-titulo"
-      className="bg-surface flex scroll-mt-24 flex-col gap-4 rounded-2xl p-5 sm:p-6"
+      className={`${CARD} scroll-mt-24`}
     >
       <div>
         <h2 id="instituicoes-titulo" className="font-display text-lg font-semibold">

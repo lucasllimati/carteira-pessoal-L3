@@ -6,6 +6,7 @@ import { accountantReport } from "@/lib/accountant";
 import * as api from "@/lib/api";
 import type { Irpf } from "@/lib/api";
 import { todayIso } from "@/lib/forms";
+import { BTN_PRIMARY, CARD } from "@/components/ui";
 
 type State = { kind: "idle" } | { kind: "busy" } | { kind: "error"; message: string };
 
@@ -34,10 +35,7 @@ export function AccountantPackage({ irpf, hidden }: { irpf: Irpf; hidden: boolea
   }
 
   return (
-    <section
-      aria-labelledby="contador"
-      className="bg-surface flex flex-col items-start gap-3 rounded-2xl p-5 sm:p-6"
-    >
+    <section aria-labelledby="contador" className={`${CARD} items-start`}>
       <h2 id="contador" className="font-display text-lg font-semibold">
         Pacote para o contador
       </h2>
@@ -49,7 +47,7 @@ export function AccountantPackage({ irpf, hidden }: { irpf: Irpf; hidden: boolea
         type="button"
         onClick={() => void download()}
         disabled={hidden || state.kind === "busy"}
-        className="bg-brand text-on-brand hover:bg-brand-strong focus-visible:outline-brand rounded-full px-4 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60"
+        className={BTN_PRIMARY}
       >
         {state.kind === "busy" ? "Montando…" : `Baixar ${irpf.year}`}
       </button>

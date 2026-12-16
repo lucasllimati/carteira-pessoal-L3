@@ -13,6 +13,7 @@ import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
 import { count, pick } from "@/lib/plural";
 
 import type { TabName } from "./finance-view";
+import { CARD } from "@/components/ui";
 
 /**
  * Cartões (Finanças F2): a fatura que vence no mês escolhido, com as compras, o pago,
@@ -38,7 +39,7 @@ export function CardsTab({
 
   if (!card) {
     return (
-      <section className="bg-surface flex flex-col items-start gap-4 rounded-2xl p-5 sm:p-6">
+      <section className={`${CARD} items-start`}>
         <h2 className="font-display text-lg font-semibold">Nenhum cartão ainda</h2>
         <p className="text-muted max-w-prose text-sm">
           Cadastre o cartão em Contas, com os dias de fechamento e vencimento. Depois importe a
@@ -266,10 +267,7 @@ function CardLimit({
 }) {
   const over = limit.available.startsWith("-");
   return (
-    <section
-      aria-labelledby="card-limit"
-      className="bg-surface flex flex-col gap-2 rounded-2xl p-5 sm:p-6"
-    >
+    <section aria-labelledby="card-limit" className={CARD}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h2 id="card-limit" className="font-display text-lg font-semibold">
           Limite

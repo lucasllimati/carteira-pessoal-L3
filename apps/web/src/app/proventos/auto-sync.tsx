@@ -9,8 +9,6 @@ import { BTN_SECONDARY } from "@/components/ui";
 
 type State = { kind: "idle" } | { kind: "busy" } | { kind: "done" | "error"; message: string };
 
-const BUTTON = BTN_SECONDARY;
-
 /**
  * Proventos automáticos (ADR 0011): um clique busca os proventos anunciados na B3 para
  * os ativos da carteira em uso e estima o valor pela quantidade na data com. Só os
@@ -65,7 +63,7 @@ export function AutoSyncPanel({ onDone }: { onDone: () => Promise<void> }) {
         type="button"
         onClick={() => void run()}
         disabled={state.kind === "busy"}
-        className={BUTTON}
+        className={BTN_SECONDARY}
       >
         {state.kind === "busy" ? "Buscando na B3…" : "Buscar proventos na B3"}
       </button>

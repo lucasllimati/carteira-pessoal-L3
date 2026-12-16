@@ -21,6 +21,7 @@ import {
 import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
 
 import { RecurringSuggestions } from "./suggestions";
+import { CARD } from "@/components/ui";
 
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 // Os intervalos mais comuns; "outro" abre um campo de 1 a 60 meses.
@@ -262,10 +263,7 @@ function YearAhead({
   const stats = budgetStats(rows);
   const money = (value: string) => formatMoney(value, "BRL", hidden);
   return (
-    <section
-      aria-labelledby="proximos-12"
-      className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6"
-    >
+    <section aria-labelledby="proximos-12" className={CARD}>
       <div>
         <h2 id="proximos-12" className="font-display text-lg font-semibold">
           Próximos 12 meses

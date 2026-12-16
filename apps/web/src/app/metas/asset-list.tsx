@@ -13,7 +13,6 @@ import {
 import { goalStepText, isReached, levelMeaning } from "@/lib/magic";
 import { ROW_ACTION } from "@/components/ui";
 
-const SECONDARY = ROW_ACTION;
 const TH = "px-3 py-3 font-medium";
 const TD = "px-3 py-3.5 align-top tabular-nums";
 
@@ -148,7 +147,7 @@ function Actions({ asset, onGoal, onDetail }: Cell) {
         type="button"
         onClick={() => onGoal(asset.ticker)}
         aria-label={`${asset.goal ? "Ajustar" : "Definir"} meta de ${asset.ticker}`}
-        className={SECONDARY}
+        className={ROW_ACTION}
       >
         {asset.goal ? "Ajustar meta" : "Definir meta"}
       </button>
@@ -156,7 +155,7 @@ function Actions({ asset, onGoal, onDetail }: Cell) {
         type="button"
         onClick={() => onDetail(asset.ticker)}
         aria-label={`Mês a mês de ${asset.ticker}`}
-        className={SECONDARY}
+        className={ROW_ACTION}
       >
         Mês a mês
       </button>

@@ -13,6 +13,7 @@ import {
   formatMonth,
   toChartNumber,
 } from "@/lib/format";
+import { CARD } from "@/components/ui";
 
 const WEEKDAYS = [
   ["D", "domingo"],
@@ -75,10 +76,7 @@ export function MonthCalendar({ month, hidden }: { month: string; hidden: boolea
   const weeks = calendarWeeks(month, days.state.data);
   const max = Math.max(0, ...days.state.data.map((d) => toChartNumber(d.expense)));
   return (
-    <section
-      aria-labelledby="fin-calendar"
-      className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6"
-    >
+    <section aria-labelledby="fin-calendar" className={CARD}>
       <div>
         <h2 id="fin-calendar" className="font-display text-lg font-semibold">
           Calendário de gastos
@@ -116,7 +114,10 @@ export function MonthCalendar({ month, hidden }: { month: string; hidden: boolea
                       style={heat(cell.expense, max, hidden)}
                       className="border-line h-14 rounded-md border p-1 align-top"
                     >
-                      <span className="text-muted block">
+                      {/* Sobre o âmbar dos dias de mais gasto, o cinza não tem contraste (3,85:1). */}
+                      <span
+                        className={`block ${heat(cell.expense, max, hidden) ? "text-ink" : "text-muted"}`}
+                      >
                         <span className="sr-only">{formatDate(cell.iso)}: </span>
                         <span aria-hidden="true">{cell.day}</span>
                       </span>
@@ -181,17 +182,14 @@ export function SpendingHistory({
   };
   const max = Math.max(0, ...data.rows.flatMap((r) => r.values.map(toChartNumber)));
   return (
-    <section
-      aria-labelledby="fin-history"
-      className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6"
-    >
+    <section aria-labelledby="fin-history" className={CARD}>
       <div>
         <h2 id="fin-history" className="font-display text-lg font-semibold">
           Gastos por categoria, mês a mês
         </h2>
         <p className="text-muted text-sm">
           Os últimos 12 meses, do mais recente para o mais antigo, em reais (estornos descontados).
-          A média conta só os meses com algum gasto.
+          A média conta só os meses já fechados com algum gasto.
         </p>
       </div>
       {data.rows.length === 0 ? (
@@ -248,7 +246,7 @@ export function SpendingHistory({
                     </td>
                   ))}
                   <td className="py-1 pl-2 text-right font-medium">
-                    {formatMoney(row.average, "BRL", hidden)}
+                    {row.average === "0.00" ? "—" : formatMoney(row.average, "BRL", hidden)}
                   </td>
                 </tr>
               ))}

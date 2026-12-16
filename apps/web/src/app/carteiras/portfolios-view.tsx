@@ -7,11 +7,8 @@ import { PasswordInput } from "@/components/password-input";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
-import { BTN_DANGER, BTN_PRIMARY, BTN_SECONDARY } from "@/components/ui";
+import { BTN_DANGER, BTN_PRIMARY, BTN_SECONDARY, CARD } from "@/components/ui";
 
-const BUTTON = BTN_SECONDARY;
-const PRIMARY = BTN_PRIMARY;
-const DANGER = BTN_DANGER;
 const INPUT =
   "border-line bg-bg focus-visible:outline-brand w-full rounded-xl border px-3 py-2 text-base focus-visible:outline-2 sm:text-sm";
 
@@ -128,7 +125,7 @@ export function PortfoliosView() {
   return (
     <div className="flex max-w-3xl flex-col gap-5">
       <h1 className="sr-only">Carteiras</h1>
-      <section className="bg-surface flex flex-col gap-3 rounded-2xl p-5 sm:p-6">
+      <section className={CARD}>
         <h2 className="font-display text-lg font-semibold">Suas carteiras</h2>
         <p className="text-muted text-sm">
           A <strong className="text-ink">carteira principal</strong> é a do imposto de renda e da
@@ -173,10 +170,18 @@ export function PortfoliosView() {
                         onChange={(event) => setDraft(event.target.value)}
                         className={INPUT}
                       />
-                      <button type="submit" className={PRIMARY} disabled={!draft.trim() || busy}>
+                      <button
+                        type="submit"
+                        className={BTN_PRIMARY}
+                        disabled={!draft.trim() || busy}
+                      >
                         Salvar
                       </button>
-                      <button type="button" className={BUTTON} onClick={() => setEditing(null)}>
+                      <button
+                        type="button"
+                        className={BTN_SECONDARY}
+                        onClick={() => setEditing(null)}
+                      >
                         Cancelar
                       </button>
                     </form>
@@ -200,7 +205,7 @@ export function PortfoliosView() {
                     {!inUse && (
                       <button
                         type="button"
-                        className={BUTTON}
+                        className={BTN_SECONDARY}
                         disabled={busy}
                         aria-label={`Usar ${portfolio.name}`}
                         onClick={() => void switchPortfolio(portfolio.id)}
@@ -210,7 +215,7 @@ export function PortfoliosView() {
                     )}
                     <button
                       type="button"
-                      className={BUTTON}
+                      className={BTN_SECONDARY}
                       disabled={busy}
                       aria-label={`Renomear ${portfolio.name}`}
                       onClick={() => {
@@ -224,7 +229,7 @@ export function PortfoliosView() {
                       <>
                         <button
                           type="button"
-                          className={BUTTON}
+                          className={BTN_SECONDARY}
                           disabled={busy}
                           aria-label={`Tornar ${portfolio.name} a principal`}
                           onClick={() => setConfirm({ kind: "main", portfolio })}
@@ -233,7 +238,7 @@ export function PortfoliosView() {
                         </button>
                         <button
                           type="button"
-                          className={`${BUTTON} text-loss`}
+                          className={`${BTN_SECONDARY} text-loss`}
                           disabled={busy}
                           aria-label={`Apagar ${portfolio.name}`}
                           onClick={() => setConfirm({ kind: "delete", portfolio })}
@@ -261,7 +266,7 @@ export function PortfoliosView() {
               onChange={(event) => setName(event.target.value)}
               className={INPUT}
             />
-            <button type="submit" className={PRIMARY} disabled={!name.trim() || busy}>
+            <button type="submit" className={BTN_PRIMARY} disabled={!name.trim() || busy}>
               {busy ? "Aguarde…" : "Criar"}
             </button>
           </div>
@@ -324,12 +329,12 @@ export function PortfoliosView() {
           </div>
         )}
         <div className="mt-5 flex flex-wrap justify-end gap-2">
-          <button type="button" className={BUTTON} onClick={closeConfirm}>
+          <button type="button" className={BTN_SECONDARY} onClick={closeConfirm}>
             Cancelar
           </button>
           <button
             type="button"
-            className={confirm?.kind === "main" ? PRIMARY : DANGER}
+            className={confirm?.kind === "main" ? BTN_PRIMARY : BTN_DANGER}
             disabled={
               busy || (confirm?.kind === "delete" && (!password || (askCode && !code.trim())))
             }

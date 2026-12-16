@@ -16,7 +16,7 @@ import { ShowMore } from "@/components/show-more";
 import { EditedBadge } from "@/components/edited-badge";
 import { RevealGate } from "@/components/reveal-gate";
 import { TradeForm, PRIMARY } from "@/components/trade-form";
-import { BTN_SECONDARY } from "@/components/ui";
+import { BTN_SECONDARY, CARD, ROW_LINK, ROW_QUIET } from "@/components/ui";
 import { useResource } from "@/components/use-resource";
 import { type BuyPrefill, buyFromParams } from "@/lib/buy-link";
 import * as api from "@/lib/api";
@@ -185,10 +185,7 @@ function FlowsCard({ flows, hidden }: { flows: MonthFlow[]; hidden: boolean }) {
   const money = (value: string) => formatMoney(value, currency, hidden);
 
   return (
-    <section
-      aria-labelledby="aportes"
-      className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6"
-    >
+    <section aria-labelledby="aportes" className={CARD}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 id="aportes" className="font-display text-lg font-semibold">
@@ -266,10 +263,7 @@ function Statement({
           <button type="button" onClick={onCreate} className={PRIMARY}>
             Novo lançamento
           </button>
-          <Link
-            href="/importar"
-            className="border-line hover:bg-mist rounded-full border px-5 py-2.5 text-sm font-semibold"
-          >
+          <Link href="/importar" className={BTN_SECONDARY}>
             Importar arquivo
           </Link>
         </div>
@@ -483,7 +477,7 @@ function TradeRow({
               type="button"
               onClick={() => onEdit(trade)}
               aria-label={`Editar ${trade.ticker} de ${formatDate(trade.trade_date)}`}
-              className="text-brand hover:bg-mist rounded-full px-3 py-1 font-medium"
+              className={ROW_LINK}
             >
               Editar
             </button>
@@ -491,7 +485,7 @@ function TradeRow({
               type="button"
               onClick={() => onRepeat(trade)}
               aria-label={`Repetir ${trade.ticker} de ${formatDate(trade.trade_date)} com a data de hoje`}
-              className="text-brand hover:bg-mist rounded-full px-3 py-1 font-medium"
+              className={ROW_LINK}
             >
               Repetir
             </button>
@@ -499,7 +493,7 @@ function TradeRow({
               type="button"
               onClick={() => setConfirming(true)}
               aria-label={`Excluir ${trade.ticker} de ${formatDate(trade.trade_date)}`}
-              className="text-muted hover:bg-mist rounded-full px-3 py-1 font-medium"
+              className={ROW_QUIET}
             >
               Excluir
             </button>

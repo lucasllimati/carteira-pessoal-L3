@@ -16,6 +16,7 @@ import { formatMoney, formatMonthLong, formatShare } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
 import { goalPace, goalProgress } from "@/lib/goals";
 import { goalArrival } from "@/lib/pace";
+import { CARD } from "./ui";
 
 const LABELS: Record<api.GoalKind, string> = {
   net_worth: "Patrimônio líquido",
@@ -60,10 +61,7 @@ export function GoalsCard({
     await goals.reload();
   };
   return (
-    <section
-      aria-labelledby="metas"
-      className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6"
-    >
+    <section aria-labelledby="metas" className={CARD}>
       <h2 id="metas" className="font-display text-lg font-semibold">
         Metas
       </h2>

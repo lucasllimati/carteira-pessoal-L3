@@ -20,6 +20,7 @@ import { ImportTab } from "./import-tab";
 import { RulesTab } from "./rules-tab";
 import { SummaryTab } from "./summary-tab";
 import { TransactionsTab } from "./transactions-tab";
+import { ROW_ACTION } from "@/components/ui";
 
 type Tab =
   "summary" | "transactions" | "budget" | "forecast" | "cards" | "rules" | "accounts" | "import";
@@ -271,7 +272,7 @@ export function MonthNav({
         type="button"
         onClick={() => onChange(shiftMonth(month, -1))}
         aria-label="Mês anterior"
-        className="border-line hover:bg-mist focus-visible:outline-brand rounded-full border px-3 py-1.5 text-sm focus-visible:outline-2"
+        className={ROW_ACTION}
       >
         ←
       </button>
@@ -282,7 +283,7 @@ export function MonthNav({
         type="button"
         onClick={() => onChange(shiftMonth(month, 1))}
         aria-label="Próximo mês"
-        className="border-line hover:bg-mist focus-visible:outline-brand rounded-full border px-3 py-1.5 text-sm focus-visible:outline-2"
+        className={ROW_ACTION}
       >
         →
       </button>

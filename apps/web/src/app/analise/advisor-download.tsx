@@ -6,9 +6,7 @@ import { Modal } from "@/components/modal";
 import type { Portfolio, WatchItem } from "@/lib/api";
 import { advisorSummary, downloadAdvisorSummary } from "@/lib/advisor";
 import type { CurrencyCode } from "@/lib/format";
-import { BTN_SECONDARY } from "@/components/ui";
-
-const BUTTON = BTN_SECONDARY;
+import { BTN_PRIMARY, BTN_SECONDARY } from "@/components/ui";
 
 /**
  * Botão do resumo para o `/assessor`. Antes de baixar, diz para onde o conteúdo vai (a
@@ -39,7 +37,7 @@ export function AdvisorDownload({
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className={BUTTON}>
+      <button type="button" onClick={() => setOpen(true)} className={BTN_SECONDARY}>
         Resumo para o assessor
       </button>
       <Modal open={open} onClose={() => setOpen(false)} title="Resumo para o assessor">
@@ -92,14 +90,10 @@ export function AdvisorDownload({
             </label>
           </fieldset>
           <div className="flex flex-wrap justify-end gap-2">
-            <button type="button" onClick={() => setOpen(false)} className={BUTTON}>
+            <button type="button" onClick={() => setOpen(false)} className={BTN_SECONDARY}>
               Cancelar
             </button>
-            <button
-              type="button"
-              onClick={download}
-              className="bg-brand text-on-brand hover:bg-brand-strong focus-visible:outline-brand rounded-full px-4 py-1.5 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
-            >
+            <button type="button" onClick={download} className={BTN_PRIMARY}>
               Baixar resumo
             </button>
           </div>

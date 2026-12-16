@@ -17,6 +17,7 @@ import type { CurrencyCode } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
 
 import { FIELD, LABEL, PRIMARY } from "./trade-form";
+import { BTN_SECONDARY } from "./ui";
 
 type Values = {
   name: string;
@@ -447,11 +448,7 @@ export function HoldingEntryForm({
         <button type="submit" disabled={busy} className={PRIMARY}>
           {busy ? "Salvando…" : "Salvar"}
         </button>
-        <button
-          type="button"
-          onClick={onCancel}
-          className="border-line hover:bg-mist focus-visible:outline-brand rounded-full border px-5 py-2.5 text-sm font-semibold focus-visible:outline-2"
-        >
+        <button type="button" onClick={onCancel} className={BTN_SECONDARY}>
           Voltar
         </button>
       </div>

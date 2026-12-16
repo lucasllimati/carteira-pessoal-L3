@@ -32,12 +32,11 @@ import {
 } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
 import { liquidReserve, monthsLabel, realSpending, reserveMonths } from "@/lib/insights";
-import { BTN_SECONDARY } from "@/components/ui";
+import { BTN_ACCENT, BTN_PANEL, BTN_SECONDARY, CARD, TILE } from "@/components/ui";
 
 const loadFinance = () => api.getFinanceSummary(currentMonth());
 
 const MONTHS = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
-const SECONDARY = BTN_SECONDARY;
 
 export function ReserveView() {
   const { activePortfolio } = usePortfolio();
@@ -54,7 +53,7 @@ function ReserveOnlyInMain() {
   return (
     <div className="flex flex-col gap-6">
       <h1 className="sr-only">Reserva de emergência</h1>
-      <section className="bg-surface flex max-w-2xl flex-col gap-3 rounded-2xl p-5 sm:p-6">
+      <section className={`${CARD} max-w-2xl`}>
         <h2 className="font-display text-lg font-semibold">A reserva fica na carteira principal</h2>
         <p className="text-muted text-sm">
           A reserva de emergência é dinheiro de verdade, então ela e a meta dela ficam só na
@@ -65,7 +64,7 @@ function ReserveOnlyInMain() {
           <button
             type="button"
             onClick={() => void switchPortfolio(main.id)}
-            className={`${SECONDARY} self-start`}
+            className={`${BTN_SECONDARY} self-start`}
           >
             Usar a carteira principal
           </button>
@@ -140,17 +139,10 @@ function EmptyReserve({ onAdd }: { onAdd: () => void }) {
         quanto rende e quantos meses de custo de vida ela cobre.
       </p>
       <div className="mt-6 flex flex-wrap gap-3">
-        <button
-          type="button"
-          onClick={onAdd}
-          className="bg-accent text-on-accent rounded-full px-5 py-2.5 text-sm font-semibold"
-        >
+        <button type="button" onClick={onAdd} className={BTN_ACCENT}>
           Cadastrar reserva
         </button>
-        <Link
-          href="/renda-fixa"
-          className="border-panel-line text-on-panel hover:bg-panel-line/40 rounded-full border px-5 py-2.5 text-sm font-semibold"
-        >
+        <Link href="/renda-fixa" className={BTN_PANEL}>
           Marcar um investimento que já existe
         </Link>
       </div>
@@ -235,10 +227,7 @@ function ReserveDashboard({
         </Tile>
       </dl>
 
-      <section
-        aria-labelledby="rendimento-mes"
-        className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6"
-      >
+      <section aria-labelledby="rendimento-mes" className={CARD}>
         <div>
           <h2 id="rendimento-mes" className="font-display text-lg font-semibold">
             Rendimento por mês
@@ -304,7 +293,7 @@ function ReserveDashboard({
           <h2 id="onde-esta" className="font-display text-xl font-semibold">
             Onde está a reserva
           </h2>
-          <button type="button" onClick={onAdd} className={SECONDARY}>
+          <button type="button" onClick={onAdd} className={BTN_SECONDARY}>
             Adicionar à reserva
           </button>
         </div>
@@ -334,7 +323,11 @@ function ReserveDashboard({
                 <span className="font-semibold tabular-nums">
                   {formatMoney(holding.current_value, holding.currency, hidden)}
                 </span>
-                <button type="button" onClick={() => setSelected(holding)} className={SECONDARY}>
+                <button
+                  type="button"
+                  onClick={() => setSelected(holding)}
+                  className={BTN_SECONDARY}
+                >
                   Atualizar saldo
                 </button>
               </li>
@@ -469,11 +462,7 @@ function ReserveHero({
           </button>
         </div>
       ) : (
-        <button
-          type="button"
-          onClick={onGoal}
-          className="bg-accent text-on-accent mt-6 rounded-full px-5 py-2.5 text-sm font-semibold"
-        >
+        <button type="button" onClick={onGoal} className={`${BTN_ACCENT} mt-6`}>
           Definir meta (meses de custo de vida)
         </button>
       )}
@@ -483,7 +472,7 @@ function ReserveHero({
 
 function Tile({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="bg-surface flex flex-col gap-1 rounded-2xl p-4 sm:p-5">
+    <div className={TILE}>
       <dt className="text-muted text-sm first-letter:uppercase">{label}</dt>
       <dd className="text-lg">{children}</dd>
     </div>

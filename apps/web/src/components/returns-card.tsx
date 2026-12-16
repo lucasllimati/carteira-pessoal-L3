@@ -28,6 +28,7 @@ import {
   type ReturnsPeriod,
   type YearRow,
 } from "@/lib/returns";
+import { CARD } from "./ui";
 
 // Cor fixa por série (skill dataviz): a carteira no verde da marca, os índices na
 // paleta categórica validada.
@@ -85,10 +86,7 @@ export function ReturnsCard({
   );
 
   return (
-    <section
-      aria-labelledby="rentabilidade"
-      className="bg-surface flex flex-col gap-5 rounded-2xl p-5 sm:p-6"
-    >
+    <section aria-labelledby="rentabilidade" className={CARD}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 id="rentabilidade" className="font-display text-lg font-semibold">

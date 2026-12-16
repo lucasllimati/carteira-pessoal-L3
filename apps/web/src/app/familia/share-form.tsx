@@ -7,6 +7,7 @@ import { usePortfolio } from "@/components/portfolio-provider";
 import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
+import { CARD } from "@/components/ui";
 
 /** Dar acesso: qual carteira, para qual conta, com ou sem cotações, e a senha de novo. */
 export function ShareForm({ onShared }: { onShared: () => Promise<void> }) {
@@ -61,10 +62,7 @@ export function ShareForm({ onShared }: { onShared: () => Promise<void> }) {
   }
 
   return (
-    <section
-      aria-labelledby="compartilhar"
-      className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6"
-    >
+    <section aria-labelledby="compartilhar" className={CARD}>
       <div>
         <h2 id="compartilhar" className="font-display text-lg font-semibold">
           Compartilhar uma carteira

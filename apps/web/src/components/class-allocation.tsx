@@ -16,10 +16,9 @@ import { CurrencySwitch } from "./currency-switch";
 import { Modal } from "./modal";
 import { usePortfolio } from "./portfolio-provider";
 import { FIELD, LABEL, PRIMARY, toField } from "./trade-form";
-import { BTN_LINK, BTN_SECONDARY } from "./ui";
+import { BTN_LINK, BTN_SECONDARY, CARD } from "./ui";
 
 const percent = (value: string) => formatPercent(value).replace("+", "");
-const SECONDARY = BTN_SECONDARY;
 
 /**
  * Alocação por classe numa moeda: barra com a % atual e um traço na meta (quando há).
@@ -45,10 +44,7 @@ export function ClassAllocation({ slices, hidden }: { slices: ClassSlice[]; hidd
   if (rows.length === 0) return null;
 
   return (
-    <section
-      aria-labelledby="por-classe"
-      className="bg-surface flex flex-col gap-5 rounded-2xl p-5 sm:p-6"
-    >
+    <section aria-labelledby="por-classe" className={CARD}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 id="por-classe" className="font-display text-lg font-semibold">
@@ -66,7 +62,7 @@ export function ClassAllocation({ slices, hidden }: { slices: ClassSlice[]; hidd
         ))}
       </ul>
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={() => setDialog("targets")} className={SECONDARY}>
+        <button type="button" onClick={() => setDialog("targets")} className={BTN_SECONDARY}>
           {hasTargets ? "Ajustar metas" : "Definir metas"}
         </button>
         <button

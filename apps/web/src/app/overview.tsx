@@ -59,7 +59,7 @@ import {
   toChartNumber,
 } from "@/lib/format";
 import { count } from "@/lib/plural";
-import { BTN_LINK } from "@/components/ui";
+import { BTN_LINK, CARD } from "@/components/ui";
 
 export function Overview() {
   const { data, hidden, status, offline, quotes, activePortfolio, activePortfolioId } =
@@ -543,10 +543,7 @@ function IncomeCard({
   const best = Math.max(0, ...values.map((v) => v.got));
 
   return (
-    <section
-      aria-labelledby="proventos-resumo"
-      className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6"
-    >
+    <section aria-labelledby="proventos-resumo" className={CARD}>
       <div className="flex items-baseline justify-between gap-3">
         <h2 id="proventos-resumo" className="font-display text-lg font-semibold">
           Proventos
@@ -677,10 +674,7 @@ function FinanceCard({
   const data = summary.state.data;
   if (!data.accounts.some((a) => !a.archived)) return null;
   return (
-    <section
-      aria-labelledby="financas-card"
-      className="bg-surface flex flex-col gap-3 rounded-2xl p-5"
-    >
+    <section aria-labelledby="financas-card" className={CARD}>
       <div className="flex items-center justify-between gap-3">
         <h2 id="financas-card" className="flex items-center gap-2 font-semibold">
           <BudgetIcon className="text-brand size-5" />
@@ -727,10 +721,7 @@ function ReserveCard({
       ? reserveMonths(liquidReserve(overview), realSpending(finance.state.data))
       : null;
   return (
-    <section
-      aria-labelledby="reserva-card"
-      className="bg-surface flex flex-col gap-3 rounded-2xl p-5"
-    >
+    <section aria-labelledby="reserva-card" className={CARD}>
       <div className="flex items-center justify-between gap-3">
         <h2 id="reserva-card" className="flex items-center gap-2 font-semibold">
           <ReserveIcon className="text-brand size-5" />

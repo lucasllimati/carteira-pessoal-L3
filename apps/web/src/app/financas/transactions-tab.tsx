@@ -17,6 +17,7 @@ import type { TabName } from "./finance-view";
 import { TagTotals } from "./tag-totals";
 import { TransactionMarks } from "./transaction-marks";
 import { TransactionReceipts } from "./transaction-receipts";
+import { CARD, ROW_LINK, ROW_QUIET } from "@/components/ui";
 
 const SMALL =
   "border-line bg-bg focus-visible:outline-brand rounded-xl border px-2 py-1 text-sm focus-visible:outline-2";
@@ -386,7 +387,7 @@ function Row({
                 type="button"
                 onClick={onEdit}
                 aria-label={`Editar ${item.description}`}
-                className="text-brand hover:bg-mist rounded-full px-3 py-1 font-medium"
+                className={ROW_LINK}
               >
                 Editar
               </button>
@@ -394,7 +395,7 @@ function Row({
                 type="button"
                 onClick={() => setConfirming(true)}
                 aria-label={`Excluir ${item.description}`}
-                className="text-muted hover:bg-mist rounded-full px-3 py-1 font-medium"
+                className={ROW_QUIET}
               >
                 Excluir
               </button>
@@ -611,7 +612,7 @@ function EmptyList({
 }) {
   const action = "text-brand font-semibold hover:underline";
   return (
-    <div className="bg-surface flex flex-col items-start gap-2 rounded-2xl p-5 text-sm sm:p-6">
+    <div className={`${CARD} items-start text-sm`}>
       <p className="text-muted">
         {noAccount
           ? "Ainda não há conta cadastrada: os lançamentos entram numa conta."

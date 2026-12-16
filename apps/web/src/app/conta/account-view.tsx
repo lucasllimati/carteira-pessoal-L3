@@ -16,12 +16,11 @@ import { ThemePicker } from "@/components/theme-picker";
 
 import { PasskeysCard } from "./passkeys-card";
 import { TwoFactorCard } from "./two-factor-card";
-import { BTN_SECONDARY } from "@/components/ui";
+import { BTN_DANGER, BTN_SECONDARY } from "@/components/ui";
 import { Pulse } from "@/components/card";
 
 type Outcome = { kind: "idle" } | { kind: "busy" } | { kind: "done" | "error"; message: string };
 
-const BUTTON = BTN_SECONDARY;
 const INPUT =
   "border-line bg-bg focus-visible:outline-brand w-full rounded-xl border px-3.5 py-2.5 text-base focus-visible:outline-2 sm:text-sm";
 
@@ -116,7 +115,7 @@ function ExportCard() {
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
-          className={BUTTON}
+          className={BTN_SECONDARY}
           disabled={outcome.kind === "busy"}
           onClick={() =>
             void run(async () => {
@@ -174,7 +173,7 @@ function SessionsCard({ askCode }: { askCode: boolean }) {
           className={INPUT}
         />
         {askCode && <CodeField id={`${id}-code`} value={code} onChange={setCode} />}
-        <button type="submit" className={`${BUTTON} self-start`} disabled={!ready || busy}>
+        <button type="submit" className={`${BTN_SECONDARY} self-start`} disabled={!ready || busy}>
           {busy ? "Desconectando…" : "Sair dos outros dispositivos"}
         </button>
         <Feedback outcome={outcome} />
@@ -263,7 +262,7 @@ function PasswordCard({ askCode }: { askCode: boolean }) {
             {problem}
           </p>
         )}
-        <button type="submit" className={`${BUTTON} self-start`} disabled={busy}>
+        <button type="submit" className={`${BTN_SECONDARY} self-start`} disabled={busy}>
           {busy ? "Trocando…" : "Trocar senha"}
         </button>
         <Feedback outcome={outcome} />
@@ -338,7 +337,7 @@ function DeleteCard({ askCode }: { askCode: boolean }) {
           type="submit"
           disabled={!ready}
           aria-describedby={`${id}-hint`}
-          className="border-loss text-loss hover:bg-loss/10 focus-visible:outline-loss mt-1 self-start rounded-full border px-4 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+          className={`${BTN_DANGER} mt-1 self-start disabled:cursor-not-allowed`}
         >
           {outcome.kind === "busy" ? "Apagando…" : "Apagar minha conta para sempre"}
         </button>

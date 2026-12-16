@@ -20,7 +20,6 @@ const INVALID_LINK = "reset_link_invalid";
 
 const INPUT =
   "border-line bg-surface focus-visible:outline-brand rounded-xl border px-3.5 py-3 text-base font-normal focus-visible:outline-2";
-const PRIMARY = BTN_PRIMARY;
 
 /**
  * Senha nova com o link gerado por quem administra o app (`/redefinir-senha#token`).
@@ -101,7 +100,7 @@ export function ResetView() {
               Senha redefinida. Por segurança, todos os aparelhos foram desconectados: entre de novo
               com a senha nova.
             </p>
-            <Link href="/" className={`${PRIMARY} self-start`}>
+            <Link href="/" className={`${BTN_PRIMARY} self-start`}>
               Entrar
             </Link>
           </div>
@@ -141,7 +140,7 @@ export function ResetView() {
                 {error}
               </p>
             )}
-            <button type="submit" disabled={busy} className={`${PRIMARY} mt-2`}>
+            <button type="submit" disabled={busy} className={`${BTN_PRIMARY} mt-2`}>
               {busy ? "Salvando…" : "Salvar senha nova"}
             </button>
           </form>

@@ -32,6 +32,7 @@ import { RecommendationsCard } from "./recommendations-card";
 import { ResultSourcesCard } from "./result-sources-card";
 import { RiskCard } from "./risk-card";
 import { WatchlistCard } from "./watchlist-card";
+import { TILE } from "@/components/ui";
 
 const SELECT =
   "border-line bg-bg focus-visible:outline-brand rounded-full border px-3 py-1.5 text-sm focus-visible:outline-2";
@@ -270,7 +271,7 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
             hidden={hidden}
           />
         ) : (
-          <p className="bg-surface text-muted rounded-2xl p-5 text-sm">
+          <p className="bg-surface text-muted rounded-2xl p-5 text-sm sm:p-6">
             O simulador usa a carteira em reais. Escolha BRL acima para simular.
           </p>
         ))}
@@ -312,7 +313,7 @@ function Totals({
           quotes && missing > 0 ? `${count(missing, "ativo")} sem cotação, pelo custo` : undefined
         }
       />
-      <div className="bg-surface flex flex-col gap-1 rounded-2xl p-4 sm:p-5">
+      <div className={TILE}>
         <dt className="text-muted text-sm">Resultado com proventos</dt>
         <dd className="font-display text-2xl font-semibold tabular-nums">
           {returns.length === 0 ? (
@@ -334,7 +335,7 @@ function Totals({
 
 function Kpi({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
-    <div className="bg-surface flex flex-col gap-1 rounded-2xl p-4 sm:p-5">
+    <div className={TILE}>
       <dt className="text-muted text-sm">{label}</dt>
       <dd className="font-display text-2xl font-semibold tabular-nums">{value}</dd>
       {hint && <dd className="text-muted text-xs">{hint}</dd>}

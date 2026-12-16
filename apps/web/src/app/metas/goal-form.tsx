@@ -10,7 +10,6 @@ import { formatMoney, formatQuantity } from "@/lib/format";
 import { MAX_STEPS, parseSteps } from "@/lib/magic";
 import { BTN_SECONDARY } from "@/components/ui";
 
-const SECONDARY = BTN_SECONDARY;
 const CURRENCY_NAME: Record<CurrencyCode, string> = { BRL: "reais", USD: "dólares" };
 
 /** Meta em etapas para um ativo (com o que ele já tem) ou para vários de uma vez. */
@@ -109,7 +108,7 @@ export function GoalForm({
                 type="button"
                 onClick={() => setFields((current) => current.filter((_, i) => i !== index))}
                 aria-label={`Remover etapa ${index + 1}`}
-                className={SECONDARY}
+                className={BTN_SECONDARY}
               >
                 Remover
               </button>
@@ -120,7 +119,7 @@ export function GoalForm({
           <button
             type="button"
             onClick={() => setFields((current) => [...current, ""])}
-            className={`${SECONDARY} self-start`}
+            className={`${BTN_SECONDARY} self-start`}
           >
             Adicionar próxima etapa
           </button>
@@ -139,7 +138,12 @@ export function GoalForm({
       )}
       <div className="flex flex-wrap justify-between gap-3">
         {withGoal > 0 ? (
-          <button type="button" disabled={busy} onClick={() => void send([])} className={SECONDARY}>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void send([])}
+            className={BTN_SECONDARY}
+          >
             Usar a meta automática
           </button>
         ) : (

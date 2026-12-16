@@ -8,6 +8,7 @@ import * as api from "@/lib/api";
 import { WalletIcon } from "./icons";
 import { Modal } from "./modal";
 import { usePortfolio } from "./portfolio-provider";
+import { BTN_PRIMARY } from "./ui";
 
 function assetsLabel(count: number): string {
   if (count === 0) return "Sem ativos";
@@ -118,7 +119,7 @@ export function PortfolioSwitcher() {
             <button
               type="submit"
               disabled={!name.trim() || busy}
-              className="bg-brand text-on-brand hover:bg-brand-strong focus-visible:outline-brand shrink-0 rounded-full px-4 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60"
+              className={`${BTN_PRIMARY} shrink-0`}
             >
               {busy ? "Criando…" : "Criar"}
             </button>

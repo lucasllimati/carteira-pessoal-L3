@@ -44,6 +44,7 @@ import {
   type YearChange,
 } from "@/lib/income-yield";
 import { todayIso } from "@/lib/forms";
+import { BTN_ACCENT, BTN_PANEL, ROW_LINK, ROW_QUIET } from "@/components/ui";
 
 const MONTH_NAMES = [
   "Jan",
@@ -210,17 +211,10 @@ function EmptyIncome({ onCreate }: { onCreate: () => void }) {
         <li>Para o que não está na B3 (exterior, por exemplo), registre à mão.</li>
       </ol>
       <div className="mt-6 flex flex-wrap gap-3">
-        <Link
-          href="/importar"
-          className="bg-accent text-on-accent rounded-full px-5 py-2.5 text-sm font-semibold"
-        >
+        <Link href="/importar" className={BTN_ACCENT}>
           Importar extrato da B3
         </Link>
-        <button
-          type="button"
-          onClick={onCreate}
-          className="border-panel-line text-on-panel hover:bg-panel-line/40 rounded-full border px-5 py-2.5 text-sm font-semibold"
-        >
+        <button type="button" onClick={onCreate} className={BTN_PANEL}>
           Registrar à mão
         </button>
       </div>
@@ -683,7 +677,7 @@ function EventRow({
               type="button"
               onClick={() => onEdit(event)}
               aria-label={`Editar provento de ${event.ticker} pago em ${formatDate(event.pay_date)}`}
-              className="text-brand hover:bg-mist rounded-full px-3 py-1 font-medium"
+              className={ROW_LINK}
             >
               Editar
             </button>
@@ -692,7 +686,7 @@ function EventRow({
             type="button"
             onClick={() => setConfirming(true)}
             aria-label={`Excluir provento de ${event.ticker} pago em ${formatDate(event.pay_date)}`}
-            className="text-muted hover:bg-mist rounded-full px-3 py-1 font-medium"
+            className={ROW_QUIET}
           >
             Excluir
           </button>

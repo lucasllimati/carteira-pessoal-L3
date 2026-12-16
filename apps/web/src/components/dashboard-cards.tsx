@@ -13,7 +13,6 @@ import { count } from "@/lib/plural";
 import { StaleQuoteNote } from "./stale-quotes";
 import { BTN_LINK, CARD } from "./ui";
 
-const LINK = BTN_LINK;
 const TOP = 5;
 
 function CardHeader({
@@ -32,7 +31,7 @@ function CardHeader({
       <h2 id={id} className="font-display text-lg font-semibold">
         {title}
       </h2>
-      <Link href={href} className={`${LINK} whitespace-nowrap`}>
+      <Link href={href} className={`${BTN_LINK} whitespace-nowrap`}>
         {action}
       </Link>
     </div>
@@ -232,7 +231,7 @@ export function AlertsCard({ alerts }: { alerts: Alert[] }) {
               className="bg-mist/60 flex items-center justify-between gap-3 rounded-xl px-3 py-2.5"
             >
               <span>{ALERT[alert.kind].text(alert.count)}</span>
-              <Link href={ALERT[alert.kind].href} className={`${LINK} shrink-0`}>
+              <Link href={ALERT[alert.kind].href} className={`${BTN_LINK} shrink-0`}>
                 {ALERT[alert.kind].action}
               </Link>
             </li>

@@ -16,6 +16,7 @@ import {
   netWorthColumns,
 } from "@/lib/net-worth-history";
 import { Pulse } from "@/components/card";
+import { CARD } from "./ui";
 
 /** Patrimônio total em reais no fim de cada mês, nos últimos 12. Só leitura. */
 export function NetWorthHistoryCard({
@@ -48,10 +49,7 @@ export function NetWorthHistoryCard({
     );
 
   return (
-    <section
-      aria-labelledby="patrimonio-mensal"
-      className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6"
-    >
+    <section aria-labelledby="patrimonio-mensal" className={CARD}>
       <div>
         <h2 id="patrimonio-mensal" className="font-display text-lg font-semibold">
           Patrimônio mês a mês, pelo custo

@@ -10,6 +10,7 @@ import {
   saveReviewedYear,
   yearMonthInSaoPaulo,
 } from "@/lib/assumptions-review";
+import { BTN_PRIMARY, BTN_SECONDARY, CARD } from "./ui";
 
 /** "Já revisei" marcado em outra aba também esconde o aviso aqui. */
 function subscribe(onChange: () => void) {
@@ -42,7 +43,7 @@ export function AssumptionsReview({ updatedAt = null }: { updatedAt?: string | n
   return (
     <section
       aria-labelledby="revisar-premissas"
-      className="bg-surface flex flex-col gap-3 rounded-2xl p-5 text-sm sm:flex-row sm:items-center sm:justify-between"
+      className={`${CARD} text-sm sm:flex-row sm:items-center sm:justify-between`}
     >
       <div className="flex flex-col gap-1">
         <h2 id="revisar-premissas" className="font-semibold">
@@ -53,17 +54,10 @@ export function AssumptionsReview({ updatedAt = null }: { updatedAt?: string | n
         </p>
       </div>
       <div className="flex flex-wrap gap-2">
-        <Link
-          href="/analise/simulador"
-          className="bg-brand text-on-brand hover:bg-brand-strong focus-visible:outline-brand inline-flex min-h-11 items-center rounded-full px-4 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
-        >
+        <Link href="/analise/simulador" className={BTN_PRIMARY}>
           Abrir o simulador
         </Link>
-        <button
-          type="button"
-          onClick={dismiss}
-          className="border-line hover:bg-mist focus-visible:outline-brand inline-flex min-h-11 items-center rounded-full border px-4 font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
-        >
+        <button type="button" onClick={dismiss} className={BTN_SECONDARY}>
           Já revisei
         </button>
       </div>

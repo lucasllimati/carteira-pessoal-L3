@@ -8,11 +8,9 @@ import { PasswordInput } from "@/components/password-input";
 import { usePortfolio } from "@/components/portfolio-provider";
 import type { Resource } from "@/components/use-resource";
 import * as api from "@/lib/api";
-import { BTN_PRIMARY, BTN_SECONDARY } from "@/components/ui";
+import { BTN_PRIMARY, BTN_SECONDARY, CARD } from "@/components/ui";
 import { Pulse } from "@/components/card";
 
-const BUTTON = BTN_SECONDARY;
-const PRIMARY = BTN_PRIMARY;
 const INPUT =
   "border-line bg-bg focus-visible:outline-brand w-full rounded-xl border px-3.5 py-2.5 text-base focus-visible:outline-2 sm:text-sm";
 
@@ -93,10 +91,7 @@ export function TwoFactorCard({
   );
 
   return (
-    <section
-      aria-labelledby={`${id}-title`}
-      className="bg-surface flex flex-col gap-3 rounded-2xl p-5 sm:p-6"
-    >
+    <section aria-labelledby={`${id}-title`} className={CARD}>
       <h2 id={`${id}-title`} className="font-display text-lg font-semibold">
         Verificação em duas etapas
       </h2>
@@ -128,7 +123,7 @@ export function TwoFactorCard({
               <CopyButton text={step.codes.join("\n")} label="Copiar os códigos de recuperação" />
               <button
                 type="button"
-                className={BUTTON}
+                className={BTN_SECONDARY}
                 onClick={() => reset({ kind: "idle" }, "Códigos guardados.")}
               >
                 Já guardei
@@ -168,7 +163,7 @@ export function TwoFactorCard({
                 {errorBox}
                 <button
                   type="submit"
-                  className={`${PRIMARY} self-start`}
+                  className={`${BTN_PRIMARY} self-start`}
                   disabled={!password || busy}
                 >
                   {busy ? "Preparando…" : "Ligar a verificação em duas etapas"}
@@ -222,10 +217,10 @@ export function TwoFactorCard({
                 />
                 {errorBox}
                 <div className="flex flex-wrap gap-2">
-                  <button type="submit" className={PRIMARY} disabled={!code || busy}>
+                  <button type="submit" className={BTN_PRIMARY} disabled={!code || busy}>
                     {busy ? "Conferindo…" : "Confirmar e ligar"}
                   </button>
-                  <button type="button" className={BUTTON} onClick={() => reset()}>
+                  <button type="button" className={BTN_SECONDARY} onClick={() => reset()}>
                     Cancelar
                   </button>
                 </div>
@@ -243,14 +238,14 @@ export function TwoFactorCard({
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
-                  className={BUTTON}
+                  className={BTN_SECONDARY}
                   onClick={() => reset({ kind: "manage", action: "regenerate" })}
                 >
                   Gerar novos códigos de recuperação
                 </button>
                 <button
                   type="button"
-                  className={BUTTON}
+                  className={BTN_SECONDARY}
                   onClick={() => reset({ kind: "manage", action: "disable" })}
                 >
                   Desligar
@@ -301,14 +296,18 @@ export function TwoFactorCard({
                 />
                 {errorBox}
                 <div className="flex flex-wrap gap-2">
-                  <button type="submit" className={PRIMARY} disabled={!password || !code || busy}>
+                  <button
+                    type="submit"
+                    className={BTN_PRIMARY}
+                    disabled={!password || !code || busy}
+                  >
                     {busy
                       ? "Conferindo…"
                       : step.action === "disable"
                         ? "Desligar"
                         : "Gerar novos códigos"}
                   </button>
-                  <button type="button" className={BUTTON} onClick={() => reset()}>
+                  <button type="button" className={BTN_SECONDARY} onClick={() => reset()}>
                     Cancelar
                   </button>
                 </div>

@@ -6,6 +6,7 @@ import { LoadError } from "@/components/load-error";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import { formatMoney } from "@/lib/format";
+import { CARD } from "@/components/ui";
 
 /** Quanto saiu e entrou por etiqueta no ano do mês escolhido. */
 export function TagTotals({
@@ -28,7 +29,7 @@ export function TagTotals({
   }
   if (totals.state.data.length === 0) return null;
   return (
-    <section aria-labelledby="etiquetas" className="bg-surface flex flex-col gap-2 rounded-2xl p-5">
+    <section aria-labelledby="etiquetas" className={CARD}>
       <h2 id="etiquetas" className="font-display text-lg font-semibold">
         Etiquetas em {year}
       </h2>

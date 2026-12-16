@@ -10,6 +10,7 @@ import * as api from "@/lib/api";
 import { dollarEffect, dollarExposure } from "@/lib/dollar-exposure";
 import { isRate } from "@/lib/decimal";
 import { formatMoney, formatShare } from "@/lib/format";
+import { CARD } from "./ui";
 
 /**
  * Quanto do patrimônio está em dólar e o que mudaria se o dólar variasse (simulação, não
@@ -42,11 +43,7 @@ export function DollarExposureCard({
   const effect = found ? dollarEffect(found.exposure, variation) : null;
 
   return (
-    <section
-      id="dolar"
-      aria-labelledby="dolar-titulo"
-      className="bg-surface flex scroll-mt-24 flex-col gap-4 rounded-2xl p-5 sm:p-6"
-    >
+    <section id="dolar" aria-labelledby="dolar-titulo" className={`${CARD} scroll-mt-24`}>
       <div>
         <h2 id="dolar-titulo" className="font-display text-lg font-semibold">
           Exposição ao dólar
