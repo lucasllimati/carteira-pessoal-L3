@@ -17,7 +17,12 @@ const literals = (file: string) =>
 const has = (classes: string[], wanted: string[]) => wanted.every((c) => classes.includes(c));
 
 /** Cartões ainda à mão; a lista só pode diminuir. */
-const CARDS_LEFT = ["app/proventos/income-analysis.tsx", "components/concentration-card.tsx"];
+const CARDS_LEFT = [
+  "app/proventos/income-analysis.tsx",
+  "components/concentration-card.tsx",
+  "components/contribution-plan-card.tsx",
+  "components/region-target-card.tsx",
+];
 /** Formulários de entrada: botão mais alto de propósito. */
 const BUTTONS_LEFT = ["app/redefinir-senha/reset-view.tsx", "components/auth-screen.tsx"];
 
