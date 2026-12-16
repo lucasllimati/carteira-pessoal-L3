@@ -5,6 +5,7 @@
  */
 import { divideMoney, subtractMoney, toCents } from "./decimal";
 import { shiftMonth } from "./finance";
+import { formatMoney, formatMonthLong } from "./format";
 
 const WINDOW = 12;
 /** Mais longe que isso (50 anos) não é previsão, é palpite. */
@@ -68,4 +69,22 @@ export function goalArrival(
   const needed = (toCents(missing) + step - BigInt(1)) / step;
   if (needed > BigInt(MAX_MONTHS)) return { perMonth, months, missing, month: null };
   return { perMonth, months, missing, month: shiftMonth(currentMonth, Number(needed)) };
+}
+
+/**
+ * "No ritmo atual, chega em ..." da meta de patrimônio. Sem ritmo (pouco histórico), `null`.
+ * Ritmo e o que falta saem da mesma série mensal, em que a bolsa entra pelo custo.
+ * A frase traz valores em reais: só use com os valores visíveis.
+ */
+export function arrivalText(arrival: ReturnType<typeof goalArrival>): string | null {
+  if (!arrival) return null;
+  const pace = `o patrimônio cresceu ${formatMoney(arrival.perMonth, "BRL", false)} por mês nos últimos ${arrival.months} meses fechados, com aportes, renda fixa e contas; a bolsa conta pelo custo`;
+  if (arrival.month === null) {
+    return toCents(arrival.perMonth) <= BigInt(0)
+      ? "No ritmo atual, o patrimônio não está crescendo: a meta não tem data."
+      : `No ritmo atual (${pace}), levaria mais de 50 anos.`;
+  }
+  return toCents(arrival.missing) <= BigInt(0)
+    ? "Pelo histórico mês a mês, com a bolsa pelo custo, a meta já está batida: o que falta acima vem das cotações de hoje, abaixo do que você pagou."
+    : `No ritmo atual (${pace}), chega em ${formatMonthLong(arrival.month)}.`;
 }

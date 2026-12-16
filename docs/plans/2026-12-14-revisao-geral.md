@@ -134,3 +134,24 @@ O veredito do engenheiro de dados é que o modelo é sólido: FKs compostas por 
 3. **Antes da família:** DE-1, DE-4, DE-5, DE-6 e o top 10 item 10 (e2e de isolamento).
 4. **Uso:** 6, 8, ordem no celular, glossário de métricas.
 5. **Decisões do dono:** texto "no seu computador" e Família com Finanças (registrar em `2026-12-07-pendencias.md`).
+
+## 6. Situação em 2026-12-16
+
+Cada linha sem "Feito" acima foi conferida no código. As tabelas das seções 2 e 3 ficam como foram escritas; vale o que está aqui.
+
+| Item | Situação |
+| --- | --- |
+| Top 10: 1, 4, 5, 7, 8, 9 e 10 | Feito. |
+| Top 10: 2 (nomes) | Feito. "Valorização do ano" não existe mais. "Patrimônio no fim do mês, pelo custo" fica: o número inclui contas e cartões, então "Investido" estaria errado. |
+| Top 10: 3 (pesos) | Feito. O peso na bolsa e o peso na carteira inteira aparecem lado a lado, e a distribuição passou a usar o valor de mercado, com o custo no lugar quando falta cotação (`positionValue` em `lib/weights.ts`). O total dela é o patrimônio investido da Visão geral. |
+| Top 10: 6 (venda sem compra) | Feito: botão em cada linha com erro e ajuda da B3 na tela Importar. |
+| Produto: janelas de 12 meses fechados (proventos e gasto médio), YoC, categoria neutra, reserva com liquidez, histórico curto, "ao ano" e "do CDI" | Feito. |
+| Uso: ordem da Visão geral no celular, ação nos estados vazios | Feito. |
+| Testes: bordas de ritmo, meta, agenda, última compra, fuso e repetição; 404 na conferência de proventos; `arrivalText` | Feito. `market` não guarda nada por pessoa, então não há recurso alheio para testar. |
+| DE-3 a DE-9, DE-12, DE-13 e DE-15 | Feito. |
+| DE-1 | Feito em parte. O pool cobre todas as travas com folga, e o banco encerra transação parada. Algumas rotas ainda seguram a conexão enquanto esperam o Yahoo (segundos). Rever só se a família esbarrar em "tente de novo". |
+| DE-10 | **Não será feito** (medido em 2026-12-16): importar 200 linhas leva 0,3 s numa carteira vazia e 0,7 s numa com mais de 5.000 lançamentos. |
+| DE-11 | **Não será feito** (medido em 2026-12-16, em carteira com 3.000 lançamentos): com 10.000 proventos, `GET /income` leva 0,8 s (3 MB) e `/income/analysis`, 0,3 s; com 3.000, 0,35 s e 0,2 s. |
+| DE-14 | Feito de outro jeito. Reenviar o mesmo arquivo leria as mesmas 50 mil linhas, então largar o hash não traria o resto. A mensagem agora manda baixar em períodos menores e enviar cada arquivo. |
+
+Faltam só acertos de texto e tamanho, sem efeito em número: textos de cartões, terceiros e transferência em Finanças, letra de 12 px em dados principais e plurais.

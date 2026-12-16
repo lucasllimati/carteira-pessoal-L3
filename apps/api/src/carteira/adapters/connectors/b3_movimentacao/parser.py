@@ -162,7 +162,9 @@ def _read_workbook(content: bytes, result: ParseResult) -> list[_Row]:
             if len(rows) >= MAX_ROWS:
                 result.errors.append(
                     ParseError(
-                        0, f"Arquivo com mais de {MAX_ROWS} linhas; o restante foi ignorado."
+                        0,
+                        f"Arquivo com mais de {MAX_ROWS} linhas; o restante foi ignorado. "
+                        "Baixe da B3 em períodos menores e envie cada arquivo.",
                     )
                 )
                 break

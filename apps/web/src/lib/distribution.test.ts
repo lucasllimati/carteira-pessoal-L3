@@ -1,16 +1,46 @@
 import { describe, expect, it } from "vitest";
 
-import { distribution, type DistributionInput } from "./distribution";
+import { distribution, distributionBasis, type DistributionInput } from "./distribution";
 
 const base: DistributionInput = {
   currency: "BRL",
   dimension: "classe",
   positions: [
-    { ticker: "ITSA4", total_cost: "1000.00", currency: "BRL", asset_class: "acoes" },
-    { ticker: "WEGE3", total_cost: "500.50", currency: "BRL", asset_class: "acoes" },
-    { ticker: "HGLG11", total_cost: "800.00", currency: "BRL", asset_class: "fiis" },
-    { ticker: "AAPL34", total_cost: "200.00", currency: "BRL", asset_class: "bdrs" },
-    { ticker: "VOO", total_cost: "300.00", currency: "USD", asset_class: "etfs_exterior" },
+    {
+      ticker: "ITSA4",
+      market_value: null,
+      total_cost: "1000.00",
+      currency: "BRL",
+      asset_class: "acoes",
+    },
+    {
+      ticker: "WEGE3",
+      market_value: null,
+      total_cost: "500.50",
+      currency: "BRL",
+      asset_class: "acoes",
+    },
+    {
+      ticker: "HGLG11",
+      market_value: null,
+      total_cost: "800.00",
+      currency: "BRL",
+      asset_class: "fiis",
+    },
+    {
+      ticker: "AAPL34",
+      market_value: null,
+      total_cost: "200.00",
+      currency: "BRL",
+      asset_class: "bdrs",
+    },
+    {
+      ticker: "VOO",
+      market_value: null,
+      total_cost: "300.00",
+      currency: "USD",
+      asset_class: "etfs_exterior",
+    },
   ],
   holdings: [
     {
@@ -83,6 +113,7 @@ describe("distribution", () => {
   it("mais de 6 partes: as 6 maiores e o resto em Outros, que diz quem está nele", () => {
     const positions = Array.from({ length: 9 }, (_, i) => ({
       ticker: `AAAA${i + 3}`,
+      market_value: null,
       total_cost: `${(9 - i) * 100}.00`,
       currency: "BRL" as const,
       asset_class: "acoes" as const,
@@ -113,6 +144,7 @@ describe("distribution", () => {
   it("até 7 partes aparecem todas, sem um Outros de um item só", () => {
     const positions = Array.from({ length: 7 }, (_, i) => ({
       ticker: `AAAA${i + 3}`,
+      market_value: null,
       total_cost: "100.00",
       currency: "BRL" as const,
       asset_class: "acoes" as const,
@@ -129,7 +161,26 @@ describe("distribution", () => {
       total: "0.00",
       slices: [],
       parts: [],
+      quoted: 0,
+      atCost: 0,
     });
+  });
+
+  it("usa o valor de mercado e, sem cotação, o custo (a mesma conta dos pesos)", () => {
+    const positions = [
+      { ...base.positions[0], market_value: "3000.00" },
+      { ...base.positions[1], market_value: "0.00" },
+      base.positions[2],
+      base.positions[4],
+    ];
+
+    const result = distribution({ ...base, holdings: [], positions, dimension: "ativo" });
+
+    expect(result.parts.map((p) => [p.label, p.amount])).toEqual([
+      ["ITSA4", "3000.00"],
+      ["HGLG11", "800.00"],
+    ]);
+    expect([result.total, result.quoted, result.atCost]).toEqual(["3800.00", 1, 1]);
   });
 });
 
@@ -144,6 +195,7 @@ describe("filtro por classe e lista completa", () => {
   it("a lista traz todas as partes; as que a rosca junta em Outros vêm marcadas", () => {
     const positions = Array.from({ length: 9 }, (_, i) => ({
       ticker: `AAAA${i + 3}`,
+      market_value: null,
       total_cost: `${(9 - i) * 100}.00`,
       currency: "BRL" as const,
       asset_class: "acoes" as const,
@@ -166,5 +218,18 @@ describe("filtro por classe e lista completa", () => {
       ["Não se aplica", "1700.50"],
       ["Pátria", "800.00"],
     ]);
+  });
+});
+
+describe("distributionBasis", () => {
+  it("diz por qual valor os ativos entraram", () => {
+    expect(distributionBasis({ quoted: 3, atCost: 0 })).toBe("Ativos pelo valor de mercado.");
+    expect(distributionBasis({ quoted: 0, atCost: 2 })).toBe("Ativos pelo custo (sem cotação).");
+    expect(distributionBasis({ quoted: 3, atCost: 1 })).toBe(
+      "Ativos pelo valor de mercado; 1 ativo sem cotação entra pelo custo.",
+    );
+    expect(distributionBasis({ quoted: 3, atCost: 2 })).toBe(
+      "Ativos pelo valor de mercado; 2 ativos sem cotação entram pelo custo.",
+    );
   });
 });
