@@ -4,6 +4,7 @@ import logging
 from collections.abc import Awaitable, Callable
 
 from fastapi import FastAPI, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from psycopg.errors import QueryCanceled
 from sqlalchemy.exc import DataError, IntegrityError, OperationalError
@@ -179,6 +180,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "Verifique se o PostgreSQL está rodando e tente de novo."
             },
         )
+
+    @app.exception_handler(RequestValidationError)
+    def invalid_request(_request: Request, exc: RequestValidationError) -> JSONResponse:
+        # O handler padrão devolve também o valor recebido (`input`): um NaN ou 1e400 não
+        # volta para JSON e virava 500, e o que a pessoa digitou (até senha) ia na resposta.
+        errors = [{key: error[key] for key in ("type", "loc", "msg")} for error in exc.errors()]
+        return JSONResponse(status_code=422, content={"detail": errors})
 
     @app.exception_handler(PdfPasswordError)
     def pdf_password(_request: Request, exc: PdfPasswordError) -> JSONResponse:
