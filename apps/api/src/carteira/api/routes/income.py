@@ -25,6 +25,7 @@ from carteira.adapters.market_data.b3_income import B3IncomeProvider
 from carteira.adapters.persistence.db import transaction
 from carteira.adapters.persistence.portfolios import PortfolioRepository
 from carteira.adapters.persistence.repositories import (
+    AssetProfileRepository,
     AssetRepository,
     AuditRepository,
     IncomeRepository,
@@ -34,6 +35,7 @@ from carteira.api.deps import (
     CurrentUserId,
     PortfolioHeader,
     Today,
+    asset_profiles,
     assets,
     audit,
     get_session_factory,
@@ -66,16 +68,20 @@ from carteira.domain.income_auto import AnnouncementProvider
 from carteira.domain.income_check import CheckItem
 from carteira.domain.market import DividendHistoryProvider
 from carteira.domain.money import Currency, Money
+from carteira.domain.portfolio.profile import MAX_SECTOR
 
 router = APIRouter(prefix="/income", tags=["proventos"])
 Ledger = Annotated[LedgerRepository, Depends(ledger)]
 Income = Annotated[IncomeRepository, Depends(income)]
 Audit = Annotated[AuditRepository, Depends(audit)]
 Assets = Annotated[AssetRepository, Depends(assets)]
+Profiles = Annotated[AssetProfileRepository, Depends(asset_profiles)]
 # Até 50 valores por filtro repetido (?kind=...&kind=...), cada um no formato do campo:
 # consulta de tamanho limitado e nada fora dos tipos, classes e tickers conhecidos.
 KindName = Literal["dividendo", "jcp", "rendimento", "outro"]
 TickerFilter = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=12)]
+# Texto do cadastro; vazio = os ativos sem setor.
+SectorFilter = Annotated[str, StringConstraints(max_length=MAX_SECTOR)]
 _UNREADABLE = "Não foi possível montar a análise com os dados salvos."
 _NOT_FOUND = "Provento não encontrado."
 
@@ -244,6 +250,13 @@ class RollingOut(BaseModel):
     months: int
 
 
+class MonthGroupOut(BaseModel):
+    month: str
+    currency: str
+    key: str
+    amount: str
+
+
 class AnalysisOut(BaseModel):
     start: str
     end: str
@@ -252,13 +265,18 @@ class AnalysisOut(BaseModel):
     by_month: list[MonthIncomeOut]
     by_kind: list[GroupOut]
     by_class: list[GroupOut]
+    # `key` vazia = ativos sem setor no cadastro.
+    by_sector: list[GroupOut]
     by_ticker: list[GroupOut]
     available_kinds: list[str]
     available_classes: list[str]
+    available_sectors: list[str]
     available_tickers: list[str]
     # Média móvel de 12 meses de cada mês do período (meses antes do primeiro provento
     # ficam de fora); `months` < 12 no começo do histórico.
     rolling_average: list[RollingOut]
+    # Com `split`: quanto cada grupo pagou em cada mês (só os meses com provento).
+    month_split: list[MonthGroupOut]
 
 
 def _group_out(group: analysis_cases.IncomeGroup) -> GroupOut:
@@ -287,15 +305,19 @@ def analysis(  # noqa: PLR0917 - repositórios e os filtros da consulta
     repo: Ledger,
     income_repo: Income,
     asset_repo: Assets,
+    profile_repo: Profiles,
     today: Today,
     start: Annotated[str | None, Query(max_length=7)] = None,
     end: Annotated[str | None, Query(max_length=7)] = None,
     kind: Annotated[list[KindName], Query(max_length=50)] = [],  # noqa: B006 - FastAPI copia
     asset_class: Annotated[list[ClassName], Query(max_length=50)] = [],  # noqa: B006
     ticker: Annotated[list[TickerFilter], Query(max_length=50)] = [],  # noqa: B006
+    sector: Annotated[list[SectorFilter], Query(max_length=50)] = [],  # noqa: B006
+    split: analysis_cases.Split | None = None,
 ) -> AnalysisOut:
-    """Proventos da carteira em uso com filtros (período AAAA-MM, tipo, classe, ativo):
-    totais e média mensal do período, mês a mês e agrupamentos. Padrão: últimos 12 meses."""
+    """Proventos da carteira em uso com filtros (período AAAA-MM, tipo, classe, setor,
+    ativo): totais e média mensal do período, mês a mês e agrupamentos. `split` divide cada
+    mês por classe, tipo ou setor. Padrão: últimos 12 meses."""
     first, last = analysis_cases.default_period(today)
     filters = analysis_cases.IncomeFilters(
         _month_param(start, first),
@@ -303,6 +325,7 @@ def analysis(  # noqa: PLR0917 - repositórios e os filtros da consulta
         kinds=frozenset(kind),
         classes=frozenset(asset_class),
         tickers=frozenset(t.upper() for t in ticker),
+        sectors=frozenset(sector),
     )
     try:
         events = [view.event for view in income_cases.list_income(income_repo, repo, user_id)]
@@ -310,7 +333,11 @@ def analysis(  # noqa: PLR0917 - repositórios e os filtros da consulta
         classes = resolve_classes(
             sorted(pairs, key=lambda p: (p[0], p[1].value)), asset_repo.classes(user_id)
         )
-        result = analysis_cases.analyze_income(events, classes, filters, today)
+        saved = {code: row.sector for code, row in profile_repo.list_rows(user_id).items()}
+        sectors = analysis_cases.resolve_sectors(classes, saved)
+        result = analysis_cases.analyze_income(
+            events, classes, filters, today, sectors=sectors, split=split
+        )
     except analysis_cases.InvalidPeriodError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
     except (DomainError, ArithmeticError, ValueError):
@@ -336,9 +363,11 @@ def analysis(  # noqa: PLR0917 - repositórios e os filtros da consulta
         ],
         by_kind=[_group_out(g) for g in result.by_kind],
         by_class=[_group_out(g) for g in result.by_class],
+        by_sector=[_group_out(g) for g in result.by_sector],
         by_ticker=[_group_out(g) for g in result.by_ticker],
         available_kinds=result.available_kinds,
         available_classes=result.available_classes,
+        available_sectors=result.available_sectors,
         available_tickers=result.available_tickers,
         rolling_average=[
             RollingOut(
@@ -348,6 +377,15 @@ def analysis(  # noqa: PLR0917 - repositórios e os filtros da consulta
                 months=r.months,
             )
             for r in result.rolling_average
+        ],
+        month_split=[
+            MonthGroupOut(
+                month=str(m.month),
+                currency=m.amount.currency.value,
+                key=m.key,
+                amount=money_out(m.amount),
+            )
+            for m in result.month_split
         ],
     )
 

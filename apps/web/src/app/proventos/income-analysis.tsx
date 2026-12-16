@@ -21,8 +21,9 @@ import {
   formatShare,
   toChartNumber,
 } from "@/lib/format";
-import type { IncomeFilterState, PeriodPreset } from "@/lib/income-filters";
+import type { IncomeFilterState, IncomeSplit, PeriodPreset } from "@/lib/income-filters";
 import { analysisQuery, periodRange, toggle } from "@/lib/income-filters";
+import { monthParts, rowsByMonth, splitParts } from "@/lib/income-split";
 import { Pulse } from "@/components/card";
 
 const PERIODS: { value: PeriodPreset | "custom"; label: string }[] = [
@@ -31,6 +32,12 @@ const PERIODS: { value: PeriodPreset | "custom"; label: string }[] = [
   { value: "last_year", label: "Ano passado" },
   { value: "all", label: "Tudo" },
   { value: "custom", label: "Escolher" },
+];
+const SPLITS: { value: IncomeSplit | null; label: string }[] = [
+  { value: null, label: "Não dividir" },
+  { value: "class", label: "Classe" },
+  { value: "kind", label: "Tipo" },
+  { value: "sector", label: "Setor" },
 ];
 const CHIP =
   "focus-visible:outline-brand rounded-full border px-3 py-1.5 text-sm focus-visible:outline-2";
@@ -42,14 +49,22 @@ type Loaded =
   | { kind: "loading" }
   | { kind: "error"; message: string }
   // `query` e `revision` de quando chegou: diferentes dos atuais = números a atualizar.
-  | { kind: "ready"; data: IncomeAnalysis; query: string; revision: unknown };
+  | {
+      kind: "ready";
+      data: IncomeAnalysis;
+      query: string;
+      split: IncomeSplit | null;
+      revision: unknown;
+    };
 
 const kindLabel = (key: string) => KIND_LABEL[key as IncomeKind] ?? key;
 const classLabel = (key: string) => CLASS_LABEL[key as AssetClass] ?? key;
+const sectorLabel = (key: string) => key || "Sem setor";
+const SPLIT_NAME = { class: classLabel, kind: kindLabel, sector: sectorLabel };
 
 /**
- * Análise de proventos com filtros (tipo, classe, ativo e período): os números, o mês a
- * mês e os agrupamentos reagem ao filtro. As contas (totais, média mensal do período,
+ * Análise de proventos com filtros (tipo, classe, setor, ativo e período): os números, o
+ * mês a mês e os agrupamentos reagem ao filtro, e "Dividir por" empilha cada mês. As contas (totais, média mensal do período,
  * participação) vêm prontas da API, em Decimal.
  */
 export function IncomeAnalysisCard({
@@ -73,13 +88,15 @@ export function IncomeAnalysisCard({
   const [kinds, setKinds] = useState<string[]>([]);
   const [classes, setClasses] = useState<string[]>([]);
   const [tickers, setTickers] = useState<string[]>([]);
+  const [sectors, setSectors] = useState<string[]>([]);
+  const [split, setSplit] = useState<IncomeSplit | null>(null);
   const [loaded, setLoaded] = useState<Loaded>({ kind: "loading" });
   const [showAll, setShowAll] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const latest = useRef(0);
 
   const period = preset === "custom" ? custom : periodRange(preset, new Date(), firstIncome);
-  const filters: IncomeFilterState = { ...period, kinds, classes, tickers };
+  const filters: IncomeFilterState = { ...period, kinds, classes, tickers, sectors, split };
   const query = analysisQuery(filters);
 
   useEffect(() => {
@@ -87,7 +104,7 @@ export function IncomeAnalysisCard({
     const request = ++latest.current;
     api.getIncomeAnalysis(query).then(
       (data) => {
-        if (request === latest.current) setLoaded({ kind: "ready", data, query, revision });
+        if (request === latest.current) setLoaded({ kind: "ready", data, query, split, revision });
       },
       async (error: unknown) => {
         if (request !== latest.current) return;
@@ -101,13 +118,13 @@ export function IncomeAnalysisCard({
         });
       },
     );
-  }, [query, attempt, revision, retry]);
+  }, [query, split, attempt, revision, retry]);
 
   const data = loaded.kind === "ready" ? loaded.data : null;
   // Filtro trocado ou provento novo: os números na tela ainda são da consulta anterior.
   const updating =
     loaded.kind === "ready" && (loaded.query !== query || loaded.revision !== revision);
-  const filtered = kinds.length + classes.length + tickers.length > 0;
+  const filtered = kinds.length + classes.length + tickers.length + sectors.length > 0;
   const money = (value: string) => formatMoney(value, currency, hidden);
   const ofCurrency = <T extends { currency: string }>(items: T[]) =>
     items.filter((item) => item.currency === currency);
@@ -126,6 +143,22 @@ export function IncomeAnalysisCard({
     return money(r.amount) + (r.months < 12 ? ` (${r.months} meses)` : "");
   };
 
+  // A divisão dos números na tela (a da consulta anterior enquanto a nova carrega).
+  const shownSplit = loaded.kind === "ready" ? loaded.split : null;
+  const parts =
+    data && shownSplit ? splitParts(data, shownSplit, currency, SPLIT_NAME[shownSplit]) : [];
+  const splitRows = data && parts.length > 0 ? rowsByMonth(data, currency) : null;
+  const bars = (month: string, amount: string) => {
+    if (!splitRows) return { values: [toChartNumber(amount)], texts: [money(amount)] };
+    const paid = monthParts(splitRows.get(month) ?? [], parts);
+    return {
+      values: paid.map((p) => toChartNumber(p.amount)),
+      texts: paid.map((p) =>
+        p.percent === null ? "—" : `${money(p.amount)} (${formatShare(p.percent, hidden)})`,
+      ),
+    };
+  };
+
   return (
     <section
       aria-labelledby={`${id}-titulo`}
@@ -136,9 +169,9 @@ export function IncomeAnalysisCard({
           Análise com filtros
         </h2>
         <p className="text-muted text-sm">
-          Escolha o período e filtre por tipo, classe ou ativo: os números e os gráficos acompanham.
-          A média mensal divide o total por todos os meses do período, inclusive os sem provento. No
-          gráfico, o traço de cada mês é a média dos 12 meses que terminam nele.
+          Escolha o período e filtre por tipo, classe, setor ou ativo: os números e os gráficos
+          acompanham. A média mensal divide o total por todos os meses do período, inclusive os sem
+          provento. No gráfico, o traço de cada mês é a média dos 12 meses que terminam nele.
         </p>
       </div>
 
@@ -209,6 +242,13 @@ export function IncomeAnalysisCard({
               name={classLabel}
               onToggle={(value) => setClasses(toggle(classes, value))}
             />
+            <ChipGroup
+              label="Setor"
+              options={data.available_sectors}
+              chosen={sectors}
+              name={sectorLabel}
+              onToggle={(value) => setSectors(toggle(sectors, value))}
+            />
             <div className="flex flex-wrap items-center gap-2">
               <label htmlFor={`${id}-ativo`} className="text-muted text-sm">
                 Ativo
@@ -250,6 +290,7 @@ export function IncomeAnalysisCard({
                     setKinds([]);
                     setClasses([]);
                     setTickers([]);
+                    setSectors([]);
                   }}
                   className="text-brand text-sm font-medium underline underline-offset-2"
                 >
@@ -309,31 +350,66 @@ export function IncomeAnalysisCard({
             )}
           </dl>
 
+          <div className="flex flex-col gap-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-muted text-sm">Dividir por</span>
+              <div role="group" aria-label="Dividir por" className="flex flex-wrap gap-1.5">
+                {SPLITS.map((option) => (
+                  <button
+                    key={option.label}
+                    type="button"
+                    aria-pressed={split === option.value}
+                    onClick={() => setSplit(option.value)}
+                    className={`${CHIP} ${
+                      split === option.value
+                        ? "border-brand bg-mist font-semibold"
+                        : "border-line hover:bg-mist"
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {split === "sector" && (
+              <p className="text-muted text-xs">
+                O setor vem do cadastro dos ativos; nos FIIs, é o tipo do fundo (Tijolo, Papel).
+              </p>
+            )}
+          </div>
+
           <ColumnChart
             hidden={hidden}
-            extraNames={["Diferença da média"]}
+            stacked={parts.length > 0}
+            extraNames={[...(parts.length > 0 ? ["Total do mês"] : []), "Diferença da média"]}
             markers={months.map((m) => {
               const r = rollingOf.get(m.month);
               return r ? toChartNumber(r.amount) : null;
             })}
             ariaLabel={`Proventos por mês no período filtrado, em ${currency === "BRL" ? "reais" : "dólares"}`}
             series={[
-              { name: "Recebido", colorClass: "bg-series-1" },
+              ...(parts.length > 0
+                ? parts.map((p) => ({ name: p.label, colorClass: p.colorClass }))
+                : [{ name: "Recebido", colorClass: "bg-series-1" }]),
               { name: "Média dos 12 meses até o mês", colorClass: "bg-ink", kind: "mark" },
             ]}
             formatTick={(value) => formatCompactMoney(value, currency, hidden)}
-            columns={months.map((m) => ({
-              key: m.month,
-              label: formatMonth(m.month),
-              title: formatMonthLong(m.month),
-              values: [toChartNumber(m.amount)],
-              texts: [money(m.amount), rollingText(m.month)],
-              extras: [
-                rollingOf.has(m.month)
-                  ? money(subtractMoney(m.amount, rollingOf.get(m.month)!.amount))
-                  : "—",
-              ],
-            }))}
+            columns={months.map((m) => {
+              const { values, texts } = bars(m.month, m.amount);
+              return {
+                key: m.month,
+                label: formatMonth(m.month),
+                title: formatMonthLong(m.month),
+                values,
+                texts: [...texts, rollingText(m.month)],
+                extras: [
+                  ...(parts.length > 0 ? [money(m.amount)] : []),
+                  rollingOf.has(m.month)
+                    ? money(subtractMoney(m.amount, rollingOf.get(m.month)!.amount))
+                    : "—",
+                ],
+              };
+            })}
           />
 
           <div className="grid gap-5 lg:grid-cols-2">
@@ -348,6 +424,13 @@ export function IncomeAnalysisCard({
               title="Por tipo"
               groups={ofCurrency(data.by_kind)}
               name={kindLabel}
+              money={money}
+              hidden={hidden}
+            />
+            <ShareList
+              title="Por setor"
+              groups={ofCurrency(data.by_sector)}
+              name={sectorLabel}
               money={money}
               hidden={hidden}
             />

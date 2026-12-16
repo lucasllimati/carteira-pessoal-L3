@@ -28,9 +28,25 @@ describe("analysisQuery", () => {
       kinds: ["jcp", "dividendo"],
       classes: [],
       tickers: ["ITSA4"],
+      sectors: [],
+      split: null,
     });
 
     expect(query).toBe("start=2026-01&end=2026-03&kind=dividendo&kind=jcp&ticker=ITSA4");
+  });
+
+  it("leva o setor (vazio = sem setor) e a divisão", () => {
+    const query = analysisQuery({
+      start: "2026-01",
+      end: "2026-03",
+      kinds: [],
+      classes: [],
+      tickers: [],
+      sectors: ["Tijolo", ""],
+      split: "sector",
+    });
+
+    expect(query).toBe("start=2026-01&end=2026-03&sector=&sector=Tijolo&split=sector");
   });
 });
 

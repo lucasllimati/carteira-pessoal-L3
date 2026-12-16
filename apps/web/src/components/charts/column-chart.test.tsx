@@ -50,3 +50,24 @@ it("reserva espaço acima das colunas só quando há valor escrito", () => {
   expect(draw([null])).not.toContain("mt-4");
   expect(draw()).not.toContain("mt-4");
 });
+
+it("empilha quantas partes vierem, com a ponta arredondada só na de cima", () => {
+  const html = renderToStaticMarkup(
+    createElement(ColumnChart, {
+      columns: [
+        { key: "a", label: "jan", title: "Janeiro", values: [50, 30, 20], texts: ["a", "b", "c"] },
+        { key: "b", label: "fev", title: "Fevereiro", values: [40, 0, 0], texts: ["a", "—", "—"] },
+      ],
+      series: ["um", "dois", "tres"].map((name) => ({ name, colorClass: `cor-${name}` })),
+      ariaLabel: "Proventos",
+      formatTick: String,
+      stacked: true,
+    }),
+  );
+  const bars = html.match(/<span class="absolute left-1\/2 w-\[58%\][^>]*>/g) ?? [];
+
+  expect(bars).toHaveLength(4); // três partes em janeiro e uma em fevereiro
+  expect(bars.map((bar) => bar.includes("rounded-t-[4px]"))).toEqual([false, false, true, true]);
+  // O teto é o da pilha (100), e a terceira parte começa em 80% da altura.
+  expect(bars[2]).toContain("bottom:calc(80% + 2px)");
+});

@@ -7,12 +7,13 @@ import { useState } from "react";
  * na linha de base, grade discreta, dica no hover e no foco do teclado, legenda quando
  * há duas séries e uma tabela para leitor de tela. Com `diverging`, a segunda série
  * desce abaixo do eixo (ex.: compras para cima, vendas para baixo), na mesma escala.
- * Com `stacked`, a segunda série sobe em cima da primeira (2px de espaço entre elas); com
+ * Com `stacked`, as séries sobem uma em cima da outra (2px de espaço entre elas); com
  * `markers`, um traço horizontal por coluna marca uma referência (ex.: o orçamento do
  * mês), descrito pela série de `kind: "mark"`.
  * Os números chegam prontos para desenhar; os textos (já formatados, ou ocultos)
  * vêm de quem chama.
  */
+/** O nome pode repetir (setor é texto da pessoa): a chave no React é a posição. */
 export type ChartSeries = { name: string; colorClass: string; kind?: "bar" | "mark" };
 export type ChartColumn = {
   key: string;
@@ -25,6 +26,7 @@ export type ChartColumn = {
 };
 
 const MAX_LABELS = 7;
+const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
 // Tetos "redondos" e próximos do maior valor: com 1,2 mil, o eixo vai a 1,5 mil, não a 2 mil.
 const CEILINGS = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
 
@@ -91,7 +93,7 @@ export function ColumnChart({
 
   const up = Math.max(
     0,
-    ...columns.map((c) => (c.values[0] ?? 0) + (stacked ? (c.values[1] ?? 0) : 0)),
+    ...columns.map((c) => (stacked ? sum(c.values) : (c.values[0] ?? 0))),
     ...(markers ?? []).map((m) => m ?? 0),
   );
   const down = diverging ? Math.max(0, ...columns.map((c) => c.values[1] ?? 0)) : 0;
@@ -107,13 +109,15 @@ export function ColumnChart({
   const axis = (top / span) * 100; // % da altura acima do eixo
   const step = Math.ceil(columns.length / maxLabels);
   const current = active === null ? null : columns[active];
+  // Com várias partes, a dica traz valor e % em cada linha: largura fixa que cabe em 360 px.
+  const wide = stacked && series.length > 3;
 
   return (
     <figure aria-label={ariaLabel} className="flex flex-col gap-3">
       {series.length > 1 && (
         <ul className="text-muted flex flex-wrap gap-x-4 gap-y-1 text-sm">
-          {series.map((s) => (
-            <li key={s.name} className="flex items-center gap-2">
+          {series.map((s, i) => (
+            <li key={i} className="flex items-center gap-2">
               <span
                 aria-hidden="true"
                 className={
@@ -145,6 +149,9 @@ export function ColumnChart({
         >
           {columns.map((column, index) => {
             const [first = 0, second = 0] = column.values;
+            const height = stacked ? sum(column.values) : first;
+            // A ponta arredondada fica só na parte de cima da pilha.
+            const last = stacked ? column.values.findLastIndex((value) => value > 0) : 0;
             const highlighted = active === null || active === index;
             const marker = markers?.[index] ?? null;
             return (
@@ -161,28 +168,36 @@ export function ColumnChart({
                   className="focus-visible:outline-brand absolute inset-0 rounded-md focus-visible:outline-2"
                 >
                   <span
-                    className={`absolute left-1/2 w-[58%] ${barClass} -translate-x-1/2 transition-opacity ${stacked && second > 0 ? "" : "rounded-t-[4px]"} ${series[0]?.colorClass} ${highlighted ? "" : "opacity-40"}`}
+                    className={`absolute left-1/2 w-[58%] ${barClass} -translate-x-1/2 transition-opacity ${last > 0 ? "" : "rounded-t-[4px]"} ${series[0]?.colorClass} ${highlighted ? "" : "opacity-40"}`}
                     style={{
                       bottom: `${100 - axis}%`,
                       height: first > 0 ? `max(2px, ${(first / span) * 100}%)` : 0,
                     }}
                   />
-                  {stacked && second > 0 && (
-                    <span
-                      className={`absolute left-1/2 w-[58%] ${barClass} -translate-x-1/2 rounded-t-[4px] transition-opacity ${series[1]?.colorClass} ${highlighted ? "" : "opacity-40"}`}
-                      style={{
-                        // 2px de espaço sobre a primeira série (a ponta arredondada fica no topo).
-                        bottom: `calc(${100 - axis + (first / span) * 100}% + ${first > 0 ? 2 : 0}px)`,
-                        height: `max(2px, ${(second / span) * 100}%)`,
-                      }}
-                    />
-                  )}
+                  {stacked &&
+                    column.values.slice(1).map((value, i) => {
+                      if (value <= 0) return null;
+                      const below = sum(column.values.slice(0, i + 1));
+                      // Os 2px entre as partes saem da altura da parte, não da pilha: com
+                      // várias, o topo continua no valor certo.
+                      const gap = below > 0 ? 2 : 0;
+                      return (
+                        <span
+                          key={i}
+                          className={`absolute left-1/2 w-[58%] ${barClass} -translate-x-1/2 transition-opacity ${last === i + 1 ? "rounded-t-[4px]" : ""} ${series[i + 1]?.colorClass} ${highlighted ? "" : "opacity-40"}`}
+                          style={{
+                            bottom: `calc(${100 - axis + (below / span) * 100}% + ${gap}px)`,
+                            height: `max(1px, calc(${(value / span) * 100}% - ${gap}px))`,
+                          }}
+                        />
+                      );
+                    })}
                   {valueLabels?.[index] && (
                     <span
                       aria-hidden="true"
                       className="text-ink bg-surface pointer-events-none absolute left-1/2 z-[1] -translate-x-1/2 rounded px-1 text-xs font-medium whitespace-nowrap tabular-nums max-sm:text-xs"
                       style={{
-                        bottom: `calc(${100 - axis + (labelBase(first + (stacked ? second : 0), marker, span) / span) * 100}% + 6px)`,
+                        bottom: `calc(${100 - axis + (labelBase(height, marker, span) / span) * 100}% + 6px)`,
                       }}
                     >
                       {valueLabels[index]}
@@ -211,24 +226,26 @@ export function ColumnChart({
         {current && active !== null && (
           <div
             role="status"
-            className="bg-ink text-bg pointer-events-none absolute -top-2 z-10 min-w-36 -translate-x-1/2 -translate-y-full rounded-lg px-3 py-2 text-xs shadow-lg"
+            className={`bg-ink text-bg pointer-events-none absolute -top-2 z-10 ${wide ? "w-64" : "min-w-36"} -translate-x-1/2 -translate-y-full rounded-lg px-3 py-2 text-xs shadow-lg`}
             style={{
-              left: `clamp(5rem, calc((100% - 4.5rem) * ${(active + 0.5) / columns.length}), calc(100% - 9rem))`,
+              left: `clamp(${wide ? 8 : 5}rem, calc((100% - 4.5rem) * ${(active + 0.5) / columns.length}), calc(100% - ${wide ? 8 : 9}rem))`,
             }}
           >
             <p className="font-semibold">{current.title}</p>
             {series.map((s, i) => (
-              <p key={s.name} className="mt-0.5 flex items-center gap-2 tabular-nums">
+              <p key={i} className="mt-0.5 flex items-center gap-2 tabular-nums">
                 <span
                   aria-hidden="true"
                   className={
                     s.kind === "mark"
                       ? `h-0.5 w-2 ${s.colorClass}`
-                      : `size-2 rounded-sm ${s.colorClass}`
+                      : `size-2 shrink-0 rounded-sm ${s.colorClass}`
                   }
                 />
                 <span className="opacity-80">{s.name}</span>
-                <span className="ml-auto font-medium">{current.texts[i]}</span>
+                <span className={`ml-auto font-medium ${wide ? "whitespace-nowrap" : ""}`}>
+                  {current.texts[i]}
+                </span>
               </p>
             ))}
             {extraNames.map((name, i) => (
@@ -267,8 +284,8 @@ export function ColumnChart({
           <thead>
             <tr>
               <th scope="col">Mês</th>
-              {series.map((s) => (
-                <th key={s.name} scope="col">
+              {series.map((s, i) => (
+                <th key={i} scope="col">
                   {s.name}
                 </th>
               ))}
@@ -284,7 +301,7 @@ export function ColumnChart({
               <tr key={column.key}>
                 <th scope="row">{column.title}</th>
                 {column.texts.map((text, i) => (
-                  <td key={series[i]?.name ?? i}>{text}</td>
+                  <td key={i}>{text}</td>
                 ))}
                 {extraNames.map((name, i) => (
                   <td key={name}>{column.extras?.[i] ?? "—"}</td>
