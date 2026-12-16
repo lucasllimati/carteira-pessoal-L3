@@ -5,12 +5,18 @@
 
 export type PeriodPreset = "12m" | "year" | "last_year" | "all";
 
+/** Como dividir cada mês do gráfico. */
+export type IncomeSplit = "class" | "kind" | "sector";
+
 export type IncomeFilterState = {
   start: string; // AAAA-MM
   end: string; // AAAA-MM
   kinds: string[];
   classes: string[];
   tickers: string[];
+  /** Setor do cadastro (num FII, o tipo); texto vazio = sem setor. */
+  sectors: string[];
+  split: IncomeSplit | null;
 };
 
 function monthKey(year: number, month: number): string {
@@ -45,6 +51,8 @@ export function analysisQuery(filters: IncomeFilterState): string {
   for (const value of [...filters.kinds].sort()) params.append("kind", value);
   for (const value of [...filters.classes].sort()) params.append("asset_class", value);
   for (const value of [...filters.tickers].sort()) params.append("ticker", value);
+  for (const value of [...filters.sectors].sort()) params.append("sector", value);
+  if (filters.split) params.set("split", filters.split);
   return params.toString();
 }
 

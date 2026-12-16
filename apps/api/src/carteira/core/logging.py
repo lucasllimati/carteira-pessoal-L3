@@ -35,6 +35,20 @@ class RedactingFormatter(logging.Formatter):
         return redact(super().format(record))
 
 
+class DropQueryFilter(logging.Filter):
+    """Tira a consulta (`?...`) do endereço no log de acesso do uvicorn: filtros levam texto
+    que a pessoa escreveu (o setor do cadastro) e os ativos dela."""
+
+    @override
+    def filter(self, record: logging.LogRecord) -> bool:
+        # (cliente, método, caminho com a consulta, versão, status)
+        if isinstance(record.args, tuple):
+            record.args = tuple(
+                arg.partition("?")[0] if isinstance(arg, str) else arg for arg in record.args
+            )
+        return True
+
+
 def configure_logging(level: str = "INFO", stream: TextIO | None = None) -> None:
     handler = logging.StreamHandler(stream if stream is not None else sys.stderr)
     handler.setFormatter(RedactingFormatter(LOG_FORMAT))
@@ -47,3 +61,4 @@ def configure_logging(level: str = "INFO", stream: TextIO | None = None) -> None
         uvicorn_logger = logging.getLogger(name)
         uvicorn_logger.handlers = [handler]
         uvicorn_logger.propagate = False
+    logging.getLogger("uvicorn.access").filters = [DropQueryFilter()]

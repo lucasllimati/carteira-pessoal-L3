@@ -11,6 +11,7 @@ from carteira.application.income_analysis import (
     InvalidPeriodError,
     analyze_income,
     default_period,
+    resolve_sectors,
 )
 from carteira.domain.calendar import YearMonth
 from carteira.domain.income import IncomeEvent, IncomeKind
@@ -206,3 +207,59 @@ def test_the_rolling_average_follows_the_filters_and_skips_months_before_any_inc
         ("2026-02", Decimal(30), 2),
         ("2026-03", Decimal(20), 3),
     ]
+
+
+SECTORS = {"ITSA4": "Financeiro", "HGLG11": "Tijolo"}  # VOO sem setor
+
+
+def test_the_saved_sector_wins_and_a_known_fii_falls_back_to_its_type() -> None:
+    classes = {
+        "HGLG11": AssetClass.FIIS,
+        "MXRF11": AssetClass.FIIS,
+        "ZZZZ11": AssetClass.FIIS,
+        "ITSA4": AssetClass.ACOES,
+    }
+
+    found = resolve_sectors(classes, {"HGLG11": "Galpões", "MXRF11": None})
+
+    assert found == {"HGLG11": "Galpões", "MXRF11": "Papel", "ZZZZ11": "", "ITSA4": ""}
+
+
+def test_filters_and_groups_by_sector_with_the_unknown_ones_apart() -> None:
+    everything = analyze_income(EVENTS, CLASSES, period(), sectors=SECTORS)
+    bricks = analyze_income(EVENTS, CLASSES, period(sectors=frozenset({"Tijolo"})), sectors=SECTORS)
+    unknown = analyze_income(EVENTS, CLASSES, period(sectors=frozenset({""})), sectors=SECTORS)
+
+    assert [(g.key, g.currency, g.total.amount) for g in everything.by_sector] == [
+        ("Tijolo", BRL, Decimal("60.00")),
+        ("Financeiro", BRL, Decimal("30.00")),
+        ("", Currency.USD, Decimal("1.50")),
+    ]
+    assert bricks.totals[BRL].total == Money(Decimal("60.00"), BRL)
+    assert bricks.available_sectors == ["", "Financeiro", "Tijolo"]  # não some ao filtrar
+    assert list(unknown.totals) == [Currency.USD]
+
+
+@pytest.mark.parametrize("split", ["class", "kind", "sector"])
+def test_the_split_of_each_month_adds_up_to_the_month(split: income_analysis.Split) -> None:
+    result = analyze_income(EVENTS, CLASSES, period(), sectors=SECTORS, split=split)
+
+    for month in result.by_month:
+        parts = [
+            p.amount.amount
+            for p in result.month_split
+            if p.month == month.month and p.amount.currency == month.currency
+        ]
+        assert sum(parts, Decimal(0)) == month.amount.amount
+
+
+def test_the_split_respects_the_filters_and_is_empty_when_not_asked() -> None:
+    asked = analyze_income(
+        EVENTS, CLASSES, period(classes=frozenset({"fiis"})), sectors=SECTORS, split="sector"
+    )
+
+    assert [(str(m.month), m.key, m.amount.amount) for m in asked.month_split] == [
+        ("2026-01", "Tijolo", Decimal("30.00")),
+        ("2026-02", "Tijolo", Decimal("30.00")),
+    ]
+    assert analyze_income(EVENTS, CLASSES, period()).month_split == []

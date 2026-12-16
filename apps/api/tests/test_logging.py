@@ -46,3 +46,23 @@ def test_uvicorn_loggers_are_redacted(name: str) -> None:
     output = stream.getvalue()
     assert "12345678909" not in output
     assert "***CPF***" in output
+
+
+def test_the_access_log_drops_the_query_of_the_url() -> None:
+    """Filtros levam texto que a pessoa escreveu (setor do cadastro) e os ativos dela."""
+    stream = io.StringIO()
+    configure_logging("INFO", stream=stream)
+
+    logging.getLogger("uvicorn.access").info(
+        '%s - "%s %s HTTP/%s" %d',
+        "127.0.0.1:5000",
+        "GET",
+        "/income/analysis?sector=Heran%C3%A7a&ticker=ITSA4",
+        "1.1",
+        200,
+    )
+
+    output = stream.getvalue()
+    assert '"GET /income/analysis HTTP/1.1" 200' in output
+    assert "sector" not in output
+    assert "ITSA4" not in output

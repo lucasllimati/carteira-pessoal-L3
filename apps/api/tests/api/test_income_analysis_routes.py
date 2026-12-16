@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session, sessionmaker
 
 from carteira.adapters.persistence.portfolios import PortfolioRepository
-from carteira.adapters.persistence.repositories import UserRepository
+from carteira.adapters.persistence.repositories import AssetProfileRepository, UserRepository
 from carteira.api.deps import today
 
 pytestmark = pytest.mark.integration
@@ -138,6 +138,9 @@ def test_the_average_is_rounded_half_even_only_at_the_edge(api: TestClient) -> N
         "asset_class=cripto_inexistente",
         "ticker=" + "A" * 13,
         "ticker=",
+        "split=ticker",
+        "sector=" + "A" * 61,
+        "&".join(["sector=Papel"] * 51),
     ],
 )
 def test_filter_values_are_validated(api: TestClient, query: str) -> None:
@@ -155,11 +158,23 @@ def test_analysis_is_of_the_portfolio_in_use(
         user = UserRepository(session).get_by_email("ana@example.com")
         assert user is not None
         second = str(PortfolioRepository(session).add(user.id, "Carteira 2").id)
+        # O cadastro é da pessoa, não da carteira: o setor não pode vazar para a Carteira 2.
+        AssetProfileRepository(session).save(
+            user.id,
+            "ITSA4",
+            sector="Financeiro",
+            segment=None,
+            manager=None,
+            administrator=None,
+            region=None,
+        )
 
     body = api.get("/income/analysis", headers={**WEB, "x-carteira-portfolio": second}).json()
 
     assert body["totals"] == []
     assert body["available_tickers"] == []
+    assert body["available_sectors"] == []
+    assert body["by_sector"] == []
 
 
 def test_the_portfolio_of_another_person_is_404(
@@ -193,3 +208,49 @@ def test_the_rolling_average_comes_per_month_with_how_many_months_it_used(
         {"month": "2026-02", "currency": "BRL", "amount": "35.00", "months": 2},
         {"month": "2026-03", "currency": "BRL", "amount": "30.00", "months": 3},
     ]
+
+
+def test_sector_filter_and_split_by_month(api: TestClient) -> None:
+    """HGLG11 cai na lista fixa de FIIs (Tijolo); ITSA4 fica sem setor até o cadastro."""
+    sign_up_with_income(api)
+    period = {"start": "2026-01", "end": "2026-03"}
+
+    split = api.get("/income/analysis", params={**period, "split": "sector"}, headers=WEB).json()
+    bricks = api.get("/income/analysis", params={**period, "sector": "Tijolo"}, headers=WEB).json()
+    unknown = api.get("/income/analysis", params={**period, "sector": ""}, headers=WEB).json()
+
+    assert split["available_sectors"] == ["", "Tijolo"]
+    assert split["month_split"] == [
+        {"month": "2026-01", "currency": "BRL", "key": "", "amount": "10.00"},
+        {"month": "2026-01", "currency": "BRL", "key": "Tijolo", "amount": "30.00"},
+        {"month": "2026-02", "currency": "BRL", "key": "Tijolo", "amount": "30.00"},
+        {"month": "2026-03", "currency": "BRL", "key": "", "amount": "20.00"},
+    ]
+    assert bricks["totals"][0]["total"] == "60.00"
+    assert bricks["month_split"] == []
+    assert unknown["totals"][0]["total"] == "30.00"
+
+
+def test_the_sector_comes_from_the_registry_of_the_same_person(
+    api: TestClient, session_factory: sessionmaker[Session]
+) -> None:
+    """O setor que a Ana cadastrou vale para ela e não aparece na análise da Bia."""
+    sign_up_with_income(api, "ana@example.com")
+    with session_factory.begin() as session:
+        ana = UserRepository(session).get_by_email("ana@example.com")
+        assert ana is not None
+        AssetProfileRepository(session).save(
+            ana.id,
+            "ITSA4",
+            sector="Holding da Ana",
+            segment=None,
+            manager=None,
+            administrator=None,
+            region=None,
+        )
+    hers = api.get("/income/analysis", headers=WEB).json()
+    sign_up_with_income(api, "bia@example.com")
+    other = api.get("/income/analysis", headers=WEB).json()
+
+    assert hers["available_sectors"] == ["Holding da Ana", "Tijolo"]
+    assert other["available_sectors"] == ["", "Tijolo"]

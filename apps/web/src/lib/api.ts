@@ -882,12 +882,17 @@ export type IncomeAnalysis = {
   by_month: { month: string; currency: CurrencyCode; amount: string }[];
   by_kind: IncomeGroup[];
   by_class: IncomeGroup[];
+  /** `key` vazia = ativos sem setor no cadastro. */
+  by_sector: IncomeGroup[];
   by_ticker: IncomeGroup[];
   available_kinds: string[];
   available_classes: string[];
+  available_sectors: string[];
   available_tickers: string[];
   /** Média móvel de 12 meses de cada mês (sem os meses antes do primeiro provento). */
   rolling_average: { month: string; currency: CurrencyCode; amount: string; months: number }[];
+  /** Com `split`: quanto cada grupo pagou em cada mês (só os meses com provento). */
+  month_split: { month: string; currency: CurrencyCode; key: string; amount: string }[];
 };
 
 /** `query` vem de `analysisQuery` (lib/income-filters.ts). */

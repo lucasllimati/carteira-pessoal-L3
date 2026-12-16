@@ -1,11 +1,15 @@
-"""Análise de proventos com filtros: período, tipo, classe e ativo.
+"""Análise de proventos com filtros: período, tipo, classe, setor e ativo.
 
 Tudo em Decimal, por moeda (nunca soma moedas diferentes):
 - totais e **média mensal do período** (total ÷ meses do período, inclusive os meses sem
   provento), em precisão cheia: arredondar (HALF_EVEN) é da borda, na API;
 - série mês a mês do período, com zero nos meses sem provento;
-- agrupamentos por tipo, por classe e por ativo, com a participação no total da moeda, a
-  média mensal e em quantos meses houve pagamento;
+- agrupamentos por tipo, por classe, por setor e por ativo, com a participação no total da
+  moeda, a média mensal e em quantos meses houve pagamento;
+- com `split`, quanto cada grupo pagou em cada mês (só os meses com provento), para o
+  gráfico empilhado: a soma dos grupos de um mês é o total do mês;
+- **setor** é o do cadastro do ativo; num FII, é o tipo (Tijolo, Papel...). Sem cadastro,
+  vale a lista fixa de FIIs conhecidos; sem nenhum dos dois, `NO_SECTOR`;
 - **média móvel de 12 meses** de cada mês do período: a soma dos 12 meses que terminam
   nele (com os mesmos filtros de tipo, classe e ativo, mesmo antes do início do período)
   dividida pelos meses desde o primeiro provento filtrado da moeda, no máximo 12. Mês
@@ -20,15 +24,21 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal, localcontext
+from typing import Literal
 
 from carteira.domain.calendar import YearMonth, month_range
 from carteira.domain.errors import DomainError
 from carteira.domain.income import IncomeEvent
 from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency, Money
 from carteira.domain.portfolio.classes import AssetClass
+from carteira.domain.portfolio.fii_types import fii_type
 
 # Até 30 anos por consulta: série e agrupamentos com tamanho limitado.
 MAX_MONTHS = 360
+# Ativo sem setor no cadastro. Vazio nunca colide com um nome que a pessoa escreveu.
+NO_SECTOR = ""
+
+Split = Literal["class", "kind", "sector"]
 
 
 class InvalidPeriodError(DomainError):
@@ -43,6 +53,8 @@ class IncomeFilters:
     kinds: frozenset[str] = field(default_factory=frozenset)
     classes: frozenset[str] = field(default_factory=frozenset)
     tickers: frozenset[str] = field(default_factory=frozenset)
+    # Nomes do cadastro; `NO_SECTOR` = os ativos sem setor.
+    sectors: frozenset[str] = field(default_factory=frozenset)
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,8 +71,15 @@ class MonthAmount:
 
 
 @dataclass(frozen=True, slots=True)
+class MonthGroupAmount:
+    month: YearMonth
+    key: str  # tipo, classe ou setor, conforme o `split`
+    amount: Money
+
+
+@dataclass(frozen=True, slots=True)
 class IncomeGroup:
-    key: str  # tipo, classe ou ticker
+    key: str  # tipo, classe, setor ou ticker
     currency: Currency
     total: Money
     monthly_average: Money
@@ -93,6 +112,9 @@ class IncomeAnalysis:
     available_classes: list[str]
     available_tickers: list[str]
     rolling_average: list[RollingAverage] = field(default_factory=list)
+    by_sector: list[IncomeGroup] = field(default_factory=list)
+    available_sectors: list[str] = field(default_factory=list)
+    month_split: list[MonthGroupAmount] = field(default_factory=list)
 
 
 def default_period(today: date) -> tuple[YearMonth, YearMonth]:
@@ -121,6 +143,33 @@ def _share(part: Decimal, whole: Decimal) -> Decimal:
 def _class_of(event: IncomeEvent, classes: Mapping[str, AssetClass]) -> str:
     found = classes.get(event.ticker)
     return found.value if found is not None else AssetClass.OUTROS.value
+
+
+def resolve_sectors(
+    classes: Mapping[str, AssetClass], saved: Mapping[str, str | None]
+) -> dict[str, str]:
+    """Setor de cada ativo: o que está no cadastro ou, num FII sem cadastro, o tipo da lista
+    fixa (o que a pessoa escreveu sempre vence)."""
+    result: dict[str, str] = {}
+    for ticker, asset_class in classes.items():
+        known = fii_type(ticker) if asset_class is AssetClass.FIIS else None
+        result[ticker] = saved.get(ticker) or (known.sector if known else NO_SECTOR)
+    return result
+
+
+def _month_split(
+    events: Iterable[IncomeEvent], key_of: Callable[[IncomeEvent], str]
+) -> list[MonthGroupAmount]:
+    sums: dict[tuple[Currency, YearMonth, str], Decimal] = defaultdict(Decimal)
+    for event in events:
+        month = YearMonth.from_date(event.pay_date)
+        sums[(event.amount.currency, month, key_of(event))] += event.amount.amount
+    return [
+        MonthGroupAmount(month, key, Money(total, currency))
+        for (currency, month, key), total in sorted(
+            sums.items(), key=lambda item: (item[0][0].value, item[0][1], item[0][2])
+        )
+    ]
 
 
 def _groups(
@@ -155,8 +204,12 @@ def analyze_income(
     classes: Mapping[str, AssetClass],
     filters: IncomeFilters,
     today: date | None = None,
+    *,
+    sectors: Mapping[str, str] | None = None,
+    split: Split | None = None,
 ) -> IncomeAnalysis:
-    """`today`: só o que já foi recebido (pagamento até essa data)."""
+    """`today`: só o que já foi recebido (pagamento até essa data). `sectors`: de
+    `resolve_sectors`."""
     if filters.start > filters.end:
         raise InvalidPeriodError("O início do período precisa ser antes do fim.")
     if _months_between(filters.start, filters.end) > MAX_MONTHS:
@@ -164,11 +217,21 @@ def analyze_income(
     months = list(month_range(filters.start, filters.end))
     every = [e for e in events if today is None or e.pay_date <= today]
 
+    def sector_of(event: IncomeEvent) -> str:
+        return (sectors or {}).get(event.ticker, NO_SECTOR)
+
+    key_of: dict[Split, Callable[[IncomeEvent], str]] = {
+        "class": lambda e: _class_of(e, classes),
+        "kind": lambda e: e.kind.value,
+        "sector": sector_of,
+    }
+
     def matches(event: IncomeEvent) -> bool:
         return (
             (not filters.kinds or event.kind.value in filters.kinds)
             and (not filters.classes or _class_of(event, classes) in filters.classes)
             and (not filters.tickers or event.ticker in filters.tickers)
+            and (not filters.sectors or sector_of(event) in filters.sectors)
         )
 
     filtered = [event for event in every if matches(event)]
@@ -199,13 +262,16 @@ def analyze_income(
             for currency in sorted(totals, key=lambda c: c.value)
             for month in months
         ],
-        by_kind=_groups(chosen, lambda e: e.kind.value, totals, count),
-        by_class=_groups(chosen, lambda e: _class_of(e, classes), totals, count),
+        by_kind=_groups(chosen, key_of["kind"], totals, count),
+        by_class=_groups(chosen, key_of["class"], totals, count),
+        by_sector=_groups(chosen, sector_of, totals, count),
         by_ticker=_groups(chosen, lambda e: e.ticker, totals, count),
         available_kinds=sorted({e.kind.value for e in every}),
         available_classes=sorted({_class_of(e, classes) for e in every}),
         available_tickers=sorted({e.ticker for e in every}),
+        available_sectors=sorted({sector_of(e) for e in every}),
         rolling_average=_rolling(filtered, months),
+        month_split=_month_split(chosen, key_of[split]) if split else [],
     )
 
 
