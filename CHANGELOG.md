@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.83.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.83.0...v1.83.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* point out wrong trades and show what an edit changed ([b608f1a](https://github.com/lucasllimati/carteira-pessoal-L3/commit/b608f1a8ba2bb2499c65a0768bd39aed40dfe546))
+* point out wrong trades and show what an edit changed ([7f36f7a](https://github.com/lucasllimati/carteira-pessoal-L3/commit/7f36f7a2bc56d2076c5c95bd6433f619886b4fd5))
+* stop false price warnings after a split and read less history ([cc5ee89](https://github.com/lucasllimati/carteira-pessoal-L3/commit/cc5ee899d223418e2b8d83c300841d9d6266dd17))
+
 ## [1.83.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.82.0...v1.83.0) (2026-12-16)
 
 
