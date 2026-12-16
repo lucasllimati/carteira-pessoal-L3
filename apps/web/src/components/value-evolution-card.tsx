@@ -27,6 +27,7 @@ import {
   toChartNumber,
 } from "@/lib/format";
 import { Pulse } from "@/components/card";
+import { CARD } from "./ui";
 
 type View = "value" | "gain";
 const VIEWS: { value: View; label: string }[] = [
@@ -71,10 +72,7 @@ export function EvolutionCard({
   const swings = hidden ? null : gainStats(monthEnds(points));
 
   return (
-    <section
-      aria-labelledby="evolucao-valor"
-      className="bg-surface flex min-w-0 flex-col gap-4 rounded-2xl p-5 sm:p-6"
-    >
+    <section aria-labelledby="evolucao-valor" className={`${CARD} min-w-0`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 id="evolucao-valor" className="font-display text-lg font-semibold">

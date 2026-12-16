@@ -9,6 +9,7 @@ import { formatMoney, formatPercent, isNegative, toChartNumber } from "@/lib/for
 import { StaleQuoteNote } from "@/components/stale-quotes";
 
 import { Tags } from "./tags";
+import { CARD } from "@/components/ui";
 
 /** Escala das barras: ±40% do preço médio ocupam metade da trilha (passou disso, cheia). */
 const SCALE_PCT = 40;
@@ -35,10 +36,7 @@ export function OpportunitiesCard({
     watch.filter((item) => item.currency === currency),
   );
   return (
-    <section
-      aria-labelledby="oportunidades"
-      className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6"
-    >
+    <section aria-labelledby="oportunidades" className={CARD}>
       <div>
         <h2 id="oportunidades" className="font-display text-lg font-semibold">
           Oportunidades: preço × preço médio e teto

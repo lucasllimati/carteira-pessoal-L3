@@ -10,10 +10,9 @@ import { formatMoney, formatPercent } from "@/lib/format";
 import { ceilingStatus, targetGap } from "@/lib/rebalance";
 
 import { CostPending, td, th } from "./shared";
+import { ROW_ACTION } from "@/components/ui";
 
 const percent = (value: string) => formatPercent(value).replace("+", "");
-const ADJUST =
-  "border-line hover:bg-mist focus-visible:outline-brand rounded-full border px-3 py-1.5 text-sm font-semibold whitespace-nowrap focus-visible:outline-2";
 
 /** Visão "Balanceamento": % na classe, meta, quanto falta e preço teto de cada ativo. */
 export function BalanceCards({
@@ -78,7 +77,7 @@ export function BalanceCards({
               type="button"
               onClick={() => onAdjust(p)}
               aria-label={`Ajustar preço teto de ${p.ticker}`}
-              className={ADJUST}
+              className={ROW_ACTION}
             >
               Preço teto
             </button>
@@ -186,7 +185,7 @@ export function BalanceTable({
                   type="button"
                   onClick={() => onAdjust(p)}
                   aria-label={`Ajustar preço teto de ${p.ticker}`}
-                  className={ADJUST}
+                  className={ROW_ACTION}
                 >
                   Preço teto
                 </button>

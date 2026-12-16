@@ -11,6 +11,7 @@ import {
   THEMES,
   type ThemeId,
 } from "@/lib/theme";
+import { CARD } from "./ui";
 
 /** O tema em uso (memória do módulo), atualizado nesta aba e nas outras. No servidor e
  * na hidratação vale "auto"; o `<html>` já foi pintado pelo script do `<head>`. */
@@ -66,10 +67,7 @@ export function ThemePicker() {
   const titleId = useId();
   const hintId = useId();
   return (
-    <section
-      aria-labelledby={titleId}
-      className="bg-surface flex min-w-0 flex-col gap-3 rounded-2xl p-5"
-    >
+    <section aria-labelledby={titleId} className={`${CARD} min-w-0`}>
       <div>
         <h2 id={titleId} className="text-lg font-semibold">
           Aparência

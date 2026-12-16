@@ -15,6 +15,7 @@ import { SheetDownload } from "@/components/sheet-download";
 
 import { NoteImport } from "./note-import";
 import { SheetReview } from "./sheet-review";
+import { BTN_PRIMARY, BTN_SECONDARY, ROW_ACTION } from "@/components/ui";
 
 const SOURCE_LABEL = {
   template_csv: "modelo CSV",
@@ -176,7 +177,7 @@ export function ImportView() {
       </div>
 
       <aside aria-label="Como obter os arquivos" className="flex flex-col gap-4 text-sm">
-        <section className="bg-surface rounded-2xl p-5">
+        <section className="bg-surface rounded-2xl p-5 sm:p-6">
           <h2 className="font-display text-lg font-semibold">Editar na planilha</h2>
           <ol className="text-muted mt-2 mb-4 list-decimal space-y-1.5 pl-5">
             <li>
@@ -197,7 +198,7 @@ export function ImportView() {
             data com. Proventos estimados, eventos e renda fixa não vão nessa planilha.
           </p>
         </section>
-        <section className="bg-surface rounded-2xl p-5">
+        <section className="bg-surface rounded-2xl p-5 sm:p-6">
           <h2 className="font-display text-lg font-semibold">Excel da B3</h2>
           <ol className="text-muted mt-2 list-decimal space-y-1.5 pl-5">
             <li>
@@ -228,7 +229,7 @@ export function ImportView() {
             de comprar ações novas); o app avisa o que falta.
           </p>
         </section>
-        <section className="bg-surface rounded-2xl p-5">
+        <section className="bg-surface rounded-2xl p-5 sm:p-6">
           <h2 className="font-display text-lg font-semibold">Modelo CSV</h2>
           <p className="text-muted mt-2">
             Para incluir corretagem, ativos do exterior (Nomad) ou ajustes. Uma linha por compra ou
@@ -270,10 +271,7 @@ function LastImport({ result, onRestore }: { result: ImportResult; onRestore?: (
               </>
             )}
           </p>
-          <Link
-            href="/"
-            className="bg-brand text-on-brand hover:bg-brand-strong focus-visible:outline-brand rounded-full px-4 py-2 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
-          >
+          <Link href="/" className={BTN_PRIMARY}>
             Ver visão geral
           </Link>
         </div>
@@ -374,11 +372,7 @@ function ExcludedLines({ amount, onRestore }: { amount: number; onRestore?: () =
           : "Para trazer de volta, envie o arquivo de novo."}
       </p>
       {onRestore && (
-        <button
-          type="button"
-          onClick={onRestore}
-          className="border-line hover:bg-mist focus-visible:outline-brand rounded-full border px-4 py-2 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
-        >
+        <button type="button" onClick={onRestore} className={BTN_SECONDARY}>
           Trazer de volta
         </button>
       )}
@@ -463,7 +457,7 @@ function ImportHistory({
                   if (yes) onUndo(item.id);
                 });
               }}
-              className="border-line hover:bg-mist focus-visible:outline-brand rounded-full border px-3 py-1.5 text-sm font-medium focus-visible:outline-2"
+              className={ROW_ACTION}
             >
               Desfazer
             </button>

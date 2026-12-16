@@ -22,6 +22,7 @@ import { formatDate, formatMoney, type CurrencyCode } from "@/lib/format";
 import type { TabName } from "./finance-view";
 import { FirstSteps } from "./first-steps";
 import { MonthCalendar, SpendingHistory } from "./history";
+import { BTN_SECONDARY, CARD } from "@/components/ui";
 
 export function SummaryTab({
   month,
@@ -53,7 +54,7 @@ export function SummaryTab({
   const active = data.accounts.filter((a) => !a.archived);
   if (active.length === 0) {
     return (
-      <section className="bg-surface flex flex-col items-start gap-4 rounded-2xl p-5 sm:p-6">
+      <section className={`${CARD} items-start`}>
         <h2 className="font-display text-lg font-semibold">Comece por uma conta</h2>
         <p className="text-muted max-w-prose text-sm">
           Cadastre a conta do banco (ou o dinheiro na carteira) com o saldo de um dia. Depois
@@ -190,7 +191,7 @@ function Bars({
   uncategorized?: number | null;
 }) {
   return (
-    <section className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6">
+    <section className={CARD}>
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="font-display text-lg font-semibold">{title}</h2>
         {bars.length > 0 && (
@@ -291,7 +292,7 @@ function Transfers({ hidden, onChanged }: { hidden: boolean; onChanged: () => Pr
               type="button"
               disabled={busy}
               onClick={() => void link(outgoing.id, incoming.id)}
-              className="border-line bg-surface hover:bg-mist focus-visible:outline-brand rounded-full border px-4 py-1.5 font-medium focus-visible:outline-2 disabled:opacity-60"
+              className={BTN_SECONDARY}
             >
               É transferência
             </button>

@@ -24,8 +24,6 @@ import { Pulse } from "@/components/card";
 
 type Mode = { kind: "view" } | { kind: "entry"; entry: HoldingEntryKind } | { kind: "edit" };
 
-const SECONDARY = BTN_SECONDARY;
-
 /**
  * Conteúdo da janela de um investimento por valor: resumo, ações (aportar, resgatar,
  * atualizar saldo, encerrar), rendimento dos últimos meses e o extrato de movimentos.
@@ -75,7 +73,7 @@ export function HoldingDetail({
         <button
           type="button"
           onClick={() => setMode({ kind: "view" })}
-          className={`${SECONDARY} self-start`}
+          className={`${BTN_SECONDARY} self-start`}
         >
           Voltar
         </button>
@@ -184,16 +182,16 @@ function DetailView({
       </dl>
 
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={() => onAction("balance")} className={SECONDARY}>
+        <button type="button" onClick={() => onAction("balance")} className={BTN_SECONDARY}>
           Atualizar saldo
         </button>
-        <button type="button" onClick={() => onAction("deposit")} className={SECONDARY}>
+        <button type="button" onClick={() => onAction("deposit")} className={BTN_SECONDARY}>
           Aportar
         </button>
-        <button type="button" onClick={() => onAction("withdrawal")} className={SECONDARY}>
+        <button type="button" onClick={() => onAction("withdrawal")} className={BTN_SECONDARY}>
           Resgatar
         </button>
-        <button type="button" onClick={onEdit} className={SECONDARY}>
+        <button type="button" onClick={onEdit} className={BTN_SECONDARY}>
           Editar
         </button>
       </div>

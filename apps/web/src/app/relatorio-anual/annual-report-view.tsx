@@ -10,10 +10,7 @@ import * as api from "@/lib/api";
 import { annualReport, reportYears, type AnnualReport } from "@/lib/annual-report";
 import { formatDate, formatMoney, formatPercent } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
-
-const TILE = "bg-surface flex flex-col gap-0.5 rounded-2xl p-4";
-const BUTTON =
-  "border-line hover:bg-mist focus-visible:outline-brand rounded-full border px-4 py-1.5 text-sm font-medium focus-visible:outline-2";
+import { BTN_SECONDARY, TILE } from "@/components/ui";
 
 /**
  * Relatório anual do investidor (plano 2026-12-11, 8.2): o ano da carteira em uso numa
@@ -77,7 +74,7 @@ export function AnnualReportView() {
               </select>
             </label>
           )}
-          <button type="button" onClick={() => window.print()} className={BUTTON}>
+          <button type="button" onClick={() => window.print()} className={BTN_SECONDARY}>
             Imprimir ou salvar em PDF
           </button>
         </div>

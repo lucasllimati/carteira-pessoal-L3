@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { BTN_PRIMARY } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Página não encontrada" };
 
@@ -11,10 +12,7 @@ export default function NotFound() {
       <p className="text-muted mt-2">
         O endereço pode ter mudado ou ter sido digitado errado. Seus dados continuam onde estavam.
       </p>
-      <Link
-        href="/"
-        className="bg-brand text-on-brand hover:bg-brand-strong focus-visible:outline-brand mt-6 inline-flex rounded-full px-4 py-2 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
-      >
+      <Link href="/" className={`${BTN_PRIMARY} mt-6`}>
         Voltar para a visão geral
       </Link>
     </section>

@@ -23,7 +23,7 @@ import {
   thermometer,
   yearSummary,
 } from "@/lib/tax";
-import { CARD } from "@/components/ui";
+import { CARD, ROW_ACTION } from "@/components/ui";
 
 const KIND_LABEL: Record<string, string> = { acao: "Ação", etf: "ETF", bdr: "BDR", fii: "FII" };
 const POOL_LABEL: Record<string, string> = {
@@ -281,11 +281,7 @@ function LossesCard({
         <h2 id="prejuizo" className="font-display text-lg font-semibold">
           Prejuízo a compensar hoje
         </h2>
-        <button
-          type="button"
-          onClick={() => setEditing(true)}
-          className="border-line hover:bg-mist focus-visible:outline-brand rounded-full border px-3.5 py-1.5 text-sm font-semibold focus-visible:outline-2"
-        >
+        <button type="button" onClick={() => setEditing(true)} className={ROW_ACTION}>
           Prejuízo de antes do app
         </button>
       </div>

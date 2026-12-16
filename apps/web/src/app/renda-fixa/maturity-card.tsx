@@ -2,16 +2,14 @@ import type { Holding } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
 import { LADDER_LABEL, maturityLadder } from "@/lib/maturity-ladder";
+import { CARD } from "@/components/ui";
 
 /** Quanto volta em cada prazo. Some quando nada tem vencimento informado. */
 export function MaturityCard({ holdings, hidden }: { holdings: Holding[]; hidden: boolean }) {
   const ladders = maturityLadder(holdings, todayIso());
   if (ladders.length === 0) return null;
   return (
-    <section
-      aria-labelledby="vencimentos-titulo"
-      className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6"
-    >
+    <section aria-labelledby="vencimentos-titulo" className={CARD}>
       <div>
         <h2 id="vencimentos-titulo" className="font-display text-lg font-semibold">
           Quando o dinheiro volta

@@ -78,7 +78,7 @@ Logo abaixo do top 10, por risco antes de liberar para a família:
 | A Família não vê Finanças. | U | média | G | Feito (dono, 2026-12-15: pode ver): só totais, com permissão própria (ADR 0026). |
 | A primeira entrada não pergunta qual tela abrir. | U | média | M | Feito: cartão "Tela inicial" na primeira entrada e em Conta. |
 | O aviso de cadastro fechado só aparece no fim, e falta "esqueci a senha" na tela de entrada. | U | média | P | Feito: aviso antes do formulário; "Esqueci a senha" já explicava a redefinição. |
-| Há cartões fora do padrão `Card` e controles feitos à mão. | UX | média | M | Migrar para `Card` e para os botões padrão. |
+| Há cartões fora do padrão `Card` e controles feitos à mão. | UX | média | M | **Feito:** cartões, botões e ações de linha vêm de `components/ui.ts`, com um teste que barra cópia à mão. |
 | Os esqueletos não têm `role`, e os estados vazios não têm ação. | UX | média | M | `role="status"` e uma ação em cada vazio. Esqueletos: feito (`Pulse` em `components/card.tsx`); falta a ação nos vazios. |
 | O texto verde de 12 px tem contraste perto de 4,0–4,4. Dados principais aparecem em 12 px, e as colunas têm 18 px no celular. | UX | baixa | P | Ajustar o token e o tamanho mínimo. |
 | Plurais, "Negociação" × "Movimentação" e subtítulos longos. | UX | baixa | P | Glossário de UI. |
@@ -104,7 +104,7 @@ O veredito do engenheiro de dados é que o modelo é sólido: FKs compostas por 
 | # | Achado | Grav. | Esf. | Próximo passo |
 | --- | --- | --- | --- | --- |
 | DE-1 | `get_db` segura a conexão durante a espera do Yahoo (até 8 s por lote). O pool usa o padrão do SQLAlchemy, e as travas por rota somadas passam do pool. | média | M | Ler, soltar a conexão, buscar e gravar numa sessão curta. Definir o pool e `idle_in_transaction_session_timeout`, e pôr um semáforo global. |
-| DE-2 | A mesma tela recalcula ledger, proventos e preços em cada rota (3 a 6 leituras por abertura). | média | M | Cache em memória com TTL curto, chaveado por um token de versão do ledger (ADR 0006: nada persistido). |
+| DE-2 | A mesma tela recalcula ledger, proventos e preços em cada rota (3 a 6 leituras por abertura). | média | M | **Não será feito** (medido em 2026-12-16): com 300 lançamentos e 300 proventos, a rota mais lenta leva 0,26 s; com 3.000 de cada, 0,6 s; com 10.000 e 6.000, 1,4 s (API e banco locais, cotações desligadas). O ganho não paga o risco de mostrar número velho. |
 | DE-3 | `closes_between` lê o intervalo diário inteiro para usar poucos pontos (contributions com ano, issues). | média | P | Usar `last_closes_at` quando os pontos forem poucos. |
 | DE-4 | O cache global de preços é gravado na transação da pessoa e pode travar outra pessoa no `ON CONFLICT`. A primeira carga busca desde 2000. | média | M | Sessão própria com commit por ativo e um comando para aquecer o cache. |
 | DE-5 | Uma resposta vazia do Yahoo (ativo deslistado) não marca cobertura e é buscada de novo a cada pedido. | média | P | Cache negativo de 1 dia. |

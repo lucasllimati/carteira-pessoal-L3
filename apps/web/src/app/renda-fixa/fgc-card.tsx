@@ -7,6 +7,7 @@ import type { Holding } from "@/lib/api";
 import { toCents } from "@/lib/decimal";
 import { FGC_LIMIT, FGC_SOURCE, fgcCoverage, type FgcItem } from "@/lib/fgc";
 import { formatMoney, toChartNumber } from "@/lib/format";
+import { CARD } from "@/components/ui";
 
 /** Quanto está em cada banco emissor contra o limite do FGC. Nada é gravado. */
 export function FgcCard({ holdings, hidden }: { holdings: Holding[]; hidden: boolean }) {
@@ -25,10 +26,7 @@ export function FgcCard({ holdings, hidden }: { holdings: Holding[]; hidden: boo
   if (result.groups.length + result.noIssuer.length + result.unclear.length === 0) return null;
 
   return (
-    <section
-      aria-labelledby="fgc"
-      className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6"
-    >
+    <section aria-labelledby="fgc" className={CARD}>
       <div>
         <h2 id="fgc" className="font-display text-lg font-semibold">
           Cobertura do FGC

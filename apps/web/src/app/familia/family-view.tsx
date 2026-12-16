@@ -13,7 +13,6 @@ import { ShareForm } from "./share-form";
 import { SharedPortfolio } from "./shared-portfolio";
 import { BTN_SECONDARY, CARD } from "@/components/ui";
 
-const SECONDARY = BTN_SECONDARY;
 const ROW = "flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0";
 
 const when = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
@@ -146,7 +145,7 @@ function RemoveButton({
 
   if (!asking) {
     return (
-      <button type="button" onClick={() => setAsking(true)} className={SECONDARY}>
+      <button type="button" onClick={() => setAsking(true)} className={BTN_SECONDARY}>
         {label}
       </button>
     );
@@ -154,10 +153,20 @@ function RemoveButton({
   return (
     <div role="group" aria-label={question} className="flex flex-wrap items-center gap-2 text-sm">
       <span>{question}</span>
-      <button type="button" disabled={busy} onClick={() => void confirm()} className={SECONDARY}>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => void confirm()}
+        className={BTN_SECONDARY}
+      >
         Sim
       </button>
-      <button type="button" disabled={busy} onClick={() => setAsking(false)} className={SECONDARY}>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => setAsking(false)}
+        className={BTN_SECONDARY}
+      >
         Não
       </button>
       {error && (

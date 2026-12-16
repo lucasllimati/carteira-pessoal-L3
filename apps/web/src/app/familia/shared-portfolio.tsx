@@ -30,7 +30,6 @@ import { BTN_SECONDARY, CARD } from "@/components/ui";
 
 import { SharedFinanceView } from "./shared-finance";
 
-const SECONDARY = BTN_SECONDARY;
 const LATEST = 10;
 
 /** A carteira de outra pessoa, só para ver. Cada carga conta como uma abertura. */
@@ -57,7 +56,7 @@ export function SharedPortfolio({ share, onBack }: { share: api.Received; onBack
               onClick={() => setFinance(!finance)}
               // A API atende uma leitura por vez.
               disabled={state.kind === "loading"}
-              className={SECONDARY}
+              className={BTN_SECONDARY}
             >
               {finance ? "Ver carteira" : "Ver Finanças"}
             </button>
@@ -67,12 +66,12 @@ export function SharedPortfolio({ share, onBack }: { share: api.Received; onBack
               type="button"
               aria-pressed={quotes}
               onClick={() => setQuotes(!quotes)}
-              className={SECONDARY}
+              className={BTN_SECONDARY}
             >
               {quotes ? "Ver pelo custo" : "Ver com cotações"}
             </button>
           )}
-          <button type="button" onClick={onBack} className={SECONDARY}>
+          <button type="button" onClick={onBack} className={BTN_SECONDARY}>
             Voltar
           </button>
         </div>

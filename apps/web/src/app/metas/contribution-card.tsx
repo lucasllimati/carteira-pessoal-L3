@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { StatRow } from "@/components/charts/stat-row";
-import { BTN_LINK } from "@/components/ui";
+import { BTN_LINK, CARD } from "@/components/ui";
 import { FIELD, LABEL } from "@/components/trade-form";
 import type { MagicAsset, MagicBasisKey } from "@/lib/api";
 import { buyHref } from "@/lib/buy-link";
@@ -41,10 +41,7 @@ export function ContributionCard({
   const per = basis === "last_payment" ? "por pagamento" : "por mês";
 
   return (
-    <section
-      aria-labelledby="aporte"
-      className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6"
-    >
+    <section aria-labelledby="aporte" className={CARD}>
       <div>
         <h2 id="aporte" className="font-display text-lg font-semibold">
           Tenho um valor para aportar

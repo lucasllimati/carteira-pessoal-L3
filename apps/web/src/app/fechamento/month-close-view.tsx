@@ -18,8 +18,7 @@ import { categoryChanges, monthClose, monthSentences, uncategorizedShare } from 
 import { MonthNav } from "../financas/finance-view";
 import { MonthPerformance } from "./month-performance";
 import { MonthTax } from "./month-tax";
-
-const TILE = "bg-surface flex flex-col gap-0.5 rounded-2xl p-4";
+import { BTN_SECONDARY, TILE } from "@/components/ui";
 
 type FinanceStatus =
   | { kind: "loading" }
@@ -75,11 +74,7 @@ export function MonthCloseView() {
         </div>
         <div className="flex flex-wrap items-center gap-3 print:hidden">
           <MonthNav month={month} onChange={setMonth} />
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="border-line hover:bg-mist focus-visible:outline-brand rounded-full border px-4 py-1.5 text-sm font-medium focus-visible:outline-2"
-          >
+          <button type="button" onClick={() => window.print()} className={BTN_SECONDARY}>
             Imprimir ou salvar em PDF
           </button>
         </div>
@@ -174,7 +169,7 @@ function Report({
         </p>
       )}
       {sentences.length > 0 && (
-        <section aria-labelledby="fech-resumo" className="bg-surface rounded-2xl p-5">
+        <section aria-labelledby="fech-resumo" className="bg-surface rounded-2xl p-5 sm:p-6">
           <h2 id="fech-resumo" className="font-display text-lg font-semibold">
             O mês em poucas palavras
           </h2>

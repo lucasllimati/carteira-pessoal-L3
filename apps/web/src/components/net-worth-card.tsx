@@ -26,6 +26,7 @@ import {
   liquidReserve,
   savingsRate,
 } from "@/lib/insights";
+import { CARD } from "./ui";
 
 // Partes do todo em ordem fixa (skill dataviz: a cor segue a parte, não a posição).
 const PART_COLOR: Record<string, string> = {
@@ -124,10 +125,7 @@ export function NetWorthCard({
 
   return (
     <>
-      <section
-        aria-labelledby="patrimonio-liquido"
-        className="bg-surface flex flex-col gap-5 rounded-2xl p-5 sm:p-6"
-      >
+      <section aria-labelledby="patrimonio-liquido" className={CARD}>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <div className="flex items-center gap-1.5">

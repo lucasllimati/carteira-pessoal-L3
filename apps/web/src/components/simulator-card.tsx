@@ -25,6 +25,7 @@ import {
   simulatorRates,
   targetForIncome,
 } from "@/lib/planning";
+import { CARD } from "./ui";
 
 const HORIZON_MONTHS = 600; // 50 anos
 /** Só o dinheiro novo importa aqui: sem cotações, a série sai mais rápido e nada vai para fora. */
@@ -156,10 +157,7 @@ export function SimulatorCard({
   const last = result?.points.at(-1);
 
   return (
-    <section
-      aria-labelledby="simulador"
-      className="bg-surface flex flex-col gap-5 rounded-2xl p-5 sm:p-6"
-    >
+    <section aria-labelledby="simulador" className={CARD}>
       <div>
         <h2 id="simulador" className="font-display text-lg font-semibold">
           Simulador

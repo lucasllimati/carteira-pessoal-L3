@@ -6,6 +6,7 @@ import { useSyncExternalStore } from "react";
 import { formatMonthLong } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
 import { closeReminder } from "@/lib/month-close";
+import { BTN_PRIMARY, CARD } from "./ui";
 
 const noop = () => () => {};
 
@@ -26,7 +27,7 @@ export function MonthCloseReminder() {
   return (
     <section
       aria-labelledby="fechar-mes"
-      className="bg-surface flex flex-col gap-3 rounded-2xl p-5 text-sm sm:flex-row sm:items-center sm:justify-between"
+      className={`${CARD} text-sm sm:flex-row sm:items-center sm:justify-between`}
     >
       <div className="flex flex-col gap-1">
         <h2 id="fechar-mes" className="font-semibold">
@@ -36,10 +37,7 @@ export function MonthCloseReminder() {
           Veja num lugar só o que você aportou, quanto rendeu, os proventos e os gastos do mês.
         </p>
       </div>
-      <Link
-        href="/fechamento"
-        className="bg-brand text-on-brand hover:bg-brand-strong focus-visible:outline-brand inline-flex min-h-11 items-center self-start rounded-full px-4 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
-      >
+      <Link href="/fechamento" className={`${BTN_PRIMARY} self-start`}>
         Ver o fechamento
       </Link>
     </section>

@@ -29,7 +29,7 @@ export function NetWorthView() {
   const isMain = activePortfolio ? activePortfolio.is_main : activePortfolioId === null;
   if (!isMain) {
     return (
-      <p className="bg-surface text-muted rounded-2xl p-5 text-sm">
+      <p className="bg-surface text-muted rounded-2xl p-5 text-sm sm:p-6">
         O patrimônio soma a carteira principal com a reserva e as contas de Finanças. Troque para a
         carteira principal no seletor do topo para vê-lo.
       </p>

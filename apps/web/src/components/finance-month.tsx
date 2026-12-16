@@ -20,6 +20,7 @@ import {
   toChartNumber,
   type CurrencyCode,
 } from "@/lib/format";
+import { CARD, TILE } from "./ui";
 
 /**
  * O mês em Finanças em poucos números: quanto há nas contas, quanto os cartões devem e
@@ -116,7 +117,7 @@ function Tile({
     );
   }
   return (
-    <div className="bg-surface flex flex-col gap-0.5 rounded-2xl p-4 sm:p-5">
+    <div className={TILE}>
       <dt className="text-muted text-sm">{label}</dt>
       <dd className="text-xl font-semibold tabular-nums">{children}</dd>
       {hint && <dd className="text-muted text-xs tabular-nums">{hint}</dd>}
@@ -155,10 +156,7 @@ export function FlowChart({
     </p>
   ) : null;
   return (
-    <section
-      aria-labelledby={`fin-flow-${currency}`}
-      className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6"
-    >
+    <section aria-labelledby={`fin-flow-${currency}`} className={CARD}>
       <div>
         <h2 id={`fin-flow-${currency}`} className="font-display text-lg font-semibold">
           Receitas e gastos nos últimos 6 meses{currency === "BRL" ? "" : ` (${currency})`}

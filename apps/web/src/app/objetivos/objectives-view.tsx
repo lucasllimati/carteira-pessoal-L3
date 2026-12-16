@@ -16,6 +16,7 @@ import { DECIMAL_HINT } from "@/lib/forms";
 import { addSaved, objectiveView, sharedAccounts } from "@/lib/objectives";
 
 import { ObjectiveForm } from "./objective-form";
+import { CARD } from "@/components/ui";
 
 // Botões em forma de link com 44 px de altura de toque (o texto continua pequeno).
 const LINK =
@@ -58,7 +59,7 @@ export function ObjectivesView() {
       ) : objectives.state.kind === "error" ? (
         <LoadError message={objectives.state.message} onRetry={objectives.reload} />
       ) : objectives.state.data.length === 0 ? (
-        <p className="bg-surface text-muted rounded-2xl p-5 text-sm">
+        <p className="bg-surface text-muted rounded-2xl p-5 text-sm sm:p-6">
           Nenhum objetivo ainda. Crie o primeiro em “Novo objetivo”.
         </p>
       ) : (
@@ -158,7 +159,7 @@ function Card({
   }
 
   return (
-    <li className="bg-surface flex flex-col gap-3 rounded-2xl p-5">
+    <li className={CARD}>
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <h2 className="font-display text-lg font-semibold break-words">{objective.name}</h2>
         <span className="font-semibold tabular-nums">

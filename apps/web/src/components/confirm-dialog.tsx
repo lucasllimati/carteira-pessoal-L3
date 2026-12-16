@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useMemo, useRef, useState } fro
 
 import { Modal } from "@/components/modal";
 import { PRIMARY } from "@/components/trade-form";
+import { BTN_SECONDARY } from "./ui";
 
 type Ask = (
   question: string,
@@ -50,11 +51,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
       <Modal open={pending !== null} onClose={() => finish(false)} title={pending?.title ?? ""}>
         <p className="max-w-prose text-sm">{pending?.question}</p>
         <div className="flex flex-wrap justify-end gap-3">
-          <button
-            type="button"
-            onClick={() => finish(false)}
-            className="border-line hover:bg-mist focus-visible:outline-brand rounded-full border px-5 py-2.5 text-sm font-semibold focus-visible:outline-2"
-          >
+          <button type="button" onClick={() => finish(false)} className={BTN_SECONDARY}>
             Cancelar
           </button>
           <button type="button" onClick={() => finish(true)} className={PRIMARY}>

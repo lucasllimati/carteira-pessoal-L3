@@ -8,6 +8,7 @@ import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import { formatDate, formatMonth, formatPercent, type CurrencyCode } from "@/lib/format";
 import { riskStats } from "@/lib/risk";
+import { CARD } from "@/components/ui";
 
 const TILE = "flex flex-col gap-0.5";
 
@@ -34,10 +35,7 @@ export function RiskCard({ currency }: { currency: CurrencyCode }) {
   const state = useResource(load);
 
   return (
-    <section
-      aria-labelledby="risco-queda"
-      className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6"
-    >
+    <section aria-labelledby="risco-queda" className={CARD}>
       <div>
         <h2 id="risco-queda" className="font-display text-lg font-semibold">
           Quedas da bolsa

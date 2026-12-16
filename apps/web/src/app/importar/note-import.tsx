@@ -25,6 +25,7 @@ import {
 } from "@/lib/brokerage";
 import { formatDate, formatMoney, formatQuantity } from "@/lib/format";
 import { count as quantity, pick } from "@/lib/plural";
+import { CARD, ROW_ACTION } from "@/components/ui";
 
 type Loaded = { files: File[]; preview: NotesPreview; choices: Choices };
 
@@ -118,10 +119,7 @@ export function NoteImport() {
   }
 
   return (
-    <section
-      aria-labelledby={`${id}-title`}
-      className="bg-surface flex flex-col gap-4 rounded-2xl p-5"
-    >
+    <section aria-labelledby={`${id}-title`} className={CARD}>
       <div>
         <h2 id={`${id}-title`} className="font-display text-lg font-semibold">
           Notas de corretagem (PDF)
@@ -471,7 +469,7 @@ function SavedNotes({
               disabled={busy}
               onClick={() => onUndo(note)}
               aria-label={`Desfazer a nota ${note.number}`}
-              className="border-line hover:bg-mist focus-visible:outline-brand rounded-full border px-3 py-1.5 font-medium focus-visible:outline-2 disabled:opacity-60"
+              className={ROW_ACTION}
             >
               Desfazer
             </button>

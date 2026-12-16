@@ -9,7 +9,7 @@ import { formatMoney } from "@/lib/format";
 import { PLAN_HREF } from "@/lib/buy-link";
 
 import { Tags } from "./tags";
-import { BTN_LINK } from "@/components/ui";
+import { BTN_LINK, CARD } from "@/components/ui";
 
 /**
  * O que comprar para rebalancear: ativos abaixo da meta deles na classe e que não
@@ -29,10 +29,7 @@ export function RecommendationsCard({
   const rows = buyRecommendations(positions, classes);
   const hasTargets = positions.some((p) => p.target_pct !== null);
   return (
-    <section
-      aria-labelledby="recomendacao"
-      className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6"
-    >
+    <section aria-labelledby="recomendacao" className={CARD}>
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <div>
           <div className="flex items-center gap-1.5">

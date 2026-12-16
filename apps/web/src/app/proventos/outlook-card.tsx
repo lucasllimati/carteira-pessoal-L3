@@ -16,6 +16,7 @@ import {
 } from "@/lib/format";
 
 import { AnnouncedList } from "./announced-list";
+import { CARD } from "@/components/ui";
 
 const MAX_AGENDA = 8;
 
@@ -73,10 +74,7 @@ export function OutlookCard({
   );
   const money = (value: string) => formatMoney(value, currency, hidden);
   return (
-    <section
-      aria-labelledby="proventos-pela-frente"
-      className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6"
-    >
+    <section aria-labelledby="proventos-pela-frente" className={CARD}>
       <div>
         <h2 id="proventos-pela-frente" className="font-display text-lg font-semibold">
           O que vem pela frente

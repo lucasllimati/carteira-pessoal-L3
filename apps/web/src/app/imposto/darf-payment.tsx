@@ -9,8 +9,6 @@ import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
 import { compareDecimal } from "@/lib/analysis";
 import { BTN_PRIMARY, BTN_SECONDARY } from "@/components/ui";
 
-const PRIMARY = BTN_PRIMARY;
-const BUTTON = BTN_SECONDARY;
 const INPUT =
   "border-line bg-bg focus-visible:outline-brand w-full rounded-xl border px-3 py-2 text-base focus-visible:outline-2 sm:text-sm";
 
@@ -38,7 +36,7 @@ export function DarfPayButton({
     <>
       <button
         type="button"
-        className={BUTTON}
+        className={BTN_SECONDARY}
         aria-label={`${label}: DARF de ${formatMonthLong(item.month)}`}
         onClick={() => setOpen(true)}
       >
@@ -185,7 +183,7 @@ function PayDarfForm({
           {error}
         </p>
       )}
-      <button type="submit" className={`${PRIMARY} self-start`} disabled={busy}>
+      <button type="submit" className={`${BTN_PRIMARY} self-start`} disabled={busy}>
         {busy ? "Salvando…" : "Marcar como pago"}
       </button>
     </form>
@@ -254,7 +252,7 @@ export function DarfPaymentSummary({
         />
         <button
           type="button"
-          className={BUTTON}
+          className={BTN_SECONDARY}
           disabled={busy}
           aria-label={`Desfazer pagamento: DARF de ${formatMonthLong(item.month)}`}
           onClick={() => void undo()}

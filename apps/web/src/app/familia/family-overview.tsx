@@ -13,8 +13,6 @@ import { consolidate } from "@/lib/family";
 import { formatDate, formatMoney, formatShare, toChartNumber } from "@/lib/format";
 import { BTN_SECONDARY, CARD } from "@/components/ui";
 
-const SECONDARY = BTN_SECONDARY;
-
 /**
  * Investimentos da família (ADR 0021): o seu somado às carteiras compartilhadas com você,
  * em reais, por pessoa e por classe. Só carrega quando a pessoa pede, porque cada carga
@@ -105,7 +103,7 @@ function Result({
               : ""}
           </p>
         </div>
-        <button type="button" aria-pressed={quotes} onClick={onQuotes} className={SECONDARY}>
+        <button type="button" aria-pressed={quotes} onClick={onQuotes} className={BTN_SECONDARY}>
           {quotes ? "Ver pelo custo" : "Ver com cotações"}
         </button>
       </div>

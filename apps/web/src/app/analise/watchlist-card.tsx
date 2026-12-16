@@ -12,6 +12,7 @@ import type { CurrencyCode } from "@/lib/format";
 import { formatMoney, formatPercent, isNegative } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
 import { Pulse } from "@/components/card";
+import { CARD } from "@/components/ui";
 
 const REMOVE =
   "text-muted hover:text-loss focus-visible:outline-brand rounded-full px-2 py-1 text-xs font-semibold focus-visible:outline-2";
@@ -34,10 +35,7 @@ export function WatchlistCard({
 }) {
   const items = state.kind === "ready" ? state.data.items : [];
   return (
-    <section
-      aria-labelledby="acompanhar"
-      className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6"
-    >
+    <section aria-labelledby="acompanhar" className={CARD}>
       <div>
         <h2 id="acompanhar" className="font-display text-lg font-semibold">
           Acompanhar

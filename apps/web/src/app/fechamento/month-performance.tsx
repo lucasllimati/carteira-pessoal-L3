@@ -8,8 +8,7 @@ import { usePortfolio } from "@/components/portfolio-provider";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import { formatMoney, formatPercent } from "@/lib/format";
-
-const TILE = "bg-surface flex flex-col gap-0.5 rounded-2xl p-4";
+import { TILE } from "@/components/ui";
 
 /**
  * Como o mês rendeu e onde ele terminou: a rentabilidade da bolsa no mês (ponderada no

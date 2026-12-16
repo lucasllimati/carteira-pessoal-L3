@@ -11,8 +11,6 @@ import { usePortfolio } from "./portfolio-provider";
 import { FIELD, LABEL, PRIMARY, toField } from "./trade-form";
 import { BTN_SECONDARY } from "./ui";
 
-const SECONDARY = BTN_SECONDARY;
-
 /**
  * Preço teto de um ativo, na moeda dele. A sugestão Bazin só preenche o campo: quem
  * decide e salva é a pessoa.
@@ -92,7 +90,7 @@ export function CeilingForm({
           <button
             type="button"
             onClick={() => setValue(toField(position.bazin_ceiling ?? ""))}
-            className={SECONDARY}
+            className={BTN_SECONDARY}
           >
             Usar sugestão
           </button>
@@ -112,7 +110,7 @@ export function CeilingForm({
             type="button"
             disabled={busy}
             onClick={() => void run(() => api.clearCeiling(ticker))}
-            className={SECONDARY}
+            className={BTN_SECONDARY}
           >
             Remover preço teto
           </button>

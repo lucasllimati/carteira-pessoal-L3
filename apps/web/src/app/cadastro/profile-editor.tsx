@@ -18,8 +18,6 @@ import { EmptyState } from "@/components/card";
 
 const FIELD =
   "border-line bg-bg focus-visible:outline-brand w-full min-w-0 rounded-xl border px-2.5 py-1.5 text-sm focus-visible:outline-2";
-const BUTTON = BTN_SECONDARY;
-const PRIMARY = BTN_PRIMARY;
 
 /** Classificação usual de FIIs (sugestões no campo; a pessoa escreve o que quiser). */
 const FII_SECTORS = ["Tijolo", "Papel", "Híbrido", "Fundo de Fundos", "Desenvolvimento"];
@@ -265,7 +263,7 @@ export function ProfileEditor({
           type="button"
           onClick={() => void save()}
           disabled={pending.length === 0 || busy !== null}
-          className={PRIMARY}
+          className={BTN_PRIMARY}
         >
           {busy === "save"
             ? "Salvando…"
@@ -277,14 +275,14 @@ export function ProfileEditor({
           type="button"
           onClick={() => void suggest()}
           disabled={busy !== null}
-          className={BUTTON}
+          className={BTN_SECONDARY}
         >
           {busy === "suggest" ? "Buscando…" : "Preencher automaticamente"}
         </button>
-        <button type="button" onClick={download} className={BUTTON}>
+        <button type="button" onClick={download} className={BTN_SECONDARY}>
           Baixar planilha
         </button>
-        <button type="button" onClick={() => fileRef.current?.click()} className={BUTTON}>
+        <button type="button" onClick={() => fileRef.current?.click()} className={BTN_SECONDARY}>
           Importar planilha
         </button>
         <input

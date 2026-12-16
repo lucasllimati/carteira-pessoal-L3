@@ -35,13 +35,22 @@ const BUTTON_BASE =
 
 export const BTN_PRIMARY = `${BUTTON_BASE} bg-brand text-on-brand hover:bg-brand-strong focus-visible:outline-brand`;
 export const BTN_SECONDARY = `${BUTTON_BASE} border-line hover:bg-mist focus-visible:outline-brand border`;
+/** Âmbar: o convite principal sobre o painel verde (o foco também é âmbar, que aparece nele). */
+export const BTN_ACCENT = `${BUTTON_BASE} bg-accent text-on-accent focus-visible:outline-accent`;
+/** O botão ao lado do âmbar, no painel verde. */
+export const BTN_PANEL = `${BUTTON_BASE} border-panel-line text-on-panel hover:bg-panel-line/40 focus-visible:outline-accent border`;
 export const BTN_DANGER = `${BUTTON_BASE} border-loss text-loss hover:bg-loss/10 focus-visible:outline-loss border`;
 /** Link de ação no cabeçalho do cartão ("Ver tudo"): alvo de 44 px sem empurrar o título. */
 export const BTN_LINK =
   "text-brand focus-visible:outline-brand -my-2 inline-flex min-h-11 items-center text-sm font-medium hover:underline focus-visible:outline-2";
 /** Ação pequena de linha (Editar, Excluir) em listas e tabelas. */
 export const ROW_ACTION =
-  "border-line hover:bg-mist focus-visible:outline-brand inline-flex min-h-11 items-center rounded-full border px-3 text-xs font-semibold focus-visible:outline-2 sm:min-h-8";
+  "border-line hover:bg-mist focus-visible:outline-brand inline-flex min-h-11 items-center rounded-full border px-3 text-xs font-semibold focus-visible:outline-2 disabled:opacity-60 sm:min-h-8";
+/** Ação de linha só com texto, para linhas com várias ações (Editar, Excluir lado a lado). */
+const ROW_TEXT =
+  "hover:bg-mist focus-visible:outline-brand inline-flex min-h-11 items-center rounded-full px-3 text-sm font-medium focus-visible:outline-2 disabled:opacity-60 sm:min-h-8";
+export const ROW_LINK = `${ROW_TEXT} text-brand`;
+export const ROW_QUIET = `${ROW_TEXT} text-muted`;
 
 /** Campo de formulário: 16 px no celular (o iOS não dá zoom), largura decidida pelo formulário. */
 export const FIELD_BASE =

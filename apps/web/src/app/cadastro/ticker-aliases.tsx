@@ -12,7 +12,6 @@ import { BTN_SECONDARY } from "@/components/ui";
 
 const FIELD =
   "border-line bg-bg focus-visible:outline-brand w-28 rounded-xl border px-2.5 py-1.5 text-sm uppercase focus-visible:outline-2";
-const BUTTON = BTN_SECONDARY;
 
 /**
  * Códigos que mudaram (de-para, ADR 0013): "TRPL4 agora é ISAE4" junta o histórico do
@@ -132,7 +131,7 @@ export function TickerAliases({ onChanged }: { onChanged: () => Promise<void> })
         <button
           type="submit"
           disabled={busy || pending !== null || !form.old.trim() || !form.new.trim()}
-          className={BUTTON}
+          className={BTN_SECONDARY}
         >
           Juntar
         </button>
@@ -153,7 +152,12 @@ export function TickerAliases({ onChanged }: { onChanged: () => Promise<void> })
             <li>{held(pending.new)}</li>
           </ul>
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => void add()} disabled={busy} className={BUTTON}>
+            <button
+              type="button"
+              onClick={() => void add()}
+              disabled={busy}
+              className={BTN_SECONDARY}
+            >
               {busy ? "Juntando…" : `Juntar ${pending.old} em ${pending.new}`}
             </button>
             <button

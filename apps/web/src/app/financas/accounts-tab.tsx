@@ -9,9 +9,7 @@ import * as api from "@/lib/api";
 import { ACCOUNT_KINDS, INSTITUTIONS, institutionLabel, type FinanceCategory } from "@/lib/finance";
 import { formatDate, formatMoney } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
-
-const LINK = "text-brand hover:bg-mist rounded-full px-3 py-1 text-sm font-medium";
-const QUIET = "text-muted hover:bg-mist rounded-full px-3 py-1 text-sm font-medium";
+import { ROW_LINK, ROW_QUIET } from "@/components/ui";
 
 export function AccountsTab({
   accounts,
@@ -137,7 +135,7 @@ function AccountRow({
         <button
           type="button"
           onClick={onEdit}
-          className={LINK}
+          className={ROW_LINK}
           aria-label={`Editar ${account.name}`}
         >
           Editar
@@ -145,7 +143,7 @@ function AccountRow({
         <button
           type="button"
           onClick={() => setDeleting(!deleting)}
-          className={QUIET}
+          className={ROW_QUIET}
           aria-label={`Apagar ${account.name}`}
           aria-expanded={deleting}
         >
@@ -521,7 +519,7 @@ function Categories({
             className="border-line bg-bg rounded-xl border px-2 py-1.5 text-sm"
           />
         </label>
-        <button type="submit" className={LINK}>
+        <button type="submit" className={ROW_LINK}>
           Adicionar
         </button>
       </form>
@@ -583,10 +581,10 @@ function CategoryRow({
             onChange={(e) => setRenaming(e.target.value)}
             className="border-line bg-bg flex-1 rounded-xl border px-2 py-1"
           />
-          <button type="submit" className={LINK}>
+          <button type="submit" className={ROW_LINK}>
             Salvar
           </button>
-          <button type="button" onClick={() => setRenaming(null)} className={QUIET}>
+          <button type="button" onClick={() => setRenaming(null)} className={ROW_QUIET}>
             Cancelar
           </button>
         </form>
@@ -612,7 +610,7 @@ function CategoryRow({
                   : `${category.name} saiu dos totais de gasto e receita.`,
               )
             }
-            className={QUIET}
+            className={ROW_QUIET}
             aria-label={`Fora dos totais: ${category.name}`}
           >
             {category.neutral ? "Contar" : "Não contar"}
@@ -620,7 +618,7 @@ function CategoryRow({
           <button
             type="button"
             onClick={() => setRenaming(category.name)}
-            className={LINK}
+            className={ROW_LINK}
             aria-label={`Renomear ${category.name}`}
           >
             Renomear
@@ -633,7 +631,7 @@ function CategoryRow({
                 `${category.name} apagada: os lançamentos foram para a categoria de sobra.`,
               )
             }
-            className={QUIET}
+            className={ROW_QUIET}
             aria-label={`Apagar ${category.name}`}
           >
             Apagar

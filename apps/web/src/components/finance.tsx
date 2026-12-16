@@ -4,6 +4,7 @@ import type { CurrencyCode } from "@/lib/format";
 import { formatMoney, formatPercent, isNegative } from "@/lib/format";
 
 import { ImportIcon } from "./icons";
+import { BTN_ACCENT, BTN_PANEL, BTN_SECONDARY, CARD } from "./ui";
 
 /** Ganho/perda: cor + seta + texto para leitor de tela (nunca só cor). */
 export function SignedMoney({
@@ -70,23 +71,14 @@ export function EmptyPortfolio() {
         mão. Para o dinheiro do dia a dia, use Finanças.
       </p>
       <div className="mt-8 flex flex-wrap gap-3">
-        <Link
-          href="/importar"
-          className="bg-accent text-on-accent focus-visible:outline-accent inline-flex items-center gap-2 rounded-full px-5 py-3 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
-        >
+        <Link href="/importar" className={BTN_ACCENT}>
           <ImportIcon className="size-4" />
           Importar investimentos
         </Link>
-        <Link
-          href="/renda-fixa?novo=1"
-          className="border-panel-line text-on-panel hover:bg-panel-line/40 focus-visible:outline-accent inline-flex items-center rounded-full border px-5 py-3 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
-        >
+        <Link href="/renda-fixa?novo=1" className={BTN_PANEL}>
           Cadastrar renda fixa ou conta
         </Link>
-        <Link
-          href="/financas"
-          className="border-panel-line text-on-panel hover:bg-panel-line/40 focus-visible:outline-accent inline-flex items-center rounded-full border px-5 py-3 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
-        >
+        <Link href="/financas" className={BTN_PANEL}>
           Anotar gastos do dia a dia
         </Link>
       </div>
@@ -106,10 +98,7 @@ export function EmptyPortfolio() {
  */
 export function InvestInvite() {
   return (
-    <section
-      aria-labelledby="invest-invite"
-      className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6"
-    >
+    <section aria-labelledby="invest-invite" className={CARD}>
       <h2 id="invest-invite" className="font-display text-lg font-semibold">
         Quer acompanhar seus investimentos também?
       </h2>
@@ -118,17 +107,11 @@ export function InvestInvite() {
         patrimônio aqui na Visão geral.
       </p>
       <div className="flex flex-wrap gap-3">
-        <Link
-          href="/importar"
-          className="bg-accent text-on-accent focus-visible:outline-brand inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
-        >
+        <Link href="/importar" className={`${BTN_ACCENT} focus-visible:outline-brand!`}>
           <ImportIcon className="size-4" />
           Importar investimentos
         </Link>
-        <Link
-          href="/renda-fixa?novo=1"
-          className="border-line hover:bg-mist focus-visible:outline-brand inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
-        >
+        <Link href="/renda-fixa?novo=1" className={BTN_SECONDARY}>
           Cadastrar renda fixa
         </Link>
       </div>

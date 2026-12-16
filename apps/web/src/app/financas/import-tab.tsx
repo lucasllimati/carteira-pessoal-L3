@@ -13,6 +13,7 @@ import { count, pick } from "@/lib/plural";
 
 import { BatchImport } from "./batch-import";
 import type { TabName } from "./finance-view";
+import { CARD, ROW_ACTION } from "@/components/ui";
 
 const dateTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
 
@@ -53,7 +54,7 @@ export function ImportTab({
 
   if (active.length === 0) {
     return (
-      <section className="bg-surface flex flex-col items-start gap-4 rounded-2xl p-5 sm:p-6">
+      <section className={`${CARD} items-start`}>
         <h2 className="font-display text-lg font-semibold">Primeiro, a conta</h2>
         <p className="text-muted text-sm">O extrato entra numa conta cadastrada.</p>
         <button type="button" onClick={() => onOpen("accounts")} className={PRIMARY}>
@@ -214,7 +215,7 @@ export function ImportTab({
           />
         )}
         {preview && !preview.needs_mapping && !changing && (
-          <div className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6">
+          <div className={CARD}>
             {preview.origin === "table" && (
               <button
                 type="button"
@@ -392,7 +393,7 @@ export function ImportTab({
                           });
                       });
                     }}
-                    className="border-line hover:bg-mist focus-visible:outline-brand rounded-full border px-3 py-1.5 font-medium focus-visible:outline-2"
+                    className={ROW_ACTION}
                   >
                     Desfazer
                   </button>
@@ -460,7 +461,7 @@ function MappingForm({
   return (
     <form
       aria-label="Colunas da planilha"
-      className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6"
+      className={CARD}
       onSubmit={(e) => {
         e.preventDefault();
         onChoose({

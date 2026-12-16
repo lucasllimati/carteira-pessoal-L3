@@ -35,8 +35,6 @@ const QUANTITY_HELP: Record<CorporateEventKind, string> = {
 const COST_HELP =
   "Bonificação: o valor por ação que a empresa informa no aviso aos acionistas. Subscrição: o preço pago por ação ou cota.";
 
-const SECONDARY = BTN_SECONDARY;
-
 /** Eventos da B3 em Lançamentos: lista, custo pendente e cadastro manual. */
 export function EventsSection({
   hidden,
@@ -74,7 +72,7 @@ export function EventsSection({
             certo.
           </p>
         </div>
-        <button type="button" onClick={() => setCreating(true)} className={SECONDARY}>
+        <button type="button" onClick={() => setCreating(true)} className={BTN_SECONDARY}>
           Novo evento
         </button>
       </div>

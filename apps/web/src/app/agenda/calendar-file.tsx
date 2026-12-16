@@ -6,6 +6,7 @@ import { PRIMARY } from "@/components/trade-form";
 import type { AgendaItem, AgendaKind } from "@/lib/agenda";
 import { AGENDA_KIND_LABEL, toIcs } from "@/lib/agenda";
 import { formatMoney } from "@/lib/format";
+import { CARD } from "@/components/ui";
 
 const KINDS = Object.keys(AGENDA_KIND_LABEL) as AgendaKind[];
 
@@ -34,10 +35,7 @@ export function CalendarFile({ items }: { items: AgendaItem[] }) {
     });
 
   return (
-    <section
-      aria-labelledby="agenda-arquivo"
-      className="bg-surface flex flex-col gap-4 rounded-2xl p-5"
-    >
+    <section aria-labelledby="agenda-arquivo" className={CARD}>
       <div>
         <h2 id="agenda-arquivo" className="font-display text-lg font-semibold">
           Levar para o calendário

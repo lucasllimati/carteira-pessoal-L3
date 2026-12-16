@@ -12,8 +12,7 @@ import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
 import { count, pick } from "@/lib/plural";
 
 import { RuleSuggestions } from "./suggestions";
-
-const QUIET = "text-muted hover:bg-mist rounded-full px-3 py-1 text-sm font-medium";
+import { ROW_QUIET } from "@/components/ui";
 
 /**
  * Regras de categoria (Finanças F3c): "descrição contém X" leva à categoria Y, só numa
@@ -199,7 +198,7 @@ function RuleList({
               ) : (
                 <button
                   type="button"
-                  className={QUIET}
+                  className={ROW_QUIET}
                   aria-expanded={editing === rule.id}
                   aria-label={`Ajustar a regra ${rule.pattern}`}
                   onClick={() => setEditing(editing === rule.id ? null : rule.id)}
@@ -420,10 +419,10 @@ function RuleForm({
         <button type="submit" disabled={busy} className={PRIMARY}>
           {current ? "Salvar regra" : "Criar regra"}
         </button>
-        <button type="button" disabled={busy} onClick={test} className={QUIET}>
+        <button type="button" disabled={busy} onClick={test} className={ROW_QUIET}>
           Testar
         </button>
-        <button type="button" disabled={busy} onClick={onCancel} className={QUIET}>
+        <button type="button" disabled={busy} onClick={onCancel} className={ROW_QUIET}>
           Cancelar
         </button>
         {current && (

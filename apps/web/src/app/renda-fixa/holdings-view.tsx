@@ -22,6 +22,7 @@ import { formatDate, formatMoney, formatPercent } from "@/lib/format";
 
 import { FgcCard } from "./fgc-card";
 import { MaturityCard } from "./maturity-card";
+import { BTN_ACCENT, BTN_PANEL, TILE } from "@/components/ui";
 
 const CURRENCIES: CurrencyCode[] = ["BRL", "USD"];
 
@@ -133,17 +134,10 @@ function EmptyHoldings({ onCreate }: { onCreate: () => void }) {
         <li>CDBs e Tesouro do extrato de Movimentação da B3 entram sozinhos em Importar.</li>
       </ul>
       <div className="mt-6 flex flex-wrap gap-3">
-        <button
-          type="button"
-          onClick={onCreate}
-          className="bg-accent text-on-accent rounded-full px-5 py-2.5 text-sm font-semibold"
-        >
+        <button type="button" onClick={onCreate} className={BTN_ACCENT}>
           Cadastrar investimento
         </button>
-        <Link
-          href="/importar"
-          className="border-panel-line text-on-panel hover:bg-panel-line/40 rounded-full border px-5 py-2.5 text-sm font-semibold"
-        >
+        <Link href="/importar" className={BTN_PANEL}>
           Importar extrato da B3
         </Link>
       </div>
@@ -222,7 +216,7 @@ function CurrencyGroup({
             {formatMoney(sum(outside, "current_value"), currency, hidden)}
           </dd>
         </div>
-        <div className="bg-surface flex flex-col gap-1 rounded-2xl p-4 sm:p-5">
+        <div className={TILE}>
           {/* Só o que está no patrimônio: a reserva mostra o rendimento dela ao lado. */}
           <dt className="text-muted text-sm">Rendimento no patrimônio</dt>
           <dd className="font-display text-2xl font-semibold tabular-nums">
@@ -233,7 +227,7 @@ function CurrencyGroup({
             />
           </dd>
         </div>
-        <div className="bg-surface flex flex-col gap-1 rounded-2xl p-4 sm:p-5">
+        <div className={TILE}>
           <dt className="text-muted text-sm">Na reserva</dt>
           <dd className="font-display text-2xl font-semibold tabular-nums">
             {formatMoney(sum(reserve, "current_value"), currency, hidden)}

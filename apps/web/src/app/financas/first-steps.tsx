@@ -7,6 +7,7 @@ import * as api from "@/lib/api";
 import { firstSteps } from "@/lib/finance";
 
 import type { TabName } from "./finance-view";
+import { CARD } from "@/components/ui";
 
 const DISMISSED = "carteira:finance-first-steps";
 
@@ -56,10 +57,7 @@ export function FirstSteps({
   if (!next) return null;
   const done = steps.filter((step) => step.done).length;
   return (
-    <section
-      aria-labelledby="primeiros-passos"
-      className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6"
-    >
+    <section aria-labelledby="primeiros-passos" className={CARD}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="primeiros-passos" className="font-display text-lg font-semibold">
           Primeiros passos · {done} de {steps.length}

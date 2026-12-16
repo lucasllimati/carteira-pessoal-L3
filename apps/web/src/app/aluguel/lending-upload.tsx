@@ -7,6 +7,7 @@ import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
 import * as api from "@/lib/api";
 import { batchLimit } from "@/lib/brokerage";
 import { fileProblems, savedMessage, sheetNotes } from "@/lib/lending";
+import { CARD } from "@/components/ui";
 
 type Done = { message: string; notes: string[] };
 
@@ -56,10 +57,7 @@ export function LendingUpload({
   }
 
   return (
-    <section
-      aria-labelledby={`${id}-title`}
-      className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6"
-    >
+    <section aria-labelledby={`${id}-title`} className={CARD}>
       <div>
         <h2 id={`${id}-title`} className="font-display text-lg font-semibold">
           Enviar notas de empréstimo (PDF)

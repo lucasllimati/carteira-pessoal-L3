@@ -8,11 +8,9 @@ import { usePortfolio } from "@/components/portfolio-provider";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import { createPasskey, passkeyErrorMessage, passkeysSupported } from "@/lib/passkeys";
-import { BTN_PRIMARY, BTN_SECONDARY } from "@/components/ui";
+import { BTN_PRIMARY, BTN_SECONDARY, CARD } from "@/components/ui";
 import { Pulse } from "@/components/card";
 
-const BUTTON = BTN_SECONDARY;
-const PRIMARY = BTN_PRIMARY;
 const INPUT =
   "border-line bg-bg focus-visible:outline-brand w-full rounded-xl border px-3.5 py-2.5 text-base focus-visible:outline-2 sm:text-sm";
 const LINK =
@@ -116,10 +114,7 @@ export function PasskeysCard({ askCode }: { askCode: boolean }) {
 
   const passkeys = state.kind === "ready" ? state.data : [];
   return (
-    <section
-      aria-labelledby={`${id}-title`}
-      className="bg-surface flex flex-col gap-3 rounded-2xl p-5 sm:p-6"
-    >
+    <section aria-labelledby={`${id}-title`} className={CARD}>
       <h2 id={`${id}-title`} className="font-display text-lg font-semibold">
         Passkeys
       </h2>
@@ -182,7 +177,7 @@ export function PasskeysCard({ askCode }: { askCode: boolean }) {
           <div className="flex flex-col gap-2">
             <button
               type="button"
-              className={`${PRIMARY} self-start`}
+              className={`${BTN_PRIMARY} self-start`}
               disabled={!supported}
               onClick={() => go({ kind: "add" })}
             >
@@ -253,7 +248,7 @@ export function PasskeysCard({ askCode }: { askCode: boolean }) {
               </p>
             )}
             <div className="flex flex-wrap gap-2">
-              <button type="submit" className={PRIMARY} disabled={!ready || busy}>
+              <button type="submit" className={BTN_PRIMARY} disabled={!ready || busy}>
                 {busy
                   ? "Aguarde…"
                   : step.kind === "add"
@@ -262,7 +257,7 @@ export function PasskeysCard({ askCode }: { askCode: boolean }) {
                       ? "Salvar nome"
                       : "Remover passkey"}
               </button>
-              <button type="button" className={BUTTON} onClick={() => go({ kind: "idle" })}>
+              <button type="button" className={BTN_SECONDARY} onClick={() => go({ kind: "idle" })}>
                 Cancelar
               </button>
             </div>

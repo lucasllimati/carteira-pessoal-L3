@@ -8,6 +8,7 @@ import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import { portfolioFirstSteps } from "@/lib/portfolio-steps";
 import { ownerTag } from "@/lib/start-screen";
+import { CARD } from "./ui";
 
 const DISMISSED = "carteira:portfolio-first-steps";
 const CHECKED = "carteira:portfolio-checked";
@@ -59,10 +60,7 @@ export function PortfolioFirstSteps({ classTargets }: { classTargets: boolean })
   if (!next) return null;
   const done = steps.filter((step) => step.done).length;
   return (
-    <section
-      aria-labelledby="primeiros-passos-carteira"
-      className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6"
-    >
+    <section aria-labelledby="primeiros-passos-carteira" className={CARD}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="primeiros-passos-carteira" className="font-display text-lg font-semibold">
           Primeiros passos · {done} de {steps.length}

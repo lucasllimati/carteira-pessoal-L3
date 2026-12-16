@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { BTN_SECONDARY } from "./ui";
 
 /** Erro ao carregar um bloco: diz o que houve e oferece tentar de novo, sem sair da tela. */
 export function LoadError({
@@ -30,7 +31,7 @@ export function LoadError({
             setBusy(false);
           }
         }}
-        className="border-line hover:bg-mist focus-visible:outline-brand rounded-full border px-4 py-1.5 font-semibold focus-visible:outline-2 disabled:opacity-60"
+        className={BTN_SECONDARY}
       >
         {busy ? "Tentando…" : "Tentar de novo"}
       </button>

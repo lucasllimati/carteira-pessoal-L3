@@ -6,6 +6,7 @@ import type { RankingKind } from "@/lib/analysis";
 import { rankings } from "@/lib/analysis";
 import type { Position } from "@/lib/api";
 import { formatMoney, formatPercent, toChartNumber } from "@/lib/format";
+import { CARD } from "@/components/ui";
 
 const KINDS: { value: RankingKind; label: string; quotes?: boolean; percent?: boolean }[] = [
   { value: "weight", label: "Mais investidas", percent: true },
@@ -32,10 +33,7 @@ export function RankingsCard({
   const max = Math.max(...items.map((item) => Math.abs(toChartNumber(item.value))), 0);
 
   return (
-    <section
-      aria-labelledby="rankings"
-      className="bg-surface flex flex-col gap-4 rounded-2xl p-5 sm:p-6"
-    >
+    <section aria-labelledby="rankings" className={CARD}>
       <h2 id="rankings" className="font-display text-lg font-semibold">
         Rankings
       </h2>
