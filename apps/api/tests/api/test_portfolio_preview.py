@@ -44,6 +44,7 @@ def test_preview_returns_positions_and_realized_sales_as_decimal_strings() -> No
     assert body["positions"] == [
         {
             "ticker": "ITSA4",
+            "name": None,
             "quantity": "60",
             "average_cost": "10.10",
             "total_cost": "606.00",
@@ -252,6 +253,7 @@ class FakeQuotes:
                 price=Money(Decimal("12.00"), Currency.BRL),
                 day_change_pct=Decimal("0.5"),
                 as_of=datetime(2026, 11, 13, 18, tzinfo=UTC),
+                name="Itaúsa",
             )
         }
 
@@ -278,6 +280,21 @@ def test_without_opt_in_no_quote_is_requested() -> None:
     assert fake.requested == {}
     assert body["quotes_requested"] is False
     assert body["positions"][0]["market_value"] is None
+
+
+def test_the_asset_name_comes_only_with_a_quote() -> None:
+    client, _ = client_with_fake_quotes()
+
+    quoted = client.post(
+        "/portfolio/preview?quotes=true",
+        files={"file": ("carteira.csv", QUOTED_CSV, "text/csv")},
+        headers={"X-Carteira-Client": "web"},
+    ).json()
+    names = {p["ticker"]: p["name"] for p in quoted["positions"]}
+
+    assert names == {"ITSA4": "Itaúsa", "XPTO3": None}
+    plain = upload(client, QUOTED_CSV).json()  # type: ignore[attr-defined]
+    assert [p["name"] for p in plain["positions"]] == [None, None]
 
 
 def test_with_opt_in_positions_get_market_values() -> None:

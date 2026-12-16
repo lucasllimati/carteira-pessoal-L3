@@ -36,6 +36,7 @@ const portfolio = {
   positions: [
     {
       ticker: "ITSA4",
+      name: "Nome do provedor",
       quantity: "100",
       average_cost: "10.00",
       total_cost: "1000.00",
@@ -146,6 +147,8 @@ describe("advisorSummary", () => {
     const summary = advisorSummary(portfolio, watch, "BRL", AT, { withValues: true });
 
     expect(summary.com_valores).toBe(true);
+    // Texto do provedor de cotações nunca vai para o resumo do assessor.
+    expect(JSON.stringify(summary)).not.toContain("Nome do provedor");
     expect(summary.resumo).toEqual({
       ativos_sem_cotacao: 0,
       resultado_com_proventos_pct: "25.00",

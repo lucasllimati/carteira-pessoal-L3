@@ -73,6 +73,8 @@ router = APIRouter(prefix="/portfolio", tags=["portfolio"])
 
 class PositionOut(BaseModel):
     ticker: str
+    # Nome público ("Itaúsa"), que vem com a cotação; sem cotação, nulo.
+    name: str | None = None
     quantity: str
     average_cost: str
     total_cost: str
@@ -441,6 +443,7 @@ def _position_out(
     position, quote = item.position, item.quote
     return PositionOut(
         ticker=position.ticker,
+        name=None if quote is None else quote.name,
         quantity=_quantity(position.quantity),
         average_cost=_amount(position.average_cost),
         total_cost=_amount(position.total_cost),

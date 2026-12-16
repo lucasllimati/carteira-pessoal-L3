@@ -1,5 +1,6 @@
 "use client";
 
+import { AssetName } from "@/components/asset-name";
 import { SignedMoney, SignedPercent } from "@/components/finance";
 import type { Position } from "@/lib/api";
 import { CLASS_LABEL } from "@/lib/classes";
@@ -47,6 +48,7 @@ export function ResultCards({
                 {formatMoney(p.market_value ?? p.total_cost, p.currency, hidden)}
               </span>
             </div>
+            <AssetName name={p.name} ticker={p.ticker} />
             <p className="text-muted mt-1 text-sm tabular-nums">
               {showClass && `${CLASS_LABEL[p.asset_class]}, `}
               {formatQuantity(p.quantity, hidden)} a{" "}
@@ -168,6 +170,7 @@ export function ResultTable({
                   {p.ticker}
                   {p.cost_pending && <CostPending />}
                 </span>
+                <AssetName name={p.name} ticker={p.ticker} />
                 <span className="text-muted block text-xs font-normal whitespace-nowrap tabular-nums">
                   {showClass && `${CLASS_LABEL[p.asset_class]}, `}
                   {formatQuantity(p.quantity, hidden)} a{" "}

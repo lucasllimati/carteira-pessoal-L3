@@ -11,6 +11,7 @@
 - Só o ticker sai da máquina, e só quando o usuário opta por buscar cotações.
   Cookies do provedor nunca são devolvidos (evita correlacionar consultas), proxy/
   .netrc do ambiente são ignorados e o User-Agent é genérico.
+- O nome do ativo vem na mesma resposta da cotação e passa por `display_name`.
 - Limites: até MAX_QUOTED_TICKERS por chamada, prazo total TOTAL_DEADLINE_SECONDS,
   resposta lida em stream até MAX_RESPONSE_BYTES; executores próprios para as cotações,
   os indicadores e o histórico. Prazo estourado nunca é guardado como falha.
@@ -43,6 +44,7 @@ from urllib.parse import quote as url_quote
 import httpx
 
 from carteira.adapters.market_data.yahoo_history import parse_closes, parse_dividends
+from carteira.domain.asset_name import display_name
 from carteira.domain.market import Quote
 from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency, Money
 from carteira.domain.portfolio.classes import crypto_base
@@ -134,6 +136,13 @@ def _ticker_symbol(ticker: str, currency: Currency) -> str:
     return f"{ticker}.SA" if currency is Currency.BRL else ticker
 
 
+def _asset_name(ticker: str, meta: Mapping[str, object]) -> str | None:
+    """Nome público que vem junto com a cotação (nenhum pedido a mais). No par de cripto
+    ("Bitcoin USD"), sem a moeda."""
+    name = display_name(meta.get("longName")) or display_name(meta.get("shortName"))
+    return name.removesuffix(" USD") if name and crypto_base(ticker) is not None else name
+
+
 def _needs_dollar(ticker: str, currency: Currency) -> bool:
     """Cripto na carteira em real: o preço vem em dólar e é convertido aqui."""
     return currency is Currency.BRL and crypto_base(ticker) is not None
@@ -161,6 +170,7 @@ def _in_reais(ticker: str, asset: Quote, dollar: Quote) -> Quote | None:
             price=Money(price.quantize(PRICE_STEP, rounding=ROUND_HALF_EVEN), Currency.BRL),
             day_change_pct=change,
             as_of=min(asset.as_of, dollar.as_of),
+            name=asset.name,
         )
 
 
@@ -498,6 +508,7 @@ class YahooQuoteProvider:
             price=Money(price, currency),
             day_change_pct=change_pct,
             as_of=datetime.fromtimestamp(timestamp, tz=UTC),
+            name=_asset_name(key, meta),
         )
 
     def _download(

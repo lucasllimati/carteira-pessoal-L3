@@ -17,6 +17,8 @@ class Quote:
     price: Money
     day_change_pct: Decimal | None
     as_of: datetime
+    # Nome público do ativo, só para mostrar ao lado do código.
+    name: str | None = None
 
 
 class QuoteProvider(Protocol):

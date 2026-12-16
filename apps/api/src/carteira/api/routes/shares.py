@@ -143,6 +143,7 @@ class SharedSummaryOut(_Picked):
 
 class SharedPositionOut(_Picked):
     ticker: str
+    name: str | None
     asset_class: str
     currency: str
     quantity: str
