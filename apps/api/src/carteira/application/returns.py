@@ -17,7 +17,7 @@ Em dólar, só o S&P 500 compara; os demais valem para o real.
 """
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, localcontext
@@ -107,6 +107,10 @@ class ReturnsYear:
     portfolio: Decimal
     cdi: Decimal | None
     gain: Gain = _NO_GAIN
+    ipca: Decimal | None = None
+    ibovespa: Decimal | None = None
+    dollar: Decimal | None = None
+    sp500: Decimal | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -145,13 +149,25 @@ def _benchmark_rates(
     return cdi, ipca
 
 
+def _index_years(days: list[date], values: list[Decimal | None]) -> dict[int, Decimal]:
+    """% do índice em cada ano, nos dias da carteira. Índice que começa depois dela não
+    compara: o primeiro ano dele seria menor que o da carteira."""
+    if not values or values[0] is None:
+        return {}
+    points = [
+        ReturnPoint(d, v, Decimal(0)) for d, v in zip(days, values, strict=True) if v is not None
+    ]
+    return {y.year: y.pct for y in yearly_returns(points)}
+
+
 def _months_and_years(
     whole: list[ReturnPoint],
     rates: dict[date, Decimal],
     series: tuple[list[ValuePoint], dict[date, Flows]],
+    indexes: Mapping[str, list[Decimal | None]],
 ) -> tuple[list[ReturnsMonth], list[ReturnsYear]]:
     """Meses e anos do histórico inteiro, com o CDI do mesmo período (quando cobre) e o
-    ganho em dinheiro."""
+    ganho em dinheiro; nos anos, também os outros índices (`indexes`, nos mesmos dias)."""
     days = [p.day for p in whole]
     cdi = rate_index(days, rates) if rates else [None] * len(days)
     cdi_points = (
@@ -163,6 +179,7 @@ def _months_and_years(
     cdi_years = {y.year: y.pct for y in yearly_returns(cdi_points)}
     gain_months = {g.month: Gain(g.gain, g.income) for g in monthly_gains(*series)}
     gain_years = {g.year: Gain(g.gain, g.income) for g in yearly_gains(*series)}
+    by_year = {key: _index_years(days, values) for key, values in indexes.items()}
     return (
         [
             ReturnsMonth(
@@ -171,7 +188,13 @@ def _months_and_years(
             for m in monthly_returns(whole)
         ],
         [
-            ReturnsYear(y.year, y.pct, cdi_years.get(y.year), gain_years.get(y.year, _NO_GAIN))
+            ReturnsYear(
+                y.year,
+                y.pct,
+                cdi_years.get(y.year),
+                gain_years.get(y.year, _NO_GAIN),
+                **{key: years.get(y.year) for key, years in by_year.items()},
+            )
             for y in yearly_returns(whole)
         ],
     )
@@ -185,28 +208,35 @@ def _period_gain(points: list[ValuePoint], flows: dict[date, Flows]) -> Gain:
         )
 
 
-def _market_indexes(
-    sources: value_history_cases.Sources, currency: Currency, days: list[date], today: date
-) -> dict[str, list[Decimal | None]]:
-    """Ibovespa, dólar e S&P 500 em base 100, na moeda da carteira (em dólar, só o S&P).
+def _market_closes(
+    sources: value_history_cases.Sources, currency: Currency, days: Sequence[date], today: date
+) -> dict[str, dict[date, Decimal]]:
+    """Fechamentos dos índices na moeda da série: Ibovespa e dólar só em reais, S&P 500
+    nas duas (em reais, convertido pelo dólar do dia).
+
     Sem cotações ligadas, nada é pedido. Os símbolos são fixos: nada da pessoa sai."""
-    empty: list[Decimal | None] = [None] * len(days)
-    result = {"ibovespa": empty, "dollar": empty, "sp500": empty}
     if sources.history is None:
-        return result
+        return {}
     in_reais = currency is Currency.BRL
     wanted: dict[str, tuple[Currency, date | None]] = {SP500: (Currency.USD, None)}
     if in_reais:
         wanted |= {IBOVESPA: (Currency.BRL, None), DOLLAR: (Currency.BRL, None)}
     closes = closes_for(sources.prices, sources.history, wanted, days, today)
     sp500 = closes.get(SP500, {})
-    if in_reais:
-        rates = closes.get(DOLLAR, {})
-        sp500 = converted_closes(sp500, rates)
-        result["ibovespa"] = close_index(days, closes.get(IBOVESPA, {}))
-        result["dollar"] = close_index(days, rates)
-    result["sp500"] = close_index(days, sp500)
-    return result
+    if not in_reais:
+        return {"sp500": sp500}
+    rates = closes.get(DOLLAR, {})
+    return {
+        "ibovespa": closes.get(IBOVESPA, {}),
+        "dollar": rates,
+        "sp500": converted_closes(sp500, rates),
+    }
+
+
+def _market_indexes(
+    closes: Mapping[str, Mapping[date, Decimal]], days: Sequence[date]
+) -> dict[str, list[Decimal | None]]:
+    return {key: close_index(days, closes.get(key, {})) for key in ("ibovespa", "dollar", "sp500")}
 
 
 def _in_dollars(entries: list[LedgerEntry]) -> bool:
@@ -286,9 +316,16 @@ def load_returns(
     days = [p.day for p in portfolio]
     cdi = rate_index(days, rates) if rates else [None] * len(days)
     ipca = monthly_index(days, monthly) if monthly else [None] * len(days)
-    markets = _market_indexes(sources, currency, days, today)
+    every_day = [p.day for p in whole]
+    # Uma leitura só, com todos os dias: o período escolhido é parte deles.
+    closes = _market_closes(sources, currency, every_day, today)
+    markets = _market_indexes(closes, days)
     ibovespa, dollar, sp500 = (markets[key] for key in ("ibovespa", "dollar", "sp500"))
-    months, years = _months_and_years(whole, rates, (points, flows))
+    indexes: dict[str, list[Decimal | None]] = {
+        "ipca": monthly_index(every_day, monthly) if monthly else [None] * len(every_day),
+        **_market_indexes(closes, every_day),
+    }
+    months, years = _months_and_years(whole, rates, (points, flows), indexes)
     in_period = points if since is None else [p for p in points if p.point_date >= since]
     return Returns(
         points=[

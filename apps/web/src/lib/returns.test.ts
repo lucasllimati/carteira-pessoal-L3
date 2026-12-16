@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
 
 import type { PortfolioReturns } from "./api";
-import { annualized, gainSummary, indexPct, monthGrid, periodStart, shareOfCdi } from "./returns";
+import {
+  annualized,
+  formatPoints,
+  gainSummary,
+  indexPct,
+  monthGrid,
+  periodStart,
+  shareOfCdi,
+  yearComparisons,
+} from "./returns";
 
 describe("periodStart", () => {
   it("goes back one or five years, or keeps everything", () => {
@@ -109,5 +118,38 @@ describe("gainSummary", () => {
 
   it("sem série não há resumo", () => {
     expect(gainSummary({ ...data, period_gain: null, points: [] }, "2026-12-12")).toBeNull();
+  });
+});
+
+describe("yearComparisons", () => {
+  const year = (year: number, portfolio: string, rest = {}) => ({
+    year,
+    portfolio,
+    cdi: null,
+    gain: "0.00",
+    income: "0.00",
+    ...rest,
+  });
+
+  it("diz quantos pontos a carteira ficou acima ou abaixo de cada índice escolhido", () => {
+    const rows = yearComparisons(
+      [
+        year(2025, "8.00", { cdi: "10.50", ibovespa: "-2.00", sp500: "5.00" }),
+        year(2026, "12.00", { cdi: "10.00", ibovespa: null }),
+      ],
+      ["portfolio", "cdi", "ibovespa"],
+    );
+    expect(rows.map((r) => r.year)).toEqual([2026, 2025]);
+    expect(rows[0].indexes).toEqual({ cdi: { pct: "10.00", ahead: "2.00" } });
+    expect(rows[1].indexes).toEqual({
+      cdi: { pct: "10.50", ahead: "-2.50" },
+      ibovespa: { pct: "-2.00", ahead: "10.00" },
+    });
+  });
+
+  it("escreve a diferença em pontos percentuais", () => {
+    expect(formatPoints("2.00", false)).toBe("+2,00 p.p.");
+    expect(formatPoints("-2.50", false)).toBe("-2,50 p.p.");
+    expect(formatPoints("2.00", true)).not.toMatch(/2/);
   });
 });

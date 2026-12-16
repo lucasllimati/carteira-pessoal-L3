@@ -1208,13 +1208,19 @@ export type PortfolioReturns = {
    * em dinheiro: valorização, vendas e proventos (aporte não conta), com a parte dos proventos.
    */
   months: ({ month: string; portfolio: string; cdi: string | null } & ReturnsGain)[];
-  years: ({ year: number; portfolio: string; cdi: string | null } & ReturnsGain)[];
+  years: ReturnsYear[];
   max_drawdown: string;
   /** % no período (`null` sem dado do índice). */
   totals: Partial<Record<ReturnsBenchmark, string | null>>;
   /** Ganho em dinheiro no período pedido (`null` sem série). */
   period_gain: ReturnsGain | null;
 };
+
+/** % do ano da carteira e de cada índice, nos mesmos dias (`null` sem dado do índice). */
+export type ReturnsYear = { year: number; portfolio: string; cdi: string | null } & Partial<
+  Record<Exclude<ReturnsBenchmark, "portfolio" | "cdi">, string | null>
+> &
+  ReturnsGain;
 
 /** Ganho em dinheiro (string decimal na moeda da carteira) e a parte dele que veio de proventos. */
 export type ReturnsGain = { gain: string; income: string };
