@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.83.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.82.0...v1.83.0) (2026-12-16)
+
+
+### Features
+
+* **analysis:** show how the portfolio changed since a past date ([b5f3274](https://github.com/lucasllimati/carteira-pessoal-L3/commit/b5f3274e0517bc858721513e65fed06039f43742))
+* **portfolio:** show the asset name next to its code ([9d51418](https://github.com/lucasllimati/carteira-pessoal-L3/commit/9d5141866715fdbdfbd7df71933c3e1f1801a7c0))
+* **portfolio:** show the asset name next to its code ([119131e](https://github.com/lucasllimati/carteira-pessoal-L3/commit/119131ec6816a43095616f756c6da15003913afd))
+* **returns:** compare each year with every index ([76fe3ba](https://github.com/lucasllimati/carteira-pessoal-L3/commit/76fe3ba812eeafdacd8ba532a6b1e561c976dd27))
+* **summary:** add a weekly summary screen ([4b68eb6](https://github.com/lucasllimati/carteira-pessoal-L3/commit/4b68eb61f0f4c79ae9d054b3766aacedf3ecbf3c))
+* **summary:** add a weekly summary screen ([a9568af](https://github.com/lucasllimati/carteira-pessoal-L3/commit/a9568afdd19b0a98eb5484cd6ef0b083a5e2a17f))
+
 ## [1.82.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.81.0...v1.82.0) (2026-12-16)
 
 
