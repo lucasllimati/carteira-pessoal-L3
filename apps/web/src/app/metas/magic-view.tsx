@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 
+import { ContributionPlanCard } from "@/components/contribution-plan-card";
 import { GoalTypes } from "@/components/goal-types";
 import { QuotesInvite } from "@/components/quotes-invite";
 import { CurrencySwitch } from "@/components/currency-switch";
@@ -41,13 +42,20 @@ const FIELD =
   "border-line bg-bg focus-visible:outline-brand rounded-full border px-3.5 py-1.5 text-sm focus-visible:outline-2";
 
 export function MagicView() {
-  const { quotes } = usePortfolio();
+  const { quotes, hidden } = usePortfolio();
   const load = useCallback(() => api.getMagicNumber(quotes), [quotes]);
   const { state, reload } = useResource(load);
 
   if (state.kind === "loading") return <Skeleton />;
   if (state.kind === "error") return <LoadError message={state.message} onRetry={reload} />;
-  if (state.data.assets.length === 0) return <EmptyPortfolio />;
+  if (state.data.assets.length === 0)
+    return (
+      <div className="flex flex-col gap-6">
+        <EmptyPortfolio />
+        {/* Quem só tem renda fixa também combina um aporte. */}
+        <ContributionPlanCard currency="BRL" hidden={hidden} />
+      </div>
+    );
   return <Report report={state.data} reload={reload} />;
 }
 
@@ -143,6 +151,8 @@ function Report({ report, reload }: { report: MagicReport; reload: () => Promise
       </div>
 
       <Summary assets={inCurrency} basis={basis} currency={currency} hidden={hidden} />
+
+      <ContributionPlanCard currency={currency} hidden={hidden} />
 
       <ContributionCard
         key={currency}

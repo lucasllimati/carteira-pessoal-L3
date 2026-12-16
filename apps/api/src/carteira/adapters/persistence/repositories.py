@@ -40,6 +40,7 @@ from carteira.adapters.persistence.models import (
     BrokerageNoteFeeRow,
     BrokerageNoteRow,
     ConcentrationLimitRow,
+    ContributionPlanRow,
     CorporateEventRow,
     DarfPaymentRow,
     FinanceAccountRow,
@@ -336,6 +337,7 @@ _ScopedTable = (
     | type[AllocationTargetRow]
     | type[AssetSettingsRow]
     | type[AssetGoalRow]
+    | type[ContributionPlanRow]
     | type[IncomeEventRow]
     | type[IncomeAutoDismissalRow]
     | type[IncomeAnnouncementRow]
@@ -1682,6 +1684,39 @@ class AssetGoalRepository(_PortfolioScoped):
             for step in steps
         )
         self._session.flush()
+
+
+class ContributionPlanRepository(_PortfolioScoped):
+    """Aporte mensal planejado da carteira, uma linha por mudança de plano."""
+
+    def list_rows(self, user_id: uuid.UUID) -> Sequence[ContributionPlanRow]:
+        return self._session.scalars(
+            select(ContributionPlanRow)
+            .where(self._owned(ContributionPlanRow, user_id))
+            .order_by(
+                ContributionPlanRow.portfolio_id,
+                ContributionPlanRow.currency,
+                ContributionPlanRow.start_month,
+            )
+        ).all()
+
+    def set(self, user_id: uuid.UUID, currency: str, start: date, amount: Decimal) -> None:
+        """Vale de `start` em diante; mudar de novo no mesmo mês troca o valor."""
+        self._session.execute(
+            insert(ContributionPlanRow)
+            .values(
+                user_id=user_id,
+                portfolio_id=self._target,
+                currency=currency,
+                start_month=start,
+                monthly_amount=amount,
+            )
+            .on_conflict_do_update(
+                index_elements=["portfolio_id", "currency", "start_month"],
+                set_={"monthly_amount": amount, "updated_at": func.now()},
+                where=ContributionPlanRow.user_id == user_id,
+            )
+        )
 
 
 class WatchlistRepository:

@@ -231,6 +231,24 @@ def value_marks(entries: Iterable[HoldingEntry], currency: Currency) -> list[Hol
     return marks
 
 
+def cash_moves(entries: Iterable[HoldingEntry], currency: Currency) -> list[tuple[date, Decimal]]:
+    """Dinheiro que entrou (+) e saiu (-), para o aporte do mês.
+
+    Saldo informado, inclusive o de partida, não é dinheiro novo. O resgate conta pelo
+    valor, mesmo sem a aplicação conhecida: quem reaplica o mesmo dinheiro fica no zero.
+    O encerramento sem valor sai pelo último valor conhecido: se o título pagou juros que
+    ninguém informou e tudo foi reaplicado, os juros aparecem como dinheiro novo (informar
+    o saldo no dia do vencimento resolve).
+    """
+    moves: list[tuple[date, Decimal]] = []
+    for step in _steps(entries, currency):
+        if step.entry.kind is HoldingEntryKind.DEPOSIT:
+            moves.append((step.entry.entry_date, step.deposited))
+        elif step.entry.kind is not HoldingEntryKind.BALANCE and step.withdrawn:
+            moves.append((step.entry.entry_date, -step.withdrawn))
+    return moves
+
+
 @dataclass(frozen=True, slots=True)
 class MonthYield:
     month: YearMonth

@@ -189,12 +189,18 @@ class PortfolioRow(_Timestamps, Base):
             postgresql_where=text("is_main"),
         ),
         CheckConstraint("char_length(name) BETWEEN 1 AND 60", name="name_length"),
+        CheckConstraint(
+            "exterior_target_pct IS NULL OR exterior_target_pct BETWEEN 0 AND 100",
+            name="exterior_target_pct_range",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     name: Mapped[str] = mapped_column(String(60))
     is_main: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    # Meta (%) da parte em dólar (exterior); o resto é Brasil. Vazio = sem meta.
+    exterior_target_pct: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
 
 
 class ImportRow(_Timestamps, Base):
@@ -427,6 +433,32 @@ class AssetGoalRow(_Timestamps, Base):
     target: Mapped[Decimal] = mapped_column(Numeric(28, 10), primary_key=True)
     currency: Mapped[str] = mapped_column(String(3))
     kind: Mapped[str] = mapped_column(String(8))
+
+
+class ContributionPlanRow(_Timestamps, Base):
+    """Quanto a pessoa quer aportar por mês na carteira, a partir de `start_month`.
+
+    Uma linha por mudança de plano: os meses passados seguem com o que foi combinado.
+    Zero = sem plano daquele mês em diante. O que foi feito não é gravado: vem do ledger
+    e dos investimentos pelo valor.
+    """
+
+    __tablename__ = "contribution_plans"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["user_id", "portfolio_id"], ["portfolios.user_id", "portfolios.id"], ondelete="CASCADE"
+        ),
+        Index(None, "user_id", "portfolio_id"),
+        CheckConstraint(f"currency IN {_CURRENCIES}", name="currency_valid"),
+        CheckConstraint("monthly_amount >= 0", name="monthly_amount_not_negative"),
+        CheckConstraint("EXTRACT(DAY FROM start_month) = 1", name="start_month_first_day"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    portfolio_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    currency: Mapped[str] = mapped_column(String(3), primary_key=True)
+    start_month: Mapped[date] = mapped_column(Date, primary_key=True)
+    monthly_amount: Mapped[Decimal] = mapped_column(Numeric(20, 2))
 
 
 class PortfolioShareRow(_Timestamps, Base):

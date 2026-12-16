@@ -20,6 +20,7 @@ TABLES = {
     "trades",
     "user_asset_classes",
     "allocation_targets",
+    "contribution_plans",
     "income_events",
     "audit_events",
     "corporate_events",

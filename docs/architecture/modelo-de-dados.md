@@ -18,6 +18,7 @@ erDiagram
     portfolios ||--o{ allocation_targets : "define"
     portfolios ||--o{ user_asset_settings : "define"
     portfolios ||--o{ asset_goals : "persegue"
+    portfolios ||--o{ contribution_plans : "combina"
     portfolios ||--o{ brokerage_notes : "recebe"
     users ||--o{ brokerage_notes : "aplica"
     portfolios ||--o{ lending_settlements : "recebe"
@@ -137,13 +138,14 @@ Carteiras de uma pessoa (desde a 0010, ADR 0009). Os dados de investimento são 
 | user_id | UUID | não | P3 | Dono (FK, cascade) |
 | name | VARCHAR(60) | não | P2 | Nome dado pela pessoa (1 a 60 caracteres, check) |
 | is_main | BOOLEAN | não | P3 | Carteira principal (a do imposto) |
+| exterior_target_pct | NUMERIC(5,2) | sim | P3 | Meta (%) da carteira no exterior, isto é, em dólar (desde a 0050; 0 a 100, check); vazio = sem meta. Exportação v33 |
 | created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
 
 - **Únicos:** `uq_portfolios__user_id_id` (alvo das FKs compostas) e o índice único parcial `uq_portfolios__user_id_main` em `(user_id) WHERE is_main` (uma principal por pessoa).
 - **Importação da mesma carteira (desde a 0012):** `trades`, `income_events`, `corporate_events` e `holding_entries` apontam para a importação por `(portfolio_id, import_id) → imports (portfolio_id, id)` (`uq_imports__portfolio_id_id`); desfazer uma importação nunca apaga linha de outra carteira. Em `trades` é `ON DELETE SET NULL (import_id)`: só a importação é anulada, a carteira fica.
 - **Tetos:** os limites de itens (50 mil lançamentos, 50 mil proventos, 10 mil eventos, 500 investimentos, 50 mil movimentos) valem para a pessoa, somando as carteiras.
 - **Reserva:** só investimentos da principal podem ser da reserva de emergência (a API recusa noutra carteira).
-- **Por carteira:** `imports`, `trades`, `income_events`, `income_auto_dismissals`, `income_announcements`, `corporate_events`, `holdings`, `holding_entries`, `allocation_targets`, `user_asset_settings`, `asset_goals`, `brokerage_notes`, `brokerage_note_fees`, `lending_settlements`, `import_exclusions` e `portfolio_shares` têm `portfolio_id` com FK composta `(user_id, portfolio_id) → portfolios(user_id, id)` em cascata: apagar a carteira apaga tudo dela, e uma linha nunca aponta para a carteira de outra pessoa.
+- **Por carteira:** `imports`, `trades`, `income_events`, `income_auto_dismissals`, `income_announcements`, `corporate_events`, `holdings`, `holding_entries`, `allocation_targets`, `user_asset_settings`, `asset_goals`, `contribution_plans`, `brokerage_notes`, `brokerage_note_fees`, `lending_settlements`, `import_exclusions` e `portfolio_shares` têm `portfolio_id` com FK composta `(user_id, portfolio_id) → portfolios(user_id, id)` em cascata: apagar a carteira apaga tudo dela, e uma linha nunca aponta para a carteira de outra pessoa.
 - **Por pessoa:** `concentration_limits`, `user_asset_classes`, `user_asset_profiles`, `ticker_aliases`, `watchlist_items`, `reserve_goals`, `tax_opening_losses`, `darf_payments`, `financial_goals`, `objectives`, as tabelas de Finanças, `audit_events`, sessões e 2FA.
 - **LGPD:** exportação v8 lista as carteiras e marca cada linha com `portfolio_id`; apagar a conta apaga as carteiras (cascade).
 
@@ -590,6 +592,23 @@ Meta por ativo, por quantidade ou por valor de mercado, em etapas (desde a 0032)
 - **Derivados:** etapa que vale, %, quanto falta e o número mágico (`GET /portfolio/magic-number`); nada disso é gravado
 - **Órfãos:** como o preço teto, saem quando o ativo sai do histórico (`asset.goals_dropped`); a troca de código leva as metas para o código novo, a não ser que ele já tenha as dele
 - **LGPD:** exportação v24 (`asset_goals`); apagar a conta ou a carteira apaga (cascade)
+
+## `contribution_plans`
+
+Quanto a pessoa quer aportar por mês na carteira, por moeda (desde a 0051). Uma linha por mudança de plano: vale de `start_month` até a próxima, então os meses passados ficam com o que estava combinado.
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+| --- | --- | --- | --- | --- |
+| user_id | UUID | não | P3 | Dono (FK, cascade) |
+| portfolio_id | UUID | não | P3 | Carteira (PK; FK composta com `user_id`, cascade) |
+| currency | VARCHAR(3) | não | P3 | `BRL` ou `USD` (check) (PK) |
+| start_month | DATE | não | P3 | Primeiro dia do mês em que o plano começa (check) (PK) |
+| monthly_amount | NUMERIC(20,2) | não | P2 | Valor por mês; zero = sem plano dali em diante (check >= 0) |
+| created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+- **Escrita:** `PUT /contribution-plan`, sempre no mês atual (no máximo uma linha por mês e moeda; mudar de novo no mês troca o valor; auditoria `contribution_plan.updated` sem o valor)
+- **Derivados:** o que foi aportado (`GET /contribution-plan`) vem de `trades`, `corporate_events` e `holding_entries`; nada disso é gravado
+- **LGPD:** exportação v34 (`contribution_plans`); apagar a conta ou a carteira apaga (cascade)
 
 ## `watchlist_items`
 

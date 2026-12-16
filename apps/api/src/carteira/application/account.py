@@ -17,6 +17,7 @@ from carteira.adapters.persistence.repositories import (
     AuditRepository,
     BrokerageNoteRepository,
     ConcentrationRepository,
+    ContributionPlanRepository,
     CorporateEventRepository,
     HoldingRepository,
     IncomeRepository,
@@ -80,7 +81,9 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v30: + passkeys (`passkeys`: nome, quando, último uso, sincronizada; nunca a chave).
 # v31: + valor por cota dos proventos (`income_events.per_share`, ADR 0023).
 # v32: + permissão de ver os totais de Finanças nos acessos dados (ADR 0026).
-EXPORT_VERSION: Final = 32
+# v33: + meta no exterior de cada carteira (`portfolios.exterior_target_pct`).
+# v34: + aporte mensal planejado (`contribution_plans`).
+EXPORT_VERSION: Final = 34
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -125,6 +128,7 @@ class AccountData:
     notes: BrokerageNoteRepository
     lending: LendingRepository
     asset_goals: AssetGoalRepository
+    contribution_plans: ContributionPlanRepository
     shares: ShareRepository
     passkeys: PasskeyRepository
 
@@ -240,6 +244,9 @@ def export_data(
                 "id": str(row.id),
                 "name": row.name,
                 "is_main": row.is_main,
+                "exterior_target_pct": (
+                    _plain(row.exterior_target_pct) if row.exterior_target_pct is not None else None
+                ),
                 "created_at": row.created_at.isoformat(),
             }
             for row in data.portfolios.list_rows(user_id)
@@ -442,6 +449,15 @@ def _holdings_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonVal
                 "target": _plain(row.target),
             }
             for row in data.asset_goals.list_rows(user_id)
+        ],
+        "contribution_plans": [
+            {
+                "portfolio_id": str(row.portfolio_id),
+                "currency": row.currency,
+                "start_month": row.start_month.strftime("%Y-%m"),
+                "monthly_amount": str(row.monthly_amount),
+            }
+            for row in data.contribution_plans.list_rows(user_id)
         ],
         **_shares_export(data.shares, user_id),
         "watchlist": [

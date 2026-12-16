@@ -333,3 +333,55 @@ def test_the_plan_uses_only_my_own_concentration_limit(api: TestClient) -> None:
 
     assert body["class_limit_pct"] is None
     assert not any(item["over_class_limit"] for item in body["items"])
+
+
+def test_region_target_round_trip_validate_and_export(api: TestClient) -> None:
+    login_with_portfolio(api)
+
+    assert api.get("/allocation/region", headers=WEB).json() == {"exterior_pct": None}
+    saved = api.put("/allocation/region", json={"exterior_pct": "30.5"}, headers=WEB)
+
+    assert saved.json() == {"exterior_pct": "30.5"}
+    assert api.get("/allocation/region", headers=WEB).json() == saved.json()
+    exported = api.get("/account/export", headers=WEB).json()["portfolios"]
+    assert [p["exterior_target_pct"] for p in exported] == ["30.5"]
+    for bad in ("-1", "101", "1.234", "abc", "NaN", "Infinity"):
+        answer = api.put("/allocation/region", json={"exterior_pct": bad}, headers=WEB)
+        assert answer.status_code == 422, bad
+    # Zero é uma meta (nada no exterior), diferente de não ter meta.
+    # Um zero escrito com expoente enorme é zero, e nunca volta como um texto gigante.
+    for text in ("0E+999999999", "0"):
+        zero = api.put("/allocation/region", json={"exterior_pct": text}, headers=WEB)
+        assert zero.json() == {"exterior_pct": "0"}, text
+    assert api.get("/allocation/region", headers=WEB).json() == {"exterior_pct": "0"}
+    cleared = api.put("/allocation/region", json={}, headers=WEB)
+    assert cleared.json() == {"exterior_pct": None}
+    assert api.get("/allocation/region", headers=WEB).json() == {"exterior_pct": None}
+
+
+def test_region_target_belongs_to_one_portfolio(api: TestClient) -> None:
+    login_with_portfolio(api)
+    created = api.post("/portfolios", json={"name": "Carteira 2"}, headers=WEB)
+    second = {**WEB, "x-carteira-portfolio": created.json()["id"]}
+
+    api.put("/allocation/region", json={"exterior_pct": "40"}, headers=second)
+
+    assert api.get("/allocation/region", headers=second).json() == {"exterior_pct": "40"}
+    assert api.get("/allocation/region", headers=WEB).json() == {"exterior_pct": None}
+
+
+def test_region_target_is_private_and_needs_the_web_header(api: TestClient) -> None:
+    login_with_portfolio(api, "ana@example.com")
+    api.put("/allocation/region", json={"exterior_pct": "30"}, headers=WEB)
+    ana = api.get("/portfolios", headers=WEB).json()[0]["id"]
+    login_with_portfolio(api, "bia@example.com")
+
+    assert api.get("/allocation/region", headers=WEB).json() == {"exterior_pct": None}
+    # A carteira de outra pessoa no header é 404, para ler e para gravar.
+    stolen = {**WEB, "x-carteira-portfolio": ana}
+    assert api.get("/allocation/region", headers=stolen).status_code == 404
+    denied = api.put("/allocation/region", json={"exterior_pct": "1"}, headers=stolen)
+    assert denied.status_code == 404
+    assert api.put("/allocation/region", json={"exterior_pct": "1"}).status_code == 403
+    api.cookies.clear()
+    assert api.get("/allocation/region", headers=WEB).status_code == 401
