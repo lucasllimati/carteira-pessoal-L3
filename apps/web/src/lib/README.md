@@ -18,6 +18,8 @@
 | `risk.test.ts` | Testes de `risk.ts`: queda atual, maior queda com e sem recuperação, pior 12 meses, menos de 12 meses e série vazia. Aviso de histórico curto. |
 | `result-sources.ts` | `contributionSummary(assets, assetClass, top)`: total, ganho por classe e quem mais puxou para cima e para baixo (sem os zerados); `barWidth` (tamanho da barra pelo maior em valor absoluto). Centavos. |
 | `result-sources.test.ts` | Testes de `result-sources.ts`: total e classes em ordem, listas e "e mais N", filtro de classe, vazio e largura das barras. |
+| `snapshot.ts` | `snapshotSummary(assets, assetClass)`: a carteira numa data passada contra a de hoje (total, quantidade de ativos, valor e parte de cada classe, quem entrou, saiu, aumentou ou diminuiu a quantidade, e quantos entram pelo custo); `lastYearEnd`, `oneYearBefore` e `isPastDay` (datas). Centavos. |
+| `snapshot.test.ts` | Testes de `snapshot.ts`: totais, classes em ordem, grupos, filtro de classe, carteira vazia na data e as datas (29/02 incluído). |
 | `returns.test.ts` | Testes Vitest do começo do período (inclusive 29 de fevereiro), do índice em % e da grade ano × mês. |
 | `treemap.ts` | `squarify`: mapa de blocos "squarified" (Bruls, Huizing e van Wijk): área proporcional ao valor, retângulos o mais quadrados possível, só para desenhar. |
 | `treemap.test.ts` | Testes Vitest do mapa de blocos: área proporcional dentro da caixa, retângulos perto de quadrados, item sem valor, item único e cobertura da caixa sem sobreposição. |

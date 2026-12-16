@@ -1163,6 +1163,24 @@ export const getContributions = (currency: CurrencyCode, year: number | null, qu
   return request<Contributions>(`/portfolio/contributions?${params.toString()}`);
 };
 
+/** Um ativo numa das datas; `at_cost`: sem preço nela, o valor é o custo. */
+export type HoldingOnDay = { quantity: string; value: string; at_cost: boolean };
+
+/** A carteira no fim de `day` ao lado da de hoje. */
+export type Snapshot = {
+  currency: CurrencyCode;
+  quotes_requested: boolean;
+  day: string;
+  today: string;
+  assets: { ticker: string; asset_class: AssetClass; then: HoldingOnDay; now: HoldingOnDay }[];
+};
+
+export const getSnapshot = (currency: CurrencyCode, day: string, quotes: boolean) => {
+  const params = new URLSearchParams({ currency, day });
+  if (quotes) params.set("quotes", "true");
+  return request<Snapshot>(`/portfolio/snapshot?${params.toString()}`);
+};
+
 /** Recalculada do ledger com fechamentos públicos; com `quotes`, só os códigos saem. */
 export const getValueHistory = (
   currency: CurrencyCode,

@@ -63,7 +63,7 @@ export function RankingsCard({
           {items.map((item, index) => {
             const size = max > 0 ? (Math.abs(toChartNumber(item.value)) / max) * 100 : 0;
             const text = option.percent
-              ? formatPercent(item.value).replace("+", "")
+              ? formatPercent(item.value, hidden && kind === "weight").replace("+", "")
               : formatMoney(item.value, item.currency, hidden);
             return (
               <li

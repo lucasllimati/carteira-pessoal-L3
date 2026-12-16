@@ -194,3 +194,25 @@ class PriceLookup:
         if index < 0 or (self._max_stale is not None and days[index] < day - self._max_stale):
             return None
         return series[days[index]]
+
+
+def position_value(
+    position: Position | None,
+    day: date,
+    lookup: PriceLookup,
+    currency: Currency,
+    quote: Money | None = None,
+) -> tuple[Money, bool]:
+    """Valor da posição no fim do dia e se havia preço: cotação de agora (`quote`), senão
+    o fechamento do dia; sem preço, o custo. Outra moeda ou sem posição vale zero."""
+    if position is None or position.total_cost.currency != currency:
+        return Money.zero(currency), True
+    price = (
+        quote.amount
+        if quote is not None and quote.currency == currency
+        else lookup.price(position.ticker, day)
+    )
+    if price is None:
+        return position.total_cost, False
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        return Money(position.quantity * price, currency), True

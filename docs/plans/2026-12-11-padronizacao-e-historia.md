@@ -178,7 +178,7 @@ Ordem: **P1** muda decisão ou confiança no número; **P2** deixa mais fácil e
 | P2 | Frase-resumo no topo de cada tela, gerada dos números ("Sua carteira subiu 1,8% no mês, acima do CDI; recebeu R$ 146 de proventos; 2 ativos abaixo do teto") **Visão geral feita** (`overview-story.ts`); **Proventos feita** (`income-story.ts`); **Finanças, Patrimônio, Renda fixa e Imposto feitas em 2026-12-16** (`screen-stories.ts`); Posições já abre com os totais | Conta a história antes dos gráficos |
 | P2 | ~~Fechamento do mês com patrimônio, rentabilidade do mês e "% sem categoria"; atalho na Visão geral nos 10 primeiros dias~~ **feito** (`month-performance.tsx`, `MonthCloseReminder`) | O ritual do mês fica completo |
 | P2 | ~~Relatório anual do investidor: patrimônio em 31/12, rentabilidade, aportes, proventos, IR, alocação (PDF como o Fechamento)~~ **feito** em `/relatorio-anual` (sem a alocação: a de 31/12 não é guardada; a de hoje está em Análise) | Retrato do ano para guardar e comparar |
-| P3 | Retrato em data passada (hoje × 31/12 × 12 meses atrás) | Ver como a carteira mudou de forma |
+| P3 | ~~Retrato em data passada (hoje × 31/12 × 12 meses atrás)~~ **feito:** "Como a carteira mudou" na Análise (`GET /portfolio/snapshot`), só a bolsa | Ver como a carteira mudou de forma |
 
 ### 8.3 Análise de dados (números certos e comparáveis)
 

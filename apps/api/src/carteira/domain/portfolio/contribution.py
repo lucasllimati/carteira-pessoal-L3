@@ -17,14 +17,18 @@ posição entra pelo custo. Para cada ativo:
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date
-from decimal import localcontext
 
 from carteira.domain.income import IncomeEvent
 from carteira.domain.ledger import LedgerEntry
-from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency, Money
+from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.history import money_in
 from carteira.domain.portfolio.position import Position, positions_at
-from carteira.domain.portfolio.value_history import MAX_STALE_DAYS, Closes, PriceLookup
+from carteira.domain.portfolio.value_history import (
+    MAX_STALE_DAYS,
+    Closes,
+    PriceLookup,
+    position_value,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,19 +79,8 @@ def contributions(
             received[event.ticker] = received.get(event.ticker, zero) + event.amount
 
     def value(picture: Mapping[str, Position], ticker: str, day: date, *, now: bool) -> Money:
-        position = picture.get(ticker)
-        if position is None or position.total_cost.currency != currency:
-            return zero
         quote = (live or {}).get(ticker) if now else None
-        price = (
-            quote.amount
-            if quote is not None and quote.currency == currency
-            else lookup.price(ticker, day)
-        )
-        if price is None:
-            return position.total_cost
-        with localcontext(DOMAIN_DECIMAL_CONTEXT):
-            return Money(position.quantity * price, currency)
+        return position_value(picture.get(ticker), day, lookup, currency, quote)[0]
 
     tickers = {ticker for ticker in (*before, *after, *flows, *received) if include(ticker)}
     rows: list[Contribution] = []

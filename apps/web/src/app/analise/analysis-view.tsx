@@ -31,6 +31,7 @@ import { RankingsCard } from "./rankings-card";
 import { RecommendationsCard } from "./recommendations-card";
 import { ResultSourcesCard } from "./result-sources-card";
 import { RiskCard } from "./risk-card";
+import { SnapshotCard } from "./snapshot-card";
 import { WatchlistCard } from "./watchlist-card";
 import { TILE } from "@/components/ui";
 
@@ -195,6 +196,7 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
             hidden={hidden}
             quotes={quotes}
           />
+          <SnapshotCard currency={currency} assetClass={selected} hidden={hidden} quotes={quotes} />
           <ReturnsCard currency={currency} hasDollars={currencies.includes("USD")} />
           {summary && (
             <PortfolioComposition
