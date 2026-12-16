@@ -345,12 +345,14 @@ def test_region_target_round_trip_validate_and_export(api: TestClient) -> None:
     assert api.get("/allocation/region", headers=WEB).json() == saved.json()
     exported = api.get("/account/export", headers=WEB).json()["portfolios"]
     assert [p["exterior_target_pct"] for p in exported] == ["30.5"]
-    for bad in ("-1", "101", "1.234", "abc", "NaN", "Infinity", "0E+999999999"):
+    for bad in ("-1", "101", "1.234", "abc", "NaN", "Infinity"):
         answer = api.put("/allocation/region", json={"exterior_pct": bad}, headers=WEB)
         assert answer.status_code == 422, bad
     # Zero é uma meta (nada no exterior), diferente de não ter meta.
-    zero = api.put("/allocation/region", json={"exterior_pct": "0"}, headers=WEB)
-    assert zero.json() == {"exterior_pct": "0"}
+    # Um zero escrito com expoente enorme é zero, e nunca volta como um texto gigante.
+    for text in ("0E+999999999", "0"):
+        zero = api.put("/allocation/region", json={"exterior_pct": text}, headers=WEB)
+        assert zero.json() == {"exterior_pct": "0"}, text
     assert api.get("/allocation/region", headers=WEB).json() == {"exterior_pct": "0"}
     cleared = api.put("/allocation/region", json={}, headers=WEB)
     assert cleared.json() == {"exterior_pct": None}
