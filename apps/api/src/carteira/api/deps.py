@@ -33,6 +33,7 @@ from carteira.adapters.persistence.repositories import (
     AuditRepository,
     BrokerageNoteRepository,
     ConcentrationRepository,
+    ContributionPlanRepository,
     CorporateEventRepository,
     HoldingRepository,
     IncomeRepository,
@@ -291,6 +292,10 @@ def person_ledger(db: DbSession) -> LedgerRepository:
 
 def main_ledger(db: DbSession, portfolio_id: MainPortfolio) -> LedgerRepository:
     return LedgerRepository(db, portfolio_id)
+
+
+def contribution_plans(db: DbSession, portfolio_id: CurrentPortfolio) -> ContributionPlanRepository:
+    return ContributionPlanRepository(db, portfolio_id)
 
 
 def main_income(db: DbSession, portfolio_id: MainPortfolio) -> IncomeRepository:
