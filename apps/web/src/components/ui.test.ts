@@ -16,13 +16,6 @@ const literals = (file: string) =>
   [...readFileSync(join(SRC, file), "utf8").matchAll(/"([^"\n]*)"/g)].map((m) => m[1].split(" "));
 const has = (classes: string[], wanted: string[]) => wanted.every((c) => classes.includes(c));
 
-/** Cartões ainda à mão; a lista só pode diminuir. */
-const CARDS_LEFT = [
-  "app/proventos/income-analysis.tsx",
-  "components/concentration-card.tsx",
-  "components/contribution-plan-card.tsx",
-  "components/region-target-card.tsx",
-];
 /** Formulários de entrada: botão mais alto de propósito. */
 const BUTTONS_LEFT = ["app/redefinir-senha/reset-view.tsx", "components/auth-screen.tsx"];
 
@@ -34,7 +27,7 @@ describe("padrão visual", () => {
   it("nenhum cartão copia as classes de CARD", () => {
     const base = CARD.split(" ").filter((c) => !c.startsWith("gap-"));
     const found = files.filter((file) => literals(file).some((c) => has(c, base)));
-    expect(found.filter((file) => !CARDS_LEFT.includes(file))).toEqual([]);
+    expect(found).toEqual([]);
   });
 
   it("nenhum botão principal é montado à mão", () => {

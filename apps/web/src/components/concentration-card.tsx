@@ -13,6 +13,7 @@ import { CLASS_LABEL } from "@/lib/classes";
 import { concentration, parseLimit, type Limits } from "@/lib/concentration";
 import { formatShare, type CurrencyCode } from "@/lib/format";
 import { matchingProfile, targetsAboveLimit } from "@/lib/risk-profile";
+import { CARD } from "@/components/ui";
 
 const FIELDS: { key: keyof Limits; label: string }[] = [
   { key: "asset", label: "Máximo em um ativo (%)" },
@@ -60,7 +61,7 @@ export function ConcentrationCard({
     <section
       id="concentracao"
       aria-labelledby="concentracao-titulo"
-      className="bg-surface flex scroll-mt-24 flex-col gap-4 rounded-2xl p-5 sm:p-6"
+      className={`${CARD} scroll-mt-24`}
     >
       <div>
         <h2 id="concentracao-titulo" className="font-display text-lg font-semibold">
