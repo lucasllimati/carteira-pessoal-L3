@@ -2,6 +2,7 @@
 
 import uuid
 from collections.abc import Sequence
+from decimal import Decimal
 
 from sqlalchemy import String, cast, delete, func, select, union, update
 from sqlalchemy.orm import Session
@@ -88,6 +89,21 @@ class PortfolioRepository:
             update(PortfolioRow)
             .where(PortfolioRow.user_id == user_id, PortfolioRow.id == portfolio_id)
             .values(name=name, updated_at=func.now())
+        )
+        return bool(result.rowcount)  # type: ignore[attr-defined]  # CursorResult
+
+    def exterior_target(self, user_id: uuid.UUID, portfolio_id: uuid.UUID) -> Decimal | None:
+        """Meta (%) da parte no exterior; `None` sem meta (ou carteira de outra pessoa)."""
+        row = self.get(user_id, portfolio_id)
+        return row.exterior_target_pct if row is not None else None
+
+    def set_exterior_target(
+        self, user_id: uuid.UUID, portfolio_id: uuid.UUID, target: Decimal | None
+    ) -> bool:
+        result = self._session.execute(
+            update(PortfolioRow)
+            .where(PortfolioRow.user_id == user_id, PortfolioRow.id == portfolio_id)
+            .values(exterior_target_pct=target, updated_at=func.now())
         )
         return bool(result.rowcount)  # type: ignore[attr-defined]  # CursorResult
 

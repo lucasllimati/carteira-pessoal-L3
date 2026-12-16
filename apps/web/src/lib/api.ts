@@ -1059,6 +1059,18 @@ export const putConcentrationLimits = (limits: ConcentrationLimits) =>
     headers: { "Content-Type": "application/json" },
   });
 
+/** Meta (%) da carteira em uso no exterior (investimentos em dólar); nula sem meta. */
+export type RegionTarget = { exterior_pct: string | null };
+
+export const getRegionTarget = () => request<RegionTarget>("/allocation/region");
+
+export const putRegionTarget = (exteriorPct: string | null) =>
+  request<RegionTarget>("/allocation/region", {
+    method: "PUT",
+    body: JSON.stringify({ exterior_pct: exteriorPct }),
+    headers: { "Content-Type": "application/json" },
+  });
+
 /** Plano de aporte: o valor vai no corpo (nunca na URL, que aparece em logs). */
 export const planContribution = (currency: CurrencyCode, amount: string, quotes: boolean) =>
   postJson<{

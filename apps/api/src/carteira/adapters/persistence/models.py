@@ -189,12 +189,18 @@ class PortfolioRow(_Timestamps, Base):
             postgresql_where=text("is_main"),
         ),
         CheckConstraint("char_length(name) BETWEEN 1 AND 60", name="name_length"),
+        CheckConstraint(
+            "exterior_target_pct IS NULL OR exterior_target_pct BETWEEN 0 AND 100",
+            name="exterior_target_pct_range",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     name: Mapped[str] = mapped_column(String(60))
     is_main: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    # Meta (%) da parte em dólar (exterior); o resto é Brasil. Vazio = sem meta.
+    exterior_target_pct: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
 
 
 class ImportRow(_Timestamps, Base):

@@ -9,6 +9,7 @@ import { EmptyPortfolio, SignedMoney } from "@/components/finance";
 import { Modal } from "@/components/modal";
 import { SaleSimulator } from "@/components/sale-simulator";
 import { usePortfolio } from "@/components/portfolio-provider";
+import { RegionTargetCard } from "@/components/region-target-card";
 import { PortfolioUnavailable } from "@/components/service-status";
 import { TickerTargetsForm } from "@/components/ticker-targets-form";
 import type { AssetClass, Position, Sale } from "@/lib/api";
@@ -44,7 +45,7 @@ function formatHundredths(value: number): string {
 }
 
 export function PositionsView() {
-  const { data, hidden, offline, status } = usePortfolio();
+  const { data, hidden, offline, status, activePortfolio } = usePortfolio();
   const [view, setView] = useState<View>("result");
   const [chosenCurrency, setChosenCurrency] = useState<CurrencyCode>("BRL");
   const [assetClass, setAssetClass] = useState<AssetClass | null>(null);
@@ -233,6 +234,12 @@ export function PositionsView() {
       )}
 
       <ClassAllocation slices={data.classes} hidden={hidden} />
+      <RegionTargetCard
+        key={activePortfolio?.id}
+        brl={data.summary.find((s) => s.currency === "BRL")?.net_worth ?? "0.00"}
+        usd={data.summary.find((s) => s.currency === "USD")?.net_worth ?? "0.00"}
+        hidden={hidden}
+      />
       <SalesSection sales={data.realized} hidden={hidden} />
       <p className="text-muted max-w-prose text-xs">
         Preço médio inclui os custos informados. Resultado considera só a cotação; &quot;com

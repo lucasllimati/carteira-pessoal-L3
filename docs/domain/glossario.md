@@ -27,6 +27,7 @@ Nomes conferidos no código em 2026-12-07. Classes de domínio ficam em `apps/ap
 | Preço teto | `user_asset_settings.ceiling_price` | Preço acima do qual a pessoa não quer comprar (sugestão Bazin) |
 | Plano de aporte | `domain/portfolio/rebalance.py` | Quanto comprar por classe e por ativo para chegar às metas, sem vender |
 | Limite de concentração | `concentration_limits` | % da carteira acima do qual um ativo ou uma classe é apontado |
+| Meta no exterior | `portfolios.exterior_target_pct` | % da carteira que a pessoa quer em investimentos em dólar; o resto é Brasil. BDRs e ETFs internacionais em reais na B3 contam como Brasil |
 | Número mágico | `magic_number` | Quantas unidades de um ativo é preciso ter para o rendimento delas comprar mais uma: preço ÷ rendimento por unidade, arredondado para cima |
 | Meta por ativo | `asset_goals` / `GoalStep` | Quantidade ou valor de mercado a alcançar num ativo, em etapas |
 | Lista de acompanhamento | `watchlist_items` | Ativos que a pessoa quer acompanhar antes de comprar |

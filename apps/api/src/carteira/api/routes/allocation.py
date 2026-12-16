@@ -7,6 +7,8 @@
 - `PUT /allocation/targets`: troca as metas de uma moeda (somam 100%; vazio apaga).
 - `PUT /allocation/tickers`: troca as metas por ativo de uma classe (somam 100%;
   vazio apaga). Cada ativo precisa estar naquela classe e moeda (422 se não).
+- `GET`/`PUT /allocation/region`: meta (%) da carteira em uso no exterior, isto é, nos
+  investimentos em dólar; o resto é Brasil. Vazio tira a meta.
 - `POST /allocation/plan`: quanto do aporte vai para cada classe e, com metas por
   ativo, para cada ativo (sem os acima do preço teto). O valor vai no corpo, nunca na
   URL (URLs aparecem em logs de acesso). Com `quotes`, busca cotações (só os tickers
@@ -19,6 +21,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from pydantic import BaseModel, Field
 
+from carteira.adapters.persistence.portfolios import PortfolioRepository
 from carteira.adapters.persistence.repositories import (
     AllocationRepository,
     AssetRepository,
@@ -29,7 +32,9 @@ from carteira.adapters.persistence.repositories import (
     LedgerRepository,
 )
 from carteira.api.deps import (
+    CurrentPortfolio,
     CurrentUserId,
+    PortfolioNotFoundError,
     allocation,
     asset_settings,
     assets,
@@ -37,6 +42,7 @@ from carteira.api.deps import (
     concentration,
     holdings,
     ledger,
+    portfolios,
     require_web_client,
 )
 from carteira.api.formatting import money_out, pct_out, plain
@@ -57,6 +63,7 @@ Ledger = Annotated[LedgerRepository, Depends(ledger)]
 Assets = Annotated[AssetRepository, Depends(assets)]
 Allocation = Annotated[AllocationRepository, Depends(allocation)]
 Concentration = Annotated[ConcentrationRepository, Depends(concentration)]
+Portfolios = Annotated[PortfolioRepository, Depends(portfolios)]
 Audit = Annotated[AuditRepository, Depends(audit)]
 Holdings = Annotated[HoldingRepository, Depends(holdings)]
 Settings = Annotated[AssetSettingsRepository, Depends(asset_settings)]
@@ -167,6 +174,42 @@ def set_limits(
     limits_repo.set(user_id, body.asset_pct, body.class_pct)
     audit_repo.record(user_id, "allocation.limits_set", "Limites de concentração")
     return _limits_out(limits_repo.get(user_id))
+
+
+class RegionIn(BaseModel):
+    """Meta (%) da carteira no exterior; vazio = sem meta."""
+
+    exterior_pct: Decimal | None = Field(default=None, ge=0, le=100, max_digits=5, decimal_places=2)
+
+
+class RegionOut(BaseModel):
+    exterior_pct: str | None
+
+
+def _region_out(target: Decimal | None) -> RegionOut:
+    return RegionOut(exterior_pct=plain(target) if target is not None else None)
+
+
+@router.get("/allocation/region")
+def get_region_target(
+    user_id: CurrentUserId, portfolio_id: CurrentPortfolio, repo: Portfolios
+) -> RegionOut:
+    return _region_out(repo.exterior_target(user_id, portfolio_id))
+
+
+@router.put("/allocation/region")
+def set_region_target(
+    body: RegionIn,
+    user_id: CurrentUserId,
+    portfolio_id: CurrentPortfolio,
+    repo: Portfolios,
+    audit_repo: Audit,
+) -> RegionOut:
+    if not repo.set_exterior_target(user_id, portfolio_id, body.exterior_pct):
+        # Outra aba apagou a carteira entre a conferência do header e a gravação.
+        raise PortfolioNotFoundError
+    audit_repo.record(user_id, "allocation.region_set", "Meta Brasil e exterior")
+    return _region_out(body.exterior_pct)
 
 
 def _unprocessable(exc: DomainError) -> HTTPException:

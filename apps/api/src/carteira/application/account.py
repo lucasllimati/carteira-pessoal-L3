@@ -80,7 +80,8 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v30: + passkeys (`passkeys`: nome, quando, último uso, sincronizada; nunca a chave).
 # v31: + valor por cota dos proventos (`income_events.per_share`, ADR 0023).
 # v32: + permissão de ver os totais de Finanças nos acessos dados (ADR 0026).
-EXPORT_VERSION: Final = 32
+# v33: + meta no exterior de cada carteira (`portfolios.exterior_target_pct`).
+EXPORT_VERSION: Final = 33
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -240,6 +241,9 @@ def export_data(
                 "id": str(row.id),
                 "name": row.name,
                 "is_main": row.is_main,
+                "exterior_target_pct": (
+                    _plain(row.exterior_target_pct) if row.exterior_target_pct is not None else None
+                ),
                 "created_at": row.created_at.isoformat(),
             }
             for row in data.portfolios.list_rows(user_id)
