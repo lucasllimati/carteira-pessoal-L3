@@ -88,7 +88,7 @@ describe("describeIssue", () => {
       deviation: "900.00",
     });
     expect(text.detail.replace(/ /g, " ")).toBe(
-      "Em 12/02/2026, R$ 100,00 por ação, 900,00% acima do fechamento (R$ 10,00). Se o ativo teve desdobramento ou grupamento depois, lance o evento.",
+      "Em 12/02/2026, R$ 100,00 por ação, 900,00% acima do fechamento (R$ 10,00). Use o preço e a quantidade do dia da negociação, sem o ajuste de desdobramentos que vieram depois.",
     );
   });
 
@@ -107,7 +107,7 @@ describe("describeIssue", () => {
 });
 
 describe("describeIssue com valores ocultos", () => {
-  it("esconde o preço lançado e o fechamento, mas não a diferença", () => {
+  it("esconde o preço lançado, o fechamento e a diferença exata", () => {
     const text = describeIssue(
       {
         ...base,
@@ -121,7 +121,7 @@ describe("describeIssue com valores ocultos", () => {
       true,
     );
     expect(text.detail).toBe(
-      "Em 12/02/2026, •••• por ação, 900,00% acima do fechamento (••••). Se o ativo teve desdobramento ou grupamento depois, lance o evento.",
+      "Em 12/02/2026, •••• por ação, muito acima do fechamento (••••). Use o preço e a quantidade do dia da negociação, sem o ajuste de desdobramentos que vieram depois.",
     );
   });
 });

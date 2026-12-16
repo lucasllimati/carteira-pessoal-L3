@@ -28,9 +28,11 @@ export function describeIssue(issue: PortfolioIssue, hidden = false): IssueText 
       const direction = deviation.startsWith("-") ? "abaixo" : "acima";
       const price = (amount: string | null) =>
         hidden ? "••••" : formatPrice(amount ?? "0", currency);
+      // O fechamento é público: com a diferença exata daria para calcular o preço escondido.
+      const size = hidden ? "muito" : formatShare(deviation.replace("-", ""));
       return {
         title: "Preço fora da curva",
-        detail: `Em ${formatDate(issue.trade_date ?? "")}, ${price(issue.price)} por ação, ${formatShare(deviation.replace("-", ""))} ${direction} do fechamento (${price(issue.close)}). Se o ativo teve desdobramento ou grupamento depois, lance o evento.`,
+        detail: `Em ${formatDate(issue.trade_date ?? "")}, ${price(issue.price)} por ação, ${size} ${direction} do fechamento (${price(issue.close)}). Use o preço e a quantidade do dia da negociação, sem o ajuste de desdobramentos que vieram depois.`,
       };
     }
     case "value_outlier": {

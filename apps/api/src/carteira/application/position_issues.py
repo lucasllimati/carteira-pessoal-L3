@@ -5,17 +5,17 @@ Custo a informar, custo zero e troca de código saem só do ledger. Os avisos de
 proventos da mesma carteira. O preço fora da curva
 precisa dos fechamentos públicos: só com o opt-in de cotações (`history` não nulo),
 pelo mesmo cache da série de valor (ADR 0006: vai só o código do ativo, a série inteira).
-Nos últimos 5 anos a comparação é com o fechamento do próprio dia; antes disso o cache é
-semanal, então vale o último fechamento até `OLD_CLOSE_DAYS` antes, com folga maior. O valor
+Nos últimos 5 anos a comparação é com o fechamento do próprio dia; antes disso, com o último
+fechamento até `OLD_CLOSE_DAYS` dias antes, com folga maior. O valor
 fora do padrão compara as negociações entre si e vale sem cotação.
 """
 
 import uuid
-from bisect import bisect_right
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date
 from decimal import Decimal
+from typing import Protocol
 
 from carteira.adapters.persistence.repositories import LedgerRepository
 from carteira.application.price_history import HISTORY_START, PriceStore, closes_for
@@ -35,7 +35,15 @@ from carteira.domain.portfolio.issues import (
 )
 from carteira.domain.portfolio.value_history import daily_start
 
-OLD_CLOSE_DAYS = timedelta(days=10)
+OLD_CLOSE_DAYS = 10
+
+
+class IssuePrices(PriceStore, Protocol):
+    """O cache de preços com a leitura que só a central usa."""
+
+    def last_close_before(
+        self, asked: Iterable[tuple[str, Currency, date]], max_stale_days: int
+    ) -> dict[str, dict[date, Decimal]]: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,7 +61,7 @@ class IssuesReport:
 
 def load_issues(
     ledger: LedgerRepository,
-    prices: PriceStore,
+    prices: IssuePrices,
     history: PriceHistoryProvider | None,
     user_id: uuid.UUID,
     *,
@@ -94,8 +102,8 @@ def load_issues(
     closes = closes_for(
         prices, history, wanted, sorted({v.trade.trade_date for v in recent}), today
     )
-    # Só o que o cache cobre de fato: se a busca falhou agora, um fechamento guardado
-    # antes revelaria que outra pessoa já consultou esse código (como em `close_on`).
+    # Só o que o cache cobre de fato. A cobertura é da instalação, não deste pedido: com o
+    # provedor fora do ar, o residual é o aceito no threat model (o código já foi consultado).
     covered = prices.coverages((ticker, currency) for ticker, (currency, _) in wanted.items())
     trusted: dict[str, dict[date, Decimal]] = {}
     for ticker, series in closes.items():
@@ -104,11 +112,10 @@ def load_issues(
             trusted[ticker] = {
                 day: close for day, close in series.items() if span[0] <= day <= span[1]
             }
-    outliers = price_outliers(_pairs(recent), trusted, entries=entries)
+    outliers = price_outliers(_pairs(recent), trusted)
     outliers += price_outliers(
         _pairs(old),
-        _old_closes(prices, old, covered, first_daily),
-        entries=entries,
+        _old_closes(prices, old, covered),
         tolerance=OLD_TOLERANCE,
     )
     # O preço errado já explica o valor alto: um aviso por negociação.
@@ -123,25 +130,17 @@ def _pairs(views: Iterable[TradeView]) -> list[tuple[uuid.UUID, Trade]]:
 
 
 def _old_closes(
-    prices: PriceStore,
+    prices: IssuePrices,
     views: Sequence[TradeView],
     covered: Mapping[tuple[str, Currency], tuple[date, date]],
-    first_daily: date,
 ) -> dict[str, dict[date, Decimal]]:
-    """O último fechamento antes de cada negociação antiga, na parte semanal do cache."""
-    if not views:
-        return {}
-    keys = {(view.trade.ticker, view.trade.unit_price.currency) for view in views}
-    start = min(view.trade.trade_date for view in views) - OLD_CLOSE_DAYS
-    series = prices.closes_between(keys, start, first_daily)
-    days = {ticker: sorted(closes) for ticker, closes in series.items()}
-    result: dict[str, dict[date, Decimal]] = {}
+    """O último fechamento antes de cada negociação antiga: uma linha por (ativo, dia), nunca
+    o histórico inteiro (o cache é diário desde 2000)."""
+    asked: set[tuple[str, Currency, date]] = set()
     for view in views:
-        ticker, day = view.trade.ticker, view.trade.trade_date
-        span = covered.get((ticker, view.trade.unit_price.currency))
-        if span is None or not span[0] <= day <= span[1]:
-            continue
-        index = bisect_right(days.get(ticker, []), day)
-        if index and days[ticker][index - 1] >= day - OLD_CLOSE_DAYS:
-            result.setdefault(ticker, {})[day] = series[ticker][days[ticker][index - 1]]
-    return result
+        key = (view.trade.ticker, view.trade.unit_price.currency)
+        day = view.trade.trade_date
+        span = covered.get(key)
+        if span is not None and span[0] <= day <= span[1]:
+            asked.add((*key, day))
+    return prices.last_close_before(asked, OLD_CLOSE_DAYS)
