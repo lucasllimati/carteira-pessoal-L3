@@ -123,6 +123,8 @@
 | `format-charts.test.ts` | Testes Vitest dos formatos de gráfico (`formatMonth`, `formatMonthLong`, `formatCompactMoney`, `toChartNumber`). |
 | `concentration.ts` | Concentração: ativos e classes acima do limite escolhido, na moeda da tela; limites vindos da conta (`readLimits`, `parseLimit` de 1 a 100). |
 | `concentration.test.ts` | Testes Vitest da concentração e da leitura do limite. |
+| `risk-profile.ts` | Perfil de risco: limites sugeridos por perfil (`RISK_PROFILES`), o perfil em uso (`matchingProfile`) e as metas de classe acima do limite (`targetsAboveLimit`). O perfil não é guardado, só os limites. |
+| `risk-profile.test.ts` | Testes Vitest do perfil de risco. |
 | `accountant.ts` | Pacote para o contador: HTML único do ano (Bens e Direitos, rendimentos, DARFs) a partir do que a API apurou; texto escapado, CSP que não carrega nada de fora. |
 | `accountant.test.ts` | Testes Vitest do pacote: seções, DARFs só do ano, escape e ausência de recurso externo. |
 | `objectives.ts` | `addSaved` (soma o que foi guardado agora) e `objectiveView`: progresso de um objetivo (valor guardado ou saldo da conta ligada) e quanto guardar por mês. |
