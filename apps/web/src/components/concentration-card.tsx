@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { RiskProfilePicker } from "@/components/risk-profile-picker";
 import { FIELD, LABEL } from "@/components/trade-form";
 import {
   useConcentrationLimits,
@@ -11,6 +12,7 @@ import type { ClassSlice, Position } from "@/lib/api";
 import { CLASS_LABEL } from "@/lib/classes";
 import { concentration, parseLimit, type Limits } from "@/lib/concentration";
 import { formatShare, type CurrencyCode } from "@/lib/format";
+import { matchingProfile, targetsAboveLimit } from "@/lib/risk-profile";
 
 const FIELDS: { key: keyof Limits; label: string }[] = [
   { key: "asset", label: "Máximo em um ativo (%)" },
@@ -32,14 +34,23 @@ export function ConcentrationCard({
   const limits = useConcentrationLimits();
   const save = useSaveConcentrationLimits();
   const [edited, setEdited] = useState<Partial<Record<keyof Limits, string>>>({});
+  // Limites de antes de escolher um perfil, para desfazer; somem ao digitar um limite.
+  const [previous, setPrevious] = useState<Limits | null>(null);
+  const apply = (next: Limits, undo: Limits | null) => {
+    setEdited({});
+    setPrevious(undo);
+    save(next);
+  };
   const text = (key: keyof Limits) => edited[key] ?? limits[key]?.replace(".", ",") ?? "";
   const change = (key: keyof Limits, value: string) => {
     setEdited({ ...edited, [key]: value });
+    setPrevious(null);
     if (value.trim() === "" || parseLimit(value) !== null) {
       save({ ...limits, [key]: parseLimit(value) });
     }
   };
   const result = concentration(positions, classes, currency, limits);
+  const targets = targetsAboveLimit(classes, currency, limits.class);
   const rows = [
     ...result.assets.map((a) => ({ ...a, name: a.key, limit: limits.asset })),
     ...result.classes.map((c) => ({ ...c, name: CLASS_LABEL[c.key], limit: limits.class })),
@@ -63,6 +74,15 @@ export function ConcentrationCard({
           conta e o plano de aporte avisa quando uma classe passaria do limite.
         </p>
       </div>
+      <RiskProfilePicker
+        limits={limits}
+        previous={previous}
+        onChoose={(next) => {
+          // Clicar no perfil já em uso não muda nada nem apaga o "desfazer".
+          if (matchingProfile(limits) !== matchingProfile(next)) apply(next, previous ?? limits);
+        }}
+        onUndo={() => previous && apply(previous, null)}
+      />
       <div className="grid gap-3 sm:max-w-md sm:grid-cols-2">
         {FIELDS.map((field) => {
           const invalid = text(field.key).trim() !== "" && parseLimit(text(field.key)) === null;
@@ -104,6 +124,13 @@ export function ConcentrationCard({
             ))}
           </ul>
         )}
+        {!hidden &&
+          targets.map((row) => (
+            <p key={row.key} className="text-warn-ink mt-2 text-sm">
+              ! Sua meta para {CLASS_LABEL[row.key]} ({formatShare(row.target)}) é maior que o
+              limite por classe ({formatShare(limits.class ?? "0")}). Ajuste um dos dois.
+            </p>
+          ))}
       </div>
     </section>
   );
