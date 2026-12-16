@@ -1,5 +1,6 @@
 """Uma aba da planilha da carteira: cabeçalho, linhas com `id` e erros por linha."""
 
+import re
 import uuid
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
@@ -16,6 +17,7 @@ from carteira.domain.errors import DomainError
 from carteira.domain.money import Currency
 
 ID_COLUMN = "id"
+_AMBIGUOUS = re.compile(r"[1-9]\d{0,2}\.\d{3}")
 MAX_LINE_ERRORS = 200
 
 
@@ -57,6 +59,9 @@ class Cells:
 
     def decimal(self, name: str, default: str = "") -> Decimal:
         raw = self.get(name, default)
+        if self.decimal_comma is None and isinstance(raw, str) and _AMBIGUOUS.fullmatch(raw):
+            # Texto no Excel: "1.500" é mil e quinhentos ou um e meio? Não adivinha.
+            raise RowError(f"Em {name}, escreva {raw} sem o ponto de milhar ou com vírgula.")
         # Texto dentro do Excel: a vírgula diz se o formato é o brasileiro.
         comma = "," in str(raw) if self.decimal_comma is None else self.decimal_comma
         return parse_decimal(raw, decimal_comma=comma)

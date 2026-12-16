@@ -1,9 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
 
 import { CardHeader, Card, Pulse } from "@/components/card";
 import { usePortfolio } from "@/components/portfolio-provider";
+import { IssuesNotice } from "@/components/issues-notice";
 import { RevealGate } from "@/components/reveal-gate";
 import { BTN_PRIMARY, BTN_SECONDARY } from "@/components/ui";
 import * as api from "@/lib/api";
@@ -167,11 +169,17 @@ export function SheetReview({ file, onClose }: { file: File; onClose: () => void
           ]
             .filter(Boolean)
             .join(", ")}
-          .
+          . Posições, aportes, Visão geral e Patrimônio já foram refeitos.
         </p>
-        <button type="button" onClick={onClose} className={`${BTN_SECONDARY} self-start`}>
-          Fechar
-        </button>
+        <IssuesNotice />
+        <div className="flex flex-wrap gap-2">
+          <Link href="/proventos?conferir=1" className={BTN_SECONDARY}>
+            Conferir os proventos
+          </Link>
+          <button type="button" onClick={onClose} className={BTN_SECONDARY}>
+            Fechar
+          </button>
+        </div>
       </Card>
     );
   }

@@ -476,6 +476,7 @@ class IssueOut(BaseModel):
         "zero_cost",
         "ticker_change",
         "price_outlier",
+        "value_outlier",
         "income_without_position",
         "income_quantity_mismatch",
     ]
@@ -512,7 +513,8 @@ def portfolio_issues(
     quotes: Annotated[bool, Query(description="Compara os preços (envia só os tickers)")] = False,
 ) -> IssuesOut:
     """O que deixa o preço médio ou o resultado errado na carteira em uso: custo a
-    informar, custo zero, troca de código e, com `quotes=true`, preço fora da curva."""
+    informar, custo zero, troca de código, valor fora do padrão e, com `quotes=true`, preço fora
+    da curva."""
     try:
         with gate.slot(user_id):
             report = issues_cases.load_issues(

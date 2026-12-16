@@ -24,6 +24,10 @@
 | `weekly.test.ts` | Testes de `weekly.ts`: ganho, perda, semana parada, sem cotações, valores ocultos, ordem dos proventos e virada do ano. |
 | `when-free.ts` | `whenFree(read)`: repete uma leitura recusada porque outra da mesma pessoa ainda roda (429) ou o servidor está cheio (503), até quatro vezes. Usada na Agenda e no Resumo da semana. |
 | `when-free.test.ts` | Tenta de novo, desiste depois de quatro e não repete outros erros. |
+| `edit-effect.ts` | O que uma compra ou venda salva mudou: `tradeChange` (ativos e data mais antiga), `incomeAfter`/`incomeText` (proventos por cota refeitos e de total fixo que ficaram) e `tradeTotal` (quantidade × preço, em centavos, no formulário). |
+| `edit-effect.test.ts` | Data mais antiga da edição, proventos refeitos e fixos, total exato. |
+| `trade-periods.ts` | Períodos de Compras e vendas: `flowsIn` e `flowColumns` (aportes por mês ou, acima de dois anos, por ano) e `inTradePeriod`/`tradeYears` (filtro do extrato). |
+| `trade-periods.test.ts` | Cortes de período, soma por ano, filtro do extrato e anos. |
 | `returns.test.ts` | Testes Vitest do começo do período (inclusive 29 de fevereiro), do índice em % e da grade ano × mês. |
 | `treemap.ts` | `squarify`: mapa de blocos "squarified" (Bruls, Huizing e van Wijk): área proporcional ao valor, retângulos o mais quadrados possível, só para desenhar. |
 | `treemap.test.ts` | Testes Vitest do mapa de blocos: área proporcional dentro da caixa, retângulos perto de quadrados, item sem valor, item único e cobertura da caixa sem sobreposição. |
@@ -81,7 +85,7 @@
 | `tabs.test.ts` | Testes Vitest de `moveTab`: setas em ciclo, pontas, tecla sem efeito. |
 | `brokerage.ts` | Escolhas da nota de corretagem: `defaultChoices` (o que casou sozinho e, numa nota já aplicada, a escolha de antes), `choose` (linhas que a B3 juntou vão juntas), `takenElsewhere` (não repete lançamento), `assignments` (o que a API recebe), `batchLimit` (limites do envio), `readable` (arquivos que voltam na gravação), `tally` e `needsAttention` (resumo da prévia) e `withheldText` (o que dizer do IRRF impresso). |
 | `brokerage.test.ts` | Testes Vitest das escolhas da nota: padrão, escolha de antes, linhas juntas, sem repetir lançamento e o envio de vários arquivos. |
-| `issues.ts` | Central de inconsistências: `describeIssue(item)` (título e explicação em pt-BR de custo a informar, custo zero, troca de código e preço fora da curva, com data, preço lançado, diferença e fechamento) e `sortIssues` (troca de código e custo antes do preço, depois pelo código). Testes em `issues.test.ts`. Também os avisos de provento: "Provento sem cotas na data com" e "Provento do extrato não bate com a carteira" (quantidades ocultas com os valores escondidos). |
+| `issues.ts` | Central de inconsistências: `describeIssue(item)` (título e explicação em pt-BR de custo a informar, custo zero, troca de código e preço fora da curva, com data, preço lançado, diferença e fechamento; com os valores ocultos, a diferença vira "muito") e `sortIssues` (troca de código e custo antes do preço, depois pelo código). Testes em `issues.test.ts`. Também os avisos de provento: "Provento sem cotas na data com" e "Provento do extrato não bate com a carteira" (quantidades ocultas com os valores escondidos). Valor fora do padrão (`value_outlier`): quantidade, total e o valor comum das outras negociações. |
 | `issues.test.ts` | Testes Vitest de `describeIssue` e `sortIssues`. Inclui os dois avisos de provento. |
 | `holdings.ts` | `staleHoldings(investimentos, hoje)`: abertos sem saldo informado ou com o último há mais de 35 dias (`STALE_AFTER_DAYS`). |
 | `stale-quotes.ts` | `staleQuotes(posições, hoje)`: posições com cotação de mais de 7 dias (`QUOTE_STALE_AFTER_DAYS`); sem cotação não entra. `isStaleQuote`: a mesma regra para uma data (selo do menu e oportunidades). |

@@ -116,6 +116,26 @@ def test_last_close_at_each_point_reads_at_most_one_row_per_point(
     }
 
 
+def test_last_close_before_answers_only_the_asked_pairs(
+    session_factory: sessionmaker[Session],
+) -> None:
+    with session_factory() as session:
+        save_days(session, "ITSA4", {date(2012, 1, 5): "8", date(2012, 1, 6): "9"})
+        save_days(session, "VALE3", {date(2012, 1, 6): "40"})
+
+        closes = PriceHistoryRepository(session).last_close_before(
+            [
+                ("ITSA4", BRL, date(2012, 1, 6)),  # o próprio dia
+                ("ITSA4", BRL, date(2012, 1, 8)),  # domingo: o da sexta
+                ("ITSA4", BRL, date(2012, 2, 8)),  # longe demais
+                ("VALE3", BRL, date(2012, 1, 5)),  # só há fechamento depois
+            ],
+            max_stale_days=10,
+        )
+
+    assert closes == {"ITSA4": {date(2012, 1, 6): Decimal(9), date(2012, 1, 8): Decimal(9)}}
+
+
 def test_with_a_writer_the_cache_is_committed_on_its_own(
     session_factory: sessionmaker[Session],
 ) -> None:

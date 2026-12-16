@@ -5,7 +5,8 @@ import { useId, useRef, useState } from "react";
 import * as api from "@/lib/api";
 import { repeatValues } from "@/lib/trade-repeat";
 import type { TradeInput, TradeItem } from "@/lib/api";
-import type { CurrencyCode } from "@/lib/format";
+import { tradeTotal } from "@/lib/edit-effect";
+import { formatMoney, type CurrencyCode } from "@/lib/format";
 import { autofillPrice, clearAutofill } from "@/lib/close-price";
 import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
 import type { BuyPrefill } from "@/lib/buy-link";
@@ -83,7 +84,8 @@ export function TradeForm({
   /** Nova compra já preenchida pela URL (`lib/buy-link.ts`): a compra que faltou na
    * importação (só o ativo) ou a sugerida pelo plano de aporte (quantidade e preço). */
   prefill?: BuyPrefill | null;
-  onSaved: () => Promise<void> | void;
+  /** Recebe o que foi gravado (a tela diz o que mudou dali para frente). */
+  onSaved: (input: TradeInput) => Promise<void> | void;
 }) {
   const id = useId();
   const [values, setValues] = useState<Values>(() =>
@@ -135,13 +137,18 @@ export function TradeForm({
     try {
       if (trade) await api.updateTrade(trade.id, input);
       else await api.createTrade(input);
-      await onSaved();
+      await onSaved(input);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Não foi possível salvar.");
     } finally {
       setBusy(false);
     }
   }
+
+  // O total à vista antes de salvar: um zero a mais aparece aqui, não na Visão geral.
+  const typed = toInput(values);
+  const total = typeof typed === "string" ? null : tradeTotal(typed.quantity, typed.unit_price);
+  const before = trade ? tradeTotal(trade.quantity, trade.unit_price) : null;
 
   return (
     <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-4" noValidate>
@@ -235,6 +242,18 @@ export function TradeForm({
           </select>
         </label>
       </div>
+      {total !== null && (
+        <p className="text-sm">
+          Total sem custos:{" "}
+          <span className="font-semibold tabular-nums">{formatMoney(total, values.currency)}</span>
+          {trade && before !== null && before !== total && (
+            <span className="text-muted tabular-nums">
+              {" "}
+              (antes: {formatMoney(before, trade.currency)})
+            </span>
+          )}
+        </p>
+      )}
       {trade?.source === "import" && <ImportedNote fileName={trade.import_file_name} />}
       {trade?.is_settlement_date && (
         <p className="text-muted text-sm">

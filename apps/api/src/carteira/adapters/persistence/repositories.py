@@ -2885,6 +2885,50 @@ class PriceHistoryRepository:
             result[row.ticker][row.price_date] = row.close
         return result
 
+    def last_close_before(
+        self, asked: Iterable[tuple[str, Currency, date]], max_stale_days: int
+    ) -> dict[str, dict[date, Decimal]]:
+        """O último fechamento até cada dia pedido (de no máximo `max_stale_days` antes), na
+        chave do dia pedido: uma linha por par (ativo, dia), pela chave primária."""
+        wanted = sorted({(ticker, currency.value, day) for ticker, currency, day in asked})
+        result: dict[str, dict[date, Decimal]] = {}
+        if not wanted:
+            return result
+        rows = self._session.execute(
+            text(
+                """
+                SELECT
+                    k.ticker,
+                    k.day,
+                    found.close
+                FROM unnest(
+                    CAST(:tickers AS VARCHAR[]),
+                    CAST(:currencies AS VARCHAR[]),
+                    CAST(:days AS DATE[])
+                ) AS k(ticker, currency, day)
+                JOIN LATERAL (
+                    SELECT h.close
+                    FROM price_history AS h
+                    WHERE h.ticker = k.ticker
+                        AND h.currency = k.currency
+                        AND h.price_date <= k.day
+                        AND h.price_date >= k.day - CAST(:stale AS INTEGER)
+                    ORDER BY h.price_date DESC
+                    LIMIT 1
+                ) AS found ON TRUE
+                """
+            ),
+            {
+                "tickers": [ticker for ticker, _, _ in wanted],
+                "currencies": [currency for _, currency, _ in wanted],
+                "days": [day for _, _, day in wanted],
+                "stale": max_stale_days,
+            },
+        )
+        for row in rows:
+            result.setdefault(row.ticker, {})[row.day] = row.close
+        return result
+
     def save(
         self,
         ticker: str,

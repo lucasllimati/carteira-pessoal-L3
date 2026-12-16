@@ -20,7 +20,7 @@ import { BTN_SECONDARY, CARD, ROW_LINK, ROW_QUIET } from "@/components/ui";
 import { useResource } from "@/components/use-resource";
 import { type BuyPrefill, buyFromParams } from "@/lib/buy-link";
 import * as api from "@/lib/api";
-import type { MonthFlow, TradeItem } from "@/lib/api";
+import type { MonthFlow, TradeInput, TradeItem } from "@/lib/api";
 import { tradeStats } from "@/lib/chart-stats";
 import { lastBuy } from "@/lib/trade-repeat";
 import { subtractMoney } from "@/lib/decimal";
@@ -29,12 +29,24 @@ import {
   formatCompactMoney,
   formatDate,
   formatMoney,
-  formatMonth,
   formatMonthLong,
   formatQuantity,
   toChartNumber,
 } from "@/lib/format";
+import { type TradeChange, tradeChange } from "@/lib/edit-effect";
+import { currentMonth } from "@/lib/finance";
+import {
+  FLOW_PERIODS,
+  flowColumns,
+  type FlowPeriod,
+  flowsIn,
+  inTradePeriod,
+  tradeYears,
+} from "@/lib/trade-periods";
 import { Pulse } from "@/components/card";
+
+import { IssuesCard } from "../carteira/issues-card";
+import { EditEffect } from "./edit-effect";
 
 type Side = "all" | "buy" | "sell";
 const PAGE_SIZE = 40;
@@ -69,12 +81,22 @@ export function EntriesView() {
     }
   }, [params, router]);
 
-  async function saved() {
+  const [change, setChange] = useState<TradeChange | null>(null);
+  // Cada mudança refaz a conferência do topo.
+  const [revision, setRevision] = useState(0);
+
+  async function reread() {
+    await Promise.all([trades.reload(), history.reload()]);
+  }
+
+  async function saved(input?: TradeInput) {
+    setChange(input ? tradeChange(editing, input) : null);
     setCreating(false);
     setEditing(null);
     setRepeating(null);
     setPrefill(null);
-    await Promise.all([trades.reload(), history.reload(), refresh()]);
+    await Promise.all([reread(), refresh()]);
+    setRevision((n) => n + 1);
   }
 
   return (
@@ -96,6 +118,9 @@ export function EntriesView() {
           </button>
         </div>
       </div>
+
+      {change && <EditEffect key={`${change.since}-${revision}`} change={change} />}
+      <IssuesCard key={revision} onFixed={reread} />
 
       {history.state.kind === "loading" && (
         <Pulse label="Carregando o histórico…" className="bg-surface h-72 rounded-2xl" />
@@ -119,7 +144,7 @@ export function EntriesView() {
           hidden={hidden}
           onEdit={setEditing}
           onRepeat={setRepeating}
-          onChanged={saved}
+          onChanged={() => saved()}
           onCreate={() => setCreating(true)}
         />
       )}
@@ -127,7 +152,8 @@ export function EntriesView() {
       <EventsSection
         hidden={hidden}
         onChanged={async () => {
-          await Promise.all([trades.reload(), history.reload(), refresh()]);
+          await Promise.all([reread(), refresh()]);
+          setRevision((n) => n + 1);
         }}
       />
 
@@ -180,7 +206,12 @@ function FlowsCard({ flows, hidden }: { flows: MonthFlow[]; hidden: boolean }) {
   );
   const [chosen, setChosen] = useState<CurrencyCode>(currencies[0] ?? "BRL");
   const currency = currencies.includes(chosen) ? chosen : (currencies[0] ?? "BRL");
-  const months = flows.filter((f) => f.currency === currency).slice(-12);
+  const [period, setPeriod] = useState<FlowPeriod>("12m");
+  const all = flows.filter((f) => f.currency === currency);
+  const months = flowsIn(all, period);
+  const columns = flowColumns(months);
+  const yearly = columns.length > 0 && columns[0].key.length === 4;
+  const invested = all.at(-1)?.invested ?? "0.00";
   const stats = tradeStats(months);
   const money = (value: string) => formatMoney(value, currency, hidden);
 
@@ -189,11 +220,46 @@ function FlowsCard({ flows, hidden }: { flows: MonthFlow[]; hidden: boolean }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 id="aportes" className="font-display text-lg font-semibold">
-            Aportes por mês
+            {yearly ? "Aportes por ano" : "Aportes por mês"}
           </h2>
           <p className="text-muted text-sm">Compras (com custos) acima da linha; vendas abaixo.</p>
+          <p className="text-muted text-sm">
+            Aplicado hoje, somando todo o período:{" "}
+            <span className="text-ink font-semibold whitespace-nowrap tabular-nums">
+              {money(invested)}
+            </span>{" "}
+            (custo do que você ainda tem)
+          </p>
         </div>
-        <CurrencySwitch options={currencies} value={currency} onChange={setChosen} tone="surface" />
+        <div className="flex flex-wrap items-center gap-2">
+          <CurrencySwitch
+            options={currencies}
+            value={currency}
+            onChange={setChosen}
+            tone="surface"
+          />
+          <div
+            role="group"
+            aria-label="Período dos aportes"
+            className="bg-mist inline-flex flex-wrap rounded-2xl p-1 text-sm"
+          >
+            {FLOW_PERIODS.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                aria-pressed={option.value === period}
+                onClick={() => setPeriod(option.value)}
+                className={`focus-visible:outline-brand rounded-full px-3 py-1 focus-visible:outline-2 ${
+                  option.value === period
+                    ? "bg-accent text-on-accent font-semibold"
+                    : "text-muted hover:text-ink"
+                }`}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
       {stats && (
         <StatRow
@@ -212,17 +278,17 @@ function FlowsCard({ flows, hidden }: { flows: MonthFlow[]; hidden: boolean }) {
       <ColumnChart
         hidden={hidden}
         extraNames={["Líquido"]}
-        ariaLabel={`Compras e vendas por mês, em ${currency === "BRL" ? "reais" : "dólares"}`}
+        ariaLabel={`Compras e vendas por ${yearly ? "ano" : "mês"}, em ${currency === "BRL" ? "reais" : "dólares"}`}
         diverging
         series={[
           { name: "Compras", colorClass: "bg-series-1" },
           { name: "Vendas", colorClass: "bg-series-2" },
         ]}
         formatTick={(value) => formatCompactMoney(value, currency, hidden)}
-        columns={months.map((m) => ({
-          key: m.month,
-          label: formatMonth(m.month),
-          title: formatMonthLong(m.month),
+        columns={columns.map((m) => ({
+          key: m.key,
+          label: m.label,
+          title: m.title,
           values: [toChartNumber(m.bought), toChartNumber(m.sold)],
           texts: [money(m.bought), money(m.sold)],
           extras: [money(subtractMoney(m.bought, m.sold))],
@@ -250,6 +316,7 @@ function Statement({
   const [query, setQuery] = useState("");
   const [side, setSide] = useState<Side>("all");
   const [origin, setOrigin] = useState<Origin>("all");
+  const [period, setPeriod] = useState("all");
   const [limit, setLimit] = useState(PAGE_SIZE);
 
   if (trades.length === 0) {
@@ -276,7 +343,8 @@ function Statement({
     (t) =>
       (!term || t.ticker.includes(term)) &&
       (side === "all" || t.side === side) &&
-      (origin === "all" || t.source === origin),
+      (origin === "all" || t.source === origin) &&
+      inTradePeriod(t.trade_date, period, currentMonth()),
   );
   const byMonth = new Map<string, TradeItem[]>();
   for (const trade of visible.slice(0, limit)) {
@@ -315,6 +383,21 @@ function Statement({
             className={`${SELECT} w-36`}
           />
           <select
+            aria-label="Período"
+            value={period}
+            onChange={(e) => setPeriod(e.target.value)}
+            className={SELECT}
+          >
+            <option value="all">Todo o período</option>
+            <option value="6m">Últimos 6 meses</option>
+            <option value="12m">Últimos 12 meses</option>
+            {tradeYears(trades).map((year) => (
+              <option key={year} value={year}>
+                {year}
+              </option>
+            ))}
+          </select>
+          <select
             aria-label="Tipo"
             value={side}
             onChange={(e) => setSide(e.target.value as Side)}
@@ -345,6 +428,7 @@ function Statement({
               setQuery("");
               setSide("all");
               setOrigin("all");
+              setPeriod("all");
             }}
             className={BTN_SECONDARY}
           >
@@ -440,7 +524,7 @@ function TradeRow({
           {trade.edited_at && <EditedBadge />}
         </div>
       </div>
-      <div className="flex items-center justify-between gap-3 sm:justify-end">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 sm:justify-end">
         <span className="font-semibold tabular-nums">
           {formatMoney(trade.total, trade.currency, hidden)}
         </span>

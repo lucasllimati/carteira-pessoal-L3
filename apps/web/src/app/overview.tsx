@@ -59,6 +59,7 @@ import {
   toChartNumber,
 } from "@/lib/format";
 import { count } from "@/lib/plural";
+import { IssuesNotice } from "@/components/issues-notice";
 import { AssetName } from "@/components/asset-name";
 import { BTN_LINK, CARD } from "@/components/ui";
 
@@ -145,6 +146,7 @@ export function Overview() {
   return (
     <div className="flex flex-col gap-6">
       <DarfAlertCard />
+      <IssuesNotice />
       <PortfolioFirstSteps classTargets={data.classes.some((c) => c.target_pct !== null)} />
       {/* Os avisos decidem sozinhos se aparecem; sem nenhum, o recolhido some. */}
       <CollapsedIfEmpty summary="Avisos da carteira">

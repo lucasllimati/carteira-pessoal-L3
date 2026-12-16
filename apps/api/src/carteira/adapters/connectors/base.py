@@ -120,11 +120,29 @@ def _decimal_from_text(raw: object, *, decimal_comma: bool) -> Decimal:
         raise RowError("Número fora do intervalo aceito.")
     text = str(raw).replace("R$", "").replace("US$", "").replace("\xa0", "").replace(" ", "")
     if decimal_comma:
-        text = text.replace(".", "").replace(",", ".")
+        text = _from_comma(text)
     try:
         return Decimal(text)
     except InvalidOperation:
         raise RowError("Número inválido.") from None
+
+
+_THOUSANDS = re.compile(r"[+-]?[1-9]\d{0,2}(?:\.\d{3})+")
+
+
+def _from_comma(text: str) -> str:
+    """Número brasileiro para o `Decimal`. O ponto só é milhar em grupos de três ("1.234,56",
+    "1.500"); sozinho em outro lugar ("10.53", "0.500") é a casa decimal, como na tela. Tirar todo
+    ponto lia "10.53" como 1053, cem vezes maior e sem aviso."""
+    whole, comma, fraction = text.partition(",")
+    if "." not in whole:
+        return f"{whole}.{fraction}" if comma else whole
+    if _THOUSANDS.fullmatch(whole):
+        whole = whole.replace(".", "")
+        return f"{whole}.{fraction}" if comma else whole
+    if comma or whole.count(".") > 1:
+        raise RowError("Número inválido.")
+    return whole
 
 
 def clean_cell_text(raw: object) -> str:

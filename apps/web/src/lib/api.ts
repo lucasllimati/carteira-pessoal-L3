@@ -629,6 +629,7 @@ export type PortfolioIssueKind =
   | "zero_cost"
   | "ticker_change"
   | "price_outlier"
+  | "value_outlier"
   | "income_without_position"
   | "income_quantity_mismatch";
 export type PortfolioIssue = {
@@ -636,7 +637,8 @@ export type PortfolioIssue = {
   ticker: string;
   /** Troca de código: o código antigo, com a mesma quantidade. */
   other: string | null;
-  /** Preço fora da curva: a negociação, o preço lançado, o fechamento do dia e a diferença em %. */
+  /** Preço fora da curva: a negociação, o preço lançado, o fechamento do dia e a diferença em %.
+   * Valor fora do padrão: o total (`price`), o valor do meio das outras (`close`) e a `quantity`. */
   trade_id: string | null;
   trade_date: string | null;
   price: string | null;
