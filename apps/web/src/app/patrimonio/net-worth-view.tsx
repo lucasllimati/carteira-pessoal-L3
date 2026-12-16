@@ -8,9 +8,11 @@ import { NetWorthCard } from "@/components/net-worth-card";
 import { NetWorthHistoryCard } from "@/components/net-worth-history-card";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { PortfolioUnavailable } from "@/components/service-status";
+import { Story } from "@/components/story";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import { currentMonth } from "@/lib/finance";
+import { netWorthStory } from "@/lib/screen-stories";
 
 /**
  * "Estou ficando mais rico?": patrimônio líquido (investimentos da carteira principal +
@@ -57,6 +59,7 @@ export function NetWorthView() {
   return (
     <div className="flex flex-col gap-6">
       <h1 className="sr-only">Patrimônio</h1>
+      {history.state.kind === "ready" && <Story text={netWorthStory(history.state.data, hidden)} />}
       <NetWorthCard
         investments={brl?.net_worth ?? "0.00"}
         reserve={{

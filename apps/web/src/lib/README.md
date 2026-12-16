@@ -149,6 +149,8 @@
 | `net-worth-history.test.ts` | Colunas com total negativo, valores ocultos, variações do patrimônio mensal, fontes que entram depois e a ponte até o patrimônio de hoje. |
 | `overview-story.ts` | `overviewStory`: a frase-resumo da Visão geral (a bolsa no mês contra o CDI, proventos do mês, ativos abaixo do teto), sem números quando os valores estão ocultos; `null` sem nada a contar. Fala da "sua carteira na bolsa" e de ativos "no preço teto ou abaixo" (a contagem do selo, `belowCeiling`); com valores ocultos, "há ativos no preço teto ou abaixo", sem número. |
 | `overview-story.test.ts` | Testes da frase: tudo junto, queda abaixo do CDI e um ativo, só proventos, valores ocultos e nada a contar. |
+| `screen-stories.ts` | Frases-resumo das telas com o que cada uma já carregou: `financeStory` (gasto do mês contra a média dos meses fechados e a categoria que mais pesou), `netWorthStory` (mudança do mês pelo custo e a parte que mais mudou), `fixedIncomeStory` (total, rendimento e próximo vencimento) e `taxStory` (DARF vencido, a pagar ou nenhum). `null` sem nada a contar; ocultas, as de Finanças e Patrimônio somem e as outras ficam sem valores. |
+| `screen-stories.test.ts` | Testes Vitest das quatro frases: mês em curso e fechado, queda, fonte nova no histórico, rendimento desconhecido, DARF vencido e valores ocultos. |
 | `api-rewrites.test.ts` | Toda rota que o cliente da API chama precisa estar na lista de repasse do `next.config.ts`. |
 | `lending.ts` | Frases sobre o que um envio de notas de aluguel gravou e o que não leu. |
 | `lending.test.ts` | Contagens, arquivo recusado e avisos por folha. |
