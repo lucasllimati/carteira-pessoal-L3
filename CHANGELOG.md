@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.83.3](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.83.2...v1.83.3) (2026-12-17)
+
+
+### Bug Fixes
+
+* plain words on the card tab, singular counts and a larger year total ([235abb7](https://github.com/lucasllimati/carteira-pessoal-L3/commit/235abb7cac94c5c68b770770a086a2d40a014fc5))
+* plain words on the card tab, singular counts and a larger year total ([bf79fb7](https://github.com/lucasllimati/carteira-pessoal-L3/commit/bf79fb7c1e5048872af3a3784a6a6bf2ae0a1e52))
+
 ## [1.83.2](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.83.1...v1.83.2) (2026-12-17)
 
 
