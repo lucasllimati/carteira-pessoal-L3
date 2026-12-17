@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.83.2](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.83.1...v1.83.2) (2026-12-17)
+
+
+### Bug Fixes
+
+* fill the asset registry automatically for every class ([10303ff](https://github.com/lucasllimati/carteira-pessoal-L3/commit/10303ffac5e8fe47ccc6e8e33c696038faaab2c4))
+
 ## [1.83.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.83.0...v1.83.1) (2026-12-16)
 
 
