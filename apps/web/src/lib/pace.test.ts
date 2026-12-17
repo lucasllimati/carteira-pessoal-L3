@@ -157,6 +157,10 @@ describe("arrivalText", () => {
     expect(text({})).toMatch(/chega em maio de 2026\.$/);
   });
 
+  it("um mês só fica no singular", () => {
+    expect(text({ months: 1 })).toContain("por mês no último mês fechado,");
+  });
+
   it("sem crescimento não promete data, e além de 50 anos diz isso", () => {
     const still = "No ritmo atual, o patrimônio não está crescendo: a meta não tem data.";
     expect(text({ month: null, perMonth: "0.00" })).toBe(still);

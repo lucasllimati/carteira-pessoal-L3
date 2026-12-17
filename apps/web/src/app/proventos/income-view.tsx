@@ -545,7 +545,7 @@ function YearTable({
                   </td>
                 );
               })}
-              <td className="py-2.5 pl-2 text-right text-xs font-semibold tabular-nums">
+              <td className="py-2.5 pl-2 text-right text-sm font-semibold tabular-nums">
                 {bare(
                   subtractMoney(
                     sumMoney(

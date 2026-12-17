@@ -61,6 +61,11 @@ describe("goalPace", () => {
     );
   });
 
+  it("one month left is singular", () => {
+    const close = goalProgress("90000.00", "100000.00", "2027-01", "2026-12");
+    expect(goalPace("net_worth", close)?.replace(/\s/g, " ")).toMatch(/por mês no próximo mês$/);
+  });
+
   it("never shows the income gap as a monthly contribution", () => {
     const income = goalProgress("300.00", "1000.00", "2027-12", "2026-12");
     expect(goalPace("passive_income", income)).toBe(

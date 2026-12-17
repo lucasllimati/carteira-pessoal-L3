@@ -126,7 +126,7 @@ export function BatchImport({
           onClick={() => void look(chosen)}
           className={PRIMARY}
         >
-          {busy && !items ? "Lendo…" : `Ver prévia de ${files.length} arquivos`}
+          {busy && !items ? "Lendo…" : `Ver prévia de ${count(files.length, "arquivo")}`}
         </button>
         {items && (
           <button

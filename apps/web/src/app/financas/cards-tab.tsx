@@ -43,7 +43,7 @@ export function CardsTab({
         <h2 className="font-display text-lg font-semibold">Nenhum cartão ainda</h2>
         <p className="text-muted max-w-prose text-sm">
           Cadastre o cartão em Contas, com os dias de fechamento e vencimento. Depois importe a
-          fatura (OFX ou CSV) ou lance as compras à mão.
+          fatura (o arquivo OFX ou CSV que o banco oferece) ou lance as compras à mão.
         </p>
         <button type="button" onClick={() => onOpen("accounts")} className={PRIMARY}>
           Cadastrar cartão
@@ -149,9 +149,10 @@ function Invoice({
 
       {data.pending_transfers > 0 && (
         <p className="bg-mist rounded-2xl p-4 text-sm">
-          {count(data.pending_transfers, "pagamento")} do extrato ainda não{" "}
-          {pick(data.pending_transfers, "está ligado", "estão ligados")} ao cartão: até confirmar,
-          contam como estorno e a fatura não aparece paga.{" "}
+          {count(data.pending_transfers, "pagamento")} desta fatura no extrato da conta ainda{" "}
+          {pick(data.pending_transfers, "não foi confirmado", "não foram confirmados")}. Até
+          confirmar, {pick(data.pending_transfers, "ele aparece", "eles aparecem")} como devolução
+          de compra e a fatura fica em aberto.{" "}
           <button
             type="button"
             onClick={() => onOpen("summary")}
@@ -367,7 +368,10 @@ function PayForm({
         amount,
         posted_on: values.day,
       });
-      setMessage({ ok: true, text: "Pagamento lançado como transferência entre as contas." });
+      setMessage({
+        ok: true,
+        text: "Fatura paga. O valor sai da conta, mas não conta como gasto: as compras do cartão já contaram.",
+      });
       await onPaid();
     } catch (err) {
       setMessage({ ok: false, text: err instanceof Error ? err.message : "Não deu certo." });

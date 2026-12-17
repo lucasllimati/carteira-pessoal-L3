@@ -1,6 +1,7 @@
 /** Metas salvas: o quanto falta e o ritmo até o mês-alvo. Contas em centavos. */
 import { divideMoney, percentOf, subtractMoney } from "./decimal";
 import { formatMoney } from "./format";
+import { pick } from "./plural";
 
 const isNegative = (value: string) => value.startsWith("-") && !/^-0(\.0+)?$/.test(value);
 
@@ -40,5 +41,5 @@ export function goalPace(
 ): string | null {
   if (progress.perMonth === null || progress.months === null) return null;
   if (kind === "passive_income") return "para saber quanto aportar, use o simulador da Análise";
-  return `${formatMoney(progress.perMonth, "BRL", false)} por mês nos próximos ${progress.months} meses`;
+  return `${formatMoney(progress.perMonth, "BRL", false)} por mês ${pick(progress.months, "no próximo mês", `nos próximos ${progress.months} meses`)}`;
 }

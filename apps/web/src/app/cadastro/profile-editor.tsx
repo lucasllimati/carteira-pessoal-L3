@@ -351,7 +351,7 @@ export function ProfileEditor({
         </label>
         {(query || onlyMissing) && (
           <span className="text-muted">
-            {visible.length} de {items.length} ativos
+            {visible.length} de {count(items.length, "ativo")}
           </span>
         )}
       </div>

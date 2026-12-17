@@ -6,6 +6,7 @@ import { FIELD, PRIMARY } from "@/components/trade-form";
 import * as api from "@/lib/api";
 import { recurrenceText, suggestionName, type FinanceCategory } from "@/lib/finance";
 import { formatMoney, formatMonthLong } from "@/lib/format";
+import { count } from "@/lib/plural";
 
 /**
  * Sugestões pelo histórico (Finanças): nada é gravado sem a pessoa aceitar. Cada linha
@@ -95,7 +96,7 @@ export function RuleSuggestions({
           <SuggestionRow
             key={item.pattern}
             title={item.pattern}
-            detail={`${item.count} lançamentos`}
+            detail={count(item.count, "lançamento")}
             amount={null}
             categories={categories}
             suggested={item.category_id}
