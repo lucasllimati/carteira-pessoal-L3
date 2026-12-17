@@ -9,14 +9,15 @@ import * as api from "@/lib/api";
 import { formatDate, formatMonth, formatPercent, type CurrencyCode } from "@/lib/format";
 import { riskStats } from "@/lib/risk";
 import { CARD } from "@/components/ui";
+import { count } from "@/lib/plural";
 
 const TILE = "flex flex-col gap-0.5";
 
 function duration(days: number): string {
-  if (days < 45) return `${days} dias`;
+  if (days < 45) return count(days, "dia");
   const months = Math.round(days / 30.44);
   return months < 24
-    ? `cerca de ${months} meses`
+    ? `cerca de ${count(months, "mês", "meses")}`
     : `cerca de ${(months / 12).toFixed(1).replace(".", ",")} anos`;
 }
 

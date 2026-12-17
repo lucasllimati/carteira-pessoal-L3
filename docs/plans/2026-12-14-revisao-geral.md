@@ -155,3 +155,9 @@ Cada linha sem "Feito" acima foi conferida no código. As tabelas das seções 2
 | DE-14 | Feito de outro jeito. Reenviar o mesmo arquivo leria as mesmas 50 mil linhas, então largar o hash não traria o resto. A mensagem agora manda baixar em períodos menores e enviar cada arquivo. |
 
 Faltam só acertos de texto e tamanho, sem efeito em número: textos de cartões, terceiros e transferência em Finanças, letra de 12 px em dados principais e plurais.
+
+**Em 2026-12-17 (fecha a revisão):**
+- Contraste: medido em todos os temas, o texto verde, o vermelho e o "muted" ficam entre 4,99:1 e 10:1 (o mínimo AA é 4,5:1). Nada a mudar.
+- 12 px: o total do ano no mapa de proventos subiu para 14 px; os meses continuam compactos.
+- Plurais: os números com palavra fixa ("1 arquivos", "cerca de 1 meses", "nos próximos 1 meses") passam por `lib/plural.ts`. "Negociação" e "Movimentação" são os nomes dos dois relatórios da B3 e ficam.
+- Finanças: os textos de terceiros e transferência já estavam em linguagem comum; a aba Cartões perdeu "ligado ao cartão" e "estorno".

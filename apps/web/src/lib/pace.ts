@@ -6,6 +6,7 @@
 import { divideMoney, subtractMoney, toCents } from "./decimal";
 import { shiftMonth } from "./finance";
 import { formatMoney, formatMonthLong } from "./format";
+import { pick } from "./plural";
 
 const WINDOW = 12;
 /** Mais longe que isso (50 anos) não é previsão, é palpite. */
@@ -78,7 +79,7 @@ export function goalArrival(
  */
 export function arrivalText(arrival: ReturnType<typeof goalArrival>): string | null {
   if (!arrival) return null;
-  const pace = `o patrimônio cresceu ${formatMoney(arrival.perMonth, "BRL", false)} por mês nos últimos ${arrival.months} meses fechados, com aportes, renda fixa e contas; a bolsa conta pelo custo`;
+  const pace = `o patrimônio cresceu ${formatMoney(arrival.perMonth, "BRL", false)} por mês ${pick(arrival.months, "no último mês fechado", `nos últimos ${arrival.months} meses fechados`)}, com aportes, renda fixa e contas; a bolsa conta pelo custo`;
   if (arrival.month === null) {
     return toCents(arrival.perMonth) <= BigInt(0)
       ? "No ritmo atual, o patrimônio não está crescendo: a meta não tem data."

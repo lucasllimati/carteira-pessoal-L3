@@ -26,6 +26,7 @@ import { analysisQuery, periodRange, toggle } from "@/lib/income-filters";
 import { monthParts, rowsByMonth, splitParts } from "@/lib/income-split";
 import { Pulse } from "@/components/card";
 import { CARD } from "@/components/ui";
+import { count } from "@/lib/plural";
 
 const PERIODS: { value: PeriodPreset | "custom"; label: string }[] = [
   { value: "12m", label: "12 meses" },
@@ -141,7 +142,7 @@ export function IncomeAnalysisCard({
   const rollingText = (month: string) => {
     const r = rollingOf.get(month);
     if (!r) return "—";
-    return money(r.amount) + (r.months < 12 ? ` (${r.months} meses)` : "");
+    return money(r.amount) + (r.months < 12 ? ` (${count(r.months, "mês", "meses")})` : "");
   };
 
   // A divisão dos números na tela (a da consulta anterior enquanto a nova carrega).
