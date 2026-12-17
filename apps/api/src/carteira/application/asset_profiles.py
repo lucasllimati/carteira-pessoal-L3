@@ -5,15 +5,15 @@
 - `save_profile` / `clear_profile`: o ativo precisa estar na carteira (404 se não);
   textos limpos no domínio; auditoria sem os textos.
 - Sugestão (ADR 0012), em duas pontas com os terceiros no meio sem conexão aberta:
-  `wanted_codes` (ações para a B3, FIIs para a CVM), `apply_industries` (setor e segmento
-  das ações), `apply_funds` (gestora e administrador dos FIIs, dados abertos da CVM) e
-  `apply_fii_types` (setor e segmento dos FIIs pela lista fixa do domínio, nada sai);
+  `funds_lacking_registry` (FIIs e ETFs para a CVM) e
+  `companies_lacking_sector` (empresas para a B3 e o Yahoo); depois `apply_known` (lista fixa, nada
+  sai), `apply_funds` (CVM), `apply_industries` (B3) e `apply_companies` (Yahoo);
   sempre só no que está vazio, o que a pessoa escreveu nunca é trocado.
 """
 
 import uuid
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from carteira.adapters.persistence.repositories import (
     AssetProfileRepository,
@@ -26,7 +26,7 @@ from carteira.application.holdings import looks_like_account
 from carteira.domain.ledger import LedgerEntry, normalize_ticker
 from carteira.domain.money import Currency
 from carteira.domain.portfolio.classes import AssetClass
-from carteira.domain.portfolio.fii_types import fii_type
+from carteira.domain.portfolio.known_assets import known_asset
 from carteira.domain.portfolio.position import build_portfolio
 from carteira.domain.portfolio.profile import (
     MAX_ADMINISTRATOR,
@@ -42,6 +42,9 @@ from carteira.domain.portfolio.profile import (
 )
 
 _CODE_LENGTH = 4
+# Fundos com gestora e administrador no cadastro da CVM, e empresas (setor no Yahoo).
+_REGISTERED = frozenset({AssetClass.FIIS, AssetClass.ETFS})
+_COMPANIES = frozenset({AssetClass.ACOES, AssetClass.BDRS, AssetClass.STOCKS, AssetClass.REITS})
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,13 +73,6 @@ class ProfileInput:
 
 
 MAX_BATCH = 300
-
-
-@dataclass(frozen=True, slots=True)
-class SuggestResult:
-    filled: int = 0  # ativos que ganharam setor ou segmento
-    kept: int = 0  # já tinham os dois: nada mudou
-    failed: list[str] = field(default_factory=list)  # códigos que a B3 não devolveu
 
 
 def _currencies(entries: Sequence[LedgerEntry]) -> dict[str, Currency]:
@@ -205,32 +201,37 @@ def clear_profile(
         audit.record(user_id, "asset.profile_cleared", f"{code}: cadastro apagado")
 
 
-def wanted_codes(
-    ledger: LedgerRepository, assets: AssetRepository, user_id: uuid.UUID, asset_class: AssetClass
-) -> set[str]:
-    """Códigos de 4 letras dos ativos em reais da classe (ações para a B3, FIIs para a CVM)."""
-    return {
-        ticker[:_CODE_LENGTH]
-        for ticker, (found, currency) in _classes(ledger, assets, user_id).items()
-        if found is asset_class and currency is Currency.BRL
-    }
-
-
 def funds_lacking_registry(
     ledger: LedgerRepository,
     assets: AssetRepository,
     profiles: AssetProfileRepository,
     user_id: uuid.UUID,
-) -> set[str]:
-    """Códigos de 4 letras dos FIIs em reais ainda sem gestora ou administrador: sem
-    nenhum, a CVM nem é consultada."""
+) -> dict[str, str]:
+    """FIIs e ETFs em reais ainda sem gestora ou administrador, com o código de 4 letras que
+    vai à CVM (o código inteiro volta na resposta de quem falhou): sem nenhum, a CVM nem é
+    consultada."""
     rows = profiles.list_rows(user_id)
     return {
-        ticker[:_CODE_LENGTH]
+        ticker: ticker[:_CODE_LENGTH]
         for ticker, (found, currency) in _classes(ledger, assets, user_id).items()
-        if found is AssetClass.FIIS
+        if found in _REGISTERED
         and currency is Currency.BRL
         and not ((row := rows.get(ticker)) and row.manager and row.administrator)
+    }
+
+
+def companies_lacking_sector(
+    ledger: LedgerRepository,
+    assets: AssetRepository,
+    profiles: AssetProfileRepository,
+    user_id: uuid.UUID,
+) -> dict[str, tuple[AssetClass, Currency]]:
+    """Ações, BDRs, stocks e REITs ainda sem setor ou segmento, com a classe e a moeda."""
+    rows = profiles.list_rows(user_id)
+    return {
+        ticker: (found, currency)
+        for ticker, (found, currency) in _classes(ledger, assets, user_id).items()
+        if found in _COMPANIES and not ((row := rows.get(ticker)) and row.sector and row.segment)
     }
 
 
@@ -241,50 +242,76 @@ def apply_funds(  # noqa: PLR0917 - repositórios e a resposta da CVM
     audit: AuditRepository,
     user_id: uuid.UUID,
     fetched: FundFetch,
-) -> tuple[int, int]:
-    """Preenche só a gestora e o administrador vazios dos FIIs (CVM). (preenchidos, já tinham)."""
+) -> int:
+    """Preenche só a gestora e o administrador vazios dos FIIs e ETFs (CVM). Quantos."""
     rows = profiles.list_rows(user_id)
-    filled = kept = 0
+    filled = 0
     for ticker, (asset_class, currency) in sorted(_classes(ledger, assets, user_id).items()):
-        if asset_class is not AssetClass.FIIS or currency is not Currency.BRL:
+        if asset_class not in _REGISTERED or currency is not Currency.BRL:
             continue
         fund = fetched.found.get(ticker[:_CODE_LENGTH])
         if fund is None or not (fund.manager or fund.administrator):
             continue
         row = rows.get(ticker)
         if row and row.manager and row.administrator:
-            kept += 1
             continue
-        profiles.fill_fund(user_id, ticker, manager=fund.manager, administrator=fund.administrator)
+        profiles.fill(user_id, ticker, manager=fund.manager, administrator=fund.administrator)
         filled += 1
     if filled:
-        audit.record(user_id, "asset.profiles_suggested", f"CVM: {filled} FII(s) com gestora")
-    return filled, kept
+        audit.record(user_id, "asset.profiles_suggested", f"CVM: {filled} fundo(s) com gestora")
+    return filled
 
 
-def apply_fii_types(
+def apply_known(
     ledger: LedgerRepository,
     assets: AssetRepository,
     profiles: AssetProfileRepository,
     audit: AuditRepository,
     user_id: uuid.UUID,
 ) -> int:
-    """Setor (o tipo) e segmento dos FIIs conhecidos (`fii_types`), só no que está vazio.
-    Quantos ganharam alguma coisa."""
+    """Setor, segmento, gestora e região dos ativos da lista fixa (`known_assets`: FIIs,
+    Fiagros, ETFs e cripto), só no que está vazio. Quantos ganharam alguma coisa."""
     rows = profiles.list_rows(user_id)
     filled = 0
     for ticker, (asset_class, currency) in sorted(_classes(ledger, assets, user_id).items()):
-        if asset_class is not AssetClass.FIIS or currency is not Currency.BRL:
+        known = known_asset(ticker, asset_class, currency)
+        if known is None:
             continue
-        known = fii_type(ticker)
+        values = {
+            "sector": known.sector,
+            "segment": known.segment,
+            "manager": known.manager,
+            "region": known.region.value if known.region else None,
+        }
         row = rows.get(ticker)
-        if known is None or (row and row.sector and row.segment):
+        if row and all(getattr(row, name) or not value for name, value in values.items()):
             continue
-        profiles.fill_industry(user_id, ticker, sector=known.sector, segment=known.segment)
+        profiles.fill(user_id, ticker, **values)
         filled += 1
     if filled:
-        audit.record(user_id, "asset.profiles_suggested", f"lista fixa: {filled} FII(s) com tipo")
+        audit.record(user_id, "asset.profiles_suggested", f"lista fixa: {filled} ativo(s)")
     return filled
+
+
+def apply_companies(  # noqa: PLR0917 - repositórios e a resposta do Yahoo
+    ledger: LedgerRepository,
+    assets: AssetRepository,
+    profiles: AssetProfileRepository,
+    audit: AuditRepository,
+    user_id: uuid.UUID,
+    fetched: IndustryFetch,
+) -> int:
+    """Setor e segmento do Yahoo, pelo código inteiro, só no que ainda está vazio."""
+    if not fetched.found:
+        return 0
+    lacking = companies_lacking_sector(ledger, assets, profiles, user_id)
+    found = sorted(set(lacking) & set(fetched.found))
+    for ticker in found:
+        industry = fetched.found[ticker]
+        profiles.fill(user_id, ticker, sector=industry.sector, segment=industry.segment)
+    if found:
+        audit.record(user_id, "asset.profiles_suggested", f"Yahoo: {len(found)} com setor")
+    return len(found)
 
 
 def apply_industries(  # noqa: PLR0917 - repositórios e a resposta da B3
@@ -294,22 +321,18 @@ def apply_industries(  # noqa: PLR0917 - repositórios e a resposta da B3
     audit: AuditRepository,
     user_id: uuid.UUID,
     fetched: IndustryFetch,
-) -> SuggestResult:
-    """Preenche só o setor e o segmento vazios; o resto do cadastro fica como está."""
-    rows = profiles.list_rows(user_id)
-    filled = kept = 0
-    for ticker, (asset_class, currency) in sorted(_classes(ledger, assets, user_id).items()):
-        if asset_class is not AssetClass.ACOES or currency is not Currency.BRL:
-            continue
+) -> int:
+    """Setor e segmento das ações pela B3 (código de 4 letras), só no que está vazio."""
+    if not fetched.found:
+        return 0
+    lacking = companies_lacking_sector(ledger, assets, profiles, user_id)
+    filled = 0
+    for ticker, (asset_class, _) in sorted(lacking.items()):
         industry = fetched.found.get(ticker[:_CODE_LENGTH])
-        if industry is None:
+        if asset_class is not AssetClass.ACOES or industry is None:
             continue
-        row = rows.get(ticker)
-        if row and row.sector and row.segment:
-            kept += 1
-            continue
-        profiles.fill_industry(user_id, ticker, sector=industry.sector, segment=industry.segment)
+        profiles.fill(user_id, ticker, sector=industry.sector, segment=industry.segment)
         filled += 1
     if filled:
         audit.record(user_id, "asset.profiles_suggested", f"B3: {filled} ativo(s) com setor")
-    return SuggestResult(filled=filled, kept=kept, failed=sorted(fetched.failed))
+    return filled

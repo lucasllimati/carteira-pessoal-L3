@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { AssetProfile, Position } from "./api";
-import { profileRows } from "./profile-table";
+import { missingFields, profileRows } from "./profile-table";
 
 const position = (ticker: string, cost: string, assetClass: Position["asset_class"]) =>
   ({ ticker, total_cost: cost, currency: "BRL", asset_class: assetClass }) as Position;
@@ -96,6 +96,34 @@ describe("tabela filtrada", () => {
     expect(rows.map((r) => [r.ticker, r.percent])).toEqual([
       ["HGLG11", 60],
       ["XPLG11", 40],
+    ]);
+  });
+});
+
+describe("o que falta por classe", () => {
+  it("ETF do exterior tem gestora, mas não administrador brasileiro", () => {
+    expect(
+      missingFields("etfs_exterior", {
+        sector: "Ações",
+        segment: "S&P 500",
+        manager: "Vanguard",
+        administrator: null,
+      }),
+    ).toEqual([]);
+  });
+
+  it("ação, BDR, stock e cripto só precisam de setor e segmento", () => {
+    for (const cls of ["acoes", "bdrs", "stocks", "reits", "cripto"] as const) {
+      expect(missingFields(cls, undefined)).toEqual(["setor", "segmento"]);
+    }
+  });
+
+  it("ETF brasileiro e FII pedem gestora e administrador", () => {
+    expect(missingFields("etfs", undefined)).toEqual([
+      "setor",
+      "segmento",
+      "gestora",
+      "administrador",
     ]);
   });
 });

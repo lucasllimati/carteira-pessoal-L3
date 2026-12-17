@@ -10,7 +10,7 @@
 
 import re
 import unicodedata
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Protocol
@@ -74,12 +74,18 @@ class Industry:
 
 @dataclass(frozen=True, slots=True)
 class IndustryFetch:
-    found: dict[str, Industry] = field(default_factory=dict)  # código de 4 letras → setor
+    found: dict[str, Industry] = field(default_factory=dict)  # código pedido → setor
     failed: list[str] = field(default_factory=list)
 
 
 class IndustryProvider(Protocol):
     def industries(self, companies: Iterable[str]) -> IndustryFetch: ...
+
+
+class CompanyProvider(Protocol):
+    """Setor e segmento pelo código de negociação (BDRs, stocks, REITs e ações)."""
+
+    def companies(self, tickers: Mapping[str, Currency]) -> IndustryFetch: ...
 
 
 @dataclass(frozen=True, slots=True)

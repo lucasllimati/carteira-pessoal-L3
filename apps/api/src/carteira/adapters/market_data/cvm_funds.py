@@ -1,15 +1,16 @@
-"""Gestora e administrador dos FIIs pelos dados abertos da CVM (ADR 0012).
+"""Gestora e administrador dos fundos da B3 pelos dados abertos da CVM (ADR 0012).
 
 - Fonte oficial e aberta (dados.cvm.gov.br), não é raspagem: dois arquivos públicos
   baixados **inteiros**, então nada da carteira sai do computador (nem os códigos).
   - `FII/DOC/INF_MENSAL/DADOS/inf_mensal_fii_<ano>.zip` → `inf_mensal_fii_geral_<ano>.csv`:
     ISIN da cota → CNPJ do fundo (o informe mais recente de cada ISIN). Sem o arquivo do
-    ano (janeiro), usa o do ano anterior.
+    ano (janeiro), usa o do ano anterior. ETFs e Fiagros não estão nele: o CNPJ deles vem
+    da lista fixa `known_assets.FUND_CNPJS`.
   - `FI/CAD/DADOS/registro_fundo_classe.zip` → `registro_fundo.csv`: CNPJ → gestor e
     administrador (o registro "Em Funcionamento Normal" vence os outros).
 - O segmento da CVM é autodeclarado e não bate com o mercado (Logística em fundo de
-  papel); por isso só gestora e administrador saem daqui. Setor e segmento dos FIIs são
-  da pessoa.
+  papel); por isso só gestora e administrador saem daqui. Setor e segmento vêm da lista
+  fixa ou da pessoa.
 - Proteções: host fixo, User-Agent genérico, sem cookies, proxy nem redirecionamento;
   ZIP até 40 MB com prazo total de 120 s (não só por operação); cada CSV lido em
   streaming até 60 MB descomprimidos com teto na leitura (contra ZIP-bomba), só o membro
@@ -33,6 +34,7 @@ from typing import IO
 import httpx
 
 from carteira.adapters.market_data.b3_http import HEADERS, no_cookie_client
+from carteira.domain.portfolio.known_assets import FUND_CNPJS
 from carteira.domain.portfolio.profile import (
     MAX_ADMINISTRATOR,
     MAX_MANAGER,
@@ -51,11 +53,29 @@ DOWNLOAD_TIMEOUT_SECONDS = 60.0
 TOTAL_DEADLINE_SECONDS = 120.0
 INDEX_SECONDS = 86_400.0
 FAILURE_SECONDS = 3_600.0
-_CODE = re.compile(r"[A-Z]{4}")
+_CODE = re.compile(r"[A-Z0-9]{4}")
 _FII_ISIN = re.compile(r"BR([A-Z]{4})CTF[A-Z0-9]{2}[0-9]")
 _DIGITS = re.compile(r"\D")
 _UPPER_WORDS = frozenset(
-    {"XP", "BTG", "DTVM", "CCTVM", "S.A.", "S.A", "S/A", "SA", "HSI", "BRL", "S3", "II", "III"}
+    {
+        "XP",
+        "BTG",
+        "BNP",
+        "BB",
+        "QR",
+        "QI",
+        "DTVM",
+        "CCTVM",
+        "S.A.",
+        "S.A",
+        "S/A",
+        "SA",
+        "HSI",
+        "BRL",
+        "S3",
+        "II",
+        "III",
+    }
 )
 _LOWER_WORDS = frozenset({"de", "da", "do", "das", "dos", "e"})
 
@@ -140,7 +160,7 @@ class CvmFundProvider:
 
     def _build(self) -> dict[str, FundInfo]:
         deadline = self._clock() + TOTAL_DEADLINE_SECONDS
-        cnpj_by_code = self._codes(deadline)
+        cnpj_by_code = {**FUND_CNPJS, **self._codes(deadline)}
         wanted = set(cnpj_by_code.values())
         people: dict[str, tuple[bool, FundInfo]] = {}
         rows = self._rows("FI/CAD/DADOS/registro_fundo_classe.zip", "registro_fundo.csv", deadline)

@@ -60,3 +60,15 @@
 - Alternativa rejeitada de novo: o segmento da CVM (autodeclarado, não bate com o mercado). Alternativa adiada: buscar a classificação num site de mercado (raspagem e mais um terceiro).
 - Consequência: fundo fora da lista continua a ser preenchido à mão, e a lista precisa de revisão quando um fundo muda de estratégia (fusão, troca de gestor ou de mandato).
 - Campo de FII que a pessoa apaga e deixa vazio volta a ser sugerido na próxima abertura do cadastro (o que ela escreve nunca é trocado). A CVM só é consultada quando algum FII ainda está sem gestora ou administrador.
+
+## Acréscimo (2026-12-16): preenchimento automático de todas as classes
+
+- **Pedido do dono:** o cadastro ficava em branco mesmo clicando em "Preencher automaticamente". As causas: BDRs, ETFs, stocks, REITs e cripto não tinham fonte; B3SA (código com dígito) era descartado; FIIs e Fiagros fora da lista ficavam vazios; e a chamada automática da abertura fazia o clique logo depois receber "já está rodando".
+- **Fontes, sempre só no que está vazio:**
+  - **Lista fixa do app** (`known_assets.py`, nada sai): ETFs da B3 (setor, segmento e região: índice de fora = internacional), ETFs dos EUA (com a gestora), cripto e FIIs/Fiagros (`fii_types.py`, ampliada).
+  - **CVM** (nada sai): gestora e administrador dos FIIs e também dos ETFs e Fiagros, pelo CNPJ da lista fixa.
+  - **B3** (sai o código): setor e segmento das ações. Desde 17/12/2026, se `GetListedSupplementCompany` vier vazio, a busca `GetInitialCompanies` pelo código dá o `codeCVM`.
+  - **Yahoo** (sai o código, novo): a busca pública (`/v1/finance/search`, sem crumb nem cookie) dá setor e indústria de BDRs, stocks, REITs e das ações que a B3 não respondeu; os 11 setores e as indústrias são traduzidos para os nomes da B3. A B3 vem primeiro nas ações porque classifica melhor as brasileiras (ITSA4: B3 "Holdings Diversificadas", Yahoo "Conglomerados").
+- **Quando roda sozinho:** ao abrir a Distribuição ou o Cadastro dos ativos, se falta algo. Com as cotações ligadas (o opt-in que já manda os códigos ao Yahoo), com todas as fontes; sem elas, só a lista fixa e a CVM, e a B3 e o Yahoo ficam para o clique. O botão espera esse preenchimento terminar.
+- **Gestora e administrador só onde valem:** ação, BDR, stock, REIT e cripto mostram "Não se aplica" e não contam como "falta"; o ETF do exterior tem gestora, mas não administrador brasileiro.
+- **Consequência:** o que nenhuma fonte cobre aparece como "Faltam completar à mão" com os códigos. A lista fixa precisa de revisão quando um fundo muda de estratégia ou um ETF novo chega.

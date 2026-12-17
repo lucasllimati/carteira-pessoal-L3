@@ -161,65 +161,280 @@ TRADES: list[tuple[str, str, str, str, str, str]] = [
 
 CRYPTO = ("BTC-USD", "ETH-USD")  # sem classe própria automática: viram Cripto
 
-# Cadastro (setor/segmento; gestora/administrador nos FIIs). Só vai para os ativos que
-# ainda não têm nada cadastrado na conta: o que a pessoa já preencheu fica.
+# Cadastro completo, com os nomes que o preenchimento automático traz (consultados em
+# 17/12/2026): B3 nas ações, Yahoo em BDRs, stocks e REITs, a lista do app em FIIs, ETFs e
+# cripto, e gestora e administrador dos fundos pela CVM. Completa só o que falta em cada
+# ativo: o que a pessoa já escreveu fica.
 PROFILES: dict[str, dict[str, str]] = {
-    "ITSA4": {"sector": "Financeiro", "segment": "Holdings"},
-    "BBAS3": {"sector": "Financeiro", "segment": "Bancos"},
-    "WEGE3": {"sector": "Bens industriais", "segment": "Máquinas e equipamentos"},
-    "TAEE11": {"sector": "Utilidade pública", "segment": "Energia elétrica"},
-    "PETR4": {"sector": "Petróleo, gás e biocombustíveis", "segment": "Exploração e refino"},
-    "VALE3": {"sector": "Materiais básicos", "segment": "Mineração"},
-    "MGLU3": {"sector": "Consumo cíclico", "segment": "Varejo"},
-    "EGIE3": {"sector": "Utilidade pública", "segment": "Energia elétrica"},
-    "BBSE3": {"sector": "Financeiro", "segment": "Seguros"},
-    "ABEV3": {"sector": "Consumo não cíclico", "segment": "Bebidas"},
-    "B3SA3": {"sector": "Financeiro", "segment": "Serviços financeiros"},
-    "CMIG4": {"sector": "Utilidade pública", "segment": "Energia elétrica"},
-    "SAPR11": {"sector": "Utilidade pública", "segment": "Saneamento"},
-    "HGLG11": {"segment": "Logística", "manager": "Pátria", "administrator": "Pátria"},
-    "KNRI11": {"segment": "Híbrido", "manager": "Kinea", "administrator": "Intrag"},
-    "MXRF11": {"segment": "Papel", "manager": "XP Asset", "administrator": "BTG Pactual"},
-    "XPML11": {"segment": "Shoppings", "manager": "XP Asset", "administrator": "XP"},
-    "VISC11": {"segment": "Shoppings", "manager": "Vinci", "administrator": "BRL Trust"},
-    "BTLG11": {"segment": "Logística", "manager": "BTG Pactual", "administrator": "BTG Pactual"},
-    "HGRU11": {"segment": "Renda urbana", "manager": "Pátria", "administrator": "Pátria"},
-    "KNCA11": {"segment": "Fiagro", "manager": "Kinea", "administrator": "Intrag"},
-    "KNCR11": {"segment": "Papel", "manager": "Kinea", "administrator": "Intrag"},
-    "CPTS11": {"segment": "Papel", "manager": "Capitânia", "administrator": "BTG Pactual"},
-    "RECR11": {"segment": "Papel", "manager": "REC Gestão", "administrator": "BRL Trust"},
-    "HGRE11": {"segment": "Lajes corporativas", "manager": "Pátria", "administrator": "Pátria"},
-    "ALZR11": {"segment": "Renda urbana", "manager": "Alianza", "administrator": "BTG Pactual"},
-    "VGIA11": {"segment": "Fiagro", "manager": "Valora", "administrator": "BTG Pactual"},
-    "BOVA11": {"segment": "Índice Ibovespa"},
-    "IVVB11": {"segment": "Índice S&P 500"},
-    "SMAL11": {"segment": "Small caps"},
-    "IMAB11": {"segment": "Renda fixa IPCA"},
-    "HASH11": {"segment": "Cesta de criptoativos"},
-    "QBTC11": {"segment": "Bitcoin"},
-    "AAPL34": {"sector": "Tecnologia", "segment": "Hardware"},
-    "MSFT34": {"sector": "Tecnologia", "segment": "Software"},
-    "AMZO34": {"sector": "Consumo cíclico", "segment": "Comércio eletrônico"},
-    "AAPL": {"sector": "Tecnologia", "segment": "Hardware"},
-    "MSFT": {"sector": "Tecnologia", "segment": "Software"},
-    "NVDA": {"sector": "Tecnologia", "segment": "Semicondutores"},
-    "AMZN": {"sector": "Consumo cíclico", "segment": "Comércio eletrônico"},
-    "GOOGL": {"sector": "Comunicação", "segment": "Internet"},
-    "KO": {"sector": "Consumo não cíclico", "segment": "Bebidas"},
-    "JNJ": {"sector": "Saúde", "segment": "Farmacêutica"},
-    "TSM": {"sector": "Tecnologia", "segment": "Semicondutores"},
-    "ASML": {"sector": "Tecnologia", "segment": "Equipamentos de semicondutores"},
-    "NU": {"sector": "Financeiro", "segment": "Banco digital"},
-    "VOO": {"segment": "Índice S&P 500"},
-    "SCHD": {"segment": "Dividendos EUA"},
-    "QQQ": {"segment": "Índice Nasdaq-100"},
-    "VT": {"segment": "Ações globais"},
-    "O": {"sector": "Imobiliário", "segment": "Varejo net lease"},
-    "AMT": {"sector": "Imobiliário", "segment": "Torres de telecom"},
-    "PLD": {"sector": "Imobiliário", "segment": "Logística"},
-    "VICI": {"sector": "Imobiliário", "segment": "Entretenimento"},
-    "BTC-USD": {"segment": "Bitcoin"},
-    "ETH-USD": {"segment": "Ethereum"},
+    "ITSA4": {
+        "sector": "Financeiro",
+        "segment": "Holdings Diversificadas",
+    },
+    "BBAS3": {
+        "sector": "Financeiro",
+        "segment": "Bancos",
+    },
+    "WEGE3": {
+        "sector": "Bens Industriais",
+        "segment": "Motores, Compressores e Outros",
+    },
+    "TAEE11": {
+        "sector": "Utilidade Pública",
+        "segment": "Energia Elétrica",
+    },
+    "PETR4": {
+        "sector": "Petróleo, Gás e Biocombustíveis",
+        "segment": "Exploração, Refino e Distribuição",
+    },
+    "VALE3": {
+        "sector": "Materiais Básicos",
+        "segment": "Minerais Metálicos",
+    },
+    "MGLU3": {
+        "sector": "Consumo Cíclico",
+        "segment": "Eletrodomésticos",
+    },
+    "EGIE3": {
+        "sector": "Utilidade Pública",
+        "segment": "Energia Elétrica",
+    },
+    "BBSE3": {
+        "sector": "Financeiro",
+        "segment": "Seguradoras",
+    },
+    "ABEV3": {
+        "sector": "Consumo não Cíclico",
+        "segment": "Cervejas e Refrigerantes",
+    },
+    "B3SA3": {
+        "sector": "Financeiro",
+        "segment": "Serviços Financeiros Diversos",
+    },
+    "CMIG4": {
+        "sector": "Utilidade Pública",
+        "segment": "Energia Elétrica",
+    },
+    "SAPR11": {
+        "sector": "Utilidade Pública",
+        "segment": "Água e Saneamento",
+    },
+    "HGLG11": {
+        "sector": "Tijolo",
+        "segment": "Logística",
+        "manager": "Patria Investimentos Ltda",
+        "administrator": "Genial Investimentos Corretora de Valores Mobiliários S.A.",
+    },
+    "KNRI11": {
+        "sector": "Tijolo",
+        "segment": "Híbrido",
+        "manager": "Kinea Investimentos Ltda.",
+        "administrator": "Intrag DTVM Ltda.",
+    },
+    "MXRF11": {
+        "sector": "Papel",
+        "segment": "Recebíveis (CRI)",
+        "manager": "XP Vista Asset Management Ltda.",
+        "administrator": "BTG Pactual Serviços Financeiros S/A DTVM",
+    },
+    "XPML11": {
+        "sector": "Tijolo",
+        "segment": "Shoppings",
+        "manager": "XP Vista Asset Management Ltda.",
+        "administrator": "XP Investimentos CCTVM S.A.",
+    },
+    "VISC11": {
+        "sector": "Tijolo",
+        "segment": "Shoppings",
+        "manager": "Vinci Real Estate Gestora de Recursos Ltda",
+        "administrator": "Apex Group Distribuidora de Títulos e Valores Mobiliários S.A.",
+    },
+    "BTLG11": {
+        "sector": "Tijolo",
+        "segment": "Logística",
+        "manager": "BTG Pactual Gestora de Recursos Ltda",
+        "administrator": "BTG Pactual Serviços Financeiros S/A DTVM",
+    },
+    "HGRU11": {
+        "sector": "Tijolo",
+        "segment": "Renda urbana",
+        "manager": "Patria Investimentos Ltda",
+        "administrator": "Genial Investimentos Corretora de Valores Mobiliários S.A.",
+    },
+    "KNCA11": {
+        "sector": "Fiagro",
+        "segment": "Recebíveis do agro (CRA)",
+        "manager": "Kinea Investimentos Ltda.",
+        "administrator": "Intrag DTVM Ltda.",
+    },
+    "KNCR11": {
+        "sector": "Papel",
+        "segment": "Recebíveis (CRI)",
+        "manager": "Kinea Investimentos Ltda.",
+        "administrator": "Intrag DTVM Ltda.",
+    },
+    "CPTS11": {
+        "sector": "Papel",
+        "segment": "Recebíveis (CRI)",
+        "manager": "Capitânia Invest S/A",
+        "administrator": "BTG Pactual Serviços Financeiros S/A DTVM",
+    },
+    "RECR11": {
+        "sector": "Papel",
+        "segment": "Recebíveis (CRI)",
+        "manager": "Apex Group Distribuidora de Títulos e Valores Mobiliários S.A.",
+        "administrator": "Apex Group Distribuidora de Títulos e Valores Mobiliários S.A.",
+    },
+    "HGRE11": {
+        "sector": "Tijolo",
+        "segment": "Lajes corporativas",
+        "manager": "Patria Investimentos Ltda",
+        "administrator": "Genial Investimentos Corretora de Valores Mobiliários S.A.",
+    },
+    "ALZR11": {
+        "sector": "Tijolo",
+        "segment": "Híbrido",
+        "manager": "Alianza Gestão de Recursos Ltda",
+        "administrator": "BTG Pactual Serviços Financeiros S/A DTVM",
+    },
+    "VGIA11": {
+        "sector": "Fiagro",
+        "segment": "Recebíveis do agro (CRA)",
+        "manager": "Valora Imobiliário e Infraestrutura Ltda.",
+        "administrator": "BTG Pactual Serviços Financeiros S/A DTVM",
+    },
+    "BOVA11": {
+        "sector": "Ações Brasil",
+        "segment": "Ibovespa",
+        "manager": "Blackrock Brasil Gestora de Investimentos Ltda",
+        "administrator": "Banco BNP Paribas Brasil S/A",
+    },
+    "IVVB11": {
+        "sector": "Ações Estados Unidos",
+        "segment": "S&P 500",
+        "manager": "Blackrock Brasil Gestora de Investimentos Ltda",
+        "administrator": "Banco BNP Paribas Brasil S/A",
+        "region": "internacional",
+    },
+    "SMAL11": {
+        "sector": "Ações Brasil",
+        "segment": "Small caps",
+        "manager": "Blackrock Brasil Gestora de Investimentos Ltda",
+        "administrator": "Banco BNP Paribas Brasil S/A",
+    },
+    "IMAB11": {
+        "sector": "Renda fixa",
+        "segment": "IMA-B (Tesouro IPCA+)",
+        "manager": "Itau Unibanco Asset Management Ltda",
+        "administrator": "Itau Unibanco S.A.",
+    },
+    "HASH11": {
+        "sector": "Criptoativos",
+        "segment": "Cesta de criptoativos",
+        "manager": "Hashdex Gestora de Recursos Ltda",
+        "administrator": "Genial Investimentos Corretora de Valores Mobiliários S.A.",
+    },
+    "QBTC11": {
+        "sector": "Criptoativos",
+        "segment": "Bitcoin",
+        "manager": "QR Asset Gestora de Recursos Ltda.",
+        "administrator": "Vortx Distribuidora de Titulos e Valores Mobiliarios Ltda.",
+    },
+    "AAPL34": {
+        "sector": "Tecnologia da Informação",
+        "segment": "Eletrônicos de Consumo",
+    },
+    "MSFT34": {
+        "sector": "Tecnologia da Informação",
+        "segment": "Programas e Serviços",
+    },
+    "AMZO34": {
+        "sector": "Consumo Cíclico",
+        "segment": "Comércio Eletrônico",
+    },
+    "AAPL": {
+        "sector": "Tecnologia da Informação",
+        "segment": "Eletrônicos de Consumo",
+    },
+    "MSFT": {
+        "sector": "Tecnologia da Informação",
+        "segment": "Programas e Serviços",
+    },
+    "NVDA": {
+        "sector": "Tecnologia da Informação",
+        "segment": "Semicondutores",
+    },
+    "AMZN": {
+        "sector": "Consumo Cíclico",
+        "segment": "Comércio Eletrônico",
+    },
+    "GOOGL": {
+        "sector": "Comunicações",
+        "segment": "Internet",
+    },
+    "KO": {
+        "sector": "Consumo não Cíclico",
+        "segment": "Bebidas não Alcoólicas",
+    },
+    "JNJ": {
+        "sector": "Saúde",
+        "segment": "Medicamentos",
+    },
+    "TSM": {
+        "sector": "Tecnologia da Informação",
+        "segment": "Semicondutores",
+    },
+    "ASML": {
+        "sector": "Tecnologia da Informação",
+        "segment": "Equipamentos para Semicondutores",
+    },
+    "NU": {
+        "sector": "Financeiro",
+        "segment": "Bancos",
+    },
+    "VOO": {
+        "sector": "Ações Estados Unidos",
+        "segment": "S&P 500",
+        "manager": "Vanguard",
+    },
+    "SCHD": {
+        "sector": "Ações Estados Unidos",
+        "segment": "Dividendos",
+        "manager": "Charles Schwab",
+    },
+    "QQQ": {
+        "sector": "Ações Estados Unidos",
+        "segment": "Nasdaq-100",
+        "manager": "Invesco",
+    },
+    "VT": {
+        "sector": "Ações globais",
+        "segment": "Mundo",
+        "manager": "Vanguard",
+    },
+    "O": {
+        "sector": "Imobiliário",
+        "segment": "Varejo",
+    },
+    "AMT": {
+        "sector": "Imobiliário",
+        "segment": "Infraestrutura e Torres",
+    },
+    "PLD": {
+        "sector": "Imobiliário",
+        "segment": "Logística",
+    },
+    "VICI": {
+        "sector": "Imobiliário",
+        "segment": "Diversificado",
+    },
+    "BTC-USD": {
+        "sector": "Criptoativos",
+        "segment": "Bitcoin",
+    },
+    "ETH-USD": {
+        "sector": "Criptoativos",
+        "segment": "Ethereum",
+    },
 }
 
 # Eventos societários (quantidade recebida).
@@ -496,27 +711,33 @@ def income_events(
     return out
 
 
-def is_blank(profile: dict[str, Any]) -> bool:
-    """Nada cadastrado: sem setor, segmento, gestora e administrador, região automática."""
-    fields = ("sector", "segment", "manager", "administrator")
-    return profile.get("region_auto", True) and not any(profile.get(k) for k in fields)
+FIELDS = ("sector", "segment", "manager", "administrator")
+
+
+def completed(current: dict[str, Any], wanted: dict[str, str]) -> dict[str, Any] | None:
+    """O cadastro atual com os campos vazios completados; `None` se nada muda."""
+    item: dict[str, Any] = {k: current.get(k) or wanted.get(k) for k in FIELDS}
+    auto = current.get("region_auto", True)
+    item["region"] = wanted.get("region") if auto else current.get("region")
+    changed = any(item[k] != current.get(k) for k in FIELDS) or (auto and item["region"])
+    return {"ticker": current["ticker"], **item} if changed else None
 
 
 def assets(api: Api) -> None:
-    """Cripto em dólar vira Cripto e o cadastro vai só para quem não tem nada."""
+    """Cripto em dólar vira Cripto e o cadastro completa só o que falta em cada ativo."""
     profiles = api.call("GET", "/assets/profiles")
     current = {item["ticker"]: item for item in profiles} if isinstance(profiles, list) else {}
     for ticker in CRYPTO:
         if current.get(ticker, {}).get("asset_class") == "stocks":  # a automática do dólar
             api.call("PUT", f"/assets/{ticker}", {"asset_class": "cripto"})
-    empty = [
-        {"ticker": ticker, **fields}
+    items = [
+        item
         for ticker, fields in PROFILES.items()
-        if ticker in current and is_blank(current[ticker])
+        if ticker in current and (item := completed(current[ticker], fields))
     ]
-    if empty:
-        api.call("PUT", "/assets/profiles", {"items": empty})
-    print(f"cadastro: {len(empty)} ativos preenchidos, {len(PROFILES) - len(empty)} mantidos")
+    if items:
+        api.call("PUT", "/assets/profiles", {"items": items})
+    print(f"cadastro: {len(items)} ativos completados, {len(PROFILES) - len(items)} já completos")
 
 
 def finance(api: Api) -> None:

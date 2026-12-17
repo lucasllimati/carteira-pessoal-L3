@@ -10,7 +10,7 @@
 - Só as linhas do escopo (ação, unit ou cota do próprio código, tipo conhecido, com
   pagamento) são validadas; o resto conta em `ignored` sem derrubar o código. Mais de
   `MAX_ITEMS` linhas numa resposta é falha.
-- Sai só o código de 4 letras (`[A-Z]{4}`) de cada empresa ou fundo, no máximo
+- Sai só o código de 4 caracteres (`PETR`, `B3SA`) de cada empresa ou fundo, no máximo
   `MAX_CODES` por busca, com prazo total (e cada chamada limitada ao que resta dele).
   Sem cookies (política que recusa todos), sem proxy do ambiente, sem redirecionamento,
   sem compressão (o limite de tamanho conta o que chega), User-Agent genérico.
@@ -48,7 +48,7 @@ MAX_RATE = Decimal(10) ** 6
 MAX_ITEMS = 1000
 CACHE_SECONDS = 3600.0
 FAILURE_SECONDS = 600.0
-_CODE = re.compile(r"[A-Z]{4}")
+_CODE = re.compile(r"[A-Z][A-Z0-9]{3}")
 _RATE = re.compile(r"\d{1,7}(,\d{1,12})?")
 _DATE = re.compile(r"\d{2}/\d{2}/\d{4}")
 _EARLIEST = date(2000, 1, 1)

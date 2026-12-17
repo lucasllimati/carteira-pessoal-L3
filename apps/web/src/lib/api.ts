@@ -1976,14 +1976,15 @@ export type AssetProfileInput = {
 export type ProfileSuggestion = {
   /** Ações com setor e segmento novos (B3). */
   filled: number;
-  kept: number;
+  /** Ações, BDRs, stocks e REITs que nem a B3 nem o Yahoo responderam. */
   failed: string[];
-  /** FIIs com gestora e administrador novos (dados abertos da CVM). */
+  /** Ações, BDRs, stocks e REITs com setor e segmento novos (Yahoo). */
+  companies_filled: number;
+  /** FIIs e ETFs com gestora e administrador novos (dados abertos da CVM). */
   funds_filled: number;
-  funds_kept: number;
   funds_failed: string[];
-  /** FIIs com tipo (setor) e segmento novos, da lista fixa de FIIs conhecidos (nada sai). */
-  fund_types_filled: number;
+  /** FIIs, Fiagros, ETFs e cripto com setor e segmento novos, da lista fixa (nada sai). */
+  known_filled: number;
 };
 export const getAssetProfiles = () => request<AssetProfile[]>("/assets/profiles");
 export const saveAssetProfile = (ticker: string, input: AssetProfileInput) =>
@@ -2002,13 +2003,10 @@ export const saveAssetProfiles = (items: (AssetProfileInput & { ticker: string }
   });
 export const clearAssetProfile = (ticker: string) =>
   request<void>(`/assets/${encodeURIComponent(ticker)}/profile`, { method: "DELETE" });
-/** `cvm`: só gestora e administrador dos FIIs pelos dados abertos da CVM (nada sai do
- * computador; a tela chama sozinha). Sem argumento: também a B3 (só no clique). */
-export const suggestAssetProfiles = (sources?: "cvm") =>
-  postJson<ProfileSuggestion>(
-    sources ? `/assets/profiles/suggest?sources=${sources}` : "/assets/profiles/suggest",
-    {},
-  );
+/** `cvm`: só a lista fixa e os dados abertos da CVM (nada sai do computador). `todas`:
+ * também a B3 e o Yahoo, que recebem só os códigos (no clique ou com as cotações ligadas). */
+export const suggestAssetProfiles = (sources: "todas" | "cvm") =>
+  postJson<ProfileSuggestion>(`/assets/profiles/suggest?sources=${sources}`, {});
 
 // Troca de código (de-para), ADR 0013: o mesmo papel com outro código, 1 para 1.
 export type TickerAlias = { old: string; new: string };

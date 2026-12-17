@@ -31,7 +31,9 @@ from carteira.domain.tax.rules import JCP_WITHHOLDING, in_force
 
 _CENT = Decimal("0.01")
 _ZERO = Decimal(0)
-_ISIN = re.compile(r"BR([A-Z]{4})(ACN(OR|PR|PA|PB|PC|PD)|CDA[A-Z0-9]{2}|CTF[A-Z0-9]{2})[0-9]")
+_ISIN = re.compile(
+    r"BR([A-Z][A-Z0-9]{3})(ACN(OR|PR|PA|PB|PC|PD)|CDA[A-Z0-9]{2}|CTF[A-Z0-9]{2})[0-9]"
+)
 _SHARE_CLASS = {"OR": "3", "PR": "4", "PA": "5", "PB": "6", "PC": "7", "PD": "8"}
 
 

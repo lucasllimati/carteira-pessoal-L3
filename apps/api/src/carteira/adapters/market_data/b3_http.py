@@ -55,7 +55,12 @@ def acceptable(response: httpx.Response) -> bool:
 
 
 def download(
-    client: httpx.Client, path: str, *, deadline: float, clock: Callable[[], float]
+    client: httpx.Client,
+    path: str,
+    *,
+    deadline: float,
+    clock: Callable[[], float],
+    base_url: str = BASE_URL,
 ) -> bytes | None:
     """O corpo da resposta, ou `None` em qualquer problema (nunca lança)."""
     remaining = deadline - clock()
@@ -63,7 +68,7 @@ def download(
         return None
     timeout = httpx.Timeout(min(CALL_TIMEOUT_SECONDS, remaining), pool=2.0)
     try:
-        with client.stream("GET", BASE_URL + path, headers=HEADERS, timeout=timeout) as response:
+        with client.stream("GET", base_url + path, headers=HEADERS, timeout=timeout) as response:
             if not acceptable(response):
                 return None
             chunks: list[bytes] = []
