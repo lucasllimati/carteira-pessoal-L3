@@ -193,7 +193,7 @@ export function ProfileTable({
                     <Cell
                       value={row.administrator}
                       missing={row.missing.includes("administrador")}
-                      applies={row.fundFields}
+                      applies={row.administered}
                     />
                   </td>
                   <td className="py-2 pr-3">

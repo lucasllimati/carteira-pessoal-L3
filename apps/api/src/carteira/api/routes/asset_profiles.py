@@ -4,8 +4,9 @@
   segmento, gestora e região (efetiva e se é automática).
 - `PUT /assets/{ticker}/profile` / `DELETE`: grava ou apaga o cadastro (404 se o ativo
   não está na carteira; 422 se o texto tem caractere de controle ou é longo demais).
-- `POST /assets/profiles/suggest`: setor e segmento das ações pela B3 (ADR 0012), só no
-  que está vazio. Três fases, sem conexão presa durante a B3; uma por pessoa (429).
+- `POST /assets/profiles/suggest`: preenche o que está vazio (ADR 0012) pela lista fixa,
+  pela CVM, pela B3 e pelo Yahoo. Três fases, sem conexão presa durante os terceiros; uma
+  por pessoa (429).
 Sempre do usuário da sessão, com o header anti-CSRF.
 """
 
@@ -20,6 +21,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from carteira.adapters.market_data.b3_profile import B3ProfileProvider
 from carteira.adapters.market_data.cvm_funds import CvmFundProvider
+from carteira.adapters.market_data.yahoo_profile import YahooProfileProvider
 from carteira.adapters.persistence.db import transaction
 from carteira.adapters.persistence.portfolios import PortfolioRepository
 from carteira.adapters.persistence.repositories import (
@@ -54,6 +56,7 @@ from carteira.domain.portfolio.profile import (
     MAX_MANAGER,
     MAX_SECTOR,
     MAX_SEGMENT,
+    CompanyProvider,
     FundFetch,
     FundRegistryProvider,
     IndustryFetch,
@@ -112,12 +115,11 @@ class ProfilesIn(BaseModel):
 
 class SuggestOut(BaseModel):
     filled: int  # ações com setor e segmento novos (B3)
-    kept: int
-    failed: list[str]
-    funds_filled: int = 0  # FIIs com gestora e administrador novos (CVM)
-    funds_kept: int = 0
+    failed: list[str]  # ações, BDRs, stocks e REITs que ninguém respondeu
+    companies_filled: int = 0  # ações, BDRs, stocks e REITs com setor novo (Yahoo)
+    funds_filled: int = 0  # FIIs e ETFs com gestora e administrador novos (CVM)
     funds_failed: list[str] = []
-    fund_types_filled: int = 0  # FIIs com tipo e segmento novos (lista fixa)
+    known_filled: int = 0  # FIIs, ETFs e cripto com setor e segmento novos (lista fixa)
 
 
 def _out(view: cases.ProfileView) -> ProfileOut:
@@ -215,6 +217,18 @@ def get_fund_registry() -> FundRegistryProvider:
         return _REGISTRY
 
 
+_COMPANIES: YahooProfileProvider | None = None
+
+
+def get_company_provider() -> CompanyProvider:
+    """Um por processo: cache de setor e segmento do Yahoo (dado público)."""
+    global _COMPANIES  # noqa: PLW0603 - cliente HTTP, executor e cache reaproveitados
+    with _PROVIDER_LOCK:
+        if _COMPANIES is None:
+            _COMPANIES = YahooProfileProvider()
+        return _COMPANIES
+
+
 def get_industry_provider() -> IndustryProvider:
     """Um por processo, criado na primeira busca (cache compartilhado; substituível)."""
     global _PROVIDER  # noqa: PLW0603 - cliente HTTP, executor e cache reaproveitados
@@ -226,35 +240,45 @@ def get_industry_provider() -> IndustryProvider:
 
 @dataclass(frozen=True, slots=True)
 class _Suggested:
-    companies: cases.SuggestResult
-    funds: tuple[int, int]
+    stocks: int
+    companies: int
+    failed: list[str]
+    funds: int
     funds_failed: list[str]
-    fund_types: int = 0
+    known: int
 
 
 def _suggest(
     factory: sessionmaker[Session],
-    providers: tuple[IndustryProvider, FundRegistryProvider],
+    providers: tuple[IndustryProvider, FundRegistryProvider, CompanyProvider],
     user_id: uuid.UUID,
     header: str | None,
     *,
-    only_funds: bool,
+    only_local: bool,
 ) -> _Suggested:
-    """Códigos numa transação curta, B3 e CVM sem conexão aberta, gravação numa transação
+    """Códigos numa transação curta, terceiros sem conexão aberta, gravação numa transação
     nova sob a trava da pessoa (carteira conferida de novo: apagada no meio dá 404)."""
-    industry, registry = providers
+    industry, registry, company = providers
     with transaction(factory) as session:
         portfolio_id = resolve_portfolio(PortfolioRepository(session), user_id, header)
         ledger_repo = LedgerRepository(session, portfolio_id)
-        companies = cases.wanted_codes(
-            ledger_repo, AssetRepository(session), user_id, AssetClass.ACOES
-        )
-        funds = cases.funds_lacking_registry(
-            ledger_repo, AssetRepository(session), AssetProfileRepository(session), user_id
-        )
-    # Só CVM: nada sai do computador (a tela chama sozinha ao abrir); a B3 só no clique.
-    fetched = IndustryFetch() if only_funds else industry.industries(companies)
-    fund_fetch = registry.funds(funds) if funds else FundFetch()
+        asset_repo, profile_repo = AssetRepository(session), AssetProfileRepository(session)
+        funds = cases.funds_lacking_registry(ledger_repo, asset_repo, profile_repo, user_id)
+        lacking = cases.companies_lacking_sector(ledger_repo, asset_repo, profile_repo, user_id)
+    # Só a lista fixa e a CVM: nada sai do computador. A B3 antes do Yahoo, que fica com o
+    # que ela não respondeu (BDRs, exterior e ação que falhou): o setor dela é o daqui.
+    if only_local:
+        lacking = {}
+    stocks = {ticker[:4] for ticker, (found, _) in lacking.items() if found is AssetClass.ACOES}
+    fetched = industry.industries(stocks) if stocks else IndustryFetch()
+    asked = {
+        ticker: currency
+        for ticker, (found, currency) in lacking.items()
+        if found is not AssetClass.ACOES or ticker[:4] not in fetched.found
+    }
+    others = company.companies(asked) if asked else IndustryFetch()
+    fund_fetch = registry.funds(set(funds.values())) if funds else FundFetch()
+    fund_failed = set(fund_fetch.failed)
     with transaction(factory) as session:
         LedgerRepository(session, None).lock_user(user_id)
         portfolio_id = resolve_portfolio(PortfolioRepository(session), user_id, header)
@@ -265,10 +289,12 @@ def _suggest(
             AuditRepository(session),
         )
         return _Suggested(
-            companies=cases.apply_industries(*repos, user_id, fetched),
+            known=cases.apply_known(*repos, user_id),
+            stocks=cases.apply_industries(*repos, user_id, fetched),
+            companies=cases.apply_companies(*repos, user_id, others),
+            failed=others.failed,
             funds=cases.apply_funds(*repos, user_id, fund_fetch),
-            funds_failed=sorted(fund_fetch.failed),
-            fund_types=cases.apply_fii_types(*repos, user_id),
+            funds_failed=sorted(t for t, code in funds.items() if code in fund_failed),
         )
 
 
@@ -278,39 +304,40 @@ def suggest_profiles(  # noqa: PLR0917 - sessão, provedores, trava e header inj
     factory: Annotated[sessionmaker[Session], Depends(get_session_factory)],
     provider: Annotated[IndustryProvider, Depends(get_industry_provider)],
     registry: Annotated[FundRegistryProvider, Depends(get_fund_registry)],
+    company: Annotated[CompanyProvider, Depends(get_company_provider)],
     gate: Annotated[ReportGate, Depends(get_profile_suggest_gate)],
     x_carteira_portfolio: PortfolioHeader = None,
-    sources: Literal["todas", "cvm"] = "todas",
+    sources: Literal["todas", "cvm"] = "cvm",
 ) -> SuggestOut:
-    """Setor e segmento das ações pela B3 (só o código de 4 letras sai) e gestora e
-    administrador dos FIIs pelos dados abertos da CVM (nada sai) e tipo e segmento dos FIIs
-    conhecidos pela lista fixa (nada sai), só no que está vazio.
-    `sources=cvm` faz só a parte da CVM (a tela pode chamar sem a pessoa clicar)."""
+    """Preenche só o que está vazio: a lista fixa e a CVM (nada sai), a B3 (o código de 4
+    letras das ações) e o Yahoo (o código de ações, BDRs, stocks e REITs sem setor).
+    Sem `sources`, só a lista fixa e a CVM (`cvm`): B3 e Yahoo só com `sources=todas`, que a
+    tela manda no clique ou, ao abrir, com as cotações ligadas."""
     try:
         with gate.slot(user_id):
             result = _suggest(
                 factory,
-                (provider, registry),
+                (provider, registry, company),
                 user_id,
                 x_carteira_portfolio,
-                only_funds=sources == "cvm",
+                only_local=sources == "cvm",
             )
     except ReportBusyError as busy:
         if busy.per_user:
             raise HTTPException(
-                status.HTTP_429_TOO_MANY_REQUESTS, "A busca na B3 já está rodando."
+                status.HTTP_429_TOO_MANY_REQUESTS,
+                "O preenchimento já está rodando. Tente em instantes.",
             ) from None
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE, "Servidor ocupado. Tente de novo em instantes."
         ) from None
     return SuggestOut(
-        filled=result.companies.filled,
-        kept=result.companies.kept,
-        failed=result.companies.failed,
-        funds_filled=result.funds[0],
-        funds_kept=result.funds[1],
+        filled=result.stocks,
+        failed=result.failed,
+        companies_filled=result.companies,
+        funds_filled=result.funds,
         funds_failed=result.funds_failed,
-        fund_types_filled=result.fund_types,
+        known_filled=result.known,
     )
 
 

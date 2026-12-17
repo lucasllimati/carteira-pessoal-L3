@@ -8,7 +8,8 @@ import type { Resource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import type { AssetProfile } from "@/lib/api";
 import { CLASS_LABEL } from "@/lib/classes";
-import { FUND_CLASSES } from "@/lib/distribution";
+import { fieldApplies } from "@/lib/distribution";
+import { missingFields } from "@/lib/profile-table";
 import { parseProfilesCsv, profilesCsv } from "@/lib/profile-csv";
 import { count } from "@/lib/plural";
 
@@ -71,30 +72,34 @@ export function pendingDrafts(items: AssetProfile[], drafts: Drafts): [AssetProf
   });
 }
 
-function suggestionMessage(result: api.ProfileSuggestion): string {
+export function suggestionMessage(result: api.ProfileSuggestion): string {
+  const sectors = result.filled + result.companies_filled + result.known_filled;
   const parts: string[] = [];
-  parts.push(
-    result.filled === 0
-      ? "Nenhuma ação nova com setor."
-      : `${count(result.filled, "ação", "ações")} com setor e segmento da B3.`,
-  );
+  if (sectors > 0) parts.push(`${count(sectors, "ativo")} com setor e segmento.`);
   if (result.funds_filled > 0) {
-    parts.push(`${result.funds_filled} FII(s) com gestora e administrador da CVM.`);
+    parts.push(`${count(result.funds_filled, "fundo")} com gestora e administrador da CVM.`);
   }
-  if (result.fund_types_filled > 0) {
-    parts.push(`${result.fund_types_filled} FII(s) com tipo e segmento (tijolo, papel...).`);
-  }
+  if (parts.length === 0) parts.push("Nada novo para preencher.");
   const failed = [...result.failed, ...result.funds_failed];
   if (failed.length > 0) parts.push(`Sem resposta para ${failed.join(", ")} agora.`);
   return parts.join(" ");
 }
 
+type Field = (typeof TEXT_FIELDS)[number][0];
+
+/** Gestora e administrador só onde valem; o que já foi escrito continua editável. */
+function editable(item: AssetProfile, field: Field, value: string): boolean {
+  if (field === "sector" || field === "segment") return true;
+  return fieldApplies(item.asset_class, field) || value !== "";
+}
+
 /**
  * Cadastro dos ativos (ADR 0012). Edita setor, segmento, gestora, administrador e região
  * de cada ativo aberto; as mudanças ficam num rascunho (mantido ao fechar) até "Salvar
- * alterações", que grava tudo de uma vez (tudo ou nada). "Preencher automaticamente"
- * traz setor e segmento das ações (B3) e gestora e administrador dos FIIs (dados abertos
- * da CVM) e tipo e segmento dos FIIs conhecidos (lista fixa), só no que está vazio. A planilha (CSV) baixa e importa o cadastro inteiro.
+ * alterações", que grava tudo de uma vez (tudo ou nada). "Preencher automaticamente" usa a
+ * lista fixa (FIIs, Fiagros, ETFs, cripto), a CVM (gestora e administrador dos fundos), a
+ * B3 (setor das ações) e o Yahoo (BDRs, stocks, REITs), só no que está vazio, e diz o que
+ * ainda falta. A planilha (CSV) baixa e importa o cadastro inteiro.
  */
 export function ProfileEditor({
   state,
@@ -102,6 +107,7 @@ export function ProfileEditor({
   drafts,
   setDrafts,
   focus = null,
+  filling = false,
 }: {
   state: Resource<AssetProfile[]>;
   reload: () => Promise<void>;
@@ -109,6 +115,8 @@ export function ProfileEditor({
   setDrafts: (next: Drafts) => void;
   /** Abriu pelo "Corrigir" de um ativo: a lista começa filtrada nele. */
   focus?: string | null;
+  /** O preenchimento automático da abertura ainda está rodando. */
+  filling?: boolean;
 }) {
   const { retry } = usePortfolio();
   const [search, setSearch] = useState(focus ?? "");
@@ -129,10 +137,9 @@ export function ProfileEditor({
   const query = search.trim().toUpperCase();
   const visible = items.filter((item) => {
     if (query && !item.ticker.includes(query)) return false;
-    if (!onlyMissing) return true;
-    const fund = FUND_CLASSES.includes(item.asset_class);
-    return !item.sector || !item.segment || (fund && (!item.manager || !item.administrator));
+    return !onlyMissing || missingFields(item.asset_class, item).length > 0;
   });
+  const left = items.filter((item) => missingFields(item.asset_class, item).length > 0);
   const known = (pick: (item: AssetProfile) => string | null, extra: string[] = []) =>
     [...new Set([...extra, ...items.map(pick).filter((v): v is string => Boolean(v))])].sort(
       (a, b) => a.localeCompare(b, "pt-BR"),
@@ -150,7 +157,7 @@ export function ProfileEditor({
     setBusy("suggest");
     setMessage(null);
     try {
-      const result = await api.suggestAssetProfiles();
+      const result = await api.suggestAssetProfiles("todas");
       setMessage({ ok: true, text: suggestionMessage(result) });
       await reload();
     } catch (error) {
@@ -253,10 +260,11 @@ export function ProfileEditor({
   return (
     <div className="flex flex-col gap-4">
       <p className="text-muted max-w-prose text-sm">
-        &quot;Preencher automaticamente&quot; traz o setor e o segmento das ações (B3, só os códigos
-        saem) e a gestora e o administrador dos FIIs (dados abertos da CVM, nada sai daqui), só no
-        que está vazio. Setor e segmento dos FIIs você escolhe. As mudanças ficam guardadas aqui até
-        &quot;Salvar alterações&quot;.
+        &quot;Preencher automaticamente&quot; completa só o que está vazio: FIIs, Fiagros, ETFs e
+        cripto por uma lista do próprio app, gestora e administrador dos fundos pelos dados abertos
+        da CVM (nada sai daqui), e o setor das ações, BDRs, stocks e REITs pela B3 e pelo Yahoo (só
+        os códigos saem). Com as cotações ligadas, isso roda sozinho ao abrir. O que você escreveu
+        nunca é trocado, e as mudanças ficam guardadas aqui até &quot;Salvar alterações&quot;.
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <button
@@ -274,10 +282,10 @@ export function ProfileEditor({
         <button
           type="button"
           onClick={() => void suggest()}
-          disabled={busy !== null}
+          disabled={busy !== null || filling}
           className={BTN_SECONDARY}
         >
-          {busy === "suggest" ? "Buscando…" : "Preencher automaticamente"}
+          {busy === "suggest" || filling ? "Preenchendo…" : "Preencher automaticamente"}
         </button>
         <button type="button" onClick={download} className={BTN_SECONDARY}>
           Baixar planilha
@@ -314,6 +322,15 @@ export function ProfileEditor({
       >
         {message?.text ?? ""}
       </p>
+      {left.length > 0 && !filling && busy === null && (
+        <p className="text-muted text-sm">
+          {left.length === 1 ? "Falta completar à mão: " : "Faltam completar à mão: "}
+          {left.map((item) => item.ticker).join(", ")}.{" "}
+          {left.length === 1
+            ? "Nenhuma fonte tem esse ativo: escreva nos campos abaixo."
+            : "Nenhuma fonte tem esses ativos: escreva nos campos abaixo."}
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <input
           type="search"
@@ -382,18 +399,25 @@ export function ProfileEditor({
                     )}
                   </legend>
                   <div className="grid grid-cols-1 gap-2 @md:grid-cols-2 @3xl:grid-cols-5">
-                    {TEXT_FIELDS.map(([key, label, list, max]) => (
-                      <label key={key} className="flex flex-col gap-1 text-xs">
-                        <span className="text-muted">{label}</span>
-                        <input
-                          value={draft[key]}
-                          maxLength={max}
-                          list={`${listId}-${list}`}
-                          onChange={(event) => update({ [key]: event.target.value })}
-                          className={FIELD}
-                        />
-                      </label>
-                    ))}
+                    {TEXT_FIELDS.map(([key, label, list, max]) =>
+                      editable(item, key, draft[key]) ? (
+                        <label key={key} className="flex flex-col gap-1 text-xs">
+                          <span className="text-muted">{label}</span>
+                          <input
+                            value={draft[key]}
+                            maxLength={max}
+                            list={`${listId}-${list}`}
+                            onChange={(event) => update({ [key]: event.target.value })}
+                            className={FIELD}
+                          />
+                        </label>
+                      ) : (
+                        <p key={key} className="flex flex-col gap-1 text-xs">
+                          <span className="text-muted">{label}</span>
+                          <span className="text-muted py-1.5 text-sm">Não se aplica</span>
+                        </p>
+                      ),
+                    )}
                     <label className="flex flex-col gap-1 text-xs">
                       <span className="text-muted">Região</span>
                       <select

@@ -2,7 +2,8 @@
 
 - Duas chamadas por empresa: `GetListedSupplementCompany` (a mesma dos proventos) dá o
   `codeCVM`; `GetDetail` com ele dá `industryClassification`, "Setor / Subsetor /
-  Segmento". FIIs não têm rota pública que responda: gestora e segmento são manuais.
+  Segmento". Se o complemento vier vazio (aconteceu em 17/12/2026), a busca
+  `GetInitialCompanies` pelo código dá o `codeCVM` da linha com o mesmo código.
 - Mesmas proteções de `b3_http` (sem cookies, prazo, tamanho, sem compressão). Sai só o
   código de 4 letras, no máximo `MAX_CODES` por busca. O `codeCVM` só com dígitos; o
   detalhe precisa ser da mesma empresa; as três partes passam pela limpeza do cadastro.
@@ -34,12 +35,16 @@ from carteira.domain.portfolio.profile import (
 
 _SUPPLEMENT = "/listedCompaniesProxy/CompanyCall/GetListedSupplementCompany/"
 _DETAIL = "/listedCompaniesProxy/CompanyCall/GetDetail/"
+_SEARCH = "/listedCompaniesProxy/CompanyCall/GetInitialCompanies/"
+_SEARCH_PAGE = 20
 MAX_CODES = 100
 MAX_PARALLEL = 4
 TOTAL_DEADLINE_SECONDS = 45.0
 CACHE_SECONDS = 86_400.0
 FAILURE_SECONDS = 600.0
-_CODE = re.compile(r"[A-Z]{4}")
+_CODE = re.compile(r"[A-Z][A-Z0-9]{3}")  # B3SA também é uma empresa
+# A B3 troca vírgula por ponto ("Petróleo. Gás e Biocombustíveis"); abreviação curta fica.
+_LOST_COMMA = re.compile(r"(?:(?<=\w{7})|\s+)\.\s+(?=\w)")
 _CVM = re.compile(r"\d{1,10}")
 
 
@@ -74,16 +79,29 @@ class B3ProfileProvider:
         return item
 
     def _fetch(self, code: str, deadline: float) -> Industry | None:
-        supplement = self._json(
-            _SUPPLEMENT + encoded({"issuingCompany": code, "language": "pt-br"}), deadline
-        )
-        cvm = supplement.get("codeCVM") if isinstance(supplement, dict) else None
-        if not isinstance(cvm, str) or not _CVM.fullmatch(cvm):
+        cvm = self._cvm_code(code, deadline)
+        if cvm is None:
             return None
         detail = self._json(_DETAIL + encoded({"codeCVM": cvm, "language": "pt-br"}), deadline)
         if not isinstance(detail, dict) or detail.get("issuingCompany") != code:
             return None
         return _industry(detail.get("industryClassification"))
+
+    def _cvm_code(self, code: str, deadline: float) -> str | None:
+        supplement = self._json(
+            _SUPPLEMENT + encoded({"issuingCompany": code, "language": "pt-br"}), deadline
+        )
+        cvm = supplement.get("codeCVM") if isinstance(supplement, dict) else None
+        if isinstance(cvm, str) and _CVM.fullmatch(cvm):
+            return cvm
+        query = {"language": "pt-br", "pageNumber": 1, "pageSize": _SEARCH_PAGE, "company": code}
+        found = self._json(_SEARCH + encoded(query), deadline)
+        rows = found.get("results") if isinstance(found, dict) else None
+        for row in rows if isinstance(rows, list) else []:
+            if isinstance(row, dict) and row.get("issuingCompany") == code:
+                cvm = row.get("codeCVM")
+                return cvm if isinstance(cvm, str) and _CVM.fullmatch(cvm) else None
+        return None
 
     def _json(self, path: str, deadline: float) -> object:
         body = download(self._client, path, deadline=deadline, clock=self._clock)
@@ -98,7 +116,7 @@ class B3ProfileProvider:
 def _industry(raw: object) -> Industry | None:
     if not isinstance(raw, str):
         return None
-    parts = raw.split("/")
+    parts = _LOST_COMMA.sub(", ", raw).split("/")
     if len(parts) != 3:  # noqa: PLR2004 - setor / subsetor / segmento
         return None
     try:

@@ -1467,44 +1467,32 @@ class AssetProfileRepository:
             )
         )
 
-    def fill_industry(self, user_id: uuid.UUID, ticker: str, *, sector: str, segment: str) -> None:
-        """Sugestão da B3: preenche só o setor e o segmento vazios, no próprio SQL (uma
-        gravação ao mesmo tempo nunca é sobrescrita); gestora e região ficam como estão."""
-        table = AssetProfileRow.__table__
-        self._session.execute(
-            insert(AssetProfileRow)
-            .values(user_id=user_id, ticker=ticker, sector=sector, segment=segment)
-            .on_conflict_do_update(
-                index_elements=["user_id", "ticker"],
-                set_={
-                    "sector": func.coalesce(
-                        table.c.sector, insert(AssetProfileRow).excluded.sector
-                    ),
-                    "segment": func.coalesce(
-                        table.c.segment, insert(AssetProfileRow).excluded.segment
-                    ),
-                    "updated_at": func.now(),
-                },
-            )
-        )
-
-    def fill_fund(
-        self, user_id: uuid.UUID, ticker: str, *, manager: str | None, administrator: str | None
+    def fill(
+        self,
+        user_id: uuid.UUID,
+        ticker: str,
+        *,
+        sector: str | None = None,
+        segment: str | None = None,
+        manager: str | None = None,
+        administrator: str | None = None,
+        region: str | None = None,
     ) -> None:
-        """Cadastro da CVM (fundos): preenche só a gestora e o administrador vazios, no
-        próprio SQL; setor, segmento e região ficam como estão."""
+        """Sugestão (lista fixa, B3, CVM, Yahoo): preenche só o que está vazio, no próprio SQL
+        (uma gravação da pessoa ao mesmo tempo nunca é sobrescrita)."""
+        values = {
+            "sector": sector,
+            "segment": segment,
+            "manager": manager,
+            "administrator": administrator,
+            "region": region,
+        }
         table = AssetProfileRow.__table__
-        excluded = insert(AssetProfileRow).excluded
+        statement = insert(AssetProfileRow).values(user_id=user_id, ticker=ticker, **values)
+        kept = {name: func.coalesce(table.c[name], statement.excluded[name]) for name in values}
         self._session.execute(
-            insert(AssetProfileRow)
-            .values(user_id=user_id, ticker=ticker, manager=manager, administrator=administrator)
-            .on_conflict_do_update(
-                index_elements=["user_id", "ticker"],
-                set_={
-                    "manager": func.coalesce(table.c.manager, excluded.manager),
-                    "administrator": func.coalesce(table.c.administrator, excluded.administrator),
-                    "updated_at": func.now(),
-                },
+            statement.on_conflict_do_update(
+                index_elements=["user_id", "ticker"], set_={**kept, "updated_at": func.now()}
             )
         )
 

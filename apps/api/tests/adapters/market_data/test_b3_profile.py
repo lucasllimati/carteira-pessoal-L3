@@ -71,7 +71,69 @@ def test_strange_answers_become_failures(options: dict[str, object]) -> None:
     assert (fetched.found, fetched.failed) == ({}, ["ABCD"])
 
 
-@pytest.mark.parametrize("code", ["abcd", "ABC", "AB/D", "../x"])
+def test_b3sa_has_a_digit_and_the_lost_commas_come_back() -> None:
+    lost = "Petróleo. Gás e Biocombustíveis / Petróleo / Exploração. Refino e Distribuição"
+    provider, _ = b3(classification=lost, issuer="B3SA")
+
+    found = provider.industries(["B3SA"]).found["B3SA"]
+
+    assert (found.sector, found.segment) == (
+        "Petróleo, Gás e Biocombustíveis",
+        "Exploração, Refino e Distribuição",
+    )
+
+
+def search_b3(results: list[dict[str, str]]):
+    """O `GetListedSupplementCompany` vem vazio (como em 17/12/2026); a busca responde."""
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        if "GetListedSupplementCompany" in request.url.path:
+            return httpx.Response(200, content=b"")
+        if "GetInitialCompanies" in request.url.path:
+            return httpx.Response(200, json={"page": {"totalRecords": 2}, "results": results})
+        return httpx.Response(
+            200, json={"issuingCompany": "ITSA", "industryClassification": "A / B / C"}
+        )
+
+    return B3ProfileProvider(httpx.Client(transport=httpx.MockTransport(handler))), seen
+
+
+def test_an_empty_supplement_falls_back_to_the_search() -> None:
+    provider, seen = search_b3(
+        [
+            {"issuingCompany": "ETER", "codeCVM": "5762"},
+            {"issuingCompany": "ITSA", "codeCVM": "7617"},
+        ]
+    )
+
+    fetched = provider.industries(["ITSA"])
+
+    assert fetched.found == {"ITSA": Industry("A", "B", "C")}
+    assert payload(seen[1]) == {
+        "language": "pt-br",
+        "pageNumber": 1,
+        "pageSize": 20,
+        "company": "ITSA",
+    }
+    assert payload(seen[2]) == {"codeCVM": "7617", "language": "pt-br"}
+
+
+def test_the_search_only_counts_the_exact_code() -> None:
+    provider, seen = search_b3([{"issuingCompany": "IITS", "codeCVM": "900714"}])
+
+    assert provider.industries(["ITSA"]).failed == ["ITSA"]
+    assert len(seen) == 2  # sem o detalhe de outra empresa
+
+
+def test_a_short_abbreviation_keeps_its_dot() -> None:
+    provider, _ = b3(classification="Saúde / Serv.Méd. Hospit / Equip. Médicos")
+
+    assert provider.industries(["ABCD"]).found["ABCD"].segment == "Equip. Médicos"
+
+
+@pytest.mark.parametrize("code", ["abcd", "ABC", "AB/D", "../x", "3ABC"])
 def test_only_four_letter_codes_leave_the_computer(code: str) -> None:
     provider, seen = b3()
 
@@ -145,7 +207,7 @@ def test_a_failure_waits_ten_minutes() -> None:
     clock.now += 2
     provider.industries(["ABCD"])
 
-    assert len(seen) == 2
+    assert len(seen) == 4  # complemento e busca, só na primeira e na terceira
 
 
 def test_at_most_100_codes_per_lookup() -> None:

@@ -117,6 +117,28 @@ def test_manager_and_administrator_by_the_fii_code() -> None:
     assert all("cookie" not in r.headers for r in seen)
 
 
+def test_etfs_and_fiagros_come_by_the_cnpj_of_the_fixed_list() -> None:
+    fundos = zipped(
+        "registro_fundo.csv",
+        [
+            FUNDO_HEADER,
+            fundo_row(
+                "10.406.511/0001-61",
+                "BANCO BNP PARIBAS BRASIL S/A",
+                "BLACKROCK BRASIL GESTORA DE INVESTIMENTO LTDA",
+            ),
+        ],
+    )
+    cvm, _ = provider({**ok(), "registro_fundo_classe.zip": httpx.Response(200, content=fundos)})
+
+    assert cvm.funds(["BOVA"]).found == {
+        "BOVA": FundInfo(
+            manager="Blackrock Brasil Gestora de Investimento Ltda",
+            administrator="Banco BNP Paribas Brasil S/A",
+        )
+    }
+
+
 def test_the_files_are_downloaded_once_a_day() -> None:
     cvm, seen = provider(ok())
 

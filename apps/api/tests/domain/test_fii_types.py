@@ -19,7 +19,7 @@ def test_an_unknown_fii_has_no_suggestion() -> None:
 
 
 def test_every_entry_uses_the_fixed_types() -> None:
-    types = {"Tijolo", "Papel", "Híbrido", "Fundo de fundos"}
+    types = {"Tijolo", "Papel", "Híbrido", "Fundo de fundos", "Desenvolvimento", "Fiagro"}
 
     assert all(item.sector in types for item in KNOWN_FIIS.values())
     assert all(len(code) == 4 and code.isalpha() for code in KNOWN_FIIS)

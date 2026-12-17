@@ -78,8 +78,15 @@ export type Slice = {
 };
 
 const ZERO = BigInt(0);
-/** Classes que têm gestora e administrador (fundos); o resto é "Não se aplica". */
+/** Classes que têm gestora (fundos); o resto é "Não se aplica". */
 export const FUND_CLASSES: AssetClass[] = ["fiis", "etfs", "etfs_exterior", "fundos"];
+/** Administrador é figura do fundo brasileiro (registrado na CVM): ETF no exterior não tem. */
+const ADMINISTERED: AssetClass[] = ["fiis", "etfs", "fundos"];
+
+/** Se gestora ou administrador fazem sentido para a classe. */
+export function fieldApplies(assetClass: AssetClass, field: "manager" | "administrator"): boolean {
+  return (field === "manager" ? FUND_CLASSES : ADMINISTERED).includes(assetClass);
+}
 export const NOT_APPLICABLE = "Não se aplica";
 const FOREIGN: AssetClass[] = ["bdrs", "stocks", "etfs_exterior", "reits"];
 const BY_VALUE = "Renda fixa e outros";
@@ -108,10 +115,10 @@ function positionLabel(
     case "segmento":
       return profile?.segment ?? "Sem segmento";
     case "gestora":
-      if (!FUND_CLASSES.includes(position.asset_class)) return NOT_APPLICABLE;
+      if (!fieldApplies(position.asset_class, "manager")) return NOT_APPLICABLE;
       return profile?.manager ?? "Sem gestora";
     case "administrador":
-      if (!FUND_CLASSES.includes(position.asset_class)) return NOT_APPLICABLE;
+      if (!fieldApplies(position.asset_class, "administrator")) return NOT_APPLICABLE;
       return profile?.administrator ?? "Sem administrador";
     case "regiao":
       return REGION_LABEL[

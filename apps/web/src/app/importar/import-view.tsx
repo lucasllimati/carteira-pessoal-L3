@@ -137,8 +137,9 @@ export function ImportView() {
           <span>
             <span className="font-semibold">Buscar cotações atuais</span>
             <span className="text-muted mt-0.5 block">
-              Mostra valor de mercado e rentabilidade. Envia ao Yahoo Finance apenas os códigos dos
-              ativos, sem quantidades nem valores.
+              Mostra valor de mercado e rentabilidade. Envia ao Yahoo Finance (e, para completar o
+              cadastro dos ativos, ao site da B3) apenas os códigos dos ativos, sem quantidades nem
+              valores.
             </span>
           </span>
         </label>

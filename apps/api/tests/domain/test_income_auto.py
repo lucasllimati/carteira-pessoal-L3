@@ -41,6 +41,10 @@ def test_the_isin_gives_the_ticker(isin: str, ticker: str) -> None:
     assert ticker_from_isin(isin) == ticker
 
 
+def test_a_code_with_a_digit_is_still_a_company() -> None:
+    assert ticker_from_isin("BRB3SAACNOR6") == "B3SA3"
+
+
 @pytest.mark.parametrize("isin", ["BRHGLGR26M17", "BRITSADBS003", "XX", "", "brITSAACNOR0"])
 def test_receipts_rights_and_garbage_have_no_ticker(isin: str) -> None:
     assert ticker_from_isin(isin) is None

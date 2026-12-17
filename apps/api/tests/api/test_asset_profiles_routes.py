@@ -1,12 +1,17 @@
 """Cadastro dos ativos (setor, segmento, gestora, região) e a sugestão pela B3 com um
 provedor falso (sem rede)."""
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 
 import pytest
 from fastapi.testclient import TestClient
 
-from carteira.api.routes.asset_profiles import get_fund_registry, get_industry_provider
+from carteira.api.routes.asset_profiles import (
+    get_company_provider,
+    get_fund_registry,
+    get_industry_provider,
+)
+from carteira.domain.money import Currency
 from carteira.domain.portfolio.profile import FundFetch, FundInfo, Industry, IndustryFetch
 
 pytestmark = pytest.mark.integration
@@ -61,8 +66,31 @@ def cvm(api: TestClient) -> Iterator[FakeCvm]:
     api.app.dependency_overrides.pop(get_fund_registry, None)  # type: ignore[attr-defined]
 
 
+class FakeYahoo:
+    def __init__(self) -> None:
+        self.asked: list[list[str]] = []
+
+    def companies(self, tickers: Mapping[str, Currency]) -> IndustryFetch:
+        self.asked.append(sorted(tickers))
+        known = {
+            "AAPL34": Industry("Tecnologia da Informação", "", "Eletrônicos de Consumo"),
+            "ITSA4": Industry("Bens Industriais", "", "Conglomerados"),
+        }
+        return IndustryFetch(
+            {t: known[t] for t in tickers if t in known}, [t for t in tickers if t not in known]
+        )
+
+
 @pytest.fixture
-def b3(api: TestClient, cvm: FakeCvm) -> Iterator[FakeB3]:
+def yahoo(api: TestClient) -> Iterator[FakeYahoo]:
+    fake = FakeYahoo()
+    api.app.dependency_overrides[get_company_provider] = lambda: fake  # type: ignore[attr-defined]
+    yield fake
+    api.app.dependency_overrides.pop(get_company_provider, None)  # type: ignore[attr-defined]
+
+
+@pytest.fixture
+def b3(api: TestClient, cvm: FakeCvm, yahoo: FakeYahoo) -> Iterator[FakeB3]:
     fake = FakeB3()
     api.app.dependency_overrides[get_industry_provider] = lambda: fake  # type: ignore[attr-defined]
     yield fake
@@ -134,36 +162,37 @@ def test_profiles_belong_to_their_owner(api: TestClient) -> None:
     assert api.delete("/assets/ITSA4/profile", headers=WEB).status_code == 404
 
 
-def test_b3_fills_only_what_is_empty(api: TestClient, b3: FakeB3) -> None:
+def test_b3_fills_only_what_is_empty(api: TestClient, b3: FakeB3, yahoo: FakeYahoo) -> None:
     login_with_trades(api)
     api.put("/assets/WEGE3/profile", json={"sector": "Meu setor"}, headers=WEB)
 
-    response = api.post("/assets/profiles/suggest", headers=WEB)
+    response = api.post("/assets/profiles/suggest?sources=todas", headers=WEB)
 
     assert response.status_code == 200, response.text
     assert response.json() == {
         "filled": 2,
-        "kept": 0,
         "failed": [],
+        "companies_filled": 1,
         "funds_filled": 1,
-        "funds_kept": 0,
         "funds_failed": [],
-        "fund_types_filled": 1,
+        "known_filled": 1,
     }
     assert b3.asked == [["ITSA", "WEGE"]]  # só ações em reais: nada de FII nem BDR
+    assert yahoo.asked == [["AAPL34"]]  # o que a B3 não cobre (o BDR)
     found = profiles(api)
     assert (found["ITSA4"]["sector"], found["ITSA4"]["segment"]) == (
         "Financeiro",
         "Holdings Diversificadas",
     )
     assert (found["WEGE3"]["sector"], found["WEGE3"]["segment"]) == ("Meu setor", "Motores")
-    again = api.post("/assets/profiles/suggest", headers=WEB).json()
-    assert (again["filled"], again["kept"]) == (0, 2)
+    again = api.post("/assets/profiles/suggest?sources=todas", headers=WEB).json()
+    assert again["filled"] == 0
+    assert b3.asked == [["ITSA", "WEGE"]]  # tudo preenchido: ninguém é consultado de novo
 
 
 def test_the_suggestion_needs_the_web_header_and_login(api: TestClient, b3: FakeB3) -> None:
     api.cookies.clear()
-    assert api.post("/assets/profiles/suggest", headers=WEB).status_code == 401
+    assert api.post("/assets/profiles/suggest?sources=todas", headers=WEB).status_code == 401
     login_with_trades(api)
 
     assert api.post("/assets/profiles/suggest").status_code == 403
@@ -180,7 +209,7 @@ def test_one_suggestion_per_person_at_a_time(api: TestClient, b3: FakeB3) -> Non
     login_with_trades(api)
     api.app.dependency_overrides[get_profile_suggest_gate] = Busy  # type: ignore[attr-defined]
     try:
-        response = api.post("/assets/profiles/suggest", headers=WEB)
+        response = api.post("/assets/profiles/suggest?sources=todas", headers=WEB)
     finally:
         api.app.dependency_overrides.pop(get_profile_suggest_gate, None)  # type: ignore[attr-defined]
 
@@ -262,7 +291,7 @@ def test_the_suggestion_on_an_unknown_portfolio_is_not_found(api: TestClient, b3
     login_with_trades(api)
 
     response = api.post(
-        "/assets/profiles/suggest",
+        "/assets/profiles/suggest?sources=todas",
         headers={**WEB, "X-Carteira-Portfolio": "00000000-0000-0000-0000-000000000000"},
     )
 
@@ -278,7 +307,7 @@ def test_the_suggestion_keeps_manager_and_region(api: TestClient, b3: FakeB3) ->
         headers=WEB,
     )
 
-    api.post("/assets/profiles/suggest", headers=WEB)
+    api.post("/assets/profiles/suggest?sources=todas", headers=WEB)
 
     itsa = profiles(api)["ITSA4"]
     assert (itsa["sector"], itsa["manager"], itsa["region"]) == (
@@ -368,7 +397,7 @@ def test_cvm_fills_manager_and_administrator_of_funds_only_when_empty(
         "/assets/HGLG11/profile", json={"sector": "Tijolo", "manager": "Minha gestora"}, headers=WEB
     )
 
-    result = api.post("/assets/profiles/suggest", headers=WEB).json()
+    result = api.post("/assets/profiles/suggest?sources=todas", headers=WEB).json()
 
     assert cvm.asked == [["HGLG"]]  # só FIIs em reais; nada de ações nem BDR
     assert result["funds_filled"] == 1
@@ -397,12 +426,14 @@ def test_the_batch_belongs_to_its_owner(api: TestClient) -> None:
     assert profiles(api)["HGLG11"]["manager"] == "Pátria"
 
 
-def test_only_cvm_sends_nothing_to_b3(api: TestClient, b3: FakeB3, cvm: FakeCvm) -> None:
+def test_only_cvm_sends_nothing_to_b3(
+    api: TestClient, b3: FakeB3, cvm: FakeCvm, yahoo: FakeYahoo
+) -> None:
     login_with_trades(api)
 
     result = api.post("/assets/profiles/suggest?sources=cvm", headers=WEB).json()
 
-    assert b3.asked == []
+    assert (b3.asked, yahoo.asked) == ([], [])
     assert (result["filled"], result["funds_filled"]) == (0, 1)
 
 
@@ -414,7 +445,7 @@ def test_a_known_fii_gets_its_type_and_segment_without_asking_anyone(
     result = api.post("/assets/profiles/suggest?sources=cvm", headers=WEB).json()
 
     assert b3.asked == []
-    assert result["fund_types_filled"] == 1
+    assert result["known_filled"] == 1
     hglg = profiles(api)["HGLG11"]
     assert (hglg["sector"], hglg["segment"]) == ("Tijolo", "Logística")
 
@@ -428,7 +459,7 @@ def test_the_fii_type_never_replaces_what_the_person_wrote(
 
     result = api.post("/assets/profiles/suggest?sources=cvm", headers=WEB).json()
 
-    assert result["fund_types_filled"] == 0
+    assert result["known_filled"] == 0
     hglg = profiles(api)["HGLG11"]
     assert (hglg["sector"], hglg["segment"]) == ("Meu tipo", "Meu segmento")
 
@@ -457,4 +488,66 @@ def test_the_cvm_is_not_asked_when_every_fii_has_its_registry(
     result = api.post("/assets/profiles/suggest?sources=cvm", headers=WEB).json()
 
     assert cvm.asked == []
-    assert result["fund_types_filled"] == 1
+    assert result["known_filled"] == 1
+
+
+def test_yahoo_answers_the_stock_the_b3_failed(
+    api: TestClient, b3: FakeB3, yahoo: FakeYahoo
+) -> None:
+    login_with_trades(api)
+    b3.failing = ["ITSA"]
+
+    result = api.post("/assets/profiles/suggest?sources=todas", headers=WEB).json()
+
+    assert yahoo.asked == [["AAPL34", "ITSA4"]]
+    assert (result["filled"], result["companies_filled"], result["failed"]) == (1, 2, [])
+    assert profiles(api)["ITSA4"]["segment"] == "Conglomerados"
+
+
+def test_a_known_etf_gets_sector_segment_and_region_but_a_chosen_region_stays(
+    api: TestClient, b3: FakeB3
+) -> None:
+    login_with_trades(api)
+    for ticker in ("IVVB11", "BOVA11"):
+        trade = {
+            "trade_date": "2026-01-08",
+            "ticker": ticker,
+            "side": "buy",
+            "quantity": "1",
+            "unit_price": "300.00",
+            "fees": "0",
+            "currency": "BRL",
+        }
+        assert api.post("/trades", json=trade, headers=WEB).status_code == 201
+    api.put("/assets/BOVA11/profile", json={"region": "internacional"}, headers=WEB)
+
+    api.post("/assets/profiles/suggest?sources=cvm", headers=WEB)
+
+    found = profiles(api)
+    ivvb, bova = found["IVVB11"], found["BOVA11"]
+    assert (ivvb["sector"], ivvb["segment"], ivvb["region"], ivvb["region_auto"]) == (
+        "Ações Estados Unidos",
+        "S&P 500",
+        "internacional",
+        False,
+    )
+    assert (bova["segment"], bova["region"]) == ("Ibovespa", "internacional")
+
+
+def test_a_fund_the_cvm_did_not_find_is_named_by_its_ticker(api: TestClient, cvm: FakeCvm) -> None:
+    login_with_trades(api)
+    trade = {
+        "trade_date": "2024-01-10",
+        "ticker": "QQQZ11",
+        "side": "buy",
+        "quantity": "10",
+        "unit_price": "90.00",
+        "fees": "0",
+        "currency": "BRL",
+    }
+    assert api.post("/trades", json=trade, headers=WEB).status_code == 201
+
+    result = api.post("/assets/profiles/suggest?sources=cvm", headers=WEB).json()
+
+    assert cvm.asked == [["HGLG", "QQQZ"]]
+    assert result["funds_failed"] == ["QQQZ11"]

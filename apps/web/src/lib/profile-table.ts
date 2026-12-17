@@ -1,13 +1,14 @@
 /**
  * Tabela do cadastro dos ativos: uma linha por posição aberta da moeda, com o valor
  * investido, a % da carteira e o que falta cadastrar. Setor e segmento valem para todo
- * ativo; gestora e administrador, só para fundos (FIIs, ETFs, fundos). Filtros por
+ * ativo; gestora, só para fundos (FIIs, ETFs, fundos), e administrador, só para os fundos
+ * brasileiros. `missingFields` é a mesma regra para o editor e a busca automática. Filtros por
  * classe, busca e "só o que falta"; ordem por valor, por código ou pelo que mais falta.
  */
 
 import type { AssetClass, AssetProfile, Position } from "./api";
 import { sumMoney } from "./decimal";
-import { FUND_CLASSES, sharePercent } from "./distribution";
+import { fieldApplies, sharePercent } from "./distribution";
 import type { CurrencyCode } from "./format";
 
 export type Missing = "setor" | "segmento" | "gestora" | "administrador";
@@ -24,10 +25,26 @@ export type TableRow = {
   administrator: string | null;
   region: "nacional" | "internacional";
   regionAuto: boolean;
-  /** Gestora e administrador fazem sentido (fundos). */
+  /** Gestora faz sentido (fundos). */
   fundFields: boolean;
+  /** Administrador faz sentido (fundos brasileiros). */
+  administered: boolean;
   missing: Missing[];
 };
+
+type ProfileFields = Pick<AssetProfile, "sector" | "segment" | "manager" | "administrator">;
+
+/** O que falta cadastrar num ativo da classe (gestora e administrador só onde valem). */
+export function missingFields(assetClass: AssetClass, item: ProfileFields | undefined): Missing[] {
+  const missing: Missing[] = [];
+  if (!item?.sector) missing.push("setor");
+  if (!item?.segment) missing.push("segmento");
+  if (fieldApplies(assetClass, "manager") && !item?.manager) missing.push("gestora");
+  if (fieldApplies(assetClass, "administrator") && !item?.administrator) {
+    missing.push("administrador");
+  }
+  return missing;
+}
 
 export function profileRows({
   positions,
@@ -57,12 +74,7 @@ export function profileRows({
     .filter((p) => !query || p.ticker.includes(query))
     .map((p): TableRow => {
       const item = byTicker.get(p.ticker);
-      const fundFields = FUND_CLASSES.includes(p.asset_class);
-      const missing: Missing[] = [];
-      if (!item?.sector) missing.push("setor");
-      if (!item?.segment) missing.push("segmento");
-      if (fundFields && !item?.manager) missing.push("gestora");
-      if (fundFields && !item?.administrator) missing.push("administrador");
+      const missing = missingFields(p.asset_class, item);
       return {
         ticker: p.ticker,
         assetClass: p.asset_class,
@@ -74,7 +86,8 @@ export function profileRows({
         administrator: item?.administrator ?? null,
         region: item?.region ?? "nacional",
         regionAuto: item?.region_auto ?? true,
-        fundFields,
+        fundFields: fieldApplies(p.asset_class, "manager"),
+        administered: fieldApplies(p.asset_class, "administrator"),
         missing,
       };
     })

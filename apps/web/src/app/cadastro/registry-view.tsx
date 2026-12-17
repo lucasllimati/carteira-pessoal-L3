@@ -123,6 +123,7 @@ export function RegistryView() {
           drafts={drafts}
           setDrafts={setDrafts}
           focus={editing?.focus ?? null}
+          filling={profiles.filling}
         />
       </Modal>
     </div>
