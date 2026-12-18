@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.84.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.84.0...v1.84.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **tax:** decisões do dono sobre o imposto do exterior (dúvidas 27 a 29) ([e6eb5b8](https://github.com/lucasllimati/carteira-pessoal-L3/commit/e6eb5b8dcabf7a2d0692003f1e0f8852ba1892dc))
+
 ## [1.84.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.83.3...v1.84.0) (2026-12-18)
 
 
