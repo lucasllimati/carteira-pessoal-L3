@@ -48,6 +48,7 @@ from carteira.domain.income_auto import (
     AnnouncementFetch,
     AutoIncome,
     estimate,
+    jcp_approvals,
     without_real,
 )
 from carteira.domain.income_estimates import Estimate, covered, nearby, same_event
@@ -285,6 +286,14 @@ def sync_income(
     fresh = [(r.event, r.gross.amount, key) for key, r in plan.desired.items()]
     require_room(sources.income.count(user_id), len(fresh), MAX_INCOME_PER_USER)
     created = sources.income.add_auto(user_id, fresh)
+    # Dúvida 18: a aprovação de cada JCP fica guardada para o IRPF (ano do crédito).
+    # Só dos ativos da carteira (o teto natural da tabela), um por pagamento. JCP anunciado
+    # sem aprovação válida apaga a data guardada antes (a B3 corrigiu o anúncio).
+    mine = [a for a in fetched.announcements if a.ticker in scope]
+    kept = jcp_approvals(mine)
+    taken = {(ticker, pay) for ticker, pay, _ in kept}
+    cleared = sorted({(a.ticker, a.pay_date) for a in mine if a.kind is IncomeKind.JCP} - taken)
+    sources.income.save_jcp_approvals(user_id, kept, clear=cleared)
     announced = sorted(plan.announced.items(), key=lambda pair: (pair[1].pay_date, pair[0]))
     sources.income.replace_announcements(
         user_id, fetched.failed, announced, limit=MAX_ANNOUNCEMENTS

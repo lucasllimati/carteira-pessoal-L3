@@ -189,3 +189,21 @@ def same_year_description(
         f"compradas por R$ {_brl(bought_value)} e vendidas por R$ {_brl(sold_value)}"
         f"{sold_part}, de {first:%d/%m/%Y} a {last:%d/%m/%Y}."
     )
+
+
+# Perguntão IRPF 2026, pergunta 320: o JCP é tributado na data do pagamento ou do crédito,
+# o que vier primeiro. Decisão do dono (18/12/2026, dúvida 18): a data de aprovação do
+# anúncio público da B3 faz as vezes do crédito; sem ela, fica o pagamento (caso jcp-002).
+JCP_CREDIT_SOURCE = LegalSource(
+    "Perguntas e Respostas IRPF 2026, pergunta 320 (JCP no crédito ou no pagamento)",
+    "https://www.gov.br/receitafederal/pt-br/centrais-de-conteudo/publicacoes/"
+    "perguntas-e-respostas/dirpf/p-r-irpf-2026-v1-00-2026-04-23.pdf",
+)
+
+
+def jcp_credit_day(pay_date: date, approved_on: date | None) -> date:
+    """Dia que conta para o ano do JCP: a aprovação da B3 (o crédito), se veio antes do
+    pagamento; senão, o pagamento."""
+    if approved_on is not None and approved_on <= pay_date:
+        return approved_on
+    return pay_date

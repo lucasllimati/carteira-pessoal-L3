@@ -133,3 +133,19 @@ def without_real(estimates: Sequence[Decimal | None], real: Sequence[Decimal]) -
         closest = min(remaining, key=lambda i: (abs((estimates[i] or _ZERO) - amount), i))
         remaining.remove(closest)
     return remaining
+
+
+def jcp_approvals(announcements: Iterable[Announcement]) -> list[tuple[str, date, date]]:
+    """(ativo, pagamento, aprovação) de cada JCP aprovado antes de pagar, um por pagamento
+    (dúvida 18, caso jcp-002). Dois JCPs no mesmo pagamento: a aprovação mais antiga se as
+    duas caem no mesmo ano; em anos diferentes não dá para saber qual é qual, e o
+    pagamento vale (nada é guardado)."""
+    found: dict[tuple[str, date], set[date]] = {}
+    for item in announcements:
+        if item.kind is IncomeKind.JCP and item.approved_on and item.approved_on <= item.pay_date:
+            found.setdefault((item.ticker, item.pay_date), set()).add(item.approved_on)
+    return [
+        (ticker, pay, min(days))
+        for (ticker, pay), days in sorted(found.items())
+        if len({day.year for day in days}) == 1
+    ]

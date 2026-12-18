@@ -6,7 +6,13 @@ from decimal import Decimal
 import pytest
 
 from carteira.domain.income import IncomeKind
-from carteira.domain.income_auto import Announcement, estimate, ticker_from_isin, without_real
+from carteira.domain.income_auto import (
+    Announcement,
+    estimate,
+    jcp_approvals,
+    ticker_from_isin,
+    without_real,
+)
 from carteira.domain.money import Currency, Money
 
 BRL = Currency.BRL
@@ -165,3 +171,28 @@ def test_as_many_real_incomes_as_announcements_cover_all() -> None:
 
 def test_without_real_income_every_announcement_stays() -> None:
     assert without_real([Decimal("20.00"), None], []) == [0, 1]
+
+
+@pytest.mark.fiscal
+def test_one_approval_per_jcp_payment() -> None:
+    """jcp-002: dois JCPs no mesmo pagamento ficam com a aprovação mais antiga se caem no
+    mesmo ano; em anos diferentes não se sabe qual é qual e nada é guardado (vale o
+    pagamento). Dividendo e anúncio sem aprovação não entram."""
+    same_year = [jcp("0.01", approved=date(2026, 1, 20)), jcp("0.02", approved=date(2026, 1, 5))]
+    two_years = [jcp("0.01", approved=date(2025, 12, 20)), jcp("0.02", approved=date(2026, 1, 5))]
+    other = [
+        jcp("0.01", approved=None, pay=date(2026, 6, 1)),
+        Announcement(
+            "ITSA4",
+            IncomeKind.DIVIDEND,
+            Decimal("0.1"),
+            date(2026, 5, 1),
+            date(2026, 5, 20),
+            date(2026, 4, 1),
+            "x",
+        ),
+    ]
+
+    assert jcp_approvals(same_year) == [("ITSA4", date(2026, 3, 2), date(2026, 1, 5))]
+    assert jcp_approvals(two_years) == []
+    assert jcp_approvals(other) == []

@@ -20,11 +20,12 @@ investimentos pelo valor e o prejuízo inicial.
 
 import uuid
 from collections import defaultdict
-from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, replace
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from decimal import Decimal
 
+from carteira.adapters.persistence.models import IncomeEventRow
 from carteira.adapters.persistence.repositories import (
     AssetProfileRepository,
     AssetRepository,
@@ -55,6 +56,7 @@ from carteira.domain.tax.irpf import (
     code_for,
     codes_confirmed,
     description,
+    jcp_credit_day,
     same_year_description,
 )
 from carteira.domain.tax.monthly import SETTLEMENT_SPILL_DAYS, MonthTax
@@ -184,6 +186,14 @@ class OtherIncome:
 
 
 @dataclass(frozen=True, slots=True)
+class JcpMoved:
+    ticker: str
+    pay_date: date
+    credit_date: date
+    amount: Money
+
+
+@dataclass(frozen=True, slots=True)
 class IrpfReport:
     year: int
     years: list[int]
@@ -199,6 +209,26 @@ class IrpfReport:
     months: list[MonthTax]
     losses_end: dict[TaxPool, Money]
     withholding_left_end: Money
+    # JCP com crédito (aprovação da B3) num ano e pagamento no outro (dúvida 18, jcp-002).
+    jcp_moved: list[JcpMoved] = field(default_factory=list)
+
+
+def _declared_days(
+    rows: Sequence[IncomeEventRow],
+    events: Sequence[IncomeEvent],
+    approvals: Mapping[tuple[str, date], date],
+) -> dict[int, date]:
+    """Dia que conta para o ano de cada provento: o pagamento; no JCP, o crédito (a
+    aprovação da B3, também pelo código antigo do ativo) quando houver (dúvida 18)."""
+    days: dict[int, date] = {}
+    for row, event in zip(rows, events, strict=True):
+        approved = None
+        if event.kind is IncomeKind.JCP:
+            approved = approvals.get((row.ticker, row.pay_date))
+            if approved is None and row.ticker_before:
+                approved = approvals.get((row.ticker_before, row.pay_date))
+        days[id(event)] = jcp_credit_day(event.pay_date, approved)
+    return days
 
 
 def _year_end(year: int) -> date:
@@ -423,20 +453,25 @@ def _years(dates: Iterable[date], today: date) -> list[int]:
 
 
 def _history(
-    data: TaxData, received: Sequence[IncomeEvent], tickers: set[str], year: int
+    data: TaxData,
+    received: Sequence[IncomeEvent],
+    tickers: set[str],
+    year: int,
+    days: Mapping[int, date],
 ) -> dict[str, tuple[YearRow, ...]]:
     """Por ativo, os anos até `year` com posição em 31/12, provento recebido ou negócio
     (o ano da venda total aparece zerado; ano parado sem nada fica de fora)."""
     dates = [_entry_date(e) for e in data.entries if e.ticker in tickers]
     moved = {(e.ticker, _entry_date(e).year) for e in data.entries if e.ticker in tickers}
-    dates += [e.pay_date for e in received if e.ticker in tickers]
+    dates += [days[id(e)] for e in received if e.ticker in tickers]
     first = min((d.year for d in dates), default=year)
     years = list(range(max(first, FIRST_DECLARATION_YEAR), year + 1))
     ends = positions_at(data.entries, [_year_end(y) for y in years])
     paid: dict[tuple[str, int], Money] = defaultdict(lambda: ZERO)
     for event in received:
-        if event.ticker in tickers and event.pay_date.year <= year:
-            key = (event.ticker, event.pay_date.year)
+        declared = days[id(event)].year
+        if event.ticker in tickers and declared <= year:
+            key = (event.ticker, declared)
             paid[key] = paid[key] + event.amount
     history: dict[str, tuple[YearRow, ...]] = {}
     for ticker in tickers:
@@ -487,6 +522,7 @@ def irpf_report(  # noqa: PLR0917 - os repositórios de tudo que vai para a decl
 ) -> IrpfReport:
     rows = income.list_rows(user_id)
     all_income = [to_income_event(row) for row in rows]
+    days = _declared_days(rows, all_income, income.jcp_approvals(user_id))
     estimated = {
         id(event) for event, row in zip(all_income, rows, strict=True) if row.origin == "auto"
     }
@@ -500,11 +536,21 @@ def irpf_report(  # noqa: PLR0917 - os repositórios de tudo que vai para a decl
     lines, pending = _assets(data, year)
     received = [e for e in all_income if id(e) not in estimated and e.amount.currency is BRL]
     lines = _with_registry(
-        lines, profiles, user_id, _history(data, received, {line.ticker for line in lines}, year)
+        lines,
+        profiles,
+        user_id,
+        _history(data, received, {line.ticker for line in lines}, year, days),
     )
     pending += _holdings_of_year(list_holdings(holdings, user_id), year)
 
-    events = [e for e in all_income if e.pay_date.year == year]
+    events = [e for e in all_income if days[id(e)].year == year]
+    jcp_moved = [
+        JcpMoved(e.ticker, e.pay_date, days[id(e)], e.amount)
+        for e in received
+        if e.kind is IncomeKind.JCP
+        and days[id(e)].year != e.pay_date.year
+        and year in {days[id(e)].year, e.pay_date.year}
+    ]
     reasons = {
         id(e): ESTIMATED_INCOME if id(e) in estimated else _income_reason(e, data.classes[e.ticker])
         for e in events
@@ -530,7 +576,7 @@ def irpf_report(  # noqa: PLR0917 - os repositórios de tudo que vai para a decl
     return IrpfReport(
         year=year,
         years=_years(
-            [*(_entry_date(e) for e in data.entries), *(e.pay_date for e in all_income)], today
+            [*(_entry_date(e) for e in data.entries), *(days[id(e)] for e in all_income)], today
         ),
         codes_confirmed=codes_confirmed(year),
         assets=lines,
@@ -544,4 +590,5 @@ def irpf_report(  # noqa: PLR0917 - os repositórios de tudo que vai para a decl
         months=mine,
         losses_end=losses,
         withholding_left_end=mine[-1].withholding_left if mine else ZERO,
+        jcp_moved=sorted(jcp_moved, key=lambda item: (item.pay_date, item.ticker)),
     )

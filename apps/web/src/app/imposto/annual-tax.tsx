@@ -11,7 +11,7 @@ import * as api from "@/lib/api";
 import type { Irpf, IrpfIncomeGroup, IrpfPending } from "@/lib/api";
 import { compareDecimal } from "@/lib/analysis";
 import { CLASS_LABEL } from "@/lib/classes";
-import { formatMoney, formatQuantity } from "@/lib/format";
+import { formatDate, formatMoney, formatQuantity } from "@/lib/format";
 import { monthTitle } from "@/lib/tax";
 
 import { AccountantPackage } from "./accountant-package";
@@ -167,6 +167,25 @@ export function PendingCard({
   );
 }
 
+/** JCP com crédito e pagamento em anos diferentes (dúvida 18, caso jcp-002). */
+export function JcpMovedNote({ data, hidden }: { data: Irpf; hidden: boolean }) {
+  return (
+    <div className="border-line flex flex-col gap-2 border-t pt-3 text-sm">
+      <h3 className="font-semibold">JCP em ano diferente do pagamento</h3>
+      <ul className="flex flex-col gap-1">
+        {data.jcp_moved.map((item, index) => (
+          <li key={`${item.ticker}-${item.pay_date}-${index}`}>
+            <strong>{item.ticker}</strong>: {formatMoney(item.amount, "BRL", hidden)} pago em{" "}
+            {formatDate(item.pay_date)}, aprovado em {formatDate(item.credit_date)}. Entra em{" "}
+            {item.credit_date.slice(0, 4)}
+            {Number(item.credit_date.slice(0, 4)) === data.year ? "" : ", não neste ano"}.
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function IncomeCard({ data, hidden }: { data: Irpf; hidden: boolean }) {
   const { income } = data;
   return (
@@ -205,9 +224,10 @@ function IncomeCard({ data, hidden }: { data: Irpf; hidden: boolean }) {
           title="Tributação exclusiva"
           group={income.jcp}
           hidden={hidden}
-          note="Valor como você registrou (o extrato da B3 traz o líquido), pelo ano do pagamento. JCP creditado num ano e pago no outro entra no informe do ano do crédito: confira no informe de rendimentos. Estimados do anúncio da B3 ficam em Fora destas linhas."
+          note="Valor como você registrou (o extrato da B3 traz o líquido), pelo ano do crédito: a data de aprovação do anúncio da B3, guardada quando você busca proventos na B3. Sem essa data (lançado à mão sem busca), vai pelo ano do pagamento: confira no informe de rendimentos. Estimados do anúncio da B3 ficam em Fora destas linhas."
         />
       </div>
+      {data.jcp_moved.length > 0 && <JcpMovedNote data={data} hidden={hidden} />}
       {data.other_income.length > 0 && (
         <div className="border-line flex flex-col gap-2 border-t pt-3 text-sm">
           <p className="font-semibold">Fora destas linhas</p>

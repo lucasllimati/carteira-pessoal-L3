@@ -31,6 +31,7 @@ Um arquivo por caso: fonte, vigência, entrada, cálculo e resultado esperado. C
 | `exterior-001-apuracao-anual.md` | Exterior: ano em dólar e em reais, 15%, perda levada adiante e imposto pago lá fora que abate |
 | `exterior-002-bens-e-direitos.md` | Exterior em Bens e Direitos: grupo 03, código 01, país e custo em reais pela PTAX de cada compra |
 | `irrf-005-so-operacoes-comuns.md` | O IRRF só abate o imposto das operações comuns |
+| `jcp-002-ano-do-credito.md` | JCP pelo ano do crédito: a aprovação do anúncio da B3, guardada a cada busca; sem ela, o pagamento |
 | `jcp-001-irrf.md` | IR retido no JCP: 15% até 2025, 17,5% desde 2026; na virada, a estimativa usa a maior alíquota entre a da aprovação e a do pagamento |
 | `irpf-005-proventos-estimados.md` | Provento estimado do anúncio da B3 fica fora das linhas do IRPF, com o motivo |
 | `irpf-006-ficha-por-ativo.md` | Ficha por ativo: CNPJ e razão social do cadastro, proventos do ano nos códigos e histórico de 31/12 por ano |
