@@ -8,7 +8,7 @@ import { SignedMoney } from "@/components/finance";
 import { LoadError } from "@/components/load-error";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
-import type { Irpf, IrpfIncomeGroup } from "@/lib/api";
+import type { Irpf, IrpfIncomeGroup, IrpfPending } from "@/lib/api";
 import { compareDecimal } from "@/lib/analysis";
 import { CLASS_LABEL } from "@/lib/classes";
 import { formatMoney, formatQuantity } from "@/lib/format";
@@ -82,7 +82,9 @@ export function AnnualTaxPanel({ hidden }: { hidden: boolean }) {
         </p>
       )}
       <AssetsCard data={data} hidden={hidden} />
-      {data.pending.length > 0 && <PendingCard data={data} hidden={hidden} />}
+      {data.pending.length > 0 && (
+        <PendingCard pending={data.pending} year={data.year} hidden={hidden} />
+      )}
       <IncomeCard data={data} hidden={hidden} />
       <VariableIncomeCard data={data} hidden={hidden} />
       <AccountantPackage irpf={data} hidden={hidden} />
@@ -107,14 +109,22 @@ export function AnnualTaxPanel({ hidden }: { hidden: boolean }) {
   );
 }
 
-function PendingCard({ data, hidden }: { data: Irpf; hidden: boolean }) {
+export function PendingCard({
+  pending,
+  year,
+  hidden,
+}: {
+  pending: IrpfPending[];
+  year: number;
+  hidden: boolean;
+}) {
   return (
     <section aria-labelledby="conferir" className={CARD}>
       <h2 id="conferir" className="font-display text-lg font-semibold">
         Para declarar conferindo o valor
       </h2>
       <ul className="flex flex-col gap-3 text-sm">
-        {data.pending.map((item, index) => (
+        {pending.map((item, index) => (
           <li key={`${item.name}-${index}`} className="flex flex-col gap-1">
             <p className="font-semibold">
               {item.name}{" "}
@@ -126,6 +136,28 @@ function PendingCard({ data, hidden }: { data: Irpf; hidden: boolean }) {
                 {formatQuantity(item.quantity, hidden)} ·{" "}
                 {formatMoney(item.cost, item.currency, hidden)} de custo
               </p>
+            )}
+            {item.invested !== null && item.invested_before !== null && (
+              <dl className="grid gap-2 sm:grid-cols-2">
+                {(
+                  [
+                    [`Valor aplicado em 31/12/${year - 1}`, item.invested_before],
+                    [`Valor aplicado em 31/12/${year}`, item.invested],
+                  ] as const
+                ).map(([label, value]) => (
+                  <div key={label} className="flex flex-col gap-1">
+                    <dt className="text-muted">{label}</dt>
+                    <dd className="flex items-center gap-2 font-semibold tabular-nums">
+                      {formatMoney(value, item.currency, hidden)}
+                      <CopyButton
+                        text={typed(value)}
+                        label={`Copiar ${label.toLowerCase()} de ${item.name}`}
+                        hidden={hidden}
+                      />
+                    </dd>
+                  </div>
+                ))}
+              </dl>
             )}
             <p className="text-muted">{item.reason}</p>
           </li>

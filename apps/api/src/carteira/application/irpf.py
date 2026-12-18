@@ -37,7 +37,7 @@ from carteira.adapters.persistence.repositories import (
 from carteira.application.foreign_tax import FOREIGN_CLASSES
 from carteira.application.holdings import HoldingView, list_holdings
 from carteira.application.tax import TaxData, load_tax_data, tax_report_from
-from carteira.domain.holdings import summarize_holding
+from carteira.domain.holdings import HoldingEntry, HoldingEntryKind, invested_at, summarize_holding
 from carteira.domain.income import IncomeEvent, IncomeKind
 from carteira.domain.ledger import (
     CorporateEvent,
@@ -83,6 +83,22 @@ CLASS_REASON = (
     "ou BDR, ajuste a classe em Posições."
 )
 HOLDING_REASON = "Acompanhado pelo valor: use o valor do informe de rendimentos do banco em 31/12."
+# Dúvida 11 (decisão do dono em 18/12/2026; caso irpf-007): renda fixa e Tesouro pelo valor
+# aplicado, aportes menos resgates, sem o rendimento (Lei 9.250/1995, art. 25).
+INVESTED_CLASSES = frozenset({AssetClass.RENDA_FIXA, AssetClass.TESOURO})
+INVESTED_REASON = (
+    "Sugestão: o valor aplicado (aportes menos resgates; o rendimento dos saldos não entra), "
+    "pelo custo de aquisição (Lei 9.250/1995, art. 25). Confira com o informe de rendimentos "
+    "do banco, que pode trazer outro valor. Na dúvida, fale com um contador."
+)
+STARTED_BY_BALANCE = (
+    " Este investimento começou por um saldo informado: esse saldo conta como aplicado e "
+    "inclui o rendimento de antes do cadastro."
+)
+INCOMPLETE_HISTORY = (
+    " Há resgate sem a aplicação lançada (histórico incompleto): o valor aplicado pode estar "
+    "menor que o real."
+)
 # Caso irpf-005 (decisão do dono em 28/11/2026): estimado nunca vai para as linhas.
 ESTIMATED_INCOME = (
     "Estimado (anúncio da B3 ou histórico do Yahoo): declare o valor do informe de rendimentos "
@@ -148,6 +164,9 @@ class PendingAsset:
     reason: str
     quantity: Decimal | None = None
     cost: Money | None = None
+    # Valor aplicado em 31/12 do ano anterior e do ano (renda fixa e Tesouro, dúvida 11).
+    invested_before: Money | None = None
+    invested: Money | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -310,6 +329,18 @@ def _holding_value(view: HoldingView, until: date) -> Decimal:
     return summarize_holding(entries, view.currency).current_value.amount
 
 
+def _invested_reason(entries: Sequence[HoldingEntry], *, incomplete: bool) -> str:
+    """O aviso do valor aplicado, com as ressalvas do histórico (caso irpf-007)."""
+    reason = INVESTED_REASON
+    first = min((e.entry_date for e in entries), default=None)
+    opening = [e.kind for e in entries if e.entry_date == first]
+    if HoldingEntryKind.BALANCE in opening and HoldingEntryKind.DEPOSIT not in opening:
+        reason += STARTED_BY_BALANCE
+    if incomplete:
+        reason += INCOMPLETE_HISTORY
+    return reason
+
+
 def _holdings_of_year(views: Sequence[HoldingView], year: int) -> list[PendingAsset]:
     """Investimentos pelo valor com saldo em 31/12 de algum dos dois anos ou movimento no
     ano, inclusive os da reserva (que também vão para a declaração)."""
@@ -317,16 +348,28 @@ def _holdings_of_year(views: Sequence[HoldingView], year: int) -> list[PendingAs
     for view in views:
         moved = any(e.entry.entry_date.year == year for e in view.entries)
         held = any(_holding_value(view, _year_end(y)) > 0 for y in (year - 1, year))
-        if moved or held:
-            pending.append(
-                PendingAsset(
-                    name=view.name,
-                    asset_class=view.asset_class,
-                    currency=view.currency,
-                    code_hint=HOLDING_CODE_HINT.get(view.asset_class),
-                    reason=HOLDING_REASON,
-                )
+        if not (moved or held):
+            continue
+        entries = [e.entry for e in view.entries]
+        # Só em reais: em outra moeda o custo pediria cada aporte pela PTAX (fora daqui).
+        by_cost = view.asset_class in INVESTED_CLASSES and view.currency is BRL
+        pending.append(
+            PendingAsset(
+                name=view.name,
+                asset_class=view.asset_class,
+                currency=view.currency,
+                code_hint=HOLDING_CODE_HINT.get(view.asset_class),
+                reason=_invested_reason(entries, incomplete=view.summary.incomplete)
+                if by_cost
+                else OTHER_CURRENCY_REASON
+                if view.currency is not BRL
+                else HOLDING_REASON,
+                invested_before=(
+                    invested_at(entries, view.currency, _year_end(year - 1)) if by_cost else None
+                ),
+                invested=invested_at(entries, view.currency, _year_end(year)) if by_cost else None,
             )
+        )
     return pending
 
 

@@ -199,6 +199,47 @@ def test_holdings_are_listed_by_the_year_including_the_reserve(api: TestClient) 
 
 
 @pytest.mark.fiscal
+def test_fixed_income_suggests_the_invested_amount(api: TestClient) -> None:
+    """irpf-007 (dúvida 11): renda fixa e Tesouro pelo valor aplicado, sem o rendimento."""
+    sign_up(api)
+    ids = {}
+    for name, asset_class, currency in [
+        ("CDB Banco", "renda_fixa", "BRL"),
+        ("Fundo DI", "fundos", "BRL"),
+        ("Bond", "renda_fixa", "USD"),
+    ]:
+        holding = {
+            "name": name,
+            "asset_class": asset_class,
+            "currency": currency,
+            "first_entry": {"entry_date": "2025-02-03", "amount": "1000.00"},
+        }
+        response = api.post("/holdings", json=holding, headers=WEB)
+        assert response.status_code == 201
+        ids[name] = response.json()["id"]
+    for day, kind, amount in [
+        ("2025-06-02", "balance", "1100.00"),
+        ("2025-08-01", "withdrawal", "300.00"),
+    ]:
+        moved = api.post(
+            f"/holdings/{ids['CDB Banco']}/entries",
+            json={"entry_date": day, "kind": kind, "amount": amount},
+            headers=WEB,
+        )
+        assert moved.status_code == 201
+
+    pending = {p["name"]: p for p in api.get("/tax/irpf?year=2025", headers=WEB).json()["pending"]}
+
+    cdb, fund, bond = pending["CDB Banco"], pending["Fundo DI"], pending["Bond"]
+    assert (cdb["invested_before"], cdb["invested"]) == ("0.00", "700.00")
+    assert "valor aplicado" in cdb["reason"].lower()
+    assert "começou por um saldo" not in cdb["reason"]
+    assert (fund["invested_before"], fund["invested"]) == (None, None)
+    assert (bond["invested_before"], bond["invested"]) == (None, None)
+    assert "outra moeda" in bond["reason"].lower()
+
+
+@pytest.mark.fiscal
 def test_each_asset_carries_its_sheet_with_registry_income_and_history(api: TestClient) -> None:
     """irpf-006. Ficha por ativo: CNPJ e razão social do cadastro, proventos do ano nos
     códigos do cartão Rendimentos e o histórico de 31/12 e dos proventos por ano."""
