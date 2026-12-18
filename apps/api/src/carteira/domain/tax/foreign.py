@@ -13,12 +13,12 @@ Regras (fonte e caso em `docs/fiscal/casos/exterior-001-apuracao-anual.md`):
   única vez (art. 9º, §§ 2º e 3º).
 - Imposto pago no exterior deduz até o que o rendimento acrescenta ao imposto daqui
   (art. 4º, § 1º), convertido pela PTAX de **compra** do dia do pagamento (§ 2º), sem
-  sobra para outro ano (§ 4º). Só vale com acordo ou reciprocidade (caput; dúvida 28):
-  enquanto ela está aberta, `tax_due` fica sem esse desconto (lado seguro) e o valor com
-  ele vem à parte, em `tax_due_with_credit`.
+  sobra para outro ano (§ 4º). Só vale com acordo ou reciprocidade (caput): para os EUA,
+  o dono decidiu em 2026-12-18 que abate (dúvida 28), e `tax_due` já vem com o desconto.
 
 Dia sem PTAX (fim de semana, feriado): usa a última publicada até `RATE_LOOKBACK_DAYS`
-antes e diz qual (dúvida 27). Sem cotação nesse intervalo, o ano não é apurado.
+antes e diz qual (decisão do dono em 2026-12-18, dúvida 27). Sem cotação nesse
+intervalo (falha na busca, não feriado), o ano não é apurado.
 """
 
 from collections.abc import Iterable, Mapping, Sequence
@@ -129,12 +129,8 @@ class ForeignYear:
     loss_after: Money
     rate: Decimal
     tax_before_credit: Money
-    credit: Money  # o que o imposto pago lá fora abateria (art. 4º; dúvida 28)
-    tax_due: Money  # sem o desconto do imposto pago lá fora (lado seguro)
-    tax_due_with_credit: Money
-    # Venda no ano de ativo com lançamento antes de 2024: o custo segue a PTAX da compra,
-    # mas a lei pode ter dado outro custo a quem atualizou o bem (dúvida 29).
-    cost_before_rules: bool = False
+    credit: Money  # o que o imposto pago lá fora abate (art. 4º; dúvida 28)
+    tax_due: Money
     sources: tuple[LegalSource, ...] = SOURCES
 
 
@@ -319,8 +315,7 @@ def _year(
         rate=rate,
         tax_before_credit=_brl(tax),
         credit=credit,
-        tax_due=_brl(tax),
-        tax_due_with_credit=_brl(tax - credit.amount),
+        tax_due=_brl(tax - credit.amount),
     )
 
 
@@ -353,7 +348,6 @@ def foreign_year(
             loss,
         )
         if each == year:
-            old = {e.ticker for e in until if _entry_day(e).year < FIRST_YEAR}
-            return replace(current, cost_before_rules=any(s.ticker in old for s in current.sales))
+            return current
         loss = current.loss_after.amount
     raise AssertionError("ano fora do intervalo")  # pragma: no cover

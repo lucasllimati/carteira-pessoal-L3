@@ -105,7 +105,7 @@ def test_the_year_in_dollars_and_in_reais(api: TestClient) -> None:
     assert (totals["tax_before_credit"], totals["credit"], totals["tax_due"]) == (
         "174.00",
         "9.00",
-        "174.00",
+        "165.00",
     )
     assert any("14.754" in s["citation"] for s in body["sources"])
     assert body["years"][0] == 2026
@@ -181,15 +181,6 @@ def test_correcting_the_amount_without_the_withheld_tax_clears_it(api: TestClien
 
     [event] = api.get("/income", headers=WEB).json()["events"]
     assert (event["amount"], event["gross_amount"]) == ("6.00", None)
-
-
-def test_the_safe_total_and_the_one_with_the_tax_paid_abroad(api: TestClient) -> None:
-    sign_up(api)
-    load(api)
-
-    totals = api.get("/tax/foreign?year=2025", headers=WEB).json()["totals"]
-
-    assert (totals["tax_due"], totals["tax_due_with_credit"]) == ("174.00", "165.00")
 
 
 @pytest.mark.parametrize(
