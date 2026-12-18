@@ -10,12 +10,14 @@ import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 
 import { AnnualTaxPanel } from "./annual-tax";
+import { ForeignTaxPanel } from "./foreign-tax";
 import { MonthlyTaxPanel } from "./monthly-tax";
 
-type Tab = "monthly" | "annual";
+type Tab = "monthly" | "annual" | "foreign";
 const TABS: { value: Tab; label: string }[] = [
   { value: "monthly", label: "Mensal (DARF)" },
   { value: "annual", label: "Declaração (IRPF)" },
+  { value: "foreign", label: "Exterior (anual)" },
 ];
 
 /** Imposto de renda: apuração mensal das vendas e o que vai para a declaração. */
@@ -27,6 +29,7 @@ export function TaxView() {
   // A declaração só carrega na primeira visita e continua montada depois (trocar de
   // aba não refaz o relatório, que é caro).
   const [annualOpened, setAnnualOpened] = useState(false);
+  const [foreignOpened, setForeignOpened] = useState(false);
 
   return (
     <div className="flex flex-col gap-6">
@@ -34,8 +37,8 @@ export function TaxView() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <p className="text-muted max-w-prose text-sm">
           Calculado a partir dos seus lançamentos: vendas de ações, FIIs, ETFs e BDRs negociados no
-          Brasil, com o day trade em grupo próprio. O exterior fica de fora. O aluguel de ações
-          também não entra aqui nem no arquivo do contador:{" "}
+          Brasil, com o day trade em grupo próprio. O exterior tem apuração anual, na aba própria. O
+          aluguel de ações também não entra aqui nem no arquivo do contador:{" "}
           <Link href="/aluguel" className="text-brand font-medium underline underline-offset-4">
             veja o que foi lido das notas
           </Link>
@@ -72,6 +75,7 @@ export function TaxView() {
                 event.preventDefault();
                 setTab(next);
                 if (next === "annual") setAnnualOpened(true);
+                if (next === "foreign") setForeignOpened(true);
                 event.currentTarget.parentElement
                   ?.querySelector<HTMLButtonElement>(`[data-tab="${next}"]`)
                   ?.focus();
@@ -79,6 +83,7 @@ export function TaxView() {
               onClick={() => {
                 setTab(option.value);
                 if (option.value === "annual") setAnnualOpened(true);
+                if (option.value === "foreign") setForeignOpened(true);
               }}
               className={`focus-visible:outline-brand rounded-full px-4 py-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 ${
                 tab === option.value ? "bg-accent text-on-accent" : "text-muted hover:text-ink"
@@ -135,6 +140,11 @@ export function TaxView() {
       {annualOpened && (
         <div hidden={tab !== "annual"}>
           <AnnualTaxPanel hidden={hidden} />
+        </div>
+      )}
+      {foreignOpened && (
+        <div hidden={tab !== "foreign"}>
+          <ForeignTaxPanel hidden={hidden} />
         </div>
       )}
     </div>

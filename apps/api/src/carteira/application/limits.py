@@ -78,8 +78,10 @@ def check_trade_ranges(trades: Iterable[Trade]) -> None:
 
 def check_income_ranges(events: Iterable[IncomeEvent]) -> None:
     for event in events:
-        if event.amount.amount >= _MAX_MONEY or (
-            event.quantity is not None and event.quantity >= _MAX_QUANTITY
+        if (
+            event.amount.amount >= _MAX_MONEY
+            or (event.quantity is not None and event.quantity >= _MAX_QUANTITY)
+            or (event.gross is not None and event.gross.amount >= _MAX_MONEY)
         ):
             raise ValueOutOfRangeError("Valores fora do intervalo aceito.")
         if not _fits(event.amount.amount, _CENT):

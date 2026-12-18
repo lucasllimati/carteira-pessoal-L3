@@ -31,6 +31,7 @@ logger = logging.getLogger(__name__)
 SGS_CDI_URL = "https://api.bcb.gov.br/dados/serie/bcdata.sgs.12/dados"
 SGS_IPCA_URL = "https://api.bcb.gov.br/dados/serie/bcdata.sgs.433/dados"
 SGS_PTAX_URL = "https://api.bcb.gov.br/dados/serie/bcdata.sgs.1/dados"
+SGS_PTAX_BUY_URL = "https://api.bcb.gov.br/dados/serie/bcdata.sgs.10813/dados"
 PTAX_RANGE = (Decimal("0.5"), Decimal(100))  # reais por dólar; fora disso é resposta errada
 IPCA_RANGE = (Decimal(-5), Decimal(5))  # % ao mês; o IPCA desde 1995 ficou bem dentro
 MAX_RESPONSE_BYTES = 512_000
@@ -162,6 +163,17 @@ class BcbPtaxProvider(_SgsProvider):
     _NAME = "ptax"
 
     def usd_sell(self, start: date, end: date) -> dict[date, Decimal]:
+        return self._series(start, end)
+
+
+class BcbPtaxBuyProvider(_SgsProvider):
+    """PTAX de compra do dólar (série 10813): imposto pago no exterior (Lei 14.754, art. 4º)."""
+
+    _URL = SGS_PTAX_BUY_URL
+    _RANGE = PTAX_RANGE
+    _NAME = "ptax_buy"
+
+    def usd_buy(self, start: date, end: date) -> dict[date, Decimal]:
         return self._series(start, end)
 
 

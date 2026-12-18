@@ -12,7 +12,12 @@ from fastapi import Cookie, Depends, Header, HTTPException, Request, status
 from sqlalchemy import URL
 from sqlalchemy.orm import Session, sessionmaker
 
-from carteira.adapters.market_data.bcb import BcbCdiProvider, BcbIpcaProvider, BcbPtaxProvider
+from carteira.adapters.market_data.bcb import (
+    BcbCdiProvider,
+    BcbIpcaProvider,
+    BcbPtaxBuyProvider,
+    BcbPtaxProvider,
+)
 from carteira.adapters.market_data.tesouro_transparente import TesouroTransparenteProvider
 from carteira.adapters.persistence.db import (
     PRICE_WRITER_MAX_OVERFLOW,
@@ -58,7 +63,7 @@ from carteira.application.shares import Repositories as ShareCases
 from carteira.core.config import Settings, get_settings
 from carteira.domain.benchmark import RateProvider
 from carteira.domain.fixed_income import TreasuryPriceProvider
-from carteira.domain.market import UsdRateProvider
+from carteira.domain.market import UsdBuyRateProvider, UsdRateProvider
 
 SESSION_COOKIE = "carteira_session"
 WEB_CLIENT_HEADER_VALUE = "web"
@@ -392,6 +397,17 @@ def get_ptax_provider(request: Request) -> UsdRateProvider | None:
     """PTAX do Banco Central; `None` com BENCHMARKS_ENABLED=false."""
     settings: Settings = request.app.state.settings
     return _bcb_ptax() if settings.benchmarks_enabled else None
+
+
+@lru_cache(maxsize=1)
+def _bcb_ptax_buy() -> BcbPtaxBuyProvider:
+    return BcbPtaxBuyProvider()
+
+
+def get_ptax_buy_provider(request: Request) -> UsdBuyRateProvider | None:
+    """PTAX de compra do Banco Central; `None` com BENCHMARKS_ENABLED=false."""
+    settings: Settings = request.app.state.settings
+    return _bcb_ptax_buy() if settings.benchmarks_enabled else None
 
 
 @lru_cache(maxsize=1)

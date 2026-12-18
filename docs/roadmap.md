@@ -27,8 +27,8 @@ Estrutura, qualidade, segurança de pipeline, configuração do Claude Code (ADR
 
 ## Fase 2: Fiscal + finanças avançadas
 
-- ✅ Apuração mensal de IR por categoria, prejuízo a compensar e DARF (2026-11-21, ADR 0007). DARF pago, situação de cada mês e avisos (2026-11-23). Day trade no motor de posição e na apuração (2026-12-09, #208). Falta: exterior (depende de M5 e das dúvidas fiscais 1 e 10).
-- ✅ IRPF anual: Bens e Direitos e rendimentos com "copiar descrição" (2026-11-21). Pacote para o contador em HTML (2026-12-05). Falta: exterior e valor de renda fixa (dúvidas 10 e 11 em `docs/fiscal/duvidas.md`).
+- ✅ Apuração mensal de IR por categoria, prejuízo a compensar e DARF (2026-11-21, ADR 0007). DARF pago, situação de cada mês e avisos (2026-11-23). Day trade no motor de posição e na apuração (2026-12-09, #208). Exterior (Lei 14.754/2023): apuração anual em dólar e em reais, com a PTAX de cada data, perda levada adiante e o imposto pago lá fora que abate (2026-12-18, caso exterior-001). Falta no exterior: Bens e Direitos em reais e o código (dúvida 10), e a reciprocidade com os EUA (dúvida 28).
+- ✅ IRPF anual: Bens e Direitos e rendimentos com "copiar descrição" (2026-11-21). Pacote para o contador em HTML (2026-12-05). Falta: Bens e Direitos do exterior e valor de renda fixa (dúvidas 10 e 11 em `docs/fiscal/duvidas.md`).
 - ✅ Notas de corretagem SINACOR em PDF: taxas exatas, várias de uma vez e o IRRF da nota na apuração (2026-12-04 e 2026-12-05, ADR 0017).
 - ✅ Notas de empréstimo (aluguel de ações): contratos, rendimento por ano e por ativo em 12 meses, prazos na Agenda (2026-12-05 a 2026-12-06). Falta: imposto e IRPF do aluguel (depende de M1; conferência do resumo, M9).
 - ✅ Cartão (F2, 2026-11-30): faturas pelo fechamento, pagamento como transferência, parcelas previstas e planilha CSV/XLSX.
@@ -104,4 +104,4 @@ Pedido do dono em 2026-12-11, para refinar o número mágico e as metas por ativ
 
 **Sem depender do dono:** nada em aberto (conferido em 2026-12-18). As revisões de 2026-12-07 e 2026-12-14 estão fechadas; o que sobrou nelas é ideia que depende de dado ou decisão do dono. Opcional: brapi.
 
-**Depende do dono** ([pendências](plans/2026-12-07-pendencias.md)): IRPF do aluguel (M1); arquivo de Posição da B3 (M2); CSV de corretora estrangeira (M3); recibos (M4); IR no exterior (M5); domínio e HTTPS para o túnel, as notificações e as passkeys no celular (M6); Pluggy e IA (M7); série do IFIX (M8); nota de aluguel para conferência (M9); e as dúvidas fiscais abertas em `docs/fiscal/duvidas.md`.
+**Depende do dono** ([pendências](plans/2026-12-07-pendencias.md)): IRPF do aluguel (M1); arquivo de Posição da B3 (M2); CSV de corretora estrangeira (M3); recibos (M4); casos reais de IR no exterior para conferir a apuração (M5); domínio e HTTPS para o túnel, as notificações e as passkeys no celular (M6); Pluggy e IA (M7); série do IFIX (M8); nota de aluguel para conferência (M9); e as dúvidas fiscais abertas em `docs/fiscal/duvidas.md`.

@@ -324,10 +324,12 @@ _EDITED_INCOME_COLUMNS = (
     "amount",
     "currency",
     "per_share",
+    "gross_amount",
     "dedupe_key",
     "edited_at",
     "updated_at",
 )
+MAX_STORED_MONEY = Decimal(10) ** 18  # NUMERIC(20,2)
 INSERT_BATCH_SIZE = 1000  # 11 parâmetros por linha; o Postgres aceita até 65.535
 
 
@@ -1887,6 +1889,7 @@ class IncomeRepository(_PortfolioScoped):
                 "dedupe_key": key,
                 "origin": "import" if import_id is not None else "manual",
                 "per_share": event.per_share if import_id is None else None,
+                "gross_amount": None if event.gross is None else event.gross.amount,
             }
             for event, key in events
         ]
@@ -2232,7 +2235,11 @@ class IncomeRepository(_PortfolioScoped):
         )
 
     def edit_rows(
-        self, user_id: uuid.UUID, edits: Sequence[tuple[IncomeEventRow, IncomeEvent, str | None]]
+        self,
+        user_id: uuid.UUID,
+        edits: Sequence[tuple[IncomeEventRow, IncomeEvent, str | None]],
+        *,
+        typed: bool = False,
     ) -> None:
         """Corrige proventos no lugar, num lote só: mantém id, origem e importação. A chave
         fica (`None`, o do arquivo) ou vem nova (o manual). `event.ticker` é o código
@@ -2264,6 +2271,7 @@ class IncomeRepository(_PortfolioScoped):
                 "new_amount": event.amount.amount,
                 "new_currency": event.amount.currency.value,
                 "new_per_share": event.per_share if row.import_id is None else None,
+                "new_gross_amount": kept_gross(row, event, typed=typed),
                 "new_dedupe_key": new_key or row.dedupe_key,
                 "new_edited_at": now,
                 "new_updated_at": now,
@@ -2994,6 +3002,19 @@ def to_holding_entry(row: HoldingEntryRow, currency: Currency) -> HoldingEntry:
         kind=HoldingEntryKind(row.kind),
         amount=Money(row.amount, currency),
     )
+
+
+def kept_gross(row: IncomeEventRow, event: IncomeEvent, *, typed: bool) -> Decimal | None:
+    """Bruto da correção. `typed` (o formulário): o que veio, e sem o retido não há bruto.
+    Planilha e conferência do Yahoo não trazem o bruto: guardam o **retido** de antes
+    (bruto menos recebido) sobre o novo recebido, para mudar o valor não mudar o imposto retido."""
+    if event.gross is not None:
+        return event.gross.amount
+    kept = row.gross_amount
+    if typed or kept is None or row.currency != event.amount.currency.value:
+        return None
+    gross = event.amount.amount + (kept - row.amount)
+    return gross if gross < MAX_STORED_MONEY else None
 
 
 def to_income_event(row: IncomeEventRow) -> IncomeEvent:

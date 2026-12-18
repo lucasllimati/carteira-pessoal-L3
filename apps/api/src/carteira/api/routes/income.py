@@ -97,9 +97,13 @@ class IncomeIn(BaseModel):
     currency: Literal["BRL", "USD"] = "BRL"
     ex_date: date | None = None
     quantity: Decimal | None = Field(default=None, gt=0, max_digits=28, decimal_places=10)
+    # Imposto retido no exterior (só em dólar, com o total): o bruto = `amount` + este.
+    withheld: Decimal | None = Field(default=None, ge=0, max_digits=18, decimal_places=2)
 
     @model_validator(mode="after")
     def _ex_date_before_payment(self) -> "IncomeIn":
+        if self.withheld is not None and (self.currency != "USD" or self.amount is None):
+            raise ValueError("O imposto retido lá fora vale só para o total em dólar.")
         if self.ex_date is not None and self.ex_date > self.pay_date:
             raise ValueError("A data com não pode ser depois do pagamento.")
         if (self.amount is None) == (self.per_share is None):
@@ -121,13 +125,15 @@ class IncomeIn(BaseModel):
                 self.per_share,
             )
         assert self.amount is not None  # noqa: S101 - garantido pelo validador
+        currency = Currency(self.currency)
         return IncomeEvent(
             pay_date=self.pay_date,
             ticker=self.ticker,
             kind=IncomeKind(self.kind),
-            amount=Money(self.amount, Currency(self.currency)),
+            amount=Money(self.amount, currency),
             ex_date=self.ex_date,
             quantity=self.quantity,
+            gross=None if self.withheld is None else Money(self.amount + self.withheld, currency),
         )
 
 
@@ -141,7 +147,8 @@ class IncomeEventOut(BaseModel):
     quantity: str | None
     currency: str
     source: Literal["manual", "import", "auto"]
-    # Só nos estimados (`auto`): o bruto antes do IRRF; `amount` é o líquido.
+    # Bruto antes do imposto retido (estimados e dólar com o retido lá fora); `amount`
+    # é o líquido.
     gross_amount: str | None
     # Lançado por cota (ADR 0023): o total acompanha a posição na data com.
     per_share: str | None

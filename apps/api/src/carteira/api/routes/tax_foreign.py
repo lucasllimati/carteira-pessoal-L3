@@ -1,0 +1,243 @@
+"""Imposto do exterior (Lei 14.754/2023): `GET /tax/foreign?year=AAAA`.
+
+Apuração anual das ações, ETFs e REITs em dólar da **carteira principal**: cada venda e
+cada provento em dólar e em reais, com a PTAX e o dia dela, a perda que vem de anos
+anteriores, a base, os 15%, o imposto pago lá fora que deduz e o que sobra a pagar no
+ajuste anual. Nada é guardado: tudo sai do ledger e da PTAX do Banco Central.
+
+Como os outros relatórios do imposto: só do usuário da sessão, header anti-CSRF,
+`Cache-Control: no-store` e `ReportGate`. Sem PTAX (desligada ou fora do ar), responde
+200 com `unavailable` dizendo o motivo e sem totais.
+"""
+
+from decimal import Decimal
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from pydantic import BaseModel
+
+from carteira.adapters.persistence.repositories import (
+    AssetRepository,
+    IncomeRepository,
+    LedgerRepository,
+    TaxRepository,
+)
+from carteira.api.deps import (
+    CurrentUserId,
+    Today,
+    assets,
+    get_ptax_buy_provider,
+    get_ptax_provider,
+    main_income,
+    main_ledger,
+    require_web_client,
+    tax,
+)
+from carteira.api.formatting import cents, money_out, plain
+from carteira.api.report_gate import ReportGate, get_report_gate
+from carteira.api.routes.tax import DISCLAIMER, SourceOut, _no_store, _report_slot
+from carteira.application import foreign_tax as cases
+from carteira.domain.errors import DomainError
+from carteira.domain.market import UsdBuyRateProvider, UsdRateProvider
+from carteira.domain.tax.foreign import (
+    FIRST_YEAR,
+    SOURCES,
+    ForeignIncome,
+    ForeignSale,
+    ForeignYear,
+)
+
+router = APIRouter(prefix="/tax", tags=["imposto de renda"])
+Ledger = Annotated[LedgerRepository, Depends(main_ledger)]
+Assets = Annotated[AssetRepository, Depends(assets)]
+Tax = Annotated[TaxRepository, Depends(tax)]
+Income = Annotated[IncomeRepository, Depends(main_income)]
+Gate = Annotated[ReportGate, Depends(get_report_gate)]
+Sell = Annotated[UsdRateProvider | None, Depends(get_ptax_provider)]
+Buy = Annotated[UsdBuyRateProvider | None, Depends(get_ptax_buy_provider)]
+_RATE = Decimal("0.0001")  # PTAX com 4 casas, como o Banco Central publica
+NOTES = [
+    "Custo convertido pela PTAX de venda do dia de cada compra e a venda pela do dia da "
+    "venda (Lei 14.754/2023, art. 15).",
+    "O total a pagar não desconta o imposto pago lá fora: ele só abate se houver acordo ou "
+    "reciprocidade com o país e se não puder ser devolvido lá (art. 4º). O valor com o "
+    "desconto vem ao lado; confirme com um contador.",
+    "Dia sem PTAX (fim de semana ou feriado): usamos a última publicada antes dele.",
+]
+NOTE_NO_GROSS = (
+    "Há provento sem o imposto retido lá fora: o valor recebido conta como bruto e a base "
+    "pode estar menor que a real. Em Proventos, informe o imposto retido."
+)
+NOTE_OLD_COST = (
+    "Há venda de ações compradas antes de 2024: o custo segue a PTAX de cada compra, mas quem "
+    "atualizou o valor dos bens pela Lei 14.754/2023 tem outro custo. Confira com um contador."
+)
+
+
+class ForeignSaleOut(BaseModel):
+    date: str
+    ticker: str
+    quantity: str
+    proceeds_usd: str
+    proceeds_brl: str
+    cost_usd: str
+    cost_brl: str
+    profit_usd: str
+    profit_brl: str
+    ptax: str
+    ptax_date: str
+    cost_pending: bool
+
+
+class ForeignIncomeOut(BaseModel):
+    date: str
+    ticker: str
+    kind: str
+    gross_usd: str
+    gross_brl: str
+    withheld_usd: str
+    withheld_brl: str
+    withheld_known: bool
+    ptax: str
+    ptax_date: str
+    ptax_buy: str | None
+    ptax_buy_date: str | None
+    credit: str
+
+
+class ForeignTotalsOut(BaseModel):
+    result_usd: str
+    result_brl: str
+    loss_before: str
+    base: str
+    loss_after: str
+    tax_before_credit: str
+    credit: str
+    tax_due: str
+    tax_due_with_credit: str
+
+
+class SkippedOut(BaseModel):
+    ticker: str
+    reason: str
+
+
+class ForeignOut(BaseModel):
+    disclaimer: str
+    year: int
+    years: list[int]
+    rate_pct: str
+    unavailable: str | None
+    sources: list[SourceOut]
+    notes: list[str]
+    sales: list[ForeignSaleOut]
+    income: list[ForeignIncomeOut]
+    totals: ForeignTotalsOut | None
+    skipped: list[SkippedOut]
+
+
+def _rate(value: Decimal) -> str:
+    return str(value.quantize(_RATE))
+
+
+def _sale_out(sale: ForeignSale) -> ForeignSaleOut:
+    return ForeignSaleOut(
+        date=sale.day.isoformat(),
+        ticker=sale.ticker,
+        quantity=plain(sale.quantity),
+        proceeds_usd=money_out(sale.proceeds.usd),
+        proceeds_brl=money_out(sale.proceeds.brl),
+        cost_usd=money_out(sale.cost.usd),
+        cost_brl=money_out(sale.cost.brl),
+        profit_usd=money_out(sale.profit.usd),
+        profit_brl=money_out(sale.profit.brl),
+        ptax=_rate(sale.rate),
+        ptax_date=sale.rate_day.isoformat(),
+        cost_pending=sale.cost_pending,
+    )
+
+
+def _income_out(item: ForeignIncome) -> ForeignIncomeOut:
+    return ForeignIncomeOut(
+        date=item.day.isoformat(),
+        ticker=item.ticker,
+        kind=item.kind,
+        gross_usd=money_out(item.gross.usd),
+        gross_brl=money_out(item.gross.brl),
+        withheld_usd=money_out(item.withheld.usd),
+        withheld_brl=money_out(item.withheld.brl),
+        withheld_known=item.withheld_known,
+        ptax=_rate(item.rate),
+        ptax_date=item.rate_day.isoformat(),
+        ptax_buy=None if item.buy_rate is None else _rate(item.buy_rate),
+        ptax_buy_date=None if item.buy_rate_day is None else item.buy_rate_day.isoformat(),
+        credit=money_out(item.credit),
+    )
+
+
+def _notes(year: ForeignYear | None) -> list[str]:
+    notes = list(NOTES)
+    if year is not None and any(not item.withheld_known for item in year.income):
+        notes.append(NOTE_NO_GROSS)
+    if year is not None and year.cost_before_rules:
+        notes.append(NOTE_OLD_COST)
+    return notes
+
+
+def _out(report: cases.ForeignReport) -> ForeignOut:
+    year = report.computed
+    return ForeignOut(
+        disclaimer=DISCLAIMER,
+        year=report.year,
+        years=report.years,
+        rate_pct=cents(cases.rate_pct(report.year)),
+        unavailable=report.unavailable,
+        sources=[SourceOut(citation=s.citation, url=s.url) for s in SOURCES],
+        notes=_notes(year),
+        sales=[] if year is None else [_sale_out(s) for s in year.sales],
+        income=[] if year is None else [_income_out(i) for i in year.income],
+        totals=None
+        if year is None
+        else ForeignTotalsOut(
+            result_usd=money_out(year.result.usd),
+            result_brl=money_out(year.result.brl),
+            loss_before=money_out(year.loss_before),
+            base=money_out(year.base),
+            loss_after=money_out(year.loss_after),
+            tax_before_credit=money_out(year.tax_before_credit),
+            credit=money_out(year.credit),
+            tax_due=money_out(year.tax_due),
+            tax_due_with_credit=money_out(year.tax_due_with_credit),
+        ),
+        skipped=[SkippedOut(ticker=s.ticker, reason=s.reason) for s in report.skipped],
+    )
+
+
+@router.get("/foreign", dependencies=[Depends(require_web_client)])
+def foreign(  # noqa: PLR0917 - repositórios, cotações e cabeçalhos do relatório
+    user_id: CurrentUserId,
+    repo: Ledger,
+    asset_repo: Assets,
+    income_repo: Income,
+    tax_repo: Tax,
+    today: Today,
+    gate: Gate,
+    sell: Sell,
+    buy: Buy,
+    response: Response,
+    year: Annotated[int | None, Query(ge=FIRST_YEAR, description="Ano-calendário")] = None,
+) -> ForeignOut:
+    _no_store(response)
+    chosen = year if year is not None else max(today.year - 1, FIRST_YEAR)
+    if chosen > today.year:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Esse ano ainda não começou.")
+    try:
+        with _report_slot(gate, user_id):
+            report = cases.foreign_tax_report(
+                repo, asset_repo, income_repo, tax_repo, user_id, chosen, today, sell, buy
+            )
+    except (ArithmeticError, DomainError):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "Valores fora do intervalo aceito."
+        ) from None
+    return _out(report)

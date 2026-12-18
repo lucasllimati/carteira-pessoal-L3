@@ -1,21 +1,46 @@
 # Aplicações no exterior (stocks, REITs, ETFs internacionais)
 
-Base: Lei 14.754/2023, vigente desde 01/01/2024. Status geral: `confirmar` (validar detalhes na lei e na IN regulamentadora).
+Base: [Lei 14.754/2023](https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2023/Lei/L14754.htm), vigente desde 01/01/2024 (art. 49), e [IN RFB 2.180/2024](https://www.normaslegais.com.br/legislacao/instrucao-normativa-rfb-2180-2024.htm). Texto lido em 18/12/2026.
 
-## Regras a modelar
-- Rendimentos de aplicações financeiras no exterior (ganho de capital, dividendos, juros) apurados **anualmente** na declaração de ajuste, alíquota de 15%. Status: confirmar.
-- Fim da isenção de R$ 35 mil/mês para venda de ativos no exterior a partir de 2024. Status: confirmar.
-- Compensação de perdas com ganhos da mesma categoria (aplicações no exterior) no ano e em anos seguintes. Status: confirmar.
-- Crédito do imposto pago no exterior (ex.: retenção de 30% sobre dividendos nos EUA), limitado ao imposto devido no Brasil sobre o mesmo rendimento. Status: confirmar.
-- Conversão cambial (fonte lida em 2026-12-18, falta a confirmação do dono; dúvida 1 em `docs/fiscal/duvidas.md`):
-  - Regra geral: "cotação de fechamento da moeda estrangeira divulgada, para venda, pelo Banco Central do Brasil, para a data do fato gerador" ([Lei 14.754/2023, art. 15](https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2023/Lei/L14754.htm); [IN RFB 2.180/2024, art. 57](https://www.normaslegais.com.br/legislacao/instrucao-normativa-rfb-2180-2024.htm)). A IN não usa a palavra PTAX; a cotação de fechamento do BCB é a PTAX.
-  - Imposto pago no exterior: cotação de fechamento **para compra**, do dia do pagamento do imposto (lei, art. 4º, § 2º; IN, art. 12, § 3º).
-  - Quando entra: rendimentos "efetivamente percebidos", pelo regime de caixa (lei, art. 3º, § 2º; IN, art. 10, parágrafo único); a variação cambial do principal entra no resgate, na alienação ou na liquidação.
-  - Não está escrito: a data de conversão do **custo de aquisição** de ações e ETFs. Leitura proposta: custo em reais na data da compra e valor de venda na data da venda, ambos pela cotação de venda, com a variação cambial dentro do ganho (lei, art. 3º, § 1º, II). Status: confirmar com o dono (e, se possível, com as perguntas e respostas da Receita sobre a Lei 14.754).
+Implementado em `apps/api/src/carteira/domain/tax/foreign.py` (caso `docs/fiscal/casos/exterior-001-apuracao-anual.md`), mostrado na aba **Exterior (anual)** do Imposto.
 
-## Dados necessários por operação
-- Data, quantidade, preço em moeda original, taxas, imposto retido no exterior, corretora e país.
-- Taxa de câmbio da data exigida pela regra (tabela `fx_rates`).
+## Regras
 
-## Fontes a consultar
-- Lei 14.754/2023 (arts. sobre aplicações financeiras no exterior); IN RFB que a regulamenta; Perguntão IRPF vigente.
+- **Alíquota e base:**
+  - 15% sobre a parcela anual dos rendimentos, no ajuste anual, "sem nenhuma dedução da base de cálculo" (art. 2º, § 1º);
+  - não há faixa de isenção, e a isenção de R$ 35 mil/mês acabou.
+  - Status: **confirmada**.
+- **Rendimentos:**
+  - entram o ganho na venda de ações de entidades não controladas em bolsa, os dividendos e a variação cambial (art. 3º, § 1º);
+  - pelo regime de caixa, isto é, quando efetivamente recebidos (art. 3º, § 2º; IN, art. 10).
+  - Status: **confirmada**.
+- **Perdas:**
+  - compensam rendimentos do mesmo ano;
+  - o que sobra vai para os anos seguintes, uma única vez (art. 9º, §§ 2º e 3º).
+  - Status: **confirmada**.
+- **Imposto pago no exterior:**
+  - deduz até "a diferença entre o IRPF calculado com a inclusão do respectivo rendimento e o IRPF devido sem a sua inclusão" (art. 4º, § 1º);
+  - é convertido pela cotação de compra do dia do pagamento (§ 2º);
+  - não deduz se puder ser devolvido lá fora (§ 3º) e não passa para outro ano (§ 4º);
+  - só vale com acordo ou reciprocidade (caput, I e II).
+  - Status: regra **confirmada**; a condição para os EUA é `confirmar` (dúvida 28). Até lá, o total a pagar fica sem o desconto e o valor com ele vem à parte.
+- **Conversão cambial:**
+  - cotação de fechamento de venda do BCB (a PTAX, série 1 do SGS) na data do fato gerador (art. 15; IN, art. 57);
+  - custo na data da compra e venda na data da venda (decisão do dono em 18/12/2026, dúvida 1);
+  - imposto pago lá fora pela PTAX de compra (série 10813);
+  - dia sem cotação: a última publicada até 7 dias antes (dúvida 27).
+  - Status: **confirmada**.
+
+## O que fica de fora
+
+- **Cripto, renda fixa e conta em dólar:** regras próprias; aparecem na aba como "fora desta conta".
+- **Bens e Direitos do exterior:** o código (03.01 com o país ou 04.99) é a dúvida 10, e o custo em reais em 31/12 ainda não é calculado.
+- **Entidades controladas** (arts. 5º a 8º): o app não modela.
+- **Proventos estimados (Yahoo):** não entram, como no IRPF (caso irpf-005).
+- **Proventos com pagamento depois de hoje:** entram quando recebidos (regime de caixa).
+- **Custo de antes de 2024 e a opção de atualização dos bens:** dúvida 29.
+
+## Dados por operação
+
+- **Negócios:** data, quantidade, preço e custos em dólar.
+- **Proventos em dólar:** o valor recebido e, se lançado à mão, o imposto retido lá fora (o bruto é o recebido mais o retido).
