@@ -1,6 +1,6 @@
 # Roadmap
 
-Situação conferida em 2026-12-07 (main até o PR #191). ✅ = entregue, com a data do merge. O que depende de decisão, material ou conta do dono está em [plans/2026-12-07-pendencias.md](plans/2026-12-07-pendencias.md) (itens D1–D5 e M1–M9).
+Situação conferida em 2026-12-18 (main até o PR #401). ✅ = entregue, com a data do merge. O que depende de decisão, material ou conta do dono está em [plans/2026-12-07-pendencias.md](plans/2026-12-07-pendencias.md) (itens M1–M9 e as dúvidas fiscais abertas; as decisões D1–D5 já foram tomadas e implementadas).
 
 ## Fase 0: Fundação ✅
 
@@ -18,8 +18,8 @@ Estrutura, qualidade, segurança de pipeline, configuração do Claude Code (ADR
 - ✅ Carteira salva (API): login, importação idempotente com desfazer, isolamento entre usuários. Várias carteiras por pessoa (2026-11-22, ADR 0009).
 - ✅ Importação persistida e idempotente: Excel de Negociação e de Movimentação da B3, modelo CSV próprio (BR e exterior) e OFX (Finanças, 2026-11-29).
 - ✅ Posições por classe com metas e plano de aporte (rebalancear só comprando), com metas e preço teto por ativo (2026-11-19).
-- Cotações e índices: ✅ CDI (2026-11-19, ADR 0005), IPCA (2026-12-01, ADR 0015) e PTAX (2026-12-04, ADR 0016) do Banco Central. Falta: brapi e Tesouro Transparente.
-- ✅ Proventos recebidos (manual e Excel de Movimentação), com indicadores, ranking e yield on cost. Proventos automáticos estimados dos anúncios da B3 (2026-11-24, ADR 0011). Falta: conferência pelo Yahoo.
+- Cotações e índices: ✅ CDI (2026-11-19, ADR 0005), IPCA (2026-12-01, ADR 0015) e PTAX (2026-12-04, ADR 0016) do Banco Central. Preços do Tesouro Transparente (2026-12-08, #201). Falta: brapi (opcional, plano pago).
+- ✅ Proventos recebidos (manual e Excel de Movimentação), com indicadores, ranking e yield on cost. Proventos automáticos estimados dos anúncios da B3 (2026-11-24, ADR 0011). Conferência com o Yahoo (2026-12-10, #212) e gravar o que ela acha (2026-12-15, ADR 0025).
 - ✅ Auditoria de mudanças (`audit_events`) visível em Conta.
 - ✅ Patrimônio e rentabilidade: rentabilidade ponderada no tempo contra CDI, IPCA e Ibovespa (2026-12-01, ADR 0015), dólar e S&P 500 (2026-12-05); carteira inteira em reais, com o dólar pela PTAX de cada dia (2026-12-08, ADR 0019); patrimônio total em reais pela PTAX (2026-12-04); patrimônio mês a mês (2026-12-05).
 - ✅ Central financeira F1 (2026-11-29, ADR 0014): contas, extrato OFX, categorias com regras, transferências e resumo do mês. Visão consolidada: patrimônio líquido, taxa de poupança, reserva em meses e proventos × gastos (2026-11-30).
@@ -27,7 +27,7 @@ Estrutura, qualidade, segurança de pipeline, configuração do Claude Code (ADR
 
 ## Fase 2: Fiscal + finanças avançadas
 
-- ✅ Apuração mensal de IR por categoria, prejuízo a compensar e DARF (2026-11-21, ADR 0007). DARF pago, situação de cada mês e avisos (2026-11-23). Falta: day trade e exterior (depende de M5).
+- ✅ Apuração mensal de IR por categoria, prejuízo a compensar e DARF (2026-11-21, ADR 0007). DARF pago, situação de cada mês e avisos (2026-11-23). Day trade no motor de posição e na apuração (2026-12-09, #208). Falta: exterior (depende de M5 e das dúvidas fiscais 1 e 10).
 - ✅ IRPF anual: Bens e Direitos e rendimentos com "copiar descrição" (2026-11-21). Pacote para o contador em HTML (2026-12-05). Falta: exterior e valor de renda fixa (dúvidas 10 e 11 em `docs/fiscal/duvidas.md`).
 - ✅ Notas de corretagem SINACOR em PDF: taxas exatas, várias de uma vez e o IRRF da nota na apuração (2026-12-04 e 2026-12-05, ADR 0017).
 - ✅ Notas de empréstimo (aluguel de ações): contratos, rendimento por ano e por ativo em 12 meses, prazos na Agenda (2026-12-05 a 2026-12-06). Falta: imposto e IRPF do aluguel (depende de M1; conferência do resumo, M9).
@@ -37,13 +37,13 @@ Estrutura, qualidade, segurança de pipeline, configuração do Claude Code (ADR
 
 ## Fase 3: Família e planejamento
 
-- ✅ Família (2026-12-05, ADR 0018): compartilhar uma carteira, só para ver, com outra conta; convite de cadastro de uso único gerado pelo administrador, com lista e revogação (2026-12-06). Falta: visão consolidada da família inteira.
+- ✅ Família (2026-12-05, ADR 0018): compartilhar uma carteira, só para ver, com outra conta; convite de cadastro de uso único gerado pelo administrador, com lista e revogação (2026-12-06). Visão consolidada da família, somando o que foi compartilhado (2026-12-09, ADR 0021); a família vê os totais de Finanças (2026-12-15, ADR 0026).
 - Pluggy/Open Finance, opt-in (depende de M7).
 - ✅ Metas: reserva de emergência (2026-11-19), rebalanceamento por classe e por ativo (2026-11-19), metas de patrimônio e renda passiva (2026-12-04), número mágico e metas por ativo em etapas (2026-12-05), objetivos com nome e prazo (2026-12-05) e simulador de meta e de "viver de renda" (2026-12-01 e 2026-12-05). Revisão anual das premissas (2026-12-07).
-- Despesas dedutíveis no IRPF: as etiquetas juntam o que a pessoa marcou, sem classificar (recibos dependem de M4); anexos de comprovantes ainda não.
+- Despesas dedutíveis no IRPF: as etiquetas juntam o que a pessoa marcou, sem classificar (recibos dependem de M4); anexos de comprovantes cifrados (2026-12-09, #211).
 - ✅ LGPD: exportar e apagar os dados (2026-11-16). Acesso remoto via Cloudflare Tunnel + Access: falta (depende de M6; `TRUST_CLOUDFLARE_IP` já existe, desligado).
-- ✅ Backup diário cifrado (age), retenção 7/4/12 e teste de restauração (2026-11-23); aviso de backup atrasado (2026-12-05). Falta: segunda cópia (depende de D4).
-- Pendente de segurança: passkeys (com o túnel) e rotação da chave mestra.
+- ✅ Backup diário cifrado (age), retenção 7/4/12 e teste de restauração (2026-11-23); aviso de backup atrasado (2026-12-05). Segunda cópia opcional fora do projeto (2026-12-09, #200, decisão D4).
+- ✅ Segurança: rotação da chave mestra (2026-12-09, #200) e passkeys (2026-12-10, #213; no celular dependem do domínio com HTTPS, M6).
 
 ## Fase 4: Inteligência
 
@@ -102,6 +102,6 @@ Pedido do dono em 2026-12-11, para refinar o número mágico e as metas por ativ
 
 ## O que falta
 
-**Sem depender do dono:** conferência dos proventos pelo Yahoo, cotações do Tesouro Transparente, marcação na curva da renda fixa, day trade no motor de posição, visão consolidada da família, passkeys e rotação da chave mestra, anexos de comprovantes e os achados abertos em [plans/2026-12-07-revisao-projeto.md](plans/2026-12-07-revisao-projeto.md).
+**Sem depender do dono:** nada em aberto (conferido em 2026-12-18). As revisões de 2026-12-07 e 2026-12-14 estão fechadas; o que sobrou nelas é ideia que depende de dado ou decisão do dono. Opcional: brapi.
 
-**Depende do dono** ([pendências](plans/2026-12-07-pendencias.md)): decisões D1 a D4 (gasto "para terceiros", média de gasto da reserva, retenção da auditoria, segunda cópia do backup); IRPF do aluguel (M1); arquivo de Posição da B3 (M2); CSV de corretora estrangeira (M3); recibos (M4); IR no exterior (M5); domínio e HTTPS para o túnel e as notificações (M6); Pluggy e IA (M7); série do IFIX (M8); nota de aluguel para conferência (M9).
+**Depende do dono** ([pendências](plans/2026-12-07-pendencias.md)): IRPF do aluguel (M1); arquivo de Posição da B3 (M2); CSV de corretora estrangeira (M3); recibos (M4); IR no exterior (M5); domínio e HTTPS para o túnel, as notificações e as passkeys no celular (M6); Pluggy e IA (M7); série do IFIX (M8); nota de aluguel para conferência (M9); e as dúvidas fiscais abertas em `docs/fiscal/duvidas.md`.
