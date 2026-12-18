@@ -27,10 +27,12 @@ from carteira.domain.tax.foreign import (
     FIRST_YEAR,
     FOREIGN_RATE,
     RATE_LOOKBACK_DAYS,
+    ForeignHolding,
     ForeignPayment,
     ForeignYear,
     MissingRateError,
     Rates,
+    foreign_holdings,
     foreign_year,
 )
 from carteira.domain.tax.rules import in_force
@@ -67,6 +69,9 @@ class ForeignReport:
     computed: ForeignYear | None
     unavailable: str | None  # por que o ano não foi apurado (sem PTAX)
     skipped: list[Skipped] = field(default_factory=list)
+    # posição em 31/12 do ano anterior e do ano, para Bens e Direitos (caso exterior-002)
+    holdings: tuple[ForeignHolding, ...] = ()
+    classes: dict[str, AssetClass] = field(default_factory=dict)
 
 
 def rate_pct(year: int) -> Decimal:
@@ -170,6 +175,8 @@ def foreign_tax_report(  # noqa: PLR0917 - repositórios e as duas cotações
     )
     try:
         computed = foreign_year(entries, payments, rates, year)
+        holdings = foreign_holdings(entries, rates, year)
     except MissingRateError as error:
         return ForeignReport(year, years, None, str(error), skipped)
-    return ForeignReport(year, years, computed, None, skipped)
+    classes = {h.ticker: data.classes[h.ticker] for h in holdings}
+    return ForeignReport(year, years, computed, None, skipped, holdings, classes)

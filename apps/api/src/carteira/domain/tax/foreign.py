@@ -16,6 +16,10 @@ Regras (fonte e caso em `docs/fiscal/casos/exterior-001-apuracao-anual.md`):
   sobra para outro ano (§ 4º). Só vale com acordo ou reciprocidade (caput): para os EUA,
   o dono decidiu em 2026-12-18 que abate (dúvida 28), e `tax_due` já vem com o desconto.
 
+Bens e Direitos (dúvida 10, decisão do dono em 18/12/2026, caso exterior-002): a posição
+em 31/12 pelo custo, em dólar e em reais, cada compra convertida pela PTAX de venda do
+seu dia (`foreign_holdings`); o código e a discriminação vêm de `domain/tax/irpf.py`.
+
 Dia sem PTAX (fim de semana, feriado): usa a última publicada até `RATE_LOOKBACK_DAYS`
 antes e diz qual (decisão do dono em 2026-12-18, dúvida 27). Sem cotação nesse
 intervalo (falha na busca, não feriado), o ano não é apurado.
@@ -29,7 +33,7 @@ from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal, localcontext
 from carteira.domain.errors import DomainError, InvalidAmountError
 from carteira.domain.ledger import CorporateEvent, LedgerEntry, Split, Trade
 from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency, Money
-from carteira.domain.portfolio.position import SaleResult, replay
+from carteira.domain.portfolio.position import SaleResult, positions_at, replay
 from carteira.domain.tax.rules import LegalSource, Versioned, in_force
 
 USD, BRL = Currency.USD, Currency.BRL
@@ -132,6 +136,18 @@ class ForeignYear:
     credit: Money  # o que o imposto pago lá fora abate (art. 4º; dúvida 28)
     tax_due: Money
     sources: tuple[LegalSource, ...] = SOURCES
+
+
+@dataclass(frozen=True, slots=True)
+class ForeignHolding:
+    """Bem do exterior em 31/12 do ano anterior e do ano, pelo custo (dólar e reais)."""
+
+    ticker: str
+    quantity_before: Decimal
+    cost_before: Both
+    quantity: Decimal
+    cost: Both
+    cost_pending: bool
 
 
 def _cents(value: Decimal, rounding: str = ROUND_HALF_UP) -> Decimal:
@@ -351,3 +367,46 @@ def foreign_year(
             return current
         loss = current.loss_after.amount
     raise AssertionError("ano fora do intervalo")  # pragma: no cover
+
+
+def foreign_holdings(
+    entries: Sequence[LedgerEntry], rates: Rates, year: int
+) -> tuple[ForeignHolding, ...]:
+    """Bens do exterior com posição em 31/12 de `year - 1` ou de `year`, pelo custo médio,
+    em dólar e em reais (cada compra pela PTAX de venda do dia; nunca o valor de mercado).
+    Falta de cotação de qualquer lançamento até o ano (compra ou venda, que baixa pelo custo
+    médio em reais) levanta `MissingRateError` (nada é estimado). Ativo comprado e vendido
+    dentro do ano não aparece: o resultado está nas vendas da apuração."""
+    _require_usd(entries, [])
+    ends = [date(year - 1, 12, 31), date(year, 12, 31)]
+    until = [entry for entry in entries if _entry_day(entry).year <= year]
+    sell = _Resolver(rates.sell)
+    converted = [_to_brl(entry, sell) for entry in until]
+    if sell.missing:
+        raise MissingRateError(sell.missing)
+    usd_before, usd_now = positions_at(until, ends)
+    brl_before, brl_now = positions_at(converted, ends)
+    zero = Both(_usd(Decimal(0)), _brl(Decimal(0)))
+    held: list[ForeignHolding] = []
+    for ticker in sorted(set(usd_before) | set(usd_now)):
+        old, new = usd_before.get(ticker), usd_now.get(ticker)
+        old_brl, new_brl = brl_before.get(ticker), brl_now.get(ticker)
+        held.append(
+            ForeignHolding(
+                ticker=ticker,
+                quantity_before=old.quantity if old else Decimal(0),
+                cost_before=(
+                    Both(_usd(old.total_cost.amount), _brl(old_brl.total_cost.amount))
+                    if old and old_brl
+                    else zero
+                ),
+                quantity=new.quantity if new else Decimal(0),
+                cost=(
+                    Both(_usd(new.total_cost.amount), _brl(new_brl.total_cost.amount))
+                    if new and new_brl
+                    else zero
+                ),
+                cost_pending=bool((new and new.cost_pending) or (old and old.cost_pending)),
+            )
+        )
+    return tuple(held)

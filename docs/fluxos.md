@@ -180,6 +180,7 @@ flowchart LR
   - custo pela PTAX de venda do dia da compra e venda pela do dia da venda;
   - perda levada aos anos seguintes uma vez; 15% no ajuste anual;
   - o imposto retido lá fora (informado no provento em dólar) convertido pela PTAX de compra e abatido até o que o provento acrescenta. Caso exterior-001.
+  - **Bens e Direitos do exterior:** cada ativo com o grupo 03, código 01, o país, a situação em 31/12 dos dois anos em reais (cada compra pela PTAX de venda do dia dela) com o dólar ao lado e a discriminação para copiar; ETF e REIT com aviso de conferir o código. A aba IRPF aponta para cá. Caso exterior-002.
 - Casos documentados em `docs/fiscal/casos/`, cada um com teste `@pytest.mark.fiscal`; o agente `tax-validator` revisa.
 
 ### Várias carteiras (ADR 0009)

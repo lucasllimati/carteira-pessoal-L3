@@ -1708,6 +1708,24 @@ export type ForeignTotals = {
   tax_due: string;
 };
 
+/** Bem do exterior para Bens e Direitos: custo de cada compra pela PTAX de venda do dia. */
+export type ForeignHolding = {
+  ticker: string;
+  asset_class: AssetClass;
+  group: string | null;
+  code: string | null;
+  code_label: string | null;
+  country: string;
+  quantity_before: string;
+  cost_before_usd: string;
+  cost_before_brl: string;
+  quantity: string;
+  cost_usd: string;
+  cost_brl: string;
+  description: string;
+  cost_pending: boolean;
+};
+
 /** Apuração anual do exterior (Lei 14.754/2023), em dólar e em reais. */
 export type ForeignTax = {
   disclaimer: string;
@@ -1720,6 +1738,8 @@ export type ForeignTax = {
   sales: ForeignSale[];
   income: ForeignIncome[];
   totals: ForeignTotals | null;
+  holdings: ForeignHolding[];
+  codes_confirmed: boolean;
   skipped: { ticker: string; reason: string }[];
 };
 

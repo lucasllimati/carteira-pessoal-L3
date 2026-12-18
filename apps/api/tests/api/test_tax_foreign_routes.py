@@ -141,8 +141,45 @@ def test_each_person_sees_only_their_own(api: TestClient) -> None:
 
     body = api.get("/tax/foreign?year=2025", headers=WEB).json()
 
-    assert (body["sales"], body["income"]) == ([], [])
+    assert (body["sales"], body["income"], body["holdings"]) == ([], [], [])
     assert body["totals"]["tax_due"] == "0.00"
+
+
+def test_the_holding_for_bens_e_direitos_in_dollars_and_reais(api: TestClient) -> None:
+    """Caso exterior-002: custo em 31/12 pela PTAX de venda do dia de cada compra."""
+    sign_up(api)
+    load(api)
+
+    body = api.get("/tax/foreign?year=2025", headers=WEB).json()
+
+    [holding] = body["holdings"]
+    assert (holding["ticker"], holding["group"], holding["code"]) == ("VOO", "03", "01")
+    assert holding["country"] == "Estados Unidos"
+    assert (holding["quantity_before"], holding["cost_before_brl"]) == ("0", "0.00")
+    assert (holding["quantity"], holding["cost_usd"], holding["cost_brl"]) == (
+        "1",
+        "500.00",
+        "2500.00",
+    )
+    assert "US$ 500,00 (R$ 2.500,00" in holding["description"]
+    assert holding["description"].startswith("1 cota VOO, negociada nos Estados Unidos")
+    assert holding["cost_pending"] is False
+    assert any("grupo 03, código 01" in note for note in body["notes"])
+    assert body["codes_confirmed"] is True
+
+
+def test_a_year_without_the_checked_table_says_so(api: TestClient) -> None:
+    """Caso exterior-002: em 2026 o código é o da última tabela conferida, com aviso."""
+    sign_up(api)
+    load(api)
+
+    body = api.get("/tax/foreign?year=2026", headers=WEB).json()
+
+    [holding] = body["holdings"]
+    assert (holding["quantity_before"], holding["cost_before_brl"]) == ("1", "2500.00")
+    assert (holding["quantity"], holding["cost_brl"]) == ("1", "2500.00")
+    assert holding["code"] == "01"
+    assert body["codes_confirmed"] is False
 
 
 @pytest.mark.parametrize("year", ["2023", "2027"])

@@ -2,7 +2,7 @@
 
 Base: [Lei 14.754/2023](https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2023/Lei/L14754.htm), vigente desde 01/01/2024 (art. 49), e [IN RFB 2.180/2024](https://www.normaslegais.com.br/legislacao/instrucao-normativa-rfb-2180-2024.htm). Texto lido em 18/12/2026.
 
-Implementado em `apps/api/src/carteira/domain/tax/foreign.py` (caso `docs/fiscal/casos/exterior-001-apuracao-anual.md`), mostrado na aba **Exterior (anual)** do Imposto.
+Implementado em `apps/api/src/carteira/domain/tax/foreign.py` (casos `docs/fiscal/casos/exterior-001-apuracao-anual.md` e `exterior-002-bens-e-direitos.md`), mostrado na aba **Exterior (anual)** do Imposto.
 
 ## Regras
 
@@ -31,10 +31,13 @@ Implementado em `apps/api/src/carteira/domain/tax/foreign.py` (caso `docs/fiscal
   - dia sem cotação: a última disponível, até 7 dias antes (decisão do dono, dúvida 27).
   - Status: **confirmada**.
 
+## Bens e Direitos
+
+- Grupo 03, código 01, com o país; custo em reais somando cada compra pela PTAX de venda do dia (decisão do dono, dúvida 10; caso exterior-002). Fica na aba Exterior, com o dólar ao lado. ETF e REIT: aviso de conferir o código. Status: **decisão do dono**.
+
 ## O que fica de fora
 
 - **Cripto, renda fixa e conta em dólar:** regras próprias; aparecem na aba como "fora desta conta".
-- **Bens e Direitos do exterior:** o código (03.01 com o país ou 04.99) é a dúvida 10, e o custo em reais em 31/12 ainda não é calculado.
 - **Entidades controladas** (arts. 5º a 8º): o app não modela.
 - **Proventos estimados (Yahoo):** não entram, como no IRPF (caso irpf-005).
 - **Proventos com pagamento depois de hoje:** entram quando recebidos (regime de caixa).

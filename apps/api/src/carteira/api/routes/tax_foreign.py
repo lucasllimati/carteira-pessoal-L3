@@ -39,12 +39,20 @@ from carteira.api.routes.tax import DISCLAIMER, SourceOut, _no_store, _report_sl
 from carteira.application import foreign_tax as cases
 from carteira.domain.errors import DomainError
 from carteira.domain.market import UsdBuyRateProvider, UsdRateProvider
+from carteira.domain.portfolio.classes import AssetClass
 from carteira.domain.tax.foreign import (
     FIRST_YEAR,
     SOURCES,
+    ForeignHolding,
     ForeignIncome,
     ForeignSale,
     ForeignYear,
+)
+from carteira.domain.tax.irpf import (
+    FOREIGN_COUNTRY,
+    code_for,
+    codes_confirmed,
+    foreign_description,
 )
 
 router = APIRouter(prefix="/tax", tags=["imposto de renda"])
@@ -63,6 +71,9 @@ NOTES = [
     "o que o provento acrescenta ao imposto daqui (art. 4º). Não abate se puder ser "
     "devolvido lá fora; confirme com um contador.",
     "Dia sem PTAX (fim de semana ou feriado): usamos a última publicada antes dele.",
+    "Bens e Direitos: ações, ETFs e REITs do exterior no grupo 03, código 01, com o país e o "
+    "custo em reais de cada compra pela PTAX de venda do dia (Lei 9.250/1995, art. 25). "
+    "Para ETF e REIT, confira o código com um contador.",
 ]
 NOTE_NO_GROSS = (
     "Há provento sem o imposto retido lá fora: o valor recebido conta como bruto e a base "
@@ -112,6 +123,23 @@ class ForeignTotalsOut(BaseModel):
     tax_due: str
 
 
+class HoldingOut(BaseModel):
+    ticker: str
+    asset_class: str
+    group: str | None  # None: tabela de códigos do ano ainda não conferida
+    code: str | None
+    code_label: str | None
+    country: str
+    quantity_before: str
+    cost_before_usd: str
+    cost_before_brl: str
+    quantity: str
+    cost_usd: str
+    cost_brl: str
+    description: str
+    cost_pending: bool
+
+
 class SkippedOut(BaseModel):
     ticker: str
     reason: str
@@ -128,6 +156,8 @@ class ForeignOut(BaseModel):
     sales: list[ForeignSaleOut]
     income: list[ForeignIncomeOut]
     totals: ForeignTotalsOut | None
+    holdings: list[HoldingOut]
+    codes_confirmed: bool  # False: código da última tabela conferida, para conferir
     skipped: list[SkippedOut]
 
 
@@ -170,6 +200,33 @@ def _income_out(item: ForeignIncome) -> ForeignIncomeOut:
     )
 
 
+def _holding_out(item: ForeignHolding, asset_class: AssetClass, year: int) -> HoldingOut:
+    code = code_for(AssetClass.ACOES, year)  # 03.01 com o país (dúvida 10, caso exterior-002)
+    return HoldingOut(
+        ticker=item.ticker,
+        asset_class=asset_class.value,
+        group=None if code is None else code.group,
+        code=None if code is None else code.code,
+        code_label=None if code is None else code.label,
+        country=FOREIGN_COUNTRY,
+        quantity_before=plain(item.quantity_before),
+        cost_before_usd=money_out(item.cost_before.usd),
+        cost_before_brl=money_out(item.cost_before.brl),
+        quantity=plain(item.quantity),
+        cost_usd=money_out(item.cost.usd),
+        cost_brl=money_out(item.cost.brl),
+        description=foreign_description(
+            asset_class,
+            item.ticker,
+            item.quantity,
+            item.cost.usd.amount,
+            item.cost.brl.amount,
+            year,
+        ),
+        cost_pending=item.cost_pending,
+    )
+
+
 def _notes(year: ForeignYear | None) -> list[str]:
     notes = list(NOTES)
     if year is not None and any(not item.withheld_known for item in year.income):
@@ -201,6 +258,8 @@ def _out(report: cases.ForeignReport) -> ForeignOut:
             credit=money_out(year.credit),
             tax_due=money_out(year.tax_due),
         ),
+        codes_confirmed=codes_confirmed(report.year),
+        holdings=[_holding_out(h, report.classes[h.ticker], report.year) for h in report.holdings],
         skipped=[SkippedOut(ticker=s.ticker, reason=s.reason) for s in report.skipped],
     )
 

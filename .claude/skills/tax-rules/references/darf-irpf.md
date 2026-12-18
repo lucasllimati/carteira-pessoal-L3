@@ -24,11 +24,11 @@ Validado em 20/11/2026. Implementado em `apps/api/src/carteira/domain/tax/` (`mo
 | Tesouro Direto, CDB, RDB | 04.02 | confirmado |
 | LCI, LCA, CRI, CRA | 04.03 | confirmado |
 | Poupança | 04.01 | confirmado |
-| Ações e ETFs no exterior | 03.01 com país ou 04.99 | dúvida 10 |
+| Ações, ETFs e REITs no exterior | 03.01 com o país; custo em reais por compra, PTAX de venda do dia | decisão do dono (dúvida 10, caso exterior-002) |
 
 - Situação em 31/12 pelo **custo de aquisição** (média ponderada, todas as corretoras), nunca pelo valor de mercado (Lei 9.250/1995, art. 25, § 2º; perguntas 719 e 720). **confirmado**
-- Renda fixa: aplicado ou saldo do informe? Dúvida 11.
-- Descrição gerada: quantidade, ativo, custo médio e custo total em 31/12. CNPJ e corretora ficam para a pessoa (o programa tem campo próprio para o CNPJ).
+- Renda fixa: valor aplicado (aplicações menos resgates) em 31/12, com aviso de conferir no informe; decisão do dono, dúvida 11 (a implementar).
+- Descrição gerada: quantidade, ativo, custo médio e custo total em 31/12 (exterior: custo total em US$ e em R$ e o país, caso exterior-002). CNPJ e corretora ficam para a pessoa (o programa tem campo próprio para o CNPJ).
 
 ## IRPF: rendimentos (programa IRPF 2026)
 
