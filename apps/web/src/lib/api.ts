@@ -1695,9 +1695,7 @@ export type ForeignTotals = {
   loss_after: string;
   tax_before_credit: string;
   credit: string;
-  /** Sem o desconto do imposto pago lá fora (lado seguro, dúvida 28). */
   tax_due: string;
-  tax_due_with_credit: string;
 };
 
 /** Apuração anual do exterior (Lei 14.754/2023), em dólar e em reais. */

@@ -49,6 +49,3 @@ Estão em [`docs/fiscal/duvidas.md`](../fiscal/duvidas.md). Enquanto não houver
 | 18 | JCP | Data de tributação: pagamento ou crédito |
 | 23 | Aluguel | Regras da remuneração e do reembolso (junto com M1) |
 | 26 | Day trade | Prejuízo de day trade em FII e Fiagro: compensa com FII ou com day trade? |
-| 27 | Exterior | Dia sem PTAX: o app usa a última publicada até 7 dias antes (decisão; confirme se concorda) |
-| 28 | Exterior | Imposto pago nos EUA só abate com reciprocidade reconhecida: confirmar com um contador (até lá o total a pagar fica sem o desconto) |
-| 29 | Exterior | Custo de ações compradas antes de 2024: houve atualização do valor dos bens pela Lei 14.754/2023? |

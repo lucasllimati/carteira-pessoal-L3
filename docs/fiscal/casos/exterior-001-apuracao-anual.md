@@ -36,8 +36,7 @@
 
 ## Esperado
 
-- **A pagar no ajuste anual: R$ 174,00.** É o lado seguro: o desconto do imposto pago lá fora depende da reciprocidade (dúvida 28).
-- **Com o desconto (R$ 9,00): R$ 165,00**, mostrado ao lado.
+- **A pagar no ajuste anual: R$ 165,00** (R$ 174,00 menos os R$ 9,00 do imposto pago lá fora; decisão do dono, dúvida 28).
 - Cada valor aparece em dólar e em reais, com a PTAX e o dia dela.
 
 ## Variações cobertas pelos testes do domínio
@@ -46,7 +45,7 @@
   - é levado para o ano seguinte e usado uma única vez;
   - com resultado negativo, nada é abatido.
 - **Dia sem PTAX:**
-  - usa a última publicada até 7 dias antes e mostra o dia (dúvida 27);
+  - usa a última cotação disponível, até 7 dias antes, e mostra o dia (decisão do dono, dúvida 27);
   - sem cotação nesse intervalo, o ano não é calculado e a tela diz quais dias faltam.
 - **Desdobramento e bonificação:** atualizam as duas moedas juntas.
 - **Provento sem o bruto informado:**
@@ -56,9 +55,9 @@
   - o desconto é só o que o provento ainda acrescenta à base já compensada;
   - exemplo: perda de R$ 500 e dividendo de R$ 600 dão base R$ 100, imposto R$ 15,00 e desconto R$ 15,00.
 - **Vários proventos:** o desconto vai pela data do pagamento e nunca passa do imposto do ano.
-- **Venda de ação comprada antes de 2024:** marcada, com aviso (dúvida 29).
+- **Venda de ação comprada antes de 2024:** custo pela PTAX de cada compra; sem atualização dos bens (decisão do dono, dúvida 29).
 - **Bonificação em dólar:** o custo informado é convertido pela PTAX de venda do dia do evento, como uma compra (decisão do app, sem fonte própria).
 
 ## Observação
 
-O imposto pago lá fora só pode ser deduzido se houver acordo ou reciprocidade com o país (art. 4º, I e II) e se não puder ser devolvido lá (§ 3º; o app não sabe disso). A situação dos EUA está na dúvida 28: até ela fechar, o total a pagar fica sem o desconto e o desconto aparece à parte.
+O imposto pago lá fora só pode ser deduzido se houver acordo ou reciprocidade com o país (art. 4º, I e II) e se não puder ser devolvido lá (§ 3º; o app não sabe disso). Para os EUA, o dono decidiu em 18/12/2026 que abate (dúvida 28); a tela manda confirmar com um contador.

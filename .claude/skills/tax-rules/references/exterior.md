@@ -23,12 +23,12 @@ Implementado em `apps/api/src/carteira/domain/tax/foreign.py` (caso `docs/fiscal
   - é convertido pela cotação de compra do dia do pagamento (§ 2º);
   - não deduz se puder ser devolvido lá fora (§ 3º) e não passa para outro ano (§ 4º);
   - só vale com acordo ou reciprocidade (caput, I e II).
-  - Status: regra **confirmada**; a condição para os EUA é `confirmar` (dúvida 28). Até lá, o total a pagar fica sem o desconto e o valor com ele vem à parte.
+  - Status: **confirmada**. EUA: abate, por decisão do dono em 18/12/2026 (dúvida 28).
 - **Conversão cambial:**
   - cotação de fechamento de venda do BCB (a PTAX, série 1 do SGS) na data do fato gerador (art. 15; IN, art. 57);
   - custo na data da compra e venda na data da venda (decisão do dono em 18/12/2026, dúvida 1);
   - imposto pago lá fora pela PTAX de compra (série 10813);
-  - dia sem cotação: a última publicada até 7 dias antes (dúvida 27).
+  - dia sem cotação: a última disponível, até 7 dias antes (decisão do dono, dúvida 27).
   - Status: **confirmada**.
 
 ## O que fica de fora
@@ -38,7 +38,7 @@ Implementado em `apps/api/src/carteira/domain/tax/foreign.py` (caso `docs/fiscal
 - **Entidades controladas** (arts. 5º a 8º): o app não modela.
 - **Proventos estimados (Yahoo):** não entram, como no IRPF (caso irpf-005).
 - **Proventos com pagamento depois de hoje:** entram quando recebidos (regime de caixa).
-- **Custo de antes de 2024 e a opção de atualização dos bens:** dúvida 29.
+- **Opção de atualização dos bens (Lei 14.754/2023):** o dono não optou (dúvida 29); custo pela PTAX de cada compra.
 
 ## Dados por operação
 

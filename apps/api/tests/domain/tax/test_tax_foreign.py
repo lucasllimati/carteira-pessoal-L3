@@ -84,9 +84,8 @@ def test_a_dividend_uses_the_sell_rate_and_the_tax_paid_abroad_the_buy_rate() ->
     assert income.withheld.brl.amount == Decimal("179.70")  # compra do dia (art. 4º, § 2º)
     assert year.tax_before_credit.amount == Decimal("90.00")
     assert year.credit.amount == Decimal("90.00")  # limitado ao IR daqui sobre ele (§ 1º)
-    # Lado seguro enquanto a reciprocidade com os EUA está aberta (dúvida 28).
-    assert year.tax_due.amount == Decimal("90.00")
-    assert year.tax_due_with_credit.amount == Decimal("0.00")
+    # Decisão do dono em 18/12/2026 (dúvida 28): o imposto pago nos EUA abate.
+    assert year.tax_due.amount == Decimal("0.00")
 
 
 def test_the_credit_is_the_tax_this_income_adds_and_never_more_than_the_tax() -> None:
@@ -210,7 +209,7 @@ def test_after_a_loss_the_credit_is_only_what_the_income_still_adds() -> None:
     assert (year.loss_before.amount, year.base.amount) == (Decimal("500.00"), Decimal("100.00"))
     assert year.tax_before_credit.amount == Decimal("15.00")
     assert year.credit.amount == Decimal("15.00")
-    assert year.tax_due_with_credit.amount == Decimal("0.00")
+    assert year.tax_due.amount == Decimal("0.00")
 
 
 def test_the_credit_never_passes_the_tax_and_goes_by_payment_date() -> None:
@@ -227,21 +226,3 @@ def test_the_credit_never_passes_the_tax_and_goes_by_payment_date() -> None:
     assert year.tax_before_credit.amount == Decimal("30.00")
     assert [i.credit.amount for i in year.income] == [Decimal("30.00"), Decimal("0.00")]
     assert year.credit.amount == Decimal("30.00")
-
-
-def test_a_sale_of_shares_bought_before_2024_is_flagged() -> None:
-    old = date(2023, 5, 2)
-    entries = [trade(old, "buy", "1", "50"), trade(SELL_DAY, "sell", "1", "70")]
-
-    year = foreign_year(entries, [], rates({old: "5.00", SELL_DAY: "6.00"}), 2025)
-
-    assert year.cost_before_rules is True
-    assert (
-        foreign_year(
-            [trade(BUY_DAY, "buy", "1", "50"), trade(SELL_DAY, "sell", "1", "70")],
-            [],
-            BASE_RATES,
-            2025,
-        ).cost_before_rules
-        is False
-    )

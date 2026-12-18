@@ -143,7 +143,7 @@ function SummaryCard({
       `Imposto (${data.rate_pct.replace(/\.00$/, "").replace(".", ",")}%)`,
       brl(totals.tax_before_credit, hidden),
     ],
-    ["Imposto pago lá fora que pode abater", brl(totals.credit, hidden)],
+    ["Imposto pago lá fora que abate", brl(totals.credit, hidden)],
     ["Perda que fica para o próximo ano", brl(totals.loss_after, hidden)],
   ];
   return (
@@ -157,11 +157,6 @@ function SummaryCard({
           <p className="font-display text-3xl font-semibold tabular-nums">
             {brl(totals.tax_due, hidden)}
           </p>
-          {totals.tax_due_with_credit !== totals.tax_due && (
-            <p className="text-muted text-sm">
-              {brl(totals.tax_due_with_credit, hidden)} se o imposto pago lá fora puder abater
-            </p>
-          )}
         </div>
         <div>
           <p className="text-muted text-sm">Resultado do ano (vendas e proventos)</p>
@@ -306,7 +301,7 @@ function IncomeCard({
                 Retido lá fora
               </th>
               <th scope="col" className={TH_NUM}>
-                Pode abater
+                Abate aqui
               </th>
               <th scope="col" className={TH_NUM}>
                 PTAX

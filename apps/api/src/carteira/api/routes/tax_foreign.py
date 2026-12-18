@@ -59,18 +59,14 @@ _RATE = Decimal("0.0001")  # PTAX com 4 casas, como o Banco Central publica
 NOTES = [
     "Custo convertido pela PTAX de venda do dia de cada compra e a venda pela do dia da "
     "venda (Lei 14.754/2023, art. 15).",
-    "O total a pagar não desconta o imposto pago lá fora: ele só abate se houver acordo ou "
-    "reciprocidade com o país e se não puder ser devolvido lá (art. 4º). O valor com o "
-    "desconto vem ao lado; confirme com um contador.",
+    "Imposto pago lá fora: convertido pela PTAX de compra do dia do pagamento e abatido até "
+    "o que o provento acrescenta ao imposto daqui (art. 4º). Não abate se puder ser "
+    "devolvido lá fora; confirme com um contador.",
     "Dia sem PTAX (fim de semana ou feriado): usamos a última publicada antes dele.",
 ]
 NOTE_NO_GROSS = (
     "Há provento sem o imposto retido lá fora: o valor recebido conta como bruto e a base "
     "pode estar menor que a real. Em Proventos, informe o imposto retido."
-)
-NOTE_OLD_COST = (
-    "Há venda de ações compradas antes de 2024: o custo segue a PTAX de cada compra, mas quem "
-    "atualizou o valor dos bens pela Lei 14.754/2023 tem outro custo. Confira com um contador."
 )
 
 
@@ -114,7 +110,6 @@ class ForeignTotalsOut(BaseModel):
     tax_before_credit: str
     credit: str
     tax_due: str
-    tax_due_with_credit: str
 
 
 class SkippedOut(BaseModel):
@@ -179,8 +174,6 @@ def _notes(year: ForeignYear | None) -> list[str]:
     notes = list(NOTES)
     if year is not None and any(not item.withheld_known for item in year.income):
         notes.append(NOTE_NO_GROSS)
-    if year is not None and year.cost_before_rules:
-        notes.append(NOTE_OLD_COST)
     return notes
 
 
@@ -207,7 +200,6 @@ def _out(report: cases.ForeignReport) -> ForeignOut:
             tax_before_credit=money_out(year.tax_before_credit),
             credit=money_out(year.credit),
             tax_due=money_out(year.tax_due),
-            tax_due_with_credit=money_out(year.tax_due_with_credit),
         ),
         skipped=[SkippedOut(ticker=s.ticker, reason=s.reason) for s in report.skipped],
     )
