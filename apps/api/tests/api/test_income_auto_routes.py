@@ -436,6 +436,10 @@ def test_estimates_stay_out_of_the_irpf_lines(api: TestClient, b3: FakeB3) -> No
     out = {(o["ticker"], o["amount"]): o["reason"] for o in body["other_income"]}
     assert set(out) == {("ITSA4", "20.00"), ("HGLG11", "35.10")}
     assert all(reason.startswith("Estimado (anúncio da B3") for reason in out.values())
+    # Ficha por ativo (irpf-006): o estimado não entra nem no ano nem no histórico.
+    itsa = next(a for a in body["assets"] if a["ticker"] == "ITSA4")
+    assert [(i["code"], i["amount"]) for i in itsa["income"]] == [("10", "7.00")]
+    assert itsa["history"][-1]["income"] == "7.00"
 
 
 def test_the_export_carries_the_dismissed_estimates(api: TestClient, b3: FakeB3) -> None:
@@ -447,7 +451,7 @@ def test_the_export_carries_the_dismissed_estimates(api: TestClient, b3: FakeB3)
 
     body = api.get("/account/export", headers=WEB).json()
 
-    assert body["version"] == 34
+    assert body["version"] == 35
     # A chave do anúncio e a da data com (para o Yahoo também não o trazer, ADR 0025).
     first, second = body["income_auto_dismissals"]
     for dismissed in (first, second):
@@ -568,7 +572,7 @@ def test_announcements_are_private_and_leave_in_the_export(api: TestClient, b3: 
     login_with_trades(api, "bia@example.com")
 
     assert announced(api) == []
-    assert body["version"] == 34
+    assert body["version"] == 35
     [exported] = body["income_announcements"]
     assert (exported["ticker"], exported["rate"], exported["com_date"]) == (
         "ITSA4",

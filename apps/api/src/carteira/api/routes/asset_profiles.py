@@ -53,6 +53,7 @@ from carteira.domain.errors import DomainError
 from carteira.domain.portfolio.classes import AssetClass
 from carteira.domain.portfolio.profile import (
     MAX_ADMINISTRATOR,
+    MAX_LEGAL_NAME,
     MAX_MANAGER,
     MAX_SECTOR,
     MAX_SEGMENT,
@@ -84,6 +85,8 @@ class ProfileOut(BaseModel):
     administrator: str | None
     region: str
     region_auto: bool
+    cnpj: str | None = None  # 14 posições, sem pontuação
+    legal_name: str | None = None
 
 
 class ProfileIn(BaseModel):
@@ -93,6 +96,8 @@ class ProfileIn(BaseModel):
     manager: str | None = Field(default=None, max_length=MAX_MANAGER * 2)
     administrator: str | None = Field(default=None, max_length=MAX_ADMINISTRATOR * 2)
     region: RegionName | None = None  # nulo = automática
+    cnpj: str | None = Field(default=None, max_length=40)
+    legal_name: str | None = Field(default=None, max_length=MAX_LEGAL_NAME * 2)
 
     def to_input(self, ticker: str) -> cases.ProfileInput:
         return cases.ProfileInput(
@@ -102,6 +107,8 @@ class ProfileIn(BaseModel):
             manager=self.manager,
             administrator=self.administrator,
             region=Region(self.region) if self.region else None,
+            cnpj=self.cnpj,
+            legal_name=self.legal_name,
         )
 
 
@@ -114,10 +121,10 @@ class ProfilesIn(BaseModel):
 
 
 class SuggestOut(BaseModel):
-    filled: int  # ações com setor e segmento novos (B3)
+    filled: int  # ações com setor, segmento, CNPJ ou razão social novos (B3)
     failed: list[str]  # ações, BDRs, stocks e REITs que ninguém respondeu
     companies_filled: int = 0  # ações, BDRs, stocks e REITs com setor novo (Yahoo)
-    funds_filled: int = 0  # FIIs e ETFs com gestora e administrador novos (CVM)
+    funds_filled: int = 0  # FIIs e ETFs com gestora, administrador, CNPJ ou razão social (CVM)
     funds_failed: list[str] = []
     known_filled: int = 0  # FIIs, ETFs e cripto com setor e segmento novos (lista fixa)
 
@@ -133,6 +140,8 @@ def _out(view: cases.ProfileView) -> ProfileOut:
         administrator=view.administrator,
         region=view.region.value,
         region_auto=view.region_auto,
+        cnpj=view.cnpj,
+        legal_name=view.legal_name,
     )
 
 
@@ -265,11 +274,14 @@ def _suggest(
         asset_repo, profile_repo = AssetRepository(session), AssetProfileRepository(session)
         funds = cases.funds_lacking_registry(ledger_repo, asset_repo, profile_repo, user_id)
         lacking = cases.companies_lacking_sector(ledger_repo, asset_repo, profile_repo, user_id)
+        no_cnpj = cases.stocks_lacking_cnpj(ledger_repo, asset_repo, profile_repo, user_id)
     # Só a lista fixa e a CVM: nada sai do computador. A B3 antes do Yahoo, que fica com o
     # que ela não respondeu (BDRs, exterior e ação que falhou): o setor dela é o daqui.
     if only_local:
-        lacking = {}
-    stocks = {ticker[:4] for ticker, (found, _) in lacking.items() if found is AssetClass.ACOES}
+        lacking, no_cnpj = {}, set()
+    stocks = {ticker[:4] for ticker, (found, _) in lacking.items() if found is AssetClass.ACOES} | {
+        ticker[:4] for ticker in no_cnpj
+    }
     fetched = industry.industries(stocks) if stocks else IndustryFetch()
     asked = {
         ticker: currency

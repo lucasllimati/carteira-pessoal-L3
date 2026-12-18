@@ -3,7 +3,7 @@
  * pronta, e importar de volta. Tudo no navegador: o arquivo nunca é enviado; o que vai
  * para a API é o JSON validado de novo lá (`PUT /assets/profiles`, tudo ou nada).
  *
- * - Colunas: codigo;setor;segmento;gestora;administrador;regiao (a ordem não importa;
+ * - Colunas: codigo;setor;segmento;gestora;administrador;regiao;cnpj;razao_social (a ordem não importa;
  *   coluna ausente = campo mantido como está; célula vazia = apagar o campo).
  * - Célula que começaria com = + - @ sai com um apóstrofo na frente (o Excel não a
  *   executa como fórmula); o apóstrofo é tirado ao importar.
@@ -12,10 +12,20 @@
  */
 
 import type { AssetProfile, AssetProfileInput } from "./api";
+import { formatCnpj } from "./cnpj";
 
 export type ProfileRow = Partial<Omit<AssetProfileInput, "ticker">> & { ticker: string };
 
-const COLUMNS = ["codigo", "setor", "segmento", "gestora", "administrador", "regiao"] as const;
+const COLUMNS = [
+  "codigo",
+  "setor",
+  "segmento",
+  "gestora",
+  "administrador",
+  "regiao",
+  "cnpj",
+  "razao_social",
+] as const;
 const FIELD: Record<(typeof COLUMNS)[number], keyof ProfileRow> = {
   codigo: "ticker",
   setor: "sector",
@@ -23,6 +33,8 @@ const FIELD: Record<(typeof COLUMNS)[number], keyof ProfileRow> = {
   gestora: "manager",
   administrador: "administrator",
   regiao: "region",
+  cnpj: "cnpj",
+  razao_social: "legal_name",
 };
 const MAX_ROWS = 300;
 
@@ -40,7 +52,16 @@ export function profilesCsv(items: Omit<AssetProfile, "asset_class" | "currency"
   for (const item of items) {
     const region = item.region_auto ? "automatica" : item.region;
     lines.push(
-      [item.ticker, item.sector, item.segment, item.manager, item.administrator, region]
+      [
+        item.ticker,
+        item.sector,
+        item.segment,
+        item.manager,
+        item.administrator,
+        region,
+        item.cnpj ? formatCnpj(item.cnpj) : null,
+        item.legal_name,
+      ]
         .map((value) => quote(value ?? ""))
         .join(";"),
     );

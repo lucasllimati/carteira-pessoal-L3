@@ -15,6 +15,7 @@ import { formatMoney, formatQuantity } from "@/lib/format";
 import { monthTitle } from "@/lib/tax";
 
 import { AccountantPackage } from "./accountant-package";
+import { AssetsCard } from "./asset-sheet";
 import { CARD } from "@/components/ui";
 
 const money = (value: string, hidden: boolean) => formatMoney(value, "BRL", hidden);
@@ -102,113 +103,6 @@ export function AnnualTaxPanel({ hidden }: { hidden: boolean }) {
           ))}
         </ul>
       </details>
-    </div>
-  );
-}
-
-function AssetsCard({ data, hidden }: { data: Irpf; hidden: boolean }) {
-  return (
-    <section aria-labelledby="bens" className={CARD}>
-      <h2 id="bens" className="font-display text-lg font-semibold">
-        Bens e Direitos
-      </h2>
-      {data.assets.length === 0 ? (
-        <p className="text-muted text-sm">
-          Nenhuma ação, FII, ETF ou BDR em carteira em 31/12/{data.year - 1} ou 31/12/{data.year}.
-        </p>
-      ) : (
-        <ul className="flex flex-col gap-3">
-          {data.assets.map((asset) => (
-            <li
-              key={asset.ticker}
-              className="border-line flex flex-col gap-3 rounded-xl border p-4"
-            >
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <p className="font-semibold">
-                  {asset.ticker}{" "}
-                  <span className="text-muted text-sm font-normal">
-                    {CLASS_LABEL[asset.asset_class]}
-                  </span>
-                </p>
-                <p className="text-sm">
-                  {asset.code ? (
-                    <>
-                      Código <strong>{asset.code}</strong>{" "}
-                      <span className="text-muted">{asset.code_label}</span>
-                    </>
-                  ) : (
-                    <span className="text-muted">Código: confira no programa</span>
-                  )}
-                </p>
-              </div>
-              <dl className="grid gap-3 text-sm sm:grid-cols-2">
-                <Situation
-                  label={`Situação em 31/12/${data.year - 1}`}
-                  value={asset.cost_before}
-                  quantity={asset.quantity_before}
-                  hidden={hidden}
-                />
-                <Situation
-                  label={`Situação em 31/12/${data.year}`}
-                  value={asset.cost}
-                  quantity={asset.quantity}
-                  hidden={hidden}
-                />
-              </dl>
-              <div className="bg-mist/60 flex items-start justify-between gap-3 rounded-xl p-3 text-sm">
-                <p>{hidden ? "Descrição oculta." : asset.description}</p>
-                <CopyButton
-                  text={asset.description}
-                  label={`Copiar descrição de ${asset.ticker}`}
-                  hidden={hidden}
-                />
-              </div>
-              {asset.note && <p className="text-muted text-sm">{asset.note}</p>}
-              {asset.estimated && (
-                <p className="bg-warn-bg text-warn-ink rounded-xl p-3 text-sm">
-                  Há negócio deste ativo com a data de liquidação do extrato logo depois de 31/12:
-                  ele pode ser de um pregão do ano. Importe o Excel de Negociação para confirmar a
-                  posição.
-                </p>
-              )}
-              {asset.cost_pending && (
-                <p className="bg-warn-bg text-warn-ink rounded-xl p-3 text-sm">
-                  Há bonificação sem custo informado: o custo está menor do que o real.
-                </p>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      <p className="text-muted text-xs">
-        Acrescente a corretora e o CNPJ da empresa ou do fundo (campo próprio no programa) e marque
-        &quot;negociado em bolsa&quot;. Ativo comprado e vendido dentro do ano também entra, com as
-        duas situações zeradas e as datas e valores na descrição; o resultado vai para a renda
-        variável.
-      </p>
-    </section>
-  );
-}
-
-function Situation({
-  label,
-  value,
-  quantity,
-  hidden,
-}: {
-  label: string;
-  value: string;
-  quantity: string;
-  hidden: boolean;
-}) {
-  return (
-    <div className="flex flex-col gap-1">
-      <dt className="text-muted">{label}</dt>
-      <dd className="flex items-center gap-2 font-semibold tabular-nums">
-        {money(value, hidden)}
-        <CopyButton text={typed(value)} label={`Copiar ${label.toLowerCase()}`} hidden={hidden} />
-      </dd>
-      <dd className="text-muted text-xs">{formatQuantity(quantity, hidden)} em carteira</dd>
     </div>
   );
 }

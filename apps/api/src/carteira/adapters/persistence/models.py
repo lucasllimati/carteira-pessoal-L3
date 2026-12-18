@@ -332,6 +332,10 @@ class AssetProfileRow(_Timestamps, Base):
     # Administrador (fundos): da CVM (ADR 0012) ou digitado.
     administrator: Mapped[str | None] = mapped_column(String(80))
     region: Mapped[str | None] = mapped_column(String(13))
+    # Ficha do IRPF: CNPJ (14 posições, sem pontuação) e razão social da empresa ou do
+    # fundo. Dado público; da lista fixa, da CVM, da B3 ou digitado.
+    cnpj: Mapped[str | None] = mapped_column(String(14))
+    legal_name: Mapped[str | None] = mapped_column(String(120))
 
 
 class TickerAliasRow(_Timestamps, Base):

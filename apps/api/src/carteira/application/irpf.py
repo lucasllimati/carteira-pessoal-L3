@@ -9,6 +9,10 @@
   por ativo, lucro isento das ações (da apuração mensal) e o que fica de fora (outras
   classes, exterior), com o motivo.
 - **Renda variável:** os meses do ano da apuração mensal, o prejuízo e o IRRF que sobram.
+- **Ficha por ativo** (plano 2026-12-18-ficha-irpf-por-ativo): cada linha de Bens e
+  Direitos leva o CNPJ, a razão social e o administrador do cadastro e o histórico (por
+  ano, do primeiro com posição ou provento até o ano pedido: quantidade e custo em 31/12
+  e proventos recebidos, reais em reais, sem os estimados).
 
 Lê o banco uma vez por pedido: ledger (com a marca de liquidação), proventos,
 investimentos pelo valor e o prejuízo inicial.
@@ -17,11 +21,12 @@ investimentos pelo valor e o prejuízo inicial.
 import uuid
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import Decimal
 
 from carteira.adapters.persistence.repositories import (
+    AssetProfileRepository,
     AssetRepository,
     HoldingRepository,
     IncomeRepository,
@@ -98,6 +103,16 @@ _INCOME_CLASS: dict[IncomeKind, AssetClass] = {
 
 
 @dataclass(frozen=True, slots=True)
+class YearRow:
+    """Uma linha do histórico do ativo: 31/12 do ano e os proventos recebidos nele."""
+
+    year: int
+    quantity: Decimal
+    cost: Money
+    income: Money
+
+
+@dataclass(frozen=True, slots=True)
 class AssetLine:
     ticker: str
     asset_class: AssetClass
@@ -111,6 +126,11 @@ class AssetLine:
     # Negócio com data de liquidação logo depois de 31/12: pode ser de um pregão do ano.
     estimated: bool
     note: str | None = None  # aviso do tipo de ativo (Fiagro, FI-Infra, ETF de renda fixa)
+    # Do cadastro do ativo (ficha do IRPF); vazio = a pessoa preenche em Cadastro.
+    cnpj: str | None = None
+    legal_name: str | None = None
+    administrator: str | None = None
+    history: tuple[YearRow, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -349,12 +369,65 @@ def _years(dates: Iterable[date], today: date) -> list[int]:
     return list(range(today.year, first - 1, -1))
 
 
+def _history(
+    data: TaxData, received: Sequence[IncomeEvent], tickers: set[str], year: int
+) -> dict[str, tuple[YearRow, ...]]:
+    """Por ativo, os anos até `year` com posição em 31/12, provento recebido ou negócio
+    (o ano da venda total aparece zerado; ano parado sem nada fica de fora)."""
+    dates = [_entry_date(e) for e in data.entries if e.ticker in tickers]
+    moved = {(e.ticker, _entry_date(e).year) for e in data.entries if e.ticker in tickers}
+    dates += [e.pay_date for e in received if e.ticker in tickers]
+    first = min((d.year for d in dates), default=year)
+    years = list(range(max(first, FIRST_DECLARATION_YEAR), year + 1))
+    ends = positions_at(data.entries, [_year_end(y) for y in years])
+    paid: dict[tuple[str, int], Money] = defaultdict(lambda: ZERO)
+    for event in received:
+        if event.ticker in tickers and event.pay_date.year <= year:
+            key = (event.ticker, event.pay_date.year)
+            paid[key] = paid[key] + event.amount
+    history: dict[str, tuple[YearRow, ...]] = {}
+    for ticker in tickers:
+        rows: list[YearRow] = []
+        for y, held in zip(years, ends, strict=True):
+            position = held.get(ticker)
+            quantity = position.quantity if position else Decimal(0)
+            cost = position.total_cost if position and position.total_cost.currency is BRL else ZERO
+            income_of_year = paid.get((ticker, y), ZERO)
+            if quantity or income_of_year.amount or (ticker, y) in moved:
+                rows.append(YearRow(y, quantity, cost, income_of_year))
+        history[ticker] = tuple(rows)
+    return history
+
+
+def _with_registry(
+    lines: list[AssetLine],
+    profiles: AssetProfileRepository,
+    user_id: uuid.UUID,
+    history: dict[str, tuple[YearRow, ...]],
+) -> list[AssetLine]:
+    rows = profiles.list_rows(user_id)
+    filled = []
+    for line in lines:
+        row = rows.get(line.ticker)
+        filled.append(
+            replace(
+                line,
+                cnpj=row.cnpj if row else None,
+                legal_name=row.legal_name if row else None,
+                administrator=row.administrator if row else None,
+                history=history.get(line.ticker, ()),
+            )
+        )
+    return filled
+
+
 def irpf_report(  # noqa: PLR0917 - os repositórios de tudo que vai para a declaração
     ledger: LedgerRepository,
     assets: AssetRepository,
     income: IncomeRepository,
     holdings: HoldingRepository,
     tax: TaxRepository,
+    profiles: AssetProfileRepository,
     user_id: uuid.UUID,
     year: int,
     today: date,
@@ -372,6 +445,10 @@ def irpf_report(  # noqa: PLR0917 - os repositórios de tudo que vai para a decl
         extra=((e.ticker, e.amount.currency) for e in all_income),
     )
     lines, pending = _assets(data, year)
+    received = [e for e in all_income if id(e) not in estimated and e.amount.currency is BRL]
+    lines = _with_registry(
+        lines, profiles, user_id, _history(data, received, {line.ticker for line in lines}, year)
+    )
     pending += _holdings_of_year(list_holdings(holdings, user_id), year)
 
     events = [e for e in all_income if e.pay_date.year == year]

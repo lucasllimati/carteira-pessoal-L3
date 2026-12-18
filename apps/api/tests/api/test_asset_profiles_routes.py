@@ -29,6 +29,10 @@ TRADES = "\n".join(
 ).encode()
 
 
+# CNPJs sintéticos com dígitos verificadores válidos.
+CNPJ_ITSA, CNPJ_WEGE, CNPJ_HGLG = "11222333000181", "12ABC34501DE35", "10406511000161"
+
+
 class FakeB3:
     def __init__(self) -> None:
         self.asked: list[list[str]] = []
@@ -38,8 +42,20 @@ class FakeB3:
         codes = sorted(companies)
         self.asked.append(codes)
         found = {
-            "ITSA": Industry("Financeiro", "Holdings Diversificadas", "Holdings Diversificadas"),
-            "WEGE": Industry("Bens Industriais", "Máquinas e Equipamentos", "Motores"),
+            "ITSA": Industry(
+                "Financeiro",
+                "Holdings Diversificadas",
+                "Holdings Diversificadas",
+                cnpj=CNPJ_ITSA,
+                company_name="Holding Exemplo S.A.",
+            ),
+            "WEGE": Industry(
+                "Bens Industriais",
+                "Máquinas e Equipamentos",
+                "Motores",
+                cnpj=CNPJ_WEGE,
+                company_name="Motores Exemplo S.A.",
+            ),
         }
         return IndustryFetch(
             {c: found[c] for c in codes if c in found and c not in self.failing},
@@ -54,7 +70,12 @@ class FakeCvm:
     def funds(self, codes: Iterable[str]) -> FundFetch:
         asked = sorted(codes)
         self.asked.append(asked)
-        info = FundInfo(manager="Patria Investimentos Ltda", administrator="Genial Investimentos")
+        info = FundInfo(
+            manager="Patria Investimentos Ltda",
+            administrator="Genial Investimentos",
+            cnpj=CNPJ_HGLG,
+            name="Fundo Imobiliario Exemplo",
+        )
         return FundFetch({c: info for c in asked if c == "HGLG"}, [c for c in asked if c != "HGLG"])
 
 
@@ -219,11 +240,15 @@ def test_one_suggestion_per_person_at_a_time(api: TestClient, b3: FakeB3) -> Non
 
 def test_the_export_carries_the_profiles(api: TestClient) -> None:
     login_with_trades(api)
-    api.put("/assets/HGLG11/profile", json={"manager": "Pátria"}, headers=WEB)
+    api.put(
+        "/assets/HGLG11/profile",
+        json={"manager": "Pátria", "cnpj": "11.222.333/0001-81", "legal_name": "Fundo Exemplo"},
+        headers=WEB,
+    )
 
     body = api.get("/account/export", headers=WEB).json()
 
-    assert body["version"] == 34
+    assert body["version"] == 35
     assert body["asset_profiles"] == [
         {
             "ticker": "HGLG11",
@@ -232,6 +257,8 @@ def test_the_export_carries_the_profiles(api: TestClient) -> None:
             "manager": "Pátria",
             "administrator": None,
             "region": None,
+            "cnpj": "11222333000181",
+            "legal_name": "Fundo Exemplo",
         }
     ]
 
@@ -482,7 +509,7 @@ def test_the_cvm_is_not_asked_when_every_fii_has_its_registry(
     api: TestClient, b3: FakeB3, cvm: FakeCvm
 ) -> None:
     login_with_trades(api)
-    body = {"manager": "Minha gestora", "administrator": "Meu administrador"}
+    body = {"manager": "Minha gestora", "administrator": "Meu administrador", "cnpj": CNPJ_HGLG}
     api.put("/assets/HGLG11/profile", json=body, headers=WEB)
 
     result = api.post("/assets/profiles/suggest?sources=cvm", headers=WEB).json()
@@ -551,3 +578,90 @@ def test_a_fund_the_cvm_did_not_find_is_named_by_its_ticker(api: TestClient, cvm
 
     assert cvm.asked == [["HGLG", "QQQZ"]]
     assert result["funds_failed"] == ["QQQZ11"]
+
+
+def test_cnpj_and_legal_name_are_saved_cleaned(api: TestClient) -> None:
+    login_with_trades(api)
+
+    saved = api.put(
+        "/assets/ITSA4/profile",
+        json={"cnpj": " 12.abc.345/01de-35 ", "legal_name": "  Holding   Exemplo S.A. "},
+        headers=WEB,
+    )
+
+    assert saved.status_code == 200, saved.text
+    assert (saved.json()["cnpj"], saved.json()["legal_name"]) == (
+        "12ABC34501DE35",
+        "Holding Exemplo S.A.",
+    )
+
+
+@pytest.mark.parametrize("cnpj", ["11222333000182", "123.456.789-09", "x" * 41])
+def test_an_invalid_cnpj_is_refused(api: TestClient, cnpj: str) -> None:
+    login_with_trades(api)
+
+    response = api.put("/assets/ITSA4/profile", json={"cnpj": cnpj}, headers=WEB)
+
+    assert response.status_code == 422
+    assert profiles(api)["ITSA4"]["cnpj"] is None
+
+
+def test_the_suggestion_fills_cnpj_and_name_only_when_empty(
+    api: TestClient, b3: FakeB3, cvm: FakeCvm
+) -> None:
+    login_with_trades(api)
+    api.put(
+        "/assets/WEGE3/profile",
+        json={"sector": "Meu setor", "segment": "Meu segmento", "cnpj": CNPJ_ITSA},
+        headers=WEB,
+    )
+
+    api.post("/assets/profiles/suggest?sources=todas", headers=WEB)
+
+    found = profiles(api)
+    assert (found["ITSA4"]["cnpj"], found["ITSA4"]["legal_name"]) == (
+        CNPJ_ITSA,
+        "Holding Exemplo S.A.",
+    )
+    # Setor já escrito e outro CNPJ digitado: a razão social da B3 seria de outra empresa.
+    assert (found["WEGE3"]["sector"], found["WEGE3"]["cnpj"], found["WEGE3"]["legal_name"]) == (
+        "Meu setor",
+        CNPJ_ITSA,
+        None,
+    )
+    assert (found["HGLG11"]["cnpj"], found["HGLG11"]["legal_name"]) == (
+        CNPJ_HGLG,
+        "Fundo Imobiliario Exemplo",
+    )
+    assert found["AAPL34"]["cnpj"] is None  # BDR: nenhuma fonte dá
+
+
+def test_a_known_etf_gets_its_cnpj_without_asking_anyone(api: TestClient, cvm: FakeCvm) -> None:
+    api.cookies.clear()
+    api.post("/auth/register", json={"email": "eva@example.com", "password": PASSWORD}, headers=WEB)
+    trades = b"data;ticker;operacao;quantidade;preco;custos\n05/01/2026;BOVA11;compra;1;100,00;0\n"
+    api.post("/imports", files={"file": ("l.csv", trades, "text/csv")}, headers=WEB)
+
+    api.post("/assets/profiles/suggest?sources=cvm", headers=WEB)
+
+    assert profiles(api)["BOVA11"]["cnpj"] == "10406511000161"
+
+
+def test_a_second_suggestion_with_nothing_new_counts_nothing(
+    api: TestClient, b3: FakeB3, cvm: FakeCvm
+) -> None:
+    login_with_trades(api)
+    api.post("/assets/profiles/suggest?sources=todas", headers=WEB)
+    # WEGE3 já completa; ITSA4 sem razão social e a B3 agora sem nada novo para ela.
+    api.put(
+        "/assets/ITSA4/profile",
+        json={"sector": "Financeiro", "segment": "Holdings", "cnpj": CNPJ_ITSA},
+        headers=WEB,
+    )
+    b3.failing = []
+
+    again = api.post("/assets/profiles/suggest?sources=todas", headers=WEB).json()
+
+    assert (again["filled"], again["funds_filled"]) == (1, 0)  # só a razão social de ITSA4
+    third = api.post("/assets/profiles/suggest?sources=todas", headers=WEB).json()
+    assert (third["filled"], third["funds_filled"], third["known_filled"]) == (0, 0, 0)

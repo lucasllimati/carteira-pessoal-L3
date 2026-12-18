@@ -7,6 +7,8 @@
 - Mesmas proteções de `b3_http` (sem cookies, prazo, tamanho, sem compressão). Sai só o
   código de 4 letras, no máximo `MAX_CODES` por busca. O `codeCVM` só com dígitos; o
   detalhe precisa ser da mesma empresa; as três partes passam pela limpeza do cadastro.
+  Do mesmo detalhe saem o `cnpj` (só se passar nos dígitos verificadores) e o
+  `companyName` (razão social, limpa), para a ficha do IRPF; estranho fica de fora.
   Qualquer coisa estranha põe o código em `failed`, sem lançar.
 - Cache por código de um dia (o setor quase nunca muda); falha espera 10 minutos.
 """
@@ -15,6 +17,7 @@ import re
 import time
 from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 
 import httpx
 
@@ -25,7 +28,9 @@ from carteira.adapters.market_data.b3_http import (
     load_json,
     no_cookie_client,
 )
+from carteira.domain.portfolio.cnpj import clean_cnpj
 from carteira.domain.portfolio.profile import (
+    MAX_LEGAL_NAME,
     MAX_SECTOR,
     Industry,
     IndustryFetch,
@@ -46,6 +51,7 @@ _CODE = re.compile(r"[A-Z][A-Z0-9]{3}")  # B3SA também é uma empresa
 # A B3 troca vírgula por ponto ("Petróleo. Gás e Biocombustíveis"); abreviação curta fica.
 _LOST_COMMA = re.compile(r"(?:(?<=\w{7})|\s+)\.\s+(?=\w)")
 _CVM = re.compile(r"\d{1,10}")
+_MAX_CNPJ_TEXT = 40
 
 
 class B3ProfileProvider:
@@ -85,7 +91,12 @@ class B3ProfileProvider:
         detail = self._json(_DETAIL + encoded({"codeCVM": cvm, "language": "pt-br"}), deadline)
         if not isinstance(detail, dict) or detail.get("issuingCompany") != code:
             return None
-        return _industry(detail.get("industryClassification"))
+        industry = _industry(detail.get("industryClassification"))
+        if industry is None:
+            return None
+        return replace(
+            industry, cnpj=_cnpj(detail.get("cnpj")), company_name=_label(detail.get("companyName"))
+        )
 
     def _cvm_code(self, code: str, deadline: float) -> str | None:
         supplement = self._json(
@@ -111,6 +122,25 @@ class B3ProfileProvider:
             return load_json(body)
         except (ValueError, RecursionError):
             return None
+
+
+def _cnpj(raw: object) -> str | None:
+    """CNPJ do detalhe, só se for um CNPJ válido (qualquer outra coisa fica de fora)."""
+    if not isinstance(raw, str) or len(raw) > _MAX_CNPJ_TEXT:
+        return None
+    try:
+        return clean_cnpj(raw)
+    except InvalidProfileError:
+        return None
+
+
+def _label(raw: object) -> str | None:
+    if not isinstance(raw, str):
+        return None
+    try:
+        return clean_label(raw, MAX_LEGAL_NAME)
+    except InvalidProfileError:
+        return None
 
 
 def _industry(raw: object) -> Industry | None:

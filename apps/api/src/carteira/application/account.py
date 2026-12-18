@@ -83,7 +83,8 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v32: + permissão de ver os totais de Finanças nos acessos dados (ADR 0026).
 # v33: + meta no exterior de cada carteira (`portfolios.exterior_target_pct`).
 # v34: + aporte mensal planejado (`contribution_plans`).
-EXPORT_VERSION: Final = 34
+# v35: + CNPJ e razão social no cadastro dos ativos (`asset_profiles`).
+EXPORT_VERSION: Final = 35
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -312,6 +313,8 @@ def export_data(
                 "manager": row.manager,
                 "administrator": row.administrator,
                 "region": row.region,
+                "cnpj": row.cnpj,
+                "legal_name": row.legal_name,
             }
             for row in data.profiles.list_rows(user_id).values()
         ],

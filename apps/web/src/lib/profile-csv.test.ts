@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { parseProfilesCsv, profilesCsv } from "./profile-csv";
 
-const header = "codigo;setor;segmento;gestora;administrador;regiao";
+const header = "codigo;setor;segmento;gestora;administrador;regiao;cnpj;razao_social";
 
 describe("planilha do cadastro", () => {
   it("exporta com cabeçalho, ponto e vírgula e aspas quando precisa", () => {
@@ -15,6 +15,8 @@ describe("planilha do cadastro", () => {
         administrator: null,
         region: "nacional",
         region_auto: true,
+        cnpj: "11222333000181",
+        legal_name: "Fundo Exemplo",
       },
       {
         ticker: "ITSA4",
@@ -24,13 +26,15 @@ describe("planilha do cadastro", () => {
         administrator: null,
         region: "internacional",
         region_auto: false,
+        cnpj: null,
+        legal_name: null,
       },
     ]);
 
     expect(csv.split("\r\n")).toEqual([
       header,
-      'HGLG11;Tijolo;Logística;"Pátria; Investimentos";;automatica',
-      'ITSA4;"Financeiro ""A""";;;;internacional',
+      'HGLG11;Tijolo;Logística;"Pátria; Investimentos";;automatica;11.222.333/0001-81;Fundo Exemplo',
+      'ITSA4;"Financeiro ""A""";;;;internacional;;',
       "",
     ]);
   });
@@ -97,13 +101,15 @@ describe("planilha sem fórmula", () => {
       administrator: "－adm",
       region: "nacional" as const,
       region_auto: true,
+      cnpj: null,
+      legal_name: null,
     };
 
     const csv = profilesCsv([item]);
     const back = parseProfilesCsv(csv).items[0];
 
     expect(csv.split("\r\n")[1]).toBe(
-      `HGLG11;"'=HYPERLINK(""https://x"";""abrir"")";'+1;'@gestora;'－adm;automatica`,
+      `HGLG11;"'=HYPERLINK(""https://x"";""abrir"")";'+1;'@gestora;'－adm;automatica;;`,
     );
     expect([back.sector, back.segment, back.manager, back.administrator]).toEqual([
       '=HYPERLINK("https://x";"abrir")',

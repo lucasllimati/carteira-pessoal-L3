@@ -158,7 +158,7 @@ def test_the_export_carries_the_aliases(api: TestClient) -> None:
 
     body = api.get("/account/export", headers=WEB).json()
 
-    assert body["version"] == 34
+    assert body["version"] == 35
     assert body["ticker_aliases"] == [{"old": "TRPL4", "new": "ISAE4"}]
     codes = {(t["ticker"], t["ticker_before"]) for t in body["trades"]}
     assert codes == {("ISAE4", None), ("ISAE4", "TRPL4")}
@@ -384,3 +384,18 @@ def test_statement_income_of_the_old_code_joins_and_does_not_duplicate(api: Test
         ("ISAE4", "30.00"),
         ("ISAE4", "50.00"),
     ]
+
+
+def test_cnpj_and_legal_name_move_as_a_pair(api: TestClient) -> None:
+    """Ficha do IRPF: o código novo fica com o par dele, ou com o do antigo se não tem nenhum
+    (nunca o CNPJ de um com a razão social do outro)."""
+    sign_up(api)
+    send(api, FIRST)
+    old = {"cnpj": "11222333000181", "legal_name": "Empresa Antiga S.A."}
+    api.put("/assets/TRPL4/profile", json=old, headers=WEB)
+    api.put("/assets/ISAE4/profile", json={"cnpj": "12ABC34501DE35"}, headers=WEB)
+
+    rename(api)
+
+    isae = {p["ticker"]: p for p in api.get("/assets/profiles", headers=WEB).json()}["ISAE4"]
+    assert (isae["cnpj"], isae["legal_name"]) == ("12ABC34501DE35", None)

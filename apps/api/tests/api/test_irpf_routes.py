@@ -161,6 +161,8 @@ def test_bonus_only_asset_and_bonus_income_do_not_break_the_report(api: TestClie
     bbdc = next(a for a in body["assets"] if a["ticker"] == "BBDC4")
     assert (bbdc["code"], bbdc["quantity"], bbdc["cost"]) == ("03.01", "10", "45.00")
     assert body["income"]["bonus"]["items"] == [{"ticker": "BBDC4", "amount": "45.00"}]
+    # Na ficha do ativo, a bonificação vai no código 18 (irpf-006).
+    assert [(i["code"], i["amount"]) for i in bbdc["income"]] == [("18", "45.00")]
 
 
 def test_income_goes_by_the_asset_class(api: TestClient) -> None:
@@ -194,3 +196,93 @@ def test_holdings_are_listed_by_the_year_including_the_reserve(api: TestClient) 
 
     assert [p["name"] for p in pending] == ["CDB reserva"]
     assert pending[0]["code_hint"].startswith("04.02")
+
+
+@pytest.mark.fiscal
+def test_each_asset_carries_its_sheet_with_registry_income_and_history(api: TestClient) -> None:
+    """irpf-006. Ficha por ativo: CNPJ e razão social do cadastro, proventos do ano nos
+    códigos do cartão Rendimentos e o histórico de 31/12 e dos proventos por ano."""
+    sign_up(api)
+    seed(api)
+    saved = api.put(
+        "/assets/ITSA4/profile",
+        json={"cnpj": "11.222.333/0001-81", "legal_name": "Holding Exemplo S.A."},
+        headers=WEB,
+    )
+    assert saved.status_code == 200, saved.text
+
+    assets = {a["ticker"]: a for a in api.get("/tax/irpf", headers=WEB).json()["assets"]}
+
+    itsa = assets["ITSA4"]
+    assert (itsa["cnpj"], itsa["legal_name"]) == ("11222333000181", "Holding Exemplo S.A.")
+    assert itsa["income"] == [
+        {
+            "sheet": "isentos",
+            "code": "09",
+            "label": "Lucros e dividendos recebidos",
+            "amount": "50.00",
+        },
+        {
+            "sheet": "exclusivos",
+            "code": "10",
+            "label": "Juros sobre capital próprio",
+            "amount": "8.50",
+        },
+    ]
+    assert itsa["history"] == [
+        {"year": 2024, "quantity": "1000", "cost": "10005.00", "income": "99.00"},
+        {"year": 2025, "quantity": "500", "cost": "5002.50", "income": "58.50"},
+    ]
+    hglg = assets["HGLG11"]
+    assert hglg["cnpj"] is None  # sem cadastro: a pessoa preenche em Cadastro
+    assert [i["code"] for i in hglg["income"]] == ["99"]
+    assert hglg["history"] == [
+        {"year": 2025, "quantity": "10", "cost": "1600.00", "income": "11.00"}
+    ]
+    # Comprada e vendida no ano: uma linha zerada no ano em que existiu.
+    assert assets["BBAS3"]["history"] == [
+        {"year": 2025, "quantity": "0", "cost": "0.00", "income": "0.00"}
+    ]
+    # O histórico para no ano pedido.
+    older = api.get("/tax/irpf?year=2024", headers=WEB).json()["assets"]
+    assert [row["year"] for row in older[0]["history"]] == [2024]
+
+
+def test_the_sheet_never_shows_another_persons_registry(api: TestClient) -> None:
+    sign_up(api, "ana@example.com")
+    seed(api)
+    api.put("/assets/ITSA4/profile", json={"cnpj": "11222333000181"}, headers=WEB)
+
+    sign_up(api, "bia@example.com")
+    seed(api)
+
+    itsa = next(
+        a for a in api.get("/tax/irpf", headers=WEB).json()["assets"] if a["ticker"] == "ITSA4"
+    )
+    assert itsa["cnpj"] is None
+
+
+@pytest.mark.fiscal
+def test_a_year_without_position_income_or_trade_is_left_out_of_the_history(
+    api: TestClient,
+) -> None:
+    """irpf-006: ano parado (sem posição em 31/12, provento nem negócio) não entra."""
+    sign_up(api)
+    trades = "\n".join(
+        [
+            "data;ticker;operacao;quantidade;preco;custos;moeda",
+            "10/03/2022;WEGE3;compra;10;30,00;0;BRL",
+            "10/06/2022;WEGE3;venda;10;35,00;0;BRL",
+            "10/04/2024;WEGE3;compra;5;40,00;0;BRL",
+        ]
+    ).encode()
+    sent = api.post("/imports", files={"file": ("w.csv", trades, "text/csv")}, headers=WEB)
+    assert sent.status_code == 201
+
+    body = api.get("/tax/irpf?year=2024", headers=WEB).json()
+
+    wege = next(a for a in body["assets"] if a["ticker"] == "WEGE3")
+    assert [(r["year"], r["quantity"], r["cost"]) for r in wege["history"]] == [
+        (2022, "0", "0.00"),
+        (2024, "5", "200.00"),
+    ]

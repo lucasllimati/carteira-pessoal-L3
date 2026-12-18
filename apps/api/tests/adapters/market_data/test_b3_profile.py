@@ -20,6 +20,7 @@ def b3(
     cvm: object = "1234",
     classification: object = "Financeiro / Holdings Diversificadas / Holdings Diversificadas",
     issuer: str = "ABCD",
+    extra: dict[str, object] | None = None,
 ):
     seen: list[httpx.Request] = []
 
@@ -30,7 +31,11 @@ def b3(
             return httpx.Response(200, json=[{"code": code, "codeCVM": cvm, "cashDividends": []}])
         return httpx.Response(
             200,
-            json={"issuingCompany": issuer, "industryClassification": classification},
+            json={
+                "issuingCompany": issuer,
+                "industryClassification": classification,
+                **(extra or {}),
+            },
         )
 
     return B3ProfileProvider(httpx.Client(transport=httpx.MockTransport(handler))), seen
@@ -218,3 +223,30 @@ def test_at_most_100_codes_per_lookup() -> None:
 
     assert len(seen) == 100 * 2  # supplement e detalhe de cada um
     assert len(fetched.failed) == 120 - len(fetched.found)
+
+
+def test_cnpj_and_company_name_come_with_the_sector() -> None:
+    provider, _ = b3(extra={"cnpj": "11222333000181", "companyName": "  EMPRESA   EXEMPLO S.A. "})
+
+    found = provider.industries(["ABCD"]).found["ABCD"]
+
+    assert (found.cnpj, found.company_name) == ("11222333000181", "EMPRESA EXEMPLO S.A.")
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {"cnpj": "11222333000182", "companyName": "Ok\u0000"},
+        {"cnpj": 11222333000181, "companyName": 7},
+        {"cnpj": "1" * 200, "companyName": "x" * 200},
+        {},
+    ],
+)
+def test_a_strange_cnpj_or_name_is_left_out_but_the_sector_stays(
+    extra: dict[str, object],
+) -> None:
+    provider, _ = b3(extra=extra)
+
+    found = provider.industries(["ABCD"]).found["ABCD"]
+
+    assert (found.sector, found.cnpj, found.company_name) == ("Financeiro", None, None)
