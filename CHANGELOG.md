@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.85.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.84.1...v1.85.0) (2026-12-18)
+
+
+### Features
+
+* **tax:** ficha do IRPF por ativo com CNPJ, proventos por código e histórico ([af540c8](https://github.com/lucasllimati/carteira-pessoal-L3/commit/af540c86d4780746385e41fc319d09c8b18f6e96))
+* **tax:** per-asset IRPF sheet with CNPJ, income by code and history ([a874f68](https://github.com/lucasllimati/carteira-pessoal-L3/commit/a874f68957d1e5ff5c7738a318e73d602d6307ee))
+
 ## [1.84.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.84.0...v1.84.1) (2026-12-18)
 
 
