@@ -825,6 +825,8 @@ export type IncomeInput = {
   currency: CurrencyCode;
   ex_date?: string | null;
   quantity?: string | null;
+  /** Imposto retido no exterior (só no total em dólar): o bruto = amount + withheld. */
+  withheld?: string | null;
 };
 
 export const getIncome = () => request<IncomeOverview>("/income");
@@ -1653,6 +1655,69 @@ export type Irpf = {
 /** O que vai para a declaração do ano (sem `year`, o ano anterior). */
 export const getIrpf = (year: number | null) =>
   request<Irpf>(year === null ? "/tax/irpf" : `/tax/irpf?year=${year}`);
+
+export type ForeignSale = {
+  date: string;
+  ticker: string;
+  quantity: string;
+  proceeds_usd: string;
+  proceeds_brl: string;
+  cost_usd: string;
+  cost_brl: string;
+  profit_usd: string;
+  profit_brl: string;
+  ptax: string;
+  ptax_date: string;
+  cost_pending: boolean;
+};
+
+export type ForeignIncome = {
+  date: string;
+  ticker: string;
+  kind: string;
+  gross_usd: string;
+  gross_brl: string;
+  withheld_usd: string;
+  withheld_brl: string;
+  withheld_known: boolean;
+  ptax: string;
+  ptax_date: string;
+  ptax_buy: string | null;
+  ptax_buy_date: string | null;
+  credit: string;
+};
+
+export type ForeignTotals = {
+  result_usd: string;
+  result_brl: string;
+  loss_before: string;
+  base: string;
+  loss_after: string;
+  tax_before_credit: string;
+  credit: string;
+  /** Sem o desconto do imposto pago lá fora (lado seguro, dúvida 28). */
+  tax_due: string;
+  tax_due_with_credit: string;
+};
+
+/** Apuração anual do exterior (Lei 14.754/2023), em dólar e em reais. */
+export type ForeignTax = {
+  disclaimer: string;
+  year: number;
+  years: number[];
+  rate_pct: string;
+  unavailable: string | null;
+  sources: { citation: string; url: string }[];
+  notes: string[];
+  sales: ForeignSale[];
+  income: ForeignIncome[];
+  totals: ForeignTotals | null;
+  skipped: { ticker: string; reason: string }[];
+};
+
+/** Exterior do ano (sem `year`, o ano anterior, a partir de 2024). */
+export const getForeignTax = (year: number | null) =>
+  request<ForeignTax>(year === null ? "/tax/foreign" : `/tax/foreign?year=${year}`);
 
 // --- Verificação em duas etapas -------------------------------------------------
 

@@ -282,6 +282,7 @@ def change_rows(
     edits: Sequence[tuple[IncomeEventRow, IncomeEvent]],
     *,
     keep_history: bool = False,
+    typed: bool = False,
 ) -> list[IncomeEvent]:
     """Corrige proventos no lugar, sob a trava da pessoa. O do arquivo mantém a chave; o
     manual ganha a chave dos campos novos (as antigas do lote são soltas antes, como em
@@ -299,7 +300,9 @@ def change_rows(
         lambda wanted: income_repo.existing_keys(user_id, wanted),
     )
     new_key = {row.id: key for (row, _), key in zip(manual, keys, strict=True)}
-    income_repo.edit_rows(user_id, [(row, event, new_key.get(row.id)) for row, event in rows])
+    income_repo.edit_rows(
+        user_id, [(row, event, new_key.get(row.id)) for row, event in rows], typed=typed
+    )
     ledger_repo.reapply_aliases(user_id, {event.ticker for _, event in rows})
     today = renamed([event for _, event in rows], mapping)
     # O real mudou de ativo, tipo ou data: o estimado que ele cobre agora sai (ADR 0011).
@@ -341,7 +344,7 @@ def update_income(  # noqa: PLR0917 - repositórios + dados da mudança
         )
     if row.import_id is not None and event.per_share is not None:
         raise DomainError("Provento do extrato fica com o valor recebido: informe o total.")
-    [today] = change_rows(income_repo, ledger_repo, user_id, [(row, event)])
+    [today] = change_rows(income_repo, ledger_repo, user_id, [(row, event)], typed=True)
     audit.record(user_id, "income.updated", _income_summary(row, today))
 
 

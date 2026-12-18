@@ -540,7 +540,8 @@ class IncomeEventRow(_Timestamps, Base):
     currency: Mapped[str] = mapped_column(String(3))
     dedupe_key: Mapped[str] = mapped_column(String(64))
     origin: Mapped[str] = mapped_column(String(8), server_default="manual")
-    # Valor bruto (antes do IRRF), só nos estimados: o líquido fica em `amount`.
+    # Valor bruto (antes do IRRF): nos estimados e no provento em dólar lançado com o
+    # imposto retido lá fora (Lei 14.754/2023, art. 4º). O líquido fica em `amount`.
     gross_amount: Mapped[Decimal | None] = mapped_column(Numeric(20, 2))
     # Valor por cota do lançado à mão (ADR 0023) e do estimado do Yahoo (ADR 0025):
     # `amount` = por cota vezes a posição na data com.

@@ -18,8 +18,8 @@ dólar ficavam fora. Para uma visão única falta uma cotação, e a pessoa prec
   data e o valor usado.
 - **Só exibição:** `GET /market/ptax` devolve a taxa; a Visão geral converte as partes em
   dólar em centavos inteiros (`convertMoney`, meio para o par) e soma ao patrimônio líquido.
-  **Não vale para imposto:** qual PTAX e qual data usar no exterior segue em aberto
-  (`docs/fiscal/duvidas.md`, dúvida 1).
+  **Não vale para imposto:** o imposto do exterior usa a PTAX de cada data, não a de hoje
+  (acréscimo de 2026-12-18, abaixo).
 - **Sem tabela nova:** a taxa fica em memória por processo (6 horas para o mesmo intervalo; falha, 10 minutos).
 - **Sem cotação**, o dólar fica fora da soma, a tela avisa e as metas de patrimônio não são
   medidas com o total incompleto.
@@ -41,3 +41,17 @@ dólar ficavam fora. Para uma visão única falta uma cotação, e a pessoa prec
 - **Revisar quando:** a evolução do patrimônio ou a rentabilidade somarem as moedas, ou o
   motor fiscal do exterior definir as taxas datadas. A rentabilidade já soma, com a PTAX de
   cada dia, pela mesma porta (ADR 0019).
+
+## Acréscimo de 2026-12-18: PTAX no imposto do exterior
+
+- **Imposto do exterior** (`GET /tax/foreign`, Lei 14.754/2023, art. 15):
+  - usa a PTAX de venda (série 1) do dia de cada compra, venda e provento;
+  - não usa a cotação mais recente;
+  - decisão do dono, dúvida 1.
+- **Série nova, 10813 (PTAX de compra):** converte o imposto pago no exterior (art. 4º, § 2º).
+  - `BcbPtaxBuyProvider`, com a mesma porta e os mesmos cuidados.
+  - Só é pedida quando algum provento tem imposto retido.
+- **Busca:** de 1º/1 do bloco de 5 anos do primeiro lançamento em dólar (nunca antes de 1985) até o fim do ano pedido, em blocos de 5 anos com prazo de 10 s, como o CDI. Todo mundo pede os mesmos intervalos: o cache serve a todos e a data da primeira operação não sai.
+- **Dia sem cotação:** vale a última publicada até 7 dias antes (dúvida 27).
+- **Sem cotação nesse intervalo:** o ano não é calculado e a tela diz os dias que faltam.
+- **Continua sem tabela nova:** a cotação fica em memória por processo.

@@ -24,7 +24,7 @@ Conferida de novo em 2026-12-18: as decisões D1 a D5 estão tomadas e implement
 | M2 | Arquivo "Posição" da B3 anonimizado | Portal do Investidor, Extratos; anonimizar e guardar em `anonimizado` | aberto |
 | M3 | CSV de corretora estrangeira anonimizado | Exportar o histórico, remover nome e conta | aberto |
 | M4 | Fonte fiscal para os recibos | Norma ou guia da Receita para o tipo de recibo desejado | aberto |
-| M5 | Casos reais de IR no exterior | Listar dividendos, ganho de capital e REITs; base Lei 14.754/2023, a confirmar | aberto |
+| M5 | Casos reais de IR no exterior | A apuração já existe (aba Exterior, 2026-12-18); falta conferir com um caso seu: dividendos com imposto retido, ganho de capital e REITs | aberto |
 | M6 | Domínio e HTTPS no Cloudflare (necessário para notificações push) | Domínio no Cloudflare, túnel `cloudflared`, `TRUST_CLOUDFLARE_IP=true` antes de expor | aberto |
 | M7 | Pluggy e consentimento para IA | Chaves do Pluggy só no `.env`; envio a terceiros só com opt-in | aberto |
 | M8 | Fonte da série do IFIX | Link público ou arquivo (CSV da B3) | aberto |
@@ -36,7 +36,6 @@ Estão em [`docs/fiscal/duvidas.md`](../fiscal/duvidas.md). Enquanto não houver
 
 | # | Tema | O que falta decidir |
 | --- | --- | --- |
-| 1 | Exterior | Confirmar a proposta (fonte lida em 2026-12-18): cotação de venda do BCB na data do fato gerador; imposto pago lá fora pela de compra; custo na data da compra e venda na data da venda |
 | 2 | Proventos | IRRF de 10% sobre dividendos acima de R$ 50 mil/mês e a tributação mínima (Lei 15.270/2025) |
 | 3 | BDR | Como tratar os dividendos de BDR |
 | 5 | Day trade | A ordem dos negócios no mesmo dia e a regra da mesma corretora |
@@ -50,3 +49,6 @@ Estão em [`docs/fiscal/duvidas.md`](../fiscal/duvidas.md). Enquanto não houver
 | 18 | JCP | Data de tributação: pagamento ou crédito |
 | 23 | Aluguel | Regras da remuneração e do reembolso (junto com M1) |
 | 26 | Day trade | Prejuízo de day trade em FII e Fiagro: compensa com FII ou com day trade? |
+| 27 | Exterior | Dia sem PTAX: o app usa a última publicada até 7 dias antes (decisão; confirme se concorda) |
+| 28 | Exterior | Imposto pago nos EUA só abate com reciprocidade reconhecida: confirmar com um contador (até lá o total a pagar fica sem o desconto) |
+| 29 | Exterior | Custo de ações compradas antes de 2024: houve atualização do valor dos bens pela Lei 14.754/2023? |

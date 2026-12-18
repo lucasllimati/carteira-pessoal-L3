@@ -49,6 +49,9 @@ class IncomeEvent:
     ex_date: date | None = None
     quantity: Decimal | None = None
     per_share: Decimal | None = None  # lançado por cota: o total acompanha a posição
+    # Bruto antes do imposto retido no exterior (só lançado à mão, em dólar): `amount`
+    # é o que caiu na conta. `None` = não informado (Lei 14.754/2023, art. 4º).
+    gross: Money | None = None
 
     def __post_init__(self) -> None:
         require_business_date(self.pay_date, "Data de pagamento")
@@ -72,6 +75,10 @@ class IncomeEvent:
                 raise InvalidTransactionError("Provento por cota precisa da data com.")
             if self.quantity is None:
                 raise InvalidTransactionError("Provento por cota precisa da quantidade.")
+        if self.gross is not None and (
+            self.gross.currency != self.amount.currency or self.gross.amount < self.amount.amount
+        ):
+            raise InvalidTransactionError("O bruto não pode ser menor que o valor recebido.")
 
 
 @dataclass(frozen=True, slots=True)

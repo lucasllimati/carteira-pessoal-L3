@@ -12,6 +12,7 @@ const base: Values = {
   currency: "BRL",
   ex_date: "2020-05-29",
   quantity: "",
+  withheld: "",
 };
 
 describe("toInput: por cota", () => {
@@ -52,6 +53,38 @@ describe("toInput: total", () => {
   });
 });
 
+describe("toInput: imposto retido lá fora", () => {
+  const usd: Values = {
+    ...base,
+    mode: "total",
+    ticker: "voo",
+    kind: "dividendo",
+    amount: "7,00",
+    per_share: "",
+    currency: "USD",
+    ex_date: "",
+  };
+
+  it("manda o retido junto com o total em dólar", () => {
+    expect(toInput({ ...usd, withheld: "3,00" })).toMatchObject({
+      amount: "7.00",
+      withheld: "3.00",
+    });
+  });
+
+  it("em branco vai sem o retido", () => {
+    expect(toInput(usd)).not.toHaveProperty("withheld");
+  });
+
+  it("recusa um retido inválido", () => {
+    expect(toInput({ ...usd, withheld: "abc" })).toMatch(/^Imposto retido inválido/);
+  });
+
+  it("em reais ignora o campo", () => {
+    expect(toInput({ ...usd, currency: "BRL", withheld: "3,00" })).not.toHaveProperty("withheld");
+  });
+});
+
 describe("initialValues", () => {
   const saved = {
     id: "i1",
@@ -76,6 +109,13 @@ describe("initialValues", () => {
 
   it("provento por cota abre por cota", () => {
     expect(initialValues(saved)).toMatchObject({ mode: "per_share", per_share: "1,1" });
+  });
+
+  it("provento em dólar com bruto abre com o imposto retido", () => {
+    const dollar = { ...saved, per_share: null, currency: "USD" as const, amount: "7.00" };
+    expect(initialValues({ ...dollar, gross_amount: "10.00" }).withheld).toBe("3,00");
+    expect(initialValues(dollar).withheld).toBe("");
+    expect(initialValues({ ...dollar, gross_amount: "10.00", source: "auto" }).withheld).toBe("");
   });
 
   it("provento só com total e o do extrato abrem pelo total", () => {

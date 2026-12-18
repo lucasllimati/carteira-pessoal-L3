@@ -39,7 +39,7 @@ KIND_OF_CLASS: dict[AssetClass, SaleKind] = {
 }
 # Teto do prejuízo inicial digitado (R$ 1 trilhão): barra erro de digitação absurdo.
 MAX_OPENING_LOSS = Decimal("1000000000000")
-FOREIGN = "Exterior: apuração anual na declaração (Lei 14.754/2023)."
+FOREIGN = "Exterior: apuração anual (Lei 14.754/2023), na aba Exterior."
 BEFORE_RULES = "Antes de 2005: as regras dessa época não estão cadastradas no app."
 FIXED_INCOME_ETF = "ETF de renda fixa: regra própria (Lei 13.043/2014), fora do DARF desta tela."
 FII_DAY_TRADE = (

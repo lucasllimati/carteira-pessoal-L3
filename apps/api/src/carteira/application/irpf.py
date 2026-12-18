@@ -64,8 +64,8 @@ HOLDING_CODE_HINT: dict[AssetClass, str] = {
     AssetClass.FUNDOS: "07.01 (fundos com come-cotas) ou o código do tipo do fundo",
 }
 FOREIGN_REASON = (
-    "Exterior: some na moeda original; a conversão pela PTAX e o código (03.01 com o país "
-    "ou 04.99) ainda estão em aberto."
+    "Exterior: some na moeda original. O imposto do ano está na aba Exterior; o custo em "
+    "reais para Bens e Direitos e o código (03.01 com o país ou 04.99) ainda são para conferir."
 )
 CLASS_REASON = (
     "Classe sem código conferido aqui: confira o código no programa. Se for ação, FII, ETF "
@@ -87,7 +87,7 @@ FIXED_INCOME_ETF_NOTE = (
     "lista do app é tratado como ETF de ações: confira."
 )
 OTHER_INCOME = "Classe sem regra de rendimento aqui: confira no informe de rendimentos."
-FOREIGN_INCOME = "Exterior: Lei 14.754/2023, apuração anual."
+FOREIGN_INCOME = "Exterior: Lei 14.754/2023, apuração anual, na aba Exterior."
 OTHER_KIND = "Outro tipo: confira no informe de rendimentos."
 # Classes cujos proventos têm código conferido: dividendos e JCP de ações; FII.
 _INCOME_CLASS: dict[IncomeKind, AssetClass] = {

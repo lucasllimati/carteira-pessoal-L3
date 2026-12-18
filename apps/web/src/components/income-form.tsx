@@ -5,6 +5,7 @@ import { useState } from "react";
 import * as api from "@/lib/api";
 import type { IncomeInput, IncomeKind } from "@/lib/api";
 import type { CurrencyCode } from "@/lib/format";
+import { subtractMoney } from "@/lib/decimal";
 import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
 
 import { FIELD, ImportedNote, LABEL, PRIMARY, toField } from "./trade-form";
@@ -30,6 +31,8 @@ export type Values = {
   currency: CurrencyCode;
   ex_date: string;
   quantity: string;
+  /** Imposto retido no exterior (só no total em dólar; Lei 14.754/2023, art. 4º). */
+  withheld: string;
 };
 
 const isZero = (value: string) => /^0(\.0*)?$/.test(value);
@@ -60,7 +63,7 @@ export function toInput(values: Values): IncomeInput | string {
   if (amount === null || isZero(amount)) return `Informe o valor recebido (${DECIMAL_HINT}).`;
   const quantity = values.quantity.trim() === "" ? null : parseDecimalInput(values.quantity, 10);
   if (quantity === null && values.quantity.trim() !== "") return "Quantidade inválida.";
-  return {
+  const input: IncomeInput = {
     pay_date: values.pay_date,
     ticker,
     kind: values.kind,
@@ -69,6 +72,18 @@ export function toInput(values: Values): IncomeInput | string {
     ex_date: values.ex_date || null,
     quantity,
   };
+  if (values.currency !== "USD" || values.withheld.trim() === "") return input;
+  const withheld = parseDecimalInput(values.withheld, 2);
+  if (withheld === null) return `Imposto retido inválido (${DECIMAL_HINT}).`;
+  return { ...input, withheld };
+}
+
+/** O retido de um provento em dólar lançado com o bruto (o estimado não se edita). */
+function savedWithheld(event: api.IncomeEventItem | null): string {
+  if (!event || event.currency !== "USD" || event.source === "auto" || !event.gross_amount) {
+    return "";
+  }
+  return toField(subtractMoney(event.gross_amount, event.amount));
 }
 
 export function initialValues(event: api.IncomeEventItem | null): Values {
@@ -82,6 +97,7 @@ export function initialValues(event: api.IncomeEventItem | null): Values {
     currency: event?.currency ?? "BRL",
     ex_date: event?.ex_date ?? "",
     quantity: event?.quantity ? toField(event.quantity) : "",
+    withheld: savedWithheld(event),
   };
 }
 
@@ -229,6 +245,23 @@ export function IncomeForm({
           </select>
         </label>
       </div>
+      {!perShare && values.currency === "USD" && (
+        <label className={`${LABEL} sm:max-w-[50%]`}>
+          Imposto retido lá fora (US$, opcional)
+          <input
+            inputMode="decimal"
+            value={values.withheld}
+            onChange={set("withheld")}
+            placeholder="3,00"
+            aria-describedby="income-withheld-hint"
+            className={FIELD}
+          />
+          <span id="income-withheld-hint" className="text-muted text-xs font-normal">
+            Está no informe da corretora. Entra no imposto do exterior: o bruto é o recebido mais o
+            retido, e o retido pode abater o imposto daqui.
+          </span>
+        </label>
+      )}
       {!perShare && (
         <details className="group text-sm">
           <summary className="text-brand cursor-pointer font-medium">

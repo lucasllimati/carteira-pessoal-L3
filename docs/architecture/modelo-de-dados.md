@@ -212,7 +212,7 @@ Proventos recebidos (dividendos, JCP, rendimentos de FII), manuais ou do Excel d
 | currency | VARCHAR(3) | não | P3 | `BRL` ou `USD` (check) |
 | dedupe_key | VARCHAR(64) | não | P3 | SHA-256 de data, ativo, tipo, valor, moeda e ordem de ocorrência |
 | origin | VARCHAR(8) | não | P3 | `manual`, `import` ou `auto` (estimado do anúncio público da B3, ADR 0011, ou do histórico do Yahoo, com `per_share`, ADR 0025); desde a 0015 |
-| gross_amount | NUMERIC(20,2) | sim | P2 | Bruto antes do IRRF, só nos estimados da B3 (`amount` é o líquido; ≥ amount) |
+| gross_amount | NUMERIC(20,2) | sim | P2 | Bruto antes do imposto: nos estimados da B3 e no provento em dólar lançado com o imposto retido no exterior (`amount` é o líquido; ≥ amount) |
 | edited_at | TIMESTAMPTZ | sim | P3 | Provento corrigido pela pessoa (desde a 0019): o do arquivo mantém id, importação e chave; o manual ganha a chave dos campos novos |
 | per_share | NUMERIC(20,10) | sim | P2 | Valor por cota do lançado à mão (desde a 0047, ADR 0023) e do estimado pelo Yahoo (desde a 0048, ADR 0025). Com ele, `quantity` é a posição no fim de `ex_date` e `amount` = por cota vezes quantidade, refeitos em toda escrita no ledger do ativo; nunca no `import`, e sempre com data com e quantidade (check `ck_income_events__per_share_followed`) |
 

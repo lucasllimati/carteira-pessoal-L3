@@ -167,6 +167,7 @@ flowchart LR
   DARF -->|não| ACU[acumula para o mês seguinte]
   LED --> POS31[posição em 31/12 a custo] --> BD[IRPF: Bens e Direitos]
   ISEN & GUIA --> REN[IRPF: rendimentos e renda variável]
+  LED --> USD[negócios e proventos em dólar] --> PTX[PTAX de cada data] --> EXT[exterior: 15% no ano]
 ```
 
 - Cada regra tem vigência e fonte legal (`domain/tax/rules.py`, validadas em 20/11/2026; ADR 0007). O IR é **recalculado** do ledger a cada consulta (`GET /tax/monthly`, `GET /tax/irpf`); só o prejuízo de antes do primeiro lançamento é guardado. Dúvidas abertas e o que o app faz com cada uma: [fiscal/duvidas.md](fiscal/duvidas.md).
@@ -174,6 +175,11 @@ flowchart LR
 - Tela `/imposto`: aba **Mensal** (termômetro dos R$ 20 mil, DARF a vencer e vencidos, prejuízo a compensar, meses) e aba **Declaração** (Bens e Direitos pelo custo com descrição para copiar, rendimentos por código, renda variável do ano).
 - **E se eu vender?** (botão em Posições): `POST /tax/simulate-sale` apura o mês sem e com uma venda de hoje, na memória, e mostra resultado, imposto a mais, quanto sobra e o novo peso. Nada é gravado. Fora da carteira principal e no exterior, só o resultado e o motivo.
 - **DARF pago:** cada mês mostra a situação (a pagar, vencido sem pagamento, pago, pago a menor). A pessoa marca o DARF como pago com a data e os valores da guia (principal, multa e juros: o app não calcula atraso). Um selo no menu e um cartão na Visão geral avisam quando há DARF a pagar ou vencido.
+- **Exterior** (aba **Exterior (anual)**, `GET /tax/foreign`, Lei 14.754/2023):
+  - ações, ETFs e REITs em dólar da carteira principal, cada venda e provento em dólar e em reais;
+  - custo pela PTAX de venda do dia da compra e venda pela do dia da venda;
+  - perda levada aos anos seguintes uma vez; 15% no ajuste anual;
+  - o imposto retido lá fora (informado no provento em dólar) convertido pela PTAX de compra e abatido até o que o provento acrescenta. Caso exterior-001.
 - Casos documentados em `docs/fiscal/casos/`, cada um com teste `@pytest.mark.fiscal`; o agente `tax-validator` revisa.
 
 ### Várias carteiras (ADR 0009)

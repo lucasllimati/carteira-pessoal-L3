@@ -6,7 +6,12 @@ from decimal import Decimal
 
 import httpx
 
-from carteira.adapters.market_data.bcb import BcbCdiProvider, BcbIpcaProvider, BcbPtaxProvider
+from carteira.adapters.market_data.bcb import (
+    BcbCdiProvider,
+    BcbIpcaProvider,
+    BcbPtaxBuyProvider,
+    BcbPtaxProvider,
+)
 from carteira.domain.calendar import YearMonth
 
 
@@ -207,3 +212,17 @@ def test_a_failure_is_asked_again_much_sooner_than_good_data() -> None:
     now[0] = 60 * 60.0
     ptax.usd_sell(*window)
     assert len(seen) == 2
+
+
+def test_ptax_buy_reads_the_dollar_buy_rate_of_series_10813() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return ok([{"data": "02/01/2025", "valor": "6.2080"}])
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    rates = BcbPtaxBuyProvider(client).usd_buy(date(2024, 12, 20), date(2025, 1, 3))
+
+    assert rates == {date(2025, 1, 2): Decimal("6.2080")}
+    assert seen[0].url.path == "/dados/serie/bcdata.sgs.10813/dados"

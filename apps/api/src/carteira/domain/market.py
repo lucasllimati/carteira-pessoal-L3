@@ -71,3 +71,9 @@ class UsdRateProvider(Protocol):
     """PTAX de venda (reais por dólar) por dia publicado; vazio quando não há dado."""
 
     def usd_sell(self, start: date, end: date) -> Mapping[date, Decimal]: ...
+
+
+class UsdBuyRateProvider(Protocol):
+    """PTAX de compra (reais por dólar) por dia publicado; vazio quando não há dado."""
+
+    def usd_buy(self, start: date, end: date) -> Mapping[date, Decimal]: ...
