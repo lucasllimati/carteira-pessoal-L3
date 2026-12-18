@@ -36,7 +36,7 @@ Estão em [`docs/fiscal/duvidas.md`](../fiscal/duvidas.md). Enquanto não houver
 
 | # | Tema | O que falta decidir |
 | --- | --- | --- |
-| 1 | Exterior | Qual PTAX (compra ou venda) e qual data na conversão de custo, venda e dividendos |
+| 1 | Exterior | Confirmar a proposta (fonte lida em 2026-12-18): cotação de venda do BCB na data do fato gerador; imposto pago lá fora pela de compra; custo na data da compra e venda na data da venda |
 | 2 | Proventos | IRRF de 10% sobre dividendos acima de R$ 50 mil/mês e a tributação mínima (Lei 15.270/2025) |
 | 3 | BDR | Como tratar os dividendos de BDR |
 | 5 | Day trade | A ordem dos negócios no mesmo dia e a regra da mesma corretora |
