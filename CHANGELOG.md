@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.84.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.83.3...v1.84.0) (2026-12-18)
+
+
+### Features
+
+* **tax:** compute the annual foreign tax in dollars and reais ([a62f0c0](https://github.com/lucasllimati/carteira-pessoal-L3/commit/a62f0c03106a14e5033cf510ca46fcd475d5f7e3))
+* **tax:** imposto do exterior em dólar e em reais (Lei 14.754/2023) ([30d2787](https://github.com/lucasllimati/carteira-pessoal-L3/commit/30d27870e1cc8dfe9f39fade641ae44c37d29f43))
+
 ## [1.83.3](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.83.2...v1.83.3) (2026-12-17)
 
 
