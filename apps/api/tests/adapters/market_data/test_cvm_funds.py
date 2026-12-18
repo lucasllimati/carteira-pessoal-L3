@@ -34,10 +34,15 @@ def geral_row(cnpj: str, isin: str, day: str = "2026-10-01") -> str:
 
 
 def fundo_row(
-    cnpj: str, admin: str, manager: str, situation: str = "Em Funcionamento Normal"
+    cnpj: str,
+    admin: str,
+    manager: str,
+    situation: str = "Em Funcionamento Normal",
+    name: str = "",
 ) -> str:
     cells = [""] * 21
     cells[1], cells[5], cells[8], cells[17], cells[20] = cnpj, "FII", situation, admin, manager
+    cells[6] = name
     return ";".join(cells)
 
 
@@ -126,15 +131,19 @@ def test_etfs_and_fiagros_come_by_the_cnpj_of_the_fixed_list() -> None:
                 "10.406.511/0001-61",
                 "BANCO BNP PARIBAS BRASIL S/A",
                 "BLACKROCK BRASIL GESTORA DE INVESTIMENTO LTDA",
+                name="FUNDO DE INDICE EXEMPLO",
             ),
         ],
     )
     cvm, _ = provider({**ok(), "registro_fundo_classe.zip": httpx.Response(200, content=fundos)})
 
+    # CNPJ válido (da lista fixa) e a denominação social vão para a ficha do IRPF.
     assert cvm.funds(["BOVA"]).found == {
         "BOVA": FundInfo(
             manager="Blackrock Brasil Gestora de Investimento Ltda",
             administrator="Banco BNP Paribas Brasil S/A",
+            cnpj="10406511000161",
+            name="Fundo de Indice Exemplo",
         )
     }
 
@@ -278,3 +287,24 @@ class Clock:
 
     def __call__(self) -> float:
         return self.now
+
+
+def test_an_alphanumeric_fund_cnpj_keeps_its_letters() -> None:
+    """IN RFB 2.229/2024: CNPJ com letras casa o informe mensal com o cadastro."""
+    geral = zipped(
+        "inf_mensal_fii_geral_2026.csv",
+        [GERAL_HEADER, geral_row("12.ABC.345/01DE-35", "BRLETRCTF001")],
+    )
+    fundos = zipped(
+        "registro_fundo.csv",
+        [FUNDO_HEADER, fundo_row("12.abc.345/01de-35", "ADMINISTRADORA", "GESTORA")],
+    )
+    cvm, _ = provider(
+        {
+            **ok(),
+            "inf_mensal_fii_2026.zip": httpx.Response(200, content=geral),
+            "registro_fundo_classe.zip": httpx.Response(200, content=fundos),
+        }
+    )
+
+    assert cvm.funds(["LETR"]).found["LETR"].cnpj == "12ABC34501DE35"

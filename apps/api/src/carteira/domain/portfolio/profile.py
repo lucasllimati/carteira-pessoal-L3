@@ -23,6 +23,7 @@ MAX_SECTOR = 60
 MAX_SEGMENT = 60
 MAX_MANAGER = 80
 MAX_ADMINISTRATOR = 80
+MAX_LEGAL_NAME = 120  # razão social da empresa ou do fundo (ficha do IRPF)
 _SPACES = re.compile(r"\s+")
 # Controle, formatação invisível, surrogate solto (o JSON aceita "\ud800" e o banco não),
 # uso privado e não atribuído.
@@ -70,6 +71,9 @@ class Industry:
     sector: str
     subsector: str
     segment: str
+    # Ficha do IRPF (só a B3 dá): CNPJ conferido e razão social limpa, ou nada.
+    cnpj: str | None = None
+    company_name: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,6 +98,8 @@ class FundInfo:
 
     manager: str | None
     administrator: str | None
+    cnpj: str | None = None  # ficha do IRPF
+    name: str | None = None  # razão social (denominação na CVM)
 
 
 @dataclass(frozen=True, slots=True)

@@ -6,8 +6,9 @@
     ISIN da cota → CNPJ do fundo (o informe mais recente de cada ISIN). Sem o arquivo do
     ano (janeiro), usa o do ano anterior. ETFs e Fiagros não estão nele: o CNPJ deles vem
     da lista fixa `known_assets.FUND_CNPJS`.
-  - `FI/CAD/DADOS/registro_fundo_classe.zip` → `registro_fundo.csv`: CNPJ → gestor e
-    administrador (o registro "Em Funcionamento Normal" vence os outros).
+  - `FI/CAD/DADOS/registro_fundo_classe.zip` → `registro_fundo.csv`: CNPJ → gestor,
+    administrador e denominação social (o registro "Em Funcionamento Normal" vence os
+    outros). O CNPJ e a denominação vão para a ficha do IRPF.
 - O segmento da CVM é autodeclarado e não bate com o mercado (Logística em fundo de
   papel); por isso só gestora e administrador saem daqui. Setor e segmento vêm da lista
   fixa ou da pessoa.
@@ -34,9 +35,11 @@ from typing import IO
 import httpx
 
 from carteira.adapters.market_data.b3_http import HEADERS, no_cookie_client
+from carteira.domain.portfolio.cnpj import clean_cnpj
 from carteira.domain.portfolio.known_assets import FUND_CNPJS
 from carteira.domain.portfolio.profile import (
     MAX_ADMINISTRATOR,
+    MAX_LEGAL_NAME,
     MAX_MANAGER,
     FundFetch,
     FundInfo,
@@ -55,7 +58,8 @@ INDEX_SECONDS = 86_400.0
 FAILURE_SECONDS = 3_600.0
 _CODE = re.compile(r"[A-Z0-9]{4}")
 _FII_ISIN = re.compile(r"BR([A-Z]{4})CTF[A-Z0-9]{2}[0-9]")
-_DIGITS = re.compile(r"\D")
+# Pontuação fora; letras ficam (CNPJ alfanumérico, IN RFB 2.229/2024).
+_NOT_CNPJ = re.compile(r"[^0-9A-Z]")
 _UPPER_WORDS = frozenset(
     {
         "XP",
@@ -103,6 +107,13 @@ def _name(raw: str, limit: int) -> str | None:
     try:
         cleaned = clean_label(raw, limit)
         return clean_label(pretty_name(cleaned), limit) if cleaned else None
+    except InvalidProfileError:
+        return None
+
+
+def _valid_cnpj(digits: str) -> str | None:
+    try:
+        return clean_cnpj(digits)
     except InvalidProfileError:
         return None
 
@@ -165,7 +176,7 @@ class CvmFundProvider:
         people: dict[str, tuple[bool, FundInfo]] = {}
         rows = self._rows("FI/CAD/DADOS/registro_fundo_classe.zip", "registro_fundo.csv", deadline)
         for row in rows:
-            cnpj = _DIGITS.sub("", row.get("CNPJ_Fundo") or "")
+            cnpj = _NOT_CNPJ.sub("", (row.get("CNPJ_Fundo") or "").upper())
             if cnpj not in wanted:
                 continue
             active = row.get("Situacao") == "Em Funcionamento Normal"
@@ -174,6 +185,8 @@ class CvmFundProvider:
             info = FundInfo(
                 manager=_name(row.get("Gestor") or "", MAX_MANAGER),
                 administrator=_name(row.get("Administrador") or "", MAX_ADMINISTRATOR),
+                cnpj=_valid_cnpj(cnpj),
+                name=_name(row.get("Denominacao_Social") or "", MAX_LEGAL_NAME),
             )
             people[cnpj] = (active, info)
         return {code: people[cnpj][1] for code, cnpj in cnpj_by_code.items() if cnpj in people}
@@ -191,7 +204,7 @@ class CvmFundProvider:
                     day = row.get("Data_Referencia") or ""
                     code = found.group(1)
                     if code not in latest or day >= latest[code][0]:
-                        cnpj = _DIGITS.sub("", row.get("CNPJ_Fundo_Classe") or "")
+                        cnpj = _NOT_CNPJ.sub("", (row.get("CNPJ_Fundo_Classe") or "").upper())
                         latest[code] = (day, cnpj)
             except _CvmError:
                 continue

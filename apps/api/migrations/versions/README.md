@@ -57,3 +57,4 @@ Ao criar uma migração, adicione a linha aqui e atualize `docs/architecture/mod
 | `20261215_0049_share_finance_permission.py` | `0049` | `portfolio_shares.allow_finance` (BOOLEAN, `false` por padrão): ver os totais de Finanças do dono (ADR 0026) |
 | `20261216_0050_exterior_target.py` | `0050` | `portfolios.exterior_target_pct NUMERIC(5,2)` (0 a 100, opcional): meta da carteira no exterior; as carteiras que já existem ficam sem meta |
 | `20261216_0051_contribution_plans.py` | `0051` | `contribution_plans`: quanto a pessoa quer aportar por mês em cada carteira e moeda, uma linha por mudança de plano (`start_month`) |
+| `20261218_0052_asset_profile_cnpj.py` | `0052` | `user_asset_profiles.cnpj` (14 posições) e `legal_name` (razão social, até 120): CNPJ e nome da empresa ou do fundo para a ficha do IRPF; dado público, nulos |

@@ -16,6 +16,8 @@ const profile = (ticker: string, fields: Partial<AssetProfile> = {}): AssetProfi
   administrator: null,
   region: "nacional",
   region_auto: true,
+  cnpj: null,
+  legal_name: null,
   ...fields,
 });
 

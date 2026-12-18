@@ -112,6 +112,8 @@
 | `decimal.test.ts` | Testes Vitest da soma exata (sem erro de ponto flutuante, acima do inteiro seguro, texto inválido recusado) da razão (com empate indo para o par), do percentual com sinal, da divisão por contagem e da % de progresso. |
 | `decimal-table.test.ts` | Tabelas de entradas de `decimal.ts`: `toCents`/`fromCents` (ida e volta, acima do inteiro seguro, recusas), `sumMoney`, `convertMoney`/`isRate` (empate para o par, cotação inválida), `ratio`, `percentOf`, `divideMoney` e `progressPercent`. |
 | `classes.test.ts` | Testes Vitest das metas e da ordem das classes no cadastro de investimentos. Cores das classes sem repetir dentro de uma moeda. |
+| `cnpj.ts` | `formatCnpj`: "11222333000181" → "11.222.333/0001-81" (também com letras); fora do formato, volta como veio. Só exibição: a API valida. |
+| `cnpj.test.ts` | Testes Vitest da pontuação do CNPJ. |
 | `forms.ts` | `parseDecimalInput(texto, casas)`: número digitado vira string decimal para a API, sem passar por `number`. Com vírgula vale o padrão brasileiro ("1.234,56"); com um ponto só é decimal ("0.125", "10.5"); "2.500" e "12.345" são ambíguos e são recusados, e o formulário pede a vírgula (`DECIMAL_HINT`); vários pontos sem vírgula são milhar. `todayIso()` para o valor inicial das datas. |
 | `magic.ts` | Número mágico e metas por ativo: nomes e explicação das bases, filtro, ordem (código, mais perto, menor valor), somas do resumo, texto da etapa que vale e `parseSteps` (etapas digitadas → strings em ordem e sem repetir; em meta, "10.000" é dez mil). `levelMeaning` ("compra N cotas por mês"). |
 | `magic.test.ts` | Testes Vitest de `magic.ts`. |

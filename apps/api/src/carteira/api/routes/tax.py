@@ -32,6 +32,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel, ConfigDict, Field
 
 from carteira.adapters.persistence.repositories import (
+    AssetProfileRepository,
     AssetRepository,
     AuditRepository,
     HoldingRepository,
@@ -44,6 +45,7 @@ from carteira.api.deps import (
     CurrentUserId,
     MainPortfolio,
     Today,
+    asset_profiles,
     assets,
     audit,
     ledger,
@@ -82,6 +84,7 @@ Audit = Annotated[AuditRepository, Depends(audit)]
 Income = Annotated[IncomeRepository, Depends(main_income)]
 Holdings = Annotated[HoldingRepository, Depends(main_holdings)]
 Gate = Annotated[ReportGate, Depends(get_report_gate)]
+Profiles = Annotated[AssetProfileRepository, Depends(asset_profiles)]
 DISCLAIMER = "Confira com um contador; regras podem mudar."
 _HUNDRED = Decimal(100)
 
@@ -562,6 +565,22 @@ def update_opening_losses(
     return LossesSavedOut(comum=saved.comum, fii=saved.fii, disclaimer=DISCLAIMER)
 
 
+class YearRowOut(BaseModel):
+    year: int
+    quantity: str
+    cost: str
+    income: str  # proventos recebidos no ano (reais, sem os estimados)
+
+
+class AssetIncomeOut(BaseModel):
+    """Provento do ativo no ano, já no código da ficha (o mesmo do cartão Rendimentos)."""
+
+    sheet: str | None
+    code: str | None
+    label: str | None
+    amount: str
+
+
 class AssetLineOut(BaseModel):
     ticker: str
     asset_class: str
@@ -575,6 +594,12 @@ class AssetLineOut(BaseModel):
     cost_pending: bool
     estimated: bool
     note: str | None
+    # Ficha do IRPF: do cadastro do ativo (vazio = preencher em Cadastro).
+    cnpj: str | None = None
+    legal_name: str | None = None
+    administrator: str | None = None
+    income: list[AssetIncomeOut] = []
+    history: list[YearRowOut] = []
 
 
 class PendingAssetOut(BaseModel):
@@ -656,7 +681,30 @@ def _group(
     )
 
 
-def _asset_out(item: irpf_cases.AssetLine) -> AssetLineOut:
+def _asset_income(report: irpf_cases.IrpfReport, ticker: str) -> list[AssetIncomeOut]:
+    groups = (
+        (codes.DIVIDENDS, report.dividends),
+        (codes.FII_INCOME, report.fii_income),
+        (codes.JCP, report.jcp),
+        (codes.BONUS_SHARES, report.bonus),
+    )
+    found = []
+    for versions, lines in groups:
+        for line in lines:
+            if line.ticker == ticker:
+                code = codes.declaration_code(versions, report.year)
+                found.append(
+                    AssetIncomeOut(
+                        sheet=code.group if code else None,
+                        code=code.code if code else None,
+                        label=code.label if code else None,
+                        amount=money_out(line.amount),
+                    )
+                )
+    return found
+
+
+def _asset_out(item: irpf_cases.AssetLine, report: irpf_cases.IrpfReport) -> AssetLineOut:
     return AssetLineOut(
         ticker=item.ticker,
         asset_class=item.asset_class.value,
@@ -670,6 +718,19 @@ def _asset_out(item: irpf_cases.AssetLine) -> AssetLineOut:
         cost_pending=item.cost_pending,
         estimated=item.estimated,
         note=item.note,
+        cnpj=item.cnpj,
+        legal_name=item.legal_name,
+        administrator=item.administrator,
+        income=_asset_income(report, item.ticker),
+        history=[
+            YearRowOut(
+                year=row.year,
+                quantity=plain(row.quantity),
+                cost=money_out(row.cost),
+                income=money_out(row.income),
+            )
+            for row in item.history
+        ],
     )
 
 
@@ -696,7 +757,7 @@ def _irpf_out(report: irpf_cases.IrpfReport) -> IrpfOut:
         sources=[
             SourceOut(citation=s.citation, url=s.url) for s in (codes.AJUDA_2026, codes.COST_RULE)
         ],
-        assets=[_asset_out(a) for a in report.assets],
+        assets=[_asset_out(a, report) for a in report.assets],
         pending=[_pending_out(p) for p in report.pending],
         income=IncomeOut(
             dividends=_group(codes.DIVIDENDS, report.dividends, year),
@@ -734,6 +795,7 @@ def irpf(  # noqa: PLR0917 - os repositórios de tudo que vai para a declaraçã
     income_repo: Income,
     holding_repo: Holdings,
     tax_repo: Tax,
+    profile_repo: Profiles,
     today: Today,
     gate: Gate,
     response: Response,
@@ -748,7 +810,15 @@ def irpf(  # noqa: PLR0917 - os repositórios de tudo que vai para a declaraçã
     try:
         with _report_slot(gate, user_id):
             report = irpf_cases.irpf_report(
-                repo, asset_repo, income_repo, holding_repo, tax_repo, user_id, chosen, today
+                repo,
+                asset_repo,
+                income_repo,
+                holding_repo,
+                tax_repo,
+                profile_repo,
+                user_id,
+                chosen,
+                today,
             )
     except (ArithmeticError, DomainError):
         raise HTTPException(

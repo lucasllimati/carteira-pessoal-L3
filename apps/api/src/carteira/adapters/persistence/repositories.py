@@ -1321,6 +1321,12 @@ class TickerAliasRepository:
     def _merge_profile(self, user_id: uuid.UUID, old: str, new: str) -> None:
         source = aliased(AssetProfileRow)
         fields = ("sector", "segment", "manager", "administrator", "region")
+        # CNPJ e razão social andam juntos: os do código novo, ou (sem nenhum) os do antigo.
+        mine = AssetProfileRow.cnpj.is_not(None) | AssetProfileRow.legal_name.is_not(None)
+        pair = {
+            name: case((mine, getattr(AssetProfileRow, name)), else_=getattr(source, name))
+            for name in ("cnpj", "legal_name")
+        }
         self._session.execute(
             update(AssetProfileRow)
             .where(
@@ -1331,8 +1337,11 @@ class TickerAliasRepository:
             )
             .values(
                 {
-                    name: func.coalesce(getattr(AssetProfileRow, name), getattr(source, name))
-                    for name in fields
+                    **{
+                        name: func.coalesce(getattr(AssetProfileRow, name), getattr(source, name))
+                        for name in fields
+                    },
+                    **pair,
                 }
             )
         )
@@ -1453,6 +1462,8 @@ class AssetProfileRepository:
         manager: str | None,
         administrator: str | None,
         region: str | None,
+        cnpj: str | None = None,
+        legal_name: str | None = None,
     ) -> None:
         values = {
             "sector": sector,
@@ -1460,6 +1471,8 @@ class AssetProfileRepository:
             "manager": manager,
             "administrator": administrator,
             "region": region,
+            "cnpj": cnpj,
+            "legal_name": legal_name,
         }
         self._session.execute(
             insert(AssetProfileRow)
@@ -1479,6 +1492,8 @@ class AssetProfileRepository:
         manager: str | None = None,
         administrator: str | None = None,
         region: str | None = None,
+        cnpj: str | None = None,
+        legal_name: str | None = None,
     ) -> None:
         """Sugestão (lista fixa, B3, CVM, Yahoo): preenche só o que está vazio, no próprio SQL
         (uma gravação da pessoa ao mesmo tempo nunca é sobrescrita)."""
@@ -1488,6 +1503,8 @@ class AssetProfileRepository:
             "manager": manager,
             "administrator": administrator,
             "region": region,
+            "cnpj": cnpj,
+            "legal_name": legal_name,
         }
         table = AssetProfileRow.__table__
         statement = insert(AssetProfileRow).values(user_id=user_id, ticker=ticker, **values)

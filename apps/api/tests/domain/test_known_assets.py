@@ -4,6 +4,7 @@ import pytest
 
 from carteira.domain.money import Currency
 from carteira.domain.portfolio.classes import AssetClass
+from carteira.domain.portfolio.cnpj import clean_cnpj
 from carteira.domain.portfolio.known_assets import FUND_CNPJS, KnownAsset, known_asset
 from carteira.domain.portfolio.profile import Region
 
@@ -55,4 +56,6 @@ def test_every_fund_code_has_a_cnpj_with_14_digits() -> None:
     assert FUND_CNPJS["KNCA"] == "41745701000137"
     assert all(len(code) == 4 for code in FUND_CNPJS)
     assert all(len(cnpj) == 14 and cnpj.isdigit() for cnpj in FUND_CNPJS.values())
+    # Vão direto para o cadastro (ficha do IRPF): dígitos verificadores conferidos.
+    assert all(clean_cnpj(cnpj) == cnpj for cnpj in FUND_CNPJS.values())
     assert len(set(FUND_CNPJS.values())) == len(FUND_CNPJS)  # um fundo, um código

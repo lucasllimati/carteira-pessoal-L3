@@ -1,32 +1,33 @@
 import { describe, expect, it } from "vitest";
 
-import { suggestionMessage } from "./profile-editor";
+import type { AssetProfile } from "@/lib/api";
 
-const result = {
-  filled: 0,
-  failed: [],
-  companies_filled: 0,
-  funds_filled: 0,
-  funds_failed: [],
-  known_filled: 0,
+import { pendingDrafts, savedDraft } from "./profile-editor";
+
+const ITEM: AssetProfile = {
+  ticker: "ITSA4",
+  asset_class: "acoes",
+  currency: "BRL",
+  sector: null,
+  segment: null,
+  manager: null,
+  administrator: null,
+  region: "nacional",
+  region_auto: true,
+  cnpj: "11222333000181",
+  legal_name: null,
 };
 
-describe("mensagem do preenchimento automático", () => {
-  it("soma o setor de todas as fontes e conta os fundos da CVM", () => {
-    expect(
-      suggestionMessage({
-        ...result,
-        filled: 2,
-        companies_filled: 1,
-        known_filled: 3,
-        funds_filled: 1,
-      }),
-    ).toBe("6 ativos com setor e segmento. 1 fundo com gestora e administrador da CVM.");
+describe("rascunho do cadastro com CNPJ", () => {
+  it("mostra o CNPJ salvo com a pontuação", () => {
+    expect(savedDraft(ITEM).cnpj).toBe("11.222.333/0001-81");
   });
 
-  it("diz quando não havia nada novo e quem não respondeu", () => {
-    expect(suggestionMessage({ ...result, failed: ["ITSA4"], funds_failed: ["HGLG11"] })).toBe(
-      "Nada novo para preencher. Sem resposta para ITSA4, HGLG11 agora.",
-    );
+  it("o mesmo CNPJ com outra pontuação não conta como mudança", () => {
+    const same = { ...savedDraft(ITEM), cnpj: " 11222333000181 " };
+    const other = { ...savedDraft(ITEM), cnpj: "12.ABC.345/01DE-35" };
+
+    expect(pendingDrafts([ITEM], { ITSA4: same })).toEqual([]);
+    expect(pendingDrafts([ITEM], { ITSA4: other })).toHaveLength(1);
   });
 });

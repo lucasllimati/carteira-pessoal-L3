@@ -1600,7 +1600,17 @@ export type IrpfAsset = {
   estimated: boolean;
   /** Aviso do tipo de ativo (Fiagro, FI-Infra, ETF de renda fixa). */
   note: string | null;
+  /** Do cadastro do ativo; `null` = preencher em Cadastro. */
+  cnpj: string | null;
+  legal_name: string | null;
+  administrator: string | null;
+  /** Proventos do ano nos códigos do cartão Rendimentos (09, 99, 10, 18). */
+  income: { sheet: string | null; code: string | null; label: string | null; amount: string }[];
+  /** Por ano, até o ano pedido: quantidade e custo em 31/12 e proventos recebidos. */
+  history: IrpfYear[];
 };
+
+export type IrpfYear = { year: number; quantity: string; cost: string; income: string };
 
 export type IrpfPending = {
   name: string;
@@ -2027,6 +2037,10 @@ export type AssetProfile = {
   region: "nacional" | "internacional";
   /** A região veio da regra automática (classe e moeda), não de uma escolha. */
   region_auto: boolean;
+  /** CNPJ da empresa ou do fundo (14 posições, sem pontuação), para a ficha do IRPF. */
+  cnpj: string | null;
+  /** Razão social (nome da fonte pagadora na declaração). */
+  legal_name: string | null;
 };
 export type AssetProfileInput = {
   sector: string | null;
@@ -2035,6 +2049,8 @@ export type AssetProfileInput = {
   administrator: string | null;
   /** `null` = automática. */
   region: "nacional" | "internacional" | null;
+  cnpj?: string | null;
+  legal_name?: string | null;
 };
 export type ProfileSuggestion = {
   /** Ações com setor e segmento novos (B3). */

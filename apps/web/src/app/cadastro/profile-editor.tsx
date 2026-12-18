@@ -12,6 +12,7 @@ import { fieldApplies } from "@/lib/distribution";
 import { missingFields } from "@/lib/profile-table";
 import { parseProfilesCsv, profilesCsv } from "@/lib/profile-csv";
 import { count } from "@/lib/plural";
+import { formatCnpj } from "@/lib/cnpj";
 
 import { TickerAliases } from "./ticker-aliases";
 import { BTN_PRIMARY, BTN_SECONDARY } from "@/components/ui";
@@ -40,6 +41,8 @@ export type Draft = {
   segment: string;
   manager: string;
   administrator: string;
+  cnpj: string;
+  legal_name: string;
   region: RegionChoice;
 };
 export type Drafts = Record<string, Draft>;
@@ -49,6 +52,8 @@ const TEXT_FIELDS = [
   ["segment", "Segmento", "segmento", 60],
   ["manager", "Gestora", "gestora", 80],
   ["administrator", "Administrador", "administrador", 80],
+  ["cnpj", "CNPJ", null, 18],
+  ["legal_name", "Razão social", null, 120],
 ] as const;
 
 export function savedDraft(item: AssetProfile): Draft {
@@ -57,12 +62,20 @@ export function savedDraft(item: AssetProfile): Draft {
     segment: item.segment ?? "",
     manager: item.manager ?? "",
     administrator: item.administrator ?? "",
+    cnpj: item.cnpj ? formatCnpj(item.cnpj) : "",
+    legal_name: item.legal_name ?? "",
     region: item.region_auto ? "auto" : item.region,
   };
 }
 
+/** CNPJ igual com outra pontuação ou em minúsculas não é mudança (a API guarda só as 14 posições). */
+const comparable = (key: keyof Draft, value: string) =>
+  key === "cnpj" ? value.replace(/[\s./-]/g, "").toUpperCase() : value.trim();
+
 const sameDraft = (a: Draft, b: Draft) =>
-  (Object.keys(a) as (keyof Draft)[]).every((key) => a[key].trim() === b[key].trim());
+  (Object.keys(a) as (keyof Draft)[]).every(
+    (key) => comparable(key, a[key]) === comparable(key, b[key]),
+  );
 
 /** Rascunhos que mudam algo em relação ao salvo (os iguais não contam). */
 export function pendingDrafts(items: AssetProfile[], drafts: Drafts): [AssetProfile, Draft][] {
@@ -75,9 +88,9 @@ export function pendingDrafts(items: AssetProfile[], drafts: Drafts): [AssetProf
 export function suggestionMessage(result: api.ProfileSuggestion): string {
   const sectors = result.filled + result.companies_filled + result.known_filled;
   const parts: string[] = [];
-  if (sectors > 0) parts.push(`${count(sectors, "ativo")} com setor e segmento.`);
+  if (sectors > 0) parts.push(`${count(sectors, "ativo")} com cadastro completado.`);
   if (result.funds_filled > 0) {
-    parts.push(`${count(result.funds_filled, "fundo")} com gestora e administrador da CVM.`);
+    parts.push(`${count(result.funds_filled, "fundo")} com dados da CVM.`);
   }
   if (parts.length === 0) parts.push("Nada novo para preencher.");
   const failed = [...result.failed, ...result.funds_failed];
@@ -89,8 +102,10 @@ type Field = (typeof TEXT_FIELDS)[number][0];
 
 /** Gestora e administrador só onde valem; o que já foi escrito continua editável. */
 function editable(item: AssetProfile, field: Field, value: string): boolean {
-  if (field === "sector" || field === "segment") return true;
-  return fieldApplies(item.asset_class, field) || value !== "";
+  if (field === "manager" || field === "administrator") {
+    return fieldApplies(item.asset_class, field) || value !== "";
+  }
+  return true;
 }
 
 /**
@@ -178,6 +193,8 @@ export function ProfileEditor({
           segment: draft.segment.trim() || null,
           manager: draft.manager.trim() || null,
           administrator: draft.administrator.trim() || null,
+          cnpj: draft.cnpj.trim() || null,
+          legal_name: draft.legal_name.trim() || null,
           region: draft.region === "auto" ? null : draft.region,
         })),
       );
@@ -204,6 +221,8 @@ export function ProfileEditor({
         segment: draft.segment || null,
         manager: draft.manager || null,
         administrator: draft.administrator || null,
+        cnpj: draft.cnpj || null,
+        legal_name: draft.legal_name || null,
         region: draft.region === "auto" ? item.region : draft.region,
         region_auto: draft.region === "auto",
       };
@@ -243,6 +262,8 @@ export function ProfileEditor({
         manager: row.manager === undefined ? base.manager : (row.manager ?? ""),
         administrator:
           row.administrator === undefined ? base.administrator : (row.administrator ?? ""),
+        cnpj: row.cnpj === undefined ? base.cnpj : (row.cnpj ?? ""),
+        legal_name: row.legal_name === undefined ? base.legal_name : (row.legal_name ?? ""),
         region: row.region === undefined ? base.region : (row.region ?? "auto"),
       };
     }
@@ -398,7 +419,7 @@ export function ProfileEditor({
                       </span>
                     )}
                   </legend>
-                  <div className="grid grid-cols-1 gap-2 @md:grid-cols-2 @3xl:grid-cols-5">
+                  <div className="grid grid-cols-1 gap-2 @md:grid-cols-2 @3xl:grid-cols-4">
                     {TEXT_FIELDS.map(([key, label, list, max]) =>
                       editable(item, key, draft[key]) ? (
                         <label key={key} className="flex flex-col gap-1 text-xs">
@@ -406,7 +427,7 @@ export function ProfileEditor({
                           <input
                             value={draft[key]}
                             maxLength={max}
-                            list={`${listId}-${list}`}
+                            list={list ? `${listId}-${list}` : undefined}
                             onChange={(event) => update({ [key]: event.target.value })}
                             className={FIELD}
                           />

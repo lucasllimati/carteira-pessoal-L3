@@ -15,6 +15,7 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from carteira.adapters.persistence.models import AssetProfileRow
 from carteira.adapters.persistence.repositories import (
     AssetProfileRepository,
     AssetRepository,
@@ -26,10 +27,12 @@ from carteira.application.holdings import looks_like_account
 from carteira.domain.ledger import LedgerEntry, normalize_ticker
 from carteira.domain.money import Currency
 from carteira.domain.portfolio.classes import AssetClass
-from carteira.domain.portfolio.known_assets import known_asset
+from carteira.domain.portfolio.cnpj import clean_cnpj
+from carteira.domain.portfolio.known_assets import FUND_CNPJS, known_asset
 from carteira.domain.portfolio.position import build_portfolio
 from carteira.domain.portfolio.profile import (
     MAX_ADMINISTRATOR,
+    MAX_LEGAL_NAME,
     MAX_MANAGER,
     MAX_SECTOR,
     MAX_SEGMENT,
@@ -58,6 +61,8 @@ class ProfileView:
     administrator: str | None
     region: Region
     region_auto: bool
+    cnpj: str | None = None
+    legal_name: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,6 +75,8 @@ class ProfileInput:
     manager: str | None = None
     administrator: str | None = None
     region: Region | None = None  # nula = automática
+    cnpj: str | None = None
+    legal_name: str | None = None
 
 
 MAX_BATCH = 300
@@ -111,6 +118,8 @@ def list_profiles(
                 administrator=row.administrator if row else None,
                 region=chosen or default_region(asset_class, currency),
                 region_auto=chosen is None,
+                cnpj=row.cnpj if row else None,
+                legal_name=row.legal_name if row else None,
             )
         )
     return views
@@ -123,12 +132,22 @@ def _cleaned(item: ProfileInput) -> dict[str, str | None]:
         "Segmento": clean_label(item.segment, MAX_SEGMENT),
         "Gestora": clean_label(item.manager, MAX_MANAGER),
         "Administrador": clean_label(item.administrator, MAX_ADMINISTRATOR),
+        "Razão social": clean_label(item.legal_name, MAX_LEGAL_NAME),
     }
     for field_name, value in texts.items():
         if value and looks_like_account(value):
             msg = f"{code}, {field_name}: não use número de conta, cartão ou CPF."
             raise InvalidProfileError(msg)
-    return {"ticker": code, **texts, "region": item.region.value if item.region else None}
+    try:
+        cnpj = clean_cnpj(item.cnpj)
+    except InvalidProfileError as exc:
+        raise InvalidProfileError(f"{code}: {exc}") from None
+    return {
+        "ticker": code,
+        **texts,
+        "CNPJ": cnpj,
+        "region": item.region.value if item.region else None,
+    }
 
 
 def save_profiles(
@@ -167,6 +186,8 @@ def save_profiles(
             manager=values["Gestora"],
             administrator=values["Administrador"],
             region=values["region"],
+            cnpj=values["CNPJ"],
+            legal_name=values["Razão social"],
         )
     codes = [values["ticker"] or "" for values in cleaned]
     if codes:
@@ -207,7 +228,7 @@ def funds_lacking_registry(
     profiles: AssetProfileRepository,
     user_id: uuid.UUID,
 ) -> dict[str, str]:
-    """FIIs e ETFs em reais ainda sem gestora ou administrador, com o código de 4 letras que
+    """FIIs e ETFs em reais ainda sem gestora, administrador ou CNPJ, com o código de 4 letras que
     vai à CVM (o código inteiro volta na resposta de quem falhou): sem nenhum, a CVM nem é
     consultada."""
     rows = profiles.list_rows(user_id)
@@ -216,7 +237,7 @@ def funds_lacking_registry(
         for ticker, (found, currency) in _classes(ledger, assets, user_id).items()
         if found in _REGISTERED
         and currency is Currency.BRL
-        and not ((row := rows.get(ticker)) and row.manager and row.administrator)
+        and not ((row := rows.get(ticker)) and row.manager and row.administrator and row.cnpj)
     }
 
 
@@ -235,6 +256,38 @@ def companies_lacking_sector(
     }
 
 
+def _registry(
+    row: AssetProfileRow | None, cnpj: str | None, name: str | None
+) -> dict[str, str | None]:
+    """CNPJ e razão social da fonte só como par coerente: se a pessoa já tem outro CNPJ,
+    nenhum dos dois entra (a razão social seria de outra empresa)."""
+    if row and row.cnpj and row.cnpj != cnpj:
+        return {"cnpj": None, "legal_name": None}
+    return {"cnpj": cnpj, "legal_name": name}
+
+
+def _adds(row: AssetProfileRow | None, values: dict[str, str | None]) -> bool:
+    """Algum campo vazio da linha ganharia valor (o `fill` só preenche o vazio)."""
+    return any(value and not (row and getattr(row, name)) for name, value in values.items())
+
+
+def stocks_lacking_cnpj(
+    ledger: LedgerRepository,
+    assets: AssetRepository,
+    profiles: AssetProfileRepository,
+    user_id: uuid.UUID,
+) -> set[str]:
+    """Ações em reais sem CNPJ ou razão social (a B3 dá os dois, com o setor)."""
+    rows = profiles.list_rows(user_id)
+    return {
+        ticker
+        for ticker, (found, currency) in _classes(ledger, assets, user_id).items()
+        if found is AssetClass.ACOES
+        and currency is Currency.BRL
+        and not ((row := rows.get(ticker)) and row.cnpj and row.legal_name)
+    }
+
+
 def apply_funds(  # noqa: PLR0917 - repositórios e a resposta da CVM
     ledger: LedgerRepository,
     assets: AssetRepository,
@@ -243,23 +296,36 @@ def apply_funds(  # noqa: PLR0917 - repositórios e a resposta da CVM
     user_id: uuid.UUID,
     fetched: FundFetch,
 ) -> int:
-    """Preenche só a gestora e o administrador vazios dos FIIs e ETFs (CVM). Quantos."""
+    """Preenche só a gestora, o administrador, o CNPJ e a razão social vazios dos FIIs e
+    ETFs (CVM). Quantos."""
     rows = profiles.list_rows(user_id)
     filled = 0
     for ticker, (asset_class, currency) in sorted(_classes(ledger, assets, user_id).items()):
         if asset_class not in _REGISTERED or currency is not Currency.BRL:
             continue
         fund = fetched.found.get(ticker[:_CODE_LENGTH])
-        if fund is None or not (fund.manager or fund.administrator):
+        if fund is None or not (fund.manager or fund.administrator or fund.cnpj):
             continue
         row = rows.get(ticker)
-        if row and row.manager and row.administrator:
+        values = {
+            "manager": fund.manager,
+            "administrator": fund.administrator,
+            **_registry(row, fund.cnpj, fund.name),
+        }
+        if not _adds(row, values):
             continue
-        profiles.fill(user_id, ticker, manager=fund.manager, administrator=fund.administrator)
+        profiles.fill(user_id, ticker, **values)
         filled += 1
     if filled:
         audit.record(user_id, "asset.profiles_suggested", f"CVM: {filled} fundo(s) com gestora")
     return filled
+
+
+def _known_cnpj(ticker: str, asset_class: AssetClass, currency: Currency) -> str | None:
+    """CNPJ dos ETFs e Fiagros da lista fixa (os FIIs vêm da CVM)."""
+    if currency is not Currency.BRL or asset_class not in _REGISTERED:
+        return None
+    return FUND_CNPJS.get(ticker[:_CODE_LENGTH])
 
 
 def apply_known(
@@ -269,8 +335,9 @@ def apply_known(
     audit: AuditRepository,
     user_id: uuid.UUID,
 ) -> int:
-    """Setor, segmento, gestora e região dos ativos da lista fixa (`known_assets`: FIIs,
-    Fiagros, ETFs e cripto), só no que está vazio. Quantos ganharam alguma coisa."""
+    """Setor, segmento, gestora, região e CNPJ (ETFs e Fiagros) dos ativos da lista fixa
+    (`known_assets`: FIIs, Fiagros, ETFs e cripto), só no que está vazio. Quantos ganharam
+    alguma coisa."""
     rows = profiles.list_rows(user_id)
     filled = 0
     for ticker, (asset_class, currency) in sorted(_classes(ledger, assets, user_id).items()):
@@ -282,6 +349,7 @@ def apply_known(
             "segment": known.segment,
             "manager": known.manager,
             "region": known.region.value if known.region else None,
+            "cnpj": _known_cnpj(ticker, asset_class, currency),
         }
         row = rows.get(ticker)
         if row and all(getattr(row, name) or not value for name, value in values.items()):
@@ -322,16 +390,32 @@ def apply_industries(  # noqa: PLR0917 - repositórios e a resposta da B3
     user_id: uuid.UUID,
     fetched: IndustryFetch,
 ) -> int:
-    """Setor e segmento das ações pela B3 (código de 4 letras), só no que está vazio."""
+    """Setor, segmento, CNPJ e razão social das ações pela B3 (código de 4 letras), só no
+    que está vazio."""
     if not fetched.found:
         return 0
-    lacking = companies_lacking_sector(ledger, assets, profiles, user_id)
+    lacking = {
+        ticker
+        for ticker, (found, _) in companies_lacking_sector(
+            ledger, assets, profiles, user_id
+        ).items()
+        if found is AssetClass.ACOES
+    } | stocks_lacking_cnpj(ledger, assets, profiles, user_id)
+    rows = profiles.list_rows(user_id)
     filled = 0
-    for ticker, (asset_class, _) in sorted(lacking.items()):
+    for ticker in sorted(lacking):
         industry = fetched.found.get(ticker[:_CODE_LENGTH])
-        if asset_class is not AssetClass.ACOES or industry is None:
+        if industry is None:
             continue
-        profiles.fill(user_id, ticker, sector=industry.sector, segment=industry.segment)
+        row = rows.get(ticker)
+        values = {
+            "sector": industry.sector,
+            "segment": industry.segment,
+            **_registry(row, industry.cnpj, industry.company_name),
+        }
+        if not _adds(row, values):
+            continue  # a B3 não trouxe nada novo: não conta nem grava
+        profiles.fill(user_id, ticker, **values)
         filled += 1
     if filled:
         audit.record(user_id, "asset.profiles_suggested", f"B3: {filled} ativo(s) com setor")
