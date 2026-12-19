@@ -4,6 +4,8 @@ import type { NoteLine, NotesPreview } from "./api";
 import {
   assignments,
   batchLimit,
+  missingSummary,
+  missingText,
   choose,
   defaultChoices,
   needsAttention,
@@ -23,6 +25,7 @@ function line(status: NoteLine["status"], ...trades: string[]): NoteLine {
     value: "100.00",
     fee: "1.00",
     status,
+    reason: status === "missing" ? "no_trades" : null,
     trade_ids: trades,
     previous_trade_id: null,
   };
@@ -147,5 +150,74 @@ describe("IRRF da nota", () => {
   it("não diz nada de uma compra ou de uma nota sem a linha", () => {
     expect(withheldText(note("0.00", true, "buy"), "R$ 0,00")).toBeNull();
     expect(withheldText(note("0.00", false), "R$ 0,00")).toBeNull();
+  });
+});
+
+describe("por que a linha ficou sem lançamento", () => {
+  const line = (reason: NoteLine["reason"]): NoteLine => ({
+    side: "buy",
+    ticker: "HGBS11",
+    title: "FII HEDGEBS HGBS11 CI",
+    quantity: "3",
+    price: "174.50",
+    value: "523.50",
+    fee: "0.15",
+    status: "missing",
+    reason,
+    trade_ids: [],
+    previous_trade_id: null,
+  });
+  const days = { trade_date: "2025-02-10", settlement_date: "2025-02-12" };
+
+  it("sem negócio nos dias: diz as datas e manda importar o Excel da B3", () => {
+    const text = missingText(line("no_trades"), days, false);
+    expect(text).toContain("10/02/2025");
+    expect(text).toContain("12/02/2025");
+    expect(text).toContain("Excel da B3");
+  });
+
+  it("sem o ativo: diz qual compra falta", () => {
+    expect(missingText(line("no_asset"), days, false)).toContain("nenhuma compra de HGBS11");
+  });
+
+  it("quantidade ou preço diferente: mostra o da nota e respeita ocultar valores", () => {
+    expect(missingText(line("different"), days, false)).toMatch(/3 a R\$\s174,50/);
+    expect(missingText(line("different"), days, true)).not.toContain("174,50");
+  });
+
+  it("sem código na nota, não põe nome de ativo na frase", () => {
+    const loose = { ...line("different"), ticker: null };
+    const text = missingText(loose, days, false);
+    expect(text).toMatch(/^Há compra nesses dias, mas não de 3/);
+    expect(text).not.toContain("HEDGEBS");
+  });
+
+  it("já usado por outra linha: pede para conferir nota repetida", () => {
+    expect(missingText(line("taken"), days, false)).toContain("outra linha");
+  });
+
+  it("nada casou e nada havia nos dias: um aviso só para o envio inteiro", () => {
+    const note = (trade_date: string, reason: NoteLine["reason"]) => ({
+      key: trade_date,
+      file: 0,
+      number: "1",
+      trade_date,
+      settlement_date: trade_date,
+      costs: "0",
+      withheld: "0",
+      withheld_retained: false,
+      applied: false,
+      lines: [line(reason)],
+    });
+    const preview = (reasons: NoteLine["reason"][]): NotesPreview => ({
+      files: [],
+      notes: reasons.map((r, i) => note(`2025-0${i + 1}-10`, r)),
+      trades: [],
+      errors: [],
+    });
+    const text = missingSummary(preview(["no_trades", "no_trades"]));
+    expect(text).toContain("10/01/2025");
+    expect(text).toContain("10/02/2025");
+    expect(missingSummary(preview(["no_trades", "different"]))).toBeNull();
   });
 });

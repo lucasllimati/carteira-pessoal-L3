@@ -1,5 +1,6 @@
 /** Escolhas da tela de nota de corretagem: que lançamento recebe as taxas de cada linha. */
 import type { NoteAssignment, NoteLine, NotePreview, NotesPreview } from "./api";
+import { formatDate, formatMoney, formatQuantity } from "./format";
 
 /** Por linha (`nota:índice`), o id do lançamento; vazio = não aplicar. */
 export type Choices = Record<string, string>;
@@ -106,4 +107,39 @@ export function withheldText(
   return note.withheld_retained
     ? `IRRF retido: ${amount} (imposto adiantado: não entra no preço médio e abate o IR).`
     : `IRRF impresso: ${amount}. A nota não confirma que ele foi retido (não saiu do líquido, ou passa do que a lei manda reter), então a tela Imposto segue com a estimativa.`;
+}
+
+/** O que dizer de uma linha sem lançamento, pelo motivo que a API mandou. */
+export function missingText(
+  line: NoteLine,
+  note: Pick<NotePreview, "trade_date" | "settlement_date">,
+  hidden: boolean,
+): string {
+  // Sem código na nota, o casamento aceita qualquer ativo: não dá para nomear o da carteira.
+  const kind = line.side === "buy" ? "compra" : "venda";
+  const what = line.ticker ? `${kind} de ${line.ticker}` : kind;
+  const days =
+    note.settlement_date === note.trade_date
+      ? formatDate(note.trade_date)
+      : `${formatDate(note.trade_date)} (pregão) nem em ${formatDate(note.settlement_date)} (liquidação)`;
+  switch (line.reason) {
+    case "no_trades":
+      return `A carteira em uso não tem nenhuma compra ou venda em ${days}. Importe o Excel da B3 desse período nesta carteira e leia a nota de novo.`;
+    case "no_asset":
+      return `Nesses dias a carteira tem outros negócios, mas nenhuma ${what}. Ela pode estar em outra carteira ou faltar no Excel da B3.`;
+    case "different":
+      return `Há ${what} nesses dias, mas não de ${formatQuantity(line.quantity, hidden)} a ${formatMoney(line.price, "BRL", hidden)}, como na nota. Confira o lançamento em Compras e vendas.`;
+    case "taken":
+      return "O lançamento que serviria já ficou com outra linha ou outra nota. Confira se a nota não está repetida.";
+    default:
+      return "Não achei este negócio na carteira. Importe o Excel da B3 desse período e leia a nota de novo.";
+  }
+}
+
+/** Nada casou e a carteira não tinha negócio em nenhum dos dias: um aviso para o envio todo. */
+export function missingSummary(preview: NotesPreview): string | null {
+  const lines = preview.notes.flatMap((note) => note.lines);
+  if (lines.length === 0 || lines.some((line) => line.reason !== "no_trades")) return null;
+  const days = preview.notes.map((note) => note.trade_date).sort();
+  return `Nenhum negócio destas notas está na carteira em uso. Importe primeiro o Excel da B3 (Movimentação ou Negociação) de ${formatDate(days[0])} a ${formatDate(days[days.length - 1])} nesta carteira, ou troque para a carteira certa, e leia as notas de novo.`;
 }

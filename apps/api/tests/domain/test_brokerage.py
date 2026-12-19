@@ -11,6 +11,7 @@ from carteira.domain.brokerage import (
     BrokerageNote,
     Known,
     MatchStatus,
+    MissingReason,
     NoteTrade,
     TooManyAlikeError,
     apportion,
@@ -201,3 +202,57 @@ def test_the_withholding_of_a_note_is_shared_by_its_sales_only(
     found = apportion_withholding(note)
 
     assert found == [None if s is None else Decimal(s) for s in shares]
+
+
+def test_a_missing_line_says_the_wallet_has_nothing_on_those_days() -> None:
+    """Sem nenhum negócio nos dias da nota: falta importar o período (ou é outra carteira)."""
+    [found] = match_trades(
+        [trade("100", "10.00")],
+        [known("a", "100", "10.00", day=date(2026, 3, 11))],
+        PREGAO,
+        LIQUIDA,
+    )
+
+    assert (found.status, found.reason) == (MatchStatus.MISSING, MissingReason.NO_TRADES)
+
+
+def test_a_missing_line_says_there_is_no_such_asset_on_those_days() -> None:
+    lines = [trade("100", "10.00", ticker="HGBS11")]
+
+    [found] = match_trades(lines, [known("a", "100", "10.00", ticker="ITSA4")], PREGAO, LIQUIDA)
+
+    assert found.reason is MissingReason.NO_ASSET
+
+
+def test_the_other_side_counts_as_no_such_asset() -> None:
+    lines = [trade("100", "10.00", ticker="ITSA4")]
+    sale = known("a", "100", "10.00", side=TradeSide.SELL)
+
+    [found] = match_trades(lines, [sale], PREGAO, LIQUIDA)
+
+    assert found.reason is MissingReason.NO_ASSET
+
+
+def test_a_missing_line_says_quantity_or_price_differ() -> None:
+    lines = [trade("100", "10.00", ticker="ITSA4")]
+
+    [found] = match_trades(lines, [known("a", "90", "10.00")], PREGAO, LIQUIDA)
+
+    assert found.reason is MissingReason.DIFFERENT
+
+
+def test_a_missing_line_says_the_trade_went_to_another_line() -> None:
+    """Duas linhas iguais e um lançamento só: a segunda fica sem, porque o único já foi usado."""
+    lines = [trade("100", "10.00", ticker="ITSA4"), trade("100", "10.00", ticker="ITSA4")]
+
+    found = match_trades(lines, [known("a", "100", "10.00")], PREGAO, LIQUIDA)
+
+    assert [m.reason for m in found] == [None, MissingReason.TAKEN]
+
+
+def test_a_trade_taken_by_another_note_does_not_match_and_explains_why() -> None:
+    lines = [trade("100", "10.00", ticker="ITSA4")]
+
+    [found] = match_trades(lines, [known("a", "100", "10.00")], PREGAO, LIQUIDA, taken={"a"})
+
+    assert (found.status, found.reason) == (MatchStatus.MISSING, MissingReason.TAKEN)
