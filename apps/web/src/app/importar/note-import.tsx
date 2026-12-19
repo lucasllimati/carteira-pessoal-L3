@@ -11,7 +11,9 @@ import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import type { NoteLine, NotePreview, NotesPreview, NoteTradeOption, SavedNote } from "@/lib/api";
 import {
+  adjustText,
   applyLabel,
+  canAdjust,
   assignments,
   batchLimit,
   choose,
@@ -24,10 +26,13 @@ import {
   missingSummary,
   missingText,
   needsAttention,
+  pendingText,
   readable,
   takenElsewhere,
   tally,
+  unhandled,
   withheldText,
+  type Adjusts,
   type Choices,
   type Launch,
   type Launches,
@@ -36,7 +41,13 @@ import { formatDate, formatMoney, formatQuantity } from "@/lib/format";
 import { count as quantity, pick } from "@/lib/plural";
 import { CARD, ROW_ACTION } from "@/components/ui";
 
-type Loaded = { files: File[]; preview: NotesPreview; choices: Choices; launches: Launches };
+type Loaded = {
+  files: File[];
+  preview: NotesPreview;
+  choices: Choices;
+  launches: Launches;
+  adjusts: Adjusts;
+};
 
 const SAVED_SHOWN = 8; // as demais notas aplicadas ficam atrás de "Mostrar todas"
 const COLLAPSE_FROM = 4; // a partir daqui, nota sem pendência vem fechada
@@ -53,7 +64,11 @@ function appliedMessage(done: api.NotesApplied, unread: string[]): string {
     done.created > 0
       ? ` ${quantity(done.created, "negócio lançado", "negócios lançados")} pela nota, já com as taxas.`
       : "";
-  return `Taxas de ${quantity(done.notes, "nota")} gravadas em ${quantity(done.trades, "lançamento")}.${created}${moved}${kept}${left}`;
+  const adjusted =
+    done.adjusted > 0
+      ? ` ${quantity(done.adjusted, "lançamento ficou", "lançamentos ficaram")} com a quantidade e o preço da nota.`
+      : "";
+  return `Taxas de ${quantity(done.notes, "nota")} gravadas em ${quantity(done.trades, "lançamento")}.${created}${adjusted}${moved}${kept}${left}`;
 }
 
 function undoneMessage(done: api.NoteUndone): string {
@@ -103,13 +118,14 @@ export function NoteImport() {
         preview,
         choices: defaultChoices(preview),
         launches: defaultLaunches(preview),
+        adjusts: {},
       });
     });
   }
 
   function apply() {
     if (!loaded) return;
-    const chosen = assignments(loaded.preview, loaded.choices, loaded.launches);
+    const chosen = assignments(loaded.preview, loaded.choices, loaded.launches, loaded.adjusts);
     void run("Gravando…", async () => {
       const done = await api.applyNotes(readable(loaded.files, loaded.preview), password, chosen);
       const unread = loaded.files.filter((_, index) => loaded.preview.files[index]?.error);
@@ -218,7 +234,12 @@ export function NoteImport() {
           onLaunch={(key, launch) =>
             setLoaded({ ...loaded, launches: { ...loaded.launches, [key]: launch } })
           }
-          onLaunchAll={() => setLoaded({ ...loaded, launches: launchAll(loaded.launches) })}
+          onAdjust={(key, on) =>
+            setLoaded({ ...loaded, adjusts: { ...loaded.adjusts, [key]: on } })
+          }
+          onLaunchAll={() =>
+            setLoaded({ ...loaded, launches: launchAll(loaded.launches, loaded.choices) })
+          }
           onApply={apply}
         />
       )}
@@ -238,6 +259,7 @@ function Preview({
   busy,
   onChoose,
   onLaunch,
+  onAdjust,
   onLaunchAll,
   onApply,
 }: {
@@ -246,16 +268,20 @@ function Preview({
   busy: boolean;
   onChoose: (note: string, index: number, trade: string) => void;
   onLaunch: (key: string, launch: Launch) => void;
+  onAdjust: (key: string, on: boolean) => void;
   onLaunchAll: () => void;
   onApply: () => void;
 }) {
-  const { preview, choices, launches, files } = loaded;
+  const { preview, choices, launches, adjusts, files } = loaded;
   const trades = new Map(preview.trades.map((trade) => [trade.id, trade]));
-  const chosen = assignments(preview, choices, launches);
+  const chosen = assignments(preview, choices, launches, adjusts);
   const count = new Set(chosen.flatMap((item) => ("trade_id" in item ? [item.trade_id] : []))).size;
   const launched = chosen.filter((item) => "ticker" in item).length;
-  const problem = launchProblem(launches);
-  const waiting = Object.values(launches).filter((item) => !item.on).length;
+  const problem = launchProblem(launches, choices);
+  const waiting = unhandled(launches, choices);
+  const rights = preview.notes
+    .flatMap((note) => note.lines)
+    .filter((line) => line.reason === "rights").length;
   const several = files.length > 1;
   const name = (index: number) => files[index]?.name ?? `Arquivo ${index + 1}`;
   const lines = (note: NotePreview) => (
@@ -270,9 +296,11 @@ function Preview({
           value={choices[lineKey(note.key, index)] ?? ""}
           taken={takenElsewhere(preview, choices, note.key, index)}
           launch={launches[lineKey(note.key, index)]}
+          adjust={adjusts[lineKey(note.key, index)] ?? false}
           hidden={hidden}
           onChoose={(trade) => onChoose(note.key, index, trade)}
           onLaunch={(launch) => onLaunch(lineKey(note.key, index), launch)}
+          onAdjust={(on) => onAdjust(lineKey(note.key, index), on)}
         />
       ))}
     </ul>
@@ -283,6 +311,13 @@ function Preview({
       {missingSummary(preview) && (
         <p role="status" className="bg-warn-bg text-warn-ink rounded-lg p-3 text-sm font-medium">
           {missingSummary(preview)}
+        </p>
+      )}
+      {rights > 0 && (
+        <p className="border-line rounded-xl border p-3 text-sm">
+          {quantity(rights, "negócio é", "negócios são")} de direito ou recibo de subscrição, que a
+          carteira ainda não guarda. As notas entram sem {rights === 1 ? "ele" : "eles"} e ficam
+          marcadas como pendentes na lista abaixo.
         </p>
       )}
       {waiting > 0 && (
@@ -428,9 +463,11 @@ function LineRow({
   value,
   taken,
   launch,
+  adjust,
   hidden,
   onChoose,
   onLaunch,
+  onAdjust,
 }: {
   line: NoteLine;
   note: NotePreview;
@@ -439,9 +476,11 @@ function LineRow({
   value: string;
   taken: Set<string>;
   launch: Launch | undefined;
+  adjust: boolean;
   hidden: boolean;
   onChoose: (trade: string) => void;
   onLaunch: (launch: Launch) => void;
+  onAdjust: (on: boolean) => void;
 }) {
   const hintId = useId();
   const nearId = useId();
@@ -465,7 +504,22 @@ function LineRow({
           <p className="bg-warn-bg text-warn-ink rounded-lg p-2">
             {missingText(line, note, hidden)}
           </p>
-          {launch && <LaunchControl line={line} side={side} launch={launch} onLaunch={onLaunch} />}
+          {options.length > 0 && (
+            <LinkControl
+              line={line}
+              side={side}
+              options={options}
+              value={value}
+              taken={taken}
+              adjust={adjust}
+              hidden={hidden}
+              onChoose={onChoose}
+              onAdjust={onAdjust}
+            />
+          )}
+          {launch && !value && (
+            <LaunchControl line={line} side={side} launch={launch} onLaunch={onLaunch} />
+          )}
         </div>
       ) : (
         <div className="flex min-w-0 flex-col gap-1.5">
@@ -512,6 +566,77 @@ function LineRow({
         </div>
       )}
     </li>
+  );
+}
+
+/** Linha com outra quantidade ou preço: ligar a um lançamento perto e, se a pessoa marcar,
+ * corrigi-lo com os valores da nota. */
+function LinkControl({
+  line,
+  side,
+  options,
+  value,
+  taken,
+  adjust,
+  hidden,
+  onChoose,
+  onAdjust,
+}: {
+  line: NoteLine;
+  side: string;
+  options: NoteTradeOption[];
+  value: string;
+  taken: Set<string>;
+  adjust: boolean;
+  hidden: boolean;
+  onChoose: (trade: string) => void;
+  onAdjust: (on: boolean) => void;
+}) {
+  const changeId = useId();
+  const what = `${side.toLowerCase()} de ${line.title}`;
+  const selected = options.find((trade) => trade.id === value);
+  const change = selected ? adjustText(line, selected, hidden) : null;
+  const fixable = selected ? canAdjust(line, selected) : false;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label className={LABEL}>
+        <span>
+          Ligar a um lançamento<span className="sr-only"> ({what})</span>
+        </span>
+        <select value={value} onChange={(event) => onChoose(event.target.value)} className={FIELD}>
+          <option value="">Não ligar</option>
+          {options.map((trade) => (
+            <option key={trade.id} value={trade.id} disabled={taken.has(trade.id)}>
+              {tradeLabel(trade, hidden)}
+            </option>
+          ))}
+        </select>
+      </label>
+      {change && !fixable && (
+        <p className="text-muted text-xs">
+          Sem o código do ativo na nota, o lançamento só recebe as taxas. Se a quantidade ou o preço
+          estiverem errados, corrija em Compras e vendas.
+        </p>
+      )}
+      {change && fixable && (
+        <>
+          <label className="flex min-h-11 items-center gap-2 font-medium">
+            <input
+              type="checkbox"
+              checked={adjust}
+              onChange={(event) => onAdjust(event.target.checked)}
+              aria-describedby={changeId}
+              className="size-4"
+            />
+            Usar a quantidade e o preço da nota
+            <span className="sr-only"> ({what})</span>
+          </label>
+          <p id={changeId} className="text-muted text-xs">
+            {adjust ? change : "Sem marcar, o lançamento só recebe as taxas."}
+          </p>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -582,8 +707,29 @@ function SavedNotes({
   onUndo: (note: SavedNote) => void;
 }) {
   const [all, setAll] = useState(false);
+  const pending = notes.filter((note) => note.left_out > 0);
   return (
     <div className="flex flex-col gap-2">
+      {pending.length > 0 && (
+        <section
+          aria-labelledby="notes-pending"
+          className="bg-warn-bg text-warn-ink flex flex-col gap-1 rounded-xl p-3 text-sm"
+        >
+          <h3 id="notes-pending" className="font-semibold">
+            Pendências das notas ({pending.length})
+          </h3>
+          <ul className="flex flex-col gap-1">
+            {pending.map((note) => (
+              <li key={note.id}>
+                <span className="font-medium">
+                  Nota {note.number}, pregão {formatDate(note.trade_date)}:
+                </span>{" "}
+                {pendingText(note)}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <h3 className="text-sm font-semibold">Notas aplicadas ({notes.length})</h3>
       <ul className="divide-line border-line divide-y rounded-xl border">
         {(all ? notes : notes.slice(0, SAVED_SHOWN)).map((note) => (
@@ -591,6 +737,12 @@ function SavedNotes({
             <span className="min-w-0 flex-1">
               <span className="block font-medium">
                 Nota {note.number}, pregão {formatDate(note.trade_date)}
+                {note.left_out > 0 && (
+                  <span className="text-warn-ink">
+                    {" "}
+                    * {quantity(note.left_out, "negócio de fora", "negócios de fora")}
+                  </span>
+                )}
               </span>
               <span className="text-muted block text-xs">
                 Taxas {formatMoney(note.costs, "BRL", hidden)} em{" "}

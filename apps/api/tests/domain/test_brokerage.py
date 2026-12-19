@@ -18,6 +18,7 @@ from carteira.domain.brokerage import (
     apportion,
     apportion_withholding,
     earlier_picks,
+    is_subscription_right,
     match_trades,
 )
 from carteira.domain.ledger import TradeSide
@@ -93,18 +94,18 @@ def test_matches_by_the_trade_date_too() -> None:
 
 
 @pytest.mark.parametrize(
-    "other",
+    ("other", "offered"),
     [
-        known("a", "101", "10.00"),
-        known("a", "100", "10.02"),
-        known("a", "100", "10.00", side=TradeSide.SELL),
-        known("a", "100", "10.00", day=date(2026, 3, 20)),
+        (known("a", "101", "10.00"), ("a",)),  # outra quantidade: dá para ligar à mão
+        (known("a", "100", "10.02"), ("a",)),  # outro preço: idem
+        (known("a", "100", "10.00", side=TradeSide.SELL), ()),
+        (known("a", "100", "10.00", day=date(2026, 3, 20)), ()),
     ],
 )
-def test_a_different_trade_is_not_matched(other: Known) -> None:
+def test_a_different_trade_is_not_matched(other: Known, offered: tuple[str, ...]) -> None:
     [found] = match_trades([trade("100", "10.00")], [other], PREGAO, LIQUIDA)
 
-    assert (found.status, found.keys) == (MatchStatus.MISSING, ())
+    assert (found.status, found.keys) == (MatchStatus.MISSING, offered)
 
 
 @pytest.mark.parametrize(
@@ -312,3 +313,55 @@ def test_a_trade_a_few_days_off_explains_a_missing_line() -> None:
     found = match_trades(lines, saved, PREGAO, LIQUIDA)
 
     assert found[0].reason is MissingReason.DIFFERENT
+
+
+def test_a_different_line_offers_the_same_asset_trades_to_link_by_hand() -> None:
+    lines = [trade("10", "9.85", ticker="ITSA4")]
+    saved = [
+        known("far", "12", "9.80", day=date(2026, 3, 15), settled=True),
+        known("close", "9", "9.90"),
+        known("other", "10", "9.85", ticker="PETR4"),
+    ]
+
+    [found] = match_trades(lines, saved, PREGAO, LIQUIDA)
+
+    assert (found.status, found.reason) == (MatchStatus.MISSING, MissingReason.DIFFERENT)
+    assert found.keys == ("close", "far")
+
+
+def test_a_missing_line_without_the_asset_offers_nothing_to_link() -> None:
+    [found] = match_trades([trade("10", "9.85")], [], PREGAO, LIQUIDA)
+
+    assert found.keys == ()
+
+
+def titled(title: str, ticker: str | None = None) -> NoteTrade:
+    return NoteTrade(TradeSide.SELL, ticker, title, Decimal(2), Decimal("0.50"), Decimal(1))
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        titled("FII MAXI REN MXRF12 CI", "MXRF12"),  # direito de FII: 12 a 15
+        titled("EMPRESA INVENTADA DO 11,55"),  # direito ordinário com o preço de referência
+        titled("EMPRESA INVENTADA DP 9,80"),
+        titled("EMPRESA INVENTADA DIR ON"),
+        titled("EMPRESA INVENTADA REC PN"),
+    ],
+)
+def test_a_subscription_right_line_is_told_apart(line: NoteTrade) -> None:
+    assert is_subscription_right(line)
+    [found] = match_trades([line], [], PREGAO, LIQUIDA)
+    assert (found.status, found.reason) == (MatchStatus.MISSING, MissingReason.RIGHTS)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        titled("BANCO DO BRASIL ON NM"),  # "DO" do nome, sem preço depois
+        titled("FII INVENTADO ABCD11 CI", "ABCD11"),
+        titled("EMPRESA INVENTADA PN N1", "WXYZ4"),
+    ],
+)
+def test_a_common_line_is_not_a_subscription_right(line: NoteTrade) -> None:
+    assert not is_subscription_right(line)

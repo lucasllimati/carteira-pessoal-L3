@@ -303,6 +303,7 @@ Nota de corretagem aplicada a uma carteira (desde a 0029, ADR 0017). O PDF e a s
 | file_name | VARCHAR(255) | não | P2 | Nome do arquivo, com sequências de 3 dígitos ou mais trocadas por `****` |
 | file_sha256 | VARCHAR(64) | não | P3 | SHA-256 do arquivo |
 | dedupe_key | VARCHAR(64) | não | P3 | SHA-256 do número, do pregão e dos negócios (a mesma nota em outro PDF) |
+| left_out / rights_left_out | INTEGER | não | P3 | Linhas que a pessoa não aplicou e, delas, as de direito ou recibo de subscrição (desde a 0056, ADR 0028); a lista marca a nota como pendente; check `left_out_counts` (0 ≤ direitos ≤ total); padrão 0 |
 | created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
 
 - **Únicos:** `uq_brokerage_notes__portfolio_id_dedupe_key` (aplicar de novo substitui) e `uq_brokerage_notes__portfolio_id_id` · **Índice:** `ix_brokerage_notes__user_id_portfolio_id`
@@ -324,12 +325,15 @@ O que uma nota mudou em um lançamento, com o valor anterior, para desfazer (des
 | previous_is_settlement | BOOLEAN | não | P3 | Se a data de antes era a de liquidação |
 | withheld | NUMERIC(20,2) | sim | P2 | Só venda: a parte dela no IRRF confirmado da nota, ≥ 0 (check); nulo = estimar (desde a 0030) |
 | is_created | BOOLEAN | não | P3 | O lançamento foi criado pela nota (desde a 0055, ADR 0028): desfazer a nota o apaga, se a taxa e a data continuam as que ela gravou; padrão `false` |
+| previous_quantity / applied_quantity | NUMERIC(28,10) | sim | P2 | Quantidade de antes e a da nota, quando a pessoa ligou a linha à mão e pediu os valores dela (desde a 0056, ADR 0028); nulos = a nota não a mudou |
+| previous_price / applied_price | NUMERIC(20,8) | sim | P2 | Preço de antes e o da nota, no mesmo caso; check `adjusted_together`: os quatro nulos ou os quatro preenchidos |
 | created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
 
 - **Únicos:** `uq_brokerage_note_fees__trade_id` · **Índice:** `ix_brokerage_note_fees__user_id_portfolio_id_note_id`
 - Desfazer só volta a taxa e a data que continuam como a nota deixou; se outra fonte confirmou o pregão depois, os valores "de antes" passam a ser os dela. Editar um lançamento manual (que é recriado) leva o registro para o novo; se a edição muda o negócio (e não só a taxa), `withheld` fica nulo.
 - **LGPD:** `withheld` na exportação v23. O downgrade da 0030 apaga a coluna; a apuração volta a estimar. Nota aplicada antes da 0030 fica sem valor: ler o PDF e aplicar de novo.
 - **Lançamento criado pela nota** (`is_created`, v38): na importação de outra fonte ele conta como `brokerage_note` (`NOTE_SOURCE`), então o Excel de Negociação ou o modelo CSV com o mesmo negócio no mesmo pregão não o grava de novo; quando um arquivo (Negociação, CSV ou Movimentação) o confirma, `is_created` volta a `false` e desfazer a nota não o apaga. O downgrade da 0055 apaga a coluna: os lançamentos ficam, como lançados à mão.
+- **Corrigido pela nota** (v39): desfazer volta a quantidade e o preço de antes só se o lançamento continua com os da nota. O downgrade da 0056 apaga as colunas; as correções ficam no lançamento.
 
 ## `note_titles`
 

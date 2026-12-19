@@ -6,6 +6,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Final
 
+from carteira.adapters.persistence.models import BrokerageNoteFeeRow
 from carteira.adapters.persistence.passkeys import PasskeyRepository
 from carteira.adapters.persistence.portfolios import PortfolioRepository
 from carteira.adapters.persistence.repositories import (
@@ -88,7 +89,10 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v37: + tributação do investimento (`holdings.tax_regime`), para o líquido estimado.
 # v38: + lançamentos criados por nota (`brokerage_notes[].trades[].is_created`) e os
 #      códigos dados aos títulos das notas (`note_titles`; ADR 0028).
-EXPORT_VERSION: Final = 38
+# v39: + quantidade e preço corrigidos pela nota, antes e depois (`brokerage_notes[].trades[]`
+#      `previous_quantity`, `applied_quantity`, `previous_price`, `applied_price`) e as linhas
+#      que ficaram sem aplicar (`brokerage_notes[].left_out` e `rights_left_out`; ADR 0028).
+EXPORT_VERSION: Final = 39
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -150,6 +154,8 @@ def _notes_export(notes: BrokerageNoteRepository, user_id: uuid.UUID) -> list[Js
             "withheld": str(row.withheld),
             "file_name": row.file_name,
             "file_sha256": row.file_sha256,
+            "left_out": row.left_out,
+            "rights_left_out": row.rights_left_out,
             "created_at": row.created_at.isoformat(),
             "trades": [
                 {
@@ -161,12 +167,24 @@ def _notes_export(notes: BrokerageNoteRepository, user_id: uuid.UUID) -> list[Js
                     "previous_is_settlement": fee.previous_is_settlement,
                     "withheld": None if fee.withheld is None else str(fee.withheld),
                     "is_created": fee.is_created,
+                    **_adjusted(fee),
                 }
                 for fee in changed.get(row.id, [])
             ],
         }
         for row, _count in notes.list_notes(user_id)
     ]
+
+
+def _adjusted(fee: BrokerageNoteFeeRow) -> dict[str, JsonValue]:
+    """A quantidade e o preço que a nota corrigiu (nulos quando ela não os mudou)."""
+    values = {
+        "previous_quantity": fee.previous_quantity,
+        "applied_quantity": fee.applied_quantity,
+        "previous_price": fee.previous_price,
+        "applied_price": fee.applied_price,
+    }
+    return {name: None if value is None else str(value) for name, value in values.items()}
 
 
 def _lending_export(lending: LendingRepository, user_id: uuid.UUID) -> list[JsonValue]:

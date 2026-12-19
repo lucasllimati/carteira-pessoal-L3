@@ -16,6 +16,7 @@ nos lançamentos (a B3 traz o negócio sem as taxas; a nota traz as taxas; ADR 0
   escolhe. Há teto de lançamentos iguais num dia, para uma nota não custar sem limite.
 """
 
+import re
 from bisect import bisect_left, bisect_right
 from collections import Counter
 from collections.abc import Collection, Sequence
@@ -114,12 +115,40 @@ class MissingReason(StrEnum):
     NO_ASSET = "no_asset"  # há negócios nesses dias, mas nenhum deste ativo e lado
     DIFFERENT = "different"  # há deste ativo e lado, com quantidade ou preço diferente
     TAKEN = "taken"  # o que servia já ficou com outra linha
+    RIGHTS = "rights"  # direito ou recibo de subscrição: a carteira ainda não guarda essa posição
+
+
+# Direitos e recibos de subscrição (os mesmos finais que a Movimentação da B3 deixa de fora):
+# ações 1, 2 (direitos) e 9, 10 (recibos); FIIs 12 a 15.
+_RIGHTS_SUFFIXES = frozenset({"1", "2", "9", "10", "12", "13", "14", "15"})
+_B3_CODE = re.compile(r"[A-Z]{3}[A-Z0-9](\d{1,2})")
+# No título da nota sem código: "DO 11,55" / "DP 9,80" (direito com o preço de referência),
+# "DIR", "REC" ou "RECIBO". "DO" sozinho é do nome ("BANCO DO BRASIL").
+_RIGHTS_WORDS = frozenset({"DIR", "REC", "RECIBO"})
+_REFERENCE_PRICE = re.compile(r"\d+(,\d+)?")
+
+
+def is_subscription_right(line: NoteTrade) -> bool:
+    """A linha negocia um direito ou recibo de subscrição, pelo código ou pelo título."""
+    code = _B3_CODE.fullmatch(line.ticker or "")
+    if code is not None:
+        return code.group(1) in _RIGHTS_SUFFIXES
+    words = line.title.upper().split()
+    for index, word in enumerate(words):
+        if word in _RIGHTS_WORDS:
+            return True
+        after = words[index + 1] if index + 1 < len(words) else ""
+        if word in {"DO", "DP"} and _REFERENCE_PRICE.fullmatch(after):
+            return True
+    return False
 
 
 @dataclass(frozen=True, slots=True)
 class Match:
     status: MatchStatus
-    keys: tuple[str, ...] = ()  # o casado, ou os candidatos
+    # O casado, os candidatos ou, na linha que falta por quantidade ou preço diferente,
+    # os lançamentos do mesmo ativo para ligar à mão (ADR 0028).
+    keys: tuple[str, ...] = ()
     reason: MissingReason | None = None
     near: bool = False  # casou (ou oferece) lançamento fora do dia exato  # só quando falta
 
@@ -249,23 +278,50 @@ def match_trades(
             used.add(options[0].key)
             for i in indexes:
                 found[i] = Match(MatchStatus.MATCHED, (options[0].key,), near=near)
+    expected = (trade_date, settlement_date)
     return [
-        Match(m.status, m.keys, _reason(line, lookup, used))
-        if m.status is MatchStatus.MISSING
-        else m
+        _missing(line, lookup, used, expected) if m.status is MatchStatus.MISSING else m
         for line, m in zip(lines, found, strict=True)
     ]
 
 
-def _reason(line: NoteTrade, lookup: _Lookup, used: set[str]) -> MissingReason:
+def _missing(
+    line: NoteTrade, lookup: _Lookup, used: set[str], expected: tuple[date, date]
+) -> Match:
+    """A linha sem par, com o motivo e, quando há negócio do mesmo ativo e lado com outra
+    quantidade ou preço, esses lançamentos para a pessoa ligar à mão (os mais perto da
+    data e da quantidade primeiro)."""
+    if is_subscription_right(line):
+        return Match(MatchStatus.MISSING, reason=MissingReason.RIGHTS)
+    nearby = _same(line, lookup)
+    reason = _reason(line, lookup, nearby, used)
+    if reason is not MissingReason.DIFFERENT:
+        return Match(MatchStatus.MISSING, reason=reason)
+
+    def distance(item: Known) -> tuple[int, Decimal, int]:
+        gap = abs((item.day - expected[1 if item.settled else 0]).days)
+        return gap, abs(item.quantity - line.quantity), positions[item.key]
+
+    positions = {item.key: index for index, item in enumerate(nearby)}
+    free = sorted((item for item in nearby if item.key not in used), key=distance)
+    return Match(MatchStatus.MISSING, tuple(k.key for k in free[:MAX_OFFERED]), reason)
+
+
+def _same(line: NoteTrade, lookup: _Lookup) -> list[Known]:
+    """Os lançamentos do mesmo lado (e ativo, se a linha tem código) nos dias da nota."""
     on_days = [item for index in lookup for bucket in index.values() for _, _, item in bucket]
-    if not on_days:
-        return MissingReason.NO_TRADES
-    same = [
+    return [
         item
         for item in on_days
         if item.side is line.side and (line.ticker is None or item.ticker == line.ticker)
     ]
+
+
+def _reason(
+    line: NoteTrade, lookup: _Lookup, same: Sequence[Known], used: set[str]
+) -> MissingReason:
+    if not any(index for index in lookup):
+        return MissingReason.NO_TRADES
     if not same:
         return MissingReason.NO_ASSET
     fits = [
