@@ -86,7 +86,9 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v35: + CNPJ e razão social no cadastro dos ativos (`asset_profiles`).
 # v36: + data de aprovação dos JCPs na B3 (`jcp_approvals`), para o ano do crédito no IRPF.
 # v37: + tributação do investimento (`holdings.tax_regime`), para o líquido estimado.
-EXPORT_VERSION: Final = 37
+# v38: + lançamentos criados por nota (`brokerage_notes[].trades[].is_created`) e os
+#      códigos dados aos títulos das notas (`note_titles`; ADR 0028).
+EXPORT_VERSION: Final = 38
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -158,6 +160,7 @@ def _notes_export(notes: BrokerageNoteRepository, user_id: uuid.UUID) -> list[Js
                     "applied_date": fee.applied_date.isoformat(),
                     "previous_is_settlement": fee.previous_is_settlement,
                     "withheld": None if fee.withheld is None else str(fee.withheld),
+                    "is_created": fee.is_created,
                 }
                 for fee in changed.get(row.id, [])
             ],
@@ -327,6 +330,10 @@ def export_data(
         "ticker_aliases": [
             {"old": row.old_ticker, "new": row.new_ticker}
             for row in data.aliases.list_rows(user_id)
+        ],
+        "note_titles": [
+            {"title": title, "ticker": ticker}
+            for title, ticker in sorted(data.notes.title_tickers(user_id).items())
         ],
         "asset_classes": [
             {"ticker": ticker, "asset_class": asset_class}

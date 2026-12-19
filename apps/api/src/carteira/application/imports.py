@@ -34,6 +34,7 @@ from decimal import Decimal
 from carteira.adapters.connectors.base import FixedIncomeMovement, ParseError, ParseResult
 from carteira.adapters.persistence.models import ImportRow
 from carteira.adapters.persistence.repositories import (
+    NOTE_SOURCE,
     AuditRepository,
     CorporateEventRepository,
     HoldingRepository,
@@ -479,13 +480,15 @@ def _store_positions(
     )
     parsed_trades = renamed(parsed.trades, mapping)
     parsed_events = renamed(parsed.events, mapping)
-    saved = [(trade, source) for _, trade, source in repo.list_trades_with_source(user_id)]
+    stored = repo.list_trades_with_source(user_id)
+    saved = [(trade, source) for _, trade, source in stored]
     match = _match_unsaved(
         lambda rows: settled_duplicates(rows, saved),
         parsed_trades,
         known_trades,
         restoring=only is not None,
     )
+    _adopt(repo, user_id, stored, match)
 
     # (entrada de hoje, entrada do arquivo, chave, linha), negociações antes dos eventos.
     candidates: list[tuple[LedgerEntry, LedgerEntry, str, int]] = [
@@ -545,6 +548,18 @@ def _retime(
         trade_id, _, _ = saved[saved_index]
         fees = sum((t.fees.amount for t in group), Decimal(0))
         repo.retime_trade(user_id, trade_id, group[0].trade_date, fees)
+    _adopt(repo, user_id, saved, match)
+
+
+def _adopt(
+    repo: LedgerRepository,
+    user_id: uuid.UUID,
+    saved: Sequence[tuple[uuid.UUID, Trade, str | None]],
+    match: SourceMatch,
+) -> None:
+    """O lançamento que uma nota criou e o arquivo confirmou passa a ser do arquivo."""
+    ids = {saved[i][0] for i in match.duplicates.values() if saved[i][2] == NOTE_SOURCE}
+    repo.adopt_note_trades(user_id, ids)
 
 
 def _source_notes(match: SourceMatch, *, statement_first: bool) -> tuple[str, ...]:

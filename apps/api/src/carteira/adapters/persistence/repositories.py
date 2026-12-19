@@ -57,6 +57,7 @@ from carteira.adapters.persistence.models import (
     JcpApprovalRow,
     LendingSettlementRow,
     LoginChallengeRow,
+    NoteTitleRow,
     ObjectiveRow,
     PasswordResetTokenRow,
     PortfolioRow,
@@ -88,6 +89,8 @@ from carteira.domain.ticker_alias import resolve
 logger = logging.getLogger(__name__)
 
 MAIN_PORTFOLIO_NAME = "Carteira principal"
+# Fonte dos lançamentos que uma nota de corretagem criou (ADR 0028).
+NOTE_SOURCE = "brokerage_note"
 
 
 class UserRepository:
@@ -680,14 +683,33 @@ class LedgerRepository(_PortfolioScoped):
     def list_trades_with_source(
         self, user_id: uuid.UUID
     ) -> list[tuple[uuid.UUID, Trade, str | None]]:
-        """Negociações com id e a fonte da importação (`None` = lançada à mão)."""
+        """Negociações com id e a fonte da importação (`None` = lançada à mão;
+        `NOTE_SOURCE` = criada por uma nota de corretagem, ADR 0028)."""
         rows = self._session.execute(
-            select(TradeRow, ImportRow.source)
+            select(TradeRow, ImportRow.source, BrokerageNoteFeeRow.is_created)
             .outerjoin(ImportRow, ImportRow.id == TradeRow.import_id)
+            .outerjoin(BrokerageNoteFeeRow, BrokerageNoteFeeRow.trade_id == TradeRow.id)
             .where(self._owned(TradeRow, user_id))
             .order_by(TradeRow.trade_date, TradeRow.created_at, TradeRow.id)
         ).all()
-        return [(row.id, _to_trade(row), source) for row, source in rows]
+        return [
+            (row.id, _to_trade(row), NOTE_SOURCE if created else source)
+            for row, source, created in rows
+        ]
+
+    def adopt_note_trades(self, user_id: uuid.UUID, trade_ids: Collection[uuid.UUID]) -> None:
+        """Lançamentos criados por nota que outra fonte (Excel da B3) confirmou: passam a ser
+        dela, e desfazer a nota só volta as taxas e a data, sem apagá-los (ADR 0028)."""
+        if not trade_ids:
+            return
+        self._session.execute(
+            update(BrokerageNoteFeeRow)
+            .where(
+                self._owned(BrokerageNoteFeeRow, user_id),
+                BrokerageNoteFeeRow.trade_id.in_(list(trade_ids)),
+            )
+            .values(is_created=False)
+        )
 
     def retime_trade(
         self, user_id: uuid.UUID, trade_id: uuid.UUID, trade_date: date, fees: Decimal
@@ -1130,6 +1152,43 @@ class BrokerageNoteRepository(_PortfolioScoped):
                 self._owned(BrokerageNoteFeeRow, user_id), BrokerageNoteFeeRow.note_id == note_id
             )
         ).all()
+
+    def title_tickers(self, user_id: uuid.UUID) -> dict[str, str]:
+        """Título da nota → código, da pessoa inteira (vale em todas as carteiras)."""
+        query = select(NoteTitleRow.title, NoteTitleRow.ticker).where(
+            NoteTitleRow.user_id == user_id
+        )
+        return {title: ticker for title, ticker in self._session.execute(query)}  # noqa: C416
+
+    def company_names(self, user_id: uuid.UUID) -> dict[str, str]:
+        """Código → razão social do cadastro da pessoa (para sugerir o código de um título)."""
+        query = (
+            select(AssetProfileRow.ticker, AssetProfileRow.legal_name)
+            .where(AssetProfileRow.user_id == user_id, AssetProfileRow.legal_name.is_not(None))
+            .order_by(AssetProfileRow.ticker)
+        )
+        return {ticker: name for ticker, name in self._session.execute(query) if name}
+
+    def remember_titles(self, user_id: uuid.UUID, tickers: Mapping[str, str]) -> None:
+        for title, ticker in sorted(tickers.items()):
+            self._session.execute(
+                insert(NoteTitleRow)
+                .values(user_id=user_id, title=title, ticker=ticker)
+                .on_conflict_do_update(
+                    index_elements=["user_id", "title"],
+                    set_={"ticker": ticker, "updated_at": func.now()},
+                )
+            )
+
+    def created_trades(self, user_id: uuid.UUID) -> set[uuid.UUID]:
+        """Lançamentos que uma nota criou (nesta carteira)."""
+        return set(
+            self._session.scalars(
+                select(BrokerageNoteFeeRow.trade_id).where(
+                    self._owned(BrokerageNoteFeeRow, user_id), BrokerageNoteFeeRow.is_created
+                )
+            )
+        )
 
     def delete(self, user_id: uuid.UUID, note_id: uuid.UUID) -> None:
         """A nota e, em cascata, o registro do que ela mudou (os lançamentos ficam)."""

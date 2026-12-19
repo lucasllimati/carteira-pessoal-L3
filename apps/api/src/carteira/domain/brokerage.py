@@ -9,6 +9,9 @@ nos lançamentos (a B3 traz o negócio sem as taxas; a nota traz as taxas; ADR 0
   frações, na ordem da nota, e a soma fecha.
 - **Casamento:** mesmo tipo, quantidade e preço (até 1 centavo), na data que o lançamento
   representa: o pregão, ou a liquidação quando veio do extrato de Movimentação (ADR 0004).
+  Sem nada no dia exato, vale um lançamento até `NEAR_DAYS` dias antes ou depois (feriado,
+  extrato com outro dia; ADR 0028): casa sozinho só quando a nota traz o código; sem o
+  código, a pessoa confirma.
   A nota de ações não traz o código; quando traz (FII), ele decide. Na dúvida, a pessoa
   escolhe. Há teto de lançamentos iguais num dia, para uma nota não custar sem limite.
 """
@@ -29,6 +32,7 @@ from carteira.domain.tax.rules import WITHHOLDING_RATE, in_force, monthly_rules_
 
 MAX_SAME = 1000  # lançamentos do mesmo lado, quantidade e preço num dia
 MAX_OFFERED = 50  # candidatos mostrados numa linha ambígua
+NEAR_DAYS = 5  # folga, em dias corridos, quando nada casa no dia exato
 _CENT = Decimal("0.01")
 _ZERO = Decimal(0)
 
@@ -116,7 +120,8 @@ class MissingReason(StrEnum):
 class Match:
     status: MatchStatus
     keys: tuple[str, ...] = ()  # o casado, ou os candidatos
-    reason: MissingReason | None = None  # só quando falta
+    reason: MissingReason | None = None
+    near: bool = False  # casou (ou oferece) lançamento fora do dia exato  # só quando falta
 
 
 def apportion(trades: Sequence[NoteTrade], costs: Decimal) -> list[Decimal]:
@@ -138,11 +143,15 @@ type _Bucket = list[tuple[Decimal, int, Known]]  # preço, posição de chegada,
 type _Index = dict[tuple[TradeSide, Decimal], _Bucket]
 
 
-def _index(known: Sequence[Known], trade_date: date, settlement_date: date) -> _Index:
-    """Os lançamentos nas datas da nota, por lado e quantidade, em ordem de preço."""
+def _index(
+    known: Sequence[Known], trade_date: date, settlement_date: date, *, near: bool = False
+) -> _Index:
+    """Os lançamentos nas datas da nota (ou, com `near`, até `NEAR_DAYS` dias delas, fora do
+    dia exato), por lado e quantidade, em ordem de preço."""
     found: _Index = {}
     for position, item in enumerate(known):
-        if item.day == (settlement_date if item.settled else trade_date):
+        gap = abs((item.day - (settlement_date if item.settled else trade_date)).days)
+        if (0 < gap <= NEAR_DAYS) if near else gap == 0:
             found.setdefault((item.side, item.quantity), []).append((item.price, position, item))
     for bucket in found.values():
         bucket.sort(key=itemgetter(0, 1))
@@ -176,19 +185,32 @@ def _added_up(lines: Sequence[NoteTrade]) -> NoteTrade:
     return NoteTrade(first.side, first.ticker, first.title, quantity, price, value)
 
 
-def _one_to_one(lines: Sequence[NoteTrade], index: _Index, taken: Collection[str]) -> list[Match]:
+type _Lookup = tuple[_Index, _Index]  # o dia exato e a folga
+
+
+def _choose(line: NoteTrade, lookup: _Lookup, used: set[str]) -> tuple[list[Known], bool]:
+    """Os candidatos do dia exato; sem nenhum, os da folga (e `True`)."""
+    exact = _options(line, lookup[0], used)
+    if exact:
+        return exact, False
+    return _options(line, lookup[1], used), True
+
+
+def _one_to_one(lines: Sequence[NoteTrade], lookup: _Lookup, taken: Collection[str]) -> list[Match]:
     used: set[str] = set(taken)
     found: list[Match] = []
     same = Counter(lines)
     for line in lines:
-        options = _options(line, index, used)
+        options, near = _choose(line, lookup, used)
         # Linhas iguais e a mesma quantidade de lançamentos iguais: tanto faz qual é qual.
-        if options and (len(options) == 1 or (same[line] >= len(options) and _alike(options))):
+        sure = len(options) == 1 or (same[line] >= len(options) and _alike(options))
+        # Fora do dia exato, só o código da nota garante que é o mesmo ativo.
+        if options and sure and (not near or line.ticker is not None):
             used.add(options[0].key)
-            found.append(Match(MatchStatus.MATCHED, (options[0].key,)))
+            found.append(Match(MatchStatus.MATCHED, (options[0].key,), near=near))
         elif options:
             offered = tuple(k.key for k in options[:MAX_OFFERED])
-            found.append(Match(MatchStatus.AMBIGUOUS, offered))
+            found.append(Match(MatchStatus.AMBIGUOUS, offered, near=near))
         else:
             found.append(Match(MatchStatus.MISSING))
     return found
@@ -208,7 +230,10 @@ def match_trades(
     """O lançamento de cada linha da nota. O que não casou sozinho é tentado somado às
     outras linhas do mesmo título e lado (o extrato da B3 pode juntá-las). `taken`: os
     lançamentos já com outra nota; não casam, mas explicam o motivo de faltar."""
-    lookup = _index(known, trade_date, settlement_date)
+    lookup = (
+        _index(known, trade_date, settlement_date),
+        _index(known, trade_date, settlement_date, near=True),
+    )
     found = _one_to_one(lines, lookup, taken)
     used = set(taken) | {m.keys[0] for m in found if m.status is MatchStatus.MATCHED}
     groups: dict[tuple[TradeSide, str], list[int]] = {}
@@ -219,11 +244,11 @@ def match_trades(
         if len(indexes) == 1:
             continue
         total = _added_up([lines[i] for i in indexes])
-        options = _options(total, lookup, used)
-        if len(options) == 1:
+        options, near = _choose(total, lookup, used)
+        if len(options) == 1 and (not near or total.ticker is not None):
             used.add(options[0].key)
             for i in indexes:
-                found[i] = Match(MatchStatus.MATCHED, (options[0].key,))
+                found[i] = Match(MatchStatus.MATCHED, (options[0].key,), near=near)
     return [
         Match(m.status, m.keys, _reason(line, lookup, used))
         if m.status is MatchStatus.MISSING
@@ -232,8 +257,8 @@ def match_trades(
     ]
 
 
-def _reason(line: NoteTrade, index: _Index, used: set[str]) -> MissingReason:
-    on_days = [item for bucket in index.values() for _, _, item in bucket]
+def _reason(line: NoteTrade, lookup: _Lookup, used: set[str]) -> MissingReason:
+    on_days = [item for index in lookup for bucket in index.values() for _, _, item in bucket]
     if not on_days:
         return MissingReason.NO_TRADES
     same = [

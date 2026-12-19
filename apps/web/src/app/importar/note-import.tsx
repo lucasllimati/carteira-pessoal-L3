@@ -11,11 +11,16 @@ import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import type { NoteLine, NotePreview, NotesPreview, NoteTradeOption, SavedNote } from "@/lib/api";
 import {
+  applyLabel,
   assignments,
   batchLimit,
   choose,
   defaultChoices,
+  defaultLaunches,
+  launchAll,
+  launchProblem,
   lineKey,
+  NEAR_TEXT,
   missingSummary,
   missingText,
   needsAttention,
@@ -24,12 +29,14 @@ import {
   tally,
   withheldText,
   type Choices,
+  type Launch,
+  type Launches,
 } from "@/lib/brokerage";
 import { formatDate, formatMoney, formatQuantity } from "@/lib/format";
 import { count as quantity, pick } from "@/lib/plural";
 import { CARD, ROW_ACTION } from "@/components/ui";
 
-type Loaded = { files: File[]; preview: NotesPreview; choices: Choices };
+type Loaded = { files: File[]; preview: NotesPreview; choices: Choices; launches: Launches };
 
 const SAVED_SHOWN = 8; // as demais notas aplicadas ficam atrás de "Mostrar todas"
 const COLLAPSE_FROM = 4; // a partir daqui, nota sem pendência vem fechada
@@ -42,12 +49,20 @@ function appliedMessage(done: api.NotesApplied, unread: string[]): string {
       "Importar o Excel de Negociação da B3 acerta todas."
     : "";
   const left = unread.length > 0 ? ` Ficaram sem ler: ${unread.join(", ")}.` : "";
-  return `Taxas de ${quantity(done.notes, "nota")} gravadas em ${quantity(done.trades, "lançamento")}.${moved}${kept}${left}`;
+  const created =
+    done.created > 0
+      ? ` ${quantity(done.created, "negócio lançado", "negócios lançados")} pela nota, já com as taxas.`
+      : "";
+  return `Taxas de ${quantity(done.notes, "nota")} gravadas em ${quantity(done.trades, "lançamento")}.${created}${moved}${kept}${left}`;
 }
 
 function undoneMessage(done: api.NoteUndone): string {
   const kept = done.kept > 0 ? ` ${done.kept} ficaram como você corrigiu.` : "";
-  return `Nota desfeita: ${quantity(done.restored, "lançamento voltou ao que era", "lançamentos voltaram ao que eram")}.${kept}`;
+  const removed =
+    done.removed > 0
+      ? ` ${quantity(done.removed, "lançamento criado pela nota saiu", "lançamentos criados pela nota saíram")}.`
+      : "";
+  return `Nota desfeita: ${quantity(done.restored, "lançamento voltou ao que era", "lançamentos voltaram ao que eram")}.${removed}${kept}`;
 }
 
 export function NoteImport() {
@@ -83,14 +98,19 @@ export function NoteImport() {
     void run(files.length > 1 ? `Lendo ${files.length} arquivos…` : "Lendo a nota…", async () => {
       setLoaded(null);
       const preview = await api.previewNotes(files, password);
-      setLoaded({ files, preview, choices: defaultChoices(preview) });
+      setLoaded({
+        files,
+        preview,
+        choices: defaultChoices(preview),
+        launches: defaultLaunches(preview),
+      });
     });
   }
 
   function apply() {
     if (!loaded) return;
-    const chosen = assignments(loaded.preview, loaded.choices);
-    void run("Gravando as taxas…", async () => {
+    const chosen = assignments(loaded.preview, loaded.choices, loaded.launches);
+    void run("Gravando…", async () => {
       const done = await api.applyNotes(readable(loaded.files, loaded.preview), password, chosen);
       const unread = loaded.files.filter((_, index) => loaded.preview.files[index]?.error);
       setLoaded(null);
@@ -109,8 +129,8 @@ export function NoteImport() {
 
   async function undo(note: SavedNote) {
     const question =
-      `Desfazer a nota ${note.number}? As taxas e as datas voltam ao que eram. ` +
-      "O que você corrigiu depois fica como está.";
+      `Desfazer a nota ${note.number}? As taxas e as datas voltam ao que eram, e as compras e ` +
+      "vendas lançadas pela nota saem. O que você corrigiu depois fica como está.";
     if (!(await ask(question, { confirmLabel: "Desfazer", title: "Desfazer nota" }))) return;
     void run("Desfazendo a nota…", async () => {
       const done = await api.undoNote(note.id);
@@ -128,8 +148,9 @@ export function NoteImport() {
         </h2>
         <p className="text-muted mt-1 max-w-prose text-sm">
           Coloca as taxas das notas nas compras e vendas que já estão na carteira, o que acerta o
-          preço médio. Pode escolher vários arquivos de uma vez. Importe antes o Excel da B3 do
-          mesmo período. Os PDFs não são guardados.
+          preço médio. Pode escolher vários arquivos de uma vez. O ideal é importar antes o Excel da
+          B3 do mesmo período; o que não estiver na carteira dá para lançar pela própria nota. Os
+          PDFs não são guardados.
         </p>
       </div>
       <form onSubmit={read} className="grid items-start gap-3 sm:grid-cols-2">
@@ -194,6 +215,10 @@ export function NoteImport() {
               choices: choose(loaded.preview, loaded.choices, note, index, trade),
             })
           }
+          onLaunch={(key, launch) =>
+            setLoaded({ ...loaded, launches: { ...loaded.launches, [key]: launch } })
+          }
+          onLaunchAll={() => setLoaded({ ...loaded, launches: launchAll(loaded.launches) })}
           onApply={apply}
         />
       )}
@@ -212,17 +237,25 @@ function Preview({
   hidden,
   busy,
   onChoose,
+  onLaunch,
+  onLaunchAll,
   onApply,
 }: {
   loaded: Loaded;
   hidden: boolean;
   busy: boolean;
   onChoose: (note: string, index: number, trade: string) => void;
+  onLaunch: (key: string, launch: Launch) => void;
+  onLaunchAll: () => void;
   onApply: () => void;
 }) {
-  const { preview, choices, files } = loaded;
+  const { preview, choices, launches, files } = loaded;
   const trades = new Map(preview.trades.map((trade) => [trade.id, trade]));
-  const count = new Set(assignments(preview, choices).map((item) => item.trade_id)).size;
+  const chosen = assignments(preview, choices, launches);
+  const count = new Set(chosen.flatMap((item) => ("trade_id" in item ? [item.trade_id] : []))).size;
+  const launched = chosen.filter((item) => "ticker" in item).length;
+  const problem = launchProblem(launches);
+  const waiting = Object.values(launches).filter((item) => !item.on).length;
   const several = files.length > 1;
   const name = (index: number) => files[index]?.name ?? `Arquivo ${index + 1}`;
   const lines = (note: NotePreview) => (
@@ -236,8 +269,10 @@ function Preview({
           options={line.trade_ids.flatMap((tradeId) => trades.get(tradeId) ?? [])}
           value={choices[lineKey(note.key, index)] ?? ""}
           taken={takenElsewhere(preview, choices, note.key, index)}
+          launch={launches[lineKey(note.key, index)]}
           hidden={hidden}
           onChoose={(trade) => onChoose(note.key, index, trade)}
+          onLaunch={(launch) => onLaunch(lineKey(note.key, index), launch)}
         />
       ))}
     </ul>
@@ -249,6 +284,18 @@ function Preview({
         <p role="status" className="bg-warn-bg text-warn-ink rounded-lg p-3 text-sm font-medium">
           {missingSummary(preview)}
         </p>
+      )}
+      {waiting > 0 && (
+        <div className="border-line flex flex-wrap items-center gap-3 rounded-xl border p-3 text-sm">
+          <p className="min-w-0 flex-1">
+            {quantity(waiting, "negócio não está", "negócios não estão")} na carteira. Dá para
+            lançar pela nota, com a data do pregão e as taxas. Se depois vier o Excel da B3, o mesmo
+            negócio não entra duas vezes.
+          </p>
+          <button type="button" onClick={onLaunchAll} disabled={busy} className={ROW_ACTION}>
+            Lançar todos pela nota
+          </button>
+        </div>
       )}
       <Problems preview={preview} name={name} several={several} />
       {preview.notes.map((note) => {
@@ -272,13 +319,18 @@ function Preview({
           </article>
         );
       })}
+      {problem && (
+        <p role="alert" className="text-loss text-sm">
+          {problem}
+        </p>
+      )}
       <button
         type="button"
         onClick={onApply}
-        disabled={busy || count === 0}
+        disabled={busy || count + launched === 0 || problem !== null}
         className={`${PRIMARY} self-start`}
       >
-        {count === 0 ? "Nada para aplicar" : `Aplicar taxas em ${quantity(count, "lançamento")}`}
+        {applyLabel(count, launched)}
       </button>
     </div>
   );
@@ -375,8 +427,10 @@ function LineRow({
   options,
   value,
   taken,
+  launch,
   hidden,
   onChoose,
+  onLaunch,
 }: {
   line: NoteLine;
   note: NotePreview;
@@ -384,10 +438,13 @@ function LineRow({
   options: NoteTradeOption[];
   value: string;
   taken: Set<string>;
+  launch: Launch | undefined;
   hidden: boolean;
   onChoose: (trade: string) => void;
+  onLaunch: (launch: Launch) => void;
 }) {
   const hintId = useId();
+  const nearId = useId();
   const selected = options.find((trade) => trade.id === value);
   const side = line.side === "buy" ? "Compra" : "Venda";
   return (
@@ -404,9 +461,12 @@ function LineRow({
         </p>
       </div>
       {line.status === "missing" ? (
-        <p className="bg-warn-bg text-warn-ink self-start rounded-lg p-2">
-          {missingText(line, note, hidden)}
-        </p>
+        <div className="flex min-w-0 flex-col gap-2 self-start">
+          <p className="bg-warn-bg text-warn-ink rounded-lg p-2">
+            {missingText(line, note, hidden)}
+          </p>
+          {launch && <LaunchControl line={line} side={side} launch={launch} onLaunch={onLaunch} />}
+        </div>
       ) : (
         <div className="flex min-w-0 flex-col gap-1.5">
           <label className={LABEL}>
@@ -423,7 +483,11 @@ function LineRow({
             <select
               value={value}
               onChange={(event) => onChoose(event.target.value)}
-              aria-describedby={selected?.is_settlement_date ? hintId : undefined}
+              aria-describedby={
+                [selected?.is_settlement_date ? hintId : "", line.near ? nearId : ""]
+                  .filter(Boolean)
+                  .join(" ") || undefined
+              }
               className={FIELD}
             >
               <option value="">Não aplicar</option>
@@ -440,9 +504,69 @@ function LineRow({
               {formatDate(tradeDate)} (pregão).
             </p>
           )}
+          {line.near && (
+            <p id={nearId} className="text-warn-ink text-xs">
+              {NEAR_TEXT}
+            </p>
+          )}
         </div>
       )}
     </li>
+  );
+}
+
+/** Linha sem lançamento: marcar para lançar pela nota e o código do ativo. */
+function LaunchControl({
+  line,
+  side,
+  launch,
+  onLaunch,
+}: {
+  line: NoteLine;
+  side: string;
+  launch: Launch;
+  onLaunch: (launch: Launch) => void;
+}) {
+  const id = useId();
+  const what = `${side.toLowerCase()} de ${line.title}`;
+  return (
+    <div className="flex flex-wrap items-end gap-3">
+      <label className="flex min-h-11 items-center gap-2 font-medium">
+        <input
+          type="checkbox"
+          checked={launch.on}
+          onChange={(event) => onLaunch({ ...launch, on: event.target.checked })}
+          className="size-4"
+        />
+        Lançar pela nota
+        <span className="sr-only"> ({what})</span>
+      </label>
+      <div className="flex flex-col gap-1">
+        <label htmlFor={id} className="text-muted text-xs font-medium">
+          Código do ativo<span className="sr-only"> ({what})</span>
+        </label>
+        <input
+          id={id}
+          value={launch.ticker}
+          maxLength={12}
+          autoCapitalize="characters"
+          spellCheck={false}
+          placeholder="ex.: PETR4"
+          onChange={(event) =>
+            onLaunch({
+              on: launch.on || event.target.value.trim() !== "",
+              ticker: event.target.value,
+            })
+          }
+          className={`${FIELD} w-32 uppercase`}
+        />
+      </div>
+      {!line.ticker && launch.ticker && line.suggested_ticker === launch.ticker && (
+        <p className="text-muted w-full text-xs">
+          Código sugerido pelo nome da empresa. Confira antes de lançar.
+        </p>
+      )}
+    </div>
   );
 }
 
