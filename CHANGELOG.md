@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.90.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.90.0...v1.90.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **imports:** read brokerage note PDFs without holding a transaction ([c117762](https://github.com/lucasllimati/carteira-pessoal-L3/commit/c1177627be8805fcf97505599c9e1cd87000033d))
+* **imports:** read brokerage note PDFs without holding a transaction ([6402a20](https://github.com/lucasllimati/carteira-pessoal-L3/commit/6402a204193c640c6bc99f31c93fe202d80d43ee))
+
 ## [1.90.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.89.0...v1.90.0) (2026-12-19)
 
 
