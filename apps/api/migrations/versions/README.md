@@ -59,3 +59,4 @@ Ao criar uma migração, adicione a linha aqui e atualize `docs/architecture/mod
 | `20261216_0051_contribution_plans.py` | `0051` | `contribution_plans`: quanto a pessoa quer aportar por mês em cada carteira e moeda, uma linha por mudança de plano (`start_month`) |
 | `20261218_0052_asset_profile_cnpj.py` | `0052` | `user_asset_profiles.cnpj` (14 posições) e `legal_name` (razão social, até 120): CNPJ e nome da empresa ou do fundo para a ficha do IRPF; dado público, nulos |
 | `20261218_0053_jcp_approvals.py` | `0053` | `jcp_approvals`: aprovação de cada JCP no anúncio da B3, por pessoa, para o ano do crédito no IRPF (dúvida 18). Downgrade apaga a tabela. |
+| `20261219_0054_holding_tax_regime.py` | `0054` | `holdings.tax_regime` (nulo; checks `tax_regime_valid`, com `regressive`, `exempt` ou `flat`, e `tax_regime_fixed_income`, só renda fixa e Tesouro em reais): tributação para o líquido estimado da renda fixa (caso rf-001, ADR 0027). Downgrade apaga a coluna. |

@@ -36,7 +36,4 @@ Estão em [`docs/fiscal/duvidas.md`](../fiscal/duvidas.md). Enquanto não houver
 
 | # | Tema | O que falta decidir |
 | --- | --- | --- |
-| 2 | Proventos | IRRF de 10% sobre dividendos acima de R$ 50 mil/mês e a tributação mínima (Lei 15.270/2025) |
-| 5 | Day trade | A ordem dos negócios no mesmo dia e a regra da mesma corretora |
-| 13 e 15 | FII e IRRF | Parciais: prejuízo de Fiagro e IRRF com várias corretoras |
 | 23 | Aluguel | Regras da remuneração e do reembolso (junto com M1) |

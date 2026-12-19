@@ -2562,6 +2562,7 @@ class HoldingRepository(_PortfolioScoped):
         index_rate: Decimal | None = None,
         treasury_bond: str | None = None,
         treasury_quantity: Decimal | None = None,
+        tax_regime: str | None = None,
     ) -> HoldingRow:
         row = HoldingRow(
             user_id=user_id,
@@ -2578,6 +2579,7 @@ class HoldingRepository(_PortfolioScoped):
             index_rate=index_rate,
             treasury_bond=treasury_bond,
             treasury_quantity=treasury_quantity,
+            tax_regime=tax_regime,
         )
         self._session.add(row)
         self._session.flush()

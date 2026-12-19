@@ -263,3 +263,51 @@ def test_market_premises_need_login(api: TestClient) -> None:
 def test_market_premises_need_the_web_header(api: TestClient) -> None:
     login_as(api, "caio@example.com")
     assert api.get("/market/premises").status_code == 403
+
+
+@pytest.mark.fiscal
+def test_net_estimate_follows_the_tax_regime(api: TestClient) -> None:
+    """Caso rf-001: CDB pela tabela regressiva (315 dias = 20%; vencimento com 728 dias =
+    15%), LCI isenta e Tesouro pela tabela mesmo sem informar."""
+    login_as(api, "ana@example.com")
+    cdb = create(api, {**CDB, "tax_regime": "regressive"})
+    lci = create(api, {**CDB, "name": "LCI Exemplo", "tax_regime": "exempt"})
+    plain = create(api, CDB)
+    tesouro = create(api, {**PREFIXADO, "treasury": None})
+
+    projection = api.get(f"/holdings/{cdb}").json()["holding"]["projection"]
+    gross = Decimal(projection["value_today"])
+    tax = ((gross - 1000) * Decimal("0.20")).quantize(CENTS)
+    assert projection["net_today"] == {
+        "iof": "0.00",
+        "income_tax": str(tax),
+        "net": str(gross - tax),
+    }
+    maturity = Decimal(projection["at_maturity"])
+    assert projection["net_at_maturity"]["income_tax"] == str(
+        ((maturity - 1000) * Decimal("0.15")).quantize(CENTS)
+    )
+    exempt = api.get(f"/holdings/{lci}").json()["holding"]
+    assert exempt["tax_regime"] == "exempt"
+    assert exempt["projection"]["net_today"]["net"] == exempt["projection"]["value_today"]
+    assert api.get(f"/holdings/{plain}").json()["holding"]["projection"]["net_today"] is None
+    treasury = api.get(f"/holdings/{tesouro}").json()["holding"]["projection"]
+    assert treasury["net_today"] == {"iof": "0.00", "income_tax": "0.00", "net": "1000.00"}
+    exported = {h["name"]: h for h in api.get("/account/export", headers=WEB).json()["holdings"]}
+    assert exported["LCI Exemplo"]["tax_regime"] == "exempt"
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {**PREFIXADO, "tax_regime": "exempt"},
+        {**CDB, "asset_class": "fundos", "indexer": None, "tax_regime": "regressive"},
+        {**CDB, "tax_regime": "isento"},
+    ],
+)
+def test_incoherent_tax_regime_is_refused(api: TestClient, payload: dict[str, object]) -> None:
+    login_as(api, "ana@example.com")
+
+    response = api.post("/holdings", json=payload, headers=WEB)
+
+    assert response.status_code == 422, response.text

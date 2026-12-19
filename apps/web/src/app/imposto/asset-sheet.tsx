@@ -223,7 +223,7 @@ function MissingRegistry({ what }: { what: string }) {
   return (
     <span className="text-muted">
       Falta {what}:{" "}
-      <Link href="/cadastro" className="text-brand underline-offset-4 hover:underline">
+      <Link href="/cadastro" className="text-brand underline underline-offset-4">
         preencha em Cadastro
       </Link>
     </span>

@@ -47,6 +47,7 @@ from carteira.domain.holdings import (
 from carteira.domain.ledger import require_business_date
 from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.classes import AssetClass, require_class_for_currency
+from carteira.domain.tax.fixed_income import TaxRegime
 
 MAX_NAME = 80
 MAX_RATE_LABEL = 40
@@ -90,6 +91,7 @@ class HoldingDraft:
     rate_label: str | None = None
     indexer: Indexer | None = None
     treasury: tuple[TreasuryBond, Decimal] | None = None  # título e quantidade
+    tax_regime: TaxRegime | None = None  # para o líquido estimado (caso rf-001)
 
     def __post_init__(self) -> None:
         if self.maturity_date is not None:
@@ -111,6 +113,29 @@ class HoldingDraft:
                     "Não coloque número de conta, agência ou CPF no nome, instituição ou taxa."
                 )
         require_class_for_currency(self.asset_class, self.currency)
+        check_tax_regime(self.tax_regime, self.asset_class, self.currency)
+
+
+TAXED_CLASSES = frozenset({AssetClass.RENDA_FIXA, AssetClass.TESOURO})
+
+
+def check_tax_regime(regime: TaxRegime | None, asset_class: AssetClass, currency: Currency) -> None:
+    """Tributação só para renda fixa e Tesouro em reais; Tesouro é sempre tabela regressiva."""
+    if regime is None:
+        return
+    if asset_class not in TAXED_CLASSES or currency is not Currency.BRL:
+        raise InvalidTransactionError("Tributação só para renda fixa e Tesouro em reais.")
+    if asset_class is AssetClass.TESOURO and regime is not TaxRegime.REGRESSIVE:
+        raise InvalidTransactionError("Tesouro Direto segue a tabela regressiva.")
+
+
+def tax_regime_of(view: "HoldingView") -> TaxRegime | None:
+    """A tributação informada; no Tesouro, a tabela regressiva mesmo sem informar."""
+    if view.currency is not Currency.BRL or view.asset_class not in TAXED_CLASSES:
+        return None
+    if view.tax_regime is not None:
+        return view.tax_regime
+    return TaxRegime.REGRESSIVE if view.asset_class is AssetClass.TESOURO else None
 
 
 @dataclass(frozen=True, slots=True)
@@ -136,6 +161,7 @@ class HoldingView:
     rate_label: str | None = None
     indexer: Indexer | None = None
     treasury: tuple[TreasuryBond, Decimal] | None = None
+    tax_regime: TaxRegime | None = None
 
     def monthly(self, until: YearMonth) -> list[MonthYield]:
         return monthly_yield([e.entry for e in self.entries], self.currency, until)
@@ -232,6 +258,7 @@ def _view(row: HoldingRow, entries: Sequence[HoldingEntryRow]) -> HoldingView:
         rate_label=row.rate_label,
         indexer=_indexer(row),
         treasury=_treasury(row),
+        tax_regime=None if row.tax_regime is None else TaxRegime(row.tax_regime),
     )
 
 
@@ -296,6 +323,7 @@ def create_holding(  # noqa: PLR0917 - repositórios + dados do cadastro
         index_rate=None if draft.indexer is None else draft.indexer.rate,
         treasury_bond=None if draft.treasury is None else draft.treasury[0].value,
         treasury_quantity=None if draft.treasury is None else draft.treasury[1],
+        tax_regime=None if draft.tax_regime is None else draft.tax_regime.value,
     )
     if first_entry is not None:
         require_room(repo.count_entries(user_id), 1, MAX_HOLDING_ENTRIES_PER_USER)
@@ -327,6 +355,7 @@ def update_holding(  # noqa: PLR0917 - repositórios + dados do cadastro
     row.index_rate = None if draft.indexer is None else draft.indexer.rate
     row.treasury_bond = None if draft.treasury is None else draft.treasury[0].value
     row.treasury_quantity = None if draft.treasury is None else draft.treasury[1]
+    row.tax_regime = None if draft.tax_regime is None else draft.tax_regime.value
     audit.record(user_id, "holding.updated", draft.name)
 
 

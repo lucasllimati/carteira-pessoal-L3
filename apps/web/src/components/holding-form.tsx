@@ -10,6 +10,8 @@ import {
   type IndexKind,
   parseIndexer,
   parseTreasury,
+  TAX_REGIME_LABEL,
+  type TaxRegime,
   TREASURY_LABEL,
   type TreasuryBond,
 } from "@/lib/fixed-income";
@@ -31,6 +33,7 @@ type Values = {
   index_rate: string;
   treasury_bond: TreasuryBond | "";
   treasury_quantity: string;
+  tax_regime: TaxRegime | "";
   first_kind: "deposit" | "balance";
   first_amount: string;
   first_date: string;
@@ -60,6 +63,11 @@ function toInput(values: Values, editing: boolean): HoldingInput | string {
   if (typeof treasury === "string") return treasury;
   input.indexer = indexer;
   input.treasury = treasury;
+  // Tributação só para renda fixa em reais; no Tesouro vale a tabela regressiva.
+  input.tax_regime =
+    brl && values.asset_class === "renda_fixa" && values.tax_regime !== ""
+      ? values.tax_regime
+      : null;
   if (editing || values.first_amount.trim() === "") return input;
   const amount = parseDecimalInput(values.first_amount, 2);
   if (amount === null) return `Valor inválido (${DECIMAL_HINT}).`;
@@ -99,6 +107,7 @@ export function HoldingForm({
     index_rate: holding?.indexer?.rate.replace(".", ",") ?? "",
     treasury_bond: holding?.treasury?.bond ?? "",
     treasury_quantity: holding?.treasury?.quantity.replace(".", ",") ?? "",
+    tax_regime: holding?.tax_regime ?? "",
     first_kind: "deposit",
     first_amount: "",
     first_date: todayIso(),
@@ -222,8 +231,22 @@ export function HoldingForm({
               className={FIELD}
             />
           </label>
+          {values.asset_class === "renda_fixa" && (
+            <label className={`${LABEL} sm:col-span-2`}>
+              Tributação (para o líquido estimado)
+              <select value={values.tax_regime} onChange={set("tax_regime")} className={FIELD}>
+                <option value="">Não informar</option>
+                {(Object.keys(TAX_REGIME_LABEL) as TaxRegime[]).map((regime) => (
+                  <option key={regime} value={regime}>
+                    {TAX_REGIME_LABEL[regime]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <p id="tesouro-dica" className="text-muted text-xs sm:col-span-2">
-            A projeção é uma estimativa bruta, antes do IR. Com o título do Tesouro e as cotações
+            A projeção é uma estimativa bruta; com a tributação (no Tesouro, sempre a tabela
+            regressiva), aparece também o líquido estimado. Com o título do Tesouro e as cotações
             ligadas, o valor de hoje vem do preço de resgate público (use o vencimento do título).
           </p>
         </fieldset>

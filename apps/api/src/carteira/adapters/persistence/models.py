@@ -282,6 +282,7 @@ _EVENT_KINDS = "('split', 'reverse_split', 'bonus', 'subscription')"
 _HOLDING_ENTRY_KINDS = "('deposit', 'withdrawal', 'balance', 'close')"
 _INDEX_SERIES = "('cdi')"
 _INDEX_KINDS = "('prefixed', 'cdi', 'ipca')"
+_TAX_REGIMES = "('regressive', 'exempt', 'flat')"
 _TREASURY_BONDS = (
     "('selic', 'prefixado', 'prefixado_juros', 'ipca', 'ipca_juros', 'igpm_juros', "
     "'renda_mais', 'educa_mais')"
@@ -1158,6 +1159,12 @@ class HoldingRow(_Timestamps, Base):
         CheckConstraint(
             "treasury_bond IS NULL OR maturity_date IS NOT NULL", name="treasury_needs_maturity"
         ),
+        # Tributação para o líquido estimado (caso rf-001): opcional.
+        CheckConstraint(f"tax_regime IN {_TAX_REGIMES}", name="tax_regime_valid"),
+        CheckConstraint(
+            "tax_regime IS NULL OR (currency = 'BRL' AND asset_class IN ('renda_fixa', 'tesouro'))",
+            name="tax_regime_fixed_income",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
@@ -1180,6 +1187,8 @@ class HoldingRow(_Timestamps, Base):
     # valor de hoje = PU de resgate público x quantidade, com o opt-in de cotações.
     treasury_bond: Mapped[str | None] = mapped_column(String(24))
     treasury_quantity: Mapped[Decimal | None] = mapped_column(Numeric(28, 10))
+    # Tributação (regressive, exempt, flat) para o líquido estimado na curva (caso rf-001).
+    tax_regime: Mapped[str | None] = mapped_column(String(16))
     source_ref: Mapped[str | None] = mapped_column(String(64))
 
 

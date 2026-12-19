@@ -9,7 +9,7 @@ import {
   PORTFOLIO_NOT_FOUND_CODE,
   resetActivePortfolio,
 } from "./active-portfolio";
-import type { HoldingIndexer, HoldingTreasury } from "./fixed-income";
+import type { HoldingIndexer, HoldingTreasury, TaxRegime } from "./fixed-income";
 import type { CurrencyCode } from "./format";
 
 export type Position = {
@@ -1667,6 +1667,15 @@ export type Irpf = {
   withholding_left_end: string;
   /** JCP creditado (aprovação da B3) num ano e pago no outro: entra no ano do crédito. */
   jcp_moved: { ticker: string; pay_date: string; credit_date: string; amount: string }[];
+  /** Avisos de altas rendas (Lei 15.270/2025): retenção de dividendos e IRPFM. */
+  high_income: IrpfHighIncome;
+};
+
+export type IrpfHighIncome = {
+  /** Meses em que a mesma empresa pagou mais de R$ 50 mil de dividendos. */
+  withholding: { payer: string; month: string; total: string; withholding: string }[];
+  /** Parte da carteira na base do IRPFM; `rate` em % ("5.00"). */
+  minimum_tax: { base: string; threshold: string; rate: string } | null;
 };
 
 /** O que vai para a declaração do ano (sem `year`, o ano anterior). */
@@ -1841,6 +1850,8 @@ export type Holding = {
   indexer?: HoldingIndexer | null;
   /** Título do Tesouro ligado (o vencimento é `maturity_date`) e quantidade. */
   treasury?: HoldingTreasury | null;
+  /** Tributação para o líquido estimado (no Tesouro, a tabela regressiva vale sem informar). */
+  tax_regime?: TaxRegime | null;
   /** Estimativa bruta, antes do IR (só na lista e no detalhe de /holdings). */
   projection?: HoldingProjection | null;
   /** Valor de hoje pelo PU de resgate do Tesouro × quantidade (só com cotações ligadas). */
@@ -1854,7 +1865,12 @@ export type HoldingProjection = {
   at_maturity: string | null;
   /** Taxa anual equivalente pela premissa. */
   annual_pct: string | null;
+  /** Resgate total estimado hoje e no vencimento, com a tributação (caso rf-001). */
+  net_today?: HoldingNet | null;
+  net_at_maturity?: HoldingNet | null;
 };
+
+export type HoldingNet = { iof: string; income_tax: string; net: string };
 
 export type TreasuryQuote = {
   value: string;
@@ -1925,6 +1941,7 @@ export type HoldingInput = {
   rate_label?: string | null;
   indexer?: HoldingIndexer | null;
   treasury?: HoldingTreasury | null;
+  tax_regime?: TaxRegime | null;
   first_entry?: { entry_date: string; kind: "deposit" | "balance"; amount: string } | null;
 };
 
