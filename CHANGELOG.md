@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.89.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.88.0...v1.89.0) (2026-12-19)
+
+
+### Features
+
+* **imports:** accept up to 100 brokerage-note PDFs per upload ([36886a2](https://github.com/lucasllimati/carteira-pessoal-L3/commit/36886a20782ae150c97d9115d296c6e402a896c3))
+* **imports:** até 100 notas de corretagem em PDF por envio ([75a12a4](https://github.com/lucasllimati/carteira-pessoal-L3/commit/75a12a4e86201714d2a41b9d413c06828bc04115))
+
 ## [1.88.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.87.1...v1.88.0) (2026-12-19)
 
 
