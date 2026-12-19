@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.88.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.87.1...v1.88.0) (2026-12-19)
+
+
+### Features
+
+* **goals:** nível-alvo e próximo nível no "Tenho um valor para aportar" ([a74e5ed](https://github.com/lucasllimati/carteira-pessoal-L3/commit/a74e5edc06d2bd9e8bf0a0f5af5feaadd83c5a71))
+
 ## [1.87.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.87.0...v1.87.1) (2026-12-19)
 
 
