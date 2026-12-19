@@ -451,7 +451,7 @@ def test_the_export_carries_the_dismissed_estimates(api: TestClient, b3: FakeB3)
 
     body = api.get("/account/export", headers=WEB).json()
 
-    assert body["version"] == 35
+    assert body["version"] == 36
     # A chave do anúncio e a da data com (para o Yahoo também não o trazer, ADR 0025).
     first, second = body["income_auto_dismissals"]
     for dismissed in (first, second):
@@ -572,7 +572,7 @@ def test_announcements_are_private_and_leave_in_the_export(api: TestClient, b3: 
     login_with_trades(api, "bia@example.com")
 
     assert announced(api) == []
-    assert body["version"] == 35
+    assert body["version"] == 36
     [exported] = body["income_announcements"]
     assert (exported["ticker"], exported["rate"], exported["com_date"]) == (
         "ITSA4",
@@ -693,3 +693,87 @@ def test_the_announced_outlook_stays_with_its_owner_and_portfolio(
     assert api.get("/income", headers={**WEB, **other}).json()["outlook"] == []
     login_with_trades(api, "bia@example.com")
     assert api.get("/income", headers=WEB).json()["outlook"] == []
+
+
+@pytest.mark.fiscal
+def test_jcp_goes_to_the_year_of_the_b3_approval(api: TestClient, b3: FakeB3) -> None:
+    """Caso jcp-002 (dúvida 18): aprovado em 20/12/2025 e pago em 15/01/2026, o JCP lançado
+    entra no IRPF de 2025 (ano do crédito). A data fica guardada só para quem buscou."""
+    b3.announced.append(
+        announcement(
+            "ITSA4",
+            IncomeKind.JCP,
+            "0.015",
+            date(2025, 12, 22),
+            date(2026, 1, 15),
+            approved=date(2025, 12, 20),
+        )
+    )
+    real = {"pay_date": "2026-01-15", "ticker": "ITSA4", "kind": "jcp", "amount": "15.00"}
+    login_with_trades(api, "bia@example.com")
+    assert api.post("/income", json=real, headers=WEB).status_code == 201
+    login_with_trades(api)
+    sync(api)
+    assert api.post("/income", json=real, headers=WEB).status_code == 201
+
+    year_2025 = api.get("/tax/irpf", params={"year": 2025}, headers=WEB).json()
+    year_2026 = api.get("/tax/irpf", params={"year": 2026}, headers=WEB).json()
+
+    assert year_2025["income"]["jcp"]["items"] == [{"ticker": "ITSA4", "amount": "15.00"}]
+    assert year_2025["jcp_moved"] == [
+        {
+            "ticker": "ITSA4",
+            "pay_date": "2026-01-15",
+            "credit_date": "2025-12-20",
+            "amount": "15.00",
+        }
+    ]
+    assert 2025 in year_2025["years"]
+    assert any("pergunta 320" in s["citation"] for s in year_2025["sources"])
+    assert {"ticker": "ITSA4", "amount": "15.00"} not in year_2026["income"]["jcp"]["items"]
+    assert year_2026["jcp_moved"] == year_2025["jcp_moved"]
+    exported = api.get("/account/export", headers=WEB).json()
+    assert {"ticker": "ITSA4", "pay_date": "2026-01-15", "approved_on": "2025-12-20"} in exported[
+        "jcp_approvals"
+    ]
+
+    api.cookies.clear()
+    entered = api.post(
+        "/auth/login", json={"email": "bia@example.com", "password": PASSWORD}, headers=WEB
+    )
+    assert entered.status_code == 200, entered.text
+    other = api.get("/tax/irpf", params={"year": 2025}, headers=WEB).json()
+    assert (other["income"]["jcp"]["items"], other["jcp_moved"]) == ([], [])
+
+
+@pytest.mark.fiscal
+def test_a_corrected_announcement_updates_or_clears_the_jcp_approval(
+    api: TestClient, b3: FakeB3
+) -> None:
+    """jcp-002: a busca seguinte troca a data; anúncio sem aprovação apaga a guardada; dois
+    JCPs no mesmo pagamento com aprovações em anos diferentes não guardam nada."""
+    pay = date(2026, 1, 15)
+    first = announcement(
+        "ITSA4", IncomeKind.JCP, "0.015", date(2025, 12, 22), pay, approved=date(2025, 12, 20)
+    )
+    b3.announced.append(first)
+    login_with_trades(api)
+    sync(api)
+
+    def saved() -> list[dict[str, object]]:
+        found = api.get("/account/export", headers=WEB).json()["jcp_approvals"]
+        return [item for item in found if item["pay_date"] == "2026-01-15"]
+
+    assert [item["approved_on"] for item in saved()] == ["2025-12-20"]
+    b3.announced[-1] = replace(first, approved_on=date(2026, 1, 2))
+    sync(api)
+    assert [item["approved_on"] for item in saved()] == ["2026-01-02"]
+    b3.announced[-1] = replace(first, approved_on=None)
+    sync(api)
+    assert saved() == []
+    b3.announced[-1] = replace(first, approved_on=date(2025, 12, 20))
+    b3.announced.append(
+        replace(first, rate=Decimal("0.02"), approved_on=date(2026, 1, 3), source_ref="other")
+    )
+    sync(api)
+    assert saved() == []

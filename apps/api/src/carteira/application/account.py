@@ -84,7 +84,8 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v33: + meta no exterior de cada carteira (`portfolios.exterior_target_pct`).
 # v34: + aporte mensal planejado (`contribution_plans`).
 # v35: + CNPJ e razão social no cadastro dos ativos (`asset_profiles`).
-EXPORT_VERSION: Final = 35
+# v36: + data de aprovação dos JCPs na B3 (`jcp_approvals`), para o ano do crédito no IRPF.
+EXPORT_VERSION: Final = 36
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -293,6 +294,10 @@ def export_data(
                 "created_at": row.created_at.isoformat(),
             }
             for row in data.income.list_announcements(user_id)
+        ],
+        "jcp_approvals": [
+            {"ticker": ticker, "pay_date": pay.isoformat(), "approved_on": approved.isoformat()}
+            for (ticker, pay), approved in data.income.jcp_approvals(user_id).items()
         ],
         "brokerage_notes": _notes_export(data.notes, user_id),
         "lending_settlements": _lending_export(data.lending, user_id),

@@ -601,6 +601,24 @@ class IncomeAnnouncementRow(_Timestamps, Base):
     dedupe_key: Mapped[str] = mapped_column(String(64))
 
 
+class JcpApprovalRow(_Timestamps, Base):
+    """Data de aprovação de um JCP no anúncio público da B3, por pessoa (dúvida 18): o IRPF
+    agrupa o JCP pelo ano do crédito quando a tem. Dado público (sem valor nem quantidade);
+    gravado a cada busca de proventos e mantido depois do pagamento."""
+
+    __tablename__ = "jcp_approvals"
+    __table_args__ = (
+        UniqueConstraint("user_id", "ticker", "pay_date"),
+        CheckConstraint("approved_on <= pay_date", name="approved_before_payment"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    ticker: Mapped[str] = mapped_column(String(12))
+    pay_date: Mapped[date] = mapped_column(Date)
+    approved_on: Mapped[date] = mapped_column(Date)
+
+
 class ImportExclusionRow(_Timestamps, Base):
     """Linha de arquivo que a pessoa excluiu (negociação ou provento): importar de novo,
     ou outro arquivo com a mesma linha, não a traz de volta. Só a chave (hash), sem valor."""

@@ -54,6 +54,7 @@ from carteira.adapters.persistence.models import (
     IncomeEventRow,
     IndexRateRow,
     InviteRow,
+    JcpApprovalRow,
     LendingSettlementRow,
     LoginChallengeRow,
     ObjectiveRow,
@@ -2073,6 +2074,49 @@ class IncomeRepository(_PortfolioScoped):
             .values(rows)
             .on_conflict_do_nothing(index_elements=["portfolio_id", "dedupe_key"])
         )
+
+    def save_jcp_approvals(
+        self,
+        user_id: uuid.UUID,
+        items: Sequence[tuple[str, date, date]],
+        *,
+        clear: Sequence[tuple[str, date]] = (),
+    ) -> None:
+        """Data de aprovação de cada JCP (ativo, pagamento, aprovação), da pessoa e não da
+        carteira: a B3 pode corrigir o anúncio, então a busca seguinte atualiza a data, e
+        `clear` (ativo, pagamento) apaga a de um JCP que voltou sem aprovação válida."""
+        for start in range(0, len(clear), INSERT_BATCH_SIZE):
+            self._session.execute(
+                delete(JcpApprovalRow).where(
+                    JcpApprovalRow.user_id == user_id,
+                    tuple_(JcpApprovalRow.ticker, JcpApprovalRow.pay_date).in_(
+                        list(clear[start : start + INSERT_BATCH_SIZE])
+                    ),
+                )
+            )
+        # Uma linha por (ativo, pagamento) no lote: o ON CONFLICT não aceita a mesma duas vezes.
+        unique = {(t, p): a for t, p, a in sorted(set(items), reverse=True) if a <= p}
+        rows = [
+            {"id": uuid.uuid4(), "user_id": user_id, "ticker": t, "pay_date": p, "approved_on": a}
+            for (t, p), a in sorted(unique.items())
+        ]
+        for start in range(0, len(rows), INSERT_BATCH_SIZE):
+            statement = insert(JcpApprovalRow).values(rows[start : start + INSERT_BATCH_SIZE])
+            self._session.execute(
+                statement.on_conflict_do_update(
+                    index_elements=["user_id", "ticker", "pay_date"],
+                    set_={"approved_on": statement.excluded.approved_on, "updated_at": func.now()},
+                )
+            )
+
+    def jcp_approvals(self, user_id: uuid.UUID) -> dict[tuple[str, date], date]:
+        """(ativo, pagamento) → aprovação, da pessoa inteira (dado público da B3)."""
+        rows = self._session.execute(
+            select(JcpApprovalRow.ticker, JcpApprovalRow.pay_date, JcpApprovalRow.approved_on)
+            .where(JcpApprovalRow.user_id == user_id)
+            .order_by(JcpApprovalRow.pay_date, JcpApprovalRow.ticker)
+        )
+        return {(row.ticker, row.pay_date): row.approved_on for row in rows}
 
     def list_announcements(self, user_id: uuid.UUID) -> Sequence[IncomeAnnouncementRow]:
         return self._session.scalars(

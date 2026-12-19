@@ -1663,6 +1663,8 @@ export type Irpf = {
   months: TaxMonth[];
   losses_end: TaxLosses;
   withholding_left_end: string;
+  /** JCP creditado (aprovação da B3) num ano e pago no outro: entra no ano do crédito. */
+  jcp_moved: { ticker: string; pay_date: string; credit_date: string; amount: string }[];
 };
 
 /** O que vai para a declaração do ano (sem `year`, o ano anterior). */

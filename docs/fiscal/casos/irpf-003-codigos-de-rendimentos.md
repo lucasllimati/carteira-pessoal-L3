@@ -20,4 +20,4 @@
 
 ## Esperado
 
-- Isentos 09: ITSA4 R$ 50,00; 99: HGLG11 R$ 11,00 (com o aviso das condições de isenção); 20: R$ 997,50; 18: bonificações com custo. Exclusivos 10: ITSA4 R$ 8,50, pelo ano do pagamento (JCP creditado num ano e pago no outro vai no informe do ano do crédito: dúvida 18).
+- Isentos 09: ITSA4 R$ 50,00; 99: HGLG11 R$ 11,00 (com o aviso das condições de isenção); 20: R$ 997,50; 18: bonificações com custo. Exclusivos 10: ITSA4 R$ 8,50, pelo ano do crédito quando há a aprovação da B3 guardada (caso jcp-002); senão, pelo ano do pagamento.

@@ -11,6 +11,7 @@ from carteira.domain.tax.irpf import (
     codes_confirmed,
     description,
     foreign_description,
+    jcp_credit_day,
     same_year_description,
 )
 
@@ -129,3 +130,12 @@ def test_foreign_description_has_dollars_reais_and_the_country() -> None:
         foreign_description(AssetClass.REITS, "O", Decimal(0), Decimal(0), Decimal(0), 2025)
         == "O: posição vendida até 31/12/2025."
     )
+
+
+@pytest.mark.fiscal
+def test_jcp_goes_by_the_credit_day_when_the_approval_is_known() -> None:
+    """jcp-002 (dúvida 18): aprovado em dezembro e pago em janeiro conta no ano do crédito."""
+    assert jcp_credit_day(date(2026, 1, 15), date(2025, 12, 20)) == date(2025, 12, 20)
+    assert jcp_credit_day(date(2026, 1, 15), None) == date(2026, 1, 15)
+    # aprovação depois do pagamento não faz sentido: fica o pagamento
+    assert jcp_credit_day(date(2026, 1, 15), date(2026, 2, 1)) == date(2026, 1, 15)

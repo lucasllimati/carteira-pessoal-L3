@@ -13,6 +13,7 @@ erDiagram
     portfolios ||--o{ income_events : "agrupa"
     portfolios ||--o{ income_auto_dismissals : "lembra"
     portfolios ||--o{ income_announcements : "aguarda"
+    users ||--o{ jcp_approvals : "lembra"
     portfolios ||--o{ corporate_events : "agrupa"
     portfolios ||--o{ holdings : "agrupa"
     portfolios ||--o{ allocation_targets : "define"
@@ -146,7 +147,7 @@ Carteiras de uma pessoa (desde a 0010, ADR 0009). Os dados de investimento são 
 - **Tetos:** os limites de itens (50 mil lançamentos, 50 mil proventos, 10 mil eventos, 500 investimentos, 50 mil movimentos) valem para a pessoa, somando as carteiras.
 - **Reserva:** só investimentos da principal podem ser da reserva de emergência (a API recusa noutra carteira).
 - **Por carteira:** `imports`, `trades`, `income_events`, `income_auto_dismissals`, `income_announcements`, `corporate_events`, `holdings`, `holding_entries`, `allocation_targets`, `user_asset_settings`, `asset_goals`, `contribution_plans`, `brokerage_notes`, `brokerage_note_fees`, `lending_settlements`, `import_exclusions` e `portfolio_shares` têm `portfolio_id` com FK composta `(user_id, portfolio_id) → portfolios(user_id, id)` em cascata: apagar a carteira apaga tudo dela, e uma linha nunca aponta para a carteira de outra pessoa.
-- **Por pessoa:** `concentration_limits`, `user_asset_classes`, `user_asset_profiles`, `ticker_aliases`, `watchlist_items`, `reserve_goals`, `tax_opening_losses`, `darf_payments`, `financial_goals`, `objectives`, as tabelas de Finanças, `audit_events`, sessões e 2FA.
+- **Por pessoa:** `jcp_approvals`, `concentration_limits`, `user_asset_classes`, `user_asset_profiles`, `ticker_aliases`, `watchlist_items`, `reserve_goals`, `tax_opening_losses`, `darf_payments`, `financial_goals`, `objectives`, as tabelas de Finanças, `audit_events`, sessões e 2FA.
 - **LGPD:** exportação v8 lista as carteiras e marca cada linha com `portfolio_id`; apagar a conta apaga as carteiras (cascade).
 
 ## `imports`
@@ -252,6 +253,21 @@ Provento anunciado na B3 cuja data com não tinha passado na última busca (desd
 | created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
 
 - **Únicos:** `uq_income_announcements__portfolio_id_dedupe_key` · **Teto:** 500 por carteira · **LGPD:** na exportação v21; apagar a conta ou a carteira apaga (cascade). O downgrade da 0028 apaga a tabela (a próxima busca refaz).
+
+## `jcp_approvals`
+
+Data de aprovação de cada JCP no anúncio público da B3 (desde a 0053, dúvida 18, caso jcp-002): o IRPF agrupa o JCP pelo ano do crédito. Da pessoa, não da carteira; gravada (ou corrigida) a cada busca de proventos e mantida depois do pagamento.
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+| --- | --- | --- | --- | --- |
+| id | UUID | não | P3 | Identificador |
+| user_id | UUID | não | P3 | Dono (FK, cascade) |
+| ticker | VARCHAR(12) | não | P2 | Ativo (diz o que a pessoa acompanha) |
+| pay_date | DATE | não | P3 | Pagamento anunciado |
+| approved_on | DATE | não | P3 | Aprovação (≤ pagamento; dado público) |
+| created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+- **Únicos:** `uq_jcp_approvals__user_id_ticker_pay_date` (é também o índice da leitura por pessoa) · **Check:** `approved_before_payment` · **LGPD:** na exportação v36; apagar a conta apaga (cascade). O downgrade da 0053 apaga a tabela (a próxima busca refaz). Cresce um por pagamento de JCP anunciado dos ativos da carteira na busca (sem teto próprio: limitado pelos ativos e pelo que a B3 devolve; o upsert não duplica). Dois JCPs no mesmo pagamento com aprovações em anos diferentes não são gravados.
 
 ## `import_exclusions`
 

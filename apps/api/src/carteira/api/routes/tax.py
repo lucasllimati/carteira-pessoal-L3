@@ -650,6 +650,15 @@ class OtherIncomeOut(BaseModel):
     reason: str
 
 
+class JcpMovedOut(BaseModel):
+    """JCP creditado (aprovação da B3) num ano e pago no outro: entra no ano do crédito."""
+
+    ticker: str
+    pay_date: str
+    credit_date: str
+    amount: str
+
+
 class IrpfOut(BaseModel):
     disclaimer: str
     year: int
@@ -663,6 +672,7 @@ class IrpfOut(BaseModel):
     months: list[MonthOut]
     losses_end: LossesOut
     withholding_left_end: str
+    jcp_moved: list[JcpMovedOut]
 
 
 def _group(
@@ -759,7 +769,8 @@ def _irpf_out(report: irpf_cases.IrpfReport) -> IrpfOut:
         years=report.years,
         codes_confirmed=report.codes_confirmed,
         sources=[
-            SourceOut(citation=s.citation, url=s.url) for s in (codes.AJUDA_2026, codes.COST_RULE)
+            SourceOut(citation=s.citation, url=s.url)
+            for s in (codes.AJUDA_2026, codes.COST_RULE, codes.JCP_CREDIT_SOURCE)
         ],
         assets=[_asset_out(a, report) for a in report.assets],
         pending=[_pending_out(p) for p in report.pending],
@@ -788,6 +799,15 @@ def _irpf_out(report: irpf_cases.IrpfReport) -> IrpfOut:
         months=[_month_out(m) for m in report.months],
         losses_end=_losses_out(report.losses_end),
         withholding_left_end=money_out(report.withholding_left_end),
+        jcp_moved=[
+            JcpMovedOut(
+                ticker=item.ticker,
+                pay_date=item.pay_date.isoformat(),
+                credit_date=item.credit_date.isoformat(),
+                amount=money_out(item.amount),
+            )
+            for item in report.jcp_moved
+        ],
     )
 
 
