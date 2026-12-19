@@ -61,6 +61,7 @@ from carteira.application import darf_payments as darf_cases
 from carteira.application import irpf as irpf_cases
 from carteira.application import sale_simulation as sale_cases
 from carteira.application import tax as tax_cases
+from carteira.application.high_income import HighIncome
 from carteira.domain.calendar import YearMonth
 from carteira.domain.errors import DomainError
 from carteira.domain.ledger import Trade, TradeSide
@@ -660,6 +661,28 @@ class JcpMovedOut(BaseModel):
     amount: str
 
 
+class DividendWithholdingOut(BaseModel):
+    """Mês em que a mesma empresa pagou mais de R$ 50 mil de dividendos (Lei 15.270/2025)."""
+
+    payer: str
+    month: str
+    total: str
+    withholding: str
+
+
+class MinimumTaxOut(BaseModel):
+    """Parte da carteira na base do IRPFM, já acima do limite (Lei 15.270/2025)."""
+
+    base: str
+    threshold: str
+    rate: str  # em %, como "5.00"
+
+
+class HighIncomeOut(BaseModel):
+    withholding: list[DividendWithholdingOut]
+    minimum_tax: MinimumTaxOut | None
+
+
 class IrpfOut(BaseModel):
     disclaimer: str
     year: int
@@ -674,6 +697,27 @@ class IrpfOut(BaseModel):
     losses_end: LossesOut
     withholding_left_end: str
     jcp_moved: list[JcpMovedOut]
+    high_income: HighIncomeOut
+
+
+def _high_income_out(item: HighIncome) -> HighIncomeOut:
+    tax = item.minimum_tax
+    return HighIncomeOut(
+        withholding=[
+            DividendWithholdingOut(
+                payer=w.payer,
+                month=w.month.isoformat(),
+                total=f"{w.total:.2f}",
+                withholding=f"{w.withholding:.2f}",
+            )
+            for w in item.withholding
+        ],
+        minimum_tax=MinimumTaxOut(
+            base=f"{tax.base:.2f}", threshold=f"{tax.threshold:.2f}", rate=f"{tax.rate * 100:.2f}"
+        )
+        if tax
+        else None,
+    )
 
 
 def _group(
@@ -810,6 +854,7 @@ def _irpf_out(report: irpf_cases.IrpfReport) -> IrpfOut:
             )
             for item in report.jcp_moved
         ],
+        high_income=_high_income_out(report.high_income),
     )
 
 

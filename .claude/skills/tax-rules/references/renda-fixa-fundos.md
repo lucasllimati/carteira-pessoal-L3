@@ -15,7 +15,8 @@ Status: tabela regressiva, IOF e letras de crédito **confirmados em 2026-12-19*
 - IOF antes de 30 dias, limitado ao percentual do rendimento da tabela anexa do Decreto 6.306/2007 (art. 32): 96% no 1º dia até 3% no 29º; alíquota zero para LCA, CRA e CRI (art. 32, § 2º, V e VI). Status: **confirmado em 2026-12-19**.
 - LCI, LCA, CRI e CRA de pessoa física: isentos se emitidos **e** integralizados até 31/12/2026, mesmo vendidos depois (Lei 11.033/2004, art. 3º, II e IV; Lei 15.588/2026, art. 38). Status: **confirmado em 2026-12-19**.
 - LCI, LCA, CRI, CRA e LIG integralizados a partir de 1º/1/2027: **5% na fonte** (Lei 15.588/2026, art. 36 e art. 40, IV). Status: **confirmado em 2026-12-19**.
-- Em aberto (dúvida 31): isenção da LIG antes de 2027 (Lei 13.097/2015), IOF de LCI e LIG antes de 30 dias, renovação ou repactuação de títulos antigos. Status: confirmar.
+- LIG de pessoa física residente até 2026: isenta (Lei 13.097/2015, art. 90, I). Status: **confirmado em 2026-12-19**.
+- Dúvida 31 (decidida em 2026-12-19): renovação ou repactuação depois de 2026 = aplicação nova, 5%; IOF de LCI e LIG fora da conta (carência costuma passar de 30 dias; sem fonte conferida para a carência).
 - Debêntures incentivadas: não conferido. Status: confirmar.
 - Tesouro Direto: custódia B3 e IR na fonte; preço/PU diário do Tesouro Transparente.
 

@@ -1667,6 +1667,15 @@ export type Irpf = {
   withholding_left_end: string;
   /** JCP creditado (aprovação da B3) num ano e pago no outro: entra no ano do crédito. */
   jcp_moved: { ticker: string; pay_date: string; credit_date: string; amount: string }[];
+  /** Avisos de altas rendas (Lei 15.270/2025): retenção de dividendos e IRPFM. */
+  high_income: IrpfHighIncome;
+};
+
+export type IrpfHighIncome = {
+  /** Meses em que a mesma empresa pagou mais de R$ 50 mil de dividendos. */
+  withholding: { payer: string; month: string; total: string; withholding: string }[];
+  /** Parte da carteira na base do IRPFM; `rate` em % ("5.00"). */
+  minimum_tax: { base: string; threshold: string; rate: string } | null;
 };
 
 /** O que vai para a declaração do ano (sem `year`, o ano anterior). */

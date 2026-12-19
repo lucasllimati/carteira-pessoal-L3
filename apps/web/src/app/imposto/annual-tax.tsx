@@ -16,6 +16,7 @@ import { monthTitle } from "@/lib/tax";
 
 import { AccountantPackage } from "./accountant-package";
 import { AssetsCard } from "./asset-sheet";
+import { HighIncomeNote } from "./high-income-note";
 import { CARD } from "@/components/ui";
 
 const money = (value: string, hidden: boolean) => formatMoney(value, "BRL", hidden);
@@ -241,6 +242,7 @@ function IncomeCard({ data, hidden }: { data: Irpf; hidden: boolean }) {
         />
       </div>
       {data.jcp_moved.length > 0 && <JcpMovedNote data={data} hidden={hidden} />}
+      <HighIncomeNote data={data.high_income} hidden={hidden} />
       {data.other_income.length > 0 && (
         <div className="border-line flex flex-col gap-2 border-t pt-3 text-sm">
           <p className="font-semibold">Fora destas linhas</p>

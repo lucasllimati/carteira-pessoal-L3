@@ -36,6 +36,7 @@ from carteira.adapters.persistence.repositories import (
     to_income_event,
 )
 from carteira.application.foreign_tax import FOREIGN_CLASSES
+from carteira.application.high_income import HighIncome, high_income
 from carteira.application.holdings import HoldingView, list_holdings
 from carteira.application.tax import TaxData, load_tax_data, tax_report_from
 from carteira.domain.holdings import (
@@ -251,6 +252,8 @@ class IrpfReport:
     withholding_left_end: Money
     # JCP com crédito (aprovação da B3) num ano e pagamento no outro (dúvida 18, jcp-002).
     jcp_moved: list[JcpMoved] = field(default_factory=list)
+    # Lei 15.270/2025 (dúvida 2, caso altas-rendas-001): só avisos.
+    high_income: HighIncome = field(default_factory=lambda: HighIncome([], None))
 
 
 def _declared_days(
@@ -612,8 +615,12 @@ def irpf_report(  # noqa: PLR0917 - os repositórios de tudo que vai para a decl
         else report.opening_losses
     )
     exempt = ZERO
+    gains = ZERO
     for month in mine:
         exempt += month.pools[TaxPool.COMMON].exempt_gain
+        for pool in month.pools.values():
+            if pool.result.amount > 0:
+                gains += pool.result
     return IrpfReport(
         year=year,
         years=_years(
@@ -632,4 +639,10 @@ def irpf_report(  # noqa: PLR0917 - os repositórios de tudo que vai para a decl
         losses_end=losses,
         withholding_left_end=mine[-1].withholding_left if mine else ZERO,
         jcp_moved=jcp_moved,
+        high_income=high_income(
+            [e for e in all_income if id(e) not in estimated],
+            data.classes,
+            (gains + exempt).amount,
+            year,
+        ),
     )

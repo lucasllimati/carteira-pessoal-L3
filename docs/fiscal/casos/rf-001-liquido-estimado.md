@@ -4,7 +4,8 @@
   - [Lei 11.033/2004](https://www.planalto.gov.br/ccivil_03/_ato2004-2006/2004/lei/l11033.htm):
     - art. 1º, I a IV: 22,5% até 180 dias, 20% de 181 a 360, 17,5% de 361 a 720, 15% acima de 720;
     - art. 1º, § 1º, II, "b": o prazo conta da data da aplicação;
-    - art. 3º, II e IV: isenção de LCI, LCA, CRI e CRA para pessoa física (a da LIG vem de outra lei, não conferida: dúvida 31).
+    - art. 3º, II e IV: isenção de LCI, LCA, CRI e CRA para pessoa física.
+  - [Lei 13.097/2015](https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13097.htm), art. 90, I: isenção da LIG para pessoa física residente (conferida em 19/12/2026).
   - [Decreto 6.306/2007](https://www.planalto.gov.br/ccivil_03/_ato2007-2010/2007/decreto/d6306compilado.htm), art. 32 e tabela anexa: IOF no resgate antes de 30 dias, limitado a um percentual do rendimento (96% no 1º dia, até 3% no 29º; zero do 30º dia em diante). O art. 32, § 2º, V e VI, põe alíquota zero em LCA, CRA e CRI.
   - [Lei 15.588/2026](https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2026/lei/L15588.htm):
     - art. 36: 5% de IR na fonte sobre o rendimento de LCI, CRI, LCA, CRA e LIG de pessoa física;
@@ -34,8 +35,8 @@
 - **Sem rendimento** (bruto abaixo do custo): nada de imposto.
 - **Limites:**
   - o rateio pelo custo é conservador: põe parte do rendimento antigo na alíquota maior dos aportes recentes;
-  - o IOF de LCI e LIG fica de fora, porque esses títulos costumam ter carência maior que 30 dias;
-  - a renovação automática de título antigo depois de 2026 não está tratada na lei (dúvida 31);
+  - o IOF de LCI e LIG fica de fora: o decreto não lhes dá alíquota zero, mas a carência deles costuma passar de 30 dias (sem fonte conferida para a carência);
+  - a renovação automática de título antigo depois de 2026 não está tratada na lei; o app a trata como aplicação nova, com 5% (dúvida 31);
   - investimento começado por um saldo informado: o lote nasce na data do saldo, com o rendimento antigo dentro do custo, então o prazo fica curto (alíquota maior) e o rendimento menor;
   - o resgate parcial reduz todas as aplicações na mesma proporção; o banco costuma resgatar por aplicação;
   - o líquido de hoje parte do valor na curva; no Tesouro, o resgate antecipado é pelo preço de mercado (o "valor de hoje pelo Tesouro"), e a taxa de custódia da B3 não entra.

@@ -45,8 +45,8 @@
 - **Positivas:** a pessoa vê o que recebe de fato num resgate, com a regra nova das letras de crédito e sem adivinhação.
 - **Negativas / custos:**
   - **Rateio pelo custo:** os aportes antigos renderam mais que os novos. Ratear o rendimento pelo custo põe parte do rendimento antigo na alíquota maior dos aportes recentes. O resultado é conservador, um líquido menor.
-  - **IOF de LCI e LIG:** não entra na conta. Esses títulos costumam ter carência maior que 30 dias (dúvida 31).
-  - **Lacuna da lei:** a renovação automática ou repactuação de títulos antigos depois de 2026 não está tratada na lei. A pessoa escolhe a tributação (dúvida 31). A isenção da LIG antes de 2027 vem de outra lei, ainda não conferida.
+  - **IOF de LCI e LIG:** não entra na conta. O decreto não lhes dá alíquota zero, mas a carência deles costuma passar de 30 dias (dúvida 31, decidida em 19/12/2026, sem fonte para a carência: confira no informe).
+  - **Lacuna da lei:** a renovação automática ou repactuação de títulos antigos depois de 2026 não está tratada na lei. Decisão (dúvida 31, 19/12/2026): renovação é aplicação nova e paga 5%, porque o art. 38 exige emissão **e** integralização até 31/12/2026; a pessoa cadastra a renovação como aplicação pela lei nova. A isenção da LIG antes de 2027 vem da Lei 13.097/2015, art. 90, I (conferida em 19/12/2026).
   - **Saldo de partida e resgate parcial:** um investimento começado por saldo informado tem o prazo contado do saldo. O resgate parcial reduz todas as aplicações na mesma proporção. O líquido do Tesouro parte da curva, não do preço de mercado, e não desconta a custódia.
 - **Revisar quando:**
   - a Receita regulamentar a Lei 15.588 (IN);

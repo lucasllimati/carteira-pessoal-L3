@@ -28,8 +28,8 @@ export type TaxRegime = "regressive" | "exempt" | "flat";
 
 export const TAX_REGIME_LABEL: Record<TaxRegime, string> = {
   regressive: "CDB, RDB, LC ou debênture comum (tabela regressiva)",
-  exempt: "LCI, LCA, CRI ou CRA emitido e aplicado até 31/12/2026 (isento)",
-  flat: "LCI, LCA, CRI, CRA ou LIG pela lei nova (aplicações desde 2027 pagam 5%)",
+  exempt: "LCI, LCA, CRI, CRA ou LIG emitido e aplicado até 31/12/2026 (isento)",
+  flat: "LCI, LCA, CRI, CRA ou LIG pela lei nova (aplicações e renovações desde 2027 pagam 5%)",
 };
 
 /** Aviso do líquido: o que entra na conta e de onde vêm as regras. */

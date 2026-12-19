@@ -9,11 +9,13 @@ do resgate (fato gerador); o prazo de cada aplicação conta da data do próprio
 - IOF no resgate antes de 30 dias, limitado a um percentual do rendimento que cai dia a
   dia: Decreto 6.306/2007, art. 32 e tabela anexa. Cobrado antes do IR, que incide sobre o
   rendimento que sobra. Só na tabela regressiva: LCA, CRA e CRI têm alíquota zero (art. 32,
-  § 2º, V e VI); o IOF de LCI e LIG, que costumam ter carência maior que 30 dias, fica de
-  fora (dúvida 31).
-- Isentos para pessoa física: LCI, LCA, CRI e CRA emitidos **e** integralizados até
+  § 2º, V e VI); o IOF de LCI e LIG fica de fora: o decreto não lhes dá alíquota zero, mas
+  a carência delas costuma passar de 30 dias (dúvida 31, decidida em 19/12/2026; confira no
+  informe se houver resgate antes de 30 dias).
+- Isentos para pessoa física: LCI, LCA, CRI, CRA e LIG emitidos **e** integralizados até
   31/12/2026, mesmo comprados depois no secundário (Lei 11.033/2004, art. 3º, II e IV; Lei
-  15.588/2026, art. 38). A isenção da LIG antes de 2027 não foi conferida (dúvida 31).
+  13.097/2015, art. 90, I, para a LIG; Lei 15.588/2026, art. 38). Renovação ou repactuação
+  depois de 2026 é aplicação nova e paga 5% (dúvida 31).
 - Lei 15.588/2026 (art. 36 e art. 40, IV): 5% na fonte a partir de 1º/1/2027 para LCI,
   CRI, LCA, CRA e LIG. Na tributação `FLAT`, cada aplicação até 31/12/2026 segue isenta
   (art. 38) e as de 2027 em diante pagam 5%.
@@ -35,6 +37,7 @@ _LEI_11033 = "https://www.planalto.gov.br/ccivil_03/_ato2004-2006/2004/lei/l1103
 _DECRETO_6306 = (
     "https://www.planalto.gov.br/ccivil_03/_ato2007-2010/2007/decreto/d6306compilado.htm"
 )
+_LEI_13097 = "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13097.htm"
 _LEI_15588 = "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2026/lei/L15588.htm"
 
 
@@ -88,6 +91,7 @@ FLAT_TRANSITION_END = date(2026, 12, 31)
 
 EXEMPTION_SOURCES = (
     LegalSource("Lei 11.033/2004, art. 3º, II e IV", _LEI_11033),
+    LegalSource("Lei 13.097/2015, art. 90, I (LIG)", _LEI_13097),
     LegalSource("Lei 15.588/2026, art. 38 (emitidos e integralizados até 31/12/2026)", _LEI_15588),
 )
 
