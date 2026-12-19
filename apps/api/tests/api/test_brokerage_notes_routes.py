@@ -18,6 +18,7 @@ from carteira.adapters.persistence.models import (
     TradeRow,
 )
 from carteira.adapters.persistence.repositories import LedgerRepository
+from carteira.application import brokerage_notes as cases
 from carteira.domain import brokerage
 
 pytestmark = pytest.mark.integration
@@ -1035,3 +1036,44 @@ def test_a_line_with_a_trade_nearby_cannot_be_launched(
 
     assert response.status_code == 422
     assert len(api.get("/trades", headers=WEB).json()) == 1
+
+
+def test_reading_the_pdfs_holds_no_database_connection(
+    api: TestClient,
+    session_factory: sessionmaker[Session],
+    note_pdf: MakePdf,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Ler muitos PDFs passa de 1 min: com a transação do login aberta, o Postgres a encerra
+    (`idle_in_transaction_session_timeout`) e a consulta seguinte dá erro 500."""
+    sign_up(api)
+    bought(api, session_factory)
+    pool = session_factory.kw["bind"].pool
+    held: list[int] = []
+    real = cases.read_files
+
+    def spy(*args: Any, **kwargs: Any) -> list[cases.FileRead]:
+        held.append(pool.checkedout())
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(cases, "read_files", spy)
+    content = note_pdf([BUY])
+
+    apply(api, content)
+
+    assert held == [0, 0]  # a prévia e a gravação
+    assert saved(api)["ABCD11"] == ("2026-03-10", "4.99", False)
+
+
+def test_a_portfolio_of_someone_else_is_refused_before_reading(
+    api: TestClient, note_pdf: MakePdf, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sign_up(api)
+    read: list[int] = []
+    monkeypatch.setattr(cases, "read_files", lambda *a, **k: read.append(1) or [])
+    headers = {**WEB, "x-carteira-portfolio": str(uuid.uuid4())}
+
+    response = api.post(f"{URL}/preview", files=upload(note_pdf([BUY])), headers=headers)
+
+    assert response.status_code == 404
+    assert read == []

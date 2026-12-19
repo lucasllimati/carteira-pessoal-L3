@@ -13,7 +13,7 @@ import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import type { PortfolioIssue, TradeItem } from "@/lib/api";
 import { formatDate, formatPrice, formatQuantity } from "@/lib/format";
-import { describeIssue, sortIssues } from "@/lib/issues";
+import { describeIssue, issueKey, sortIssues } from "@/lib/issues";
 import { whenFree } from "@/lib/when-free";
 import { Pulse } from "@/components/card";
 
@@ -61,7 +61,7 @@ export function IssuesCard({ onFixed }: { onFixed?: () => Promise<void> } = {}) 
           const text = describeIssue(issue, hidden);
           return (
             <li
-              key={`${issue.kind}-${issue.ticker}-${issue.trade_id ?? ""}`}
+              key={issueKey(issue)}
               className="bg-surface text-ink flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-xl px-4 py-3"
             >
               <div className="min-w-0 flex-1 basis-64">
@@ -92,7 +92,7 @@ export function IssuesCard({ onFixed }: { onFixed?: () => Promise<void> } = {}) 
       >
         {open && (
           <IssueDetail
-            key={`${open.kind}-${open.ticker}-${open.trade_id ?? ""}`}
+            key={issueKey(open)}
             issue={open}
             onFixed={async () => {
               setOpen(null);

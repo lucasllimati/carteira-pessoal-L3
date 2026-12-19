@@ -19,8 +19,13 @@ from carteira.adapters.persistence.models import TradeRow
 from carteira.adapters.persistence.repositories import BrokerageNoteRepository
 from carteira.api.deps import (
     CurrentUserId,
+    LoggedInUserId,
+    PortfolioHeader,
+    SessionFactory,
     brokerage_notes,
+    checked_portfolio,
     import_repositories,
+    portfolio_transaction,
     require_web_client,
 )
 from carteira.api.formatting import cents, plain
@@ -205,15 +210,20 @@ def _note_out(item: cases.PlannedNote, file: int) -> NoteOut:
     )
 
 
-@router.post("/preview", dependencies=[Depends(require_web_client)])
+# Ler os PDFs leva até `BATCH_SECONDS` (80 s): sem transação aberta enquanto isso (o
+# Postgres encerra a parada por mais de 1 min); a carteira é conferida antes e de novo depois.
+_LONG = [Depends(require_web_client), Depends(checked_portfolio)]
+
+
+@router.post("/preview", dependencies=_LONG)
 def preview(
     *,
-    user_id: CurrentUserId,
-    repos: ImportRepos,
-    notes: Notes,
+    user_id: LoggedInUserId,
+    factory: SessionFactory,
     gate: Gate,
     file: Annotated[list[UploadFile], File()],
     password: Annotated[str, Form()] = "",
+    x_carteira_portfolio: PortfolioHeader = None,
 ) -> PreviewOut:
     with slot(gate, user_id):
         reads = cases.read_files(contents_of(file, password), password)
@@ -222,10 +232,13 @@ def preview(
         # posição de cada arquivo lido entre os que vieram
         where = [index for index, read in enumerate(reads) if read.result]
         results = [read.result for read in reads if read.result]
-        try:
-            found = cases.preview(repos, notes, user_id, results)
-        except DomainError as exc:
-            raise unprocessable(str(exc)) from None
+        with portfolio_transaction(factory, user_id, x_carteira_portfolio) as (session, wallet):
+            repos = import_repositories(session, wallet)
+            notes = BrokerageNoteRepository(session, wallet)
+            try:
+                found = cases.preview(repos, notes, user_id, results)
+            except DomainError as exc:
+                raise unprocessable(str(exc)) from None
     sources = Counter(where[item.source] for item in found.notes)
     return PreviewOut(
         files=[_file_out(read, sources[index]) for index, read in enumerate(reads)],
@@ -238,16 +251,16 @@ def preview(
     )
 
 
-@router.post("", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_web_client)])
+@router.post("", status_code=status.HTTP_201_CREATED, dependencies=_LONG)
 def apply(
     *,
-    user_id: CurrentUserId,
-    repos: ImportRepos,
-    notes: Notes,
+    user_id: LoggedInUserId,
+    factory: SessionFactory,
     gate: Gate,
     file: Annotated[list[UploadFile], File()],
     assignments: Annotated[str, Form(max_length=MAX_CHOICES_TEXT)],
     password: Annotated[str, Form()] = "",
+    x_carteira_portfolio: PortfolioHeader = None,
 ) -> AppliedOut:
     try:
         choices = [
@@ -268,10 +281,16 @@ def apply(
                 refuse(read.problem, number if len(file) > 1 else None)
             digest = hashlib.sha256(content).hexdigest()
             sources.append(cases.NoteFile(upload.filename or "", digest, read.result))
-        try:
-            done = cases.apply_notes(repos, notes, user_id, sources, assignments=choices)
-        except DomainError as exc:
-            raise unprocessable(str(exc)) from None
+        with portfolio_transaction(factory, user_id, x_carteira_portfolio, lock=True) as (
+            session,
+            wallet,
+        ):
+            repos = import_repositories(session, wallet)
+            notes = BrokerageNoteRepository(session, wallet)
+            try:
+                done = cases.apply_notes(repos, notes, user_id, sources, assignments=choices)
+            except DomainError as exc:
+                raise unprocessable(str(exc)) from None
     return AppliedOut(
         notes=done.notes,
         trades=done.trades,

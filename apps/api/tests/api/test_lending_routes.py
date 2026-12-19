@@ -7,6 +7,9 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session, sessionmaker
+
+from carteira.application import lending as cases
 
 pytestmark = pytest.mark.integration
 
@@ -164,3 +167,26 @@ def test_the_lending_list_follows_a_ticker_rename(api: TestClient, note_pdf: Mak
 
     assert {s["ticker"] for s in found["settlements"]} == {"WXYZ11", "WXYZ3"}
     assert [s["ticker"] for s in found["open"]] == ["WXYZ11"]
+
+
+def test_reading_the_pdfs_holds_no_database_connection(
+    api: TestClient,
+    session_factory: sessionmaker[Session],
+    note_pdf: MakePdf,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Muitos PDFs passam de 1 min: a transação do login não pode ficar aberta enquanto isso."""
+    sign_up(api)
+    pool = session_factory.kw["bind"].pool
+    held: list[int] = []
+    real = cases.read_files
+
+    def spy(*args: Any, **kwargs: Any) -> Any:
+        held.append(pool.checkedout())
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(cases, "read_files", spy)
+
+    assert send(api, note_pdf([NOTE])).status_code == 201
+
+    assert held == [0]

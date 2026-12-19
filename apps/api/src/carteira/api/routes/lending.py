@@ -25,7 +25,17 @@ from pydantic import BaseModel
 from carteira.adapters.connectors.sinacor.pdf import PdfPasswordError
 from carteira.adapters.persistence.models import LendingSettlementRow
 from carteira.adapters.persistence.repositories import LendingRepository
-from carteira.api.deps import CurrentUserId, import_repositories, lending, require_web_client
+from carteira.api.deps import (
+    CurrentUserId,
+    LoggedInUserId,
+    PortfolioHeader,
+    SessionFactory,
+    checked_portfolio,
+    import_repositories,
+    lending,
+    portfolio_transaction,
+    require_web_client,
+)
 from carteira.api.formatting import cents, plain
 from carteira.api.note_upload import contents_of, refuse, slot, unprocessable
 from carteira.api.report_gate import ReportGate, get_notes_gate
@@ -125,15 +135,16 @@ def _file_out(read: cases.FileRead) -> LendingFileOut:
     )
 
 
-@router.post("", status_code=status.HTTP_201_CREATED)
+# Ler os PDFs pode passar de 1 min: sem transação aberta enquanto isso (ver brokerage_notes).
+@router.post("", status_code=status.HTTP_201_CREATED, dependencies=[Depends(checked_portfolio)])
 def upload(
     *,
-    user_id: CurrentUserId,
-    repos: ImportRepos,
-    repo: Lending,
+    user_id: LoggedInUserId,
+    factory: SessionFactory,
     gate: Gate,
     file: Annotated[list[UploadFile], File()],
     password: Annotated[str, Form()] = "",
+    x_carteira_portfolio: PortfolioHeader = None,
 ) -> LendingSavedOut:
     with slot(gate, user_id):
         contents = contents_of(file, password)
@@ -145,10 +156,16 @@ def upload(
             for sent, raw, read in zip(file, contents, reads, strict=True)
             if read.result
         ]
-        try:
-            done = cases.save_notes(repos, repo, user_id, sources)
-        except DomainError as exc:
-            raise unprocessable(str(exc)) from None
+        with portfolio_transaction(factory, user_id, x_carteira_portfolio, lock=True) as (
+            session,
+            wallet,
+        ):
+            repos = import_repositories(session, wallet)
+            repo = LendingRepository(session, wallet)
+            try:
+                done = cases.save_notes(repos, repo, user_id, sources)
+            except DomainError as exc:
+                raise unprocessable(str(exc)) from None
     sheets = [(number, read.result) for number, read in enumerate(reads) if read.result]
     return LendingSavedOut(
         saved=done.saved,
