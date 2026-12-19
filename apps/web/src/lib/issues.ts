@@ -3,6 +3,12 @@ import { formatDate, formatMoney, formatPrice, formatQuantity, formatShare } fro
 
 export type IssueText = { title: string; detail: string };
 
+/** Identifica o aviso na lista: um ativo pode ter vários (um por provento ou lançamento). */
+export const issueKey = (issue: PortfolioIssue) =>
+  [issue.kind, issue.ticker, issue.trade_id, issue.income_id, issue.other]
+    .map((part) => part ?? "")
+    .join("-");
+
 /** O que está errado e por que importa, em palavras de quem não é técnico. */
 export function describeIssue(issue: PortfolioIssue, hidden = false): IssueText {
   switch (issue.kind) {

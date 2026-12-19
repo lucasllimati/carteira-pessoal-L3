@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { PortfolioIssue } from "./api";
-import { describeIssue, sortIssues } from "./issues";
+import { describeIssue, issueKey, sortIssues } from "./issues";
 
 const base: PortfolioIssue = {
   kind: "cost_pending",
@@ -159,5 +159,15 @@ describe("valor fora do padrão", () => {
 
   it("oculto, sem números de dinheiro nem de quantidade", () => {
     expect(describeIssue(huge, true).detail).not.toMatch(/2\.640\.000|26\.400|1\.000/);
+  });
+});
+
+describe("chave de cada aviso", () => {
+  it("dois proventos do mesmo ativo não repetem a chave", () => {
+    const one = { ...base, kind: "income_quantity_mismatch" as const, income_id: "i1" };
+    const two = { ...one, income_id: "i2" };
+
+    expect(issueKey(one)).not.toBe(issueKey(two));
+    expect(issueKey({ ...base, trade_id: "t1" })).not.toBe(issueKey({ ...base, trade_id: "t2" }));
   });
 });

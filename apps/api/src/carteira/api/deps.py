@@ -3,6 +3,7 @@
 import ipaddress
 import uuid
 from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, date, datetime, timedelta, timezone
 from functools import lru_cache
 from typing import Annotated
@@ -160,8 +161,9 @@ def logged_in_user_id(
 ) -> uuid.UUID:
     """Como `current_user_id`, mas devolve a conexão antes da rota.
 
-    Para rotas que não usam o banco e esperam um terceiro lento (indicadores do mercado):
-    a conexão não fica presa durante a chamada e o pool não esgota.
+    Para rotas que não usam o banco e esperam um terceiro lento (indicadores do mercado) ou
+    fazem trabalho longo antes de usá-lo (ler PDFs de notas, até 80 s): a conexão não fica
+    presa e o Postgres não encerra a transação parada por mais de 1 min.
     """
     if carteira_session:
         with transaction(factory) as session:
@@ -204,6 +206,32 @@ def resolve_portfolio(
 
 
 PortfolioHeader = Annotated[str | None, Header(alias=PORTFOLIO_HEADER, max_length=64)]
+SessionFactory = Annotated[sessionmaker[Session], Depends(get_session_factory)]
+LoggedInUserId = Annotated[uuid.UUID, Depends(logged_in_user_id)]
+
+
+def checked_portfolio(
+    factory: SessionFactory, user_id: LoggedInUserId, x_carteira_portfolio: PortfolioHeader = None
+) -> uuid.UUID:
+    """A carteira do header conferida numa transação que já termina. Para rotas que passam
+    muito tempo sem o banco (ler PDFs): carteira errada dá 404 antes do trabalho todo."""
+    with transaction(factory) as session:
+        return resolve_portfolio(PortfolioRepository(session), user_id, x_carteira_portfolio)
+
+
+@contextmanager
+def portfolio_transaction(
+    factory: sessionmaker[Session], user_id: uuid.UUID, header: str | None, *, lock: bool = False
+) -> Iterator[tuple[Session, uuid.UUID]]:
+    """Uma transação nova, aberta só depois do trabalho longo, com a carteira conferida de
+    novo (apagada no meio dá 404). Uma transação parada por mais de 1 min é encerrada pelo
+    Postgres (`idle_in_transaction_session_timeout`), e ler 100 PDFs pode levar 80 s.
+    Com `lock` (gravação), a trava da pessoa vem antes da conferência: apagar a carteira no
+    meio espera a gravação ou faz a conferência dar 404."""
+    with transaction(factory) as session:
+        if lock:
+            LedgerRepository(session, None).lock_user(user_id)
+        yield session, resolve_portfolio(PortfolioRepository(session), user_id, header)
 
 
 CurrentPortfolio = Annotated[uuid.UUID, Depends(current_portfolio)]
