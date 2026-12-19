@@ -48,7 +48,9 @@ MAX_NOTES_PER_USER = 5_000
 MAX_ASSIGNMENTS = 2_000
 MAX_NOTES_PER_UPLOAD = 200  # o envio inteiro: casar e conferir datas custa por nota
 MAX_TRADES_PER_UPLOAD = 2_000
-BATCH_SECONDS = 20.0  # a web repassa o pedido por até 30 s
+# A web repassa o pedido por até 90 s (`proxyTimeout` no next.config.ts); o Cloudflare
+# Tunnel corta em 100 s. Num PDF comum, uns 0,3 s cada: 100 arquivos cabem.
+BATCH_SECONDS = 80.0
 _STALE = "As escolhas não batem com a nota ou com os lançamentos. Leia a nota de novo."
 
 
