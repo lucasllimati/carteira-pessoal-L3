@@ -1,6 +1,6 @@
 # Renda fixa, Tesouro Direto e fundos
 
-Status: `confirmar` em todas as linhas até validação.
+Status: `confirmar` em todas as linhas até validação, exceto Bens e Direitos (decisão do dono).
 
 ## Tabela regressiva (CDB, Tesouro Direto, debêntures comuns, fundos de longo prazo no resgate)
 | Prazo da aplicação | Alíquota |
@@ -14,6 +14,9 @@ Status: `confirmar` em todas as linhas até validação.
 - IOF regressivo nos primeiros 30 dias.
 - Isentos para PF: LCI, LCA, CRI, CRA, debêntures incentivadas (verificar mudanças legislativas recentes). Status: confirmar.
 - Tesouro Direto: custódia B3 e IR na fonte; preço/PU diário do Tesouro Transparente.
+
+## Bens e Direitos
+- Renda fixa e Tesouro: valor aplicado em 31/12 (aportes menos resgates, sem o rendimento), com aviso de conferir no informe. Decisão do dono, dúvida 11 (caso irpf-007). Status: **decisão do dono**.
 
 ## Fundos
 - Come-cotas em maio e novembro (15% longo prazo / 20% curto prazo); ajuste no resgate. Status: confirmar.

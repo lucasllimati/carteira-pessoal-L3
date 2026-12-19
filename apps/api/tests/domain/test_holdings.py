@@ -14,6 +14,7 @@ from carteira.domain.holdings import (
     ReserveGoal,
     ValuationPeriod,
     combine_monthly,
+    invested_at,
     monthly_yield,
     months_covered,
     summarize_holding,
@@ -375,3 +376,74 @@ def test_period_without_base_has_no_percentage() -> None:
     period = ValuationPeriod(date(2026, 1, 1), date(2026, 1, 31), brl("0"), brl("0"))
 
     assert period.pct is None
+
+
+@pytest.mark.fiscal
+def test_invested_is_deposits_minus_redemptions_ignoring_yield() -> None:
+    """irpf-007 (dúvida 11): o valor aplicado em 31/12 não leva o rendimento."""
+    entries = [
+        entry(date(2025, 2, 3), DEPOSIT, "1000.00"),
+        entry(date(2025, 6, 2), BALANCE, "1100.00"),
+        entry(date(2025, 8, 1), WITHDRAWAL, "300.00"),
+        entry(date(2026, 3, 2), DEPOSIT, "500.00"),
+    ]
+
+    assert invested_at(entries, Currency.BRL, date(2024, 12, 31)) == brl("0")
+    assert invested_at(entries, Currency.BRL, date(2025, 12, 31)) == brl("700.00")
+    assert invested_at(entries, Currency.BRL, date(2026, 12, 31)) == brl("1200.00")
+
+
+@pytest.mark.fiscal
+def test_invested_never_goes_below_zero_when_the_yield_is_redeemed() -> None:
+    entries = [
+        entry(date(2025, 2, 3), DEPOSIT, "1000.00"),
+        entry(date(2025, 6, 2), BALANCE, "1100.00"),
+        entry(date(2025, 8, 1), WITHDRAWAL, "1100.00"),
+    ]
+    closed = [
+        entry(date(2025, 2, 3), DEPOSIT, "1000.00"),
+        entry(date(2025, 6, 2), BALANCE, "1100.00"),
+        entry(date(2025, 8, 1), CLOSE, "0"),
+    ]
+
+    assert invested_at(entries, Currency.BRL, date(2025, 12, 31)) == brl("0")
+    assert invested_at(closed, Currency.BRL, date(2025, 12, 31)) == brl("0")
+
+
+@pytest.mark.fiscal
+def test_the_starting_balance_counts_as_invested() -> None:
+    """Cadastro com "o saldo que tenho hoje": é o valor de partida, conta como aplicado."""
+    entries = [entry(date(2025, 2, 3), BALANCE, "5000.00")]
+
+    assert invested_at(entries, Currency.BRL, date(2025, 12, 31)) == brl("5000.00")
+
+
+@pytest.mark.fiscal
+def test_after_the_holding_is_emptied_a_new_deposit_starts_from_zero() -> None:
+    entries = [
+        entry(date(2025, 2, 3), DEPOSIT, "1000.00"),
+        entry(date(2025, 6, 2), BALANCE, "1100.00"),
+        entry(date(2025, 8, 1), WITHDRAWAL, "1100.00"),
+        entry(date(2025, 9, 1), DEPOSIT, "500.00"),
+    ]
+    lost = [
+        entry(date(2025, 2, 3), DEPOSIT, "1000.00"),
+        entry(date(2025, 6, 2), BALANCE, "900.00"),
+        entry(date(2025, 8, 1), CLOSE, "0"),
+    ]
+
+    assert invested_at(entries, Currency.BRL, date(2025, 12, 31)) == brl("500.00")
+    assert invested_at(lost, Currency.BRL, date(2025, 12, 31)) == brl("0")
+
+
+@pytest.mark.fiscal
+def test_redeeming_more_than_was_invested_keeps_the_holding_open_at_zero() -> None:
+    """Resgate do rendimento com o investimento aberto: o aplicado para em zero."""
+    entries = [
+        entry(date(2025, 2, 3), DEPOSIT, "1000.00"),
+        entry(date(2025, 6, 2), BALANCE, "1500.00"),
+        entry(date(2025, 8, 1), WITHDRAWAL, "1200.00"),
+    ]
+
+    assert summarize_holding(entries, Currency.BRL).current_value == brl("300.00")
+    assert invested_at(entries, Currency.BRL, date(2025, 12, 31)) == brl("0")

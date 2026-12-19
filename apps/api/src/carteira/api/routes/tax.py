@@ -610,6 +610,8 @@ class PendingAssetOut(BaseModel):
     reason: str
     quantity: str | None
     cost: str | None
+    invested_before: str | None  # valor aplicado em 31/12 (renda fixa e Tesouro, dúvida 11)
+    invested: str | None
 
 
 class IncomeItemOut(BaseModel):
@@ -743,6 +745,8 @@ def _pending_out(item: irpf_cases.PendingAsset) -> PendingAssetOut:
         reason=item.reason,
         quantity=None if item.quantity is None else plain(item.quantity),
         cost=None if item.cost is None else money_out(item.cost),
+        invested_before=None if item.invested_before is None else money_out(item.invested_before),
+        invested=None if item.invested is None else money_out(item.invested),
     )
 
 

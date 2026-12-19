@@ -184,6 +184,31 @@ def summarize_holding(entries: Iterable[HoldingEntry], currency: Currency) -> Ho
     )
 
 
+def invested_at(entries: Iterable[HoldingEntry], currency: Currency, until: date) -> Money:
+    """Valor aplicado em `until`: aportes menos o principal resgatado, nunca abaixo de zero.
+
+    Para Bens e Direitos de renda fixa e Tesouro (dúvida 11, decisão do dono em 18/12/2026;
+    Lei 9.250/1995, art. 25: bens pelo valor de aquisição). O rendimento informado nos
+    saldos não entra; o excesso de um resgate sobre o valor é rendimento. Um resgate parcial
+    abate todo como principal, sem ratear o rendimento (o informe do banco pode usar o custo
+    proporcional e trazer um valor maior). O valor de partida
+    (saldo sem nada antes) conta como aplicado. Investimento zerado volta a zero: um aporte
+    depois dele começa do zero.
+    """
+    total = Decimal(0)
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        for step in _steps(entries, currency):
+            if step.entry.entry_date > until:
+                break
+            # Zerado (resgate total, encerramento) não tem mais nada aplicado.
+            total = (
+                Decimal(0)
+                if step.value_after == 0
+                else max(total + step.principal_flow, Decimal(0))
+            )
+    return Money(total, currency)
+
+
 def curve_basis(entries: Iterable[HoldingEntry], currency: Currency) -> list[tuple[date, Decimal]]:
     """Fluxos para a marcação na curva: o último saldo conhecido e o que veio depois.
 

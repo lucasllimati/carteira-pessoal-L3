@@ -34,6 +34,7 @@ Um arquivo por caso: fonte, vigência, entrada, cálculo e resultado esperado. C
 | `jcp-001-irrf.md` | IR retido no JCP: 15% até 2025, 17,5% desde 2026; na virada, a estimativa usa a maior alíquota entre a da aprovação e a do pagamento |
 | `irpf-005-proventos-estimados.md` | Provento estimado do anúncio da B3 fica fora das linhas do IRPF, com o motivo |
 | `irpf-006-ficha-por-ativo.md` | Ficha por ativo: CNPJ e razão social do cadastro, proventos do ano nos códigos e histórico de 31/12 por ano |
+| `irpf-007-renda-fixa-valor-aplicado.md` | Renda fixa e Tesouro: valor aplicado em 31/12 (aportes menos resgates, sem o rendimento) |
 | `irrf-006-dedo-duro-da-nota.md` | Venda com nota usa o IRRF impresso nela; sem nota, segue estimada |
 | `irrf-007-irrf-confirmado-pelo-liquido.md` | O IRRF impresso só vale se o "Líquido para" mostrar que saiu |
 | `daytrade-001-aliquota-20-sem-isencao.md` | Day trade paga 20% sem a isenção, menos o IRRF de 1% |
