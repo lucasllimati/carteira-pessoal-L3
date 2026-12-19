@@ -68,7 +68,7 @@ Estrutura, qualidade, segurança de pipeline, configuração do Claude Code (ADR
 | 10 | Central financeira: OFX, categorias, cartões, orçamento | ✅ F1 2026-11-29, F2 2026-11-30, F3 2026-12-01 a 2026-12-07 |
 | 11 | Análise da carteira: concentração, setores, alertas | ✅ 2026-11-19 a 2026-12-06 |
 | 12 | Família e celular | Família ✅ 2026-12-05; PWA instalável e avisos dependem de M6 |
-| 13 | Número mágico em níveis, como XP (pedido em 2026-12-11) | ✅ 2026-12-11: níveis, próximo degrau, marco redondo e meta automática; falta o nível-alvo no "Tenho um valor para aportar" |
+| 13 | Número mágico em níveis, como XP (pedido em 2026-12-11) | ✅ 2026-12-11: níveis, próximo degrau, marco redondo e meta automática; nível-alvo e próximo nível no "Tenho um valor para aportar" em 2026-12-19 |
 
 ### 13. Número mágico em níveis (XP)
 
