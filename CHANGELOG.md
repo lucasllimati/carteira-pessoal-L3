@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.90.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.89.0...v1.90.0) (2026-12-19)
+
+
+### Features
+
+* **imports:** lançar pela nota de corretagem e casar com folga de datas ([ccd3929](https://github.com/lucasllimati/carteira-pessoal-L3/commit/ccd392908148c9591178c1c4efa6eafc645a4e0a))
+* **imports:** launch trades from brokerage notes and match a few days off ([5e7fd5f](https://github.com/lucasllimati/carteira-pessoal-L3/commit/5e7fd5f96f5ac5b4545135f97c7f899f013ac3fa))
+
 ## [1.89.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.88.0...v1.89.0) (2026-12-19)
 
 
