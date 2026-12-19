@@ -16,8 +16,23 @@ import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
 
 const TARGET_LABEL: Record<ContributionTarget, string> = {
   goal: "Minhas metas",
-  magic: "Número mágico",
+  next: "Próximo nível",
+  magic: "Nível do número mágico",
 };
+const MAX_LEVEL = 1000;
+
+/** Nível-alvo digitado: inteiro de 1 a 1.000, senão `null`. */
+export function parseLevel(text: string): number | null {
+  const level = /^\d{1,4}$/.test(text.trim()) ? Number(text.trim()) : NaN;
+  return level >= 1 && level <= MAX_LEVEL ? level : null;
+}
+
+/** O que a linha diz quando a compra fecha o objetivo. */
+export function doneText(target: ContributionTarget, level: number): string {
+  if (target === "goal") return "completa a etapa da meta";
+  if (target === "next") return "chega ao próximo nível";
+  return level === 1 ? "chega ao número mágico" : `chega ao nível ${level}`;
+}
 
 /** "Tenho R$ X para aportar: o que comprar para avançar mais?" Nada é gravado. */
 export function ContributionCard({
@@ -34,9 +49,18 @@ export function ContributionCard({
   const hasOpenGoal = assets.some((a) => a.goal !== null && !a.goal.done);
   const [chosen, setChosen] = useState<ContributionTarget | null>(null);
   const [text, setText] = useState("");
+  const [levelText, setLevelText] = useState("1");
   const target = chosen ?? (hasOpenGoal ? "goal" : "magic");
   const amount = text.trim() === "" ? null : parseDecimalInput(text, 2);
-  const plan = planContribution(assets, { target, basis, amount: amount ?? "0" });
+  const parsedLevel = parseLevel(levelText);
+  const level = parsedLevel ?? 1;
+  const badLevel = target === "magic" && parsedLevel === null;
+  const plan = planContribution(assets, {
+    target,
+    basis,
+    amount: amount ?? "0",
+    ...(target === "magic" ? { level } : {}),
+  });
   const money = (value: string) => formatMoney(value, currency, hidden);
   const per = basis === "last_payment" ? "por pagamento" : "por mês";
 
@@ -78,16 +102,40 @@ export function ContributionCard({
             </label>
           ))}
         </fieldset>
+        {target === "magic" && (
+          <label className={`${LABEL} w-32`}>
+            Nível
+            <input
+              inputMode="numeric"
+              value={levelText}
+              onChange={(event) => setLevelText(event.target.value)}
+              aria-invalid={badLevel}
+              aria-describedby="nivel-ajuda"
+              className={FIELD}
+            />
+          </label>
+        )}
       </div>
+      {target === "magic" && (
+        <p id="nivel-ajuda" className="text-muted -mt-2 text-xs">
+          Nível N: o rendimento médio compra N cotas por período (nível 1 é o número mágico).
+        </p>
+      )}
 
       <div aria-live="polite" className="flex flex-col gap-4">
         {text.trim() !== "" && amount === null ? (
           <p className="text-loss text-sm">Valor inválido: {DECIMAL_HINT}.</p>
+        ) : badLevel ? (
+          <p className="text-loss text-sm">Nível inválido: use um número inteiro de 1 a 1.000.</p>
         ) : plan.targets === 0 ? (
           <p className="text-muted text-sm">
             {target === "goal"
               ? "Nenhuma meta em aberto com preço nesta moeda. Defina uma meta na lista abaixo."
-              : "Nenhum ativo abaixo do número mágico nesta base."}
+              : target === "next"
+                ? "Nenhum ativo com próximo nível nesta base."
+                : level === 1
+                  ? "Nenhum ativo abaixo do número mágico nesta base."
+                  : `Nenhum ativo abaixo do nível ${level} nesta base.`}
           </p>
         ) : amount === null ? (
           <p className="text-muted text-sm">
@@ -114,6 +162,7 @@ export function ContributionCard({
                   key={item.ticker}
                   item={item}
                   target={target}
+                  level={level}
                   currency={currency}
                   hidden={hidden}
                 />
@@ -133,15 +182,17 @@ export function ContributionCard({
 export function ContributionLine({
   item,
   target,
+  level = 1,
   currency,
   hidden,
 }: {
   item: ContributionItem;
   target: ContributionTarget;
+  level?: number;
   currency: CurrencyCode;
   hidden: boolean;
 }) {
-  const done = target === "goal" ? "completa a etapa da meta" : "chega ao número mágico";
+  const done = doneText(target, level);
   return (
     <li className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3">
       <p>
