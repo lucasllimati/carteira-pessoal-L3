@@ -604,11 +604,11 @@ def test_a_batch_has_a_limit_of_files_and_of_size_per_file(
     small = note_pdf(["Recibo qualquer"])
     big = b"%PDF-" + b"0" * (2 * 1024 * 1024)
 
-    many = api.post(url, files=uploads(*[small] * 31), headers=WEB)
+    many = api.post(url, files=uploads(*[small] * 101), headers=WEB)
     large = api.post(url, files=uploads(small, big), headers=WEB)
 
     assert (many.status_code, large.status_code) == (422, 413)
-    assert "30" in many.json()["detail"]
+    assert "100" in many.json()["detail"]
     assert "arquivo 2" in large.json()["detail"].lower()
 
 

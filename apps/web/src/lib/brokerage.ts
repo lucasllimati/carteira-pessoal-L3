@@ -56,9 +56,9 @@ export function takenElsewhere(
   );
 }
 
-export const MAX_NOTE_FILES = 30;
+export const MAX_NOTE_FILES = 100;
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
-const MAX_TOTAL_BYTES = 10 * 1024 * 1024;
+const MAX_TOTAL_BYTES = 40 * 1024 * 1024;
 
 /** Por que o envio não pode ir (os mesmos limites da API); `null` quando pode. */
 export function batchLimit(files: { name: string; size: number }[]): string | null {
@@ -66,7 +66,7 @@ export function batchLimit(files: { name: string; size: number }[]): string | nu
   const big = files.find((file) => file.size > MAX_FILE_BYTES);
   if (big) return `${big.name} passa de 2 MB.`;
   const total = files.reduce((sum, file) => sum + file.size, 0);
-  return total > MAX_TOTAL_BYTES ? "Os arquivos juntos passam de 10 MB. Envie em partes." : null;
+  return total > MAX_TOTAL_BYTES ? "Os arquivos juntos passam de 40 MB. Envie em partes." : null;
 }
 
 /** Os arquivos que voltam na gravação: os que a prévia conseguiu ler, na mesma ordem. */

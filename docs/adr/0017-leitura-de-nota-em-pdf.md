@@ -28,7 +28,7 @@ endereço). Ler PDF no servidor é abrir, com uma biblioteca grande, um arquivo 
 - **Vários arquivos num pedido só** (revisão de 2026-12-05): casar tudo junto é o que impede
   dois arquivos de pegarem o mesmo lançamento e deixa as datas serem conferidas em conjunto.
   Um pedido conta uma vez no limite de importações. Os arquivos são abertos um a um, com
-  prazo para o envio (a web repassa o pedido por até 30 s).
+  prazo para o envio (80 s; a web repassa o pedido por até 90 s, revisão de 2026-12-19).
 - **Prévia e depois gravação, sem estado no meio:** a tela reenvia arquivos, senha e escolhas; o
   servidor casa o envio inteiro de novo, como na prévia, e só aceita o que o próprio
   casamento oferece. Mais de mil lançamentos iguais num dia são recusados.
@@ -38,7 +38,7 @@ endereço). Ler PDF no servidor é abrir, com uma biblioteca grande, um arquivo 
   do que a nota mudou e usado na apuração do mês no lugar da estimativa (casos irrf-006 e
   irrf-007). Valor acima de 0,005% das vendas (um centavo de folga) não é aceito. Desfazer a
   nota, ou editar a venda (data, ativo, lado, quantidade, preço ou moeda), volta à estimativa.
-- **Limites:** até 30 arquivos, 2 MB cada e 10 MB juntos, limite de alterações de importação,
+- **Limites:** até 100 arquivos, 2 MB cada e 40 MB juntos (eram 30 e 10 MB até 2026-12-19, a pedido do dono), limite de alterações de importação,
   uma leitura por pessoa e duas no processo.
 
 ## Alternativas consideradas
