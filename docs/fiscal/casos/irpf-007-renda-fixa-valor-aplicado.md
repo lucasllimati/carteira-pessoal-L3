@@ -16,8 +16,9 @@
 - O resultado é arredondado em centavos (meio para o par) só no fim; as frações intermediárias ficam exatas.
 - Limite: a proporção usa o último valor conhecido. Sem saldo informado antes do resgate, esse valor são só os aportes, e o resgate abate o valor cheio (aporte de R$ 1.000,00 e resgate de R$ 300,00 dão R$ 700,00, mesmo que o saldo real fosse R$ 1.100,00). Um resgate acima dos aportes zera o investimento, e um saldo informado depois vira valor de partida. Para o valor certo, informe o saldo antes de cada resgate; o aviso pede para conferir no informe do banco.
 - O rendimento informado nos saldos não entra.
-- O valor de partida (cadastro com "o saldo que tenho hoje") conta como aplicado, com o rendimento de antes do cadastro; o aviso diz isso.
+- O valor de partida (cadastro com "o saldo que tenho hoje", ou um saldo informado depois de o investimento zerar) conta como aplicado, com o rendimento de antes; o aviso diz isso.
 - Resgate sem a aplicação lançada (extrato que começa no meio) não move o aplicado; o aviso de histórico incompleto aparece.
+- Os dois avisos olham só até 31/12 do ano pedido: o que acontece depois não muda a declaração daquele ano (`domain/holdings.py::invested_caveats`, testes em `tests/application/test_irpf_invested_reason.py`).
 - Investimento zerado (resgate total ou encerramento) volta a zero; um aporte depois começa do zero.
 - Resgate maior que o aplicado com o investimento aberto: aporte de R$ 1.000,00, saldo de R$ 1.500,00 e resgate de R$ 1.200,00 deixam R$ 300,00 no investimento e R$ 200,00 de valor aplicado (R$ 1.000,00 × 300/1.500).
 

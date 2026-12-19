@@ -38,7 +38,12 @@ from carteira.adapters.persistence.repositories import (
 from carteira.application.foreign_tax import FOREIGN_CLASSES
 from carteira.application.holdings import HoldingView, list_holdings
 from carteira.application.tax import TaxData, load_tax_data, tax_report_from
-from carteira.domain.holdings import HoldingEntry, HoldingEntryKind, invested_at, summarize_holding
+from carteira.domain.holdings import (
+    HoldingEntry,
+    invested_at,
+    invested_caveats,
+    summarize_holding,
+)
 from carteira.domain.income import IncomeEvent, IncomeKind
 from carteira.domain.ledger import (
     CorporateEvent,
@@ -394,14 +399,13 @@ def _holding_value(view: HoldingView, until: date) -> Decimal:
     return summarize_holding(entries, view.currency).current_value.amount
 
 
-def _invested_reason(entries: Sequence[HoldingEntry], *, incomplete: bool) -> str:
-    """O aviso do valor aplicado, com as ressalvas do histórico (caso irpf-007)."""
+def _invested_reason(entries: Sequence[HoldingEntry], currency: Currency, until: date) -> str:
+    """O aviso do valor aplicado, com as ressalvas do histórico até `until` (caso irpf-007)."""
+    caveats = invested_caveats(entries, currency, until)
     reason = INVESTED_REASON
-    first = min((e.entry_date for e in entries), default=None)
-    opening = [e.kind for e in entries if e.entry_date == first]
-    if HoldingEntryKind.BALANCE in opening and HoldingEntryKind.DEPOSIT not in opening:
+    if caveats.started_by_balance:
         reason += STARTED_BY_BALANCE
-    if incomplete:
+    if caveats.incomplete:
         reason += INCOMPLETE_HISTORY
     return reason
 
@@ -424,7 +428,7 @@ def _holdings_of_year(views: Sequence[HoldingView], year: int) -> list[PendingAs
                 asset_class=view.asset_class,
                 currency=view.currency,
                 code_hint=HOLDING_CODE_HINT.get(view.asset_class),
-                reason=_invested_reason(entries, incomplete=view.summary.incomplete)
+                reason=_invested_reason(entries, view.currency, _year_end(year))
                 if by_cost
                 else OTHER_CURRENCY_REASON
                 if view.currency is not BRL

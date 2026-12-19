@@ -254,7 +254,7 @@ flowchart LR
 - **Ano a ano** (Análise, abaixo do gráfico de evolução, com as cotações): uma linha por ano com início + dinheiro novo + resultado (preço + vendas) = fim, os proventos e o ganho do ano; segue o filtro de moeda e de classe.
 - **Relatório anual** (`/relatorio-anual`, aba do Fechamento do mês): o ano da bolsa em reais numa página para guardar: valor a mercado no início e no fim com a ponte início + dinheiro novo + resultado (preço + vendas) = fim, o ganho do ano com os proventos, rentabilidade contra o CDI (com as cotações), compras e vendas, proventos por ativo e o DARF do ano; imprimir ou salvar em PDF.
 - **Fechamento do mês (2026-12-12):** mostra também a rentabilidade e o ganho da bolsa no mês (com o CDI; só com as cotações ligadas), o patrimônio no fim do mês e o % dos gastos sem categoria, com atalho para categorizar; nos 10 primeiros dias, a Visão geral lembra de abrir o fechamento do mês passado.
-- **Pacote para o contador** (Imposto, declaração anual): um HTML montado no navegador com o ano apurado; não sai nada do computador.
+- **Pacote para o contador** (Imposto, declaração anual): um HTML montado no navegador com o ano apurado (inclui os pendentes de conferência com o valor de 31/12: aplicado, a receber ou custo); não sai nada do computador.
 
 ## Vencimentos da renda fixa
 
