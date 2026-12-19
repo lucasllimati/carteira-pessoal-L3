@@ -60,7 +60,10 @@ def extract_text(content: bytes, password: str, *, timeout: float = TIMEOUT_SECO
         )
     except subprocess.TimeoutExpired:
         logger.warning("pdf reader timed out")
-        raise PdfRefusedError("A leitura do PDF demorou demais e foi interrompida.") from None
+        raise PdfRefusedError(
+            "Este PDF demorou demais para abrir e ficou de fora. "
+            "Envie-o sozinho para tentar de novo."
+        ) from None
     if done.returncode == pdf_worker.OK:
         return done.stdout.decode("utf-8")
     if done.returncode == pdf_worker.LOCKED:

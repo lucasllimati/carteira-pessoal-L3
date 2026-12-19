@@ -322,6 +322,8 @@ export type NoteLine = {
   value: string;
   fee: string;
   status: "matched" | "ambiguous" | "missing";
+  /** Só quando falta: nada nos dias, outro ativo, quantidade ou preço diferente, já usado. */
+  reason: "no_trades" | "no_asset" | "different" | "taken" | null;
   trade_ids: string[];
   previous_trade_id: string | null;
 };
