@@ -36,6 +36,11 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  experimental: {
+    // O proxy das rewrites (/api/*) espera a API por até 90 s, não os 30 s padrão: um envio
+    // de até 100 notas em PDF leva até 80 s (BATCH_SECONDS); o Cloudflare Tunnel corta em 100 s.
+    proxyTimeout: 90_000,
+  },
   turbopack: {
     rules: {
       "*.css": {

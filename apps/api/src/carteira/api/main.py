@@ -1,7 +1,7 @@
 """Ponto de entrada da API."""
 
 import logging
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
@@ -16,6 +16,7 @@ from carteira.api.deps import (
     PORTFOLIO_NOT_FOUND,
     PORTFOLIO_NOT_FOUND_CODE,
     SESSION_COOKIE,
+    WEB_CLIENT_HEADER_VALUE,
     PortfolioNotFoundError,
 )
 from carteira.api.middleware import BodySizeLimitMiddleware
@@ -69,6 +70,13 @@ def _portfolio_not_found() -> JSONResponse:
     )
 
 
+def _signed_in_web(headers: Mapping[bytes, bytes]) -> bool:
+    """Tem cookie de sessão e o cabeçalho do cliente web (a sessão é conferida depois)."""
+    cookie = headers.get(b"cookie", b"")
+    client = headers.get(b"x-carteira-client")
+    return f"{SESSION_COOKIE}=".encode() in cookie and client == WEB_CLIENT_HEADER_VALUE.encode()
+
+
 def _limit_bodies(app: FastAPI) -> None:
     """Corta corpos grandes antes do parse do multipart (margem para os cabeçalhos)."""
     envelope = 64 * 1024  # os outros campos e as bordas do multipart
@@ -82,6 +90,7 @@ def _limit_bodies(app: FastAPI) -> None:
             brokerage_notes.router.prefix: batch + brokerage_notes.MAX_CHOICES_TEXT,
             f"{brokerage_notes.router.prefix}/preview": batch,
         },
+        may_grow=_signed_in_web,
     )
 
 

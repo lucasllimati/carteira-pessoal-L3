@@ -14,8 +14,8 @@ from carteira.api.routes.portfolio import MAX_UPLOAD_BYTES
 from carteira.domain.errors import DomainError
 
 MAX_PASSWORD = 128
-MAX_FILES = 30
-MAX_BATCH_BYTES = 10 * 1024 * 1024  # o envio inteiro; cada arquivo segue o limite de 2 MB
+MAX_FILES = 100
+MAX_BATCH_BYTES = 40 * 1024 * 1024  # o envio inteiro; cada arquivo segue o limite de 2 MB
 
 
 @contextmanager
@@ -52,7 +52,7 @@ def contents_of(files: list[UploadFile], password: str) -> list[bytes]:
         total += len(content)
         if total > MAX_BATCH_BYTES:
             raise HTTPException(
-                status.HTTP_413_CONTENT_TOO_LARGE, "Os arquivos juntos passam de 10 MB."
+                status.HTTP_413_CONTENT_TOO_LARGE, "Os arquivos juntos passam de 40 MB."
             )
         found.append(content)
     return found

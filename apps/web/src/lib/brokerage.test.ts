@@ -93,9 +93,10 @@ describe("vários arquivos de uma vez", () => {
 
   it("barra o envio que passa dos limites antes de mandar", () => {
     expect(batchLimit(files(MB, MB))).toBeNull();
-    expect(batchLimit(files(...Array<number>(31).fill(1)))).toContain("30");
+    expect(batchLimit(files(...Array<number>(100).fill(100 * 1024)))).toBeNull();
+    expect(batchLimit(files(...Array<number>(101).fill(1)))).toContain("100");
     expect(batchLimit(files(1, 3 * MB))).toContain("1.pdf");
-    expect(batchLimit(files(...Array<number>(6).fill(1.9 * MB)))).toContain("10 MB");
+    expect(batchLimit(files(...Array<number>(22).fill(1.9 * MB)))).toContain("40 MB");
   });
 
   it("grava só com os arquivos que a prévia leu, na mesma ordem", () => {
