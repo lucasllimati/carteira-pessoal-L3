@@ -752,6 +752,21 @@ class BrokerageNoteFeeRow(_Timestamps, Base):
     # Só nas vendas: a parte do lançamento no IRRF impresso na nota. Nulo: compra, ou nota
     # aplicada antes de o app guardar isso (o imposto segue estimado).
     withheld: Mapped[Decimal | None] = mapped_column(Numeric(20, 2))
+    # O lançamento foi criado pela nota (ADR 0028): desfazer a nota o apaga.
+    is_created: Mapped[bool] = mapped_column(Boolean, server_default="false")
+
+
+class NoteTitleRow(_Timestamps, Base):
+    """O código que a pessoa deu ao título de uma nota ("TAURUS ARMAS PN N2" → TASA4), para
+    preencher e casar as próximas notas (ADR 0028). Por pessoa; só nome de empresa."""
+
+    __tablename__ = "note_titles"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    title: Mapped[str] = mapped_column(String(120), primary_key=True)  # `title_key`
+    ticker: Mapped[str] = mapped_column(String(12))
 
 
 _FINANCE_KINDS = "('checking', 'savings', 'cash', 'credit_card')"

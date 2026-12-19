@@ -142,7 +142,7 @@ def test_applying_writes_the_fees_and_the_trade_date(
 
     done = apply(api, note_pdf([BUY]))
 
-    assert done == {"notes": 1, "trades": 2, "redated": 1, "dates_kept": False}
+    assert done == {"notes": 1, "trades": 2, "redated": 1, "dates_kept": False, "created": 0}
     assert saved(api) == {
         "ABCD11": ("2026-03-10", "4.99", False),
         "WXYZ3": ("2026-03-10", "0.25", False),
@@ -172,7 +172,7 @@ def test_reading_an_applied_note_again_brings_the_choice_made_before(
 ) -> None:
     sign_up(api)
     _, stock = bought(api, session_factory)
-    trade(api, "2026-03-10", "XPTO3", "5", "10.00")  # igual à ação: a linha fica ambígua
+    trade(api, "2026-03-10", "WXYZ3", "5", "10.00")  # igual à ação: a linha fica ambígua
     first = preview(api, note_pdf([BUY]))
     key = first["notes"][0]["key"]
     chosen = [*matched(first), {"note": key, "line": 1, "trade_id": stock}]
@@ -195,7 +195,7 @@ def test_undoing_brings_back_the_previous_fees_and_date(
 
     response = api.delete(f"{URL}/{notes(api)[0]['id']}", headers=WEB)
 
-    assert response.json() == {"restored": 2, "kept": 0, "dates_kept": False}
+    assert response.json() == {"restored": 2, "kept": 0, "dates_kept": False, "removed": 0}
     assert saved(api) == {
         "ABCD11": ("2026-03-10", "0.00", False),
         "WXYZ3": ("2026-03-12", "0.00", True),
@@ -272,7 +272,7 @@ def test_a_sale_keeps_the_settlement_date_when_the_trade_date_would_break_the_hi
 
     done = apply(api, note_pdf([SELL]))
 
-    assert done == {"notes": 1, "trades": 1, "redated": 0, "dates_kept": True}
+    assert done == {"notes": 1, "trades": 1, "redated": 0, "dates_kept": True, "created": 0}
     sold = [t for t in api.get("/trades", headers=WEB).json() if t["side"] == "sell"]
     assert [(t["trade_date"], t["fees"]) for t in sold] == [("2026-03-12", "0.18")]
 
@@ -590,7 +590,7 @@ def test_one_day_that_cannot_move_does_not_hold_the_other_dates(
 
     done = apply_all(api, note_pdf([SELL]), note_pdf([EARLIER_BUY]))
 
-    assert done == {"notes": 2, "trades": 3, "redated": 1, "dates_kept": True}
+    assert done == {"notes": 2, "trades": 3, "redated": 1, "dates_kept": True, "created": 0}
     assert saved(api)["WXYZ3"][0] == "2026-03-03"
     [sold] = [t for t in api.get("/trades", headers=WEB).json() if t["side"] == "sell"]
     assert sold["trade_date"] == "2026-03-12"
@@ -803,3 +803,235 @@ def test_undoing_the_import_of_the_trades_drops_the_note_left_without_trades(
     assert api.delete(f"/imports/{import_id}", headers=WEB).status_code == 204
 
     assert notes(api) == []
+
+
+# Lançar pela nota (ADR 0028): a linha sem lançamento vira compra ou venda, o código do
+# título fica lembrado, desfazer apaga o criado e outro arquivo não duplica.
+
+# Linhas da nota de compra: "ABCD11" e "EMPRESA INVENTADA ON NM".
+FUND, STOCK = 0, 1
+CSV_HEADER = b"data;ticker;operacao;quantidade;preco;custos;moeda\n"
+
+
+def launch(found: dict[str, Any], tickers: dict[int, str]) -> list[dict[str, object]]:
+    key = found["notes"][0]["key"]
+    return [{"note": key, "line": line, "ticker": ticker} for line, ticker in tickers.items()]
+
+
+def launched(api: TestClient, note_pdf: MakePdf) -> dict[str, Any]:
+    content = note_pdf([BUY])
+    response = send(api, content, launch(preview(api, content), {FUND: "ABCD11", STOCK: "WXYZ3"}))
+    assert response.status_code == 201, response.text
+    return response.json()  # type: ignore[no-any-return]
+
+
+def test_missing_lines_suggest_the_code_the_note_brings(api: TestClient, note_pdf: MakePdf) -> None:
+    sign_up(api)
+
+    lines = preview(api, note_pdf([BUY]))["notes"][0]["lines"]
+
+    assert [(line["status"], line["suggested_ticker"]) for line in lines] == [
+        ("missing", "ABCD11"),
+        ("missing", None),
+    ]
+
+
+def test_missing_lines_become_trades_with_their_fees(api: TestClient, note_pdf: MakePdf) -> None:
+    sign_up(api)
+
+    done = launched(api, note_pdf)
+
+    assert (done["created"], done["trades"]) == (2, 2)
+    assert saved(api) == {
+        "ABCD11": ("2026-03-10", "4.99", False),
+        "WXYZ3": ("2026-03-10", "0.25", False),
+    }
+    [note] = notes(api)
+    assert note["trades"] == 2
+
+
+def test_the_code_given_to_a_title_is_remembered_for_the_next_reading(
+    api: TestClient, note_pdf: MakePdf
+) -> None:
+    sign_up(api)
+    launched(api, note_pdf)
+    api.delete(f"{URL}/{notes(api)[0]['id']}", headers=WEB)
+
+    line = preview(api, note_pdf([BUY]))["notes"][0]["lines"][STOCK]
+
+    assert (line["ticker"], line["suggested_ticker"]) == ("WXYZ3", "WXYZ3")
+    exported = api.get("/account/export", headers=WEB).json()
+    assert exported["note_titles"] == [{"title": "EMPRESA INVENTADA ON NM", "ticker": "WXYZ3"}]
+
+
+def test_another_person_does_not_get_my_remembered_codes(
+    api: TestClient, note_pdf: MakePdf
+) -> None:
+    sign_up(api)
+    launched(api, note_pdf)
+    sign_up(api, "bia@example.com")
+
+    line = preview(api, note_pdf([BUY]))["notes"][0]["lines"][STOCK]
+
+    assert (line["ticker"], line["suggested_ticker"]) == (None, None)
+
+
+def test_undoing_removes_the_trades_the_note_created(api: TestClient, note_pdf: MakePdf) -> None:
+    sign_up(api)
+    launched(api, note_pdf)
+
+    response = api.delete(f"{URL}/{notes(api)[0]['id']}", headers=WEB)
+
+    assert response.json() == {"restored": 0, "kept": 0, "dates_kept": False, "removed": 2}
+    assert saved(api) == {}
+
+
+def test_undoing_keeps_a_created_trade_the_person_corrected(
+    api: TestClient, note_pdf: MakePdf
+) -> None:
+    sign_up(api)
+    launched(api, note_pdf)
+    fund = next(t for t in api.get("/trades", headers=WEB).json() if t["ticker"] == "ABCD11")
+    body = {k: fund[k] for k in ("trade_date", "ticker", "side", "quantity", "unit_price")}
+    assert api.put(f"/trades/{fund['id']}", json={**body, "fees": "1.00"}, headers=WEB).is_success
+
+    response = api.delete(f"{URL}/{notes(api)[0]['id']}", headers=WEB)
+
+    assert (response.json()["removed"], response.json()["kept"]) == (1, 1)
+    assert saved(api) == {"ABCD11": ("2026-03-10", "1.00", False)}
+
+
+def test_a_matched_line_cannot_be_launched_again(
+    api: TestClient, session_factory: sessionmaker[Session], note_pdf: MakePdf
+) -> None:
+    sign_up(api)
+    trade(api, "2026-03-10", "ABCD11", "10", "100.00")
+    content = note_pdf([BUY])
+
+    response = send(api, content, launch(preview(api, content), {FUND: "ABCD11"}))
+
+    assert response.status_code == 422
+    assert len(api.get("/trades", headers=WEB).json()) == 1
+
+
+def test_a_choice_needs_either_a_trade_or_a_code(api: TestClient, note_pdf: MakePdf) -> None:
+    sign_up(api)
+    content = note_pdf([BUY])
+    key = preview(api, content)["notes"][0]["key"]
+
+    response = send(api, content, [{"note": key, "line": 0}])
+
+    assert response.status_code == 422
+
+
+def test_a_sale_without_the_shares_is_refused_with_the_reason(
+    api: TestClient, note_pdf: MakePdf
+) -> None:
+    sign_up(api)
+    content = note_pdf([SELL])
+    found = preview(api, content)
+    lines = found["notes"][0]["lines"]
+    key = found["notes"][0]["key"]
+    choices = [{"note": key, "line": i, "ticker": "ABCD11"} for i in range(len(lines))]
+
+    response = send(api, content, choices)
+
+    assert response.status_code == 422
+    assert "Lance antes as compras" in response.json()["detail"]
+    assert api.get("/trades", headers=WEB).json() == []
+
+
+def test_a_trade_a_day_off_gets_the_fees_when_the_note_names_the_asset(
+    api: TestClient, note_pdf: MakePdf
+) -> None:
+    sign_up(api)
+    fund = trade(api, "2026-03-11", "ABCD11", "10", "100.00")  # digitado um dia depois
+
+    line = preview(api, note_pdf([BUY]))["notes"][0]["lines"][FUND]
+
+    assert (line["status"], line["near"], line["trade_ids"]) == ("matched", True, [fund])
+
+
+def test_a_statement_trade_a_few_days_off_is_offered_for_a_line_without_the_code(
+    api: TestClient, session_factory: sessionmaker[Session], note_pdf: MakePdf
+) -> None:
+    sign_up(api)
+    stock = trade(api, "2026-03-13", "WXYZ3", "5", "10.00")  # liquidação um dia depois
+    came_settled(session_factory, stock)
+
+    line = preview(api, note_pdf([BUY]))["notes"][0]["lines"][STOCK]
+
+    assert (line["status"], line["near"], line["trade_ids"]) == ("ambiguous", True, [stock])
+
+
+def test_a_trade_file_does_not_repeat_a_trade_the_note_created(
+    api: TestClient, note_pdf: MakePdf
+) -> None:
+    sign_up(api)
+    launched(api, note_pdf)
+    csv = (
+        b"data;ticker;operacao;quantidade;preco;custos;moeda\n"
+        b"10/03/2026;ABCD11;compra;10;100,00;0;BRL\n"
+    )
+
+    response = api.post("/imports", files={"file": ("n.csv", csv, "text/csv")}, headers=WEB)
+
+    assert response.status_code == 201, response.text
+    assert response.json()["inserted"] == 0
+    assert saved(api)["ABCD11"] == ("2026-03-10", "4.99", False)
+    assert len(api.get("/trades", headers=WEB).json()) == 2
+
+
+def test_choices_text_is_still_validated_as_json(api: TestClient, note_pdf: MakePdf) -> None:
+    sign_up(api)
+    content = note_pdf([BUY])
+    preview(api, content)
+
+    response = api.post(
+        URL,
+        files={"file": ("nota.pdf", content, "application/pdf")},
+        data={"assignments": json.dumps([{"note": "x", "line": 0, "ticker": "ABCD11"}])},
+        headers=WEB,
+    )
+
+    assert response.status_code == 422
+
+
+def test_undoing_keeps_a_created_trade_that_a_trade_file_confirmed(
+    api: TestClient, note_pdf: MakePdf
+) -> None:
+    sign_up(api)
+    launched(api, note_pdf)
+    csv = CSV_HEADER + b"10/03/2026;ABCD11;compra;10;100,00;0;BRL\n"
+    assert api.post("/imports", files={"file": ("n.csv", csv, "text/csv")}, headers=WEB).is_success
+
+    response = api.delete(f"{URL}/{notes(api)[0]['id']}", headers=WEB)
+
+    assert response.json()["removed"] == 1
+    assert saved(api) == {"ABCD11": ("2026-03-10", "0.00", False)}
+
+
+def test_a_same_trade_days_later_in_a_trade_file_is_another_trade(
+    api: TestClient, note_pdf: MakePdf
+) -> None:
+    sign_up(api)
+    launched(api, note_pdf)
+    csv = CSV_HEADER + b"13/03/2026;ABCD11;compra;10;100,00;0;BRL\n"
+
+    response = api.post("/imports", files={"file": ("n.csv", csv, "text/csv")}, headers=WEB)
+
+    assert response.json()["inserted"] == 1
+
+
+def test_a_line_with_a_trade_nearby_cannot_be_launched(
+    api: TestClient, session_factory: sessionmaker[Session], note_pdf: MakePdf
+) -> None:
+    sign_up(api)
+    stock = trade(api, "2026-03-13", "WXYZ3", "5", "10.00")
+    came_settled(session_factory, stock)
+    content = note_pdf([BUY])
+
+    response = send(api, content, launch(preview(api, content), {STOCK: "WXYZ3"}))
+
+    assert response.status_code == 422
+    assert len(api.get("/trades", headers=WEB).json()) == 1

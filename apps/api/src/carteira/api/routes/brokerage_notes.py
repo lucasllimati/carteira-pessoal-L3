@@ -12,7 +12,7 @@ from datetime import date, datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
-from pydantic import BaseModel, Field, TypeAdapter, ValidationError
+from pydantic import BaseModel, Field, TypeAdapter, ValidationError, model_validator
 
 from carteira.adapters.connectors.sinacor.pdf import PdfPasswordError
 from carteira.adapters.persistence.models import TradeRow
@@ -41,9 +41,20 @@ Gate = Annotated[ReportGate, Depends(get_notes_gate)]
 
 
 class AssignmentIn(BaseModel):
+    """`trade_id`: as taxas vão para esse lançamento. `ticker`: a linha vira um lançamento
+    novo desse ativo (ADR 0028). Um dos dois."""
+
     note: str = Field(min_length=64, max_length=64)
     line: int = Field(ge=0, le=cases.MAX_ASSIGNMENTS)
-    trade_id: uuid.UUID
+    trade_id: uuid.UUID | None = None
+    ticker: str | None = Field(default=None, min_length=1, max_length=12)
+
+    @model_validator(mode="after")
+    def _one_target(self) -> "AssignmentIn":
+        if (self.trade_id is None) == (self.ticker is None):
+            msg = "trade_id or ticker"
+            raise ValueError(msg)
+        return self
 
 
 _CHOICES = TypeAdapter(
@@ -64,6 +75,10 @@ class LineOut(BaseModel):
     reason: Literal["no_trades", "no_asset", "different", "taken"] | None
     trade_ids: list[uuid.UUID]
     previous_trade_id: uuid.UUID | None
+    # Casou (ou oferece) lançamento até 5 dias fora das datas da nota.
+    near: bool = False
+    # Código provável para lançar pela nota (o da nota, o lembrado ou o do cadastro).
+    suggested_ticker: str | None = None
 
 
 class NoteOut(BaseModel):
@@ -114,12 +129,14 @@ class AppliedOut(BaseModel):
     trades: int
     redated: int
     dates_kept: bool
+    created: int = 0  # lançamentos criados pela nota
 
 
 class UndoneOut(BaseModel):
     restored: int
     kept: int
     dates_kept: bool
+    removed: int = 0  # lançamentos criados pela nota e apagados
 
 
 class SavedNoteOut(BaseModel):
@@ -180,6 +197,8 @@ def _note_out(item: cases.PlannedNote, file: int) -> NoteOut:
                 reason=line.match.reason.value if line.match.reason else None,
                 trade_ids=[uuid.UUID(key) for key in line.match.keys],
                 previous_trade_id=uuid.UUID(line.previous) if line.previous else None,
+                near=line.match.near,
+                suggested_ticker=line.suggested,
             )
             for line in item.lines
         ],
@@ -232,7 +251,7 @@ def apply(
 ) -> AppliedOut:
     try:
         choices = [
-            cases.Assignment(c.note, c.line, c.trade_id)
+            cases.Assignment(c.note, c.line, c.trade_id, c.ticker)
             for c in _CHOICES.validate_json(assignments)
         ]
     except ValidationError:
@@ -254,7 +273,11 @@ def apply(
         except DomainError as exc:
             raise unprocessable(str(exc)) from None
     return AppliedOut(
-        notes=done.notes, trades=done.trades, redated=done.redated, dates_kept=done.dates_kept
+        notes=done.notes,
+        trades=done.trades,
+        redated=done.redated,
+        dates_kept=done.dates_kept,
+        created=done.created,
     )
 
 
@@ -284,4 +307,6 @@ def undo(note_id: str, user_id: CurrentUserId, repos: ImportRepos, notes: Notes)
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Nota não encontrada.") from None
     except DomainError as exc:
         raise unprocessable(str(exc)) from None
-    return UndoneOut(restored=done.restored, kept=done.kept, dates_kept=done.dates_kept)
+    return UndoneOut(
+        restored=done.restored, kept=done.kept, dates_kept=done.dates_kept, removed=done.removed
+    )

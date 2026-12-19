@@ -326,6 +326,10 @@ export type NoteLine = {
   reason: "no_trades" | "no_asset" | "different" | "taken" | null;
   trade_ids: string[];
   previous_trade_id: string | null;
+  /** O lançamento casado (ou oferecido) é de até 5 dias fora das datas da nota. */
+  near: boolean;
+  /** Código provável para lançar pela nota: o da nota, o lembrado ou o do Cadastro. */
+  suggested_ticker: string | null;
 };
 export type NotePreview = {
   key: string;
@@ -359,14 +363,24 @@ export type NotesPreview = {
   trades: NoteTradeOption[];
   errors: (LineError & { file: number })[];
 };
-export type NoteAssignment = { note: string; line: number; trade_id: string };
+/** As taxas da linha vão para `trade_id`, ou a linha vira um lançamento novo de `ticker`. */
+export type NoteAssignment =
+  { note: string; line: number; trade_id: string } | { note: string; line: number; ticker: string };
 export type NotesApplied = {
   notes: number;
   trades: number;
   redated: number;
   dates_kept: boolean;
+  /** Lançamentos criados pela nota. */
+  created: number;
 };
-export type NoteUndone = { restored: number; kept: number; dates_kept: boolean };
+export type NoteUndone = {
+  restored: number;
+  kept: number;
+  dates_kept: boolean;
+  /** Lançamentos que a nota tinha criado e saíram com ela. */
+  removed: number;
+};
 export type SavedNote = {
   id: string;
   number: string;

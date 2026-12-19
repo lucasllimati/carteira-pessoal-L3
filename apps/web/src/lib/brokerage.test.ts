@@ -2,8 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import type { NoteLine, NotesPreview } from "./api";
 import {
+  applyLabel,
   assignments,
   batchLimit,
+  defaultLaunches,
+  launchAll,
+  launchProblem,
   missingSummary,
   missingText,
   choose,
@@ -28,6 +32,8 @@ function line(status: NoteLine["status"], ...trades: string[]): NoteLine {
     reason: status === "missing" ? "no_trades" : null,
     trade_ids: trades,
     previous_trade_id: null,
+    near: false,
+    suggested_ticker: null,
   };
 }
 
@@ -166,6 +172,8 @@ describe("por que a linha ficou sem lançamento", () => {
     reason,
     trade_ids: [],
     previous_trade_id: null,
+    near: false,
+    suggested_ticker: "HGBS11",
   });
   const days = { trade_date: "2025-02-10", settlement_date: "2025-02-12" };
 
@@ -219,5 +227,51 @@ describe("por que a linha ficou sem lançamento", () => {
     expect(text).toContain("10/01/2025");
     expect(text).toContain("10/02/2025");
     expect(missingSummary(preview(["no_trades", "different"]))).toBeNull();
+  });
+});
+
+describe("lançar pela nota", () => {
+  const missing = (suggested: string | null): NoteLine => ({
+    ...line("missing"),
+    suggested_ticker: suggested,
+  });
+
+  it("cada linha que falta começa desmarcada, com o código sugerido", () => {
+    const found = defaultLaunches(preview(line("matched", "a"), missing("TASA4"), missing(null)));
+
+    expect(found).toEqual({
+      "n1:1": { on: false, ticker: "TASA4" },
+      "n1:2": { on: false, ticker: "" },
+    });
+  });
+
+  it("lançar todas marca as linhas e manda o código limpo", () => {
+    const loaded = preview(missing(" tasa4 "));
+    const launches = launchAll(defaultLaunches(loaded));
+
+    expect(assignments(loaded, {}, launches)).toEqual([{ note: "n1", line: 0, ticker: "TASA4" }]);
+  });
+
+  it("não manda linha marcada sem código e diz quantas faltam", () => {
+    const loaded = preview(missing(null), missing(null));
+    const launches = launchAll(defaultLaunches(loaded));
+
+    expect(assignments(loaded, {}, launches)).toEqual([]);
+    expect(launchProblem(launches)).toBe(
+      "Falta o código do ativo de 2 negócios marcados para lançar (ex.: PETR4).",
+    );
+    expect(launchProblem(defaultLaunches(loaded))).toBeNull();
+  });
+
+  it("o botão diz o que vai acontecer", () => {
+    expect(applyLabel(0, 0)).toBe("Nada para aplicar");
+    expect(applyLabel(2, 0)).toBe("Aplicar taxas em 2 lançamentos");
+    expect(applyLabel(0, 1)).toBe("Lançar 1 negócio pela nota");
+    expect(applyLabel(1, 3)).toBe("Aplicar taxas em 1 lançamento e lançar 3 negócios pela nota");
+  });
+
+  it("sem negócio nos dias, a frase oferece lançar pela nota", () => {
+    const days = { trade_date: "2025-02-10", settlement_date: "2025-02-12" };
+    expect(missingText(missing(null), days, false)).toContain("lance pela nota");
   });
 });

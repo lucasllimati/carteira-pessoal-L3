@@ -12,6 +12,8 @@ CSV e os lançamentos manuais trazem a data do **pregão**. Regras:
    para o mais novo (o extrato da B3 vem do mais recente para o mais antigo).
 4. Sem par, mas com o mesmo ativo e lado na janela: conta como possível duplicata,
    para avisar a pessoa em vez de gravar calado.
+5. O negócio que uma nota de corretagem criou (ADR 0028) já tem o pregão: um negócio novo
+   (Negociação, CSV) igual a ele, no mesmo dia, é o mesmo e não entra de novo.
 """
 
 from bisect import bisect_left
@@ -21,6 +23,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal, localcontext
 
+from carteira.adapters.persistence.repositories import NOTE_SOURCE
 from carteira.domain.ledger import Trade, TradeSide
 from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT
 
@@ -196,6 +199,17 @@ def settled_duplicates(
 def traded_duplicates(
     trades: Sequence[Trade], saved: Sequence[tuple[Trade, str | None]]
 ) -> SourceMatch:
-    """Negócios novos (Negociação, CSV) que já vieram pelo extrato de Movimentação."""
+    """Negócios novos (Negociação, CSV) que já vieram pelo extrato de Movimentação ou que
+    uma nota de corretagem criou (este, só no mesmo pregão: os dois têm a data do pregão)."""
     pool = [(i, trade) for i, (trade, source) in enumerate(saved) if source == MOVIMENTACAO]
-    return _match(trades, pool, candidate_is_settlement=False)
+    found = _match(trades, pool, candidate_is_settlement=False)
+    noted: defaultdict[tuple[_Key, date], list[int]] = defaultdict(list)
+    for i, (trade, source) in enumerate(saved):
+        if source == NOTE_SOURCE:
+            noted[(_key(trade), trade.trade_date)].append(i)
+    duplicates = dict(found.duplicates)
+    for index, trade in enumerate(trades):
+        same = noted.get((_key(trade), trade.trade_date))
+        if index not in duplicates and same:
+            duplicates[index] = same.pop(0)
+    return SourceMatch(duplicates=duplicates, near_misses=found.near_misses)

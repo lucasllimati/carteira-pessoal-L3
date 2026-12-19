@@ -1,4 +1,5 @@
-/** Escolhas da tela de nota de corretagem: que lançamento recebe as taxas de cada linha. */
+/** Escolhas da tela de nota de corretagem: que lançamento recebe as taxas de cada linha e
+ * quais linhas sem lançamento viram lançamentos novos (ADR 0028). */
 import type { NoteAssignment, NoteLine, NotePreview, NotesPreview } from "./api";
 import { formatDate, formatMoney, formatQuantity } from "./format";
 
@@ -6,6 +7,52 @@ import { formatDate, formatMoney, formatQuantity } from "./format";
 export type Choices = Record<string, string>;
 
 export const lineKey = (note: string, index: number) => `${note}:${index}`;
+
+/** Por linha sem lançamento: se vira lançamento novo e com que código. */
+export type Launch = { on: boolean; ticker: string };
+export type Launches = Record<string, Launch>;
+
+const TICKER = /^[A-Z0-9.-]{1,12}$/;
+export const cleanTicker = (raw: string) => raw.trim().toUpperCase();
+export const validTicker = (raw: string) => TICKER.test(cleanTicker(raw));
+
+/** Cada linha que falta começa desmarcada, com o código sugerido (ou vazio). */
+export function defaultLaunches(preview: NotesPreview): Launches {
+  const launches: Launches = {};
+  for (const note of preview.notes) {
+    note.lines.forEach((line, index) => {
+      if (line.status !== "missing") return;
+      const ticker = line.suggested_ticker ?? line.ticker ?? "";
+      launches[lineKey(note.key, index)] = { on: false, ticker };
+    });
+  }
+  return launches;
+}
+
+/** Marca todas as linhas que faltam para lançar pela nota. */
+export const launchAll = (launches: Launches): Launches =>
+  Object.fromEntries(Object.entries(launches).map(([key, item]) => [key, { ...item, on: true }]));
+
+const marked = (launches: Launches) => Object.values(launches).filter((item) => item.on);
+
+/** Por que não dá para gravar os lançamentos marcados; `null` quando dá. */
+export function launchProblem(launches: Launches): string | null {
+  const missing = marked(launches).filter((item) => !validTicker(item.ticker)).length;
+  if (missing === 0) return null;
+  return missing === 1
+    ? "Falta o código do ativo de 1 negócio marcado para lançar (ex.: PETR4)."
+    : `Falta o código do ativo de ${missing} negócios marcados para lançar (ex.: PETR4).`;
+}
+
+/** O texto do botão de gravar. */
+export function applyLabel(fees: number, launched: number): string {
+  const one = (n: number, single: string, many: string) => `${n} ${n === 1 ? single : many}`;
+  if (fees === 0 && launched === 0) return "Nada para aplicar";
+  if (launched === 0) return `Aplicar taxas em ${one(fees, "lançamento", "lançamentos")}`;
+  const created = `lançar ${one(launched, "negócio", "negócios")} pela nota`;
+  if (fees === 0) return created.charAt(0).toUpperCase() + created.slice(1);
+  return `Aplicar taxas em ${one(fees, "lançamento", "lançamentos")} e ${created}`;
+}
 
 /** Linhas que a B3 juntou num lançamento só (casadas ao mesmo): vão juntas. */
 function groupOf(note: NotePreview, index: number): number[] {
@@ -84,14 +131,28 @@ export function tally(preview: NotesPreview): Record<NoteLine["status"], number>
 export const needsAttention = (note: NotePreview) =>
   note.applied || note.lines.some((line) => line.status !== "matched");
 
-export function assignments(preview: NotesPreview, choices: Choices): NoteAssignment[] {
+export function assignments(
+  preview: NotesPreview,
+  choices: Choices,
+  launches: Launches = {},
+): NoteAssignment[] {
   return preview.notes.flatMap((note) =>
-    note.lines.flatMap((_, index) => {
-      const trade = choices[lineKey(note.key, index)];
-      return trade ? [{ note: note.key, line: index, trade_id: trade }] : [];
+    note.lines.flatMap((_, index): NoteAssignment[] => {
+      const key = lineKey(note.key, index);
+      const trade = choices[key];
+      if (trade) return [{ note: note.key, line: index, trade_id: trade }];
+      const launch = launches[key];
+      if (launch?.on && validTicker(launch.ticker)) {
+        return [{ note: note.key, line: index, ticker: cleanTicker(launch.ticker) }];
+      }
+      return [];
     }),
   );
 }
+
+/** O lançamento casado ou oferecido está fora das datas da nota. */
+export const NEAR_TEXT =
+  "Este lançamento está até 5 dias fora das datas da nota (feriado ou extrato com outro dia). Confira se é o mesmo negócio.";
 
 /** O que a prévia diz sobre o IRRF da nota (`amount` já formatado); `null` = nada a dizer. */
 export function withheldText(
@@ -124,9 +185,9 @@ export function missingText(
       : `${formatDate(note.trade_date)} (pregão) nem em ${formatDate(note.settlement_date)} (liquidação)`;
   switch (line.reason) {
     case "no_trades":
-      return `A carteira em uso não tem nenhuma compra ou venda em ${days}. Importe o Excel da B3 desse período nesta carteira e leia a nota de novo.`;
+      return `A carteira em uso não tem nenhuma compra ou venda em ${days}, nem até 5 dias antes ou depois. Importe o Excel da B3 desse período nesta carteira, ou lance pela nota.`;
     case "no_asset":
-      return `Nesses dias a carteira tem outros negócios, mas nenhuma ${what}. Ela pode estar em outra carteira ou faltar no Excel da B3.`;
+      return `Nesses dias a carteira tem outros negócios, mas nenhuma ${what}. Ela pode estar em outra carteira ou faltar no Excel da B3. Se faltar, lance pela nota.`;
     case "different":
       return `Há ${what} nesses dias, mas não de ${formatQuantity(line.quantity, hidden)} a ${formatMoney(line.price, "BRL", hidden)}, como na nota. Confira o lançamento em Compras e vendas.`;
     case "taken":
@@ -141,5 +202,5 @@ export function missingSummary(preview: NotesPreview): string | null {
   const lines = preview.notes.flatMap((note) => note.lines);
   if (lines.length === 0 || lines.some((line) => line.reason !== "no_trades")) return null;
   const days = preview.notes.map((note) => note.trade_date).sort();
-  return `Nenhum negócio destas notas está na carteira em uso. Importe primeiro o Excel da B3 (Movimentação ou Negociação) de ${formatDate(days[0])} a ${formatDate(days[days.length - 1])} nesta carteira, ou troque para a carteira certa, e leia as notas de novo.`;
+  return `Nenhum negócio destas notas está na carteira em uso. Se você tem o Excel da B3 (Movimentação ou Negociação) de ${formatDate(days[0])} a ${formatDate(days[days.length - 1])}, importe-o nesta carteira (ou troque para a carteira certa) e leia as notas de novo. Sem o Excel, use "Lançar pela nota" para criar as compras e vendas a partir das próprias notas.`;
 }

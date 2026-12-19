@@ -1,6 +1,6 @@
 # 0017. Nota de corretagem em PDF: lida no servidor, em processo separado, sem guardar o arquivo
 
-- **Status:** Aceito
+- **Status:** Aceito (completado pelo [0028](0028-lancar-pela-nota-de-corretagem.md): lançar pela nota e folga de datas)
 - **Data:** 2026-12-04
 - **Decisores:** dono do projeto
 

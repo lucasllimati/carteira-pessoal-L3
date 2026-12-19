@@ -1,6 +1,6 @@
 """Nota de corretagem: rateio das taxas e casamento com os lançamentos já importados."""
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
@@ -8,6 +8,7 @@ import pytest
 from carteira.domain.brokerage import (
     MAX_OFFERED,
     MAX_SAME,
+    NEAR_DAYS,
     BrokerageNote,
     Known,
     MatchStatus,
@@ -97,7 +98,7 @@ def test_matches_by_the_trade_date_too() -> None:
         known("a", "101", "10.00"),
         known("a", "100", "10.02"),
         known("a", "100", "10.00", side=TradeSide.SELL),
-        known("a", "100", "10.00", day=date(2026, 3, 11)),
+        known("a", "100", "10.00", day=date(2026, 3, 20)),
     ],
 )
 def test_a_different_trade_is_not_matched(other: Known) -> None:
@@ -113,10 +114,10 @@ def test_a_different_trade_is_not_matched(other: Known) -> None:
         known("a", "100", "10.00", day=PREGAO, settled=True),  # liquidação de outra nota
     ],
 )
-def test_the_date_must_be_the_one_the_row_stands_for(other: Known) -> None:
+def test_a_trade_on_another_day_is_only_offered_for_confirmation(other: Known) -> None:
     [found] = match_trades([trade("100", "10.00")], [other], PREGAO, LIQUIDA)
 
-    assert found.status is MatchStatus.MISSING
+    assert (found.status, found.near) == (MatchStatus.AMBIGUOUS, True)
 
 
 def test_two_candidates_are_left_for_the_person_to_choose() -> None:
@@ -208,7 +209,7 @@ def test_a_missing_line_says_the_wallet_has_nothing_on_those_days() -> None:
     """Sem nenhum negócio nos dias da nota: falta importar o período (ou é outra carteira)."""
     [found] = match_trades(
         [trade("100", "10.00")],
-        [known("a", "100", "10.00", day=date(2026, 3, 11))],
+        [known("a", "100", "10.00", day=date(2026, 3, 25))],
         PREGAO,
         LIQUIDA,
     )
@@ -256,3 +257,58 @@ def test_a_trade_taken_by_another_note_does_not_match_and_explains_why() -> None
     [found] = match_trades(lines, [known("a", "100", "10.00")], PREGAO, LIQUIDA, taken={"a"})
 
     assert (found.status, found.reason) == (MatchStatus.MISSING, MissingReason.TAKEN)
+
+
+def test_a_statement_trade_a_few_days_off_matches_when_the_note_names_the_asset() -> None:
+    lines = [trade("6", "98.00", ticker="HGRE11")]
+    saved = [known("a", "6", "98.00", day=date(2026, 3, 14), ticker="HGRE11", settled=True)]
+
+    found = match_trades(lines, saved, PREGAO, LIQUIDA)
+
+    assert found[0].status is MatchStatus.MATCHED
+    assert found[0].keys == ("a",)
+    assert found[0].near
+
+
+def test_a_trade_on_the_exact_day_wins_over_one_a_few_days_off() -> None:
+    lines = [trade("6", "98.00", ticker="HGRE11")]
+    saved = [
+        known("near", "6", "98.00", day=date(2026, 3, 13), ticker="HGRE11", settled=True),
+        known("exact", "6", "98.00", ticker="HGRE11"),
+    ]
+
+    found = match_trades(lines, saved, PREGAO, LIQUIDA)
+
+    assert found[0].keys == ("exact",)
+    assert not found[0].near
+
+
+def test_a_trade_off_by_more_than_the_window_does_not_match() -> None:
+    lines = [trade("6", "98.00", ticker="HGRE11")]
+    day = LIQUIDA + timedelta(days=NEAR_DAYS + 1)
+    saved = [known("a", "6", "98.00", day=day, ticker="HGRE11", settled=True)]
+
+    found = match_trades(lines, saved, PREGAO, LIQUIDA)
+
+    assert found[0].status is MatchStatus.MISSING
+    assert found[0].reason is MissingReason.NO_TRADES
+
+
+def test_a_line_without_the_asset_only_offers_a_trade_a_few_days_off() -> None:
+    lines = [trade("10", "100.00")]
+    saved = [known("a", "10", "100.00", day=date(2026, 3, 9), settled=False)]
+
+    found = match_trades(lines, saved, PREGAO, LIQUIDA)
+
+    assert found[0].status is MatchStatus.AMBIGUOUS
+    assert found[0].keys == ("a",)
+    assert found[0].near
+
+
+def test_a_trade_a_few_days_off_explains_a_missing_line() -> None:
+    lines = [trade("10", "100.00", ticker="ITSA4")]
+    saved = [known("a", "3", "100.00", day=date(2026, 3, 15), settled=True)]
+
+    found = match_trades(lines, saved, PREGAO, LIQUIDA)
+
+    assert found[0].reason is MissingReason.DIFFERENT

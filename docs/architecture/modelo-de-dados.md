@@ -57,6 +57,7 @@ erDiagram
     users ||--o{ reserve_goals : "define"
     portfolios ||--o{ import_exclusions : "lembra"
     users ||--o{ ticker_aliases : "troca"
+    users ||--o{ note_titles : "lembra"
     users ||--o{ user_asset_profiles : "cadastra"
     users ||--o{ financial_goals : "persegue"
     users ||--o{ finance_accounts : "tem"
@@ -147,7 +148,7 @@ Carteiras de uma pessoa (desde a 0010, ADR 0009). Os dados de investimento são 
 - **Tetos:** os limites de itens (50 mil lançamentos, 50 mil proventos, 10 mil eventos, 500 investimentos, 50 mil movimentos) valem para a pessoa, somando as carteiras.
 - **Reserva:** só investimentos da principal podem ser da reserva de emergência (a API recusa noutra carteira).
 - **Por carteira:** `imports`, `trades`, `income_events`, `income_auto_dismissals`, `income_announcements`, `corporate_events`, `holdings`, `holding_entries`, `allocation_targets`, `user_asset_settings`, `asset_goals`, `contribution_plans`, `brokerage_notes`, `brokerage_note_fees`, `lending_settlements`, `import_exclusions` e `portfolio_shares` têm `portfolio_id` com FK composta `(user_id, portfolio_id) → portfolios(user_id, id)` em cascata: apagar a carteira apaga tudo dela, e uma linha nunca aponta para a carteira de outra pessoa.
-- **Por pessoa:** `jcp_approvals`, `concentration_limits`, `user_asset_classes`, `user_asset_profiles`, `ticker_aliases`, `watchlist_items`, `reserve_goals`, `tax_opening_losses`, `darf_payments`, `financial_goals`, `objectives`, as tabelas de Finanças, `audit_events`, sessões e 2FA.
+- **Por pessoa:** `note_titles`, `jcp_approvals`, `concentration_limits`, `user_asset_classes`, `user_asset_profiles`, `ticker_aliases`, `watchlist_items`, `reserve_goals`, `tax_opening_losses`, `darf_payments`, `financial_goals`, `objectives`, as tabelas de Finanças, `audit_events`, sessões e 2FA.
 - **LGPD:** exportação v8 lista as carteiras e marca cada linha com `portfolio_id`; apagar a conta apaga as carteiras (cascade).
 
 ## `imports`
@@ -322,11 +323,27 @@ O que uma nota mudou em um lançamento, com o valor anterior, para desfazer (des
 | previous_date / applied_date | DATE | não | P2 | Data de antes e a gravada |
 | previous_is_settlement | BOOLEAN | não | P3 | Se a data de antes era a de liquidação |
 | withheld | NUMERIC(20,2) | sim | P2 | Só venda: a parte dela no IRRF confirmado da nota, ≥ 0 (check); nulo = estimar (desde a 0030) |
+| is_created | BOOLEAN | não | P3 | O lançamento foi criado pela nota (desde a 0055, ADR 0028): desfazer a nota o apaga, se a taxa e a data continuam as que ela gravou; padrão `false` |
 | created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
 
 - **Únicos:** `uq_brokerage_note_fees__trade_id` · **Índice:** `ix_brokerage_note_fees__user_id_portfolio_id_note_id`
 - Desfazer só volta a taxa e a data que continuam como a nota deixou; se outra fonte confirmou o pregão depois, os valores "de antes" passam a ser os dela. Editar um lançamento manual (que é recriado) leva o registro para o novo; se a edição muda o negócio (e não só a taxa), `withheld` fica nulo.
 - **LGPD:** `withheld` na exportação v23. O downgrade da 0030 apaga a coluna; a apuração volta a estimar. Nota aplicada antes da 0030 fica sem valor: ler o PDF e aplicar de novo.
+- **Lançamento criado pela nota** (`is_created`, v38): na importação de outra fonte ele conta como `brokerage_note` (`NOTE_SOURCE`), então o Excel de Negociação ou o modelo CSV com o mesmo negócio no mesmo pregão não o grava de novo; quando um arquivo (Negociação, CSV ou Movimentação) o confirma, `is_created` volta a `false` e desfazer a nota não o apaga. O downgrade da 0055 apaga a coluna: os lançamentos ficam, como lançados à mão.
+
+## `note_titles`
+
+O código que a pessoa deu ao título de uma nota de corretagem ("TAURUS ARMAS PN N2" → TASA4), para preencher e casar as próximas notas (desde a 0055, ADR 0028). Por pessoa: vale em todas as carteiras.
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+| --- | --- | --- | --- | --- |
+| user_id | UUID | não | P3 | Dono (FK, cascade); parte da PK |
+| title | VARCHAR(120) | não | P3 | Título normalizado (`title_key`: maiúsculas, sem acento, um espaço); parte da PK |
+| ticker | VARCHAR(12) | não | P3 | Código escolhido (validado como o de um lançamento) |
+| created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+- **Teto:** 5 mil por pessoa · Só nome de empresa e código: nada pessoal.
+- **LGPD:** na exportação v38; apagar a conta apaga (cascade). O downgrade da 0055 apaga a tabela.
 
 ## `lending_settlements`
 
