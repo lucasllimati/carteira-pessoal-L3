@@ -1623,6 +1623,8 @@ export type IrpfPending = {
   /** Valor aplicado em 31/12 do ano anterior e do ano (renda fixa e Tesouro, dúvida 11). */
   invested_before: string | null;
   invested: string | null;
+  /** JCP creditado no ano e pago no seguinte: valor a receber em 31/12 (dúvida 30). */
+  receivable: string | null;
 };
 
 export type IrpfIncomeGroup = {

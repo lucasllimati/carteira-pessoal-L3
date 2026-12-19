@@ -16,7 +16,7 @@ Status: `confirmar` em todas as linhas até validação, exceto Bens e Direitos 
 - Tesouro Direto: custódia B3 e IR na fonte; preço/PU diário do Tesouro Transparente.
 
 ## Bens e Direitos
-- Renda fixa e Tesouro: valor aplicado em 31/12 (aportes menos resgates, sem o rendimento), com aviso de conferir no informe. Decisão do dono, dúvida 11 (caso irpf-007). Status: **decisão do dono**.
+- Renda fixa e Tesouro: valor aplicado em 31/12 (custo, sem o rendimento; resgate parcial abate o custo proporcional), com aviso de conferir no informe. Decisão do dono, dúvida 11 (caso irpf-007). Status: **decisão do dono**.
 
 ## Fundos
 - Come-cotas em maio e novembro (15% longo prazo / 20% curto prazo); ajuste no resgate. Status: confirmar.

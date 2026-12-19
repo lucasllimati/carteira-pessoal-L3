@@ -10,11 +10,12 @@ const CDB: IrpfPending = {
   asset_class: "renda_fixa",
   currency: "BRL",
   code_hint: "04.02 (CDB, RDB) ou 04.03 (LCI, LCA, CRI, CRA)",
-  reason: "Sugestão: o valor aplicado (aportes menos resgates, sem o rendimento).",
+  reason: "Sugestão: o valor aplicado (o custo do que ainda está investido, sem o rendimento).",
   quantity: null,
   cost: null,
   invested_before: "0.00",
-  invested: "700.00",
+  invested: "727.27",
+  receivable: null,
 };
 const FUND: IrpfPending = {
   ...CDB,
@@ -31,14 +32,36 @@ describe("PendingCard", () => {
     );
     expect(html).toContain("Valor aplicado em 31/12/2024");
     expect(html).toContain("Valor aplicado em 31/12/2025");
-    expect(html).toMatch(/R\$\s700,00/);
+    expect(html).toMatch(/R\$\s727,27/);
     expect(html).toContain("Copiar valor aplicado em 31/12/2025 de CDB Banco");
     expect(html.match(/Valor aplicado em 31\/12\/2025/g)).toHaveLength(1);
   });
 
   it("com valores ocultos, nada de valor nem botão de copiar", () => {
     const html = renderToStaticMarkup(<PendingCard pending={[CDB]} year={2025} hidden />);
-    expect(html).not.toContain("700,00");
+    expect(html).not.toContain("727,27");
     expect(html).not.toContain("Copiar valor aplicado");
+  });
+
+  it("JCP a receber em 31/12 mostra o valor, sem código (dúvida 30)", () => {
+    const jcp: IrpfPending = {
+      name: "ITSA4",
+      asset_class: "acoes",
+      currency: "BRL",
+      code_hint: null,
+      reason: "JCP aprovado em 20/12/2025 e pago em 15/01/2026. Confira com um contador.",
+      quantity: null,
+      cost: null,
+      invested_before: null,
+      invested: null,
+      receivable: "15.00",
+    };
+    const html = renderToStaticMarkup(<PendingCard pending={[jcp]} year={2025} hidden={false} />);
+    expect(html).toContain("A receber em 31/12/2025");
+    expect(html).toMatch(/R\$\s15,00/);
+    expect(html).toContain("Copiar valor a receber em 31/12/2025 de ITSA4");
+    expect(html).not.toContain("Código provável");
+    const off = renderToStaticMarkup(<PendingCard pending={[jcp]} year={2025} hidden />);
+    expect(off).not.toContain("15,00");
   });
 });

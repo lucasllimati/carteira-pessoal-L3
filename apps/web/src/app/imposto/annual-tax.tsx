@@ -159,6 +159,19 @@ export function PendingCard({
                 ))}
               </dl>
             )}
+            {item.receivable !== null && (
+              <dl className="flex flex-col gap-1">
+                <dt className="text-muted">A receber em 31/12/{year}</dt>
+                <dd className="flex items-center gap-2 font-semibold tabular-nums">
+                  {formatMoney(item.receivable, item.currency, hidden)}
+                  <CopyButton
+                    text={typed(item.receivable)}
+                    label={`Copiar valor a receber em 31/12/${year} de ${item.name}`}
+                    hidden={hidden}
+                  />
+                </dd>
+              </dl>
+            )}
             <p className="text-muted">{item.reason}</p>
           </li>
         ))}

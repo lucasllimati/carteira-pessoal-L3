@@ -231,7 +231,7 @@ def test_fixed_income_suggests_the_invested_amount(api: TestClient) -> None:
     pending = {p["name"]: p for p in api.get("/tax/irpf?year=2025", headers=WEB).json()["pending"]}
 
     cdb, fund, bond = pending["CDB Banco"], pending["Fundo DI"], pending["Bond"]
-    assert (cdb["invested_before"], cdb["invested"]) == ("0.00", "700.00")
+    assert (cdb["invested_before"], cdb["invested"]) == ("0.00", "727.27")
     assert "valor aplicado" in cdb["reason"].lower()
     assert "começou por um saldo" not in cdb["reason"]
     assert (fund["invested_before"], fund["invested"]) == (None, None)

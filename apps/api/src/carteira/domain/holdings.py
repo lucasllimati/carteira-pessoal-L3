@@ -35,7 +35,7 @@ de dias, qualquer que seja a frequência com que a pessoa informa o saldo.
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal, localcontext
+from decimal import ROUND_HALF_EVEN, Decimal, localcontext
 from enum import StrEnum
 
 from carteira.domain.calendar import YearMonth, month_range
@@ -60,6 +60,9 @@ _ORDER = {
     HoldingEntryKind.BALANCE: 2,
     HoldingEntryKind.CLOSE: 3,
 }
+
+
+_CENT = Decimal("0.01")
 
 
 @dataclass(frozen=True, slots=True)
@@ -185,27 +188,30 @@ def summarize_holding(entries: Iterable[HoldingEntry], currency: Currency) -> Ho
 
 
 def invested_at(entries: Iterable[HoldingEntry], currency: Currency, until: date) -> Money:
-    """Valor aplicado em `until`: aportes menos o principal resgatado, nunca abaixo de zero.
+    """Valor aplicado em `until`: o custo do que ainda está investido, arredondado em centavos.
 
-    Para Bens e Direitos de renda fixa e Tesouro (dúvida 11, decisão do dono em 18/12/2026;
+    Para Bens e Direitos de renda fixa e Tesouro (dúvida 11, decisões do dono em 18/12/2026;
     Lei 9.250/1995, art. 25: bens pelo valor de aquisição). O rendimento informado nos
-    saldos não entra; o excesso de um resgate sobre o valor é rendimento. Um resgate parcial
-    abate todo como principal, sem ratear o rendimento (o informe do banco pode usar o custo
-    proporcional e trazer um valor maior). O valor de partida
-    (saldo sem nada antes) conta como aplicado. Investimento zerado volta a zero: um aporte
-    depois dele começa do zero.
+    saldos não entra. Um resgate parcial abate o custo proporcional à parte do saldo que
+    saiu (aplicado * saldo depois / saldo antes), como os informes dos bancos costumam
+    trazer. O valor de partida (saldo sem nada antes) conta como aplicado. Investimento
+    zerado volta a zero: um aporte depois dele começa do zero.
     """
     total = Decimal(0)
+    value = Decimal(0)
     with localcontext(DOMAIN_DECIMAL_CONTEXT):
         for step in _steps(entries, currency):
             if step.entry.entry_date > until:
                 break
-            # Zerado (resgate total, encerramento) não tem mais nada aplicado.
-            total = (
-                Decimal(0)
-                if step.value_after == 0
-                else max(total + step.principal_flow, Decimal(0))
-            )
+            if step.value_after == 0:
+                # Zerado (resgate total, encerramento) não tem mais nada aplicado.
+                total = Decimal(0)
+            elif step.entry.kind is HoldingEntryKind.WITHDRAWAL and not step.implicit:
+                total = total * step.value_after / value
+            else:
+                total += step.deposited
+            value = step.value_after
+        total = total.quantize(_CENT, ROUND_HALF_EVEN)
     return Money(total, currency)
 
 

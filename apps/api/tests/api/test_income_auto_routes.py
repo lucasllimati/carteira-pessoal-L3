@@ -732,6 +732,14 @@ def test_jcp_goes_to_the_year_of_the_b3_approval(api: TestClient, b3: FakeB3) ->
     assert any("pergunta 320" in s["citation"] for s in year_2025["sources"])
     assert {"ticker": "ITSA4", "amount": "15.00"} not in year_2026["income"]["jcp"]["items"]
     assert year_2026["jcp_moved"] == year_2025["jcp_moved"]
+    # Dúvida 30: em 31/12/2025 era um valor a receber; lembrete sem código.
+    (reminder,) = [p for p in year_2025["pending"] if p["receivable"] is not None]
+    assert (reminder["name"], reminder["code_hint"], reminder["receivable"]) == (
+        "ITSA4",
+        None,
+        "15.00",
+    )
+    assert all(p["receivable"] is None for p in year_2026["pending"])
     exported = api.get("/account/export", headers=WEB).json()
     assert {"ticker": "ITSA4", "pay_date": "2026-01-15", "approved_on": "2025-12-20"} in exported[
         "jcp_approvals"
@@ -744,6 +752,7 @@ def test_jcp_goes_to_the_year_of_the_b3_approval(api: TestClient, b3: FakeB3) ->
     assert entered.status_code == 200, entered.text
     other = api.get("/tax/irpf", params={"year": 2025}, headers=WEB).json()
     assert (other["income"]["jcp"]["items"], other["jcp_moved"]) == ([], [])
+    assert all(p["receivable"] is None for p in other["pending"])
 
 
 @pytest.mark.fiscal

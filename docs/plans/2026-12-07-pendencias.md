@@ -32,7 +32,7 @@ Conferida de novo em 2026-12-18: as decisões D1 a D5 estão tomadas e implement
 
 ## Dúvidas fiscais que esperam a sua resposta
 
-Estão em [`docs/fiscal/duvidas.md`](../fiscal/duvidas.md). Enquanto não houver fonte legal ou decisão sua, o app usa a regra mais conservadora e mostra "para conferir". Abertas em 2026-12-18 (as dúvidas 3, 6, 7, 12, 14 e 26 você decidiu manter como estão; a 10, a 11 e a 18 estão feitas):
+Estão em [`docs/fiscal/duvidas.md`](../fiscal/duvidas.md). Enquanto não houver fonte legal ou decisão sua, o app usa a regra mais conservadora e mostra "para conferir". Abertas em 2026-12-18 (as dúvidas 3, 6, 7, 12, 14 e 26 você decidiu manter como estão; a 10, a 11 (com o resgate parcial pelo custo proporcional), a 18 e a 30 (JCP a receber como lembrete sem código) estão feitas):
 
 | # | Tema | O que falta decidir |
 | --- | --- | --- |
