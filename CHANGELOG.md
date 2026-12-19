@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.87.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.86.0...v1.87.0) (2026-12-19)
+
+
+### Features
+
+* **tax:** resgate parcial proporcional e JCP a receber (dúvidas 11 e 30) ([35b3ad6](https://github.com/lucasllimati/carteira-pessoal-L3/commit/35b3ad6e1539a0e746db7ae39e295b41e848ae8a))
+
 ## [1.86.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.85.0...v1.86.0) (2026-12-19)
 
 
