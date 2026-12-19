@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.86.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.85.0...v1.86.0) (2026-12-19)
+
+
+### Features
+
+* **tax:** Bens e Direitos do exterior com custo em reais (dúvida 10) ([14bb497](https://github.com/lucasllimati/carteira-pessoal-L3/commit/14bb497b00e74792a16ed11cfb32e7f54ff09bb5))
+* **tax:** foreign assets in Bens e Direitos with cost in reais ([fe6dac0](https://github.com/lucasllimati/carteira-pessoal-L3/commit/fe6dac04a0ec9736bde31a41c9f53b3839db3121))
+* **tax:** group JCP by the credit year using the B3 approval date ([43f40d3](https://github.com/lucasllimati/carteira-pessoal-L3/commit/43f40d3d78f7d9266a6aa2be706094372172926a))
+* **tax:** JCP pelo ano do crédito com a aprovação da B3 (dúvida 18) ([48ea385](https://github.com/lucasllimati/carteira-pessoal-L3/commit/48ea38539450dc883adc9a24d175f93789545a33))
+* **tax:** renda fixa e Tesouro pelo valor aplicado no IRPF (dúvida 11) ([71ef1aa](https://github.com/lucasllimati/carteira-pessoal-L3/commit/71ef1aa0885ba37e4a20b519e31ac320a2abe436))
+* **tax:** suggest the invested amount for fixed income in the IRPF ([38fd6c6](https://github.com/lucasllimati/carteira-pessoal-L3/commit/38fd6c6c9c3f0be307f2ba5a80fe96f26dcce056))
+
 ## [1.85.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.84.1...v1.85.0) (2026-12-18)
 
 
