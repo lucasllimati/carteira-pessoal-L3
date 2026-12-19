@@ -60,6 +60,8 @@ class LineOut(BaseModel):
     value: str
     fee: str
     status: Literal["matched", "ambiguous", "missing"]
+    # Só quando falta: por que (nada nos dias, outro ativo, diferente, já usado).
+    reason: Literal["no_trades", "no_asset", "different", "taken"] | None
     trade_ids: list[uuid.UUID]
     previous_trade_id: uuid.UUID | None
 
@@ -175,6 +177,7 @@ def _note_out(item: cases.PlannedNote, file: int) -> NoteOut:
                 value=cents(line.trade.value),
                 fee=cents(line.fee),
                 status=line.match.status.value,
+                reason=line.match.reason.value if line.match.reason else None,
                 trade_ids=[uuid.UUID(key) for key in line.match.keys],
                 previous_trade_id=uuid.UUID(line.previous) if line.previous else None,
             )

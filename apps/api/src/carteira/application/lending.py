@@ -80,7 +80,10 @@ def read_files(
     for content in contents:
         left = BATCH_SECONDS - (clock() - started)
         if several and left <= 0:
-            late = BatchTimeError("Não deu tempo de ler este arquivo. Envie de novo com menos.")
+            late = BatchTimeError(
+                "Acabou o tempo do envio antes deste arquivo. "
+                "Envie-o de novo, com menos arquivos juntos."
+            )
             found.append(FileRead(None, late))
             continue
         timeout = min(left, TIMEOUT_SECONDS) if several else TIMEOUT_SECONDS

@@ -16,6 +16,8 @@ import {
   choose,
   defaultChoices,
   lineKey,
+  missingSummary,
+  missingText,
   needsAttention,
   readable,
   takenElsewhere,
@@ -230,6 +232,7 @@ function Preview({
           key={index}
           line={line}
           tradeDate={note.trade_date}
+          note={note}
           options={line.trade_ids.flatMap((tradeId) => trades.get(tradeId) ?? [])}
           value={choices[lineKey(note.key, index)] ?? ""}
           taken={takenElsewhere(preview, choices, note.key, index)}
@@ -242,6 +245,11 @@ function Preview({
   return (
     <div className="flex flex-col gap-4">
       {(several || preview.notes.length > 1) && <Summary loaded={loaded} />}
+      {missingSummary(preview) && (
+        <p role="status" className="bg-warn-bg text-warn-ink rounded-lg p-3 text-sm font-medium">
+          {missingSummary(preview)}
+        </p>
+      )}
       <Problems preview={preview} name={name} several={several} />
       {preview.notes.map((note) => {
         const header = (
@@ -362,6 +370,7 @@ function tradeLabel(trade: NoteTradeOption, hidden: boolean): string {
 
 function LineRow({
   line,
+  note,
   tradeDate,
   options,
   value,
@@ -370,6 +379,7 @@ function LineRow({
   onChoose,
 }: {
   line: NoteLine;
+  note: NotePreview;
   tradeDate: string;
   options: NoteTradeOption[];
   value: string;
@@ -395,8 +405,7 @@ function LineRow({
       </div>
       {line.status === "missing" ? (
         <p className="bg-warn-bg text-warn-ink self-start rounded-lg p-2">
-          Não achei este negócio na carteira. Importe o Excel da B3 desse período e leia a nota de
-          novo.
+          {missingText(line, note, hidden)}
         </p>
       ) : (
         <div className="flex min-w-0 flex-col gap-1.5">

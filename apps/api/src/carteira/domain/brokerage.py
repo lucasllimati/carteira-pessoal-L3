@@ -103,10 +103,20 @@ class MatchStatus(StrEnum):
     MISSING = "missing"
 
 
+class MissingReason(StrEnum):
+    """Por que uma linha ficou sem lançamento, para a tela dizer o que fazer."""
+
+    NO_TRADES = "no_trades"  # nenhum negócio livre na carteira nos dias da nota
+    NO_ASSET = "no_asset"  # há negócios nesses dias, mas nenhum deste ativo e lado
+    DIFFERENT = "different"  # há deste ativo e lado, com quantidade ou preço diferente
+    TAKEN = "taken"  # o que servia já ficou com outra linha
+
+
 @dataclass(frozen=True, slots=True)
 class Match:
     status: MatchStatus
     keys: tuple[str, ...] = ()  # o casado, ou os candidatos
+    reason: MissingReason | None = None  # só quando falta
 
 
 def apportion(trades: Sequence[NoteTrade], costs: Decimal) -> list[Decimal]:
@@ -166,8 +176,8 @@ def _added_up(lines: Sequence[NoteTrade]) -> NoteTrade:
     return NoteTrade(first.side, first.ticker, first.title, quantity, price, value)
 
 
-def _one_to_one(lines: Sequence[NoteTrade], index: _Index) -> list[Match]:
-    used: set[str] = set()
+def _one_to_one(lines: Sequence[NoteTrade], index: _Index, taken: Collection[str]) -> list[Match]:
+    used: set[str] = set(taken)
     found: list[Match] = []
     same = Counter(lines)
     for line in lines:
@@ -189,13 +199,18 @@ def _alike(options: Sequence[Known]) -> bool:
 
 
 def match_trades(
-    lines: Sequence[NoteTrade], known: Sequence[Known], trade_date: date, settlement_date: date
+    lines: Sequence[NoteTrade],
+    known: Sequence[Known],
+    trade_date: date,
+    settlement_date: date,
+    taken: Collection[str] = (),
 ) -> list[Match]:
     """O lançamento de cada linha da nota. O que não casou sozinho é tentado somado às
-    outras linhas do mesmo título e lado (o extrato da B3 pode juntá-las)."""
+    outras linhas do mesmo título e lado (o extrato da B3 pode juntá-las). `taken`: os
+    lançamentos já com outra nota; não casam, mas explicam o motivo de faltar."""
     lookup = _index(known, trade_date, settlement_date)
-    found = _one_to_one(lines, lookup)
-    used = {m.keys[0] for m in found if m.status is MatchStatus.MATCHED}
+    found = _one_to_one(lines, lookup, taken)
+    used = set(taken) | {m.keys[0] for m in found if m.status is MatchStatus.MATCHED}
     groups: dict[tuple[TradeSide, str], list[int]] = {}
     for index, (line, match) in enumerate(zip(lines, found, strict=True)):
         if match.status is MatchStatus.MISSING:
@@ -209,7 +224,33 @@ def match_trades(
             used.add(options[0].key)
             for i in indexes:
                 found[i] = Match(MatchStatus.MATCHED, (options[0].key,))
-    return found
+    return [
+        Match(m.status, m.keys, _reason(line, lookup, used))
+        if m.status is MatchStatus.MISSING
+        else m
+        for line, m in zip(lines, found, strict=True)
+    ]
+
+
+def _reason(line: NoteTrade, index: _Index, used: set[str]) -> MissingReason:
+    on_days = [item for bucket in index.values() for _, _, item in bucket]
+    if not on_days:
+        return MissingReason.NO_TRADES
+    same = [
+        item
+        for item in on_days
+        if item.side is line.side and (line.ticker is None or item.ticker == line.ticker)
+    ]
+    if not same:
+        return MissingReason.NO_ASSET
+    fits = [
+        item
+        for item in same
+        if item.quantity == line.quantity and abs(item.price - line.price) <= _CENT
+    ]
+    if fits and all(item.key in used for item in fits):
+        return MissingReason.TAKEN
+    return MissingReason.DIFFERENT
 
 
 def earlier_picks(found: Sequence[Match], applied: Collection[str]) -> list[str | None]:

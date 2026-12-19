@@ -173,7 +173,10 @@ def read_files(
     for content in contents:
         left = BATCH_SECONDS - (clock() - started)
         if several and left <= 0:
-            late = BatchTimeError("Não deu tempo de ler este arquivo. Envie de novo com menos.")
+            late = BatchTimeError(
+                "Acabou o tempo do envio antes deste arquivo. "
+                "Envie-o de novo, com menos arquivos juntos."
+            )
             found.append(FileRead(None, late))
             continue
         timeout = min(left, TIMEOUT_SECONDS) if several else TIMEOUT_SECONDS
@@ -268,14 +271,20 @@ def _plan(
     for key, note, source in notes:
         existing = notes_repo.find_by_key(user_id, key)
         own = existing.id if existing is not None else None
-        known = [
-            item
+        on_days = [
+            (trade_id, item)
             for day in sorted({note.trade_date, note.settlement_date})
             for trade_id, item in saved.get(day, ())
-            if trade_id not in used and noted.get(trade_id, own) == own
         ]
+        known = [item for _, item in on_days]
+        # Os que outra nota (deste envio ou já aplicada) pegou: não casam, mas dão o motivo.
+        taken = {
+            item.key
+            for trade_id, item in on_days
+            if trade_id in used or noted.get(trade_id, own) != own
+        }
         lines = [replace(t, ticker=aliases.get(t.ticker or "", t.ticker)) for t in note.trades]
-        matches = match_trades(lines, known, note.trade_date, note.settlement_date)
+        matches = match_trades(lines, known, note.trade_date, note.settlement_date, taken)
         used |= {uuid.UUID(m.keys[0]) for m in matches if m.status is MatchStatus.MATCHED}
         shares = apportion(note.trades, note.costs)
         picks = earlier_picks(matches, changed.get(own, ()))

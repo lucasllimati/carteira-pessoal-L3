@@ -342,10 +342,10 @@ def test_another_person_and_another_portfolio_cannot_reach_my_note(
     assert notes(api) == []
     assert api.delete(mine, headers=WEB).status_code == 404
     assert api.delete(f"{URL}/nada", headers=WEB).status_code == 404
-    assert [line["status"] for line in preview(api, content)["notes"][0]["lines"]] == [
-        "missing",
-        "missing",
-    ]
+    lines = preview(api, content)["notes"][0]["lines"]
+    assert [line["status"] for line in lines] == ["missing", "missing"]
+    # Na conta de outra pessoa, nada nos dias: o motivo não revela os lançamentos alheios.
+    assert [line["reason"] for line in lines] == ["no_trades", "no_trades"]
     assert send(api, content, choices).status_code == 422
     assert send(api, content, [{**choices[0], "trade_id": fund}]).status_code == 422
 
@@ -444,6 +444,8 @@ def test_applying_one_note_of_a_file_reserves_the_trades_as_the_preview_did(
     content = note_pdf([BUY, BUY.replace("1001 1 10/03/2026", "1002 1 10/03/2026")])
     first, second = preview(api, content)["notes"]
     assert [line["status"] for line in second["lines"]] == ["missing", "missing"]
+    assert [line["reason"] for line in second["lines"]] == ["taken", "taken"]
+    assert all(line["reason"] is None for line in first["lines"])
 
     forged = send(api, content, [{"note": second["key"], "line": 1, "trade_id": stock}])
 
