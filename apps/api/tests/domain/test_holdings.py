@@ -379,8 +379,11 @@ def test_period_without_base_has_no_percentage() -> None:
 
 
 @pytest.mark.fiscal
-def test_invested_is_deposits_minus_redemptions_ignoring_yield() -> None:
-    """irpf-007 (dúvida 11): o valor aplicado em 31/12 não leva o rendimento."""
+def test_a_partial_redemption_lowers_the_cost_proportionally_ignoring_yield() -> None:
+    """irpf-007 (dúvida 11): o valor aplicado em 31/12 não leva o rendimento.
+
+    O resgate parcial abate o custo proporcional: 1.000 * 800/1.100 = 727,27.
+    """
     entries = [
         entry(date(2025, 2, 3), DEPOSIT, "1000.00"),
         entry(date(2025, 6, 2), BALANCE, "1100.00"),
@@ -389,8 +392,8 @@ def test_invested_is_deposits_minus_redemptions_ignoring_yield() -> None:
     ]
 
     assert invested_at(entries, Currency.BRL, date(2024, 12, 31)) == brl("0")
-    assert invested_at(entries, Currency.BRL, date(2025, 12, 31)) == brl("700.00")
-    assert invested_at(entries, Currency.BRL, date(2026, 12, 31)) == brl("1200.00")
+    assert invested_at(entries, Currency.BRL, date(2025, 12, 31)) == brl("727.27")
+    assert invested_at(entries, Currency.BRL, date(2026, 12, 31)) == brl("1227.27")
 
 
 @pytest.mark.fiscal
@@ -437,8 +440,8 @@ def test_after_the_holding_is_emptied_a_new_deposit_starts_from_zero() -> None:
 
 
 @pytest.mark.fiscal
-def test_redeeming_more_than_was_invested_keeps_the_holding_open_at_zero() -> None:
-    """Resgate do rendimento com o investimento aberto: o aplicado para em zero."""
+def test_redeeming_more_than_was_invested_keeps_the_proportional_cost() -> None:
+    """Resgate maior que o aplicado, com o investimento aberto: fica o custo de 300/1.500."""
     entries = [
         entry(date(2025, 2, 3), DEPOSIT, "1000.00"),
         entry(date(2025, 6, 2), BALANCE, "1500.00"),
@@ -446,4 +449,75 @@ def test_redeeming_more_than_was_invested_keeps_the_holding_open_at_zero() -> No
     ]
 
     assert summarize_holding(entries, Currency.BRL).current_value == brl("300.00")
-    assert invested_at(entries, Currency.BRL, date(2025, 12, 31)) == brl("0")
+    assert invested_at(entries, Currency.BRL, date(2025, 12, 31)) == brl("200.00")
+
+
+@pytest.mark.fiscal
+def test_a_partial_redemption_after_a_loss_keeps_the_proportional_cost() -> None:
+    """Saldo abaixo do aplicado: resgatar metade do saldo abate metade do custo."""
+    entries = [
+        entry(date(2025, 2, 3), DEPOSIT, "1000.00"),
+        entry(date(2025, 6, 2), BALANCE, "900.00"),
+        entry(date(2025, 8, 1), WITHDRAWAL, "450.00"),
+    ]
+
+    assert invested_at(entries, Currency.BRL, date(2025, 12, 31)) == brl("500.00")
+
+
+@pytest.mark.fiscal
+def test_the_invested_amount_is_rounded_to_cents() -> None:
+    entries = [
+        entry(date(2025, 2, 3), DEPOSIT, "100.00"),
+        entry(date(2025, 6, 2), BALANCE, "300.00"),
+        entry(date(2025, 8, 1), WITHDRAWAL, "100.00"),
+    ]
+
+    assert invested_at(entries, Currency.BRL, date(2025, 12, 31)) == brl("66.67")
+
+
+@pytest.mark.fiscal
+def test_rounding_happens_only_at_the_end() -> None:
+    """Arredondar a cada resgate daria 33,34 (66,67 * 100/200 = 33,335); exato dá 33,33."""
+    entries = [
+        entry(date(2025, 2, 3), DEPOSIT, "100.00"),
+        entry(date(2025, 6, 2), BALANCE, "300.00"),
+        entry(date(2025, 8, 1), WITHDRAWAL, "100.00"),
+        entry(date(2025, 9, 1), WITHDRAWAL, "100.00"),
+    ]
+
+    assert invested_at(entries, Currency.BRL, date(2025, 12, 31)) == brl("33.33")
+
+
+@pytest.mark.fiscal
+def test_half_a_cent_rounds_to_even() -> None:
+    """10,05 * 10,05/20,10 = 5,025: meio para o par dá 5,02."""
+    entries = [
+        entry(date(2025, 2, 3), DEPOSIT, "10.05"),
+        entry(date(2025, 6, 2), BALANCE, "20.10"),
+        entry(date(2025, 8, 1), WITHDRAWAL, "10.05"),
+    ]
+
+    assert invested_at(entries, Currency.BRL, date(2025, 12, 31)) == brl("5.02")
+
+
+@pytest.mark.fiscal
+def test_a_redemption_without_known_capital_does_not_move_the_invested_amount() -> None:
+    """Extrato que começa no meio: o resgate sem aplicação lançada não move o aplicado."""
+    entries = [
+        entry(date(2025, 2, 3), WITHDRAWAL, "300.00"),
+        entry(date(2025, 3, 3), DEPOSIT, "1000.00"),
+    ]
+
+    assert invested_at(entries, Currency.BRL, date(2025, 12, 31)) == brl("1000.00")
+
+
+@pytest.mark.fiscal
+def test_without_a_balance_before_the_redemption_the_last_known_value_is_used() -> None:
+    """Limite documentado (irpf-007): sem saldo informado, a proporção usa o valor conhecido
+    (só os aportes), e o resgate abate o valor cheio."""
+    entries = [
+        entry(date(2025, 2, 3), DEPOSIT, "1000.00"),
+        entry(date(2025, 8, 1), WITHDRAWAL, "300.00"),
+    ]
+
+    assert invested_at(entries, Currency.BRL, date(2025, 12, 31)) == brl("700.00")

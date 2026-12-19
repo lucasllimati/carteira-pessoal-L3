@@ -86,12 +86,15 @@ CLASS_REASON = (
 )
 HOLDING_REASON = "Acompanhado pelo valor: use o valor do informe de rendimentos do banco em 31/12."
 # Dúvida 11 (decisão do dono em 18/12/2026; caso irpf-007): renda fixa e Tesouro pelo valor
-# aplicado, aportes menos resgates, sem o rendimento (Lei 9.250/1995, art. 25).
+# aplicado, pelo custo, sem o rendimento (Lei 9.250/1995, art. 25); resgate parcial abate o
+# custo proporcional.
 INVESTED_CLASSES = frozenset({AssetClass.RENDA_FIXA, AssetClass.TESOURO})
 INVESTED_REASON = (
-    "Sugestão: o valor aplicado (aportes menos resgates; o rendimento dos saldos não entra), "
-    "pelo custo de aquisição (Lei 9.250/1995, art. 25). Confira com o informe de rendimentos "
-    "do banco, que pode trazer outro valor. Na dúvida, fale com um contador."
+    "Sugestão: o valor aplicado (o custo do que ainda está investido; um resgate parcial abate "
+    "a parte proporcional e o rendimento dos saldos não entra), pelo custo de aquisição "
+    "(Lei 9.250/1995, art. 25). Confira com o informe de rendimentos "
+    "do banco, que pode trazer outro valor (sem o saldo informado antes de um resgate, o "
+    "abatimento usa só os aportes). Confira com um contador; regras podem mudar."
 )
 STARTED_BY_BALANCE = (
     " Este investimento começou por um saldo informado: esse saldo conta como aplicado e "
@@ -169,6 +172,8 @@ class PendingAsset:
     # Valor aplicado em 31/12 do ano anterior e do ano (renda fixa e Tesouro, dúvida 11).
     invested_before: Money | None = None
     invested: Money | None = None
+    # JCP creditado no ano e pago no seguinte: o valor a receber em 31/12 (dúvida 30).
+    receivable: Money | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -191,6 +196,36 @@ class JcpMoved:
     pay_date: date
     credit_date: date
     amount: Money
+
+
+# Dúvida 30 (decisão do dono em 18/12/2026; caso jcp-002): só um lembrete, sem código. As
+# fontes conferidas não dizem se o JCP a receber em 31/12 vai também em Bens e Direitos.
+JCP_RECEIVABLE_REASON = (
+    "JCP aprovado em {credit} e pago em {pay}: em 31/12/{year} era um valor a receber "
+    "(o líquido lançado). Ele já entra nos rendimentos de {year}; as fontes conferidas não "
+    "dizem se vai também em Bens e Direitos, por isso não há código sugerido. Confira com um "
+    "contador; regras podem mudar."
+)
+
+
+def jcp_receivables(
+    moved: Iterable[JcpMoved], year: int, classes: Mapping[str, AssetClass] | None = None
+) -> list[PendingAsset]:
+    """Lembretes do JCP creditado em `year` e pago depois (a receber em 31/12)."""
+    return [
+        PendingAsset(
+            name=item.ticker,
+            asset_class=(classes or {}).get(item.ticker, AssetClass.ACOES),
+            currency=item.amount.currency,
+            code_hint=None,
+            reason=JCP_RECEIVABLE_REASON.format(
+                credit=f"{item.credit_date:%d/%m/%Y}", pay=f"{item.pay_date:%d/%m/%Y}", year=year
+            ),
+            receivable=item.amount,
+        )
+        for item in moved
+        if item.credit_date.year == year < item.pay_date.year
+    ]
 
 
 @dataclass(frozen=True, slots=True)
@@ -551,6 +586,8 @@ def irpf_report(  # noqa: PLR0917 - os repositórios de tudo que vai para a decl
         and days[id(e)].year != e.pay_date.year
         and year in {days[id(e)].year, e.pay_date.year}
     ]
+    jcp_moved.sort(key=lambda item: (item.pay_date, item.ticker))
+    pending += jcp_receivables(jcp_moved, year, data.classes)
     reasons = {
         id(e): ESTIMATED_INCOME if id(e) in estimated else _income_reason(e, data.classes[e.ticker])
         for e in events
@@ -590,5 +627,5 @@ def irpf_report(  # noqa: PLR0917 - os repositórios de tudo que vai para a decl
         months=mine,
         losses_end=losses,
         withholding_left_end=mine[-1].withholding_left if mine else ZERO,
-        jcp_moved=sorted(jcp_moved, key=lambda item: (item.pay_date, item.ticker)),
+        jcp_moved=jcp_moved,
     )
