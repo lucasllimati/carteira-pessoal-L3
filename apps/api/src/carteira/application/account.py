@@ -85,7 +85,8 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v34: + aporte mensal planejado (`contribution_plans`).
 # v35: + CNPJ e razão social no cadastro dos ativos (`asset_profiles`).
 # v36: + data de aprovação dos JCPs na B3 (`jcp_approvals`), para o ano do crédito no IRPF.
-EXPORT_VERSION: Final = 36
+# v37: + tributação do investimento (`holdings.tax_regime`), para o líquido estimado.
+EXPORT_VERSION: Final = 37
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -391,6 +392,7 @@ def _holdings_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonVal
                 "treasury_quantity": (
                     None if row.treasury_quantity is None else str(row.treasury_quantity)
                 ),
+                "tax_regime": row.tax_regime,
                 "imported": row.source_ref is not None,
                 "created_at": row.created_at.isoformat(),
             }

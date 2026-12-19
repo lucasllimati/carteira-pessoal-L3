@@ -14,6 +14,7 @@ from carteira.domain.holdings import (
     ReserveGoal,
     ValuationPeriod,
     combine_monthly,
+    cost_lots,
     invested_at,
     monthly_yield,
     months_covered,
@@ -521,3 +522,35 @@ def test_without_a_balance_before_the_redemption_the_last_known_value_is_used() 
     ]
 
     assert invested_at(entries, Currency.BRL, date(2025, 12, 31)) == brl("700.00")
+
+
+@pytest.mark.fiscal
+def test_cost_lots_keep_each_application_date_and_shrink_proportionally() -> None:
+    """rf-001: cada aplicação com a sua data; o resgate parcial reduz todos os lotes na
+    mesma proporção (a regra do valor aplicado, irpf-007)."""
+    entries = [
+        entry(date(2025, 2, 3), DEPOSIT, "1000.00"),
+        entry(date(2025, 6, 2), BALANCE, "1100.00"),
+        entry(date(2025, 8, 1), WITHDRAWAL, "300.00"),
+        entry(date(2026, 3, 2), DEPOSIT, "500.00"),
+    ]
+
+    lots = cost_lots(entries, Currency.BRL, date(2026, 12, 31))
+
+    assert [day for day, _ in lots] == [date(2025, 2, 3), date(2026, 3, 2)]
+    assert lots[0][1].quantize(Decimal("0.01")) == Decimal("727.27")
+    assert lots[1][1] == Decimal("500.00")
+    assert cost_lots(entries, Currency.BRL, date(2024, 12, 31)) == []
+
+
+@pytest.mark.fiscal
+def test_cost_lots_restart_after_the_holding_is_emptied() -> None:
+    entries = [
+        entry(date(2025, 2, 3), BALANCE, "1000.00"),
+        entry(date(2025, 5, 2), WITHDRAWAL, "1000.00"),
+        entry(date(2025, 9, 1), DEPOSIT, "800.00"),
+    ]
+
+    assert cost_lots(entries, Currency.BRL, date(2025, 12, 31)) == [
+        (date(2025, 9, 1), Decimal("800.00"))
+    ]

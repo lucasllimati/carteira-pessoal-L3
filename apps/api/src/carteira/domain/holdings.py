@@ -197,7 +197,22 @@ def invested_at(entries: Iterable[HoldingEntry], currency: Currency, until: date
     trazer. O valor de partida (saldo sem nada antes) conta como aplicado. Investimento
     zerado volta a zero: um aporte depois dele começa do zero.
     """
-    total = Decimal(0)
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        total = sum((cost for _, cost in cost_lots(entries, currency, until)), Decimal(0))
+        total = total.quantize(_CENT, ROUND_HALF_EVEN)
+    return Money(total, currency)
+
+
+def cost_lots(
+    entries: Iterable[HoldingEntry], currency: Currency, until: date
+) -> list[tuple[date, Decimal]]:
+    """O custo do que está investido em `until`, por data de aplicação (sem arredondar).
+
+    Cada aporte (e o valor de partida) é um lote com a sua data; um resgate parcial reduz
+    todos os lotes na proporção do saldo que saiu (a regra de `invested_at`); zerado,
+    recomeça do zero. Serve ao prazo de cada aplicação no IR estimado (caso rf-001).
+    """
+    lots: list[tuple[date, Decimal]] = []
     value = Decimal(0)
     with localcontext(DOMAIN_DECIMAL_CONTEXT):
         for step in _steps(entries, currency):
@@ -205,14 +220,13 @@ def invested_at(entries: Iterable[HoldingEntry], currency: Currency, until: date
                 break
             if step.value_after == 0:
                 # Zerado (resgate total, encerramento) não tem mais nada aplicado.
-                total = Decimal(0)
+                lots = []
             elif step.entry.kind is HoldingEntryKind.WITHDRAWAL and not step.implicit:
-                total = total * step.value_after / value
-            else:
-                total += step.deposited
+                lots = [(day, cost * step.value_after / value) for day, cost in lots]
+            elif step.deposited > 0:
+                lots.append((step.entry.entry_date, step.deposited))
             value = step.value_after
-        total = total.quantize(_CENT, ROUND_HALF_EVEN)
-    return Money(total, currency)
+    return lots
 
 
 @dataclass(frozen=True, slots=True)

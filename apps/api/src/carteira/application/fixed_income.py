@@ -1,6 +1,6 @@
 """Marcação na curva e valor pelo Tesouro dos investimentos por valor (ADR 0020).
 
-- Projeção **bruta, antes do IR**, só para investimentos em reais com indexador:
+- Projeção bruta, só para investimentos em reais com indexador:
   o valor na curva hoje e no vencimento (quando informado e ainda por vir).
 - Premissas, devolvidas junto para a tela mostrar:
   - CDI: média das taxas diárias guardadas dos últimos 30 dias (`index_rates`, ADR
@@ -9,6 +9,9 @@
     em memória, ADR 0015). Sem os 12 meses, não há projeção de IPCA.
 - Só busca CDI ou IPCA se algum investimento usa aquele indexador. `market_premises`
   busca os dois, para o simulador (`GET /market/premises`).
+- Líquido estimado (caso rf-001): com a tributação do investimento (no Tesouro, sempre a
+  tabela regressiva), o IOF e o IR que seriam retidos num resgate total naquela data,
+  cada aplicação pelo seu prazo (`cost_lots`). Sem tributação informada, sem líquido.
 - Tesouro: com o opt-in de cotações, o valor de hoje do título ligado = PU de resgate
   do arquivo público x quantidade. Sem o preço daquele título, fica sem valor.
 """
@@ -19,7 +22,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Protocol
 
-from carteira.application.holdings import HoldingView
+from carteira.application.holdings import HoldingView, tax_regime_of
 from carteira.domain.calendar import YearMonth
 from carteira.domain.fixed_income import (
     Assumptions,
@@ -32,8 +35,10 @@ from carteira.domain.fixed_income import (
     project,
     treasury_value,
 )
-from carteira.domain.holdings import curve_basis
+from carteira.domain.holdings import cost_lots, curve_basis
 from carteira.domain.money import Currency, Money
+from carteira.domain.tax.fixed_income import NetEstimate, net_estimate
+from carteira.domain.tax.rules import NoRuleInForceError
 
 CDI_WINDOW = timedelta(days=30)
 IPCA_MONTHS = 12
@@ -66,6 +71,8 @@ class Projection:
     value_today: Money | None  # na curva, hoje
     at_maturity: Money | None  # no vencimento (só se ainda por vir)
     annual_pct: Decimal | None  # taxa anual equivalente pela premissa
+    net_today: NetEstimate | None = None  # líquido estimado (IOF e IR), caso rf-001
+    net_at_maturity: NetEstimate | None = None
 
 
 NO_PREMISES = Premises(None, 0, None, None, {})
@@ -158,7 +165,31 @@ def _projection(
             view.currency,
         )
     annual = effective_annual_pct(view.indexer, assumptions)
-    return Projection(value_today=value_today, at_maturity=at_maturity, annual_pct=annual)
+    return Projection(
+        value_today=value_today,
+        at_maturity=at_maturity,
+        annual_pct=annual,
+        net_today=_net(view, value_today, today, today),
+        net_at_maturity=(
+            None
+            if at_maturity is None or view.maturity_date is None
+            else _net(view, at_maturity, view.maturity_date, today)
+        ),
+    )
+
+
+def _net(view: HoldingView, gross: Money | None, on: date, today: date) -> NetEstimate | None:
+    """IOF e IR se tudo fosse resgatado em `on`, com o custo aplicado até hoje."""
+    regime = tax_regime_of(view)
+    if regime is None or gross is None:
+        return None
+    lots = cost_lots((e.entry for e in view.entries), view.currency, today)
+    if not lots:
+        return None
+    try:
+        return net_estimate(gross.amount, lots, regime, on)
+    except NoRuleInForceError:
+        return None  # ex.: 5% antes de 2027 (cadastro incoerente): sem líquido
 
 
 @dataclass(frozen=True, slots=True)

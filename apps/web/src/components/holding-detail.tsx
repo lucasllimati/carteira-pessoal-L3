@@ -11,12 +11,13 @@ import type {
   HoldingVsCdi,
 } from "@/lib/api";
 import { CLASS_LABEL } from "@/lib/classes";
-import { describeIndexer, GROSS_ESTIMATE, TREASURY_LABEL } from "@/lib/fixed-income";
+import { describeIndexer, GROSS_ESTIMATE, NET_NOTE, TREASURY_LABEL } from "@/lib/fixed-income";
 import { formatDate, formatMoney, formatMonthLong, formatPercent } from "@/lib/format";
 
 import { SignedMoney } from "./finance";
 import { ENTRY_LABEL, HoldingEntryForm, HoldingForm } from "./holding-form";
 import { LoadError } from "./load-error";
+import { NetEstimateRow } from "./net-estimate";
 import { usePortfolio } from "./portfolio-provider";
 import { useResource } from "./use-resource";
 import { BTN_SECONDARY } from "./ui";
@@ -418,11 +419,27 @@ function Curve({ data, hidden, quotes }: { data: Detail; hidden: boolean; quotes
             <dd className="font-semibold tabular-nums">{money(projection.value_today)}</dd>
           </div>
         )}
+        {projection?.net_today && (
+          <NetEstimateRow
+            label="Líquido estimado hoje (na curva)"
+            net={projection.net_today}
+            currency={holding.currency}
+            hidden={hidden}
+          />
+        )}
         {projection?.at_maturity && holding.maturity_date && (
           <div className="flex flex-wrap items-baseline justify-between gap-x-3">
             <dt className="text-muted">No vencimento ({formatDate(holding.maturity_date)})</dt>
             <dd className="font-semibold tabular-nums">{money(projection.at_maturity)}</dd>
           </div>
+        )}
+        {projection?.net_at_maturity && (
+          <NetEstimateRow
+            label="Líquido estimado no vencimento"
+            net={projection.net_at_maturity}
+            currency={holding.currency}
+            hidden={hidden}
+          />
         )}
       </dl>
       {holding.indexer && !projection && (
@@ -430,6 +447,18 @@ function Curve({ data, hidden, quotes }: { data: Detail; hidden: boolean; quotes
           Sem projeção agora: falta a premissa (CDI ou IPCA indisponível) ou um valor para projetar.
         </p>
       )}
+      {(projection?.net_today || projection?.net_at_maturity) && (
+        <p className="text-muted text-xs">{NET_NOTE}</p>
+      )}
+      {projection &&
+        !projection.net_today &&
+        !projection.net_at_maturity &&
+        holding.asset_class === "renda_fixa" &&
+        !holding.tax_regime && (
+          <p className="text-muted text-xs">
+            Informe a tributação no cadastro (Editar) para ver também o líquido estimado.
+          </p>
+        )}
       {notes.length > 0 && <p className="text-muted text-xs">{notes.join(" ")}</p>}
     </section>
   );

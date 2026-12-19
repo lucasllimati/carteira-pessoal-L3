@@ -9,7 +9,7 @@ import {
   PORTFOLIO_NOT_FOUND_CODE,
   resetActivePortfolio,
 } from "./active-portfolio";
-import type { HoldingIndexer, HoldingTreasury } from "./fixed-income";
+import type { HoldingIndexer, HoldingTreasury, TaxRegime } from "./fixed-income";
 import type { CurrencyCode } from "./format";
 
 export type Position = {
@@ -1841,6 +1841,8 @@ export type Holding = {
   indexer?: HoldingIndexer | null;
   /** Título do Tesouro ligado (o vencimento é `maturity_date`) e quantidade. */
   treasury?: HoldingTreasury | null;
+  /** Tributação para o líquido estimado (no Tesouro, a tabela regressiva vale sem informar). */
+  tax_regime?: TaxRegime | null;
   /** Estimativa bruta, antes do IR (só na lista e no detalhe de /holdings). */
   projection?: HoldingProjection | null;
   /** Valor de hoje pelo PU de resgate do Tesouro × quantidade (só com cotações ligadas). */
@@ -1854,7 +1856,12 @@ export type HoldingProjection = {
   at_maturity: string | null;
   /** Taxa anual equivalente pela premissa. */
   annual_pct: string | null;
+  /** Resgate total estimado hoje e no vencimento, com a tributação (caso rf-001). */
+  net_today?: HoldingNet | null;
+  net_at_maturity?: HoldingNet | null;
 };
+
+export type HoldingNet = { iof: string; income_tax: string; net: string };
 
 export type TreasuryQuote = {
   value: string;
@@ -1925,6 +1932,7 @@ export type HoldingInput = {
   rate_label?: string | null;
   indexer?: HoldingIndexer | null;
   treasury?: HoldingTreasury | null;
+  tax_regime?: TaxRegime | null;
   first_entry?: { entry_date: string; kind: "deposit" | "balance"; amount: string } | null;
 };
 

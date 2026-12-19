@@ -18,10 +18,23 @@ export type TreasuryBond =
 export type HoldingIndexer = { kind: IndexKind; rate: string };
 export type HoldingTreasury = { bond: TreasuryBond; quantity: string };
 
-/** Toda projeção da renda fixa leva este rótulo: não há cálculo de IR. */
+/** Rótulo do bruto; o líquido estimado (com a tributação) vem à parte, com `NET_NOTE`. */
 export const GROSS_ESTIMATE = "Estimativa bruta, antes do IR";
 /** O mesmo, no meio de uma frase. */
 export const GROSS_NOTE = "estimativa bruta, antes do IR";
+
+/** Tributação do investimento, para o líquido estimado (caso rf-001). */
+export type TaxRegime = "regressive" | "exempt" | "flat";
+
+export const TAX_REGIME_LABEL: Record<TaxRegime, string> = {
+  regressive: "CDB, RDB, LC ou debênture comum (tabela regressiva)",
+  exempt: "LCI, LCA, CRI ou CRA emitido e aplicado até 31/12/2026 (isento)",
+  flat: "LCI, LCA, CRI, CRA ou LIG pela lei nova (aplicações desde 2027 pagam 5%)",
+};
+
+/** Aviso do líquido: o que entra na conta e de onde vêm as regras. */
+export const NET_NOTE =
+  "Líquido estimado: IOF e IR que seriam retidos num resgate total na data, cada aplicação pelo seu prazo (tabela regressiva da Lei 11.033/2004; IOF do Decreto 6.306/2007; LCI, LCA, CRI, CRA e LIG pela Lei 15.588/2026: o aplicado até 31/12/2026 segue isento). Confira com um contador; regras podem mudar.";
 
 export const INDEX_LABEL: Record<IndexKind, string> = {
   prefixed: "Prefixado (% ao ano)",

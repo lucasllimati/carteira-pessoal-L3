@@ -60,7 +60,7 @@ Estrutura, qualidade, segurança de pipeline, configuração do Claude Code (ADR
 | 2 | IR mensal: termômetro dos R$ 20 mil e DARF | ✅ 2026-11-21 (ADR 0007) |
 | 3 | IRPF: Bens e Direitos prontos para copiar | ✅ 2026-11-21; exterior e renda fixa a conferir |
 | 4 | Rentabilidade real contra CDI, IPCA, Ibovespa, dólar e S&P 500 | ✅ 2026-12-01, 2026-12-05 (ADR 0015) e carteira inteira em reais em 2026-12-08 (ADR 0019) |
-| 5 | Renda fixa e Tesouro com indexador e vencimento | Parcial: pelo valor informado (2026-11-19), com vencimento e taxa combinada em texto (2026-12-05); falta marcação na curva |
+| 5 | Renda fixa e Tesouro com indexador e vencimento | ✅ Pelo valor informado (2026-11-19), vencimento e taxa em texto (2026-12-05), indexador com projeção na curva e preço do Tesouro Transparente (2026-12-08, ADR 0020) e líquido estimado com IR, IOF e a Lei 15.588/2026 (2026-12-19, ADR 0027) |
 | 6 | Patrimônio total em reais | ✅ 2026-12-04 (ADR 0016) |
 | 7 | Metas de patrimônio e renda passiva | ✅ 2026-12-04 |
 | 8 | Agenda de proventos a receber | ✅ 2026-12-04; anunciados na projeção em 2026-12-08 |

@@ -1,6 +1,6 @@
 # 0020. Marcação na curva da renda fixa e preços do Tesouro Transparente
 
-- **Status:** Aceito
+- **Status:** Aceito (o líquido estimado veio no ADR 0027)
 - **Data:** 2026-12-08
 - **Decisores:** dono do projeto (itens "marcação na curva" e "cotações do Tesouro" do roadmap)
 

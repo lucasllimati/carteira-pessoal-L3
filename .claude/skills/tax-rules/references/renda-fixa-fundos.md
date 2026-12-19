@@ -1,6 +1,6 @@
 # Renda fixa, Tesouro Direto e fundos
 
-Status: `confirmar` em todas as linhas até validação, exceto Bens e Direitos (decisão do dono).
+Status: tabela regressiva, IOF e letras de crédito **confirmados em 2026-12-19** no Planalto (caso rf-001, ADR 0027); Bens e Direitos: decisão do dono; fundos: `confirmar`.
 
 ## Tabela regressiva (CDB, Tesouro Direto, debêntures comuns, fundos de longo prazo no resgate)
 | Prazo da aplicação | Alíquota |
@@ -10,9 +10,13 @@ Status: `confirmar` em todas as linhas até validação, exceto Bens e Direitos 
 | 361 a 720 dias | 17,5% |
 | acima de 720 dias | 15% |
 
-- Retido na fonte (tributação definitiva); o sistema **registra** e exibe, não gera DARF.
-- IOF regressivo nos primeiros 30 dias.
-- Isentos para PF: LCI, LCA, CRI, CRA, debêntures incentivadas (verificar mudanças legislativas recentes). Status: confirmar.
+- Fonte: Lei 11.033/2004, art. 1º, I a IV; prazo desde a data da aplicação (§ 1º, II, "b"). Status: **confirmado em 2026-12-19**.
+- Retido na fonte; o sistema só **estima** o líquido na tela (`domain/tax/fixed_income.py`), não gera DARF.
+- IOF antes de 30 dias, limitado ao percentual do rendimento da tabela anexa do Decreto 6.306/2007 (art. 32): 96% no 1º dia até 3% no 29º; alíquota zero para LCA, CRA e CRI (art. 32, § 2º, V e VI). Status: **confirmado em 2026-12-19**.
+- LCI, LCA, CRI e CRA de pessoa física: isentos se emitidos **e** integralizados até 31/12/2026, mesmo vendidos depois (Lei 11.033/2004, art. 3º, II e IV; Lei 15.588/2026, art. 38). Status: **confirmado em 2026-12-19**.
+- LCI, LCA, CRI, CRA e LIG integralizados a partir de 1º/1/2027: **5% na fonte** (Lei 15.588/2026, art. 36 e art. 40, IV). Status: **confirmado em 2026-12-19**.
+- Em aberto (dúvida 31): isenção da LIG antes de 2027 (Lei 13.097/2015), IOF de LCI e LIG antes de 30 dias, renovação ou repactuação de títulos antigos. Status: confirmar.
+- Debêntures incentivadas: não conferido. Status: confirmar.
 - Tesouro Direto: custódia B3 e IR na fonte; preço/PU diário do Tesouro Transparente.
 
 ## Bens e Direitos

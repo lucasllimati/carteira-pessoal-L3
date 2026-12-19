@@ -55,6 +55,7 @@ from carteira.domain.fixed_income import (
 from carteira.domain.holdings import HoldingEntry, HoldingEntryKind, MonthYield
 from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.classes import AssetClass
+from carteira.domain.tax.fixed_income import NetEstimate, TaxRegime
 
 router = APIRouter(prefix="/holdings", tags=["renda fixa e outros"])
 Holdings = Annotated[HoldingRepository, Depends(holdings)]
@@ -129,6 +130,7 @@ class HoldingIn(BaseModel):
     rate_label: str | None = Field(default=None, max_length=40)
     indexer: IndexerIn | None = None
     treasury: TreasuryIn | None = None
+    tax_regime: Literal["regressive", "exempt", "flat"] | None = None
     first_entry: FirstEntryIn | None = None
 
     def to_draft(self) -> cases.HoldingDraft:
@@ -150,6 +152,7 @@ class HoldingIn(BaseModel):
                 if self.treasury is None
                 else (TreasuryBond(self.treasury.bond), self.treasury.quantity)
             ),
+            tax_regime=None if self.tax_regime is None else TaxRegime(self.tax_regime),
         )
 
 
@@ -169,12 +172,22 @@ class TreasuryOut(BaseModel):
     quantity: str
 
 
+class NetOut(BaseModel):
+    """Resgate total estimado: IOF e IR retidos e o líquido (caso rf-001)."""
+
+    iof: str
+    income_tax: str
+    net: str
+
+
 class ProjectionOut(BaseModel):
-    """Estimativa bruta, antes do IR, pela premissa (ver `PremisesOut`)."""
+    """Estimativa bruta pela premissa (ver `PremisesOut`) e, com a tributação, o líquido."""
 
     value_today: str | None
     at_maturity: str | None
     annual_pct: str | None
+    net_today: NetOut | None = None
+    net_at_maturity: NetOut | None = None
 
 
 class TreasuryQuoteOut(BaseModel):
@@ -214,6 +227,7 @@ class HoldingOut(BaseModel):
     rate_label: str | None
     indexer: IndexerOut | None = None
     treasury: TreasuryOut | None = None
+    tax_regime: str | None = None
     projection: ProjectionOut | None = None  # só na lista e no detalhe
     treasury_quote: TreasuryQuoteOut | None = None  # só com ?quotes=true
 
@@ -299,6 +313,7 @@ def holding_out(view: cases.HoldingView) -> HoldingOut:
                 bond=view.treasury[0].value, quantity=str(view.treasury[1].quantize(_HUNDREDTH))
             )
         ),
+        tax_regime=None if view.tax_regime is None else view.tax_regime.value,
     )
 
 
@@ -315,6 +330,8 @@ def _with_curve(
             value_today=None if projected.value_today is None else money_out(projected.value_today),
             at_maturity=None if projected.at_maturity is None else money_out(projected.at_maturity),
             annual_pct=pct_out(projected.annual_pct),
+            net_today=_net_out(projected.net_today),
+            net_at_maturity=_net_out(projected.net_at_maturity),
         )
     quote = curve.treasury_quote(view, prices)
     if quote is not None:
@@ -325,6 +342,17 @@ def _with_curve(
             base_date=quote.price.base_date,
         )
     return out
+
+
+def _net_out(found: NetEstimate | None) -> NetOut | None:
+    if found is None:
+        return None
+    brl = Currency.BRL
+    return NetOut(
+        iof=money_out(Money(found.iof, brl)),
+        income_tax=money_out(Money(found.income_tax, brl)),
+        net=money_out(Money(found.net, brl)),
+    )
 
 
 def premises_out(found: curve.Premises) -> PremisesOut | None:
