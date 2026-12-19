@@ -10,6 +10,7 @@ from carteira.domain.tax.irpf import (
     code_for,
     codes_confirmed,
     description,
+    foreign_description,
     same_year_description,
 )
 
@@ -107,3 +108,24 @@ def test_average_cost_keeps_up_to_four_decimals() -> None:
     text = description(AssetClass.ACOES, "ITSA4", Decimal("500"), Decimal("5002.50"), 2025)
 
     assert "custo médio de R$ 10,005 (custo total de R$ 5.002,50)" in text
+
+
+@pytest.mark.fiscal
+def test_foreign_description_has_dollars_reais_and_the_country() -> None:
+    """exterior-002: custo em dólar e em reais, país e a regra da conversão."""
+    text = foreign_description(
+        AssetClass.STOCKS, "AAPL", Decimal(6), Decimal("610.50"), Decimal("3107.50"), 2025
+    )
+
+    assert text == (
+        "6 ações AAPL, negociadas nos Estados Unidos, custo total de US$ 610,50 "
+        "(R$ 3.107,50, cada compra convertida pela PTAX de venda do dia), em 31/12/2025."
+    )
+    etf = foreign_description(
+        AssetClass.ETFS_EXTERIOR, "VOO", Decimal(1), Decimal("400"), Decimal("2000"), 2025
+    )
+    assert etf.startswith("1 cota VOO,")
+    assert (
+        foreign_description(AssetClass.REITS, "O", Decimal(0), Decimal(0), Decimal(0), 2025)
+        == "O: posição vendida até 31/12/2025."
+    )

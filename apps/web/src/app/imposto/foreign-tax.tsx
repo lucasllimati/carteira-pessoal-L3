@@ -10,6 +10,8 @@ import * as api from "@/lib/api";
 import type { ForeignIncome, ForeignSale, ForeignTax } from "@/lib/api";
 import { formatDate, formatMoney, formatQuantity } from "@/lib/format";
 
+import { ForeignAssetsCard } from "./foreign-assets";
+
 const usd = (value: string, hidden: boolean) => formatMoney(value, "USD", hidden);
 const brl = (value: string, hidden: boolean) => formatMoney(value, "BRL", hidden);
 const ptax = (rate: string) => rate.replace(".", ",");
@@ -79,11 +81,22 @@ export function ForeignTaxPanel({ hidden }: { hidden: boolean }) {
       {data.income.length > 0 && (
         <IncomeCard income={data.income} year={data.year} hidden={hidden} />
       )}
-      {data.unavailable === null && data.sales.length === 0 && data.income.length === 0 && (
-        <p className="text-muted text-sm">
-          Nenhuma venda nem provento de ativo do exterior em {data.year}.
-        </p>
+      {data.holdings.length > 0 && (
+        <ForeignAssetsCard
+          holdings={data.holdings}
+          year={data.year}
+          confirmed={data.codes_confirmed}
+          hidden={hidden}
+        />
       )}
+      {data.unavailable === null &&
+        data.sales.length === 0 &&
+        data.income.length === 0 &&
+        data.holdings.length === 0 && (
+          <p className="text-muted text-sm">
+            Nenhum ativo do exterior em carteira, vendido ou com provento em {data.year}.
+          </p>
+        )}
       {data.skipped.length > 0 && (
         <section aria-labelledby="exterior-fora" className={CARD}>
           <h2 id="exterior-fora" className={CARD_TITLE}>

@@ -9,7 +9,7 @@ Status: `confirmar` em todas as linhas, menos as marcadas como confirmadas (com 
 | Rendimentos de FII/Fiagro | Isentos sob condições (cotas negociadas em bolsa, nº mínimo de cotistas, participação do cotista < limite) | Condições alteradas pela Lei 14.754/2023 | confirmar |
 | Amortização de FII | Não é rendimento: reduz o custo (PM) |  | confirmar |
 | Dividendos de BDR | Tributáveis (carnê-leão mensal ou regra vigente) |  | confirmar |
-| Dividendos exterior (stocks/REITs/ETFs) | Lei 14.754/2023, apuração anual 15%, crédito do imposto retido lá fora | Ver `exterior.md` | confirmar |
+| Dividendos exterior (stocks/REITs/ETFs) | Lei 14.754/2023, apuração anual 15%, crédito do imposto retido lá fora | Ver `exterior.md` (caso exterior-001) | confirmado |
 | Rendimento de Tesouro/renda fixa | Ver `renda-fixa-fundos.md` | Cupom de juros de NTN-B com IR na fonte | confirmar |
 
 ## Dados a guardar por provento

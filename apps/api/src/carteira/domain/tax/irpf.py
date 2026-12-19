@@ -70,6 +70,9 @@ _NOUN: dict[AssetClass, tuple[str, str]] = {
     AssetClass.BDRS: ("BDR", "BDRs"),
     AssetClass.FIIS: ("cota", "cotas"),
     AssetClass.ETFS: ("cota", "cotas"),
+    AssetClass.STOCKS: ("ação", "ações"),
+    AssetClass.REITS: ("ação", "ações"),
+    AssetClass.ETFS_EXTERIOR: ("cota", "cotas"),
 }
 
 
@@ -135,6 +138,31 @@ def description(
     return (
         f"{_quantity(quantity)} {noun} {ticker}, custo médio de R$ {_average(average)} "
         f"(custo total de R$ {_brl(total_cost)}), em 31/12/{year}."
+    )
+
+
+# Só operações em dólar entram no exterior (caso exterior-002): o país é um só.
+FOREIGN_COUNTRY = "Estados Unidos"
+
+
+def foreign_description(  # noqa: PLR0917 - os campos da discriminação
+    asset_class: AssetClass,
+    ticker: str,
+    quantity: Decimal,
+    cost_usd: Decimal,
+    cost_brl: Decimal,
+    year: int,
+) -> str:
+    """Discriminação de um bem do exterior em 31/12 (dúvida 10, decisão do dono em
+    18/12/2026): custo em dólar e em reais, com o país e a regra da conversão."""
+    if quantity <= 0:
+        return f"{ticker}: posição vendida até 31/12/{year}."
+    singular, plural = _NOUN.get(asset_class, ("unidade", "unidades"))
+    noun, traded = (singular, "negociada") if quantity == 1 else (plural, "negociadas")
+    return (
+        f"{_quantity(quantity)} {noun} {ticker}, {traded} nos {FOREIGN_COUNTRY}, custo total de "
+        f"US$ {_brl(cost_usd)} (R$ {_brl(cost_brl)}, cada compra convertida pela PTAX de "
+        f"venda do dia), em 31/12/{year}."
     )
 
 

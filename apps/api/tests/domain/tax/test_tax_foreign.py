@@ -14,6 +14,7 @@ from carteira.domain.tax.foreign import (
     ForeignPayment,
     MissingRateError,
     Rates,
+    foreign_holdings,
     foreign_year,
 )
 from carteira.domain.tax.rules import NoRuleInForceError
@@ -226,3 +227,58 @@ def test_the_credit_never_passes_the_tax_and_goes_by_payment_date() -> None:
     assert year.tax_before_credit.amount == Decimal("30.00")
     assert [i.credit.amount for i in year.income] == [Decimal("30.00"), Decimal("0.00")]
     assert year.credit.amount == Decimal("30.00")
+
+
+def test_holdings_at_year_end_in_dollars_and_reais_at_the_rate_of_each_purchase() -> None:
+    """exterior-002 (dúvida 10, decisão do dono em 18/12/2026): Bens e Direitos pelo
+    custo, em reais pela PTAX de venda do dia de cada compra."""
+    later = date(2025, 2, 3)
+    entries = [
+        trade(BUY_DAY, "buy", "10", "100", fees="1"),
+        trade(later, "buy", "2", "110"),
+        trade(SELL_DAY, "sell", "6", "120"),
+    ]
+    table = rates({BUY_DAY: "5.00", later: "5.50", SELL_DAY: "6.00"})
+
+    (first,) = foreign_holdings(entries, table, 2024)
+    (second,) = foreign_holdings(entries, table, 2025)
+
+    assert (first.quantity_before, first.quantity) == (Decimal(0), Decimal(10))
+    assert (first.cost.usd, first.cost.brl.amount) == (usd("1001.00"), Decimal("5005.00"))
+    assert (second.quantity_before, second.cost_before.brl.amount) == (
+        Decimal(10),
+        Decimal("5005.00"),
+    )
+    # 12 cotas por US$ 1.221,00 (R$ 6.215,00); vendidas 6 pelo custo médio.
+    assert second.quantity == Decimal(6)
+    assert (second.cost.usd, second.cost.brl.amount) == (usd("610.50"), Decimal("3107.50"))
+
+
+def test_a_holding_sold_out_in_the_year_still_shows_the_year_before() -> None:
+    entries = [trade(BUY_DAY, "buy", "10", "100"), trade(SELL_DAY, "sell", "10", "120")]
+
+    (held,) = foreign_holdings(entries, BASE_RATES, 2025)
+
+    assert (held.quantity_before, held.quantity, held.cost.brl.amount) == (
+        Decimal(10),
+        Decimal(0),
+        Decimal("0.00"),
+    )
+    assert foreign_holdings(entries, BASE_RATES, 2026) == ()
+
+
+def test_holdings_without_the_rate_of_a_purchase_are_not_guessed() -> None:
+    entries = [trade(date(2023, 5, 2), "buy", "1", "100")]
+
+    with pytest.raises(MissingRateError):
+        foreign_holdings(entries, BASE_RATES, 2024)
+
+
+def test_a_purchase_before_the_law_counts_in_the_first_year() -> None:
+    """exterior-002: compra de 2023 aparece em 31/12/2023 do ano de 2024, pela PTAX do dia."""
+    entries = [trade(date(2023, 5, 2), "buy", "1", "100")]
+
+    (held,) = foreign_holdings(entries, rates({date(2023, 5, 2): "4.90"}), 2024)
+
+    assert (held.quantity_before, held.cost_before.brl.amount) == (Decimal(1), Decimal("490.00"))
+    assert (held.quantity, held.cost.brl.amount) == (Decimal(1), Decimal("490.00"))

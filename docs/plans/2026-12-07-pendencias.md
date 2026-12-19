@@ -32,20 +32,11 @@ Conferida de novo em 2026-12-18: as decisões D1 a D5 estão tomadas e implement
 
 ## Dúvidas fiscais que esperam a sua resposta
 
-Estão em [`docs/fiscal/duvidas.md`](../fiscal/duvidas.md). Enquanto não houver fonte legal ou decisão sua, o app usa a regra mais conservadora e mostra "para conferir". Abertas em 2026-12-18:
+Estão em [`docs/fiscal/duvidas.md`](../fiscal/duvidas.md). Enquanto não houver fonte legal ou decisão sua, o app usa a regra mais conservadora e mostra "para conferir". Abertas em 2026-12-18 (as dúvidas 3, 6, 7, 12, 14 e 26 você decidiu manter como estão; a 10 está feita e a 11 e a 18 estão decididas, com implementação a seguir):
 
 | # | Tema | O que falta decidir |
 | --- | --- | --- |
 | 2 | Proventos | IRRF de 10% sobre dividendos acima de R$ 50 mil/mês e a tributação mínima (Lei 15.270/2025) |
-| 3 | BDR | Como tratar os dividendos de BDR |
 | 5 | Day trade | A ordem dos negócios no mesmo dia e a regra da mesma corretora |
-| 6 | Eventos | Leilão de frações: venda ou redução de custo |
-| 7 | Units | Units (ex.: TAEE11) contam no limite de R$ 20 mil? |
-| 10 | IRPF | Ações e ETFs no exterior: código 03.01 ou 04.99 |
-| 11 | IRPF | Renda fixa: valor aplicado ou saldo do informe em 31/12 |
-| 12 | IRPF | Isenção de FII e Fiagro: 100 ou 50 cotistas |
 | 13 e 15 | FII e IRRF | Parciais: prejuízo de Fiagro e IRRF com várias corretoras |
-| 14 | ETF | Regra própria do ETF de renda fixa (ex.: IMAB11) |
-| 18 | JCP | Data de tributação: pagamento ou crédito |
 | 23 | Aluguel | Regras da remuneração e do reembolso (junto com M1) |
-| 26 | Day trade | Prejuízo de day trade em FII e Fiagro: compensa com FII ou com day trade? |

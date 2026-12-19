@@ -34,6 +34,7 @@ from carteira.adapters.persistence.repositories import (
     TaxRepository,
     to_income_event,
 )
+from carteira.application.foreign_tax import FOREIGN_CLASSES
 from carteira.application.holdings import HoldingView, list_holdings
 from carteira.application.tax import TaxData, load_tax_data, tax_report_from
 from carteira.domain.holdings import summarize_holding
@@ -69,8 +70,13 @@ HOLDING_CODE_HINT: dict[AssetClass, str] = {
     AssetClass.FUNDOS: "07.01 (fundos com come-cotas) ou o código do tipo do fundo",
 }
 FOREIGN_REASON = (
-    "Exterior: some na moeda original. O imposto do ano está na aba Exterior; o custo em "
-    "reais para Bens e Direitos e o código (03.01 com o país ou 04.99) ainda são para conferir."
+    "Exterior: aqui fica na moeda original. Na aba Exterior estão o imposto do ano e a ficha "
+    "de Bens e Direitos (grupo 03, código 01, com o país), com o custo em reais de cada compra "
+    "pela PTAX de venda do dia. Confira com um contador."
+)
+OTHER_CURRENCY_REASON = (
+    "Em outra moeda e fora da aba Exterior (cripto, renda fixa ou conta em dólar): tem regras "
+    "próprias e fica para conferir; confira com um contador."
 )
 CLASS_REASON = (
     "Classe sem código conferido aqui: confira o código no programa. Se for ação, FII, ETF "
@@ -268,7 +274,11 @@ def _assets(data: TaxData, year: int) -> tuple[list[AssetLine], list[PendingAsse
                         asset_class=asset_class,
                         currency=currency,
                         code_hint=None,
-                        reason=FOREIGN_REASON if currency is not BRL else CLASS_REASON,
+                        reason=CLASS_REASON
+                        if currency is BRL
+                        else FOREIGN_REASON
+                        if asset_class in FOREIGN_CLASSES
+                        else OTHER_CURRENCY_REASON,
                         quantity=new.quantity,
                         cost=new.total_cost,
                     )
