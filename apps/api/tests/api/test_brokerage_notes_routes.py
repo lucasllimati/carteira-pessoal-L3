@@ -143,7 +143,14 @@ def test_applying_writes_the_fees_and_the_trade_date(
 
     done = apply(api, note_pdf([BUY]))
 
-    assert done == {"notes": 1, "trades": 2, "redated": 1, "dates_kept": False, "created": 0}
+    assert done == {
+        "notes": 1,
+        "trades": 2,
+        "redated": 1,
+        "dates_kept": False,
+        "created": 0,
+        "adjusted": 0,
+    }
     assert saved(api) == {
         "ABCD11": ("2026-03-10", "4.99", False),
         "WXYZ3": ("2026-03-10", "0.25", False),
@@ -273,7 +280,14 @@ def test_a_sale_keeps_the_settlement_date_when_the_trade_date_would_break_the_hi
 
     done = apply(api, note_pdf([SELL]))
 
-    assert done == {"notes": 1, "trades": 1, "redated": 0, "dates_kept": True, "created": 0}
+    assert done == {
+        "notes": 1,
+        "trades": 1,
+        "redated": 0,
+        "dates_kept": True,
+        "created": 0,
+        "adjusted": 0,
+    }
     sold = [t for t in api.get("/trades", headers=WEB).json() if t["side"] == "sell"]
     assert [(t["trade_date"], t["fees"]) for t in sold] == [("2026-03-12", "0.18")]
 
@@ -591,7 +605,14 @@ def test_one_day_that_cannot_move_does_not_hold_the_other_dates(
 
     done = apply_all(api, note_pdf([SELL]), note_pdf([EARLIER_BUY]))
 
-    assert done == {"notes": 2, "trades": 3, "redated": 1, "dates_kept": True, "created": 0}
+    assert done == {
+        "notes": 2,
+        "trades": 3,
+        "redated": 1,
+        "dates_kept": True,
+        "created": 0,
+        "adjusted": 0,
+    }
     assert saved(api)["WXYZ3"][0] == "2026-03-03"
     [sold] = [t for t in api.get("/trades", headers=WEB).json() if t["side"] == "sell"]
     assert sold["trade_date"] == "2026-03-12"
@@ -1036,6 +1057,216 @@ def test_a_line_with_a_trade_nearby_cannot_be_launched(
 
     assert response.status_code == 422
     assert len(api.get("/trades", headers=WEB).json()) == 1
+
+
+def sized(api: TestClient) -> dict[str, tuple[str, str, str]]:
+    return {
+        t["ticker"]: (t["quantity"], t["unit_price"], t["fees"])
+        for t in api.get("/trades", headers=WEB).json()
+    }
+
+
+def link(
+    found: dict[str, Any], line: int, trade_id: str, *, adjust: bool
+) -> list[dict[str, object]]:
+    key = found["notes"][0]["key"]
+    return [{"note": key, "line": line, "trade_id": trade_id, "adjust": adjust}]
+
+
+def test_a_line_with_another_quantity_offers_the_trade_to_link_by_hand(
+    api: TestClient, note_pdf: MakePdf
+) -> None:
+    sign_up(api)
+    fund = trade(api, "2026-03-11", "ABCD11", "9", "100.00")
+
+    found = preview(api, note_pdf([BUY]))
+
+    line = found["notes"][0]["lines"][FUND]
+    assert (line["status"], line["reason"], line["trade_ids"]) == ("missing", "different", [fund])
+    assert [t["id"] for t in found["trades"]] == [fund]
+
+
+def test_linking_by_hand_gives_the_fees_and_keeps_the_quantity(
+    api: TestClient, note_pdf: MakePdf
+) -> None:
+    sign_up(api)
+    fund = trade(api, "2026-03-10", "ABCD11", "9", "100.00")
+    content = note_pdf([BUY])
+
+    response = send(api, content, link(preview(api, content), FUND, fund, adjust=False))
+
+    assert response.status_code == 201, response.text
+    assert sized(api)["ABCD11"] == ("9", "100", "4.99")
+
+
+def test_linking_with_the_note_values_corrects_the_trade_and_undo_restores_it(
+    api: TestClient, note_pdf: MakePdf
+) -> None:
+    sign_up(api)
+    fund = trade(api, "2026-03-10", "ABCD11", "9", "99.50")
+    content = note_pdf([BUY])
+
+    response = send(api, content, link(preview(api, content), FUND, fund, adjust=True))
+
+    assert response.status_code == 201, response.text
+    assert response.json()["adjusted"] == 1
+    assert sized(api)["ABCD11"] == ("10", "100", "4.99")
+    undone = api.delete(f"{URL}/{notes(api)[0]['id']}", headers=WEB)
+    assert undone.json()["restored"] == 1
+    assert sized(api)["ABCD11"] == ("9", "99.5", "0.00")
+
+
+def test_applying_an_adjusted_note_again_keeps_the_correction(
+    api: TestClient, note_pdf: MakePdf
+) -> None:
+    sign_up(api)
+    fund = trade(api, "2026-03-10", "ABCD11", "9", "99.50")
+    content = note_pdf([BUY])
+    assert send(api, content, link(preview(api, content), FUND, fund, adjust=True)).is_success
+
+    again = apply(api, content)
+
+    assert again["trades"] == 1
+    assert sized(api)["ABCD11"] == ("10", "100", "4.99")
+    api.delete(f"{URL}/{notes(api)[0]['id']}", headers=WEB)
+    assert sized(api)["ABCD11"] == ("9", "99.5", "0.00")
+
+
+def test_undo_keeps_a_quantity_the_person_changed_after_the_note(
+    api: TestClient, note_pdf: MakePdf
+) -> None:
+    sign_up(api)
+    fund = trade(api, "2026-03-10", "ABCD11", "9", "99.50")
+    content = note_pdf([BUY])
+    assert send(api, content, link(preview(api, content), FUND, fund, adjust=True)).is_success
+    body = {"trade_date": "2026-03-10", "ticker": "ABCD11", "side": "buy", "unit_price": "100.00"}
+    changed = {**body, "quantity": "11", "fees": "4.99"}
+    assert api.put(f"/trades/{fund}", json=changed, headers=WEB).is_success
+
+    api.delete(f"{URL}/{notes(api)[0]['id']}", headers=WEB)
+
+    assert sized(api)["ABCD11"] == ("11", "100", "0.00")
+
+
+def test_a_matched_line_cannot_ask_for_the_note_values(
+    api: TestClient, session_factory: sessionmaker[Session], note_pdf: MakePdf
+) -> None:
+    sign_up(api)
+    fund, _ = bought(api, session_factory)
+    content = note_pdf([BUY])
+
+    response = send(api, content, link(preview(api, content), FUND, fund, adjust=True))
+
+    assert response.status_code == 422
+
+
+def test_a_correction_that_breaks_a_later_sale_is_refused(
+    api: TestClient, note_pdf: MakePdf
+) -> None:
+    sign_up(api)
+    fund = trade(api, "2026-03-10", "ABCD11", "12", "100.00")
+    trade(api, "2026-04-01", "ABCD11", "11", "110.00", side="sell")
+    content = note_pdf([BUY])
+
+    response = send(api, content, link(preview(api, content), FUND, fund, adjust=True))
+
+    assert response.status_code == 422
+    assert "histórico não fecha" in response.json()["detail"]
+    assert sized(api)["ABCD11"] == ("12", "100", "0.00")
+    assert notes(api) == []
+
+
+def test_another_person_trade_cannot_be_linked(api: TestClient, note_pdf: MakePdf) -> None:
+    sign_up(api, "bia@example.com")
+    theirs = trade(api, "2026-03-10", "ABCD11", "9", "100.00")
+    sign_up(api)
+    trade(api, "2026-03-10", "ABCD11", "9", "100.00")
+    content = note_pdf([BUY])
+
+    response = send(api, content, link(preview(api, content), FUND, theirs, adjust=False))
+
+    assert response.status_code == 422
+
+
+def test_the_export_has_the_quantity_and_price_the_note_corrected(
+    api: TestClient, note_pdf: MakePdf
+) -> None:
+    sign_up(api)
+    fund = trade(api, "2026-03-10", "ABCD11", "9", "99.50")
+    content = note_pdf([BUY])
+    assert send(api, content, link(preview(api, content), FUND, fund, adjust=True)).is_success
+
+    exported = api.get("/account/export", headers=WEB).json()
+
+    [changed] = exported["brokerage_notes"][0]["trades"]
+    values = ("previous_quantity", "applied_quantity", "previous_price", "applied_price")
+    assert [changed[name] for name in values] == [
+        "9.0000000000",
+        "10.0000000000",
+        "99.50000000",
+        "100.00000000",
+    ]
+
+
+RIGHTS = BUY.replace("EMPRESA INVENTADA ON NM #", "EMPRESA INVENTADA DO 11,55 #")
+
+
+def test_a_subscription_right_line_is_left_out_and_the_note_still_applies(
+    api: TestClient, note_pdf: MakePdf
+) -> None:
+    sign_up(api)
+    trade(api, "2026-03-10", "ABCD11", "10", "100.00")
+    content = note_pdf([RIGHTS])
+    found = preview(api, content)
+    line = found["notes"][0]["lines"][STOCK]
+    assert (line["status"], line["reason"], line["trade_ids"]) == ("missing", "rights", [])
+
+    response = send(api, content, matched(found))
+
+    assert response.status_code == 201, response.text
+    [note] = notes(api)
+    assert (note["trades"], note["left_out"], note["rights_left_out"]) == (1, 1, 1)
+
+
+def test_a_subscription_right_line_cannot_be_launched_yet(
+    api: TestClient, note_pdf: MakePdf
+) -> None:
+    sign_up(api)
+    content = note_pdf([RIGHTS])
+
+    response = send(api, content, launch(preview(api, content), {STOCK: "WXYZ1"}))
+
+    assert response.status_code == 422
+    assert "Direito ou recibo de subscrição" in response.json()["detail"]
+    assert api.get("/trades", headers=WEB).json() == []
+
+
+def test_a_note_with_everything_applied_has_nothing_left_out(
+    api: TestClient, session_factory: sessionmaker[Session], note_pdf: MakePdf
+) -> None:
+    sign_up(api)
+    bought(api, session_factory)
+
+    apply(api, note_pdf([BUY]))
+
+    [note] = notes(api)
+    assert (note["left_out"], note["rights_left_out"]) == (0, 0)
+
+
+def test_adjusting_needs_the_code_of_the_asset_in_the_note(
+    api: TestClient, note_pdf: MakePdf
+) -> None:
+    sign_up(api)
+    stock = trade(api, "2026-03-10", "WXYZ3", "4", "10.00")
+    content = note_pdf([BUY])
+    found = preview(api, content)
+    assert found["notes"][0]["lines"][STOCK]["trade_ids"] == [stock]
+
+    response = send(api, content, link(found, STOCK, stock, adjust=True))
+
+    assert response.status_code == 422
+    assert "código" in response.json()["detail"]
+    assert sized(api)["WXYZ3"] == ("4", "10", "0.00")
 
 
 def test_reading_the_pdfs_holds_no_database_connection(

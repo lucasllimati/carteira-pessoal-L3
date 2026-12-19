@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import type { NoteLine, NotesPreview } from "./api";
 import {
+  adjustText,
+  canAdjust,
+  pendingText,
   applyLabel,
   assignments,
   batchLimit,
@@ -273,5 +276,91 @@ describe("lançar pela nota", () => {
   it("sem negócio nos dias, a frase oferece lançar pela nota", () => {
     const days = { trade_date: "2025-02-10", settlement_date: "2025-02-12" };
     expect(missingText(missing(null), days, false)).toContain("lance pela nota");
+  });
+});
+
+describe("ligar à mão a linha com outra quantidade ou preço", () => {
+  const different = (...trades: string[]): NoteLine => ({
+    ...line("missing", ...trades),
+    reason: "different",
+    suggested_ticker: "ABCD11",
+  });
+  const trade = {
+    id: "t",
+    ticker: "ABCD11",
+    side: "buy" as const,
+    trade_date: "2026-03-10",
+    quantity: "9",
+    price: "99.5",
+    fees: "0.00",
+    is_settlement_date: false,
+  };
+
+  it("o lançamento escolhido leva as taxas; marcado, também os valores da nota", () => {
+    const found = preview(different("t"));
+
+    expect(assignments(found, { "n1:0": "t" })).toEqual([{ note: "n1", line: 0, trade_id: "t" }]);
+    expect(assignments(found, { "n1:0": "t" }, {}, { "n1:0": true })).toEqual([
+      { note: "n1", line: 0, trade_id: "t", adjust: true },
+    ]);
+  });
+
+  it("a linha casada nunca pede os valores da nota", () => {
+    const found = preview(line("matched", "a"));
+
+    expect(assignments(found, defaultChoices(found), {}, { "n1:0": true })).toEqual([
+      { note: "n1", line: 0, trade_id: "a" },
+    ]);
+  });
+
+  it("ligada a um lançamento, a linha não conta para lançar pela nota", () => {
+    const found = preview(different("t"), line("missing"));
+    const launches = launchAll(defaultLaunches(found), { "n1:0": "t" });
+
+    expect(launches["n1:0"].on).toBe(false);
+    expect(launchProblem({ ...launches, "n1:0": { on: true, ticker: "" } }, { "n1:0": "t" })).toBe(
+      "Falta o código do ativo de 1 negócio marcado para lançar (ex.: PETR4).",
+    );
+  });
+
+  it("mostra o que muda no lançamento e respeita ocultar valores", () => {
+    const shown = adjustText(different("t"), trade, false);
+    expect(shown).toMatch(/de 9 a R\$\s99,50 para 10 a R\$\s10,00/);
+    expect(adjustText(different("t"), trade, true)).not.toContain("99,50");
+    expect(adjustText(different("t"), { ...trade, quantity: "10", price: "10" }, false)).toBeNull();
+  });
+
+  it("a frase da linha diferente manda escolher o lançamento", () => {
+    const days = { trade_date: "2026-03-10", settlement_date: "2026-03-12" };
+    expect(missingText(different("t"), days, false)).toContain("escolha o lançamento");
+  });
+});
+
+describe("direitos de subscrição e notas pendentes", () => {
+  const right: NoteLine = { ...line("missing"), reason: "rights", title: "EMPRESA DO 11,55" };
+  const days = { trade_date: "2024-09-10", settlement_date: "2024-09-12" };
+
+  it("a linha de direito diz que fica de fora e não entra em lançar pela nota", () => {
+    expect(missingText(right, days, false)).toContain("direito ou recibo de subscrição");
+    expect(defaultLaunches(preview(right, line("missing")))).toEqual({
+      "n1:1": { on: false, ticker: "" },
+    });
+  });
+
+  it("a nota aplicada com linhas de fora diz quantas e quais são direitos", () => {
+    expect(pendingText({ left_out: 0, rights_left_out: 0 })).toBeNull();
+    expect(pendingText({ left_out: 2, rights_left_out: 1 })).toBe(
+      "2 negócios ficaram de fora (1 direito ou recibo de subscrição). Para incluí-los, leia a nota de novo depois de lançá-los.",
+    );
+    expect(pendingText({ left_out: 1, rights_left_out: 0 })).toBe(
+      "1 negócio ficou de fora. Para incluí-lo, leia a nota de novo depois de lançá-lo.",
+    );
+  });
+
+  it("só corrige com os valores da nota quando o código da linha é o do lançamento", () => {
+    const coded = { ...line("missing", "t"), ticker: "ABCD11" };
+    expect(canAdjust(coded, { ticker: "ABCD11" })).toBe(true);
+    expect(canAdjust(coded, { ticker: "WXYZ3" })).toBe(false);
+    expect(canAdjust(line("missing", "t"), { ticker: "ABCD11" })).toBe(false);
   });
 });

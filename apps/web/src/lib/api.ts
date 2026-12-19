@@ -323,7 +323,7 @@ export type NoteLine = {
   fee: string;
   status: "matched" | "ambiguous" | "missing";
   /** Só quando falta: nada nos dias, outro ativo, quantidade ou preço diferente, já usado. */
-  reason: "no_trades" | "no_asset" | "different" | "taken" | null;
+  reason: "no_trades" | "no_asset" | "different" | "taken" | "rights" | null;
   trade_ids: string[];
   previous_trade_id: string | null;
   /** O lançamento casado (ou oferecido) é de até 5 dias fora das datas da nota. */
@@ -364,8 +364,10 @@ export type NotesPreview = {
   errors: (LineError & { file: number })[];
 };
 /** As taxas da linha vão para `trade_id`, ou a linha vira um lançamento novo de `ticker`. */
+/** `adjust`: o lançamento ligado à mão passa a ter a quantidade e o preço da nota. */
 export type NoteAssignment =
-  { note: string; line: number; trade_id: string } | { note: string; line: number; ticker: string };
+  | { note: string; line: number; trade_id: string; adjust?: true }
+  | { note: string; line: number; ticker: string };
 export type NotesApplied = {
   notes: number;
   trades: number;
@@ -373,6 +375,8 @@ export type NotesApplied = {
   dates_kept: boolean;
   /** Lançamentos criados pela nota. */
   created: number;
+  /** Lançamentos corrigidos com a quantidade e o preço da nota. */
+  adjusted: number;
 };
 export type NoteUndone = {
   restored: number;
@@ -390,6 +394,9 @@ export type SavedNote = {
   file_name: string;
   trades: number;
   created_at: string;
+  /** Linhas que ficaram sem aplicar (a nota está pendente) e, delas, os direitos. */
+  left_out: number;
+  rights_left_out: number;
 };
 
 /** O PDF e a senha vão a cada pedido: o servidor não guarda nenhum dos dois. */

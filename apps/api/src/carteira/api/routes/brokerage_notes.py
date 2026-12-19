@@ -47,17 +47,22 @@ Gate = Annotated[ReportGate, Depends(get_notes_gate)]
 
 class AssignmentIn(BaseModel):
     """`trade_id`: as taxas vão para esse lançamento. `ticker`: a linha vira um lançamento
-    novo desse ativo (ADR 0028). Um dos dois."""
+    novo desse ativo (ADR 0028). Um dos dois. `adjust` (só com `trade_id`, na linha ligada à
+    mão): o lançamento passa a ter a quantidade e o preço da nota."""
 
     note: str = Field(min_length=64, max_length=64)
     line: int = Field(ge=0, le=cases.MAX_ASSIGNMENTS)
     trade_id: uuid.UUID | None = None
     ticker: str | None = Field(default=None, min_length=1, max_length=12)
+    adjust: bool = False
 
     @model_validator(mode="after")
     def _one_target(self) -> "AssignmentIn":
         if (self.trade_id is None) == (self.ticker is None):
             msg = "trade_id or ticker"
+            raise ValueError(msg)
+        if self.adjust and self.trade_id is None:
+            msg = "adjust needs trade_id"
             raise ValueError(msg)
         return self
 
@@ -77,7 +82,7 @@ class LineOut(BaseModel):
     fee: str
     status: Literal["matched", "ambiguous", "missing"]
     # Só quando falta: por que (nada nos dias, outro ativo, diferente, já usado).
-    reason: Literal["no_trades", "no_asset", "different", "taken"] | None
+    reason: Literal["no_trades", "no_asset", "different", "taken", "rights"] | None
     trade_ids: list[uuid.UUID]
     previous_trade_id: uuid.UUID | None
     # Casou (ou oferece) lançamento até 5 dias fora das datas da nota.
@@ -135,6 +140,7 @@ class AppliedOut(BaseModel):
     redated: int
     dates_kept: bool
     created: int = 0  # lançamentos criados pela nota
+    adjusted: int = 0  # lançamentos que passaram a ter a quantidade e o preço da nota
 
 
 class UndoneOut(BaseModel):
@@ -153,6 +159,8 @@ class SavedNoteOut(BaseModel):
     file_name: str
     trades: int
     created_at: datetime
+    left_out: int = 0  # linhas que ficaram sem aplicar: a nota está pendente
+    rights_left_out: int = 0  # delas, direitos ou recibos de subscrição
 
 
 def _file_out(read: cases.FileRead, notes: int) -> FileOut:
@@ -264,7 +272,7 @@ def apply(
 ) -> AppliedOut:
     try:
         choices = [
-            cases.Assignment(c.note, c.line, c.trade_id, c.ticker)
+            cases.Assignment(c.note, c.line, c.trade_id, c.ticker, adjust=c.adjust)
             for c in _CHOICES.validate_json(assignments)
         ]
     except ValidationError:
@@ -297,6 +305,7 @@ def apply(
         redated=done.redated,
         dates_kept=done.dates_kept,
         created=done.created,
+        adjusted=done.adjusted,
     )
 
 
@@ -312,6 +321,8 @@ def list_notes(user_id: CurrentUserId, notes: Notes) -> list[SavedNoteOut]:
             file_name=row.file_name,
             trades=count,
             created_at=row.created_at,
+            left_out=row.left_out,
+            rights_left_out=row.rights_left_out,
         )
         for row, count in cases.note_summaries(notes, user_id)
     ]

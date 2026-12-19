@@ -1,6 +1,7 @@
-/** Escolhas da tela de nota de corretagem: que lançamento recebe as taxas de cada linha e
- * quais linhas sem lançamento viram lançamentos novos (ADR 0028). */
-import type { NoteAssignment, NoteLine, NotePreview, NotesPreview } from "./api";
+/** Escolhas da tela de nota de corretagem: que lançamento recebe as taxas de cada linha,
+ * quais linhas sem lançamento viram lançamentos novos e quais, ligadas à mão a um lançamento
+ * com outra quantidade ou preço, o corrigem com os valores da nota (ADR 0028). */
+import type { NoteAssignment, NoteLine, NotePreview, NotesPreview, NoteTradeOption } from "./api";
 import { formatDate, formatMoney, formatQuantity } from "./format";
 
 /** Por linha (`nota:índice`), o id do lançamento; vazio = não aplicar. */
@@ -12,6 +13,9 @@ export const lineKey = (note: string, index: number) => `${note}:${index}`;
 export type Launch = { on: boolean; ticker: string };
 export type Launches = Record<string, Launch>;
 
+/** Por linha ligada à mão: se o lançamento passa a ter a quantidade e o preço da nota. */
+export type Adjusts = Record<string, boolean>;
+
 const TICKER = /^[A-Z0-9.-]{1,12}$/;
 export const cleanTicker = (raw: string) => raw.trim().toUpperCase();
 export const validTicker = (raw: string) => TICKER.test(cleanTicker(raw));
@@ -21,7 +25,8 @@ export function defaultLaunches(preview: NotesPreview): Launches {
   const launches: Launches = {};
   for (const note of preview.notes) {
     note.lines.forEach((line, index) => {
-      if (line.status !== "missing") return;
+      // Direito de subscrição ainda não vira lançamento: a carteira não guarda essa posição.
+      if (line.status !== "missing" || line.reason === "rights") return;
       const ticker = line.suggested_ticker ?? line.ticker ?? "";
       launches[lineKey(note.key, index)] = { on: false, ticker };
     });
@@ -29,15 +34,23 @@ export function defaultLaunches(preview: NotesPreview): Launches {
   return launches;
 }
 
-/** Marca todas as linhas que faltam para lançar pela nota. */
-export const launchAll = (launches: Launches): Launches =>
-  Object.fromEntries(Object.entries(launches).map(([key, item]) => [key, { ...item, on: true }]));
+/** Marca para lançar pela nota as linhas que faltam, menos as ligadas a um lançamento. */
+export const launchAll = (launches: Launches, choices: Choices = {}): Launches =>
+  Object.fromEntries(
+    Object.entries(launches).map(([key, item]) => [key, { ...item, on: !choices[key] }]),
+  );
 
-const marked = (launches: Launches) => Object.values(launches).filter((item) => item.on);
+/** As linhas marcadas para lançar (a ligada a um lançamento não vira lançamento novo). */
+const marked = (launches: Launches, choices: Choices = {}) =>
+  Object.entries(launches).flatMap(([key, item]) => (item.on && !choices[key] ? [item] : []));
+
+/** As linhas que faltam e ainda não têm destino: nem lançar, nem ligar. */
+export const unhandled = (launches: Launches, choices: Choices = {}) =>
+  Object.entries(launches).filter(([key, item]) => !item.on && !choices[key]).length;
 
 /** Por que não dá para gravar os lançamentos marcados; `null` quando dá. */
-export function launchProblem(launches: Launches): string | null {
-  const missing = marked(launches).filter((item) => !validTicker(item.ticker)).length;
+export function launchProblem(launches: Launches, choices: Choices = {}): string | null {
+  const missing = marked(launches, choices).filter((item) => !validTicker(item.ticker)).length;
   if (missing === 0) return null;
   return missing === 1
     ? "Falta o código do ativo de 1 negócio marcado para lançar (ex.: PETR4)."
@@ -135,11 +148,15 @@ export function assignments(
   preview: NotesPreview,
   choices: Choices,
   launches: Launches = {},
+  adjusts: Adjusts = {},
 ): NoteAssignment[] {
   return preview.notes.flatMap((note) =>
-    note.lines.flatMap((_, index): NoteAssignment[] => {
+    note.lines.flatMap((line, index): NoteAssignment[] => {
       const key = lineKey(note.key, index);
       const trade = choices[key];
+      if (trade && line.status === "missing" && adjusts[key]) {
+        return [{ note: note.key, line: index, trade_id: trade, adjust: true }];
+      }
       if (trade) return [{ note: note.key, line: index, trade_id: trade }];
       const launch = launches[key];
       if (launch?.on && validTicker(launch.ticker)) {
@@ -148,6 +165,38 @@ export function assignments(
       return [];
     }),
   );
+}
+
+/** O que muda no lançamento ligado à mão se ele levar os valores da nota; `null` = nada. */
+export function adjustText(
+  line: Pick<NoteLine, "quantity" | "price">,
+  trade: Pick<NoteTradeOption, "quantity" | "price">,
+  hidden: boolean,
+): string | null {
+  if (
+    Number(line.quantity) === Number(trade.quantity) &&
+    Number(line.price) === Number(trade.price)
+  )
+    return null;
+  const values = (quantity: string, price: string) =>
+    `${formatQuantity(quantity, hidden)} a ${formatMoney(price, "BRL", hidden)}`;
+  return `O lançamento passa de ${values(trade.quantity, trade.price)} para ${values(line.quantity, line.price)}, como na nota.`;
+}
+
+/** Corrigir com os valores da nota só quando a linha tem o código e ele é o do lançamento. */
+export const canAdjust = (line: Pick<NoteLine, "ticker">, trade: Pick<NoteTradeOption, "ticker">) =>
+  line.ticker !== null && line.ticker === trade.ticker;
+
+/** O que ficou de fora de uma nota aplicada; `null` = nada. */
+export function pendingText(note: { left_out: number; rights_left_out: number }): string | null {
+  if (note.left_out === 0) return null;
+  const one = note.left_out === 1;
+  const what = one ? "1 negócio ficou de fora" : `${note.left_out} negócios ficaram de fora`;
+  const rights =
+    note.rights_left_out > 0
+      ? ` (${note.rights_left_out} ${note.rights_left_out === 1 ? "direito ou recibo" : "direitos ou recibos"} de subscrição)`
+      : "";
+  return `${what}${rights}. Para ${one ? "incluí-lo" : "incluí-los"}, leia a nota de novo depois de ${one ? "lançá-lo" : "lançá-los"}.`;
 }
 
 /** O lançamento casado ou oferecido está fora das datas da nota. */
@@ -189,7 +238,9 @@ export function missingText(
     case "no_asset":
       return `Nesses dias a carteira tem outros negócios, mas nenhuma ${what}. Ela pode estar em outra carteira ou faltar no Excel da B3. Se faltar, lance pela nota.`;
     case "different":
-      return `Há ${what} nesses dias, mas não de ${formatQuantity(line.quantity, hidden)} a ${formatMoney(line.price, "BRL", hidden)}, como na nota. Confira o lançamento em Compras e vendas.`;
+      return `Há ${what} nesses dias, mas não de ${formatQuantity(line.quantity, hidden)} a ${formatMoney(line.price, "BRL", hidden)}, como na nota. Se for o mesmo negócio, escolha o lançamento abaixo: ele leva as taxas e, se você marcar, também a quantidade e o preço da nota.`;
+    case "rights":
+      return "É um direito ou recibo de subscrição, e a carteira ainda não guarda essa posição. A nota entra sem esta linha e fica marcada como pendente para você corrigir depois.";
     case "taken":
       return "O lançamento que serviria já ficou com outra linha ou outra nota. Confira se a nota não está repetida.";
     default:

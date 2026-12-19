@@ -14,6 +14,9 @@ desfazer (plano 2026-12-04, parte 2; ADR 0017).
   (ADR 0028): data do pregão, quantidade, preço, a parte das taxas e do IRRF. Desfazer a
   nota apaga o que ela criou (se ninguém mudou depois). O código dado a um título sem
   código ("TAURUS ARMAS PN N2") fica lembrado para as próximas notas da pessoa.
+- Linha com outra quantidade ou preço que um lançamento perto: a pessoa pode ligá-la a ele à
+  mão (leva as taxas) e, se pedir, corrigi-lo com a quantidade e o preço da nota. Desfazer
+  volta os valores de antes, se ninguém os mudou depois.
 """
 
 import hashlib
@@ -43,6 +46,7 @@ from carteira.domain.brokerage import (
     Known,
     Match,
     MatchStatus,
+    MissingReason,
     NoteTrade,
     apportion,
     apportion_withholding,
@@ -66,6 +70,14 @@ BATCH_SECONDS = 80.0
 # Com menos que isso sobrando, o arquivo nem abre: o corte seria do envio, não do PDF.
 MIN_FILE_SECONDS = 5.0
 _STALE = "As escolhas não batem com a nota ou com os lançamentos. Leia a nota de novo."
+_RIGHTS = (
+    "Direito ou recibo de subscrição ainda não dá para lançar: a carteira não guarda essa "
+    "posição. Deixe a linha de fora; a nota entra sem ela e fica marcada como pendente."
+)
+_NO_CODE = (
+    "Para usar a quantidade e o preço da nota, a linha precisa do código do ativo igual ao do "
+    "lançamento. Sem isso, leve só as taxas e corrija o lançamento em Compras e vendas."
+)
 
 
 class EmptyNoteError(DomainError):
@@ -119,6 +131,7 @@ class Assignment:
     line: int
     trade_id: uuid.UUID | None = None
     ticker: str | None = None
+    adjust: bool = False  # o lançamento passa a ter a quantidade e o preço da linha
 
 
 @dataclass(frozen=True, slots=True)
@@ -152,6 +165,11 @@ class _Share:
 
     fee: Decimal
     withheld: Decimal | None
+    # A quantidade e o preço da linha, quando uma linha só foi para o lançamento; `adjust`:
+    # a pessoa pediu esses valores no lançamento.
+    target: tuple[Decimal, Decimal] | None = None
+    adjust: bool = False
+    ticker: str | None = None  # o código da linha (da nota ou lembrado), para corrigir
 
 
 @dataclass(frozen=True, slots=True)
@@ -177,6 +195,7 @@ class Applied:
     redated: int  # lançamentos que passaram da liquidação para o pregão
     dates_kept: bool  # o pregão deixaria o histórico inconsistente: só as taxas entraram
     created: int = 0  # lançamentos criados pela nota
+    adjusted: int = 0  # lançamentos corrigidos com a quantidade e o preço da nota
 
 
 @dataclass(frozen=True, slots=True)
@@ -398,7 +417,21 @@ def _launch(line: PlannedLine, choice: Assignment) -> _Launch:
     """Só a linha sem nenhum candidato vira lançamento novo (a ambígua tem um igual perto)."""
     if line.match.status is not MatchStatus.MISSING or choice.ticker is None:
         raise NoteChoiceError(_STALE)
+    if line.match.reason is MissingReason.RIGHTS:
+        raise NoteChoiceError(_RIGHTS)
     return _Launch(choice.line, normalize_ticker(choice.ticker), _Share(line.fee, line.withheld))
+
+
+def _added(had: _Share | None, line: PlannedLine, *, adjust: bool) -> _Share:
+    """A parte de mais uma linha no lançamento. Os valores da linha só valem se ela for a
+    única dele (linhas que a B3 juntou já somam a quantidade do lançamento)."""
+    if had is None:
+        target = (line.trade.quantity, line.trade.price)
+        return _Share(line.fee, line.withheld, target, adjust, line.trade.ticker)
+    held = had.withheld
+    if line.withheld is not None:
+        held = line.withheld + (held or Decimal(0))
+    return _Share(had.fee + line.fee, held, None, had.adjust or adjust)
 
 
 def _resolve(planned: Sequence[PlannedNote], assignments: Sequence[Assignment]) -> _Choices:
@@ -424,14 +457,12 @@ def _resolve(planned: Sequence[PlannedNote], assignments: Sequence[Assignment]) 
             continue
         if str(choice.trade_id) not in line.match.keys:
             raise NoteChoiceError(_STALE)
+        if choice.adjust and line.match.status is not MatchStatus.MISSING:
+            raise NoteChoiceError(_STALE)
         picks[spot] = choice.trade_id
         picked.setdefault(choice.trade_id, set()).add(spot)
         note = fees.setdefault(choice.note, {})
-        had = note.get(choice.trade_id, _Share(Decimal(0), None))
-        held = had.withheld
-        if line.withheld is not None:
-            held = line.withheld + (held or Decimal(0))
-        note[choice.trade_id] = _Share(had.fee + line.fee, held)
+        note[choice.trade_id] = _added(note.get(choice.trade_id), line, adjust=choice.adjust)
     for trade_id, spots in picked.items():
         group = matched.get(str(trade_id), set())
         if len(group) > 1 and spots != group:
@@ -502,8 +533,10 @@ def _write(
     trade: TradeRow,
     *,
     share: _Share,
+    adjust: bool,
 ) -> _DateChange:
-    """Grava a taxa (e o pregão) num lançamento, guardando o que havia antes."""
+    """Grava a taxa (e o pregão) num lançamento, guardando o que havia antes; com `adjust`,
+    também a quantidade e o preço da linha."""
     # O que veio na data de liquidação passa para o pregão; data que a pessoa corrigiu fica.
     settled = trade.is_settlement_date and trade.edited_at is None
     day = note.trade_date if settled else trade.trade_date
@@ -519,6 +552,11 @@ def _write(
         applied_date=day,
         previous_is_settlement=before[1],
     )
+    now = (trade.quantity, trade.unit_price)
+    if adjust and share.target is not None and share.target != now:
+        record.previous_quantity, record.previous_price = now
+        record.applied_quantity, record.applied_price = share.target
+        trade.quantity, trade.unit_price = share.target
     notes_repo.add_fee(record)
     trade.fees = share.fee
     trade.trade_date = day
@@ -596,6 +634,19 @@ class _Reverted:
     kept: int = 0
     changes: list[_DateChange] = field(default_factory=list)
     removed: list[TradeRow] = field(default_factory=list)  # criados pela nota
+    # Lançamentos que voltaram à quantidade e ao preço de antes da nota.
+    unadjusted: list[TradeRow] = field(default_factory=list)
+    unadjusted_to: dict[uuid.UUID, tuple[Decimal, Decimal]] = field(default_factory=dict)
+
+
+def _unadjust(trade: TradeRow, record: BrokerageNoteFeeRow) -> bool:
+    """Volta a quantidade e o preço de antes da nota, se continuam os que ela pôs."""
+    before = (record.previous_quantity, record.previous_price)
+    applied = (record.applied_quantity, record.applied_price)
+    if before[0] is None or before[1] is None or (trade.quantity, trade.unit_price) != applied:
+        return False
+    trade.quantity, trade.unit_price = before[0], before[1]
+    return True
 
 
 def _revert(
@@ -623,6 +674,10 @@ def _revert(
             done.restored += 1
         else:
             done.kept += 1
+        applied = (record.applied_quantity, record.applied_price)
+        if _unadjust(trade, record) and applied[0] is not None and applied[1] is not None:
+            done.unadjusted.append(trade)
+            done.unadjusted_to[trade.id] = (applied[0], applied[1])
         if trade.edited_at is None and trade.trade_date == record.applied_date:
             if record.applied_date != record.previous_date:
                 done.changes.append(_DateChange(trade, trade.trade_date, trade.is_settlement_date))
@@ -632,6 +687,93 @@ def _revert(
     for trade in done.removed:
         repos.ledger.delete_trade(user_id, trade.id)
     return done
+
+
+def _note_row(
+    user_id: uuid.UUID,
+    item: PlannedNote,
+    name: str,
+    files: Sequence[NoteFile],
+    choices: _Choices,
+) -> BrokerageNoteRow:
+    note = item.note
+    return BrokerageNoteRow(
+        user_id=user_id,
+        number=note.number,
+        trade_date=note.trade_date,
+        settlement_date=note.settlement_date,
+        costs=note.costs,
+        withheld=note.withheld,
+        file_name=name,
+        file_sha256=files[item.source].sha256,
+        dedupe_key=item.key,
+        **_left_out(item, choices),
+    )
+
+
+def _left_out(item: PlannedNote, choices: _Choices) -> dict[str, int]:
+    """Quantas linhas da nota ficaram sem aplicar e quantas delas são direitos."""
+    launched = {launch.line for launch in choices.launches.get(item.key, ())}
+    left = [
+        line
+        for index, line in enumerate(item.lines)
+        if (item.key, index) not in choices.picks and index not in launched
+    ]
+    rights = sum(1 for line in left if line.match.reason is MissingReason.RIGHTS)
+    return {"left_out": len(left), "rights_left_out": rights}
+
+
+def _check_adjust(trade: TradeRow, share: _Share) -> None:
+    """A correção só vale com o código da linha igual ao do lançamento e valores aceitos
+    num lançamento (os limites de quantidade e preço)."""
+    if share.target is None or share.ticker != trade.ticker:
+        raise NoteChoiceError(_NO_CODE)
+    quantity, price = share.target
+    brl = Currency.BRL
+    check_trade_ranges(
+        [
+            Trade(
+                trade_date=trade.trade_date,
+                ticker=trade.ticker,
+                side=TradeSide(trade.side),
+                quantity=quantity,
+                unit_price=Money(price, brl),
+                fees=Money(share.fee, brl),
+            )
+        ]
+    )
+
+
+def _write_all(
+    repos: Repositories,
+    notes_repo: BrokerageNoteRepository,
+    row: BrokerageNoteRow,
+    shares: Mapping[uuid.UUID, _Share],
+    *,
+    readjust: Mapping[uuid.UUID, tuple[Decimal, Decimal]],
+    touched: dict[uuid.UUID, _DateChange],
+) -> list[TradeRow]:
+    """Grava as taxas da nota nos lançamentos escolhidos e devolve os que foram corrigidos
+    com a quantidade e o preço dela. `touched` guarda a data de antes do pedido."""
+    fixed: list[TradeRow] = []
+    for trade_id, share in shares.items():
+        trade = repos.ledger.get_trade(row.user_id, trade_id)
+        if trade is None:
+            raise NoteChoiceError(_STALE)
+        # Aplicar de novo refaz só a mesma correção (a linha escolhida é a de antes).
+        adjust = share.adjust or (
+            share.target is not None and readjust.get(trade.id) == share.target
+        )
+        if adjust:
+            _check_adjust(trade, share)
+        change = _write(notes_repo, row, trade, share=share, adjust=adjust)
+        if change.record is not None and change.record.applied_quantity is not None:
+            fixed.append(trade)
+        origin = touched.get(trade.id)
+        if origin is not None:
+            change = replace(change, day=origin.day, is_settlement=origin.is_settlement)
+        touched[trade.id] = change
+    return fixed
 
 
 def apply_notes(
@@ -656,56 +798,33 @@ def apply_notes(
     choices = _resolve(planned, assignments)
     fees = choices.fees
     learned = _learned({row.id: row.ticker for row in rows}, planned, choices)
-    # Lançamento → mudança de data com o estado de antes do pedido (para onde voltar).
-    touched: dict[uuid.UUID, _DateChange] = {}
-    removed: set[str] = set()
-    for item in planned:
-        existing = notes_repo.find_by_key(user_id, item.key)
-        if existing is not None:
-            back = _revert(repos, notes_repo, user_id, existing.id)
-            touched.update({change.row.id: change for change in back.changes})
-            removed |= {trade.ticker for trade in back.removed}
-    require_room(notes_repo.count(user_id), len(planned), MAX_NOTES_PER_USER)
+    touched, removed, readjust = _revert_existing(repos, notes_repo, user_id, planned)
     creating = sum(len(found) for found in choices.launches.values())
-    require_room(repos.ledger.count_trades(user_id), creating, MAX_TRADES_PER_USER)
-    remembered = notes_repo.title_tickers(user_id)
-    fresh = sum(1 for title in learned if title not in remembered)
-    require_room(len(remembered), fresh, MAX_NOTE_TITLES_PER_USER)
+    _require_rooms(
+        repos, notes_repo, user_id, notes=len(planned), creating=creating, learned=learned
+    )
     created: set[str] = set()
+    adjusted: set[str] = set()
     written = 0
+    corrected = 0
     names = [safe_file_name(file.name) for file in files]
     for item in planned:
-        note = item.note
-        row = notes_repo.add(
-            BrokerageNoteRow(
-                user_id=user_id,
-                number=note.number,
-                trade_date=note.trade_date,
-                settlement_date=note.settlement_date,
-                costs=note.costs,
-                withheld=note.withheld,
-                file_name=names[item.source],
-                file_sha256=files[item.source].sha256,
-                dedupe_key=item.key,
-            )
-        )
+        row = notes_repo.add(_note_row(user_id, item, names[item.source], files, choices))
         for launch in choices.launches.get(item.key, ()):
             created.add(_create(repos, notes_repo, row, item.lines[launch.line].trade, launch))
-        for trade_id, share in fees.get(item.key, {}).items():
-            trade = repos.ledger.get_trade(user_id, trade_id)
-            if trade is None:
-                raise NoteChoiceError(_STALE)
-            change = _write(notes_repo, row, trade, share=share)
-            origin = touched.get(trade.id)
-            if origin is not None:
-                change = replace(change, day=origin.day, is_settlement=origin.is_settlement)
-            touched[trade.id] = change
-            written += 1
+        shares = fees.get(item.key, {})
+        fixed = _write_all(repos, notes_repo, row, shares, readjust=readjust, touched=touched)
+        adjusted |= {trade.ticker for trade in fixed}
+        corrected += len(fixed)
+        written += len(shares)
     changes = [change for change in touched.values() if change.row.trade_date != change.day]
-    kept = _validate(repos, user_id, changes)
+    try:
+        kept = _validate(repos, user_id, changes)
+    except DomainError as error:
+        raise _unclosed(error) from error
     if created:
         repos.ledger.reapply_aliases(user_id, created)  # código antigo vira o de hoje
-    _check_created(repos, user_id, created | removed)
+    _check_created(repos, user_id, created | removed | adjusted)
     notes_repo.remember_titles(user_id, learned)
     redated = sum(1 for change in kept if change.record is not None)
     label = names[0] if len(names) == 1 else f"{len(names)} arquivos"
@@ -714,18 +833,63 @@ def apply_notes(
         "brokerage_note.applied",
         f"{label}: {len(planned)} nota(s), {written} item(ns), {creating} criado(s)",
     )
-    return Applied(len(planned), written + creating, redated, len(kept) < len(changes), creating)
+    dates_kept = len(kept) < len(changes)
+    return Applied(len(planned), written + creating, redated, dates_kept, creating, corrected)
+
+
+def _revert_existing(
+    repos: Repositories,
+    notes_repo: BrokerageNoteRepository,
+    user_id: uuid.UUID,
+    planned: Sequence[PlannedNote],
+) -> tuple[dict[uuid.UUID, _DateChange], set[str], dict[uuid.UUID, tuple[Decimal, Decimal]]]:
+    """Desfaz as notas que serão aplicadas de novo.
+
+    Devolve a mudança de data com o estado de antes do pedido (para onde voltar), os ativos
+    tocados e, por lançamento, a correção que a nota fez (aplicar de novo a mantém).
+    """
+    touched: dict[uuid.UUID, _DateChange] = {}
+    removed: set[str] = set()
+    readjust: dict[uuid.UUID, tuple[Decimal, Decimal]] = {}
+    for item in planned:
+        existing = notes_repo.find_by_key(user_id, item.key)
+        if existing is not None:
+            back = _revert(repos, notes_repo, user_id, existing.id)
+            touched.update({change.row.id: change for change in back.changes})
+            removed |= {trade.ticker for trade in back.removed + back.unadjusted}
+            readjust |= back.unadjusted_to
+    return touched, removed, readjust
+
+
+def _require_rooms(
+    repos: Repositories,
+    notes_repo: BrokerageNoteRepository,
+    user_id: uuid.UUID,
+    *,
+    notes: int,
+    creating: int,
+    learned: Mapping[str, str],
+) -> None:
+    require_room(notes_repo.count(user_id), notes, MAX_NOTES_PER_USER)
+    require_room(repos.ledger.count_trades(user_id), creating, MAX_TRADES_PER_USER)
+    remembered = notes_repo.title_tickers(user_id)
+    fresh = sum(1 for title in learned if title not in remembered)
+    require_room(len(remembered), fresh, MAX_NOTE_TITLES_PER_USER)
+
+
+def _unclosed(error: DomainError) -> NoteChoiceError:
+    return NoteChoiceError(
+        f"Com os lançamentos da nota, o histórico não fecha: {error} "
+        "Lance antes as compras que faltam (pela nota mais antiga ou pelo Excel da B3)."
+    )
 
 
 def _check_created(repos: Repositories, user_id: uuid.UUID, tickers: set[str]) -> None:
-    """Os ativos com lançamento criado (ou apagado) pela nota continuam fechando."""
+    """Os ativos com lançamento criado, corrigido (ou apagado) pela nota continuam fechando."""
     try:
         revalidate(repos.ledger, user_id, tickers)
     except DomainError as error:
-        raise NoteChoiceError(
-            f"Com os lançamentos da nota, o histórico não fecha: {error} "
-            "Lance antes as compras que faltam (pela nota mais antiga ou pelo Excel da B3)."
-        ) from error
+        raise _unclosed(error) from error
 
 
 def undo_note(
@@ -740,8 +904,11 @@ def undo_note(
         raise NoteNotFoundError("Nota não encontrada.")
     file_name = row.file_name
     done = _revert(repos, notes_repo, user_id, note_id)
-    returned = len(_validate(repos, user_id, done.changes))
-    _check_removed(repos, user_id, {trade.ticker for trade in done.removed})
+    try:
+        returned = len(_validate(repos, user_id, done.changes))
+    except DomainError as error:
+        raise _undo_unclosed(error) from error
+    _check_removed(repos, user_id, {trade.ticker for trade in done.removed + done.unadjusted})
     repos.audit.record(
         user_id,
         "brokerage_note.deleted",
@@ -750,14 +917,18 @@ def undo_note(
     return Undone(done.restored, done.kept, returned < len(done.changes), len(done.removed))
 
 
+def _undo_unclosed(error: DomainError) -> NoteChoiceError:
+    return NoteChoiceError(
+        "Esta nota criou ou corrigiu lançamentos que vendas posteriores usam: desfazê-la "
+        f"deixaria o histórico sem fechar ({error}). Desfaça antes as notas mais novas."
+    )
+
+
 def _check_removed(repos: Repositories, user_id: uuid.UUID, tickers: set[str]) -> None:
     try:
         revalidate(repos.ledger, user_id, tickers)
     except DomainError as error:
-        raise NoteChoiceError(
-            "Esta nota criou compras que vendas posteriores usam: desfazê-la deixaria o "
-            f"histórico sem fechar ({error}). Desfaça antes as notas mais novas."
-        ) from error
+        raise _undo_unclosed(error) from error
 
 
 def note_summaries(

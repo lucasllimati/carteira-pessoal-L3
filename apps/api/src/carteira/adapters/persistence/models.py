@@ -692,6 +692,9 @@ class BrokerageNoteRow(_Timestamps, Base):
 
     __tablename__ = "brokerage_notes"
     __table_args__ = (
+        CheckConstraint(
+            "rights_left_out >= 0 AND left_out >= rights_left_out", name="left_out_counts"
+        ),
         UniqueConstraint("portfolio_id", "dedupe_key"),
         # Alvo da FK composta (carteira, nota) das taxas gravadas.
         UniqueConstraint("portfolio_id", "id"),
@@ -714,6 +717,10 @@ class BrokerageNoteRow(_Timestamps, Base):
     file_name: Mapped[str] = mapped_column(String(255))
     file_sha256: Mapped[str] = mapped_column(String(64))
     dedupe_key: Mapped[str] = mapped_column(String(64))
+    # Linhas que a pessoa não aplicou (não encontradas ou direitos de subscrição, que a
+    # carteira ainda não guarda): a lista marca a nota como pendente (ADR 0028, 0056).
+    left_out: Mapped[int] = mapped_column(Integer, server_default="0")
+    rights_left_out: Mapped[int] = mapped_column(Integer, server_default="0")
 
 
 class BrokerageNoteFeeRow(_Timestamps, Base):
@@ -737,6 +744,12 @@ class BrokerageNoteFeeRow(_Timestamps, Base):
         CheckConstraint("previous_fees >= 0", name="previous_fees_not_negative"),
         CheckConstraint("applied_fees >= 0", name="applied_fees_not_negative"),
         CheckConstraint("withheld >= 0", name="withheld_not_negative"),
+        CheckConstraint(
+            "(previous_quantity IS NULL) = (applied_quantity IS NULL) "
+            "AND (previous_quantity IS NULL) = (previous_price IS NULL) "
+            "AND (previous_quantity IS NULL) = (applied_price IS NULL)",
+            name="adjusted_together",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
@@ -754,6 +767,12 @@ class BrokerageNoteFeeRow(_Timestamps, Base):
     withheld: Mapped[Decimal | None] = mapped_column(Numeric(20, 2))
     # O lançamento foi criado pela nota (ADR 0028): desfazer a nota o apaga.
     is_created: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    # A pessoa ligou à mão uma linha com outra quantidade ou preço e pediu os valores da
+    # nota (ADR 0028): o antes e o depois, para desfazer. Nulos: a nota não os mudou.
+    previous_quantity: Mapped[Decimal | None] = mapped_column(Numeric(28, 10))
+    applied_quantity: Mapped[Decimal | None] = mapped_column(Numeric(28, 10))
+    previous_price: Mapped[Decimal | None] = mapped_column(Numeric(20, 8))
+    applied_price: Mapped[Decimal | None] = mapped_column(Numeric(20, 8))
 
 
 class NoteTitleRow(_Timestamps, Base):
