@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.87.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.87.0...v1.87.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **tax:** avisos do valor aplicado por ano e valores no pacote do contador ([7a69522](https://github.com/lucasllimati/carteira-pessoal-L3/commit/7a695220120ab0de842836068a9ee8d7c1449cb2))
+* **tax:** per-year invested caveats and pending values in the accountant package ([f558d3d](https://github.com/lucasllimati/carteira-pessoal-L3/commit/f558d3dacbf8a7332d8de73066c24b75405430a7))
+
 ## [1.87.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.86.0...v1.87.0) (2026-12-19)
 
 

@@ -131,3 +131,68 @@ describe("planContribution", () => {
     expect([result.items.length, result.spent, result.targets]).toEqual([0, "0.00", 1]);
   });
 });
+
+describe("planContribution com nível-alvo (item 13 do roadmap)", () => {
+  const leveled = (ticker: string, price: string, quantity: string, next: string | null) =>
+    asset(ticker, price, {
+      quantity,
+      bases: {
+        year_average: {
+          ...basis("50"),
+          magic_number: 100,
+          next_level:
+            next === null
+              ? null
+              : {
+                  level: 2,
+                  quantity: "200",
+                  missing_quantity: next,
+                  missing_cost: "0.00",
+                  progress_pct: "0",
+                },
+        },
+        twelve_months: null,
+        last_payment: null,
+      },
+    });
+
+  it("próximo nível usa o que falta para o próximo degrau", () => {
+    const result = planContribution([leveled("AAAA11", "10.00", "150", "50")], {
+      target: "next",
+      basis: "year_average",
+      amount: "10000",
+    });
+    expect(result.items[0]).toMatchObject({ units: "50", cost: "500.00", completes: true });
+  });
+
+  it("nível escolhido pede nível × número mágico menos o que já tem", () => {
+    const result = planContribution([leveled("AAAA11", "10.00", "150", "50")], {
+      target: "magic",
+      basis: "year_average",
+      amount: "10000",
+      level: 10,
+    });
+    // 10 × 100 = 1.000 cotas; tem 150 → faltam 850.
+    expect(result.items[0]).toMatchObject({ units: "850", cost: "8500.00", completes: true });
+  });
+
+  it("nível já batido fica de fora", () => {
+    const result = planContribution([leveled("AAAA11", "10.00", "150", "50")], {
+      target: "magic",
+      basis: "year_average",
+      amount: "10000",
+      level: 1,
+    });
+    expect(result.targets).toBe(0);
+  });
+
+  it("cota fracionária arredonda para cima o que falta", () => {
+    const result = planContribution([leveled("AAAA11", "10.00", "150.5", "50")], {
+      target: "magic",
+      basis: "year_average",
+      amount: "100000",
+      level: 2,
+    });
+    expect(result.items[0]).toMatchObject({ units: "50" });
+  });
+});

@@ -7,7 +7,16 @@
 import type { MagicAsset, MagicBasisKey } from "./api";
 import { fromCents, toCents } from "./decimal";
 
-export type ContributionTarget = "goal" | "magic";
+/** Metas da pessoa, um nível do número mágico (o 1, ou o escolhido) ou o próximo nível. */
+export type ContributionTarget = "goal" | "magic" | "next";
+
+export type ContributionOptions = {
+  target: ContributionTarget;
+  basis: MagicBasisKey;
+  amount: string;
+  /** Nível-alvo do número mágico (`target: "magic"`): nível × número mágico, em cotas. */
+  level?: number;
+};
 
 export type ContributionItem = {
   ticker: string;
@@ -60,21 +69,25 @@ function incomeCents(perUnit: Scaled, units: bigint): bigint {
   return up ? quotient + ONE : quotient;
 }
 
-function missingUnits(
-  asset: MagicAsset,
-  target: ContributionTarget,
-  basis: MagicBasisKey,
-): string | null {
-  if (target === "magic") return asset.bases[basis]?.missing_quantity ?? null;
-  return asset.goal && !asset.goal.done ? asset.goal.missing_quantity : null;
+/** Cotas que faltam para ter `level` vezes o número mágico (nunca negativo). */
+function levelMissing(asset: MagicAsset, basis: MagicBasisKey, level: number): Scaled | null {
+  const magic = asset.bases[basis]?.magic_number;
+  const owned = scaled(asset.quantity);
+  if (!magic || !owned || !Number.isInteger(level) || level < 1) return null;
+  const wanted = BigInt(level) * BigInt(magic) * owned.scale;
+  return wanted > owned.value ? { value: wanted - owned.value, scale: owned.scale } : null;
 }
 
-function candidate(
-  asset: MagicAsset,
-  target: ContributionTarget,
-  basis: MagicBasisKey,
-): Candidate | null {
-  const missing = scaled(missingUnits(asset, target, basis) ?? "");
+function missingUnits(asset: MagicAsset, options: ContributionOptions): Scaled | null {
+  const { target, basis, level } = options;
+  if (target === "magic" && level !== undefined) return levelMissing(asset, basis, level);
+  if (target === "magic") return scaled(asset.bases[basis]?.missing_quantity ?? "");
+  if (target === "next") return scaled(asset.bases[basis]?.next_level?.missing_quantity ?? "");
+  return asset.goal && !asset.goal.done ? scaled(asset.goal.missing_quantity ?? "") : null;
+}
+
+function candidate(asset: MagicAsset, options: ContributionOptions): Candidate | null {
+  const missing = missingUnits(asset, options);
   const price = asset.price === null ? null : scaled(asset.price);
   if (!missing || !price || price.value === ZERO || missing.value === ZERO) return null;
   return { asset, price, needed: ceilDivide(missing.value, missing.scale) };
@@ -82,10 +95,10 @@ function candidate(
 
 export function planContribution(
   assets: MagicAsset[],
-  options: { target: ContributionTarget; basis: MagicBasisKey; amount: string },
+  options: ContributionOptions,
 ): ContributionPlan {
   const candidates = assets
-    .flatMap((asset) => candidate(asset, options.target, options.basis) ?? [])
+    .flatMap((asset) => candidate(asset, options) ?? [])
     .sort((a, b) => {
       const gap = costOf(a.price, a.needed) - costOf(b.price, b.needed);
       if (gap !== ZERO) return gap < ZERO ? -1 : 1;
