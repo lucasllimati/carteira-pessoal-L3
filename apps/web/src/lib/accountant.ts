@@ -3,7 +3,7 @@
  * o que a API já apurou do ano: Bens e Direitos, rendimentos e DARFs. Nada é recalculado
  * aqui. Todo texto é escapado e o arquivo não carrega nada de fora.
  */
-import type { Irpf, IrpfIncomeGroup, MonthlyTax } from "./api";
+import type { Irpf, IrpfIncomeGroup, IrpfPending, MonthlyTax } from "./api";
 import { formatDate, formatMoney, formatQuantity } from "./format";
 
 const ENTITIES: Record<string, string> = {
@@ -19,6 +19,13 @@ const money = (value: string) => escape(formatMoney(value, "BRL"));
 type Cell = { text: string; number?: boolean };
 const text = (value: string): Cell => ({ text: escape(value) });
 const amount = (value: string): Cell => ({ text: money(value), number: true });
+const inCurrency = (value: string | null, currency: IrpfPending["currency"]): Cell =>
+  value === null ? text("") : { text: escape(formatMoney(value, currency)), number: true };
+
+/** Valor de 31/12 do item pendente: aplicado (renda fixa), a receber (JCP) ou custo. */
+function pendingValue(item: IrpfPending): string | null {
+  return item.invested ?? item.receivable ?? item.cost;
+}
 
 function table(head: string[], rows: Cell[][], empty: string): string {
   if (rows.length === 0) return `<p>${escape(empty)}</p>`;
@@ -85,8 +92,14 @@ export function accountantReport(input: {
     ),
     "<h2>Pendentes de conferência</h2>",
     table(
-      ["Item", "Motivo"],
-      irpf.pending.map((p) => [text(p.name), text(p.reason)]),
+      ["Item", "Código provável", `31/12/${irpf.year - 1}`, `31/12/${irpf.year}`, "Motivo"],
+      irpf.pending.map((p) => [
+        text(p.name),
+        text(p.code_hint ?? "conferir"),
+        inCurrency(p.invested_before, p.currency),
+        inCurrency(pendingValue(p), p.currency),
+        text(p.reason),
+      ]),
       "Nada pendente.",
     ),
     "<h2>Rendimentos</h2>",

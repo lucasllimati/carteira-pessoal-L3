@@ -25,7 +25,44 @@ const irpf = {
       cost_pending: false,
     },
   ],
-  pending: [],
+  pending: [
+    {
+      name: "CDB Exemplo",
+      asset_class: "renda_fixa",
+      currency: "BRL",
+      code_hint: "04.02",
+      reason: "Valor aplicado.",
+      quantity: null,
+      cost: null,
+      invested_before: "1000.00",
+      invested: "727.27",
+      receivable: null,
+    },
+    {
+      name: "ITSA4",
+      asset_class: "acoes",
+      currency: "BRL",
+      code_hint: null,
+      reason: "JCP a receber.",
+      quantity: null,
+      cost: null,
+      invested_before: null,
+      invested: null,
+      receivable: "15.00",
+    },
+    {
+      name: "VOO",
+      asset_class: "etf_exterior",
+      currency: "USD",
+      code_hint: null,
+      reason: "Na aba Exterior.",
+      quantity: "2",
+      cost: "800.00",
+      invested_before: null,
+      invested: null,
+      receivable: null,
+    },
+  ],
   income: {
     dividends: group([{ ticker: "AAAA3", amount: "42.10" }], "42.10"),
     fii_income: group([], "0.00"),
@@ -61,6 +98,20 @@ describe("accountantReport", () => {
     expect(html).toContain("03/2025");
     expect(html).toContain("20/04/2025");
     expect(html).not.toContain("99,00");
+  });
+
+  it("pendentes levam o valor de 31/12 dos dois anos e o código provável", () => {
+    const pending = html.slice(
+      html.indexOf("Pendentes de conferência"),
+      html.indexOf("<h2>Rendimentos"),
+    );
+    expect(pending).toContain("31/12/2024");
+    expect(pending).toContain("1.000,00");
+    expect(pending).toContain("727,27");
+    expect(pending).toContain("04.02");
+    expect(pending).toContain("15,00");
+    expect(pending).toMatch(/US\$\s800,00/);
+    expect(pending).toContain("conferir");
   });
 
   it("texto da pessoa nunca vira marcação", () => {

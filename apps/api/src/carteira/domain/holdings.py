@@ -215,6 +215,33 @@ def invested_at(entries: Iterable[HoldingEntry], currency: Currency, until: date
     return Money(total, currency)
 
 
+@dataclass(frozen=True, slots=True)
+class InvestedCaveats:
+    """Ressalvas do valor aplicado em uma data (caso irpf-007)."""
+
+    started_by_balance: bool  # o aplicado vem de um saldo informado (com rendimento antigo)
+    incomplete: bool  # houve resgate sem aplicação lançada até a data
+
+
+def invested_caveats(
+    entries: Iterable[HoldingEntry], currency: Currency, until: date
+) -> InvestedCaveats:
+    """As ressalvas de `invested_at` olhando só até `until`: o último recomeço (primeiro
+    movimento ou o primeiro depois de zerado) foi um saldo informado? Houve resgate sem
+    capital conhecido?"""
+    started = incomplete = False
+    for step in _steps(entries, currency):
+        if step.entry.entry_date > until:
+            break
+        if step.implicit and step.entry.kind is HoldingEntryKind.WITHDRAWAL:
+            incomplete = True
+        if step.value_after == 0:
+            started = False
+        elif step.implicit:
+            started = True
+    return InvestedCaveats(started_by_balance=started, incomplete=incomplete)
+
+
 def curve_basis(entries: Iterable[HoldingEntry], currency: Currency) -> list[tuple[date, Decimal]]:
     """Fluxos para a marcação na curva: o último saldo conhecido e o que veio depois.
 
