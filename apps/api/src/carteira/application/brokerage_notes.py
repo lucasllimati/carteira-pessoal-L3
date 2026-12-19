@@ -22,7 +22,11 @@ from decimal import Decimal
 
 from carteira.adapters.connectors.base import ParseError
 from carteira.adapters.connectors.sinacor.parser import NotesResult, parse_notes
-from carteira.adapters.connectors.sinacor.pdf import TIMEOUT_SECONDS, extract_text
+from carteira.adapters.connectors.sinacor.pdf import (
+    TIMEOUT_SECONDS,
+    PdfTimeoutError,
+    extract_text,
+)
 from carteira.adapters.persistence.models import BrokerageNoteFeeRow, BrokerageNoteRow, TradeRow
 from carteira.adapters.persistence.repositories import BrokerageNoteRepository
 from carteira.application.dedupe import normalized
@@ -49,6 +53,8 @@ MAX_ASSIGNMENTS = 2_000
 MAX_NOTES_PER_UPLOAD = 200  # o envio inteiro: casar e conferir datas custa por nota
 MAX_TRADES_PER_UPLOAD = 2_000
 BATCH_SECONDS = 20.0  # a web repassa o pedido por até 30 s
+# Com menos que isso sobrando, o arquivo nem abre: o corte seria do envio, não do PDF.
+MIN_FILE_SECONDS = 5.0
 _STALE = "As escolhas não batem com a nota ou com os lançamentos. Leia a nota de novo."
 
 
@@ -58,6 +64,28 @@ class EmptyNoteError(DomainError):
 
 class BatchTimeError(DomainError):
     """O prazo do envio acabou antes de este arquivo ser lido."""
+
+
+def batch_late() -> BatchTimeError:
+    return BatchTimeError(
+        "Acabou o tempo do envio antes deste arquivo. Envie-o de novo, com menos arquivos juntos."
+    )
+
+
+def file_timeout(left: float, *, several: bool) -> float | None:
+    """O prazo de um arquivo do envio; `None` quando não sobra tempo para abri-lo."""
+    if not several:
+        return TIMEOUT_SECONDS
+    if left < MIN_FILE_SECONDS:
+        return None
+    return min(left, TIMEOUT_SECONDS)
+
+
+def blamed(problem: DomainError, timeout: float) -> DomainError:
+    """Leitura cortada por um prazo menor que o do primeiro arquivo: quem acabou foi o envio."""
+    if isinstance(problem, PdfTimeoutError) and timeout < min(BATCH_SECONDS, TIMEOUT_SECONDS):
+        return batch_late()
+    return problem
 
 
 class TooManyNotesError(DomainError):
@@ -171,19 +199,14 @@ def read_files(
     started = clock()
     found: list[FileRead] = []
     for content in contents:
-        left = BATCH_SECONDS - (clock() - started)
-        if several and left <= 0:
-            late = BatchTimeError(
-                "Acabou o tempo do envio antes deste arquivo. "
-                "Envie-o de novo, com menos arquivos juntos."
-            )
-            found.append(FileRead(None, late))
+        timeout = file_timeout(BATCH_SECONDS - (clock() - started), several=several)
+        if timeout is None:
+            found.append(FileRead(None, batch_late()))
             continue
-        timeout = min(left, TIMEOUT_SECONDS) if several else TIMEOUT_SECONDS
         try:
             found.append(FileRead(read_notes(content, password, timeout=timeout)))
         except DomainError as exc:
-            found.append(FileRead(None, exc))
+            found.append(FileRead(None, blamed(exc, timeout)))
     return found
 
 

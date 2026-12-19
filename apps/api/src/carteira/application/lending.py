@@ -19,7 +19,12 @@ from carteira.adapters.connectors.sinacor.lending import (
 from carteira.adapters.connectors.sinacor.pdf import TIMEOUT_SECONDS, extract_text
 from carteira.adapters.persistence.models import LendingSettlementRow
 from carteira.adapters.persistence.repositories import LendingRepository
-from carteira.application.brokerage_notes import BATCH_SECONDS, BatchTimeError
+from carteira.application.brokerage_notes import (
+    BATCH_SECONDS,
+    batch_late,
+    blamed,
+    file_timeout,
+)
 from carteira.application.imports import Repositories, safe_file_name
 from carteira.application.limits import require_room
 from carteira.domain.errors import DomainError
@@ -78,19 +83,14 @@ def read_files(
     started = clock()
     found: list[FileRead] = []
     for content in contents:
-        left = BATCH_SECONDS - (clock() - started)
-        if several and left <= 0:
-            late = BatchTimeError(
-                "Acabou o tempo do envio antes deste arquivo. "
-                "Envie-o de novo, com menos arquivos juntos."
-            )
-            found.append(FileRead(None, late))
+        timeout = file_timeout(BATCH_SECONDS - (clock() - started), several=several)
+        if timeout is None:
+            found.append(FileRead(None, batch_late()))
             continue
-        timeout = min(left, TIMEOUT_SECONDS) if several else TIMEOUT_SECONDS
         try:
             found.append(FileRead(read_note(content, password, timeout=timeout)))
         except DomainError as exc:
-            found.append(FileRead(None, exc))
+            found.append(FileRead(None, blamed(exc, timeout)))
     return found
 
 
