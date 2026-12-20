@@ -16,6 +16,7 @@ from carteira.domain.holdings import HoldingEntryKind
 from carteira.domain.ledger import CorporateEventKind, TradeSide
 from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.classes import AssetClass
+from carteira.domain.portfolio.rights import RightsMoveKind
 
 HEADER = [
     "Entrada/Saída",
@@ -183,7 +184,7 @@ def test_fraction_auction_is_a_sale_and_the_fraction_row_is_informative() -> Non
     assert result.skipped["Fração em Ativos"] == 1
 
 
-def test_subscription_rights_and_receipts_are_skipped() -> None:
+def test_subscription_rights_and_receipts_become_rights_moves() -> None:
     result = parse_b3_movimentacao(
         xlsx(
             [
@@ -223,7 +224,39 @@ def test_subscription_rights_and_receipts_are_skipped() -> None:
     assert result.errors == []
     assert result.trades == []
     assert result.events == []
-    assert result.skipped["Direitos e recibos de subscrição"] == 4
+    assert [(m.day.day, m.ticker, m.kind, m.quantity, m.unit_price) for m in result.rights] == [
+        (1, "XPML12", RightsMoveKind.RECEIVED, Decimal(3), None),
+        (3, "XPML12", RightsMoveKind.BOUGHT, Decimal(2), brl("1.5")),
+        (5, "XPML12", RightsMoveKind.EXERCISED, Decimal(5), None),
+        (6, "XPML13", RightsMoveKind.RECEIPT, Decimal(5), None),
+    ]
+    assert "Direitos e recibos de subscrição" not in result.skipped
+
+
+def test_rights_sales_lapses_and_unknown_rights_lines() -> None:
+    def row(direction: str, movement: str, qty: object, price: object = "-") -> list[object]:
+        return [direction, "10/03/2026", movement, "ABCB1 - BANCO ABC", BROKER, qty, price, "-"]
+
+    result = parse_b3_movimentacao(
+        xlsx(
+            row("Debito", "Cessão de Direitos", 4, 0.8),
+            row("Debito", LIQ, 1, 0.9),
+            row("Debito", "Direitos de Subscrição - Não Exercido", 2),
+            row("Debito", "Cessão de Direitos - Solicitada", 4),
+            row("Debito", LIQ, 3),
+            row("Credito", "Transferência", 5),
+            ["Debito", "11/03/2026", "Atualização", "ABCB9 - BANCO ABC", BROKER, 6, "-", "-"],
+        )
+    )
+
+    assert result.errors == []
+    assert [(m.kind, m.quantity, m.unit_price) for m in result.rights] == [
+        (RightsMoveKind.SOLD, Decimal(4), brl("0.8")),
+        (RightsMoveKind.SOLD, Decimal(1), brl("0.9")),
+        (RightsMoveKind.LAPSED, Decimal(2), None),
+        (RightsMoveKind.CONVERTED, Decimal(6), None),
+    ]
+    assert result.skipped["Direitos e recibos de subscrição"] == 3
 
 
 def test_fixed_income_rows_become_holding_movements() -> None:

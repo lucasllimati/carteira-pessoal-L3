@@ -52,6 +52,7 @@ from carteira.adapters.persistence.repositories import (
     PriceHistoryRepository,
     ReserveRepository,
     SessionRepository,
+    SubscriptionRightsRepository,
     TaxRepository,
     TickerAliasRepository,
     TwoFactorRepository,
@@ -319,6 +320,12 @@ def events(db: DbSession, portfolio_id: CurrentPortfolio) -> CorporateEventRepos
     return CorporateEventRepository(db, portfolio_id)
 
 
+def subscription_rights(
+    db: DbSession, portfolio_id: CurrentPortfolio
+) -> SubscriptionRightsRepository:
+    return SubscriptionRightsRepository(db, portfolio_id)
+
+
 def holdings(db: DbSession, portfolio_id: CurrentPortfolio) -> HoldingRepository:
     return HoldingRepository(db, portfolio_id)
 
@@ -464,6 +471,7 @@ def import_repositories(db: DbSession, portfolio_id: CurrentPortfolio) -> Reposi
         holdings=HoldingRepository(db, portfolio_id),
         audit=AuditRepository(db),
         aliases=TickerAliasRepository(db),
+        rights=SubscriptionRightsRepository(db, portfolio_id),
     )
 
 

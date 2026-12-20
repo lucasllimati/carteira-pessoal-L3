@@ -14,6 +14,7 @@ from carteira.domain.errors import DomainError
 from carteira.domain.holdings import HoldingEntry
 from carteira.domain.income import IncomeEvent
 from carteira.domain.ledger import CorporateEvent, Trade
+from carteira.domain.portfolio.rights import RightsMove
 
 MAX_TRADES_PER_USER = 50_000
 MAX_INCOME_PER_USER = 50_000
@@ -24,6 +25,8 @@ MAX_IMPORT_EXCLUSIONS_PER_USER = 100_000
 MAX_EVENTS_PER_USER = 10_000
 MAX_HOLDINGS_PER_USER = 500
 MAX_HOLDING_ENTRIES_PER_USER = 50_000
+# Movimentos de direitos e recibos de subscrição (ADR 0030).
+MAX_RIGHTS_MOVES_PER_USER = 10_000
 
 # Parte inteira de cada coluna.
 _MAX_QUANTITY = Decimal(10) ** 18
@@ -112,6 +115,17 @@ def check_event_ranges(events: Iterable[CorporateEvent]) -> None:
             raise ValueOutOfRangeError("Valores fora do intervalo aceito.")
         if not (_fits(event.quantity, _QUANTITY_PLACES) and _fits(cost, _PRICE_PLACES)):
             raise ValueOutOfRangeError("Casas decimais demais (quantidade até 10, custo até 8).")
+
+
+def check_rights_ranges(moves: Iterable[RightsMove]) -> None:
+    for move in moves:
+        if move.unit_price is not None and move.unit_price.amount <= 0:
+            raise ValueOutOfRangeError("Valores fora do intervalo aceito.")
+        price = move.unit_price.amount if move.unit_price is not None else Decimal(0)
+        if move.quantity >= _MAX_QUANTITY or price >= _MAX_UNIT_PRICE:
+            raise ValueOutOfRangeError("Valores fora do intervalo aceito.")
+        if not (_fits(move.quantity, _QUANTITY_PLACES) and _fits(price, _PRICE_PLACES)):
+            raise ValueOutOfRangeError("Casas decimais demais (quantidade até 10, preço até 8).")
 
 
 def check_entry_ranges(entries: Iterable[HoldingEntry]) -> None:

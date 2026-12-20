@@ -10,6 +10,7 @@ from carteira.domain.holdings import HoldingEntry
 from carteira.domain.income import IncomeEvent
 from carteira.domain.ledger import CorporateEvent, Trade, TradeSide
 from carteira.domain.portfolio.classes import AssetClass
+from carteira.domain.portfolio.rights import RightsMove
 
 # Limites contra números absurdos (evitam overflow e valores sem sentido financeiro).
 MAX_SIGNIFICANT_DIGITS = 20
@@ -45,6 +46,8 @@ class ParseResult:
     income: list[IncomeEvent] = field(default_factory=list)
     events: list[CorporateEvent] = field(default_factory=list)
     fixed_income: list[FixedIncomeMovement] = field(default_factory=list)
+    # Direitos e recibos de subscrição (só o extrato de Movimentação; ADR 0030).
+    rights: list[RightsMove] = field(default_factory=list)
     # Linhas ignoradas de propósito, por tipo (rótulo como aparece no arquivo).
     skipped: dict[str, int] = field(default_factory=dict)
     # Linha do arquivo de cada negociação/evento (quando o leitor informa), para
@@ -54,7 +57,7 @@ class ParseResult:
 
     def clear(self) -> None:
         """Descarta o que foi lido (falha no meio da leitura do arquivo)."""
-        for items in (self.trades, self.income, self.events, self.fixed_income):
+        for items in (self.trades, self.income, self.events, self.fixed_income, self.rights):
             items.clear()
         self.skipped.clear()
         self.trade_lines.clear()
