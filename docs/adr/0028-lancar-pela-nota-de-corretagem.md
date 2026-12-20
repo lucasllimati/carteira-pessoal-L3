@@ -14,7 +14,7 @@
 ## Decisão
 
 - **Folga de datas** (`domain/brokerage.py`, `NEAR_DAYS = 5` dias corridos):
-  - o casamento procura primeiro no dia exato;
+  - o casamento procura primeiro no dia exato, cada linha sozinha e depois as que faltam somadas (a B3 junta as compras do dia); só então vem a folga, de novo linha sozinha e depois somadas. Assim a soma do dia não perde uma linha para um lançamento de outro dia, que costuma ser de outra nota (correção de 2026-12-19);
   - sem candidato, aceita lançamentos até 5 dias antes ou depois do dia que o lançamento representa (`Match.near`);
   - fora do dia exato, a linha casa sozinha só quando a nota traz o código (FII) ou o código já é conhecido; sem o código, o lançamento é só oferecido e a pessoa confirma.
 - **Lançar pela nota:**
