@@ -1277,9 +1277,12 @@ export const getValueHistory = (
   currency: CurrencyCode,
   assetClass: AssetClass | null,
   quotes: boolean,
+  /** Só um ativo (a tela do ativo). */
+  ticker?: string,
 ) => {
   const params = new URLSearchParams({ currency });
   if (assetClass) params.set("asset_class", assetClass);
+  if (ticker) params.set("ticker", ticker);
   if (quotes) params.set("quotes", "true");
   return request<ValueHistory>(`/portfolio/value-history?${params.toString()}`);
 };

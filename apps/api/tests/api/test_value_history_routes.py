@@ -162,6 +162,21 @@ def test_filter_by_class_and_currency(
     assert bad.status_code == 422
 
 
+def test_filter_by_one_asset(api: TestClient, fakes: tuple[FakeHistory, FakeQuotes]) -> None:
+    login_with_portfolio(api)
+
+    itsa = by_date(series(api, "quotes=true&ticker=itsa4"))
+
+    assert (itsa["2026-02-27"]["invested"], itsa["2026-02-27"]["market_value"]) == (
+        "1000.00",
+        "1100.00",
+    )
+    assert series(api, "quotes=true&ticker=PETR4") == []
+    assert series(api, "quotes=true&ticker=MXRF11&asset_class=acoes") == []
+    bad = api.get("/portfolio/value-history?ticker=n%C3%A3o%20vale", headers=WEB)
+    assert bad.status_code == 422
+
+
 def test_each_point_has_the_new_money_so_far(
     api: TestClient, fakes: tuple[FakeHistory, FakeQuotes]
 ) -> None:
@@ -236,6 +251,7 @@ def test_another_user_never_sees_my_series(
     api.post("/auth/register", json={"email": "bia@example.com", "password": PASSWORD}, headers=WEB)
 
     assert series(api) == []
+    assert series(api, "quotes=true&ticker=ITSA4") == []
 
 
 def test_position_shows_the_quote_against_the_average_cost(
