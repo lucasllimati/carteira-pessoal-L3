@@ -124,6 +124,8 @@
 | `domain/test_income_issues.py` | Avisos de provento da central: por cota sem cotas, extrato que bate ou não com a data com e, sem ela, por qualquer posição dos 45 dias até o pagamento (compra depois da data com não vira aviso; quantidade só de antes da janela vira). |
 | `domain/test_asset_history.py` | Histórico do ativo: posição e preço médio depois de cada passo, provento comparado na data com ou no pagamento, resultado da venda, evento de subscrição, venda de tudo sem preço médio e outros ativos fora. |
 | `api/test_asset_history_routes.py` | `GET /portfolio/assets/{ticker}/history`: posição depois de cada compra, provento com a quantidade paga e a da carteira (e sem quantidade = nulo), ativo sem nada = 404, código inválido = 422, ativo de outra pessoa = 404 e sem login = 401. |
+| `domain/test_subscription_rights.py` | Posição de direitos e recibos: recebido, comprado e exercido; conversão do código principal baixa o recibo (não antes dele, nem duas vezes com a baixa explícita); venda e não exercido nunca abaixo de zero; venda sem preço. |
+| `api/test_subscription_rights_routes.py` | `GET /portfolio/rights` e o extrato: direitos à parte da carteira, conversão e reenvio sem repetir, desfazer a importação apaga, por pessoa e por carteira, sem login = 401. |
 | `domain/test_income_check.py` | Conferência dos proventos: sem diferença, tolerância, faltando e sobrando, par pela data com, mesmo pagamento somado, sem posição nada esperado, data-ex antes do período só como par, outros tipos e ativos ignorados, esperado pela quantidade na véspera. Par certo: FII mensal sim; ação sem data com (valores trocados), JCP, disputa e longe da data-ex não; histórico longo em tempo curto. |
 | `domain/test_income_estimates.py` | Estimado pelo histórico: data com (véspera útil) e qual estimado um provento real cobre (pela data com, pelo pagamento, dois tipos no mesmo dia, longe demais). |
 | `domain/test_ledger.py` | Validações de `Trade`/`Split`, conversão de `side`, datas. |
@@ -165,6 +167,7 @@ Regras completas: `.claude/rules/testing.md`.
 
 `test_anonymize_note.py` cobre o `scripts/anonymize_note.py` (texto sintético, sem PDF).
 | `test_dev_script.py` | Quando o `scripts/dev.py` faz backup antes de migrar. |
+| `test_sharding.py` | A divisão da suíte entre as máquinas da CI (`PYTEST_SHARD=N/TOTAL`): todo arquivo num grupo só, pesos parecidos, mesma divisão para a mesma entrada, valor inválido recusado. |
 | `test_sync_main_script.py` | O que o `scripts/sync_main.py` apaga depois do merge e o que mantém (main, PR aberto, nunca enviada, commit fora da main, worktree alterado). |
 
-**Velocidade:** o `conftest.py` troca o hasher de senha por um Argon2id barato em toda a sessão (`_cheap_password_hashing`); o teste que confere os parâmetros de produção usa `real_password_hashing`. Em paralelo: `uv run pytest -n auto` (pytest-xdist; cada processo sobe o próprio PostgreSQL), como na CI.
+**Velocidade:** o `conftest.py` troca o hasher de senha por um Argon2id barato em toda a sessão (`_cheap_password_hashing`); o teste que confere os parâmetros de produção usa `real_password_hashing`. Em paralelo: `uv run pytest -n auto` (pytest-xdist; cada processo sobe o próprio PostgreSQL), como na CI. Na CI o PR divide a suíte em 4 máquinas: com `PYTEST_SHARD=2/4` o `conftest.py` roda só a 2ª parte, dividida por arquivo e pesando 20× o teste que usa o banco (`shard_files`); sem a variável roda tudo. Para repetir uma parte localmente: `PYTEST_SHARD=2/4 uv run pytest -n auto`.

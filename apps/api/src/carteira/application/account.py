@@ -27,6 +27,7 @@ from carteira.adapters.persistence.repositories import (
     LendingRepository,
     ReserveRepository,
     SessionRepository,
+    SubscriptionRightsRepository,
     TaxRepository,
     TickerAliasRepository,
     TwoFactorRepository,
@@ -94,7 +95,8 @@ EXPORT_FORMAT: Final = "carteira-export"
 #      `previous_quantity`, `applied_quantity`, `previous_price`, `applied_price`) e as linhas
 #      que ficaram sem aplicar (`brokerage_notes[].left_out` e `rights_left_out`; ADR 0028).
 # v40: + códigos agrupados à mão nos proventos (`asset_groups`: código → principal; ADR 0029).
-EXPORT_VERSION: Final = 40
+# v41: + movimentos de direitos e recibos de subscrição (`subscription_rights`; ADR 0030).
+EXPORT_VERSION: Final = 41
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -143,6 +145,7 @@ class AccountData:
     contribution_plans: ContributionPlanRepository
     shares: ShareRepository
     passkeys: PasskeyRepository
+    rights: SubscriptionRightsRepository
 
 
 def _notes_export(notes: BrokerageNoteRepository, user_id: uuid.UUID) -> list[JsonValue]:
@@ -442,6 +445,20 @@ def _holdings_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonVal
                 "created_at": row.created_at.isoformat(),
             }
             for row in data.holdings.entry_rows(user_id)
+        ],
+        "subscription_rights": [
+            {
+                "id": str(row.id),
+                "portfolio_id": str(row.portfolio_id),
+                "import_id": str(row.import_id),
+                "move_date": row.move_date.isoformat(),
+                "ticker": row.ticker,
+                "kind": row.kind,
+                "quantity": str(row.quantity),
+                "unit_price": None if row.unit_price is None else str(row.unit_price),
+                "created_at": row.created_at.isoformat(),
+            }
+            for row in data.rights.list_rows(user_id)
         ],
         "financial_goals": [
             {

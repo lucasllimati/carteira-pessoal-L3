@@ -28,6 +28,7 @@ const COUNT_LABEL: Record<ImportCountKind, string> = {
   events: "eventos",
   income: "proventos",
   fixed_income: "renda fixa",
+  rights: "direitos e recibos de subscrição",
 };
 
 const dateTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });

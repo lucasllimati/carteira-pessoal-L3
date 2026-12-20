@@ -5,6 +5,8 @@ principal nos totais de proventos (HGLG13 → HGLG11), sem virar o mesmo código
 inclusive posição, preço médio e IR. O agrupamento só soma os proventos na visão; cada
 código continua separado no extrato, no detalhe e no IRPF.
 
+- `code_parts` (raiz e final) e `rights_target` (o código que o direito vira pelo
+  final), usados também pela posição de direitos (ADR 0030).
 - `is_rights_code`: código de direito (1 e 2 nas ações, 12 nos FIIs) ou recibo de
   subscrição (9 e 10 nas ações, 13 a 15 nos FIIs), pelo final do código B3.
 - `parents`: para cada código que se junta a outro, o principal. Automático pela raiz
@@ -47,6 +49,19 @@ class InvalidGroupError(DomainError):
 def _split(code: str) -> tuple[str, str] | None:
     match = _B3_CODE.fullmatch(code)
     return (match.group(1), match.group(2)) if match else None
+
+
+def code_parts(code: str) -> tuple[str, str] | None:
+    """(raiz, final) de um código B3 ("HGLG13" → ("HGLG", "13")); None se não for."""
+    return _split(code)
+
+
+def rights_target(code: str) -> str | None:
+    """O código que o direito ou recibo vira pelo final (HGLG13 → HGLG11), ou None."""
+    parts = _split(code)
+    if parts is None or parts[1] not in _RIGHTS_TARGET:
+        return None
+    return parts[0] + _RIGHTS_TARGET[parts[1]]
 
 
 def is_rights_code(code: str) -> bool:

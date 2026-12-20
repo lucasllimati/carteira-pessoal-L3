@@ -67,6 +67,7 @@ from carteira.adapters.persistence.models import (
     RecoveryCodeRow,
     ReserveGoalRow,
     SessionRow,
+    SubscriptionRightRow,
     TaxOpeningLossRow,
     TickerAliasRow,
     TradeRow,
@@ -85,6 +86,7 @@ from carteira.domain.ledger import (
     TradeSide,
 )
 from carteira.domain.money import Currency, Money
+from carteira.domain.portfolio.rights import RightsMove, RightsMoveKind
 from carteira.domain.ticker_alias import resolve
 
 logger = logging.getLogger(__name__)
@@ -355,6 +357,7 @@ _ScopedTable = (
     | type[CorporateEventRow]
     | type[HoldingRow]
     | type[HoldingEntryRow]
+    | type[SubscriptionRightRow]
 )
 
 
@@ -637,7 +640,13 @@ class LedgerRepository(_PortfolioScoped):
 
     def count_of_import(self, user_id: uuid.UUID, import_id: uuid.UUID) -> int:
         """Quantas linhas da importação estão na carteira hoje, de todos os tipos."""
-        tables = (TradeRow, CorporateEventRow, IncomeEventRow, HoldingEntryRow)
+        tables = (
+            TradeRow,
+            CorporateEventRow,
+            IncomeEventRow,
+            HoldingEntryRow,
+            SubscriptionRightRow,
+        )
         return sum(
             self._session.scalar(
                 select(func.count())
@@ -2627,6 +2636,91 @@ class CorporateEventRepository(_PortfolioScoped):
                 self._owned(CorporateEventRow, user_id), CorporateEventRow.id == event_id
             )
         )
+
+
+class SubscriptionRightsRepository(_PortfolioScoped):
+    """Movimentos de direitos e recibos de subscrição (ADR 0030), fora do ledger."""
+
+    def list_moves(self, user_id: uuid.UUID) -> list[RightsMove]:
+        return [to_rights_move(row) for row in self.list_rows(user_id)]
+
+    def list_rows(self, user_id: uuid.UUID) -> Sequence[SubscriptionRightRow]:
+        return self._session.scalars(
+            select(SubscriptionRightRow)
+            .where(self._owned(SubscriptionRightRow, user_id))
+            .order_by(
+                SubscriptionRightRow.move_date,
+                SubscriptionRightRow.created_at,
+                SubscriptionRightRow.id,
+            )
+        ).all()
+
+    def count(self, user_id: uuid.UUID) -> int:
+        """Para o teto (`application/limits.py`): conta a pessoa inteira, todas as carteiras."""
+        return (
+            self._session.scalar(
+                select(func.count())
+                .select_from(SubscriptionRightRow)
+                .where(SubscriptionRightRow.user_id == user_id)
+            )
+            or 0
+        )
+
+    def existing_keys(self, user_id: uuid.UUID, keys: Sequence[str]) -> set[str]:
+        """Das chaves pedidas, as que já estão nesta carteira (em lotes)."""
+        found: set[str] = set()
+        for start in range(0, len(keys), INSERT_BATCH_SIZE):
+            found.update(
+                self._session.scalars(
+                    select(SubscriptionRightRow.dedupe_key).where(
+                        self._owned(SubscriptionRightRow, user_id),
+                        SubscriptionRightRow.dedupe_key.in_(
+                            keys[start : start + INSERT_BATCH_SIZE]
+                        ),
+                    )
+                )
+            )
+        return found
+
+    def add(
+        self, user_id: uuid.UUID, import_id: uuid.UUID, moves: Sequence[tuple[RightsMove, str]]
+    ) -> int:
+        """(movimento, chave); ignora chaves que já existem nesta carteira. Devolve os novos."""
+        rows = [
+            {
+                "id": uuid.uuid4(),
+                "user_id": user_id,
+                "portfolio_id": self._target,
+                "import_id": import_id,
+                "move_date": move.day,
+                "ticker": move.ticker,
+                "kind": move.kind.value,
+                "quantity": move.quantity,
+                "unit_price": None if move.unit_price is None else move.unit_price.amount,
+                "dedupe_key": key,
+            }
+            for move, key in moves
+        ]
+        inserted = 0
+        for start in range(0, len(rows), INSERT_BATCH_SIZE):
+            statement = (
+                insert(SubscriptionRightRow)
+                .values(rows[start : start + INSERT_BATCH_SIZE])
+                .on_conflict_do_nothing(index_elements=["portfolio_id", "dedupe_key"])
+                .returning(SubscriptionRightRow.id)
+            )
+            inserted += len(self._session.scalars(statement).all())
+        return inserted
+
+
+def to_rights_move(row: SubscriptionRightRow) -> RightsMove:
+    return RightsMove(
+        day=row.move_date,
+        ticker=row.ticker,
+        kind=RightsMoveKind(row.kind),
+        quantity=row.quantity,
+        unit_price=None if row.unit_price is None else Money(row.unit_price, Currency.BRL),
+    )
 
 
 class HoldingRepository(_PortfolioScoped):

@@ -40,6 +40,7 @@ from carteira.adapters.persistence.repositories import (
     HoldingRepository,
     IncomeRepository,
     LedgerRepository,
+    SubscriptionRightsRepository,
     TickerAliasRepository,
 )
 from carteira.application.asset_settings import forget_orphans
@@ -48,6 +49,7 @@ from carteira.application.dedupe import (
     holding_entry_fields,
     income_fields,
     keys_in_order,
+    rights_fields,
     trade_fields,
 )
 from carteira.application.income import drop_estimates
@@ -56,10 +58,12 @@ from carteira.application.limits import (
     MAX_HOLDING_ENTRIES_PER_USER,
     MAX_HOLDINGS_PER_USER,
     MAX_INCOME_PER_USER,
+    MAX_RIGHTS_MOVES_PER_USER,
     MAX_TRADES_PER_USER,
     check_entry_ranges,
     check_event_ranges,
     check_income_ranges,
+    check_rights_ranges,
     check_trade_ranges,
     require_room,
 )
@@ -77,6 +81,7 @@ from carteira.domain.income import IncomeEvent
 from carteira.domain.ledger import CorporateEvent, LedgerEntry, Trade
 from carteira.domain.money import Currency
 from carteira.domain.portfolio.position import apply_candidates, build_portfolio
+from carteira.domain.portfolio.rights import RightsMove
 from carteira.domain.portfolio.trading_costs import trading_costs
 
 STATEMENT_SOURCES = frozenset({"b3_movimentacao"})
@@ -96,7 +101,7 @@ class ImportInUseError(DomainError):
 
 @dataclass(frozen=True, slots=True)
 class ImportCount:
-    kind: str  # "trades", "events", "income" ou "fixed_income"
+    kind: str  # "trades", "events", "income", "fixed_income" ou "rights"
     read: int
     inserted: int
 
@@ -127,6 +132,7 @@ class Repositories:
     holdings: HoldingRepository
     audit: AuditRepository
     aliases: TickerAliasRepository
+    rights: SubscriptionRightsRepository
 
 
 def dedupe_keys(trades: Sequence[Trade]) -> list[str]:
@@ -135,6 +141,10 @@ def dedupe_keys(trades: Sequence[Trade]) -> list[str]:
 
 def income_dedupe_keys(events: Sequence[IncomeEvent]) -> list[str]:
     return keys_in_order(income_fields(event) for event in events)
+
+
+def rights_keys(moves: Sequence[RightsMove]) -> list[str]:
+    return keys_in_order(rights_fields(move) for move in moves)
 
 
 def event_dedupe_keys(events: Sequence[CorporateEvent]) -> list[str]:
@@ -169,7 +179,13 @@ def ledger_file_name(raw: str) -> str:
 
 
 def _total_read(parsed: ParseResult) -> int:
-    return len(parsed.trades) + len(parsed.events) + len(parsed.income) + len(parsed.fixed_income)
+    return (
+        len(parsed.trades)
+        + len(parsed.events)
+        + len(parsed.income)
+        + len(parsed.fixed_income)
+        + len(parsed.rights)
+    )
 
 
 def import_file(
@@ -292,6 +308,14 @@ def _action(existing: ImportRow | None) -> str:
     return "import.created" if existing is None else "import.restored"
 
 
+def _check_statement_ranges(parsed: ParseResult) -> None:
+    check_trade_ranges(parsed.trades)
+    check_income_ranges(parsed.income)
+    check_event_ranges(parsed.events)
+    check_entry_ranges(m.entry for m in parsed.fixed_income)
+    check_rights_ranges(parsed.rights)
+
+
 def _import_statement(  # noqa: PLR0917 - etapa interna de import_file
     repos: Repositories,
     user_id: uuid.UUID,
@@ -306,10 +330,7 @@ def _import_statement(  # noqa: PLR0917 - etapa interna de import_file
     if total == 0:
         first = parsed.errors[0].message if parsed.errors else "Arquivo vazio."
         raise EmptyImportError(f"Nada reconhecido no extrato. {first}")
-    check_trade_ranges(parsed.trades)
-    check_income_ranges(parsed.income)
-    check_event_ranges(parsed.events)
-    check_entry_ranges(m.entry for m in parsed.fixed_income)
+    _check_statement_ranges(parsed)
     repo = repos.ledger
     file_hash = hashlib.sha256(content).hexdigest()
     safe_name = ledger_file_name(file_name)
@@ -331,6 +352,14 @@ def _import_statement(  # noqa: PLR0917 - etapa interna de import_file
     existing = repo.find_import_by_hash(user_id, file_hash)
     if existing is not None:
         if not freed_trades and not freed_income:
+            backfilled = _store_rights(repos, user_id, existing.id, parsed.rights)
+            if backfilled:
+                repos.audit.record(
+                    user_id,
+                    "import.rights_added",
+                    f"{existing.file_name}: {backfilled} movimento(s) de direitos de subscrição",
+                )
+                return _rights_backfilled(existing, source, total, parsed, backfilled)
             return _already_imported(
                 existing.id,
                 existing.file_name,
@@ -342,7 +371,7 @@ def _import_statement(  # noqa: PLR0917 - etapa interna de import_file
             )
         # Arquivo já importado: só as linhas pedidas de volta são candidatas. Evento e renda
         # fixa que a pessoa apagou depois não voltam de carona.
-        parsed = replace(parsed, events=[], event_lines=[], fixed_income=[])
+        parsed = replace(parsed, events=[], event_lines=[], fixed_income=[], rights=[])
     only_trades = None if existing is None else freed_trades
     only_income = None if existing is None else freed_income
     trades_in = len(parsed.trades) if only_trades is None else len(only_trades)
@@ -376,7 +405,8 @@ def _import_statement(  # noqa: PLR0917 - etapa interna de import_file
     refused = freed_trades.intersection(positions.rejected_keys)
     repo.exclude_lines(user_id, "trade", sorted(refused))
     fixed = _store_fixed_income(repos, user_id, row.id, parsed.fixed_income)
-    inserted = income + positions.trades + positions.events + fixed
+    rights = _store_rights(repos, user_id, row.id, parsed.rights)
+    inserted = income + positions.trades + positions.events + fixed + rights
     row.trades_inserted = inserted if existing is None else repo.count_of_import(user_id, row.id)
     excluded = still_excluded()
     read = total if existing is None else trades_in + income_in
@@ -384,7 +414,8 @@ def _import_statement(  # noqa: PLR0917 - etapa interna de import_file
         user_id,
         _action(existing),
         f"{row.file_name}: {positions.trades} lançamento(s), {positions.events} evento(s), "
-        f"{income} provento(s), {fixed} movimento(s) de renda fixa"
+        f"{income} provento(s), {fixed} movimento(s) de renda fixa, "
+        f"{rights} de direitos de subscrição"
         + (f", {replaced} estimado(s) substituído(s)" if replaced else ""),
     )
     return ImportResult(
@@ -404,6 +435,8 @@ def _import_statement(  # noqa: PLR0917 - etapa interna de import_file
             ImportCount("events", len(parsed.events), positions.events),
             ImportCount("income", income_in, income),
             ImportCount("fixed_income", len(parsed.fixed_income), fixed),
+            # Só aparece quando o extrato tem direitos ou recibos (ADR 0030).
+            *((ImportCount("rights", len(parsed.rights), rights),) if parsed.rights else ()),
         ),
         skipped=tuple(sorted(parsed.skipped.items(), key=lambda item: (-item[1], item[0]))),
         notes=_statement_notes(parsed, positions),
@@ -624,6 +657,48 @@ def _store_fixed_income(
     return len(repos.holdings.add_entries(user_id, import_id, new))
 
 
+def _store_rights(
+    repos: Repositories, user_id: uuid.UUID, import_id: uuid.UUID, moves: list[RightsMove]
+) -> int:
+    """Movimentos de direitos (ADR 0030), sem repetir: valem também para um extrato já
+    importado antes de a carteira guardá-los (o mesmo arquivo de novo os traz)."""
+    if not moves:
+        return 0
+    keys = rights_keys(moves)
+    known = repos.rights.existing_keys(user_id, keys)
+    new = [(move, key) for move, key in zip(moves, keys, strict=True) if key not in known]
+    if not new:
+        return 0
+    require_room(repos.rights.count(user_id), len(new), MAX_RIGHTS_MOVES_PER_USER)
+    return repos.rights.add(user_id, import_id, new)
+
+
+def _rights_backfilled(
+    existing: ImportRow, source: str, total: int, parsed: ParseResult, inserted: int
+) -> ImportResult:
+    """Extrato já importado que trouxe só os direitos e recibos que faltavam."""
+    existing.trades_inserted += inserted
+    return ImportResult(
+        import_id=existing.id,
+        source=source,
+        kind="statement",
+        file_name=existing.file_name,
+        trades_read=total,
+        inserted=inserted,
+        duplicates=total - inserted,
+        already_imported=False,
+        errors=tuple(parsed.errors),
+        breakdown=(ImportCount("rights", len(parsed.rights), inserted),),
+        notes=(_RIGHTS_NOTE,),
+    )
+
+
+_RIGHTS_NOTE = (
+    "Direitos e recibos de subscrição aparecem em Posições, à parte: não entram no preço "
+    "médio, na alocação nem no imposto."
+)
+
+
 def _statement_notes(parsed: ParseResult, positions: _PositionsOutcome) -> tuple[str, ...]:
     notes: list[str] = []
     if positions.pending_costs:
@@ -637,6 +712,8 @@ def _statement_notes(parsed: ParseResult, positions: _PositionsOutcome) -> tuple
             "O extrato não traz corretagem nem emolumentos e usa a data de liquidação: "
             "o preço médio fica sem esses custos."
         )
+    if parsed.rights:
+        notes.append(_RIGHTS_NOTE)
     closes = sum(1 for m in parsed.fixed_income if m.entry.kind is HoldingEntryKind.CLOSE)
     if closes:
         notes.append(
