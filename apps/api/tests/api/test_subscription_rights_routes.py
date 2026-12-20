@@ -119,11 +119,14 @@ def test_sending_an_imported_statement_again_adds_only_the_missing_rights(
     api: TestClient, engine: Engine
 ) -> None:
     sign_up(api)
-    first = send(api, statement())
+    # Os mesmos bytes nas duas vezes: o openpyxl grava a hora de criação no arquivo, e dois
+    # `statement()` em segundos diferentes dariam outro hash (outra importação).
+    content = statement()
+    first = send(api, content)
     with engine.begin() as connection:  # como antes da 0058: o extrato sem os direitos
         connection.execute(text("DELETE FROM subscription_rights WHERE ticker = 'XPML13'"))
 
-    again = send(api, statement())
+    again = send(api, content)
 
     assert (again["already_imported"], again["import_id"], again["inserted"]) == (
         False,
