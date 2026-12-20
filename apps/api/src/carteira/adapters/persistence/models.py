@@ -353,6 +353,20 @@ class TickerAliasRow(_Timestamps, Base):
     new_ticker: Mapped[str] = mapped_column(String(12))
 
 
+class AssetGroupRow(_Timestamps, Base):
+    """Código agrupado à mão (ADR 0029): nos totais de proventos, `ticker` conta com
+    `parent_ticker`; `parent_ticker` igual a `ticker` = fica separado do automático. Por
+    pessoa; vale em todas as carteiras. Só a visão muda: nada no ledger é alterado."""
+
+    __tablename__ = "asset_groups"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    ticker: Mapped[str] = mapped_column(String(12), primary_key=True)
+    parent_ticker: Mapped[str] = mapped_column(String(12))
+
+
 class AllocationTargetRow(_Timestamps, Base):
     """Meta (%) de uma classe dentro do patrimônio de uma moeda."""
 

@@ -70,6 +70,7 @@ def test_filters_change_totals_groups_and_series(api: TestClient) -> None:
         "monthly_average": "20.00",
         "share_pct": "100.00",
         "months_paid": 2,
+        "parts": [],
     }
     assert body["available_tickers"] == ["HGLG11", "ITSA4"]
 

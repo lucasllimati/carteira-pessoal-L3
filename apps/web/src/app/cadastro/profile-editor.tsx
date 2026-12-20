@@ -14,6 +14,7 @@ import { parseProfilesCsv, profilesCsv } from "@/lib/profile-csv";
 import { count } from "@/lib/plural";
 import { formatCnpj } from "@/lib/cnpj";
 
+import { AssetGroups } from "./asset-groups";
 import { TickerAliases } from "./ticker-aliases";
 import { BTN_PRIMARY, BTN_SECONDARY } from "@/components/ui";
 import { EmptyState } from "@/components/card";
@@ -459,6 +460,7 @@ export function ProfileEditor({
         </ul>
       )}
       <TickerAliases onChanged={reload} />
+      <AssetGroups />
       <datalist id={`${listId}-setor`}>
         {known((i) => i.sector, FII_SECTORS).map((v) => (
           <option key={v} value={v} />

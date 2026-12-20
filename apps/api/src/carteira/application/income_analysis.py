@@ -15,17 +15,23 @@ Tudo em Decimal, por moeda (nunca soma moedas diferentes):
   dividida pelos meses desde o primeiro provento filtrado da moeda, no máximo 12. Mês
   antes do primeiro provento fica sem média (não é zero: ainda não havia o que medir).
 
+Com `groups` (código → principal, ADR 0029), o direito ou recibo conta como o principal
+em tudo (filtro, classe, setor e por ativo); "por ativo" traz em `parts` quanto cada
+código do grupo pagou no período.
+
 As opções dos filtros (`available_*`) listam tudo o que tem provento, em qualquer
 período, para a pessoa poder trocar de filtro sem ficar presa ao resultado atual.
 """
 
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import Decimal, localcontext
 from typing import Literal
 
+from carteira.application.asset_groups import CodePart, income_parts
+from carteira.domain.asset_group import grouped
 from carteira.domain.calendar import YearMonth, month_range
 from carteira.domain.errors import DomainError
 from carteira.domain.income import IncomeEvent
@@ -85,6 +91,7 @@ class IncomeGroup:
     monthly_average: Money
     share: Decimal  # fração do total da moeda (0 a 1)
     months_paid: int
+    parts: tuple[CodePart, ...] = ()  # só por ativo, num grupo de códigos (ADR 0029)
 
 
 @dataclass(frozen=True, slots=True)
@@ -207,6 +214,7 @@ def analyze_income(
     *,
     sectors: Mapping[str, str] | None = None,
     split: Split | None = None,
+    groups: Mapping[str, str] | None = None,
 ) -> IncomeAnalysis:
     """`today`: só o que já foi recebido (pagamento até essa data). `sectors`: de
     `resolve_sectors`."""
@@ -215,7 +223,9 @@ def analyze_income(
     if _months_between(filters.start, filters.end) > MAX_MONTHS:
         raise InvalidPeriodError(f"Escolha um período de até {MAX_MONTHS // 12} anos.")
     months = list(month_range(filters.start, filters.end))
-    every = [e for e in events if today is None or e.pay_date <= today]
+    mapping = groups or {}
+    originals = [e for e in events if today is None or e.pay_date <= today]
+    every = grouped(originals, mapping)
 
     def sector_of(event: IncomeEvent) -> str:
         return (sectors or {}).get(event.ticker, NO_SECTOR)
@@ -234,11 +244,15 @@ def analyze_income(
             and (not filters.sectors or sector_of(event) in filters.sectors)
         )
 
+    def in_period(event: IncomeEvent) -> bool:
+        return filters.start <= YearMonth.from_date(event.pay_date) <= filters.end
+
     filtered = [event for event in every if matches(event)]
-    chosen = [
-        event
-        for event in filtered
-        if filters.start <= YearMonth.from_date(event.pay_date) <= filters.end
+    chosen = [event for event in filtered if in_period(event)]
+    picked = [
+        original
+        for original, event in zip(originals, every, strict=True)
+        if matches(event) and in_period(event)
     ]
     totals: dict[Currency, Decimal] = defaultdict(Decimal)
     per_month: dict[tuple[YearMonth, Currency], Decimal] = defaultdict(Decimal)
@@ -265,7 +279,9 @@ def analyze_income(
         by_kind=_groups(chosen, key_of["kind"], totals, count),
         by_class=_groups(chosen, key_of["class"], totals, count),
         by_sector=_groups(chosen, sector_of, totals, count),
-        by_ticker=_groups(chosen, lambda e: e.ticker, totals, count),
+        by_ticker=_with_parts(
+            _groups(chosen, lambda e: e.ticker, totals, count), income_parts(picked, mapping)
+        ),
         available_kinds=sorted({e.kind.value for e in every}),
         available_classes=sorted({_class_of(e, classes) for e in every}),
         available_tickers=sorted({e.ticker for e in every}),
@@ -273,6 +289,14 @@ def analyze_income(
         rolling_average=_rolling(filtered, months),
         month_split=_month_split(chosen, key_of[split]) if split else [],
     )
+
+
+def _with_parts(
+    groups: list[IncomeGroup], parts: Mapping[tuple[str, Currency], list[CodePart]]
+) -> list[IncomeGroup]:
+    return [
+        replace(group, parts=tuple(parts.get((group.key, group.currency), ()))) for group in groups
+    ]
 
 
 def _rolling(events: Sequence[IncomeEvent], months: Sequence[YearMonth]) -> list[RollingAverage]:

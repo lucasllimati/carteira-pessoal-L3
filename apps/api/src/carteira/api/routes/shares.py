@@ -35,6 +35,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from carteira.adapters.persistence.db import transaction
 from carteira.adapters.persistence.finance import FinanceRepository
 from carteira.adapters.persistence.repositories import (
+    AssetGroupRepository,
     AssetRepository,
     HoldingRepository,
     IncomeRepository,
@@ -60,6 +61,7 @@ from carteira.api.routes.portfolio import build_portfolio_response, get_quote_pr
 from carteira.api.throttle import MAX_FAILURES, LoginThrottle
 from carteira.application import imports
 from carteira.application import shares as cases
+from carteira.application.asset_groups import income_groups
 from carteira.application.finance.summary import shared_month
 from carteira.application.holdings import list_holdings
 from carteira.application.portfolios import PortfolioNotFoundError
@@ -349,14 +351,19 @@ def _build_view(
         state = imports.load_portfolio(ledger, owner)
     except DomainError as exc:  # pragma: no cover - o ledger é validado em cada importação
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
-    overview = build_overview(ledger, income, owner, today)
+    groups = AssetGroupRepository(db)
+    overview = build_overview(ledger, income, groups, owner, today)
+    events = tuple(income.list_events(owner))
+    codes = {event.ticker for event in events} | set(state.state.positions)
     portfolio = build_portfolio_response(
         state,
         quotes=quotes,
         provider=provider,
         class_overrides=AssetRepository(db).classes(owner),
         holdings=list_holdings(HoldingRepository(db, access.portfolio_id), owner),
-        metrics=MetricsInput(income_events=tuple(income.list_events(owner)), today=today),
+        metrics=MetricsInput(
+            income_events=events, today=today, groups=income_groups(groups, owner, codes)
+        ),
     )
     return SharedViewOut(
         portfolio_name=access.portfolio_name,

@@ -25,6 +25,7 @@ from carteira.adapters.market_data.b3_income import B3IncomeProvider
 from carteira.adapters.persistence.db import transaction
 from carteira.adapters.persistence.portfolios import PortfolioRepository
 from carteira.adapters.persistence.repositories import (
+    AssetGroupRepository,
     AssetProfileRepository,
     AssetRepository,
     AuditRepository,
@@ -35,6 +36,7 @@ from carteira.api.deps import (
     CurrentUserId,
     PortfolioHeader,
     Today,
+    asset_groups,
     asset_profiles,
     assets,
     audit,
@@ -60,6 +62,7 @@ from carteira.application import income_auto as auto_cases
 from carteira.application import income_check as check_cases
 from carteira.application import income_estimates as estimate_cases
 from carteira.application.allocation import resolve_classes
+from carteira.application.asset_groups import CodePart, income_groups
 from carteira.application.imports import load_portfolio
 from carteira.domain.calendar import YearMonth
 from carteira.domain.errors import DomainError
@@ -76,6 +79,7 @@ Income = Annotated[IncomeRepository, Depends(income)]
 Audit = Annotated[AuditRepository, Depends(audit)]
 Assets = Annotated[AssetRepository, Depends(assets)]
 Profiles = Annotated[AssetProfileRepository, Depends(asset_profiles)]
+Groups = Annotated[AssetGroupRepository, Depends(asset_groups)]
 # Até 50 valores por filtro repetido (?kind=...&kind=...), cada um no formato do campo:
 # consulta de tamanho limitado e nada fora dos tipos, classes e tickers conhecidos.
 KindName = Literal["dividendo", "jcp", "rendimento", "outro"]
@@ -182,12 +186,23 @@ class MonthIncomeOut(BaseModel):
     amount: str
 
 
+class CodePartOut(BaseModel):
+    ticker: str
+    total: str
+
+
+def _parts_out(parts: tuple[CodePart, ...]) -> list[CodePartOut]:
+    return [CodePartOut(ticker=part.ticker, total=money_out(part.total)) for part in parts]
+
+
 class TickerIncomeOut(BaseModel):
     ticker: str
     currency: str
     last_12_months: str
     total: str
     yield_on_cost: str | None
+    # Direitos e recibos agrupados no principal (ADR 0029): quanto cada código pagou.
+    parts: list[CodePartOut] = []
 
 
 class AnnouncedOut(BaseModel):
@@ -248,6 +263,7 @@ class GroupOut(BaseModel):
     monthly_average: str
     share_pct: str
     months_paid: int
+    parts: list[CodePartOut] = []  # só por ativo, num grupo de códigos (ADR 0029)
 
 
 class RollingOut(BaseModel):
@@ -294,6 +310,7 @@ def _group_out(group: analysis_cases.IncomeGroup) -> GroupOut:
         monthly_average=money_out(group.monthly_average),
         share_pct=cents(group.share * 100),
         months_paid=group.months_paid,
+        parts=_parts_out(group.parts),
     )
 
 
@@ -313,6 +330,7 @@ def analysis(  # noqa: PLR0917 - repositórios e os filtros da consulta
     income_repo: Income,
     asset_repo: Assets,
     profile_repo: Profiles,
+    group_repo: Groups,
     today: Today,
     start: Annotated[str | None, Query(max_length=7)] = None,
     end: Annotated[str | None, Query(max_length=7)] = None,
@@ -342,8 +360,9 @@ def analysis(  # noqa: PLR0917 - repositórios e os filtros da consulta
         )
         saved = {code: row.sector for code, row in profile_repo.list_rows(user_id).items()}
         sectors = analysis_cases.resolve_sectors(classes, saved)
+        groups = income_groups(group_repo, user_id, {event.ticker for event in events})
         result = analysis_cases.analyze_income(
-            events, classes, filters, today, sectors=sectors, split=split
+            events, classes, filters, today, sectors=sectors, split=split, groups=groups
         )
     except analysis_cases.InvalidPeriodError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
@@ -413,13 +432,17 @@ def _announced_out(item: auto_cases.Announced) -> AnnouncedOut:
 
 @router.get("")
 def overview(
-    user_id: CurrentUserId, repo: Ledger, income_repo: Income, today: Today
+    user_id: CurrentUserId, repo: Ledger, income_repo: Income, group_repo: Groups, today: Today
 ) -> IncomeOverviewOut:
-    return build_overview(repo, income_repo, user_id, today)
+    return build_overview(repo, income_repo, group_repo, user_id, today)
 
 
 def build_overview(
-    repo: LedgerRepository, income_repo: IncomeRepository, user_id: uuid.UUID, today: date
+    repo: LedgerRepository,
+    income_repo: IncomeRepository,
+    group_repo: AssetGroupRepository,
+    user_id: uuid.UUID,
+    today: date,
 ) -> IncomeOverviewOut:
     """A resposta de `GET /income`; a visão compartilhada usa a mesma, com os repositórios
     do dono (`routes/shares.py`)."""
@@ -429,12 +452,14 @@ def build_overview(
         costs = {ticker: position.total_cost for ticker, position in state.positions.items()}
         quantities = {ticker: position.quantity for ticker, position in state.positions.items()}
         announced = auto_cases.list_announced(income_repo, user_id, quantities, today=today)
+        codes = {view.event.ticker for view in views} | set(costs)
         data = income_cases.income_overview(
             [view.event for view in views if view.origin != "auto"],
             costs,
             today,
             estimated=[view.event for view in views if view.origin == "auto"],
             announced=[item.event for item in announced if item.event is not None],
+            groups=income_groups(group_repo, user_id, codes),
         )
     except (DomainError, ArithmeticError):
         # Dado antigo fora das regras atuais não pode travar a tela inteira com um 500.
@@ -466,6 +491,7 @@ def build_overview(
                 last_12_months=money_out(t.last_12_months),
                 total=money_out(t.total),
                 yield_on_cost=pct_out(t.yield_on_cost),
+                parts=_parts_out(t.parts),
             )
             for t in data.tickers
         ],

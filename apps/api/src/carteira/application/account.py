@@ -12,6 +12,7 @@ from carteira.adapters.persistence.portfolios import PortfolioRepository
 from carteira.adapters.persistence.repositories import (
     AllocationRepository,
     AssetGoalRepository,
+    AssetGroupRepository,
     AssetProfileRepository,
     AssetRepository,
     AssetSettingsRepository,
@@ -92,7 +93,8 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v39: + quantidade e preço corrigidos pela nota, antes e depois (`brokerage_notes[].trades[]`
 #      `previous_quantity`, `applied_quantity`, `previous_price`, `applied_price`) e as linhas
 #      que ficaram sem aplicar (`brokerage_notes[].left_out` e `rights_left_out`; ADR 0028).
-EXPORT_VERSION: Final = 39
+# v40: + códigos agrupados à mão nos proventos (`asset_groups`: código → principal; ADR 0029).
+EXPORT_VERSION: Final = 40
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -134,6 +136,7 @@ class AccountData:
     portfolios: PortfolioRepository
     profiles: AssetProfileRepository
     aliases: TickerAliasRepository
+    groups: AssetGroupRepository
     notes: BrokerageNoteRepository
     lending: LendingRepository
     asset_goals: AssetGoalRepository
@@ -348,6 +351,10 @@ def export_data(
         "ticker_aliases": [
             {"old": row.old_ticker, "new": row.new_ticker}
             for row in data.aliases.list_rows(user_id)
+        ],
+        "asset_groups": [
+            {"ticker": ticker, "parent": parent}
+            for ticker, parent in sorted(data.groups.mapping(user_id).items())
         ],
         "note_titles": [
             {"title": title, "ticker": ticker}

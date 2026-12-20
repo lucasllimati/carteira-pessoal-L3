@@ -3,6 +3,8 @@
  * (`next.config.ts`), então o cookie de sessão é do mesmo site e HttpOnly.
  * Valores monetários chegam como string decimal e só viram número na exibição.
  */
+import type { AssetGroup, CodePart } from "./income-groups";
+export type { AssetGroup, CodePart } from "./income-groups";
 import {
   getActivePortfolio,
   PORTFOLIO_HEADER,
@@ -819,6 +821,8 @@ export type IncomeOverview = {
     total: string;
     /** % dos proventos de 12 meses sobre o custo atual; null sem posição. */
     yield_on_cost: string | null;
+    /** Direitos e recibos agrupados (ADR 0029): quanto cada código pagou desde o início. */
+    parts?: CodePart[];
   }[];
   outlook: IncomeOutlookMonth[];
   events: IncomeEventItem[];
@@ -904,6 +908,8 @@ export type IncomeGroup = {
   monthly_average: string;
   share_pct: string;
   months_paid: number;
+  /** Só por ativo: quanto cada código do grupo pagou no período (ADR 0029). */
+  parts?: CodePart[];
 };
 
 /** Proventos filtrados: totais, média mensal do período, mês a mês e agrupamentos. */
@@ -2165,6 +2171,17 @@ export const addTickerAlias = (old: string, newTicker: string) =>
   });
 export const removeTickerAlias = (old: string) =>
   request<void>(`/assets/aliases/${encodeURIComponent(old)}`, { method: "DELETE" });
+
+// Códigos agrupados nos proventos (ADR 0029): HGLG13 conta com HGLG11.
+export const listAssetGroups = () => request<AssetGroup[]>("/assets/groups");
+export const setAssetGroup = (ticker: string, parent: string) =>
+  request<AssetGroup>(`/assets/groups/${encodeURIComponent(ticker)}`, {
+    method: "PUT",
+    body: JSON.stringify({ parent }),
+    headers: { "Content-Type": "application/json" },
+  });
+export const removeAssetGroup = (ticker: string) =>
+  request<void>(`/assets/groups/${encodeURIComponent(ticker)}`, { method: "DELETE" });
 
 // --- Finanças (ADR 0014) ---------------------------------------------------------
 

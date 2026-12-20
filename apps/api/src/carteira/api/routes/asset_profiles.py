@@ -4,6 +4,8 @@
   segmento, gestora e região (efetiva e se é automática).
 - `PUT /assets/{ticker}/profile` / `DELETE`: grava ou apaga o cadastro (404 se o ativo
   não está na carteira; 422 se o texto tem caractere de controle ou é longo demais).
+- `GET /assets/groups`, `PUT`/`DELETE /assets/groups/{ticker}`: códigos agrupados nos
+  totais de proventos (ADR 0029), automáticos e à mão; da pessoa, em todas as carteiras.
 - `POST /assets/profiles/suggest`: preenche o que está vazio (ADR 0012) pela lista fixa,
   pela CVM, pela B3 e pelo Yahoo. Três fases, sem conexão presa durante os terceiros; uma
   por pessoa (429).
@@ -16,6 +18,7 @@ from dataclasses import dataclass
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import Path as PathParam
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -25,9 +28,11 @@ from carteira.adapters.market_data.yahoo_profile import YahooProfileProvider
 from carteira.adapters.persistence.db import transaction
 from carteira.adapters.persistence.portfolios import PortfolioRepository
 from carteira.adapters.persistence.repositories import (
+    AssetGroupRepository,
     AssetProfileRepository,
     AssetRepository,
     AuditRepository,
+    IncomeRepository,
     LedgerRepository,
     TickerAliasRepository,
 )
@@ -35,10 +40,12 @@ from carteira.api.deps import (
     CurrentUserId,
     DbSession,
     PortfolioHeader,
+    asset_groups,
     asset_profiles,
     assets,
     audit,
     get_session_factory,
+    income,
     ledger,
     logged_in_user_id,
     person_ledger,
@@ -46,6 +53,7 @@ from carteira.api.deps import (
     resolve_portfolio,
 )
 from carteira.api.report_gate import ReportBusyError, ReportGate, get_profile_suggest_gate
+from carteira.application import asset_groups as group_cases
 from carteira.application import asset_profiles as cases
 from carteira.application import ticker_aliases as alias_cases
 from carteira.application.allocation import AssetNotFoundError
@@ -70,6 +78,8 @@ Ledger = Annotated[LedgerRepository, Depends(ledger)]
 Assets = Annotated[AssetRepository, Depends(assets)]
 Profiles = Annotated[AssetProfileRepository, Depends(asset_profiles)]
 Audit = Annotated[AuditRepository, Depends(audit)]
+Income = Annotated[IncomeRepository, Depends(income)]
+Groups = Annotated[AssetGroupRepository, Depends(asset_groups)]
 # Pessoa inteira (sem carteira): a troca de código vale em todas as carteiras.
 PersonLedger = Annotated[LedgerRepository, Depends(person_ledger)]
 RegionName = Literal["nacional", "internacional"]
@@ -405,6 +415,79 @@ def remove_alias(
     try:
         alias_cases.remove_alias(repo, repos[1], repos[0], audit_repo, user_id, old)
     except alias_cases.AliasNotFoundError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from None
+    except DomainError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# Códigos agrupados nos proventos (ADR 0029). Por pessoa: vale em todas as carteiras.
+
+
+class GroupIn(BaseModel):
+    # Igual ao código = deixar separado (desliga o agrupamento automático).
+    parent: str = Field(min_length=1, max_length=12)
+
+
+class GroupOut(BaseModel):
+    ticker: str
+    parent: str  # igual a `ticker` = separado
+    automatic: bool
+
+
+def _group_out(view: group_cases.GroupView) -> GroupOut:
+    return GroupOut(ticker=view.ticker, parent=view.parent, automatic=view.automatic)
+
+
+@router.get("/assets/groups")
+def list_groups(
+    user_id: CurrentUserId, repo: Ledger, income_repo: Income, group_repo: Groups
+) -> list[GroupOut]:
+    """Os agrupamentos que valem nos códigos da carteira em uso (automáticos e à mão) e os
+    feitos à mão para códigos de outras carteiras."""
+    codes = _codes(repo, income_repo, user_id)
+    return [_group_out(view) for view in group_cases.list_groups(group_repo, user_id, codes)]
+
+
+def _codes(repo: LedgerRepository, income_repo: IncomeRepository, user_id: uuid.UUID) -> set[str]:
+    """Os códigos da carteira em uso: lançamentos, eventos e proventos."""
+    codes = {entry.ticker for entry in repo.list_ledger(user_id)}
+    return codes | {event.ticker for event in income_repo.list_events(user_id)}
+
+
+@router.put("/assets/groups/{ticker}")
+def set_group(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
+    ticker: Annotated[str, PathParam(min_length=1, max_length=12)],
+    body: GroupIn,
+    user_id: CurrentUserId,
+    repo: Ledger,
+    income_repo: Income,
+    group_repo: Groups,
+    audit_repo: Audit,
+) -> GroupOut:
+    """Agrupa o código com outro nos totais de proventos (ou o deixa separado)."""
+    try:
+        codes = _codes(repo, income_repo, user_id)
+        view = group_cases.set_group(
+            repo, group_repo, audit_repo, user_id, ticker, body.parent, codes
+        )
+    except DomainError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
+    return _group_out(view)
+
+
+@router.delete("/assets/groups/{ticker}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_group(
+    ticker: Annotated[str, PathParam(min_length=1, max_length=12)],
+    user_id: CurrentUserId,
+    repo: PersonLedger,
+    group_repo: Groups,
+    audit_repo: Audit,
+) -> Response:
+    """Desfaz a escolha feita à mão: volta a valer o agrupamento automático."""
+    try:
+        group_cases.remove_group(repo, group_repo, audit_repo, user_id, ticker)
+    except group_cases.GroupNotFoundError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from None
     except DomainError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
