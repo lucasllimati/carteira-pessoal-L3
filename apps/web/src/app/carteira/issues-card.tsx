@@ -5,7 +5,6 @@ import { useCallback, useState } from "react";
 
 import { assetHref } from "@/components/asset-link";
 import { LoadError } from "@/components/load-error";
-import { AssetHistoryTable } from "./asset-history-table";
 import { Modal } from "@/components/modal";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { RevealGate } from "@/components/reveal-gate";
@@ -15,32 +14,29 @@ import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import type { PortfolioIssue, TradeItem } from "@/lib/api";
 import { formatDate, formatPrice, formatQuantity } from "@/lib/format";
-import { describeIssue, issueKey, sortIssues } from "@/lib/issues";
+import { describeIssue, groupByAsset, issueKey, kindSummary } from "@/lib/issues";
 import { whenFree } from "@/lib/when-free";
 import { Pulse } from "@/components/card";
 
 const LINK =
   "text-brand focus-visible:outline-brand inline-flex min-h-11 items-center rounded-sm text-sm font-semibold whitespace-nowrap hover:underline focus-visible:outline-2";
 
+const SHOWN = 5;
+
 /**
- * Central de inconsistências (topo de Posições e de Compras e vendas): o que deixa o preço médio ou o resultado
- * errado, com a correção ali mesmo. "Ver lançamentos" abre o histórico do ativo (tudo em
- * ordem, com a posição depois de cada passo), com a linha do problema destacada e
- * "Corrigir"; troca de código junta o histórico (ADR 0013). Sem nada
- * a corrigir, some. O preço fora da curva só aparece com as cotações ligadas.
+ * Central de inconsistências (topo de Posições e de Compras e vendas), compacta: uma linha
+ * por ativo com o resumo dos avisos ("12 proventos não batem, custo a informar") que leva à
+ * tela do ativo, onde cada aviso é explicado e a linha do histórico vem destacada. Mostra
+ * os 5 ativos mais graves e "ver mais" para o resto. A troca de código se resolve aqui
+ * mesmo ("Juntar histórico", ADR 0013). Sem nada a corrigir, some. O preço fora da curva
+ * só aparece com as cotações ligadas.
  */
-export function IssuesCard({
-  onFixed,
-  ticker,
-}: {
-  onFixed?: () => Promise<void>;
-  /** Só as do ativo (a tela do ativo), inclusive a troca de código em que ele aparece. */
-  ticker?: string;
-} = {}) {
-  const { quotes, refresh, hidden } = usePortfolio();
+export function IssuesCard({ onFixed }: { onFixed?: () => Promise<void> } = {}) {
+  const { quotes, refresh } = usePortfolio();
   const load = useCallback(() => whenFree(() => api.getPortfolioIssues(quotes)), [quotes]);
   const issues = useResource(load);
   const [open, setOpen] = useState<PortfolioIssue | null>(null);
+  const [all, setAll] = useState(false);
 
   const fixed = async () => {
     await Promise.all([issues.reload(), refresh(), onFixed?.()]);
@@ -50,57 +46,62 @@ export function IssuesCard({
   if (issues.state.kind === "error") {
     return <LoadError message={issues.state.message} onRetry={issues.reload} />;
   }
-  const items = sortIssues(issues.state.data.items).filter(
-    (issue) => !ticker || issue.ticker === ticker || issue.other === ticker,
-  );
+  const items = issues.state.data.items;
   if (items.length === 0) return null;
+  const groups = groupByAsset(items);
+  const shown = all ? groups : groups.slice(0, SHOWN);
 
   return (
     <section
       aria-labelledby="inconsistencias"
-      className="bg-warn-bg text-warn-ink flex flex-col gap-3 rounded-2xl p-5 sm:p-6"
+      className="bg-warn-bg text-warn-ink flex flex-col gap-3 rounded-2xl p-4 sm:p-5"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h2 id="inconsistencias" className="font-display text-lg font-semibold">
-          {items.length === 1 ? "1 coisa para conferir" : `${items.length} coisas para conferir`}
+          {groups.length === 1 ? "1 ativo para conferir" : `${groups.length} ativos para conferir`}
         </h2>
-        {!issues.state.data.prices_checked && (
-          <p className="text-sm">Ligue as cotações para conferir também os preços lançados.</p>
-        )}
+        <p className="text-sm">
+          {items.length === 1 ? "1 aviso" : `${items.length} avisos`}; abra o ativo para ver e
+          corrigir.
+          {!issues.state.data.prices_checked && " Ligue as cotações para conferir os preços."}
+        </p>
       </div>
-      <ul className="flex flex-col gap-2">
-        {items.map((issue) => {
-          const text = describeIssue(issue, hidden);
+      <ul className="bg-surface text-ink divide-line flex flex-col divide-y rounded-xl">
+        {shown.map((group) => {
+          const change = group.items.find((issue) => issue.kind === "ticker_change");
           return (
             <li
-              key={issueKey(issue)}
-              className="bg-surface text-ink flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-xl px-4 py-3"
+              key={group.ticker}
+              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2"
             >
-              <div className="min-w-0 flex-1 basis-64">
-                <p className="font-semibold">
-                  {issue.ticker} · {text.title}
-                </p>
-                <p className="text-muted text-sm">{text.detail}</p>
-              </div>
-              <div className="flex flex-wrap gap-x-4">
-                {issue.kind === "cost_pending" && (
-                  <Link href="/lancamentos#eventos" className={LINK}>
-                    Informar custo
-                  </Link>
-                )}
-                <button type="button" onClick={() => setOpen(issue)} className={LINK}>
-                  {issue.kind === "ticker_change" ? "Juntar histórico" : "Ver lançamentos"}
+              <Link
+                href={`${assetHref(group.ticker)}#conferir`}
+                className="focus-visible:outline-brand group flex min-h-11 min-w-0 flex-1 basis-56 flex-col justify-center rounded-sm focus-visible:outline-2"
+              >
+                <span className="font-semibold group-hover:underline">{group.ticker}</span>
+                <span className="text-muted text-sm">
+                  {group.kinds.map((k) => kindSummary(k.kind, k.count)).join(", ")}
+                </span>
+              </Link>
+              {change && (
+                <button type="button" onClick={() => setOpen(change)} className={LINK}>
+                  Juntar histórico
                 </button>
-                {!ticker && (
-                  <Link href={assetHref(issue.ticker)} className={LINK}>
-                    Tudo do ativo
-                  </Link>
-                )}
-              </div>
+              )}
             </li>
           );
         })}
       </ul>
+      {groups.length > SHOWN && (
+        <button
+          type="button"
+          aria-expanded={all}
+          onClick={() => setAll((value) => !value)}
+          className={`${LINK} self-start`}
+        >
+          {all ? "Mostrar menos" : `Ver mais ${groups.length - SHOWN} ativos`}
+        </button>
+      )}
       <Modal
         open={open !== null}
         onClose={() => setOpen(null)}
@@ -108,7 +109,7 @@ export function IssuesCard({
         wide
       >
         {open && (
-          <IssueDetail
+          <TickerChange
             key={issueKey(open)}
             issue={open}
             onFixed={async () => {
@@ -122,13 +123,19 @@ export function IssuesCard({
   );
 }
 
-function IssueDetail({ issue, onFixed }: { issue: PortfolioIssue; onFixed: () => Promise<void> }) {
+/** Troca de código: juntar o histórico ou corrigir a compra que entrou sem custo. */
+export function TickerChange({
+  issue,
+  onFixed,
+}: {
+  issue: PortfolioIssue;
+  onFixed: () => Promise<void>;
+}) {
   const { hidden } = usePortfolio();
   const trades = useResource(api.listTrades);
   const [editing, setEditing] = useState<TradeItem | null>(null);
   const text = describeIssue(issue, hidden);
-  const tickers =
-    issue.kind === "ticker_change" && issue.other ? [issue.other, issue.ticker] : [issue.ticker];
+  const tickers = issue.other ? [issue.other, issue.ticker] : [issue.ticker];
 
   if (editing) {
     return (
@@ -146,27 +153,14 @@ function IssueDetail({ issue, onFixed }: { issue: PortfolioIssue; onFixed: () =>
   return (
     <div className="flex flex-col gap-4">
       <p className="text-muted max-w-prose text-sm">{text.detail}</p>
-      {issue.kind === "ticker_change" && issue.other && (
-        <JoinTickers old={issue.other} next={issue.ticker} onJoined={onFixed} />
-      )}
-      {issue.kind !== "ticker_change" && (
-        <AssetHistoryTable
-          ticker={issue.ticker}
-          flagged={[issue.trade_id, issue.income_id].filter((id): id is string => id !== null)}
-          hidden={hidden}
-          onEditTrade={(id) => {
-            if (trades.state.kind !== "ready") return;
-            setEditing(trades.state.data.find((trade) => trade.id === id) ?? null);
-          }}
-        />
-      )}
-      {issue.kind === "ticker_change" && trades.state.kind === "loading" && (
-        <Pulse label="Carregando as pendências…" className="bg-mist h-40 rounded-xl" />
+      {issue.other && <JoinTickers old={issue.other} next={issue.ticker} onJoined={onFixed} />}
+      {trades.state.kind === "loading" && (
+        <Pulse label="Carregando os lançamentos…" className="bg-mist h-40 rounded-xl" />
       )}
       {trades.state.kind === "error" && (
         <LoadError message={trades.state.message} onRetry={trades.reload} />
       )}
-      {issue.kind === "ticker_change" && trades.state.kind === "ready" && (
+      {trades.state.kind === "ready" && (
         <TradeList
           trades={trades.state.data
             .filter((t) => tickers.includes(t.ticker))
