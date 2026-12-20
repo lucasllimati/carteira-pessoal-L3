@@ -40,6 +40,7 @@ from carteira.application import value_history as value_history_cases
 from carteira.domain.benchmark import RateProvider
 from carteira.domain.errors import DomainError
 from carteira.domain.holdings import HoldingMark, value_marks
+from carteira.domain.ledger import normalize_ticker
 from carteira.domain.market import PriceHistoryProvider, QuoteProvider, UsdRateProvider
 from carteira.domain.money import Currency
 
@@ -114,6 +115,21 @@ def _holding_marks(
     ]
 
 
+def _one_asset(ticker: str | None, *, combined: bool, fixed_income: bool) -> str | None:
+    """O código de `ticker` normalizado; com a carteira inteira ou a renda fixa = 422."""
+    if ticker is None:
+        return None
+    if combined or fixed_income:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Um ativo só sai na moeda dele, sem a carteira inteira nem a renda fixa.",
+        )
+    try:
+        return normalize_ticker(ticker)
+    except DomainError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
+
+
 @router.get("/portfolio/returns")
 def portfolio_returns(
     *,
@@ -140,6 +156,9 @@ def portfolio_returns(
     fixed_income: Annotated[
         bool, Query(description="Soma a renda fixa e os outros investimentos, fora a reserva")
     ] = False,
+    ticker: Annotated[
+        str | None, Query(min_length=1, max_length=12, description="Só um ativo")
+    ] = None,
 ) -> ReturnsOut:
     """Rentabilidade ponderada no tempo da carteira em uso, com CDI, IPCA e Ibovespa nos
     mesmos dias (real), meses e maior queda. Uma série por pessoa de cada vez. Sem
@@ -149,6 +168,7 @@ def portfolio_returns(
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT, "A carteira inteira só sai em reais."
         )
+    code = _one_asset(ticker, combined=combined, fixed_income=fixed_income)
     sources = value_history_cases.Sources(
         ledger=repo,
         assets=asset_repo,
@@ -168,6 +188,7 @@ def portfolio_returns(
                 since=since,
                 combined=combined,
                 holdings=_holding_marks(holding_repo, user_id, money) if fixed_income else None,
+                ticker=code,
             )
     except ReportBusyError as busy:
         if busy.per_user:

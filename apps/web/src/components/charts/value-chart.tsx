@@ -25,6 +25,8 @@ export type ValueChartPoint = {
   marketText: string;
   investedText: string;
   extraText?: string;
+  /** Segunda linha extra da dica (ex.: a quantidade do ativo na data). */
+  quantityText?: string;
 };
 
 // Cabem sem encostar em 360 px (rótulos como "set/26").
@@ -38,6 +40,7 @@ export function ValueChart({
   ariaLabel,
   formatTick,
   extraName,
+  quantityName,
   heightClass = "h-56",
   names = { market: "Valor de mercado", invested: "Valor aplicado" },
   step = "dias",
@@ -47,6 +50,8 @@ export function ValueChart({
   formatTick: (value: number) => string;
   /** Nome da linha extra da dica (ex.: proventos acumulados). */
   extraName?: string;
+  /** Nome da segunda linha extra (ex.: "Quantidade"). */
+  quantityName?: string;
   heightClass?: string;
   /** Nomes das duas linhas (o simulador usa "Saldo projetado" e "Total aportado"). */
   names?: { market: string; invested: string };
@@ -228,6 +233,9 @@ export function ValueChart({
               {extraName && current.extraText && (
                 <TooltipRow name={extraName} value={current.extraText} />
               )}
+              {quantityName && current.quantityText && (
+                <TooltipRow name={quantityName} value={current.quantityText} />
+              )}
             </div>
           )}
         </div>
@@ -261,6 +269,7 @@ export function ValueChart({
               <th scope="col">{names.market}</th>
               <th scope="col">{names.invested}</th>
               {extraName && <th scope="col">{extraName}</th>}
+              {quantityName && <th scope="col">{quantityName}</th>}
             </tr>
           </thead>
           <tbody>
@@ -270,6 +279,7 @@ export function ValueChart({
                 <td>{point.marketText}</td>
                 <td>{point.investedText}</td>
                 {extraName && <td>{point.extraText ?? ""}</td>}
+                {quantityName && <td>{point.quantityText ?? ""}</td>}
               </tr>
             ))}
           </tbody>

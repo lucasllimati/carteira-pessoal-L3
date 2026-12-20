@@ -2,6 +2,8 @@
 
 - `list_profiles`: cada ativo do ledger da carteira em uso, com classe, moeda, setor,
   segmento, gestora e a região efetiva (escolhida ou automática).
+- `profile_of`: o cadastro de um ativo do histórico (também o já vendido), para a tela
+  do ativo; `save_notes` grava só a anotação livre dele.
 - `save_profile` / `clear_profile`: o ativo precisa estar na carteira (404 se não);
   textos limpos no domínio; auditoria sem os textos.
 - Sugestão (ADR 0012), em duas pontas com os terceiros no meio sem conexão aberta:
@@ -11,6 +13,7 @@
   sempre só no que está vazio, o que a pessoa escreveu nunca é trocado.
 """
 
+import unicodedata
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -63,6 +66,10 @@ class ProfileView:
     region_auto: bool
     cnpj: str | None = None
     legal_name: str | None = None
+    notes: str | None = None
+
+
+MAX_NOTES = 1000
 
 
 @dataclass(frozen=True, slots=True)
@@ -103,26 +110,82 @@ def list_profiles(
     user_id: uuid.UUID,
 ) -> list[ProfileView]:
     rows = profiles.list_rows(user_id)
-    views = []
-    for ticker, (asset_class, currency) in sorted(_classes(ledger, assets, user_id).items()):
-        row = rows.get(ticker)
-        chosen = Region(row.region) if row and row.region else None
-        views.append(
-            ProfileView(
-                ticker=ticker,
-                asset_class=asset_class,
-                currency=currency,
-                sector=row.sector if row else None,
-                segment=row.segment if row else None,
-                manager=row.manager if row else None,
-                administrator=row.administrator if row else None,
-                region=chosen or default_region(asset_class, currency),
-                region_auto=chosen is None,
-                cnpj=row.cnpj if row else None,
-                legal_name=row.legal_name if row else None,
-            )
-        )
-    return views
+    return [
+        _view(ticker, asset_class, currency, rows.get(ticker))
+        for ticker, (asset_class, currency) in sorted(_classes(ledger, assets, user_id).items())
+    ]
+
+
+def _view(
+    ticker: str, asset_class: AssetClass, currency: Currency, row: AssetProfileRow | None
+) -> ProfileView:
+    chosen = Region(row.region) if row and row.region else None
+    return ProfileView(
+        ticker=ticker,
+        asset_class=asset_class,
+        currency=currency,
+        sector=row.sector if row else None,
+        segment=row.segment if row else None,
+        manager=row.manager if row else None,
+        administrator=row.administrator if row else None,
+        region=chosen or default_region(asset_class, currency),
+        region_auto=chosen is None,
+        cnpj=row.cnpj if row else None,
+        legal_name=row.legal_name if row else None,
+        notes=row.notes if row else None,
+    )
+
+
+def profile_of(
+    ledger: LedgerRepository,
+    assets: AssetRepository,
+    profiles: AssetProfileRepository,
+    user_id: uuid.UUID,
+    ticker: str,
+) -> ProfileView:
+    """O cadastro de um ativo do histórico da carteira, aberto ou já vendido (a tela do
+    ativo). Fora do histórico = `AssetNotFoundError` (404)."""
+    code = normalize_ticker(ticker)
+    currency = ledger.currency_of(user_id, code)
+    if currency is None:
+        raise AssetNotFoundError("Ativo não encontrado na sua carteira.")
+    classes = resolve_classes([(code, currency)], assets.classes(user_id))
+    return _view(code, classes[code], currency, profiles.list_rows(user_id).get(code))
+
+
+def clean_notes(raw: str | None) -> str | None:
+    """Anotação sem caracteres de controle ou invisíveis (fora quebra de linha e tab), que
+    esconderiam um CPF do filtro; vazia vira None."""
+    text = "".join(
+        c for c in raw or "" if c in "\n\t" or not unicodedata.category(c).startswith("C")
+    )
+    return text.strip() or None
+
+
+def save_notes(  # noqa: PLR0917 - repositórios + pessoa + ativo + texto, como save_profile
+    ledger: LedgerRepository,
+    profiles: AssetProfileRepository,
+    audit: AuditRepository,
+    user_id: uuid.UUID,
+    ticker: str,
+    notes: str | None,
+) -> str:
+    """Grava só a anotação do ativo (vazia apaga). Recusa número de conta, cartão e CPF;
+    a auditoria não leva o texto."""
+    code = normalize_ticker(ticker)
+    text = clean_notes(notes)
+    if text is not None and len(text) > MAX_NOTES:
+        msg = f"A anotação aceita até {MAX_NOTES} caracteres."
+        raise InvalidProfileError(msg)
+    if text is not None and looks_like_account(text.replace("_", " ")):
+        msg = "Não use número de conta, cartão ou CPF na anotação."
+        raise InvalidProfileError(msg)
+    ledger.lock_user(user_id)
+    if ledger.currency_of(user_id, code) is None:
+        raise AssetNotFoundError("Ativo não encontrado na sua carteira.")
+    profiles.save_notes(user_id, code, text)
+    audit.record(user_id, "asset.notes_set", f"{code}: anotação {'salva' if text else 'apagada'}")
+    return code
 
 
 def _cleaned(item: ProfileInput) -> dict[str, str | None]:

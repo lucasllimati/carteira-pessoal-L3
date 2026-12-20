@@ -23,6 +23,7 @@ import {
   formatMonth,
   formatMonthLong,
   formatPercent,
+  formatQuantity,
   isNegative,
   toChartNumber,
 } from "@/lib/format";
@@ -262,6 +263,7 @@ export function EvolutionCard({
           ariaLabel={`Valor de mercado e valor aplicado, em ${currency === "BRL" ? "reais" : "dólares"}`}
           formatTick={(value) => formatCompactMoney(value, currency, hidden)}
           extraName="Proventos acumulados"
+          quantityName={ticker ? "Quantidade" : undefined}
           points={points.map((point, index) => {
             const today = index === points.length - 1;
             const month = point.date.slice(0, 7);
@@ -274,6 +276,10 @@ export function EvolutionCard({
               marketText: formatMoney(point.market_value, currency, hidden),
               investedText: formatMoney(point.invested, currency, hidden),
               extraText: formatMoney(point.income, currency, hidden),
+              quantityText:
+                ticker && point.quantity != null
+                  ? formatQuantity(point.quantity, hidden)
+                  : undefined,
             };
           })}
         />

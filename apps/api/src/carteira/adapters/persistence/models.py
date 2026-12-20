@@ -338,6 +338,9 @@ class AssetProfileRow(_Timestamps, Base):
     # fundo. Dado público; da lista fixa, da CVM, da B3 ou digitado.
     cnpj: Mapped[str | None] = mapped_column(String(14))
     legal_name: Mapped[str | None] = mapped_column(String(120))
+    # Anotação livre da tela do ativo (por que comprou, o que acompanhar). Texto simples,
+    # como a nota da watchlist: o servidor recusa número de conta, cartão e CPF.
+    notes: Mapped[str | None] = mapped_column(String(1000))
 
 
 class TickerAliasRow(_Timestamps, Base):

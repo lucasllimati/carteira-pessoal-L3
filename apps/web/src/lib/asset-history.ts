@@ -1,4 +1,5 @@
 import type { AssetHistoryRow } from "./api";
+import { subtractMoney, sumMoney } from "./decimal";
 
 const KIND: Record<AssetHistoryRow["kind"], string> = {
   buy: "Compra",
@@ -44,4 +45,56 @@ export function incomeMismatch(row: AssetHistoryRow): boolean {
 export function fixLink(row: AssetHistoryRow): string | null {
   if (row.kind === "buy" || row.kind === "sell") return null;
   return row.kind === "income" ? "/proventos" : "/lancamentos#eventos";
+}
+
+/** Os botões de filtro do histórico; "event" junta desdobramento, grupamento e bonificação. */
+export type HistoryFilter = "all" | "buy" | "sell" | "subscription" | "event" | "income";
+export const HISTORY_FILTERS: { value: HistoryFilter; label: string }[] = [
+  { value: "all", label: "Tudo" },
+  { value: "buy", label: "Compras" },
+  { value: "sell", label: "Vendas" },
+  { value: "subscription", label: "Subscrições" },
+  { value: "event", label: "Desdobramentos e bonificações" },
+  { value: "income", label: "Proventos" },
+];
+
+export function historyGroup(row: AssetHistoryRow): Exclude<HistoryFilter, "all"> {
+  if (row.kind === "split" || row.kind === "reverse_split" || row.kind === "bonus") return "event";
+  return row.kind;
+}
+
+export function countHistory(rows: AssetHistoryRow[]): Record<HistoryFilter, number> {
+  const counts: Record<HistoryFilter, number> = {
+    all: rows.length,
+    buy: 0,
+    sell: 0,
+    subscription: 0,
+    event: 0,
+    income: 0,
+  };
+  for (const row of rows) counts[historyGroup(row)] += 1;
+  return counts;
+}
+
+export function filterHistory(rows: AssetHistoryRow[], filter: HistoryFilter): AssetHistoryRow[] {
+  return filter === "all" ? rows : rows.filter((row) => historyGroup(row) === filter);
+}
+
+/**
+ * Quanto saiu ou entrou de fato numa compra ou venda: o valor bruto mais os custos na
+ * compra, menos os custos na venda. Null fora das negociações ou sem valor.
+ */
+export function tradeTotal(row: AssetHistoryRow): string | null {
+  if ((row.kind !== "buy" && row.kind !== "sell") || row.amount === null) return null;
+  const fees = row.fees ?? "0.00";
+  return row.kind === "buy" ? sumMoney([row.amount, fees]) : subtractMoney(row.amount, fees);
+}
+
+/** Custos de todas as compras e vendas da lista (o que a pessoa pagou de taxas no ativo). */
+export function totalFees(rows: AssetHistoryRow[]): string {
+  return sumMoney(
+    rows
+      .filter((row) => (row.kind === "buy" || row.kind === "sell") && row.fees !== null)
+      .map((row) => row.fees!),
+  );
 }

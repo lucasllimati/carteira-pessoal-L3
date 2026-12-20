@@ -97,6 +97,11 @@ class ProfileOut(BaseModel):
     region_auto: bool
     cnpj: str | None = None  # 14 posições, sem pontuação
     legal_name: str | None = None
+    notes: str | None = None  # anotação livre da tela do ativo
+
+
+class NotesIn(BaseModel):
+    notes: str | None = Field(default=None, max_length=cases.MAX_NOTES * 2)
 
 
 class ProfileIn(BaseModel):
@@ -152,6 +157,7 @@ def _out(view: cases.ProfileView) -> ProfileOut:
         region_auto=view.region_auto,
         cnpj=view.cnpj,
         legal_name=view.legal_name,
+        notes=view.notes,
     )
 
 
@@ -203,8 +209,41 @@ def save_profile(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from None
     except DomainError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
-    views = cases.list_profiles(repo, asset_repo, profile_repo, user_id)
-    return _out(next(view for view in views if view.ticker == code))
+    # O ativo já vendido também (a tela do ativo): a lista só tem as posições abertas.
+    return _out(cases.profile_of(repo, asset_repo, profile_repo, user_id, code))
+
+
+@router.get("/assets/{ticker}/profile")
+def get_profile(
+    ticker: str, user_id: CurrentUserId, repo: Ledger, asset_repo: Assets, profile_repo: Profiles
+) -> ProfileOut:
+    """O cadastro de um ativo do histórico, aberto ou já vendido (a tela do ativo)."""
+    try:
+        return _out(cases.profile_of(repo, asset_repo, profile_repo, user_id, ticker))
+    except AssetNotFoundError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from None
+    except DomainError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
+
+
+@router.put("/assets/{ticker}/notes")
+def save_notes(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
+    ticker: str,
+    body: NotesIn,
+    user_id: CurrentUserId,
+    repo: Ledger,
+    asset_repo: Assets,
+    profile_repo: Profiles,
+    audit_repo: Audit,
+) -> ProfileOut:
+    """Só a anotação do ativo (vazia apaga); o resto do cadastro não muda."""
+    try:
+        code = cases.save_notes(repo, profile_repo, audit_repo, user_id, ticker, body.notes)
+    except AssetNotFoundError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from None
+    except DomainError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
+    return _out(cases.profile_of(repo, asset_repo, profile_repo, user_id, code))
 
 
 @router.delete("/assets/{ticker}/profile", status_code=status.HTTP_204_NO_CONTENT)

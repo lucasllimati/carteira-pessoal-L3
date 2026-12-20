@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
 
 import type { AssetHistoryRow } from "./api";
-import { fixLink, historyKindText, historySourceText, incomeMismatch } from "./asset-history";
+import {
+  countHistory,
+  filterHistory,
+  fixLink,
+  historyKindText,
+  historySourceText,
+  incomeMismatch,
+  totalFees,
+  tradeTotal,
+} from "./asset-history";
 
 const row: AssetHistoryRow = {
   id: "r1",
@@ -19,6 +28,7 @@ const row: AssetHistoryRow = {
   cost_pending: false,
   income_kind: null,
   held_on: null,
+  note: null,
 };
 const income: AssetHistoryRow = {
   ...row,
@@ -50,5 +60,40 @@ describe("histórico do ativo", () => {
     expect(fixLink(row)).toBeNull();
     expect(fixLink({ ...row, kind: "bonus" })).toBe("/lancamentos#eventos");
     expect(fixLink(income)).toBe("/proventos");
+  });
+});
+
+describe("filtros e custos do histórico", () => {
+  const sell: AssetHistoryRow = { ...row, id: "s1", kind: "sell", amount: "500.00", fees: "1.25" };
+  const sub: AssetHistoryRow = { ...row, id: "u1", kind: "subscription", fees: null };
+  const split: AssetHistoryRow = { ...row, id: "d1", kind: "split", amount: null, fees: null };
+  const bonus: AssetHistoryRow = { ...row, id: "b1", kind: "bonus", amount: null, fees: null };
+  const rows = [{ ...row, fees: "4.99" }, sell, sub, split, bonus, income];
+
+  it("conta e filtra por grupo, com desdobramento e bonificação juntos", () => {
+    expect(countHistory(rows)).toEqual({
+      all: 6,
+      buy: 1,
+      sell: 1,
+      subscription: 1,
+      event: 2,
+      income: 1,
+    });
+    expect(filterHistory(rows, "event").map((r) => r.id)).toEqual(["d1", "b1"]);
+    expect(filterHistory(rows, "all")).toHaveLength(6);
+    expect(filterHistory(rows, "income")).toEqual([income]);
+  });
+
+  it("soma os custos na compra e desconta na venda", () => {
+    expect(tradeTotal({ ...row, fees: "4.99" })).toBe("809.99");
+    expect(tradeTotal(sell)).toBe("498.75");
+    expect(tradeTotal({ ...row, fees: null })).toBe("805.00");
+    expect(tradeTotal(sub)).toBeNull();
+    expect(tradeTotal(income)).toBeNull();
+  });
+
+  it("soma as taxas só das compras e vendas", () => {
+    expect(totalFees(rows)).toBe("6.24");
+    expect(totalFees([income])).toBe("0.00");
   });
 });
