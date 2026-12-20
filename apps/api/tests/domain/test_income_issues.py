@@ -70,6 +70,29 @@ def test_without_ex_date_a_trade_between_ex_date_and_payment_is_not_noise() -> N
     assert income_issues(ledger, [check()]) == []
 
 
+def test_without_ex_date_a_quantity_held_inside_the_window_is_fine() -> None:
+    """Pago por 58 em 13/07: a carteira teve 58 de 17/06 a 05/07 (a data com caiu aí) e 68
+    depois da compra de 06/07. Nem o pagamento nem 45 dias antes mostram 58."""
+    ledger = [
+        buy(date(2022, 5, 30), "3"),
+        buy(date(2022, 6, 6), "50"),
+        buy(date(2022, 6, 17), "5"),
+        buy(date(2022, 7, 6), "10"),
+    ]
+    row = check(pay_date=date(2022, 7, 13), quantity=Decimal(58))
+
+    assert income_issues(ledger, [row]) == []
+
+
+def test_without_ex_date_a_quantity_held_only_before_the_window_is_flagged() -> None:
+    ledger = [buy(date(2022, 1, 10), "58"), buy(date(2022, 5, 2), "10")]
+    row = check(pay_date=date(2022, 7, 13), quantity=Decimal(58))
+
+    [(_, issue)] = income_issues(ledger, [row])
+
+    assert (issue.kind, issue.held) == (IssueKind.INCOME_QUANTITY_MISMATCH, Decimal(68))
+
+
 def test_without_ex_date_a_quantity_never_held_is_flagged() -> None:
     [(_, issue)] = income_issues(LEDGER, [check(quantity=Decimal(10))])
     assert (issue.kind, issue.held) == (IssueKind.INCOME_QUANTITY_MISMATCH, Decimal(100))
