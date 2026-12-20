@@ -24,6 +24,7 @@ from carteira.api.rate_limit import MUTATING_METHODS, MutationLimiter
 from carteira.api.routes import (
     account,
     allocation,
+    asset_history,
     asset_profiles,
     auth,
     brokerage_notes,
@@ -252,6 +253,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         portfolio_sheet,
         income,
         asset_profiles,
+        asset_history,
         allocation,
         holdings,
         reserve,

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useState } from "react";
 
 import { LoadError } from "@/components/load-error";
+import { AssetHistoryTable } from "./asset-history-table";
 import { Modal } from "@/components/modal";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { RevealGate } from "@/components/reveal-gate";
@@ -22,8 +23,9 @@ const LINK =
 
 /**
  * Central de inconsistências (topo de Posições e de Compras e vendas): o que deixa o preço médio ou o resultado
- * errado, com a correção ali mesmo. "Ver lançamentos" abre as negociações do ativo, a com
- * problema primeiro e o motivo; troca de código junta o histórico (ADR 0013). Sem nada
+ * errado, com a correção ali mesmo. "Ver lançamentos" abre o histórico do ativo (tudo em
+ * ordem, com a posição depois de cada passo), com a linha do problema destacada e
+ * "Corrigir"; troca de código junta o histórico (ADR 0013). Sem nada
  * a corrigir, some. O preço fora da curva só aparece com as cotações ligadas.
  */
 export function IssuesCard({ onFixed }: { onFixed?: () => Promise<void> } = {}) {
@@ -132,13 +134,24 @@ function IssueDetail({ issue, onFixed }: { issue: PortfolioIssue; onFixed: () =>
       {issue.kind === "ticker_change" && issue.other && (
         <JoinTickers old={issue.other} next={issue.ticker} onJoined={onFixed} />
       )}
-      {trades.state.kind === "loading" && (
+      {issue.kind !== "ticker_change" && (
+        <AssetHistoryTable
+          ticker={issue.ticker}
+          flagged={[issue.trade_id, issue.income_id].filter((id): id is string => id !== null)}
+          hidden={hidden}
+          onEditTrade={(id) => {
+            if (trades.state.kind !== "ready") return;
+            setEditing(trades.state.data.find((trade) => trade.id === id) ?? null);
+          }}
+        />
+      )}
+      {issue.kind === "ticker_change" && trades.state.kind === "loading" && (
         <Pulse label="Carregando as pendências…" className="bg-mist h-40 rounded-xl" />
       )}
       {trades.state.kind === "error" && (
         <LoadError message={trades.state.message} onRetry={trades.reload} />
       )}
-      {trades.state.kind === "ready" && (
+      {issue.kind === "ticker_change" && trades.state.kind === "ready" && (
         <TradeList
           trades={trades.state.data
             .filter((t) => tickers.includes(t.ticker))

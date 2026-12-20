@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.91.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.90.1...v1.91.0) (2026-12-20)
+
+
+### Features
+
+* **income:** count subscription rights and receipts with the main asset ([e2c687c](https://github.com/lucasllimati/carteira-pessoal-L3/commit/e2c687c1809955334c22abcb1a305f71150a282c))
+* **income:** count subscription rights and receipts with the main asset ([55d99fa](https://github.com/lucasllimati/carteira-pessoal-L3/commit/55d99fa0032f6fe027e6741f4f1747f9b0001e17))
+
+
+### Bug Fixes
+
+* **imports:** match the day's sum before trades a few days off ([61c4d0d](https://github.com/lucasllimati/carteira-pessoal-L3/commit/61c4d0d219662850d2c76570f036511f09b82426))
+* **imports:** match the day's sum before trades a few days off ([7ed9a46](https://github.com/lucasllimati/carteira-pessoal-L3/commit/7ed9a46a11dfb4efe8b23df8b60193762c1a5211))
+* **issues:** accept any position held in the window before the payment ([6741518](https://github.com/lucasllimati/carteira-pessoal-L3/commit/6741518ae8f2c0f5a5e7b5be251368cc97c200bc))
+* **issues:** accept any position held in the window before the payment ([5be5e3c](https://github.com/lucasllimati/carteira-pessoal-L3/commit/5be5e3c0d926c334c2ebd1e2846cbb834d21839f))
+
 ## [1.90.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.90.0...v1.90.1) (2026-12-19)
 
 
