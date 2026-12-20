@@ -7,6 +7,13 @@
 
 * **portfolio:** posição de direitos e recibos de subscrição do extrato da B3 ([dfc5384](https://github.com/lucasllimati/carteira-pessoal-L3/commit/dfc5384bb360d782a3ff734d8675c26ffe578f4a))
 
+## [1.92.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.91.0...v1.92.0) (2026-12-20)
+
+
+### Features
+
+* **portfolio:** posição de direitos e recibos de subscrição do extrato da B3 ([dfc5384](https://github.com/lucasllimati/carteira-pessoal-L3/commit/dfc5384bb360d782a3ff734d8675c26ffe578f4a))
+
 ## [1.91.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.90.1...v1.91.0) (2026-12-20)
 
 
