@@ -167,6 +167,7 @@ Regras completas: `.claude/rules/testing.md`.
 
 `test_anonymize_note.py` cobre o `scripts/anonymize_note.py` (texto sintético, sem PDF).
 | `test_dev_script.py` | Quando o `scripts/dev.py` faz backup antes de migrar. |
+| `test_sharding.py` | A divisão da suíte entre as máquinas da CI (`PYTEST_SHARD=N/TOTAL`): todo arquivo num grupo só, pesos parecidos, mesma divisão para a mesma entrada, valor inválido recusado. |
 | `test_sync_main_script.py` | O que o `scripts/sync_main.py` apaga depois do merge e o que mantém (main, PR aberto, nunca enviada, commit fora da main, worktree alterado). |
 
-**Velocidade:** o `conftest.py` troca o hasher de senha por um Argon2id barato em toda a sessão (`_cheap_password_hashing`); o teste que confere os parâmetros de produção usa `real_password_hashing`. Em paralelo: `uv run pytest -n auto` (pytest-xdist; cada processo sobe o próprio PostgreSQL), como na CI.
+**Velocidade:** o `conftest.py` troca o hasher de senha por um Argon2id barato em toda a sessão (`_cheap_password_hashing`); o teste que confere os parâmetros de produção usa `real_password_hashing`. Em paralelo: `uv run pytest -n auto` (pytest-xdist; cada processo sobe o próprio PostgreSQL), como na CI. Na CI o PR divide a suíte em 4 máquinas: com `PYTEST_SHARD=2/4` o `conftest.py` roda só a 2ª parte, dividida por arquivo e pesando 20× o teste que usa o banco (`shard_files`); sem a variável roda tudo. Para repetir uma parte localmente: `PYTEST_SHARD=2/4 uv run pytest -n auto`.

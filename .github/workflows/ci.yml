@@ -23,8 +23,43 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  api:
-    name: api (lint, types, tests)
+  # Decide o que rodar pelo que o PR mudou. Na dúvida roda tudo: só pula a API quando o PR
+  # mexe apenas na web (e vice-versa). Agendamento e execução manual rodam tudo.
+  changes:
+    name: o que mudou
+    runs-on: ubuntu-latest
+    outputs:
+      api: ${{ steps.pick.outputs.api }}
+      web: ${{ steps.pick.outputs.web }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$EVENT" != "pull_request" ]; then
+            echo "api=true" >> "$GITHUB_OUTPUT"; echo "web=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          git diff --name-only "$BASE...$HEAD" > changed.txt
+          sed 's/^/  /' changed.txt  # recuado: um nome começando com "::" não vira comando
+          if [ ! -s changed.txt ]; then  # diff vazio (não deveria): roda tudo
+            echo "api=true" >> "$GITHUB_OUTPUT"; echo "web=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          # Fora da pasta da web (e dos arquivos do pnpm) = API roda.
+          if grep -qvE '^(apps/web/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$)' changed.txt
+          then echo "api=true" >> "$GITHUB_OUTPUT"; else echo "api=false" >> "$GITHUB_OUTPUT"; fi
+          # Fora da pasta da API (e dos arquivos do uv) = web roda.
+          if grep -qvE '^(apps/api/|pyproject\.toml$|uv\.lock$)' changed.txt
+          then echo "web=true" >> "$GITHUB_OUTPUT"; else echo "web=false" >> "$GITHUB_OUTPUT"; fi
+
+  # Sempre roda (menos de 1 min): a documentação por pasta vale também para a web.
+  api-lint:
+    name: api (lint, types, docs)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -37,12 +72,43 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy
-      - run: uv run pytest -n auto --cov --cov-report=xml
       - name: documentação por pasta
         run: uv run python scripts/check_docs.py
 
+  # No PR, a suíte é dividida em 4 máquinas (PYTEST_SHARD, divisão por arquivo no conftest),
+  # sem cobertura. No agendamento e à mão, uma máquina só, com a cobertura (>= 80%).
+  api-tests:
+    name: api tests (${{ matrix.shard }})
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(github.event_name == 'pull_request' && '["1/4","2/4","3/4","4/4"]' || '["1/1"]') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      - name: pytest
+        env:
+          PYTEST_SHARD: ${{ matrix.shard }}
+          COVERAGE: ${{ github.event_name != 'pull_request' }}
+        run: |
+          if [ "$COVERAGE" = "true" ]; then
+            uv run pytest -n auto --cov --cov-report=xml
+          else
+            uv run pytest -n auto
+          fi
+
   web:
     name: web (lint, types, tests, build)
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -74,8 +140,25 @@ jobs:
           python-version: "3.12"
       - run: pip install conventional-pre-commit==4.5.0
       - name: validate commit messages in PR
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          for sha in $(git rev-list --no-merges ${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}); do
+          for sha in $(git rev-list --no-merges "$BASE..$HEAD"); do
             git log -1 --format=%B "$sha" > msg.txt
             conventional-pre-commit msg.txt
           done
+
+  # Um só resultado para o PR: verde se nada falhou (job pulado conta como ok). Se um dia a
+  # main exigir checks, exija só este (os nomes das partes mudam com a divisão).
+  ci-ok:
+    name: ci ok
+    if: always()
+    needs: [changes, api-lint, api-tests, web]
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          case " $RESULTS " in *" failure "*|*" cancelled "*) exit 1;; esac
