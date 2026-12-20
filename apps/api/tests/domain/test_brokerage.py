@@ -187,6 +187,53 @@ def test_lines_that_b3_added_together_match_one_trade() -> None:
     assert [(m.status, m.keys) for m in found] == [(MatchStatus.MATCHED, ("a",))] * 2
 
 
+def test_the_sum_on_the_exact_day_wins_over_one_line_matching_a_later_trade() -> None:
+    """A B3 juntou as seis compras do dia (16 cotas) na liquidação; um lançamento de 5 quatro
+    dias depois é de outra nota. A linha de 5 não pode ir para ele e quebrar a soma."""
+    sizes = ("1", "2", "6", "5", "1", "1")
+    lines = [trade(size, "156.75", ticker="ABCD11") for size in sizes]
+    later = LIQUIDA + timedelta(days=4)  # segunda-feira
+    wallet = [
+        known("dia", "16", "156.75", ticker="ABCD11"),
+        known("depois", "5", "156.75", ticker="ABCD11", day=later, settled=True),
+    ]
+
+    found = match_trades(lines, wallet, PREGAO, LIQUIDA)
+
+    assert [(m.status, m.keys, m.near) for m in found] == [
+        (MatchStatus.MATCHED, ("dia",), False)
+    ] * len(sizes)
+
+
+def test_the_next_note_keeps_the_later_trade_its_lines_add_up_to() -> None:
+    later = LIQUIDA + timedelta(days=4)  # segunda-feira
+    wallet = [
+        known("dia", "16", "156.75", ticker="ABCD11"),
+        known("depois", "5", "156.75", ticker="ABCD11", day=later, settled=True),
+    ]
+    first = [trade(size, "156.75", ticker="ABCD11") for size in ("1", "2", "6", "5", "1", "1")]
+    second = [trade(size, "156.75", ticker="ABCD11") for size in ("1", "4")]
+    found = match_trades(first, wallet, PREGAO, LIQUIDA)
+    taken = {m.keys[0] for m in found if m.status is MatchStatus.MATCHED}
+
+    after = match_trades(second, wallet, LIQUIDA, later, taken)
+
+    assert [(m.status, m.keys) for m in after] == [(MatchStatus.MATCHED, ("depois",))] * 2
+
+
+def test_a_line_still_matches_a_later_trade_when_the_day_has_nothing_for_it() -> None:
+    later = LIQUIDA + timedelta(days=4)  # segunda-feira
+    wallet = [
+        known("dia", "16", "156.75", ticker="ABCD11"),
+        known("depois", "5", "156.75", ticker="ABCD11", day=later, settled=True),
+    ]
+    lines = [trade("16", "156.75", ticker="ABCD11"), trade("5", "156.75", ticker="ABCD11")]
+
+    found = match_trades(lines, wallet, PREGAO, LIQUIDA)
+
+    assert [(m.keys, m.near) for m in found] == [(("dia",), False), (("depois",), True)]
+
+
 @pytest.mark.fiscal
 @pytest.mark.parametrize(
     ("retained", "shares"),

@@ -33,6 +33,7 @@ from carteira.adapters.persistence.portfolios import PortfolioRepository
 from carteira.adapters.persistence.repositories import (
     AllocationRepository,
     AssetGoalRepository,
+    AssetGroupRepository,
     AssetProfileRepository,
     AssetRepository,
     AssetSettingsRepository,
@@ -287,6 +288,11 @@ def assets(db: DbSession) -> AssetRepository:
 
 def asset_profiles(db: DbSession) -> AssetProfileRepository:
     return AssetProfileRepository(db)
+
+
+def asset_groups(db: DbSession) -> AssetGroupRepository:
+    """Códigos agrupados à mão (ADR 0029): da pessoa, valem em todas as carteiras."""
+    return AssetGroupRepository(db)
 
 
 def allocation(db: DbSession, portfolio_id: CurrentPortfolio) -> AllocationRepository:

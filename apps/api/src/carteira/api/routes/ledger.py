@@ -20,6 +20,7 @@ from pydantic import BaseModel
 
 from carteira.adapters.persistence.repositories import (
     AllocationRepository,
+    AssetGroupRepository,
     AssetRepository,
     AssetSettingsRepository,
     HoldingRepository,
@@ -31,6 +32,7 @@ from carteira.api.deps import (
     CurrentUserId,
     Today,
     allocation,
+    asset_groups,
     asset_settings,
     assets,
     holdings,
@@ -61,6 +63,7 @@ from carteira.application import history, imports
 from carteira.application import position_issues as issues_cases
 from carteira.application import value_history as value_history_cases
 from carteira.application.allocation import parse_targets
+from carteira.application.asset_groups import income_groups
 from carteira.application.asset_settings import ceilings, load_settings, ticker_targets
 from carteira.application.holdings import list_holdings
 from carteira.application.portfolio_preview import UnsupportedFileTypeError
@@ -85,9 +88,11 @@ class PortfolioExtras:
         self,
         income: Annotated[IncomeRepository, Depends(income_repository)],
         settings: Annotated[AssetSettingsRepository, Depends(asset_settings)],
+        groups: Annotated[AssetGroupRepository, Depends(asset_groups)],
     ) -> None:
         self.income = income
         self.settings = settings
+        self.groups = groups
 
 
 class ImportCountOut(BaseModel):
@@ -245,6 +250,8 @@ def portfolio(
     overrides = asset_repo.classes(user_id)
     settings = load_settings(more.settings, user_id)
     known = set(repo.currencies_of(user_id, (s.ticker for s in settings)))
+    events = tuple(more.income.list_events(user_id))
+    codes = {event.ticker for event in events} | set(result.state.positions)
     return build_portfolio_response(
         result,
         quotes=quotes,
@@ -253,10 +260,11 @@ def portfolio(
         targets=parse_targets(allocation_repo.targets(user_id)),
         holdings=list_holdings(holding_repo, user_id),
         metrics=MetricsInput(
-            income_events=tuple(more.income.list_events(user_id)),
+            income_events=events,
             ceilings=ceilings(settings),
             targets=ticker_targets(settings, overrides, known),
             today=today,
+            groups=income_groups(more.groups, user_id, codes),
         ),
     )
 

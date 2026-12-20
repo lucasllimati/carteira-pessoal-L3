@@ -16,14 +16,15 @@
 - **Provento sem cotas** (ADR 0023): provento por cota cuja data com ficou sem posição
   depois de uma correção no ledger. Ele fica como estava; a pessoa decide.
 - **Extrato que não bate:** provento do extrato com quantidade diferente da posição. Com
-  a data com, compara com ela; sem ela (o extrato da B3 não traz), aceita a posição no
-  pagamento ou 45 dias antes, para uma venda entre a data com e o pagamento não virar
-  ruído.
+  a data com, compara com ela; sem ela (o extrato da B3 não traz), aceita qualquer
+  posição dos 45 dias até o pagamento (no começo, depois de cada lançamento do ativo e no
+  pagamento), para uma compra ou venda entre a data com e o pagamento não virar ruído.
 
 Venda maior que a posição não chega aqui: o ledger recusa na hora de gravar.
 """
 
 import uuid
+from bisect import bisect_right
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -38,7 +39,7 @@ from carteira.domain.ledger import (
     Trade,
 )
 from carteira.domain.money import Currency, Money
-from carteira.domain.portfolio.position import build_portfolio, positions_at
+from carteira.domain.portfolio.position import build_portfolio, quantities_at
 
 # Acima disso (para mais ou para menos) o preço parece errado: digitação, preço do
 # lote em vez do unitário, vírgula no lugar errado. Variação de um dia raramente passa.
@@ -213,23 +214,26 @@ class IncomeCheck:
 def income_issues(
     entries: Iterable[LedgerEntry], rows: Sequence[IncomeCheck]
 ) -> list[tuple[uuid.UUID, Issue]]:
-    """Proventos por cota sem cotas na data com e do extrato com quantidade que não bate."""
+    """Proventos por cota sem cotas na data com e do extrato com quantidade que não bate.
+
+    Sem a data com (o extrato da B3 não traz), vale qualquer quantidade que a carteira teve
+    na janela: no começo dela, depois de cada lançamento do ativo dentro dela e no
+    pagamento. Uma compra entre a data com e o pagamento não vira aviso."""
     ledger = list(entries)
+    days_of = _entry_days(ledger)
     wanted: list[tuple[IncomeCheck, list[date]]] = []
     for row in rows:
         if row.per_share and row.ex_date is not None:
             wanted.append((row, [row.ex_date]))
         elif row.imported and row.quantity is not None:
-            days = [row.ex_date] if row.ex_date else [row.pay_date, row.pay_date - _EX_DATE_WINDOW]
-            wanted.append((row, days))
+            wanted.append((row, _check_days(row, days_of.get(row.ticker, []))))
     if not wanted:
         return []
-    days = sorted({day for _, row_days in wanted for day in row_days})
-    pictures = dict(zip(days, positions_at(ledger, days), strict=True))
+    pairs = {(row.ticker, day) for row, row_days in wanted for day in row_days}
+    quantities = quantities_at(ledger, pairs)
 
     def held(ticker: str, day: date) -> Decimal:
-        position = pictures[day].get(ticker)
-        return position.quantity if position is not None else Decimal(0)
+        return quantities.get((ticker, day), Decimal(0))
 
     found: list[tuple[uuid.UUID, Issue]] = []
     for row, row_days in wanted:
@@ -242,6 +246,24 @@ def income_issues(
             kind = IssueKind.INCOME_QUANTITY_MISMATCH
             found.append((row.id, _income_issue(kind, row, first)))
     return found
+
+
+def _entry_days(ledger: Sequence[LedgerEntry]) -> dict[str, list[date]]:
+    """Os dias com lançamento de cada ativo, em ordem."""
+    days: dict[str, set[date]] = {}
+    for entry in ledger:
+        days.setdefault(entry.ticker, set()).add(_day(entry))
+    return {ticker: sorted(found) for ticker, found in days.items()}
+
+
+def _check_days(row: IncomeCheck, entry_days: Sequence[date]) -> list[date]:
+    """Os dias em que a quantidade do extrato pode ter valido; o primeiro é o mostrado."""
+    if row.ex_date is not None:
+        return [row.ex_date]
+    start = row.pay_date - _EX_DATE_WINDOW
+    low = bisect_right(entry_days, start)
+    high = bisect_right(entry_days, row.pay_date)
+    return [row.pay_date, start, *entry_days[low:high]]
 
 
 def _income_issue(kind: IssueKind, row: IncomeCheck, held: Decimal) -> Issue:

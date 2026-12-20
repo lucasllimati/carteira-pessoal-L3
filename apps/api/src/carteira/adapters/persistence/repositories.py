@@ -34,6 +34,7 @@ from carteira.adapters.persistence.models import (
     AllocationTargetRow,
     AssetClassRow,
     AssetGoalRow,
+    AssetGroupRow,
     AssetProfileRow,
     AssetSettingsRow,
     AuditEventRow,
@@ -1222,6 +1223,39 @@ def _to_trade(row: TradeRow) -> Trade:
 
 _LEDGER_ROWS = (TradeRow, CorporateEventRow, IncomeEventRow)
 _TWIN_DAYS = 5
+
+
+class AssetGroupRepository:
+    """Códigos agrupados à mão da pessoa (ADR 0029), em todas as carteiras dela."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def mapping(self, user_id: uuid.UUID) -> dict[str, str]:
+        rows = self._session.execute(
+            select(AssetGroupRow.ticker, AssetGroupRow.parent_ticker).where(
+                AssetGroupRow.user_id == user_id
+            )
+        )
+        return {row.ticker: row.parent_ticker for row in rows}
+
+    def save(self, user_id: uuid.UUID, ticker: str, parent: str) -> None:
+        self._session.execute(
+            insert(AssetGroupRow)
+            .values(user_id=user_id, ticker=ticker, parent_ticker=parent)
+            .on_conflict_do_update(
+                index_elements=["user_id", "ticker"],
+                set_={"parent_ticker": parent, "updated_at": func.now()},
+            )
+        )
+
+    def delete(self, user_id: uuid.UUID, ticker: str) -> bool:
+        removed = self._session.scalar(
+            delete(AssetGroupRow)
+            .where(AssetGroupRow.user_id == user_id, AssetGroupRow.ticker == ticker)
+            .returning(AssetGroupRow.ticker)
+        )
+        return removed is not None
 
 
 class TickerAliasRepository:

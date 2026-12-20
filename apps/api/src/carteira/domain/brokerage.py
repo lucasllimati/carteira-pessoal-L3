@@ -217,32 +217,44 @@ def _added_up(lines: Sequence[NoteTrade]) -> NoteTrade:
 type _Lookup = tuple[_Index, _Index]  # o dia exato e a folga
 
 
-def _choose(line: NoteTrade, lookup: _Lookup, used: set[str]) -> tuple[list[Known], bool]:
-    """Os candidatos do dia exato; sem nenhum, os da folga (e `True`)."""
-    exact = _options(line, lookup[0], used)
-    if exact:
-        return exact, False
-    return _options(line, lookup[1], used), True
-
-
-def _one_to_one(lines: Sequence[NoteTrade], lookup: _Lookup, taken: Collection[str]) -> list[Match]:
-    used: set[str] = set(taken)
-    found: list[Match] = []
+def _one_to_one(
+    lines: Sequence[NoteTrade], found: list[Match], index: _Index, used: set[str], *, near: bool
+) -> None:
+    """Casa, num nível de datas, as linhas que ainda faltam, uma a uma."""
     same = Counter(lines)
-    for line in lines:
-        options, near = _choose(line, lookup, used)
+    for position, line in enumerate(lines):
+        if found[position].status is not MatchStatus.MISSING:
+            continue
+        options = _options(line, index, used)
         # Linhas iguais e a mesma quantidade de lançamentos iguais: tanto faz qual é qual.
         sure = len(options) == 1 or (same[line] >= len(options) and _alike(options))
         # Fora do dia exato, só o código da nota garante que é o mesmo ativo.
         if options and sure and (not near or line.ticker is not None):
             used.add(options[0].key)
-            found.append(Match(MatchStatus.MATCHED, (options[0].key,), near=near))
+            found[position] = Match(MatchStatus.MATCHED, (options[0].key,), near=near)
         elif options:
             offered = tuple(k.key for k in options[:MAX_OFFERED])
-            found.append(Match(MatchStatus.AMBIGUOUS, offered, near=near))
-        else:
-            found.append(Match(MatchStatus.MISSING))
-    return found
+            found[position] = Match(MatchStatus.AMBIGUOUS, offered, near=near)
+
+
+def _added_together(
+    lines: Sequence[NoteTrade], found: list[Match], index: _Index, used: set[str], *, near: bool
+) -> None:
+    """As linhas que ainda faltam, somadas por título e lado (o extrato da B3 junta as
+    compras do mesmo dia), contra os lançamentos de um nível de datas."""
+    groups: dict[tuple[TradeSide, str], list[int]] = {}
+    for position, (line, match) in enumerate(zip(lines, found, strict=True)):
+        if match.status is MatchStatus.MISSING:
+            groups.setdefault((line.side, line.title), []).append(position)
+    for positions in groups.values():
+        if len(positions) == 1:
+            continue
+        total = _added_up([lines[i] for i in positions])
+        options = _options(total, index, used)
+        if len(options) == 1 and (not near or total.ticker is not None):
+            used.add(options[0].key)
+            for i in positions:
+                found[i] = Match(MatchStatus.MATCHED, (options[0].key,), near=near)
 
 
 def _alike(options: Sequence[Known]) -> bool:
@@ -263,21 +275,13 @@ def match_trades(
         _index(known, trade_date, settlement_date),
         _index(known, trade_date, settlement_date, near=True),
     )
-    found = _one_to_one(lines, lookup, taken)
-    used = set(taken) | {m.keys[0] for m in found if m.status is MatchStatus.MATCHED}
-    groups: dict[tuple[TradeSide, str], list[int]] = {}
-    for index, (line, match) in enumerate(zip(lines, found, strict=True)):
-        if match.status is MatchStatus.MISSING:
-            groups.setdefault((line.side, line.title), []).append(index)
-    for indexes in groups.values():
-        if len(indexes) == 1:
-            continue
-        total = _added_up([lines[i] for i in indexes])
-        options, near = _choose(total, lookup, used)
-        if len(options) == 1 and (not near or total.ticker is not None):
-            used.add(options[0].key)
-            for i in indexes:
-                found[i] = Match(MatchStatus.MATCHED, (options[0].key,), near=near)
+    found = [Match(MatchStatus.MISSING) for _ in lines]
+    used = set(taken)
+    # Primeiro tudo no dia exato (linha sozinha, depois somadas); só então a folga. Assim a
+    # soma do dia não perde uma linha para um lançamento de outro dia (de outra nota).
+    for index, near in ((lookup[0], False), (lookup[1], True)):
+        _one_to_one(lines, found, index, used, near=near)
+        _added_together(lines, found, index, used, near=near)
     expected = (trade_date, settlement_date)
     return [
         _missing(line, lookup, used, expected) if m.status is MatchStatus.MISSING else m

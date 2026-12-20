@@ -21,6 +21,7 @@ from carteira.adapters.persistence.repositories import (
     LedgerRepository,
     to_income_event,
 )
+from carteira.application.asset_groups import CodePart, income_parts
 from carteira.application.dedupe import b3_com_key, first_free_key, free_keys, income_fields
 from carteira.application.limits import (
     MAX_IMPORT_EXCLUSIONS_PER_USER,
@@ -30,6 +31,7 @@ from carteira.application.limits import (
 )
 from carteira.application.revalidate import ledger_of_tickers
 from carteira.application.ticker_aliases import renamed
+from carteira.domain.asset_group import grouped
 from carteira.domain.calendar import YearMonth, month_range
 from carteira.domain.errors import DomainError
 from carteira.domain.income import (
@@ -130,6 +132,8 @@ class TickerIncome:
     last_12_months: Money
     total: Money
     yield_on_cost: Decimal | None
+    # Com códigos agrupados (ADR 0029): quanto cada um pagou, o principal primeiro.
+    parts: tuple[CodePart, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -167,10 +171,13 @@ def income_overview(
     *,
     estimated: Sequence[IncomeEvent] = (),
     announced: Sequence[IncomeEvent] = (),
+    groups: Mapping[str, str] | None = None,
 ) -> IncomeOverview:
     """Indicadores por moeda, série mensal do primeiro provento até hoje e ranking, com os
     proventos registrados (real e estimado). Os anunciados com a data com por vir entram
-    só na projeção, separados do real e do estimado."""
+    só na projeção, separados do real e do estimado. `groups` (código → principal, ADR
+    0029): no ranking, o direito ou recibo conta com o principal, com o detalhe em
+    `parts`; o yield on cost é o do grupo sobre o custo do principal."""
     events = [*recorded, *estimated]
     current = YearMonth.from_date(today)
     by_month = income_by_month(events)
@@ -187,8 +194,11 @@ def income_overview(
             for month in month_range(first, max(current, _last_month(events, currency)))
         )
     received = [event for event in events if event.pay_date <= today]
-    trailing = income_by_ticker(received, since=window_start(today), before=window_end(today))
-    totals = income_by_ticker(received)
+    mapping = groups or {}
+    parts = income_parts(received, mapping)
+    joined = grouped(received, mapping)
+    trailing = income_by_ticker(joined, since=window_start(today), before=window_end(today))
+    totals = income_by_ticker(joined)
     tickers = [
         TickerIncome(
             ticker=ticker,
@@ -196,6 +206,7 @@ def income_overview(
             last_12_months=trailing.get((ticker, currency), Money.zero(currency)),
             total=total,
             yield_on_cost=_yield(trailing.get((ticker, currency)), cost_by_ticker.get(ticker)),
+            parts=tuple(parts.get((ticker, currency), ())),
         )
         for (ticker, currency), total in totals.items()
     ]
