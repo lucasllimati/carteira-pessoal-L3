@@ -48,6 +48,7 @@ export function EvolutionCard({
   hidden,
   quotes,
   yearTable = false,
+  ticker,
 }: {
   currency: CurrencyCode;
   assetClass: AssetClass | null;
@@ -55,10 +56,12 @@ export function EvolutionCard({
   quotes: boolean;
   /** Mostra a tabela "Ano a ano" (na Análise; a Visão geral fica só com o gráfico). */
   yearTable?: boolean;
+  /** Só um ativo (a tela do ativo). */
+  ticker?: string;
 }) {
   const load = useCallback(
-    () => api.getValueHistory(currency, assetClass, quotes),
-    [currency, assetClass, quotes],
+    () => api.getValueHistory(currency, assetClass, quotes, ticker),
+    [currency, assetClass, quotes, ticker],
   );
   const { state, reload } = useResource(load);
   const [period, setPeriod] = useState<Period>("12m");
@@ -81,9 +84,11 @@ export function EvolutionCard({
               : "Ganho de capital no fim de cada mês"}
           </h2>
           <p className="text-muted text-sm">
-            {view === "value"
-              ? "Só o que está na bolsa (ações, FIIs, ETFs e BDRs), sem renda fixa e investimentos pelo valor. A cada pregão (antes de 5 anos, uma vez por semana) e hoje, recalculado dos seus lançamentos com os preços de fechamento públicos."
-              : "Só o que está na bolsa (ações, FIIs, ETFs e BDRs). No fim de cada mês e hoje, recalculado dos seus lançamentos com os preços de fechamento públicos."}
+            {ticker
+              ? `Só ${ticker}, recalculado dos seus lançamentos com os preços de fechamento públicos (a cada pregão; antes de 5 anos, uma vez por semana).`
+              : view === "value"
+                ? "Só o que está na bolsa (ações, FIIs, ETFs e BDRs), sem renda fixa e investimentos pelo valor. A cada pregão (antes de 5 anos, uma vez por semana) e hoje, recalculado dos seus lançamentos com os preços de fechamento públicos."
+                : "Só o que está na bolsa (ações, FIIs, ETFs e BDRs). No fim de cada mês e hoje, recalculado dos seus lançamentos com os preços de fechamento públicos."}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

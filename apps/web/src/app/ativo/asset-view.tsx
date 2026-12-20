@@ -1,0 +1,242 @@
+"use client";
+
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useState } from "react";
+
+import { AssetName } from "@/components/asset-name";
+import { StatRow, type Stat } from "@/components/charts/stat-row";
+import { SignedMoney, SignedPercent } from "@/components/finance";
+import { LoadError } from "@/components/load-error";
+import { Modal } from "@/components/modal";
+import { usePortfolio } from "@/components/portfolio-provider";
+import { RevealGate } from "@/components/reveal-gate";
+import { TradeForm } from "@/components/trade-form";
+import { BTN_LINK, CARD, CARD_TITLE, SUBTITLE } from "@/components/ui";
+import { useResource } from "@/components/use-resource";
+import { EvolutionCard } from "@/components/value-evolution-card";
+import * as api from "@/lib/api";
+import type { Position, TradeItem } from "@/lib/api";
+import { readAssetCode } from "@/lib/asset-page";
+import { CLASS_LABEL } from "@/lib/classes";
+import { formatMoney, formatPercent, formatPerUnit, formatQuantity } from "@/lib/format";
+
+import { AssetHistoryTable } from "../carteira/asset-history-table";
+import { ClassSelect } from "../carteira/balance-view";
+import { IssuesCard } from "../carteira/issues-card";
+import { AssetProfileForm } from "./asset-profile-form";
+
+/**
+ * Tudo de um ativo numa tela (`/ativo?codigo=ITSA4`): posição e desempenho (aplicado ×
+ * valor de mercado, proventos, retorno), o que conferir, a evolução no tempo, o cadastro
+ * (classe, setor, gestora, administrador, CNPJ) e o histórico completo, com "Corrigir" em
+ * cada compra ou venda. Tudo vem das rotas que já existem, filtradas pela sessão.
+ */
+export function AssetView() {
+  const code = readAssetCode(useSearchParams().get("codigo"));
+  if (!code) {
+    return (
+      <section className={`${CARD} min-w-0`}>
+        <h1 className={CARD_TITLE}>Ativo não encontrado</h1>
+        <p className={SUBTITLE}>
+          Abra o ativo pelo código em{" "}
+          <Link href="/carteira" className="text-brand font-semibold underline">
+            Posições
+          </Link>
+          .
+        </p>
+      </section>
+    );
+  }
+  return <AssetPage key={code} code={code} />;
+}
+
+function AssetPage({ code }: { code: string }) {
+  const { data, hidden, quotes, refresh } = usePortfolio();
+  const position = data?.positions.find((p) => p.ticker === code) ?? null;
+
+  return (
+    <div className="flex min-w-0 flex-col gap-6">
+      <header className="flex flex-col gap-1">
+        <Link href="/carteira" className={`${BTN_LINK} self-start`}>
+          Voltar para Posições
+        </Link>
+        <div className="flex flex-wrap items-end gap-x-3 gap-y-1">
+          <h1 className="font-display text-3xl font-semibold">{code}</h1>
+          {position && <AssetName ticker={code} name={position.name} />}
+          {position && (
+            <span className="bg-mist rounded-full px-3 py-1 text-sm">
+              {CLASS_LABEL[position.asset_class]}
+            </span>
+          )}
+        </div>
+      </header>
+
+      {position ? (
+        <PositionCard position={position} hidden={hidden} />
+      ) : (
+        <section className={`${CARD} min-w-0`}>
+          <p className={SUBTITLE}>
+            {data
+              ? "Sem posição aberta hoje. O histórico abaixo mostra tudo o que já aconteceu com este código."
+              : "Carregando a posição…"}
+          </p>
+        </section>
+      )}
+
+      <IssuesCard ticker={code} />
+
+      <EvolutionCard
+        currency={position?.currency ?? "BRL"}
+        assetClass={null}
+        hidden={hidden}
+        quotes={quotes}
+        ticker={code}
+      />
+
+      <section aria-labelledby="cadastro-ativo" className={`${CARD} min-w-0`}>
+        <div>
+          <h2 id="cadastro-ativo" className={CARD_TITLE}>
+            Cadastro
+          </h2>
+          <p className={SUBTITLE}>
+            Classe, setor, segmento, gestora, administrador e CNPJ (usados na distribuição e na
+            ficha do IRPF).
+          </p>
+        </div>
+        {position && (
+          <label className="flex flex-wrap items-center gap-2 text-sm font-medium">
+            Classe
+            <ClassSelect position={position} />
+          </label>
+        )}
+        <AssetProfileForm ticker={code} onSaved={refresh} />
+      </section>
+
+      <HistoryCard code={code} hidden={hidden} onChanged={refresh} />
+    </div>
+  );
+}
+
+function PositionCard({ position, hidden }: { position: Position; hidden: boolean }) {
+  const currency = position.currency;
+  const stats: Stat[] = [
+    { label: "Quantidade", value: formatQuantity(position.quantity, hidden) },
+    {
+      label: "Preço médio",
+      value: formatPerUnit(position.average_cost, currency, hidden),
+      note: position.cost_pending ? "Incompleto: falta o custo de um evento" : undefined,
+    },
+    { label: "Valor aplicado", value: formatMoney(position.total_cost, currency, hidden) },
+    {
+      label: "Valor de mercado",
+      value: position.market_value ? formatMoney(position.market_value, currency, hidden) : "—",
+      note: position.market_value ? undefined : "Ligue as cotações para ver",
+    },
+    {
+      label: "Ganho na cotação",
+      value: position.unrealized_profit ? (
+        <SignedMoney amount={position.unrealized_profit} currency={currency} hidden={hidden} />
+      ) : (
+        "—"
+      ),
+      note: position.unrealized_pct
+        ? `${formatPercent(position.unrealized_pct, hidden)} sobre o aplicado`
+        : undefined,
+    },
+    {
+      label: "Proventos recebidos",
+      value: formatMoney(position.income_received, currency, hidden),
+    },
+    {
+      label: "Retorno total",
+      value: position.total_return ? (
+        <SignedMoney amount={position.total_return} currency={currency} hidden={hidden} />
+      ) : (
+        "—"
+      ),
+    },
+    {
+      label: "Retorno total (%)",
+      value: position.total_return_pct ? (
+        <SignedPercent value={position.total_return_pct} hidden={hidden} />
+      ) : (
+        "—"
+      ),
+    },
+  ];
+  return (
+    <section aria-labelledby="posicao-ativo" className={`${CARD} min-w-0`}>
+      <div>
+        <h2 id="posicao-ativo" className={CARD_TITLE}>
+          Posição e desempenho
+        </h2>
+        <p className={SUBTITLE}>
+          Retorno total = valor de mercado − valor aplicado + proventos recebidos.
+        </p>
+      </div>
+      <StatRow stats={stats} />
+    </section>
+  );
+}
+
+function HistoryCard({
+  code,
+  hidden,
+  onChanged,
+}: {
+  code: string;
+  hidden: boolean;
+  onChanged: () => Promise<void>;
+}) {
+  const trades = useResource(api.listTrades);
+  const [editing, setEditing] = useState<TradeItem | null>(null);
+  // Remonta a tabela depois de corrigir, para reler o histórico.
+  const [version, setVersion] = useState(0);
+
+  return (
+    <section aria-labelledby="historico-ativo" className={`${CARD} min-w-0`}>
+      <div>
+        <h2 id="historico-ativo" className={CARD_TITLE}>
+          Histórico completo
+        </h2>
+        <p className={SUBTITLE}>
+          Compras, vendas, eventos e proventos em ordem, com a posição e o preço médio depois de
+          cada passo. &quot;Corrigir&quot; abre a compra ou venda.
+        </p>
+      </div>
+      {trades.state.kind === "error" && (
+        <LoadError message={trades.state.message} onRetry={trades.reload} />
+      )}
+      <AssetHistoryTable
+        key={version}
+        ticker={code}
+        flagged={[]}
+        hidden={hidden}
+        onEditTrade={(id) => {
+          if (trades.state.kind !== "ready") return;
+          setEditing(trades.state.data.find((trade) => trade.id === id) ?? null);
+        }}
+      />
+      <Modal
+        open={editing !== null}
+        onClose={() => setEditing(null)}
+        title={`Corrigir ${code}`}
+        wide
+      >
+        {editing && (
+          <RevealGate hidden={hidden}>
+            <TradeForm
+              trade={editing}
+              onSaved={async () => {
+                setEditing(null);
+                setVersion((v) => v + 1);
+                await Promise.all([trades.reload(), onChanged()]);
+              }}
+            />
+          </RevealGate>
+        )}
+      </Modal>
+    </section>
+  );
+}

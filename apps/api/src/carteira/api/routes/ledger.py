@@ -69,6 +69,7 @@ from carteira.application.holdings import list_holdings
 from carteira.application.portfolio_preview import UnsupportedFileTypeError
 from carteira.application.position_metrics import MetricsInput
 from carteira.domain.errors import DomainError
+from carteira.domain.ledger import normalize_ticker
 from carteira.domain.market import PriceHistoryProvider, QuoteProvider
 from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.classes import AssetClass, classes_for
@@ -303,10 +304,12 @@ def value_history(
     history_provider: Annotated[PriceHistoryProvider, Depends(get_history_provider)],
     currency: Literal["BRL", "USD"] = "BRL",
     asset_class: ClassName | None = None,
+    ticker: Annotated[str | None, Query(min_length=1, max_length=12)] = None,
     quotes: Annotated[bool, Query(description="Busca preços (envia só os tickers)")] = False,
 ) -> ValueHistoryOut:
-    """Aplicado, valor de mercado e proventos a cada pregão dos últimos 5 anos (uma sexta
-    por semana antes disso) e hoje, recalculados do ledger.
+    """Aplicado, valor de mercado e proventos (de uma classe ou de um ativo, `ticker`) a cada
+    pregão dos últimos 5 anos (uma sexta por semana antes disso) e hoje, recalculados do
+    ledger.
 
     Sempre com o header anti-CSRF e uma série por pessoa de cada vez (poucas no processo).
     Com `quotes=true`, completa o cache global de fechamentos públicos e usa a cotação de
@@ -316,6 +319,10 @@ def value_history(
     chosen = None if asset_class is None else AssetClass(asset_class)
     if chosen is not None and chosen not in classes_for(money):
         raise _unprocessable("Essa classe não existe nessa moeda.")
+    try:
+        code = None if ticker is None else normalize_ticker(ticker)
+    except DomainError as exc:
+        raise _unprocessable(str(exc)) from None
     sources = value_history_cases.Sources(
         ledger=repo,
         assets=asset_repo,
@@ -327,7 +334,7 @@ def value_history(
     try:
         with gate.slot(user_id):
             points = value_history_cases.load_value_history(
-                sources, user_id, currency=money, asset_class=chosen, today=today
+                sources, user_id, currency=money, asset_class=chosen, today=today, ticker=code
             )
     except ReportBusyError as busy:
         if busy.per_user:

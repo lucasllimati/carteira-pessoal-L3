@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { AssetLink } from "@/components/asset-link";
 import { AssetName } from "@/components/asset-name";
 import { usePortfolio } from "@/components/portfolio-provider";
 import * as api from "@/lib/api";
@@ -35,7 +36,7 @@ export function BalanceCards({
         <li key={p.ticker} className="bg-surface flex flex-col gap-3 rounded-2xl p-4">
           <div className="flex items-baseline justify-between gap-3">
             <span className="flex items-center gap-2 font-semibold">
-              {p.ticker}
+              <AssetLink ticker={p.ticker} />
               {p.cost_pending && <CostPending />}
               {showClass && (
                 <span className="text-muted text-xs font-normal">{CLASS_LABEL[p.asset_class]}</span>
@@ -144,7 +145,7 @@ export function BalanceTable({
             <tr key={p.ticker} className="hover:bg-mist/60">
               <th scope="row" className="px-4 py-3.5 text-left font-semibold">
                 <span className="flex items-center gap-2">
-                  {p.ticker}
+                  <AssetLink ticker={p.ticker} />
                   {p.cost_pending && <CostPending />}
                 </span>
                 <AssetName name={p.name} ticker={p.ticker} />
@@ -228,7 +229,13 @@ function CeilingText({ position }: { position: Position }) {
 }
 
 /** Troca a classe do ativo na hora (a API confere se combina com a moeda). */
-function ClassSelect({ position, className = "" }: { position: Position; className?: string }) {
+export function ClassSelect({
+  position,
+  className = "",
+}: {
+  position: Position;
+  className?: string;
+}) {
   const { refresh, portfolios } = usePortfolio();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

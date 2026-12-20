@@ -1,5 +1,6 @@
 "use client";
 
+import { AssetLink } from "@/components/asset-link";
 import { AssetName } from "@/components/asset-name";
 import { SignedMoney, SignedPercent } from "@/components/finance";
 import type { Position } from "@/lib/api";
@@ -41,7 +42,7 @@ export function ResultCards({
           <div>
             <div className="flex items-baseline justify-between gap-3">
               <span className="flex items-center gap-2 font-semibold">
-                {p.ticker}
+                <AssetLink ticker={p.ticker} />
                 {p.cost_pending && <CostPending />}
               </span>
               <span className="font-semibold tabular-nums">
@@ -167,7 +168,7 @@ export function ResultTable({
             <tr key={p.ticker} className="hover:bg-mist/60">
               <th scope="row" className="px-4 py-3.5 text-left font-semibold">
                 <span className="flex items-center gap-2">
-                  {p.ticker}
+                  <AssetLink ticker={p.ticker} />
                   {p.cost_pending && <CostPending />}
                 </span>
                 <AssetName name={p.name} ticker={p.ticker} />

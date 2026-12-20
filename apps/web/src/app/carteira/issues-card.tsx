@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useState } from "react";
 
+import { assetHref } from "@/components/asset-link";
 import { LoadError } from "@/components/load-error";
 import { AssetHistoryTable } from "./asset-history-table";
 import { Modal } from "@/components/modal";
@@ -28,7 +29,14 @@ const LINK =
  * "Corrigir"; troca de código junta o histórico (ADR 0013). Sem nada
  * a corrigir, some. O preço fora da curva só aparece com as cotações ligadas.
  */
-export function IssuesCard({ onFixed }: { onFixed?: () => Promise<void> } = {}) {
+export function IssuesCard({
+  onFixed,
+  ticker,
+}: {
+  onFixed?: () => Promise<void>;
+  /** Só as do ativo (a tela do ativo), inclusive a troca de código em que ele aparece. */
+  ticker?: string;
+} = {}) {
   const { quotes, refresh, hidden } = usePortfolio();
   const load = useCallback(() => whenFree(() => api.getPortfolioIssues(quotes)), [quotes]);
   const issues = useResource(load);
@@ -42,7 +50,9 @@ export function IssuesCard({ onFixed }: { onFixed?: () => Promise<void> } = {}) 
   if (issues.state.kind === "error") {
     return <LoadError message={issues.state.message} onRetry={issues.reload} />;
   }
-  const items = sortIssues(issues.state.data.items);
+  const items = sortIssues(issues.state.data.items).filter(
+    (issue) => !ticker || issue.ticker === ticker || issue.other === ticker,
+  );
   if (items.length === 0) return null;
 
   return (
@@ -81,6 +91,11 @@ export function IssuesCard({ onFixed }: { onFixed?: () => Promise<void> } = {}) 
                 <button type="button" onClick={() => setOpen(issue)} className={LINK}>
                   {issue.kind === "ticker_change" ? "Juntar histórico" : "Ver lançamentos"}
                 </button>
+                {!ticker && (
+                  <Link href={assetHref(issue.ticker)} className={LINK}>
+                    Tudo do ativo
+                  </Link>
+                )}
               </div>
             </li>
           );
