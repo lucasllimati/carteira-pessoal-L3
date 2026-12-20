@@ -18,8 +18,13 @@ O extrato traz tudo que entrou e saiu da custódia. Cada linha vai para o seu de
 - **Renda fixa e Tesouro** (produto sem código de negociação): APLICAÇÃO, COMPRA /
   VENDA e Compra são aportes; VENCIMENTO, RESGATE ANTECIPADO e Resgate, resgates
   (sem valor no extrato, como os vencimentos, viram encerramento).
-- **Ignorado e contado em `skipped`:** direitos e recibos de subscrição, cessões,
-  empréstimos, reembolsos, transferências de custódia e o que não for reconhecido.
+- **Direitos e recibos de subscrição** (finais 1, 2, 9, 10, 12 a 15; ADR 0030): viram
+  `RightsMove`, fora do ledger: Direito de Subscrição (crédito), compra e venda com preço,
+  Cessão de Direitos, Exercido, Não Exercido, Recibo de Subscrição (crédito) e
+  Atualização (débito). O resto dessas linhas é contado como "Direitos e recibos de
+  subscrição".
+- **Ignorado e contado em `skipped`:** empréstimos, reembolsos, transferências de
+  custódia e o que não for reconhecido.
 
 Mesmas defesas do leitor de Negociação (`xlsx.py`): zip inspecionado, `defusedxml`,
 linhas e colunas limitadas e erro genérico de arquivo.
@@ -59,6 +64,7 @@ from carteira.domain.income import IncomeEvent, IncomeKind
 from carteira.domain.ledger import CorporateEvent, CorporateEventKind, Trade, TradeSide
 from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.classes import AssetClass
+from carteira.domain.portfolio.rights import RightsMove, RightsMoveKind
 
 COLUMNS = {
     "direction": "Entrada/Saída",
@@ -101,6 +107,15 @@ _REVERSE_SPLIT_LABEL = "grupamento"
 _B3_CODE = re.compile(r"[A-Z0-9]{4}([0-9]{1,2})")  # só dígitos ASCII
 # Finais de direitos (1, 2; 12 nos FIIs) e recibos de subscrição (9, 10; 13 a 15).
 _RIGHTS_SUFFIXES = frozenset({"1", "2", "9", "10", "12", "13", "14", "15"})
+# Linhas de direito ou recibo que mexem na posição: (movimentação, é crédito) → tipo.
+_RIGHTS_MOVES = {
+    ("direito de subscricao", True): RightsMoveKind.RECEIVED,
+    ("direitos de subscricao - exercido", False): RightsMoveKind.EXERCISED,
+    ("direitos de subscricao - nao exercido", False): RightsMoveKind.LAPSED,
+    ("cessao de direitos", False): RightsMoveKind.SOLD,
+    ("recibo de subscricao", True): RightsMoveKind.RECEIPT,
+    ("atualizacao", False): RightsMoveKind.CONVERTED,
+}
 _LENDING_WINDOW = timedelta(days=3)
 _EMPTY = {"", "-"}
 _CENT = Decimal("0.01")
@@ -258,7 +273,7 @@ def _route(
             result.income.append(_to_income(row, kind))
         return
     if _is_rights(row.ticker):
-        _skip(result, RIGHTS_LABEL)
+        _rights(row, result)
     elif row.movement == _SETTLEMENT and row.ticker is not None:
         _settlement(row, lending_returns, result)
     elif row.movement in _EVENTS and row.ticker is not None and row.credit:
@@ -275,6 +290,25 @@ def _route(
         result.fixed_income.append(_fixed_income(row, direction))
     else:
         _skip(result, row.label)
+
+
+def _rights(row: _Row, result: ParseResult) -> None:
+    """Direito ou recibo: vira movimento da posição de direitos ou fica contado."""
+    assert row.ticker is not None  # noqa: S101 - só chamado com código B3
+    kind = _RIGHTS_MOVES.get((row.movement, row.credit))
+    price: Money | None = None
+    if row.price is not None and row.price < 0:
+        raise RowError("Preço unitário negativo.")
+    if row.movement == _SETTLEMENT and row.price:
+        kind = RightsMoveKind.BOUGHT if row.credit else RightsMoveKind.SOLD
+    if kind is None:
+        _skip(result, RIGHTS_LABEL)
+        return
+    if row.price and kind in {RightsMoveKind.BOUGHT, RightsMoveKind.SOLD}:
+        if row.price != row.price.quantize(_PRICE_PLACES):
+            raise RowError("Preço com mais de 8 casas decimais.")
+        price = Money(row.price, Currency.BRL)
+    result.rights.append(RightsMove(row.day, row.ticker, kind, _quantity(row), price))
 
 
 def _skip(result: ParseResult, label: str) -> None:

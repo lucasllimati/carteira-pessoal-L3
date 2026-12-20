@@ -37,6 +37,7 @@ from carteira.adapters.persistence.repositories import (
     PasswordResetRepository,
     ReserveRepository,
     SessionRepository,
+    SubscriptionRightsRepository,
     TaxRepository,
     TickerAliasRepository,
     TwoFactorRepository,
@@ -129,6 +130,7 @@ def _account_data(user_repo: Users, session_repo: Sessions, db: DbSession) -> ac
         profiles=AssetProfileRepository(db),
         aliases=TickerAliasRepository(db),
         groups=AssetGroupRepository(db),
+        rights=SubscriptionRightsRepository(db, None),
     )
 
 

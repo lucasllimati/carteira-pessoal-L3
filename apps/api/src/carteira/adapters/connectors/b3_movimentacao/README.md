@@ -24,7 +24,7 @@ As regras saíram da leitura **estrutural** de um extrato real (só tipos de lin
 | Leilão de Fração (crédito com preço) | Venda da fração | Na data do leilão |
 | APLICAÇÃO, COMPRA / VENDA, Compra (produto sem código de negociação) | Aporte (`FixedIncomeMovement`) | Valor da Operação; classe Tesouro Direto se o produto começa com "Tesouro", senão Renda fixa |
 | VENCIMENTO, RESGATE ANTECIPADO, Resgate (idem) | Resgate | Valor da Operação; **sem valor** (a B3 manda o vencimento zerado) vira encerramento |
-| Códigos de direito ou recibo (finais 1, 2, 9, 10, 12 a 15) | Nada | Contados como "Direitos e recibos de subscrição" |
+| Códigos de direito ou recibo (finais 1, 2, 9, 10, 12 a 15) | `RightsMove` (ADR 0030), fora do ledger | Direito de Subscrição (crédito) = recebido; liquidação com preço = compra ou venda; Cessão de Direitos (débito) = venda; Direitos de Subscrição - Exercido e - Não Exercido (débito); Recibo de Subscrição (crédito); Atualização (débito) = convertido. O resto dessas linhas (pedidos "Solicitada", transferências, sentido inesperado) é contado como "Direitos e recibos de subscrição" |
 | Fração em Ativos, Empréstimo, Reembolso, Transferência (custódia), Cessão de Direitos e o resto | Nada | Contados por tipo em `skipped` e mostrados no resultado da importação |
 
 ## Erros de linha
@@ -42,12 +42,12 @@ As regras saíram da leitura **estrutural** de um extrato real (só tipos de lin
 - Grupamento: a quantidade da B3 é a nova quantidade total. Linhas do mesmo dia somam (instituições diferentes no extrato consolidado); se uma delas tiver problema, o grupamento inteiro é descartado. Com extratos separados por instituição, o segundo grupamento substituiria o primeiro: use o consolidado. Grupamento que não reduz a quantidade é recusado.
 - Células numéricas passam pelos mesmos limites do texto (infinito, NaN e números gigantes viram erro de linha); textos de Produto e Movimentação perdem caracteres invisíveis e de controle antes de virar nome ou chave.
 - Custo de bonificação e subscrição: a pessoa informa em Lançamentos → Eventos.
-- Ainda não entram: aluguel recebido (Empréstimo com valor), reembolsos, venda de direitos, resgate de cotas de fundo listado e incorporações.
+- Ainda não entram: aluguel recebido (Empréstimo com valor), reembolsos, resgate de cotas de fundo listado e incorporações. Direitos e recibos entram só na posição de direitos (sem preço médio nem imposto); o extrato não traz o preço de subscrição.
 - A chave de deduplicação não usa a instituição: exporte o extrato consolidado da B3.
 
 | Arquivo | Para que serve |
 | --- | --- |
-| `parser.py` | `parse_b3_movimentacao(conteúdo)` → `ParseResult` com `trades`, `events`, `income`, `fixed_income`, `skipped`, `errors` e as linhas de origem (`trade_lines`, `event_lines`). |
+| `parser.py` | `parse_b3_movimentacao(conteúdo)` → `ParseResult` com `trades`, `events`, `income`, `fixed_income`, `rights` (direitos e recibos), `skipped`, `errors` e as linhas de origem (`trade_lines`, `event_lines`). |
 | `__init__.py` | Marca o pacote. |
 
 Testes: `tests/adapters/connectors/test_b3_movimentacao.py` (proventos), `test_b3_movimentacao_positions.py` (negócios, empréstimo, eventos, frações, direitos, renda fixa) e `test_xlsx_hardening.py`.

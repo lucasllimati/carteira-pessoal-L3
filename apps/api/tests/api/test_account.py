@@ -80,12 +80,13 @@ def test_export_has_account_imports_and_trades_as_decimal_strings(api: TestClien
     )
     body = response.json()
     assert body["format"] == "carteira-export"
-    assert body["version"] == 40
+    assert body["version"] == 41
     assert body["tax_opening_losses"] == []
     assert body["watchlist"] == []
     assert body["asset_settings"] == []
     assert body["holdings"] == []
     assert body["holding_entries"] == []
+    assert body["subscription_rights"] == []
     assert body["corporate_events"] == []
     assert body["reserve_goals"] == []
     assert body["income_events"] == []
@@ -305,6 +306,7 @@ def test_delete_account_removes_everything_and_ends_the_session(
             "corporate_events",
             "holdings",
             "holding_entries",
+            "subscription_rights",
             "reserve_goals",
             "user_asset_settings",
             "watchlist_items",

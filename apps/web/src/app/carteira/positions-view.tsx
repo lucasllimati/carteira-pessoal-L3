@@ -29,6 +29,7 @@ import { tickerTargetsSum } from "@/lib/rebalance";
 import { BalanceCards, BalanceTable } from "./balance-view";
 import { IssuesCard } from "./issues-card";
 import { ResultCards, ResultTable } from "./result-view";
+import { RightsSection } from "./rights-section";
 import { SalesSection } from "./sales-section";
 import { BTN_SECONDARY } from "@/components/ui";
 
@@ -240,6 +241,7 @@ export function PositionsView() {
         hidden={hidden}
       />
       <SalesSection sales={data.realized} costs={data.trading_costs} hidden={hidden} />
+      <RightsSection key={activePortfolio?.id} hidden={hidden} />
       <p className="text-muted max-w-prose text-xs">
         Preço médio inclui os custos informados. Resultado considera só a cotação; &quot;com
         proventos&quot; soma os proventos recebidos do ativo em todo o histórico. Preço teto e metas

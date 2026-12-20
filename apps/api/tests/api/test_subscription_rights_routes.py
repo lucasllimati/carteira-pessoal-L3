@@ -1,0 +1,176 @@
+"""Direitos e recibos do extrato da B3 (ADR 0030): gravados à parte e mostrados em
+`GET /portfolio/rights`, sem entrar na carteira."""
+
+import io
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+from openpyxl import Workbook
+from sqlalchemy import Engine, text
+
+pytestmark = pytest.mark.integration
+
+WEB = {"x-carteira-client": "web"}
+PASSWORD = "cavalo bateria grampo correto"
+BROKER = "CORRETORA EXEMPLO"
+HEADER = [
+    "Entrada/Saída",
+    "Data",
+    "Movimentação",
+    "Produto",
+    "Instituição",
+    "Quantidade",
+    "Preço unitário",
+    "Valor da Operação",
+]
+LIQ = "Transferência - Liquidação"
+ROWS: list[list[object]] = [
+    ["Credito", "10/01/2026", LIQ, "XPML11 - XP MALLS", BROKER, 30, 100, 3000],
+    ["Credito", "01/02/2026", "Direito de Subscrição", "XPML12 - XP MALLS", BROKER, 3, "-", "-"],
+    ["Credito", "03/02/2026", LIQ, "XPML12 - XP MALLS", BROKER, 2, 1.5, 3],
+    [
+        "Debito",
+        "05/02/2026",
+        "Direitos de Subscrição - Exercido",
+        "XPML12 - X",
+        BROKER,
+        5,
+        "-",
+        "-",
+    ],
+    ["Credito", "06/02/2026", "Recibo de Subscrição", "XPML13 - XP MALLS", BROKER, 5, "-", "-"],
+]
+
+
+def statement(*extra: list[object]) -> bytes:
+    workbook = Workbook()
+    sheet = workbook.active
+    assert sheet is not None
+    sheet.append(HEADER)
+    for row in (*ROWS, *extra):
+        sheet.append(row)
+    buffer = io.BytesIO()
+    workbook.save(buffer)
+    return buffer.getvalue()
+
+
+def sign_up(api: TestClient, email: str = "ana@example.com") -> None:
+    api.cookies.clear()
+    response = api.post("/auth/register", json={"email": email, "password": PASSWORD}, headers=WEB)
+    assert response.status_code == 201
+
+
+def send(api: TestClient, content: bytes) -> dict[str, Any]:
+    response = api.post(
+        "/imports",
+        files={"file": ("movimentacao.xlsx", content, "application/octet-stream")},
+        headers=WEB,
+    )
+    assert response.status_code == 201, response.text
+    return response.json()  # type: ignore[no-any-return]
+
+
+def rights(api: TestClient) -> list[dict[str, Any]]:
+    response = api.get("/portfolio/rights", headers=WEB)
+    assert response.status_code == 200, response.text
+    return response.json()  # type: ignore[no-any-return]
+
+
+def test_the_statement_keeps_rights_and_receipts_apart_from_the_portfolio(api: TestClient) -> None:
+    sign_up(api)
+
+    body = send(api, statement())
+
+    assert {"kind": "rights", "read": 4, "inserted": 4} in body["breakdown"]
+    right, receipt = rights(api)
+    assert (right["ticker"], right["kind"], right["quantity"], right["bought"]) == (
+        "XPML12",
+        "right",
+        "0",
+        "3.00",
+    )
+    assert (right["received"], right["exercised"], right["main_ticker"]) == ("3", "5", "XPML11")
+    assert (receipt["ticker"], receipt["kind"], receipt["quantity"]) == ("XPML13", "receipt", "5")
+    assert [m["kind"] for m in right["moves"]] == ["received", "bought", "exercised"]
+    tickers = [p["ticker"] for p in api.get("/portfolio", headers=WEB).json()["positions"]]
+    assert tickers == ["XPML11"]
+
+
+def test_the_conversion_ends_the_receipt_and_sending_again_adds_nothing(api: TestClient) -> None:
+    sign_up(api)
+    converted = statement(
+        ["Credito", "10/03/2026", "Atualização", "XPML11 - XP MALLS", BROKER, 5, "-", "-"]
+    )
+    send(api, converted)
+
+    again = send(api, converted)
+
+    assert again["already_imported"] is True
+    receipt = rights(api)[1]
+    assert (receipt["quantity"], receipt["converted"], receipt["converted_on"]) == (
+        "0",
+        "5",
+        "2026-03-10",
+    )
+
+
+def test_sending_an_imported_statement_again_adds_only_the_missing_rights(
+    api: TestClient, engine: Engine
+) -> None:
+    sign_up(api)
+    first = send(api, statement())
+    with engine.begin() as connection:  # como antes da 0058: o extrato sem os direitos
+        connection.execute(text("DELETE FROM subscription_rights WHERE ticker = 'XPML13'"))
+
+    again = send(api, statement())
+
+    assert (again["already_imported"], again["import_id"], again["inserted"]) == (
+        False,
+        first["import_id"],
+        1,
+    )
+    assert again["breakdown"] == [{"kind": "rights", "read": 4, "inserted": 1}]
+    assert [p["ticker"] for p in rights(api)] == ["XPML12", "XPML13"]
+    assert [t["ticker"] for t in api.get("/trades", headers=WEB).json()] == ["XPML11"]
+    actions = [e["action"] for e in api.get("/account/activity", headers=WEB).json()]
+    assert "import.rights_added" in actions
+
+
+def test_a_negative_rights_price_is_a_line_error(api: TestClient) -> None:
+    sign_up(api)
+
+    body = send(
+        api,
+        statement(["Debito", "07/02/2026", LIQ, "XPML12 - XP MALLS", BROKER, 1, -2, -2]),
+    )
+
+    assert [e["message"] for e in body["errors"]] == ["Preço unitário negativo."]
+
+
+def test_undoing_the_import_takes_the_rights_with_it(api: TestClient) -> None:
+    sign_up(api)
+    body = send(api, statement())
+
+    assert api.delete(f"/imports/{body['import_id']}", headers=WEB).status_code == 204
+
+    assert rights(api) == []
+
+
+def test_rights_are_per_person_and_per_portfolio(api: TestClient) -> None:
+    sign_up(api, "bia@example.com")
+    send(api, statement())
+    sign_up(api)
+    assert rights(api) == []
+
+    created = api.post("/portfolios", json={"name": "Carteira 2"}, headers=WEB)
+    assert created.status_code == 201, created.text
+    second = {**WEB, "x-carteira-portfolio": str(created.json()["id"])}
+    send(api, statement())
+    assert api.get("/portfolio/rights", headers=second).json() == []
+
+
+def test_needs_login(api: TestClient) -> None:
+    api.cookies.clear()
+
+    assert api.get("/portfolio/rights", headers=WEB).status_code == 401

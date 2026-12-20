@@ -1,0 +1,130 @@
+"use client";
+
+import { useState } from "react";
+
+import { LoadError } from "@/components/load-error";
+import { CARD, SECTION_TITLE } from "@/components/ui";
+import { useResource } from "@/components/use-resource";
+import * as api from "@/lib/api";
+import type { RightsPosition } from "@/lib/api";
+import { formatDate, formatMoney, formatPrice, formatQuantity } from "@/lib/format";
+import { isOpen, rightsKindText, rightsMoveText, rightsOutcome, sortRights } from "@/lib/rights";
+
+const TOGGLE =
+  "text-brand focus-visible:outline-brand inline-flex min-h-11 items-center rounded-sm text-sm font-semibold hover:underline focus-visible:outline-2";
+
+/**
+ * Direitos e recibos de subscrição do extrato da B3 (ADR 0030): quantos a pessoa tem e o
+ * que aconteceu com eles. Ficam fora da carteira (preço médio, alocação e imposto). Sem
+ * nenhum, a seção não aparece.
+ */
+export function RightsSection({ hidden }: { hidden: boolean }) {
+  const rights = useResource(api.listRights);
+  const [showClosed, setShowClosed] = useState(false);
+
+  if (rights.state.kind === "loading") return null;
+  if (rights.state.kind === "error") {
+    return <LoadError message={rights.state.message} onRetry={rights.reload} />;
+  }
+  const all = sortRights(rights.state.data);
+  if (all.length === 0) return null;
+  const open = all.filter(isOpen);
+  const closed = all.length - open.length;
+  const shown = showClosed ? all : open;
+
+  return (
+    <section aria-labelledby="direitos" className="flex flex-col gap-3">
+      <h2 id="direitos" className={`${SECTION_TITLE} flex items-baseline gap-2`}>
+        Direitos e recibos de subscrição
+        <span className="text-muted font-sans text-sm font-normal">
+          {open.length === 1 ? "1 em aberto" : `${open.length} em aberto`}
+        </span>
+      </h2>
+      <p className="text-muted max-w-prose text-sm">
+        Vêm do extrato de Movimentação da B3 e ficam à parte: não entram no preço médio, na alocação
+        nem no imposto. Quando o recibo vira cota ou ação, a subscrição aparece no papel com o custo
+        a informar em Lançamentos, Eventos.
+      </p>
+      {shown.length === 0 ? (
+        <p className="text-muted text-sm">Nenhum em aberto.</p>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {shown.map((position) => (
+            <RightsItem key={position.ticker} position={position} hidden={hidden} />
+          ))}
+        </ul>
+      )}
+      {closed > 0 && (
+        <button
+          type="button"
+          onClick={() => setShowClosed((value) => !value)}
+          aria-expanded={showClosed}
+          className={`${TOGGLE} self-start`}
+        >
+          {showClosed ? "Mostrar só os em aberto" : `Mostrar também os encerrados (${closed})`}
+        </button>
+      )}
+    </section>
+  );
+}
+
+function RightsItem({ position, hidden }: { position: RightsPosition; hidden: boolean }) {
+  return (
+    <li className={`${CARD} flex flex-col gap-2`}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <p className="font-semibold">
+          {position.ticker}{" "}
+          <span className="text-muted text-sm font-normal">· {rightsKindText(position)}</span>
+        </p>
+        <p className="text-sm tabular-nums">
+          {isOpen(position) ? (
+            <>
+              <span className="font-semibold">{formatQuantity(position.quantity, hidden)}</span> em
+              carteira
+            </>
+          ) : (
+            <span className="text-muted">{rightsOutcome(position, hidden)}</span>
+          )}
+        </p>
+      </div>
+      {(position.bought !== null || position.sold !== null || position.sold_without_price) && (
+        <p className="text-muted text-sm">
+          {position.bought !== null && (
+            <>Pago em compras de direitos: {formatMoney(position.bought, "BRL", hidden)}. </>
+          )}
+          {position.sold !== null && (
+            <>Recebido nas vendas: {formatMoney(position.sold, "BRL", hidden)}. </>
+          )}
+          {position.sold_without_price && "Há venda sem preço no extrato. "}
+          {(position.sold !== null || position.sold_without_price) &&
+            "A venda de direitos ainda não entra no imposto."}
+        </p>
+      )}
+      <details className="text-sm">
+        <summary className="text-brand cursor-pointer font-semibold">
+          Ver os {position.moves.length} movimento(s)
+        </summary>
+        <ul className="mt-2 flex flex-col gap-1">
+          {position.moves.map((move, index) => (
+            <li
+              key={`${move.day}-${move.kind}-${index}`}
+              className="flex flex-wrap gap-x-2 tabular-nums"
+            >
+              <span>{formatDate(move.day)}</span>
+              <span>· {rightsMoveText(move)}</span>
+              <span>· {formatQuantity(move.quantity, hidden)}</span>
+              {move.unit_price !== null && (
+                <span>· {hidden ? "••••" : formatPrice(move.unit_price, "BRL")} cada</span>
+              )}
+            </li>
+          ))}
+          {position.converted_on && !position.moves.some((m) => m.kind === "converted") && (
+            <li className="text-muted">
+              Convertido em {position.main_ticker ?? "papel"} em {formatDate(position.converted_on)}
+            </li>
+          )}
+        </ul>
+      </details>
+    </li>
+  );
+}

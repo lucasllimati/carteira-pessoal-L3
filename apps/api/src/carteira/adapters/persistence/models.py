@@ -280,6 +280,7 @@ _ASSET_CLASSES = (
 )
 _EVENT_KINDS = "('split', 'reverse_split', 'bonus', 'subscription')"
 _HOLDING_ENTRY_KINDS = "('deposit', 'withdrawal', 'balance', 'close')"
+_RIGHTS_MOVE_KINDS = "('received', 'bought', 'sold', 'exercised', 'lapsed', 'receipt', 'converted')"
 _INDEX_SERIES = "('cdi')"
 _INDEX_KINDS = "('prefixed', 'cdi', 'ipca')"
 _TAX_REGIMES = "('regressive', 'exempt', 'flat')"
@@ -1278,6 +1279,41 @@ class HoldingEntryRow(_Timestamps, Base):
     entry_date: Mapped[date] = mapped_column(Date)
     kind: Mapped[str] = mapped_column(String(16))
     amount: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+    dedupe_key: Mapped[str] = mapped_column(String(64))
+
+
+class SubscriptionRightRow(_Timestamps, Base):
+    """Movimento de direito ou recibo de subscrição lido do extrato (ADR 0030). Fica fora
+    do ledger: só alimenta a visão da posição de direitos; nada de preço médio ou IR."""
+
+    __tablename__ = "subscription_rights"
+    __table_args__ = (
+        UniqueConstraint("portfolio_id", "dedupe_key"),
+        ForeignKeyConstraint(
+            ["user_id", "portfolio_id"], ["portfolios.user_id", "portfolios.id"], ondelete="CASCADE"
+        ),
+        # A importação é da mesma carteira: desfazê-la apaga só os movimentos dela.
+        ForeignKeyConstraint(
+            ["portfolio_id", "import_id"],
+            ["imports.portfolio_id", "imports.id"],
+            ondelete="CASCADE",
+        ),
+        Index(None, "user_id", "portfolio_id", "move_date"),
+        Index(None, "import_id"),
+        CheckConstraint(f"kind IN {_RIGHTS_MOVE_KINDS}", name="kind_valid"),
+        CheckConstraint("quantity > 0", name="quantity_positive"),
+        CheckConstraint("unit_price IS NULL OR unit_price > 0", name="unit_price_positive"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    portfolio_id: Mapped[uuid.UUID] = mapped_column()
+    import_id: Mapped[uuid.UUID] = mapped_column()
+    move_date: Mapped[date] = mapped_column(Date)
+    ticker: Mapped[str] = mapped_column(String(12))
+    kind: Mapped[str] = mapped_column(String(16))
+    quantity: Mapped[Decimal] = mapped_column(Numeric(28, 10))
+    unit_price: Mapped[Decimal | None] = mapped_column(Numeric(20, 8))
     dedupe_key: Mapped[str] = mapped_column(String(64))
 
 

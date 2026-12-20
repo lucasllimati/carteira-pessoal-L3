@@ -150,7 +150,7 @@ export type Account = { email: string };
 
 export type ImportSource = "template_csv" | "b3_negociacao" | "b3_movimentacao";
 
-export type ImportCountKind = "trades" | "events" | "income" | "fixed_income";
+export type ImportCountKind = "trades" | "events" | "income" | "fixed_income" | "rights";
 
 export type ImportResult = {
   import_id: string;
@@ -679,6 +679,33 @@ export type PortfolioIssue = {
 };
 export type PortfolioIssues = { items: PortfolioIssue[]; prices_checked: boolean };
 /** Com `quotes`, compara os preços com os fechamentos (só os códigos saem). */
+/** Direitos e recibos de subscrição (ADR 0030): fora da carteira, só a posição. */
+export type RightsMoveKind =
+  "received" | "bought" | "sold" | "exercised" | "lapsed" | "receipt" | "converted";
+export type RightsMove = {
+  day: string;
+  kind: RightsMoveKind;
+  quantity: string;
+  unit_price: string | null;
+};
+export type RightsPosition = {
+  ticker: string;
+  kind: "right" | "receipt";
+  main_ticker: string | null;
+  quantity: string;
+  received: string;
+  exercised: string;
+  lapsed: string;
+  converted: string;
+  converted_on: string | null;
+  /** Pago em compras de direitos (BRL). */
+  bought: string | null;
+  /** Recebido nas vendas com preço (BRL). */
+  sold: string | null;
+  sold_without_price: boolean;
+  moves: RightsMove[];
+};
+export const listRights = () => request<RightsPosition[]>("/portfolio/rights");
 export const getPortfolioIssues = (quotes: boolean) =>
   request<PortfolioIssues>(`/portfolio/issues${quotes ? "?quotes=true" : ""}`);
 export const createTrade = (input: TradeInput) => postJson<{ id: string }>("/trades", input);

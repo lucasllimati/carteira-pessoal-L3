@@ -20,6 +20,7 @@ from carteira.domain.errors import DomainError
 from carteira.domain.holdings import HoldingEntry
 from carteira.domain.income import IncomeEvent
 from carteira.domain.ledger import CorporateEvent, Trade
+from carteira.domain.portfolio.rights import RightsMove
 
 MAX_OCCURRENCES = 1000
 _BATCH = 50
@@ -66,6 +67,17 @@ def event_fields(event: CorporateEvent) -> tuple[str, ...]:
         event.kind.value,
         normalized(event.quantity),
         event.currency.value,
+    )
+
+
+def rights_fields(move: RightsMove) -> tuple[str, ...]:
+    return (
+        "rights",
+        move.day.isoformat(),
+        move.ticker,
+        move.kind.value,
+        normalized(move.quantity),
+        "" if move.unit_price is None else normalized(move.unit_price.amount),
     )
 
 
