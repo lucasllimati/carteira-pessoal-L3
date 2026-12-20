@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.93.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.92.0...v1.93.0) (2026-12-20)
+
+
+### Features
+
+* **asset-page:** filters, fees, monthly income, notes and returns per asset ([b3970a0](https://github.com/lucasllimati/carteira-pessoal-L3/commit/b3970a075127d974492c10b4459f1ff6ac86c937))
+* **asset-page:** filtros, taxas, proventos mês a mês, anotações e rentabilidade por ativo ([b40933f](https://github.com/lucasllimati/carteira-pessoal-L3/commit/b40933fd9d2f8d5de41752bf277cbf478b87f28b))
+* **issues:** avisos por ativo e explicados na tela do ativo ([0945b34](https://github.com/lucasllimati/carteira-pessoal-L3/commit/0945b346e4b10e510096a97457431c89491e1af0))
+* **issues:** group alerts by asset and explain them on the asset page ([f4de766](https://github.com/lucasllimati/carteira-pessoal-L3/commit/f4de766664f2455cf872aaaf5b788cb340027845))
+
 ## [1.92.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.91.0...v1.92.0) (2026-12-20)
 
 
