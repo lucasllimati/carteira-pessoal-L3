@@ -11,6 +11,7 @@ Aba de Posições (Ativos | Metas por ativo | Cadastro dos ativos). Setor, segme
 | `profile-editor.test.ts` | Testes Vitest do rascunho com CNPJ: pontuação ao mostrar e a mesma sequência com outra pontuação sem contar como mudança. |
 | `profile-table.tsx` | `ProfileTable`: tabela do cadastro (cartão próprio, título "Setor, segmento e gestora") (todas as colunas, "falta" marcado, "Não se aplica" em gestora e administrador de ações e BDRs), com busca, "Só o que falta cadastrar", ordem e "Corrigir" que abre o cadastro já filtrado no ativo; rolagem lateral contida no celular. Administrador só onde vale (`administered`). |
 | `ticker-aliases.tsx` | "Códigos que mudaram" (ADR 0013), dentro do cadastro: "código antigo agora é o novo" junta o histórico em todas as carteiras, lista as trocas com "Desfazer" e recarrega a carteira depois. Antes de juntar, mostra a posição dos dois códigos na carteira atual e pede confirmação; avisa negociações que parecem repetidas. Padrão visual (2026-12-11): botões pelas constantes de `components/ui.ts` (mesma altura lado a lado), títulos `font-display text-lg` e cartões sem borda. |
+| `asset-groups.tsx` | "Proventos agrupados" (ADR 0029), logo abaixo dos códigos que mudaram: lista os agrupamentos (automáticos com "Deixar separado", os feitos à mão com "Desfazer") e o formulário "código conta com o ativo principal". Erro da API aparece no status; sessão expirada leva ao login. |
 
 - "Ocultar valores" vale para os valores da tabela.
 - Mobile-first: a tabela tem rolagem lateral contida no celular.

@@ -2,7 +2,9 @@
 do dia em dinheiro, preço teto (com a sugestão Bazin) e o balanceamento dentro da classe.
 
 - Proventos do ativo: todos os já pagos até hoje (o histórico inteiro, como fazem as
-  corretoras), na moeda da posição. Provento com pagamento futuro ainda não conta.
+  corretoras), na moeda da posição. Provento com pagamento futuro ainda não conta. Os
+  dos direitos e recibos agrupados (ADR 0029, `groups`) contam no principal; a sugestão
+  Bazin, que é por cota, segue só com os do próprio código.
 - Variação do dia em dinheiro = valor de mercado x var% ÷ (100 + var%): o quanto a
   posição mudou desde o fechamento anterior. Var% de -99% ou menos fica sem valor
   (cotação suspeita).
@@ -22,6 +24,7 @@ from datetime import date
 from decimal import Decimal, localcontext
 
 from carteira.application.asset_settings import TickerTargets
+from carteira.domain.asset_group import grouped
 from carteira.domain.income import RECURRING_INCOME, IncomeEvent, income_by_ticker
 from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency, Money
 from carteira.domain.portfolio.classes import AssetClass
@@ -60,6 +63,7 @@ class MetricsInput:
     ceilings: Mapping[str, Money] | None = None
     targets: TickerTargets | None = None
     today: date | None = None
+    groups: Mapping[str, str] | None = None  # código → principal (ADR 0029)
 
     def received(self) -> tuple[IncomeEvent, ...]:
         """Proventos já pagos (sem data de hoje, na prévia, todos)."""
@@ -76,7 +80,7 @@ def position_metrics(
 ) -> dict[str, PositionMetrics]:
     items = list(valued)
     paid = extra.received()
-    income = income_by_ticker(paid)
+    income = income_by_ticker(grouped(paid, extra.groups or {}))
     recurring = _recurring_by_ticker(paid)
     class_totals: dict[tuple[Currency, AssetClass], Money] = {}
     for item in items:

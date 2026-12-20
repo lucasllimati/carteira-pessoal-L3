@@ -26,6 +26,7 @@ import { analysisQuery, periodRange, toggle } from "@/lib/income-filters";
 import { monthParts, rowsByMonth, splitParts } from "@/lib/income-split";
 import { Pulse } from "@/components/card";
 import { CARD } from "@/components/ui";
+import { partsText } from "@/lib/income-groups";
 import { count } from "@/lib/plural";
 
 const PERIODS: { value: PeriodPreset | "custom"; label: string }[] = [
@@ -467,6 +468,11 @@ export function IncomeAnalysisCard({
                   <tr key={group.key} className="border-line border-t">
                     <th scope="row" className="py-1.5 pr-3 font-semibold">
                       {group.key}
+                      {partsText(group.key, group.parts, money) && (
+                        <span className="text-muted block text-xs font-normal">
+                          {partsText(group.key, group.parts, money)}
+                        </span>
+                      )}
                     </th>
                     <td className="py-1.5 pr-3 text-right tabular-nums">{money(group.total)}</td>
                     <td className="py-1.5 pr-3 text-right tabular-nums">

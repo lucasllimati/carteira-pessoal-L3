@@ -57,6 +57,7 @@ erDiagram
     users ||--o{ reserve_goals : "define"
     portfolios ||--o{ import_exclusions : "lembra"
     users ||--o{ ticker_aliases : "troca"
+    users ||--o{ asset_groups : "agrupa"
     users ||--o{ note_titles : "lembra"
     users ||--o{ user_asset_profiles : "cadastra"
     users ||--o{ financial_goals : "persegue"
@@ -148,7 +149,7 @@ Carteiras de uma pessoa (desde a 0010, ADR 0009). Os dados de investimento são 
 - **Tetos:** os limites de itens (50 mil lançamentos, 50 mil proventos, 10 mil eventos, 500 investimentos, 50 mil movimentos) valem para a pessoa, somando as carteiras.
 - **Reserva:** só investimentos da principal podem ser da reserva de emergência (a API recusa noutra carteira).
 - **Por carteira:** `imports`, `trades`, `income_events`, `income_auto_dismissals`, `income_announcements`, `corporate_events`, `holdings`, `holding_entries`, `allocation_targets`, `user_asset_settings`, `asset_goals`, `contribution_plans`, `brokerage_notes`, `brokerage_note_fees`, `lending_settlements`, `import_exclusions` e `portfolio_shares` têm `portfolio_id` com FK composta `(user_id, portfolio_id) → portfolios(user_id, id)` em cascata: apagar a carteira apaga tudo dela, e uma linha nunca aponta para a carteira de outra pessoa.
-- **Por pessoa:** `note_titles`, `jcp_approvals`, `concentration_limits`, `user_asset_classes`, `user_asset_profiles`, `ticker_aliases`, `watchlist_items`, `reserve_goals`, `tax_opening_losses`, `darf_payments`, `financial_goals`, `objectives`, as tabelas de Finanças, `audit_events`, sessões e 2FA.
+- **Por pessoa:** `note_titles`, `jcp_approvals`, `concentration_limits`, `user_asset_classes`, `user_asset_profiles`, `ticker_aliases`, `asset_groups`, `watchlist_items`, `reserve_goals`, `tax_opening_losses`, `darf_payments`, `financial_goals`, `objectives`, as tabelas de Finanças, `audit_events`, sessões e 2FA.
 - **LGPD:** exportação v8 lista as carteiras e marca cada linha com `portfolio_id`; apagar a conta apaga as carteiras (cascade).
 
 ## `imports`
@@ -558,6 +559,19 @@ Metas salvas da pessoa, em reais (desde a 0025): patrimônio líquido ou renda p
 | target | NUMERIC(20,2) | não | P2 | Valor da meta (check: > 0) |
 | target_month | DATE | sim | P3 | Mês-alvo (dia 1º, check) |
 | created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+## `asset_groups`
+
+Proventos agrupados à mão (desde a 0057, ADR 0029): nos totais de proventos, `ticker` conta com `parent_ticker`. Sem linha aqui, vale o agrupamento automático pela raiz do código (direito ou recibo de subscrição com o principal). Por pessoa; vale em todas as carteiras dela. Só a visão muda: nenhuma linha do ledger é alterada.
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+| --- | --- | --- | --- | --- |
+| user_id | UUID | não | P3 | Dono (FK, cascade; PK com `ticker`) |
+| ticker | VARCHAR(12) | não | P3 | Código agrupado (ex.: HGLG13) |
+| parent_ticker | VARCHAR(12) | não | P3 | Principal (ex.: HGLG11); igual a `ticker` = fica separado |
+| created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+- **LGPD:** exportação v40 (`asset_groups`); apagar a conta apaga (cascade).
 
 ## `ticker_aliases`
 

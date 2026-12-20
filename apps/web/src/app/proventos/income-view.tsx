@@ -45,6 +45,7 @@ import {
   type YearChange,
 } from "@/lib/income-yield";
 import { todayIso } from "@/lib/forms";
+import { partsText } from "@/lib/income-groups";
 import { BTN_ACCENT, BTN_PANEL, ROW_LINK, ROW_QUIET } from "@/components/ui";
 
 const MONTH_NAMES = [
@@ -465,6 +466,11 @@ function TickerRanking({
               ? "sem posição"
               : `${formatPercent(t.yield_on_cost, hidden).replace("+", "")} a.a.`}
           </span>
+          {partsText(t.ticker, t.parts, money) && (
+            <span className="text-muted col-span-2 text-xs">
+              {partsText(t.ticker, t.parts, money)}, desde o início
+            </span>
+          )}
         </li>
       ))}
     </ol>

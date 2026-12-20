@@ -21,6 +21,7 @@ from carteira.adapters.persistence.portfolios import PortfolioRepository
 from carteira.adapters.persistence.repositories import (
     AllocationRepository,
     AssetGoalRepository,
+    AssetGroupRepository,
     AssetProfileRepository,
     AssetRepository,
     AssetSettingsRepository,
@@ -127,6 +128,7 @@ def _account_data(user_repo: Users, session_repo: Sessions, db: DbSession) -> ac
         portfolios=PortfolioRepository(db),
         profiles=AssetProfileRepository(db),
         aliases=TickerAliasRepository(db),
+        groups=AssetGroupRepository(db),
     )
 
 
