@@ -162,3 +162,26 @@ jobs:
         run: |
           echo "$RESULTS"
           case " $RESULTS " in *" failure "*|*" cancelled "*) exit 1;; esac
+
+  # A execução semanal (com a cobertura) não tem PR para mostrar a falha: abre uma issue (ou
+  # comenta na que já está aberta), para o aviso não se perder.
+  weekly-alert:
+    name: aviso da execução semanal
+    if: always() && github.event_name == 'schedule' && needs.ci-ok.result == 'failure'
+    needs: ci-ok
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="CI semanal falhou"
+          number=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "Falhou de novo: $RUN_URL"
+          else
+            gh issue create --title "$title" --body "A execução semanal da CI (suíte inteira com a cobertura mínima de 80%) falhou: $RUN_URL. Veja com \`gh run view --log-failed\` e feche esta issue depois de corrigir."
+          fi
