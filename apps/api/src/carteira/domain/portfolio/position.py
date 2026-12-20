@@ -305,6 +305,18 @@ def replay(entries: Iterable[LedgerEntry]) -> Iterator[ReplayStep]:
         yield engine.apply(entry)
 
 
+def replay_with_positions(
+    entries: Iterable[LedgerEntry],
+) -> Iterator[tuple[ReplayStep, Position | None]]:
+    """Como `replay`, com a posição do ativo de cada passo logo depois dele (`None` =
+    zerada). Base do histórico do ativo."""
+    ordered = _ordered(entries)
+    engine = _Engine(ordered)
+    for entry in ordered:
+        step = engine.apply(entry)
+        yield step, engine.positions.get(entry.ticker)
+
+
 def positions_at(
     entries: Iterable[LedgerEntry], dates: Sequence[date]
 ) -> list[dict[str, Position]]:

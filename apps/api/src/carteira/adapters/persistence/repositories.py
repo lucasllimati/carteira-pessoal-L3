@@ -681,17 +681,21 @@ class LedgerRepository(_PortfolioScoped):
         return [to_corporate_event(row) for row in rows]
 
     def list_trades_with_source(
-        self, user_id: uuid.UUID
+        self, user_id: uuid.UUID, *, ticker: str | None = None
     ) -> list[tuple[uuid.UUID, Trade, str | None]]:
         """Negociações com id e a fonte da importação (`None` = lançada à mão;
-        `NOTE_SOURCE` = criada por uma nota de corretagem, ADR 0028)."""
-        rows = self._session.execute(
+        `NOTE_SOURCE` = criada por uma nota de corretagem, ADR 0028); com `ticker`, só as
+        daquele ativo (histórico do ativo)."""
+        query = (
             select(TradeRow, ImportRow.source, BrokerageNoteFeeRow.is_created)
             .outerjoin(ImportRow, ImportRow.id == TradeRow.import_id)
             .outerjoin(BrokerageNoteFeeRow, BrokerageNoteFeeRow.trade_id == TradeRow.id)
             .where(self._owned(TradeRow, user_id))
             .order_by(TradeRow.trade_date, TradeRow.created_at, TradeRow.id)
-        ).all()
+        )
+        if ticker is not None:
+            query = query.where(TradeRow.ticker == ticker)
+        rows = self._session.execute(query).all()
         return [
             (row.id, _to_trade(row), NOTE_SOURCE if created else source)
             for row, source, created in rows
@@ -1902,12 +1906,17 @@ class AllocationRepository(_PortfolioScoped):
 class IncomeRepository(_PortfolioScoped):
     """Proventos de um usuário (manuais, importados e automáticos)."""
 
-    def list_rows(self, user_id: uuid.UUID) -> Sequence[IncomeEventRow]:
-        return self._session.scalars(
+    def list_rows(
+        self, user_id: uuid.UUID, *, ticker: str | None = None
+    ) -> Sequence[IncomeEventRow]:
+        query = (
             select(IncomeEventRow)
             .where(self._owned(IncomeEventRow, user_id))
             .order_by(IncomeEventRow.pay_date.desc(), IncomeEventRow.created_at.desc())
-        ).all()
+        )
+        if ticker is not None:
+            query = query.where(IncomeEventRow.ticker == ticker)
+        return self._session.scalars(query).all()
 
     def list_events(self, user_id: uuid.UUID) -> list[IncomeEvent]:
         return [to_income_event(row) for row in self.list_rows(user_id)]
@@ -2501,12 +2510,17 @@ class AuditRepository:
 class CorporateEventRepository(_PortfolioScoped):
     """Desdobros, grupamentos, bonificações e subscrições de um usuário."""
 
-    def list_rows(self, user_id: uuid.UUID) -> Sequence[CorporateEventRow]:
-        return self._session.scalars(
+    def list_rows(
+        self, user_id: uuid.UUID, *, ticker: str | None = None
+    ) -> Sequence[CorporateEventRow]:
+        query = (
             select(CorporateEventRow)
             .where(self._owned(CorporateEventRow, user_id))
             .order_by(CorporateEventRow.event_date.desc(), CorporateEventRow.created_at.desc())
-        ).all()
+        )
+        if ticker is not None:
+            query = query.where(CorporateEventRow.ticker == ticker)
+        return self._session.scalars(query).all()
 
     def count(self, user_id: uuid.UUID) -> int:
         """Para o teto (`application/limits.py`): conta a pessoa inteira, todas as carteiras."""

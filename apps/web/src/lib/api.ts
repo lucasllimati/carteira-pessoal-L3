@@ -679,6 +679,30 @@ export type PortfolioIssues = { items: PortfolioIssue[]; prices_checked: boolean
 /** Com `quotes`, compara os preços com os fechamentos (só os códigos saem). */
 export const getPortfolioIssues = (quotes: boolean) =>
   request<PortfolioIssues>(`/portfolio/issues${quotes ? "?quotes=true" : ""}`);
+/** Histórico do ativo: o que a carteira considera, em ordem, com a posição depois de cada passo. */
+export type AssetHistoryKind =
+  "buy" | "sell" | "split" | "reverse_split" | "bonus" | "subscription" | "income";
+export type AssetHistoryRow = {
+  id: string;
+  day: string;
+  kind: AssetHistoryKind;
+  source: "import" | "manual" | "note" | "auto";
+  /** No provento, a quantidade gravada (null quando o provento não tem). */
+  quantity: string | null;
+  /** Posição depois; no provento, a da carteira na data comparada (`held_on`). */
+  held: string;
+  currency: CurrencyCode;
+  unit_price: string | null;
+  amount: string | null;
+  fees: string | null;
+  average: string | null;
+  result: string | null;
+  cost_pending: boolean;
+  income_kind: string | null;
+  held_on: string | null;
+};
+export const getAssetHistory = (ticker: string) =>
+  request<AssetHistoryRow[]>(`/portfolio/assets/${encodeURIComponent(ticker)}/history`);
 export const createTrade = (input: TradeInput) => postJson<{ id: string }>("/trades", input);
 export const updateTrade = (id: string, input: TradeInput) =>
   request<{ id: string }>(`/trades/${encodeURIComponent(id)}`, {
