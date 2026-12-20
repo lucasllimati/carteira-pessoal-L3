@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import { AssetName } from "@/components/asset-name";
 import { StatRow, type Stat } from "@/components/charts/stat-row";
@@ -30,9 +30,12 @@ import {
 
 import { AssetHistoryTable } from "../carteira/asset-history-table";
 import { ClassSelect } from "../carteira/balance-view";
-import { IssuesCard } from "../carteira/issues-card";
 import { RightsSection } from "../carteira/rights-section";
+import { flaggedRows } from "@/lib/issues";
+import { whenFree } from "@/lib/when-free";
+
 import { AssetIncomeCard } from "./asset-income-card";
+import { AssetIssues } from "./asset-issues";
 import { AssetNotes } from "./asset-notes";
 import { AssetProfileForm } from "./asset-profile-form";
 
@@ -66,6 +69,20 @@ export function AssetView() {
 
 function AssetPage({ code }: { code: string }) {
   const { data, hidden, quotes, refresh } = usePortfolio();
+  const loadIssues = useCallback(() => whenFree(() => api.getPortfolioIssues(quotes)), [quotes]);
+  const issues = useResource(loadIssues);
+  const mine = useMemo(
+    () =>
+      issues.state.kind === "ready"
+        ? issues.state.data.items.filter((i) => i.ticker === code || i.other === code)
+        : [],
+    [issues.state, code],
+  );
+  const comments = useMemo(() => flaggedRows(mine, hidden), [mine, hidden]);
+  const [focus, setFocus] = useState<{ id: string; seq: number } | null>(null);
+  const changed = async () => {
+    await Promise.all([refresh(), issues.reload()]);
+  };
   const position = data?.positions.find((p) => p.ticker === code) ?? null;
   const nav = data
     ? neighbours(
@@ -118,7 +135,14 @@ function AssetPage({ code }: { code: string }) {
         />
       )}
 
-      <IssuesCard ticker={code} />
+      <AssetIssues
+        ticker={code}
+        items={mine}
+        pricesChecked={issues.state.kind === "ready" && issues.state.data.prices_checked}
+        hidden={hidden}
+        onShow={(id) => setFocus((old) => ({ id, seq: (old?.seq ?? 0) + 1 }))}
+        onFixed={changed}
+      />
 
       <EvolutionCard
         currency={currency}
@@ -161,7 +185,13 @@ function AssetPage({ code }: { code: string }) {
         <AssetProfileForm ticker={code} onSaved={refresh} />
       </section>
 
-      <HistoryCard code={code} hidden={hidden} onChanged={refresh} />
+      <HistoryCard
+        code={code}
+        hidden={hidden}
+        comments={comments}
+        focus={focus}
+        onChanged={changed}
+      />
     </div>
   );
 }
@@ -274,10 +304,14 @@ function SoldCard({ sales, hidden }: { sales: Sale[] | null; hidden: boolean }) 
 function HistoryCard({
   code,
   hidden,
+  comments,
+  focus,
   onChanged,
 }: {
   code: string;
   hidden: boolean;
+  comments: ReadonlyMap<string, string>;
+  focus: { id: string; seq: number } | null;
   onChanged: () => Promise<void>;
 }) {
   const trades = useResource(api.listTrades);
@@ -302,7 +336,8 @@ function HistoryCard({
       <AssetHistoryTable
         key={version}
         ticker={code}
-        flagged={[]}
+        comments={comments}
+        focus={focus}
         hidden={hidden}
         onEditTrade={(id) => {
           if (trades.state.kind !== "ready") return;

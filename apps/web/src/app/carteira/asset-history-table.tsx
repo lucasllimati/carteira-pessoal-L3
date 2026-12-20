@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { Pulse } from "@/components/card";
 import { LoadError } from "@/components/load-error";
@@ -26,6 +26,9 @@ const ACTION =
   "text-brand focus-visible:outline-brand inline-flex min-h-11 items-center rounded-sm font-semibold whitespace-nowrap hover:underline focus-visible:outline-2";
 const CELL = "px-3 py-2 align-top";
 const NUM = `${CELL} text-right tabular-nums whitespace-nowrap`;
+const NO_COMMENTS: ReadonlyMap<string, string> = new Map();
+type Filter = HistoryFilter | "flagged";
+const rowId = (id: string) => `linha-${id}`;
 const CHIP =
   "focus-visible:outline-brand min-h-9 rounded-full border px-3 py-1.5 text-sm focus-visible:outline-2";
 
@@ -37,27 +40,38 @@ const CHIP =
  * Os botões de cima filtram por tipo (compras, vendas, subscrições...). Em cada compra ou
  * venda aparecem os custos e o total com eles; na que veio de nota de corretagem, a nota
  * e com quantas operações os custos dela foram divididos (rateio pelo valor).
+ *
+ * `comments` (tela do ativo): as linhas apontadas pela central vêm destacadas, com o
+ * comentário do aviso, e ganham o filtro "Para conferir". `focus` pula para uma delas
+ * (muda a cada clique em "Ver no histórico").
  */
 export function AssetHistoryTable({
   ticker,
-  flagged,
+  comments = NO_COMMENTS,
+  focus = null,
   hidden,
   onEditTrade,
 }: {
   ticker: string;
-  flagged: string[];
+  comments?: ReadonlyMap<string, string>;
+  focus?: { id: string; seq: number } | null;
   hidden: boolean;
   onEditTrade: (id: string) => void;
 }) {
   const load = useCallback(() => api.getAssetHistory(ticker), [ticker]);
   const history = useResource(load);
-  const flaggedRow = useRef<HTMLTableRowElement>(null);
-  const [filter, setFilter] = useState<HistoryFilter>("all");
+  const [filter, setFilter] = useState<Filter>("all");
   const ready = history.state.kind === "ready";
 
+  // "Ver no histórico": mostra tudo o que está para conferir e rola até a linha.
   useEffect(() => {
-    if (ready) flaggedRow.current?.scrollIntoView({ block: "center" });
-  }, [ready]);
+    if (!focus || !ready) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- o clique vem de fora da tabela (pedido explícito da pessoa)
+    setFilter("flagged");
+    requestAnimationFrame(() =>
+      document.getElementById(rowId(focus.id))?.scrollIntoView({ block: "center" }),
+    );
+  }, [focus, ready]);
 
   if (history.state.kind === "loading") {
     return <Pulse label="Carregando o histórico…" className="bg-mist h-40 rounded-xl" />;
@@ -67,7 +81,9 @@ export function AssetHistoryTable({
   }
   const all = history.state.data;
   const counts = countHistory(all);
-  const rows = filterHistory(all, filter);
+  const flaggedCount = all.filter((row) => comments.has(row.id)).length;
+  const rows =
+    filter === "flagged" ? all.filter((row) => comments.has(row.id)) : filterHistory(all, filter);
   const fees = totalFees(rows);
   const currency = all[0]?.currency ?? "BRL";
   const money = (value: string | null, row: AssetHistoryRow) =>
@@ -97,6 +113,20 @@ export function AssetHistoryTable({
                 {option.label} ({counts[option.value]})
               </button>
             ))}
+            {flaggedCount > 0 && (
+              <button
+                type="button"
+                aria-pressed={filter === "flagged"}
+                onClick={() => setFilter("flagged")}
+                className={`${CHIP} ${
+                  filter === "flagged"
+                    ? "border-warn-ink bg-warn-bg text-warn-ink font-semibold"
+                    : "border-warn-ink text-warn-ink hover:bg-warn-bg"
+                }`}
+              >
+                ⚠ Para conferir ({flaggedCount})
+              </button>
+            )}
           </div>
           {fees !== "0.00" && (
             <p className="text-muted text-sm">
@@ -155,23 +185,24 @@ export function AssetHistoryTable({
           </thead>
           <tbody>
             {rows.map((row) => {
-              const wrong = flagged.includes(row.id);
+              const comment = comments.get(row.id);
+              const wrong = comment !== undefined;
               const mismatch = incomeMismatch(row);
               const link = fixLink(row);
               return (
                 <tr
                   key={`${row.kind}-${row.id}`}
-                  ref={wrong ? flaggedRow : undefined}
-                  className={`border-line border-t ${wrong ? "bg-warn-bg text-warn-ink" : ""}`}
+                  id={rowId(row.id)}
+                  className={`border-line scroll-mt-24 border-t ${wrong ? "bg-warn-bg text-warn-ink" : ""} ${
+                    focus?.id === row.id ? "outline-warn-ink outline-2 -outline-offset-2" : ""
+                  }`}
                 >
                   <td className={`${CELL} whitespace-nowrap tabular-nums`}>
                     {formatDate(row.day)}
                   </td>
                   <td className={CELL}>
-                    <p className="font-semibold">
-                      {historyKindText(row)}
-                      {wrong && <span className="ml-2">← este parece errado</span>}
-                    </p>
+                    <p className="font-semibold">{historyKindText(row)}</p>
+                    {comment && <p className="text-xs font-semibold">⚠ {comment}</p>}
                     <p className={wrong ? "text-xs" : "text-muted text-xs"}>
                       {historySourceText(row)}
                       {row.cost_pending && " · custo a informar"}
@@ -190,7 +221,7 @@ export function AssetHistoryTable({
                           : ", todos nesta operação"}
                       </p>
                     )}
-                    {row.kind === "income" && row.held_on && (
+                    {row.kind === "income" && row.held_on && !comment && (
                       <p className={`text-xs ${mismatch ? "font-semibold" : ""}`}>
                         {mismatch && "⚠ "}A carteira tinha {formatQuantity(row.held, hidden)} em{" "}
                         {formatDate(row.held_on)}

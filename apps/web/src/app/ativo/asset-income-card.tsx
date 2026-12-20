@@ -111,7 +111,9 @@ function IncomeBody({
           {
             label: "Yield on cost (12 meses)",
             value: summary.yield_on_cost ? formatPercent(summary.yield_on_cost, hidden) : "—",
-            note: summary.yield_on_cost ? "sobre o custo de hoje" : "sem posição aberta",
+            note: summary.yield_on_cost
+              ? "sobre o custo de hoje"
+              : "sem posição ou sem proventos em 12 meses",
           },
         ]
       : []),

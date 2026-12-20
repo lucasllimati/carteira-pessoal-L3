@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
 
 import type { PortfolioIssue } from "./api";
-import { describeIssue, issueKey, sortIssues } from "./issues";
+import {
+  describeIssue,
+  flaggedRows,
+  groupByAsset,
+  issueKey,
+  kindSummary,
+  mismatchHint,
+  mismatchRuns,
+  sortIssues,
+} from "./issues";
 
 const base: PortfolioIssue = {
   kind: "cost_pending",
@@ -169,5 +178,66 @@ describe("chave de cada aviso", () => {
 
     expect(issueKey(one)).not.toBe(issueKey(two));
     expect(issueKey({ ...base, trade_id: "t1" })).not.toBe(issueKey({ ...base, trade_id: "t2" }));
+  });
+});
+
+const mismatch = (
+  pay: string,
+  quantity: string,
+  held: string,
+  ticker = "CXSE3",
+): PortfolioIssue => ({
+  ...base,
+  kind: "income_quantity_mismatch",
+  ticker,
+  income_id: `i-${ticker}-${pay}`,
+  pay_date: pay,
+  quantity,
+  held,
+});
+
+describe("avisos por ativo", () => {
+  it("junta os avisos de cada ativo e põe o mais grave primeiro", () => {
+    const items = [
+      mismatch("2024-01-10", "58", "68"),
+      mismatch("2024-02-10", "58", "68"),
+      mismatch("2024-03-10", "58", "68"),
+      mismatch("2024-01-10", "10", "12", "TAEE4"),
+      { ...base, ticker: "ZZZZ3" },
+    ];
+    const groups = groupByAsset(items);
+    expect(groups.map((g) => g.ticker)).toEqual(["ZZZZ3", "CXSE3", "TAEE4"]);
+    expect(groups[1].kinds).toEqual([{ kind: "income_quantity_mismatch", count: 3 }]);
+    expect(kindSummary("income_quantity_mismatch", 3)).toBe("3 proventos não batem");
+    expect(kindSummary("income_quantity_mismatch", 1)).toBe("provento não bate");
+  });
+
+  it("transforma os proventos que não batem em trechos com a mesma diferença", () => {
+    const runs = mismatchRuns([
+      mismatch("2024-03-10", "58", "68"),
+      mismatch("2024-01-10", "58", "68"),
+      mismatch("2024-02-10", "60", "70"),
+      mismatch("2024-06-10", "70", "68"),
+      mismatch("2024-07-10", "0.5", "0.25"),
+    ]);
+    expect(runs.map((r) => [r.first, r.last, r.count, r.difference])).toEqual([
+      ["2024-01-10", "2024-03-10", 3, "10"],
+      ["2024-06-10", "2024-06-10", 1, "-2"],
+      ["2024-07-10", "2024-07-10", 1, "-0.25"],
+    ]);
+  });
+
+  it("explica o que a diferença sugere", () => {
+    expect(mismatchHint("10")).toContain("10 a mais");
+    expect(mismatchHint("10")).toContain("venda");
+    expect(mismatchHint("-2")).toContain("2 a menos");
+    expect(mismatchHint("-2", true)).not.toContain("2 a menos");
+  });
+
+  it("marca a linha do histórico com o comentário do aviso", () => {
+    const rows = flaggedRows([mismatch("2024-01-10", "58", "68")]);
+    expect(rows.get("i-CXSE3-2024-01-10")).toBe(
+      "O extrato pagou por 58; a carteira tinha 68 na data com.",
+    );
   });
 });
