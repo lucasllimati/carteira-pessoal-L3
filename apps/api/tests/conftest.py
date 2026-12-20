@@ -37,6 +37,55 @@ def alembic_config(url: str) -> Config:
     return config
 
 
+# Peso de um teste na divisão entre máquinas da CI: quem usa o banco custa bem mais.
+_DB_TEST_WEIGHT = 20
+
+
+def shard_files(weights: dict[str, int], total: int) -> list[set[str]]:
+    """Reparte os arquivos de teste em `total` grupos de peso parecido.
+
+    Guloso e determinístico: do arquivo mais pesado ao mais leve (empate pelo nome), cada um
+    vai para o grupo mais leve no momento (empate pelo índice). Arquivo inteiro num grupo só,
+    para as fixtures de módulo não subirem duas vezes.
+    """
+    groups: list[set[str]] = [set() for _ in range(total)]
+    loads = [0] * total
+    for name in sorted(weights, key=lambda one: (-weights[one], one)):
+        lightest = min(range(total), key=lambda index: (loads[index], index))
+        groups[lightest].add(name)
+        loads[lightest] += weights[name]
+    return groups
+
+
+def parse_shard(value: str) -> tuple[int, int]:
+    """`"2/4"` -> (2, 4). Recusa formato ou faixa inválidos (a CI erraria em silêncio)."""
+    index, _, total = value.partition("/")
+    if not (index.isdigit() and total.isdigit()) or not 1 <= int(index) <= int(total):
+        raise pytest.UsageError(f"PYTEST_SHARD inválido: {value!r} (use N/TOTAL, ex.: 2/4)")
+    return int(index), int(total)
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    """Com `PYTEST_SHARD=N/TOTAL`, roda só a N-ésima parte da suíte (a CI usa 4 máquinas).
+
+    Sem a variável, roda tudo. A divisão é por arquivo, pesando quem usa o banco.
+    """
+    value = os.environ.get("PYTEST_SHARD")
+    if not value:
+        return
+    index, total = parse_shard(value)
+    weights: dict[str, int] = {}
+    for item in items:
+        cost = _DB_TEST_WEIGHT if "database_url" in getattr(item, "fixturenames", ()) else 1
+        weights[item.path.as_posix()] = weights.get(item.path.as_posix(), 0) + cost
+    mine = shard_files(weights, total)[index - 1]
+    kept = [item for item in items if item.path.as_posix() in mine]
+    dropped = [item for item in items if item.path.as_posix() not in mine]
+    if dropped:
+        config.hook.pytest_deselected(items=dropped)
+    items[:] = kept
+
+
 _PRODUCTION_HASHER = security._hasher
 _CHEAP_HASHER = PasswordHasher(time_cost=1, memory_cost=8, parallelism=1)
 
