@@ -83,13 +83,18 @@ def load_value_history(
     asset_class: AssetClass | None,
     today: date,
     max_stale_days: int | None = MAX_STALE_DAYS,
+    ticker: str | None = None,
 ) -> list[ValuePoint]:
     """`max_stale_days=None` (rentabilidade): o último fechamento vale por mais velho
     que seja, sem cair para o custo (ADR 0015)."""
     every_entry = sources.ledger.list_ledger(user_id)
     first, last = _dates(every_entry, currency)
     classes = resolve_classes(((t, currency) for t in first), sources.assets.classes(user_id))
-    chosen = {t for t in first if asset_class is None or classes[t] == asset_class}
+    chosen = {
+        t
+        for t in first
+        if (asset_class is None or classes[t] == asset_class) and ticker in (None, t)
+    }
     if not chosen:
         return []
     if len(chosen) > MAX_SERIES_TICKERS:

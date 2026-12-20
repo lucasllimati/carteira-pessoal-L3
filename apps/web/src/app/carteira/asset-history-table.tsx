@@ -54,7 +54,7 @@ export function AssetHistoryTable({
     value === null ? "—" : hidden ? "••••" : formatPrice(value, row.currency);
 
   return (
-    <div className="border-line overflow-x-auto rounded-xl border">
+    <div className="border-line relative overflow-x-auto rounded-xl border">
       <table className="w-full min-w-[46rem] text-sm">
         <caption className="sr-only">
           Histórico de {ticker}, do mais antigo ao mais novo, com a posição depois de cada passo

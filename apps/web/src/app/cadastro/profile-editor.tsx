@@ -69,6 +69,19 @@ export function savedDraft(item: AssetProfile): Draft {
   };
 }
 
+/** O que vai para a API: campo vazio apaga; região "auto" volta para a regra automática. */
+export function draftInput(draft: Draft): api.AssetProfileInput {
+  return {
+    sector: draft.sector.trim() || null,
+    segment: draft.segment.trim() || null,
+    manager: draft.manager.trim() || null,
+    administrator: draft.administrator.trim() || null,
+    cnpj: draft.cnpj.trim() || null,
+    legal_name: draft.legal_name.trim() || null,
+    region: draft.region === "auto" ? null : draft.region,
+  };
+}
+
 /** CNPJ igual com outra pontuação ou em minúsculas não é mudança (a API guarda só as 14 posições). */
 const comparable = (key: keyof Draft, value: string) =>
   key === "cnpj" ? value.replace(/[\s./-]/g, "").toUpperCase() : value.trim();
@@ -188,16 +201,7 @@ export function ProfileEditor({
     setMessage(null);
     try {
       await api.saveAssetProfiles(
-        pending.map(([item, draft]) => ({
-          ticker: item.ticker,
-          sector: draft.sector.trim() || null,
-          segment: draft.segment.trim() || null,
-          manager: draft.manager.trim() || null,
-          administrator: draft.administrator.trim() || null,
-          cnpj: draft.cnpj.trim() || null,
-          legal_name: draft.legal_name.trim() || null,
-          region: draft.region === "auto" ? null : draft.region,
-        })),
+        pending.map(([item, draft]) => ({ ticker: item.ticker, ...draftInput(draft) })),
       );
       setDrafts({});
       setMessage({

@@ -14,6 +14,7 @@
 | `agenda` | `/agenda` | Vencimentos (DARF, faturas, renda fixa, aluguel) e proventos dos próximos 60 dias e o arquivo de calendário ([README](agenda/README.md)). |
 | `carteiras` | `/carteiras` | Gerenciar carteiras (ADR 0009): criar, renomear, usar, tornar principal (o imposto vai junto) e apagar; a principal não pode ser apagada. |
 | `analise` | `/analise`, `/analise/oportunidades`, `/analise/risco`, `/analise/simulador` | Análise para decidir o próximo aporte, em abas: Desempenho, Oportunidades, Risco e Simulador ([README](analise/README.md)). |
+| `ativo` | `/ativo?codigo=` | Tudo de um ativo: posição e desempenho, inconsistências, evolução, cadastro e histórico com correção ([README](ativo/README.md)). |
 | `cadastro` | `/cadastro` | Cadastro dos ativos (setor, segmento, gestora, administrador, região e códigos que mudaram), aba de Posições ([README](cadastro/README.md)). |
 | `importar` | `/importar` | Envio do arquivo e opt-in de cotações ([README](importar/README.md)). |
 | `proventos` | `/proventos` | Indicadores, proventos por mês, ranking com yield on cost, histórico por ano e extrato, com registro manual ([README](proventos/README.md)). |

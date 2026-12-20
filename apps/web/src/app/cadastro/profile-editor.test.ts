@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { AssetProfile } from "@/lib/api";
 
-import { pendingDrafts, savedDraft } from "./profile-editor";
+import { draftInput, pendingDrafts, savedDraft } from "./profile-editor";
 
 const ITEM: AssetProfile = {
   ticker: "ITSA4",
@@ -29,5 +29,22 @@ describe("rascunho do cadastro com CNPJ", () => {
 
     expect(pendingDrafts([ITEM], { ITSA4: same })).toEqual([]);
     expect(pendingDrafts([ITEM], { ITSA4: other })).toHaveLength(1);
+  });
+});
+
+describe("draftInput", () => {
+  it("campo vazio apaga e região automática vai como null", () => {
+    const draft = { ...savedDraft(ITEM), sector: "  Bancos ", segment: " " };
+
+    expect(draftInput(draft)).toEqual({
+      sector: "Bancos",
+      segment: null,
+      manager: null,
+      administrator: null,
+      cnpj: "11.222.333/0001-81",
+      legal_name: null,
+      region: null,
+    });
+    expect(draftInput({ ...draft, region: "internacional" }).region).toBe("internacional");
   });
 });
