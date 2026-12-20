@@ -171,6 +171,8 @@ def test_filter_by_one_asset(api: TestClient, fakes: tuple[FakeHistory, FakeQuot
         "1000.00",
         "1100.00",
     )
+    assert itsa["2026-02-27"]["quantity"] == "100"
+    assert series(api)[0]["quantity"] is None  # várias posições: a soma não diz nada
     assert series(api, "quotes=true&ticker=PETR4") == []
     assert series(api, "quotes=true&ticker=MXRF11&asset_class=acoes") == []
     bad = api.get("/portfolio/value-history?ticker=n%C3%A3o%20vale", headers=WEB)

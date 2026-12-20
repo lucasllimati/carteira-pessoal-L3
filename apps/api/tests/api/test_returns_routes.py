@@ -537,3 +537,39 @@ def test_the_fixed_income_of_another_portfolio_of_mine_stays_out(
     whole = returns(api, "quotes=true&fixed_income=true")
 
     assert whole["totals"]["portfolio"] == "10.00"  # type: ignore[index]
+
+
+def test_one_asset_has_its_own_return_next_to_the_indexes(api: TestClient, fakes: None) -> None:
+    sign_up(api)
+    buy(api, "2026-01-05", "WEGE3", "10", "2.00")
+    buy(api, "2026-01-12", "ITSA4", "100", "10.00")
+
+    itsa = returns(api, "quotes=true&ticker=itsa4")
+    whole = returns(api)
+
+    totals = itsa["totals"]
+    assert isinstance(totals, dict)
+    assert (totals["portfolio"], totals["ibovespa"]) == ("10.00", "10.00")
+    # Só o ITSA4: a série começa na compra dele, não na do WEGE3.
+    assert itsa["points"][0]["date"] == "2026-01-12"  # type: ignore[index]
+    assert whole["points"][0]["date"] == "2026-01-05"  # type: ignore[index]
+    assert returns(api, "quotes=true&ticker=PETR4")["points"] == []
+
+
+def test_one_asset_never_mixes_with_the_whole_portfolio_or_fixed_income(
+    api: TestClient, fakes: None
+) -> None:
+    sign_up(api)
+    buy(api, "2026-01-12", "ITSA4", "100", "10.00")
+
+    for query in ("ticker=ITSA4&combined=true", "ticker=ITSA4&fixed_income=true", "ticker=%3C%3E"):
+        response = api.get(f"/portfolio/returns?{query}", headers=WEB)
+        assert response.status_code == 422, query
+
+
+def test_another_person_never_sees_my_asset_return(api: TestClient, fakes: None) -> None:
+    sign_up(api, "ana@example.com")
+    buy(api, "2026-01-12", "ITSA4", "100", "10.00")
+    sign_up(api, "bia@example.com")
+
+    assert returns(api, "quotes=true&ticker=ITSA4")["points"] == []

@@ -45,6 +45,8 @@ class ValuePoint:
     without_price: int
     # Dinheiro novo acumulado até o dia (compras com custos - vendas líquidas, `money_in`).
     contributed: Money | None = None
+    # Soma das quantidades dos ativos do ponto: só faz sentido com um ativo (tela do ativo).
+    quantity: Decimal = Decimal(0)
 
     @property
     def gain(self) -> Money:
@@ -155,10 +157,12 @@ def _point(  # noqa: PLR0917 - um ponto da série com o que ele precisa
 ) -> ValuePoint:
     invested = market = Money.zero(currency)
     without_price = 0
+    quantity = Decimal(0)
     for ticker, position in picture.items():
         if position.total_cost.currency != currency or not include(ticker):
             continue
         invested = invested + position.total_cost
+        quantity += position.quantity
         quote = (live or {}).get(ticker)
         price = (
             quote.amount
@@ -171,7 +175,7 @@ def _point(  # noqa: PLR0917 - um ponto da série com o que ele precisa
             continue
         with localcontext(DOMAIN_DECIMAL_CONTEXT):
             market = market + Money(position.quantity * price, currency)
-    return ValuePoint(day, currency, invested, market, income, without_price)
+    return ValuePoint(day, currency, invested, market, income, without_price, quantity=quantity)
 
 
 class PriceLookup:

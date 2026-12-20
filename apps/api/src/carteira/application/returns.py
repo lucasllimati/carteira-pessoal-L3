@@ -256,15 +256,22 @@ def _series(
     currency: Currency,
     today: date,
     combined: bool,
+    ticker: str | None = None,
 ) -> tuple[list[ValuePoint], dict[date, Flows]] | None:
     """Pontos e fluxos na moeda; com `combined`, a carteira inteira em reais (`None` sem
     PTAX para algum dia com dólar)."""
 
     def one(money: Currency) -> tuple[list[ValuePoint], dict[date, Flows]]:
         points = value_history_cases.load_value_history(
-            sources, user_id, currency=money, asset_class=None, today=today, max_stale_days=None
+            sources,
+            user_id,
+            currency=money,
+            asset_class=None,
+            today=today,
+            max_stale_days=None,
+            ticker=ticker,
         )
-        return points, cash_flows(entries, money, include=lambda _: True)
+        return points, cash_flows(entries, money, include=lambda code: ticker in (None, code))
 
     if not combined:
         return one(currency)
@@ -289,8 +296,11 @@ def load_returns(
     since: date | None = None,
     combined: bool = False,
     holdings: Sequence[Sequence[HoldingMark]] | None = None,
+    ticker: str | None = None,
 ) -> Returns:
-    """`since`: o período recomeça em 100 no primeiro ponto a partir dessa data (pontos,
+    """`ticker`: só aquele ativo (a tela do ativo), sem `combined` nem `holdings`.
+
+    `since`: o período recomeça em 100 no primeiro ponto a partir dessa data (pontos,
     totais e queda); a tabela de meses fica com o histórico inteiro. `combined` (só em
     reais): a carteira inteira, com o dólar pela PTAX de cada dia (ADR 0019). `holdings`:
     marcos dos investimentos acompanhados pelo valor, na moeda da série, somados à bolsa."""
@@ -298,7 +308,14 @@ def load_returns(
     entries = sources.ledger.list_ledger(user_id)
     combined = combined and currency is Currency.BRL and _in_dollars(entries)
     series = _series(
-        sources, benchmarks, user_id, entries, currency=currency, today=today, combined=combined
+        sources,
+        benchmarks,
+        user_id,
+        entries,
+        currency=currency,
+        today=today,
+        combined=combined,
+        ticker=ticker,
     )
     if series is None:
         return Returns([], [], [], Decimal(0), {}, fx_missing=True, combined=True)

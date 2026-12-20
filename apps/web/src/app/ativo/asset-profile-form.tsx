@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 
 import { Pulse } from "@/components/card";
 import { LoadError } from "@/components/load-error";
@@ -23,8 +23,9 @@ const TEXT_FIELDS = [
 ] as const;
 
 /**
- * Cadastro de um ativo (o mesmo do Cadastro dos ativos, ADR 0012), salvo na hora. A API só
- * lista o cadastro dos ativos com posição aberta; sem posição, a tela diz isso.
+ * Cadastro de um ativo (o mesmo do Cadastro dos ativos, ADR 0012), salvo na hora. Vale
+ * também para o ativo já vendido; o que nunca esteve na carteira volta 404 e a tela diz
+ * onde ver os outros.
  */
 export function AssetProfileForm({
   ticker,
@@ -33,19 +34,20 @@ export function AssetProfileForm({
   ticker: string;
   onSaved: () => Promise<void>;
 }) {
-  const profiles = useResource(api.getAssetProfiles);
+  const load = useCallback(() => loadProfile(ticker), [ticker]);
+  const profile = useResource(load);
 
-  if (profiles.state.kind === "loading") {
+  if (profile.state.kind === "loading") {
     return <Pulse label="Carregando o cadastro…" className="bg-mist h-40 rounded-xl" />;
   }
-  if (profiles.state.kind === "error") {
-    return <LoadError message={profiles.state.message} onRetry={profiles.reload} />;
+  if (profile.state.kind === "error") {
+    return <LoadError message={profile.state.message} onRetry={profile.reload} />;
   }
-  const item = profiles.state.data.find((one) => one.ticker === ticker);
-  if (!item) {
+  const item = profile.state.data;
+  if (item === null) {
     return (
       <p className="text-muted text-sm">
-        O cadastro fica disponível enquanto há posição aberta. Os ativos antigos continuam em{" "}
+        Este código nunca esteve na carteira. Os ativos cadastrados ficam em{" "}
         <Link href="/cadastro" className="text-brand font-semibold underline">
           Cadastro dos ativos
         </Link>
@@ -55,13 +57,24 @@ export function AssetProfileForm({
   }
   return (
     <ProfileFields
-      key={JSON.stringify(item)}
+      // Pelo código: remontar depois de salvar apagaria o "Cadastro salvo.".
+      key={item.ticker}
       item={item}
       onSaved={async () => {
-        await Promise.all([profiles.reload(), onSaved()]);
+        await Promise.all([profile.reload(), onSaved()]);
       }}
     />
   );
+}
+
+/** O cadastro, ou null quando o código nunca esteve na carteira (a API responde 404). */
+export async function loadProfile(ticker: string): Promise<AssetProfile | null> {
+  try {
+    return await api.getAssetProfile(ticker);
+  } catch (error) {
+    if (error instanceof api.ApiError && error.status === 404) return null;
+    throw error;
+  }
 }
 
 function ProfileFields({ item, onSaved }: { item: AssetProfile; onSaved: () => Promise<void> }) {
