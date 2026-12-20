@@ -14,7 +14,7 @@ Posições, preço médio, IR e séries de valor são refeitos do ledger a cada 
 - `application/revalidate.py`, que toda escrita no ledger já chama (negociação, importação e seu desfazer, evento, nota), refaz na mesma transação os proventos por cota dos ativos tocados (`application/income_per_share.py`). A chave de dedupe do manual leva o valor e é refeita como numa edição.
 - Do extrato: fica o valor do arquivo. Por cota só no manual (check no banco).
 - Sem cotas na data com depois de uma correção, o provento fica como estava e a central de inconsistências avisa ("Provento sem cotas na data com"). Criar ou editar por cota sem posição é recusado.
-- A central também avisa quando a quantidade do extrato não bate com a carteira: com a data com, compara com ela; sem ela (o extrato da B3 não traz), aceita a posição no pagamento ou 45 dias antes.
+- A central também avisa quando a quantidade do extrato não bate com a carteira: com a data com, compara com ela; sem ela (o extrato da B3 não traz), aceita qualquer posição que a carteira teve nos 45 dias até o pagamento (no começo, depois de cada lançamento do ativo e no pagamento; desde 2026-12-20: antes só as duas pontas, e uma compra entre a data com e o pagamento virava aviso falso).
 - Proventos antigos só com o total ficam como estão; editar e informar por cota e data com liga o recálculo. Na web, novo provento começa "por cota".
 
 ## Alternativas consideradas
