@@ -11,6 +11,8 @@ import { budgetText, type FinanceCategory } from "@/lib/finance";
 import { formatMoney, formatMonthLong, formatShare } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
 
+import { BudgetGroups } from "./budget-groups";
+
 const ORDER: Record<api.BudgetStatus, number> = { over: 0, warn: 1, ok: 2, none: 3 };
 const BAR: Record<api.BudgetStatus, string> = {
   ok: "var(--gain)",
@@ -71,6 +73,8 @@ export function BudgetTab({
 
   return (
     <div className="flex flex-col gap-6">
+      <BudgetGroups month={month} categories={categories} hidden={hidden} />
+
       <dl className="grid gap-3 sm:grid-cols-3">
         <div className="bg-surface rounded-2xl p-4">
           <dt className="text-muted text-sm">Orçado no mês</dt>

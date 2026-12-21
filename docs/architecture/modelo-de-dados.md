@@ -72,6 +72,9 @@ erDiagram
     finance_categories |o--o{ finance_transactions : "classifica"
     finance_categories ||--o{ finance_rules : "recebe"
     finance_categories ||--o{ finance_budgets : "limita"
+    users ||--o{ finance_budget_groups : "cria"
+    finance_budget_groups ||--o{ finance_budget_group_members : "reúne"
+    finance_categories ||--o| finance_budget_group_members : "está em um"
     finance_categories ||--o{ finance_forecasts : "prevê"
     finance_transactions ||--o{ finance_attachments : "comprova"
     invites
@@ -537,6 +540,28 @@ Orçamento por categoria de gasto (Finanças F3, desde a 0022), em reais.
 | category_id | UUID | não | P3 | Categoria de gasto (FK composta, cascade: apagar a categoria apaga o orçamento) |
 | month | DATE | sim | P2 | Nulo = padrão de todo mês; preenchido = exceção daquele mês (dia 1º, check). Únicos parciais: um padrão e uma exceção por mês por categoria |
 | amount | NUMERIC(20,2) | não | P2 | Valor do mês (check: > 0) |
+| created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+### `finance_budget_groups`
+
+Grupo do orçamento por % da receita do mês (estilo AUVP, desde a 0061), criado pela pessoa. A meta em reais não é gravada: sai da % e da receita do mês.
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+| --- | --- | --- | --- | --- |
+| id / user_id | UUID | não | P3 | Identificador e dono (FK, cascade) |
+| name | VARCHAR(40) | não | P3 | Nome escolhido pela pessoa (único por pessoa; check de 1 a 40 caracteres) |
+| percent | NUMERIC(5,2) | não | P2 | Parte da receita do mês (check: acima de 0 e até 100) |
+| created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+### `finance_budget_group_members`
+
+Categoria de gasto dentro de um grupo (desde a 0061): no máximo um grupo por categoria.
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+| --- | --- | --- | --- | --- |
+| id / user_id | UUID | não | P3 | Identificador e dono (FK, cascade) |
+| group_id | UUID | não | P3 | Grupo (FK composta com `user_id`, cascade: apagar o grupo solta as categorias) |
+| category_id | UUID | não | P3 | Categoria (FK composta, cascade; único por pessoa: a categoria fica em um só grupo) |
 | created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
 
 ### `finance_forecasts`

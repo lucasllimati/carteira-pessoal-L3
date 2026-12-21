@@ -1040,6 +1040,51 @@ class FinanceAttachmentRow(_Timestamps, Base):
     content: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)
 
 
+class FinanceBudgetGroupRow(_Timestamps, Base):
+    """Grupo do orçamento por % da receita do mês (estilo AUVP), criado pela pessoa: nome e
+    %. Apagar o grupo solta as categorias dele; apagar a pessoa apaga."""
+
+    __tablename__ = "finance_budget_groups"
+    __table_args__ = (
+        UniqueConstraint("user_id", "id"),
+        UniqueConstraint("user_id", "name"),
+        Index(None, "user_id"),
+        CheckConstraint("char_length(name) BETWEEN 1 AND 40", name="name_length"),
+        CheckConstraint("percent > 0 AND percent <= 100", name="percent_range"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(40))
+    percent: Mapped[Decimal] = mapped_column(Numeric(5, 2))
+
+
+class FinanceBudgetGroupMemberRow(_Timestamps, Base):
+    """Categoria de gasto num grupo do orçamento (no máximo um grupo por categoria).
+    Apagar o grupo ou a categoria apaga a ligação."""
+
+    __tablename__ = "finance_budget_group_members"
+    __table_args__ = (
+        UniqueConstraint("user_id", "category_id"),
+        Index(None, "group_id"),
+        ForeignKeyConstraint(
+            ["user_id", "group_id"],
+            ["finance_budget_groups.user_id", "finance_budget_groups.id"],
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["user_id", "category_id"],
+            ["finance_categories.user_id", "finance_categories.id"],
+            ondelete="CASCADE",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    group_id: Mapped[uuid.UUID] = mapped_column()
+    category_id: Mapped[uuid.UUID] = mapped_column()
+
+
 class FinanceBudgetRow(_Timestamps, Base):
     """Orçamento de uma categoria de gasto (Finanças F3), em reais: o padrão de todo mês
     (`month` nulo) ou a exceção de um mês (`month` = dia 1º). Apagar a categoria apaga."""

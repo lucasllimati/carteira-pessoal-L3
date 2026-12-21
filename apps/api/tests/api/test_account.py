@@ -80,7 +80,7 @@ def test_export_has_account_imports_and_trades_as_decimal_strings(api: TestClien
     )
     body = response.json()
     assert body["format"] == "carteira-export"
-    assert body["version"] == 43
+    assert body["version"] == 44
     assert body["tax_opening_losses"] == []
     assert body["watchlist"] == []
     assert body["asset_settings"] == []
@@ -259,6 +259,8 @@ def test_delete_account_removes_everything_and_ends_the_session(
     orcamento = {"amount": "100.00", "month": None}
     budget_url = f"/finance/budgets/{entry['category_id']}"
     assert api.put(budget_url, json=orcamento, headers=WEB).status_code == 204
+    grupo = {"name": "Casa", "percent": "30", "category_ids": [entry["category_id"]]}
+    assert api.post("/finance/budget-groups", json=grupo, headers=WEB).status_code == 201
     previsao = {
         "name": "IPVA",
         "category_id": entry["category_id"],
@@ -328,6 +330,8 @@ def test_delete_account_removes_everything_and_ends_the_session(
             "finance_imports",
             "finance_rules",
             "finance_budgets",
+            "finance_budget_groups",
+            "finance_budget_group_members",
             "finance_forecasts",
             "financial_goals",
             "objectives",
