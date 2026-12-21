@@ -19,7 +19,7 @@ recibos fica fora, com o aviso (`receipt_sales`; a fonte não trata deles).
 
 import heapq
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import ROUND_HALF_EVEN, Decimal
@@ -206,6 +206,27 @@ def rights_positions(
                 receipts_by_root[parts[0]].append(position)
         _apply(position, item)
     return [positions[code] for code in sorted(positions)]
+
+
+def rights_held_at(
+    moves: Sequence[RightsMove],
+    conversions: Sequence[Conversion],
+    pairs: Iterable[tuple[str, date]],
+) -> dict[tuple[str, date], Decimal]:
+    """Quantos direitos ou recibos de cada código a pessoa tinha no fim de cada dia (para
+    conferir o rendimento pro rata dos recibos, pago antes da conversão)."""
+    wanted = set(pairs)
+    held: dict[tuple[str, date], Decimal] = {}
+    for day in sorted({day for _, day in wanted}):
+        positions = rights_positions(
+            [one for one in moves if one.day <= day],
+            [one for one in conversions if one.day <= day],
+        )
+        quantity = {position.ticker: position.quantity for position in positions}
+        for ticker, asked in wanted:
+            if asked == day:
+                held[(ticker, day)] = quantity.get(ticker, Decimal(0))
+    return held
 
 
 def _new(ticker: str) -> RightsPosition:

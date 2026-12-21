@@ -275,3 +275,51 @@ def test_rights_of_a_second_portfolio_never_enter_the_main_tax(api: TestClient) 
         body = api.get("/tax/monthly", headers=headers).json()
         assert body["months"] == []
         assert body["outside"] == []
+
+
+RECEIPT_INCOME = [
+    "Credito",
+    "13/02/2026",
+    "Rendimento",
+    "XPML13 - XP MALLS",
+    BROKER,
+    5,
+    0.5,
+    2.5,
+]
+
+
+def test_income_on_receipts_is_checked_against_the_receipts(api: TestClient) -> None:
+    """O rendimento pro rata do recibo (XPML13) bate com os 5 recibos: nenhum aviso de
+    "a carteira tinha 0"."""
+    sign_up(api)
+    send(api, statement(RECEIPT_INCOME))
+
+    issues = api.get("/portfolio/issues", headers=WEB).json()["items"]
+
+    assert [i for i in issues if i["ticker"] == "XPML13"] == []
+
+
+def test_the_main_asset_shows_the_income_of_its_receipts(api: TestClient) -> None:
+    sign_up(api)
+    send(api, statement(RECEIPT_INCOME))
+
+    response = api.get("/portfolio/assets/XPML11/history", headers=WEB)
+
+    assert response.status_code == 200, response.text
+    income = [row for row in response.json() if row["kind"] == "income"]
+    assert [(r["code"], r["amount"], r["quantity"], r["held"]) for r in income] == [
+        ("XPML13", "2.50", "5", "5")
+    ]
+
+
+def test_another_persons_receipts_never_show_on_my_asset(api: TestClient) -> None:
+    sign_up(api)
+    send(api, statement(RECEIPT_INCOME))
+    sign_up(api, "bia@example.com")
+    send(api, statement())
+
+    response = api.get("/portfolio/assets/XPML11/history", headers=WEB)
+
+    assert response.status_code == 200, response.text
+    assert [row for row in response.json() if row["kind"] == "income"] == []

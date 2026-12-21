@@ -35,6 +35,7 @@ import { flaggedRows } from "@/lib/issues";
 import { whenFree } from "@/lib/when-free";
 
 import { AssetIncomeCard } from "./asset-income-card";
+import { LinkedCodeNote } from "./linked-code-note";
 import { AssetIssues } from "./asset-issues";
 import { AssetNotes } from "./asset-notes";
 import { AssetProfileForm } from "./asset-profile-form";
@@ -125,6 +126,8 @@ function AssetPage({ code }: { code: string }) {
           )}
         </div>
       </header>
+
+      {!position && <LinkedCodeNote ticker={code} />}
 
       {position ? (
         <PositionCard position={position} hidden={hidden} />

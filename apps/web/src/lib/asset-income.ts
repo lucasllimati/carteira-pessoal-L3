@@ -54,8 +54,11 @@ export function assetIncome(
   announced: IncomeAnnounced[],
   ticker: string,
   today: string,
+  /** Códigos ligados (recibos e direitos, ADR 0029: HGLG13 no HGLG11): somam junto. */
+  linked: readonly string[] = [],
 ): AssetIncome {
-  const own = events.filter((event) => event.ticker === ticker);
+  const codes = new Set([ticker, ...linked]);
+  const own = events.filter((event) => codes.has(event.ticker));
   const received = own.filter((event) => event.pay_date <= today);
   const upcoming = own
     .filter((event) => event.pay_date > today)

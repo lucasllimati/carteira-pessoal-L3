@@ -84,6 +84,34 @@ describe("proventos do ativo", () => {
     expect(result.years).toEqual([]);
     expect(result.total).toBe("0.00");
   });
+
+  it("soma o rendimento dos recibos ligados ao ativo principal", () => {
+    const fii = [
+      event({
+        id: "m",
+        ticker: "HGLG11",
+        kind: "rendimento",
+        amount: "16.50",
+        pay_date: "2023-07-14",
+      }),
+      event({
+        id: "r",
+        ticker: "HGLG13",
+        kind: "rendimento",
+        amount: "4.56",
+        pay_date: "2023-07-14",
+      }),
+      event({
+        id: "o",
+        ticker: "HGLG14",
+        kind: "rendimento",
+        amount: "5.40",
+        pay_date: "2023-07-14",
+      }),
+    ];
+    expect(assetIncome(fii, [], "HGLG11", "2026-02-10").total).toBe("16.50");
+    expect(assetIncome(fii, [], "HGLG11", "2026-02-10", ["HGLG13", "HGLG14"]).total).toBe("26.46");
+  });
 });
 
 function announcedOther(): IncomeAnnounced {
