@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.96.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.96.0...v1.96.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **income:** keep the gross when only the ex-date is set ([5c2b3a8](https://github.com/lucasllimati/carteira-pessoal-L3/commit/5c2b3a85f05313aa7bf13baa1324d57fbd7eb4bf))
+* **issues:** "Está certo" volta a funcionar; informar a data com e lançar o que falta ([2a5b138](https://github.com/lucasllimati/carteira-pessoal-L3/commit/2a5b13846e0f48a0ced9fb626b7dec7287af5084))
+* **issues:** make "Está certo" work, add the ex-date and the missing trade ([143b15c](https://github.com/lucasllimati/carteira-pessoal-L3/commit/143b15c562b994e55ae234bd4da5bb1c5fc3dff1))
+
 ## [1.96.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.95.0...v1.96.0) (2026-12-21)
 
 
