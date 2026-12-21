@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   checkHealth,
+  confirmIssue,
   deleteAccount,
   exportData,
   getPortfolio,
@@ -48,6 +49,26 @@ describe("cliente da API", () => {
     expect(JSON.parse(init.body as string)).toEqual({
       email: "ana@example.com",
       password: "senha longa demais",
+    });
+  });
+
+  it("confirma um aviso mandando JSON (sem o Content-Type a API recusa com 422)", async () => {
+    const fetchMock = mockFetch(204, undefined);
+
+    await confirmIssue({
+      kind: "value_outlier",
+      ticker: "AESB3",
+      trade_id: "11111111-1111-1111-1111-111111111111",
+      fingerprint: "value_outlier|AESB3|2024-09-13|11.6||||692|",
+    } as Parameters<typeof confirmIssue>[0]);
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("/api/portfolio/issues/confirm");
+    expect(new Headers(init.headers).get("Content-Type")).toBe("application/json");
+    expect(JSON.parse(init.body as string)).toEqual({
+      kind: "value_outlier",
+      ref_id: "11111111-1111-1111-1111-111111111111",
+      fingerprint: "value_outlier|AESB3|2024-09-13|11.6||||692|",
     });
   });
 
