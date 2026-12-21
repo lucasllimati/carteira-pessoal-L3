@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.97.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.96.1...v1.97.0) (2026-12-21)
+
+
+### Features
+
+* **proventos:** uma busca só e data com completada pelo Yahoo ([4f551d4](https://github.com/lucasllimati/carteira-pessoal-L3/commit/4f551d4a8f81201f7dce739b11f9aaff6404b7f7))
+
+
+### Bug Fixes
+
+* **avisos:** recibo de subscrição pede o extrato, não uma compra ([c1915c5](https://github.com/lucasllimati/carteira-pessoal-L3/commit/c1915c5e50bf3c445400e4e86e0ee7cc776a2068))
+* **issues:** do not offer "launch the missing buy" for subscription receipts ([b6a1a5a](https://github.com/lucasllimati/carteira-pessoal-L3/commit/b6a1a5a38f124744115f2b9e18063f17db23288f))
+
 ## [1.96.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.96.0...v1.96.1) (2026-12-21)
 
 
