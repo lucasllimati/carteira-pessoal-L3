@@ -292,6 +292,48 @@ def test_another_portfolio_never_confirms_my_alert(api: TestClient) -> None:
     assert len(_values(api)) == 1
 
 
+def test_the_new_routes_need_login_and_the_web_header(api: TestClient) -> None:
+    body = {"kind": "value_outlier", "ref_id": "00000000-0000-0000-0000-000000000001"}
+    body["fingerprint"] = "value_outlier|PETR4"
+    assert api.post("/portfolio/issues/confirm", json=body, headers=WEB).status_code == 401
+    assert api.delete("/portfolio/issues/confirmations", headers=WEB).status_code == 401
+    login(api)
+
+    assert api.post("/portfolio/issues/confirm", json=body).status_code == 403
+    assert api.delete("/portfolio/issues/confirmations").status_code == 403
+
+
+def test_undoing_never_touches_another_person(api: TestClient) -> None:
+    login(api)
+    _huge_trade(api)
+    (item,) = _values(api)
+    assert _confirm(api, item) == 204
+    ana = dict(api.cookies)
+
+    login(api, "bia@example.com")
+    assert api.delete("/portfolio/issues/confirmations", headers=WEB).status_code == 204
+
+    api.cookies.clear()
+    for name, value in ana.items():
+        api.cookies.set(name, value)
+    assert _values(api) == []
+    assert issues(api)["confirmed"] == 1
+
+
+def test_undoing_in_another_portfolio_keeps_the_main_one(api: TestClient) -> None:
+    login(api)
+    _huge_trade(api)
+    (item,) = _values(api)
+    assert _confirm(api, item) == 204
+    created = api.post("/portfolios", json={"name": "Acompanhamento"}, headers=WEB)
+    assert created.status_code == 201, created.text
+    other = {**WEB, "x-carteira-portfolio": str(created.json()["id"])}
+
+    assert api.delete("/portfolio/issues/confirmations", headers=other).status_code == 204
+    assert _values(api) == []
+    assert issues(api)["confirmed"] == 1
+
+
 def test_a_fingerprint_of_another_kind_is_refused(api: TestClient) -> None:
     login(api)
     _huge_trade(api)
