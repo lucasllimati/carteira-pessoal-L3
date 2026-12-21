@@ -32,3 +32,7 @@
 - **Positivas:** o rendimento do recibo aparece com o FII sem configurar nada e sem mexer no ledger; desfazer é apagar a escolha.
 - **Negativas / custos:** uma ação com final 1, 2, 9 ou 10 que não seja direito ou recibo seria agrupada por engano; a pessoa a separa no Cadastro. O yield on cost do grupo usa só o custo do principal (o custo do recibo entra quando ele vira o papel).
 - **Revisar quando:** a carteira passar a guardar a posição dos direitos e recibos, ou a B3 mudar a convenção dos finais.
+
+## Atualização de 21/12/2026
+
+O agrupamento também vale na tela do ativo: o histórico e o cartão de proventos do principal incluem o rendimento dos códigos ligados, marcado como "Rendimento de subscrição (HGLG13)". A conferência de quantidade do provento de um recibo ou direito usa os recibos que a pessoa tinha (posição de direitos, ADR 0030), não o ledger, então o pro rata pago antes da conversão não vira aviso. Continua valendo: cada código segue separado no extrato, na posição, no IR e no IRPF.

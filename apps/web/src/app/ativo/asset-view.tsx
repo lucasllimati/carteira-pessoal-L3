@@ -35,6 +35,7 @@ import { flaggedRows } from "@/lib/issues";
 import { whenFree } from "@/lib/when-free";
 
 import { AssetIncomeCard } from "./asset-income-card";
+import { LinkedCodeNote } from "./linked-code-note";
 import { AssetIssues } from "./asset-issues";
 import { AssetNotes } from "./asset-notes";
 import { AssetProfileForm } from "./asset-profile-form";
@@ -101,14 +102,14 @@ function AssetPage({ code }: { code: string }) {
             Voltar para Posições
           </Link>
           {nav?.previous && (
-            <Link href={`/ativo?codigo=${nav.previous}`} className={BTN_LINK}>
+            <Link href={`/ativo?codigo=${encodeURIComponent(nav.previous)}`} className={BTN_LINK}>
               <span aria-hidden="true">‹ </span>
               <span className="sr-only">Ativo anterior: </span>
               {nav.previous}
             </Link>
           )}
           {nav?.next && (
-            <Link href={`/ativo?codigo=${nav.next}`} className={BTN_LINK}>
+            <Link href={`/ativo?codigo=${encodeURIComponent(nav.next)}`} className={BTN_LINK}>
               <span className="sr-only">Próximo ativo: </span>
               {nav.next}
               <span aria-hidden="true"> ›</span>
@@ -125,6 +126,8 @@ function AssetPage({ code }: { code: string }) {
           )}
         </div>
       </header>
+
+      {!position && <LinkedCodeNote ticker={code} />}
 
       {position ? (
         <PositionCard position={position} hidden={hidden} />

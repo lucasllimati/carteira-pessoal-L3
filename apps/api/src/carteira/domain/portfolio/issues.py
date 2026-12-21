@@ -32,6 +32,7 @@ from decimal import ROUND_HALF_EVEN, Decimal
 from enum import StrEnum
 from statistics import median_low
 
+from carteira.domain.asset_group import code_parts
 from carteira.domain.ledger import (
     CorporateEvent,
     LedgerEntry,
@@ -40,6 +41,7 @@ from carteira.domain.ledger import (
 )
 from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.position import build_portfolio, quantities_at
+from carteira.domain.portfolio.rights import Conversion, RightsMove, rights_held_at
 
 # Acima disso (para mais ou para menos) o preço parece errado: digitação, preço do
 # lote em vez do unitário, vírgula no lugar errado. Variação de um dia raramente passa.
@@ -223,26 +225,53 @@ class IncomeCheck:
     imported: bool  # veio do extrato
 
 
+@dataclass(frozen=True, slots=True)
+class RightsBook:
+    """Direitos e recibos de subscrição (fora do ledger, ADR 0030) e as conversões."""
+
+    moves: Sequence[RightsMove] = ()
+    conversions: Sequence[Conversion] = ()
+
+
 def income_issues(
-    entries: Iterable[LedgerEntry], rows: Sequence[IncomeCheck]
+    entries: Iterable[LedgerEntry],
+    rows: Sequence[IncomeCheck],
+    rights: RightsBook = RightsBook(),
 ) -> list[tuple[uuid.UUID, Issue]]:
     """Proventos por cota sem cotas na data com e do extrato com quantidade que não bate.
 
     Sem a data com (o extrato da B3 não traz), vale qualquer quantidade que a carteira teve
     na janela: no começo dela, depois de cada lançamento do ativo dentro dela e no
-    pagamento. Uma compra entre a data com e o pagamento não vira aviso."""
+    pagamento. Uma compra entre a data com e o pagamento não vira aviso.
+
+    Rendimento de um recibo ou direito (HGLG13: o pro rata até a conversão) é conferido com
+    os recibos que a pessoa tinha (`rights`), não com o ledger."""
     ledger = list(entries)
     days_of = _entry_days(ledger)
+    rights_days: dict[str, set[date]] = {}
+    for move in rights.moves:
+        rights_days.setdefault(move.ticker, set()).add(move.day)
+    for conversion in rights.conversions:
+        root = code_parts(conversion.ticker)
+        for code, days in rights_days.items():
+            parts = code_parts(code)
+            if root is not None and parts is not None and parts[0] == root[0]:
+                days.add(conversion.day)
     wanted: list[tuple[IncomeCheck, list[date]]] = []
     for row in rows:
         if row.per_share and row.ex_date is not None:
             wanted.append((row, [row.ex_date]))
         elif row.imported and row.quantity is not None:
-            wanted.append((row, _check_days(row, days_of.get(row.ticker, []))))
+            known = rights_days.get(row.ticker)
+            entry_days = sorted(known) if known is not None else days_of.get(row.ticker, [])
+            wanted.append((row, _check_days(row, entry_days)))
     if not wanted:
         return []
     pairs = {(row.ticker, day) for row, row_days in wanted for day in row_days}
-    quantities = quantities_at(ledger, pairs)
+    quantities = quantities_at(ledger, {p for p in pairs if p[0] not in rights_days})
+    quantities.update(
+        rights_held_at(rights.moves, rights.conversions, [p for p in pairs if p[0] in rights_days])
+    )
 
     def held(ticker: str, day: date) -> Decimal:
         return quantities.get((ticker, day), Decimal(0))

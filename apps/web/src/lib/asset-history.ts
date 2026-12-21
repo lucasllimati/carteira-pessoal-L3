@@ -26,7 +26,10 @@ const SOURCE: Record<AssetHistoryRow["source"], string> = {
 
 /** "Compra", "JCP", "Desdobramento"... */
 export function historyKindText(row: AssetHistoryRow): string {
-  if (row.kind === "income") return INCOME[row.income_kind ?? ""] ?? KIND.income;
+  if (row.kind === "income") {
+    const label = INCOME[row.income_kind ?? ""] ?? KIND.income;
+    return row.code ? `${label} de subscrição (${row.code})` : label;
+  }
   return KIND[row.kind];
 }
 

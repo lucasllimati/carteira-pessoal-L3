@@ -749,6 +749,8 @@ export type AssetHistoryRow = {
   cost_pending: boolean;
   income_kind: string | null;
   held_on: string | null;
+  /** Provento de um recibo ou direito ligado (HGLG13 no histórico do HGLG11). */
+  code?: string | null;
   /** Negócio de nota de corretagem: os custos da nota são rateados pelo valor de cada operação. */
   note: AssetHistoryNote | null;
 };
