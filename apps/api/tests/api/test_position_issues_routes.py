@@ -132,7 +132,7 @@ def test_another_person_never_sees_my_issues(api: TestClient, history: FakeHisto
     api.cookies.clear()
     api.post("/auth/register", json={"email": "bia@example.com", "password": PASSWORD}, headers=WEB)
 
-    assert issues(api, "quotes=true") == {"items": [], "prices_checked": True}
+    assert issues(api, "quotes=true") == {"items": [], "prices_checked": True, "confirmed": 0}
 
 
 def test_issues_need_login_and_the_web_header(api: TestClient, history: FakeHistory) -> None:
