@@ -6,7 +6,13 @@ from decimal import Decimal
 
 from carteira.domain.ledger import Trade, TradeSide
 from carteira.domain.money import Currency, Money
-from carteira.domain.portfolio.issues import IncomeCheck, IssueKind, income_issues
+from carteira.domain.portfolio.issues import IncomeCheck, IssueKind, RightsBook, income_issues
+from carteira.domain.portfolio.rights import (
+    Conversion,
+    RightsMove,
+    RightsMoveKind,
+    rights_held_at,
+)
 
 
 def buy(day: date, quantity: str, side: TradeSide = TradeSide.BUY) -> Trade:
@@ -104,3 +110,52 @@ def test_manual_totals_and_rows_without_quantity_are_not_checked() -> None:
         check(quantity=None),  # extrato sem quantidade
     ]
     assert income_issues(LEDGER, rows) == []
+
+
+K = RightsMoveKind
+SUBSCRIPTION = RightsBook(
+    moves=[
+        RightsMove(date(2023, 5, 22), "HGLG12", K.RECEIVED, Decimal(4)),
+        RightsMove(date(2023, 6, 1), "HGLG12", K.EXERCISED, Decimal(4)),
+        RightsMove(date(2023, 6, 2), "HGLG13", K.RECEIPT, Decimal(4)),
+        RightsMove(date(2023, 6, 16), "HGLG14", K.RECEIPT, Decimal(9)),
+    ],
+    conversions=[
+        Conversion(date(2023, 8, 2), "HGLG11", Decimal(9)),
+        Conversion(date(2023, 8, 2), "HGLG11", Decimal(4)),
+    ],
+)
+
+
+def test_income_on_receipts_is_checked_against_the_receipts() -> None:
+    """O rendimento pro rata dos recibos (HGLG13, HGLG14) é conferido com os recibos que a
+    pessoa tinha, não com o ledger (onde os recibos não entram, ADR 0030)."""
+    rows = [
+        check(ticker="HGLG13", pay_date=date(2023, 7, 14), quantity=Decimal(4)),
+        check(ticker="HGLG14", pay_date=date(2023, 7, 14), quantity=Decimal(9)),
+    ]
+
+    assert income_issues([], rows, SUBSCRIPTION) == []
+
+
+def test_income_on_receipts_after_the_conversion_is_still_flagged() -> None:
+    """Fora da janela da data com (45 dias antes do pagamento), os recibos já viraram cotas."""
+    row = check(ticker="HGLG13", pay_date=date(2023, 10, 16), quantity=Decimal(4))
+
+    [(_, issue)] = income_issues([], [row], SUBSCRIPTION)
+
+    assert (issue.kind, issue.held) == (IssueKind.INCOME_QUANTITY_MISMATCH, Decimal(0))
+
+
+def test_rights_quantities_on_each_day() -> None:
+    held = rights_held_at(
+        SUBSCRIPTION.moves,
+        SUBSCRIPTION.conversions,
+        [("HGLG13", date(2023, 6, 1)), ("HGLG13", date(2023, 7, 14)), ("HGLG14", date(2023, 8, 2))],
+    )
+
+    assert held == {
+        ("HGLG13", date(2023, 6, 1)): Decimal(0),
+        ("HGLG13", date(2023, 7, 14)): Decimal(4),
+        ("HGLG14", date(2023, 8, 2)): Decimal(0),
+    }

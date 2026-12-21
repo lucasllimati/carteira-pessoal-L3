@@ -17,9 +17,8 @@ custo zero do direito recebido, o preço do comprado, baixa pelo custo médio. A
 recibos fica fora, com o aviso (`receipt_sales`; a fonte não trata deles).
 """
 
-import heapq
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import ROUND_HALF_EVEN, Decimal
@@ -183,29 +182,70 @@ def rights_positions(
     moves: Sequence[RightsMove], conversions: Sequence[Conversion]
 ) -> list[RightsPosition]:
     """Uma posição por código, em ordem de código, com os movimentos em ordem de data."""
-    positions: dict[str, RightsPosition] = {}
+    book = _Book()
+    for step in _steps(moves, conversions):
+        book.apply(step)
+    return [book.positions[code] for code in sorted(book.positions)]
+
+
+def _steps(
+    moves: Sequence[RightsMove], conversions: Sequence[Conversion]
+) -> list[RightsMove | Conversion]:
+    """Em ordem: por dia, entradas, depois saídas, depois conversões (e a ordem de chegada)."""
     steps: list[tuple[date, int, int, RightsMove | Conversion]] = []
     for order, one in enumerate(moves):
         rank = 0 if one.kind in INCOMING else 1
         steps.append((one.day, rank, order, one))
     for order, conversion in enumerate(conversions, start=len(moves)):
         steps.append((conversion.day, 2, order, conversion))
-    heapq.heapify(steps)
-    receipts_by_root: defaultdict[str, list[RightsPosition]] = defaultdict(list)
-    while steps:
-        *_, item = heapq.heappop(steps)
+    steps.sort(key=lambda step: step[:3])
+    return [step[3] for step in steps]
+
+
+@dataclass(slots=True)
+class _Book:
+    positions: dict[str, RightsPosition] = field(default_factory=dict)
+    receipts_by_root: defaultdict[str, list[RightsPosition]] = field(
+        default_factory=lambda: defaultdict(list)
+    )
+
+    def apply(self, item: RightsMove | Conversion) -> None:
         if isinstance(item, Conversion):
-            _convert(item, receipts_by_root)
-            continue
-        position = positions.get(item.ticker)
+            _convert(item, self.receipts_by_root)
+            return
+        position = self.positions.get(item.ticker)
         if position is None:
             position = _new(item.ticker)
-            positions[item.ticker] = position
+            self.positions[item.ticker] = position
             parts = code_parts(item.ticker)
             if position.kind == "receipt" and parts is not None:
-                receipts_by_root[parts[0]].append(position)
+                self.receipts_by_root[parts[0]].append(position)
         _apply(position, item)
-    return [positions[code] for code in sorted(positions)]
+
+
+def rights_held_at(
+    moves: Sequence[RightsMove],
+    conversions: Sequence[Conversion],
+    pairs: Iterable[tuple[str, date]],
+) -> dict[tuple[str, date], Decimal]:
+    """Quantos direitos ou recibos de cada código a pessoa tinha no fim de cada dia (para
+    conferir o rendimento pro rata dos recibos, pago antes da conversão). Uma passada só
+    pelos movimentos, anotando a quantidade em cada dia pedido."""
+    by_day: defaultdict[date, set[str]] = defaultdict(set)
+    for ticker, day in pairs:
+        by_day[day].add(ticker)
+    steps = _steps(moves, conversions)
+    book = _Book()
+    held: dict[tuple[str, date], Decimal] = {}
+    index = 0
+    for day in sorted(by_day):
+        while index < len(steps) and steps[index].day <= day:
+            book.apply(steps[index])
+            index += 1
+        for ticker in by_day[day]:
+            position = book.positions.get(ticker)
+            held[(ticker, day)] = position.quantity if position is not None else Decimal(0)
+    return held
 
 
 def _new(ticker: str) -> RightsPosition:

@@ -2,7 +2,8 @@
 
 Custo a informar, custo zero e troca de código saem só do ledger. Os avisos de provento
 (por cota sem cotas na data com, extrato que não bate; ADR 0023) cruzam o ledger com os
-proventos da mesma carteira. O preço fora da curva
+proventos da mesma carteira; o rendimento dos recibos de subscrição (HGLG13), com os
+recibos que a pessoa tinha (ADR 0030), não com o ledger. O preço fora da curva
 precisa dos fechamentos públicos: só com o opt-in de cotações (`history` não nulo),
 pelo mesmo cache da série de valor (ADR 0006: vai só o código do ativo, a série inteira).
 Nos últimos 5 anos a comparação é com o fechamento do próprio dia; antes disso, com o último
@@ -21,18 +22,21 @@ from carteira.adapters.persistence.repositories import LedgerRepository
 from carteira.application.price_history import HISTORY_START, PriceStore, closes_for
 from carteira.application.trades import TradeView, list_trades
 from carteira.application.value_history import MAX_SERIES_TICKERS
-from carteira.domain.ledger import Trade
+from carteira.domain.asset_group import is_rights_code
+from carteira.domain.ledger import CorporateEvent, CorporateEventKind, LedgerEntry, Trade
 from carteira.domain.market import PriceHistoryProvider
 from carteira.domain.money import Currency
 from carteira.domain.portfolio.issues import (
     OLD_TOLERANCE,
     IncomeCheck,
     Issue,
+    RightsBook,
     income_issues,
     position_issues,
     price_outliers,
     value_outliers,
 )
+from carteira.domain.portfolio.rights import Conversion
 from carteira.domain.portfolio.value_history import daily_start
 
 OLD_CLOSE_DAYS = 10
@@ -44,6 +48,21 @@ class IssuePrices(PriceStore, Protocol):
     def last_close_before(
         self, asked: Iterable[tuple[str, Currency, date]], max_stale_days: int
     ) -> dict[str, dict[date, Decimal]]: ...
+
+
+def _rights_book(
+    ledger: LedgerRepository, user_id: uuid.UUID, entries: Sequence[LedgerEntry]
+) -> RightsBook:
+    """Recibos e direitos da carteira (ADR 0030) e as conversões (subscrições do código
+    principal): o rendimento pro rata dos recibos é conferido com eles."""
+    return RightsBook(
+        moves=ledger.list_rights_for_tax(user_id),
+        conversions=[
+            Conversion(entry.event_date, entry.ticker, entry.quantity)
+            for entry in entries
+            if isinstance(entry, CorporateEvent) and entry.kind is CorporateEventKind.SUBSCRIPTION
+        ],
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -82,7 +101,15 @@ def load_issues(
         for row in ledger.income().check_rows(user_id)
     ]
     items += [
-        IssueView(issue, income_id=row_id) for row_id, issue in income_issues(entries, checks)
+        IssueView(issue, income_id=row_id)
+        for row_id, issue in income_issues(
+            entries,
+            checks,
+            # Só lê os recibos quando há provento num código de direito ou recibo.
+            _rights_book(ledger, user_id, entries)
+            if any(is_rights_code(check.ticker) for check in checks)
+            else RightsBook(),
+        )
     ]
     every = list_trades(ledger, user_id)
     sizes = [IssueView(issue, row_id) for row_id, issue in value_outliers(_pairs(every))]

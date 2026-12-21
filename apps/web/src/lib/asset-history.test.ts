@@ -46,6 +46,9 @@ describe("histórico do ativo", () => {
     expect(historyKindText({ ...row, kind: "reverse_split" })).toBe("Grupamento");
     expect(historyKindText(income)).toBe("JCP");
     expect(historyKindText({ ...income, income_kind: "outro" })).toBe("Provento");
+    expect(historyKindText({ ...income, income_kind: "rendimento", code: "HGLG13" })).toBe(
+      "Rendimento de subscrição (HGLG13)",
+    );
     expect(historySourceText(row)).toBe("nota de corretagem");
   });
 

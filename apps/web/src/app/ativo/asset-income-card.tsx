@@ -13,6 +13,7 @@ import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import type { IncomeKind } from "@/lib/api";
 import { assetIncome, type KindAmounts } from "@/lib/asset-income";
+import { partsText } from "@/lib/income-groups";
 import { sumMoney } from "@/lib/decimal";
 import {
   formatCompactMoney,
@@ -85,14 +86,19 @@ function IncomeBody({
   hidden: boolean;
 }) {
   const today = todayIso();
-  const result = useMemo(
-    () => assetIncome(data.events, data.announced, ticker, today),
-    [data, ticker, today],
-  );
+  const summary = data.tickers.find((item) => item.ticker === ticker);
+  // Recibos e direitos ligados (HGLG13 no HGLG11): o rendimento pro rata da subscrição.
+  const parts = summary?.parts;
+  const result = useMemo(() => {
+    const linked = (data.tickers.find((item) => item.ticker === ticker)?.parts ?? [])
+      .map((part) => part.ticker)
+      .filter((code) => code !== ticker);
+    return assetIncome(data.events, data.announced, ticker, today, linked);
+  }, [data, ticker, today]);
   const [allMonths, setAllMonths] = useState(false);
   const { currency, months, years, kinds, upcoming, announced } = result;
   const money = (value: string) => formatMoney(value, currency, hidden);
-  const summary = data.tickers.find((item) => item.ticker === ticker);
+  const fromLinked = partsText(ticker, parts, money);
 
   if (months.length === 0 && upcoming.length === 0 && announced.length === 0) {
     return (
@@ -104,7 +110,11 @@ function IncomeBody({
   }
 
   const stats: Stat[] = [
-    { label: "Total recebido", value: money(result.total) },
+    {
+      label: "Total recebido",
+      value: money(result.total),
+      note: fromLinked ? `${fromLinked} (subscrição)` : undefined,
+    },
     ...(summary
       ? [
           { label: "Últimos 12 meses", value: money(summary.last_12_months) },

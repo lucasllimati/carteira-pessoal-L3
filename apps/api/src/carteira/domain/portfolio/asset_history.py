@@ -46,6 +46,7 @@ class HistoryRow:
     cost_pending: bool = False  # posição com custo a informar
     income_kind: str | None = None
     held_on: date | None = None  # provento: o dia da quantidade comparada
+    code: str | None = None  # provento de um código ligado (recibo HGLG13 no HGLG11)
 
 
 def asset_history(
