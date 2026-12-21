@@ -260,6 +260,33 @@ def test_the_ex_date_alone_can_be_set_on_a_received_income(api: TestClient) -> N
     assert ex_date(api, made, "2020-06-16") == 422  # depois do pagamento
 
 
+def test_setting_the_ex_date_keeps_the_tax_withheld_abroad(api: TestClient) -> None:
+    """Só a data com muda: o bruto (imposto retido lá fora) continua o mesmo."""
+    login_as(api, "ana@example.com")
+    buy(api, ticker="AAPL", currency="USD", unit_price="150.00")
+    usd = {
+        "pay_date": "2020-06-15",
+        "ticker": "AAPL",
+        "kind": "dividendo",
+        "amount": "8.50",
+        "currency": "USD",
+        "withheld": "1.50",
+        "quantity": "10",
+    }
+    made = api.post("/income", json=usd, headers=WEB).json()["id"]
+    (before,) = events(api)
+
+    assert ex_date(api, made, "2020-05-29") == 204
+
+    (after,) = events(api)
+    assert before["gross_amount"] == "10.00"
+    assert (after["gross_amount"], after["amount"], after["ex_date"]) == (
+        "10.00",
+        "8.50",
+        "2020-05-29",
+    )
+
+
 def test_the_ex_date_route_refuses_per_share_and_other_people(api: TestClient) -> None:
     login_as(api, "ana@example.com")
     buy(api)

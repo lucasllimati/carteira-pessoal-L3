@@ -376,13 +376,17 @@ def set_ex_date(  # noqa: PLR0917 - repositórios + o provento e a data
         raise DomainError("Provento por cota: mude a data com em Editar, junto com o valor.")
     if ex_date > row.pay_date:
         raise DomainError("A data com não pode ser depois do pagamento.")
+    event = to_income_event(row)
+    # A edição "digitada" descarta o bruto que o evento não traz: leva o do lançamento,
+    # senão o JCP perderia o IR retido ao ganhar só a data com.
+    gross = None if row.gross_amount is None else Money(row.gross_amount, event.amount.currency)
     update_income(
         income_repo,
         ledger_repo,
         audit,
         user_id,
         event_id,
-        replace(to_income_event(row), ex_date=ex_date),
+        replace(event, ex_date=ex_date, gross=gross),
     )
 
 
