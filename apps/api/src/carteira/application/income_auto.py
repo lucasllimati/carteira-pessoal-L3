@@ -22,6 +22,9 @@ juntos.
 - Anúncio com a data com por vir fica em `income_announcements` (trocado a cada busca):
   a agenda e a projeção o mostram como "anunciado", pela quantidade de hoje. Depois da
   data com, a busca o troca pelo estimado com a mesma `dedupe_key`, sem duplicar.
+- Data com dos reais: o provento do extrato (ou manual) sem data com ganha a do anúncio
+  do mesmo ativo e pagamento (`domain.income_auto.record_dates`), se for uma só. A que a
+  pessoa informou nunca é trocada.
 - Estimado que a pessoa excluiu não volta (`dismissed_keys`), nem depois de uma troca de
   código (a chave do código antigo também vale).
 """
@@ -49,6 +52,7 @@ from carteira.domain.income_auto import (
     AutoIncome,
     estimate,
     jcp_approvals,
+    record_dates,
     without_real,
 )
 from carteira.domain.income_estimates import Estimate, covered, nearby, same_event
@@ -73,11 +77,12 @@ class SyncResult:
     without_position: int = 0  # anúncio de ativo que a pessoa não tinha na data com
     upcoming: int = 0  # anúncio com a data com ainda por vir
     ignored: int = 0  # anúncios fora do escopo (amortização, recibos, sem pagamento)
+    dated: int = 0  # proventos do extrato que ganharam a data com do anúncio
     failed: list[str] = field(default_factory=list)  # códigos que a B3 não devolveu
 
     @property
     def changed(self) -> bool:
-        return bool(self.created or self.updated or self.removed)
+        return bool(self.created or self.updated or self.removed or self.dated)
 
 
 @dataclass(frozen=True, slots=True)
@@ -294,6 +299,11 @@ def sync_income(
     taken = {(ticker, pay) for ticker, pay, _ in kept}
     cleared = sorted({(a.ticker, a.pay_date) for a in mine if a.kind is IncomeKind.JCP} - taken)
     sources.income.save_jcp_approvals(user_id, kept, clear=cleared)
+    # O extrato só traz o pagamento: a data com do anúncio deixa a conferência de
+    # quantidade exata (compra entre a data com e o pagamento não vira aviso).
+    dated = sources.income.save_record_dates(
+        user_id, record_dates(sources.income.without_record_date(user_id), mine)
+    )
     announced = sorted(plan.announced.items(), key=lambda pair: (pair[1].pay_date, pair[0]))
     sources.income.replace_announcements(
         user_id, fetched.failed, announced, limit=MAX_ANNOUNCEMENTS
@@ -306,6 +316,7 @@ def sync_income(
         without_position=plan.without_position,
         upcoming=plan.upcoming,
         ignored=fetched.ignored,
+        dated=dated,
         failed=sorted(fetched.failed),
     )
 
