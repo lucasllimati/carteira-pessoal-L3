@@ -14,11 +14,12 @@ from fastapi import APIRouter, Depends, HTTPException, Path, status
 from pydantic import BaseModel
 
 from carteira.adapters.persistence.repositories import (
+    AssetGroupRepository,
     CorporateEventRepository,
     IncomeRepository,
     LedgerRepository,
 )
-from carteira.api.deps import CurrentUserId, events, income, ledger
+from carteira.api.deps import CurrentUserId, asset_groups, events, income, ledger
 from carteira.api.formatting import money_out, plain
 from carteira.application import asset_history as cases
 from carteira.domain.errors import DomainError
@@ -30,6 +31,7 @@ router = APIRouter(tags=["histórico do ativo"])
 Ledger = Annotated[LedgerRepository, Depends(ledger)]
 Events = Annotated[CorporateEventRepository, Depends(events)]
 Income = Annotated[IncomeRepository, Depends(income)]
+Groups = Annotated[AssetGroupRepository, Depends(asset_groups)]
 
 
 class NoteOut(BaseModel):
@@ -59,6 +61,7 @@ class HistoryRowOut(BaseModel):
     cost_pending: bool
     income_kind: str | None
     held_on: date | None
+    code: str | None = None  # provento de um recibo ou direito ligado (HGLG13)
     note: NoteOut | None = None
 
 
@@ -71,19 +74,20 @@ def _price(value: Money | None) -> str | None:
 
 
 @router.get("/portfolio/assets/{ticker}/history")
-def asset_history(
+def asset_history(  # noqa: PLR0917 - código, sessão e repositórios injetados
     ticker: Annotated[str, Path(min_length=1, max_length=12)],
     user_id: CurrentUserId,
     repo: Ledger,
     events_repo: Events,
     income_repo: Income,
+    groups: Groups,
 ) -> list[HistoryRowOut]:
     try:
         code = normalize_ticker(ticker)
     except DomainError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
     try:
-        items = cases.load_asset_history(repo, events_repo, income_repo, user_id, code)
+        items = cases.load_asset_history(repo, events_repo, income_repo, user_id, code, groups)
     except cases.AssetNotFoundError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from None
     except (DomainError, ArithmeticError):
@@ -114,6 +118,7 @@ def _out(item: cases.HistoryItem) -> HistoryRowOut:
         cost_pending=row.cost_pending,
         income_kind=row.income_kind,
         held_on=row.held_on,
+        code=row.code,
         note=None
         if item.note is None
         else NoteOut(
