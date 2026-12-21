@@ -6,6 +6,7 @@ import {
   describeIssue,
   flaggedRows,
   groupByAsset,
+  isRightsCode,
   issueKey,
   kindSummary,
   mismatchHint,
@@ -247,6 +248,25 @@ describe("avisos por ativo", () => {
     expect(mismatchHint("10")).toContain("venda");
     expect(mismatchHint("-2")).toContain("2 a menos");
     expect(mismatchHint("-2", true)).not.toContain("2 a menos");
+  });
+
+  it("reconhece direitos e recibos de subscrição pelo final do código", () => {
+    for (const code of ["KNRI13", "HGLG12", "HGLG13", "ABCB1", "ABCB9", "ITSA2", "XPML15"]) {
+      expect(isRightsCode(code), code).toBe(true);
+    }
+    for (const code of ["KNRI11", "ITSA4", "PETR3", "AAPL34", "BOVA11", "IVVB11", "AAPL", ""]) {
+      expect(isRightsCode(code), code).toBe(false);
+    }
+  });
+
+  it("em recibos e direitos, manda reenviar o extrato em vez de lançar compra", () => {
+    const missing = mismatchHint("-1", false, true);
+    expect(missing).toContain("extrato");
+    expect(missing).toContain("Importar");
+    expect(missing).not.toContain("falta lançar uma compra");
+    expect(mismatchHint("-1", true, true)).not.toContain("1 a menos");
+    expect(mismatchHint("2", false, true)).toContain("2 a mais");
+    expect(mismatchHint("2", false, true)).not.toContain("falta lançar uma venda");
   });
 
   it("marca a linha do histórico com o comentário do aviso", () => {
