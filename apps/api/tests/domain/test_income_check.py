@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from carteira.domain.income import IncomeEvent, IncomeKind
-from carteira.domain.income_check import CheckStatus, ProviderDividend, check_ticker
+from carteira.domain.income_check import CheckStatus, ProviderDividend, check_ticker, propose_dates
 from carteira.domain.money import Currency, Money
 
 BRL = Currency.BRL
@@ -171,3 +171,109 @@ def test_pairing_a_long_history_is_fast() -> None:
     check_ticker("ITSA4", BRL, dividends, held, many, start=START)
 
     assert time.perf_counter() - started < 5
+
+
+# --- Data com dos lançamentos reais que vieram sem ela (propostas) ---------------------
+
+
+def propose(
+    provider: list[tuple[date, str, str]], recorded: list[IncomeEvent]
+) -> list[tuple[date, date]]:
+    """(data-ex proposta, pagamento) de cada proposta; `provider`: (data-ex, por ação, qtd)."""
+    dividends = [ProviderDividend(day, Decimal(value)) for day, value, _ in provider]
+    held = {day: Decimal(qty) for day, _, qty in provider}
+    found = propose_dates("ITSA4", BRL, dividends, held, recorded)
+    return [(p.ex_date, p.pay_date) for p in found]
+
+
+def test_the_value_picks_the_ex_date_when_the_position_changed_after_the_data_com() -> None:
+    # Pagou sobre 411 cotas; a posição subiu para 462 depois da data com. Só a data-ex
+    # de setembro dá 411 cotas x 0,10 = 41,10; a de junho (462 cotas) daria outro valor.
+    result = propose(
+        [(date(2026, 6, 1), "0.10", "462"), (date(2026, 9, 1), "0.10", "411")],
+        [paid(date(2026, 9, 30), "41.10")],
+    )
+
+    assert result == [(date(2026, 9, 1), date(2026, 9, 30))]
+
+
+def test_two_candidates_with_the_same_value_are_not_guessed() -> None:
+    result = propose(
+        [(date(2026, 8, 3), "0.10", "100"), (date(2026, 9, 1), "0.10", "100")],
+        [paid(date(2026, 9, 30), "10.00")],
+    )
+
+    assert result == []
+
+
+def test_a_record_that_already_has_the_data_com_is_left_alone() -> None:
+    result = propose(
+        [(date(2026, 9, 1), "0.10", "100")],
+        [paid(date(2026, 9, 30), "10.00", ex=date(2026, 8, 31))],
+    )
+
+    assert result == []
+
+
+def test_a_different_value_is_not_a_proposal() -> None:
+    # JCP lançado líquido do IR: não bate com o bruto do provedor, então não se arrisca.
+    result = propose([(date(2026, 9, 1), "0.10", "100")], [paid(date(2026, 9, 30), "8.50")])
+
+    assert result == []
+
+
+def test_two_payments_after_the_same_ex_date_are_not_both_dated() -> None:
+    result = propose(
+        [(date(2026, 9, 1), "0.10", "100")],
+        [paid(date(2026, 9, 30), "10.00"), paid(date(2026, 10, 5), "10.00")],
+    )
+
+    assert result == []
+
+
+def test_an_ex_date_already_taken_by_a_dated_payment_is_not_offered_again() -> None:
+    result = propose(
+        [(date(2026, 9, 1), "0.10", "100")],
+        [
+            paid(date(2026, 9, 30), "10.00", ex=date(2026, 8, 31)),
+            paid(date(2026, 10, 5), "10.00"),
+        ],
+    )
+
+    assert result == []
+
+
+def test_an_ex_date_too_far_before_the_payment_is_out_of_range() -> None:
+    far = date(2026, 3, 2)  # 212 dias antes do pagamento
+    assert propose([(far, "0.10", "100")], [paid(date(2026, 9, 30), "10.00")]) == []
+    # FII paga no mês seguinte: 40 dias já é demais.
+    fii = IncomeEvent(
+        pay_date=date(2026, 9, 30),
+        ticker="ITSA4",
+        kind=IncomeKind.FII_INCOME,
+        amount=brl("10.00"),
+    )
+    assert propose([(date(2026, 8, 21), "0.10", "100")], [fii]) == []
+    assert propose([(date(2026, 8, 31), "0.10", "100")], [fii]) == [
+        (date(2026, 8, 31), date(2026, 9, 30))
+    ]
+
+
+def test_entries_paid_the_same_day_are_dated_together() -> None:
+    result = propose(
+        [(date(2026, 9, 1), "0.10", "100")],
+        [paid(date(2026, 9, 30), "6.00"), paid(date(2026, 9, 30), "4.00")],
+    )
+    dividends = [ProviderDividend(date(2026, 9, 1), Decimal("0.10"))]
+    found = propose_dates(
+        "ITSA4",
+        BRL,
+        dividends,
+        {date(2026, 9, 1): Decimal(100)},
+        [paid(date(2026, 9, 30), "6.00"), paid(date(2026, 9, 30), "4.00")],
+    )
+
+    assert result == [(date(2026, 9, 1), date(2026, 9, 30))]
+    assert len(found[0].events) == 2
+    assert found[0].quantity == Decimal(100)
+    assert found[0].expected == brl("10.00")

@@ -17,7 +17,7 @@
 
 - **Fonte:** as rotas públicas do site da B3 (`GetListedSupplementCompany` e `GetListedSupplementFunds`), como **exceção autorizada pelo dono** à regra de não raspar sites, com estes limites:
   - uso pessoal e sem fins comerciais;
-  - só num clique da pessoa ("Buscar proventos na B3");
+  - só num clique da pessoa ("Buscar proventos", que desde 2026-12-21 faz a B3 primeiro e depois o Yahoo);
   - sai só o código de 4 letras das empresas e fundos que ela tem, no máximo 100 por busca;
   - uma busca por pessoa de cada vez; prazo total e por chamada (cada chamada limitada ao que resta do prazo);
   - cache por código no processo (dado público): resposta boa vale 1 hora, falha (inclusive 429) espera 10 minutos, então cliques repetidos não voltam à B3;
@@ -72,4 +72,4 @@ dela, a próxima busca troca o anúncio pelo estimado com a mesma `dedupe_key`. 
 contar duas vezes, a leitura deixa de fora o anúncio cuja chave já virou provento ou foi
 excluída pela pessoa e o que já tem o real no mesmo ativo, tipo e pagamento
 (`without_real`). "Hoje" é a data em America/Sao_Paulo. Nada novo sai do computador: é a
-mesma busca, com o mesmo opt-in (o clique em "Buscar proventos na B3").
+mesma busca, com o mesmo opt-in (o clique em "Buscar proventos").

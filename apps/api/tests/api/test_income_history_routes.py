@@ -130,7 +130,14 @@ def test_fixed_totals_and_missing_income_follow_the_bigger_position(
 
     result = apply(api)
 
-    assert result == {"created": 2, "removed": 0, "corrected": 1, "failed": [], "skipped": []}
+    assert result == {
+        "created": 2,
+        "removed": 0,
+        "corrected": 1,
+        "dated": 0,
+        "failed": [],
+        "skipped": [],
+    }
     assert events(api) == [
         ("HGLG11", "2026-11-03", "auto", "608.40"),
         ("HGLG11", "2026-12-15", "manual", "608.40"),
@@ -354,3 +361,148 @@ def test_needs_session_web_header_and_a_choice(api: TestClient, fake: FakeHistor
     for body in ({"months": 240}, {"months": 241, "add_missing": True}):
         assert api.post("/income/yahoo-check", json=body, headers=WEB).status_code == 422
     assert fake.asked == []
+
+
+def proposals(api: TestClient) -> list[dict[str, Any]]:
+    response = api.get("/income/yahoo-check?months=240", headers=WEB)
+    assert response.status_code == 200, response.text
+    found: list[dict[str, Any]] = response.json()["dates"]
+    return found
+
+
+def seen(proposal: dict[str, Any], *, com_date: str | None = None) -> list[dict[str, str]]:
+    """O que a tela devolve: o id de cada lançamento e a data com que a pessoa viu."""
+    return [{"id": id_, "com_date": com_date or proposal["com_date"]} for id_ in proposal["ids"]]
+
+
+def dated(api: TestClient, chosen: list[dict[str, str]]) -> int:
+    count: int = apply(api, {"months": 240, "dated": chosen})["dated"]
+    return count
+
+
+def ex_dates(api: TestClient) -> list[str | None]:
+    return [e["ex_date"] for e in api.get("/income").json()["events"]]
+
+
+def itsa4(api: TestClient, *amounts: str) -> None:
+    """Compra 100 e lança dividendos no mesmo dia de pagamento, sem data com."""
+    buy(api, "ITSA4", "100")
+    for amount in amounts:
+        record(api, ticker="ITSA4", kind="dividendo", pay_date="2026-12-15", amount=amount)
+
+
+def test_the_data_com_is_proposed_and_only_the_chosen_one_is_written(
+    api: TestClient, fake: FakeHistory
+) -> None:
+    """O extrato da B3 não traz a data com: o Yahoo explica o valor e a pessoa aceita."""
+    login_as(api, "ana@example.com")
+    itsa4(api, "10.00")
+
+    (proposal,) = proposals(api)
+
+    assert (proposal["ticker"], proposal["ex_date"], proposal["com_date"]) == (
+        "ITSA4",
+        "2026-12-01",
+        "2026-11-30",
+    )
+    assert (proposal["quantity"], proposal["per_share"], proposal["recorded"]) == (
+        "100",
+        "0.1",
+        "10.00",
+    )
+    assert ex_dates(api) == [None]  # só ver a proposta não grava nada
+
+    assert dated(api, seen(proposal)) == 1
+
+    (event,) = api.get("/income").json()["events"]
+    assert (event["ex_date"], event["amount"], event["pay_date"]) == (
+        "2026-11-30",
+        "10.00",
+        "2026-12-15",
+    )
+    assert proposals(api) == []
+    assert dated(api, seen(proposal)) == 0
+
+
+def test_a_value_the_ledger_does_not_explain_gets_no_proposal(
+    api: TestClient, fake: FakeHistory
+) -> None:
+    login_as(api, "ana@example.com")
+    buy(api, "ITSA4", "100")
+    record(api, ticker="ITSA4", kind="jcp", pay_date="2026-12-15", amount="8.50")  # líquido do IR
+
+    assert proposals(api) == []
+
+
+def test_another_persons_income_cannot_be_dated(api: TestClient, fake: FakeHistory) -> None:
+    login_as(api, "ana@example.com")
+    itsa4(api, "10.00")
+    (anas,) = proposals(api)
+    ana_cookies = dict(api.cookies)
+    login_as(api, "bia@example.com")
+    buy(api, "ITSA4", "100")
+
+    assert dated(api, seen(anas)) == 0
+
+    api.cookies.clear()
+    api.cookies.update(ana_cookies)
+    assert ex_dates(api) == [None]
+    assert len(proposals(api)) == 1
+
+
+def test_an_income_of_another_portfolio_cannot_be_dated(
+    api: TestClient, fake: FakeHistory, session_factory: sessionmaker[Session]
+) -> None:
+    login_as(api, "ana@example.com")
+    itsa4(api, "10.00")
+    (proposal,) = proposals(api)
+    with session_factory.begin() as session:
+        ana = UserRepository(session).get_by_email("ana@example.com")
+        assert ana is not None
+        other = str(PortfolioRepository(session).add(ana.id, "Carteira 2").id)
+
+    body = {"months": 240, "dated": seen(proposal)}
+    response = api.post(
+        "/income/yahoo-check", json=body, headers={**WEB, "x-carteira-portfolio": other}
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["dated"] == 0
+    assert ex_dates(api) == [None]
+
+
+def test_the_client_cannot_choose_the_date(api: TestClient, fake: FakeHistory) -> None:
+    """O corpo leva a data que a pessoa viu: se não é a que o servidor calcula, nada grava."""
+    login_as(api, "ana@example.com")
+    itsa4(api, "10.00")
+    (proposal,) = proposals(api)
+
+    assert dated(api, seen(proposal, com_date="2020-01-01")) == 0
+    assert ex_dates(api) == [None]
+    assert dated(api, seen(proposal)) == 1
+    assert ex_dates(api) == ["2026-11-30"]
+
+
+def test_a_payment_with_two_entries_is_dated_whole_or_not_at_all(
+    api: TestClient, fake: FakeHistory
+) -> None:
+    login_as(api, "ana@example.com")
+    itsa4(api, "6.00", "4.00")
+    (proposal,) = proposals(api)
+    assert len(proposal["ids"]) == 2
+
+    assert dated(api, seen(proposal)[:1]) == 0
+    assert ex_dates(api) == [None, None]
+    assert dated(api, seen(proposal)) == 2
+    assert ex_dates(api) == ["2026-11-30", "2026-11-30"]
+
+
+def test_dating_cannot_come_with_the_other_options(api: TestClient, fake: FakeHistory) -> None:
+    login_as(api, "ana@example.com")
+    itsa4(api, "10.00")
+    (proposal,) = proposals(api)
+
+    both = {"months": 240, "add_missing": True, "dated": seen(proposal)}
+
+    assert api.post("/income/yahoo-check", json=both, headers=WEB).status_code == 422
+    assert ex_dates(api) == [None]

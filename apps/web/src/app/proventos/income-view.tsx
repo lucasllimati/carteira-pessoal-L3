@@ -16,8 +16,7 @@ import { SheetDownload } from "@/components/sheet-download";
 import { ShowMore } from "@/components/show-more";
 import { PRIMARY } from "@/components/trade-form";
 import { useResource } from "@/components/use-resource";
-import { AutoSyncPanel } from "./auto-sync";
-import { YahooCheckPanel } from "./yahoo-check";
+import { IncomeSearchPanel } from "./income-search";
 import { IncomeAnalysisCard } from "./income-analysis";
 import { AnnouncedList } from "./announced-list";
 import { OutlookCard } from "./outlook-card";
@@ -80,8 +79,8 @@ export function IncomeView() {
       setCreating(true);
       router.replace("/proventos", { scroll: false });
     }
-    // Vindo de uma compra ou venda corrigida: abre a conferência, sem rodar nada sozinha
-    // (a consulta ao Yahoo continua no clique da pessoa).
+    // Vindo de uma compra ou venda corrigida: abre a busca, sem rodar nada sozinha
+    // (a consulta à B3 e ao Yahoo continua no clique da pessoa).
     if (params.get("conferir") === "1") {
       setChecking(true);
       router.replace("/proventos", { scroll: false });
@@ -159,8 +158,7 @@ export function IncomeView() {
           startOpen={checking || income.state.data.events.length === 0}
           focus={checking}
         >
-          <AutoSyncPanel onDone={recalculated} />
-          <YahooCheckPanel key={activePortfolioId ?? "principal"} onDone={recalculated} />
+          <IncomeSearchPanel key={activePortfolioId ?? "principal"} onDone={recalculated} />
         </IncomeTools>
       )}
       {income.state.kind === "ready" && income.state.data.events.length > 0 && (
@@ -218,7 +216,7 @@ function IncomeTools({
   return (
     <details ref={box} open={open} className="bg-surface group rounded-2xl p-5 sm:p-6">
       <summary className="font-display cursor-pointer text-lg font-semibold">
-        Buscar e conferir proventos
+        Buscar proventos
       </summary>
       <div className="mt-4 flex flex-col gap-6">{children}</div>
     </details>
