@@ -45,3 +45,10 @@
 - **Busca e regras em memória:** cada mudança de regra decifra os lançamentos da pessoa (tetos: 50 mil lançamentos, 500 regras, 30 contas, 100 categorias).
 - **Chave mestra trocada:** os dados de Finanças não abrem (503 com a explicação), como o 2FA.
 - **LGPD:** exportação v15 com Finanças decifrada para a própria pessoa (sem chaves internas nem HMAC); apagar a conta apaga tudo (cascade).
+
+## Atualização de 21/12/2026: grupos do orçamento pela receita do mês
+
+- **Decisão da pessoa dona:** quem cria os grupos (nome, % da receita e categorias de gasto) é a própria pessoa; o app não sugere grupo nem porcentagem. A base é a **receita real do mês** (entradas menos estornos, só em reais, sem transferências nem categorias neutras), a mesma do resumo.
+- **Dados:** `finance_budget_groups` (nome P3, % P2) e `finance_budget_group_members` (uma categoria em no máximo um grupo), por pessoa, com FK composta e cascade (0061). A meta em reais não é gravada: sai da % e da receita do mês, em centavos com arredondamento bancário. Sem receita no mês não há meta; a linha mostra só o gasto.
+- **Situação:** a mesma regra do orçamento por categoria (aviso em 80%, estourado acima de 100%). Pôr uma categoria num grupo tira ela do grupo em que estava. A soma das % pode passar de 100 (a tela avisa, não impede).
+- **Limites e exportação:** 20 grupos por pessoa e 200 categorias por grupo; exportação v44 com os grupos.

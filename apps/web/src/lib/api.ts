@@ -2724,6 +2724,53 @@ export const deleteBudget = (categoryId: string, month: string | null) =>
     { method: "DELETE" },
   );
 
+// --- Grupos do orçamento por % da receita (estilo AUVP) --------------------------
+
+/** Um grupo no mês: a meta é a % da receita do mês (null = sem receita ainda). */
+export type BudgetGroupLine = {
+  id: string;
+  name: string;
+  percent: string;
+  category_ids: string[];
+  target: string | null;
+  spent: string;
+  remaining: string | null;
+  pct_used: string | null;
+  status: BudgetStatus;
+};
+
+export type MonthBudgetGroups = {
+  month: string;
+  income: string;
+  /** Soma das % dos grupos (pode passar de 100). */
+  allocated: string;
+  /** Gasto das categorias fora de qualquer grupo. */
+  ungrouped: string;
+  groups: BudgetGroupLine[];
+};
+
+export type BudgetGroupInput = { name: string; percent: string; category_ids: string[] };
+
+export const getBudgetGroups = (month: string) =>
+  request<MonthBudgetGroups>(`/finance/budget-groups?month=${encodeURIComponent(month)}`);
+
+export const createBudgetGroup = (input: BudgetGroupInput) =>
+  request<{ id: string }>("/finance/budget-groups", {
+    method: "POST",
+    body: JSON.stringify(input),
+    headers: { "Content-Type": "application/json" },
+  });
+
+export const updateBudgetGroup = (id: string, input: BudgetGroupInput) =>
+  request<void>(`/finance/budget-groups/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    body: JSON.stringify(input),
+    headers: { "Content-Type": "application/json" },
+  });
+
+export const deleteBudgetGroup = (id: string) =>
+  request<void>(`/finance/budget-groups/${encodeURIComponent(id)}`, { method: "DELETE" });
+
 // --- Previsão (Finanças F3b) ------------------------------------------------------
 
 /** Gasto previsto: a cada `every_months` meses desde `start` (null = só uma vez), até `end`. */

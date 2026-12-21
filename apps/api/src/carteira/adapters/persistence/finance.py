@@ -31,6 +31,8 @@ from sqlalchemy.orm import Session, SessionTransaction, undefer
 from carteira.adapters.persistence.models import (
     FinanceAccountRow,
     FinanceAttachmentRow,
+    FinanceBudgetGroupMemberRow,
+    FinanceBudgetGroupRow,
     FinanceBudgetRow,
     FinanceCategoryRow,
     FinanceForecastRow,
@@ -262,6 +264,62 @@ class FinanceRepository:
 
     def delete_budget(self, row: FinanceBudgetRow) -> None:
         self._session.delete(row)
+        self._session.flush()
+
+    # --- Grupos do orçamento por % da receita -------------------------------------
+
+    def budget_groups(self, user_id: uuid.UUID) -> Sequence[FinanceBudgetGroupRow]:
+        return self._session.scalars(
+            select(FinanceBudgetGroupRow)
+            .where(FinanceBudgetGroupRow.user_id == user_id)
+            .order_by(FinanceBudgetGroupRow.percent.desc(), FinanceBudgetGroupRow.name)
+        ).all()
+
+    def budget_group(self, user_id: uuid.UUID, group_id: uuid.UUID) -> FinanceBudgetGroupRow | None:
+        return self._session.scalar(
+            select(FinanceBudgetGroupRow).where(
+                FinanceBudgetGroupRow.user_id == user_id, FinanceBudgetGroupRow.id == group_id
+            )
+        )
+
+    def count_budget_groups(self, user_id: uuid.UUID) -> int:
+        return self._count(FinanceBudgetGroupRow, user_id)
+
+    def add_budget_group(self, row: FinanceBudgetGroupRow) -> None:
+        self._session.add(row)
+        self._session.flush()
+
+    def delete_budget_group(self, row: FinanceBudgetGroupRow) -> None:
+        self._session.delete(row)
+        self._session.flush()
+
+    def group_members(self, user_id: uuid.UUID) -> dict[uuid.UUID, uuid.UUID]:
+        """Categoria → grupo, da pessoa."""
+        rows = self._session.execute(
+            select(
+                FinanceBudgetGroupMemberRow.category_id, FinanceBudgetGroupMemberRow.group_id
+            ).where(FinanceBudgetGroupMemberRow.user_id == user_id)
+        ).all()
+        return {row.category_id: row.group_id for row in rows}
+
+    def set_group_members(
+        self, user_id: uuid.UUID, group_id: uuid.UUID, category_ids: Collection[uuid.UUID]
+    ) -> None:
+        """O grupo passa a ter exatamente essas categorias; uma categoria que estava em
+        outro grupo da pessoa muda para este."""
+        self._session.execute(
+            delete(FinanceBudgetGroupMemberRow).where(
+                FinanceBudgetGroupMemberRow.user_id == user_id,
+                or_(
+                    FinanceBudgetGroupMemberRow.group_id == group_id,
+                    FinanceBudgetGroupMemberRow.category_id.in_(list(category_ids)),
+                ),
+            )
+        )
+        self._session.add_all(
+            FinanceBudgetGroupMemberRow(user_id=user_id, group_id=group_id, category_id=c)
+            for c in category_ids
+        )
         self._session.flush()
 
     # --- Previsões (F3b) -----------------------------------------------------------
@@ -761,6 +819,7 @@ class FinanceRepository:
         | type[FinanceTransactionRow]
         | type[FinanceRuleRow]
         | type[FinanceBudgetRow]
+        | type[FinanceBudgetGroupRow]
         | type[FinanceForecastRow],
         user_id: uuid.UUID,
     ) -> int:

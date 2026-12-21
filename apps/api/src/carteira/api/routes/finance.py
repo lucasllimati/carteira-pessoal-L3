@@ -45,6 +45,7 @@ from carteira.api.report_gate import (
 )
 from carteira.api.routes.portfolio import MAX_UPLOAD_BYTES
 from carteira.application.finance import accounts as account_cases
+from carteira.application.finance import budget_groups as group_cases
 from carteira.application.finance import budgets as budget_cases
 from carteira.application.finance import cards as card_cases
 from carteira.application.finance import forecasts as forecast_cases
@@ -1175,6 +1176,91 @@ def delete_budget(
         budget_cases.delete_budget(
             fin, _id(category_id, "Orçamento não encontrado."), _month(month)
         )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# --- Grupos do orçamento por % da receita (estilo AUVP) ----------------------------
+
+
+class BudgetGroupIn(BaseModel):
+    name: str = Field(min_length=1, max_length=group_cases.MAX_NAME)
+    percent: Decimal = Field(gt=0, le=100, max_digits=5, decimal_places=2)
+    category_ids: list[uuid.UUID] = Field(
+        default_factory=list, max_length=group_cases.MAX_CATEGORIES_PER_GROUP
+    )
+
+
+class BudgetGroupLineOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    percent: str
+    category_ids: list[uuid.UUID]
+    target: str | None  # None = sem receita no mês
+    spent: str
+    remaining: str | None
+    pct_used: str | None
+    status: Literal["ok", "warn", "over", "none"]
+
+
+class MonthGroupsOut(BaseModel):
+    month: str
+    income: str
+    allocated: str  # soma das % (pode passar de 100)
+    ungrouped: str  # gasto das categorias fora dos grupos
+    groups: list[BudgetGroupLineOut]
+
+
+def _group_in(body: BudgetGroupIn) -> group_cases.GroupInput:
+    return group_cases.GroupInput(body.name, body.percent, body.category_ids)
+
+
+@router.get("/budget-groups")
+def month_groups(fin: Fin, month: Annotated[str, Query(pattern=_MONTH)]) -> MonthGroupsOut:
+    """Meta (% da receita do mês) e gasto de cada grupo, em reais."""
+    with _errors():
+        result = group_cases.month_groups(fin, calendar_month(month))
+    report = result.report
+    return MonthGroupsOut(
+        month=str(result.month),
+        income=f"{report.income:.2f}",
+        allocated=f"{report.allocated:.2f}",
+        ungrouped=f"{report.ungrouped:.2f}",
+        groups=[
+            BudgetGroupLineOut(
+                id=line.group.id,
+                name=line.group.name,
+                percent=f"{line.group.percent:.2f}",
+                category_ids=sorted(
+                    (c for c, g in result.members.items() if g == line.group.id), key=str
+                ),
+                target=None if line.target is None else f"{line.target:.2f}",
+                spent=f"{line.spent:.2f}",
+                remaining=None if line.remaining is None else f"{line.remaining:.2f}",
+                pct_used=None if line.pct_used is None else f"{line.pct_used:.1f}",
+                status=line.status.value,
+            )
+            for line in report.lines
+        ],
+    )
+
+
+@router.post("/budget-groups", status_code=status.HTTP_201_CREATED)
+def create_group(body: BudgetGroupIn, fin: Fin) -> CreatedOut:
+    with _errors():
+        return CreatedOut(id=group_cases.create_group(fin, _group_in(body)))
+
+
+@router.put("/budget-groups/{group_id}", status_code=status.HTTP_204_NO_CONTENT)
+def update_group(group_id: str, body: BudgetGroupIn, fin: Fin) -> Response:
+    with _errors():
+        group_cases.update_group(fin, _id(group_id, "Grupo não encontrado."), _group_in(body))
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.delete("/budget-groups/{group_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_group(group_id: str, fin: Fin) -> Response:
+    with _errors():
+        group_cases.delete_group(fin, _id(group_id, "Grupo não encontrado."))
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

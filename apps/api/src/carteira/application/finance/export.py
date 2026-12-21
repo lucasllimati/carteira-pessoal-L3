@@ -27,10 +27,28 @@ def _mapping(raw: dict[str, object] | None) -> Json:
     }
 
 
+def _budget_groups(fin: Finance) -> list[Json]:
+    members = fin.repo.group_members(fin.user_id)
+    return [
+        {
+            "name": g.name,
+            "percent": _plain(g.percent),
+            "category_ids": [
+                str(c) for c in sorted(c for c, group in members.items() if group == g.id)
+            ],
+        }
+        for g in fin.repo.budget_groups(fin.user_id)
+    ]
+
+
 def export_finance(fin: Finance) -> dict[str, Json]:
     """Sem gravar nada (é um GET): quem nunca usou Finanças recebe listas vazias, sem
     criar a chave de dados nem as categorias padrão."""
-    if not fin.repo.accounts(fin.user_id) and not fin.repo.categories(fin.user_id):
+    if (
+        not fin.repo.accounts(fin.user_id)
+        and not fin.repo.categories(fin.user_id)
+        and not fin.repo.budget_groups(fin.user_id)
+    ):
         return {
             "accounts": [],
             "categories": [],
@@ -38,6 +56,7 @@ def export_finance(fin: Finance) -> dict[str, Json]:
             "rules": [],
             "imports": [],
             "budgets": [],
+            "budget_groups": [],
             "forecasts": [],
             "attachments": [],
         }
@@ -118,6 +137,7 @@ def export_finance(fin: Finance) -> dict[str, Json]:
             }
             for b in fin.repo.budgets(fin.user_id)
         ],
+        "budget_groups": _budget_groups(fin),
         "forecasts": [
             {
                 "name": f.name,
