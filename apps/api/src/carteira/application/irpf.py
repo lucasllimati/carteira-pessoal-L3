@@ -32,12 +32,14 @@ from carteira.adapters.persistence.repositories import (
     HoldingRepository,
     IncomeRepository,
     LedgerRepository,
+    LendingRepository,
     TaxRepository,
     to_income_event,
 )
 from carteira.application.foreign_tax import FOREIGN_CLASSES
 from carteira.application.high_income import HighIncome, high_income
 from carteira.application.holdings import HoldingView, list_holdings
+from carteira.application.lending import records as lending_records
 from carteira.application.tax import TaxData, load_tax_data, tax_report_from
 from carteira.domain.holdings import (
     HoldingEntry,
@@ -53,6 +55,7 @@ from carteira.domain.ledger import (
     Trade,
     TradeSide,
 )
+from carteira.domain.lending import YearTotal, year_total
 from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.classes import AssetClass, is_fixed_income_etf
 from carteira.domain.portfolio.position import Position, positions_at
@@ -254,6 +257,8 @@ class IrpfReport:
     jcp_moved: list[JcpMoved] = field(default_factory=list)
     # Lei 15.270/2025 (dúvida 2, caso altas-rendas-001): só avisos.
     high_income: HighIncome = field(default_factory=lambda: HighIncome([], None))
+    # Remuneração do aluguel de ações de quem emprestou (dúvida 23, caso aluguel-001).
+    lending: YearTotal | None = None
 
 
 def _declared_days(
@@ -561,6 +566,8 @@ def irpf_report(  # noqa: PLR0917 - os repositórios de tudo que vai para a decl
     user_id: uuid.UUID,
     year: int,
     today: date,
+    *,
+    lending: LendingRepository | None = None,
 ) -> IrpfReport:
     rows = income.list_rows(user_id)
     all_income = [to_income_event(row) for row in rows]
@@ -645,4 +652,5 @@ def irpf_report(  # noqa: PLR0917 - os repositórios de tudo que vai para a decl
             (gains + exempt).amount,
             year,
         ),
+        lending=None if lending is None else year_total(lending_records(lending, user_id), year),
     )

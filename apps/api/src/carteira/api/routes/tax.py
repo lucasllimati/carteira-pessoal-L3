@@ -38,6 +38,7 @@ from carteira.adapters.persistence.repositories import (
     HoldingRepository,
     IncomeRepository,
     LedgerRepository,
+    LendingRepository,
     TaxRepository,
 )
 from carteira.api.deps import (
@@ -52,6 +53,7 @@ from carteira.api.deps import (
     main_holdings,
     main_income,
     main_ledger,
+    main_lending,
     require_web_client,
     tax,
 )
@@ -65,6 +67,7 @@ from carteira.application.high_income import HighIncome
 from carteira.domain.calendar import YearMonth
 from carteira.domain.errors import DomainError
 from carteira.domain.ledger import Trade, TradeSide
+from carteira.domain.lending import YearTotal
 from carteira.domain.money import Currency, Money
 from carteira.domain.tax import irpf as codes
 from carteira.domain.tax.monthly import MonthTax, PoolMonth
@@ -84,6 +87,7 @@ Tax = Annotated[TaxRepository, Depends(tax)]
 Audit = Annotated[AuditRepository, Depends(audit)]
 Income = Annotated[IncomeRepository, Depends(main_income)]
 Holdings = Annotated[HoldingRepository, Depends(main_holdings)]
+Lending = Annotated[LendingRepository, Depends(main_lending)]
 Gate = Annotated[ReportGate, Depends(get_report_gate)]
 Profiles = Annotated[AssetProfileRepository, Depends(asset_profiles)]
 DISCLAIMER = "Confira com um contador; regras podem mudar."
@@ -683,6 +687,16 @@ class HighIncomeOut(BaseModel):
     minimum_tax: MinimumTaxOut | None
 
 
+class LendingIncomeOut(BaseModel):
+    """Remuneração do aluguel de ações de quem emprestou, no ano (dúvida 23)."""
+
+    settlements: int  # liquidações (um contrato pode liquidar mais de uma vez)
+    gross: str
+    withheld: str
+    net: str  # "Valor líquido" das notas (depois do IRRF e das taxas): o que vai na ficha
+    reason: str
+
+
 class IrpfOut(BaseModel):
     disclaimer: str
     year: int
@@ -698,6 +712,29 @@ class IrpfOut(BaseModel):
     withholding_left_end: str
     jcp_moved: list[JcpMovedOut]
     high_income: HighIncomeOut
+    lending: LendingIncomeOut | None = None
+
+
+# Dúvida 23 (decidida em 21/12/2026, o dono delegou; caso aluguel-001): a ficha vem da B3,
+# que retém o imposto; as fontes conferidas não dão o código, por isso nenhum é sugerido.
+LENDING_REASON = (
+    "Ficha Rendimentos Sujeitos à Tributação Exclusiva/Definitiva, como rendimento de "
+    "aplicação financeira, com o valor líquido (o imposto já foi retido na fonte e é "
+    "definitivo). Fonte pagadora e código: confira no informe de rendimentos da B3 ou da "
+    "corretora. As ações emprestadas continuam suas em Bens e Direitos."
+)
+
+
+def _lending_out(total: YearTotal | None) -> LendingIncomeOut | None:
+    if total is None:
+        return None
+    return LendingIncomeOut(
+        settlements=total.count,
+        gross=cents(total.gross),
+        withheld=cents(total.withheld),
+        net=cents(total.net),
+        reason=LENDING_REASON,
+    )
 
 
 def _high_income_out(item: HighIncome) -> HighIncomeOut:
@@ -855,6 +892,7 @@ def _irpf_out(report: irpf_cases.IrpfReport) -> IrpfOut:
             for item in report.jcp_moved
         ],
         high_income=_high_income_out(report.high_income),
+        lending=_lending_out(report.lending),
     )
 
 
@@ -867,6 +905,7 @@ def irpf(  # noqa: PLR0917 - os repositórios de tudo que vai para a declaraçã
     holding_repo: Holdings,
     tax_repo: Tax,
     profile_repo: Profiles,
+    lending_repo: Lending,
     today: Today,
     gate: Gate,
     response: Response,
@@ -890,6 +929,7 @@ def irpf(  # noqa: PLR0917 - os repositórios de tudo que vai para a declaraçã
                 user_id,
                 chosen,
                 today,
+                lending=lending_repo,
             )
     except (ArithmeticError, DomainError):
         raise HTTPException(

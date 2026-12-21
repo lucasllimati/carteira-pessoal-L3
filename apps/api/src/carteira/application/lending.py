@@ -111,6 +111,11 @@ def save_notes(
     return Saved(len(new), len(rows) - len(new))
 
 
+def records(lending: LendingRepository, user_id: uuid.UUID) -> list[LendingRecord]:
+    """As liquidações da carteira do repositório, como o domínio as lê."""
+    return [_record(row) for row in lending.list_rows(user_id)]
+
+
 def overview(lending: LendingRepository, user_id: uuid.UUID) -> Overview:
     rows = lending.list_rows(user_id)
     records = [_record(row) for row in rows]

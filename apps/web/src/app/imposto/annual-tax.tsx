@@ -8,7 +8,7 @@ import { SignedMoney } from "@/components/finance";
 import { LoadError } from "@/components/load-error";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
-import type { Irpf, IrpfIncomeGroup, IrpfPending } from "@/lib/api";
+import type { Irpf, IrpfIncomeGroup, IrpfLending, IrpfPending } from "@/lib/api";
 import { compareDecimal } from "@/lib/analysis";
 import { CLASS_LABEL } from "@/lib/classes";
 import { formatDate, formatMoney, formatQuantity } from "@/lib/format";
@@ -200,6 +200,30 @@ export function JcpMovedNote({ data, hidden }: { data: Irpf; hidden: boolean }) 
   );
 }
 
+/** Remuneração do aluguel de ações de quem emprestou (dúvida 23, caso aluguel-001). */
+export function LendingIncome({ lending, hidden }: { lending: IrpfLending; hidden: boolean }) {
+  return (
+    <div className="border-line flex flex-col gap-2 rounded-xl border p-4 text-sm">
+      <p className="text-muted text-xs">Tributação exclusiva</p>
+      <p className="font-semibold">Aluguel de ações (você emprestou)</p>
+      <p className="flex items-center gap-2 tabular-nums">
+        {money(lending.net, hidden)}
+        <CopyButton
+          text={typed(lending.net)}
+          label="Copiar o líquido do aluguel de ações"
+          hidden={hidden}
+        />
+      </p>
+      <p className="text-muted text-xs tabular-nums">
+        {lending.settlements} {lending.settlements === 1 ? "liquidação" : "liquidações"}:{" "}
+        {money(lending.gross, hidden)} de remuneração. O líquido já desconta{" "}
+        {money(lending.withheld, hidden)} de imposto retido e as taxas da nota.
+      </p>
+      <p className="text-muted text-xs">{lending.reason}</p>
+    </div>
+  );
+}
+
 function IncomeCard({ data, hidden }: { data: Irpf; hidden: boolean }) {
   const { income } = data;
   return (
@@ -240,6 +264,7 @@ function IncomeCard({ data, hidden }: { data: Irpf; hidden: boolean }) {
           hidden={hidden}
           note="Valor como você registrou (o extrato da B3 traz o líquido), pelo ano do crédito: a data de aprovação do anúncio da B3, guardada quando você busca proventos na B3. Sem essa data (lançado à mão sem busca), vai pelo ano do pagamento: confira no informe de rendimentos. Estimados do anúncio da B3 ficam em Fora destas linhas."
         />
+        {data.lending && <LendingIncome lending={data.lending} hidden={hidden} />}
       </div>
       {data.jcp_moved.length > 0 && <JcpMovedNote data={data} hidden={hidden} />}
       <HighIncomeNote data={data.high_income} hidden={hidden} />

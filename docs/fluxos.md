@@ -268,7 +268,7 @@ Em **Objetivos** (aba da página Patrimônio) a pessoa cria alvos como viagem ou
 
 ## Aluguel de ações
 
-Em **Aluguel de ações** a pessoa envia as notas de empréstimo em PDF (com a senha, se houver). Cada contrato liquidado vira um registro da carteira em uso (`POST /imports/lending-notes`); a mesma nota não entra duas vezes e o PDF não é guardado. A tela mostra o que segue emprestado (quantidade atual da última nota de cada contrato), o rendimento por ativo nos últimos 12 meses e por ano; os prazos dos contratos abertos entram na Agenda. Uma nota enviada por engano pode ser apagada inteira. **Não mexe na posição** (as ações emprestadas continuam contando) **nem no IR ou nos proventos**: isso espera a fonte legal.
+Em **Aluguel de ações** a pessoa envia as notas de empréstimo em PDF (com a senha, se houver). Cada contrato liquidado vira um registro da carteira em uso (`POST /imports/lending-notes`); a mesma nota não entra duas vezes e o PDF não é guardado. A tela mostra o que segue emprestado (quantidade atual da última nota de cada contrato), o rendimento por ativo nos últimos 12 meses e por ano; os prazos dos contratos abertos entram na Agenda. Uma nota enviada por engano pode ser apagada inteira. **Não mexe na posição** (as ações emprestadas continuam contando) nem nos proventos. Desde 21/12/2026, o Imposto de renda anual mostra o líquido da remuneração de quem emprestou, pelo ano da liquidação, na ficha de tributação exclusiva/definitiva, sem código sugerido (imposto retido na fonte e definitivo; caso aluguel-001). O reembolso de proventos pago pelo tomador ainda não entra (dúvida 23).
 
 ## Patrimônio mês a mês
 

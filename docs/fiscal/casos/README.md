@@ -37,6 +37,7 @@ Um arquivo por caso: fonte, vigência, entrada, cálculo e resultado esperado. C
 | `irpf-005-proventos-estimados.md` | Provento estimado do anúncio da B3 fica fora das linhas do IRPF, com o motivo |
 | `irpf-006-ficha-por-ativo.md` | Ficha por ativo: CNPJ e razão social do cadastro, proventos do ano nos códigos e histórico de 31/12 por ano |
 | `irpf-007-renda-fixa-valor-aplicado.md` | Renda fixa e Tesouro: valor aplicado em 31/12 (custo, sem o rendimento; resgate parcial abate o custo proporcional) |
+| `aluguel-001-remuneracao-do-doador.md` | Aluguel de ações: o líquido da remuneração de quem emprestou vai na ficha de tributação exclusiva, sem código sugerido (dúvida 23) |
 | `altas-rendas-001.md` | Lei 15.270/2025: retenção de 10% sobre dividendos acima de R$ 50 mil no mês da mesma empresa e aviso de IRPFM acima de R$ 600 mil no ano (só avisos) |
 | `rf-001-liquido-estimado.md` | Renda fixa: líquido estimado de um resgate (tabela regressiva por aplicação, IOF antes de 30 dias, LCI/LCA/CRI/CRA/LIG isentos até 2026 e 5% a partir de 2027, Lei 15.588/2026) |
 | `irrf-006-dedo-duro-da-nota.md` | Venda com nota usa o IRRF impresso nela; sem nota, segue estimada |
