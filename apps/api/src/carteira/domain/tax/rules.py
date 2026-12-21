@@ -58,6 +58,9 @@ class SaleKind(StrEnum):
     ETF = "etf"
     BDR = "bdr"
     FII = "fii"
+    # Direito de subscrição (de ações ou de cotas de FII) vendido em bolsa: 15% sobre o
+    # ganho, fora das isenções (Solução de Consulta Cosit 166/2021; caso direitos-001).
+    RIGHTS = "direito"
 
 
 POOL_OF: dict[SaleKind, TaxPool] = {
@@ -65,6 +68,7 @@ POOL_OF: dict[SaleKind, TaxPool] = {
     SaleKind.ETF: TaxPool.COMMON,
     SaleKind.BDR: TaxPool.COMMON,
     SaleKind.FII: TaxPool.FII,
+    SaleKind.RIGHTS: TaxPool.COMMON,
 }
 
 
@@ -120,6 +124,25 @@ RATES: dict[TaxPool, tuple[Versioned[Decimal], ...]] = {
         ),
     ),
 }
+
+# Venda de direitos de subscrição: 15% no grupo das operações comuns, sem a isenção das
+# ações nem a dos FIIs (a ementa cita os arts. 56 a 59 da IN 1.585/2015). O texto completo
+# no portal da Receita só abre com JavaScript; a busca oficial leva até ele.
+_SC_COSIT_166 = (
+    "https://normas.receita.fazenda.gov.br/sijut2consulta/consulta.action"
+    "?termoBusca=Solu%C3%A7%C3%A3o+de+Consulta+Cosit+166+2021"
+)
+RIGHTS_SALE_POOL: tuple[Versioned[TaxPool], ...] = (
+    Versioned(
+        TaxPool.COMMON,
+        _SINCE_2005,
+        None,
+        (
+            LegalSource("Solução de Consulta Cosit nº 166/2021 (DOU de 29/09/2021)", _SC_COSIT_166),
+            LegalSource("IN RFB 1.585/2015, arts. 56 a 59", _IN_1585),
+        ),
+    ),
+)
 
 # Isenção do ganho de ações (só ações) quando as alienações do mês somam até o limite.
 STOCK_EXEMPTION_LIMIT: tuple[Versioned[Decimal], ...] = (
@@ -205,6 +228,7 @@ def sources_in_force(day: date) -> list[LegalSource]:
     groups: list[Sequence[Versioned[object]]] = [
         *RATES.values(),
         STOCK_EXEMPTION_LIMIT,
+        RIGHTS_SALE_POOL,
         WITHHOLDING_RATE,
         DAY_TRADE_WITHHOLDING_RATE,
         WITHHOLDING_WAIVER,

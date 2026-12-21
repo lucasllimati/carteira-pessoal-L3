@@ -42,7 +42,7 @@ As regras saíram da leitura **estrutural** de um extrato real (só tipos de lin
 - Grupamento: a quantidade da B3 é a nova quantidade total. Linhas do mesmo dia somam (instituições diferentes no extrato consolidado); se uma delas tiver problema, o grupamento inteiro é descartado. Com extratos separados por instituição, o segundo grupamento substituiria o primeiro: use o consolidado. Grupamento que não reduz a quantidade é recusado.
 - Células numéricas passam pelos mesmos limites do texto (infinito, NaN e números gigantes viram erro de linha); textos de Produto e Movimentação perdem caracteres invisíveis e de controle antes de virar nome ou chave.
 - Custo de bonificação e subscrição: a pessoa informa em Lançamentos → Eventos.
-- Ainda não entram: aluguel recebido (Empréstimo com valor), reembolsos, resgate de cotas de fundo listado e incorporações. Direitos e recibos entram só na posição de direitos (sem preço médio nem imposto); o extrato não traz o preço de subscrição.
+- Ainda não entram: aluguel recebido (Empréstimo com valor), reembolsos, resgate de cotas de fundo listado e incorporações. Direitos e recibos entram só na posição de direitos (sem preço médio; a venda de direitos entra no IR mensal, caso direitos-001); o extrato não traz o preço de subscrição.
 - A chave de deduplicação não usa a instituição: exporte o extrato consolidado da B3.
 
 | Arquivo | Para que serve |

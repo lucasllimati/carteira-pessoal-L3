@@ -177,3 +177,101 @@ def test_needs_login(api: TestClient) -> None:
     api.cookies.clear()
 
     assert api.get("/portfolio/rights", headers=WEB).status_code == 401
+
+
+@pytest.mark.fiscal
+def test_selling_rights_enters_the_monthly_tax_at_15_percent(api: TestClient) -> None:
+    """direitos-001: direito recebido custa zero; a venda paga 15% nas operações comuns,
+    sem a isenção das ações; a venda sem preço fica fora com o motivo."""
+    sign_up(api)
+    send(
+        api,
+        statement(
+            [
+                "Credito",
+                "09/02/2026",
+                "Direito de Subscrição",
+                "ABCB1 - ABC",
+                BROKER,
+                100,
+                "-",
+                "-",
+            ],
+            ["Debito", "12/02/2026", LIQ, "ABCB1 - ABC", BROKER, 100, 0.5, 50],
+            ["Credito", "02/03/2026", "Direito de Subscrição", "ABCB2 - ABC", BROKER, 10, "-", "-"],
+            ["Debito", "05/03/2026", "Cessão de Direitos", "ABCB2 - ABC", BROKER, 10, "-", "-"],
+        ),
+    )
+
+    body = api.get("/tax/monthly", headers=WEB).json()
+
+    (february,) = [m for m in body["months"] if m["month"] == "2026-02"]
+    assert [(s["ticker"], s["kind"], s["gross"], s["profit"]) for s in february["sales"]] == [
+        ("ABCB1", "direito", "50.00", "50.00")
+    ]
+    assert (february["stock_sales"], february["tax_due"]) == ("0.00", "7.50")
+    assert february["estimated"] is True
+    assert [(o["ticker"], o["profit"]) for o in body["outside"]] == [("ABCB2", "0.00")]
+
+
+def test_rights_of_another_person_never_enter_my_tax(api: TestClient) -> None:
+    sign_up(api)
+    send(
+        api,
+        statement(
+            [
+                "Credito",
+                "09/02/2026",
+                "Direito de Subscrição",
+                "ABCB1 - ABC",
+                BROKER,
+                100,
+                "-",
+                "-",
+            ],
+            ["Debito", "12/02/2026", LIQ, "ABCB1 - ABC", BROKER, 100, 0.5, 50],
+        ),
+    )
+    sign_up(api, "bia@example.com")
+
+    body = api.get("/tax/monthly", headers=WEB).json()
+
+    assert body["months"] == []
+    assert body["outside"] == []
+
+
+def test_rights_of_a_second_portfolio_never_enter_the_main_tax(api: TestClient) -> None:
+    """O imposto é só da carteira principal: direitos vendidos na Carteira 2 ficam fora."""
+    sign_up(api)
+    created = api.post("/portfolios", json={"name": "Carteira 2"}, headers=WEB)
+    assert created.status_code == 201, created.text
+    second = {**WEB, "x-carteira-portfolio": str(created.json()["id"])}
+    response = api.post(
+        "/imports",
+        files={
+            "file": (
+                "movimentacao.xlsx",
+                statement(
+                    [
+                        "Credito",
+                        "09/02/2026",
+                        "Direito de Subscrição",
+                        "ABCB1 - ABC",
+                        BROKER,
+                        100,
+                        "-",
+                        "-",
+                    ],
+                    ["Debito", "12/02/2026", LIQ, "ABCB1 - ABC", BROKER, 100, 0.5, 50],
+                ),
+                "application/octet-stream",
+            )
+        },
+        headers=second,
+    )
+    assert response.status_code == 201, response.text
+
+    for headers in (WEB, second):
+        body = api.get("/tax/monthly", headers=headers).json()
+        assert body["months"] == []
+        assert body["outside"] == []

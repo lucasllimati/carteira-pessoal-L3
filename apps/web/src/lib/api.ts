@@ -1458,7 +1458,8 @@ export type TaxPoolMonth = {
 export type TaxSale = {
   trade_date: string;
   ticker: string;
-  kind: "acao" | "etf" | "bdr" | "fii";
+  /** `direito`: venda de direito de subscrição (15%, operações comuns, caso direitos-001). */
+  kind: "acao" | "etf" | "bdr" | "fii" | "direito";
   gross: string;
   profit: string;
   settlement_date: boolean;

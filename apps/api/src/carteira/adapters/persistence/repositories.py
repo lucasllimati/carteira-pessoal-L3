@@ -799,6 +799,20 @@ class LedgerRepository(_PortfolioScoped):
         noted.previous_is_settlement = False
         noted.previous_fees = fees
 
+    def list_rights_for_tax(self, user_id: uuid.UUID) -> list[RightsMove]:
+        """Movimentos de direitos e recibos desta carteira, para a venda de direitos no IR
+        mensal (caso direitos-001); mesma ordem da posição de direitos."""
+        rows = self._session.scalars(
+            select(SubscriptionRightRow)
+            .where(self._owned(SubscriptionRightRow, user_id))
+            .order_by(
+                SubscriptionRightRow.move_date,
+                SubscriptionRightRow.created_at,
+                SubscriptionRightRow.id,
+            )
+        ).all()
+        return [to_rights_move(row) for row in rows]
+
     def list_trade_rows(self, user_id: uuid.UUID) -> Sequence[TradeRow]:
         """Lançamentos como estão gravados (com id e importação), para a exportação."""
         return self._session.scalars(

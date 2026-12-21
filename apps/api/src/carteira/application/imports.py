@@ -695,7 +695,7 @@ def _rights_backfilled(
 
 _RIGHTS_NOTE = (
     "Direitos e recibos de subscrição aparecem em Posições, à parte: não entram no preço "
-    "médio, na alocação nem no imposto."
+    "médio nem na alocação; a venda de direitos entra no imposto do mês (15%)."
 )
 
 

@@ -45,6 +45,7 @@ from carteira.domain.tax.rules import (
     DAY_TRADE_WITHHOLDING_RATE,
     POOL_OF,
     RATES,
+    RIGHTS_SALE_POOL,
     STOCK_EXEMPTION_LIMIT,
     WITHHOLDING_RATE,
     WITHHOLDING_WAIVER,
@@ -120,7 +121,11 @@ class TaxableSale:
 
     @property
     def pool(self) -> TaxPool:
-        return TaxPool.DAY_TRADE if self.day_trade else POOL_OF[self.kind]
+        if self.day_trade:
+            return TaxPool.DAY_TRADE
+        if self.kind is SaleKind.RIGHTS:
+            return in_force(RIGHTS_SALE_POOL, self.day)  # direitos-001
+        return POOL_OF[self.kind]
 
 
 @dataclass(frozen=True, slots=True)

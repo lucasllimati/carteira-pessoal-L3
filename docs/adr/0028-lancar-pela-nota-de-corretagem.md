@@ -56,6 +56,6 @@
 - Um lançamento criado pela nota aparece em Compras e vendas como lançado à mão. Editá-lo funciona como em qualquer outro.
 - Desfazer uma nota cujas compras são usadas por vendas posteriores é recusado com o motivo: desfaça antes as notas mais novas.
 - A exportação LGPD passa à versão 38, com `note_titles` e `is_created`, e à 39 com a quantidade e o preço corrigidos.
-- A venda de direitos de subscrição ainda não entra na carteira nem no imposto: fica como pendência visível até a posição de direitos existir (próximo passo).
+- A venda de direitos de subscrição não entra na carteira: vai para a posição de direitos (ADR 0030) e, desde 20/12/2026, para o IR mensal (caso direitos-001).
 - A correção pela nota muda a quantidade e o preço de um lançamento importado, sem trocar a `dedupe_key`: reimportar o arquivo não o duplica nem desfaz a correção (como numa edição à mão).
 - Só nomes de empresas são lembrados: nenhum dado pessoal novo. Os códigos digitados passam pela mesma validação dos lançamentos.

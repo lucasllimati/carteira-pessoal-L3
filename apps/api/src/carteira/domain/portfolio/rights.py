@@ -1,8 +1,8 @@
 """Posição de direitos e recibos de subscrição (ADR 0030).
 
 Os direitos (HGLG12, ABCB1) e recibos (HGLG13, ABCB9) ficam **fora do ledger**: não
-entram em posição, preço médio, alocação nem imposto. Esta é só a visão do que a pessoa
-tem deles, a partir das linhas do extrato de Movimentação da B3.
+entram em posição, preço médio nem alocação. Esta é a visão do que a pessoa tem deles,
+a partir das linhas do extrato de Movimentação da B3.
 
 - Direito recebido, comprado ou recibo creditado soma; vendido, exercido, não exercido
   ou convertido baixa (nunca abaixo de zero: a sobra é ignorada).
@@ -11,6 +11,10 @@ tem deles, a partir das linhas do extrato de Movimentação da B3.
 - No mesmo dia: entradas, depois saídas, depois conversões.
 - `bought` e `sold` somam quantidade x preço das linhas com preço; sem preço, a
   quantidade conta e `sold_without_price` avisa que o valor da venda falta.
+
+A venda de **direitos** entra no IR mensal (`rights_sales`, caso direitos-001, dúvida 32):
+custo zero do direito recebido, o preço do comprado, baixa pelo custo médio. A venda de
+recibos fica fora, com o aviso (`receipt_sales`; a fonte não trata deles).
 """
 
 import heapq
@@ -18,12 +22,12 @@ from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_HALF_EVEN, Decimal
 from enum import StrEnum
 from typing import Literal
 
 from carteira.domain.asset_group import code_parts, rights_target
-from carteira.domain.money import Money
+from carteira.domain.money import Currency, Money
 
 
 class RightsMoveKind(StrEnum):
@@ -73,6 +77,101 @@ class RightsPosition:
     sold: Money | None = None
     sold_without_price: bool = False
     moves: list[RightsMove] = field(default_factory=list)
+
+
+@dataclass(frozen=True, slots=True)
+class RightsSale:
+    """Venda de direito de subscrição para o IR mensal (caso direitos-001).
+
+    `gross` = quantidade x preço da linha do extrato; `None` quando a linha veio sem preço
+    (fica fora da apuração, com aviso). `cost` = custo médio dos direitos baixados: zero
+    para o recebido, o preço para o comprado (`cost_pending` quando a compra veio sem preço).
+    """
+
+    day: date
+    ticker: str
+    quantity: Decimal
+    gross: Money | None
+    cost: Money
+    cost_pending: bool
+
+    @property
+    def profit(self) -> Money | None:
+        return None if self.gross is None else self.gross - self.cost
+
+
+_CENT = Decimal("0.01")
+
+
+def _cents(value: Decimal) -> Decimal:
+    return value.quantize(_CENT, rounding=ROUND_HALF_EVEN)
+
+
+@dataclass(slots=True)
+class _Lot:
+    quantity: Decimal = Decimal(0)
+    cost: Decimal = Decimal(0)
+    pending: bool = False
+
+
+def rights_sales(moves: Sequence[RightsMove]) -> list[RightsSale]:
+    """As vendas de direitos (não recibos), em ordem, cada uma com o custo médio baixado.
+
+    No mesmo dia, entradas antes das saídas (como na posição). Exercício, sobra não
+    exercida e conversão também baixam pelo médio, sem resultado. Venda maior que o que
+    se tem (extrato incompleto): o valor vendido inteiro conta, o custo é só o que havia e
+    a venda fica com o custo a informar. Zerado o código, o lote recomeça (os códigos se
+    repetem em ofertas de anos diferentes).
+    """
+    steps = sorted(
+        (
+            (one.day, 0 if one.kind in INCOMING else 1, order, one)
+            for order, one in enumerate(moves)
+            if not is_receipt_code(one.ticker)
+        ),
+        key=lambda step: step[:3],
+    )
+    lots: defaultdict[str, _Lot] = defaultdict(_Lot)
+    sales: list[RightsSale] = []
+    for *_, item in steps:
+        lot = lots[item.ticker]
+        if item.kind in INCOMING:
+            lot.quantity += item.quantity
+            if item.kind is RightsMoveKind.BOUGHT:
+                if item.unit_price is None:
+                    lot.pending = True
+                else:
+                    lot.cost += _cents(item.unit_price.amount * item.quantity)
+            continue
+        taken = min(item.quantity, lot.quantity)
+        share = _cents(lot.cost * taken / lot.quantity) if lot.quantity > 0 else Decimal(0)
+        pending = lot.pending or item.quantity > lot.quantity
+        lot.quantity -= taken
+        lot.cost -= share
+        if lot.quantity == 0:
+            lots[item.ticker] = _Lot()
+        if item.kind is not RightsMoveKind.SOLD:
+            continue
+        sales.append(
+            RightsSale(
+                day=item.day,
+                ticker=item.ticker,
+                quantity=item.quantity,
+                gross=None
+                if item.unit_price is None
+                else Money(
+                    _cents(item.unit_price.amount * item.quantity), item.unit_price.currency
+                ),
+                cost=Money(share, Currency.BRL),
+                cost_pending=pending,
+            )
+        )
+    return sales
+
+
+def receipt_sales(moves: Sequence[RightsMove]) -> list[RightsMove]:
+    """As vendas de recibos de subscrição: ficam fora do IR mensal, com o aviso (dúvida 32)."""
+    return [one for one in moves if one.kind is RightsMoveKind.SOLD and is_receipt_code(one.ticker)]
 
 
 def is_receipt_code(code: str) -> bool:
