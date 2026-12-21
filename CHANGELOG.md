@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.98.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.97.0...v1.98.0) (2026-12-21)
+
+
+### Features
+
+* **income:** rendimento normal e de subscrição à parte na análise ([40e3c58](https://github.com/lucasllimati/carteira-pessoal-L3/commit/40e3c5844021399924212493759b3577b89fcc0f))
+* **income:** show normal and subscription income apart in the analysis ([c558092](https://github.com/lucasllimati/carteira-pessoal-L3/commit/c55809227e63159c792de56d5edc4a4075af1678))
+
 ## [1.97.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.96.1...v1.97.0) (2026-12-21)
 
 
