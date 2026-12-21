@@ -690,10 +690,10 @@ class HighIncomeOut(BaseModel):
 class LendingIncomeOut(BaseModel):
     """Remuneração do aluguel de ações de quem emprestou, no ano (dúvida 23)."""
 
-    contracts: int
+    settlements: int  # liquidações (um contrato pode liquidar mais de uma vez)
     gross: str
     withheld: str
-    net: str  # o que vai na ficha, como aplicação financeira
+    net: str  # "Valor líquido" das notas (depois do IRRF e das taxas): o que vai na ficha
     reason: str
 
 
@@ -729,7 +729,7 @@ def _lending_out(total: YearTotal | None) -> LendingIncomeOut | None:
     if total is None:
         return None
     return LendingIncomeOut(
-        contracts=total.count,
+        settlements=total.count,
         gross=cents(total.gross),
         withheld=cents(total.withheld),
         net=cents(total.net),

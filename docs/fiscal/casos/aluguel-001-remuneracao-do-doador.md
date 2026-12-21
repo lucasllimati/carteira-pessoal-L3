@@ -6,6 +6,10 @@
   - ficha: [Bora Investir, da B3](https://borainvestir.b3.com.br/noticias/imposto-de-renda/entenda-como-declarar-emprestimo-de-acoes-no-imposto-de-renda/) (atualizado em 10/04/2025): "Rendimentos Sujeitos à Tributação Exclusiva/Definitiva", como rendimento de aplicação financeira, com o valor líquido. Não dá o código.
   - Lidos em 21/12/2026.
 - Decisão (21/12/2026, o dono delegou: "faça conforme achar melhor e for conforme a lei"; dúvida 23): o relatório do IRPF mostra, no ano da liquidação, a soma do líquido dos contratos de quem emprestou (das notas de aluguel da carteira principal), com a remuneração e o imposto retido ao lado. **Nenhum código é sugerido** (as fontes conferidas não dão um); a tela manda conferir no informe da B3 ou da corretora. As ações emprestadas continuam na posição e em Bens e Direitos.
+- O líquido é o "Valor líquido" de cada contrato na nota: já desconta o IRRF **e** as taxas (emolumentos, corretagem). Por isso a remuneração menos o imposto pode não fechar com ele; a tela diz isso.
+- Até 2025, o "definitivo" vem da orientação da B3 (imposto exclusivo na fonte) e da regra geral de renda fixa a que o art. 6º manda; a lei que diz isso para a pessoa física não foi conferida aqui. Desde 2026 está no art. 19, § 4º, I.
+- Altas rendas (IRPFM, Lei 15.270/2025): o aluguel **fica fora** da base do aviso por ora; os rendimentos de tributação exclusiva parecem entrar nela, o que não foi conferido (dúvida 23).
+- O seletor de anos do IRPF segue os lançamentos e proventos: um ano só com aluguel, antes de qualquer lançamento, não aparece (raro: emprestar exige ter as ações).
 - Fora do caso (continua na dúvida 23): o reembolso de proventos pago pelo tomador (as notas de aluguel não o trazem e o extrato o ignora) e quem toma emprestado (paga a remuneração; não é rendimento).
 - Vigência: as duas leis levam ao mesmo resultado na declaração (imposto retido, nada a ajustar).
 - Testes:
@@ -21,10 +25,12 @@
 | 04/11/2025 | doador | R$ 20,00 | R$ 4,50 | R$ 15,50 |
 | 05/01/2026 | doador | R$ 10,00 | R$ 2,25 | R$ 7,75 |
 | 02/06/2025 | tomador | R$ 99,00 | - | -R$ 99,00 |
+| 04/05/2026 | doador | R$ 8,00 | R$ 1,71 | R$ 5,89 (com R$ 0,40 de emolumentos) |
 
 ## Esperado
 
 - IRPF de 2025: aluguel de ações com 2 liquidações, R$ 60,00 de remuneração, R$ 13,50 retidos e **R$ 46,50** líquidos para a ficha de tributação exclusiva/definitiva, sem código.
-- A liquidação de 2026 vai para o IRPF de 2026; a do tomador fica de fora.
+- As liquidações de 2026 vão para o IRPF de 2026 (R$ 7,75 + R$ 5,89); a do tomador fica de fora.
+- Com taxa: o líquido é o da nota (R$ 5,89), não R$ 8,00 − R$ 1,71.
 - Ano sem liquidação: nada aparece.
 - Confira com um contador; regras podem mudar.

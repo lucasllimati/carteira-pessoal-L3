@@ -215,9 +215,9 @@ export function LendingIncome({ lending, hidden }: { lending: IrpfLending; hidde
         />
       </p>
       <p className="text-muted text-xs tabular-nums">
-        {lending.contracts} {lending.contracts === 1 ? "liquidação" : "liquidações"}:{" "}
-        {money(lending.gross, hidden)} de remuneração, {money(lending.withheld, hidden)} de imposto
-        retido.
+        {lending.settlements} {lending.settlements === 1 ? "liquidação" : "liquidações"}:{" "}
+        {money(lending.gross, hidden)} de remuneração. O líquido já desconta{" "}
+        {money(lending.withheld, hidden)} de imposto retido e as taxas da nota.
       </p>
       <p className="text-muted text-xs">{lending.reason}</p>
     </div>

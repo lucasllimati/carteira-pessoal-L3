@@ -41,5 +41,12 @@ def test_the_year_sums_what_the_lender_received_net_of_the_withholding() -> None
     )
 
 
+def test_the_net_is_the_note_net_after_fees_too() -> None:
+    """O líquido é o "Valor líquido" da nota: já sem o IRRF e os emolumentos."""
+    total = year_total([record(date(2026, 5, 4), "8.00", "-1.71", "5.89")], 2026)
+
+    assert total == YearTotal(2026, 1, Decimal("8.00"), Decimal("1.71"), Decimal("5.89"))
+
+
 def test_a_year_without_settlements_has_nothing_to_declare() -> None:
     assert year_total([record(date(2025, 3, 10), "40.00", "-9.00", "31.00")], 2024) is None

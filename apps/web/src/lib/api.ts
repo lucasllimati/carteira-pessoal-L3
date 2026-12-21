@@ -1772,7 +1772,7 @@ export type Irpf = {
 };
 
 export type IrpfLending = {
-  contracts: number;
+  settlements: number;
   gross: string;
   withheld: string;
   net: string;

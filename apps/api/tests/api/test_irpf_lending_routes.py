@@ -53,7 +53,7 @@ def test_the_lender_gets_the_net_remuneration_of_the_year(
 
     lending = irpf(api, 2026)["lending"]
 
-    assert (lending["contracts"], lending["gross"], lending["withheld"], lending["net"]) == (
+    assert (lending["settlements"], lending["gross"], lending["withheld"], lending["net"]) == (
         2,
         "20.00",
         "4.41",

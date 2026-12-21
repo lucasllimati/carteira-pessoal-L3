@@ -77,9 +77,9 @@ def year_total(records: Sequence[LendingRecord], year: int) -> YearTotal | None:
 
     Fontes: até 31/12/2025, Lei 13.043/2014, art. 6º (regras e alíquotas de renda fixa,
     retenção pela câmara de liquidação); desde 01/01/2026, Lei 15.265/2025, art. 19 (o
-    imposto retido é definitivo para a pessoa física residente, § 4º, I). Nas duas, nada a
-    ajustar na declaração: o valor vai em "Rendimentos Sujeitos à Tributação
-    Exclusiva/Definitiva", líquido, como aplicação financeira (orientação da B3, que retém).
-    Quem tomou emprestado paga a remuneração e fica de fora.
+    imposto retido é definitivo para a pessoa física residente, § 4º, I). A ficha vem da B3,
+    que retém: "Rendimentos Sujeitos à Tributação Exclusiva/Definitiva", com o líquido, como
+    aplicação financeira. O líquido é o "Valor líquido" da nota (já sem IRRF e taxas). Quem
+    tomou emprestado paga a remuneração e fica de fora.
     """
     return next((total for total in yearly_totals(records) if total.year == year), None)

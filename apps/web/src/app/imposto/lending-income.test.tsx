@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { LendingIncome } from "./annual-tax";
 
 const LENDING = {
-  contracts: 2,
+  settlements: 2,
   gross: "20.00",
   withheld: "4.41",
   net: "15.19",
