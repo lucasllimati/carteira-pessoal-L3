@@ -82,7 +82,7 @@ class SyncResult:
 
     @property
     def changed(self) -> bool:
-        return bool(self.created or self.updated or self.removed)
+        return bool(self.created or self.updated or self.removed or self.dated)
 
 
 @dataclass(frozen=True, slots=True)

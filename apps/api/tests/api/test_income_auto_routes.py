@@ -868,3 +868,31 @@ def test_another_persons_income_never_gets_my_record_date(api: TestClient, b3: F
     ]
 
     assert sync(api)["dated"] == 0
+
+
+def test_a_search_in_one_portfolio_never_dates_the_other(api: TestClient, b3: FakeB3) -> None:
+    login_with_trades(api)
+    created = api.post("/portfolios", json={"name": "Acompanhamento"}, headers=WEB)
+    assert created.status_code == 201, created.text
+    other = {"X-Carteira-Portfolio": created.json()["id"]}
+    api.post(
+        "/imports",
+        files={"file": ("lancamentos.csv", TRADES, "text/csv")},
+        headers={**WEB, **other},
+    )
+    statement = movimentacao(
+        ["Credito", "04/05/2026", "Dividendo", "ITSA4 - ITAUSA", "CORRETORA", 1000, 0.05, 50]
+    )
+    sent = api.post(
+        "/imports",
+        files={"file": ("mov.xlsx", statement, "application/octet-stream")},
+        headers={**WEB, **other},
+    )
+    assert sent.status_code == 201, sent.text
+    b3.announced = [
+        announcement("ITSA4", IncomeKind.DIVIDEND, "0.05", date(2026, 2, 13), date(2026, 5, 4))
+    ]
+
+    assert sync(api)["dated"] == 0
+    (dividend,) = [e for e in events(api, other) if e["kind"] == "dividendo"]
+    assert dividend["ex_date"] is None

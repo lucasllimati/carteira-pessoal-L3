@@ -628,7 +628,7 @@ def _run_sync(
                 user_id,
                 "income.auto_synced",
                 f"B3: {result.created} novo(s), {result.updated} atualizado(s), "
-                f"{result.removed} removido(s)",
+                f"{result.removed} removido(s), {result.dated} com data com",
             )
     return result
 

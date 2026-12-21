@@ -2201,24 +2201,25 @@ class IncomeRepository(_PortfolioScoped):
         return [RealIncome(r.id, r.ticker, IncomeKind(r.kind), r.pay_date) for r in rows]
 
     def save_record_dates(self, user_id: uuid.UUID, found: Sequence[tuple[uuid.UUID, date]]) -> int:
-        """Grava a data com achada. Só em provento real da pessoa e da carteira que ainda
-        não tem a data: a que a pessoa informou nunca é trocada."""
-        changed = 0
-        for row_id, day in found:
-            result = self._session.execute(
-                update(IncomeEventRow)
-                .where(
-                    self._owned(IncomeEventRow, user_id),
-                    IncomeEventRow.id == row_id,
-                    IncomeEventRow.origin != "auto",
-                    IncomeEventRow.ex_date.is_(None),
-                    IncomeEventRow.pay_date >= day,
-                )
-                .values(ex_date=day)
-                .execution_options(synchronize_session=False)
-            )
-            changed += result.rowcount or 0  # type: ignore[attr-defined]
-        return changed
+        """Grava a data com achada, num UPDATE em lote por id. Só em provento real da pessoa
+        e da carteira que ainda não tem a data: a que a pessoa informou nunca é trocada (as
+        datas vêm de `record_dates`, nunca depois do pagamento)."""
+        if not found:
+            return 0
+        self._session.execute(
+            update(IncomeEventRow).where(
+                self._owned(IncomeEventRow, user_id),
+                IncomeEventRow.origin != "auto",
+                IncomeEventRow.ex_date.is_(None),
+            ),
+            [{"id": row_id, "ex_date": day} for row_id, day in found],
+            execution_options={"synchronize_session": None},
+        )
+        ids = {row_id for row_id, _ in found}
+        for obj in list(self._session.identity_map.values()):
+            if isinstance(obj, IncomeEventRow) and obj.id in ids:
+                self._session.expire(obj)
+        return len(ids)
 
     def delete_ids(self, user_id: uuid.UUID, ids: Sequence[uuid.UUID]) -> int:
         """Apaga estimados pelo id (o anúncio mudou ou a posição sumiu). Quantos."""
