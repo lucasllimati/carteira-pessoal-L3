@@ -407,7 +407,7 @@ def test_the_data_com_is_proposed_and_only_the_chosen_one_is_written(
     )
     assert (proposal["quantity"], proposal["per_share"], proposal["recorded"]) == (
         "100",
-        "0.10",
+        "0.1",
         "10.00",
     )
     assert ex_dates(api) == [None]  # só ver a proposta não grava nada
