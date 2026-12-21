@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.95.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.94.0...v1.95.0) (2026-12-21)
+
+
+### Features
+
+* **income:** data com dos proventos do extrato pelos anúncios da B3 ([fc16a98](https://github.com/lucasllimati/carteira-pessoal-L3/commit/fc16a981dc8303f9ac2fc3b9cde3f101c53ef0e3))
+* **rights:** link receipt income to the main asset and stop false alerts ([1adfea6](https://github.com/lucasllimati/carteira-pessoal-L3/commit/1adfea60e2b14386a2f54ead7ad7bfa6b8d4f130))
+* **rights:** rendimento dos recibos de subscrição ligado ao ativo principal ([7af1dcf](https://github.com/lucasllimati/carteira-pessoal-L3/commit/7af1dcfcec32068de8f0ada16dc52f879f0d5300))
+
+
+### Bug Fixes
+
+* **income:** batch the record dates, audit them and isolate portfolios ([e421ab7](https://github.com/lucasllimati/carteira-pessoal-L3/commit/e421ab774dff15d510830eb8367e83c4df333e7b))
+
+
+### Performance Improvements
+
+* **rights:** single pass for receipt quantities and lazy loading ([4b35a78](https://github.com/lucasllimati/carteira-pessoal-L3/commit/4b35a78a18b5ba1cbcc3af3dd27bfb880b223758))
+
 ## [1.94.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.93.0...v1.94.0) (2026-12-21)
 
 
