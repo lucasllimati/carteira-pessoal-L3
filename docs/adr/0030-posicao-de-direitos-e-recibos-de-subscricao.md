@@ -17,7 +17,7 @@
 - **Linhas reconhecidas** (códigos de final 1, 2, 9, 10, 12 a 15): Direito de Subscrição (crédito) = recebido; liquidação com preço = compra ou venda; Cessão de Direitos (débito) = venda; Direitos de Subscrição - Exercido e - Não Exercido (débito); Recibo de Subscrição (crédito); Atualização (débito) = recibo convertido. Pedidos ("Solicitada"), transferências de custódia e o resto seguem contados como "Direitos e recibos de subscrição".
 - **Posição** (`domain/portfolio/rights.py`): entradas somam e saídas baixam, nunca abaixo de zero. A "Atualização" do código principal (o evento de subscrição que já existia) baixa os recibos da mesma raiz que já existiam naquele dia.
 - **Extrato já importado:** reenviar o mesmo arquivo grava só os movimentos de direitos que faltam, sem tocar no resto. Assim quem importou antes desta mudança não precisa desfazer nada.
-- **Tela:** Posições ganha "Direitos e recibos de subscrição", com os em aberto, o resumo dos encerrados, o que foi pago em compras de direitos e recebido nas vendas, e os movimentos. A venda de direitos aparece com o aviso de que ainda não entra no imposto.
+- **Tela:** Posições ganha "Direitos e recibos de subscrição", com os em aberto, o resumo dos encerrados, o que foi pago em compras de direitos e recebido nas vendas, e os movimentos. A venda de direitos aparece com o aviso de que ainda não entra no imposto. **Atualização de 20/12/2026 (dúvida 32):** a venda de direitos passou a entrar no IR mensal, a 15% nas operações comuns (caso direitos-001), lida dos mesmos movimentos, ainda fora do ledger; a de recibos continua fora.
 
 ## Alternativas consideradas
 

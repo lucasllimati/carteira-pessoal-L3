@@ -12,7 +12,7 @@ O único dado fiscal guardado é o prejuízo a compensar de antes do primeiro la
 """
 
 import uuid
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
@@ -23,11 +23,13 @@ from carteira.adapters.persistence.repositories import (
     TaxRepository,
 )
 from carteira.application.allocation import resolve_classes
+from carteira.domain.asset_group import rights_target
 from carteira.domain.errors import InvalidTransactionError
 from carteira.domain.ledger import CorporateEvent, LedgerEntry, Trade
 from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.classes import AssetClass, is_fixed_income_etf, is_unit_ticker
 from carteira.domain.portfolio.position import replay
+from carteira.domain.portfolio.rights import RightsMove, RightsSale, receipt_sales, rights_sales
 from carteira.domain.tax.monthly import MonthTax, TaxableSale, monthly_tax
 from carteira.domain.tax.rules import SaleKind, TaxPool, monthly_rules_cover
 
@@ -45,6 +47,14 @@ FIXED_INCOME_ETF = "ETF de renda fixa: regra própria (Lei 13.043/2014), fora do
 FII_DAY_TRADE = (
     "Day trade de FII: não há regra clara de compensação (só com FII ou só com day "
     "trade), confira com um contador."
+)
+RIGHTS_WITHOUT_PRICE = (
+    "Venda de direitos sem preço no extrato: informe o valor recebido para apurar o imposto "
+    "(15%, operações comuns)."
+)
+RECEIPT_SALE = (
+    "Venda de recibo de subscrição: a regra do imposto ainda está em aberto (dúvida 32); "
+    "confira com um contador."
 )
 OTHER_CLASS = (
     "Esta classe não tem apuração mensal aqui. Se for ação, FII, ETF ou BDR negociado em "
@@ -81,6 +91,8 @@ class TaxData:
     opening_losses: dict[TaxPool, Money]
     # id() da venda → a parte dela no IRRF impresso na nota de corretagem
     withheld: Mapping[int, Money] = field(default_factory=dict)
+    # Movimentos de direitos e recibos (ADR 0030): a venda de direitos paga 15% (direitos-001).
+    rights: Sequence[RightsMove] = ()
 
     @property
     def entries(self) -> list[LedgerEntry]:
@@ -115,6 +127,7 @@ def load_tax_data(
         withheld={
             id(entry): Money(held, Currency.BRL) for entry, _, held in rows if held is not None
         },
+        rights=ledger.list_rights_for_tax(user_id),
     )
 
 
@@ -189,8 +202,68 @@ def tax_report_from(data: TaxData) -> TaxReport:
                     day_trade=result.day_trade,
                 )
             )
+    for right in rights_sales(data.rights):
+        _add_rights_sale(right, data, sales, outside)
+    for receipt in receipt_sales(data.rights):
+        outside.append(
+            OutsideSale(
+                receipt.day,
+                receipt.ticker,
+                _rights_class(receipt.ticker, data),
+                Currency.BRL,
+                Money(Decimal(0), Currency.BRL),
+                RECEIPT_SALE,
+            )
+        )
     months = monthly_tax(sales, opening_losses=data.opening_losses)
     return TaxReport(months, outside, data.opening_losses)
+
+
+def _add_rights_sale(
+    right: RightsSale, data: TaxData, sales: list[TaxableSale], outside: list[OutsideSale]
+) -> None:
+    """Venda de direito (caso direitos-001): operações comuns a 15%, nunca isenta, fora do
+    limite de R$ 20 mil das ações. A data é a do extrato (liquidação): fica estimada."""
+    gross, profit = right.gross, right.profit
+    reason = None
+    if gross is None or profit is None:
+        reason = RIGHTS_WITHOUT_PRICE
+    elif gross.currency is not Currency.BRL:
+        reason = FOREIGN
+    elif not monthly_rules_cover(right.day):
+        reason = BEFORE_RULES
+    if reason is not None or gross is None or profit is None:
+        outside.append(
+            OutsideSale(
+                right.day,
+                right.ticker,
+                _rights_class(right.ticker, data),
+                Currency.BRL,
+                profit or Money(Decimal(0), Currency.BRL),
+                reason or RIGHTS_WITHOUT_PRICE,
+            )
+        )
+        return
+    sales.append(
+        TaxableSale(
+            day=right.day,
+            ticker=right.ticker,
+            kind=SaleKind.RIGHTS,
+            gross=gross,
+            profit=profit,
+            settlement_date=True,
+            cost_pending=right.cost_pending,
+        )
+    )
+
+
+def _rights_class(code: str, data: TaxData) -> AssetClass:
+    """Classe do ativo principal do direito ou recibo (só para exibir o que fica fora)."""
+    main = rights_target(code) or ""
+    known = data.classes.get(main)
+    if known is not None:
+        return known
+    return AssetClass.FIIS if main.endswith("11") else AssetClass.ACOES
 
 
 def tax_report(

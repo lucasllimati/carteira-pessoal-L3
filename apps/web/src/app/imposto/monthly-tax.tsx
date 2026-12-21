@@ -27,7 +27,13 @@ import {
 } from "@/lib/tax";
 import { CARD, ROW_ACTION } from "@/components/ui";
 
-const KIND_LABEL: Record<string, string> = { acao: "Ação", etf: "ETF", bdr: "BDR", fii: "FII" };
+const KIND_LABEL: Record<string, string> = {
+  acao: "Ação",
+  etf: "ETF",
+  bdr: "BDR",
+  fii: "FII",
+  direito: "Direito de subscrição",
+};
 const POOL_LABEL: Record<string, string> = {
   comum: "Ações, ETF e BDR",
   fii: "FII",
