@@ -323,3 +323,17 @@ def test_another_persons_receipts_never_show_on_my_asset(api: TestClient) -> Non
 
     assert response.status_code == 200, response.text
     assert [row for row in response.json() if row["kind"] == "income"] == []
+
+
+def test_receipts_of_another_portfolio_never_show_on_my_asset(api: TestClient) -> None:
+    sign_up(api)
+    send(api, statement(RECEIPT_INCOME))
+    created = api.post("/portfolios", json={"name": "Carteira 2"}, headers=WEB)
+    assert created.status_code == 201, created.text
+    second = {**WEB, "x-carteira-portfolio": str(created.json()["id"])}
+
+    response = api.get("/portfolio/assets/XPML11/history", headers=second)
+
+    rows = response.json() if response.status_code == 200 else []
+    assert response.status_code in {200, 404}, response.text
+    assert [row for row in rows if row["kind"] == "income"] == []
