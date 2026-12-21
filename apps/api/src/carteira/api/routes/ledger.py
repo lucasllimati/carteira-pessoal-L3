@@ -16,7 +16,7 @@ from fastapi import (
     UploadFile,
     status,
 )
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from carteira.adapters.persistence.repositories import (
     AllocationRepository,
@@ -73,6 +73,7 @@ from carteira.domain.ledger import normalize_ticker
 from carteira.domain.market import PriceHistoryProvider, QuoteProvider
 from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.classes import AssetClass, classes_for
+from carteira.domain.portfolio.issues import CONFIRMABLE, fingerprint
 
 router = APIRouter(tags=["carteira"])
 Ledger = Annotated[LedgerRepository, Depends(ledger)]
@@ -512,11 +513,47 @@ class IssueOut(BaseModel):
     ex_date: date | None = None
     quantity: str | None = None
     held: str | None = None
+    # Aviso que se pode confirmar ("está certo assim"): devolver em POST /portfolio/issues/confirm.
+    fingerprint: str | None = None
 
 
 class IssuesOut(BaseModel):
     items: list[IssueOut]
     prices_checked: bool
+    confirmed: int = 0  # avisos confirmados pela pessoa e escondidos
+
+
+class ConfirmIssueIn(BaseModel):
+    kind: Literal[
+        "price_outlier", "value_outlier", "income_without_position", "income_quantity_mismatch"
+    ]
+    ref_id: uuid.UUID
+    fingerprint: str = Field(min_length=1, max_length=issues_cases.MAX_FINGERPRINT)
+
+
+@router.post(
+    "/portfolio/issues/confirm",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_web_client)],
+)
+def confirm_issue(body: ConfirmIssueIn, user_id: CurrentUserId, repo: Ledger) -> Response:
+    """Confirma um aviso de valor, preço ou provento: some até o lançamento mudar."""
+    try:
+        issues_cases.confirm_issue(repo, user_id, body.kind, body.ref_id, body.fingerprint)
+    except issues_cases.IssueRefNotFoundError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from None
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.delete(
+    "/portfolio/issues/confirmations",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_web_client)],
+)
+def clear_issue_confirmations(user_id: CurrentUserId, repo: Ledger) -> Response:
+    """Desfaz as confirmações desta carteira: os avisos voltam a aparecer."""
+    repo.clear_confirmations(user_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/portfolio/issues", dependencies=[Depends(require_web_client)])
@@ -567,8 +604,12 @@ def portfolio_issues(
                 ex_date=view.issue.ex_date,
                 quantity=None if view.issue.quantity is None else plain(view.issue.quantity),
                 held=None if view.issue.held is None else plain(view.issue.held),
+                fingerprint=fingerprint(view.issue)
+                if view.issue.kind in CONFIRMABLE and issues_cases.ref_of(view) is not None
+                else None,
             )
             for view in report.items
         ],
         prices_checked=report.prices_checked,
+        confirmed=report.confirmed,
     )

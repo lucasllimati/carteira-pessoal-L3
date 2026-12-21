@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { Modal } from "@/components/modal";
-import type { PortfolioIssue } from "@/lib/api";
+import { confirmIssue, type PortfolioIssue } from "@/lib/api";
 import { formatDate, formatMonth, formatQuantity } from "@/lib/format";
 import {
   describeIssue,
@@ -43,6 +43,21 @@ export function AssetIssues({
   onFixed: () => Promise<void>;
 }) {
   const [joining, setJoining] = useState<PortfolioIssue | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // "Está certo assim": guarda a confirmação de cada aviso e recarrega a tela.
+  const confirm = async (issues: PortfolioIssue[]) => {
+    setConfirming(true);
+    setError(null);
+    try {
+      for (const issue of issues) await confirmIssue(issue);
+      await onFixed();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Não foi possível confirmar.");
+    } finally {
+      setConfirming(false);
+    }
+  };
   const any = items.length > 0;
   // Vindo da central (`#conferir`), rola até aqui quando os avisos chegam.
   useEffect(() => {
@@ -108,6 +123,17 @@ export function AssetIssues({
                     Ver no histórico
                   </button>
                 )}
+                {issue.fingerprint && (
+                  <button
+                    type="button"
+                    disabled={confirming}
+                    onClick={() => confirm([issue])}
+                    aria-label={`Está certo: ${text.title}`}
+                    className={LINK}
+                  >
+                    Está certo
+                  </button>
+                )}
               </div>
             </li>
           );
@@ -138,15 +164,28 @@ export function AssetIssues({
                       {formatQuantity(first.held ?? "0", hidden)}
                     </p>
                     <p className="text-muted text-sm">{mismatchHint(run.difference, hidden)}</p>
-                    {first.income_id && (
-                      <button
-                        type="button"
-                        onClick={() => onShow(first.income_id!)}
-                        className={LINK}
-                      >
-                        Ver o primeiro no histórico
-                      </button>
-                    )}
+                    <div className="flex flex-wrap gap-x-4">
+                      {first.income_id && (
+                        <button
+                          type="button"
+                          onClick={() => onShow(first.income_id!)}
+                          className={LINK}
+                        >
+                          Ver o primeiro no histórico
+                        </button>
+                      )}
+                      {run.issues.every((issue) => issue.fingerprint) && (
+                        <button
+                          type="button"
+                          disabled={confirming}
+                          onClick={() => confirm(run.issues)}
+                          aria-label={`Está certo: ${run.count === 1 ? "o pagamento" : `os ${run.count} pagamentos`} de ${period}`}
+                          className={LINK}
+                        >
+                          Está certo
+                        </button>
+                      )}
+                    </div>
                   </li>
                 );
               })}
@@ -154,6 +193,15 @@ export function AssetIssues({
           </li>
         )}
       </ul>
+      {error && (
+        <p role="alert" className="text-sm font-semibold">
+          {error}
+        </p>
+      )}
+      <p className="text-sm">
+        &quot;Está certo&quot; esconde o aviso que você conferiu (na nota ou no extrato) até o
+        lançamento mudar.
+      </p>
       <Modal
         open={joining !== null}
         onClose={() => setJoining(null)}

@@ -7,7 +7,9 @@ from carteira.adapters.market_data.yahoo_history import parse_closes
 from carteira.domain.ledger import CorporateEvent, CorporateEventKind, Split, Trade, TradeSide
 from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.issues import (
+    Issue,
     IssueKind,
+    fingerprint,
     position_issues,
     price_outliers,
     value_outliers,
@@ -181,3 +183,19 @@ def test_each_currency_is_compared_with_itself() -> None:
         fees=Money(Decimal(0), Currency.USD),
     )
     assert value_outliers([*usual, (9, dollars)]) == []
+
+
+def test_the_fingerprint_follows_the_trade_not_the_quote() -> None:
+    """A confirmação vale enquanto o lançamento não muda; o fechamento do cache não conta."""
+    base = Issue(
+        IssueKind.PRICE_OUTLIER,
+        "AESB3",
+        trade_date=date(2024, 9, 13),
+        price=brl("11.60"),
+        close=Decimal("11.47"),
+        deviation=Decimal("1.1"),
+    )
+
+    assert fingerprint(base) == "price_outlier|AESB3|2024-09-13|11.6||||"
+    assert fingerprint(replace(base, close=Decimal(5))) == fingerprint(base)
+    assert fingerprint(replace(base, price=brl("11.61"))) != fingerprint(base)

@@ -132,7 +132,7 @@ def test_another_person_never_sees_my_issues(api: TestClient, history: FakeHisto
     api.cookies.clear()
     api.post("/auth/register", json={"email": "bia@example.com", "password": PASSWORD}, headers=WEB)
 
-    assert issues(api, "quotes=true") == {"items": [], "prices_checked": True}
+    assert issues(api, "quotes=true") == {"items": [], "prices_checked": True, "confirmed": 0}
 
 
 def test_issues_need_login_and_the_web_header(api: TestClient, history: FakeHistory) -> None:
@@ -211,3 +211,146 @@ def test_a_huge_trade_is_listed_without_quotes_and_once_with_them(
     assert ("value_outlier", huge) in flagged
     assert ("price_outlier", both) in flagged
     assert ("value_outlier", both) not in flagged
+
+
+def _huge_trade(api: TestClient) -> str:
+    for day in ("2026-01-13", "2026-01-14", "2026-01-15"):
+        add_trade(api, day, "ITSA4", "100", "10.00")
+    return add_trade(api, "2020-03-18", "PETR4", "2640000", "10.00")
+
+
+def _confirm(
+    api: TestClient, item: dict[str, object], headers: dict[str, str] | None = None
+) -> int:
+    body = {"kind": item["kind"], "ref_id": item["trade_id"], "fingerprint": item["fingerprint"]}
+    return api.post("/portfolio/issues/confirm", json=body, headers=headers or WEB).status_code
+
+
+def _values(api: TestClient) -> list[dict[str, object]]:
+    items = issues(api)["items"]
+    return [i for i in items if i["kind"] == "value_outlier"]  # type: ignore[index,union-attr]
+
+
+def test_a_confirmed_value_goes_away_until_the_trade_changes(api: TestClient) -> None:
+    """A pessoa conferiu na nota: o valor está certo. O aviso some; editar a negociação
+    (outra quantidade) muda a impressão e ele volta."""
+    login(api)
+    huge = _huge_trade(api)
+    (item,) = _values(api)
+    assert item["trade_id"] == huge
+    assert item["fingerprint"]
+
+    assert _confirm(api, item) == 204
+    assert _values(api) == []
+    assert issues(api)["confirmed"] == 1
+
+    body = {
+        "trade_date": "2020-03-18",
+        "ticker": "PETR4",
+        "side": "buy",
+        "quantity": "2640001",
+        "unit_price": "10.00",
+        "fees": "0",
+        "currency": "BRL",
+    }
+    edited = api.put(f"/trades/{huge}", json=body, headers=WEB)
+    assert edited.status_code == 200, edited.text
+    assert [i["trade_id"] for i in _values(api)] == [huge]
+
+
+def test_undoing_the_confirmations_brings_the_alerts_back(api: TestClient) -> None:
+    login(api)
+    _huge_trade(api)
+    (item,) = _values(api)
+    _confirm(api, item)
+
+    response = api.delete("/portfolio/issues/confirmations", headers=WEB)
+
+    assert response.status_code == 204
+    assert len(_values(api)) == 1
+    assert issues(api)["confirmed"] == 0
+
+
+def test_nobody_confirms_an_alert_of_another_person(api: TestClient) -> None:
+    login(api)
+    _huge_trade(api)
+    (item,) = _values(api)
+    login(api, "bia@example.com")
+
+    assert _confirm(api, item) == 404
+
+
+def test_another_portfolio_never_confirms_my_alert(api: TestClient) -> None:
+    login(api)
+    _huge_trade(api)
+    (item,) = _values(api)
+    created = api.post("/portfolios", json={"name": "Acompanhamento"}, headers=WEB)
+    assert created.status_code == 201, created.text
+    other = {**WEB, "x-carteira-portfolio": str(created.json()["id"])}
+
+    assert _confirm(api, item, other) == 404
+    assert len(_values(api)) == 1
+
+
+def test_the_new_routes_need_login_and_the_web_header(api: TestClient) -> None:
+    body = {"kind": "value_outlier", "ref_id": "00000000-0000-0000-0000-000000000001"}
+    body["fingerprint"] = "value_outlier|PETR4"
+    assert api.post("/portfolio/issues/confirm", json=body, headers=WEB).status_code == 401
+    assert api.delete("/portfolio/issues/confirmations", headers=WEB).status_code == 401
+    login(api)
+
+    assert api.post("/portfolio/issues/confirm", json=body).status_code == 403
+    assert api.delete("/portfolio/issues/confirmations").status_code == 403
+
+
+def test_undoing_never_touches_another_person(api: TestClient) -> None:
+    login(api)
+    _huge_trade(api)
+    (item,) = _values(api)
+    assert _confirm(api, item) == 204
+    ana = dict(api.cookies)
+
+    login(api, "bia@example.com")
+    assert api.delete("/portfolio/issues/confirmations", headers=WEB).status_code == 204
+
+    api.cookies.clear()
+    for name, value in ana.items():
+        api.cookies.set(name, value)
+    assert _values(api) == []
+    assert issues(api)["confirmed"] == 1
+
+
+def test_undoing_in_another_portfolio_keeps_the_main_one(api: TestClient) -> None:
+    login(api)
+    _huge_trade(api)
+    (item,) = _values(api)
+    assert _confirm(api, item) == 204
+    created = api.post("/portfolios", json={"name": "Acompanhamento"}, headers=WEB)
+    assert created.status_code == 201, created.text
+    other = {**WEB, "x-carteira-portfolio": str(created.json()["id"])}
+
+    assert api.delete("/portfolio/issues/confirmations", headers=other).status_code == 204
+    assert _values(api) == []
+    assert issues(api)["confirmed"] == 1
+
+
+def test_a_fingerprint_of_another_kind_is_refused(api: TestClient) -> None:
+    login(api)
+    _huge_trade(api)
+    (item,) = _values(api)
+
+    assert _confirm(api, {**item, "fingerprint": "price_outlier|PETR4"}) == 404
+    assert _confirm(api, {**item, "kind": "cost_pending"}) == 422
+
+
+def test_the_export_carries_the_confirmations(api: TestClient) -> None:
+    login(api)
+    _huge_trade(api)
+    (item,) = _values(api)
+    _confirm(api, item)
+
+    exported = api.get("/account/export", headers=WEB).json()
+
+    assert [(c["kind"], c["ref_id"]) for c in exported["issue_confirmations"]] == [
+        ("value_outlier", item["trade_id"])
+    ]

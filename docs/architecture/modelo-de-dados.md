@@ -12,6 +12,7 @@ erDiagram
     portfolios ||--o{ trades : "agrupa"
     portfolios ||--o{ income_events : "agrupa"
     portfolios ||--o{ income_auto_dismissals : "lembra"
+    portfolios ||--o{ issue_confirmations : "confirma"
     portfolios ||--o{ income_announcements : "aguarda"
     users ||--o{ jcp_approvals : "lembra"
     portfolios ||--o{ corporate_events : "agrupa"
@@ -150,7 +151,7 @@ Carteiras de uma pessoa (desde a 0010, ADR 0009). Os dados de investimento são 
 - **Importação da mesma carteira (desde a 0012):** `trades`, `income_events`, `corporate_events` e `holding_entries` apontam para a importação por `(portfolio_id, import_id) → imports (portfolio_id, id)` (`uq_imports__portfolio_id_id`); desfazer uma importação nunca apaga linha de outra carteira. Em `trades` é `ON DELETE SET NULL (import_id)`: só a importação é anulada, a carteira fica.
 - **Tetos:** os limites de itens (50 mil lançamentos, 50 mil proventos, 10 mil eventos, 500 investimentos, 50 mil movimentos) valem para a pessoa, somando as carteiras.
 - **Reserva:** só investimentos da principal podem ser da reserva de emergência (a API recusa noutra carteira).
-- **Por carteira:** `imports`, `trades`, `income_events`, `income_auto_dismissals`, `income_announcements`, `corporate_events`, `holdings`, `holding_entries`, `subscription_rights`, `allocation_targets`, `user_asset_settings`, `asset_goals`, `contribution_plans`, `brokerage_notes`, `brokerage_note_fees`, `lending_settlements`, `import_exclusions` e `portfolio_shares` têm `portfolio_id` com FK composta `(user_id, portfolio_id) → portfolios(user_id, id)` em cascata: apagar a carteira apaga tudo dela, e uma linha nunca aponta para a carteira de outra pessoa.
+- **Por carteira:** `imports`, `trades`, `income_events`, `income_auto_dismissals`, `issue_confirmations`, `income_announcements`, `corporate_events`, `holdings`, `holding_entries`, `subscription_rights`, `allocation_targets`, `user_asset_settings`, `asset_goals`, `contribution_plans`, `brokerage_notes`, `brokerage_note_fees`, `lending_settlements`, `import_exclusions` e `portfolio_shares` têm `portfolio_id` com FK composta `(user_id, portfolio_id) → portfolios(user_id, id)` em cascata: apagar a carteira apaga tudo dela, e uma linha nunca aponta para a carteira de outra pessoa.
 - **Por pessoa:** `note_titles`, `jcp_approvals`, `concentration_limits`, `user_asset_classes`, `user_asset_profiles`, `ticker_aliases`, `asset_groups`, `watchlist_items`, `reserve_goals`, `tax_opening_losses`, `darf_payments`, `financial_goals`, `objectives`, as tabelas de Finanças, `audit_events`, sessões e 2FA.
 - **LGPD:** exportação v8 lista as carteiras e marca cada linha com `portfolio_id`; apagar a conta apaga as carteiras (cascade).
 
@@ -238,6 +239,22 @@ Provento estimado que a pessoa excluiu (desde a 0015, ADR 0011): a próxima busc
 | created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
 
 - **Únicos:** `uq_income_auto_dismissals__portfolio_id_dedupe_key` · **LGPD:** na exportação v11 (carteira, chave e data); apagar a conta ou a carteira apaga (cascade). O downgrade da 0015 apaga a tabela e os estimados.
+
+## `issue_confirmations`
+
+Aviso da central que a pessoa conferiu e confirmou ("está certo") (desde a 0060): some até o lançamento mudar. Por carteira.
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+| --- | --- | --- | --- | --- |
+| id | UUID | não | P3 | Identificador |
+| user_id | UUID | não | P3 | Dono (FK, cascade; índice) |
+| portfolio_id | UUID | não | P3 | Carteira (FK composta com `user_id`, cascade) |
+| kind | VARCHAR(32) | não | P3 | `price_outlier`, `value_outlier`, `income_without_position` ou `income_quantity_mismatch` (check) |
+| ref_id | UUID | não | P3 | A negociação ou o provento do aviso (sem FK: lançamento apagado só deixa a linha sem efeito) |
+| fingerprint | VARCHAR(200) | não | P2 | Impressão do aviso: tipo, ativo, datas, valor e quantidades; editar o lançamento muda e o aviso volta |
+| created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+- **Únicos:** `uq_issue_confirmations__portfolio_id_kind_ref_id` (confirmar de novo troca a impressão) · **LGPD:** na exportação v43; apagar a conta ou a carteira apaga (cascade).
 
 ## `income_announcements`
 

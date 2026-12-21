@@ -23,14 +23,18 @@ from carteira.application.price_history import HISTORY_START, PriceStore, closes
 from carteira.application.trades import TradeView, list_trades
 from carteira.application.value_history import MAX_SERIES_TICKERS
 from carteira.domain.asset_group import is_rights_code
+from carteira.domain.errors import DomainError
 from carteira.domain.ledger import CorporateEvent, CorporateEventKind, LedgerEntry, Trade
 from carteira.domain.market import PriceHistoryProvider
 from carteira.domain.money import Currency
 from carteira.domain.portfolio.issues import (
+    CONFIRMABLE,
     OLD_TOLERANCE,
     IncomeCheck,
     Issue,
+    IssueKind,
     RightsBook,
+    fingerprint,
     income_issues,
     position_issues,
     price_outliers,
@@ -76,9 +80,69 @@ class IssueView:
 class IssuesReport:
     items: list[IssueView]
     prices_checked: bool  # os preços foram comparados com os fechamentos
+    confirmed: int = 0  # avisos escondidos porque a pessoa os confirmou
+
+
+class IssueRefNotFoundError(DomainError):
+    """A negociação ou o provento do aviso não existe nesta carteira da pessoa."""
+
+
+MAX_FINGERPRINT = 200
 
 
 def load_issues(
+    ledger: LedgerRepository,
+    prices: IssuePrices,
+    history: PriceHistoryProvider | None,
+    user_id: uuid.UUID,
+    *,
+    today: date,
+) -> IssuesReport:
+    """Os avisos da carteira, sem os que a pessoa confirmou e não mudaram desde então."""
+    report = _collect(ledger, prices, history, user_id, today=today)
+    confirmed = ledger.confirmations(user_id)
+    if not confirmed:
+        return report
+    kept: list[IssueView] = []
+    for view in report.items:
+        if _is_confirmed(view, confirmed):
+            continue
+        kept.append(view)
+    return IssuesReport(kept, report.prices_checked, len(report.items) - len(kept))
+
+
+def ref_of(view: IssueView) -> uuid.UUID | None:
+    """A negociação ou o provento que o aviso aponta (o que se confirma)."""
+    return view.income_id if view.income_id is not None else view.trade_id
+
+
+def _is_confirmed(view: IssueView, confirmed: Mapping[tuple[str, uuid.UUID], str]) -> bool:
+    ref = ref_of(view)
+    if view.issue.kind not in CONFIRMABLE or ref is None:
+        return False
+    return confirmed.get((view.issue.kind.value, ref)) == fingerprint(view.issue)
+
+
+def confirm_issue(
+    ledger: LedgerRepository, user_id: uuid.UUID, kind: str, ref_id: uuid.UUID, print_: str
+) -> None:
+    """Guarda a confirmação ("está certo assim") de um aviso desta carteira. A impressão
+    vem do próprio aviso (`fingerprint`); se não for dele, só deixa de esconder."""
+    try:
+        issue_kind = IssueKind(kind)
+    except ValueError:
+        raise IssueRefNotFoundError("Este aviso não pode ser confirmado.") from None
+    if issue_kind not in CONFIRMABLE:
+        raise IssueRefNotFoundError("Este aviso não pode ser confirmado.")
+    if len(print_) > MAX_FINGERPRINT or not print_.startswith(f"{issue_kind.value}|"):
+        raise IssueRefNotFoundError("Aviso não encontrado.")
+    income = issue_kind in {IssueKind.INCOME_WITHOUT_POSITION, IssueKind.INCOME_QUANTITY_MISMATCH}
+    if not ledger.owns_issue_ref(user_id, income=income, ref_id=ref_id):
+        raise IssueRefNotFoundError("Aviso não encontrado.")
+    ledger.confirm_issue(user_id, issue_kind.value, ref_id, print_)
+
+
+def _collect(
     ledger: LedgerRepository,
     prices: IssuePrices,
     history: PriceHistoryProvider | None,

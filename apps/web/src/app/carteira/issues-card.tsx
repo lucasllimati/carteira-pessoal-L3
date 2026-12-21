@@ -47,7 +47,22 @@ export function IssuesCard({ onFixed }: { onFixed?: () => Promise<void> } = {}) 
     return <LoadError message={issues.state.message} onRetry={issues.reload} />;
   }
   const items = issues.state.data.items;
-  if (items.length === 0) return null;
+  const confirmed = issues.state.data.confirmed ?? 0;
+  const undo = async () => {
+    await api.clearIssueConfirmations();
+    await fixed();
+  };
+  if (items.length === 0) {
+    if (confirmed === 0) return null;
+    return (
+      <p className="text-muted text-sm">
+        {confirmed === 1 ? "1 aviso confirmado" : `${confirmed} avisos confirmados`} por você.{" "}
+        <button type="button" onClick={undo} className={LINK}>
+          Mostrar de novo
+        </button>
+      </p>
+    );
+  }
   const groups = groupByAsset(items);
   const shown = all ? groups : groups.slice(0, SHOWN);
 
@@ -64,6 +79,18 @@ export function IssuesCard({ onFixed }: { onFixed?: () => Promise<void> } = {}) 
           {items.length === 1 ? "1 aviso" : `${items.length} avisos`}; abra o ativo para ver e
           corrigir.
           {!issues.state.data.prices_checked && " Ligue as cotações para conferir os preços."}
+          {confirmed > 0 && (
+            <>
+              {" "}
+              {confirmed === 1
+                ? "1 confirmado por você"
+                : `${confirmed} confirmados por você`}:{" "}
+              <button type="button" onClick={undo} className={LINK}>
+                mostrar de novo
+              </button>
+              .
+            </>
+          )}
         </p>
       </div>
       <ul className="bg-surface text-ink divide-line flex flex-col divide-y rounded-xl">

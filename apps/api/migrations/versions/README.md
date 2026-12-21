@@ -65,3 +65,4 @@ Ao criar uma migração, adicione a linha aqui e atualize `docs/architecture/mod
 | `20261219_0057_asset_groups.py` | `0057` | `asset_groups` (por pessoa: `ticker` conta com `parent_ticker` nos proventos; igual = separado; ADR 0029). |
 | `20261220_0058_subscription_rights.py` | `0058` | `subscription_rights` (movimentos de direitos e recibos de subscrição do extrato da B3, por carteira e importação, fora do ledger; ADR 0030). |
 | `20261220_0059_asset_profile_notes.py` | `0059` | `user_asset_profiles.notes` (VARCHAR(1000), nulo): anotações da pessoa sobre o ativo, na tela do ativo. Downgrade apaga a coluna. |
+| `20261221_0060_issue_confirmations.py` | `0060` | `issue_confirmations`: avisos da central que a pessoa confirmou (tipo, negociação ou provento e a impressão do aviso), por carteira; o aviso volta quando o lançamento muda. |
