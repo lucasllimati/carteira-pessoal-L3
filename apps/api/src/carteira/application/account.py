@@ -96,7 +96,8 @@ EXPORT_FORMAT: Final = "carteira-export"
 #      que ficaram sem aplicar (`brokerage_notes[].left_out` e `rights_left_out`; ADR 0028).
 # v40: + códigos agrupados à mão nos proventos (`asset_groups`: código → principal; ADR 0029).
 # v41: + movimentos de direitos e recibos de subscrição (`subscription_rights`; ADR 0030).
-EXPORT_VERSION: Final = 41
+# v42: + anotação livre por ativo (`asset_profiles.notes`, a tela do ativo).
+EXPORT_VERSION: Final = 42
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -348,6 +349,7 @@ def export_data(
                 "region": row.region,
                 "cnpj": row.cnpj,
                 "legal_name": row.legal_name,
+                "notes": row.notes,
             }
             for row in data.profiles.list_rows(user_id).values()
         ],

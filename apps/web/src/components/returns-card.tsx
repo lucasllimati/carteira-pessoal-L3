@@ -63,19 +63,24 @@ const MONTHS = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "
  * PTAX de venda de cada dia, ADR 0019); começa na carteira inteira. A série principal é a
  * "Bolsa"; com "Bolsa + renda fixa", soma os investimentos acompanhados pelo valor (fora a
  * reserva), que rendem no dia do saldo informado.
+ *
+ * Com `ticker` (tela do ativo), a série principal é só esse ativo, na moeda dele, contra os
+ * mesmos índices; as escolhas de reais + dólar e de renda fixa não se aplicam e somem.
  */
 export function ReturnsCard({
   currency,
   hasDollars = false,
+  ticker = null,
 }: {
   currency: CurrencyCode;
   hasDollars?: boolean;
+  ticker?: string | null;
 }) {
   const { quotes, hidden } = usePortfolio();
   const [period, setPeriod] = useState<ReturnsPeriod>("12m");
   const [onlyReais, setOnlyReais] = useState(false);
   const [fixedIncome, setFixedIncome] = useState(false);
-  const combined = currency === "BRL" && hasDollars && !onlyReais;
+  const combined = ticker === null && currency === "BRL" && hasDollars && !onlyReais;
   const [picked, setPicked] = useState<Partial<Record<CurrencyCode, api.ReturnsBenchmark[]>>>({});
   const compared = picked[currency] ?? FIRST_SHOWN[currency];
   const compare = (key: api.ReturnsBenchmark) =>
@@ -85,8 +90,8 @@ export function ReturnsCard({
     });
   const since = periodStart(period, todayIso());
   const load = useCallback(
-    () => api.getReturns(currency, quotes, since, combined, fixedIncome),
-    [currency, quotes, since, combined, fixedIncome],
+    () => api.getReturns(currency, quotes, since, combined, fixedIncome && !ticker, ticker),
+    [currency, quotes, since, combined, fixedIncome, ticker],
   );
 
   return (
@@ -97,9 +102,11 @@ export function ReturnsCard({
             Rentabilidade
           </h2>
           <p className="text-muted max-w-prose text-sm">
-            {fixedIncome
-              ? "A bolsa (ações, FIIs, ETFs e BDRs) com a renda fixa, o Tesouro e os outros investimentos acompanhados pelo valor, fora a reserva de emergência; o rendimento deles entra no dia do saldo informado."
-              : "Só o que está na bolsa (ações, FIIs, ETFs e BDRs): renda fixa, Tesouro e outros investimentos pelo valor ficam de fora."}{" "}
+            {ticker
+              ? `Só ${ticker}, desde a primeira compra dentro do período.`
+              : fixedIncome
+                ? "A bolsa (ações, FIIs, ETFs e BDRs) com a renda fixa, o Tesouro e os outros investimentos acompanhados pelo valor, fora a reserva de emergência; o rendimento deles entra no dia do saldo informado."
+                : "Só o que está na bolsa (ações, FIIs, ETFs e BDRs): renda fixa, Tesouro e outros investimentos pelo valor ficam de fora."}{" "}
             Ponderada no tempo: aportes e vendas não contam como ganho; proventos contam.
             {currency === "BRL"
               ? " Comparada com índices nos mesmos dias; o S&P 500 aparece convertido em reais."
@@ -108,7 +115,7 @@ export function ReturnsCard({
               " Com reais + dólar, a parte em dólar entra pela PTAX de venda de cada dia, e a alta ou a queda do dólar conta como rentabilidade."}
           </p>
         </div>
-        {currency === "BRL" && hasDollars && (
+        {ticker === null && currency === "BRL" && hasDollars && (
           <div
             role="group"
             aria-label="O que entra na rentabilidade"
@@ -134,30 +141,32 @@ export function ReturnsCard({
             ))}
           </div>
         )}
-        <div
-          role="group"
-          aria-label="O que a rentabilidade soma"
-          className="bg-mist inline-flex rounded-full p-1 text-sm"
-        >
-          {[
-            { on: false, label: "Bolsa" },
-            { on: true, label: "Bolsa + renda fixa" },
-          ].map((option) => (
-            <button
-              key={option.label}
-              type="button"
-              aria-pressed={fixedIncome === option.on}
-              onClick={() => setFixedIncome(option.on)}
-              className={`focus-visible:outline-brand rounded-full px-3 py-1 focus-visible:outline-2 ${
-                fixedIncome === option.on
-                  ? "bg-accent text-on-accent font-semibold"
-                  : "text-muted hover:text-ink"
-              }`}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
+        {ticker === null && (
+          <div
+            role="group"
+            aria-label="O que a rentabilidade soma"
+            className="bg-mist inline-flex rounded-full p-1 text-sm"
+          >
+            {[
+              { on: false, label: "Bolsa" },
+              { on: true, label: "Bolsa + renda fixa" },
+            ].map((option) => (
+              <button
+                key={option.label}
+                type="button"
+                aria-pressed={fixedIncome === option.on}
+                onClick={() => setFixedIncome(option.on)}
+                className={`focus-visible:outline-brand rounded-full px-3 py-1 focus-visible:outline-2 ${
+                  fixedIncome === option.on
+                    ? "bg-accent text-on-accent font-semibold"
+                    : "text-muted hover:text-ink"
+                }`}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+        )}
         <div
           role="group"
           aria-label="Período da rentabilidade"
@@ -182,8 +191,9 @@ export function ReturnsCard({
       </div>
       {quotes ? (
         <ReturnsBody
-          key={`${currency}-${since}-${combined}-${fixedIncome}`}
+          key={`${currency}-${since}-${combined}-${fixedIncome}-${ticker}`}
           load={load}
+          mainName={ticker}
           hidden={hidden}
           compared={compared}
           onCompare={compare}
@@ -201,12 +211,15 @@ export function ReturnsCard({
 
 function ReturnsBody({
   load,
+  mainName,
   hidden,
   compared,
   onCompare,
   onOnlyReais,
 }: {
   load: () => Promise<api.PortfolioReturns>;
+  /** Nome da série principal no lugar de "Bolsa" (o código, na tela do ativo). */
+  mainName: string | null;
   hidden: boolean;
   compared: api.ReturnsBenchmark[];
   onCompare: (key: api.ReturnsBenchmark) => void;
@@ -256,7 +269,13 @@ function ReturnsBody({
   const available = SERIES.filter(
     (s) => data.totals[s.key] !== null && data.totals[s.key] !== undefined,
   ).map((s) =>
-    s.key === "portfolio" && data.with_holdings ? { ...s, name: "Bolsa + renda fixa" } : s,
+    s.key !== "portfolio"
+      ? s
+      : mainName
+        ? { ...s, name: mainName }
+        : data.with_holdings
+          ? { ...s, name: "Bolsa + renda fixa" }
+          : s,
   );
   const shown = available.filter((s) => s.key === "portfolio" || compared.includes(s.key));
   const portfolioPct = data.totals.portfolio ?? null;

@@ -10,6 +10,7 @@ from carteira.adapters.persistence.repositories import (
     CorporateEventRepository,
     IncomeRepository,
     LedgerRepository,
+    NoteShare,
     to_corporate_event,
     to_income_event,
 )
@@ -28,6 +29,7 @@ class HistoryItem:
     row: HistoryRow
     id: uuid.UUID
     source: str  # import, manual, note ou auto (provento estimado)
+    note: NoteShare | None = None  # a nota aplicada na negociação (taxas rateadas)
 
 
 def load_asset_history(
@@ -58,4 +60,8 @@ def load_asset_history(
             income.append((str(row.id), to_income_event(row)))
     if not sources:
         raise AssetNotFoundError("Ativo sem lançamentos nesta carteira.")
-    return [HistoryItem(row, *sources[row.ref]) for row in asset_history(ledger, income, code)]
+    notes = ledger_repo.note_shares(user_id, [uuid.UUID(ref) for ref, _ in ledger])
+    return [
+        HistoryItem(row, *sources[row.ref], note=notes.get(sources[row.ref][0]))
+        for row in asset_history(ledger, income, code)
+    ]

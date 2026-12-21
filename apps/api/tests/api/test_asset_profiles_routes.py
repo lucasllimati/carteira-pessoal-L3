@@ -248,7 +248,7 @@ def test_the_export_carries_the_profiles(api: TestClient) -> None:
 
     body = api.get("/account/export", headers=WEB).json()
 
-    assert body["version"] == 41
+    assert body["version"] == 42
     assert body["asset_profiles"] == [
         {
             "ticker": "HGLG11",
@@ -259,6 +259,7 @@ def test_the_export_carries_the_profiles(api: TestClient) -> None:
             "region": None,
             "cnpj": "11222333000181",
             "legal_name": "Fundo Exemplo",
+            "notes": None,
         }
     ]
 
@@ -665,3 +666,129 @@ def test_a_second_suggestion_with_nothing_new_counts_nothing(
     assert (again["filled"], again["funds_filled"]) == (1, 0)  # só a razão social de ITSA4
     third = api.post("/assets/profiles/suggest?sources=todas", headers=WEB).json()
     assert (third["filled"], third["funds_filled"], third["known_filled"]) == (0, 0, 0)
+
+
+def sell_all_wege(api: TestClient) -> None:
+    sold = api.post(
+        "/trades",
+        json={
+            "trade_date": "2026-02-02",
+            "ticker": "WEGE3",
+            "side": "sell",
+            "quantity": "10",
+            "unit_price": "45.00",
+        },
+        headers=WEB,
+    )
+    assert sold.status_code == 201, sold.text
+
+
+def test_a_sold_asset_still_has_its_profile_on_the_asset_page(api: TestClient) -> None:
+    login_with_trades(api)
+    sell_all_wege(api)
+    assert "WEGE3" not in profiles(api)  # o Cadastro lista só as posições abertas
+
+    saved = api.put("/assets/WEGE3/profile", json={"sector": "Bens Industriais"}, headers=WEB)
+    got = api.get("/assets/wege3/profile", headers=WEB)
+
+    assert saved.status_code == 200, saved.text
+    assert got.status_code == 200
+    assert (got.json()["ticker"], got.json()["sector"]) == ("WEGE3", "Bens Industriais")
+
+
+def test_the_profile_of_an_asset_outside_the_portfolio_is_404(api: TestClient) -> None:
+    login_with_trades(api)
+
+    assert api.get("/assets/PETR4/profile", headers=WEB).status_code == 404
+    assert api.put("/assets/PETR4/notes", json={"notes": "x"}, headers=WEB).status_code == 404
+
+
+def test_notes_are_saved_alone_and_the_bulk_save_keeps_them(api: TestClient) -> None:
+    login_with_trades(api)
+
+    saved = api.put(
+        "/assets/ITSA4/notes",
+        json={"notes": "  Holding de bancos; olhar o desconto. "},
+        headers=WEB,
+    )
+    bulk = api.put(
+        "/assets/profiles",
+        json={"items": [{"ticker": "ITSA4", "sector": "Financeiro"}]},
+        headers=WEB,
+    )
+
+    assert saved.status_code == 200, saved.text
+    assert bulk.status_code == 200, bulk.text
+    item = profiles(api)["ITSA4"]
+    assert (item["notes"], item["sector"]) == ("Holding de bancos; olhar o desconto.", "Financeiro")
+    cleared = api.put("/assets/ITSA4/notes", json={"notes": "   "}, headers=WEB)
+    assert cleared.json()["notes"] is None
+
+
+def test_notes_refuse_account_numbers_and_long_texts(api: TestClient) -> None:
+    login_with_trades(api)
+
+    cpf = api.put("/assets/ITSA4/notes", json={"notes": "CPF 123.456.789-09"}, headers=WEB)
+    long = api.put("/assets/ITSA4/notes", json={"notes": "a" * 1001}, headers=WEB)
+
+    assert cpf.status_code == 422
+    assert long.status_code == 422
+    assert profiles(api)["ITSA4"]["notes"] is None
+
+
+def test_notes_drop_invisible_characters_before_looking_for_account_numbers(
+    api: TestClient,
+) -> None:
+    login_with_trades(api)
+
+    hidden_cpf = api.put(
+        "/assets/ITSA4/notes", json={"notes": "CPF 123\u00ad456\u00ad789\u00ad09"}, headers=WEB
+    )
+    hidden_account = api.put(
+        "/assets/ITSA4/notes", json={"notes": "conta 1234\u200b5678"}, headers=WEB
+    )
+    underscores = api.put("/assets/ITSA4/notes", json={"notes": "1234_5678_9012"}, headers=WEB)
+    lines = api.put(
+        "/assets/ITSA4/notes", json={"notes": "Tese:\n- dividendos\x00\n- teto 12"}, headers=WEB
+    )
+
+    assert hidden_cpf.status_code == 422
+    assert hidden_account.status_code == 422
+    assert underscores.status_code == 422
+    assert lines.status_code == 200, lines.text
+    assert lines.json()["notes"] == "Tese:\n- dividendos\n- teto 12"
+
+
+def test_clearing_the_profile_keeps_the_notes(api: TestClient) -> None:
+    login_with_trades(api)
+    api.put("/assets/ITSA4/profile", json={"sector": "Financeiro"}, headers=WEB)
+    api.put("/assets/ITSA4/notes", json={"notes": "minha tese"}, headers=WEB)
+
+    cleared = api.delete("/assets/ITSA4/profile", headers=WEB)
+
+    assert cleared.status_code == 204, cleared.text
+    item = api.get("/assets/ITSA4/profile", headers=WEB).json()
+    assert (item["sector"], item["notes"]) == (None, "minha tese")
+
+
+def test_another_person_never_sees_or_changes_my_notes(api: TestClient) -> None:
+    login_with_trades(api)
+    api.put("/assets/ITSA4/notes", json={"notes": "minha tese"}, headers=WEB)
+
+    login_with_trades(api, "bia@example.com")
+
+    assert api.get("/assets/ITSA4/profile", headers=WEB).json()["notes"] is None
+    api.put("/assets/ITSA4/notes", json={"notes": "outra"}, headers=WEB)
+    api.cookies.clear()
+    back = api.post(
+        "/auth/login", json={"email": "ana@example.com", "password": PASSWORD}, headers=WEB
+    )
+    assert back.status_code == 200, back.text
+    assert api.get("/assets/ITSA4/profile", headers=WEB).json()["notes"] == "minha tese"
+
+
+def test_notes_need_the_web_header(api: TestClient) -> None:
+    login_with_trades(api)
+
+    assert api.put("/assets/ITSA4/notes", json={"notes": "x"}).status_code == 403
+    assert api.get("/assets/ITSA4/profile").status_code == 403

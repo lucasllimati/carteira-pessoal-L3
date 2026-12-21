@@ -16,9 +16,15 @@ const TOGGLE =
 /**
  * Direitos e recibos de subscrição do extrato da B3 (ADR 0030): quantos a pessoa tem e o
  * que aconteceu com eles. Ficam fora da carteira (preço médio, alocação e imposto). Sem
- * nenhum, a seção não aparece.
+ * nenhum, a seção não aparece. Com `mainTicker` (tela do ativo), só os ligados a esse papel.
  */
-export function RightsSection({ hidden }: { hidden: boolean }) {
+export function RightsSection({
+  hidden,
+  mainTicker = null,
+}: {
+  hidden: boolean;
+  mainTicker?: string | null;
+}) {
   const rights = useResource(api.listRights);
   const [showClosed, setShowClosed] = useState(false);
 
@@ -26,7 +32,11 @@ export function RightsSection({ hidden }: { hidden: boolean }) {
   if (rights.state.kind === "error") {
     return <LoadError message={rights.state.message} onRetry={rights.reload} />;
   }
-  const all = sortRights(rights.state.data);
+  const all = sortRights(
+    mainTicker === null
+      ? rights.state.data
+      : rights.state.data.filter((item) => item.main_ticker === mainTicker),
+  );
   if (all.length === 0) return null;
   const open = all.filter(isOpen);
   const closed = all.length - open.length;

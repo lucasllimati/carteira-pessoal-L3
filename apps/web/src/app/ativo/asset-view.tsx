@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import { AssetName } from "@/components/asset-name";
 import { StatRow, type Stat } from "@/components/charts/stat-row";
@@ -14,16 +14,29 @@ import { RevealGate } from "@/components/reveal-gate";
 import { TradeForm } from "@/components/trade-form";
 import { BTN_LINK, CARD, CARD_TITLE, SUBTITLE } from "@/components/ui";
 import { useResource } from "@/components/use-resource";
+import { ReturnsCard } from "@/components/returns-card";
 import { EvolutionCard } from "@/components/value-evolution-card";
 import * as api from "@/lib/api";
-import type { Position, TradeItem } from "@/lib/api";
-import { readAssetCode } from "@/lib/asset-page";
+import type { Position, Sale, TradeItem } from "@/lib/api";
+import { neighbours, readAssetCode, soldSummary } from "@/lib/asset-page";
 import { CLASS_LABEL } from "@/lib/classes";
-import { formatMoney, formatPercent, formatPerUnit, formatQuantity } from "@/lib/format";
+import {
+  formatDate,
+  formatMoney,
+  formatPercent,
+  formatPerUnit,
+  formatQuantity,
+} from "@/lib/format";
 
 import { AssetHistoryTable } from "../carteira/asset-history-table";
 import { ClassSelect } from "../carteira/balance-view";
-import { IssuesCard } from "../carteira/issues-card";
+import { RightsSection } from "../carteira/rights-section";
+import { flaggedRows } from "@/lib/issues";
+import { whenFree } from "@/lib/when-free";
+
+import { AssetIncomeCard } from "./asset-income-card";
+import { AssetIssues } from "./asset-issues";
+import { AssetNotes } from "./asset-notes";
 import { AssetProfileForm } from "./asset-profile-form";
 
 /**
@@ -31,6 +44,9 @@ import { AssetProfileForm } from "./asset-profile-form";
  * valor de mercado, proventos, retorno), o que conferir, a evolução no tempo, o cadastro
  * (classe, setor, gestora, administrador, CNPJ) e o histórico completo, com "Corrigir" em
  * cada compra ou venda. Tudo vem das rotas que já existem, filtradas pela sessão.
+ * Também: rentabilidade do ativo contra os índices, proventos mês a mês por tipo, direitos
+ * e recibos ligados a ele, anotações, o link para a ficha do IRPF e "anterior / próximo"
+ * entre as posições abertas. Ativo já vendido mostra o resultado das vendas.
  */
 export function AssetView() {
   const code = readAssetCode(useSearchParams().get("codigo"));
@@ -53,14 +69,52 @@ export function AssetView() {
 
 function AssetPage({ code }: { code: string }) {
   const { data, hidden, quotes, refresh } = usePortfolio();
+  const loadIssues = useCallback(() => whenFree(() => api.getPortfolioIssues(quotes)), [quotes]);
+  const issues = useResource(loadIssues);
+  const mine = useMemo(
+    () =>
+      issues.state.kind === "ready"
+        ? issues.state.data.items.filter((i) => i.ticker === code || i.other === code)
+        : [],
+    [issues.state, code],
+  );
+  const comments = useMemo(() => flaggedRows(mine, hidden), [mine, hidden]);
+  const [focus, setFocus] = useState<{ id: string; seq: number } | null>(null);
+  const changed = async () => {
+    await Promise.all([refresh(), issues.reload()]);
+  };
   const position = data?.positions.find((p) => p.ticker === code) ?? null;
+  const nav = data
+    ? neighbours(
+        data.positions.map((p) => p.ticker),
+        code,
+      )
+    : null;
+  const currency =
+    position?.currency ?? data?.realized.find((s) => s.ticker === code)?.currency ?? "BRL";
 
   return (
     <div className="flex min-w-0 flex-col gap-6">
       <header className="flex flex-col gap-1">
-        <Link href="/carteira" className={`${BTN_LINK} self-start`}>
-          Voltar para Posições
-        </Link>
+        <nav aria-label="Navegar entre ativos" className="flex flex-wrap items-center gap-x-4">
+          <Link href="/carteira" className={BTN_LINK}>
+            Voltar para Posições
+          </Link>
+          {nav?.previous && (
+            <Link href={`/ativo?codigo=${nav.previous}`} className={BTN_LINK}>
+              <span aria-hidden="true">‹ </span>
+              <span className="sr-only">Ativo anterior: </span>
+              {nav.previous}
+            </Link>
+          )}
+          {nav?.next && (
+            <Link href={`/ativo?codigo=${nav.next}`} className={BTN_LINK}>
+              <span className="sr-only">Próximo ativo: </span>
+              {nav.next}
+              <span aria-hidden="true"> ›</span>
+            </Link>
+          )}
+        </nav>
         <div className="flex flex-wrap items-end gap-x-3 gap-y-1">
           <h1 className="font-display text-3xl font-semibold">{code}</h1>
           {position && <AssetName ticker={code} name={position.name} />}
@@ -75,24 +129,36 @@ function AssetPage({ code }: { code: string }) {
       {position ? (
         <PositionCard position={position} hidden={hidden} />
       ) : (
-        <section className={`${CARD} min-w-0`}>
-          <p className={SUBTITLE}>
-            {data
-              ? "Sem posição aberta hoje. O histórico abaixo mostra tudo o que já aconteceu com este código."
-              : "Carregando a posição…"}
-          </p>
-        </section>
+        <SoldCard
+          sales={data ? data.realized.filter((sale) => sale.ticker === code) : null}
+          hidden={hidden}
+        />
       )}
 
-      <IssuesCard ticker={code} />
+      <AssetIssues
+        ticker={code}
+        items={mine}
+        pricesChecked={issues.state.kind === "ready" && issues.state.data.prices_checked}
+        hidden={hidden}
+        onShow={(id) => setFocus((old) => ({ id, seq: (old?.seq ?? 0) + 1 }))}
+        onFixed={changed}
+      />
 
       <EvolutionCard
-        currency={position?.currency ?? "BRL"}
+        currency={currency}
         assetClass={null}
         hidden={hidden}
         quotes={quotes}
         ticker={code}
       />
+
+      <ReturnsCard currency={currency} ticker={code} />
+
+      <AssetIncomeCard ticker={code} hidden={hidden} />
+
+      <RightsSection hidden={hidden} mainTicker={code} />
+
+      <AssetNotes ticker={code} />
 
       <section aria-labelledby="cadastro-ativo" className={`${CARD} min-w-0`}>
         <div>
@@ -101,7 +167,13 @@ function AssetPage({ code }: { code: string }) {
           </h2>
           <p className={SUBTITLE}>
             Classe, setor, segmento, gestora, administrador e CNPJ (usados na distribuição e na
-            ficha do IRPF).
+            ficha do IRPF).{" "}
+            <Link
+              href={`/imposto?aba=irpf#ficha-${code}`}
+              className="text-brand font-semibold underline"
+            >
+              Ver a ficha do IRPF
+            </Link>
           </p>
         </div>
         {position && (
@@ -113,7 +185,13 @@ function AssetPage({ code }: { code: string }) {
         <AssetProfileForm ticker={code} onSaved={refresh} />
       </section>
 
-      <HistoryCard code={code} hidden={hidden} onChanged={refresh} />
+      <HistoryCard
+        code={code}
+        hidden={hidden}
+        comments={comments}
+        focus={focus}
+        onChanged={changed}
+      />
     </div>
   );
 }
@@ -180,13 +258,60 @@ function PositionCard({ position, hidden }: { position: Position; hidden: boolea
   );
 }
 
+function SoldCard({ sales, hidden }: { sales: Sale[] | null; hidden: boolean }) {
+  if (sales === null) {
+    return (
+      <section className={`${CARD} min-w-0`}>
+        <p className={SUBTITLE}>Carregando a posição…</p>
+      </section>
+    );
+  }
+  const summary = soldSummary(sales);
+  return (
+    <section aria-labelledby="vendido-ativo" className={`${CARD} min-w-0`}>
+      <div>
+        <h2 id="vendido-ativo" className={CARD_TITLE}>
+          Sem posição aberta
+        </h2>
+        <p className={SUBTITLE}>
+          {summary
+            ? "O resultado das vendas soma o lucro e o prejuízo de cada uma, pelo preço médio da época."
+            : "Nenhuma venda registrada. O histórico abaixo mostra tudo o que já aconteceu com este código."}
+        </p>
+      </div>
+      {summary && (
+        <StatRow
+          stats={[
+            {
+              label: "Resultado das vendas",
+              value: (
+                <SignedMoney amount={summary.profit} currency={summary.currency} hidden={hidden} />
+              ),
+              note: `${summary.count} venda(s)`,
+            },
+            {
+              label: "Valor vendido",
+              value: formatMoney(summary.proceeds, summary.currency, hidden),
+            },
+            { label: "Última venda", value: formatDate(summary.last) },
+          ]}
+        />
+      )}
+    </section>
+  );
+}
+
 function HistoryCard({
   code,
   hidden,
+  comments,
+  focus,
   onChanged,
 }: {
   code: string;
   hidden: boolean;
+  comments: ReadonlyMap<string, string>;
+  focus: { id: string; seq: number } | null;
   onChanged: () => Promise<void>;
 }) {
   const trades = useResource(api.listTrades);
@@ -211,7 +336,8 @@ function HistoryCard({
       <AssetHistoryTable
         key={version}
         ticker={code}
-        flagged={[]}
+        comments={comments}
+        focus={focus}
         hidden={hidden}
         onEditTrade={(id) => {
           if (trades.state.kind !== "ready") return;

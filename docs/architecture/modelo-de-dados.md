@@ -625,9 +625,10 @@ Cadastro do ativo para a distribuição da carteira (desde a 0016, ADR 0012). Po
 | region | VARCHAR(13) | sim | P3 | `nacional` ou `internacional` escolhida; nulo = automática pela classe e moeda (check) |
 | cnpj | VARCHAR(14) | sim | P3 | CNPJ da empresa ou do fundo, 14 posições sem pontuação, dígitos conferidos (também alfanumérico); lista fixa, CVM, B3 ou digitado; desde a 0052 |
 | legal_name | VARCHAR(120) | sim | P3 | Razão social (fonte pagadora na declaração): CVM, B3 ou digitada; desde a 0052 |
+| notes | VARCHAR(1000) | sim | P2 | Anotações livres da pessoa sobre o ativo (texto dela; recusa CPF ou conta); desde a 0059 |
 | created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
 
-- **LGPD:** exportação v12 (`asset_profiles`; `cnpj` e `legal_name` desde a v35); apagar a conta apaga (cascade). CNPJ de empresa ou fundo é dado público, não pessoal.
+- **LGPD:** exportação v12 (`asset_profiles`; `cnpj` e `legal_name` desde a v35; `notes` desde a v42); apagar a conta apaga (cascade). CNPJ de empresa ou fundo é dado público, não pessoal.
 
 ## `user_asset_settings`
 

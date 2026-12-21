@@ -281,6 +281,8 @@ class ValuePointOut(BaseModel):
     gain_pct: str | None
     # Dinheiro novo acumulado até o dia: compras com custos menos o líquido das vendas.
     contributed: str
+    # Quantidade do ativo no dia: só com `ticker` (a tela do ativo); senão, nulo.
+    quantity: str | None = None
 
 
 class ValueHistoryOut(BaseModel):
@@ -362,6 +364,7 @@ def value_history(
                 gain=money_out(point.gain),
                 gain_pct=pct_out(point.gain_pct),
                 contributed=money_out(point.contributed or Money.zero(point.currency)),
+                quantity=plain(point.quantity) if code is not None else None,
             )
             for point in points
         ],

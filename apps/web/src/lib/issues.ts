@@ -62,21 +62,159 @@ export function describeIssue(issue: PortfolioIssue, hidden = false): IssueText 
   }
 }
 
+const RANK: Record<PortfolioIssue["kind"], number> = {
+  ticker_change: 0,
+  cost_pending: 1,
+  zero_cost: 2,
+  value_outlier: 3,
+  price_outlier: 4,
+  income_without_position: 5,
+  income_quantity_mismatch: 6,
+};
+
 /** Os que mudam o preço médio primeiro, depois os de valor e de preço; dentro de cada, pelo código. */
 export function sortIssues(items: readonly PortfolioIssue[]): PortfolioIssue[] {
-  const rank = {
-    ticker_change: 0,
-    cost_pending: 1,
-    zero_cost: 2,
-    value_outlier: 3,
-    price_outlier: 4,
-    income_without_position: 5,
-    income_quantity_mismatch: 6,
-  } as const;
   return [...items].sort(
     (a, b) =>
-      rank[a.kind] - rank[b.kind] ||
+      RANK[a.kind] - RANK[b.kind] ||
       a.ticker.localeCompare(b.ticker) ||
       (a.trade_date ?? "").localeCompare(b.trade_date ?? ""),
   );
+}
+
+/** Nome curto de cada tipo com a contagem, para o resumo do ativo ("12 proventos não batem"). */
+export function kindSummary(kind: PortfolioIssue["kind"], count: number): string {
+  const one = count === 1;
+  switch (kind) {
+    case "ticker_change":
+      return "troca de código";
+    case "cost_pending":
+      return one ? "custo a informar" : `${count} custos a informar`;
+    case "zero_cost":
+      return "custo zero";
+    case "value_outlier":
+      return one ? "valor fora do padrão" : `${count} valores fora do padrão`;
+    case "price_outlier":
+      return one ? "preço fora da curva" : `${count} preços fora da curva`;
+    case "income_without_position":
+      return one ? "provento sem cotas" : `${count} proventos sem cotas`;
+    case "income_quantity_mismatch":
+      return one ? "provento não bate" : `${count} proventos não batem`;
+  }
+}
+
+export type AssetIssues = {
+  ticker: string;
+  items: PortfolioIssue[];
+  /** Tipos presentes, do mais grave ao menos grave, com quantos de cada. */
+  kinds: { kind: PortfolioIssue["kind"]; count: number }[];
+};
+
+/**
+ * Os avisos agrupados por ativo: um ativo com 20 proventos que não batem vira uma linha.
+ * Ordem: o ativo com o aviso mais grave primeiro; empate, o que tem mais avisos; depois o código.
+ */
+export function groupByAsset(items: readonly PortfolioIssue[]): AssetIssues[] {
+  const byTicker = new Map<string, PortfolioIssue[]>();
+  for (const issue of sortIssues(items)) {
+    byTicker.set(issue.ticker, [...(byTicker.get(issue.ticker) ?? []), issue]);
+  }
+  const groups = [...byTicker.entries()].map(([ticker, list]) => {
+    const counts = new Map<PortfolioIssue["kind"], number>();
+    for (const issue of list) counts.set(issue.kind, (counts.get(issue.kind) ?? 0) + 1);
+    const kinds = [...counts.entries()]
+      .sort(([a], [b]) => RANK[a] - RANK[b])
+      .map(([kind, count]) => ({ kind, count }));
+    return { ticker, items: list, kinds };
+  });
+  return groups.sort(
+    (a, b) =>
+      RANK[a.kinds[0].kind] - RANK[b.kinds[0].kind] ||
+      b.items.length - a.items.length ||
+      a.ticker.localeCompare(b.ticker),
+  );
+}
+
+// Quantidades chegam com até 8 casas: a diferença é feita em inteiros, sem `number`.
+const SCALE = 8;
+function toUnits(value: string): bigint {
+  const [whole, fraction = ""] = value.replace("-", "").split(".");
+  const units =
+    BigInt(whole || "0") * BigInt(10) ** BigInt(SCALE) +
+    BigInt(fraction.padEnd(SCALE, "0").slice(0, SCALE));
+  return value.startsWith("-") ? -units : units;
+}
+function fromUnits(units: bigint): string {
+  const negative = units < BigInt(0);
+  const absolute = negative ? -units : units;
+  const base = BigInt(10) ** BigInt(SCALE);
+  const fraction = (absolute % base).toString().padStart(SCALE, "0").replace(/0+$/, "");
+  return `${negative ? "-" : ""}${absolute / base}${fraction ? `.${fraction}` : ""}`;
+}
+
+export type MismatchRun = {
+  first: string;
+  last: string;
+  count: number;
+  /** Carteira menos extrato: positivo = a carteira tem a mais. */
+  difference: string;
+  issues: PortfolioIssue[];
+};
+
+/**
+ * Proventos que não batem, em trechos seguidos com a mesma diferença (carteira − extrato):
+ * "de jun/2022 a mar/2023 a carteira tinha 10 a mais" aponta para um lançamento só,
+ * em vez de 10 avisos iguais. Em ordem de pagamento.
+ */
+export function mismatchRuns(items: readonly PortfolioIssue[]): MismatchRun[] {
+  const list = items
+    .filter((issue) => issue.kind === "income_quantity_mismatch" && issue.quantity && issue.held)
+    .sort((a, b) => (a.pay_date ?? "").localeCompare(b.pay_date ?? ""));
+  const runs: MismatchRun[] = [];
+  for (const issue of list) {
+    const difference = fromUnits(toUnits(issue.held!) - toUnits(issue.quantity!));
+    const day = issue.pay_date ?? "";
+    const current = runs.at(-1);
+    if (current && current.difference === difference) {
+      current.last = day;
+      current.count += 1;
+      current.issues.push(issue);
+    } else {
+      runs.push({ first: day, last: day, count: 1, difference, issues: [issue] });
+    }
+  }
+  return runs;
+}
+
+/** O que a diferença sugere, em palavras simples. */
+export function mismatchHint(difference: string, hidden = false): string {
+  const amount = formatQuantity(difference.replace("-", ""), hidden);
+  return difference.startsWith("-")
+    ? `A carteira tinha ${amount} a menos do que o extrato pagou: falta lançar uma compra, bonificação ou subscrição antes dessas datas, ou uma venda está a mais.`
+    : `A carteira tinha ${amount} a mais do que o extrato pagou: falta lançar uma venda ou um grupamento antes dessas datas, ou uma compra está a mais ou duplicada.`;
+}
+
+/** Comentário curto na linha do histórico apontada pelo aviso. */
+export function rowComment(issue: PortfolioIssue, hidden = false): string {
+  switch (issue.kind) {
+    case "income_quantity_mismatch":
+      return `O extrato pagou por ${formatQuantity(issue.quantity ?? "0", hidden)}; a carteira tinha ${formatQuantity(issue.held ?? "0", hidden)} na data com.`;
+    case "income_without_position":
+      return "A carteira não tinha cotas na data com deste provento.";
+    case "price_outlier":
+    case "value_outlier":
+      return describeIssue(issue, hidden).title + ": confira quantidade e preço.";
+    default:
+      return describeIssue(issue, hidden).title + ".";
+  }
+}
+
+/** Ids das linhas do histórico apontadas pelos avisos, com o comentário de cada uma. */
+export function flaggedRows(items: readonly PortfolioIssue[], hidden = false): Map<string, string> {
+  const rows = new Map<string, string>();
+  for (const issue of items) {
+    const id = issue.trade_id ?? issue.income_id;
+    if (id) rows.set(id, rowComment(issue, hidden));
+  }
+  return rows;
 }

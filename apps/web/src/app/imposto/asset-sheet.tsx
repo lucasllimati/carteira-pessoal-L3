@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect } from "react";
 
 import { CopyButton } from "@/components/copy-button";
 import { CARD } from "@/components/ui";
@@ -26,6 +27,11 @@ const yearIncome = (asset: IrpfAsset) => sumMoney(asset.income.map((item) => ite
  * os proventos do ano nos códigos do cartão Rendimentos e o histórico de 31/12 por ano.
  */
 export function AssetsCard({ data, hidden }: { data: Irpf; hidden: boolean }) {
+  // O link da tela do ativo (#ficha-ITSA4) chega antes do relatório: rola quando ele aparece.
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (id.startsWith("ficha-")) document.getElementById(id)?.scrollIntoView({ block: "start" });
+  }, [data]);
   return (
     <section aria-labelledby="bens" className={CARD}>
       <div className="flex flex-col gap-1">

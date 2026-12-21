@@ -729,6 +729,16 @@ export type AssetHistoryRow = {
   cost_pending: boolean;
   income_kind: string | null;
   held_on: string | null;
+  /** Negócio de nota de corretagem: os custos da nota são rateados pelo valor de cada operação. */
+  note: AssetHistoryNote | null;
+};
+export type AssetHistoryNote = {
+  number: string;
+  trade_date: string;
+  /** Custos totais da nota (corretagem, emolumentos, taxas). */
+  costs: string;
+  /** Operações da nota que dividiram esses custos. */
+  operations: number;
 };
 export const getAssetHistory = (ticker: string) =>
   request<AssetHistoryRow[]>(`/portfolio/assets/${encodeURIComponent(ticker)}/history`);
@@ -1214,6 +1224,8 @@ export type ValuePoint = {
   gain_pct: string | null;
   /** Dinheiro novo acumulado até a data: compras com custos menos o líquido das vendas. */
   contributed: string;
+  /** Só com um ativo filtrado: a quantidade na data. */
+  quantity?: string | null;
 };
 
 export type ValueHistory = {
@@ -1348,8 +1360,10 @@ export const getReturns = (
   since: string | null,
   combined = false,
   fixedIncome = false,
+  ticker: string | null = null,
 ) => {
   const params = new URLSearchParams({ currency });
+  if (ticker) params.set("ticker", ticker);
   if (quotes) params.set("quotes", "true");
   if (since) params.set("since", since);
   if (combined && currency === "BRL") params.set("combined", "true");
@@ -2169,6 +2183,8 @@ export type AssetProfile = {
   cnpj: string | null;
   /** Razão social (nome da fonte pagadora na declaração). */
   legal_name: string | null;
+  /** Anotações livres da pessoa sobre o ativo (até 1000 caracteres). */
+  notes?: string | null;
 };
 export type AssetProfileInput = {
   sector: string | null;
@@ -2194,6 +2210,16 @@ export type ProfileSuggestion = {
   known_filled: number;
 };
 export const getAssetProfiles = () => request<AssetProfile[]>("/assets/profiles");
+/** Um ativo, também o já vendido (404 se nunca esteve na carteira). */
+export const getAssetProfile = (ticker: string) =>
+  request<AssetProfile>(`/assets/${encodeURIComponent(ticker)}/profile`);
+/** Só as anotações; texto vazio apaga. */
+export const saveAssetNotes = (ticker: string, notes: string) =>
+  request<AssetProfile>(`/assets/${encodeURIComponent(ticker)}/notes`, {
+    method: "PUT",
+    body: JSON.stringify({ notes }),
+    headers: { "Content-Type": "application/json" },
+  });
 export const saveAssetProfile = (ticker: string, input: AssetProfileInput) =>
   request<AssetProfile>(`/assets/${encodeURIComponent(ticker)}/profile`, {
     method: "PUT",

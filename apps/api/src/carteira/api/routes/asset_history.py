@@ -32,6 +32,15 @@ Events = Annotated[CorporateEventRepository, Depends(events)]
 Income = Annotated[IncomeRepository, Depends(income)]
 
 
+class NoteOut(BaseModel):
+    """A nota de corretagem da negociação: o custo total e o rateio pelo valor."""
+
+    number: str
+    trade_date: date
+    costs: str
+    operations: int
+
+
 class HistoryRowOut(BaseModel):
     id: uuid.UUID
     day: date
@@ -50,6 +59,7 @@ class HistoryRowOut(BaseModel):
     cost_pending: bool
     income_kind: str | None
     held_on: date | None
+    note: NoteOut | None = None
 
 
 def _money(value: Money | None) -> str | None:
@@ -104,4 +114,12 @@ def _out(item: cases.HistoryItem) -> HistoryRowOut:
         cost_pending=row.cost_pending,
         income_kind=row.income_kind,
         held_on=row.held_on,
+        note=None
+        if item.note is None
+        else NoteOut(
+            number=item.note.number,
+            trade_date=item.note.trade_date,
+            costs=f"{item.note.costs:.2f}",
+            operations=item.note.operations,
+        ),
     )

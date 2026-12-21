@@ -1,0 +1,175 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+
+import { Modal } from "@/components/modal";
+import type { PortfolioIssue } from "@/lib/api";
+import { formatDate, formatMonth, formatQuantity } from "@/lib/format";
+import {
+  describeIssue,
+  groupByAsset,
+  issueKey,
+  kindSummary,
+  mismatchHint,
+  mismatchRuns,
+} from "@/lib/issues";
+
+import { TickerChange } from "../carteira/issues-card";
+
+const LINK =
+  "text-brand focus-visible:outline-brand inline-flex min-h-11 items-center rounded-sm text-sm font-semibold whitespace-nowrap hover:underline focus-visible:outline-2";
+const ITEM = "bg-surface text-ink flex flex-col gap-1 rounded-xl px-4 py-3";
+
+/**
+ * O que conferir num ativo (`#conferir` na tela do ativo): os avisos da central agrupados
+ * por tipo e explicados uma vez só. Os proventos que não batem viram trechos com a mesma
+ * diferença ("de jan/24 a mar/24, 3 pagamentos: a carteira tinha 10 a mais"), que apontam
+ * para o lançamento que falta. "Ver no histórico" destaca a linha na tabela abaixo.
+ */
+export function AssetIssues({
+  ticker,
+  items,
+  pricesChecked,
+  hidden,
+  onShow,
+  onFixed,
+}: {
+  ticker: string;
+  items: PortfolioIssue[];
+  pricesChecked: boolean;
+  hidden: boolean;
+  onShow: (id: string) => void;
+  onFixed: () => Promise<void>;
+}) {
+  const [joining, setJoining] = useState<PortfolioIssue | null>(null);
+  const any = items.length > 0;
+  // Vindo da central (`#conferir`), rola até aqui quando os avisos chegam.
+  useEffect(() => {
+    if (any && window.location.hash === "#conferir") {
+      document.getElementById("conferir")?.scrollIntoView({ block: "start" });
+    }
+  }, [any]);
+  if (!any) return null;
+  // A troca de código aparece pelo código novo: conta tudo como deste ativo.
+  const kinds = groupByAsset(items.map((issue) => ({ ...issue, ticker })))[0].kinds;
+  const runs = mismatchRuns(items);
+  const others = items.filter(
+    (issue) => issue.kind !== "income_quantity_mismatch" && issue.kind !== "ticker_change",
+  );
+  const changes = items.filter((issue) => issue.kind === "ticker_change");
+  const target = (issue: PortfolioIssue) => issue.trade_id ?? issue.income_id;
+
+  return (
+    <section
+      id="conferir"
+      aria-labelledby="conferir-titulo"
+      className="bg-warn-bg text-warn-ink flex scroll-mt-24 flex-col gap-3 rounded-2xl p-4 sm:p-5"
+    >
+      <div className="flex flex-col gap-1">
+        <h2 id="conferir-titulo" className="font-display text-lg font-semibold">
+          O que conferir
+        </h2>
+        <p className="text-sm">
+          {kinds.map((k) => kindSummary(k.kind, k.count)).join(", ")}. As linhas do histórico vêm
+          destacadas com o comentário de cada aviso.
+          {!pricesChecked && " Ligue as cotações para conferir também os preços."}
+        </p>
+      </div>
+      <ul className="flex flex-col gap-2">
+        {changes.map((issue) => (
+          <li key={issueKey(issue)} className={ITEM}>
+            <p className="font-semibold">{describeIssue(issue, hidden).title}</p>
+            <p className="text-muted text-sm">{describeIssue(issue, hidden).detail}</p>
+            <button
+              type="button"
+              onClick={() => setJoining(issue)}
+              className={`${LINK} self-start`}
+            >
+              Juntar histórico
+            </button>
+          </li>
+        ))}
+        {others.map((issue) => {
+          const text = describeIssue(issue, hidden);
+          const id = target(issue);
+          return (
+            <li key={issueKey(issue)} className={ITEM}>
+              <p className="font-semibold">{text.title}</p>
+              <p className="text-muted text-sm">{text.detail}</p>
+              <div className="flex flex-wrap gap-x-4">
+                {issue.kind === "cost_pending" && (
+                  <Link href="/lancamentos#eventos" className={LINK}>
+                    Informar custo
+                  </Link>
+                )}
+                {id && (
+                  <button type="button" onClick={() => onShow(id)} className={LINK}>
+                    Ver no histórico
+                  </button>
+                )}
+              </div>
+            </li>
+          );
+        })}
+        {runs.length > 0 && (
+          <li className={ITEM}>
+            <p className="font-semibold">Proventos do extrato que não batem com a carteira</p>
+            <p className="text-muted text-sm">
+              O extrato da B3 pagou por uma quantidade diferente da que a carteira tinha na data
+              com. Pagamentos seguidos com a mesma diferença costumam vir de um único lançamento
+              faltando ou a mais, antes do primeiro deles.
+            </p>
+            <ol className="mt-1 flex flex-col gap-2">
+              {runs.map((run) => {
+                const first = run.issues[0];
+                const period =
+                  run.first.slice(0, 7) === run.last.slice(0, 7)
+                    ? formatDate(run.first)
+                    : `de ${formatMonth(run.first.slice(0, 7))} a ${formatMonth(run.last.slice(0, 7))}`;
+                return (
+                  <li
+                    key={`${run.first}-${run.difference}`}
+                    className="border-line border-l-2 pl-3"
+                  >
+                    <p className="text-sm font-semibold">
+                      {period} · {run.count === 1 ? "1 pagamento" : `${run.count} pagamentos`}:
+                      extrato {formatQuantity(first.quantity ?? "0", hidden)}, carteira{" "}
+                      {formatQuantity(first.held ?? "0", hidden)}
+                    </p>
+                    <p className="text-muted text-sm">{mismatchHint(run.difference, hidden)}</p>
+                    {first.income_id && (
+                      <button
+                        type="button"
+                        onClick={() => onShow(first.income_id!)}
+                        className={LINK}
+                      >
+                        Ver o primeiro no histórico
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          </li>
+        )}
+      </ul>
+      <Modal
+        open={joining !== null}
+        onClose={() => setJoining(null)}
+        title={joining ? `${joining.ticker}: ${describeIssue(joining).title}` : ""}
+        wide
+      >
+        {joining && (
+          <TickerChange
+            issue={joining}
+            onFixed={async () => {
+              setJoining(null);
+              await onFixed();
+            }}
+          />
+        )}
+      </Modal>
+    </section>
+  );
+}

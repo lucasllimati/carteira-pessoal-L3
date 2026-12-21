@@ -88,10 +88,10 @@ def test_series_values_each_point_with_the_last_close_and_the_cost_then() -> Non
     series = value_series(entries, prices, [JAN, FEB, MAR], currency=BRL)
 
     assert series == [
-        ValuePoint(JAN, BRL, brl("1000"), brl("1100"), brl("0"), 0, brl("1000")),
-        ValuePoint(FEB, BRL, brl("1000"), brl("900"), brl("0"), 0, brl("1000")),
+        ValuePoint(JAN, BRL, brl("1000"), brl("1100"), brl("0"), 0, brl("1000"), Decimal(100)),
+        ValuePoint(FEB, BRL, brl("1000"), brl("900"), brl("0"), 0, brl("1000"), Decimal(100)),
         # Vendeu 50 a 12: o aplicado cai pelo custo (500); o dinheiro novo, pelo que voltou.
-        ValuePoint(MAR, BRL, brl("500"), brl("600"), brl("0"), 0, brl("400")),
+        ValuePoint(MAR, BRL, brl("500"), brl("600"), brl("0"), 0, brl("400"), Decimal(50)),
     ]
 
 

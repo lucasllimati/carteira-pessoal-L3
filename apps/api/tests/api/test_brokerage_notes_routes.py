@@ -1308,3 +1308,25 @@ def test_a_portfolio_of_someone_else_is_refused_before_reading(
 
     assert response.status_code == 404
     assert read == []
+
+
+def test_the_asset_history_shows_the_note_and_how_its_costs_were_split(
+    api: TestClient, session_factory: sessionmaker[Session], note_pdf: MakePdf
+) -> None:
+    sign_up(api)
+    bought(api, session_factory)
+    apply(api, note_pdf([BUY]))
+
+    rows = api.get("/portfolio/assets/ABCD11/history", headers=WEB).json()
+
+    [buy] = [row for row in rows if row["kind"] == "buy"]
+    assert buy["fees"] == "4.99"
+    assert buy["note"] == {
+        "number": "1001",
+        "trade_date": "2026-03-10",
+        "costs": "5.24",
+        "operations": 2,
+    }
+    manual = trade(api, "2026-03-20", "ABCD11", "1", "100.00")
+    rows = api.get("/portfolio/assets/ABCD11/history", headers=WEB).json()
+    assert next(row for row in rows if row["id"] == manual)["note"] is None

@@ -2,6 +2,7 @@
 
 import { moveTab } from "@/lib/tabs";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 
 import { LoadError } from "@/components/load-error";
@@ -25,10 +26,12 @@ export function TaxView() {
   const { hidden, portfolios } = usePortfolio();
   const main = portfolios.find((item) => item.is_main);
   const monthly = useResource(api.getMonthlyTax);
-  const [tab, setTab] = useState<Tab>("monthly");
+  // ?aba=irpf (link "Ficha do IRPF" da tela do ativo) já abre a declaração.
+  const startAnnual = useSearchParams().get("aba") === "irpf";
+  const [tab, setTab] = useState<Tab>(startAnnual ? "annual" : "monthly");
   // A declaração só carrega na primeira visita e continua montada depois (trocar de
   // aba não refaz o relatório, que é caro).
-  const [annualOpened, setAnnualOpened] = useState(false);
+  const [annualOpened, setAnnualOpened] = useState(startAnnual);
   const [foreignOpened, setForeignOpened] = useState(false);
 
   return (

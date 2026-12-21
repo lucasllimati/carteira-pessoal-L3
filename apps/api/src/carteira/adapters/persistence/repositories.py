@@ -3,6 +3,7 @@
 import logging
 import uuid
 from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
+from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
@@ -464,6 +465,17 @@ class _PortfolioScoped:
         self.exclude_lines(user_id, kind, [key])
 
 
+@dataclass(frozen=True, slots=True)
+class NoteShare:
+    """A nota de corretagem de uma negociação: o custo total foi rateado pelo valor de cada
+    uma das `operations` operações (domain/brokerage.py, `apportion`)."""
+
+    number: str
+    trade_date: date
+    costs: Decimal
+    operations: int
+
+
 class LedgerRepository(_PortfolioScoped):
     """Importações e lançamentos de um usuário."""
 
@@ -689,6 +701,40 @@ class LedgerRepository(_PortfolioScoped):
             )
         ).all()
         return [to_corporate_event(row) for row in rows]
+
+    def note_shares(
+        self, user_id: uuid.UUID, trade_ids: Collection[uuid.UUID]
+    ) -> dict[uuid.UUID, NoteShare]:
+        """A nota de corretagem aplicada em cada negociação: número, pregão, custo total da
+        nota e em quantas operações ele foi rateado (histórico do ativo)."""
+        if not trade_ids:
+            return {}
+        operations = (
+            select(BrokerageNoteFeeRow.note_id, func.count().label("operations"))
+            .where(self._owned(BrokerageNoteFeeRow, user_id))
+            .group_by(BrokerageNoteFeeRow.note_id)
+            .subquery()
+        )
+        rows = self._session.execute(
+            select(
+                BrokerageNoteFeeRow.trade_id,
+                BrokerageNoteRow.number,
+                BrokerageNoteRow.trade_date,
+                BrokerageNoteRow.costs,
+                operations.c.operations,
+            )
+            .join(BrokerageNoteRow, BrokerageNoteRow.id == BrokerageNoteFeeRow.note_id)
+            .join(operations, operations.c.note_id == BrokerageNoteFeeRow.note_id)
+            .where(
+                self._owned(BrokerageNoteFeeRow, user_id),
+                self._owned(BrokerageNoteRow, user_id),
+                BrokerageNoteFeeRow.trade_id.in_(list(trade_ids)),
+            )
+        )
+        return {
+            row.trade_id: NoteShare(row.number, row.trade_date, row.costs, int(row.operations))
+            for row in rows
+        }
 
     def list_trades_with_source(
         self, user_id: uuid.UUID, *, ticker: str | None = None
@@ -1603,6 +1649,17 @@ class AssetProfileRepository:
             )
         )
 
+    def save_notes(self, user_id: uuid.UUID, ticker: str, notes: str | None) -> None:
+        """Só a anotação: o resto do cadastro fica como está (e vice-versa no `save`)."""
+        self._session.execute(
+            insert(AssetProfileRow)
+            .values(user_id=user_id, ticker=ticker, notes=notes)
+            .on_conflict_do_update(
+                index_elements=["user_id", "ticker"],
+                set_={"notes": notes, "updated_at": func.now()},
+            )
+        )
+
     def fill(
         self,
         user_id: uuid.UUID,
@@ -1637,12 +1694,29 @@ class AssetProfileRepository:
         )
 
     def delete(self, user_id: uuid.UUID, ticker: str) -> bool:
+        """Apaga o cadastro; com anotação, só limpa os campos e a anotação fica."""
+        where = (AssetProfileRow.user_id == user_id, AssetProfileRow.ticker == ticker)
         removed = self._session.scalars(
             delete(AssetProfileRow)
-            .where(AssetProfileRow.user_id == user_id, AssetProfileRow.ticker == ticker)
+            .where(*where, AssetProfileRow.notes.is_(None))
             .returning(AssetProfileRow.ticker)
         ).all()
-        return bool(removed)
+        kept = self._session.scalars(
+            update(AssetProfileRow)
+            .where(*where, AssetProfileRow.notes.is_not(None))
+            .values(
+                sector=None,
+                segment=None,
+                manager=None,
+                administrator=None,
+                region=None,
+                cnpj=None,
+                legal_name=None,
+                updated_at=func.now(),
+            )
+            .returning(AssetProfileRow.ticker)
+        ).all()
+        return bool(removed or kept)
 
 
 class AssetRepository:
