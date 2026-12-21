@@ -11,6 +11,7 @@ import { formatDate, formatMonth, formatQuantity } from "@/lib/format";
 import {
   describeIssue,
   groupByAsset,
+  isRightsCode,
   issueKey,
   kindSummary,
   mismatchHint,
@@ -49,6 +50,8 @@ export function AssetIssues({
   const [adding, setAdding] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Direito ou recibo: a quantidade vem do extrato, então lançar compra não resolve (ADR 0030).
+  const rights = isRightsCode(ticker);
   // "Está certo assim": guarda a confirmação de cada aviso e recarrega a tela.
   const confirm = async (issues: PortfolioIssue[]) => {
     setConfirming(true);
@@ -167,7 +170,9 @@ export function AssetIssues({
                       extrato {formatQuantity(first.quantity ?? "0", hidden)}, carteira{" "}
                       {formatQuantity(first.held ?? "0", hidden)}
                     </p>
-                    <p className="text-muted text-sm">{mismatchHint(run.difference, hidden)}</p>
+                    <p className="text-muted text-sm">
+                      {mismatchHint(run.difference, hidden, rights)}
+                    </p>
                     {run.count === 1 && (
                       <ExDateForm issue={first} hidden={hidden} onSaved={onFixed} />
                     )}
@@ -181,15 +186,23 @@ export function AssetIssues({
                           Ver o primeiro no histórico
                         </button>
                       )}
-                      <button
-                        type="button"
-                        onClick={() => setAdding(run.difference.replace("-", ""))}
-                        className={LINK}
-                      >
-                        {run.difference.startsWith("-")
-                          ? "Lançar a compra que falta"
-                          : "Lançar a venda que falta"}
-                      </button>
+                      {rights ? (
+                        run.difference.startsWith("-") && (
+                          <Link href="/importar" className={LINK}>
+                            Enviar o extrato de novo
+                          </Link>
+                        )
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setAdding(run.difference.replace("-", ""))}
+                          className={LINK}
+                        >
+                          {run.difference.startsWith("-")
+                            ? "Lançar a compra que falta"
+                            : "Lançar a venda que falta"}
+                        </button>
+                      )}
                       {run.issues.every((issue) => issue.fingerprint) && (
                         <button
                           type="button"

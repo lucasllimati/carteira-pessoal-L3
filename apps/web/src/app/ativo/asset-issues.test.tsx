@@ -18,10 +18,10 @@ function mismatch(day: string, id: string, exDate: string | null): PortfolioIssu
   } as PortfolioIssue;
 }
 
-function render(items: PortfolioIssue[], hidden = false) {
+function render(items: PortfolioIssue[], hidden = false, ticker = "AESB3") {
   return renderToStaticMarkup(
     <AssetIssues
-      ticker="AESB3"
+      ticker={ticker}
       items={items}
       pricesChecked
       hidden={hidden}
@@ -48,6 +48,18 @@ describe("AssetIssues: provento que não bate", () => {
   it("com a data com já guardada, não mostra o formulário", () => {
     const html = render([mismatch("2022-09-30", "i1", "2022-09-20")]);
     expect(html).not.toContain("Informar a data com");
+  });
+
+  it("num recibo de subscrição, manda reenviar o extrato e não oferece lançar a compra", () => {
+    // O recibo (KNRI13) vem do extrato de Movimentação, não do ledger: uma compra lançada
+    // não mudaria a quantidade conferida e poria o recibo no preço médio e no imposto.
+    const paidForOne = { ...mismatch("2022-09-30", "i1", null), quantity: "1", held: "0" };
+    const html = render([paidForOne], false, "KNRI13");
+    expect(html).toContain("Enviar o extrato de novo");
+    expect(html).toContain("/importar");
+    expect(html).not.toContain("Lançar a compra que falta");
+    expect(html).not.toContain("Lançar a venda que falta");
+    expect(html).toContain("Está certo");
   });
 
   it("com os valores ocultos, não mostra o formulário", () => {

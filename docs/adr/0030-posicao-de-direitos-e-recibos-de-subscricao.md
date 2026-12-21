@@ -32,4 +32,5 @@
 - A pessoa vê a posição de direitos e recibos e o caminho até a conversão, sem risco para o preço médio e o imposto.
 - A venda de direitos ainda não é apurada: fica visível com aviso até a dúvida fiscal 32 ser decidida.
 - O custo da subscrição continua informado à mão no evento do papel principal (o extrato não o traz).
+- Num provento de recibo ou direito que não bate com a posição, a tela do ativo não oferece "Lançar a compra que falta" (acréscimo de 2026-12-21): a quantidade conferida vem desta tabela, e uma compra no ledger não a mudaria. A dica manda reenviar o extrato do período da subscrição em Importar; se o extrato não traz esses movimentos, "Está certo" esconde o aviso.
 - Direitos lidos das notas de corretagem seguem como pendência da nota (ADR 0028); um próximo passo pode levá-los para esta mesma tabela.

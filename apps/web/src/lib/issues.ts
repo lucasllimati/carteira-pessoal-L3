@@ -194,11 +194,26 @@ export const WITHOUT_EX_DATE =
   "Sem a data com: busque os proventos na B3 (em Proventos) ou abra o provento e informe a data com.";
 
 /** O que a diferença sugere, em palavras simples. */
-export function mismatchHint(difference: string, hidden = false): string {
+export function mismatchHint(difference: string, hidden = false, rights = false): string {
   const amount = formatQuantity(difference.replace("-", ""), hidden);
+  if (rights) {
+    // Direitos e recibos vêm do extrato da B3, não dos lançamentos (ADR 0030).
+    return difference.startsWith("-")
+      ? `Os movimentos de subscrição guardados mostram ${amount} a menos do que o extrato pagou. Direitos e recibos entram pelo extrato de Movimentação da B3, não por lançamento: envie de novo o arquivo do período da subscrição em Importar (entram só os movimentos que faltam). Se o extrato não traz esses movimentos, use "Está certo".`
+      : `Os movimentos de subscrição guardados mostram ${amount} a mais do que o extrato pagou: confira em Posições, em "Direitos e recibos de subscrição".`;
+  }
   return difference.startsWith("-")
     ? `A carteira tinha ${amount} a menos do que o extrato pagou: falta lançar uma compra, bonificação ou subscrição antes dessas datas, ou uma venda está a mais.`
     : `A carteira tinha ${amount} a mais do que o extrato pagou: falta lançar uma venda ou um grupamento antes dessas datas, ou uma compra está a mais ou duplicada.`;
+}
+
+// Final do direito ou recibo de subscrição; espelha `_RIGHTS_TARGET` em `domain/asset_group.py`.
+const RIGHTS_SUFFIXES = new Set(["1", "2", "9", "10", "12", "13", "14", "15"]);
+
+/** Direito ou recibo de subscrição (KNRI12, KNRI13, ABCB9...): a quantidade vem do extrato. */
+export function isRightsCode(code: string): boolean {
+  const match = /^[A-Z]{3}[A-Z0-9](\d{1,2})$/.exec(code);
+  return match !== null && RIGHTS_SUFFIXES.has(match[1] ?? "");
 }
 
 /** Comentário curto na linha do histórico apontada pelo aviso. */
