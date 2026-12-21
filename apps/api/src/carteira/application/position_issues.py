@@ -22,6 +22,7 @@ from carteira.adapters.persistence.repositories import LedgerRepository
 from carteira.application.price_history import HISTORY_START, PriceStore, closes_for
 from carteira.application.trades import TradeView, list_trades
 from carteira.application.value_history import MAX_SERIES_TICKERS
+from carteira.domain.asset_group import is_rights_code
 from carteira.domain.ledger import CorporateEvent, CorporateEventKind, LedgerEntry, Trade
 from carteira.domain.market import PriceHistoryProvider
 from carteira.domain.money import Currency
@@ -101,7 +102,14 @@ def load_issues(
     ]
     items += [
         IssueView(issue, income_id=row_id)
-        for row_id, issue in income_issues(entries, checks, _rights_book(ledger, user_id, entries))
+        for row_id, issue in income_issues(
+            entries,
+            checks,
+            # Só lê os recibos quando há provento num código de direito ou recibo.
+            _rights_book(ledger, user_id, entries)
+            if any(is_rights_code(check.ticker) for check in checks)
+            else RightsBook(),
+        )
     ]
     every = list_trades(ledger, user_id)
     sizes = [IssueView(issue, row_id) for row_id, issue in value_outliers(_pairs(every))]

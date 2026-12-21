@@ -2038,7 +2038,11 @@ class IncomeRepository(_PortfolioScoped):
     """Proventos de um usuário (manuais, importados e automáticos)."""
 
     def list_rows(
-        self, user_id: uuid.UUID, *, ticker: str | None = None
+        self,
+        user_id: uuid.UUID,
+        *,
+        ticker: str | None = None,
+        tickers: Sequence[str] | None = None,
     ) -> Sequence[IncomeEventRow]:
         query = (
             select(IncomeEventRow)
@@ -2047,6 +2051,8 @@ class IncomeRepository(_PortfolioScoped):
         )
         if ticker is not None:
             query = query.where(IncomeEventRow.ticker == ticker)
+        if tickers is not None:
+            query = query.where(IncomeEventRow.ticker.in_(list(tickers)))
         return self._session.scalars(query).all()
 
     def list_events(self, user_id: uuid.UUID) -> list[IncomeEvent]:

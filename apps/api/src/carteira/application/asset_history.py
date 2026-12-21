@@ -102,10 +102,9 @@ def _linked_income(  # noqa: PLR0917 - repositórios, a pessoa e o que já foi l
     found = income_groups(groups, user_id, income_repo.codes(user_id) | {code})
     others = sorted(other for other, parent in found.items() if parent == code and other != code)
     events: list[tuple[uuid.UUID, str, IncomeEvent]] = []
-    for other in others:
-        for row in income_repo.list_rows(user_id, ticker=other):
-            origin = "auto" if row.origin == "auto" else "import" if row.import_id else "manual"
-            events.append((row.id, origin, to_income_event(row)))
+    for row in income_repo.list_rows(user_id, tickers=others) if others else ():
+        origin = "auto" if row.origin == "auto" else "import" if row.import_id else "manual"
+        events.append((row.id, origin, to_income_event(row)))
     if not events:
         return []
     conversions = [

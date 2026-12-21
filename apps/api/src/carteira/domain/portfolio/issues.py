@@ -32,6 +32,7 @@ from decimal import ROUND_HALF_EVEN, Decimal
 from enum import StrEnum
 from statistics import median_low
 
+from carteira.domain.asset_group import code_parts
 from carteira.domain.ledger import (
     CorporateEvent,
     LedgerEntry,
@@ -239,8 +240,10 @@ def income_issues(
     for move in rights.moves:
         rights_days.setdefault(move.ticker, set()).add(move.day)
     for conversion in rights.conversions:
+        root = code_parts(conversion.ticker)
         for code, days in rights_days.items():
-            if code[:4] == conversion.ticker[:4]:
+            parts = code_parts(code)
+            if root is not None and parts is not None and parts[0] == root[0]:
                 days.add(conversion.day)
     wanted: list[tuple[IncomeCheck, list[date]]] = []
     for row in rows:
