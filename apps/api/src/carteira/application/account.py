@@ -97,7 +97,9 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v40: + códigos agrupados à mão nos proventos (`asset_groups`: código → principal; ADR 0029).
 # v41: + movimentos de direitos e recibos de subscrição (`subscription_rights`; ADR 0030).
 # v42: + anotação livre por ativo (`asset_profiles.notes`, a tela do ativo).
-EXPORT_VERSION: Final = 42
+# v43: + avisos confirmados pela pessoa (`issue_confirmations`: carteira, tipo, lançamento e
+#      a impressão do aviso).
+EXPORT_VERSION: Final = 43
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -310,6 +312,16 @@ def export_data(
                 "created_at": row.created_at.isoformat(),
             }
             for row in data.income.list_dismissed(user_id)
+        ],
+        "issue_confirmations": [
+            {
+                "portfolio_id": str(row.portfolio_id),
+                "kind": row.kind,
+                "ref_id": str(row.ref_id),
+                "fingerprint": row.fingerprint,
+                "created_at": row.created_at.isoformat(),
+            }
+            for row in data.ledger.confirmation_rows(user_id)
         ],
         "income_announcements": [
             {

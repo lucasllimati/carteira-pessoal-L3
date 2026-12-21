@@ -676,8 +676,15 @@ export type PortfolioIssue = {
   ex_date: string | null;
   quantity: string | null;
   held: string | null;
+  /** Aviso que se pode confirmar ("está certo"): vai de volta em `confirmIssue`. */
+  fingerprint?: string | null;
 };
-export type PortfolioIssues = { items: PortfolioIssue[]; prices_checked: boolean };
+export type PortfolioIssues = {
+  items: PortfolioIssue[];
+  prices_checked: boolean;
+  /** Avisos confirmados pela pessoa e escondidos até o lançamento mudar. */
+  confirmed?: number;
+};
 /** Com `quotes`, compara os preços com os fechamentos (só os códigos saem). */
 /** Direitos e recibos de subscrição (ADR 0030): fora da carteira, só a posição. */
 export type RightsMoveKind =
@@ -708,6 +715,19 @@ export type RightsPosition = {
 export const listRights = () => request<RightsPosition[]>("/portfolio/rights");
 export const getPortfolioIssues = (quotes: boolean) =>
   request<PortfolioIssues>(`/portfolio/issues${quotes ? "?quotes=true" : ""}`);
+/** "Está certo assim": o aviso some até a negociação ou o provento mudar. */
+export const confirmIssue = (issue: PortfolioIssue) =>
+  request<void>("/portfolio/issues/confirm", {
+    method: "POST",
+    body: JSON.stringify({
+      kind: issue.kind,
+      ref_id: issue.income_id ?? issue.trade_id,
+      fingerprint: issue.fingerprint,
+    }),
+  });
+/** Desfaz as confirmações da carteira em uso: os avisos voltam. */
+export const clearIssueConfirmations = () =>
+  request<void>("/portfolio/issues/confirmations", { method: "DELETE" });
 /** Histórico do ativo: o que a carteira considera, em ordem, com a posição depois de cada passo. */
 export type AssetHistoryKind =
   "buy" | "sell" | "split" | "reverse_split" | "bonus" | "subscription" | "income";

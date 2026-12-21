@@ -63,6 +63,18 @@ class IssueKind(StrEnum):
     INCOME_QUANTITY_MISMATCH = "income_quantity_mismatch"
 
 
+# Avisos que a pessoa pode confirmar ("está certo assim"): os que apontam uma negociação ou
+# um provento. Custo a informar, custo zero e troca de código se resolvem lançando o que falta.
+CONFIRMABLE = frozenset(
+    {
+        IssueKind.PRICE_OUTLIER,
+        IssueKind.VALUE_OUTLIER,
+        IssueKind.INCOME_WITHOUT_POSITION,
+        IssueKind.INCOME_QUANTITY_MISMATCH,
+    }
+)
+
+
 @dataclass(frozen=True, slots=True)
 class Issue:
     kind: IssueKind
@@ -274,4 +286,26 @@ def _income_issue(kind: IssueKind, row: IncomeCheck, held: Decimal) -> Issue:
         ex_date=row.ex_date,
         quantity=row.quantity,
         held=held,
+    )
+
+
+def _plain(value: Decimal | None) -> str:
+    return "" if value is None else format(value.normalize(), "f")
+
+
+def fingerprint(issue: Issue) -> str:
+    """A impressão do aviso confirmado: tipo, ativo, datas, valor e quantidades. Editar o
+    lançamento (ou a carteira mudar na data comparada) muda a impressão e o aviso volta.
+    O fechamento e o desvio ficam de fora: dependem do cache de cotações, não do lançamento."""
+    return "|".join(
+        [
+            issue.kind.value,
+            issue.ticker,
+            "" if issue.trade_date is None else issue.trade_date.isoformat(),
+            "" if issue.price is None else _plain(issue.price.amount),
+            "" if issue.pay_date is None else issue.pay_date.isoformat(),
+            "" if issue.ex_date is None else issue.ex_date.isoformat(),
+            _plain(issue.quantity),
+            _plain(issue.held),
+        ]
     )

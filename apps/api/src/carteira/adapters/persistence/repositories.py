@@ -56,6 +56,7 @@ from carteira.adapters.persistence.models import (
     IncomeEventRow,
     IndexRateRow,
     InviteRow,
+    IssueConfirmationRow,
     JcpApprovalRow,
     LendingSettlementRow,
     LoginChallengeRow,
@@ -359,6 +360,7 @@ _ScopedTable = (
     | type[HoldingRow]
     | type[HoldingEntryRow]
     | type[SubscriptionRightRow]
+    | type[IssueConfirmationRow]
 )
 
 
@@ -798,6 +800,63 @@ class LedgerRepository(_PortfolioScoped):
         noted.previous_date = noted.applied_date = trade_date
         noted.previous_is_settlement = False
         noted.previous_fees = fees
+
+    def confirmations(self, user_id: uuid.UUID) -> dict[tuple[str, uuid.UUID], str]:
+        """Avisos confirmados pela pessoa nesta carteira: (tipo, id) → impressão."""
+        rows = self._session.execute(
+            select(
+                IssueConfirmationRow.kind,
+                IssueConfirmationRow.ref_id,
+                IssueConfirmationRow.fingerprint,
+            ).where(self._owned(IssueConfirmationRow, user_id))
+        )
+        return {(row.kind, row.ref_id): row.fingerprint for row in rows}
+
+    def confirmation_rows(self, user_id: uuid.UUID) -> Sequence[IssueConfirmationRow]:
+        return self._session.scalars(
+            select(IssueConfirmationRow)
+            .where(self._owned(IssueConfirmationRow, user_id))
+            .order_by(IssueConfirmationRow.created_at, IssueConfirmationRow.id)
+        ).all()
+
+    def owns_issue_ref(self, user_id: uuid.UUID, *, income: bool, ref_id: uuid.UUID) -> bool:
+        """A negociação (ou o provento) existe nesta carteira da pessoa."""
+        if income:
+            found = self._session.scalar(
+                select(IncomeEventRow.id).where(
+                    self._owned(IncomeEventRow, user_id), IncomeEventRow.id == ref_id
+                )
+            )
+        else:
+            found = self._session.scalar(
+                select(TradeRow.id).where(self._owned(TradeRow, user_id), TradeRow.id == ref_id)
+            )
+        return found is not None
+
+    def confirm_issue(
+        self, user_id: uuid.UUID, kind: str, ref_id: uuid.UUID, fingerprint: str
+    ) -> None:
+        statement = insert(IssueConfirmationRow).values(
+            id=uuid.uuid4(),
+            user_id=user_id,
+            portfolio_id=self._target,
+            kind=kind,
+            ref_id=ref_id,
+            fingerprint=fingerprint,
+        )
+        self._session.execute(
+            statement.on_conflict_do_update(
+                index_elements=["portfolio_id", "kind", "ref_id"],
+                set_={"fingerprint": statement.excluded.fingerprint, "updated_at": func.now()},
+            )
+        )
+
+    def clear_confirmations(self, user_id: uuid.UUID) -> int:
+        """Desfaz todas as confirmações desta carteira (os avisos voltam)."""
+        result = self._session.execute(
+            delete(IssueConfirmationRow).where(self._owned(IssueConfirmationRow, user_id))
+        )
+        return result.rowcount or 0  # type: ignore[attr-defined]
 
     def list_rights_for_tax(self, user_id: uuid.UUID) -> list[RightsMove]:
         """Movimentos de direitos e recibos desta carteira, para a venda de direitos no IR

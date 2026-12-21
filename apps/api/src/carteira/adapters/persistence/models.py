@@ -592,6 +592,34 @@ class IncomeAutoDismissalRow(_Timestamps, Base):
     dedupe_key: Mapped[str] = mapped_column(String(64))
 
 
+class IssueConfirmationRow(_Timestamps, Base):
+    """Aviso da central que a pessoa conferiu e confirmou ("está certo assim"): some até o
+    lançamento mudar. Guarda o tipo, o id da negociação ou do provento e a impressão do
+    aviso (data, valor, quantidade); se o lançamento for editado, a impressão muda e o
+    aviso volta."""
+
+    __tablename__ = "issue_confirmations"
+    __table_args__ = (
+        UniqueConstraint("portfolio_id", "kind", "ref_id"),
+        Index(None, "user_id"),
+        ForeignKeyConstraint(
+            ["user_id", "portfolio_id"], ["portfolios.user_id", "portfolios.id"], ondelete="CASCADE"
+        ),
+        CheckConstraint(
+            "kind IN ('price_outlier', 'value_outlier', 'income_without_position', "
+            "'income_quantity_mismatch')",
+            name="kind_valid",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    portfolio_id: Mapped[uuid.UUID] = mapped_column()
+    kind: Mapped[str] = mapped_column(String(32))
+    ref_id: Mapped[uuid.UUID] = mapped_column()
+    fingerprint: Mapped[str] = mapped_column(String(200))
+
+
 class IncomeAnnouncementRow(_Timestamps, Base):
     """Provento anunciado na B3 cuja data com ainda não tinha passado na última busca: é
     o que a agenda mostra. Cada busca troca as linhas dos códigos respondidos. Não é
