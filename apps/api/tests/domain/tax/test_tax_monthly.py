@@ -164,6 +164,55 @@ def test_bdr_gain_is_taxed_like_etf() -> None:
 
 
 @pytest.mark.fiscal
+def test_selling_rights_pays_15_percent_and_never_uses_the_stock_exemption() -> None:
+    """direitos-001. SC Cosit 166/2021: 15% sobre o ganho, fora das isenções; o valor
+    vendido de direitos não entra no limite de R$ 20 mil das ações."""
+    month = only(
+        monthly_tax(
+            [
+                sale(date(2026, 8, 5), gross="10000.00", profit="1000.00"),
+                sale(
+                    date(2026, 8, 6),
+                    SaleKind.RIGHTS,
+                    gross="15000.00",
+                    profit="3000.00",
+                    ticker="ABCB1",
+                ),
+            ]
+        )
+    )
+
+    assert (month.stock_sales, month.stock_exempt) == (brl("10000.00"), True)
+    assert month.tax_due == brl("450.00")
+    # IRRF estimado de 0,005% sobre todas as alienações em bolsa (IN 1.585, art. 63):
+    # 25.000 x 0,00005 = 1,25 (acima de R$ 1,00, não é dispensado).
+    assert (month.withholding, month.darf) == (brl("1.25"), brl("448.75"))
+
+
+@pytest.mark.fiscal
+def test_rights_of_a_fii_quota_go_to_common_operations_and_offset_stock_losses() -> None:
+    """direitos-001. A ementa vale também para direitos de cotas de FII: 15%, nas operações
+    comuns (não nos 20% dos FIIs); compensa com o prejuízo das ações."""
+    month = only(
+        monthly_tax(
+            [
+                sale(date(2026, 8, 5), gross="25000.00", profit="-100.00"),
+                sale(
+                    date(2026, 8, 6),
+                    SaleKind.RIGHTS,
+                    gross="300.00",
+                    profit="200.00",
+                    ticker="HGLG12",
+                ),
+            ]
+        )
+    )
+
+    assert month.pools[COMMON].taxable == brl("100.00")
+    assert month.tax_due == brl("15.00")
+
+
+@pytest.mark.fiscal
 def test_darf_below_the_minimum_is_added_to_the_next_month() -> None:
     """darf-001. Lei 9.430/1996, art. 68: DARF abaixo de R$ 10 soma-se aos seguintes."""
     september, october = monthly_tax(

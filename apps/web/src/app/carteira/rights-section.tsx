@@ -41,9 +41,10 @@ export function RightsSection({ hidden }: { hidden: boolean }) {
         </span>
       </h2>
       <p className="text-muted max-w-prose text-sm">
-        Vêm do extrato de Movimentação da B3 e ficam à parte: não entram no preço médio, na alocação
-        nem no imposto. Quando o recibo vira cota ou ação, a subscrição aparece no papel com o custo
-        a informar em Lançamentos, Eventos.
+        Vêm do extrato de Movimentação da B3 e ficam à parte: não entram no preço médio nem na
+        alocação. A venda de direitos entra no imposto do mês (15%, operações comuns, sem a isenção
+        das ações); a de recibos ainda não. Quando o recibo vira cota ou ação, a subscrição aparece
+        no papel com o custo a informar em Lançamentos, Eventos.
       </p>
       {shown.length === 0 ? (
         <p className="text-muted text-sm">Nenhum em aberto.</p>
@@ -95,9 +96,12 @@ function RightsItem({ position, hidden }: { position: RightsPosition; hidden: bo
           {position.sold !== null && (
             <>Recebido nas vendas: {formatMoney(position.sold, "BRL", hidden)}. </>
           )}
-          {position.sold_without_price && "Há venda sem preço no extrato. "}
+          {position.sold_without_price &&
+            "Há venda sem preço no extrato: sem o valor, ela fica fora do imposto. "}
           {(position.sold !== null || position.sold_without_price) &&
-            "A venda de direitos ainda não entra no imposto."}
+            (position.kind === "right"
+              ? "A venda entra no imposto do mês (15%; o direito recebido custa zero)."
+              : "A venda de recibos ainda não entra no imposto.")}
         </p>
       )}
       <details className="text-sm">

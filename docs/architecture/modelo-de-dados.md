@@ -577,7 +577,7 @@ Proventos agrupados à mão (desde a 0057, ADR 0029): nos totais de proventos, `
 
 ## `subscription_rights`
 
-Movimentos de direitos e recibos de subscrição lidos do extrato de Movimentação da B3 (desde a 0058, ADR 0030). Ficam **fora do ledger**: só alimentam a posição de direitos em Posições; não entram em preço médio, alocação nem imposto.
+Movimentos de direitos e recibos de subscrição lidos do extrato de Movimentação da B3 (desde a 0058, ADR 0030). Ficam **fora do ledger**: só alimentam a posição de direitos em Posições; não entram em preço médio nem alocação; a venda de direitos entra no IR mensal (caso direitos-001).
 
 | Coluna | Tipo | Nulo | PII | Descrição |
 | --- | --- | --- | --- | --- |
