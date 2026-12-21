@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.94.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.93.0...v1.94.0) (2026-12-21)
+
+
+### Features
+
+* **tax:** tax the sale of subscription rights at 15% (doubt 32) ([70a498a](https://github.com/lucasllimati/carteira-pessoal-L3/commit/70a498a1e432779fb556105ddca9d61d17d277ca))
+* **tax:** venda de direitos de subscrição no IR mensal (dúvida 32) ([d8248d2](https://github.com/lucasllimati/carteira-pessoal-L3/commit/d8248d23e2664bb835bf61bfc81841b555ef8617))
+
 ## [1.93.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.92.0...v1.93.0) (2026-12-20)
 
 
