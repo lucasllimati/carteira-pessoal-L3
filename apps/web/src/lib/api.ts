@@ -1039,6 +1039,12 @@ export type IncomeAnalysis = {
   available_classes: string[];
   available_sectors: string[];
   available_tickers: string[];
+  /** O período em rendimento normal (`main`) e de subscrição (`subscription`), ADR 0029. */
+  by_origin: IncomeGroup[];
+  /** Quanto cada código pagou, sem juntar o recibo com o principal. */
+  by_code: IncomeGroup[];
+  /** Os códigos que têm provento e o principal em que contam (o mesmo, se não agrupado). */
+  available_codes: { code: string; main: string }[];
   /** Média móvel de 12 meses de cada mês (sem os meses antes do primeiro provento). */
   rolling_average: { month: string; currency: CurrencyCode; amount: string; months: number }[];
   /** Com `split`: quanto cada grupo pagou em cada mês (só os meses com provento). */

@@ -17,7 +17,13 @@ Tudo em Decimal, por moeda (nunca soma moedas diferentes):
 
 Com `groups` (código → principal, ADR 0029), o direito ou recibo conta como o principal
 em tudo (filtro, classe, setor e por ativo); "por ativo" traz em `parts` quanto cada
-código do grupo pagou no período.
+código do grupo pagou no período. Para ver a subscrição à parte, sem desfazer o grupo:
+- `by_origin`: o período dividido em rendimento **normal** (`main`, o código principal) e de
+  **subscrição** (`subscription`, os outros códigos do grupo) e `by_code`, quanto cada código
+  pagou (KNRI11, KNRI12, KNRI13);
+- `split` por `origin` ou `code` divide cada mês do gráfico assim;
+- o filtro `codes` olha o código original (só KNRI13), antes de juntar com o principal, e
+  vale junto com o filtro de ativo (que olha o principal).
 
 As opções dos filtros (`available_*`) listam tudo o que tem provento, em qualquer
 período, para a pessoa poder trocar de filtro sem ficar presa ao resultado atual.
@@ -44,7 +50,9 @@ MAX_MONTHS = 360
 # Ativo sem setor no cadastro. Vazio nunca colide com um nome que a pessoa escreveu.
 NO_SECTOR = ""
 
-Split = Literal["class", "kind", "sector"]
+Split = Literal["class", "kind", "sector", "origin", "code"]
+ORIGIN_MAIN = "main"
+ORIGIN_SUBSCRIPTION = "subscription"
 
 
 class InvalidPeriodError(DomainError):
@@ -61,6 +69,8 @@ class IncomeFilters:
     tickers: frozenset[str] = field(default_factory=frozenset)
     # Nomes do cadastro; `NO_SECTOR` = os ativos sem setor.
     sectors: frozenset[str] = field(default_factory=frozenset)
+    # Códigos como vieram (KNRI13), antes de juntar o recibo com o principal.
+    codes: frozenset[str] = field(default_factory=frozenset)
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,6 +105,14 @@ class IncomeGroup:
 
 
 @dataclass(frozen=True, slots=True)
+class CodeOption:
+    """Um código com provento e o principal em que ele conta (o mesmo, se não é agrupado)."""
+
+    code: str
+    main: str
+
+
+@dataclass(frozen=True, slots=True)
 class RollingAverage:
     month: YearMonth
     currency: Currency
@@ -122,6 +140,9 @@ class IncomeAnalysis:
     by_sector: list[IncomeGroup] = field(default_factory=list)
     available_sectors: list[str] = field(default_factory=list)
     month_split: list[MonthGroupAmount] = field(default_factory=list)
+    by_origin: list[IncomeGroup] = field(default_factory=list)  # `main` e `subscription`
+    by_code: list[IncomeGroup] = field(default_factory=list)  # um por código, sem juntar
+    available_codes: list[CodeOption] = field(default_factory=list)
 
 
 def default_period(today: date) -> tuple[YearMonth, YearMonth]:
@@ -230,11 +251,15 @@ def analyze_income(
     def sector_of(event: IncomeEvent) -> str:
         return (sectors or {}).get(event.ticker, NO_SECTOR)
 
-    key_of: dict[Split, Callable[[IncomeEvent], str]] = {
+    key_of: dict[str, Callable[[IncomeEvent], str]] = {
         "class": lambda e: _class_of(e, classes),
         "kind": lambda e: e.kind.value,
         "sector": sector_of,
     }
+
+    def origin_of(original: IncomeEvent) -> str:
+        grouped_in = mapping.get(original.ticker, original.ticker)
+        return ORIGIN_SUBSCRIPTION if grouped_in != original.ticker else ORIGIN_MAIN
 
     def matches(event: IncomeEvent) -> bool:
         return (
@@ -247,13 +272,15 @@ def analyze_income(
     def in_period(event: IncomeEvent) -> bool:
         return filters.start <= YearMonth.from_date(event.pay_date) <= filters.end
 
-    filtered = [event for event in every if matches(event)]
-    chosen = [event for event in filtered if in_period(event)]
-    picked = [
-        original
+    # (código original, o mesmo já juntado com o principal) do que passa nos filtros.
+    kept = [
+        (original, event)
         for original, event in zip(originals, every, strict=True)
-        if matches(event) and in_period(event)
+        if (not filters.codes or original.ticker in filters.codes) and matches(event)
     ]
+    filtered = [event for _, event in kept]
+    chosen = [event for _, event in kept if in_period(event)]
+    picked = [original for original, event in kept if in_period(event)]
     totals: dict[Currency, Decimal] = defaultdict(Decimal)
     per_month: dict[tuple[YearMonth, Currency], Decimal] = defaultdict(Decimal)
     for event in chosen:
@@ -282,13 +309,39 @@ def analyze_income(
         by_ticker=_with_parts(
             _groups(chosen, lambda e: e.ticker, totals, count), income_parts(picked, mapping)
         ),
+        by_origin=_groups(picked, origin_of, totals, count),
+        by_code=_groups(picked, lambda e: e.ticker, totals, count),
+        available_codes=[
+            CodeOption(code, main)
+            for code, main in sorted(
+                {(e.ticker, mapping.get(e.ticker, e.ticker)) for e in originals}
+            )
+        ],
         available_kinds=sorted({e.kind.value for e in every}),
         available_classes=sorted({_class_of(e, classes) for e in every}),
         available_tickers=sorted({e.ticker for e in every}),
         available_sectors=sorted({sector_of(e) for e in every}),
         rolling_average=_rolling(filtered, months),
-        month_split=_month_split(chosen, key_of[split]) if split else [],
+        month_split=_split_months(split, chosen, picked, key_of, origin_of),
     )
+
+
+def _split_months(
+    split: Split | None,
+    chosen: Sequence[IncomeEvent],
+    picked: Sequence[IncomeEvent],
+    key_of: Mapping[str, Callable[[IncomeEvent], str]],
+    origin_of: Callable[[IncomeEvent], str],
+) -> list[MonthGroupAmount]:
+    """Mês a mês por classe, tipo ou setor (sobre os proventos juntados com o principal) ou
+    por origem e código (sobre os códigos originais, que o grupo apagaria)."""
+    if split is None:
+        return []
+    if split == "origin":
+        return _month_split(picked, origin_of)
+    if split == "code":
+        return _month_split(picked, lambda e: e.ticker)
+    return _month_split(chosen, key_of[split])
 
 
 def _with_parts(

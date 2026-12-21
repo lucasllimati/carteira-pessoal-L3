@@ -2,9 +2,9 @@
  * "Dividir por" da análise de proventos: transforma o que cada grupo pagou por mês (vem
  * somado da API) nas partes do gráfico empilhado, com a cor e a ordem de cada uma.
  *
- * - A cor segue o grupo, nunca a posição: classe e tipo têm cor fixa; o setor tem a da
- *   posição dele na lista completa de setores, que não muda ao trocar os filtros (só cede
- *   a vez quando há mais de 7 setores e duas cores coincidem).
+ * - A cor segue o grupo, nunca a posição: classe, tipo e origem (normal x subscrição) têm
+ *   cor fixa; o setor e o código têm a da posição dele na lista completa, que não muda ao
+ *   trocar os filtros (só cede a vez quando há mais de 7 e duas cores coincidem).
  * - Até 7 partes com cor própria; o resto vai para o cinza, junto em "Demais".
  */
 import type { IncomeAnalysis } from "./api";
@@ -19,6 +19,11 @@ const KIND_COLOR: Record<string, string> = {
   dividendo: "var(--cat-1)",
   jcp: "var(--cat-2)",
   rendimento: "var(--cat-3)",
+};
+/** Rendimento normal e de subscrição: duas cores vizinhas na paleta, sempre as mesmas. */
+const ORIGIN_COLOR: Record<string, string> = {
+  main: "var(--cat-1)",
+  subscription: "var(--cat-4)",
 };
 /** As classes do Tailwind precisam estar escritas por inteiro para entrar no CSS. */
 const BACKGROUND: Record<string, string> = {
@@ -54,7 +59,7 @@ function sectorColors(keys: string[], every: string[]): Map<string, string> {
 }
 
 export function splitParts(
-  data: Pick<IncomeAnalysis, "month_split" | "available_sectors">,
+  data: Pick<IncomeAnalysis, "month_split" | "available_sectors" | "available_codes">,
   split: IncomeSplit,
   currency: CurrencyCode,
   name: (key: string) => string,
@@ -67,10 +72,18 @@ export function splitParts(
   const keys = [...totals.entries()]
     .sort(([a, x], [b, y]) => (x === y ? (a < b ? -1 : 1) : x < y ? 1 : -1))
     .map(([key]) => key);
-  const sectors = split === "sector" ? sectorColors(keys, data.available_sectors) : null;
+  // Setor e código têm a cor da posição na lista completa, que não muda ao filtrar.
+  const every =
+    split === "sector"
+      ? data.available_sectors
+      : split === "code"
+        ? data.available_codes.map((option) => option.code)
+        : null;
+  const dynamic = every ? sectorColors(keys, every) : null;
   const colorOf = (key: string): string => {
-    if (sectors) return sectors.get(key) ?? OTHER;
-    const fixed: Record<string, string> = split === "class" ? CLASS_COLOR : KIND_COLOR;
+    if (dynamic) return dynamic.get(key) ?? OTHER;
+    const fixed: Record<string, string> =
+      split === "class" ? CLASS_COLOR : split === "origin" ? ORIGIN_COLOR : KIND_COLOR;
     return fixed[key] ?? OTHER;
   };
   const own = keys.filter((key) => colorOf(key) !== OTHER);

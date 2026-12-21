@@ -5,8 +5,11 @@
 
 export type PeriodPreset = "12m" | "year" | "last_year" | "all";
 
-/** Como dividir cada mês do gráfico. */
-export type IncomeSplit = "class" | "kind" | "sector";
+/**
+ * Como dividir cada mês do gráfico. `origin` separa o rendimento normal do de subscrição e
+ * `code` mostra cada código (KNRI11, KNRI12, KNRI13).
+ */
+export type IncomeSplit = "class" | "kind" | "sector" | "origin" | "code";
 
 export type IncomeFilterState = {
   start: string; // AAAA-MM
@@ -16,6 +19,8 @@ export type IncomeFilterState = {
   tickers: string[];
   /** Setor do cadastro (num FII, o tipo); texto vazio = sem setor. */
   sectors: string[];
+  /** Códigos como vieram (só KNRI13), antes de juntar o recibo com o principal. */
+  codes: string[];
   split: IncomeSplit | null;
 };
 
@@ -52,6 +57,7 @@ export function analysisQuery(filters: IncomeFilterState): string {
   for (const value of [...filters.classes].sort()) params.append("asset_class", value);
   for (const value of [...filters.tickers].sort()) params.append("ticker", value);
   for (const value of [...filters.sectors].sort()) params.append("sector", value);
+  for (const value of [...filters.codes].sort()) params.append("code", value);
   if (filters.split) params.set("split", filters.split);
   return params.toString();
 }

@@ -27,6 +27,8 @@ import { monthParts, rowsByMonth, splitParts } from "@/lib/income-split";
 import { Pulse } from "@/components/card";
 import { CARD } from "@/components/ui";
 import { partsText } from "@/lib/income-groups";
+import { codeChoices, hasSubscriptionCodes, originLabel, originSummary } from "@/lib/income-origin";
+import { SubscriptionNote } from "./subscription-note";
 import { count } from "@/lib/plural";
 
 const PERIODS: { value: PeriodPreset | "custom"; label: string }[] = [
@@ -36,11 +38,14 @@ const PERIODS: { value: PeriodPreset | "custom"; label: string }[] = [
   { value: "all", label: "Tudo" },
   { value: "custom", label: "Escolher" },
 ];
-const SPLITS: { value: IncomeSplit | null; label: string }[] = [
+const SPLITS: { value: IncomeSplit | null; label: string; needsSubscription?: boolean }[] = [
   { value: null, label: "Não dividir" },
   { value: "class", label: "Classe" },
   { value: "kind", label: "Tipo" },
   { value: "sector", label: "Setor" },
+  // Só quando há recibo ou direito agrupado com um fundo (ADR 0029).
+  { value: "origin", label: "Normal × subscrição", needsSubscription: true },
+  { value: "code", label: "Código", needsSubscription: true },
 ];
 const CHIP =
   "focus-visible:outline-brand rounded-full border px-3 py-1.5 text-sm focus-visible:outline-2";
@@ -63,7 +68,14 @@ type Loaded =
 const kindLabel = (key: string) => KIND_LABEL[key as IncomeKind] ?? key;
 const classLabel = (key: string) => CLASS_LABEL[key as AssetClass] ?? key;
 const sectorLabel = (key: string) => key || "Sem setor";
-const SPLIT_NAME = { class: classLabel, kind: kindLabel, sector: sectorLabel };
+const codeLabel = (key: string) => key;
+const SPLIT_NAME = {
+  class: classLabel,
+  kind: kindLabel,
+  sector: sectorLabel,
+  origin: originLabel,
+  code: codeLabel,
+};
 
 /**
  * Análise de proventos com filtros (tipo, classe, setor, ativo e período): os números, o
@@ -92,6 +104,8 @@ export function IncomeAnalysisCard({
   const [classes, setClasses] = useState<string[]>([]);
   const [tickers, setTickers] = useState<string[]>([]);
   const [sectors, setSectors] = useState<string[]>([]);
+  const [codes, setCodes] = useState<string[]>([]);
+  const [byCode, setByCode] = useState(false);
   const [split, setSplit] = useState<IncomeSplit | null>(null);
   const [loaded, setLoaded] = useState<Loaded>({ kind: "loading" });
   const [showAll, setShowAll] = useState(false);
@@ -99,7 +113,7 @@ export function IncomeAnalysisCard({
   const latest = useRef(0);
 
   const period = preset === "custom" ? custom : periodRange(preset, new Date(), firstIncome);
-  const filters: IncomeFilterState = { ...period, kinds, classes, tickers, sectors, split };
+  const filters: IncomeFilterState = { ...period, kinds, classes, tickers, sectors, codes, split };
   const query = analysisQuery(filters);
 
   useEffect(() => {
@@ -127,7 +141,8 @@ export function IncomeAnalysisCard({
   // Filtro trocado ou provento novo: os números na tela ainda são da consulta anterior.
   const updating =
     loaded.kind === "ready" && (loaded.query !== query || loaded.revision !== revision);
-  const filtered = kinds.length + classes.length + tickers.length + sectors.length > 0;
+  const filtered =
+    kinds.length + classes.length + tickers.length + sectors.length + codes.length > 0;
   const money = (value: string) => formatMoney(value, currency, hidden);
   const ofCurrency = <T extends { currency: string }>(items: T[]) =>
     items.filter((item) => item.currency === currency);
@@ -135,7 +150,15 @@ export function IncomeAnalysisCard({
   const total = data?.totals.find((t) => t.currency === currency);
   const months = useMemo(() => (data ? ofCurrency(data.by_month) : []), [data, currency]); // eslint-disable-line react-hooks/exhaustive-deps
   const best = amountStats(months.map((m) => ({ key: m.month, amount: m.amount })))?.best;
-  const byTicker = data ? ofCurrency(data.by_ticker) : [];
+  const hasGroups = data ? hasSubscriptionCodes(data.available_codes) : false;
+  // "Por ativo" com cada código à parte (KNRI11, KNRI12, KNRI13) em vez de juntos.
+  const byTicker = data ? ofCurrency(byCode && hasGroups ? data.by_code : data.by_ticker) : [];
+  const origin = data ? originSummary(data, currency) : null;
+  const codeOptions = data ? codeChoices(data.available_codes, tickers, codes) : [];
+  const receipts = new Set(
+    (data?.available_codes ?? []).filter((o) => o.code !== o.main).map((o) => o.code),
+  );
+  const codeName = (code: string) => (receipts.has(code) ? `${code} (subscrição)` : code);
   // Média móvel de 12 meses por mês (com os mesmos filtros, inclusive antes do período).
   const rollingOf = new Map(
     (data ? ofCurrency(data.rolling_average) : []).map((r) => [r.month, r]),
@@ -291,6 +314,7 @@ export function IncomeAnalysisCard({
                     setClasses([]);
                     setTickers([]);
                     setSectors([]);
+                    setCodes([]);
                   }}
                   className="text-brand text-sm font-medium underline underline-offset-2"
                 >
@@ -298,6 +322,13 @@ export function IncomeAnalysisCard({
                 </button>
               )}
             </div>
+            <ChipGroup
+              label="Código"
+              options={codeOptions}
+              chosen={codes}
+              name={codeName}
+              onToggle={(value) => setCodes(toggle(codes, value))}
+            />
           </>
         )}
       </div>
@@ -350,11 +381,21 @@ export function IncomeAnalysisCard({
             )}
           </dl>
 
+          {origin && (
+            <SubscriptionNote
+              summary={origin}
+              money={money}
+              hidden={hidden}
+              separated={split === "origin" || split === "code"}
+              onSeparate={() => setSplit("origin")}
+            />
+          )}
+
           <div className="flex flex-col gap-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-muted text-sm">Dividir por</span>
               <div role="group" aria-label="Dividir por" className="flex flex-wrap gap-1.5">
-                {SPLITS.map((option) => (
+                {SPLITS.filter((option) => !option.needsSubscription || hasGroups).map((option) => (
                   <button
                     key={option.label}
                     type="button"
@@ -436,6 +477,16 @@ export function IncomeAnalysisCard({
             />
           </div>
 
+          {hasGroups && (
+            <button
+              type="button"
+              aria-pressed={byCode}
+              onClick={() => setByCode(!byCode)}
+              className="text-brand self-start text-sm font-medium underline underline-offset-2"
+            >
+              {byCode ? "Juntar a subscrição com o fundo" : "Ver cada código à parte"}
+            </button>
+          )}
           <div
             role="region"
             tabIndex={0}
@@ -443,11 +494,13 @@ export function IncomeAnalysisCard({
             className="focus-visible:outline-brand relative overflow-x-auto rounded-md focus-visible:outline-2"
           >
             <table className="w-full min-w-[36rem] text-left text-sm">
-              <caption className="mb-2 text-left font-semibold">Por ativo</caption>
+              <caption className="mb-2 text-left font-semibold">
+                {byCode && hasGroups ? "Por código" : "Por ativo"}
+              </caption>
               <thead className="text-muted text-xs">
                 <tr>
                   <th scope="col" className="py-1 pr-3 font-medium">
-                    Ativo
+                    {byCode && hasGroups ? "Código" : "Ativo"}
                   </th>
                   <th scope="col" className="py-1 pr-3 text-right font-medium">
                     Total
@@ -467,7 +520,7 @@ export function IncomeAnalysisCard({
                 {(showAll ? byTicker : byTicker.slice(0, TICKERS_SHOWN)).map((group) => (
                   <tr key={group.key} className="border-line border-t">
                     <th scope="row" className="py-1.5 pr-3 font-semibold">
-                      {group.key}
+                      {byCode && hasGroups ? codeName(group.key) : group.key}
                       {partsText(group.key, group.parts, money) && (
                         <span className="text-muted block text-xs font-normal">
                           {partsText(group.key, group.parts, money)}
@@ -495,7 +548,9 @@ export function IncomeAnalysisCard({
               onClick={() => setShowAll(!showAll)}
               className="text-brand self-start text-sm font-medium underline underline-offset-2"
             >
-              {showAll ? "Mostrar menos" : `Ver os ${byTicker.length} ativos`}
+              {showAll
+                ? "Mostrar menos"
+                : `Ver os ${byTicker.length} ${byCode && hasGroups ? "códigos" : "ativos"}`}
             </button>
           )}
         </div>
