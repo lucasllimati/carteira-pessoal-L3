@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { Modal } from "@/components/modal";
-import { confirmIssue, type PortfolioIssue } from "@/lib/api";
+import { RevealGate } from "@/components/reveal-gate";
+import { TradeForm } from "@/components/trade-form";
+import { confirmIssue, setIncomeExDate, type PortfolioIssue } from "@/lib/api";
 import { formatDate, formatMonth, formatQuantity } from "@/lib/format";
 import {
   describeIssue,
@@ -43,6 +45,8 @@ export function AssetIssues({
   onFixed: () => Promise<void>;
 }) {
   const [joining, setJoining] = useState<PortfolioIssue | null>(null);
+  // Lançar a compra ou venda que falta, já com o ativo e a diferença.
+  const [adding, setAdding] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // "Está certo assim": guarda a confirmação de cada aviso e recarrega a tela.
@@ -164,6 +168,9 @@ export function AssetIssues({
                       {formatQuantity(first.held ?? "0", hidden)}
                     </p>
                     <p className="text-muted text-sm">{mismatchHint(run.difference, hidden)}</p>
+                    {run.count === 1 && (
+                      <ExDateForm issue={first} hidden={hidden} onSaved={onFixed} />
+                    )}
                     <div className="flex flex-wrap gap-x-4">
                       {first.income_id && (
                         <button
@@ -174,6 +181,15 @@ export function AssetIssues({
                           Ver o primeiro no histórico
                         </button>
                       )}
+                      <button
+                        type="button"
+                        onClick={() => setAdding(run.difference.replace("-", ""))}
+                        className={LINK}
+                      >
+                        {run.difference.startsWith("-")
+                          ? "Lançar a compra que falta"
+                          : "Lançar a venda que falta"}
+                      </button>
                       {run.issues.every((issue) => issue.fingerprint) && (
                         <button
                           type="button"
@@ -202,6 +218,20 @@ export function AssetIssues({
         &quot;Está certo&quot; esconde o aviso que você conferiu (na nota ou no extrato) até o
         lançamento mudar.
       </p>
+      <Modal open={adding !== null} onClose={() => setAdding(null)} title={`Lançar ${ticker}`} wide>
+        {adding !== null && (
+          <RevealGate hidden={hidden}>
+            <TradeForm
+              trade={null}
+              prefill={{ ticker, quantity: adding, unitPrice: null, currency: null }}
+              onSaved={async () => {
+                setAdding(null);
+                await onFixed();
+              }}
+            />
+          </RevealGate>
+        )}
+      </Modal>
       <Modal
         open={joining !== null}
         onClose={() => setJoining(null)}
@@ -219,5 +249,70 @@ export function AssetIssues({
         )}
       </Modal>
     </section>
+  );
+}
+
+/**
+ * A data com de um provento do extrato (o extrato da B3 só traz o pagamento): com ela, a
+ * conferência olha a posição na data certa. Cada pagamento tem a sua data com, por isso o
+ * formulário só aparece quando o trecho tem um pagamento só; nos trechos com vários, vale
+ * "Buscar proventos na B3" (traz a de cada um).
+ */
+function ExDateForm({
+  issue,
+  hidden,
+  onSaved,
+}: {
+  issue: PortfolioIssue;
+  hidden: boolean;
+  onSaved: () => Promise<void>;
+}) {
+  const [day, setDay] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  if (hidden || !issue.income_id || issue.ex_date) return null;
+  const id = issue.income_id;
+
+  const save = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!day) {
+      setMessage("Informe a data com.");
+      return;
+    }
+    setBusy(true);
+    setMessage(null);
+    try {
+      await setIncomeExDate(id, day);
+      await onSaved();
+    } catch (failure) {
+      setMessage(failure instanceof Error ? failure.message : "Não foi possível gravar.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form
+      onSubmit={save}
+      aria-label="Informar a data com"
+      className="mt-1 flex flex-wrap items-end gap-2"
+    >
+      <label className="flex flex-col gap-1 text-sm font-medium">
+        Data com
+        <input
+          type="date"
+          value={day}
+          max={issue.pay_date ?? undefined}
+          onChange={(event) => setDay(event.target.value)}
+          className="border-line bg-surface text-ink min-h-11 rounded-lg border px-3"
+        />
+      </label>
+      <button type="submit" disabled={busy} className={LINK}>
+        Salvar a data com
+      </button>
+      <p role="alert" className="basis-full text-sm font-semibold empty:hidden">
+        {message ?? ""}
+      </p>
+    </form>
   );
 }

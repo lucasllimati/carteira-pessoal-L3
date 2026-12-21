@@ -231,3 +231,43 @@ def test_export_keeps_the_per_share_value(api: TestClient) -> None:
 
     assert body["version"] == 43
     assert [row["per_share"] for row in body["income_events"]] == ["1.1"]
+
+
+TOTAL = {
+    "pay_date": "2020-06-15",
+    "ticker": "HGLG11",
+    "kind": "rendimento",
+    "amount": "11.00",
+    "quantity": "10",
+}
+
+
+def ex_date(api: TestClient, income_id: str, day: str) -> int:
+    url = f"/income/{income_id}/ex-date"
+    return api.put(url, json={"ex_date": day}, headers=WEB).status_code
+
+
+def test_the_ex_date_alone_can_be_set_on_a_received_income(api: TestClient) -> None:
+    """O extrato da B3 não traz a data com: a tela do ativo a informa sem mexer no resto."""
+    login_as(api, "ana@example.com")
+    buy(api)
+    made = api.post("/income", json=TOTAL, headers=WEB).json()["id"]
+
+    assert ex_date(api, made, "2020-05-29") == 204
+
+    (event,) = events(api)
+    assert (event["ex_date"], event["amount"], event["quantity"]) == ("2020-05-29", "11.00", "10")
+    assert ex_date(api, made, "2020-06-16") == 422  # depois do pagamento
+
+
+def test_the_ex_date_route_refuses_per_share_and_other_people(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    buy(api)
+    per_share = api.post("/income", json=PER_SHARE, headers=WEB).json()["id"]
+    total = api.post("/income", json={**TOTAL, "pay_date": "2020-07-15"}, headers=WEB).json()["id"]
+
+    assert ex_date(api, per_share, "2020-05-20") == 422
+    assert api.put(f"/income/{total}/ex-date", json={"ex_date": "2020-06-30"}).status_code == 403
+    login_as(api, "bia@example.com")
+    assert ex_date(api, total, "2020-06-30") == 404
+    assert ex_date(api, "nao-e-id", "2020-06-30") == 404

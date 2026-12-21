@@ -359,6 +359,33 @@ def update_income(  # noqa: PLR0917 - repositórios + dados da mudança
     audit.record(user_id, "income.updated", _income_summary(row, today))
 
 
+def set_ex_date(  # noqa: PLR0917 - repositórios + o provento e a data
+    income_repo: IncomeRepository,
+    ledger_repo: LedgerRepository,
+    audit: AuditRepository,
+    user_id: uuid.UUID,
+    event_id: uuid.UUID,
+    ex_date: date,
+) -> None:
+    """Só a data com de um provento recebido (o aviso de quantidade da tela do ativo: o
+    extrato da B3 não traz a data com). O resto do provento fica como está."""
+    row = income_repo.get(user_id, event_id)
+    if row is None:
+        raise IncomeNotFoundError("Provento não encontrado.")
+    if row.per_share is not None:
+        raise DomainError("Provento por cota: mude a data com em Editar, junto com o valor.")
+    if ex_date > row.pay_date:
+        raise DomainError("A data com não pode ser depois do pagamento.")
+    update_income(
+        income_repo,
+        ledger_repo,
+        audit,
+        user_id,
+        event_id,
+        replace(to_income_event(row), ex_date=ex_date),
+    )
+
+
 def delete_income(
     income_repo: IncomeRepository,
     ledger_repo: LedgerRepository,

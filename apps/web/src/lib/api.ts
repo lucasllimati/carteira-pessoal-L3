@@ -717,13 +717,10 @@ export const getPortfolioIssues = (quotes: boolean) =>
   request<PortfolioIssues>(`/portfolio/issues${quotes ? "?quotes=true" : ""}`);
 /** "Está certo assim": o aviso some até a negociação ou o provento mudar. */
 export const confirmIssue = (issue: PortfolioIssue) =>
-  request<void>("/portfolio/issues/confirm", {
-    method: "POST",
-    body: JSON.stringify({
-      kind: issue.kind,
-      ref_id: issue.income_id ?? issue.trade_id,
-      fingerprint: issue.fingerprint,
-    }),
+  postJson<void>("/portfolio/issues/confirm", {
+    kind: issue.kind,
+    ref_id: issue.income_id ?? issue.trade_id,
+    fingerprint: issue.fingerprint,
   });
 /** Desfaz as confirmações da carteira em uso: os avisos voltam. */
 export const clearIssueConfirmations = () =>
@@ -1025,6 +1022,13 @@ export const updateIncome = (id: string, input: IncomeInput) =>
   request<{ id: string }>(`/income/${encodeURIComponent(id)}`, {
     method: "PUT",
     body: JSON.stringify(input),
+    headers: { "Content-Type": "application/json" },
+  });
+/** Só a data com de um provento recebido (o extrato da B3 não a traz). */
+export const setIncomeExDate = (id: string, exDate: string) =>
+  request<void>(`/income/${encodeURIComponent(id)}/ex-date`, {
+    method: "PUT",
+    body: JSON.stringify({ ex_date: exDate }),
     headers: { "Content-Type": "application/json" },
   });
 export const deleteIncome = (id: string) =>

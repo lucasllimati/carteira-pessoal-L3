@@ -567,6 +567,39 @@ def update_income(  # noqa: PLR0917 - corpo, sessão e repositórios
     return CreatedOut(id=parsed)
 
 
+class ExDateIn(BaseModel):
+    ex_date: date
+
+
+@router.put(
+    "/{event_id}/ex-date",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_web_client)],
+)
+def set_ex_date(  # noqa: PLR0917 - corpo, sessão e repositórios
+    event_id: str,
+    body: ExDateIn,
+    user_id: CurrentUserId,
+    repo: Ledger,
+    income_repo: Income,
+    audit_repo: Audit,
+) -> Response:
+    """Só a data com de um provento recebido (o extrato da B3 não a traz)."""
+    try:
+        parsed = uuid.UUID(event_id)
+    except ValueError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, _NOT_FOUND) from None
+    try:
+        income_cases.set_ex_date(income_repo, repo, audit_repo, user_id, parsed, body.ex_date)
+    except income_cases.IncomeNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, _NOT_FOUND) from None
+    except income_cases.EstimatedIncomeError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from None
+    except DomainError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 _PROVIDER: B3IncomeProvider | None = None
 _PROVIDER_LOCK = threading.Lock()
 _ARITHMETIC = "Não foi possível calcular os proventos estimados."
