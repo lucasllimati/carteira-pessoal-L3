@@ -275,6 +275,14 @@ class TradeRow(_Timestamps, Base):
     # o lançamento limpa, para a versão nova ser conferida de novo.
     checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
+    @property
+    def valid_checked_at(self) -> datetime | None:
+        """A confirmação só vale para a versão conferida: a linha mudou depois (por qualquer
+        caminho, `updated_at` adiante), confere de novo."""
+        if self.checked_at is None or self.updated_at > self.checked_at:
+            return None
+        return self.checked_at
+
 
 # Valores aceitos nas colunas de enum (espelham os StrEnum do domínio).
 _ASSET_CLASSES = (

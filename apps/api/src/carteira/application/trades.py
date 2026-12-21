@@ -13,7 +13,7 @@
 import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
+from datetime import datetime
 
 from carteira.adapters.persistence.models import TradeRow
 from carteira.adapters.persistence.repositories import AuditRepository, LedgerRepository
@@ -80,7 +80,7 @@ def list_trades(repo: LedgerRepository, user_id: uuid.UUID) -> list[TradeView]:
             created_at=row.created_at,
             edited_at=row.edited_at,
             is_settlement_date=row.is_settlement_date,
-            checked_at=row.checked_at,
+            checked_at=row.valid_checked_at,
         )
         for row in repo.list_trade_rows(user_id)
     ]
@@ -214,9 +214,10 @@ def set_checked(
 ) -> None:
     """Marca a negociação como conferida na nota: o aviso de preço ou valor fora do padrão
     some da central. Desmarcar traz o aviso de volta. Não muda nada do cálculo."""
+    repo.lock_user(user_id)  # não corre com uma edição da mesma pessoa
     row = _row_or_raise(repo, user_id, trade_id)
     summary = f"{row.ticker} {_SIDE_LABEL[TradeSide(row.side)]} em {row.trade_date:%d/%m/%Y}"
-    if not repo.set_trade_checked(user_id, trade_id, datetime.now(UTC) if checked else None):
+    if not repo.set_trade_checked(user_id, trade_id, checked=checked):
         raise TradeNotFoundError("Lançamento não encontrado.")
     audit.record(user_id, "trade.checked" if checked else "trade.unchecked", summary)
 

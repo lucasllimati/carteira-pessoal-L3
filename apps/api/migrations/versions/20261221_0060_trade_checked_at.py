@@ -6,7 +6,9 @@ Create Date: 2026-12-21 10:00:00
 
 A trade whose price or value looks unusual raises an alert in the issues list. When the
 person checks it on the brokerage note and it is right, "Confirmar" stores the moment here
-and the alert goes away. Editing the trade clears it, so a changed trade is checked again.
+and the alert goes away. It counts only while updated_at is not later: any change to the
+trade afterwards (edit, brokerage note, date from another source, ticker change) brings
+the alert back.
 """
 
 from collections.abc import Sequence

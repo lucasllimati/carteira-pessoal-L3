@@ -298,3 +298,19 @@ def test_checking_a_trade_of_another_portfolio_is_not_found(
     )
 
     assert response.status_code == 404
+
+
+def test_a_change_outside_the_edit_form_also_brings_the_alert_back(
+    api: TestClient, history: FakeHistory
+) -> None:
+    # Nota de corretagem, data do pregão de outra fonte ou troca de código mudam a linha sem
+    # passar pela edição: a confirmação só vale para a versão conferida.
+    login(api)
+    wrong = wrong_price_trade(api)
+    assert api.post(f"/trades/{wrong}/checked", headers=WEB).status_code == 204
+    alias = api.put("/assets/aliases", json={"old": "ITSA4", "new": "ITSX4"}, headers=WEB)
+    assert alias.status_code == 200, alias.text
+
+    assert [i["trade_id"] for i in issues(api, "quotes=true")["items"]] == [wrong]  # type: ignore[union-attr]
+    [row] = [t for t in api.get("/trades", headers=WEB).json() if t["id"] == wrong]
+    assert row["checked_at"] is None

@@ -24,7 +24,7 @@ const ITEM = "bg-surface text-ink flex flex-col gap-1 rounded-xl px-4 py-3";
 
 /**
  * "Confirmar": a negociação está certa na nota, então o aviso de preço ou valor fora do
- * padrão some. Editar a negociação depois traz o aviso de volta.
+ * padrão some. Qualquer mudança depois na negociação (edição, nota) traz o aviso de volta.
  */
 function ConfirmTrade({ tradeId, onDone }: { tradeId: string; onDone: () => Promise<void> }) {
   const [busy, setBusy] = useState(false);

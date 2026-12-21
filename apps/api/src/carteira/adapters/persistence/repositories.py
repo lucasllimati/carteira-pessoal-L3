@@ -1007,15 +1007,16 @@ class LedgerRepository(_PortfolioScoped):
             .execution_options(synchronize_session=False)
         )
 
-    def set_trade_checked(
-        self, user_id: uuid.UUID, trade_id: uuid.UUID, checked_at: datetime | None
-    ) -> bool:
-        """Marca (ou desmarca, `None`) a negociação como conferida na nota. Falso quando
-        ela não é da pessoa e da carteira em uso."""
+    def set_trade_checked(self, user_id: uuid.UUID, trade_id: uuid.UUID, *, checked: bool) -> bool:
+        """Marca (ou desmarca) a negociação como conferida na nota. Falso quando ela não é
+        da pessoa e da carteira em uso. `checked_at` e `updated_at` recebem o mesmo `now()`
+        da transação: qualquer mudança depois (edição, nota de corretagem, data de outra
+        fonte, troca de código) põe `updated_at` adiante e a confirmação deixa de valer
+        (`TradeRow.is_checked`)."""
         result = self._session.execute(
             update(TradeRow)
             .where(self._owned(TradeRow, user_id), TradeRow.id == trade_id)
-            .values(checked_at=checked_at)
+            .values(checked_at=func.now() if checked else None, updated_at=func.now())
             .execution_options(synchronize_session=False)
         )
         return bool(result.rowcount)  # type: ignore[attr-defined]
