@@ -588,6 +588,7 @@ class AutoSyncOut(BaseModel):
     removed: int
     already: int
     without_position: int
+    dated: int = 0  # proventos do extrato que ganharam a data com
     upcoming: int
     ignored: int
     failed: list[str]
@@ -667,6 +668,7 @@ def auto_sync(  # noqa: PLR0917 - sessão, provedor, trava e data injetados
         removed=result.removed,
         already=result.already,
         without_position=result.without_position,
+        dated=result.dated,
         upcoming=result.upcoming,
         ignored=result.ignored,
         failed=result.failed,

@@ -8,6 +8,8 @@ export type AutoSyncResult = {
   without_position: number;
   upcoming: number;
   ignored: number;
+  /** Proventos do extrato que ganharam a data com do anúncio. */
+  dated?: number;
   failed: string[];
 };
 
@@ -38,6 +40,11 @@ export function syncMessage(result: AutoSyncResult): string {
     );
   }
   if (parts.length === 0) parts.push("Nenhum provento novo.");
+  if ((result.dated ?? 0) > 0) {
+    parts.push(
+      `${count(result.dated ?? 0, "provento do extrato ganhou", "proventos do extrato ganharam")} a data com da B3: a conferência de quantidade passa a usar essa data.`,
+    );
+  }
   if (result.already > 0) {
     parts.push(
       result.already === 1

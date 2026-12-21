@@ -44,4 +44,9 @@ describe("syncMessage", () => {
       "Nenhum provento novo. A B3 não respondeu para HGLG e ITSA agora. Tente mais tarde ou importe o Excel de Movimentação.",
     );
   });
+  it("conta os proventos do extrato que ganharam a data com", () => {
+    expect(syncMessage({ ...base, dated: 2 })).toBe(
+      "Nenhum provento novo. 2 proventos do extrato ganharam a data com da B3: a conferência de quantidade passa a usar essa data.",
+    );
+  });
 });
