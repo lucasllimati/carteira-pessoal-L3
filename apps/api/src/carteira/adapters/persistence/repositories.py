@@ -78,7 +78,7 @@ from carteira.adapters.persistence.models import (
 )
 from carteira.domain.holdings import HoldingEntry, HoldingEntryKind
 from carteira.domain.income import IncomeEvent, IncomeKind
-from carteira.domain.income_auto import Announcement
+from carteira.domain.income_auto import Announcement, RealIncome
 from carteira.domain.ledger import (
     CorporateEvent,
     CorporateEventKind,
@@ -2212,6 +2212,44 @@ class IncomeRepository(_PortfolioScoped):
         for obj in list(self._session.identity_map.values()):
             if isinstance(obj, IncomeEventRow) and obj.id in ids:
                 self._session.expire(obj)
+
+    def without_record_date(self, user_id: uuid.UUID) -> list[RealIncome[uuid.UUID]]:
+        """Proventos reais (do extrato ou manuais) sem a data com, para buscá-la nos
+        anúncios da B3."""
+        rows = self._session.execute(
+            select(
+                IncomeEventRow.id,
+                IncomeEventRow.ticker,
+                IncomeEventRow.kind,
+                IncomeEventRow.pay_date,
+            ).where(
+                self._owned(IncomeEventRow, user_id),
+                IncomeEventRow.origin != "auto",
+                IncomeEventRow.ex_date.is_(None),
+            )
+        )
+        return [RealIncome(r.id, r.ticker, IncomeKind(r.kind), r.pay_date) for r in rows]
+
+    def save_record_dates(self, user_id: uuid.UUID, found: Sequence[tuple[uuid.UUID, date]]) -> int:
+        """Grava a data com achada, num UPDATE em lote por id. Só em provento real da pessoa
+        e da carteira que ainda não tem a data: a que a pessoa informou nunca é trocada (as
+        datas vêm de `record_dates`, nunca depois do pagamento)."""
+        if not found:
+            return 0
+        self._session.execute(
+            update(IncomeEventRow).where(
+                self._owned(IncomeEventRow, user_id),
+                IncomeEventRow.origin != "auto",
+                IncomeEventRow.ex_date.is_(None),
+            ),
+            [{"id": row_id, "ex_date": day} for row_id, day in found],
+            execution_options={"synchronize_session": None},
+        )
+        ids = {row_id for row_id, _ in found}
+        for obj in list(self._session.identity_map.values()):
+            if isinstance(obj, IncomeEventRow) and obj.id in ids:
+                self._session.expire(obj)
+        return len(ids)
 
     def delete_ids(self, user_id: uuid.UUID, ids: Sequence[uuid.UUID]) -> int:
         """Apaga estimados pelo id (o anúncio mudou ou a posição sumiu). Quantos."""
