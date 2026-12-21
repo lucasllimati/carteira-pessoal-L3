@@ -36,3 +36,13 @@
 ## Atualização de 21/12/2026
 
 O agrupamento também vale na tela do ativo: o histórico e o cartão de proventos do principal incluem o rendimento dos códigos ligados, marcado como "Rendimento de subscrição (HGLG13)". A conferência de quantidade do provento de um recibo ou direito usa os recibos que a pessoa tinha (posição de direitos, ADR 0030), não o ledger, então o pro rata pago antes da conversão não vira aviso. Continua valendo: cada código segue separado no extrato, na posição, no IR e no IRPF.
+
+## Atualização de 21/12/2026: a subscrição à parte na análise
+
+Juntar o recibo com o fundo esconde quanto veio de cada um. Na análise de proventos a pessoa passa a ver os dois sem desfazer o grupo:
+
+- **Normal x subscrição:** `by_origin` divide o período em `main` (o código principal) e `subscription` (os outros códigos do grupo). O total do fundo continua somado. Sem grupo, tudo é normal.
+- **Por código:** `by_code` e `split=code` mostram cada código (KNRI11, KNRI12, KNRI13), mês a mês e no período.
+- **Filtro por código:** `code=KNRI13` olha o código como veio, antes de juntar com o principal. Vale junto com o filtro de ativo, que olha o principal. A média móvel e os totais seguem o filtro.
+- **Tela:** o bloco "Rendimento normal e de subscrição" aparece quando há subscrição no período; "Dividir por" ganha "Normal × subscrição" e "Código" só quando algum código está agrupado; os botões de código aparecem para o ativo escolhido; "Por ativo" pode virar "Por código".
+- **Sem mudança no extrato, na posição, no IR e no IRPF:** continuam pelo código original. Só a análise ganhou a quebra.

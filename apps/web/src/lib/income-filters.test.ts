@@ -29,6 +29,7 @@ describe("analysisQuery", () => {
       classes: [],
       tickers: ["ITSA4"],
       sectors: [],
+      codes: [],
       split: null,
     });
 
@@ -43,10 +44,28 @@ describe("analysisQuery", () => {
       classes: [],
       tickers: [],
       sectors: ["Tijolo", ""],
+      codes: [],
       split: "sector",
     });
 
     expect(query).toBe("start=2026-01&end=2026-03&sector=&sector=Tijolo&split=sector");
+  });
+
+  it("leva o código do recibo e a divisão por origem", () => {
+    const query = analysisQuery({
+      start: "2026-01",
+      end: "2026-03",
+      kinds: [],
+      classes: [],
+      tickers: ["KNRI11"],
+      sectors: [],
+      codes: ["KNRI13", "KNRI12"],
+      split: "origin",
+    });
+
+    expect(query).toBe(
+      "start=2026-01&end=2026-03&ticker=KNRI11&code=KNRI12&code=KNRI13&split=origin",
+    );
   });
 });
 

@@ -14,7 +14,18 @@ const parts = (
   rows: ReturnType<typeof row>[],
   split: IncomeSplit,
   available_sectors: string[] = [],
-) => splitParts({ month_split: rows, available_sectors }, split, "BRL", name);
+  codes: string[] = [],
+) =>
+  splitParts(
+    {
+      month_split: rows,
+      available_sectors,
+      available_codes: codes.map((code) => ({ code, main: code })),
+    },
+    split,
+    "BRL",
+    name,
+  );
 
 describe("splitParts", () => {
   it("classe tem a cor fixa dela, na ordem da paleta, e só a moeda escolhida entra", () => {
@@ -44,6 +55,32 @@ describe("splitParts", () => {
 
     expect(all.map((p) => p.label)).toEqual(["Sem setor", "Energia", "Papel", "Tijolo"]);
     expect(onlyBricks[0].colorClass).toBe(all[3].colorClass);
+  });
+
+  it("normal e subscrição têm cor fixa, mesmo quando só uma delas aparece", () => {
+    const both = parts(
+      [row("2026-01", "subscription", "2.00"), row("2026-01", "main", "10.00")],
+      "origin",
+    );
+    const onlyReceipt = parts([row("2026-01", "subscription", "2.00")], "origin");
+
+    expect(both.map((p) => p.keys[0])).toEqual(["main", "subscription"]);
+    expect(onlyReceipt[0].colorClass).toBe(both[1].colorClass);
+    expect(both[0].colorClass).not.toBe(both[1].colorClass);
+  });
+
+  it("o código mantém a cor da posição na lista completa de códigos", () => {
+    const every = ["KNRI11", "KNRI12", "KNRI13"];
+    const all = parts(
+      every.map((key) => row("2026-01", key, "10.00")),
+      "code",
+      [],
+      every,
+    );
+    const onlyThird = parts([row("2026-01", "KNRI13", "10.00")], "code", [], every);
+
+    expect(all).toHaveLength(3);
+    expect(onlyThird[0].colorClass).toBe(all.find((p) => p.keys[0] === "KNRI13")?.colorClass);
   });
 
   it("com mais de 7 setores, os menores viram Demais e nenhuma cor se repete", () => {

@@ -189,3 +189,69 @@ def test_the_export_has_the_groups_made_by_hand(api: TestClient) -> None:
 
     assert exported["version"] == 43
     assert exported["asset_groups"] == [{"ticker": "XPTO11", "parent": "ABCD11"}]
+
+
+def analysis(api: TestClient, query: str = "") -> dict[str, Any]:
+    body: dict[str, Any] = api.get(
+        f"/income/analysis?start=2026-01&end=2026-03{query}", headers=WEB
+    ).json()
+    return body
+
+
+def test_the_analysis_separates_normal_and_subscription_income(api: TestClient) -> None:
+    sign_up(api)
+
+    body = analysis(api, "&ticker=HGLG11")
+
+    origin = {item["key"]: item for item in body["by_origin"]}
+    assert (origin["main"]["total"], origin["subscription"]["total"]) == ("30.00", "8.40")
+    assert body["totals"][0]["total"] == "38.40"  # o total do fundo segue com a subscrição
+    assert {item["key"]: item["total"] for item in body["by_code"]} == {
+        "HGLG11": "30.00",
+        "HGLG13": "8.40",
+    }
+    assert {(o["code"], o["main"]) for o in body["available_codes"]} >= {
+        ("HGLG11", "HGLG11"),
+        ("HGLG13", "HGLG11"),
+    }
+
+
+def test_the_analysis_can_show_only_one_code_of_the_fund(api: TestClient) -> None:
+    sign_up(api)
+
+    body = analysis(api, "&ticker=HGLG11&code=hglg13&split=origin")
+
+    assert body["totals"][0]["total"] == "8.40"
+    assert [(m["month"], m["key"], m["amount"]) for m in body["month_split"]] == [
+        ("2026-02", "subscription", "8.40")
+    ]
+    # As opções não somem ao filtrar: dá para trocar de código.
+    assert {o["code"] for o in body["available_codes"]} >= {"HGLG11", "HGLG13"}
+    by_code = analysis(api, "&ticker=HGLG11&split=code")["month_split"]
+    assert {(m["month"], m["key"]) for m in by_code} == {
+        ("2026-01", "HGLG11"),
+        ("2026-02", "HGLG13"),
+    }
+
+
+def test_kept_apart_the_receipt_is_normal_income_again(api: TestClient) -> None:
+    sign_up(api)
+    assert group(api, "HGLG13", "HGLG13").status_code == 200
+
+    body = analysis(api)
+
+    assert {item["key"] for item in body["by_origin"]} == {"main"}
+
+
+def test_the_code_filter_never_reaches_someone_elses_income(api: TestClient) -> None:
+    sign_up(api)
+    sign_up(api, "bia@example.com")
+    api.cookies.clear()
+    body = {"email": "carla@example.com", "password": PASSWORD}
+    assert api.post("/auth/register", json=body, headers=WEB).status_code == 201
+
+    result = analysis(api, "&code=HGLG13&split=code")
+
+    assert (result["totals"], result["by_origin"], result["month_split"]) == ([], [], [])
+    assert result["available_codes"] == []
+    assert api.get("/income/analysis?code=" + "x" * 40, headers=WEB).status_code == 422

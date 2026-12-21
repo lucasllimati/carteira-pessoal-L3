@@ -142,6 +142,11 @@ def test_the_average_is_rounded_half_even_only_at_the_edge(api: TestClient) -> N
         "split=ticker",
         "sector=" + "A" * 61,
         "&".join(["sector=Papel"] * 51),
+        "&".join(["code=KNRI13"] * 51),
+        "code=" + "A" * 13,
+        "code=",
+        "code=%20",
+        "split=outro",
     ],
 )
 def test_filter_values_are_validated(api: TestClient, query: str) -> None:

@@ -263,3 +263,121 @@ def test_the_split_respects_the_filters_and_is_empty_when_not_asked() -> None:
         ("2026-02", "Tijolo", Decimal("30.00")),
     ]
     assert analyze_income(EVENTS, CLASSES, period()).month_split == []
+
+
+# --- Subscrição junto do principal (ADR 0029): normal x subscrição e por código -------------
+
+KNRI = {"KNRI11": AssetClass.FIIS, "KNRI13": AssetClass.FIIS, "KNRI12": AssetClass.FIIS}
+GROUPS = {"KNRI13": "KNRI11", "KNRI12": "KNRI11"}
+KNRI_EVENTS = [
+    event("2026-01-14", "KNRI11", IncomeKind.FII_INCOME, "10.00"),
+    event("2026-01-14", "KNRI13", IncomeKind.FII_INCOME, "2.00"),
+    event("2026-02-13", "KNRI11", IncomeKind.FII_INCOME, "10.00"),
+    event("2026-02-13", "KNRI13", IncomeKind.FII_INCOME, "3.00"),
+    event("2026-02-13", "KNRI12", IncomeKind.FII_INCOME, "1.00"),
+    event("2026-03-13", "KNRI11", IncomeKind.FII_INCOME, "10.00"),
+]
+
+
+def test_the_total_of_the_fund_still_counts_the_subscription() -> None:
+    result = analyze_income(KNRI_EVENTS, KNRI, period(), groups=GROUPS)
+
+    assert result.totals[BRL].total == Money(Decimal("36.00"), BRL)
+    assert [g.key for g in result.by_ticker] == ["KNRI11"]
+
+
+def test_the_period_is_split_between_normal_and_subscription_income() -> None:
+    result = analyze_income(KNRI_EVENTS, KNRI, period(), groups=GROUPS)
+
+    by_origin = {g.key: g for g in result.by_origin}
+    assert by_origin["main"].total == Money(Decimal("30.00"), BRL)
+    assert by_origin["subscription"].total == Money(Decimal("6.00"), BRL)
+    assert by_origin["subscription"].months_paid == 2
+    assert by_origin["main"].months_paid == 3
+    assert by_origin["subscription"].share.quantize(Decimal("0.0001")) == Decimal("0.1667")
+
+
+def test_without_groups_everything_is_normal_income() -> None:
+    result = analyze_income(KNRI_EVENTS, KNRI, period())
+
+    assert [(g.key, g.total.amount) for g in result.by_origin] == [("main", Decimal("36.00"))]
+    assert [(g.key, g.total.amount) for g in result.by_code] == [
+        ("KNRI11", Decimal("30.00")),
+        ("KNRI13", Decimal("5.00")),
+        ("KNRI12", Decimal("1.00")),
+    ]
+
+
+def test_each_code_of_the_group_has_its_own_total() -> None:
+    result = analyze_income(KNRI_EVENTS, KNRI, period(), groups=GROUPS)
+
+    assert [(g.key, g.total.amount, g.months_paid) for g in result.by_code] == [
+        ("KNRI11", Decimal("30.00"), 3),
+        ("KNRI13", Decimal("5.00"), 2),
+        ("KNRI12", Decimal("1.00"), 1),
+    ]
+
+
+@pytest.mark.parametrize("split", ["origin", "code"])
+def test_the_split_by_origin_or_code_adds_up_to_each_month(split: income_analysis.Split) -> None:
+    result = analyze_income(KNRI_EVENTS, KNRI, period(), split=split, groups=GROUPS)
+
+    for month in result.by_month:
+        parts = [p.amount.amount for p in result.month_split if p.month == month.month]
+        assert sum(parts, Decimal(0)) == month.amount.amount
+
+
+def test_the_origin_split_shows_normal_and_subscription_month_by_month() -> None:
+    result = analyze_income(KNRI_EVENTS, KNRI, period(), split="origin", groups=GROUPS)
+
+    assert [(str(m.month), m.key, m.amount.amount) for m in result.month_split] == [
+        ("2026-01", "main", Decimal("10.00")),
+        ("2026-01", "subscription", Decimal("2.00")),
+        ("2026-02", "main", Decimal("10.00")),
+        ("2026-02", "subscription", Decimal("4.00")),
+        ("2026-03", "main", Decimal("10.00")),
+    ]
+
+
+def test_filtering_by_code_keeps_only_that_receipt() -> None:
+    result = analyze_income(
+        KNRI_EVENTS, KNRI, period(codes=frozenset({"KNRI13"})), split="code", groups=GROUPS
+    )
+
+    assert result.totals[BRL].total == Money(Decimal("5.00"), BRL)
+    assert [(g.key, g.total.amount) for g in result.by_origin] == [
+        ("subscription", Decimal("5.00"))
+    ]
+    assert [(str(m.month), m.key, m.amount.amount) for m in result.month_split] == [
+        ("2026-01", "KNRI13", Decimal("2.00")),
+        ("2026-02", "KNRI13", Decimal("3.00")),
+    ]
+    # O filtro por ativo (o principal) segue valendo junto com o do código.
+    other = analyze_income(
+        KNRI_EVENTS,
+        KNRI,
+        period(codes=frozenset({"KNRI13"}), tickers=frozenset({"ITSA4"})),
+        groups=GROUPS,
+    )
+    assert other.totals == {}
+
+
+def test_the_code_choices_keep_every_code_when_filtering() -> None:
+    result = analyze_income(KNRI_EVENTS, KNRI, period(codes=frozenset({"KNRI13"})), groups=GROUPS)
+
+    assert [(o.code, o.main) for o in result.available_codes] == [
+        ("KNRI11", "KNRI11"),
+        ("KNRI12", "KNRI11"),
+        ("KNRI13", "KNRI11"),
+    ]
+
+
+def test_the_rolling_average_follows_the_code_filter() -> None:
+    result = analyze_income(KNRI_EVENTS, KNRI, period(codes=frozenset({"KNRI13"})), groups=GROUPS)
+
+    cents = Decimal("0.01")
+    assert [(str(r.month), r.amount.amount.quantize(cents)) for r in result.rolling_average] == [
+        ("2026-01", Decimal("2.00")),
+        ("2026-02", Decimal("2.50")),
+        ("2026-03", Decimal("1.67")),
+    ]

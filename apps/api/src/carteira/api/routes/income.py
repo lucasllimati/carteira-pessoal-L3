@@ -266,6 +266,11 @@ class GroupOut(BaseModel):
     parts: list[CodePartOut] = []  # só por ativo, num grupo de códigos (ADR 0029)
 
 
+class CodeOptionOut(BaseModel):
+    code: str
+    main: str  # o principal em que o código conta (o mesmo, se não é agrupado)
+
+
 class RollingOut(BaseModel):
     month: str
     currency: str
@@ -295,6 +300,11 @@ class AnalysisOut(BaseModel):
     available_classes: list[str]
     available_sectors: list[str]
     available_tickers: list[str]
+    # Subscrição à parte (ADR 0029): o período em normal (`main`) e subscrição
+    # (`subscription`), quanto cada código pagou e os códigos que têm provento.
+    by_origin: list[GroupOut]
+    by_code: list[GroupOut]
+    available_codes: list[CodeOptionOut]
     # Média móvel de 12 meses de cada mês do período (meses antes do primeiro provento
     # ficam de fora); `months` < 12 no começo do histórico.
     rolling_average: list[RollingOut]
@@ -338,11 +348,14 @@ def analysis(  # noqa: PLR0917 - repositórios e os filtros da consulta
     asset_class: Annotated[list[ClassName], Query(max_length=50)] = [],  # noqa: B006
     ticker: Annotated[list[TickerFilter], Query(max_length=50)] = [],  # noqa: B006
     sector: Annotated[list[SectorFilter], Query(max_length=50)] = [],  # noqa: B006
+    code: Annotated[list[TickerFilter], Query(max_length=50)] = [],  # noqa: B006
     split: analysis_cases.Split | None = None,
 ) -> AnalysisOut:
     """Proventos da carteira em uso com filtros (período AAAA-MM, tipo, classe, setor,
     ativo): totais e média mensal do período, mês a mês e agrupamentos. `split` divide cada
-    mês por classe, tipo ou setor. Padrão: últimos 12 meses."""
+    mês por classe, tipo, setor, origem (normal x subscrição) ou código. `code` filtra pelo
+    código como veio (só KNRI13), antes de juntar o recibo com o principal. Padrão: últimos
+    12 meses."""
     first, last = analysis_cases.default_period(today)
     filters = analysis_cases.IncomeFilters(
         _month_param(start, first),
@@ -351,6 +364,7 @@ def analysis(  # noqa: PLR0917 - repositórios e os filtros da consulta
         classes=frozenset(asset_class),
         tickers=frozenset(t.upper() for t in ticker),
         sectors=frozenset(sector),
+        codes=frozenset(t.upper() for t in code),
     )
     try:
         events = [view.event for view in income_cases.list_income(income_repo, repo, user_id)]
@@ -395,6 +409,9 @@ def analysis(  # noqa: PLR0917 - repositórios e os filtros da consulta
         available_classes=result.available_classes,
         available_sectors=result.available_sectors,
         available_tickers=result.available_tickers,
+        by_origin=[_group_out(g) for g in result.by_origin],
+        by_code=[_group_out(g) for g in result.by_code],
+        available_codes=[CodeOptionOut(code=o.code, main=o.main) for o in result.available_codes],
         rolling_average=[
             RollingOut(
                 month=str(r.month),
