@@ -8,8 +8,10 @@ import pytest
 from carteira.domain.income import IncomeKind
 from carteira.domain.income_auto import (
     Announcement,
+    RealIncome,
     estimate,
     jcp_approvals,
+    record_dates,
     ticker_from_isin,
     without_real,
 )
@@ -196,3 +198,75 @@ def test_one_approval_per_jcp_payment() -> None:
     assert jcp_approvals(same_year) == [("ITSA4", date(2026, 3, 2), date(2026, 1, 5))]
     assert jcp_approvals(two_years) == []
     assert jcp_approvals(other) == []
+
+
+def announced(
+    kind: IncomeKind, com: date, pay: date = date(2022, 9, 30), ticker: str = "AESB3"
+) -> Announcement:
+    return Announcement(
+        ticker=ticker,
+        kind=kind,
+        rate=Decimal("0.107445"),
+        com_date=com,
+        pay_date=pay,
+        approved_on=None,
+        source_ref=f"X|{com}|{pay}|{kind}",
+    )
+
+
+def test_an_imported_income_takes_the_com_date_of_its_announcement() -> None:
+    """O extrato da B3 só traz o pagamento: a data com vem do anúncio do mesmo ativo,
+    tipo e pagamento."""
+    real = [RealIncome("a", "AESB3", IncomeKind.DIVIDEND, date(2022, 9, 30))]
+    found = record_dates(real, [announced(IncomeKind.DIVIDEND, date(2022, 8, 9))])
+
+    assert found == [("a", date(2022, 8, 9))]
+
+
+def test_two_com_dates_for_the_same_payment_are_left_alone() -> None:
+    real = [RealIncome("a", "AESB3", IncomeKind.DIVIDEND, date(2022, 9, 30))]
+    found = record_dates(
+        real,
+        [
+            announced(IncomeKind.DIVIDEND, date(2022, 8, 9)),
+            announced(IncomeKind.DIVIDEND, date(2022, 8, 20)),
+        ],
+    )
+
+    assert found == []
+
+
+def test_the_kind_must_match_when_it_tells_the_announcements_apart() -> None:
+    real = [RealIncome("a", "ITSA4", IncomeKind.JCP, date(2022, 9, 30))]
+    found = record_dates(
+        real,
+        [
+            announced(IncomeKind.DIVIDEND, date(2022, 8, 9), ticker="ITSA4"),
+            announced(IncomeKind.JCP, date(2022, 8, 20), ticker="ITSA4"),
+        ],
+    )
+
+    assert found == [("a", date(2022, 8, 20))]
+
+
+def test_a_kind_named_differently_still_matches_a_single_com_date() -> None:
+    """O extrato chama de "Rendimento" o que a B3 anuncia como dividendo (e vice-versa):
+    com um único anúncio no pagamento, a data com vale."""
+    real = [RealIncome("a", "AESB3", IncomeKind.FII_INCOME, date(2022, 9, 30))]
+
+    assert record_dates(real, [announced(IncomeKind.DIVIDEND, date(2022, 8, 9))]) == [
+        ("a", date(2022, 8, 9))
+    ]
+
+
+def test_another_asset_or_payment_never_lends_its_com_date() -> None:
+    real = [RealIncome("a", "AESB3", IncomeKind.DIVIDEND, date(2022, 9, 30))]
+    found = record_dates(
+        real,
+        [
+            announced(IncomeKind.DIVIDEND, date(2022, 8, 9), ticker="AESB4"),
+            announced(IncomeKind.DIVIDEND, date(2022, 8, 9), pay=date(2022, 10, 3)),
+        ],
+    )
+
+    assert found == []
