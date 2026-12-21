@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.96.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.95.0...v1.96.0) (2026-12-21)
+
+
+### Features
+
+* **tax:** aluguel de ações no IR anual, para quem emprestou (dúvida 23) ([3aa1e74](https://github.com/lucasllimati/carteira-pessoal-L3/commit/3aa1e74137cfb64a87ff43359c3fdab8a5d4c800))
+
 ## [1.95.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.94.0...v1.95.0) (2026-12-21)
 
 
