@@ -31,3 +31,15 @@ Quem aumenta as compras espera ver os proventos crescerem juntos. Isso não acon
 - Um ativo comprado depois precisa de uma nova conferência para trazer os proventos dele.
 - No exterior e nos JCP, o estimado pode ser maior que o recebido.
 - O check do banco passa a aceitar `per_share` no estimado (migração 0048). O downgrade apaga esses estimados, que se refazem com um clique.
+
+## Acréscimo de 2026-12-21: uma busca só e a data com dos lançamentos reais
+
+- **Uma busca só.** "Buscar proventos" faz a B3 primeiro (ADR 0011) e, no mesmo clique, o Yahoo para o que a B3 não cobre (exterior, BDRs, papéis antigos). Como a B3 já guardou os estimados, o Yahoo só lista como faltando o que a B3 não trouxe. A B3 falhar não impede o Yahoo. O opt-in continua sendo o clique, e só saem os códigos dos ativos.
+- **Data com dos lançamentos reais** (`dated`, terceira opção ao lado de `add_missing` e `fix`). O extrato da B3 traz só o pagamento; o Yahoo traz a data-ex e a data com é o último pregão antes dela. Para cada lançamento real (extrato ou à mão) sem data com, `propose_dates` procura a data-ex em que a posição na véspera vezes o valor por ação dá o valor lançado, na tolerância da conferência. Só propõe quando:
+  - **uma única** data-ex da janela de pagamento (31 dias num FII, 120 no resto) explica o valor;
+  - nenhum outro pagamento disputa essa data-ex, nem ela já pertence a um lançamento com data com.
+- **Por que o valor escolhe a data:** quem pagou 411 cotas e tem 462 no dia do pagamento (compra depois da data com) só bate com a data-ex em que a posição era 411. Valores iguais em meses seguidos, JCP líquido do IR e retenção no exterior não fecham com um só candidato: não se propõe nada, e a pessoa informa a data à mão.
+- **O que muda:** só a data com. Valor, pagamento, imposto retido e origem ficam. É o único caso em que o Yahoo escreve num lançamento real, e só a pedido, linha a linha, com o antes e o depois.
+- **O cliente não escolhe a data:** o corpo leva cada id com a data com que a pessoa viu (`dated: [{id, com_date}]`, separado de `add_missing` e `fix`); o servidor recalcula as propostas com os dados de agora (sob a trava da pessoa) e grava a **dele**, só se for igual à vista e só com todos os lançamentos do pagamento. Se o lançamento mudou desde a conferência, nada é gravado nele. Id de outra pessoa ou carteira, já datado ou por cota é ignorado (`dated: 0`, sem diferença de resposta para id inexistente).
+- **Mostrar a data-ex:** a tela mostra a data-ex ao lado da data com, porque é a data que as fontes e os sites de proventos mostram.
+- **Descartado:** trocar o pagamento ou o valor pelo do Yahoo (o extrato é o que entrou na conta); propor pela data de pagamento sem o valor (palpite, como no total fixo).

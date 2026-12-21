@@ -14,6 +14,11 @@ ler e comparar de novo antes de gravar (o que mudou no intervalo entra na conta)
 - **Total fixo** (`fix`): só os lançamentos que a pessoa escolheu, e só se ainda forem
   corrigíveis (`CheckItem.fix_id`: rendimento de FII lançado à mão só com o total, com par
   certo e valor diferente). O do extrato e o que já é por cota nunca mudam aqui.
+- **Data com** (`dated`: id e a data com que a pessoa viu): os lançamentos reais sem ela que a
+  pessoa escolheu e que ainda têm a **mesma** proposta (`DateChange`, recalculada aqui com
+  os dados de agora). Se o lançamento mudou desde a conferência e a proposta é outra (ou
+  deixou de existir), nada é gravado nele. O pagamento é aceito inteiro (todos os ids) ou
+  nenhum. Só a data com muda: valor, pagamento, bruto e origem ficam como estão.
 """
 
 import uuid
@@ -26,11 +31,12 @@ from carteira.adapters.persistence.repositories import (
     AssetRepository,
     IncomeRepository,
     LedgerRepository,
+    to_income_event,
 )
 from carteira.application.allocation import resolve_classes
 from carteira.application.dedupe import b3_com_key, yahoo_key
 from carteira.application.income import change_rows
-from carteira.application.income_check import CheckInput, Dividends, compare
+from carteira.application.income_check import CheckInput, DateChange, Dividends, compare
 from carteira.application.limits import (
     MAX_HISTORY_INCOME_PER_USER,
     MAX_INCOME_PER_USER,
@@ -50,12 +56,13 @@ class ApplyResult:
     created: int = 0  # estimados novos
     removed: int = 0  # estimados que perderam o sentido
     corrected: int = 0  # lançados à mão que passaram a ser por cota
+    dated: int = 0  # lançamentos reais que ganharam a data com
     failed: list[str] = field(default_factory=list)  # sem resposta agora: nada mudou
     skipped: list[str] = field(default_factory=list)  # além do teto de ativos
 
     @property
     def changed(self) -> bool:
-        return bool(self.created or self.removed or self.corrected)
+        return bool(self.created or self.removed or self.corrected or self.dated)
 
 
 @dataclass(frozen=True, slots=True)
@@ -130,6 +137,36 @@ def _reconcile(
     return created, removed
 
 
+def _complete(
+    stores: Stores,
+    user_id: uuid.UUID,
+    changes: Sequence[DateChange],
+    chosen: Mapping[uuid.UUID, date],
+) -> int:
+    """Só a data com dos escolhidos cuja proposta de agora é a que a pessoa viu, com todos
+    os lançamentos do pagamento. O que mudou desde a conferência (já datado, por cota, outro
+    valor ou pagamento, outra data) fica como está."""
+    wanted = {
+        id_: change
+        for change in changes
+        if all(chosen.get(id_) == change.com_date for id_ in change.ids)
+        for id_ in change.ids
+    }
+    if not wanted:
+        return 0
+    edits: list[tuple[IncomeEventRow, IncomeEvent]] = []
+    for row in stores.income.list_rows(user_id):
+        change = wanted.get(row.id)
+        if change is None or row.ex_date is not None or row.per_share is not None:
+            continue
+        if row.origin == "auto" or change.com_date > row.pay_date:
+            continue
+        edits.append((row, replace(to_income_event(row), ex_date=change.com_date)))
+    # Sem `typed`: o bruto (imposto retido) do lançamento é mantido.
+    change_rows(stores.income, stores.ledger, user_id, edits, keep_history=True)
+    return len(edits)
+
+
 def _correct(
     stores: Stores, user_id: uuid.UUID, items: Sequence[CheckItem], chosen: Collection[uuid.UUID]
 ) -> int:
@@ -166,13 +203,15 @@ def apply_history(
     *,
     add_missing: bool,
     fix: Collection[uuid.UUID],
+    dated: Mapping[uuid.UUID, date] | None = None,
 ) -> ApplyResult:
     """Grava o que a pessoa pediu. `data` foi lido nesta transação, já com a trava."""
     # Sem os estimados do Yahoo na conta: os que já existem contam como esperados.
-    result = compare(data, dividends, with_yahoo=False)
+    result = compare(data, dividends, with_yahoo=False, with_dates=bool(dated))
     corrected = _correct(stores, user_id, result.items, fix)
+    completed = _complete(stores, user_id, result.dates, dated or {})
     created = removed = 0
     if add_missing:
         missing = [item for item in result.items if item.status is CheckStatus.MISSING]
         created, removed = _reconcile(stores, user_id, data, missing, result.checked)
-    return ApplyResult(created, removed, corrected, result.failed, result.skipped)
+    return ApplyResult(created, removed, corrected, completed, result.failed, result.skipped)

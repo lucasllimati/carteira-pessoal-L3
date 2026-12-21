@@ -953,9 +953,31 @@ export type IncomeCheckItem = {
   fix_id: string | null;
 };
 
+/**
+ * A data com que o Yahoo explica para lançamentos reais (do extrato ou à mão) que vieram
+ * sem ela: o valor lançado só bate com uma data-ex. `ids` são os lançamentos do mesmo
+ * pagamento; a pessoa aceita todos ou nenhum.
+ */
+export type IncomeDateChange = {
+  ids: string[];
+  ticker: string;
+  currency: CurrencyCode;
+  pay_date: string;
+  /** A proposta: o último pregão antes da data-ex do Yahoo. */
+  com_date: string;
+  /** A data-ex do Yahoo (a data com é o dia útil anterior). */
+  ex_date: string;
+  /** Em carteira na data com. */
+  quantity: string;
+  per_share: string;
+  expected: string;
+  recorded: string;
+};
+
 export type IncomeCheck = {
   start: string;
   items: IncomeCheckItem[];
+  dates: IncomeDateChange[];
   checked: string[];
   failed: string[];
   skipped: string[];
@@ -966,12 +988,21 @@ export type IncomeCheck = {
 export const checkIncomeWithYahoo = (months = 24) =>
   request<IncomeCheck>(`/income/yahoo-check?months=${months}`);
 
-/** `fix`: os `fix_id` que a pessoa viu e deixou marcados. */
-export type IncomeHistoryInput = { months: number; add_missing: boolean; fix: string[] };
+/** Um lançamento de `dates` com a data com que a pessoa viu: o servidor só grava se for a mesma. */
+export type DatedChoice = { id: string; com_date: string };
+
+/** `fix`: os `fix_id` que a pessoa viu e deixou marcados; `dated`, as datas com marcadas (separado). */
+export type IncomeHistoryInput = {
+  months: number;
+  add_missing: boolean;
+  fix: string[];
+  dated?: DatedChoice[];
+};
 export type IncomeHistoryResult = {
   created: number;
   removed: number;
   corrected: number;
+  dated: number;
   failed: string[];
   skipped: string[];
 };

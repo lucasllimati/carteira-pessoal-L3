@@ -18,6 +18,12 @@ Só aponta diferenças para a pessoa revisar; nunca altera nada.
   para avisar e ruim para gravar. Só é certo num rendimento de FII em reais (mensal, pago
   no mês seguinte, sem imposto retido), lançado uma vez só e com a data com ou com uma
   única data-ex possível em `FII_PAY_DAYS`, que nenhum outro pagamento disputa.
+- **Data com que falta** (`propose_dates`): um lançamento real (extrato ou à mão) sem data
+  com pode ganhá-la do provedor. O valor escolhe a data: só vale se **uma única** data-ex
+  da janela de pagamento (`FII_PAY_DAYS` num FII, `PAY_DAYS` no resto) dá o valor lançado
+  (posição na véspera vezes o valor por ação, na mesma tolerância) e nenhum outro pagamento
+  disputa essa data-ex. Na dúvida (valores iguais em meses seguidos, JCP líquido do IR,
+  retenção no exterior) não propõe nada. Só a data com muda: valor e pagamento ficam.
 """
 
 from bisect import bisect_left, bisect_right
@@ -30,7 +36,7 @@ from enum import StrEnum
 from uuid import UUID
 
 from carteira.domain.income import RECURRING_INCOME, IncomeEvent, IncomeKind
-from carteira.domain.income_estimates import FII_PAY_DAYS
+from carteira.domain.income_estimates import FII_PAY_DAYS, PAY_DAYS
 from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency, Money
 
 MAX_EX_GAP_DAYS = 7
@@ -79,6 +85,21 @@ class _Expected:
     pay_date: date | None = None
     events: list[IncomeEvent] = field(default_factory=list)
     sure: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class DateProposal:
+    """A data-ex do provedor que explica o valor de um lançamento real sem data com."""
+
+    ticker: str
+    currency: Currency
+    ex_date: date  # do provedor
+    pay_date: date
+    quantity: Decimal  # em carteira na véspera da data-ex
+    per_share: Decimal
+    expected: Money
+    recorded: Money
+    events: tuple[IncomeEvent, ...]
 
 
 def check_ticker(
@@ -136,6 +157,73 @@ def check_ticker(
             )
         )
     return sorted(items, key=lambda i: (i.ex_date or i.pay_date or start, i.status.value))
+
+
+def propose_dates(
+    ticker: str,
+    currency: Currency,
+    provider: Sequence[ProviderDividend],
+    quantity_before: Mapping[date, Decimal],
+    recorded: Iterable[IncomeEvent],
+) -> list[DateProposal]:
+    """Data-ex para os lançamentos reais sem data com (ver o topo do arquivo)."""
+    expected = _expected(provider, quantity_before, currency)
+    dates = [e.dividend.ex_date for e in expected]
+    groups = _grouped(ticker, currency, recorded)
+    taken = {
+        id(target)
+        for pay, ex_hint, _, _ in groups
+        if ex_hint is not None and (target := _match(expected, dates, pay, ex_hint)) is not None
+    }
+    claims: dict[int, list[int]] = defaultdict(list)  # candidata -> grupos que a querem
+    for number, (pay, ex_hint, amount, events) in enumerate(groups):
+        if ex_hint is not None:
+            continue
+        found = _candidates(expected, dates, pay, amount, events)
+        if len(found) == 1 and id(found[0]) not in taken:
+            claims[id(found[0])].append(number)
+    proposals: list[DateProposal] = []
+    for item in expected:
+        wanted = claims.get(id(item), [])
+        if len(wanted) != 1:
+            continue
+        pay, _, amount, events = groups[wanted[0]]
+        proposals.append(
+            DateProposal(
+                ticker,
+                currency,
+                item.dividend.ex_date,
+                pay,
+                item.quantity,
+                item.dividend.per_share,
+                item.amount,
+                amount,
+                events,
+            )
+        )
+    return sorted(proposals, key=lambda p: (p.pay_date, p.ex_date))
+
+
+def _candidates(
+    expected: Sequence[_Expected],
+    dates: Sequence[date],
+    pay_date: date,
+    amount: Money,
+    events: Sequence[IncomeEvent],
+) -> list[_Expected]:
+    """Datas-ex da janela de pagamento cujo valor esperado é o lançado."""
+    fund = all(event.kind is IncomeKind.FII_INCOME for event in events)
+    window = timedelta(days=FII_PAY_DAYS if fund else PAY_DAYS)
+    first = bisect_left(dates, pay_date - window)
+    end = bisect_right(dates, pay_date)
+    return [item for item in expected[first:end] if _fits(item, amount)]
+
+
+def _fits(item: _Expected, amount: Money) -> bool:
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        gap = abs(amount.amount - item.amount.amount)
+        tolerance = max(item.amount.amount * RELATIVE_TOLERANCE, MIN_ABSOLUTE_TOLERANCE)
+    return gap <= tolerance
 
 
 def _expected(
@@ -213,7 +301,4 @@ def _is_sure(
 def _status(item: _Expected) -> CheckStatus | None:
     if item.recorded is None:
         return CheckStatus.MISSING
-    with localcontext(DOMAIN_DECIMAL_CONTEXT):
-        gap = abs(item.recorded.amount - item.amount.amount)
-        tolerance = max(item.amount.amount * RELATIVE_TOLERANCE, MIN_ABSOLUTE_TOLERANCE)
-    return CheckStatus.DIFFERENT if gap > tolerance else None
+    return None if _fits(item, item.recorded) else CheckStatus.DIFFERENT

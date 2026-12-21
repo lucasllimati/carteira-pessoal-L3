@@ -369,6 +369,7 @@ def set_ex_date(  # noqa: PLR0917 - repositórios + o provento e a data
 ) -> None:
     """Só a data com de um provento recebido (o aviso de quantidade da tela do ativo: o
     extrato da B3 não traz a data com). O resto do provento fica como está."""
+    ledger_repo.lock_user(user_id)  # antes de ler: outra aba pode estar editando o mesmo
     row = income_repo.get(user_id, event_id)
     if row is None:
         raise IncomeNotFoundError("Provento não encontrado.")

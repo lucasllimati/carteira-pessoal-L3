@@ -7,17 +7,20 @@ import { ShowMore } from "@/components/show-more";
 import { BTN_PRIMARY, BTN_SECONDARY, FIELD_BASE, LABEL, NOTICE } from "@/components/ui";
 import * as api from "@/lib/api";
 import { formatDate, formatMoney, formatQuantity } from "@/lib/format";
+import { syncMessage } from "@/lib/income-auto";
 import {
   CHECK_PERIODS,
   CHECK_STATUS_LABEL,
   checkSummary,
+  chosenDates,
+  dateKey,
   fixableItems,
   historyMessage,
   missingItems,
   WHOLE_HISTORY,
 } from "@/lib/income-check";
 
-type Action = "add" | "fix";
+type Action = "add" | "fix" | "dates";
 type State =
   | { kind: "idle" }
   | { kind: "busy"; saving: boolean }
@@ -29,18 +32,21 @@ const PAGE = 20;
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /**
- * Conferência com o Yahoo (opt-in): compara os proventos lançados com o histórico de
- * dividendos do Yahoo e lista o que falta, o que sobra e o que tem valor diferente. Com
- * um segundo clique (ADR 0025), lança o que falta como estimado e passa para "por cota" o
- * rendimento de FII lançado à mão com total fixo, linha a linha. Só os códigos dos ativos saem.
+ * "Buscar proventos" (opt-in a cada clique; só os códigos dos ativos saem). Um clique só:
+ * primeiro a B3 (ADR 0011), que lança os anunciados como estimados e dá a data com aos
+ * proventos do extrato; depois o histórico do Yahoo (ADR 0025), que cobre o que a B3 não
+ * tem (exterior, BDRs, papéis antigos) e lista o que falta, o que sobra e o que tem valor
+ * diferente. Nada do Yahoo grava sem uma confirmação: lança o que falta como estimado,
+ * passa para "por cota" o rendimento de FII de total fixo e completa a data com dos
+ * lançamentos reais que vieram sem ela, tudo linha a linha, com o antes e o depois.
  */
-export function YahooCheckPanel({ onDone }: { onDone: () => Promise<void> }) {
+export function IncomeSearchPanel({ onDone }: { onDone: () => Promise<void> }) {
   const { hidden, retry } = usePortfolio();
   const [state, setState] = useState<State>({ kind: "idle" });
   const [months, setMonths] = useState(WHOLE_HISTORY);
   const [asking, setAsking] = useState<Action | null>(null);
   const [limit, setLimit] = useState(PAGE);
-  // As correções que a pessoa desmarcou na confirmação.
+  // O que a pessoa desmarcou na confirmação (ids de correção e chaves de data com).
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
 
   const attempt = async (saving: boolean, work: () => Promise<void>) => {
@@ -67,14 +73,35 @@ export function YahooCheckPanel({ onDone }: { onDone: () => Promise<void> }) {
     setState({ kind: "done", result, months: period, saved });
   };
 
-  const run = () => attempt(false, () => check(months, null));
+  // A B3 que falhe não impede o Yahoo: o motivo entra no resumo. Sessão expirada, sim.
+  const searchB3 = async () => {
+    try {
+      return `B3: ${syncMessage(await api.syncAutoIncome())}`;
+    } catch (error) {
+      if (error instanceof api.UnauthorizedError) throw error;
+      return `B3: ${error instanceof Error ? error.message : "não foi possível buscar agora."}`;
+    }
+  };
 
-  const apply = (action: Action, period: number, fix: string[]) =>
+  const run = () =>
+    attempt(false, async () => {
+      const fromB3 = await searchB3();
+      await onDone();
+      try {
+        await check(months, fromB3);
+      } catch (error) {
+        if (error instanceof api.UnauthorizedError) throw error;
+        setState({ kind: "error", message: `${fromB3} A busca no Yahoo falhou: tente de novo.` });
+      }
+    });
+
+  const apply = (action: Action, period: number, fix: string[], dated: api.DatedChoice[]) =>
     attempt(true, async () => {
       const result = await api.applyYahooHistory({
         months: period,
         add_missing: action === "add",
         fix: action === "fix" ? fix : [],
+        dated: action === "dates" ? dated : [],
       });
       const saved = historyMessage(result);
       await onDone();
@@ -93,6 +120,8 @@ export function YahooCheckPanel({ onDone }: { onDone: () => Promise<void> }) {
   // O teto da API por pedido; o resto aparece de novo na conferência seguinte.
   const fixable = fixableItems(items).slice(0, 1000);
   const chosen = fixable.map((item) => item.fix_id ?? "").filter((id) => !left.has(id));
+  const dates = state.kind === "done" ? state.result.dates : [];
+  const datesChosen = chosenDates(dates, left);
 
   const toggle = (id: string) => {
     const next = new Set(left);
@@ -102,18 +131,21 @@ export function YahooCheckPanel({ onDone }: { onDone: () => Promise<void> }) {
 
   return (
     <section
-      aria-labelledby="conferir-yahoo"
+      aria-labelledby="buscar-proventos"
       className="bg-surface flex flex-col gap-3 rounded-2xl p-4"
     >
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="max-w-prose">
-          <h2 id="conferir-yahoo" className="font-semibold">
-            Conferir com o Yahoo
+          <h2 id="buscar-proventos" className="font-semibold">
+            Buscar proventos
           </h2>
           <p className="text-muted text-sm">
-            Compara os proventos lançados com o histórico do Yahoo Finance, pela quantidade que você
-            tinha em cada data, e mostra o que falta, o que sobra e o que tem valor diferente. Envia
-            só os códigos dos ativos. Nada muda até você pedir.
+            Busca na B3 os proventos anunciados e estima o valor pela quantidade que você tinha na
+            data com (o último dia em que era preciso ter o ativo para receber; JCP já com o IR
+            retido). Depois compara com o histórico do Yahoo Finance o que a B3 não cobre (exterior,
+            BDRs, papéis antigos) e mostra o que falta, o que sobra e o que tem valor diferente.
+            Envia só os códigos dos ativos. A busca na B3 lança os estimados, que ficam fora das
+            linhas do Imposto de renda; o que vem do Yahoo só entra depois da sua confirmação.
           </p>
         </div>
         <div className="flex flex-wrap items-end gap-3">
@@ -138,7 +170,7 @@ export function YahooCheckPanel({ onDone }: { onDone: () => Promise<void> }) {
             disabled={busy}
             className={BTN_SECONDARY}
           >
-            {busy ? (state.saving ? "Gravando…" : "Conferindo…") : "Conferir com o Yahoo"}
+            {busy ? (state.saving ? "Gravando…" : "Buscando…") : "Buscar proventos"}
           </button>
         </div>
       </div>
@@ -151,13 +183,12 @@ export function YahooCheckPanel({ onDone }: { onDone: () => Promise<void> }) {
           ? [state.saved, checkSummary(state.result)].filter(Boolean).join(" ")
           : ""}
       </p>
-      {state.kind === "done" && (missing.length > 0 || fixable.length > 0) && (
+      {state.kind === "done" && (missing.length > 0 || fixable.length > 0 || dates.length > 0) && (
         <div className={`${NOTICE} flex flex-col gap-3`}>
           {asking === null ? (
             <>
               <p>
-                O app pode acertar por você, com o valor por cota do Yahoo. Depois disso, o total
-                acompanha as suas compras e vendas.
+                O app pode acertar por você, com os dados do Yahoo. Nada muda sem a sua confirmação.
               </p>
               <div className="flex flex-wrap gap-3">
                 {missing.length > 0 && (
@@ -170,14 +201,25 @@ export function YahooCheckPanel({ onDone }: { onDone: () => Promise<void> }) {
                     Corrigir {count(fixable.length, "de total fixo", "de total fixo")}
                   </button>
                 )}
+                {dates.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setAsking("dates")}
+                    className={BTN_SECONDARY}
+                  >
+                    Completar {count(dates.length, "data com", "datas com")}
+                  </button>
+                )}
               </div>
             </>
           ) : (
             <>
               <p>
                 {asking === "add"
-                  ? `Lançar ${count(missing.length, "provento que falta", "proventos que faltam")} como estimado? O Yahoo não informa o dia do pagamento (usamos a data-ex) nem o imposto retido, então o valor pode ser maior que o recebido. Estimados ficam fora das linhas do Imposto de renda.`
-                  : "Trocar o total que você digitou pelo cálculo por cota? Não há desfazer: confira e desmarque o que já estava certo."}
+                  ? `Lançar ${count(missing.length, "provento que falta", "proventos que faltam")} como estimado? O Yahoo não informa o dia do pagamento (usamos a data-ex) nem o imposto retido, então o valor pode ser maior que o recebido. Estimados ficam fora das linhas do Imposto de renda. Depois disso, o total acompanha as suas compras e vendas.`
+                  : asking === "fix"
+                    ? "Trocar o total que você digitou pelo cálculo por cota? Não há desfazer: confira e desmarque o que já estava certo."
+                    : "Completar a data com destes proventos? Só a data com muda: o valor, o dia do pagamento e o imposto retido ficam como estão. O Yahoo informa a data-ex e a data com é o último pregão antes dela; cada data só aparece quando o valor que você recebeu bate com ela. Desmarque o que não parecer certo."}
               </p>
               {asking === "fix" && (
                 <ul className="flex max-h-72 flex-col overflow-y-auto" aria-label="O que muda">
@@ -204,15 +246,52 @@ export function YahooCheckPanel({ onDone }: { onDone: () => Promise<void> }) {
                   })}
                 </ul>
               )}
+              {asking === "dates" && (
+                <ul className="flex max-h-72 flex-col overflow-y-auto" aria-label="O que muda">
+                  {dates.map((change) => {
+                    const key = dateKey(change);
+                    return (
+                      <li key={key}>
+                        <label className="flex min-h-11 items-center gap-3 py-1 sm:min-h-9">
+                          <input
+                            type="checkbox"
+                            checked={!left.has(key)}
+                            onChange={() => toggle(key)}
+                            className="accent-brand size-4 shrink-0"
+                          />
+                          <span className="tabular-nums">
+                            <span className="font-semibold">{change.ticker}</span>, pago em{" "}
+                            {formatDate(change.pay_date)}: sem data com, passa a ter data com{" "}
+                            {formatDate(change.com_date)}
+                            <span className="text-muted block text-xs">
+                              data-ex {formatDate(change.ex_date)};{" "}
+                              {formatQuantity(change.quantity, hidden)} na data com ×{" "}
+                              {hidden ? "•••" : change.per_share.replace(".", ",")} por cota ={" "}
+                              {formatMoney(change.expected, change.currency, hidden)}
+                            </span>
+                          </span>
+                        </label>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
               <div className="flex flex-wrap gap-3">
                 <button
                   type="button"
                   autoFocus
-                  disabled={asking === "fix" && chosen.length === 0}
-                  onClick={() => void apply(asking, state.months, chosen)}
+                  disabled={
+                    (asking === "fix" && chosen.length === 0) ||
+                    (asking === "dates" && datesChosen.length === 0)
+                  }
+                  onClick={() => void apply(asking, state.months, chosen, datesChosen)}
                   className={BTN_PRIMARY}
                 >
-                  {asking === "add" ? "Sim, lançar" : `Corrigir ${chosen.length}`}
+                  {asking === "add"
+                    ? "Sim, lançar"
+                    : asking === "fix"
+                      ? `Corrigir ${chosen.length}`
+                      : `Completar ${dates.filter((c) => !left.has(dateKey(c))).length}`}
                 </button>
                 <button type="button" onClick={() => setAsking(null)} className={BTN_SECONDARY}>
                   Cancelar
@@ -221,7 +300,7 @@ export function YahooCheckPanel({ onDone }: { onDone: () => Promise<void> }) {
             </>
           )}
           <p className="text-muted text-xs">
-            Comprou um ativo novo depois? Rode a conferência de novo para trazer os proventos dele.
+            Comprou um ativo novo depois? Busque os proventos de novo para trazer os dele.
           </p>
         </div>
       )}

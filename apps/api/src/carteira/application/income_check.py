@@ -6,6 +6,9 @@ ativos dela (só os tickers saem da máquina) e devolve as diferenças para revi
 `income_estimates.py`, com as mesmas `fetch` e `compare`.
 
 O que já tem um estimado (da B3 ou do Yahoo) não conta como faltando.
+
+Os lançamentos reais sem data com (o extrato da B3 não a traz) ganham uma **proposta**:
+`IncomeCheck.dates` (ver `propose_dates`). Nada muda sem a pessoa escolher.
 """
 
 import uuid
@@ -22,8 +25,10 @@ from carteira.domain.income_check import (
     MAX_PAY_GAP_DAYS,
     CheckItem,
     CheckStatus,
+    DateProposal,
     ProviderDividend,
     check_ticker,
+    propose_dates,
 )
 from carteira.domain.income_estimates import com_date, same_event
 from carteira.domain.ledger import CorporateEvent, LedgerEntry, Trade
@@ -38,9 +43,22 @@ type Dividends = Mapping[str, Sequence[tuple[date, Decimal]] | None]
 
 
 @dataclass(frozen=True, slots=True)
+class DateChange:
+    """A data com proposta para os lançamentos reais de um pagamento (`ids`)."""
+
+    ids: tuple[uuid.UUID, ...]
+    proposal: DateProposal
+
+    @property
+    def com_date(self) -> date:
+        return com_date(self.proposal.ex_date)
+
+
+@dataclass(frozen=True, slots=True)
 class IncomeCheck:
     start: date
     items: list[CheckItem]
+    dates: list[DateChange]  # data com que falta nos lançamentos reais (a pessoa escolhe)
     checked: list[str]  # ativos que o provedor respondeu
     failed: list[str]  # ativos sem resposta agora (rede, prazo): tentar de novo
     skipped: list[str]  # além do teto de ativos por conferência
@@ -112,9 +130,12 @@ def fetch(data: CheckInput, provider: DividendHistoryProvider, *, today: date) -
     return provider.dividends(requests) if requests else {}
 
 
-def compare(data: CheckInput, found: Dividends, *, with_yahoo: bool = True) -> IncomeCheck:
+def compare(
+    data: CheckInput, found: Dividends, *, with_yahoo: bool = True, with_dates: bool = True
+) -> IncomeCheck:
     """As diferenças. Um ativo cuja conta não fecha (resposta absurda) entra em `failed`
-    sem derrubar os outros. `with_yahoo=False` ignora os estimados que vieram do Yahoo."""
+    sem derrubar os outros. `with_yahoo=False` ignora os estimados que vieram do Yahoo;
+    `with_dates=False` pula as propostas de data com (a gravação só as calcula se pedidas)."""
     tickers = sorted(data.currencies)
     wanted, skipped = tickers[:MAX_TICKERS], tickers[MAX_TICKERS:]
     answered = {t: series for t in wanted if (series := found.get(t)) is not None}
@@ -129,6 +150,7 @@ def compare(data: CheckInput, found: Dividends, *, with_yahoo: bool = True) -> I
     for event in data.recorded:
         recorded.setdefault(event.ticker, []).append(event)
     items: list[CheckItem] = []
+    dates: list[DateChange] = []
     failed = [t for t in wanted if t not in answered]
     checked: list[str] = []
     for ticker, series in answered.items():
@@ -137,14 +159,26 @@ def compare(data: CheckInput, found: Dividends, *, with_yahoo: bool = True) -> I
             for ex, _ in series
             if (quantity := held.get((ticker, com_date(ex)))) is not None
         }
+        provider = [ProviderDividend(ex, amount) for ex, amount in series]
         try:
             found_items = check_ticker(
                 ticker,
                 data.currencies[ticker],
-                [ProviderDividend(ex, amount) for ex, amount in series],
+                provider,
                 quantity_before,
                 recorded.get(ticker, []),
                 start=data.start,
+            )
+            proposals = (
+                propose_dates(
+                    ticker,
+                    data.currencies[ticker],
+                    provider,
+                    quantity_before,
+                    recorded.get(ticker, []),
+                )
+                if with_dates
+                else []
             )
         except ArithmeticError:
             failed.append(ticker)
@@ -155,11 +189,17 @@ def compare(data: CheckInput, found: Dividends, *, with_yahoo: bool = True) -> I
             for item in found_items
             if not (item.status is CheckStatus.MISSING and _has_estimate(item, days))
         ]
+        dates += [
+            DateChange(tuple(data.ids[id(event)] for event in proposal.events), proposal)
+            for proposal in proposals
+        ]
         checked.append(ticker)
     items.sort(key=lambda i: (i.ex_date or i.pay_date or data.start, i.ticker, i.status.value))
+    dates.sort(key=lambda d: (d.proposal.pay_date, d.proposal.ticker))
     return IncomeCheck(
         start=data.start,
         items=items,
+        dates=dates,
         checked=sorted(checked),
         failed=sorted(failed),
         skipped=skipped,

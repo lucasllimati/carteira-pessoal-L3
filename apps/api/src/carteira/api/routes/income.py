@@ -728,9 +728,25 @@ class CheckItemOut(BaseModel):
     fix_id: str | None  # lançado à mão com total fixo que pode virar por cota (ADR 0025)
 
 
+class DateChangeOut(BaseModel):
+    """A data com que o Yahoo explica para lançamentos reais sem ela (o valor escolhe a data)."""
+
+    ids: list[str]  # os lançamentos do pagamento: a pessoa aceita todos ou nenhum
+    ticker: str
+    currency: str
+    pay_date: date
+    com_date: date  # proposta
+    ex_date: date  # do provedor; a data com é o último pregão antes dela
+    quantity: str  # em carteira na data com
+    per_share: str
+    expected: str
+    recorded: str
+
+
 class IncomeCheckOut(BaseModel):
     start: date
     items: list[CheckItemOut]
+    dates: list[DateChangeOut]
     checked: list[str]
     failed: list[str]
     skipped: list[str]
@@ -754,6 +770,22 @@ def _check_item_out(item: CheckItem) -> CheckItemOut:
         expected=None if item.expected is None else money_out(item.expected),
         recorded=None if item.recorded is None else money_out(item.recorded),
         fix_id=None if item.fix_id is None else str(item.fix_id),
+    )
+
+
+def _date_change_out(change: check_cases.DateChange) -> DateChangeOut:
+    proposal = change.proposal
+    return DateChangeOut(
+        ids=[str(id_) for id_ in change.ids],
+        ticker=proposal.ticker,
+        currency=proposal.currency.value,
+        pay_date=proposal.pay_date,
+        com_date=change.com_date,
+        ex_date=proposal.ex_date,
+        quantity=plain(proposal.quantity),
+        per_share=plain(proposal.per_share),
+        expected=money_out(proposal.expected),
+        recorded=money_out(proposal.recorded),
     )
 
 
@@ -806,6 +838,7 @@ def yahoo_check(  # noqa: PLR0917 - sessão, provedor, trava, data e período
     return IncomeCheckOut(
         start=result.start,
         items=[_check_item_out(item) for item in result.items],
+        dates=[_date_change_out(change) for change in result.dates],
         checked=result.checked,
         failed=result.failed,
         skipped=result.skipped,
@@ -813,18 +846,28 @@ def yahoo_check(  # noqa: PLR0917 - sessão, provedor, trava, data e período
     )
 
 
+class DatedIn(BaseModel):
+    id: uuid.UUID
+    com_date: date
+
+
 class HistoryIn(BaseModel):
-    """O que gravar da conferência: pelo menos um dos dois."""
+    """O que gravar da conferência: pelo menos uma das três coisas."""
 
     months: Annotated[int, Field(ge=1, le=check_cases.MAX_MONTHS)]
     add_missing: bool = False
     # Só os que a pessoa viu e escolheu (`fix_id` da conferência).
     fix: Annotated[list[uuid.UUID], Field(max_length=1000)] = Field(default_factory=list)
+    # Lançamentos reais que ganham a data com proposta: o id e a data que a pessoa viu em
+    # `dates`. O servidor recalcula e só grava se a proposta de agora for a mesma.
+    dated: Annotated[list[DatedIn], Field(max_length=1000)] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def something_to_do(self) -> "HistoryIn":
-        if not (self.add_missing or self.fix):
+        if not (self.add_missing or self.fix or self.dated):
             raise ValueError("Escolha o que acertar.")
+        if self.dated and (self.add_missing or self.fix):
+            raise ValueError("Complete as datas com separado do resto.")
         return self
 
 
@@ -832,6 +875,7 @@ class HistoryOut(BaseModel):
     created: int
     removed: int
     corrected: int
+    dated: int  # lançamentos reais que ganharam a data com
     failed: list[str]  # ativos sem resposta agora: nada mudou neles
     skipped: list[str]  # além do teto de ativos por pedido
 
@@ -880,18 +924,20 @@ def apply_yahoo_history(  # noqa: PLR0917 - corpo, sessão, provedor, trava e da
                 dividends,
                 add_missing=body.add_missing,
                 fix=set(body.fix),
+                dated={item.id: item.com_date for item in body.dated},
             )
             if result.changed:
                 AuditRepository(session).record(
                     user_id,
                     "income.history_applied",
                     f"Yahoo: {result.created} estimado(s), {result.removed} removido(s), "
-                    f"{result.corrected} corrigido(s)",
+                    f"{result.corrected} corrigido(s), {result.dated} com data com",
                 )
     return HistoryOut(
         created=result.created,
         removed=result.removed,
         corrected=result.corrected,
+        dated=result.dated,
         failed=result.failed,
         skipped=result.skipped,
     )

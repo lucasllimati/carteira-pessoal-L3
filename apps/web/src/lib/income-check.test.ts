@@ -1,17 +1,40 @@
 import { describe, expect, it } from "vitest";
 
-import type { IncomeCheck } from "./api";
-import { checkSummary, fixableItems, historyMessage, missingItems } from "./income-check";
+import type { IncomeCheck, IncomeDateChange } from "./api";
+import {
+  checkSummary,
+  chosenDates,
+  dateKey,
+  fixableItems,
+  historyMessage,
+  missingItems,
+} from "./income-check";
 
 function result(extra: Partial<IncomeCheck> = {}): IncomeCheck {
   return {
     start: "2025-01-01",
     items: [],
+    dates: [],
     checked: ["ITSA4"],
     failed: [],
     skipped: [],
     disclaimer: "",
     ...extra,
+  };
+}
+
+function change(...ids: string[]): IncomeDateChange {
+  return {
+    ids,
+    ticker: "AESB3",
+    currency: "BRL",
+    pay_date: "2022-09-30",
+    com_date: "2022-09-01",
+    ex_date: "2022-09-02",
+    quantity: "411",
+    per_share: "0.10",
+    expected: "41.10",
+    recorded: "41.10",
   };
 }
 
@@ -41,6 +64,13 @@ describe("checkSummary", () => {
     );
   });
 
+  it("avisa das datas com que dá para completar", () => {
+    expect(checkSummary(result({ dates: [change("a1"), change("b1")] }))).toBe(
+      "Nenhuma diferença encontrada (1 ativo conferido). 2 datas com para completar.",
+    );
+    expect(checkSummary(result({ dates: [change("a1")] }))).toContain("1 data com para completar.");
+  });
+
   it("carteira sem ativos", () => {
     expect(checkSummary(result({ checked: [] }))).toBe(
       "Nenhum ativo para conferir nesta carteira.",
@@ -58,7 +88,7 @@ describe("o que o app pode acertar", () => {
   });
 
   it("conta o que foi gravado", () => {
-    const base = { created: 0, removed: 0, corrected: 0, failed: [], skipped: [] };
+    const base = { created: 0, removed: 0, corrected: 0, dated: 0, failed: [], skipped: [] };
     expect(historyMessage({ ...base, created: 366, corrected: 2 })).toBe(
       "366 proventos estimados lançados. 2 proventos passaram a ser por cota.",
     );
@@ -68,5 +98,28 @@ describe("o que o app pode acertar", () => {
     expect(historyMessage(base)).toBe(
       "Nada novo para gravar. Os estimados que você excluiu não voltam.",
     );
+    expect(historyMessage({ ...base, dated: 3 })).toBe(
+      "3 proventos ganharam a data com. Valor e pagamento não mudaram.",
+    );
+  });
+});
+
+describe("as datas com escolhidas", () => {
+  const changes = [change("a1", "a2"), change("b1"), change("c1")];
+
+  it("leva todos os lançamentos de cada pagamento marcado, com a data com vista", () => {
+    expect(chosenDates(changes, new Set()).map((c) => c.id)).toEqual(["a1", "a2", "b1", "c1"]);
+    expect(chosenDates(changes, new Set())[0]).toEqual({ id: "a1", com_date: "2022-09-01" });
+  });
+
+  it("deixa de fora o que a pessoa desmarcou, pela chave do pagamento", () => {
+    expect(dateKey(changes[0]!)).toBe("a1");
+    expect(chosenDates(changes, new Set(["a1", "c1"])).map((c) => c.id)).toEqual(["b1"]);
+  });
+
+  it("respeita o teto por pedido sem partir um pagamento ao meio", () => {
+    const many = Array.from({ length: 999 }, (_, i) => change(`id-${i}`));
+    const chosen = chosenDates([...many, change("x1", "x2"), change("y1")], new Set());
+    expect(chosen).toHaveLength(999); // x1 e x2 não cabem juntos: o pagamento fica de fora
   });
 });
