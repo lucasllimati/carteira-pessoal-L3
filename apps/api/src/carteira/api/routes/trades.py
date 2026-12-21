@@ -65,6 +65,8 @@ class TradeOut(BaseModel):
     edited_at: datetime | None  # linha do arquivo corrigida pela pessoa
     # Data da liquidação (extrato de Movimentação): corrigir a data a torna data do pregão.
     is_settlement_date: bool
+    # Preço ou valor fora do padrão conferido na nota ("Confirmar" na central de avisos).
+    checked_at: datetime | None = None
 
 
 class CreatedOut(BaseModel):
@@ -89,6 +91,7 @@ def _out(view: trades.TradeView) -> TradeOut:
         created_at=view.created_at,
         edited_at=view.edited_at,
         is_settlement_date=view.is_settlement_date,
+        checked_at=view.checked_at,
     )
 
 
@@ -133,6 +136,43 @@ def update_trade(
         )
     except DomainError as exc:
         raise _domain_error(exc) from None
+
+
+@router.post(
+    "/{trade_id}/checked",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_web_client)],
+)
+def check_trade(trade_id: str, user_id: CurrentUserId, repo: Ledger, audit_repo: Audit) -> Response:
+    """Conferida na nota: o aviso de preço ou valor fora do padrão some."""
+    return _set_checked(trade_id, user_id, repo, audit_repo, checked=True)
+
+
+@router.delete(
+    "/{trade_id}/checked",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_web_client)],
+)
+def uncheck_trade(
+    trade_id: str, user_id: CurrentUserId, repo: Ledger, audit_repo: Audit
+) -> Response:
+    return _set_checked(trade_id, user_id, repo, audit_repo, checked=False)
+
+
+def _set_checked(
+    trade_id: str,
+    user_id: uuid.UUID,
+    repo: LedgerRepository,
+    audit_repo: AuditRepository,
+    *,
+    checked: bool,
+) -> Response:
+    parsed = _parse_id(trade_id)
+    try:
+        trades.set_checked(repo, audit_repo, user_id, parsed, checked=checked)
+    except DomainError as exc:
+        raise _domain_error(exc) from None
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.delete(

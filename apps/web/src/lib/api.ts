@@ -634,6 +634,8 @@ export type TradeItem = {
   edited_at: string | null;
   /** Data da liquidação (extrato de Movimentação), não do pregão: estimativa no imposto. */
   is_settlement_date: boolean;
+  /** Preço ou valor fora do padrão conferido na nota ("Confirmar"): sem aviso. */
+  checked_at?: string | null;
 };
 
 export type TradeInput = {
@@ -751,6 +753,11 @@ export const updateTrade = (id: string, input: TradeInput) =>
   });
 export const deleteTrade = (id: string) =>
   request<void>(`/trades/${encodeURIComponent(id)}`, { method: "DELETE" });
+/** Conferida na nota: o aviso de preço ou valor fora do padrão some (editar traz de volta). */
+export const checkTrade = (id: string) =>
+  request<void>(`/trades/${encodeURIComponent(id)}/checked`, { method: "POST" });
+export const uncheckTrade = (id: string) =>
+  request<void>(`/trades/${encodeURIComponent(id)}/checked`, { method: "DELETE" });
 
 // --- Evolução --------------------------------------------------------------------
 

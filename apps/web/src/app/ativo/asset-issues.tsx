@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { Modal } from "@/components/modal";
+import * as api from "@/lib/api";
 import type { PortfolioIssue } from "@/lib/api";
 import { formatDate, formatMonth, formatQuantity } from "@/lib/format";
 import {
@@ -20,6 +21,44 @@ import { TickerChange } from "../carteira/issues-card";
 const LINK =
   "text-brand focus-visible:outline-brand inline-flex min-h-11 items-center rounded-sm text-sm font-semibold whitespace-nowrap hover:underline focus-visible:outline-2";
 const ITEM = "bg-surface text-ink flex flex-col gap-1 rounded-xl px-4 py-3";
+
+/**
+ * "Confirmar": a negociação está certa na nota, então o aviso de preço ou valor fora do
+ * padrão some. Editar a negociação depois traz o aviso de volta.
+ */
+function ConfirmTrade({ tradeId, onDone }: { tradeId: string; onDone: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const confirm = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.checkTrade(tradeId);
+      await onDone();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Não deu para confirmar agora.");
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => void confirm()}
+        disabled={busy}
+        className={LINK}
+        title="O valor está certo na nota de corretagem: o aviso some."
+      >
+        {busy ? "Confirmando…" : "Confirmar: está certo na nota"}
+      </button>
+      {error && (
+        <p role="alert" className="text-loss w-full text-sm">
+          {error}
+        </p>
+      )}
+    </>
+  );
+}
 
 /**
  * O que conferir num ativo (`#conferir` na tela do ativo): os avisos da central agrupados
@@ -108,6 +147,10 @@ export function AssetIssues({
                     Ver no histórico
                   </button>
                 )}
+                {issue.trade_id &&
+                  (issue.kind === "price_outlier" || issue.kind === "value_outlier") && (
+                    <ConfirmTrade tradeId={issue.trade_id} onDone={onFixed} />
+                  )}
               </div>
             </li>
           );

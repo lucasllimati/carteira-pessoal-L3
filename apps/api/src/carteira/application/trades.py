@@ -13,7 +13,7 @@
 import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import UTC, datetime
 
 from carteira.adapters.persistence.models import TradeRow
 from carteira.adapters.persistence.repositories import AuditRepository, LedgerRepository
@@ -52,6 +52,7 @@ class TradeView:
     created_at: datetime
     edited_at: datetime | None = None  # linha do arquivo corrigida pela pessoa
     is_settlement_date: bool = False  # data da liquidação (extrato), não do pregão
+    checked_at: datetime | None = None  # preço/valor fora do padrão conferido na nota
 
     @property
     def total(self) -> Money:
@@ -79,6 +80,7 @@ def list_trades(repo: LedgerRepository, user_id: uuid.UUID) -> list[TradeView]:
             created_at=row.created_at,
             edited_at=row.edited_at,
             is_settlement_date=row.is_settlement_date,
+            checked_at=row.checked_at,
         )
         for row in repo.list_trade_rows(user_id)
     ]
@@ -200,6 +202,23 @@ def update_trade(
     [today] = renamed([trade], repo.ticker_aliases(user_id))
     audit.record(user_id, "trade.updated", _summary(today) + _origin_label(row))
     return row.id
+
+
+def set_checked(
+    repo: LedgerRepository,
+    audit: AuditRepository,
+    user_id: uuid.UUID,
+    trade_id: uuid.UUID,
+    *,
+    checked: bool,
+) -> None:
+    """Marca a negociação como conferida na nota: o aviso de preço ou valor fora do padrão
+    some da central. Desmarcar traz o aviso de volta. Não muda nada do cálculo."""
+    row = _row_or_raise(repo, user_id, trade_id)
+    summary = f"{row.ticker} {_SIDE_LABEL[TradeSide(row.side)]} em {row.trade_date:%d/%m/%Y}"
+    if not repo.set_trade_checked(user_id, trade_id, datetime.now(UTC) if checked else None):
+        raise TradeNotFoundError("Lançamento não encontrado.")
+    audit.record(user_id, "trade.checked" if checked else "trade.unchecked", summary)
 
 
 def delete_trade(

@@ -271,6 +271,9 @@ class TradeRow(_Timestamps, Base):
     is_settlement_date: Mapped[bool] = mapped_column(Boolean, server_default="false")
     # Linha do arquivo corrigida pela pessoa (mantém `import_id` e `dedupe_key`).
     edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Preço ou valor fora do padrão conferido na nota ("Confirmar"): o aviso some. Editar
+    # o lançamento limpa, para a versão nova ser conferida de novo.
+    checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 # Valores aceitos nas colunas de enum (espelham os StrEnum do domínio).

@@ -85,11 +85,22 @@ def load_issues(
         IssueView(issue, income_id=row_id) for row_id, issue in income_issues(entries, checks)
     ]
     every = list_trades(ledger, user_id)
-    sizes = [IssueView(issue, row_id) for row_id, issue in value_outliers(_pairs(every))]
+    # Conferida na nota ("Confirmar"): sem aviso de preço nem de valor. Ela continua na
+    # mediana do valor fora do padrão, que é sobre o costume de todas as negociações.
+    checked = {view.id for view in every if view.checked_at is not None}
+    sizes = [
+        IssueView(issue, row_id)
+        for row_id, issue in value_outliers(_pairs(every))
+        if row_id not in checked
+    ]
     if history is None:
         return IssuesReport(items + sizes, prices_checked=False)
     first_daily = daily_start(today)
-    views = [view for view in every if HISTORY_START <= view.trade.trade_date < today]
+    views = [
+        view
+        for view in every
+        if HISTORY_START <= view.trade.trade_date < today and view.id not in checked
+    ]
     wanted: dict[str, tuple[Currency, date | None]] = {}
     for view in views:
         currency, last = wanted.get(view.trade.ticker, (view.trade.unit_price.currency, None))

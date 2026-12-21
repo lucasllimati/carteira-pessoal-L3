@@ -211,3 +211,90 @@ def test_a_huge_trade_is_listed_without_quotes_and_once_with_them(
     assert ("value_outlier", huge) in flagged
     assert ("price_outlier", both) in flagged
     assert ("value_outlier", both) not in flagged
+
+
+def wrong_price_trade(api: TestClient) -> str:
+    trades = api.get("/trades", headers=WEB).json()
+    return str(next(t["id"] for t in trades if t["unit_price"].startswith("100")))
+
+
+def test_a_checked_trade_leaves_the_price_alert_until_unchecked(
+    api: TestClient, history: FakeHistory
+) -> None:
+    login(api)
+    wrong = wrong_price_trade(api)
+
+    checked = api.post(f"/trades/{wrong}/checked", headers=WEB)
+
+    assert checked.status_code == 204, checked.text
+    assert issues(api, "quotes=true")["items"] == []
+    [row] = [t for t in api.get("/trades", headers=WEB).json() if t["id"] == wrong]
+    assert row["checked_at"] is not None
+    assert api.delete(f"/trades/{wrong}/checked", headers=WEB).status_code == 204
+    assert [i["trade_id"] for i in issues(api, "quotes=true")["items"]] == [wrong]  # type: ignore[union-attr]
+
+
+def test_editing_a_checked_trade_brings_the_alert_back(
+    api: TestClient, history: FakeHistory
+) -> None:
+    login(api)
+    wrong = wrong_price_trade(api)
+    assert api.post(f"/trades/{wrong}/checked", headers=WEB).status_code == 204
+    body = {
+        "trade_date": "2026-02-12",
+        "ticker": "ITSA4",
+        "side": "buy",
+        "quantity": "10",
+        "unit_price": "200.00",
+        "fees": "0",
+        "currency": "BRL",
+    }
+
+    assert api.put(f"/trades/{wrong}", json=body, headers=WEB).status_code == 200
+
+    assert [i["trade_id"] for i in issues(api, "quotes=true")["items"]] == [wrong]  # type: ignore[union-attr]
+
+
+def test_a_checked_huge_trade_leaves_only_its_own_value_alert(
+    api: TestClient, history: FakeHistory
+) -> None:
+    login(api)
+    for day in ("2026-01-13", "2026-01-14", "2026-01-15"):
+        add_trade(api, day, "ITSA4", "100", "10.00")
+    huge = add_trade(api, "2020-03-18", "PETR4", "2640000", "10.00")
+    other = add_trade(api, "2026-01-16", "VALE3", "10000", "100.00")
+
+    assert api.post(f"/trades/{huge}/checked", headers=WEB).status_code == 204
+
+    sizes = [i["trade_id"] for i in issues(api)["items"] if i["kind"] == "value_outlier"]  # type: ignore[union-attr,index]
+    assert sizes == [other]
+
+
+def test_another_person_cannot_check_my_trade(api: TestClient, history: FakeHistory) -> None:
+    login(api, "ana@example.com")
+    wrong = wrong_price_trade(api)
+    api.cookies.clear()
+    api.post("/auth/register", json={"email": "bia@example.com", "password": PASSWORD}, headers=WEB)
+
+    assert api.post(f"/trades/{wrong}/checked", headers=WEB).status_code == 404
+    assert api.delete(f"/trades/{wrong}/checked", headers=WEB).status_code == 404
+
+    login(api, "carla@example.com")
+    assert api.post("/trades/not-an-id/checked", headers=WEB).status_code == 404
+    assert api.post(f"/trades/{wrong}/checked").status_code == 403
+
+
+def test_checking_a_trade_of_another_portfolio_is_not_found(
+    api: TestClient, history: FakeHistory
+) -> None:
+    login(api)
+    wrong = wrong_price_trade(api)
+    created = api.post("/portfolios", json={"name": "Carteira 2"}, headers=WEB)
+    assert created.status_code == 201, created.text
+    other = created.json()["id"]
+
+    response = api.post(
+        f"/trades/{wrong}/checked", headers={**WEB, "x-carteira-portfolio": str(other)}
+    )
+
+    assert response.status_code == 404

@@ -320,6 +320,7 @@ _EDITED_COLUMNS = (
     "dedupe_key",
     "edited_at",
     "is_settlement_date",
+    "checked_at",
     "updated_at",
 )
 _EDITED_INCOME_COLUMNS = (
@@ -1006,6 +1007,19 @@ class LedgerRepository(_PortfolioScoped):
             .execution_options(synchronize_session=False)
         )
 
+    def set_trade_checked(
+        self, user_id: uuid.UUID, trade_id: uuid.UUID, checked_at: datetime | None
+    ) -> bool:
+        """Marca (ou desmarca, `None`) a negociação como conferida na nota. Falso quando
+        ela não é da pessoa e da carteira em uso."""
+        result = self._session.execute(
+            update(TradeRow)
+            .where(self._owned(TradeRow, user_id), TradeRow.id == trade_id)
+            .values(checked_at=checked_at)
+            .execution_options(synchronize_session=False)
+        )
+        return bool(result.rowcount)  # type: ignore[attr-defined]
+
     def edit_trades(
         self, user_id: uuid.UUID, edits: Sequence[tuple[TradeRow, Trade, str | None]]
     ) -> None:
@@ -1043,6 +1057,7 @@ class LedgerRepository(_PortfolioScoped):
                 "new_edited_at": row.edited_at if new_key else now,
                 "new_is_settlement_date": row.is_settlement_date
                 and trade.trade_date == row.trade_date,
+                "new_checked_at": None,  # mudou: confere de novo
                 "new_updated_at": now,
             }
             for row, trade, new_key in edits

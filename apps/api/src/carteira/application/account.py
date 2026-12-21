@@ -97,7 +97,8 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v40: + códigos agrupados à mão nos proventos (`asset_groups`: código → principal; ADR 0029).
 # v41: + movimentos de direitos e recibos de subscrição (`subscription_rights`; ADR 0030).
 # v42: + anotação livre por ativo (`asset_profiles.notes`, a tela do ativo).
-EXPORT_VERSION: Final = 42
+# v43: + negociação conferida na nota (`trades.checked_at`, o "Confirmar" dos avisos).
+EXPORT_VERSION: Final = 43
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -614,6 +615,7 @@ def _core_export(  # noqa: PLR0917 - partes já carregadas pela exportação
                 "currency": row.currency,
                 "is_settlement_date": row.is_settlement_date,
                 "edited_at": row.edited_at.isoformat() if row.edited_at else None,
+                "checked_at": row.checked_at.isoformat() if row.checked_at else None,
                 "created_at": row.created_at.isoformat(),
             }
             for row in ledger.list_trade_rows(user_id)
