@@ -57,7 +57,7 @@ export function describeIssue(issue: PortfolioIssue, hidden = false): IssueText 
     case "income_quantity_mismatch":
       return {
         title: "Provento do extrato não bate com a carteira",
-        detail: `${issue.ticker} pago em ${formatDate(issue.pay_date ?? "")}: o extrato pagou por ${formatQuantity(issue.quantity ?? "0", hidden)} cotas e a carteira tem ${formatQuantity(issue.held ?? "0", hidden)}. Falta lançar alguma compra ou venda?`,
+        detail: `${issue.ticker} pago em ${formatDate(issue.pay_date ?? "")}: o extrato pagou por ${formatQuantity(issue.quantity ?? "0", hidden)} cotas e a carteira tem ${formatQuantity(issue.held ?? "0", hidden)}. Falta lançar alguma compra ou venda?${issue.ex_date ? "" : ` ${WITHOUT_EX_DATE}`}`,
       };
   }
 }
@@ -186,6 +186,13 @@ export function mismatchRuns(items: readonly PortfolioIssue[]): MismatchRun[] {
   return runs;
 }
 
+/**
+ * O extrato da B3 só traz o pagamento: sem a data com, a conferência olha a quantidade
+ * perto dele e acusa diferença quando houve compra ou venda entre a data com e o pagamento.
+ */
+export const WITHOUT_EX_DATE =
+  "Sem a data com: busque os proventos na B3 (em Proventos) ou abra o provento e informe a data com.";
+
 /** O que a diferença sugere, em palavras simples. */
 export function mismatchHint(difference: string, hidden = false): string {
   const amount = formatQuantity(difference.replace("-", ""), hidden);
@@ -198,7 +205,9 @@ export function mismatchHint(difference: string, hidden = false): string {
 export function rowComment(issue: PortfolioIssue, hidden = false): string {
   switch (issue.kind) {
     case "income_quantity_mismatch":
-      return `O extrato pagou por ${formatQuantity(issue.quantity ?? "0", hidden)}; a carteira tinha ${formatQuantity(issue.held ?? "0", hidden)} na data com.`;
+      return issue.ex_date
+        ? `O extrato pagou por ${formatQuantity(issue.quantity ?? "0", hidden)}; a carteira tinha ${formatQuantity(issue.held ?? "0", hidden)} na data com.`
+        : `O extrato pagou por ${formatQuantity(issue.quantity ?? "0", hidden)}; a carteira tinha ${formatQuantity(issue.held ?? "0", hidden)} perto do pagamento. ${WITHOUT_EX_DATE}`;
     case "income_without_position":
       return "A carteira não tinha cotas na data com deste provento.";
     case "price_outlier":

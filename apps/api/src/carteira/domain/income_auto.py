@@ -149,3 +149,39 @@ def jcp_approvals(announcements: Iterable[Announcement]) -> list[tuple[str, date
         for (ticker, pay), days in sorted(found.items())
         if len({day.year for day in days}) == 1
     ]
+
+
+@dataclass(frozen=True, slots=True)
+class RealIncome[K]:
+    """Provento real (do extrato ou manual) ainda sem a data com."""
+
+    key: K
+    ticker: str
+    kind: IncomeKind
+    pay_date: date
+
+
+def record_dates[K](
+    real: Iterable[RealIncome[K]], announcements: Iterable[Announcement]
+) -> list[tuple[K, date]]:
+    """A data com de cada provento real, tirada do anúncio do mesmo ativo e pagamento.
+
+    O extrato da B3 só traz o pagamento; sem a data com, a conferência de quantidade olha
+    uma janela e erra quando houve compra entre a data com e o pagamento. Vale o anúncio
+    do mesmo tipo; sem ele, qualquer anúncio do pagamento (o extrato chama de "Rendimento"
+    o que a B3 anuncia como dividendo). Só quando sobra uma única data com, até o
+    pagamento: duas datas para o mesmo pagamento ficam como estão (sem palpite).
+    """
+    by_payment: dict[tuple[str, date], list[Announcement]] = {}
+    for item in announcements:
+        by_payment.setdefault((item.ticker, item.pay_date), []).append(item)
+    found: list[tuple[K, date]] = []
+    for row in real:
+        candidates = by_payment.get((row.ticker, row.pay_date), [])
+        same_kind = [item for item in candidates if item.kind is row.kind]
+        days = {item.com_date for item in same_kind or candidates}
+        if len(days) == 1:
+            (day,) = days
+            if day <= row.pay_date:
+                found.append((row.key, day))
+    return found

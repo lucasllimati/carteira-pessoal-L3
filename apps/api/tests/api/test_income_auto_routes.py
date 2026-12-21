@@ -113,6 +113,7 @@ def test_estimates_from_the_position_at_the_record_date(api: TestClient, b3: Fak
         "without_position": 1,
         "upcoming": 0,
         "ignored": 2,
+        "dated": 0,
         "failed": [],
     }
     assert b3.asked == [(["ITSA"], ["HGLG"])]
@@ -786,3 +787,112 @@ def test_a_corrected_announcement_updates_or_clears_the_jcp_approval(
     )
     sync(api)
     assert saved() == []
+
+
+def test_the_b3_statement_income_takes_the_record_date_and_the_alert_goes_away(
+    api: TestClient, b3: FakeB3
+) -> None:
+    """O extrato só traz o pagamento. Com uma compra entre a data com e o pagamento, a
+    conferência sem data com acusa diferença; a busca na B3 traz a data com e o aviso some."""
+    login_with_trades(api)
+    more = "data;ticker;operacao;quantidade;preco;custos\n02/03/2026;ITSA4;compra;500;10,00;0"
+    sent = api.post(
+        "/imports", files={"file": ("mais.csv", more.encode(), "text/csv")}, headers=WEB
+    )
+    assert sent.status_code == 201, sent.text
+    statement = movimentacao(
+        ["Credito", "04/05/2026", "Dividendo", "ITSA4 - ITAUSA", "CORRETORA", 1000, 0.05, 50]
+    )
+    sent = api.post(
+        "/imports", files={"file": ("mov.xlsx", statement, "application/octet-stream")}, headers=WEB
+    )
+    assert sent.status_code == 201, sent.text
+
+    def mismatches() -> list[object]:
+        response = api.get("/portfolio/issues", headers=WEB)
+        assert response.status_code == 200, response.text
+        return [i for i in response.json()["items"] if i["kind"] == "income_quantity_mismatch"]
+
+    assert len(mismatches()) == 1
+    b3.announced = [
+        announcement("ITSA4", IncomeKind.DIVIDEND, "0.05", date(2026, 2, 13), date(2026, 5, 4))
+    ]
+
+    assert sync(api)["dated"] == 1
+    (dividend,) = [e for e in events(api) if e["ticker"] == "ITSA4" and e["kind"] == "dividendo"]
+    assert (dividend["source"], dividend["ex_date"]) == ("import", "2026-02-13")
+    assert mismatches() == []
+    assert sync(api)["dated"] == 0  # a data já gravada não muda
+
+
+def test_a_record_date_entered_by_hand_is_never_replaced(api: TestClient, b3: FakeB3) -> None:
+    login_with_trades(api)
+    statement = movimentacao(
+        ["Credito", "04/05/2026", "Dividendo", "ITSA4 - ITAUSA", "CORRETORA", 1000, 0.05, 50]
+    )
+    api.post(
+        "/imports", files={"file": ("mov.xlsx", statement, "application/octet-stream")}, headers=WEB
+    )
+    (dividend,) = [e for e in events(api) if e["ticker"] == "ITSA4" and e["kind"] == "dividendo"]
+    body = {
+        "ticker": "ITSA4",
+        "kind": "dividendo",
+        "pay_date": "2026-05-04",
+        "ex_date": "2026-02-20",
+        "amount": "50.00",
+        "currency": "BRL",
+        "quantity": "1000",
+    }
+    edited = api.put(f"/income/{dividend['id']}", json=body, headers=WEB)
+    assert edited.status_code == 200, edited.text
+    b3.announced = [
+        announcement("ITSA4", IncomeKind.DIVIDEND, "0.05", date(2026, 2, 13), date(2026, 5, 4))
+    ]
+
+    assert sync(api)["dated"] == 0
+    (after,) = [e for e in events(api) if e["ticker"] == "ITSA4" and e["kind"] == "dividendo"]
+    assert after["ex_date"] == "2026-02-20"
+
+
+def test_another_persons_income_never_gets_my_record_date(api: TestClient, b3: FakeB3) -> None:
+    login_with_trades(api)
+    statement = movimentacao(
+        ["Credito", "04/05/2026", "Dividendo", "ITSA4 - ITAUSA", "CORRETORA", 1000, 0.05, 50]
+    )
+    api.post(
+        "/imports", files={"file": ("mov.xlsx", statement, "application/octet-stream")}, headers=WEB
+    )
+    login_with_trades(api, "bia@example.com")
+    b3.announced = [
+        announcement("ITSA4", IncomeKind.DIVIDEND, "0.05", date(2026, 2, 13), date(2026, 5, 4))
+    ]
+
+    assert sync(api)["dated"] == 0
+
+
+def test_a_search_in_one_portfolio_never_dates_the_other(api: TestClient, b3: FakeB3) -> None:
+    login_with_trades(api)
+    created = api.post("/portfolios", json={"name": "Acompanhamento"}, headers=WEB)
+    assert created.status_code == 201, created.text
+    other = {"X-Carteira-Portfolio": created.json()["id"]}
+    api.post(
+        "/imports",
+        files={"file": ("lancamentos.csv", TRADES, "text/csv")},
+        headers={**WEB, **other},
+    )
+    statement = movimentacao(
+        ["Credito", "04/05/2026", "Dividendo", "ITSA4 - ITAUSA", "CORRETORA", 1000, 0.05, 50]
+    )
+    sent = api.post(
+        "/imports",
+        files={"file": ("mov.xlsx", statement, "application/octet-stream")},
+        headers={**WEB, **other},
+    )
+    assert sent.status_code == 201, sent.text
+    b3.announced = [
+        announcement("ITSA4", IncomeKind.DIVIDEND, "0.05", date(2026, 2, 13), date(2026, 5, 4))
+    ]
+
+    assert sync(api)["dated"] == 0
+    (dividend,) = [e for e in events(api, other) if e["kind"] == "dividendo"]
+    assert dividend["ex_date"] is None

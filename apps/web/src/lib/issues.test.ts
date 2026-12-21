@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { PortfolioIssue } from "./api";
 import {
+  WITHOUT_EX_DATE,
   describeIssue,
   flaggedRows,
   groupByAsset,
@@ -59,8 +60,22 @@ describe("describeIssue: proventos", () => {
     });
     expect(text.title).toBe("Provento do extrato não bate com a carteira");
     expect(text.detail).toBe(
-      "ITSA4 pago em 15/09/2026: o extrato pagou por 1.000 cotas e a carteira tem 100. Falta lançar alguma compra ou venda?",
+      `ITSA4 pago em 15/09/2026: o extrato pagou por 1.000 cotas e a carteira tem 100. Falta lançar alguma compra ou venda? ${WITHOUT_EX_DATE}`,
     );
+  });
+
+  it("com a data com, não pede para buscá-la", () => {
+    const text = describeIssue({
+      ...base,
+      kind: "income_quantity_mismatch",
+      ticker: "ITSA4",
+      income_id: "i2",
+      pay_date: "2026-09-15",
+      ex_date: "2026-08-20",
+      quantity: "1000",
+      held: "100",
+    });
+    expect(text.detail).not.toContain(WITHOUT_EX_DATE);
   });
 
   it("esconde as quantidades com os valores ocultos", () => {
@@ -235,9 +250,15 @@ describe("avisos por ativo", () => {
   });
 
   it("marca a linha do histórico com o comentário do aviso", () => {
-    const rows = flaggedRows([mismatch("2024-01-10", "58", "68")]);
+    const rows = flaggedRows([
+      { ...mismatch("2024-01-10", "58", "68"), ex_date: "2023-12-20" },
+      mismatch("2024-02-10", "58", "68"),
+    ]);
     expect(rows.get("i-CXSE3-2024-01-10")).toBe(
       "O extrato pagou por 58; a carteira tinha 68 na data com.",
+    );
+    expect(rows.get("i-CXSE3-2024-02-10")).toBe(
+      `O extrato pagou por 58; a carteira tinha 68 perto do pagamento. ${WITHOUT_EX_DATE}`,
     );
   });
 });
