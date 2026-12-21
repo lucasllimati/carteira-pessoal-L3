@@ -352,6 +352,11 @@ def main_holdings(db: DbSession, portfolio_id: MainPortfolio) -> HoldingReposito
     return HoldingRepository(db, portfolio_id)
 
 
+def main_lending(db: DbSession, portfolio_id: MainPortfolio) -> LendingRepository:
+    """Notas de aluguel da carteira principal (a declaração é dela, ADR 0009)."""
+    return LendingRepository(db, portfolio_id)
+
+
 def share_repositories(db: DbSession) -> ShareCases:
     """Visão da família: a pessoa inteira, sem carteira ativa (o acesso diz qual é)."""
     return ShareCases(

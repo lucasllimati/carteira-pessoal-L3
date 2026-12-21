@@ -1767,6 +1767,16 @@ export type Irpf = {
   jcp_moved: { ticker: string; pay_date: string; credit_date: string; amount: string }[];
   /** Avisos de altas rendas (Lei 15.270/2025): retenção de dividendos e IRPFM. */
   high_income: IrpfHighIncome;
+  /** Aluguel de ações de quem emprestou, no ano (dúvida 23); null sem notas de aluguel. */
+  lending?: IrpfLending | null;
+};
+
+export type IrpfLending = {
+  contracts: number;
+  gross: string;
+  withheld: string;
+  net: string;
+  reason: string;
 };
 
 export type IrpfHighIncome = {

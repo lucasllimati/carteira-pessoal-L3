@@ -1,8 +1,8 @@
 """Aluguel (empréstimo) de ações a partir das notas: o que segue emprestado e quanto
 rendeu em cada ano.
 
-Só reapresenta o que as notas dizem. Não é apuração de imposto: o rendimento do aluguel
-ainda não entra no IR nem nos proventos (plano de notas, parte 4, pede a fonte legal).
+Só reapresenta o que as notas dizem. Não é apuração de imposto: o imposto da remuneração
+é retido na fonte e definitivo; `year_total` só leva o líquido do ano para o IRPF.
 """
 
 from collections.abc import Sequence
@@ -69,3 +69,17 @@ def yearly_totals(records: Sequence[LendingRecord]) -> list[YearTotal]:
                 net + record.net,
             )
     return [YearTotal(year, *found[year]) for year in sorted(found, reverse=True)]
+
+
+def year_total(records: Sequence[LendingRecord], year: int) -> YearTotal | None:
+    """Remuneração de quem emprestou, liquidada em `year`, para o IRPF (dúvida 23, caso
+    aluguel-001). Nada liquidado no ano = None.
+
+    Fontes: até 31/12/2025, Lei 13.043/2014, art. 6º (regras e alíquotas de renda fixa,
+    retenção pela câmara de liquidação); desde 01/01/2026, Lei 15.265/2025, art. 19 (o
+    imposto retido é definitivo para a pessoa física residente, § 4º, I). Nas duas, nada a
+    ajustar na declaração: o valor vai em "Rendimentos Sujeitos à Tributação
+    Exclusiva/Definitiva", líquido, como aplicação financeira (orientação da B3, que retém).
+    Quem tomou emprestado paga a remuneração e fica de fora.
+    """
+    return next((total for total in yearly_totals(records) if total.year == year), None)

@@ -39,6 +39,7 @@ Validado em 20/11/2026. Implementado em `apps/api/src/carteira/domain/tax/` (`mo
 | Lucro em vendas de ações ≤ R$ 20 mil/mês | Isentos | 20 (ouro: 21) | confirmado |
 | Bonificações em ações | Isentos | 18 | confirmado |
 | JCP | Exclusivos | 10 (IRRF 15% em 2025; 17,5% desde 2026, LC 224/2025) | confirmado |
+| Aluguel de ações (remuneração de quem emprestou) | Exclusivos | sem código: confira no informe da B3 (valor líquido; Lei 13.043/2014, art. 6º, até 2025; Lei 15.265/2025, art. 19, desde 2026; caso aluguel-001) | ficha confirmada pela B3; código em aberto (dúvida 23) |
 | Ganho líquido tributado / prejuízo compensado | Exclusivos 05 / Isentos 22 | preenchidos pelo programa | confirmado |
 
 - Renda variável: Demonstrativo mensal (ganhos, prejuízos, IR pago).
