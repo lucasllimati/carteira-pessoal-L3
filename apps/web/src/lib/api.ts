@@ -2955,6 +2955,10 @@ export type RecurringSuggestion = {
   last: string;
   next: string;
   count: number;
+  /** O dia do mês em que costuma cair (para virar recorrente). */
+  day: number;
+  /** A conta da cobrança mais recente; `null` quando está arquivada (sem como lançar). */
+  account_id: string | null;
 };
 
 /** Texto repetido que nenhuma regra pega (categoria quando as escolhas à mão concordam). */

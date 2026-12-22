@@ -1,13 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import type { Recurring } from "./api";
+import type { Recurring, RecurringSuggestion } from "./api";
 import {
   canPost,
   customAmount,
   formFromRecurring,
   parseRecurringForm,
   recurrenceText,
+  recurringFromSuggestion,
   shortDate,
+  suggestionHint,
   type RecurringForm,
 } from "./recurring";
 
@@ -149,5 +151,57 @@ describe("pequenos auxiliares", () => {
     expect(customAmount("-300.00", "0")).toBeNull();
     expect(customAmount("-300.00", "-10")).toBeNull();
     expect(customAmount("-300.00", "abc")).toBeNull();
+  });
+});
+
+describe("recurringFromSuggestion", () => {
+  const item: RecurringSuggestion = {
+    pattern: "NETFLIX.COM",
+    category_id: "lazer",
+    amount: "55.90",
+    every_months: 1,
+    last: "2026-12",
+    next: "2027-01",
+    count: 4,
+    day: 12,
+    account_id: "conta",
+  };
+
+  it("monta a saída com o nome legível, o dia, a conta e o próximo mês", () => {
+    expect(recurringFromSuggestion(item, "outra")).toEqual({
+      description: "Netflix.com",
+      account_id: "conta",
+      category_id: "outra",
+      amount: "-55.90",
+      day: 12,
+      every_months: 1,
+      start: "2027-01",
+      end: null,
+    });
+  });
+
+  it("passa o intervalo da sugestão (a cada 2 meses, todo ano)", () => {
+    expect(recurringFromSuggestion({ ...item, every_months: 12 }, "x")?.every_months).toBe(12);
+  });
+
+  it("não propõe nada sem conta para lançar", () => {
+    expect(recurringFromSuggestion({ ...item, account_id: null }, "x")).toBeNull();
+  });
+});
+
+describe("suggestionHint", () => {
+  it("diz a conta, a repetição, o dia e o começo (futuro, então não é desde)", () => {
+    const hint = suggestionHint({ day: 12, every_months: 1, next: "2027-01" }, "Conta Inter");
+
+    expect(hint).toBe("Recorrente na conta Conta Inter: todo mês, no dia 12, a partir de jan/27.");
+  });
+
+  it("fala de todo ano e de a cada N meses", () => {
+    expect(suggestionHint({ day: 3, every_months: 12, next: "2027-03" }, "A")).toContain(
+      "todo ano, no dia 3",
+    );
+    expect(suggestionHint({ day: 3, every_months: 2, next: "2027-03" }, "A")).toContain(
+      "a cada 2 meses, no dia 3",
+    );
   });
 });

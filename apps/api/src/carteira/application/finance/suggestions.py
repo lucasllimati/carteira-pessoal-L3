@@ -2,18 +2,23 @@
 
 Olha os lançamentos dos últimos `HISTORY_MONTHS` meses (o bastante para ver um gasto
 anual duas vezes), fora das transferências, decifrando as descrições da própria pessoa.
-Gastos que voltam só em reais (como as previsões); regras em qualquer moeda.
+Gastos que voltam só em reais (como as previsões); regras em qualquer moeda. O que uma
+previsão ou um recorrente de saída já cobre não volta como sugestão; a conta que o
+recorrente usaria é a da cobrança mais recente, e some se ela está arquivada.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 
+from carteira.application.finance import recurring as recurring_cases
 from carteira.application.finance.categorize import rules
 from carteira.application.finance.context import DESCRIPTION, Finance
 from carteira.application.finance.forecasts import list_forecasts
 from carteira.domain.calendar import YearMonth
 from carteira.domain.finance.forecast import Planned, Recurrence
+from carteira.domain.finance.rules import suggest_pattern
 from carteira.domain.finance.suggestions import (
+    Fixed,
     RecurringExpense,
     RuleSuggestion,
     Seen,
@@ -30,6 +35,20 @@ HISTORY_MONTHS = 25
 class Suggestions:
     recurring: list[RecurringExpense]
     rules: list[RuleSuggestion]
+
+
+def _fixed(fin: Finance) -> list[Fixed]:
+    """Os recorrentes de saída em reais e de conta ativa, com o mês em que terminam."""
+    return [
+        Fixed(
+            pattern=suggest_pattern(fin.open(recurring_cases.DESCRIPTION, row.description)),
+            category_id=row.category_id,
+            amount=-row.amount,
+            every=row.every_months,
+            end=None if row.end_month is None else YearMonth.from_date(row.end_month),
+        )
+        for row in recurring_cases.expense_models(fin)
+    ]
 
 
 def suggestions(fin: Finance, today: date) -> Suggestions:
@@ -49,6 +68,7 @@ def suggestions(fin: Finance, today: date) -> Suggestions:
             row.amount,
             row.category_id,
             row.category_source == "manual",
+            row.posted_on.day,
         )
         for row in rows
         if row.transfer_id is None
@@ -58,11 +78,16 @@ def suggestions(fin: Finance, today: date) -> Suggestions:
         Planned(f.category_id, f.amount, Recurrence(f.start, f.every, f.end))
         for f in list_forecasts(fin)
     ]
+    usable = {a.id for a in accounts if not a.is_archived}
+    found = recurring_expenses(
+        [s for s in seen if s.account_id in brl and s.category_id not in neutral],
+        current,
+        planned,
+        _fixed(fin),
+    )
     return Suggestions(
-        recurring=recurring_expenses(
-            [s for s in seen if s.account_id in brl and s.category_id not in neutral],
-            current,
-            planned,
-        ),
+        recurring=[
+            item if item.account_id in usable else replace(item, account_id=None) for item in found
+        ],
         rules=rule_suggestions(seen, rules(fin)),
     )

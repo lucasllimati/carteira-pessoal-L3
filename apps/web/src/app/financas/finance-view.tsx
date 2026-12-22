@@ -2,7 +2,7 @@
 
 import { moveTab } from "@/lib/tabs";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { LoadError } from "@/components/load-error";
 import { usePortfolio } from "@/components/portfolio-provider";
@@ -72,22 +72,33 @@ export function FinanceView() {
   // e de novo depois de aceitar uma. Falhou (servidor ocupado): as abas abrem sem elas.
   const [suggested, setSuggested] = useState<api.FinanceSuggestions | null>(null);
   const wantsSuggestions = tab === "forecast" || tab === "rules";
-  const loadSuggestions = useCallback(async () => {
-    try {
-      setSuggested(await api.getFinanceSuggestions());
-    } catch {
-      setSuggested({ recurring: [], rules: [] });
-    }
+  // Uma leitura por vez (o servidor atende uma por pessoa): quem pede enquanto outra está
+  // em andamento espera a mesma, em vez de levar um "ocupado" e esvaziar a lista.
+  const loadingSuggestions = useRef<Promise<void> | null>(null);
+  const loadSuggestions = useCallback((): Promise<void> => {
+    loadingSuggestions.current ??= (async () => {
+      try {
+        setSuggested(await api.getFinanceSuggestions());
+      } catch {
+        setSuggested({ recurring: [], rules: [] });
+      } finally {
+        loadingSuggestions.current = null;
+      }
+    })();
+    return loadingSuggestions.current;
   }, []);
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- busca ao abrir a aba; o estado só muda depois da resposta da API
+    // Busca ao abrir a aba; o estado só muda depois da resposta da API.
     if (wantsSuggestions && suggested === null) void loadSuggestions();
   }, [wantsSuggestions, suggested, loadSuggestions]);
+  // O que o histórico sugere mudou (um recorrente ou um lançamento novo): relê ao abrir a aba.
+  const staleSuggestions = useCallback(() => setSuggested(null), []);
   const changed = useCallback(async () => {
     setVersion((value) => value + 1);
+    staleSuggestions();
     api.financeChanged(); // lançamento ou importação pode estourar (ou desfazer) um orçamento
     await Promise.all([accounts.reload(), categories.reload()]);
-  }, [accounts, categories]);
+  }, [accounts, categories, staleSuggestions]);
 
   const ready = accounts.state.kind === "ready" && categories.state.kind === "ready";
   const failed =
@@ -189,6 +200,7 @@ export function FinanceView() {
               categories={categories.state.data}
               hidden={hidden}
               onChanged={changed}
+              onRecurringChanged={staleSuggestions}
               onOpen={setTab}
             />
           )}
@@ -205,6 +217,7 @@ export function FinanceView() {
               key={`${month}-${version}`}
               month={month}
               categories={categories.state.data}
+              accounts={accounts.state.data}
               hidden={hidden}
               suggested={suggested?.recurring ?? []}
               onSuggestionsChanged={loadSuggestions}

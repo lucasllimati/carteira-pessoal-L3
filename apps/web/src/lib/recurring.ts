@@ -1,4 +1,5 @@
-import type { OccurrenceState, Recurring, RecurringInput } from "./api";
+import type { OccurrenceState, Recurring, RecurringInput, RecurringSuggestion } from "./api";
+import { suggestionName } from "./finance";
 import { formatMonth } from "./format";
 import { DECIMAL_HINT, parseDecimalInput } from "./forms";
 import { count } from "./plural";
@@ -99,14 +100,50 @@ export function formFromRecurring(model: Recurring | null, month: string): Recur
   };
 }
 
+/**
+ * O recorrente que um gasto que volta (sugestão do histórico) propõe: o nome legível, a
+ * saída com o valor mais recente, o dia que costuma cair e a conta da última cobrança,
+ * a partir do próximo mês esperado e sem fim. `null` quando não há conta para lançar.
+ */
+export function recurringFromSuggestion(
+  item: RecurringSuggestion,
+  categoryId: string,
+): RecurringInput | null {
+  if (item.account_id === null) return null;
+  return {
+    description: suggestionName(item.pattern),
+    account_id: item.account_id,
+    category_id: categoryId,
+    amount: `-${item.amount}`,
+    day: item.day,
+    every_months: item.every_months,
+    start: item.next,
+    end: null,
+  };
+}
+
+function everyText(months: number): string {
+  return months === 1
+    ? "todo mês"
+    : months === 12
+      ? "todo ano"
+      : `a cada ${count(months, "mês", "meses")}`;
+}
+
+/**
+ * A dica do botão "Criar recorrente" de um gasto que volta: "Recorrente na conta Inter:
+ * todo mês, no dia 12, a partir de jan/27." (o começo é futuro, então não é "desde").
+ */
+export function suggestionHint(
+  item: Pick<RecurringSuggestion, "day" | "every_months" | "next">,
+  accountName: string,
+): string {
+  return `Recorrente na conta ${accountName}: ${everyText(item.every_months)}, no dia ${item.day}, a partir de ${formatMonth(item.next)}.`;
+}
+
 /** "todo mês, no dia 5", "a cada 2 meses, no dia 20", "todo ano, no dia 10 · desde mar/26". */
 export function recurrenceText(model: Pick<Recurring, "day" | "every_months" | "start" | "end">) {
-  const every =
-    model.every_months === 1
-      ? "todo mês"
-      : model.every_months === 12
-        ? "todo ano"
-        : `a cada ${count(model.every_months, "mês", "meses")}`;
+  const every = everyText(model.every_months);
   const since = ` · desde ${formatMonth(model.start)}`;
   const until = model.end === null ? "" : ` · até ${formatMonth(model.end)}`;
   return `${every}, no dia ${model.day}${since}${until}`;

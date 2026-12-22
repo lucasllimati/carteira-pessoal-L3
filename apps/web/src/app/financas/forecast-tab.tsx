@@ -54,12 +54,14 @@ type Loaded = { projection: api.ForecastProjection; forecasts: api.Forecast[] };
 export function ForecastTab({
   month,
   categories,
+  accounts,
   hidden,
   suggested,
   onSuggestionsChanged,
 }: {
   month: string;
   categories: FinanceCategory[];
+  accounts: api.FinanceAccount[];
   hidden: boolean;
   /** Gastos que voltam (carregados uma vez em Finanças, não a cada mês). */
   suggested: api.RecurringSuggestion[];
@@ -76,6 +78,8 @@ export function ForecastTab({
   const [editing, setEditing] = useState<string | null>(null);
   // Muda a cada previsão nova: o formulário de "Nova previsão" volta vazio.
   const [created, setCreated] = useState(0);
+  // O que um gasto que voltou a criar (recorrente ou previsão): a linha sai da lista.
+  const [notice, setNotice] = useState<string | null>(null);
   const names = new Map(categories.map((c) => [c.id, c.name]));
   const expense = categories.filter((c) => c.kind === "expense");
 
@@ -153,12 +157,19 @@ export function ForecastTab({
         )}
       </section>
 
+      <p role="status" className="text-muted text-sm empty:hidden">
+        {notice ?? ""}
+      </p>
       <RecurringSuggestions
         items={suggested}
         categories={categories}
+        accounts={accounts}
         hidden={hidden}
-        onAccepted={async () => {
+        onAccepted={async (message) => {
+          // Limpa antes e escreve depois: a mesma frase de novo também é anunciada.
+          setNotice(null);
           await Promise.all([data.reload(), onSuggestionsChanged()]);
+          setNotice(message);
         }}
       />
 

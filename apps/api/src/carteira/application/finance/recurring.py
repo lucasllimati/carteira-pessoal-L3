@@ -106,20 +106,26 @@ def _rule(data: RecurringInput) -> RecurringRule:
         ) from None
 
 
-def expense_months(
-    fin: Finance, first: YearMonth, last: YearMonth
-) -> list[tuple[FinanceRecurringRow, YearMonth]]:
-    """Os meses de [first, last] em que cada recorrente de saída ainda vale para a Previsão
-    (valor negativo, conta em reais e não arquivada), sem os que a pessoa pulou. Só conta o
-    que o modelo diz: lançado, "já veio" e em aberto valem igual, como a previsão."""
+def expense_models(fin: Finance) -> list[FinanceRecurringRow]:
+    """Os modelos de saída (valor negativo) numa conta em reais e não arquivada: os que a
+    Previsão e as sugestões do histórico levam em conta."""
     accounts = {row.id: row for row in fin.repo.accounts(fin.user_id)}
-    rows = [
+    return [
         row
         for row in fin.repo.recurring(fin.user_id)
         if row.amount < 0
         and not accounts[row.account_id].is_archived
         and accounts[row.account_id].currency == Currency.BRL.value
     ]
+
+
+def expense_months(
+    fin: Finance, first: YearMonth, last: YearMonth
+) -> list[tuple[FinanceRecurringRow, YearMonth]]:
+    """Os meses de [first, last] em que cada recorrente de saída ainda vale para a Previsão
+    (`expense_models`), sem os que a pessoa pulou. Só conta o que o modelo diz: lançado,
+    "já veio" e em aberto valem igual, como a previsão."""
+    rows = expense_models(fin)
     if not rows:
         return []
     skipped = fin.repo.skipped_recurring_months(
