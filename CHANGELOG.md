@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.101.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.100.0...v1.101.0) (2026-12-22)
+
+
+### Features
+
+* **web:** lançamentos de Finanças com "Mostrar mais" (50 por vez) ([e21735a](https://github.com/lucasllimati/carteira-pessoal-L3/commit/e21735ae5140ca4fda2f30368b1a09888a253726))
+* **web:** retrospectiva do ano em Finanças no Relatório anual ([3738a24](https://github.com/lucasllimati/carteira-pessoal-L3/commit/3738a24aa1e7d34c54f291a58b30ea74bc8ef85a))
+
 ## [1.100.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.99.0...v1.100.0) (2026-12-22)
 
 
