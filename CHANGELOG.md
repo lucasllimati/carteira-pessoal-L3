@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.100.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.99.0...v1.100.0) (2026-12-22)
+
+
+### Features
+
+* **finance:** contas em formato de cartões ([6ebd61f](https://github.com/lucasllimati/carteira-pessoal-L3/commit/6ebd61fa42c42f73e681689e13024b0fd1eee236))
+* **finance:** o mês em três números no topo do Orçamento ([27b47f3](https://github.com/lucasllimati/carteira-pessoal-L3/commit/27b47f3e24a5016fdeb0948504b9d18645aad553))
+
+
+### Bug Fixes
+
+* **ci:** aceitar o aviso do pillow por tempo limitado na auditoria ([2447a1e](https://github.com/lucasllimati/carteira-pessoal-L3/commit/2447a1ee0f2c63955a2626d509f9623021855264))
+
 ## [1.99.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.98.0...v1.99.0) (2026-12-21)
 
 
