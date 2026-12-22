@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.102.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.101.0...v1.102.0) (2026-12-22)
+
+
+### Features
+
+* **finance:** add recurring entries confirmed once a month ([b19ba1a](https://github.com/lucasllimati/carteira-pessoal-L3/commit/b19ba1aefa9c176b78aa16828dd5d8be25a9180c))
+* **finance:** lançamentos recorrentes confirmados mês a mês ([2067816](https://github.com/lucasllimati/carteira-pessoal-L3/commit/2067816df898f19a8ca9f0d7c7d2c1d9db8cd36d))
+
+
+### Bug Fixes
+
+* **web:** use the shared button styles in the recurring entries card ([c839d9f](https://github.com/lucasllimati/carteira-pessoal-L3/commit/c839d9fb0bcccf522e31fe4558a24c3a0c0f890a))
+
 ## [1.101.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.100.0...v1.101.0) (2026-12-22)
 
 
