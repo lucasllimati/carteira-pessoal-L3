@@ -277,6 +277,35 @@ const MONTH_NAMES = [
 ];
 
 /**
+ * O mês da Previsão em números: quantas ocorrências foram realizadas, quantas um recorrente
+ * cobre (a previsão não conta naquele mês) e o que segue em aberto, com o valor. Realizada
+ * vale mais que coberta: uma só categoria por ocorrência.
+ */
+export function forecastMonthStatus(
+  occurrences: { amount: string; realized: string | null; covered_by: string | null }[],
+) {
+  const open = occurrences.filter((o) => o.realized === null && o.covered_by === null);
+  const covered = occurrences.filter((o) => o.realized === null && o.covered_by !== null);
+  return {
+    total: occurrences.length,
+    realized: occurrences.length - open.length - covered.length,
+    covered: covered.length,
+    open: open.length,
+    openAmount: sumMoney(open.map((o) => o.amount)),
+  };
+}
+
+/** `planned`: previsto e recorrentes juntos (a barra do gráfico); `total`: com as parcelas. */
+export function projectionMonthTotals(month: {
+  forecast: string;
+  installments: string;
+  recurring: string;
+}) {
+  const planned = sumMoney([month.forecast, month.recurring]);
+  return { planned, total: sumMoney([planned, month.installments]) };
+}
+
+/**
  * A recorrência de uma previsão como as pessoas falam: "Todo mês", "A cada 2 meses",
  * "Todo ano em janeiro", "A cada 2 anos, em agosto", "Só em fevereiro de 2027", e
  * ", até junho de 2027" quando tem fim.

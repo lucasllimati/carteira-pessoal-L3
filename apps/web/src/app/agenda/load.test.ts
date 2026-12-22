@@ -136,6 +136,28 @@ describe("loadAgenda: recorrentes", () => {
     expect(data.recurring?.map((r) => r.id)).toEqual(["r-2026-12", "r-2027-01"]);
   });
 
+  it('a previsão que um recorrente cobre (ou que já foi realizada) não vira "sem dia certo"', async () => {
+    const forecast = (id: string, realized: string | null, covered_by: string | null) => ({
+      forecast_id: id,
+      name: `Previsão ${id}`,
+      category_id: "c1",
+      amount: "100.00",
+      realized,
+      covered_by,
+    });
+    vi.mocked(api.getForecastProjection).mockResolvedValue({
+      occurrences: [
+        forecast("aberta", null, null),
+        forecast("realizada", "98.00", null),
+        forecast("coberta", null, "Aluguel"),
+      ],
+    } as never);
+
+    const data = await loadAgenda([0]);
+
+    expect(data.planned.map((o) => o.forecast_id)).toEqual(["aberta"]);
+  });
+
   it("se a previsão falha, os recorrentes continuam", async () => {
     vi.mocked(api.getForecastProjection).mockRejectedValue(new Error("fora do ar"));
 

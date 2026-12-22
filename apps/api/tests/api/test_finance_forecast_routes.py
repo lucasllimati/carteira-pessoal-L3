@@ -92,7 +92,12 @@ def test_the_projection_has_twelve_months_with_forecasts_installments_and_budget
         if c["category_id"] == names["Compras"]
     ]
     assert shopping == [
-        {"category_id": names["Compras"], "forecast": "0.00", "installments": "300.00"}
+        {
+            "category_id": names["Compras"],
+            "forecast": "0.00",
+            "installments": "300.00",
+            "recurring": "0.00",
+        }
     ]
 
 

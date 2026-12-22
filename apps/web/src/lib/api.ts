@@ -2819,8 +2819,15 @@ export type ProjectionMonth = {
   month: string;
   forecast: string;
   installments: string;
+  /** Gastos recorrentes do mês (em reais, contas ativas, sem os pulados). */
+  recurring: string;
   budget: string;
-  categories: { category_id: string | null; forecast: string; installments: string }[];
+  categories: {
+    category_id: string | null;
+    forecast: string;
+    installments: string;
+    recurring: string;
+  }[];
 };
 
 /** Previsão do mês escolhido; `realized` é o gasto que a realizou (null = em aberto). */
@@ -2830,6 +2837,8 @@ export type ForecastOccurrence = {
   category_id: string;
   amount: string;
   realized: string | null;
+  /** O recorrente do mês que cobre a previsão (ela não conta naquele mês); null = nenhum. */
+  covered_by: string | null;
 };
 
 /** Saldo projetado: o de hoje + receita média − o maior entre o gasto médio e o previsto. */
