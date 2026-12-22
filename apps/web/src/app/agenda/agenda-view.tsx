@@ -21,6 +21,7 @@ const HREF = {
   invoice: "/financas?aba=cartoes",
   income: "/proventos",
   maturity: "/renda-fixa",
+  recurring: "/financas?aba=lancamentos",
 } as const;
 
 export function AgendaView() {
@@ -51,8 +52,8 @@ function Content({ data, reload }: { data: AgendaData; reload: () => Promise<voi
     <div className="flex flex-col gap-5">
       <h1 className="sr-only">Agenda</h1>
       <p className="text-muted max-w-prose">
-        O que vence e o que entra nos próximos {DAYS} dias: DARF, faturas de cartão, proventos e
-        vencimentos de investimentos da carteira em uso.
+        O que vence e o que entra nos próximos {DAYS} dias: DARF, faturas de cartão, proventos,
+        vencimentos de investimentos e lançamentos recorrentes que ainda não foram confirmados.
       </p>
       {data.failed.length > 0 && (
         <p role="alert" className="bg-warn-bg text-warn-ink rounded-2xl p-4 text-sm">
