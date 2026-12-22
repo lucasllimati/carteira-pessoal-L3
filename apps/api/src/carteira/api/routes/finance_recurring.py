@@ -3,7 +3,9 @@
 - `GET/POST /finance/recurring`, `PUT/DELETE /finance/recurring/{id}`: os modelos (valor com
   sinal: saída negativa; descrição cifrada na pessoa).
 - `GET /finance/recurring/due?month=AAAA-MM`: as ocorrências do mês e o estado de cada uma
-  (`open`, `posted`, `skipped` ou `arrived`: já está nos lançamentos).
+  (`open`, `posted`, `skipped` ou `arrived`: já está nos lançamentos). A em aberto ou que já
+  veio traz `suggested_amount` e `suggested_count`: a média dos últimos lançamentos do modelo,
+  para "outro valor".
 - `POST /finance/recurring/{id}/post`: cria o lançamento à mão no dia previsto (só a partir
   dele), com o valor do modelo ou outro, no mesmo sentido; o mesmo mês não lança duas vezes.
 - `POST /finance/recurring/{id}/skip` e `DELETE /finance/recurring/{id}/skip?month=`: pular
@@ -103,6 +105,10 @@ class OccurrenceOut(BaseModel):
     state: cases.OccurrenceState
     # O lançamento criado (`posted`) ou o que já a realizou (`arrived`).
     transaction_id: uuid.UUID | None
+    # Em aberto ou que já veio: a média dos últimos lançamentos do modelo (quantos entraram em
+    # `suggested_count`), para "outro valor". Sem histórico ou igual ao do modelo: nulo e 0.
+    suggested_amount: str | None = None
+    suggested_count: int = 0
 
 
 class PostIn(BaseModel):
@@ -171,6 +177,10 @@ def due(fin: Fin, month: Annotated[str, Query(pattern=_MONTH)]) -> list[Occurren
                 date=item.on.isoformat(),
                 state=item.state,
                 transaction_id=item.transaction_id,
+                suggested_amount=(
+                    None if item.suggestion is None else f"{item.suggestion.amount:.2f}"
+                ),
+                suggested_count=0 if item.suggestion is None else item.suggestion.count,
             )
             for item in cases.month_occurrences(fin, calendar_month(month))
         ]

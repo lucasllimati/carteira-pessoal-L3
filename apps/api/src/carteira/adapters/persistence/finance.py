@@ -429,6 +429,36 @@ class FinanceRepository:
         ).all()
         return [(r.id, r.account_id, r.amount) for r in found]
 
+    def posted_amounts(
+        self,
+        user_id: uuid.UUID,
+        recurring_ids: Collection[uuid.UUID],
+        *,
+        since: date,
+        before: date,
+    ) -> dict[uuid.UUID, list[Decimal]]:
+        """O valor dos lançamentos que cada recorrente criou (mês `posted`) nos meses de `since`
+        até antes de `before`, do mais recente ao mais antigo (empate: pelo id), sem ler as
+        colunas cifradas. Limitado pela janela: no máximo um por modelo e mês."""
+        tx = FinanceTransactionRow
+        mark = FinanceRecurringMonthRow
+        found = self._session.execute(
+            select(mark.recurring_id, tx.amount)
+            .join(tx, (tx.user_id == mark.user_id) & (tx.id == mark.transaction_id))
+            .where(
+                mark.user_id == user_id,
+                mark.recurring_id.in_(list(recurring_ids)),
+                mark.status == "posted",
+                mark.month >= since,
+                mark.month < before,
+            )
+            .order_by(mark.month.desc(), tx.id)
+        ).all()
+        amounts: dict[uuid.UUID, list[Decimal]] = {}
+        for row in found:
+            amounts.setdefault(row.recurring_id, []).append(row.amount)
+        return amounts
+
     def posted_by_recurring(
         self, user_id: uuid.UUID, account_id: uuid.UUID, *, start: date, end: date
     ) -> list[PostedEntry]:

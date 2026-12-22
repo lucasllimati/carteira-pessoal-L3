@@ -32,6 +32,8 @@ const occurrence = (
   date,
   state,
   transaction_id: null,
+  suggested_amount: null,
+  suggested_count: 0,
 });
 
 describe("loadAgenda: recorrentes", () => {
