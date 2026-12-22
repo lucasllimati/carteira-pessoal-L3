@@ -33,6 +33,7 @@ from carteira.api.routes import (
     family,
     finance,
     finance_attachments,
+    finance_recurring,
     goals,
     holdings,
     income,
@@ -272,6 +273,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         family,
         finance,
         finance_attachments,
+        finance_recurring,
     ):
         app.include_router(module.router)
     # Passkeys: um router na conta e outro no login (ADR 0022).

@@ -100,7 +100,9 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v43: + avisos confirmados pela pessoa (`issue_confirmations`: carteira, tipo, lançamento e
 #      a impressão do aviso).
 # v44: + grupos do orçamento por % da receita (`finance.budget_groups`: nome, % e categorias).
-EXPORT_VERSION: Final = 44
+# v45: + lançamentos recorrentes (`finance.recurring`: modelos; `finance.recurring_months`:
+#      o que foi lançado ou pulado em cada mês).
+EXPORT_VERSION: Final = 45
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 

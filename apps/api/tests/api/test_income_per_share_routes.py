@@ -229,7 +229,7 @@ def test_export_keeps_the_per_share_value(api: TestClient) -> None:
 
     body = api.get("/account/export", headers=WEB).json()
 
-    assert body["version"] == 44
+    assert body["version"] == 45
     assert [row["per_share"] for row in body["income_events"]] == ["1.1"]
 
 

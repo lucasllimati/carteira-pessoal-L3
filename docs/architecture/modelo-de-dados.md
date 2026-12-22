@@ -76,6 +76,10 @@ erDiagram
     finance_budget_groups ||--o{ finance_budget_group_members : "reúne"
     finance_categories ||--o| finance_budget_group_members : "está em um"
     finance_categories ||--o{ finance_forecasts : "prevê"
+    finance_accounts ||--o{ finance_recurring : "se repete em"
+    finance_categories |o--o{ finance_recurring : "classifica"
+    finance_recurring ||--o{ finance_recurring_months : "registra"
+    finance_transactions |o--o| finance_recurring_months : "realiza"
     finance_transactions ||--o{ finance_attachments : "comprova"
     invites
     key_checks
@@ -577,6 +581,36 @@ Gasto previsto (Finanças F3b, desde a 0023), em reais: a cada N meses a partir 
 | start_month | DATE | não | P2 | Mês âncora (dia 1º, check) |
 | every_months | SMALLINT | sim | P3 | A cada quantos meses (check: 1 a 60); nulo = só uma vez no mês âncora |
 | end_month | DATE | sim | P2 | Último mês em que acontece (dia 1º, não antes do início, check) |
+| created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+### `finance_recurring`
+
+Lançamento recorrente (aluguel, internet, assinatura; desde a 0062): o modelo que a pessoa cria. Nada é lançado sozinho; cada mês é uma decisão dela, registrada em `finance_recurring_months`.
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+| --- | --- | --- | --- | --- |
+| id / user_id | UUID | não | P3 | Identificador e dono (FK, cascade; único `(user_id, id)` para as FKs compostas) |
+| account_id | UUID | não | P3 | Conta (FK composta com `user_id`, cascade: apagar a conta apaga o modelo) |
+| category_id | UUID | sim | P3 | Categoria (FK composta, sem cascade: apagar a categoria leva o modelo para a de sobra); nulo = as regras decidem ao lançar |
+| description | BYTEA | não | **P1, cifrado** | Descrição ("Aluguel apto 12"); costuma trazer nomes |
+| amount | NUMERIC(20,2) | não | P2 | Valor com sinal (saída negativa; check: diferente de zero) |
+| day_of_month | SMALLINT | não | P3 | Dia previsto (check: 1 a 31; em mês mais curto vale o último dia) |
+| every_months | SMALLINT | não | P3 | A cada quantos meses (check: 1 a 60) |
+| start_month | DATE | não | P2 | Primeiro mês (dia 1º, check) |
+| end_month | DATE | sim | P2 | Último mês em que acontece (dia 1º, não antes do início, check) |
+| created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+### `finance_recurring_months`
+
+O que a pessoa fez com um mês de um modelo (desde a 0062). Sem linha, o mês está em aberto; "já está nos lançamentos" não é gravado, sai da comparação com os lançamentos do mês.
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+| --- | --- | --- | --- | --- |
+| id / user_id | UUID | não | P3 | Identificador e dono (FK, cascade) |
+| recurring_id | UUID | não | P3 | Modelo (FK composta com `user_id`, cascade); único `(user_id, recurring_id, month)`: um registro por mês, o que impede lançar duas vezes |
+| month | DATE | não | P2 | O mês (dia 1º, check) |
+| status | VARCHAR(7) | não | P3 | `posted` (virou lançamento) ou `skipped` (pulado) (check) |
+| transaction_id | UUID | sim | P3 | O lançamento criado (FK composta, cascade: apagar o lançamento reabre o mês); preenchido só em `posted` (check) |
 | created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
 
 ### `finance_attachments`
