@@ -34,6 +34,8 @@ Estrutura, qualidade, segurança de pipeline, configuração do Claude Code (ADR
 - ✅ Cartão (F2, 2026-11-30): faturas pelo fechamento, pagamento como transferência, parcelas previstas e planilha CSV/XLSX.
 - ✅ Orçamento por grupos pela receita do mês (estilo AUVP, item 1; 2026-12-21): a pessoa cria os grupos, a % e as categorias; meta = % da receita real do mês.
 - ✅ Cartões do topo do Orçamento (AUVP, item 2; 2026-12-22): receita, gasto e o que sobrou ou faltou no mês.
+- ✅ Lançamentos de Finanças com "Mostrar mais" (50 por vez; AUVP, paginação; 2026-12-22).
+- ✅ Retrospectiva anual do dinheiro do dia a dia, no Relatório anual (AUVP; 2026-12-22): totais, mês a mês, destaques e maiores categorias do ano.
 - ✅ Finanças F3: orçamento × gasto com aviso (2026-12-01), previsões "a cada N meses" e saldo projetado de 12 meses (2026-12-02), tela completa de regras e sugestões pelo histórico (2026-12-02), calendário de gastos e limite do cartão (2026-12-02), importação de vários extratos (2026-12-04), etiquetas e marca "conferido" (2026-12-05), lista de lançamentos sempre de um mês (2026-12-07).
 - Categorização com LLM opt-in (depende de M7).
 

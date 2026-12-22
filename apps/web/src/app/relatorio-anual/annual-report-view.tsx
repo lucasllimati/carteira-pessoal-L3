@@ -12,12 +12,15 @@ import { formatDate, formatMoney, formatPercent } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
 import { BTN_SECONDARY, TILE } from "@/components/ui";
 
+import { AnnualFinanceSection } from "./annual-finance";
+
 /**
  * Relatório anual do investidor (plano 2026-12-11, 8.2): o ano da carteira em uso numa
  * página para guardar e comparar. Valor a mercado no início e no fim do ano com a ponte
  * (início + dinheiro novo + resultado (preço + vendas) = fim), o ganho do ano com os proventos, a
  * rentabilidade contra o CDI,
- * compras e vendas, proventos por ativo e o DARF do ano. Tudo em reais, só a bolsa;
+ * compras e vendas, proventos por ativo e o DARF do ano. Tudo em reais; no fim, a
+ * retrospectiva do dinheiro do dia a dia (Finanças, da pessoa, não da carteira);
  * "Imprimir ou salvar em PDF" como no Fechamento. Respeita "ocultar valores".
  */
 export function AnnualReportView() {
@@ -54,7 +57,7 @@ export function AnnualReportView() {
           <h1 className="sr-only">Relatório anual</h1>
           <p className="text-muted max-w-prose text-sm">
             O ano da carteira{activePortfolio ? ` "${activePortfolio.name}"` : ""} numa página para
-            guardar e comparar: só a bolsa, em reais.
+            guardar e comparar: a bolsa e o dinheiro do dia a dia, em reais.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3 print:hidden">
@@ -106,6 +109,7 @@ export function AnnualReportView() {
           })}
           quotes={quotes}
           taxFailed={tax.state.kind === "error"}
+          today={today}
           hidden={hidden}
         />
       )}
@@ -117,11 +121,13 @@ function Report({
   report,
   quotes,
   taxFailed,
+  today,
   hidden,
 }: {
   report: AnnualReport;
   quotes: boolean;
   taxFailed: boolean;
+  today: string;
   hidden: boolean;
 }) {
   const money = (value: string) => formatMoney(value, "BRL", hidden);
@@ -302,6 +308,8 @@ function Report({
           O imposto é sempre o da carteira principal, apurado mês a mês.
         </p>
       </section>
+
+      <AnnualFinanceSection year={report.year} today={today} hidden={hidden} />
     </>
   );
 }
