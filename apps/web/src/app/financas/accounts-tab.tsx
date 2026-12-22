@@ -8,6 +8,7 @@ import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
 import * as api from "@/lib/api";
 import { ACCOUNT_KINDS, INSTITUTIONS, institutionLabel, type FinanceCategory } from "@/lib/finance";
 import { formatDate, formatMoney } from "@/lib/format";
+import { count } from "@/lib/plural";
 import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
 import { ROW_LINK, ROW_QUIET } from "@/components/ui";
 
@@ -41,9 +42,9 @@ export function AccountsTab({
             extrato OFX ou lance à mão.
           </p>
         ) : (
-          <ul className="bg-surface divide-line divide-y rounded-2xl">
+          <ul className="grid items-start gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {accounts.map((account) => (
-              <AccountRow
+              <AccountCard
                 key={account.id}
                 account={account}
                 hidden={hidden}
@@ -80,7 +81,8 @@ export function AccountsTab({
   );
 }
 
-function AccountRow({
+/** Uma conta em cartão: banco e final, nome, o saldo em destaque e o que dá para fazer com ela. */
+export function AccountCard({
   account,
   hidden,
   onEdit,
@@ -95,6 +97,7 @@ function AccountRow({
   const [word, setWord] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const kind = ACCOUNT_KINDS.find((option) => option.value === account.kind)?.label;
 
   async function remove() {
     setBusy(true);
@@ -110,10 +113,14 @@ function AccountRow({
   }
 
   return (
-    <li className="flex flex-col gap-2 px-4 py-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="min-w-0 flex-1">
-          <p className="font-semibold">
+    <li className="bg-surface flex flex-col gap-3 rounded-2xl p-4">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-muted text-sm">
+            {institutionLabel(account.institution)}
+            {account.last4 ? ` · final ${account.last4}` : ""}
+          </p>
+          <p className="font-semibold break-words">
             {account.name}
             {account.archived && (
               <span className="bg-mist text-ink ml-2 rounded-full px-2 py-0.5 text-xs font-medium">
@@ -121,17 +128,22 @@ function AccountRow({
               </span>
             )}
           </p>
-          <p className="text-muted text-sm">
-            {institutionLabel(account.institution)}
-            {account.last4 ? ` · final ${account.last4}` : ""} · {account.transactions} lançamento
-            {account.transactions === 1 ? "" : "s"} · saldo inicial{" "}
-            {formatMoney(account.opening_balance, account.currency, hidden)} em{" "}
-            {formatDate(account.opening_date)}
-          </p>
         </div>
-        <span className="font-semibold tabular-nums">
-          {formatMoney(account.balance, account.currency, hidden)}
-        </span>
+        {kind && (
+          <span className="bg-mist text-ink shrink-0 rounded-full px-2 py-0.5 text-xs font-medium">
+            {kind}
+          </span>
+        )}
+      </div>
+      <p className="text-2xl font-semibold tabular-nums">
+        {formatMoney(account.balance, account.currency, hidden)}
+      </p>
+      <p className="text-muted text-xs">
+        {count(account.transactions, "lançamento")} · saldo inicial{" "}
+        {formatMoney(account.opening_balance, account.currency, hidden)} em{" "}
+        {formatDate(account.opening_date)}
+      </p>
+      <div className="flex items-center gap-4">
         <button
           type="button"
           onClick={onEdit}
