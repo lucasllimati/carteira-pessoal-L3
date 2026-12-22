@@ -22,6 +22,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
+from typing import NamedTuple
 
 from carteira.domain.calendar import YearMonth
 from carteira.domain.finance.forecast import Recurrence, occurrences
@@ -143,19 +144,68 @@ class Dated:
     amount: Decimal
 
 
-def _by_day(
-    lines: Sequence[Dated],
-) -> dict[int, tuple[list[tuple[Decimal, int]], list[tuple[Decimal, int]]]]:
-    """Dia (ordinal) → as linhas do dia em duas listas ordenadas: (valor, posição) crescente e
-    (menos o valor, posição) crescente, para andar para os dois lados a partir de um valor
-    sem perder a ordem de desempate pela posição."""
+class _Lines(NamedTuple):
+    """As linhas do extrato por dia (ordinal): em cada dia duas listas ordenadas, (valor,
+    posição) crescente e (menos o valor, posição) crescente, para andar para os dois lados
+    a partir de um valor sem perder o desempate pela posição. `beyond` é maior que qualquer
+    posição de linha."""
+
+    days: dict[int, tuple[list[tuple[Decimal, int]], list[tuple[Decimal, int]]]]
+    beyond: int
+
+
+def _by_day(lines: Sequence[Dated]) -> _Lines:
     days: dict[int, list[tuple[Decimal, int]]] = {}
     for i, item in enumerate(lines):
         days.setdefault(item.day.toordinal(), []).append((item.amount, i))
-    return {
-        day: (sorted(rows), sorted((-amount, i) for amount, i in rows))
-        for day, rows in days.items()
-    }
+    return _Lines(
+        {
+            day: (sorted(rows), sorted((-amount, i) for amount, i in rows))
+            for day, rows in days.items()
+        },
+        len(lines),
+    )
+
+
+_Pair = tuple[Decimal, int, int, int]  # (distância do valor, distância em dias, lançamento, linha)
+
+
+def _tolerated(entry: Dated) -> tuple[Decimal, Decimal]:
+    """Os valores que servem para o lançamento: até 10% de diferença (o sentido sai daqui,
+    porque a faixa nunca cruza o zero)."""
+    reach = abs(entry.amount) * ARRIVED_TOLERANCE
+    return entry.amount - reach, entry.amount + reach
+
+
+def _is_covered(settled: dict[int, list[Decimal]], entry: Dated) -> bool:
+    """Já há uma linha importada antes a até 7 dias do lançamento e com valor que serve."""
+    low, high = _tolerated(entry)
+    day = entry.day.toordinal()
+    return any(
+        (on_day := settled.get(d)) is not None
+        and bisect_left(on_day, low) < bisect_right(on_day, high)
+        for d in range(day - MATCH_DAYS, day + MATCH_DAYS + 1)
+    )
+
+
+def _candidates(lines: _Lines, entry: Dated, j: int, keep: int) -> list[_Pair]:
+    """Os `keep` melhores pares do lançamento `j`: de cada dia da janela só as linhas de
+    valor mais perto (para cima e para baixo do valor do lançamento) e depois as melhores."""
+    low, high = _tolerated(entry)
+    day = entry.day.toordinal()
+    beyond = lines.beyond
+    found: list[_Pair] = []
+    for d in range(day - MATCH_DAYS, day + MATCH_DAYS + 1):
+        if d not in lines.days:
+            continue
+        up, down = lines.days[d]
+        above = bisect_left(up, (entry.amount, -1))
+        for amount, i in up[above : min(bisect_right(up, (high, beyond)), above + keep)]:
+            found.append((abs(amount - entry.amount), abs(d - day), j, i))
+        below = bisect_right(down, (-entry.amount, beyond))
+        for negated, i in down[below : min(bisect_right(down, (-low, beyond)), below + keep)]:
+            found.append((abs(-negated - entry.amount), abs(d - day), j, i))
+    return heapq.nsmallest(keep, found)
 
 
 def match_posted(
@@ -180,34 +230,15 @@ def match_posted(
     for amounts in covered.values():
         amounts.sort()
     posted_days = sorted(entry.day.toordinal() for entry in posted)
-    beyond = len(incoming)  # maior que qualquer posição de linha
-    pairs: list[tuple[Decimal, int, int, int]] = []
+    pairs: list[_Pair] = []
     for j, entry in enumerate(posted):
-        day = entry.day.toordinal()
-        reach = abs(entry.amount) * ARRIVED_TOLERANCE
-        low, high = entry.amount - reach, entry.amount + reach
-        window = range(day - MATCH_DAYS, day + MATCH_DAYS + 1)
-        if any(
-            (on_day := covered.get(d)) is not None
-            and bisect_left(on_day, low) < bisect_right(on_day, high)
-            for d in window
-        ):
+        if _is_covered(covered, entry):
             continue
+        day = entry.day.toordinal()
         keep = bisect_right(posted_days, day + 2 * MATCH_DAYS) - bisect_left(
             posted_days, day - 2 * MATCH_DAYS
         )
-        found: list[tuple[Decimal, int, int, int]] = []
-        for d in window:
-            if d not in lines:
-                continue
-            up, down = lines[d]
-            above = bisect_left(up, (entry.amount, -1))
-            for amount, i in up[above : min(bisect_right(up, (high, beyond)), above + keep)]:
-                found.append((abs(amount - entry.amount), abs(d - day), j, i))
-            below = bisect_right(down, (-entry.amount, beyond))
-            for negated, i in down[below : min(bisect_right(down, (-low, beyond)), below + keep)]:
-                found.append((abs(-negated - entry.amount), abs(d - day), j, i))
-        pairs.extend(heapq.nsmallest(keep, found))
+        pairs.extend(_candidates(lines, entry, j, keep))
     pairs.sort()
     matched: dict[int, int] = {}
     used: set[int] = set()

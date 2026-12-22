@@ -713,6 +713,7 @@ class RecurringMatchOut(BaseModel):
 
     description: str
     posted_on: date
+    amount: str  # o do lançamento do recorrente (a linha pode diferir até 10%)
 
 
 class PreviewRowOut(BaseModel):
@@ -811,7 +812,9 @@ def _preview_out(result: import_cases.ImportPreview) -> PreviewOut:
                 recurring=None
                 if r.recurring is None
                 else RecurringMatchOut(
-                    description=r.recurring.description, posted_on=r.recurring.posted_on
+                    description=r.recurring.description,
+                    posted_on=r.recurring.posted_on,
+                    amount=str(r.recurring.amount),
                 ),
             )
             for r in result.rows

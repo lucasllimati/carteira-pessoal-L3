@@ -100,6 +100,7 @@ def test_the_preview_marks_the_line_a_recurring_entry_already_posted(api: TestCl
     assert rows["ALUGUEL APTO"]["recurring"] == {
         "description": "Aluguel",
         "posted_on": "2026-11-05",
+        "amount": "-1500.00",
     }
     assert rows["PADARIA"]["recurring"] is None
     assert rows["ALUGUEL APTO"]["duplicate"] is False
@@ -231,6 +232,84 @@ def test_the_same_file_again_changes_nothing(api: TestClient) -> None:
 
     assert again["already_imported"] is True
     assert descriptions(api) == ["Aluguel", "PADARIA"]
+
+
+def test_a_file_whose_lines_were_all_left_out_is_still_recorded(api: TestClient) -> None:
+    sign_up(api)
+    bank = account(api)
+    rent(api, bank)
+    only_rent = ofx(RENT)
+
+    first = send(api, bank, only_rent).json()
+    assert (first["inserted"], first["recurring_skipped"]) == (0, 1)
+
+    assert send(api, bank, only_rent).json()["already_imported"] is True
+
+
+def test_undoing_the_import_and_importing_again_without_the_option_brings_the_line_back(
+    api: TestClient,
+) -> None:
+    sign_up(api)
+    bank = account(api)
+    rent(api, bank)
+    first = send(api, bank, ofx(RENT, BAKERY)).json()
+    assert descriptions(api) == ["Aluguel", "PADARIA"]
+
+    undone = api.delete(f"/finance/imports/{first['import_id']}", headers=WEB)
+    assert undone.status_code in (200, 204)
+    again = send(api, bank, ofx(RENT, BAKERY), skip_recurring="false").json()
+
+    assert (again["inserted"], again["recurring_skipped"]) == (2, 0)
+    assert descriptions(api) == ["ALUGUEL APTO", "Aluguel", "PADARIA"]
+
+
+def test_the_entry_is_not_remembered_between_separate_imports(api: TestClient) -> None:
+    # Limite conhecido e documentado: a linha deixada de fora não é gravada, então o vínculo
+    # com o lançamento do recorrente só vale dentro de um pedido (arquivo único ou lote).
+    sign_up(api)
+    bank = account(api)
+    rent(api, bank)
+
+    first = send(api, bank, ofx(("G1", "06", "-1500,00", "ALUGUEL A"))).json()
+    second = send(api, bank, ofx(("G2", "07", "-1500,00", "ALUGUEL B"))).json()
+
+    assert (first["inserted"], first["recurring_skipped"]) == (0, 1)
+    assert (second["inserted"], second["recurring_skipped"]) == (0, 1)
+
+
+def test_a_bank_line_imported_before_covers_the_entry_even_far_from_the_new_file(
+    api: TestClient,
+) -> None:
+    sign_up(api)
+    bank = account(api)
+    rent(api, bank)  # lançado em 05/11
+    already = ofx(("S1", "11", "-1500,00", "ALUGUEL"))  # 6 dias depois do lançamento
+    assert send(api, bank, already, skip_recurring="false").status_code == 201
+
+    # Linha nova 4 dias antes do lançamento: o arquivo fica a mais de 7 dias da linha já
+    # importada, mas o lançamento já tem a sua linha e não leva outra.
+    body = send(api, bank, ofx(("N1", "01", "-1500,00", "OUTRA COBRANCA")), preview=True).json()
+
+    assert body["rows"][0]["recurring"] is None
+
+
+def test_two_entries_with_the_same_amount_are_paired_the_same_in_preview_and_import(
+    api: TestClient,
+) -> None:
+    sign_up(api)
+    bank = account(api)
+    rent(api, bank, description="Assinatura A", amount="-39.90")
+    rent(api, bank, description="Assinatura B", amount="-39.90")
+    content = ofx(("D1", "06", "-39,90", "ASSIN 1"), ("D2", "07", "-39,90", "ASSIN 2"))
+
+    first = send(api, bank, content, preview=True).json()
+    second = send(api, bank, content, preview=True).json()
+    names = [row["recurring"]["description"] for row in first["rows"]]
+
+    assert sorted(names) == ["Assinatura A", "Assinatura B"]
+    assert names == [row["recurring"]["description"] for row in second["rows"]]
+    result = send(api, bank, content).json()
+    assert (result["inserted"], result["recurring_skipped"]) == (0, 2)
 
 
 def test_a_value_that_is_not_a_boolean_is_refused(api: TestClient) -> None:

@@ -220,7 +220,7 @@ export function BatchImport({
                     <strong>{summary.fresh}</strong> {pick(summary.fresh, "novo", "novos")},{" "}
                     {count(summary.duplicates, "repetido")}
                     {summary.recurring > 0
-                      ? `, ${summary.recurring} ${pick(summary.recurring, "parece", "parecem")} ${pick(summary.recurring, "recorrente", "recorrentes")} (${skipRecurring ? "de fora" : pick(summary.recurring, "entra", "entram")})`
+                      ? `, ${count(summary.recurring, "linha")} ${pick(summary.recurring, "já lançada", "já lançadas")} por ${pick(summary.recurring, "um recorrente", "recorrentes")} (${skipRecurring ? pick(summary.recurring, "fica de fora", "ficam de fora") : pick(summary.recurring, "entra", "entram")})`
                       : ""}{" "}
                     · {formatDate(summary.first)} a {formatDate(summary.last)} · entradas{" "}
                     {money(summary.income)} · saídas {money(summary.expense)}
@@ -233,7 +233,7 @@ export function BatchImport({
                       preview.rows.filter((row) => row.transfer).length,
                       "linha parece",
                       "linhas parecem",
-                    )}
+                    )}{" "}
                     transferência entre as suas contas: confirme no Resumo depois de importar, para
                     não contar como gasto nem receita.
                   </p>
@@ -265,7 +265,7 @@ export function BatchImport({
                               {row.duplicate ? " · repetida" : ""}
                               {row.transfer ? " · parece transferência" : ""}
                               {row.recurring
-                                ? ` · parece o recorrente «${row.recurring.description}»${skipRecurring ? " · fica de fora" : ""}`
+                                ? ` · parece o recorrente «${row.recurring.description}» (${money(row.recurring.amount)})${skipRecurring ? " · fica de fora" : ""}`
                                 : ""}
                             </span>
                           </span>

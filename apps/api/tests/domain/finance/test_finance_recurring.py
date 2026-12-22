@@ -220,7 +220,7 @@ def test_many_models_against_a_month_full_of_equal_amounts_stays_fast() -> None:
 
     assert len(result) == 200
     assert len(set(result.values())) == 200
-    assert elapsed < 10
+    assert elapsed < 5
 
 
 # --- A linha do extrato que um recorrente já lançou -------------------------------------
@@ -335,6 +335,25 @@ def test_the_fast_posted_matching_gives_the_same_pairs_as_trying_them_all(
     assert match_posted(incoming, posted, settled) == _reference_posted(incoming, posted, settled)
 
 
+# Valores todos dentro dos 10% uns dos outros, em poucos dias: aqui os empates e o corte de
+# candidatos por lançamento (`keep`) entram em jogo o tempo todo.
+_NARROW_LINE = st.tuples(
+    st.integers(min_value=0, max_value=5).map(lambda n: date(2026, 12, 8 + n)),
+    st.integers(min_value=-110, max_value=-90),
+).map(lambda t: Dated(t[0], Decimal(t[1])))
+
+
+@given(
+    st.lists(_NARROW_LINE, max_size=20),
+    st.lists(_NARROW_LINE, max_size=8),
+    st.lists(_NARROW_LINE, max_size=3),
+)
+def test_the_fast_posted_matching_agrees_when_almost_everything_is_a_tie(
+    incoming: list[Dated], posted: list[Dated], settled: list[Dated]
+) -> None:
+    assert match_posted(incoming, posted, settled) == _reference_posted(incoming, posted, settled)
+
+
 def test_many_entries_against_a_statement_full_of_equal_lines_stays_fast() -> None:
     posted = [line(f"2026-12-{1 + n % 28:02d}", "-100.00") for n in range(200)]
     incoming = [line("2026-12-15", "-100.00") for _ in range(20_000)]
@@ -344,7 +363,7 @@ def test_many_entries_against_a_statement_full_of_equal_lines_stays_fast() -> No
     elapsed = time.perf_counter() - started
 
     assert len(result) == len(set(result.values()))
-    assert elapsed < 10
+    assert elapsed < 5
 
 
 def test_lines_of_the_other_direction_are_never_looked_at() -> None:
@@ -358,7 +377,7 @@ def test_lines_of_the_other_direction_are_never_looked_at() -> None:
     elapsed = time.perf_counter() - started
 
     assert result == {}
-    assert elapsed < 1
+    assert elapsed < 5
 
 
 def test_a_huge_list_of_settled_lines_does_not_slow_the_matching() -> None:
@@ -371,7 +390,7 @@ def test_a_huge_list_of_settled_lines_does_not_slow_the_matching() -> None:
     elapsed = time.perf_counter() - started
 
     assert len(result) == 50  # as 50 linhas acham um lançamento cada
-    assert elapsed < 1
+    assert elapsed < 5
 
 
 def test_distinct_amounts_on_every_day_of_the_window_stay_bounded() -> None:

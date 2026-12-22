@@ -10,6 +10,7 @@ from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
+from typing import NamedTuple
 
 from sqlalchemy import (
     ColumnElement,
@@ -92,6 +93,15 @@ def _counts_in_totals(user_id: uuid.UUID) -> ColumnElement[bool]:
         FinanceTransactionRow.category_id.is_(None),
         FinanceTransactionRow.category_id.not_in(neutral),
     )
+
+
+class PostedEntry(NamedTuple):
+    """Um lançamento que um recorrente criou: a descrição continua cifrada."""
+
+    id: uuid.UUID
+    posted_on: date
+    amount: Decimal
+    description: bytes
 
 
 class FinanceRepository:
@@ -421,9 +431,10 @@ class FinanceRepository:
 
     def posted_by_recurring(
         self, user_id: uuid.UUID, account_id: uuid.UUID, *, start: date, end: date
-    ) -> list[tuple[uuid.UUID, date, Decimal, bytes]]:
-        """(id, data, valor, descrição cifrada) dos lançamentos que um recorrente criou
-        (o mês está `posted` e ligado a eles) nessa conta e nesse intervalo."""
+    ) -> list[PostedEntry]:
+        """Os lançamentos que um recorrente criou (o mês está `posted` e ligado a eles) nessa
+        conta e nesse intervalo, em ordem fixa (data, id): o desempate do pareamento usa a
+        posição, e a prévia e a importação têm de escolher os mesmos pares."""
         tx = FinanceTransactionRow
         mark = FinanceRecurringMonthRow
         found = self._session.execute(
@@ -436,8 +447,9 @@ class FinanceRepository:
                 tx.posted_on <= end,
                 mark.status == "posted",
             )
+            .order_by(tx.posted_on, tx.id)
         ).all()
-        return [(r.id, r.posted_on, r.amount, r.description) for r in found]
+        return [PostedEntry(r.id, r.posted_on, r.amount, r.description) for r in found]
 
     def statement_lines(
         self, user_id: uuid.UUID, account_id: uuid.UUID, *, start: date, end: date

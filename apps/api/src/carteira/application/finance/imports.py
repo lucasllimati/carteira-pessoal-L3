@@ -81,6 +81,7 @@ class RecurringMatch:
 
     description: str
     posted_on: date
+    amount: Decimal  # o do lançamento do recorrente: pode diferir até 10% do da linha
     transaction_id: uuid.UUID  # só para o lote não usar o mesmo lançamento duas vezes
 
 
@@ -264,19 +265,24 @@ def _recurring_matches(
     posted = [
         entry
         for entry in fin.repo.posted_by_recurring(fin.user_id, account.id, start=start, end=end)
-        if entry[0] not in claimed
+        if entry.id not in claimed
     ]
     if not posted:
         return {}
-    settled = fin.repo.statement_lines(fin.user_id, account.id, start=start, end=end)
+    # Uma linha já importada cobre o lançamento a até 7 dias dele, e o lançamento está a até
+    # 7 dias das linhas do arquivo: por isso o intervalo das já importadas é maior.
+    settled = fin.repo.statement_lines(fin.user_id, account.id, start=start - span, end=end + span)
     pairs = match_posted(
         [Dated(statement.transactions[i].posted, statement.transactions[i].amount) for i in fresh],
-        [Dated(day, amount) for _, day, amount, _ in posted],
+        [Dated(entry.posted_on, entry.amount) for entry in posted],
         [Dated(day, amount) for day, amount in settled],
     )
     return {
         fresh[line]: RecurringMatch(
-            fin.open(DESCRIPTION, posted[entry][3]), posted[entry][1], posted[entry][0]
+            fin.open(DESCRIPTION, posted[entry].description),
+            posted[entry].posted_on,
+            posted[entry].amount,
+            posted[entry].id,
         )
         for line, entry in pairs.items()
     }

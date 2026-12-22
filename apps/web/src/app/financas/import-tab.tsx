@@ -18,7 +18,7 @@ import { formatDate, formatMoney, formatMonthLong } from "@/lib/format";
 import { count, pick } from "@/lib/plural";
 
 import { BatchImport } from "./batch-import";
-import { SkipRecurringOption } from "./skip-recurring";
+import { RecurringNote, SkipRecurringOption } from "./skip-recurring";
 import type { TabName } from "./finance-view";
 import { CARD, ROW_ACTION } from "@/components/ui";
 
@@ -339,11 +339,12 @@ export function ImportTab({
                       </td>
                       <td className="py-1.5 pr-2">
                         {row.description}
-                        {row.recurring && (
-                          <span className="text-muted block text-xs">
-                            Parece o recorrente «{row.recurring.description}», lançado em{" "}
-                            {formatDate(row.recurring.posted_on)}
-                          </span>
+                        {row.recurring && account && (
+                          <RecurringNote
+                            match={row.recurring}
+                            currency={account.currency}
+                            hidden={hidden}
+                          />
                         )}
                       </td>
                       <td className="py-1.5 pr-2 text-right whitespace-nowrap tabular-nums">
