@@ -71,9 +71,8 @@ function render(overrides: {
 }
 
 describe("GroupsView", () => {
-  it("mostra a receita, a soma das porcentagens e o gasto fora dos grupos", () => {
+  it("mostra a soma das porcentagens e o gasto fora dos grupos", () => {
     const html = render({});
-    expect(html).toContain("Receita do mês");
     expect(html).toContain("Soma dos grupos");
     expect(html).toContain("Gasto fora dos grupos");
     expect(html).toContain("Ainda dá para distribuir");

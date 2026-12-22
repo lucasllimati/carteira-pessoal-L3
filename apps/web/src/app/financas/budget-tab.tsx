@@ -7,11 +7,13 @@ import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import { progressPercent } from "@/lib/decimal";
-import { budgetText, type FinanceCategory } from "@/lib/finance";
+import { spentInMonth } from "@/lib/budget-month";
+import { budgetText, currentMonth, type FinanceCategory } from "@/lib/finance";
 import { formatMoney, formatMonthLong, formatShare } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
 
 import { BudgetGroups } from "./budget-groups";
+import { MonthCards } from "./budget-month-cards";
 
 const ORDER: Record<api.BudgetStatus, number> = { over: 0, warn: 1, ok: 2, none: 3 };
 const BAR: Record<api.BudgetStatus, string> = {
@@ -38,6 +40,8 @@ export function BudgetTab({
 }) {
   const load = useCallback(() => api.getMonthBudget(month), [month]);
   const budget = useResource(load);
+  const loadGroups = useCallback(() => api.getBudgetGroups(month), [month]);
+  const groups = useResource(loadGroups);
   const [editing, setEditing] = useState<string | null>(null);
   const names = new Map(categories.map((c) => [c.id, c.name]));
 
@@ -73,7 +77,22 @@ export function BudgetTab({
 
   return (
     <div className="flex flex-col gap-6">
-      <BudgetGroups month={month} categories={categories} hidden={hidden} />
+      {groups.state.kind === "ready" ? (
+        <MonthCards
+          income={groups.state.data.income}
+          spent={spentInMonth(data.lines)}
+          hidden={hidden}
+          current={month === currentMonth()}
+        />
+      ) : (
+        groups.state.kind === "loading" && (
+          <div role="status" className="bg-surface h-24 animate-pulse rounded-2xl">
+            <span className="sr-only">Carregando o mês…</span>
+          </div>
+        )
+      )}
+
+      <BudgetGroups resource={groups} categories={categories} hidden={hidden} />
 
       <dl className="grid gap-3 sm:grid-cols-3">
         <div className="bg-surface rounded-2xl p-4">
