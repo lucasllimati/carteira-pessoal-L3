@@ -9,6 +9,7 @@ import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
 import {
   BTN_DANGER,
   BTN_LINK,
+  BTN_PRIMARY,
   BTN_SECONDARY,
   CARD,
   CARD_TITLE,
@@ -33,9 +34,6 @@ import {
   STATE_LABEL,
   type RecurringForm,
 } from "@/lib/recurring";
-
-const ACT_PRIMARY =
-  "bg-brand text-on-brand hover:bg-brand-strong focus-visible:outline-brand inline-flex min-h-11 items-center rounded-full px-4 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60 sm:min-h-8";
 
 type Message = { ok: boolean; text: string } | null;
 
@@ -332,7 +330,7 @@ export function OccurrenceRow({
                     disabled={busy}
                     onClick={() => void onPost()}
                     aria-label={`${item.state === "arrived" ? "Lançar mesmo assim" : "Lançar"}: ${item.description}`}
-                    className={ACT_PRIMARY}
+                    className={BTN_PRIMARY}
                   >
                     {item.state === "arrived" ? "Lançar mesmo assim" : "Lançar"}
                   </button>
@@ -341,7 +339,7 @@ export function OccurrenceRow({
                     disabled={busy}
                     onClick={() => setCustom("")}
                     aria-label={`Outro valor: ${item.description}`}
-                    className={ROW_ACTION}
+                    className={BTN_SECONDARY}
                   >
                     Outro valor
                   </button>
@@ -387,7 +385,7 @@ export function OccurrenceRow({
               className="border-line bg-bg focus-visible:outline-brand w-32 rounded-xl border px-3 py-2 text-base focus-visible:outline-2 sm:text-sm"
             />
           </label>
-          <button type="submit" disabled={busy} className={ACT_PRIMARY}>
+          <button type="submit" disabled={busy} className={BTN_PRIMARY}>
             Lançar
           </button>
           <button
