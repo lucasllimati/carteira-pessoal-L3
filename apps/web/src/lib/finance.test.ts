@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  budgetComparison,
   balanceGap,
   barsTotal,
   budgetText,
@@ -531,6 +532,34 @@ describe("forecastMonthStatus", () => {
       covered: 0,
       open: 0,
       openAmount: "0.00",
+    });
+  });
+});
+
+describe("budgetComparison", () => {
+  it("compara o orçamento só com o previsto das categorias que têm orçamento", () => {
+    // R$ 2.000 de orçamento (Moradia); o previsto de Moradia é 1.800, mesmo que o mês
+    // tenha mais 3.000 em categorias sem orçamento.
+    expect(budgetComparison({ budget: "2000.00", budgeted: "1800.00" })).toEqual({
+      hasBudget: true,
+      room: "200.00",
+      over: false,
+    });
+  });
+
+  it("passa do orçamento quando o previsto das categorias com orçamento é maior", () => {
+    expect(budgetComparison({ budget: "2000.00", budgeted: "2000.01" })).toEqual({
+      hasBudget: true,
+      room: "-0.01",
+      over: true,
+    });
+  });
+
+  it("no limite exato não passa, e sem orçamento não há comparação", () => {
+    expect(budgetComparison({ budget: "500.00", budgeted: "500.00" }).over).toBe(false);
+    expect(budgetComparison({ budget: "0.00", budgeted: "800.00" })).toMatchObject({
+      hasBudget: false,
+      over: false,
     });
   });
 });

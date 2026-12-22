@@ -1325,6 +1325,9 @@ class ProjectionMonthOut(BaseModel):
     # Gastos recorrentes do mês (em reais, contas ativas, sem os pulados).
     recurring: str
     budget: str
+    # O previsto, recorrentes e parcelas só das categorias com orçamento no mês: é o que se
+    # compara com `budget` (o orçamento não cobre as outras categorias).
+    budgeted: str
     categories: list[ProjectionCategoryOut]
 
 
@@ -1427,6 +1430,7 @@ def forecast_projection(
                 installments=f"{m.installments:.2f}",
                 recurring=f"{m.recurring:.2f}",
                 budget=f"{result.budgets[m.month]:.2f}",
+                budgeted=f"{result.budgeted[m.month]:.2f}",
                 categories=[
                     ProjectionCategoryOut(
                         category_id=category_id,

@@ -306,6 +306,17 @@ export function projectionMonthTotals(month: {
 }
 
 /**
+ * O orçamento do mês contra o previsto das categorias que têm orçamento (`budgeted`): o
+ * orçamento não cobre as outras, então o total de todas elas não é o que se compara. `room`
+ * é a folga (negativa quando passa); sem orçamento no mês não há comparação.
+ */
+export function budgetComparison(month: { budget: string; budgeted: string }) {
+  const hasBudget = month.budget !== "0.00";
+  const room = subtractMoney(month.budget, month.budgeted);
+  return { hasBudget, room, over: hasBudget && room.startsWith("-") };
+}
+
+/**
  * A recorrência de uma previsão como as pessoas falam: "Todo mês", "A cada 2 meses",
  * "Todo ano em janeiro", "A cada 2 anos, em agosto", "Só em fevereiro de 2027", e
  * ", até junho de 2027" quando tem fim.

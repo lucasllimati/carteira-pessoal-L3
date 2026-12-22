@@ -9,8 +9,8 @@ import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import { budgetStats } from "@/lib/chart-stats";
-import { subtractMoney } from "@/lib/decimal";
 import {
+  budgetComparison,
   forecastMonthStatus,
   projectionMonthTotals,
   recurrenceText,
@@ -271,10 +271,9 @@ function YearAhead({
 }) {
   const rows = months.map((m) => {
     const { planned, total } = projectionMonthTotals(m);
-    const hasBudget = m.budget !== "0.00";
-    // Previsto + parcelas acima do orçamento do mês (no dinheiro exato).
-    const over = hasBudget && subtractMoney(m.budget, total).startsWith("-");
-    return { ...m, planned, total, hasBudget, over };
+    // O orçamento só cobre as categorias que têm um: compara com o previsto delas.
+    const { hasBudget, room, over } = budgetComparison(m);
+    return { ...m, planned, total, hasBudget, room, over };
   });
   const empty = balance === null && rows.every((r) => r.total === "0.00");
   const stats = budgetStats(rows);
@@ -324,7 +323,7 @@ function YearAhead({
             />
           )}
           <ColumnChart
-            extraNames={["Total do mês", "Folga no orçamento"]}
+            extraNames={["Total do mês", "Previsto com orçamento", "Folga no orçamento"]}
             ariaLabel="Gastos previstos, recorrentes e parcelas por mês, com o orçamento, em reais"
             stacked
             heightClass="h-48"
@@ -345,7 +344,11 @@ function YearAhead({
                 formatMoney(r.installments, "BRL", hidden),
                 r.hasBudget ? formatMoney(r.budget, "BRL", hidden) : "sem orçamento",
               ],
-              extras: [money(r.total), r.hasBudget ? money(subtractMoney(r.budget, r.total)) : "—"],
+              extras: [
+                money(r.total),
+                r.hasBudget ? money(r.budgeted) : "—",
+                r.hasBudget ? money(r.room) : "—",
+              ],
             }))}
           />
         </>
@@ -424,6 +427,12 @@ function YearAhead({
             </tbody>
           </table>
         </div>
+      )}
+      {!empty && !hidden && stats !== null && stats.withBudget > 0 && (
+        <p className="text-muted text-xs">
+          &ldquo;Previsto acima&rdquo; compara o orçamento do mês com o previsto só das categorias
+          que têm orçamento; as outras ficam de fora dessa conta, mas contam no total.
+        </p>
       )}
     </section>
   );
