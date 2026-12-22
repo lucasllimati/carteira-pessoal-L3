@@ -17,9 +17,11 @@ from carteira.domain.finance.recurring import (
     Dated,
     Pending,
     RecurringRule,
+    Suggestion,
     match_arrived,
     match_posted,
     occurrence_date,
+    suggest_amount,
 )
 
 BANK, OTHER = uuid.uuid4(), uuid.uuid4()
@@ -407,3 +409,70 @@ def test_distinct_amounts_on_every_day_of_the_window_stay_bounded() -> None:
     assert len(result) == 200
     assert len(set(result.values())) == 200
     assert elapsed < 5
+
+
+# --- Valor sugerido para "outro valor" ---------------------------------------------------
+
+
+def amounts(*values: str) -> list[Decimal]:
+    return [Decimal(v) for v in values]
+
+
+def test_the_suggestion_is_the_average_of_the_last_three_postings() -> None:
+    # Do mais recente ao mais antigo; o quarto não entra.
+    posted = amounts("-300.00", "-330.00", "-390.00", "-900.00")
+
+    assert suggest_amount(Decimal("-250.00"), posted) == Suggestion(Decimal("-340.00"), 3)
+
+
+def test_fewer_than_three_postings_average_what_there_is() -> None:
+    assert suggest_amount(Decimal("-250.00"), amounts("-301.00", "-300.00")) == Suggestion(
+        Decimal("-300.50"), 2
+    )
+    assert suggest_amount(Decimal("-250.00"), amounts("-310.00")) == Suggestion(
+        Decimal("-310.00"), 1
+    )
+
+
+def test_no_postings_or_an_average_equal_to_the_model_suggest_nothing() -> None:
+    assert suggest_amount(Decimal("-250.00"), []) is None
+    assert suggest_amount(Decimal("-1500.00"), amounts("-1500.00", "-1500.00")) is None
+    assert suggest_amount(Decimal("-250.00"), amounts("-200.00", "-300.00")) is None
+
+
+def test_only_postings_in_the_models_direction_count() -> None:
+    # Um lançamento editado para o outro sentido (ou zerado) não entra na média.
+    posted = amounts("500.00", "-300.00", "0.00", "-320.00")
+
+    assert suggest_amount(Decimal("-250.00"), posted) == Suggestion(Decimal("-310.00"), 2)
+    assert suggest_amount(Decimal("-250.00"), amounts("500.00", "0.00")) is None
+    assert suggest_amount(Decimal("5000.00"), amounts("5200.00", "-9.00")) == Suggestion(
+        Decimal("5200.00"), 1
+    )
+
+
+def test_the_average_rounds_to_cents_half_even() -> None:
+    # 10,01 + 10,00 + 10,00 = 30,01 / 3 = 10,00333...
+    assert suggest_amount(Decimal("5.00"), amounts("10.01", "10.00", "10.00")) == Suggestion(
+        Decimal("10.00"), 3
+    )
+    # 0,02 e 0,03 dão 0,025: o meio vai para o par, 0,02.
+    assert suggest_amount(Decimal("1.00"), amounts("0.02", "0.03")) == Suggestion(
+        Decimal("0.02"), 2
+    )
+
+
+@given(
+    st.decimals(min_value="-100000", max_value="-0.01", places=2),
+    st.lists(st.decimals(min_value="-100000", max_value="-0.01", places=2), min_size=1, max_size=8),
+)
+def test_the_suggestion_stays_between_the_postings_it_averages(
+    model: Decimal, posted: list[Decimal]
+) -> None:
+    found = suggest_amount(model, posted)
+
+    if found is not None:
+        used = posted[: found.count]
+        assert found.count == min(len(posted), 3)
+        assert min(used) <= found.amount <= max(used)
+        assert found.amount != model

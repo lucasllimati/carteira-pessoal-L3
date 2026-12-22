@@ -175,3 +175,35 @@ export function customAmount(modelAmount: string, typed: string): string | null 
   if (value === null || value.startsWith("-") || /^0(\.0+)?$/.test(value)) return null;
   return modelAmount.startsWith("-") ? `-${value}` : value;
 }
+
+/** O valor sem o sinal (o sentido é o do modelo): "-356.67" → "356.67". */
+export function unsignedAmount(amount: string): string {
+  return amount.replace(/^-/, "");
+}
+
+/**
+ * Com o que o campo de "outro valor" abre: a média sugerida, sem sinal e como se digita
+ * ("356,67"). Vazio sem sugestão e com os valores ocultos: preencher mostraria o número
+ * no campo, que é o que "ocultar valores" esconde.
+ */
+export function startingAmount(item: { suggested_amount: string | null }, hidden: boolean): string {
+  if (hidden || item.suggested_amount === null) return "";
+  return unsignedAmount(item.suggested_amount).replace(".", ",");
+}
+
+/**
+ * O formulário de "outro valor" está à vista? Aberto com os valores visíveis, ele vem com a
+ * média preenchida: se a pessoa liga "ocultar valores" depois, ele se recolhe (o texto volta
+ * quando mostrar de novo), para o número não ficar à mostra no campo. Aberto já com os valores
+ * ocultos, o campo começou vazio e fica.
+ */
+export function customFormShown(open: boolean, hidden: boolean, openedHidden: boolean): boolean {
+  return open && (openedHidden || !hidden);
+}
+
+/** De onde vem o valor sugerido: a média ou, com um só lançamento, o último. */
+export function suggestionLabel(launched: number): string {
+  return launched === 1
+    ? "Valor do último lançamento"
+    : `Média dos últimos ${count(launched, "lançamento")}`;
+}

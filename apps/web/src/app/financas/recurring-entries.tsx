@@ -25,13 +25,17 @@ import { count } from "@/lib/plural";
 import {
   canPost,
   customAmount,
+  customFormShown,
   formFromRecurring,
   MAX_DESCRIPTION,
   MAX_RECURRING,
   parseRecurringForm,
   recurrenceText,
   shortDate,
+  startingAmount,
   STATE_LABEL,
+  suggestionLabel,
+  unsignedAmount,
   type RecurringForm,
 } from "@/lib/recurring";
 
@@ -290,6 +294,8 @@ export function OccurrenceRow({
   onReopen: () => Promise<void>;
 }) {
   const [custom, setCustom] = useState<string | null>(null);
+  // Os valores estavam ocultos quando o campo abriu (então ele abriu vazio).
+  const [openedHidden, setOpenedHidden] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const reached = canPost(item.date, today);
   const label = item.state === "open" && !reached ? "Previsto" : STATE_LABEL[item.state];
@@ -323,7 +329,7 @@ export function OccurrenceRow({
         <SignedAmount amount={item.amount} currency={account?.currency ?? "BRL"} hidden={hidden} />
       </div>
 
-      {custom === null ? (
+      {!customFormShown(custom !== null, hidden, openedHidden) ? (
         // Sem o botão de preencher à frente, a ação só de texto alinha com o texto da linha.
         <div className={`flex flex-wrap items-center gap-2 ${quietOnly ? "-ml-3" : ""}`}>
           {(item.state === "open" || item.state === "arrived") && (
@@ -342,7 +348,10 @@ export function OccurrenceRow({
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => setCustom("")}
+                    onClick={() => {
+                      setCustom(startingAmount(item, hidden));
+                      setOpenedHidden(hidden);
+                    }}
                     aria-label={`Outro valor: ${item.description}`}
                     className={BTN_SECONDARY}
                   >
@@ -374,41 +383,79 @@ export function OccurrenceRow({
           )}
         </div>
       ) : (
-        <form
+        <CustomAmountForm
+          item={item}
+          currency={account?.currency ?? "BRL"}
+          hidden={hidden}
+          busy={busy}
+          value={custom ?? ""}
+          onChange={setCustom}
           onSubmit={(e) => void submitCustom(e)}
-          className="flex flex-wrap items-end gap-2"
-          noValidate
-        >
-          <label className="flex flex-col gap-1 text-xs font-medium">
-            Valor deste mês
-            <input
-              inputMode="decimal"
-              value={custom}
-              onChange={(e) => setCustom(e.target.value)}
-              placeholder="342,50"
-              autoFocus
-              className="border-line bg-bg focus-visible:outline-brand w-32 rounded-xl border px-3 py-2 text-base focus-visible:outline-2 sm:text-sm"
-            />
-          </label>
-          <button type="submit" disabled={busy} className={BTN_PRIMARY}>
-            Lançar
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setCustom(null);
-              setError(null);
-            }}
-            className={ROW_QUIET}
-          >
-            Cancelar
-          </button>
-        </form>
+          onCancel={() => {
+            setCustom(null);
+            setError(null);
+          }}
+        />
       )}
       <p role="status" className="text-loss text-xs empty:hidden">
         {error ?? ""}
       </p>
     </li>
+  );
+}
+
+/**
+ * O campo de "outro valor" (conta de luz). Abre com a média dos últimos lançamentos do modelo,
+ * se houver, para a pessoa só conferir; o texto vem selecionado, então digitar troca o valor.
+ */
+export function CustomAmountForm({
+  item,
+  currency,
+  hidden,
+  busy,
+  value,
+  onChange,
+  onSubmit,
+  onCancel,
+}: {
+  item: api.RecurringOccurrence;
+  currency: api.FinanceAccount["currency"];
+  hidden: boolean;
+  busy: boolean;
+  value: string;
+  onChange: (value: string) => void;
+  onSubmit: (event: React.FormEvent) => void;
+  onCancel: () => void;
+}) {
+  const hintId = useId();
+  return (
+    <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-2" noValidate>
+      <label className="flex flex-col gap-1 text-xs font-medium">
+        Valor deste mês
+        <input
+          inputMode="decimal"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          onFocus={(e) => e.currentTarget.select()}
+          aria-describedby={item.suggested_amount !== null ? hintId : undefined}
+          placeholder="342,50"
+          autoFocus
+          className="border-line bg-bg focus-visible:outline-brand w-32 rounded-xl border px-3 py-2 text-base focus-visible:outline-2 sm:text-sm"
+        />
+      </label>
+      <button type="submit" disabled={busy} className={BTN_PRIMARY}>
+        Lançar
+      </button>
+      <button type="button" onClick={onCancel} className={ROW_QUIET}>
+        Cancelar
+      </button>
+      {item.suggested_amount !== null && (
+        <p id={hintId} className="text-muted basis-full text-xs">
+          {suggestionLabel(item.suggested_count)}:{" "}
+          {formatMoney(unsignedAmount(item.suggested_amount), currency, hidden)}
+        </p>
+      )}
+    </form>
   );
 }
 

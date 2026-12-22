@@ -4,7 +4,12 @@ import { describe, expect, it, vi } from "vitest";
 import type { FinanceAccount, RecurringOccurrence } from "@/lib/api";
 import type { FinanceCategory } from "@/lib/finance";
 
-import { OccurrenceList, OccurrenceRow, RecurringFormView } from "./recurring-entries";
+import {
+  CustomAmountForm,
+  OccurrenceList,
+  OccurrenceRow,
+  RecurringFormView,
+} from "./recurring-entries";
 
 const account = {
   id: "a1",
@@ -27,6 +32,8 @@ const occurrence = (extra: Partial<RecurringOccurrence> = {}): RecurringOccurren
   date: "2026-12-05",
   state: "open",
   transaction_id: null,
+  suggested_amount: null,
+  suggested_count: 0,
   ...extra,
 });
 
@@ -187,5 +194,81 @@ describe("RecurringFormView", () => {
     expect(html).toContain('value="Internet"');
     expect(html).toContain('value="129,90"');
     expect(html).toContain('value="2027-06"');
+  });
+});
+
+describe("CustomAmountForm: valor sugerido", () => {
+  const luz = occurrence({
+    description: "Luz",
+    amount: "-300.00",
+    suggested_amount: "-356.67",
+    suggested_count: 3,
+  });
+
+  function form(item: RecurringOccurrence, value: string, hidden = false) {
+    return renderToStaticMarkup(
+      <CustomAmountForm
+        item={item}
+        currency="BRL"
+        hidden={hidden}
+        busy={false}
+        value={value}
+        onChange={vi.fn()}
+        onSubmit={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+  }
+
+  it("mostra de onde vem o valor, sem o sinal, e o campo traz o que foi passado", () => {
+    const html = form(luz, "356,67");
+
+    expect(html).toMatch(/Média dos últimos 3 lançamentos:\s*R\$\s356,67/);
+    // O sentido é o do modelo: a dica nunca leva o sinal (o `Intl` põe "-R$ 356,67").
+    expect(html).not.toMatch(/[-−]\s*R\$/);
+    expect(html).toContain('value="356,67"');
+  });
+
+  it("liga a dica ao campo para o leitor de tela", () => {
+    const html = form(luz, "356,67");
+    const hint = /<p id="([^"]+)"[^>]*>Média dos/.exec(html);
+
+    expect(hint).not.toBeNull();
+    expect(html).toContain(`aria-describedby="${hint![1]}"`);
+    expect(form(occurrence(), "")).not.toContain("aria-describedby");
+  });
+
+  it("com um só lançamento diz que é o último", () => {
+    const html = form({ ...luz, suggested_amount: "-310.00", suggested_count: 1 }, "310,00");
+
+    expect(html).toContain("Valor do último lançamento");
+    expect(html).not.toContain("Média dos");
+  });
+
+  it("sem sugestão não tem dica", () => {
+    const html = form(occurrence(), "");
+
+    expect(html).not.toContain("Média dos");
+    expect(html).not.toContain("Valor do último");
+    expect(html).toContain('placeholder="342,50"');
+  });
+
+  it("com os valores ocultos a dica não revela o número", () => {
+    const html = form(luz, "", true);
+
+    expect(html).toContain("Média dos últimos 3 lançamentos");
+    expect(html).not.toContain("356");
+    expect(html).toContain('value=""');
+  });
+
+  it("entrada também mostra a média sem sinal", () => {
+    const salary = occurrence({
+      description: "Salário",
+      amount: "5000.00",
+      suggested_amount: "5250.00",
+      suggested_count: 2,
+    });
+
+    expect(form(salary, "5250,00")).toMatch(/Média dos últimos 2 lançamentos:\s*R\$\s5\.250,00/);
   });
 });
