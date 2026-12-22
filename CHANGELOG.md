@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.103.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.102.0...v1.103.0) (2026-12-22)
+
+
+### Features
+
+* **finance:** importação deixa de fora a linha que um recorrente já lançou ([4f1097a](https://github.com/lucasllimati/carteira-pessoal-L3/commit/4f1097a5f6e48396d0c6946d86d9c5cda624584f))
+* **finance:** leave out statement lines a recurring entry already posted ([f7da04f](https://github.com/lucasllimati/carteira-pessoal-L3/commit/f7da04f97424363f33f67269797882a1e0615f8a))
+
+
+### Bug Fixes
+
+* **finance:** address the code review of the recurring import ([4b7ebfd](https://github.com/lucasllimati/carteira-pessoal-L3/commit/4b7ebfde8286683343e4bd25669a50e62de9f200))
+
 ## [1.102.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.101.0...v1.102.0) (2026-12-22)
 
 
