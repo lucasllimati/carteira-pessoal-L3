@@ -1,6 +1,7 @@
 """Previsão de gastos (Finanças F3b): recorrência, realizado x previsto e projeção."""
 
 import itertools
+import time
 import uuid
 from decimal import Decimal
 
@@ -14,6 +15,7 @@ from carteira.domain.finance.forecast import (
     Planned,
     Recurrence,
     Spending,
+    cover,
     first_negative,
     match_realized,
     occurrences,
@@ -141,9 +143,9 @@ def test_the_projection_sums_forecasts_and_installments_per_month_and_category()
         (JAN, Decimal("2300.00"), Decimal("300.00")),
     ]
     assert months[1].by_category == {
-        FOOD: (Decimal("800.00"), Decimal(0)),
-        CAR: (Decimal("1500.00"), Decimal(0)),
-        HOME: (Decimal(0), Decimal("300.00")),
+        FOOD: (Decimal("800.00"), Decimal(0), Decimal(0)),
+        CAR: (Decimal("1500.00"), Decimal(0), Decimal(0)),
+        HOME: (Decimal(0), Decimal("300.00"), Decimal(0)),
     }
 
 
@@ -167,3 +169,113 @@ def test_the_first_month_without_money_is_found() -> None:
     assert balances == [Decimal("40.00"), Decimal("-20.00"), Decimal("-80.00")]
     assert first_negative(balances) == 1
     assert first_negative([Decimal(1)]) is None
+
+
+def test_the_projection_adds_the_recurring_expenses_in_their_own_column() -> None:
+    planned = [Planned(FOOD, Decimal("800.00"), Recurrence(start=DEC, every=1))]
+    recurring = [
+        (DEC, HOME, Decimal("1500.00")),
+        (JAN, HOME, Decimal("1500.00")),
+        (JAN, None, Decimal("90.00")),
+        (YearMonth(2030, 1), HOME, Decimal(1)),
+    ]
+
+    months = project([DEC, JAN], planned, [], recurring)
+
+    assert [(m.month, m.forecast, m.installments, m.recurring) for m in months] == [
+        (DEC, Decimal("800.00"), Decimal(0), Decimal("1500.00")),
+        (JAN, Decimal("800.00"), Decimal(0), Decimal("1590.00")),
+    ]
+    assert months[1].by_category == {
+        FOOD: (Decimal("800.00"), Decimal(0), Decimal(0)),
+        HOME: (Decimal(0), Decimal(0), Decimal("1500.00")),
+        None: (Decimal(0), Decimal(0), Decimal("90.00")),
+    }
+
+
+def test_a_forecast_a_recurring_entry_covers_is_not_counted_in_that_month_only() -> None:
+    rent = uuid.uuid4()
+    planned = [Planned(HOME, Decimal("1500.00"), Recurrence(start=DEC, every=1), key=rent)]
+
+    months = project(
+        [DEC, JAN],
+        planned,
+        [],
+        [(DEC, HOME, Decimal("1480.00"))],
+        covered={(rent, DEC)},
+    )
+
+    # Dezembro conta só o recorrente; janeiro, sem recorrente, volta a contar a previsão.
+    assert [(m.forecast, m.recurring) for m in months] == [
+        (Decimal(0), Decimal("1480.00")),
+        (Decimal("1500.00"), Decimal(0)),
+    ]
+
+
+def test_a_covered_mark_without_a_key_changes_nothing() -> None:
+    planned = [Planned(HOME, Decimal("100.00"), Recurrence(start=DEC, every=1))]
+
+    months = project([DEC], planned, [], [], covered={(uuid.uuid4(), DEC)})
+
+    assert months[0].forecast == Decimal("100.00")
+
+
+def test_a_recurring_entry_covers_a_forecast_of_the_same_category_within_30_percent() -> None:
+    rent, entry = uuid.uuid4(), uuid.uuid4()
+
+    assert cover(
+        [Expected(rent, HOME, Decimal("1500.00"))], [Spending(entry, HOME, Decimal("1950.00"))]
+    ) == {rent: entry}
+
+
+def test_another_category_or_more_than_30_percent_away_is_not_covered() -> None:
+    rent = uuid.uuid4()
+    expected = [Expected(rent, HOME, Decimal("1000.00"))]
+
+    assert cover(expected, [Spending(uuid.uuid4(), FOOD, Decimal("1000.00"))]) == {}
+    assert cover(expected, [Spending(uuid.uuid4(), HOME, Decimal("1300.01"))]) == {}
+    assert cover([], [Spending(uuid.uuid4(), HOME, Decimal("1.00"))]) == {}
+
+
+def test_one_recurring_entry_covers_one_forecast_and_the_closest_wins() -> None:
+    near_forecast, far_forecast, entry = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+
+    covered = cover(
+        [
+            Expected(far_forecast, HOME, Decimal("1200.00")),
+            Expected(near_forecast, HOME, Decimal("1490.00")),
+        ],
+        [Spending(entry, HOME, Decimal("1500.00"))],
+    )
+
+    assert covered == {near_forecast: entry}
+
+
+@given(
+    st.lists(st.tuples(st.integers(0, 2), st.integers(1, 3000)), min_size=0, max_size=8),
+    st.lists(st.tuples(st.integers(0, 2), st.integers(1, 3000)), min_size=0, max_size=8),
+)
+def test_cover_is_the_same_pairing_as_match_realized_just_cheaper(
+    forecasts: list[tuple[int, int]], entries: list[tuple[int, int]]
+) -> None:
+    categories = [FOOD, CAR, HOME]
+    expected = [Expected(uuid.uuid4(), categories[c], Decimal(a)) for c, a in forecasts]
+    spent = [Spending(uuid.uuid4(), categories[c], Decimal(a)) for c, a in entries]
+
+    assert cover(expected, spent) == match_realized(expected, spent)
+
+
+def test_cover_stays_fast_in_the_worst_case_the_limits_allow() -> None:
+    """Caso hostil: 500 previsões (o teto) e 200 recorrentes (o teto), todos na mesma categoria e
+    com valores parecidos, em cada um dos 12 meses da projeção (~1,2 milhão de comparações).
+    Mede cerca de 1,6 s; o limite folgado só pega uma volta ao custo sem teto."""
+    expected = [Expected(uuid.uuid4(), HOME, Decimal(1000 + i % 300)) for i in range(500)]
+    spent = [Spending(uuid.uuid4(), HOME, Decimal(1000 + i % 300)) for i in range(200)]
+
+    started = time.monotonic()
+    for _ in range(12):
+        covered = cover(expected, spent)
+    elapsed = time.monotonic() - started
+
+    assert len(covered) == 200  # um para um: cada recorrente cobre uma previsão
+    assert elapsed < 8

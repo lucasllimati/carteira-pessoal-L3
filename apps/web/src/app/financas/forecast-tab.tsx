@@ -9,8 +9,13 @@ import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import { budgetStats } from "@/lib/chart-stats";
-import { subtractMoney, sumMoney } from "@/lib/decimal";
-import { recurrenceText, type FinanceCategory } from "@/lib/finance";
+import { subtractMoney } from "@/lib/decimal";
+import {
+  forecastMonthStatus,
+  projectionMonthTotals,
+  recurrenceText,
+  type FinanceCategory,
+} from "@/lib/finance";
 import {
   formatCompactMoney,
   formatMoney,
@@ -19,6 +24,7 @@ import {
   toChartNumber,
 } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
+import { count, pick } from "@/lib/plural";
 
 import { RecurringSuggestions } from "./suggestions";
 import { CARD } from "@/components/ui";
@@ -40,9 +46,10 @@ type Loaded = { projection: api.ForecastProjection; forecasts: api.Forecast[] };
 
 /**
  * Previsão de gastos (Finanças F3b): o que está previsto para o mês, com o que já se
- * realizou (um gasto da mesma categoria até 30% diferente), os próximos 12 meses
- * (previsto + parcelas dos cartões, comparados com o orçamento) e o cadastro das
- * previsões ("a cada N meses" ou "só uma vez"). Em reais.
+ * realizou (um gasto da mesma categoria até 30% diferente) ou cobriu (um recorrente do
+ * mês, mesma regra), os próximos 12 meses (previsto, recorrentes e parcelas dos cartões,
+ * comparados com o orçamento) e o cadastro das previsões ("a cada N meses" ou "só uma
+ * vez"). Em reais.
  */
 export function ForecastTab({
   month,
@@ -187,7 +194,7 @@ function MonthOccurrences({
   label: (id: string) => string;
   hidden: boolean;
 }) {
-  const open = occurrences.filter((o) => o.realized === null);
+  const status = forecastMonthStatus(occurrences);
   return (
     <section aria-labelledby="previsto-mes" className="flex flex-col gap-3">
       <div>
@@ -195,7 +202,9 @@ function MonthOccurrences({
           Previsto para {formatMonthLong(month)}
         </h2>
         <p className="text-muted text-sm">
-          Um gasto da mesma categoria no mês, com valor até 30% diferente, conta como realizado.
+          Um gasto da mesma categoria no mês, com valor até 30% diferente, conta como realizado. Um
+          recorrente do mesmo jeito cobre a previsão: ela deixa de contar naquele mês, para o gasto
+          não entrar em dobro.
         </p>
       </div>
       {occurrences.length === 0 ? (
@@ -203,9 +212,10 @@ function MonthOccurrences({
       ) : (
         <>
           <p className="text-sm">
-            {occurrences.length - open.length} de {occurrences.length} realizadas
-            {open.length > 0 &&
-              ` · em aberto: ${formatMoney(sumMoney(open.map((o) => o.amount)), "BRL", hidden)}`}
+            {status.realized} de {status.total} {pick(status.realized, "realizada", "realizadas")}
+            {status.covered > 0 &&
+              ` · ${count(status.covered, "coberta", "cobertas")} por recorrente`}
+            {status.open > 0 && ` · em aberto: ${formatMoney(status.openAmount, "BRL", hidden)}`}
           </p>
           <ul className="bg-surface divide-line divide-y rounded-2xl">
             {occurrences.map((o) => (
@@ -218,7 +228,14 @@ function MonthOccurrences({
                   <span className="text-muted"> · {label(o.category_id)}</span>
                 </span>
                 <span className="tabular-nums">
-                  {o.realized === null ? (
+                  {o.realized === null && o.covered_by !== null ? (
+                    <>
+                      <span className="text-muted">
+                        Coberta pelo recorrente «{o.covered_by}» ·{" "}
+                      </span>
+                      <span className="text-muted">{formatMoney(o.amount, "BRL", hidden)}</span>
+                    </>
+                  ) : o.realized === null ? (
                     <>
                       <span className="text-muted">Em aberto · </span>
                       {formatMoney(o.amount, "BRL", hidden)}
@@ -253,11 +270,11 @@ function YearAhead({
   hidden: boolean;
 }) {
   const rows = months.map((m) => {
-    const total = sumMoney([m.forecast, m.installments]);
+    const { planned, total } = projectionMonthTotals(m);
     const hasBudget = m.budget !== "0.00";
     // Previsto + parcelas acima do orçamento do mês (no dinheiro exato).
     const over = hasBudget && subtractMoney(m.budget, total).startsWith("-");
-    return { ...m, total, hasBudget, over };
+    return { ...m, planned, total, hasBudget, over };
   });
   const empty = balance === null && rows.every((r) => r.total === "0.00");
   const stats = budgetStats(rows);
@@ -269,13 +286,13 @@ function YearAhead({
           Próximos 12 meses
         </h2>
         <p className="text-muted text-sm">
-          Gastos previstos mais as parcelas que ainda vêm nos cartões, mês a mês, com o orçamento de
-          cada mês.
+          Gastos previstos, gastos recorrentes e as parcelas que ainda vêm nos cartões, mês a mês,
+          com o orçamento de cada mês.
         </p>
       </div>
       {empty ? (
         <p className="text-muted py-6 text-center text-sm">
-          Nada previsto nem parcelado para os próximos 12 meses.
+          Nada previsto, recorrente nem parcelado para os próximos 12 meses.
         </p>
       ) : hidden ? (
         // Oculto, nem o desenho: a altura das colunas contaria os valores.
@@ -308,11 +325,11 @@ function YearAhead({
           )}
           <ColumnChart
             extraNames={["Total do mês", "Folga no orçamento"]}
-            ariaLabel="Gastos previstos e parcelas por mês, com o orçamento, em reais"
+            ariaLabel="Gastos previstos, recorrentes e parcelas por mês, com o orçamento, em reais"
             stacked
             heightClass="h-48"
             series={[
-              { name: "Previsto", colorClass: "bg-series-1" },
+              { name: "Previsto e recorrentes", colorClass: "bg-series-1" },
               { name: "Parcelas", colorClass: "bg-series-2" },
               { name: "Orçamento", colorClass: "bg-ink", kind: "mark" },
             ]}
@@ -322,9 +339,9 @@ function YearAhead({
               key: r.month,
               label: formatMonth(r.month),
               title: formatMonthLong(r.month),
-              values: [toChartNumber(r.forecast), toChartNumber(r.installments)],
+              values: [toChartNumber(r.planned), toChartNumber(r.installments)],
               texts: [
-                formatMoney(r.forecast, "BRL", hidden),
+                formatMoney(r.planned, "BRL", hidden),
                 formatMoney(r.installments, "BRL", hidden),
                 r.hasBudget ? formatMoney(r.budget, "BRL", hidden) : "sem orçamento",
               ],
@@ -343,7 +360,7 @@ function YearAhead({
           className="focus-visible:outline-brand -mx-4 overflow-x-auto rounded-lg px-4 focus-visible:outline-2"
         >
           <table
-            className={`w-full ${balance ? "min-w-[42rem]" : "min-w-[34rem]"} text-sm tabular-nums`}
+            className={`w-full ${balance ? "min-w-[48rem]" : "min-w-[40rem]"} text-sm tabular-nums`}
           >
             <caption className="sr-only">Próximos 12 meses, em reais</caption>
             <thead className="text-muted text-left text-xs">
@@ -353,6 +370,9 @@ function YearAhead({
                 </th>
                 <th scope="col" className="py-1.5 pr-3 text-right font-medium">
                   Previsto
+                </th>
+                <th scope="col" className="py-1.5 pr-3 text-right font-medium">
+                  Recorrentes
                 </th>
                 <th scope="col" className="py-1.5 pr-3 text-right font-medium">
                   Parcelas
@@ -378,6 +398,9 @@ function YearAhead({
                   </th>
                   <td className="py-1.5 pr-3 text-right">
                     {formatMoney(r.forecast, "BRL", hidden)}
+                  </td>
+                  <td className="py-1.5 pr-3 text-right">
+                    {formatMoney(r.recurring, "BRL", hidden)}
                   </td>
                   <td className="py-1.5 pr-3 text-right">
                     {formatMoney(r.installments, "BRL", hidden)}
@@ -438,8 +461,8 @@ function BalanceSummary({
       <p>
         Saldo projetado: parte de {formatMoney(balance.start, "BRL", hidden)} nas contas hoje, soma
         a receita média ({formatMoney(balance.income, "BRL", hidden)}) e tira, a cada mês, o maior
-        entre o gasto médio ({formatMoney(balance.expense, "BRL", hidden)}) e o que já está
-        previsto. Médias dos últimos {balance.months_used}{" "}
+        entre o gasto médio ({formatMoney(balance.expense, "BRL", hidden)}) e o que já está previsto
+        (previsões, recorrentes e parcelas). Médias dos últimos {balance.months_used}{" "}
         {balance.months_used === 1 ? "mês fechado" : "meses fechados"}.
       </p>
       {!hidden &&

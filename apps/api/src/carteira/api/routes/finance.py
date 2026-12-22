@@ -1312,15 +1312,18 @@ class ForecastOut(BaseModel):
 
 
 class ProjectionCategoryOut(BaseModel):
-    category_id: uuid.UUID | None  # nulo = parcela sem categoria
+    category_id: uuid.UUID | None  # nulo = parcela ou recorrente sem categoria
     forecast: str
     installments: str
+    recurring: str
 
 
 class ProjectionMonthOut(BaseModel):
     month: str
     forecast: str
     installments: str
+    # Gastos recorrentes do mês (em reais, contas ativas, sem os pulados).
+    recurring: str
     budget: str
     categories: list[ProjectionCategoryOut]
 
@@ -1332,6 +1335,8 @@ class OccurrenceOut(BaseModel):
     amount: str
     # O gasto do mês que realizou a previsão; nulo = em aberto.
     realized: str | None
+    # O recorrente do mês que cobre a previsão (ela não conta naquele mês); nulo = nenhum.
+    covered_by: str | None = None
 
 
 class BalanceProjectionOut(BaseModel):
@@ -1408,8 +1413,9 @@ def delete_forecast(forecast_id: str, fin: Fin) -> Response:
 def forecast_projection(
     fin: Fin, gate: Gate, today: Today, month: Annotated[str, Query(pattern=_MONTH)]
 ) -> ProjectionOut:
-    """Os 12 meses a partir de `month`: previsto, parcelas dos cartões e orçamento, por
-    mês e categoria, e as previsões do mês com o que já se realizou (em reais)."""
+    """Os 12 meses a partir de `month`: previsto, recorrentes, parcelas dos cartões e
+    orçamento, por mês e categoria, e as previsões do mês com o que já se realizou ou o
+    recorrente que as cobre (em reais)."""
     with _gate(gate, fin.user_id), _errors():
         result = forecast_cases.projection(fin, calendar_month(month), today)
     return ProjectionOut(
@@ -1419,14 +1425,16 @@ def forecast_projection(
                 month=str(m.month),
                 forecast=f"{m.forecast:.2f}",
                 installments=f"{m.installments:.2f}",
+                recurring=f"{m.recurring:.2f}",
                 budget=f"{result.budgets[m.month]:.2f}",
                 categories=[
                     ProjectionCategoryOut(
                         category_id=category_id,
                         forecast=f"{forecast:.2f}",
                         installments=f"{installments:.2f}",
+                        recurring=f"{recurring:.2f}",
                     )
-                    for category_id, (forecast, installments) in m.by_category.items()
+                    for category_id, (forecast, installments, recurring) in m.by_category.items()
                 ],
             )
             for m in result.months
@@ -1438,6 +1446,7 @@ def forecast_projection(
                 category_id=o.category_id,
                 amount=f"{o.amount:.2f}",
                 realized=None if o.realized is None else f"{o.realized:.2f}",
+                covered_by=o.covered_by,
             )
             for o in result.occurrences
         ],

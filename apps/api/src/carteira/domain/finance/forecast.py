@@ -7,12 +7,17 @@
 - **Realizado x previsto:** um gasto da mesma categoria, no mês da ocorrência, com valor
   até 30% diferente do previsto realiza a ocorrência. Cada gasto realiza uma só; quando
   há mais de um candidato, o de valor mais perto vence. O resto fica "em aberto".
-- **Projeção:** por mês e categoria, a soma das ocorrências previstas e das parcelas do
-  cartão que ainda vêm (pelo mês da compra, como o orçamento).
+- **Projeção:** por mês e categoria, a soma das ocorrências previstas, das parcelas do
+  cartão que ainda vêm (pelo mês da compra, como o orçamento) e dos gastos recorrentes
+  (`domain.finance.recurring`).
+- **Recorrente manda:** uma previsão que um gasto recorrente do mesmo mês cobre (mesma
+  categoria, valor até 30% diferente, um recorrente por previsão) deixa de contar naquele
+  mês: o recorrente tem dia e conta, a previsão é só um valor. Ver `cover`.
 """
 
 import uuid
-from collections.abc import Iterable, Sequence
+from collections import defaultdict
+from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
 
@@ -89,11 +94,33 @@ def match_realized(
     return matched
 
 
+def cover(
+    expected: Sequence[Expected], recurring: Sequence[Spending]
+) -> dict[uuid.UUID, uuid.UUID]:
+    """Previsão → gasto recorrente que a cobre, com a mesma regra de `match_realized`
+    (categoria igual, até 30% de diferença, os pares mais próximos primeiro, um para um).
+    Separa por categoria antes de comparar: o resultado é o mesmo e o custo é a soma dos
+    produtos de cada categoria, não o produto de todas as previsões por todos os recorrentes."""
+    entries: defaultdict[uuid.UUID, list[Spending]] = defaultdict(list)
+    for item in recurring:
+        entries[item.category_id].append(item)
+    forecasts: defaultdict[uuid.UUID, list[Expected]] = defaultdict(list)
+    for planned in expected:
+        forecasts[planned.category_id].append(planned)
+    covered: dict[uuid.UUID, uuid.UUID] = {}
+    for category_id, items in forecasts.items():
+        if category_id in entries:
+            covered.update(match_realized(items, entries[category_id]))
+    return covered
+
+
 @dataclass(frozen=True, slots=True)
 class Planned:
     category_id: uuid.UUID
     amount: Decimal
     rule: Recurrence
+    # Para o recorrente que a cobre em um mês (`covered` de `project`); sem chave, nunca é coberta.
+    key: uuid.UUID | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,33 +128,47 @@ class ProjectedMonth:
     month: YearMonth
     forecast: Decimal
     installments: Decimal
-    # categoria (None = parcela sem categoria) → (previsto, parcelas)
-    by_category: dict[uuid.UUID | None, tuple[Decimal, Decimal]] = field(default_factory=dict)
+    # categoria (None = sem categoria) → (previsto, parcelas, recorrentes)
+    by_category: dict[uuid.UUID | None, tuple[Decimal, Decimal, Decimal]] = field(
+        default_factory=dict
+    )
+    recurring: Decimal = Decimal(0)
 
 
 def project(
     months: Sequence[YearMonth],
     planned: Iterable[Planned],
     installments: Iterable[tuple[YearMonth, uuid.UUID | None, Decimal]],
+    recurring: Iterable[tuple[YearMonth, uuid.UUID | None, Decimal]] = (),
+    covered: Collection[tuple[uuid.UUID, YearMonth]] = frozenset(),
 ) -> list[ProjectedMonth]:
-    """Previsto e parcelas por mês (de `months`, em ordem) e por categoria."""
+    """Previsto, parcelas e recorrentes por mês (de `months`, em ordem) e por categoria.
+    `recurring` traz os gastos recorrentes (valor positivo) e `covered` os pares (chave da
+    previsão, mês) que um recorrente já cobre: esses não entram no previsto."""
     cells: dict[YearMonth, dict[uuid.UUID | None, list[Decimal]]] = {m: {} for m in months}
+
+    def add(month: YearMonth, category_id: uuid.UUID | None, column: int, amount: Decimal) -> None:
+        if month in cells:
+            cells[month].setdefault(category_id, [Decimal(0), Decimal(0), Decimal(0)])[column] += (
+                amount
+            )
+
     if months:
         for item in planned:
             for month in occurrences(item.rule, months[0], months[-1]):
-                if month in cells:
-                    cells[month].setdefault(item.category_id, [Decimal(0), Decimal(0)])[0] += (
-                        item.amount
-                    )
+                if item.key is None or (item.key, month) not in covered:
+                    add(month, item.category_id, 0, item.amount)
     for month, category_id, amount in installments:
-        if month in cells:
-            cells[month].setdefault(category_id, [Decimal(0), Decimal(0)])[1] += amount
+        add(month, category_id, 1, amount)
+    for month, category_id, amount in recurring:
+        add(month, category_id, 2, amount)
     return [
         ProjectedMonth(
             month,
             sum((v[0] for v in cells[month].values()), Decimal(0)),
             sum((v[1] for v in cells[month].values()), Decimal(0)),
-            {c: (v[0], v[1]) for c, v in cells[month].items()},
+            {c: (v[0], v[1], v[2]) for c, v in cells[month].items()},
+            sum((v[2] for v in cells[month].values()), Decimal(0)),
         )
         for month in months
     ]

@@ -407,6 +407,21 @@ class FinanceRepository:
             )
         ).all()
 
+    def skipped_recurring_months(
+        self, user_id: uuid.UUID, *, start: date, end: date
+    ) -> set[tuple[uuid.UUID, date]]:
+        """(modelo, primeiro dia do mês) dos meses que a pessoa pulou entre `start` e `end`."""
+        mark = FinanceRecurringMonthRow
+        found = self._session.execute(
+            select(mark.recurring_id, mark.month).where(
+                mark.user_id == user_id,
+                mark.month >= start,
+                mark.month <= end,
+                mark.status == "skipped",
+            )
+        ).all()
+        return {(r.recurring_id, r.month) for r in found}
+
     def month_amounts(
         self,
         user_id: uuid.UUID,
