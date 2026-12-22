@@ -12,10 +12,13 @@ from hypothesis import strategies as st
 from carteira.domain.calendar import YearMonth
 from carteira.domain.finance.recurring import (
     ARRIVED_TOLERANCE,
+    MATCH_DAYS,
     Arrived,
+    Dated,
     Pending,
     RecurringRule,
     match_arrived,
+    match_posted,
     occurrence_date,
 )
 
@@ -217,4 +220,190 @@ def test_many_models_against_a_month_full_of_equal_amounts_stays_fast() -> None:
 
     assert len(result) == 200
     assert len(set(result.values())) == 200
-    assert elapsed < 10
+    assert elapsed < 5
+
+
+# --- A linha do extrato que um recorrente já lançou -------------------------------------
+
+
+def line(day: str, amount: str) -> Dated:
+    return Dated(date.fromisoformat(day), Decimal(amount))
+
+
+def test_a_statement_line_near_a_posted_recurring_entry_is_that_entry() -> None:
+    posted = [line("2026-12-05", "-1500.00")]
+    incoming = [line("2026-12-06", "-1500.00")]  # o banco debitou um dia depois
+
+    assert match_posted(incoming, posted) == {0: 0}
+
+
+def test_the_amount_may_differ_up_to_ten_percent_and_the_date_up_to_seven_days() -> None:
+    posted = [line("2026-12-10", "-100.00")]
+
+    assert match_posted([line("2026-12-10", "-110.00")], posted) == {0: 0}  # a borda de 10%
+    assert match_posted([line("2026-12-10", "-110.01")], posted) == {}
+    assert match_posted([line("2026-12-17", "-100.00")], posted) == {0: 0}  # a borda de 7 dias
+    assert match_posted([line("2026-12-18", "-100.00")], posted) == {}
+    assert match_posted([line("2026-12-03", "-100.00")], posted) == {0: 0}
+    assert MATCH_DAYS == 7
+
+
+def test_the_other_direction_or_a_far_amount_is_a_different_entry() -> None:
+    posted = [line("2026-12-05", "-1500.00")]
+
+    assert match_posted([line("2026-12-05", "1500.00")], posted) == {}  # estorno, não o aluguel
+    assert match_posted([line("2026-12-05", "-300.00")], posted) == {}
+
+
+def test_one_posted_entry_takes_only_the_closest_line() -> None:
+    posted = [line("2026-12-05", "-1500.00")]
+    incoming = [
+        line("2026-12-08", "-1500.00"),
+        line("2026-12-05", "-1510.00"),
+        line("2026-12-05", "-1500.00"),
+    ]
+
+    # o valor igual e na data certa vence; as outras duas continuam sendo lançamentos novos
+    assert match_posted(incoming, posted) == {2: 0}
+
+
+def test_each_line_is_used_by_one_entry_only() -> None:
+    posted = [line("2026-12-05", "-100.00"), line("2026-12-06", "-100.00")]
+    incoming = [line("2026-12-05", "-100.00")]
+
+    result = match_posted(incoming, posted)
+
+    assert len(result) == 1
+    assert result == {0: 0}  # a mais perto na data
+
+
+def test_an_entry_already_covered_by_an_imported_line_does_not_take_another() -> None:
+    """Se o extrato daquele lançamento já foi importado antes (e o lançamento à mão ficou
+    em dobro), uma linha parecida que chega agora é outra coisa."""
+    posted = [line("2026-12-05", "-1500.00")]
+    settled = [line("2026-12-06", "-1500.00")]
+    incoming = [line("2026-12-07", "-1490.00")]
+
+    assert match_posted(incoming, posted, settled) == {}
+    assert match_posted(incoming, posted) == {0: 0}  # sem o que já veio, seria o par
+
+
+def test_nothing_to_match_gives_nothing() -> None:
+    assert match_posted([], [line("2026-12-05", "-1.00")]) == {}
+    assert match_posted([line("2026-12-05", "-1.00")], []) == {}
+
+
+def _reference_posted(
+    incoming: list[Dated], posted: list[Dated], settled: list[Dated]
+) -> dict[int, int]:
+    """O pareamento direto (todos os pares), para comparar com o rápido."""
+
+    def near(row: Dated, entry: Dated) -> bool:
+        return (
+            (row.amount > 0) == (entry.amount > 0)
+            and abs(row.amount - entry.amount) <= abs(entry.amount) * ARRIVED_TOLERANCE
+            and abs((row.day - entry.day).days) <= MATCH_DAYS
+        )
+
+    open_entries = [j for j, entry in enumerate(posted) if not any(near(s, entry) for s in settled)]
+    pairs = sorted(
+        (abs(row.amount - posted[j].amount), abs((row.day - posted[j].day).days), j, i)
+        for j in open_entries
+        for i, row in enumerate(incoming)
+        if near(row, posted[j])
+    )
+    matched: dict[int, int] = {}
+    used: set[int] = set()
+    for _, _, j, i in pairs:
+        if i in matched or j in used:
+            continue
+        matched[i] = j
+        used.add(j)
+    return matched
+
+
+_DAY = st.integers(min_value=0, max_value=20).map(lambda n: date(2026, 12, 1 + n))
+_LINE = st.tuples(_DAY, st.integers(min_value=-200, max_value=200).filter(bool)).map(
+    lambda t: Dated(t[0], Decimal(t[1]))
+)
+
+
+@given(st.lists(_LINE, max_size=10), st.lists(_LINE, max_size=6), st.lists(_LINE, max_size=4))
+def test_the_fast_posted_matching_gives_the_same_pairs_as_trying_them_all(
+    incoming: list[Dated], posted: list[Dated], settled: list[Dated]
+) -> None:
+    assert match_posted(incoming, posted, settled) == _reference_posted(incoming, posted, settled)
+
+
+# Valores todos dentro dos 10% uns dos outros, em poucos dias: aqui os empates e o corte de
+# candidatos por lançamento (`keep`) entram em jogo o tempo todo.
+_NARROW_LINE = st.tuples(
+    st.integers(min_value=0, max_value=5).map(lambda n: date(2026, 12, 8 + n)),
+    st.integers(min_value=-110, max_value=-90),
+).map(lambda t: Dated(t[0], Decimal(t[1])))
+
+
+@given(
+    st.lists(_NARROW_LINE, max_size=20),
+    st.lists(_NARROW_LINE, max_size=8),
+    st.lists(_NARROW_LINE, max_size=3),
+)
+def test_the_fast_posted_matching_agrees_when_almost_everything_is_a_tie(
+    incoming: list[Dated], posted: list[Dated], settled: list[Dated]
+) -> None:
+    assert match_posted(incoming, posted, settled) == _reference_posted(incoming, posted, settled)
+
+
+def test_many_entries_against_a_statement_full_of_equal_lines_stays_fast() -> None:
+    posted = [line(f"2026-12-{1 + n % 28:02d}", "-100.00") for n in range(200)]
+    incoming = [line("2026-12-15", "-100.00") for _ in range(20_000)]
+
+    started = time.perf_counter()
+    result = match_posted(incoming, posted)
+    elapsed = time.perf_counter() - started
+
+    assert len(result) == len(set(result.values()))
+    assert elapsed < 5
+
+
+def test_lines_of_the_other_direction_are_never_looked_at() -> None:
+    # 400 lançamentos de recorrente na mesma janela contra 20 mil linhas de entrada: nenhuma
+    # serve (sentido oposto), e o custo não pode ser o produto dos dois.
+    posted = [line(f"2026-12-{1 + n % 14:02d}", "-100.00") for n in range(400)]
+    incoming = [line(f"2026-12-{1 + n % 14:02d}", "100.00") for n in range(20_000)]
+
+    started = time.perf_counter()
+    result = match_posted(incoming, posted)
+    elapsed = time.perf_counter() - started
+
+    assert result == {}
+    assert elapsed < 5
+
+
+def test_a_huge_list_of_settled_lines_does_not_slow_the_matching() -> None:
+    posted = [line(f"2026-12-{1 + n % 14:02d}", "-100.00") for n in range(400)]
+    incoming = [line("2026-12-08", "-100.00") for _ in range(50)]
+    settled = [line(f"2026-12-{1 + n % 14:02d}", "250.00") for n in range(50_000)]
+
+    started = time.perf_counter()
+    result = match_posted(incoming, posted, settled)
+    elapsed = time.perf_counter() - started
+
+    assert len(result) == 50  # as 50 linhas acham um lançamento cada
+    assert elapsed < 5
+
+
+def test_distinct_amounts_on_every_day_of_the_window_stay_bounded() -> None:
+    # Linhas todas dentro dos 10% de todos os lançamentos, em todos os dias da janela.
+    posted = [line("2026-12-10", "-100.00") for _ in range(200)]
+    incoming = [
+        line(f"2026-12-{3 + n % 15:02d}", f"-{95 + (n % 1000) / 100:.2f}") for n in range(20_000)
+    ]
+
+    started = time.perf_counter()
+    result = match_posted(incoming, posted)
+    elapsed = time.perf_counter() - started
+
+    assert len(result) == 200
+    assert len(set(result.values())) == 200
+    assert elapsed < 5

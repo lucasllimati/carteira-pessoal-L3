@@ -15,6 +15,10 @@ sem duplicar.
   outra conta é recusado (a prévia avisa e sugere a conta certa).
 - Moeda do arquivo diferente da conta: recusado.
 - Categorias pelas regras da pessoa; o saldo que o banco informa fica para conferência.
+- Linha que um recorrente já lançou (mesma conta e sentido, valor até 10% diferente, até 7
+  dias da data): a prévia avisa e a importação a deixa de fora, para não entrar em dobro;
+  `skip_recurring=False` importa mesmo assim. Um lançamento do recorrente cobre uma linha
+  só (no lote também, entre os arquivos).
 """
 
 import hashlib
@@ -57,6 +61,7 @@ from carteira.application.imports import safe_file_name
 from carteira.application.limits import require_room
 from carteira.domain.errors import DomainError
 from carteira.domain.finance.accounts import AccountKind
+from carteira.domain.finance.recurring import MATCH_DAYS, Dated, match_posted
 from carteira.domain.finance.rules import pick
 from carteira.domain.finance.text import normalize
 from carteira.domain.finance.transfers import MAX_DAYS, Movement, suggest_transfers
@@ -71,6 +76,16 @@ class UnreadableStatementError(DomainError):
 
 
 @dataclass(frozen=True, slots=True)
+class RecurringMatch:
+    """O lançamento que um recorrente já criou e que esta linha do extrato parece ser."""
+
+    description: str
+    posted_on: date
+    amount: Decimal  # o do lançamento do recorrente: pode diferir até 10% do da linha
+    transaction_id: uuid.UUID  # só para o lote não usar o mesmo lançamento duas vezes
+
+
+@dataclass(frozen=True, slots=True)
 class PreviewRow:
     posted_on: date
     amount: Decimal
@@ -79,6 +94,8 @@ class PreviewRow:
     duplicate: bool
     # Lote: parece o outro lado de um movimento entre duas contas da pessoa.
     transfer: bool = False
+    # Parece o lançamento que um recorrente já criou (a importação o deixa de fora).
+    recurring: RecurringMatch | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -110,6 +127,7 @@ class ImportResult:
     categorized: int
     already_imported: bool
     errors: list[ParseError]
+    recurring_skipped: int = 0  # linhas que um recorrente já lançou e ficaram de fora
 
 
 @dataclass(frozen=True, slots=True)
@@ -227,6 +245,49 @@ def _plan(
     return _Plan(statement, keys, known, categories)
 
 
+def _recurring_matches(
+    fin: Finance,
+    account: FinanceAccountRow,
+    statement: OfxStatement,
+    plan: _Plan,
+    claimed: set[uuid.UUID],
+) -> dict[int, RecurringMatch]:
+    """Posição da linha → o lançamento que um recorrente já criou e que ela parece ser.
+    Só entram linhas novas (as que já existem pela chave não contam) e lançamentos ainda
+    sem par: o que `claimed` já tem (outro arquivo do lote) e o que uma linha importada
+    antes já cobre ficam de fora."""
+    fresh = [i for i, key in enumerate(plan.keys) if key not in plan.known]
+    if not fresh:
+        return {}
+    days = [statement.transactions[i].posted for i in fresh]
+    span = timedelta(days=MATCH_DAYS)
+    start, end = min(days) - span, max(days) + span
+    posted = [
+        entry
+        for entry in fin.repo.posted_by_recurring(fin.user_id, account.id, start=start, end=end)
+        if entry.id not in claimed
+    ]
+    if not posted:
+        return {}
+    # Uma linha já importada cobre o lançamento a até 7 dias dele, e o lançamento está a até
+    # 7 dias das linhas do arquivo: por isso o intervalo das já importadas é maior.
+    settled = fin.repo.statement_lines(fin.user_id, account.id, start=start - span, end=end + span)
+    pairs = match_posted(
+        [Dated(statement.transactions[i].posted, statement.transactions[i].amount) for i in fresh],
+        [Dated(entry.posted_on, entry.amount) for entry in posted],
+        [Dated(day, amount) for day, amount in settled],
+    )
+    return {
+        fresh[line]: RecurringMatch(
+            fin.open(DESCRIPTION, posted[entry].description),
+            posted[entry].posted_on,
+            posted[entry].amount,
+            posted[entry].id,
+        )
+        for line, entry in pairs.items()
+    }
+
+
 def _file_mac(fin: Finance, statement: OfxStatement) -> str | None:
     """HMAC do número de conta que veio no arquivo, se houver um utilizável."""
     if not statement.account_number or not any(ch.isdigit() for ch in statement.account_number):
@@ -251,19 +312,36 @@ def _number_owner(
 
 
 def preview(
-    fin: Finance, account_id: uuid.UUID, content: bytes, mapping: TableMapping | None = None
+    fin: Finance,
+    account_id: uuid.UUID,
+    content: bytes,
+    mapping: TableMapping | None = None,
+    *,
+    claimed: set[uuid.UUID] | None = None,
+    earlier: set[str] | None = None,
 ) -> ImportPreview:
+    """`claimed` e `earlier` são do lote: os lançamentos de recorrente que um arquivo anterior
+    já cobre e as chaves das linhas que os arquivos anteriores já trazem (contam como repetidas)."""
     account = _account_or_raise(fin, account_id)
     source = _parse(content, account, mapping)
     statement = source.statement
     plan = _plan(fin, account, statement, source.origin)
+    plan.known.update(earlier or ())
+    found = _recurring_matches(fin, account, statement, plan, claimed or set())
     mismatch, other = _number_owner(fin, account, statement)
     sha = hashlib.sha256(content).hexdigest()
     return ImportPreview(
         rows=[
-            PreviewRow(item.posted, item.amount, item.description, category, key in plan.known)
-            for item, key, category in zip(
-                statement.transactions, plan.keys, plan.categories, strict=True
+            PreviewRow(
+                item.posted,
+                item.amount,
+                item.description,
+                category,
+                key in plan.known,
+                recurring=found.get(line),
+            )
+            for line, (item, key, category) in enumerate(
+                zip(statement.transactions, plan.keys, plan.categories, strict=True)
             )
         ],
         errors=statement.errors,
@@ -292,7 +370,14 @@ def import_statement(
     file_name: str,
     content: bytes,
     mapping: TableMapping | None = None,
+    *,
+    skip_recurring: bool = True,
+    claimed: set[uuid.UUID] | None = None,
+    left_out: set[str] | None = None,
 ) -> ImportResult:
+    """No lote, `claimed` são os lançamentos de recorrente que os arquivos anteriores já
+    cobrem e `left_out` as chaves (da conta) das linhas que eles deixaram de fora: não foram
+    gravadas, mas se o mesmo pagamento vier de novo é a mesma linha, não outra."""
     fin.repo.lock_user(fin.user_id)
     account = _account_or_raise(fin, account_id)
     source = _parse(content, account, mapping)
@@ -313,6 +398,13 @@ def import_statement(
     if not statement.transactions:
         raise UnreadableStatementError("Nenhum lançamento válido no extrato.")
     plan = _plan(fin, account, statement, source.origin)
+    plan.known.update(left_out or ())
+    # Linhas que um recorrente já lançou: ficam de fora (só se a pessoa não pediu o contrário).
+    found = (
+        _recurring_matches(fin, account, statement, plan, claimed or set())
+        if skip_recurring
+        else {}
+    )
     new = [
         NewTransaction(
             account_id=account.id,
@@ -324,10 +416,10 @@ def import_statement(
             category_id=category,
             category_source="rule" if category else None,
         )
-        for item, key, category in zip(
-            statement.transactions, plan.keys, plan.categories, strict=True
+        for line, (item, key, category) in enumerate(
+            zip(statement.transactions, plan.keys, plan.categories, strict=True)
         )
-        if key not in plan.known
+        if key not in plan.known and line not in found
     ]
     require_room(fin.repo.count_transactions(fin.user_id), len(new), MAX_TRANSACTIONS)
     row = fin.repo.add_import(
@@ -348,18 +440,24 @@ def import_statement(
     if source.mapping is not None:
         account.table_mapping = asdict(source.mapping)  # lembrar as colunas desta conta
     label = "extrato OFX" if source.origin == "ofx" else "planilha"
+    left = f", {len(found)} de fora (recorrente)" if found else ""
     fin.audit.record(
-        fin.user_id, "finance.import", f"{label}: {len(inserted)} lançamento(s) novo(s)"
+        fin.user_id, "finance.import", f"{label}: {len(inserted)} lançamento(s) novo(s){left}"
     )
     categorized = sum(1 for item in new if item.category_id is not None)
+    if claimed is not None:
+        claimed.update(match.transaction_id for match in found.values())
+    if left_out is not None:
+        left_out.update(plan.keys[line] for line in found)
     return ImportResult(
         row.id,
         read,
         len(inserted),
-        read - len(inserted),
+        read - len(inserted) - len(found),
         categorized,
         already_imported=False,
         errors=statement.errors,
+        recurring_skipped=len(found),
     )
 
 
@@ -512,13 +610,16 @@ def preview_batch(
     seen: dict[uuid.UUID, set[str]] = {}
     numbers: dict[uuid.UUID, str] = {}
     contents: set[tuple[uuid.UUID, bytes]] = set()
+    claimed: set[uuid.UUID] = set()  # lançamentos de recorrente que um arquivo anterior cobre
     found: list[BatchPreview] = []
     total = 0
     for file in files:
         detected = None if file.account_id else _detect(fin, file.content)
         account_id = file.account_id or detected or default
         try:
-            result = preview(fin, account_id, file.content)
+            result = preview(
+                fin, account_id, file.content, claimed=claimed, earlier=seen.get(account_id)
+            )
         except MappingNeededError:
             found.append(BatchPreview(account_id, detected is not None, needs_mapping=True))
             continue
@@ -527,19 +628,18 @@ def preview_batch(
             continue
         total = _spend(total, len(result.rows) + len(result.errors))
         known = seen.setdefault(account_id, set())
-        rows = [
-            replace(row, duplicate=row.duplicate or key in known)
-            for row, key in zip(result.rows, result.keys, strict=True)
-        ]
+        rows = result.rows
         mismatch = result.account_mismatch or (
             result.number_mac is not None
             and numbers.get(account_id, result.number_mac) != result.number_mac
         )
         digest = (account_id, hashlib.sha256(file.content).digest())
         repeated = result.already_imported or digest in contents
-        # Só o que a importação aceitaria conta para os arquivos seguintes.
-        if rows and not (mismatch or result.currency_mismatch or result.kind_mismatch):
+        # Só o que a importação aceitaria conta para os arquivos seguintes (a recusada e a que
+        # já foi importada ou está repetida não tomam nada).
+        if rows and not (mismatch or result.currency_mismatch or result.kind_mismatch or repeated):
             known.update(result.keys)
+            claimed.update(row.recurring.transaction_id for row in rows if row.recurring)
             contents.add(digest)
             if result.number_mac is not None:
                 numbers[account_id] = result.number_mac
@@ -602,20 +702,30 @@ def _mark_transfers(fin: Finance, found: list[BatchPreview]) -> list[BatchPrevie
 
 
 def import_batch(
-    fin: Finance, default: uuid.UUID, files: Sequence[BatchFile]
+    fin: Finance, default: uuid.UUID, files: Sequence[BatchFile], *, skip_recurring: bool = True
 ) -> list[BatchImported]:
     """Importa um arquivo de cada vez, na ordem; o que for recusado não impede os outros
     (`import_statement` confere tudo antes de gravar)."""
     fin.repo.lock_user(fin.user_id)
     _check_accounts(fin, default, files)
     done: list[BatchImported] = []
+    claimed: set[uuid.UUID] = set()
+    left_out: dict[uuid.UUID, set[str]] = {}  # por conta: linhas que um arquivo deixou de fora
     total = 0
     for file in files:
         account_id = file.account_id or _detect(fin, file.content) or default
         try:
             # Ponto de retorno: um arquivo recusado não deixa nada gravado pela metade.
             with fin.repo.savepoint():
-                result = import_statement(fin, account_id, file.name, file.content)
+                result = import_statement(
+                    fin,
+                    account_id,
+                    file.name,
+                    file.content,
+                    skip_recurring=skip_recurring,
+                    claimed=claimed,
+                    left_out=left_out.setdefault(account_id, set()),
+                )
         except DomainError as exc:
             done.append(BatchImported(account_id, error=str(exc)))
         else:
