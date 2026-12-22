@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.99.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.98.0...v1.99.0) (2026-12-21)
+
+
+### Features
+
+* **finance:** budget groups by a percentage of the month income ([f957313](https://github.com/lucasllimati/carteira-pessoal-L3/commit/f9573131f5e70f6bb734d9f32fe893111fa3464a))
+* **finance:** grupos do orçamento pela receita do mês ([670a6ff](https://github.com/lucasllimati/carteira-pessoal-L3/commit/670a6ff8924e5f09aba53324e56e3bf47f16bea1))
+
 ## [1.98.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.97.0...v1.98.0) (2026-12-21)
 
 
