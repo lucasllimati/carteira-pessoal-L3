@@ -5,12 +5,14 @@ import { useCallback, useId, useState } from "react";
 import { LoadError } from "@/components/load-error";
 import { Modal } from "@/components/modal";
 import { RevealGate } from "@/components/reveal-gate";
+import { ShowMore } from "@/components/show-more";
 import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import type { FinanceCategory } from "@/lib/finance";
 import { formatDate, formatMoney } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
+import { firstPage, limitFor, remaining, showMore } from "@/lib/paging";
 import { count } from "@/lib/plural";
 
 import type { TabName } from "./finance-view";
@@ -58,6 +60,10 @@ export function TransactionsTab({
   });
   const [marked, setMarked] = useState(0);
   const [query, setQuery] = useState("");
+  // Mês e filtros valem como "escopo": ao mudar, a lista volta à primeira página.
+  const scope = [month, filters.account, filters.category, filters.q, filters.pending].join("|");
+  const [paging, setPaging] = useState(() => firstPage(scope));
+  const limit = limitFor(paging, scope);
   const load = useCallback(
     () =>
       api.listFinanceTransactions({
@@ -76,6 +82,8 @@ export function TransactionsTab({
   const refresh = async () => {
     await Promise.all([list.reload(), onChanged()]);
   };
+  const shown =
+    list.state.kind === "ready" ? list.state.data.filter((i) => matches(i, filters)) : [];
 
   return (
     <div className="flex flex-col gap-4">
@@ -156,7 +164,7 @@ export function TransactionsTab({
         <LoadError message={list.state.message} onRetry={list.reload} />
       )}
       {list.state.kind === "ready" &&
-        (list.state.data.filter((item) => matches(item, filters)).length === 0 ? (
+        (shown.length === 0 ? (
           <EmptyList
             noAccount={active.length === 0}
             filtered={Boolean(filters.account || filters.category || filters.q || filters.pending)}
@@ -168,10 +176,9 @@ export function TransactionsTab({
             onOpen={onOpen}
           />
         ) : (
-          <ul className="bg-surface divide-line divide-y rounded-2xl">
-            {list.state.data
-              .filter((item) => matches(item, filters))
-              .map((item) => (
+          <>
+            <ul className="bg-surface divide-line divide-y rounded-2xl">
+              {shown.slice(0, limit).map((item) => (
                 <Row
                   key={item.id}
                   item={item}
@@ -187,7 +194,19 @@ export function TransactionsTab({
                   }}
                 />
               ))}
-          </ul>
+            </ul>
+            {shown.length > limit && (
+              <>
+                <p className="text-muted text-center text-xs" aria-live="polite">
+                  Mostrando {limit} de {shown.length}
+                </p>
+                <ShowMore
+                  remaining={remaining(shown.length, limit)}
+                  onClick={() => setPaging(showMore(paging, scope))}
+                />
+              </>
+            )}
+          </>
         ))}
 
       <TagTotals year={Number(month.slice(0, 4))} version={marked} hidden={hidden} />
