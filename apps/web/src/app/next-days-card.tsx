@@ -5,7 +5,7 @@ import { Card, CardHeader } from "@/components/card";
 import { useDarfAttention } from "@/components/darf-attention";
 import { LoadError } from "@/components/load-error";
 import { useResource } from "@/components/use-resource";
-import { buildAgenda, nextDays, type AgendaItem } from "@/lib/agenda";
+import { buildAgenda, isIncoming, nextDays } from "@/lib/agenda";
 import { todayIso } from "@/lib/forms";
 import { formatMoney } from "@/lib/format";
 
@@ -14,11 +14,10 @@ import { loadNextDays } from "./agenda/load";
 const DAYS = 7;
 const DAY = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "UTC" });
 
-const incoming = (item: AgendaItem) => item.kind === "income" || item.kind === "maturity";
-
 /**
  * "Próximos 7 dias" da Visão geral: o que venceu sem pagamento (primeiro, com "vencido")
- * e o que vem na semana (faturas, DARF, proventos, vencimentos), até cinco itens; o resto
+ * e o que vem na semana (faturas, DARF, proventos, vencimentos, recorrentes ainda não lançados),
+ * até cinco itens; o resto
  * fica na Agenda. Usa as mesmas regras da Agenda (`buildAgenda`), com menos leituras.
  */
 export function NextDaysCard({ hidden }: { hidden: boolean }) {
@@ -69,8 +68,8 @@ export function NextDaysCard({ hidden }: { hidden: boolean }) {
                 )}
               </span>
               <span className="shrink-0 tabular-nums">
-                {incoming(item) && <span className="sr-only">a receber </span>}
-                {incoming(item) ? "+" : ""}
+                {isIncoming(item) && <span className="sr-only">a receber </span>}
+                {isIncoming(item) ? "+" : ""}
                 {formatMoney(item.amount, item.currency, hidden)}
                 {item.estimated && <span className="text-muted"> (estimado)</span>}
               </span>

@@ -4,6 +4,7 @@ import {
   addDays,
   buildAgenda,
   groupAgenda,
+  isIncoming,
   nextDays,
   toIcs,
   type AgendaItem,
@@ -382,5 +383,151 @@ describe("groupAgenda", () => {
     expect(group.estimated).toBe(true);
     const [plain] = groupAgenda([item("a", "2026-12-10", "darf", "10.00")], today);
     expect(plain.estimated).toBe(false);
+  });
+});
+
+describe("recorrentes na agenda", () => {
+  const recurring = (id: string, date: string, amount: string, description = "Aluguel") => ({
+    id,
+    description,
+    date,
+    amount,
+    currency: "BRL" as const,
+  });
+
+  it("entra o que o recorrente ainda vai lançar, com o sinal do modelo", () => {
+    const agenda = buildAgenda(
+      sources({
+        recurring: [
+          recurring("r1", "2026-12-10", "-1500.00"),
+          recurring("r2", "2026-12-20", "4000.00", "Salário"),
+        ],
+      }),
+      TODAY,
+      60,
+    );
+
+    expect(agenda.upcoming.map((i) => [i.title, i.amount, isIncoming(i)])).toEqual([
+      ["Aluguel", "1500.00", false],
+      ["Salário", "4000.00", true],
+    ]);
+    const [first] = agenda.upcoming;
+    expect(first.kind).toBe("recurring");
+    expect(first.id).toBe("recurring-r1-2026-12-10");
+    expect(first.estimated).toBe(true);
+    expect(first.note).toBe("recorrente, ainda não lançado");
+  });
+
+  it("a data sempre entra no identificador: o mesmo modelo em dois meses são dois itens", () => {
+    const agenda = buildAgenda(
+      sources({
+        recurring: [
+          recurring("r1", "2026-12-10", "-100.00"),
+          recurring("r1", "2027-01-10", "-100.00"),
+        ],
+      }),
+      TODAY,
+      60,
+    );
+
+    expect(new Set(agenda.upcoming.map((i) => i.id)).size).toBe(2);
+  });
+
+  it("o que passou sem confirmar não vira vencido, e fora da janela não entra", () => {
+    const agenda = buildAgenda(
+      sources({
+        recurring: [
+          recurring("r1", "2026-12-01", "-100.00"),
+          recurring("r2", "2027-03-10", "-100.00"),
+        ],
+      }),
+      TODAY,
+      60,
+    );
+
+    expect(agenda.overdue).toEqual([]);
+    expect(agenda.upcoming).toEqual([]);
+  });
+
+  it("o que vence hoje entra em Hoje", () => {
+    const agenda = buildAgenda(
+      sources({ recurring: [recurring("r1", TODAY, "-100.00")] }),
+      TODAY,
+      60,
+    );
+
+    expect(groupAgenda(agenda.upcoming, TODAY).map((g) => g.label)).toEqual(["Hoje"]);
+  });
+
+  it("no total do grupo, o que entra e o que sai seguem o sinal, na moeda de cada conta", () => {
+    const { upcoming } = buildAgenda(
+      sources({
+        invoices: [invoice("2026-12-10", "200.00")],
+        recurring: [
+          recurring("r1", "2026-12-10", "-1500.00"),
+          recurring("r2", "2026-12-11", "4000.00", "Salário"),
+          { ...recurring("r3", "2026-12-11", "-10.00", "Assinatura"), currency: "USD" as const },
+        ],
+      }),
+      TODAY,
+      60,
+    );
+
+    const [group] = groupAgenda(upcoming, TODAY);
+
+    expect(group.totals).toEqual([
+      { currency: "BRL", incoming: "4000.00", outgoing: "1700.00" },
+      { currency: "USD", incoming: "0.00", outgoing: "10.00" },
+    ]);
+    expect(group.estimated).toBe(true);
+  });
+
+  it("aceita valor sem casas decimais e o zero não é entrada", () => {
+    const { upcoming } = buildAgenda(
+      sources({
+        recurring: [
+          recurring("r1", "2026-12-10", "-30"),
+          recurring("r2", "2026-12-11", "0.00", "Zerado"),
+        ],
+      }),
+      TODAY,
+      60,
+    );
+
+    expect(upcoming.map((i) => [i.title, i.amount, isIncoming(i)])).toEqual([
+      ["Aluguel", "30", false],
+      ["Zerado", "0.00", false],
+    ]);
+  });
+
+  describe("no arquivo de calendário", () => {
+    const options = {
+      stamp: "2026-12-05T12:00:00.000Z",
+      format: (a: string) => `R$ ${a}`,
+      withValues: false,
+    };
+    const { upcoming } = buildAgenda(
+      sources({
+        recurring: [
+          recurring("r1", "2026-12-10", "-1500.00"),
+          recurring("r2", "2026-12-20", "4000.00", "Salário"),
+        ],
+      }),
+      TODAY,
+      60,
+    );
+
+    it("a saída avisa na véspera e a entrada só aparece no dia", () => {
+      const text = toIcs(upcoming, options);
+
+      expect(text.match(/BEGIN:VALARM/g)).toHaveLength(1);
+      expect(text).toContain("SUMMARY:Aluguel vence (recorrente)");
+      expect(text).toContain("SUMMARY:Salário (recorrente)");
+    });
+
+    it("sem pedir, nenhum valor sai", () => {
+      expect(toIcs(upcoming, options)).not.toContain("1500");
+      expect(toIcs(upcoming, { ...options, withValues: true })).toContain("R$ 1500.00");
+    });
   });
 });

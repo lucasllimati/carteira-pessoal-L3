@@ -36,7 +36,7 @@ Estrutura, qualidade, segurança de pipeline, configuração do Claude Code (ADR
 - ✅ Cartões do topo do Orçamento (AUVP, item 2; 2026-12-22): receita, gasto e o que sobrou ou faltou no mês.
 - ✅ Lançamentos de Finanças com "Mostrar mais" (50 por vez; AUVP, paginação; 2026-12-22).
 - ✅ Retrospectiva anual do dinheiro do dia a dia, no Relatório anual (AUVP; 2026-12-22): totais, mês a mês, destaques e maiores categorias do ano.
-- ✅ Lançamentos recorrentes (AUVP; 2026-12-22): a pessoa cadastra o que se repete (aluguel, internet, assinaturas) e a cada mês confirma com um toque, lança com outro valor ou pula; nada é lançado sozinho. O extrato importado depois não duplica o que o recorrente já lançou (2026-12-22): a linha parecida fica de fora, com a opção de importar mesmo assim.
+- ✅ Lançamentos recorrentes (AUVP; 2026-12-22): a pessoa cadastra o que se repete (aluguel, internet, assinaturas) e a cada mês confirma com um toque, lança com outro valor ou pula; nada é lançado sozinho. O extrato importado depois não duplica o que o recorrente já lançou (2026-12-22): a linha parecida fica de fora, com a opção de importar mesmo assim. As ocorrências ainda em aberto aparecem na Agenda, no Resumo da semana e nos Próximos 7 dias da Visão geral, só para ler (2026-12-22); a Previsão não olha os recorrentes.
 - ✅ Finanças F3: orçamento × gasto com aviso (2026-12-01), previsões "a cada N meses" e saldo projetado de 12 meses (2026-12-02), tela completa de regras e sugestões pelo histórico (2026-12-02), calendário de gastos e limite do cartão (2026-12-02), importação de vários extratos (2026-12-04), etiquetas e marca "conferido" (2026-12-05), lista de lançamentos sempre de um mês (2026-12-07).
 - Categorização com LLM opt-in (depende de M7).
 

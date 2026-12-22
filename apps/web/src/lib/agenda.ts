@@ -1,6 +1,6 @@
 /**
- * Agenda: o que vence ou entra nos próximos dias (DARF, faturas de cartão, proventos e
- * vencimentos de investimentos),
+ * Agenda: o que vence ou entra nos próximos dias (DARF, faturas de cartão, proventos,
+ * vencimentos de investimentos e lançamentos recorrentes ainda não confirmados),
  * montada no navegador com o que a API já entrega, e o arquivo de calendário (.ics) com
  * lembrete. O arquivo só leva valores se a pessoa pedir: o calendário pode sincronizar
  * com um serviço de fora.
@@ -10,7 +10,7 @@ import { subtractMoney, sumMoney, toCents } from "./decimal";
 import { GROSS_NOTE } from "./fixed-income";
 import type { CurrencyCode } from "./format";
 
-export type AgendaKind = "darf" | "invoice" | "income" | "maturity";
+export type AgendaKind = "darf" | "invoice" | "income" | "maturity" | "recurring";
 
 export type AgendaItem = {
   id: string;
@@ -23,6 +23,8 @@ export type AgendaItem = {
   estimated: boolean;
   /** De onde vem o valor estimado, quando não é óbvio (vencimentos). */
   note?: string;
+  /** Entra ou sai, quando o tipo não decide (recorrente: pelo sinal do modelo). */
+  incoming?: boolean;
 };
 
 export type AgendaSources = {
@@ -43,6 +45,14 @@ export type AgendaSources = {
     maturity_date: string | null;
     /** Projeção na curva (ADR 0020): estimativa bruta, antes do IR. */
     projection?: { at_maturity: string | null } | null;
+  }[];
+  /** Ocorrências em aberto dos recorrentes (`amount` com sinal: negativo é saída). */
+  recurring?: {
+    id: string;
+    description: string;
+    date: string;
+    amount: string;
+    currency: CurrencyCode;
   }[];
   darfs: { month: string; due_date: string | null; darf: string }[];
   invoices: {
@@ -78,6 +88,7 @@ export const AGENDA_KIND_LABEL: Record<AgendaKind, string> = {
   invoice: "Faturas de cartão",
   income: "Proventos",
   maturity: "Vencimentos",
+  recurring: "Recorrentes",
 };
 
 const INCOME_NAME: Record<IncomeKind, string> = {
@@ -164,6 +175,24 @@ function lendingItems(lending: NonNullable<AgendaSources["lending"]>): AgendaIte
   }));
 }
 
+/** Ocorrência que o recorrente ainda não lançou: vale o valor do modelo (estimado). */
+function recurringItems(recurring: NonNullable<AgendaSources["recurring"]>): AgendaItem[] {
+  return recurring.map((r) => {
+    const incoming = toCents(r.amount) > 0;
+    return {
+      id: `recurring-${r.id}-${r.date}`,
+      kind: "recurring" as const,
+      date: r.date,
+      title: r.description,
+      amount: incoming ? r.amount : r.amount.replace(/^-/, ""),
+      currency: r.currency,
+      estimated: true,
+      note: "recorrente, ainda não lançado",
+      incoming,
+    };
+  });
+}
+
 function incomeItems(sources: AgendaSources): AgendaItem[] {
   const key = (ticker: string, kind: string, date: string) => `${ticker}|${kind}|${date}`;
   const recorded = new Set(sources.events.map((e) => key(e.ticker, e.kind, e.pay_date)));
@@ -192,7 +221,11 @@ function incomeItems(sources: AgendaSources): AgendaItem[] {
   return [...events, ...announced];
 }
 
-/** Atrasados (DARF e fatura sem pagamento, vencimento ainda com valor) e o que vem de hoje até `days` dias. */
+/**
+ * Atrasados (DARF e fatura sem pagamento, vencimento ainda com valor) e o que vem de hoje até
+ * `days` dias. Recorrente em aberto só entra quando ainda vem: o que passou sem confirmar fica
+ * na lista de Finanças, não vira "vencido".
+ */
 export function buildAgenda(sources: AgendaSources, today: string, days: number) {
   const until = addDays(today, days);
   const all = [
@@ -201,16 +234,17 @@ export function buildAgenda(sources: AgendaSources, today: string, days: number)
     ...incomeItems(sources),
     ...maturityItems(sources.holdings ?? []),
     ...lendingItems(sources.lending ?? []),
+    ...recurringItems(sources.recurring ?? []),
   ].sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title));
   return {
-    overdue: all.filter((i) => i.kind !== "income" && i.date < today),
+    overdue: all.filter((i) => i.kind !== "income" && i.kind !== "recurring" && i.date < today),
     upcoming: all.filter((i) => i.date >= today && i.date <= until),
   };
 }
 
-/** Provento e vencimento entram na conta; DARF e fatura saem. */
+/** Provento e vencimento entram na conta; DARF e fatura saem; recorrente vai pelo sinal. */
 export function isIncoming(item: AgendaItem): boolean {
-  return item.kind === "income" || item.kind === "maturity";
+  return item.incoming ?? (item.kind === "income" || item.kind === "maturity");
 }
 
 export type AgendaGroupTotal = { currency: CurrencyCode; incoming: string; outgoing: string };
@@ -219,7 +253,7 @@ export type AgendaGroup = {
   label: string;
   items: AgendaItem[];
   totals: AgendaGroupTotal[];
-  /** Algum valor do grupo é estimado (fatura aberta, provento anunciado, vencimento na curva). */
+  /** Algum valor do grupo é estimado (fatura aberta, provento anunciado, vencimento na curva, recorrente). */
   estimated: boolean;
 };
 
@@ -322,20 +356,23 @@ export function toIcs(
   const stamp = options.stamp.replace(/[-:]/g, "").replace(/\.\d+/, "");
   const events = items.flatMap((item) => {
     const value = options.withValues ? `: ${options.format(item.amount, item.currency)}` : "";
-    const due = item.kind === "income" ? "" : " vence";
-    const estimated = item.estimated ? ` (${item.note ?? "estimado"})` : "";
+    // Provento (e recorrente que entra) só aparece no dia: não "vence" nem avisa.
+    const arrives = item.kind === "income" || (item.kind === "recurring" && isIncoming(item));
+    const due = arrives ? "" : " vence";
+    // A nota do recorrente ("ainda não lançado") envelheceria no calendário depois do lançamento.
+    const note = item.kind === "recurring" ? "recorrente" : (item.note ?? "estimado");
+    const estimated = item.estimated ? ` (${note})` : "";
     const summary = escapeText(`${item.title}${due}${value}${estimated}`);
-    // O que se paga avisa na véspera, às 9h; provento só aparece no dia.
-    const alarm =
-      item.kind === "income"
-        ? []
-        : [
-            "BEGIN:VALARM",
-            "ACTION:DISPLAY",
-            `DESCRIPTION:${summary}`,
-            "TRIGGER:-PT15H",
-            "END:VALARM",
-          ];
+    // O que se paga avisa na véspera, às 9h.
+    const alarm = arrives
+      ? []
+      : [
+          "BEGIN:VALARM",
+          "ACTION:DISPLAY",
+          `DESCRIPTION:${summary}`,
+          "TRIGGER:-PT15H",
+          "END:VALARM",
+        ];
     return [
       "BEGIN:VEVENT",
       `UID:${item.id}@carteira`,
