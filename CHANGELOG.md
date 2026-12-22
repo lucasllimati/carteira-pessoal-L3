@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.104.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.103.0...v1.104.0) (2026-12-22)
+
+
+### Features
+
+* **finance:** count recurring entries in the forecast and let them cover similar forecasts ([87bcb78](https://github.com/lucasllimati/carteira-pessoal-L3/commit/87bcb786950e00dd5e4f6e38e80ae39ad596ab33))
+* **finance:** recorrentes na Previsão e cobertura da previsão parecida ([7cbda41](https://github.com/lucasllimati/carteira-pessoal-L3/commit/7cbda41a9405c9e12482455526cc15aeaa90a506))
+
 ## [1.103.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.102.0...v1.103.0) (2026-12-22)
 
 
