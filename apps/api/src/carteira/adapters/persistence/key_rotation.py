@@ -22,6 +22,7 @@ from carteira.adapters.persistence.models import (
     FinanceAccountRow,
     FinanceAttachmentRow,
     FinanceForecastRow,
+    FinanceRecurringRow,
     FinanceRuleRow,
     FinanceTransactionRow,
     KeyCheckRow,
@@ -61,6 +62,7 @@ SEALED_COLUMNS: tuple[SealedColumn, ...] = (
     _sealed(FinanceTransactionRow, "description"),
     _sealed(FinanceTransactionRow, "note"),
     _sealed(FinanceForecastRow, "name"),
+    _sealed(FinanceRecurringRow, "description"),
     _sealed(FinanceRuleRow, "pattern"),
     _sealed(FinanceAttachmentRow, "content"),
 )

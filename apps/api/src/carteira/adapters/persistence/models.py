@@ -1085,6 +1085,85 @@ class FinanceBudgetGroupMemberRow(_Timestamps, Base):
     category_id: Mapped[uuid.UUID] = mapped_column()
 
 
+class FinanceRecurringRow(_Timestamps, Base):
+    """Lançamento recorrente (AUVP): o modelo que se repete a cada `every_months` meses a
+    partir de `start_month`, no `day_of_month` (mês curto usa o último dia), até `end_month`
+    inclusive (opcional). `amount` com sinal (saída negativa). A descrição é cifrada
+    (costuma trazer nomes). Apagar a conta apaga; apagar a categoria leva para a de sobra."""
+
+    __tablename__ = "finance_recurring"
+    __table_args__ = (
+        # Alvo da FK composta dos meses: o mês só aponta para modelo da pessoa.
+        UniqueConstraint("user_id", "id"),
+        Index(None, "user_id"),
+        CheckConstraint("amount <> 0", name="amount_not_zero"),
+        CheckConstraint("day_of_month BETWEEN 1 AND 31", name="day_of_month_range"),
+        CheckConstraint("every_months BETWEEN 1 AND 60", name="every_months_range"),
+        CheckConstraint("EXTRACT(DAY FROM start_month) = 1", name="start_month_first_day"),
+        CheckConstraint(
+            "end_month IS NULL OR (EXTRACT(DAY FROM end_month) = 1 AND end_month >= start_month)",
+            name="end_month_valid",
+        ),
+        ForeignKeyConstraint(
+            ["user_id", "account_id"],
+            ["finance_accounts.user_id", "finance_accounts.id"],
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["user_id", "category_id"],
+            ["finance_categories.user_id", "finance_categories.id"],
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    account_id: Mapped[uuid.UUID] = mapped_column()
+    category_id: Mapped[uuid.UUID | None] = mapped_column()
+    description: Mapped[bytes] = mapped_column(LargeBinary)
+    amount: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+    day_of_month: Mapped[int] = mapped_column(SmallInteger)
+    every_months: Mapped[int] = mapped_column(SmallInteger)
+    start_month: Mapped[date] = mapped_column(Date)
+    end_month: Mapped[date | None] = mapped_column(Date)
+
+
+class FinanceRecurringMonthRow(_Timestamps, Base):
+    """O que a pessoa fez com a ocorrência de um mês de um lançamento recorrente: `posted`
+    (virou o lançamento `transaction_id`) ou `skipped` (pulou). Sem linha = em aberto.
+    Apagar o lançamento criado reabre a ocorrência; apagar o modelo apaga as linhas."""
+
+    __tablename__ = "finance_recurring_months"
+    __table_args__ = (
+        UniqueConstraint("user_id", "recurring_id", "month"),
+        Index(None, "user_id", "month"),
+        # A FK com cascade para o lançamento: apagar lançamentos não varre as marcas.
+        Index(None, "transaction_id"),
+        CheckConstraint("EXTRACT(DAY FROM month) = 1", name="month_first_day"),
+        CheckConstraint("status IN ('posted', 'skipped')", name="status_valid"),
+        CheckConstraint(
+            "(status = 'posted') = (transaction_id IS NOT NULL)",
+            name="status_matches_transaction",
+        ),
+        ForeignKeyConstraint(
+            ["user_id", "recurring_id"],
+            ["finance_recurring.user_id", "finance_recurring.id"],
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["user_id", "transaction_id"],
+            ["finance_transactions.user_id", "finance_transactions.id"],
+            ondelete="CASCADE",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    recurring_id: Mapped[uuid.UUID] = mapped_column()
+    month: Mapped[date] = mapped_column(Date)
+    status: Mapped[str] = mapped_column(String(7))
+    transaction_id: Mapped[uuid.UUID | None] = mapped_column()
+
+
 class FinanceBudgetRow(_Timestamps, Base):
     """Orçamento de uma categoria de gasto (Finanças F3), em reais: o padrão de todo mês
     (`month` nulo) ou a exceção de um mês (`month` = dia 1º). Apagar a categoria apaga."""

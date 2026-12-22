@@ -2845,6 +2845,69 @@ export const deleteForecast = (id: string) =>
 export const getForecastProjection = (month: string) =>
   request<ForecastProjection>(`/finance/forecast?month=${encodeURIComponent(month)}`);
 
+// --- Lançamentos recorrentes (Finanças) ----------------------------------------------
+
+/** O modelo que se repete; `amount` com sinal (saída negativa). Nada se lança sozinho. */
+export type Recurring = {
+  id: string;
+  description: string;
+  account_id: string;
+  category_id: string | null;
+  amount: string;
+  /** Dia do mês (1 a 31); em mês mais curto vale o último dia. */
+  day: number;
+  every_months: number;
+  start: string;
+  end: string | null;
+};
+
+export type RecurringInput = Omit<Recurring, "id">;
+
+/** `arrived`: já está nos lançamentos (veio do extrato, por exemplo). */
+export type OccurrenceState = "open" | "posted" | "skipped" | "arrived";
+
+export type RecurringOccurrence = {
+  recurring_id: string;
+  description: string;
+  account_id: string;
+  category_id: string | null;
+  amount: string;
+  date: string;
+  state: OccurrenceState;
+  /** O lançamento criado (`posted`) ou o que já a realizou (`arrived`). */
+  transaction_id: string | null;
+};
+
+export const listRecurring = () => request<Recurring[]>("/finance/recurring");
+
+export const createRecurring = (body: RecurringInput) =>
+  postJson<Recurring>("/finance/recurring", body);
+
+export const updateRecurring = (recurringId: string, body: RecurringInput) =>
+  jsonRequest<Recurring>(`/finance/recurring/${id(recurringId)}`, "PUT", body);
+
+export const deleteRecurring = (recurringId: string) =>
+  jsonRequest<void>(`/finance/recurring/${id(recurringId)}`, "DELETE");
+
+export const getRecurringDue = (month: string) =>
+  request<RecurringOccurrence[]>(`/finance/recurring/due?month=${encodeURIComponent(month)}`);
+
+/** Cria o lançamento do mês no dia previsto; `amount` (mesmo sentido) para a conta variável. */
+export const postRecurring = (recurringId: string, month: string, amount?: string) =>
+  postJson<{ transaction_id: string }>(
+    `/finance/recurring/${id(recurringId)}/post`,
+    amount === undefined ? { month } : { month, amount },
+  );
+
+export const skipRecurring = (recurringId: string, month: string) =>
+  jsonRequest<void>(`/finance/recurring/${id(recurringId)}/skip`, "POST", { month });
+
+export const reopenRecurring = (recurringId: string, month: string) =>
+  jsonRequest<void>(
+    `/finance/recurring/${id(recurringId)}/skip?month=${encodeURIComponent(month)}`,
+    "DELETE",
+  );
+
 // --- Sugestões pelo histórico (Finanças) ---------------------------------------------
 
 /** Gasto que volta a intervalos iguais: vira previsão se a pessoa aceitar. */

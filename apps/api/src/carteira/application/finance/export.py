@@ -9,6 +9,7 @@ from carteira.application.finance.attachments import all_attachments
 from carteira.application.finance.context import Finance
 from carteira.application.finance.forecasts import list_forecasts
 from carteira.application.finance.imports import list_imports
+from carteira.application.finance.recurring import list_recurring
 from carteira.application.finance.transactions import all_transactions, list_rules
 
 type Json = str | int | bool | list[Json] | dict[str, Json] | None
@@ -41,6 +42,35 @@ def _budget_groups(fin: Finance) -> list[Json]:
     ]
 
 
+def _recurring(fin: Finance) -> list[Json]:
+    return [
+        {
+            "id": str(r.id),
+            "description": r.description,
+            "account_id": str(r.account_id),
+            "category_id": None if r.category_id is None else str(r.category_id),
+            "amount": _plain(r.amount),
+            "day": r.day,
+            "every_months": r.every,
+            "start": str(r.start),
+            "end": None if r.end is None else str(r.end),
+        }
+        for r in list_recurring(fin)
+    ]
+
+
+def _recurring_months(fin: Finance) -> list[Json]:
+    return [
+        {
+            "recurring_id": str(m.recurring_id),
+            "month": m.month.isoformat()[:7],
+            "status": m.status,
+            "transaction_id": None if m.transaction_id is None else str(m.transaction_id),
+        }
+        for m in fin.repo.all_recurring_months(fin.user_id)
+    ]
+
+
 def export_finance(fin: Finance) -> dict[str, Json]:
     """Sem gravar nada (é um GET): quem nunca usou Finanças recebe listas vazias, sem
     criar a chave de dados nem as categorias padrão."""
@@ -48,6 +78,7 @@ def export_finance(fin: Finance) -> dict[str, Json]:
         not fin.repo.accounts(fin.user_id)
         and not fin.repo.categories(fin.user_id)
         and not fin.repo.budget_groups(fin.user_id)
+        and not fin.repo.recurring(fin.user_id)
     ):
         return {
             "accounts": [],
@@ -58,6 +89,8 @@ def export_finance(fin: Finance) -> dict[str, Json]:
             "budgets": [],
             "budget_groups": [],
             "forecasts": [],
+            "recurring": [],
+            "recurring_months": [],
             "attachments": [],
         }
     mappings: dict[object, Json] = {
@@ -149,6 +182,8 @@ def export_finance(fin: Finance) -> dict[str, Json]:
             }
             for f in list_forecasts(fin)
         ],
+        "recurring": _recurring(fin),
+        "recurring_months": _recurring_months(fin),
         # Os comprovantes entram listados (o conteúdo se baixa um a um, na tela).
         "attachments": [
             {

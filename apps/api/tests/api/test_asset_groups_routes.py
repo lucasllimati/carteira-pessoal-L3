@@ -187,7 +187,7 @@ def test_the_export_has_the_groups_made_by_hand(api: TestClient) -> None:
 
     exported = api.get("/account/export", headers=WEB).json()
 
-    assert exported["version"] == 44
+    assert exported["version"] == 45
     assert exported["asset_groups"] == [{"ticker": "XPTO11", "parent": "ABCD11"}]
 
 

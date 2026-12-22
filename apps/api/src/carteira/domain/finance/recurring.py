@@ -1,0 +1,129 @@
+"""Lançamentos recorrentes de Finanças (AUVP): o modelo que se repete e o que cada mês pede.
+
+- **Agenda:** a cada N meses (1 a 60) a partir de um mês, num dia do mês (1 a 31; em mês
+  mais curto vale o último dia), com fim opcional (o último mês em que ainda acontece).
+  Mensal (aluguel, salário), a cada 2 meses (gás), anual (N = 12) e assim por diante.
+  Reaproveita a conta de meses da previsão de gastos (`forecast.occurrences`).
+- **Já veio no extrato:** um lançamento do mês, na mesma conta e no mesmo sentido, com
+  valor até 10% diferente do esperado, mostra que a ocorrência já está nos lançamentos
+  (o extrato do banco chegou antes). Cada lançamento realiza uma só ocorrência; quando
+  há mais de um candidato, vence o valor mais perto. A tolerância é menor que a da
+  previsão (30%) porque aqui a conta já é a mesma e o erro esconderia um lançamento.
+"""
+
+import calendar
+import uuid
+from bisect import bisect_left
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal
+
+from carteira.domain.calendar import YearMonth
+from carteira.domain.finance.forecast import Recurrence, occurrences
+
+MAX_DAY = 31
+ARRIVED_TOLERANCE = Decimal("0.10")
+
+
+def occurrence_date(month: YearMonth, day: int) -> date:
+    """O dia pedido no mês; em mês mais curto, o último dia (31 em fevereiro vira 28 ou 29)."""
+    return date(month.year, month.month, min(day, calendar.monthrange(month.year, month.month)[1]))
+
+
+@dataclass(frozen=True, slots=True)
+class RecurringRule:
+    day: int
+    every: int  # a cada quantos meses (1 a 60)
+    start: YearMonth
+    end: YearMonth | None = None
+
+    def __post_init__(self) -> None:
+        if not 1 <= self.day <= MAX_DAY:
+            raise ValueError("day must be between 1 and 31")
+        self._schedule()  # valida N e o fim
+
+    def _schedule(self) -> Recurrence:
+        return Recurrence(start=self.start, every=self.every, end=self.end)
+
+    def months(self, first: YearMonth, last: YearMonth) -> list[YearMonth]:
+        """Os meses de [first, last] em que acontece, em ordem."""
+        return occurrences(self._schedule(), first, last)
+
+    def on(self, month: YearMonth) -> date | None:
+        """A data do mês, ou `None` se a agenda não passa por ele."""
+        return occurrence_date(month, self.day) if self.months(month, month) else None
+
+
+@dataclass(frozen=True, slots=True)
+class Pending:
+    key: uuid.UUID
+    account_id: uuid.UUID
+    amount: Decimal  # com sinal: saída negativa, entrada positiva
+
+
+@dataclass(frozen=True, slots=True)
+class Arrived:
+    key: uuid.UUID
+    account_id: uuid.UUID
+    amount: Decimal  # com sinal
+
+
+def _nearest(
+    amounts: list[Decimal], indexes: list[int], target: Decimal, reach: Decimal, k: int
+) -> list[tuple[Decimal, int]]:
+    """Até `k` candidatos a `reach` de `target`, do mais perto ao mais longe (empate: o de
+    menor índice). `amounts` está em ordem crescente e `indexes` acompanha cada valor;
+    anda para os dois lados a partir de onde `target` entraria, sem varrer o resto."""
+    left = bisect_left(amounts, target) - 1
+    right = left + 1
+    found: list[tuple[Decimal, int]] = []
+    while len(found) < k:
+        below = (target - amounts[left], indexes[left]) if left >= 0 else None
+        above = (amounts[right] - target, indexes[right]) if right < len(amounts) else None
+        if below is not None and (above is None or below <= above):
+            pick, left = below, left - 1
+        elif above is not None:
+            pick, right = above, right + 1
+        else:
+            break
+        if pick[0] > reach:
+            break
+        found.append(pick)
+    return found
+
+
+def match_arrived(
+    pending: Sequence[Pending], arrived: Sequence[Arrived]
+) -> dict[uuid.UUID, uuid.UUID]:
+    """Ocorrência → lançamento que já a realizou. Os pares mais próximos primeiro; cada
+    lançamento e cada ocorrência entram em um par só.
+
+    Não monta todos os pares (modelos vezes lançamentos do mês): cada ocorrência só precisa dos
+    `len(pending)` lançamentos mais perto dela, porque os outros modelos tomam no máximo
+    um lançamento cada. O resultado é o mesmo, e o custo fica em ordenar os lançamentos."""
+    groups: dict[tuple[uuid.UUID, bool], list[tuple[Decimal, int]]] = {}
+    for j, row in enumerate(arrived):
+        groups.setdefault((row.account_id, row.amount > 0), []).append((row.amount, j))
+    sorted_groups = {
+        key: ([amount for amount, _ in rows], [j for _, j in rows])
+        for key, rows in ((key, sorted(rows)) for key, rows in groups.items())
+    }
+    k = len(pending)
+    pairs: list[tuple[Decimal, int, int]] = []
+    for i, item in enumerate(pending):
+        group = sorted_groups.get((item.account_id, item.amount > 0))
+        if group is None:
+            continue
+        amounts, indexes = group
+        reach = abs(item.amount) * ARRIVED_TOLERANCE
+        pairs.extend((dist, i, j) for dist, j in _nearest(amounts, indexes, item.amount, reach, k))
+    pairs.sort()
+    matched: dict[uuid.UUID, uuid.UUID] = {}
+    used: set[int] = set()
+    for _, i, j in pairs:
+        if pending[i].key in matched or j in used:
+            continue
+        matched[pending[i].key] = arrived[j].key
+        used.add(j)
+    return matched

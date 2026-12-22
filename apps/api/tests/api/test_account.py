@@ -80,7 +80,7 @@ def test_export_has_account_imports_and_trades_as_decimal_strings(api: TestClien
     )
     body = response.json()
     assert body["format"] == "carteira-export"
-    assert body["version"] == 44
+    assert body["version"] == 45
     assert body["tax_opening_losses"] == []
     assert body["watchlist"] == []
     assert body["asset_settings"] == []
@@ -269,6 +269,18 @@ def test_delete_account_removes_everything_and_ends_the_session(
         "every_months": 12,
     }
     assert api.post("/finance/forecasts", json=previsao, headers=WEB).status_code == 201
+    recorrente = {
+        "description": "Aluguel",
+        "account_id": finance_account,
+        "category_id": entry["category_id"],
+        "amount": "-1500.00",
+        "day": 5,
+        "every_months": 1,
+        "start": "2026-11",
+    }
+    model = api.post("/finance/recurring", json=recorrente, headers=WEB).json()["id"]
+    post = {"month": "2026-11"}
+    assert api.post(f"/finance/recurring/{model}/post", json=post, headers=WEB).status_code == 201
     assert api.put("/goals/net_worth", json={"target": "1000.00"}, headers=WEB).status_code == 204
     objective = {"name": "Viagem", "target": "500.00", "account_id": finance_account}
     assert api.post("/objectives", json=objective, headers=WEB).status_code == 201
@@ -333,6 +345,8 @@ def test_delete_account_removes_everything_and_ends_the_session(
             "finance_budget_groups",
             "finance_budget_group_members",
             "finance_forecasts",
+            "finance_recurring",
+            "finance_recurring_months",
             "financial_goals",
             "objectives",
             "lending_settlements",

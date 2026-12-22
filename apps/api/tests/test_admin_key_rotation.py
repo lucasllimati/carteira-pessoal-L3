@@ -19,6 +19,7 @@ from carteira.adapters.persistence.models import (
     FinanceAttachmentRow,
     FinanceCategoryRow,
     FinanceForecastRow,
+    FinanceRecurringRow,
     FinanceRuleRow,
     FinanceTransactionRow,
     UserRow,
@@ -29,6 +30,7 @@ from carteira.admin import check_hash_key, main, rotate_keys
 from carteira.application.finance.attachments import CONTENT
 from carteira.application.finance.context import DESCRIPTION, LAST4, NOTE, PATTERN, Finance
 from carteira.application.finance.forecasts import NAME
+from carteira.application.finance.recurring import DESCRIPTION as RECURRING
 from carteira.application.key_rotation import KeyRotationError
 from carteira.core.config import Settings
 from carteira.core.crypto import DecryptionError, FieldCipher, Keys, new_wrapped_data_key
@@ -127,6 +129,17 @@ def _person(factory: sessionmaker[Session], email: str) -> uuid.UUID:
                 user_id=user.id, pattern=fin.seal(PATTERN, "mercado"), category_id=category.id
             )
         )
+        session.add(
+            FinanceRecurringRow(
+                user_id=user.id,
+                account_id=account.id,
+                description=fin.seal(RECURRING, "Aluguel apto 12"),
+                amount=Decimal("-1500.00"),
+                day_of_month=5,
+                every_months=1,
+                start_month=date(2026, 3, 1),
+            )
+        )
         return user.id
 
 
@@ -152,6 +165,9 @@ def _plain(factory: sessionmaker[Session], user_id: uuid.UUID, master: str) -> d
         rule = session.scalars(
             select(FinanceRuleRow).where(FinanceRuleRow.user_id == user_id)
         ).one()
+        recurring = session.scalars(
+            select(FinanceRecurringRow).where(FinanceRecurringRow.user_id == user_id)
+        ).one()
         assert account.number_last4 is not None
         receipt = session.scalar(
             select(FinanceAttachmentRow.content).where(FinanceAttachmentRow.user_id == user_id)
@@ -165,6 +181,7 @@ def _plain(factory: sessionmaker[Session], user_id: uuid.UUID, master: str) -> d
             "last4": fin.open(LAST4, account.number_last4),
             "forecast": fin.open(NAME, forecast.name),
             "rule": fin.open(PATTERN, rule.pattern),
+            "recurring": fin.open(RECURRING, recurring.description),
         }
 
 
@@ -176,6 +193,7 @@ EXPECTED = {
     "last4": "1234",
     "forecast": "escola",
     "rule": "mercado",
+    "recurring": "Aluguel apto 12",
 }
 
 
@@ -215,8 +233,8 @@ def test_rotation_reencrypts_everything_and_is_idempotent(
 
     assert (result.rotated, result.already) == (2, 0)
     assert result.values == 2 * (
-        1 + 1 + 3 + 1 + 1 + 1 + 1
-    )  # totp, last4, 3 desc, nota, previsão, regra, comprovante
+        1 + 1 + 3 + 1 + 1 + 1 + 1 + 1
+    )  # totp, last4, 3 desc, nota, previsão, regra, comprovante, recorrente
     for person in (ana, bia):
         assert _plain(session_factory, person, NEW) == EXPECTED
         with pytest.raises(DecryptionError):

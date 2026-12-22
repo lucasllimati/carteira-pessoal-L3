@@ -16,6 +16,7 @@ import { firstPage, limitFor, remaining, showMore } from "@/lib/paging";
 import { count } from "@/lib/plural";
 
 import type { TabName } from "./finance-view";
+import { RecurringEntries } from "./recurring-entries";
 import { TagTotals } from "./tag-totals";
 import { TransactionMarks } from "./transaction-marks";
 import { TransactionReceipts } from "./transaction-receipts";
@@ -87,6 +88,13 @@ export function TransactionsTab({
 
   return (
     <div className="flex flex-col gap-4">
+      <RecurringEntries
+        month={month}
+        accounts={accounts}
+        categories={categories}
+        hidden={hidden}
+        onPosted={refresh}
+      />
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1 text-xs">
           <span className="text-muted">Conta</span>

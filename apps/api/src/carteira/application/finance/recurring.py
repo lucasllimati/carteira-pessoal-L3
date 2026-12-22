@@ -1,0 +1,345 @@
+"""Lançamentos recorrentes de Finanças (AUVP): modelos que se repetem e o que cada mês pede.
+
+- **Modelo:** descrição (cifrada), conta, categoria (opcional), valor com sinal (saída
+  negativa), dia do mês, a cada N meses a partir de um mês e fim opcional. Teto de
+  `MAX_RECURRING` por pessoa. Nada é lançado sozinho: não há tarefa em segundo plano e o
+  extrato do banco pode trazer o mesmo lançamento.
+- **O mês:** cada ocorrência está em aberto, lançada por esta tela, pulada, ou "já veio"
+  (um lançamento do mês, na mesma conta e sentido, com valor até 10% diferente, que
+  `domain.finance.recurring.match_arrived` reconhece; não grava nada).
+- **Lançar** cria o lançamento à mão no dia previsto (só a partir desse dia), com o valor
+  do modelo ou outro informado (conta de luz), no mesmo sentido. A linha do mês guarda
+  o vínculo: apagar o lançamento reabre a ocorrência. Lançar de novo o mesmo mês é erro
+  (idempotente: nunca duplica).
+- **Pular** e **reabrir** só mexem na marca; o lançamento já criado não se desfaz por aqui.
+"""
+
+import uuid
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal
+from enum import StrEnum
+
+from carteira.adapters.persistence.models import FinanceRecurringMonthRow, FinanceRecurringRow
+from carteira.application.finance.accounts import (
+    InvalidFinanceInputError,
+    category_or_raise,
+    clean_name,
+)
+from carteira.application.finance.context import (
+    Finance,
+    FinanceConflictError,
+    FinanceNotFoundError,
+)
+from carteira.application.finance.transactions import TransactionInput, create_transaction
+from carteira.application.limits import require_room
+from carteira.domain.calendar import YearMonth
+from carteira.domain.finance.recurring import (
+    Arrived,
+    Pending,
+    RecurringRule,
+    match_arrived,
+)
+
+DESCRIPTION = "finance_recurring.description"
+MAX_RECURRING = 200
+MAX_DESCRIPTION = 80
+_LIMIT = Decimal("1e13")
+_POSTED = "posted"
+_SKIPPED = "skipped"
+
+
+class OccurrenceState(StrEnum):
+    OPEN = "open"
+    POSTED = "posted"
+    SKIPPED = "skipped"
+    ARRIVED = "arrived"  # já está nos lançamentos (veio do extrato ou foi lançado à mão)
+
+
+@dataclass(frozen=True, slots=True)
+class RecurringInput:
+    description: str
+    account_id: uuid.UUID
+    category_id: uuid.UUID | None
+    amount: Decimal  # com sinal: saída negativa, entrada positiva
+    day: int
+    every: int
+    start: YearMonth
+    end: YearMonth | None
+
+
+@dataclass(frozen=True, slots=True)
+class RecurringView:
+    id: uuid.UUID
+    description: str
+    account_id: uuid.UUID
+    category_id: uuid.UUID | None
+    amount: Decimal
+    day: int
+    every: int
+    start: YearMonth
+    end: YearMonth | None
+
+
+@dataclass(frozen=True, slots=True)
+class OccurrenceView:
+    recurring_id: uuid.UUID
+    description: str
+    account_id: uuid.UUID
+    category_id: uuid.UUID | None
+    amount: Decimal
+    on: date
+    state: OccurrenceState
+    # O lançamento criado (`posted`) ou o que já a realizou (`arrived`).
+    transaction_id: uuid.UUID | None
+
+
+def _rule(data: RecurringInput) -> RecurringRule:
+    try:
+        return RecurringRule(day=data.day, every=data.every, start=data.start, end=data.end)
+    except ValueError:
+        raise InvalidFinanceInputError(
+            "Recorrente: dia de 1 a 31, a cada 1 a 60 meses e termina depois de começar."
+        ) from None
+
+
+def _check_amount(amount: Decimal) -> None:
+    if amount == 0 or abs(amount) >= _LIMIT or amount != round(amount, 2):
+        raise InvalidFinanceInputError("Valor diferente de zero, até 2 casas.")
+
+
+def _validate(fin: Finance, data: RecurringInput) -> str:
+    description = clean_name(data.description, MAX_DESCRIPTION)
+    _check_amount(data.amount)
+    _rule(data)
+    account = fin.repo.account(fin.user_id, data.account_id)
+    if account is None or account.is_archived:
+        raise FinanceNotFoundError("Conta não encontrada.")
+    if data.category_id is not None:
+        category_or_raise(fin, data.category_id)
+    return description
+
+
+def _rule_of(row: FinanceRecurringRow) -> RecurringRule:
+    return RecurringRule(
+        day=row.day_of_month,
+        every=row.every_months,
+        start=YearMonth.from_date(row.start_month),
+        end=None if row.end_month is None else YearMonth.from_date(row.end_month),
+    )
+
+
+def _view(fin: Finance, row: FinanceRecurringRow) -> RecurringView:
+    rule = _rule_of(row)
+    return RecurringView(
+        id=row.id,
+        description=fin.open(DESCRIPTION, row.description),
+        account_id=row.account_id,
+        category_id=row.category_id,
+        amount=row.amount,
+        day=rule.day,
+        every=rule.every,
+        start=rule.start,
+        end=rule.end,
+    )
+
+
+def _fill(fin: Finance, row: FinanceRecurringRow, data: RecurringInput, description: str) -> None:
+    row.description = fin.seal(DESCRIPTION, description)
+    row.account_id = data.account_id
+    row.category_id = data.category_id
+    row.amount = data.amount
+    row.day_of_month = data.day
+    row.every_months = data.every
+    row.start_month = data.start.first_day()
+    row.end_month = None if data.end is None else data.end.first_day()
+
+
+def _row_or_raise(fin: Finance, recurring_id: uuid.UUID) -> FinanceRecurringRow:
+    row = fin.repo.recurring_row(fin.user_id, recurring_id)
+    if row is None:
+        raise FinanceNotFoundError("Lançamento recorrente não encontrado.")
+    return row
+
+
+def list_recurring(fin: Finance) -> list[RecurringView]:
+    return [_view(fin, row) for row in fin.repo.recurring(fin.user_id)]
+
+
+def create_recurring(fin: Finance, data: RecurringInput) -> RecurringView:
+    fin.repo.lock_user(fin.user_id)  # pedidos em paralelo não passam do teto
+    description = _validate(fin, data)
+    require_room(fin.repo.count_recurring(fin.user_id), 1, MAX_RECURRING)
+    row = FinanceRecurringRow(user_id=fin.user_id)
+    _fill(fin, row, data, description)
+    fin.repo.add_recurring(row)
+    fin.audit.record(fin.user_id, "finance.recurring_created", "lançamento recorrente")
+    return _view(fin, row)
+
+
+def update_recurring(fin: Finance, recurring_id: uuid.UUID, data: RecurringInput) -> RecurringView:
+    """Muda o modelo daqui para a frente: o que já foi lançado ou pulado fica como está."""
+    fin.repo.lock_user(fin.user_id)
+    row = _row_or_raise(fin, recurring_id)
+    description = _validate(fin, data)
+    _fill(fin, row, data, description)
+    fin.repo.add_recurring(row)
+    fin.audit.record(fin.user_id, "finance.recurring_changed", "lançamento recorrente")
+    return _view(fin, row)
+
+
+def delete_recurring(fin: Finance, recurring_id: uuid.UUID) -> None:
+    """Apaga o modelo e as marcas dos meses; os lançamentos já criados ficam."""
+    fin.repo.lock_user(fin.user_id)
+    row = _row_or_raise(fin, recurring_id)
+    fin.repo.delete_recurring(row)
+    fin.audit.record(fin.user_id, "finance.recurring_deleted", "lançamento recorrente")
+
+
+def month_occurrences(fin: Finance, month: YearMonth) -> list[OccurrenceView]:
+    """As ocorrências do mês de todos os modelos (de contas não arquivadas), por data."""
+    accounts = {row.id: row for row in fin.repo.accounts(fin.user_id)}
+    due = [
+        (row, day)
+        for row in fin.repo.recurring(fin.user_id)
+        if not accounts[row.account_id].is_archived and (day := _rule_of(row).on(month)) is not None
+    ]
+    if not due:
+        return []
+    marks = {m.recurring_id: m for m in fin.repo.recurring_months(fin.user_id, month.first_day())}
+    posted = {m.transaction_id for m in marks.values() if m.transaction_id is not None}
+    waiting = [Pending(row.id, row.account_id, row.amount) for row, _ in due if row.id not in marks]
+    candidates = (
+        [
+            Arrived(tx_id, account_id, amount)
+            for tx_id, account_id, amount in fin.repo.month_amounts(
+                fin.user_id,
+                start=month.first_day(),
+                end=month.last_day(),
+                account_ids={item.account_id for item in waiting},
+            )
+            if tx_id not in posted
+        ]
+        if waiting
+        else []
+    )
+    arrived = match_arrived(waiting, candidates)
+    items = []
+    for row, day in due:
+        mark = marks.get(row.id)
+        if mark is None:
+            found = arrived.get(row.id)
+            state = OccurrenceState.OPEN if found is None else OccurrenceState.ARRIVED
+            linked = found
+        else:
+            state = OccurrenceState.POSTED if mark.status == _POSTED else OccurrenceState.SKIPPED
+            linked = mark.transaction_id
+        items.append(
+            OccurrenceView(
+                recurring_id=row.id,
+                description=fin.open(DESCRIPTION, row.description),
+                account_id=row.account_id,
+                category_id=row.category_id,
+                amount=row.amount,
+                on=day,
+                state=state,
+                transaction_id=linked,
+            )
+        )
+    return sorted(items, key=lambda item: (item.on, item.description.casefold()))
+
+
+def _scheduled(row: FinanceRecurringRow, month: YearMonth) -> date:
+    day = _rule_of(row).on(month)
+    if day is None:
+        raise InvalidFinanceInputError("Esse mês não faz parte da agenda deste lançamento.")
+    return day
+
+
+def post_occurrence(
+    fin: Finance,
+    recurring_id: uuid.UUID,
+    month: YearMonth,
+    today: date,
+    amount: Decimal | None = None,
+) -> uuid.UUID:
+    """Cria o lançamento do mês no dia previsto e liga a ocorrência a ele."""
+    fin.repo.lock_user(fin.user_id)
+    row = _row_or_raise(fin, recurring_id)
+    day = _scheduled(row, month)
+    account = fin.repo.account(fin.user_id, row.account_id)
+    if account is None or account.is_archived:
+        raise FinanceConflictError("A conta deste lançamento está arquivada.")
+    if day > today:
+        raise InvalidFinanceInputError("Só dá para lançar a partir do dia previsto.")
+    mark = fin.repo.recurring_month(fin.user_id, recurring_id, month.first_day())
+    if mark is not None and mark.status == _POSTED:
+        raise FinanceConflictError("Esse mês já foi lançado.")
+    value = row.amount if amount is None else amount
+    _check_amount(value)
+    if (value > 0) != (row.amount > 0):
+        raise InvalidFinanceInputError("O valor mantém o sentido do modelo (saída ou entrada).")
+    created = create_transaction(
+        fin,
+        TransactionInput(
+            account_id=row.account_id,
+            posted_on=day,
+            amount=value,
+            description=fin.open(DESCRIPTION, row.description),
+            category_id=row.category_id,
+        ),
+    )
+    if mark is None:
+        fin.repo.add_recurring_month(
+            FinanceRecurringMonthRow(
+                user_id=fin.user_id,
+                recurring_id=recurring_id,
+                month=month.first_day(),
+                status=_POSTED,
+                transaction_id=created,
+            )
+        )
+    else:
+        mark.status = _POSTED
+        mark.transaction_id = created
+        fin.repo.add_recurring_month(mark)
+    fin.audit.record(fin.user_id, "finance.recurring_posted", "lançamento recorrente")
+    return created
+
+
+def skip_occurrence(fin: Finance, recurring_id: uuid.UUID, month: YearMonth) -> None:
+    fin.repo.lock_user(fin.user_id)
+    row = _row_or_raise(fin, recurring_id)
+    _scheduled(row, month)
+    mark = fin.repo.recurring_month(fin.user_id, recurring_id, month.first_day())
+    if mark is not None:
+        if mark.status == _POSTED:
+            raise FinanceConflictError(
+                "Esse mês já foi lançado; apague o lançamento para reabrir a ocorrência."
+            )
+        return  # já estava pulado
+    fin.repo.add_recurring_month(
+        FinanceRecurringMonthRow(
+            user_id=fin.user_id,
+            recurring_id=recurring_id,
+            month=month.first_day(),
+            status=_SKIPPED,
+        )
+    )
+    fin.audit.record(fin.user_id, "finance.recurring_skipped", "lançamento recorrente")
+
+
+def reopen_occurrence(fin: Finance, recurring_id: uuid.UUID, month: YearMonth) -> None:
+    """Desfaz o "pular". Mês lançado só reabre apagando o lançamento."""
+    fin.repo.lock_user(fin.user_id)
+    row = _row_or_raise(fin, recurring_id)
+    _scheduled(row, month)
+    mark = fin.repo.recurring_month(fin.user_id, recurring_id, month.first_day())
+    if mark is None:
+        return
+    if mark.status == _POSTED:
+        raise FinanceConflictError(
+            "Esse mês já foi lançado; apague o lançamento para reabrir a ocorrência."
+        )
+    fin.repo.delete_recurring_month(mark)
+    fin.audit.record(fin.user_id, "finance.recurring_reopened", "lançamento recorrente")

@@ -52,3 +52,11 @@
 - **Dados:** `finance_budget_groups` (nome P3, % P2) e `finance_budget_group_members` (uma categoria em no máximo um grupo), por pessoa, com FK composta e cascade (0061). A meta em reais não é gravada: sai da % e da receita do mês, em centavos com arredondamento bancário. Sem receita no mês não há meta; a linha mostra só o gasto.
 - **Situação:** a mesma regra do orçamento por categoria (aviso em 80%, estourado acima de 100%). Pôr uma categoria num grupo tira ela do grupo em que estava. A soma das % pode passar de 100 (a tela avisa, não impede).
 - **Limites e exportação:** 20 grupos por pessoa e 200 categorias por grupo; exportação v44 com os grupos.
+
+## Atualização de 22/12/2026: lançamentos recorrentes
+
+- **Decisão (proposta minha, a pessoa dona pode corrigir):** nada é lançado sozinho. O modelo (`finance_recurring`: descrição cifrada, conta, categoria opcional, valor com sinal, dia do mês, a cada N meses, começo e fim) só gera **ocorrências** no mês aberto, e cada uma espera um toque: Lançar (cria o lançamento no dia previsto), Outro valor (conta variável, no mesmo sentido) ou Pular. Sem tarefa em segundo plano, porque o extrato OFX do mesmo lançamento pode chegar depois e duplicaria sem a pessoa ver.
+- **Estado por mês:** `finance_recurring_months` guarda só `posted` (com o lançamento) ou `skipped`; sem linha, está em aberto. Um registro por mês e modelo (único), então o mesmo mês nunca lança duas vezes. Apagar o lançamento reabre o mês (FK com cascade).
+- **"Já está nos lançamentos":** derivado, não gravado: um lançamento do mês na mesma conta, no mesmo sentido e até 10% diferente do esperado (a previsão de gastos usa 30%, mas por categoria). Ainda dá para lançar mesmo assim ou pular.
+- **Limite conhecido:** lançar à mão e importar depois o OFX do mesmo lançamento pode duplicar, como qualquer lançamento à mão; a conciliação de duplicados é da importação.
+- **Limites e exportação:** 200 modelos por pessoa; ocorrências de conta arquivada ficam escondidas; exportação v45 com os modelos e os meses.

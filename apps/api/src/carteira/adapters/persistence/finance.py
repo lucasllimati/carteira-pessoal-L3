@@ -37,6 +37,8 @@ from carteira.adapters.persistence.models import (
     FinanceCategoryRow,
     FinanceForecastRow,
     FinanceImportRow,
+    FinanceRecurringMonthRow,
+    FinanceRecurringRow,
     FinanceRuleRow,
     FinanceTransactionRow,
 )
@@ -217,9 +219,14 @@ class FinanceRepository:
     def move_category(
         self, user_id: uuid.UUID, category_id: uuid.UUID, target_id: uuid.UUID
     ) -> None:
-        """Lançamentos, regras e previsões de uma categoria passam para outra (antes de
-        apagá-la)."""
-        for table in (FinanceTransactionRow, FinanceRuleRow, FinanceForecastRow):
+        """Lançamentos, regras, previsões e recorrentes de uma categoria passam para outra
+        (antes de apagá-la)."""
+        for table in (
+            FinanceTransactionRow,
+            FinanceRuleRow,
+            FinanceForecastRow,
+            FinanceRecurringRow,
+        ):
             self._session.execute(
                 update(table)
                 .where(table.user_id == user_id, table.category_id == category_id)
@@ -347,6 +354,95 @@ class FinanceRepository:
         return row
 
     def delete_forecast(self, row: FinanceForecastRow) -> None:
+        self._session.delete(row)
+        self._session.flush()
+
+    # --- Lançamentos recorrentes ---------------------------------------------------
+
+    def recurring(self, user_id: uuid.UUID) -> Sequence[FinanceRecurringRow]:
+        return self._session.scalars(
+            select(FinanceRecurringRow)
+            .where(FinanceRecurringRow.user_id == user_id)
+            .order_by(FinanceRecurringRow.day_of_month, FinanceRecurringRow.created_at)
+        ).all()
+
+    def count_recurring(self, user_id: uuid.UUID) -> int:
+        return self._count(FinanceRecurringRow, user_id)
+
+    def recurring_row(
+        self, user_id: uuid.UUID, recurring_id: uuid.UUID
+    ) -> FinanceRecurringRow | None:
+        return self._session.scalar(
+            select(FinanceRecurringRow).where(
+                FinanceRecurringRow.user_id == user_id, FinanceRecurringRow.id == recurring_id
+            )
+        )
+
+    def add_recurring(self, row: FinanceRecurringRow) -> FinanceRecurringRow:
+        self._session.add(row)
+        self._session.flush()
+        return row
+
+    def delete_recurring(self, row: FinanceRecurringRow) -> None:
+        self._session.delete(row)
+        self._session.flush()
+
+    def recurring_months(
+        self, user_id: uuid.UUID, month: date
+    ) -> Sequence[FinanceRecurringMonthRow]:
+        return self._session.scalars(
+            select(FinanceRecurringMonthRow).where(
+                FinanceRecurringMonthRow.user_id == user_id,
+                FinanceRecurringMonthRow.month == month,
+            )
+        ).all()
+
+    def month_amounts(
+        self,
+        user_id: uuid.UUID,
+        *,
+        start: date,
+        end: date,
+        account_ids: Collection[uuid.UUID],
+    ) -> list[tuple[uuid.UUID, uuid.UUID, Decimal]]:
+        """(id, conta, valor) dos lançamentos fora de transferência no intervalo e nessas
+        contas, sem ler as colunas cifradas nem montar a linha inteira."""
+        row = FinanceTransactionRow
+        found = self._session.execute(
+            select(row.id, row.account_id, row.amount).where(
+                row.user_id == user_id,
+                row.posted_on >= start,
+                row.posted_on <= end,
+                row.transfer_id.is_(None),
+                row.account_id.in_(list(account_ids)),
+            )
+        ).all()
+        return [(r.id, r.account_id, r.amount) for r in found]
+
+    def all_recurring_months(self, user_id: uuid.UUID) -> Sequence[FinanceRecurringMonthRow]:
+        return self._session.scalars(
+            select(FinanceRecurringMonthRow)
+            .where(FinanceRecurringMonthRow.user_id == user_id)
+            .order_by(FinanceRecurringMonthRow.month, FinanceRecurringMonthRow.created_at)
+        ).all()
+
+    def recurring_month(
+        self, user_id: uuid.UUID, recurring_id: uuid.UUID, month: date
+    ) -> FinanceRecurringMonthRow | None:
+        return self._session.scalar(
+            select(FinanceRecurringMonthRow).where(
+                FinanceRecurringMonthRow.user_id == user_id,
+                FinanceRecurringMonthRow.recurring_id == recurring_id,
+                FinanceRecurringMonthRow.month == month,
+            )
+        )
+
+    def add_recurring_month(self, row: FinanceRecurringMonthRow) -> FinanceRecurringMonthRow:
+        self._session.add(row)
+        self._session.flush()
+        return row
+
+    def delete_recurring_month(self, row: FinanceRecurringMonthRow) -> None:
         self._session.delete(row)
         self._session.flush()
 
@@ -820,7 +916,8 @@ class FinanceRepository:
         | type[FinanceRuleRow]
         | type[FinanceBudgetRow]
         | type[FinanceBudgetGroupRow]
-        | type[FinanceForecastRow],
+        | type[FinanceForecastRow]
+        | type[FinanceRecurringRow],
         user_id: uuid.UUID,
     ) -> int:
         return (

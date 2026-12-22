@@ -1,6 +1,6 @@
 # Trocar a chave mestra (`APP_MASTER_KEY`)
 
-A `APP_MASTER_KEY` embrulha a chave de dados (DEK) de cada pessoa, e a DEK cifra os campos sensíveis: segredo do 2FA, descrições e observações dos lançamentos, final da conta, nomes das previsões e textos das regras. Troque a chave mestra uma vez por ano, ou na hora se ela pode ter vazado (`.env` copiado, print, computador perdido). Leva uns 10 minutos.
+A `APP_MASTER_KEY` embrulha a chave de dados (DEK) de cada pessoa, e a DEK cifra os campos sensíveis: segredo do 2FA, descrições e observações dos lançamentos, final da conta, nomes das previsões, descrições dos lançamentos recorrentes e textos das regras. Troque a chave mestra uma vez por ano, ou na hora se ela pode ter vazado (`.env` copiado, print, computador perdido). Leva uns 10 minutos.
 
 O comando `rotate-master-key` faz a troca no banco:
 
