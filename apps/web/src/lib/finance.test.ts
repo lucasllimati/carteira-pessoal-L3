@@ -14,6 +14,8 @@ import {
   tabFromQuery,
   firstSteps,
   batchFileSummary,
+  recurringSkippedText,
+  rowStatus,
   categoryBars,
   owedSpending,
   topSpending,
@@ -372,6 +374,7 @@ describe("batchFileSummary", () => {
     ).toEqual({
       fresh: 2,
       duplicates: 1,
+      recurring: 0,
       income: "100.00",
       expense: "10.10",
       first: "2026-11-02",
@@ -381,6 +384,62 @@ describe("batchFileSummary", () => {
 
   it("has no period without rows", () => {
     expect(batchFileSummary([])).toMatchObject({ fresh: 0, first: null, last: null });
+  });
+
+  describe("lines that look like an entry a recurring model already posted", () => {
+    const rent = { description: "Aluguel", posted_on: "2026-11-05" };
+    const rows = [
+      { ...row("2026-11-05", "-1500.00"), recurring: rent },
+      row("2026-11-07", "-20.00"),
+      { ...row("2026-11-08", "-30.00", true), recurring: null },
+    ];
+
+    it("leaves them out of the new ones and of the totals by default", () => {
+      expect(batchFileSummary(rows)).toMatchObject({
+        fresh: 1,
+        duplicates: 1,
+        recurring: 1,
+        income: "0.00",
+        expense: "20.00",
+      });
+    });
+
+    it("counts them as new when the person asks to import anyway", () => {
+      expect(batchFileSummary(rows, false)).toMatchObject({
+        fresh: 2,
+        duplicates: 1,
+        recurring: 1,
+        expense: "1520.00",
+      });
+    });
+
+    it("does not count a repeated line as recurring", () => {
+      const repeated = [{ ...row("2026-11-05", "-1500.00", true), recurring: rent }];
+      expect(batchFileSummary(repeated)).toMatchObject({ fresh: 0, duplicates: 1, recurring: 0 });
+    });
+  });
+});
+
+describe("rowStatus", () => {
+  const rent = { description: "Aluguel", posted_on: "2026-11-05" };
+
+  it("tells a repeated line, a line left out and a new line apart", () => {
+    expect(rowStatus({ duplicate: true }, true)).toBe("já existe");
+    expect(rowStatus({ duplicate: false, recurring: rent }, true)).toBe("fica de fora");
+    expect(rowStatus({ duplicate: false, recurring: rent }, false)).toBe("nova");
+    expect(rowStatus({ duplicate: false, recurring: null }, true)).toBe("nova");
+  });
+});
+
+describe("recurringSkippedText", () => {
+  it("agrees with the number and says how to bring the lines back", () => {
+    expect(recurringSkippedText(1)).toBe(
+      "1 linha ficou de fora por já ter sido lançada por um recorrente. Para importar essa linha mesmo assim, desfaça a importação em Extratos importados e importe de novo sem deixar de fora.",
+    );
+    expect(recurringSkippedText(3)).toContain(
+      "3 linhas ficaram de fora por já terem sido lançadas",
+    );
+    expect(recurringSkippedText(3)).toContain("por recorrentes");
   });
 });
 

@@ -708,6 +708,14 @@ class LineErrorOut(BaseModel):
     message: str
 
 
+class RecurringMatchOut(BaseModel):
+    """O lançamento que um recorrente já criou e que a linha do extrato parece ser."""
+
+    description: str
+    posted_on: date
+    amount: str  # o do lançamento do recorrente (a linha pode diferir até 10%)
+
+
 class PreviewRowOut(BaseModel):
     posted_on: date
     amount: str
@@ -715,6 +723,7 @@ class PreviewRowOut(BaseModel):
     category_id: uuid.UUID | None
     duplicate: bool
     transfer: bool = False  # lote: parece transferência entre contas da pessoa
+    recurring: RecurringMatchOut | None = None  # a importação a deixa de fora, se a pessoa quiser
 
 
 class MappingIn(BaseModel):
@@ -771,6 +780,7 @@ class ImportOut(BaseModel):
     categorized: int
     already_imported: bool
     errors: list[LineErrorOut]
+    recurring_skipped: int = 0  # linhas que um recorrente já lançou e ficaram de fora
 
 
 class ImportSummaryOut(BaseModel):
@@ -799,6 +809,13 @@ def _preview_out(result: import_cases.ImportPreview) -> PreviewOut:
                 category_id=r.category_id,
                 duplicate=r.duplicate,
                 transfer=r.transfer,
+                recurring=None
+                if r.recurring is None
+                else RecurringMatchOut(
+                    description=r.recurring.description,
+                    posted_on=r.recurring.posted_on,
+                    amount=str(r.recurring.amount),
+                ),
             )
             for r in result.rows
         ],
@@ -861,6 +878,7 @@ def _import_out(result: import_cases.ImportResult) -> ImportOut:
         categorized=result.categorized,
         already_imported=result.already_imported,
         errors=[LineErrorOut(line=e.line, message=e.message) for e in result.errors],
+        recurring_skipped=result.recurring_skipped,
     )
 
 
@@ -870,12 +888,15 @@ def import_statement(
     account_id: Annotated[uuid.UUID, Form()],
     file: Annotated[UploadFile, File()],
     mapping: Annotated[str | None, Form(max_length=2000)] = None,
+    skip_recurring: Annotated[bool, Form()] = True,  # noqa: FBT002 - campo do formulário
 ) -> ImportOut:
+    """`skip_recurring`: a linha que um recorrente já lançou fica de fora (a prévia avisa);
+    `false` importa tudo."""
     content = _read(file)
     chosen = _mapping(mapping)
     with _errors():
         result = import_cases.import_statement(
-            fin, account_id, file.filename or "", content, chosen
+            fin, account_id, file.filename or "", content, chosen, skip_recurring=skip_recurring
         )
     return _import_out(result)
 
@@ -947,16 +968,17 @@ def preview_batch(
 
 
 @router.post("/imports/batch", status_code=status.HTTP_201_CREATED)
-def import_batch(
+def import_batch(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
     fin: Fin,
     gate: Gate,
     account_id: Annotated[uuid.UUID, Form()],
     files: Annotated[list[UploadFile], File()],
     accounts: BatchAccounts = "",
+    skip_recurring: Annotated[bool, Form()] = True,  # noqa: FBT002 - campo do formulário
 ) -> list[BatchImportedOut]:
     batch = _batch(files, accounts)
     with _gate(gate, fin.user_id), _errors():
-        done = import_cases.import_batch(fin, account_id, batch)
+        done = import_cases.import_batch(fin, account_id, batch, skip_recurring=skip_recurring)
     return [
         BatchImportedOut(
             account_id=item.account_id,
