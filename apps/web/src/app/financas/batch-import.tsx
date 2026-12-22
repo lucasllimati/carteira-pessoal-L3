@@ -4,9 +4,11 @@ import { useState } from "react";
 
 import { PRIMARY, FIELD } from "@/components/trade-form";
 import * as api from "@/lib/api";
-import { batchFileSummary, latestMonth } from "@/lib/finance";
+import { batchFileSummary, latestMonth, recurringSkippedText } from "@/lib/finance";
 import { formatDate, formatMoney, formatMonthLong } from "@/lib/format";
 import { count, pick } from "@/lib/plural";
+
+import { SkipRecurringOption } from "./skip-recurring";
 
 const MAX_FILES = 20;
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -40,6 +42,8 @@ export function BatchImport({
   const [month, setMonth] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  // A linha que um recorrente já lançou fica de fora, a menos que a pessoa desmarque.
+  const [skipRecurring, setSkipRecurring] = useState(true);
   const byId = new Map(accounts.map((a) => [a.id, a]));
   const tooBig = files.reduce((total, f) => total + f.size, 0) > MAX_BYTES;
   const limit =
@@ -74,8 +78,18 @@ export function BatchImport({
     item.preview.already_imported;
   const ready = (items ?? [])
     .map((item, index) => ({ item, index }))
-    .filter(({ item }) => !blocked(item) && batchFileSummary(item.preview!.rows).fresh > 0);
-  const total = ready.reduce((n, { item }) => n + batchFileSummary(item.preview!.rows).fresh, 0);
+    .filter(
+      ({ item }) => !blocked(item) && batchFileSummary(item.preview!.rows, skipRecurring).fresh > 0,
+    );
+  const total = ready.reduce(
+    (n, { item }) => n + batchFileSummary(item.preview!.rows, skipRecurring).fresh,
+    0,
+  );
+  const matched = (items ?? []).reduce(
+    (n, item) =>
+      n + (item.preview && !blocked(item) ? batchFileSummary(item.preview.rows).recurring : 0),
+    0,
+  );
 
   const confirm = () =>
     run(async () => {
@@ -83,6 +97,7 @@ export function BatchImport({
         defaultAccount,
         ready.map(({ index }) => files[index]),
         ready.map(({ item }) => item.account_id),
+        skipRecurring,
       );
       setMonth(latestMonth(ready.flatMap(({ item }) => item.preview!.rows)));
       setDone(result);
@@ -93,12 +108,14 @@ export function BatchImport({
   if (done) {
     const inserted = done.reduce((n, item) => n + (item.result?.inserted ?? 0), 0);
     const failed = done.filter((item) => item.error);
+    const skipped = done.reduce((n, item) => n + (item.result?.recurring_skipped ?? 0), 0);
     return (
       <div role="status" className="bg-surface rounded-2xl p-5 text-sm sm:p-6">
         <p>
           {count(inserted, "lançamento novo", "lançamentos novos")} em{" "}
           {count(done.length - failed.length, "arquivo")}.
         </p>
+        {skipped > 0 && <p>{recurringSkippedText(skipped)}</p>}
         {failed.map((item, index) => (
           <p key={index} className="text-loss">
             {byId.get(item.account_id)?.name ?? "Conta"}: {item.error}
@@ -145,12 +162,19 @@ export function BatchImport({
         {limit ?? message ?? ""}
       </p>
       {items && (
+        <SkipRecurringOption
+          matched={matched}
+          checked={skipRecurring}
+          onChange={setSkipRecurring}
+        />
+      )}
+      {items && (
         <ul className="bg-surface divide-line divide-y rounded-2xl text-sm">
           {items.map((item, index) => {
             const account = byId.get(item.account_id);
             const name = files[index]?.name ?? `Arquivo ${index + 1}`;
             const preview = item.preview;
-            const summary = preview ? batchFileSummary(preview.rows) : null;
+            const summary = preview ? batchFileSummary(preview.rows, skipRecurring) : null;
             const money = (value: string) =>
               account ? formatMoney(value, account.currency, hidden) : value;
             const problem = item.error
@@ -194,9 +218,12 @@ export function BatchImport({
                 {summary && summary.first && summary.last && (
                   <p>
                     <strong>{summary.fresh}</strong> {pick(summary.fresh, "novo", "novos")},{" "}
-                    {count(summary.duplicates, "repetido")} · {formatDate(summary.first)} a{" "}
-                    {formatDate(summary.last)} · entradas {money(summary.income)} · saídas{" "}
-                    {money(summary.expense)}
+                    {count(summary.duplicates, "repetido")}
+                    {summary.recurring > 0
+                      ? `, ${summary.recurring} ${pick(summary.recurring, "parece", "parecem")} ${pick(summary.recurring, "recorrente", "recorrentes")} (${skipRecurring ? "de fora" : pick(summary.recurring, "entra", "entram")})`
+                      : ""}{" "}
+                    · {formatDate(summary.first)} a {formatDate(summary.last)} · entradas{" "}
+                    {money(summary.income)} · saídas {money(summary.expense)}
                   </p>
                 )}
                 {problem && <p className="text-loss">{problem}</p>}
@@ -224,7 +251,7 @@ export function BatchImport({
                       {preview.rows.map((row, i) => (
                         <li
                           key={i}
-                          className={`flex flex-wrap justify-between gap-x-3 py-1 ${row.duplicate ? "text-muted" : ""}`}
+                          className={`flex flex-wrap justify-between gap-x-3 py-1 ${row.duplicate || (skipRecurring && row.recurring) ? "text-muted" : ""}`}
                         >
                           <span className="min-w-0 break-words">
                             <span className="tabular-nums">{formatDate(row.posted_on)}</span> ·{" "}
@@ -237,6 +264,9 @@ export function BatchImport({
                                 : "sem categoria"}
                               {row.duplicate ? " · repetida" : ""}
                               {row.transfer ? " · parece transferência" : ""}
+                              {row.recurring
+                                ? ` · parece o recorrente «${row.recurring.description}»${skipRecurring ? " · fica de fora" : ""}`
+                                : ""}
                             </span>
                           </span>
                           <span className="tabular-nums">{money(row.amount)}</span>

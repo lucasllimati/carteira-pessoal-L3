@@ -9,11 +9,15 @@
   (o extrato do banco chegou antes). Cada lançamento realiza uma só ocorrência; quando
   há mais de um candidato, vence o valor mais perto. A tolerância é menor que a da
   previsão (30%) porque aqui a conta já é a mesma e o erro esconderia um lançamento.
+- **Já lançado pelo recorrente:** o caminho de volta. Uma linha nova do extrato, na mesma
+  conta e no mesmo sentido, até 10% diferente e a até 7 dias de um lançamento que um
+  recorrente criou, é esse lançamento: importá-la o deixaria em dobro (`match_posted`).
 """
 
 import calendar
+import heapq
 import uuid
-from bisect import bisect_left
+from bisect import bisect_left, bisect_right
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
@@ -24,6 +28,7 @@ from carteira.domain.finance.forecast import Recurrence, occurrences
 
 MAX_DAY = 31
 ARRIVED_TOLERANCE = Decimal("0.10")
+MATCH_DAYS = 7  # a distância entre o dia previsto e o dia em que o banco lançou
 
 
 def occurrence_date(month: YearMonth, day: int) -> date:
@@ -125,5 +130,90 @@ def match_arrived(
         if pending[i].key in matched or j in used:
             continue
         matched[pending[i].key] = arrived[j].key
+        used.add(j)
+    return matched
+
+
+@dataclass(frozen=True, slots=True)
+class Dated:
+    """Uma linha do extrato ou um lançamento já feito: o dia e o valor com sinal. A conta
+    é a mesma para todos (quem chama separa por conta)."""
+
+    day: date
+    amount: Decimal
+
+
+def _by_day(
+    lines: Sequence[Dated],
+) -> dict[int, tuple[list[tuple[Decimal, int]], list[tuple[Decimal, int]]]]:
+    """Dia (ordinal) → as linhas do dia em duas listas ordenadas: (valor, posição) crescente e
+    (menos o valor, posição) crescente, para andar para os dois lados a partir de um valor
+    sem perder a ordem de desempate pela posição."""
+    days: dict[int, list[tuple[Decimal, int]]] = {}
+    for i, item in enumerate(lines):
+        days.setdefault(item.day.toordinal(), []).append((item.amount, i))
+    return {
+        day: (sorted(rows), sorted((-amount, i) for amount, i in rows))
+        for day, rows in days.items()
+    }
+
+
+def match_posted(
+    incoming: Sequence[Dated], posted: Sequence[Dated], settled: Sequence[Dated] = ()
+) -> dict[int, int]:
+    """Linha do extrato (posição em `incoming`) → lançamento que um recorrente já criou
+    (posição em `posted`), quando a linha é o mesmo pagamento: mesmo sentido, valor até 10%
+    diferente e até 7 dias de distância. Um lançamento já coberto por uma linha importada
+    antes (`settled`) não leva outra. Os pares mais próximos (valor, depois dia) primeiro;
+    cada linha e cada lançamento entram em um par só.
+
+    O custo não cresce com o tamanho do extrato: as linhas ficam indexadas por dia e por
+    valor (busca binária), então linha de sentido oposto ou de valor longe nem é olhada, e
+    cada lançamento guarda só os melhores candidatos de cada dia da janela. Só os
+    lançamentos a até 14 dias disputam as mesmas linhas, então cada um precisa apenas desse
+    número de candidatos (ele mesmo incluído); os outros não chegam a ser usados, e o
+    resultado é o do pareamento completo."""
+    lines = _by_day(incoming)
+    covered: dict[int, list[Decimal]] = {}
+    for item in settled:
+        covered.setdefault(item.day.toordinal(), []).append(item.amount)
+    for amounts in covered.values():
+        amounts.sort()
+    posted_days = sorted(entry.day.toordinal() for entry in posted)
+    beyond = len(incoming)  # maior que qualquer posição de linha
+    pairs: list[tuple[Decimal, int, int, int]] = []
+    for j, entry in enumerate(posted):
+        day = entry.day.toordinal()
+        reach = abs(entry.amount) * ARRIVED_TOLERANCE
+        low, high = entry.amount - reach, entry.amount + reach
+        window = range(day - MATCH_DAYS, day + MATCH_DAYS + 1)
+        if any(
+            (on_day := covered.get(d)) is not None
+            and bisect_left(on_day, low) < bisect_right(on_day, high)
+            for d in window
+        ):
+            continue
+        keep = bisect_right(posted_days, day + 2 * MATCH_DAYS) - bisect_left(
+            posted_days, day - 2 * MATCH_DAYS
+        )
+        found: list[tuple[Decimal, int, int, int]] = []
+        for d in window:
+            if d not in lines:
+                continue
+            up, down = lines[d]
+            above = bisect_left(up, (entry.amount, -1))
+            for amount, i in up[above : min(bisect_right(up, (high, beyond)), above + keep)]:
+                found.append((abs(amount - entry.amount), abs(d - day), j, i))
+            below = bisect_right(down, (-entry.amount, beyond))
+            for negated, i in down[below : min(bisect_right(down, (-low, beyond)), below + keep)]:
+                found.append((abs(-negated - entry.amount), abs(d - day), j, i))
+        pairs.extend(heapq.nsmallest(keep, found))
+    pairs.sort()
+    matched: dict[int, int] = {}
+    used: set[int] = set()
+    for _, _, j, i in pairs:
+        if i in matched or j in used:
+            continue
+        matched[i] = j
         used.add(j)
     return matched

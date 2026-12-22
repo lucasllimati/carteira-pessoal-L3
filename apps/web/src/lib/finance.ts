@@ -4,6 +4,7 @@
  */
 import { formatMoney, formatMonthLong, type CurrencyCode } from "./format";
 import { progressPercent, subtractMoney, sumMoney } from "./decimal";
+import { count, pick } from "./plural";
 
 export type FinanceCategory = {
   id: string;
@@ -366,20 +367,51 @@ export function calendarWeeks(
   return Array.from({ length: cells.length / 7 }, (_, i) => cells.slice(i * 7, i * 7 + 7));
 }
 
-/** O resumo de um arquivo do lote: novos, repetidos, entradas e saídas novas e o período. */
+/**
+ * O resumo de um arquivo do lote: novos, repetidos, entradas e saídas novas e o período.
+ * `recurring` conta as linhas novas que parecem um lançamento já criado por um recorrente;
+ * com `skipRecurring` (o padrão da importação) elas ficam fora dos novos e dos totais.
+ */
 export function batchFileSummary(
-  rows: { posted_on: string; amount: string; duplicate: boolean }[],
+  rows: {
+    posted_on: string;
+    amount: string;
+    duplicate: boolean;
+    recurring?: object | null;
+  }[],
+  skipRecurring = true,
 ) {
-  const fresh = rows.filter((row) => !row.duplicate);
+  const unseen = rows.filter((row) => !row.duplicate);
+  const recurring = unseen.filter((row) => row.recurring).length;
+  const fresh = skipRecurring ? unseen.filter((row) => !row.recurring) : unseen;
   const days = rows.map((row) => row.posted_on).sort();
   return {
     fresh: fresh.length,
-    duplicates: rows.length - fresh.length,
+    duplicates: rows.length - unseen.length,
+    recurring,
     income: sumMoney(fresh.filter((r) => !r.amount.startsWith("-")).map((r) => r.amount)),
     expense: sumMoney(fresh.filter((r) => r.amount.startsWith("-")).map((r) => r.amount.slice(1))),
     first: days[0] ?? null,
     last: days[days.length - 1] ?? null,
   };
+}
+
+/** A situação de uma linha da prévia: já existe, fica de fora (recorrente) ou é nova. */
+export function rowStatus(
+  row: { duplicate: boolean; recurring?: object | null },
+  skipRecurring: boolean,
+): "já existe" | "fica de fora" | "nova" {
+  if (row.duplicate) return "já existe";
+  return row.recurring && skipRecurring ? "fica de fora" : "nova";
+}
+
+/**
+ * Como trazer de volta as linhas que a importação deixou de fora por já terem sido lançadas
+ * por um recorrente: o arquivo fica registrado, então é preciso desfazer a importação (em
+ * Extratos importados) e importar de novo sem a opção.
+ */
+export function recurringSkippedText(skipped: number): string {
+  return `${count(skipped, "linha ficou", "linhas ficaram")} de fora por já ${pick(skipped, "ter sido lançada", "terem sido lançadas")} por ${pick(skipped, "um recorrente", "recorrentes")}. Para importar ${pick(skipped, "essa linha", "essas linhas")} mesmo assim, desfaça a importação em Extratos importados e importe de novo sem deixar de fora.`;
 }
 
 export type FirstStep = {

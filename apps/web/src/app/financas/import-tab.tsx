@@ -7,11 +7,18 @@ import { LoadError } from "@/components/load-error";
 import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
-import { latestMonth, type FinanceCategory } from "@/lib/finance";
+import {
+  batchFileSummary,
+  latestMonth,
+  recurringSkippedText,
+  rowStatus,
+  type FinanceCategory,
+} from "@/lib/finance";
 import { formatDate, formatMoney, formatMonthLong } from "@/lib/format";
 import { count, pick } from "@/lib/plural";
 
 import { BatchImport } from "./batch-import";
+import { SkipRecurringOption } from "./skip-recurring";
 import type { TabName } from "./finance-view";
 import { CARD, ROW_ACTION } from "@/components/ui";
 
@@ -43,6 +50,8 @@ export function ImportTab({
   // Colunas da planilha escolhidas pela pessoa (null = as lembradas ou o modelo pronto).
   const [mapping, setMapping] = useState<api.TableMapping | null>(null);
   const [changing, setChanging] = useState(false);
+  // A linha que um recorrente já lançou fica de fora, a menos que a pessoa desmarque.
+  const [skipRecurring, setSkipRecurring] = useState(true);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [imported, setImported] = useState<string | null>(null);
@@ -86,7 +95,12 @@ export function ImportTab({
   const confirm = () =>
     run(async () => {
       if (!file) return;
-      const result = await api.importStatement(accountId, file, mapping ?? preview?.mapping);
+      const result = await api.importStatement(
+        accountId,
+        file,
+        mapping ?? preview?.mapping,
+        skipRecurring,
+      );
       setImported(result.inserted > 0 && preview ? latestMonth(preview.rows) : null);
       setPreview(null);
       setFile(null);
@@ -94,12 +108,14 @@ export function ImportTab({
         ok: true,
         text: result.already_imported
           ? "Este arquivo já tinha sido importado nesta conta: nada mudou."
-          : `${count(result.inserted, "lançamento novo", "lançamentos novos")}, ${result.duplicates} já ${pick(result.duplicates, "existia", "existiam")}; ${result.categorized} com categoria pelas regras.`,
+          : `${count(result.inserted, "lançamento novo", "lançamentos novos")}, ${result.duplicates} já ${pick(result.duplicates, "existia", "existiam")}; ${result.categorized} com categoria pelas regras.${result.recurring_skipped > 0 ? ` ${recurringSkippedText(result.recurring_skipped)}` : ""}`,
       });
       await Promise.all([imports.reload(), onChanged()]);
     });
 
-  const fresh = preview ? preview.rows.filter((row) => !row.duplicate).length : 0;
+  const summary = preview ? batchFileSummary(preview.rows, skipRecurring) : null;
+  const fresh = summary?.fresh ?? 0;
+  const matched = summary?.recurring ?? 0;
   const blocked =
     preview !== null &&
     (preview.account_mismatch || preview.currency_mismatch || preview.kind_mismatch);
@@ -151,6 +167,7 @@ export function ImportTab({
                 setPreview(null);
                 setMapping(null);
                 setChanging(false);
+                setSkipRecurring(true);
               }}
               className="text-sm"
             />
@@ -272,8 +289,16 @@ export function ImportTab({
               {preview.errors.length > 0
                 ? `; ${count(preview.errors.length, "linha com problema", "linhas com problema")}`
                 : ""}
+              {matched > 0 && skipRecurring
+                ? `; ${matched} ${pick(matched, "fica", "ficam")} de fora`
+                : ""}
               .
             </p>
+            <SkipRecurringOption
+              matched={matched}
+              checked={skipRecurring}
+              onChange={setSkipRecurring}
+            />
             <div
               className="focus-visible:outline-brand max-h-96 overflow-auto focus-visible:outline-2"
               tabIndex={0}
@@ -303,18 +328,31 @@ export function ImportTab({
                 </thead>
                 <tbody className="divide-line divide-y">
                   {preview.rows.map((row, index) => (
-                    <tr key={index} className={row.duplicate ? "text-muted" : ""}>
+                    <tr
+                      key={index}
+                      className={
+                        row.duplicate || (skipRecurring && row.recurring) ? "text-muted" : ""
+                      }
+                    >
                       <td className="py-1.5 pr-2 whitespace-nowrap tabular-nums">
                         {formatDate(row.posted_on)}
                       </td>
-                      <td className="py-1.5 pr-2">{row.description}</td>
+                      <td className="py-1.5 pr-2">
+                        {row.description}
+                        {row.recurring && (
+                          <span className="text-muted block text-xs">
+                            Parece o recorrente «{row.recurring.description}», lançado em{" "}
+                            {formatDate(row.recurring.posted_on)}
+                          </span>
+                        )}
+                      </td>
                       <td className="py-1.5 pr-2 text-right whitespace-nowrap tabular-nums">
                         {account ? formatMoney(row.amount, account.currency, hidden) : row.amount}
                       </td>
                       <td className="py-1.5 pr-2">
                         {row.category_id ? (categoryNames.get(row.category_id) ?? "—") : "—"}
                       </td>
-                      <td className="py-1.5">{row.duplicate ? "já existe" : "nova"}</td>
+                      <td className="py-1.5">{rowStatus(row, skipRecurring)}</td>
                     </tr>
                   ))}
                 </tbody>

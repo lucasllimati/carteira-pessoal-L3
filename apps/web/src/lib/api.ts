@@ -2463,6 +2463,8 @@ export type FinancePreview = {
     duplicate: boolean;
     /** Lote: parece transferência entre contas da pessoa. */
     transfer?: boolean;
+    /** Parece o lançamento que um recorrente já criou (a importação a deixa de fora, se pedido). */
+    recurring?: { description: string; posted_on: string } | null;
   }[];
   errors: { line: number; message: string }[];
   already_imported: boolean;
@@ -2489,6 +2491,8 @@ export type FinanceImportResult = {
   categorized: number;
   already_imported: boolean;
   errors: { line: number; message: string }[];
+  /** Linhas que um recorrente já lançou e ficaram de fora. */
+  recurring_skipped: number;
 };
 
 export type FinanceImport = {
@@ -2602,11 +2606,17 @@ export const linkTransfer = (outgoing: string, incoming: string) =>
 export const unlinkTransfer = (group: string) =>
   jsonRequest<void>(`/finance/transfers/${id(group)}`, "DELETE");
 
-function statementForm(accountId: string, file: File, mapping?: TableMapping | null): FormData {
+function statementForm(
+  accountId: string,
+  file: File,
+  mapping?: TableMapping | null,
+  skipRecurring?: boolean,
+): FormData {
   const body = new FormData();
   body.append("account_id", accountId);
   body.append("file", file);
   if (mapping) body.append("mapping", JSON.stringify(mapping));
+  if (skipRecurring !== undefined) body.append("skip_recurring", String(skipRecurring));
   return body;
 }
 export const previewStatement = (accountId: string, file: File, mapping?: TableMapping | null) =>
@@ -2614,10 +2624,16 @@ export const previewStatement = (accountId: string, file: File, mapping?: TableM
     method: "POST",
     body: statementForm(accountId, file, mapping),
   });
-export const importStatement = (accountId: string, file: File, mapping?: TableMapping | null) =>
+/** `skipRecurring`: a linha que um recorrente já lançou fica de fora (padrão); `false` importa tudo. */
+export const importStatement = (
+  accountId: string,
+  file: File,
+  mapping?: TableMapping | null,
+  skipRecurring = true,
+) =>
   request<FinanceImportResult>("/finance/imports", {
     method: "POST",
-    body: statementForm(accountId, file, mapping),
+    body: statementForm(accountId, file, mapping, skipRecurring),
   });
 /** Um arquivo na prévia do lote: a conta (descoberta pelo número ou a padrão) e o resultado. */
 export type BatchPreviewItem = {
@@ -2635,10 +2651,16 @@ export type BatchImportedItem = {
 };
 
 /** `accounts`: conta escolhida de cada arquivo, na ordem ("" = descobrir). */
-function batchForm(accountId: string, files: File[], accounts: string[]): FormData {
+function batchForm(
+  accountId: string,
+  files: File[],
+  accounts: string[],
+  skipRecurring?: boolean,
+): FormData {
   const body = new FormData();
   body.append("account_id", accountId);
   body.append("accounts", accounts.join(","));
+  if (skipRecurring !== undefined) body.append("skip_recurring", String(skipRecurring));
   for (const file of files) body.append("files", file);
   return body;
 }
@@ -2647,10 +2669,15 @@ export const previewBatch = (accountId: string, files: File[], accounts: string[
     method: "POST",
     body: batchForm(accountId, files, accounts),
   });
-export const importBatch = (accountId: string, files: File[], accounts: string[]) =>
+export const importBatch = (
+  accountId: string,
+  files: File[],
+  accounts: string[],
+  skipRecurring = true,
+) =>
   request<BatchImportedItem[]>("/finance/imports/batch", {
     method: "POST",
-    body: batchForm(accountId, files, accounts),
+    body: batchForm(accountId, files, accounts, skipRecurring),
   });
 
 export const listFinanceImports = () => request<FinanceImport[]>("/finance/imports");

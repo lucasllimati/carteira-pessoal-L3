@@ -419,6 +419,43 @@ class FinanceRepository:
         ).all()
         return [(r.id, r.account_id, r.amount) for r in found]
 
+    def posted_by_recurring(
+        self, user_id: uuid.UUID, account_id: uuid.UUID, *, start: date, end: date
+    ) -> list[tuple[uuid.UUID, date, Decimal, bytes]]:
+        """(id, data, valor, descrição cifrada) dos lançamentos que um recorrente criou
+        (o mês está `posted` e ligado a eles) nessa conta e nesse intervalo."""
+        tx = FinanceTransactionRow
+        mark = FinanceRecurringMonthRow
+        found = self._session.execute(
+            select(tx.id, tx.posted_on, tx.amount, tx.description)
+            .join(mark, (mark.user_id == tx.user_id) & (mark.transaction_id == tx.id))
+            .where(
+                tx.user_id == user_id,
+                tx.account_id == account_id,
+                tx.posted_on >= start,
+                tx.posted_on <= end,
+                mark.status == "posted",
+            )
+        ).all()
+        return [(r.id, r.posted_on, r.amount, r.description) for r in found]
+
+    def statement_lines(
+        self, user_id: uuid.UUID, account_id: uuid.UUID, *, start: date, end: date
+    ) -> list[tuple[date, Decimal]]:
+        """(data, valor) do que veio de extrato ou planilha (não é à mão) nessa conta e
+        nesse intervalo, sem ler as colunas cifradas."""
+        row = FinanceTransactionRow
+        found = self._session.execute(
+            select(row.posted_on, row.amount).where(
+                row.user_id == user_id,
+                row.account_id == account_id,
+                row.posted_on >= start,
+                row.posted_on <= end,
+                row.origin != "manual",
+            )
+        ).all()
+        return [(r.posted_on, r.amount) for r in found]
+
     def all_recurring_months(self, user_id: uuid.UUID) -> Sequence[FinanceRecurringMonthRow]:
         return self._session.scalars(
             select(FinanceRecurringMonthRow)
