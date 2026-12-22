@@ -5,6 +5,8 @@ import {
   barsTotal,
   budgetText,
   recurrenceText,
+  forecastMonthStatus,
+  projectionMonthTotals,
   ruleRangeText,
   filterRules,
   suggestionName,
@@ -489,5 +491,54 @@ describe("latestMonth", () => {
       ]),
     ).toBe("2026-11");
     expect(latestMonth([{ posted_on: "2026-12-01", duplicate: true }])).toBeNull();
+  });
+});
+
+describe("forecastMonthStatus", () => {
+  const item = (amount: string, realized: string | null, covered_by: string | null = null) => ({
+    amount,
+    realized,
+    covered_by,
+  });
+
+  it("separa o realizado, o coberto por recorrente e o que segue em aberto", () => {
+    const status = forecastMonthStatus([
+      item("120.00", "131.50"),
+      item("1450.00", null, "Aluguel"),
+      item("800.00", null),
+      item("90.10", null),
+    ]);
+
+    expect(status).toEqual({
+      total: 4,
+      realized: 1,
+      covered: 1,
+      open: 2,
+      openAmount: "890.10",
+    });
+  });
+
+  it("o realizado vale mais que a cobertura: não conta duas vezes", () => {
+    const status = forecastMonthStatus([item("1450.00", "1500.00", "Aluguel")]);
+
+    expect([status.realized, status.covered, status.open]).toEqual([1, 0, 0]);
+  });
+
+  it("sem previsões, tudo zerado", () => {
+    expect(forecastMonthStatus([])).toEqual({
+      total: 0,
+      realized: 0,
+      covered: 0,
+      open: 0,
+      openAmount: "0.00",
+    });
+  });
+});
+
+describe("projectionMonthTotals", () => {
+  it("soma previsto, recorrentes e parcelas; o gráfico junta previsto e recorrentes", () => {
+    expect(
+      projectionMonthTotals({ forecast: "800.00", installments: "300.50", recurring: "1500.00" }),
+    ).toEqual({ planned: "2300.00", total: "2600.50" });
   });
 });

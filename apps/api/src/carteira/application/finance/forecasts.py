@@ -7,14 +7,20 @@
   última parcela que chegou) e o orçamento do mês.
 - **Realizado x previsto** no mês escolhido: um gasto da mesma categoria no mês, até 30%
   diferente, realiza a ocorrência (`domain.finance.forecast.match_realized`).
+- **Recorrentes:** os gastos recorrentes (`recurring.expense_months`) entram em coluna
+  própria. Quando um recorrente do mês cobre uma previsão (mesma categoria, até 30% de
+  diferença, `domain.finance.forecast.cover`), a previsão não conta naquele mês e a
+  ocorrência diz quem a cobre: o recorrente manda no que tem dia e valor, a previsão fica
+  para o resto. Recorrente em categoria neutra (aporte, fatura) ou de receita fica fora da
+  coluna e do gasto previsto, mas pesa no saldo projetado, que é em caixa.
 """
 
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
 
-from carteira.adapters.persistence.models import FinanceForecastRow
+from carteira.adapters.persistence.models import FinanceForecastRow, FinanceRecurringRow
 from carteira.application.finance.accounts import InvalidFinanceInputError, list_accounts
 from carteira.application.finance.budgets import (
     MAX_AMOUNT,
@@ -22,6 +28,8 @@ from carteira.application.finance.budgets import (
     expense_category_or_raise,
 )
 from carteira.application.finance.context import DESCRIPTION, Finance, FinanceNotFoundError
+from carteira.application.finance.recurring import DESCRIPTION as RECURRING_DESCRIPTION
+from carteira.application.finance.recurring import expense_months
 from carteira.application.finance.summary import AVERAGE_MONTHS, average_flow
 from carteira.application.limits import require_room
 from carteira.domain.calendar import YearMonth
@@ -36,6 +44,7 @@ from carteira.domain.finance.forecast import (
     ProjectedMonth,
     Recurrence,
     Spending,
+    cover,
     match_realized,
     occurrences,
     project,
@@ -78,6 +87,7 @@ class Occurrence:
     category_id: uuid.UUID
     amount: Decimal
     realized: Decimal | None  # o gasto que realizou; None = em aberto
+    covered_by: str | None = None  # o recorrente do mês que cobre esta previsão
 
 
 @dataclass(frozen=True, slots=True)
@@ -244,7 +254,10 @@ def _realized(fin: Finance, month: YearMonth, due: list[Occurrence]) -> list[Occ
 
 
 def _balance(
-    fin: Finance, month: YearMonth, months: list[ProjectedMonth]
+    fin: Finance,
+    month: YearMonth,
+    months: list[ProjectedMonth],
+    cash_only: dict[YearMonth, Decimal],
 ) -> BalanceProjection | None:
     average = average_flow(fin, month, AVERAGE_MONTHS, Currency.BRL)
     if average is None:
@@ -258,16 +271,72 @@ def _balance(
         ),
         Decimal(0),
     )
-    committed = [m.forecast + m.installments for m in months]
+    # O saldo é em caixa: o recorrente fora dos totais de gasto também sai da conta.
+    committed = [
+        m.forecast + m.installments + m.recurring + cash_only.get(m.month, Decimal(0))
+        for m in months
+    ]
     balances = project_balance(start, income=income, expense=expense, committed=committed)
     return BalanceProjection(start, income, expense, used, balances)
+
+
+def _outside_totals(fin: Finance) -> set[uuid.UUID]:
+    """As categorias fora do gasto previsto: as neutras (aporte, fatura) e as de receita."""
+    return {
+        c.id
+        for c in fin.repo.categories(fin.user_id)
+        if c.is_neutral or CategoryKind(c.kind) is not CategoryKind.EXPENSE
+    }
+
+
+def _covered(
+    views: list[ForecastView],
+    expenses: list[tuple[FinanceRecurringRow, YearMonth]],
+    months: list[YearMonth],
+) -> dict[tuple[uuid.UUID, YearMonth], uuid.UUID]:
+    """(previsão, mês) → recorrente que a cobre. Recorrente sem categoria não cobre nada:
+    não há como saber que gasto é."""
+    entries: dict[YearMonth, list[Spending]] = {}
+    for row, due in expenses:
+        if row.category_id is not None:
+            entries.setdefault(due, []).append(Spending(row.id, row.category_id, -row.amount))
+    found: dict[tuple[uuid.UUID, YearMonth], uuid.UUID] = {}
+    for month in months:
+        if month not in entries:
+            continue
+        expected = [
+            Expected(v.id, v.category_id, v.amount)
+            for v in views
+            if occurrences(Recurrence(v.start, v.every, v.end), month, month)
+        ]
+        for forecast_id, recurring_id in cover(expected, entries[month]).items():
+            found[(forecast_id, month)] = recurring_id
+    return found
 
 
 def projection(fin: Finance, month: YearMonth, today: date | None = None) -> Projection:
     months = [month.shift(offset) for offset in range(HORIZON)]
     views = list_forecasts(fin)
-    planned = [Planned(v.category_id, v.amount, Recurrence(v.start, v.every, v.end)) for v in views]
-    projected = project(months, planned, _installments(fin, months[0], months[-1]))
+    outside = _outside_totals(fin)
+    expenses: list[tuple[FinanceRecurringRow, YearMonth]] = []
+    cash_only: dict[YearMonth, Decimal] = {}
+    for row, when in expense_months(fin, months[0], months[-1]):
+        if row.category_id in outside:
+            cash_only[when] = cash_only.get(when, Decimal(0)) - row.amount
+        else:
+            expenses.append((row, when))
+    covered = _covered(views, expenses, months)
+    planned = [
+        Planned(v.category_id, v.amount, Recurrence(v.start, v.every, v.end), key=v.id)
+        for v in views
+    ]
+    projected = project(
+        months,
+        planned,
+        _installments(fin, months[0], months[-1]),
+        [(due, row.category_id, -row.amount) for row, due in expenses],
+        set(covered),
+    )
     budget_rows = counted_budgets(fin)
     defaults = {r.category_id: r.amount for r in budget_rows if r.month is None}
     overrides = {
@@ -289,11 +358,25 @@ def projection(fin: Finance, month: YearMonth, today: date | None = None) -> Pro
         if occurrences(Recurrence(v.start, v.every, v.end), month, month)
     ]
     balance = (
-        _balance(fin, month, projected)
+        _balance(fin, month, projected, cash_only)
         if today is not None and YearMonth.from_date(today) == month
         else None
     )
-    return Projection(month, projected, budgets, _realized(fin, month, due), balance)
+    rows = {row.id: row for row, _ in expenses}
+    realized = [
+        replace(o, covered_by=_covering(fin, rows, covered.get((o.forecast_id, month))))
+        for o in _realized(fin, month, due)
+    ]
+    return Projection(month, projected, budgets, realized, balance)
+
+
+def _covering(
+    fin: Finance, rows: dict[uuid.UUID, FinanceRecurringRow], recurring_id: uuid.UUID | None
+) -> str | None:
+    """A descrição do recorrente que cobre a previsão (decifrada só para quem cobre)."""
+    if recurring_id is None:
+        return None
+    return fin.open(RECURRING_DESCRIPTION, rows[recurring_id].description)
 
 
 def next_occurrence(view: ForecastView, today: date) -> YearMonth | None:

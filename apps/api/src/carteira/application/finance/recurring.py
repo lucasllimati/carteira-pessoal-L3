@@ -12,6 +12,8 @@
   o vínculo: apagar o lançamento reabre a ocorrência. Lançar de novo o mesmo mês é erro
   (idempotente: nunca duplica).
 - **Pular** e **reabrir** só mexem na marca; o lançamento já criado não se desfaz por aqui.
+- **Na Previsão:** os gastos recorrentes entram na projeção de 12 meses (`expense_months`),
+  e um recorrente cobre a previsão parecida do mesmo mês (`application.finance.forecasts`).
 """
 
 import uuid
@@ -40,6 +42,7 @@ from carteira.domain.finance.recurring import (
     RecurringRule,
     match_arrived,
 )
+from carteira.domain.money import Currency
 
 DESCRIPTION = "finance_recurring.description"
 MAX_RECURRING = 200
@@ -101,6 +104,33 @@ def _rule(data: RecurringInput) -> RecurringRule:
         raise InvalidFinanceInputError(
             "Recorrente: dia de 1 a 31, a cada 1 a 60 meses e termina depois de começar."
         ) from None
+
+
+def expense_months(
+    fin: Finance, first: YearMonth, last: YearMonth
+) -> list[tuple[FinanceRecurringRow, YearMonth]]:
+    """Os meses de [first, last] em que cada recorrente de saída ainda vale para a Previsão
+    (valor negativo, conta em reais e não arquivada), sem os que a pessoa pulou. Só conta o
+    que o modelo diz: lançado, "já veio" e em aberto valem igual, como a previsão."""
+    accounts = {row.id: row for row in fin.repo.accounts(fin.user_id)}
+    rows = [
+        row
+        for row in fin.repo.recurring(fin.user_id)
+        if row.amount < 0
+        and not accounts[row.account_id].is_archived
+        and accounts[row.account_id].currency == Currency.BRL.value
+    ]
+    if not rows:
+        return []
+    skipped = fin.repo.skipped_recurring_months(
+        fin.user_id, start=first.first_day(), end=last.first_day()
+    )
+    return [
+        (row, month)
+        for row in rows
+        for month in _rule_of(row).months(first, last)
+        if (row.id, month.first_day()) not in skipped
+    ]
 
 
 def _check_amount(amount: Decimal) -> None:

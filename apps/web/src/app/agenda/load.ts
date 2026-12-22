@@ -6,7 +6,7 @@ import { todayIso } from "@/lib/forms";
 import { whenFree } from "@/lib/when-free";
 
 export type AgendaData = Omit<AgendaSources, "darfs"> & {
-  /** Gastos previstos do mês ainda sem um gasto que os realize (não têm dia certo). */
+  /** Gastos previstos do mês sem um gasto que os realize nem um recorrente que os cubra. */
   planned: api.ForecastOccurrence[];
   failed: string[];
 };
@@ -125,7 +125,8 @@ export async function loadAgenda(
     announced: income.status === "fulfilled" ? income.value.announced : [],
     planned:
       forecast.status === "fulfilled"
-        ? forecast.value.occurrences.filter((o) => o.realized === null)
+        ? // Realizada ou coberta por um recorrente (que já aparece na lista com dia): fora.
+          forecast.value.occurrences.filter((o) => o.realized === null && o.covered_by === null)
         : [],
     holdings: holdings.status === "fulfilled" ? holdings.value : [],
     lending: lending.status === "fulfilled" ? lending.value.open : [],
