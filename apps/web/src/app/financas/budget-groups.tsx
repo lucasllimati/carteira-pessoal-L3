@@ -1,10 +1,10 @@
 "use client";
 
-import { useCallback, useId, useState } from "react";
+import { useId, useState } from "react";
 
 import { LoadError } from "@/components/load-error";
 import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
-import { useResource } from "@/components/use-resource";
+import type { Resource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import {
   allocationNote,
@@ -33,16 +33,15 @@ const BAR: Record<api.BudgetStatus, string> = {
  * do mês (sem transferências). O app não sugere porcentagem nenhuma.
  */
 export function BudgetGroups({
-  month,
+  resource,
   categories,
   hidden,
 }: {
-  month: string;
+  /** Carregado pela aba: a receita do mês também alimenta os cartões do topo. */
+  resource: { state: Resource<api.MonthBudgetGroups>; reload: () => Promise<void> };
   categories: FinanceCategory[];
   hidden: boolean;
 }) {
-  const load = useCallback(() => api.getBudgetGroups(month), [month]);
-  const resource = useResource(load);
   const [editing, setEditing] = useState<string | "new" | null>(null);
 
   if (resource.state.kind === "loading") {
@@ -113,13 +112,7 @@ export function GroupsView({
         é essa porcentagem da receita que entrou no mês.
       </p>
 
-      <dl className="grid gap-3 sm:grid-cols-3">
-        <div className="bg-surface rounded-2xl p-4">
-          <dt className="text-muted text-sm">Receita do mês</dt>
-          <dd className="text-xl font-semibold tabular-nums">
-            {formatMoney(data.income, "BRL", hidden)}
-          </dd>
-        </div>
+      <dl className="grid gap-3 sm:grid-cols-2">
         <div className="bg-surface rounded-2xl p-4">
           <dt className="text-muted text-sm">Soma dos grupos</dt>
           <dd className="text-xl font-semibold tabular-nums">{percentLabel(data.allocated)}</dd>
