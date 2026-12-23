@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.109.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.108.0...v1.109.0) (2026-12-23)
+
+
+### Features
+
+* **events:** delete an imported corporate event and keep it out of re-imports ([757cf8f](https://github.com/lucasllimati/carteira-pessoal-L3/commit/757cf8f074d4531f005dfd261463ab6d31b964b4))
+* **events:** excluir evento importado sem trazê-lo de volta na reimportação ([511167a](https://github.com/lucasllimati/carteira-pessoal-L3/commit/511167a01552aabf2156a41957c1be8a532209fa))
+
 ## [1.108.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.107.0...v1.108.0) (2026-12-23)
 
 
