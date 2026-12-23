@@ -44,6 +44,7 @@ export function TransactionsTab({
   categories,
   hidden,
   onChanged,
+  onRecurringChanged,
   onOpen,
 }: {
   month: string;
@@ -51,6 +52,8 @@ export function TransactionsTab({
   categories: FinanceCategory[];
   hidden: boolean;
   onChanged: () => Promise<void>;
+  /** Um recorrente foi criado, editado ou apagado (as sugestões do histórico ficam velhas). */
+  onRecurringChanged: () => void;
   onOpen: (tab: TabName) => void;
 }) {
   const [filters, setFilters] = useState<Filters>({
@@ -94,6 +97,7 @@ export function TransactionsTab({
         categories={categories}
         hidden={hidden}
         onPosted={refresh}
+        onModelsChanged={onRecurringChanged}
       />
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1 text-xs">

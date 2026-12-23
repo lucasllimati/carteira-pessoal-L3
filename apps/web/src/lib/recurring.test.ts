@@ -1,13 +1,19 @@
 import { describe, expect, it } from "vitest";
 
-import type { Recurring } from "./api";
+import type { Recurring, RecurringSuggestion } from "./api";
 import {
   canPost,
   customAmount,
+  customFormShown,
   formFromRecurring,
   parseRecurringForm,
   recurrenceText,
+  recurringFromSuggestion,
   shortDate,
+  startingAmount,
+  suggestionHint,
+  suggestionLabel,
+  unsignedAmount,
   type RecurringForm,
 } from "./recurring";
 
@@ -149,5 +155,103 @@ describe("pequenos auxiliares", () => {
     expect(customAmount("-300.00", "0")).toBeNull();
     expect(customAmount("-300.00", "-10")).toBeNull();
     expect(customAmount("-300.00", "abc")).toBeNull();
+  });
+});
+
+describe("recurringFromSuggestion", () => {
+  const item: RecurringSuggestion = {
+    pattern: "NETFLIX.COM",
+    category_id: "lazer",
+    amount: "55.90",
+    every_months: 1,
+    last: "2026-12",
+    next: "2027-01",
+    count: 4,
+    day: 12,
+    account_id: "conta",
+  };
+
+  it("monta a saída com o nome legível, o dia, a conta e o próximo mês", () => {
+    expect(recurringFromSuggestion(item, "outra")).toEqual({
+      description: "Netflix.com",
+      account_id: "conta",
+      category_id: "outra",
+      amount: "-55.90",
+      day: 12,
+      every_months: 1,
+      start: "2027-01",
+      end: null,
+    });
+  });
+
+  it("passa o intervalo da sugestão (a cada 2 meses, todo ano)", () => {
+    expect(recurringFromSuggestion({ ...item, every_months: 12 }, "x")?.every_months).toBe(12);
+  });
+
+  it("não propõe nada sem conta para lançar", () => {
+    expect(recurringFromSuggestion({ ...item, account_id: null }, "x")).toBeNull();
+  });
+});
+
+describe("suggestionHint", () => {
+  it("diz a conta, a repetição, o dia e o começo (futuro, então não é desde)", () => {
+    const hint = suggestionHint({ day: 12, every_months: 1, next: "2027-01" }, "Conta Inter");
+
+    expect(hint).toBe("Recorrente na conta Conta Inter: todo mês, no dia 12, a partir de jan/27.");
+  });
+
+  it("fala de todo ano e de a cada N meses", () => {
+    expect(suggestionHint({ day: 3, every_months: 12, next: "2027-03" }, "A")).toContain(
+      "todo ano, no dia 3",
+    );
+    expect(suggestionHint({ day: 3, every_months: 2, next: "2027-03" }, "A")).toContain(
+      "a cada 2 meses, no dia 3",
+    );
+  });
+});
+
+describe("valor sugerido para outro valor", () => {
+  it("começa o campo com a média, sem sinal e como se digita", () => {
+    expect(startingAmount({ suggested_amount: "-356.67" }, false)).toBe("356,67");
+    expect(startingAmount({ suggested_amount: "5250.00" }, false)).toBe("5250,00");
+    expect(startingAmount({ suggested_amount: "-1234.50" }, false)).toBe("1234,50");
+  });
+
+  it("o que vem preenchido é aceito como valor digitado, no sentido do modelo", () => {
+    const filled = startingAmount({ suggested_amount: "-356.67" }, false);
+
+    expect(customAmount("-300.00", filled)).toBe("-356.67");
+    expect(customAmount("5000.00", startingAmount({ suggested_amount: "5250.00" }, false))).toBe(
+      "5250.00",
+    );
+  });
+
+  it("sem sugestão, ou com os valores ocultos, o campo começa vazio", () => {
+    expect(startingAmount({ suggested_amount: null }, false)).toBe("");
+    // Preencher mostraria o número no campo, que é justamente o que "ocultar valores" esconde.
+    expect(startingAmount({ suggested_amount: "-356.67" }, true)).toBe("");
+  });
+
+  it("diz de onde vem o valor: a média ou o último lançamento", () => {
+    expect(suggestionLabel(3)).toBe("Média dos últimos 3 lançamentos");
+    expect(suggestionLabel(2)).toBe("Média dos últimos 2 lançamentos");
+    expect(suggestionLabel(1)).toBe("Valor do último lançamento");
+  });
+
+  it("tira só o sinal da frente", () => {
+    expect(unsignedAmount("-356.67")).toBe("356.67");
+    expect(unsignedAmount("5250.00")).toBe("5250.00");
+  });
+
+  it("se os valores forem ocultados com o campo aberto e preenchido, o formulário se recolhe", () => {
+    // Fechado: nunca à vista.
+    expect(customFormShown(false, false, false)).toBe(false);
+    expect(customFormShown(false, true, true)).toBe(false);
+    // Aberto com os valores visíveis: à vista até ocultar.
+    expect(customFormShown(true, false, false)).toBe(true);
+    expect(customFormShown(true, true, false)).toBe(false);
+    // Aberto já oculto (campo vazio): fica, oculto ou não.
+    expect(customFormShown(true, true, true)).toBe(true);
+    expect(customFormShown(true, false, true)).toBe(true);
   });
 });

@@ -2917,6 +2917,13 @@ export type RecurringOccurrence = {
   state: OccurrenceState;
   /** O lançamento criado (`posted`) ou o que já a realizou (`arrived`). */
   transaction_id: string | null;
+  /**
+   * Em aberto ou que já veio: a média dos últimos lançamentos que o modelo criou (com o sinal
+   * dele), para "outro valor". `null` sem histórico ou com a média igual ao valor do modelo.
+   */
+  suggested_amount: string | null;
+  /** Quantos lançamentos entraram na média (0 sem sugestão). */
+  suggested_count: number;
 };
 
 export const listRecurring = () => request<Recurring[]>("/finance/recurring");
@@ -2960,6 +2967,10 @@ export type RecurringSuggestion = {
   last: string;
   next: string;
   count: number;
+  /** O dia do mês em que costuma cair (para virar recorrente). */
+  day: number;
+  /** A conta da cobrança mais recente; `null` quando está arquivada (sem como lançar). */
+  account_id: string | null;
 };
 
 /** Texto repetido que nenhuma regra pega (categoria quando as escolhas à mão concordam). */

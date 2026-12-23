@@ -1477,6 +1477,10 @@ class RecurringOut(BaseModel):
     last: str
     next: str
     count: int
+    # Para virar recorrente: o dia que costuma cair e a conta da cobrança mais recente
+    # (`None` quando ela está arquivada).
+    day: int
+    account_id: uuid.UUID | None
 
 
 class RuleSuggestionOut(BaseModel):
@@ -1495,8 +1499,8 @@ SuggestionsGate = Annotated[ReportGate, Depends(get_finance_suggestions_gate)]
 
 @router.get("/suggestions")
 def suggestions(fin: Fin, gate: SuggestionsGate, today: Today) -> SuggestionsOut:
-    """Gastos que voltam (para virar previsão) e textos repetidos sem regra (para virar
-    regra), pelo histórico. Só leitura; decifra até 25 meses: uma por pessoa de cada vez
+    """Gastos que voltam (para virar previsão ou recorrente) e textos repetidos sem regra
+    (para virar regra), pelo histórico. Só leitura; decifra até 25 meses: uma por pessoa de cada vez
     e poucas no processo (trava própria, para abrir junto com a projeção)."""
     with _gate(gate, fin.user_id), _errors():
         result = suggestion_cases.suggestions(fin, today)
@@ -1510,6 +1514,8 @@ def suggestions(fin: Fin, gate: SuggestionsGate, today: Today) -> SuggestionsOut
                 last=str(r.last),
                 next=str(r.next),
                 count=r.count,
+                day=r.day,
+                account_id=r.account_id,
             )
             for r in result.recurring
         ],

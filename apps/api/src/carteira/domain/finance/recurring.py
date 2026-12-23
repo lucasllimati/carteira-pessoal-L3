@@ -12,6 +12,9 @@
 - **Já lançado pelo recorrente:** o caminho de volta. Uma linha nova do extrato, na mesma
   conta e no mesmo sentido, até 10% diferente e a até 7 dias de um lançamento que um
   recorrente criou, é esse lançamento: importá-la o deixaria em dobro (`match_posted`).
+- **Valor sugerido:** conta de valor que muda (luz, água): ao lançar por "outro valor", a
+  média dos últimos lançamentos que o próprio modelo criou, no mesmo sentido dele
+  (`suggest_amount`). Sem histórico, ou com a média igual ao valor do modelo, não há sugestão.
 """
 
 import calendar
@@ -21,7 +24,7 @@ from bisect import bisect_left, bisect_right
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_HALF_EVEN, Decimal
 from typing import NamedTuple
 
 from carteira.domain.calendar import YearMonth
@@ -30,6 +33,27 @@ from carteira.domain.finance.forecast import Recurrence, occurrences
 MAX_DAY = 31
 ARRIVED_TOLERANCE = Decimal("0.10")
 MATCH_DAYS = 7  # a distância entre o dia previsto e o dia em que o banco lançou
+SUGGEST_LAST = 3  # quantos lançamentos do modelo entram na média sugerida
+_CENTS = Decimal("0.01")
+
+
+@dataclass(frozen=True, slots=True)
+class Suggestion:
+    amount: Decimal  # com sinal, no sentido do modelo
+    count: int  # quantos lançamentos entraram na média
+
+
+def suggest_amount(model: Decimal, posted: Sequence[Decimal]) -> Suggestion | None:
+    """O valor sugerido para "outro valor": a média dos últimos `SUGGEST_LAST` lançamentos que
+    o modelo criou (`posted`, do mais recente ao mais antigo), arredondada em centavos (meio
+    para o par). Só entram os do mesmo sentido do modelo: um lançamento editado para o outro
+    lado, ou zerado, não diz nada sobre o próximo. `None` sem histórico ou quando a média é o
+    próprio valor do modelo (o botão "Lançar" já faz isso)."""
+    same_way = [value for value in posted if value * model > 0][:SUGGEST_LAST]
+    if not same_way:
+        return None
+    average = (sum(same_way, Decimal(0)) / len(same_way)).quantize(_CENTS, ROUND_HALF_EVEN)
+    return None if average == model else Suggestion(average, len(same_way))
 
 
 def occurrence_date(month: YearMonth, day: int) -> date:

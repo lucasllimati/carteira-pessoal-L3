@@ -10,7 +10,9 @@
 - **Lançar** cria o lançamento à mão no dia previsto (só a partir desse dia), com o valor
   do modelo ou outro informado (conta de luz), no mesmo sentido. A linha do mês guarda
   o vínculo: apagar o lançamento reabre a ocorrência. Lançar de novo o mesmo mês é erro
-  (idempotente: nunca duplica).
+  (idempotente: nunca duplica). Para o "outro valor", a ocorrência em aberto (ou que já veio)
+  traz a média dos últimos lançamentos que o próprio modelo criou, dos `SUGGEST_MONTHS` meses
+  anteriores (`domain.finance.recurring.suggest_amount`): derivada na leitura, nada gravado.
 - **Pular** e **reabrir** só mexem na marca; o lançamento já criado não se desfaz por aqui.
 - **Na Previsão:** os gastos recorrentes entram na projeção de 12 meses (`expense_months`),
   e um recorrente cobre a previsão parecida do mesmo mês (`application.finance.forecasts`).
@@ -40,13 +42,16 @@ from carteira.domain.finance.recurring import (
     Arrived,
     Pending,
     RecurringRule,
+    Suggestion,
     match_arrived,
+    suggest_amount,
 )
 from carteira.domain.money import Currency
 
 DESCRIPTION = "finance_recurring.description"
 MAX_RECURRING = 200
 MAX_DESCRIPTION = 80
+SUGGEST_MONTHS = 6  # meses para trás: quem repete a cada 7 meses ou mais (anual) nunca tem sugestão
 _LIMIT = Decimal("1e13")
 _POSTED = "posted"
 _SKIPPED = "skipped"
@@ -95,6 +100,8 @@ class OccurrenceView:
     state: OccurrenceState
     # O lançamento criado (`posted`) ou o que já a realizou (`arrived`).
     transaction_id: uuid.UUID | None
+    # Para "outro valor", só em aberto ou que já veio: a média dos últimos lançamentos do modelo.
+    suggestion: Suggestion | None = None
 
 
 def _rule(data: RecurringInput) -> RecurringRule:
@@ -106,20 +113,26 @@ def _rule(data: RecurringInput) -> RecurringRule:
         ) from None
 
 
-def expense_months(
-    fin: Finance, first: YearMonth, last: YearMonth
-) -> list[tuple[FinanceRecurringRow, YearMonth]]:
-    """Os meses de [first, last] em que cada recorrente de saída ainda vale para a Previsão
-    (valor negativo, conta em reais e não arquivada), sem os que a pessoa pulou. Só conta o
-    que o modelo diz: lançado, "já veio" e em aberto valem igual, como a previsão."""
+def expense_models(fin: Finance) -> list[FinanceRecurringRow]:
+    """Os modelos de saída (valor negativo) numa conta em reais e não arquivada: os que a
+    Previsão e as sugestões do histórico levam em conta."""
     accounts = {row.id: row for row in fin.repo.accounts(fin.user_id)}
-    rows = [
+    return [
         row
         for row in fin.repo.recurring(fin.user_id)
         if row.amount < 0
         and not accounts[row.account_id].is_archived
         and accounts[row.account_id].currency == Currency.BRL.value
     ]
+
+
+def expense_months(
+    fin: Finance, first: YearMonth, last: YearMonth
+) -> list[tuple[FinanceRecurringRow, YearMonth]]:
+    """Os meses de [first, last] em que cada recorrente de saída ainda vale para a Previsão
+    (`expense_models`), sem os que a pessoa pulou. Só conta o que o modelo diz: lançado,
+    "já veio" e em aberto valem igual, como a previsão."""
+    rows = expense_models(fin)
     if not rows:
         return []
     skipped = fin.repo.skipped_recurring_months(
@@ -226,6 +239,70 @@ def delete_recurring(fin: Finance, recurring_id: uuid.UUID) -> None:
     fin.audit.record(fin.user_id, "finance.recurring_deleted", "lançamento recorrente")
 
 
+def _arrivals(
+    fin: Finance, month: YearMonth, waiting: list[Pending], posted: set[uuid.UUID]
+) -> dict[uuid.UUID, uuid.UUID]:
+    """Modelo → lançamento do mês que já o realizou ("já veio"); os criados por outro modelo
+    deste mês (`posted`) não contam."""
+    if not waiting:
+        return {}
+    candidates = [
+        Arrived(tx_id, account_id, amount)
+        for tx_id, account_id, amount in fin.repo.month_amounts(
+            fin.user_id,
+            start=month.first_day(),
+            end=month.last_day(),
+            account_ids={item.account_id for item in waiting},
+        )
+        if tx_id not in posted
+    ]
+    return match_arrived(waiting, candidates)
+
+
+def _history(
+    fin: Finance, month: YearMonth, waiting: list[Pending]
+) -> dict[uuid.UUID, list[Decimal]]:
+    """Os valores que cada modelo em espera lançou nos `SUGGEST_MONTHS` meses anteriores."""
+    if not waiting:
+        return {}
+    return fin.repo.posted_amounts(
+        fin.user_id,
+        [item.key for item in waiting],
+        since=month.shift(-SUGGEST_MONTHS).first_day(),
+        before=month.first_day(),
+    )
+
+
+def _occurrence(
+    fin: Finance,
+    row: FinanceRecurringRow,
+    day: date,
+    mark: FinanceRecurringMonthRow | None,
+    *,
+    arrived: dict[uuid.UUID, uuid.UUID],
+    history: dict[uuid.UUID, list[Decimal]],
+) -> OccurrenceView:
+    suggestion = None
+    if mark is None:
+        linked = arrived.get(row.id)
+        state = OccurrenceState.OPEN if linked is None else OccurrenceState.ARRIVED
+        suggestion = suggest_amount(row.amount, history.get(row.id, []))
+    else:
+        state = OccurrenceState.POSTED if mark.status == _POSTED else OccurrenceState.SKIPPED
+        linked = mark.transaction_id
+    return OccurrenceView(
+        recurring_id=row.id,
+        description=fin.open(DESCRIPTION, row.description),
+        account_id=row.account_id,
+        category_id=row.category_id,
+        amount=row.amount,
+        on=day,
+        state=state,
+        transaction_id=linked,
+        suggestion=suggestion,
+    )
+
+
 def month_occurrences(fin: Finance, month: YearMonth) -> list[OccurrenceView]:
     """As ocorrências do mês de todos os modelos (de contas não arquivadas), por data."""
     accounts = {row.id: row for row in fin.repo.accounts(fin.user_id)}
@@ -239,43 +316,12 @@ def month_occurrences(fin: Finance, month: YearMonth) -> list[OccurrenceView]:
     marks = {m.recurring_id: m for m in fin.repo.recurring_months(fin.user_id, month.first_day())}
     posted = {m.transaction_id for m in marks.values() if m.transaction_id is not None}
     waiting = [Pending(row.id, row.account_id, row.amount) for row, _ in due if row.id not in marks]
-    candidates = (
-        [
-            Arrived(tx_id, account_id, amount)
-            for tx_id, account_id, amount in fin.repo.month_amounts(
-                fin.user_id,
-                start=month.first_day(),
-                end=month.last_day(),
-                account_ids={item.account_id for item in waiting},
-            )
-            if tx_id not in posted
-        ]
-        if waiting
-        else []
-    )
-    arrived = match_arrived(waiting, candidates)
-    items = []
-    for row, day in due:
-        mark = marks.get(row.id)
-        if mark is None:
-            found = arrived.get(row.id)
-            state = OccurrenceState.OPEN if found is None else OccurrenceState.ARRIVED
-            linked = found
-        else:
-            state = OccurrenceState.POSTED if mark.status == _POSTED else OccurrenceState.SKIPPED
-            linked = mark.transaction_id
-        items.append(
-            OccurrenceView(
-                recurring_id=row.id,
-                description=fin.open(DESCRIPTION, row.description),
-                account_id=row.account_id,
-                category_id=row.category_id,
-                amount=row.amount,
-                on=day,
-                state=state,
-                transaction_id=linked,
-            )
-        )
+    arrived = _arrivals(fin, month, waiting, posted)
+    history = _history(fin, month, waiting)
+    items = [
+        _occurrence(fin, row, day, marks.get(row.id), arrived=arrived, history=history)
+        for row, day in due
+    ]
     return sorted(items, key=lambda item: (item.on, item.description.casefold()))
 
 
