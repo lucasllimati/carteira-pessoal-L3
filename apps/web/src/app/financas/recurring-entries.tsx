@@ -97,11 +97,15 @@ export function RecurringEntries({
   categories,
   hidden,
   onPosted,
+  onModelsChanged,
 }: {
   month: string;
   accounts: api.FinanceAccount[];
   categories: FinanceCategory[];
   hidden: boolean;
+  /** Depois de criar, editar ou apagar um modelo em "Gerenciar" (sem remontar a aba, para a
+   * janela seguir aberta): quem lê o histórico para sugerir recorrentes deve reler. */
+  onModelsChanged?: () => void;
   /**
    * Depois de lançar: relê a lista e os saldos. A aba remonta (a chave da tela muda), e com
    * ela este cartão lê o mês de novo; o mesmo vale ao editar ou apagar um lançamento, que
@@ -201,6 +205,7 @@ export function RecurringEntries({
               categories={categories}
               hidden={hidden}
               onChanged={async () => {
+                onModelsChanged?.();
                 await due.reload();
               }}
             />
