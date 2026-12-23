@@ -317,6 +317,16 @@ export function budgetComparison(month: { budget: string; budgeted: string }) {
 }
 
 /**
+ * O previsto do mês separado no que tem orçamento (`budgeted`) e no que não tem: o gráfico
+ * desenha as duas partes, e só a primeira é comparada com o traço do orçamento. A segunda
+ * nunca fica negativa, mesmo que os números cheguem inconsistentes.
+ */
+export function budgetSplit(month: { total: string; budgeted: string }) {
+  const outside = subtractMoney(month.total, month.budgeted);
+  return { inside: month.budgeted, outside: outside.startsWith("-") ? "0.00" : outside };
+}
+
+/**
  * A recorrência de uma previsão como as pessoas falam: "Todo mês", "A cada 2 meses",
  * "Todo ano em janeiro", "A cada 2 anos, em agosto", "Só em fevereiro de 2027", e
  * ", até junho de 2027" quando tem fim.

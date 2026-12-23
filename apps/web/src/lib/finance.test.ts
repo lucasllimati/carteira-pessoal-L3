@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   budgetComparison,
+  budgetSplit,
   balanceGap,
   barsTotal,
   budgetText,
@@ -561,6 +562,20 @@ describe("budgetComparison", () => {
       hasBudget: false,
       over: false,
     });
+  });
+});
+
+describe("budgetSplit", () => {
+  it("separa o previsto no que tem orçamento e no resto", () => {
+    expect(budgetSplit({ total: "4800.00", budgeted: "1800.00" })).toEqual({
+      inside: "1800.00",
+      outside: "3000.00",
+    });
+    expect(budgetSplit({ total: "1800.00", budgeted: "1800.00" }).outside).toBe("0.00");
+  });
+
+  it("nunca deixa o resto negativo, mesmo com números inconsistentes", () => {
+    expect(budgetSplit({ total: "100.00", budgeted: "100.01" }).outside).toBe("0.00");
   });
 });
 
