@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.108.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.107.0...v1.108.0) (2026-12-23)
+
+
+### Features
+
+* **web:** comparar a distribuição da carteira com as metas ([8a4dab6](https://github.com/lucasllimati/carteira-pessoal-L3/commit/8a4dab6f75c78264a0885789d60256e3c3f685c0))
+* **web:** faixa de preço das últimas semanas em Oportunidades ([3ac99ee](https://github.com/lucasllimati/carteira-pessoal-L3/commit/3ac99eef32fdab2811ad7fa9c6828c5203d03bf3))
+
 ## [1.107.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.106.0...v1.107.0) (2026-12-23)
 
 
