@@ -1,15 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useReducer, useRef, useState } from "react";
 
 import * as api from "@/lib/api";
 import type { AssetClass, Position, TickerTarget } from "@/lib/api";
 import { CLASS_LABEL, targetsError, targetsPayload } from "@/lib/classes";
 import type { CurrencyCode } from "@/lib/format";
-import { tickerTargetRows } from "@/lib/rebalance";
+import { autoDistribute, tickerTargetRows } from "@/lib/rebalance";
+import type { DistributionMode } from "@/lib/rebalance";
+import { startFields, targetFieldsReducer } from "@/lib/target-fields";
 
 import { usePortfolio } from "./portfolio-provider";
 import { FIELD, PRIMARY } from "./trade-form";
+import { BTN_LINK, BTN_SECONDARY } from "./ui";
 
 /** Metas de cada ativo dentro de uma classe (somam 100%; vazio = sem meta). */
 export function TickerTargetsForm({
@@ -27,14 +30,30 @@ export function TickerTargetsForm({
 }) {
   const { refresh } = usePortfolio();
   const [rows] = useState(() => tickerTargetRows(positions, targets, currency, assetClass));
-  const [values, setValues] = useState<Record<string, string>>(() =>
-    Object.fromEntries(rows.map((row) => [row.ticker, row.value])),
-  );
+  // Campos, o que havia antes da distribuição (para "Desfazer") e o aviso dela.
+  const [{ values, before, note }, dispatch] = useReducer(targetFieldsReducer, rows, startFields);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const equalButton = useRef<HTMLButtonElement>(null);
   const problem = targetsError(values);
   const empty = Object.values(values).every((text) => text.trim() === "");
   const hadTargets = rows.some((row) => row.value !== "");
+  // "Pelo valor atual" só existe quando alguma posição da classe tem valor para ponderar.
+  const byWeight = autoDistribute(rows, positions, currency, assetClass, "weight");
+
+  function distribute(mode: DistributionMode) {
+    const result =
+      mode === "weight" ? byWeight : autoDistribute(rows, positions, currency, assetClass, mode);
+    if (!result) return;
+    dispatch({ type: "distribute", mode, result });
+    setError(null);
+  }
+
+  function undo() {
+    // O botão some junto com o desfazer: o foco vai para o primeiro da fila, não se perde.
+    equalButton.current?.focus();
+    dispatch({ type: "undo" });
+  }
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
@@ -58,6 +77,48 @@ export function TickerTargetsForm({
         Quanto de {CLASS_LABEL[assetClass]} você quer em cada ativo, em %. A soma precisa dar 100%.
         Ativo sem meta conta como 0%: o plano de aporte não coloca dinheiro nele.
       </p>
+      {rows.length > 0 && (
+        <div role="group" aria-labelledby="auto-distribute" className="flex flex-col gap-2">
+          <span id="auto-distribute" className="text-sm font-medium">
+            Distribuir automaticamente
+          </span>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <button
+              ref={equalButton}
+              type="button"
+              onClick={() => distribute("equal")}
+              disabled={busy}
+              className={BTN_SECONDARY}
+            >
+              Dividir igualmente
+            </button>
+            {byWeight && (
+              <button
+                type="button"
+                onClick={() => distribute("weight")}
+                disabled={busy}
+                className={BTN_SECONDARY}
+              >
+                Pelo valor atual
+              </button>
+            )}
+            {before && (
+              <button
+                type="button"
+                onClick={undo}
+                disabled={busy}
+                className={`${BTN_LINK} disabled:opacity-60`}
+              >
+                Desfazer
+              </button>
+            )}
+          </div>
+          {/* Aviso junto dos botões, fora da vista só quando não há o que dizer. */}
+          <p role="status" className={note ? "text-muted text-sm" : "sr-only"}>
+            {note}
+          </p>
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {rows.map((row) => (
           <label key={row.ticker} className="flex flex-col gap-1.5 text-sm font-medium">
@@ -70,7 +131,7 @@ export function TickerTargetsForm({
                 inputMode="decimal"
                 value={values[row.ticker] ?? ""}
                 onChange={(event) =>
-                  setValues((current) => ({ ...current, [row.ticker]: event.target.value }))
+                  dispatch({ type: "edit", ticker: row.ticker, text: event.target.value })
                 }
                 className={`${FIELD} pr-8`}
               />

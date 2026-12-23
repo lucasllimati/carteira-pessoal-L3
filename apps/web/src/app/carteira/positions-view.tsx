@@ -13,7 +13,7 @@ import { RegionTargetCard } from "@/components/region-target-card";
 import { PortfolioUnavailable } from "@/components/service-status";
 import { TickerTargetsForm } from "@/components/ticker-targets-form";
 import type { AssetClass, Position } from "@/lib/api";
-import { CLASS_LABEL } from "@/lib/classes";
+import { CLASS_LABEL, formatHundredths } from "@/lib/classes";
 import type { CurrencyCode } from "@/lib/format";
 import { formatMoney } from "@/lib/format";
 import type { SortKey } from "@/lib/positions";
@@ -38,11 +38,6 @@ const FIELD =
   "border-line bg-bg focus-visible:outline-brand rounded-full border px-3.5 py-1.5 text-sm focus-visible:outline-2";
 
 type View = "result" | "balance";
-
-/** 6000 → "60"; 7250 → "72,5". */
-function formatHundredths(value: number): string {
-  return (value / 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
-}
 
 export function PositionsView() {
   const { data, hidden, offline, status, activePortfolio } = usePortfolio();
