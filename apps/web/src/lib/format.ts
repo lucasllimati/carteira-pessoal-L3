@@ -25,6 +25,21 @@ export function formatQuantity(quantity: string, hidden = false): string {
   return quantityFormatter.format(Number(quantity));
 }
 
+const compactQuantityFormatter = new Intl.NumberFormat("pt-BR", {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+
+// Abaixo de 10 o eixo de uma quantidade fracionária precisa das casas ("0,05", "0,075").
+const smallQuantityFormatter = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 3 });
+
+/** Quantidade curta para eixos de gráfico ("1,2 mil"). Só exibição. */
+export function formatCompactQuantity(quantity: number, hidden = false): string {
+  if (hidden) return HIDDEN;
+  if (Math.abs(quantity) < 10) return smallQuantityFormatter.format(quantity);
+  return compactQuantityFormatter.format(quantity);
+}
+
 /** "2026-01-15" → "15/01/2026" (data de negócio, sem fuso). */
 export function formatDate(isoDate: string): string {
   return dateFormatter.format(new Date(`${isoDate}T00:00:00Z`));
