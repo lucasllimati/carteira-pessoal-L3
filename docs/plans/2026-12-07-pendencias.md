@@ -46,6 +46,7 @@ Registro curto do que foi implementado, para você saber o que esperar. O detalh
 
 | # | O que mudou | Como ficou | Onde |
 | --- | --- | --- | --- |
+| D6 | O mesmo número com vários nomes | O custo (o que você pagou pelo que ainda tem) agora é **"Valor aplicado (custo)"** na Visão geral, Posições, Análise, Ativo, Resultado, Cadastro e Família; "Investido hoje" ficou só para o valor de hoje. Um teste falha se um nome antigo voltar; o vocabulário está em `docs/architecture/textos-da-interface.md` | PR do D6 |
 | E5 | Convite que ensina | Mensagem pronta no runbook do convite (senha de 12+ caracteres, proteger a conta, instalar no celular) e cartão **Instalar no celular** em Conta (iPhone, Android e computador; avisa se a tela foi aberta sem https). **Falta você:** mandar a mensagem com o link, e ter o endereço https (M6) para o celular instalar | PR do E5, E9 e E10 |
 | E8 | Atividade recente em português e plural correto | Toda ação da auditoria tem frase própria (código desconhecido vira "Alteração na conta") e o plural concorda ("1 lançamento novo"); um teste falha se a API gravar um código sem frase | #498 |
 | E9 | Texto honesto sobre quem vê os dados | A tela de entrada e Conta dizem que quem cuida do app guarda a chave e, tecnicamente, consegue abrir os dados. **Diferente da sugestão:** não escrevi "você vê tudo o que foi feito em Atividade", porque só o link de redefinição de senha gerado pelo administrador fica registrado; quem abre o banco direto não deixa rastro | PR do E5, E9 e E10 |

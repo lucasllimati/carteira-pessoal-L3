@@ -122,7 +122,7 @@ function Content({ view }: { view: api.SharedView }) {
         <StatRow
           stats={[
             { label: "Investido hoje", value: summary ? money(summary.net_worth) : "—" },
-            { label: "Aplicado em ativos", value: summary ? money(summary.total_cost) : "—" },
+            { label: "Valor aplicado (custo)", value: summary ? money(summary.total_cost) : "—" },
             {
               label: "Ganho no papel",
               value:
