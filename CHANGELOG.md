@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.111.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.110.0...v1.111.0) (2026-12-23)
+
+
+### Features
+
+* **history:** editar qualquer linha do histórico do ativo (provento com data com, compra, venda, evento) ([795d959](https://github.com/lucasllimati/carteira-pessoal-L3/commit/795d9592cd70a4121a7073824c8cda29ee36ccdc))
+
 ## [1.110.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.109.0...v1.110.0) (2026-12-23)
 
 
