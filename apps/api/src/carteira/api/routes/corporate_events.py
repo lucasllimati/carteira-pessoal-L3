@@ -1,7 +1,8 @@
 """Eventos da B3: desdobro, grupamento, bonificação e subscrição.
 
-Sempre do usuário da sessão. Evento de outra pessoa (ou id inválido) = 404. Excluir
-evento importado = 409; informar o custo por ação vale também para os importados.
+Sempre do usuário da sessão. Evento de outra pessoa (ou id inválido) = 404. Excluir um
+evento importado deixa a chave lembrada (importar de novo não o traz); informar o custo
+por ação vale também para os importados.
 """
 
 import uuid
@@ -150,8 +151,8 @@ def delete_event(
         cases.delete_event(ledger_repo, repo, audit_repo, user_id, _parse_id(event_id))
     except cases.EventNotFoundError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, _NOT_FOUND) from None
-    except cases.ImportedEventError as exc:
-        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from None
     except cases.EventInUseError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from None
+    except DomainError as exc:  # teto de exclusões lembradas por pessoa
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
     return Response(status_code=status.HTTP_204_NO_CONTENT)

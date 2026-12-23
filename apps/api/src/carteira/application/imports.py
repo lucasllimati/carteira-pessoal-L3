@@ -338,20 +338,18 @@ def _import_statement(  # noqa: PLR0917 - etapa interna de import_file
     repo.lock_user(user_id)
     trade_keys = dedupe_keys(parsed.trades)
     income_keys = income_dedupe_keys(parsed.income)
-
-    def still_excluded() -> int:
-        return repo.count_excluded(user_id, "trade", trade_keys) + repos.income.count_excluded(
-            user_id, "income", income_keys
-        )
-
+    event_keys = event_dedupe_keys(parsed.events)
+    file_keys = _FileKeys(trade_keys, income_keys, event_keys)
+    existing = repo.find_import_by_hash(user_id, file_hash)
     freed_trades: set[str] = set()
     freed_income: set[str] = set()
+    freed_events: set[str] = set()
     if restore_excluded:
         freed_trades = repo.include_again(user_id, "trade", trade_keys)
         freed_income = repos.income.include_again(user_id, "income", income_keys)
-    existing = repo.find_import_by_hash(user_id, file_hash)
+        freed_events = repos.events.include_again(user_id, "event", event_keys)
     if existing is not None:
-        if not freed_trades and not freed_income:
+        if not freed_trades and not freed_income and not freed_events:
             backfilled = _store_rights(repos, user_id, existing.id, parsed.rights)
             if backfilled:
                 repos.audit.record(
@@ -367,28 +365,19 @@ def _import_statement(  # noqa: PLR0917 - etapa interna de import_file
                 "statement",
                 total,
                 parsed,
-                still_excluded(),
+                file_keys.excluded(repos, user_id),
             )
-        # Arquivo já importado: só as linhas pedidas de volta são candidatas. Evento e renda
-        # fixa que a pessoa apagou depois não voltam de carona.
-        parsed = replace(parsed, events=[], event_lines=[], fixed_income=[], rights=[])
+        # Arquivo já importado: só as linhas pedidas de volta são candidatas. Renda fixa e
+        # direitos que a pessoa apagou depois não voltam de carona.
+        parsed = replace(parsed, fixed_income=[], rights=[])
     only_trades = None if existing is None else freed_trades
     only_income = None if existing is None else freed_income
+    only_events = None if existing is None else freed_events
     trades_in = len(parsed.trades) if only_trades is None else len(only_trades)
     income_in = len(parsed.income) if only_income is None else len(only_income)
+    events_in = len(parsed.events) if only_events is None else len(only_events)
 
-    require_room(repo.count_trades(user_id), trades_in, MAX_TRADES_PER_USER)
-    require_room(repos.events.count(user_id), len(parsed.events), MAX_EVENTS_PER_USER)
-    require_room(repos.income.count(user_id), income_in, MAX_INCOME_PER_USER)
-    require_room(
-        repos.holdings.count_entries(user_id),
-        len(parsed.fixed_income),
-        MAX_HOLDING_ENTRIES_PER_USER,
-    )
-    # Todos os tetos antes do trabalho pesado (a recusa desfaz tudo de qualquer jeito).
-    refs = {_holding_ref(m.product) for m in parsed.fixed_income}
-    new_holdings = len(refs) - len(repos.holdings.by_source_refs(user_id, refs))
-    require_room(repos.holdings.count(user_id), new_holdings, MAX_HOLDINGS_PER_USER)
+    _require_statement_room(repos, user_id, parsed, (trades_in, events_in, income_in))
     row = existing or repo.add_import(
         user_id=user_id,
         source=source,
@@ -401,15 +390,16 @@ def _import_statement(  # noqa: PLR0917 - etapa interna de import_file
     income, replaced = _store_income(
         repos, user_id, row.id, parsed.income, mapping, only=only_income
     )
-    positions = _store_positions(repos, user_id, row.id, parsed, mapping, only=only_trades)
-    refused = freed_trades.intersection(positions.rejected_keys)
-    repo.exclude_lines(user_id, "trade", sorted(refused))
+    positions = _store_positions(
+        repos, user_id, row.id, parsed, mapping, only=only_trades, only_events=only_events
+    )
+    refused = _exclude_again(repos, user_id, positions, freed_trades, freed_events)
     fixed = _store_fixed_income(repos, user_id, row.id, parsed.fixed_income)
     rights = _store_rights(repos, user_id, row.id, parsed.rights)
     inserted = income + positions.trades + positions.events + fixed + rights
     row.trades_inserted = inserted if existing is None else repo.count_of_import(user_id, row.id)
-    excluded = still_excluded()
-    read = total if existing is None else trades_in + income_in
+    excluded = file_keys.excluded(repos, user_id)
+    read = total if existing is None else trades_in + income_in + events_in
     repos.audit.record(
         user_id,
         _action(existing),
@@ -426,13 +416,13 @@ def _import_statement(  # noqa: PLR0917 - etapa interna de import_file
         trades_read=total,
         inserted=inserted,
         # A recusada que voltou para a lista de excluídas já conta nas recusas.
-        duplicates=read - inserted - len(positions.rejected) - (excluded - len(refused)),
+        duplicates=read - inserted - len(positions.rejected) - (excluded - refused),
         already_imported=False,
         errors=tuple(parsed.errors),
         rejected=positions.rejected,
         breakdown=(
             ImportCount("trades", trades_in, positions.trades),
-            ImportCount("events", len(parsed.events), positions.events),
+            ImportCount("events", events_in, positions.events),
             ImportCount("income", income_in, income),
             ImportCount("fixed_income", len(parsed.fixed_income), fixed),
             # Só aparece quando o extrato tem direitos ou recibos (ADR 0030).
@@ -463,7 +453,9 @@ def _store_income(
         lambda wanted: repos.income.existing_keys(user_id, wanted),
     )
     # O valor real chegou: os estimados do mesmo ativo, tipo e pagamento saem (ADR 0011).
-    replaced = drop_estimates(repos.income, user_id, renamed(raw, mapping))
+    # Só os que serão gravados: o provento que segue excluído não derruba estimativa.
+    chosen = [event for event, key in zip(raw, keys, strict=True) if _wanted(key, only)]
+    replaced = drop_estimates(repos.income, user_id, renamed(chosen, mapping))
     new = [
         (event, key)
         for event, key, seen in zip(raw, keys, known, strict=True)
@@ -479,13 +471,69 @@ class _PositionsOutcome:
     trades: int
     events: int
     rejected: tuple[ParseError, ...]
-    rejected_keys: tuple[str, ...]
+    rejected_trade_keys: tuple[str, ...]
+    rejected_event_keys: tuple[str, ...]
     source_match: SourceMatch
     pending_costs: int
 
 
 def _line(lines: list[int], index: int) -> int:
     return lines[index] if index < len(lines) else 0
+
+
+def _require_statement_room(
+    repos: Repositories,
+    user_id: uuid.UUID,
+    parsed: ParseResult,
+    adding: tuple[int, int, int],
+) -> None:
+    """Todos os tetos antes do trabalho pesado (a recusa desfaz tudo de qualquer jeito).
+    `adding`: negociações, eventos e proventos que esta importação grava."""
+    trades_in, events_in, income_in = adding
+    require_room(repos.ledger.count_trades(user_id), trades_in, MAX_TRADES_PER_USER)
+    require_room(repos.events.count(user_id), events_in, MAX_EVENTS_PER_USER)
+    require_room(repos.income.count(user_id), income_in, MAX_INCOME_PER_USER)
+    require_room(
+        repos.holdings.count_entries(user_id),
+        len(parsed.fixed_income),
+        MAX_HOLDING_ENTRIES_PER_USER,
+    )
+    refs = {_holding_ref(m.product) for m in parsed.fixed_income}
+    new_holdings = len(refs) - len(repos.holdings.by_source_refs(user_id, refs))
+    require_room(repos.holdings.count(user_id), new_holdings, MAX_HOLDINGS_PER_USER)
+
+
+@dataclass(frozen=True, slots=True)
+class _FileKeys:
+    """Chaves (`dedupe_key`) das linhas do extrato, por tipo."""
+
+    trades: list[str]
+    income: list[str]
+    events: list[str]
+
+    def excluded(self, repos: Repositories, user_id: uuid.UUID) -> int:
+        """Quantas linhas do arquivo a pessoa excluiu e seguem de fora."""
+        return (
+            repos.ledger.count_excluded(user_id, "trade", self.trades)
+            + repos.income.count_excluded(user_id, "income", self.income)
+            + repos.events.count_excluded(user_id, "event", self.events)
+        )
+
+
+def _exclude_again(
+    repos: Repositories,
+    user_id: uuid.UUID,
+    positions: "_PositionsOutcome",
+    freed_trades: Collection[str],
+    freed_events: Collection[str],
+) -> int:
+    """A linha trazida de volta que o ledger recusou volta para a lista de excluídas
+    (e já conta nas recusas); devolve quantas foram."""
+    trades = sorted(set(freed_trades).intersection(positions.rejected_trade_keys))
+    events = sorted(set(freed_events).intersection(positions.rejected_event_keys))
+    repos.ledger.exclude_lines(user_id, "trade", trades)
+    repos.events.exclude_lines(user_id, "event", events)
+    return len(trades) + len(events)
 
 
 def _store_positions(
@@ -496,6 +544,7 @@ def _store_positions(
     mapping: Mapping[str, str],
     *,
     only: Collection[str] | None,
+    only_events: Collection[str] | None,
 ) -> _PositionsOutcome:
     """Liquidações e eventos novos que cabem no ledger salvo; o resto vira recusa. Chave e
     gravação pelo código do arquivo; comparação e validação pelo código de hoje (ADR 0013)."""
@@ -532,7 +581,7 @@ def _store_positions(
     candidates += [
         (event, parsed.events[i], key, _line(parsed.event_lines, i))
         for i, (event, key) in enumerate(zip(parsed_events, event_keys, strict=True))
-        if not known_events[i]
+        if not known_events[i] and _wanted(key, only_events)
     ]
     # Só o ledger dos ativos candidatos: os outros não interferem (ver `apply_candidates`).
     saved_ledger = ledger_of_tickers(repo, user_id, {entry.ticker for entry, *_ in candidates})
@@ -553,8 +602,13 @@ def _store_positions(
         trades=trades,
         events=len(events),
         rejected=rejected,
-        rejected_keys=tuple(
+        rejected_trade_keys=tuple(
             candidates[i][2] for i, _ in outcome.rejected if isinstance(candidates[i][1], Trade)
+        ),
+        rejected_event_keys=tuple(
+            candidates[i][2]
+            for i, _ in outcome.rejected
+            if isinstance(candidates[i][1], CorporateEvent)
         ),
         source_match=match,
         pending_costs=sum(1 for event, _ in new_events if event.cost_pending),

@@ -2776,17 +2776,28 @@ class CorporateEventRepository(_PortfolioScoped):
         )
 
     def existing_keys(self, user_id: uuid.UUID, keys: Iterable[str]) -> set[str]:
+        """Chaves já gravadas ou que a pessoa excluiu: importar de novo não as traz."""
         wanted = list(keys)
         if not wanted:
             return set()
-        return set(
-            self._session.scalars(
-                select(CorporateEventRow.dedupe_key).where(
-                    self._owned(CorporateEventRow, user_id),
-                    CorporateEventRow.dedupe_key.in_(wanted),
+        found: set[str] = set()
+        for start in range(0, len(wanted), KEY_QUERY_SIZE):
+            chunk = wanted[start : start + KEY_QUERY_SIZE]
+            found.update(
+                self._session.scalars(
+                    select(CorporateEventRow.dedupe_key).where(
+                        self._owned(CorporateEventRow, user_id),
+                        CorporateEventRow.dedupe_key.in_(chunk),
+                    )
                 )
             )
-        )
+            found |= self._excluded(user_id, "event", chunk)
+        return found
+
+    def exclude_event(self, user_id: uuid.UUID, row: CorporateEventRow) -> None:
+        """Exclui um evento do arquivo e lembra a chave: importar de novo não o traz."""
+        self._exclude(user_id, "event", row.dedupe_key)
+        self.delete(user_id, row.id)
 
     def add_events(
         self,

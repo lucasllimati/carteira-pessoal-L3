@@ -79,9 +79,14 @@ def login_as(api: TestClient, email: str) -> None:
     assert response.status_code == 201
 
 
-def send(api: TestClient, content: bytes, name: str = "extrato.xlsx") -> dict[str, object]:
+def send(
+    api: TestClient, content: bytes, name: str = "extrato.xlsx", *, restore: bool = False
+) -> dict[str, object]:
     response = api.post(
-        "/imports", files={"file": (name, content, "application/octet-stream")}, headers=WEB
+        "/imports",
+        files={"file": (name, content, "application/octet-stream")},
+        data={"restore_excluded": "true"} if restore else None,
+        headers=WEB,
     )
     assert response.status_code == 201, response.text
     return response.json()  # type: ignore[no-any-return]
@@ -237,10 +242,139 @@ def test_manual_events_follow_the_ledger_rules(api: TestClient) -> None:
     assert api.post("/corporate-events", json=orphan, headers=WEB).status_code == 422
     assert positions(api)["ITSA4"]["quantity"] == "440"
     event_id = created.json()["id"]
-    imported = next(e for e in api.get("/corporate-events").json() if not e["manual"])
-    assert api.delete(f"/corporate-events/{imported['id']}", headers=WEB).status_code == 409
     assert api.delete(f"/corporate-events/{event_id}", headers=WEB).status_code == 204
     assert positions(api)["ITSA4"]["quantity"] == "220"
+
+
+def imported_kinds(api: TestClient) -> list[str]:
+    events = api.get("/corporate-events").json()
+    return sorted(e["kind"] for e in events if not e["manual"])
+
+
+def exclude_event(api: TestClient, kind: str) -> None:
+    event = next(e for e in api.get("/corporate-events").json() if e["kind"] == kind)
+    assert api.delete(f"/corporate-events/{event['id']}", headers=WEB).status_code == 204
+
+
+def test_an_imported_event_can_be_excluded_and_the_same_file_does_not_bring_it_back(
+    api: TestClient,
+) -> None:
+    login_as(api, "ana@example.com")
+    send(api, STATEMENT)
+
+    exclude_event(api, "bonus")
+
+    assert imported_kinds(api) == ["split"]
+    assert positions(api)["ITSA4"]["quantity"] == "200"  # sem os 20 da bonificação
+    again = send(api, STATEMENT)
+    assert (again["already_imported"], again["excluded"]) == (True, 1)
+    assert imported_kinds(api) == ["split"]
+    assert positions(api)["ITSA4"]["quantity"] == "200"
+
+
+def test_an_excluded_event_stays_out_of_a_new_import_until_it_is_asked_back(
+    api: TestClient,
+) -> None:
+    login_as(api, "ana@example.com")
+    first = send(api, STATEMENT)
+    exclude_event(api, "bonus")
+    assert api.delete(f"/imports/{first['import_id']}", headers=WEB).status_code == 204
+
+    second = send(api, STATEMENT)
+
+    assert (second["excluded"], second["duplicates"]) == (1, 0)
+    assert imported_kinds(api) == ["split"]
+    assert positions(api)["ITSA4"]["quantity"] == "200"
+    assert api.delete(f"/imports/{second['import_id']}", headers=WEB).status_code == 204
+    restored = send(api, STATEMENT, restore=True)
+    assert restored["excluded"] == 0
+    assert imported_kinds(api) == ["bonus", "split"]
+    assert positions(api)["ITSA4"]["quantity"] == "220"
+
+
+def test_restoring_brings_an_excluded_event_back_into_the_file_already_imported(
+    api: TestClient,
+) -> None:
+    login_as(api, "ana@example.com")
+    send(api, STATEMENT)
+    [holding] = api.get("/holdings").json()
+    assert api.delete(f"/holdings/{holding['id']}", headers=WEB).status_code == 204
+    exclude_event(api, "bonus")
+
+    restored = send(api, STATEMENT, restore=True)
+
+    assert (restored["already_imported"], restored["inserted"], restored["excluded"]) == (
+        False,
+        1,
+        0,
+    )
+    assert restored["duplicates"] == 0
+    assert imported_kinds(api) == ["bonus", "split"]
+    assert positions(api)["ITSA4"]["quantity"] == "220"
+    assert api.get("/holdings").json() == []  # a renda fixa apagada não volta de carona
+    # Só o evento voltou: nada duplicou e o que já estava no arquivo segue como estava.
+    assert send(api, STATEMENT)["already_imported"] is True
+    assert len(api.get("/trades").json()) == 2
+
+
+def test_an_excluded_event_is_remembered_per_person(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    send(api, STATEMENT)
+    exclude_event(api, "bonus")
+    login_as(api, "bia@example.com")
+
+    result = send(api, STATEMENT)
+
+    assert result["excluded"] == 0
+    assert imported_kinds(api) == ["bonus", "split"]  # a exclusão da Ana não vale para a Bia
+
+
+def test_the_excluded_event_goes_into_the_account_export_as_a_key_only(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    send(api, STATEMENT)
+    exclude_event(api, "bonus")
+
+    [excluded] = api.get("/account/export", headers=WEB).json()["import_exclusions"]
+
+    assert excluded["kind"] == "event"
+    assert "ITSA4" not in str(excluded)  # só a chave, sem ativo nem valor
+
+
+def test_event_exclusions_have_a_ceiling(api: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    login_as(api, "ana@example.com")
+    send(api, STATEMENT)
+    monkeypatch.setattr("carteira.application.corporate_events.MAX_IMPORT_EXCLUSIONS_PER_USER", 0)
+    event = next(e for e in api.get("/corporate-events").json() if e["kind"] == "bonus")
+
+    response = api.delete(f"/corporate-events/{event['id']}", headers=WEB)
+
+    assert response.status_code == 422
+    assert imported_kinds(api) == ["bonus", "split"]  # nada saiu pela metade
+    assert positions(api)["ITSA4"]["quantity"] == "220"
+
+
+def test_excluding_an_event_a_later_sale_needs_is_refused_and_remembers_nothing(
+    api: TestClient,
+) -> None:
+    login_as(api, "ana@example.com")
+    send(api, STATEMENT)
+    sale = {
+        "trade_date": "2026-06-01",
+        "ticker": "ITSA4",
+        "side": "sell",
+        "quantity": "220",
+        "unit_price": "12",
+        "fees": "0",
+        "currency": "BRL",
+    }
+    assert api.post("/trades", json=sale, headers=WEB).status_code == 201
+    event = next(e for e in api.get("/corporate-events").json() if e["kind"] == "bonus")
+
+    response = api.delete(f"/corporate-events/{event['id']}", headers=WEB)
+
+    assert response.status_code == 409
+    assert imported_kinds(api) == ["bonus", "split"]
+    assert send(api, STATEMENT)["excluded"] == 0  # a exclusão que falhou não ficou lembrada
 
 
 def test_imported_fixed_income_entries_leave_only_by_undoing_the_import(api: TestClient) -> None:
@@ -265,6 +399,12 @@ def test_users_never_see_or_touch_each_others_events(api: TestClient) -> None:
     assert api.put(f"/corporate-events/{event_id}/cost", json=cost, headers=WEB).status_code == 404
     assert api.delete(f"/corporate-events/{event_id}", headers=WEB).status_code == 404
     assert api.delete("/corporate-events/123", headers=WEB).status_code == 404
+    # O 404 da Bia não deixa chave lembrada para a Ana.
+    api.cookies.clear()
+    login = {"email": "ana@example.com", "password": PASSWORD}
+    assert api.post("/auth/login", json=login, headers=WEB).status_code == 200
+    assert send(api, STATEMENT)["excluded"] == 0
+    assert imported_kinds(api) == ["bonus", "split"]
 
 
 def test_event_routes_require_login_and_the_web_header(api: TestClient) -> None:

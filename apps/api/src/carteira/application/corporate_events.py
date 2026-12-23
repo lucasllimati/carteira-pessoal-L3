@@ -5,8 +5,10 @@
   inclusive importado: o extrato não traz esse valor, então informar só completa o
   lançamento (o PM continua derivado do ledger). A chave de deduplicação não inclui
   o custo, então reimportar o extrato não duplica o evento.
-- Excluir só vale para eventos manuais; toda mudança trava o usuário, revalida o
-  ledger inteiro e vai para a auditoria (ativo e tipo, sem valores).
+- Excluir vale para todos. O manual some; o do extrato deixa a chave lembrada
+  (`import_exclusions`), então importar de novo, ou outro arquivo com a mesma linha, não o
+  traz de volta. Toda mudança trava o usuário, revalida o ledger inteiro e vai para a
+  auditoria (ativo e tipo, sem valores).
 """
 
 import uuid
@@ -21,7 +23,12 @@ from carteira.adapters.persistence.repositories import (
 )
 from carteira.application.asset_settings import forget_orphans
 from carteira.application.dedupe import event_fields, first_free_key
-from carteira.application.limits import MAX_EVENTS_PER_USER, check_event_ranges, require_room
+from carteira.application.limits import (
+    MAX_EVENTS_PER_USER,
+    MAX_IMPORT_EXCLUSIONS_PER_USER,
+    check_event_ranges,
+    require_room,
+)
 from carteira.application.revalidate import revalidate
 from carteira.domain.errors import DomainError, InvalidTransactionError
 from carteira.domain.ledger import COST_BEARING_EVENTS, CorporateEvent, CorporateEventKind
@@ -37,10 +44,6 @@ EVENT_LABEL = {
 
 class EventNotFoundError(DomainError):
     """Evento inexistente ou de outro usuário."""
-
-
-class ImportedEventError(DomainError):
-    """Evento importado: sai desfazendo a importação."""
 
 
 class EventInUseError(DomainError):
@@ -134,11 +137,14 @@ def delete_event(
     row = repo.get(user_id, event_id)
     if row is None:
         raise EventNotFoundError("Evento não encontrado.")
-    if row.import_id is not None:
-        raise ImportedEventError("Eventos importados só saem desfazendo a importação, em Importar.")
     summary = _summary(to_corporate_event(row))
     ticker = row.ticker  # código de hoje, guardado antes de apagar
-    repo.delete(user_id, event_id)
+    if row.import_id is None:
+        repo.delete(user_id, event_id)
+    else:
+        require_room(ledger_repo.count_exclusions(user_id), 1, MAX_IMPORT_EXCLUSIONS_PER_USER)
+        repo.exclude_event(user_id, row)
+        summary += " (do arquivo)"
     try:
         revalidate(ledger_repo, user_id, {ticker})
     except DomainError:

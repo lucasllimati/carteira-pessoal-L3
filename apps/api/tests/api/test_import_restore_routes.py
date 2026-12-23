@@ -184,6 +184,75 @@ def test_a_restored_line_that_does_not_fit_stays_excluded(api: TestClient) -> No
     assert len(result["rejected"]) == 1  # type: ignore[arg-type]
 
 
+def test_a_restored_event_that_does_not_fit_stays_excluded(api: TestClient) -> None:
+    """Bonificação sem a posição que a sustenta é recusada: continua na lista de excluídas."""
+    sign_up(api)
+    buy = ["Credito", "12/01/2026", "Transferência - Liquidação", "ITSA4 - ITAUSA", "CORRETORA"]
+    bonus = ["Credito", "12/04/2026", "Bonificação em Ativos", "ITSA4 - ITAUSA", "CORRETORA"]
+    first = send(api, statement([*buy, 100, 10, 1000], [*bonus, 20, "-", "-"]), name="a.xlsx")
+    [event] = api.get("/corporate-events", headers=WEB).json()
+    assert api.delete(f"/corporate-events/{event['id']}", headers=WEB).status_code == 204
+    assert api.delete(f"/imports/{first['import_id']}", headers=WEB).status_code == 204
+
+    result = send(api, statement([*bonus, 20, "-", "-"]), name="b.xlsx", restore=True)
+
+    assert (result["inserted"], result["excluded"], result["duplicates"]) == (0, 1, 0)
+    assert len(result["rejected"]) == 1  # type: ignore[arg-type]
+    assert api.get("/corporate-events", headers=WEB).json() == []
+
+
+BONUS = [
+    "Credito",
+    "12/04/2026",
+    "Bonificação em Ativos",
+    "ITSA4 - ITAUSA",
+    "CORRETORA",
+    20,
+    "-",
+    "-",
+]
+
+
+def event_ids(api: TestClient, portfolio: str | None = None) -> list[str]:
+    headers = {**WEB, **({"X-Carteira-Portfolio": portfolio} if portfolio else {})}
+    return [e["id"] for e in api.get("/corporate-events", headers=headers).json()]
+
+
+@pytest.mark.parametrize("which", [0, 1])
+def test_restoring_one_of_two_identical_events_brings_exactly_it_back(
+    api: TestClient, which: int
+) -> None:
+    """Dois eventos iguais no arquivo (chaves de ocorrência 1 e 2): o que foi excluído volta,
+    seja qual for, e o outro não conta duas vezes."""
+    sign_up(api)
+    content = statement(settled_buy("12/01/2026"), BONUS, BONUS)
+    send(api, content, name="m.xlsx")
+    ids = event_ids(api)
+    assert len(ids) == 2
+    assert api.delete(f"/corporate-events/{ids[which]}", headers=WEB).status_code == 204
+
+    result = send(api, content, name="m.xlsx", restore=True)
+
+    assert (result["inserted"], result["excluded"], result["duplicates"]) == (1, 0, 0)
+    assert len(event_ids(api)) == 2
+
+
+def test_an_excluded_event_is_remembered_only_in_its_own_portfolio(api: TestClient) -> None:
+    sign_up(api)
+    content = statement(settled_buy("12/01/2026"), BONUS)
+    send(api, content, name="m.xlsx")
+    [event] = event_ids(api)
+    assert api.delete(f"/corporate-events/{event}", headers=WEB).status_code == 204
+    other = api.post("/portfolios", json={"name": "Acompanhamento"}, headers=WEB).json()["id"]
+
+    result = send(api, content, name="m.xlsx", portfolio=other)
+
+    assert result["excluded"] == 0
+    assert len(event_ids(api, other)) == 1
+    assert event_ids(api) == []  # a principal segue sem o evento
+    assert send(api, content, name="m.xlsx")["excluded"] == 1
+
+
 def test_restoring_touches_only_this_person_and_portfolio(api: TestClient) -> None:
     sign_up(api)
     send(api)

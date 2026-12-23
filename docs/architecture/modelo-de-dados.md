@@ -299,19 +299,19 @@ Data de aprovação de cada JCP no anúncio público da B3 (desde a 0053, dúvid
 
 ## `import_exclusions`
 
-Linha de arquivo (negociação ou provento) que a pessoa excluiu (desde a 0019): importar de novo, ou outro arquivo com a mesma linha, não a traz de volta. Só a chave, sem ativo nem valor.
+Linha de arquivo (negociação, provento ou evento da B3) que a pessoa excluiu (desde a 0019; evento desde a 0063): importar de novo, ou outro arquivo com a mesma linha, não a traz de volta. Só a chave, sem ativo nem valor.
 
 | Coluna | Tipo | Nulo | PII | Descrição |
 | --- | --- | --- | --- | --- |
 | id | UUID | não | P3 | Identificador |
 | user_id | UUID | não | P3 | Dono (FK, cascade; índice) |
 | portfolio_id | UUID | não | P3 | Carteira (FK composta com `user_id`, cascade) |
-| kind | VARCHAR(6) | não | P3 | `trade` ou `income` (check) |
-| dedupe_key | VARCHAR(64) | não | P3 | A chave da linha excluída (`trades.dedupe_key` ou `income_events.dedupe_key`) |
+| kind | VARCHAR(6) | não | P3 | `trade`, `income` ou `event` (check) |
+| dedupe_key | VARCHAR(64) | não | P3 | A chave da linha excluída (`trades.dedupe_key`, `income_events.dedupe_key` ou `corporate_events.dedupe_key`) |
 | created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
 
 - **Únicos:** `uq_import_exclusions__portfolio_id_kind_dedupe_key`
-- **Uso:** `existing_keys` de negociações e de proventos inclui as chaves excluídas, então a importação as pula sem mudar o resto do fluxo; `count_excluded` conta quantas linhas do arquivo foram puladas assim, e o resultado ganha um aviso em `notes`. Desfazer a importação não as apaga.
+- **Uso:** `existing_keys` de negociações, de proventos e de eventos inclui as chaves excluídas, então a importação as pula sem mudar o resto do fluxo; `count_excluded` conta quantas linhas do arquivo foram puladas assim, e o resultado ganha um aviso em `notes`. Desfazer a importação não as apaga.
 - **LGPD:** na exportação v14 (carteira, tipo, chave e data); apagar a conta ou a carteira apaga (cascade). O downgrade da 0019 só esquece as chaves (as linhas já tinham saído).
 
 ## `brokerage_notes`
