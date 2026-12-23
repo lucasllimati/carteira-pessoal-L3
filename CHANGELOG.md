@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.112.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.111.0...v1.112.0) (2026-12-23)
+
+
+### Features
+
+* **asset:** add a month-by-month quantity history card to the asset page ([e135a29](https://github.com/lucasllimati/carteira-pessoal-L3/commit/e135a295df90461e501dbfcf81f7e1b39e4f9999))
+* **ativo:** quantidade ao longo do tempo, mês a mês ([b7c1d31](https://github.com/lucasllimati/carteira-pessoal-L3/commit/b7c1d31a5ab9f8eec0f9b24c28470d4dd9fede61))
+
+
+### Bug Fixes
+
+* **ux:** frases claras na atividade recente e plural correto ([307ff95](https://github.com/lucasllimati/carteira-pessoal-L3/commit/307ff95d4547140eb7d684783895ce3fb625c1c1))
+* **ux:** plain-language activity labels and correct plurals ([ae2f9ae](https://github.com/lucasllimati/carteira-pessoal-L3/commit/ae2f9aefd81fa706dd815632ab54ce5241ea6720))
+
 ## [1.111.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.110.0...v1.111.0) (2026-12-23)
 
 
