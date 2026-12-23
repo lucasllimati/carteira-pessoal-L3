@@ -9,7 +9,8 @@ nova sem a dependência quebra aqui, em vez de depender de alguém lembrar de p�
 import base64
 from pathlib import Path
 
-from fastapi import Depends, FastAPI
+import pytest
+from fastapi import Depends, FastAPI, HTTPException
 
 from carteira.api.deps import require_web_client
 from carteira.api.main import create_app
@@ -37,10 +38,10 @@ def mutating_operations(app: FastAPI) -> dict[tuple[str, str], bool]:
     return result
 
 
-def real_app() -> FastAPI:
+def real_app(env: AppEnv = AppEnv.LOCAL) -> FastAPI:
     settings = Settings(
         _env_file=None,
-        app_env=AppEnv.LOCAL,
+        app_env=env,
         app_master_key=base64.b64encode(b"k" * 32).decode(),
         app_session_secret="s" * 32,
         postgres_password="db-password",
@@ -48,10 +49,12 @@ def real_app() -> FastAPI:
     return create_app(settings)
 
 
-def test_every_route_that_changes_data_requires_the_web_client_header() -> None:
+@pytest.mark.parametrize("env", [AppEnv.LOCAL, AppEnv.PROD])
+def test_every_route_that_changes_data_requires_the_web_client_header(env: AppEnv) -> None:
+    """Local e produção montam rotas diferentes (a de depuração do portfólio só no local)."""
     missing = sorted(
         f"{method} {path}"
-        for (method, path), protected in mutating_operations(real_app()).items()
+        for (method, path), protected in mutating_operations(real_app(env)).items()
         if not protected and (method, path) not in EXEMPT
     )
 
@@ -67,14 +70,26 @@ def test_the_walk_actually_sees_the_mutating_routes() -> None:
 
 
 def test_no_route_hides_from_the_openapi_schema() -> None:
-    """Rota fora do OpenAPI escaparia da checagem acima."""
+    """Rota fora do OpenAPI (ou que não é HTTP comum) escaparia da checagem acima."""
+    tokens = ("include_in_schema", "add_route(", "add_websocket_route", ".websocket(", ".mount(")
     offenders = sorted(
-        str(path.relative_to(SRC))
+        f"{path.relative_to(SRC)}: {token}"
         for path in SRC.rglob("*.py")
-        if "include_in_schema" in path.read_text(encoding="utf-8")
+        for token in tokens
+        if token in path.read_text(encoding="utf-8")
     )
 
     assert offenders == []
+
+
+def test_only_known_kinds_of_route_are_mounted_and_plain_routes_are_read_only() -> None:
+    """Nada de `Mount`, WebSocket ou `Route` que altere dados fora do OpenAPI."""
+    kinds = {type(route).__name__ for route in real_app().routes}
+
+    assert kinds <= {"APIRoute", "Route", "_IncludedRouter"}
+    for route in real_app().routes:
+        if type(route).__name__ == "Route":
+            assert set(route.methods or ()) <= {"GET", "HEAD"}  # type: ignore[attr-defined]
 
 
 def test_exemptions_still_exist_and_still_lack_the_header() -> None:
@@ -100,3 +115,29 @@ def test_the_check_catches_a_route_without_the_header() -> None:
     def read() -> None: ...
 
     assert mutating_operations(toy) == {("POST", "/safe"): True, ("DELETE", "/forgot"): False}
+
+
+@pytest.mark.parametrize(
+    ("client", "fetch_site", "allowed"),
+    [
+        ("web", None, True),
+        ("web", "same-origin", True),
+        ("web", "same-site", True),
+        ("web", "none", True),
+        ("web", "cross-site", False),
+        (None, None, False),
+        ("", None, False),
+        ("mobile", None, False),
+        ("WEB", None, False),
+    ],
+)
+def test_require_web_client_itself_refuses_what_it_should(
+    client: str | None, fetch_site: str | None, allowed: bool
+) -> None:
+    """O OpenAPI só prova que o header está declarado; aqui está o que a dependência faz."""
+    if allowed:
+        assert require_web_client(client, fetch_site) is None
+    else:
+        with pytest.raises(HTTPException) as caught:
+            require_web_client(client, fetch_site)
+        assert caught.value.status_code == 403

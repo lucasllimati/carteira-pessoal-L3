@@ -14,6 +14,6 @@ description: Cria um endpoint da API FastAPI com schema Pydantic, caso de uso, a
    - validação (422);
    - **isolamento**: usuário B não lê/altera/apaga recurso de A (404);
    - sem autenticação → 401.
-6. Mutação: proteção CSRF e, se aplicável, rate limit.
+6. Mutação: proteção CSRF e, se aplicável, rate limit. Efeito colateral é POST/PUT/PATCH/DELETE, nunca GET; `tests/test_csrf_coverage.py` reprova mutação sem o header `x-carteira-client`.
 7. Regenere o cliente do frontend a partir do OpenAPI (`pnpm --filter @carteira/web gen:api`, quando existir).
 8. Rode `/security-check` se a rota recebe upload, arquivo ou dado sensível.
