@@ -16,12 +16,13 @@
 """
 
 import uuid
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
 
 from carteira.domain.calendar import YearMonth
+from carteira.domain.finance.nearest import nearest
 
 MAX_EVERY = 60
 TOLERANCE = Decimal("0.30")
@@ -77,13 +78,31 @@ def match_realized(
     expected: Sequence[Expected], spent: Sequence[Spending]
 ) -> dict[uuid.UUID, uuid.UUID]:
     """Ocorrência → gasto que a realizou. Os pares mais próximos primeiro; cada gasto e
-    cada ocorrência entram em um par só."""
-    pairs = sorted(
-        (abs(s.amount - e.amount), i, j)
-        for i, e in enumerate(expected)
-        for j, s in enumerate(spent)
-        if s.category_id == e.category_id and abs(s.amount - e.amount) <= e.amount * TOLERANCE
-    )
+    cada ocorrência entram em um par só.
+
+    Não monta todos os pares (previsões vezes gastos do mês): cada ocorrência só precisa dos
+    gastos da sua categoria mais perto dela, tantos quanto as ocorrências da categoria, porque
+    as outras tomam no máximo um gasto cada. O resultado é o mesmo, e o custo fica em ordenar os
+    gastos (50 mil gastos parecidos contra 500 previsões deixam de ser 25 milhões de pares)."""
+    groups: defaultdict[uuid.UUID, list[tuple[Decimal, int]]] = defaultdict(list)
+    for j, item in enumerate(spent):
+        groups[item.category_id].append((item.amount, j))
+    sorted_groups = {
+        category_id: ([amount for amount, _ in rows], [j for _, j in rows])
+        for category_id, rows in (
+            (category_id, sorted(rows)) for category_id, rows in groups.items()
+        )
+    }
+    competing = Counter(e.category_id for e in expected)
+    pairs: list[tuple[Decimal, int, int]] = []
+    for i, e in enumerate(expected):
+        group = sorted_groups.get(e.category_id)
+        if group is None:
+            continue
+        amounts, indexes = group
+        found = nearest(amounts, indexes, e.amount, e.amount * TOLERANCE, competing[e.category_id])
+        pairs.extend((dist, i, j) for dist, j in found)
+    pairs.sort()
     matched: dict[uuid.UUID, uuid.UUID] = {}
     used: set[int] = set()
     for _, i, j in pairs:
@@ -98,20 +117,9 @@ def cover(
     expected: Sequence[Expected], recurring: Sequence[Spending]
 ) -> dict[uuid.UUID, uuid.UUID]:
     """Previsão → gasto recorrente que a cobre, com a mesma regra de `match_realized`
-    (categoria igual, até 30% de diferença, os pares mais próximos primeiro, um para um).
-    Separa por categoria antes de comparar: o resultado é o mesmo e o custo é a soma dos
-    produtos de cada categoria, não o produto de todas as previsões por todos os recorrentes."""
-    entries: defaultdict[uuid.UUID, list[Spending]] = defaultdict(list)
-    for item in recurring:
-        entries[item.category_id].append(item)
-    forecasts: defaultdict[uuid.UUID, list[Expected]] = defaultdict(list)
-    for planned in expected:
-        forecasts[planned.category_id].append(planned)
-    covered: dict[uuid.UUID, uuid.UUID] = {}
-    for category_id, items in forecasts.items():
-        if category_id in entries:
-            covered.update(match_realized(items, entries[category_id]))
-    return covered
+    (categoria igual, até 30% de diferença, os pares mais próximos primeiro, um para um): é o
+    mesmo pareamento, só que os "gastos" são os recorrentes do mês."""
+    return match_realized(expected, recurring)
 
 
 @dataclass(frozen=True, slots=True)
