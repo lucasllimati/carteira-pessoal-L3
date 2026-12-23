@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.106.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.105.1...v1.106.0) (2026-12-23)
+
+
+### Features
+
+* **finance:** gráfico dos 12 meses dividido em com e sem orçamento ([c569685](https://github.com/lucasllimati/carteira-pessoal-L3/commit/c5696852d6a6ea1e0bde91af8ea1d5ccbfd91569))
+* **finance:** split the 12-month chart columns into with and without budget ([7d98f83](https://github.com/lucasllimati/carteira-pessoal-L3/commit/7d98f8341377e2829eb797f8742c294094e77bb1))
+
 ## [1.105.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.105.0...v1.105.1) (2026-12-23)
 
 
