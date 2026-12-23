@@ -667,14 +667,15 @@ class JcpApprovalRow(_Timestamps, Base):
 
 
 class ImportExclusionRow(_Timestamps, Base):
-    """Linha de arquivo que a pessoa excluiu (negociação ou provento): importar de novo,
-    ou outro arquivo com a mesma linha, não a traz de volta. Só a chave (hash), sem valor."""
+    """Linha de arquivo que a pessoa excluiu (negociação, provento ou evento): importar de
+    novo, ou outro arquivo com a mesma linha, não a traz de volta. Só a chave (hash), sem
+    valor."""
 
     __tablename__ = "import_exclusions"
     __table_args__ = (
         UniqueConstraint("portfolio_id", "kind", "dedupe_key"),
         Index(None, "user_id"),
-        CheckConstraint("kind IN ('trade', 'income')", name="kind_valid"),
+        CheckConstraint("kind IN ('trade', 'income', 'event')", name="kind_valid"),
         ForeignKeyConstraint(
             ["user_id", "portfolio_id"], ["portfolios.user_id", "portfolios.id"], ondelete="CASCADE"
         ),

@@ -528,6 +528,46 @@ def test_a_trade_needs_a_known_currency(engine: Engine) -> None:
         )
 
 
+def _exclusion(connection: Connection, user_id: object, portfolio_id: object, kind: str) -> None:
+    connection.execute(
+        text(
+            "INSERT INTO import_exclusions (id, user_id, portfolio_id, kind, dedupe_key) "
+            "VALUES (gen_random_uuid(), :u, :p, :k, :key)"
+        ),
+        {"u": user_id, "p": portfolio_id, "k": kind, "key": f"chave-{kind}"},
+    )
+
+
+def test_an_exclusion_is_a_trade_an_income_or_an_event(engine: Engine) -> None:
+    """0063: `import_exclusions.kind` aceita evento e segue recusando o resto."""
+    with engine.begin() as connection:
+        user_id, main, _ = _two_portfolios(connection, "exclusao-tipos@exemplo.com")
+        for kind in ("trade", "income", "event"):
+            _exclusion(connection, user_id, main, kind)
+
+    with pytest.raises(IntegrityError), engine.begin() as connection:
+        _exclusion(connection, user_id, main, "other")
+
+
+def test_downgrade_forgets_the_excluded_events_and_keeps_the_rest(
+    migrations: Config, engine: Engine
+) -> None:
+    """0063: o check antigo não aceita `event`; as chaves de evento saem, as outras ficam."""
+    with engine.begin() as connection:
+        user_id, main, _ = _two_portfolios(connection, "exclusao-volta@exemplo.com")
+        for kind in ("trade", "event"):
+            _exclusion(connection, user_id, main, kind)
+
+    command.downgrade(migrations, "0062")
+
+    with engine.connect() as connection:
+        kinds = connection.scalars(
+            text("SELECT kind FROM import_exclusions WHERE user_id = :u"), {"u": user_id}
+        ).all()
+    assert kinds == ["trade"]
+    command.upgrade(migrations, "head")
+
+
 def _income_sql(per_share: str, origin: str, ex_date: str, quantity: str, key: str) -> str:
     return (  # valores fixos do próprio teste, nunca de fora
         "INSERT INTO income_events (id, user_id, portfolio_id, ticker, kind, pay_date, "  # noqa: S608

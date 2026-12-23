@@ -6,16 +6,18 @@ import { useState } from "react";
 import * as api from "@/lib/api";
 import type { CorporateEventItem, CorporateEventKind } from "@/lib/api";
 import type { CurrencyCode } from "@/lib/format";
+import { eventDeleteNote, eventDeleteQuestion } from "@/lib/event-delete";
 import { formatDate, formatMoney, formatQuantity } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
 import { count } from "@/lib/plural";
+import { deleteAndRefresh } from "@/lib/trade-delete";
 
 import { LoadError } from "./load-error";
 import { Modal } from "./modal";
 import { ShowMore } from "./show-more";
 import { FIELD, LABEL, PRIMARY } from "./trade-form";
 import { useResource } from "./use-resource";
-import { BTN_SECONDARY } from "./ui";
+import { BTN_SECONDARY, ROW_QUIET } from "./ui";
 import { Pulse } from "@/components/card";
 
 export const EVENT_LABEL: Record<CorporateEventKind, string> = {
@@ -97,12 +99,11 @@ export function EventsSection({
             onCost={setCosting}
             onDelete={async (event) => {
               setError(null);
-              try {
-                await api.deleteCorporateEvent(event.id);
-                await changed();
-              } catch (err) {
-                setError(err instanceof Error ? err.message : "Não foi possível excluir.");
-              }
+              const outcome = await deleteAndRefresh(
+                () => api.deleteCorporateEvent(event.id),
+                changed,
+              );
+              if (!outcome.ok) setError(outcome.message);
             }}
           />
         ))}
@@ -186,20 +187,19 @@ function EventList({
                 </button>
               )
             ) : null}
-            {event.manual && (
-              <button
-                type="button"
-                aria-label={`Excluir ${EVENT_LABEL[event.kind].toLowerCase()} de ${event.ticker}`}
-                onClick={() => {
-                  void ask("Excluir este evento?", { confirmLabel: "Excluir" }).then((yes) => {
-                    if (yes) void onDelete(event);
-                  });
-                }}
-                className="text-muted hover:text-loss focus-visible:outline-brand rounded-full px-2 py-1 text-xs font-semibold focus-visible:outline-2"
-              >
-                Excluir
-              </button>
-            )}
+            <button
+              type="button"
+              aria-label={`Excluir ${EVENT_LABEL[event.kind].toLowerCase()} de ${event.ticker} em ${formatDate(event.event_date)}`}
+              onClick={() => {
+                const text = `${eventDeleteQuestion(event)} ${eventDeleteNote(event)}`;
+                void ask(text, { confirmLabel: "Excluir", title: "Excluir evento" }).then((yes) => {
+                  if (yes) void onDelete(event);
+                });
+              }}
+              className={ROW_QUIET}
+            >
+              Excluir
+            </button>
           </li>
         ))}
       </ul>

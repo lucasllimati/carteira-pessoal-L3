@@ -7,7 +7,7 @@
 ## Como está hoje
 
 - **Manuais:** lançamentos e proventos feitos à mão podem ser editados e excluídos.
-- **Importados:** os que vieram de arquivo (Excel de Negociação ou Movimentação da B3, modelo CSV) só saem desfazendo a importação inteira (409 "Lançamentos importados só saem desfazendo a importação").
+- **Importados:** os que vieram de arquivo (Excel de Negociação ou Movimentação da B3, modelo CSV) só saem desfazendo a importação inteira (409 "Lançamentos importados só saem desfazendo a importação"). Depois deste plano, negociação, provento e evento (2026-12-23, abaixo) saem um a um; só a renda fixa importada segue assim.
 - **Importar de novo:** não duplica, pela `dedupe_key` de cada linha e pelo hash do arquivo.
 
 ## Desenho
@@ -48,7 +48,7 @@ Eventos corporativos importados (desdobro, bonificação) e investimentos por va
 
 - **Migração 0019:**
   - `trades.edited_at` e `income_events.edited_at` (`TIMESTAMPTZ`, nulo);
-  - tabela `import_exclusions` (`user_id`, `portfolio_id`, `kind` em `trade` ou `income`, `dedupe_key`), único por `(portfolio_id, kind, dedupe_key)`, com FK composta para a carteira em cascata.
+  - tabela `import_exclusions` (`user_id`, `portfolio_id`, `kind` em `trade`, `income` ou, desde a migração 0063, `event`; `dedupe_key`), único por `(portfolio_id, kind, dedupe_key)`, com FK composta para a carteira em cascata.
 - **Importação:** `existing_keys` dos lançamentos e dos proventos passa a incluir as chaves excluídas. Assim a importação as pula sem mudar o resto do fluxo.
 - **Exportação v14:** `edited_at` em cada linha e as exclusões (tipo e chave).
 
@@ -76,3 +76,5 @@ Eventos corporativos importados (desdobro, bonificação) e investimentos por va
 - **Teto:** no máximo 100 mil linhas excluídas por pessoa (422).
 - **Ocultar valores:** com o olho fechado, editar pede para mostrar os valores antes.
 - **Desfazer a importação** apaga as linhas corrigidas dela e mantém as chaves excluídas.
+- **Eventos da B3 (2026-12-23):** o evento importado (desdobro, grupamento, bonificação, subscrição) também sai um a um (`DELETE /corporate-events/{id}`, antes 409). A chave fica em `import_exclusions` (`kind` `event`, migração 0063) e conta no teto de 100 mil exclusões; importar de novo, ou outro arquivo com o mesmo evento, não o traz de volta, e "Trazer de volta" o devolve (no arquivo já importado, só ele entra). O evento de que uma venda posterior depende segue 409.
+- **Limite dos eventos (2026-12-23):** não há comparação entre fontes para eventos (só para negociações). Se a pessoa exclui o evento do arquivo, lança o mesmo à mão e depois usa "Trazer de volta", o evento entra em dobro; a nota de confirmação diz como trazer de volta e que o custo informado se perde, para evitar o caso.
