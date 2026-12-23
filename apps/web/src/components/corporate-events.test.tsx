@@ -51,6 +51,16 @@ describe("EventsSection", () => {
     expect(html).toContain("lançado à mão");
   });
 
+  it("oferece editar em todo evento, com o nome acessível por tipo, ativo e data", () => {
+    const html = render([
+      event(),
+      event({ id: "e2", kind: "bonus", ticker: "ITSA4", manual: true, import_file_name: null }),
+    ]);
+
+    expect(html).toContain('aria-label="Editar subscrição de BBAS3 em 29/05/2025"');
+    expect(html).toContain('aria-label="Editar bonificação de ITSA4 em 29/05/2025"');
+  });
+
   it("dois eventos do mesmo tipo e ativo em datas diferentes têm nomes diferentes", () => {
     const html = render([
       event({ id: "e1", event_date: "2025-05-29" }),
@@ -66,5 +76,6 @@ describe("EventsSection", () => {
 
     expect(html).toContain("Nenhum evento.");
     expect(html).not.toContain("Excluir");
+    expect(html).not.toContain("Editar subscrição");
   });
 });

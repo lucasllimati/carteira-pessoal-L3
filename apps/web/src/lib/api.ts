@@ -2237,6 +2237,12 @@ export type CorporateEventInput = {
 export const listCorporateEvents = () => request<CorporateEventItem[]>("/corporate-events");
 export const createCorporateEvent = (input: CorporateEventInput) =>
   postJson<{ id: string }>("/corporate-events", input);
+export const updateCorporateEvent = (id: string, input: CorporateEventInput) =>
+  request<{ id: string }>(`/corporate-events/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    body: JSON.stringify(input),
+    headers: { "Content-Type": "application/json" },
+  });
 export const setEventCost = (id: string, unitCost: string | null) =>
   request<void>(`/corporate-events/${encodeURIComponent(id)}/cost`, {
     method: "PUT",

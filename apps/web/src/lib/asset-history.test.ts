@@ -4,7 +4,8 @@ import type { AssetHistoryRow } from "./api";
 import {
   countHistory,
   filterHistory,
-  fixLink,
+  editKind,
+  editNoun,
   historyKindText,
   historySourceText,
   incomeMismatch,
@@ -59,10 +60,20 @@ describe("histórico do ativo", () => {
     expect(incomeMismatch(row)).toBe(false);
   });
 
-  it("leva cada linha para onde se corrige", () => {
-    expect(fixLink(row)).toBeNull();
-    expect(fixLink({ ...row, kind: "bonus" })).toBe("/lancamentos#eventos");
-    expect(fixLink(income)).toBe("/proventos");
+  it("o botão de editar chama a linha pelo nome comum, não pela sigla", () => {
+    expect(editNoun(row)).toBe("compra");
+    expect(editNoun({ ...row, kind: "sell" })).toBe("venda");
+    expect(editNoun({ ...row, kind: "reverse_split" })).toBe("grupamento");
+    expect(editNoun({ ...income, income_kind: "jcp" })).toBe("provento");
+  });
+
+  it("cada linha abre o formulário do seu tipo, sem sair da tela", () => {
+    expect(editKind(row)).toBe("trade");
+    expect(editKind({ ...row, kind: "sell" })).toBe("trade");
+    expect(editKind(income)).toBe("income");
+    for (const kind of ["split", "reverse_split", "bonus", "subscription"] as const) {
+      expect(editKind({ ...row, kind })).toBe("event");
+    }
   });
 });
 

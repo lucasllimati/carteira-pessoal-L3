@@ -240,6 +240,9 @@ def test_items_of_one_portfolio_are_404_from_another_of_the_same_person(
         "trade": api.delete(f"/trades/{trade}", headers=second).status_code,
         "income": api.delete(f"/income/{income}", headers=second).status_code,
         "event": api.delete(f"/corporate-events/{event}", headers=second).status_code,
+        "event_edit": api.put(
+            f"/corporate-events/{event}", json={**EVENT, "quantity": "3"}, headers=second
+        ).status_code,
         "holding": api.get(f"/holdings/{holding}", headers=second).status_code,
         "holding_delete": api.delete(f"/holdings/{holding}", headers=second).status_code,
         "entry": api.delete(f"/holdings/{holding}/entries/{entry}", headers=second).status_code,
@@ -248,6 +251,8 @@ def test_items_of_one_portfolio_are_404_from_another_of_the_same_person(
     assert attempts == dict.fromkeys(attempts, 404)
     assert api.get(f"/holdings/{holding}", headers=WEB).status_code == 200
     assert tickers(api, WEB) == ["ITSA4"]
+    [kept] = api.get("/corporate-events", headers=WEB).json()
+    assert kept["quantity"] == "2"
 
 
 def test_a_sale_in_the_main_portfolio_shows_up_in_the_tax(api: TestClient) -> None:

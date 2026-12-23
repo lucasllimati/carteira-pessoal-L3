@@ -102,8 +102,9 @@ export function initialValues(event: api.IncomeEventItem | null): Values {
 }
 
 /** Registro manual de provento, por cota (o total segue as cotas da carteira na data com)
- * ou pelo total que caiu na conta, ou correção de um provento salvo (`event`). O do
- * extrato fica sempre pelo total recebido. */
+ * ou pelo total que caiu na conta, ou edição de um provento salvo (`event`), manual ou do
+ * extrato (o do extrato fica sempre pelo total recebido). A data com é opcional no total:
+ * se for informada, a conferência de quantidade passa a olhar a posição desse dia. */
 export function IncomeForm({
   event: saved = null,
   onSaved,
@@ -237,6 +238,23 @@ export function IncomeForm({
           Data do pagamento
           <input type="date" value={values.pay_date} onChange={set("pay_date")} className={FIELD} />
         </label>
+        {!perShare && (
+          <label className={LABEL}>
+            Data com (opcional)
+            <input
+              type="date"
+              value={values.ex_date}
+              max={values.pay_date || undefined}
+              onChange={set("ex_date")}
+              aria-describedby="income-ex-date-hint"
+              className={FIELD}
+            />
+            <span id="income-ex-date-hint" className="text-muted text-xs font-normal">
+              O último dia em que quem tinha o ativo recebia. Se informar, a conferência usa as
+              cotas que você tinha nesse dia, e não as do dia do pagamento.
+            </span>
+          </label>
+        )}
         <label className={LABEL}>
           Moeda
           <select value={values.currency} onChange={set("currency")} className={FIELD}>
@@ -263,20 +281,11 @@ export function IncomeForm({
         </label>
       )}
       {!perShare && (
-        <details className="group text-sm">
+        <details className="group text-sm" open={saved !== null && values.quantity !== ""}>
           <summary className="text-brand cursor-pointer font-medium">
             Mais detalhes (opcional)
           </summary>
           <div className="mt-3 grid gap-4 sm:grid-cols-2">
-            <label className={LABEL}>
-              Data com
-              <input
-                type="date"
-                value={values.ex_date}
-                onChange={set("ex_date")}
-                className={FIELD}
-              />
-            </label>
             <label className={LABEL}>
               Quantidade que rendeu
               <input

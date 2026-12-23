@@ -44,10 +44,17 @@ export function incomeMismatch(row: AssetHistoryRow): boolean {
   );
 }
 
-/** Negociações abrem o formulário; eventos e proventos, a tela onde se corrigem. */
-export function fixLink(row: AssetHistoryRow): string | null {
-  if (row.kind === "buy" || row.kind === "sell") return null;
-  return row.kind === "income" ? "/proventos" : "/lancamentos#eventos";
+/** Como a linha se chama no "Editar": "compra", "venda", "provento", "desdobramento"... */
+export function editNoun(row: AssetHistoryRow): string {
+  return row.kind === "income" ? "provento" : KIND[row.kind].toLowerCase();
+}
+
+/** O que o "Editar" de uma linha abre: o formulário de compra e venda, o de provento ou o de evento. */
+export type EditKind = "trade" | "income" | "event";
+
+export function editKind(row: AssetHistoryRow): EditKind {
+  if (row.kind === "buy" || row.kind === "sell") return "trade";
+  return row.kind === "income" ? "income" : "event";
 }
 
 /** Os botões de filtro do histórico; "event" junta desdobramento, grupamento e bonificação. */

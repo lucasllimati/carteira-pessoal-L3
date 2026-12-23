@@ -15,7 +15,7 @@ import { deleteAndRefresh } from "@/lib/trade-delete";
 import { LoadError } from "./load-error";
 import { Modal } from "./modal";
 import { ShowMore } from "./show-more";
-import { FIELD, LABEL, PRIMARY } from "./trade-form";
+import { FIELD, ImportedNote, LABEL, PRIMARY, toField } from "./trade-form";
 import { useResource } from "./use-resource";
 import { BTN_SECONDARY, ROW_QUIET } from "./ui";
 import { Pulse } from "@/components/card";
@@ -37,7 +37,7 @@ const QUANTITY_HELP: Record<CorporateEventKind, string> = {
 const COST_HELP =
   "Bonificação: o valor por ação que a empresa informa no aviso aos acionistas. Subscrição: o preço pago por ação ou cota.";
 
-/** Eventos da B3 em Lançamentos: lista, custo pendente e cadastro manual. */
+/** Eventos da B3 em Lançamentos: lista, custo pendente, cadastro manual e edição. */
 export function EventsSection({
   hidden,
   onChanged,
@@ -48,12 +48,14 @@ export function EventsSection({
   const events = useResource(api.listCorporateEvents);
   const [creating, setCreating] = useState(false);
   const [costing, setCosting] = useState<CorporateEventItem | null>(null);
+  const [editing, setEditing] = useState<CorporateEventItem | null>(null);
   const [limit, setLimit] = useState(10);
   const [error, setError] = useState<string | null>(null);
 
   async function changed() {
     setCreating(false);
     setCosting(null);
+    setEditing(null);
     await Promise.all([events.reload(), onChanged()]);
   }
 
@@ -97,6 +99,7 @@ export function EventsSection({
             hidden={hidden}
             onMore={() => setLimit((n) => n + 30)}
             onCost={setCosting}
+            onEdit={setEditing}
             onDelete={async (event) => {
               setError(null);
               const outcome = await deleteAndRefresh(
@@ -125,6 +128,17 @@ export function EventsSection({
       >
         {costing && <CostForm event={costing} hidden={hidden} onSaved={changed} />}
       </Modal>
+      <Modal
+        open={editing !== null}
+        onClose={() => setEditing(null)}
+        title={
+          editing
+            ? `Editar ${EVENT_LABEL[editing.kind].toLowerCase()} de ${editing.ticker}`
+            : "Editar evento"
+        }
+      >
+        {editing && <EventForm key={editing.id} event={editing} onSaved={changed} />}
+      </Modal>
     </section>
   );
 }
@@ -135,6 +149,7 @@ function EventList({
   hidden,
   onMore,
   onCost,
+  onEdit,
   onDelete,
 }: {
   events: CorporateEventItem[];
@@ -142,6 +157,7 @@ function EventList({
   hidden: boolean;
   onMore: () => void;
   onCost: (event: CorporateEventItem) => void;
+  onEdit: (event: CorporateEventItem) => void;
   onDelete: (event: CorporateEventItem) => Promise<void>;
 }) {
   const ask = useConfirm();
@@ -187,6 +203,14 @@ function EventList({
                 </button>
               )
             ) : null}
+            <button
+              type="button"
+              aria-label={`Editar ${EVENT_LABEL[event.kind].toLowerCase()} de ${event.ticker} em ${formatDate(event.event_date)}`}
+              onClick={() => onEdit(event)}
+              className={ROW_QUIET}
+            >
+              Editar
+            </button>
             <button
               type="button"
               aria-label={`Excluir ${EVENT_LABEL[event.kind].toLowerCase()} de ${event.ticker} em ${formatDate(event.event_date)}`}
@@ -282,13 +306,23 @@ function CostForm({
   );
 }
 
-function EventForm({ onSaved }: { onSaved: () => Promise<void> }) {
-  const [kind, setKind] = useState<CorporateEventKind>("split");
-  const [ticker, setTicker] = useState("");
-  const [date, setDate] = useState(todayIso());
-  const [quantity, setQuantity] = useState("");
-  const [cost, setCost] = useState("");
-  const [currency, setCurrency] = useState<CurrencyCode>("BRL");
+/**
+ * Lançar um evento à mão ou, com `event`, corrigir um salvo (manual ou do extrato: a correção
+ * vale mesmo se o arquivo for importado de novo).
+ */
+export function EventForm({
+  event = null,
+  onSaved,
+}: {
+  event?: CorporateEventItem | null;
+  onSaved: () => Promise<void>;
+}) {
+  const [kind, setKind] = useState<CorporateEventKind>(event?.kind ?? "split");
+  const [ticker, setTicker] = useState(event?.ticker ?? "");
+  const [date, setDate] = useState(event?.event_date ?? todayIso());
+  const [quantity, setQuantity] = useState(event ? toField(event.quantity) : "");
+  const [cost, setCost] = useState(event?.unit_cost ? toField(event.unit_cost) : "");
+  const [currency, setCurrency] = useState<CurrencyCode>(event?.currency ?? "BRL");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const withCost = kind === "bonus" || kind === "subscription";
@@ -305,14 +339,16 @@ function EventForm({ onSaved }: { onSaved: () => Promise<void> }) {
     setBusy(true);
     setError(null);
     try {
-      await api.createCorporateEvent({
+      const input = {
         event_date: date,
         ticker: code,
         kind,
         quantity: amount,
         currency,
         unit_cost: unitCost,
-      });
+      };
+      if (event) await api.updateCorporateEvent(event.id, input);
+      else await api.createCorporateEvent(input);
       await onSaved();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Não foi possível salvar.");
@@ -397,11 +433,12 @@ function EventForm({ onSaved }: { onSaved: () => Promise<void> }) {
         </label>
       </div>
       {withCost && <p className="text-muted text-xs">{COST_HELP}</p>}
+      {event && !event.manual && <ImportedNote fileName={event.import_file_name} />}
       <p role="status" className="text-loss text-sm empty:hidden">
         {error}
       </p>
       <button type="submit" disabled={busy} className={`${PRIMARY} self-start`}>
-        {busy ? "Salvando…" : "Lançar evento"}
+        {busy ? "Salvando…" : event ? "Salvar alterações" : "Lançar evento"}
       </button>
     </form>
   );

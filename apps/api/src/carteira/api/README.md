@@ -34,7 +34,7 @@
 | GET/POST, PUT/DELETE `/{id}` | `/income` | Sim | todos | Proventos: visão geral, extrato, cadastro manual e correção de manuais e importados (estimado só se exclui) |
 | GET/POST, GET/PUT/DELETE `/{id}`, POST/DELETE `/{id}/entries` | `/holdings` | Sim | todos | Renda fixa e outros (investimentos por valor) e seus movimentos |
 | GET, PUT/DELETE `/goal/{moeda}` | `/reserve` | Sim | todos | Reserva de emergência e a meta |
-| GET/POST, PUT `/{id}/cost`, DELETE `/{id}` | `/corporate-events` | Sim | todos | Eventos da B3 e custo pendente |
+| GET/POST, PUT `/{id}`, PUT `/{id}/cost`, DELETE `/{id}` | `/corporate-events` | Sim | todos | Eventos da B3: editar (no lugar), custo pendente e excluir |
 | PUT/DELETE | `/assets/{ticker}` | Sim | todos | Classe escolhida para o ativo |
 | PUT | `/allocation/targets` | Sim | todos | Metas por classe e moeda |
 | POST | `/allocation/plan` | Sim | todos | Plano de aporte (valor no corpo) |

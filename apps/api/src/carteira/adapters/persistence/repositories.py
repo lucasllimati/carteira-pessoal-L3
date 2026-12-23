@@ -2840,6 +2840,23 @@ class CorporateEventRepository(_PortfolioScoped):
             )
         )
 
+    def edit(
+        self, row: CorporateEventRow, event: CorporateEvent, *, ticker: str, key: str | None
+    ) -> None:
+        """Corrige o evento no lugar (mesmo id e mesma importação). `ticker` é o código
+        original da linha (troca de código: `reapply_aliases` depois). Chave `None` = a do
+        arquivo fica, então reimportar acha a linha e não traz a versão do arquivo de volta;
+        no manual vem a chave dos campos novos."""
+        row.event_date = event.event_date
+        row.ticker = ticker
+        row.ticker_before = None
+        row.kind = event.kind.value
+        row.quantity = event.quantity
+        row.currency = event.currency.value
+        row.unit_cost = None if event.unit_cost is None else event.unit_cost.amount
+        if key is not None:
+            row.dedupe_key = key
+
     def delete(self, user_id: uuid.UUID, event_id: uuid.UUID) -> None:
         self._session.execute(
             delete(CorporateEventRow).where(

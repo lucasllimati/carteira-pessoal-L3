@@ -4,6 +4,7 @@ Planilhas sintéticas montadas aqui; nenhum dado real.
 """
 
 import io
+import uuid
 from collections.abc import Iterator
 from datetime import date
 
@@ -184,6 +185,128 @@ def test_cost_cannot_be_set_on_a_split(api: TestClient) -> None:
     )
 
     assert response.status_code == 422
+
+
+def event_body(event: dict[str, object], **changes: object) -> dict[str, object]:
+    keys = ("event_date", "ticker", "kind", "quantity", "currency", "unit_cost")
+    return {**{key: event[key] for key in keys}, **changes}
+
+
+def test_an_imported_event_can_be_edited_in_place_and_stays_after_a_reimport(
+    api: TestClient,
+) -> None:
+    login_as(api, "ana@example.com")
+    send(api, STATEMENT)
+    bonus = next(e for e in api.get("/corporate-events").json() if e["kind"] == "bonus")
+
+    response = api.put(
+        f"/corporate-events/{bonus['id']}",
+        json=event_body(bonus, quantity="30", unit_cost="5"),
+        headers=WEB,
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"id": bonus["id"]}
+    assert positions(api)["ITSA4"]["quantity"] == "230"
+    edited = next(e for e in api.get("/corporate-events").json() if e["kind"] == "bonus")
+    assert (edited["id"], edited["manual"], edited["quantity"], edited["unit_cost"]) == (
+        bonus["id"],
+        False,
+        "30",
+        "5",
+    )
+    # Outro arquivo (conteúdo diferente) com a mesma linha de bonificação: a chave do evento
+    # editado continua a do arquivo, então a linha é reconhecida e a versão antiga não volta.
+    second = movimentacao(
+        ["Credito", "12/01/2026", LIQ, "ITSA4 - ITAUSA", BROKER, 100, 10, 1000, "ITSA4"],
+        [
+            "Credito",
+            "12/04/2026",
+            "Bonificação em Ativos",
+            "ITSA4 - ITAUSA",
+            BROKER,
+            20,
+            "-",
+            "-",
+            "ITSA4",
+        ],
+        ["Credito", "20/05/2026", "Dividendo", "ITSA4 - ITAUSA", BROKER, 230, 0.1, 23, "ITSA4"],
+    )
+    again = send(api, second, "segundo.xlsx")
+    assert again.get("already_imported") is not True
+    assert len(api.get("/corporate-events").json()) == 2
+    assert positions(api)["ITSA4"]["quantity"] == "230"
+    kept = next(e for e in api.get("/corporate-events").json() if e["kind"] == "bonus")
+    assert (kept["quantity"], kept["unit_cost"]) == ("30", "5")
+
+
+def test_a_manual_event_can_be_edited(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    send(api, STATEMENT)
+    split = {"event_date": "2026-06-01", "ticker": "ITSA4", "kind": "split", "quantity": "220"}
+    event_id = api.post("/corporate-events", json=split, headers=WEB).json()["id"]
+    assert positions(api)["ITSA4"]["quantity"] == "440"
+
+    moved = api.put(
+        f"/corporate-events/{event_id}",
+        json={**split, "event_date": "2026-06-02", "quantity": "110"},
+        headers=WEB,
+    )
+
+    assert moved.status_code == 200
+    assert positions(api)["ITSA4"]["quantity"] == "330"
+    edited = next(e for e in api.get("/corporate-events").json() if e["id"] == event_id)
+    assert (edited["event_date"], edited["quantity"], edited["manual"]) == (
+        "2026-06-02",
+        "110",
+        True,
+    )
+
+
+def test_a_manual_event_edited_into_another_one_gets_its_own_key(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    send(api, STATEMENT)
+    first = {"event_date": "2026-06-01", "ticker": "ITSA4", "kind": "bonus", "quantity": "5"}
+    second = {**first, "event_date": "2026-06-02"}
+    first_id = api.post("/corporate-events", json=first, headers=WEB).json()["id"]
+    second_id = api.post("/corporate-events", json=second, headers=WEB).json()["id"]
+
+    same = api.put(f"/corporate-events/{second_id}", json=first, headers=WEB)  # fica idêntico
+    untouched = api.put(f"/corporate-events/{first_id}", json=first, headers=WEB)  # a própria chave
+
+    assert (same.status_code, untouched.status_code) == (200, 200)
+    manual = [e for e in api.get("/corporate-events").json() if e["manual"]]
+    assert sorted(e["id"] for e in manual) == sorted([first_id, second_id])
+    assert {e["event_date"] for e in manual} == {"2026-06-01"}
+    assert positions(api)["ITSA4"]["quantity"] == "230"
+
+
+def test_an_edit_that_breaks_the_ledger_is_refused_and_changes_nothing(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    send(api, STATEMENT)
+    split = next(e for e in api.get("/corporate-events").json() if e["kind"] == "split")
+
+    orphan = api.put(
+        f"/corporate-events/{split['id']}", json=event_body(split, ticker="BBAS3"), headers=WEB
+    )
+    costed_split = api.put(
+        f"/corporate-events/{split['id']}", json=event_body(split, unit_cost="1"), headers=WEB
+    )
+
+    assert orphan.status_code == 422
+    assert costed_split.status_code == 422
+    assert positions(api)["ITSA4"]["quantity"] == "220"
+    assert next(e for e in api.get("/corporate-events").json() if e["kind"] == "split") == split
+
+
+def test_editing_an_event_that_does_not_exist_is_a_404(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    body = {"event_date": "2026-06-01", "ticker": "ITSA4", "kind": "split", "quantity": "2"}
+
+    missing = api.put(f"/corporate-events/{uuid.uuid4()}", json=body, headers=WEB)
+    not_an_id = api.put("/corporate-events/nao-e-id", json=body, headers=WEB)
+
+    assert (missing.status_code, not_an_id.status_code) == (404, 404)
 
 
 def test_undoing_the_statement_removes_everything_it_brought(api: TestClient) -> None:
@@ -394,12 +517,15 @@ def test_imported_fixed_income_entries_leave_only_by_undoing_the_import(api: Tes
 def test_users_never_see_or_touch_each_others_events(api: TestClient) -> None:
     login_as(api, "ana@example.com")
     send(api, STATEMENT)
-    event_id = api.get("/corporate-events").json()[0]["id"]
+    before = api.get("/corporate-events").json()
+    event_id = before[0]["id"]
     login_as(api, "bia@example.com")
 
     assert api.get("/corporate-events").json() == []
     cost = {"unit_cost": "1"}
     assert api.put(f"/corporate-events/{event_id}/cost", json=cost, headers=WEB).status_code == 404
+    edit = event_body(before[0], quantity="1")
+    assert api.put(f"/corporate-events/{event_id}", json=edit, headers=WEB).status_code == 404
     assert api.delete(f"/corporate-events/{event_id}", headers=WEB).status_code == 404
     assert api.delete("/corporate-events/123", headers=WEB).status_code == 404
     # O 404 da Bia não deixa chave lembrada para a Ana.
@@ -408,14 +534,18 @@ def test_users_never_see_or_touch_each_others_events(api: TestClient) -> None:
     assert api.post("/auth/login", json=login, headers=WEB).status_code == 200
     assert send(api, STATEMENT)["excluded"] == 0
     assert imported_kinds(api) == ["bonus", "split"]
+    assert api.get("/corporate-events").json() == before  # a edição da Bia não mudou nada
 
 
 def test_event_routes_require_login_and_the_web_header(api: TestClient) -> None:
-    assert api.get("/corporate-events").status_code == 401
-    login_as(api, "ana@example.com")
     split = {"event_date": "2026-06-01", "ticker": "ITSA4", "kind": "split", "quantity": "1"}
+    missing = f"/corporate-events/{uuid.uuid4()}"
+    assert api.get("/corporate-events").status_code == 401
+    assert api.put(missing, json=split, headers=WEB).status_code == 401
+    login_as(api, "ana@example.com")
 
     assert api.post("/corporate-events", json=split).status_code == 403
+    assert api.put(missing, json=split).status_code == 403
 
 
 def test_negociacao_after_the_statement_moves_the_trade_to_the_trading_day(api: TestClient) -> None:

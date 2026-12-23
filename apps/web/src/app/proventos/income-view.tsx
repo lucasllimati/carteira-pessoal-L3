@@ -184,7 +184,7 @@ export function IncomeView() {
           setCreating(false);
           setEditing(null);
         }}
-        title={editing ? `Corrigir provento de ${editing.ticker}` : "Registrar provento"}
+        title={editing ? `Editar provento de ${editing.ticker}` : "Registrar provento"}
       >
         <RevealGate key={editing?.id ?? "novo"} hidden={hidden && editing !== null}>
           <IncomeForm event={editing} onSaved={saved} />

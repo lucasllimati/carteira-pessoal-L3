@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
 import { Pulse } from "@/components/card";
@@ -11,7 +10,7 @@ import type { AssetHistoryRow } from "@/lib/api";
 import {
   countHistory,
   filterHistory,
-  fixLink,
+  editNoun,
   HISTORY_FILTERS,
   type HistoryFilter,
   historyKindText,
@@ -41,6 +40,9 @@ const CHIP =
  * venda aparecem os custos e o total com eles; na que veio de nota de corretagem, a nota
  * e com quantas operações os custos dela foram divididos (rateio pelo valor).
  *
+ * Toda linha tem "Editar" (compra, venda, provento com a data com, desdobro, bonificação,
+ * subscrição): quem usa abre o formulário do tipo, sem sair da tela.
+ *
  * `comments` (tela do ativo): as linhas apontadas pela central vêm destacadas, com o
  * comentário do aviso, e ganham o filtro "Para conferir". `focus` pula para uma delas
  * (muda a cada clique em "Ver no histórico").
@@ -50,13 +52,13 @@ export function AssetHistoryTable({
   comments = NO_COMMENTS,
   focus = null,
   hidden,
-  onEditTrade,
+  onEdit,
 }: {
   ticker: string;
   comments?: ReadonlyMap<string, string>;
   focus?: { id: string; seq: number } | null;
   hidden: boolean;
-  onEditTrade: (id: string) => void;
+  onEdit: (row: AssetHistoryRow) => void;
 }) {
   const load = useCallback(() => api.getAssetHistory(ticker), [ticker]);
   const history = useResource(load);
@@ -189,7 +191,7 @@ export function AssetHistoryTable({
                 Preço médio
               </th>
               <th scope="col" className={CELL}>
-                <span className="sr-only">Corrigir</span>
+                <span className="sr-only">Editar</span>
               </th>
             </tr>
           </thead>
@@ -198,7 +200,6 @@ export function AssetHistoryTable({
               const comment = comments.get(row.id);
               const wrong = comment !== undefined;
               const mismatch = incomeMismatch(row);
-              const link = fixLink(row);
               return (
                 <tr
                   key={`${row.kind}-${row.id}`}
@@ -250,15 +251,14 @@ export function AssetHistoryTable({
                   </td>
                   <td className={NUM}>{row.kind === "income" ? "—" : price(row.average, row)}</td>
                   <td className={CELL}>
-                    {link === null ? (
-                      <button type="button" onClick={() => onEditTrade(row.id)} className={ACTION}>
-                        Corrigir
-                      </button>
-                    ) : (
-                      <Link href={link} className={ACTION}>
-                        Abrir
-                      </Link>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => onEdit(row)}
+                      aria-label={`Editar ${editNoun(row)} de ${formatDate(row.day)}`}
+                      className={ACTION}
+                    >
+                      Editar
+                    </button>
                   </td>
                 </tr>
               );

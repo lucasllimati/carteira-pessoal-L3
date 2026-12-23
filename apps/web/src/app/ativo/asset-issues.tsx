@@ -19,6 +19,7 @@ import {
 } from "@/lib/issues";
 
 import { TickerChange } from "../carteira/issues-card";
+import { IncomeEditor } from "./history-editors";
 
 const LINK =
   "text-brand focus-visible:outline-brand inline-flex min-h-11 items-center rounded-sm text-sm font-semibold whitespace-nowrap hover:underline focus-visible:outline-2";
@@ -29,6 +30,9 @@ const ITEM = "bg-surface text-ink flex flex-col gap-1 rounded-xl px-4 py-3";
  * por tipo e explicados uma vez só. Os proventos que não batem viram trechos com a mesma
  * diferença ("de jan/24 a mar/24, 3 pagamentos: a carteira tinha 10 a mais"), que apontam
  * para o lançamento que falta. "Ver no histórico" destaca a linha na tabela abaixo.
+ *
+ * Cada trecho deixa informar a data com (a posição conferida passa a ser a daquele dia) e
+ * editar o pagamento, ou os pagamentos um por um, numa janela, sem sair da tela.
  */
 export function AssetIssues({
   ticker,
@@ -50,6 +54,8 @@ export function AssetIssues({
   const [adding, setAdding] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // O pagamento aberto para editar (o mesmo formulário de Proventos, com a data com).
+  const [editingIncome, setEditingIncome] = useState<string | null>(null);
   // Direito ou recibo: a quantidade vem do extrato, então lançar compra não resolve (ADR 0030).
   const rights = isRightsCode(ticker);
   // "Está certo assim": guarda a confirmação de cada aviso e recarrega a tela.
@@ -173,9 +179,7 @@ export function AssetIssues({
                     <p className="text-muted text-sm">
                       {mismatchHint(run.difference, hidden, rights)}
                     </p>
-                    {run.count === 1 && (
-                      <ExDateForm issue={first} hidden={hidden} onSaved={onFixed} />
-                    )}
+                    <ExDateForm issues={run.issues} hidden={hidden} onSaved={onFixed} />
                     <div className="flex flex-wrap gap-x-4">
                       {first.income_id && (
                         <button
@@ -184,6 +188,15 @@ export function AssetIssues({
                           className={LINK}
                         >
                           Ver o primeiro no histórico
+                        </button>
+                      )}
+                      {run.count === 1 && first.income_id && (
+                        <button
+                          type="button"
+                          onClick={() => setEditingIncome(first.income_id)}
+                          className={LINK}
+                        >
+                          Editar o pagamento
                         </button>
                       )}
                       {rights ? (
@@ -215,6 +228,29 @@ export function AssetIssues({
                         </button>
                       )}
                     </div>
+                    {run.count > 1 && (
+                      <details className="text-sm">
+                        <summary className="text-brand cursor-pointer font-semibold">
+                          Editar um pagamento por vez
+                        </summary>
+                        <ul className="mt-1 flex flex-wrap gap-x-4">
+                          {run.issues
+                            .filter((issue) => issue.income_id)
+                            .map((issue) => (
+                              <li key={issue.income_id}>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingIncome(issue.income_id)}
+                                  className={LINK}
+                                >
+                                  {formatDate(issue.pay_date ?? "")} (extrato{" "}
+                                  {formatQuantity(issue.quantity ?? "0", hidden)})
+                                </button>
+                              </li>
+                            ))}
+                        </ul>
+                      </details>
+                    )}
                   </li>
                 );
               })}
@@ -246,6 +282,24 @@ export function AssetIssues({
         )}
       </Modal>
       <Modal
+        open={editingIncome !== null}
+        onClose={() => setEditingIncome(null)}
+        title={`Editar provento de ${ticker}`}
+      >
+        {editingIncome !== null && (
+          <RevealGate hidden={hidden}>
+            <IncomeEditor
+              key={editingIncome}
+              id={editingIncome}
+              onChanged={async () => {
+                setEditingIncome(null);
+                await onFixed();
+              }}
+            />
+          </RevealGate>
+        )}
+      </Modal>
+      <Modal
         open={joining !== null}
         onClose={() => setJoining(null)}
         title={joining ? `${joining.ticker}: ${describeIssue(joining).title}` : ""}
@@ -266,25 +320,30 @@ export function AssetIssues({
 }
 
 /**
- * A data com de um provento do extrato (o extrato da B3 só traz o pagamento): com ela, a
- * conferência olha a posição na data certa. Cada pagamento tem a sua data com, por isso o
- * formulário só aparece quando o trecho tem um pagamento só; nos trechos com vários, vale
- * "Buscar proventos na B3" (traz a de cada um).
+ * A data com dos proventos do extrato (o extrato da B3 só traz o pagamento): com ela, a
+ * conferência olha a posição na data certa. Cada pagamento tem a sua data com, então o
+ * formulário só aparece quando o trecho tem um pagamento ou vários pagos no mesmo dia (o
+ * dividendo e o JCP de uma mesma data com costumam sair juntos). Nos outros trechos vale
+ * "Editar um pagamento por vez" ou "Buscar proventos na B3" (traz a de cada um).
  */
 function ExDateForm({
-  issue,
+  issues,
   hidden,
   onSaved,
 }: {
-  issue: PortfolioIssue;
+  issues: PortfolioIssue[];
   hidden: boolean;
   onSaved: () => Promise<void>;
 }) {
   const [day, setDay] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  if (hidden || !issue.income_id || issue.ex_date) return null;
-  const id = issue.income_id;
+  const ids = issues.flatMap((issue) => (issue.income_id ? [issue.income_id] : []));
+  const payDay = issues[0]?.pay_date ?? null;
+  const sameDay = issues.every((issue) => issue.pay_date === payDay);
+  if (hidden || ids.length !== issues.length || !sameDay || issues.some((i) => i.ex_date)) {
+    return null;
+  }
 
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -295,7 +354,7 @@ function ExDateForm({
     setBusy(true);
     setMessage(null);
     try {
-      await setIncomeExDate(id, day);
+      for (const id of ids) await setIncomeExDate(id, day);
       await onSaved();
     } catch (failure) {
       setMessage(failure instanceof Error ? failure.message : "Não foi possível gravar.");
@@ -315,7 +374,7 @@ function ExDateForm({
         <input
           type="date"
           value={day}
-          max={issue.pay_date ?? undefined}
+          max={payDay ?? undefined}
           onChange={(event) => setDay(event.target.value)}
           className="border-line bg-surface text-ink min-h-11 rounded-lg border px-3"
         />
@@ -323,6 +382,11 @@ function ExDateForm({
       <button type="submit" disabled={busy} className={LINK}>
         Salvar a data com
       </button>
+      {ids.length > 1 && (
+        <p className="text-muted basis-full text-sm">
+          Vale para os {ids.length} pagamentos de {formatDate(payDay ?? "")}.
+        </p>
+      )}
       <p role="alert" className="basis-full text-sm font-semibold empty:hidden">
         {message ?? ""}
       </p>
