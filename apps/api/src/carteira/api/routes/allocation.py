@@ -131,6 +131,8 @@ class PlanItemOut(BaseModel):
     above_ceiling: list[str] = []
     # Com preço teto e sem cotação agora: ficam de fora (só com `quotes`).
     unpriced: list[str] = []
+    # Já passaram do limite por ativo da pessoa: ficam de fora da divisão da classe.
+    over_asset_limit: list[str] = []
     # Depois do aporte a classe passa do limite de concentração da pessoa (se houver).
     over_class_limit: bool = False
 
@@ -140,6 +142,7 @@ class PlanOut(BaseModel):
     amount: str
     quotes_requested: bool
     class_limit_pct: str | None = None
+    asset_limit_pct: str | None = None
     items: list[PlanItemOut]
 
 
@@ -354,6 +357,7 @@ def plan(
     provider: Annotated[QuoteProvider, Depends(get_quote_provider)],
 ) -> PlanOut:
     currency = Currency(body.currency)
+    asset_limit, class_limit = limits_repo.get(user_id)
     try:
         state = load_portfolio(repo, user_id).state
         positions = sorted(state.positions.values(), key=lambda p: p.ticker)
@@ -389,14 +393,15 @@ def plan(
                 ceilings=settings_cases.ceilings(settings),
                 quotes=quotes,
                 quotes_requested=body.quotes,
+                asset_limit=asset_limit,
             ),
         )
     except (DomainError, ArithmeticError) as exc:
         message = str(exc) if isinstance(exc, DomainError) else "Valores fora do intervalo."
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, message) from None
-    class_limit = limits_repo.get(user_id)[1]
     return PlanOut(
         class_limit_pct=plain(class_limit) if class_limit is not None else None,
+        asset_limit_pct=plain(asset_limit) if asset_limit is not None else None,
         currency=currency,
         amount=money_out(Money(body.amount, currency)),
         quotes_requested=body.quotes,
@@ -411,6 +416,7 @@ def plan(
                 tickers=[_plan_ticker_out(ticker) for ticker in item.tickers],
                 above_ceiling=list(item.above_ceiling),
                 unpriced=list(item.unpriced),
+                over_asset_limit=list(item.over_asset_limit),
                 over_class_limit=class_limit is not None and item.after_pct > class_limit,
             )
             for item in items

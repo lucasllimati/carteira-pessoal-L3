@@ -1219,6 +1219,8 @@ export type PlanItem = {
   above_ceiling: string[];
   /** Com preço teto e sem cotação agora: ficaram de fora (só com cotações). */
   unpriced: string[];
+  /** Já passaram do limite por ativo da pessoa: ficam de fora da divisão da classe. */
+  over_asset_limit: string[];
   /** Depois do aporte a classe passa do limite de concentração da pessoa. */
   over_class_limit: boolean;
 };
@@ -1276,6 +1278,7 @@ export const planContribution = (currency: CurrencyCode, amount: string, quotes:
     amount: string;
     quotes_requested: boolean;
     class_limit_pct: string | null;
+    asset_limit_pct: string | null;
     items: PlanItem[];
   }>("/allocation/plan", { currency, amount, quotes });
 

@@ -20,6 +20,8 @@ Glossário de UI da web (revisão geral de 2026-12-14). Vale para rótulos, mens
 | Negociação da B3 | Só o nome do relatório (Excel de Negociação da Área do Investidor) | — |
 | Movimentação da B3 | Só o nome do extrato (Excel de Movimentação) | — |
 | Negócio | Uma linha da nota de corretagem | — |
+| Valor aplicado (custo) | O que você pagou pelo que ainda tem, com as taxas; o mesmo nome em Visão geral, Posições, Análise, Ativo, Resultado, Cadastro e Família | "Investido", "Custo na bolsa", "Custo da carteira", "Aplicado em ativos" |
+| Investido hoje | O valor de hoje da carteira (bolsa pela cotação, mais os investimentos por valor, sem a reserva) | usar para o custo |
 | Provento | Dividendo, JCP e rendimento juntos; o tipo só quando importa | "dividendo" para todos |
 | Cotações | O preço de mercado buscado com o opt-in | "preços em tempo real" |
 

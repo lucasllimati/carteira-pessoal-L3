@@ -306,6 +306,71 @@ def test_plan_leaves_out_tickers_with_a_ceiling_and_no_quote(
     assert (fiis["tickers"], fiis["unpriced"]) == ([], ["MXRF11"])
 
 
+def test_plan_leaves_out_the_ticker_over_the_asset_limit_and_says_so(
+    api: TestClient, quotes: FakeQuotes
+) -> None:
+    login_with_portfolio(api)
+    api.put(
+        "/allocation/targets",
+        json={"currency": "BRL", "targets": {"acoes": "50", "fiis": "50"}},
+        headers=WEB,
+    )
+    set_acoes_targets(api, {"ITSA4": "60", "BBAS3": "40"})
+    # Pelo custo, em reais: ITSA4 1.000 (40%), BBAS3 500 (20%), MXRF11 1.000 (40%) de 2.500.
+    api.put("/allocation/limits", json={"asset_pct": "30"}, headers=WEB)
+    body = {"currency": "BRL", "amount": "1000", "quotes": False}
+
+    plan = api.post("/allocation/plan", json=body, headers=WEB)
+
+    assert plan.status_code == 200
+    assert plan.json()["asset_limit_pct"] == "30"
+    acoes = next(item for item in plan.json()["items"] if item["asset_class"] == "acoes")
+    assert acoes["over_asset_limit"] == ["ITSA4"]
+    assert [(t["ticker"], t["amount"]) for t in acoes["tickers"]] == [("BBAS3", acoes["amount"])]
+
+
+def test_plan_without_an_asset_limit_leaves_nobody_out(api: TestClient, quotes: FakeQuotes) -> None:
+    login_with_portfolio(api)
+    api.put(
+        "/allocation/targets",
+        json={"currency": "BRL", "targets": {"acoes": "50", "fiis": "50"}},
+        headers=WEB,
+    )
+    set_acoes_targets(api, {"ITSA4": "60", "BBAS3": "40"})
+
+    plan = api.post(
+        "/allocation/plan", json={"currency": "BRL", "amount": "1000", "quotes": False}, headers=WEB
+    )
+
+    acoes = next(item for item in plan.json()["items"] if item["asset_class"] == "acoes")
+    assert plan.json()["asset_limit_pct"] is None
+    assert acoes["over_asset_limit"] == []
+    assert {t["ticker"] for t in acoes["tickers"]} == {"ITSA4", "BBAS3"}
+
+
+def test_the_asset_limit_of_one_person_does_not_shape_the_plan_of_another(
+    api: TestClient, quotes: FakeQuotes
+) -> None:
+    login_with_portfolio(api, "ana@example.com")
+    api.put("/allocation/limits", json={"asset_pct": "1"}, headers=WEB)
+    login_with_portfolio(api, "bia@example.com")
+    api.put(
+        "/allocation/targets",
+        json={"currency": "BRL", "targets": {"acoes": "50", "fiis": "50"}},
+        headers=WEB,
+    )
+    set_acoes_targets(api, {"ITSA4": "60", "BBAS3": "40"})
+
+    plan = api.post(
+        "/allocation/plan", json={"currency": "BRL", "amount": "1000", "quotes": False}, headers=WEB
+    )
+
+    acoes = next(item for item in plan.json()["items"] if item["asset_class"] == "acoes")
+    assert plan.json()["asset_limit_pct"] is None
+    assert acoes["over_asset_limit"] == []
+    assert {t["ticker"] for t in acoes["tickers"]} == {"ITSA4", "BBAS3"}
+
+
 def test_undoing_the_import_drops_the_settings_of_assets_that_left(
     api: TestClient, quotes: FakeQuotes
 ) -> None:

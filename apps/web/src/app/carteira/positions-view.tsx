@@ -301,7 +301,7 @@ function Totals({
           </dd>
         </div>
         <div>
-          <dt className="text-muted text-sm">Investido</dt>
+          <dt className="text-muted text-sm">Valor aplicado (custo)</dt>
           <dd className="text-lg font-semibold tabular-nums">
             {formatMoney(totals.cost, currency, hidden)}
           </dd>
