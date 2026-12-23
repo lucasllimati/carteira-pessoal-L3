@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.105.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.105.0...v1.105.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **finance:** orçamento contra o previsto só das categorias com orçamento ([c1c7062](https://github.com/lucasllimati/carteira-pessoal-L3/commit/c1c7062629ff7537d35adb40db0c7240de651615))
+
 ## [1.105.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.104.0...v1.105.0) (2026-12-23)
 
 
