@@ -349,7 +349,7 @@ def test_the_export_carries_the_confirmations(api: TestClient) -> None:
     (item,) = _values(api)
     _confirm(api, item)
 
-    exported = api.get("/account/export", headers=WEB).json()
+    exported = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
 
     assert [(c["kind"], c["ref_id"]) for c in exported["issue_confirmations"]] == [
         ("value_outlier", item["trade_id"])

@@ -1,7 +1,7 @@
 """Finanças na exportação LGPD (v15): tudo da pessoa, decifrado para ela mesma.
 
 Valores como string decimal; sem `dedupe_key`, sem o HMAC do número da conta (só os 4
-últimos dígitos, que a tela mostra). Entra na exportação da conta (`GET /account/export`).
+últimos dígitos, que a tela mostra). Entra na exportação da conta (`POST /account/export`).
 """
 
 from carteira.application.finance.accounts import list_accounts

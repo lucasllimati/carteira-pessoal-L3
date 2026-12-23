@@ -102,32 +102,51 @@ function useAction() {
   return { outcome, run };
 }
 
-function ExportCard() {
+function ExportCard({ askCode }: { askCode: boolean }) {
   const { outcome, run } = useAction();
+  const id = useId();
+  const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+  const busy = outcome.kind === "busy";
+  const ready = password.length > 0 && (!askCode || code.trim().length > 0);
+
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!ready || busy) return;
+    void run(async () => {
+      saveFile(await api.exportData(password, askCode ? code : undefined));
+      setPassword("");
+      setCode("");
+      return "Arquivo baixado.";
+    });
+  };
+
   return (
     <Card>
       <h2 className="font-display text-lg font-semibold">Baixar meus dados</h2>
       <p className="text-muted text-sm">
         Um arquivo JSON com tudo o que a carteira guarda sobre você: conta, importações,
         lançamentos, eventos, proventos, renda fixa e outros, reserva, classes, metas e atividade.
-        Senhas e chaves de acesso nunca entram no arquivo.
+        Senhas e chaves de acesso nunca entram no arquivo. Pedimos a senha
+        {askCode ? " e um código" : ""} para que só você possa baixar.
       </p>
-      <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          className={BTN_SECONDARY}
-          disabled={outcome.kind === "busy"}
-          onClick={() =>
-            void run(async () => {
-              saveFile(await api.exportData());
-              return "Arquivo baixado.";
-            })
-          }
-        >
-          {outcome.kind === "busy" ? "Preparando o arquivo…" : "Baixar meus dados"}
+      <form onSubmit={submit} className="flex flex-col gap-3 sm:max-w-sm">
+        <label htmlFor={`${id}-password`} className="text-sm font-medium">
+          Senha atual
+        </label>
+        <PasswordInput
+          id={`${id}-password`}
+          autoComplete="current-password"
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          className={INPUT}
+        />
+        {askCode && <CodeField id={`${id}-code`} value={code} onChange={setCode} />}
+        <button type="submit" className={`${BTN_SECONDARY} self-start`} disabled={!ready || busy}>
+          {busy ? "Preparando o arquivo…" : "Baixar meus dados"}
         </button>
         <Feedback outcome={outcome} />
-      </div>
+      </form>
     </Card>
   );
 }
@@ -366,7 +385,7 @@ export function AccountView() {
       <ActivityCard />
       <TwoFactorCard state={twoFactor.state} reload={twoFactor.reload} />
       <PasskeysCard askCode={askCode} />
-      <ExportCard />
+      <ExportCard askCode={askCode} />
       <PasswordCard askCode={askCode} />
       <SessionsCard askCode={askCode} />
       <DeleteCard askCode={askCode} />
@@ -383,6 +402,7 @@ const ACTION_LABEL: Record<string, string> = {
   "trade.updated": "Lançamento editado",
   "trade.deleted": "Lançamento excluído",
   "trades.exported": "Planilha da carteira baixada",
+  "account.exported": "Dados da conta baixados",
   "trades.sheet_applied": "Carteira atualizada pela planilha",
   "income.created": "Provento registrado",
   "income.updated": "Provento corrigido",

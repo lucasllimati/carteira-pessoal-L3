@@ -326,7 +326,7 @@ def test_the_export_carries_the_forecasts(api: TestClient) -> None:
     car = categories(api)["Transporte"]
     forecast(api, name="IPVA", category_id=car, amount="1500.00", start="2027-01", every_months=12)
 
-    body = api.get("/account/export", headers=WEB).json()
+    body = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
 
     assert body["version"] == 45
     assert body["finance"]["forecasts"] == [

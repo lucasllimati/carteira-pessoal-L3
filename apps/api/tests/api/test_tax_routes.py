@@ -123,7 +123,7 @@ def test_opening_losses_leave_with_the_data_export(api: TestClient) -> None:
     sign_up(api)
     api.put("/tax/opening-losses", json={"comum": "1000", "fii": "0"}, headers=WEB)
 
-    exported = api.get("/account/export", headers=WEB).json()
+    exported = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
 
     assert exported["tax_opening_losses"] == [{"pool": "comum", "amount": "1000.00"}]
 

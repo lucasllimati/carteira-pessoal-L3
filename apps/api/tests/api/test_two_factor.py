@@ -197,7 +197,9 @@ def test_the_secret_is_encrypted_at_rest_and_never_exported(
     with engine.connect() as connection:
         stored = connection.scalar(text("SELECT secret FROM user_totp"))
         hashes = connection.scalars(text("SELECT code_hash FROM user_recovery_codes")).all()
-    exported = api.get("/account/export", headers=WEB).text
+    exported = api.post(
+        "/account/export", json={"password": PASSWORD, "code": code(secret)}, headers=WEB
+    ).text
 
     assert secret.encode() not in bytes(stored)
     assert all(c.replace("-", "") not in h for c in codes for h in hashes)
@@ -205,7 +207,10 @@ def test_the_secret_is_encrypted_at_rest_and_never_exported(
     plain = {hashlib.sha256(c.replace("-", "").encode()).hexdigest() for c in codes}
     assert plain.isdisjoint(hashes)
     assert secret not in exported
-    assert api.get("/account/export", headers=WEB).json()["two_factor"] == {"enabled": True}
+    again = api.post(
+        "/account/export", json={"password": PASSWORD, "code": code(secret, 1)}, headers=WEB
+    )
+    assert again.json()["two_factor"] == {"enabled": True}
     assert codes[0] not in exported
 
 
@@ -289,6 +294,36 @@ def test_sensitive_actions_ask_for_the_code_once_it_is_on(api: TestClient) -> No
     assert "código" in revoke_without.json()["detail"]
     assert delete_without.status_code == 422
     assert revoke_with.status_code == 200
+
+
+def test_the_export_asks_for_the_code_once_it_is_on(api: TestClient) -> None:
+    sign_up(api)
+    secret, _ = turn_on(api)
+
+    without = api.post("/account/export", json={"password": PASSWORD}, headers=WEB)
+    wrong = api.post("/account/export", json={"password": PASSWORD, "code": "000000"}, headers=WEB)
+    right = api.post(
+        "/account/export", json={"password": PASSWORD, "code": code(secret)}, headers=WEB
+    )
+
+    assert without.status_code == 422
+    assert "código" in without.json()["detail"]
+    assert "account" not in without.text
+    assert wrong.status_code == 422
+    assert right.status_code == 200
+    assert right.json()["account"]["email"] == EMAIL
+
+
+def test_the_export_still_needs_the_password_with_the_right_code(api: TestClient) -> None:
+    sign_up(api)
+    secret, _ = turn_on(api)
+
+    response = api.post(
+        "/account/export", json={"password": "senha errada", "code": code(secret)}, headers=WEB
+    )
+
+    assert response.status_code == 403
+    assert "account" not in response.text
 
 
 def test_deleting_the_account_removes_the_two_factor_data(api: TestClient, engine: Engine) -> None:

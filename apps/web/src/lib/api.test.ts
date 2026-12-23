@@ -169,13 +169,44 @@ describe("cliente da API", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
 
-    const result = await exportData();
+    const result = await exportData("minha senha");
 
     expect(result.fileName).toBe("carteira-export-2026-11-16.json");
     expect(await result.blob.text()).toBe('{"format":"carteira-export"}');
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe("/api/account/export");
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(String(init.body))).toEqual({ password: "minha senha" });
     expect(new Headers(init.headers).get("X-Carteira-Client")).toBe("web");
+    expect(new Headers(init.headers).get("Content-Type")).toBe("application/json");
+  });
+
+  it("manda o código do 2FA na exportação quando há um", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        new Response("{}", { status: 200, headers: { "content-type": "application/json" } }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await exportData("minha senha", "123456");
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(String(init.body))).toEqual({ password: "minha senha", code: "123456" });
+  });
+
+  it("não baixa nada quando a senha está errada", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ detail: "Senha incorreta." }), {
+          status: 403,
+          headers: { "content-type": "application/json" },
+        }),
+      ),
+    );
+
+    await expect(exportData("errada")).rejects.toThrow("Senha incorreta.");
   });
 
   it("encerra as outras sessões e devolve quantas caíram", async () => {

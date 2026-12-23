@@ -156,7 +156,7 @@ def test_the_export_carries_the_aliases(api: TestClient) -> None:
     send(api, FIRST)
     rename(api)
 
-    body = api.get("/account/export", headers=WEB).json()
+    body = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
 
     assert body["version"] == 45
     assert body["ticker_aliases"] == [{"old": "TRPL4", "new": "ISAE4"}]
@@ -288,7 +288,9 @@ def test_profile_and_ceiling_are_merged_field_by_field(api: TestClient) -> None:
         "Gestora X",
     )
     assert "TRPL4" not in profiles
-    settings = api.get("/account/export", headers=WEB).json()["asset_settings"]
+    settings = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()[
+        "asset_settings"
+    ]
     assert [(s["ticker"], s["ceiling_price"]) for s in settings] == [("ISAE4", "30")]
 
 
@@ -312,7 +314,9 @@ def test_another_person_settings_on_the_new_code_stay(api: TestClient) -> None:
     assert api.post("/auth/login", json=login, headers=WEB).status_code == 200
     bia = {p["ticker"]: p["sector"] for p in api.get("/assets/profiles", headers=WEB).json()}
     assert bia["ISAE4"] == "Da Bia"
-    settings = api.get("/account/export", headers=WEB).json()["asset_settings"]
+    settings = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()[
+        "asset_settings"
+    ]
     assert [(s["ticker"], s["ceiling_price"]) for s in settings] == [("ISAE4", "40")]
     assert positions(api) == {"TRPL4": "100", "ISAE4": "50"}
 

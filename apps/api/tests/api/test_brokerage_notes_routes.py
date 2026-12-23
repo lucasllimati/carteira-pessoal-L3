@@ -387,7 +387,7 @@ def test_the_export_carries_the_notes(
     bought(api, session_factory)
     apply(api, note_pdf([BUY]))
 
-    body = api.get("/account/export", headers=WEB).json()
+    body = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
 
     [note] = body["brokerage_notes"]
     assert (note["number"], note["costs"], len(note["file_sha256"])) == ("1001", "5.24", 64)
@@ -426,7 +426,9 @@ def test_numbers_in_the_file_name_are_hidden(
 
     [note] = notes(api)
     assert note["file_name"] == "nota **** conta ****.pdf"
-    assert "7654321" not in api.get("/account/export", headers=WEB).text
+    assert (
+        "7654321" not in api.post("/account/export", json={"password": PASSWORD}, headers=WEB).text
+    )
 
 
 def test_editing_a_manual_trade_keeps_the_note_able_to_take_its_fee_back(
@@ -698,7 +700,9 @@ def test_the_monthly_tax_uses_the_withholding_printed_on_the_note(
     before = june(api)
     apply(api, note_pdf([SELL]))
     after = june(api)
-    [exported] = api.get("/account/export", headers=WEB).json()["brokerage_notes"]
+    [exported] = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()[
+        "brokerage_notes"
+    ]
     assert [item["withheld"] for item in exported["trades"]] == ["0.02"]
     api.delete(f"{URL}/{notes(api)[0]['id']}", headers=WEB)
     undone = june(api)
@@ -779,7 +783,9 @@ def test_changing_the_sale_itself_drops_the_withholding_of_the_note(
 
     assert response.status_code == 200, response.text
     assert noted_by_month(api) <= {"0.00"}
-    [exported] = api.get("/account/export", headers=WEB).json()["brokerage_notes"]
+    [exported] = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()[
+        "brokerage_notes"
+    ]
     assert [item["withheld"] for item in exported["trades"]] == [None]
 
 
@@ -882,7 +888,7 @@ def test_the_code_given_to_a_title_is_remembered_for_the_next_reading(
     line = preview(api, note_pdf([BUY]))["notes"][0]["lines"][STOCK]
 
     assert (line["ticker"], line["suggested_ticker"]) == ("WXYZ3", "WXYZ3")
-    exported = api.get("/account/export", headers=WEB).json()
+    exported = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
     assert exported["note_titles"] == [{"title": "EMPRESA INVENTADA ON NM", "ticker": "WXYZ3"}]
 
 
@@ -1196,7 +1202,7 @@ def test_the_export_has_the_quantity_and_price_the_note_corrected(
     content = note_pdf([BUY])
     assert send(api, content, link(preview(api, content), FUND, fund, adjust=True)).is_success
 
-    exported = api.get("/account/export", headers=WEB).json()
+    exported = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
 
     [changed] = exported["brokerage_notes"][0]["trades"]
     values = ("previous_quantity", "applied_quantity", "previous_price", "applied_price")

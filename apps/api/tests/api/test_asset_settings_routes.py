@@ -316,7 +316,12 @@ def test_undoing_the_import_drops_the_settings_of_assets_that_left(
     assert api.delete(f"/imports/{import_id}", headers=WEB).status_code == 204
 
     assert api.get("/portfolio", headers=WEB).json()["ticker_targets"] == []
-    assert api.get("/account/export", headers=WEB).json()["asset_settings"] == []
+    assert (
+        api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()[
+            "asset_settings"
+        ]
+        == []
+    )
 
 
 def activity(api: TestClient) -> list[tuple[str, str]]:
@@ -324,7 +329,9 @@ def activity(api: TestClient) -> list[tuple[str, str]]:
 
 
 def ceilings(api: TestClient) -> dict[str, str | None]:
-    rows = api.get("/account/export", headers=WEB).json()["asset_settings"]
+    rows = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()[
+        "asset_settings"
+    ]
     return {row["ticker"]: row["ceiling_price"] for row in rows}
 
 

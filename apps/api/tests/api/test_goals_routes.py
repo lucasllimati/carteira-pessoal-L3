@@ -50,7 +50,7 @@ def test_bad_goals_are_refused(api: TestClient) -> None:
 def test_another_person_sees_and_deletes_nothing_of_mine(api: TestClient) -> None:
     sign_up(api, "ana@example.com")
     put(api, "passive_income", target="3000.00", target_month="2031-01")
-    export = api.get("/account/export", headers=WEB).json()
+    export = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
     sign_up(api, "bia@example.com")
 
     assert goals(api) == []

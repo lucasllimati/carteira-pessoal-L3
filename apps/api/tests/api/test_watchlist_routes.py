@@ -166,7 +166,7 @@ def test_export_has_the_list_and_deleting_the_account_removes_it(
     sign_up(api)
     save(api, "WEGE3", ceiling_price="45.5", note="Comprar em breve")
 
-    exported = api.get("/account/export", headers=WEB).json()
+    exported = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
 
     assert exported["version"] == 45
     assert exported["watchlist"] == [

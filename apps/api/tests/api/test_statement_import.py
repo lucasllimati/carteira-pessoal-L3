@@ -458,7 +458,9 @@ def test_the_excluded_event_goes_into_the_account_export_as_a_key_only(api: Test
     send(api, STATEMENT)
     exclude_event(api, "bonus")
 
-    [excluded] = api.get("/account/export", headers=WEB).json()["import_exclusions"]
+    [excluded] = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()[
+        "import_exclusions"
+    ]
 
     assert excluded["kind"] == "event"
     assert "ITSA4" not in str(excluded)  # só a chave, sem ativo nem valor

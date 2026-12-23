@@ -78,7 +78,7 @@ def test_there_is_a_limit_per_person(api: TestClient) -> None:
 def test_another_person_cannot_see_edit_delete_or_link_mine(api: TestClient) -> None:
     sign_up(api, "ana@example.com")
     objective = create(api, account_id=account(api))
-    export = api.get("/account/export", headers=WEB).json()
+    export = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
     mine = str(export["objectives"][0]["account_id"])
     sign_up(api, "bia@example.com")
 

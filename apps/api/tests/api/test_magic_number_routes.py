@@ -319,14 +319,14 @@ def test_goals_leave_with_the_import_and_appear_in_the_export_and_activity(
     import_id = sign_up(api)
     set_goals(api, ["ITSA4"], ["150", "300"], "quantity")
 
-    exported = api.get("/account/export", headers=WEB).json()
+    exported = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
 
     assert [(g["ticker"], g["kind"], g["target"]) for g in exported["asset_goals"]] == [
         ("ITSA4", "quantity", "150"),
         ("ITSA4", "quantity", "300"),
     ]
     assert api.delete(f"/imports/{import_id}", headers=WEB).status_code == 204
-    after = api.get("/account/export", headers=WEB).json()
+    after = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
     assert after["asset_goals"] == []
     actions = {a["action"]: a["detail"] for a in after["activity"]}
     assert actions["asset.goals_set"] == "Meta por ativo definida: ITSA4"
