@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.107.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.106.0...v1.107.0) (2026-12-23)
+
+
+### Features
+
+* **web:** distribuição automática das metas por ativo ([f10486b](https://github.com/lucasllimati/carteira-pessoal-L3/commit/f10486b58059d3f098cd8a677208c7f333b512d5))
+
+
+### Performance Improvements
+
+* **finance:** realizado da Previsão pareado pelos vizinhos mais próximos ([1b513ab](https://github.com/lucasllimati/carteira-pessoal-L3/commit/1b513ab24770c910b38678d5613270fb6bb7fdb7))
+
 ## [1.106.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.105.1...v1.106.0) (2026-12-23)
 
 
