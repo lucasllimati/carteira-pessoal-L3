@@ -21,6 +21,7 @@ import type { Position, Sale, TradeItem } from "@/lib/api";
 import { neighbours, readAssetCode, soldSummary } from "@/lib/asset-page";
 import { editKind, editNoun } from "@/lib/asset-history";
 import { CLASS_LABEL } from "@/lib/classes";
+import { count } from "@/lib/plural";
 import {
   formatDate,
   formatMoney,
@@ -293,7 +294,7 @@ function SoldCard({ sales, hidden }: { sales: Sale[] | null; hidden: boolean }) 
               value: (
                 <SignedMoney amount={summary.profit} currency={summary.currency} hidden={hidden} />
               ),
-              note: `${summary.count} venda(s)`,
+              note: count(summary.count, "venda"),
             },
             {
               label: "Valor vendido",

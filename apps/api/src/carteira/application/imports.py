@@ -75,6 +75,7 @@ from carteira.application.reconcile import (
 )
 from carteira.application.revalidate import ledger_of_tickers, revalidate
 from carteira.application.ticker_aliases import known_flags, renamed
+from carteira.core import plural
 from carteira.domain.errors import DomainError
 from carteira.domain.holdings import HoldingEntryKind
 from carteira.domain.income import IncomeEvent
@@ -262,7 +263,10 @@ def import_file(
     # Os ativos do arquivo (novos e os que mudaram de data) fecham; erro desfaz tudo.
     revalidate(repo, user_id, {trade.ticker for trade in trades})
     repos.audit.record(
-        user_id, _action(existing), f"{row.file_name}: {inserted} lançamento(s) novo(s)"
+        user_id,
+        _action(existing),
+        f"{row.file_name}: {plural.count(inserted, 'lançamento')} "
+        f"{plural.pick(inserted, 'novo', 'novos')}",
     )
     excluded = repo.count_excluded(user_id, "trade", keys)
     return ImportResult(
@@ -355,7 +359,8 @@ def _import_statement(  # noqa: PLR0917 - etapa interna de import_file
                 repos.audit.record(
                     user_id,
                     "import.rights_added",
-                    f"{existing.file_name}: {backfilled} movimento(s) de direitos de subscrição",
+                    f"{existing.file_name}: {plural.count(backfilled, 'movimento')} "
+                    "de direitos de subscrição",
                 )
                 return _rights_backfilled(existing, source, total, parsed, backfilled)
             return _already_imported(
@@ -403,10 +408,16 @@ def _import_statement(  # noqa: PLR0917 - etapa interna de import_file
     repos.audit.record(
         user_id,
         _action(existing),
-        f"{row.file_name}: {positions.trades} lançamento(s), {positions.events} evento(s), "
-        f"{income} provento(s), {fixed} movimento(s) de renda fixa, "
-        f"{rights} de direitos de subscrição"
-        + (f", {replaced} estimado(s) substituído(s)" if replaced else ""),
+        f"{row.file_name}: {plural.count(positions.trades, 'lançamento')}, "
+        f"{plural.count(positions.events, 'evento')}, {plural.count(income, 'provento')}, "
+        f"{plural.count(fixed, 'movimento')} de renda fixa, "
+        f"{plural.count(rights, 'movimento')} de direitos de subscrição"
+        + (
+            f", {plural.count(replaced, 'estimado')} "
+            f"{plural.pick(replaced, 'substituído', 'substituídos')}"
+            if replaced
+            else ""
+        ),
     )
     return ImportResult(
         import_id=row.id,
@@ -651,21 +662,26 @@ def _adopt(
 
 def _source_notes(match: SourceMatch, *, statement_first: bool) -> tuple[str, ...]:
     notes: list[str] = []
-    if match.duplicates and statement_first:
+    twins = len(match.duplicates)
+    if twins and statement_first:
         notes.append(
-            f"{len(match.duplicates)} negócio(s) já vieram pelo extrato de Movimentação: "
-            "não foram duplicados e passaram a usar a data do pregão."
+            f"{plural.count(twins, 'negócio')} {plural.pick(twins, 'já veio', 'já vieram')} "
+            "pelo extrato de Movimentação: "
+            + plural.pick(twins, "não foi duplicado e passou", "não foram duplicados e passaram")
+            + " a usar a data do pregão."
         )
-    elif match.duplicates:
+    elif twins:
         notes.append(
-            f"{len(match.duplicates)} liquidação(ões) já estavam lançadas por outra fonte "
-            "e não foram duplicadas."
+            f"{plural.count(twins, 'liquidação', 'liquidações')} "
+            f"{plural.pick(twins, 'já estava lançada', 'já estavam lançadas')} por outra fonte e "
+            f"{plural.pick(twins, 'não foi duplicada', 'não foram duplicadas')}."
         )
-    if match.near_misses:
+    near = match.near_misses
+    if near:
         notes.append(
-            f"{match.near_misses} lançamento(s) parecem já existir por outra fonte (mesmo "
-            "ativo e lado na mesma semana, com quantidade ou preço diferentes). Confira em "
-            "Lançamentos para não contar duas vezes."
+            f"{plural.count(near, 'lançamento')} {plural.pick(near, 'parece', 'parecem')} já "
+            "existir por outra fonte (mesmo ativo e lado na mesma semana, com quantidade ou "
+            "preço diferentes). Confira em Lançamentos para não contar duas vezes."
         )
     return tuple(notes)
 
@@ -757,8 +773,14 @@ def _statement_notes(parsed: ParseResult, positions: _PositionsOutcome) -> tuple
     notes: list[str] = []
     if positions.pending_costs:
         notes.append(
-            f"{positions.pending_costs} bonificação(ões) ou subscrição(ões) sem custo por "
-            "ação: informe em Lançamentos, Eventos, para o preço médio ficar certo."
+            f"{positions.pending_costs} "
+            + plural.pick(
+                positions.pending_costs,
+                "bonificação ou subscrição",
+                "bonificações ou subscrições",
+            )
+            + " sem custo por ação: informe em Lançamentos, Eventos, para o preço médio "
+            "ficar certo."
         )
     notes.extend(_source_notes(positions.source_match, statement_first=False))
     if positions.trades:
@@ -771,8 +793,12 @@ def _statement_notes(parsed: ParseResult, positions: _PositionsOutcome) -> tuple
     closes = sum(1 for m in parsed.fixed_income if m.entry.kind is HoldingEntryKind.CLOSE)
     if closes:
         notes.append(
-            f"{closes} vencimento(s) sem valor no extrato: o investimento foi encerrado pelo "
-            "valor aplicado. Informe o saldo final na data do vencimento para ver o rendimento."
+            f"{plural.count(closes, 'vencimento')} sem valor no extrato: "
+            + plural.pick(
+                closes, "o investimento foi encerrado", "os investimentos foram encerrados"
+            )
+            + " pelo valor aplicado. Informe o saldo final na data do vencimento para ver o "
+            "rendimento."
         )
     if parsed.fixed_income:
         notes.append(

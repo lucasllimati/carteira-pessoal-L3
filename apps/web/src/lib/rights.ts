@@ -1,4 +1,5 @@
 import type { RightsMove, RightsPosition } from "./api";
+import { pick } from "./plural";
 
 const MOVE: Record<RightsMove["kind"], string> = {
   received: "Direito recebido",
@@ -28,13 +29,16 @@ export function isOpen(position: RightsPosition): boolean {
 export function rightsOutcome(position: RightsPosition, hidden = false): string {
   if (isOpen(position)) return position.kind === "right" ? "Em aberto" : "Aguardando conversão";
   const parts: string[] = [];
-  const count = (value: string, text: string) => {
-    if (Number(value) > 0) parts.push(`${hidden ? "••" : value.replace(".", ",")} ${text}`);
+  // Com os valores ocultos o plural é sempre o do muitos: o singular revelaria que é 1.
+  const add = (value: string, singular: string, plural: string) => {
+    if (Number(value) <= 0) return;
+    const word = hidden ? plural : pick(Number(value), singular, plural);
+    parts.push(`${hidden ? "••" : value.replace(".", ",")} ${word}`);
   };
-  count(position.exercised, "exercido(s)");
-  count(position.converted, "convertido(s)");
-  count(position.lapsed, "não exercido(s)");
-  if (position.sold !== null || position.sold_without_price) parts.push("vendido(s)");
+  add(position.exercised, "exercido", "exercidos");
+  add(position.converted, "convertido", "convertidos");
+  add(position.lapsed, "não exercido", "não exercidos");
+  if (position.sold !== null || position.sold_without_price) parts.push("com venda registrada");
   return parts.length ? parts.join(", ") : "Encerrado";
 }
 

@@ -64,6 +64,7 @@ from carteira.application import income_estimates as estimate_cases
 from carteira.application.allocation import resolve_classes
 from carteira.application.asset_groups import CodePart, income_groups
 from carteira.application.imports import load_portfolio
+from carteira.core import plural
 from carteira.domain.calendar import YearMonth
 from carteira.domain.errors import DomainError
 from carteira.domain.income import IncomeEvent, IncomeKind
@@ -677,8 +678,9 @@ def _run_sync(
             AuditRepository(session).record(
                 user_id,
                 "income.auto_synced",
-                f"B3: {result.created} novo(s), {result.updated} atualizado(s), "
-                f"{result.removed} removido(s), {result.dated} com data com",
+                f"B3: {plural.count(result.created, 'novo')}, "
+                f"{plural.count(result.updated, 'atualizado')}, "
+                f"{plural.count(result.removed, 'removido')}, {result.dated} com data com",
             )
     return result
 
@@ -947,8 +949,9 @@ def apply_yahoo_history(  # noqa: PLR0917 - corpo, sessão, provedor, trava e da
                 AuditRepository(session).record(
                     user_id,
                     "income.history_applied",
-                    f"Yahoo: {result.created} estimado(s), {result.removed} removido(s), "
-                    f"{result.corrected} corrigido(s), {result.dated} com data com",
+                    f"Yahoo: {plural.count(result.created, 'estimado')}, "
+                    f"{plural.count(result.removed, 'removido')}, "
+                    f"{plural.count(result.corrected, 'corrigido')}, {result.dated} com data com",
                 )
     return HistoryOut(
         created=result.created,

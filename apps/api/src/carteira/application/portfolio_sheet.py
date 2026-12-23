@@ -55,6 +55,7 @@ from carteira.application.sheet_matching import (
     plan_tab,
 )
 from carteira.application.trades import change_rows
+from carteira.core import plural
 from carteira.domain.errors import DomainError
 from carteira.domain.ledger import Trade, TradeSide
 from carteira.domain.money import Currency, Money
@@ -126,13 +127,13 @@ def export_sheet(
     """As compras e vendas da carteira, das mais antigas para as mais novas, e no Excel
     também os proventos."""
     trades = [(row.id, _trade_of(row)) for row in repo.list_trade_rows(user_id)]
-    summary = f"{len(trades)} lançamento(s)"
+    summary = plural.count(len(trades), "lançamento")
     if file_format == "csv":
         content = sheet_csv(trades)
     else:
         income = [(row.id, to_income_event(row)) for row in saved_income(repo.income(), user_id)]
         content = sheet_xlsx(trades, income)
-        summary += f" e {len(income)} provento(s)"
+        summary += f" e {plural.count(len(income), 'provento')}"
     audit.record(user_id, "trades.exported", f"{summary}, {file_format}")
     return content
 
@@ -240,7 +241,10 @@ def _applied[V, R](chosen: TabPlan[V, R]) -> TabApplied:
 
 
 def _summary(done: TabApplied) -> str:
-    return f"{done.updated} corrigido(s), {done.created} novo(s), {done.deleted} excluído(s)"
+    return (
+        f"{plural.count(done.updated, 'corrigido')}, {plural.count(done.created, 'novo')}, "
+        f"{plural.count(done.deleted, 'excluído')}"
+    )
 
 
 def _apply_trades(repo: LedgerRepository, user_id: uuid.UUID, chosen: TradePlan) -> None:

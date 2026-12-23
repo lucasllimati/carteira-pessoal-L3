@@ -486,4 +486,4 @@ def test_the_audit_trail_counts_the_lines_left_out_without_naming_them(
                 text("SELECT detail FROM audit_events WHERE action = 'finance.import'")
             )
         ]
-    assert details == ["extrato OFX: 1 lançamento(s) novo(s), 1 de fora (recorrente)"]
+    assert details == ["extrato OFX: 1 lançamento novo, 1 de fora (recorrente)"]

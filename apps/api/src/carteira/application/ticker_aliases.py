@@ -25,6 +25,7 @@ from carteira.adapters.persistence.repositories import (
     TickerAliasRepository,
 )
 from carteira.application.dedupe import key_for
+from carteira.core import plural
 from carteira.domain.errors import DomainError
 from carteira.domain.income import IncomeEvent
 from carteira.domain.ledger import CorporateEvent, Trade, normalize_ticker
@@ -152,7 +153,9 @@ def add_alias(  # noqa: PLR0917 - repositórios e os dois códigos
     rows = aliases.reapply(user_id, mapping)
     _check_ledgers(ledger, portfolios, user_id)
     twins = aliases.twin_trades(user_id, target, joined)
-    audit.record(user_id, "asset.ticker_renamed", f"{old_code} → {new_code}: {rows} linha(s)")
+    audit.record(
+        user_id, "asset.ticker_renamed", f"{old_code} → {new_code}: {plural.count(rows, 'linha')}"
+    )
     return AliasResult(old_code, new_code, rows, twins)
 
 
@@ -174,5 +177,7 @@ def remove_alias(  # noqa: PLR0917 - repositórios e o código
     mapping = aliases.mapping(user_id)
     rows = aliases.reapply(user_id, mapping)
     _check_ledgers(ledger, portfolios, user_id)
-    audit.record(user_id, "asset.ticker_rename_undone", f"{old_code}: {rows} linha(s)")
+    audit.record(
+        user_id, "asset.ticker_rename_undone", f"{old_code}: {plural.count(rows, 'linha')}"
+    )
     return rows

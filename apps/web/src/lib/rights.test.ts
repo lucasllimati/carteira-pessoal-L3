@@ -29,11 +29,11 @@ describe("direitos e recibos", () => {
 
   it("resume o que aconteceu, sem quantidades com os valores ocultos", () => {
     expect(rightsOutcome(receipt)).toBe("Aguardando conversão");
-    expect(rightsOutcome(right)).toBe("5 exercido(s)");
+    expect(rightsOutcome(right)).toBe("5 exercidos");
     expect(rightsOutcome({ ...right, exercised: "2.5", lapsed: "1", sold: "1.00" })).toBe(
-      "2,5 exercido(s), 1 não exercido(s), vendido(s)",
+      "2,5 exercidos, 1 não exercido, com venda registrada",
     );
-    expect(rightsOutcome(right, true)).toBe("•• exercido(s)");
+    expect(rightsOutcome(right, true)).toBe("•• exercidos");
     expect(rightsOutcome({ ...right, exercised: "0" })).toBe("Encerrado");
   });
 

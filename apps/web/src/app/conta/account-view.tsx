@@ -7,6 +7,7 @@ import { LoadError } from "@/components/load-error";
 import { PasswordInput } from "@/components/password-input";
 import { useResource } from "@/components/use-resource";
 import { DELETE_CONFIRMATION, deleteConfirmationReady } from "@/lib/account";
+import { activityDetail, activityLabel } from "@/lib/activity-labels";
 import * as api from "@/lib/api";
 import { saveFile } from "@/lib/save-file";
 import { MIN_PASSWORD_LENGTH, newPasswordError } from "@/lib/credentials";
@@ -393,70 +394,6 @@ export function AccountView() {
   );
 }
 
-const ACTION_LABEL: Record<string, string> = {
-  "import.created": "Importação",
-  "import.restored": "Linhas excluídas trazidas de volta",
-  "import.rights_added": "Direitos de subscrição trazidos de um extrato já importado",
-  "import.deleted": "Importação desfeita",
-  "trade.created": "Lançamento adicionado",
-  "trade.updated": "Lançamento editado",
-  "trade.deleted": "Lançamento excluído",
-  "trades.exported": "Planilha da carteira baixada",
-  "account.exported": "Dados da conta baixados",
-  "trades.sheet_applied": "Carteira atualizada pela planilha",
-  "income.created": "Provento registrado",
-  "income.updated": "Provento corrigido",
-  "income.deleted": "Provento excluído",
-  "income.history_applied": "Proventos acertados pelo Yahoo",
-  "asset.class_changed": "Classe alterada",
-  "asset.class_reset": "Classe sugerida de volta",
-  "targets.updated": "Metas atualizadas",
-  "targets.tickers_updated": "Metas por ativo atualizadas",
-  "asset.ceiling_set": "Preço teto definido",
-  "asset.ceiling_cleared": "Preço teto removido",
-  "asset.settings_dropped": "Ativo saiu da carteira",
-  "asset.goals_set": "Meta por ativo definida",
-  "asset.goals_cleared": "Meta por ativo removida",
-  "asset.goals_dropped": "Metas de ativo que saiu da carteira",
-  "watchlist.saved": "Lista de acompanhamento atualizada",
-  "watchlist.removed": "Saiu da lista de acompanhamento",
-  "sessions.revoked": "Outros dispositivos desconectados",
-  "holding.created": "Investimento cadastrado",
-  "holding.updated": "Investimento editado",
-  "holding.deleted": "Investimento excluído",
-  "holding.entry_added": "Movimento registrado",
-  "holding.entry_deleted": "Movimento excluído",
-  "reserve.goal_set": "Meta da reserva definida",
-  "objective.saved": "Objetivo salvo",
-  "lending_note.imported": "Notas de aluguel enviadas",
-  "lending_note.deleted": "Contrato de aluguel apagado",
-  "finance.transaction_marked": "Etiquetas ou conferência",
-  "objective.deleted": "Objetivo apagado",
-  "reserve.goal_deleted": "Meta da reserva removida",
-  "event.created": "Evento lançado",
-  "event.updated": "Evento editado",
-  "event.cost_set": "Custo do evento informado",
-  "event.deleted": "Evento excluído",
-  "2fa.enabled": "Verificação em duas etapas ligada",
-  "2fa.disabled": "Verificação em duas etapas desligada",
-  "2fa.recovery_codes": "Novos códigos de recuperação",
-  "2fa.recovery_used": "Entrada com código de recuperação",
-  "2fa.code_failed": "Senha certa, mas código errado no login",
-  "passkey.added": "Passkey cadastrada",
-  "passkey.renamed": "Passkey renomeada",
-  "passkey.removed": "Passkey removida",
-  "passkey.login": "Entrada com passkey",
-  "passkey.refused": "Passkey recusada no login",
-  "passkey.cloned": "Passkey recusada: possível cópia",
-  "share.granted": "Carteira compartilhada",
-  "share.received": "Carteira compartilhada com você",
-  "share.viewed": "Carteira compartilhada aberta",
-  "share.revoked": "Acesso retirado",
-  "share.ended": "Acesso encerrado",
-  "share.left": "Saída de uma carteira compartilhada",
-  "tax.opening_losses": "Prejuízo inicial do IR atualizado",
-};
-
 const activityTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
 
 /** O que mudou na conta (auditoria): útil quando a família divide o computador. */
@@ -482,8 +419,10 @@ function ActivityCard() {
             {state.data.slice(0, 12).map((item) => (
               <li key={item.id} className="flex flex-wrap justify-between gap-x-4 gap-y-0.5 py-2.5">
                 <span>
-                  <span className="font-medium">{ACTION_LABEL[item.action] ?? item.action}</span>
-                  {item.detail && <span className="text-muted">: {item.detail}</span>}
+                  <span className="font-medium">{activityLabel(item.action)}</span>
+                  {item.detail && (
+                    <span className="text-muted">: {activityDetail(item.detail)}</span>
+                  )}
                 </span>
                 <time dateTime={item.created_at} className="text-muted text-xs tabular-nums">
                   {activityTime.format(new Date(item.created_at))}

@@ -27,6 +27,7 @@ from carteira.adapters.persistence.repositories import (
 )
 from carteira.application.allocation import AssetNotFoundError, resolve_classes
 from carteira.application.holdings import looks_like_account
+from carteira.core import plural
 from carteira.domain.ledger import LedgerEntry, normalize_ticker
 from carteira.domain.money import Currency
 from carteira.domain.portfolio.classes import AssetClass
@@ -380,7 +381,9 @@ def apply_funds(  # noqa: PLR0917 - repositórios e a resposta da CVM
         profiles.fill(user_id, ticker, **values)
         filled += 1
     if filled:
-        audit.record(user_id, "asset.profiles_suggested", f"CVM: {filled} fundo(s) com gestora")
+        audit.record(
+            user_id, "asset.profiles_suggested", f"CVM: {plural.count(filled, 'fundo')} com gestora"
+        )
     return filled
 
 
@@ -420,7 +423,9 @@ def apply_known(
         profiles.fill(user_id, ticker, **values)
         filled += 1
     if filled:
-        audit.record(user_id, "asset.profiles_suggested", f"lista fixa: {filled} ativo(s)")
+        audit.record(
+            user_id, "asset.profiles_suggested", f"lista fixa: {plural.count(filled, 'ativo')}"
+        )
     return filled
 
 
@@ -481,5 +486,7 @@ def apply_industries(  # noqa: PLR0917 - repositórios e a resposta da B3
         profiles.fill(user_id, ticker, **values)
         filled += 1
     if filled:
-        audit.record(user_id, "asset.profiles_suggested", f"B3: {filled} ativo(s) com setor")
+        audit.record(
+            user_id, "asset.profiles_suggested", f"B3: {plural.count(filled, 'ativo')} com setor"
+        )
     return filled

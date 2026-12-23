@@ -40,6 +40,7 @@ from carteira.application.dedupe import first_free_key, normalized, trade_fields
 from carteira.application.imports import Repositories, safe_file_name
 from carteira.application.limits import MAX_TRADES_PER_USER, check_trade_ranges, require_room
 from carteira.application.revalidate import ledger_of_tickers, revalidate
+from carteira.core import plural
 from carteira.domain.brokerage import (
     NEAR_DAYS,
     BrokerageNote,
@@ -831,7 +832,8 @@ def apply_notes(
     repos.audit.record(
         user_id,
         "brokerage_note.applied",
-        f"{label}: {len(planned)} nota(s), {written} item(ns), {creating} criado(s)",
+        f"{label}: {plural.count(len(planned), 'nota')}, "
+        f"{plural.count(written, 'item', 'itens')}, {plural.count(creating, 'criado')}",
     )
     dates_kept = len(kept) < len(changes)
     return Applied(len(planned), written + creating, redated, dates_kept, creating, corrected)
@@ -912,7 +914,8 @@ def undo_note(
     repos.audit.record(
         user_id,
         "brokerage_note.deleted",
-        f"{file_name}: {done.restored} item(ns), {len(done.removed)} apagado(s)",
+        f"{file_name}: {plural.count(done.restored, 'item', 'itens')}, "
+        f"{plural.count(len(done.removed), 'apagado')}",
     )
     return Undone(done.restored, done.kept, returned < len(done.changes), len(done.removed))
 

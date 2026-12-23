@@ -34,6 +34,7 @@ from carteira.application import imports
 from carteira.application import shares as share_cases
 from carteira.application.allocation import resolve_classes
 from carteira.application.holdings import list_holdings
+from carteira.core import plural
 from carteira.domain.errors import DomainError
 from carteira.domain.family import (
     MAX_FAMILY_SHARES,
@@ -136,7 +137,9 @@ def open_for_family(
         else:
             opened.append(entry.row.id)
     if opened:
-        repos.audit.record(viewer_id, SUMMED, f"Soma da família com {len(opened)} carteira(s)")
+        repos.audit.record(
+            viewer_id, SUMMED, f"Soma da família com {plural.count(len(opened), 'carteira')}"
+        )
     return Opened(tuple(opened), tuple(skipped))
 
 
