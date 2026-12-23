@@ -28,6 +28,20 @@ describe("activityDetail", () => {
     expect(activityDetail("income")).toBe("de receita");
   });
 
+  it("nas chaves de acesso, tira a frase que o rótulo já diz e deixa o nome do aparelho", () => {
+    expect(activityDetail("Passkey cadastrada: Celular", "passkey.added")).toBe("Celular");
+    expect(activityDetail("Passkey renomeada: Notebook", "passkey.renamed")).toBe("Notebook");
+    expect(activityDetail("Passkey removida: Celular", "passkey.removed")).toBe("Celular");
+    expect(activityDetail("Passkey recusada: Celular", "passkey.refused")).toBe("Celular");
+    expect(activityDetail("Entrada com a passkey Celular", "passkey.login")).toBe("Celular");
+    expect(
+      activityDetail("Contador da passkey não subiu (possível cópia): Celular", "passkey.cloned"),
+    ).toBe("Celular");
+    // Texto que não segue o padrão fica como veio; fora de passkey.* nada muda.
+    expect(activityDetail("outro texto", "passkey.added")).toBe("outro texto");
+    expect(activityDetail("Passkey cadastrada: X", "event.updated")).toBe("Passkey cadastrada: X");
+  });
+
   it("mantém o resto como veio e aceita detalhe vazio", () => {
     expect(activityDetail("1 sessão encerrada")).toBe("1 sessão encerrada");
     expect(activityDetail(null)).toBeNull();

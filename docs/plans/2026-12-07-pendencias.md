@@ -38,6 +38,18 @@ Decisão do dono em 2026-12-23: ainda não está testando o app no celular, ent�
 | --- | --- | --- | --- |
 | C1 | **E3: perder o celular com 2FA ligado e não ter guardado os códigos de recuperação não tem saída.** O app gera 10 códigos de uso único ao ligar o 2FA, mas quem não os guardou depende do dono, e o `admin.py` não tem comando para desligar o 2FA (a redefinição de senha apaga as passkeys, mas não o TOTP) | 1) Comando `admin disable-2fa <e-mail>`: acha a pessoa pelo hash do e-mail, apaga o segredo TOTP (`second_factor`), com `--passkeys` apaga também as chaves de acesso, encerra todas as sessões dela e grava a auditoria `second_factor.disabled_by_admin` ("2FA desligado pelo administrador"); imprime o próximo passo ("entre só com a senha e ligue o 2FA de novo"). 2) Runbook `docs/runbooks/lost-phone.md`: confirmar a identidade por outro canal antes (voz ou mensagem conhecida), nunca por e-mail ou mensagem nova. 3) Aviso ao ligar o 2FA em Conta: "Sem o celular e sem os códigos você perde o acesso; avise quem administra". 4) Teste de integração (apaga só a pessoa pedida, encerra as sessões, registra a auditoria, e-mail inexistente não revela nada) e linha STRIDE no threat model (recuperação por administrador: engenharia social, auditoria obrigatória). 5) Ao ligar o 2FA, reforçar que os 10 códigos de recuperação só aparecem uma vez e pedir uma confirmação de que foram guardados | aberto: fazer ao começar a testar no celular |
 | C2 | Roteiro de teste no celular (instalar como app, ligar o 2FA com um autenticador, passkey com digital ou rosto, "ocultar valores", sair por inatividade, importar no toque) | Roteiro curto em `docs/runbooks/` com o resultado esperado de cada passo; depende da hospedagem em HTTPS (M6) | aberto |
+| C3 | Conferir no celular o que a revisão de 2026-12-23 (E5 e E10) entregou só com teste de tela: o cartão "Instalar no celular" (os passos de iPhone e Android batem com o que o aparelho mostra) e a faixa "Proteja sua conta" (cabe em 360 px, "Agora não" some por 7 dias) | Abrir pelo endereço https depois de M6, seguir os passos do cartão, conferir o ícone e a tela cheia; ligar o 2FA e ver a faixa sumir | aberto (depende de M6) |
+
+## O que a revisão de 2026-12-23 já virou código (sem depender de você)
+
+Registro curto do que foi implementado, para você saber o que esperar. O detalhe de cada item está no PR citado e na [revisão](2026-12-23-revisao-geral.md).
+
+| # | O que mudou | Como ficou | Onde |
+| --- | --- | --- | --- |
+| E5 | Convite que ensina | Mensagem pronta no runbook do convite (senha de 12+ caracteres, proteger a conta, instalar no celular) e cartão **Instalar no celular** em Conta (iPhone, Android e computador; avisa se a tela foi aberta sem https). **Falta você:** mandar a mensagem com o link, e ter o endereço https (M6) para o celular instalar | PR do E5, E9 e E10 |
+| E8 | Atividade recente em português e plural correto | Toda ação da auditoria tem frase própria (código desconhecido vira "Alteração na conta") e o plural concorda ("1 lançamento novo"); um teste falha se a API gravar um código sem frase | #498 |
+| E9 | Texto honesto sobre quem vê os dados | A tela de entrada e Conta dizem que quem cuida do app guarda a chave e, tecnicamente, consegue abrir os dados. **Diferente da sugestão:** não escrevi "você vê tudo o que foi feito em Atividade", porque só o link de redefinição de senha gerado pelo administrador fica registrado; quem abre o banco direto não deixa rastro | PR do E5, E9 e E10 |
+| E10 | Proteger a conta logo no começo | Faixa "Proteja sua conta (2 min)" em qualquer tela enquanto a verificação em duas etapas estiver desligada (esconde por 7 dias com "Agora não"; a chave de acesso não apaga a faixa, porque a senha continua valendo, ADR 0022), segurança no topo de Conta, "chave de acesso (digital, rosto ou PIN)" no lugar de "passkey" e o erro de endereço sem `WEBAUTHN_RP_ID` pede para avisar quem cuida do app. As mensagens de erro da API ainda dizem "passkey" | PR do E5, E9 e E10 |
 
 ## Computador e conta que vão servir o app (pré-voo de segurança)
 
@@ -46,7 +58,7 @@ Do relatório do auditor em [`2026-12-23-revisao-geral.md`](2026-12-23-revisao-g
 | # | Pendência | Como fazer | Status |
 | --- | --- | --- | --- |
 | H1 | B2: Cloudflare Access sem hostname órfão | Política por e-mail com provedor de identidade com MFA; Bypass só em `/manifest.webmanifest`, `/icons/*` e `/apple-icon.png`; conferir que todo hostname do túnel tem política | aberto (depende de M6) |
-| H2 | B5: 2FA ou passkey em cada conta antes de convidar | Ligar na sua conta e conferir em Conta; para a família, a faixa "Proteja sua conta" (E10) leva a pessoa até lá | aberto |
+| H2 | B5: 2FA em cada conta antes de convidar (a chave de acesso não substitui: a senha continua valendo) | Ligar na sua conta e conferir em Conta; para a família, a faixa "Proteja sua conta" (E10) leva a pessoa até lá | aberto |
 | H3 | B6: disco cifrado no computador que serve o app | BitLocker (Windows Pro); guardar a chave de recuperação fora do computador | aberto |
 | H4 | B7: backup com cópia fora da máquina e restauração testada | `BACKUP_COPY_DIR` apontando para fora do computador; restaurar uma vez em banco vazio; guardar fora dele a chave privada do `age`, `APP_MASTER_KEY` e `APP_HASH_KEY` | aberto |
 | H5 | B8: portas só em loopback | Firewall do Windows sem regra de entrada para 3000, 8000 e 5432; nunca `docker run -p 8000:8000` | aberto |

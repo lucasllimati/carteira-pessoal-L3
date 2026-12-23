@@ -15,6 +15,7 @@ import { MIN_PASSWORD_LENGTH, newPasswordError } from "@/lib/credentials";
 import { StartScreenPicker } from "@/components/start-screen";
 import { ThemePicker } from "@/components/theme-picker";
 
+import { InstallCard } from "./install-card";
 import { PasskeysCard } from "./passkeys-card";
 import { TwoFactorCard } from "./two-factor-card";
 import { BTN_DANGER, BTN_SECONDARY } from "@/components/ui";
@@ -375,17 +376,26 @@ export function AccountView() {
   const askCode = twoFactor.state.kind === "ready" && twoFactor.state.data.enabled;
   return (
     <div className="flex max-w-2xl flex-col gap-5">
-      <div>
+      <div className="flex flex-col gap-1">
         <h1 className="sr-only">Conta e privacidade</h1>
         {session.kind === "signed-in" && (
           <p className="text-muted">Conectado como {session.account.email}</p>
         )}
+        <p className="text-muted text-sm">
+          Seus dados ficam no servidor da sua família e não são vendidos nem compartilhados. Quem
+          cuida do app guarda a chave de criptografia e, tecnicamente, consegue abrir os dados;
+          outra pessoa da família só vê a sua carteira se você permitir.
+        </p>
       </div>
+      {/* Segurança primeiro: é o que protege a conta quando o endereço está na internet. */}
+      <div id="seguranca" className="flex scroll-mt-20 flex-col gap-5">
+        <TwoFactorCard state={twoFactor.state} reload={twoFactor.reload} />
+        <PasskeysCard askCode={askCode} />
+      </div>
+      <InstallCard />
       <ThemePicker />
       <StartScreenPicker />
       <ActivityCard />
-      <TwoFactorCard state={twoFactor.state} reload={twoFactor.reload} />
-      <PasskeysCard askCode={askCode} />
       <ExportCard askCode={askCode} />
       <PasswordCard askCode={askCode} />
       <SessionsCard askCode={askCode} />
@@ -421,7 +431,7 @@ function ActivityCard() {
                 <span>
                   <span className="font-medium">{activityLabel(item.action)}</span>
                   {item.detail && (
-                    <span className="text-muted">: {activityDetail(item.detail)}</span>
+                    <span className="text-muted">: {activityDetail(item.detail, item.action)}</span>
                   )}
                 </span>
                 <time dateTime={item.created_at} className="text-muted text-xs tabular-nums">
