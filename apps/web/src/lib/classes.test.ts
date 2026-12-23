@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   CLASS_COLOR,
   CLASSES_BY_CURRENCY,
+  formatHundredths,
   holdingClasses,
   percentToHundredths,
+  splitHundredths,
   targetsError,
   targetsPayload,
 } from "./classes";
@@ -65,5 +67,66 @@ describe("CLASS_COLOR", () => {
   it("keeps the same color for a class in both currencies", () => {
     expect(CLASS_COLOR.renda_fixa).toBe(CLASS_COLOR.renda_fixa);
     expect(CLASS_COLOR.acoes).not.toBe(CLASS_COLOR.fiis);
+  });
+});
+
+describe("formatHundredths", () => {
+  it("escreve os centésimos no formato do campo, sem zero sobrando", () => {
+    expect(formatHundredths(10000)).toBe("100");
+    expect(formatHundredths(1050)).toBe("10,5");
+    expect(formatHundredths(1005)).toBe("10,05");
+    expect(formatHundredths(834)).toBe("8,34");
+    expect(formatHundredths(0)).toBe("0");
+    expect(formatHundredths(5)).toBe("0,05");
+    expect(formatHundredths(10)).toBe("0,1");
+    expect(formatHundredths(100)).toBe("1");
+  });
+});
+
+describe("splitHundredths", () => {
+  const big = (n: number) => BigInt(n);
+
+  it("reparte 100% pelos pesos e os centésimos que sobram vão aos maiores restos", () => {
+    expect(splitHundredths([big(1), big(1), big(1)])).toEqual([3334, 3333, 3333]);
+    expect(splitHundredths([big(2), big(1)])).toEqual([6667, 3333]);
+    expect(splitHundredths([big(3), big(1)])).toEqual([7500, 2500]);
+  });
+
+  it("dá 100% ao único ativo e 0 a quem não tem peso", () => {
+    expect(splitHundredths([big(7)])).toEqual([10000]);
+    expect(splitHundredths([big(0), big(5), big(0)])).toEqual([0, 10000, 0]);
+  });
+
+  it("sem nenhum peso positivo não há o que repartir", () => {
+    expect(splitHundredths([])).toBeNull();
+    expect(splitHundredths([big(0), big(0)])).toBeNull();
+  });
+
+  it("empate de resto fica com quem vem primeiro, e a soma é sempre 100%", () => {
+    for (let count = 1; count <= 40; count++) {
+      const shares = splitHundredths(Array.from({ length: count }, () => big(1)));
+      expect(shares).not.toBeNull();
+      const list = shares ?? [];
+      expect(list.reduce((total, share) => total + share, 0)).toBe(10000);
+      // Só há duas faixas (n e n+1) e as maiores vêm primeiro.
+      expect(Math.max(...list) - Math.min(...list)).toBeLessThanOrEqual(1);
+      expect([...list].sort((a, b) => b - a)).toEqual(list);
+    }
+  });
+
+  it("pesos desiguais sempre somam 100% e cada parte erra menos de um centésimo", () => {
+    const weights = [123456, 7, 98765, 3, 555, 1].map(big);
+    const shares = splitHundredths(weights) ?? [];
+    const total = weights.reduce((sum, w) => sum + w, BigInt(0));
+    expect(shares.reduce((sum, share) => sum + share, 0)).toBe(10000);
+    weights.forEach((weight, index) => {
+      const exact = Number((weight * BigInt(10000) * BigInt(1000)) / total) / 1000;
+      expect(Math.abs((shares[index] ?? 0) - exact)).toBeLessThan(1);
+    });
+  });
+
+  it("aguenta pesos acima do inteiro seguro do JavaScript", () => {
+    const huge = BigInt("90071992547409930000000");
+    expect(splitHundredths([huge, huge])).toEqual([5000, 5000]);
   });
 });
