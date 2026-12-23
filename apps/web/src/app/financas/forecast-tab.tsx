@@ -2,7 +2,6 @@
 
 import { useCallback, useState } from "react";
 
-import { ColumnChart } from "@/components/charts/column-chart";
 import { StatRow } from "@/components/charts/stat-row";
 import { LoadError } from "@/components/load-error";
 import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
@@ -11,22 +10,18 @@ import * as api from "@/lib/api";
 import { budgetStats } from "@/lib/chart-stats";
 import {
   budgetComparison,
+  budgetSplit,
   forecastMonthStatus,
   projectionMonthTotals,
   recurrenceText,
   type FinanceCategory,
 } from "@/lib/finance";
-import {
-  formatCompactMoney,
-  formatMoney,
-  formatMonth,
-  formatMonthLong,
-  toChartNumber,
-} from "@/lib/format";
+import { formatMoney, formatMonth, formatMonthLong } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
 import { count, pick } from "@/lib/plural";
 
 import { RecurringSuggestions } from "./suggestions";
+import { YearChart } from "./year-chart";
 import { CARD } from "@/components/ui";
 
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -284,10 +279,11 @@ function YearAhead({
     const { planned, total } = projectionMonthTotals(m);
     // O orçamento só cobre as categorias que têm um: compara com o previsto delas.
     const { hasBudget, room, over } = budgetComparison(m);
-    return { ...m, planned, total, hasBudget, room, over };
+    return { ...m, planned, total, hasBudget, room, over, ...budgetSplit({ ...m, total }) };
   });
   const empty = balance === null && rows.every((r) => r.total === "0.00");
   const stats = budgetStats(rows);
+  const byBudget = stats !== null && stats.withBudget > 0;
   const money = (value: string) => formatMoney(value, "BRL", hidden);
   return (
     <section aria-labelledby="proximos-12" className={CARD}>
@@ -333,35 +329,7 @@ function YearAhead({
               ]}
             />
           )}
-          <ColumnChart
-            extraNames={["Total do mês", "Previsto com orçamento", "Folga no orçamento"]}
-            ariaLabel="Gastos previstos, recorrentes e parcelas por mês, com o orçamento, em reais"
-            stacked
-            heightClass="h-48"
-            series={[
-              { name: "Previsto e recorrentes", colorClass: "bg-series-1" },
-              { name: "Parcelas", colorClass: "bg-series-2" },
-              { name: "Orçamento", colorClass: "bg-ink", kind: "mark" },
-            ]}
-            markers={rows.map((r) => (r.hasBudget ? toChartNumber(r.budget) : null))}
-            formatTick={(value) => formatCompactMoney(value, "BRL", hidden)}
-            columns={rows.map((r) => ({
-              key: r.month,
-              label: formatMonth(r.month),
-              title: formatMonthLong(r.month),
-              values: [toChartNumber(r.planned), toChartNumber(r.installments)],
-              texts: [
-                formatMoney(r.planned, "BRL", hidden),
-                formatMoney(r.installments, "BRL", hidden),
-                r.hasBudget ? formatMoney(r.budget, "BRL", hidden) : "sem orçamento",
-              ],
-              extras: [
-                money(r.total),
-                r.hasBudget ? money(r.budgeted) : "—",
-                r.hasBudget ? money(r.room) : "—",
-              ],
-            }))}
-          />
+          <YearChart rows={rows} byBudget={byBudget} hidden={hidden} />
         </>
       )}
       {balance && <BalanceSummary balance={balance} months={months} hidden={hidden} />}
@@ -439,10 +407,11 @@ function YearAhead({
           </table>
         </div>
       )}
-      {!empty && !hidden && stats !== null && stats.withBudget > 0 && (
+      {!empty && !hidden && byBudget && (
         <p className="text-muted text-xs">
-          &ldquo;Previsto acima&rdquo; compara o orçamento do mês com o previsto só das categorias
-          que têm orçamento; as outras ficam de fora dessa conta, mas contam no total.
+          &ldquo;Previsto acima&rdquo; e o traço do gráfico comparam o orçamento do mês com o
+          &ldquo;Previsto com orçamento&rdquo;, só das categorias que têm orçamento; o que está
+          &ldquo;Sem orçamento&rdquo; fica de fora dessa conta, mas conta no total.
         </p>
       )}
     </section>
