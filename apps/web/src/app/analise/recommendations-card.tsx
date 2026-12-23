@@ -25,15 +25,19 @@ export function RecommendationsCard({
   hidden,
   quotes,
   limits,
+  only,
 }: {
   positions: Position[];
   classes: readonly ClassGap[];
   hidden: boolean;
   quotes: boolean;
   limits: Limits;
+  /** Busca por ativo: mostra só estes códigos; a conta segue sobre a classe inteira. */
+  only?: ReadonlySet<string>;
 }) {
-  const rows = buyRecommendations(positions, classes, limits);
-  const heldBack = heldBackByLimit(positions, classes, limits);
+  const shown = (ticker: string) => only === undefined || only.has(ticker);
+  const rows = buyRecommendations(positions, classes, limits).filter((row) => shown(row.ticker));
+  const heldBack = heldBackByLimit(positions, classes, limits).filter(shown);
   const hasTargets = positions.some((p) => p.target_pct !== null);
   return (
     <section aria-labelledby="recomendacao" className={CARD}>
@@ -65,7 +69,9 @@ export function RecommendationsCard({
         </p>
       ) : rows.length === 0 ? (
         <p className="text-muted text-sm">
-          Nenhum ativo abaixo da meta e dentro do preço teto agora.
+          {only === undefined
+            ? "Nenhum ativo abaixo da meta e dentro do preço teto agora."
+            : "Nenhum ativo da busca está abaixo da meta e dentro do preço teto agora."}
         </p>
       ) : (
         <ol className="divide-line flex flex-col divide-y" aria-label="Recomendação de compra">

@@ -17,13 +17,18 @@ export type PositionFilter = {
 /** Sem acento nem maiúscula: "itausa" acha "Itaúsa". */
 const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
+/** A busca (sem acento nem maiúscula) está dentro de algum dos textos; busca vazia casa tudo. */
+export function matchesSearch(search: string, ...texts: (string | null | undefined)[]): boolean {
+  const wanted = plain(search.trim());
+  return wanted === "" || texts.some((text) => plain(text ?? "").includes(wanted));
+}
+
 export function filterPositions(positions: Position[], filter: PositionFilter): Position[] {
-  const search = plain(filter.search.trim());
   return positions.filter(
     (p) =>
       p.currency === filter.currency &&
       (filter.assetClass === null || p.asset_class === filter.assetClass) &&
-      (search === "" || plain(p.ticker).includes(search) || plain(p.name ?? "").includes(search)),
+      matchesSearch(filter.search, p.ticker, p.name),
   );
 }
 

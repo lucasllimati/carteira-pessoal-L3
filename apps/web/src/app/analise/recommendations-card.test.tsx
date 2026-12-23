@@ -39,9 +39,16 @@ function position(ticker: string, over: Partial<Position> = {}): Position {
 
 const NO_LIMIT: Limits = { asset: null, class: null };
 
-function render(items: Position[], limits: Limits = NO_LIMIT) {
+function render(items: Position[], limits: Limits = NO_LIMIT, only?: ReadonlySet<string>) {
   return renderToStaticMarkup(
-    <RecommendationsCard positions={items} classes={[]} hidden={false} quotes limits={limits} />,
+    <RecommendationsCard
+      positions={items}
+      classes={[]}
+      hidden={false}
+      quotes
+      limits={limits}
+      only={only}
+    />,
   );
 }
 
@@ -81,5 +88,32 @@ describe("RecommendationsCard: limite por ativo", () => {
   it("traz sempre o aviso de que não é recomendação de compra", () => {
     expect(render(items)).toContain("Não é recomendação de compra");
     expect(render([position("X", { target_pct: null })])).toContain("Não é recomendação de compra");
+  });
+});
+
+describe("RecommendationsCard: busca por ativo", () => {
+  const items = [
+    position("BIG", { weight_pct: "30.00", target_gap: "900.00" }),
+    position("SMALL", { weight_pct: "5.00", target_gap: "100.00" }),
+  ];
+
+  it("mostra só os códigos da busca", () => {
+    const html = render(items, NO_LIMIT, new Set(["SMALL"]));
+
+    expect(html).toContain('<span class="font-semibold">SMALL</span>');
+    expect(html).not.toContain('<span class="font-semibold">BIG</span>');
+  });
+
+  it("a nota de limite também segue a busca", () => {
+    const limits: Limits = { asset: "25", class: null };
+
+    expect(render(items, limits, new Set(["BIG"]))).toContain("BIG.");
+    expect(render(items, limits, new Set(["SMALL"]))).not.toContain("de fora por passar");
+  });
+
+  it("busca sem nenhum ativo a comprar diz que é da busca, e não que a carteira está em dia", () => {
+    const html = render(items, NO_LIMIT, new Set(["OUTRO"]));
+
+    expect(html).toContain("Nenhum ativo da busca está abaixo da meta");
   });
 });
