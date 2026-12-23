@@ -183,6 +183,8 @@
 | `trade-repeat.ts` | Lançar mais rápido: `repeatValues` (o lançamento repetido com o mesmo ativo, operação, quantidade, custos e moeda, data de hoje e preço vazio para a sugestão do fechamento) e `lastBuy` (a compra mais recente). |
 | `trade-repeat.test.ts` | Testes de `trade-repeat.ts`: campos copiados, custos zerados e fração com vírgula, a última compra pela data e pela criação, e sem compra; bordas (dólar com 10 casas, empate fica com o primeiro, criação fracionária). |
 | `backup.ts` | `backupWarning`: texto do aviso quando o último backup passou de 7 dias ou não existe. |
+| `error-page.ts` | `errorReference(error)`: a referência (`digest`) que o Next dá aos erros do servidor, só se for curta (até 32) e sem símbolos; é o único dado do erro que a tela de erro mostra. |
+| `error-page.test.ts` | Testes: digest válido, ausente, vazio, comprido, com símbolos e de tipo errado. |
 | `backup.test.ts` | Testes Vitest do aviso de backup. |
 | `net-worth-history.ts` | Colunas e variações do patrimônio mês a mês (a ponte `netWorthBridge` vai do último mês até o "Investido hoje") (subtração exata; total negativo desce abaixo do eixo) `lateSources` (fontes que só aparecem depois do primeiro mês) e `netWorthBridge` (ponte entre o último mês do histórico e o patrimônio estimado de hoje: contas e cartões, valorização pela cotação e o resíduo). |
 | `net-worth-history.test.ts` | Colunas com total negativo, valores ocultos, variações do patrimônio mensal, fontes que entram depois e a ponte até o patrimônio de hoje. |
