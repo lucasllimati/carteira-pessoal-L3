@@ -417,7 +417,9 @@ def test_the_export_lists_the_passkeys_without_the_key(api: TestClient) -> None:
     sign_up(api)
     add_passkey(api, SoftKey())
 
-    exported = api.get("/account/export", headers=WEB).json()["passkeys"]
+    exported = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()[
+        "passkeys"
+    ]
 
     assert [p["name"] for p in exported] == ["Celular"]
     assert set(exported[0]) == {"name", "created_at", "last_used_at", "backed_up"}

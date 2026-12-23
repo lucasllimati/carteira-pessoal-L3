@@ -302,7 +302,7 @@ def test_maturity_and_agreed_rate_are_saved_edited_and_exported(api: TestClient)
     holding_id = create(api, {**CDB, "maturity_date": "2028-03-10", "rate_label": "110% do CDI"})
 
     saved = api.get(f"/holdings/{holding_id}").json()["holding"]
-    exported = api.get("/account/export", headers=WEB).json()
+    exported = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
     edited = {k: v for k, v in CDB.items() if k != "first_entry"}
     assert api.put(f"/holdings/{holding_id}", json=edited, headers=WEB).status_code < 300
     cleared = api.get(f"/holdings/{holding_id}").json()["holding"]

@@ -180,7 +180,7 @@ def test_the_export_lists_the_receipts_without_their_content(api: TestClient) ->
     tx = spend(api)
     created = attach(api, tx).json()
 
-    body = api.get("/account/export", headers=WEB).json()
+    body = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
 
     assert body["version"] == 45
     [listed] = body["finance"]["attachments"]

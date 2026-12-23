@@ -198,7 +198,9 @@ def test_indexer_and_treasury_are_edited_cleared_and_exported(api: TestClient) -
     login_as(api, "ana@example.com")
     holding_id = create(api, PREFIXADO)
 
-    exported = api.get("/account/export", headers=WEB).json()["holdings"][0]
+    exported = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()[
+        "holdings"
+    ][0]
     edited = {k: v for k, v in PREFIXADO.items() if k not in {"first_entry", "treasury"}}
     edited["indexer"] = None
     assert api.put(f"/holdings/{holding_id}", json=edited, headers=WEB).status_code == 204
@@ -293,7 +295,12 @@ def test_net_estimate_follows_the_tax_regime(api: TestClient) -> None:
     assert api.get(f"/holdings/{plain}").json()["holding"]["projection"]["net_today"] is None
     treasury = api.get(f"/holdings/{tesouro}").json()["holding"]["projection"]
     assert treasury["net_today"] == {"iof": "0.00", "income_tax": "0.00", "net": "1000.00"}
-    exported = {h["name"]: h for h in api.get("/account/export", headers=WEB).json()["holdings"]}
+    exported = {
+        h["name"]: h
+        for h in api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()[
+            "holdings"
+        ]
+    }
     assert exported["LCI Exemplo"]["tax_regime"] == "exempt"
 
 

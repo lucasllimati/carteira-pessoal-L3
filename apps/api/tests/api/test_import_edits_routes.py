@@ -294,7 +294,7 @@ def test_the_export_carries_edits_and_exclusions(api: TestClient) -> None:
     other = next(t for t in trades if t["trade_date"] == "2026-01-11")
     api.delete(f"/trades/{other['id']}", headers=WEB)
 
-    body = api.get("/account/export", headers=WEB).json()
+    body = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
 
     assert body["version"] == 45
     [trade] = body["trades"]
@@ -372,7 +372,12 @@ def test_a_refused_deletion_remembers_nothing(api: TestClient) -> None:
 
     assert api.delete(f"/trades/{first_trade(api)['id']}", headers=WEB).status_code == 409
 
-    assert api.get("/account/export", headers=WEB).json()["import_exclusions"] == []
+    assert (
+        api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()[
+            "import_exclusions"
+        ]
+        == []
+    )
 
 
 def test_one_of_two_identical_rows_can_be_deleted(api: TestClient) -> None:
@@ -419,7 +424,9 @@ def test_the_export_carries_income_exclusions(api: TestClient) -> None:
     send(api, INCOME_FILE, "mov.xlsx")
     api.delete(f"/income/{income(api)[0]['id']}", headers=WEB)
 
-    [excluded] = api.get("/account/export", headers=WEB).json()["import_exclusions"]
+    [excluded] = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()[
+        "import_exclusions"
+    ]
 
     assert excluded["kind"] == "income"
 

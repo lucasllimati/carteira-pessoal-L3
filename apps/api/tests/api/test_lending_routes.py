@@ -112,7 +112,7 @@ def test_another_person_or_portfolio_sees_nothing(api: TestClient, note_pdf: Mak
     other = {**WEB, "X-Carteira-Portfolio": str(created.json()["id"])}
     assert api.get(URL, headers=other).json()["settlements"] == []
     assert api.delete(f"{URL}/{mine}", headers=other).status_code == 404
-    export = api.get("/account/export", headers=WEB).json()
+    export = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
     assert len(export["lending_settlements"]) == 2
     sign_up(api, "bia@example.com")
 

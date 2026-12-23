@@ -413,7 +413,7 @@ def test_the_export_carries_the_origin_and_the_gross(api: TestClient, b3: FakeB3
     login_with_trades(api)
     sync(api)
 
-    body = api.get("/account/export", headers=WEB).json()
+    body = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
 
     found = {(e["ticker"], e["origin"], e["gross_amount"]) for e in body["income_events"]}
     assert found == {("ITSA4", "auto", "24.24"), ("HGLG11", "auto", "35.10")}
@@ -450,7 +450,7 @@ def test_the_export_carries_the_dismissed_estimates(api: TestClient, b3: FakeB3)
     [jcp] = auto(api)
     assert api.delete(f"/income/{jcp['id']}", headers=WEB).status_code == 204
 
-    body = api.get("/account/export", headers=WEB).json()
+    body = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
 
     assert body["version"] == 45
     # A chave do anúncio e a da data com (para o Yahoo também não o trazer, ADR 0025).
@@ -568,7 +568,7 @@ def test_announcements_are_private_and_leave_in_the_export(api: TestClient, b3: 
     login_with_trades(api)
     b3.announced = [FUTURE]
     sync(api)
-    body = api.get("/account/export", headers=WEB).json()
+    body = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
 
     login_with_trades(api, "bia@example.com")
 
@@ -741,7 +741,7 @@ def test_jcp_goes_to_the_year_of_the_b3_approval(api: TestClient, b3: FakeB3) ->
         "15.00",
     )
     assert all(p["receivable"] is None for p in year_2026["pending"])
-    exported = api.get("/account/export", headers=WEB).json()
+    exported = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
     assert {"ticker": "ITSA4", "pay_date": "2026-01-15", "approved_on": "2025-12-20"} in exported[
         "jcp_approvals"
     ]
@@ -771,7 +771,9 @@ def test_a_corrected_announcement_updates_or_clears_the_jcp_approval(
     sync(api)
 
     def saved() -> list[dict[str, object]]:
-        found = api.get("/account/export", headers=WEB).json()["jcp_approvals"]
+        found = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()[
+            "jcp_approvals"
+        ]
         return [item for item in found if item["pay_date"] == "2026-01-15"]
 
     assert [item["approved_on"] for item in saved()] == ["2025-12-20"]

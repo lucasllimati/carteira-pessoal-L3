@@ -3,7 +3,9 @@
 import pytest
 from fastapi.testclient import TestClient
 
+from carteira.api.main import create_app
 from carteira.api.rate_limit import MutationLimiter
+from conftest import make_settings
 
 WEB = {"x-carteira-client": "web"}
 PASSWORD = "cavalo bateria grampo correto"
@@ -90,3 +92,46 @@ def test_too_many_changes_get_429_and_reads_still_work(api: TestClient) -> None:
     assert (first.status_code, second.status_code, third.status_code) == (200, 200, 429)
     assert "Aguarde" in third.json()["detail"]
     assert api.get("/watchlist", headers=WEB).status_code == 200
+
+
+def _client(*, trust: bool, peer: str, per_ip: int = 2) -> TestClient:
+    """App sem banco: o limitador roda antes das rotas, então um POST em rota que não
+    existe (404) já mostra se o pedido foi contado ou recusado (429)."""
+    settings = make_settings()
+    settings.trust_cloudflare_ip = trust
+    app = create_app(settings)
+    app.state.mutation_limiter = MutationLimiter(max_mutations_per_ip=per_ip)
+    return TestClient(app, client=(peer, 50000))
+
+
+def _post_as(client: TestClient, cf_ip: str) -> int:
+    headers = {**WEB, "CF-Connecting-IP": cf_ip}
+    return client.post("/nao-existe", json={}, headers=headers).status_code
+
+
+def test_behind_the_tunnel_each_visitor_has_their_own_change_bucket() -> None:
+    client = _client(trust=True, peer="127.0.0.1")
+
+    first = [_post_as(client, "203.0.113.10") for _ in range(3)]
+    other = _post_as(client, "203.0.113.20")
+
+    # O visitante A estoura o balde dele (2 por minuto); o B, que chega pelo mesmo túnel, não.
+    assert first == [404, 404, 429]
+    assert other == 404
+
+
+def test_without_the_setting_the_tunnel_peer_is_one_shared_bucket() -> None:
+    client = _client(trust=False, peer="127.0.0.1")
+
+    codes = [_post_as(client, ip) for ip in ("203.0.113.10", "203.0.113.20", "203.0.113.30")]
+
+    assert codes == [404, 404, 429]
+
+
+def test_a_forged_cloudflare_header_from_a_non_loopback_peer_is_ignored() -> None:
+    client = _client(trust=True, peer="10.1.1.1")
+
+    codes = [_post_as(client, f"203.0.113.{n}") for n in range(1, 4)]
+
+    # Quem não vem do túnel local não escolhe o próprio balde trocando o cabeçalho.
+    assert codes == [404, 404, 429]

@@ -1,7 +1,8 @@
 """Conta e privacidade (LGPD): exportar dados, sair dos outros dispositivos e apagar a conta.
 
 Sem id na URL: tudo vale só para o usuário da sessão. Todas as rotas exigem o header
-anti-CSRF, inclusive o GET de exportação (outro site não dispara o download por navegação).
+anti-CSRF. A exportação é um POST com a senha (e o código, com 2FA): outro site não a
+dispara por navegação e o cookie roubado, sozinho, não baixa os dados.
 """
 
 import logging
@@ -143,6 +144,11 @@ class ChangePasswordIn(BaseModel):
     code: str | None = Field(default=None, max_length=32)
 
 
+class ExportIn(BaseModel):
+    password: str = Field(max_length=256)
+    code: str | None = Field(default=None, max_length=32)
+
+
 class DeleteAccountIn(BaseModel):
     password: str = Field(max_length=256)
     confirmation: str = Field(max_length=32)
@@ -164,15 +170,30 @@ def backup_status(_user: CurrentUserId, settings: AppSettings) -> BackupStatusOu
     return BackupStatusOut(configured=True, last_at=last)
 
 
-@router.get("/export")
+@router.post("/export")
 def export(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
+    body: ExportIn,
+    request: Request,
     user_id: CurrentUserId,
     token: SessionToken,
     repos: AccountRepos,
     db: DbSession,
     audit_repo: Audit,
+    second_repo: TwoFactor,
     settings: AppSettings,
 ) -> JSONResponse:
+    """Todos os dados da pessoa. É POST de propósito: pede a senha (e o código, com 2FA),
+    porque um cookie roubado sozinho não pode levar tudo, com as Finanças decifradas."""
+    with password_check(request, user_id):
+        confirm_code_if_enabled(
+            request,
+            user_id,
+            settings=settings,
+            users=repos.users,
+            repo=second_repo,
+            code=body.code,
+        )
+        account.verify_current_password(repos.users, user_id, body.password)
     now = datetime.now(UTC)
     data = account.export_data(repos, user_id=user_id, current_token=token, now=now)
     # Finanças (ADR 0014) sai decifrada para a própria pessoa; sem a chave mestra não há
@@ -187,6 +208,8 @@ def export(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
             # Chave mestra trocada: o resto da exportação sai; Finanças avisa o motivo.
             data["finance"] = {"error": "A chave de cifra do servidor mudou: Finanças não abre."}
     file_name = f"carteira-export-{now.date().isoformat()}.json"
+    logger.info("account exported user_id=%s", user_id)
+    audit_repo.record(user_id, "account.exported", "Dados da conta baixados (LGPD)")
     return JSONResponse(
         data,
         headers={

@@ -282,9 +282,9 @@ def test_deleting_the_viewer_account_removes_the_access(
 def test_export_lists_both_sides(api: TestClient, quotes: FakeQuotes) -> None:
     shared_by_owner(api)
 
-    given = api.get("/account/export", headers=WEB).json()
+    given = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
     sign_in(api, VIEWER)
-    received = api.get("/account/export", headers=WEB).json()
+    received = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
 
     assert given["version"] == 45
     assert [s["viewer_email"] for s in given["shares_given"]] == [VIEWER]

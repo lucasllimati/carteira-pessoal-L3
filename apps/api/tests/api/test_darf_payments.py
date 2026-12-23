@@ -170,7 +170,7 @@ def test_payments_are_exported(api: TestClient, on_day: list[date]) -> None:
     import_sale(api)
     api.put("/tax/darf/2026-02", json=PAYMENT, headers=WEB)
 
-    body = api.get("/account/export", headers=WEB).json()
+    body = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
 
     assert body["version"] == 45
     assert body["darf_payments"] == [

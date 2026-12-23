@@ -392,7 +392,7 @@ def test_the_export_carries_finance_decrypted_for_its_owner(api: TestClient) -> 
     account_id = account(api)
     upload(api, account_id, V1)
 
-    body = api.get("/account/export", headers=WEB).json()
+    body = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
 
     assert body["version"] == 45
     finance = body["finance"]
@@ -680,7 +680,7 @@ def test_another_person_cannot_write_into_my_finance(api: TestClient) -> None:
 def test_exporting_without_finance_writes_nothing(api: TestClient, engine: Engine) -> None:
     sign_up(api)
 
-    body = api.get("/account/export", headers=WEB).json()
+    body = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
 
     assert body["finance"]["accounts"] == []
     with engine.connect() as connection:

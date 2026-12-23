@@ -160,7 +160,7 @@ def test_the_export_carries_the_groups(api: TestClient) -> None:
     market = categories(api)["Mercado"]
     group(api, "Casa", "30", [market])
 
-    body = api.get("/account/export", headers=WEB).json()
+    body = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
 
     assert body["version"] == 45
     assert body["finance"]["budget_groups"] == [
@@ -187,7 +187,7 @@ def test_the_export_carries_a_group_made_before_opening_finance(api: TestClient)
     sign_up(api)  # sem conta nem categorias: o grupo vai só pela API, vazio
 
     assert group(api, "Casa", "30", []).status_code == 201
-    body = api.get("/account/export", headers=WEB).json()
+    body = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
 
     assert body["finance"]["budget_groups"] == [
         {"name": "Casa", "percent": "30.00", "category_ids": []}

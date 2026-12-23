@@ -522,7 +522,7 @@ def test_the_export_carries_the_models_and_their_months(api: TestClient) -> None
     posted = post(api, made["id"], "2026-11").json()["transaction_id"]
     api.post(f"{URL}/{made['id']}/skip", json={"month": "2026-12"}, headers=WEB)
 
-    body = api.get("/account/export", headers=WEB).json()
+    body = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
 
     assert body["version"] == 45
     assert body["finance"]["recurring"] == [
@@ -557,7 +557,7 @@ def test_the_export_carries_the_models_and_their_months(api: TestClient) -> None
 def test_a_person_without_finance_exports_empty_lists(api: TestClient) -> None:
     sign_up(api)
 
-    body = api.get("/account/export", headers=WEB).json()
+    body = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
 
     assert body["finance"]["recurring"] == []
     assert body["finance"]["recurring_months"] == []
