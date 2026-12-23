@@ -29,6 +29,7 @@ from typing import NamedTuple
 
 from carteira.domain.calendar import YearMonth
 from carteira.domain.finance.forecast import Recurrence, occurrences
+from carteira.domain.finance.nearest import nearest
 
 MAX_DAY = 31
 ARRIVED_TOLERANCE = Decimal("0.10")
@@ -99,30 +100,6 @@ class Arrived:
     amount: Decimal  # com sinal
 
 
-def _nearest(
-    amounts: list[Decimal], indexes: list[int], target: Decimal, reach: Decimal, k: int
-) -> list[tuple[Decimal, int]]:
-    """Até `k` candidatos a `reach` de `target`, do mais perto ao mais longe (empate: o de
-    menor índice). `amounts` está em ordem crescente e `indexes` acompanha cada valor;
-    anda para os dois lados a partir de onde `target` entraria, sem varrer o resto."""
-    left = bisect_left(amounts, target) - 1
-    right = left + 1
-    found: list[tuple[Decimal, int]] = []
-    while len(found) < k:
-        below = (target - amounts[left], indexes[left]) if left >= 0 else None
-        above = (amounts[right] - target, indexes[right]) if right < len(amounts) else None
-        if below is not None and (above is None or below <= above):
-            pick, left = below, left - 1
-        elif above is not None:
-            pick, right = above, right + 1
-        else:
-            break
-        if pick[0] > reach:
-            break
-        found.append(pick)
-    return found
-
-
 def match_arrived(
     pending: Sequence[Pending], arrived: Sequence[Arrived]
 ) -> dict[uuid.UUID, uuid.UUID]:
@@ -147,7 +124,7 @@ def match_arrived(
             continue
         amounts, indexes = group
         reach = abs(item.amount) * ARRIVED_TOLERANCE
-        pairs.extend((dist, i, j) for dist, j in _nearest(amounts, indexes, item.amount, reach, k))
+        pairs.extend((dist, i, j) for dist, j in nearest(amounts, indexes, item.amount, reach, k))
     pairs.sort()
     matched: dict[uuid.UUID, uuid.UUID] = {}
     used: set[int] = set()
