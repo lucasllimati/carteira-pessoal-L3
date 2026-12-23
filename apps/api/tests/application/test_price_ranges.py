@@ -240,6 +240,51 @@ def test_a_recent_asset_keeps_the_short_windows_and_refuses_the_long_ones() -> N
     assert by_days[120].unavailable is Unavailable.SHORT_HISTORY
 
 
+def _stale_store(ticker: str, last_close: date) -> Store:
+    """Fechamentos de outra pessoa, guardados até `last_close` e já cobertos até ali."""
+    store = Store()
+    store.prices[(ticker, BRL)] = {last_close - timedelta(days=n): Decimal(10) for n in range(130)}
+    store.covered[(ticker, BRL)] = (date(2000, 1, 1), last_close)
+    return store
+
+
+def test_cached_closes_the_provider_could_not_refresh_are_not_shown() -> None:
+    # Provedor sem resposta e cache parado há semanas (ou de outra pessoa): sem faixa, em vez
+    # de uma "média dos últimos 90 dias" feita de fechamentos antigos.
+    ledger = {ANA: [trade("ITSA4", TradeSide.BUY, "2026-01-10")]}
+    store = _stale_store("ITSA4", TODAY - timedelta(days=40))
+
+    found = load_price_ranges(
+        sources(ledger, {}, History([]), store), ANA, currency=BRL, today=TODAY
+    )
+
+    assert found == []
+
+
+def test_a_cache_without_coverage_is_not_shown_either() -> None:
+    ledger = {ANA: [trade("ITSA4", TradeSide.BUY, "2026-01-10")]}
+    store = _stale_store("ITSA4", TODAY - timedelta(days=1))
+    store.covered.clear()  # há fechamentos, mas ninguém registrou o que foi pedido
+
+    found = load_price_ranges(
+        sources(ledger, {}, History([]), store), ANA, currency=BRL, today=TODAY
+    )
+
+    assert found == []
+
+
+@pytest.mark.parametrize(("days_ago", "shown"), [(1, True), (3, True), (4, False)])
+def test_the_cache_may_lag_the_provider_by_the_settle_days(days_ago: int, shown: bool) -> None:
+    ledger = {ANA: [trade("ITSA4", TradeSide.BUY, "2026-01-10")]}
+    store = _stale_store("ITSA4", TODAY - timedelta(days=days_ago))
+
+    found = load_price_ranges(
+        sources(ledger, {}, History([]), store), ANA, currency=BRL, today=TODAY
+    )
+
+    assert (tickers(found) == ["ITSA4"]) is shown
+
+
 def test_no_assets_means_no_provider_call() -> None:
     history = History(["ITSA4"])
 

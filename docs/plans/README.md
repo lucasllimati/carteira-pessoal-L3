@@ -34,3 +34,4 @@ Planos gerados por `/new-feature` (`AAAA-MM-DD-<slug>.md`) e revisões por papé
 | `2026-12-14-revisao-geral.md` | Revisão por seis papéis depois dos PRs #290 a #298: o que o #302 já corrigiu, top 10, achados por área (incluindo dados e desempenho) e ordem sugerida. | Quase toda feita: top 10 pronto; a situação de cada item está na seção 6 |
 | `2026-12-18-ficha-irpf-por-ativo.md` | Ficha do IRPF por ativo: tabela comparativa, campos na ordem do programa, CNPJ e razão social no cadastro (lista fixa, CVM, B3) e histórico por ano. | Implementado neste PR |
 | `2026-12-14-provento-por-cota.md` | Provento lançado à mão por cota e data com, refeito quando o passado do ledger muda; avisos na central de inconsistências (ADR 0023). | Implementado neste PR |
+| `2026-12-23-faixa-de-preco.md` | Faixa de preço na tela Oportunidades: média, mínima e máxima dos últimos 30, 60, 90 e 120 dias ao lado do PM e do teto; regras da janela e limites. | Implementado neste PR |

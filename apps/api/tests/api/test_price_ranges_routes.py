@@ -7,7 +7,9 @@ from decimal import Decimal
 import pytest
 from fastapi.testclient import TestClient
 
+from carteira.adapters.persistence.repositories import PriceHistoryRepository
 from carteira.api.deps import today
+from carteira.api.report_gate import ReportBusyError, get_price_ranges_gate, get_series_gate
 from carteira.api.routes.portfolio import get_history_provider
 from carteira.domain.money import Currency
 
@@ -95,11 +97,12 @@ def test_the_four_windows_of_each_held_and_watched_asset(
     assert [w["days"] for w in itsa["windows"]] == [30, 60, 90, 120]
     for window in itsa["windows"]:
         assert window["unavailable"] is None
-        assert window["average"] == "11.00"
-        assert window["low"] == window["high"] == "11.00"
+        # Sem zeros à direita (`plain`): a tela formata o dinheiro.
+        assert window["average"] == "11"
+        assert window["low"] == window["high"] == "11"
         assert window["sessions"] == window["days"]
     taee = body["items"][2]  # type: ignore[index]
-    assert taee["windows"][0]["average"] == "35.00"
+    assert taee["windows"][0]["average"] == "35"
 
 
 def test_dollar_assets_have_their_own_list(api: TestClient, history: FakeHistory) -> None:
@@ -111,11 +114,16 @@ def test_dollar_assets_have_their_own_list(api: TestClient, history: FakeHistory
 
 
 def test_without_quotes_nothing_leaves_and_not_even_the_cache_is_read(
-    api: TestClient, history: FakeHistory
+    api: TestClient, history: FakeHistory, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     login_with_portfolio(api)
     ranges(api)  # com permissão: completa o cache
     asked = len(history.asked)
+    reads: list[str] = []
+    for name in ("closes_between", "last_closes_at", "coverages"):
+        monkeypatch.setattr(
+            PriceHistoryRepository, name, lambda *_a, _n=name, **_k: reads.append(_n) or {}
+        )
 
     cold = ranges(api, "currency=BRL")
 
@@ -123,6 +131,7 @@ def test_without_quotes_nothing_leaves_and_not_even_the_cache_is_read(
     assert cold["items"] == []
     assert cold["quotes_requested"] is False
     assert len(history.asked) == asked
+    assert reads == []  # nem o cache foi lido
 
 
 def test_only_the_codes_go_to_the_provider_and_never_today(
@@ -161,9 +170,34 @@ def test_another_user_with_her_own_list_does_not_get_mine(
 ) -> None:
     login_with_portfolio(api, "ana@example.com")
     watch(api, "TAEE11")
+    assert "TAEE11" in tickers(ranges(api))  # a Ana consulta: o cache global agora o tem
     login_with_portfolio(api, "bia@example.com")
 
-    assert tickers(ranges(api)) == ["ITSA4", "MXRF11"]  # sem o TAEE11 da lista da Ana
+    # O fechamento de TAEE11 está no cache, mas não na lista da Bia: não aparece para ela.
+    assert tickers(ranges(api)) == ["ITSA4", "MXRF11"]
+
+
+def test_a_portfolio_of_another_user_in_the_header_is_not_found(
+    api: TestClient, history: FakeHistory
+) -> None:
+    login_with_portfolio(api, "ana@example.com")
+    ana = api.get("/portfolios", headers=WEB).json()[0]["id"]
+    login_with_portfolio(api, "bia@example.com")
+
+    stolen = {**WEB, "x-carteira-portfolio": ana}
+    response = api.get("/portfolio/price-ranges?quotes=true", headers=stolen)
+
+    assert response.status_code == 404
+    assert history.asked == []
+
+
+def test_an_unknown_currency_is_refused(api: TestClient, history: FakeHistory) -> None:
+    login_with_portfolio(api)
+
+    response = api.get("/portfolio/price-ranges?currency=EUR&quotes=true", headers=WEB)
+
+    assert response.status_code == 422
+    assert history.asked == []
 
 
 def test_the_request_has_a_cap_on_the_number_of_assets(
@@ -181,21 +215,46 @@ def test_the_request_has_a_cap_on_the_number_of_assets(
     assert history.asked == []
 
 
-def test_one_request_per_person_at_a_time(api: TestClient, history: FakeHistory) -> None:
-    from carteira.api.report_gate import ReportBusyError, get_series_gate  # noqa: PLC0415
-
+@pytest.mark.parametrize(("per_user", "expected"), [(True, 429), (False, 503)])
+def test_a_busy_gate_answers_429_for_the_person_and_503_for_the_server(
+    api: TestClient, history: FakeHistory, per_user: bool, expected: int
+) -> None:
     class Busy:
         def slot(self, _user: object) -> object:
-            raise ReportBusyError(per_user=True)
+            raise ReportBusyError(per_user=per_user)
 
     login_with_portfolio(api)
-    api.app.dependency_overrides[get_series_gate] = Busy  # type: ignore[attr-defined]
+    overrides = api.app.dependency_overrides  # type: ignore[attr-defined]
+    overrides[get_price_ranges_gate] = Busy
     try:
         response = api.get("/portfolio/price-ranges?quotes=true", headers=WEB)
     finally:
-        api.app.dependency_overrides.pop(get_series_gate, None)  # type: ignore[attr-defined]
+        overrides.pop(get_price_ranges_gate, None)
 
-    assert response.status_code == 429
+    assert response.status_code == expected
+    assert history.asked == []
+
+
+def test_the_range_has_its_own_gate_apart_from_the_value_series() -> None:
+    # Duas telas vizinhas (evolução e oportunidades) não disputam a mesma vaga (429/503).
+    assert get_price_ranges_gate() is not get_series_gate()
+
+
+def test_a_calculation_that_cannot_be_made_is_a_422_without_details(
+    api: TestClient, history: FakeHistory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from carteira.application import price_ranges  # noqa: PLC0415
+
+    def broken(*_args: object, **_kwargs: object) -> list[object]:
+        raise ArithmeticError("detalhe interno")
+
+    monkeypatch.setattr(price_ranges, "load_price_ranges", broken)
+    login_with_portfolio(api)
+
+    response = api.get("/portfolio/price-ranges?quotes=true", headers=WEB)
+
+    assert response.status_code == 422
+    assert "detalhe interno" not in response.text
 
 
 def test_an_asset_the_provider_cannot_find_is_left_out(

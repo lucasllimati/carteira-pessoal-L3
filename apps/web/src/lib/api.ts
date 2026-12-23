@@ -1470,6 +1470,35 @@ export const getWatchlist = (quotes: boolean) =>
     quotes ? "/watchlist?quotes=true" : "/watchlist",
   );
 
+/** Por que uma janela de preço não tem número (a API recusa em vez de chutar). */
+export type PriceWindowGap = "no_data" | "short_history" | "possible_split";
+
+/** Média, mínima e máxima dos fechamentos dos últimos `days` dias corridos (hoje fora). */
+export type PriceWindow = {
+  days: number;
+  average: string | null;
+  low: string | null;
+  low_date: string | null;
+  high: string | null;
+  high_date: string | null;
+  sessions: number;
+  unavailable: PriceWindowGap | null;
+};
+
+export type AssetPriceRanges = { ticker: string; windows: PriceWindow[] };
+
+export type PriceRanges = {
+  currency: CurrencyCode;
+  quotes_requested: boolean;
+  items: AssetPriceRanges[];
+};
+
+/** Faixa de preço dos ativos abertos e acompanhados. Só com `quotes`: sem ele vem vazia. */
+export const getPriceRanges = (currency: CurrencyCode, quotes: boolean) =>
+  request<PriceRanges>(
+    `/portfolio/price-ranges?currency=${currency}${quotes ? "&quotes=true" : ""}`,
+  );
+
 export const saveWatchItem = (
   ticker: string,
   input: { currency: CurrencyCode; ceiling_price: string | null; note: string | null },

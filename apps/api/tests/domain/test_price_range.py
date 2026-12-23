@@ -40,7 +40,7 @@ def test_the_four_windows_come_in_order() -> None:
 def test_average_low_and_high_of_the_closes_in_the_window() -> None:
     closes = {
         days_ago(3): Decimal("10.00"),
-        days_ago(2): Decimal("12.00"),
+        days_ago(2): Decimal("12.50"),
         days_ago(1): Decimal("11.00"),
         days_ago(40): Decimal("9.00"),  # fora da janela de 30 dias (e sem salto de 30%)
     }
@@ -50,12 +50,13 @@ def test_average_low_and_high_of_the_closes_in_the_window() -> None:
 
     assert window.unavailable is None
     assert window.low == Decimal("10.00")
-    assert window.high == Decimal("12.00")
+    assert window.high == Decimal("12.50")
     assert window.low_date == days_ago(3)
     assert window.high_date == days_ago(2)
     assert window.sessions == 30
-    # 27 fechamentos de 11 + 10 + 12 + 11 sobre 30: arredondado a centavos
-    assert window.average == Decimal("11.00")
+    # 27 fechamentos de 11 + 10 + 12,50 + 11 = 330,50 sobre 30 = 11,0166...: a média, não a
+    # mediana (11) nem o ponto médio entre a mínima e a máxima (11,25).
+    assert window.average == Decimal("11.02")
 
 
 def test_the_average_is_rounded_half_even_to_cents() -> None:

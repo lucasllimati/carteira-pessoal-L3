@@ -29,7 +29,7 @@ from carteira.api.deps import (
     watchlist,
 )
 from carteira.api.formatting import plain
-from carteira.api.report_gate import ReportBusyError, ReportGate, get_series_gate
+from carteira.api.report_gate import ReportBusyError, ReportGate, get_price_ranges_gate
 from carteira.api.routes.portfolio import get_history_provider
 from carteira.application import price_ranges as cases
 from carteira.domain.errors import DomainError
@@ -89,7 +89,7 @@ def _window(window: WindowRange) -> WindowOut:
 def price_ranges(
     *,
     user_id: CurrentUserId,
-    gate: Annotated[ReportGate, Depends(get_series_gate)],
+    gate: Annotated[ReportGate, Depends(get_price_ranges_gate)],
     repo: Ledger,
     watch: Watchlist,
     prices: Prices,
