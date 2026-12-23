@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { convertMoney, divideMoney, percentOf, progressPercent, ratio, sumMoney } from "./decimal";
+import {
+  convertMoney,
+  divideMoney,
+  percentOf,
+  percentOfMoney,
+  progressPercent,
+  ratio,
+  sumMoney,
+} from "./decimal";
 
 describe("sumMoney", () => {
   it("soma em centavos, sem erro de ponto flutuante", () => {
@@ -54,6 +62,24 @@ describe("percentOf", () => {
     expect(percentOf("571.00", "1400000.00")).toBe("0.0");
     expect(percentOf("571.00", "1400000.00", 2)).toBe("0.04");
     expect(percentOf("-200.40", "3000.00", 2)).toBe("-6.68");
+  });
+});
+
+describe("percentOfMoney", () => {
+  it("meta em centésimos de % sobre o total, em centavos", () => {
+    expect(percentOfMoney("10000.00", 6000)).toBe("6000.00");
+    expect(percentOfMoney("100.05", 3333)).toBe("33.35");
+  });
+
+  it("empate exato vai para o par, como na API (ROUND_HALF_EVEN)", () => {
+    // 5% de 10,50 = 0,525 -> 0,52 (par); 5% de 10,70 = 0,535 -> 0,54 (par).
+    expect(percentOfMoney("10.50", 500)).toBe("0.52");
+    expect(percentOfMoney("10.70", 500)).toBe("0.54");
+  });
+
+  it("zero e valores enormes", () => {
+    expect(percentOfMoney("0.00", 5000)).toBe("0.00");
+    expect(percentOfMoney("90071992547409.93", 10000)).toBe("90071992547409.93");
   });
 });
 

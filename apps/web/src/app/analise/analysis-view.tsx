@@ -260,6 +260,8 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
           <DistributionCard
             positions={data.positions}
             holdings={data.holdings}
+            classSlices={data.classes}
+            tickerTargets={data.ticker_targets}
             currency={currency}
             hidden={hidden}
           />

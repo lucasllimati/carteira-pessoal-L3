@@ -85,6 +85,14 @@ export function percentOf(part: string, whole: string, places = 1): string | nul
   return withPlaces(roundedDivide(toCents(part) * scale, total), places);
 }
 
+/**
+ * `valor × centésimos de %` em centavos, meio para o par (ROUND_HALF_EVEN, o padrão da
+ * regra money-and-dates e o mesmo da API): 5% de R$ 10,50 = R$ 0,52 (0,525 vai para o par).
+ */
+export function percentOfMoney(value: string, hundredths: number): string {
+  return fromCents(roundedDivide(toCents(value) * BigInt(hundredths), BigInt(10000)));
+}
+
 /** Dinheiro dividido por uma contagem (média por mês), em centavos. */
 export function divideMoney(value: string, count: number): string {
   return fromCents(roundedDivide(toCents(value), BigInt(count)));

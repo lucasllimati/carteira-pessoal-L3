@@ -66,6 +66,7 @@ Decisões do dono em 28/11/2026:
 - "Sem setor", "Sem segmento" e "Sem gestora" aparecem como fatias, para mostrar o que falta cadastrar.
 - **Cadastro:** botão "Editar cadastro" abre a tabela dos ativos (setor, segmento, gestora, região) com "Salvar" por linha, e "Sugerir pela B3" preenche o que estiver vazio.
 - O modo "ocultar valores" esconde os valores, e as % continuam.
+- **Atual × meta (23/12/2026):** "Comparar com a meta" troca a rosca e a lista por duas roscas (hoje e meta) e uma tabela com o valor, a meta e a diferença; por tipo usa as metas das classes e, por ativo de uma classe, as metas dos ativos. Só metas definidas pela pessoa; investimentos por valor da classe ficam de fora da comparação por ativo (não têm meta por ativo).
 
 ## Verificação
 

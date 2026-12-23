@@ -128,6 +128,29 @@ describe("opportunities", () => {
   });
 });
 
+describe("opportunities: preço médio e teto", () => {
+  it("leva o PM e o teto da carteira, e só o teto de quem é acompanhado", () => {
+    const rows = opportunities(
+      [position("HELD", { market_price: "10", average_cost: "9.50", ceiling_price: "11.00" })],
+      [watch("WEGE3", { market_price: "40.00", ceiling_price: "45.00" })],
+    );
+    const held = rows.find((row) => row.ticker === "HELD");
+    const watched = rows.find((row) => row.ticker === "WEGE3");
+
+    expect([held?.averageCost, held?.ceilingPrice]).toEqual(["9.50", "11.00"]);
+    expect([watched?.averageCost, watched?.ceilingPrice]).toEqual([null, "45.00"]);
+  });
+
+  it("sem teto definido, o teto é null", () => {
+    const [row] = opportunities(
+      [position("HELD", { market_price: "10", ceiling_price: null })],
+      [],
+    );
+
+    expect(row.ceilingPrice).toBeNull();
+  });
+});
+
 describe("homeOpportunities", () => {
   const rows = [
     position("ABOVE", {
