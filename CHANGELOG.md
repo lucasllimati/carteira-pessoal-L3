@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.110.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.109.0...v1.110.0) (2026-12-23)
+
+
+### Features
+
+* **web:** add error screens in pt-BR and drop the admin command from the backup notice ([b88629e](https://github.com/lucasllimati/carteira-pessoal-L3/commit/b88629e12bc38ed662e2758e4d2007eabcd0236c))
+* **web:** telas de erro em pt-BR e aviso de backup sem o comando do administrador ([a08b7ed](https://github.com/lucasllimati/carteira-pessoal-L3/commit/a08b7ed77096666100d7c9a80d35d2b9ee253627))
+
+
+### Bug Fixes
+
+* **api:** ask for the password to export the account and rate-limit by the real client IP ([f0e6ea9](https://github.com/lucasllimati/carteira-pessoal-L3/commit/f0e6ea960cc1083ea5ecf15b6a8b7fb123a37634))
+* **api:** pedir a senha para exportar os dados e limitar alterações pelo IP real ([b0bccc2](https://github.com/lucasllimati/carteira-pessoal-L3/commit/b0bccc21eba4b49aa6321dea6f9b47194a5a6acb))
+
 ## [1.109.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.108.0...v1.109.0) (2026-12-23)
 
 
