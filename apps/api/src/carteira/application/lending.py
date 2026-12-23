@@ -27,6 +27,7 @@ from carteira.application.brokerage_notes import (
 )
 from carteira.application.imports import Repositories, safe_file_name
 from carteira.application.limits import require_room
+from carteira.core import plural
 from carteira.domain.errors import DomainError
 from carteira.domain.lending import LendingRecord, YearTotal, open_contracts, yearly_totals
 
@@ -107,7 +108,9 @@ def save_notes(
     # Só as novas contam no teto: reenviar o que já está gravado nunca é recusado.
     require_room(lending.count(user_id), len(new), MAX_SETTLEMENTS_PER_USER)
     lending.add(new)
-    repos.audit.record(user_id, "lending_note.imported", f"{len(new)} contrato(s) de aluguel")
+    repos.audit.record(
+        user_id, "lending_note.imported", f"{plural.count(len(new), 'contrato')} de aluguel"
+    )
     return Saved(len(new), len(rows) - len(new))
 
 
@@ -142,7 +145,9 @@ def delete_note(
     removed = lending.delete_note(user_id, note_number)
     if removed == 0:
         raise LendingNotFoundError("Nota não encontrada.")
-    repos.audit.record(user_id, "lending_note.deleted", f"{removed} contrato(s) de aluguel")
+    repos.audit.record(
+        user_id, "lending_note.deleted", f"{plural.count(removed, 'contrato')} de aluguel"
+    )
     return removed
 
 

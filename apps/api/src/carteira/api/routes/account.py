@@ -65,6 +65,7 @@ from carteira.api.reauth import confirm_code_if_enabled, password_check
 from carteira.application import account, passwords
 from carteira.application.finance.context import Finance
 from carteira.application.finance.export import export_finance
+from carteira.core import plural
 from carteira.core.config import Settings
 from carteira.core.crypto import DecryptionError, master_key_ready
 from carteira.core.security import WeakPasswordError
@@ -252,7 +253,12 @@ def revoke_others(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
     # Um cadastro de passkey aberto noutro aparelho também cai (as passkeys ficam na lista).
     passkey_repo.remove_challenges_for(user_id)
     logger.info("other sessions revoked user_id=%s count=%s", user_id, revoked)
-    audit_repo.record(user_id, "sessions.revoked", f"{revoked} sessão(ões) encerrada(s)")
+    audit_repo.record(
+        user_id,
+        "sessions.revoked",
+        f"{plural.count(revoked, 'sessão', 'sessões')} "
+        f"{plural.pick(revoked, 'encerrada', 'encerradas')}",
+    )
     return RevokeOut(revoked=revoked)
 
 

@@ -608,7 +608,7 @@ def test_near_miss_from_another_source_is_flagged(api: TestClient) -> None:
         ),
     )
 
-    assert any("parecem já existir" in note for note in result["notes"])  # type: ignore[union-attr]
+    assert any("parece já existir" in note for note in result["notes"])  # type: ignore[union-attr]
 
 
 def test_sale_with_pending_cost_is_flagged(api: TestClient) -> None:

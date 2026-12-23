@@ -8,6 +8,7 @@ import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import type { RightsPosition } from "@/lib/api";
 import { formatDate, formatMoney, formatPrice, formatQuantity } from "@/lib/format";
+import { pick } from "@/lib/plural";
 import { isOpen, rightsKindText, rightsMoveText, rightsOutcome, sortRights } from "@/lib/rights";
 
 const TOGGLE =
@@ -116,7 +117,7 @@ function RightsItem({ position, hidden }: { position: RightsPosition; hidden: bo
       )}
       <details className="text-sm">
         <summary className="text-brand cursor-pointer font-semibold">
-          Ver os {position.moves.length} movimento(s)
+          Ver {pick(position.moves.length, "o movimento", `os ${position.moves.length} movimentos`)}
         </summary>
         <ul className="mt-2 flex flex-col gap-1">
           {position.moves.map((move, index) => (

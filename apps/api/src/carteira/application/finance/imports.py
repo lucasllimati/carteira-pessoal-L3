@@ -59,6 +59,7 @@ from carteira.application.finance.transactions import MAX_TRANSACTIONS, currenci
 from carteira.application.holdings import looks_like_account
 from carteira.application.imports import safe_file_name
 from carteira.application.limits import require_room
+from carteira.core import plural
 from carteira.domain.errors import DomainError
 from carteira.domain.finance.accounts import AccountKind
 from carteira.domain.finance.recurring import MATCH_DAYS, Dated, match_posted
@@ -441,8 +442,11 @@ def import_statement(
         account.table_mapping = asdict(source.mapping)  # lembrar as colunas desta conta
     label = "extrato OFX" if source.origin == "ofx" else "planilha"
     left = f", {len(found)} de fora (recorrente)" if found else ""
+    added = len(inserted)
     fin.audit.record(
-        fin.user_id, "finance.import", f"{label}: {len(inserted)} lançamento(s) novo(s){left}"
+        fin.user_id,
+        "finance.import",
+        f"{label}: {plural.count(added, 'lançamento')} {plural.pick(added, 'novo', 'novos')}{left}",
     )
     categorized = sum(1 for item in new if item.category_id is not None)
     if claimed is not None:

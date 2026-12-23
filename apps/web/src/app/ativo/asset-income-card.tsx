@@ -13,6 +13,7 @@ import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import type { IncomeKind } from "@/lib/api";
 import { assetIncome, type KindAmounts } from "@/lib/asset-income";
+import { count, pick } from "@/lib/plural";
 import { partsText } from "@/lib/income-groups";
 import { sumMoney } from "@/lib/decimal";
 import {
@@ -131,7 +132,10 @@ function IncomeBody({
     {
       label: "A receber",
       value: money(sumMoney(upcoming.map((event) => event.amount))),
-      note: upcoming.length > 0 ? `${upcoming.length} pagamento(s) previsto(s)` : undefined,
+      note:
+        upcoming.length > 0
+          ? `${count(upcoming.length, "pagamento")} ${pick(upcoming.length, "previsto", "previstos")}`
+          : undefined,
     },
   ];
   const shownKinds = kinds.length > 0 ? kinds : (["dividendo"] as IncomeKind[]);
