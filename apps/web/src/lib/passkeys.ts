@@ -102,13 +102,13 @@ export function passkeysSupported(): boolean {
 export function passkeyErrorMessage(error: unknown): string {
   const name = error instanceof DOMException ? error.name : "";
   if (name === "NotAllowedError" || name === "AbortError") {
-    return "A passkey foi cancelada ou o tempo acabou. Tente de novo.";
+    return "A chave de acesso foi cancelada ou o tempo acabou. Tente de novo.";
   }
-  if (name === "InvalidStateError") return "Este aparelho já tem uma passkey desta conta.";
+  if (name === "InvalidStateError") return "Este aparelho já tem uma chave de acesso desta conta.";
   if (name === "SecurityError") {
-    return "Este endereço não aceita passkeys. Abra a Carteira pelo endereço configurado.";
+    return "Este endereço não aceita chaves de acesso. Abra a Carteira pelo endereço oficial; se já abriu, avise quem cuida do app, porque o endereço não está configurado para elas.";
   }
-  return error instanceof Error ? error.message : "Não foi possível usar a passkey.";
+  return error instanceof Error ? error.message : "Não foi possível usar a chave de acesso.";
 }
 
 /** Pede ao aparelho uma passkey nova (biometria ou PIN) e devolve a resposta em JSON. */
@@ -116,7 +116,7 @@ export async function createPasskey(publicKey: Json): Promise<Json> {
   const credential = (await navigator.credentials.create({
     publicKey: creationOptionsFromJson(publicKey),
   })) as PublicKeyCredential | null;
-  if (!credential) throw new Error("O aparelho não criou a passkey.");
+  if (!credential) throw new Error("O aparelho não criou a chave de acesso.");
   return registrationToJson(credential);
 }
 
@@ -125,6 +125,6 @@ export async function signWithPasskey(publicKey: Json): Promise<Json> {
   const credential = (await navigator.credentials.get({
     publicKey: requestOptionsFromJson(publicKey),
   })) as PublicKeyCredential | null;
-  if (!credential) throw new Error("Nenhuma passkey escolhida.");
+  if (!credential) throw new Error("Nenhuma chave de acesso escolhida.");
   return assertionToJson(credential);
 }

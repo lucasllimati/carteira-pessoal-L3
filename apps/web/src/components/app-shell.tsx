@@ -28,6 +28,7 @@ import { usePortfolio } from "./portfolio-provider";
 import { PortfolioSwitcher } from "./portfolio-switcher";
 import { OfflineBanner, UnavailableScreen } from "./service-status";
 import { SectionTabs } from "./section-tabs";
+import { SecurityNotice } from "./security-notice";
 import { ThemeCycleButton } from "./theme-picker";
 
 const ADD_ACTIONS = [
@@ -221,12 +222,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <OfflineBanner />
             </div>
           )}
+          {/* Fora do `main` (que remonta ao trocar de carteira): a conta é a mesma. */}
+          {!isActive(pathname, ACCOUNT.href) && <SecurityNotice email={email} />}
 
           <main
             // Trocar de carteira remonta a página: cada tela recarrega os dados dela. A tela
             // Carteiras não: ela só mostra o que vem do provider e perderia o aviso do que fez.
             key={pathname === "/carteiras" ? pathname : (activePortfolioId ?? "principal")}
             id="conteudo"
+            tabIndex={-1}
             className="w-full max-w-[1600px] flex-1 px-4 pt-4 pb-28 sm:px-6 lg:px-8 lg:pt-6 lg:pb-12"
           >
             <SectionTabs pathname={pathname} />

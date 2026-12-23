@@ -100,13 +100,16 @@ export function PasskeysCard({ askCode }: { askCode: boolean }) {
         const { publicKey } = await api.passkeyRegistrationOptions(password, typedCode);
         const credential = await createPasskey(publicKey);
         await api.addPasskey(name, credential);
-        go({ kind: "idle" }, "Passkey cadastrada. Na próxima vez, use “Entrar com passkey”.");
+        go(
+          { kind: "idle" },
+          "Chave de acesso cadastrada. Na próxima vez, use “Entrar com chave de acesso”.",
+        );
       } else if (step.kind === "rename") {
         await api.renamePasskey(step.passkey.id, name);
         go({ kind: "idle" }, "Nome trocado.");
       } else if (step.kind === "remove") {
         await api.removePasskey(step.passkey.id, password, typedCode);
-        go({ kind: "idle" }, "Passkey removida. Ela não entra mais nesta conta.");
+        go({ kind: "idle" }, "Chave de acesso removida. Ela não entra mais nesta conta.");
       }
       await reload();
     });
@@ -116,12 +119,13 @@ export function PasskeysCard({ askCode }: { askCode: boolean }) {
   return (
     <section aria-labelledby={`${id}-title`} className={CARD}>
       <h2 id={`${id}-title`} className="font-display text-lg font-semibold">
-        Passkeys
+        Chaves de acesso (passkeys)
       </h2>
       <p className="text-muted text-sm">
         Entre sem digitar a senha: o celular ou o computador confirma que é você com a digital, o
-        rosto ou o PIN. Vale como verificação forte, então o código do aplicativo não é pedido. A
-        senha continua valendo; trocar ou redefinir a senha remove as passkeys (cadastre de novo).
+        rosto ou o PIN (o navegador chama isso de passkey). Vale como verificação forte, então o
+        código do aplicativo não é pedido. A senha continua valendo; trocar ou redefinir a senha
+        remove as chaves de acesso (cadastre de novo).
       </p>
       <p role="status" className="text-gain text-sm empty:hidden">
         {notice}
@@ -151,7 +155,7 @@ export function PasskeysCard({ askCode }: { askCode: boolean }) {
                     type="button"
                     className={LINK}
                     onClick={() => go({ kind: "rename", passkey })}
-                    aria-label={`Renomear a passkey ${passkey.name}`}
+                    aria-label={`Renomear a chave de acesso ${passkey.name}`}
                   >
                     Renomear
                   </button>
@@ -159,7 +163,7 @@ export function PasskeysCard({ askCode }: { askCode: boolean }) {
                     type="button"
                     className={`${LINK} text-loss`}
                     onClick={() => go({ kind: "remove", passkey })}
-                    aria-label={`Remover a passkey ${passkey.name}`}
+                    aria-label={`Remover a chave de acesso ${passkey.name}`}
                   >
                     Remover
                   </button>
@@ -170,7 +174,7 @@ export function PasskeysCard({ askCode }: { askCode: boolean }) {
         )}
         {state.kind === "ready" && passkeys.length === 0 && step.kind === "idle" && (
           <p className="bg-mist rounded-xl p-3 text-sm">
-            Nenhuma passkey ainda. Cadastre uma em cada aparelho que você usa para entrar.
+            Nenhuma chave de acesso ainda. Cadastre uma em cada aparelho que você usa para entrar.
           </p>
         )}
         {state.kind === "ready" && step.kind === "idle" && (
@@ -181,12 +185,13 @@ export function PasskeysCard({ askCode }: { askCode: boolean }) {
               disabled={!supported}
               onClick={() => go({ kind: "add" })}
             >
-              Cadastrar passkey neste aparelho
+              Cadastrar chave de acesso neste aparelho
             </button>
             {!supported && (
               <p className="text-muted text-xs">
-                Este navegador não oferece passkeys aqui. Elas funcionam em https ou no próprio
-                computador (localhost), em navegadores atuais.
+                Não dá para cadastrar a chave de acesso por aqui. Ela precisa de um navegador atual
+                e de um endereço https (ou do próprio computador). Se o endereço está certo, avise
+                quem cuida do app: o endereço pode não estar configurado para chaves de acesso.
               </p>
             )}
           </div>
@@ -203,7 +208,7 @@ export function PasskeysCard({ askCode }: { askCode: boolean }) {
             {step.kind !== "remove" && (
               <>
                 <label htmlFor={`${id}-name`} className="text-sm font-medium">
-                  Nome da passkey
+                  Nome da chave de acesso
                 </label>
                 <input
                   id={`${id}-name`}
@@ -255,7 +260,7 @@ export function PasskeysCard({ askCode }: { askCode: boolean }) {
                     ? "Continuar no aparelho"
                     : step.kind === "rename"
                       ? "Salvar nome"
-                      : "Remover passkey"}
+                      : "Remover chave de acesso"}
               </button>
               <button type="button" className={BTN_SECONDARY} onClick={() => go({ kind: "idle" })}>
                 Cancelar

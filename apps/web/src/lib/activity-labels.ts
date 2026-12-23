@@ -123,12 +123,12 @@ export const ACTION_LABEL: Record<string, string> = {
   "2fa.recovery_codes": "Novos códigos de recuperação",
   "2fa.recovery_used": "Entrada com código de recuperação",
   "2fa.code_failed": "Senha certa, mas código errado no login",
-  "passkey.added": "Passkey cadastrada",
-  "passkey.renamed": "Passkey renomeada",
-  "passkey.removed": "Passkey removida",
-  "passkey.login": "Entrada com passkey",
-  "passkey.refused": "Passkey recusada no login",
-  "passkey.cloned": "Passkey recusada: possível cópia",
+  "passkey.added": "Chave de acesso cadastrada",
+  "passkey.renamed": "Chave de acesso renomeada",
+  "passkey.removed": "Chave de acesso removida",
+  "passkey.login": "Entrada com chave de acesso",
+  "passkey.refused": "Chave de acesso recusada no login",
+  "passkey.cloned": "Chave de acesso recusada: possível cópia",
   "share.granted": "Carteira compartilhada",
   "share.received": "Carteira compartilhada com você",
   "share.viewed": "Carteira compartilhada aberta",
@@ -146,8 +146,17 @@ export function activityLabel(action: string): string {
   return ACTION_LABEL[action] ?? "Alteração na conta";
 }
 
-/** O detalhe como a pessoa lê: o tipo da categoria em português, o resto como veio. */
-export function activityDetail(detail: string | null): string | null {
+// A API grava o detalhe da chave de acesso com a frase inteira ("Passkey cadastrada: Celular");
+// o rótulo já diz isso, então sobra só o nome do aparelho.
+const PASSKEY_PREFIX =
+  /^(?:Passkey (?:cadastrada|renomeada|removida|recusada): |Contador da passkey não subiu \(possível cópia\): |Entrada com a passkey )/;
+
+/**
+ * O detalhe como a pessoa lê: o tipo da categoria em português, o nome do aparelho sem a
+ * frase repetida nas ações `passkey.*`, o resto como veio.
+ */
+export function activityDetail(detail: string | null, action?: string): string | null {
   if (!detail) return null;
+  if (action?.startsWith("passkey.")) return detail.replace(PASSKEY_PREFIX, "") || null;
   return KIND_DETAIL[detail] ?? detail;
 }

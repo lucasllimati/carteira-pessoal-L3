@@ -137,7 +137,8 @@ export function AuthScreen() {
         </div>
         <p className="text-on-panel-muted relative max-w-[22rem] text-sm">
           Seus dados ficam no servidor da sua família e não são vendidos nem compartilhados. Cada
-          pessoa tem a própria conta.
+          pessoa tem a própria conta, mas quem cuida do app guarda a chave de criptografia e,
+          tecnicamente, consegue abrir os dados.
         </p>
       </aside>
 
@@ -214,7 +215,7 @@ export function AuthScreen() {
               </h1>
               <p className="text-muted mt-1 text-sm">
                 {signup
-                  ? "Seus dados ficam no servidor da sua família e não são vendidos nem compartilhados. Só você escolhe se outra pessoa da família pode ver a sua carteira."
+                  ? "Seus dados ficam no servidor da sua família e não são vendidos nem compartilhados. Quem cuida do app guarda a chave de criptografia e, tecnicamente, consegue abrir os dados; outra pessoa da família só vê a sua carteira se você permitir."
                   : "Use o e-mail e a senha da sua conta."}
               </p>
 
@@ -284,11 +285,11 @@ export function AuthScreen() {
                     onClick={() => void enterWithPasskey()}
                     className="border-line bg-surface hover:bg-mist focus-visible:outline-brand rounded-full border px-4 py-3 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60"
                   >
-                    Entrar com passkey
+                    Entrar com chave de acesso
                   </button>
                   <p className="text-muted text-xs">
                     Sem senha: o celular ou o computador confirma que é você (digital, rosto ou
-                    PIN). Cadastre a passkey em Conta, depois de entrar.
+                    PIN). Cadastre a chave de acesso em Conta, depois de entrar.
                   </p>
                 </div>
               )}

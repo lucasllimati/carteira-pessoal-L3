@@ -13,6 +13,8 @@
 | `goals.ts` | `goalProgress`: % alcançado, o que falta, meses e valor por mês até o mês-alvo; patrimônio negativo conta zero; mês passado = atrasada. `goalPace`: o ritmo em uma frase; só a meta de patrimônio vira "R$ X por mês" (na de renda passiva, dividir a renda que falta pelos meses pareceria aporte, então aponta o simulador da Análise). Um mês só: "no próximo mês". |
 | `portfolio-steps.ts` | `portfolioFirstSteps`: os quatro primeiros passos da carteira (B3, conferir, meta, cotações), com dica, destino e feito. |
 | `portfolio-steps.test.ts` | Testes Vitest da ordem e do que conta como feito. |
+| `security-notice.ts` | Regras da faixa "Proteja sua conta": `needsSecurityNotice` (verificação em duas etapas desligada; a chave de acesso não conta, porque a senha continua valendo), `isSnoozed` ("Agora não" vale 7 dias; data ilegível ou no futuro não esconde) e a preferência por pessoa neste navegador (`readSnooze`/`saveSnooze`, chave `snoozeKey` com `ownerTag`; só a data do clique, nada sensível). |
+| `security-notice.test.ts` | Testes Vitest das regras acima, incluindo a chave por pessoa e o armazenamento bloqueado. |
 | `start-screen.ts` | Tela inicial por pessoa, só neste navegador: `startScreen`/`saveStartScreen` (lista fechada de destinos), `openingTarget` (para onde ir na abertura), `markOpened`/`forgetOpened` (uma abertura por aba ou por entrada na conta) e `ownerTag` (resumo do e-mail usado nas chaves). |
 | `start-screen.test.ts` | Testes Vitest da tela inicial: só na abertura, por pessoa, link direto, valor estranho e armazenamento bloqueado. |
 | `goals.test.ts` | Testes Vitest do progresso das metas. |

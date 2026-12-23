@@ -37,7 +37,7 @@ WebAuthn exige um contexto seguro: https, ou `localhost` no uso local. Por isso 
   - Passkeys sincronizadas (Apple, Google) mandam sempre 0, o que é aceito.
   - O valor novo é gravado de forma atômica, só se ninguém usou a passkey desde a leitura.
 - **Login sem senha:**
-  - A tela de entrada mostra **Entrar com passkey** quando o navegador oferece.
+  - A tela de entrada mostra **Entrar com chave de acesso** (o texto da tela chama a passkey de "chave de acesso") quando o navegador oferece.
   - A API abre um desafio de login sem pessoa, com limite próprio por IP. O aparelho escolhe a passkey e assina.
   - Com tudo certo, a sessão abre e `passkey.login` vai para a atividade.
 - **Convivência com senha e TOTP:**
