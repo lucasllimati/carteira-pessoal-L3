@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.113.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.112.0...v1.113.0) (2026-12-23)
+
+
+### Features
+
+* **account:** protect-your-account banner, install card and honest privacy copy ([ef9eac2](https://github.com/lucasllimati/carteira-pessoal-L3/commit/ef9eac26c1d04b27aa26c00734d7b61b305d049b))
+* **conta:** faixa para proteger a conta, instalar no celular e texto honesto sobre quem vê os dados ([8126d08](https://github.com/lucasllimati/carteira-pessoal-L3/commit/8126d080cd4d82d37ec775e1dbe5dcfcb99e4665))
+
 ## [1.112.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.111.0...v1.112.0) (2026-12-23)
 
 
