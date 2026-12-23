@@ -1,8 +1,10 @@
 import type { OpportunityTag } from "@/lib/analysis";
 
+// Preço médio é o que a pessoa pagou, não um sinal de preço bom: as duas etiquetas dele são
+// neutras. Só o teto (decisão da pessoa) leva cor (revisão 2026-12-23, E7).
 const TAG: Record<OpportunityTag, { label: string; tone: string }> = {
-  below_average: { label: "abaixo do PM", tone: "bg-brand/10 text-brand" },
-  near_average: { label: "perto do PM", tone: "bg-mist text-ink" },
+  below_average: { label: "abaixo do que você pagou", tone: "bg-mist text-ink" },
+  near_average: { label: "perto do que você pagou", tone: "bg-mist text-ink" },
   below_ceiling: { label: "abaixo do teto", tone: "bg-brand/10 text-brand" },
   above_ceiling: { label: "acima do teto", tone: "bg-warn-bg text-warn-ink" },
 };

@@ -85,7 +85,17 @@ export type Opportunity = {
   tags: OpportunityTag[];
   /** Dia da cotação (`null`: a lista de acompanhamento não informa). */
   quotedOn: string | null;
+  /** Peso do ativo na carteira, em % (`null` para quem só é acompanhado). */
+  weight: string | null;
+  /** Já passou do limite por ativo: comprar mais aumenta a concentração. */
+  overLimit: boolean;
 };
+
+/** Sem limite escolhido, nada passa dele (o mesmo valor de `NO_LIMITS` em `concentration`). */
+const NO_ASSET_LIMIT: Limits = { asset: null, class: null };
+
+const passesAssetLimit = (weight: string | null, limits: Limits) =>
+  weight !== null && limits.asset !== null && compareDecimal(weight, limits.asset) > 0;
 
 function tags(vsAverage: string | null, ceilingGap: string | null): OpportunityTag[] {
   const result: OpportunityTag[] = [];
@@ -99,16 +109,23 @@ function tags(vsAverage: string | null, ceilingGap: string | null): OpportunityT
   return result;
 }
 
-function nullsLast(a: string | null, b: string | null): number {
+/** Do mais folgado ao mais apertado em relação ao teto; sem teto, por último. */
+function byCeilingRoom(a: string | null, b: string | null): number {
   if (a === null || b === null) return a === b ? 0 : a === null ? 1 : -1;
-  return compareDecimal(a, b);
+  return -compareDecimal(a, b);
 }
 
 /**
  * Ativos com cotação, da carteira e da lista de acompanhamento: primeiro os abaixo do
- * preço teto; dentro de cada grupo, os mais abaixo do preço médio.
+ * preço teto, do mais folgado ao mais apertado. A lista não se ordena pelo preço médio:
+ * ele é o que a pessoa pagou, não um sinal de preço bom (revisão 2026-12-23, E7).
+ * `overLimit` marca quem já passou do limite por ativo.
  */
-export function opportunities(positions: Position[], watch: WatchItem[]): Opportunity[] {
+export function opportunities(
+  positions: Position[],
+  watch: WatchItem[],
+  limits: Limits = NO_ASSET_LIMIT,
+): Opportunity[] {
   const held = new Set(positions.map((p) => p.ticker));
   const rows: Opportunity[] = [
     ...positions.flatMap((p) =>
@@ -126,6 +143,8 @@ export function opportunities(positions: Position[], watch: WatchItem[]): Opport
               ceilingPrice: p.ceiling_price,
               tags: tags(p.price_vs_average_pct, p.ceiling_gap_pct),
               quotedOn: p.quote_as_of,
+              weight: p.weight_pct,
+              overLimit: passesAssetLimit(p.weight_pct, limits),
             },
           ],
     ),
@@ -144,6 +163,8 @@ export function opportunities(positions: Position[], watch: WatchItem[]): Opport
               ceilingPrice: w.ceiling_price,
               tags: tags(null, w.ceiling_gap_pct),
               quotedOn: null,
+              weight: null,
+              overLimit: false,
             },
           ],
     ),
@@ -152,18 +173,13 @@ export function opportunities(positions: Position[], watch: WatchItem[]): Opport
   rows.sort(
     (a, b) =>
       belowCeiling(a) - belowCeiling(b) ||
-      nullsLast(a.vsAverage, b.vsAverage) ||
+      byCeilingRoom(a.ceilingGap, b.ceilingGap) ||
       a.ticker.localeCompare(b.ticker),
   );
   return rows;
 }
 
-export type HomeOpportunity = Opportunity & {
-  /** Peso do ativo na carteira, em % (`null` para quem só é acompanhado). */
-  weight: string | null;
-  /** Já passou do limite por ativo: comprar mais aumenta a concentração. */
-  overLimit: boolean;
-};
+export type HomeOpportunity = Opportunity;
 
 /**
  * Oportunidades da Visão geral: só quem está abaixo do preço médio ou do preço teto, com
@@ -174,18 +190,9 @@ export function homeOpportunities(
   watch: WatchItem[],
   limits: Limits,
 ): HomeOpportunity[] {
-  const weights = new Map(positions.map((p) => [p.ticker, p.weight_pct]));
-  return opportunities(positions, watch)
-    .filter((row) => row.tags.includes("below_average") || row.tags.includes("below_ceiling"))
-    .map((row) => {
-      const weight = row.source === "carteira" ? (weights.get(row.ticker) ?? null) : null;
-      return {
-        ...row,
-        weight,
-        overLimit:
-          weight !== null && limits.asset !== null && compareDecimal(weight, limits.asset) > 0,
-      };
-    });
+  return opportunities(positions, watch, limits).filter(
+    (row) => row.tags.includes("below_average") || row.tags.includes("below_ceiling"),
+  );
 }
 
 export type Recommendation = {
@@ -195,6 +202,8 @@ export type Recommendation = {
   tags: OpportunityTag[];
 };
 
+type Candidate = Recommendation & { overLimit: boolean };
+
 /** A meta da classe, como `GET /portfolio` devolve em `classes`. */
 export type ClassGap = Pick<ClassSlice, "currency" | "asset_class" | "target_pct" | "target_gap">;
 
@@ -202,12 +211,40 @@ export type ClassGap = Pick<ClassSlice, "currency" | "asset_class" | "target_pct
  * Quem está abaixo da meta na classe e não passou do teto, pelo que falta em R$. Segue a
  * regra do plano de aporte (`domain/portfolio/rebalance.py`): classe com meta e já na meta
  * ou acima não recebe nada, então os ativos dela ficam de fora; sem meta na classe, vale só
- * a meta do ativo.
+ * a meta do ativo. Quem já passou do limite por ativo também fica de fora (comprar mais
+ * concentra a carteira); `heldBackByLimit` diz quem foi.
  */
 export function buyRecommendations(
   positions: Position[],
   classes: readonly ClassGap[] = [],
+  limits: Limits = NO_ASSET_LIMIT,
 ): Recommendation[] {
+  return candidates(positions, classes, limits)
+    .filter((row) => !row.overLimit)
+    .map((row) => ({
+      ticker: row.ticker,
+      currency: row.currency,
+      missing: row.missing,
+      tags: row.tags,
+    }));
+}
+
+/** Os que seriam recomendados, mas passaram do limite por ativo (para a tela explicar). */
+export function heldBackByLimit(
+  positions: Position[],
+  classes: readonly ClassGap[] = [],
+  limits: Limits = NO_ASSET_LIMIT,
+): string[] {
+  return candidates(positions, classes, limits)
+    .filter((row) => row.overLimit)
+    .map((row) => row.ticker);
+}
+
+function candidates(
+  positions: Position[],
+  classes: readonly ClassGap[],
+  limits: Limits,
+): Candidate[] {
   const full = new Set(
     classes
       .filter(
@@ -228,6 +265,7 @@ export function buyRecommendations(
         tags: tags(p.price_vs_average_pct, p.ceiling_gap_pct).filter(
           (tag) => tag !== "near_average",
         ),
+        overLimit: passesAssetLimit(p.weight_pct, limits),
       },
     ];
   });

@@ -3,13 +3,19 @@
 import Link from "next/link";
 
 import type { Alert } from "@/lib/alerts";
-import { buyRecommendations, type ClassGap, homeOpportunities } from "@/lib/analysis";
+import {
+  buyRecommendations,
+  type ClassGap,
+  heldBackByLimit,
+  homeOpportunities,
+} from "@/lib/analysis";
 import type { Limits } from "@/lib/concentration";
 import type { Position, WatchItem } from "@/lib/api";
 import type { CurrencyCode } from "@/lib/format";
 import { formatMoney, formatPercent, formatShare, isNegative } from "@/lib/format";
 import { PLAN_HREF } from "@/lib/buy-link";
 import { count } from "@/lib/plural";
+import { NotAdvice } from "./not-advice";
 import { StaleQuoteNote } from "./stale-quotes";
 import { BTN_LINK, CARD } from "./ui";
 
@@ -113,21 +119,28 @@ export function TopOpportunitiesCard({
           ))}
         </ul>
       )}
+      {quotes && rows.length > 0 && <NotAdvice />}
     </section>
   );
 }
 
-/** Os 5 primeiros de "Comprar para rebalancear" (abaixo da meta e dentro do teto). */
+/**
+ * Os 5 primeiros de "Comprar para rebalancear" (abaixo da meta, dentro do teto e do limite
+ * por ativo).
+ */
 export function TopRecommendationsCard({
   positions,
   classes,
   hidden,
+  limits,
 }: {
   positions: Position[];
   classes: readonly ClassGap[];
   hidden: boolean;
+  limits: Limits;
 }) {
-  const rows = buyRecommendations(positions, classes).slice(0, TOP);
+  const rows = buyRecommendations(positions, classes, limits).slice(0, TOP);
+  const heldBack = heldBackByLimit(positions, classes, limits);
   const hasTargets = positions.some((p) => p.target_pct !== null);
   return (
     <section aria-labelledby="painel-comprar" className={CARD}>
@@ -158,11 +171,15 @@ export function TopRecommendationsCard({
               </li>
             ))}
           </ol>
-          <p className="text-muted text-xs">
-            Conta pelas suas metas, não é recomendação de compra.
-          </p>
         </>
       )}
+      {heldBack.length > 0 && (
+        <p role="note" className="text-warn-ink text-xs font-medium">
+          {count(heldBack.length, "ativo ficou", "ativos ficaram")} de fora por passar do limite por
+          ativo: {heldBack.join(", ")}.
+        </p>
+      )}
+      {hasTargets && <NotAdvice />}
     </section>
   );
 }

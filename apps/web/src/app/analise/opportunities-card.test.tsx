@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { opportunities } from "@/lib/analysis";
+import type { Limits } from "@/lib/concentration";
 import type { AssetPriceRanges, Position, PriceRanges, PriceWindow, WatchItem } from "@/lib/api";
 
 import { OpportunitiesCard, RangeBlock } from "./opportunities-card";
@@ -68,7 +69,12 @@ const watch: WatchItem = {
   ceiling_gap_pct: "11.11",
 };
 
-function render({ hidden = false, quotes = true, items = [position("ITSA4")] } = {}) {
+function render({
+  hidden = false,
+  quotes = true,
+  items = [position("ITSA4")],
+  limits = { asset: null, class: null } as Limits,
+} = {}) {
   return renderToStaticMarkup(
     <OpportunitiesCard
       positions={items}
@@ -76,12 +82,49 @@ function render({ hidden = false, quotes = true, items = [position("ITSA4")] } =
       currency="BRL"
       hidden={hidden}
       quotes={quotes}
+      limits={limits}
     />,
   );
 }
 
 beforeEach(() => {
   mock.state = { kind: "ready", data: ranges() };
+});
+
+describe("OpportunitiesCard: preço médio sem viés e limite por ativo", () => {
+  it('a etiqueta do preço médio é neutra e fala em "o que você pagou"', () => {
+    const html = render({
+      items: [position("ITSA4", { market_price: "9", price_vs_average_pct: "-10.00" })],
+    });
+
+    expect(html).toContain("abaixo do que você pagou");
+    // A etiqueta antiga ("abaixo do PM") não aparece mais como etiqueta.
+    expect(html).not.toMatch(/whitespace-nowrap">abaixo do PM</);
+    // Neutra (cinza), não a cor de "oportunidade".
+    expect(html).toMatch(/bg-mist text-ink[^>]*>abaixo do que você pagou/);
+  });
+
+  it("explica que a barra do preço médio não diz se o preço está bom e que não é recomendação", () => {
+    const html = render();
+
+    expect(html).toContain("ela não diz se o preço está");
+    expect(html).toContain("Não é recomendação de compra");
+  });
+
+  it("avisa o ativo que já passou do limite por ativo, e só ele", () => {
+    const html = render({
+      items: [position("BIG", { weight_pct: "30.00" }), position("SMALL", { weight_pct: "5.00" })],
+      limits: { asset: "25", class: null },
+    });
+
+    expect(html.match(/Já passou do seu limite por ativo/g)).toHaveLength(1);
+  });
+
+  it("sem limite escolhido, nada é apontado", () => {
+    const html = render({ items: [position("BIG", { weight_pct: "60.00" })] });
+
+    expect(html).not.toContain("Já passou do seu limite por ativo");
+  });
 });
 
 describe("OpportunitiesCard: faixa de preço", () => {

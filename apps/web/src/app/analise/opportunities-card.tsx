@@ -3,11 +3,13 @@
 import { useCallback, useMemo, useState } from "react";
 
 import { LoadError } from "@/components/load-error";
+import { NotAdvice } from "@/components/not-advice";
 import { StaleQuoteNote } from "@/components/stale-quotes";
 import { CARD } from "@/components/ui";
 import { useResource } from "@/components/use-resource";
 import type { Opportunity } from "@/lib/analysis";
 import { opportunities } from "@/lib/analysis";
+import type { Limits } from "@/lib/concentration";
 import * as api from "@/lib/api";
 import type { AssetPriceRanges, Position, PriceRanges, WatchItem } from "@/lib/api";
 import type { CurrencyCode } from "@/lib/format";
@@ -38,7 +40,9 @@ type RangeStatus = "loading" | "error" | "ready";
 
 /**
  * Cotação de hoje × preço médio (barra divergente a partir do PM) e × preço teto, da
- * carteira e da lista de acompanhamento. Abaixo do teto vem primeiro. Com as cotações
+ * carteira e da lista de acompanhamento. Abaixo do teto vem primeiro, do mais folgado ao
+ * mais apertado; o preço médio é o que a pessoa pagou e não ordena nem ganha cor. Quem já
+ * passou do limite por ativo traz o aviso de concentração. Com as cotações
  * ligadas, cada ativo traz também a faixa de preço dos últimos 30, 60, 90 ou 120 dias
  * (média, mínima e máxima dos fechamentos), escolhida num só lugar para a lista toda. A
  * faixa chega à parte: a lista aparece logo e a faixa entra quando a API responde.
@@ -49,17 +53,20 @@ export function OpportunitiesCard({
   currency,
   hidden,
   quotes,
+  limits,
 }: {
   positions: Position[];
   watch: WatchItem[];
   currency: CurrencyCode;
   hidden: boolean;
   quotes: boolean;
+  limits: Limits;
 }) {
   const [period, setPeriod] = useState<Period>(DEFAULT_PERIOD);
   const rows = opportunities(
     positions,
     watch.filter((item) => item.currency === currency),
+    limits,
   );
   const load = useCallback(
     (): Promise<PriceRanges> =>
@@ -87,8 +94,9 @@ export function OpportunitiesCard({
           Oportunidades: preço × preço médio e teto
         </h2>
         <p className="text-muted text-sm">
-          Barra para a esquerda: cotação abaixo do seu preço médio. Primeiro, quem está abaixo do
-          seu preço teto.
+          Primeiro, quem está abaixo do seu preço teto, do mais folgado ao mais apertado. A barra
+          mostra a cotação contra o que você pagou (seu preço médio): ela não diz se o preço está
+          bom.
         </p>
       </div>
       {!quotes ? (
@@ -141,6 +149,7 @@ export function OpportunitiesCard({
               />
             ))}
           </ul>
+          <NotAdvice />
         </>
       )}
     </section>
@@ -180,6 +189,11 @@ function OpportunityRow({
       {row.vsAverage !== null && <AverageBar pct={row.vsAverage} />}
       {levels.length > 0 && <p className="text-muted text-xs tabular-nums">{levels.join(" · ")}</p>}
       <RangeBlock row={row} period={period} status={status} item={item} hidden={hidden} />
+      {row.overLimit && (
+        <p className="text-warn-ink text-xs font-medium">
+          ⚠ Já passou do seu limite por ativo: comprar mais concentra a carteira.
+        </p>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <Tags tags={row.tags} />
         {row.ceilingGap !== null && (
@@ -263,7 +277,7 @@ function AverageBar({ pct }: { pct: string }) {
       >
         <span className="bg-muted/60 absolute inset-y-0 left-1/2 w-px" />
         <span
-          className={`absolute inset-y-0 rounded-full ${below ? "bg-series-1" : "bg-series-2"}`}
+          className="bg-muted/60 absolute inset-y-0 rounded-full"
           style={below ? { right: "50%", width: `${width}%` } : { left: "50%", width: `${width}%` }}
         />
       </span>

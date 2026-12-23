@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   buyRecommendations,
+  heldBackByLimit,
   homeOpportunities,
   compareDecimal,
   dayNumber,
@@ -119,11 +120,41 @@ describe("opportunities", () => {
       [watch("WEGE3", { market_price: "40.00", ceiling_gap_pct: "20.00" })],
     );
 
+    // Abaixo do teto primeiro, do mais folgado (WEGE3, 20%) ao mais apertado (CHEAP, 10%).
     expect(rows.map((row) => [row.ticker, row.source, row.tags])).toEqual([
-      ["CHEAP", "carteira", ["below_average", "below_ceiling"]],
       ["WEGE3", "acompanhamento", ["below_ceiling"]],
+      ["CHEAP", "carteira", ["below_average", "below_ceiling"]],
       ["ABOVE", "carteira", ["below_average", "above_ceiling"]],
       ["NEAR", "carteira", ["near_average"]],
+    ]);
+  });
+
+  it("o preço médio não ordena a lista: sem teto, a ordem é a do código", () => {
+    const rows = opportunities(
+      [
+        position("ZZZ", { market_price: "9", price_vs_average_pct: "-40.00" }),
+        position("AAA", { market_price: "11", price_vs_average_pct: "10.00" }),
+      ],
+      [],
+    );
+
+    expect(rows.map((row) => row.ticker)).toEqual(["AAA", "ZZZ"]);
+  });
+
+  it("marca quem já passou do limite por ativo, com o peso", () => {
+    const rows = opportunities(
+      [
+        position("BIG", { market_price: "9", weight_pct: "30.00" }),
+        position("SMALL", { market_price: "9", weight_pct: "5.00" }),
+      ],
+      [watch("WEGE3", { market_price: "40.00" })],
+      { asset: "25", class: null },
+    );
+
+    expect(rows.map((row) => [row.ticker, row.weight, row.overLimit])).toEqual([
+      ["BIG", "30.00", true],
+      ["SMALL", "5.00", false],
+      ["WEGE3", null, false],
     ]);
   });
 });
@@ -194,6 +225,30 @@ describe("homeOpportunities", () => {
     expect(result.map((row) => [row.ticker, row.weight, row.overLimit])).toEqual([
       ["WEGE3", null, false],
     ]);
+  });
+});
+
+describe("buyRecommendations e o limite por ativo", () => {
+  const rows = [
+    position("BIG", { target_gap: "900.00", weight_pct: "30.00" }),
+    position("SMALL", { target_gap: "100.00", weight_pct: "5.00" }),
+  ];
+
+  it("quem já passou do limite por ativo não é recomendado", () => {
+    const result = buyRecommendations(rows, [], { asset: "25", class: null });
+
+    expect(result.map((row) => row.ticker)).toEqual(["SMALL"]);
+  });
+
+  it("heldBackByLimit diz quem ficou de fora por isso, e só quem seria recomendado", () => {
+    const withFull = [...rows, position("FULL", { target_gap: "-10.00", weight_pct: "50.00" })];
+
+    expect(heldBackByLimit(withFull, [], { asset: "25", class: null })).toEqual(["BIG"]);
+    expect(heldBackByLimit(withFull, [], { asset: null, class: null })).toEqual([]);
+  });
+
+  it("sem limite escolhido, a recomendação é a de antes", () => {
+    expect(buyRecommendations(rows).map((row) => row.ticker)).toEqual(["BIG", "SMALL"]);
   });
 });
 
