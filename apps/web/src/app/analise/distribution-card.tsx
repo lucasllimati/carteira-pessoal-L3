@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { DonutChart, sliceColor } from "@/components/charts/donut-chart";
 import { LoadError } from "@/components/load-error";
 import { useAssetProfiles } from "@/components/use-asset-profiles";
-import type { AssetClass, Holding, Position } from "@/lib/api";
+import type { AssetClass, ClassSlice, Holding, Position, TickerTarget } from "@/lib/api";
 import { CLASS_LABEL } from "@/lib/classes";
 import {
   DIMENSIONS,
@@ -18,6 +18,9 @@ import {
 import type { CurrencyCode } from "@/lib/format";
 import { formatMoney } from "@/lib/format";
 import { EmptyState } from "@/components/card";
+import { targetView } from "@/lib/target-compare";
+
+import { DistributionCompare } from "./distribution-compare";
 
 const CHIP =
   "border-line hover:border-muted focus-visible:outline-brand aria-pressed:bg-accent aria-pressed:text-on-accent aria-pressed:border-accent rounded-full border px-3 py-1.5 focus-visible:outline-2";
@@ -34,17 +37,24 @@ const OTHER_KEY = "__outros__";
 export function DistributionCard({
   positions,
   holdings,
+  classSlices,
+  tickerTargets,
   currency,
   hidden,
 }: {
   positions: Position[];
   holdings: Holding[];
+  /** Totais e metas por classe (`Portfolio.classes`), para comparar o tipo com a meta. */
+  classSlices: ClassSlice[];
+  /** Metas por ativo dentro da classe (`Portfolio.ticker_targets`). */
+  tickerTargets: TickerTarget[];
   currency: CurrencyCode;
   hidden: boolean;
 }) {
   const profiles = useAssetProfiles();
   const [dimension, setDimension] = useState<Dimension>("classe");
   const [assetClass, setAssetClass] = useState<AssetClass | null>(null);
+  const [compare, setCompare] = useState(false);
   const [hovered, setHovered] = useState<string | null>(null);
   const [pinned, setPinned] = useState<string | null>(null);
   const active = hovered ?? pinned;
@@ -88,6 +98,32 @@ export function DistributionCard({
       }),
     [currency, dimension, positions, holdings, byTicker, chosenClass],
   );
+  const target = useMemo(
+    () =>
+      targetView({
+        dimension,
+        chosenClass,
+        classes,
+        currency,
+        positions,
+        holdings,
+        classSlices,
+        tickerTargets,
+        parts: result.parts,
+      }),
+    [
+      dimension,
+      chosenClass,
+      classes,
+      currency,
+      positions,
+      holdings,
+      classSlices,
+      tickerTargets,
+      result.parts,
+    ],
+  );
+  const comparing = compare && target.ready;
   const needsProfiles = dimension !== "classe" && dimension !== "ativo";
   const waiting = needsProfiles && profiles.state.kind === "loading";
   const dimensionLabel = DIMENSIONS.find((d) => d.id === dimension)?.label ?? "";
@@ -161,6 +197,22 @@ export function DistributionCard({
             ))}
           </div>
         )}
+        {target.ready && (
+          <div role="group" aria-label="Meta" className="flex flex-wrap items-center gap-2 text-sm">
+            <button
+              type="button"
+              aria-pressed={compare}
+              onClick={() => {
+                setCompare(!compare);
+                reset();
+              }}
+              className={CHIP}
+            >
+              Comparar com a meta
+            </button>
+          </div>
+        )}
+        {!target.ready && target.hint && <p className="text-muted text-sm">{target.hint}</p>}
       </div>
 
       {profiles.state.kind === "error" && needsProfiles && (
@@ -175,6 +227,15 @@ export function DistributionCard({
           <span className="bg-mist mx-auto block aspect-square w-full max-w-[16rem] animate-pulse rounded-full" />
           <span className="sr-only">Carregando o cadastro dos ativos…</span>
         </div>
+      ) : comparing && target.ready && result.parts.length > 0 ? (
+        <DistributionCompare
+          comparison={target.comparison}
+          currency={currency}
+          hidden={hidden}
+          subject={dimension === "ativo" ? "ativo" : "tipo"}
+          valueLabel={result.quoted > 0 ? "Valor atual" : "Total"}
+          notes={target.notes}
+        />
       ) : result.parts.length === 0 ? (
         <div className="mt-6">
           <EmptyState action={{ label: "Lançar uma compra", href: "/lancamentos" }}>
@@ -239,7 +300,7 @@ export function DistributionCard({
           </ol>
         </div>
       )}
-      {result.parts.length > shownCount && (
+      {!comparing && result.parts.length > shownCount && (
         <p className="text-muted mt-2 text-xs">
           Na rosca, a partir da {shownCount + 1}ª parte tudo fica em &quot;Outros&quot; (cinza); a
           lista mostra cada uma.
