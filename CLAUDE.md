@@ -53,6 +53,7 @@ Cada pasta tem README com o papel de cada arquivo: leia o da pasta antes de mexe
 - Testes só com dados sintéticos/anonimizados. TDD para domínio e bug fix.
 - Commits pequenos em Conventional Commits com corpo detalhado (`/commit`); nunca direto na `main`.
 - **Documentação viva:** toda mudança atualiza, no mesmo commit, o README da pasta afetada e os docs relacionados (fluxos, ADR, dados, fiscal, threat model). `scripts/check_docs.py` bloqueia pasta/arquivo sem documentação.
+- **Conflitos:** o hook `check_conflicts` avisa quando um PR aberto conflita com a `main` (também depois que outro PR entra). Resolva na hora, sem esperar pedido: merge da `origin/main` na branch, manter os dois lados, `check_docs`, push normal (nunca force push).
 - **Segurança sempre:** antes de todo PR, rode `/security-check`; ao tocar auth, API, upload, conectores, cripto, Docker ou CI, delegue também ao `security-auditor`. Achado crítico ou alto bloqueia: corrija antes de seguir e registre no threat model.
 
 ## Skills por situação
