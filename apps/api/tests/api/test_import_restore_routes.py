@@ -185,16 +185,16 @@ def test_a_restored_line_that_does_not_fit_stays_excluded(api: TestClient) -> No
 
 
 def test_a_restored_event_that_does_not_fit_stays_excluded(api: TestClient) -> None:
-    """Bonificação sem a posição que a sustenta é recusada: continua na lista de excluídas."""
+    """Desdobro sem a posição que o sustenta é recusado: continua na lista de excluídas."""
     sign_up(api)
     buy = ["Credito", "12/01/2026", "Transferência - Liquidação", "ITSA4 - ITAUSA", "CORRETORA"]
-    bonus = ["Credito", "12/04/2026", "Bonificação em Ativos", "ITSA4 - ITAUSA", "CORRETORA"]
-    first = send(api, statement([*buy, 100, 10, 1000], [*bonus, 20, "-", "-"]), name="a.xlsx")
+    split = ["Credito", "12/04/2026", "Desdobro", "ITSA4 - ITAUSA", "CORRETORA"]
+    first = send(api, statement([*buy, 100, 10, 1000], [*split, 100, "-", "-"]), name="a.xlsx")
     [event] = api.get("/corporate-events", headers=WEB).json()
     assert api.delete(f"/corporate-events/{event['id']}", headers=WEB).status_code == 204
     assert api.delete(f"/imports/{first['import_id']}", headers=WEB).status_code == 204
 
-    result = send(api, statement([*bonus, 20, "-", "-"]), name="b.xlsx", restore=True)
+    result = send(api, statement([*split, 100, "-", "-"]), name="b.xlsx", restore=True)
 
     assert (result["inserted"], result["excluded"], result["duplicates"]) == (0, 1, 0)
     assert len(result["rejected"]) == 1  # type: ignore[arg-type]

@@ -312,9 +312,10 @@ def test_restoring_brings_an_excluded_event_back_into_the_file_already_imported(
     assert imported_kinds(api) == ["bonus", "split"]
     assert positions(api)["ITSA4"]["quantity"] == "220"
     assert api.get("/holdings").json() == []  # a renda fixa apagada não volta de carona
-    # Só o evento voltou: nada duplicou e o que já estava no arquivo segue como estava.
+    # Só o evento voltou: nada duplicou e o que já estava no arquivo segue como estava
+    # (a venda de PETR4 do extrato é recusada, então só a compra de ITSA4 está no ledger).
     assert send(api, STATEMENT)["already_imported"] is True
-    assert len(api.get("/trades").json()) == 2
+    assert len(api.get("/trades").json()) == 1
 
 
 def test_an_excluded_event_is_remembered_per_person(api: TestClient) -> None:
