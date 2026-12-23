@@ -322,6 +322,13 @@ function HistoryCard({
   // Remonta a tabela depois de corrigir, para reler o histórico.
   const [version, setVersion] = useState(0);
 
+  // Depois de salvar ou excluir uma compra ou venda: fecha a janela e relê tudo.
+  async function refreshAfterEdit() {
+    setEditing(null);
+    setVersion((v) => v + 1);
+    await Promise.all([trades.reload(), onChanged()]);
+  }
+
   return (
     <section aria-labelledby="historico-ativo" className={`${CARD} min-w-0`}>
       <div>
@@ -330,7 +337,7 @@ function HistoryCard({
         </h2>
         <p className={SUBTITLE}>
           Compras, vendas, eventos e proventos em ordem, com a posição e o preço médio depois de
-          cada passo. &quot;Corrigir&quot; abre a compra ou venda.
+          cada passo. &quot;Corrigir&quot; abre a compra ou venda, para editar ou excluir.
         </p>
       </div>
       {trades.state.kind === "error" && (
@@ -355,14 +362,7 @@ function HistoryCard({
       >
         {editing && (
           <RevealGate hidden={hidden}>
-            <TradeForm
-              trade={editing}
-              onSaved={async () => {
-                setEditing(null);
-                setVersion((v) => v + 1);
-                await Promise.all([trades.reload(), onChanged()]);
-              }}
-            />
+            <TradeForm trade={editing} onSaved={refreshAfterEdit} onDeleted={refreshAfterEdit} />
           </RevealGate>
         )}
       </Modal>

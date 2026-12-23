@@ -82,8 +82,18 @@ export function AssetHistoryTable({
   const all = history.state.data;
   const counts = countHistory(all);
   const flaggedCount = all.filter((row) => comments.has(row.id)).length;
+  // Depois de corrigir ou excluir, o filtro escolhido pode ficar sem linhas (e sem botão):
+  // volta para "Todos" em vez de mostrar uma tabela vazia sem nada marcado.
+  const current: Filter =
+    filter === "flagged"
+      ? flaggedCount > 0
+        ? filter
+        : "all"
+      : filter !== "all" && counts[filter] === 0
+        ? "all"
+        : filter;
   const rows =
-    filter === "flagged" ? all.filter((row) => comments.has(row.id)) : filterHistory(all, filter);
+    current === "flagged" ? all.filter((row) => comments.has(row.id)) : filterHistory(all, current);
   const fees = totalFees(rows);
   const currency = all[0]?.currency ?? "BRL";
   const money = (value: string | null, row: AssetHistoryRow) =>
@@ -102,10 +112,10 @@ export function AssetHistoryTable({
               <button
                 key={option.value}
                 type="button"
-                aria-pressed={filter === option.value}
+                aria-pressed={current === option.value}
                 onClick={() => setFilter(option.value)}
                 className={`${CHIP} ${
-                  filter === option.value
+                  current === option.value
                     ? "border-brand bg-mist font-semibold"
                     : "border-line hover:bg-mist"
                 }`}
@@ -116,10 +126,10 @@ export function AssetHistoryTable({
             {flaggedCount > 0 && (
               <button
                 type="button"
-                aria-pressed={filter === "flagged"}
+                aria-pressed={current === "flagged"}
                 onClick={() => setFilter("flagged")}
                 className={`${CHIP} ${
-                  filter === "flagged"
+                  current === "flagged"
                     ? "border-warn-ink bg-warn-bg text-warn-ink font-semibold"
                     : "border-warn-ink text-warn-ink hover:bg-warn-bg"
                 }`}
