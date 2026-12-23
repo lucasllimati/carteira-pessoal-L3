@@ -48,6 +48,7 @@ Estrutura, qualidade, segurança de pipeline, configuração do Claude Code (ADR
 - ✅ Distribuição automática das metas por ativo (2026-12-23): na janela "Metas dos ativos", dividir igualmente ou pelo valor atual; só preenche os campos, a pessoa confere e salva.
 - ✅ Excluir uma compra ou venda na própria janela Corrigir, da tela do ativo e da central de inconsistências (2026-12-23); antes só dava em Compras e vendas.
 - ✅ Atual × meta na Distribuição da carteira (2026-12-23): duas roscas (hoje e meta) e tabela com valor, meta e quanto falta ou sobra, por tipo e por ativo de uma classe.
+- ✅ Faixa de preço em Oportunidades (2026-12-23): média, mínima e máxima dos últimos 30, 60, 90 e 120 dias ao lado do PM e do teto ([plano](plans/2026-12-23-faixa-de-preco.md)).
 - Despesas dedutíveis no IRPF: as etiquetas juntam o que a pessoa marcou, sem classificar (recibos dependem de M4); anexos de comprovantes cifrados (2026-12-09, #211).
 - ✅ LGPD: exportar e apagar os dados (2026-11-16). Acesso remoto via Cloudflare Tunnel + Access: falta (depende de M6; `TRUST_CLOUDFLARE_IP` já existe, desligado).
 - ✅ Backup diário cifrado (age), retenção 7/4/12 e teste de restauração (2026-11-23); aviso de backup atrasado (2026-12-05). Segunda cópia opcional fora do projeto (2026-12-09, #200, decisão D4).

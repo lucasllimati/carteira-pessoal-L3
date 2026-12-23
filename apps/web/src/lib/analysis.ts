@@ -78,6 +78,10 @@ export type Opportunity = {
   price: string;
   vsAverage: string | null;
   ceilingGap: string | null;
+  /** Preço médio (PM) da posição; a lista de acompanhamento não tem. */
+  averageCost: string | null;
+  /** Preço teto definido pela pessoa (ou sugerido), se houver. */
+  ceilingPrice: string | null;
   tags: OpportunityTag[];
   /** Dia da cotação (`null`: a lista de acompanhamento não informa). */
   quotedOn: string | null;
@@ -118,6 +122,8 @@ export function opportunities(positions: Position[], watch: WatchItem[]): Opport
               price: p.market_price,
               vsAverage: p.price_vs_average_pct,
               ceilingGap: p.ceiling_gap_pct,
+              averageCost: p.average_cost,
+              ceilingPrice: p.ceiling_price,
               tags: tags(p.price_vs_average_pct, p.ceiling_gap_pct),
               quotedOn: p.quote_as_of,
             },
@@ -134,6 +140,8 @@ export function opportunities(positions: Position[], watch: WatchItem[]): Opport
               price: w.market_price,
               vsAverage: null,
               ceilingGap: w.ceiling_gap_pct,
+              averageCost: null,
+              ceilingPrice: w.ceiling_price,
               tags: tags(null, w.ceiling_gap_pct),
               quotedOn: null,
             },
