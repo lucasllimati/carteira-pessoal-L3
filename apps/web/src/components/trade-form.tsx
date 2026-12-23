@@ -12,6 +12,7 @@ import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
 import type { BuyPrefill } from "@/lib/buy-link";
 
 import { ClosePriceHint } from "./close-price-hint";
+import { TradeDelete } from "./trade-delete";
 
 // Mantidos aqui porque 33 arquivos importam deste módulo; a fonte é o padrão em ./ui.
 import { BTN_PRIMARY, FIELD, LABEL } from "./ui";
@@ -78,6 +79,7 @@ export function TradeForm({
   template = null,
   prefill = null,
   onSaved,
+  onDeleted,
 }: {
   trade: TradeItem | null;
   template?: TradeItem | null;
@@ -86,6 +88,8 @@ export function TradeForm({
   prefill?: BuyPrefill | null;
   /** Recebe o que foi gravado (a tela diz o que mudou dali para frente). */
   onSaved: (input: TradeInput) => Promise<void> | void;
+  /** Ao corrigir um lançamento salvo: oferece "Excluir lançamento" e avisa depois. */
+  onDeleted?: () => Promise<void> | void;
 }) {
   const id = useId();
   const [values, setValues] = useState<Values>(() =>
@@ -151,123 +155,128 @@ export function TradeForm({
   const before = trade ? tradeTotal(trade.quantity, trade.unit_price) : null;
 
   return (
-    <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-4" noValidate>
-      <fieldset className="flex flex-col gap-1.5">
-        <legend className="mb-1.5 text-sm font-medium">Operação</legend>
-        <div className="bg-mist grid grid-cols-2 rounded-full p-1 text-sm font-semibold">
-          {(["buy", "sell"] as const).map((side) => (
-            <label
-              key={side}
-              className={`has-focus-visible:outline-brand cursor-pointer rounded-full px-4 py-2 text-center has-focus-visible:outline-2 ${
-                values.side === side ? "bg-surface text-ink shadow-sm" : "text-muted"
-              }`}
-            >
-              <input
-                type="radio"
-                name={`${id}-side`}
-                value={side}
-                checked={values.side === side}
-                onChange={set("side")}
-                className="sr-only"
-              />
-              {side === "buy" ? "Compra" : "Venda"}
-            </label>
-          ))}
+    <div className="flex flex-col gap-4">
+      <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-4" noValidate>
+        <fieldset className="flex flex-col gap-1.5">
+          <legend className="mb-1.5 text-sm font-medium">Operação</legend>
+          <div className="bg-mist grid grid-cols-2 rounded-full p-1 text-sm font-semibold">
+            {(["buy", "sell"] as const).map((side) => (
+              <label
+                key={side}
+                className={`has-focus-visible:outline-brand cursor-pointer rounded-full px-4 py-2 text-center has-focus-visible:outline-2 ${
+                  values.side === side ? "bg-surface text-ink shadow-sm" : "text-muted"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name={`${id}-side`}
+                  value={side}
+                  checked={values.side === side}
+                  onChange={set("side")}
+                  className="sr-only"
+                />
+                {side === "buy" ? "Compra" : "Venda"}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className={LABEL}>
+            Ativo
+            <input
+              value={values.ticker}
+              onChange={set("ticker")}
+              placeholder="ITSA4"
+              autoCapitalize="characters"
+              maxLength={12}
+              className={`${FIELD} uppercase`}
+            />
+          </label>
+          <label className={LABEL}>
+            Data
+            <input
+              type="date"
+              value={values.trade_date}
+              onChange={set("trade_date")}
+              className={FIELD}
+            />
+          </label>
+          <label className={LABEL}>
+            Quantidade
+            <input
+              inputMode="decimal"
+              value={values.quantity}
+              onChange={set("quantity")}
+              placeholder="100"
+              className={FIELD}
+            />
+          </label>
+          <label className={LABEL}>
+            Preço por unidade
+            <input
+              inputMode="decimal"
+              value={values.unit_price}
+              onChange={set("unit_price")}
+              placeholder="10,50"
+              className={FIELD}
+            />
+          </label>
+          <ClosePriceHint
+            ticker={values.ticker}
+            date={values.trade_date}
+            currency={values.currency}
+            onSuggest={suggestPrice}
+            onClear={clearPrice}
+            onUse={usePrice}
+          />
+          <label className={LABEL}>
+            Custos (corretagem e taxas)
+            <input
+              inputMode="decimal"
+              value={values.fees}
+              onChange={set("fees")}
+              placeholder="0,00"
+              className={FIELD}
+            />
+          </label>
+          <label className={LABEL}>
+            Moeda
+            <select value={values.currency} onChange={set("currency")} className={FIELD}>
+              <option value="BRL">Real (R$)</option>
+              <option value="USD">Dólar (US$)</option>
+            </select>
+          </label>
         </div>
-      </fieldset>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className={LABEL}>
-          Ativo
-          <input
-            value={values.ticker}
-            onChange={set("ticker")}
-            placeholder="ITSA4"
-            autoCapitalize="characters"
-            maxLength={12}
-            className={`${FIELD} uppercase`}
-          />
-        </label>
-        <label className={LABEL}>
-          Data
-          <input
-            type="date"
-            value={values.trade_date}
-            onChange={set("trade_date")}
-            className={FIELD}
-          />
-        </label>
-        <label className={LABEL}>
-          Quantidade
-          <input
-            inputMode="decimal"
-            value={values.quantity}
-            onChange={set("quantity")}
-            placeholder="100"
-            className={FIELD}
-          />
-        </label>
-        <label className={LABEL}>
-          Preço por unidade
-          <input
-            inputMode="decimal"
-            value={values.unit_price}
-            onChange={set("unit_price")}
-            placeholder="10,50"
-            className={FIELD}
-          />
-        </label>
-        <ClosePriceHint
-          ticker={values.ticker}
-          date={values.trade_date}
-          currency={values.currency}
-          onSuggest={suggestPrice}
-          onClear={clearPrice}
-          onUse={usePrice}
-        />
-        <label className={LABEL}>
-          Custos (corretagem e taxas)
-          <input
-            inputMode="decimal"
-            value={values.fees}
-            onChange={set("fees")}
-            placeholder="0,00"
-            className={FIELD}
-          />
-        </label>
-        <label className={LABEL}>
-          Moeda
-          <select value={values.currency} onChange={set("currency")} className={FIELD}>
-            <option value="BRL">Real (R$)</option>
-            <option value="USD">Dólar (US$)</option>
-          </select>
-        </label>
-      </div>
-      {total !== null && (
-        <p className="text-sm">
-          Total sem custos:{" "}
-          <span className="font-semibold tabular-nums">{formatMoney(total, values.currency)}</span>
-          {trade && before !== null && before !== total && (
-            <span className="text-muted tabular-nums">
-              {" "}
-              (antes: {formatMoney(before, trade.currency)})
+        {total !== null && (
+          <p className="text-sm">
+            Total sem custos:{" "}
+            <span className="font-semibold tabular-nums">
+              {formatMoney(total, values.currency)}
             </span>
-          )}
+            {trade && before !== null && before !== total && (
+              <span className="text-muted tabular-nums">
+                {" "}
+                (antes: {formatMoney(before, trade.currency)})
+              </span>
+            )}
+          </p>
+        )}
+        {trade?.source === "import" && <ImportedNote fileName={trade.import_file_name} />}
+        {trade?.is_settlement_date && (
+          <p className="text-muted text-sm">
+            A data é a da liquidação (extrato de Movimentação), uma estimativa do pregão. Se mudar a
+            data, ela passa a valer como data do pregão no imposto.
+          </p>
+        )}
+        <p role="status" className="text-loss text-sm empty:hidden">
+          {error}
         </p>
-      )}
-      {trade?.source === "import" && <ImportedNote fileName={trade.import_file_name} />}
-      {trade?.is_settlement_date && (
-        <p className="text-muted text-sm">
-          A data é a da liquidação (extrato de Movimentação), uma estimativa do pregão. Se mudar a
-          data, ela passa a valer como data do pregão no imposto.
-        </p>
-      )}
-      <p role="status" className="text-loss text-sm empty:hidden">
-        {error}
-      </p>
-      <button type="submit" disabled={busy} className={`${PRIMARY} self-start`}>
-        {busy ? "Salvando…" : trade ? "Salvar alterações" : "Adicionar lançamento"}
-      </button>
-    </form>
+        <button type="submit" disabled={busy} className={`${PRIMARY} self-start`}>
+          {busy ? "Salvando…" : trade ? "Salvar alterações" : "Adicionar lançamento"}
+        </button>
+      </form>
+      {trade && onDeleted && <TradeDelete trade={trade} onDeleted={onDeleted} />}
+    </div>
   );
 }
 
