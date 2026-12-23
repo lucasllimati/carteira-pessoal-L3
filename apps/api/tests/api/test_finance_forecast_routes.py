@@ -101,6 +101,93 @@ def test_the_projection_has_twelve_months_with_forecasts_installments_and_budget
     ]
 
 
+def test_budgeted_is_the_planned_spending_of_the_categories_with_a_budget(
+    api: TestClient,
+) -> None:
+    sign_up(api)
+    account(api)
+    card = account(
+        api, name="Cartão", institution="nubank", kind="credit_card", closing_day=1, due_day=8
+    )
+    names = categories(api)
+    home, school, shop = names["Moradia"], names["Educação"], names["Compras"]
+    forecast(api, name="Gás", category_id=home, amount="120.00", start="2026-12", every_months=1)
+    forecast(api, name="Escola", category_id=school, amount="800.00", start="2026-12")
+    spend(api, card, "2026-11-10", "-300.00", text="LOJA X PARCELA 1/3", category=shop)
+    api.put(f"/finance/budgets/{home}", json={"amount": "2000.00"}, headers=WEB)
+    # Orçamento só de fevereiro para a Educação, sem nada previsto lá: soma ao orçamento,
+    # não ao previsto.
+    put = api.put(
+        f"/finance/budgets/{school}", json={"amount": "500.00", "month": "2027-02"}, headers=WEB
+    )
+    assert put.status_code == 204
+
+    by = {m["month"]: m for m in projection(api, "2026-12")["months"]}
+
+    # dez/26: previsto 120 (Moradia) + 800 (Educação) + parcela 300 (Compras); só a Moradia tem
+    # orçamento, então só ela conta contra os R$ 2.000,00.
+    assert by["2026-12"]["budgeted"] == "120.00"
+    assert by["2026-12"]["budget"] == "2000.00"
+    assert by["2027-01"]["budgeted"] == "120.00"
+    assert by["2027-02"]["budget"] == "2500.00"
+    assert by["2027-02"]["budgeted"] == "120.00"
+
+
+def test_installments_and_recurring_of_a_category_with_a_budget_count(api: TestClient) -> None:
+    sign_up(api)
+    bank = account(api)
+    card = account(
+        api, name="Cartão", institution="nubank", kind="credit_card", closing_day=1, due_day=8
+    )
+    names = categories(api)
+    home, shop, school = names["Moradia"], names["Compras"], names["Educação"]
+    spend(api, card, "2026-11-10", "-300.00", text="LOJA X PARCELA 1/3", category=shop)
+    rent = {
+        "description": "Aluguel",
+        "account_id": bank,
+        "category_id": home,
+        "amount": "-1500.00",
+        "day": 5,
+        "every_months": 1,
+        "start": "2026-10",
+    }
+    assert api.post("/finance/recurring", json=rent, headers=WEB).status_code == 201
+    # Previsto do aluguel (dentro de 30%) é coberto pelo recorrente: não conta em dobro.
+    forecast(
+        api, name="Aluguel", category_id=home, amount="1450.00", start="2026-12", every_months=1
+    )
+    # Sem orçamento: fica fora de `budgeted`, mas conta no total.
+    forecast(
+        api, name="Escola", category_id=school, amount="800.00", start="2026-12", every_months=1
+    )
+    api.put(f"/finance/budgets/{home}", json={"amount": "2000.00"}, headers=WEB)
+    api.put(f"/finance/budgets/{shop}", json={"amount": "1000.00"}, headers=WEB)
+
+    by = {m["month"]: m for m in projection(api, "2026-12")["months"]}
+
+    # dez/26: recorrente 1.500 (Moradia) + parcela 300 (Compras); a Educação não tem orçamento.
+    assert (by["2026-12"]["budget"], by["2026-12"]["budgeted"]) == ("3000.00", "1800.00")
+    # mar/27: acabaram as parcelas; só resta o recorrente.
+    assert (by["2027-03"]["budget"], by["2027-03"]["budgeted"]) == ("3000.00", "1500.00")
+
+
+def test_a_category_with_a_budget_only_in_one_month_counts_only_there(api: TestClient) -> None:
+    sign_up(api)
+    account(api)
+    school = categories(api)["Educação"]
+    forecast(
+        api, name="Escola", category_id=school, amount="800.00", start="2026-12", every_months=1
+    )
+    api.put(
+        f"/finance/budgets/{school}", json={"amount": "500.00", "month": "2027-02"}, headers=WEB
+    )
+
+    by = {m["month"]: m for m in projection(api, "2026-12")["months"]}
+
+    assert (by["2027-01"]["budget"], by["2027-01"]["budgeted"]) == ("0.00", "0.00")
+    assert (by["2027-02"]["budget"], by["2027-02"]["budgeted"]) == ("500.00", "800.00")
+
+
 def test_a_spending_close_to_the_forecast_realizes_it(api: TestClient) -> None:
     sign_up(api)
     bank = account(api)
@@ -200,6 +287,37 @@ def test_another_person_cannot_see_or_touch_my_forecasts(api: TestClient) -> Non
     assert api.post("/finance/forecasts", json=with_ana_category, headers=WEB).status_code == 404
     assert api.get("/finance/forecasts", headers=WEB).json() == []
     assert projection(api, "2026-12")["occurrences"] == []
+
+
+def test_another_persons_budget_does_not_count_in_my_budgeted(api: TestClient) -> None:
+    sign_up(api, "ana@example.com")
+    account(api)
+    ana_home = categories(api)["Moradia"]
+    forecast(
+        api, name="Aluguel", category_id=ana_home, amount="2000.00", start="2026-12", every_months=1
+    )
+    api.put(f"/finance/budgets/{ana_home}", json={"amount": "1500.00"}, headers=WEB)
+    sign_up(api, "bia@example.com")
+    account(api)
+    forecast(
+        api,
+        name="Aluguel",
+        category_id=categories(api)["Moradia"],
+        amount="700.00",
+        start="2026-12",
+        every_months=1,
+    )
+
+    months = projection(api, "2026-12")["months"]
+
+    # A Bia não tem orçamento: o da Ana não aparece nem faz o previsto dela entrar na conta.
+    assert {(m["budget"], m["budgeted"]) for m in months} == {("0.00", "0.00")}
+
+    # Com orçamento próprio, só o previsto dela conta (não os R$ 2.000,00 da Ana).
+    own = categories(api)["Moradia"]
+    api.put(f"/finance/budgets/{own}", json={"amount": "1000.00"}, headers=WEB)
+    months = projection(api, "2026-12")["months"]
+    assert {(m["budget"], m["budgeted"]) for m in months} == {("1000.00", "700.00")}
 
 
 def test_the_export_carries_the_forecasts(api: TestClient) -> None:

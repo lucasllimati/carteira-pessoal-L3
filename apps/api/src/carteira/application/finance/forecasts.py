@@ -104,6 +104,9 @@ class Projection:
     month: YearMonth
     months: list[ProjectedMonth]
     budgets: dict[YearMonth, Decimal]  # orçamento total de cada mês
+    # O previsto (previsto, recorrentes e parcelas) só das categorias que têm orçamento no
+    # mês: é o que se compara com `budgets` (o orçamento não cobre as outras categorias).
+    budgeted: dict[YearMonth, Decimal]
     occurrences: list[Occurrence]  # as do mês escolhido, com o realizado
     # Só quando a projeção começa no mês de hoje (o saldo é o de hoje).
     balance: BalanceProjection | None = None
@@ -314,6 +317,31 @@ def _covered(
     return found
 
 
+def _budget_totals(
+    fin: Finance, months: list[YearMonth], projected: list[ProjectedMonth]
+) -> tuple[dict[YearMonth, Decimal], dict[YearMonth, Decimal]]:
+    """Por mês: o orçamento (só das categorias que têm um) e o previsto dessas mesmas categorias
+    (previsto + parcelas + recorrentes), para comparar maçã com maçã."""
+    rows = counted_budgets(fin)
+    defaults = {r.category_id: r.amount for r in rows if r.month is None}
+    overrides = {
+        (r.category_id, YearMonth.from_date(r.month)): r.amount for r in rows if r.month is not None
+    }
+    categories = {r.category_id for r in rows}
+    budgets: dict[YearMonth, Decimal] = {}
+    budgeted: dict[YearMonth, Decimal] = {}
+    for m, planned_month in zip(months, projected, strict=True):
+        with_budget = {
+            c: b for c in categories if (b := budget_for(c, m, defaults, overrides)) is not None
+        }
+        budgets[m] = sum(with_budget.values(), Decimal(0))
+        budgeted[m] = sum(
+            (sum(planned_month.by_category.get(c, ()), Decimal(0)) for c in with_budget),
+            Decimal(0),
+        )
+    return budgets, budgeted
+
+
 def projection(fin: Finance, month: YearMonth, today: date | None = None) -> Projection:
     months = [month.shift(offset) for offset in range(HORIZON)]
     views = list_forecasts(fin)
@@ -337,21 +365,7 @@ def projection(fin: Finance, month: YearMonth, today: date | None = None) -> Pro
         [(due, row.category_id, -row.amount) for row, due in expenses],
         set(covered),
     )
-    budget_rows = counted_budgets(fin)
-    defaults = {r.category_id: r.amount for r in budget_rows if r.month is None}
-    overrides = {
-        (r.category_id, YearMonth.from_date(r.month)): r.amount
-        for r in budget_rows
-        if r.month is not None
-    }
-    categories = {r.category_id for r in budget_rows}
-    budgets = {
-        m: sum(
-            (b for c in categories if (b := budget_for(c, m, defaults, overrides)) is not None),
-            Decimal(0),
-        )
-        for m in months
-    }
+    budgets, budgeted = _budget_totals(fin, months, projected)
     due = [
         Occurrence(v.id, v.name, v.category_id, v.amount, None)
         for v in views
@@ -367,7 +381,7 @@ def projection(fin: Finance, month: YearMonth, today: date | None = None) -> Pro
         replace(o, covered_by=_covering(fin, rows, covered.get((o.forecast_id, month))))
         for o in _realized(fin, month, due)
     ]
-    return Projection(month, projected, budgets, realized, balance)
+    return Projection(month, projected, budgets, budgeted, realized, balance)
 
 
 def _covering(

@@ -2822,6 +2822,11 @@ export type ProjectionMonth = {
   /** Gastos recorrentes do mês (em reais, contas ativas, sem os pulados). */
   recurring: string;
   budget: string;
+  /**
+   * O previsto, recorrentes e parcelas só das categorias com orçamento no mês: é o que se
+   * compara com `budget` (o orçamento não cobre as outras categorias).
+   */
+  budgeted: string;
   categories: {
     category_id: string | null;
     forecast: string;
