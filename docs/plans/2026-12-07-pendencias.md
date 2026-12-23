@@ -30,6 +30,30 @@ Conferida de novo em 2026-12-18: as decisões D1 a D5 estão tomadas e implement
 | M8 | Fonte da série do IFIX | Link público ou arquivo (CSV da B3) | aberto |
 | M9 | Nota de aluguel real para conferir o aviso "resumo não bate" | Versão anonimizada | aberto |
 
+## Para quando você testar no celular (revisão de 2026-12-23)
+
+Decisão do dono em 2026-12-23: ainda não está testando o app no celular, então o que só faz sentido com o aparelho na mão fica em segundo plano, registrado aqui com o detalhe de como será feito.
+
+| # | Pendência | Como será implementada | Status |
+| --- | --- | --- | --- |
+| C1 | **E3: perder o celular com 2FA ligado e não ter guardado os códigos de recuperação não tem saída.** O app gera 10 códigos de uso único ao ligar o 2FA, mas quem não os guardou depende do dono, e o `admin.py` não tem comando para desligar o 2FA (a redefinição de senha apaga as passkeys, mas não o TOTP) | 1) Comando `admin disable-2fa <e-mail>`: acha a pessoa pelo hash do e-mail, apaga o segredo TOTP (`second_factor`), com `--passkeys` apaga também as chaves de acesso, encerra todas as sessões dela e grava a auditoria `second_factor.disabled_by_admin` ("2FA desligado pelo administrador"); imprime o próximo passo ("entre só com a senha e ligue o 2FA de novo"). 2) Runbook `docs/runbooks/lost-phone.md`: confirmar a identidade por outro canal antes (voz ou mensagem conhecida), nunca por e-mail ou mensagem nova. 3) Aviso ao ligar o 2FA em Conta: "Sem o celular e sem os códigos você perde o acesso; avise quem administra". 4) Teste de integração (apaga só a pessoa pedida, encerra as sessões, registra a auditoria, e-mail inexistente não revela nada) e linha STRIDE no threat model (recuperação por administrador: engenharia social, auditoria obrigatória). 5) Ao ligar o 2FA, reforçar que os 10 códigos de recuperação só aparecem uma vez e pedir uma confirmação de que foram guardados | aberto: fazer ao começar a testar no celular |
+| C2 | Roteiro de teste no celular (instalar como app, ligar o 2FA com um autenticador, passkey com digital ou rosto, "ocultar valores", sair por inatividade, importar no toque) | Roteiro curto em `docs/runbooks/` com o resultado esperado de cada passo; depende da hospedagem em HTTPS (M6) | aberto |
+
+## Computador e conta que vão servir o app (pré-voo de segurança)
+
+Do relatório do auditor em [`2026-12-23-revisao-geral.md`](2026-12-23-revisao-geral.md), seção 4.3. São itens que só você faz na sua máquina ou nas suas contas; o que é código está sendo feito em PRs.
+
+| # | Pendência | Como fazer | Status |
+| --- | --- | --- | --- |
+| H1 | B2: Cloudflare Access sem hostname órfão | Política por e-mail com provedor de identidade com MFA; Bypass só em `/manifest.webmanifest`, `/icons/*` e `/apple-icon.png`; conferir que todo hostname do túnel tem política | aberto (depende de M6) |
+| H2 | B5: 2FA ou passkey em cada conta antes de convidar | Ligar na sua conta e conferir em Conta; para a família, a faixa "Proteja sua conta" (E10) leva a pessoa até lá | aberto |
+| H3 | B6: disco cifrado no computador que serve o app | BitLocker (Windows Pro); guardar a chave de recuperação fora do computador | aberto |
+| H4 | B7: backup com cópia fora da máquina e restauração testada | `BACKUP_COPY_DIR` apontando para fora do computador; restaurar uma vez em banco vazio; guardar fora dele a chave privada do `age`, `APP_MASTER_KEY` e `APP_HASH_KEY` | aberto |
+| H5 | B8: portas só em loopback | Firewall do Windows sem regra de entrada para 3000, 8000 e 5432; nunca `docker run -p 8000:8000` | aberto |
+| H6 | R9 e R11: serviços que sobem sozinhos e servidor separado do desenvolvimento | Serviços do Windows (ou mini PC Linux com `systemd`) para API, web e `cloudflared`; usuário do sistema próprio e `.env` e backups fora do repositório | aberto |
+| H7 | R10: limite de requisições na borda | Regra no Cloudflare para `/api/auth/*` e `/api/auth/passkey/options` | aberto (depende de M6) |
+| H8 | Escolher o caminho de hospedagem (A Cloudflare ou B Tailscale) | Seção 4.2 da revisão | aberto |
+
 ## Dúvidas fiscais que esperam a sua resposta
 
 Estão em [`docs/fiscal/duvidas.md`](../fiscal/duvidas.md). Enquanto não houver fonte legal ou decisão sua, o app usa a regra mais conservadora e mostra "para conferir". Abertas em 2026-12-18 (as dúvidas 3, 6, 7, 12, 14 e 26 você decidiu manter como estão; a 10, a 11 (com o resgate parcial pelo custo proporcional), a 18 e a 30 (JCP a receber como lembrete sem código) estão feitas):

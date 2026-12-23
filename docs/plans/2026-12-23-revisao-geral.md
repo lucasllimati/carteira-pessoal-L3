@@ -30,7 +30,7 @@ Está em [2026-12-07-pendencias.md](2026-12-07-pendencias.md): M1 a M9 (texto of
 | --- | --- | --- | --- | --- | --- |
 | E1 | Não existe `error.tsx` nem `global-error.tsx`: um erro de renderização derruba a página, com o menu junto, na tela padrão do Next em inglês (`app/layout.tsx:39-59`). | UX | alta | P | Criar os dois, em pt-BR, com "Tentar de novo" e link para a Visão geral. |
 | E2 | Pré-voo de segurança para expor na web. | SEG | alta | M | Seção 4.3. |
-| E3 | Perder o celular com 2FA ligado não tem saída: sem código de recuperação, o runbook manda "pedir ao dono" e o `admin.py` não tem comando para desligar o 2FA. A redefinição de senha também apaga as passkeys. | U | alta | M | `admin disable-2fa <e-mail>` com registro na atividade da conta, e aviso ao ligar: "sem o celular e sem os códigos você perde o acesso". |
+| E3 | Perder o celular com 2FA ligado **e** não ter guardado os códigos de recuperação (o app gera 10, de uso único, ao ligar) não tem saída: o runbook manda "pedir ao dono" e o `admin.py` não tem comando para desligar o 2FA. **Segundo plano por decisão do dono (2026-12-23): fica para quando ele testar no celular; detalhe em C1 de [`2026-12-07-pendencias.md`](2026-12-07-pendencias.md).** | U | alta | M | `admin disable-2fa <e-mail>` com registro na atividade da conta, e aviso ao ligar: "sem o celular e sem os códigos você perde o acesso". |
 | E4 | Privacidade na web: a sessão dura 30 dias fixos (`application/auth.py:19`), não há saída por inatividade, "ocultar valores" começa visível e não há lista de aparelhos conectados. | U | alta | M | Sair após X minutos parado (opção), "abrir sempre com valores ocultos" e "Aparelhos conectados" com o último uso. |
 | E5 | O convite não ensina: o runbook termina no link, sem mensagem pronta, e os passos de instalar no celular só existem no doc técnico (que ainda diz "só funciona no localhost"). | U | alta | P | Modelo de mensagem do convite (instalar, senha de 12+ caracteres, ligar a verificação) e cartão "Instalar no celular" em Conta. |
 | E6 | `BackupNotice` mostra a qualquer pessoa o comando `uv run python -m carteira.admin backup` e "Quem cuida do computador". Na web isso vaza detalhe interno para a família. | UX | média | P | Mostrar só ao administrador (a API diz); para os outros, nada. |
@@ -136,7 +136,7 @@ Juntei as do consultor, do analista de dados e do UX, sem repetir. Esforço entr
 | --- | --- | --- |
 | 1 | E1 `error.tsx` e `global-error.tsx` | Um erro hoje derruba a tela inteira; na web com a família vai acontecer. |
 | 2 | E2 pré-voo de segurança (4.3) | Dado real na internet. |
-| 3 | E3 + E4 acesso: `admin disable-2fa`, sair por inatividade, abrir oculto, aparelhos conectados | Perder o celular não pode ser um beco sem saída; a sessão de 30 dias sem inatividade é frouxa para a web. |
+| 3 | E4 acesso: sair por inatividade, abrir oculto, aparelhos conectados (o `admin disable-2fa`, E3, fica para o teste no celular) | A sessão de 30 dias sem inatividade é frouxa para a web. |
 | 4 | E5 + E10 convite que ensina, instalar no celular, proteger a conta | É o que faz a família usar. |
 | 5 | E7 planos de compra respeitam o limite por ativo e selo "abaixo do PM" neutro | O app hoje pode induzir a comprar mais do que o seu próprio limite. |
 | 6 | P2 importar a partir de uma data | Pedido seu. |
@@ -238,7 +238,7 @@ Auditoria só de leitura do `security-auditor` (nada foi executado; o `.env.exam
 
 ### 4.4 Ordem sugerida
 
-1. Código, em PRs pequenos: B4 (exportação pede a senha), R1 (limitador usa `client_ip`), B1 (runbook e script de produção), E1, E3, E4, E5 e E6.
+1. Código, em PRs pequenos: B4 (exportação pede a senha), R1 (limitador usa `client_ip`), B1 (runbook e script de produção), E1, E4, E5 e E6 (o E3 fica para o teste no celular).
 2. Escolher A (ou B), com o `.env` de produção feito por você (`APP_ENV=prod`, chaves novas, nunca no repositório).
 3. A: domínio na Cloudflare, túnel `cloudflared`, Access só com os e-mails da família e sem hostname órfão (B2), `TRUST_CLOUDFLARE_IP=true`, `WEBAUTHN_RP_ID` e `WEBAUTHN_ORIGINS` com o endereço. B: Tailscale no computador e nos celulares, `tailscale serve` para o HTTPS e `TRUST_CLOUDFLARE_IP` desligada.
 4. Computador: BitLocker (B6), serviços que sobem sozinhos (R9) e Firewall sem portas de entrada (B8).
