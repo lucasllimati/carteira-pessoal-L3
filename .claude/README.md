@@ -26,14 +26,14 @@ Configuração versionada e compartilhada (a pessoal fica em `settings.local.jso
   - **dados reais:** `img-exemplo/`, `images-exemplo/`, OFX na raiz e extratos (OFX, PDF, planilhas) em `~/Downloads`;
   - **economia de tokens:** `data/`, `uploads/`, `backups/`, `node_modules`, `.venv`, `.next`, builds, coverage, caches, notebooks e lockfiles;
   - **destrutivos:** `rm -rf`, force push, `--no-verify`, `git reset --hard`, `cat .env`, qualquer deploy para prod e o compose de prod.
-- `hooks.PostToolUse`: após `Edit|Write|MultiEdit`, roda `hooks/format_file.py`; após `Bash`, roda `hooks/check_conflicts.py` (só age em `git commit`, `push` ou `merge`).
+- `hooks.PostToolUse`: após `Edit|Write|MultiEdit`, roda `hooks/format_file.py`; após `Bash`, roda `hooks/check_conflicts.py` (só age depois de `git commit`/`push`/`merge`/`fetch`/`pull`, de `pnpm sync` e de `gh pr create|view|checks|list|merge`).
 
 ## hooks/
 
 | Arquivo | O que faz |
 | --- | --- |
 | `format_file.py` | Lê o JSON do hook no stdin, pega `tool_input.file_path` e formata **só aquele arquivo**: `.py` → `ruff format` + `ruff check --fix`; `.sql` → `sqlfluff fix` (ambos com `uv run --no-sync`, para uma edição nunca disparar instalação/build de pacote sem confirmação); arquivos de `apps/web` → `prettier --write` chamado direto pelo `node` (no Windows o `pnpm` é um `.cmd`, que o subprocess não executa sem shell). Ignora caminhos fora do repositório. Nunca bloqueia: executável ausente ou erro vão para stderr e o exit é 0. |
-| `check_conflicts.py` | Depois de `git commit`, `push` ou `merge` numa branch que não é a `main`: `git fetch` e `git merge-tree` (sem tocar no working tree) contra a `origin/main` e a branch de cada PR aberto (`gh pr list`). Havendo conflito, devolve ao Claude os arquivos e o que fazer (merge da main e resolver; ou combinar a ordem de merge entre PRs). Nunca bloqueia: rede, `gh` ausente ou erro viram silêncio. |
+| `check_conflicts.py` | Depois de `git commit`, `push`, `merge`, `fetch` ou `pull`, de `pnpm sync` e de `gh pr create`/`view`/`checks`/`list`/`merge`: `git fetch` e `gh pr list --author @me`. (1) Cada PR aberto da pessoa que o GitHub marca `CONFLICTING` com a `main` (o caso de quando um PR entra e os outros passam a conflitar: nenhum commit dispara nada nessa hora, mas qualquer `gh pr` ou o `pnpm sync` depois do merge já avisa; o PR do release-please fica de fora). (2) Numa branch que não é a `main`, `git merge-tree` (sem tocar no working tree) do HEAD contra a `origin/main` e a branch de cada PR aberto. Havendo conflito, devolve ao Claude a lista e o que fazer **sem esperar pedido** (merge da `origin/main` na branch, manter os dois lados, `check_docs`, push normal, nunca force push; ou combinar a ordem de merge entre PRs). Nunca bloqueia: rede, `gh` ausente ou erro viram silêncio. Testes em `apps/api/tests/test_check_conflicts_hook.py`. |
 
 ## rules/ (carregadas por caminho)
 

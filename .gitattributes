@@ -6,3 +6,11 @@
 *.pdf binary
 *.xlsx binary
 *.ofx text eol=crlf
+
+# Docs que só crescem no fim (uma linha ou linha de tabela nova por PR): dois PRs que
+# acrescentam no mesmo lugar juntam sozinhos, sem marcador de conflito (só no merge local; o
+# GitHub não lê este arquivo, então o aviso de conflito do PR some quando o merge da `main`
+# é enviado). Depois do merge, confira se nenhuma linha ficou duplicada.
+docs/roadmap.md merge=union
+docs/security/threat-model.md merge=union
+docs/plans/README.md merge=union

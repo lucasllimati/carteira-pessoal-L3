@@ -31,6 +31,7 @@ flowchart TD
   MG --> DEL[GitHub apaga a branch do PR automaticamente]
   MG --> RL[release-please: changelog + versão]
   CM --> CC[hook check_conflicts: conflito com a main e PRs abertos?]
+  MG --> CC
   CC -->|sim| TDD
   DEL --> LOC["local: git switch main; git pull (prune); git branch -d branch"]
 ```
@@ -43,7 +44,7 @@ Depois do merge não sobram versões paralelas: o GitHub apaga a branch remota (
 | Implementar | TDD, skills do projeto | `.claude/skills/`, `.claude/rules/` |
 | Formatar | Hook PostToolUse | `.claude/hooks/format_file.py` |
 | Commitar | pre-commit (18 hooks) | `.pre-commit-config.yaml` |
-| Conferir conflitos | Hook PostToolUse depois de `git commit`/`push`/`merge` | `.claude/hooks/check_conflicts.py` |
+| Conferir conflitos | Hook PostToolUse depois de `git commit`/`push`/`merge`/`fetch`/`pull`, de `pnpm sync` e de `gh pr ...`: avisa a branch atual e todo PR aberto que o GitHub marca em conflito (também quando outro PR entra na `main`); o Claude resolve na hora. `docs/roadmap.md`, `docs/security/threat-model.md` e `docs/plans/README.md` juntam sozinhos (`.gitattributes`) | `.claude/hooks/check_conflicts.py`, `.gitattributes` |
 | Integrar | GitHub Actions | `.github/workflows/` |
 | Versionar | release-please | `.github/workflows/release.yml` |
 | Conferir no navegador | QA com pessoa sintética (`qa-browser`) e testes de ponta a ponta (`scripts/e2e/`) | `.claude/skills/qa-browser/`, `scripts/e2e/README.md` |
