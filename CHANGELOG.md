@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.105.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.105.0...v1.105.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **finance:** orçamento contra o previsto só das categorias com orçamento ([c1c7062](https://github.com/lucasllimati/carteira-pessoal-L3/commit/c1c7062629ff7537d35adb40db0c7240de651615))
+
+## [1.105.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.104.0...v1.105.0) (2026-12-23)
+
+
+### Features
+
+* **finance:** gastos que voltam viram recorrente com um clique ([b765b8d](https://github.com/lucasllimati/carteira-pessoal-L3/commit/b765b8d0ab067a7979b55c757e3d1bf6081d1f1a))
+* **finance:** turn recurring expenses found in the history into recurring entries ([8f69769](https://github.com/lucasllimati/carteira-pessoal-L3/commit/8f69769e6ac113d07aa909772176b2ff1d8ea704))
+
 ## [1.104.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.103.0...v1.104.0) (2026-12-22)
 
 
