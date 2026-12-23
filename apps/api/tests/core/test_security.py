@@ -3,6 +3,7 @@ import pytest
 from carteira.core.security import (
     MIN_PASSWORD_LENGTH,
     WeakPasswordError,
+    _common_passwords,
     hash_password,
     hash_token,
     new_session_token,
@@ -50,3 +51,41 @@ def test_session_tokens_are_random_and_stored_only_as_hash() -> None:
     assert hash_token(first) == hash_token(first)
     assert hash_token(first) != first
     assert len(hash_token(first)) == 64
+
+
+@pytest.mark.parametrize(
+    "password",
+    [
+        "Dragon-2026-2026",  # palavra comum + números e símbolos
+        "iloveyou123456",
+        "Football!!!!2026",
+        "monkey 1234 5678",
+        "M-A-S-T-E-R-2026-2026",  # a palavra soletrada com separadores
+        "minhasenha1234567",  # pt-BR
+        "Flamengo@2026#2026",
+    ],
+)
+def test_common_passwords_with_numbers_and_symbols_are_rejected(password: str) -> None:
+    """A lista offline de senhas comuns vale também com dígitos, símbolos e espaços soltos."""
+    with pytest.raises(WeakPasswordError):
+        validate_password(password)
+
+
+@pytest.mark.parametrize(
+    "password",
+    [
+        "cavalo bateria grampo correto",
+        "o cafe da manha custa 12 reais",
+        "Tres-pratos-de-trigo-para-tres",
+    ],
+)
+def test_passphrases_are_not_blocked_by_the_common_list(password: str) -> None:
+    validate_password(password)
+
+
+def test_the_common_password_list_is_loaded_and_normalized() -> None:
+    words = _common_passwords()
+
+    assert len(words) > 5_000
+    assert {"password", "dragon", "monkey", "senha"} <= words
+    assert all(w == w.lower() and w.isalnum() and len(w) >= 3 for w in words)

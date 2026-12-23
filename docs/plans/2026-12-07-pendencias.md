@@ -46,6 +46,8 @@ Registro curto do que foi implementado, para você saber o que esperar. O detalh
 
 | # | O que mudou | Como ficou | Onde |
 | --- | --- | --- | --- |
+| R4 | Teste que garante o anti-CSRF em toda rota que altera dados | `tests/test_csrf_coverage.py` lê o OpenAPI do app e reprova qualquer POST, PUT, PATCH ou DELETE sem o header `x-carteira-client`; a lista de isenções nasce vazia (as 130 rotas de hoje passam) | PR do R4 e R12 |
+| R12 | Lista de senhas comuns | O cadastro e a troca de senha recusam as 10 mil senhas mais usadas (lista offline do SecLists, licença MIT), também com números, símbolos e espaços no meio ("Dragon-2026-2026"); frases com várias palavras passam. Nada sai do computador | PR do R4 e R12 |
 | E5 | Convite que ensina | Mensagem pronta no runbook do convite (senha de 12+ caracteres, proteger a conta, instalar no celular) e cartão **Instalar no celular** em Conta (iPhone, Android e computador; avisa se a tela foi aberta sem https). **Falta você:** mandar a mensagem com o link, e ter o endereço https (M6) para o celular instalar | PR do E5, E9 e E10 |
 | E8 | Atividade recente em português e plural correto | Toda ação da auditoria tem frase própria (código desconhecido vira "Alteração na conta") e o plural concorda ("1 lançamento novo"); um teste falha se a API gravar um código sem frase | #498 |
 | E9 | Texto honesto sobre quem vê os dados | A tela de entrada e Conta dizem que quem cuida do app guarda a chave e, tecnicamente, consegue abrir os dados. **Diferente da sugestão:** não escrevi "você vê tudo o que foi feito em Atividade", porque só o link de redefinição de senha gerado pelo administrador fica registrado; quem abre o banco direto não deixa rastro | PR do E5, E9 e E10 |
