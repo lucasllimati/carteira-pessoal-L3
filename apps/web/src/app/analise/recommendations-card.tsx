@@ -3,30 +3,37 @@
 import { TermHint } from "@/components/term-hint";
 import Link from "next/link";
 
-import { buyRecommendations, type ClassGap } from "@/lib/analysis";
+import { buyRecommendations, heldBackByLimit, type ClassGap } from "@/lib/analysis";
 import type { Position } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
 import { PLAN_HREF } from "@/lib/buy-link";
+import type { Limits } from "@/lib/concentration";
+import { NotAdvice } from "@/components/not-advice";
+import { count } from "@/lib/plural";
 
 import { Tags } from "./tags";
 import { BTN_LINK, CARD } from "@/components/ui";
 
 /**
- * O que comprar para rebalancear: ativos abaixo da meta deles na classe e que não
- * passaram do preço teto, pelo que falta em dinheiro. "Planejar aporte" divide um valor.
+ * O que comprar para rebalancear: ativos abaixo da meta deles na classe, que não passaram do
+ * preço teto nem do limite por ativo, pelo que falta em dinheiro. "Planejar aporte" divide
+ * um valor.
  */
 export function RecommendationsCard({
   positions,
   classes,
   hidden,
   quotes,
+  limits,
 }: {
   positions: Position[];
   classes: readonly ClassGap[];
   hidden: boolean;
   quotes: boolean;
+  limits: Limits;
 }) {
-  const rows = buyRecommendations(positions, classes);
+  const rows = buyRecommendations(positions, classes, limits);
+  const heldBack = heldBackByLimit(positions, classes, limits);
   const hasTargets = positions.some((p) => p.target_pct !== null);
   return (
     <section aria-labelledby="recomendacao" className={CARD}>
@@ -39,8 +46,8 @@ export function RecommendationsCard({
             <TermHint term="Rebalancear" className="text-muted" />
           </div>
           <p className="text-muted text-sm">
-            Abaixo da meta na classe e sem passar do preço teto, pelo que falta. Como no plano de
-            aporte, classe que já chegou à meta fica de fora.
+            Abaixo da meta na classe, sem passar do preço teto nem do limite por ativo, pelo que
+            falta. Como no plano de aporte, classe que já chegou à meta fica de fora.
           </p>
         </div>
         <Link href={PLAN_HREF} className={BTN_LINK}>
@@ -76,6 +83,13 @@ export function RecommendationsCard({
           ))}
         </ol>
       )}
+      {heldBack.length > 0 && (
+        <p role="note" className="text-warn-ink text-sm">
+          {count(heldBack.length, "ativo ficou", "ativos ficaram")} de fora por passar do limite por
+          ativo ({limits.asset}%): {heldBack.join(", ")}.
+        </p>
+      )}
+      <NotAdvice />
     </section>
   );
 }

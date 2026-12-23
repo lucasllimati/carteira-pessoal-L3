@@ -222,7 +222,12 @@ export function Overview() {
             />
           </Slot>
           <Slot className="order-10 xl:order-none">
-            <TopRecommendationsCard positions={positions} classes={classes} hidden={hidden} />
+            <TopRecommendationsCard
+              positions={positions}
+              classes={classes}
+              hidden={hidden}
+              limits={limits}
+            />
           </Slot>
           <Slot className="order-11 xl:order-none">
             <AlertsCard

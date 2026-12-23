@@ -7,6 +7,7 @@ import { CurrencySwitch } from "@/components/currency-switch";
 import { EmptyPortfolio, SignedMoney } from "@/components/finance";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { PortfolioUnavailable } from "@/components/service-status";
+import { useConcentrationLimits } from "@/components/use-concentration-limits";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import type { AssetClass, Position } from "@/lib/api";
@@ -75,6 +76,7 @@ function useTabFilter<T extends string>(key: string, initial: T) {
 /** Tela para decidir o próximo aporte, em abas: desempenho, oportunidades, risco e simulador. */
 export function AnalysisView({ tab }: { tab: AnalysisTab }) {
   const { data, hidden, offline, quotes, status } = usePortfolio();
+  const limits = useConcentrationLimits();
   // Moedas com posição ou com vendas (quem vendeu tudo ainda vê a evolução).
   const currencies = useMemo(
     () =>
@@ -220,6 +222,7 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
                 currency={currency}
                 hidden={hidden}
                 quotes={quotes}
+                limits={limits}
               />
             </Stretch>
             <Stretch>
@@ -228,6 +231,7 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
                 classes={data.classes}
                 hidden={hidden}
                 quotes={quotes}
+                limits={limits}
               />
             </Stretch>
           </div>
