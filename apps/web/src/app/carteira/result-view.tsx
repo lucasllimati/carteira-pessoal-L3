@@ -142,7 +142,7 @@ export function ResultTable({
               </th>
             )}
             <th scope="col" className={`${th} text-right`}>
-              Valor aplicado
+              Valor aplicado (custo)
             </th>
             {showMarket && (
               <th scope="col" className={`${th} text-right`}>

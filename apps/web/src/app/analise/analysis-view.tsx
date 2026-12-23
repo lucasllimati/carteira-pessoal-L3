@@ -313,7 +313,7 @@ function Totals({
   const missing = positions.filter((p) => p.market_value === null).length;
   return (
     <dl className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-      <Kpi label="Valor aplicado" value={formatMoney(invested, currency, hidden)} />
+      <Kpi label="Valor aplicado (custo)" value={formatMoney(invested, currency, hidden)} />
       <Kpi
         label={quotes ? "Valor de mercado" : "Valor atual (pelo custo)"}
         value={formatMoney(current, currency, hidden)}

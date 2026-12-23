@@ -219,7 +219,7 @@ function PositionCard({ position, hidden }: { position: Position; hidden: boolea
       value: formatPerUnit(position.average_cost, currency, hidden),
       note: position.cost_pending ? "Incompleto: falta o custo de um evento" : undefined,
     },
-    { label: "Valor aplicado", value: formatMoney(position.total_cost, currency, hidden) },
+    { label: "Valor aplicado (custo)", value: formatMoney(position.total_cost, currency, hidden) },
     {
       label: "Valor de mercado",
       value: position.market_value ? formatMoney(position.market_value, currency, hidden) : "—",

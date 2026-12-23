@@ -356,7 +356,7 @@ function Hero({
         )}
         <div className="flex flex-col gap-1">
           <dt className="text-on-panel-muted text-sm">
-            {hasHoldings ? "Custo na bolsa" : "Custo da carteira"}
+            {hasHoldings ? "Valor aplicado na bolsa (custo)" : "Valor aplicado (custo)"}
           </dt>
           <dd className="text-lg font-semibold tabular-nums">
             {formatMoney(summary.total_cost, currency, hidden)}
