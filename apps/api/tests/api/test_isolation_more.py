@@ -113,6 +113,19 @@ def test_another_person_cannot_change_the_cost_of_my_event(api: TestClient, inde
 
 
 @pytest.mark.parametrize("index", range(len(EVENTS)), ids=[e["kind"] for e in EVENTS])
+def test_another_person_cannot_edit_my_event(api: TestClient, index: int) -> None:
+    ids = ana_with_events(api)
+    sign_up(api, BIA)
+
+    response = api.put(f"/corporate-events/{ids[index]}", json=EVENTS[index], headers=WEB)
+
+    assert response.status_code == 404
+    log_in(api, ANA)
+    listed = {e["id"]: e for e in api.get("/corporate-events").json()}
+    assert listed[ids[index]]["quantity"] == EVENTS[index]["quantity"]
+
+
+@pytest.mark.parametrize("index", range(len(EVENTS)), ids=[e["kind"] for e in EVENTS])
 def test_another_person_cannot_delete_my_event(api: TestClient, index: int) -> None:
     ids = ana_with_events(api)
     sign_up(api, BIA)

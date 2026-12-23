@@ -5,6 +5,9 @@
   inclusive importado: o extrato não traz esse valor, então informar só completa o
   lançamento (o PM continua derivado do ledger). A chave de deduplicação não inclui
   o custo, então reimportar o extrato não duplica o evento.
+- Editar vale para todos e é no lugar (o id não muda). O do extrato mantém a importação e a
+  chave: reimportar acha a linha e não traz a versão do arquivo de volta. O manual ganha a
+  chave dos campos novos, então importar depois o mesmo evento não duplica.
 - Excluir vale para todos. O manual some; o do extrato deixa a chave lembrada
   (`import_exclusions`), então importar de novo, ou outro arquivo com a mesma linha, não o
   traz de volta. Toda mudança trava o usuário, revalida o ledger inteiro e vai para a
@@ -12,7 +15,7 @@
 """
 
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 
 from carteira.adapters.persistence.repositories import (
@@ -33,6 +36,7 @@ from carteira.application.revalidate import revalidate
 from carteira.domain.errors import DomainError, InvalidTransactionError
 from carteira.domain.ledger import COST_BEARING_EVENTS, CorporateEvent, CorporateEventKind
 from carteira.domain.money import Money
+from carteira.domain.ticker_alias import resolve
 
 EVENT_LABEL = {
     CorporateEventKind.SPLIT: "desdobro",
@@ -95,6 +99,45 @@ def create_event(
     revalidate(ledger_repo, user_id, {event.ticker})  # erro desfaz a transação inteira
     audit.record(user_id, "event.created", _summary(event))
     return event_id
+
+
+def update_event(  # noqa: PLR0917 - repositórios + dados da mudança
+    ledger_repo: LedgerRepository,
+    repo: CorporateEventRepository,
+    audit: AuditRepository,
+    user_id: uuid.UUID,
+    event_id: uuid.UUID,
+    event: CorporateEvent,
+) -> None:
+    """Corrige data, ativo, tipo, quantidade, moeda e custo de um evento, manual ou do
+    extrato. O ledger do ativo (e do código antigo, se mudou) é conferido de novo: se uma
+    venda posterior deixar de fechar, nada é gravado."""
+    check_event_ranges([event])
+    ledger_repo.lock_user(user_id)
+    row = repo.get(user_id, event_id)
+    if row is None:
+        raise EventNotFoundError("Evento não encontrado.")
+    old_ticker = row.ticker  # a edição no lugar atualiza `row`: guarda o código de antes
+    before = _summary(to_corporate_event(row))
+    # O código digitado é o mesmo papel da linha (troca de código, ADR 0013): fica o original.
+    same_asset = resolve(ledger_repo.ticker_aliases(user_id), event.ticker) == old_ticker
+    original = (row.ticker_before or old_ticker) if same_asset else event.ticker
+    key = None
+    if row.import_id is None:
+        own = row.dedupe_key
+        key = first_free_key(
+            event_fields(replace(event, ticker=original)),
+            lambda keys: repo.existing_keys(user_id, keys) - {own},
+        )
+    repo.edit(row, event, ticker=original, key=key)
+    ledger_repo.reapply_aliases(user_id, {original})
+    revalidate(ledger_repo, user_id, {old_ticker, original})  # erro desfaz a transação inteira
+    forget_orphans(ledger_repo, audit, user_id)  # o código do ativo pode ter mudado
+    audit.record(
+        user_id,
+        "event.updated",
+        f"{before} → {_summary(event)}" + (" (do arquivo)" if row.import_id is not None else ""),
+    )
 
 
 def set_unit_cost(  # noqa: PLR0917 - repositórios + dados da mudança

@@ -56,7 +56,8 @@ export function AssetIncomeCard({ ticker, hidden }: { ticker: string; hidden: bo
           Proventos
         </h2>
         <p className={SUBTITLE}>
-          Mês a mês por tipo, pela data de pagamento. Para corrigir um provento, use{" "}
+          Mês a mês por tipo, pela data de pagamento. Para editar um provento (inclusive a data
+          com), use &quot;Editar&quot; no histórico abaixo ou a tela{" "}
           <Link href="/proventos" className="text-brand font-semibold underline">
             Proventos
           </Link>

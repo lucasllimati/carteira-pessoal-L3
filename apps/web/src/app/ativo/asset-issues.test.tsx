@@ -45,6 +45,28 @@ describe("AssetIssues: provento que não bate", () => {
     expect(html).toContain("Lançar a venda que falta");
   });
 
+  it("com um pagamento, oferece editar o lançamento (não só a data com)", () => {
+    const html = render([mismatch("2022-09-30", "i1", null)]);
+    expect(html).toContain("Editar o pagamento");
+    expect(html).not.toContain("Editar um pagamento por vez");
+  });
+
+  it("com vários pagamentos, deixa editar cada um, sem mandar para outra tela", () => {
+    const html = render([mismatch("2022-09-30", "i1", null), mismatch("2022-10-31", "i2", null)]);
+    expect(html).toContain("Editar um pagamento por vez");
+    expect(html).toContain("30/09/2022");
+    expect(html).toContain("31/10/2022");
+    expect(html).not.toContain("/proventos");
+  });
+
+  it("dividendo e JCP pagos no mesmo dia dividem a data com: um formulário para os dois", () => {
+    // TAEE4: o extrato pagou 50 em 27/11/2024 porque a data com foi antes de uma compra.
+    const html = render([mismatch("2024-11-27", "i1", null), mismatch("2024-11-27", "i2", null)]);
+    expect(html).toContain("Informar a data com");
+    expect(html).toContain("Vale para os 2 pagamentos de 27/11/2024");
+    expect(html).toContain("Editar um pagamento por vez");
+  });
+
   it("com a data com já guardada, não mostra o formulário", () => {
     const html = render([mismatch("2022-09-30", "i1", "2022-09-20")]);
     expect(html).not.toContain("Informar a data com");

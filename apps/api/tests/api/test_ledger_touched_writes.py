@@ -167,6 +167,59 @@ def test_manual_events_read_only_their_ticker(api: TestClient, spy: Spy) -> None
     assert positions(api) == {"WEGE3": "10", "ITSA4": "100"}
 
 
+def test_editing_an_event_to_another_ticker_reads_the_old_and_the_new_one(
+    api: TestClient, spy: Spy
+) -> None:
+    login_as(api, "ana@example.com")
+    upload(api, OTHER)
+    upload(api, ITSA, "b.csv")
+    split = {"event_date": "2026-02-02", "ticker": "ITSA4", "kind": "split", "quantity": "100"}
+    event_id = api.post("/corporate-events", json=split, headers=WEB).json()["id"]
+    spy.reset()
+
+    moved = api.put(
+        f"/corporate-events/{event_id}",
+        json={**split, "ticker": "WEGE3", "quantity": "10"},
+        headers=WEB,
+    )
+
+    assert moved.status_code == 200
+    assert spy.whole == 0
+    assert {"ITSA4", "WEGE3"} in spy.reads
+    assert positions(api) == {"WEGE3": "20", "ITSA4": "100"}
+
+
+def test_moving_an_event_a_later_sale_needs_is_refused_and_changes_nothing(
+    api: TestClient, spy: Spy
+) -> None:
+    login_as(api, "ana@example.com")
+    upload(api, OTHER)
+    upload(api, ITSA, "b.csv")
+    split = {"event_date": "2026-02-02", "ticker": "ITSA4", "kind": "split", "quantity": "100"}
+    event_id = api.post("/corporate-events", json=split, headers=WEB).json()["id"]
+    sale = {
+        "trade_date": "2026-02-20",
+        "ticker": "ITSA4",
+        "side": "sell",
+        "quantity": "150",
+        "unit_price": "12.00",
+        "fees": "0",
+    }
+    assert api.post("/trades", json=sale, headers=WEB).status_code == 201
+    spy.reset()
+
+    refused = api.put(
+        f"/corporate-events/{event_id}",
+        json={**split, "ticker": "WEGE3", "quantity": "10"},
+        headers=WEB,
+    )
+
+    assert refused.status_code == 422  # a venda de ITSA4 deixaria de fechar
+    assert spy.whole == 0
+    assert spy.reads == [{"ITSA4", "WEGE3"}]
+    assert positions(api) == {"WEGE3": "10", "ITSA4": "50"}
+
+
 def movimentacao(*rows: list[object]) -> bytes:
     book = Workbook()
     sheet = book.active

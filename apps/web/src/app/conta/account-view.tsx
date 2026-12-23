@@ -414,6 +414,7 @@ const ACTION_LABEL: Record<string, string> = {
   "objective.deleted": "Objetivo apagado",
   "reserve.goal_deleted": "Meta da reserva removida",
   "event.created": "Evento lançado",
+  "event.updated": "Evento editado",
   "event.cost_set": "Custo do evento informado",
   "event.deleted": "Evento excluído",
   "2fa.enabled": "Verificação em duas etapas ligada",

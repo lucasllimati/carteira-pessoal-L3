@@ -19,6 +19,7 @@ import { EvolutionCard } from "@/components/value-evolution-card";
 import * as api from "@/lib/api";
 import type { Position, Sale, TradeItem } from "@/lib/api";
 import { neighbours, readAssetCode, soldSummary } from "@/lib/asset-page";
+import { editKind, editNoun } from "@/lib/asset-history";
 import { CLASS_LABEL } from "@/lib/classes";
 import {
   formatDate,
@@ -39,12 +40,14 @@ import { LinkedCodeNote } from "./linked-code-note";
 import { AssetIssues } from "./asset-issues";
 import { AssetNotes } from "./asset-notes";
 import { AssetProfileForm } from "./asset-profile-form";
+import { EventEditor, IncomeEditor } from "./history-editors";
 
 /**
  * Tudo de um ativo numa tela (`/ativo?codigo=ITSA4`): posição e desempenho (aplicado ×
  * valor de mercado, proventos, retorno), o que conferir, a evolução no tempo, o cadastro
- * (classe, setor, gestora, administrador, CNPJ) e o histórico completo, com "Corrigir" em
- * cada compra ou venda. Tudo vem das rotas que já existem, filtradas pela sessão.
+ * (classe, setor, gestora, administrador, CNPJ) e o histórico completo, com "Editar" em
+ * cada linha (compra, venda, provento, evento). Tudo vem das rotas que já existem, filtradas
+ * pela sessão.
  * Também: rentabilidade do ativo contra os índices, proventos mês a mês por tipo, direitos
  * e recibos ligados a ele, anotações, o link para a ficha do IRPF e "anterior / próximo"
  * entre as posições abertas. Ativo já vendido mostra o resultado das vendas.
@@ -304,6 +307,11 @@ function SoldCard({ sales, hidden }: { sales: Sale[] | null; hidden: boolean }) 
   );
 }
 
+/** O que está aberto na janela de edição: a compra ou venda inteira, ou o id do provento ou evento. */
+type Editing =
+  | { kind: "trade"; trade: TradeItem; title: string }
+  | { kind: "income" | "event"; id: string; title: string };
+
 function HistoryCard({
   code,
   hidden,
@@ -318,11 +326,11 @@ function HistoryCard({
   onChanged: () => Promise<void>;
 }) {
   const trades = useResource(api.listTrades);
-  const [editing, setEditing] = useState<TradeItem | null>(null);
-  // Remonta a tabela depois de corrigir, para reler o histórico.
+  const [editing, setEditing] = useState<Editing | null>(null);
+  // Remonta a tabela depois de editar, para reler o histórico.
   const [version, setVersion] = useState(0);
 
-  // Depois de salvar ou excluir uma compra ou venda: fecha a janela e relê tudo.
+  // Depois de salvar ou excluir uma linha: fecha a janela e relê tudo.
   async function refreshAfterEdit() {
     setEditing(null);
     setVersion((v) => v + 1);
@@ -337,7 +345,8 @@ function HistoryCard({
         </h2>
         <p className={SUBTITLE}>
           Compras, vendas, eventos e proventos em ordem, com a posição e o preço médio depois de
-          cada passo. &quot;Corrigir&quot; abre a compra ou venda, para editar ou excluir.
+          cada passo. &quot;Editar&quot; abre a linha para mudar os dados (no provento, também a
+          data com) ou excluir.
         </p>
       </div>
       {trades.state.kind === "error" && (
@@ -349,20 +358,40 @@ function HistoryCard({
         comments={comments}
         focus={focus}
         hidden={hidden}
-        onEditTrade={(id) => {
-          if (trades.state.kind !== "ready") return;
-          setEditing(trades.state.data.find((trade) => trade.id === id) ?? null);
+        onEdit={(row) => {
+          const kind = editKind(row);
+          if (kind === "trade") {
+            if (trades.state.kind !== "ready") return;
+            const trade = trades.state.data.find((item) => item.id === row.id);
+            if (trade) setEditing({ kind, trade, title: `Editar ${editNoun(row)} de ${code}` });
+            return;
+          }
+          setEditing({
+            kind,
+            id: row.id,
+            title: `Editar ${editNoun(row)} de ${code}`,
+          });
         }}
       />
       <Modal
         open={editing !== null}
         onClose={() => setEditing(null)}
-        title={`Corrigir ${code}`}
-        wide
+        title={editing?.title ?? ""}
+        wide={editing?.kind === "trade"}
       >
         {editing && (
           <RevealGate hidden={hidden}>
-            <TradeForm trade={editing} onSaved={refreshAfterEdit} onDeleted={refreshAfterEdit} />
+            {editing.kind === "trade" ? (
+              <TradeForm
+                trade={editing.trade}
+                onSaved={refreshAfterEdit}
+                onDeleted={refreshAfterEdit}
+              />
+            ) : editing.kind === "income" ? (
+              <IncomeEditor key={editing.id} id={editing.id} onChanged={refreshAfterEdit} />
+            ) : (
+              <EventEditor key={editing.id} id={editing.id} onChanged={refreshAfterEdit} />
+            )}
           </RevealGate>
         )}
       </Modal>

@@ -1,8 +1,8 @@
 """Eventos da B3: desdobro, grupamento, bonificação e subscrição.
 
 Sempre do usuário da sessão. Evento de outra pessoa (ou id inválido) = 404. Excluir um
-evento importado deixa a chave lembrada (importar de novo não o traz); informar o custo
-por ação vale também para os importados.
+evento importado deixa a chave lembrada (importar de novo não o traz); editar e informar o
+custo por ação valem também para os importados.
 """
 
 import uuid
@@ -110,6 +110,26 @@ def create_event(
     except DomainError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
     return CreatedOut(id=event_id)
+
+
+@router.put("/{event_id}", dependencies=[Depends(require_web_client)])
+def update_event(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
+    event_id: str,
+    body: EventIn,
+    user_id: CurrentUserId,
+    repo: Events,
+    ledger_repo: Ledger,
+    audit_repo: Audit,
+) -> CreatedOut:
+    """Corrige um evento (manual ou do extrato); o id não muda."""
+    parsed = _parse_id(event_id)
+    try:
+        cases.update_event(ledger_repo, repo, audit_repo, user_id, parsed, body.to_event())
+    except cases.EventNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, _NOT_FOUND) from None
+    except DomainError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
+    return CreatedOut(id=parsed)
 
 
 @router.put(
