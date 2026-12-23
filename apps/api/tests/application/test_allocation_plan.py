@@ -156,3 +156,102 @@ def test_holdings_tracked_by_value_count_only_at_the_class_level() -> None:
     assert [(t.ticker, t.amount, t.current_value) for t in item.tickers] == [
         ("MXRF11", money("300.00"), money("1000"))
     ]
+
+
+# Sem cotação o valor é o custo: ITSA4 1.000 (50%), BBAS3 500 (25%), TAEE11 500 (25%) de 2.000.
+def limited(limit: str | None) -> TickerSplit:
+    return TickerSplit(
+        targets={ACOES: {"ITSA4": Decimal(50), "BBAS3": Decimal(50)}},
+        ceilings={},
+        quotes={},
+        asset_limit=None if limit is None else Decimal(limit),
+    )
+
+
+def test_ticker_over_the_asset_limit_is_left_out_and_reported() -> None:
+    item = acoes_plan(limited("40"))
+
+    assert [t.ticker for t in item.tickers] == ["BBAS3"]
+    assert item.tickers[0].amount == money("500.00")  # a classe toda cai no único elegível
+    assert item.over_asset_limit == ("ITSA4",)
+
+
+def test_without_an_asset_limit_nothing_is_left_out() -> None:
+    item = acoes_plan(limited(None))
+
+    assert {t.ticker for t in item.tickers} == {"ITSA4", "BBAS3"}
+    assert item.over_asset_limit == ()
+
+
+def test_weight_exactly_at_the_asset_limit_is_not_over() -> None:
+    """Passou = peso maior que o limite (a mesma regra da tela, que usa `>`)."""
+    item = acoes_plan(limited("50"))
+
+    assert item.over_asset_limit == ()
+    assert {t.ticker for t in item.tickers} == {"ITSA4", "BBAS3"}
+
+
+def test_all_tickers_over_the_asset_limit_leave_the_class_amount_undivided() -> None:
+    item = acoes_plan(limited("20"))
+
+    assert item.tickers == ()
+    assert item.over_asset_limit == ("BBAS3", "ITSA4")
+
+
+def test_ticker_without_a_position_has_weight_zero_and_is_never_over() -> None:
+    split = TickerSplit(
+        targets={ACOES: {"ITSA4": Decimal(50), "NEWW3": Decimal(50)}},
+        ceilings={},
+        quotes={},
+        asset_limit=Decimal(1),
+    )
+
+    item = acoes_plan(split)
+
+    assert item.over_asset_limit == ("ITSA4",)
+    assert [t.ticker for t in item.tickers] == ["NEWW3"]
+
+
+def test_asset_limit_weights_use_the_market_value_not_the_cost() -> None:
+    """BBAS3 vale 3.000 no mercado (67% de 4.500): passa de 40%, ainda que custe só 500."""
+    quotes = {"BBAS3": quote("BBAS3", "150")}  # 20 cotas a 150 = 3.000; ITSA4 e TAEE11 a custo
+    split = TickerSplit(
+        targets={ACOES: {"ITSA4": Decimal(50), "BBAS3": Decimal(50)}},
+        ceilings={},
+        quotes=quotes,
+        asset_limit=Decimal(40),
+    )
+
+    item = acoes_plan(split, quotes)
+
+    assert item.over_asset_limit == ("BBAS3",)
+    assert [t.ticker for t in item.tickers] == ["ITSA4"]
+
+
+def test_weights_do_not_mix_currencies() -> None:
+    """Um ativo em dólar não muda o peso dos ativos em reais (cada moeda soma 100%)."""
+    voo = Position(ticker="VOO", quantity=Decimal(100), total_cost=money("90000", Currency.USD))
+    valued = value_positions([*POSITIONS, voo], {})
+    classes = {**CLASSES, "VOO": AssetClass.ETFS_EXTERIOR}
+    split = limited("40")
+
+    (item,) = contribution_plan(valued, classes, ONLY_ACOES, money("500"), split=split)
+
+    assert item.over_asset_limit == ("ITSA4",)
+
+
+def test_a_ticker_can_be_over_the_ceiling_and_over_the_limit_at_once() -> None:
+    quotes = {"ITSA4": quote("ITSA4", "12")}
+    split = TickerSplit(
+        targets={ACOES: {"ITSA4": Decimal(50), "BBAS3": Decimal(50)}},
+        ceilings={"ITSA4": money("11")},
+        quotes=quotes,
+        quotes_requested=True,
+        asset_limit=Decimal(40),
+    )
+
+    item = acoes_plan(split, quotes)
+
+    assert item.above_ceiling == ("ITSA4",)
+    assert item.over_asset_limit == ("ITSA4",)
+    assert [t.ticker for t in item.tickers] == ["BBAS3"]

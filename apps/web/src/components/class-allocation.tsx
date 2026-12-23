@@ -316,7 +316,7 @@ function PlanForm({ currency, hidden }: { currency: CurrencyCode; hidden: boolea
 }
 
 /** 2º nível do plano: quanto vai para cada ativo da classe e as cotas que cabem. */
-function PlanTickers({
+export function PlanTickers({
   item,
   currency,
   hidden,
@@ -375,7 +375,9 @@ function PlanTickers({
         </ul>
       ) : (
         <p className="text-muted text-xs">
-          {item.above_ceiling.length > 0 || item.unpriced.length > 0
+          {item.above_ceiling.length > 0 ||
+          item.unpriced.length > 0 ||
+          item.over_asset_limit.length > 0
             ? "Nenhum ativo com meta pode receber agora: o valor fica para a classe."
             : "As metas dos ativos desta classe estão em 0%: o valor fica para a classe."}
         </p>
@@ -388,6 +390,12 @@ function PlanTickers({
       {item.unpriced.length > 0 && (
         <p className="text-muted text-xs">
           Fora por estar sem cotação agora (têm preço teto): {item.unpriced.join(", ")}.
+        </p>
+      )}
+      {item.over_asset_limit.length > 0 && (
+        <p className="text-warn-ink text-xs">
+          Fora por já ter passado do seu limite por ativo (comprar mais concentra a carteira):{" "}
+          {item.over_asset_limit.join(", ")}.
         </p>
       )}
       {!quotes && (

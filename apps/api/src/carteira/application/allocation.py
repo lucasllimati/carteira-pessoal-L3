@@ -10,13 +10,18 @@
   ativos pelo que falta para cada um; ativos acima do preço teto (com cotação) ficam
   de fora, e também os com preço teto sem cotação quando as cotações foram pedidas
   (sem saber o preço, não dá para garantir que estão abaixo do teto).
+- O limite por ativo que a pessoa escolheu (`TickerSplit.asset_limit`, % do valor da moeda)
+  também tira do 2º nível o ativo que já passou dele: comprar mais só o concentraria.
+  "Passou" é peso estritamente maior que o limite, a mesma regra da tela; o peso usa o
+  valor atual estimado das posições da moeda, como `weight_pct` de `GET /portfolio`. Não
+  limita quanto um ativo abaixo do limite pode receber (o aporte pode levá-lo além).
 - Quantidade sugerida = valor ÷ cotação, para baixo, só em reais (no exterior a
   corretora costuma aceitar fração, então fica só o valor). O que sobra abaixo de uma
   cota não é redistribuído: fica como sobra do aporte.
 """
 
 import uuid
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import ROUND_DOWN, Decimal, localcontext
 
@@ -41,7 +46,7 @@ from carteira.domain.portfolio.rebalance import (
     split_by_weights,
     validate_targets,
 )
-from carteira.domain.portfolio.valuation import ValuedPosition
+from carteira.domain.portfolio.valuation import ValuedPosition, allocation_weights
 
 _HUNDRED = Decimal(100)
 _MIN_PRICE = Decimal("0.00000001")  # escala do preço no banco; abaixo disso, cotação suspeita
@@ -118,6 +123,8 @@ class PlanItem:
     above_ceiling: tuple[str, ...] = ()
     # Com preço teto, sem cotação agora (só quando as cotações foram pedidas).
     unpriced: tuple[str, ...] = ()
+    # Já passaram do limite por ativo da pessoa: ficam de fora da divisão.
+    over_asset_limit: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -128,6 +135,8 @@ class TickerSplit:
     ceilings: Mapping[str, Money]
     quotes: Mapping[str, Quote]
     quotes_requested: bool = False
+    # Limite por ativo (% da carteira da moeda); `None` = a pessoa não escolheu.
+    asset_limit: Decimal | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -135,6 +144,7 @@ class _ClassSplit:
     tickers: tuple[TickerPlanItem, ...] = ()
     above_ceiling: tuple[str, ...] = ()
     unpriced: tuple[str, ...] = ()
+    over_asset_limit: tuple[str, ...] = ()
 
 
 def resolve_classes(
@@ -255,6 +265,7 @@ def contribution_plan(  # noqa: PLR0917 - carteira, metas e o 2º nível opciona
                     tickers=second.tickers,
                     above_ceiling=second.above_ceiling,
                     unpriced=second.unpriced,
+                    over_asset_limit=second.over_asset_limit,
                 )
             )
     return items
@@ -263,7 +274,7 @@ def contribution_plan(  # noqa: PLR0917 - carteira, metas e o 2º nível opciona
 def _split_class(
     asset_class: AssetClass,
     amount: Money,
-    valued: Iterable[ValuedPosition],
+    valued: Sequence[ValuedPosition],
     classes: Mapping[str, AssetClass],
     split: TickerSplit,
 ) -> _ClassSplit:
@@ -291,7 +302,8 @@ def _split_class(
         if split.quotes_requested
         else ()
     )
-    eligible = set(targets) - set(above) - set(unpriced)
+    over_limit = _over_asset_limit(targets, valued, split.asset_limit)
+    eligible = set(targets) - set(above) - set(unpriced) - set(over_limit)
     amounts = split_by_weights(current, targets, amount, eligible=eligible)
     ordered = sorted(amounts.items(), key=lambda pair: (-pair[1].amount, pair[0]))
     return _ClassSplit(
@@ -308,7 +320,18 @@ def _split_class(
         ),
         above_ceiling=above,
         unpriced=unpriced,
+        over_asset_limit=over_limit,
     )
+
+
+def _over_asset_limit(
+    targets: Iterable[str], valued: Sequence[ValuedPosition], limit: Decimal | None
+) -> tuple[str, ...]:
+    """Os ativos com meta cujo peso na moeda já passou do limite por ativo (ordem alfabética)."""
+    if limit is None:
+        return ()
+    weights = allocation_weights(valued)
+    return tuple(sorted(t for t in targets if weights.get(t, Decimal(0)) > limit))
 
 
 def _above_ceiling(price: Money | None, ceiling: Money | None) -> bool:
