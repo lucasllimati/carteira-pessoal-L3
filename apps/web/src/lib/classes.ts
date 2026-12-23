@@ -118,10 +118,36 @@ export function targetsError<K extends string>(values: TargetValues<K>): string 
   return total < 10000 ? `Faltam ${diff}% para 100%.` : `Passou ${diff}% de 100%.`;
 }
 
-/** 1050 → "10,5"; 1005 → "10,05"; 1000 → "10". */
-function formatHundredths(value: number): string {
+/** 1050 → "10,5"; 1005 → "10,05"; 1000 → "10" (o formato do campo de meta). */
+export function formatHundredths(value: number): string {
   const whole = Math.floor(value / 100);
   const rest = value % 100;
   if (rest === 0) return String(whole);
   return `${whole},${String(rest).padStart(2, "0").replace(/0$/, "")}`;
+}
+
+// Sem literais BigInt (como 0n): o alvo do TypeScript do projeto é anterior ao ES2020.
+const NO_WEIGHT = BigInt(0);
+const FULL = BigInt(10000);
+
+/**
+ * Reparte 100% (10000 centésimos) em partes proporcionais aos pesos, que não são negativos.
+ * Cada parte sai arredondada para baixo e os centésimos que sobram vão, um a um, aos maiores
+ * restos (empate fica com quem vem primeiro), então a soma dá sempre exatamente 10000.
+ * Sem nenhum peso positivo não há o que repartir: `null`.
+ */
+export function splitHundredths(weights: bigint[]): number[] | null {
+  const clean = weights.map((weight) => (weight > NO_WEIGHT ? weight : NO_WEIGHT));
+  const total = clean.reduce((sum, weight) => sum + weight, NO_WEIGHT);
+  if (total === NO_WEIGHT) return null;
+  const shares = clean.map((weight) => Number((weight * FULL) / total));
+  const remainders = clean.map((weight) => (weight * FULL) % total);
+  const leftover = 10000 - shares.reduce((sum, share) => sum + share, 0);
+  const byRemainder = remainders
+    .map((remainder, index) => ({ remainder, index }))
+    .sort((a, b) =>
+      a.remainder === b.remainder ? a.index - b.index : a.remainder > b.remainder ? -1 : 1,
+    );
+  for (const { index } of byRemainder.slice(0, leftover)) shares[index] = (shares[index] ?? 0) + 1;
+  return shares;
 }
