@@ -6,7 +6,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
-from hypothesis import given
+from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
 from carteira.domain.calendar import YearMonth
@@ -209,6 +209,31 @@ def test_the_fast_matching_gives_the_same_pairs_as_trying_them_all(
     ]
 
     assert match_arrived(waiting, seen) == _reference(waiting, seen)
+
+
+@settings(max_examples=400)
+@example(expected=[100], rows=[110, 110])
+@example(expected=[100, 100], rows=[110, 90, 110])
+@given(
+    st.lists(st.integers(90, 110), max_size=8),
+    st.lists(st.integers(90, 110), max_size=14),
+)
+def test_the_fast_matching_in_a_narrow_range_full_of_ties_is_the_all_pairs_pairing(
+    expected: list[int], rows: list[int]
+) -> None:
+    """Uma conta e valores quase iguais: muitos empates e vários modelos disputando as mesmas
+    linhas, onde um atalho erraria o desempate pela posição."""
+    waiting = [Pending(uuid.UUID(int=1 + i), BANK, Decimal(-v)) for i, v in enumerate(expected)]
+    seen = [Arrived(uuid.UUID(int=1000 + j), BANK, Decimal(-v)) for j, v in enumerate(rows)]
+
+    assert match_arrived(waiting, seen) == _reference(waiting, seen)
+
+
+def test_equal_rows_below_the_model_are_taken_by_position() -> None:
+    first, second = arrived("-110.00"), arrived("-110.00")
+    model = pending("-100.00")
+
+    assert match_arrived([model], [first, second]) == {model.key: first.key}
 
 
 def test_many_models_against_a_month_full_of_equal_amounts_stays_fast() -> None:

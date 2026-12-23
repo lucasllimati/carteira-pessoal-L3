@@ -6,7 +6,7 @@ import uuid
 from decimal import Decimal
 
 import pytest
-from hypothesis import given
+from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
 from carteira.domain.calendar import YearMonth
@@ -255,20 +255,151 @@ def test_one_recurring_entry_covers_one_forecast_and_the_closest_wins() -> None:
     st.lists(st.tuples(st.integers(0, 2), st.integers(1, 3000)), min_size=0, max_size=8),
     st.lists(st.tuples(st.integers(0, 2), st.integers(1, 3000)), min_size=0, max_size=8),
 )
-def test_cover_is_the_same_pairing_as_match_realized_just_cheaper(
+def test_cover_is_the_all_pairs_pairing(
     forecasts: list[tuple[int, int]], entries: list[tuple[int, int]]
 ) -> None:
     categories = [FOOD, CAR, HOME]
     expected = [Expected(uuid.uuid4(), categories[c], Decimal(a)) for c, a in forecasts]
     spent = [Spending(uuid.uuid4(), categories[c], Decimal(a)) for c, a in entries]
 
-    assert cover(expected, spent) == match_realized(expected, spent)
+    assert cover(expected, spent) == all_pairs(expected, spent)
+
+
+def all_pairs(expected: list[Expected], spent: list[Spending]) -> dict[uuid.UUID, uuid.UUID]:
+    """A regra escrita do jeito mais simples (todos os pares, os mais próximos primeiro): a
+    referência contra a qual `match_realized` é conferido."""
+    pairs = sorted(
+        (abs(s.amount - e.amount), i, j)
+        for i, e in enumerate(expected)
+        for j, s in enumerate(spent)
+        if s.category_id == e.category_id and abs(s.amount - e.amount) <= e.amount * Decimal("0.30")
+    )
+    matched: dict[uuid.UUID, uuid.UUID] = {}
+    used: set[int] = set()
+    for _, i, j in pairs:
+        if expected[i].key in matched or j in used:
+            continue
+        matched[expected[i].key] = spent[j].key
+        used.add(j)
+    return matched
+
+
+@given(
+    st.lists(st.tuples(st.integers(0, 2), st.integers(1, 300)), min_size=0, max_size=12),
+    st.lists(st.tuples(st.integers(0, 2), st.integers(1, 300)), min_size=0, max_size=30),
+)
+def test_match_realized_is_the_all_pairs_pairing_just_cheaper(
+    forecasts: list[tuple[int, int]], spendings: list[tuple[int, int]]
+) -> None:
+    categories = [FOOD, CAR, HOME]
+    expected = [Expected(uuid.uuid4(), categories[c], Decimal(a)) for c, a in forecasts]
+    spent = [Spending(uuid.uuid4(), categories[c], Decimal(a)) for c, a in spendings]
+
+    assert match_realized(expected, spent) == all_pairs(expected, spent)
+
+
+@settings(max_examples=400)
+@example(forecasts=[100], spendings=[90, 90])
+@example(forecasts=[100, 100], spendings=[90, 110, 90])
+@given(
+    st.lists(st.integers(90, 110), min_size=0, max_size=8),
+    st.lists(st.integers(90, 110), min_size=0, max_size=14),
+)
+def test_match_realized_in_a_narrow_range_full_of_ties_is_the_all_pairs_pairing(
+    forecasts: list[int], spendings: list[int]
+) -> None:
+    """Uma categoria e valores quase iguais: muitos empates e várias previsões disputando os
+    mesmos gastos, que é onde um atalho erraria."""
+    expected = [Expected(uuid.UUID(int=1 + i), HOME, Decimal(a)) for i, a in enumerate(forecasts)]
+    spent = [Spending(uuid.UUID(int=1000 + j), HOME, Decimal(a)) for j, a in enumerate(spendings)]
+
+    assert match_realized(expected, spent) == all_pairs(expected, spent)
+
+
+def test_equal_spendings_below_the_forecast_are_taken_by_position() -> None:
+    """Dois gastos de R$ 90,00 para uma previsão de R$ 100,00: vence o primeiro, como em todos os
+    pares (e não o último, que é o que andar de baixo para cima acharia primeiro)."""
+    first, second = uuid.uuid4(), uuid.uuid4()
+    forecast = uuid.uuid4()
+    spent = [Spending(first, HOME, Decimal("90.00")), Spending(second, HOME, Decimal("90.00"))]
+
+    assert match_realized([Expected(forecast, HOME, Decimal("100.00"))], spent) == {forecast: first}
+
+
+def test_two_forecasts_sharing_spendings_on_both_sides_are_paired_like_all_pairs() -> None:
+    """R$ 90 (j0), R$ 110 (j1), R$ 90 (j2) para duas previsões de R$ 100: a primeira fica com o
+    primeiro gasto (j0) e a segunda com o seguinte mais perto (j1)."""
+    keys = [uuid.uuid4() for _ in range(3)]
+    forecasts = [uuid.uuid4(), uuid.uuid4()]
+    spent = [
+        Spending(keys[0], HOME, Decimal("90.00")),
+        Spending(keys[1], HOME, Decimal("110.00")),
+        Spending(keys[2], HOME, Decimal("90.00")),
+    ]
+    expected = [Expected(f, HOME, Decimal("100.00")) for f in forecasts]
+
+    assert match_realized(expected, spent) == {forecasts[0]: keys[0], forecasts[1]: keys[1]}
+
+
+def test_match_realized_breaks_ties_by_position_like_the_all_pairs_rule() -> None:
+    """Gastos do mesmo valor (e a mesma distância dos dois lados): vence o que veio antes."""
+    first, second, third = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    forecast = uuid.uuid4()
+    spent = [
+        Spending(first, HOME, Decimal("110.00")),
+        Spending(second, HOME, Decimal("90.00")),
+        Spending(third, HOME, Decimal("110.00")),
+    ]
+
+    assert match_realized([Expected(forecast, HOME, Decimal("100.00"))], spent) == {forecast: first}
+
+
+def test_match_realized_stays_fast_with_the_most_spendings_a_month_can_have() -> None:
+    """Caso hostil: 500 previsões (o teto) contra 50 mil gastos parecidos da mesma categoria no
+    mês. Com todos os pares seriam 25 milhões de tuplas (gigabytes); só os vizinhos mais
+    próximos de cada previsão custam alguns segundos no pior caso. O limite só pega a volta
+    aos todos os pares."""
+    expected = [Expected(uuid.uuid4(), HOME, Decimal(1000 + i % 300)) for i in range(500)]
+    spent = [Spending(uuid.uuid4(), HOME, Decimal(700 + i % 600)) for i in range(50_000)]
+
+    started = time.monotonic()
+    matched = match_realized(expected, spent)
+    elapsed = time.monotonic() - started
+
+    assert len(matched) == 500  # há gasto de sobra: toda previsão é realizada
+    assert len(set(matched.values())) == 500  # um gasto para cada uma
+    assert elapsed < 5
+
+
+@pytest.mark.parametrize("amount", [900, 1000, 1100], ids=["below", "on_target", "above"])
+def test_match_realized_with_every_spending_equal_stays_fast(amount: int) -> None:
+    """50 mil gastos do mesmo valor, abaixo, no alvo ou acima das previsões: um empate gigante
+    que andar item por item (ou varrer o grupo todo) pagaria caro."""
+    expected = [Expected(uuid.UUID(int=1 + i), HOME, Decimal(1000)) for i in range(500)]
+    spent = [Spending(uuid.UUID(int=1000 + j), HOME, Decimal(amount)) for j in range(50_000)]
+
+    started = time.monotonic()
+    matched = match_realized(expected, spent)
+    elapsed = time.monotonic() - started
+
+    # Empate: as primeiras 500 posições, na ordem das previsões.
+    assert list(matched.values()) == [uuid.UUID(int=1000 + j) for j in range(500)]
+    assert elapsed < 5
+
+
+def test_match_realized_with_many_repeated_amounts_is_the_all_pairs_pairing() -> None:
+    """40 previsões contra 400 gastos de poucos valores distintos (muitos empates): igual à regra
+    de todos os pares, que nessa escala ainda cabe em memória."""
+    expected = [Expected(uuid.UUID(int=1 + i), HOME, Decimal(95 + i % 11)) for i in range(40)]
+    spent = [Spending(uuid.UUID(int=1000 + j), HOME, Decimal(80 + j % 41)) for j in range(400)]
+
+    assert match_realized(expected, spent) == all_pairs(expected, spent)
 
 
 def test_cover_stays_fast_in_the_worst_case_the_limits_allow() -> None:
     """Caso hostil: 500 previsões (o teto) e 200 recorrentes (o teto), todos na mesma categoria e
-    com valores parecidos, em cada um dos 12 meses da projeção (~1,2 milhão de comparações).
-    Mede cerca de 1,6 s; o limite folgado só pega uma volta ao custo sem teto."""
+    com valores parecidos, em cada um dos 12 meses da projeção. Mede cerca de 1,5 s no total; o
+    limite folgado só pega uma volta ao custo sem teto."""
     expected = [Expected(uuid.uuid4(), HOME, Decimal(1000 + i % 300)) for i in range(500)]
     spent = [Spending(uuid.uuid4(), HOME, Decimal(1000 + i % 300)) for i in range(200)]
 
