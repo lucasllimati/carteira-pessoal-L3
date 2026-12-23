@@ -37,6 +37,7 @@ import { whenFree } from "@/lib/when-free";
 
 import { AssetIncomeCard } from "./asset-income-card";
 import { LinkedCodeNote } from "./linked-code-note";
+import { PositionHistoryCard } from "./position-history-card";
 import { AssetIssues } from "./asset-issues";
 import { AssetNotes } from "./asset-notes";
 import { AssetProfileForm } from "./asset-profile-form";
@@ -44,10 +45,10 @@ import { EventEditor, IncomeEditor } from "./history-editors";
 
 /**
  * Tudo de um ativo numa tela (`/ativo?codigo=ITSA4`): posição e desempenho (aplicado ×
- * valor de mercado, proventos, retorno), o que conferir, a evolução no tempo, o cadastro
- * (classe, setor, gestora, administrador, CNPJ) e o histórico completo, com "Editar" em
- * cada linha (compra, venda, provento, evento). Tudo vem das rotas que já existem, filtradas
- * pela sessão.
+ * valor de mercado, proventos, retorno), o que conferir, a evolução no tempo, a quantidade
+ * mês a mês, o cadastro (classe, setor, gestora, administrador, CNPJ) e o histórico completo,
+ * com "Editar" em cada linha (compra, venda, provento, evento). Tudo vem das rotas que já
+ * existem, filtradas pela sessão.
  * Também: rentabilidade do ativo contra os índices, proventos mês a mês por tipo, direitos
  * e recibos ligados a ele, anotações, o link para a ficha do IRPF e "anterior / próximo"
  * entre as posições abertas. Ativo já vendido mostra o resultado das vendas.
@@ -84,7 +85,10 @@ function AssetPage({ code }: { code: string }) {
   );
   const comments = useMemo(() => flaggedRows(mine, hidden), [mine, hidden]);
   const [focus, setFocus] = useState<{ id: string; seq: number } | null>(null);
+  // Sobe a cada edição do histórico: o card de quantidade e a tabela releem as linhas, juntos.
+  const [version, setVersion] = useState(0);
   const changed = async () => {
+    setVersion((value) => value + 1);
     await Promise.all([refresh(), issues.reload()]);
   };
   const position = data?.positions.find((p) => p.ticker === code) ?? null;
@@ -158,6 +162,8 @@ function AssetPage({ code }: { code: string }) {
         ticker={code}
       />
 
+      <PositionHistoryCard ticker={code} hidden={hidden} version={version} />
+
       <ReturnsCard currency={currency} ticker={code} />
 
       <AssetIncomeCard ticker={code} hidden={hidden} />
@@ -196,6 +202,7 @@ function AssetPage({ code }: { code: string }) {
         hidden={hidden}
         comments={comments}
         focus={focus}
+        version={version}
         onChanged={changed}
       />
     </div>
@@ -317,23 +324,24 @@ function HistoryCard({
   hidden,
   comments,
   focus,
+  version,
   onChanged,
 }: {
   code: string;
   hidden: boolean;
   comments: ReadonlyMap<string, string>;
   focus: { id: string; seq: number } | null;
+  /** Sobe a cada mudança no histórico (também a de fora, como "Lançar a compra que falta"). */
+  version: number;
   onChanged: () => Promise<void>;
 }) {
   const trades = useResource(api.listTrades);
   const [editing, setEditing] = useState<Editing | null>(null);
-  // Remonta a tabela depois de editar, para reler o histórico.
-  const [version, setVersion] = useState(0);
 
-  // Depois de salvar ou excluir uma linha: fecha a janela e relê tudo.
+  // Depois de salvar ou excluir uma linha: fecha a janela e relê tudo (`onChanged` sobe a
+  // `version`, que remonta a tabela).
   async function refreshAfterEdit() {
     setEditing(null);
-    setVersion((v) => v + 1);
     await Promise.all([trades.reload(), onChanged()]);
   }
 

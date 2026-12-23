@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  formatCompactQuantity,
   formatDate,
   formatMoney,
   formatPercent,
@@ -34,6 +35,25 @@ describe("formatQuantity", () => {
 
   it("oculta no modo privacidade", () => {
     expect(formatQuantity("10", true)).toBe("•••••");
+  });
+});
+
+describe("formatCompactQuantity", () => {
+  it("encurta para o eixo do gráfico", () => {
+    expect(plain(formatCompactQuantity(1200))).toBe("1,2 mil");
+    expect(formatCompactQuantity(150)).toBe("150");
+    expect(formatCompactQuantity(0.5)).toBe("0,5");
+  });
+
+  it("não apaga as casas de uma quantidade fracionária pequena", () => {
+    expect(formatCompactQuantity(0.05)).toBe("0,05");
+    expect(formatCompactQuantity(0.075)).toBe("0,075");
+    expect(formatCompactQuantity(0.02)).toBe("0,02");
+    expect(formatCompactQuantity(-0.15)).toBe("-0,15");
+  });
+
+  it("oculta no modo privacidade", () => {
+    expect(formatCompactQuantity(1200, true)).toBe("•••••");
   });
 });
 
