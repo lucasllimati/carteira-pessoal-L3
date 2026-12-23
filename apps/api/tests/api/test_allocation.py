@@ -268,7 +268,12 @@ def test_concentration_limits_round_trip_and_validate(api: TestClient) -> None:
 
     assert saved.json() == {"asset_pct": "12.5", "class_pct": "40"}
     assert api.get("/allocation/limits", headers=WEB).json() == saved.json()
-    assert api.get("/account/export", headers=WEB).json()["concentration_limits"] == saved.json()
+    assert (
+        api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()[
+            "concentration_limits"
+        ]
+        == saved.json()
+    )
     for bad in ({"asset_pct": "0"}, {"class_pct": "101"}, {"asset_pct": "abc"}):
         assert api.put("/allocation/limits", json=bad, headers=WEB).status_code == 422
     cleared = api.put("/allocation/limits", json={}, headers=WEB)
@@ -343,7 +348,9 @@ def test_region_target_round_trip_validate_and_export(api: TestClient) -> None:
 
     assert saved.json() == {"exterior_pct": "30.5"}
     assert api.get("/allocation/region", headers=WEB).json() == saved.json()
-    exported = api.get("/account/export", headers=WEB).json()["portfolios"]
+    exported = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()[
+        "portfolios"
+    ]
     assert [p["exterior_target_pct"] for p in exported] == ["30.5"]
     for bad in ("-1", "101", "1.234", "abc", "NaN", "Infinity"):
         answer = api.put("/allocation/region", json={"exterior_pct": bad}, headers=WEB)

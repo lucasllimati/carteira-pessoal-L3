@@ -172,7 +172,7 @@ def test_the_owner_sees_each_visit(api: TestClient) -> None:
     activity = api.get("/account/activity", headers=WEB).json()
 
     assert any("Totais de Finanças vistos por bi***@example.com" in str(item) for item in activity)
-    exported = api.get("/account/export", headers=WEB).json()
+    exported = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
     assert exported["shares_given"][0]["allow_finance"] is True
 
 

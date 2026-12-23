@@ -185,7 +185,7 @@ def test_the_export_has_the_groups_made_by_hand(api: TestClient) -> None:
     sign_up(api)
     group(api, "XPTO11", "ABCD11")
 
-    exported = api.get("/account/export", headers=WEB).json()
+    exported = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
 
     assert exported["version"] == 45
     assert exported["asset_groups"] == [{"ticker": "XPTO11", "parent": "ABCD11"}]

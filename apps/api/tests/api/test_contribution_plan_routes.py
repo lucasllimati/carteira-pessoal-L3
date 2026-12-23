@@ -104,7 +104,9 @@ def test_the_plan_starts_this_month_and_keeps_past_months(api: TestClient) -> No
         "800.00",
         "1200.00",
     ]
-    exported = api.get("/account/export", headers=WEB).json()["contribution_plans"]
+    exported = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()[
+        "contribution_plans"
+    ]
     assert [(p["start_month"], p["monthly_amount"]) for p in exported] == [
         ("2026-02", "800.00"),
         ("2026-04", "1200.00"),

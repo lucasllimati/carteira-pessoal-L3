@@ -140,7 +140,7 @@ def test_export_v8_lists_portfolios_and_tags_each_row(
     api.post("/trades", json=BUY, headers=WEB)
     api.post("/trades", json=BUY, headers=on(second))
 
-    body = api.get("/account/export", headers=WEB).json()
+    body = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
 
     assert body["version"] == 45
     names = {p["id"]: (p["name"], p["is_main"]) for p in body["portfolios"]}

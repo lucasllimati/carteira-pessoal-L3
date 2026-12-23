@@ -86,7 +86,7 @@ def test_another_person_cannot_mark_or_read_mine(api: TestClient) -> None:
     sign_up(api, "ana@example.com")
     tx = transaction(api, account(api), "2026-03-10", "-100.00")
     mark(api, tx, ["Viagem"])
-    export = api.get("/account/export", headers=WEB).json()
+    export = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
     sign_up(api, "bia@example.com")
 
     assert mark(api, tx, ["minha"]) == 404
@@ -110,7 +110,9 @@ def test_marking_leaves_a_trail_without_the_tags(api: TestClient) -> None:
 
     assert mark(api, tx, ["segredo"]) == 204
 
-    events = api.get("/account/export", headers=WEB).json()["activity"]
+    events = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()[
+        "activity"
+    ]
     found = [e for e in events if e["action"] == "finance.transaction_marked"]
     assert len(found) == 1
     assert "segredo" not in str(found)

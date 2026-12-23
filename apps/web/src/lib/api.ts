@@ -574,9 +574,17 @@ function attachmentName(response: Response): string {
   return match?.[1] ?? FALLBACK_EXPORT_NAME;
 }
 
-/** LGPD: todos os dados da conta em JSON, como arquivo para baixar. */
-export async function exportData(): Promise<ExportedFile> {
-  const response = await send("/account/export", { cache: "no-store" });
+/**
+ * LGPD: todos os dados da conta em JSON, como arquivo para baixar. Pede a senha (e o código,
+ * com o 2FA ligado): o cookie sozinho, se roubado, não leva os dados.
+ */
+export async function exportData(password: string, code?: string): Promise<ExportedFile> {
+  const response = await send("/account/export", {
+    method: "POST",
+    body: JSON.stringify({ password, code: code || undefined }),
+    headers: { "Content-Type": "application/json" },
+    cache: "no-store",
+  });
   return { blob: await response.blob(), fileName: attachmentName(response) };
 }
 

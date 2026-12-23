@@ -18,6 +18,7 @@ from carteira.api.deps import (
     SESSION_COOKIE,
     WEB_CLIENT_HEADER_VALUE,
     PortfolioNotFoundError,
+    client_ip,
 )
 from carteira.api.middleware import BodySizeLimitMiddleware
 from carteira.api.rate_limit import MUTATING_METHODS, MutationLimiter
@@ -154,7 +155,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """Alterações por IP e por sessão por minuto; importação tem limite próprio."""
         if request.method in MUTATING_METHODS:
             limiter: MutationLimiter = request.app.state.mutation_limiter
-            ip = request.client.host if request.client else "desconhecido"
+            # O IP real de quem chamou: atrás do túnel, todos chegam pelo loopback e
+            # dividiriam o mesmo balde (e o login, que passa por aqui, daria 429 para todos).
+            ip = client_ip(request)
             # Trocas de código recalculam a pessoa inteira: custo de importação.
             heavy = request.url.path.startswith(
                 (

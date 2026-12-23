@@ -246,7 +246,7 @@ def test_the_export_carries_the_profiles(api: TestClient) -> None:
         headers=WEB,
     )
 
-    body = api.get("/account/export", headers=WEB).json()
+    body = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
 
     assert body["version"] == 45
     assert body["asset_profiles"] == [
@@ -368,7 +368,7 @@ def test_a_sold_asset_leaves_the_list_and_an_orphan_profile_leaves_the_account(
             assert api.delete(f"/trades/{trade['id']}", headers=WEB).status_code == 204
     assert api.delete(f"/imports/{imported['id']}", headers=WEB).status_code == 204
 
-    exported = api.get("/account/export", headers=WEB).json()
+    exported = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
     assert exported["asset_profiles"] == []
 
 

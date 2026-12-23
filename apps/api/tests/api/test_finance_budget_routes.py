@@ -158,7 +158,7 @@ def test_the_export_carries_the_budgets(api: TestClient) -> None:
     budget(api, gifts, "300.00")
     budget(api, gifts, "900.00", month="2026-12")
 
-    body = api.get("/account/export", headers=WEB).json()
+    body = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
 
     assert body["version"] == 45
     budgets = {(b["category_id"], b["month"]): b["amount"] for b in body["finance"]["budgets"]}

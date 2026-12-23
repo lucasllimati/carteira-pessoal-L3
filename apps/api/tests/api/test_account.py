@@ -71,7 +71,7 @@ def test_export_has_account_imports_and_trades_as_decimal_strings(api: TestClien
     sign_up(api, "ana@example.com")
     import_csv(api)
 
-    response = api.get("/account/export", headers=WEB)
+    response = api.post("/account/export", json={"password": PASSWORD}, headers=WEB)
 
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"
@@ -108,11 +108,62 @@ def test_export_has_account_imports_and_trades_as_decimal_strings(api: TestClien
     assert set(body["sessions"][0]) == {"created_at", "expires_at", "current"}
 
 
+def test_export_needs_the_password(api: TestClient) -> None:
+    sign_up(api, "ana@example.com")
+    import_csv(api)
+
+    missing = api.post("/account/export", json={}, headers=WEB)
+    wrong = api.post("/account/export", json={"password": "senha errada demais"}, headers=WEB)
+    right = api.post("/account/export", json={"password": PASSWORD}, headers=WEB)
+
+    assert missing.status_code == 422
+    assert wrong.status_code == 403
+    assert "ITSA4" not in missing.text + wrong.text  # nada de dado na recusa
+    assert right.status_code == 200
+    assert right.json()["trades"]
+
+
+def test_the_cookie_alone_no_longer_downloads_the_data(api: TestClient) -> None:
+    sign_up(api, "ana@example.com")
+    import_csv(api)
+
+    response = api.get("/account/export", headers=WEB)
+
+    assert response.status_code == 405
+    assert "ITSA4" not in response.text
+
+
+def test_export_limits_password_guesses(api: TestClient) -> None:
+    sign_up(api, "ana@example.com")
+    import_csv(api)
+    for _ in range(5):
+        wrong = api.post("/account/export", json={"password": "senha errada demais"}, headers=WEB)
+        assert wrong.status_code == 403
+
+    blocked = api.post("/account/export", json={"password": PASSWORD}, headers=WEB)
+
+    assert blocked.status_code == 429
+    assert "ITSA4" not in blocked.text
+    assert api.get("/auth/me").status_code == 200
+
+
+def test_export_is_recorded_in_the_activity(api: TestClient) -> None:
+    sign_up(api, "ana@example.com")
+
+    api.post("/account/export", json={"password": PASSWORD}, headers=WEB)
+    activity = api.get("/account/activity", headers=WEB).json()
+
+    assert activity[0]["action"] == "account.exported"
+    assert "ITSA4" not in str(activity)
+
+
 def test_export_flags_only_the_session_in_use(api: TestClient) -> None:
     sign_up(api, "ana@example.com")
     sign_in(api, "ana@example.com")
 
-    sessions = api.get("/account/export", headers=WEB).json()["sessions"]
+    sessions = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()[
+        "sessions"
+    ]
 
     assert sorted(item["current"] for item in sessions) == [False, True]
 
@@ -125,7 +176,9 @@ def test_export_writes_plain_decimals_even_for_tiny_or_zero_values(api: TestClie
     response = api.post("/imports", files={"file": ("b.csv", bonus, "text/csv")}, headers=WEB)
     assert response.status_code == 201, response.text
 
-    trade = api.get("/account/export", headers=WEB).json()["trades"][0]
+    trade = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()["trades"][
+        0
+    ]
 
     assert (trade["quantity"], trade["unit_price"], trade["fees"]) == ("0.0000001", "0", "0.00")
 
@@ -134,7 +187,7 @@ def test_export_never_contains_secrets_or_internal_keys(api: TestClient) -> None
     token = sign_up(api, "ana@example.com")
     import_csv(api)
 
-    response = api.get("/account/export", headers=WEB)
+    response = api.post("/account/export", json={"password": PASSWORD}, headers=WEB)
 
     assert response.status_code == 200
     raw = response.text
@@ -148,7 +201,7 @@ def test_export_only_has_the_signed_in_users_data(api: TestClient) -> None:
     import_csv(api)
     sign_up(api, "bia@example.com")
 
-    body = api.get("/account/export", headers=WEB).json()
+    body = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
 
     assert body["account"]["email"] == "bia@example.com"
     assert body["imports"] == []
@@ -406,7 +459,7 @@ def test_delete_account_limits_password_guesses(api: TestClient) -> None:
 # --- proteção comum ---------------------------------------------------------------------
 
 ROUTES = [
-    ("get", "/account/export"),
+    ("post", "/account/export"),
     ("get", "/account/activity"),
     ("post", "/account/sessions/revoke-others"),
     ("post", "/account/delete"),
@@ -462,7 +515,7 @@ def test_export_includes_income_classes_targets_and_activity(api: TestClient) ->
     import_csv(api)
     add_everything_else(api)
 
-    body = api.get("/account/export", headers=WEB).json()
+    body = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
 
     assert [(e["ticker"], e["amount"]) for e in body["income_events"]] == [("ITSA4", "3.21")]
     assert body["asset_classes"] == [{"ticker": "ITSA4", "asset_class": "outros"}]
@@ -488,7 +541,9 @@ def test_export_includes_income_classes_targets_and_activity(api: TestClient) ->
         "asset.ceiling_set",
         "targets.tickers_updated",
     }
-    assert "dedupe" not in api.get("/account/export", headers=WEB).text
+    assert (
+        "dedupe" not in api.post("/account/export", json={"password": PASSWORD}, headers=WEB).text
+    )
 
 
 def test_activity_is_only_the_signed_in_users(api: TestClient) -> None:
