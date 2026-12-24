@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.115.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.114.0...v1.115.0) (2026-12-24)
+
+
+### Features
+
+* **web:** abrir com valores ocultos e sair sozinho por inatividade ([1f6e656](https://github.com/lucasllimati/carteira-pessoal-L3/commit/1f6e656245ecda0b51458f7cb9257826461436af))
+* **web:** open with hidden values and sign out when idle ([21d5428](https://github.com/lucasllimati/carteira-pessoal-L3/commit/21d54283405bccb00fb753648d58bb6d9e65ee4d))
+
+
+### Bug Fixes
+
+* **portfolio:** fração de bonificação não vira aviso de provento ([6fea04b](https://github.com/lucasllimati/carteira-pessoal-L3/commit/6fea04be0889a49fcaf991d0d9eb5c481fb7cf14))
+* **portfolio:** ignore a leftover fraction in the income quantity check ([e3289b2](https://github.com/lucasllimati/carteira-pessoal-L3/commit/e3289b2cf6fa44ddefaa87c0eaa0acc972cbd752))
+
 ## [1.114.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.113.0...v1.114.0) (2026-12-23)
 
 
