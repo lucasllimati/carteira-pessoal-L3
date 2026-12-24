@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { ApiError } from "@/lib/api";
 import { credentialsError, MIN_PASSWORD_LENGTH } from "@/lib/credentials";
+import { clearIdleNotice, idleNoticePending } from "@/lib/privacy-prefs";
 import { passkeyErrorMessage, passkeysSupported } from "@/lib/passkeys";
 
 import { Wordmark } from "./brand";
@@ -28,6 +29,11 @@ export function AuthScreen() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Só lê (sem apagar) ao montar: o modo estrito do React roda o inicializador duas vezes.
+  const [idleNotice] = useState(idleNoticePending);
+  useEffect(() => {
+    clearIdleNotice(); // aparece uma vez: recarregar a página não repete
+  }, []);
   // Ao voltar da etapa do código para a senha, o foco vai para o título (não cai no body).
   const passwordHeading = useRef<HTMLHeadingElement>(null);
   const cameBack = useRef(false);
@@ -213,6 +219,12 @@ export function AuthScreen() {
               >
                 {signup ? "Criar sua conta" : "Entrar na sua carteira"}
               </h1>
+              {idleNotice && !signup && (
+                <p role="status" className="bg-mist mt-3 rounded-xl p-3 text-sm">
+                  Você saiu da conta por ficar um tempo sem usar o app. Entre de novo para
+                  continuar.
+                </p>
+              )}
               <p className="text-muted mt-1 text-sm">
                 {signup
                   ? "Seus dados ficam no servidor da sua família e não são vendidos nem compartilhados. Quem cuida do app guarda a chave de criptografia e, tecnicamente, consegue abrir os dados; outra pessoa da família só vê a sua carteira se você permitir."

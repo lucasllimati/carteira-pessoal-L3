@@ -16,6 +16,7 @@ import { StartScreenPicker } from "@/components/start-screen";
 import { ThemePicker } from "@/components/theme-picker";
 
 import { InstallCard } from "./install-card";
+import { PrivacyCard } from "./privacy-card";
 import { PasskeysCard } from "./passkeys-card";
 import { TwoFactorCard } from "./two-factor-card";
 import { BTN_DANGER, BTN_SECONDARY } from "@/components/ui";
@@ -392,6 +393,7 @@ export function AccountView() {
         <TwoFactorCard state={twoFactor.state} reload={twoFactor.reload} />
         <PasskeysCard askCode={askCode} />
       </div>
+      <PrivacyCard />
       <InstallCard />
       <ThemePicker />
       <StartScreenPicker />
