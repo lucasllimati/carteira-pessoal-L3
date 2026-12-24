@@ -10,9 +10,14 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
 
 from carteira.api.close_limit import CloseLookupLimiter, get_history_limiter
-from carteira.api.routes.market import get_market_provider, get_public_history_provider
+from carteira.api.routes.market import (
+    get_fund_report_provider,
+    get_market_provider,
+    get_public_history_provider,
+)
 from carteira.domain.market import Quote
 from carteira.domain.money import Currency, Money
+from carteira.domain.portfolio.fund_report import FundReport, Vacancy
 
 pytestmark = pytest.mark.integration
 
@@ -264,6 +269,7 @@ def test_asset_history_lists_income_and_splits(api: TestClient, history: FakeHis
             {"year": 2020, "per_share": "0.8", "payments": 1},
             {"year": 2019, "per_share": "1", "payments": 1},
         ],
+        "last_12_months": "0",
     }
 
 
@@ -289,3 +295,72 @@ def test_asset_history_with_absurd_splits_is_a_failure_not_a_crash(
     history.splits_found = [(date(2020, month, 1), Fraction(1, 10_000)) for month in range(1, 13)]
 
     assert api.get(HISTORY_URL, headers=WEB).status_code == 503
+
+
+class FakeReports:
+    def __init__(self) -> None:
+        self.found: dict[str, FundReport] = {
+            "ZZZZ": FundReport(
+                date(2026, 11, 1),
+                Decimal("9.2941554321"),
+                Decimal("2000.555"),
+                1000,
+                Vacancy(date(2026, 9, 30), Decimal("91.80"), 19),
+            )
+        }
+
+    def reports(self) -> dict[str, FundReport]:
+        return self.found
+
+
+@pytest.fixture
+def reports(api: TestClient) -> Iterator[FakeReports]:
+    fake = FakeReports()
+    overrides = api.app.dependency_overrides  # type: ignore[attr-defined]
+    overrides[get_fund_report_provider] = lambda: fake
+    yield fake
+    overrides.pop(get_fund_report_provider, None)
+
+
+def test_fund_reports_need_login_and_the_web_header(api: TestClient, reports: FakeReports) -> None:
+    url = "/market/fund-reports?ticker=ZZZZ11"
+    assert api.get(url, headers=WEB).status_code == 401
+    sign_up(api)
+    assert api.get(url).status_code == 403
+
+
+def test_fund_reports_bring_only_what_the_regulator_has(
+    api: TestClient, reports: FakeReports
+) -> None:
+    sign_up(api)
+
+    query = "ticker=zzzz11&ticker=ZZZZ13&ticker=NADA11&ticker=A%2FB"
+    response = api.get(f"/market/fund-reports?{query}", headers=WEB)
+
+    assert response.status_code == 200, response.text
+    assert response.json() == {
+        "items": [
+            {
+                "ticker": "ZZZZ11",
+                "reference": "2026-11-01",
+                "book_value": "9.294155",
+                "net_worth": "2000.56",
+                "holders": 1000,
+                "vacancy": {
+                    "reference": "2026-09-30",
+                    "percent": "91.80",
+                    "buildings": 19,
+                    "doubtful": True,
+                },
+            }
+        ]
+    }
+
+
+def test_fund_reports_limit_and_failure(api: TestClient, reports: FakeReports) -> None:
+    sign_up(api)
+    many = "&".join(["ticker=ZZZZ11"] * 101)
+    assert api.get(f"/market/fund-reports?{many}", headers=WEB).status_code == 422
+    assert api.get("/market/fund-reports", headers=WEB).status_code == 422
+    reports.found = {}
+    assert api.get("/market/fund-reports?ticker=ZZZZ11", headers=WEB).status_code == 503

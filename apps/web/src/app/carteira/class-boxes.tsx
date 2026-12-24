@@ -19,6 +19,7 @@ import {
 import { CLASS_COLOR, CLASS_LABEL } from "@/lib/classes";
 import type { CurrencyCode } from "@/lib/format";
 import { formatMoney, formatShare } from "@/lib/format";
+import { bookValues, fundTickers } from "@/lib/fund-report";
 import { count } from "@/lib/plural";
 import { DEFAULT_TREND, TREND_PERIODS, type TrendDays } from "@/lib/price-trend";
 import { whenFree } from "@/lib/when-free";
@@ -44,6 +45,20 @@ function usePriceTrends(currency: CurrencyCode, days: TrendDays, quotes: boolean
     [data],
   );
   return { trends, drawn: data?.days ?? days, failed: state.kind === "error" };
+}
+
+/** Valor patrimonial dos FIIs da lista. Falhou ou não há: a linha do P/VP só não aparece. */
+function useBookValues(positions: Position[], quotes: boolean) {
+  const asked = quotes ? fundTickers(positions).join(",") : "";
+  const load = useCallback(
+    () =>
+      asked
+        ? whenFree(() => api.getFundReports(asked.split(",")))
+        : Promise.resolve({ items: [] as api.FundReport[] }),
+    [asked],
+  );
+  const { state } = useResource(load);
+  return useMemo(() => bookValues(state.kind === "ready" ? state.data.items : []), [state]);
 }
 
 /**
@@ -81,6 +96,7 @@ export function ClassBoxes({
   const [moved, setMoved] = useState("");
   const limits = useConcentrationLimits();
   const { trends, drawn, failed } = usePriceTrends(currency, days, showMarket);
+  const books = useBookValues(positions, showMarket);
   const boxes = classBoxes({
     positions,
     holdings,
@@ -175,6 +191,7 @@ export function ClassBoxes({
               showMarket={showMarket}
               hidden={hidden}
               onPrice={setShowing}
+              bookValues={books}
             />
           )}
           {box.holdings.length > 0 && (

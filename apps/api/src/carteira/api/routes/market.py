@@ -11,6 +11,9 @@
 - `GET /market/asset-history`: proventos por ação e desdobramentos públicos de um ativo desde
   2000 (`application/public_history.py`), da B3 ou do exterior. Só o código sai; nada da
   pessoa é lido nem gravado e nenhuma conexão do banco fica presa. Mesmo limite e header.
+- `GET /market/fund-reports`: valor patrimonial, cotistas e vacância dos FIIs pelos informes
+  públicos da CVM (`adapters/market_data/cvm_reports.py`), até 100 códigos. Os arquivos são
+  baixados inteiros uma vez por dia: nenhum código sai do computador.
 - `GET /market/premises`: CDI recente anualizado e IPCA de 12 meses (Banco Central, as
   mesmas contas da marcação na curva), ponto de partida do simulador. Exige login e o
   header anti-CSRF (pode disparar chamada ao Banco Central); não lê nem devolve nada da
@@ -19,6 +22,7 @@
 
 import datetime as dt
 import re
+import threading
 import uuid
 from decimal import ROUND_HALF_EVEN, Decimal
 from typing import Annotated, Literal
@@ -26,6 +30,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
 
+from carteira.adapters.market_data.cvm_reports import CvmReportProvider
 from carteira.adapters.persistence.repositories import IndexRateRepository, PriceHistoryRepository
 from carteira.api.close_limit import (
     CloseLookupBusyError,
@@ -58,6 +63,7 @@ from carteira.domain.market import (
     UsdRateProvider,
 )
 from carteira.domain.money import Currency
+from carteira.domain.portfolio.fund_report import FundReport, FundReportProvider
 
 router = APIRouter(prefix="/market", tags=["mercado"])
 _TICKER = re.compile(r"[A-Z0-9][A-Z0-9.\-]{0,11}")
@@ -213,6 +219,7 @@ class AssetHistoryOut(BaseModel):
     dividends: list[DividendOut]
     splits: list[SplitOut]
     years: list[DividendYearOut]
+    last_12_months: str  # por ação de hoje, bruto
 
 
 def get_public_history_provider() -> PublicHistoryProvider:
@@ -261,6 +268,7 @@ def asset_history(
             DividendYearOut(year=y.year, per_share=plain(y.per_share), payments=y.payments)
             for y in found.years
         ],
+        last_12_months=plain(found.last_12_months),
     )
 
 
@@ -275,3 +283,80 @@ def premises(
     return premises_out(found) or PremisesOut(
         cdi_annual_pct=None, cdi_days=0, ipca_12m_pct=None, ipca_until=None
     )
+
+
+class VacancyOut(BaseModel):
+    reference: dt.date  # fim do trimestre
+    percent: str  # 0 a 100
+    buildings: int
+    doubtful: bool  # alta demais para acreditar: pode ser a ocupação no campo errado
+
+
+class FundReportOut(BaseModel):
+    ticker: str
+    reference: dt.date  # mês do informe
+    book_value: str  # valor patrimonial por cota, em reais
+    net_worth: str | None
+    holders: int | None
+    vacancy: VacancyOut | None
+
+
+class FundReportsOut(BaseModel):
+    items: list[FundReportOut]  # só os encontrados
+
+
+_REPORTS: CvmReportProvider | None = None
+_REPORTS_LOCK = threading.Lock()
+# Cota de FII na B3: quatro letras e 11 (recibos e direitos, 12 a 15, não têm informe).
+_FII_CODE = re.compile(r"([A-Z]{4})11B?")
+_CENT = Decimal("0.01")
+
+
+def get_fund_report_provider() -> FundReportProvider:
+    """Um por processo: o índice da CVM vale por um dia."""
+    global _REPORTS  # noqa: PLW0603 - índice baixado reaproveitado
+    with _REPORTS_LOCK:
+        if _REPORTS is None:
+            _REPORTS = CvmReportProvider()
+        return _REPORTS
+
+
+def _report_out(ticker: str, report: FundReport) -> FundReportOut:
+    vacancy = report.vacancy
+    worth = report.net_worth
+    return FundReportOut(
+        ticker=ticker,
+        reference=report.reference,
+        book_value=plain(report.book_value.quantize(Decimal("0.000001"), ROUND_HALF_EVEN)),
+        net_worth=None if worth is None else str(worth.quantize(_CENT, ROUND_HALF_EVEN)),
+        holders=report.holders,
+        vacancy=None
+        if vacancy is None
+        else VacancyOut(
+            reference=vacancy.reference,
+            percent=str(vacancy.percent),
+            buildings=vacancy.buildings,
+            doubtful=vacancy.doubtful,
+        ),
+    )
+
+
+@router.get("/fund-reports", dependencies=[Depends(require_web_client), Depends(logged_in_user_id)])
+def fund_reports(
+    provider: Annotated[FundReportProvider, Depends(get_fund_report_provider)],
+    ticker: Annotated[list[str], Query(min_length=1, max_length=100)],
+) -> FundReportsOut:
+    """Os informes dos FIIs pedidos; o que a CVM não tem (ETF, Fiagro) fica de fora."""
+    reports = provider.reports()
+    if not reports:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "Os dados da CVM não estão disponíveis agora. Tente de novo mais tarde.",
+        )
+    items: list[FundReportOut] = []
+    for code in sorted({raw.strip().upper() for raw in ticker}):
+        found = _FII_CODE.fullmatch(code)
+        report = reports.get(found.group(1)) if found else None
+        if report is not None:
+            items.append(_report_out(code, report))
+    return FundReportsOut(items=items)

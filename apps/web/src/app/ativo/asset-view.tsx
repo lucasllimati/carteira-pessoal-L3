@@ -40,6 +40,7 @@ import { whenFree } from "@/lib/when-free";
 import { AssetIncomeCard } from "./asset-income-card";
 import { LinkedCodeNote } from "./linked-code-note";
 import { PositionHistoryCard } from "./position-history-card";
+import { FundReportCard } from "./fund-report-card";
 import { PublicHistoryCard } from "./public-history-card";
 import { AssetIssues } from "./asset-issues";
 import { AssetNotes } from "./asset-notes";
@@ -165,6 +166,10 @@ function AssetPage({ code }: { code: string }) {
         ticker={code}
       />
 
+      {position?.asset_class === "fiis" && (
+        <FundReportCard ticker={code} price={position.market_price} />
+      )}
+
       <PositionHistoryCard ticker={code} hidden={hidden} version={version} />
 
       <ReturnsCard currency={currency} ticker={code} />
@@ -173,7 +178,12 @@ function AssetPage({ code }: { code: string }) {
 
       {/* Só com a carteira lida: antes disso a moeda do ativo ainda é um palpite. */}
       {data && hasPublicHistory(position?.asset_class ?? null) && (
-        <PublicHistoryCard ticker={code} currency={currency} quotes={quotes} />
+        <PublicHistoryCard
+          ticker={code}
+          currency={currency}
+          quotes={quotes}
+          price={position?.market_price ?? null}
+        />
       )}
 
       <RightsSection hidden={hidden} mainTicker={code} />

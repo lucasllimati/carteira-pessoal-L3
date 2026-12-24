@@ -9,14 +9,23 @@ const render = (data: Partial<AssetPublicHistory>) =>
   renderToStaticMarkup(
     <PublicHistoryBody
       today="2026-12-24"
-      data={{ ticker: "ZZZZ", currency: "USD", dividends: [], splits: [], years: [], ...data }}
+      price="100.00"
+      data={{
+        ticker: "ZZZZ",
+        currency: "USD",
+        dividends: [],
+        splits: [],
+        years: [],
+        last_12_months: "0",
+        ...data,
+      }}
     />,
   );
 
 describe("O que o ativo já pagou", () => {
   it("sem cotações ligadas só busca no clique", () => {
     const html = renderToStaticMarkup(
-      <PublicHistoryCard ticker="ZZZZ" currency="USD" quotes={false} />,
+      <PublicHistoryCard ticker="ZZZZ" currency="USD" quotes={false} price={null} />,
     );
     expect(html).toContain("Buscar histórico");
     expect(html).not.toContain("Buscando o histórico");
@@ -35,7 +44,12 @@ describe("O que o ativo já pagou", () => {
       ex_date: `2026-${String(10 - i).padStart(2, "0")}-01`,
       per_share: "0.27",
     }));
-    const html = render({ dividends, years: [{ year: 2026, per_share: "2.7", payments: 10 }] });
+    const html = render({
+      dividends,
+      years: [{ year: 2026, per_share: "2.7", payments: 10 }],
+      last_12_months: "2.7",
+    });
+    expect(html).toContain("2,70%");
     expect(html).toContain("10 proventos por data-ex");
     expect(html).toContain("01/10/2026");
     expect(html).not.toContain("01/01/2026");

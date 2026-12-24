@@ -24,6 +24,7 @@ import {
 import { CLASS_LABEL } from "@/lib/classes";
 import type { CurrencyCode } from "@/lib/format";
 import { formatMoney, formatQuantity, formatShare } from "@/lib/format";
+import { formatPriceToBook, priceToBook, priceToBookNote } from "@/lib/fund-report";
 import { periodLabel } from "@/lib/price-trend";
 
 import { CostPending, Dash } from "./shared";
@@ -56,6 +57,8 @@ type CellProps = {
   showMarket: boolean;
   hidden: boolean;
   onPrice: (position: Position) => void;
+  /** Valor patrimonial por cota dos FIIs, pelo código. */
+  bookValues: ReadonlyMap<string, string>;
 };
 
 /** Os ativos da caixa: cartões no celular, tabela com cabeçalhos que ordenam a partir de `md`. */
@@ -65,6 +68,7 @@ export function BoxPositions({
   showMarket,
   hidden,
   onPrice,
+  bookValues,
 }: Omit<CellProps, "row"> & { box: ClassBox }) {
   const [sort, setSort] = useState<BoxSort>(DEFAULT_SORT);
   const columns = COLUMNS.filter((key) => showMarket || !QUOTE_COLUMNS.has(key));
@@ -101,6 +105,7 @@ export function BoxPositions({
               showMarket={showMarket}
               hidden={hidden}
               onPrice={onPrice}
+              bookValues={bookValues}
             />
           ))}
         </ul>
@@ -154,6 +159,7 @@ export function BoxPositions({
                     showMarket={showMarket}
                     hidden={hidden}
                     onPrice={onPrice}
+                    bookValues={bookValues}
                   />
                 ))}
               </tr>
@@ -205,6 +211,21 @@ function Price({ position, onPrice }: Pick<CellProps, "onPrice"> & { position: P
   );
 }
 
+/** P/VP do FII, embaixo do preço; some sem cotação ou sem informe da CVM. */
+function PriceToBook({
+  position,
+  bookValues,
+}: Pick<CellProps, "bookValues"> & { position: Position }) {
+  const book = bookValues.get(position.ticker);
+  const value = book === undefined ? null : priceToBook(position.market_price, book);
+  if (value === null) return null;
+  return (
+    <span className="text-muted block text-xs" title={priceToBookNote(value)}>
+      P/VP {formatPriceToBook(value)}
+    </span>
+  );
+}
+
 function Trend({ row, days }: Pick<CellProps, "row" | "days">) {
   const change = trendChange(row.trend, days);
   if (row.trend === null || (change === null && row.trend.points.length < 2)) return <Dash />;
@@ -235,7 +256,14 @@ function Buy({ row }: Pick<CellProps, "row">) {
   );
 }
 
-function Cell({ column, row, days, hidden, onPrice }: CellProps & { column: ColumnKey }) {
+function Cell({
+  column,
+  row,
+  days,
+  hidden,
+  onPrice,
+  bookValues,
+}: CellProps & { column: ColumnKey }) {
   const p = row.position;
   if (column === "ticker") {
     return (
@@ -271,6 +299,7 @@ function Cell({ column, row, days, hidden, onPrice }: CellProps & { column: Colu
                 <SignedPercent value={p.day_change_pct} suffix="hoje" />
               </span>
             )}
+            <PriceToBook position={p} bookValues={bookValues} />
           </>
         );
       case "trend":
@@ -323,7 +352,7 @@ function Cell({ column, row, days, hidden, onPrice }: CellProps & { column: Colu
 }
 
 /** O ativo no celular: o essencial à vista e o resto em pares de rótulo e valor. */
-function PositionCard({ row, days, showMarket, hidden, onPrice }: CellProps) {
+function PositionCard({ row, days, showMarket, hidden, onPrice, bookValues }: CellProps) {
   const p = row.position;
   const money = (value: string) => formatMoney(value, p.currency, hidden);
   return (
@@ -346,7 +375,10 @@ function PositionCard({ row, days, showMarket, hidden, onPrice }: CellProps) {
       </div>
       {showMarket && (
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm tabular-nums">
-          <Price position={p} onPrice={onPrice} />
+          <span>
+            <Price position={p} onPrice={onPrice} />
+            <PriceToBook position={p} bookValues={bookValues} />
+          </span>
           <Trend row={row} days={days} />
         </div>
       )}

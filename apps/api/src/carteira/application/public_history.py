@@ -11,7 +11,7 @@ pedido não conta quando a pessoa começou a investir.
 
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from decimal import ROUND_HALF_EVEN, Decimal, localcontext
 from fractions import Fraction
 from typing import Protocol
@@ -21,6 +21,7 @@ from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency
 
 SINCE = date(2000, 1, 1)
 _STEP = Decimal("0.000001")
+_YEAR = timedelta(days=365)
 
 
 class PublicHistoryProvider(DividendHistoryProvider, SplitHistoryProvider, Protocol):
@@ -39,6 +40,7 @@ class PublicHistory:
     dividends: list[tuple[date, Decimal]]  # (data-ex, por ação da época), do mais novo
     splits: list[tuple[date, Fraction]]  # (data-ex, ações novas por antiga), do mais novo
     years: list[YearTotal]  # do mais novo
+    last_12_months: Decimal  # por ação de hoje, com data-ex nos últimos 12 meses
 
 
 def load_history(
@@ -52,8 +54,12 @@ def load_history(
     splits = provider.splits({ticker: currency}).get(ticker)
     if splits is None:
         return None
+    recent = [(day, amount) for day, amount in dividends if today - _YEAR < day <= today]
     return PublicHistory(
-        sorted(dividends, reverse=True), sorted(splits, reverse=True), _years(dividends, splits)
+        sorted(dividends, reverse=True),
+        sorted(splits, reverse=True),
+        _years(dividends, splits),
+        sum((total.per_share for total in _years(recent, splits)), Decimal(0)),
     )
 
 

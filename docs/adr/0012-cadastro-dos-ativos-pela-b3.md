@@ -72,3 +72,13 @@
 - **Quando roda sozinho:** ao abrir a Distribuição ou o Cadastro dos ativos, se falta algo. Com as cotações ligadas (o opt-in que já manda os códigos ao Yahoo), com todas as fontes; sem elas, só a lista fixa e a CVM, e a B3 e o Yahoo ficam para o clique. O botão espera esse preenchimento terminar.
 - **Gestora e administrador só onde valem:** ação, BDR, stock, REIT e cripto mostram "Não se aplica" e não contam como "falta"; o ETF do exterior tem gestora, mas não administrador brasileiro.
 - **Consequência:** o que nenhuma fonte cobre aparece como "Faltam completar à mão" com os códigos. A lista fixa precisa de revisão quando um fundo muda de estratégia ou um ETF novo chega.
+
+## Acréscimo de 2026-12-24: valor patrimonial e vacância dos FIIs
+
+- **O que mudou.** Dos mesmos dados abertos da CVM vêm o valor patrimonial da cota, os cotistas (informe mensal) e a vacância (informe trimestral), para a página do fundo e o P/VP em Posições. Só leitura: nada é gravado.
+- **Privacidade:** arquivos inteiros, um download por dia para todos; nenhum código sai.
+- **Os números são do fundo, e a CVM não os corrige.** Conferido nos arquivos de 2026:
+  - vacância: 34 de 286 fundos passam de 50%, e o XP Malls declara 92%, que parece a ocupação. Acima de 50% a tela não afirma o número, só avisa. O corte é nosso;
+  - rendimento do mês: vários zerados ou negativos. Não é usado; o dividend yield sai do histórico de proventos.
+- **CNPJ certo com ISIN repetido.** 15 dos 616 códigos aparecem em mais de um CNPJ (fundo pequeno que copia o ISIN de outro). Antes valia o informe mais recente, e o TRXF11 saía com o CNPJ de um fundo de 1 cotista, que ia para o cadastro e a ficha do IRPF. Agora vale o negociado em bolsa, depois o de mais cotistas. Quem já tem o CNPJ errado salvo precisa corrigir no cadastro do ativo.
+- **Fora:** Fiagro (outro informe) e o histórico do valor patrimonial.

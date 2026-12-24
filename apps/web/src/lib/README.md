@@ -132,6 +132,8 @@
 | `price-trend.test.ts` | Testes de `price-trend.ts`: desenho da linha, preço parado, um ponto só e os textos. |
 | `public-history.ts` | Histórico público do ativo: em que classes existe, a frase do desdobramento ("cada ação virou 4") e os anos do gráfico, com zero no ano sem pagamento. |
 | `public-history.test.ts` | Testes de `public-history.ts`. |
+| `fund-report.ts` | FIIs: `priceToBook` (P/VP; fora de 0,1 a 10 não compara), a frase do P/VP, `dividendYield` (pago em 12 meses sobre o preço) e os códigos a pedir. |
+| `fund-report.test.ts` | Testes de `fund-report.ts`. |
 | `price-range.test.ts` | Testes de `price-range.ts`: períodos, frase, motivos, variação exata (mais de 2 casas, simetria, valores enormes, base inválida) e a trilha (folga, PM e teto fora da faixa, tudo igual). |
 | `cost-labels.test.ts` | Guarda de vocabulário (D6): nenhuma tela usa os nomes antigos do custo ("Custo na bolsa", "Custo da carteira", "Aplicado em ativos", "Investido" solto) e as sete telas de custo dizem "Valor aplicado". |
 | `analysis.test.ts` | Testes Vitest de `lib/analysis.ts`: ordem exata com decimais, ordem por folga do teto (e não pelo preço médio), `overLimit`, recomendação sem os que passaram do limite por ativo e `heldBackByLimit`, custo quando falta cotação, só negativos em prejuízo e quedas, oportunidades com acompanhamento, recomendação sem os acima do teto e corte do período. |
