@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.117.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.116.1...v1.117.0) (2026-12-24)
+
+
+### Features
+
+* **eventos:** buscar desdobros e bonificações que faltam na B3 e no Yahoo ([3a846f3](https://github.com/lucasllimati/carteira-pessoal-L3/commit/3a846f3d20bfbcc9d4a238cb5d2f000e6aaef26f))
+* **posições:** caixas por classe, gráfico pequeno e um peso só para os ativos ([e395804](https://github.com/lucasllimati/carteira-pessoal-L3/commit/e395804d1f5930618a8ecc3f770c2f3373c6b69c))
+* **positions:** group assets in class boxes with one weight base ([03ab482](https://github.com/lucasllimati/carteira-pessoal-L3/commit/03ab482baa042e257ffd6b1f40d83f7ef1bdd6ad))
+
+
+### Bug Fixes
+
+* **numbers:** income average, estimates, card refunds and projected balance ([03a0146](https://github.com/lucasllimati/carteira-pessoal-L3/commit/03a01469c7f1645fc6f8ea5a5b4ff1fb63113ba7))
+* **números:** média de proventos, estimativas, crédito no cartão e saldo projetado ([549cd28](https://github.com/lucasllimati/carteira-pessoal-L3/commit/549cd283955b30e8301b2a9ebade39609293249a))
+
 ## [1.116.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.116.0...v1.116.1) (2026-12-24)
 
 
