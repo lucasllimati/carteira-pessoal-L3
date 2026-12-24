@@ -60,6 +60,15 @@ describe("histórico do ativo", () => {
     expect(incomeMismatch(row)).toBe(false);
   });
 
+  it("a fração fora do pagamento não é diferença; uma ação inteira é", () => {
+    expect(incomeMismatch({ ...income, quantity: "52", held: "52.1" })).toBe(false);
+    expect(incomeMismatch({ ...income, quantity: "52.1", held: "52" })).toBe(false);
+    expect(incomeMismatch({ ...income, quantity: "52", held: "53" })).toBe(true);
+    expect(incomeMismatch({ ...income, quantity: "52.3", held: "52.1" })).toBe(true);
+    expect(incomeMismatch({ ...income, quantity: "0", held: "0.5" })).toBe(true);
+    expect(incomeMismatch({ ...income, currency: "USD", quantity: "1", held: "1.5" })).toBe(true);
+  });
+
   it("o botão de editar chama a linha pelo nome comum, não pela sigla", () => {
     expect(editNoun(row)).toBe("compra");
     expect(editNoun({ ...row, kind: "sell" })).toBe("venda");

@@ -19,6 +19,7 @@
   a data com, compara com ela; sem ela (o extrato da B3 não traz), aceita qualquer
   posição dos 45 dias até o pagamento (no começo, depois de cada lançamento do ativo e no
   pagamento), para uma compra ou venda entre a data com e o pagamento não virar ruído.
+  Num papel da B3, a fração de uma bonificação fora de um dos lados (52 e 52,1) não conta.
 
 Venda maior que a posição não chega aqui: o ledger recusa na hora de gravar.
 """
@@ -283,10 +284,25 @@ def income_issues(
             if first <= 0:
                 kind = IssueKind.INCOME_WITHOUT_POSITION
                 found.append((row.id, _income_issue(kind, row, first)))
-        elif all(held(row.ticker, day) != row.quantity for day in row_days):
+        elif not any(_same_shares(row, held(row.ticker, day)) for day in row_days):
             kind = IssueKind.INCOME_QUANTITY_MISMATCH
             found.append((row.id, _income_issue(kind, row, first)))
     return found
+
+
+def _same_shares(row: IncomeCheck, held: Decimal) -> bool:
+    """A quantidade paga é a da carteira. Num papel da B3, a fração que sobrou de um evento
+    (até o leilão) pode ficar fora de um dos lados: 52 e 52,1 são a mesma posição."""
+    paid = row.quantity
+    if paid is None or paid == held:
+        return paid == held
+    whole = int(held)
+    return (
+        code_parts(row.ticker) is not None
+        and whole > 0
+        and int(paid) == whole
+        and whole in {paid, held}
+    )
 
 
 def _entry_days(ledger: Sequence[LedgerEntry]) -> dict[str, list[date]]:
