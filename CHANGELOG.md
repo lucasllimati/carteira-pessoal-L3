@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.119.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.118.0...v1.119.0) (2026-12-24)
+
+
+### Features
+
+* **income:** traz o dia do pagamento dos proventos dos EUA ([118a46c](https://github.com/lucasllimati/carteira-pessoal-L3/commit/118a46ceaf2f9371d2a1cca0a82cf16b8fe0a1c3))
+* **income:** traz o dia do pagamento dos proventos dos EUA ([6269357](https://github.com/lucasllimati/carteira-pessoal-L3/commit/6269357f7290508b0814eaeee07044f0ae9d479b))
+
 ## [1.118.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.117.0...v1.118.0) (2026-12-24)
 
 
