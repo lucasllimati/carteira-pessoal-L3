@@ -17,6 +17,7 @@ import {
 import { parseDecimalInput } from "@/lib/forms";
 import { averageContribution } from "@/lib/contribution-plan";
 import { pick } from "@/lib/plural";
+import { whenFree } from "@/lib/when-free";
 import { currentMonth, shiftMonth } from "@/lib/finance";
 import {
   monthlyRate,
@@ -31,7 +32,8 @@ import { CARD } from "./ui";
 
 const HORIZON_MONTHS = 600; // 50 anos
 /** Os 12 meses fechados: o mês em curso está pela metade e puxaria a média para baixo. */
-const loadContributions = () => api.getContributionPlan(shiftMonth(currentMonth(), -1));
+const loadContributions = () =>
+  whenFree(() => api.getContributionPlan(shiftMonth(currentMonth(), -1)));
 /** CDI e IPCA públicos; sem eles (ou com erro), o simulador usa exemplos e diz isso. */
 const loadPremises = () => api.getMarketPremises().catch(() => null);
 

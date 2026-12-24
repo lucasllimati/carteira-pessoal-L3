@@ -15,6 +15,7 @@ import { categoryBars, currentMonth, shiftMonth } from "@/lib/finance";
 import { formatMoney, formatMonthLong, formatShare } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
 import { categoryChanges, monthClose, monthSentences, uncategorizedShare } from "@/lib/month-close";
+import { whenFree } from "@/lib/when-free";
 
 import { MonthNav } from "../financas/finance-view";
 import { MonthPerformance } from "./month-performance";
@@ -38,7 +39,10 @@ export function MonthCloseView() {
   const [month, setMonth] = useState(() => shiftMonth(currentMonth(), -1));
   const history = useResource(api.getHistory);
   const income = useResource(api.getIncome);
-  const loadContribution = useCallback(() => api.getContributionPlan(month), [month]);
+  const loadContribution = useCallback(
+    () => whenFree(() => api.getContributionPlan(month)),
+    [month],
+  );
   const contribution = useResource(loadContribution);
   const contributed =
     contribution.state.kind === "ready"
