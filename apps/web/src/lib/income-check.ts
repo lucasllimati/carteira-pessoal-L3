@@ -107,3 +107,15 @@ export function checkSummary(result: IncomeCheck): string {
       : "";
   return `${found} (${assets}).${dates}${failed}${skipped}`;
 }
+
+/**
+ * Estimado sem o dia do pagamento: a fonte só deu a data-ex, que é o dia útil depois da data
+ * com (`ex_date` na API), e o pagamento ficou nela.
+ */
+export function paidOnExDate(event: { pay_date: string; ex_date: string | null }): boolean {
+  if (event.ex_date === null) return false;
+  const day = new Date(`${event.ex_date}T00:00:00Z`);
+  const friday = day.getUTCDay() === 5;
+  day.setUTCDate(day.getUTCDate() + (friday ? 3 : 1));
+  return event.pay_date <= day.toISOString().slice(0, 10);
+}

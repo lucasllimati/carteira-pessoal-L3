@@ -51,3 +51,12 @@ Quem aumenta as compras espera ver os proventos crescerem juntos. Isso não acon
 - **Só estimativa.** O imposto do exterior continua usando apenas o que a pessoa lançou, com o retido que ela informar.
 - **Limites aceitos.** A alíquota vale para todo ativo em dólar, mesmo onde a retenção real pode ser menor (dúvida 34). O Yahoo não traz o dia do pagamento nem anúncio futuro; a API pública da Nasdaq, que teria os dois, não respondeu ao teste e ficou de fora.
 - **Histórico público por ativo** (`GET /market/asset-history`): proventos por ação e desdobramentos desde 2000 na página do ativo, sem ler nem gravar dado da pessoa.
+
+## Acréscimo de 2026-12-24: dia do pagamento nos EUA pela Massive
+
+- **Por que.** O dono pediu outra fonte para o dia do pagamento e para o que ainda vai ser pago. O estimado em dólar ficava na data-ex.
+- **O que mudou.** Com uma chave gratuita em `MASSIVE_API_KEY`, "Lançar o que falta" pergunta à [Massive](https://massive.com/docs/rest/stocks/corporate-actions/dividends) (antiga Polygon) o dia do pagamento dos ativos em dólar que tiveram provento nos últimos 2 anos (o que o plano gratuito cobre). Pagamento futuro aparece como previsto. Valor e data-ex continuam sendo do Yahoo.
+- **Opt-in.** Sem a chave nada sai. Com ela, só no clique da pessoa, e só os códigos dos ativos dos EUA, num pedido só e com o mesmo período para todos. Os [termos](https://massive.com/legal/individuals-terms-of-service) do plano individual permitem uso pessoal e não comercial.
+- **Falha não piora.** Sem resposta, o dia já gravado fica; linha duvidosa não vale e o provento fica na data-ex.
+- **Descartadas:** Investidor 10 (os termos proíbem baixar ou reproduzir o conteúdo), Status Invest (bloqueia acesso automático), Nasdaq (não respondeu), Financial Modeling Prep (não confirmamos ETFs no plano gratuito). A Alpha Vantage é a reserva: documenta passados e já declarados, mas são 25 pedidos por dia, um ativo em cada.
+- **Limites.** Provento anunciado cuja data-ex ainda não passou não aparece. O formato foi conferido só na documentação: a primeira busca com a chave confirma na prática.

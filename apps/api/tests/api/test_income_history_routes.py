@@ -1,7 +1,7 @@
 """`POST /income/yahoo-check`: grava o que a conferência achou (ADR 0025), com provedor falso."""
 
 import uuid
-from collections.abc import Iterator, Mapping
+from collections.abc import Collection, Iterator, Mapping
 from datetime import date
 from decimal import Decimal
 from typing import Any
@@ -13,7 +13,11 @@ from sqlalchemy.orm import Session, sessionmaker
 from carteira.adapters.persistence.portfolios import PortfolioRepository
 from carteira.adapters.persistence.repositories import UserRepository
 from carteira.api.deps import today
-from carteira.api.routes.income import get_dividend_provider, get_income_provider
+from carteira.api.routes.income import (
+    get_dividend_provider,
+    get_income_provider,
+    get_payment_date_provider,
+)
 from carteira.domain.income import IncomeKind
 from carteira.domain.income_auto import Announcement, AnnouncementFetch
 from carteira.domain.money import Currency
@@ -546,3 +550,48 @@ def test_dollar_estimate_is_net_of_the_us_withholding_and_follows_the_position(
             amount=amount,
         )
         assert statuses(api) == []
+
+
+class FakePayments:
+    def __init__(self, found: dict[str, dict[date, date]]) -> None:
+        self.found = found
+        self.asked: list[tuple[list[str], date]] = []
+
+    def payment_dates(self, tickers: Collection[str], since: date) -> dict[str, dict[date, date]]:
+        self.asked.append((sorted(tickers), since))
+        return self.found
+
+
+def test_the_payment_day_of_a_us_asset_comes_from_the_second_source(
+    api: TestClient, fake: FakeHistory
+) -> None:
+    fake.series = {
+        "ZZZZ": [(date(2026, 12, 11), Decimal("0.50"))],
+        "OLDX": [(date(2020, 3, 2), Decimal("0.50"))],  # sem provento recente: não é perguntado
+        "ITSA4": [(date(2026, 12, 1), Decimal("0.10"))],
+    }
+    login_as(api, "ana@example.com")
+    buy(api, "ZZZZ", "100", currency="USD")
+    buy(api, "OLDX", "100", currency="USD")
+    buy(api, "ITSA4", "100")
+
+    def days() -> dict[str, str]:
+        return {ticker: day for ticker, day, *_ in events(api)}
+
+    assert apply(api, ADD)["created"] == 3  # sem a chave: fica na data-ex
+    assert days()["ZZZZ"] == "2026-12-11"
+
+    payments = FakePayments({"ZZZZ": {date(2026, 12, 11): date(2026, 12, 18)}})
+    overrides = api.app.dependency_overrides  # type: ignore[attr-defined]
+    overrides[get_payment_date_provider] = lambda: payments
+    try:
+        assert apply(api, ADD)["created"] == 1  # só o que ganhou o dia (e ainda vai cair)
+        assert days() == {"ZZZZ": "2026-12-18", "OLDX": "2020-03-02", "ITSA4": "2026-12-01"}
+        assert payments.asked == [(["ZZZZ"], date(2024, 12, 15))]
+
+        payments.found = {}  # não respondeu: o dia já sabido fica
+        again = apply(api, ADD)
+        assert (again["created"], again["removed"]) == (0, 0)
+        assert days()["ZZZZ"] == "2026-12-18"
+    finally:
+        overrides.pop(get_payment_date_provider, None)

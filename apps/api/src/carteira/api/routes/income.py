@@ -15,13 +15,15 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import date, datetime
 from decimal import Decimal
+from functools import lru_cache
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from pydantic import BaseModel, Field, StringConstraints, model_validator
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from pydantic import BaseModel, Field, SecretStr, StringConstraints, model_validator
 from sqlalchemy.orm import Session, sessionmaker
 
 from carteira.adapters.market_data.b3_income import B3IncomeProvider
+from carteira.adapters.market_data.massive import MassivePaymentDateProvider
 from carteira.adapters.persistence.db import transaction
 from carteira.adapters.persistence.portfolios import PortfolioRepository
 from carteira.adapters.persistence.repositories import (
@@ -65,12 +67,13 @@ from carteira.application.allocation import resolve_classes
 from carteira.application.asset_groups import CodePart, income_groups
 from carteira.application.imports import load_portfolio
 from carteira.core import plural
+from carteira.core.config import Settings
 from carteira.domain.calendar import YearMonth
 from carteira.domain.errors import DomainError
 from carteira.domain.income import IncomeEvent, IncomeKind
 from carteira.domain.income_auto import AnnouncementProvider
 from carteira.domain.income_check import CheckItem
-from carteira.domain.market import DividendHistoryProvider
+from carteira.domain.market import DividendHistoryProvider, PaymentDateProvider
 from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.profile import MAX_SECTOR
 
@@ -790,6 +793,19 @@ def get_dividend_provider() -> DividendHistoryProvider:
     return yahoo_provider()
 
 
+@lru_cache(maxsize=1)
+def _massive(key: SecretStr) -> MassivePaymentDateProvider:
+    """Um por processo (guarda o cache)."""
+    return MassivePaymentDateProvider(key)
+
+
+def get_payment_date_provider(request: Request) -> PaymentDateProvider | None:
+    """Dia do pagamento nos EUA; `None` sem `MASSIVE_API_KEY` (nada sai)."""
+    settings: Settings = request.app.state.settings
+    key = settings.massive_api_key
+    return _massive(key) if key.get_secret_value() else None
+
+
 def _check_item_out(item: CheckItem) -> CheckItemOut:
     return CheckItemOut(
         ticker=item.ticker,
@@ -915,11 +931,12 @@ class HistoryOut(BaseModel):
 
 
 @router.post("/yahoo-check", dependencies=[Depends(require_web_client)])
-def apply_yahoo_history(  # noqa: PLR0917 - corpo, sessão, provedor, trava e data
+def apply_yahoo_history(  # noqa: PLR0917 - corpo, sessão, provedores, trava e data
     body: HistoryIn,
     user_id: Annotated[uuid.UUID, Depends(logged_in_user_id)],
     factory: Annotated[sessionmaker[Session], Depends(get_session_factory)],
     provider: Annotated[DividendHistoryProvider, Depends(get_dividend_provider)],
+    payments: Annotated[PaymentDateProvider | None, Depends(get_payment_date_provider)],
     gate: Annotated[ReportGate, Depends(get_income_check_gate)],
     today: Today,
     x_carteira_portfolio: PortfolioHeader = None,
@@ -947,6 +964,11 @@ def apply_yahoo_history(  # noqa: PLR0917 - corpo, sessão, provedor, trava e da
         with transaction(factory) as session:
             data = load(stores_of(session))
         dividends = check_cases.fetch(data, provider, today=today)
+        paid = (
+            check_cases.fetch_payment_dates(data, dividends, payments, today=today)
+            if body.add_missing
+            else {}
+        )
         with transaction(factory) as session:
             # A trava antes da conferência: carteira apagada no meio dá 404, não 200 vazio.
             LedgerRepository(session, None).lock_user(user_id)
@@ -959,6 +981,7 @@ def apply_yahoo_history(  # noqa: PLR0917 - corpo, sessão, provedor, trava e da
                 add_missing=body.add_missing,
                 fix=set(body.fix),
                 dated={item.id: item.com_date for item in body.dated},
+                paid=paid,
             )
             if result.changed:
                 AuditRepository(session).record(
