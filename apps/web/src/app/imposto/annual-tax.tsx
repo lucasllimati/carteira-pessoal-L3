@@ -11,11 +11,13 @@ import * as api from "@/lib/api";
 import type { Irpf, IrpfIncomeGroup, IrpfLending, IrpfPending } from "@/lib/api";
 import { compareDecimal } from "@/lib/analysis";
 import { CLASS_LABEL } from "@/lib/classes";
+import { gapIn } from "@/lib/cost-gaps";
 import { formatDate, formatMoney, formatQuantity } from "@/lib/format";
 import { monthTitle } from "@/lib/tax";
 
 import { AccountantPackage } from "./accountant-package";
 import { AssetsCard } from "./asset-sheet";
+import { CheckTag, CostGapNotice } from "./cost-gap-notice";
 import { HighIncomeNote } from "./high-income-note";
 import { CARD } from "@/components/ui";
 
@@ -82,6 +84,7 @@ export function AnnualTaxPanel({ hidden }: { hidden: boolean }) {
           Confira cada código no programa da Receita.
         </p>
       )}
+      <CostGapNotice gaps={data.cost_gaps} declaration />
       <AssetsCard data={data} hidden={hidden} />
       {data.pending.length > 0 && (
         <PendingCard pending={data.pending} year={data.year} hidden={hidden} />
@@ -252,6 +255,7 @@ function IncomeCard({ data, hidden }: { data: Irpf; hidden: boolean }) {
               label="Copiar lucro isento das ações"
               hidden={hidden}
             />
+            {gapIn(data.cost_gaps, data.year) && <CheckTag />}
           </p>
           <p className="text-muted text-xs">
             Soma dos meses em que as vendas de ações ficaram dentro do limite (aba Mensal).
@@ -382,6 +386,7 @@ function VariableIncomeCard({ data, hidden }: { data: Irpf; hidden: boolean }) {
                   <tr key={m.month} className="border-line border-t">
                     <th scope="row" className="py-1.5 pr-3 font-normal">
                       {monthTitle(m.month)}
+                      {m.uncertain && <CheckTag />}
                     </th>
                     <td className="py-1.5 pr-3 text-right">
                       <SignedMoney

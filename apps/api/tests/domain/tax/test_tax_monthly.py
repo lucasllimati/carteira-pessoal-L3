@@ -33,6 +33,8 @@ def sale(
     ticker: str = "ITSA4",
     settlement: bool = False,
     withheld: str | None = None,
+    missing: bool = False,
+    day_trade: bool = False,
 ) -> TaxableSale:
     return TaxableSale(
         day=day,
@@ -42,6 +44,8 @@ def sale(
         profit=brl(profit),
         settlement_date=settlement,
         withheld=None if withheld is None else brl(withheld),
+        cost_pending=missing,
+        day_trade=day_trade,
     )
 
 
@@ -578,3 +582,66 @@ def test_a_loss_from_an_exempt_december_is_still_carried_years_later() -> None:
     assert february.pools[COMMON].loss_used == brl("1000.00")
     assert february.pools[COMMON].taxable == brl("1000.00")
     assert february.tax_due == brl("150.00")
+
+
+def test_a_sale_with_part_of_the_cost_missing_leaves_its_month_uncertain() -> None:
+    before, month = monthly_tax(
+        [
+            sale(date(2026, 1, 9), FII, gross="1000.00", profit="100.00"),
+            sale(date(2026, 3, 10), FII, gross="1500.00", profit="600.00", missing=True),
+        ]
+    )
+
+    assert (before.cost_pending, before.uncertain) == (False, False)
+    assert (month.cost_pending, month.uncertain) == (True, True)
+
+
+@pytest.mark.parametrize(
+    ("missing", "later", "uncertain"),
+    [
+        (FII, FII, True),
+        (FII, STOCK, False),
+        (STOCK, ETF, True),
+        (STOCK, FII, False),
+    ],
+)
+def test_the_doubt_follows_the_loss_of_the_same_group(
+    missing: SaleKind, later: SaleKind, uncertain: bool
+) -> None:
+    """O prejuízo que segue pode ser maior do que o app sabe: os meses seguintes do mesmo
+    grupo, em qualquer ano, também ficam a conferir."""
+    first, last = monthly_tax(
+        [
+            sale(date(2024, 3, 10), missing, gross="30000.00", profit="900.00", missing=True),
+            sale(date(2026, 4, 10), later, gross="30000.00", profit="900.00"),
+        ]
+    )
+
+    assert first.uncertain is True
+    assert (last.cost_pending, last.uncertain) == (False, uncertain)
+
+
+def test_a_stock_sale_with_a_missing_buy_also_leaves_the_day_trade_uncertain() -> None:
+    """A compra que falta pode ser do mesmo dia: aí a parte dela é day trade."""
+    _, later = monthly_tax(
+        [
+            sale(date(2026, 3, 10), gross="5500.00", profit="5500.00", missing=True),
+            sale(date(2026, 5, 11), gross="9000.00", profit="300.00", day_trade=True),
+        ]
+    )
+
+    assert later.uncertain is True
+
+
+def test_a_small_darf_that_comes_from_an_uncertain_month_is_uncertain_too() -> None:
+    first, paid, after = monthly_tax(
+        [
+            sale(date(2026, 3, 10), FII, gross="500.00", profit="40.00", missing=True),
+            sale(date(2026, 4, 10), gross="30000.00", profit="900.00"),
+            sale(date(2026, 5, 11), gross="30000.00", profit="900.00"),
+        ]
+    )
+
+    assert first.carried_out == brl("8.00")
+    assert (paid.carried_in, paid.uncertain) == (brl("8.00"), True)
+    assert after.uncertain is False

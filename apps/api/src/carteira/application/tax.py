@@ -6,6 +6,9 @@ apuração mensal. O resto fica de fora com o motivo: exterior (apuração anual
 14.754/2023), ETF de renda fixa (regra própria), vendas de antes das regras cadastradas
 (2005) e classes sem apuração em bolsa (renda fixa, fundos, Tesouro, cripto, outros).
 
+Venda sem todo o custo (`CostGap`, caso custos-002): a conta segue com o que há, e o
+relatório diz quais são, para a tela avisar antes de a pessoa pagar ou declarar.
+
 O único dado fiscal guardado é o prejuízo a compensar de antes do primeiro lançamento
 (`tax_opening_losses`); o saldo dos meses é sempre recalculado. A leitura (`load_tax_data`)
 é separada da conta (`tax_report_from`) para o IRPF ler o banco uma vez só.
@@ -28,7 +31,7 @@ from carteira.domain.errors import InvalidTransactionError
 from carteira.domain.ledger import CorporateEvent, LedgerEntry, Trade
 from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.classes import AssetClass, is_fixed_income_etf, is_unit_ticker
-from carteira.domain.portfolio.position import replay
+from carteira.domain.portfolio.position import SaleResult, replay
 from carteira.domain.portfolio.rights import RightsMove, RightsSale, receipt_sales, rights_sales
 from carteira.domain.tax.monthly import MonthTax, TaxableSale, monthly_tax
 from carteira.domain.tax.rules import SaleKind, TaxPool, monthly_rules_cover
@@ -63,6 +66,33 @@ OTHER_CLASS = (
 
 
 @dataclass(frozen=True, slots=True)
+class CostGap:
+    """Venda com o custo incompleto: o resultado dela muda quando ele entrar.
+
+    `shortfall`: a venda passou do que havia em carteira, então falta uma compra antes
+    dela. Sem isso, há ação recebida (ou direito comprado) sem o custo informado.
+    """
+
+    ticker: str
+    day: date
+    shortfall: bool
+
+
+def cost_gaps(sales: Iterable[SaleResult]) -> list[CostGap]:
+    """Uma por ativo, dia e motivo, da mais antiga para a mais nova."""
+    found = {
+        CostGap(sale.ticker, sale.trade_date, shortfall=sale.shortfall > 0)
+        for sale in sales
+        if sale.cost_pending
+    }
+    return sort_gaps(found)
+
+
+def sort_gaps(gaps: Iterable[CostGap]) -> list[CostGap]:
+    return sorted(gaps, key=lambda gap: (gap.day, gap.ticker, gap.shortfall))
+
+
+@dataclass(frozen=True, slots=True)
 class OutsideSale:
     """Venda que não entra na apuração mensal, com o motivo."""
 
@@ -73,6 +103,7 @@ class OutsideSale:
     profit: Money
     reason: str
     day_trade: bool = False
+    cost_pending: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,6 +111,8 @@ class TaxReport:
     months: list[MonthTax]
     outside: list[OutsideSale]
     opening_losses: dict[TaxPool, Money]
+    # Vendas em reais com o custo incompleto, dentro e fora da apuração mensal.
+    gaps: list[CostGap]
 
 
 @dataclass(frozen=True, slots=True)
@@ -184,6 +217,7 @@ def tax_report_from(data: TaxData) -> TaxReport:
                         result.profit,
                         reason,
                         day_trade=result.day_trade,
+                        cost_pending=result.cost_pending,
                     )
                 )
                 continue
@@ -202,8 +236,18 @@ def tax_report_from(data: TaxData) -> TaxReport:
                     day_trade=result.day_trade,
                 )
             )
+    gaps = set(
+        cost_gaps(
+            result
+            for trade, step in steps
+            if trade.unit_price.currency is Currency.BRL
+            for result in step.sales
+        )
+    )
     for right in rights_sales(data.rights):
         _add_rights_sale(right, data, sales, outside)
+        if right.cost_pending:
+            gaps.add(CostGap(right.ticker, right.day, shortfall=False))
     for receipt in receipt_sales(data.rights):
         outside.append(
             OutsideSale(
@@ -216,7 +260,7 @@ def tax_report_from(data: TaxData) -> TaxReport:
             )
         )
     months = monthly_tax(sales, opening_losses=data.opening_losses)
-    return TaxReport(months, outside, data.opening_losses)
+    return TaxReport(months, outside, data.opening_losses, sort_gaps(gaps))
 
 
 def _add_rights_sale(
@@ -241,6 +285,7 @@ def _add_rights_sale(
                 Currency.BRL,
                 profit or Money(Decimal(0), Currency.BRL),
                 reason or RIGHTS_WITHOUT_PRICE,
+                cost_pending=right.cost_pending,
             )
         )
         return

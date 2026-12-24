@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { PortfolioIssue } from "./api";
 import {
   WITHOUT_EX_DATE,
+  changesTotals,
   describeIssue,
   flaggedRows,
   groupByAsset,
@@ -33,6 +34,19 @@ const base: PortfolioIssue = {
   quantity: null,
   held: null,
 };
+
+describe("changesTotals", () => {
+  it("a Visão geral mostra só o que muda os totais", () => {
+    const shown = (kind: PortfolioIssue["kind"]) => changesTotals({ ...base, kind });
+
+    expect([shown("sale_shortfall"), shown("value_outlier"), shown("price_outlier")]).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    expect([shown("cost_pending"), shown("income_without_position")]).toEqual([false, false]);
+  });
+});
 
 describe("describeIssue: proventos", () => {
   it("provento por cota que ficou sem cotas na data com", () => {

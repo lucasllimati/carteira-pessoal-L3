@@ -297,6 +297,11 @@ function Report({
               <dd className="text-muted text-xs">
                 {report.darfMonths} {report.darfMonths === 1 ? "mês" : "meses"} com imposto
               </dd>
+              {report.darfUncertain && (
+                <dd className="text-warn-ink text-xs font-semibold">
+                  A conferir: falta o custo de alguma venda. Veja em Imposto de renda.
+                </dd>
+              )}
             </div>
             <div className={TILE}>
               <dt className="text-muted text-sm">Pago (informado)</dt>

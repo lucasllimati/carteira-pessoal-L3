@@ -6,6 +6,7 @@
  */
 import type { FinanceSummary, Holding, NetWorthPoint, TaxMonth } from "./api";
 import { compareDecimal } from "./analysis";
+import { TO_CHECK } from "./cost-gaps";
 import { subtractMoney, sumMoney } from "./decimal";
 import {
   categoryBars,
@@ -130,9 +131,15 @@ export function taxStory(months: TaxMonth[], today: string, hidden: boolean): st
   const { upcoming, past } = darfsByStatus(months, today);
   const parts: string[] = [];
   const total = (list: TaxMonth[]) => formatMoney(sumMoney(list.map((m) => m.darf)), "BRL");
-  const estimated = (list: TaxMonth[]) => (list.some((m) => m.estimated) ? " (estimado)" : "");
+  const mark = (list: TaxMonth[]) => {
+    const words = [
+      ...(list.some((m) => m.estimated) ? ["estimado"] : []),
+      ...(list.some((m) => m.uncertain) ? [TO_CHECK] : []),
+    ];
+    return words.length > 0 ? ` (${words.join(", ")})` : "";
+  };
   if (past.length > 0) {
-    const amount = hidden ? "" : `, ${total(past)}${estimated(past)} sem multa e juros`;
+    const amount = hidden ? "" : `, ${total(past)}${mark(past)} sem multa e juros`;
     parts.push(
       past.length === 1
         ? `o DARF de ${formatMonthLong(past[0].month)} venceu sem pagamento informado${amount}`
@@ -141,7 +148,7 @@ export function taxStory(months: TaxMonth[], today: string, hidden: boolean): st
   }
   if (upcoming.length > 0) {
     const [next] = upcoming;
-    const amount = hidden ? "" : ` de ${total([next])}${estimated([next])}`;
+    const amount = hidden ? "" : ` de ${total([next])}${mark([next])}`;
     parts.push(`há um DARF${amount} a pagar até ${formatDate(next.due_date as string)}`);
   }
   if (parts.length === 0) return "Nenhum DARF a pagar pelos seus lançamentos.";

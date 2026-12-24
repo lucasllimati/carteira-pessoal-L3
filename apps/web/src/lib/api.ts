@@ -1621,7 +1621,10 @@ export type TaxMonth = {
   darf_code: string;
   due_date: string | null;
   estimated: boolean;
+  /** Alguma venda do mês está com o custo incompleto. */
   cost_pending: boolean;
+  /** O imposto pode mudar: custo incompleto neste mês ou num anterior que ele usa. */
+  uncertain: boolean;
   /** Mês isento com venda de unit: a Receita não tem posição oficial. */
   units_exempt: boolean;
   /** Tem day trade: conferir com a nota (mesma corretora e ordem dos negócios). */
@@ -1659,7 +1662,14 @@ export type TaxOutsideSale = {
   profit: string;
   reason: string;
   day_trade: boolean;
+  cost_pending: boolean;
 };
+
+/**
+ * Venda com o custo incompleto (caso fiscal custos-002). `shortfall`: passou do que havia em
+ * carteira (falta uma compra); `cost`: há ação recebida ou direito sem o custo informado.
+ */
+export type CostGap = { ticker: string; trade_date: string; kind: "shortfall" | "cost" };
 
 /** O de day trade só vem na resposta (o inicial informado ainda não tem campo). */
 export type TaxLosses = { comum: string; fii: string; day_trade?: string };
@@ -1676,6 +1686,7 @@ export type MonthlyTax = {
   today: string;
   /** Pagamentos informados de meses fora do relatório (para conferir ou desfazer). */
   payments_outside: { month: string; payment: DarfPayment }[];
+  cost_gaps: CostGap[];
 };
 
 /** Evento disparado quando um DARF é marcado como pago ou desfeito (o selo do menu relê). */
@@ -1769,6 +1780,8 @@ export type SaleSimulationTax = {
   unit_exempt: boolean;
   /** Alguma data pode ser a da liquidação (extrato), não a do pregão. */
   estimated: boolean;
+  /** O mês depende de uma venda com o custo incompleto. */
+  uncertain: boolean;
   /** Uma parte da venda ficou fora da conta do imposto (motivo em `tax_note`). */
   partial: boolean;
   /** DARF do mês inteiro, com a venda. */
@@ -1891,6 +1904,8 @@ export type Irpf = {
     reason: string;
   }[];
   months: TaxMonth[];
+  /** As que mexem neste ano: do ano, de antes e as seguintes em que falta uma compra. */
+  cost_gaps: CostGap[];
   losses_end: TaxLosses;
   withholding_left_end: string;
   /** JCP creditado (aprovação da B3) num ano e pago no outro: entra no ano do crédito. */
@@ -1995,6 +2010,7 @@ export type ForeignTax = {
   holdings: ForeignHolding[];
   codes_confirmed: boolean;
   skipped: { ticker: string; reason: string }[];
+  cost_gaps: CostGap[];
 };
 
 /** Exterior do ano (sem `year`, o ano anterior, a partir de 2024). */

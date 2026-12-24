@@ -82,6 +82,34 @@ def test_editing_an_accepted_sale_keeps_it_accepted(api: TestClient) -> None:
     assert saved[sale_id]["accepts_shortfall"] is False
 
 
+def test_the_choice_does_not_follow_the_sale_to_another_asset(api: TestClient) -> None:
+    sign_up(api)
+    post(api, BUY)
+    sale_id = post(api, SALE, accept_shortfall=True)
+    other = {**SALE, "ticker": "IVV"}
+
+    refused = api.put(f"/trades/{sale_id}", json=other, headers=WEB)
+
+    assert refused.status_code == 422
+    assert refused.json()["detail"] == "Venda de IVV maior que a posição em carteira."
+    insisted = {**other, "accept_shortfall": True}
+    assert api.put(f"/trades/{sale_id}", json=insisted, headers=WEB).status_code == 200
+    assert [issue["ticker"] for issue in shortfalls(api)] == ["IVV"]
+
+
+def test_the_choice_stays_when_the_missing_purchase_leaves_again(api: TestClient) -> None:
+    """Desfazer a compra volta ao estado que a pessoa já tinha aceitado, com o aviso."""
+    sign_up(api)
+    post(api, BUY)
+    post(api, SALE, accept_shortfall=True)
+    missing = post(api, BUY, trade_date="2026-02-02", quantity="1", unit_price="110")
+    assert shortfalls(api) == []
+
+    assert api.delete(f"/trades/{missing}", headers=WEB).status_code == 204
+
+    assert [issue["held"] for issue in shortfalls(api)] == ["2"]
+
+
 def test_a_sale_that_fits_is_never_marked(api: TestClient) -> None:
     sign_up(api)
     post(api, BUY)

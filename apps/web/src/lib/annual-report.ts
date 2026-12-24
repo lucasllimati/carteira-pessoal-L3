@@ -12,7 +12,13 @@ import { subtractMoney, sumMoney } from "./decimal";
 type Point = { date: string; market_value: string; invested: string; contributed: string };
 type Flow = { month: string; currency: string; bought: string; sold: string };
 type Income = { pay_date: string; ticker: string; amount: string; currency: string };
-type TaxMonth = { month: string; darf: string; payment?: { total: string } | null };
+type TaxMonth = {
+  month: string;
+  darf: string;
+  payment?: { total: string } | null;
+  /** Falta o custo de uma venda, e o imposto pode mudar. */
+  uncertain?: boolean;
+};
 type YearReturn = { year: number; portfolio: string; cdi: string | null };
 
 export type YearEnd = { date: string; market: string; invested: string };
@@ -41,6 +47,8 @@ export type AnnualReport = {
   darf: string;
   darfPaid: string;
   darfMonths: number;
+  /** Algum mês do ano tem o imposto a conferir (venda com o custo incompleto). */
+  darfUncertain: boolean;
 };
 
 function lastUpTo(points: Point[], day: string): Point | null {
@@ -127,5 +135,6 @@ export function annualReport(input: {
     darf: sumMoney(months.map((m) => m.darf)),
     darfPaid: sumMoney(months.flatMap((m) => (m.payment ? [m.payment.total] : []))),
     darfMonths: months.filter((m) => !/^0(\.0+)?$/.test(m.darf)).length,
+    darfUncertain: months.some((m) => m.uncertain === true),
   };
 }

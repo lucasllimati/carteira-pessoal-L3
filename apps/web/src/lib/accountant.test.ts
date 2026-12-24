@@ -71,6 +71,7 @@ const irpf = {
     exempt_stock_gains: { sheet: null, code: null, label: null, amount: "0.00" },
   },
   other_income: [],
+  cost_gaps: [],
 } as unknown as Irpf;
 
 const monthly = {
@@ -112,6 +113,28 @@ describe("accountantReport", () => {
     expect(pending).toContain("15,00");
     expect(pending).toMatch(/US\$\s800,00/);
     expect(pending).toContain("conferir");
+  });
+
+  it("avisa o contador quando falta o custo de uma venda", () => {
+    expect(html).not.toContain("custo incompleto");
+    const doubtful = accountantReport({
+      irpf: {
+        ...irpf,
+        cost_gaps: [{ ticker: "AAAA3", trade_date: "2025-03-10", kind: "shortfall" }],
+      },
+      monthly: {
+        ...monthly,
+        months: monthly.months.map((m) => ({ ...m, uncertain: m.month === "2025-03" })),
+      },
+      generatedOn: "2026-02-01",
+    });
+
+    const [before] = doubtful.split("<h2>Bens e Direitos");
+    expect(before).toContain("Vendas com o custo incompleto");
+    expect(before).toContain("AAAA3");
+    expect(before).toContain("10/03/2025");
+    expect(doubtful).toContain("03/2025 (a conferir)");
+    expect(doubtful).toMatch(/Ganhos isentos com ações: R\$\s0,00 \(a conferir\)/);
   });
 
   it("texto da pessoa nunca vira marcação", () => {

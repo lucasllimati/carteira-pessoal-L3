@@ -6,6 +6,7 @@
  * com um serviço de fora.
  */
 import type { IncomeKind } from "./api";
+import { TO_CHECK } from "./cost-gaps";
 import { subtractMoney, sumMoney, toCents } from "./decimal";
 import { GROSS_NOTE } from "./fixed-income";
 import type { CurrencyCode } from "./format";
@@ -21,7 +22,7 @@ export type AgendaItem = {
   currency: CurrencyCode;
   /** Valor estimado (anúncio da B3), a conferir. */
   estimated: boolean;
-  /** De onde vem o valor estimado, quando não é óbvio (vencimentos). */
+  /** De onde vem o valor estimado, quando não é óbvio (vencimentos, DARF a conferir). */
   note?: string;
   /** Entra ou sai, quando o tipo não decide (recorrente: pelo sinal do modelo). */
   incoming?: boolean;
@@ -54,7 +55,8 @@ export type AgendaSources = {
     amount: string;
     currency: CurrencyCode;
   }[];
-  darfs: { month: string; due_date: string | null; darf: string }[];
+  /** `uncertain`: falta o custo de uma venda, e o valor pode mudar. */
+  darfs: { month: string; due_date: string | null; darf: string; uncertain?: boolean }[];
   invoices: {
     card_id: string;
     card_name: string;
@@ -115,7 +117,8 @@ function darfItems(darfs: AgendaSources["darfs"]): AgendaItem[] {
           title: `DARF de ${d.month.slice(5, 7)}/${d.month.slice(0, 4)}`,
           amount: d.darf,
           currency: "BRL" as const,
-          estimated: false,
+          estimated: d.uncertain === true,
+          ...(d.uncertain ? { note: TO_CHECK } : {}),
         },
   );
 }
@@ -253,7 +256,7 @@ export type AgendaGroup = {
   label: string;
   items: AgendaItem[];
   totals: AgendaGroupTotal[];
-  /** Algum valor do grupo é estimado (fatura aberta, provento anunciado, vencimento na curva, recorrente). */
+  /** Algum valor do grupo é estimado (fatura aberta, provento anunciado, vencimento na curva, recorrente, DARF a conferir). */
   estimated: boolean;
 };
 

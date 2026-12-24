@@ -25,6 +25,7 @@ from carteira.domain.money import Currency, Money
 
 TEMPLATE_HEADER = "data;ticker;operacao;quantidade;preco;custos;moeda;corretora"
 REQUIRED_COLUMNS = ("data", "ticker", "operacao", "quantidade", "preco")
+MAX_ROWS = 50_000  # como nos arquivos da B3
 
 
 def parse_template_csv(content: bytes) -> ParseResult:
@@ -54,9 +55,18 @@ def _parse_rows(text: str, delimiter: str, result: ParseResult) -> ParseResult:
         return result
     index = {name: position for position, name in enumerate(header)}
 
+    read = 0
     for line_number, row in enumerate(reader, start=2):
         if not any(cell.strip() for cell in row):
             continue
+        if read >= MAX_ROWS:
+            message = (
+                f"Arquivo com mais de {MAX_ROWS} linhas; o restante foi ignorado. "
+                "Divida em arquivos menores e envie cada um."
+            )
+            result.errors.append(ParseError(0, message))
+            break
+        read += 1
         try:
             result.trades.append(_to_trade(row, index, decimal_comma=delimiter == ";"))
         except (RowError, DomainError) as exc:

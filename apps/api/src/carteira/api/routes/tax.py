@@ -2,7 +2,9 @@
 
 - `GET /tax/monthly`: meses com venda, recalculados do ledger (nada de imposto é
   guardado), com o termômetro dos R$ 20 mil, o prejuízo por grupo, o IRRF estimado e
-  o DARF; e as vendas que ficam fora da apuração mensal, com o motivo.
+  o DARF; e as vendas que ficam fora da apuração mensal, com o motivo. `cost_gaps` lista
+  as vendas com o custo incompleto (caso custos-002), e `uncertain` marca os meses em que o
+  imposto pode mudar por causa delas. O IRPF e o exterior trazem a mesma lista.
 - `PUT /tax/opening-losses`: prejuízo a compensar de antes do primeiro lançamento
   (operações comuns e FII). Mutação: exige o header anti-CSRF.
 - `PUT /tax/darf/{AAAA-MM}` e `DELETE /tax/darf/{AAAA-MM}`: o DARF pago informado pela
@@ -22,7 +24,7 @@ pelo `ReportGate`: um relatório por pessoa e poucos no processo (429/503 na hor
 """
 
 import uuid
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from datetime import date
 from decimal import Decimal
@@ -147,6 +149,8 @@ class MonthOut(BaseModel):
     due_date: date | None
     estimated: bool
     cost_pending: bool
+    # O imposto pode mudar quando o custo que falta entrar (neste mês ou num anterior).
+    uncertain: bool
     units_exempt: bool
     day_trade: bool
     sales: list[SaleOut]
@@ -164,6 +168,16 @@ class OutsideOut(BaseModel):
     profit: str
     reason: str
     day_trade: bool
+    cost_pending: bool
+
+
+class CostGapOut(BaseModel):
+    """Venda com o custo incompleto: `shortfall` = passou do que havia em carteira (falta
+    uma compra); `cost` = há ação recebida ou direito comprado sem o custo informado."""
+
+    ticker: str
+    trade_date: date
+    kind: Literal["shortfall", "cost"]
 
 
 class LossesOut(BaseModel):
@@ -201,6 +215,7 @@ class MonthlyTaxOut(BaseModel):
     months: list[MonthOut]
     outside: list[OutsideOut]
     payments_outside: list[PaymentOutsideOut]
+    cost_gaps: list[CostGapOut]
 
 
 class LossesIn(BaseModel):
@@ -222,6 +237,15 @@ def _pool_out(pool: TaxPool, item: PoolMonth) -> PoolOut:
         rate_pct=plain(item.rate * _HUNDRED),
         tax=money_out(item.tax),
     )
+
+
+def cost_gaps_out(gaps: Iterable[tax_cases.CostGap]) -> list[CostGapOut]:
+    return [
+        CostGapOut(
+            ticker=gap.ticker, trade_date=gap.day, kind="shortfall" if gap.shortfall else "cost"
+        )
+        for gap in gaps
+    ]
 
 
 def _payment_out(payment: darf_cases.DarfPayment) -> PaymentOut:
@@ -262,6 +286,7 @@ def _month_out(
         due_date=item.due_date,
         estimated=item.estimated,
         cost_pending=item.cost_pending,
+        uncertain=item.uncertain,
         units_exempt=item.units_exempt,
         day_trade=item.day_trade,
         sales=[
@@ -344,9 +369,11 @@ def monthly(  # noqa: PLR0917 - repositórios, limite e cabeçalhos do relatóri
                 profit=money_out(o.profit),
                 reason=o.reason,
                 day_trade=o.day_trade,
+                cost_pending=o.cost_pending,
             )
             for o in report.outside
         ],
+        cost_gaps=cost_gaps_out(report.gaps),
         payments_outside=[
             PaymentOutsideOut(month=str(month), payment=_payment_out(payment))
             for month, payment in sorted(payments.items())
@@ -397,6 +424,7 @@ class SaleTaxOut(BaseModel):
     loses_exemption: bool  # havia lucro isento no mês, e deixa de ser
     unit_exempt: bool
     estimated: bool
+    uncertain: bool  # o mês depende de uma venda com o custo incompleto
     partial: bool  # uma parte da venda ficou fora da conta (motivo em `tax_note`)
     darf: str  # o DARF do mês inteiro, com a venda
     carried_out: str  # abaixo do mínimo: soma ao mês seguinte
@@ -442,6 +470,7 @@ def _sale_tax_out(result: sale_cases.SaleSimulation) -> SaleTaxOut | None:
         loses_exemption=tax_effect.loses_exemption,
         unit_exempt=tax_effect.unit_exempt,
         estimated=tax_effect.estimated,
+        uncertain=month.uncertain,
         partial=result.tax_note is not None,
         darf=money_out(month.darf),
         carried_out=money_out(month.carried_out),
@@ -713,6 +742,7 @@ class IrpfOut(BaseModel):
     jcp_moved: list[JcpMovedOut]
     high_income: HighIncomeOut
     lending: LendingIncomeOut | None = None
+    cost_gaps: list[CostGapOut]
 
 
 # Dúvida 23 (decidida em 21/12/2026, o dono delegou; caso aluguel-001): a ficha vem da B3,
@@ -893,6 +923,7 @@ def _irpf_out(report: irpf_cases.IrpfReport) -> IrpfOut:
         ],
         high_income=_high_income_out(report.high_income),
         lending=_lending_out(report.lending),
+        cost_gaps=cost_gaps_out(report.gaps),
     )
 
 

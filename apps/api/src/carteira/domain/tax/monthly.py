@@ -24,6 +24,10 @@ Mecânica (fontes em `rules.py` e nos casos de `docs/fiscal/casos/`):
 Day trade: as alienações em day trade de ações contam no limite de R$ 20 mil (lado
 seguro: o limite fica mais perto), mas o ganho delas nunca é isento (art. 65, § 15). O
 mês com day trade fica marcado para conferir com a nota (dúvida 5).
+
+Custo incompleto (caso custos-002): a venda sem todo o custo conta o que falta como zero
+(Lei 7.713/1988, art. 16, § 4º), e o resultado muda quando a compra entrar. O mês dela e os
+seguintes que usam o mesmo prejuízo ou o DARF pequeno dele ficam `uncertain`.
 """
 
 from collections import defaultdict
@@ -60,6 +64,13 @@ _CENT = Decimal("0.01")
 SETTLEMENT_SPILL_DAYS = 7
 BRL = Currency.BRL
 ZERO = Money.zero(BRL)
+# Grupos que uma venda sem todo o custo deixa em dúvida. A compra que falta pode ser do
+# mesmo dia (day trade): as operações comuns e o day trade andam juntos.
+_DOUBTS: Mapping[TaxPool, frozenset[TaxPool]] = {
+    TaxPool.COMMON: frozenset({TaxPool.COMMON, TaxPool.DAY_TRADE}),
+    TaxPool.DAY_TRADE: frozenset({TaxPool.COMMON, TaxPool.DAY_TRADE}),
+    TaxPool.FII: frozenset({TaxPool.FII}),
+}
 
 
 # Arredondamento em centavos: nenhuma fonte oficial define o modo (dúvida 16). Do lado
@@ -97,7 +108,8 @@ class TaxableSale:
     gross: Money
     profit: Money
     settlement_date: bool = False  # data do extrato (liquidação), não do pregão
-    cost_pending: bool = False  # preço médio com bonificação sem custo informado
+    # Falta parte do custo: ação recebida sem custo informado ou venda aceita sem a compra.
+    cost_pending: bool = False
     # Unit (certificado de depósito de ações): entra como ação, mas a Receita não tem
     # posição oficial sobre a isenção (docs/fiscal/duvidas.md).
     is_unit: bool = False
@@ -162,7 +174,10 @@ class MonthTax:
     darf_code: str
     due_date: date | None
     estimated: bool  # alguma venda pode ter a data da liquidação
-    cost_pending: bool  # algum resultado usa preço médio com custo a informar
+    cost_pending: bool  # alguma venda do mês tem o custo incompleto
+    # O imposto pode mudar quando o custo entrar: o próprio mês, ou o prejuízo ou o DARF
+    # pequeno que veio de um mês com venda de custo incompleto (caso custos-002).
+    uncertain: bool
     units_exempt: bool  # mês isento com venda de unit: conferir com um contador
     day_trade: bool  # tem day trade: conferir com a nota (corretora e ordem dos negócios)
     sales: tuple[TaxableSale, ...]
@@ -189,16 +204,26 @@ def monthly_tax(
     if any(loss.amount < 0 or loss.currency is not BRL for loss in losses.values()):
         raise InvalidTransactionError("Prejuízo a compensar deve ser positivo e em reais.")
     withholding_left, carried = ZERO, ZERO
+    doubtful: set[TaxPool] = set()
+    carried_doubt = False
     result: list[MonthTax] = []
     for month in sorted(by_month):
         if result and result[-1].month.year != month.year:
             withholding_left = ZERO  # saldo de IRRF não passa de um ano para o outro
         items = tuple(sorted(by_month[month], key=_sale_order))
+        doubtful.update(*(_DOUBTS[item.pool] for item in items if item.cost_pending))
         month_tax = _month(
-            month, items, losses, withholding_left, carried, estimated=month in estimated
+            month,
+            items,
+            losses,
+            withholding_left,
+            carried,
+            estimated=month in estimated,
+            uncertain=carried_doubt or any(item.pool in doubtful for item in items),
         )
         losses = {pool: month_tax.pools[pool].loss_after for pool in TaxPool}
         withholding_left, carried = month_tax.withholding_left, month_tax.carried_out
+        carried_doubt = month_tax.uncertain and carried.amount > 0
         result.append(month_tax)
     return result
 
@@ -226,6 +251,7 @@ def _month(
     carried_in: Money,
     *,
     estimated: bool,
+    uncertain: bool,
 ) -> MonthTax:
     day = month.first_day()
     limit = Money(in_force(STOCK_EXEMPTION_LIMIT, day), BRL)
@@ -266,6 +292,7 @@ def _month(
         due_date=last_business_day(month.next()) if payable else None,
         estimated=estimated,
         cost_pending=any(i.cost_pending for i in items),
+        uncertain=uncertain,
         units_exempt=exempt and any(i.is_unit for i in items if i.kind is SaleKind.STOCK),
         day_trade=any(i.day_trade for i in items),
         sales=items,

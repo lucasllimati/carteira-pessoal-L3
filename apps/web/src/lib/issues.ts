@@ -78,6 +78,11 @@ const RANK: Record<PortfolioIssue["kind"], number> = {
   income_quantity_mismatch: 7,
 };
 
+/** Avisos que fazem o patrimônio ou o resultado parecer errado: os únicos na Visão geral. */
+export function changesTotals(issue: PortfolioIssue): boolean {
+  return ["sale_shortfall", "value_outlier", "price_outlier"].includes(issue.kind);
+}
+
 /** Os que mudam o preço médio primeiro, depois os de valor e de preço; dentro de cada, pelo código. */
 export function sortIssues(items: readonly PortfolioIssue[]): PortfolioIssue[] {
   return [...items].sort(

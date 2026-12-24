@@ -8,7 +8,9 @@
   (o novo e o antigo; os ativos não interferem entre si): se uma venda posterior ficar maior
   que a posição, o erro sobe e nada é gravado. Com `accept_shortfall` (a pessoa viu o aviso e
   quis lançar assim mesmo), a venda fica marcada e a central de inconsistências cobra a
-  compra que falta; editar o lançamento depois não tira a marca.
+  compra que falta. A marca é a escolha dela para aquele ativo, não o estado: editar a venda
+  ou apagar de novo a compra que faltava não pede outra confirmação (o aviso volta), mas
+  trocar o ativo da venda pede.
 - Corretora (`institution`): texto livre curto, sem número de conta (PII); não identifica o
   negócio nem entra em conta nenhuma. `set_broker` põe a mesma em vários de uma vez.
 - Auditoria: ação + ticker e tipo (sem valores).
@@ -27,7 +29,7 @@ from carteira.adapters.persistence.repositories import (
 )
 from carteira.application.asset_settings import forget_orphans
 from carteira.application.dedupe import first_free_key, free_keys, trade_fields
-from carteira.application.holdings import clean_text, looks_like_account
+from carteira.application.holdings import clean_text
 from carteira.application.limits import (
     MAX_IMPORT_EXCLUSIONS_PER_USER,
     MAX_TRADES_PER_USER,
@@ -37,7 +39,7 @@ from carteira.application.limits import (
 from carteira.application.revalidate import revalidate
 from carteira.application.ticker_aliases import renamed
 from carteira.core import plural
-from carteira.domain.brokers import typed_broker
+from carteira.domain.brokers import has_account_number, typed_broker
 from carteira.domain.errors import DomainError, InvalidTransactionError
 from carteira.domain.ledger import Trade, TradeSide
 from carteira.domain.money import Money
@@ -111,7 +113,7 @@ def _revalidate(
 def clean_broker(raw: str | None) -> str | None:
     """O nome da corretora digitado, limpo; recusa agência, conta, CPF e números longos."""
     text = clean_text(raw or "", "Corretora", MAX_BROKER)
-    if looks_like_account(text):
+    if has_account_number(text):
         raise InvalidTransactionError(
             "Escreva só o nome da corretora, sem número de conta, agência ou CPF."
         )
@@ -152,9 +154,11 @@ def _original(row: TradeRow, trade: Trade, mapping: Mapping[str, str]) -> Trade:
     return replace(trade, ticker=row.ticker_before or row.ticker)
 
 
-def _still_accepted(row: TradeRow, trade: Trade) -> Trade:
-    """A venda aceita maior que a posição segue aceita depois de editada; compra nunca é."""
-    accepted = row.is_shortfall_accepted and trade.side is TradeSide.SELL
+def _still_accepted(row: TradeRow, trade: Trade, mapping: Mapping[str, str]) -> Trade:
+    """A venda aceita maior que a posição segue aceita depois de editada, no mesmo ativo;
+    compra nunca é."""
+    same = resolve(mapping, trade.ticker) == row.ticker
+    accepted = row.is_shortfall_accepted and same and trade.side is TradeSide.SELL
     return replace(trade, accepts_shortfall=accepted)
 
 
@@ -197,7 +201,9 @@ def change_rows(
     com o código original de cada linha.
     """
     mapping = repo.ticker_aliases(user_id)
-    rows = [(row, _original(row, _still_accepted(row, trade), mapping)) for row, trade in edits]
+    rows = [
+        (row, _original(row, _still_accepted(row, trade, mapping), mapping)) for row, trade in edits
+    ]
     changed = [row.id for row, trade in rows if not _same_operation(row, trade)]
     manual = [(row, trade) for row, trade in rows if row.import_id is None]
     repo.release_keys(user_id, [row for row, _ in manual])

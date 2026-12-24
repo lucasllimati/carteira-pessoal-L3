@@ -18,6 +18,7 @@ const TAX: SaleSimulationTax = {
   exempt: true,
   unit_exempt: false,
   estimated: false,
+  uncertain: false,
   partial: false,
   darf: "0.00",
   carried_out: "0.00",
@@ -121,6 +122,13 @@ describe("saleTaxNotes", () => {
       "diminui o imposto do mês",
     );
     expect(notes(sale({ carried_out: "8.50" }))).toContain("abaixo do mínimo");
+  });
+
+  it("says when the tax depends on another sale without its cost", () => {
+    expect(notes(sale({ uncertain: true }))).toContain("outra venda com o custo incompleto");
+    expect(notes(sale({}))).not.toContain("custo incompleto");
+    // O custo desta venda já tem o próprio aviso.
+    expect(notes(sale({ uncertain: true }, { cost_pending: true }))).not.toContain("outra venda");
   });
 
   it("does not blame a loss when the sale has a profit", () => {

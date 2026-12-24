@@ -25,7 +25,8 @@ Regras:
 - Exterior (dólar), compra e venda no mesmo dia: não é day trade (a Lei 14.754/2023 não
   separa). A venda sai primeiro do que já havia em carteira, pelo preço médio; o que
   passar disso sai das compras do dia, pelo custo médio delas; o resto das compras entra
-  na posição. Também não depende da ordem de importação (caso exterior-003, dúvida 33).
+  na posição. O resultado do dia e a posição não dependem da ordem de importação: com duas
+  vendas no dia, ela só decide qual leva cada parte do custo (caso exterior-003, dúvida 33).
   `abroad=True` vale para o ledger do exterior já convertido em reais.
 - Moedas misturadas no mesmo dia são recusadas (`UnsupportedOperationError`).
 - Posição zerada sai das posições abertas. Venda maior que a posição é recusada, menos a

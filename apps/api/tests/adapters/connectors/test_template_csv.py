@@ -2,6 +2,9 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
+import pytest
+
+from carteira.adapters.connectors.template_csv import parser
 from carteira.adapters.connectors.template_csv.parser import TEMPLATE_HEADER, parse_template_csv
 from carteira.domain.ledger import TradeSide
 from carteira.domain.money import Currency
@@ -121,6 +124,28 @@ def test_the_broker_column_is_optional_and_kept_as_typed() -> None:
 
     assert result.errors == []
     assert [trade.institution for trade in result.trades] == ["Avenue", "XP conjunta", None]
+
+
+@pytest.mark.parametrize("broker", ["Alfa ag 0001 cc 12", "XP 1234567", f"{'A' * 79} 1234567"])
+def test_a_broker_with_an_account_number_is_left_out(broker: str) -> None:
+    """O número não é gravado nem quando fica depois do corte de 80 caracteres."""
+    result = parse_template_csv(
+        csv("data;ticker;operacao;quantidade;preco;corretora", f"10/01/2026;ITSA4;C;1;10;{broker}")
+    )
+
+    assert result.errors == []
+    assert [trade.institution for trade in result.trades] == [None]
+
+
+def test_row_limit_stops_reading(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(parser, "MAX_ROWS", 2)
+    lines = [f"1{day}/01/2026;ITSA4;C;1;10" for day in range(4)]
+
+    result = parse_template_csv(csv("data;ticker;operacao;quantidade;preco", *lines))
+
+    assert len(result.trades) == 2
+    assert result.errors[-1].line == 0
+    assert "arquivos menores" in result.errors[-1].message
 
 
 def test_template_header_is_parseable() -> None:

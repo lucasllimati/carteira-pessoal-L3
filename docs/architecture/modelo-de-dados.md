@@ -198,7 +198,7 @@ Ledger de compras e vendas: a fonte da verdade. Posição, preço médio e resul
 | currency | VARCHAR(3) | não | P3 | `BRL` ou `USD` (check desde a 0046) |
 | dedupe_key | VARCHAR(64) | não | P3 | SHA-256 de data, ticker, lado, quantidade, preço, custos, moeda e ordem de ocorrência no arquivo |
 | is_settlement_date | BOOLEAN | não | P3 | `true` quando a data é a da liquidação (extrato de Movimentação), não a do pregão: o mês do IR fica como estimativa. Padrão `false`; a importação do extrato marca e a correção da data por outra fonte (`retime_trade`) desmarca. Desde a 0008 (backfill: o que veio do extrato) |
-| institution | VARCHAR(80) | sim | P2 | Corretora ou banco, só para a pessoa se achar: texto dela ou a coluna "Instituição" dos arquivos da B3 (nome curto quando conhecido); número de conta é recusado. Não entra em posição, preço médio, imposto nem na `dedupe_key`. Desde a 0064 |
+| institution | VARCHAR(80) | sim | P2 | Corretora ou banco, só para a pessoa se achar: texto dela ou a coluna "Instituição" dos arquivos da B3 (nome curto quando conhecido); mais de 3 algarismos no texto todo é recusado (parece número de conta). Não entra em posição, preço médio, imposto nem na `dedupe_key`. Desde a 0064 |
 | is_shortfall_accepted | BOOLEAN | não | P3 | `true` na venda que a pessoa gravou mesmo maior que a posição, para corrigir depois (check: só em venda); a central de inconsistências avisa até fechar. Padrão `false`. Desde a 0064 |
 
 - **Únicos:** `uq_trades__portfolio_id_dedupe_key` (idempotência) e `uq_trades__portfolio_id_id` (alvo da FK das taxas de nota, desde a 0029)

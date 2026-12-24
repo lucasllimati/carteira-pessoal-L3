@@ -6,23 +6,21 @@ import { useCallback } from "react";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
-import { describeIssue, sortIssues } from "@/lib/issues";
+import { changesTotals, describeIssue, sortIssues } from "@/lib/issues";
 import { count } from "@/lib/plural";
 import { whenFree } from "@/lib/when-free";
 
 /**
- * Lançamento com valor ou preço estranho, em uma linha: é o que faz o patrimônio da Visão
- * geral parecer errado. Só esses dois tipos; o resto fica na central (Posições e Compras e
- * vendas). Falha ou nada a dizer: some (a central mostra o erro).
+ * Lançamento com valor ou preço estranho e venda maior que a posição, em uma linha: é o que
+ * faz os totais da Visão geral parecerem errados (`changesTotals`). O resto fica na central
+ * (Posições e Compras e vendas). Falha ou nada a dizer: some (a central mostra o erro).
  */
 export function IssuesNotice() {
   const { quotes, hidden } = usePortfolio();
   const load = useCallback(() => whenFree(() => api.getPortfolioIssues(quotes)), [quotes]);
   const issues = useResource(load);
   if (issues.state.kind !== "ready") return null;
-  const odd = sortIssues(issues.state.data.items).filter(
-    (i) => i.kind === "value_outlier" || i.kind === "price_outlier",
-  );
+  const odd = sortIssues(issues.state.data.items).filter(changesTotals);
   if (odd.length === 0) return null;
   return (
     <section

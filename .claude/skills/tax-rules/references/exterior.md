@@ -33,6 +33,7 @@ Implementado em `apps/api/src/carteira/domain/tax/foreign.py` (casos `docs/fisca
 - **Compra e venda no mesmo dia:**
   - não há day trade no exterior: 15% no ajuste anual como qualquer venda;
   - a venda sai primeiro do que já havia e só depois das compras do dia, pelo custo médio delas (caso exterior-003).
+  - a média ponderada dos custos por espécie é a regra geral ([Lei 7.713/1988](https://www2.camara.leg.br/legin/fed/lei/1988/lei-7713-22-dezembro-1988-372153-publicacaooriginal-1-pl.html), art. 16, § 2º), que não diz a ordem dentro do dia;
   - Status: **decisão do app, sem fonte** (dúvida 33, falta o dono confirmar).
 
 ## Bens e Direitos

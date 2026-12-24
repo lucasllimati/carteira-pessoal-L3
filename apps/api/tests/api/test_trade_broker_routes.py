@@ -105,7 +105,9 @@ def test_the_typed_broker_is_cleaned_and_shown(api: TestClient) -> None:
     assert {row["institution"] for row in exported} == {"XP", "Corretora da Ana", None}
 
 
-@pytest.mark.parametrize("text", ["XP conta 12345-6", "Rico 123.456.789-00", "X" * 81])
+@pytest.mark.parametrize(
+    "text", ["XP conta 12345-6", "Rico 123.456.789-00", "XP 1234567", "Rico ag 0001", "X" * 81]
+)
 def test_an_account_number_or_a_long_text_is_refused(api: TestClient, text: str) -> None:
     sign_up(api)
 
@@ -211,8 +213,45 @@ def test_the_batch_needs_login_the_web_header_and_a_list(api: TestClient) -> Non
     assert api.put("/trades/institution", json=body).status_code == 403
     empty = {"trade_ids": [], "institution": "XP"}
     assert api.put("/trades/institution", json=empty, headers=WEB).status_code == 422
-    account = {"trade_ids": [create(api)], "institution": "conta 12345-6"}
+    mine = create(api)
+    account = {"trade_ids": [mine], "institution": "XP 1234567"}
     assert api.put("/trades/institution", json=account, headers=WEB).status_code == 422
+    too_many = {"trade_ids": [str(uuid.uuid4()) for _ in range(5_001)], "institution": "XP"}
+    assert api.put("/trades/institution", json=too_many, headers=WEB).status_code == 422
+    twice = {"trade_ids": [mine, mine], "institution": "XP"}
+    assert api.put("/trades/institution", json=twice, headers=WEB).json() == {"updated": 1}
+
+
+def test_the_batch_stays_in_the_portfolio_in_use(api: TestClient) -> None:
+    sign_up(api)
+    mine = create(api)
+    created = api.post("/portfolios", json={"name": "Carteira 2"}, headers=WEB).json()["id"]
+    second = {**WEB, "x-carteira-portfolio": str(created)}
+
+    body = {"trade_ids": [mine], "institution": "XP"}
+    assert api.put("/trades/institution", json=body, headers=second).status_code == 404
+    assert trades(api)[mine]["institution"] is None
+
+
+def test_the_same_file_of_another_person_or_portfolio_fills_nothing_here(api: TestClient) -> None:
+    sign_up(api, "ana@example.com")
+    content = statement(XP)
+    send(api, content)
+    [mine] = trades(api)
+    clear = {"trade_ids": [mine], "institution": None}
+    assert api.put("/trades/institution", json=clear, headers=WEB).is_success
+    created = api.post("/portfolios", json={"name": "Carteira 2"}, headers=WEB).json()["id"]
+    second = {**WEB, "x-carteira-portfolio": str(created)}
+
+    file = {"file": ("b3.xlsx", content)}
+    assert api.post("/imports", files=file, headers=second).status_code == 201
+    sign_up(api, "bia@example.com")
+    send(api, content)
+
+    api.cookies.clear()
+    login = {"email": "ana@example.com", "password": PASSWORD}
+    assert api.post("/auth/login", json=login, headers=WEB).status_code == 200
+    assert trades(api)[mine]["institution"] is None
 
 
 def test_the_spreadsheet_keeps_the_broker(api: TestClient) -> None:

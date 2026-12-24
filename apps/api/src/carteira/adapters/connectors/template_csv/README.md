@@ -4,7 +4,7 @@ Planilha simples para lançar qualquer operação, inclusive exterior (Nomad) e 
 
 | Arquivo | Para que serve |
 | --- | --- |
-| `parser.py` | `parse_template_csv(bytes) -> ParseResult` e `TEMPLATE_HEADER`. Detecta o separador pelo cabeçalho, decodifica UTF-8 (com ou sem BOM) ou Latin-1 e converte cada linha em `Trade`. |
+| `parser.py` | `parse_template_csv(bytes) -> ParseResult` e `TEMPLATE_HEADER`. Detecta o separador pelo cabeçalho, decodifica UTF-8 (com ou sem BOM) ou Latin-1 e converte cada linha em `Trade`. Lê até 50 mil linhas (`MAX_ROWS`); o resto do arquivo é ignorado com aviso. |
 
 ## Formato
 

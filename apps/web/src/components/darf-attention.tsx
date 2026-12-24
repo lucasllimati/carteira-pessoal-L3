@@ -117,7 +117,9 @@ export function DarfAlertCard() {
   if (!attention || (attention.upcoming.length === 0 && attention.past.length === 0)) return null;
   const next = attention.upcoming[0];
   const overdue = attention.past;
-  const estimated = [...overdue, ...(next ? [next] : [])].some((m) => m.estimated);
+  const shown = [...overdue, ...(next ? [next] : [])];
+  const estimated = shown.some((m) => m.estimated);
+  const uncertain = shown.some((m) => m.uncertain);
   return (
     <section
       aria-labelledby="darf-alerta"
@@ -148,6 +150,12 @@ export function DarfAlertCard() {
           <p>
             Se já pagou, marque como pago; se não, emita a guia no <SicalcLink />, que já soma multa
             e juros.
+          </p>
+        )}
+        {uncertain && (
+          <p>
+            <strong>O valor pode mudar:</strong> falta o custo de alguma venda. Veja qual e corrija
+            antes de pagar.
           </p>
         )}
         {estimated && (

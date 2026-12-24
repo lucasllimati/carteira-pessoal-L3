@@ -17,6 +17,7 @@ Um arquivo por caso: fonte, vigência, entrada, cálculo e resultado esperado. C
 | `bdr-001-tributado-como-operacao-comum.md` | BDR paga 15% sem a isenção das ações |
 | `direitos-001-venda-de-direitos.md` | Venda de direito de subscrição: 15% nas operações comuns, sem isenção e fora do limite das ações; custo zero do recebido |
 | `custos-001-rateio-nota.md` | Custos da nota de corretagem repartidos pelo valor de cada operação, fechando no centavo |
+| `custos-002-venda-com-custo-incompleto.md` | Venda com parte do custo faltando: a parte que falta conta como zero, e o app avisa antes de pagar ou declarar |
 | `darf-001-valor-minimo.md` | DARF abaixo de R$ 10 soma-se ao dos meses seguintes |
 | `irrf-001-sobra-no-ano.md` | IRRF que sobra num mês abate os meses seguintes do ano |
 | `irrf-002-nao-passa-do-ano.md` | Saldo de IRRF no fim do ano vai para a declaração |
