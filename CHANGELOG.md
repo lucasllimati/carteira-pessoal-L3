@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.116.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.116.0...v1.116.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **tax:** marcar "a conferir" também as vendas anteriores do ativo ([d505dd5](https://github.com/lucasllimati/carteira-pessoal-L3/commit/d505dd5096b4ddaf0a60f93a3f876217c56e6456))
+
 ## [1.116.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.115.0...v1.116.0) (2026-12-24)
 
 
