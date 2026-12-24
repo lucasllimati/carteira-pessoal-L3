@@ -23,6 +23,9 @@
 - Também entrega os proventos por ação na data-ex (`dividends`, porta
   `DividendHistoryProvider`), para conferir os lançados; mesmo executor do histórico,
   limites e falha guardada por ativo (lista própria).
+- Também entrega os desdobramentos e bonificações (`splits`, porta `SplitHistoryProvider`,
+  ADR 0031), com os mesmos limites e barras mensais (só os eventos interessam). O pedido
+  é sempre desde 2000, igual para todos, e a resposta boa serve por 1 hora.
 - Endpoint não oficial: pode mudar sem aviso; fica atrás das portas.
 """
 
@@ -37,13 +40,18 @@ from concurrent.futures import FIRST_EXCEPTION, Future, ThreadPoolExecutor, wait
 from datetime import UTC, date, datetime, timedelta
 from datetime import time as day_time
 from decimal import ROUND_HALF_EVEN, Decimal, localcontext
+from fractions import Fraction
 from http.cookiejar import CookieJar, DefaultCookiePolicy
 from threading import Lock
 from urllib.parse import quote as url_quote
 
 import httpx
 
-from carteira.adapters.market_data.yahoo_history import parse_closes, parse_dividends
+from carteira.adapters.market_data.yahoo_history import (
+    parse_closes,
+    parse_dividends,
+    parse_splits,
+)
 from carteira.domain.asset_name import display_name
 from carteira.domain.market import Quote
 from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency, Money
@@ -69,6 +77,8 @@ MAX_HISTORY_BYTES = 4_000_000
 # Ativo cujo histórico falhou (rede, 429, resposta inválida) espera antes de outra
 # tentativa: não martela o provedor nem toma os lugares dos outros ativos.
 HISTORY_FAILURE_TTL_SECONDS = 900.0
+# Desdobramento é raro e a busca é por clique: repetir não pede de novo os mesmos ativos.
+SPLITS_TTL_SECONDS = 3600.0
 MAX_PRICE = Decimal(10) ** 9
 # Escala do preço no banco (NUMERIC(20, 8)): abaixo disso a cotação é tratada como inválida.
 MIN_PRICE = Decimal("0.00000001")
@@ -228,6 +238,10 @@ class YahooQuoteProvider:
         self._market_executor = ThreadPoolExecutor(max_workers=MAX_PARALLEL_MARKET)
         self._history_failed: dict[tuple[str, Currency], float] = {}
         self._dividends_failed: dict[tuple[str, Currency], float] = {}
+        self._splits_failed: dict[tuple[str, Currency], float] = {}
+        self._splits_cache: OrderedDict[
+            tuple[str, Currency], tuple[float, list[tuple[date, Fraction]]]
+        ] = OrderedDict()
         # Chave (tipo, nome, moeda): ticker da carteira e símbolo de mercado não se misturam.
         self._cache: OrderedDict[_CacheKey, tuple[float, Quote | None]] = OrderedDict()
         self._lock = Lock()
@@ -276,6 +290,27 @@ class YahooQuoteProvider:
         self, requests: Mapping[str, tuple[Currency, date, date]]
     ) -> dict[str, list[tuple[date, Decimal]] | None]:
         return self._batch(requests, self._dividends_one, self._dividends_failed)
+
+    def splits(
+        self, assets: Mapping[str, Currency]
+    ) -> dict[str, list[tuple[date, Fraction]] | None]:
+        now = time.monotonic()
+        with self._lock:
+            kept = {t: self._splits_cache.get((t, currency)) for t, currency in assets.items()}
+        fresh = {t: hit[1] for t, hit in kept.items() if hit and now - hit[0] < SPLITS_TTL_SECONDS}
+        since, today = EARLIEST_QUOTE.date(), datetime.now(tz=UTC).date()
+        found = self._batch(
+            {t: (currency, since, today) for t, currency in assets.items() if t not in fresh},
+            self._splits_one,
+            self._splits_failed,
+        )
+        with self._lock:
+            for ticker, events in found.items():
+                if events is not None:
+                    self._splits_cache[(ticker, assets[ticker])] = (now, events)
+            while len(self._splits_cache) > CACHE_MAX_ENTRIES:
+                self._splits_cache.popitem(last=False)
+        return {**fresh, **found}
 
     def _batch[T](
         self,
@@ -352,6 +387,34 @@ class YahooQuoteProvider:
             raise  # prazo da tela, não falha do ativo
         except Exception as exc:  # borda com terceiro: qualquer resposta estranha = falha
             logger.debug("dividends failed for %s: %s", ticker, type(exc).__name__)
+            return None
+
+    def _splits_one(
+        self, ticker: str, currency: Currency, start: date, end: date, deadline: float
+    ) -> list[tuple[date, Fraction]] | None:
+        if crypto_base(ticker) is not None:
+            return []
+        params = {
+            "period1": str(_epoch(start - timedelta(days=1))),
+            "period2": str(_epoch(end + timedelta(days=2))),
+            "interval": "1mo",
+            "events": "split",
+        }
+        try:
+            body = self._download(
+                BASE_URL + url_quote(_ticker_symbol(ticker, currency), safe=""),
+                deadline,
+                params,
+                not_found_empty=True,
+                limit=MAX_HISTORY_BYTES,
+            )
+            if body is None:
+                return None
+            return [] if body == b"" else parse_splits(body, currency, start, end)
+        except _DeadlineError:
+            raise  # prazo da tela, não falha do ativo
+        except Exception as exc:  # borda com terceiro: qualquer resposta estranha = falha
+            logger.debug("splits failed for %s: %s", ticker, type(exc).__name__)
             return None
 
     def _history_one(

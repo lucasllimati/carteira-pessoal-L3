@@ -14,6 +14,8 @@ CSV e os lançamentos manuais trazem a data do **pregão**. Regras:
    para avisar a pessoa em vez de gravar calado.
 5. O negócio que uma nota de corretagem criou (ADR 0028) já tem o pregão: um negócio novo
    (Negociação, CSV) igual a ele, no mesmo dia, é o mesmo e não entra de novo.
+6. Desdobro, grupamento ou bonificação do extrato que a pessoa já lançou (`stated_events`,
+   ADR 0031): o extrato traz a data do crédito e a fração, e não entra de novo.
 """
 
 from bisect import bisect_left
@@ -24,8 +26,9 @@ from datetime import date, timedelta
 from decimal import Decimal, localcontext
 
 from carteira.adapters.persistence.repositories import NOTE_SOURCE
-from carteira.domain.ledger import Trade, TradeSide
+from carteira.domain.ledger import CorporateEvent, CorporateEventKind, Trade, TradeSide
 from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT
+from carteira.domain.portfolio.event_search import CREDIT_DELAY, grows, same_event
 
 MOVIMENTACAO = "b3_movimentacao"
 SETTLEMENT_WINDOW = timedelta(days=7)
@@ -213,3 +216,70 @@ def traded_duplicates(
         if index not in duplicates and same:
             duplicates[index] = same.pop(0)
     return SourceMatch(duplicates=duplicates, near_misses=found.near_misses)
+
+
+@dataclass(frozen=True, slots=True)
+class EventMatch:
+    # Evento do extrato (índice na lista nova) -> evento lançado à mão que já o representa.
+    duplicates: dict[int, int] = field(default_factory=dict)
+    near_misses: int = 0  # mesmo ativo e época, com quantidade diferente: entram os dois
+
+
+def _first_in_window(days: Sequence[tuple[date, int]], credited: date) -> int | None:
+    """A posição do primeiro lançamento (em ordem de data) que pode ser o do crédito."""
+    index = bisect_left(days, (credited - CREDIT_DELAY, -1))
+    if index < len(days) and same_event(days[index][0], credited):
+        return index
+    return None
+
+
+def stated_events(
+    statement: Sequence[CorporateEvent], manual: Sequence[CorporateEvent]
+) -> EventMatch:
+    """Desdobros, grupamentos e bonificações do extrato que a pessoa já lançou à mão (ou pela
+    busca de eventos, ADR 0031) com a data-ex em vez da data do crédito. É o mesmo evento
+    quando as ações inteiras são as mesmas: o extrato traz também a fração do leilão. Com o
+    ativo em mais de uma corretora, o extrato traz uma linha por corretora no mesmo dia e a
+    pessoa costuma ter lançado o total: a soma do dia é tentada antes de cada linha.
+    Índices por ativo, sentido e quantidade e busca binária: um arquivo com milhares de
+    eventos do mesmo ativo continua rápido."""
+    free: defaultdict[tuple[str, bool, int], list[tuple[date, int]]] = defaultdict(list)
+    for i, mine in enumerate(manual):
+        if mine.kind is not CorporateEventKind.SUBSCRIPTION:
+            free[(mine.ticker, grows(mine.kind), int(mine.quantity))].append((mine.event_date, i))
+    for entered in free.values():
+        entered.sort()
+
+    def take(event: CorporateEvent, quantity: Decimal) -> int | None:
+        same = free.get((event.ticker, grows(event.kind), int(quantity)), [])
+        found = _first_in_window(same, event.event_date)
+        return None if found is None else same.pop(found)[1]
+
+    days: defaultdict[tuple[str, CorporateEventKind, date], list[int]] = defaultdict(list)
+    for index, event in enumerate(statement):
+        if event.kind is not CorporateEventKind.SUBSCRIPTION:
+            days[(event.ticker, event.kind, event.event_date)].append(index)
+    duplicates: dict[int, int] = {}
+    left: list[CorporateEvent] = []
+    for lines in days.values():
+        total = sum((statement[i].quantity for i in lines), Decimal(0))
+        whole = take(statement[lines[0]], total) if len(lines) > 1 else None
+        for index in lines:
+            event = statement[index]
+            covered = take(event, event.quantity) if whole is None else whole
+            if covered is None:
+                left.append(event)
+            else:
+                duplicates[index] = covered
+    remaining: defaultdict[tuple[str, bool], list[tuple[date, int]]] = defaultdict(list)
+    for (ticker, up, _), entered in free.items():
+        remaining[(ticker, up)] += entered
+    for entered in remaining.values():
+        entered.sort()
+    near = sum(
+        1
+        for event in left
+        if _first_in_window(remaining.get((event.ticker, grows(event.kind)), []), event.event_date)
+        is not None
+    )
+    return EventMatch(duplicates, near)

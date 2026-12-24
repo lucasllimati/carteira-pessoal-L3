@@ -1,8 +1,14 @@
 from datetime import date
 from decimal import Decimal
+from time import perf_counter
 
-from carteira.application.reconcile import settled_duplicates, traded_duplicates
-from carteira.domain.ledger import Trade, TradeSide
+from carteira.application.reconcile import (
+    EventMatch,
+    settled_duplicates,
+    stated_events,
+    traded_duplicates,
+)
+from carteira.domain.ledger import CorporateEvent, CorporateEventKind, Trade, TradeSide
 from carteira.domain.money import Currency, Money
 
 
@@ -80,3 +86,67 @@ def test_trades_of_the_day_that_sum_a_saved_settlement_are_all_duplicates() -> N
     )
 
     assert match.duplicates == {0: 0, 1: 0}
+
+
+def _event(
+    day: date, quantity: str, kind: CorporateEventKind = CorporateEventKind.BONUS, **changes: str
+) -> CorporateEvent:
+    return CorporateEvent(
+        day, changes.get("ticker", "ITSA4"), kind, Decimal(quantity), Currency.BRL
+    )
+
+
+def test_a_statement_event_already_entered_by_hand_is_the_same_one() -> None:
+    """À mão vai a data-ex e as inteiras; o extrato traz o crédito, dias depois, e a fração."""
+    manual = [_event(date(2024, 12, 3), "3"), _event(date(2025, 12, 19), "1")]
+    statement = [_event(date(2025, 12, 29), "1.52"), _event(date(2024, 12, 6), "3.65")]
+    assert stated_events(statement, manual) == EventMatch({0: 1, 1: 0}, 0)
+
+
+def test_each_manual_event_covers_one_statement_event() -> None:
+    day = date(2024, 12, 6)
+    found = stated_events([_event(day, "3"), _event(day, "3.2")], [_event(day, "3")])
+    assert found == EventMatch({0: 0}, 0)
+
+
+def test_one_line_per_broker_adds_up_to_the_total_the_person_entered() -> None:
+    """A busca calcula sobre a posição inteira; o extrato traz uma linha por corretora."""
+    day = date(2024, 12, 6)
+    lines = [_event(day, "2.6"), _event(day, "1.05")]
+    assert stated_events(lines, [_event(date(2024, 12, 3), "3")]) == EventMatch({0: 0, 1: 0}, 0)
+    # Uma por corretora também à mão: cada uma com a sua.
+    apart = [_event(date(2024, 12, 3), "1"), _event(date(2024, 12, 3), "2")]
+    assert stated_events(lines, apart) == EventMatch({0: 1, 1: 0}, 0)
+
+
+def test_lines_of_different_kinds_are_not_added_up() -> None:
+    day = date(2024, 12, 6)
+    lines = [_event(day, "2"), _event(day, "1", CorporateEventKind.SPLIT)]
+    found = stated_events(lines, [_event(date(2024, 12, 3), "3")])
+    assert found == EventMatch({}, 2)
+
+
+def test_another_quantity_in_the_same_weeks_is_only_a_warning() -> None:
+    found = stated_events([_event(date(2024, 12, 6), "2")], [_event(date(2024, 12, 3), "3")])
+    assert found == EventMatch({}, 1)
+
+
+def test_other_assets_dates_directions_and_subscriptions_do_not_match() -> None:
+    manual = [_event(date(2024, 12, 3), "3")]
+    subscription, reverse = CorporateEventKind.SUBSCRIPTION, CorporateEventKind.REVERSE_SPLIT
+    for event in (
+        _event(date(2024, 12, 6), "3", ticker="KLBN4"),
+        _event(date(2025, 3, 6), "3"),
+        _event(date(2024, 11, 20), "3"),
+        _event(date(2024, 12, 6), "3", subscription),
+        _event(date(2024, 12, 6), "3", reverse),
+    ):
+        assert stated_events([event], manual) == EventMatch({}, 0)
+
+
+def test_event_matching_stays_fast_on_a_hostile_statement() -> None:
+    same = [_event(date(2024, 12, 3), "3")] * 5000
+    started = perf_counter()
+    assert len(stated_events(same, same).duplicates) == 5000
+    assert len(stated_events([_event(date(2024, 12, 3), "2")] * 5000, same).duplicates) == 0
+    assert perf_counter() - started < 2

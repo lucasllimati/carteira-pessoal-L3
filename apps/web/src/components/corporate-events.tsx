@@ -12,6 +12,7 @@ import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
 import { count } from "@/lib/plural";
 import { deleteAndRefresh } from "@/lib/trade-delete";
 
+import { EventSearch } from "./event-search";
 import { LoadError } from "./load-error";
 import { Modal } from "./modal";
 import { ShowMore } from "./show-more";
@@ -37,7 +38,7 @@ const QUANTITY_HELP: Record<CorporateEventKind, string> = {
 const COST_HELP =
   "Bonificação: o valor por ação que a empresa informa no aviso aos acionistas. Subscrição: o preço pago por ação ou cota.";
 
-/** Eventos da B3 em Lançamentos: lista, custo pendente, cadastro manual e edição. */
+/** Eventos da B3 em Lançamentos: lista, custo pendente, busca do que falta, cadastro manual e edição. */
 export function EventsSection({
   hidden,
   onChanged,
@@ -80,6 +81,8 @@ export function EventsSection({
           Novo evento
         </button>
       </div>
+
+      <EventSearch hidden={hidden} onSaved={changed} />
 
       {events.state.kind === "loading" && (
         <Pulse label="Carregando os eventos…" className="bg-surface h-24 rounded-2xl" />

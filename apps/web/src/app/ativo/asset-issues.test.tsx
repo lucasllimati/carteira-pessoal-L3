@@ -98,6 +98,13 @@ describe("AssetIssues: provento que não bate", () => {
   it("com os valores ocultos, não mostra o formulário", () => {
     expect(render([mismatch("2022-09-30", "i1", null)], true)).not.toContain("Informar a data com");
   });
+
+  it("quantidade a menos também pode ser evento que o extrato não trouxe; a mais, não", () => {
+    const missing = { ...mismatch("2022-09-30", "i1", null), quantity: "105", held: "100" };
+    expect(render([missing])).toContain("Buscar evento que falta");
+    expect(render([mismatch("2022-09-30", "i1", null)])).not.toContain("Buscar evento que falta");
+    expect(render([missing], false, "KNRI13")).not.toContain("Buscar evento que falta");
+  });
 });
 
 describe("AssetIssues: venda maior que a posição", () => {
@@ -106,6 +113,8 @@ describe("AssetIssues: venda maior que a posição", () => {
     expect(html).toContain("Venda maior que a posição. As linhas do histórico");
     expect(html).toContain("Lançar a compra que falta");
     expect(html).toContain("Ver no histórico");
+    // Pode ser uma bonificação que o extrato não trouxe (ADR 0031).
+    expect(html).toContain("Buscar evento que falta");
   });
 
   it("não dá para marcar como certo: a conta só fecha corrigindo", () => {

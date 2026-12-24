@@ -162,7 +162,7 @@ def test_the_export_carries_the_groups(api: TestClient) -> None:
 
     body = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
 
-    assert body["version"] == 46
+    assert body["version"] == 47
     assert body["finance"]["budget_groups"] == [
         {"name": "Casa", "percent": "30.00", "category_ids": [market]}
     ]

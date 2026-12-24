@@ -78,7 +78,17 @@ def known_flags[E: (Trade, CorporateEvent, IncomeEvent)](
     mapping: Mapping[str, str],
     existing: Callable[[Iterable[str]], set[str]],
 ) -> list[bool]:
-    """Para cada entrada, se ela já está gravada. A chave sai dos campos da linha, código
+    """Para cada entrada, se ela já está gravada (ver `known_keys`)."""
+    return [key is not None for key in known_keys(entries, fields_of, mapping, existing)]
+
+
+def known_keys[E: (Trade, CorporateEvent, IncomeEvent)](
+    entries: Sequence[E],
+    fields_of: Callable[[E], tuple[str, ...]],
+    mapping: Mapping[str, str],
+    existing: Callable[[Iterable[str]], set[str]],
+) -> list[str | None]:
+    """Para cada entrada, a chave gravada que a reconhece. A chave sai dos campos da linha, código
     incluído, então a mesma operação tem uma chave por código do mesmo papel: todas são
     conferidas, com a numeração das linhas repetidas contada no código do arquivo. Cada
     chave gravada reconhece uma linha só, então duas linhas iguais com códigos diferentes
@@ -99,13 +109,13 @@ def known_flags[E: (Trade, CorporateEvent, IncomeEvent)](
     for start in range(0, len(wanted), _KEY_BATCH):
         stored |= existing(wanted[start : start + _KEY_BATCH])
     used: set[str] = set()
-    flags: list[bool] = []
+    found: list[str | None] = []
     for keys in options:
         match = next((key for key in keys if key in stored and key not in used), None)
         if match is not None:
             used.add(match)
-        flags.append(match is not None)
-    return flags
+        found.append(match)
+    return found
 
 
 def list_aliases(aliases: TickerAliasRepository, user_id: uuid.UUID) -> list[AliasView]:

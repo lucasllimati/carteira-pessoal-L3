@@ -104,7 +104,9 @@ EXPORT_FORMAT: Final = "carteira-export"
 #      o que foi lançado ou pulado em cada mês).
 # v46: + `trades.institution` (corretora) e `trades.is_shortfall_accepted` (venda lançada
 #      mesmo maior que a posição).
-EXPORT_VERSION: Final = 46
+# v47: + `corporate_events[].typed_quantity`: o que a pessoa tinha lançado antes de o extrato
+#      confirmar o evento.
+EXPORT_VERSION: Final = 47
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -425,6 +427,9 @@ def _holdings_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonVal
                 "quantity": _plain(row.quantity),
                 "unit_cost": _plain(row.unit_cost) if row.unit_cost is not None else None,
                 "currency": row.currency,
+                "typed_quantity": _plain(row.typed_quantity)
+                if row.typed_quantity is not None
+                else None,
                 "created_at": row.created_at.isoformat(),
             }
             for row in data.events.list_rows(user_id)

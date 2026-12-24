@@ -2925,6 +2925,32 @@ class CorporateEventRepository(_PortfolioScoped):
         if key is not None:
             row.dedupe_key = key
 
+    @staticmethod
+    def confirm(row: CorporateEventRow, import_id: uuid.UUID) -> None:
+        """O extrato trouxe um evento que a pessoa lançou: a linha passa a ser do arquivo, e
+        excluir, editar e importar de novo valem como nas outras dele. `typed_quantity`
+        guarda o que ela lançou (ver `give_back`)."""
+        row.typed_quantity = row.quantity
+        row.import_id = import_id
+
+    def confirmed_by(self, user_id: uuid.UUID, import_id: uuid.UUID) -> Sequence[CorporateEventRow]:
+        """Eventos lançados à mão que esta importação confirmou."""
+        return self._session.scalars(
+            select(CorporateEventRow).where(
+                self._owned(CorporateEventRow, user_id),
+                CorporateEventRow.import_id == import_id,
+                CorporateEventRow.typed_quantity.is_not(None),
+            )
+        ).all()
+
+    def give_back(
+        self, row: CorporateEventRow, event: CorporateEvent, *, ticker: str, key: str
+    ) -> None:
+        """Desfeita a importação, o evento volta a ser só da pessoa."""
+        row.import_id = None
+        row.typed_quantity = None
+        self.edit(row, event, ticker=ticker, key=key)
+
     def delete(self, user_id: uuid.UUID, event_id: uuid.UUID) -> None:
         self._session.execute(
             delete(CorporateEventRow).where(

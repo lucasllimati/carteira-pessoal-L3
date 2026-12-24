@@ -152,6 +152,7 @@ export function AssetIssues({
                     Lançar a compra que falta
                   </button>
                 )}
+                {issue.kind === "sale_shortfall" && <SearchEvents />}
                 {id && (
                   <button type="button" onClick={() => onShow(id)} className={LINK}>
                     Ver no histórico
@@ -242,6 +243,7 @@ export function AssetIssues({
                             : "Lançar a venda que falta"}
                         </button>
                       )}
+                      {!rights && missingTrade(run.difference).side === "buy" && <SearchEvents />}
                       {run.issues.every((issue) => issue.fingerprint) && (
                         <button
                           type="button"
@@ -346,6 +348,15 @@ export function AssetIssues({
         )}
       </Modal>
     </section>
+  );
+}
+
+/** Quantidade a menos também vem de bonificação ou desdobro que o extrato não trouxe (ADR 0031). */
+function SearchEvents() {
+  return (
+    <Link href="/lancamentos#eventos" className={LINK}>
+      Buscar evento que falta
+    </Link>
   );
 }
 

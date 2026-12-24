@@ -27,6 +27,7 @@ from typing import Protocol
 
 from carteira.domain.income import IncomeEvent, IncomeKind
 from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency, Money
+from carteira.domain.portfolio.event_search import PublicEvent
 from carteira.domain.tax.rules import JCP_WITHHOLDING, in_force
 
 _CENT = Decimal("0.01")
@@ -57,6 +58,10 @@ class AnnouncementFetch:
     failed: list[str] = field(default_factory=list)
     # Anúncios fora do escopo: amortização, recibos e direitos, sem data de pagamento.
     ignored: int = 0
+    # Desdobros, grupamentos e bonificações da mesma resposta (ADR 0031).
+    events: list[PublicEvent] = field(default_factory=list)
+    # Códigos cujos eventos vieram estranhos: os proventos deles continuam valendo.
+    events_failed: list[str] = field(default_factory=list)
 
 
 class AnnouncementProvider(Protocol):

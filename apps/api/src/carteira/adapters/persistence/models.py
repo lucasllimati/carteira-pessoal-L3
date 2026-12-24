@@ -1292,6 +1292,9 @@ class CorporateEventRow(_Timestamps, Base):
 
     `unit_cost` nulo em bonificação/subscrição = custo pendente (a B3 não informa);
     a pessoa pode completar mesmo em evento importado.
+
+    `typed_quantity`: a pessoa lançou o evento à mão e esta importação o confirmou; é a
+    quantidade que ela tinha lançado, para desfazer a importação devolver (ADR 0031).
     """
 
     __tablename__ = "corporate_events"
@@ -1315,6 +1318,10 @@ class CorporateEventRow(_Timestamps, Base):
         ),
         CheckConstraint(f"kind IN {_EVENT_KINDS}", name="kind_valid"),
         CheckConstraint(f"currency IN {_CURRENCIES}", name="currency_valid"),
+        CheckConstraint(
+            "typed_quantity IS NULL OR (typed_quantity > 0 AND import_id IS NOT NULL)",
+            name="typed_quantity_confirmed",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
@@ -1331,6 +1338,7 @@ class CorporateEventRow(_Timestamps, Base):
     unit_cost: Mapped[Decimal | None] = mapped_column(Numeric(20, 8))
     currency: Mapped[str] = mapped_column(String(3))
     dedupe_key: Mapped[str] = mapped_column(String(64))
+    typed_quantity: Mapped[Decimal | None] = mapped_column(Numeric(28, 10))
 
 
 class HoldingRow(_Timestamps, Base):

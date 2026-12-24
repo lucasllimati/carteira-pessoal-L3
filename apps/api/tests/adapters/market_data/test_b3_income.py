@@ -5,12 +5,14 @@ import base64
 import json
 from datetime import date
 from decimal import Decimal
+from fractions import Fraction
 
 import httpx
 import pytest
 
 from carteira.adapters.market_data.b3_income import B3IncomeProvider
 from carteira.domain.income import IncomeKind
+from carteira.domain.income_auto import AnnouncementFetch
 
 
 def item(
@@ -378,3 +380,90 @@ def test_a_code_left_out_by_the_deadline_is_not_kept_as_a_failure() -> None:
 
     assert first.failed == again.failed == ["ABCD"]
     assert len(seen) == 2
+
+
+# --- desdobros, grupamentos e bonificações (ADR 0031) ---------------------------------
+
+
+def stock(isin: str, label: str, factor: str, com: str, *, issued: str | None = None) -> object:
+    return {
+        "assetIssued": isin if issued is None else issued,
+        "isinCode": isin,
+        "label": label,
+        "factor": factor,
+        "lastDatePrior": com,
+        "approvedOn": "01/12/2025",
+        "remarks": "",
+    }
+
+
+def events_of(*items: object) -> AnnouncementFetch:
+    company = [{**COMPANY[0], "stockDividends": list(items)}]
+    b3, _ = provider(lambda request: httpx.Response(200, json=company))
+    return b3.announcements(companies=["ABCD"], funds=[])
+
+
+def test_stock_events_come_with_the_ratio_and_the_ex_date() -> None:
+    fetched = events_of(
+        stock("BRABCDACNPR1", "BONIFICACAO", "2,00000000000", "18/12/2025"),
+        stock("BRABCDACNPR1", "DESDOBRAMENTO", "900,00000000000", "19/12/2025"),
+        stock("BRABCDACNOR4", "GRUPAMENTO", "0,10000000000", "24/05/2024"),
+    )
+    assert [(e.ticker, e.ex_date, e.ratio, e.kind.value, e.sure) for e in fetched.events] == [
+        ("ABCD4", date(2025, 12, 19), Fraction("1.02"), "bonus", True),
+        ("ABCD4", date(2025, 12, 22), Fraction(10), "split", True),  # sexta → segunda
+        ("ABCD3", date(2024, 5, 27), Fraction(1, 10), "reverse_split", True),
+    ]
+    assert fetched.events_failed == []
+
+
+def test_a_factor_with_a_thousands_dot_is_read() -> None:
+    """Grupamento e desdobro do mesmo dia: 50 viram 1 e 1 vira 50 (4.900% a mais)."""
+    fetched = events_of(
+        stock("BRABCDACNPR1", "DESDOBRAMENTO", "4.900,00000000000", "08/06/2009"),
+        stock("BRABCDACNPR1", "GRUPAMENTO", "0,02000000000", "08/06/2009"),
+    )
+    assert fetched.events_failed == []
+    assert [(e.kind.value, e.ratio) for e in fetched.events] == [
+        ("split", Fraction(50)),
+        ("reverse_split", Fraction(1, 50)),
+    ]
+
+
+def test_events_that_do_not_change_this_asset_are_left_out() -> None:
+    fetched = events_of(
+        stock("BRABCDACNOR4", "BONIFICACAO", "25,0", "22/03/2002", issued="BRABCDACNPR1"),
+        stock("BRABCDR14OR8", "RESG TOTAL RV", "100,0", "06/07/2012", issued=""),
+        stock("BRABCDA0NOR9", "BONIFICACAO", "20,0", "17/06/1996", issued=""),
+    )
+    assert (fetched.events, fetched.events_failed, fetched.failed) == ([], [], [])
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        stock("BRABCDACNPR1", "BONIFICACAO", "-2,0", "18/12/2025"),
+        stock("BRABCDACNPR1", "BONIFICACAO", "2,0", "31/02/2025"),
+        stock("BRABCDACNPR1", "DESDOBRAMENTO", "49.00,0", "18/12/2025"),
+        stock("BRABCDACNPR1", "GRUPAMENTO", "10,0", "18/12/2025"),
+        "texto",
+    ],
+)
+def test_a_strange_event_fails_the_events_but_not_the_income(bad: object) -> None:
+    fetched = events_of(bad)
+    assert (fetched.events, fetched.events_failed, fetched.failed) == ([], ["ABCD"], [])
+    assert len(fetched.announcements) == 2
+
+
+def test_too_many_events_of_one_code_are_refused() -> None:
+    """Cada data refaz a posição do ativo: uma resposta com mil delas prenderia a API."""
+    days = [f"{day:02d}/{month:02d}/2024" for month in (1, 3) for day in range(1, 27)]
+    events = [stock("BRABCDACNPR1", "BONIFICACAO", "2,00000000000", day) for day in days]
+    assert len(events_of(*events[:50]).events) == 50
+    refused = events_of(*events[:51])
+    assert (refused.events, refused.events_failed, refused.failed) == ([], ["ABCD"], [])
+
+
+def test_an_old_event_of_the_asset_is_ignored() -> None:
+    fetched = events_of(stock("BRABCDACNPR1", "BONIFICACAO", "20,0", "17/06/1996"))
+    assert (fetched.events, fetched.events_failed) == ([], [])

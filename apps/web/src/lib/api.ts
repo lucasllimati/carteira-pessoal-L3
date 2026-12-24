@@ -2303,6 +2303,31 @@ export const setEventCost = (id: string, unitCost: string | null) =>
     body: JSON.stringify({ unit_cost: unitCost }),
     headers: { "Content-Type": "application/json" },
   });
+/** Evento público que falta na carteira (ADR 0031); nada foi gravado. */
+export type MissingEvent = {
+  ticker: string;
+  ex_date: string;
+  kind: "split" | "reverse_split" | "bonus";
+  /** O tipo veio da B3; senão, é um palpite pela proporção. */
+  sure: boolean;
+  currency: CurrencyCode;
+  /** Posição na véspera da data-ex. */
+  held: string;
+  /** Ações inteiras a lançar; no grupamento, a nova quantidade. */
+  quantity: string;
+  /** A conta com a fração. */
+  exact: string;
+};
+
+export type EventSearch = {
+  items: MissingEvent[];
+  failed: string[];
+  skipped: string[];
+  official: boolean;
+};
+
+export const searchCorporateEvents = () => request<EventSearch>("/corporate-events/search");
+
 export const deleteCorporateEvent = (id: string) =>
   request<void>(`/corporate-events/${encodeURIComponent(id)}`, { method: "DELETE" });
 

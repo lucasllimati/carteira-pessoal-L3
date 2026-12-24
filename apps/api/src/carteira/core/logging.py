@@ -62,3 +62,5 @@ def configure_logging(level: str = "INFO", stream: TextIO | None = None) -> None
         uvicorn_logger.handlers = [handler]
         uvicorn_logger.propagate = False
     logging.getLogger("uvicorn.access").filters = [DropQueryFilter()]
+    # O httpx escreve em INFO o endereço de cada consulta, com os ativos da pessoa.
+    logging.getLogger("httpx").setLevel(logging.WARNING)

@@ -524,7 +524,7 @@ def test_the_export_carries_the_models_and_their_months(api: TestClient) -> None
 
     body = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
 
-    assert body["version"] == 46
+    assert body["version"] == 47
     assert body["finance"]["recurring"] == [
         {
             "id": made["id"],

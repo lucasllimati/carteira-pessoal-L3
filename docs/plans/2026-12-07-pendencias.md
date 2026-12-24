@@ -62,8 +62,8 @@ A ordem combinada. Cada linha vira um PR; o que já saiu aponta para ele.
 
 | # | Entrega | O que muda | Status |
 | --- | --- | --- | --- |
-| N1 | Novo lançamento | "Venda" em vermelho; corretora em cada compra e venda, com filtro e preenchimento em lote; compra e venda no mesmo dia em dólar; venda maior que a posição gravada para corrigir depois; fim do aviso falso de recibo de subscrição sem movimento guardado | neste PR |
-| N2 | Buscar eventos | Desdobramentos, grupamentos e bonificações buscados na B3 e no Yahoo, com um clique para lançar o que falta | próxima |
+| N1 | Novo lançamento | "Venda" em vermelho; corretora em cada compra e venda, com filtro e preenchimento em lote; compra e venda no mesmo dia em dólar; venda maior que a posição gravada para corrigir depois; fim do aviso falso de recibo de subscrição sem movimento guardado | #514 |
+| N2 | Buscar eventos | Desdobramentos, grupamentos e bonificações buscados na B3 e no Yahoo, com um clique para lançar o que falta | neste PR |
 | N3 | Posições por classe | Uma caixa por classe, que se arrasta para mudar de ordem, com a lista ordenável por qualquer coluna (preço médio, preço atual, variação, % na carteira e na classe, meta, corretora e o gráfico pequeno dos últimos 30 dias) | na fila |
 | N4 | Dados dos FIIs | P/VP, valor patrimonial, vacância, último rendimento, dividend yield e yield on cost | na fila |
 | N5 | Aparelhos conectados | Ver onde a conta está aberta e encerrar um aparelho (itens E4b e R3 da revisão) | na fila |
