@@ -298,6 +298,7 @@ function LossesCard({
 }) {
   const [editing, setEditing] = useState(false);
   const carried = carriedLosses(data.months, data.opening_losses);
+  const doubtful = data.months.at(-1)?.doubtful_losses ?? [];
   return (
     <section aria-labelledby="prejuizo" className={CARD}>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -316,6 +317,7 @@ function LossesCard({
               <dt className="text-muted text-sm">{POOL_LABEL[pool]}</dt>
               <dd className="font-display text-2xl font-semibold tabular-nums">
                 {money(carried[pool] ?? "0.00", hidden)}
+                {doubtful.includes(pool) && <CheckTag />}
               </dd>
             </div>
           ))}
@@ -767,6 +769,7 @@ function outsideMonth(month: string, payment: DarfPayment): TaxMonth {
     estimated: false,
     cost_pending: false,
     uncertain: false,
+    doubtful_losses: [],
     day_trade: false,
     units_exempt: false,
     sales: [],

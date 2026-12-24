@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { assetHref } from "@/components/asset-link";
 import type { CostGap } from "@/lib/api";
-import { gapLines, TO_CHECK } from "@/lib/cost-gaps";
+import { gapLines, shortAt, TO_CHECK } from "@/lib/cost-gaps";
 import { count } from "@/lib/plural";
 
 const SHOWN = 6;
@@ -23,32 +23,27 @@ export function CheckTag() {
 /**
  * Topo das três abas do imposto: as vendas sem todo o custo, com o link para corrigir. Sem
  * isto a pessoa copiaria e pagaria um valor errado sem saber (caso custos-002).
- * `declaration`: a aba também mostra a posição em 31/12, que pode estar menor.
+ * `year`: nas abas por ano, que também mostram a posição em 31/12 dele.
  */
-export function CostGapNotice({
-  gaps,
-  declaration = false,
-}: {
-  gaps: readonly CostGap[];
-  declaration?: boolean;
-}) {
+export function CostGapNotice({ gaps, year }: { gaps: readonly CostGap[]; year?: number }) {
   if (gaps.length === 0) return null;
   const lines = gapLines(gaps);
   const rest = lines.length - SHOWN;
+  const id = year === undefined ? "falta-custo" : "falta-custo-ano";
   return (
     <section
-      aria-labelledby={declaration ? "falta-custo-ano" : "falta-custo"}
+      aria-labelledby={id}
       className="bg-warn-bg text-warn-ink flex flex-col gap-2 rounded-2xl p-4 text-sm"
     >
-      <h2 id={declaration ? "falta-custo-ano" : "falta-custo"} className="font-semibold">
+      <h2 id={id} className="font-semibold">
         Falta o custo de {count(gaps.length, "venda")}
       </h2>
       <p className="max-w-prose">
         A parte que falta conta como custo zero, então o lucro, o prejuízo a compensar e o imposto
         daqui estão errados, em geral com imposto a mais.
-        {declaration &&
-          gaps.some((gap) => gap.kind === "shortfall") &&
-          " A posição em 31/12 também pode estar menor do que a real."}{" "}
+        {year !== undefined &&
+          shortAt(gaps, year) &&
+          ` A posição em 31/12/${year} também pode estar menor do que a real.`}{" "}
         Corrija antes de pagar ou declarar.
       </p>
       <ul className="flex flex-col gap-1">

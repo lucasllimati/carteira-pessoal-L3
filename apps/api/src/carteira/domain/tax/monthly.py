@@ -26,8 +26,10 @@ seguro: o limite fica mais perto), mas o ganho delas nunca é isento (art. 65, �
 mês com day trade fica marcado para conferir com a nota (dúvida 5).
 
 Custo incompleto (caso custos-002): a venda sem todo o custo conta o que falta como zero
-(Lei 7.713/1988, art. 16, § 4º), e o resultado muda quando a compra entrar. O mês dela e os
-seguintes que usam o mesmo prejuízo ou o DARF pequeno dele ficam `uncertain`.
+(Lei 7.713/1988, art. 16, § 4º), e o resultado muda quando a compra entrar. As vendas
+anteriores do mesmo ativo também mudam: a compra que falta pode ser de antes delas. O mês de
+cada uma e os seguintes que usam o mesmo prejuízo ou o DARF pequeno dele ficam `uncertain`.
+Só não é marcado o DARF que, corrigido, cairia abaixo do mínimo e somaria no mês seguinte.
 """
 
 from collections import defaultdict
@@ -110,6 +112,9 @@ class TaxableSale:
     settlement_date: bool = False  # data do extrato (liquidação), não do pregão
     # Falta parte do custo: ação recebida sem custo informado ou venda aceita sem a compra.
     cost_pending: bool = False
+    # Uma venda posterior do ativo mostra que falta uma compra, que pode ser de antes desta:
+    # o preço médio daqui também mudaria.
+    cost_may_change: bool = False
     # Unit (certificado de depósito de ações): entra como ação, mas a Receita não tem
     # posição oficial sobre a isenção (docs/fiscal/duvidas.md).
     is_unit: bool = False
@@ -178,6 +183,8 @@ class MonthTax:
     # O imposto pode mudar quando o custo entrar: o próprio mês, ou o prejuízo ou o DARF
     # pequeno que veio de um mês com venda de custo incompleto (caso custos-002).
     uncertain: bool
+    # Grupos em que o prejuízo levado adiante (`loss_after`) ainda pode mudar.
+    doubtful_losses: frozenset[TaxPool]
     units_exempt: bool  # mês isento com venda de unit: conferir com um contador
     day_trade: bool  # tem day trade: conferir com a nota (corretora e ordem dos negócios)
     sales: tuple[TaxableSale, ...]
@@ -211,7 +218,7 @@ def monthly_tax(
         if result and result[-1].month.year != month.year:
             withholding_left = ZERO  # saldo de IRRF não passa de um ano para o outro
         items = tuple(sorted(by_month[month], key=_sale_order))
-        doubtful.update(*(_DOUBTS[item.pool] for item in items if item.cost_pending))
+        doubtful.update(*(_DOUBTS[i.pool] for i in items if i.cost_pending or i.cost_may_change))
         month_tax = _month(
             month,
             items,
@@ -220,6 +227,7 @@ def monthly_tax(
             carried,
             estimated=month in estimated,
             uncertain=carried_doubt or any(item.pool in doubtful for item in items),
+            doubtful=frozenset(doubtful),
         )
         losses = {pool: month_tax.pools[pool].loss_after for pool in TaxPool}
         withholding_left, carried = month_tax.withholding_left, month_tax.carried_out
@@ -252,6 +260,7 @@ def _month(
     *,
     estimated: bool,
     uncertain: bool,
+    doubtful: frozenset[TaxPool],
 ) -> MonthTax:
     day = month.first_day()
     limit = Money(in_force(STOCK_EXEMPTION_LIMIT, day), BRL)
@@ -293,6 +302,7 @@ def _month(
         estimated=estimated,
         cost_pending=any(i.cost_pending for i in items),
         uncertain=uncertain,
+        doubtful_losses=doubtful,
         units_exempt=exempt and any(i.is_unit for i in items if i.kind is SaleKind.STOCK),
         day_trade=any(i.day_trade for i in items),
         sales=items,

@@ -36,9 +36,10 @@ export function gapLines(gaps: readonly CostGap[]): GapLine[] {
 
 const yearOf = (gap: CostGap) => Number(gap.trade_date.slice(0, 4));
 
-/** Alguma venda do próprio ano está sem todo o custo (o lucro isento do ano muda). */
-export const gapIn = (gaps: readonly CostGap[], year: number) =>
-  gaps.some((gap) => yearOf(gap) === year);
+/** Falta uma compra que pode ser do ano ou de antes: a posição de 31/12 dele pode estar menor.
+ * A venda de um ano anterior já zerou o ativo e não muda essa data. */
+export const shortAt = (gaps: readonly CostGap[], year: number) =>
+  gaps.some((gap) => gap.kind === "shortfall" && yearOf(gap) >= year);
 
 /** Alguma venda até o ano está sem todo o custo (a perda que segue também muda). */
 export const gapUpTo = (gaps: readonly CostGap[], year: number) =>
@@ -50,7 +51,7 @@ export function doubtText(month: Pick<TaxMonth, "cost_pending" | "uncertain">): 
     return "Falta o custo de uma venda deste mês, e a parte que falta conta como zero: o imposto certo é outro, em geral menor.";
   }
   if (month.uncertain) {
-    return "Um mês anterior tem venda com o custo incompleto: o prejuízo que vem de lá pode ser maior, e o imposto deste mês, menor.";
+    return "Falta o custo de uma venda de outro mês: quando ele entrar, o preço médio ou o prejuízo usado aqui pode mudar, e o imposto também.";
   }
   return null;
 }

@@ -48,7 +48,7 @@
 | `activity-labels.ts` | Os textos de "Atividade recente" (Conta): `ACTION_LABEL` com a frase em português de cada código de auditoria da API, `activityLabel` (código sem rótulo vira "Alteração na conta", nunca o código cru) e `activityDetail` (tipo da categoria: "de despesa", "de receita"). O teste `apps/api/tests/test_activity_labels_contract.py` falha se a API gravar um código que não está no mapa. |
 | `activity-labels.test.ts` | Testes Vitest: tradução, texto genérico, nenhum rótulo com código cru ou "(s)" e o detalhe da categoria. |
 | `plural.ts` | Plurais dos textos (revisão 2026-12-14): `count(n, singular, plural?)` ("1 lançamento", "3 lançamentos"; zero no plural) e `pick(n, singular, plural)` para verbos e adjetivos. Regras em `docs/architecture/textos-da-interface.md`. Usado também no risco, nos proventos de 12 meses, nas sugestões de Finanças e na prévia de vários arquivos (2026-12-17). |
-| `cost-gaps.ts` | Venda com o custo incompleto (caso custos-002), com os mesmos textos em toda tela que mostra o imposto: `gapLines` (uma linha por ativo e motivo), `gapIn`/`gapUpTo` (alguma do ano, ou até o ano), `doubtText` (por que o imposto do mês pode mudar) e `TO_CHECK` ("a conferir"). |
+| `cost-gaps.ts` | Venda com o custo incompleto (caso custos-002), com os mesmos textos em toda tela que mostra o imposto: `gapLines` (uma linha por ativo e motivo), `gapUpTo` (alguma até o ano) e `shortAt` (falta uma compra numa venda do ano ou de depois: a posição em 31/12 pode estar menor), `doubtText` (por que o imposto do mês pode mudar) e `TO_CHECK` ("a conferir"). |
 | `cost-gaps.test.ts` | Testes Vitest de `cost-gaps.ts`: agrupamento, anos e os dois motivos do mês. |
 | `plural.test.ts` | Testes Vitest: singular só para 1, zero no plural, plural irregular e concordância. |
 | `save-file.ts` | `saveFile`: entrega ao navegador um arquivo vindo da API (exportação, comprovante, planilha). |
@@ -183,7 +183,7 @@
 | `concentration.test.ts` | Testes Vitest da concentração e da leitura do limite. |
 | `risk-profile.ts` | Perfil de risco: limites sugeridos por perfil (`RISK_PROFILES`), o perfil em uso (`matchingProfile`) e as metas de classe acima do limite (`targetsAboveLimit`). O perfil não é guardado, só os limites. |
 | `risk-profile.test.ts` | Testes Vitest do perfil de risco. |
-| `accountant.ts` | Pacote para o contador: HTML único do ano (Bens e Direitos, pendentes de conferência com o código provável e o valor de 31/12 dos dois anos, rendimentos, DARFs) a partir do que a API apurou; texto escapado, CSP que não carrega nada de fora. As vendas com o custo incompleto abrem o arquivo, e o DARF e o ganho isento que mudam saem "a conferir". |
+| `accountant.ts` | Pacote para o contador: HTML único do ano (Bens e Direitos, pendentes de conferência com o código provável e o valor de 31/12 dos dois anos, rendimentos, DARFs) a partir do que a API apurou; texto escapado, CSP que não carrega nada de fora. As vendas com o custo incompleto abrem o arquivo, e só o que muda sai "a conferir": o DARF, o ganho isento, o prejuízo do grupo e o bem do exterior. |
 | `accountant.test.ts` | Testes Vitest do pacote: seções, valores dos pendentes, DARFs só do ano, escape e ausência de recurso externo. |
 | `objectives.ts` | `addSaved` (soma o que foi guardado agora) e `objectiveView`: progresso de um objetivo (valor guardado ou saldo da conta ligada) e quanto guardar por mês. |
 | `objectives.test.ts` | Testes Vitest do progresso dos objetivos. |

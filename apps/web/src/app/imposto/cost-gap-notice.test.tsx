@@ -11,8 +11,8 @@ const gaps = (n: number, kind: CostGap["kind"] = "shortfall"): CostGap[] =>
     trade_date: "2026-03-10",
     kind,
   }));
-const html = (list: CostGap[], declaration = false) =>
-  renderToStaticMarkup(<CostGapNotice gaps={list} declaration={declaration} />);
+const html = (list: CostGap[], year?: number) =>
+  renderToStaticMarkup(<CostGapNotice gaps={list} year={year} />);
 
 describe("CostGapNotice", () => {
   it("some quando não falta nada", () => {
@@ -30,8 +30,11 @@ describe("CostGapNotice", () => {
   });
 
   it("na declaração, avisa também a posição em 31/12 quando falta uma compra", () => {
-    expect(html(gaps(2), true)).toContain("posição em 31/12");
-    expect(html(gaps(2, "cost"), true)).not.toContain("31/12");
+    expect(html(gaps(2), 2026)).toContain("posição em 31/12/2026");
+    expect(html(gaps(2), 2025)).toContain("posição em 31/12/2025");
+    expect(html(gaps(2, "cost"), 2026)).not.toContain("31/12");
+    // A venda de um ano anterior já zerou o ativo: 31/12 deste ano não muda.
+    expect(html(gaps(2), 2027)).not.toContain("31/12");
   });
 
   it("mostra os primeiros e conta o resto", () => {

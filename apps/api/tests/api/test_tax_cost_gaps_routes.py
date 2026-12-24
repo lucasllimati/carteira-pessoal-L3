@@ -78,6 +78,7 @@ def test_the_monthly_tax_lists_the_sale_and_marks_the_month(api: TestClient) -> 
     body = read(api, "/tax/monthly")
     [month] = body["months"]  # type: ignore[misc]
     assert (month["darf"], month["cost_pending"], month["uncertain"]) == ("120.00", True, True)
+    assert month["doubtful_losses"] == ["fii"]
     assert body["cost_gaps"] == [FII_GAP]
 
     post(api, FII, trade_date="2025-06-10", quantity="5")
@@ -103,6 +104,9 @@ def test_the_return_marks_the_asset_whose_missing_buy_may_be_from_the_year(
         assert (line["ticker"], line["cost_pending"]) == ("HGLG11", True)
         assert body["cost_gaps"] == [FII_GAP]
     assert body["months"][0]["uncertain"] is True  # type: ignore[index]
+    assert body["doubtful_losses"] == ["fii"]
+    # Lucro isento é só de ações: a venda de FII não o põe em dúvida.
+    assert body["income"]["exempt_stock_gains"]["uncertain"] is False  # type: ignore[index]
 
     post(api, FII, trade_date="2025-06-10", quantity="5")
 
@@ -122,7 +126,9 @@ def test_the_return_marks_what_was_bought_and_sold_within_the_year(api: TestClie
 
     [line] = body["assets"]  # type: ignore[misc]
     assert (line["quantity_before"], line["quantity"], line["cost_pending"]) == ("0", "0", True)
-    assert body["income"]["exempt_stock_gains"]["amount"] == "200.00"  # type: ignore[index]
+    exempt = body["income"]["exempt_stock_gains"]  # type: ignore[index]
+    assert (exempt["amount"], exempt["uncertain"]) == ("200.00", True)
+    assert body["doubtful_losses"] == ["comum", "day_trade"]
     assert body["cost_gaps"] == [
         {"ticker": "ITSA4", "trade_date": "2025-06-10", "kind": "shortfall"}
     ]
@@ -143,6 +149,8 @@ def test_the_foreign_year_lists_the_sale_and_marks_the_asset(api: TestClient) ->
     [holding] = body["holdings"]  # type: ignore[misc]
     assert (holding["quantity"], holding["cost_pending"]) == ("2", True)
     assert body["cost_gaps"] == [gap]
+    [pending] = read(api, "/tax/irpf?year=2025")["pending"]  # type: ignore[misc]
+    assert (pending["name"], pending["quantity"], pending["cost_pending"]) == ("VOO", "2", True)
     [outside] = read(api, "/tax/monthly")["outside"]  # type: ignore[misc]
     assert (outside["ticker"], outside["cost_pending"]) == ("VOO", True)
 

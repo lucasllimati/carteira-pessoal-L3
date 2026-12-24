@@ -1625,6 +1625,8 @@ export type TaxMonth = {
   cost_pending: boolean;
   /** O imposto pode mudar: custo incompleto neste mês ou num anterior que ele usa. */
   uncertain: boolean;
+  /** Grupos cujo prejuízo a compensar, no fim do mês, pode mudar pelo mesmo motivo. */
+  doubtful_losses: TaxPool[];
   /** Mês isento com venda de unit: a Receita não tem posição oficial. */
   units_exempt: boolean;
   /** Tem day trade: conferir com a nota (mesma corretora e ordem dos negócios). */
@@ -1866,6 +1868,8 @@ export type IrpfPending = {
   invested: string | null;
   /** JCP creditado no ano e pago no seguinte: valor a receber em 31/12 (dúvida 30). */
   receivable: string | null;
+  /** Falta uma compra ou um custo: a posição pode estar errada. */
+  cost_pending: boolean;
 };
 
 export type IrpfIncomeGroup = {
@@ -1894,6 +1898,8 @@ export type Irpf = {
       code: string | null;
       label: string | null;
       amount: string;
+      /** Alguma venda de ação de um mês isento está sem todo o custo. */
+      uncertain: boolean;
     };
   };
   other_income: {
@@ -1907,6 +1913,8 @@ export type Irpf = {
   /** As que mexem neste ano: do ano, de antes e as seguintes em que falta uma compra. */
   cost_gaps: CostGap[];
   losses_end: TaxLosses;
+  /** Grupos em que esse prejuízo ainda pode mudar. */
+  doubtful_losses: TaxPool[];
   withholding_left_end: string;
   /** JCP creditado (aprovação da B3) num ano e pago no outro: entra no ano do crédito. */
   jcp_moved: { ticker: string; pay_date: string; credit_date: string; amount: string }[];

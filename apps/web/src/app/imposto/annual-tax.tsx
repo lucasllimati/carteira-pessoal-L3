@@ -11,7 +11,6 @@ import * as api from "@/lib/api";
 import type { Irpf, IrpfIncomeGroup, IrpfLending, IrpfPending } from "@/lib/api";
 import { compareDecimal } from "@/lib/analysis";
 import { CLASS_LABEL } from "@/lib/classes";
-import { gapIn } from "@/lib/cost-gaps";
 import { formatDate, formatMoney, formatQuantity } from "@/lib/format";
 import { monthTitle } from "@/lib/tax";
 
@@ -84,7 +83,7 @@ export function AnnualTaxPanel({ hidden }: { hidden: boolean }) {
           Confira cada código no programa da Receita.
         </p>
       )}
-      <CostGapNotice gaps={data.cost_gaps} declaration />
+      <CostGapNotice gaps={data.cost_gaps} year={data.year} />
       <AssetsCard data={data} hidden={hidden} />
       {data.pending.length > 0 && (
         <PendingCard pending={data.pending} year={data.year} hidden={hidden} />
@@ -133,6 +132,7 @@ export function PendingCard({
             <p className="font-semibold">
               {item.name}{" "}
               <span className="text-muted font-normal">{CLASS_LABEL[item.asset_class]}</span>
+              {item.cost_pending && <CheckTag />}
             </p>
             {item.code_hint && <p>Código provável: {item.code_hint}</p>}
             {item.cost && item.quantity && (
@@ -255,7 +255,7 @@ function IncomeCard({ data, hidden }: { data: Irpf; hidden: boolean }) {
               label="Copiar lucro isento das ações"
               hidden={hidden}
             />
-            {gapIn(data.cost_gaps, data.year) && <CheckTag />}
+            {income.exempt_stock_gains.uncertain && <CheckTag />}
           </p>
           <p className="text-muted text-xs">
             Soma dos meses em que as vendas de ações ficaram dentro do limite (aba Mensal).
@@ -417,13 +417,20 @@ function VariableIncomeCard({ data, hidden }: { data: Irpf; hidden: boolean }) {
           label="Prejuízo a compensar: ações, ETF e BDR"
           value={data.losses_end.comum}
           hidden={hidden}
+          check={data.doubtful_losses.includes("comum")}
         />
-        <Summary label="Prejuízo a compensar: FII" value={data.losses_end.fii} hidden={hidden} />
+        <Summary
+          label="Prejuízo a compensar: FII"
+          value={data.losses_end.fii}
+          hidden={hidden}
+          check={data.doubtful_losses.includes("fii")}
+        />
         {compareDecimal(data.losses_end.day_trade ?? "0", "0") > 0 && (
           <Summary
             label="Prejuízo a compensar: day trade"
             value={data.losses_end.day_trade ?? "0.00"}
             hidden={hidden}
+            check={data.doubtful_losses.includes("day_trade")}
           />
         )}
         <Summary label="IRRF que sobrou no ano" value={data.withholding_left_end} hidden={hidden} />
@@ -438,11 +445,24 @@ function VariableIncomeCard({ data, hidden }: { data: Irpf; hidden: boolean }) {
   );
 }
 
-function Summary({ label, value, hidden }: { label: string; value: string; hidden: boolean }) {
+function Summary({
+  label,
+  value,
+  hidden,
+  check = false,
+}: {
+  label: string;
+  value: string;
+  hidden: boolean;
+  check?: boolean;
+}) {
   return (
     <div className="bg-mist/60 flex flex-col gap-1 rounded-xl p-3">
       <dt className="text-muted text-xs">{label}</dt>
-      <dd className="font-semibold tabular-nums">{money(value, hidden)}</dd>
+      <dd className="font-semibold tabular-nums">
+        {money(value, hidden)}
+        {check && <CheckTag />}
+      </dd>
     </div>
   );
 }

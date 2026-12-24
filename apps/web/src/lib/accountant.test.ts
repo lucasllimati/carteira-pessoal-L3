@@ -68,7 +68,13 @@ const irpf = {
     fii_income: group([], "0.00"),
     jcp: group([], "0.00"),
     bonus: group([], "0.00"),
-    exempt_stock_gains: { sheet: null, code: null, label: null, amount: "0.00" },
+    exempt_stock_gains: {
+      sheet: null,
+      code: null,
+      label: null,
+      amount: "0.00",
+      uncertain: false,
+    },
   },
   other_income: [],
   cost_gaps: [],
@@ -121,6 +127,11 @@ describe("accountantReport", () => {
       irpf: {
         ...irpf,
         cost_gaps: [{ ticker: "AAAA3", trade_date: "2025-03-10", kind: "shortfall" }],
+        income: {
+          ...irpf.income,
+          exempt_stock_gains: { ...irpf.income.exempt_stock_gains, uncertain: true },
+        },
+        pending: irpf.pending.map((p) => ({ ...p, cost_pending: p.name === "VOO" })),
       },
       monthly: {
         ...monthly,
@@ -135,6 +146,7 @@ describe("accountantReport", () => {
     expect(before).toContain("10/03/2025");
     expect(doubtful).toContain("03/2025 (a conferir)");
     expect(doubtful).toMatch(/Ganhos isentos com ações: R\$\s0,00 \(a conferir\)/);
+    expect(doubtful).toContain("Na aba Exterior. (custo incompleto: conferir)");
   });
 
   it("texto da pessoa nunca vira marcação", () => {
