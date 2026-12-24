@@ -1,6 +1,6 @@
 """Dados de mercado: cotação e a porta para obtê-la (implementada em adapters)."""
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
@@ -66,6 +66,15 @@ class DividendHistoryProvider(Protocol):
     def dividends(
         self, requests: Mapping[str, tuple[Currency, date, date]]
     ) -> dict[str, list[tuple[date, Decimal]] | None]: ...
+
+
+class PaymentDateProvider(Protocol):
+    """Porta do dia do pagamento: ativos dos EUA e desde quando. Devolve, por ativo, data-ex →
+    pagamento; o que o provedor não sabe (ou não respondeu) não aparece. Nunca lança."""
+
+    def payment_dates(
+        self, tickers: Collection[str], since: date
+    ) -> dict[str, dict[date, date]]: ...
 
 
 class SplitHistoryProvider(Protocol):

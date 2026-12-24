@@ -32,14 +32,18 @@ from carteira.domain.income_check import (
 )
 from carteira.domain.income_estimates import com_date, same_event
 from carteira.domain.ledger import CorporateEvent, LedgerEntry, Trade
-from carteira.domain.market import DividendHistoryProvider
+from carteira.domain.market import DividendHistoryProvider, PaymentDateProvider
 from carteira.domain.money import Currency
 from carteira.domain.portfolio.position import quantities_at
 
 MAX_MONTHS = 240
 MAX_TICKERS = 100  # o mesmo teto de ativos por pedido do provedor
 
+# O período que o plano gratuito da Massive cobre, igual para todos.
+PAYMENT_DATES_DAYS = 730
+
 type Dividends = Mapping[str, Sequence[tuple[date, Decimal]] | None]
+type PaymentDates = Mapping[str, Mapping[date, date]]  # ativo -> data-ex -> pagamento
 
 
 @dataclass(frozen=True, slots=True)
@@ -128,6 +132,21 @@ def fetch(data: CheckInput, provider: DividendHistoryProvider, *, today: date) -
     wanted = sorted(data.currencies)[:MAX_TICKERS]
     requests = {t: (data.currencies[t], data.lookback, today) for t in wanted}
     return provider.dividends(requests) if requests else {}
+
+
+def fetch_payment_dates(
+    data: CheckInput, dividends: Dividends, provider: PaymentDateProvider | None, *, today: date
+) -> PaymentDates:
+    """O dia do pagamento dos proventos em dólar, também sem conexão aberta. Só pergunta dos
+    ativos em que o histórico achou provento recente (cripto e quem não paga não saem)."""
+    since = today - timedelta(days=PAYMENT_DATES_DAYS)
+    wanted = [
+        ticker
+        for ticker, series in dividends.items()
+        if data.currencies.get(ticker) is Currency.USD
+        and any(ex >= since for ex, _ in series or ())
+    ]
+    return provider.payment_dates(wanted, since) if provider and wanted else {}
 
 
 def compare(
