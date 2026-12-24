@@ -317,6 +317,14 @@ def test_the_view_only_shows_the_shared_portfolio_and_the_declared_fields(
     assert "realized_profit" not in body["portfolio"]["summary"][0]
     assert "ceiling_price" not in body["portfolio"]["positions"][0]
     assert set(body["income"]) == {"summary", "months", "events"}
+    assert set(body["income"]["summary"][0]) == {
+        "currency",
+        "total",
+        "last_12_months",
+        "monthly_average",
+        "average_months",
+        "estimated_12_months",
+    }
 
 
 @pytest.mark.parametrize("gone", ["portfolio", "account"])
