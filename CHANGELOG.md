@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.118.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.117.0...v1.118.0) (2026-12-24)
+
+
+### Features
+
+* **income:** proventos do exterior líquidos da retenção dos EUA e histórico público do ativo ([b11f034](https://github.com/lucasllimati/carteira-pessoal-L3/commit/b11f034ac5aa938c9d02eea945ff62e2a113fec3))
+
 ## [1.117.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.116.1...v1.117.0) (2026-12-24)
 
 
