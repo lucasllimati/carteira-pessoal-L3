@@ -3,7 +3,7 @@
 Caso `docs/fiscal/casos/exterior-001-apuracao-anual.md`, com valores sintéticos.
 """
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from datetime import date
 from decimal import Decimal
 
@@ -11,6 +11,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from carteira.api.deps import get_ptax_buy_provider, get_ptax_provider, today
+from carteira.api.routes.income import get_dividend_provider
+from carteira.domain.money import Currency
 
 pytestmark = [pytest.mark.integration, pytest.mark.fiscal]
 
@@ -239,3 +241,35 @@ def test_the_withheld_tax_only_goes_with_a_dollar_total(
     sign_up(api)
 
     assert api.post("/income", json=payload, headers=WEB).status_code == 422
+
+
+class OneDividend:
+    def dividends(
+        self, requests: Mapping[str, tuple[Currency, date, date]]
+    ) -> dict[str, list[tuple[date, Decimal]] | None]:
+        paid = [(date(2025, 6, 2), Decimal("0.50"))]
+        return {ticker: paid if ticker == "VOO" else [] for ticker in requests}
+
+
+def test_estimated_income_and_its_us_withholding_stay_out(api: TestClient) -> None:
+    """O estimado traz bruto e líquido, mas nem o rendimento nem os 30% entram na apuração."""
+    sign_up(api)
+    response = api.post("/imports", files={"file": ("c.csv", CSV, "text/csv")}, headers=WEB)
+    assert response.status_code == 201
+    before = api.get("/tax/foreign?year=2025", headers=WEB).json()
+    overrides = api.app.dependency_overrides  # type: ignore[attr-defined]
+    overrides[get_dividend_provider] = OneDividend
+    try:
+        body = {"months": 240, "add_missing": True}
+        assert api.post("/income/yahoo-check", json=body, headers=WEB).json()["created"] == 1
+    finally:
+        overrides.pop(get_dividend_provider, None)
+    [event] = api.get("/income").json()["events"]
+    assert event["source"] == "auto"
+    assert event["gross_amount"] is not None
+
+    after = api.get("/tax/foreign?year=2025", headers=WEB).json()
+
+    assert after["income"] == []
+    assert after["totals"] == before["totals"]
+    assert len(after["skipped"]) == len(before["skipped"]) + 1

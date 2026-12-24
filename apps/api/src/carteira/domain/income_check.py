@@ -12,8 +12,10 @@ Só aponta diferenças para a pessoa revisar; nunca altera nada.
 - **Diferenças:** `missing` (o provedor tem e não há lançamento), `extra` (lançamento sem
   par no provedor) e `different` (valor fora da tolerância: `RELATIVE_TOLERANCE` do
   esperado e no mínimo `MIN_ABSOLUTE_TOLERANCE`). O lançado é o **recebido** (JCP
-  líquido do IR; no exterior, líquido da retenção) e o provedor pode trazer o bruto: a
-  diferença aparece e a pessoa decide.
+  líquido do IR) e o provedor pode trazer o bruto: a diferença aparece e a pessoa decide.
+- **Em dólar**, o esperado é o líquido dos 30% retidos nos EUA (`withheld_abroad`), com o
+  bruto ao lado. O lançado confere se bater com o líquido **ou** com o bruto: a pessoa pode
+  ter digitado qualquer um dos dois, e a corretora pode não ter retido.
 - **Par certo** (`CheckItem.sure`): o pareamento pela data de pagamento é um palpite, bom
   para avisar e ruim para gravar. Só é certo num rendimento de FII em reais (mensal, pago
   no mês seguinte, sem imposto retido), lançado uma vez só e com a data com ou com uma
@@ -22,8 +24,8 @@ Só aponta diferenças para a pessoa revisar; nunca altera nada.
   com pode ganhá-la do provedor. O valor escolhe a data: só vale se **uma única** data-ex
   da janela de pagamento (`FII_PAY_DAYS` num FII, `PAY_DAYS` no resto) dá o valor lançado
   (posição na véspera vezes o valor por ação, na mesma tolerância) e nenhum outro pagamento
-  disputa essa data-ex. Na dúvida (valores iguais em meses seguidos, JCP líquido do IR,
-  retenção no exterior) não propõe nada. Só a data com muda: valor e pagamento ficam.
+  disputa essa data-ex. Na dúvida (valores iguais em meses seguidos, JCP líquido do
+  IR) não propõe nada. Só a data com muda: valor e pagamento ficam.
 """
 
 from bisect import bisect_left, bisect_right
@@ -35,8 +37,8 @@ from decimal import ROUND_HALF_EVEN, Decimal, localcontext
 from enum import StrEnum
 from uuid import UUID
 
-from carteira.domain.income import RECURRING_INCOME, IncomeEvent, IncomeKind
-from carteira.domain.income_estimates import FII_PAY_DAYS, PAY_DAYS
+from carteira.domain.income import RECURRING_INCOME, IncomeEvent, IncomeKind, net_of
+from carteira.domain.income_estimates import FII_PAY_DAYS, PAY_DAYS, withheld_abroad
 from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency, Money
 
 MAX_EX_GAP_DAYS = 7
@@ -74,13 +76,15 @@ class CheckItem:
     sure: bool = False  # o par não é um palpite (ver o topo do arquivo)
     # O lançado à mão com total fixo que pode virar por cota (ADR 0025).
     fix_id: UUID | None = None
+    gross: Money | None = None  # antes do retido no exterior; `expected` é o líquido
 
 
 @dataclass(slots=True)
 class _Expected:
     dividend: ProviderDividend
     quantity: Decimal
-    amount: Money
+    amount: Money  # líquido do retido no exterior
+    gross: Money | None = None  # só quando há retenção
     recorded: Money | None = None
     pay_date: date | None = None
     events: list[IncomeEvent] = field(default_factory=list)
@@ -100,6 +104,7 @@ class DateProposal:
     expected: Money
     recorded: Money
     events: tuple[IncomeEvent, ...]
+    gross: Money | None = None  # o lançado bate com o líquido dos 30% (EUA) deste bruto
 
 
 def check_ticker(
@@ -154,6 +159,7 @@ def check_ticker(
                 item.recorded,
                 tuple(item.events),
                 item.sure,
+                gross=item.gross,
             )
         )
     return sorted(items, key=lambda i: (i.ex_date or i.pay_date or start, i.status.value))
@@ -188,6 +194,7 @@ def propose_dates(
         if len(wanted) != 1:
             continue
         pay, _, amount, events = groups[wanted[0]]
+        net = item.gross is None or _near(item.amount, amount)
         proposals.append(
             DateProposal(
                 ticker,
@@ -196,9 +203,10 @@ def propose_dates(
                 pay,
                 item.quantity,
                 item.dividend.per_share,
-                item.amount,
+                item.amount if net else item.gross or item.amount,
                 amount,
                 events,
+                gross=item.gross if net else None,
             )
         )
     return sorted(proposals, key=lambda p: (p.pay_date, p.ex_date))
@@ -220,9 +228,13 @@ def _candidates(
 
 
 def _fits(item: _Expected, amount: Money) -> bool:
+    return _near(item.amount, amount) or (item.gross is not None and _near(item.gross, amount))
+
+
+def _near(expected: Money, amount: Money) -> bool:
     with localcontext(DOMAIN_DECIMAL_CONTEXT):
-        gap = abs(amount.amount - item.amount.amount)
-        tolerance = max(item.amount.amount * RELATIVE_TOLERANCE, MIN_ABSOLUTE_TOLERANCE)
+        gap = abs(amount.amount - expected.amount)
+        tolerance = max(expected.amount * RELATIVE_TOLERANCE, MIN_ABSOLUTE_TOLERANCE)
     return gap <= tolerance
 
 
@@ -237,8 +249,16 @@ def _expected(
             quantity = quantity_before.get(dividend.ex_date, Decimal(0))
             if quantity <= 0:
                 continue
-            amount = (dividend.per_share * quantity).quantize(_CENT, rounding=ROUND_HALF_EVEN)
-            result.append(_Expected(dividend, quantity, Money(amount, currency)))
+            gross = (dividend.per_share * quantity).quantize(_CENT, rounding=ROUND_HALF_EVEN)
+            rate = withheld_abroad(currency, dividend.ex_date)
+            result.append(
+                _Expected(
+                    dividend,
+                    quantity,
+                    Money(net_of(gross, rate), currency),
+                    Money(gross, currency) if rate else None,
+                )
+            )
     return result
 
 

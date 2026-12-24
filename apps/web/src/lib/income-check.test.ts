@@ -34,6 +34,7 @@ function change(...ids: string[]): IncomeDateChange {
     quantity: "411",
     per_share: "0.10",
     expected: "41.10",
+    gross: null,
     recorded: "41.10",
   };
 }
@@ -48,6 +49,7 @@ const item = {
   per_share: "0.2",
   expected: "20.00",
   recorded: null,
+  gross: null,
   fix_id: null,
 };
 

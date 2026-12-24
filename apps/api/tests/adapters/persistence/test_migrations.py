@@ -1,4 +1,5 @@
 import uuid
+from decimal import Decimal
 
 import pytest
 from alembic import command
@@ -10,6 +11,7 @@ from sqlalchemy.exc import IntegrityError
 
 from carteira.adapters.persistence import models  # noqa: F401 - registra as tabelas
 from carteira.adapters.persistence.db import Base
+from carteira.domain.income import net_of
 
 pytestmark = pytest.mark.integration
 
@@ -610,3 +612,47 @@ def test_per_share_needs_date_and_quantity_and_is_never_imported(
             text(_income_sql("1.10", origin, ex_date, quantity, "errado")),
             {"u": user_id, "p": portfolio_id},
         )
+
+
+def test_dollar_estimates_become_net_and_the_downgrade_gives_the_gross_back(
+    migrations: Config, engine: Engine
+) -> None:
+    """0066: só o estimado do Yahoo em dólar perde os 30% dos EUA; o resto fica igual."""
+    with engine.begin() as connection:
+        user_id, main, _ = _two_portfolios(connection, "retido-eua@exemplo.com")
+    command.downgrade(migrations, "0065")
+    rows = [("auto", "USD"), ("auto", "BRL"), ("manual", "USD")]
+    with engine.begin() as connection:
+        for origin, currency in rows:
+            sql = _income_sql("1.10", origin, "'2020-05-29'", "10", f"{origin}-{currency}")
+            connection.execute(
+                text(sql.replace("'BRL'", f"'{currency}'")), {"u": user_id, "p": main}
+            )
+        for gross in ("0.05", "0.15", "0.35"):  # empate de meio centavo
+            sql = _income_sql("1.10", "auto", "'2020-05-29'", "10", f"tie-{gross}")
+            sql = sql.replace("'BRL'", "'USD'").replace(" 11, ", f" {gross}, ")
+            connection.execute(text(sql), {"u": user_id, "p": main})
+
+    def amounts() -> dict[str, tuple[str, str | None]]:
+        with engine.connect() as connection:
+            found = connection.execute(
+                text(
+                    "SELECT dedupe_key, amount::text, gross_amount::text FROM income_events "
+                    "WHERE user_id = :u"
+                ),
+                {"u": user_id},
+            )
+            return {key: (amount, gross) for key, amount, gross in found}
+
+    before = amounts()
+    assert {before[f"{origin}-{currency}"] for origin, currency in rows} == {("11.00", None)}
+    command.upgrade(migrations, "head")
+    ties = {gross: net_of(Decimal(gross), Decimal("0.30")) for gross in ("0.05", "0.15", "0.35")}
+    assert amounts() == {
+        **before,
+        "auto-USD": ("7.70", "11.00"),
+        **{f"tie-{gross}": (str(net), gross) for gross, net in ties.items()},
+    }
+    command.downgrade(migrations, "0065")
+    assert amounts() == before
+    command.upgrade(migrations, "head")

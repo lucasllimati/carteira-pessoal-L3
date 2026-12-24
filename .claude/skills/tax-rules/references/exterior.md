@@ -44,7 +44,7 @@ Implementado em `apps/api/src/carteira/domain/tax/foreign.py` (casos `docs/fisca
 
 - **Cripto, renda fixa e conta em dólar:** regras próprias; aparecem na aba como "fora desta conta".
 - **Entidades controladas** (arts. 5º a 8º): o app não modela.
-- **Proventos estimados (Yahoo):** não entram, como no IRPF (caso irpf-005).
+- **Proventos estimados (Yahoo):** não entram, como no IRPF (caso irpf-005). A estimativa em dólar já desconta os 30% retidos nos EUA (caso exterior-004, dúvida 34).
 - **Proventos com pagamento depois de hoje:** entram quando recebidos (regime de caixa).
 - **Opção de atualização dos bens (Lei 14.754/2023):** o dono não optou (dúvida 29); custo pela PTAX de cada compra.
 

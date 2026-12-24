@@ -43,3 +43,11 @@ Quem aumenta as compras espera ver os proventos crescerem juntos. Isso não acon
 - **O cliente não escolhe a data:** o corpo leva cada id com a data com que a pessoa viu (`dated: [{id, com_date}]`, separado de `add_missing` e `fix`); o servidor recalcula as propostas com os dados de agora (sob a trava da pessoa) e grava a **dele**, só se for igual à vista e só com todos os lançamentos do pagamento. Se o lançamento mudou desde a conferência, nada é gravado nele. Id de outra pessoa ou carteira, já datado ou por cota é ignorado (`dated: 0`, sem diferença de resposta para id inexistente).
 - **Mostrar a data-ex:** a tela mostra a data-ex ao lado da data com, porque é a data que as fontes e os sites de proventos mostram.
 - **Descartado:** trocar o pagamento ou o valor pelo do Yahoo (o extrato é o que entrou na conta); propor pela data de pagamento sem o valor (palpite, como no total fixo).
+
+## Acréscimo de 2026-12-24: proventos em dólar com o imposto dos EUA descontado
+
+- **O que mudou.** O estimado em dólar passa a guardar o que chega à conta: o bruto menos os 30% retidos nos EUA, com o bruto em `gross_amount`. A migração 0066 acerta os que já existiam. Fonte e exemplo no caso [exterior-004](../fiscal/casos/exterior-004-retencao-nos-eua.md).
+- **Conferência.** O lançado em dólar confere se bater com o líquido ou com o bruto, porque a pessoa pode ter digitado qualquer um. Com isso o app também consegue propor a data com de um provento em dólar. Quem lançou só o bruto não recebe aviso para informar o retido, e sem ele o imposto pago lá fora não abate.
+- **Só estimativa.** O imposto do exterior continua usando apenas o que a pessoa lançou, com o retido que ela informar.
+- **Limites aceitos.** A alíquota vale para todo ativo em dólar, mesmo onde a retenção real pode ser menor (dúvida 34). O Yahoo não traz o dia do pagamento nem anúncio futuro; a API pública da Nasdaq, que teria os dois, não respondeu ao teste e ficou de fora.
+- **Histórico público por ativo** (`GET /market/asset-history`): proventos por ação e desdobramentos desde 2000 na página do ativo, sem ler nem gravar dado da pessoa.

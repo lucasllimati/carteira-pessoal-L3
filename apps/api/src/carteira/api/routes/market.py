@@ -8,6 +8,9 @@
   exige o header anti-CSRF; a web só chama com as cotações ligadas ou num clique. Sem
   a busca o cache global nunca é lido (ninguém descobre o que outra pessoa consultou).
   Limite por pessoa: uma de cada vez e 20 por minuto (429).
+- `GET /market/asset-history`: proventos por ação e desdobramentos públicos de um ativo desde
+  2000 (`application/public_history.py`), da B3 ou do exterior. Só o código sai; nada da
+  pessoa é lido nem gravado e nenhuma conexão do banco fica presa. Mesmo limite e header.
 - `GET /market/premises`: CDI recente anualizado e IPCA de 12 meses (Banco Central, as
   mesmas contas da marcação na curva), ponto de partida do simulador. Exige login e o
   header anti-CSRF (pode disparar chamada ao Banco Central); não lê nem devolve nada da
@@ -16,6 +19,7 @@
 
 import datetime as dt
 import re
+import uuid
 from decimal import ROUND_HALF_EVEN, Decimal
 from typing import Annotated, Literal
 
@@ -27,6 +31,7 @@ from carteira.api.close_limit import (
     CloseLookupBusyError,
     CloseLookupLimiter,
     get_close_limiter,
+    get_history_limiter,
 )
 from carteira.api.deps import (
     CurrentUserId,
@@ -39,11 +44,13 @@ from carteira.api.deps import (
     price_history,
     require_web_client,
 )
+from carteira.api.formatting import plain
 from carteira.api.routes.holdings import PremisesOut, premises_out, rates_for
 from carteira.api.routes.portfolio import get_history_provider, yahoo_provider
 from carteira.application import fixed_income as curve
 from carteira.application.market import IndicatorValue, latest_usd_rate, market_indicators
 from carteira.application.price_history import HISTORY_START, close_on
+from carteira.application.public_history import PublicHistoryProvider, load_history
 from carteira.domain.benchmark import RateProvider
 from carteira.domain.market import (
     MarketIndicatorProvider,
@@ -179,6 +186,81 @@ def close(
         date=day,
         close=None if found is None else _price(found[1]),
         close_date=None if found is None else found[0],
+    )
+
+
+class DividendOut(BaseModel):
+    ex_date: dt.date
+    per_share: str  # bruto, por ação da época
+
+
+class SplitOut(BaseModel):
+    ex_date: dt.date
+    # Ações novas por ação antiga, como fração inteira (4 e 1 = cada ação virou 4).
+    numerator: str
+    denominator: str
+
+
+class DividendYearOut(BaseModel):
+    year: int
+    per_share: str  # bruto, em ações de hoje (ajustado por desdobramento)
+    payments: int
+
+
+class AssetHistoryOut(BaseModel):
+    ticker: str
+    currency: str
+    dividends: list[DividendOut]
+    splits: list[SplitOut]
+    years: list[DividendYearOut]
+
+
+def get_public_history_provider() -> PublicHistoryProvider:
+    """O mesmo Yahoo das cotações (substituível nos testes)."""
+    return yahoo_provider()
+
+
+@router.get("/asset-history", dependencies=[Depends(require_web_client)])
+def asset_history(
+    *,
+    user_id: Annotated[uuid.UUID, Depends(logged_in_user_id)],
+    provider: Annotated[PublicHistoryProvider, Depends(get_public_history_provider)],
+    limiter: Annotated[CloseLookupLimiter, Depends(get_history_limiter)],
+    current: Today,
+    ticker: Annotated[str, Query(max_length=12)],
+    currency: Literal["BRL", "USD"] = "BRL",
+) -> AssetHistoryOut:
+    """Proventos por ação e desdobramentos do ativo, do mais novo ao mais antigo."""
+    code = ticker.strip().upper()
+    if not _TICKER.fullmatch(code):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Código de ativo inválido.")
+    try:
+        with limiter.slot(user_id):
+            found = load_history(provider, code, Currency(currency), today=current)
+    except CloseLookupBusyError:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "Muitas buscas de histórico seguidas. Aguarde um minuto.",
+        ) from None
+    except ArithmeticError:
+        found = None  # números do provedor que não fecham (desdobramentos absurdos)
+    if found is None:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "O Yahoo não respondeu agora. Tente de novo mais tarde.",
+        )
+    return AssetHistoryOut(
+        ticker=code,
+        currency=currency,
+        dividends=[DividendOut(ex_date=d, per_share=plain(v)) for d, v in found.dividends],
+        splits=[
+            SplitOut(ex_date=d, numerator=str(r.numerator), denominator=str(r.denominator))
+            for d, r in found.splits
+        ],
+        years=[
+            DividendYearOut(year=y.year, per_share=plain(y.per_share), payments=y.payments)
+            for y in found.years
+        ],
     )
 
 

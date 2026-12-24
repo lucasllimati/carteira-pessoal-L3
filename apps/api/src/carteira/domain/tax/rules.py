@@ -278,3 +278,26 @@ JCP_WITHHOLDING: tuple[Versioned[Decimal], ...] = (
         ),
     ),
 )
+
+# Imposto retido nos EUA sobre dividendos pagos a estrangeiro não residente: 30%, retidos por
+# quem paga (Internal Revenue Code de 1986, §§ 871(a)(1)(A) e 1441(a)). O Brasil não está na
+# lista de países com tratado (IRS, conferida em 24/12/2026), então não há alíquota menor.
+# Serve só para **estimar** o recebido; o imposto daqui usa o retido que a pessoa informa.
+US_DIVIDEND_WITHHOLDING: tuple[Versioned[Decimal], ...] = (
+    Versioned(
+        Decimal("0.30"),
+        date(1987, 1, 1),
+        None,
+        (
+            LegalSource(
+                "26 U.S.C. § 871(a)(1)(A)", "https://www.law.cornell.edu/uscode/text/26/871"
+            ),
+            LegalSource("26 U.S.C. § 1441(a)", "https://www.law.cornell.edu/uscode/text/26/1441"),
+            LegalSource(
+                "IRS, United States income tax treaties A to Z",
+                "https://www.irs.gov/businesses/international-businesses/"
+                "united-states-income-tax-treaties-a-to-z",
+            ),
+        ),
+    ),
+)

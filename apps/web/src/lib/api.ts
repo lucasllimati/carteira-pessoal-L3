@@ -992,6 +992,8 @@ export type IncomeCheckItem = {
   per_share: string | null;
   expected: string | null;
   recorded: string | null;
+  /** Em dólar: antes dos 30% retidos nos EUA (`expected` é o líquido). */
+  gross: string | null;
   /** O lançado à mão com total fixo que pode virar por cota (ADR 0025). */
   fix_id: string | null;
 };
@@ -1014,6 +1016,8 @@ export type IncomeDateChange = {
   quantity: string;
   per_share: string;
   expected: string;
+  /** Em dólar, quando o lançado bate com o líquido dos 30% retidos nos EUA. */
+  gross: string | null;
   recorded: string;
 };
 
@@ -1499,6 +1503,24 @@ export const getClose = (ticker: string, date: string, currency: CurrencyCode) =
   const params = new URLSearchParams({ ticker: ticker.trim().toUpperCase(), date, currency });
   return request<CloseSuggestion>(`/market/close?${params.toString()}`);
 };
+
+/** Proventos por ação e desdobramentos públicos de um ativo, do mais novo ao mais antigo. */
+export type AssetPublicHistory = {
+  ticker: string;
+  currency: CurrencyCode;
+  /** Bruto, por ação da época. */
+  dividends: { ex_date: string; per_share: string }[];
+  /** Ações novas por ação antiga, como fração (4 e 1: cada ação virou 4). */
+  splits: { ex_date: string; numerator: string; denominator: string }[];
+  /** Total do ano por ação, em ações de hoje (ajustado por desdobramento). */
+  years: { year: number; per_share: string; payments: number }[];
+};
+
+/** Só o código do ativo sai (Yahoo): chame com as cotações ligadas ou num clique. */
+export const getAssetPublicHistory = (ticker: string, currency: CurrencyCode) =>
+  request<AssetPublicHistory>(
+    `/market/asset-history?${new URLSearchParams({ ticker, currency }).toString()}`,
+  );
 
 export type WatchItem = {
   ticker: string;

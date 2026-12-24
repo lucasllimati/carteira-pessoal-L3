@@ -738,8 +738,10 @@ def auto_sync(  # noqa: PLR0917 - sessão, provedor, trava e data injetados
 
 CHECK_DISCLAIMER = (
     "Conferência com o histórico do Yahoo Finance: nada muda até você pedir. O "
-    "lançado é o valor recebido (JCP e exterior líquidos do imposto retido) e o Yahoo pode "
-    "trazer o bruto; o pareamento é pela data. Confira no informe da corretora."
+    "lançado é o valor recebido (JCP líquido do imposto retido) e o Yahoo pode trazer o "
+    "bruto. Em dólar, o valor pelo Yahoo já desconta os 30% que os EUA retêm de quem mora "
+    "no Brasil; a corretora pode ter retido outro valor. O pareamento é pela data. Confira "
+    "no informe da corretora."
 )
 
 
@@ -753,6 +755,7 @@ class CheckItemOut(BaseModel):
     per_share: str | None
     expected: str | None
     recorded: str | None
+    gross: str | None  # em dólar: antes dos 30% retidos nos EUA (`expected` é o líquido)
     fix_id: str | None  # lançado à mão com total fixo que pode virar por cota (ADR 0025)
 
 
@@ -768,6 +771,7 @@ class DateChangeOut(BaseModel):
     quantity: str  # em carteira na data com
     per_share: str
     expected: str
+    gross: str | None  # em dólar, quando o lançado bate com o líquido dos 30%
     recorded: str
 
 
@@ -797,6 +801,7 @@ def _check_item_out(item: CheckItem) -> CheckItemOut:
         per_share=None if item.per_share is None else plain(item.per_share),
         expected=None if item.expected is None else money_out(item.expected),
         recorded=None if item.recorded is None else money_out(item.recorded),
+        gross=None if item.gross is None else money_out(item.gross),
         fix_id=None if item.fix_id is None else str(item.fix_id),
     )
 
@@ -813,6 +818,7 @@ def _date_change_out(change: check_cases.DateChange) -> DateChangeOut:
         quantity=plain(proposal.quantity),
         per_share=plain(proposal.per_share),
         expected=money_out(proposal.expected),
+        gross=None if proposal.gross is None else money_out(proposal.gross),
         recorded=money_out(proposal.recorded),
     )
 

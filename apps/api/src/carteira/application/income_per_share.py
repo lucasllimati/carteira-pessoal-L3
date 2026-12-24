@@ -8,7 +8,8 @@
 - A chave de dedupe do manual leva o valor (`income_fields`); ao refazer, a linha ganha
   a primeira chave livre dos campos novos, como numa edição. Linhas iguais no mesmo lote
   não pegam a mesma chave; as consultas e o UPDATE são em lote (custo fixo por escrita).
-- O estimado do Yahoo (ADR 0025) também é por cota e segue a posição; sem cotas, sai.
+- O estimado do Yahoo (ADR 0025) também é por cota e segue a posição; sem cotas, sai. Em
+  dólar, o total é o líquido dos 30% retidos nos EUA e o bruto é refeito junto.
 - Total que não cabe nos limites (`check_income_ranges`) ou arredonda a zero: fica.
 """
 
@@ -21,8 +22,9 @@ from carteira.adapters.persistence.repositories import LedgerRepository, to_inco
 from carteira.application.dedupe import free_keys, income_fields
 from carteira.application.limits import ValueOutOfRangeError, check_income_ranges
 from carteira.domain.income import PerShareRow, rescale
+from carteira.domain.income_estimates import withheld_abroad
 from carteira.domain.ledger import LedgerEntry
-from carteira.domain.money import Money
+from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.position import quantities_at
 
 
@@ -41,7 +43,18 @@ def rescale_income(
     by_id = {row.id: row for row in rows}
     plan = rescale(
         [
-            PerShareRow(row.id, row.ticker, row.ex_date, row.per_share, row.quantity, row.amount)
+            PerShareRow(
+                row.id,
+                row.ticker,
+                row.ex_date,
+                row.per_share,
+                row.quantity,
+                row.amount,
+                # O lançado à mão por cota é o que a pessoa diz que recebeu: sem desconto.
+                withheld_abroad(Currency(row.currency), row.ex_date)
+                if row.origin == "auto"
+                else Decimal(0),
+            )
             for row in rows
             if row.ex_date is not None and row.per_share is not None and row.quantity is not None
         ],
@@ -55,6 +68,7 @@ def rescale_income(
             stored,
             quantity=change.quantity,
             amount=Money(change.amount, stored.amount.currency),
+            gross=None if change.gross is None else Money(change.gross, stored.amount.currency),
         )
         try:
             check_income_ranges([event])
@@ -68,7 +82,9 @@ def rescale_income(
             fitted.append((change.id, change.quantity, change.amount, income_fields(event)))
     # Estimado sem cotas na data com não existe: sai (o lançado à mão fica e a central avisa).
     income.delete_ids(user_id, [i for i in plan.without_position if by_id[i].origin == "auto"])
-    income.rescale_rows(user_id, estimated)
+    income.rescale_rows(
+        user_id, estimated, gross={change.id: change.gross for change in plan.changes}
+    )
     if not fitted:
         return
     # As chaves velhas do lote ficam livres (o repositório as solta antes de gravar) e duas

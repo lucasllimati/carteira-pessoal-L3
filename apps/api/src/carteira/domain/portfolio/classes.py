@@ -80,12 +80,22 @@ _US_ETFS = frozenset(
         "VOO", "VTI", "IVV", "SPY", "QQQ", "QQQM", "VT", "VXUS", "VEA", "VWO", "SCHD",
         "VIG", "VYM", "VUG", "VTV", "DIA", "IWM", "BND", "AGG", "TLT", "IEF", "SHY",
         "GLD", "IAU", "XLK", "SOXX", "SMH", "JEPI", "JEPQ", "VNQ", "SCHH", "ARKK",
+        # Títulos do governo e renda fixa.
+        "SGOV", "BIL", "SHV", "USFR", "TFLO", "VGSH", "VGIT", "VGLT", "SCHO", "TIP",
+        "LQD", "HYG", "BNDX", "VCSH", "VCIT", "JPST",
+        # Índices amplos, dividendos e setores.
+        "SPLG", "RSP", "ITOT", "SCHX", "SCHB", "SCHF", "SCHG", "SCHV", "IEFA", "IEMG",
+        "EFA", "EEM", "VO", "VB", "VBR", "VGT", "VHT", "IJH", "IJR", "DGRO", "HDV", "DVY",
+        "SPYD", "SPHD", "NOBL", "XLF", "XLE", "XLV", "XLI", "XLP", "XLU", "XLY", "XLC",
+        "XLB", "XLRE", "VNQI", "SLV", "IBIT",
     }
 )  # fmt: skip
 _US_REITS = frozenset(
     {
         "O", "EQIX", "PLD", "AMT", "SPG", "VICI", "DLR", "PSA", "WELL", "AVB", "EQR",
         "CCI", "ARE", "STAG", "MAA", "INVH", "EXR", "WPC", "NNN", "ADC",
+        "SBAC", "VTR", "ESS", "UDR", "CPT", "KIM", "REG", "FRT", "HST", "IRM", "SUI",
+        "ELS", "CUBE", "MPW", "GLPI", "EPRT", "LAMR", "OHI", "BXP",
     }
 )  # fmt: skip
 
