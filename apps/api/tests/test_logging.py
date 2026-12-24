@@ -66,3 +66,14 @@ def test_the_access_log_drops_the_query_of_the_url() -> None:
     assert '"GET /income/analysis HTTP/1.1" 200' in output
     assert "sector" not in output
     assert "ITSA4" not in output
+
+
+def test_the_http_library_does_not_log_the_assets_asked() -> None:
+    stream = io.StringIO()
+    configure_logging("INFO", stream=stream)
+
+    logging.getLogger("httpx").info("HTTP Request: GET https://example.com/chart/ITSA4.SA")
+    logging.getLogger("httpx").warning("aviso da biblioteca")
+
+    assert "ITSA4" not in stream.getvalue()
+    assert "aviso da biblioteca" in stream.getvalue()

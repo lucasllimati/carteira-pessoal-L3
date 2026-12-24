@@ -905,7 +905,7 @@ Desdobro, grupamento, bonificação e subscrição, do extrato de Movimentação
 | id | UUID | não | P3 | Identificador |
 | user_id | UUID | não | P3 | Dono (FK, cascade) |
 | portfolio_id | UUID | não | P3 | Carteira (FK composta com `user_id`, cascade; desde a 0010) |
-| import_id | UUID | sim | P3 | Importação de origem; nulo = manual. Desfazer a importação apaga (cascade) |
+| import_id | UUID | sim | P3 | Importação de origem, ou a que confirmou o evento lançado à mão; nulo = manual. Desfazer a importação apaga (cascade), menos o confirmado, que volta a ser manual |
 | event_date | DATE | não | P2 | Data do evento no extrato |
 | ticker | VARCHAR(12) | não | P3 | Código do ativo |
 | kind | VARCHAR(16) | não | P3 | `split` (desdobro), `reverse_split` (grupamento), `bonus` ou `subscription` (check) |
@@ -913,6 +913,7 @@ Desdobro, grupamento, bonificação e subscrição, do extrato de Movimentação
 | unit_cost | NUMERIC(20,8) | sim | P2 | Custo por ação de bonificação/subscrição; nulo = **pendente**; só nesses dois tipos e ≥ 0 (checks) |
 | currency | VARCHAR(3) | não | P3 | `BRL` ou `USD` (check) |
 | dedupe_key | VARCHAR(64) | não | P3 | SHA-256 de data, ativo, tipo, quantidade, moeda e ocorrência (sem o custo: informá-lo não duplica ao reimportar) |
+| typed_quantity | NUMERIC(28,10) | sim | P2 | A quantidade que a pessoa tinha lançado, quando o extrato confirmou o evento dela (ADR 0031, desde a 0065); nulo nas outras linhas; > 0 e só com `import_id` (check) |
 
 - **Únicos:** `uq_corporate_events__portfolio_id_dedupe_key` · **Índices:** `ix_corporate_events__user_id_portfolio_id_event_date`, `ix_corporate_events__import_id`
 - **Derivados:** quantidade, custo e `cost_pending` das posições (`GET /portfolio`)

@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
+from fractions import Fraction
 from typing import Protocol
 
 from carteira.domain.money import Currency, Money
@@ -65,6 +66,19 @@ class DividendHistoryProvider(Protocol):
     def dividends(
         self, requests: Mapping[str, tuple[Currency, date, date]]
     ) -> dict[str, list[tuple[date, Decimal]] | None]: ...
+
+
+class SplitHistoryProvider(Protocol):
+    """Porta de desdobramentos: ticker → moeda. Devolve, por ticker, os pares (data-ex, ações
+    novas por ação antiga) em ordem, ou `None` quando o pedido falhou. Nunca lança.
+
+    Sem datas de propósito: pedir "desde a primeira compra" contaria a terceiros quando a
+    pessoa começou. O histórico vem inteiro, igual para todo mundo.
+    """
+
+    def splits(
+        self, assets: Mapping[str, Currency]
+    ) -> dict[str, list[tuple[date, Fraction]] | None]: ...
 
 
 class UsdRateProvider(Protocol):

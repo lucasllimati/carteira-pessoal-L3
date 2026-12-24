@@ -698,3 +698,171 @@ def test_a_pair_with_the_same_date_still_confirms_the_trading_day(api: TestClien
 
     months = api.get("/tax/monthly", headers=WEB).json()["months"]
     assert [(m["month"], m["estimated"]) for m in months] == [("2026-02", False)]
+
+
+def test_a_bonus_entered_by_hand_takes_the_fraction_of_the_statement(api: TestClient) -> None:
+    """ADR 0031: a pessoa lançou 3 ações na data-ex; o extrato traz 3,65 no crédito e o leilão
+    da fração. O evento é um só, com o custo dela, e reimportar não muda nada."""
+    login_as(api, "ana@example.com")
+    first = movimentacao(["Credito", "05/01/2026", LIQ, "ITSA4 - ITAUSA", BROKER, 73, 10, 730])
+    send(api, first, "compra.xlsx")
+    bonus = {
+        "event_date": "2026-02-03",
+        "ticker": "ITSA4",
+        "kind": "bonus",
+        "quantity": "3",
+        "unit_cost": "13.56",
+    }
+    assert api.post("/corporate-events", json=bonus, headers=WEB).status_code == 201
+    rows = (
+        [
+            "Credito",
+            "06/02/2026",
+            "Bonificação em Ativos",
+            "ITSA4 - ITAUSA",
+            BROKER,
+            3.65,
+            "-",
+            "-",
+        ],
+        ["Credito", "06/03/2026", "Leilão de Fração", "ITSA4 - ITAUSA", BROKER, 0.65, 10, 6.5],
+    )
+    sent = send(api, movimentacao(*rows), "extrato.xlsx")
+    assert "já estava lançado à mão" in str(sent["notes"])
+    send(api, movimentacao(rows[0]), "de-novo.xlsx")
+
+    [event] = api.get("/corporate-events").json()
+    assert (event["event_date"], event["quantity"], event["unit_cost"]) == (
+        "2026-02-03",
+        "3.65",
+        "13.56",
+    )
+    [position] = api.get("/portfolio").json()["positions"]
+    assert position["quantity"] == "76"
+
+
+def test_an_event_with_another_quantity_enters_with_a_warning(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    first = movimentacao(["Credito", "05/01/2026", LIQ, "ITSA4 - ITAUSA", BROKER, 73, 10, 730])
+    send(api, first, "compra.xlsx")
+    bonus = {"event_date": "2026-02-03", "ticker": "ITSA4", "kind": "bonus", "quantity": "3"}
+    assert api.post("/corporate-events", json=bonus, headers=WEB).status_code == 201
+    row = ["Credito", "06/02/2026", "Bonificação em Ativos", "ITSA4 - ITAUSA", BROKER, 1, "-", "-"]
+    sent = send(api, movimentacao(row), "extrato.xlsx")
+    assert "já existir com outra quantidade" in str(sent["notes"])
+    assert len(api.get("/corporate-events").json()) == 2
+
+
+BONUS = "Bonificação em Ativos"
+ITSA4 = "ITSA4 - ITAUSA"
+
+
+def bonus_line(day: str, quantity: float, broker: str = BROKER) -> list[object]:
+    return ["Credito", day, BONUS, ITSA4, broker, quantity, "-", "-"]
+
+
+def ana_with_a_bonus_by_hand(api: TestClient, quantity: str = "3") -> str:
+    """73 ações e o evento lançado na data-ex, com o custo. Devolve o id do evento."""
+    login_as(api, "ana@example.com")
+    first = movimentacao(["Credito", "05/01/2026", LIQ, ITSA4, BROKER, 73, 10, 730])
+    send(api, first, "compra.xlsx")
+    bonus = {
+        "event_date": "2026-02-03",
+        "ticker": "ITSA4",
+        "kind": "bonus",
+        "quantity": quantity,
+        "unit_cost": "13.56",
+    }
+    created = api.post("/corporate-events", json=bonus, headers=WEB)
+    assert created.status_code == 201
+    return str(created.json()["id"])
+
+
+def events_of(api: TestClient) -> list[tuple[str, str, str | None, bool]]:
+    found = [
+        (e["event_date"], e["quantity"], e["unit_cost"], e["manual"])
+        for e in api.get("/corporate-events").json()
+    ]
+    return sorted(found, key=lambda e: (e[0], e[1], e[2] or ""))
+
+
+def test_one_line_per_broker_is_the_event_entered_as_a_total(api: TestClient) -> None:
+    """Na conta da pessoa são 3; o extrato traz 2,5 numa corretora e 1,15 na outra."""
+    ana_with_a_bonus_by_hand(api)
+    rows = (bonus_line("06/02/2026", 2.5), bonus_line("06/02/2026", 1.15, "OUTRA CORRETORA"))
+    sent = send(api, movimentacao(*rows), "extrato.xlsx")
+    assert "2 eventos do extrato já estavam lançados à mão" in str(sent["notes"])
+    entered = [("2026-02-03", "1.15", "13.56", False), ("2026-02-03", "2.5", "13.56", False)]
+    assert events_of(api) == entered
+
+    send(api, movimentacao(*rows), "de-novo.xlsx")
+    assert events_of(api) == entered
+
+
+def test_the_event_of_another_broker_in_a_later_file_still_enters(api: TestClient) -> None:
+    """O evento já confirmado não casa outra vez: a segunda corretora é outra linha."""
+    ana_with_a_bonus_by_hand(api)
+    send(api, movimentacao(bonus_line("06/02/2026", 3.65)), "a.xlsx")
+    send(api, movimentacao(bonus_line("09/02/2026", 3.1, "OUTRA CORRETORA")), "b.xlsx")
+    assert events_of(api) == [
+        ("2026-02-03", "3.65", "13.56", False),
+        ("2026-02-09", "3.1", None, False),
+    ]
+
+
+def test_a_line_equal_to_the_event_entered_does_not_hide_the_other_broker(
+    api: TestClient,
+) -> None:
+    ana_with_a_bonus_by_hand(api)
+    same_day = bonus_line("03/02/2026", 3)
+    send(api, movimentacao(same_day, [*same_day[:4], "OUTRA CORRETORA", *same_day[5:]]), "a.xlsx")
+    assert events_of(api) == [
+        ("2026-02-03", "3", None, False),
+        ("2026-02-03", "3", "13.56", False),
+    ]
+
+
+def test_deleting_or_fixing_the_confirmed_event_survives_the_next_file(api: TestClient) -> None:
+    event_id = ana_with_a_bonus_by_hand(api)
+    line = bonus_line("06/02/2026", 3.65)
+    send(api, movimentacao(line), "a.xlsx")
+
+    fixed = {
+        "event_date": "2026-02-04",
+        "ticker": "ITSA4",
+        "kind": "bonus",
+        "quantity": "4",
+        "unit_cost": "13.56",
+    }
+    assert api.put(f"/corporate-events/{event_id}", json=fixed, headers=WEB).status_code == 200
+    send(api, movimentacao(line), "b.xlsx")
+    assert events_of(api) == [("2026-02-04", "4", "13.56", False)]
+
+    assert api.delete(f"/corporate-events/{event_id}", headers=WEB).status_code == 204
+    send(api, movimentacao(line), "c.xlsx")
+    assert events_of(api) == []
+
+
+def test_undoing_the_import_gives_back_what_the_person_entered(api: TestClient) -> None:
+    ana_with_a_bonus_by_hand(api)
+    rows = (bonus_line("06/02/2026", 2.5), bonus_line("06/02/2026", 1.15, "OUTRA CORRETORA"))
+    sent = send(api, movimentacao(*rows), "a.xlsx")
+    assert api.delete(f"/imports/{sent['import_id']}", headers=WEB).status_code == 204
+    assert events_of(api) == [("2026-02-03", "3", "13.56", True)]
+    [position] = api.get("/portfolio").json()["positions"]
+    assert position["quantity"] == "76"
+
+    # E o mesmo arquivo volta a completar, com a fração.
+    send(api, movimentacao(*rows), "a.xlsx")
+    assert [quantity for _, quantity, _, _ in events_of(api)] == ["1.15", "2.5"]
+
+
+def test_the_event_of_someone_else_is_not_confirmed(api: TestClient) -> None:
+    ana_with_a_bonus_by_hand(api)
+    login_as(api, "bia@example.com")
+    first = movimentacao(["Credito", "05/01/2026", LIQ, ITSA4, BROKER, 73, 10, 730])
+    send(api, first, "compra.xlsx")
+    send(api, movimentacao(bonus_line("06/02/2026", 3.65)), "a.xlsx")
+    assert events_of(api) == [("2026-02-06", "3.65", None, False)]
+    api.post("/auth/login", json={"email": "ana@example.com", "password": PASSWORD}, headers=WEB)
+    assert events_of(api) == [("2026-02-03", "3", "13.56", True)]

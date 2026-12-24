@@ -21,6 +21,7 @@ from bisect import bisect_right
 from collections.abc import Mapping
 from datetime import UTC, date, datetime, timedelta
 from decimal import ROUND_HALF_EVEN, Decimal, localcontext
+from fractions import Fraction
 
 from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency
 
@@ -126,30 +127,61 @@ def _series(result: Mapping[str, object]) -> tuple[list[int], list[object]]:
     return stamps, closes
 
 
-def _splits(events: object, offset: int) -> list[tuple[date, Decimal]]:
+def parse_splits(
+    body: bytes, currency: Currency, start: date, end: date
+) -> list[tuple[date, Fraction]]:
+    """Desdobramentos (e bonificações, que o Yahoo trata igual) pela data-ex, no período:
+    ações novas por ação antiga. O que ainda vai acontecer fica de fora."""
+    try:
+        data = json.loads(body, parse_float=Decimal, parse_constant=_reject_constant)
+        result = data["chart"]["result"][0]
+        meta = result["meta"]
+    except (ValueError, KeyError, IndexError, TypeError) as exc:
+        raise InvalidHistoryError(type(exc).__name__) from None
+    if meta.get("currency") != currency.value:
+        return []
+    offset = _gmt_offset(meta.get("gmtoffset", 0))
+    found: list[tuple[date, Fraction]] = []
+    for stamp, numerator, denominator in _split_parts(result.get("events") or {}):
+        if stamp > datetime.now(tz=UTC).timestamp() + 86_400:
+            continue
+        day = _local_date(stamp, offset)
+        if day is not None and start <= day <= end:
+            found.append((day, Fraction(numerator) / Fraction(denominator)))
+    return sorted(found)
+
+
+def _split_parts(events: object) -> list[tuple[int, Decimal, Decimal]]:
+    """(horário, numerador, denominador) de cada desdobramento, já validados."""
     raw = events.get("splits") if isinstance(events, Mapping) else None
     if not raw:
         return []
     if not isinstance(raw, Mapping) or len(raw) > MAX_SPLITS:
         raise InvalidHistoryError("splits")
-    result: list[tuple[date, Decimal]] = []
+    parts: list[tuple[int, Decimal, Decimal]] = []
     with localcontext(DOMAIN_DECIMAL_CONTEXT):
         for item in raw.values():
             stamp = item.get("date") if isinstance(item, Mapping) else None
             if not isinstance(stamp, int) or isinstance(stamp, bool):
                 raise InvalidHistoryError("split")
-            numerator, denominator = (
-                _number(item.get("numerator")),
-                _number(item.get("denominator")),
-            )
-            if numerator is None or denominator is None or denominator <= 0:
+            # Cada parte na faixa e nas casas de um preço: a razão de dois números com
+            # milhões de dígitos também é 2, e a conta exata (`Fraction`) travaria a API.
+            numerator, denominator = _price(item.get("numerator")), _price(item.get("denominator"))
+            if numerator is None or denominator is None:
                 raise InvalidHistoryError("split ratio")
-            ratio = numerator / denominator
-            if not MIN_SPLIT_RATIO <= ratio <= MAX_SPLIT_RATIO:
+            if not MIN_SPLIT_RATIO <= numerator / denominator <= MAX_SPLIT_RATIO:
                 raise InvalidHistoryError("split ratio")
+            parts.append((stamp, numerator, denominator))
+    return parts
+
+
+def _splits(events: object, offset: int) -> list[tuple[date, Decimal]]:
+    result: list[tuple[date, Decimal]] = []
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        for stamp, numerator, denominator in _split_parts(events):
             day = _local_date(stamp, offset)
             if day is not None:
-                result.append((day, ratio))
+                result.append((day, numerator / denominator))
     return result
 
 

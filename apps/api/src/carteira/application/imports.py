@@ -5,7 +5,9 @@ Idempotência (regra pipelines.md):
 - cada lançamento, evento, provento ou movimento tem `dedupe_key` determinística (ver
   `dedupe.py`); reenviar períodos sobrepostos só insere o que é novo;
 - o mesmo negócio vindo da Movimentação (data de liquidação) e de outra fonte (data
-  do pregão) é reconhecido por `reconcile.py` e entra uma vez só.
+  do pregão) é reconhecido por `reconcile.py` e entra uma vez só. O evento que a pessoa
+  já lançou também (ADR 0031): passa a ser do arquivo, com a chave e a fração dele, e
+  volta a ser só dela se a importação for desfeita.
 
 Dois tipos de arquivo:
 - negociações (modelo CSV, Excel de Negociação da B3): toda importação revalida o
@@ -27,12 +29,14 @@ import hashlib
 import re
 import unicodedata
 import uuid
+from collections import defaultdict
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from decimal import Decimal
+from functools import partial
 
 from carteira.adapters.connectors.base import FixedIncomeMovement, ParseError, ParseResult
-from carteira.adapters.persistence.models import ImportRow
+from carteira.adapters.persistence.models import CorporateEventRow, ImportRow
 from carteira.adapters.persistence.repositories import (
     NOTE_SOURCE,
     AuditRepository,
@@ -42,10 +46,12 @@ from carteira.adapters.persistence.repositories import (
     LedgerRepository,
     SubscriptionRightsRepository,
     TickerAliasRepository,
+    to_corporate_event,
 )
 from carteira.application.asset_settings import forget_orphans
 from carteira.application.dedupe import (
     event_fields,
+    first_free_key,
     holding_entry_fields,
     income_fields,
     keys_in_order,
@@ -69,12 +75,14 @@ from carteira.application.limits import (
 )
 from carteira.application.portfolio_preview import PortfolioPreview, parse_file
 from carteira.application.reconcile import (
+    EventMatch,
     SourceMatch,
     settled_duplicates,
+    stated_events,
     traded_duplicates,
 )
 from carteira.application.revalidate import ledger_of_tickers, revalidate
-from carteira.application.ticker_aliases import known_flags, renamed
+from carteira.application.ticker_aliases import known_flags, known_keys, renamed
 from carteira.core import plural
 from carteira.domain.errors import DomainError
 from carteira.domain.holdings import HoldingEntryKind
@@ -533,6 +541,7 @@ class _PositionsOutcome:
     rejected_trade_keys: tuple[str, ...]
     rejected_event_keys: tuple[str, ...]
     source_match: SourceMatch
+    event_match: EventMatch
     pending_costs: int
     brokers: int = 0  # negócios de outra fonte que ganharam a corretora do extrato
 
@@ -614,7 +623,7 @@ def _store_positions(
     known_trades = known_flags(
         parsed.trades, trade_fields, mapping, lambda wanted: repo.existing_keys(user_id, wanted)
     )
-    known_events = known_flags(
+    saved_events = known_keys(
         parsed.events,
         event_fields,
         mapping,
@@ -633,6 +642,13 @@ def _store_positions(
     _adopt(repo, user_id, stored, match)
     brokers = _fill_matched(repo, user_id, parsed_trades, stored, match)
 
+    # Ao trazer linhas de volta, a pessoa escolheu cada uma: nada a casar.
+    event_match = (
+        _match_events(repos, user_id, import_id, parsed, parsed_events, saved_events, event_keys)
+        if only_events is None
+        else EventMatch()
+    )
+
     # (entrada de hoje, entrada do arquivo, chave, linha), negociações antes dos eventos.
     candidates: list[tuple[LedgerEntry, LedgerEntry, str, int]] = [
         (trade, parsed.trades[i], key, _line(parsed.trade_lines, i))
@@ -642,7 +658,7 @@ def _store_positions(
     candidates += [
         (event, parsed.events[i], key, _line(parsed.event_lines, i))
         for i, (event, key) in enumerate(zip(parsed_events, event_keys, strict=True))
-        if not known_events[i] and _wanted(key, only_events)
+        if saved_events[i] is None and i not in event_match.duplicates and _wanted(key, only_events)
     ]
     # Só o ledger dos ativos candidatos: os outros não interferem (ver `apply_candidates`).
     saved_ledger = ledger_of_tickers(repo, user_id, {entry.ticker for entry, *_ in candidates})
@@ -672,9 +688,85 @@ def _store_positions(
             if isinstance(candidates[i][1], CorporateEvent)
         ),
         source_match=match,
+        event_match=event_match,
         brokers=brokers,
         pending_costs=sum(1 for event, _ in new_events if event.cost_pending),
     )
+
+
+def _match_events(  # noqa: PLR0917 - o arquivo, as chaves dele e de quem é a carteira
+    repos: Repositories,
+    user_id: uuid.UUID,
+    import_id: uuid.UUID,
+    parsed: ParseResult,
+    events: Sequence[CorporateEvent],
+    saved: Sequence[str | None],
+    keys: Sequence[str],
+) -> EventMatch:
+    """Os eventos que a pessoa lançou à mão e o extrato confirma passam a ser do arquivo (ADR
+    0031): ficam com a chave da linha e com a fração que ela traz, para o leilão fechar; data,
+    tipo e custo seguem os da pessoa, e a quantidade nunca diminui. Havendo uma linha por
+    corretora, a primeira fica no evento dela e as outras entram ao lado. `events` já vem com
+    o código de hoje; `saved` é a chave guardada que reconhece cada linha."""
+    tickers = {event.ticker for event in events}
+    same = {key for key in saved if key is not None}
+    free: list[CorporateEventRow] = []
+    for row in repos.events.list_rows(user_id) if events else []:
+        if row.import_id is None and row.ticker in tickers:
+            if row.dedupe_key in same:  # a linha é igual à dela, sem nada a completar
+                repos.events.confirm(row, import_id)
+            else:
+                free.append(row)
+    manual = [to_corporate_event(row) for row in free]
+    new = [i for i, key in enumerate(saved) if key is None]
+    found = stated_events([events[i] for i in new], manual)
+    lines: defaultdict[int, list[int]] = defaultdict(list)
+    for position, mine in found.duplicates.items():
+        lines[mine].append(new[position])
+    touched: set[str] = set()
+    others: list[tuple[CorporateEvent, str]] = []
+    for index, (first, *rest) in lines.items():
+        row, entered = free[index], manual[index]
+        stated = sum((events[i].quantity for i in (first, *rest)), Decimal(0))
+        quantity = events[first].quantity + max(Decimal(0), entered.quantity - stated)
+        original = row.ticker_before or row.ticker
+        repos.events.confirm(row, import_id)
+        repos.events.edit(
+            row, replace(entered, quantity=quantity), ticker=original, key=keys[first]
+        )
+        beside = [
+            replace(entered, ticker=raw.ticker, quantity=raw.quantity)
+            for raw in (parsed.events[i] for i in rest)
+        ]
+        others += zip(beside, (keys[i] for i in rest), strict=True)
+        touched |= {original, *(event.ticker for event in beside)}
+    if touched:
+        repos.events.add_events(user_id, import_id, others)
+        repos.ledger.reapply_aliases(user_id, touched)
+        revalidate(repos.ledger, user_id, touched)
+    return EventMatch(
+        {new[position]: mine for position, mine in found.duplicates.items()}, found.near_misses
+    )
+
+
+def _give_back_events(repos: Repositories, user_id: uuid.UUID, import_id: uuid.UUID) -> None:
+    """Desfazer a importação não apaga o evento que a pessoa tinha lançado: ele volta a ser
+    dela, com a quantidade de antes e uma chave própria (o arquivo pode confirmá-lo de novo)."""
+    for row in repos.events.confirmed_by(user_id, import_id):
+        original, own = row.ticker_before or row.ticker, row.dedupe_key
+        event = to_corporate_event(row)
+        if row.typed_quantity is not None:
+            event = replace(event, ticker=original, quantity=row.typed_quantity)
+        taken = partial(_keys_of_others, repos.events, user_id, own)
+        key = first_free_key(event_fields(event), taken)
+        repos.events.give_back(row, event, ticker=original, key=key)
+        repos.ledger.reapply_aliases(user_id, {original})
+
+
+def _keys_of_others(
+    events: CorporateEventRepository, user_id: uuid.UUID, own: str, keys: list[str]
+) -> set[str]:
+    return events.existing_keys(user_id, keys) - {own}
 
 
 def _retime(
@@ -733,6 +825,25 @@ def _source_notes(match: SourceMatch, *, statement_first: bool) -> tuple[str, ..
             f"{plural.count(near, 'lançamento')} {plural.pick(near, 'parece', 'parecem')} já "
             "existir por outra fonte (mesmo ativo e lado na mesma semana, com quantidade ou "
             "preço diferentes). Confira em Lançamentos para não contar duas vezes."
+        )
+    return tuple(notes)
+
+
+def _event_notes(match: EventMatch) -> tuple[str, ...]:
+    notes: list[str] = []
+    twins = len(match.duplicates)
+    if twins:
+        notes.append(
+            f"{plural.count(twins, 'evento')} do extrato "
+            f"{plural.pick(twins, 'já estava lançado', 'já estavam lançados')} "
+            f"à mão e {plural.pick(twins, 'não foi duplicado', 'não foram duplicados')}."
+        )
+    near = match.near_misses
+    if near:
+        notes.append(
+            f"{plural.count(near, 'evento')} do extrato {plural.pick(near, 'parece', 'parecem')} "
+            "já existir com outra quantidade (mesmo ativo, na mesma época). Confira em "
+            "Lançamentos, Eventos, para não contar duas vezes."
         )
     return tuple(notes)
 
@@ -834,6 +945,7 @@ def _statement_notes(parsed: ParseResult, positions: _PositionsOutcome) -> tuple
             "ficar certo."
         )
     notes.extend(_source_notes(positions.source_match, statement_first=False))
+    notes.extend(_event_notes(positions.event_match))
     if positions.trades:
         notes.append(
             "O extrato não traz corretagem nem emolumentos e usa a data de liquidação: "
@@ -894,6 +1006,7 @@ def delete_import(repos: Repositories, user_id: uuid.UUID, import_id: uuid.UUID)
     file_name = row.file_name
     touched = repos.holdings.holdings_of_import(user_id, import_id)
     tickers = repo.tickers_of_import(user_id, import_id)  # antes de apagar
+    _give_back_events(repos, user_id, import_id)
     # Proventos, eventos e movimentos importados saem junto (ON DELETE CASCADE).
     repo.delete_import(user_id, import_id)
     repos.holdings.delete_empty_imported(user_id, touched)
