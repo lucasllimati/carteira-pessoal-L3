@@ -1514,12 +1514,33 @@ export type AssetPublicHistory = {
   splits: { ex_date: string; numerator: string; denominator: string }[];
   /** Total do ano por ação, em ações de hoje (ajustado por desdobramento). */
   years: { year: number; per_share: string; payments: number }[];
+  /** Por ação de hoje, com data-ex nos últimos 12 meses; bruto. */
+  last_12_months: string;
+};
+
+/** O que o fundo imobiliário declarou à CVM no informe mais recente. */
+export type FundReport = {
+  ticker: string;
+  /** Mês do informe (dia 1º). */
+  reference: string;
+  /** Valor patrimonial por cota, em reais. */
+  book_value: string;
+  net_worth: string | null;
+  holders: number | null;
+  /** `null`: sem imóvel pronto para renda (fundo de papel) ou sem o dado. */
+  vacancy: { reference: string; percent: string; buildings: number; doubtful: boolean } | null;
 };
 
 /** Só o código do ativo sai (Yahoo): chame com as cotações ligadas ou num clique. */
 export const getAssetPublicHistory = (ticker: string, currency: CurrencyCode) =>
   request<AssetPublicHistory>(
     `/market/asset-history?${new URLSearchParams({ ticker, currency }).toString()}`,
+  );
+
+/** Informes dos FIIs na CVM (até 100 códigos). Nenhum código sai do computador da API. */
+export const getFundReports = (tickers: string[]) =>
+  request<{ items: FundReport[] }>(
+    `/market/fund-reports?${new URLSearchParams(tickers.map((t) => ["ticker", t])).toString()}`,
   );
 
 export type WatchItem = {

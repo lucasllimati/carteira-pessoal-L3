@@ -109,3 +109,6 @@ O mesmo texto em palavras simples fica no "?" das telas (`apps/web/src/lib/gloss
 | Média de proventos por mês | Proventos dos 12 meses fechados ÷ meses fechados desde o primeiro provento (no máximo 12) | `average_months` (`domain/income.py`) |
 | Dividend yield (DY) | Proventos dos 12 meses fechados ÷ valor de hoje | `lib/income-yield.ts` |
 | Yield on cost (YoC) | Proventos dos 12 meses fechados ÷ custo | `lib/income-yield.ts` |
+| Valor patrimonial da cota (VP) | Patrimônio do fundo ÷ cotas, no informe mensal da CVM | `FundReport.book_value` |
+| P/VP | Preço de hoje ÷ valor patrimonial da cota | `priceToBook` (`lib/fund-report.ts`) |
+| Vacância | Área vaga ÷ área dos imóveis prontos para renda, no informe trimestral da CVM | `weighted_vacancy` (`domain/portfolio/fund_report.py`) |

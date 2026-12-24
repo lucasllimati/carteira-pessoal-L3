@@ -27,9 +27,10 @@ FUNDO_HEADER = (
 )
 
 
-def geral_row(cnpj: str, isin: str, day: str = "2026-10-01") -> str:
+def geral_row(cnpj: str, isin: str, day: str = "2026-10-01", exchange: str = "") -> str:
     cells = [""] * 25
     cells[0], cells[1], cells[2], cells[8] = "Classe", cnpj, day, isin
+    cells[18] = exchange
     return ";".join(cells)
 
 
@@ -167,6 +168,31 @@ def test_last_year_when_this_years_file_is_missing() -> None:
     cvm, _ = provider(answers)
 
     assert set(cvm.funds(["ABCD"]).found) == {"ABCD"}
+
+
+def test_the_isin_copied_by_another_fund_does_not_steal_the_code() -> None:
+    """O TRXF11 saía com o CNPJ de um fundo de 1 cotista que declara o mesmo ISIN."""
+    big, small, off = "11.111.111/0001-11", "22.222.222/0001-22", "33.333.333/0001-33"
+    listed = [
+        geral_row(big, "BRABCDCTF001", "2026-09-01", "S"),
+        geral_row(small, "BRABCDCTF001", "2026-11-01", "S"),
+        geral_row(off, "BRABCDCTF001", "2026-11-01", "N"),
+    ]
+    holders = [
+        "CNPJ_Fundo_Classe;Total_Numero_Cotistas",
+        f"{big};354483",
+        f"{small};1",
+        f"{off};9999999",
+    ]
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("inf_mensal_fii_geral_2026.csv", "\n".join([GERAL_HEADER, *listed]))
+        archive.writestr("inf_mensal_fii_complemento_2026.csv", "\n".join(holders))
+    cvm, _ = provider(
+        {**ok(), "inf_mensal_fii_2026.zip": httpx.Response(200, content=buffer.getvalue())}
+    )
+
+    assert cvm.funds(["ABCD"]).found["ABCD"].manager == "Patria Investimentos Ltda"
 
 
 @pytest.mark.parametrize(

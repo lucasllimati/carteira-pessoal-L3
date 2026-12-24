@@ -12,6 +12,7 @@ import * as api from "@/lib/api";
 import type { CurrencyCode } from "@/lib/format";
 import { formatDate, formatPerUnit, toChartNumber } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
+import { dividendYield } from "@/lib/fund-report";
 import { count } from "@/lib/plural";
 import { splitText, yearColumns } from "@/lib/public-history";
 
@@ -26,10 +27,13 @@ export function PublicHistoryCard({
   ticker,
   currency,
   quotes,
+  price,
 }: {
   ticker: string;
   currency: CurrencyCode;
   quotes: boolean;
+  /** Cotação de hoje, para o percentual pago em 12 meses. */
+  price: string | null;
 }) {
   const [asked, setAsked] = useState(false);
   return (
@@ -44,7 +48,7 @@ export function PublicHistoryCard({
         </p>
       </div>
       {quotes || asked ? (
-        <Loaded ticker={ticker} currency={currency} />
+        <Loaded ticker={ticker} currency={currency} price={price} />
       ) : (
         <div className="flex flex-wrap items-center gap-3">
           <button type="button" onClick={() => setAsked(true)} className={BTN_SECONDARY}>
@@ -57,26 +61,37 @@ export function PublicHistoryCard({
   );
 }
 
-function Loaded({ ticker, currency }: { ticker: string; currency: CurrencyCode }) {
+function Loaded({
+  ticker,
+  currency,
+  price,
+}: {
+  ticker: string;
+  currency: CurrencyCode;
+  price: string | null;
+}) {
   const load = useCallback(() => api.getAssetPublicHistory(ticker, currency), [ticker, currency]);
   const { state, reload } = useResource(load);
   if (state.kind === "loading") {
     return <Pulse label="Buscando o histórico…" className="bg-mist h-40 rounded-xl" />;
   }
   if (state.kind === "error") return <LoadError message={state.message} onRetry={reload} />;
-  return <PublicHistoryBody data={state.data} today={todayIso()} />;
+  return <PublicHistoryBody data={state.data} today={todayIso()} price={price} />;
 }
 
 export function PublicHistoryBody({
   data,
   today,
+  price,
 }: {
   data: api.AssetPublicHistory;
   today: string;
+  price: string | null;
 }) {
   const [limit, setLimit] = useState(PAGE);
   const { ticker, currency, dividends, splits, years } = data;
   const unit = (value: string) => formatPerUnit(value, currency, false);
+  const yielded = dividendYield(data.last_12_months, price);
   const columns = yearColumns(years, Number(today.slice(0, 4)));
   return (
     <div className="flex flex-col gap-5">
@@ -84,6 +99,17 @@ export function PublicHistoryBody({
         <p className="text-sm">O Yahoo não tem nenhum provento de {ticker} desde 2000.</p>
       ) : (
         <>
+          <p className="text-sm">
+            Últimos 12 meses: <strong className="tabular-nums">{unit(data.last_12_months)}</strong>{" "}
+            por unidade
+            {yielded !== null && (
+              <>
+                , <strong className="tabular-nums">{yielded}</strong> do preço de hoje (dividend
+                yield)
+              </>
+            )}
+            .
+          </p>
           <ColumnChart
             hidden={false}
             ariaLabel={`Proventos de ${ticker} por ação em cada ano`}
