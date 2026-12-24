@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.114.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.113.0...v1.114.0) (2026-12-23)
+
+
+### Features
+
+* **api:** leave the ticker over the per-asset limit out of the contribution plan ([4621137](https://github.com/lucasllimati/carteira-pessoal-L3/commit/46211372e15828666cfb238b5111afa6594919dc))
+* **api:** plano de aporte respeita o limite por ativo (E7, API) ([7b5c5c0](https://github.com/lucasllimati/carteira-pessoal-L3/commit/7b5c5c07b4b40b548486c5b73524591a889491c7))
+
+
+### Bug Fixes
+
+* **web:** call the cost "Valor aplicado (custo)" on every screen ([afdc4a0](https://github.com/lucasllimati/carteira-pessoal-L3/commit/afdc4a054893690fac65ca8aec62aa90767f9975))
+* **web:** o custo se chama Valor aplicado (custo) em todas as telas (D6) ([4a12dc2](https://github.com/lucasllimati/carteira-pessoal-L3/commit/4a12dc20ce2a9bfe1ed5dff863d9112eb57ce144))
+
 ## [1.113.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.112.0...v1.113.0) (2026-12-23)
 
 
