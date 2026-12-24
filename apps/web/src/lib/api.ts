@@ -828,10 +828,16 @@ export type IncomeSummary = {
   total: string;
   last_12_months: string;
   monthly_average: string;
+  /** Quantos meses fechados entram na média: desde o primeiro provento, de 0 a 12. */
+  average_months: number;
   this_month: string;
   previous_month: string;
   /** Pagamento depois de hoje: anunciado ou estimado, ainda não recebido. */
   upcoming: string;
+  /** Quanto do recebido é estimativa do anúncio: a data passou e nenhum extrato confirmou. */
+  estimated_total: string;
+  estimated_12_months: string;
+  estimated_this_month: string;
 };
 
 /** Um dos próximos 12 meses: real lançado, estimado pela data com, anunciado com a data
@@ -2574,6 +2580,9 @@ export type FinanceSummary = {
   trend: import("./finance").FinanceMonthFlow[];
   /** Os 12 meses fechados antes de `month`: a base única do gasto médio. */
   closed: import("./finance").FinanceMonthFlow[];
+  /** O que entrou nos cartões sem categoria no mês, fora das somas: estorno ou pagamento da
+   * fatura sem ligação (a pessoa diz qual). */
+  card_credits: { currency: CurrencyCode; total: string; count: number }[];
 };
 
 export type FinancePreview = {
@@ -2974,6 +2983,9 @@ export type BalanceProjection = {
   income: string;
   expense: string;
   months_used: number;
+  /** O que ainda falta entrar e sair no mês em curso: o resto já está em `start`. */
+  income_left: string;
+  expense_left: string;
   /** No fim de cada um dos 12 meses, na ordem de `months`. */
   balances: string[];
 };
@@ -2982,7 +2994,7 @@ export type ForecastProjection = {
   month: string;
   months: ProjectionMonth[];
   occurrences: ForecastOccurrence[];
-  /** Só quando a projeção começa no mês de hoje e houve movimento nos últimos 3 meses. */
+  /** Só quando a projeção começa no mês de hoje e houve movimento nos últimos 12 meses. */
   balance: BalanceProjection | null;
 };
 
@@ -3220,7 +3232,15 @@ export type SharedView = {
     >[];
   };
   income: {
-    summary: Pick<IncomeSummary, "currency" | "total" | "last_12_months" | "monthly_average">[];
+    summary: Pick<
+      IncomeSummary,
+      | "currency"
+      | "total"
+      | "last_12_months"
+      | "monthly_average"
+      | "average_months"
+      | "estimated_12_months"
+    >[];
     months: IncomeOverview["months"];
     events: Pick<
       IncomeEventItem,

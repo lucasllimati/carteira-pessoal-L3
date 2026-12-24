@@ -125,6 +125,25 @@ def test_viewer_sees_only_the_totals(api: TestClient) -> None:
         assert hidden not in response.text
 
 
+def test_a_card_credit_without_category_is_not_income_for_the_viewer(api: TestClient) -> None:
+    share_id = share(api, allow_finance=True)
+    accounts = {a["name"]: a["id"] for a in api.get("/finance/accounts", headers=WEB).json()}
+    credit = {
+        "account_id": accounts["Cartão Escondido"],
+        "posted_on": "2026-11-09",
+        "amount": "25.00",
+        "description": SECRET,
+    }
+    post(api, "/finance/transactions", credit)
+    sign_in(api, VIEWER)
+
+    body = see(api, share_id).json()
+
+    assert body["balances"] == [{"currency": "BRL", "cash": "1400.00", "cards": "-5.00"}]
+    assert (body["flows"][0]["income"], body["flows"][0]["expense"]) == ("500.00", "80.00")
+    assert [c["total"] for c in body["categories"] if c["kind"] == "income"] == ["500.00"]
+
+
 def test_totals_match_the_owners_own_summary(api: TestClient) -> None:
     share_id = share(api, allow_finance=True)
     own = api.get("/finance/summary", params={"month": "2026-11"}, headers=WEB).json()

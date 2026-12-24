@@ -4,6 +4,7 @@ import { TermHint } from "@/components/term-hint";
 import { useCallback, useState } from "react";
 
 import { SignedMoney } from "@/components/finance";
+import { CardCreditsNote } from "@/components/finance-month";
 import { GoalMilestones } from "@/components/goal-milestones";
 import { LoadError } from "@/components/load-error";
 import { usePortfolio } from "@/components/portfolio-provider";
@@ -305,6 +306,10 @@ function Report({
                 )}
               </div>
             </dl>
+            <CardCreditsNote
+              credits={finance.data.card_credits.filter((c) => c.currency === "BRL")}
+              hidden={hidden}
+            />
             {spending.length > 0 && (
               <div className="flex flex-col gap-2">
                 <h3 className="font-semibold">Maiores gastos</h3>

@@ -2,7 +2,11 @@
 
 - Gasto de uma categoria = o que saiu menos o que voltou (estorno) nos lançamentos dela,
   pela data do lançamento. Transferência não conta.
-- Sem categoria: o que saiu e o que entrou sem categoria (e fora de transferência).
+- Sem categoria: o que saiu é gasto e o que entrou numa conta é receita (fora de
+  transferência). O que entrou **num cartão** sem categoria nunca é receita: é estorno (que só
+  abate o gasto com a categoria da compra) ou o pagamento da fatura ainda sem ligação. Fica fora
+  das somas e aparece à parte (`card_credits`), para a pessoa dizer o que é. No saldo
+  projetado, que é em caixa, ele abate o que saiu.
 - Por moeda: real e dólar nunca se somam.
 - Tendência: receitas e gastos (pelas mesmas regras) dos `TREND_MONTHS` meses até o
   escolhido, mês sem movimento zerado, para cada moeda das contas da pessoa. Sem "Para
@@ -18,19 +22,16 @@
 """
 
 import uuid
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
 
 from carteira.adapters.persistence.finance import FinanceRepository, MonthFlowSum
-from carteira.adapters.persistence.models import FinanceTransactionRow
+from carteira.adapters.persistence.models import FinanceAccountRow, FinanceCategoryRow
 from carteira.application.finance.accounts import AccountView, list_accounts
 from carteira.application.finance.context import Finance
-from carteira.application.finance.transactions import (
-    count_transfer_suggestions,
-    currencies,
-)
+from carteira.application.finance.transactions import count_transfer_suggestions
 from carteira.domain.calendar import YearMonth
 from carteira.domain.finance.accounts import AccountKind
 from carteira.domain.finance.categories import OWED_CATEGORY, CategoryKind
@@ -51,6 +52,15 @@ class CategoryTotal:
 
 
 @dataclass(frozen=True, slots=True)
+class CardCredit:
+    """O que entrou nos cartões sem categoria no mês: estorno ou pagamento sem ligação."""
+
+    currency: Currency
+    total: Decimal
+    count: int
+
+
+@dataclass(frozen=True, slots=True)
 class MonthFlow:
     month: YearMonth
     currency: Currency
@@ -67,49 +77,69 @@ class MonthSummary:
     trend: list[MonthFlow]
     owed: Decimal  # o que ainda devem à pessoa, em reais (zero = nada)
     closed: list[MonthFlow]  # os 12 meses antes de `month` (base do gasto médio)
+    card_credits: list[CardCredit]
 
 
-def _classified(
-    rows: Iterable[FinanceTransactionRow],
-    kinds: dict[uuid.UUID, CategoryKind],
-    neutral: set[uuid.UUID],
-) -> Iterable[tuple[FinanceTransactionRow, CategoryKind, Decimal]]:
-    """Cada lançamento fora de transferência, com o tipo e o valor que soma nele."""
-    for row in rows:
-        if row.transfer_id is not None or row.category_id in neutral:
-            continue
-        kind = _kind(row.category_id, row.amount, kinds)
-        yield row, kind, -row.amount if kind is CategoryKind.EXPENSE else row.amount
+@dataclass(frozen=True, slots=True)
+class _Book:
+    """As categorias e as contas da pessoa: o que decide como um valor entra nas somas."""
+
+    kinds: dict[uuid.UUID, CategoryKind]
+    neutral: frozenset[uuid.UUID]
+    money: dict[uuid.UUID, Currency]
+    cards: frozenset[uuid.UUID]
+
+    @classmethod
+    def of(
+        cls, categories: Sequence[FinanceCategoryRow], accounts: Sequence[FinanceAccountRow]
+    ) -> "_Book":
+        return cls(
+            kinds={row.id: CategoryKind(row.kind) for row in categories},
+            neutral=frozenset(row.id for row in categories if row.is_neutral),
+            money={row.id: Currency(row.currency) for row in accounts},
+            cards=frozenset(
+                row.id for row in accounts if row.kind == AccountKind.CREDIT_CARD.value
+            ),
+        )
+
+    def kind(
+        self, account_id: uuid.UUID, category_id: uuid.UUID | None, amount: Decimal
+    ) -> CategoryKind | None:
+        """Pela categoria; sem categoria, saída é gasto e entrada é receita, menos num
+        cartão: ali a entrada é estorno ou pagamento da fatura, e não dá para saber qual
+        (`None`: fora das somas)."""
+        if category_id is not None:
+            return self.kinds.get(category_id, CategoryKind.EXPENSE)
+        if amount < 0:
+            return CategoryKind.EXPENSE
+        return None if account_id in self.cards else CategoryKind.INCOME
 
 
-def _kind(
-    category_id: uuid.UUID | None, amount: Decimal, kinds: dict[uuid.UUID, CategoryKind]
-) -> CategoryKind:
-    """Pela categoria; sem categoria, saída é gasto e entrada é receita."""
-    if category_id is not None:
-        return kinds.get(category_id, CategoryKind.EXPENSE)
-    return CategoryKind.EXPENSE if amount < 0 else CategoryKind.INCOME
+def _book(fin: Finance) -> _Book:
+    return _Book.of(fin.repo.categories(fin.user_id), fin.repo.accounts(fin.user_id))
 
 
 def _trend(
     sums: Iterable[MonthFlowSum],
-    kinds: dict[uuid.UUID, CategoryKind],
-    money: dict[uuid.UUID, Currency],
+    book: _Book,
     months: list[YearMonth],
+    *,
     skip: uuid.UUID | None = None,
+    unknown: CategoryKind | None = None,
 ) -> list[MonthFlow]:
-    """`skip`: categoria deixada de fora (a de "Para terceiros", na série do resumo)."""
+    """`skip`: categoria deixada de fora (a de "Para terceiros", na série do resumo).
+    `unknown`: onde entra o crédito de cartão sem categoria (padrão: em lugar nenhum)."""
     flows = {
         (month, currency): [Decimal(0), Decimal(0)]
-        for currency in sorted(set(money.values()), key=lambda c: c.value)
+        for currency in sorted(set(book.money.values()), key=lambda c: c.value)
         for month in months
     }
     for group in sums:
         if skip is not None and group.category_id == skip:
             continue
-        kind = _kind(group.category_id, group.total, kinds)
-        key = (YearMonth(group.year, group.month), money[group.account_id])
-        if key in flows:
+        kind = book.kind(group.account_id, group.category_id, group.total) or unknown
+        key = (YearMonth(group.year, group.month), book.money[group.account_id])
+        if kind is not None and key in flows:
             if kind is CategoryKind.INCOME:
                 flows[key][0] += group.total
             else:
@@ -130,29 +160,36 @@ def _window(month: YearMonth, size: int = TREND_MONTHS) -> list[YearMonth]:
 
 def category_totals(fin: Finance, month: YearMonth) -> list[CategoryTotal]:
     """Só os totais do mês por categoria, tipo e moeda (o orçamento usa só isto)."""
-    kinds = {row.id: CategoryKind(row.kind) for row in fin.repo.categories(fin.user_id)}
-    return _totals(fin, month, kinds, currencies(fin))
+    return _totals(fin, month, _book(fin))[0]
 
 
 def _totals(
-    fin: Finance,
-    month: YearMonth,
-    kinds: dict[uuid.UUID, CategoryKind],
-    money: dict[uuid.UUID, Currency],
-) -> list[CategoryTotal]:
+    fin: Finance, month: YearMonth, book: _Book
+) -> tuple[list[CategoryTotal], list[CardCredit]]:
+    """Os totais do mês e, à parte, o que entrou nos cartões sem categoria."""
     rows = fin.repo.transactions(fin.user_id, start=month.first_day(), end=month.last_day())
-    sums: dict[tuple[uuid.UUID | None, CategoryKind, Currency], tuple[Decimal, int]] = {}
-    neutral = {c.id for c in fin.repo.categories(fin.user_id) if c.is_neutral}
-    for row, kind, signed in _classified(rows, kinds, neutral):
-        key = (row.category_id, kind, money[row.account_id])
+    sums: dict[tuple[uuid.UUID | None, CategoryKind | None, Currency], tuple[Decimal, int]] = {}
+    for row in rows:
+        if row.transfer_id is not None or row.category_id in book.neutral:
+            continue
+        kind = book.kind(row.account_id, row.category_id, row.amount)
+        key = (row.category_id, kind, book.money[row.account_id])
         total, count = sums.get(key, (Decimal(0), 0))
+        signed = -row.amount if kind is CategoryKind.EXPENSE else row.amount
         sums[key] = (total + signed, count + 1)
-    return sorted(
-        (
-            CategoryTotal(category, kind, currency, total, count)
-            for (category, kind, currency), (total, count) in sums.items()
-        ),
-        key=lambda t: (t.currency.value, t.kind.value, -t.total),
+    totals = [
+        CategoryTotal(category, kind, currency, total, count)
+        for (category, kind, currency), (total, count) in sums.items()
+        if kind is not None
+    ]
+    aside = [
+        CardCredit(currency, total, count)
+        for (_, kind, currency), (total, count) in sums.items()
+        if kind is None
+    ]
+    return (
+        sorted(totals, key=lambda t: (t.currency.value, t.kind.value, -t.total)),
+        sorted(aside, key=lambda c: c.currency.value),
     )
 
 
@@ -188,26 +225,26 @@ def _owed(fin: Finance, money: dict[uuid.UUID, Currency], wanted: uuid.UUID | No
 
 def month_summary(fin: Finance, month: YearMonth) -> MonthSummary:
     # Sem `ensure`: um GET não grava as categorias padrão.
-    kinds = {row.id: CategoryKind(row.kind) for row in fin.repo.categories(fin.user_id)}
-    money = currencies(fin)
+    book = _book(fin)
     months = _window(month, AVERAGE_MONTHS + 1)
     recent = set(_window(month))
-    totals = _totals(fin, month, kinds, money)
+    totals, card_credits = _totals(fin, month, book)
     window = timedelta(days=MAX_DAYS)
     pairs = count_transfer_suggestions(
         fin, start=month.first_day() - window, end=month.last_day() + window
     )
     flows = fin.repo.month_flows(fin.user_id, start=months[0].first_day(), end=month.last_day())
     owed_category = _owed_category(fin)
-    every = _trend(flows, kinds, money, months, skip=owed_category)
+    every = _trend(flows, book, months, skip=owed_category)
     return MonthSummary(
         month,
         list_accounts(fin),
         totals,
         pairs,
         [f for f in every if f.month in recent],
-        _owed(fin, money, owed_category),
+        _owed(fin, book.money, owed_category),
         [f for f in every if f.month < month],
+        card_credits,
     )
 
 
@@ -243,29 +280,29 @@ def shared_month(repo: FinanceRepository, owner_id: uuid.UUID, month: YearMonth)
     de conta não têm como ser abertos aqui. Tudo é somado no banco, e "Para terceiros"
     fica de fora (D1).
     """
-    rows = repo.categories(owner_id)
-    kinds = {row.id: CategoryKind(row.kind) for row in rows}
+    rows, accounts = repo.categories(owner_id), repo.accounts(owner_id)
+    book = _Book.of(rows, accounts)
     names = {row.id: row.name for row in rows}
     owed = next(
         (r.id for r in rows if r.name == OWED_CATEGORY and r.kind == CategoryKind.EXPENSE.value),
         None,
     )
-    accounts = repo.accounts(owner_id)
-    money = {row.id: Currency(row.currency) for row in accounts}
     moved = repo.account_totals(owner_id)
     balances: dict[Currency, list[Decimal]] = {}
     for row in accounts:
         if not row.is_archived:
-            pair = balances.setdefault(money[row.id], [Decimal(0), Decimal(0)])
-            is_card = row.kind == AccountKind.CREDIT_CARD.value
-            pair[is_card] += row.opening_balance + moved.get(row.id, (Decimal(0), 0))[0]
+            pair = balances.setdefault(book.money[row.id], [Decimal(0), Decimal(0)])
+            total = row.opening_balance + moved.get(row.id, (Decimal(0), 0))[0]
+            pair[row.id in book.cards] += total
     flows = repo.month_flows(owner_id, start=month.first_day(), end=month.last_day())
     totals: dict[tuple[uuid.UUID | None, CategoryKind, Currency], Decimal] = {}
     for group in flows:
         if owed is not None and group.category_id == owed:
             continue
-        kind = _kind(group.category_id, group.total, kinds)
-        key = (group.category_id, kind, money[group.account_id])
+        kind = book.kind(group.account_id, group.category_id, group.total)
+        if kind is None:  # crédito no cartão sem categoria: fora das somas, como no resumo
+            continue
+        key = (group.category_id, kind, book.money[group.account_id])
         signed = -group.total if kind is CategoryKind.EXPENSE else group.total
         totals[key] = totals.get(key, Decimal(0)) + signed
     return SharedMonth(
@@ -274,7 +311,7 @@ def shared_month(repo: FinanceRepository, owner_id: uuid.UUID, month: YearMonth)
             SharedBalance(currency, cash, cards)
             for currency, (cash, cards) in sorted(balances.items(), key=lambda b: b[0].value)
         ],
-        _trend(flows, kinds, money, [month], skip=owed),
+        _trend(flows, book, [month], skip=owed),
         sorted(
             (
                 SharedCategory(names.get(category) if category else None, kind, currency, total)
@@ -285,25 +322,36 @@ def shared_month(repo: FinanceRepository, owner_id: uuid.UUID, month: YearMonth)
     )
 
 
-def average_flow(
-    fin: Finance, before: YearMonth, months: int, currency: Currency
-) -> tuple[Decimal, Decimal, int] | None:
-    """Para o saldo projetado, em caixa: o que foi para categorias fora dos totais (e para
-    "Para terceiros", que sai e volta pela conta) também saiu da conta. Receita e gasto
-    médios dos `months` meses fechados antes de `before`, contando só os meses com
-    movimento (conta nova não puxa a média para baixo). Somado no banco, sem decifrar.
-    None quando nenhum mês teve movimento."""
-    kinds = {row.id: CategoryKind(row.kind) for row in fin.repo.categories(fin.user_id)}
-    money = currencies(fin)
-    window = [before.shift(-offset) for offset in range(months, 0, -1)]
+def _cash_flows(fin: Finance, window: list[YearMonth], currency: Currency) -> list[MonthFlow]:
+    """O que entrou e saiu em cada mês, em caixa: o que foi para categorias fora dos totais (e
+    para "Para terceiros", que sai e volta pela conta) também mexeu no saldo. O crédito no
+    cartão sem categoria abate o que saiu: um estorno devolve o gasto, e o pagamento sem
+    ligação anula a saída da conta que pagou. Somado no banco, sem decifrar."""
     sums = fin.repo.month_flows(
         fin.user_id, start=window[0].first_day(), end=window[-1].last_day(), cash=True
     )
-    flows = [
-        f
-        for f in _trend(sums, kinds, money, window)
-        if f.currency is currency and (f.income != 0 or f.expense != 0)
-    ]
+    flows = _trend(sums, _book(fin), window, unknown=CategoryKind.EXPENSE)
+    return [f for f in flows if f.currency is currency]
+
+
+def moved_in(fin: Finance, month: YearMonth, currency: Currency) -> tuple[Decimal, Decimal]:
+    """Quanto já entrou e já saiu no mês, em caixa (pode sair negativo: mais estorno que
+    gasto)."""
+    entered = _cash_flows(fin, [month], currency)
+    return (
+        sum((f.income for f in entered), Decimal(0)),
+        sum((f.expense for f in entered), Decimal(0)),
+    )
+
+
+def average_flow(
+    fin: Finance, before: YearMonth, months: int, currency: Currency
+) -> tuple[Decimal, Decimal, int] | None:
+    """Para o saldo projetado: receita e gasto médios, em caixa, dos `months` meses fechados
+    antes de `before`, contando só os meses com movimento (conta nova não puxa a média para
+    baixo). None quando nenhum mês teve movimento."""
+    window = [before.shift(-offset) for offset in range(months, 0, -1)]
+    flows = [f for f in _cash_flows(fin, window, currency) if f.income != 0 or f.expense != 0]
     if not flows:
         return None
     count = len(flows)
@@ -336,19 +384,18 @@ def spending_history(fin: Finance, month: YearMonth, today: date) -> SpendingHis
     puxaria para baixo) em que houve algum gasto, para uma conta nova não parecer gastar
     menos."""
     months = [month.shift(offset) for offset in range(1 - HISTORY_MONTHS, 1)]
-    kinds = {row.id: CategoryKind(row.kind) for row in fin.repo.categories(fin.user_id)}
-    money = currencies(fin)
+    book = _book(fin)
     sums = fin.repo.month_flows(fin.user_id, start=months[0].first_day(), end=month.last_day())
     owed = _owed_category(fin)
     index = {m: i for i, m in enumerate(months)}
     table: dict[uuid.UUID | None, list[Decimal]] = {}
     for group in sums:
         key = YearMonth(group.year, group.month)
-        if money.get(group.account_id) is not Currency.BRL or key not in index:
+        if book.money.get(group.account_id) is not Currency.BRL or key not in index:
             continue
         if owed is not None and group.category_id == owed:
             continue
-        if _kind(group.category_id, group.total, kinds) is not CategoryKind.EXPENSE:
+        if book.kind(group.account_id, group.category_id, group.total) is not CategoryKind.EXPENSE:
             continue
         row = table.setdefault(group.category_id, [Decimal(0)] * len(months))
         row[index[key]] -= group.total
@@ -377,17 +424,19 @@ class DayFlow:
 def month_days(fin: Finance, month: YearMonth) -> list[DayFlow]:
     """Receitas e gastos de cada dia do mês com movimento, em reais (o calendário), sem
     "Para terceiros"."""
-    kinds = {row.id: CategoryKind(row.kind) for row in fin.repo.categories(fin.user_id)}
-    money = currencies(fin)
+    book = _book(fin)
     owed = _owed_category(fin)
     days: dict[date, list[Decimal]] = {}
     for group in fin.repo.day_flows(fin.user_id, start=month.first_day(), end=month.last_day()):
-        if money.get(group.account_id) is not Currency.BRL:
+        if book.money.get(group.account_id) is not Currency.BRL:
             continue
         if owed is not None and group.category_id == owed:
             continue
+        kind = book.kind(group.account_id, group.category_id, group.total)
+        if kind is None:
+            continue
         slot = days.setdefault(group.day, [Decimal(0), Decimal(0)])
-        if _kind(group.category_id, group.total, kinds) is CategoryKind.INCOME:
+        if kind is CategoryKind.INCOME:
             slot[0] += group.total
         else:
             slot[1] -= group.total

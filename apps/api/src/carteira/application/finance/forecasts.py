@@ -13,6 +13,11 @@
   ocorrência diz quem a cobre: o recorrente manda no que tem dia e valor, a previsão fica
   para o resto. Recorrente em categoria neutra (aporte, fatura) ou de receita fica fora da
   coluna e do gasto previsto, mas pesa no saldo projetado, que é em caixa.
+- **Saldo projetado:** parte do saldo de hoje, que já tem o que entrou e saiu neste mês. Por
+  isso, no mês em curso entra só o que falta (`domain.finance.forecast.left_this_month`): da
+  receita média, o que ainda não entrou; do gasto, o maior entre o que falta para a média e o
+  que se sabe que ainda vem (previsões sem gasto que as realize, parcelas que não chegaram e
+  recorrentes em aberto). Nos meses seguintes, as médias e o previsto cheios.
 """
 
 import uuid
@@ -29,8 +34,8 @@ from carteira.application.finance.budgets import (
 )
 from carteira.application.finance.context import DESCRIPTION, Finance, FinanceNotFoundError
 from carteira.application.finance.recurring import DESCRIPTION as RECURRING_DESCRIPTION
-from carteira.application.finance.recurring import expense_months
-from carteira.application.finance.summary import AVERAGE_MONTHS, average_flow
+from carteira.application.finance.recurring import expense_months, settled
+from carteira.application.finance.summary import AVERAGE_MONTHS, average_flow, moved_in
 from carteira.application.limits import require_room
 from carteira.domain.calendar import YearMonth
 from carteira.domain.finance.accounts import AccountKind
@@ -40,11 +45,13 @@ from carteira.domain.finance.categories import CategoryKind
 from carteira.domain.finance.forecast import (
     MAX_EVERY,
     Expected,
+    MonthLeft,
     Planned,
     ProjectedMonth,
     Recurrence,
     Spending,
     cover,
+    left_this_month,
     match_realized,
     occurrences,
     project,
@@ -95,7 +102,8 @@ class BalanceProjection:
     start: Decimal  # saldo de hoje nas contas em reais (cartões entram com a dívida)
     income: Decimal  # receita média
     expense: Decimal  # gasto médio
-    months_used: int  # quantos meses fechados entraram na média (até 3)
+    months_used: int  # quantos meses fechados entraram na média (até 12)
+    left: MonthLeft  # o que ainda falta entrar e sair no mês em curso
     balances: list[Decimal]  # no fim de cada um dos 12 meses
 
 
@@ -256,12 +264,34 @@ def _realized(fin: Finance, month: YearMonth, due: list[Occurrence]) -> list[Occ
     ]
 
 
+def _still_due(
+    fin: Finance,
+    month: ProjectedMonth,
+    occurrences_: list[Occurrence],
+    recurring: list[FinanceRecurringRow],
+) -> Decimal:
+    """O que se sabe que ainda sai no mês em curso: previsões em aberto (sem gasto que as
+    realize nem recorrente que as cubra), parcelas que não chegaram e recorrentes que ainda não
+    estão nos lançamentos."""
+    done = settled(fin, recurring, month.month)
+    return (
+        sum(
+            (o.amount for o in occurrences_ if o.realized is None and o.covered_by is None),
+            Decimal(0),
+        )
+        + month.installments
+        + sum((-row.amount for row in recurring if row.id not in done), Decimal(0))
+    )
+
+
 def _balance(
     fin: Finance,
     month: YearMonth,
     months: list[ProjectedMonth],
     cash_only: dict[YearMonth, Decimal],
+    pending: Decimal,
 ) -> BalanceProjection | None:
+    """`pending`: o que ainda vem no mês em curso (`_still_due`), o primeiro de `months`."""
     average = average_flow(fin, month, AVERAGE_MONTHS, Currency.BRL)
     if average is None:
         return None
@@ -274,13 +304,19 @@ def _balance(
         ),
         Decimal(0),
     )
+    received, spent = moved_in(fin, month, Currency.BRL)
+    left = left_this_month(
+        income=income, expense=expense, received=received, spent=spent, pending=pending
+    )
     # O saldo é em caixa: o recorrente fora dos totais de gasto também sai da conta.
     committed = [
         m.forecast + m.installments + m.recurring + cash_only.get(m.month, Decimal(0))
-        for m in months
+        for m in months[1:]
     ]
-    balances = project_balance(start, income=income, expense=expense, committed=committed)
-    return BalanceProjection(start, income, expense, used, balances)
+    balances = project_balance(
+        start, left=left, income=income, expense=expense, committed=committed
+    )
+    return BalanceProjection(start, income, expense, used, left, balances)
 
 
 def _outside_totals(fin: Finance) -> set[uuid.UUID]:
@@ -348,7 +384,8 @@ def projection(fin: Finance, month: YearMonth, today: date | None = None) -> Pro
     outside = _outside_totals(fin)
     expenses: list[tuple[FinanceRecurringRow, YearMonth]] = []
     cash_only: dict[YearMonth, Decimal] = {}
-    for row, when in expense_months(fin, months[0], months[-1]):
+    repeated = expense_months(fin, months[0], months[-1])
+    for row, when in repeated:
         if row.category_id in outside:
             cash_only[when] = cash_only.get(when, Decimal(0)) - row.amount
         else:
@@ -371,16 +408,16 @@ def projection(fin: Finance, month: YearMonth, today: date | None = None) -> Pro
         for v in views
         if occurrences(Recurrence(v.start, v.every, v.end), month, month)
     ]
-    balance = (
-        _balance(fin, month, projected, cash_only)
-        if today is not None and YearMonth.from_date(today) == month
-        else None
-    )
     rows = {row.id: row for row, _ in expenses}
     realized = [
         replace(o, covered_by=_covering(fin, rows, covered.get((o.forecast_id, month))))
         for o in _realized(fin, month, due)
     ]
+    balance = None
+    if today is not None and YearMonth.from_date(today) == month:
+        this_month = [row for row, when in repeated if when == month]
+        pending = _still_due(fin, projected[0], realized, this_month)
+        balance = _balance(fin, month, projected, cash_only, pending)
     return Projection(month, projected, budgets, budgeted, realized, balance)
 
 

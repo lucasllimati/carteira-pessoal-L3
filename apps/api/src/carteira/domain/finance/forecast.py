@@ -182,17 +182,43 @@ def project(
     ]
 
 
+@dataclass(frozen=True, slots=True)
+class MonthLeft:
+    """O que ainda falta entrar e sair no mês em curso (nunca negativo)."""
+
+    income: Decimal
+    expense: Decimal
+
+
+def left_this_month(
+    *, income: Decimal, expense: Decimal, received: Decimal, spent: Decimal, pending: Decimal
+) -> MonthLeft:
+    """O que já entrou (`received`) e saiu (`spent`) no mês está no saldo de hoje: da receita
+    média só falta o que passa disso, e do gasto, o maior entre o que falta para a média e o
+    que se sabe que ainda vem (`pending`: previsões, parcelas e recorrentes em aberto)."""
+    zero = Decimal(0)
+    return MonthLeft(
+        income=max(income - max(received, zero), zero),
+        expense=max(expense - max(spent, zero), pending, zero),
+    )
+
+
 def project_balance(
-    start: Decimal, *, income: Decimal, expense: Decimal, committed: Sequence[Decimal]
+    start: Decimal,
+    *,
+    left: MonthLeft,
+    income: Decimal,
+    expense: Decimal,
+    committed: Sequence[Decimal],
 ) -> list[Decimal]:
-    """Saldo no fim de cada mês: o anterior mais a receita média menos o maior entre o
-    gasto médio e o já previsto para o mês (previsões + parcelas). Um mês com IPVA pesa
-    mais que a média; um mês comum não fica otimista só porque pouco foi previsto."""
-    balances: list[Decimal] = []
-    current = start
+    """Saldo no fim de cada mês. O primeiro é o mês em curso: o saldo de hoje e só o que
+    falta (`left`). Nos seguintes, um por item de `committed`: o anterior mais a receita média
+    menos o maior entre o gasto médio e o já previsto para o mês (previsões + parcelas). Um mês
+    com IPVA pesa mais que a média; um mês comum não fica otimista só porque pouco foi
+    previsto."""
+    balances = [start + left.income - left.expense]
     for known in committed:
-        current = current + income - max(expense, known)
-        balances.append(current)
+        balances.append(balances[-1] + income - max(expense, known))
     return balances
 
 

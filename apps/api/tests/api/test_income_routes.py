@@ -82,11 +82,10 @@ def test_manual_income_shows_in_summary_months_and_ranking(api: TestClient) -> N
     assert response.status_code == 201
     data = api.get("/income").json()
     [summary] = data["summary"]
-    assert (summary["last_12_months"], summary["monthly_average"], summary["this_month"]) == (
-        "12.34",
-        "1.03",
-        "0.00",
-    )
+    assert (summary["last_12_months"], summary["this_month"]) == ("12.34", "0.00")
+    # O primeiro provento foi em outubro: um mês fechado de histórico, e não 12.
+    assert (summary["monthly_average"], summary["average_months"]) == ("12.34", 1)
+    assert (summary["estimated_12_months"], summary["estimated_total"]) == ("0.00", "0.00")
     assert summary["previous_month"] == "12.34"
     assert [(m["month"], m["amount"]) for m in data["months"]] == [
         ("2026-10", "12.34"),

@@ -47,6 +47,7 @@ import { currentMonth } from "@/lib/finance";
 import { todayIso } from "@/lib/forms";
 import { liquidReserve, monthsLabel, realSpending, reserveMonths } from "@/lib/insights";
 import { rollingAverages } from "@/lib/chart-stats";
+import { averageNote, estimatedNote } from "@/lib/income-story";
 import { overviewStory } from "@/lib/overview-story";
 import { gainSummary } from "@/lib/returns";
 import type { CurrencyCode } from "@/lib/format";
@@ -517,6 +518,9 @@ function IncomeCard({
   const { state, reload } = income;
   const summary =
     state.kind === "ready" ? state.data.summary.find((s) => s.currency === currency) : undefined;
+  const estimated = summary
+    ? estimatedNote(summary.estimated_12_months, (value) => formatMoney(value, currency, hidden))
+    : null;
   // Até o mês atual: o que ainda vai cair não é "recebido" nem empurra a janela. O
   // histórico inteiro serve à média móvel; o gráfico mostra os últimos 12 meses.
   const history =
@@ -586,12 +590,16 @@ function IncomeCard({
               <dd className="font-display text-2xl font-semibold tabular-nums">
                 {formatMoney(summary.last_12_months, currency, hidden)}
               </dd>
+              {estimated && <dd className="text-muted text-xs">{estimated}</dd>}
             </div>
             <div>
               <dt className="text-muted text-sm">Média por mês</dt>
               <dd className="font-display text-2xl font-semibold tabular-nums">
                 {formatMoney(summary.monthly_average, currency, hidden)}
               </dd>
+              {summary.average_months < 12 && (
+                <dd className="text-muted text-xs">{averageNote(summary.average_months)}</dd>
+              )}
             </div>
           </dl>
           {summary.upcoming !== "0.00" && (

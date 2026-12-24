@@ -19,6 +19,7 @@
 """
 
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -144,6 +145,24 @@ def expense_months(
         for month in _rule_of(row).months(first, last)
         if (row.id, month.first_day()) not in skipped
     ]
+
+
+def settled(fin: Finance, rows: Sequence[FinanceRecurringRow], month: YearMonth) -> set[uuid.UUID]:
+    """Dos modelos `rows`, os que já estão nos lançamentos do mês: lançados por aqui ou que "já
+    vieram" no extrato. Os outros ainda são esperados (o saldo projetado do mês em curso)."""
+    marks, _, arrived = _month_state(fin, rows, month)
+    return {key for key, mark in marks.items() if mark.status == _POSTED} | set(arrived)
+
+
+def _month_state(
+    fin: Finance, rows: Sequence[FinanceRecurringRow], month: YearMonth
+) -> tuple[dict[uuid.UUID, FinanceRecurringMonthRow], list[Pending], dict[uuid.UUID, uuid.UUID]]:
+    """As marcas do mês (lançado ou pulado) de todos os modelos e, dos `rows` sem marca, os que
+    esperam e os que "já vieram" (modelo → lançamento)."""
+    marks = {m.recurring_id: m for m in fin.repo.recurring_months(fin.user_id, month.first_day())}
+    posted = {m.transaction_id for m in marks.values() if m.transaction_id is not None}
+    waiting = [Pending(row.id, row.account_id, row.amount) for row in rows if row.id not in marks]
+    return marks, waiting, _arrivals(fin, month, waiting, posted)
 
 
 def _check_amount(amount: Decimal) -> None:
@@ -313,10 +332,7 @@ def month_occurrences(fin: Finance, month: YearMonth) -> list[OccurrenceView]:
     ]
     if not due:
         return []
-    marks = {m.recurring_id: m for m in fin.repo.recurring_months(fin.user_id, month.first_day())}
-    posted = {m.transaction_id for m in marks.values() if m.transaction_id is not None}
-    waiting = [Pending(row.id, row.account_id, row.amount) for row, _ in due if row.id not in marks]
-    arrived = _arrivals(fin, month, waiting, posted)
+    marks, waiting, arrived = _month_state(fin, [row for row, _ in due], month)
     history = _history(fin, month, waiting)
     items = [
         _occurrence(fin, row, day, marks.get(row.id), arrived=arrived, history=history)

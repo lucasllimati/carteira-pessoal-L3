@@ -1,6 +1,6 @@
 # Roadmap
 
-Situação conferida em 2026-12-18 (main até o PR #401). ✅ = entregue, com a data do merge. O que depende de decisão, material ou conta do dono está em [plans/2026-12-07-pendencias.md](plans/2026-12-07-pendencias.md) (itens M1–M9 e as dúvidas fiscais abertas; as decisões D1–D5 já foram tomadas e implementadas).
+Situação conferida em 2026-12-24 (main até o PR #513, versão 1.115.0). ✅ = entregue, com a data do merge. O que depende de decisão, material ou conta do dono está em [plans/2026-12-07-pendencias.md](plans/2026-12-07-pendencias.md) (itens M1–M9 e as dúvidas fiscais abertas; as decisões D1–D5 já foram tomadas e implementadas).
 
 ## Fase 0: Fundação ✅
 
@@ -28,7 +28,7 @@ Estrutura, qualidade, segurança de pipeline, configuração do Claude Code (ADR
 ## Fase 2: Fiscal + finanças avançadas
 
 - ✅ Apuração mensal de IR por categoria, prejuízo a compensar e DARF (2026-11-21, ADR 0007). DARF pago, situação de cada mês e avisos (2026-11-23). Day trade no motor de posição e na apuração (2026-12-09, #208). Exterior (Lei 14.754/2023): apuração anual em dólar e em reais, com a PTAX de cada data, perda levada adiante e o imposto pago lá fora que abate (2026-12-18, caso exterior-001). Decisões do dono em 2026-12-18: o imposto pago nos EUA abate, dia sem PTAX usa a última disponível, custo sem atualização dos bens (dúvidas 27 a 29). Bens e Direitos do exterior na aba Exterior: grupo 03, código 01, com o país e o custo em reais de cada compra pela PTAX de venda do dia (decisão do dono, dúvida 10; caso exterior-002). Dúvidas 3, 6, 7, 12, 14 e 26: mantidas como estão por decisão do dono; renda fixa e Tesouro pelo valor aplicado em 31/12, com o resgate parcial pelo custo proporcional (dúvida 11, caso irpf-007); JCP pelo ano do crédito, com a aprovação da B3 guardada a cada busca (dúvida 18, caso jcp-002, migração 0053); o JCP a receber em 31/12 vira lembrete sem código (dúvida 30).
-- ✅ IRPF anual: Bens e Direitos e rendimentos com "copiar descrição" (2026-11-21). Pacote para o contador em HTML (2026-12-05). Ficha por ativo: tabela comparativa, campos do programa para copiar, CNPJ e razão social do Cadastro (lista fixa, CVM, B3), proventos do ano por código e histórico de 31/12 por ano (2026-12-18, caso irpf-006). Falta: Bens e Direitos do exterior e valor de renda fixa (dúvidas 10 e 11 em `docs/fiscal/duvidas.md`).
+- ✅ IRPF anual: Bens e Direitos e rendimentos com "copiar descrição" (2026-11-21). Pacote para o contador em HTML (2026-12-05). Ficha por ativo: tabela comparativa, campos do programa para copiar, CNPJ e razão social do Cadastro (lista fixa, CVM, B3), proventos do ano por código e histórico de 31/12 por ano (2026-12-18, caso irpf-006). Bens e Direitos do exterior e valor da renda fixa também feitos (dúvidas 10 e 11, 2026-12-18; ver a Fase 2 acima).
 - ✅ Notas de corretagem SINACOR em PDF: taxas exatas, várias de uma vez e o IRRF da nota na apuração (2026-12-04 e 2026-12-05, ADR 0017).
 - ✅ Notas de empréstimo (aluguel de ações): contratos, rendimento por ano e por ativo em 12 meses, prazos na Agenda (2026-12-05 a 2026-12-06). Falta: imposto e IRPF do aluguel (depende de M1; conferência do resumo, M9).
 - ✅ Cartão (F2, 2026-11-30): faturas pelo fechamento, pagamento como transferência, parcelas previstas e planilha CSV/XLSX.
@@ -60,7 +60,8 @@ Estrutura, qualidade, segurança de pipeline, configuração do Claude Code (ADR
 - ✅ Análise da carteira (2026-11-19): evolução do valor, rankings, cotação × preço médio × preço teto e lista de acompanhamento; distribuição por setor, segmento e gestora (2026-11-28); composição e cascata do ganho (2026-12-01); concentração com limites por ativo e classe (2026-12-05, no servidor em 2026-12-06), exposição ao dólar (2026-12-06), FGC por banco emissor (2026-12-05) e onde está o dinheiro por instituição (2026-12-06).
 - ✅ Insights de gastos: "Gastos que voltam" e "Textos que se repetem" (2026-12-02), o que mudou por categoria e o mês em poucas palavras no Fechamento do mês (2026-12-01, 2026-12-04 e 2026-12-06).
 - ✅ Agenda de proventos: anunciados e projeção de 12 meses (2026-12-04), com os anunciados separados do lançado e do estimado na projeção (2026-12-08, ADR 0011); Agenda de vencimentos (DARF, faturas, proventos, renda fixa, aluguel) com arquivo de calendário (2026-12-05).
-- Notificações push no PWA (depende de M6: o PWA exige HTTPS). O app ainda não é instalável (sem manifesto).
+- Notificações push no PWA (depende de M6: o push exige HTTPS). O manifesto e os ícones já existem e Conta tem o cartão "Instalar no celular" (2026-12-23); instalar no celular de verdade também depende do endereço https (M6).
+- ✅ Privacidade neste navegador (2026-12-24): abrir sempre com os valores ocultos e sair sozinho depois de ficar parado. Falta a lista "Aparelhos conectados" e a sessão que renova (E4b).
 
 ## Próximos passos priorizados
 
@@ -68,7 +69,7 @@ Estrutura, qualidade, segurança de pipeline, configuração do Claude Code (ADR
 | --- | --- | --- |
 | 1 | Eventos corporativos do extrato de Movimentação (desdobro, grupamento, bonificação, subscrição) | ✅ 2026-11-19 (ADR 0004); custo de bonificação e subscrição informado à mão |
 | 2 | IR mensal: termômetro dos R$ 20 mil e DARF | ✅ 2026-11-21 (ADR 0007) |
-| 3 | IRPF: Bens e Direitos prontos para copiar | ✅ 2026-11-21; exterior e renda fixa a conferir |
+| 3 | IRPF: Bens e Direitos prontos para copiar | ✅ 2026-11-21; exterior e renda fixa em 2026-12-18 |
 | 4 | Rentabilidade real contra CDI, IPCA, Ibovespa, dólar e S&P 500 | ✅ 2026-12-01, 2026-12-05 (ADR 0015) e carteira inteira em reais em 2026-12-08 (ADR 0019) |
 | 5 | Renda fixa e Tesouro com indexador e vencimento | ✅ Pelo valor informado (2026-11-19), vencimento e taxa em texto (2026-12-05), indexador com projeção na curva e preço do Tesouro Transparente (2026-12-08, ADR 0020) e líquido estimado com IR, IOF e a Lei 15.588/2026 (2026-12-19, ADR 0027) |
 | 6 | Patrimônio total em reais | ✅ 2026-12-04 (ADR 0016) |
@@ -77,7 +78,7 @@ Estrutura, qualidade, segurança de pipeline, configuração do Claude Code (ADR
 | 9 | Notas de corretagem (PDF SINACOR) | ✅ 2026-12-04 (ADR 0017) |
 | 10 | Central financeira: OFX, categorias, cartões, orçamento | ✅ F1 2026-11-29, F2 2026-11-30, F3 2026-12-01 a 2026-12-07 |
 | 11 | Análise da carteira: concentração, setores, alertas | ✅ 2026-11-19 a 2026-12-06 |
-| 12 | Família e celular | Família ✅ 2026-12-05; PWA instalável e avisos dependem de M6 |
+| 12 | Família e celular | Família ✅ 2026-12-05; manifesto e cartão "Instalar no celular" ✅ 2026-12-23; instalar no aparelho e avisos dependem de M6 |
 | 13 | Número mágico em níveis, como XP (pedido em 2026-12-11) | ✅ 2026-12-11: níveis, próximo degrau, marco redondo e meta automática; nível-alvo e próximo nível no "Tenho um valor para aportar" em 2026-12-19 |
 
 ### 13. Número mágico em níveis (XP)
@@ -112,6 +113,14 @@ Pedido do dono em 2026-12-11, para refinar o número mágico e as metas por ativ
 
 ## O que falta
 
-**Sem depender do dono:** nada em aberto (conferido em 2026-12-18). As revisões de 2026-12-07 e 2026-12-14 estão fechadas; o que sobrou nelas é ideia que depende de dado ou decisão do dono. Opcional: brapi.
+**Sem depender do dono** (conferido em 2026-12-24): a [revisão de 2026-12-23](plans/2026-12-23-revisao-geral.md) segue aberta. Já saíram E1, E4a, E5 a E10, D1 a D4, D6, B4, R1, R4 e R12. A ordem única, com os pedidos do dono, está nas [pendências](plans/2026-12-07-pendencias.md). Faltam, em ordem sugerida:
 
-**Depende do dono** ([pendências](plans/2026-12-07-pendencias.md)): IRPF do aluguel (M1); arquivo de Posição da B3 (M2); CSV de corretora estrangeira (M3); recibos (M4); casos reais de IR no exterior para conferir a apuração (M5); domínio e HTTPS para o túnel, as notificações e as passkeys no celular (M6); Pluggy e IA (M7); série do IFIX (M8); nota de aluguel para conferência (M9); e as dúvidas fiscais abertas em `docs/fiscal/duvidas.md`.
+1. Números: D5, D7 e D8 (uma base para pesos, "exterior" e "aporte do mês") e o resto até D19.
+2. Ida para a web: B1 (modo de produção e runbook; hoje só existe o modo de desenvolvimento), E4b/R3 (sessão que renova e "Aparelhos conectados") e R2, R5 a R14.
+3. Pedido do dono: P2 (importar a partir de uma data).
+4. Telas: T1 a T16. Técnica: O1 a O7.
+5. Ideias novas, em [plans/2026-12-24-novas-ideias.md](plans/2026-12-24-novas-ideias.md): simular uma venda com o IR, quanto cabe na isenção do mês, quanto custa a carteira, quanto posso gastar por dia, dívidas e financiamentos, cofrinho dos gastos do ano, inflação pessoal, chance de bater a meta (Monte Carlo) e outras.
+
+Opcional: brapi. As revisões de 2026-12-07 e 2026-12-14 estão fechadas.
+
+**Depende do dono** ([pendências](plans/2026-12-07-pendencias.md)): IRPF do aluguel (M1); arquivo de Posição da B3 (M2); CSV de corretora estrangeira (M3); recibos (M4); casos reais de IR no exterior para conferir a apuração (M5); domínio e HTTPS para o túnel, as notificações e as passkeys no celular (M6); Pluggy e IA (M7); série do IFIX (M8); nota de aluguel para conferência (M9); e as dúvidas fiscais abertas em `docs/fiscal/duvidas.md` (23, aluguel, e a venda de recibos de subscrição). Também: P3 (linhas da Movimentação da BBAS3), a máquina que vai servir o app (H1 a H8), ligar o Docker para o teste ponta a ponta e decidir o aceite do `pillow` no `pip-audit` até 2027-01-21.

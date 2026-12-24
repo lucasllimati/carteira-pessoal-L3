@@ -1029,6 +1029,12 @@ class MonthFlowOut(BaseModel):
     expense: str
 
 
+class CardCreditOut(BaseModel):
+    currency: str
+    total: str
+    count: int
+
+
 class SummaryOut(BaseModel):
     month: str
     accounts: list[AccountOut]
@@ -1040,6 +1046,9 @@ class SummaryOut(BaseModel):
     owed: str
     # Os 12 meses fechados antes de `month`, pelas mesmas regras: base do gasto médio.
     closed: list[MonthFlowOut]
+    # O que entrou nos cartões sem categoria no mês, fora das somas: estorno ou pagamento da
+    # fatura sem ligação (a pessoa diz qual).
+    card_credits: list[CardCreditOut]
 
 
 def _flow_out(flow: summary_cases.MonthFlow) -> MonthFlowOut:
@@ -1072,6 +1081,10 @@ def summary(fin: Fin, month: Annotated[str, Query(pattern=_MONTH)]) -> SummaryOu
         owed=f"{result.owed:.2f}",
         trend=[_flow_out(f) for f in result.trend],
         closed=[_flow_out(f) for f in result.closed],
+        card_credits=[
+            CardCreditOut(currency=c.currency.value, total=f"{c.total:.2f}", count=c.count)
+            for c in result.card_credits
+        ],
     )
 
 
@@ -1347,6 +1360,9 @@ class BalanceProjectionOut(BaseModel):
     income: str
     expense: str
     months_used: int
+    # No mês em curso só entra o que falta: o que já entrou e saiu está em `start`.
+    income_left: str
+    expense_left: str
     # Saldo no fim de cada um dos 12 meses (na ordem de `months`).
     balances: list[str]
 
@@ -1355,7 +1371,7 @@ class ProjectionOut(BaseModel):
     month: str
     months: list[ProjectionMonthOut]
     occurrences: list[OccurrenceOut]
-    # Só quando `month` é o mês de hoje e houve movimento nos últimos 3 meses.
+    # Só quando `month` é o mês de hoje e houve movimento nos últimos 12 meses.
     balance: BalanceProjectionOut | None = None
 
 
@@ -1461,6 +1477,8 @@ def forecast_projection(
             income=f"{result.balance.income:.2f}",
             expense=f"{result.balance.expense:.2f}",
             months_used=result.balance.months_used,
+            income_left=f"{result.balance.left.income:.2f}",
+            expense_left=f"{result.balance.left.expense:.2f}",
             balances=[f"{b:.2f}" for b in result.balance.balances],
         ),
     )
