@@ -2,7 +2,7 @@
 
 Sistema pessoal/familiar para consolidar investimentos (ações, FIIs, ETFs BR/exterior, stocks, REITs, BDRs, Tesouro, renda fixa, fundos), proventos automáticos, apuração de IR/DARF/IRPF e uma central financeira (contas, cartões, OFX, categorização de gastos).
 Multiusuário (você + familiares, dados isolados), web responsiva/PWA, roda local e depois via Cloudflare Tunnel.
-Idioma: docs, UI e conversa em pt-BR; código, nomes de arquivo e commits em inglês.
+Idioma: docs, UI, conversa, commits e PRs em pt-BR; código, nomes de arquivo e de branch em inglês.
 
 ## Comandos (sempre a partir da raiz)
 
@@ -51,7 +51,7 @@ Cada pasta tem README com o papel de cada arquivo: leia o da pasta antes de mexe
 - Regra fiscal só com fonte legal + vigência + caso documentado; nunca inventar alíquota/limite. Em dúvida: perguntar.
 - PII (CPF, contas, tokens) cifrada e nunca logada. Dados a terceiros (Pluggy, LLM) só com opt-in.
 - Testes só com dados sintéticos/anonimizados. TDD para domínio e bug fix.
-- Commits pequenos em Conventional Commits com corpo detalhado (`/commit`); nunca direto na `main`.
+- Commits pequenos em Conventional Commits, com assunto e corpo detalhado em português (`/commit`; só o tipo e o escopo ficam em inglês); o título do PR segue o mesmo padrão; nunca direto na `main`.
 - **Documentação viva:** toda mudança atualiza, no mesmo commit, o README da pasta afetada e os docs relacionados (fluxos, ADR, dados, fiscal, threat model). `scripts/check_docs.py` bloqueia pasta/arquivo sem documentação.
 - **Conflitos:** o hook `check_conflicts` avisa quando um PR aberto conflita com a `main` (também depois que outro PR entra). Resolva na hora, sem esperar pedido: merge da `origin/main` na branch, manter os dois lados, `check_docs`, push normal (nunca force push).
 - **Segurança sempre:** antes de todo PR, rode `/security-check`; ao tocar auth, API, upload, conectores, cripto, Docker ou CI, delegue também ao `security-auditor`. Achado crítico ou alto bloqueia: corrija antes de seguir e registre no threat model.

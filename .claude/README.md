@@ -88,7 +88,7 @@ Cada skill é uma pasta com `SKILL.md` (quando usar + passos) e, se precisar, `r
 | Arquivo | Comando | Faz |
 | --- | --- | --- |
 | `review.md` | `/review` | Revisão do diff com os agentes certos |
-| `commit.md` | `/commit` | Mensagem Conventional Commits detalhada + commit |
+| `commit.md` | `/commit` | Mensagem Conventional Commits detalhada, em português, + commit |
 | `doc-connector.md` | `/doc-connector <nome>` | README do conector + dicionário de dados |
 | `security-check.md` | `/security-check` | gitleaks, pip-audit, pnpm audit, ruff S + auditor |
 | `new-feature.md` | `/new-feature <descrição>` | Branch + fluxo superpowers (plano, TDD, verificação) |
