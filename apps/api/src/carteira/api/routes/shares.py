@@ -181,6 +181,8 @@ class SharedIncomeSummaryOut(_Picked):
     total: str
     last_12_months: str
     monthly_average: str
+    average_months: int  # quantos meses fechados entram na média (0 a 12)
+    estimated_12_months: str  # quanto dos 12 meses é estimativa do anúncio
 
 
 class SharedMonthOut(_Picked):

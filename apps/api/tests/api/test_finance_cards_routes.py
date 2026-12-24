@@ -120,6 +120,34 @@ def test_purchases_fall_in_the_invoice_of_their_closing(api: TestClient) -> None
     assert (december["total"], december["status"]) == ("50.00", "open")
 
 
+def test_an_uncategorized_credit_on_the_card_is_not_income(api: TestClient) -> None:
+    """Pode ser estorno ou o pagamento da fatura: sem a categoria da compra, não é receita nem
+    desconto do gasto. Fica à parte até a pessoa dizer o que é."""
+    sign_up(api)
+    card_id = card(api, checking(api))
+    spend(api, card_id, "2026-11-05", "-100.00", "Mercado")
+    refund = spend(api, card_id, "2026-11-06", "20.00", "Estorno Mercado")
+    params = {"month": "2026-11"}
+
+    summary = api.get("/finance/summary", params=params, headers=WEB).json()
+
+    assert [(t["kind"], t["total"]) for t in summary["totals"]] == [("expense", "100.00")]
+    assert summary["card_credits"] == [{"currency": "BRL", "total": "20.00", "count": 1}]
+    assert (summary["trend"][-1]["income"], summary["trend"][-1]["expense"]) == ("0.00", "100.00")
+    days = api.get("/finance/days", params=params, headers=WEB).json()
+    assert [(d["day"], d["income"], d["expense"]) for d in days] == [
+        ("2026-11-05", "0.00", "100.00")
+    ]
+
+    # Com a categoria da compra, o estorno abate o gasto e sai do aviso.
+    names = {c["name"]: c["id"] for c in api.get("/finance/categories", headers=WEB).json()}
+    url = f"/finance/transactions/{refund}"
+    api.patch(url, json={"category_id": names["Mercado"]}, headers=WEB)
+    after = api.get("/finance/summary", params=params, headers=WEB).json()
+    assert after["card_credits"] == []
+    assert after["trend"][-1]["expense"] == "80.00"
+
+
 def test_paying_the_invoice_is_a_transfer_and_marks_it_paid(api: TestClient) -> None:
     sign_up(api)
     payer = checking(api)

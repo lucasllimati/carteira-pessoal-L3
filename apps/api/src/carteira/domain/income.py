@@ -5,7 +5,12 @@ pessoa). O domínio não calcula IR de JCP nem converte moeda: reais e dólares 
 separados. "Últimos 12 meses" são os 12 meses do calendário terminando no mês atual.
 
 **Recebido** é o que tem pagamento até hoje; o que ainda vai cair (anunciado ou estimado
-com data futura) fica fora dos totais e aparece como "a receber".
+com data futura) fica fora dos totais e aparece como "a receber". O estimado com a data já
+passada entra no recebido, e o resumo diz quanto dele ainda é estimativa (`estimated_*`).
+
+**Média por mês**: os 12 meses fechados divididos pelos meses com histórico, isto é, os
+fechados desde o primeiro provento daquela moeda (no máximo 12). Quem começou há cinco meses
+divide por 5, e não por 12.
 
 **Por cota** (ADR 0023): o lançado à mão pode guardar o valor por cota com a data com.
 O total é por cota vezes a posição no fim da data com (`per_share_amount`) e é refeito
@@ -87,9 +92,14 @@ class IncomeSummary:
     total: Money
     last_12_months: Money
     monthly_average: Money
+    average_months: int  # quantos meses fechados entram na média (0 a 12)
     this_month: Money
     previous_month: Money
     upcoming: Money  # pagamento depois de hoje: ainda não recebido
+    # Quanto do recebido é estimativa (anúncio da B3 ou histórico do Yahoo), sem extrato.
+    estimated_total: Money
+    estimated_12_months: Money
+    estimated_this_month: Money
 
 
 def income_by_month(events: Iterable[IncomeEvent]) -> dict[tuple[YearMonth, Currency], Money]:
@@ -124,41 +134,80 @@ def window_end(today: date) -> date:
     return YearMonth.from_date(today).first_day()
 
 
-def income_summary(events: Iterable[IncomeEvent], today: date) -> dict[Currency, IncomeSummary]:
-    current = YearMonth.from_date(today)
-    previous = current.previous()
-    start = window_start(today)
-    sums: dict[Currency, dict[str, Money]] = {}
+@dataclass(slots=True)
+class _Sums:
+    """O recebido de uma moeda, somado por período."""
+
+    total: Money
+    window: Money
+    this: Money
+    previous: Money
+    upcoming: Money
+    first: YearMonth | None = None  # o mês do primeiro provento que já caiu
+
+    @classmethod
+    def empty(cls, currency: Currency) -> "_Sums":
+        zero = Money.zero(currency)
+        return cls(total=zero, window=zero, this=zero, previous=zero, upcoming=zero)
+
+    def add(self, event: IncomeEvent, today: date) -> None:
+        if event.pay_date > today:
+            self.upcoming += event.amount
+            return
+        month, current = YearMonth.from_date(event.pay_date), YearMonth.from_date(today)
+        self.first = month if self.first is None else min(self.first, month)
+        self.total += event.amount
+        if month == current:
+            self.this += event.amount
+        elif month >= current.shift(-_WINDOW_MONTHS):
+            self.window += event.amount
+        if month == current.previous():
+            self.previous += event.amount
+
+
+def _sums(events: Iterable[IncomeEvent], today: date) -> dict[Currency, _Sums]:
+    found: dict[Currency, _Sums] = {}
     for event in events:
         currency = event.amount.currency
-        bucket = sums.setdefault(
-            currency,
-            {n: Money.zero(currency) for n in ("total", "window", "this", "previous", "upcoming")},
-        )
-        if event.pay_date > today:
-            bucket["upcoming"] += event.amount
-            continue
-        month = YearMonth.from_date(event.pay_date)
-        bucket["total"] += event.amount
-        if start <= event.pay_date and month != current:
-            bucket["window"] += event.amount
-        if month == current:
-            bucket["this"] += event.amount
-        elif month == previous:
-            bucket["previous"] += event.amount
+        found.setdefault(currency, _Sums.empty(currency)).add(event, today)
+    return found
+
+
+def _months_with_history(first: YearMonth | None, today: date) -> int:
+    """Os meses fechados desde `first` (incluído) até o anterior ao de hoje, no máximo 12."""
+    if first is None:
+        return 0
+    current = YearMonth.from_date(today)
+    closed = (current.year - first.year) * 12 + current.month - first.month
+    return min(closed, _WINDOW_MONTHS)
+
+
+def income_summary(
+    recorded: Iterable[IncomeEvent], today: date, *, estimated: Iterable[IncomeEvent] = ()
+) -> dict[Currency, IncomeSummary]:
+    """Os indicadores por moeda, com o registrado e o estimado juntos, e quanto é estimado."""
+    estimated = list(estimated)
+    guesses = _sums(estimated, today)
     with localcontext(DOMAIN_DECIMAL_CONTEXT):
-        return {
-            currency: IncomeSummary(
+        summaries: dict[Currency, IncomeSummary] = {}
+        for currency, sums in _sums([*recorded, *estimated], today).items():
+            months = _months_with_history(sums.first, today)
+            zero = Money.zero(currency)
+            guess = guesses.get(currency)
+            summaries[currency] = IncomeSummary(
                 currency=currency,
-                total=bucket["total"],
-                last_12_months=bucket["window"],
-                monthly_average=Money(bucket["window"].amount / _WINDOW_MONTHS, currency),
-                this_month=bucket["this"],
-                previous_month=bucket["previous"],
-                upcoming=bucket["upcoming"],
+                total=sums.total,
+                last_12_months=sums.window,
+                monthly_average=Money(sums.window.amount / months, currency) if months else zero,
+                average_months=months,
+                this_month=sums.this,
+                previous_month=sums.previous,
+                upcoming=sums.upcoming,
+                estimated_total=guess.total if guess else zero,
+                estimated_12_months=guess.window if guess else zero,
+                estimated_this_month=guess.this if guess else zero,
             )
-            for currency, bucket in sums.items()
-        }
+        return summaries
 
 
 def yield_on_cost(income: Money, cost: Money) -> Decimal | None:

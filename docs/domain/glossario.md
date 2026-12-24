@@ -105,5 +105,6 @@ O mesmo texto em palavras simples fica no "?" das telas (`apps/web/src/lib/gloss
 | Rentabilidade | Ganho em %, ponderado no tempo (mês a mês, encadeado); "Bolsa" ou "Bolsa + renda fixa" | `GET /portfolio/returns` (ADR 0015) |
 | Dinheiro novo | Compras − vendas no período (aporte líquido) | `contributed` da série de valor |
 | Patrimônio líquido | Investimentos, reserva e contas − faturas em aberto; hoje a mercado, no mês a mês com a bolsa pelo custo | `NetWorthPoint`, `/patrimonio` |
+| Média de proventos por mês | Proventos dos 12 meses fechados ÷ meses fechados desde o primeiro provento (no máximo 12) | `average_months` (`domain/income.py`) |
 | Dividend yield (DY) | Proventos dos 12 meses fechados ÷ valor de hoje | `lib/income-yield.ts` |
 | Yield on cost (YoC) | Proventos dos 12 meses fechados ÷ custo | `lib/income-yield.ts` |

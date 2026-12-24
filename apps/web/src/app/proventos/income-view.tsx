@@ -34,7 +34,7 @@ import {
 } from "@/lib/format";
 import { subtractMoney, sumMoney } from "@/lib/decimal";
 import { Story } from "@/components/story";
-import { incomeStory } from "@/lib/income-story";
+import { averageNote, estimatedNote, incomeStory } from "@/lib/income-story";
 import {
   heldIncome,
   portfolioYield,
@@ -298,6 +298,7 @@ function IncomeDashboard({
                     ? null
                     : "Ligue as cotações para ver o DY",
                 yocNote,
+                estimatedNote(summary.estimated_12_months, money),
               ]
                 .filter(Boolean)
                 .join(" · ") || undefined
@@ -310,23 +311,43 @@ function IncomeDashboard({
           <Kpi
             label="Média por mês"
             value={money(summary.monthly_average)}
-            note="12 meses fechados ÷ 12, sem o mês em curso"
+            note={averageNote(summary.average_months)}
           />
           <Kpi
             label="Este mês"
             value={money(summary.this_month)}
-            note={`Mês passado: ${money(summary.previous_month)}`}
+            note={[
+              estimatedNote(summary.estimated_this_month, money),
+              `Mês passado: ${money(summary.previous_month)}`,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           />
           <Kpi
             label="Total recebido"
             value={money(summary.total)}
-            note={
+            note={[
+              estimatedNote(summary.estimated_total, money),
               summary.upcoming === "0.00"
                 ? "Só o que já caiu"
-                : `A receber: ${money(summary.upcoming)}`
-            }
+                : `A receber: ${money(summary.upcoming)}`,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           />
         </dl>
+      )}
+      {summary && summary.estimated_total !== "0.00" && (
+        <p className="text-muted text-sm">
+          {currency === "BRL"
+            ? "Estimado é o que a B3 anunciou com a data já passada e nenhum extrato confirmou. O Excel de Movimentação da B3 traz o valor exato e substitui a estimativa. "
+            : "Estimado é o que o histórico do Yahoo diz que a sua posição recebeu, sem descontar o imposto retido. Registre à mão o valor recebido para substituir a estimativa."}
+          {currency === "BRL" && (
+            <Link href="/importar" className="text-brand font-medium hover:underline">
+              Importar o extrato
+            </Link>
+          )}
+        </p>
       )}
 
       <OutlookCard

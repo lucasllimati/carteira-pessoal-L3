@@ -222,6 +222,24 @@ def test_a_posted_occurrence_still_counts_and_realizes_the_forecast_it_covers(
     assert (occurrence["realized"], occurrence["covered_by"]) == ("1500.00", "Aluguel")
 
 
+def move(
+    api: TestClient,
+    account_id: str,
+    day: str,
+    amount: str,
+    *,
+    text: str,
+    category: str | None = None,
+) -> None:
+    """Um lançamento à mão; sem `category`, fica sem categoria."""
+    body = {"account_id": account_id, "posted_on": day, "amount": amount, "description": text}
+    created = api.post("/finance/transactions", json=body, headers=WEB)
+    assert created.status_code == 201, created.text
+    if category is not None:
+        url = f"/finance/transactions/{created.json()['id']}"
+        assert api.patch(url, json={"category_id": category}, headers=WEB).status_code == 204
+
+
 def with_history(api: TestClient) -> tuple[str, dict[str, str]]:
     """Três meses fechados de salário (5000) e gasto (4000): médias 5000 e 4000, saldo 4000."""
     bank = account(api, opening_balance="1000.00")
@@ -231,19 +249,7 @@ def with_history(api: TestClient) -> tuple[str, dict[str, str]]:
             ("05", "5000.00", "SALARIO", names["Salário"]),
             ("10", "-4000.00", "GASTOS", names["Moradia"]),
         ):
-            created = api.post(
-                "/finance/transactions",
-                json={
-                    "account_id": bank,
-                    "posted_on": f"{month}-{day}",
-                    "amount": amount,
-                    "description": text,
-                },
-                headers=WEB,
-            )
-            assert created.status_code == 201, created.text
-            url = f"/finance/transactions/{created.json()['id']}"
-            assert api.patch(url, json={"category_id": category}, headers=WEB).status_code == 204
+            move(api, bank, f"{month}-{day}", amount, text=text, category=category)
     return bank, names
 
 
@@ -267,6 +273,89 @@ def test_the_balance_counts_the_recurring_like_a_forecast(api: TestClient) -> No
     )
     # dez: +5000 - 4000; jan: +5000 - 6000 (o recorrente passa a média); fev: +5000 - 4000.
     assert balance["balances"][:3] == ["5000.00", "4000.00", "5000.00"]
+
+
+def test_what_already_moved_this_month_is_not_counted_twice(api: TestClient) -> None:
+    """O salário e parte do gasto de dezembro já estão no saldo de hoje: do mês, só falta
+    chegar à média."""
+    sign_up(api)
+    bank, names = with_history(api)
+    move(api, bank, "2026-12-01", "5000.00", text="SALARIO", category=names["Salário"])
+    move(api, bank, "2026-12-02", "-2500.00", text="GASTOS", category=names["Moradia"])
+
+    balance = projection(api)["balance"]
+
+    assert balance["start"] == "6500.00"
+    assert (balance["income_left"], balance["expense_left"]) == ("0.00", "1500.00")
+    # Dezembro: só os 1500 que faltam; janeiro: as médias cheias.
+    assert balance["balances"][:2] == ["5000.00", "6000.00"]
+
+
+def test_a_recurring_still_open_is_expected_until_it_is_paid(api: TestClient) -> None:
+    sign_up(api)
+    bank, names = with_history(api)
+    move(
+        api, bank, "2026-12-01", "-4500.00", text="VIAGEM", category=names["Compras"]
+    )  # já passou da média
+    rent = recurring(api, bank, category_id=names["Moradia"], day=1, start="2026-12")
+
+    waiting = projection(api)["balance"]
+    api.post(f"/finance/recurring/{rent}/post", json={"month": "2026-12"}, headers=WEB)
+    paid = projection(api)["balance"]
+
+    assert (waiting["expense_left"], paid["expense_left"]) == ("1500.00", "0.00")
+    # Pagar o que já era esperado não muda o saldo do fim do mês.
+    assert waiting["balances"][0] == paid["balances"][0] == "3000.00"
+
+
+def test_a_recurring_the_statement_already_brought_is_not_expected_again(api: TestClient) -> None:
+    sign_up(api)
+    bank, names = with_history(api)
+    recurring(api, bank, amount="-6000.00", category_id=names["Moradia"], start="2026-12")
+    move(api, bank, "2026-12-01", "-6000.00", text="ALUGUEL DEZ", category=names["Moradia"])
+
+    balance = projection(api)["balance"]
+
+    assert (balance["start"], balance["expense_left"]) == ("-2000.00", "0.00")
+
+
+def test_a_forecast_is_expected_until_a_spending_realizes_it(api: TestClient) -> None:
+    sign_up(api)
+    bank, names = with_history(api)
+    move(api, bank, "2026-12-01", "-4500.00", text="VIAGEM", category=names["Compras"])
+    forecast(api, name="IPTU", category_id=names["Moradia"], amount="900.00", start="2026-12")
+    waiting = projection(api)["balance"]
+
+    move(api, bank, "2026-12-02", "-880.00", text="IPTU", category=names["Moradia"])
+    paid = projection(api)["balance"]
+
+    assert (waiting["expense_left"], paid["expense_left"]) == ("900.00", "0.00")
+
+
+def test_an_installment_that_has_not_arrived_is_expected(api: TestClient) -> None:
+    sign_up(api)
+    bank, names = with_history(api)
+    card = account(api, "Cartão", kind="credit_card", closing_day=1, due_day=8)
+    move(api, card, "2026-11-10", "-300.00", text="LOJA X PARCELA 1/3", category=names["Compras"])
+    move(api, bank, "2026-12-01", "-4500.00", text="VIAGEM", category=names["Compras"])
+
+    assert projection(api)["balance"]["expense_left"] == "300.00"
+
+
+def test_an_unlinked_invoice_payment_does_not_raise_the_average_income(api: TestClient) -> None:
+    """Saiu da conta e entrou no cartão, os dois sem categoria: no caixa, um anula o outro."""
+    sign_up(api)
+    bank = account(api, opening_balance="1000.00")
+    names = categories(api)
+    card = account(api, "Cartão", kind="credit_card", closing_day=1, due_day=8)
+    move(api, bank, "2026-11-05", "5000.00", text="SALARIO", category=names["Salário"])
+    move(api, card, "2026-11-06", "-1200.00", text="COMPRAS", category=names["Compras"])
+    move(api, bank, "2026-11-08", "-1200.00", text="PAG FATURA")
+    move(api, card, "2026-11-08", "1200.00", text="PAGAMENTO RECEBIDO")
+
+    balance = projection(api)["balance"]
+
+    assert (balance["income"], balance["expense"]) == ("5000.00", "1200.00")
 
 
 def test_a_covered_forecast_does_not_weigh_on_the_balance_twice(api: TestClient) -> None:

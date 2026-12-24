@@ -448,10 +448,12 @@ function BalanceSummary({
   return (
     <div className="bg-mist flex flex-col gap-1 rounded-xl p-3 text-sm">
       <p>
-        Saldo projetado: parte de {formatMoney(balance.start, "BRL", hidden)} nas contas hoje, soma
-        a receita média ({formatMoney(balance.income, "BRL", hidden)}) e tira, a cada mês, o maior
-        entre o gasto médio ({formatMoney(balance.expense, "BRL", hidden)}) e o que já está previsto
-        (previsões, recorrentes e parcelas). Médias dos últimos {balance.months_used}{" "}
+        Saldo projetado: parte de {formatMoney(balance.start, "BRL", hidden)} nas contas hoje. Neste
+        mês entra só o que falta: {formatMoney(balance.income_left, "BRL", hidden)} de receita e{" "}
+        {formatMoney(balance.expense_left, "BRL", hidden)} de gasto (o que já entrou e saiu está no
+        saldo). Nos seguintes, soma a receita média ({formatMoney(balance.income, "BRL", hidden)}) e
+        tira o maior entre o gasto médio ({formatMoney(balance.expense, "BRL", hidden)}) e o que já
+        está previsto (previsões, recorrentes e parcelas). Médias dos últimos {balance.months_used}{" "}
         {balance.months_used === 1 ? "mês fechado" : "meses fechados"}.
       </p>
       {!hidden &&

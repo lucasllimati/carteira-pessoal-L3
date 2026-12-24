@@ -20,6 +20,7 @@ import {
   toChartNumber,
   type CurrencyCode,
 } from "@/lib/format";
+import { count } from "@/lib/plural";
 import { CARD, TILE } from "./ui";
 
 /**
@@ -122,6 +123,35 @@ function Tile({
       <dd className="text-xl font-semibold tabular-nums">{children}</dd>
       {hint && <dd className="text-muted text-xs tabular-nums">{hint}</dd>}
     </div>
+  );
+}
+
+/**
+ * O que entrou nos cartões sem categoria e ficou fora das somas do mês: pode ser estorno ou o
+ * pagamento da fatura, e só a pessoa sabe qual. No Resumo de Finanças e no Fechamento.
+ */
+export function CardCreditsNote({
+  credits,
+  hidden,
+}: {
+  credits: api.FinanceSummary["card_credits"];
+  hidden: boolean;
+}) {
+  if (credits.length === 0) return null;
+  const amounts = credits.map((c) => formatMoney(c.total, c.currency, hidden)).join(" e ");
+  const items = credits.reduce((total, c) => total + c.count, 0);
+  return (
+    <p className="bg-mist rounded-2xl p-4 text-sm">
+      Fora da conta: {amounts} que entraram no cartão sem categoria ({count(items, "lançamento")}).
+      Se for estorno, escolha a categoria da compra e ele abate o gasto. Se for o pagamento da
+      fatura, pode deixar assim: as compras já contaram.{" "}
+      <Link
+        href="/financas?aba=lancamentos"
+        className="text-brand font-medium underline-offset-2 hover:underline print:hidden"
+      >
+        Ver lançamentos
+      </Link>
+    </p>
   );
 }
 

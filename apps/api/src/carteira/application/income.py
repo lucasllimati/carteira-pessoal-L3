@@ -213,7 +213,8 @@ def income_overview(
     tickers.sort(key=lambda item: (item.last_12_months.amount, item.total.amount), reverse=True)
     held = {ticker for ticker, cost in cost_by_ticker.items() if cost.amount > 0}
     outlook = income_outlook(recorded, held, today, estimated=estimated, announced=announced)
-    return IncomeOverview(income_summary(events, today), months, tickers, outlook)
+    summaries = income_summary(recorded, today, estimated=estimated)
+    return IncomeOverview(summaries, months, tickers, outlook)
 
 
 def _last_month(events: Sequence[IncomeEvent], currency: Currency) -> YearMonth:

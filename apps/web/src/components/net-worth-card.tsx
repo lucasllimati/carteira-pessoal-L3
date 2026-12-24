@@ -12,6 +12,7 @@ import * as api from "@/lib/api";
 import { isRate, percentOf, sumMoney } from "@/lib/decimal";
 import { moneyPositions } from "@/lib/finance";
 import { formatDate, formatMoney, formatPrice } from "@/lib/format";
+import { count } from "@/lib/plural";
 import {
   activeMonths,
   addConverted,
@@ -258,7 +259,7 @@ export function NetWorthCard({
                 : (financeHint ??
                   (coverage === null
                     ? "Precisa de gastos em Finanças e de proventos recebidos."
-                    : "dos seus gastos médios (média dos 12 meses fechados de proventos)"))
+                    : `dos seus gastos médios (média de ${count(income.data?.average_months ?? 12, "mês fechado", "meses fechados")} de proventos)`))
             }
           />
         </dl>

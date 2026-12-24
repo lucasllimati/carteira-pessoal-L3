@@ -12,11 +12,13 @@ from hypothesis import strategies as st
 from carteira.domain.calendar import YearMonth
 from carteira.domain.finance.forecast import (
     Expected,
+    MonthLeft,
     Planned,
     Recurrence,
     Spending,
     cover,
     first_negative,
+    left_this_month,
     match_realized,
     occurrences,
     project,
@@ -149,21 +151,60 @@ def test_the_projection_sums_forecasts_and_installments_per_month_and_category()
     }
 
 
-def test_the_balance_walks_with_income_minus_the_bigger_of_average_and_committed() -> None:
-    balances = project_balance(
-        Decimal("1000.00"),
+def left(received: str, spent: str, pending: str = "0") -> MonthLeft:
+    """O que falta num mês de receita média 5000 e gasto médio 4000."""
+    return left_this_month(
         income=Decimal("5000.00"),
         expense=Decimal("4000.00"),
-        committed=[Decimal("3000.00"), Decimal("6500.00"), Decimal(0)],
+        received=Decimal(received),
+        spent=Decimal(spent),
+        pending=Decimal(pending),
     )
 
-    # mês 1: +5000 - 4000 (a média passa o previsto); mês 2: +5000 - 6500 (o previsto passa).
+
+def test_nothing_happened_yet_so_the_whole_month_is_missing() -> None:
+    assert left("0", "0") == MonthLeft(Decimal("5000.00"), Decimal("4000.00"))
+
+
+def test_what_already_came_in_and_went_out_is_not_expected_again() -> None:
+    assert left("5000.00", "2500.00") == MonthLeft(Decimal(0), Decimal("1500.00"))
+
+
+def test_past_the_averages_nothing_is_missing() -> None:
+    assert left("7000.00", "4500.00") == MonthLeft(Decimal(0), Decimal(0))
+
+
+def test_what_is_known_to_come_weighs_more_than_what_is_missing_to_the_average() -> None:
+    # Já gastou acima da média, mas o aluguel de 1500 ainda não saiu.
+    assert left("5000.00", "4500.00", pending="1500.00").expense == Decimal("1500.00")
+    # Faltam 3000 para a média, mais que os 1500 já conhecidos.
+    assert left("0", "1000.00", pending="1500.00").expense == Decimal("3000.00")
+
+
+def test_refunds_above_the_spending_do_not_make_the_month_look_worse() -> None:
+    assert left("0", "-300.00").expense == Decimal("4000.00")
+
+
+def test_the_balance_starts_with_what_is_missing_and_then_walks_month_by_month() -> None:
+    balances = project_balance(
+        Decimal("1000.00"),
+        left=MonthLeft(Decimal("5000.00"), Decimal("4000.00")),
+        income=Decimal("5000.00"),
+        expense=Decimal("4000.00"),
+        committed=[Decimal("6500.00"), Decimal(0)],
+    )
+
+    # mês 1: +5000 - 4000 (o que falta); mês 2: +5000 - 6500 (o previsto passa a média).
     assert balances == [Decimal("2000.00"), Decimal("500.00"), Decimal("1500.00")]
 
 
 def test_the_first_month_without_money_is_found() -> None:
     balances = project_balance(
-        Decimal("100.00"), income=Decimal(0), expense=Decimal("60.00"), committed=[Decimal(0)] * 3
+        Decimal("100.00"),
+        left=MonthLeft(Decimal(0), Decimal("60.00")),
+        income=Decimal(0),
+        expense=Decimal("60.00"),
+        committed=[Decimal(0)] * 2,
     )
 
     assert balances == [Decimal("40.00"), Decimal("-20.00"), Decimal("-80.00")]

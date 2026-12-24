@@ -27,6 +27,8 @@ import {
   toChartNumber,
 } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
+import { estimatedNote } from "@/lib/income-story";
+import { count } from "@/lib/plural";
 import { BTN_SECONDARY, CARD } from "@/components/ui";
 
 import { SharedFinanceView } from "./shared-finance";
@@ -140,7 +142,18 @@ function Content({ view }: { view: api.SharedView }) {
             {
               label: "Proventos em 12 meses fechados",
               value: received ? money(received.last_12_months) : "—",
-              note: received ? `média por mês: ${money(received.monthly_average)}` : undefined,
+              note: received
+                ? [
+                    estimatedNote(received.estimated_12_months, money),
+                    `média por mês: ${money(received.monthly_average)}${
+                      received.average_months < 12
+                        ? ` (${count(received.average_months, "mês", "meses")})`
+                        : ""
+                    }`,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")
+                : undefined,
             },
           ]}
         />

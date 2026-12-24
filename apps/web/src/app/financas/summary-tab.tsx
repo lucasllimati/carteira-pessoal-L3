@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from "react";
 
-import { FlowChart, MonthNumbers } from "@/components/finance-month";
+import { CardCreditsNote, FlowChart, MonthNumbers } from "@/components/finance-month";
 import { LoadError } from "@/components/load-error";
 import { Story } from "@/components/story";
 import { PRIMARY } from "@/components/trade-form";
@@ -86,6 +86,8 @@ export function SummaryTab({
       <section aria-label="O mês em números">
         <MonthNumbers summary={data} hidden={hidden} />
       </section>
+
+      <CardCreditsNote credits={data.card_credits} hidden={hidden} />
 
       {data.owed !== "0.00" && (
         <section aria-labelledby="fin-owed" className="bg-surface rounded-2xl p-5 sm:p-6">

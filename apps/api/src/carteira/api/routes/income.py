@@ -167,9 +167,14 @@ class IncomeSummaryOut(BaseModel):
     total: str
     last_12_months: str
     monthly_average: str
+    average_months: int  # quantos meses fechados entram na média (0 a 12)
     this_month: str
     previous_month: str
     upcoming: str  # pagamento depois de hoje: ainda não recebido
+    # Quanto do recebido é estimativa do anúncio (a data já passou e nenhum extrato confirmou).
+    estimated_total: str
+    estimated_12_months: str
+    estimated_this_month: str
 
 
 class OutlookMonthOut(BaseModel):
@@ -492,9 +497,13 @@ def build_overview(
                 total=money_out(item.total),
                 last_12_months=money_out(item.last_12_months),
                 monthly_average=money_out(item.monthly_average),
+                average_months=item.average_months,
                 this_month=money_out(item.this_month),
                 previous_month=money_out(item.previous_month),
                 upcoming=money_out(item.upcoming),
+                estimated_total=money_out(item.estimated_total),
+                estimated_12_months=money_out(item.estimated_12_months),
+                estimated_this_month=money_out(item.estimated_this_month),
             )
             for item in data.summaries.values()
         ],
