@@ -11,6 +11,7 @@ import { useConcentrationLimits } from "@/components/use-concentration-limits";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import type { AssetClass, Position } from "@/lib/api";
+import { analysisScope } from "@/lib/analysis-scope";
 import { CLASS_LABEL, CLASSES_BY_CURRENCY } from "@/lib/classes";
 import { sumMoney } from "@/lib/decimal";
 import type { CurrencyCode } from "@/lib/format";
@@ -90,6 +91,7 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
   );
   const [chosen, setChosen] = useTabFilter<CurrencyCode>("analise:moeda", "BRL");
   const [assetClass, setAssetClass] = useTabFilter<AssetClass | "all">("analise:classe", "all");
+  const [search, setSearch] = useTabFilter<string>("analise:busca", "");
   const loadWatch = useCallback(() => api.getWatchlist(quotes), [quotes]);
   const watch = useResource(loadWatch);
   if (!data) {
@@ -115,7 +117,18 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
   const filtersClass = CLASS_FILTER.includes(tab);
   const selected =
     filtersClass && assetClass !== "all" && classes.includes(assetClass) ? assetClass : null;
-  const positions = selected ? inCurrency.filter((p) => p.asset_class === selected) : inCurrency;
+  const watchItems = watch.state.kind === "ready" ? watch.state.data.items : [];
+  // A classe e a busca por ativo recortam as listas; só a classe chega aos gráficos.
+  const scope = analysisScope(data.positions, watchItems, {
+    currency,
+    assetClass: selected,
+    search: filtersClass ? search : "",
+  });
+  const positions = scope.positions;
+  const clearFilters = () => {
+    setAssetClass("all");
+    setSearch("");
+  };
   const summary = data.summary.find((s) => s.currency === currency);
   const usdNetWorth = data.summary.find((s) => s.currency === "USD")?.net_worth;
 
@@ -134,6 +147,16 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
             tone="surface"
           />
           {filtersClass && (
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Código ou nome"
+              aria-label="Buscar ativo por código ou nome"
+              className={`${SELECT} w-40`}
+            />
+          )}
+          {filtersClass && (
             <label className="flex items-center gap-2 text-sm">
               <span className="text-muted">Classe</span>
               <select
@@ -150,11 +173,7 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
               </select>
             </label>
           )}
-          <AdvisorDownload
-            portfolio={data}
-            watch={watch.state.kind === "ready" ? watch.state.data.items : []}
-            currency={currency}
-          />
+          <AdvisorDownload portfolio={data} watch={watchItems} currency={currency} />
         </div>
       </div>
 
@@ -165,26 +184,48 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
         />
       )}
 
-      {selected && (
-        <p className="text-muted -mt-3 text-xs">
-          Mostrando só {CLASS_LABEL[selected]}. O filtro vale para Desempenho e Oportunidades; Risco
-          e Simulador mostram a carteira toda.
+      {(selected || scope.searching) && (
+        <p className="text-muted -mt-3 flex flex-wrap items-center gap-x-3 text-xs">
+          <span>
+            Mostrando só{" "}
+            {[
+              selected ? CLASS_LABEL[selected] : null,
+              scope.searching ? `“${search.trim()}”` : null,
+            ]
+              .filter(Boolean)
+              .join(" com ")}
+            .{" "}
+            {scope.searching
+              ? "A busca vale para os totais, rankings e listas; os gráficos seguem só a classe, e Risco e Simulador mostram a carteira toda."
+              : "O filtro vale para Desempenho e Oportunidades; Risco e Simulador mostram a carteira toda."}
+          </span>
+          <button
+            type="button"
+            onClick={clearFilters}
+            className="text-brand focus-visible:outline-brand rounded font-semibold underline focus-visible:outline-2"
+          >
+            Limpar filtros
+          </button>
         </p>
       )}
 
       {tab === "desempenho" && (
         <>
-          <Totals
-            positions={positions}
-            currency={currency}
-            hidden={hidden}
-            quotes={quotes}
-            allIncome={
-              selected === null
-                ? data.summary.find((s) => s.currency === currency)?.income_received
-                : undefined
-            }
-          />
+          {scope.nothingFound ? (
+            <NothingFound search={search} onClear={clearFilters} />
+          ) : (
+            <Totals
+              positions={positions}
+              currency={currency}
+              hidden={hidden}
+              quotes={quotes}
+              allIncome={
+                selected === null && !scope.searching
+                  ? data.summary.find((s) => s.currency === currency)?.income_received
+                  : undefined
+              }
+            />
+          )}
           <EvolutionCard
             currency={currency}
             assetClass={selected}
@@ -208,33 +249,40 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
               hidden={hidden}
             />
           )}
-          <RankingsCard positions={positions} hidden={hidden} quotes={quotes} />
+          {!scope.nothingFound && (
+            <RankingsCard positions={positions} hidden={hidden} quotes={quotes} />
+          )}
         </>
       )}
 
       {tab === "oportunidades" && (
         <>
-          <div className="grid items-stretch gap-6 lg:grid-cols-2">
-            <Stretch>
-              <OpportunitiesCard
-                positions={positions}
-                watch={watch.state.kind === "ready" ? watch.state.data.items : []}
-                currency={currency}
-                hidden={hidden}
-                quotes={quotes}
-                limits={limits}
-              />
-            </Stretch>
-            <Stretch>
-              <RecommendationsCard
-                positions={positions}
-                classes={data.classes}
-                hidden={hidden}
-                quotes={quotes}
-                limits={limits}
-              />
-            </Stretch>
-          </div>
+          {scope.nothingFound ? (
+            <NothingFound search={search} onClear={clearFilters} />
+          ) : (
+            <div className="grid items-stretch gap-6 lg:grid-cols-2">
+              <Stretch>
+                <OpportunitiesCard
+                  positions={positions}
+                  watch={scope.watch}
+                  currency={currency}
+                  hidden={hidden}
+                  quotes={quotes}
+                  limits={limits}
+                />
+              </Stretch>
+              <Stretch>
+                <RecommendationsCard
+                  positions={scope.inClass}
+                  classes={data.classes}
+                  hidden={hidden}
+                  quotes={quotes}
+                  limits={limits}
+                  only={scope.searching ? new Set(positions.map((p) => p.ticker)) : undefined}
+                />
+              </Stretch>
+            </div>
+          )}
           <WatchlistCard
             state={watch.state}
             reload={watch.reload}
@@ -288,6 +336,24 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
         Informação de apoio para as suas decisões, a partir dos seus lançamentos e critérios (metas
         e preço teto). Não é recomendação de investimento de consultor registrado na CVM.
       </p>
+    </div>
+  );
+}
+
+/** Busca sem resultado: nem a carteira nem a lista de acompanhamento têm o ativo. */
+function NothingFound({ search, onClear }: { search: string; onClear: () => void }) {
+  return (
+    <div role="status" className="bg-surface flex flex-wrap items-center gap-3 rounded-2xl p-5">
+      <p className="text-muted text-sm">
+        Nenhum ativo da carteira nem do acompanhamento casa com “{search.trim()}”.
+      </p>
+      <button
+        type="button"
+        onClick={onClear}
+        className="border-line focus-visible:outline-brand rounded-full border px-3 py-1.5 text-sm font-semibold focus-visible:outline-2"
+      >
+        Limpar filtros
+      </button>
     </div>
   );
 }
