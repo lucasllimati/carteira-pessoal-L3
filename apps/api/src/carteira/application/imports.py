@@ -89,6 +89,7 @@ from carteira.domain.holdings import HoldingEntryKind
 from carteira.domain.income import IncomeEvent
 from carteira.domain.ledger import CorporateEvent, LedgerEntry, Trade
 from carteira.domain.money import Currency
+from carteira.domain.portfolio.brokers import brokers_by_ticker
 from carteira.domain.portfolio.position import apply_candidates, build_portfolio
 from carteira.domain.portfolio.rights import RightsMove
 from carteira.domain.portfolio.trading_costs import trading_costs
@@ -1028,4 +1029,5 @@ def load_portfolio(repo: LedgerRepository, user_id: uuid.UUID) -> PortfolioPrevi
         errors=(),
         state=build_portfolio(entries),
         costs=tuple(trading_costs(entries)),
+        brokers=brokers_by_ticker(entries),
     )

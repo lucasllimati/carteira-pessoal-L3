@@ -12,3 +12,6 @@ export function CostPending() {
     </span>
   );
 }
+
+/** Sem o dado. */
+export const Dash = () => <span className="text-muted">—</span>;

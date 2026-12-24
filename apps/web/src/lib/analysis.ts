@@ -94,7 +94,8 @@ export type Opportunity = {
 /** Sem limite escolhido, nada passa dele (o mesmo valor de `NO_LIMITS` em `concentration`). */
 const NO_ASSET_LIMIT: Limits = { asset: null, class: null };
 
-const passesAssetLimit = (weight: string | null, limits: Limits) =>
+/** O peso (na carteira inteira da moeda) já passou do limite por ativo. */
+export const passesAssetLimit = (weight: string | null, limits: Limits) =>
   weight !== null && limits.asset !== null && compareDecimal(weight, limits.asset) > 0;
 
 function tags(vsAverage: string | null, ceilingGap: string | null): OpportunityTag[] {

@@ -27,8 +27,8 @@ import {
 import { tickerTargetsSum } from "@/lib/rebalance";
 
 import { BalanceCards, BalanceTable } from "./balance-view";
+import { ClassBoxes } from "./class-boxes";
 import { IssuesCard } from "./issues-card";
-import { ResultCards, ResultTable } from "./result-view";
 import { RightsSection } from "./rights-section";
 import { SalesSection } from "./sales-section";
 import { BTN_SECONDARY } from "@/components/ui";
@@ -40,7 +40,7 @@ const FIELD =
 type View = "result" | "balance";
 
 export function PositionsView() {
-  const { data, hidden, offline, status, activePortfolio } = usePortfolio();
+  const { data, hidden, offline, status, session, activePortfolio } = usePortfolio();
   const [view, setView] = useState<View>("result");
   const [chosenCurrency, setChosenCurrency] = useState<CurrencyCode>("BRL");
   const [assetClass, setAssetClass] = useState<AssetClass | null>(null);
@@ -119,18 +119,20 @@ export function PositionsView() {
                 aria-label="Buscar código ou nome"
                 className={`${FIELD} w-40`}
               />
-              <select
-                aria-label="Ordenar por"
-                value={sort}
-                onChange={(event) => setSort(event.target.value as SortKey)}
-                className={FIELD}
-              >
-                {(Object.keys(SORT_LABEL) as SortKey[]).map((key) => (
-                  <option key={key} value={key}>
-                    {SORT_LABEL[key]}
-                  </option>
-                ))}
-              </select>
+              {view === "balance" && (
+                <select
+                  aria-label="Ordenar por"
+                  value={sort}
+                  onChange={(event) => setSort(event.target.value as SortKey)}
+                  className={FIELD}
+                >
+                  {(Object.keys(SORT_LABEL) as SortKey[]).map((key) => (
+                    <option key={key} value={key}>
+                      {SORT_LABEL[key]}
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
           </div>
 
@@ -182,24 +184,20 @@ export function PositionsView() {
               </button>
             </div>
           ) : view === "result" ? (
-            <>
-              <ResultCards
-                positions={rows}
-                showMarket={data.quotes_requested}
-                hidden={hidden}
-                labelledBy="ativos"
-                showClass={selected === null}
-                netWorth={summary?.net_worth ?? null}
-              />
-              <ResultTable
-                positions={rows}
-                showMarket={data.quotes_requested}
-                hidden={hidden}
-                labelledBy="ativos"
-                showClass={selected === null}
-                netWorth={summary?.net_worth ?? null}
-              />
-            </>
+            <ClassBoxes
+              // Outra moeda tem outras classes, outra ordem guardada e outros gráficos.
+              key={currency}
+              positions={rows}
+              holdings={data.holdings}
+              classes={data.classes}
+              currency={currency}
+              assetClass={selected}
+              search={search}
+              netWorth={summary?.net_worth ?? null}
+              showMarket={data.quotes_requested}
+              hidden={hidden}
+              email={session.kind === "signed-in" ? session.account.email : ""}
+            />
           ) : (
             <>
               <BalanceCards
@@ -238,11 +236,10 @@ export function PositionsView() {
       <SalesSection sales={data.realized} costs={data.trading_costs} hidden={hidden} />
       <RightsSection key={activePortfolio?.id} hidden={hidden} />
       <p className="text-muted max-w-prose text-xs">
-        Preço médio inclui os custos informados. Resultado considera só a cotação; &quot;com
-        proventos&quot; soma os proventos recebidos do ativo em todo o histórico. Preço teto e metas
-        por ativo são seus critérios: o plano de aporte usa os dois. A classe de cada ativo é
-        sugerida pelo código; troque se não estiver certa. Valores de apoio: confira com um contador
-        antes de declarar.
+        Preço médio inclui os custos informados. Variação considera só a cotação; Rentabilidade soma
+        os proventos recebidos do ativo em todo o histórico. Preço teto e metas por ativo são seus
+        critérios: o plano de aporte usa os dois. A classe de cada ativo é sugerida pelo código;
+        troque se não estiver certa. Valores de apoio: confira com um contador antes de declarar.
       </p>
       <Modal
         open={adjusting !== null}
@@ -254,7 +251,12 @@ export function PositionsView() {
         )}
       </Modal>
       <Modal open={selling} onClose={() => setSelling(false)} title="E se eu vender?">
-        <SaleSimulator positions={data.positions} currency={currency} hidden={hidden} />
+        <SaleSimulator
+          positions={data.positions}
+          summary={data.summary}
+          currency={currency}
+          hidden={hidden}
+        />
       </Modal>
       <Modal
         open={targetsFor !== null}
@@ -374,11 +376,11 @@ function Chip({
 }
 
 const VIEWS: { value: View; label: string }[] = [
-  { value: "result", label: "Resultado" },
+  { value: "result", label: "Por classe" },
   { value: "balance", label: "Balanceamento" },
 ];
 
-/** Troca entre ver o resultado de cada ativo e ver o balanceamento (meta e preço teto). */
+/** Troca entre as caixas por classe e o balanceamento (meta e preço teto). */
 function ViewSwitch({ value, onChange }: { value: View; onChange: (view: View) => void }) {
   return (
     <div

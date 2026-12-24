@@ -1,0 +1,398 @@
+"use client";
+
+import { useState } from "react";
+
+import { AssetLink } from "@/components/asset-link";
+import { AssetName } from "@/components/asset-name";
+import { SignedMoney, SignedPercent } from "@/components/finance";
+import { Sparkline } from "@/components/sparkline";
+import type { Position } from "@/lib/api";
+import {
+  type BoxRow,
+  type BoxSort,
+  type ClassBox,
+  COLUMN_HINT,
+  COLUMN_LABEL,
+  type ColumnKey,
+  DEFAULT_SORT,
+  QUOTE_COLUMNS,
+  brokersText,
+  nextSort,
+  sortRows,
+  trendChange,
+} from "@/lib/class-boxes";
+import { CLASS_LABEL } from "@/lib/classes";
+import type { CurrencyCode } from "@/lib/format";
+import { formatMoney, formatQuantity, formatShare } from "@/lib/format";
+import { periodLabel } from "@/lib/price-trend";
+
+import { CostPending, Dash } from "./shared";
+
+// Mais estreitas que as das outras tabelas: aqui são quinze colunas.
+const th = "px-3 py-3 font-medium whitespace-nowrap first:pl-4 last:pr-4";
+const td = "px-3 py-3 text-right tabular-nums whitespace-nowrap";
+
+const COLUMNS: ColumnKey[] = [
+  "ticker",
+  "quantity",
+  "average",
+  "price",
+  "trend",
+  "result",
+  "total_return",
+  "value",
+  "cost",
+  "income",
+  "class_weight",
+  "weight",
+  "target",
+  "buy",
+  "broker",
+];
+
+type CellProps = {
+  row: BoxRow;
+  days: number;
+  showMarket: boolean;
+  hidden: boolean;
+  onPrice: (position: Position) => void;
+};
+
+/** Os ativos da caixa: cartões no celular, tabela com cabeçalhos que ordenam a partir de `md`. */
+export function BoxPositions({
+  box,
+  days,
+  showMarket,
+  hidden,
+  onPrice,
+}: Omit<CellProps, "row"> & { box: ClassBox }) {
+  const [sort, setSort] = useState<BoxSort>(DEFAULT_SORT);
+  const columns = COLUMNS.filter((key) => showMarket || !QUOTE_COLUMNS.has(key));
+  const rows = sortRows(box.rows, sort, days);
+  const name = CLASS_LABEL[box.assetClass];
+  return (
+    <>
+      <div className="flex flex-col gap-2 px-4 pb-4 md:hidden">
+        <label className="text-muted flex items-center gap-2 text-sm">
+          Ordenar por
+          <select
+            value={sort.key}
+            onChange={(event) =>
+              setSort(
+                nextSort({ key: "ticker", descending: true }, event.target.value as ColumnKey),
+              )
+            }
+            aria-label={`Ordenar ${name} por`}
+            className="border-line bg-bg text-ink focus-visible:outline-brand min-h-11 rounded-full border px-3 text-sm focus-visible:outline-2"
+          >
+            {columns.map((key) => (
+              <option key={key} value={key}>
+                {COLUMN_LABEL[key]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <ul aria-label={name} className="divide-line divide-y">
+          {rows.map((row) => (
+            <PositionCard
+              key={row.position.ticker}
+              row={row}
+              days={days}
+              showMarket={showMarket}
+              hidden={hidden}
+              onPrice={onPrice}
+            />
+          ))}
+        </ul>
+      </div>
+      <div
+        role="region"
+        aria-label={`Tabela de ${name} (role para o lado para ver todas as colunas)`}
+        tabIndex={0}
+        className="focus-visible:outline-brand relative hidden overflow-x-auto rounded-b-2xl focus-visible:outline-2 md:block"
+      >
+        <table aria-labelledby={`caixa-${box.assetClass}`} className="w-full text-sm">
+          <thead className="border-line text-muted border-y text-left">
+            <tr>
+              {columns.map((key) => (
+                <th
+                  key={key}
+                  scope="col"
+                  aria-sort={
+                    sort.key !== key ? undefined : sort.descending ? "descending" : "ascending"
+                  }
+                  className={`${key === "ticker" ? `${th} bg-surface sticky left-0 z-10` : th} ${
+                    key === "ticker" || key === "broker" ? "" : "text-right"
+                  }`}
+                >
+                  <button
+                    type="button"
+                    title={COLUMN_HINT[key]}
+                    onClick={() => setSort(nextSort(sort, key))}
+                    className={`focus-visible:outline-brand hover:text-ink rounded-sm focus-visible:outline-2 ${
+                      sort.key === key ? "text-ink font-semibold" : ""
+                    }`}
+                  >
+                    {key === "trend" ? periodLabel(days) : COLUMN_LABEL[key]}
+                    <span aria-hidden="true">
+                      {sort.key !== key ? "" : sort.descending ? " ↓" : " ↑"}
+                    </span>
+                  </button>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-line divide-y">
+            {rows.map((row) => (
+              <tr key={row.position.ticker} className="group hover:bg-mist/60">
+                {columns.map((key) => (
+                  <Cell
+                    key={key}
+                    column={key}
+                    row={row}
+                    days={days}
+                    showMarket={showMarket}
+                    hidden={hidden}
+                    onPrice={onPrice}
+                  />
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
+/** O percentual com o valor em dinheiro logo embaixo. */
+function PercentAndMoney({
+  pct,
+  amount,
+  currency,
+  hidden,
+}: {
+  pct: string | null;
+  amount: string | null;
+  currency: CurrencyCode;
+  hidden: boolean;
+}) {
+  if (amount === null) return <Dash />;
+  return (
+    <>
+      {pct === null ? <Dash /> : <SignedPercent value={pct} hidden={hidden} />}
+      <span className="block text-xs">
+        <SignedMoney amount={amount} currency={currency} hidden={hidden} />
+      </span>
+    </>
+  );
+}
+
+function Price({ position, onPrice }: Pick<CellProps, "onPrice"> & { position: Position }) {
+  if (position.market_price === null) {
+    return <span className="text-muted">sem cotação</span>;
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => onPrice(position)}
+      title="Ver a variação em 7, 30, 60, 90 dias e 12 meses"
+      className="focus-visible:outline-brand decoration-line hover:decoration-ink rounded-sm text-right underline underline-offset-4 focus-visible:outline-2"
+    >
+      {formatMoney(position.market_price, position.currency)}
+      <span className="sr-only">, ver a variação de {position.ticker} por período</span>
+    </button>
+  );
+}
+
+function Trend({ row, days }: Pick<CellProps, "row" | "days">) {
+  const change = trendChange(row.trend, days);
+  if (row.trend === null || (change === null && row.trend.points.length < 2)) return <Dash />;
+  return (
+    <span className="inline-flex items-center justify-end gap-2">
+      <Sparkline
+        points={row.trend.points}
+        change={change}
+        label={`${row.position.ticker} em ${periodLabel(days)}`}
+      />
+      <span className="min-w-16 text-xs">
+        {change === null ? <Dash /> : <SignedPercent value={change} />}
+      </span>
+    </span>
+  );
+}
+
+function Buy({ row }: Pick<CellProps, "row">) {
+  const { kind, reason } = row.buy;
+  if (kind === "none") return <span className="text-muted text-xs">{reason}</span>;
+  return (
+    <>
+      <span className={kind === "yes" ? "text-brand font-semibold" : "font-semibold"}>
+        {kind === "yes" ? "Sim" : "Não"}
+      </span>
+      <span className="text-muted block text-xs">{reason}</span>
+    </>
+  );
+}
+
+function Cell({ column, row, days, hidden, onPrice }: CellProps & { column: ColumnKey }) {
+  const p = row.position;
+  if (column === "ticker") {
+    return (
+      <th
+        scope="row"
+        className="bg-surface group-hover:bg-mist sticky left-0 z-10 py-3 pr-3 pl-4 text-left font-semibold"
+      >
+        <span className="flex items-center gap-2">
+          <AssetLink ticker={p.ticker} />
+          {p.cost_pending && <CostPending />}
+        </span>
+        <AssetName name={p.name} ticker={p.ticker} />
+      </th>
+    );
+  }
+  if (column === "broker") {
+    return <td className="py-3 pr-4 pl-3 whitespace-nowrap">{brokersText(p) ?? <Dash />}</td>;
+  }
+  return <td className={td}>{content()}</td>;
+
+  function content(): React.ReactNode {
+    switch (column) {
+      case "quantity":
+        return formatQuantity(p.quantity, hidden);
+      case "average":
+        return formatMoney(p.average_cost, p.currency, hidden);
+      case "price":
+        return (
+          <>
+            <Price position={p} onPrice={onPrice} />
+            {p.day_change_pct !== null && (
+              <span className="block text-xs">
+                <SignedPercent value={p.day_change_pct} suffix="hoje" />
+              </span>
+            )}
+          </>
+        );
+      case "trend":
+        return <Trend row={row} days={days} />;
+      case "result":
+        return (
+          <PercentAndMoney
+            pct={p.unrealized_pct}
+            amount={p.unrealized_profit}
+            currency={p.currency}
+            hidden={hidden}
+          />
+        );
+      case "total_return":
+        return (
+          <PercentAndMoney
+            pct={p.total_return_pct}
+            amount={p.total_return}
+            currency={p.currency}
+            hidden={hidden}
+          />
+        );
+      case "value":
+        return (
+          <>
+            <span className="font-semibold">
+              {formatMoney(p.market_value ?? p.total_cost, p.currency, hidden)}
+            </span>
+            {p.market_value === null && (
+              <span className="text-muted block text-xs">pelo custo</span>
+            )}
+          </>
+        );
+      case "cost":
+        return formatMoney(p.total_cost, p.currency, hidden);
+      case "income":
+        return formatMoney(p.income_received, p.currency, hidden);
+      case "class_weight":
+        return formatShare(p.class_weight_pct, hidden);
+      case "weight":
+        return formatShare(p.weight_pct, hidden);
+      case "target":
+        return p.target_pct === null ? <Dash /> : formatShare(p.target_pct, hidden);
+      case "buy":
+        return <Buy row={row} />;
+      default:
+        return null;
+    }
+  }
+}
+
+/** O ativo no celular: o essencial à vista e o resto em pares de rótulo e valor. */
+function PositionCard({ row, days, showMarket, hidden, onPrice }: CellProps) {
+  const p = row.position;
+  const money = (value: string) => formatMoney(value, p.currency, hidden);
+  return (
+    <li className="flex flex-col gap-3 py-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <span className="flex flex-wrap items-center gap-2 font-semibold">
+            <AssetLink ticker={p.ticker} />
+            {p.cost_pending && <CostPending />}
+          </span>
+          <AssetName name={p.name} ticker={p.ticker} />
+          <p className="text-muted mt-1 text-sm tabular-nums">
+            {formatQuantity(p.quantity, hidden)} a {money(p.average_cost)}
+          </p>
+        </div>
+        <div className="text-right">
+          <p className="font-semibold tabular-nums">{money(p.market_value ?? p.total_cost)}</p>
+          <p className="text-muted text-xs">{formatShare(p.weight_pct, hidden)} da carteira</p>
+        </div>
+      </div>
+      {showMarket && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm tabular-nums">
+          <Price position={p} onPrice={onPrice} />
+          <Trend row={row} days={days} />
+        </div>
+      )}
+      <dl className="grid grid-cols-2 gap-3 text-sm tabular-nums">
+        {showMarket && (
+          <>
+            <Pair label={COLUMN_LABEL.result}>
+              <PercentAndMoney
+                pct={p.unrealized_pct}
+                amount={p.unrealized_profit}
+                currency={p.currency}
+                hidden={hidden}
+              />
+            </Pair>
+            <Pair label={COLUMN_LABEL.total_return}>
+              <PercentAndMoney
+                pct={p.total_return_pct}
+                amount={p.total_return}
+                currency={p.currency}
+                hidden={hidden}
+              />
+            </Pair>
+          </>
+        )}
+        <Pair label={COLUMN_LABEL.cost}>{money(p.total_cost)}</Pair>
+        <Pair label={COLUMN_LABEL.income}>{money(p.income_received)}</Pair>
+        <Pair label={COLUMN_LABEL.class_weight}>
+          {formatShare(p.class_weight_pct, hidden)}
+          {p.target_pct !== null && (
+            <span className="text-muted"> · meta {formatShare(p.target_pct, hidden)}</span>
+          )}
+        </Pair>
+        <Pair label={COLUMN_LABEL.buy}>
+          <Buy row={row} />
+        </Pair>
+        {brokersText(p) !== null && <Pair label={COLUMN_LABEL.broker}>{brokersText(p)}</Pair>}
+      </dl>
+    </li>
+  );
+}
+
+function Pair({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <dt className="text-muted text-xs">{label}</dt>
+      <dd>{children}</dd>
+    </div>
+  );
+}

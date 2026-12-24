@@ -15,6 +15,7 @@ from carteira.application.price_ranges import (
     TooManyRangeAssetsError,
     load_price_ranges,
 )
+from carteira.application.price_trends import load_price_trends
 from carteira.domain.ledger import LedgerEntry, Trade, TradeSide
 from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.price_range import Unavailable
@@ -312,3 +313,70 @@ def test_too_many_assets_are_refused_before_asking_the_provider() -> None:
         load_price_ranges(sources({}, watch, history), ANA, currency=BRL, today=TODAY)
 
     assert history.asked == []
+
+
+def trends(
+    ledger: Ledger, history: History, user: uuid.UUID, currency: Currency = BRL
+) -> list[str]:
+    found = load_price_trends(
+        ledger, Store(), history, user, currency=currency, chart=30, today=TODAY
+    )
+    return list(found)
+
+
+def test_trends_only_open_assets_of_the_currency_and_only_their_codes_go_out() -> None:
+    ledger = Ledger(
+        {
+            ANA: [
+                trade("ITSA4", TradeSide.BUY, "2026-01-10"),
+                trade("BBAS3", TradeSide.BUY, "2026-01-10"),
+                trade("BBAS3", TradeSide.SELL, "2026-02-10"),
+                trade("VOO", TradeSide.BUY, "2026-01-10", USD),
+            ]
+        }
+    )
+    history = History(["ITSA4", "BBAS3", "VOO"])
+
+    assert trends(ledger, history, ANA) == ["ITSA4"]
+    assert set(history.asked[0]) == {"ITSA4"}
+    assert history.asked[0]["ITSA4"][2] == TODAY - timedelta(days=1)  # nunca o dia de hoje
+    assert trends(ledger, history, ANA, USD) == ["VOO"]
+
+
+def test_trends_another_person_gets_nothing_and_nothing_is_asked() -> None:
+    ledger = Ledger({ANA: [trade("ITSA4", TradeSide.BUY, "2026-01-10")]})
+    history = History(["ITSA4"])
+
+    assert trends(ledger, history, BIA) == []
+    assert history.asked == []
+
+
+def test_trends_an_asset_the_provider_does_not_know_is_left_out() -> None:
+    ledger = Ledger(
+        {
+            ANA: [
+                trade("ITSA4", TradeSide.BUY, "2026-01-10"),
+                trade("XPTO3", TradeSide.BUY, "2026-01-10"),
+            ]
+        }
+    )
+
+    assert trends(ledger, History(["ITSA4"]), ANA) == ["ITSA4"]
+
+
+def test_trends_the_trend_uses_the_closes_of_the_asset() -> None:
+    ledger = Ledger({ANA: [trade("ITSA4", TradeSide.BUY, "2026-01-10")]})
+
+    found = load_price_trends(
+        ledger, Store(), History(["ITSA4"]), ANA, currency=BRL, chart=30, today=TODAY
+    )
+
+    assert found["ITSA4"].last[1] == Decimal(11)
+    assert {c.change_pct for c in found["ITSA4"].changes} == {Decimal("0.00")}
+
+
+def test_trends_too_many_assets_are_refused() -> None:
+    entries = [trade(f"AB{n}", TradeSide.BUY, "2026-01-10") for n in range(MAX_RANGE_TICKERS + 1)]
+
+    with pytest.raises(TooManyRangeAssetsError):
+        trends(Ledger({ANA: list(entries)}), History([]), ANA)

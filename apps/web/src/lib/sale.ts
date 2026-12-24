@@ -45,8 +45,8 @@ function scaled(quantity: string): bigint {
 }
 
 /**
- * Peso do ativo na bolsa depois da venda, supondo que o dinheiro saia da carteira: o
- * que sobra dele sobre o que sobra do total. `null` quando não sobra nada na bolsa.
+ * Peso do ativo na carteira inteira da moeda depois da venda, supondo que o dinheiro saia
+ * dela: o que sobra dele sobre o que sobra do total. `null` quando não sobra nada.
  */
 export function weightAfterSale(
   position: { quantity: string; market_value: string | null; total_cost: string },

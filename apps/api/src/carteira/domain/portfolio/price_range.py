@@ -68,7 +68,7 @@ def _window(
         return WindowRange(days, unavailable=Unavailable.NO_DATA)
     if first_known > start + timedelta(days=HISTORY_SLACK_DAYS):
         return WindowRange(days, unavailable=Unavailable.SHORT_HISTORY)
-    if _has_jump(ordered, start):
+    if has_jump(ordered, start):
         return WindowRange(days, unavailable=Unavailable.POSSIBLE_SPLIT)
     low_date, low = inside[0]
     high_date, high = inside[0]
@@ -84,7 +84,7 @@ def _window(
     return WindowRange(days, average, low, low_date, high, high_date, len(inside))
 
 
-def _has_jump(ordered: list[tuple[date, Decimal]], start: date) -> bool:
+def has_jump(ordered: list[tuple[date, Decimal]], start: date) -> bool:
     """Algum pregão da janela (contado com o anterior, mesmo antes dela) variou 30% ou mais."""
     for (_, before), (day, close) in pairwise(ordered):
         if day >= start and before > 0:

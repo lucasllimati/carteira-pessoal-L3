@@ -30,10 +30,12 @@ export type Position = {
   /** (cotação − preço médio) ÷ preço médio × 100: negativo = abaixo do PM. */
   price_vs_average_pct: string | null;
   quote_as_of: string | null;
-  /** % do ativo no valor atual estimado da sua moeda. */
+  /** % do ativo na carteira inteira da moeda (bolsa, renda fixa e outros, sem a reserva). */
   weight_pct: string;
   /** Classe escolhida pela pessoa ou sugerida pelo código. */
   asset_class: AssetClass;
+  /** Corretoras em que o ativo está, pelas negociações que a informam. */
+  brokers?: string[];
   /** Bonificação ou subscrição sem custo informado: o preço médio está incompleto. */
   cost_pending: boolean;
   /** Proventos recebidos do ativo (todo o histórico). */
@@ -1536,6 +1538,35 @@ export type PriceRanges = {
   quotes_requested: boolean;
   items: AssetPriceRanges[];
 };
+
+/** Variação do preço em `days` dias corridos, até o último fechamento. */
+export type PriceChange = {
+  days: number;
+  change_pct: string | null;
+  /** O pregão de onde a conta parte. */
+  since: string | null;
+  unavailable: PriceWindowGap | null;
+};
+
+export type AssetPriceTrend = {
+  ticker: string;
+  last_close: string;
+  last_date: string;
+  changes: PriceChange[];
+  /** Vazio com um possível desdobramento no período. */
+  points: { date: string; close: string }[];
+};
+
+export type PriceTrends = {
+  currency: CurrencyCode;
+  quotes_requested: boolean;
+  days: number;
+  items: AssetPriceTrend[];
+};
+
+/** Gráfico pequeno e variações dos ativos abertos. Só com as cotações ligadas. */
+export const getPriceTrends = (currency: CurrencyCode, days: 30 | 90 | 365) =>
+  request<PriceTrends>(`/portfolio/price-trends?currency=${currency}&days=${days}&quotes=true`);
 
 /** Faixa de preço dos ativos abertos e acompanhados. Só com `quotes`: sem ele vem vazia. */
 export const getPriceRanges = (currency: CurrencyCode, quotes: boolean) =>
