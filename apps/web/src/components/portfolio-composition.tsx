@@ -63,7 +63,7 @@ export function PortfolioComposition({
           </h2>
           <p className="text-muted text-sm">
             Cada bloco é um ativo, do tamanho do que ele vale hoje (o custo, sem cotação), agrupado
-            pela classe.
+            pela classe. O % é sobre a carteira inteira, que soma também a renda fixa.
           </p>
         </div>
         {groups.length === 0 ? (

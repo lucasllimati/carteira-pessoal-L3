@@ -1,4 +1,4 @@
-"""Faixa de preço de 30, 60, 90 e 120 dias (banco real, provedor falso, sem rede)."""
+"""Faixa de preço e gráficos pequenos de Posições (banco real, provedor falso, sem rede)."""
 
 from collections.abc import Iterator, Mapping
 from datetime import date, timedelta
@@ -177,24 +177,26 @@ def test_another_user_with_her_own_list_does_not_get_mine(
     assert tickers(ranges(api)) == ["ITSA4", "MXRF11"]
 
 
+@pytest.mark.parametrize("route", ["price-ranges", "price-trends"])
 def test_a_portfolio_of_another_user_in_the_header_is_not_found(
-    api: TestClient, history: FakeHistory
+    api: TestClient, history: FakeHistory, route: str
 ) -> None:
     login_with_portfolio(api, "ana@example.com")
     ana = api.get("/portfolios", headers=WEB).json()[0]["id"]
     login_with_portfolio(api, "bia@example.com")
 
     stolen = {**WEB, "x-carteira-portfolio": ana}
-    response = api.get("/portfolio/price-ranges?quotes=true", headers=stolen)
+    response = api.get(f"/portfolio/{route}?quotes=true", headers=stolen)
 
     assert response.status_code == 404
     assert history.asked == []
 
 
-def test_an_unknown_currency_is_refused(api: TestClient, history: FakeHistory) -> None:
+@pytest.mark.parametrize("route", ["price-ranges", "price-trends"])
+def test_an_unknown_currency_is_refused(api: TestClient, history: FakeHistory, route: str) -> None:
     login_with_portfolio(api)
 
-    response = api.get("/portfolio/price-ranges?currency=EUR&quotes=true", headers=WEB)
+    response = api.get(f"/portfolio/{route}?currency=EUR&quotes=true", headers=WEB)
 
     assert response.status_code == 422
     assert history.asked == []
@@ -215,9 +217,10 @@ def test_the_request_has_a_cap_on_the_number_of_assets(
     assert history.asked == []
 
 
+@pytest.mark.parametrize("route", ["price-ranges", "price-trends"])
 @pytest.mark.parametrize(("per_user", "expected"), [(True, 429), (False, 503)])
 def test_a_busy_gate_answers_429_for_the_person_and_503_for_the_server(
-    api: TestClient, history: FakeHistory, per_user: bool, expected: int
+    api: TestClient, history: FakeHistory, per_user: bool, expected: int, route: str
 ) -> None:
     class Busy:
         def slot(self, _user: object) -> object:
@@ -227,7 +230,7 @@ def test_a_busy_gate_answers_429_for_the_person_and_503_for_the_server(
     overrides = api.app.dependency_overrides  # type: ignore[attr-defined]
     overrides[get_price_ranges_gate] = Busy
     try:
-        response = api.get("/portfolio/price-ranges?quotes=true", headers=WEB)
+        response = api.get(f"/portfolio/{route}?quotes=true", headers=WEB)
     finally:
         overrides.pop(get_price_ranges_gate, None)
 
@@ -240,18 +243,21 @@ def test_the_range_has_its_own_gate_apart_from_the_value_series() -> None:
     assert get_price_ranges_gate() is not get_series_gate()
 
 
+@pytest.mark.parametrize("route", ["price-ranges", "price-trends"])
 def test_a_calculation_that_cannot_be_made_is_a_422_without_details(
-    api: TestClient, history: FakeHistory, monkeypatch: pytest.MonkeyPatch
+    api: TestClient, history: FakeHistory, monkeypatch: pytest.MonkeyPatch, route: str
 ) -> None:
+    from carteira.api.routes import price_ranges as routes  # noqa: PLC0415
     from carteira.application import price_ranges  # noqa: PLC0415
 
     def broken(*_args: object, **_kwargs: object) -> list[object]:
         raise ArithmeticError("detalhe interno")
 
     monkeypatch.setattr(price_ranges, "load_price_ranges", broken)
+    monkeypatch.setattr(routes, "load_price_trends", broken)
     login_with_portfolio(api)
 
-    response = api.get("/portfolio/price-ranges?quotes=true", headers=WEB)
+    response = api.get(f"/portfolio/{route}?quotes=true", headers=WEB)
 
     assert response.status_code == 422
     assert "detalhe interno" not in response.text
@@ -274,3 +280,65 @@ def test_an_asset_the_provider_cannot_find_is_left_out(
     monkeypatch.setattr(history, "daily_closes", without_xxxx)
 
     assert tickers(ranges(api)) == ["ITSA4", "MXRF11"]
+
+
+def trends(api: TestClient, query: str = "currency=BRL&quotes=true") -> dict[str, object]:
+    response = api.get(f"/portfolio/price-trends?{query}", headers=WEB)
+    assert response.status_code == 200, response.text
+    return response.json()  # type: ignore[no-any-return]
+
+
+def test_trends_bring_the_changes_and_points_of_the_open_assets(
+    api: TestClient, history: FakeHistory
+) -> None:
+    login_with_portfolio(api)
+    watch(api, "TAEE11")
+
+    body = trends(api)
+
+    assert tickers(body) == ["ITSA4", "MXRF11"]  # a lista de acompanhamento não entra
+    itsa = body["items"][0]  # type: ignore[index]
+    assert [c["days"] for c in itsa["changes"]] == [7, 30, 60, 90, 365]
+    assert {c["change_pct"] for c in itsa["changes"]} == {"0.00"}
+    assert len(itsa["points"]) == 30
+    assert itsa["points"][-1] == {"date": "2026-04-01", "close": "11"}
+
+
+def test_trends_without_quotes_touch_nothing(api: TestClient, history: FakeHistory) -> None:
+    login_with_portfolio(api)
+
+    assert trends(api, "currency=BRL")["items"] == []
+    assert history.asked == []
+
+
+def test_trends_need_login_the_web_header_and_a_known_period(
+    api: TestClient, history: FakeHistory
+) -> None:
+    assert api.get("/portfolio/price-trends?quotes=true", headers=WEB).status_code == 401
+    login_with_portfolio(api)
+
+    assert api.get("/portfolio/price-trends?quotes=true").status_code == 403
+    assert api.get("/portfolio/price-trends?days=45", headers=WEB).status_code == 422
+
+
+def test_trends_never_show_the_assets_of_another_user(
+    api: TestClient, history: FakeHistory
+) -> None:
+    login_with_portfolio(api, "ana@example.com")
+    api.cookies.clear()
+    api.post("/auth/register", json={"email": "bia@example.com", "password": PASSWORD}, headers=WEB)
+
+    assert trends(api)["items"] == []
+    assert history.asked == []
+
+
+@pytest.mark.parametrize(("days", "points"), [(90, 45), (365, 53)])
+def test_trends_accept_the_longer_periods_with_a_thinned_chart(
+    api: TestClient, history: FakeHistory, days: int, points: int
+) -> None:
+    login_with_portfolio(api)
+
+    body = trends(api, f"currency=BRL&days={days}&quotes=true")
+
+    assert body["days"] == days
+    assert len(body["items"][0]["points"]) == points  # type: ignore[index]

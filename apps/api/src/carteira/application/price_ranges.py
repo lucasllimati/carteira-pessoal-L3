@@ -87,7 +87,7 @@ def load_price_ranges(
         points,
         today,
     )
-    fresh = _fresh(sources.prices, tickers, currency, today)
+    fresh = fresh_tickers(sources.prices, tickers, currency, today)
     found = [(t, price_ranges(closes.get(t, {}), today)) for t in tickers if t in fresh]
     return [
         AssetRanges(ticker, windows)
@@ -96,21 +96,26 @@ def load_price_ranges(
     ]
 
 
-def _fresh(prices: PriceStore, tickers: list[str], currency: Currency, today: date) -> set[str]:
+def fresh_tickers(
+    prices: PriceStore, tickers: list[str], currency: Currency, today: date
+) -> set[str]:
     """Ativos cujo cache chega até `SETTLE_DAYS` antes de hoje (o provedor atrasa a publicação)."""
     limit = today - timedelta(days=SETTLE_DAYS)
     covered = prices.coverages([(ticker, currency) for ticker in tickers])
     return {ticker for (ticker, _), (_, end) in covered.items() if end >= limit}
 
 
-def _tickers(sources: RangeSources, user_id: uuid.UUID, currency: Currency) -> set[str]:
-    open_now = {
+def open_tickers(source: LedgerSource, user_id: uuid.UUID, currency: Currency) -> set[str]:
+    """Os ativos abertos na carteira em uso, na moeda."""
+    return {
         ticker
-        for ticker, position in build_portfolio(
-            sources.ledger.list_ledger(user_id)
-        ).positions.items()
+        for ticker, position in build_portfolio(source.list_ledger(user_id)).positions.items()
         if position.total_cost.currency is currency
     }
+
+
+def _tickers(sources: RangeSources, user_id: uuid.UUID, currency: Currency) -> set[str]:
+    open_now = open_tickers(sources.ledger, user_id, currency)
     watched = {
         row.ticker for row in sources.watchlist.list_rows(user_id) if row.currency == currency.value
     }

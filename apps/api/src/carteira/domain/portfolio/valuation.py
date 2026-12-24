@@ -48,9 +48,13 @@ def value_positions(
     return valued
 
 
-def allocation_weights(valued: Iterable[ValuedPosition]) -> dict[str, Decimal]:
+def allocation_weights(
+    valued: Iterable[ValuedPosition], others: Iterable[Money] = ()
+) -> dict[str, Decimal]:
     """Peso (%) de cada ativo no valor atual estimado da sua moeda.
 
+    `others`: o valor do que a pessoa tem fora da bolsa (renda fixa, fundos, conta), que
+    entra no total. É a mesma base das classes: o ativo e a classe se comparam.
     Moedas não se misturam (sem câmbio aqui): BRL e USD somam 100% cada uma.
     """
     items = list(valued)
@@ -59,6 +63,8 @@ def allocation_weights(valued: Iterable[ValuedPosition]) -> dict[str, Decimal]:
         for item in items:
             value = item.current_value
             totals[value.currency] = totals.get(value.currency, Decimal(0)) + value.amount
+        for other in others:
+            totals[other.currency] = totals.get(other.currency, Decimal(0)) + other.amount
         return {
             item.position.ticker: (
                 item.current_value.amount / totals[item.current_value.currency] * _HUNDRED

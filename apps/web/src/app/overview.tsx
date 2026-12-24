@@ -423,7 +423,12 @@ function WhereCard({
         </div>
       </div>
       {view === "assets" ? (
-        <AllocationList positions={positions} currency={currency} hidden={hidden} />
+        <div className="flex flex-col gap-4">
+          <AllocationList positions={positions} currency={currency} hidden={hidden} />
+          <p className="text-muted text-xs">
+            O % é sobre a carteira inteira. Renda fixa e outros aparecem em &quot;Por classe&quot;.
+          </p>
+        </div>
       ) : (
         <ol className="flex flex-col gap-3.5">
           {[...held]

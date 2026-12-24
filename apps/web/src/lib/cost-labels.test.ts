@@ -42,7 +42,7 @@ describe("nome do custo nas telas", () => {
       "app/overview.tsx",
       "app/analise/analysis-view.tsx",
       "app/ativo/asset-view.tsx",
-      "app/carteira/result-view.tsx",
+      "lib/class-boxes.ts",
       "app/cadastro/profile-table.tsx",
       "app/familia/shared-portfolio.tsx",
     ]) {

@@ -306,6 +306,15 @@ def test_the_view_only_shows_the_shared_portfolio_and_the_declared_fields(
     sale = CSV.replace(b"10/01/2026", b"20/01/2026").replace(b"compra;100", b"venda;10")
     sold = api.post("/imports", files={"file": ("v.csv", sale, "text/csv")}, headers=WEB)
     assert sold.status_code == 201, sold.text
+    trade = {
+        "trade_date": "2026-02-02",
+        "ticker": "ITSA4",
+        "side": "buy",
+        "quantity": "1",
+        "unit_price": "10",
+        "institution": "Corretora Reservada",
+    }
+    assert api.post("/trades", json=trade, headers=WEB).status_code == 201
     paid = {"pay_date": "2026-02-10", "ticker": "ITSA4", "kind": "dividendo", "amount": "3.21"}
     assert api.post("/income", json=paid, headers=WEB).status_code == 201
     sign_in(api, VIEWER)
@@ -317,7 +326,21 @@ def test_the_view_only_shows_the_shared_portfolio_and_the_declared_fields(
     assert "BBAS3" not in response.text
     assert set(body["portfolio"]) == {"quotes_requested", "summary", "positions", "holdings"}
     assert "realized_profit" not in body["portfolio"]["summary"][0]
-    assert "ceiling_price" not in body["portfolio"]["positions"][0]
+    assert set(body["portfolio"]["positions"][0]) == {
+        "ticker",
+        "name",
+        "asset_class",
+        "currency",
+        "quantity",
+        "average_cost",
+        "total_cost",
+        "market_price",
+        "market_value",
+        "weight_pct",
+        "income_received",
+        "quote_as_of",
+    }
+    assert "Corretora Reservada" not in response.text
     assert set(body["income"]) == {"summary", "months", "events"}
     assert set(body["income"]["summary"][0]) == {
         "currency",

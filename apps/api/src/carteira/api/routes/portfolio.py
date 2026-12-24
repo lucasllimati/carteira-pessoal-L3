@@ -87,8 +87,11 @@ class PositionOut(BaseModel):
     # (cotação - preço médio) / preço médio x 100: negativo = abaixo do PM.
     price_vs_average_pct: str | None = None
     quote_as_of: datetime | None = None
+    # % sobre a carteira inteira da moeda (bolsa, renda fixa e outros, sem a reserva).
     weight_pct: str
     asset_class: str
+    # Corretoras em que o ativo está, pelas negociações que a informam.
+    brokers: list[str] = []
     cost_pending: bool = False
     # Proventos recebidos do ativo (todo o histórico) e resultado com eles.
     income_received: str = "0.00"
@@ -364,7 +367,8 @@ def _build_response(
 ) -> PreviewOut:
     positions = sorted(result.state.positions.values(), key=lambda p: p.ticker)
     valued = value_positions(positions, market_quotes)
-    weights = allocation_weights(valued)
+    others = holding_values(holdings)
+    weights = allocation_weights(valued, (other.current_value for other in others))
     classes = resolve_classes(
         ((p.ticker, p.total_cost.currency) for p in positions), class_overrides
     )
@@ -381,14 +385,12 @@ def _build_response(
                 weights[item.position.ticker],
                 classes[item.position.ticker].value,
                 extras[item.position.ticker],
+                result.brokers.get(item.position.ticker, ()),
             )
             for item in valued
         ],
         ticker_targets=_ticker_targets_out(metrics.targets or {}),
-        classes=[
-            _slice_out(s)
-            for s in class_breakdown(valued, classes, targets, holding_values(holdings))
-        ],
+        classes=[_slice_out(s) for s in class_breakdown(valued, classes, targets, others)],
         holdings=[holding_out(view) for view in holdings],
         realized=[
             SaleOut(
@@ -438,7 +440,11 @@ def _ticker_targets_out(targets: TickerTargets) -> list[TickerTargetOut]:
 
 
 def _position_out(
-    item: ValuedPosition, weight: Decimal, asset_class: str, extra: PositionMetrics
+    item: ValuedPosition,
+    weight: Decimal,
+    asset_class: str,
+    extra: PositionMetrics,
+    brokers: Sequence[str],
 ) -> PositionOut:
     position, quote = item.position, item.quote
     return PositionOut(
@@ -460,6 +466,7 @@ def _position_out(
         quote_as_of=None if quote is None else quote.as_of,
         weight_pct=_optional_pct(weight) or "0.00",
         asset_class=asset_class,
+        brokers=list(brokers),
         cost_pending=position.cost_pending,
         income_received=_amount(extra.income),
         total_return=_optional_amount(extra.total_return),

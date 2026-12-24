@@ -68,11 +68,10 @@ export function ConcentrationCard({
           Concentração
         </h2>
         <p className="text-muted max-w-prose text-sm">
-          Escolha quanto aceita em um só ativo e em uma só classe. O limite por ativo vale para o
-          peso na bolsa (as posições desta moeda); em Posições você vê também o peso de cada ativo
-          na carteira inteira, com a renda fixa. O peso de uma classe já soma a renda fixa e os
-          fundos acompanhados pelo valor (a reserva fica fora). Os limites ficam guardados na sua
-          conta e o plano de aporte avisa quando uma classe passaria do limite.
+          Escolha quanto aceita em um só ativo e em uma só classe. Os dois pesos são sobre a
+          carteira inteira desta moeda: bolsa, renda fixa e fundos, sem a reserva de emergência. Os
+          limites ficam guardados na sua conta e o plano de aporte avisa quando uma classe passaria
+          do limite.
         </p>
       </div>
       <RiskProfilePicker

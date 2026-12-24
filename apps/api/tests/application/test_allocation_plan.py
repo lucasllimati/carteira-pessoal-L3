@@ -255,3 +255,15 @@ def test_a_ticker_can_be_over_the_ceiling_and_over_the_limit_at_once() -> None:
     assert item.above_ceiling == ("ITSA4",)
     assert item.over_asset_limit == ("ITSA4",)
     assert [t.ticker for t in item.tickers] == ["BBAS3"]
+
+
+def test_the_asset_limit_looks_at_the_whole_portfolio_with_fixed_income() -> None:
+    """Sozinha na bolsa ITSA4 passa de 40%; com 5.000 em renda fixa, não passa mais."""
+    fixed = ClassValue(Currency.BRL, AssetClass.RENDA_FIXA, money("5000"), money("5000"))
+    valued = value_positions(POSITIONS, {})
+
+    (item,) = contribution_plan(
+        valued, CLASSES, ONLY_ACOES, money("500"), extra=[fixed], split=limited("40")
+    )
+
+    assert item.over_asset_limit == ()

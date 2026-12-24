@@ -88,3 +88,12 @@ def test_allocation_is_per_currency_and_uses_market_value_when_quoted() -> None:
 
     assert valued[1].current_value == brl("50.00")
     assert weights == {"ITSA4": Decimal("96"), "XPTO3": Decimal("4"), "VOO": Decimal("100")}
+
+
+def test_the_weight_counts_what_is_outside_the_exchange_in_the_same_currency() -> None:
+    from carteira.domain.portfolio.valuation import allocation_weights  # noqa: PLC0415
+
+    valued = value_positions([Position("ITSA4", Decimal("100"), brl("1000.00"))], {})
+    dollars = Money(Decimal("9000"), Currency.USD)
+
+    assert allocation_weights(valued, [brl("3000.00"), dollars]) == {"ITSA4": Decimal("25")}

@@ -1,6 +1,7 @@
 """Caso de uso: calcular a carteira a partir de um arquivo enviado, sem gravar nada."""
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 
 from carteira.adapters.connectors.b3_movimentacao.parser import parse_b3_movimentacao
 from carteira.adapters.connectors.b3_negociacao.parser import parse_b3_negociacao
@@ -47,6 +48,8 @@ class PortfolioPreview:
     state: PortfolioState
     # Só na carteira salva; a prévia de um arquivo não mostra custos por ano.
     costs: tuple[YearCosts, ...] = ()
+    # Código → corretoras em que ainda há saldo (só na carteira salva).
+    brokers: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
 
 
 def parse_file(filename: str, content: bytes) -> tuple[str, ParseResult]:

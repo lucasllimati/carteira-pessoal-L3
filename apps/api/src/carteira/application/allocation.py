@@ -13,7 +13,8 @@
 - O limite por ativo que a pessoa escolheu (`TickerSplit.asset_limit`, % do valor da moeda)
   também tira do 2º nível o ativo que já passou dele: comprar mais só o concentraria.
   "Passou" é peso estritamente maior que o limite, a mesma regra da tela; o peso usa o
-  valor atual estimado das posições da moeda, como `weight_pct` de `GET /portfolio`. Não
+  valor atual estimado sobre a carteira inteira da moeda (bolsa, renda fixa e outros, sem a
+  reserva), como `weight_pct` de `GET /portfolio`. Não
   limita quanto um ativo abaixo do limite pode receber (o aporte pode levá-lo além).
 - Quantidade sugerida = valor ÷ cotação, para baixo, só em reais (no exterior a
   corretora costuma aceitar fração, então fica só o valor). O que sobra abaixo de uma
@@ -21,7 +22,7 @@
 """
 
 import uuid
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import ROUND_DOWN, Decimal, localcontext
 
@@ -235,23 +236,24 @@ def contribution_plan(  # noqa: PLR0917 - carteira, metas e o 2º nível opciona
         raise MissingTargetsError("Defina as metas desta moeda antes de planejar o aporte.")
     currency = contribution.currency
     mine = [item for item in valued if item.position.total_cost.currency == currency]
+    others = [item for item in extra if item.currency == currency]
     current: dict[AssetClass, Money] = {}
     for item in mine:
         asset_class = classes[item.position.ticker]
         current[asset_class] = current.get(asset_class, Money.zero(currency)) + item.current_value
-    for other in extra:
-        if other.currency == currency:
-            current[other.asset_class] = (
-                current.get(other.asset_class, Money.zero(currency)) + other.current_value
-            )
+    for other in others:
+        current[other.asset_class] = (
+            current.get(other.asset_class, Money.zero(currency)) + other.current_value
+        )
     plan = plan_contribution(current, targets, contribution)
     zero = Money.zero(currency)
     split = split or TickerSplit(targets={}, ceilings={}, quotes={})
+    over_limit = _over_asset_limit(mine, others, split.asset_limit)
     items: list[PlanItem] = []
     with localcontext(DOMAIN_DECIMAL_CONTEXT):
         total_after = sum((m.amount for m in current.values()), Decimal(0)) + contribution.amount
         for asset_class, amount in plan.items():
-            second = _split_class(asset_class, amount, mine, classes, split)
+            second = _split_class(asset_class, amount, mine, classes, split, over_limit)
             items.append(
                 PlanItem(
                     asset_class=asset_class,
@@ -271,12 +273,13 @@ def contribution_plan(  # noqa: PLR0917 - carteira, metas e o 2º nível opciona
     return items
 
 
-def _split_class(
+def _split_class(  # noqa: PLR0917 - a classe, a carteira e quem já passou do limite
     asset_class: AssetClass,
     amount: Money,
     valued: Sequence[ValuedPosition],
     classes: Mapping[str, AssetClass],
     split: TickerSplit,
+    heavy: Collection[str],
 ) -> _ClassSplit:
     """2º nível: o valor da classe entre os ativos com meta (ativos sem meta = meta 0)."""
     targets = split.targets.get(asset_class)
@@ -302,7 +305,7 @@ def _split_class(
         if split.quotes_requested
         else ()
     )
-    over_limit = _over_asset_limit(targets, valued, split.asset_limit)
+    over_limit = tuple(sorted(set(targets) & set(heavy)))
     eligible = set(targets) - set(above) - set(unpriced) - set(over_limit)
     amounts = split_by_weights(current, targets, amount, eligible=eligible)
     ordered = sorted(amounts.items(), key=lambda pair: (-pair[1].amount, pair[0]))
@@ -325,13 +328,13 @@ def _split_class(
 
 
 def _over_asset_limit(
-    targets: Iterable[str], valued: Sequence[ValuedPosition], limit: Decimal | None
-) -> tuple[str, ...]:
-    """Os ativos com meta cujo peso na moeda já passou do limite por ativo (ordem alfabética)."""
+    valued: Sequence[ValuedPosition], others: Iterable[ClassValue], limit: Decimal | None
+) -> frozenset[str]:
+    """Os ativos cujo peso na carteira inteira da moeda já passou do limite por ativo."""
     if limit is None:
-        return ()
-    weights = allocation_weights(valued)
-    return tuple(sorted(t for t in targets if weights.get(t, Decimal(0)) > limit))
+        return frozenset()
+    weights = allocation_weights(valued, (other.current_value for other in others))
+    return frozenset(ticker for ticker, weight in weights.items() if weight > limit)
 
 
 def _above_ceiling(price: Money | None, ceiling: Money | None) -> bool:

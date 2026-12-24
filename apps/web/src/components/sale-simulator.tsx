@@ -3,10 +3,9 @@
 import { useRef, useState } from "react";
 
 import * as api from "@/lib/api";
-import type { Position, SaleSimulation } from "@/lib/api";
+import type { CurrencySummary, Position, SaleSimulation } from "@/lib/api";
 import type { CurrencyCode } from "@/lib/format";
 import { formatMoney, formatQuantity, formatShare } from "@/lib/format";
-import { positionTotals } from "@/lib/positions";
 import { saleInput, saleTaxNotes, weightAfterSale } from "@/lib/sale";
 
 import { SignedMoney } from "./finance";
@@ -34,10 +33,13 @@ const startFields = (position: Position) => ({
  */
 export function SaleSimulator({
   positions,
+  summary,
   currency,
   hidden,
 }: {
   positions: Position[];
+  /** Totais por moeda: o peso é sobre a carteira inteira, com a renda fixa. */
+  summary: CurrencySummary[];
   currency: CurrencyCode;
   hidden: boolean;
 }) {
@@ -162,9 +164,7 @@ export function SaleSimulator({
           <SaleResult
             sale={result}
             position={position}
-            total={
-              positionTotals(positions.filter((item) => item.currency === position.currency)).value
-            }
+            total={summary.find((item) => item.currency === position.currency)?.net_worth ?? "0.00"}
           />
         )}
       </div>
@@ -219,7 +219,7 @@ export function SaleResult({
           </dd>
         </div>
         <div>
-          <dt className={KPI_LABEL}>Peso na bolsa</dt>
+          <dt className={KPI_LABEL}>Peso na carteira</dt>
           <dd className="text-lg font-semibold tabular-nums">
             {formatShare(position.weight_pct)} para {formatShare(weight ?? "0.00")}
           </dd>

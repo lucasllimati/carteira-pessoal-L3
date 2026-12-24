@@ -72,7 +72,8 @@ def get_series_gate() -> ReportGate:
     return _SERIES_GATE
 
 
-# Faixa de preço (`GET /portfolio/price-ranges`): reproduz o ledger e lê os fechamentos como a
+# Faixa de preço e gráficos pequenos de Posições (`GET /portfolio/price-ranges` e
+# `GET /portfolio/price-trends`): reproduz o ledger e lê os fechamentos como a
 # evolução. Trava própria: numa busca de cache frio a vaga fica presa na ida ao provedor, e
 # duas pessoas abrindo Oportunidades não podem travar a evolução da família com 503.
 _RANGES_GATE = ReportGate()

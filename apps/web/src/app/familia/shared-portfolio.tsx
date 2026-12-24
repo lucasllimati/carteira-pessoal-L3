@@ -207,7 +207,7 @@ function Content({ view }: { view: api.SharedView }) {
                 </div>
                 <p className="text-muted text-sm tabular-nums">
                   {formatQuantity(p.quantity, hidden)} × preço médio {money(p.average_cost)} ·{" "}
-                  {formatShare(p.weight_pct, hidden)} da moeda · proventos{" "}
+                  {formatShare(p.weight_pct, hidden)} da carteira · proventos{" "}
                   {money(p.income_received)}
                   {p.quoted ? "" : " · pelo custo"}
                 </p>
