@@ -494,6 +494,7 @@ class IssueOut(BaseModel):
         "cost_pending",
         "zero_cost",
         "ticker_change",
+        "sale_shortfall",
         "price_outlier",
         "value_outlier",
         "income_without_position",
@@ -508,6 +509,7 @@ class IssueOut(BaseModel):
     close: str | None
     deviation: str | None
     # Avisos de provento (ADR 0023): o provento, as datas, a quantidade gravada e a do ledger.
+    # Venda maior que a posição: `quantity` é a vendida e `held`, a que havia para vender.
     income_id: uuid.UUID | None = None
     pay_date: date | None = None
     ex_date: date | None = None
@@ -568,8 +570,8 @@ def portfolio_issues(
     quotes: Annotated[bool, Query(description="Compara os preços (envia só os tickers)")] = False,
 ) -> IssuesOut:
     """O que deixa o preço médio ou o resultado errado na carteira em uso: custo a
-    informar, custo zero, troca de código, valor fora do padrão e, com `quotes=true`, preço fora
-    da curva."""
+    informar, custo zero, troca de código, venda maior que a posição, valor fora do padrão e,
+    com `quotes=true`, preço fora da curva."""
     try:
         with gate.slot(user_id):
             report = issues_cases.load_issues(

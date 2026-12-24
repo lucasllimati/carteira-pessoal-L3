@@ -33,8 +33,9 @@ export function historyKindText(row: AssetHistoryRow): string {
   return KIND[row.kind];
 }
 
+/** De onde a linha veio e, na compra ou venda, a corretora: "manual, Avenue". */
 export function historySourceText(row: AssetHistoryRow): string {
-  return SOURCE[row.source];
+  return row.institution ? `${SOURCE[row.source]}, ${row.institution}` : SOURCE[row.source];
 }
 
 /**

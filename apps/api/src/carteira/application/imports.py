@@ -213,6 +213,7 @@ def import_file(
     repo.lock_user(user_id)
     keys = dedupe_keys(parsed.trades)
     freed = repo.include_again(user_id, "trade", keys) if restore_excluded else set()
+    brokers = _fill_brokers(repos, user_id, safe_name, parsed.trades, keys)
     existing = repo.find_import_by_hash(user_id, file_hash)
     if existing is not None and not freed:
         return _already_imported(
@@ -223,6 +224,7 @@ def import_file(
             len(parsed.trades),
             parsed,
             repo.count_excluded(user_id, "trade", keys),
+            notes=_broker_notes(brokers),
         )
 
     # Arquivo já importado: só as linhas pedidas de volta são candidatas.
@@ -260,6 +262,7 @@ def import_file(
     inserted = repo.add_trades(user_id, row.id, new)
     repo.reapply_aliases(user_id, {trade.ticker for trade, _ in new})
     row.trades_inserted = inserted if existing is None else repo.count_of_import(user_id, row.id)
+    brokers += _fill_matched(repo, user_id, trades, saved, match)
     # Os ativos do arquivo (novos e os que mudaram de data) fecham; erro desfaz tudo.
     revalidate(repo, user_id, {trade.ticker for trade in trades})
     repos.audit.record(
@@ -280,8 +283,47 @@ def import_file(
         already_imported=False,
         errors=tuple(parsed.errors),
         breakdown=(ImportCount("trades", incoming, inserted),),
-        notes=_source_notes(match, statement_first=True),
+        notes=(*_source_notes(match, statement_first=True), *_broker_notes(brokers)),
         excluded=excluded,
+    )
+
+
+def _fill_brokers(
+    repos: Repositories,
+    user_id: uuid.UUID,
+    file_name: str,
+    trades: Sequence[Trade],
+    keys: Sequence[str],
+) -> int:
+    """A corretora do arquivo nas linhas dele que já estavam salvas sem nenhuma: enviar de
+    novo um arquivo antigo preenche o histórico. A que a pessoa escolheu nunca muda."""
+    by_key = {key: trade.institution for key, trade in zip(keys, trades, strict=True)}
+    filled = repos.ledger.fill_institutions(user_id, by_key=by_key)
+    if filled:
+        repos.audit.record(
+            user_id, "import.brokers_added", f"{file_name}: {plural.count(filled, 'lançamento')}"
+        )
+    return filled
+
+
+def _fill_matched(
+    repo: LedgerRepository,
+    user_id: uuid.UUID,
+    trades: Sequence[Trade],
+    saved: Sequence[tuple[uuid.UUID, Trade, str | None]],
+    match: SourceMatch,
+) -> int:
+    """O mesmo para o negócio que já tinha vindo por outra fonte (extrato e Negociação)."""
+    by_id = {saved[at][0]: trades[index].institution for index, at in match.duplicates.items()}
+    return repo.fill_institutions(user_id, by_id=by_id)
+
+
+def _broker_notes(filled: int) -> tuple[str, ...]:
+    if not filled:
+        return ()
+    return (
+        f"A corretora do arquivo entrou em {plural.count(filled, 'lançamento')} que já "
+        f"{plural.pick(filled, 'estava salvo sem ela', 'estavam salvos sem ela')}.",
     )
 
 
@@ -344,6 +386,7 @@ def _import_statement(  # noqa: PLR0917 - etapa interna de import_file
     income_keys = income_dedupe_keys(parsed.income)
     event_keys = event_dedupe_keys(parsed.events)
     file_keys = _FileKeys(trade_keys, income_keys, event_keys)
+    brokers = _fill_brokers(repos, user_id, safe_name, parsed.trades, trade_keys)
     existing = repo.find_import_by_hash(user_id, file_hash)
     freed_trades: set[str] = set()
     freed_income: set[str] = set()
@@ -362,7 +405,8 @@ def _import_statement(  # noqa: PLR0917 - etapa interna de import_file
                     f"{existing.file_name}: {plural.count(backfilled, 'movimento')} "
                     "de direitos de subscrição",
                 )
-                return _rights_backfilled(existing, source, total, parsed, backfilled)
+                found = _rights_backfilled(existing, source, total, parsed, backfilled)
+                return replace(found, notes=(*found.notes, *_broker_notes(brokers)))
             return _already_imported(
                 existing.id,
                 existing.file_name,
@@ -371,6 +415,7 @@ def _import_statement(  # noqa: PLR0917 - etapa interna de import_file
                 total,
                 parsed,
                 file_keys.excluded(repos, user_id),
+                notes=_broker_notes(brokers),
             )
         # Arquivo já importado: só as linhas pedidas de volta são candidatas. Renda fixa e
         # direitos que a pessoa apagou depois não voltam de carona.
@@ -440,7 +485,10 @@ def _import_statement(  # noqa: PLR0917 - etapa interna de import_file
             *((ImportCount("rights", len(parsed.rights), rights),) if parsed.rights else ()),
         ),
         skipped=tuple(sorted(parsed.skipped.items(), key=lambda item: (-item[1], item[0]))),
-        notes=_statement_notes(parsed, positions),
+        notes=(
+            *_statement_notes(parsed, positions),
+            *_broker_notes(brokers + positions.brokers),
+        ),
         excluded=excluded,
     )
 
@@ -486,6 +534,7 @@ class _PositionsOutcome:
     rejected_event_keys: tuple[str, ...]
     source_match: SourceMatch
     pending_costs: int
+    brokers: int = 0  # negócios de outra fonte que ganharam a corretora do extrato
 
 
 def _line(lines: list[int], index: int) -> int:
@@ -582,6 +631,7 @@ def _store_positions(
         restoring=only is not None,
     )
     _adopt(repo, user_id, stored, match)
+    brokers = _fill_matched(repo, user_id, parsed_trades, stored, match)
 
     # (entrada de hoje, entrada do arquivo, chave, linha), negociações antes dos eventos.
     candidates: list[tuple[LedgerEntry, LedgerEntry, str, int]] = [
@@ -622,6 +672,7 @@ def _store_positions(
             if isinstance(candidates[i][1], CorporateEvent)
         ),
         source_match=match,
+        brokers=brokers,
         pending_costs=sum(1 for event, _ in new_events if event.cost_pending),
     )
 
@@ -816,6 +867,8 @@ def _already_imported(  # noqa: PLR0917 - campos do resultado
     read: int,
     parsed: ParseResult,
     excluded: int,
+    *,
+    notes: tuple[str, ...] = (),
 ) -> ImportResult:
     return ImportResult(
         import_id=import_id,
@@ -827,6 +880,7 @@ def _already_imported(  # noqa: PLR0917 - campos do resultado
         duplicates=read - excluded,
         already_imported=True,
         errors=tuple(parsed.errors),
+        notes=notes,
         excluded=excluded,
     )
 

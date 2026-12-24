@@ -2,7 +2,8 @@
 
 A B3 não informa custos (corretagem/emolumentos): os lançamentos entram com custo
 zero até existir o leitor de notas de corretagem (ADR 0002). Tickers do mercado
-fracionário (`ITSA4F`) são unificados com o lote padrão (`ITSA4`).
+fracionário (`ITSA4F`) são unificados com o lote padrão (`ITSA4`). A coluna "Instituição"
+(a corretora) é opcional e só informa: não entra em conta nem na chave do lançamento.
 
 Defesas contra arquivo hostil: o zip é inspecionado antes de abrir (tamanho
 descomprimido, taxa de compressão, número de membros), o XML é lido com
@@ -17,6 +18,7 @@ from collections.abc import Sequence
 from openpyxl import load_workbook
 
 from carteira.adapters.connectors.base import (
+    INSTITUTION_COLUMN,
     ParseError,
     ParseResult,
     RowError,
@@ -25,6 +27,7 @@ from carteira.adapters.connectors.base import (
     parse_decimal,
     parse_side,
     parse_ticker,
+    read_broker,
 )
 from carteira.adapters.connectors.xlsx import (
     INVALID_FILE,
@@ -76,6 +79,8 @@ def _read_workbook(content: bytes, result: ParseResult) -> None:
             result.errors.append(ParseError(1, f"Colunas da B3 ausentes: {', '.join(missing)}."))
             return
         index = {key: header.index(normalize_label(label)) for key, label in COLUMNS.items()}
+        if normalize_label(INSTITUTION_COLUMN) in header:
+            index["institution"] = header.index(normalize_label(INSTITUTION_COLUMN))
         read = 0
         for line_number, row in enumerate(rows, start=2):
             reject_oversized(row)
@@ -101,8 +106,8 @@ def _read_workbook(content: bytes, result: ParseResult) -> None:
 
 def _to_trade(row: Sequence[object], index: dict[str, int]) -> Trade:
     def cell(key: str) -> object:
-        position = index[key]
-        return row[position] if position < len(row) else None
+        position = index.get(key)
+        return row[position] if position is not None and position < len(row) else None
 
     raw_ticker = str(cell("ticker") or "").strip().upper()
     if _FRACTIONAL_MARKET in normalize_label(str(cell("market") or "")) and raw_ticker.endswith(
@@ -117,4 +122,5 @@ def _to_trade(row: Sequence[object], index: dict[str, int]) -> Trade:
         quantity=parse_decimal(cell("quantity"), decimal_comma=True),
         unit_price=Money(price, Currency.BRL),
         fees=Money.zero(Currency.BRL),
+        institution=read_broker(cell("institution")),
     )

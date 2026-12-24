@@ -109,6 +109,20 @@ def test_empty_file_is_a_file_error() -> None:
     assert result.errors[0].line == 1
 
 
+def test_the_broker_column_is_optional_and_kept_as_typed() -> None:
+    result = parse_template_csv(
+        csv(
+            "data;ticker;operacao;quantidade;preco;custos;moeda;corretora",
+            "10/01/2026;VOO;compra;1;480;0;USD;avenue",
+            "10/01/2026;ITSA4;compra;1;10;0;BRL;XP conjunta",
+            "10/01/2026;ITSA4;compra;1;10",
+        )
+    )
+
+    assert result.errors == []
+    assert [trade.institution for trade in result.trades] == ["Avenue", "XP conjunta", None]
+
+
 def test_template_header_is_parseable() -> None:
     result = parse_template_csv(csv(TEMPLATE_HEADER))
 

@@ -10,6 +10,7 @@ export const ACTION_LABEL: Record<string, string> = {
   "import.created": "Importação",
   "import.restored": "Linhas excluídas trazidas de volta",
   "import.rights_added": "Direitos de subscrição trazidos de um extrato já importado",
+  "import.brokers_added": "Corretora preenchida a partir de um arquivo",
   "import.deleted": "Importação desfeita",
   "trades.exported": "Planilha da carteira baixada",
   "trades.sheet_applied": "Carteira atualizada pela planilha",
@@ -18,6 +19,7 @@ export const ACTION_LABEL: Record<string, string> = {
   // Compras, vendas, eventos e proventos
   "trade.created": "Lançamento adicionado",
   "trade.updated": "Lançamento editado",
+  "trade.broker_set": "Corretora definida em lançamentos",
   "trade.deleted": "Lançamento excluído",
   "event.created": "Evento lançado",
   "event.updated": "Evento editado",

@@ -2,7 +2,7 @@
 
 Aceita o formato do Excel brasileiro (`;`, vírgula decimal, DD/MM/AAAA) e o
 internacional (`,`, ponto decimal, AAAA-MM-DD). Colunas obrigatórias: data, ticker,
-operacao, quantidade, preco; opcionais: custos (padrão 0) e moeda (padrão BRL).
+operacao, quantidade, preco; opcionais: custos (padrão 0), moeda (padrão BRL) e corretora.
 """
 
 import csv
@@ -17,12 +17,13 @@ from carteira.adapters.connectors.base import (
     parse_decimal,
     parse_side,
     parse_ticker,
+    read_broker,
 )
 from carteira.domain.errors import DomainError
 from carteira.domain.ledger import Trade
 from carteira.domain.money import Currency, Money
 
-TEMPLATE_HEADER = "data;ticker;operacao;quantidade;preco;custos;moeda"
+TEMPLATE_HEADER = "data;ticker;operacao;quantidade;preco;custos;moeda;corretora"
 REQUIRED_COLUMNS = ("data", "ticker", "operacao", "quantidade", "preco")
 
 
@@ -93,4 +94,5 @@ def _to_trade(row: list[str], index: dict[str, int], *, decimal_comma: bool) -> 
         fees=Money(
             parse_decimal(_cell(row, index, "custos", "0"), decimal_comma=decimal_comma), currency
         ),
+        institution=read_broker(_cell(row, index, "corretora"), typed=True),
     )

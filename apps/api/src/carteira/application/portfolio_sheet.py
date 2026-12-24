@@ -27,6 +27,7 @@ from carteira.adapters.persistence.repositories import (
     AuditRepository,
     LedgerRepository,
     to_income_event,
+    to_trade,
 )
 from carteira.application.asset_settings import forget_orphans
 from carteira.application.dedupe import free_keys, trade_fields
@@ -57,8 +58,8 @@ from carteira.application.sheet_matching import (
 from carteira.application.trades import change_rows
 from carteira.core import plural
 from carteira.domain.errors import DomainError
-from carteira.domain.ledger import Trade, TradeSide
-from carteira.domain.money import Currency, Money
+from carteira.domain.ledger import Trade
+from carteira.domain.money import Money
 from carteira.domain.ticker_alias import resolve
 
 SheetFormat = Literal["xlsx", "csv"]
@@ -109,24 +110,12 @@ class SheetApplied:
     income: TabApplied
 
 
-def _trade_of(row: TradeRow) -> Trade:
-    currency = Currency(row.currency)
-    return Trade(
-        trade_date=row.trade_date,
-        ticker=row.ticker,
-        side=TradeSide(row.side),
-        quantity=row.quantity,
-        unit_price=Money(row.unit_price, currency),
-        fees=Money(row.fees, currency),
-    )
-
-
 def export_sheet(
     repo: LedgerRepository, audit: AuditRepository, user_id: uuid.UUID, file_format: SheetFormat
 ) -> bytes:
     """As compras e vendas da carteira, das mais antigas para as mais novas, e no Excel
     também os proventos."""
-    trades = [(row.id, _trade_of(row)) for row in repo.list_trade_rows(user_id)]
+    trades = [(row.id, to_trade(row)) for row in repo.list_trade_rows(user_id)]
     summary = plural.count(len(trades), "lançamento")
     if file_format == "csv":
         content = sheet_csv(trades)
@@ -145,6 +134,7 @@ def _align(saved: Trade, typed: Trade) -> Trade:
         quantity=keep_if_same(saved.quantity, typed.quantity),
         unit_price=Money(keep_if_same(saved.unit_price.amount, typed.unit_price.amount), currency),
         fees=Money(keep_if_same(saved.fees.amount, typed.fees.amount), currency),
+        institution=saved.institution,  # a planilha não tem a corretora: a salva fica
     )
 
 
@@ -173,7 +163,7 @@ def _plan_trades(repo: LedgerRepository, user_id: uuid.UUID, tab: SheetTab[Trade
         code = resolve(mapping, line.value.ticker)
         good.append(replace(line, value=replace(line.value, ticker=code), written=line.value))
     tab.rows = good
-    saved = [(row.id, row, _trade_of(row)) for row in repo.list_trade_rows(user_id)]
+    saved = [(row.id, row, to_trade(row)) for row in repo.list_trade_rows(user_id)]
     return plan_tab(tab, saved, _RULES)
 
 

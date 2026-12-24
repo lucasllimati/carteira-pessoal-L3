@@ -164,6 +164,16 @@ def test_income_on_receipts_is_checked_against_the_receipts() -> None:
     assert income_issues([], rows, SUBSCRIPTION) == []
 
 
+def test_income_on_receipts_the_statement_never_brought_is_not_flagged() -> None:
+    """Sem nenhum movimento do recibo guardado não há com o que comparar: o próprio pagamento
+    mostra que a pessoa tinha os recibos."""
+    row = check(ticker="HGLG13", quantity=Decimal(24))
+
+    assert income_issues(LEDGER, [row]) == []
+    # Um código comum que não está na carteira continua avisando.
+    assert len(income_issues(LEDGER, [check(ticker="HGLG11", quantity=Decimal(24))])) == 1
+
+
 def test_income_on_receipts_after_the_conversion_is_still_flagged() -> None:
     """Fora da janela da data com (45 dias antes do pagamento), os recibos já viraram cotas."""
     row = check(ticker="HGLG13", pay_date=date(2023, 10, 16), quantity=Decimal(4))

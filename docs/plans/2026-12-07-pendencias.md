@@ -56,6 +56,20 @@ Registro curto do que foi implementado, para você saber o que esperar. O detalh
 | E9 | Texto honesto sobre quem vê os dados | A tela de entrada e Conta dizem que quem cuida do app guarda a chave e, tecnicamente, consegue abrir os dados. **Diferente da sugestão:** não escrevi "você vê tudo o que foi feito em Atividade", porque só o link de redefinição de senha gerado pelo administrador fica registrado; quem abre o banco direto não deixa rastro | PR do E5, E9 e E10 |
 | E10 | Proteger a conta logo no começo | Faixa "Proteja sua conta (2 min)" em qualquer tela enquanto a verificação em duas etapas estiver desligada (esconde por 7 dias com "Agora não"; a chave de acesso não apaga a faixa, porque a senha continua valendo, ADR 0022), segurança no topo de Conta, "chave de acesso (digital, rosto ou PIN)" no lugar de "passkey" e o erro de endereço sem `WEBAUTHN_RP_ID` pede para avisar quem cuida do app. As mensagens de erro da API ainda dizem "passkey" | PR do E5, E9 e E10 |
 
+## Pedidos de 2026-12-24, uma entrega por vez
+
+A ordem combinada. Cada linha vira um PR; o que já saiu aponta para ele.
+
+| # | Entrega | O que muda | Status |
+| --- | --- | --- | --- |
+| N1 | Novo lançamento | "Venda" em vermelho; corretora em cada compra e venda, com filtro e preenchimento em lote; compra e venda no mesmo dia em dólar; venda maior que a posição gravada para corrigir depois; fim do aviso falso de recibo de subscrição sem movimento guardado | neste PR |
+| N2 | Buscar eventos | Desdobramentos, grupamentos e bonificações buscados na B3 e no Yahoo, com um clique para lançar o que falta | próxima |
+| N3 | Posições por classe | Uma caixa por classe, que se arrasta para mudar de ordem, com a lista ordenável por qualquer coluna (preço médio, preço atual, variação, % na carteira e na classe, meta, corretora e o gráfico pequeno dos últimos 30 dias) | na fila |
+| N4 | Dados dos FIIs | P/VP, valor patrimonial, vacância, último rendimento, dividend yield e yield on cost | na fila |
+| N5 | Aparelhos conectados | Ver onde a conta está aberta e encerrar um aparelho (itens E4b e R3 da revisão) | na fila |
+| N6 | Tesouro Selic com taxa | "Selic + 0,16%" como indexador próprio; hoje use "Sem projeção" e a taxa combinada | na fila |
+| N7 | Proventos do exterior | O mesmo fluxo dos nacionais para Apple, Microsoft, SGOV, IVV e outros: a busca automática hoje só olha ativos em reais. A retenção de imposto lá fora precisa de fonte antes de entrar na conta | na fila |
+
 ## Computador e conta que vão servir o app (pré-voo de segurança)
 
 Do relatório do auditor em [`2026-12-23-revisao-geral.md`](2026-12-23-revisao-geral.md), seção 4.3. São itens que só você faz na sua máquina ou nas suas contas; o que é código está sendo feito em PRs.
@@ -78,3 +92,4 @@ Estão em [`docs/fiscal/duvidas.md`](../fiscal/duvidas.md). Enquanto não houver
 | # | Tema | O que falta decidir |
 | --- | --- | --- |
 | 23 | Aluguel | Regras da remuneração e do reembolso (junto com M1) |
+| 33 | Exterior | Compra e venda do mesmo ativo no mesmo dia em dólar: o app tira a venda primeiro do que você já tinha e só depois das compras do dia. A lei não fala da ordem; confirme se quer assim (caso exterior-003) |

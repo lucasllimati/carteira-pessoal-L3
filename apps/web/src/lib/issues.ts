@@ -1,4 +1,4 @@
-import type { PortfolioIssue } from "./api";
+import type { PortfolioIssue, TradeSide } from "./api";
 import { formatDate, formatMoney, formatPrice, formatQuantity, formatShare } from "./format";
 
 export type IssueText = { title: string; detail: string };
@@ -27,6 +27,11 @@ export function describeIssue(issue: PortfolioIssue, hidden = false): IssueText 
       return {
         title: `Parece que ${issue.other} virou ${issue.ticker}`,
         detail: `${issue.ticker} entrou sem custo com a mesma quantidade de ${issue.other}, que parou de mudar. Juntar o histórico leva o preço médio de ${issue.other} para ${issue.ticker}.`,
+      };
+    case "sale_shortfall":
+      return {
+        title: "Venda maior que a posição",
+        detail: `Em ${formatDate(issue.trade_date ?? "")} a venda foi de ${formatQuantity(issue.quantity ?? "0", hidden)} e a carteira tinha ${formatQuantity(issue.held ?? "0", hidden)}. Falta uma compra, bonificação ou desdobramento antes dessa data, ou a quantidade da venda está a mais. Até corrigir, o resultado dessa venda fica incompleto.`,
       };
     case "price_outlier": {
       const currency = issue.currency ?? "BRL";
@@ -64,12 +69,13 @@ export function describeIssue(issue: PortfolioIssue, hidden = false): IssueText 
 
 const RANK: Record<PortfolioIssue["kind"], number> = {
   ticker_change: 0,
-  cost_pending: 1,
-  zero_cost: 2,
-  value_outlier: 3,
-  price_outlier: 4,
-  income_without_position: 5,
-  income_quantity_mismatch: 6,
+  sale_shortfall: 1,
+  cost_pending: 2,
+  zero_cost: 3,
+  value_outlier: 4,
+  price_outlier: 5,
+  income_without_position: 6,
+  income_quantity_mismatch: 7,
 };
 
 /** Os que mudam o preço médio primeiro, depois os de valor e de preço; dentro de cada, pelo código. */
@@ -88,6 +94,8 @@ export function kindSummary(kind: PortfolioIssue["kind"], count: number): string
   switch (kind) {
     case "ticker_change":
       return "troca de código";
+    case "sale_shortfall":
+      return one ? "venda maior que a posição" : `${count} vendas maiores que a posição`;
     case "cost_pending":
       return one ? "custo a informar" : `${count} custos a informar`;
     case "zero_cost":
@@ -135,8 +143,8 @@ export function groupByAsset(items: readonly PortfolioIssue[]): AssetIssues[] {
   );
 }
 
-// Quantidades chegam com até 8 casas: a diferença é feita em inteiros, sem `number`.
-const SCALE = 8;
+// Quantidades chegam com até 10 casas: a diferença é feita em inteiros, sem `number`.
+const SCALE = 10;
 function toUnits(value: string): bigint {
   const [whole, fraction = ""] = value.replace("-", "").split(".");
   const units =
@@ -150,6 +158,20 @@ function fromUnits(units: bigint): string {
   const base = BigInt(10) ** BigInt(SCALE);
   const fraction = (absolute % base).toString().padStart(SCALE, "0").replace(/0+$/, "");
   return `${negative ? "-" : ""}${absolute / base}${fraction ? `.${fraction}` : ""}`;
+}
+
+/** Quanto falta para a venda maior que a posição fechar (vendido menos o que havia). */
+export function saleShortage(issue: PortfolioIssue): string {
+  return fromUnits(toUnits(issue.quantity ?? "0") - toUnits(issue.held ?? "0"));
+}
+
+/** O lançamento que falta para a diferença (carteira menos extrato) fechar: a carteira com
+ * menos que o extrato pede uma compra; com mais, uma venda. */
+export function missingTrade(difference: string): { side: TradeSide; quantity: string } {
+  return {
+    side: difference.startsWith("-") ? "buy" : "sell",
+    quantity: difference.replace("-", ""),
+  };
 }
 
 export type MismatchRun = {
@@ -225,6 +247,8 @@ export function rowComment(issue: PortfolioIssue, hidden = false): string {
         : `O extrato pagou por ${formatQuantity(issue.quantity ?? "0", hidden)}; a carteira tinha ${formatQuantity(issue.held ?? "0", hidden)} perto do pagamento. ${WITHOUT_EX_DATE}`;
     case "income_without_position":
       return "A carteira não tinha cotas na data com deste provento.";
+    case "sale_shortfall":
+      return `A carteira tinha ${formatQuantity(issue.held ?? "0", hidden)} para vender: falta uma compra antes ou a quantidade está a mais.`;
     case "price_outlier":
     case "value_outlier":
       return describeIssue(issue, hidden).title + ": confira quantidade e preço.";

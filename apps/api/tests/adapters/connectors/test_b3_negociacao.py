@@ -68,6 +68,7 @@ def test_parses_buy_and_sell_rows() -> None:
     assert buy.side is TradeSide.BUY
     assert buy.quantity == Decimal("100")
     assert buy.unit_price.amount == Decimal("10.53")
+    assert buy.institution == "CORRETORA X"
     assert buy.fees.amount == Decimal(0)
     assert sell.side is TradeSide.SELL
     assert sell.unit_price.amount == Decimal("11.2")
@@ -144,3 +145,21 @@ def test_blank_rows_are_skipped() -> None:
 
     assert len(result.trades) == 1
     assert result.errors == []
+
+
+def test_the_broker_is_optional_and_never_an_account_number() -> None:
+    def broker(raw: object) -> str | None:
+        row = ["10/01/2026", "Compra", "Mercado à Vista", "-", raw, "ITSA4", 100, 10.53, 1053.0]
+        [trade] = parse_b3_negociacao(xlsx(row)).trades
+        return trade.institution
+
+    assert broker("XP INVESTIMENTOS CCTVM S/A") == "XP"
+    assert broker("  Corretora\u200b   Nova ") == "Corretora Nova"
+    assert broker(None) is None
+    assert broker("Corretora X conta 12345-6") is None
+    assert broker("A" * 200) == "A" * 80
+
+    header = [label for label in HEADER if label != "Instituição"]
+    row = ["10/01/2026", "Compra", "Mercado à Vista", "-", "ITSA4", 100, 10.53, 1053.0]
+    [trade] = parse_b3_negociacao(xlsx(row, header=header)).trades
+    assert trade.institution is None

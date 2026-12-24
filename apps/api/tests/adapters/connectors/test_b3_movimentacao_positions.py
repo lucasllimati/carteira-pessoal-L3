@@ -65,6 +65,7 @@ def test_settlements_become_buys_and_sells_at_the_settlement_date() -> None:
         (date(2026, 1, 12), "ITSA4", TradeSide.BUY, Decimal(100), brl("10.25"), brl("0")),
     ]
     assert result.trade_lines == [2, 3]
+    assert [t.institution for t in result.trades] == [BROKER, BROKER]
 
 
 def test_lending_out_and_back_does_not_change_the_quantity() -> None:

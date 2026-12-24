@@ -102,7 +102,9 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v44: + grupos do orçamento por % da receita (`finance.budget_groups`: nome, % e categorias).
 # v45: + lançamentos recorrentes (`finance.recurring`: modelos; `finance.recurring_months`:
 #      o que foi lançado ou pulado em cada mês).
-EXPORT_VERSION: Final = 45
+# v46: + `trades.institution` (corretora) e `trades.is_shortfall_accepted` (venda lançada
+#      mesmo maior que a posição).
+EXPORT_VERSION: Final = 46
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -628,6 +630,8 @@ def _core_export(  # noqa: PLR0917 - partes já carregadas pela exportação
                 "fees": str(row.fees),
                 "currency": row.currency,
                 "is_settlement_date": row.is_settlement_date,
+                "institution": row.institution,
+                "is_shortfall_accepted": row.is_shortfall_accepted,
                 "edited_at": row.edited_at.isoformat() if row.edited_at else None,
                 "created_at": row.created_at.isoformat(),
             }

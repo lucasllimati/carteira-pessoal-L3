@@ -6,19 +6,28 @@
   a importação apaga também as linhas corrigidas.
 - Toda mudança trava o usuário (como a importação) e revalida os ativos tocados
   (o novo e o antigo; os ativos não interferem entre si): se uma venda posterior ficar maior
-  que a posição, o erro sobe e nada é gravado.
+  que a posição, o erro sobe e nada é gravado. Com `accept_shortfall` (a pessoa viu o aviso e
+  quis lançar assim mesmo), a venda fica marcada e a central de inconsistências cobra a
+  compra que falta; editar o lançamento depois não tira a marca.
+- Corretora (`institution`): texto livre curto, sem número de conta (PII); não identifica o
+  negócio nem entra em conta nenhuma. `set_broker` põe a mesma em vários de uma vez.
 - Auditoria: ação + ticker e tipo (sem valores).
 """
 
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
 
 from carteira.adapters.persistence.models import TradeRow
-from carteira.adapters.persistence.repositories import AuditRepository, LedgerRepository
+from carteira.adapters.persistence.repositories import (
+    AuditRepository,
+    LedgerRepository,
+    to_trade,
+)
 from carteira.application.asset_settings import forget_orphans
 from carteira.application.dedupe import first_free_key, free_keys, trade_fields
+from carteira.application.holdings import clean_text, looks_like_account
 from carteira.application.limits import (
     MAX_IMPORT_EXCLUSIONS_PER_USER,
     MAX_TRADES_PER_USER,
@@ -27,11 +36,14 @@ from carteira.application.limits import (
 )
 from carteira.application.revalidate import revalidate
 from carteira.application.ticker_aliases import renamed
-from carteira.domain.errors import DomainError
+from carteira.core import plural
+from carteira.domain.brokers import typed_broker
+from carteira.domain.errors import DomainError, InvalidTransactionError
 from carteira.domain.ledger import Trade, TradeSide
-from carteira.domain.money import Currency, Money
+from carteira.domain.money import Money
 from carteira.domain.ticker_alias import resolve
 
+MAX_BROKER = 80
 _SIDE_LABEL = {TradeSide.BUY: "compra", TradeSide.SELL: "venda"}
 
 
@@ -66,14 +78,7 @@ def list_trades(repo: LedgerRepository, user_id: uuid.UUID) -> list[TradeView]:
     views = [
         TradeView(
             id=row.id,
-            trade=Trade(
-                trade_date=row.trade_date,
-                ticker=row.ticker,
-                side=TradeSide(row.side),
-                quantity=row.quantity,
-                unit_price=Money(row.unit_price, Currency(row.currency)),
-                fees=Money(row.fees, Currency(row.currency)),
-            ),
+            trade=to_trade(row),
             import_id=row.import_id,
             import_file_name=names.get(row.import_id) if row.import_id else None,
             created_at=row.created_at,
@@ -95,21 +100,39 @@ def _summary(trade: Trade) -> str:
     return f"{trade.ticker} {_SIDE_LABEL[trade.side]} em {trade.trade_date:%d/%m/%Y}"
 
 
-def _revalidate(repo: LedgerRepository, user_id: uuid.UUID, *codes: str) -> None:
+def _revalidate(
+    repo: LedgerRepository, user_id: uuid.UUID, *codes: str, accept_shortfall: bool = False
+) -> None:
     """Refaz só os ativos tocados: os ativos não interferem entre si, então reler o ledger
     inteiro a cada escrita só custava mais com o histórico crescendo. Erro desfaz tudo."""
-    revalidate(repo, user_id, codes)
+    revalidate(repo, user_id, codes, accept_shortfall=accept_shortfall)
+
+
+def clean_broker(raw: str | None) -> str | None:
+    """O nome da corretora digitado, limpo; recusa agência, conta, CPF e números longos."""
+    text = clean_text(raw or "", "Corretora", MAX_BROKER)
+    if looks_like_account(text):
+        raise InvalidTransactionError(
+            "Escreva só o nome da corretora, sem número de conta, agência ou CPF."
+        )
+    return typed_broker(text) or None
 
 
 def create_trade(
-    repo: LedgerRepository, audit: AuditRepository, user_id: uuid.UUID, trade: Trade
+    repo: LedgerRepository,
+    audit: AuditRepository,
+    user_id: uuid.UUID,
+    trade: Trade,
+    *,
+    accept_shortfall: bool = False,
 ) -> uuid.UUID:
     check_trade_ranges([trade])
+    trade = replace(trade, institution=clean_broker(trade.institution))
     repo.lock_user(user_id)
     require_room(repo.count_trades(user_id), 1, MAX_TRADES_PER_USER)
     trade_id = _insert(repo, user_id, trade)
     repo.reapply_aliases(user_id, {trade.ticker})  # código antigo vira o de hoje (ADR 0013)
-    _revalidate(repo, user_id, trade.ticker)
+    _revalidate(repo, user_id, trade.ticker, accept_shortfall=accept_shortfall)
     audit.record(user_id, "trade.created", _summary(trade))
     return trade_id
 
@@ -129,8 +152,15 @@ def _original(row: TradeRow, trade: Trade, mapping: Mapping[str, str]) -> Trade:
     return replace(trade, ticker=row.ticker_before or row.ticker)
 
 
+def _still_accepted(row: TradeRow, trade: Trade) -> Trade:
+    """A venda aceita maior que a posição segue aceita depois de editada; compra nunca é."""
+    accepted = row.is_shortfall_accepted and trade.side is TradeSide.SELL
+    return replace(trade, accepts_shortfall=accepted)
+
+
 def _same_operation(row: TradeRow, trade: Trade) -> bool:
-    """Só o que não identifica o negócio mudou (as taxas)? `trade` vem com o código original."""
+    """Só o que não identifica o negócio mudou (as taxas, a corretora)? `trade` vem com o
+    código original."""
     before = (
         row.trade_date,
         row.ticker_before or row.ticker,
@@ -167,7 +197,7 @@ def change_rows(
     com o código original de cada linha.
     """
     mapping = repo.ticker_aliases(user_id)
-    rows = [(row, _original(row, trade, mapping)) for row, trade in edits]
+    rows = [(row, _original(row, _still_accepted(row, trade), mapping)) for row, trade in edits]
     changed = [row.id for row, trade in rows if not _same_operation(row, trade)]
     manual = [(row, trade) for row, trade in rows if row.import_id is None]
     repo.release_keys(user_id, [row for row, _ in manual])
@@ -186,20 +216,45 @@ def update_trade(
     user_id: uuid.UUID,
     trade_id: uuid.UUID,
     trade: Trade,
+    *,
+    accept_shortfall: bool = False,
+    keep_broker: bool = False,
 ) -> uuid.UUID:
     """Corrige um lançamento no lugar (o id não muda: a planilha exportada antes continua
-    valendo). Ver `change_rows` para a chave."""
+    valendo). Ver `change_rows` para a chave. `keep_broker`: quem chamou não falou da
+    corretora, então a salva fica."""
     check_trade_ranges([trade])
+    typed = clean_broker(trade.institution)
     repo.lock_user(user_id)
     row = _row_or_raise(repo, user_id, trade_id)
+    trade = replace(trade, institution=row.institution if keep_broker else typed)
     old_code = row.ticker  # a edição no lugar atualiza `row`: guarda o código de antes
     [trade] = change_rows(repo, user_id, [(row, trade)])
     repo.reapply_aliases(user_id, {trade.ticker})
-    _revalidate(repo, user_id, old_code, trade.ticker)
+    _revalidate(repo, user_id, old_code, trade.ticker, accept_shortfall=accept_shortfall)
     forget_orphans(repo, audit, user_id)  # o código do ativo pode ter mudado
     [today] = renamed([trade], repo.ticker_aliases(user_id))
     audit.record(user_id, "trade.updated", _summary(today) + _origin_label(row))
     return row.id
+
+
+def set_broker(
+    repo: LedgerRepository,
+    audit: AuditRepository,
+    user_id: uuid.UUID,
+    trade_ids: Collection[uuid.UUID],
+    broker: str | None,
+) -> int:
+    """A mesma corretora (ou nenhuma) em vários lançamentos. Um id que não é desta carteira
+    da pessoa desfaz tudo (404): nunca grava pela metade."""
+    name = clean_broker(broker)
+    wanted = set(trade_ids)
+    repo.lock_user(user_id)
+    changed = repo.set_institution(user_id, wanted, name)
+    if changed != len(wanted):
+        raise TradeNotFoundError("Lançamento não encontrado.")
+    audit.record(user_id, "trade.broker_set", f"corretora de {plural.count(changed, 'lançamento')}")
+    return changed
 
 
 def delete_trade(

@@ -6,7 +6,8 @@ import { useEffect, useState } from "react";
 import { Modal } from "@/components/modal";
 import { RevealGate } from "@/components/reveal-gate";
 import { TradeForm } from "@/components/trade-form";
-import { confirmIssue, setIncomeExDate, type PortfolioIssue } from "@/lib/api";
+import { confirmIssue, setIncomeExDate, type PortfolioIssue, type TradeSide } from "@/lib/api";
+import type { BuyPrefill } from "@/lib/buy-link";
 import { formatDate, formatMonth, formatQuantity } from "@/lib/format";
 import {
   describeIssue,
@@ -16,6 +17,8 @@ import {
   kindSummary,
   mismatchHint,
   mismatchRuns,
+  missingTrade,
+  saleShortage,
 } from "@/lib/issues";
 
 import { TickerChange } from "../carteira/issues-card";
@@ -24,6 +27,8 @@ import { IncomeEditor } from "./history-editors";
 const LINK =
   "text-brand focus-visible:outline-brand inline-flex min-h-11 items-center rounded-sm text-sm font-semibold whitespace-nowrap hover:underline focus-visible:outline-2";
 const ITEM = "bg-surface text-ink flex flex-col gap-1 rounded-xl px-4 py-3";
+/** O lançamento que falta, para abrir o formulário já com a operação certa. */
+type Missing = Pick<BuyPrefill, "quantity" | "currency"> & { side: TradeSide };
 
 /**
  * O que conferir num ativo (`#conferir` na tela do ativo): os avisos da central agrupados
@@ -50,8 +55,8 @@ export function AssetIssues({
   onFixed: () => Promise<void>;
 }) {
   const [joining, setJoining] = useState<PortfolioIssue | null>(null);
-  // Lançar a compra ou venda que falta, já com o ativo e a diferença.
-  const [adding, setAdding] = useState<string | null>(null);
+  // Lançar a compra ou venda que falta, já com o ativo, a operação e a diferença.
+  const [adding, setAdding] = useState<Missing | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // O pagamento aberto para editar (o mesmo formulário de Proventos, com a data com).
@@ -81,6 +86,7 @@ export function AssetIssues({
   if (!any) return null;
   // A troca de código aparece pelo código novo: conta tudo como deste ativo.
   const kinds = groupByAsset(items.map((issue) => ({ ...issue, ticker })))[0].kinds;
+  const summary = kinds.map((k) => kindSummary(k.kind, k.count)).join(", ");
   const runs = mismatchRuns(items);
   const others = items.filter(
     (issue) => issue.kind !== "income_quantity_mismatch" && issue.kind !== "ticker_change",
@@ -99,7 +105,7 @@ export function AssetIssues({
           O que conferir
         </h2>
         <p className="text-sm">
-          {kinds.map((k) => kindSummary(k.kind, k.count)).join(", ")}. As linhas do histórico vêm
+          {summary.charAt(0).toUpperCase() + summary.slice(1)}. As linhas do histórico vêm
           destacadas com o comentário de cada aviso.
           {!pricesChecked && " Ligue as cotações para conferir também os preços."}
         </p>
@@ -130,6 +136,21 @@ export function AssetIssues({
                   <Link href="/lancamentos#eventos" className={LINK}>
                     Informar custo
                   </Link>
+                )}
+                {issue.kind === "sale_shortfall" && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setAdding({
+                        side: "buy",
+                        quantity: saleShortage(issue),
+                        currency: issue.currency,
+                      })
+                    }
+                    className={LINK}
+                  >
+                    Lançar a compra que falta
+                  </button>
                 )}
                 {id && (
                   <button type="button" onClick={() => onShow(id)} className={LINK}>
@@ -208,10 +229,15 @@ export function AssetIssues({
                       ) : (
                         <button
                           type="button"
-                          onClick={() => setAdding(run.difference.replace("-", ""))}
+                          onClick={() =>
+                            setAdding({
+                              ...missingTrade(run.difference),
+                              currency: first.currency,
+                            })
+                          }
                           className={LINK}
                         >
-                          {run.difference.startsWith("-")
+                          {missingTrade(run.difference).side === "buy"
                             ? "Lançar a compra que falta"
                             : "Lançar a venda que falta"}
                         </button>
@@ -270,9 +296,13 @@ export function AssetIssues({
       <Modal open={adding !== null} onClose={() => setAdding(null)} title={`Lançar ${ticker}`} wide>
         {adding !== null && (
           <RevealGate hidden={hidden}>
+            <p className="bg-mist mb-4 rounded-xl p-3 text-sm">
+              A quantidade é a diferença encontrada. Informe a data e o preço de quando aconteceu,
+              como na nota de corretagem.
+            </p>
             <TradeForm
               trade={null}
-              prefill={{ ticker, quantity: adding, unitPrice: null, currency: null }}
+              prefill={{ ticker, unitPrice: null, date: "", ...adding }}
               onSaved={async () => {
                 setAdding(null);
                 await onFixed();

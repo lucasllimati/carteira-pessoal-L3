@@ -11,6 +11,9 @@ import {
   kindSummary,
   mismatchHint,
   mismatchRuns,
+  missingTrade,
+  rowComment,
+  saleShortage,
   sortIssues,
 } from "./issues";
 
@@ -152,13 +155,65 @@ describe("describeIssue com valores ocultos", () => {
 });
 
 describe("sortIssues", () => {
-  it("troca de código e custo antes do preço fora da curva", () => {
+  it("troca de código, venda maior que a posição e custo antes do preço fora da curva", () => {
     const sorted = sortIssues([
       { ...base, kind: "price_outlier", ticker: "AAAA3" },
       { ...base, kind: "zero_cost", ticker: "BBBB3" },
+      { ...base, kind: "sale_shortfall", ticker: "DDDD3" },
       { ...base, kind: "ticker_change", ticker: "CCCC3" },
     ]);
-    expect(sorted.map((i) => i.kind)).toEqual(["ticker_change", "zero_cost", "price_outlier"]);
+    expect(sorted.map((i) => i.kind)).toEqual([
+      "ticker_change",
+      "sale_shortfall",
+      "zero_cost",
+      "price_outlier",
+    ]);
+  });
+});
+
+describe("venda maior que a posição", () => {
+  const oversold: PortfolioIssue = {
+    ...base,
+    kind: "sale_shortfall",
+    ticker: "QQQQ",
+    trade_id: "t1",
+    trade_date: "2025-03-14",
+    quantity: "7.5",
+    held: "5.25",
+    currency: "USD",
+  };
+
+  it("diz quanto foi vendido, quanto havia e o que falta lançar", () => {
+    const { title, detail } = describeIssue(oversold);
+    expect(title).toBe("Venda maior que a posição");
+    expect(detail).toBe(
+      "Em 14/03/2025 a venda foi de 7,5 e a carteira tinha 5,25. Falta uma compra, bonificação ou desdobramento antes dessa data, ou a quantidade da venda está a mais. Até corrigir, o resultado dessa venda fica incompleto.",
+    );
+    expect(rowComment(oversold)).toContain("5,25");
+    expect(kindSummary("sale_shortfall", 1)).toBe("venda maior que a posição");
+    expect(kindSummary("sale_shortfall", 2)).toBe("2 vendas maiores que a posição");
+  });
+
+  it("esconde as quantidades com os valores ocultos", () => {
+    expect(describeIssue(oversold, true).detail).not.toMatch(/7,5|5,25/);
+    expect(rowComment(oversold, true)).not.toContain("5,25");
+  });
+
+  it("o que falta é a diferença exata, com até 10 casas", () => {
+    expect(saleShortage(oversold)).toBe("2.25");
+    expect(saleShortage({ ...oversold, quantity: "1.0000000001", held: "1" })).toBe("0.0000000001");
+    expect(saleShortage({ ...oversold, quantity: "3", held: "0" })).toBe("3");
+  });
+
+  it("destaca a linha da venda no histórico", () => {
+    expect(flaggedRows([oversold]).get("t1")).toContain("falta uma compra antes");
+  });
+});
+
+describe("missingTrade", () => {
+  it("carteira com menos que o extrato pede compra; com mais, venda", () => {
+    expect(missingTrade("-2.5")).toEqual({ side: "buy", quantity: "2.5" });
+    expect(missingTrade("10")).toEqual({ side: "sell", quantity: "10" });
   });
 });
 

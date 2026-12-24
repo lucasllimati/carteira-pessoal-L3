@@ -27,6 +27,8 @@ As regras saíram da leitura **estrutural** de um extrato real (só tipos de lin
 | Códigos de direito ou recibo (finais 1, 2, 9, 10, 12 a 15) | `RightsMove` (ADR 0030), fora do ledger | Direito de Subscrição (crédito) = recebido; liquidação com preço = compra ou venda; Cessão de Direitos (débito) = venda; Direitos de Subscrição - Exercido e - Não Exercido (débito); Recibo de Subscrição (crédito); Atualização (débito) = convertido. O resto dessas linhas (pedidos "Solicitada", transferências, sentido inesperado) é contado como "Direitos e recibos de subscrição" |
 | Fração em Ativos, Empréstimo, Reembolso, Transferência (custódia), Cessão de Direitos e o resto | Nada | Contados por tipo em `skipped` e mostrados no resultado da importação |
 
+**Corretora:** a coluna `Instituição` (opcional) vai nas compras e vendas com o nome curto quando conhecida; só informa, não entra em conta nenhuma.
+
 ## Erros de linha
 
 - Provento sem código de negociação ou sem valor; valor com mais de 2 casas.

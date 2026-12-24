@@ -43,7 +43,7 @@ class HistoryRow:
     fees: Money | None = None
     average: Money | None = None  # preço médio depois do passo (sem posição, nenhum)
     result: Money | None = None  # venda: resultado realizado
-    cost_pending: bool = False  # posição com custo a informar
+    cost_pending: bool = False  # posição com custo a informar ou venda de resultado incompleto
     income_kind: str | None = None
     held_on: date | None = None  # provento: o dia da quantidade comparada
     code: str | None = None  # provento de um código ligado (recibo HGLG13 no HGLG11)
@@ -78,7 +78,7 @@ def asset_history(
                 fees=entry.fees,
                 average=average,
                 result=result,
-                cost_pending=pending,
+                cost_pending=pending or any(sale.cost_pending for sale in step.sales),
             )
             rows.append((entry.trade_date, order, row))
         elif isinstance(entry, CorporateEvent):

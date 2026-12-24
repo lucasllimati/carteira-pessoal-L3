@@ -45,6 +45,7 @@ class HistoryItem:
     id: uuid.UUID
     source: str  # import, manual, note ou auto (provento estimado)
     note: NoteShare | None = None  # a nota aplicada na negociação (taxas rateadas)
+    institution: str | None = None  # a corretora da negociação
 
 
 def load_asset_history(  # noqa: PLR0917 - repositórios, pessoa e código
@@ -57,11 +58,13 @@ def load_asset_history(  # noqa: PLR0917 - repositórios, pessoa e código
 ) -> list[HistoryItem]:
     code = normalize_ticker(ticker)
     sources: dict[str, tuple[uuid.UUID, str]] = {}
+    brokers: dict[str, str | None] = {}
     ledger: list[tuple[str, LedgerEntry]] = []
     for trade_id, trade, origin in ledger_repo.list_trades_with_source(user_id, ticker=code):
         if trade.ticker == code:
             source = "manual" if origin is None else "note" if origin == NOTE_SOURCE else "import"
             sources[str(trade_id)] = (trade_id, source)
+            brokers[str(trade_id)] = trade.institution
             ledger.append((str(trade_id), trade))
     for event_row in events_repo.list_rows(user_id, ticker=code):
         if event_row.ticker == code:
@@ -82,7 +85,13 @@ def load_asset_history(  # noqa: PLR0917 - repositórios, pessoa e código
     if linked:
         rows = sorted([*rows, *linked], key=lambda row: row.day)  # estável: o mesmo dia segue
     return [
-        HistoryItem(row, *sources[row.ref], note=notes.get(sources[row.ref][0])) for row in rows
+        HistoryItem(
+            row,
+            *sources[row.ref],
+            note=notes.get(sources[row.ref][0]),
+            institution=brokers.get(row.ref),
+        )
+        for row in rows
     ]
 
 

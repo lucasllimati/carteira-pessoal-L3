@@ -1,6 +1,7 @@
 """Central de inconsistências da carteira em uso (`domain/portfolio/issues.py`).
 
-Custo a informar, custo zero e troca de código saem só do ledger. Os avisos de provento
+Custo a informar, custo zero, troca de código e venda maior que a posição (lançada assim
+mesmo, para corrigir depois) saem só do ledger. Os avisos de provento
 (por cota sem cotas na data com, extrato que não bate; ADR 0023) cruzam o ledger com os
 proventos da mesma carteira; o rendimento dos recibos de subscrição (HGLG13), com os
 recibos que a pessoa tinha (ADR 0030), não com o ledger. O preço fora da curva
@@ -38,6 +39,7 @@ from carteira.domain.portfolio.issues import (
     income_issues,
     position_issues,
     price_outliers,
+    sale_shortfalls,
     value_outliers,
 )
 from carteira.domain.portfolio.rights import Conversion
@@ -72,7 +74,8 @@ def _rights_book(
 @dataclass(frozen=True, slots=True)
 class IssueView:
     issue: Issue
-    trade_id: uuid.UUID | None = None  # preço fora da curva: a negociação a corrigir
+    # Preço ou valor fora da curva e venda maior que a posição: a negociação a corrigir.
+    trade_id: uuid.UUID | None = None
     income_id: uuid.UUID | None = None  # aviso de provento: o provento a conferir
 
 
@@ -176,6 +179,11 @@ def _collect(
         )
     ]
     every = list_trades(ledger, user_id)
+    in_order = sorted(every, key=lambda v: (v.trade.trade_date, v.created_at, v.id))
+    events = [entry for entry in entries if not isinstance(entry, Trade)]
+    items += [
+        IssueView(issue, row_id) for row_id, issue in sale_shortfalls(_pairs(in_order), events)
+    ]
     sizes = [IssueView(issue, row_id) for row_id, issue in value_outliers(_pairs(every))]
     if history is None:
         return IssuesReport(items + sizes, prices_checked=False)

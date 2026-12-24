@@ -220,7 +220,8 @@ export function AssetHistoryTable({
                     </p>
                     {row.result !== null && (
                       <p className="text-xs">
-                        Resultado da venda: {formatMoney(row.result, row.currency, hidden)}
+                        Resultado da venda{row.cost_pending && " (incompleto)"}:{" "}
+                        {formatMoney(row.result, row.currency, hidden)}
                       </p>
                     )}
                     {row.note && (

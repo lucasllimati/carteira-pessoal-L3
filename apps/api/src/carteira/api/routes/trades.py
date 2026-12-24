@@ -3,6 +3,10 @@
 Sempre do usuário da sessão. Lançamento de outra pessoa (ou id inválido) = 404.
 Lançamento importado: editar corrige no lugar; excluir lembra a chave (reimportar não o
 traz de volta). Excluir uma compra de que uma venda depende = 409.
+
+Venda maior que a posição = 422, a menos que `accept_shortfall` venha junto: a pessoa viu o
+aviso e quis gravar para corrigir depois (a central de inconsistências cobra a compra que
+falta). `PUT /trades/institution` põe a mesma corretora em vários lançamentos.
 """
 
 import uuid
@@ -25,6 +29,7 @@ router = APIRouter(prefix="/trades", tags=["lançamentos"])
 Ledger = Annotated[LedgerRepository, Depends(ledger)]
 Audit = Annotated[AuditRepository, Depends(audit)]
 _NOT_FOUND = "Lançamento não encontrado."
+MAX_BROKER_ROWS = 5_000
 
 
 class TradeIn(BaseModel):
@@ -35,6 +40,9 @@ class TradeIn(BaseModel):
     unit_price: Decimal = Field(ge=0, max_digits=20, decimal_places=8)
     fees: Decimal = Field(default=Decimal(0), ge=0, max_digits=20, decimal_places=2)
     currency: Literal["BRL", "USD"] = "BRL"
+    # Corretora ou banco: só o nome. Na edição, campo ausente mantém a que está salva.
+    institution: str | None = Field(default=None, max_length=200)
+    accept_shortfall: bool = False  # gravar mesmo com venda maior que a posição
 
     def to_trade(self) -> Trade:
         currency = Currency(self.currency)
@@ -45,6 +53,7 @@ class TradeIn(BaseModel):
             quantity=self.quantity,
             unit_price=Money(self.unit_price, currency),
             fees=Money(self.fees, currency),
+            institution=self.institution,
         )
 
 
@@ -65,10 +74,22 @@ class TradeOut(BaseModel):
     edited_at: datetime | None  # linha do arquivo corrigida pela pessoa
     # Data da liquidação (extrato de Movimentação): corrigir a data a torna data do pregão.
     is_settlement_date: bool
+    institution: str | None
+    # Venda lançada mesmo maior que a posição (para corrigir depois).
+    accepts_shortfall: bool
 
 
 class CreatedOut(BaseModel):
     id: uuid.UUID
+
+
+class BrokerIn(BaseModel):
+    trade_ids: list[uuid.UUID] = Field(min_length=1, max_length=MAX_BROKER_ROWS)
+    institution: str | None = Field(max_length=200)  # nulo ou vazio tira a corretora
+
+
+class BrokerOut(BaseModel):
+    updated: int
 
 
 def _out(view: trades.TradeView) -> TradeOut:
@@ -89,6 +110,8 @@ def _out(view: trades.TradeView) -> TradeOut:
         created_at=view.created_at,
         edited_at=view.edited_at,
         is_settlement_date=view.is_settlement_date,
+        institution=trade.institution,
+        accepts_shortfall=trade.accepts_shortfall,
     )
 
 
@@ -117,9 +140,25 @@ def create_trade(
     body: TradeIn, user_id: CurrentUserId, repo: Ledger, audit_repo: Audit
 ) -> CreatedOut:
     try:
-        return CreatedOut(id=trades.create_trade(repo, audit_repo, user_id, body.to_trade()))
+        return CreatedOut(
+            id=trades.create_trade(
+                repo, audit_repo, user_id, body.to_trade(), accept_shortfall=body.accept_shortfall
+            )
+        )
     except DomainError as exc:
         raise _domain_error(exc) from None
+
+
+@router.put("/institution", dependencies=[Depends(require_web_client)])
+def set_broker(
+    body: BrokerIn, user_id: CurrentUserId, repo: Ledger, audit_repo: Audit
+) -> BrokerOut:
+    """A mesma corretora em vários lançamentos; um id de outra pessoa = 404 e nada muda."""
+    try:
+        changed = trades.set_broker(repo, audit_repo, user_id, body.trade_ids, body.institution)
+    except DomainError as exc:
+        raise _domain_error(exc) from None
+    return BrokerOut(updated=changed)
 
 
 @router.put("/{trade_id}", dependencies=[Depends(require_web_client)])
@@ -129,7 +168,15 @@ def update_trade(
     parsed = _parse_id(trade_id)
     try:
         return CreatedOut(
-            id=trades.update_trade(repo, audit_repo, user_id, parsed, body.to_trade())
+            id=trades.update_trade(
+                repo,
+                audit_repo,
+                user_id,
+                parsed,
+                body.to_trade(),
+                accept_shortfall=body.accept_shortfall,
+                keep_broker="institution" not in body.model_fields_set,
+            )
         )
     except DomainError as exc:
         raise _domain_error(exc) from None

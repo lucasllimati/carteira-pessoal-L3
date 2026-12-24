@@ -61,10 +61,10 @@ _CENTS = Decimal("0.01")
 TEMPLATE_CSV = "\n".join(
     [
         TEMPLATE_HEADER,
-        "10/01/2026;ITSA4;compra;100;10,50;4,90;BRL",
-        "05/03/2026;MXRF11;compra;50;9,80;0;BRL",
-        "02/06/2026;ITSA4;venda;40;12,30;4,90;BRL",
-        "15/04/2026;VOO;compra;0,5;480,25;0;USD",
+        "10/01/2026;ITSA4;compra;100;10,50;4,90;BRL;XP",
+        "05/03/2026;MXRF11;compra;50;9,80;0;BRL;Inter",
+        "02/06/2026;ITSA4;venda;40;12,30;4,90;BRL;XP",
+        "15/04/2026;VOO;compra;0,5;480,25;0;USD;Avenue",
     ]
 )
 

@@ -274,6 +274,26 @@ def test_holdings_without_the_rate_of_a_purchase_are_not_guessed() -> None:
         foreign_holdings(entries, BASE_RATES, 2024)
 
 
+def test_buying_and_selling_on_the_same_day_sells_what_was_held_first() -> None:
+    """Caso exterior-003: 1 de antes (PTAX 5) e 2 das 4 compradas no dia (PTAX 6)."""
+    entries = [
+        trade(BUY_DAY, "buy", "1", "100"),
+        trade(SELL_DAY, "buy", "4", "150"),
+        trade(SELL_DAY, "sell", "3", "160"),
+    ]
+
+    year = foreign_year(entries, [], BASE_RATES, 2025)
+
+    (sale,) = year.sales
+    assert (sale.cost.usd, sale.profit.usd) == (usd("400.00"), usd("80.00"))
+    # Custo: 100 x 5 + 300 x 6 = 2.300; venda: 480 x 6 = 2.880.
+    assert (sale.cost.brl.amount, sale.profit.brl.amount) == (Decimal("2300.00"), Decimal("580.00"))
+    assert year.tax_due.amount == Decimal("87.00")  # 15%
+
+    [held] = foreign_holdings(entries, BASE_RATES, 2025)
+    assert (held.quantity, held.cost.brl.amount) == (Decimal(2), Decimal("1800.00"))
+
+
 def test_a_purchase_before_the_law_counts_in_the_first_year() -> None:
     """exterior-002: compra de 2023 aparece em 31/12/2023 do ano de 2024, pela PTAX do dia."""
     entries = [trade(date(2023, 5, 2), "buy", "1", "100")]

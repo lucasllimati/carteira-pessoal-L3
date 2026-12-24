@@ -35,6 +35,8 @@ const BUTTON_BASE =
 
 export const BTN_PRIMARY = `${BUTTON_BASE} bg-brand text-on-brand hover:bg-brand-strong focus-visible:outline-brand`;
 export const BTN_SECONDARY = `${BUTTON_BASE} border-line hover:bg-mist focus-visible:outline-brand border`;
+/** O botão principal de uma venda: vermelho, para ninguém lançar o lado errado. */
+export const BTN_SELL = `${BUTTON_BASE} bg-loss text-on-brand hover:opacity-90 focus-visible:outline-loss`;
 /** Âmbar: o convite principal sobre o painel verde (o foco também é âmbar, que aparece nele). */
 export const BTN_ACCENT = `${BUTTON_BASE} bg-accent text-on-accent focus-visible:outline-accent`;
 /** O botão ao lado do âmbar, no painel verde. */

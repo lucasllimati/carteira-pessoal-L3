@@ -11,6 +11,8 @@ Regras (fonte e caso em `docs/fiscal/casos/exterior-001-apuracao-anual.md`):
   alienação a venda do dia da venda (decisão do dono em 2026-12-18, dúvida 1).
 - Perdas compensam rendimentos do mesmo ano; a sobra vai para os anos seguintes, uma
   única vez (art. 9º, §§ 2º e 3º).
+- Compra e venda do mesmo ativo no mesmo dia: a venda sai primeiro do que já havia em
+  carteira e só depois das compras do dia (decisão do app, caso exterior-003, dúvida 33).
 - Imposto pago no exterior deduz até o que o rendimento acrescenta ao imposto daqui
   (art. 4º, § 1º), convertido pela PTAX de **compra** do dia do pagamento (§ 2º), sem
   sobra para outro ano (§ 4º). Só vale com acordo ou reciprocidade (caput): para os EUA,
@@ -253,7 +255,8 @@ def _sales(entries: Sequence[LedgerEntry], sell: _Resolver) -> list[ForeignSale]
         raise MissingRateError(sell.missing)
     sales: list[ForeignSale] = []
     # A ordem de processamento depende só de data, tipo e posição: os passos casam.
-    for usd_step, brl_step in zip(replay(entries), replay(converted), strict=True):
+    steps = zip(replay(entries, abroad=True), replay(converted, abroad=True), strict=True)
+    for usd_step, brl_step in steps:
         if usd_step.sale is None or brl_step.sale is None:
             continue
         if usd_step.sale.trade_date.year >= FIRST_YEAR:
@@ -384,8 +387,8 @@ def foreign_holdings(
     converted = [_to_brl(entry, sell) for entry in until]
     if sell.missing:
         raise MissingRateError(sell.missing)
-    usd_before, usd_now = positions_at(until, ends)
-    brl_before, brl_now = positions_at(converted, ends)
+    usd_before, usd_now = positions_at(until, ends, abroad=True)
+    brl_before, brl_now = positions_at(converted, ends, abroad=True)
     zero = Both(_usd(Decimal(0)), _brl(Decimal(0)))
     held: list[ForeignHolding] = []
     for ticker in sorted(set(usd_before) | set(usd_now)):

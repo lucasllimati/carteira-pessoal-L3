@@ -642,6 +642,10 @@ export type TradeItem = {
   edited_at: string | null;
   /** Data da liquidação (extrato de Movimentação), não do pregão: estimativa no imposto. */
   is_settlement_date: boolean;
+  /** Corretora ou banco (só para a pessoa se achar); `null` = não informada. */
+  institution: string | null;
+  /** Venda lançada mesmo maior que a posição, para corrigir depois. */
+  accepts_shortfall: boolean;
 };
 
 export type TradeInput = {
@@ -652,6 +656,10 @@ export type TradeInput = {
   unit_price: string;
   fees: string;
   currency: CurrencyCode;
+  /** Na edição, campo ausente mantém a corretora salva. */
+  institution?: string | null;
+  /** Grava mesmo com venda maior que a posição (a central cobra o que falta). */
+  accept_shortfall?: boolean;
 };
 
 export const listTrades = () => request<TradeItem[]>("/trades");
@@ -661,6 +669,7 @@ export type PortfolioIssueKind =
   | "cost_pending"
   | "zero_cost"
   | "ticker_change"
+  | "sale_shortfall"
   | "price_outlier"
   | "value_outlier"
   | "income_without_position"
@@ -678,7 +687,8 @@ export type PortfolioIssue = {
   currency: CurrencyCode | null;
   close: string | null;
   deviation: string | null;
-  /** Avisos de provento (ADR 0023): o provento, as datas, a quantidade gravada e a da carteira. */
+  /** Avisos de provento (ADR 0023): o provento, as datas, a quantidade gravada e a da carteira.
+   * Venda maior que a posição: `quantity` é a vendida e `held`, a que havia para vender. */
   income_id: string | null;
   pay_date: string | null;
   ex_date: string | null;
@@ -758,6 +768,8 @@ export type AssetHistoryRow = {
   code?: string | null;
   /** Negócio de nota de corretagem: os custos da nota são rateados pelo valor de cada operação. */
   note: AssetHistoryNote | null;
+  /** A corretora da compra ou venda. */
+  institution?: string | null;
 };
 export type AssetHistoryNote = {
   number: string;
@@ -770,6 +782,21 @@ export type AssetHistoryNote = {
 export const getAssetHistory = (ticker: string) =>
   request<AssetHistoryRow[]>(`/portfolio/assets/${encodeURIComponent(ticker)}/history`);
 export const createTrade = (input: TradeInput) => postJson<{ id: string }>("/trades", input);
+/** Lançamentos por pedido em "definir a corretora em lote" (o limite da API). */
+const BROKER_BATCH = 5000;
+/** A mesma corretora em vários lançamentos; devolve quantos mudaram. */
+export async function setTradesBroker(ids: string[], institution: string): Promise<number> {
+  let updated = 0;
+  for (let start = 0; start < ids.length; start += BROKER_BATCH) {
+    const part = await request<{ updated: number }>("/trades/institution", {
+      method: "PUT",
+      body: JSON.stringify({ trade_ids: ids.slice(start, start + BROKER_BATCH), institution }),
+      headers: { "Content-Type": "application/json" },
+    });
+    updated += part.updated;
+  }
+  return updated;
+}
 export const updateTrade = (id: string, input: TradeInput) =>
   request<{ id: string }>(`/trades/${encodeURIComponent(id)}`, {
     method: "PUT",

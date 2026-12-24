@@ -683,8 +683,8 @@ function MonthItem({
           )}
           {item.cost_pending && (
             <p className="bg-warn-bg text-warn-ink rounded-xl p-3">
-              Há bonificação sem custo informado: o lucro está maior do que o real. Informe o custo
-              em Lançamentos.
+              Há venda com o custo incompleto (bonificação sem custo informado ou venda maior que a
+              posição): o lucro está maior do que o real. Corrija em Compras e vendas.
             </p>
           )}
         </div>
