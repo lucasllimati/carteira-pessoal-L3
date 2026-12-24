@@ -63,6 +63,7 @@ class HistoryRowOut(BaseModel):
     held_on: date | None
     code: str | None = None  # provento de um recibo ou direito ligado (HGLG13)
     note: NoteOut | None = None
+    institution: str | None = None  # a corretora da compra ou venda
 
 
 def _money(value: Money | None) -> str | None:
@@ -127,4 +128,5 @@ def _out(item: cases.HistoryItem) -> HistoryRowOut:
             costs=f"{item.note.costs:.2f}",
             operations=item.note.operations,
         ),
+        institution=item.institution,
     )

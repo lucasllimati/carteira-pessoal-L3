@@ -27,6 +27,8 @@ function trade(overrides: Partial<TradeItem> = {}): TradeItem {
     created_at: "2026-12-01T10:00:00Z",
     edited_at: null,
     is_settlement_date: true,
+    institution: null,
+    accepts_shortfall: false,
     ...overrides,
   };
 }

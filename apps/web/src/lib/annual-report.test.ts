@@ -31,7 +31,7 @@ const base = {
     { pay_date: "2026-01-14", ticker: "MXRF11", amount: "12.00", currency: "BRL" },
   ],
   tax: [
-    { month: "2025-04", darf: "45.00", payment: { total: "45.00" } },
+    { month: "2025-04", darf: "45.00", payment: { total: "45.00" }, uncertain: false },
     { month: "2025-08", darf: "0.00", payment: null },
     { month: "2025-10", darf: "20.00", payment: null },
   ],
@@ -62,6 +62,18 @@ describe("annualReport", () => {
     ]);
     expect([report.darf, report.darfPaid, report.darfMonths]).toEqual(["65.00", "45.00", 2]);
     expect(report.returns).toEqual({ pct: "8.10", cdi: "13.36" });
+  });
+
+  it("diz quando o DARF do ano pode mudar", () => {
+    const [april, ...others] = base.tax;
+
+    expect(annualReport(base).darfUncertain).toBe(false);
+    expect(
+      annualReport({ ...base, tax: [{ ...april, uncertain: true }, ...others] }).darfUncertain,
+    ).toBe(true);
+    // De outro ano, não conta.
+    const other = { month: "2026-01", darf: "10.00", payment: null, uncertain: true };
+    expect(annualReport({ ...base, tax: [...base.tax, other] }).darfUncertain).toBe(false);
   });
 
   it("o ano em curso vai até hoje e não conta provento futuro", () => {

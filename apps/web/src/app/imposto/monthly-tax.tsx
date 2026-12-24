@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { CheckTag, CostGapNotice } from "./cost-gap-notice";
 import { DarfPaymentSummary, DarfPayButton } from "./darf-payment";
 
 import { CopyButton } from "@/components/copy-button";
@@ -13,6 +14,7 @@ import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
 import * as api from "@/lib/api";
 import type { DarfPayment, MonthlyTax, TaxLosses, TaxMonth } from "@/lib/api";
 import { compareDecimal } from "@/lib/analysis";
+import { doubtText } from "@/lib/cost-gaps";
 import { formatDate, formatMoney, formatMonthLong } from "@/lib/format";
 import { taxStory } from "@/lib/screen-stories";
 import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
@@ -61,6 +63,7 @@ export function MonthlyTaxPanel({
   return (
     <div className="flex flex-col gap-6">
       <Story text={taxStory(data.months, data.today, hidden)} />
+      <CostGapNotice gaps={data.cost_gaps} />
       <div className="grid gap-6 lg:grid-cols-12">
         <ThermometerCard data={data} hidden={hidden} now={now} />
         <DarfCard months={data.months} today={data.today} hidden={hidden} onChanged={onChanged} />
@@ -164,6 +167,7 @@ function DarfCard({
 }) {
   const { upcoming, past } = darfsByStatus(months, today);
   const next = upcoming[0];
+  const doubt = next ? doubtText(next) : null;
   return (
     <section aria-labelledby="darf" className={`${CARD} lg:col-span-5`}>
       <h2 id="darf" className="font-display text-lg font-semibold">
@@ -174,6 +178,7 @@ function DarfCard({
           <p className="text-muted text-sm">
             Referente a {formatMonthLong(next.month)}
             {next.estimated && <EstimateTag />}
+            {next.uncertain && <CheckTag />}
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <span className="font-display text-3xl font-semibold tabular-nums">
@@ -185,6 +190,11 @@ function DarfCard({
               hidden={hidden}
             />
           </div>
+          {doubt && (
+            <p className="bg-warn-bg text-warn-ink rounded-xl p-3 text-sm">
+              {doubt} Corrija antes de pagar.
+            </p>
+          )}
           <dl className="grid grid-cols-2 gap-3 text-sm">
             <div>
               <dt className="text-muted">Código</dt>
@@ -242,6 +252,7 @@ function DarfCard({
               <li key={m.month} className="flex flex-wrap items-center justify-between gap-2">
                 <span>
                   {formatMonthLong(m.month)}
+                  {m.uncertain && <CheckTag />}
                   <span className="text-muted block text-xs tabular-nums">
                     {money(m.darf, hidden)} · venceu em {formatDate(m.due_date as string)}
                   </span>
@@ -267,9 +278,12 @@ function DarfCard({
 
 function EstimateTag() {
   return (
-    <span className="bg-warn-bg text-warn-ink ml-2 rounded-full px-2 py-0.5 text-xs font-semibold">
-      estimativa
-    </span>
+    <>
+      {" "}
+      <span className="bg-warn-bg text-warn-ink ml-1 rounded-full px-2 py-0.5 text-xs font-semibold">
+        estimativa
+      </span>
+    </>
   );
 }
 
@@ -499,6 +513,7 @@ function MonthItem({
   const common = item.pools.find((p) => p.pool === "comum");
   const fii = item.pools.find((p) => p.pool === "fii");
   const dayTrade = item.day_trade ? item.pools.find((p) => p.pool === "day_trade") : undefined;
+  const doubt = doubtText(item);
   return (
     <li className="border-line rounded-xl border">
       <button
@@ -511,6 +526,7 @@ function MonthItem({
         <span className="font-semibold">
           {monthTitle(item.month)}
           {item.estimated && <EstimateTag />}
+          {item.uncertain && <CheckTag />}
         </span>
         <span>
           <span className="text-muted block text-xs">Vendas de ações</span>
@@ -681,10 +697,9 @@ function MonthItem({
               Receita não tem posição oficial sobre units: confira com um contador.
             </p>
           )}
-          {item.cost_pending && (
+          {doubt && (
             <p className="bg-warn-bg text-warn-ink rounded-xl p-3">
-              Há bonificação sem custo informado: o lucro está maior do que o real. Informe o custo
-              em Lançamentos.
+              {doubt} O que falta está no aviso do topo desta aba.
             </p>
           )}
         </div>
@@ -751,6 +766,7 @@ function outsideMonth(month: string, payment: DarfPayment): TaxMonth {
     due_date: null,
     estimated: false,
     cost_pending: false,
+    uncertain: false,
     day_trade: false,
     units_exempt: false,
     sales: [],
@@ -773,6 +789,9 @@ function OutsideCard({ data, hidden }: { data: MonthlyTax; hidden: boolean }) {
           >
             <span>
               {formatDate(sale.trade_date)} · {sale.ticker}
+              {sale.cost_pending && (
+                <span className="text-warn-ink block text-xs">custo a informar</span>
+              )}
               <span className="text-muted block text-xs">{sale.reason}</span>
             </span>
             <SignedMoney amount={sale.profit} currency={sale.currency} hidden={hidden} />

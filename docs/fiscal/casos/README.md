@@ -17,6 +17,7 @@ Um arquivo por caso: fonte, vigência, entrada, cálculo e resultado esperado. C
 | `bdr-001-tributado-como-operacao-comum.md` | BDR paga 15% sem a isenção das ações |
 | `direitos-001-venda-de-direitos.md` | Venda de direito de subscrição: 15% nas operações comuns, sem isenção e fora do limite das ações; custo zero do recebido |
 | `custos-001-rateio-nota.md` | Custos da nota de corretagem repartidos pelo valor de cada operação, fechando no centavo |
+| `custos-002-venda-com-custo-incompleto.md` | Venda com parte do custo faltando: a parte que falta conta como zero, e o app avisa antes de pagar ou declarar |
 | `darf-001-valor-minimo.md` | DARF abaixo de R$ 10 soma-se ao dos meses seguintes |
 | `irrf-001-sobra-no-ano.md` | IRRF que sobra num mês abate os meses seguintes do ano |
 | `irrf-002-nao-passa-do-ano.md` | Saldo de IRRF no fim do ano vai para a declaração |
@@ -31,6 +32,7 @@ Um arquivo por caso: fonte, vigência, entrada, cálculo e resultado esperado. C
 | `irpf-004-comprado-e-vendido-no-ano.md` | Bem comprado e vendido no mesmo ano também se declara |
 | `exterior-001-apuracao-anual.md` | Exterior: ano em dólar e em reais, 15%, perda levada adiante e imposto pago lá fora que abate |
 | `exterior-002-bens-e-direitos.md` | Exterior em Bens e Direitos: grupo 03, código 01, país e custo em reais pela PTAX de cada compra |
+| `exterior-003-compra-e-venda-no-mesmo-dia.md` | Exterior, compra e venda no mesmo dia: a venda sai primeiro do que já havia (decisão do app, dúvida 33) |
 | `irrf-005-so-operacoes-comuns.md` | O IRRF só abate o imposto das operações comuns |
 | `jcp-002-ano-do-credito.md` | JCP pelo ano do crédito: a aprovação do anúncio da B3, guardada a cada busca; sem ela, o pagamento |
 | `jcp-001-irrf.md` | IR retido no JCP: 15% até 2025, 17,5% desde 2026; na virada, a estimativa usa a maior alíquota entre a da aprovação e a do pagamento |

@@ -52,6 +52,7 @@ export function MonthTax({ month, hidden }: { month: string; hidden: boolean }) 
           ) : (
             "Houve venda, sem DARF a pagar."
           )}{" "}
+          {found.uncertain && <strong>O valor pode mudar: falta o custo de alguma venda. </strong>}
           <Link href="/imposto" className="text-brand underline print:hidden">
             Ver a apuração
           </Link>

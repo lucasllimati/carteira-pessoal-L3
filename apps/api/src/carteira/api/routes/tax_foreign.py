@@ -3,7 +3,8 @@
 Apuração anual das ações, ETFs e REITs em dólar da **carteira principal**: cada venda e
 cada provento em dólar e em reais, com a PTAX e o dia dela, a perda que vem de anos
 anteriores, a base, os 15%, o imposto pago lá fora que deduz e o que sobra a pagar no
-ajuste anual. Nada é guardado: tudo sai do ledger e da PTAX do Banco Central.
+ajuste anual. Nada é guardado: tudo sai do ledger e da PTAX do Banco Central. `cost_gaps`
+lista as vendas com o custo incompleto que mexem no ano (caso custos-002).
 
 Como os outros relatórios do imposto: só do usuário da sessão, header anti-CSRF,
 `Cache-Control: no-store` e `ReportGate`. Sem PTAX (desligada ou fora do ar), responde
@@ -35,7 +36,14 @@ from carteira.api.deps import (
 )
 from carteira.api.formatting import cents, money_out, plain
 from carteira.api.report_gate import ReportGate, get_report_gate
-from carteira.api.routes.tax import DISCLAIMER, SourceOut, _no_store, _report_slot
+from carteira.api.routes.tax import (
+    DISCLAIMER,
+    CostGapOut,
+    SourceOut,
+    _no_store,
+    _report_slot,
+    cost_gaps_out,
+)
 from carteira.application import foreign_tax as cases
 from carteira.domain.errors import DomainError
 from carteira.domain.market import UsdBuyRateProvider, UsdRateProvider
@@ -78,6 +86,12 @@ NOTES = [
 NOTE_NO_GROSS = (
     "Há provento sem o imposto retido lá fora: o valor recebido conta como bruto e a base "
     "pode estar menor que a real. Em Proventos, informe o imposto retido."
+)
+# Dúvida 33: a lei diz a média, não a ordem dentro do dia (caso exterior-003).
+NOTE_SAME_DAY = (
+    "Há compra e venda do mesmo ativo no mesmo dia. A lei manda usar a média ponderada dos "
+    "custos (Lei 7.713/1988, art. 16, § 2º), mas não diz a ordem dentro do dia: o app "
+    "considera que a venda sai primeiro do que você já tinha. Confirme com um contador."
 )
 
 
@@ -159,6 +173,7 @@ class ForeignOut(BaseModel):
     holdings: list[HoldingOut]
     codes_confirmed: bool  # False: código da última tabela conferida, para conferir
     skipped: list[SkippedOut]
+    cost_gaps: list[CostGapOut]
 
 
 def _rate(value: Decimal) -> str:
@@ -227,10 +242,12 @@ def _holding_out(item: ForeignHolding, asset_class: AssetClass, year: int) -> Ho
     )
 
 
-def _notes(year: ForeignYear | None) -> list[str]:
+def _notes(year: ForeignYear | None, *, same_day: bool) -> list[str]:
     notes = list(NOTES)
     if year is not None and any(not item.withheld_known for item in year.income):
         notes.append(NOTE_NO_GROSS)
+    if same_day:
+        notes.append(NOTE_SAME_DAY)
     return notes
 
 
@@ -243,7 +260,7 @@ def _out(report: cases.ForeignReport) -> ForeignOut:
         rate_pct=cents(cases.rate_pct(report.year)),
         unavailable=report.unavailable,
         sources=[SourceOut(citation=s.citation, url=s.url) for s in SOURCES],
-        notes=_notes(year),
+        notes=_notes(year, same_day=report.same_day),
         sales=[] if year is None else [_sale_out(s) for s in year.sales],
         income=[] if year is None else [_income_out(i) for i in year.income],
         totals=None
@@ -261,6 +278,7 @@ def _out(report: cases.ForeignReport) -> ForeignOut:
         codes_confirmed=codes_confirmed(report.year),
         holdings=[_holding_out(h, report.classes[h.ticker], report.year) for h in report.holdings],
         skipped=[SkippedOut(ticker=s.ticker, reason=s.reason) for s in report.skipped],
+        cost_gaps=cost_gaps_out(report.gaps),
     )
 
 

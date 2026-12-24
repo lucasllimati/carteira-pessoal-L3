@@ -111,6 +111,11 @@ export function saleTaxNotes(sale: SaleSimulation): string[] {
     if (tax.partial) {
       notes.push("O imposto da parte de day trade não está nesta conta.");
     }
+    if (tax.uncertain && !sale.cost_pending) {
+      notes.push(
+        "O imposto pode mudar: há outra venda com o custo incompleto. Veja qual em Imposto de renda.",
+      );
+    }
     if (tax.estimated) {
       notes.push(
         "Estimativa: há lançamento do extrato com a data da liquidação, e o negócio pode ter sido dias antes.",

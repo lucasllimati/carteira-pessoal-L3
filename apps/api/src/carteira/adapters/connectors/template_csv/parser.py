@@ -2,7 +2,7 @@
 
 Aceita o formato do Excel brasileiro (`;`, vírgula decimal, DD/MM/AAAA) e o
 internacional (`,`, ponto decimal, AAAA-MM-DD). Colunas obrigatórias: data, ticker,
-operacao, quantidade, preco; opcionais: custos (padrão 0) e moeda (padrão BRL).
+operacao, quantidade, preco; opcionais: custos (padrão 0), moeda (padrão BRL) e corretora.
 """
 
 import csv
@@ -17,13 +17,15 @@ from carteira.adapters.connectors.base import (
     parse_decimal,
     parse_side,
     parse_ticker,
+    read_broker,
 )
 from carteira.domain.errors import DomainError
 from carteira.domain.ledger import Trade
 from carteira.domain.money import Currency, Money
 
-TEMPLATE_HEADER = "data;ticker;operacao;quantidade;preco;custos;moeda"
+TEMPLATE_HEADER = "data;ticker;operacao;quantidade;preco;custos;moeda;corretora"
 REQUIRED_COLUMNS = ("data", "ticker", "operacao", "quantidade", "preco")
+MAX_ROWS = 50_000  # como nos arquivos da B3
 
 
 def parse_template_csv(content: bytes) -> ParseResult:
@@ -53,9 +55,18 @@ def _parse_rows(text: str, delimiter: str, result: ParseResult) -> ParseResult:
         return result
     index = {name: position for position, name in enumerate(header)}
 
+    read = 0
     for line_number, row in enumerate(reader, start=2):
         if not any(cell.strip() for cell in row):
             continue
+        if read >= MAX_ROWS:
+            message = (
+                f"Arquivo com mais de {MAX_ROWS} linhas; o restante foi ignorado. "
+                "Divida em arquivos menores e envie cada um."
+            )
+            result.errors.append(ParseError(0, message))
+            break
+        read += 1
         try:
             result.trades.append(_to_trade(row, index, decimal_comma=delimiter == ";"))
         except (RowError, DomainError) as exc:
@@ -93,4 +104,5 @@ def _to_trade(row: list[str], index: dict[str, int], *, decimal_comma: bool) -> 
         fees=Money(
             parse_decimal(_cell(row, index, "custos", "0"), decimal_comma=decimal_comma), currency
         ),
+        institution=read_broker(_cell(row, index, "corretora"), typed=True),
     )

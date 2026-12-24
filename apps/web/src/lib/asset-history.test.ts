@@ -53,6 +53,11 @@ describe("histórico do ativo", () => {
     expect(historySourceText(row)).toBe("nota de corretagem");
   });
 
+  it("a origem traz a corretora quando a pessoa informou", () => {
+    expect(historySourceText({ ...row, institution: "XP" })).toBe("nota de corretagem, XP");
+    expect(historySourceText({ ...row, institution: null })).toBe("nota de corretagem");
+  });
+
   it("aponta o provento pago por outra quantidade", () => {
     expect(incomeMismatch(income)).toBe(true);
     expect(incomeMismatch({ ...income, held: "58.0" })).toBe(false);

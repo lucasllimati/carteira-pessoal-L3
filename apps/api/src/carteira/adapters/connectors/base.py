@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
+from carteira.domain.brokers import broker_in_file, has_account_number, typed_broker
 from carteira.domain.holdings import HoldingEntry
 from carteira.domain.income import IncomeEvent
 from carteira.domain.ledger import CorporateEvent, Trade, TradeSide
@@ -17,6 +18,8 @@ MAX_SIGNIFICANT_DIGITS = 20
 MAX_ABS_EXPONENT = 15
 MAX_NUMBER_CHARS = 48
 _TICKER = re.compile(r"[A-Z0-9][A-Z0-9.\-]{0,11}")
+INSTITUTION_COLUMN = "Instituição"  # opcional nos arquivos da B3
+MAX_INSTITUTION = 80
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,6 +69,17 @@ class ParseResult:
 
 class RowError(ValueError):
     """Valor inválido numa célula; a mensagem vai ao usuário (pt-BR, sem dados)."""
+
+
+def read_broker(raw: object, *, typed: bool = False) -> str | None:
+    """A corretora da linha, com o nome curto se for conhecida (`typed`: a pessoa escreveu a
+    planilha; só troca o nome exato). Só informa: com cara de número de conta, fica de fora
+    em vez de recusar a linha."""
+    whole = clean_cell_text(raw)
+    text = whole[:MAX_INSTITUTION].strip()
+    if not text or has_account_number(whole):
+        return None
+    return typed_broker(text) if typed else broker_in_file(text)
 
 
 def normalize_label(text: str) -> str:

@@ -12,6 +12,7 @@ from carteira.domain.portfolio.issues import (
     fingerprint,
     position_issues,
     price_outliers,
+    sale_shortfalls,
     value_outliers,
 )
 
@@ -150,6 +151,33 @@ def test_two_candidates_are_not_guessed() -> None:
         event(D3, "ISAE4", CorporateEventKind.BONUS, "100"),
     ]
     assert kinds(entries) == [(IssueKind.COST_PENDING, "ISAE4")]
+
+
+def sell(day: date, ticker: str, quantity: str, price: str, *, accepted: bool = False) -> Trade:
+    return replace(
+        buy(day, ticker, quantity, price), side=TradeSide.SELL, accepts_shortfall=accepted
+    )
+
+
+def test_an_accepted_sale_larger_than_the_position_is_an_issue_until_it_closes() -> None:
+    first, sale = buy(D1, "ITSA4", "100", "10.00"), sell(D3, "ITSA4", "130", "12", accepted=True)
+    other = buy(D1, "PETR4", "10", "30.00")
+
+    [(key, issue)] = sale_shortfalls([("a", first), ("b", other), ("c", sale)], [])
+
+    assert key == "c"
+    assert (issue.kind, issue.ticker, issue.trade_date) == (IssueKind.SALE_SHORTFALL, "ITSA4", D3)
+    assert (issue.quantity, issue.held, issue.price) == (Decimal(130), Decimal(100), brl("12"))
+    # A bonificação ou a compra que faltava entrou: some.
+    bonus = event(D2, "ITSA4", CorporateEventKind.BONUS, "30")
+    assert sale_shortfalls([("a", first), ("c", sale)], [bonus]) == []
+    late = [("a", first), ("b", buy(D2, "ITSA4", "30", "11")), ("c", sale)]
+    assert sale_shortfalls(late, []) == []
+
+
+def test_sales_that_close_are_never_an_issue() -> None:
+    entries = [("a", buy(D1, "ITSA4", "100", "10.00")), ("b", sell(D2, "ITSA4", "100", "12.00"))]
+    assert sale_shortfalls(entries, []) == []
 
 
 def test_a_trade_with_extra_zeros_stands_out_without_any_quote() -> None:

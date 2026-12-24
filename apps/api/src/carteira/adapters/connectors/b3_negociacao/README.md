@@ -12,7 +12,7 @@ Cobre compras e vendas em bolsa de todas as corretoras brasileiras (XP, Rico, Nu
 
 ## Colunas usadas
 
-`Data do Negócio`, `Tipo de Movimentação` (Compra/Venda), `Mercado`, `Código de Negociação`, `Quantidade`, `Preço`. As demais (`Prazo/Vencimento`, `Instituição`, `Valor`) são ignoradas. A busca é sem acento e sem maiúsculas.
+`Data do Negócio`, `Tipo de Movimentação` (Compra/Venda), `Mercado`, `Código de Negociação`, `Quantidade`, `Preço`. `Instituição` (opcional) vira a corretora do lançamento, com o nome curto quando conhecida ("XP INVESTIMENTOS CCTVM S/A" → "XP"). As demais (`Prazo/Vencimento`, `Valor`) são ignoradas. A busca é sem acento e sem maiúsculas.
 
 ## Defesas contra arquivo hostil
 

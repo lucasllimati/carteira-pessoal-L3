@@ -21,9 +21,18 @@ Regras:
   regra oficial casa pela ordem dos negócios, dúvida 5 de docs/fiscal/duvidas.md).
   A sobra de um lado só (compra a mais entra na posição pelo custo médio do dia;
   venda a mais sai da posição pelo preço médio) segue como operação comum. Só em
-  reais (bolsa no Brasil): no exterior, ou com moedas misturadas, compra e venda no
-  mesmo dia são recusadas (`UnsupportedOperationError`), sem regra para o custo.
-- Posição zerada sai das posições abertas. Venda a descoberto não é suportada.
+  reais (bolsa no Brasil).
+- Exterior (dólar), compra e venda no mesmo dia: não é day trade (a Lei 14.754/2023 não
+  separa). A venda sai primeiro do que já havia em carteira, pelo preço médio; o que
+  passar disso sai das compras do dia, pelo custo médio delas; o resto das compras entra
+  na posição. O resultado do dia e a posição não dependem da ordem de importação: com duas
+  vendas no dia, ela só decide qual leva cada parte do custo (caso exterior-003, dúvida 33).
+  `abroad=True` vale para o ledger do exterior já convertido em reais.
+- Moedas misturadas no mesmo dia são recusadas (`UnsupportedOperationError`).
+- Posição zerada sai das posições abertas. Venda maior que a posição é recusada, menos a
+  que a pessoa aceitou lançar para corrigir depois (`Trade.accepts_shortfall`): ela zera a
+  posição, o custo é só o do que havia e a parte sem compra vai em `shortfall`, com o custo
+  a informar. Lançada a compra que faltava, tudo se acerta sozinho.
 - Contas no contexto DOMAIN_DECIMAL_CONTEXT (34 dígitos significativos).
 """
 
@@ -98,6 +107,8 @@ class SaleResult:
     day_trade: bool = False  # parte casada com compra do mesmo dia (day trade)
     # Valor da alienação (preço x quantidade, sem custos) desta parte da venda.
     gross: Money | None = None
+    # Quanto foi vendido além do que havia (venda aceita para corrigir depois).
+    shortfall: Decimal = Decimal(0)
 
     @property
     def profit(self) -> Money:
@@ -168,33 +179,55 @@ class _DayGroup:
         return Money(value.amount * quantity / self.sold, value.currency)
 
 
-def _day_groups(entries: Sequence[LedgerEntry]) -> dict[_DayKey, _DayGroup | None]:
-    """Dias com compra e venda do mesmo ticker; None = fora de reais (sem suporte)."""
+@dataclass(slots=True)
+class _AbroadDay:
+    """Compras e vendas de um ativo do exterior no mesmo dia (caso exterior-003).
+
+    As vendas são aplicadas antes das compras do dia (`_date_and_rank`): `sold` = quanto
+    delas saiu das compras do dia; `assigned` = quanto disso já foi atribuído às compras.
+    """
+
+    bought: Decimal
+    buy_cost: Money  # preço x quantidade + custos das compras do dia
+    sold: Decimal = Decimal(0)
+    assigned: Decimal = Decimal(0)
+
+    def cost_of(self, quantity: Decimal) -> Money:
+        return Money(self.buy_cost.amount * quantity / self.bought, self.buy_cost.currency)
+
+
+def _day_groups(
+    entries: Sequence[LedgerEntry], *, abroad: bool = False
+) -> dict[_DayKey, _DayGroup | _AbroadDay | None]:
+    """Dias com compra e venda do mesmo ticker; None = moedas misturadas (sem suporte)."""
     trades: defaultdict[_DayKey, list[Trade]] = defaultdict(list)
     for entry in entries:
         if isinstance(entry, Trade):
             trades[(entry.trade_date, entry.ticker)].append(entry)
-    groups: dict[_DayKey, _DayGroup | None] = {}
+    groups: dict[_DayKey, _DayGroup | _AbroadDay | None] = {}
     with localcontext(DOMAIN_DECIMAL_CONTEXT):
         for key, items in trades.items():
             if {item.side for item in items} != set(TradeSide):
                 continue
             currencies = {item.unit_price.currency for item in items}
-            if currencies != {Currency.BRL}:
-                # Moedas misturadas, ou day trade fora da B3 (exterior): sem regra.
+            if len(currencies) > 1:
                 groups[key] = None
                 continue
-            currency = Currency.BRL
+            [currency] = currencies
             zero = Money.zero(currency)
             buys = [item for item in items if item.side is TradeSide.BUY]
             sells = [item for item in items if item.side is TradeSide.SELL]
             bought = sum((item.quantity for item in buys), Decimal(0))
+            buy_cost = _sum(zero, (item.gross_value + item.fees for item in buys))
+            if abroad or currency is not Currency.BRL:
+                groups[key] = _AbroadDay(bought=bought, buy_cost=buy_cost)
+                continue
             sold = sum((item.quantity for item in sells), Decimal(0))
             matched = min(bought, sold)
             groups[key] = _DayGroup(
                 bought=bought,
                 sold=sold,
-                buy_cost=_sum(zero, (item.gross_value + item.fees for item in buys)),
+                buy_cost=buy_cost,
                 sell_net=_sum(zero, (item.gross_value - item.fees for item in sells)),
                 sell_gross=_sum(zero, (item.gross_value for item in sells)),
                 buys_left=matched,
@@ -214,12 +247,13 @@ class _Engine:
     """Aplica lançamentos em ordem; cada passo roda no contexto decimal do domínio.
 
     Um lançamento que não cabe levanta erro **antes** de mudar o estado. Recebe todos
-    os lançamentos que vai aplicar para separar o day trade de cada dia.
+    os lançamentos que vai aplicar para separar o day trade de cada dia. `abroad`: o
+    ledger é do exterior, mesmo com os valores já em reais (`domain/tax/foreign.py`).
     """
 
-    def __init__(self, entries: Sequence[LedgerEntry]) -> None:
+    def __init__(self, entries: Sequence[LedgerEntry], *, abroad: bool = False) -> None:
         self.positions: dict[str, Position] = {}
-        self._groups = _day_groups(entries)
+        self._groups = _day_groups(entries, abroad=abroad)
 
     def apply(self, entry: LedgerEntry) -> ReplayStep:
         with localcontext(DOMAIN_DECIMAL_CONTEXT):
@@ -231,7 +265,10 @@ class _Engine:
                 return ReplayStep(entry, None)
             key = (entry.trade_date, entry.ticker)
             if key in self._groups:
-                return self._apply_day_trade(entry, self._groups[key])
+                group = self._groups[key]
+                if isinstance(group, _AbroadDay):
+                    return self._apply_abroad(entry, group)
+                return self._apply_day_trade(entry, group)
             match entry.side:
                 case TradeSide.BUY:
                     _apply_buy(self.positions, entry)
@@ -241,11 +278,42 @@ class _Engine:
                 case _:  # pragma: no cover - checagem de exaustividade (mypy)
                     assert_never(entry.side)
 
+    def _apply_abroad(self, trade: Trade, day: _AbroadDay) -> ReplayStep:
+        if trade.side is TradeSide.BUY:
+            matched = min(trade.quantity, day.sold - day.assigned)
+            rest = trade.quantity - matched
+            if rest > 0:
+                _add_to_position(self.positions, trade.ticker, rest, day.cost_of(rest))
+            day.assigned += matched
+            return ReplayStep(trade, None)
+        current = self.positions.get(trade.ticker)
+        held = current.quantity if current is not None else Decimal(0)
+        before = min(trade.quantity, held)
+        today = min(trade.quantity - before, day.bought - day.sold)
+        missing = trade.quantity - before - today
+        if missing > 0 and not trade.accepts_shortfall:
+            raise InsufficientPositionError(
+                trade.ticker, requested=trade.quantity, held=held + day.bought - day.sold
+            )
+        cost, pending = _take(self.positions, trade, before)
+        day.sold += today
+        sale = SaleResult(
+            trade_date=trade.trade_date,
+            ticker=trade.ticker,
+            quantity=trade.quantity,
+            proceeds=trade.gross_value - trade.fees,
+            cost_basis=cost + day.cost_of(today),
+            cost_pending=pending or missing > 0,
+            gross=trade.gross_value,
+            shortfall=missing,
+        )
+        return ReplayStep(trade, sale)
+
     def _apply_day_trade(self, trade: Trade, group: _DayGroup | None) -> ReplayStep:
         if group is None:
             raise UnsupportedOperationError(
-                f"Compra e venda de {trade.ticker} no mesmo dia (day trade) só são "
-                "suportadas em reais.",
+                f"Compra e venda de {trade.ticker} no mesmo dia em moedas diferentes: "
+                "confira a moeda dos lançamentos.",
                 ticker=trade.ticker,
                 trade_date=trade.trade_date,
             )
@@ -283,8 +351,11 @@ class _Engine:
         return ReplayStep(trade, sale, day_trade)
 
 
-def _ordered(entries: Iterable[LedgerEntry]) -> list[LedgerEntry]:
-    return [entry for _, entry in sorted(enumerate(entries), key=_processing_order)]
+def _ordered(entries: Iterable[LedgerEntry], *, abroad: bool = False) -> list[LedgerEntry]:
+    keyed = (
+        (*_date_and_rank(entry, abroad=abroad), index, entry) for index, entry in enumerate(entries)
+    )
+    return [item[-1] for item in sorted(keyed, key=lambda item: item[:3])]
 
 
 def build_portfolio(entries: Iterable[LedgerEntry]) -> PortfolioState:
@@ -294,13 +365,14 @@ def build_portfolio(entries: Iterable[LedgerEntry]) -> PortfolioState:
     return PortfolioState(positions=engine.positions, realized=tuple(realized))
 
 
-def replay(entries: Iterable[LedgerEntry]) -> Iterator[ReplayStep]:
+def replay(entries: Iterable[LedgerEntry], *, abroad: bool = False) -> Iterator[ReplayStep]:
     """Reproduz o ledger na ordem de processamento, um passo por lançamento.
 
-    Base das séries no tempo (aportes, valor aplicado) e da apuração do IR.
+    Base das séries no tempo (aportes, valor aplicado) e da apuração do IR. `abroad`: ver
+    `_Engine`.
     """
-    ordered = _ordered(entries)
-    engine = _Engine(ordered)
+    ordered = _ordered(entries, abroad=abroad)
+    engine = _Engine(ordered, abroad=abroad)
     for entry in ordered:
         yield engine.apply(entry)
 
@@ -318,15 +390,16 @@ def replay_with_positions(
 
 
 def positions_at(
-    entries: Iterable[LedgerEntry], dates: Sequence[date]
+    entries: Iterable[LedgerEntry], dates: Sequence[date], *, abroad: bool = False
 ) -> list[dict[str, Position]]:
     """Posições abertas no fim de cada data (em ordem crescente), numa passada só.
 
     Base das séries de valor no tempo: cada foto é uma cópia, segura para guardar.
+    `abroad`: ver `_Engine`.
     """
     pictures: list[dict[str, Position]] = []
-    pending = _ordered(entries)
-    engine = _Engine(pending)
+    pending = _ordered(entries, abroad=abroad)
+    engine = _Engine(pending, abroad=abroad)
     index = 0
     for day in sorted(dates):
         while index < len(pending) and _date_and_rank(pending[index])[0] <= day:
@@ -500,18 +573,15 @@ def _tagged_order(item: _Tagged) -> tuple[date, int, int, int]:
     return (day, rank, 0 if index is None else 1, index or 0)
 
 
-def _date_and_rank(entry: LedgerEntry) -> tuple[date, int]:
+def _date_and_rank(entry: LedgerEntry, *, abroad: bool = False) -> tuple[date, int]:
     if isinstance(entry, Split):
         return (entry.ex_date, _SPLIT_RANK)
     if isinstance(entry, CorporateEvent):
         return (entry.event_date, _EVENT_RANK[entry.kind])
-    return (entry.trade_date, _TRADES_AFTER)
-
-
-def _processing_order(item: tuple[int, LedgerEntry]) -> tuple[date, int, int]:
-    index, entry = item
-    day, rank = _date_and_rank(entry)
-    return (day, rank, index)
+    foreign = abroad or entry.unit_price.currency is not Currency.BRL
+    # Exterior: as vendas do dia antes das compras (elas saem primeiro do que já havia).
+    after_sales = foreign and entry.side is TradeSide.BUY
+    return (entry.trade_date, _TRADES_AFTER + 1 if after_sales else _TRADES_AFTER)
 
 
 def _apply_buy(positions: dict[str, Position], trade: Trade) -> None:
@@ -549,36 +619,45 @@ def _sell_from_position(
     gross: Money,
 ) -> SaleResult:
     current = positions.get(trade.ticker)
-    if current is None or quantity > current.quantity:
-        held = current.quantity if current is not None else Decimal(0)
+    held = current.quantity if current is not None else Decimal(0)
+    if quantity > held and not trade.accepts_shortfall:
         raise InsufficientPositionError(trade.ticker, requested=quantity, held=held)
-    if trade.unit_price.currency != current.total_cost.currency:
-        raise CurrencyMismatchError(
-            f"Venda de {trade.ticker} em moeda diferente da posição em carteira."
-        )
-    if quantity == current.quantity:
-        cost_basis = current.total_cost
-        del positions[trade.ticker]
-    else:
-        cost_basis = Money(
-            current.total_cost.amount * quantity / current.quantity,
-            current.total_cost.currency,
-        )
-        positions[trade.ticker] = Position(
-            trade.ticker,
-            current.quantity - quantity,
-            current.total_cost - cost_basis,
-            current.cost_pending,
-        )
+    taken = min(quantity, held)
+    cost_basis, pending = _take(positions, trade, taken)
     return SaleResult(
         trade_date=trade.trade_date,
         ticker=trade.ticker,
         quantity=quantity,
         proceeds=proceeds,
         cost_basis=cost_basis,
-        cost_pending=current.cost_pending,
+        cost_pending=pending or quantity > taken,
         gross=gross,
+        shortfall=quantity - taken,
     )
+
+
+def _take(positions: dict[str, Position], trade: Trade, quantity: Decimal) -> tuple[Money, bool]:
+    """Baixa `quantity` (que a posição tem) e devolve o custo e se há custo a informar."""
+    current = positions.get(trade.ticker)
+    if current is None:
+        return Money.zero(trade.unit_price.currency), False
+    if trade.unit_price.currency != current.total_cost.currency:
+        raise CurrencyMismatchError(
+            f"Venda de {trade.ticker} em moeda diferente da posição em carteira."
+        )
+    if quantity == current.quantity:
+        del positions[trade.ticker]
+        return current.total_cost, current.cost_pending
+    cost = Money(
+        current.total_cost.amount * quantity / current.quantity, current.total_cost.currency
+    )
+    positions[trade.ticker] = Position(
+        trade.ticker,
+        current.quantity - quantity,
+        current.total_cost - cost,
+        current.cost_pending,
+    )
+    return cost, current.cost_pending
 
 
 def _apply_split(positions: dict[str, Position], split: Split) -> None:

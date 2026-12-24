@@ -4,7 +4,7 @@ Posições, preço médio, proventos e IR são sempre derivados destes lançamen
 """
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
@@ -66,6 +66,12 @@ class Trade:
     quantity: Decimal
     unit_price: Money
     fees: Money
+    # Corretora ou banco em que foi feita: só para a pessoa se achar, não entra em conta
+    # nenhuma nem identifica o negócio (fora da comparação).
+    institution: str | None = field(default=None, compare=False)
+    # Venda lançada mesmo maior que a posição, para corrigir depois: o que falta fica sem
+    # custo e a central avisa (`SaleResult.shortfall`).
+    accepts_shortfall: bool = field(default=False, compare=False)
 
     def __post_init__(self) -> None:
         require_business_date(self.trade_date, "Data da negociação")

@@ -4,6 +4,7 @@
  * aqui. Todo texto é escapado e o arquivo não carrega nada de fora.
  */
 import type { Irpf, IrpfIncomeGroup, IrpfPending, MonthlyTax } from "./api";
+import { gapIn, gapLines, TO_CHECK } from "./cost-gaps";
 import { formatDate, formatMoney, formatQuantity } from "./format";
 
 const ENTITIES: Record<string, string> = {
@@ -58,6 +59,21 @@ function incomeSection(title: string, group: IrpfIncomeGroup): string {
   )}`;
 }
 
+/** Vendas sem todo o custo: o contador precisa saber antes de usar os números. */
+function gapSection(irpf: Irpf): string[] {
+  if (irpf.cost_gaps.length === 0) return [];
+  return [
+    "<h2>Vendas com o custo incompleto</h2>",
+    "<p>A parte que falta conta como custo zero: o lucro, o prejuízo a compensar, o imposto e a " +
+      "posição em 31/12 destes ativos podem estar errados.</p>",
+    table(
+      ["Ativo", "O que falta"],
+      gapLines(irpf.cost_gaps).map((line) => [text(line.ticker), text(line.text)]),
+      "",
+    ),
+  ];
+}
+
 const STYLE =
   "body{font:14px/1.45 system-ui,sans-serif;max-width:60rem;margin:2rem auto;padding:0 1rem;color:#111}" +
   "table{width:100%;border-collapse:collapse;margin:.5rem 0 1.5rem}th,td{border-bottom:1px solid #ccc;" +
@@ -77,6 +93,7 @@ export function accountantReport(input: {
     `<h1>Informações para a declaração</h1>`,
     `<p>Ano-calendário ${irpf.year}. Gerado em ${formatDate(input.generatedOn)}.</p>`,
     `<p><strong>${escape(irpf.disclaimer)}</strong></p>`,
+    ...gapSection(irpf),
     "<h2>Bens e Direitos (bolsa, pelo custo)</h2>",
     table(
       ["Ativo", "Código", "Quantidade", `31/12/${irpf.year - 1}`, `31/12/${irpf.year}`, "Texto"],
@@ -107,7 +124,9 @@ export function accountantReport(input: {
     incomeSection("Rendimentos de fundos imobiliários", irpf.income.fii_income),
     incomeSection("Juros sobre capital próprio", irpf.income.jcp),
     incomeSection("Bonificações", irpf.income.bonus),
-    `<h3>Ganhos isentos com ações: ${money(exempt.amount)}</h3>`,
+    `<h3>Ganhos isentos com ações: ${money(exempt.amount)}${
+      gapIn(irpf.cost_gaps, irpf.year) ? ` (${TO_CHECK})` : ""
+    }</h3>`,
     "<h3>Outros rendimentos</h3>",
     table(
       ["Ativo", "Valor", "Observação"],
@@ -122,7 +141,7 @@ export function accountantReport(input: {
     table(
       ["Mês", "Apurado", "Vencimento", "Pago em", "Total pago"],
       darfs.map((m) => [
-        text(`${m.month.slice(5)}/${m.month.slice(0, 4)}`),
+        text(`${m.month.slice(5)}/${m.month.slice(0, 4)}${m.uncertain ? ` (${TO_CHECK})` : ""}`),
         amount(m.darf),
         text(formatDate(m.due_date!)),
         text(m.payment ? formatDate(m.payment.paid_on) : "não informado"),

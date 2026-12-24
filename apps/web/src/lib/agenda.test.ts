@@ -53,6 +53,21 @@ const announced = (pay_date: string, amount: string | null, ticker = "ITSA4") =>
   amount,
 });
 
+describe("DARF com o custo de uma venda faltando", () => {
+  it("o valor vem marcado para conferir", () => {
+    const due = darf("2026-11", "2026-12-31");
+    const [sure] = buildAgenda(sources({ darfs: [due] }), TODAY, 60).upcoming;
+    const [doubtful] = buildAgenda(
+      sources({ darfs: [{ ...due, uncertain: true }] }),
+      TODAY,
+      60,
+    ).upcoming;
+
+    expect([sure.estimated, sure.note]).toEqual([false, undefined]);
+    expect([doubtful.estimated, doubtful.note]).toEqual([true, "a conferir"]);
+  });
+});
+
 describe("addDays", () => {
   it("vira o mês e o ano", () => {
     expect(addDays("2026-12-31", 1)).toBe("2027-01-01");

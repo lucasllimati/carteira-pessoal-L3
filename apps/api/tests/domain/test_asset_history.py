@@ -1,5 +1,6 @@
 """Histórico do ativo: tudo o que a carteira considera, com a posição depois de cada passo."""
 
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 
@@ -115,6 +116,18 @@ def test_selling_everything_leaves_no_average() -> None:
     last = asset_history(ledger, [], "ABCB4")[-1]
 
     assert (last.held, last.average) == (Decimal(0), None)
+    assert last.cost_pending is False
+
+
+def test_a_sale_with_an_incomplete_result_is_marked_even_when_nothing_is_left() -> None:
+    """Venda aceita maior que a posição: a linha dela diz que o resultado está incompleto."""
+    sale = trade(date(2022, 6, 1), "5", "17.00", TradeSide.SELL)
+    ledger = [LEDGER[0], ("t9", replace(sale, accepts_shortfall=True))]
+
+    first, last = asset_history(ledger, [], "ABCB4")
+
+    assert (last.held, last.cost_pending) == (Decimal(0), True)
+    assert first.cost_pending is False
 
 
 def test_other_assets_are_left_out() -> None:

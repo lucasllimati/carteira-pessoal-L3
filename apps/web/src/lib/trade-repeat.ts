@@ -1,6 +1,6 @@
 /**
  * Lançar mais rápido (plano 2026-12-11, 8.5): "Repetir" um lançamento abre um novo com o
- * mesmo ativo, operação, quantidade, custos e moeda, a data de hoje e o preço vazio (o
+ * mesmo ativo, operação, quantidade, custos, moeda e corretora, a data de hoje e o preço vazio (o
  * formulário sugere o fechamento do dia). `lastBuy` acha a compra para "Repetir última
  * compra".
  */
@@ -15,6 +15,7 @@ export type TradeFields = {
   unit_price: string;
   fees: string;
   currency: CurrencyCode;
+  institution: string;
 };
 
 const field = (value: string) => value.replace(".", ",");
@@ -28,6 +29,7 @@ export function repeatValues(trade: TradeItem, today: string): TradeFields {
     unit_price: "",
     fees: /^0(\.0+)?$/.test(trade.fees) ? "" : field(trade.fees),
     currency: trade.currency,
+    institution: trade.institution ?? "",
   };
 }
 

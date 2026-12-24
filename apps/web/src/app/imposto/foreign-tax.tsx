@@ -8,8 +8,10 @@ import { CARD, CARD_TITLE } from "@/components/ui";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import type { ForeignIncome, ForeignSale, ForeignTax } from "@/lib/api";
+import { gapUpTo } from "@/lib/cost-gaps";
 import { formatDate, formatMoney, formatQuantity } from "@/lib/format";
 
+import { CheckTag, CostGapNotice } from "./cost-gap-notice";
 import { ForeignAssetsCard } from "./foreign-assets";
 
 const usd = (value: string, hidden: boolean) => formatMoney(value, "USD", hidden);
@@ -70,6 +72,7 @@ export function ForeignTaxPanel({ hidden }: { hidden: boolean }) {
           ))}
         </div>
       </div>
+      <CostGapNotice gaps={data.cost_gaps} declaration />
       {data.unavailable !== null ? (
         <p role="alert" className="bg-warn-bg text-warn-ink rounded-2xl p-4 text-sm">
           Não deu para calcular {data.year}: {data.unavailable}
@@ -166,7 +169,10 @@ function SummaryCard({
       </h2>
       <div className="flex flex-wrap items-end gap-x-10 gap-y-4">
         <div>
-          <p className="text-muted text-sm">A pagar no ajuste anual</p>
+          <p className="text-muted text-sm">
+            A pagar no ajuste anual
+            {gapUpTo(data.cost_gaps, data.year) && <CheckTag />}
+          </p>
           <p className="font-display text-3xl font-semibold tabular-nums">
             {brl(totals.tax_due, hidden)}
           </p>

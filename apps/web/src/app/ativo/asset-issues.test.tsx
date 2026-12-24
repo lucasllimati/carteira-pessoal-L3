@@ -18,6 +18,17 @@ function mismatch(day: string, id: string, exDate: string | null): PortfolioIssu
   } as PortfolioIssue;
 }
 
+const oversold = {
+  kind: "sale_shortfall",
+  ticker: "QQQQ",
+  trade_id: "t1",
+  trade_date: "2025-03-14",
+  currency: "USD",
+  quantity: "7.5",
+  held: "5.25",
+  fingerprint: null,
+} as PortfolioIssue;
+
 function render(items: PortfolioIssue[], hidden = false, ticker = "AESB3") {
   return renderToStaticMarkup(
     <AssetIssues
@@ -86,5 +97,22 @@ describe("AssetIssues: provento que não bate", () => {
 
   it("com os valores ocultos, não mostra o formulário", () => {
     expect(render([mismatch("2022-09-30", "i1", null)], true)).not.toContain("Informar a data com");
+  });
+});
+
+describe("AssetIssues: venda maior que a posição", () => {
+  it("explica a diferença e oferece lançar a compra que falta ou ver a venda", () => {
+    const html = render([oversold], false, "QQQQ");
+    expect(html).toContain("Venda maior que a posição. As linhas do histórico");
+    expect(html).toContain("Lançar a compra que falta");
+    expect(html).toContain("Ver no histórico");
+  });
+
+  it("não dá para marcar como certo: a conta só fecha corrigindo", () => {
+    expect(render([oversold], false, "QQQQ")).not.toContain("Está certo:");
+  });
+
+  it("com os valores ocultos, sem as quantidades", () => {
+    expect(render([oversold], true, "QQQQ")).not.toMatch(/7,5|5,25/);
   });
 });

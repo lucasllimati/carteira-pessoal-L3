@@ -10,6 +10,7 @@ from decimal import Decimal
 from sqlalchemy import (
     ColumnElement,
     String,
+    Uuid,
     and_,
     any_,
     bindparam,
@@ -321,6 +322,8 @@ _EDITED_COLUMNS = (
     "dedupe_key",
     "edited_at",
     "is_settlement_date",
+    "institution",
+    "is_shortfall_accepted",
     "updated_at",
 )
 _EDITED_INCOME_COLUMNS = (
@@ -597,6 +600,7 @@ class LedgerRepository(_PortfolioScoped):
                 "currency": trade.unit_price.currency.value,
                 "dedupe_key": key,
                 "is_settlement_date": settlement_dates,
+                "institution": trade.institution,
             }
             for trade, key in trades
         ]
@@ -613,10 +617,10 @@ class LedgerRepository(_PortfolioScoped):
 
     def list_trades_flagged(self, user_id: uuid.UUID) -> list[tuple[Trade, bool]]:
         """Negociações com a marca de data de liquidação (para o IR mensal)."""
-        return [(_to_trade(row), row.is_settlement_date) for row in self.list_trade_rows(user_id)]
+        return [(to_trade(row), row.is_settlement_date) for row in self.list_trade_rows(user_id)]
 
     def list_trades(self, user_id: uuid.UUID) -> list[Trade]:
-        return [_to_trade(row) for row in self.list_trade_rows(user_id)]
+        return [to_trade(row) for row in self.list_trade_rows(user_id)]
 
     def list_ledger(self, user_id: uuid.UUID) -> list[LedgerEntry]:
         """Negociações e eventos corporativos: tudo que deriva as posições."""
@@ -640,7 +644,7 @@ class LedgerRepository(_PortfolioScoped):
             .where(self._owned(TradeRow, user_id), TradeRow.ticker == _any_of(wanted))
             .order_by(TradeRow.trade_date, TradeRow.created_at, TradeRow.id)
         ).all()
-        return [*(_to_trade(row) for row in rows), *self._corporate_events(user_id, wanted)]
+        return [*(to_trade(row) for row in rows), *self._corporate_events(user_id, wanted)]
 
     def tickers_of_import(self, user_id: uuid.UUID, import_id: uuid.UUID) -> set[str]:
         """Códigos das negociações e dos eventos de uma importação (o que desfazê-la mexe)."""
@@ -684,7 +688,7 @@ class LedgerRepository(_PortfolioScoped):
         )
         held = {row.trade_id: row.withheld for row in noted}
         trades = [
-            (_to_trade(row), row.is_settlement_date, held.get(row.id))
+            (to_trade(row), row.is_settlement_date, held.get(row.id))
             for row in self.list_trade_rows(user_id)
         ]
         return [*trades, *((event, False, None) for event in self._corporate_events(user_id))]
@@ -755,7 +759,7 @@ class LedgerRepository(_PortfolioScoped):
             query = query.where(TradeRow.ticker == ticker)
         rows = self._session.execute(query).all()
         return [
-            (row.id, _to_trade(row), NOTE_SOURCE if created else source)
+            (row.id, to_trade(row), NOTE_SOURCE if created else source)
             for row, source, created in rows
         ]
 
@@ -906,10 +910,70 @@ class LedgerRepository(_PortfolioScoped):
             fees=trade.fees.amount,
             currency=trade.unit_price.currency.value,
             dedupe_key=dedupe_key,
+            institution=trade.institution,
         )
         self._session.add(row)
         self._session.flush()
         return row.id
+
+    def accept_shortfall(self, user_id: uuid.UUID, trade_ids: Collection[uuid.UUID]) -> None:
+        """Vendas maiores que a posição que a pessoa quis lançar para corrigir depois."""
+        if not trade_ids:
+            return
+        self._session.execute(
+            update(TradeRow)
+            .where(self._owned(TradeRow, user_id), TradeRow.id.in_(list(trade_ids)))
+            .values(is_shortfall_accepted=True)
+        )
+
+    def fill_institutions(
+        self,
+        user_id: uuid.UUID,
+        *,
+        by_key: Mapping[str, str | None] | None = None,
+        by_id: Mapping[uuid.UUID, str | None] | None = None,
+    ) -> int:
+        """Corretora do arquivo nos lançamentos salvos que ainda não têm nenhuma (a que a
+        pessoa pôs fica). Devolve quantos ganharam."""
+        keys = {key: name for key, name in (by_key or {}).items() if name}
+        ids = {ref: name for ref, name in (by_id or {}).items() if name}
+        filled = 0
+        for is_ref, refs, kind, names in (
+            (TradeRow.dedupe_key, list(keys), String(), list(keys.values())),
+            (TradeRow.id, list(ids), Uuid(), list(ids.values())),
+        ):
+            if not refs:
+                continue
+            # Um comando só, com duas listas: não cresce com o número de corretoras do arquivo.
+            pairs = (
+                func.unnest(literal(refs, ARRAY(kind)), literal(names, ARRAY(String)))
+                .table_valued(column("ref", kind), column("name", String), name="file_rows")
+                .render_derived()
+            )
+            result = self._session.execute(
+                update(TradeRow)
+                .where(
+                    self._owned(TradeRow, user_id),
+                    TradeRow.institution.is_(None),
+                    is_ref == pairs.c.ref,
+                )
+                .values(institution=pairs.c.name, updated_at=func.now())
+                .execution_options(synchronize_session=False)
+            )
+            filled += int(result.rowcount)  # type: ignore[attr-defined]  # CursorResult
+        return filled
+
+    def set_institution(
+        self, user_id: uuid.UUID, trade_ids: Collection[uuid.UUID], institution: str | None
+    ) -> int:
+        """A mesma corretora em vários lançamentos desta carteira. Devolve quantos são."""
+        result = self._session.execute(
+            update(TradeRow)
+            .where(self._owned(TradeRow, user_id), TradeRow.id.in_(list(trade_ids)))
+            .values(institution=institution, updated_at=func.now())
+            .execution_options(synchronize_session=False)
+        )
+        return int(result.rowcount)  # type: ignore[attr-defined]  # CursorResult
 
     def currency_of(self, user_id: uuid.UUID, ticker: str) -> Currency | None:
         """Moeda do ativo pelo lançamento mais recente; `None` se nunca foi negociado.
@@ -1102,6 +1166,8 @@ class LedgerRepository(_PortfolioScoped):
                 "new_edited_at": row.edited_at if new_key else now,
                 "new_is_settlement_date": row.is_settlement_date
                 and trade.trade_date == row.trade_date,
+                "new_institution": trade.institution,
+                "new_is_shortfall_accepted": trade.accepts_shortfall,
                 "new_updated_at": now,
             }
             for row, trade, new_key in edits
@@ -1337,7 +1403,7 @@ def _any_of(values: Collection[str]) -> ColumnElement[bool]:
     return any_(literal(sorted(values), ARRAY(String)))
 
 
-def _to_trade(row: TradeRow) -> Trade:
+def to_trade(row: TradeRow) -> Trade:
     currency = Currency(row.currency)
     return Trade(
         trade_date=row.trade_date,
@@ -1346,6 +1412,8 @@ def _to_trade(row: TradeRow) -> Trade:
         quantity=row.quantity,
         unit_price=Money(row.unit_price, currency),
         fees=Money(row.fees, currency),
+        institution=row.institution,
+        accepts_shortfall=row.is_shortfall_accepted,
     )
 
 

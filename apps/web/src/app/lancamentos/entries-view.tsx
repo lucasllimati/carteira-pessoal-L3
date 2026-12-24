@@ -33,6 +33,13 @@ import {
   formatQuantity,
   toChartNumber,
 } from "@/lib/format";
+import {
+  type BrokerFilter,
+  brokerFilterFrom,
+  brokerFilterValue,
+  matchesBroker,
+  usedBrokers,
+} from "@/lib/brokers";
 import { type TradeChange, tradeChange } from "@/lib/edit-effect";
 import { currentMonth } from "@/lib/finance";
 import {
@@ -46,6 +53,7 @@ import {
 import { Pulse } from "@/components/card";
 
 import { IssuesCard } from "../carteira/issues-card";
+import { BrokerBatch } from "./broker-batch";
 import { EditEffect } from "./edit-effect";
 
 type Side = "all" | "buy" | "sell";
@@ -192,7 +200,13 @@ export function EntriesView() {
               preço e os custos antes de salvar.
             </p>
           )}
-          <TradeForm trade={editing} template={repeating} prefill={prefill} onSaved={saved} />
+          <TradeForm
+            trade={editing}
+            template={repeating}
+            prefill={prefill}
+            trades={trades.state.kind === "ready" ? trades.state.data : undefined}
+            onSaved={saved}
+          />
         </RevealGate>
       </Modal>
     </div>
@@ -316,8 +330,10 @@ function Statement({
   const [query, setQuery] = useState("");
   const [side, setSide] = useState<Side>("all");
   const [origin, setOrigin] = useState<Origin>("all");
+  const [broker, setBroker] = useState<BrokerFilter>({ kind: "all" });
   const [period, setPeriod] = useState("all");
   const [limit, setLimit] = useState(PAGE_SIZE);
+  const [batch, setBatch] = useState(false);
 
   if (trades.length === 0) {
     return (
@@ -344,6 +360,7 @@ function Statement({
       (!term || t.ticker.includes(term)) &&
       (side === "all" || t.side === side) &&
       (origin === "all" || t.source === origin) &&
+      matchesBroker(t, broker) &&
       inTradePeriod(t.trade_date, period, currentMonth()),
   );
   const byMonth = new Map<string, TradeItem[]>();
@@ -417,6 +434,25 @@ function Statement({
             <option value="manual">Lançados à mão</option>
             <option value="import">Importados</option>
           </select>
+          <select
+            aria-label="Corretora"
+            value={brokerFilterValue(broker)}
+            onChange={(e) => setBroker(brokerFilterFrom(e.target.value))}
+            className={SELECT}
+          >
+            <option value="all">Todas as corretoras</option>
+            {usedBrokers(trades).map((name) => (
+              <option key={name} value={brokerFilterValue({ kind: "one", name })}>
+                {name}
+              </option>
+            ))}
+            <option value="none">Sem corretora</option>
+          </select>
+          {visible.length > 0 && (
+            <button type="button" onClick={() => setBatch(true)} className={BTN_SECONDARY}>
+              Definir corretora
+            </button>
+          )}
         </div>
       </div>
       {visible.length === 0 && (
@@ -428,6 +464,7 @@ function Statement({
               setQuery("");
               setSide("all");
               setOrigin("all");
+              setBroker({ kind: "all" });
               setPeriod("all");
             }}
             className={BTN_SECONDARY}
@@ -461,6 +498,16 @@ function Statement({
           onClick={() => setLimit((n) => n + PAGE_SIZE)}
         />
       )}
+      <Modal open={batch} onClose={() => setBatch(false)} title="Definir corretora">
+        <BrokerBatch
+          trades={visible}
+          all={trades}
+          onSaved={async () => {
+            setBatch(false);
+            await onChanged();
+          }}
+        />
+      </Modal>
     </section>
   );
 }
@@ -513,6 +560,12 @@ function TradeRow({
             <span className="text-muted ml-2 text-sm font-normal tabular-nums">
               {formatDate(trade.trade_date)}
             </span>
+            {trade.institution && (
+              <span className="bg-mist text-muted ml-2 inline-block rounded-full px-2 py-0.5 align-middle text-xs font-medium">
+                <span className="sr-only">Corretora: </span>
+                {trade.institution}
+              </span>
+            )}
           </p>
           <p className="text-muted truncate text-sm tabular-nums">
             {formatQuantity(trade.quantity, hidden)} ×{" "}

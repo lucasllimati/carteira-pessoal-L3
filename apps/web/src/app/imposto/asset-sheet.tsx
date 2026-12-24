@@ -207,7 +207,8 @@ function Sheet({ asset, year, hidden }: { asset: IrpfAsset; year: number; hidden
       )}
       {asset.cost_pending && (
         <p className="bg-warn-bg text-warn-ink rounded-xl p-3 text-sm">
-          Há bonificação sem custo informado: o custo está menor do que o real.
+          Falta uma compra ou o custo de uma bonificação deste ativo: a quantidade e o custo podem
+          estar menores do que os reais.
         </p>
       )}
       <AssetIncome asset={asset} year={year} hidden={hidden} />

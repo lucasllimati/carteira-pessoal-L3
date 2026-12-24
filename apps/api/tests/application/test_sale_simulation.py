@@ -7,7 +7,7 @@ import pytest
 
 from carteira.application.sale_simulation import NOT_MAIN, SaleSimulation, simulate_sale
 from carteira.application.tax import FII_DAY_TRADE, FOREIGN, TaxData
-from carteira.domain.errors import InsufficientPositionError, UnsupportedOperationError
+from carteira.domain.errors import InsufficientPositionError
 from carteira.domain.ledger import Trade, TradeSide
 from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.classes import AssetClass
@@ -194,11 +194,14 @@ def test_cannot_sell_more_than_the_position(sale: Trade) -> None:
         simulate([BUY], sale)
 
 
-def test_foreign_day_trade_is_refused() -> None:
+def test_a_foreign_sale_on_the_day_of_the_purchase_uses_its_cost() -> None:
+    """No exterior não há day trade: a venda do dia sai da compra do dia (caso exterior-003)."""
     entries = [trade(TODAY, "VOO", "buy", "2", "500.00", "USD")]
 
-    with pytest.raises(UnsupportedOperationError):
-        simulate(entries, trade(TODAY, "VOO", "sell", "1", "600.00", "USD"))
+    result = simulate(entries, trade(TODAY, "VOO", "sell", "1", "600.00", "USD"))
+
+    assert result.profit == Money(Decimal(100), Currency.USD)
+    assert (result.day_trade, result.quantity_left) == (False, Decimal(1))
 
 
 @pytest.mark.fiscal

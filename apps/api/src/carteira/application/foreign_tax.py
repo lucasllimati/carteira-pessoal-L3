@@ -7,8 +7,9 @@ da série e as datas saem.
 """
 
 import uuid
+from collections import defaultdict
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -18,11 +19,12 @@ from carteira.adapters.persistence.repositories import (
     LedgerRepository,
     TaxRepository,
 )
-from carteira.application.tax import load_tax_data
-from carteira.domain.ledger import CorporateEvent, LedgerEntry, Split, Trade
+from carteira.application.tax import CostGap, cost_gaps, load_tax_data
+from carteira.domain.ledger import CorporateEvent, LedgerEntry, Split, Trade, TradeSide
 from carteira.domain.market import UsdBuyRateProvider, UsdRateProvider
 from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.classes import AssetClass
+from carteira.domain.portfolio.position import replay
 from carteira.domain.tax.foreign import (
     FIRST_YEAR,
     FOREIGN_RATE,
@@ -72,6 +74,10 @@ class ForeignReport:
     # posição em 31/12 do ano anterior e do ano, para Bens e Direitos (caso exterior-002)
     holdings: tuple[ForeignHolding, ...] = ()
     classes: dict[str, AssetClass] = field(default_factory=dict)
+    # Vendas com o custo incompleto que mexem neste ano (caso custos-002).
+    gaps: list[CostGap] = field(default_factory=list)
+    # Há compra e venda do mesmo ativo no mesmo dia até o ano (caso exterior-003, dúvida 33).
+    same_day: bool = False
 
 
 def rate_pct(year: int) -> Decimal:
@@ -93,6 +99,28 @@ def _currency(entry: LedgerEntry) -> Currency | None:
     if isinstance(entry, CorporateEvent):
         return entry.currency
     return None
+
+
+def foreign_cost_gaps(entries: Sequence[LedgerEntry], year: int) -> list[CostGap]:
+    """Vendas com o custo incompleto que mexem na apuração de `year`: as do ano e, desde
+    2024, as de antes (a perda que segue). Das seguintes, só as que passaram do que havia:
+    a compra que falta pode ser de antes de 31/12, e a posição do ano está menor."""
+    sales = [step.sale for step in replay(entries, abroad=True) if step.sale is not None]
+    return [
+        gap
+        for gap in cost_gaps(sales)
+        if gap.day.year >= FIRST_YEAR and (gap.day.year <= year or gap.shortfall)
+    ]
+
+
+def sold_on_a_day_it_bought(entries: Sequence[LedgerEntry], year: int) -> bool:
+    """Algum ativo tem compra e venda no mesmo dia até o fim de `year`? A ordem dentro do
+    dia define o custo que chega às vendas seguintes, mesmo quando o dia é antigo."""
+    sides: defaultdict[tuple[date, str], set[TradeSide]] = defaultdict(set)
+    for entry in entries:
+        if isinstance(entry, Trade) and entry.trade_date.year <= year:
+            sides[(entry.trade_date, entry.ticker)].add(entry.side)
+    return any(len(found) > 1 for found in sides.values())
 
 
 def _years(days: Sequence[date], today: date) -> list[int]:
@@ -162,11 +190,12 @@ def foreign_tax_report(  # noqa: PLR0917 - repositórios e as duas cotações
                 row.pay_date, row.ticker, row.kind, Money(row.amount, Currency.USD), gross
             )
         )
+    gaps = foreign_cost_gaps(entries, year)
     days = [_day(e) for e in entries] + [p.pay_date for p in payments]
     years = _years(days, today)
     need_buy = any(p.gross is not None and p.gross.amount > p.received.amount for p in payments)
     if (sell is None and days) or (need_buy and buy is None):
-        return ForeignReport(year, years, None, RATES_OFF, skipped)
+        return ForeignReport(year, years, None, RATES_OFF, skipped, gaps=gaps)
     end = min(date(year, 12, 31), today)
     rates = (
         _rates(days, need_buy=need_buy, end=end, sell=sell, buy=buy)
@@ -177,6 +206,16 @@ def foreign_tax_report(  # noqa: PLR0917 - repositórios e as duas cotações
         computed = foreign_year(entries, payments, rates, year)
         holdings = foreign_holdings(entries, rates, year)
     except MissingRateError as error:
-        return ForeignReport(year, years, None, str(error), skipped)
-    classes = {h.ticker: data.classes[h.ticker] for h in holdings}
-    return ForeignReport(year, years, computed, None, skipped, holdings, classes)
+        return ForeignReport(year, years, None, str(error), skipped, gaps=gaps)
+    short = {gap.ticker for gap in gaps if gap.shortfall and gap.day.year >= year}
+    return ForeignReport(
+        year,
+        years,
+        computed,
+        None,
+        skipped,
+        tuple(replace(h, cost_pending=True) if h.ticker in short else h for h in holdings),
+        {h.ticker: data.classes[h.ticker] for h in holdings},
+        gaps,
+        sold_on_a_day_it_bought(entries, year),
+    )

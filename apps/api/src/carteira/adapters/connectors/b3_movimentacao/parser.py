@@ -23,6 +23,7 @@ O extrato traz tudo que entrou e saiu da custódia. Cada linha vai para o seu de
   Cessão de Direitos, Exercido, Não Exercido, Recibo de Subscrição (crédito) e
   Atualização (débito). O resto dessas linhas é contado como "Direitos e recibos de
   subscrição".
+- **Corretora** (coluna "Instituição", opcional): vai nas compras e vendas, só para informar.
 - **Ignorado e contado em `skipped`:** empréstimos, reembolsos, transferências de
   custódia e o que não for reconhecido.
 
@@ -42,6 +43,7 @@ from decimal import Decimal
 from openpyxl import load_workbook
 
 from carteira.adapters.connectors.base import (
+    INSTITUTION_COLUMN,
     FixedIncomeMovement,
     ParseError,
     ParseResult,
@@ -50,6 +52,7 @@ from carteira.adapters.connectors.base import (
     normalize_label,
     parse_date,
     parse_decimal,
+    read_broker,
 )
 from carteira.adapters.connectors.xlsx import (
     INVALID_FILE,
@@ -137,6 +140,7 @@ class _Row:
     quantity: Decimal | None
     price: Decimal | None
     value: Decimal | None
+    institution: str | None = None  # a corretora (coluna opcional)
 
 
 def parse_b3_movimentacao(content: bytes) -> ParseResult:
@@ -167,8 +171,9 @@ def _read_workbook(content: bytes, result: ParseResult) -> list[_Row]:
             result.errors.append(ParseError(1, f"Colunas da B3 ausentes: {', '.join(missing)}."))
             return []
         index = {key: header.index(normalize_label(label)) for key, label in COLUMNS.items()}
-        price_label = normalize_label(PRICE_COLUMN)
-        price_index = header.index(price_label) if price_label in header else None
+        for key, label in (("price", PRICE_COLUMN), ("institution", INSTITUTION_COLUMN)):
+            if normalize_label(label) in header:  # colunas opcionais
+                index[key] = header.index(normalize_label(label))
         rows: list[_Row] = []
         for line_number, row in enumerate(lines, start=2):
             reject_oversized(row)
@@ -184,7 +189,7 @@ def _read_workbook(content: bytes, result: ParseResult) -> list[_Row]:
                 )
                 break
             try:
-                rows.append(_to_row(line_number, row, index, price_index))
+                rows.append(_to_row(line_number, row, index))
             except (RowError, DomainError) as exc:
                 result.errors.append(ParseError(line_number, str(exc)))
         return rows
@@ -192,26 +197,26 @@ def _read_workbook(content: bytes, result: ParseResult) -> list[_Row]:
         workbook.close()
 
 
-def _to_row(
-    line: int, row: Sequence[object], index: dict[str, int], price_index: int | None
-) -> _Row:
-    def cell(position: int | None) -> object:
+def _to_row(line: int, row: Sequence[object], index: dict[str, int]) -> _Row:
+    def cell(key: str) -> object:
+        position = index.get(key)
         return row[position] if position is not None and position < len(row) else None
 
-    label = clean_cell_text(cell(index["movement"]))
-    product = clean_cell_text(cell(index["product"]))
+    label = clean_cell_text(cell("movement"))
+    product = clean_cell_text(cell("product"))
     code = product.split(" - ", 1)[0].strip().upper()
     return _Row(
         line=line,
-        credit=normalize_label(str(cell(index["direction"]) or "")) == _CREDIT,
-        day=parse_date(cell(index["date"])),
+        credit=normalize_label(str(cell("direction") or "")) == _CREDIT,
+        day=parse_date(cell("date")),
         movement=normalize_label(label).rstrip("/ "),
         label=label[:60] or "Sem tipo",
         product=product,
         ticker=code if _B3_CODE.fullmatch(code) else None,
-        quantity=_number(cell(index["quantity"])),
-        price=_number(cell(price_index)),
-        value=_number(cell(index["value"])),
+        quantity=_number(cell("quantity")),
+        price=_number(cell("price")),
+        value=_number(cell("value")),
+        institution=read_broker(cell("institution")),
     )
 
 
@@ -399,6 +404,7 @@ def _trade(row: _Row, side: TradeSide) -> Trade:
         quantity=_quantity(row),
         unit_price=Money(row.price, Currency.BRL),
         fees=Money.zero(Currency.BRL),
+        institution=row.institution,
     )
 
 

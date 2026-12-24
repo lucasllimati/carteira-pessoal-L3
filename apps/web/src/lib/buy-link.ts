@@ -4,6 +4,7 @@
  * quantidade, preço e moeda). A volta (`buyFromParams`) valida cada campo: nada da URL
  * vai cru para o formulário.
  */
+import type { TradeSide } from "./api";
 import type { CurrencyCode } from "./format";
 import { tickerFromParam } from "./missing-buy";
 
@@ -12,6 +13,9 @@ export type BuyPrefill = {
   quantity: string | null;
   unitPrice: string | null;
   currency: CurrencyCode | null;
+  /** Lançamento que falta no passado: a operação certa e a data em branco (a pessoa informa). */
+  side?: TradeSide;
+  date?: "";
 };
 
 // Números como a API manda ("12", "10.5"), com as casas que o formulário aceita.

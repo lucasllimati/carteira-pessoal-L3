@@ -131,6 +131,7 @@ describe("taxStory", () => {
       darf: "210.00",
       due_date: "2026-12-31",
       estimated: false,
+      uncertain: false,
       payment: null,
       status: "pending",
       ...over,
@@ -149,6 +150,15 @@ describe("taxStory", () => {
     );
     expect(story([late, late])).toBe(
       "2 DARFs venceram sem pagamento informado, R$ 80,00 sem multa e juros.",
+    );
+  });
+
+  it("o valor que pode mudar vem marcado", () => {
+    expect(story([month({ uncertain: true })])).toBe(
+      "Há um DARF de R$ 210,00 (a conferir) a pagar até 31/12/2026.",
+    );
+    expect(story([month({ uncertain: true, estimated: true })])).toContain(
+      "R$ 210,00 (estimado, a conferir)",
     );
   });
 

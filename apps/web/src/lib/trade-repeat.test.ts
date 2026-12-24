@@ -19,6 +19,8 @@ const trade = (id: string, trade_date: string, extra: Partial<TradeItem> = {}): 
   created_at: `${trade_date}T12:00:00Z`,
   edited_at: null,
   is_settlement_date: false,
+  institution: null,
+  accepts_shortfall: false,
   ...extra,
 });
 
@@ -32,7 +34,14 @@ describe("repeatValues", () => {
       unit_price: "",
       fees: "1,20",
       currency: "BRL",
+      institution: "",
     });
+  });
+
+  it("copia a corretora do lançamento repetido", () => {
+    const values = repeatValues(trade("a", "2026-11-10", { institution: "Avenue" }), "2026-12-13");
+
+    expect(values.institution).toBe("Avenue");
   });
 
   it("sem custos, o campo fica vazio; quantidade fracionária com vírgula", () => {

@@ -642,6 +642,10 @@ export type TradeItem = {
   edited_at: string | null;
   /** Data da liquidação (extrato de Movimentação), não do pregão: estimativa no imposto. */
   is_settlement_date: boolean;
+  /** Corretora ou banco (só para a pessoa se achar); `null` = não informada. */
+  institution: string | null;
+  /** Venda lançada mesmo maior que a posição, para corrigir depois. */
+  accepts_shortfall: boolean;
 };
 
 export type TradeInput = {
@@ -652,6 +656,10 @@ export type TradeInput = {
   unit_price: string;
   fees: string;
   currency: CurrencyCode;
+  /** Na edição, campo ausente mantém a corretora salva. */
+  institution?: string | null;
+  /** Grava mesmo com venda maior que a posição (a central cobra o que falta). */
+  accept_shortfall?: boolean;
 };
 
 export const listTrades = () => request<TradeItem[]>("/trades");
@@ -661,6 +669,7 @@ export type PortfolioIssueKind =
   | "cost_pending"
   | "zero_cost"
   | "ticker_change"
+  | "sale_shortfall"
   | "price_outlier"
   | "value_outlier"
   | "income_without_position"
@@ -678,7 +687,8 @@ export type PortfolioIssue = {
   currency: CurrencyCode | null;
   close: string | null;
   deviation: string | null;
-  /** Avisos de provento (ADR 0023): o provento, as datas, a quantidade gravada e a da carteira. */
+  /** Avisos de provento (ADR 0023): o provento, as datas, a quantidade gravada e a da carteira.
+   * Venda maior que a posição: `quantity` é a vendida e `held`, a que havia para vender. */
   income_id: string | null;
   pay_date: string | null;
   ex_date: string | null;
@@ -758,6 +768,8 @@ export type AssetHistoryRow = {
   code?: string | null;
   /** Negócio de nota de corretagem: os custos da nota são rateados pelo valor de cada operação. */
   note: AssetHistoryNote | null;
+  /** A corretora da compra ou venda. */
+  institution?: string | null;
 };
 export type AssetHistoryNote = {
   number: string;
@@ -770,6 +782,21 @@ export type AssetHistoryNote = {
 export const getAssetHistory = (ticker: string) =>
   request<AssetHistoryRow[]>(`/portfolio/assets/${encodeURIComponent(ticker)}/history`);
 export const createTrade = (input: TradeInput) => postJson<{ id: string }>("/trades", input);
+/** Lançamentos por pedido em "definir a corretora em lote" (o limite da API). */
+const BROKER_BATCH = 5000;
+/** A mesma corretora em vários lançamentos; devolve quantos mudaram. */
+export async function setTradesBroker(ids: string[], institution: string): Promise<number> {
+  let updated = 0;
+  for (let start = 0; start < ids.length; start += BROKER_BATCH) {
+    const part = await request<{ updated: number }>("/trades/institution", {
+      method: "PUT",
+      body: JSON.stringify({ trade_ids: ids.slice(start, start + BROKER_BATCH), institution }),
+      headers: { "Content-Type": "application/json" },
+    });
+    updated += part.updated;
+  }
+  return updated;
+}
 export const updateTrade = (id: string, input: TradeInput) =>
   request<{ id: string }>(`/trades/${encodeURIComponent(id)}`, {
     method: "PUT",
@@ -1594,7 +1621,10 @@ export type TaxMonth = {
   darf_code: string;
   due_date: string | null;
   estimated: boolean;
+  /** Alguma venda do mês está com o custo incompleto. */
   cost_pending: boolean;
+  /** O imposto pode mudar: custo incompleto neste mês ou num anterior que ele usa. */
+  uncertain: boolean;
   /** Mês isento com venda de unit: a Receita não tem posição oficial. */
   units_exempt: boolean;
   /** Tem day trade: conferir com a nota (mesma corretora e ordem dos negócios). */
@@ -1632,7 +1662,14 @@ export type TaxOutsideSale = {
   profit: string;
   reason: string;
   day_trade: boolean;
+  cost_pending: boolean;
 };
+
+/**
+ * Venda com o custo incompleto (caso fiscal custos-002). `shortfall`: passou do que havia em
+ * carteira (falta uma compra); `cost`: há ação recebida ou direito sem o custo informado.
+ */
+export type CostGap = { ticker: string; trade_date: string; kind: "shortfall" | "cost" };
 
 /** O de day trade só vem na resposta (o inicial informado ainda não tem campo). */
 export type TaxLosses = { comum: string; fii: string; day_trade?: string };
@@ -1649,6 +1686,7 @@ export type MonthlyTax = {
   today: string;
   /** Pagamentos informados de meses fora do relatório (para conferir ou desfazer). */
   payments_outside: { month: string; payment: DarfPayment }[];
+  cost_gaps: CostGap[];
 };
 
 /** Evento disparado quando um DARF é marcado como pago ou desfeito (o selo do menu relê). */
@@ -1742,6 +1780,8 @@ export type SaleSimulationTax = {
   unit_exempt: boolean;
   /** Alguma data pode ser a da liquidação (extrato), não a do pregão. */
   estimated: boolean;
+  /** O mês depende de uma venda com o custo incompleto. */
+  uncertain: boolean;
   /** Uma parte da venda ficou fora da conta do imposto (motivo em `tax_note`). */
   partial: boolean;
   /** DARF do mês inteiro, com a venda. */
@@ -1864,6 +1904,8 @@ export type Irpf = {
     reason: string;
   }[];
   months: TaxMonth[];
+  /** As que mexem neste ano: do ano, de antes e as seguintes em que falta uma compra. */
+  cost_gaps: CostGap[];
   losses_end: TaxLosses;
   withholding_left_end: string;
   /** JCP creditado (aprovação da B3) num ano e pago no outro: entra no ano do crédito. */
@@ -1968,6 +2010,7 @@ export type ForeignTax = {
   holdings: ForeignHolding[];
   codes_confirmed: boolean;
   skipped: { ticker: string; reason: string }[];
+  cost_gaps: CostGap[];
 };
 
 /** Exterior do ano (sem `year`, o ano anterior, a partir de 2024). */

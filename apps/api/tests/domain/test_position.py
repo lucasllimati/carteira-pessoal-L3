@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import date
 from decimal import Context, Decimal, localcontext
 
@@ -222,15 +223,160 @@ def test_day_trade_sale_larger_than_the_day_and_the_position_is_rejected() -> No
         build_portfolio([buy(D2, "PETR4", "10", "10.00"), sell(D2, "PETR4", "15", "11.00")])
 
 
-def test_day_trade_outside_reais_is_rejected() -> None:
-    usd = Money(Decimal("2"), Currency.USD)
+def usd(side: TradeSide, day: date, quantity: str, price: str, fees: str = "0") -> Trade:
+    return Trade(
+        day,
+        "AAPL",
+        side,
+        Decimal(quantity),
+        Money(Decimal(price), Currency.USD),
+        Money(Decimal(fees), Currency.USD),
+    )
+
+
+@pytest.mark.fiscal
+def test_same_day_abroad_sells_what_was_held_before_first() -> None:
+    """Caso exterior-003: a venda sai do que já havia, pelo preço médio de antes; a compra do
+    dia entra inteira na posição."""
     entries = [
-        Trade(D2, "AAPL", TradeSide.BUY, Decimal("1"), usd, Money.zero(Currency.USD)),
-        Trade(D2, "AAPL", TradeSide.SELL, Decimal("1"), usd, Money.zero(Currency.USD)),
+        usd(TradeSide.BUY, D1, "2", "100", "1"),
+        usd(TradeSide.BUY, D2, "1", "150"),
+        usd(TradeSide.SELL, D2, "1", "160", "1"),
     ]
 
-    with pytest.raises(UnsupportedOperationError):
+    state = build_portfolio(entries)
+
+    [sale] = state.realized
+    assert (sale.cost_basis.amount, sale.profit.amount) == (Decimal("100.5"), Decimal("58.5"))
+    assert not sale.day_trade
+    assert sale.shortfall == 0
+    position = state.positions["AAPL"]
+    assert (position.quantity, position.total_cost.amount) == (Decimal(2), Decimal("250.5"))
+    assert build_portfolio(list(reversed(entries))) == state  # a ordem do arquivo não muda nada
+
+
+@pytest.mark.fiscal
+def test_same_day_abroad_sells_the_day_purchases_at_their_average() -> None:
+    """Sem nada antes: vende as compras do dia pelo custo médio delas, e a sobra fica."""
+    entries = [
+        usd(TradeSide.BUY, D2, "3", "100", "1"),
+        usd(TradeSide.BUY, D2, "1", "120", "1"),
+        usd(TradeSide.SELL, D2, "1", "130"),
+        usd(TradeSide.SELL, D2, "1", "110"),
+    ]
+
+    state = build_portfolio(entries)
+
+    # (300 + 1 + 120 + 1) / 4 = 105,50 por ação.
+    assert [sale.cost_basis.amount for sale in state.realized] == [Decimal("105.5")] * 2
+    assert sum(sale.profit.amount for sale in state.realized) == Decimal(29)
+    position = state.positions["AAPL"]
+    assert (position.quantity, position.total_cost.amount) == (Decimal(2), Decimal(211))
+
+
+@pytest.mark.fiscal
+def test_same_day_abroad_takes_the_rest_from_the_day_purchases() -> None:
+    state = build_portfolio(
+        [
+            usd(TradeSide.BUY, D1, "1", "100"),
+            usd(TradeSide.BUY, D2, "4", "150"),
+            usd(TradeSide.SELL, D2, "3", "160"),
+        ]
+    )
+
+    [sale] = state.realized
+    assert sale.cost_basis.amount == Decimal(400)  # 100 da antiga + 2 das do dia
+    position = state.positions["AAPL"]
+    assert (position.quantity, position.total_cost.amount) == (Decimal(2), Decimal(300))
+
+
+@pytest.mark.fiscal
+def test_a_foreign_ledger_in_reais_follows_the_same_rule() -> None:
+    """O imposto do exterior refaz o ledger convertido em reais: tem de casar passo a passo
+    com o de dólar, e nunca virar day trade da B3."""
+    in_reais = [
+        buy(D1, "AAPL", "1", "500"),
+        buy(D2, "AAPL", "4", "750"),
+        sell(D2, "AAPL", "3", "800"),
+    ]
+
+    steps = [step for step in replay(in_reais, abroad=True) if step.sales]
+
+    [sale] = [sale for step in steps for sale in step.sales]
+    assert (sale.day_trade, sale.cost_basis.amount) == (False, Decimal(2000))
+    [after] = positions_at(in_reais, [D2], abroad=True)
+    assert after["AAPL"].total_cost.amount == Decimal(1500)
+    assert [s.day_trade for step in replay(in_reais) for s in step.sales] == [True]
+
+
+def test_same_day_abroad_sale_larger_than_everything_is_rejected() -> None:
+    entries = [
+        usd(TradeSide.BUY, D1, "1", "100"),
+        usd(TradeSide.BUY, D2, "1", "100"),
+        usd(TradeSide.SELL, D2, "3", "100"),
+    ]
+
+    with pytest.raises(InsufficientPositionError) as caught:
         build_portfolio(entries)
+
+    assert (caught.value.requested, caught.value.held) == (Decimal(3), Decimal(2))
+
+    accepted = [*entries[:2], replace(entries[2], accepts_shortfall=True)]
+    state = build_portfolio(accepted)
+    [sale] = state.realized
+    assert (sale.shortfall, sale.cost_basis.amount) == (Decimal(1), Decimal(200))
+    assert sale.cost_pending
+    assert "AAPL" not in state.positions
+
+
+def test_an_accepted_sale_larger_than_the_position_closes_it_and_says_what_is_missing() -> None:
+    oversold = replace(sell(D3, "PETR4", "15", "20.00", "1.00"), accepts_shortfall=True)
+    entries = [buy(D1, "PETR4", "10", "10.00"), oversold]
+
+    state = build_portfolio(entries)
+
+    [sale] = state.realized
+    assert sale.quantity == Decimal(15)
+    assert sale.shortfall == Decimal(5)
+    assert sale.cost_pending  # o custo é só o das 10 que havia
+    assert sale.cost_basis == brl("100.00")
+    assert sale.proceeds == brl("299.00")
+    assert state.positions == {}
+
+    # Lançada a compra que faltava, a conta se acerta sozinha.
+    fixed = build_portfolio([*entries, buy(D2, "PETR4", "5", "12.00")])
+    [sale] = fixed.realized
+    assert (sale.shortfall, sale.cost_pending) == (Decimal(0), False)
+    assert sale.cost_basis == brl("160.00")
+
+
+def test_an_accepted_sale_without_any_position_has_no_cost() -> None:
+    state = build_portfolio([replace(sell(D1, "PETR4", "2", "20.00"), accepts_shortfall=True)])
+
+    [sale] = state.realized
+    assert (sale.shortfall, sale.cost_basis) == (Decimal(2), brl("0"))
+    assert sale.cost_pending
+
+
+def test_an_accepted_sale_in_a_day_trade_only_misses_the_leftover() -> None:
+    state = build_portfolio(
+        [
+            buy(D2, "PETR4", "10", "10.00"),
+            replace(sell(D2, "PETR4", "15", "11.00"), accepts_shortfall=True),
+        ]
+    )
+
+    assert [(s.day_trade, s.quantity, s.shortfall) for s in state.realized] == [
+        (True, Decimal(10), Decimal(0)),
+        (False, Decimal(5), Decimal(5)),
+    ]
+
+
+def test_accepting_does_not_forgive_another_sale() -> None:
+    accepted = replace(sell(D2, "PETR4", "15", "20.00"), accepts_shortfall=True)
+
+    with pytest.raises(InsufficientPositionError):
+        build_portfolio([buy(D1, "PETR4", "10", "10.00"), accepted, sell(D3, "PETR4", "1", "20")])
 
 
 def test_day_trade_in_mixed_currencies_is_rejected() -> None:
@@ -243,7 +389,7 @@ def test_day_trade_in_mixed_currencies_is_rejected() -> None:
         fees=Money(Decimal("0"), Currency.USD),
     )
 
-    with pytest.raises(UnsupportedOperationError):
+    with pytest.raises(UnsupportedOperationError, match="moedas diferentes: confira a moeda"):
         build_portfolio([buy(D2, "PETR4", "10", "10.00"), usd_sell])
 
 

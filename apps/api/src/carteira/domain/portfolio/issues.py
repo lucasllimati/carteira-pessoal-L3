@@ -20,20 +20,22 @@
   posição dos 45 dias até o pagamento (no começo, depois de cada lançamento do ativo e no
   pagamento), para uma compra ou venda entre a data com e o pagamento não virar ruído.
   Num papel da B3, a fração de uma bonificação fora de um dos lados (52 e 52,1) não conta.
-
-Venda maior que a posição não chega aqui: o ledger recusa na hora de gravar.
+  Direito ou recibo de subscrição sem nenhum movimento guardado (o extrato não trouxe) não
+  vira aviso: o próprio pagamento mostra que a pessoa o tinha, e ele fica fora do ledger.
+- **Venda maior que a posição:** a que a pessoa aceitou lançar para corrigir depois
+  (`Trade.accepts_shortfall`) e ainda não fecha. As outras o ledger recusa ao gravar.
 """
 
 import uuid
 from bisect import bisect_right
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import ROUND_HALF_EVEN, Decimal
 from enum import StrEnum
 from statistics import median_low
 
-from carteira.domain.asset_group import code_parts
+from carteira.domain.asset_group import code_parts, is_rights_code
 from carteira.domain.ledger import (
     CorporateEvent,
     LedgerEntry,
@@ -41,7 +43,7 @@ from carteira.domain.ledger import (
     Trade,
 )
 from carteira.domain.money import Currency, Money
-from carteira.domain.portfolio.position import build_portfolio, quantities_at
+from carteira.domain.portfolio.position import build_portfolio, quantities_at, replay
 from carteira.domain.portfolio.rights import Conversion, RightsMove, rights_held_at
 
 # Acima disso (para mais ou para menos) o preço parece errado: digitação, preço do
@@ -60,6 +62,7 @@ class IssueKind(StrEnum):
     COST_PENDING = "cost_pending"
     ZERO_COST = "zero_cost"
     TICKER_CHANGE = "ticker_change"
+    SALE_SHORTFALL = "sale_shortfall"
     PRICE_OUTLIER = "price_outlier"
     VALUE_OUTLIER = "value_outlier"
     INCOME_WITHOUT_POSITION = "income_without_position"
@@ -67,7 +70,8 @@ class IssueKind(StrEnum):
 
 
 # Avisos que a pessoa pode confirmar ("está certo assim"): os que apontam uma negociação ou
-# um provento. Custo a informar, custo zero e troca de código se resolvem lançando o que falta.
+# um provento. Custo a informar, custo zero, troca de código e venda maior que a posição se
+# resolvem lançando o que falta.
 CONFIRMABLE = frozenset(
     {
         IssueKind.PRICE_OUTLIER,
@@ -90,9 +94,11 @@ class Issue:
     deviation: Decimal | None = None  # % do preço lançado acima (+) ou abaixo do fechamento
     pay_date: date | None = None  # provento: pagamento
     ex_date: date | None = None  # provento: data com
-    # Provento: a quantidade gravada (do extrato ou a última); valor fora do padrão: a do negócio.
+    # Provento: a quantidade gravada (do extrato ou a última); valor fora do padrão e venda
+    # maior que a posição: a do negócio.
     quantity: Decimal | None = None
-    held: Decimal | None = None  # provento: a posição do ledger na data comparada
+    # Provento: a posição do ledger na data comparada; venda maior: o que havia para vender.
+    held: Decimal | None = None
 
 
 def position_issues(entries: Iterable[LedgerEntry]) -> list[Issue]:
@@ -130,6 +136,36 @@ def position_issues(entries: Iterable[LedgerEntry]) -> list[Issue]:
         else:
             issues.append(Issue(IssueKind.ZERO_COST, ticker))
     return issues
+
+
+def sale_shortfalls[K](
+    trades: Sequence[tuple[K, Trade]], events: Iterable[LedgerEntry]
+) -> list[tuple[K, Issue]]:
+    """Vendas aceitas maiores que a posição e que ainda não fecham, com o que havia no dia.
+
+    `trades` na ordem do ledger; `events`, os eventos corporativos dos mesmos ativos."""
+    tickers = {trade.ticker for _, trade in trades if trade.accepts_shortfall}
+    if not tickers:
+        return []
+    mine = [(key, trade) for key, trade in trades if trade.ticker in tickers]
+    keys = {id(trade): key for key, trade in mine}
+    entries = [*(trade for _, trade in mine), *(e for e in events if e.ticker in tickers)]
+    found: list[tuple[K, Issue]] = []
+    for step in replay(entries):
+        missing = sum((sale.shortfall for sale in step.sales), Decimal(0))
+        trade = step.entry
+        if missing <= 0 or not isinstance(trade, Trade):
+            continue
+        issue = Issue(
+            IssueKind.SALE_SHORTFALL,
+            trade.ticker,
+            trade_date=trade.trade_date,
+            price=trade.unit_price,
+            quantity=trade.quantity,
+            held=trade.quantity - missing,
+        )
+        found.append((keys[id(trade)], issue))
+    return found
 
 
 def price_outliers[K](
@@ -258,14 +294,9 @@ def income_issues(
             parts = code_parts(code)
             if root is not None and parts is not None and parts[0] == root[0]:
                 days.add(conversion.day)
-    wanted: list[tuple[IncomeCheck, list[date]]] = []
-    for row in rows:
-        if row.per_share and row.ex_date is not None:
-            wanted.append((row, [row.ex_date]))
-        elif row.imported and row.quantity is not None:
-            known = rights_days.get(row.ticker)
-            entry_days = sorted(known) if known is not None else days_of.get(row.ticker, [])
-            wanted.append((row, _check_days(row, entry_days)))
+    wanted = [
+        (row, compared) for row in rows if (compared := _compared_days(row, days_of, rights_days))
+    ]
     if not wanted:
         return []
     pairs = {(row.ticker, day) for row, row_days in wanted for day in row_days}
@@ -311,6 +342,23 @@ def _entry_days(ledger: Sequence[LedgerEntry]) -> dict[str, list[date]]:
     for entry in ledger:
         days.setdefault(entry.ticker, set()).add(_day(entry))
     return {ticker: sorted(found) for ticker, found in days.items()}
+
+
+def _compared_days(
+    row: IncomeCheck,
+    days_of: Mapping[str, Sequence[date]],
+    rights_days: Mapping[str, Collection[date]],
+) -> list[date]:
+    """Os dias em que a quantidade paga é comparada com a da carteira; vazio = não confere."""
+    if row.per_share and row.ex_date is not None:
+        return [row.ex_date]
+    if not row.imported or row.quantity is None:
+        return []
+    known = rights_days.get(row.ticker)
+    if known is None and row.ticker not in days_of and is_rights_code(row.ticker):
+        return []  # nenhum movimento do recibo guardado: nada com que comparar
+    entry_days = sorted(known) if known is not None else days_of.get(row.ticker, [])
+    return _check_days(row, entry_days)
 
 
 def _check_days(row: IncomeCheck, entry_days: Sequence[date]) -> list[date]:

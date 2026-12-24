@@ -6,6 +6,7 @@ import { useDarfAttention } from "@/components/darf-attention";
 import { LoadError } from "@/components/load-error";
 import { useResource } from "@/components/use-resource";
 import { buildAgenda, isIncoming, nextDays } from "@/lib/agenda";
+import { TO_CHECK } from "@/lib/cost-gaps";
 import { todayIso } from "@/lib/forms";
 import { formatMoney } from "@/lib/format";
 
@@ -71,7 +72,12 @@ export function NextDaysCard({ hidden }: { hidden: boolean }) {
                 {isIncoming(item) && <span className="sr-only">a receber </span>}
                 {isIncoming(item) ? "+" : ""}
                 {formatMoney(item.amount, item.currency, hidden)}
-                {item.estimated && <span className="text-muted"> (estimado)</span>}
+                {item.estimated && (
+                  <span className="text-muted">
+                    {" "}
+                    ({item.kind === "darf" ? TO_CHECK : "estimado"})
+                  </span>
+                )}
               </span>
             </li>
           ))}

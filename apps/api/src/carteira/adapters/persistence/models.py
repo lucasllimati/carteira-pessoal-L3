@@ -249,6 +249,9 @@ class TradeRow(_Timestamps, Base):
         CheckConstraint("fees >= 0", name="fees_not_negative"),
         CheckConstraint("side IN ('buy', 'sell')", name="side_valid"),
         CheckConstraint("currency IN ('BRL', 'USD')", name="currency_valid"),
+        CheckConstraint(
+            "side = 'sell' OR NOT is_shortfall_accepted", name="shortfall_only_on_sales"
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
@@ -269,6 +272,10 @@ class TradeRow(_Timestamps, Base):
     # Data da liquidação (extrato de Movimentação), não do pregão: o mês do IR fica como
     # estimativa até outra fonte (Excel de Negociação, modelo, lançamento) trazer o pregão.
     is_settlement_date: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    # Corretora ou banco da operação: digitado ou da coluna "Instituição" da B3.
+    institution: Mapped[str | None] = mapped_column(String(80))
+    # Venda que a pessoa lançou mesmo maior que a posição, para corrigir depois.
+    is_shortfall_accepted: Mapped[bool] = mapped_column(Boolean, server_default="false")
     # Linha do arquivo corrigida pela pessoa (mantém `import_id` e `dedupe_key`).
     edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 

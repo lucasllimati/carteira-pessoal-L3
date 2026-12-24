@@ -260,8 +260,8 @@ function LastImport({ result, onRestore }: { result: ImportResult; onRestore?: (
           <p>
             {result.already_imported ? (
               <>
-                <span className="font-semibold">Este arquivo já tinha sido importado.</span> Nada
-                mudou.
+                <span className="font-semibold">Este arquivo já tinha sido importado.</span>{" "}
+                {result.notes.length > 0 ? "Nenhum item novo." : "Nada mudou."}
               </>
             ) : (
               <>
