@@ -49,6 +49,10 @@ Registro curto do que foi implementado, para você saber o que esperar. O detalh
 | R4 | Teste que garante o anti-CSRF em toda rota que altera dados | `tests/test_csrf_coverage.py` lê o OpenAPI do app e reprova qualquer POST, PUT, PATCH ou DELETE sem o header `x-carteira-client`; a lista de isenções nasce vazia (as 130 rotas de hoje passam) | PR do R4 e R12 |
 | R12 | Lista de senhas comuns | O cadastro e a troca de senha recusam as 10 mil senhas mais usadas (lista offline do SecLists, licença MIT), também com números, símbolos e espaços no meio ("Dragon-2026-2026"); frases com várias palavras passam. Nada sai do computador | PR do R4 e R12 |
 | D6 | O mesmo número com vários nomes | O custo (o que você pagou pelo que ainda tem) agora é **"Valor aplicado (custo)"** na Visão geral, Posições, Análise, Ativo, Resultado, Cadastro e Família; "Investido hoje" ficou só para o valor de hoje. Um teste falha se um nome antigo voltar; o vocabulário está em `docs/architecture/textos-da-interface.md` | PR do D6 |
+| D1 | Média de proventos por mês | Divide pelos meses fechados desde o primeiro provento (no máximo 12), e a tela diz "5 de 12 meses". "Proventos cobrem" e a meta de renda passiva usam o mesmo número. O número mágico não muda (decisão D5) | PR do D1 a D4 |
+| D2 | Estimado dentro do recebido | "dos quais R$ X estimados" em Proventos, na Visão geral e na visão da família | PR do D1 a D4 |
+| D3 | Estorno no cartão virava receita | O que entra no cartão sem categoria não é receita: fica fora da conta e o Resumo de Finanças e o Fechamento avisam o que fazer. **Diferente da sugestão:** não abate o gasto sozinho, porque pode ser o pagamento da fatura | PR do D1 a D4 |
+| D4 | Saldo projetado contava o mês em dobro | No mês em curso entra só o que falta para as médias ou o que se sabe que ainda vem, o maior | PR do D1 a D4 |
 | E4a | Privacidade neste navegador | Em Conta, o cartão **Privacidade neste navegador**: "Abrir sempre com os valores ocultos" (uma vez por abertura; o olho revela e fica revelado até a próxima) e "Sair sozinho depois de ficar parado" (nunca, 5, 15, 30 min ou 1 h; padrão nunca). A saída encerra a sessão no servidor e a tela de entrada diz uma vez "Você saiu da conta por ficar um tempo sem usar o app". Computador suspenso conta como parado e o primeiro toque ao acordar não salva a sessão; outra aba em uso mantém a sessão. Só neste navegador, por pessoa (chave com resumo do e-mail), nada vai ao servidor. **Falta (E4b):** lista "Aparelhos conectados" com último uso e a sessão que renova em vez dos 30 dias fixos (R3), que precisam de colunas novas, migração e o `security-auditor`. | PR do E4a |
 | E5 | Convite que ensina | Mensagem pronta no runbook do convite (senha de 12+ caracteres, proteger a conta, instalar no celular) e cartão **Instalar no celular** em Conta (iPhone, Android e computador; avisa se a tela foi aberta sem https). **Falta você:** mandar a mensagem com o link, e ter o endereço https (M6) para o celular instalar | PR do E5, E9 e E10 |
 | E7 | Listas de "o que comprar" sem viés e com o limite por ativo | Oportunidades: etiquetas do preço médio em cinza ("abaixo do que você pagou"), o preço médio não ordena a lista (abaixo do teto primeiro, do mais folgado ao mais apertado) e aviso para quem já passou do limite por ativo. "Comprar para rebalancear" (Análise e Visão geral) e o **plano de aporte** deixam de fora quem passou do limite por ativo e dizem quem. As três listas terminam com "Não é recomendação de compra". **Limite conhecido:** o limite não corta quanto um ativo abaixo dele recebe (o aporte pode levá-lo além); se você quiser, dá para limitar o aporte ao que cabe até o limite | #502 (web) e PR do plano de aporte |
@@ -58,17 +62,63 @@ Registro curto do que foi implementado, para você saber o que esperar. O detalh
 
 ## Pedidos de 2026-12-24, uma entrega por vez
 
-A ordem combinada. Cada linha vira um PR; o que já saiu aponta para ele.
+A ordem única: os seus pedidos (N1 a N7) e o que falta das [novas ideias](2026-12-24-novas-ideias.md). Cada linha vira um PR (as ideias maiores, um por ideia).
 
-| # | Entrega | O que muda | Status |
+| Ordem | Entrega | O que muda | Status |
 | --- | --- | --- | --- |
-| N1 | Novo lançamento | "Venda" em vermelho; corretora em cada compra e venda, com filtro e preenchimento em lote; compra e venda no mesmo dia em dólar; venda maior que a posição gravada para corrigir depois; fim do aviso falso de recibo de subscrição sem movimento guardado | #514 |
-| N2 | Buscar eventos | Desdobramentos, grupamentos e bonificações buscados na B3 e no Yahoo, com um clique para lançar o que falta | neste PR |
-| N3 | Posições por classe | Uma caixa por classe, que se arrasta para mudar de ordem, com a lista ordenável por qualquer coluna (preço médio, preço atual, variação, % na carteira e na classe, meta, corretora e o gráfico pequeno dos últimos 30 dias) | na fila |
-| N4 | Dados dos FIIs | P/VP, valor patrimonial, vacância, último rendimento, dividend yield e yield on cost | na fila |
-| N5 | Aparelhos conectados | Ver onde a conta está aberta e encerrar um aparelho (itens E4b e R3 da revisão) | na fila |
-| N6 | Tesouro Selic com taxa | "Selic + 0,16%" como indexador próprio; hoje use "Sem projeção" e a taxa combinada | na fila |
-| N7 | Proventos do exterior | O mesmo fluxo dos nacionais para Apple, Microsoft, SGOV, IVV e outros: a busca automática hoje só olha ativos em reais. A retenção de imposto lá fora precisa de fonte antes de entrar na conta | na fila |
+| 1 | N1 Novo lançamento | "Venda" em vermelho; corretora em cada compra e venda, com filtro e preenchimento em lote; compra e venda no mesmo dia em dólar; venda maior que a posição gravada para corrigir depois; fim do aviso falso de recibo de subscrição sem movimento guardado | #514 e #516 |
+| 2 | N2 Buscar eventos | Desdobramentos, grupamentos e bonificações buscados na B3 e no Yahoo, com um clique para lançar o que falta | #518 |
+| 3 | Números que não batem | D1 a D4 da revisão (ver a tabela acima) | PR do D1 a D4 |
+| 4 | N3 Posições por classe | Uma caixa por classe, que se arrasta para mudar de ordem, com a lista ordenável por qualquer coluna (preço médio, preço atual, variação, % na carteira e na classe, meta, corretora e o gráfico pequeno dos últimos 30 dias). Junto, D5: uma base só para os pesos | próxima |
+| 5 | N4 Dados dos FIIs | P/VP, valor patrimonial, vacância, último rendimento, dividend yield e yield on cost | na fila |
+| 6 | D7 e D8 | Uma regra para "exterior" e um "aporte do mês" igual em todas as telas | na fila |
+| 7 | Modo de produção | B1 da revisão: runbook e comando para rodar com `next build`/`next start` e a API sem `--reload` | na fila |
+| 8 | N5 Aparelhos conectados | Ver onde a conta está aberta e encerrar um aparelho; a sessão renova com o uso (E4b e R3) | começado |
+| 9 | N6 Tesouro Selic com taxa | "Selic + 0,16%" como indexador próprio; hoje use "Sem projeção" e a taxa combinada | na fila |
+| 10 | N7 Proventos do exterior | O mesmo fluxo dos nacionais para Apple, Microsoft, SGOV, IVV e outros: a busca automática hoje só olha ativos em reais. A retenção de imposto lá fora precisa de fonte antes de entrar na conta | na fila |
+| 11 | P2 Importar a partir de uma data | Escolher a data de corte ao enviar o arquivo e ver o que ficou de fora | na fila |
+| 12 | Ideias pequenas de investimentos | A1, A2, A6, A7, A9 e A11 | na fila |
+| 13 | Ideias pequenas de gastos | B1, B4, B6, B8, B9, C4 e C6 | na fila |
+| 14 | Ideias maiores | A3, A4, A5, A10, B2, B3, B5, B7, B10, C1, C2, C3, C5, C7, D2 e D4 | na fila |
+
+## Novas ideias de 2026-12-24: o que já existe e o que falta
+
+Cada ideia de [`2026-12-24-novas-ideias.md`](2026-12-24-novas-ideias.md) foi conferida no código em 2026-12-24. Os códigos são os daquele documento (não confundir com as decisões D1 a D5 nem com os itens da revisão). "Ordem" é a da tabela acima.
+
+| Ideia | Situação | O que há hoje | O que falta | Ordem |
+| --- | --- | --- | --- | --- |
+| A1 Simular uma venda | existe | "Simular venda" em Posições: ganho, IR, isenção, prejuízo usado e peso depois | O botão na página do ativo e o peso sobre a carteira inteira | 12 |
+| A2 Quanto cabe na isenção | existe | "Ainda cabem R$ X" em Imposto | Mostrar na Visão geral e no simulador | 12 |
+| A3 Prejuízo que pode ser usado | falta | O prejuízo a compensar por categoria | A lista das posições no negativo e o efeito no IR; `tax-validator` | 14 |
+| A4 Quanto custa a carteira | em parte | Corretagem e taxas somadas em Vendas | Custódia, taxa de administração informada, IOF e o % do patrimônio | 14 |
+| A5 E se eu não tivesse vendido | falta | O resultado de cada venda | O valor de hoje das cotas vendidas e os proventos perdidos | 14 |
+| A6 Escada de vencimentos | em parte | Tabela por faixa de prazo em Renda fixa | Barras por ano e por indexador | 12 |
+| A7 Comparador de renda fixa | falta | IR regressivo e isenção já no cálculo (ADR 0027) | A tela que compara pelo prazo | 12 |
+| A8 Previdência | falta | Nada | Fonte legal com vigência para o limite e as tabelas | espera fonte |
+| A9 Bola de neve | em parte | Aportes e proventos por ano, lado a lado | Quanto do aporte veio de provento, e a curva | 12 |
+| A10 Carteira de referência | falta | Comparação com índices | Definir a carteira teórica e comparar | 14 |
+| A11 Lembrete de rebalancear | em parte | Metas e o peso atual | O aviso por distância da meta e a cada N meses | 12 |
+| B1 Quanto gastar por dia | falta | Recorrentes, faturas e plano de aporte | A conta e o cartão | 13 |
+| B2 Dívidas e financiamentos | falta | Nada | Modelo, migração e ADR | 14 |
+| B3 Cofrinho dos gastos do ano | em parte | Objetivos e previsões a cada N meses | Quanto guardar por mês para cada previsão | 14 |
+| B4 Assinatura mais cara ou repetida | falta | "Gastos que voltam" | Os avisos e a soma de tarifas e IOF do ano | 13 |
+| B5 Inflação pessoal | falta | Gasto por categoria e o IPCA de 12 meses | A comparação | 14 |
+| B6 Estilo de vida | em parte | Receita e gasto no Relatório anual | A comparação de 12 a 24 meses e o aviso | 13 |
+| B7 Cashback e milhas | falta | Nada | Modelo e tela | 14 |
+| B8 Preço em horas de trabalho | falta | Nada | A opção, desligada por padrão | 13 |
+| B9 Desafios do mês | em parte | Orçamento por categoria com aviso | O desafio e o resultado no Fechamento | 13 |
+| B10 Para onde vai a sobra | em parte | Sobra, reserva, metas e plano de aporte em telas separadas | A ordem sugerida num lugar só | 14 |
+| C1 Chance de bater a meta | falta | Simulador de um número só | A simulação e a faixa de 10% a 90% | 14 |
+| C2 Projeção em faixa | em parte | Simulador com cenários | O gráfico em leque | 14 |
+| C3 Nota da saúde financeira | falta | Reserva em meses, taxa de poupança e cobertura | A nota com os critérios abertos | 14 |
+| C4 Mapa de calor | em parte | Calendário do mês | Por dia da semana, em vários meses | 13 |
+| C5 Gasto fora do padrão | falta | O aviso parecido dos ativos | O mesmo em Finanças, com "está certo" | 14 |
+| C6 Ano contra ano | em parte | Relatório anual e o mês anterior | O mesmo mês do ano passado, por categoria | 13 |
+| C7 Pergunta livre | em parte | Filtros em cada tela | Filtros salvos e CSV de Finanças | 14 |
+| D1 Calendário do ano | em parte | Agenda de 60 dias, com arquivo | Datas oficiais do ano, com fonte | espera fonte |
+| D2 Lista para o IRPF | em parte | Conferência do ano e pacote do contador | No pacote: exterior, aluguel, prejuízo a compensar e IRRF que sobrou; a lista do que falta | 14 |
+| D3 Relatório para a família | em parte | Visão compartilhada | A página do mês; as metas ficaram fora pelo ADR 0018 | espera a sua decisão |
+| D4 Revisão do trimestre | falta | Resumo da semana e Fechamento do mês | A tela guiada | 14 |
 
 ## Computador e conta que vão servir o app (pré-voo de segurança)
 

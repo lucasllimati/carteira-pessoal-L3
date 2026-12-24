@@ -113,9 +113,9 @@ Pedido do dono em 2026-12-11, para refinar o número mágico e as metas por ativ
 
 ## O que falta
 
-**Sem depender do dono** (conferido em 2026-12-24): a [revisão de 2026-12-23](plans/2026-12-23-revisao-geral.md) segue aberta. Já saíram E1, E4a, E5 a E10, D6, B4, R1, R4 e R12. Faltam, em ordem sugerida:
+**Sem depender do dono** (conferido em 2026-12-24): a [revisão de 2026-12-23](plans/2026-12-23-revisao-geral.md) segue aberta. Já saíram E1, E4a, E5 a E10, D1 a D4, D6, B4, R1, R4 e R12. A ordem única, com os pedidos do dono, está nas [pendências](plans/2026-12-07-pendencias.md). Faltam, em ordem sugerida:
 
-1. Números: D1 a D4 (média de proventos ainda divide por 12, estimado contado como recebido, estorno sem categoria vira receita, saldo projetado do mês corrente em dobro), depois D5, D7 e D8 (uma base para pesos, "exterior" e "aporte do mês") e o resto até D19.
+1. Números: D5, D7 e D8 (uma base para pesos, "exterior" e "aporte do mês") e o resto até D19.
 2. Ida para a web: B1 (modo de produção e runbook; hoje só existe o modo de desenvolvimento), E4b/R3 (sessão que renova e "Aparelhos conectados") e R2, R5 a R14.
 3. Pedido do dono: P2 (importar a partir de uma data).
 4. Telas: T1 a T16. Técnica: O1 a O7.
