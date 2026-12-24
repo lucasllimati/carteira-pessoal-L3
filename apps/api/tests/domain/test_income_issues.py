@@ -1,6 +1,7 @@
 """Avisos de provento na central (ADR 0023): por cota sem cotas e extrato que não bate."""
 
 import uuid
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 
@@ -68,6 +69,31 @@ def test_file_quantity_that_differs_from_the_ex_date_is_flagged() -> None:
     [(row_id, issue)] = income_issues(LEDGER, [row])
     assert (row_id, issue.kind) == (row.id, IssueKind.INCOME_QUANTITY_MISMATCH)
     assert (issue.quantity, issue.held) == (Decimal(1000), Decimal(100))
+
+
+FRACTION = [*LEDGER, buy(date(2026, 2, 2), "0.1")]  # sobra de bonificação, leiloada depois
+
+
+def test_a_fraction_left_out_of_the_payment_is_fine() -> None:
+    """O extrato pode pagar só pelas inteiras (100) ou pela fração também (100,1)."""
+    for ex_date in (date(2026, 8, 31), None):
+        assert income_issues(FRACTION, [check(ex_date=ex_date)]) == []
+        paid = check(ex_date=ex_date, quantity=Decimal("100.1"))
+        assert income_issues(LEDGER, [paid]) == []
+
+
+def test_a_whole_share_of_difference_is_still_flagged() -> None:
+    day = date(2026, 8, 31)
+    for quantity in ("101", "99", "99.9", "100.2"):
+        found = income_issues(FRACTION, [check(ex_date=day, quantity=Decimal(quantity))])
+        assert [issue.kind for _, issue in found] == [IssueKind.INCOME_QUANTITY_MISMATCH]
+
+
+def test_less_than_one_share_or_foreign_fractions_must_match() -> None:
+    half = [buy(date(2026, 1, 10), "0.5")]
+    assert income_issues(half, [check(quantity=Decimal(0))]) != []
+    foreign = [replace(entry, ticker="VOO") for entry in FRACTION]
+    assert income_issues(foreign, [check(ticker="VOO")]) != []
 
 
 def test_without_ex_date_a_trade_between_ex_date_and_payment_is_not_noise() -> None:

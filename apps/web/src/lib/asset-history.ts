@@ -37,11 +37,22 @@ export function historySourceText(row: AssetHistoryRow): string {
   return SOURCE[row.source];
 }
 
-/** Provento cuja quantidade gravada difere da que a carteira tinha na data comparada. */
+/**
+ * Provento cuja quantidade gravada difere da que a carteira tinha na data comparada. Como na
+ * API (`issues.py`), em reais a fração de uma bonificação fora de um dos lados não conta.
+ */
 export function incomeMismatch(row: AssetHistoryRow): boolean {
-  return (
-    row.kind === "income" && row.quantity !== null && Number(row.quantity) !== Number(row.held)
-  );
+  if (row.kind !== "income" || row.quantity === null) return false;
+  const paid = Number(row.quantity);
+  const held = Number(row.held);
+  if (paid === held) return false;
+  const whole = Math.trunc(held);
+  const onlyFraction =
+    row.currency === "BRL" &&
+    whole > 0 &&
+    Math.trunc(paid) === whole &&
+    (paid === whole || held === whole);
+  return !onlyFraction;
 }
 
 /** Como a linha se chama no "Editar": "compra", "venda", "provento", "desdobramento"... */
