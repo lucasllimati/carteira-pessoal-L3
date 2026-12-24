@@ -7,14 +7,21 @@
   mês seguinte (`FII_PAY_DAYS`), empresas em até alguns meses (`PAY_DAYS`). Cada pagamento
   cobre um estimado só; dois no mesmo dia (dividendo e JCP) contam como um, porque o
   histórico por ação soma os dois.
+- `withheld_abroad`: o imposto que os EUA retêm do dividendo em dólar (30%, regra
+  `US_DIVIDEND_WITHHOLDING`), para estimar o que caiu na conta. Em reais, zero. É uma
+  aproximação para todo ativo em dólar: o fundo de títulos do governo americano pode ter
+  parte isenta (§ 871(k)) e a empresa de outro país segue a regra de lá (dúvida 34).
 """
 
 from bisect import bisect_left, bisect_right
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
+from decimal import Decimal
 
 from carteira.domain.income import IncomeEvent, IncomeKind
+from carteira.domain.money import Currency
+from carteira.domain.tax.rules import US_DIVIDEND_WITHHOLDING, in_force
 
 SAME_EVENT_DAYS = 7
 FII_PAY_DAYS = 31
@@ -34,6 +41,13 @@ def com_date(ex_date: date) -> date:
     while day.weekday() >= _SATURDAY:
         day -= timedelta(days=1)
     return day
+
+
+def withheld_abroad(currency: Currency, day: date) -> Decimal:
+    """Alíquota retida lá fora de um dividendo com data `day`, para a estimativa."""
+    if currency is not Currency.USD:
+        return Decimal(0)
+    return in_force(US_DIVIDEND_WITHHOLDING, day)
 
 
 def same_event(first: date, second: date) -> bool:

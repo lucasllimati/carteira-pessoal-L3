@@ -341,7 +341,7 @@ function IncomeDashboard({
         <p className="text-muted text-sm">
           {currency === "BRL"
             ? "Estimado é o que a B3 anunciou com a data já passada e nenhum extrato confirmou. O Excel de Movimentação da B3 traz o valor exato e substitui a estimativa. "
-            : "Estimado é o que o histórico do Yahoo diz que a sua posição recebeu, sem descontar o imposto retido. Registre à mão o valor recebido para substituir a estimativa."}
+            : "Estimado é o que o histórico do Yahoo diz que a sua posição recebeu, já sem os 30% que os EUA retêm. Registre à mão o valor recebido para substituir a estimativa."}
           {currency === "BRL" && (
             <Link href="/importar" className="text-brand font-medium hover:underline">
               Importar o extrato
@@ -675,9 +675,9 @@ function EventRow({
               ? `${formatQuantity(event.quantity, hidden)} ${event.kind === "rendimento" ? "cotas" : "ações"} na data com`
               : ""}
             {event.gross_amount && event.gross_amount !== event.amount
-              ? ` · bruto ${formatMoney(event.gross_amount, event.currency, hidden)}, IR retido na fonte descontado`
+              ? ` · bruto ${formatMoney(event.gross_amount, event.currency, hidden)}, ${event.currency === "USD" ? "sem os 30% que os EUA retêm" : "IR retido na fonte descontado"}`
               : ""}
-            {event.per_share ? "Sem descontar imposto retido" : ""}.{" "}
+            {event.per_share && !event.gross_amount ? "Sem descontar imposto retido" : ""}.{" "}
             {event.currency === "BRL"
               ? "O Excel de Movimentação da B3 traz o valor exato e substitui este."
               : "Registre à mão o valor recebido para substituir este."}

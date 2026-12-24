@@ -2621,12 +2621,17 @@ class IncomeRepository(_PortfolioScoped):
         )
 
     def rescale_rows(
-        self, user_id: uuid.UUID, changes: Sequence[tuple[uuid.UUID, Decimal, Decimal, str]]
+        self,
+        user_id: uuid.UUID,
+        changes: Sequence[tuple[uuid.UUID, Decimal, Decimal, str]],
+        *,
+        gross: Mapping[uuid.UUID, Decimal | None] | None = None,
     ) -> None:
         """Troca quantidade, valor e chave dos proventos por cota refeitos (id, qtd, valor,
         chave), em lote por id. Só linhas por cota da pessoa e da carteira; não marca como
         editado. Duas fases: primeiro solta as chaves velhas do lote (uma linha pode
-        herdar a chave de outra), depois grava as novas, sem violar a chave única."""
+        herdar a chave de outra), depois grava as novas, sem violar a chave única. `gross`
+        (só dos estimados): troca também o bruto, no mesmo UPDATE; sem ele, o bruto fica."""
         if not changes:
             return
         guard = (
@@ -2637,7 +2642,13 @@ class IncomeRepository(_PortfolioScoped):
         for batch in (
             [{"id": event_id, "dedupe_key": f"rescale:{event_id}"} for event_id, *_ in changes],
             [
-                {"id": event_id, "quantity": quantity, "amount": amount, "dedupe_key": key}
+                {
+                    "id": event_id,
+                    "quantity": quantity,
+                    "amount": amount,
+                    "dedupe_key": key,
+                    **({} if gross is None else {"gross_amount": gross.get(event_id)}),
+                }
                 for event_id, quantity, amount, key in changes
             ],
         ):

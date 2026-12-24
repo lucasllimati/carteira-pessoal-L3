@@ -216,7 +216,7 @@ export function IncomeSearchPanel({ onDone }: { onDone: () => Promise<void> }) {
             <>
               <p>
                 {asking === "add"
-                  ? `Lançar ${count(missing.length, "provento que falta", "proventos que faltam")} como estimado? O Yahoo não informa o dia do pagamento (usamos a data-ex) nem o imposto retido, então o valor pode ser maior que o recebido. Estimados ficam fora das linhas do Imposto de renda. Depois disso, o total acompanha as suas compras e vendas.`
+                  ? `Lançar ${count(missing.length, "provento que falta", "proventos que faltam")} como estimado? O Yahoo não informa o dia do pagamento (usamos a data-ex) nem o imposto retido. Em dólar, já descontamos os 30% que os EUA retêm de quem mora no Brasil; em reais, o valor pode ser maior que o recebido. Estimados ficam fora das linhas do Imposto de renda. Depois disso, o total acompanha as suas compras e vendas.`
                   : asking === "fix"
                     ? "Trocar o total que você digitou pelo cálculo por cota? Não há desfazer: confira e desmarque o que já estava certo."
                     : "Completar a data com destes proventos? Só a data com muda: o valor, o dia do pagamento e o imposto retido ficam como estão. O Yahoo informa a data-ex e a data com é o último pregão antes dela; cada data só aparece quando o valor que você recebeu bate com ela. Desmarque o que não parecer certo."}
@@ -267,7 +267,13 @@ export function IncomeSearchPanel({ onDone }: { onDone: () => Promise<void> }) {
                               data-ex {formatDate(change.ex_date)};{" "}
                               {formatQuantity(change.quantity, hidden)} na data com ×{" "}
                               {hidden ? "•••" : change.per_share.replace(".", ",")} por cota ={" "}
-                              {formatMoney(change.expected, change.currency, hidden)}
+                              {formatMoney(
+                                change.gross ?? change.expected,
+                                change.currency,
+                                hidden,
+                              )}
+                              {change.gross &&
+                                `, menos os 30% dos EUA = ${formatMoney(change.expected, change.currency, hidden)}`}
                             </span>
                           </span>
                         </label>
@@ -364,6 +370,12 @@ export function IncomeSearchPanel({ onDone }: { onDone: () => Promise<void> }) {
                         <span className="text-muted block text-xs">
                           {formatQuantity(item.quantity, hidden)} ×{" "}
                           {hidden ? "•••" : item.per_share.replace(".", ",")}
+                        </span>
+                      )}
+                      {item.gross && (
+                        <span className="text-muted block text-xs">
+                          bruto {formatMoney(item.gross, item.currency, hidden)}, menos os 30% dos
+                          EUA
                         </span>
                       )}
                     </td>

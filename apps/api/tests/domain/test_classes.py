@@ -42,6 +42,9 @@ def test_suggestion_for_brazilian_tickers(ticker: str, expected: AssetClass) -> 
         ("QQQ", AssetClass.ETFS_EXTERIOR),
         ("O", AssetClass.REITS),
         ("EQIX", AssetClass.REITS),
+        ("SGOV", AssetClass.ETFS_EXTERIOR),
+        ("TSLA", AssetClass.STOCKS),
+        ("HST", AssetClass.REITS),
     ],
 )
 def test_suggestion_for_foreign_tickers(ticker: str, expected: AssetClass) -> None:

@@ -6,8 +6,9 @@ ler e comparar de novo antes de gravar (o que mudou no intervalo entra na conta)
 
 - **Faltando** (`add_missing`): entra como estimado (`origin = 'auto'`) com o valor por cota
   e a data com. Assim acompanha a posição em toda escrita no ledger (`rescale_income`) e
-  fica fora do imposto. O Yahoo não diz quando pagou: o pagamento fica na data-ex. O valor é
-  o do histórico, sem descontar imposto retido.
+  fica fora do imposto. O Yahoo não diz quando pagou: o pagamento fica na data-ex. Em dólar,
+  o valor já desconta os 30% retidos nos EUA e o bruto fica ao lado; em reais, é o do
+  histórico, sem descontar imposto.
 - A cada pedido os estimados do Yahoo ficam iguais ao histórico e ao ledger de hoje: o que
   perdeu o sentido sai. Só mexe nos ativos que o Yahoo respondeu e no período pedido.
 - Estimado que a pessoa excluiu não volta (`dismissed_keys`), nem com o código antigo.
@@ -25,6 +26,7 @@ import uuid
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date
+from decimal import Decimal
 
 from carteira.adapters.persistence.models import IncomeEventRow
 from carteira.adapters.persistence.repositories import (
@@ -82,10 +84,10 @@ def _fits(event: IncomeEvent) -> bool:
 
 def _events(
     assets: AssetRepository, user_id: uuid.UUID, items: Sequence[CheckItem]
-) -> list[tuple[IncomeEvent, date]]:
-    """O provento por cota de cada item da conferência, com a data com dele."""
+) -> list[tuple[IncomeEvent, date, Decimal | None]]:
+    """O provento por cota de cada item, com a data com e o bruto (com retenção lá fora)."""
     classes = resolve_classes({(i.ticker, i.currency) for i in items}, assets.classes(user_id))
-    found: list[tuple[IncomeEvent, date]] = []
+    found: list[tuple[IncomeEvent, date, Decimal | None]] = []
     for item in items:
         if item.ex_date is None or item.expected is None or item.expected.amount <= 0:
             continue
@@ -99,8 +101,10 @@ def _events(
             quantity=item.quantity,
             per_share=item.per_share,
         )
-        if _fits(event):
-            found.append((event, com_date(item.ex_date)))
+        # Com o bruto: ele também precisa caber na coluna.
+        if _fits(replace(event, gross=item.gross)):
+            gross = None if item.gross is None else item.gross.amount
+            found.append((event, com_date(item.ex_date), gross))
     return found
 
 
@@ -114,26 +118,28 @@ def _reconcile(
     """Deixa os estimados do Yahoo iguais aos itens que faltam: (criados, removidos)."""
     aliases: Mapping[str, str] = stores.ledger.ticker_aliases(user_id)
     dismissed = stores.income.dismissed_keys(user_id)
-    wanted: dict[str, IncomeEvent] = {}
-    for event, day in _events(stores.assets, user_id, missing):
+    wanted: dict[str, tuple[IncomeEvent, Decimal | None]] = {}
+    for event, day, gross in _events(stores.assets, user_id, missing):
         codes = equivalents(aliases, event.ticker)
         marks = {yahoo_key(code, day) for code in codes}
         marks |= {b3_com_key(code, near) for code in codes for near in nearby(day)}
         if marks.isdisjoint(dismissed):
-            wanted[yahoo_key(event.ticker, day)] = event
+            wanted[yahoo_key(event.ticker, day)] = (event, gross)
     answered = set(checked)
     stale: list[uuid.UUID] = []
     for view in data.yahoo:
         if view.event.ticker not in answered or view.event.pay_date < data.start:
             continue
-        if wanted.get(view.dedupe_key) == view.event:
+        if wanted.get(view.dedupe_key) == (view.event, view.gross_amount):
             del wanted[view.dedupe_key]
         else:
             stale.append(view.id)
     removed = stores.income.delete_ids(user_id, stale)
     require_room(stores.income.count_history(user_id), len(wanted), MAX_HISTORY_INCOME_PER_USER)
     require_room(stores.income.count(user_id), len(wanted), MAX_INCOME_PER_USER)
-    created = stores.income.add_auto(user_id, [(event, None, key) for key, event in wanted.items()])
+    created = stores.income.add_auto(
+        user_id, [(event, gross, key) for key, (event, gross) in wanted.items()]
+    )
     return created, removed
 
 

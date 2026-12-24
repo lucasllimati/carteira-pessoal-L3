@@ -21,6 +21,7 @@ import type { Position, Sale, TradeItem } from "@/lib/api";
 import { neighbours, readAssetCode, soldSummary } from "@/lib/asset-page";
 import { editKind, editNoun } from "@/lib/asset-history";
 import { CLASS_LABEL } from "@/lib/classes";
+import { hasPublicHistory } from "@/lib/public-history";
 import { count } from "@/lib/plural";
 import {
   formatDate,
@@ -39,6 +40,7 @@ import { whenFree } from "@/lib/when-free";
 import { AssetIncomeCard } from "./asset-income-card";
 import { LinkedCodeNote } from "./linked-code-note";
 import { PositionHistoryCard } from "./position-history-card";
+import { PublicHistoryCard } from "./public-history-card";
 import { AssetIssues } from "./asset-issues";
 import { AssetNotes } from "./asset-notes";
 import { AssetProfileForm } from "./asset-profile-form";
@@ -168,6 +170,11 @@ function AssetPage({ code }: { code: string }) {
       <ReturnsCard currency={currency} ticker={code} />
 
       <AssetIncomeCard ticker={code} hidden={hidden} />
+
+      {/* Só com a carteira lida: antes disso a moeda do ativo ainda é um palpite. */}
+      {data && hasPublicHistory(position?.asset_class ?? null) && (
+        <PublicHistoryCard ticker={code} currency={currency} quotes={quotes} />
+      )}
 
       <RightsSection hidden={hidden} mainTicker={code} />
 

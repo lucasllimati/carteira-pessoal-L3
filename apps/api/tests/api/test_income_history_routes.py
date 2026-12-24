@@ -58,7 +58,9 @@ def login_as(api: TestClient, email: str) -> None:
     assert response.status_code == 201
 
 
-def buy(api: TestClient, ticker: str, quantity: str, day: str = "2020-01-10") -> str:
+def buy(
+    api: TestClient, ticker: str, quantity: str, day: str = "2020-01-10", currency: str = "BRL"
+) -> str:
     body = {
         "trade_date": day,
         "ticker": ticker,
@@ -66,7 +68,7 @@ def buy(api: TestClient, ticker: str, quantity: str, day: str = "2020-01-10") ->
         "quantity": quantity,
         "unit_price": "10.00",
         "fees": "0",
-        "currency": "BRL",
+        "currency": currency,
     }
     response = api.post("/trades", json=body, headers=WEB)
     assert response.status_code == 201, response.text
@@ -506,3 +508,41 @@ def test_dating_cannot_come_with_the_other_options(api: TestClient, fake: FakeHi
 
     assert api.post("/income/yahoo-check", json=both, headers=WEB).status_code == 422
     assert ex_dates(api) == [None]
+
+
+@pytest.mark.fiscal
+def test_dollar_estimate_is_net_of_the_us_withholding_and_follows_the_position(
+    api: TestClient, fake: FakeHistory
+) -> None:
+    """Caso exterior-004: 100 ações a US$ 0,50 = 50,00 brutos, 35,00 depois dos 30%."""
+    fake.series = {"ZZZZ": [(date(2026, 12, 1), Decimal("0.50"))]}
+    login_as(api, "ana@example.com")
+    buy(api, "ZZZZ", "100", currency="USD")
+    [item] = api.get("/income/yahoo-check?months=240", headers=WEB).json()["items"]
+    assert (item["status"], item["expected"], item["gross"]) == ("missing", "35.00", "50.00")
+
+    assert apply(api, ADD)["created"] == 1
+    again = apply(api, ADD)
+    assert (again["created"], again["removed"]) == (0, 0)  # pedir de novo não muda nada
+
+    def stored() -> tuple[str, str, str]:
+        [event] = api.get("/income").json()["events"]
+        return event["amount"], event["gross_amount"], event["currency"]
+
+    assert stored() == ("35.00", "50.00", "USD")
+    buy(api, "ZZZZ", "100", currency="USD")  # compra esquecida: líquido e bruto sobem juntos
+    assert stored() == ("70.00", "100.00", "USD")
+
+    # O valor real substitui a estimativa; digitado líquido ou bruto, a conferência fecha.
+    for amount in ("70.00", "100.00"):
+        for event in api.get("/income").json()["events"]:
+            assert api.delete(f"/income/{event['id']}", headers=WEB).status_code == 204
+        record(
+            api,
+            ticker="ZZZZ",
+            kind="dividendo",
+            currency="USD",
+            pay_date="2026-12-15",
+            amount=amount,
+        )
+        assert statuses(api) == []

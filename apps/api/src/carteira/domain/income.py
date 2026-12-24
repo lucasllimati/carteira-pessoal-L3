@@ -323,19 +323,27 @@ class PerShareRow:
     per_share: Decimal
     quantity: Decimal
     amount: Decimal
+    withheld_rate: Decimal = Decimal(0)  # retido no exterior (só no estimado em dólar)
 
 
 @dataclass(frozen=True, slots=True)
 class Rescaled:
     id: uuid.UUID
     quantity: Decimal
-    amount: Decimal
+    amount: Decimal  # líquido do retido no exterior
+    gross: Decimal | None = None  # só quando há retenção
 
 
 @dataclass(frozen=True, slots=True)
 class RescalePlan:
     changes: list[Rescaled]
     without_position: list[uuid.UUID]  # sem cotas na data com: ficam como estão
+
+
+def net_of(gross: Decimal, rate: Decimal) -> Decimal:
+    """O que sobra do bruto depois do imposto retido (retido em centavos, HALF_EVEN)."""
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        return gross - (gross * rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_EVEN)
 
 
 def rescale(rows: Sequence[PerShareRow], held: Mapping[tuple[str, date], Decimal]) -> RescalePlan:
@@ -353,10 +361,11 @@ def rescale(rows: Sequence[PerShareRow], held: Mapping[tuple[str, date], Decimal
         if quantity <= 0:
             without.append(row.id)
             continue
-        amount = per_share_amount(row.per_share, quantity)
+        gross = per_share_amount(row.per_share, quantity)
+        amount = net_of(gross, row.withheld_rate)
         if amount <= 0:
             without.append(row.id)
             continue
         if quantity != row.quantity or amount != row.amount:
-            changes.append(Rescaled(row.id, quantity, amount))
+            changes.append(Rescaled(row.id, quantity, amount, gross if row.withheld_rate else None))
     return RescalePlan(changes, without)

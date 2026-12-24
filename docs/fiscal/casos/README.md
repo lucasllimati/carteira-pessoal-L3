@@ -33,6 +33,7 @@ Um arquivo por caso: fonte, vigência, entrada, cálculo e resultado esperado. C
 | `exterior-001-apuracao-anual.md` | Exterior: ano em dólar e em reais, 15%, perda levada adiante e imposto pago lá fora que abate |
 | `exterior-002-bens-e-direitos.md` | Exterior em Bens e Direitos: grupo 03, código 01, país e custo em reais pela PTAX de cada compra |
 | `exterior-003-compra-e-venda-no-mesmo-dia.md` | Exterior, compra e venda no mesmo dia: a venda sai primeiro do que já havia (decisão do app, dúvida 33) |
+| `exterior-004-retencao-nos-eua.md` | Exterior, provento estimado: 30% retidos nos EUA descontados, só na estimativa |
 | `irrf-005-so-operacoes-comuns.md` | O IRRF só abate o imposto das operações comuns |
 | `jcp-002-ano-do-credito.md` | JCP pelo ano do crédito: a aprovação do anúncio da B3, guardada a cada busca; sem ela, o pagamento |
 | `jcp-001-irrf.md` | IR retido no JCP: 15% até 2025, 17,5% desde 2026; na virada, a estimativa usa a maior alíquota entre a da aprovação e a do pagamento |

@@ -52,3 +52,13 @@ _LIMITER = CloseLookupLimiter()
 def get_close_limiter() -> CloseLookupLimiter:
     """Um por processo (substituível nos testes)."""
     return _LIMITER
+
+
+# Histórico público do ativo (`GET /market/asset-history`): a mesma regra, contada à parte,
+# para abrir a página de um ativo não gastar as sugestões de preço do lançamento.
+_HISTORY_LIMITER = CloseLookupLimiter()
+
+
+def get_history_limiter() -> CloseLookupLimiter:
+    """Um por processo (substituível nos testes)."""
+    return _HISTORY_LIMITER

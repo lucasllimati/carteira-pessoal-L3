@@ -1,14 +1,16 @@
 """Indicadores do mercado na visão geral (banco real para o login, provedor falso)."""
 
 from collections.abc import Iterator, Mapping
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
+from fractions import Fraction
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
 
-from carteira.api.routes.market import get_market_provider
+from carteira.api.close_limit import CloseLookupLimiter, get_history_limiter
+from carteira.api.routes.market import get_market_provider, get_public_history_provider
 from carteira.domain.market import Quote
 from carteira.domain.money import Currency, Money
 
@@ -198,3 +200,92 @@ def test_indicators_refuse_a_session_that_is_not_valid(
     assert response.status_code == 401
     assert response.json() == {"detail": "Faça login para continuar."}
     assert market.requested == []
+
+
+class FakeHistory:
+    def __init__(self) -> None:
+        self.asked: list[str] = []
+        self.splits_found = [(date(2020, 8, 31), Fraction(4))]
+        self.dividends_by_code: dict[str, list[tuple[date, Decimal]]] = {
+            "ZZZZ": [(date(2019, 5, 10), Decimal("4.00")), (date(2020, 11, 6), Decimal("0.80"))],
+            "NEVR": [],
+        }
+
+    def dividends(
+        self, requests: Mapping[str, tuple[Currency, date, date]]
+    ) -> dict[str, list[tuple[date, Decimal]] | None]:
+        self.asked += list(requests)
+        return {ticker: self.dividends_by_code.get(ticker) for ticker in requests}
+
+    def splits(
+        self, assets: Mapping[str, Currency]
+    ) -> dict[str, list[tuple[date, Fraction]] | None]:
+        return dict.fromkeys(assets, self.splits_found)
+
+
+@pytest.fixture
+def history(api: TestClient) -> Iterator[FakeHistory]:
+    fake, limiter = FakeHistory(), CloseLookupLimiter(per_minute=3)
+    overrides = api.app.dependency_overrides  # type: ignore[attr-defined]
+    overrides[get_public_history_provider] = lambda: fake
+    overrides[get_history_limiter] = lambda: limiter
+    yield fake
+    overrides.pop(get_public_history_provider, None)
+    overrides.pop(get_history_limiter, None)
+
+
+HISTORY_URL = "/market/asset-history?ticker=zzzz&currency=USD"
+
+
+def test_asset_history_needs_login_and_the_web_header(
+    api: TestClient, history: FakeHistory
+) -> None:
+    assert api.get(HISTORY_URL, headers=WEB).status_code == 401
+    sign_up(api)
+    assert api.get(HISTORY_URL).status_code == 403
+    assert history.asked == []
+
+
+def test_asset_history_lists_income_and_splits(api: TestClient, history: FakeHistory) -> None:
+    sign_up(api)
+
+    response = api.get(HISTORY_URL, headers=WEB)
+
+    assert response.status_code == 200, response.text
+    assert response.json() == {
+        "ticker": "ZZZZ",
+        "currency": "USD",
+        "dividends": [
+            {"ex_date": "2020-11-06", "per_share": "0.8"},
+            {"ex_date": "2019-05-10", "per_share": "4"},
+        ],
+        "splits": [{"ex_date": "2020-08-31", "numerator": "4", "denominator": "1"}],
+        "years": [
+            {"year": 2020, "per_share": "0.8", "payments": 1},
+            {"year": 2019, "per_share": "1", "payments": 1},
+        ],
+    }
+
+
+def test_asset_history_failure_bad_code_and_limit(api: TestClient, history: FakeHistory) -> None:
+    sign_up(api)
+
+    def status(ticker: str) -> int:
+        url = f"/market/asset-history?ticker={ticker}&currency=USD"
+        return api.get(url, headers=WEB).status_code
+
+    assert status("A/B") == 422  # nem chega ao provedor
+    assert history.asked == []
+    assert status("NEVR") == 200  # nunca pagou é uma resposta
+    assert status("FAIL") == 503
+    assert status("ZZZZ") == 200
+    assert status("ZZZZ") == 429
+
+
+def test_asset_history_with_absurd_splits_is_a_failure_not_a_crash(
+    api: TestClient, history: FakeHistory
+) -> None:
+    sign_up(api)
+    history.splits_found = [(date(2020, month, 1), Fraction(1, 10_000)) for month in range(1, 13)]
+
+    assert api.get(HISTORY_URL, headers=WEB).status_code == 503
