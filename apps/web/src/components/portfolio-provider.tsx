@@ -16,6 +16,7 @@ import {
   PORTFOLIO_RESET_EVENT,
   setActivePortfolio,
 } from "@/lib/active-portfolio";
+import { hideOnOpen, markIdleSignOut } from "@/lib/privacy-prefs";
 import { forgetOpened } from "@/lib/start-screen";
 import * as api from "@/lib/api";
 import type { Account, ImportResult, ImportSummary, Portfolio } from "@/lib/api";
@@ -63,7 +64,8 @@ type PortfolioContextValue = {
   /** Login sem senha: o aparelho escolhe a passkey e confirma a pessoa (biometria ou PIN). */
   signInWithPasskey: () => Promise<void>;
   signUp: (email: string, password: string, invite?: string) => Promise<void>;
-  signOut: () => Promise<void>;
+  /** `"idle"`: saída por inatividade; a tela de entrada explica uma vez. */
+  signOut: (reason?: "idle") => Promise<void>;
   /** Apaga a conta na API e volta ao login sem nada dela na memória. Erros sobem para a tela. */
   deleteAccount: (password: string, confirmation: string, code?: string) => Promise<void>;
   /** "sheet": é a planilha da carteira, que se confere antes de gravar (nada foi importado). */
@@ -116,6 +118,14 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
   // Cada troca de carteira (ou volta para a principal) muda a geração: respostas de
   // pedidos feitos antes dela são descartadas, nunca aparecem sob o nome da nova.
   const generation = useRef(0);
+  // "Abrir sempre com os valores ocultos" vale uma vez por abertura (entrada na conta), não a
+  // cada reconexão: quem mostrou os valores depois não os vê escondidos de novo.
+  const openPrefsApplied = useRef(false);
+  const applyOpenPrefs = useCallback((email: string) => {
+    if (openPrefsApplied.current) return;
+    openPrefsApplied.current = true;
+    if (hideOnOpen(email)) setHidden(true);
+  }, []);
 
   /** Volta para a tela de login sem deixar nada da conta anterior na memória da página. */
   const signedOut = useCallback(() => {
@@ -128,6 +138,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
     setActivePortfolio(null);
     setActiveId(null);
     forgetOpened();
+    openPrefsApplied.current = false;
     setPortfolios([]);
     setSession({ kind: "anonymous" });
     setData(null);
@@ -185,6 +196,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
   const connect = useCallback(async () => {
     try {
       const account = await api.me();
+      applyOpenPrefs(account.email); // antes da sessão: nenhum valor aparece à mostra
       setSession({ kind: "signed-in", account });
       setOffline(false);
       await reload(quotesRef.current);
@@ -201,7 +213,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
         setStatus({ kind: "error", message: messageOf(error) });
       }
     }
-  }, [reload, signedOut]);
+  }, [reload, signedOut, applyOpenPrefs]);
 
   useEffect(() => {
     const withQuotes = readFlag(QUOTES_KEY);
@@ -275,11 +287,12 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
 
   const signedIn = useCallback(
     async (account: api.Account) => {
+      applyOpenPrefs(account.email);
       setSession({ kind: "signed-in", account });
       setStatus({ kind: "idle" });
       await reload(quotesRef.current);
     },
-    [reload],
+    [reload, applyOpenPrefs],
   );
 
   const value = useMemo<PortfolioContextValue>(
@@ -317,7 +330,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       },
       signUp: async (email, password, invite) =>
         signedIn(await api.register(email, password, invite)),
-      signOut: async () => {
+      signOut: async (reason) => {
         try {
           await api.logout();
         } catch (error) {
@@ -329,6 +342,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
           }
           // 401 = sessão já tinha acabado; qualquer outro erro também cai no login.
         }
+        if (reason === "idle") markIdleSignOut();
         signedOut();
       },
       deleteAccount: async (password, confirmation, code) => {

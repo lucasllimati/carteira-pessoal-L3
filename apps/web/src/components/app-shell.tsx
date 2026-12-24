@@ -28,6 +28,7 @@ import { usePortfolio } from "./portfolio-provider";
 import { PortfolioSwitcher } from "./portfolio-switcher";
 import { OfflineBanner, UnavailableScreen } from "./service-status";
 import { SectionTabs } from "./section-tabs";
+import { IdleSignOut } from "./idle-sign-out";
 import { SecurityNotice } from "./security-notice";
 import { ThemeCycleButton } from "./theme-picker";
 
@@ -224,6 +225,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           )}
           {/* Fora do `main` (que remonta ao trocar de carteira): a conta é a mesma. */}
           {!isActive(pathname, ACCOUNT.href) && <SecurityNotice email={email} />}
+          <IdleSignOut email={email} />
 
           <main
             // Trocar de carteira remonta a página: cada tela recarrega os dados dela. A tela
