@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.116.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.115.0...v1.116.0) (2026-12-24)
+
+
+### Features
+
+* **trades:** broker per trade, oversell to fix later and same-day foreign trades ([dfd1181](https://github.com/lucasllimati/carteira-pessoal-L3/commit/dfd118175d9c9c8b192563d44ca2629fbcca0687))
+* **trades:** broker per trade, oversell to fix later and same-day foreign trades ([2a29b04](https://github.com/lucasllimati/carteira-pessoal-L3/commit/2a29b0409a9b84906ec827dca339fe9c9519029c))
+
+
+### Bug Fixes
+
+* **tax:** flag every tax number that depends on a sale with missing cost ([9b63667](https://github.com/lucasllimati/carteira-pessoal-L3/commit/9b63667cae52021269db8b3120e0e7b42a8d7227))
+
 ## [1.115.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.114.0...v1.115.0) (2026-12-24)
 
 
