@@ -6,9 +6,10 @@ ler e comparar de novo antes de gravar (o que mudou no intervalo entra na conta)
 
 - **Faltando** (`add_missing`): entra como estimado (`origin = 'auto'`) com o valor por cota
   e a data com. Assim acompanha a posição em toda escrita no ledger (`rescale_income`) e
-  fica fora do imposto. O Yahoo não diz quando pagou: o pagamento fica na data-ex. Em dólar,
-  o valor já desconta os 30% retidos nos EUA e o bruto fica ao lado; em reais, é o do
-  histórico, sem descontar imposto.
+  fica fora do imposto. O Yahoo não diz quando pagou: o pagamento vem da Massive (`paid`, só
+  nos ativos dos EUA e com a chave configurada) ou fica na data-ex. Se ela não responder numa
+  busca, vale o dia já gravado na anterior. Em dólar, o valor já desconta os 30% retidos nos
+  EUA e o bruto fica ao lado; em reais, é o do histórico, sem descontar imposto.
 - A cada pedido os estimados do Yahoo ficam iguais ao histórico e ao ledger de hoje: o que
   perdeu o sentido sai. Só mexe nos ativos que o Yahoo respondeu e no período pedido.
 - Estimado que a pessoa excluiu não volta (`dismissed_keys`), nem com o código antigo.
@@ -38,7 +39,13 @@ from carteira.adapters.persistence.repositories import (
 from carteira.application.allocation import resolve_classes
 from carteira.application.dedupe import b3_com_key, yahoo_key
 from carteira.application.income import change_rows
-from carteira.application.income_check import CheckInput, DateChange, Dividends, compare
+from carteira.application.income_check import (
+    CheckInput,
+    DateChange,
+    Dividends,
+    PaymentDates,
+    compare,
+)
 from carteira.application.limits import (
     MAX_HISTORY_INCOME_PER_USER,
     MAX_INCOME_PER_USER,
@@ -83,28 +90,35 @@ def _fits(event: IncomeEvent) -> bool:
 
 
 def _events(
-    assets: AssetRepository, user_id: uuid.UUID, items: Sequence[CheckItem]
+    assets: AssetRepository,
+    user_id: uuid.UUID,
+    items: Sequence[CheckItem],
+    paid: PaymentDates,
+    before: Mapping[str, date],
 ) -> list[tuple[IncomeEvent, date, Decimal | None]]:
-    """O provento por cota de cada item, com a data com e o bruto (com retenção lá fora)."""
+    """O provento por cota de cada item, com a data com e o bruto (com retenção lá fora).
+    `before`: o pagamento já gravado, que vale enquanto `paid` não disser outro."""
     classes = resolve_classes({(i.ticker, i.currency) for i in items}, assets.classes(user_id))
     found: list[tuple[IncomeEvent, date, Decimal | None]] = []
     for item in items:
         if item.ex_date is None or item.expected is None or item.expected.amount <= 0:
             continue
         fund = classes[item.ticker] is AssetClass.FIIS
+        day = com_date(item.ex_date)
+        known = max(item.ex_date, before.get(yahoo_key(item.ticker, day), item.ex_date))
         event = IncomeEvent(
-            pay_date=item.ex_date,
+            pay_date=paid.get(item.ticker, {}).get(item.ex_date, known),
             ticker=item.ticker,
             kind=IncomeKind.FII_INCOME if fund else IncomeKind.DIVIDEND,
             amount=item.expected,
-            ex_date=com_date(item.ex_date),
+            ex_date=day,
             quantity=item.quantity,
             per_share=item.per_share,
         )
         # Com o bruto: ele também precisa caber na coluna.
         if _fits(replace(event, gross=item.gross)):
             gross = None if item.gross is None else item.gross.amount
-            found.append((event, com_date(item.ex_date), gross))
+            found.append((event, day, gross))
     return found
 
 
@@ -114,12 +128,15 @@ def _reconcile(
     data: CheckInput,
     missing: Sequence[CheckItem],
     checked: Iterable[str],
+    *,
+    paid: PaymentDates,
 ) -> tuple[int, int]:
     """Deixa os estimados do Yahoo iguais aos itens que faltam: (criados, removidos)."""
     aliases: Mapping[str, str] = stores.ledger.ticker_aliases(user_id)
     dismissed = stores.income.dismissed_keys(user_id)
+    before = {view.dedupe_key: view.event.pay_date for view in data.yahoo}
     wanted: dict[str, tuple[IncomeEvent, Decimal | None]] = {}
-    for event, day, gross in _events(stores.assets, user_id, missing):
+    for event, day, gross in _events(stores.assets, user_id, missing, paid, before):
         codes = equivalents(aliases, event.ticker)
         marks = {yahoo_key(code, day) for code in codes}
         marks |= {b3_com_key(code, near) for code in codes for near in nearby(day)}
@@ -128,7 +145,9 @@ def _reconcile(
     answered = set(checked)
     stale: list[uuid.UUID] = []
     for view in data.yahoo:
-        if view.event.ticker not in answered or view.event.pay_date < data.start:
+        # Pela data com: o pagamento pode cair no período e a data-ex, antes dele.
+        day = view.event.ex_date or view.event.pay_date
+        if view.event.ticker not in answered or day < com_date(data.start):
             continue
         if wanted.get(view.dedupe_key) == (view.event, view.gross_amount):
             del wanted[view.dedupe_key]
@@ -210,6 +229,7 @@ def apply_history(
     add_missing: bool,
     fix: Collection[uuid.UUID],
     dated: Mapping[uuid.UUID, date] | None = None,
+    paid: PaymentDates | None = None,
 ) -> ApplyResult:
     """Grava o que a pessoa pediu. `data` foi lido nesta transação, já com a trava."""
     # Sem os estimados do Yahoo na conta: os que já existem contam como esperados.
@@ -219,5 +239,7 @@ def apply_history(
     created = removed = 0
     if add_missing:
         missing = [item for item in result.items if item.status is CheckStatus.MISSING]
-        created, removed = _reconcile(stores, user_id, data, missing, result.checked)
+        created, removed = _reconcile(
+            stores, user_id, data, missing, result.checked, paid=paid or {}
+        )
     return ApplyResult(created, removed, corrected, completed, result.failed, result.skipped)

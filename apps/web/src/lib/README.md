@@ -74,7 +74,7 @@
 | `year-by-year.test.ts` | Testes do "Ano a ano": ponte de cada ano, primeiro ano do zero, ano de hoje até hoje e série vazia. |
 | `income-auto.ts` | `AutoSyncResult` e `syncMessage` (resumo da busca de proventos na B3: criados, atualizados, removidos, já existentes, sem posição na data com, data com por vir e códigos que falharam). Conta os proventos do extrato que ganharam a data com (`dated`). |
 | `income-auto.test.ts` | Testes Vitest do resumo (plural, nada novo, mudanças, o que ficou de fora, falhas). |
-| `income-check.ts` | `CHECK_STATUS_LABEL` e `checkSummary` (resumo da conferência com o Yahoo, sem valores: diferenças, ativos conferidos, os que falharam e os de fora). `CHECK_PERIODS`, `missingItems` e `fixableItems` (o que o app pode acertar) e `historyMessage` (o que foi gravado). |
+| `income-check.ts` | `CHECK_STATUS_LABEL` e `checkSummary` (resumo da conferência com o Yahoo, sem valores: diferenças, ativos conferidos, os que falharam e os de fora). `CHECK_PERIODS`, `missingItems` e `fixableItems` (o que o app pode acertar) e `historyMessage` (o que foi gravado). `paidOnExDate`: o estimado que ficou na data-ex por falta do dia do pagamento. |
 | `income-check.test.ts` | Testes Vitest do resumo (sem diferença, plural com falha, carteira vazia). |
 | `close-price.ts` | Sugestão do preço de fechamento: `closeLookupReady` (código plausível para a moeda, como `ITSA4` em real ou `VOO` em dólar; data de 2000 até hoje), `lookupKey` (ativo, data e moeda), `autofillPrice` (só preenche o campo vazio ou com a sugestão anterior; o preço digitado fica) e `clearAutofill` (tira só o que a sugestão pôs). |
 | `close-price.test.ts` | Testes Vitest de quando buscar e de quando preencher o preço. |

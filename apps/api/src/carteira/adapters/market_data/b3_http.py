@@ -14,7 +14,7 @@
 import base64
 import json
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from http.cookiejar import CookieJar, DefaultCookiePolicy
 
 import httpx
@@ -61,6 +61,7 @@ def download(
     deadline: float,
     clock: Callable[[], float],
     base_url: str = BASE_URL,
+    headers: Mapping[str, str] = HEADERS,
 ) -> bytes | None:
     """O corpo da resposta, ou `None` em qualquer problema (nunca lança)."""
     remaining = deadline - clock()
@@ -68,7 +69,7 @@ def download(
         return None
     timeout = httpx.Timeout(min(CALL_TIMEOUT_SECONDS, remaining), pool=2.0)
     try:
-        with client.stream("GET", base_url + path, headers=HEADERS, timeout=timeout) as response:
+        with client.stream("GET", base_url + path, headers=headers, timeout=timeout) as response:
             if not acceptable(response):
                 return None
             chunks: list[bytes] = []

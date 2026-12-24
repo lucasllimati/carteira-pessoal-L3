@@ -216,7 +216,7 @@ export function IncomeSearchPanel({ onDone }: { onDone: () => Promise<void> }) {
             <>
               <p>
                 {asking === "add"
-                  ? `Lançar ${count(missing.length, "provento que falta", "proventos que faltam")} como estimado? O Yahoo não informa o dia do pagamento (usamos a data-ex) nem o imposto retido. Em dólar, já descontamos os 30% que os EUA retêm de quem mora no Brasil; em reais, o valor pode ser maior que o recebido. Estimados ficam fora das linhas do Imposto de renda. Depois disso, o total acompanha as suas compras e vendas.`
+                  ? `Lançar ${count(missing.length, "provento que falta", "proventos que faltam")} como estimado? O dia do pagamento só vem para ativos dos EUA, e se a chave da Massive estiver configurada (os códigos desses ativos são enviados a ela); nos outros usamos a data-ex. O imposto retido não vem. Em dólar, já descontamos os 30% que os EUA retêm de quem mora no Brasil; em reais, o valor pode ser maior que o recebido. Estimados ficam fora das linhas do Imposto de renda. Depois disso, o total acompanha as suas compras e vendas.`
                   : asking === "fix"
                     ? "Trocar o total que você digitou pelo cálculo por cota? Não há desfazer: confira e desmarque o que já estava certo."
                     : "Completar a data com destes proventos? Só a data com muda: o valor, o dia do pagamento e o imposto retido ficam como estão. O Yahoo informa a data-ex e a data com é o último pregão antes dela; cada data só aparece quando o valor que você recebeu bate com ela. Desmarque o que não parecer certo."}

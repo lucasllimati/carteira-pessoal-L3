@@ -8,6 +8,7 @@ import {
   fixableItems,
   historyMessage,
   missingItems,
+  paidOnExDate,
 } from "./income-check";
 
 function result(extra: Partial<IncomeCheck> = {}): IncomeCheck {
@@ -123,5 +124,17 @@ describe("as datas com escolhidas", () => {
     const many = Array.from({ length: 999 }, (_, i) => change(`id-${i}`));
     const chosen = chosenDates([...many, change("x1", "x2"), change("y1")], new Set());
     expect(chosen).toHaveLength(999); // x1 e x2 não cabem juntos: o pagamento fica de fora
+  });
+});
+
+describe("paidOnExDate", () => {
+  it("reconhece o pagamento que ficou na data-ex, também depois de um fim de semana", () => {
+    expect(paidOnExDate({ ex_date: "2026-11-30", pay_date: "2026-12-01" })).toBe(true);
+    expect(paidOnExDate({ ex_date: "2026-11-27", pay_date: "2026-11-30" })).toBe(true);
+  });
+
+  it("não confunde com o dia do pagamento de verdade", () => {
+    expect(paidOnExDate({ ex_date: "2026-11-30", pay_date: "2026-12-04" })).toBe(false);
+    expect(paidOnExDate({ ex_date: null, pay_date: "2026-12-04" })).toBe(false);
   });
 });

@@ -21,6 +21,7 @@ import { IncomeAnalysisCard } from "./income-analysis";
 import { AnnouncedList } from "./announced-list";
 import { OutlookCard } from "./outlook-card";
 import * as api from "@/lib/api";
+import { paidOnExDate } from "@/lib/income-check";
 import type { IncomeEventItem, IncomeOverview } from "@/lib/api";
 import type { CurrencyCode } from "@/lib/format";
 import type { GlossaryTerm } from "@/lib/glossary";
@@ -654,7 +655,7 @@ function EventRow({
             ? `, do arquivo ${event.import_file_name ?? "importado"}`
             : event.source === "auto"
               ? event.per_share
-                ? ", estimado pelo histórico do Yahoo (data-ex)"
+                ? `, estimado pelo histórico do Yahoo${paidOnExDate(event) ? " (data-ex: falta o dia do pagamento)" : ""}`
                 : ", estimado do anúncio da B3"
               : ", registrado à mão"}
         </p>

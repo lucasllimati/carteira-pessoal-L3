@@ -7,7 +7,7 @@ from functools import lru_cache
 from typing import Self
 from urllib.parse import urlsplit
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from carteira.core.crypto import Keys
@@ -71,6 +71,10 @@ class Settings(BaseSettings):
     # nenhuma requisição (ADR 0005).
     benchmarks_enabled: bool = True
 
+    # Dia do pagamento dos proventos dos EUA (Massive, ADR 0025): chave gratuita e pessoal.
+    # Vazia, nada é perguntado e o provento estimado fica na data-ex.
+    massive_api_key: SecretStr = Field(default=SecretStr(""))
+
     # Backup (`python -m carteira.admin backup`): pasta de destino e a chave **pública**
     # age (age1...) para cifrar. A chave privada nunca fica nesta máquina.
     backup_dir: str = ""
@@ -95,6 +99,15 @@ class Settings(BaseSettings):
     webauthn_rp_id: str = "localhost"
     webauthn_rp_name: str = "Carteira Pessoal"
     webauthn_origins: str = "http://localhost:3000"
+
+    @field_validator("massive_api_key")
+    @classmethod
+    def _clean_massive_key(cls, key: SecretStr) -> SecretStr:
+        """Vai num cabeçalho HTTP: sem espaços nas pontas e só ASCII visível."""
+        text = key.get_secret_value().strip()
+        if not all("!" <= char <= "~" for char in text):
+            raise ValueError("MASSIVE_API_KEY has invalid characters")
+        return SecretStr(text)
 
     @property
     def webauthn_origin_list(self) -> list[str]:
