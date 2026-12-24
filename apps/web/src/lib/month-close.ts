@@ -23,11 +23,16 @@ type Income = {
   source?: string;
 };
 
+type Contribution = { done: string; stocks: string; holdings: string };
+
 export type MonthClose = {
   bought: string;
   sold: string;
-  /** Compras − vendas do mês. */
-  netContribution: string;
+  /**
+   * Aporte do mês, o mesmo do plano de aporte (`ContributionMonth`): bolsa e renda fixa,
+   * entradas menos saídas, sem a reserva. `null` enquanto não chega.
+   */
+  contribution: Contribution | null;
   /** Valor aplicado no fim do mês (custo das posições). */
   invested: string | null;
   income: string;
@@ -42,7 +47,7 @@ export type MonthClose = {
   leftover: string | null;
   /** % do que entrou que sobrou. */
   savingsRate: string | null;
-  /** % da sobra que virou aporte líquido na bolsa. */
+  /** % da sobra que virou aporte. */
   investedOfLeftover: string | null;
 };
 
@@ -61,13 +66,14 @@ export function monthClose(input: {
   /** AAAA-MM-DD: provento com pagamento depois de hoje ainda não foi recebido. */
   today: string;
   history: Flow[];
+  contribution: Contribution | null;
   income: Income[];
   trend: FinanceMonthFlow[];
 }): MonthClose {
   const flow = input.history.find((f) => f.month === input.month && f.currency === "BRL");
   const bought = flow?.bought ?? "0.00";
   const sold = flow?.sold ?? "0.00";
-  const netContribution = subtractMoney(bought, sold);
+  const { contribution } = input;
   const received = (month: string) =>
     input.income.filter(
       (e) =>
@@ -89,7 +95,7 @@ export function monthClose(input: {
   return {
     bought,
     sold,
-    netContribution,
+    contribution,
     invested: flow?.invested ?? null,
     income: sumMoney(paid.map((e) => e.amount)),
     estimated: sumMoney(paid.filter((e) => e.source === "auto").map((e) => e.amount)),
@@ -108,10 +114,10 @@ export function monthClose(input: {
       finance && !ZERO.test(finance.income) && leftover !== null
         ? percentOf(leftover, finance.income)
         : null,
-    // Só quando sobrou e entrou dinheiro na bolsa: vendeu mais do que comprou, não há "%".
+    // Só quando sobrou e entrou dinheiro nos investimentos: se saiu mais do que entrou, não há "%".
     investedOfLeftover:
-      positiveLeftover && leftover !== null && isPositive(netContribution)
-        ? percentOf(netContribution, leftover)
+      positiveLeftover && leftover !== null && contribution && isPositive(contribution.done)
+        ? percentOf(contribution.done, leftover)
         : null,
   };
 }
@@ -136,7 +142,7 @@ export function categoryChanges(now: Spent[], before: Spent[]) {
 
 /**
  * O mês em frases simples, para ler sem olhar tabela. Só diz o que os números sustentam:
- * sem a série de Finanças não fala de gasto, sem movimento na bolsa não fala de aporte.
+ * sem a série de Finanças não fala de gasto, sem movimento nos investimentos não fala de aporte.
  * `money` formata (e esconde, se for o caso) cada valor.
  */
 export function monthSentences(close: MonthClose, money: (value: string) => string): string[] {
@@ -161,12 +167,11 @@ export function monthSentences(close: MonthClose, money: (value: string) => stri
         );
     }
   }
-  if (sign(close.netContribution) > 0)
-    out.push(`Você colocou ${money(close.netContribution)} na bolsa, já descontadas as vendas.`);
-  else if (sign(close.netContribution) < 0)
-    out.push(
-      `Você vendeu ${money(close.netContribution.slice(1))} a mais do que comprou na bolsa.`,
-    );
+  const done = close.contribution?.done ?? "0.00";
+  if (sign(done) > 0)
+    out.push(`Você colocou ${money(done)} nos investimentos, já descontados vendas e resgates.`);
+  else if (sign(done) < 0)
+    out.push(`Você tirou ${money(done.slice(1))} a mais do que colocou nos investimentos.`);
   if (sign(close.income) > 0)
     out.push(
       `Os proventos pagaram ${money(close.income)}${

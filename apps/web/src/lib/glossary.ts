@@ -36,7 +36,7 @@ export const GLOSSARY = [
   {
     term: "Dinheiro novo",
     meaning:
-      "O que entrou de fora nos investimentos num período: compras menos vendas. É o aporte líquido.",
+      "Na análise da bolsa, o que entrou de fora num período: compras menos vendas. O aporte do mês soma também a renda fixa.",
   },
   {
     term: "Rentabilidade",
@@ -60,7 +60,8 @@ export const GLOSSARY = [
   },
   {
     term: "Aporte",
-    meaning: "Dinheiro novo que você coloca nos investimentos, além do que já estava lá.",
+    meaning:
+      "Dinheiro novo que você coloca nos investimentos, além do que já estava lá. O aporte do mês soma bolsa e renda fixa, menos vendas e resgates, sem a reserva de emergência.",
   },
   {
     term: "Classe",

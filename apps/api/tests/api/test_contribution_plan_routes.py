@@ -88,6 +88,23 @@ def test_done_adds_stocks_and_fixed_income_and_leaves_the_reserve_out(api: TestC
     assert found["2026-03"]["done"] == "-600.00"
 
 
+def test_until_moves_the_window_to_a_closed_month_and_never_past_today(api: TestClient) -> None:
+    login(api)
+    assert api.post("/imports", files={"file": ("c.csv", CSV, "text/csv")}, headers=WEB).is_success
+
+    def window(until: str) -> list[dict[str, str]]:
+        body = api.get("/contribution-plan", params={"until": until}, headers=WEB).json()
+        return next(item["months"] for item in body if item["currency"] == "BRL")
+
+    january = window("2026-01")
+    assert (len(january), january[0]["month"], january[-1]["month"]) == (12, "2025-02", "2026-01")
+    assert january[-1]["done"] == "1000.00"
+    assert window("2030-01")[-1]["month"] == "2026-04"
+    for bad in ("2026-13", "1900-01", "ontem"):
+        response = api.get("/contribution-plan", params={"until": bad}, headers=WEB)
+        assert response.status_code == 422
+
+
 def test_the_plan_starts_this_month_and_keeps_past_months(api: TestClient) -> None:
     login(api)
     on_day(api, date(2026, 2, 10))

@@ -120,7 +120,7 @@ type FlowPoint = EvolutionPoint & { contributed: string };
 /** O que mudou do primeiro ao último ponto mostrado. */
 /**
  * O que mudou do começo ao fim do período. `contributed` é o dinheiro novo (compras com
- * custos menos o líquido das vendas), a mesma conta dos "Aportes por mês"; `invested` é
+ * custos menos o líquido das vendas), a mesma conta de "Compras e vendas por mês", só a bolsa; `invested` é
  * o custo das posições, que numa venda cai pelo custo e não pelo que voltou.
  */
 export function periodChange(points: FlowPoint[]) {

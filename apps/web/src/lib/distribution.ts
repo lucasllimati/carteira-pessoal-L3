@@ -8,7 +8,7 @@
  * - Até `maxSlices` partes; o resto vira "Outros", que diz quem está nele.
  */
 
-import type { AssetClass, Holding, Position } from "./api";
+import type { AssetClass, AssetProfile, Holding, Position } from "./api";
 import { CLASS_LABEL } from "./classes";
 import { sumMoney } from "./decimal";
 import type { CurrencyCode } from "./format";
@@ -138,6 +138,41 @@ function holdingLabel(holding: DistributionInput["holdings"][number], dimension:
     default:
       return BY_VALUE;
   }
+}
+
+/**
+ * O cadastro no formato da distribuição. A região automática da API usa a moeda da posição
+ * aberta; aqui só a escolhida vale e o resto sai de `defaultRegion` com a moeda de cada
+ * posição (ativo em duas moedas).
+ */
+export function profileMap(
+  items: Pick<
+    AssetProfile,
+    "ticker" | "sector" | "segment" | "manager" | "administrator" | "region" | "region_auto"
+  >[],
+): Record<string, ProfileInfo> {
+  return Object.fromEntries(
+    items.map((item) => [
+      item.ticker,
+      {
+        sector: item.sector,
+        segment: item.segment,
+        manager: item.manager,
+        administrator: item.administrator,
+        region: item.region_auto ? undefined : item.region,
+      },
+    ]),
+  );
+}
+
+/** Quanto há em cada região, numa moeda: a mesma conta da visão "Nacional × internacional". */
+export function regionAmounts(
+  input: Pick<DistributionInput, "currency" | "positions" | "holdings" | "profiles">,
+): Record<RegionId, string> {
+  const { parts } = distribution({ ...input, dimension: "regiao" });
+  const of = (region: RegionId) =>
+    parts.find((part) => part.label === REGION_LABEL[region])?.amount ?? "0.00";
+  return { nacional: of("nacional"), internacional: of("internacional") };
 }
 
 const isPositive = (amount: string) => /^\d/.test(amount) && /[1-9]/.test(amount);
