@@ -37,6 +37,7 @@ const MONTH: TaxMonth = {
   estimated: false,
   cost_pending: false,
   uncertain: false,
+  doubtful_losses: [],
   units_exempt: false,
   day_trade: false,
   sales: [],
@@ -76,12 +77,20 @@ describe("imposto do mês com o custo incompleto", () => {
   it("o mês que só herda o prejuízo diz de onde vem a dúvida", () => {
     const page = html({ months: [{ ...MONTH, uncertain: true }] });
 
-    expect(darfCard(page)).toContain("Um mês anterior");
+    expect(darfCard(page)).toContain("de outro mês");
   });
 
   it("sem dúvida, nada muda", () => {
     expect(html()).not.toContain("a conferir");
     expect(html()).not.toContain("Falta o custo");
+  });
+
+  it("marca só o prejuízo do grupo que pode mudar", () => {
+    const month = { ...MONTH, uncertain: false, doubtful_losses: ["fii" as const] };
+    const [, losses] = html({ months: [month] }).split("Prejuízo a compensar hoje");
+
+    expect(losses.match(/a conferir/g)).toHaveLength(1);
+    expect(losses.indexOf("a conferir")).toBeGreaterThan(losses.indexOf("FII"));
   });
 
   it("a venda fora da apuração mensal também diz que falta o custo", () => {

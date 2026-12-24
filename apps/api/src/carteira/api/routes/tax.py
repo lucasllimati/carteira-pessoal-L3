@@ -151,6 +151,8 @@ class MonthOut(BaseModel):
     cost_pending: bool
     # O imposto pode mudar quando o custo que falta entrar (neste mês ou num anterior).
     uncertain: bool
+    # Grupos cujo prejuízo a compensar, no fim do mês, pode mudar pelo mesmo motivo.
+    doubtful_losses: list[str]
     units_exempt: bool
     day_trade: bool
     sales: list[SaleOut]
@@ -287,6 +289,7 @@ def _month_out(
         estimated=item.estimated,
         cost_pending=item.cost_pending,
         uncertain=item.uncertain,
+        doubtful_losses=_pools_out(item.doubtful_losses),
         units_exempt=item.units_exempt,
         day_trade=item.day_trade,
         sales=[
@@ -305,6 +308,10 @@ def _month_out(
         status=status,
         payment=_payment_out(payment) if payment is not None else None,
     )
+
+
+def _pools_out(pools: Iterable[TaxPool]) -> list[str]:
+    return sorted(pool.value for pool in pools)
 
 
 def _losses_out(losses: Mapping[TaxPool, Money]) -> LossesOut:
@@ -647,6 +654,7 @@ class PendingAssetOut(BaseModel):
     invested_before: str | None  # valor aplicado em 31/12 (renda fixa e Tesouro, dúvida 11)
     invested: str | None
     receivable: str | None  # JCP a receber em 31/12 (dúvida 30)
+    cost_pending: bool  # falta uma compra ou um custo
 
 
 class IncomeItemOut(BaseModel):
@@ -667,6 +675,7 @@ class ExemptGainOut(BaseModel):
     code: str | None
     label: str | None
     amount: str
+    uncertain: bool  # alguma venda de ação de um mês isento está sem todo o custo
 
 
 class IncomeOut(BaseModel):
@@ -738,6 +747,7 @@ class IrpfOut(BaseModel):
     other_income: list[OtherIncomeOut]
     months: list[MonthOut]
     losses_end: LossesOut
+    doubtful_losses: list[str]  # grupos em que esse prejuízo ainda pode mudar
     withholding_left_end: str
     jcp_moved: list[JcpMovedOut]
     high_income: HighIncomeOut
@@ -870,6 +880,7 @@ def _pending_out(item: irpf_cases.PendingAsset) -> PendingAssetOut:
         invested_before=None if item.invested_before is None else money_out(item.invested_before),
         invested=None if item.invested is None else money_out(item.invested),
         receivable=None if item.receivable is None else money_out(item.receivable),
+        cost_pending=item.cost_pending,
     )
 
 
@@ -897,6 +908,7 @@ def _irpf_out(report: irpf_cases.IrpfReport) -> IrpfOut:
                 code=exempt.code if exempt else None,
                 label=exempt.label if exempt else None,
                 amount=money_out(report.exempt_stock_gains),
+                uncertain=report.exempt_uncertain,
             ),
         ),
         other_income=[
@@ -911,6 +923,7 @@ def _irpf_out(report: irpf_cases.IrpfReport) -> IrpfOut:
         ],
         months=[_month_out(m) for m in report.months],
         losses_end=_losses_out(report.losses_end),
+        doubtful_losses=_pools_out(report.doubtful_losses),
         withholding_left_end=money_out(report.withholding_left_end),
         jcp_moved=[
             JcpMovedOut(

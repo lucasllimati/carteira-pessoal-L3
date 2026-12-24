@@ -72,7 +72,7 @@ export function ForeignTaxPanel({ hidden }: { hidden: boolean }) {
           ))}
         </div>
       </div>
-      <CostGapNotice gaps={data.cost_gaps} declaration />
+      <CostGapNotice gaps={data.cost_gaps} year={data.year} />
       {data.unavailable !== null ? (
         <p role="alert" className="bg-warn-bg text-warn-ink rounded-2xl p-4 text-sm">
           Não deu para calcular {data.year}: {data.unavailable}

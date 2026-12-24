@@ -113,6 +113,9 @@ class TaxReport:
     opening_losses: dict[TaxPool, Money]
     # Vendas em reais com o custo incompleto, dentro e fora da apuração mensal.
     gaps: list[CostGap]
+    # O último dia em que cada ativo, em qualquer moeda, vendeu mais do que tinha: a compra
+    # que falta é de antes dele, e até lá o preço médio e a posição podem estar errados.
+    short_until: dict[str, date]
 
 
 @dataclass(frozen=True, slots=True)
@@ -200,6 +203,11 @@ def tax_report_from(data: TaxData) -> TaxReport:
     # Num dia com day trade, o IRRF impresso na nota mistura o 1% do day trade com o
     # 0,005% e é repartido entre todas as vendas: as vendas do dia ficam estimadas.
     day_trade_days = {trade.trade_date for trade, step in steps if step.day_trade is not None}
+    short_until: dict[str, date] = {}
+    for trade, step in steps:
+        if any(result.shortfall > 0 for result in step.sales):
+            last = short_until.get(trade.ticker, trade.trade_date)
+            short_until[trade.ticker] = max(last, trade.trade_date)
     for trade, step in steps:
         withheld = None if trade.trade_date in day_trade_days else data.withheld.get(id(trade))
         for result in step.sales:  # só venda gera resultado
@@ -231,6 +239,9 @@ def tax_report_from(data: TaxData) -> TaxReport:
                     profit=result.profit,
                     settlement_date=id(trade) in settlement,
                     cost_pending=result.cost_pending,
+                    cost_may_change=not result.cost_pending
+                    and trade.ticker in short_until
+                    and trade.trade_date <= short_until[trade.ticker],
                     is_unit=kind is SaleKind.STOCK and is_unit_ticker(trade.ticker),
                     withheld=withheld,
                     day_trade=result.day_trade,
@@ -260,7 +271,7 @@ def tax_report_from(data: TaxData) -> TaxReport:
             )
         )
     months = monthly_tax(sales, opening_losses=data.opening_losses)
-    return TaxReport(months, outside, data.opening_losses, sort_gaps(gaps))
+    return TaxReport(months, outside, data.opening_losses, sort_gaps(gaps), short_until)
 
 
 def _add_rights_sale(

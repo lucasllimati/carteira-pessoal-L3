@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { CostGap } from "./api";
-import { doubtText, gapIn, gapLines, gapUpTo } from "./cost-gaps";
+import { doubtText, gapLines, gapUpTo, shortAt } from "./cost-gaps";
 
 const gap = (over: Partial<CostGap> = {}): CostGap => ({
   ticker: "VOO",
@@ -35,11 +35,16 @@ describe("gapLines", () => {
   });
 });
 
-describe("gapIn e gapUpTo", () => {
-  it("o lucro isento olha o próprio ano; o imposto do exterior, até o ano", () => {
+describe("shortAt e gapUpTo", () => {
+  it("a posição de 31/12 olha do ano em diante; o imposto do exterior, até o ano", () => {
     const gaps = [gap({ trade_date: "2025-03-10" })];
 
-    expect([gapIn(gaps, 2024), gapIn(gaps, 2025), gapIn(gaps, 2026)]).toEqual([false, true, false]);
+    expect([shortAt(gaps, 2024), shortAt(gaps, 2025), shortAt(gaps, 2026)]).toEqual([
+      true,
+      true,
+      false,
+    ]);
+    expect(shortAt([gap({ kind: "cost" })], 2025)).toBe(false);
     expect([gapUpTo(gaps, 2024), gapUpTo(gaps, 2025), gapUpTo(gaps, 2026)]).toEqual([
       false,
       true,
@@ -49,9 +54,9 @@ describe("gapIn e gapUpTo", () => {
 });
 
 describe("doubtText", () => {
-  it("separa o mês da venda do que só herda o prejuízo", () => {
+  it("separa o mês da venda do que só depende dela", () => {
     expect(doubtText({ cost_pending: true, uncertain: true })).toContain("deste mês");
-    expect(doubtText({ cost_pending: false, uncertain: true })).toContain("Um mês anterior");
+    expect(doubtText({ cost_pending: false, uncertain: true })).toContain("de outro mês");
     expect(doubtText({ cost_pending: false, uncertain: false })).toBeNull();
   });
 });

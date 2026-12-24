@@ -34,6 +34,7 @@ def sale(
     settlement: bool = False,
     withheld: str | None = None,
     missing: bool = False,
+    may_change: bool = False,
     day_trade: bool = False,
 ) -> TaxableSale:
     return TaxableSale(
@@ -45,6 +46,7 @@ def sale(
         settlement_date=settlement,
         withheld=None if withheld is None else brl(withheld),
         cost_pending=missing,
+        cost_may_change=may_change,
         day_trade=day_trade,
     )
 
@@ -619,6 +621,32 @@ def test_the_doubt_follows_the_loss_of_the_same_group(
 
     assert first.uncertain is True
     assert (last.cost_pending, last.uncertain) == (False, uncertain)
+
+
+def test_an_earlier_sale_of_the_asset_is_uncertain_too() -> None:
+    """A compra que falta pode ser de antes dela: o preço médio dessa venda também muda."""
+    month = only(
+        monthly_tax(
+            [sale(date(2026, 3, 10), FII, gross="600.00", profit="100.00", may_change=True)]
+        )
+    )
+
+    assert (month.cost_pending, month.uncertain) == (False, True)
+
+
+def test_the_month_says_which_losses_may_still_change() -> None:
+    january, march, april = monthly_tax(
+        [
+            sale(date(2026, 1, 9), gross="1000.00", profit="100.00"),
+            sale(date(2026, 3, 10), FII, gross="1500.00", profit="600.00", missing=True),
+            sale(date(2026, 4, 10), gross="1000.00", profit="100.00"),
+        ]
+    )
+
+    assert january.doubtful_losses == frozenset()
+    assert march.doubtful_losses == {TaxPool.FII}
+    # O mês só de ações não fica a conferir, mas o prejuízo de FII que ele leva adiante, sim.
+    assert (april.uncertain, april.doubtful_losses) == (False, {TaxPool.FII})
 
 
 def test_a_stock_sale_with_a_missing_buy_also_leaves_the_day_trade_uncertain() -> None:

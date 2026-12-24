@@ -16,6 +16,7 @@ const CDB: IrpfPending = {
   invested_before: "0.00",
   invested: "727.27",
   receivable: null,
+  cost_pending: false,
 };
 const FUND: IrpfPending = {
   ...CDB,
@@ -55,6 +56,7 @@ describe("PendingCard", () => {
       invested_before: null,
       invested: null,
       receivable: "15.00",
+      cost_pending: false,
     };
     const html = renderToStaticMarkup(<PendingCard pending={[jcp]} year={2025} hidden={false} />);
     expect(html).toContain("A receber em 31/12/2025");

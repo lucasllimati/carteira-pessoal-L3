@@ -40,7 +40,13 @@ from carteira.application.foreign_tax import FOREIGN_CLASSES
 from carteira.application.high_income import HighIncome, high_income
 from carteira.application.holdings import HoldingView, list_holdings
 from carteira.application.lending import records as lending_records
-from carteira.application.tax import CostGap, TaxData, load_tax_data, tax_report_from
+from carteira.application.tax import (
+    CostGap,
+    TaxData,
+    TaxReport,
+    load_tax_data,
+    tax_report_from,
+)
 from carteira.domain.holdings import (
     HoldingEntry,
     invested_at,
@@ -69,7 +75,7 @@ from carteira.domain.tax.irpf import (
     same_year_description,
 )
 from carteira.domain.tax.monthly import SETTLEMENT_SPILL_DAYS, MonthTax
-from carteira.domain.tax.rules import TaxPool
+from carteira.domain.tax.rules import SaleKind, TaxPool
 
 BRL = Currency.BRL
 ZERO = Money.zero(BRL)
@@ -183,6 +189,7 @@ class PendingAsset:
     invested: Money | None = None
     # JCP creditado no ano e pago no seguinte: o valor a receber em 31/12 (dúvida 30).
     receivable: Money | None = None
+    cost_pending: bool = False  # falta uma compra ou um custo: a posição pode estar errada
 
 
 @dataclass(frozen=True, slots=True)
@@ -261,6 +268,9 @@ class IrpfReport:
     lending: YearTotal | None = None
     # Vendas em reais com o custo incompleto que mexem nesta declaração (caso custos-002).
     gaps: list[CostGap] = field(default_factory=list)
+    # O que ainda pode mudar por causa delas: o lucro isento das ações e o prejuízo que segue.
+    exempt_uncertain: bool = False
+    doubtful_losses: frozenset[TaxPool] = frozenset()
 
 
 def _declared_days(
@@ -311,16 +321,24 @@ def _gaps_of(gaps: Iterable[CostGap], year: int) -> list[CostGap]:
     return [gap for gap in gaps if gap.day.year <= year or gap.shortfall]
 
 
-def _short_later(gaps: Iterable[CostGap], year: int) -> set[str]:
+def _short_later(report: TaxReport, year: int) -> set[str]:
     """Ativos em que falta uma compra que pode mudar a posição de 31/12 de um dos dois anos."""
-    return {gap.ticker for gap in gaps if gap.shortfall and gap.day.year >= year}
+    return {ticker for ticker, day in report.short_until.items() if day.year >= year}
 
 
-def _same_year(
-    data: TaxData, year: int, skip: set[str], gaps: Sequence[CostGap]
-) -> list[AssetLine]:
+def _exempt_uncertain(months: Iterable[MonthTax]) -> bool:
+    """Alguma venda de ação de um mês isento ainda pode mudar de resultado."""
+    return any(
+        sale.cost_pending or sale.cost_may_change
+        for month in months
+        if month.stock_exempt
+        for sale in month.sales
+        if sale.kind is SaleKind.STOCK
+    )
+
+
+def _same_year(data: TaxData, year: int, skip: set[str], incomplete: set[str]) -> list[AssetLine]:
     """Comprados e vendidos dentro do ano (zero nas duas datas): também se declaram."""
-    incomplete = _short_later(gaps, year) | {g.ticker for g in gaps if g.day.year == year}
     buys: dict[str, list[Trade]] = defaultdict(list)
     sells: dict[str, list[Trade]] = defaultdict(list)
     for entry in data.entries:
@@ -370,11 +388,11 @@ def _same_year(
 
 
 def _assets(
-    data: TaxData, year: int, gaps: Sequence[CostGap]
+    data: TaxData, year: int, report: TaxReport
 ) -> tuple[list[AssetLine], list[PendingAsset]]:
     before, now = positions_at(data.entries, [_year_end(year - 1), _year_end(year)])
     unsure = _early_january(data, year - 1) | _early_january(data, year)
-    short = _short_later(gaps, year)
+    short = _short_later(report, year)
     lines: list[AssetLine] = []
     pending: list[PendingAsset] = []
     held_at_ends = set(before) | set(now)
@@ -398,6 +416,7 @@ def _assets(
                         else OTHER_CURRENCY_REASON,
                         quantity=new.quantity,
                         cost=new.total_cost,
+                        cost_pending=new.cost_pending or ticker in short,
                     )
                 )
             continue
@@ -419,7 +438,8 @@ def _assets(
                 note=_asset_note(asset_class, ticker),
             )
         )
-    lines += _same_year(data, year, held_at_ends, gaps)
+    this_year = {gap.ticker for gap in report.gaps if gap.day.year == year}
+    lines += _same_year(data, year, held_at_ends, short | this_year)
     return sorted(lines, key=lambda line: line.ticker), pending
 
 
@@ -604,8 +624,7 @@ def irpf_report(  # noqa: PLR0917 - os repositórios de tudo que vai para a decl
         extra=((e.ticker, e.amount.currency) for e in all_income),
     )
     report = tax_report_from(data)
-    gaps = _gaps_of(report.gaps, year)
-    lines, pending = _assets(data, year, gaps)
+    lines, pending = _assets(data, year, report)
     received = [e for e in all_income if id(e) not in estimated and e.amount.currency is BRL]
     lines = _with_registry(
         lines,
@@ -675,5 +694,7 @@ def irpf_report(  # noqa: PLR0917 - os repositórios de tudo que vai para a decl
             year,
         ),
         lending=None if lending is None else year_total(lending_records(lending, user_id), year),
-        gaps=gaps,
+        gaps=_gaps_of(report.gaps, year),
+        exempt_uncertain=_exempt_uncertain(mine),
+        doubtful_losses=upto[-1].doubtful_losses if upto else frozenset(),
     )

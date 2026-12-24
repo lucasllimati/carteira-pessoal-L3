@@ -113,6 +113,49 @@ def test_the_loss_that_was_hidden_changes_the_next_months() -> None:
 
 
 @pytest.mark.fiscal
+def test_an_earlier_partial_sale_changes_too() -> None:
+    """custos-002, venda parcial anterior: a compra que falta pode ser de antes dela."""
+    entries = [
+        trade(JAN, "HGLG11", "buy", "10", "100.00"),
+        trade(MAR, "HGLG11", "sell", "5", "120.00"),
+        trade(APR, "HGLG11", "sell", "10", "120.00", accepted=True),
+    ]
+
+    march, _ = report_of(*entries).months
+
+    assert march.darf == brl("20.00")
+    assert (march.cost_pending, march.uncertain) == (False, True)
+
+    march, _ = report_of(*entries, trade(FEB, "HGLG11", "buy", "5", "40.00")).months
+
+    assert (march.darf, march.uncertain) == (brl("40.00"), False)
+
+
+def test_a_sale_after_the_missing_buy_or_of_another_asset_is_not_uncertain() -> None:
+    """Depois da venda que zerou a posição, a compra que falta não muda mais nada."""
+    report = report_of(
+        trade(JAN, "HGLG11", "buy", "10", "100.00"),
+        trade(FEB, "HGLG11", "sell", "15", "120.00", accepted=True),
+        trade(MAR, "HGLG11", "buy", "5", "100.00"),
+        trade(APR, "HGLG11", "sell", "5", "120.00"),
+        trade(JAN, "ITSA4", "buy", "10", "10.00"),
+        trade(FEB, "ITSA4", "sell", "10", "11.00"),
+    )
+
+    marks = {
+        (s.ticker, s.day): (s.cost_pending, s.cost_may_change)
+        for m in report.months
+        for s in m.sales
+    }
+    assert marks == {
+        ("ITSA4", FEB): (False, False),
+        ("HGLG11", FEB): (True, False),
+        ("HGLG11", APR): (False, False),
+    }
+    assert report.short_until == {"HGLG11": FEB}
+
+
+@pytest.mark.fiscal
 def test_the_exempt_gain_that_goes_to_the_return_is_too_big() -> None:
     """custos-002, lucro isento das ações."""
     buy = trade(JAN, "ITSA4", "buy", "10", "10.00")

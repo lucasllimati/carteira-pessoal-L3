@@ -4,7 +4,7 @@
  * aqui. Todo texto é escapado e o arquivo não carrega nada de fora.
  */
 import type { Irpf, IrpfIncomeGroup, IrpfPending, MonthlyTax } from "./api";
-import { gapIn, gapLines, TO_CHECK } from "./cost-gaps";
+import { gapLines, TO_CHECK } from "./cost-gaps";
 import { formatDate, formatMoney, formatQuantity } from "./format";
 
 const ENTITIES: Record<string, string> = {
@@ -115,7 +115,7 @@ export function accountantReport(input: {
         text(p.code_hint ?? "conferir"),
         inCurrency(p.invested_before, p.currency),
         inCurrency(pendingValue(p), p.currency),
-        text(p.reason),
+        text(p.cost_pending ? `${p.reason} (custo incompleto: conferir)` : p.reason),
       ]),
       "Nada pendente.",
     ),
@@ -125,7 +125,7 @@ export function accountantReport(input: {
     incomeSection("Juros sobre capital próprio", irpf.income.jcp),
     incomeSection("Bonificações", irpf.income.bonus),
     `<h3>Ganhos isentos com ações: ${money(exempt.amount)}${
-      gapIn(irpf.cost_gaps, irpf.year) ? ` (${TO_CHECK})` : ""
+      exempt.uncertain ? ` (${TO_CHECK})` : ""
     }</h3>`,
     "<h3>Outros rendimentos</h3>",
     table(

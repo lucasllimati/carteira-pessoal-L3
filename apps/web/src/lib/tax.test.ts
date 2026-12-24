@@ -56,6 +56,7 @@ function month(key: string, extra: Partial<TaxMonth> = {}): TaxMonth {
     estimated: false,
     cost_pending: false,
     uncertain: false,
+    doubtful_losses: [],
     units_exempt: false,
     day_trade: false,
     sales: [],
