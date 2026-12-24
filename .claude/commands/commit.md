@@ -1,12 +1,12 @@
 ---
-description: Gera mensagem de commit Conventional Commits (em inglês) com descrição detalhada a partir do diff staged e faz o commit.
+description: Gera mensagem de commit Conventional Commits (em português) com descrição detalhada a partir do diff staged e faz o commit.
 argument-hint: "[escopo ou dica opcional]"
 ---
 
 1. Rode `git diff --cached --stat` e `git diff --cached`. Se nada estiver staged, mostre `git status --short` e pergunte o que incluir (não use `git add -A` sem confirmação).
 2. Se o diff misturar assuntos sem relação, proponha dividir em commits menores.
-3. Escreva a mensagem em inglês:
-   - Assunto: `<type>(<scope>): <imperativo, minúsculo, ≤ 72 chars>`; tipos: feat, fix, refactor, perf, test, docs, build, ci, chore, security.
+3. Escreva a mensagem em português (pt-BR, com acentos). Só o tipo, o escopo e as palavras-chave do formato (`BREAKING CHANGE:`, `Co-Authored-By:`) ficam em inglês, porque o CI e o release-please dependem deles:
+   - Assunto: `<type>(<scope>): <verbo no presente, minúsculo, sem ponto final, ≤ 72 chars>`, ex.: `feat(positions): agrupa os ativos por classe`; o título do PR segue o mesmo padrão; tipos: feat, fix, refactor, perf, test, docs, build, ci, chore, security.
    - Escopos usuais: api, web, tax, import, finance, ui, db, claude, deps.
    - Corpo detalhado: por quê da mudança; o que mudou agrupado em bullets por área; decisões/trade-offs; impactos (migração, breaking change com `BREAKING CHANGE:`).
    - Rodapé de coautoria, se configurado.

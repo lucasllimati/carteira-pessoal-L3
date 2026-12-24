@@ -101,7 +101,7 @@ Cada pasta tem um README explicando seus arquivos. Visão ponta a ponta em **[do
 1. Crie uma branch a partir da `main` (`feat/...`, `fix/...`); a `main` é protegida.
 2. Teste antes do código para domínio e correções (TDD).
 3. **Atualize a documentação da pasta que mudou** no mesmo commit; o pre-commit verifica.
-4. Commits em [Conventional Commits](https://www.conventionalcommits.org/), com descrição detalhada.
+4. Commits e título do PR em [Conventional Commits](https://www.conventionalcommits.org/), em português e com descrição detalhada (só o tipo e o escopo em inglês: `feat(positions): agrupa os ativos por classe`).
 5. Abra o PR seguindo o template; o CI (lint, tipos, testes, docs e segurança) precisa passar.
 6. Decisões de arquitetura viram ADR em `docs/adr/`.
 7. Nunca inclua dados reais, PII ou segredos em código, testes ou commits.
