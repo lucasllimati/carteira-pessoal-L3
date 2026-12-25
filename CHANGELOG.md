@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.129.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.128.2...v1.129.0) (2026-12-25)
+
+
+### Features
+
+* **finance:** avisa cobrança mais cara ou repetida e soma tarifas e IOF do ano ([657eada](https://github.com/lucasllimati/carteira-pessoal-L3/commit/657eada0a627d0dbe09762e5bf1d592ac17ff8b8))
+
 ## [1.128.2](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.128.1...v1.128.2) (2026-12-25)
 
 
