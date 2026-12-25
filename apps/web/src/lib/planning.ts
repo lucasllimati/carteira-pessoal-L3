@@ -13,7 +13,7 @@ const ONE = BigInt(1);
 const TWO = BigInt(2);
 const RATE_SCALE = BigInt(10) ** BigInt(10); // % com 8 casas → fração com 10
 
-function rateUnits(pct: string): bigint {
+export function rateUnits(pct: string): bigint {
   // "0.94887929" (%) → 94887929 (em 10^-10 da unidade)
   const [whole, fraction = ""] = pct.replace("-", "").split(".");
   const units =
@@ -22,7 +22,7 @@ function rateUnits(pct: string): bigint {
 }
 
 /** Juros de `cents` à taxa, arredondados meio para o par. */
-function interest(cents: bigint, units: bigint): bigint {
+export function interest(cents: bigint, units: bigint): bigint {
   const numerator = cents * units;
   const negative = numerator < ZERO;
   const n = negative ? -numerator : numerator;

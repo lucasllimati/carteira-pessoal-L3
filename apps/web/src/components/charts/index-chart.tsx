@@ -42,6 +42,8 @@ export function IndexChart({
   series,
   ariaLabel,
   heightClass = "h-64",
+  baseline = 100,
+  formatTick = pctTick,
 }: {
   /** AAAA-MM-DD de cada ponto. */
   dates: string[];
@@ -50,6 +52,9 @@ export function IndexChart({
   series: IndexSeries[];
   ariaLabel: string;
   heightClass?: string;
+  /** Linha de referência do eixo: 100 no índice, 0 em dinheiro (simulador). */
+  baseline?: number;
+  formatTick?: (value: number) => string;
 }) {
   const [active, setActive] = useState<number | null>(null);
   const area = useRef<HTMLDivElement>(null);
@@ -58,8 +63,8 @@ export function IndexChart({
     const days = dates.map(dayNumber);
     const span = days.length > 1 ? days[days.length - 1] - days[0] : 0;
     const all = series.flatMap((s) => s.values.filter((v): v is number => v !== null));
-    const low = Math.min(100, ...all);
-    const high = Math.max(100, ...all);
+    const low = Math.min(baseline, ...all);
+    const high = Math.max(baseline, ...all);
     const range = Math.max(high - low, 1);
     const top = high + range * PAD;
     const bottom = low - range * PAD;
@@ -85,11 +90,15 @@ export function IndexChart({
             .map((_, i) => i)
             .filter((i) => i === last || dates[i + 1].slice(0, 7) !== dates[i].slice(0, 7))
         : dates.map((_, i) => i);
-    // O 100 (0%) sempre; o maior e o menor só quando não encostam nele (rótulos sobrepostos).
+    // A linha de referência sempre; o maior e o menor só quando não encostam nele (rótulos sobrepostos).
     const room = (top - bottom) * 0.12;
-    const ticks = [...(high - 100 > room ? [high] : []), 100, ...(100 - low > room ? [low] : [])];
+    const ticks = [
+      ...(high - baseline > room ? [high] : []),
+      baseline,
+      ...(baseline - low > room ? [low] : []),
+    ];
     return { days, xs, y, paths, labels: labelIndexes(days, MAX_LABELS), rows, ticks };
-  }, [dates, series]);
+  }, [dates, series, baseline]);
 
   if (dates.length === 0) return null;
 
@@ -141,10 +150,10 @@ export function IndexChart({
           {drawing.ticks.map((value) => (
             <div key={value} className="absolute inset-x-0" style={{ top: `${y(value)}%` }}>
               <div
-                className={`mr-[3.5rem] border-t ${value === 100 ? "border-muted/50" : "border-line border-dashed"}`}
+                className={`mr-[3.5rem] border-t ${value === baseline ? "border-muted/50" : "border-line border-dashed"}`}
               />
               <span className="text-muted absolute right-0 w-[3.25rem] -translate-y-1/2 text-right text-xs tabular-nums">
-                {pctTick(value)}
+                {formatTick(value)}
               </span>
             </div>
           ))}
