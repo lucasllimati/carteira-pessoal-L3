@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.135.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.134.0...v1.135.0) (2026-12-25)
+
+
+### Features
+
+* **fixed-income:** mostra a data do saldo e o líquido de hoje pela curva ([6c16b63](https://github.com/lucasllimati/carteira-pessoal-L3/commit/6c16b63c67e077ab32c280d20ad314e904d970f6))
+* **web:** junta o que fazer num cartão e organiza o menu ([ec56b02](https://github.com/lucasllimati/carteira-pessoal-L3/commit/ec56b024c3493c7c146d7686a539731d8a814414))
+* **web:** junta o que fazer num cartão e organiza o menu ([defcebe](https://github.com/lucasllimati/carteira-pessoal-L3/commit/defcebe03d5540a6e6c5b4892f14cebcbd36449e))
+
+
+### Bug Fixes
+
+* **web:** deixa as abas numa linha e tira o convite repetido ([57e19c7](https://github.com/lucasllimati/carteira-pessoal-L3/commit/57e19c7f663b57e608491cecffd9688ca0202eac))
+
 ## [1.134.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.133.0...v1.134.0) (2026-12-25)
 
 
