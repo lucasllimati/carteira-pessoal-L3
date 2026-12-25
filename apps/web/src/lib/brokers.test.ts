@@ -3,10 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   brokerFilterFrom,
   brokerFilterValue,
-  brokerOptions,
-  KNOWN_BROKERS,
+  assetBrokers,
   lastBroker,
   matchesBroker,
+  sameBroker,
   usedBrokers,
 } from "./brokers";
 
@@ -24,11 +24,26 @@ describe("usedBrokers", () => {
   });
 });
 
-describe("brokerOptions", () => {
-  it("as da pessoa vêm antes das conhecidas, cada uma uma vez", () => {
-    const options = brokerOptions([trade("Corretora da Ana"), trade("Nomad")]);
-    expect(options.slice(0, 2)).toEqual(["Corretora da Ana", "Nomad"]);
-    expect(options).toHaveLength(KNOWN_BROKERS.length + 1);
+describe("sameBroker", () => {
+  it("o digitado que já está na lista vira o da lista; o resto fica", () => {
+    expect(sameBroker("xp", ["XP", "Itaú"])).toBe("XP");
+    expect(sameBroker("ITAU", ["XP", "Itaú"])).toBe("Itaú");
+    expect(sameBroker("XP ", ["XP"])).toBe("XP "); // ainda digitando "XP conjunta"
+  });
+});
+
+describe("assetBrokers", () => {
+  it("só os lançamentos do ativo, com os que faltam e as corretoras usadas", () => {
+    const own = [trade("XP"), trade(null), trade("Rico"), trade("XP")];
+    const trades = [...own, trade("Nomad", "2026-01-10", "MXRF11")].map((t, i) => ({
+      ...t,
+      id: `t${i}`,
+    }));
+    expect(assetBrokers(trades, "VOO")).toEqual({
+      ids: ["t0", "t1", "t2", "t3"],
+      missing: ["t1"],
+      names: ["XP", "Rico"],
+    });
   });
 });
 
