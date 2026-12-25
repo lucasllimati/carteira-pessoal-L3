@@ -77,10 +77,11 @@ A ordem única: os seus pedidos (N1 a N7) e o que falta das [novas ideias](2026-
 | 8 | N5 Aparelhos conectados | Ver onde a conta está aberta e encerrar um aparelho; a sessão acaba com 14 dias sem uso e renova com o uso até 90 dias (E4b e R3); em produção, cookies `__Host-` (R2) | #531 |
 | 9 | N6 Tesouro Selic com taxa | "Selic + 0,116%" como indexador próprio, com a Selic diária do Banco Central | #532 |
 | 10 | N7 Proventos do exterior | Passou na frente a seu pedido. Os proventos em dólar entram já sem os 30% retidos nos EUA, com o bruto ao lado, e a página de cada ativo mostra o que ele já pagou e desdobrou desde 2000. O dia do pagamento vem da Massive, com a chave gratuita que só o dono pode criar. **Sem fonte confirmada:** provento anunciado antes da data-ex | #522 e #525 |
-| 11 | P2 Importar a partir de uma data | Escolher a data de corte ao enviar o arquivo e ver o que ficou de fora | na fila |
+| 11 | P2 Importar a partir de uma data | Escolher a data de corte ao enviar o arquivo e ver o que ficou de fora | neste PR |
 | 12 | Ideias pequenas de investimentos | A1, A2, A6, A7, A9 e A11 | na fila |
 | 13 | Ideias pequenas de gastos | B1, B4, B6, B8, B9, C4 e C6 | na fila |
 | 14 | Ideias maiores | A3, A4, A5, A10, B2, B3, B5, B7, B10, C1, C2, C3, C5, C7, D2 e D4 | na fila |
+| 15 | Renda fixa apagada fica apagada | Lembrar o aporte ou resgate importado que a pessoa apagou, como já acontece com compras, proventos e eventos: hoje ele volta se um extrato sobreposto for enviado (achado da revisão do P2) | na fila |
 
 ## Novas ideias de 2026-12-24: o que já existe e o que falta
 

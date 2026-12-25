@@ -9,13 +9,14 @@ import { usePortfolio } from "@/components/portfolio-provider";
 import { missingBuyHref, missingBuyTicker } from "@/lib/missing-buy";
 import type { ImportCountKind, ImportResult, ImportSummary } from "@/lib/api";
 import { TEMPLATE_URL } from "@/lib/api";
+import { formatDate } from "@/lib/format";
 import { count, pick } from "@/lib/plural";
 
 import { SheetDownload } from "@/components/sheet-download";
 
 import { NoteImport } from "./note-import";
 import { SheetReview } from "./sheet-review";
-import { BTN_PRIMARY, BTN_SECONDARY, ROW_ACTION } from "@/components/ui";
+import { BTN_PRIMARY, BTN_SECONDARY, FIELD_BASE, LABEL, ROW_ACTION } from "@/components/ui";
 
 const SOURCE_LABEL = {
   template_csv: "modelo CSV",
@@ -50,16 +51,18 @@ export function ImportView() {
   const inputRef = useRef<HTMLInputElement>(null);
   // O último arquivo enviado fica só na memória desta tela: é ele que traz as linhas de volta.
   // Trocar de carteira limpa o `lastImport`, e o botão some junto.
-  const [sent, setSent] = useState<File | null>(null);
+  // Vai com a data usada no envio: trazer de volta não alcança o que ficou de fora.
+  const [sent, setSent] = useState<{ file: File; since: string } | null>(null);
+  const [since, setSince] = useState("");
   // A planilha da carteira editada: abre a conferência do antes e depois. Trocar de
   // carteira compara de novo, com a nova.
   const [sheet, setSheet] = useState<File | null>(null);
 
   function handle(file: File | undefined) {
     if (!file || offline) return;
-    setSent(file);
+    setSent({ file, since });
     setSheet(null);
-    void importFile(file).then((kind) => {
+    void importFile(file, false, since).then((kind) => {
       if (kind === "sheet") setSheet(file);
     });
     if (inputRef.current) inputRef.current.value = "";
@@ -93,6 +96,31 @@ export function ImportView() {
             Importar está indisponível enquanto o servidor estiver fora do ar.
           </p>
         )}
+
+        <div className="bg-surface flex flex-wrap items-end gap-x-4 gap-y-3 rounded-2xl p-4 text-sm">
+          <label className={LABEL}>
+            Importar só a partir de (opcional)
+            <input
+              type="date"
+              value={since}
+              disabled={offline}
+              onChange={(event) => setSince(event.target.value)}
+              aria-describedby="ajuda-data"
+              className={FIELD_BASE}
+            />
+          </label>
+          {since && (
+            <button type="button" onClick={() => setSince("")} className={BTN_SECONDARY}>
+              Importar tudo
+            </button>
+          )}
+          <p id="ajuda-data" className="text-muted w-full max-w-prose">
+            {since
+              ? `O que o arquivo tem de antes de ${formatDate(since)} fica de fora, e o que já está salvo dessa época não muda. Escolha a data antes do arquivo.`
+              : "Em branco, entra o arquivo inteiro. Escolha a data antes do arquivo."}{" "}
+            Não vale para a planilha da carteira.
+          </p>
+        </div>
 
         <label
           aria-disabled={offline}
@@ -154,12 +182,20 @@ export function ImportView() {
               <p className="text-loss font-semibold">Não foi possível concluir.</p>
               <p className="mt-1">{status.message}</p>
               <MissingBuyAction message={status.message} />
+              {sent?.since && missingBuyTicker(status.message) !== null && (
+                <p className="mt-2">
+                  Você importou só a partir de {formatDate(sent.since)}: a compra que falta pode ser
+                  de antes dessa data.
+                </p>
+              )}
             </div>
           )}
           {status.kind === "idle" && lastImport && (
             <LastImport
               result={lastImport}
-              onRestore={sent && !offline ? () => void importFile(sent, true) : undefined}
+              onRestore={
+                sent && !offline ? () => void importFile(sent.file, true, sent.since) : undefined
+              }
             />
           )}
         </div>
@@ -249,7 +285,13 @@ export function ImportView() {
   );
 }
 
-function LastImport({ result, onRestore }: { result: ImportResult; onRestore?: () => void }) {
+export function LastImport({
+  result,
+  onRestore,
+}: {
+  result: ImportResult;
+  onRestore?: () => void;
+}) {
   const rejected = result.rejected;
   const lineErrors = result.errors;
   const statement = result.kind === "statement";
@@ -291,6 +333,9 @@ function LastImport({ result, onRestore }: { result: ImportResult; onRestore?: (
           </ul>
         )}
       </div>
+      {result.since && result.older > 0 && (
+        <OlderLines amount={result.older} since={result.since} repeated={result.already_imported} />
+      )}
       {result.excluded > 0 && <ExcludedLines amount={result.excluded} onRestore={onRestore} />}
       {result.notes.length > 0 && (
         <ul className="bg-surface flex flex-col gap-2 rounded-xl p-4 text-sm">
@@ -353,6 +398,36 @@ function LastImport({ result, onRestore }: { result: ImportResult; onRestore?: (
         </details>
       )}
     </div>
+  );
+}
+
+/** O que o arquivo tem de antes da data escolhida. Num arquivo repetido pode já estar salvo. */
+function OlderLines({
+  amount,
+  since,
+  repeated,
+}: {
+  amount: number;
+  since: string;
+  repeated: boolean;
+}) {
+  return (
+    <p className="bg-surface max-w-prose rounded-xl p-4 text-sm">
+      {repeated ? (
+        <>
+          O arquivo tem {count(amount, "linha", "linhas")} de antes de {formatDate(since)}, que não{" "}
+          {pick(amount, "foi conferida", "foram conferidas")} desta vez.
+        </>
+      ) : (
+        <>
+          <span className="font-semibold">
+            {count(amount, "linha ficou de fora", "linhas ficaram de fora")}
+          </span>{" "}
+          por {pick(amount, "ser", "serem")} de antes de {formatDate(since)}. Para incluir, limpe a
+          data e envie o arquivo de novo: o que já entrou não duplica.
+        </>
+      )}
+    </p>
   );
 }
 

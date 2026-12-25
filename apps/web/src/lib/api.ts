@@ -174,6 +174,9 @@ export type ImportResult = {
   notes: string[];
   /** Linhas deste arquivo que a pessoa excluiu antes e seguem de fora. */
   excluded: number;
+  /** Importou só a partir desta data; `older` linhas são de antes e ficaram de fora. */
+  since: string | null;
+  older: number;
 };
 
 export type ImportSummary = {
@@ -309,11 +312,13 @@ export const logout = () => request<void>("/auth/logout", { method: "POST" });
 export const getPortfolio = (quotes: boolean) =>
   request<Portfolio>(quotes ? "/portfolio?quotes=true" : "/portfolio");
 
-/** `restoreExcluded` traz de volta as linhas deste arquivo que a pessoa tinha excluído. */
-export function importFile(file: File, restoreExcluded = false): Promise<ImportResult> {
+/** `restoreExcluded` traz de volta as linhas deste arquivo que a pessoa tinha excluído;
+ * com `since` (AAAA-MM-DD), só entra o que o arquivo traz a partir dessa data. */
+export function importFile(file: File, restoreExcluded = false, since = ""): Promise<ImportResult> {
   const body = new FormData();
   body.append("file", file);
   if (restoreExcluded) body.append("restore_excluded", "true");
+  if (since) body.append("since", since);
   return request<ImportResult>("/imports", { method: "POST", body });
 }
 
