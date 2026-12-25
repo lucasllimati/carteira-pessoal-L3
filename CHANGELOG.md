@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.143.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.142.0...v1.143.0) (2026-12-25)
+
+
+### Features
+
+* **finance:** filtros salvos, pontos e milhas, e revisão das telas ([c30f0ad](https://github.com/lucasllimati/carteira-pessoal-L3/commit/c30f0adbd27fad5e8ab6698ae7cca263e8b2054b))
+
+
+### Bug Fixes
+
+* **web:** ajustes de proporção no celular ([7ae14c1](https://github.com/lucasllimati/carteira-pessoal-L3/commit/7ae14c1d9eea082376884ec17fa70f8038ab06dd))
+* **web:** telas vazias dizem o que mostram e sobra menos espaço em branco ([8eeda7c](https://github.com/lucasllimati/carteira-pessoal-L3/commit/8eeda7ca5397b9aed9c036dceebcadc9ea9e81ea))
+
 ## [1.142.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.141.0...v1.142.0) (2026-12-25)
 
 
