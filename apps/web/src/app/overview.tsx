@@ -8,13 +8,8 @@ import { type ReactNode, useCallback, useEffect, useState } from "react";
 
 import { DarfAlertCard, useDarfAttentionCount } from "@/components/darf-attention";
 import { AllocationList } from "@/components/allocation-list";
-import {
-  AlertsCard,
-  TopOpportunitiesCard,
-  TopRecommendationsCard,
-} from "@/components/dashboard-cards";
+import { ActionsCard } from "@/components/actions-card";
 import { ExemptionCard } from "@/components/exemption-card";
-import { Glossary } from "@/components/glossary";
 import { ColumnChart } from "@/components/charts/column-chart";
 import { CurrencySwitch } from "@/components/currency-switch";
 import { EmptyPortfolio, SignedMoney, SignedPercent } from "@/components/finance";
@@ -29,6 +24,7 @@ import { PortfolioUnavailable } from "@/components/service-status";
 import { StaleBalances } from "@/components/stale-balances";
 import { StaleQuotes } from "@/components/stale-quotes";
 import { StartScreenPicker } from "@/components/start-screen";
+import { Segmented } from "@/components/segmented";
 import { useResource, type Resource } from "@/components/use-resource";
 import { EvolutionCard } from "@/components/value-evolution-card";
 import { useConcentrationLimits } from "@/components/use-concentration-limits";
@@ -47,6 +43,7 @@ import { progressPercent, subtractMoney, sumMoney } from "@/lib/decimal";
 import { currentMonth } from "@/lib/finance";
 import { todayIso } from "@/lib/forms";
 import { balanceDates } from "@/lib/holdings";
+import { dayMovers } from "@/lib/movers";
 import { liquidReserve, monthsLabel, realSpending, reserveMonths } from "@/lib/insights";
 import { rollingAverages } from "@/lib/chart-stats";
 import { averageNote, estimatedNote } from "@/lib/income-story";
@@ -206,6 +203,26 @@ export function Overview() {
           </Slot>
         </div>
         <div className="contents xl:col-span-4 xl:flex xl:flex-col xl:gap-6">
+          <Slot className="order-2 xl:order-none">
+            <ActionsCard
+              alerts={portfolioAlerts({
+                positions: data.positions,
+                classes: data.classes,
+                watch: watchItems,
+                tickerTargets: data.ticker_targets,
+                limits,
+                reminder: reminder.kind === "ready" ? reminder.data : null,
+                currency,
+              })}
+              positions={positions}
+              classes={classes}
+              watch={watchItems}
+              currency={currency}
+              hidden={hidden}
+              quotes={quotes}
+              limits={limits}
+            />
+          </Slot>
           <Slot className="order-7 xl:order-none">
             <TodayCard positions={positions} currency={currency} />
           </Slot>
@@ -224,44 +241,10 @@ export function Overview() {
             <NextDaysCard hidden={hidden} />
           </Slot>
         </div>
-        <div className="contents xl:col-span-12 xl:grid xl:grid-cols-3 xl:gap-6">
-          <Slot className="order-4 xl:order-none">
-            <TopOpportunitiesCard
-              positions={positions}
-              watch={watchItems}
-              currency={currency}
-              hidden={hidden}
-              quotes={quotes}
-              limits={limits}
-            />
-          </Slot>
-          <Slot className="order-10 xl:order-none">
-            <TopRecommendationsCard
-              positions={positions}
-              classes={classes}
-              hidden={hidden}
-              limits={limits}
-            />
-          </Slot>
-          <Slot className="order-11 xl:order-none">
-            <AlertsCard
-              alerts={portfolioAlerts({
-                positions: data.positions,
-                classes: data.classes,
-                watch: watchItems,
-                tickerTargets: data.ticker_targets,
-                limits,
-                reminder: reminder.kind === "ready" ? reminder.data : null,
-                currency,
-              })}
-            />
-          </Slot>
-        </div>
         <Slot className="order-3 xl:order-none xl:col-span-12">
           <IncomeCard currency={currency} hidden={hidden} income={income} />
         </Slot>
       </div>
-      <Glossary />
     </div>
   );
 }
@@ -422,28 +405,15 @@ function WhereCard({
         <h2 id="onde-esta" className="font-display text-lg font-semibold">
           Onde está o dinheiro
         </h2>
-        <div
-          role="group"
-          aria-label="Agrupar por"
-          className="bg-mist inline-flex rounded-full p-1 text-sm font-medium"
-        >
-          {(
-            [
-              ["classes", "Por classe"],
-              ["assets", "Por ativo"],
-            ] as const
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={view === value}
-              onClick={() => setView(value)}
-              className={`rounded-full px-3 py-1.5 ${view === value ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink"}`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label="Agrupar por"
+          value={view}
+          onChange={setView}
+          options={[
+            { value: "classes", label: "Por classe" },
+            { value: "assets", label: "Por ativo" },
+          ]}
+        />
       </div>
       {view === "assets" ? (
         <div className="flex flex-col gap-4">
@@ -498,10 +468,7 @@ function WhereCard({
 /** Maiores variações do dia; sem cotações, explica o que ligar e o que sai do computador. */
 function TodayCard({ positions, currency }: { positions: Position[]; currency: CurrencyCode }) {
   const { quotes, hidden } = usePortfolio();
-  const movers = positions
-    .filter((p) => p.day_change_pct !== null)
-    .sort((a, b) => Math.abs(Number(b.day_change_pct)) - Math.abs(Number(a.day_change_pct)))
-    .slice(0, 5);
+  const movers = dayMovers(positions);
 
   return (
     <section aria-labelledby="hoje" className="bg-surface rounded-2xl p-5 sm:p-6">
@@ -523,8 +490,13 @@ function TodayCard({ positions, currency }: { positions: Position[]; currency: C
               <span className="text-muted tabular-nums">
                 {p.market_price && formatMoney(p.market_price, currency, hidden)}
               </span>
-              <span className="w-16 text-right font-medium">
+              <span className="flex min-w-20 flex-col items-end font-medium">
                 <SignedPercent value={p.day_change_pct ?? "0"} />
+                {p.day_change !== null && (
+                  <span className="text-xs font-normal">
+                    <SignedMoney amount={p.day_change} currency={currency} hidden={hidden} />
+                  </span>
+                )}
               </span>
             </li>
           ))}

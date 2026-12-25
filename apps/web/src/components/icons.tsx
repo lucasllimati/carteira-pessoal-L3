@@ -160,3 +160,9 @@ export const MonthCloseIcon = (p: IconProps) => (
     <path d="M9 6h11M9 12h11M9 18h11M3.5 12l1.5 1.5L7.5 11" />
   </Svg>
 );
+/** Glossário: um livro aberto. */
+export const GlossaryIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M12 6v14M12 6C10 4.5 7 4 3 4v14c4 0 7 .5 9 2 2-1.5 5-2 9-2V4c-4 0-7 .5-9 2z" />
+  </Svg>
+);

@@ -1,5 +1,6 @@
 "use client";
 
+import { TermHint } from "@/components/term-hint";
 import { useState } from "react";
 
 import { AssetLink } from "@/components/asset-link";
@@ -61,7 +62,9 @@ export function BalanceCards({
               </dd>
             </div>
             <div>
-              <dt className="text-muted text-xs">Preço teto</dt>
+              <dt className="text-muted text-xs">
+                Preço teto <TermHint term="Preço teto" />
+              </dt>
               <dd className="tabular-nums">
                 {p.ceiling_price === null ? (
                   <span className="text-muted">não definido</span>

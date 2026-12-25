@@ -6,6 +6,7 @@ import { BudgetMenuBadge } from "@/components/budget-attention";
 import { DarfMenuBadge } from "@/components/darf-attention";
 import { PriceAlertBadge } from "@/components/price-alert-badge";
 import {
+  GLOSSARY,
   GROUPS,
   MOBILE_LEFT,
   MOBILE_RIGHT,
@@ -81,6 +82,9 @@ export default function MaisPage() {
         <ul className={LIST}>
           <li>
             <Row item={PORTFOLIOS} />
+          </li>
+          <li>
+            <Row item={GLOSSARY} />
           </li>
           <li>
             <Link href="/conta" className={ROW}>

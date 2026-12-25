@@ -9,6 +9,8 @@ import {
   CalendarIcon,
   EntriesIcon,
   FixedIncomeIcon,
+  GlossaryIcon,
+  ImportIcon,
   IncomeIcon,
   MonthCloseIcon,
   MoreIcon,
@@ -22,6 +24,8 @@ import {
 export type NavItem = {
   href: string;
   label: string;
+  /** Título da tela no cabeçalho e no "Ir para…", quando o item do menu tem outro nome. */
+  title?: string;
   /** Uma linha do que tem lá dentro, para a lista do "Mais" no celular. */
   hint?: string;
   /** Telas filhas que acendem este item (elas aparecem como abas no topo). */
@@ -51,6 +55,12 @@ export const PORTFOLIOS: NavItem = {
   hint: "Outras carteiras e compartilhar com a família",
   also: ["/familia"],
   Icon: WalletIcon,
+};
+export const GLOSSARY: NavItem = {
+  href: "/glossario",
+  label: "Glossário",
+  hint: "O que cada termo quer dizer",
+  Icon: GlossaryIcon,
 };
 export const MORE: NavItem = { href: "/mais", label: "Mais", Icon: MoreIcon };
 export const ACCOUNT: NavItem = {
@@ -93,9 +103,15 @@ export const GROUPS: { label: string | null; items: NavItem[] }[] = [
       {
         href: "/lancamentos",
         label: "Compras e vendas",
-        hint: "Extrato de operações e importar arquivos",
-        also: ["/importar"],
+        hint: "Extrato de operações, à mão ou do arquivo",
         Icon: EntriesIcon,
+      },
+      {
+        href: "/importar",
+        label: "Importar",
+        title: "Importar investimentos",
+        hint: "Excel da B3, nota de corretagem ou planilha",
+        Icon: ImportIcon,
       },
       {
         href: "/imposto",
@@ -124,8 +140,9 @@ export const GROUPS: { label: string | null; items: NavItem[] }[] = [
       },
       {
         href: "/fechamento",
-        label: "Fechamento do mês",
-        hint: "O mês em uma página, o resumo da semana e o relatório anual",
+        label: "Resumos",
+        title: "Fechamento do mês",
+        hint: "O fechamento do mês, a semana e o relatório do ano",
         also: ["/resumo", "/relatorio-anual"],
         Icon: MonthCloseIcon,
       },
@@ -174,13 +191,19 @@ export const SECTIONS: readonly (readonly Tab[])[] = [
   ],
 ];
 
-const MENU: NavItem[] = [...GROUPS.flatMap((group) => group.items), PORTFOLIOS, MORE, ACCOUNT];
+const MENU: NavItem[] = [
+  ...GROUPS.flatMap((group) => group.items),
+  PORTFOLIOS,
+  GLOSSARY,
+  MORE,
+  ACCOUNT,
+];
 
 /** Toda tela com nome: título do cabeçalho e a busca "Ir para…" (que acha as abas também). */
 export const DESTINATIONS: readonly Tab[] = [
-  ...MENU,
+  ...MENU.map(({ href, label, title }) => ({ href, label: title ?? label })),
   ...SECTIONS.flat().filter((tab) => !MENU.some((item) => item.href === tab.href)),
-].map(({ href, label }) => ({ href, label }));
+];
 
 // Celular: Início, Finanças, + (adicionar), Posições e Mais. Pelos itens, não pela posição na
 // lista (que muda quando entra uma tela nova).

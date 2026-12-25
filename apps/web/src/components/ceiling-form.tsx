@@ -1,5 +1,6 @@
 "use client";
 
+import { TermHint } from "@/components/term-hint";
 import { useState } from "react";
 
 import { PercentInput, PriceInput } from "@/components/number-input";
@@ -154,7 +155,7 @@ function Suggestion({
         </button>
       </div>
       <p aria-live="polite">
-        Sugestão pelo método Bazin:{" "}
+        Sugestão pelo método Bazin <TermHint term="Método Bazin" />:{" "}
         <strong className="tabular-nums">
           {price === null ? "—" : formatMoney(price, currency, hidden)}
         </strong>
