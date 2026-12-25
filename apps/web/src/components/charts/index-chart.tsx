@@ -4,6 +4,8 @@ import { useMemo, useRef, useState } from "react";
 
 import { dayNumber, labelIndexes, nearestDay, pointAt } from "@/lib/analysis";
 
+import { CHART_FIGURE, ChartTip, ChartTipStrip, type Tip } from "./chart-tip";
+
 /**
  * Várias séries em base 100 no mesmo eixo (skill dataviz: um eixo só, legenda sempre,
  * cor fixa por série, linhas finas e a principal mais grossa). O eixo x é de datas; o y
@@ -95,6 +97,10 @@ export function IndexChart({
   const { days, xs, y } = drawing;
   const summary = (i: number) =>
     `${titles[i]}: ${series.map((s) => `${s.name} ${s.texts[i]}`).join(", ")}`;
+  const tipOf = (i: number): Tip => ({
+    title: titles[i],
+    rows: series.map((s) => ({ name: s.name, value: s.texts[i], color: s.color })),
+  });
   const fromPointer = (clientX: number) => {
     const box = area.current?.getBoundingClientRect();
     if (!box || box.width === 0) return;
@@ -118,7 +124,7 @@ export function IndexChart({
   };
 
   return (
-    <figure aria-label={ariaLabel} className="flex flex-col gap-3">
+    <figure aria-label={ariaLabel} className={CHART_FIGURE}>
       <ul className="text-muted flex flex-wrap gap-x-5 gap-y-1 text-xs" aria-hidden="true">
         {series.map((s) => (
           <li key={s.key} className="flex items-center gap-2">
@@ -201,22 +207,7 @@ export function IndexChart({
             onKeyDown={onKey}
             className="focus-visible:outline-brand absolute inset-0 cursor-crosshair touch-pan-y rounded-md focus-visible:outline-2"
           />
-          {active !== null && (
-            <div
-              aria-hidden="true"
-              className="bg-ink text-bg pointer-events-none absolute -top-2 z-10 min-w-44 -translate-x-1/2 -translate-y-full rounded-lg px-3 py-2 text-xs shadow-lg"
-              style={{ left: `clamp(5.5rem, ${xs[active]}%, calc(100% - 5.5rem))` }}
-            >
-              <p className="font-semibold">{titles[active]}</p>
-              {series.map((s) => (
-                <p key={s.key} className="mt-0.5 flex items-center gap-2 tabular-nums">
-                  <span className="size-2 rounded-sm" style={{ background: s.color }} />
-                  <span className="opacity-80">{s.name}</span>
-                  <span className="ml-auto font-medium">{s.texts[active]}</span>
-                </p>
-              ))}
-            </div>
-          )}
+          {active !== null && <ChartTip tip={tipOf(active)} x={xs[active]} />}
         </div>
       </div>
       <div aria-hidden="true" className="text-muted relative mr-[3.5rem] h-4 text-xs">
@@ -233,6 +224,7 @@ export function IndexChart({
           </span>
         ))}
       </div>
+      <ChartTipStrip tip={tipOf(active ?? last)} />
       <div className="sr-only">
         <table>
           <caption>
