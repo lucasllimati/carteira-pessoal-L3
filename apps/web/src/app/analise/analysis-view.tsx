@@ -21,6 +21,7 @@ import { count, pick } from "@/lib/plural";
 import { ReturnsCard } from "@/components/returns-card";
 import { PortfolioComposition } from "@/components/portfolio-composition";
 import { ConcentrationCard } from "@/components/concentration-card";
+import { RebalanceCard } from "@/components/rebalance-card";
 import { InstitutionCard } from "@/components/institution-card";
 import { DollarExposureCard } from "@/components/dollar-exposure-card";
 import { SimulatorCard } from "@/components/simulator-card";
@@ -301,6 +302,7 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
             currency={currency}
             hidden={hidden}
           />
+          <RebalanceCard classes={data.classes} currency={currency} hidden={hidden} />
           {currency === "BRL" && usdNetWorth && (
             <DollarExposureCard
               brl={data.summary.find((s) => s.currency === "BRL")?.net_worth ?? "0.00"}

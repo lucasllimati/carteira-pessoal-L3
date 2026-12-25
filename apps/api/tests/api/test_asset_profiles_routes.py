@@ -248,7 +248,7 @@ def test_the_export_carries_the_profiles(api: TestClient) -> None:
 
     body = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
 
-    assert body["version"] == 48
+    assert body["version"] == 50
     assert body["asset_profiles"] == [
         {
             "ticker": "HGLG11",

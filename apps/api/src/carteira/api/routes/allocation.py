@@ -9,12 +9,16 @@
   vazio apaga). Cada ativo precisa estar naquela classe e moeda (422 se não).
 - `GET`/`PUT /allocation/region`: meta (%) da carteira em uso no exterior (a região do
   cadastro de cada ativo); o resto é Brasil. Vazio tira a meta.
+- `GET`/`PUT /allocation/rebalance`: lembrete de rebalancear da pessoa (distância da meta da
+  classe em pontos e de quantos em quantos meses); `POST /allocation/rebalance/reviewed`
+  marca hoje como a última revisão. Nenhuma ordem é sugerida.
 - `POST /allocation/plan`: quanto do aporte vai para cada classe e, com metas por
   ativo, para cada ativo (sem os acima do preço teto). O valor vai no corpo, nunca na
   URL (URLs aparecem em logs de acesso). Com `quotes`, busca cotações (só os tickers
   saem do computador, como em `GET /portfolio?quotes=true`).
 """
 
+from datetime import date
 from decimal import Decimal
 from typing import Annotated, Literal
 
@@ -30,11 +34,14 @@ from carteira.adapters.persistence.repositories import (
     ConcentrationRepository,
     HoldingRepository,
     LedgerRepository,
+    RebalanceReminder,
+    RebalanceRepository,
 )
 from carteira.api.deps import (
     CurrentPortfolio,
     CurrentUserId,
     PortfolioNotFoundError,
+    Today,
     allocation,
     asset_settings,
     assets,
@@ -43,6 +50,7 @@ from carteira.api.deps import (
     holdings,
     ledger,
     portfolios,
+    rebalance,
     require_web_client,
 )
 from carteira.api.formatting import money_out, pct_out, plain
@@ -53,6 +61,7 @@ from carteira.application import asset_settings as settings_cases
 from carteira.application.holdings import list_holdings
 from carteira.application.imports import load_portfolio
 from carteira.domain.errors import DomainError
+from carteira.domain.finance.cards import add_months
 from carteira.domain.market import QuoteProvider
 from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.classes import AssetClass
@@ -63,6 +72,7 @@ Ledger = Annotated[LedgerRepository, Depends(ledger)]
 Assets = Annotated[AssetRepository, Depends(assets)]
 Allocation = Annotated[AllocationRepository, Depends(allocation)]
 Concentration = Annotated[ConcentrationRepository, Depends(concentration)]
+Rebalance = Annotated[RebalanceRepository, Depends(rebalance)]
 Portfolios = Annotated[PortfolioRepository, Depends(portfolios)]
 Audit = Annotated[AuditRepository, Depends(audit)]
 Holdings = Annotated[HoldingRepository, Depends(holdings)]
@@ -177,6 +187,59 @@ def set_limits(
     limits_repo.set(user_id, body.asset_pct, body.class_pct)
     audit_repo.record(user_id, "allocation.limits_set", "Limites de concentração")
     return _limits_out(limits_repo.get(user_id))
+
+
+class RebalanceIn(BaseModel):
+    """Quando avisar; vazio = sem aviso."""
+
+    distance_points: Decimal | None = Field(
+        default=None, ge=1, le=50, max_digits=4, decimal_places=2
+    )
+    every_months: int | None = Field(default=None, ge=1, le=24)
+
+
+class RebalanceOut(BaseModel):
+    distance_points: str | None
+    every_months: int | None
+    reviewed_on: date | None
+    next_on: date | None  # a próxima revisão; nula sem intervalo
+
+
+def _rebalance_out(found: RebalanceReminder) -> RebalanceOut:
+    due = (
+        add_months(found.reviewed_on, found.every_months)
+        if found.reviewed_on is not None and found.every_months is not None
+        else None
+    )
+    return RebalanceOut(
+        distance_points=plain(found.distance_points) if found.distance_points is not None else None,
+        every_months=found.every_months,
+        reviewed_on=found.reviewed_on,
+        next_on=due,
+    )
+
+
+@router.get("/allocation/rebalance")
+def get_rebalance(user_id: CurrentUserId, repo: Rebalance) -> RebalanceOut:
+    return _rebalance_out(repo.get(user_id))
+
+
+@router.put("/allocation/rebalance")
+def set_rebalance(
+    body: RebalanceIn, user_id: CurrentUserId, repo: Rebalance, audit_repo: Audit, today: Today
+) -> RebalanceOut:
+    repo.set(user_id, body.distance_points, body.every_months, today)
+    audit_repo.record(user_id, "allocation.rebalance_set", "Lembrete de rebalancear")
+    return _rebalance_out(repo.get(user_id))
+
+
+@router.post("/allocation/rebalance/reviewed")
+def mark_rebalance_reviewed(
+    user_id: CurrentUserId, repo: Rebalance, audit_repo: Audit, today: Today
+) -> RebalanceOut:
+    repo.mark_reviewed(user_id, today)
+    audit_repo.record(user_id, "allocation.rebalance_reviewed", "Carteira revisada")
+    return _rebalance_out(repo.get(user_id))
 
 
 class RegionIn(BaseModel):
