@@ -185,4 +185,5 @@ def test_trends_compare_with_last_year_and_leave_out_other_money(api: TestClient
         {"kind": "expense", "category_id": market, "now": "100.00", "before": "60.00"}
     ]
     assert body["year"]["start"] == "2026-01-01"
-    assert body["rhythm"]["days"][9] == "4900.00"
+    # 3 meses de R$ 4.900 no dia 10, em 12 meses fechados desde novembro de 2025.
+    assert body["rhythm"]["days"][9] == "1225.00"
