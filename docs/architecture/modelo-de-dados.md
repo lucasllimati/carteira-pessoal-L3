@@ -110,7 +110,13 @@ Uma sessão de login aberta (cookie `carteira_session`).
 | --- | --- | --- | --- | --- |
 | token_hash | VARCHAR(64) | não | P0 | SHA-256 do token do cookie (PK); o token em si não é gravado |
 | user_id | UUID | não | P3 | Dono (FK, cascade) |
-| expires_at | TIMESTAMPTZ | não | P3 | Expira em 30 dias; expiradas são apagadas a cada login |
+| expires_at | TIMESTAMPTZ | não | P3 | 14 dias depois do último uso anotado, até 90 dias do login (ADR 0032); expiradas são apagadas a cada login |
+| id | UUID | não | P3 | Nome da sessão na API ("Aparelhos conectados"); único (desde a 0067) |
+| last_seen_at | TIMESTAMPTZ | não | P2 | Último uso, anotado no máximo uma vez por hora (desde a 0067) |
+| device | VARCHAR(40) | sim | P2 | Rótulo de lista fixa ("Chrome no Windows", `core/devices.py`); nunca o `User-Agent` (desde a 0067). Exportação v48 |
+| created_at / updated_at | TIMESTAMPTZ | não | P3 | `created_at` é o login, de onde se conta o teto de 90 dias |
+
+- **Únicos:** `uq_sessions__id`
 
 ## `passkeys`
 
@@ -436,7 +442,7 @@ Objetivo com nome e prazo (desde a 0035), em reais.
 ## Colunas somadas depois
 
 - `holdings.maturity_date` (DATE, nulo, P2) e `holdings.rate_label` (VARCHAR(40), nulo, P2): vencimento e taxa contratada, como texto (desde a 0034).
-- `holdings.index_kind` (VARCHAR(16), nulo, P2; `prefixed`, `cdi` ou `ipca`) e `holdings.index_rate` (NUMERIC(9,4), nulo, P2; 0 a 300, em par com o tipo): indexador para a projeção bruta na curva (desde a 0040, ADR 0020).
+- `holdings.index_kind` (VARCHAR(16), nulo, P2; `prefixed`, `cdi`, `ipca` ou, desde a 0068, `selic`) e `holdings.index_rate` (NUMERIC(9,4), nulo, P2; 0 a 300, em par com o tipo): indexador para a projeção bruta na curva (desde a 0040, ADR 0020).
 - `holdings.treasury_bond` (VARCHAR(24), nulo, P2; tipo do título do Tesouro Direto) e `holdings.treasury_quantity` (NUMERIC(28,10), nulo, P2; > 0, em par com o título, exige `maturity_date`): título ligado para o valor pelo PU de resgate público (desde a 0040, ADR 0020).
 - `holdings.tax_regime` (VARCHAR(16), nulo, P2; `regressive`, `exempt` ou `flat`, checks `tax_regime_valid` e `tax_regime_fixed_income`: só renda fixa e Tesouro em reais): tributação para o líquido estimado da renda fixa; Tesouro só `regressive` (validado na aplicação). Desde a 0054, ADR 0027, caso rf-001.
 - `finance_transactions.tags` (VARCHAR(24)[], P2, em claro) e `finance_transactions.reconciled` (BOOLEAN, P3): etiquetas e "conferido" (desde a 0036).
@@ -968,7 +974,7 @@ Meta da reserva de emergência por moeda: custo mensal × meses.
 
 ## `index_rates`
 
-Taxas diárias de índices públicos para comparar o rendimento (hoje só o CDI, série 12 do SGS do Banco Central). Referência global: **sem `user_id`** (regra sql.md). Só dias já publicados; dado fechado não é buscado de novo (ADR 0005).
+Taxas diárias de índices públicos para comparar o rendimento e projetar a renda fixa (`cdi`, série 12, e `selic`, série 11 do SGS do Banco Central, desde a 0068). Referência global: **sem `user_id`** (regra sql.md). Só dias já publicados; dado fechado não é buscado de novo (ADR 0005).
 
 | Coluna | Tipo | Nulo | PII | Descrição |
 | --- | --- | --- | --- | --- |

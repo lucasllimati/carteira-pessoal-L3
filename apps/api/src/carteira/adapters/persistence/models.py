@@ -55,6 +55,16 @@ class SessionRow(_Timestamps, Base):
     token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # Nome da sessão na API ("Aparelhos conectados"): o hash do token nunca sai do servidor.
+    id: Mapped[uuid.UUID] = mapped_column(
+        default=uuid.uuid4, server_default=text("gen_random_uuid()"), unique=True
+    )
+    # Atualizado no máximo uma vez por hora (`SessionRepository.touch`).
+    last_seen_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    # Rótulo de lista fixa (`core/devices.py`), nunca o User-Agent inteiro.
+    device: Mapped[str | None] = mapped_column(String(40))
 
 
 class UserTotpRow(_Timestamps, Base):
@@ -288,8 +298,8 @@ _ASSET_CLASSES = (
 _EVENT_KINDS = "('split', 'reverse_split', 'bonus', 'subscription')"
 _HOLDING_ENTRY_KINDS = "('deposit', 'withdrawal', 'balance', 'close')"
 _RIGHTS_MOVE_KINDS = "('received', 'bought', 'sold', 'exercised', 'lapsed', 'receipt', 'converted')"
-_INDEX_SERIES = "('cdi')"
-_INDEX_KINDS = "('prefixed', 'cdi', 'ipca')"
+_INDEX_SERIES = "('cdi', 'selic')"
+_INDEX_KINDS = "('prefixed', 'cdi', 'ipca', 'selic')"
 _TAX_REGIMES = "('regressive', 'exempt', 'flat')"
 _TREASURY_BONDS = (
     "('selic', 'prefixado', 'prefixado_juros', 'ipca', 'ipca_juros', 'igpm_juros', "
@@ -1559,7 +1569,7 @@ class ObjectiveRow(_Timestamps, Base):
 
 
 class IndexRateRow(_Timestamps, Base):
-    """Taxa diária de um índice público (CDI). Referência global: sem `user_id`.
+    """Taxa diária de um índice público (CDI e Selic). Referência global: sem `user_id`.
 
     Só dias já publicados; dado fechado não é buscado de novo (regra pipelines.md).
     """

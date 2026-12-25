@@ -33,7 +33,7 @@ from carteira.adapters.persistence.repositories import (
     UserRepository,
 )
 from carteira.application.account import verify_current_password
-from carteira.application.auth import SESSION_TTL
+from carteira.application.auth import start_session_at
 from carteira.core.crypto import FieldCipher, Keys, keyed_hash, new_wrapped_data_key
 from carteira.core.security import hash_token, new_session_token
 from carteira.core.totp import new_secret, provisioning_uri, verify_code
@@ -300,10 +300,7 @@ def finish_challenge(
             ) from None
         raise
     repo.remove_challenge(token_hash)
-    session_token = new_session_token()
-    sessions.remove_expired(now)
-    sessions.add(user_id, hash_token(session_token), now + SESSION_TTL)
-    return user_id, session_token, used
+    return user_id, start_session_at(sessions, user_id, now), used
 
 
 def _check_failure_budget(audit: AuditRepository, user_id: uuid.UUID, now: datetime) -> None:

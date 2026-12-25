@@ -72,10 +72,10 @@ A ordem única: os seus pedidos (N1 a N7) e o que falta das [novas ideias](2026-
 | 3 | Números que não batem | D1 a D4 da revisão (ver a tabela acima) | PR do D1 a D4 |
 | 4 | N3 Posições por classe | Uma caixa por classe, que se arrasta para mudar de ordem, com a lista ordenável por qualquer coluna, a corretora, o gráfico pequeno (30 dias, 90 dias, 12 meses) e a variação por período. Junto, D5: o peso de cada ativo é sobre a carteira inteira em todas as telas, e o limite por ativo segue esse peso. **Falta:** o gráfico pequeno nas outras listas de ativos | #520 |
 | 5 | N4 Dados dos FIIs | P/VP, valor patrimonial, vacância e cotistas (CVM) na página do fundo; P/VP em Posições; dividend yield de 12 meses em todo ativo. O último rendimento e o yield on cost já estavam no card de proventos. Corrigido o CNPJ trocado do TRXF11 | #526 |
-| 6 | D7 e D8 | Exterior passou a ser a região do cadastro (BDR conta, mesmo em reais), na meta e na distribuição; o aporte do mês soma bolsa e renda fixa no Fechamento, nas Metas e no simulador | PR do D7 e D8 |
-| 7 | Modo de produção | B1 da revisão: runbook e comando para rodar com `next build`/`next start` e a API sem `--reload` | na fila |
-| 8 | N5 Aparelhos conectados | Ver onde a conta está aberta e encerrar um aparelho; a sessão renova com o uso (E4b e R3) | começado |
-| 9 | N6 Tesouro Selic com taxa | "Selic + 0,16%" como indexador próprio; hoje use "Sem projeção" e a taxa combinada | na fila |
+| 6 | D7 e D8 | Exterior passou a ser a região do cadastro (BDR conta, mesmo em reais), na meta e na distribuição; o aporte do mês soma bolsa e renda fixa no Fechamento, nas Metas e no simulador | #528 |
+| 7 | Modo de produção | B1 da revisão: `pnpm start:prod` e o [runbook](../runbooks/production.md), que também cobre o túnel. **Falta:** o dono testar o túnel de verdade | #530 |
+| 8 | N5 Aparelhos conectados | Ver onde a conta está aberta e encerrar um aparelho; a sessão acaba com 14 dias sem uso e renova com o uso até 90 dias (E4b e R3); em produção, cookies `__Host-` (R2) | #531 |
+| 9 | N6 Tesouro Selic com taxa | "Selic + 0,116%" como indexador próprio, com a Selic diária do Banco Central | #532 |
 | 10 | N7 Proventos do exterior | Passou na frente a seu pedido. Os proventos em dólar entram já sem os 30% retidos nos EUA, com o bruto ao lado, e a página de cada ativo mostra o que ele já pagou e desdobrou desde 2000. O dia do pagamento vem da Massive, com a chave gratuita que só o dono pode criar. **Sem fonte confirmada:** provento anunciado antes da data-ex | #522 e #525 |
 | 11 | P2 Importar a partir de uma data | Escolher a data de corte ao enviar o arquivo e ver o que ficou de fora | na fila |
 | 12 | Ideias pequenas de investimentos | A1, A2, A6, A7, A9 e A11 | na fila |

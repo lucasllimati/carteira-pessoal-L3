@@ -21,7 +21,7 @@
 
 - **Indexador estruturado e opcional** em `holdings` (`index_kind` + `index_rate`):
   prefixado (% a.a., acima de 0 até 100), % do CDI (acima de 0 até 300) ou IPCA + % a.a.
-  (0 a 30), até 4 casas. Só em reais. `rate_label` continua texto livre.
+  (0 a 30) ou Selic + % a.a. (0 a 10, desde 2026-12-24), até 4 casas. Só em reais. `rate_label` continua texto livre.
 - **Projeção bruta, antes do IR** (`domain/fixed_income.py`): 252 dias úteis por ano
   (feriados nacionais e dias sem expediente bancário, aproximação do calendário ANBIMA);
   cada fluxo (o último saldo informado e os aportes e resgates depois dele) é levado à data
@@ -30,6 +30,9 @@
     taxas diárias dos últimos 30 dias anualizada. % do CDI incide sobre a taxa do dia.
   - **IPCA:** premissa = IPCA acumulado dos 12 últimos meses publicados (sem os 12 meses,
     sem projeção); `(1 + IPCA)(1 + taxa)` ao ano.
+  - **Selic + taxa** (Tesouro Selic): a Selic diária publicada (série 11 do SGS, guardada
+    em `index_rates` com série própria) nos dias passados e a média recente anualizada no
+    resto; `(1 + Selic do dia)(1 + taxa)^(1/252)`. A série própria evita supor Selic = CDI.
   - As premissas voltam na resposta e aparecem na tela. Toda projeção é rotulada
     "Estimativa bruta, antes do IR". **Nenhum IR de renda fixa é calculado.**
 - **Tesouro Transparente como provedor de mercado** (`adapters/market_data/tesouro_transparente.py`):

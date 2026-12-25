@@ -73,6 +73,8 @@ def test_indexer_accepts_the_three_kinds() -> None:
         (IndexKind.CDI, "300.01"),
         (IndexKind.IPCA, "-0.01"),
         (IndexKind.IPCA, "30.01"),
+        (IndexKind.SELIC, "-0.01"),
+        (IndexKind.SELIC, "10.01"),
         (IndexKind.CDI, "100.00001"),
         (IndexKind.CDI, "NaN"),
     ],
@@ -84,7 +86,7 @@ def test_indexer_rejects_rates_out_of_range(kind: IndexKind, rate: str) -> None:
 
 def test_indexer_rejects_unknown_kind_and_float() -> None:
     with pytest.raises(InvalidTransactionError):
-        Indexer("selic", Decimal(1))  # type: ignore[arg-type]
+        Indexer("igpm", Decimal(1))  # type: ignore[arg-type]
     with pytest.raises(InvalidTransactionError):
         Indexer(IndexKind.CDI, 100.0)  # type: ignore[arg-type]
 
@@ -215,10 +217,44 @@ def test_past_cdi_days_use_the_published_rate() -> None:
         Indexer(IndexKind.CDI, Decimal(100)),
         premise,
         today=friday,
-        published_cdi=published,
+        published_daily=published,
     )
     with localcontext(DOMAIN_DECIMAL_CONTEXT):
         assert result == brl(str((1000 * Decimal("1.0005") ** 4).quantize(Decimal("0.01"))))
+
+
+def test_selic_plus_rate_uses_the_published_selic_and_the_premise_ahead() -> None:
+    # 4 dias úteis publicados (segunda a quinta) e 5 pela premissa (sexta a quinta).
+    monday, friday, until = date(2026, 1, 5), date(2026, 1, 9), date(2026, 1, 16)
+    published = {date(2026, 1, d): Decimal("0.05") for d in range(5, 9)}
+    premise = Assumptions(None, None, selic_annual_pct=Decimal(14))
+    selic = Indexer(IndexKind.SELIC, Decimal("0.116"))
+
+    result = project(
+        [(monday, Decimal(100_000))], until, selic, premise, friday, published_daily=published
+    )
+
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        spread = Decimal("1.00116") ** (Decimal(9) / 252)
+        ahead = Decimal("1.14") ** (Decimal(5) / 252)
+        value = 100_000 * Decimal("1.0005") ** 4 * ahead * spread
+        assert result == brl(str(value.quantize(Decimal("0.01"))))
+
+
+def test_selic_without_a_premise_has_no_projection() -> None:
+    selic = Indexer(IndexKind.SELIC, Decimal(0))
+    cdi_only = Assumptions(cdi_annual_pct=Decimal(14), ipca_annual_pct=None)
+
+    assert project([(START, Decimal(1000))], MATURITY, selic, cdi_only, START) is None
+
+
+def test_plain_selic_yields_the_same_as_the_whole_cdi_at_the_same_rate() -> None:
+    premise = Assumptions(Decimal(14), None, selic_annual_pct=Decimal(14))
+    flows = [(START, Decimal(1000))]
+
+    selic = project(flows, MATURITY, Indexer(IndexKind.SELIC, Decimal(0)), premise, START)
+
+    assert selic == project(flows, MATURITY, Indexer(IndexKind.CDI, Decimal(100)), premise, START)
 
 
 def test_many_flows_over_long_cdi_history_stay_fast() -> None:
@@ -236,7 +272,7 @@ def test_many_flows_over_long_cdi_history_stay_fast() -> None:
         Indexer(IndexKind.CDI, Decimal(100)),
         premise,
         today=date(2026, 1, 2),
-        published_cdi=published,
+        published_daily=published,
     )
     assert result is not None
     assert time.perf_counter() - started < 5

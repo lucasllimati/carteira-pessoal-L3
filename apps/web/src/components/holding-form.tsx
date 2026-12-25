@@ -7,6 +7,7 @@ import type { AssetClass, Holding, HoldingEntryKind, HoldingInput } from "@/lib/
 import { CLASS_LABEL, holdingClasses } from "@/lib/classes";
 import {
   INDEX_LABEL,
+  RATE_EXAMPLE,
   type IndexKind,
   parseIndexer,
   parseTreasury,
@@ -200,7 +201,7 @@ export function HoldingForm({
               inputMode="decimal"
               value={values.index_rate}
               onChange={set("index_rate")}
-              placeholder={values.index_kind === "cdi" ? "110" : "12,5"}
+              placeholder={RATE_EXAMPLE[values.index_kind || "prefixed"]}
               disabled={values.index_kind === ""}
               className={FIELD}
             />

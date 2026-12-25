@@ -31,6 +31,7 @@ from carteira.api.deps import (
     audit,
     get_inflation_provider,
     get_rate_provider,
+    get_selic_provider,
     get_treasury_provider,
     holdings,
     index_rates,
@@ -41,7 +42,7 @@ from carteira.api.formatting import money_out, pct_out
 from carteira.application import benchmark
 from carteira.application import fixed_income as curve
 from carteira.application import holdings as cases
-from carteira.domain.benchmark import Comparison, RateProvider
+from carteira.domain.benchmark import Comparison, RateProvider, SelicProvider
 from carteira.domain.calendar import YearMonth
 from carteira.domain.errors import DomainError
 from carteira.domain.fixed_income import (
@@ -63,6 +64,7 @@ Ledger = Annotated[LedgerRepository, Depends(ledger)]
 Audit = Annotated[AuditRepository, Depends(audit)]
 IndexRates = Annotated[IndexRateRepository, Depends(index_rates)]
 Rates = Annotated[RateProvider | None, Depends(get_rate_provider)]
+Selic = Annotated[SelicProvider | None, Depends(get_selic_provider)]
 Ipca = Annotated[curve.InflationProvider | None, Depends(get_inflation_provider)]
 Treasury = Annotated[TreasuryPriceProvider, Depends(get_treasury_provider)]
 Quotes = Annotated[bool, Query(description="Preço do Tesouro (arquivo público inteiro)")]
@@ -93,7 +95,7 @@ class FirstEntryIn(BaseModel):
     amount: Decimal = Field(ge=0, max_digits=20, decimal_places=2)
 
 
-IndexName = Literal["prefixed", "cdi", "ipca"]
+IndexName = Literal["prefixed", "cdi", "ipca", "selic"]
 BondName = Literal[
     "selic",
     "prefixado",
@@ -107,7 +109,7 @@ BondName = Literal[
 
 
 class IndexerIn(BaseModel):
-    """prefixed: % a.a.; cdi: % do CDI; ipca: IPCA + % a.a."""
+    """prefixed: % a.a.; cdi: % do CDI; ipca: IPCA + % a.a.; selic: Selic + % a.a."""
 
     kind: IndexName
     rate: Decimal = Field(ge=0, le=300, max_digits=9, decimal_places=4)
@@ -204,6 +206,8 @@ class PremisesOut(BaseModel):
     cdi_days: int
     ipca_12m_pct: str | None
     ipca_until: str | None
+    selic_annual_pct: str | None = None
+    selic_days: int = 0
 
 
 class HoldingOut(BaseModel):
@@ -356,13 +360,16 @@ def _net_out(found: NetEstimate | None) -> NetOut | None:
 
 
 def premises_out(found: curve.Premises) -> PremisesOut | None:
-    if found.cdi_annual_pct is None and found.ipca_12m_pct is None:
+    annual = (found.cdi_annual_pct, found.ipca_12m_pct, found.selic_annual_pct)
+    if all(pct is None for pct in annual):
         return None
     return PremisesOut(
         cdi_annual_pct=pct_out(found.cdi_annual_pct),
         cdi_days=found.cdi_days,
         ipca_12m_pct=pct_out(found.ipca_12m_pct),
         ipca_until=None if found.ipca_until is None else str(found.ipca_until),
+        selic_annual_pct=pct_out(found.selic_annual_pct),
+        selic_days=found.selic_days,
     )
 
 
@@ -399,6 +406,12 @@ def rates_for(
     repo: IndexRateRepository, provider: RateProvider | None, today: date
 ) -> benchmark.RatesFor:
     return lambda start, end: benchmark.cdi_rates(repo, provider, start, end, today)
+
+
+def selic_for(
+    repo: IndexRateRepository, provider: SelicProvider | None, today: date
+) -> benchmark.RatesFor:
+    return lambda start, end: benchmark.selic_rates(repo, provider, start, end, today)
 
 
 def month_yield_out(item: MonthYield) -> MonthYieldOut:
@@ -442,6 +455,7 @@ def list_holdings(
     today: Today,
     rate_repo: IndexRates,
     provider: Rates,
+    selic: Selic,
     ipca: Ipca,
     treasury: Treasury,
     quotes: Quotes = False,
@@ -451,7 +465,13 @@ def list_holdings(
     if quotes:
         require_web_client(x_carteira_client, sec_fetch_site)
     views = cases.list_holdings(repo, user_id)
-    found = curve.premises(views, rates_for(rate_repo, provider, today), ipca, today)
+    found = curve.premises(
+        views,
+        rates_for(rate_repo, provider, today),
+        ipca,
+        today,
+        selic_for(rate_repo, selic, today),
+    )
     prices = _prices(views, treasury, quotes=quotes)
     return [_with_curve(view, found, prices, today) for view in views]
 
@@ -493,6 +513,7 @@ def get_holding(
     today: Today,
     rate_repo: IndexRates,
     provider: Rates,
+    selic: Selic,
     ipca: Ipca,
     treasury: Treasury,
     quotes: Quotes = False,
@@ -505,7 +526,13 @@ def get_holding(
         view = cases.get_holding(repo, user_id, _parse_id(holding_id))
     except cases.HoldingNotFoundError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, _NOT_FOUND) from None
-    found = curve.premises([view], rates_for(rate_repo, provider, today), ipca, today)
+    found = curve.premises(
+        [view],
+        rates_for(rate_repo, provider, today),
+        ipca,
+        today,
+        selic_for(rate_repo, selic, today),
+    )
     month = YearMonth.from_date(today)
     monthly = [m for m in view.monthly(month) if m.month > month.shift(-_SERIES_MONTHS)]
     return HoldingDetailOut(

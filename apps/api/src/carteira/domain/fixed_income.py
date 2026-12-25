@@ -3,7 +3,8 @@
 Estimativa **bruta, antes do IR**: o domínio não calcula imposto de renda fixa (a regra
 regressiva depende de regra fiscal documentada, ainda não feita).
 
-- Indexador (`Indexer`): prefixado (% a.a.), % do CDI ou IPCA + taxa real (% a.a.).
+- Indexador (`Indexer`): prefixado (% a.a.), % do CDI, IPCA + taxa real (% a.a.) ou
+  Selic + taxa (% a.a.).
 - Convenção de 252 dias úteis por ano (a do mercado brasileiro). Dia útil = dia de
   semana fora dos feriados nacionais e dias sem expediente bancário
   (`tax.business_days`); é uma aproximação do calendário da ANBIMA.
@@ -11,13 +12,15 @@ regressiva depende de regra fiscal documentada, ainda não feita).
   = o IPCA acumulado dos últimos 12 meses publicados. São mostradas na tela.
 - % do CDI: o dia rende `pct x CDI do dia`. Nos dias já passados vale o CDI publicado
   (quando guardado); nos demais, a premissa.
+- Selic + taxa: `(1 + Selic do dia) x (1 + taxa)^(1/252)`, com a Selic diária publicada
+  nos dias passados e a premissa (a média recente anualizada) nos demais.
 - IPCA + taxa: `(1 + IPCA) x (1 + taxa)` ao ano, pela premissa em todo o período.
 - Cada fluxo (o último saldo, aportes e resgates depois dele) é levado à data pedida
   a partir do próprio dia; o valor nunca fica negativo.
 """
 
 from bisect import bisect_left
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import ROUND_HALF_EVEN, Decimal, localcontext
@@ -40,7 +43,11 @@ class IndexKind(StrEnum):
     PREFIXED = "prefixed"  # % ao ano
     CDI = "cdi"  # % do CDI
     IPCA = "ipca"  # IPCA + % ao ano
+    SELIC = "selic"  # Selic + % ao ano
 
+
+# Têm taxa publicada dia a dia pelo Banco Central.
+DAILY_KINDS = frozenset({IndexKind.CDI, IndexKind.SELIC})
 
 # Faixas aceitas (inclusive no topo). Fora disso é erro de digitação.
 _RATE_RANGE: dict[IndexKind, tuple[Decimal, Decimal, bool]] = {
@@ -48,6 +55,7 @@ _RATE_RANGE: dict[IndexKind, tuple[Decimal, Decimal, bool]] = {
     IndexKind.PREFIXED: (Decimal(0), Decimal(100), False),
     IndexKind.CDI: (Decimal(0), Decimal(300), False),
     IndexKind.IPCA: (Decimal(0), Decimal(30), True),
+    IndexKind.SELIC: (Decimal(0), Decimal(10), True),
 }
 
 
@@ -78,6 +86,7 @@ class Assumptions:
 
     cdi_annual_pct: Decimal | None
     ipca_annual_pct: Decimal | None
+    selic_annual_pct: Decimal | None = None
 
 
 def annualized_daily_pct(daily: Sequence[Decimal]) -> Decimal | None:
@@ -130,25 +139,35 @@ def _daily_factor(indexer: Indexer, assumptions: Assumptions) -> Decimal | None:
     one_day = Decimal(1) / YEAR_BUSINESS_DAYS
     if indexer.kind is IndexKind.PREFIXED:
         return (1 + rate) ** one_day
-    if indexer.kind is IndexKind.IPCA:
-        if assumptions.ipca_annual_pct is None:
-            return None
-        return ((1 + assumptions.ipca_annual_pct / _HUNDRED) * (1 + rate)) ** one_day
+    if indexer.kind in {IndexKind.IPCA, IndexKind.SELIC}:
+        ipca = indexer.kind is IndexKind.IPCA
+        base = assumptions.ipca_annual_pct if ipca else assumptions.selic_annual_pct
+        return None if base is None else ((1 + base / _HUNDRED) * (1 + rate)) ** one_day
     if assumptions.cdi_annual_pct is None:
         return None
     cdi_day = (1 + assumptions.cdi_annual_pct / _HUNDRED) ** one_day - 1
     return 1 + cdi_day * rate
 
 
+def _published_day(indexer: Indexer) -> Callable[[Decimal], Decimal]:
+    """Fator de um dia passado, da taxa publicada (% ao dia) do CDI ou da Selic."""
+    rate = indexer.rate / _HUNDRED
+    if indexer.kind is IndexKind.SELIC:
+        spread = (1 + rate) ** (Decimal(1) / YEAR_BUSINESS_DAYS)
+        return lambda day: (1 + day / _HUNDRED) * spread
+    return lambda day: 1 + day / _HUNDRED * rate
+
+
 class _Published:
-    """CDI publicado antes de hoje, como produto acumulado: o fator de qualquer trecho
+    """Taxas publicadas antes de hoje, como produto acumulado: o fator de qualquer trecho
     sai por busca binária (custo por fluxo O(log n), não O(n))."""
 
-    def __init__(self, published: Mapping[date, Decimal], today: date, pct: Decimal) -> None:
+    def __init__(self, published: Mapping[date, Decimal], today: date, indexer: Indexer) -> None:
+        factor = _published_day(indexer)
         self.days = sorted(day for day in published if day < today)
         self.cumulative = [Decimal(1)]
         for day in self.days:
-            self.cumulative.append(self.cumulative[-1] * (1 + published[day] / _HUNDRED * pct))
+            self.cumulative.append(self.cumulative[-1] * factor(published[day]))
 
     def between(self, start: date, end: date) -> tuple[Decimal, int]:
         """Fator e número de dias publicados com start <= d < end."""
@@ -169,7 +188,7 @@ def _segment(  # noqa: PLR0917 - trecho, indexador e as duas fontes de taxa
     """Fator acumulado de start (inclusive) a end (exclusive)."""
     if end <= start:
         return Decimal(1)
-    if indexer.kind is not IndexKind.CDI or published is None:
+    if published is None:
         return premise ** business_days(start, end)
     past_end = min(end, today)
     factor, used = published.between(start, past_end)
@@ -178,16 +197,18 @@ def _segment(  # noqa: PLR0917 - trecho, indexador e as duas fontes de taxa
     return factor * premise ** (missing + future)
 
 
-def project(  # noqa: PLR0917 - fluxos, data, indexador, premissas e o CDI publicado
+def project(  # noqa: PLR0917 - fluxos, data, indexador, premissas e a taxa publicada
     flows: Sequence[tuple[date, Decimal]],
     until: date,
     indexer: Indexer,
     assumptions: Assumptions,
     today: date,
-    published_cdi: Mapping[date, Decimal] | None = None,
+    published_daily: Mapping[date, Decimal] | None = None,
     currency: Currency = Currency.BRL,
 ) -> Money | None:
-    """Valor estimado (bruto) em `until`; `None` sem fluxos, antes do início ou sem premissa."""
+    """Valor estimado (bruto) em `until`; `None` sem fluxos, antes do início ou sem premissa.
+
+    `published_daily` é a série do indexador (CDI ou Selic); nos outros tipos não é usada."""
     if not flows or until < max(day for day, _ in flows):
         return None
     with localcontext(DOMAIN_DECIMAL_CONTEXT):
@@ -195,8 +216,8 @@ def project(  # noqa: PLR0917 - fluxos, data, indexador, premissas e o CDI publi
         if premise is None:
             return None
         published = (
-            _Published(published_cdi, today, indexer.rate / _HUNDRED)
-            if published_cdi and indexer.kind is IndexKind.CDI
+            _Published(published_daily, today, indexer)
+            if published_daily and indexer.kind in DAILY_KINDS
             else None
         )
         total = Decimal(0)

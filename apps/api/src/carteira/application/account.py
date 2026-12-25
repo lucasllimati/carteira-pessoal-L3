@@ -106,7 +106,8 @@ EXPORT_FORMAT: Final = "carteira-export"
 #      mesmo maior que a posição).
 # v47: + `corporate_events[].typed_quantity`: o que a pessoa tinha lançado antes de o extrato
 #      confirmar o evento.
-EXPORT_VERSION: Final = 47
+# v48: + `sessions[].last_seen_at` e `sessions[].device`.
+EXPORT_VERSION: Final = 48
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -603,7 +604,9 @@ def _core_export(  # noqa: PLR0917 - partes já carregadas pela exportação
         "sessions": [
             {
                 "created_at": row.created_at.isoformat(),
+                "last_seen_at": row.last_seen_at.isoformat(),
                 "expires_at": row.expires_at.isoformat(),
+                "device": row.device,
                 "current": row.token_hash == current_hash,
             }
             for row in sessions.list_active(user_id, now)
@@ -667,6 +670,21 @@ def revoke_other_sessions(
     """
     verify_current_password(users, user_id, password)
     return revoke_sessions_except(sessions, user_id, current_token, now)
+
+
+def revoke_one_session(
+    users: UserRepository,
+    sessions: SessionRepository,
+    *,
+    user_id: uuid.UUID,
+    session_id: uuid.UUID,
+    current_token: str,
+    password: str,
+) -> bool:
+    """Encerra um aparelho da lista, com a senha. `False`: não é da pessoa, já saiu ou é a
+    sessão atual (para esta existe "Sair")."""
+    verify_current_password(users, user_id, password)
+    return sessions.remove_one(user_id, session_id, keep_hash=hash_token(current_token))
 
 
 def revoke_sessions_except(

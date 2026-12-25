@@ -230,6 +230,7 @@ def api(session_factory: sessionmaker[Session]) -> Iterator[TestClient]:
     from carteira.api.deps import (  # noqa: PLC0415
         get_inflation_provider,
         get_rate_provider,
+        get_selic_provider,
         get_session_factory,
         get_treasury_provider,
     )
@@ -237,9 +238,10 @@ def api(session_factory: sessionmaker[Session]) -> Iterator[TestClient]:
 
     app = create_app(make_settings())
     app.dependency_overrides[get_session_factory] = lambda: session_factory
-    # Sem rede nos testes: CDI falso, 0,04% em todo dia de semana; IPCA falso, 0,4% em
-    # todo mês; Tesouro falso (só o Prefixado 2029, ADR 0020).
+    # Sem rede nos testes: CDI falso, 0,04% em todo dia de semana, e Selic falsa, 0,05%;
+    # IPCA falso, 0,4% em todo mês; Tesouro falso (só o Prefixado 2029, ADR 0020).
     app.dependency_overrides[get_rate_provider] = fake_cdi
+    app.dependency_overrides[get_selic_provider] = FakeSelic
     app.dependency_overrides[get_inflation_provider] = FakeIpca
     app.dependency_overrides[get_treasury_provider] = FakeTreasury
     with TestClient(app) as client:
@@ -261,6 +263,11 @@ class FakeCdi:
         days = (end - start).days + 1
         every = (start + timedelta(days=i) for i in range(days))
         return {day: self.rate for day in every if day.weekday() < 5}
+
+
+class FakeSelic:
+    def daily_selic(self, start: date, end: date) -> dict[date, Decimal]:
+        return FakeCdi("0.05").daily_cdi(start, end)
 
 
 class FakeIpca:

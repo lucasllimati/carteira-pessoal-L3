@@ -87,6 +87,31 @@ def test_cdi_holding_is_marked_with_published_cdi_and_projected_to_maturity(
     assert listed["projection"] == projection
 
 
+def test_selic_plus_rate_uses_the_selic_and_not_the_cdi(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    selic = {**CDB, "name": "Tesouro Selic", "indexer": {"kind": "selic", "rate": "0.116"}}
+
+    detail = api.get(f"/holdings/{create(api, selic)}").json()
+
+    days = weekdays(date(2026, 1, 5), TODAY)
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        spread = Decimal("1.00116") ** (Decimal(1) / 252)
+        value = 1000 * (Decimal("1.0005") * spread) ** days
+        year = (Decimal("1.0005") ** 252 - 1) * 100
+    assert detail["holding"]["projection"]["value_today"] == str(value.quantize(CENTS))
+    assert detail["premises"]["selic_annual_pct"] == str(year.quantize(CENTS))
+    assert detail["premises"]["selic_days"] > 0
+    assert detail["premises"]["cdi_annual_pct"] is None
+    assert detail["holding"]["indexer"] == {"kind": "selic", "rate": "0.116"}
+
+
+def test_selic_rate_out_of_range_is_refused(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    wrong = {**CDB, "indexer": {"kind": "selic", "rate": "14.25"}}
+
+    assert api.post("/holdings", json=wrong, headers=WEB).status_code == 422
+
+
 def test_prefixed_and_ipca_projections(api: TestClient) -> None:
     login_as(api, "ana@example.com")
     prefixed_id = create(api, {**PREFIXADO, "treasury": None})

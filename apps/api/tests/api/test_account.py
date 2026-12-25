@@ -80,7 +80,7 @@ def test_export_has_account_imports_and_trades_as_decimal_strings(api: TestClien
     )
     body = response.json()
     assert body["format"] == "carteira-export"
-    assert body["version"] == 47
+    assert body["version"] == 48
     assert body["tax_opening_losses"] == []
     assert body["watchlist"] == []
     assert body["asset_settings"] == []
@@ -105,7 +105,13 @@ def test_export_has_account_imports_and_trades_as_decimal_strings(api: TestClien
     ]
     import_id = body["imports"][0]["id"]
     assert {t["import_id"] for t in body["trades"]} == {import_id}
-    assert set(body["sessions"][0]) == {"created_at", "expires_at", "current"}
+    assert set(body["sessions"][0]) == {
+        "created_at",
+        "last_seen_at",
+        "expires_at",
+        "device",
+        "current",
+    }
 
 
 def test_export_needs_the_password(api: TestClient) -> None:
@@ -462,6 +468,8 @@ ROUTES = [
     ("post", "/account/export"),
     ("get", "/account/activity"),
     ("post", "/account/sessions/revoke-others"),
+    ("get", "/account/sessions"),
+    ("post", "/account/sessions/00000000-0000-0000-0000-000000000000/revoke"),
     ("post", "/account/delete"),
 ]
 

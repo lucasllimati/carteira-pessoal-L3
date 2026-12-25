@@ -2158,6 +2158,28 @@ export const passkeyLoginOptions = () => postJson<PasskeyOptions>("/auth/passkey
 export const loginWithPasskey = (credential: Record<string, unknown>) =>
   postJson<Account>("/auth/passkey", { credential });
 
+// --- Aparelhos conectados ---------------------------------------------------------
+
+export type DeviceSession = {
+  id: string;
+  /** Rótulo de lista fixa ("Chrome no Windows"); nulo quando não deu para saber. */
+  device: string | null;
+  created_at: string;
+  /** Com até uma hora de atraso. */
+  last_seen_at: string;
+  expires_at: string;
+  current: boolean;
+};
+
+export const getSessions = () => request<DeviceSession[]>("/account/sessions");
+
+/** Desconecta um aparelho da lista; pede a senha e, com o 2FA ligado, um código. */
+export const revokeSession = (id: string, password: string, code?: string) =>
+  postJson<void>(`/account/sessions/${encodeURIComponent(id)}/revoke`, {
+    password,
+    code: code || undefined,
+  });
+
 // --- Atividade da conta ----------------------------------------------------------
 
 export type ActivityItem = { id: string; action: string; detail: string; created_at: string };
@@ -2226,12 +2248,14 @@ export type TreasuryQuote = {
   base_date: string;
 };
 
-/** Premissas da projeção: CDI médio recente anualizado e IPCA de 12 meses. */
+/** Premissas da projeção: CDI e Selic médios recentes anualizados e IPCA de 12 meses. */
 export type CurvePremises = {
   cdi_annual_pct: string | null;
   cdi_days: number;
   ipca_12m_pct: string | null;
   ipca_until: string | null;
+  selic_annual_pct?: string | null;
+  selic_days?: number;
 };
 
 export type HoldingEntryItem = {
