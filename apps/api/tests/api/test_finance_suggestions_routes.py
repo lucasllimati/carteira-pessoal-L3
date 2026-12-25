@@ -1,6 +1,7 @@
 """Sugestões pelo histórico (Finanças): gastos que voltam, regras, isolamento e trava."""
 
 from datetime import date
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -54,7 +55,7 @@ def spend(
     return str(response.json()["id"])
 
 
-def suggestions(api: TestClient) -> dict[str, list[dict[str, object]]]:
+def suggestions(api: TestClient) -> dict[str, Any]:
     response = api.get("/finance/suggestions", headers=WEB)
     assert response.status_code == 200, response.text
     return response.json()  # type: ignore[no-any-return]
@@ -300,7 +301,9 @@ def test_another_person_sees_nothing_of_my_history(api: TestClient) -> None:
         spend(api, bank, NOW.shift(-i), "-55.90", "NETFLIX.COM")
     sign_up(api, "bia@example.com")
     bia_bank = account(api)
-    assert suggestions(api) == {"recurring": [], "rules": []}
+    found = suggestions(api)
+    assert (found["recurring"], found["rules"]) == ([], [])
+    assert (found["price_rises"], found["repeated"]) == ([], [])
     for i in range(3):
         spend(api, bia_bank, NOW.shift(-i), "-39.90", "NETFLIX.COM")
 
@@ -327,3 +330,45 @@ def test_one_suggestion_read_per_person_at_a_time(api: TestClient) -> None:
         api.app.dependency_overrides.pop(get_finance_suggestions_gate, None)  # type: ignore[attr-defined]
 
     assert response.status_code == 429
+
+
+def test_charges_to_check_come_with_the_suggestions_and_stay_private(api: TestClient) -> None:
+    sign_up(api)
+    bank = account(api)
+    for i, amount in enumerate(("-44.90", "-39.90", "-39.90", "-39.90")):
+        spend(api, bank, NOW.shift(-i), amount, "STREAMING")
+        spend(api, bank, NOW.shift(-i), "-99.00", "ACADEMIA")
+    spend(api, bank, NOW, "-99.00", "ACADEMIA", day=2)
+    spend(api, bank, NOW, "-30.00", "TARIFA PACOTE DE SERVICOS")
+    spend(api, bank, NOW, "-3.50", "IOF COMPRA INTERNACIONAL")
+
+    found = suggestions(api)
+
+    assert found["price_rises"] == [
+        {
+            "pattern": "STREAMING",
+            "category_id": None,
+            "usual": "39.90",
+            "amount": "44.90",
+            "every_months": 1,
+            "month": str(NOW),
+        }
+    ]
+    assert found["repeated"] == [
+        {
+            "pattern": "ACADEMIA",
+            "category_id": None,
+            "amount": "99.00",
+            "count": 2,
+            "month": str(NOW),
+            "days": [1, 2],
+            "refunded": 0,
+        }
+    ]
+    assert found["fees"] == {"year": 2026, "fees": "30.00", "iof": "3.50", "count": 2}
+
+    sign_up(api, "bia@example.com")
+    account(api)
+    other = suggestions(api)
+    assert (other["price_rises"], other["repeated"]) == ([], [])
+    assert other["fees"] == {"year": 2026, "fees": "0.00", "iof": "0.00", "count": 0}
