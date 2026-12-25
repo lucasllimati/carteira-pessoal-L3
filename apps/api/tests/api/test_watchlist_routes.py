@@ -171,7 +171,7 @@ def test_export_has_the_list_and_deleting_the_account_removes_it(
 
     exported = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
 
-    assert exported["version"] == 52
+    assert exported["version"] == 54
     assert exported["watchlist"] == [
         {"ticker": "WEGE3", "currency": "BRL", "ceiling_price": "45.5", "note": "Comprar em breve"}
     ]

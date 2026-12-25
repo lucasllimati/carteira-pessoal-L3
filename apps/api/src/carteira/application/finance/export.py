@@ -9,6 +9,7 @@ from carteira.application.finance.attachments import all_attachments
 from carteira.application.finance.context import Finance
 from carteira.application.finance.forecasts import list_forecasts
 from carteira.application.finance.imports import list_imports
+from carteira.application.finance.loans import loan_inputs
 from carteira.application.finance.recurring import list_recurring
 from carteira.application.finance.transactions import all_transactions, list_rules
 
@@ -79,6 +80,7 @@ def export_finance(fin: Finance) -> dict[str, Json]:
         and not fin.repo.categories(fin.user_id)
         and not fin.repo.budget_groups(fin.user_id)
         and not fin.repo.recurring(fin.user_id)
+        and not fin.repo.loans(fin.user_id)
     ):
         return {
             "accounts": [],
@@ -89,6 +91,7 @@ def export_finance(fin: Finance) -> dict[str, Json]:
             "budgets": [],
             "budget_groups": [],
             "forecasts": [],
+            "loans": [],
             "recurring": [],
             "recurring_months": [],
             "attachments": [],
@@ -183,6 +186,20 @@ def export_finance(fin: Finance) -> dict[str, Json]:
                 "saved_for": None if f.saved_for is None else str(f.saved_for),
             }
             for f in list_forecasts(fin)
+        ],
+        "loans": [
+            {
+                "name": loan.name,
+                "method": loan.method.value,
+                "amount": _plain(loan.amount),
+                "rate_pct": _plain(loan.rate_pct),
+                "rate_period": loan.rate_period.value,
+                "months": loan.months,
+                "first_due": _plain(loan.first_due),
+                "balance": _plain(loan.balance),
+                "balance_on": _plain(loan.balance_on),
+            }
+            for loan in loan_inputs(fin)
         ],
         "recurring": _recurring(fin),
         "recurring_months": _recurring_months(fin),

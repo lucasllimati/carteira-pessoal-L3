@@ -24,5 +24,4 @@ Os códigos D, T, R e O são da [revisão de 2026-12-23](plans/2026-12-23-revisa
 
 ## P4: funcionalidades novas
 
-1. Dívidas e financiamentos (SAC e Price) e nota da saúde financeira (B2 e C3).
-2. As outras ideias, na ordem das [pendências](plans/2026-12-07-pendencias.md).
+1. As outras ideias, na ordem das [pendências](plans/2026-12-07-pendencias.md).
