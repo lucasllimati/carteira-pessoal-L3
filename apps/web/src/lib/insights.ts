@@ -46,6 +46,14 @@ export function averageExpense(flows: FinanceMonthFlow[]): string | null {
   return divideMoney(total, active.length);
 }
 
+/** Receita média dos meses com movimento; `null` se nada entrou. */
+export function averageIncome(flows: FinanceMonthFlow[]): string | null {
+  const active = withMovement(flows);
+  const total = sumMoney(active.map((f) => f.income));
+  if (active.length === 0 || isZero(total) || total.startsWith("-")) return null;
+  return divideMoney(total, active.length);
+}
+
 /**
  * O gasto médio real, a base única da reserva em meses em toda tela (item 15): os 12
  * meses fechados antes do mês do resumo (`closed`), em reais, só os com movimento. A

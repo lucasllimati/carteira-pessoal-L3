@@ -12,6 +12,7 @@ import { progressPercent } from "@/lib/decimal";
 import { formatDate, formatMoney, formatShare } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
 import { count, pick } from "@/lib/plural";
+import { whenFree } from "@/lib/when-free";
 
 import type { TabName } from "./finance-view";
 import { CARD } from "@/components/ui";
@@ -95,7 +96,10 @@ function Invoice({
   onChanged: () => Promise<void>;
   onOpen: (tab: TabName) => void;
 }) {
-  const load = useCallback(() => api.getCardInvoice(card.id, month), [card.id, month]);
+  const load = useCallback(
+    () => whenFree(() => api.getCardInvoice(card.id, month)),
+    [card.id, month],
+  );
   const invoice = useResource(load);
 
   if (invoice.state.kind === "loading") {
