@@ -6,6 +6,8 @@ import { useCallback, useState } from "react";
 import { SignedMoney } from "@/components/finance";
 import { CardCreditsNote } from "@/components/finance-month";
 import { GoalMilestones } from "@/components/goal-milestones";
+import { EmptyState } from "@/components/card";
+import { HowItWorks } from "@/components/how-it-works";
 import { LoadError } from "@/components/load-error";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { useResource } from "@/components/use-resource";
@@ -162,6 +164,14 @@ function Report({
   const { partial } = close;
   const money = (value: string) => formatMoney(value, "BRL", hidden);
   const sentences = monthSentences(close, money);
+  // Conta nova: em vez de sete quadros com zero, uma frase e o próximo passo.
+  const nothingInvested =
+    !hidden &&
+    close.invested === null &&
+    close.bought === "0.00" &&
+    close.sold === "0.00" &&
+    close.contribution !== null &&
+    close.contribution.done === "0.00";
   // Os maiores pelo valor (a lista de barras põe "Sem categoria" no fim, mesmo maior).
   const spending =
     finance.kind === "ready" && categories
@@ -207,56 +217,64 @@ function Report({
         <h2 id="fech-invest" className="font-display text-lg font-semibold">
           Investimentos
         </h2>
-        <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className={TILE}>
-            <dt className="text-muted text-sm">Compras na bolsa</dt>
-            <dd className="text-xl font-semibold tabular-nums">{money(close.bought)}</dd>
-          </div>
-          <div className={TILE}>
-            <dt className="text-muted text-sm">Vendas na bolsa</dt>
-            <dd className="text-xl font-semibold tabular-nums">{money(close.sold)}</dd>
-          </div>
-          <div className={TILE}>
-            <dt className="text-muted text-sm">Aporte do mês</dt>
-            {close.contribution === null ? (
-              <dd className="text-xl">—</dd>
-            ) : (
-              <>
-                <dd className="text-xl">
-                  <SignedMoney
-                    amount={close.contribution.done}
-                    currency="BRL"
-                    hidden={hidden}
-                    gainLabel="entrou nos investimentos"
-                    lossLabel="saiu dos investimentos"
-                  />
+        {nothingInvested ? (
+          <EmptyState action={{ label: "Importar da B3", href: "/importar" }}>
+            Nenhum investimento até {formatMonthLong(month)}.
+          </EmptyState>
+        ) : (
+          <>
+            <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <div className={TILE}>
+                <dt className="text-muted text-sm">Compras na bolsa</dt>
+                <dd className="text-xl font-semibold tabular-nums">{money(close.bought)}</dd>
+              </div>
+              <div className={TILE}>
+                <dt className="text-muted text-sm">Vendas na bolsa</dt>
+                <dd className="text-xl font-semibold tabular-nums">{money(close.sold)}</dd>
+              </div>
+              <div className={TILE}>
+                <dt className="text-muted text-sm">Aporte do mês</dt>
+                {close.contribution === null ? (
+                  <dd className="text-xl">—</dd>
+                ) : (
+                  <>
+                    <dd className="text-xl">
+                      <SignedMoney
+                        amount={close.contribution.done}
+                        currency="BRL"
+                        hidden={hidden}
+                        gainLabel="entrou nos investimentos"
+                        lossLabel="saiu dos investimentos"
+                      />
+                    </dd>
+                    <dd className="text-muted text-xs">
+                      Bolsa {money(close.contribution.stocks)}, renda fixa e outros{" "}
+                      {money(close.contribution.holdings)}
+                    </dd>
+                  </>
+                )}
+              </div>
+              <div className={TILE}>
+                <dt className="text-muted text-sm">
+                  {partial ? "Aplicado na bolsa até hoje" : "Aplicado na bolsa no fim do mês"}
+                </dt>
+                <dd className="text-xl font-semibold tabular-nums">
+                  {close.invested === null ? "—" : money(close.invested)}
                 </dd>
-                <dd className="text-muted text-xs">
-                  Bolsa {money(close.contribution.stocks)}, renda fixa e outros{" "}
-                  {money(close.contribution.holdings)}
-                </dd>
-              </>
+              </div>
+            </dl>
+            {contributionError && (
+              <LoadError message={contributionError.message} onRetry={contributionError.retry} />
             )}
-          </div>
-          <div className={TILE}>
-            <dt className="text-muted text-sm">
-              {partial ? "Aplicado na bolsa até hoje" : "Aplicado na bolsa no fim do mês"}
-            </dt>
-            <dd className="text-xl font-semibold tabular-nums">
-              {close.invested === null ? "—" : money(close.invested)}
-            </dd>
-          </div>
-        </dl>
-        {contributionError && (
-          <LoadError message={contributionError.message} onRetry={contributionError.retry} />
+            <MonthPerformance month={month} hidden={hidden} partial={partial} />
+            <HowItWorks>
+              O aporte do mês é o que entrou menos o que saiu, em reais: compras e subscrições menos
+              vendas na bolsa, e depósitos menos resgates na renda fixa, no Tesouro e nos fundos. A
+              reserva fica fora. É o mesmo número das Metas. Compras, vendas e valor aplicado contam
+              só a bolsa. O que está em dólar só entra na rentabilidade e no ganho da bolsa.
+            </HowItWorks>
+          </>
         )}
-        <MonthPerformance month={month} hidden={hidden} partial={partial} />
-        <p className="text-muted text-xs">
-          O aporte do mês é o que entrou menos o que saiu, em reais: compras e subscrições menos
-          vendas na bolsa, e depósitos menos resgates na renda fixa, no Tesouro e nos fundos. A
-          reserva fica fora. É o mesmo número das Metas. Compras, vendas e valor aplicado contam só
-          a bolsa. O que está em dólar só entra na rentabilidade e no ganho da bolsa.
-        </p>
       </section>
 
       <section aria-labelledby="fech-proventos" className="flex flex-col gap-3">
@@ -302,7 +320,7 @@ function Report({
           </p>
         ) : (
           <>
-            <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <div className={TILE}>
                 <dt className="text-muted text-sm">Entrou</dt>
                 <dd className="text-xl font-semibold tabular-nums">{money(close.earned)}</dd>

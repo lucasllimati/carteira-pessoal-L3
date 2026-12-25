@@ -39,11 +39,13 @@ function Banner({ onSnooze }: { onSnooze: () => void }) {
     <div className="w-full max-w-[1600px] px-4 pt-4 sm:px-6 lg:px-8 lg:pt-6 print:hidden">
       <section
         aria-labelledby="proteja-conta"
-        className="bg-warn-bg text-warn-ink flex flex-col gap-2 rounded-2xl p-4 text-sm"
+        className="bg-warn-bg text-warn-ink flex flex-wrap items-center justify-between gap-x-5 gap-y-1 rounded-2xl px-4 py-2 text-sm sm:py-3"
       >
         <p>
-          <strong id="proteja-conta">Proteja sua conta (2 min).</strong> Ligue a verificação em duas
-          etapas: quem descobrir a senha ainda não entra.
+          <strong id="proteja-conta">Proteja sua conta (2 min).</strong>{" "}
+          <span className="max-sm:sr-only">
+            Ligue a verificação em duas etapas: quem descobrir a senha ainda não entra.
+          </span>
         </p>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
           <Link

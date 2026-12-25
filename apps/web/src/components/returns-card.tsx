@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 
 import { IndexChart, type IndexSeries } from "@/components/charts/index-chart";
 import { StatRow } from "@/components/charts/stat-row";
+import { HowItWorks } from "@/components/how-it-works";
 import { LoadError } from "@/components/load-error";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { useResource } from "@/components/use-resource";
@@ -34,6 +35,7 @@ import {
 } from "@/lib/returns";
 import { blend, type Mix, MIX_KEY, type MixKey, mixText, readMix } from "@/lib/reference-mix";
 import { readOwn, writeOwn } from "@/lib/person-store";
+import { whenFree } from "@/lib/when-free";
 import { ReferenceMixForm } from "./reference-mix-form";
 import { CARD } from "./ui";
 import { Segmented } from "./segmented";
@@ -97,7 +99,10 @@ export function ReturnsCard({
     });
   const since = periodStart(period, todayIso());
   const load = useCallback(
-    () => api.getReturns(currency, quotes, since, combined, fixedIncome && !ticker, ticker),
+    () =>
+      whenFree(() =>
+        api.getReturns(currency, quotes, since, combined, fixedIncome && !ticker, ticker),
+      ),
     [currency, quotes, since, combined, fixedIncome, ticker],
   );
 
@@ -112,14 +117,8 @@ export function ReturnsCard({
             {ticker
               ? `Só ${ticker}, desde a primeira compra dentro do período.`
               : fixedIncome
-                ? "A bolsa (ações, FIIs, ETFs e BDRs) com a renda fixa, o Tesouro e os outros investimentos acompanhados pelo valor, fora a reserva de emergência; o rendimento deles entra no dia do saldo informado."
-                : "Só o que está na bolsa (ações, FIIs, ETFs e BDRs): renda fixa, Tesouro e outros investimentos pelo valor ficam de fora."}{" "}
-            Ponderada no tempo: aportes e vendas não contam como ganho; proventos contam.
-            {currency === "BRL"
-              ? " Comparada com índices nos mesmos dias; o S&P 500 aparece convertido em reais."
-              : " Comparada com o S&P 500 nos mesmos dias."}
-            {combined &&
-              " Com reais + dólar, a parte em dólar entra pela PTAX de venda de cada dia, e a alta ou a queda do dólar conta como rentabilidade."}
+                ? "A bolsa com a renda fixa, contra os índices."
+                : "Só o que está na bolsa, contra os índices."}
           </p>
         </div>
         {ticker === null && currency === "BRL" && hasDollars && (
@@ -170,6 +169,18 @@ export function ReturnsCard({
           só os proventos e as vendas acima do custo apareceriam como ganho.
         </p>
       )}
+      <HowItWorks>
+        {ticker === null &&
+          (fixedIncome
+            ? "Entram a bolsa (ações, FIIs, ETFs e BDRs), a renda fixa, o Tesouro e os outros investimentos acompanhados pelo valor, fora a reserva de emergência; o rendimento deles entra no dia do saldo informado. "
+            : "Entram ações, FIIs, ETFs e BDRs: renda fixa, Tesouro e outros investimentos pelo valor ficam de fora. ")}
+        Ponderada no tempo: aportes e vendas não contam como ganho; proventos contam.
+        {currency === "BRL"
+          ? " Comparada com índices nos mesmos dias; o S&P 500 aparece convertido em reais."
+          : " Comparada com o S&P 500 nos mesmos dias."}
+        {combined &&
+          " Com reais + dólar, a parte em dólar entra pela PTAX de venda de cada dia, e a alta ou a queda do dólar conta como rentabilidade."}
+      </HowItWorks>
     </section>
   );
 }

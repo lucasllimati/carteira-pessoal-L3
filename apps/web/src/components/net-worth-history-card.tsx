@@ -61,10 +61,8 @@ export function NetWorthHistoryCard({
           Patrimônio mês a mês, pelo custo
         </h2>
         <p className="text-muted max-w-prose text-sm">
-          Investimentos, renda fixa, reserva, contas e dívidas de cartão em reais, no fim de cada
-          mês. Ações e fundos entram pelo custo (preço médio), sem a cotação; o que está no exterior
-          fica de fora. Por isso, e por incluir contas arquivadas, pode diferir do patrimônio
-          líquido de hoje.
+          Tudo o que você tem em reais, menos as dívidas de cartão, no fim de cada mês. A bolsa
+          entra pelo que você pagou, e o exterior fica de fora.
         </p>
       </div>
       {state.kind === "loading" && (
@@ -111,9 +109,9 @@ export function NetWorthHistoryCard({
           />
           {late.length > 0 && (
             <p className="bg-mist text-muted rounded-xl p-3 text-sm">
-              {late.map((item) => `${item.label} desde ${formatMonthLong(item.month)}`).join("; ")}:
-              esses valores entram no histórico só a partir dessa data, então o salto do mês vem do
-              cadastro, não de rendimento.
+              Informados há pouco:{" "}
+              {late.map((item) => `${item.label} desde ${formatMonthLong(item.month)}`).join("; ")}.
+              O salto daquele mês vem do cadastro, não de rendimento.
             </p>
           )}
           {/* Oculto, a altura das barras entregaria a tendência, o tamanho e o sinal. */}

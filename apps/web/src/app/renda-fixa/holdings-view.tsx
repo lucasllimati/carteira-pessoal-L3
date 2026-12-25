@@ -227,7 +227,7 @@ function CurrencyGroup({
         <div className={TILE}>
           {/* Só o que está no patrimônio: a reserva mostra o rendimento dela ao lado. */}
           <dt className="text-muted text-sm">Rendimento no patrimônio</dt>
-          <dd className="font-display text-2xl font-semibold tabular-nums">
+          <dd className="font-display text-lg font-semibold tabular-nums sm:text-2xl">
             <SignedMoney
               amount={sum(outside, "yield_amount")}
               currency={currency}
@@ -237,7 +237,7 @@ function CurrencyGroup({
         </div>
         <div className={TILE}>
           <dt className="text-muted text-sm">Na reserva</dt>
-          <dd className="font-display text-2xl font-semibold tabular-nums">
+          <dd className="font-display text-lg font-semibold tabular-nums sm:text-2xl">
             {formatMoney(sum(reserve, "current_value"), currency, hidden)}
           </dd>
           {reserve.length > 0 && (

@@ -15,9 +15,19 @@ import { formatDate, formatMoney } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
 import { firstPage, limitFor, remaining, showMore } from "@/lib/paging";
 import { count } from "@/lib/plural";
+import { saveFile } from "@/lib/save-file";
+import {
+  type Filters,
+  hasFilter,
+  matches,
+  NO_FILTERS,
+  totals,
+  transactionsCsv,
+} from "@/lib/transaction-filters";
 
 import type { TabName } from "./finance-view";
 import { RecurringEntries } from "./recurring-entries";
+import { SavedFilters } from "./saved-filters";
 import { TagTotals } from "./tag-totals";
 import { TransactionMarks } from "./transaction-marks";
 import { TransactionReceipts } from "./transaction-receipts";
@@ -25,19 +35,6 @@ import { CARD, ROW_LINK, ROW_QUIET } from "@/components/ui";
 
 const SMALL =
   "border-line bg-bg focus-visible:outline-brand rounded-xl border px-2 py-1 text-sm focus-visible:outline-2";
-
-type Filters = { account: string; category: string; q: string; pending: boolean };
-
-/** Busca no navegador: o texto procurado (às vezes um nome) não vai à API nem ao log. */
-function plain(text: string): string {
-  return text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
-}
-
-function matches(item: api.FinanceTransaction, filters: Filters): boolean {
-  if (filters.pending && item.reconciled) return false;
-  const text = plain([item.description, ...item.tags].join(" "));
-  return filters.q === "" || text.includes(plain(filters.q));
-}
 
 export function TransactionsTab({
   month,
@@ -57,16 +54,18 @@ export function TransactionsTab({
   onRecurringChanged: () => void;
   onOpen: (tab: TabName) => void;
 }) {
-  const [filters, setFilters] = useState<Filters>({
-    account: "",
-    category: "",
-    q: "",
-    pending: false,
-  });
+  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [marked, setMarked] = useState(0);
   const [query, setQuery] = useState("");
   // Mês e filtros valem como "escopo": ao mudar, a lista volta à primeira página.
-  const scope = [month, filters.account, filters.category, filters.q, filters.pending].join("|");
+  const scope = [
+    month,
+    filters.account,
+    filters.category,
+    filters.q,
+    filters.pending,
+    filters.year,
+  ].join("|");
   const [paging, setPaging] = useState(() => firstPage(scope));
   const limit = limitFor(paging, scope);
   const load = useCallback(
@@ -76,8 +75,9 @@ export function TransactionsTab({
         account_id: filters.account || undefined,
         category_id: filters.category && filters.category !== "none" ? filters.category : undefined,
         uncategorized: filters.category === "none",
+        whole_year: filters.year,
       }),
-    [month, filters.account, filters.category],
+    [month, filters.account, filters.category, filters.year],
   );
   const list = useResource(load);
   const [editing, setEditing] = useState<api.FinanceTransaction | "new" | null>(null);
@@ -90,6 +90,18 @@ export function TransactionsTab({
   const shown =
     list.state.kind === "ready" ? list.state.data.filter((i) => matches(i, filters)) : [];
 
+  function download() {
+    const kinds = new Map(categories.map((c) => [c.id, c.name]));
+    const csv = transactionsCsv(shown, {
+      account: (id) => names.get(id) ?? "Conta",
+      category: (id) => (id === null ? "" : (kinds.get(id) ?? "")),
+    });
+    saveFile({
+      blob: new Blob([csv], { type: "text/csv;charset=utf-8" }),
+      fileName: `lancamentos-${filters.year ? month.slice(0, 4) : month}.csv`,
+    });
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <RecurringEntries
@@ -101,6 +113,17 @@ export function TransactionsTab({
         onModelsChanged={onRecurringChanged}
       />
       <div className="flex flex-wrap items-end gap-3">
+        <label className="flex flex-col gap-1 text-xs">
+          <span className="text-muted">Período</span>
+          <select
+            value={filters.year ? "year" : "month"}
+            onChange={(e) => setFilters({ ...filters, year: e.target.value === "year" })}
+            className={SMALL}
+          >
+            <option value="month">O mês escolhido</option>
+            <option value="year">{month.slice(0, 4)} inteiro</option>
+          </select>
+        </label>
         <label className="flex flex-col gap-1 text-xs">
           <span className="text-muted">Conta</span>
           <select
@@ -168,6 +191,21 @@ export function TransactionsTab({
         </button>
       </div>
 
+      <SavedFilters
+        current={filters}
+        onApply={(next) => {
+          // A conta ou a categoria guardada pode ter sido apagada depois.
+          const category =
+            next.category === "none" || categories.some((c) => c.id === next.category);
+          setQuery(next.q);
+          setFilters({
+            ...next,
+            account: names.has(next.account) ? next.account : "",
+            category: category ? next.category : "",
+          });
+        }}
+      />
+
       {list.state.kind === "loading" && (
         <div role="status" className="bg-surface h-40 animate-pulse rounded-2xl">
           <span className="sr-only">Carregando os lançamentos…</span>
@@ -180,16 +218,31 @@ export function TransactionsTab({
         (shown.length === 0 ? (
           <EmptyList
             noAccount={active.length === 0}
-            filtered={Boolean(filters.account || filters.category || filters.q || filters.pending)}
+            filtered={hasFilter(filters)}
             onClear={() => {
               setQuery("");
-              setFilters({ account: "", category: "", q: "", pending: false });
+              setFilters({ ...NO_FILTERS, year: filters.year });
             }}
             onNew={() => setEditing("new")}
             onOpen={onOpen}
           />
         ) : (
           <>
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm">
+              <p role="status">
+                {count(shown.length, "lançamento", "lançamentos")}
+                {totals(shown).map((total) => (
+                  <span key={total.currency} className="text-muted">
+                    {" "}
+                    · saiu {formatMoney(total.out, total.currency, hidden)}, entrou{" "}
+                    {formatMoney(total.in, total.currency, hidden)}
+                  </span>
+                ))}
+              </p>
+              <button type="button" disabled={hidden} onClick={download} className={ROW_LINK}>
+                Baixar CSV
+              </button>
+            </div>
             <ul className="bg-surface divide-line divide-y rounded-2xl">
               {shown.slice(0, limit).map((item) => (
                 <Row
@@ -648,7 +701,7 @@ function EmptyList({
         {noAccount
           ? "Ainda não há conta cadastrada: os lançamentos entram numa conta."
           : filtered
-            ? "Nada neste mês com esses filtros."
+            ? "Nada neste período com esses filtros."
             : "Nenhum lançamento neste mês. Confira o mês acima, importe o extrato ou lance à mão."}
       </p>
       <div className="flex flex-wrap gap-4">

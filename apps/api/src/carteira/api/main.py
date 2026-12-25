@@ -41,6 +41,7 @@ from carteira.api.routes import (
     finance_loans,
     finance_planning,
     finance_recurring,
+    finance_rewards,
     goals,
     holdings,
     income,
@@ -326,6 +327,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         finance_loans,
         finance_planning,
         finance_recurring,
+        finance_rewards,
         administration,
     ):
         app.include_router(module.router)

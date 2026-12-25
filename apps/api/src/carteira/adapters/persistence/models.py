@@ -1304,6 +1304,39 @@ class FinanceLoanRow(_Timestamps, Base):
     balance_on: Mapped[date | None] = mapped_column(Date)
 
 
+class FinanceRewardRow(_Timestamps, Base):
+    """Programa de pontos, milhas ou cashback: o saldo, o que vence e, num ano, quanto o cartão
+    devolveu em reais e quanto custou de anuidade. Tudo digitado; o nome é cifrado."""
+
+    __tablename__ = "finance_rewards"
+    __table_args__ = (
+        Index(None, "user_id"),
+        CheckConstraint("kind IN ('points', 'miles', 'cashback')", name="kind_valid"),
+        CheckConstraint("balance >= 0", name="balance_not_negative"),
+        CheckConstraint(
+            "(expiring IS NULL) = (expires_on IS NULL)"
+            " AND (expiring IS NULL OR (expiring > 0 AND expiring <= balance))",
+            name="expiring_with_date",
+        ),
+        CheckConstraint(
+            "(result_year IS NULL) = (returned IS NULL) AND (returned IS NULL) = (fee IS NULL)"
+            " AND (returned IS NULL OR (returned >= 0 AND fee >= 0))",
+            name="result_complete",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    name: Mapped[bytes] = mapped_column(LargeBinary)
+    kind: Mapped[str] = mapped_column(String(10))
+    balance: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+    expiring: Mapped[Decimal | None] = mapped_column(Numeric(20, 2))
+    expires_on: Mapped[date | None] = mapped_column(Date)
+    result_year: Mapped[int | None] = mapped_column(SmallInteger)
+    returned: Mapped[Decimal | None] = mapped_column(Numeric(20, 2))
+    fee: Mapped[Decimal | None] = mapped_column(Numeric(20, 2))
+
+
 class FinanceRuleRow(_Timestamps, Base):
     """Regra de categoria: "descrição contém o texto" (cifrado: costuma trazer nomes),
     opcionalmente numa conta e numa faixa de valor absoluto."""

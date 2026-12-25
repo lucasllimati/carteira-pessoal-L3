@@ -2933,12 +2933,15 @@ export function listFinanceTransactions(filters: {
   account_id?: string;
   category_id?: string;
   uncategorized?: boolean;
+  /** O ano inteiro do mês pedido. */
+  whole_year?: boolean;
 }): Promise<FinanceTransaction[]> {
   const query = new URLSearchParams();
   query.set("month", filters.month);
   if (filters.account_id) query.set("account_id", filters.account_id);
   if (filters.category_id) query.set("category_id", filters.category_id);
   if (filters.uncategorized) query.set("uncategorized", "true");
+  if (filters.whole_year) query.set("whole_year", "true");
   return request<FinanceTransaction[]>(`/finance/transactions?${query.toString()}`);
 }
 export const createFinanceTransaction = (input: FinanceTransactionInput) =>
@@ -3448,6 +3451,30 @@ export const listInstallments = (id: string) =>
 /** Só calcula: nada é gravado. */
 export const simulateLoan = (id: string, extra: string) =>
   postJson<LoanSimulation>(`${loanUrl(id)}/simulate`, { extra });
+
+// --- Cashback, pontos e milhas (Finanças) --------------------------------------------
+
+export type Reward = {
+  id: string;
+  name: string;
+  kind: "points" | "miles" | "cashback";
+  /** Pontos e milhas inteiros ("12000.00"); cashback em reais. */
+  balance: string;
+  expiring: string | null;
+  expires_on: string | null;
+  result_year: number | null;
+  returned: string | null;
+  fee: string | null;
+};
+export type RewardInput = Omit<Reward, "id">;
+
+const rewardUrl = (id: string) => `/finance/rewards/${encodeURIComponent(id)}`;
+
+export const listRewards = () => request<Reward[]>("/finance/rewards");
+export const createReward = (body: RewardInput) => postJson<Reward>("/finance/rewards", body);
+export const updateReward = (id: string, body: RewardInput) =>
+  jsonRequest<Reward>(rewardUrl(id), "PUT", body);
+export const deleteReward = (id: string) => request<void>(rewardUrl(id), { method: "DELETE" });
 
 // --- Lançamentos recorrentes (Finanças) ----------------------------------------------
 

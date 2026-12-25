@@ -105,6 +105,27 @@ def test_a_manual_entry_moves_the_balance_and_its_text_is_encrypted(
     assert b"Fulano" not in bytes(raw)
 
 
+def test_the_whole_year_lists_every_month_of_it_and_only_mine(api: TestClient) -> None:
+    sign_up(api)
+    account_id = account(api)
+    for day in ("2025-12-31", "2026-01-01", "2026-12-31", "2027-01-01"):
+        body = {
+            "account_id": account_id,
+            "posted_on": day,
+            "amount": "-1.00",
+            "description": f"Gasto {day}",
+        }
+        assert api.post("/finance/transactions", json=body, headers=WEB).status_code == 201
+
+    year = transactions(api, month="2026-06", whole_year="true")
+
+    assert sorted(str(item["posted_on"]) for item in year) == ["2026-01-01", "2026-12-31"]
+    assert transactions(api, month="2026-06") == []
+    api.cookies.clear()
+    sign_up(api, "outra@example.com")
+    assert transactions(api, month="2026-06", whole_year="true") == []
+
+
 def test_default_categories_and_deleting_moves_to_the_fallback(api: TestClient) -> None:
     sign_up(api)
     account_id = account(api)
@@ -394,7 +415,7 @@ def test_the_export_carries_finance_decrypted_for_its_owner(api: TestClient) -> 
 
     body = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
 
-    assert body["version"] == 55
+    assert body["version"] == 56
     finance = body["finance"]
     assert [a["name"] for a in finance["accounts"]] == ["Conta Inter"]
     assert finance["accounts"][0]["last4"] == "3456"

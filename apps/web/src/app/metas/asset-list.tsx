@@ -162,7 +162,7 @@ function Actions({ asset, onGoal, onDetail, row = false }: Cell & { row?: boolea
         type="button"
         onClick={() => onGoal(asset.ticker)}
         aria-label={`${asset.goal ? "Ajustar" : "Definir"} meta de ${asset.ticker}`}
-        className={ROW_ACTION}
+        className={`${ROW_ACTION} whitespace-nowrap`}
       >
         {asset.goal ? "Ajustar meta" : "Definir meta"}
       </button>
@@ -170,7 +170,7 @@ function Actions({ asset, onGoal, onDetail, row = false }: Cell & { row?: boolea
         type="button"
         onClick={() => onDetail(asset.ticker)}
         aria-label={`Mês a mês de ${asset.ticker}`}
-        className={ROW_ACTION}
+        className={`${ROW_ACTION} whitespace-nowrap`}
       >
         Mês a mês
       </button>

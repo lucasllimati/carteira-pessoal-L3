@@ -6,6 +6,7 @@ import { useCallback } from "react";
 import * as api from "@/lib/api";
 import type { CurrencyCode } from "@/lib/format";
 import { milestones } from "@/lib/magic";
+import { whenFree } from "@/lib/when-free";
 
 import { usePortfolio } from "./portfolio-provider";
 import { useResource } from "./use-resource";
@@ -23,7 +24,7 @@ const names = (tickers: string[]) =>
  */
 export function GoalMilestones({ currency }: { currency: CurrencyCode }) {
   const { quotes } = usePortfolio();
-  const load = useCallback(() => api.getMagicNumber(quotes), [quotes]);
+  const load = useCallback(() => whenFree(() => api.getMagicNumber(quotes)), [quotes]);
   const { state } = useResource(load);
   if (state.kind !== "ready") return null;
   const reached = milestones(
