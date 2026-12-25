@@ -256,6 +256,8 @@
 | `api-rewrites.test.ts` | Toda rota que o cliente da API chama precisa estar na lista de repasse do `next.config.ts`. |
 | `lending.ts` | Frases sobre o que um envio de notas de aluguel gravou e o que não leu. |
 | `lending.test.ts` | Contagens, arquivo recusado e avisos por folha. |
+| `leftover.ts` | Para onde vai o que sobrou (B10): `leftoverPlan` reparte a sobra em centavos (reserva até a meta, dívidas a partir de 15% ao ano, objetivos com prazo, investir). |
+| `leftover.test.ts` | Ordem, dinheiro que acaba, reserva sem meta, dívida barata e sem sobra. |
 | `loans.ts` | Dívidas: a soma das que estão em aberto, a taxa e o prazo em palavras e "adiantar ou investir" pela taxa. |
 | `loans.test.ts` | Soma sem as terminadas, textos e a comparação. |
 | `maturity-ladder.ts` | Renda fixa por prazo de vencimento (já venceu, 30, 90, 365 dias, depois, sem data) e por ano e indexador (`maturityYears`, até dez colunas). |
