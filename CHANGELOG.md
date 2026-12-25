@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.121.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.120.0...v1.121.0) (2026-12-25)
+
+
+### Features
+
+* **portfolio:** escolhe a corretora numa lista e no cadastro do ativo ([560c3d0](https://github.com/lucasllimati/carteira-pessoal-L3/commit/560c3d08b33eee7aeb47a58052a1ce3b47b9437b))
+* **portfolio:** escolhe a corretora numa lista e no cadastro do ativo ([16ec214](https://github.com/lucasllimati/carteira-pessoal-L3/commit/16ec214698bf6ba99707db0ad263f381329f48d5))
+* **portfolio:** resume cada classe em Posições e abre os proventos em dólar ([cbaa726](https://github.com/lucasllimati/carteira-pessoal-L3/commit/cbaa726c7936b892a5ab0904b1f6c8601e49b589))
+* **portfolio:** resume cada classe em Posições e abre os proventos em dólar ([812b050](https://github.com/lucasllimati/carteira-pessoal-L3/commit/812b05082c5cbf1b3157099228a511c9163cd941))
+
 ## [1.120.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.119.1...v1.120.0) (2026-12-25)
 
 
