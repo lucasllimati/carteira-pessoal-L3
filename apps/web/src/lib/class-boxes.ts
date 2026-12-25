@@ -26,7 +26,44 @@ export type ClassBox = {
   cost: string;
   /** % da caixa na carteira inteira da moeda; `null` sem total. */
   weight: string | null;
+  /** Meta da classe e quanto falta (+) ou sobra (−); `null` sem meta. */
+  target: string | null;
+  gap: string | null;
+  totals: BoxTotals;
 };
+
+/** Os totais do cabeçalho da caixa; `null` = sem o dado (nunca um zero inventado). */
+export type BoxTotals = {
+  /** (valor de hoje − aplicado) ÷ aplicado, só dos ativos com cotação. */
+  change: string | null;
+  /** O mesmo com os proventos, somado ao rendimento da renda fixa sobre o aportado. */
+  returned: string | null;
+  /** Quanto os ativos mudaram hoje. */
+  day: string | null;
+  income: string;
+  /** Ativos que ficaram fora das porcentagens: sem cotação ou de rendimento desconhecido. */
+  left_out: number;
+};
+
+export function boxTotals(positions: readonly Position[], holdings: readonly Holding[]): BoxTotals {
+  const priced = positions.filter((p) => p.unrealized_profit !== null && p.total_return !== null);
+  const known = holdings.filter((h) => !h.incomplete);
+  const moved = priced.filter((p) => p.day_change !== null);
+  const cost = sumMoney(priced.map((p) => p.total_cost));
+  const day = sumMoney(moved.map((p) => p.day_change ?? "0"));
+  const before = subtractMoney(sumMoney(moved.map(positionValue)), day);
+  return {
+    change: percentOf(sumMoney(priced.map((p) => p.unrealized_profit ?? "0")), cost, 2),
+    returned: percentOf(
+      sumMoney([...priced.map((p) => p.total_return ?? "0"), ...known.map((h) => h.yield_amount)]),
+      sumMoney([cost, ...known.map((h) => h.deposits)]),
+      2,
+    ),
+    day: moved.length === 0 ? null : percentOf(day, before, 2),
+    income: sumMoney(positions.map((p) => p.income_received)),
+    left_out: positions.length - priced.length + (holdings.length - known.length),
+  };
+}
 
 // --- Comprar ou não ---------------------------------------------------------------------
 
@@ -227,6 +264,7 @@ export function classBoxes({
       .filter((h) => h.asset_class === value)
       .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
     if (mine.length === 0 && held.length === 0) return [];
+    const slice = classes.find((c) => c.currency === currency && c.asset_class === value);
     const total = sumMoney([...mine.map(positionValue), ...held.map((h) => h.current_value)]);
     return [
       {
@@ -240,6 +278,9 @@ export function classBoxes({
         value: total,
         cost: sumMoney([...mine.map((p) => p.total_cost), ...held.map(investedIn)]),
         weight: netWorth === null ? null : percentOf(total, netWorth, 2),
+        target: slice?.target_pct ?? null,
+        gap: slice?.target_gap ?? null,
+        totals: boxTotals(mine, held),
       },
     ];
   });
@@ -292,5 +333,34 @@ export function saveClassOrder(email: string, currency: CurrencyCode, order: Ass
     localStorage.setItem(orderKey(email, currency), JSON.stringify(order));
   } catch {
     // armazenamento bloqueado: a ordem só não é lembrada
+  }
+}
+
+// --- Caixas recolhidas ------------------------------------------------------------------
+
+const closedKey = (email: string, currency: CurrencyCode) =>
+  `carteira:class-closed:${ownerTag(email)}:${currency}`;
+
+/** As classes que a pessoa recolheu; o que não é uma classe da moeda é ignorado. */
+export function loadClosedClasses(email: string, currency: CurrencyCode): AssetClass[] {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(closedKey(email, currency)) ?? "[]");
+    return Array.isArray(saved)
+      ? CLASSES_BY_CURRENCY[currency].filter((c) => saved.includes(c))
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveClosedClasses(
+  email: string,
+  currency: CurrencyCode,
+  closed: readonly AssetClass[],
+): void {
+  try {
+    localStorage.setItem(closedKey(email, currency), JSON.stringify(closed));
+  } catch {
+    // armazenamento bloqueado: só não é lembrado
   }
 }

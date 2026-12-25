@@ -54,6 +54,7 @@ const CDB = {
   current_value: "800.00",
   deposits: "700.00",
   withdrawals: "0.00",
+  yield_amount: "100.00",
   yield_pct: "14.29",
   closed: false,
   incomplete: false,
@@ -105,8 +106,9 @@ describe("ClassBoxes", () => {
 
     expect(html).toContain("Ações");
     expect(html).toContain("Renda fixa");
-    expect(html).toContain("60,00% da carteira");
-    expect(html).toContain("40,00% da carteira");
+    expect(html).toContain("% na carteira</dt>");
+    expect(html).toContain("60,00%");
+    expect(html).toContain("40,00%");
     expect(html).toContain("110% do CDI");
   });
 
@@ -126,10 +128,20 @@ describe("ClassBoxes", () => {
   });
 
   it("sem cotações, tira as colunas de preço e continua com o resto", () => {
-    const html = render({ showMarket: false });
+    const unpriced = {
+      ...ITSA4,
+      market_price: null,
+      market_value: null,
+      unrealized_profit: null,
+      total_return: null,
+      day_change: null,
+    };
+    const html = render({ showMarket: false, positions: [unpriced] });
 
     expect(html).not.toContain("Preço atual");
-    expect(html).not.toContain("Rentabilidade");
+    // Sobra só a da renda fixa, que não depende de cotação.
+    expect(html.match(/>Rentabilidade</g)).toHaveLength(1);
+    expect(html).not.toContain(">Variação<");
     expect(html).not.toContain("Período do gráfico");
     expect(html).toContain("Preço médio");
   });
@@ -150,6 +162,43 @@ describe("ClassBoxes", () => {
     ]) {
       expect(html).not.toContain(`${value.endsWith("%") ? "" : "R$ "}${value}`);
     }
+  });
+
+  it("o cabeçalho traz os totais da classe e a distância da meta", () => {
+    const html = render({
+      classes: [
+        {
+          currency: "BRL",
+          asset_class: "acoes",
+          current_value: "1200.00",
+          total_cost: "1000.00",
+          weight_pct: "60.00",
+          target_pct: "70.00",
+          positions: 1,
+          target_gap: "200.00",
+        },
+      ],
+    });
+
+    expect(html).toContain("% na carteira / meta");
+    expect(html).toContain("faltam R$ 200,00");
+    expect(html).toContain("hoje +0,50%");
+    expect(html).toContain("+25,00%");
+    expect(html).toContain("Recolher todas");
+  });
+
+  it("recolhida, fica só o cabeçalho; na busca, abre para mostrar o que achou", () => {
+    vi.stubGlobal("localStorage", { getItem: () => '["acoes"]', setItem: () => undefined });
+    const html = render();
+    expect(html).toContain('aria-expanded="false" aria-controls="lista-acoes"');
+    expect(html).toContain('id="lista-acoes" hidden=""');
+    expect(html).not.toContain("Preço médio");
+    expect(html).toContain("CDB Banco");
+
+    const found = render({ search: "itsa" });
+    expect(found).toContain("Preço médio");
+    expect(found).not.toContain("aria-expanded");
+    vi.unstubAllGlobals();
   });
 
   it("avisa quando os gráficos falham e não mostra os de outra moeda", () => {
