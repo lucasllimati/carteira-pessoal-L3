@@ -1,31 +1,35 @@
 /**
  * Distribuição da carteira (plano 2026-11-28-asset-distribution): agrupa o valor
- * atual de uma moeda por classe, ativo, setor, segmento, gestora, administrador ou região.
+ * atual de uma moeda por classe, corretora, ativo, setor, segmento, gestora, administrador ou
+ * região.
  *
  * - Valor atual: posições abertas a mercado (sem cotação, pelo custo: `positionValue`) e
  *   saldo informado dos investimentos por valor (sem a reserva de emergência e sem os
  *   encerrados), a mesma conta do patrimônio da visão geral e dos pesos. Somas exatas em centavos (`lib/decimal.ts`), nunca com `number`.
+ * - Corretora: o valor do ativo se divide pela parte de cada uma (`broker_split`); a renda fixa
+ *   entra pela instituição. O que não foi informado é "Sem corretora".
  * - Até `maxSlices` partes; o resto vira "Outros", que diz quem está nele.
  */
 
 import type { AssetClass, AssetProfile, Holding, Position } from "./api";
 import { CLASS_LABEL } from "./classes";
-import { sumMoney } from "./decimal";
+import { fromCents, sumMoney } from "./decimal";
 import type { CurrencyCode } from "./format";
 import { count } from "./plural";
 import { positionValue } from "./weights";
 
 export type Dimension =
-  "classe" | "ativo" | "setor" | "segmento" | "gestora" | "administrador" | "regiao";
+  "classe" | "corretora" | "ativo" | "setor" | "segmento" | "gestora" | "administrador" | "regiao";
 
 export const DIMENSIONS: { id: Dimension; label: string }[] = [
   { id: "classe", label: "Tipo" },
+  { id: "corretora", label: "Corretora" },
   { id: "ativo", label: "Ativo" },
   { id: "setor", label: "Setor" },
   { id: "segmento", label: "Segmento" },
+  { id: "regiao", label: "Nacional × internacional" },
   { id: "gestora", label: "Gestora" },
   { id: "administrador", label: "Administrador" },
-  { id: "regiao", label: "Nacional × internacional" },
 ];
 
 export type RegionId = "nacional" | "internacional";
@@ -44,12 +48,13 @@ export type DistributionInput = {
   dimension: Dimension;
   positions: Pick<
     Position,
-    "ticker" | "market_value" | "total_cost" | "currency" | "asset_class"
+    "ticker" | "market_value" | "total_cost" | "currency" | "asset_class" | "broker_split"
   >[];
-  holdings: Pick<
+  holdings: (Pick<
     Holding,
     "name" | "current_value" | "currency" | "asset_class" | "is_emergency_reserve" | "closed"
-  >[];
+  > &
+    Partial<Pick<Holding, "institution">>)[];
   profiles: Record<string, ProfileInfo>;
   /** Só esta classe (ex.: só FIIs); ausente = a carteira toda. */
   assetClass?: AssetClass | null;
@@ -88,6 +93,7 @@ export function fieldApplies(assetClass: AssetClass, field: "manager" | "adminis
   return (field === "manager" ? FUND_CLASSES : ADMINISTERED).includes(assetClass);
 }
 export const NOT_APPLICABLE = "Não se aplica";
+export const NO_BROKER = "Sem corretora";
 const FOREIGN: AssetClass[] = ["bdrs", "stocks", "etfs_exterior", "reits"];
 const BY_VALUE = "Renda fixa e outros";
 const REGION_LABEL: Record<RegionId, string> = {
@@ -102,7 +108,7 @@ export function defaultRegion(assetClass: AssetClass, currency: CurrencyCode): R
 
 function positionLabel(
   position: DistributionInput["positions"][number],
-  dimension: Dimension,
+  dimension: Exclude<Dimension, "corretora">,
   profile: ProfileInfo | undefined,
 ): string {
   switch (dimension) {
@@ -131,6 +137,8 @@ function holdingLabel(holding: DistributionInput["holdings"][number], dimension:
   switch (dimension) {
     case "classe":
       return CLASS_LABEL[holding.asset_class];
+    case "corretora":
+      return holding.institution?.trim() || NO_BROKER;
     case "ativo":
       return holding.name;
     case "regiao":
@@ -138,6 +146,29 @@ function holdingLabel(holding: DistributionInput["holdings"][number], dimension:
     default:
       return BY_VALUE;
   }
+}
+
+/** O valor do ativo dividido pelas corretoras, em centavos exatos: o que sobra do
+ * arredondamento fica na maior parte, e a soma é sempre o valor inteiro. */
+export function brokerAmounts(
+  value: string,
+  split: Position["broker_split"],
+): { label: string; amount: string }[] {
+  const parts = split?.length ? split : [{ broker: null, pct: "100" }];
+  const total = cents(value);
+  const amounts = parts.map(
+    ({ pct }) => (total * BigInt(Math.round(Number(pct) * 10000))) / BigInt(1000000),
+  );
+  amounts[0] += total - amounts.reduce((sum, amount) => sum + amount, ZERO);
+  return parts.map(({ broker }, index) => ({
+    label: broker ?? NO_BROKER,
+    amount: fromCents(amounts[index]),
+  }));
+}
+
+/** A visão diz algo? "Gestora" só com ações (não se aplica) ou só com renda fixa não diz. */
+export function saysSomething(parts: Pick<Part, "label">[]): boolean {
+  return parts.some((part) => part.label !== NOT_APPLICABLE && part.label !== BY_VALUE);
 }
 
 /**
@@ -196,7 +227,13 @@ export function distribution(input: DistributionInput): {
     const value = positionValue(position);
     if (position.currency !== currency || !isPositive(value)) continue;
     if (only && position.asset_class !== only) continue;
-    add(positionLabel(position, dimension, profiles[position.ticker]), value);
+    if (dimension === "corretora") {
+      for (const part of brokerAmounts(value, position.broker_split)) {
+        if (isPositive(part.amount)) add(part.label, part.amount);
+      }
+    } else {
+      add(positionLabel(position, dimension, profiles[position.ticker]), value);
+    }
     if (position.market_value === null) atCost += 1;
     else quoted += 1;
   }

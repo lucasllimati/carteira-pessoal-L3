@@ -84,6 +84,7 @@ A ordem única: os seus pedidos (N1 a N7) e o que falta das [novas ideias](2026-
 | 15 | Renda fixa apagada fica apagada | Lembrar o aporte ou resgate importado que a pessoa apagou, como já acontece com compras, proventos e eventos: hoje ele volta se um extrato sobreposto for enviado (achado da revisão do P2) | na fila |
 | 16 | Real × projetado na renda fixa (A12, pedido do dono) | No detalhe de cada investimento com a taxa cadastrada, o gráfico da curva desde a aplicação, com as taxas de cada época, ao lado dos saldos informados e do preço do Tesouro | neste PR |
 | 17 | Histórico de preços do Tesouro no gráfico | Hoje entra só o preço mais recente do título; o arquivo público tem todos os dias desde 2002 e daria a linha do valor de mercado desde a compra | na fila |
+| 18 | Gráficos por corretora (pedido do dono) | Em Análise → Risco, a distribuição em vários gráficos lado a lado: tipo, corretora, ativo, setor, segmento, nacional × internacional, gestora e administrador, com um filtro de classe para todos | pronto |
 
 ## Novas ideias de 2026-12-24: o que já existe e o que falta
 

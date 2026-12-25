@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  brokerAmounts,
   distribution,
   distributionBasis,
   profileMap,
   regionAmounts,
+  saysSomething,
   type DistributionInput,
 } from "./distribution";
 
@@ -277,4 +279,55 @@ describe("regionAmounts", () => {
       internacional: "100.00",
     });
   });
+});
+
+describe("por corretora", () => {
+  it("divide o valor do ativo e junta a renda fixa pela instituição", () => {
+    const { parts, total } = distribution({
+      ...base,
+      dimension: "corretora",
+      positions: [
+        {
+          ticker: "ITSA4",
+          market_value: "1000.00",
+          total_cost: "900.00",
+          currency: "BRL",
+          asset_class: "acoes",
+          broker_split: [
+            { broker: "XP", pct: "60.0000" },
+            { broker: null, pct: "40.0000" },
+          ],
+        },
+        {
+          ticker: "HGLG11",
+          market_value: "500.00",
+          total_cost: "500.00",
+          currency: "BRL",
+          asset_class: "fiis",
+        },
+      ],
+      holdings: [{ ...base.holdings[0], current_value: "300.00", institution: "XP" }],
+    });
+
+    expect(parts.map((p) => [p.label, p.amount])).toEqual([
+      ["Sem corretora", "900.00"],
+      ["XP", "900.00"],
+    ]);
+    expect(total).toBe("1800.00");
+  });
+
+  it("não perde centavo no arredondamento", () => {
+    const thirds = ["33.3333", "33.3333", "33.3333"].map((pct, i) => ({ broker: `B${i}`, pct }));
+
+    expect(brokerAmounts("100.00", thirds).map((p) => p.amount)).toEqual([
+      "33.34",
+      "33.33",
+      "33.33",
+    ]);
+  });
+});
+
+it("a visão que só diz 'não se aplica' ou 'renda fixa e outros' não aparece", () => {
+  expect(saysSomething([{ label: "Não se aplica" }, { label: "Renda fixa e outros" }])).toBe(false);
+  expect(saysSomething([{ label: "Não se aplica" }, { label: "Sem gestora" }])).toBe(true);
 });
