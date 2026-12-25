@@ -77,3 +77,4 @@ Ao criar uma migração, adicione a linha aqui e atualize `docs/architecture/mod
 | `20261225_0071_rebalance_reminders.py` | `0071` | `rebalance_reminders`: lembrete de rebalancear por pessoa (distância da meta, 1 a 50 pontos; intervalo, 1 a 24 meses; última revisão). Vem depois da 0068: 0069 e 0070 estão reservadas a outra branch |
 | `20261225_0072_simulator_scenarios.py` | `0072` | `simulator_scenarios`: cenários guardados do simulador (nome e premissas em JSON validado; o resultado nunca é gravado) |
 | `20261225_0073_administrators.py` | `0073` | `users.is_admin` (só a linha de comando muda) e `sessions.admin_until` (até quando a Administração está liberada naquela sessão), ADR 0033 |
+| `20261225_0074_piggy_banks.py` | `finance_forecasts.saved_amount` e `saved_for` (cofrinho: o que já está guardado e para o gasto de qual mês). |

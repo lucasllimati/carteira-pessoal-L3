@@ -1242,6 +1242,10 @@ class FinanceForecastRow(_Timestamps, Base):
             "end_month IS NULL OR (EXTRACT(DAY FROM end_month) = 1 AND end_month >= start_month)",
             name="end_month_valid",
         ),
+        CheckConstraint("saved_amount >= 0", name="saved_not_negative"),
+        CheckConstraint(
+            "saved_for IS NULL OR EXTRACT(DAY FROM saved_for) = 1", name="saved_for_first_day"
+        ),
         ForeignKeyConstraint(
             ["user_id", "category_id"],
             ["finance_categories.user_id", "finance_categories.id"],
@@ -1256,6 +1260,11 @@ class FinanceForecastRow(_Timestamps, Base):
     start_month: Mapped[date] = mapped_column(Date)
     every_months: Mapped[int | None] = mapped_column(SmallInteger)
     end_month: Mapped[date | None] = mapped_column(Date)
+    # Cofrinho: o que já está guardado para a ocorrência do mês `saved_for`.
+    saved_amount: Mapped[Decimal] = mapped_column(
+        Numeric(20, 2), default=Decimal(0), server_default=text("0")
+    )
+    saved_for: Mapped[date | None] = mapped_column(Date)
 
 
 class FinanceRuleRow(_Timestamps, Base):

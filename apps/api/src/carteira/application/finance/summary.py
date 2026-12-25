@@ -412,14 +412,13 @@ class SpendingHistory:
     rows: list[CategoryMonths]  # do maior gasto total para o menor
 
 
-def spending_history(fin: Finance, month: YearMonth, today: date) -> SpendingHistory:
-    """Gasto por categoria nos `HISTORY_MONTHS` meses até `month`, em reais, somado no
-    banco (sem decifrar). A média usa só os meses fechados (o mês em curso, incompleto,
-    puxaria para baixo) em que houve algum gasto, para uma conta nova não parecer gastar
-    menos."""
-    months = [month.shift(offset) for offset in range(1 - HISTORY_MONTHS, 1)]
+def spending_by_month(
+    fin: Finance, months: Sequence[YearMonth]
+) -> dict[uuid.UUID | None, list[Decimal]]:
+    """Gasto por categoria (`None` = sem categoria) em cada mês de `months`, que são seguidos e
+    em ordem. Em reais, sem as neutras nem "Para terceiros"; o estorno abate."""
     book = _book(fin)
-    sums = fin.repo.month_flows(fin.user_id, start=months[0].first_day(), end=month.last_day())
+    sums = fin.repo.month_flows(fin.user_id, start=months[0].first_day(), end=months[-1].last_day())
     owed = _owed_category(fin)
     index = {m: i for i, m in enumerate(months)}
     table: dict[uuid.UUID | None, list[Decimal]] = {}
@@ -433,6 +432,16 @@ def spending_history(fin: Finance, month: YearMonth, today: date) -> SpendingHis
             continue
         row = table.setdefault(group.category_id, [Decimal(0)] * len(months))
         row[index[key]] -= group.total
+    return table
+
+
+def spending_history(fin: Finance, month: YearMonth, today: date) -> SpendingHistory:
+    """Gasto por categoria nos `HISTORY_MONTHS` meses até `month`, em reais, somado no
+    banco (sem decifrar). A média usa só os meses fechados (o mês em curso, incompleto,
+    puxaria para baixo) em que houve algum gasto, para uma conta nova não parecer gastar
+    menos."""
+    months = [month.shift(offset) for offset in range(1 - HISTORY_MONTHS, 1)]
+    table = spending_by_month(fin, months)
     closed = [i for i, m in enumerate(months) if m < YearMonth.from_date(today)]
     active = sum(1 for i in closed if any(v[i] > 0 for v in table.values()))
     rows = []

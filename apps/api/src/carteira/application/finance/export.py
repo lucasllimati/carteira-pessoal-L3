@@ -179,6 +179,8 @@ def export_finance(fin: Finance) -> dict[str, Json]:
                 "start": str(f.start),
                 "every_months": f.every,
                 "end": None if f.end is None else str(f.end),
+                "saved": _plain(f.saved),
+                "saved_for": None if f.saved_for is None else str(f.saved_for),
             }
             for f in list_forecasts(fin)
         ],
