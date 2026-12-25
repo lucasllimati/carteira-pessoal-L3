@@ -111,7 +111,8 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v50: + lembrete de rebalancear (`rebalance_reminder`); a v49 está reservada a outra mudança.
 # v51: + `simulator_scenarios` (cenários guardados do simulador: nome e premissas).
 # v52: + cofrinho nas previsões de Finanças (`forecasts[].saved` e `saved_for`).
-EXPORT_VERSION: Final = 52
+# v54: + `loans` em Finanças (dívidas: o contrato); a v53 está reservada a outra mudança.
+EXPORT_VERSION: Final = 54
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 

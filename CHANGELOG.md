@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.140.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.139.0...v1.140.0) (2026-12-25)
+
+
+### Features
+
+* **finance:** dívidas e financiamentos e nota da saúde financeira ([03586cc](https://github.com/lucasllimati/carteira-pessoal-L3/commit/03586cce6505be337e68453ffc806797ecdb341c))
+
 ## [1.139.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.138.0...v1.139.0) (2026-12-25)
 
 
