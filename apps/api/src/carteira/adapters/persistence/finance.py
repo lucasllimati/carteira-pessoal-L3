@@ -106,6 +106,17 @@ class PostedEntry(NamedTuple):
     description: bytes
 
 
+class CategorizedSpending(NamedTuple):
+    """Uma saída com categoria, sem as colunas cifradas."""
+
+    id: uuid.UUID
+    account_id: uuid.UUID
+    category_id: uuid.UUID
+    posted_on: date
+    amount: Decimal
+    reconciled: bool
+
+
 class FinanceRepository:
     def __init__(self, session: Session) -> None:
         self._session = session
@@ -722,6 +733,29 @@ class FinanceRepository:
                 FinanceTransactionRow.id,
             )
         ).all()
+
+    def categorized_spending(
+        self, user_id: uuid.UUID, *, start: date, end: date
+    ) -> list[CategorizedSpending]:
+        """As saídas com categoria do período (sem transferências), sem ler o que é cifrado."""
+        row = FinanceTransactionRow
+        found = self._session.execute(
+            select(
+                row.id, row.account_id, row.category_id, row.posted_on, row.amount, row.reconciled
+            ).where(
+                row.user_id == user_id,
+                row.posted_on >= start,
+                row.posted_on <= end,
+                row.amount < 0,
+                row.category_id.is_not(None),
+                row.transfer_id.is_(None),
+            )
+        ).all()
+        return [
+            CategorizedSpending(key, account, category, day, amount, checked)
+            for key, account, category, day, amount, checked in found
+            if category is not None
+        ]
 
     def tagged_amounts(
         self, user_id: uuid.UUID, *, start: date, end: date

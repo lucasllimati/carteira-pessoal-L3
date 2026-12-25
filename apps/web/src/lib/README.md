@@ -66,7 +66,7 @@
 | `simulator-form.test.ts` | Taxas, campos opcionais, erros e a meta de "viver de renda". |
 | `saved-scenarios.ts` | Cenário guardado: dos campos do simulador para a API (`toInputs`), de volta (`toFields`) e o resumo para comparar (`summarize`). |
 | `saved-scenarios.test.ts` | Ida e volta sem perder nada, campos vazios e o resumo, inclusive sem o CDI. |
-| `chance.ts` | Chance de bater a meta (Monte Carlo com semente fixa); estimativa em `number`, nunca um saldo. |
+| `chance.ts` | Chance de bater a meta e a faixa provável de cada ano (Monte Carlo com semente fixa); estimativa em `number`, nunca um saldo. |
 | `chance.test.ts` | Sem oscilação dá o mesmo que o motor; com oscilação, a faixa abre; resultado repetível. |
 | `ceiling.ts` | Preço teto pelo método Bazin com a taxa escolhida: `ceilingFor` (conta exata, meio para o par) e `shortBasis` (aviso com menos de 12 meses de ativo). |
 | `ceiling.test.ts` | Mesma conta da API, arredondamento, taxas inválidas e o aviso de poucos meses. |
@@ -256,6 +256,8 @@
 | `api-rewrites.test.ts` | Toda rota que o cliente da API chama precisa estar na lista de repasse do `next.config.ts`. |
 | `lending.ts` | Frases sobre o que um envio de notas de aluguel gravou e o que não leu. |
 | `lending.test.ts` | Contagens, arquivo recusado e avisos por folha. |
+| `leftover.ts` | Para onde vai o que sobrou (B10): `leftoverPlan` reparte a sobra em centavos (reserva até a meta, dívidas a partir de 15% ao ano, objetivos com prazo, investir). |
+| `leftover.test.ts` | Ordem, dinheiro que acaba, reserva sem meta, dívida barata e sem sobra. |
 | `loans.ts` | Dívidas: a soma das que estão em aberto, a taxa e o prazo em palavras e "adiantar ou investir" pela taxa. |
 | `loans.test.ts` | Soma sem as terminadas, textos e a comparação. |
 | `maturity-ladder.ts` | Renda fixa por prazo de vencimento (já venceu, 30, 90, 365 dias, depois, sem data) e por ano e indexador (`maturityYears`, até dez colunas). |

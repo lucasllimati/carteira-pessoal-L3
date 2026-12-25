@@ -10,7 +10,7 @@ import { LoadError } from "@/components/load-error";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
-import { subtractMoney } from "@/lib/decimal";
+import { subtractMoney, toCents } from "@/lib/decimal";
 import { categoryBars, currentMonth, shiftMonth } from "@/lib/finance";
 import { formatMoney, formatMonthLong, formatShare } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
@@ -19,6 +19,7 @@ import { whenFree } from "@/lib/when-free";
 
 import { MonthNav } from "../financas/finance-view";
 import { ChallengeResults } from "../financas/month-challenges";
+import { LeftoverCard } from "./leftover-card";
 import { MonthPerformance } from "./month-performance";
 import { MonthTax } from "./month-tax";
 import { BTN_SECONDARY, TILE } from "@/components/ui";
@@ -348,6 +349,9 @@ function Report({
               credits={finance.data.card_credits.filter((c) => c.currency === "BRL")}
               hidden={hidden}
             />
+            {month === shiftMonth(currentMonth(), -1) && toCents(close.leftover) > BigInt(0) && (
+              <LeftoverCard leftover={close.leftover} finance={finance.data} hidden={hidden} />
+            )}
             {spending.length > 0 && (
               <div className="flex flex-col gap-2">
                 <h3 className="font-semibold">Maiores gastos</h3>

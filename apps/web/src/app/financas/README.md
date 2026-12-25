@@ -31,6 +31,8 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `incomplete-months.tsx` | `IncompleteMonths`: aviso dos meses em que pode faltar extrato, no Resumo e no saldo projetado (`incomplete` da API). |
 | `incomplete-months.test.tsx` | Meses, contas sem repetir, sem aviso e lista longa resumida. |
 | `trends-tab.tsx` | Tendências: sem nada para comparar, um convite só para importar extratos (`NoTrends`); `LifestyleCard` (renda e gasto contra os mesmos meses do ano anterior, com a leitura em uma frase), `YearOverYear` (mês ou ano até aqui contra o ano passado, por categoria) e `RhythmCard` (gasto médio por dia da semana e por dia do mês). |
+| `unusual-spending.tsx` | Gastos fora do padrão no Resumo; "Está certo" marca o lançamento como conferido. Sem nada (ou se falhar), não aparece. |
+| `unusual-spending.test.tsx` | Testes de marcação: aviso, oculto e vazio. |
 | `loans-tab.tsx` | Dívidas: os totais, um cartão por dívida (saldo, parcelas, juros) e as ações "Vale adiantar?", "Ver parcelas" e "Editar"; oculto, sem valor, taxa nem ação. |
 | `loan-form.tsx` | Cadastro do contrato e, se quiser, o saldo que o banco mostra. |
 | `loan-details.tsx` | Simulação de adiantar (acabar antes, parcela menor, comparação com um investimento) e a tabela de parcelas. |
