@@ -151,7 +151,7 @@ Carteiras de uma pessoa (desde a 0010, ADR 0009). Os dados de investimento são 
 | user_id | UUID | não | P3 | Dono (FK, cascade) |
 | name | VARCHAR(60) | não | P2 | Nome dado pela pessoa (1 a 60 caracteres, check) |
 | is_main | BOOLEAN | não | P3 | Carteira principal (a do imposto) |
-| exterior_target_pct | NUMERIC(5,2) | sim | P3 | Meta (%) da carteira no exterior, isto é, em dólar (desde a 0050; 0 a 100, check); vazio = sem meta. Exportação v33 |
+| exterior_target_pct | NUMERIC(5,2) | sim | P3 | Meta (%) da carteira no exterior, isto é, na região internacional do cadastro (desde a 0050; 0 a 100, check); vazio = sem meta. Exportação v33 |
 | created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
 
 - **Únicos:** `uq_portfolios__user_id_id` (alvo das FKs compostas) e o índice único parcial `uq_portfolios__user_id_main` em `(user_id) WHERE is_main` (uma principal por pessoa).

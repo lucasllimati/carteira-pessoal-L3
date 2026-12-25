@@ -1298,9 +1298,14 @@ export type ContributionMonth = {
   holdings: string;
 };
 
-/** Últimos 12 meses por moeda, o atual por último; dólar só com plano ou movimento. */
-export const getContributionPlan = () =>
-  request<{ currency: CurrencyCode; months: ContributionMonth[] }[]>("/contribution-plan");
+/**
+ * 12 meses por moeda até `until` (AAAA-MM; sem ele, o mês atual), ele por último; dólar só
+ * com plano ou movimento. `done` é o "aporte do mês" de todas as telas.
+ */
+export const getContributionPlan = (until?: string) =>
+  request<{ currency: CurrencyCode; months: ContributionMonth[] }[]>(
+    `/contribution-plan${until ? `?until=${until}` : ""}`,
+  );
 
 /** Combina o aporte mensal a partir deste mês; `null` tira o plano. */
 export const putContributionPlan = (currency: CurrencyCode, monthlyAmount: string | null) =>

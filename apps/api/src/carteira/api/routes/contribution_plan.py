@@ -1,7 +1,8 @@
 """Aporte mensal planejado e feito da carteira em uso.
 
-- `GET /contribution-plan`: os últimos 12 meses por moeda, com o combinado e o feito
-  (bolsa e renda fixa, entradas menos saídas, reserva fora).
+- `GET /contribution-plan?until=AAAA-MM`: 12 meses por moeda até `until` (sem ele, o mês
+  atual), com o combinado e o feito (bolsa e renda fixa, entradas menos saídas, reserva
+  fora). É o "aporte do mês" de todas as telas: plano, fechamento e simulador.
 - `PUT /contribution-plan`: combina o valor por mês numa moeda, a partir do mês atual;
   vazio tira o plano. Os meses passados não mudam.
 """
@@ -29,6 +30,7 @@ from carteira.api.deps import (
 )
 from carteira.api.formatting import cents
 from carteira.api.report_gate import ReportBusyError, ReportGate, get_contribution_plan_gate
+from carteira.api.routes.finance import calendar_month
 from carteira.application import contribution_plan as cases
 from carteira.domain.errors import DomainError
 from carteira.domain.money import Currency
@@ -69,10 +71,14 @@ def get_contributions(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
     ledger_repo: Annotated[LedgerRepository, Depends(ledger)],
     holding_repo: Annotated[HoldingRepository, Depends(holdings)],
     today: Today,
+    until: str | None = None,
 ) -> list[CurrencyOut]:
+    last = calendar_month(until) if until is not None else None
     try:
         with gate.slot(user_id):
-            found = cases.load_contributions(ledger_repo, holding_repo, plans, user_id, today)
+            found = cases.load_contributions(
+                ledger_repo, holding_repo, plans, user_id, today, until=last
+            )
     except ReportBusyError as busy:
         if busy.per_user:
             raise HTTPException(

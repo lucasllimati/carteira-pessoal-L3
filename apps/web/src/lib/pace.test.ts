@@ -1,38 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { arrivalText, averageNewMoney, goalArrival } from "./pace";
-
-const point = (date: string, contributed: string) => ({ date, contributed });
-
-describe("averageNewMoney", () => {
-  it("divide o dinheiro novo dos últimos 12 meses por 12", () => {
-    const points = [
-      point("2025-06-30", "1000.00"),
-      point("2025-12-12", "2000.00"),
-      point("2026-06-30", "5000.00"),
-      point("2026-12-11", "8000.00"),
-    ];
-    // Base: o último ponto até 13/12/2025 (2.000,00); 6.000,00 em 12 meses.
-    expect(averageNewMoney(points, "2026-12-13")).toEqual({ perMonth: "500.00", months: 12 });
-  });
-
-  it("com menos de um ano, usa os meses desde o começo", () => {
-    const points = [point("2026-06-10", "600.00"), point("2026-12-10", "3600.00")];
-    // Do zero em 10/06 até 13/12: 6 meses.
-    expect(averageNewMoney(points, "2026-12-13")).toEqual({ perMonth: "600.00", months: 6 });
-  });
-
-  it("sem histórico, sem um mês inteiro ou com saída de dinheiro, não sugere", () => {
-    expect(averageNewMoney([], "2026-12-13")).toBeNull();
-    expect(averageNewMoney([point("2026-12-01", "100.00")], "2026-12-13")).toBeNull();
-    expect(
-      averageNewMoney(
-        [point("2025-01-10", "5000.00"), point("2026-12-10", "4000.00")],
-        "2026-12-13",
-      ),
-    ).toBeNull();
-  });
-});
+import { arrivalText, goalArrival } from "./pace";
 
 const nw = (month: string, total: string) => ({ month, total });
 
@@ -85,26 +53,6 @@ describe("goalArrival", () => {
     expect(
       goalArrival([nw("2025-11", "100.00"), nw("2025-12", "200.00")], "500.00", "2025-12"),
     ).toBeNull();
-  });
-});
-
-describe("averageNewMoney: bordas (revisão 2026-12-14, QA)", () => {
-  it("com buraco no histórico, divide pelos meses que passaram de fato desde a base", () => {
-    // Nenhum ponto entre jan/2025 e jun/2026: a base é o de jan/2025, 23 meses antes de hoje.
-    const points = [point("2025-01-10", "100.00"), point("2026-06-10", "2400.00")];
-    expect(averageNewMoney(points, "2026-12-14")).toEqual({ perMonth: "100.00", months: 23 });
-  });
-
-  it("dia 31: o mês só conta quando o dia chega, mesmo em mês mais curto", () => {
-    const points = [point("2025-12-31", "0.00"), point("2026-02-27", "600.00")];
-    // 31/12 → 28/02: um mês inteiro (31/01 passou), o segundo ainda não.
-    expect(averageNewMoney(points, "2026-02-28")).toEqual({ perMonth: "600.00", months: 1 });
-    expect(averageNewMoney(points, "2026-03-31")).toEqual({ perMonth: "200.00", months: 3 });
-  });
-
-  it("hoje em 29/02: a data de um ano antes não existe, e a base continua certa", () => {
-    const points = [point("2027-02-28", "1000.00"), point("2028-02-20", "2200.00")];
-    expect(averageNewMoney(points, "2028-02-29")).toEqual({ perMonth: "100.00", months: 12 });
   });
 });
 

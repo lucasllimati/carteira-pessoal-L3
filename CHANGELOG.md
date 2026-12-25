@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.119.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.119.0...v1.119.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **portfolio:** espera a vez ao trocar de mês no fechamento ([286fe29](https://github.com/lucasllimati/carteira-pessoal-L3/commit/286fe29a5a3fdb896157b1db3f93656b1c6d7399))
+* **portfolio:** usa uma só regra para exterior e para o aporte do mês ([7fdcc0f](https://github.com/lucasllimati/carteira-pessoal-L3/commit/7fdcc0faa40dc2d70f9c6e759cccc22509409f0a))
+* **portfolio:** usa uma só regra para exterior e para o aporte do mês ([2b4ccfe](https://github.com/lucasllimati/carteira-pessoal-L3/commit/2b4ccfe66e2aeab51bca7c666dd540e80bbb14c5))
+
 ## [1.119.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.118.0...v1.119.0) (2026-12-24)
 
 

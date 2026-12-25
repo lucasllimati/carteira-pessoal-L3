@@ -16,6 +16,8 @@ import { FIELD, LABEL, toField } from "./trade-form";
 import { CARD, BTN_SECONDARY } from "./ui";
 import { useResource } from "./use-resource";
 
+const loadPlan = () => api.getContributionPlan();
+
 /** Quanto a pessoa combinou aportar por mês e quanto entrou de dinheiro novo. */
 export function ContributionPlanCard({
   currency,
@@ -24,7 +26,7 @@ export function ContributionPlanCard({
   currency: CurrencyCode;
   hidden: boolean;
 }) {
-  const { state, reload } = useResource(api.getContributionPlan);
+  const { state, reload } = useResource(loadPlan);
   // Sem movimento nem plano em dólar a API não manda a moeda: dá para combinar mesmo assim.
   const months =
     state.kind === "ready" ? (state.data.find((c) => c.currency === currency)?.months ?? []) : [];

@@ -234,7 +234,7 @@ function FlowsCard({ flows, hidden }: { flows: MonthFlow[]; hidden: boolean }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 id="aportes" className="font-display text-lg font-semibold">
-            {yearly ? "Aportes por ano" : "Aportes por mês"}
+            {yearly ? "Compras e vendas por ano" : "Compras e vendas por mês"}
           </h2>
           <p className="text-muted text-sm">Compras (com custos) acima da linha; vendas abaixo.</p>
           <p className="text-muted text-sm">
@@ -254,7 +254,7 @@ function FlowsCard({ flows, hidden }: { flows: MonthFlow[]; hidden: boolean }) {
           />
           <div
             role="group"
-            aria-label="Período dos aportes"
+            aria-label="Período das compras e vendas"
             className="bg-mist inline-flex flex-wrap rounded-2xl p-1 text-sm"
           >
             {FLOW_PERIODS.map((option) => (
@@ -280,7 +280,7 @@ function FlowsCard({ flows, hidden }: { flows: MonthFlow[]; hidden: boolean }) {
           stats={[
             { label: "Comprado", value: money(stats.bought), note: "nos meses do gráfico" },
             { label: "Vendido", value: money(stats.sold), note: "nos meses do gráfico" },
-            { label: "Aporte líquido", value: money(stats.net), note: "compras menos vendas" },
+            { label: "Compras menos vendas", value: money(stats.net), note: "só a bolsa" },
             {
               label: "Média líquida por mês",
               value: money(stats.netAverage),

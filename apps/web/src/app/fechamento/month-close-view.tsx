@@ -15,6 +15,7 @@ import { categoryBars, currentMonth, shiftMonth } from "@/lib/finance";
 import { formatMoney, formatMonthLong, formatShare } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
 import { categoryChanges, monthClose, monthSentences, uncategorizedShare } from "@/lib/month-close";
+import { whenFree } from "@/lib/when-free";
 
 import { MonthNav } from "../financas/finance-view";
 import { MonthPerformance } from "./month-performance";
@@ -38,6 +39,17 @@ export function MonthCloseView() {
   const [month, setMonth] = useState(() => shiftMonth(currentMonth(), -1));
   const history = useResource(api.getHistory);
   const income = useResource(api.getIncome);
+  const loadContribution = useCallback(
+    () => whenFree(() => api.getContributionPlan(month)),
+    [month],
+  );
+  const contribution = useResource(loadContribution);
+  const contributed =
+    contribution.state.kind === "ready"
+      ? (contribution.state.data
+          .find((c) => c.currency === "BRL")
+          ?.months.find((m) => m.month === month) ?? null)
+      : null;
   const loadFinance = useCallback(() => api.getFinanceSummary(month), [month]);
   const finance = useResource(loadFinance);
   const categories = useResource(api.listFinanceCategories);
@@ -98,10 +110,16 @@ export function MonthCloseView() {
             month,
             today: todayIso(),
             history: history.state.data,
+            contribution: contributed,
             income: income.state.data.events,
             trend: financeData?.trend ?? [],
           })}
           finance={financeStatus}
+          contributionError={
+            contribution.state.kind === "error"
+              ? { message: contribution.state.message, retry: contribution.reload }
+              : null
+          }
           categories={categories.state.kind === "ready" ? categories.state.data : null}
           hidden={hidden}
           before={beforeData}
@@ -122,6 +140,7 @@ export function MonthCloseView() {
 function Report({
   month,
   close,
+  contributionError,
   finance,
   categories,
   hidden,
@@ -134,6 +153,7 @@ function Report({
   partial: boolean;
   month: string;
   close: ReturnType<typeof monthClose>;
+  contributionError: { message: string; retry: () => Promise<void> } | null;
   finance: FinanceStatus;
   /** `null` enquanto carrega ou se falhou: sem nomes, os maiores gastos não aparecem. */
   categories: Parameters<typeof categoryBars>[1] | null;
@@ -187,37 +207,51 @@ function Report({
         </h2>
         <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className={TILE}>
-            <dt className="text-muted text-sm">Compras</dt>
+            <dt className="text-muted text-sm">Compras na bolsa</dt>
             <dd className="text-xl font-semibold tabular-nums">{money(close.bought)}</dd>
           </div>
           <div className={TILE}>
-            <dt className="text-muted text-sm">Vendas</dt>
+            <dt className="text-muted text-sm">Vendas na bolsa</dt>
             <dd className="text-xl font-semibold tabular-nums">{money(close.sold)}</dd>
           </div>
           <div className={TILE}>
-            <dt className="text-muted text-sm">Aporte líquido</dt>
-            <dd className="text-xl">
-              <SignedMoney
-                amount={close.netContribution}
-                currency="BRL"
-                hidden={hidden}
-                gainLabel="entrou na bolsa"
-                lossLabel="saiu da bolsa"
-              />
-            </dd>
+            <dt className="text-muted text-sm">Aporte do mês</dt>
+            {close.contribution === null ? (
+              <dd className="text-xl">—</dd>
+            ) : (
+              <>
+                <dd className="text-xl">
+                  <SignedMoney
+                    amount={close.contribution.done}
+                    currency="BRL"
+                    hidden={hidden}
+                    gainLabel="entrou nos investimentos"
+                    lossLabel="saiu dos investimentos"
+                  />
+                </dd>
+                <dd className="text-muted text-xs">
+                  Bolsa {money(close.contribution.stocks)}, renda fixa e outros{" "}
+                  {money(close.contribution.holdings)}
+                </dd>
+              </>
+            )}
           </div>
           <div className={TILE}>
-            <dt className="text-muted text-sm">Aplicado no fim do mês</dt>
+            <dt className="text-muted text-sm">Aplicado na bolsa no fim do mês</dt>
             <dd className="text-xl font-semibold tabular-nums">
               {close.invested === null ? "—" : money(close.invested)}
             </dd>
           </div>
         </dl>
+        {contributionError && (
+          <LoadError message={contributionError.message} onRetry={contributionError.retry} />
+        )}
         <MonthPerformance month={month} hidden={hidden} />
         <p className="text-muted text-xs">
-          Compras, vendas e valor aplicado contam o que é negociado em reais (ações, FIIs, ETFs,
-          BDRs). Renda fixa, Tesouro e fundos acompanhados pelo valor e o que está em dólar não
-          entram aqui.
+          O aporte do mês é o que entrou menos o que saiu, em reais: compras e subscrições menos
+          vendas na bolsa, e depósitos menos resgates na renda fixa, no Tesouro e nos fundos. A
+          reserva fica fora. É o mesmo número das Metas. Compras, vendas e valor aplicado contam só
+          a bolsa. O que está em dólar não entra aqui.
         </p>
       </section>
 

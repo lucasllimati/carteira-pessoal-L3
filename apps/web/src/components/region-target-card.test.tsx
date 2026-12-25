@@ -6,7 +6,12 @@ import { regionSplit } from "@/lib/region";
 import { RegionBar } from "./region-target-card";
 
 const split = (target: string | null) => {
-  const found = regionSplit("8000.00", "400.00", "5.00", target);
+  const found = regionSplit(
+    { nacional: "8000.00", internacional: "0.00" },
+    { nacional: "0.00", internacional: "400.00" },
+    "5.00",
+    target,
+  );
   if (!found) throw new Error("sem divisão");
   return found;
 };

@@ -1,8 +1,12 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import Link from "next/link";
+import { useCallback, useMemo, useState } from "react";
 
 import * as api from "@/lib/api";
+import type { Holding, Position } from "@/lib/api";
+import { profileMap, regionAmounts } from "@/lib/distribution";
+import type { CurrencyCode } from "@/lib/format";
 import { formatMoney, formatShare, toChartNumber } from "@/lib/format";
 import { parseRegionTarget, regionSplit, type RegionSplit } from "@/lib/region";
 
@@ -13,20 +17,19 @@ import { useResource } from "./use-resource";
 
 /** Quanto da carteira está no Brasil e no exterior, com a meta que a pessoa escolheu. */
 export function RegionTargetCard({
-  brl,
-  usd,
+  positions,
+  holdings,
   hidden,
 }: {
-  /** Patrimônio em reais dos investimentos. */
-  brl: string;
-  /** Patrimônio em dólares dos investimentos. */
-  usd: string;
+  positions: Position[];
+  holdings: Holding[];
   hidden: boolean;
 }) {
   const load = useCallback(
     () =>
       Promise.all([
         api.getRegionTarget(),
+        api.getAssetProfiles(),
         // Sem cotação a meta ainda pode ser lida e mudada; o cartão explica o que falta.
         api.getPtax().catch((error: unknown) => {
           if (error instanceof api.UnauthorizedError) throw error;
@@ -37,7 +40,13 @@ export function RegionTargetCard({
   );
   const { state, reload } = useResource(load);
   const target = state.kind === "ready" ? state.data[0].exterior_pct : null;
-  const split = state.kind === "ready" ? regionSplit(brl, usd, state.data[1].rate, target) : null;
+  const split = useMemo(() => {
+    if (state.kind !== "ready") return null;
+    const profiles = profileMap(state.data[1]);
+    const amounts = (currency: CurrencyCode) =>
+      regionAmounts({ currency, positions, holdings, profiles });
+    return regionSplit(amounts("BRL"), amounts("USD"), state.data[2].rate, target);
+  }, [state, positions, holdings, target]);
 
   return (
     <section aria-labelledby="regiao-titulo" className={CARD}>
@@ -46,8 +55,16 @@ export function RegionTargetCard({
           Brasil e exterior
         </h2>
         <p className="text-muted max-w-prose text-sm">
-          Exterior é o que você tem em dólar, convertido pela PTAX mais recente. BDRs e ETFs
-          internacionais comprados em reais na B3 contam como Brasil. A reserva fica fora.
+          Exterior é a região do cadastro de cada ativo: o que está em dólar (convertido pela PTAX
+          mais recente) e os BDRs, mesmo comprados em reais. Para um ETF da B3 que investe lá fora,
+          escolha a região no{" "}
+          <Link
+            href="/cadastro"
+            className="text-brand font-medium underline-offset-2 hover:underline"
+          >
+            cadastro dos ativos
+          </Link>
+          . A reserva fica fora.
         </p>
       </div>
       {state.kind === "loading" && (

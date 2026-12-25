@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { distribution, distributionBasis, type DistributionInput } from "./distribution";
+import {
+  distribution,
+  distributionBasis,
+  profileMap,
+  regionAmounts,
+  type DistributionInput,
+} from "./distribution";
 
 const base: DistributionInput = {
   currency: "BRL",
@@ -231,5 +237,44 @@ describe("distributionBasis", () => {
     expect(distributionBasis({ quoted: 3, atCost: 2 })).toBe(
       "Ativos pelo valor de mercado; 2 ativos sem cotação entram pelo custo.",
     );
+  });
+});
+
+describe("regionAmounts", () => {
+  const position = (ticker: string, asset_class: "etfs" | "bdrs" | "stocks", usd = false) => ({
+    ticker,
+    market_value: "100.00",
+    total_cost: "90.00",
+    currency: usd ? ("USD" as const) : ("BRL" as const),
+    asset_class,
+  });
+  const item = (ticker: string, region_auto: boolean) => ({
+    ticker,
+    sector: null,
+    segment: null,
+    manager: null,
+    administrator: null,
+    region: "internacional" as const,
+    region_auto,
+  });
+
+  it("BDR é exterior mesmo em reais, e a região escolhida no cadastro vence a automática", () => {
+    const profiles = profileMap([item("IVVB11", false), item("BOVA11", true)]);
+    const positions = [
+      position("AAPL34", "bdrs"),
+      position("IVVB11", "etfs"),
+      position("BOVA11", "etfs"),
+      position("AAPL", "stocks", true),
+    ];
+    const input = { positions, holdings: [], profiles };
+
+    expect(regionAmounts({ ...input, currency: "BRL" })).toEqual({
+      nacional: "100.00",
+      internacional: "200.00",
+    });
+    expect(regionAmounts({ ...input, currency: "USD" })).toEqual({
+      nacional: "0.00",
+      internacional: "100.00",
+    });
   });
 });

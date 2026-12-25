@@ -37,8 +37,12 @@ def load_contributions(
     plans: ContributionPlanRepository,
     user_id: uuid.UUID,
     today: date,
+    *,
+    until: YearMonth | None = None,
 ) -> list[CurrencyContributions]:
-    """Os últimos 12 meses, o atual por último. Reais sempre; dólar só com plano ou movimento.
+    """12 meses até `until` (por padrão, e no máximo, o atual), ele por último.
+
+    Reais sempre; dólar só com plano ou movimento nesses meses.
 
     A reserva de emergência fica fora, como no resto da carteira.
     """
@@ -57,7 +61,8 @@ def load_contributions(
         steps.setdefault(Currency(row.currency), []).append(
             PlanStep(YearMonth.from_date(row.start_month), row.monthly_amount)
         )
-    until = YearMonth.from_date(today)
+    current = YearMonth.from_date(today)
+    last = min(until, current) if until is not None else current
     result = [
         CurrencyContributions(
             currency,
@@ -65,7 +70,7 @@ def load_contributions(
                 stocks.get(currency, []),
                 others.get(currency, []),
                 steps.get(currency, []),
-                until,
+                last,
                 MONTHS,
             ),
         )

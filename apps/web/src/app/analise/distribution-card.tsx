@@ -13,7 +13,7 @@ import {
   distribution,
   distributionBasis,
   type Dimension,
-  type ProfileInfo,
+  profileMap,
 } from "@/lib/distribution";
 import type { CurrencyCode } from "@/lib/format";
 import { formatMoney } from "@/lib/format";
@@ -59,23 +59,10 @@ export function DistributionCard({
   const [pinned, setPinned] = useState<string | null>(null);
   const active = hovered ?? pinned;
 
-  const byTicker = useMemo(() => {
-    const map: Record<string, ProfileInfo> = {};
-    if (profiles.state.kind === "ready") {
-      // A região automática da API usa a moeda da posição aberta; aqui só a escolhida vale
-      // e o resto sai de `defaultRegion` com a moeda de cada posição (ativo em duas moedas).
-      for (const item of profiles.state.data) {
-        map[item.ticker] = {
-          sector: item.sector,
-          segment: item.segment,
-          manager: item.manager,
-          administrator: item.administrator,
-          region: item.region_auto ? undefined : item.region,
-        };
-      }
-    }
-    return map;
-  }, [profiles.state]);
+  const byTicker = useMemo(
+    () => (profiles.state.kind === "ready" ? profileMap(profiles.state.data) : {}),
+    [profiles.state],
+  );
   const classes = useMemo(() => {
     const present = new Set<AssetClass>();
     for (const p of positions) if (p.currency === currency) present.add(p.asset_class);
