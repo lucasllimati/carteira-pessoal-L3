@@ -75,7 +75,7 @@ A ordem única: os seus pedidos (N1 a N7) e o que falta das [novas ideias](2026-
 | 6 | D7 e D8 | Exterior passou a ser a região do cadastro (BDR conta, mesmo em reais), na meta e na distribuição; o aporte do mês soma bolsa e renda fixa no Fechamento, nas Metas e no simulador | #528 |
 | 7 | Modo de produção | B1 da revisão: `pnpm start:prod` e o [runbook](../runbooks/production.md), que também cobre o túnel. **Falta:** o dono testar o túnel de verdade | #530 |
 | 8 | N5 Aparelhos conectados | Ver onde a conta está aberta e encerrar um aparelho; a sessão acaba com 14 dias sem uso e renova com o uso até 90 dias (E4b e R3); em produção, cookies `__Host-` (R2) | #531 |
-| 9 | N6 Tesouro Selic com taxa | "Selic + 0,116%" como indexador próprio, com a Selic diária do Banco Central | PR do N6 |
+| 9 | N6 Tesouro Selic com taxa | "Selic + 0,116%" como indexador próprio, com a Selic diária do Banco Central | #532 |
 | 10 | N7 Proventos do exterior | Passou na frente a seu pedido. Os proventos em dólar entram já sem os 30% retidos nos EUA, com o bruto ao lado, e a página de cada ativo mostra o que ele já pagou e desdobrou desde 2000. O dia do pagamento vem da Massive, com a chave gratuita que só o dono pode criar. **Sem fonte confirmada:** provento anunciado antes da data-ex | #522 e #525 |
 | 11 | P2 Importar a partir de uma data | Escolher a data de corte ao enviar o arquivo e ver o que ficou de fora | na fila |
 | 12 | Ideias pequenas de investimentos | A1, A2, A6, A7, A9 e A11 | na fila |
