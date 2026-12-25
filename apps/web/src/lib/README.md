@@ -230,6 +230,9 @@
 | `concentration.test.ts` | Testes Vitest da concentração e da leitura do limite. |
 | `risk-profile.ts` | Perfil de risco: limites sugeridos por perfil (`RISK_PROFILES`), o perfil em uso (`matchingProfile`) e as metas de classe acima do limite (`targetsAboveLimit`). O perfil não é guardado, só os limites. |
 | `risk-profile.test.ts` | Testes Vitest do perfil de risco. |
+| `irpf-checklist.ts` | Lista para o IRPF: o que a declaração do ano já tem, o que falta e os papéis para juntar. |
+| `irpf-checklist.test.ts` | Testes Vitest da lista: ano vazio, tudo pronto e cada pendência. |
+| `person-store.ts` | `readOwn`/`writeOwn`: escolha de interface guardada neste navegador, por pessoa. |
 | `accountant.ts` | Pacote para o contador: HTML único do ano (Bens e Direitos, pendentes de conferência com o código provável e o valor de 31/12 dos dois anos, rendimentos, DARFs) a partir do que a API apurou; texto escapado, CSP que não carrega nada de fora. As vendas com o custo incompleto abrem o arquivo, e só o que muda sai "a conferir": o DARF, o ganho isento, o prejuízo do grupo e o bem do exterior. |
 | `accountant.test.ts` | Testes Vitest do pacote: seções, valores dos pendentes, DARFs só do ano, escape e ausência de recurso externo. |
 | `objectives.ts` | `addSaved` (soma o que foi guardado agora) e `objectiveView`: progresso de um objetivo (valor guardado ou saldo da conta ligada) e quanto guardar por mês. |

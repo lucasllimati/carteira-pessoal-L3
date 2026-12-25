@@ -3,7 +3,7 @@
  * o que a API já apurou do ano: Bens e Direitos, rendimentos e DARFs. Nada é recalculado
  * aqui. Todo texto é escapado e o arquivo não carrega nada de fora.
  */
-import type { Irpf, IrpfIncomeGroup, IrpfPending, MonthlyTax } from "./api";
+import type { ForeignTax, Irpf, IrpfIncomeGroup, IrpfPending, MonthlyTax } from "./api";
 import { gapLines, TO_CHECK } from "./cost-gaps";
 import { formatDate, formatMoney, formatQuantity } from "./format";
 
@@ -79,9 +79,93 @@ const STYLE =
   "table{width:100%;border-collapse:collapse;margin:.5rem 0 1.5rem}th,td{border-bottom:1px solid #ccc;" +
   "padding:.35rem .5rem;text-align:left;vertical-align:top}td.n{text-align:right;white-space:nowrap}";
 
+/** O que passa para o ano seguinte: prejuízo por grupo e IRRF que sobrou. */
+function carriedSection(irpf: Irpf): string[] {
+  const doubt = (pool: Irpf["doubtful_losses"][number]) =>
+    irpf.doubtful_losses.includes(pool) ? ` (${TO_CHECK})` : "";
+  const rows: [string, string][] = [
+    [`Prejuízo a compensar: ações, ETF e BDR${doubt("comum")}`, irpf.losses_end.comum],
+    [`Prejuízo a compensar: FII${doubt("fii")}`, irpf.losses_end.fii],
+    [`Prejuízo a compensar: day trade${doubt("day_trade")}`, irpf.losses_end.day_trade ?? "0.00"],
+    ["IRRF que sobrou no ano", irpf.withholding_left_end],
+  ];
+  return [
+    `<h2>Prejuízo e IRRF em 31/12/${irpf.year}</h2>`,
+    table(
+      ["O que é", "Valor"],
+      rows.map(([label, value]) => [text(label), amount(value)]),
+      "",
+    ),
+  ];
+}
+
+function lendingSection(irpf: Irpf): string[] {
+  const { lending } = irpf;
+  if (!lending) return [];
+  return [
+    "<h2>Aluguel de ações (quem emprestou)</h2>",
+    table(
+      ["Remuneração", "Imposto retido", "Líquido", "Observação"],
+      [
+        [
+          amount(lending.gross),
+          amount(lending.withheld),
+          amount(lending.net),
+          text(lending.reason),
+        ],
+      ],
+      "",
+    ),
+  ];
+}
+
+/** Bens e apuração do exterior: em reais, como a aba Exterior mostra. */
+function foreignSection(foreign: ForeignTax | null): string[] {
+  if (!foreign || (foreign.holdings.length === 0 && foreign.totals === null)) return [];
+  const { totals } = foreign;
+  return [
+    "<h2>Exterior</h2>",
+    ...(foreign.unavailable ? [`<p>${escape(foreign.unavailable)}</p>`] : []),
+    table(
+      ["Ativo", "Código", `31/12/${foreign.year - 1}`, `31/12/${foreign.year}`, "Texto"],
+      foreign.holdings.map((item) => [
+        text(item.ticker),
+        text(item.group && item.code ? `${item.group}.${item.code}` : "conferir"),
+        amount(item.cost_before_brl),
+        amount(item.cost_brl),
+        text(
+          item.cost_pending ? `${item.description} (custo incompleto: conferir)` : item.description,
+        ),
+      ]),
+      "Nenhum bem no exterior nas duas datas.",
+    ),
+    ...(totals
+      ? [
+          table(
+            ["Resultado do ano", "Perda de antes", "Base", "Crédito", "Imposto", "Perda que fica"],
+            [
+              [
+                amount(totals.result_brl),
+                amount(totals.loss_before),
+                amount(totals.base),
+                amount(totals.credit),
+                amount(totals.tax_due),
+                amount(totals.loss_after),
+              ],
+            ],
+            "",
+          ),
+        ]
+      : []),
+    ...foreign.skipped.map((item) => `<p>${escape(`${item.ticker}: ${item.reason}`)}</p>`),
+  ];
+}
+
 export function accountantReport(input: {
   irpf: Irpf;
   monthly: MonthlyTax;
+  /** Exterior do ano (Lei 14.754/2023); `null` antes de 2024. */
+  foreign: ForeignTax | null;
   generatedOn: string;
 }): string {
   const { irpf, monthly } = input;
@@ -149,6 +233,9 @@ export function accountantReport(input: {
       ]),
       "Nenhum DARF no ano.",
     ),
+    ...carriedSection(irpf),
+    ...lendingSection(irpf),
+    ...foreignSection(input.foreign),
   ];
   return (
     '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">' +

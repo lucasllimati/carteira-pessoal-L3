@@ -32,8 +32,9 @@ import {
   type YearComparison,
   type YearRow,
 } from "@/lib/returns";
-import { blend, type Mix, type MixKey, mixText } from "@/lib/reference-mix";
-import { ReferenceMixForm, storedMix } from "./reference-mix-form";
+import { blend, type Mix, MIX_KEY, type MixKey, mixText, readMix } from "@/lib/reference-mix";
+import { readOwn, writeOwn } from "@/lib/person-store";
+import { ReferenceMixForm } from "./reference-mix-form";
 import { CARD } from "./ui";
 import { Segmented } from "./segmented";
 
@@ -48,7 +49,8 @@ const SERIES: { key: api.ReturnsBenchmark; name: string; color: string }[] = [
   { key: "sp500", name: "S&P 500", color: "var(--cat-5)" },
 ];
 
-const MIX_COLOR = "var(--cat-3)";
+// Neutra: o verde da paleta se confunde com o da carteira.
+const MIX_COLOR = "var(--muted)";
 
 // Muitas linhas juntas embaralham o gráfico: o exterior entra quando a pessoa pede.
 const FIRST_SHOWN: Record<CurrencyCode, api.ReturnsBenchmark[]> = {
@@ -189,10 +191,16 @@ function ReturnsBody({
   onOnlyReais: () => void;
 }) {
   const returns = useResource(load);
-  // Só existe no navegador: o cartão monta depois que os dados chegam.
+  // O corpo só monta no navegador, com a pessoa já dentro.
+  const { session } = usePortfolio();
+  const email = session.kind === "signed-in" ? session.account.email : null;
   const [mix, setMix] = useState<Mix | null>(() =>
-    typeof window === "undefined" || mainName ? null : storedMix(),
+    email === null || mainName ? null : readMix(readOwn(MIX_KEY, email)),
   );
+  const saveMix = (next: Mix | null) => {
+    if (email !== null) writeOwn(MIX_KEY, email, next && JSON.stringify(next));
+    setMix(next);
+  };
   if (returns.state.kind === "loading") {
     return (
       <div role="status" className="bg-mist h-64 animate-pulse rounded-xl">
@@ -355,7 +363,7 @@ function ReturnsBody({
         </p>
       )}
       {!mainName && indexes.length > 1 && (
-        <ReferenceMixForm mix={mix} available={indexes} onChange={setMix} />
+        <ReferenceMixForm mix={mix} available={indexes} onChange={saveMix} />
       )}
       {(yearly !== null || ofCdi !== null) && (
         <p className="text-muted -mt-2 text-xs">

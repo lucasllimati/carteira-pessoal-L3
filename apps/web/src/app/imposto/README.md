@@ -24,6 +24,8 @@
 | `asset-sheet.test.tsx` | Testes Vitest da ficha: campos e comparativo, falta de CNPJ, valores ocultos e lista vazia. |
 | `foreign-tax.tsx` | `ForeignTaxPanel`: exterior do ano (Lei 14.754/2023, `GET /tax/foreign`), carregado na primeira visita da aba. Escolha do ano (desde 2024); resumo com o imposto a pagar no ajuste anual (já com o desconto do imposto pago lá fora), o resultado em dólar e em reais, a perda de antes, a base, o imposto, o que o imposto pago lá fora abate e a perda que fica; tabelas de vendas e de proventos com dólar e reais lado a lado e a PTAX (com o dia quando é de antes); Bens e Direitos do exterior (`foreign-assets.tsx`); o que ficou fora da conta, as notas, o aviso e as fontes. Sem PTAX, o motivo no lugar dos totais. Valores somem com "Ocultar valores". Com venda de custo incompleto, o aviso no topo (mesmo sem PTAX) e "a conferir" no imposto a pagar. |
 | `accountant-package.tsx` | Botão do pacote para o contador na declaração anual (`lib/accountant.ts`); desligado com os valores ocultos. |
+| `irpf-checklist-card.tsx` | `IrpfChecklistCard`: "O que falta para declarar", no topo da Declaração: o que está pronto, o que conferir (com o atalho) e os papéis para juntar, marcados à mão neste navegador. |
+| `irpf-checklist-card.test.tsx` | Testes Vitest da lista: estado em texto, atalho e ano sem nada. |
 
 - Nenhum número fiscal fica na web: alíquotas, limites, códigos e fontes vêm da API.
 - "Ocultar valores" esconde valores, descrições e os botões de copiar.

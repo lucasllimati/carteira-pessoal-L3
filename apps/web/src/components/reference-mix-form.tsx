@@ -2,27 +2,9 @@
 
 import { useState } from "react";
 
-import { type Mix, MIX_KEY, MIX_NAMES, type MixKey, mixTotal, readMix } from "@/lib/reference-mix";
+import { type Mix, MIX_NAMES, type MixKey, mixTotal, readMix } from "@/lib/reference-mix";
 
 import { BTN_LINK, BTN_SECONDARY, FIELD } from "./ui";
-
-/** A mistura guardada neste navegador (`null` sem nenhuma ou com o armazenamento bloqueado). */
-export function storedMix(): Mix | null {
-  try {
-    return readMix(window.localStorage.getItem(MIX_KEY));
-  } catch {
-    return null;
-  }
-}
-
-function store(mix: Mix | null) {
-  try {
-    if (mix) window.localStorage.setItem(MIX_KEY, JSON.stringify(mix));
-    else window.localStorage.removeItem(MIX_KEY);
-  } catch {
-    // armazenamento bloqueado: a mistura vale só enquanto a tela está aberta
-  }
-}
 
 /** "Comparar com a minha mistura": os pesos de cada índice, somando 100%. */
 export function ReferenceMixForm({
@@ -43,7 +25,6 @@ export function ReferenceMixForm({
   const total = mixTotal(typed);
 
   function save(next: Mix | null) {
-    store(next);
     onChange(next);
     if (!next) setWeights({});
   }

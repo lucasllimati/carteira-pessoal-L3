@@ -35,6 +35,12 @@ export function TaxView() {
   const [annualOpened, setAnnualOpened] = useState(startAnnual);
   const [foreignOpened, setForeignOpened] = useState(false);
 
+  function show(next: Tab) {
+    setTab(next);
+    if (next === "annual") setAnnualOpened(true);
+    if (next === "foreign") setForeignOpened(true);
+  }
+
   return (
     <div className="flex flex-col gap-6">
       <h1 className="sr-only">Imposto de renda</h1>
@@ -77,18 +83,12 @@ export function TaxView() {
                 );
                 if (next === null) return;
                 event.preventDefault();
-                setTab(next);
-                if (next === "annual") setAnnualOpened(true);
-                if (next === "foreign") setForeignOpened(true);
+                show(next);
                 event.currentTarget.parentElement
                   ?.querySelector<HTMLButtonElement>(`[data-tab="${next}"]`)
                   ?.focus();
               }}
-              onClick={() => {
-                setTab(option.value);
-                if (option.value === "annual") setAnnualOpened(true);
-                if (option.value === "foreign") setForeignOpened(true);
-              }}
+              onClick={() => show(option.value)}
               className={`focus-visible:outline-brand rounded-full px-4 py-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 ${
                 tab === option.value ? "bg-accent text-on-accent" : "text-muted hover:text-ink"
               }`}
@@ -148,7 +148,13 @@ export function TaxView() {
       </div>
       {annualOpened && (
         <div hidden={tab !== "annual"}>
-          <AnnualTaxPanel hidden={hidden} />
+          <AnnualTaxPanel
+            hidden={hidden}
+            onTab={(next) => {
+              show(next);
+              window.scrollTo({ top: 0 });
+            }}
+          />
         </div>
       )}
       {foreignOpened && (
