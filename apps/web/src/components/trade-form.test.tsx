@@ -77,7 +77,7 @@ describe("TradeForm: corretora", () => {
       trade: trade({ institution: "Avenue" }),
       trades: [trade({ institution: "Nomad" })],
     });
-    expect(html).toContain('value="Avenue"');
+    expect(html).toContain('<option value="=Avenue" selected="">');
     expect(html).not.toContain("Usar Nomad");
   });
 
@@ -87,8 +87,8 @@ describe("TradeForm: corretora", () => {
     expect(render({ prefill: { ...missing, ticker: "IVV" }, trades })).not.toContain("a última de");
   });
 
-  it("as corretoras que a pessoa já usa vêm primeiro nas sugestões", () => {
+  it("as corretoras que a pessoa já usa vêm primeiro na lista", () => {
     const html = render({ trades: [trade({ institution: "Corretora da Ana" })] });
-    expect(html).toContain('<option value="Corretora da Ana"></option><option value="XP">');
+    expect(html).toMatch(/Que você já usa"><option value="=Corretora da Ana">/);
   });
 });

@@ -19,6 +19,7 @@ import {
 import type { CurrencyCode } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
 
+import { BrokerSelect } from "./broker-select";
 import { FIELD, LABEL, PRIMARY } from "./trade-form";
 import { BTN_SECONDARY } from "./ui";
 
@@ -288,16 +289,13 @@ export function HoldingForm({
             <option value="USD">Dólar (US$)</option>
           </select>
         </label>
-        <label className={`${LABEL} sm:col-span-2`}>
-          Banco ou corretora (opcional)
-          <input
-            value={values.institution}
-            onChange={set("institution")}
-            placeholder="Banco X"
-            maxLength={80}
-            className={FIELD}
-          />
-        </label>
+        <BrokerSelect
+          label="Banco ou corretora (opcional)"
+          empty="Não informado"
+          value={values.institution}
+          onChange={(institution) => setValues((current) => ({ ...current, institution }))}
+          className="sm:col-span-2"
+        />
       </div>
       {!editing && (
         <fieldset className="border-line grid gap-4 rounded-xl border p-4 sm:grid-cols-2">

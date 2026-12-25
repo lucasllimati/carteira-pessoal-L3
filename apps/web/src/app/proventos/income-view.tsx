@@ -34,10 +34,12 @@ import {
   toChartNumber,
 } from "@/lib/format";
 import { subtractMoney, sumMoney } from "@/lib/decimal";
+import { count } from "@/lib/plural";
 import { Story } from "@/components/story";
 import { averageNote, estimatedNote, incomeStory } from "@/lib/income-story";
 import {
   heldIncome,
+  incomeCurrencies,
   portfolioYield,
   portfolioYieldOnCost,
   upcomingByYear,
@@ -46,7 +48,7 @@ import {
 } from "@/lib/income-yield";
 import { todayIso } from "@/lib/forms";
 import { partsText } from "@/lib/income-groups";
-import { BTN_ACCENT, BTN_PANEL, ROW_LINK, ROW_QUIET } from "@/components/ui";
+import { BTN_ACCENT, BTN_PANEL, CARD, ROW_LINK, ROW_QUIET } from "@/components/ui";
 
 const MONTH_NAMES = [
   "Jan",
@@ -68,7 +70,8 @@ export function IncomeView() {
   const income = useResource(api.getIncome);
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<IncomeEventItem | null>(null);
-  const [checking, setChecking] = useState(false);
+  // Sobe a cada pedido de abrir a busca (link de fora ou "Buscar proventos em dólar").
+  const [checking, setChecking] = useState(0);
 
   // Atalho do "+" do celular (?novo=1): abre o formulário, inclusive quando a página
   // já estava aberta (a URL muda sem remontar o componente).
@@ -83,7 +86,7 @@ export function IncomeView() {
     // Vindo de uma compra ou venda corrigida: abre a busca, sem rodar nada sozinha
     // (a consulta à B3 e ao Yahoo continua no clique da pessoa).
     if (params.get("conferir") === "1") {
-      setChecking(true);
+      setChecking((n) => n + 1);
       router.replace("/proventos", { scroll: false });
     }
   }, [params, router]);
@@ -150,14 +153,15 @@ export function IncomeView() {
             hidden={hidden}
             onChanged={recalculated}
             onEdit={setEditing}
+            onSearch={() => setChecking((n) => n + 1)}
           />
         ))}
 
       {income.state.kind === "ready" && (
         <IncomeTools
-          key={checking ? "conferir" : "normal"}
-          startOpen={checking || income.state.data.events.length === 0}
-          focus={checking}
+          key={checking}
+          startOpen={checking > 0 || income.state.data.events.length === 0}
+          focus={checking > 0}
         >
           <IncomeSearchPanel key={activePortfolioId ?? "principal"} onDone={recalculated} />
         </IncomeTools>
@@ -233,7 +237,7 @@ function EmptyIncome({ onCreate }: { onCreate: () => void }) {
       <ol className="text-on-panel-muted mt-4 flex max-w-prose list-decimal flex-col gap-1.5 pl-5">
         <li>Na Área do Investidor da B3, abra Extratos e depois Movimentação.</li>
         <li>Baixe em Excel e envie em Importar: dividendos, JCP e rendimentos entram sozinhos.</li>
-        <li>Para o que não está na B3 (exterior, por exemplo), registre à mão.</li>
+        <li>Para os ativos em dólar, use Buscar proventos, logo abaixo, ou registre à mão.</li>
       </ol>
       <div className="mt-6 flex flex-wrap gap-3">
         <Link href="/importar" className={BTN_ACCENT}>
@@ -247,18 +251,56 @@ function EmptyIncome({ onCreate }: { onCreate: () => void }) {
   );
 }
 
+/** Moeda com ativos, mas sem nenhum provento gravado: diz por que está vazia e o que fazer. */
+export function NoIncomeYet({
+  currency,
+  tickers,
+  onSearch,
+}: {
+  currency: CurrencyCode;
+  tickers: string[];
+  onSearch: () => void;
+}) {
+  const money = currency === "USD" ? "dólar" : "real";
+  return (
+    <section aria-labelledby="sem-proventos" className={`${CARD} items-start`}>
+      <h2 id="sem-proventos" className="font-display text-lg font-semibold">
+        Nenhum provento em {money} ainda
+      </h2>
+      <p className="text-muted max-w-prose text-sm">
+        Você tem {count(tickers.length, "ativo")} em {money}
+        {tickers.length > 0 &&
+          ` (${tickers.slice(0, 6).join(", ")}${tickers.length > 6 ? "…" : ""})`}
+        .{" "}
+        {currency === "USD"
+          ? "O extrato da B3 não traz os proventos do exterior. A busca calcula, pelo histórico público, o que a sua posição recebeu, já sem os 30% que os EUA retêm, e você confere antes de lançar."
+          : "Importe o extrato da B3 ou use a busca, que calcula o que a sua posição recebeu."}
+      </p>
+      <button type="button" onClick={onSearch} className={PRIMARY}>
+        Buscar proventos
+      </button>
+    </section>
+  );
+}
+
 function IncomeDashboard({
   data,
   hidden,
   onChanged,
   onEdit,
+  onSearch,
 }: {
   data: IncomeOverview;
   hidden: boolean;
   onChanged: () => Promise<void>;
   onEdit: (event: IncomeEventItem) => void;
+  onSearch: () => void;
 }) {
-  const currencies = useMemo(() => data.summary.map((s) => s.currency), [data.summary]);
+  const { data: portfolio, quotes } = usePortfolio();
+  const currencies = useMemo(
+    () => incomeCurrencies(data.summary, portfolio?.positions ?? []),
+    [data.summary, portfolio?.positions],
+  );
   const [chosen, setChosen] = useState<CurrencyCode>(currencies[0] ?? "BRL");
   const [limit, setLimit] = useState(15);
   const currency = currencies.includes(chosen) ? chosen : (currencies[0] ?? "BRL");
@@ -267,7 +309,6 @@ function IncomeDashboard({
   const tickers = data.tickers.filter((t) => t.currency === currency);
   const events = data.events.filter((e) => e.currency === currency);
   const money = (value: string) => formatMoney(value, currency, hidden);
-  const { data: portfolio, quotes } = usePortfolio();
   const stock = portfolio?.summary.find((s) => s.currency === currency);
   // DY e YoC só com os ativos que a carteira tem hoje (os vendidos ficam de fora).
   const held = heldIncome(
@@ -286,6 +327,15 @@ function IncomeDashboard({
         {story ? <Story text={story} /> : <span />}
         <CurrencySwitch options={currencies} value={currency} onChange={setChosen} tone="surface" />
       </div>
+      {!summary && (
+        <NoIncomeYet
+          currency={currency}
+          tickers={(portfolio?.positions ?? [])
+            .filter((p) => p.currency === currency)
+            .map((p) => p.ticker)}
+          onSearch={onSearch}
+        />
+      )}
       {summary && (
         <dl className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           <Kpi
@@ -351,71 +401,75 @@ function IncomeDashboard({
         </p>
       )}
 
-      <OutlookCard
-        outlook={data.outlook}
-        events={data.events}
-        announced={data.announced}
-        currency={currency}
-        today={todayIso()}
-        hidden={hidden}
-      />
+      {summary && (
+        <>
+          <OutlookCard
+            outlook={data.outlook}
+            events={data.events}
+            announced={data.announced}
+            currency={currency}
+            today={todayIso()}
+            hidden={hidden}
+          />
 
-      <IncomeAnalysisCard
-        currency={currency}
-        hidden={hidden}
-        revision={data}
-        firstIncome={data.events.reduce<string | null>(
-          (first, e) => (first === null || e.pay_date < first ? e.pay_date : first),
-          null,
-        )}
-      />
+          <IncomeAnalysisCard
+            currency={currency}
+            hidden={hidden}
+            revision={data}
+            firstIncome={data.events.reduce<string | null>(
+              (first, e) => (first === null || e.pay_date < first ? e.pay_date : first),
+              null,
+            )}
+          />
 
-      <section aria-labelledby="por-ativo" className="bg-surface rounded-2xl p-5 sm:p-6">
-        <h2 id="por-ativo" className="font-display mb-1 text-lg font-semibold">
-          Quem mais pagou
-        </h2>
-        <p className="text-muted mb-4 text-sm">
-          Nos 12 meses fechados (sem o mês em curso). Yield on cost é o rendimento sobre o que você
-          pagou: proventos ÷ custo do ativo.
-        </p>
-        <TickerRanking tickers={tickers} money={money} hidden={hidden} />
-      </section>
-      <section aria-labelledby="historico" className="bg-surface rounded-2xl p-5 sm:p-6">
-        <h2 id="historico" className="font-display mb-1 text-lg font-semibold">
-          Histórico por ano
-        </h2>
-        <p className="text-muted mb-4 text-sm">
-          Quanto mais escuro o mês, mais ele pagou dentro do histórico todo. O ano de hoje é
-          comparado pelos meses já fechados, com os mesmos meses do ano anterior.
-        </p>
-        <YearTable
-          months={months}
-          upcoming={upcomingByYear(events, todayIso())}
-          money={money}
-          hidden={hidden}
-          today={todayIso()}
-        />
-      </section>
-
-      <section aria-labelledby="extrato-proventos" className="flex flex-col gap-3">
-        <h2 id="extrato-proventos" className="font-display text-xl font-semibold">
-          Extrato de proventos
-        </h2>
-        <ul className="bg-surface divide-line divide-y overflow-hidden rounded-2xl">
-          {events.slice(0, limit).map((event) => (
-            <EventRow
-              key={event.id}
-              event={event}
+          <section aria-labelledby="por-ativo" className="bg-surface rounded-2xl p-5 sm:p-6">
+            <h2 id="por-ativo" className="font-display mb-1 text-lg font-semibold">
+              Quem mais pagou
+            </h2>
+            <p className="text-muted mb-4 text-sm">
+              Nos 12 meses fechados (sem o mês em curso). Yield on cost é o rendimento sobre o que
+              você pagou: proventos ÷ custo do ativo.
+            </p>
+            <TickerRanking tickers={tickers} money={money} hidden={hidden} />
+          </section>
+          <section aria-labelledby="historico" className="bg-surface rounded-2xl p-5 sm:p-6">
+            <h2 id="historico" className="font-display mb-1 text-lg font-semibold">
+              Histórico por ano
+            </h2>
+            <p className="text-muted mb-4 text-sm">
+              Quanto mais escuro o mês, mais ele pagou dentro do histórico todo. O ano de hoje é
+              comparado pelos meses já fechados, com os mesmos meses do ano anterior.
+            </p>
+            <YearTable
+              months={months}
+              upcoming={upcomingByYear(events, todayIso())}
+              money={money}
               hidden={hidden}
-              onChanged={onChanged}
-              onEdit={onEdit}
+              today={todayIso()}
             />
-          ))}
-        </ul>
-        {events.length > limit && (
-          <ShowMore remaining={events.length - limit} onClick={() => setLimit((n) => n + 30)} />
-        )}
-      </section>
+          </section>
+
+          <section aria-labelledby="extrato-proventos" className="flex flex-col gap-3">
+            <h2 id="extrato-proventos" className="font-display text-xl font-semibold">
+              Extrato de proventos
+            </h2>
+            <ul className="bg-surface divide-line divide-y overflow-hidden rounded-2xl">
+              {events.slice(0, limit).map((event) => (
+                <EventRow
+                  key={event.id}
+                  event={event}
+                  hidden={hidden}
+                  onChanged={onChanged}
+                  onEdit={onEdit}
+                />
+              ))}
+            </ul>
+            {events.length > limit && (
+              <ShowMore remaining={events.length - limit} onClick={() => setLimit((n) => n + 30)} />
+            )}
+          </section>
+        </>
+      )}
     </>
   );
 }

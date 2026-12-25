@@ -9,10 +9,11 @@ import { tradeTotal } from "@/lib/edit-effect";
 import { formatMoney, type CurrencyCode } from "@/lib/format";
 import { autofillPrice, clearAutofill } from "@/lib/close-price";
 import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
-import { brokerOptions, lastBroker } from "@/lib/brokers";
+import { lastBroker } from "@/lib/brokers";
 import type { BuyPrefill } from "@/lib/buy-link";
 import { missingBuyTicker } from "@/lib/missing-buy";
 
+import { BrokerSelect } from "./broker-select";
 import { ClosePriceHint } from "./close-price-hint";
 import { TradeDelete } from "./trade-delete";
 
@@ -101,7 +102,7 @@ export function TradeForm({
   /** Nova compra já preenchida pela URL (`lib/buy-link.ts`): a compra que faltou na
    * importação (só o ativo) ou a sugerida pelo plano de aporte (quantidade e preço). */
   prefill?: BuyPrefill | null;
-  /** Os lançamentos da carteira, para sugerir as corretoras que a pessoa já usa. */
+  /** Os lançamentos da carteira, para listar primeiro as corretoras que a pessoa já usa. */
   trades?: TradeItem[];
   /** Recebe o que foi gravado (a tela diz o que mudou dali para frente). */
   onSaved: (input: TradeInput) => Promise<void> | void;
@@ -285,22 +286,13 @@ export function TradeForm({
             </select>
           </label>
           <div className="flex flex-col gap-1.5 sm:col-span-2">
-            <label className={LABEL}>
-              Corretora (opcional)
-              <input
-                value={values.institution}
-                onChange={set("institution")}
-                list={`${id}-corretoras`}
-                placeholder="XP, BTG Pactual, Avenue…"
-                maxLength={80}
-                className={FIELD}
-              />
-            </label>
-            <datalist id={`${id}-corretoras`}>
-              {brokerOptions(trades).map((name) => (
-                <option key={name} value={name} />
-              ))}
-            </datalist>
+            <BrokerSelect
+              label="Corretora (opcional)"
+              empty="Não informada"
+              value={values.institution}
+              onChange={(institution) => setValues((current) => ({ ...current, institution }))}
+              trades={trades}
+            />
             {usual !== null && values.institution.trim() === "" && (
               <button
                 type="button"

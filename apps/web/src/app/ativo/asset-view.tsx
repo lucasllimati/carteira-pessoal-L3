@@ -13,7 +13,7 @@ import { usePortfolio } from "@/components/portfolio-provider";
 import { RevealGate } from "@/components/reveal-gate";
 import { TradeForm } from "@/components/trade-form";
 import { BTN_LINK, CARD, CARD_TITLE, SUBTITLE } from "@/components/ui";
-import { useResource } from "@/components/use-resource";
+import { type Resource, useResource } from "@/components/use-resource";
 import { ReturnsCard } from "@/components/returns-card";
 import { EvolutionCard } from "@/components/value-evolution-card";
 import * as api from "@/lib/api";
@@ -91,9 +91,12 @@ function AssetPage({ code }: { code: string }) {
   const [focus, setFocus] = useState<{ id: string; seq: number } | null>(null);
   // Sobe a cada edição do histórico: o card de quantidade e a tabela releem as linhas, juntos.
   const [version, setVersion] = useState(0);
+  // Uma leitura só para o cadastro (corretora) e o histórico: a edição de uma linha nunca
+  // abre com a corretora de antes da troca em lote.
+  const trades = useResource(api.listTrades);
   const changed = async () => {
     setVersion((value) => value + 1);
-    await Promise.all([refresh(), issues.reload()]);
+    await Promise.all([refresh(), issues.reload(), trades.reload()]);
   };
   const position = data?.positions.find((p) => p.ticker === code) ?? null;
   const nav = data
@@ -197,7 +200,7 @@ function AssetPage({ code }: { code: string }) {
           </h2>
           <p className={SUBTITLE}>
             Classe, setor, segmento, gestora, administrador e CNPJ (usados na distribuição e na
-            ficha do IRPF).{" "}
+            ficha do IRPF) e a corretora das compras e vendas.{" "}
             <Link
               href={`/imposto?aba=irpf#ficha-${code}`}
               className="text-brand font-semibold underline"
@@ -212,7 +215,12 @@ function AssetPage({ code }: { code: string }) {
             <ClassSelect position={position} />
           </label>
         )}
-        <AssetProfileForm ticker={code} onSaved={refresh} />
+        <AssetProfileForm
+          ticker={code}
+          trades={trades.state.kind === "ready" ? trades.state.data : null}
+          onSaved={refresh}
+          onBroker={changed}
+        />
       </section>
 
       <HistoryCard
@@ -221,6 +229,7 @@ function AssetPage({ code }: { code: string }) {
         comments={comments}
         focus={focus}
         version={version}
+        trades={trades}
         onChanged={changed}
       />
     </div>
@@ -345,6 +354,7 @@ function HistoryCard({
   comments,
   focus,
   version,
+  trades,
   onChanged,
 }: {
   code: string;
@@ -353,16 +363,17 @@ function HistoryCard({
   focus: { id: string; seq: number } | null;
   /** Sobe a cada mudança no histórico (também a de fora, como "Lançar a compra que falta"). */
   version: number;
+  /** Os lançamentos da carteira, lidos pela página. */
+  trades: { state: Resource<TradeItem[]>; reload: () => Promise<void> };
   onChanged: () => Promise<void>;
 }) {
-  const trades = useResource(api.listTrades);
   const [editing, setEditing] = useState<Editing | null>(null);
 
   // Depois de salvar ou excluir uma linha: fecha a janela e relê tudo (`onChanged` sobe a
   // `version`, que remonta a tabela).
   async function refreshAfterEdit() {
     setEditing(null);
-    await Promise.all([trades.reload(), onChanged()]);
+    await onChanged();
   }
 
   return (
@@ -412,6 +423,7 @@ function HistoryCard({
             {editing.kind === "trade" ? (
               <TradeForm
                 trade={editing.trade}
+                trades={trades.state.kind === "ready" ? trades.state.data : undefined}
                 onSaved={refreshAfterEdit}
                 onDeleted={refreshAfterEdit}
               />

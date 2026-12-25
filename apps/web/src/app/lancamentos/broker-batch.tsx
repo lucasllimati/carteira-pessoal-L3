@@ -1,11 +1,11 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useState } from "react";
 
-import { BTN_PRIMARY, FIELD, LABEL } from "@/components/ui";
+import { BrokerSelect } from "@/components/broker-select";
+import { BTN_PRIMARY } from "@/components/ui";
 import * as api from "@/lib/api";
 import type { TradeItem } from "@/lib/api";
-import { brokerOptions } from "@/lib/brokers";
 import { count } from "@/lib/plural";
 
 /**
@@ -19,11 +19,10 @@ export function BrokerBatch({
 }: {
   /** Os lançamentos do filtro atual. */
   trades: TradeItem[];
-  /** Todos os da carteira, para as sugestões do campo. */
+  /** Todos os da carteira, para a lista de corretoras. */
   all: TradeItem[];
   onSaved: () => Promise<void> | void;
 }) {
-  const id = useId();
   const missing = trades.filter((trade) => !trade.institution);
   const [name, setName] = useState("");
   const [onlyMissing, setOnlyMissing] = useState(missing.length > 0);
@@ -34,7 +33,7 @@ export function BrokerBatch({
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (name.trim() === "") {
-      setError("Informe a corretora, como XP, BTG Pactual ou Avenue.");
+      setError("Escolha a corretora.");
       return;
     }
     setBusy(true);
@@ -58,22 +57,13 @@ export function BrokerBatch({
         Vale para {count(trades.length, "lançamento")} do filtro atual. Para escolher outros, feche
         e mude os filtros (ativo, período, tipo ou origem).
       </p>
-      <label className={LABEL}>
-        Corretora
-        <input
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          list={`${id}-corretoras`}
-          placeholder="XP, BTG Pactual, Avenue…"
-          maxLength={80}
-          className={FIELD}
-        />
-      </label>
-      <datalist id={`${id}-corretoras`}>
-        {brokerOptions(all).map((option) => (
-          <option key={option} value={option} />
-        ))}
-      </datalist>
+      <BrokerSelect
+        label="Corretora"
+        empty="Escolha…"
+        value={name}
+        onChange={setName}
+        trades={all}
+      />
       {missing.length > 0 && missing.length < trades.length && (
         <label className="flex items-center gap-2 text-sm">
           <input
