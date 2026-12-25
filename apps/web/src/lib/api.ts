@@ -1293,6 +1293,29 @@ export const putConcentrationLimits = (limits: ConcentrationLimits) =>
     headers: { "Content-Type": "application/json" },
   });
 
+/** Lembrete de rebalancear: por distância da meta (pontos) e por tempo. */
+export type RebalanceReminder = {
+  distance_points: string | null;
+  every_months: number | null;
+  reviewed_on: string | null;
+  /** Próxima revisão; nula sem intervalo. */
+  next_on: string | null;
+};
+
+export const getRebalanceReminder = () => request<RebalanceReminder>("/allocation/rebalance");
+
+export const putRebalanceReminder = (
+  input: Pick<RebalanceReminder, "distance_points" | "every_months">,
+) =>
+  request<RebalanceReminder>("/allocation/rebalance", {
+    method: "PUT",
+    body: JSON.stringify(input),
+    headers: { "Content-Type": "application/json" },
+  });
+
+export const markRebalanceReviewed = () =>
+  request<RebalanceReminder>("/allocation/rebalance/reviewed", { method: "POST" });
+
 /** Meta (%) da carteira em uso no exterior (investimentos em dólar); nula sem meta. */
 export type RegionTarget = { exterior_pct: string | null };
 

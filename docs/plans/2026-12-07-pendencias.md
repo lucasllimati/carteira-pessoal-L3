@@ -78,7 +78,7 @@ A ordem única: os seus pedidos (N1 a N7) e o que falta das [novas ideias](2026-
 | 9 | N6 Tesouro Selic com taxa | "Selic + 0,116%" como indexador próprio, com a Selic diária do Banco Central | #532 |
 | 10 | N7 Proventos do exterior | Passou na frente a seu pedido. Os proventos em dólar entram já sem os 30% retidos nos EUA, com o bruto ao lado, e a página de cada ativo mostra o que ele já pagou e desdobrou desde 2000. O dia do pagamento vem da Massive, com a chave gratuita que só o dono pode criar. **Sem fonte confirmada:** provento anunciado antes da data-ex | #522 e #525 |
 | 11 | P2 Importar a partir de uma data | Escolher a data de corte ao enviar o arquivo e ver o que ficou de fora | neste PR |
-| 12 | Ideias pequenas de investimentos | A6, A7, A9 e A11 (A1 e A2 prontas) | em andamento |
+| 12 | Ideias pequenas de investimentos | A1, A2, A6, A7, A9 e A11 | pronto |
 | 13 | Ideias pequenas de gastos | B1 e B8 prontas; faltam B4, B6, B9, C4 e C6 | em andamento |
 | 14 | Ideias maiores | A3, A4, A5, A10, B2, B3, B5, B7, B10, C1, C2, C3, C5, C7, D2 e D4 | na fila |
 | 15 | Renda fixa apagada fica apagada | Lembrar o aporte ou resgate importado que a pessoa apagou, como já acontece com compras, proventos e eventos: hoje ele volta se um extrato sobreposto for enviado (achado da revisão do P2) | na fila |
@@ -101,7 +101,7 @@ Cada ideia de [`2026-12-24-novas-ideias.md`](2026-12-24-novas-ideias.md) foi con
 | A8 Previdência | falta | Nada | Fonte legal com vigência para o limite e as tabelas | espera fonte |
 | A9 Bola de neve | pronto | Em Análise, abaixo do "Ano a ano": quanto do dinheiro novo de cada ano veio de proventos, e o acumulado | Nada | 12 |
 | A10 Carteira de referência | falta | Comparação com índices | Definir a carteira teórica e comparar | 14 |
-| A11 Lembrete de rebalancear | em parte | Metas e o peso atual | O aviso por distância da meta e a cada N meses | 12 |
+| A11 Lembrete de rebalancear | pronto | Em Análise → Risco: aviso por distância da meta e a cada N meses, na Visão geral, no Resumo da semana e na Agenda | Nada | 12 |
 | B1 Quanto gastar por dia | pronto | Em Finanças → Resumo: o valor por dia até o fim do mês, a conta aberta e o aviso de dinheiro em conta que não cobre o que vence | Nada | 13 |
 | B2 Dívidas e financiamentos | falta | Nada | Modelo, migração e ADR | 14 |
 | B3 Cofrinho dos gastos do ano | em parte | Objetivos e previsões a cada N meses | Quanto guardar por mês para cada previsão | 14 |

@@ -56,6 +56,7 @@ from carteira.adapters.persistence.repositories import (
     LendingRepository,
     PasswordResetRepository,
     PriceHistoryRepository,
+    RebalanceRepository,
     ReserveRepository,
     SessionRepository,
     SubscriptionRightsRepository,
@@ -445,6 +446,10 @@ def share_repositories(db: DbSession) -> ShareCases:
 
 def concentration(db: DbSession) -> ConcentrationRepository:
     return ConcentrationRepository(db)
+
+
+def rebalance(db: DbSession) -> RebalanceRepository:
+    return RebalanceRepository(db)
 
 
 def reserve(db: DbSession) -> ReserveRepository:
