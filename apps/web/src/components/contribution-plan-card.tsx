@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { MoneyInput } from "@/components/number-input";
 import * as api from "@/lib/api";
 import type { ContributionMonth } from "@/lib/api";
 import { contributionSummary, monthOutcome } from "@/lib/contribution-plan";
@@ -201,8 +202,7 @@ function PlanForm({
       <div className="flex flex-wrap items-end gap-3">
         <label className={LABEL}>
           Quero aportar por mês ({currency === "BRL" ? "R$" : "US$"})
-          <input
-            inputMode="decimal"
+          <MoneyInput
             value={text}
             placeholder="sem plano"
             aria-invalid={invalid || undefined}

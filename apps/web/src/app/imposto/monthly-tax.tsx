@@ -5,6 +5,7 @@ import { useState } from "react";
 import { CheckTag, CostGapNotice } from "./cost-gap-notice";
 import { DarfPaymentSummary, DarfPayButton } from "./darf-payment";
 
+import { MoneyInput } from "@/components/number-input";
 import { CopyButton } from "@/components/copy-button";
 import { SicalcLink } from "@/components/darf-attention";
 import { SignedMoney } from "@/components/finance";
@@ -395,8 +396,7 @@ function LossesForm({
       </p>
       <label className={LABEL}>
         Ações, ETF e BDR (operações comuns)
-        <input
-          inputMode="decimal"
+        <MoneyInput
           value={values.comum}
           onChange={(e) => setValues({ ...values, comum: e.target.value })}
           className={FIELD}
@@ -404,8 +404,7 @@ function LossesForm({
       </label>
       <label className={LABEL}>
         FII e Fiagro
-        <input
-          inputMode="decimal"
+        <MoneyInput
           value={values.fii}
           onChange={(e) => setValues({ ...values, fii: e.target.value })}
           className={FIELD}

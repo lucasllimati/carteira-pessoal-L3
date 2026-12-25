@@ -2,6 +2,7 @@
 
 import { useCallback, useId, useState } from "react";
 
+import { MoneyInput } from "@/components/number-input";
 import { LoadError } from "@/components/load-error";
 import { Modal } from "@/components/modal";
 import { RevealGate } from "@/components/reveal-gate";
@@ -432,8 +433,7 @@ export function CustomAmountForm({
     <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-2" noValidate>
       <label className="flex flex-col gap-1 text-xs font-medium">
         Valor deste mês
-        <input
-          inputMode="decimal"
+        <MoneyInput
           value={value}
           onChange={(e) => onChange(e.target.value)}
           onFocus={(e) => e.currentTarget.select()}
@@ -716,8 +716,7 @@ export function RecurringFormView({
         </label>
         <label className={LABEL}>
           Valor
-          <input
-            inputMode="decimal"
+          <MoneyInput
             value={values.amount}
             onChange={set("amount")}
             placeholder="1.500,00"

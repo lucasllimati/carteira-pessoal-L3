@@ -2,6 +2,7 @@
 
 import { useReducer, useRef, useState } from "react";
 
+import { PercentInput } from "@/components/number-input";
 import * as api from "@/lib/api";
 import type { AssetClass, Position, TickerTarget } from "@/lib/api";
 import { CLASS_LABEL, targetsError, targetsPayload } from "@/lib/classes";
@@ -127,8 +128,7 @@ export function TickerTargetsForm({
               {!row.held && <span className="text-muted font-normal"> (sem posição)</span>}
             </span>
             <span className="relative">
-              <input
-                inputMode="decimal"
+              <PercentInput
                 value={values[row.ticker] ?? ""}
                 onChange={(event) =>
                   dispatch({ type: "edit", ticker: row.ticker, text: event.target.value })

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { PriceInput } from "@/components/number-input";
 import * as api from "@/lib/api";
 import type { Position } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
@@ -62,8 +63,7 @@ export function CeilingForm({
       </p>
       <label className={LABEL}>
         Preço teto ({currency === "BRL" ? "R$" : "US$"})
-        <input
-          inputMode="decimal"
+        <PriceInput
           value={value}
           onChange={(event) => setValue(event.target.value)}
           placeholder="0,00"

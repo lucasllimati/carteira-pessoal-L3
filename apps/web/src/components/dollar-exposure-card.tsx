@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 
+import { PercentInput } from "@/components/number-input";
 import { SignedMoney } from "@/components/finance";
 import { LoadError } from "@/components/load-error";
 import { FIELD, LABEL } from "@/components/trade-form";
@@ -76,8 +77,8 @@ export function DollarExposureCard({
           </p>
           <label className={LABEL}>
             E se o dólar variar (%)
-            <input
-              inputMode="decimal"
+            <PercentInput
+              allowNegative
               value={variation}
               onChange={(event) => setVariation(event.target.value)}
               aria-invalid={effect === null || undefined}

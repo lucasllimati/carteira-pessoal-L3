@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { MoneyInput } from "@/components/number-input";
 import { Modal } from "@/components/modal";
 import { RevealGate } from "@/components/reveal-gate";
 import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
@@ -324,9 +325,9 @@ function AccountForm({
         </label>
         <label className={LABEL}>
           {card ? "Dívida antiga (com sinal de menos)" : "Saldo no começo do dia"}
-          <input
+          <MoneyInput
+            allowNegative
             aria-describedby="fin-saldo-dica"
-            inputMode="decimal"
             value={values.opening_balance}
             onChange={set("opening_balance")}
             className={FIELD}
@@ -379,8 +380,7 @@ function AccountForm({
             </label>
             <label className={LABEL}>
               Limite (opcional)
-              <input
-                inputMode="decimal"
+              <MoneyInput
                 value={values.credit_limit}
                 onChange={set("credit_limit")}
                 placeholder="5.000,00"

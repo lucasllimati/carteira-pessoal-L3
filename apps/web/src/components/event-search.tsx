@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { PriceInput, QuantityInput } from "@/components/number-input";
 import * as api from "@/lib/api";
 import {
   draftInput,
@@ -254,10 +255,9 @@ function EventRow({
           )}
           <label className={LABEL}>
             {draft.kind === "reverse_split" ? "Quantidade nova" : "Ações recebidas"}
-            <input
+            <QuantityInput
               type={hidden ? "password" : "text"}
               autoComplete="off"
-              inputMode="decimal"
               aria-label={`Quantidade de ${name}`}
               value={draft.quantity}
               onChange={(event) => onChange({ quantity: event.target.value })}
@@ -267,8 +267,7 @@ function EventRow({
           {draft.kind === "bonus" && (
             <label className={LABEL}>
               Valor por ação (opcional)
-              <input
-                inputMode="decimal"
+              <PriceInput
                 aria-label={`Valor por ação de ${name}`}
                 placeholder="Ex.: 13,56"
                 value={draft.cost}

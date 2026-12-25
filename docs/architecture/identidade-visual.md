@@ -60,7 +60,7 @@ A pessoa escolhe em Conta (ou no atalho "Tema: …" da barra lateral e de Mais).
 
 - **Painel do patrimônio:** a moeda vem de uma chave (Reais/Dólares), em vez de repetir a tela por moeda. O resultado aparece em relação ao custo.
 - **Gráficos:** barras ranqueadas numa cor só, com nome, % e valor em cada linha; colunas por mês (uma série, ou duas divergentes em torno do eixo); área para evolução. Componentes em `components/charts`. Nada de arco-íris.
-- **Formulários:** janela com `<dialog>` nativo (folha de baixo no celular), campos `rounded-xl`, números no padrão brasileiro e erros no próprio formulário.
+- **Formulários:** janela com `<dialog>` nativo (folha de baixo no celular), campos `rounded-xl`, números com pontuação automática (`MoneyInput`, `PriceInput`, `QuantityInput` ou `PercentInput`, de `number-input.tsx`; nunca um `<input>` decimal solto) e erros no próprio formulário.
 - **Meta x atual:** barra da % atual com um traço fino na meta, e a diferença escrita ("acima da meta 3 p.p.").
 - **Superfícies:** cartões `rounded-2xl` sem borda. Só o painel usa um raio maior (`28px`). Bordas ficam para separar linhas e para a zona de perigo.
 - **Botões:** pílulas (`rounded-full`). O principal é verde-mata. Sobre o painel, o principal é ipê.
