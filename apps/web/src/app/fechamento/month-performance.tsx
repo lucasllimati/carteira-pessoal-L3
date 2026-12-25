@@ -14,13 +14,23 @@ import { TILE } from "@/components/ui";
  * Como o mês rendeu e onde ele terminou: a rentabilidade da bolsa no mês (ponderada no
  * tempo, com o CDI do mesmo mês) e o ganho em reais, que só saem com as cotações ligadas,
  * e o patrimônio no fim do mês (o mesmo do mês a mês do Patrimônio: investimentos pelo
- * custo, contas e cartões). Tudo em reais.
+ * custo, contas e cartões). Tudo em reais; quem tem dólar vê a bolsa inteira, com o dólar
+ * pela PTAX de cada dia, como na Visão geral.
  */
-export function MonthPerformance({ month, hidden }: { month: string; hidden: boolean }) {
-  const { quotes } = usePortfolio();
+export function MonthPerformance({
+  month,
+  hidden,
+  partial,
+}: {
+  month: string;
+  hidden: boolean;
+  partial: boolean;
+}) {
+  const { quotes, data } = usePortfolio();
+  const anyDollars = data?.summary.some((s) => s.currency === "USD") ?? false;
   const loadReturns = useCallback(
-    () => (quotes ? api.getReturns("BRL", true, null) : Promise.resolve(null)),
-    [quotes],
+    () => (quotes ? api.getReturns("BRL", true, null, anyDollars) : Promise.resolve(null)),
+    [quotes, anyDollars],
   );
   const returns = useResource(loadReturns);
   const netWorth = useResource(api.getNetWorthHistory);
@@ -29,6 +39,8 @@ export function MonthPerformance({ month, hidden }: { month: string; hidden: boo
     returns.state.kind === "ready" && returns.state.data
       ? (returns.state.data.months.find((m) => m.month === month) ?? null)
       : null;
+  // Sem a PTAX de algum dia, a API não devolve a série: não é falta de bolsa no mês.
+  const noDollarRate = returns.state.kind === "ready" && returns.state.data?.fx_missing === true;
   const point =
     netWorth.state.kind === "ready"
       ? (netWorth.state.data.find((p) => p.month === month) ?? null)
@@ -50,7 +62,9 @@ export function MonthPerformance({ month, hidden }: { month: string; hidden: boo
               <LoadError message={returns.state.message} onRetry={returns.reload} />
             </dd>
           ) : row === null ? (
-            <dd className="text-muted text-sm">Sem bolsa neste mês.</dd>
+            <dd className="text-muted text-sm">
+              {noDollarRate ? "Sem a cotação do dólar agora." : "Sem bolsa neste mês."}
+            </dd>
           ) : (
             <>
               <dd className="text-xl font-semibold tabular-nums">
@@ -79,12 +93,15 @@ export function MonthPerformance({ month, hidden }: { month: string; hidden: boo
               </dd>
               <dd className="text-muted text-xs">
                 valorização, vendas e proventos, sem o dinheiro novo
+                {anyDollars ? "; dólar em reais" : ""}
               </dd>
             </>
           )}
         </div>
         <div className={TILE}>
-          <dt className="text-muted text-sm">Patrimônio no fim do mês, pelo custo</dt>
+          <dt className="text-muted text-sm">
+            {partial ? "Patrimônio até hoje, pelo custo" : "Patrimônio no fim do mês, pelo custo"}
+          </dt>
           {netWorth.state.kind === "loading" ? (
             <dd className="bg-mist h-7 w-28 animate-pulse rounded">
               <span className="sr-only">Carregando…</span>

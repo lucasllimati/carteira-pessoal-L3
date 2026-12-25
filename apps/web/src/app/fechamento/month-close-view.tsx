@@ -125,7 +125,6 @@ export function MonthCloseView() {
           before={beforeData}
           // A sobra é da pessoa; o aporte, da carteira em uso: só comparáveis na principal.
           isMain={activePortfolio?.is_main ?? false}
-          partial={month === currentMonth()}
         />
       ) : null}
 
@@ -145,12 +144,10 @@ function Report({
   categories,
   hidden,
   isMain,
-  partial,
   before,
 }: {
   before: api.FinanceSummary | null;
   isMain: boolean;
-  partial: boolean;
   month: string;
   close: ReturnType<typeof monthClose>;
   contributionError: { message: string; retry: () => Promise<void> } | null;
@@ -159,6 +156,7 @@ function Report({
   categories: Parameters<typeof categoryBars>[1] | null;
   hidden: boolean;
 }) {
+  const { partial } = close;
   const money = (value: string) => formatMoney(value, "BRL", hidden);
   const sentences = monthSentences(close, money);
   // Os maiores pelo valor (a lista de barras põe "Sem categoria" no fim, mesmo maior).
@@ -176,7 +174,7 @@ function Report({
       ? uncategorizedShare(categoryBars(finance.data.totals, categories, "expense", "BRL"))
       : null;
   const changes =
-    finance.kind === "ready" && categories && before
+    finance.kind === "ready" && categories && before && !partial
       ? categoryChanges(
           categoryBars(finance.data.totals, categories, "expense", "BRL"),
           categoryBars(before.totals, categories, "expense", "BRL"),
@@ -186,7 +184,8 @@ function Report({
     <>
       {partial && (
         <p className="bg-mist rounded-2xl p-3 text-sm">
-          Mês em andamento: os números vão só até hoje.
+          Mês em andamento: os números vão só até hoje. A comparação com o mês anterior e a taxa de
+          poupança aparecem quando ele fechar.
         </p>
       )}
       {sentences.length > 0 && (
@@ -237,7 +236,9 @@ function Report({
             )}
           </div>
           <div className={TILE}>
-            <dt className="text-muted text-sm">Aplicado na bolsa no fim do mês</dt>
+            <dt className="text-muted text-sm">
+              {partial ? "Aplicado na bolsa até hoje" : "Aplicado na bolsa no fim do mês"}
+            </dt>
             <dd className="text-xl font-semibold tabular-nums">
               {close.invested === null ? "—" : money(close.invested)}
             </dd>
@@ -246,12 +247,12 @@ function Report({
         {contributionError && (
           <LoadError message={contributionError.message} onRetry={contributionError.retry} />
         )}
-        <MonthPerformance month={month} hidden={hidden} />
+        <MonthPerformance month={month} hidden={hidden} partial={partial} />
         <p className="text-muted text-xs">
           O aporte do mês é o que entrou menos o que saiu, em reais: compras e subscrições menos
           vendas na bolsa, e depósitos menos resgates na renda fixa, no Tesouro e nos fundos. A
           reserva fica fora. É o mesmo número das Metas. Compras, vendas e valor aplicado contam só
-          a bolsa. O que está em dólar não entra aqui.
+          a bolsa. O que está em dólar só entra na rentabilidade e no ganho da bolsa.
         </p>
       </section>
 
@@ -314,7 +315,7 @@ function Report({
                 )}
               </div>
               <div className={TILE}>
-                <dt className="text-muted text-sm">Sobrou</dt>
+                <dt className="text-muted text-sm">{partial ? "Sobrou até hoje" : "Sobrou"}</dt>
                 <dd className="text-xl">
                   <SignedMoney
                     amount={close.leftover}
@@ -333,6 +334,7 @@ function Report({
                 <dd className="text-xl font-semibold tabular-nums">
                   {close.savingsRate === null ? "—" : formatShare(close.savingsRate, hidden)}
                 </dd>
+                {partial && <dd className="text-muted text-xs">só com o mês fechado</dd>}
                 {isMain && close.investedOfLeftover !== null && (
                   <dd className="text-muted text-xs">
                     {formatShare(close.investedOfLeftover, hidden)} da sobra virou aporte
