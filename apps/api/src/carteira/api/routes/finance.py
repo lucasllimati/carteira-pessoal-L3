@@ -1507,9 +1507,38 @@ class RuleSuggestionOut(BaseModel):
     count: int
 
 
+class PriceRiseOut(BaseModel):
+    pattern: str
+    category_id: uuid.UUID | None
+    usual: str
+    amount: str
+    every_months: int
+    month: str
+
+
+class RepeatedChargeOut(BaseModel):
+    pattern: str
+    category_id: uuid.UUID | None
+    amount: str
+    count: int
+    month: str
+    days: list[int]
+    refunded: int
+
+
+class YearFeesOut(BaseModel):
+    year: int
+    fees: str
+    iof: str
+    count: int
+
+
 class SuggestionsOut(BaseModel):
     recurring: list[RecurringOut]
     rules: list[RuleSuggestionOut]
+    price_rises: list[PriceRiseOut]
+    repeated: list[RepeatedChargeOut]
+    fees: YearFeesOut
 
 
 SuggestionsGate = Annotated[ReportGate, Depends(get_finance_suggestions_gate)]
@@ -1518,7 +1547,8 @@ SuggestionsGate = Annotated[ReportGate, Depends(get_finance_suggestions_gate)]
 @router.get("/suggestions")
 def suggestions(fin: Fin, gate: SuggestionsGate, today: Today) -> SuggestionsOut:
     """Gastos que voltam (para virar previsão ou recorrente) e textos repetidos sem regra
-    (para virar regra), pelo histórico. Só leitura; decifra até 25 meses: uma por pessoa de cada vez
+    (para virar regra), pelo histórico, e as cobranças para conferir: mais caras, repetidas e
+    as tarifas e o IOF do ano. Só leitura; decifra até 25 meses: uma por pessoa de cada vez
     e poucas no processo (trava própria, para abrir junto com a projeção)."""
     with _gate(gate, fin.user_id), _errors():
         result = suggestion_cases.suggestions(fin, today)
@@ -1541,6 +1571,35 @@ def suggestions(fin: Fin, gate: SuggestionsGate, today: Today) -> SuggestionsOut
             RuleSuggestionOut(pattern=s.pattern, category_id=s.category_id, count=s.count)
             for s in result.rules
         ],
+        price_rises=[
+            PriceRiseOut(
+                pattern=r.pattern,
+                category_id=r.category_id,
+                usual=f"{r.usual:.2f}",
+                amount=f"{r.amount:.2f}",
+                every_months=r.every,
+                month=str(r.month),
+            )
+            for r in result.price_rises
+        ],
+        repeated=[
+            RepeatedChargeOut(
+                pattern=r.pattern,
+                category_id=r.category_id,
+                amount=f"{r.amount:.2f}",
+                count=r.count,
+                month=str(r.month),
+                days=r.days,
+                refunded=r.refunded,
+            )
+            for r in result.repeated
+        ],
+        fees=YearFeesOut(
+            year=result.fees.year,
+            fees=f"{result.fees.fees:.2f}",
+            iof=f"{result.fees.iof:.2f}",
+            count=result.fees.count,
+        ),
     )
 
 

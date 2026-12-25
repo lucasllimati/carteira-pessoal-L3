@@ -5,6 +5,9 @@ anual duas vezes), fora das transferências, decifrando as descrições da próp
 Gastos que voltam só em reais (como as previsões); regras em qualquer moeda. O que uma
 previsão ou um recorrente de saída já cobre não volta como sugestão; a conta que o
 recorrente usaria é a da cobrança mais recente, e some se ela está arquivada.
+
+Da mesma leitura saem as cobranças para conferir (`domain.finance.charges`): as que ficaram
+mais caras, as repetidas e as tarifas e o IOF do ano, só em reais.
 """
 
 from dataclasses import dataclass, replace
@@ -15,6 +18,14 @@ from carteira.application.finance.categorize import rules
 from carteira.application.finance.context import DESCRIPTION, Finance
 from carteira.application.finance.forecasts import list_forecasts
 from carteira.domain.calendar import YearMonth
+from carteira.domain.finance.charges import (
+    PriceRise,
+    RepeatedCharge,
+    YearFees,
+    price_rises,
+    repeated_charges,
+    year_fees,
+)
 from carteira.domain.finance.forecast import Planned, Recurrence
 from carteira.domain.finance.rules import suggest_pattern
 from carteira.domain.finance.suggestions import (
@@ -35,6 +46,9 @@ HISTORY_MONTHS = 25
 class Suggestions:
     recurring: list[RecurringExpense]
     rules: list[RuleSuggestion]
+    price_rises: list[PriceRise]
+    repeated: list[RepeatedCharge]
+    fees: YearFees
 
 
 def _fixed(fin: Finance) -> list[Fixed]:
@@ -55,7 +69,7 @@ def suggestions(fin: Finance, today: date) -> Suggestions:
     current = YearMonth.from_date(today)
     accounts = fin.repo.accounts(fin.user_id)
     if not accounts:
-        return Suggestions([], [])
+        return Suggestions([], [], [], [], year_fees([], today.year))
     brl = {a.id for a in accounts if a.currency == Currency.BRL.value}
     rows = fin.repo.transactions(
         fin.user_id, start=current.shift(1 - HISTORY_MONTHS).first_day(), end=today
@@ -79,8 +93,10 @@ def suggestions(fin: Finance, today: date) -> Suggestions:
         for f in list_forecasts(fin)
     ]
     usable = {a.id for a in accounts if not a.is_archived}
+    in_brl = [s for s in seen if s.account_id in brl]
+    spending = [s for s in in_brl if s.category_id not in neutral]
     found = recurring_expenses(
-        [s for s in seen if s.account_id in brl and s.category_id not in neutral],
+        spending,
         current,
         planned,
         _fixed(fin),
@@ -90,4 +106,7 @@ def suggestions(fin: Finance, today: date) -> Suggestions:
             item if item.account_id in usable else replace(item, account_id=None) for item in found
         ],
         rules=rule_suggestions(seen, rules(fin)),
+        price_rises=price_rises(spending, current),
+        repeated=repeated_charges(spending, current),
+        fees=year_fees(in_brl, today.year),
     )
