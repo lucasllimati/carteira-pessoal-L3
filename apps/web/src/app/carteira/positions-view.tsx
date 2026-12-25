@@ -33,6 +33,7 @@ import { IssuesCard } from "./issues-card";
 import { RightsSection } from "./rights-section";
 import { SalesSection } from "./sales-section";
 import { BTN_SECONDARY } from "@/components/ui";
+import { Segmented } from "@/components/segmented";
 
 const SECONDARY = BTN_SECONDARY;
 const FIELD =
@@ -384,28 +385,5 @@ const VIEWS: { value: View; label: string }[] = [
 
 /** Troca entre as caixas por classe e o balanceamento (meta e preço teto). */
 function ViewSwitch({ value, onChange }: { value: View; onChange: (view: View) => void }) {
-  return (
-    <div
-      role="group"
-      aria-label="Visão das posições"
-      className="bg-mist inline-flex self-start rounded-full p-1 text-sm font-medium"
-    >
-      {VIEWS.map((option) => {
-        const selected = option.value === value;
-        return (
-          <button
-            key={option.value}
-            type="button"
-            aria-pressed={selected}
-            onClick={() => onChange(option.value)}
-            className={`focus-visible:outline-brand rounded-full px-4 py-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 ${
-              selected ? "bg-accent text-on-accent" : "text-muted hover:text-ink"
-            }`}
-          >
-            {option.label}
-          </button>
-        );
-      })}
-    </div>
-  );
+  return <Segmented label="Visão das posições" value={value} onChange={onChange} options={VIEWS} />;
 }

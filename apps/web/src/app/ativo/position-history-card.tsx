@@ -27,6 +27,7 @@ import {
   type QuantityMonth,
   type QuantityPeriod,
 } from "@/lib/position-history";
+import { Segmented } from "@/components/segmented";
 
 const TABLE_ROWS = 12;
 const CELL = "px-3 py-2";
@@ -153,30 +154,15 @@ function Series({
     <div className="flex flex-col gap-5">
       <StatRow stats={stats} />
 
-      <div
-        role="group"
-        aria-label="Período da quantidade"
-        className="bg-mist inline-flex self-start rounded-full p-1 text-sm"
-      >
-        {QUANTITY_PERIODS.map((option) => (
-          <button
-            key={option.value}
-            type="button"
-            aria-pressed={option.value === period}
-            onClick={() => {
-              setChosen(option.value);
-              setRowsShown(TABLE_ROWS);
-            }}
-            className={`focus-visible:outline-brand rounded-full px-3 py-1 focus-visible:outline-2 ${
-              option.value === period
-                ? "bg-accent text-on-accent font-semibold"
-                : "text-muted hover:text-ink"
-            }`}
-          >
-            {option.label}
-          </button>
-        ))}
-      </div>
+      <Segmented
+        label="Período da quantidade"
+        value={period}
+        onChange={(next) => {
+          setChosen(next);
+          setRowsShown(TABLE_ROWS);
+        }}
+        options={QUANTITY_PERIODS}
+      />
 
       <ColumnChart
         hidden={hidden}

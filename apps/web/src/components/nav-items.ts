@@ -150,6 +150,9 @@ export const GROUPS: { label: string | null; items: NavItem[] }[] = [
   },
 ];
 
+/** O menu de quem escolheu "só gastos": sem os investimentos nem a Visão geral deles. */
+export const SPENDING_GROUPS = GROUPS.filter((group) => group.label === "Dia a dia");
+
 /** Abas no topo das telas agrupadas; a primeira é a tela do item do menu. */
 export const SECTIONS: readonly (readonly Tab[])[] = [
   [
@@ -209,3 +212,11 @@ export const DESTINATIONS: readonly Tab[] = [
 // lista (que muda quando entra uma tela nova).
 export const MOBILE_LEFT: NavItem[] = [OVERVIEW, FINANCES];
 export const MOBILE_RIGHT: NavItem[] = [POSITIONS, MORE];
+
+/** Os itens da barra do celular (sem o "+" do meio): Finanças, Patrimônio, Agenda e Mais. */
+export function mobileBar(onlySpending: boolean): { left: NavItem[]; right: NavItem[] } {
+  if (!onlySpending) return { left: MOBILE_LEFT, right: MOBILE_RIGHT };
+  const daily = SPENDING_GROUPS.flatMap((group) => group.items);
+  const pick = (href: string) => daily.filter((item) => item.href === href);
+  return { left: [FINANCES, ...pick("/patrimonio")], right: [...pick("/agenda"), MORE] };
+}

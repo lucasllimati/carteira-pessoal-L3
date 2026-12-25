@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { DonutChart, sliceColor } from "@/components/charts/donut-chart";
-import { BTN_LINK } from "@/components/ui";
+import { CHIP, BTN_LINK } from "@/components/ui";
 import type { distribution, Dimension } from "@/lib/distribution";
 import type { CurrencyCode } from "@/lib/format";
 import { formatMoney } from "@/lib/format";
@@ -12,8 +12,6 @@ import type { TargetView } from "@/lib/target-compare";
 
 import { DistributionCompare } from "./distribution-compare";
 
-export const CHIP =
-  "border-line hover:border-muted focus-visible:outline-brand aria-pressed:bg-accent aria-pressed:text-on-accent aria-pressed:border-accent rounded-full border px-3 py-1.5 focus-visible:outline-2";
 const OTHER_KEY = "__outros__";
 
 /** Onde a pessoa completa o que falta em cada visão. */
@@ -77,7 +75,7 @@ export function DistributionPanel({
             type="button"
             aria-pressed={compare}
             onClick={() => setCompare(!compare)}
-            className={`${CHIP} text-sm`}
+            className={CHIP}
           >
             Comparar com a meta
           </button>

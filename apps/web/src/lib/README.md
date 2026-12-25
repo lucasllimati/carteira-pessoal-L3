@@ -166,6 +166,12 @@
 | `market.ts` | `formatIndicator`: indicador do mercado com a unidade e as casas do tipo (moeda até 4, índice em pontos, commodity 2, cripto sem casas). `changeSuffix`: "hoje" quando a cotação é do dia em Brasília; senão, a data do último pregão ("em 14/11"). |
 | `movers.ts` | `dayMovers`: quem mais mexeu no dinheiro hoje, pela variação em dinheiro da posição e não pelo % ("Hoje no mercado"). |
 | `movers.test.ts` | Testes de `dayMovers`. |
+| `menu-mode.ts` | "Só gastos": `onlySpending`, `setOnlySpending` (também abre em Finanças) e `useOnlySpending`; preferência por pessoa, só neste navegador. |
+| `menu-mode.test.ts` | Testes: desligado até pedir, uma escolha por pessoa, tela inicial junto. |
+| `profile-batch.ts` | `batchTargets`: dos ativos marcados, os que aceitam o campo do preenchimento em lote. |
+| `profile-batch.test.ts` | Testes de `batchTargets`. |
+| `tax-steps.ts` | `taxSteps`: o passo a passo do imposto no mês, lido da apuração (sem regra fiscal própria); `previousMonth`. |
+| `tax-steps.test.ts` | Testes: mês sem venda, guia a vencer, custo que falta e guia vencida. |
 | `market.test.ts` | Testes Vitest de `formatIndicator`. |
 | `alerts.ts` | `portfolioAlerts`: o que pede ação na visão geral, só na moeda escolhida (metas por classe, metas dos ativos, metas dos ativos que não somam 100%, custo a informar, acima do teto, lista abaixo do teto sem os ativos que já estão na carteira). `belowCeiling(positions)`: ativos no preço teto ou abaixo dele (o selo do menu). |
 | `rebalance-reminder.ts` | Lembrete de rebalancear: classes longe da meta (`offTarget`), revisão vencida (`reviewDue`) e os campos (`reminderInput`). |

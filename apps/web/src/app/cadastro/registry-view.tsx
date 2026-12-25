@@ -12,7 +12,7 @@ import { BTN_PRIMARY } from "@/components/ui";
 import { useAssetProfiles } from "@/components/use-asset-profiles";
 import type { CurrencyCode } from "@/lib/format";
 
-import { type Drafts, pendingDrafts, ProfileEditor } from "./profile-editor";
+import { type Drafts, pendingDrafts, savedDraft, ProfileEditor } from "./profile-editor";
 import { ProfileTable } from "./profile-table";
 import { Pulse } from "@/components/card";
 
@@ -109,6 +109,14 @@ export function RegistryView() {
         assetClass={null}
         hidden={hidden}
         onFix={open}
+        onFill={(targets, field, value) => {
+          const next: Drafts = { ...drafts };
+          for (const item of targets) {
+            next[item.ticker] = { ...(next[item.ticker] ?? savedDraft(item)), [field]: value };
+          }
+          setDrafts(next);
+          open();
+        }}
       />
 
       <Modal

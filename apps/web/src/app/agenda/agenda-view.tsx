@@ -1,14 +1,16 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 
 import { useDarfAttention } from "@/components/darf-attention";
 import { LoadError } from "@/components/load-error";
+import { Segmented } from "@/components/segmented";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { useResource } from "@/components/use-resource";
 import { getRebalanceReminder } from "@/lib/api";
-import type { AgendaGroup, AgendaItem } from "@/lib/agenda";
-import { buildAgenda, groupAgenda, isIncoming } from "@/lib/agenda";
+import type { AgendaGroup, AgendaItem, AgendaKind } from "@/lib/agenda";
+import { AGENDA_KIND_LABEL, buildAgenda, groupAgenda, isIncoming } from "@/lib/agenda";
 import { formatDate, formatMoney } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
 import { reviewDue } from "@/lib/rebalance-reminder";
@@ -44,12 +46,22 @@ function Content({ data, reload }: { data: AgendaData; reload: () => Promise<voi
   // O imposto já é calculado ao abrir o app: pedir de novo disputaria o mesmo cálculo.
   const darf = useDarfAttention();
   const reminder = useResource(getRebalanceReminder).state;
+  const [kind, setKind] = useState<AgendaKind | "all">("all");
   const today = todayIso();
   const agenda = buildAgenda(
     { ...data, darfs: darf ? [...darf.past, ...darf.upcoming] : [] },
     today,
     DAYS,
   );
+  // Só os tipos que existem viram filtro; se o tipo escolhido sumir, volta para tudo.
+  const kinds = (Object.keys(AGENDA_KIND_LABEL) as AgendaKind[]).filter((value) =>
+    agenda.upcoming.some((item) => item.kind === value),
+  );
+  const shownKind = kind !== "all" && kinds.includes(kind) ? kind : "all";
+  const upcoming =
+    shownKind === "all"
+      ? agenda.upcoming
+      : agenda.upcoming.filter((item) => item.kind === shownKind);
 
   return (
     <div className="flex flex-col gap-5">
@@ -86,6 +98,17 @@ function Content({ data, reload }: { data: AgendaData; reload: () => Promise<voi
         <h2 id="agenda-proximos" className="font-display text-lg font-semibold">
           Próximos {DAYS} dias
         </h2>
+        {kinds.length > 1 && (
+          <Segmented
+            label="Tipo de compromisso"
+            value={shownKind}
+            onChange={setKind}
+            options={[
+              { value: "all", label: "Tudo" },
+              ...kinds.map((value) => ({ value, label: AGENDA_KIND_LABEL[value] })),
+            ]}
+          />
+        )}
         {agenda.upcoming.length === 0 ? (
           <p className="text-muted text-sm">
             Nada com data por aqui. Cadastre um cartão em{" "}
@@ -99,7 +122,7 @@ function Content({ data, reload }: { data: AgendaData; reload: () => Promise<voi
             .
           </p>
         ) : (
-          groupAgenda(agenda.upcoming, today).map((group) => (
+          groupAgenda(upcoming, today).map((group) => (
             <Group key={group.key} group={group} hidden={hidden} />
           ))
         )}

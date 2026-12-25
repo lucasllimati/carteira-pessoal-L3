@@ -6,7 +6,10 @@ import type { AssetClass, AssetProfile, Position } from "@/lib/api";
 import { CLASS_LABEL } from "@/lib/classes";
 import type { CurrencyCode } from "@/lib/format";
 import { formatMoney } from "@/lib/format";
+import type { BatchField } from "@/lib/profile-batch";
 import { profileRows, type TableSort } from "@/lib/profile-table";
+
+import { BatchFill } from "./batch-fill";
 
 const FIELD =
   "border-line bg-bg focus-visible:outline-brand rounded-full border px-3 py-1.5 text-sm focus-visible:outline-2";
@@ -46,6 +49,7 @@ export function ProfileTable({
   assetClass,
   hidden,
   onFix,
+  onFill,
 }: {
   positions: Position[];
   profiles: AssetProfile[];
@@ -54,10 +58,12 @@ export function ProfileTable({
   assetClass: AssetClass | null;
   hidden: boolean;
   onFix: (ticker: string) => void;
+  onFill: (targets: AssetProfile[], field: BatchField, value: string) => void;
 }) {
   const [search, setSearch] = useState("");
   const [onlyMissing, setOnlyMissing] = useState(false);
   const [sort, setSort] = useState<TableSort>("valor");
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const titleId = useId();
   const rows = profileRows({
     positions,
@@ -119,6 +125,17 @@ export function ProfileTable({
           </select>
         </label>
       </div>
+      {selected.size > 0 && (
+        <BatchFill
+          profiles={profiles}
+          selected={selected}
+          onApply={(targets, field, value) => {
+            onFill(targets, field, value);
+            setSelected(new Set());
+          }}
+          onClear={() => setSelected(new Set())}
+        />
+      )}
       {rows.length === 0 ? (
         <p className="text-muted mt-4 text-sm">
           {onlyMissing ? "Nada faltando com estes filtros." : "Nenhum ativo com estes filtros."}
@@ -133,7 +150,18 @@ export function ProfileTable({
             <thead className="text-muted text-xs">
               <tr className="border-line border-b">
                 <th scope="col" className="py-2 pr-3 font-medium">
-                  Ativo
+                  <label className="flex min-h-6 items-center gap-2.5">
+                    <input
+                      type="checkbox"
+                      aria-label="Marcar todos os ativos da lista"
+                      checked={rows.every((row) => selected.has(row.ticker))}
+                      onChange={(event) =>
+                        setSelected(new Set(event.target.checked ? rows.map((r) => r.ticker) : []))
+                      }
+                      className="accent-brand size-4"
+                    />
+                    Ativo
+                  </label>
                 </th>
                 <th scope="col" className="py-2 pr-3 text-right font-medium">
                   Valor aplicado (custo)
@@ -165,10 +193,26 @@ export function ProfileTable({
               {rows.map((row) => (
                 <tr key={row.ticker} className="align-top">
                   <th scope="row" className="py-2 pr-3 font-semibold">
-                    {row.ticker}
-                    <span className="text-muted block text-xs font-normal">
-                      {CLASS_LABEL[row.assetClass]}
-                    </span>
+                    <label className="flex items-start gap-2.5">
+                      <input
+                        type="checkbox"
+                        aria-label={`Marcar ${row.ticker}`}
+                        checked={selected.has(row.ticker)}
+                        onChange={(event) => {
+                          const next = new Set(selected);
+                          if (event.target.checked) next.add(row.ticker);
+                          else next.delete(row.ticker);
+                          setSelected(next);
+                        }}
+                        className="accent-brand mt-0.5 size-4 shrink-0"
+                      />
+                      <span>
+                        {row.ticker}
+                        <span className="text-muted block text-xs font-normal">
+                          {CLASS_LABEL[row.assetClass]}
+                        </span>
+                      </span>
+                    </label>
                   </th>
                   <td className="py-2 pr-3 text-right tabular-nums">
                     {formatMoney(row.amount, currency, hidden)}

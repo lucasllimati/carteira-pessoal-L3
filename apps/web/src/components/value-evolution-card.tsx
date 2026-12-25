@@ -30,6 +30,7 @@ import {
 } from "@/lib/format";
 import { Pulse } from "@/components/card";
 import { CARD } from "./ui";
+import { Segmented } from "./segmented";
 
 type View = "value" | "gain";
 const VIEWS: { value: View; label: string }[] = [
@@ -94,48 +95,8 @@ export function EvolutionCard({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <div
-            role="group"
-            aria-label="Visão"
-            className="bg-mist inline-flex rounded-full p-1 text-sm"
-          >
-            {VIEWS.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                aria-pressed={option.value === view}
-                onClick={() => setView(option.value)}
-                className={`focus-visible:outline-brand rounded-full px-3 py-1 focus-visible:outline-2 ${
-                  option.value === view
-                    ? "bg-accent text-on-accent font-semibold"
-                    : "text-muted hover:text-ink"
-                }`}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
-          <div
-            role="group"
-            aria-label="Período"
-            className="bg-mist inline-flex rounded-full p-1 text-sm"
-          >
-            {PERIODS.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                aria-pressed={option.value === period}
-                onClick={() => setPeriod(option.value)}
-                className={`focus-visible:outline-brand rounded-full px-3 py-1 focus-visible:outline-2 ${
-                  option.value === period
-                    ? "bg-accent text-on-accent font-semibold"
-                    : "text-muted hover:text-ink"
-                }`}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
+          <Segmented label="Visão" value={view} onChange={setView} options={VIEWS} />
+          <Segmented label="Período" value={period} onChange={setPeriod} options={PERIODS} />
         </div>
       </div>
       {state.kind === "loading" && (

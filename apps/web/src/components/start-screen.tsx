@@ -12,6 +12,8 @@ import {
   type StartScreen,
 } from "@/lib/start-screen";
 
+import { setOnlySpending, useOnlySpending } from "@/lib/menu-mode";
+
 import { usePortfolio } from "./portfolio-provider";
 import { CARD, CARD_TITLE, SUBTITLE } from "./ui";
 
@@ -57,6 +59,7 @@ export function StartScreenPicker() {
 
 function Picker({ email }: { email: string }) {
   const [chosen, setChosen] = useState<StartScreen>(() => startScreen(email));
+  const spending = useOnlySpending(email);
   const id = useId();
   return (
     <section aria-labelledby={`${id}-title`} className={CARD}>
@@ -97,6 +100,24 @@ function Picker({ email }: { email: string }) {
           </label>
         ))}
       </fieldset>
+      <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm">
+        <input
+          type="checkbox"
+          checked={spending}
+          onChange={(event) => {
+            setOnlySpending(email, event.target.checked);
+            setChosen(startScreen(email));
+          }}
+          className="accent-brand mt-0.5 size-4 shrink-0"
+        />
+        <span>
+          <span className="block font-medium">Só quero cuidar dos gastos</span>
+          <span className="text-muted block text-xs">
+            O menu fica só com o dia a dia e o app abre em Finanças. Nada é apagado, e &quot;Ir
+            para…&quot; continua achando os investimentos.
+          </span>
+        </span>
+      </label>
     </section>
   );
 }

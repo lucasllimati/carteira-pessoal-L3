@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 
+import type { Account } from "@/lib/api";
+import { useOnlySpending } from "@/lib/menu-mode";
 import { currentDestination, isActive, isEntryActive } from "@/lib/navigation";
 
 import { AuthScreen } from "./auth-screen";
@@ -21,9 +23,9 @@ import {
   DESTINATIONS,
   GLOSSARY,
   GROUPS,
-  MOBILE_LEFT,
-  MOBILE_RIGHT,
+  mobileBar,
   PORTFOLIOS,
+  SPENDING_GROUPS,
   type NavItem,
 } from "./nav-items";
 import { usePortfolio } from "./portfolio-provider";
@@ -102,7 +104,7 @@ const PUBLIC_PATHS = new Set(["/redefinir-senha"]);
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { hidden, toggleHidden, session, signOut, offline, activePortfolioId } = usePortfolio();
+  const { session } = usePortfolio();
 
   // Página pública: o link de redefinição de senha abre sem sessão (e sem a moldura).
   if (PUBLIC_PATHS.has(pathname)) return <>{children}</>;
@@ -121,7 +123,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (session.kind === "anonymous") return <AuthScreen />;
   if (session.kind === "needs-two-factor") return <SecondStepGate />;
 
-  const email = session.account.email;
+  return <Frame account={session.account}>{children}</Frame>;
+}
+
+/** A moldura de quem entrou: menu, cabeçalho e a barra do celular. */
+function Frame({ account, children }: { account: Account; children: React.ReactNode }) {
+  const pathname = usePathname();
+  const { hidden, toggleHidden, signOut, offline, activePortfolioId } = usePortfolio();
+  const email = account.email;
+  const onlySpending = useOnlySpending(email);
+  const groups = onlySpending ? SPENDING_GROUPS : GROUPS;
+  const bar = mobileBar(onlySpending);
+  const home = onlySpending ? "/financas" : "/";
   const current = currentDestination(pathname, DESTINATIONS);
 
   return (
@@ -139,14 +152,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           className="sticky top-0 hidden h-screen w-56 shrink-0 flex-col px-3 py-6 lg:flex print:hidden [@media(max-height:900px)]:py-3"
         >
           <Link
-            href="/"
+            href={home}
             className="mb-8 px-2 [@media(max-height:900px)]:mb-3"
-            aria-label="Carteira: visão geral"
+            aria-label="Carteira: início"
           >
             <Wordmark />
           </Link>
           <nav aria-label="Principal" className="flex flex-1 flex-col overflow-y-auto">
-            {GROUPS.map((group) => (
+            {groups.map((group) => (
               <div key={group.label ?? "principal"} className="flex flex-col gap-0.5">
                 {group.label && (
                   <p className="text-muted mt-6 mb-1.5 px-3 text-xs [@media(max-height:800px)]:mt-2 [@media(max-height:900px)]:mt-3 [@media(max-height:900px)]:mb-0.5">
@@ -192,7 +205,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="bg-bg/85 sticky top-0 z-20 flex w-full max-w-[1600px] items-center justify-between gap-3 px-4 py-3 backdrop-blur sm:px-6 lg:px-8 lg:pt-6 print:hidden">
-            <Link href="/" className="hidden sm:block lg:hidden" aria-label="Carteira: visão geral">
+            <Link href={home} className="hidden sm:block lg:hidden" aria-label="Carteira: início">
               <BrandMark className="size-8" />
             </Link>
             <p className="font-display min-w-0 flex-1 truncate text-lg font-semibold sm:text-xl lg:text-2xl">
@@ -230,7 +243,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           )}
           {/* Fora do `main` (que remonta ao trocar de carteira): a conta é a mesma. */}
           {!isActive(pathname, ACCOUNT.href) && (
-            <SecurityNotice email={email} twoFactor={session.account.two_factor} />
+            <SecurityNotice email={email} twoFactor={account.two_factor} />
           )}
           <IdleSignOut email={email} />
 
@@ -251,11 +264,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           aria-label="Principal"
           className="border-line bg-surface/95 fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden print:hidden"
         >
-          {MOBILE_LEFT.map((item) => (
+          {bar.left.map((item) => (
             <MobileLink key={item.href} item={item} pathname={pathname} />
           ))}
           <AddButton />
-          {MOBILE_RIGHT.map((item) => (
+          {bar.right.map((item) => (
             <MobileLink key={item.href} item={item} pathname={pathname} />
           ))}
         </nav>

@@ -31,6 +31,7 @@ import { whenFree } from "@/lib/when-free";
 import { BoxPositions } from "./box-positions";
 import { HoldingRows } from "./holding-rows";
 import { PriceChanges } from "./price-changes";
+import { Segmented } from "@/components/segmented";
 
 /** Variações e pontos do gráfico pequeno, só com as cotações ligadas. */
 function usePriceTrends(currency: CurrencyCode, days: TrendDays, quotes: boolean) {
@@ -157,27 +158,14 @@ export function ClassBoxes({
           </span>
         </p>
         {showMarket && (
-          <div
-            role="group"
-            aria-label="Período do gráfico de preço"
-            className="bg-mist inline-flex rounded-full p-1 text-sm font-medium"
-          >
-            {TREND_PERIODS.map((period) => (
-              <button
-                key={period.days}
-                type="button"
-                aria-pressed={days === period.days}
-                onClick={() => setDays(period.days)}
-                className={`focus-visible:outline-brand rounded-full px-3 py-1.5 focus-visible:outline-2 ${
-                  days === period.days
-                    ? "bg-surface text-ink shadow-sm"
-                    : "text-muted hover:text-ink"
-                }`}
-              >
-                {period.label}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            label="Período do gráfico de preço"
+            value={String(days)}
+            onChange={(next) =>
+              setDays(TREND_PERIODS.find((p) => String(p.days) === next)?.days ?? days)
+            }
+            options={TREND_PERIODS.map((p) => ({ value: String(p.days), label: p.label }))}
+          />
         )}
       </div>
       {failed && (

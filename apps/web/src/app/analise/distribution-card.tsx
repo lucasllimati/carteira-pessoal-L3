@@ -19,7 +19,8 @@ import {
 import type { CurrencyCode } from "@/lib/format";
 import { targetView } from "@/lib/target-compare";
 
-import { CHIP, DistributionPanel } from "./distribution-panel";
+import { DistributionPanel } from "./distribution-panel";
+import { CHIP } from "@/components/ui";
 
 /** Visões que não dependem do cadastro dos ativos: aparecem sem esperar por ele. */
 const WITHOUT_PROFILE: Dimension[] = ["classe", "corretora", "ativo"];

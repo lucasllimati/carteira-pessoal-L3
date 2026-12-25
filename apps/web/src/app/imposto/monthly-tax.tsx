@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { CheckTag, CostGapNotice } from "./cost-gap-notice";
 import { DarfPaymentSummary, DarfPayButton } from "./darf-payment";
+import { TaxStepsCard } from "./tax-steps-card";
 
 import { MoneyInput } from "@/components/number-input";
 import { CopyButton } from "@/components/copy-button";
@@ -65,6 +66,7 @@ export function MonthlyTaxPanel({
     <div className="flex flex-col gap-6">
       <Story text={taxStory(data.months, data.today, hidden)} />
       <CostGapNotice gaps={data.cost_gaps} />
+      <TaxStepsCard data={data} />
       <div className="grid gap-6 lg:grid-cols-12">
         <ThermometerCard data={data} hidden={hidden} now={now} />
         <DarfCard months={data.months} today={data.today} hidden={hidden} onChanged={onChanged} />

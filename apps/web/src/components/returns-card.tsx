@@ -33,6 +33,7 @@ import {
   type YearRow,
 } from "@/lib/returns";
 import { CARD } from "./ui";
+import { Segmented } from "./segmented";
 
 // Cor fixa por série (skill dataviz): a carteira no verde da marca, os índices na
 // paleta categórica validada.
@@ -116,78 +117,36 @@ export function ReturnsCard({
           </p>
         </div>
         {ticker === null && currency === "BRL" && hasDollars && (
-          <div
-            role="group"
-            aria-label="O que entra na rentabilidade"
-            className="bg-mist inline-flex rounded-full p-1 text-sm"
-          >
-            {[
-              { only: false, label: "Reais + dólar" },
-              { only: true, label: "Só em reais" },
-            ].map((option) => (
-              <button
-                key={option.label}
-                type="button"
-                aria-pressed={onlyReais === option.only}
-                onClick={() => setOnlyReais(option.only)}
-                className={`focus-visible:outline-brand rounded-full px-3 py-1 focus-visible:outline-2 ${
-                  onlyReais === option.only
-                    ? "bg-accent text-on-accent font-semibold"
-                    : "text-muted hover:text-ink"
-                }`}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            label="O que entra na rentabilidade"
+            value={onlyReais ? "reais" : "all"}
+            onChange={(next) => setOnlyReais(next === "reais")}
+            options={[
+              { value: "all", label: "Reais + dólar" },
+              { value: "reais", label: "Só em reais" },
+            ]}
+          />
         )}
         {ticker === null && (
-          <div
-            role="group"
-            aria-label="O que a rentabilidade soma"
-            className="bg-mist inline-flex rounded-full p-1 text-sm"
-          >
-            {[
-              { on: false, label: "Bolsa" },
-              { on: true, label: "Bolsa + renda fixa" },
-            ].map((option) => (
-              <button
-                key={option.label}
-                type="button"
-                aria-pressed={fixedIncome === option.on}
-                onClick={() => setFixedIncome(option.on)}
-                className={`focus-visible:outline-brand rounded-full px-3 py-1 focus-visible:outline-2 ${
-                  fixedIncome === option.on
-                    ? "bg-accent text-on-accent font-semibold"
-                    : "text-muted hover:text-ink"
-                }`}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            label="O que a rentabilidade soma"
+            value={fixedIncome ? "both" : "stocks"}
+            onChange={(next) => setFixedIncome(next === "both")}
+            options={[
+              { value: "stocks", label: "Bolsa" },
+              { value: "both", label: "Bolsa + renda fixa" },
+            ]}
+          />
         )}
-        <div
-          role="group"
-          aria-label="Período da rentabilidade"
-          className="bg-mist inline-flex rounded-full p-1 text-sm"
-        >
-          {(Object.keys(PERIOD_LABEL) as ReturnsPeriod[]).map((value) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={period === value}
-              onClick={() => setPeriod(value)}
-              className={`focus-visible:outline-brand rounded-full px-3 py-1 focus-visible:outline-2 ${
-                period === value
-                  ? "bg-accent text-on-accent font-semibold"
-                  : "text-muted hover:text-ink"
-              }`}
-            >
-              {PERIOD_LABEL[value]}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label="Período da rentabilidade"
+          value={period}
+          onChange={setPeriod}
+          options={(Object.keys(PERIOD_LABEL) as ReturnsPeriod[]).map((value) => ({
+            value,
+            label: PERIOD_LABEL[value],
+          }))}
+        />
       </div>
       {quotes ? (
         <ReturnsBody
