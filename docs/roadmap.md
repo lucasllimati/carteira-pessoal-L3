@@ -9,7 +9,6 @@ Os códigos D, T, R e O são da [revisão de 2026-12-23](plans/2026-12-23-revisa
 | Item | O que muda |
 | --- | --- |
 | D11 Renda fixa | "Saldo de DD/MM" no total e valor líquido pela curva |
-| D12 Proventos | Projeção em faixa, com as cotas de hoje |
 | D19 e O7 Amortização | Evento novo no ledger; separado, por mudar a base dos cálculos |
 
 ## P2: telas

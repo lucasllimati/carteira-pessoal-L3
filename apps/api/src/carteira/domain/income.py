@@ -254,14 +254,18 @@ def income_outlook(
     *,
     estimated: Iterable[IncomeEvent] = (),
     announced: Iterable[IncomeEvent] = (),
+    repeat: Iterable[IncomeEvent] | None = None,
 ) -> dict[Currency, list[OutlookMonth]]:
     """Os próximos 12 meses, a partir do que vem, em três partes separadas: o **real**
     registrado (`events`, manual ou do arquivo), o **estimado** pela posição na data com
     (`estimated`) e o **anunciado** com a data com por vir (`announced`, pela quantidade
     de hoje). O esperado é, para cada ativo **ainda na carteira**, o maior entre a soma
     das três partes no mês e o que ele pagou no mesmo mês do calendário no último ano
-    (real ou estimado). É uma referência ("se repetir"), não uma promessa: não considera
-    compras, vendas futuras nem mudança de política de distribuição."""
+    (real ou estimado). `repeat` é esse último ano já pelas cotas de hoje
+    (`income_shares.at_today_shares`); sem ele, vale o recebido. É uma referência ("se
+    repetir"), não uma promessa: não considera compras, vendas futuras nem mudança de
+    política de distribuição. A soma das três partes é a ponta de baixo da faixa e o
+    esperado, a de cima."""
     events, estimated = list(events), list(estimated)
     first = YearMonth.from_date(today).next()
     months = [first.shift(i) for i in range(_WINDOW_MONTHS)]
@@ -275,6 +279,7 @@ def income_outlook(
     repeated: dict[tuple[Currency, str, int], Decimal] = defaultdict(Decimal)
     for item in [*events, *estimated]:
         currencies.add(item.amount.currency)
+    for item in [*events, *estimated] if repeat is None else repeat:
         if year_ago < item.pay_date <= today and item.ticker in held:
             month = YearMonth.from_date(item.pay_date).month
             repeated[(item.amount.currency, item.ticker, month)] += item.amount.amount

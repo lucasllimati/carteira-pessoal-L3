@@ -34,9 +34,9 @@ function columnText(m: api.IncomeOutlookMonth, money: (value: string) => string)
 }
 
 /**
- * O que vem pela frente: a agenda (pagamentos já registrados com data futura) e a
- * referência dos próximos 12 meses "se repetir" o último ano nos ativos que continuam na
- * carteira. O esperado se abre em lançado (real), estimado (data com que passou),
+ * O que vem pela frente: a agenda (pagamentos já registrados com data futura) e a faixa dos
+ * próximos 12 meses: do que já está confirmado até "se repetir" o último ano, pelas cotas de
+ * hoje, nos ativos que continuam na carteira. A ponta de cima se abre em lançado (real), estimado (data com que passou),
  * anunciado (data com por vir, pela quantidade de hoje) e o que vem só da repetição.
  * Oculto: sem valores e sem gráfico.
  */
@@ -68,10 +68,8 @@ export function OutlookCard({
   const total = sumMoney(months.map((m) => m.expected));
   const stats = amountStats(months.map((m) => ({ key: m.month, amount: m.expected })));
   const parts = outlookParts(months);
-  const repeated = subtractMoney(
-    total,
-    sumMoney([parts.recorded, parts.estimated, parts.announced]),
-  );
+  const confirmed = sumMoney([parts.recorded, parts.estimated, parts.announced]);
+  const repeated = subtractMoney(total, confirmed);
   const money = (value: string) => formatMoney(value, currency, hidden);
   return (
     <section aria-labelledby="proventos-pela-frente" className={CARD}>
@@ -80,15 +78,15 @@ export function OutlookCard({
           O que vem pela frente
         </h2>
         <p className={reference ? "text-muted text-sm" : "hidden"}>
-          Próximos 12 meses: o que já está lançado, estimado ou anunciado na B3, ou o que os ativos
-          que você ainda tem pagaram no último ano, quando for maior. É uma referência, não uma
-          promessa.
+          Próximos 12 meses. O menor valor é o que já está lançado, estimado ou anunciado na B3. O
+          maior soma o que os seus ativos pagaram por cota no último ano, vezes as cotas de hoje. É
+          uma referência, não uma promessa.
         </p>
       </div>
       {reference && (
         <>
           <p className="font-display text-2xl font-semibold tabular-nums">
-            {formatMoney(total, currency, hidden)}
+            {confirmed === total ? money(total) : `${money(confirmed)} a ${money(total)}`}
             <span className="text-muted text-sm font-normal"> em 12 meses</span>
           </p>
           {hidden ? (
@@ -101,7 +99,7 @@ export function OutlookCard({
                     {
                       label: "Média por mês",
                       value: money(divideMoney(total, months.length)),
-                      note: "esperado nos 12 meses",
+                      note: "se o último ano se repetir",
                     },
                     {
                       label: "Melhor mês",
@@ -117,7 +115,7 @@ export function OutlookCard({
                 />
               )}
               <div className="flex flex-col gap-2">
-                <h3 className="text-sm font-semibold">De onde vem o esperado</h3>
+                <h3 className="text-sm font-semibold">De onde vem o maior valor</h3>
                 <StatRow
                   stats={[
                     {
@@ -138,7 +136,7 @@ export function OutlookCard({
                     {
                       label: "Repetição do último ano",
                       value: money(repeated),
-                      note: "o que ainda não foi anunciado",
+                      note: "por cota, com as cotas de hoje",
                     },
                   ]}
                 />

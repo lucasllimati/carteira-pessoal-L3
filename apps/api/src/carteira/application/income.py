@@ -131,6 +131,8 @@ class TickerIncome:
     currency: Currency
     last_12_months: Money
     total: Money
+    # Os 12 meses fechados pelas cotas de hoje, só o que se repete: base do DY e do YoC.
+    current_12_months: Money
     yield_on_cost: Decimal | None
     # Com códigos agrupados (ADR 0029): quanto cada um pagou, o principal primeiro.
     parts: tuple[CodePart, ...] = ()
@@ -172,13 +174,17 @@ def income_overview(
     estimated: Sequence[IncomeEvent] = (),
     announced: Sequence[IncomeEvent] = (),
     groups: Mapping[str, str] | None = None,
+    rescaled: Sequence[IncomeEvent] | None = None,
 ) -> IncomeOverview:
     """Indicadores por moeda, série mensal do primeiro provento até hoje e ranking, com os
     proventos registrados (real e estimado). Os anunciados com a data com por vir entram
     só na projeção, separados do real e do estimado. `groups` (código → principal, ADR
     0029): no ranking, o direito ou recibo conta com o principal, com o detalhe em
-    `parts`; o yield on cost é o do grupo sobre o custo do principal."""
+    `parts`; o yield on cost é o do grupo sobre o custo do principal. `rescaled`: os
+    proventos pelas cotas de hoje (`at_today_shares`), base do yield on cost e da projeção;
+    sem ele, vale o recebido."""
     events = [*recorded, *estimated]
+    current_events = events if rescaled is None else rescaled
     current = YearMonth.from_date(today)
     by_month = income_by_month(events)
     months: list[MonthIncome] = []
@@ -198,6 +204,9 @@ def income_overview(
     parts = income_parts(received, mapping)
     joined = grouped(received, mapping)
     trailing = income_by_ticker(joined, since=window_start(today), before=window_end(today))
+    today_shares = income_by_ticker(
+        grouped(current_events, mapping), since=window_start(today), before=window_end(today)
+    )
     totals = income_by_ticker(joined)
     tickers = [
         TickerIncome(
@@ -205,14 +214,17 @@ def income_overview(
             currency=currency,
             last_12_months=trailing.get((ticker, currency), Money.zero(currency)),
             total=total,
-            yield_on_cost=_yield(trailing.get((ticker, currency)), cost_by_ticker.get(ticker)),
+            current_12_months=today_shares.get((ticker, currency), Money.zero(currency)),
+            yield_on_cost=_yield(today_shares.get((ticker, currency)), cost_by_ticker.get(ticker)),
             parts=tuple(parts.get((ticker, currency), ())),
         )
         for (ticker, currency), total in totals.items()
     ]
     tickers.sort(key=lambda item: (item.last_12_months.amount, item.total.amount), reverse=True)
     held = {ticker for ticker, cost in cost_by_ticker.items() if cost.amount > 0}
-    outlook = income_outlook(recorded, held, today, estimated=estimated, announced=announced)
+    outlook = income_outlook(
+        recorded, held, today, estimated=estimated, announced=announced, repeat=current_events
+    )
     summaries = income_summary(recorded, today, estimated=estimated)
     return IncomeOverview(summaries, months, tickers, outlook)
 

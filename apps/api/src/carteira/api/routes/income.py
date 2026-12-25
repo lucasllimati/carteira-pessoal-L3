@@ -73,6 +73,7 @@ from carteira.domain.errors import DomainError
 from carteira.domain.income import IncomeEvent, IncomeKind
 from carteira.domain.income_auto import AnnouncementProvider
 from carteira.domain.income_check import CheckItem
+from carteira.domain.income_shares import at_today_shares
 from carteira.domain.market import DividendHistoryProvider, PaymentDateProvider
 from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.profile import MAX_SECTOR
@@ -209,6 +210,8 @@ class TickerIncomeOut(BaseModel):
     currency: str
     last_12_months: str
     total: str
+    # Os mesmos 12 meses pelas cotas de hoje, só o que se repete (base do DY e do YoC).
+    current_12_months: str
     yield_on_cost: str | None
     # Direitos e recibos agrupados no principal (ADR 0029): quanto cada código pagou.
     parts: list[CodePartOut] = []
@@ -474,7 +477,8 @@ def build_overview(
     do dono (`routes/shares.py`)."""
     try:
         views = income_cases.list_income(income_repo, repo, user_id)
-        state = load_portfolio(repo, user_id).state
+        loaded = load_portfolio(repo, user_id)
+        state = loaded.state
         costs = {ticker: position.total_cost for ticker, position in state.positions.items()}
         quantities = {ticker: position.quantity for ticker, position in state.positions.items()}
         announced = auto_cases.list_announced(income_repo, user_id, quantities, today=today)
@@ -486,6 +490,7 @@ def build_overview(
             estimated=[view.event for view in views if view.origin == "auto"],
             announced=[item.event for item in announced if item.event is not None],
             groups=income_groups(group_repo, user_id, codes),
+            rescaled=at_today_shares([view.event for view in views], loaded.entries, quantities),
         )
     except (DomainError, ArithmeticError):
         # Dado antigo fora das regras atuais não pode travar a tela inteira com um 500.
@@ -520,6 +525,7 @@ def build_overview(
                 currency=t.currency,
                 last_12_months=money_out(t.last_12_months),
                 total=money_out(t.total),
+                current_12_months=money_out(t.current_12_months),
                 yield_on_cost=pct_out(t.yield_on_cost),
                 parts=_parts_out(t.parts),
             )
