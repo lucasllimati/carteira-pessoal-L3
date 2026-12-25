@@ -171,7 +171,12 @@ export function TickerChange({
           Voltar para a lista
         </button>
         <RevealGate hidden={hidden}>
-          <TradeForm trade={editing} onSaved={onFixed} onDeleted={onFixed} />
+          <TradeForm
+            trade={editing}
+            trades={trades.state.kind === "ready" ? trades.state.data : undefined}
+            onSaved={onFixed}
+            onDeleted={onFixed}
+          />
         </RevealGate>
       </div>
     );
