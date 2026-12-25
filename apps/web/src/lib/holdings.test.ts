@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import type { Holding } from "./api";
-import { balanceDates, netToday, staleHoldings } from "./holdings";
+import {
+  balanceDates,
+  entryDeleteQuestion,
+  holdingDeleteQuestion,
+  netToday,
+  staleHoldings,
+} from "./holdings";
 
 function holding(changes: Partial<Holding>): Holding {
   return {
@@ -75,5 +81,21 @@ describe("netToday", () => {
       total: 3,
     });
     expect(netToday([holding({})])).toBeNull();
+  });
+});
+
+describe("perguntas antes de excluir", () => {
+  it("diz que o que veio do extrato não volta sozinho", () => {
+    expect(entryDeleteQuestion(true)).toContain("não traz de volta");
+    expect(entryDeleteQuestion(false)).toBe("Excluir este movimento?");
+  });
+
+  it("no investimento, avisa dos saldos informados ou que não tem volta", () => {
+    expect(holdingDeleteQuestion(holding({ name: "CDB X", imported: true }))).toMatch(
+      /^Excluir CDB X e todos os movimentos\? Os saldos que você informou se perdem\..*Trazer de volta/,
+    );
+    expect(holdingDeleteQuestion(holding({ name: "CDB X", imported: false }))).toBe(
+      "Excluir CDB X e todos os movimentos? Isto não pode ser desfeito.",
+    );
   });
 });

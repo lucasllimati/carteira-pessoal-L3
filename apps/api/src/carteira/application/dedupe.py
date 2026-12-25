@@ -23,6 +23,7 @@ from carteira.domain.ledger import CorporateEvent, Trade
 from carteira.domain.portfolio.rights import RightsMove
 
 MAX_OCCURRENCES = 1000
+MAX_FILE_OCCURRENCES = 50_000  # um arquivo pode repetir a mesma linha até o teto de linhas
 _BATCH = 50
 _SPARE = 5
 
@@ -91,6 +92,18 @@ def holding_entry_fields(holding_id: uuid.UUID, entry: HoldingEntry) -> tuple[st
     )
 
 
+def statement_line_fields(source_ref: str, entry: HoldingEntry) -> tuple[str, ...]:
+    """A linha do extrato pelo produto, não pelo investimento: apagado e criado de novo, ele
+    tem outro id, e a linha que a pessoa excluiu tem de seguir reconhecida."""
+    return (
+        "holding-line",
+        source_ref,
+        entry.entry_date.isoformat(),
+        entry.kind.value,
+        normalized(entry.amount.amount),
+    )
+
+
 def key_for(fields: tuple[str, ...], occurrence: int) -> str:
     payload = "|".join((*fields, str(occurrence)))
     return hashlib.sha256(payload.encode()).hexdigest()
@@ -113,6 +126,22 @@ def keys_in_order(items: Iterable[tuple[str, ...]]) -> list[str]:
         seen[fields] += 1
         keys.append(key_for(fields, seen[fields]))
     return keys
+
+
+class Occurrences:
+    """De chave para ocorrência (1, 2...) de campos iguais, sem refazer a conta a cada uma."""
+
+    def __init__(self) -> None:
+        self._known: dict[tuple[str, ...], dict[str, int]] = {}
+
+    def of(self, fields: tuple[str, ...], key: str) -> int:
+        found = self._known.setdefault(fields, {})
+        while key not in found:
+            number = len(found) + 1
+            if number > MAX_FILE_OCCURRENCES:
+                raise TooManyDuplicatesError("Há lançamentos idênticos demais nesta data.")
+            found[key_for(fields, number)] = number
+        return found[key]
 
 
 def first_free_key(fields: tuple[str, ...], taken: Callable[[list[str]], set[str]]) -> str:

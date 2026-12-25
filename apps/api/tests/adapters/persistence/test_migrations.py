@@ -540,11 +540,11 @@ def _exclusion(connection: Connection, user_id: object, portfolio_id: object, ki
     )
 
 
-def test_an_exclusion_is_a_trade_an_income_or_an_event(engine: Engine) -> None:
-    """0063: `import_exclusions.kind` aceita evento e segue recusando o resto."""
+def test_an_exclusion_has_a_known_kind(engine: Engine) -> None:
+    """0063 e 0075: `import_exclusions.kind` aceita evento e renda fixa e recusa o resto."""
     with engine.begin() as connection:
         user_id, main, _ = _two_portfolios(connection, "exclusao-tipos@exemplo.com")
-        for kind in ("trade", "income", "event"):
+        for kind in ("trade", "income", "event", "fixed"):
             _exclusion(connection, user_id, main, kind)
 
     with pytest.raises(IntegrityError), engine.begin() as connection:
@@ -567,6 +567,25 @@ def test_downgrade_forgets_the_excluded_events_and_keeps_the_rest(
             text("SELECT kind FROM import_exclusions WHERE user_id = :u"), {"u": user_id}
         ).all()
     assert kinds == ["trade"]
+    command.upgrade(migrations, "head")
+
+
+def test_downgrade_forgets_the_excluded_fixed_income_and_keeps_the_rest(
+    migrations: Config, engine: Engine
+) -> None:
+    """0075: o check antigo não aceita `fixed`; essas chaves saem, as outras ficam."""
+    with engine.begin() as connection:
+        user_id, main, _ = _two_portfolios(connection, "exclusao-renda-fixa@exemplo.com")
+        for kind in ("event", "fixed"):
+            _exclusion(connection, user_id, main, kind)
+
+    command.downgrade(migrations, "0073")
+
+    with engine.connect() as connection:
+        kinds = connection.scalars(
+            text("SELECT kind FROM import_exclusions WHERE user_id = :u"), {"u": user_id}
+        ).all()
+    assert kinds == ["event"]
     command.upgrade(migrations, "head")
 
 

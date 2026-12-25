@@ -426,16 +426,17 @@ def test_restoring_brings_an_excluded_event_back_into_the_file_already_imported(
 
     restored = send(api, STATEMENT, restore=True)
 
+    # A bonificação e a renda fixa: tudo o que a pessoa tinha excluído deste arquivo.
     assert (restored["already_imported"], restored["inserted"], restored["excluded"]) == (
         False,
-        1,
+        2,
         0,
     )
     assert restored["duplicates"] == 0
     assert imported_kinds(api) == ["bonus", "split"]
     assert positions(api)["ITSA4"]["quantity"] == "220"
-    assert api.get("/holdings").json() == []  # a renda fixa apagada não volta de carona
-    # Só o evento voltou: nada duplicou e o que já estava no arquivo segue como estava
+    assert len(api.get("/holdings").json()) == 1
+    # Só o excluído voltou: nada duplicou e o que já estava no arquivo segue como estava
     # (a venda de PETR4 do extrato é recusada, então só a compra de ITSA4 está no ledger).
     assert send(api, STATEMENT)["already_imported"] is True
     assert len(api.get("/trades").json()) == 1
@@ -503,15 +504,146 @@ def test_excluding_an_event_a_later_sale_needs_is_refused_and_remembers_nothing(
     assert send(api, STATEMENT)["excluded"] == 0  # a exclusão que falhou não ficou lembrada
 
 
-def test_imported_fixed_income_entries_leave_only_by_undoing_the_import(api: TestClient) -> None:
-    login_as(api, "ana@example.com")
-    send(api, STATEMENT)
+CDB = "CDB - CDB0000EX - BANCO EXEMPLO S/A"
+
+
+def deposit(day: str, amount: int, product: str = CDB) -> list[object]:
+    return ["Credito", day, "APLICAÇÃO", product, BROKER, 1, amount, amount, "CDB"]
+
+
+def entries_of(api: TestClient) -> list[tuple[str, str]]:
+    return sorted(
+        (entry["entry_date"], entry["amount"])
+        for holding in api.get("/holdings").json()
+        for entry in api.get(f"/holdings/{holding['id']}").json()["entries"]
+    )
+
+
+def delete_entry(api: TestClient, day: str) -> None:
     [holding] = api.get("/holdings").json()
-    [entry] = api.get(f"/holdings/{holding['id']}").json()["entries"]
+    entries = api.get(f"/holdings/{holding['id']}").json()["entries"]
+    entry = next(e for e in entries if e["entry_date"] == day)
+    path = f"/holdings/{holding['id']}/entries/{entry['id']}"
+    assert api.delete(path, headers=WEB).status_code == 204
 
-    response = api.delete(f"/holdings/{holding['id']}/entries/{entry['id']}", headers=WEB)
 
-    assert response.status_code == 409
+def test_an_excluded_fixed_income_entry_does_not_come_back(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    january, february = deposit("02/01/2026", 500), deposit("02/02/2026", 700)
+    send(api, movimentacao(january, february))
+    delete_entry(api, "2026-01-02")
+
+    # Extrato sobreposto: traz a linha excluída e uma nova.
+    result = send(api, movimentacao(january, february, deposit("02/03/2026", 900)), "mar.xlsx")
+
+    assert (result["inserted"], result["excluded"], result["duplicates"]) == (1, 1, 1)
+    assert entries_of(api) == [("2026-02-02", "700.00"), ("2026-03-02", "900.00")]
+
+
+def test_a_deleted_imported_holding_stays_deleted_until_asked_back(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    statement = movimentacao(deposit("02/01/2026", 500), deposit("02/02/2026", 700))
+    send(api, statement)
+    [holding] = api.get("/holdings").json()
+    assert api.delete(f"/holdings/{holding['id']}", headers=WEB).status_code == 204
+
+    again = send(api, statement)
+    assert (again["already_imported"], again["excluded"]) == (True, 2)
+    other = send(api, movimentacao(deposit("02/01/2026", 500), deposit("05/05/2026", 50, "LCI X")))
+    assert (other["inserted"], other["excluded"]) == (1, 1)
+    assert [h["name"] for h in api.get("/holdings").json()] == ["LCI X"]
+
+    restored = send(api, statement, restore=True)
+
+    assert (restored["inserted"], restored["excluded"], restored["duplicates"]) == (2, 0, 0)
+    assert entries_of(api) == [
+        ("2026-01-02", "500.00"),
+        ("2026-02-02", "700.00"),
+        ("2026-05-05", "50.00"),
+    ]
+
+
+def test_one_of_two_equal_deposits_can_be_excluded(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    twin = deposit("02/01/2026", 500)
+    send(api, movimentacao(twin, twin))
+    delete_entry(api, "2026-01-02")
+
+    result = send(api, movimentacao(twin, twin, deposit("02/02/2026", 700)), "fev.xlsx")
+
+    assert (result["inserted"], result["excluded"]) == (1, 1)
+    assert entries_of(api) == [("2026-01-02", "500.00"), ("2026-02-02", "700.00")]
+
+
+def test_excluded_fixed_income_is_remembered_per_person(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    statement = movimentacao(deposit("02/01/2026", 500))
+    send(api, statement)
+    [holding] = api.get("/holdings").json()
+    login_as(api, "bia@example.com")
+    assert api.delete(f"/holdings/{holding['id']}", headers=WEB).status_code == 404
+    login_as(api, "ana@example.com")
+    api.delete(f"/holdings/{holding['id']}", headers=WEB)
+    login_as(api, "bia@example.com")
+
+    result = send(api, statement)
+
+    assert (result["inserted"], result["excluded"]) == (1, 0)
+
+
+def test_a_typed_entry_equal_to_the_line_does_not_come_back_either(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    january, february = deposit("02/01/2026", 500), deposit("02/02/2026", 700)
+    send(api, movimentacao(january))
+    [holding] = api.get("/holdings").json()
+    typed = {"entry_date": "2026-02-02", "kind": "deposit", "amount": "700"}
+    api.post(f"/holdings/{holding['id']}/entries", json=typed, headers=WEB)
+    send(api, movimentacao(january, february), "fev.xlsx")  # já estava lá, digitado
+    delete_entry(api, "2026-02-02")
+
+    result = send(api, movimentacao(january, february, deposit("02/03/2026", 900)), "mar.xlsx")
+
+    assert (result["inserted"], result["excluded"]) == (1, 1)
+
+
+def test_excluded_fixed_income_does_not_block_another_portfolio(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    statement = movimentacao(deposit("02/01/2026", 500))
+    send(api, statement)
+    [holding] = api.get("/holdings").json()
+    api.delete(f"/holdings/{holding['id']}", headers=WEB)
+    other = api.post("/portfolios", json={"name": "Outra"}, headers=WEB).json()["id"]
+
+    response = api.post(
+        "/imports",
+        files={"file": ("mov.xlsx", statement, "application/octet-stream")},
+        headers={**WEB, "x-carteira-portfolio": str(other)},
+    )
+
+    assert (response.json()["inserted"], response.json()["excluded"]) == (1, 0)
+
+
+def test_a_typed_holding_leaves_nothing_remembered_and_the_ceiling_holds(
+    api: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    login_as(api, "ana@example.com")
+    send(api, movimentacao(deposit("02/01/2026", 500)))
+    monkeypatch.setattr("carteira.application.holdings.MAX_IMPORT_EXCLUSIONS_PER_USER", 0)
+    [imported] = api.get("/holdings").json()
+    typed = api.post(
+        "/holdings",
+        json={
+            "name": "LCI digitada",
+            "asset_class": "renda_fixa",
+            "currency": "BRL",
+            "first_entry": {"entry_date": "2026-01-05", "kind": "deposit", "amount": "10"},
+        },
+        headers=WEB,
+    ).json()
+
+    assert api.delete(f"/holdings/{typed['id']}", headers=WEB).status_code == 204
+    assert api.delete(f"/holdings/{imported['id']}", headers=WEB).status_code == 422
+    assert entries_of(api) == [("2026-01-02", "500.00")]  # nada saiu pela metade
 
 
 def test_users_never_see_or_touch_each_others_events(api: TestClient) -> None:

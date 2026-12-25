@@ -1,6 +1,9 @@
 from datetime import date
 from decimal import Decimal
 
+import pytest
+
+from carteira.application.dedupe import Occurrences, TooManyDuplicatesError, key_for
 from carteira.application.imports import dedupe_keys
 from carteira.domain.ledger import Trade, TradeSide
 from carteira.domain.money import Currency, Money
@@ -69,3 +72,18 @@ def test_trade_key_formula_never_changes() -> None:
     payload = "2026-01-10|ITSA4|buy|100|10|0|BRL|1"
 
     assert dedupe_keys([trade()]) == [hashlib.sha256(payload.encode()).hexdigest()]
+
+
+def test_the_occurrence_comes_back_from_the_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    fields, other = ("holding", "a"), ("holding", "b")
+    occurrences = Occurrences()
+
+    assert occurrences.of(fields, key_for(fields, 3)) == 3
+    assert occurrences.of(fields, key_for(fields, 1)) == 1
+    assert occurrences.of(other, key_for(other, 2)) == 2
+    beyond = key_for(fields, 1_500)  # o arquivo pode repetir mais do que se digita à mão
+    assert occurrences.of(fields, beyond) == 1_500
+
+    monkeypatch.setattr("carteira.application.dedupe.MAX_FILE_OCCURRENCES", 5)
+    with pytest.raises(TooManyDuplicatesError):
+        occurrences.of(other, "chave de outra regra")
