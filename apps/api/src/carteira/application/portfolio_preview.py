@@ -1,6 +1,6 @@
 """Caso de uso: calcular a carteira a partir de um arquivo enviado, sem gravar nada."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
 
@@ -53,6 +53,8 @@ class PortfolioPreview:
     brokers: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
     # Código → (corretora ou `None`, %), idem.
     broker_split: Mapping[str, tuple[tuple[str | None, Decimal], ...]] = field(default_factory=dict)
+    # Os lançamentos lidos (só na carteira salva), para não buscar duas vezes.
+    entries: Sequence[LedgerEntry] = ()
 
 
 def parse_file(filename: str, content: bytes) -> tuple[str, ParseResult]:

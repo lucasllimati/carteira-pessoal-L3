@@ -1088,4 +1088,5 @@ def load_portfolio(repo: LedgerRepository, user_id: uuid.UUID) -> PortfolioPrevi
         costs=tuple(trading_costs(entries)),
         brokers=brokers_by_ticker(entries),
         broker_split=broker_split(entries),
+        entries=entries,
     )

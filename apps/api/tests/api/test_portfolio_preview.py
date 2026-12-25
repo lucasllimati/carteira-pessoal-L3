@@ -68,6 +68,8 @@ def test_preview_returns_positions_and_realized_sales_as_decimal_strings() -> No
             "ceiling_price": None,
             "ceiling_gap_pct": None,
             "bazin_ceiling": None,
+            "recurring_per_share": None,
+            "months_held": None,
             "class_weight_pct": "100.00",
             "target_pct": None,
             "target_gap": None,

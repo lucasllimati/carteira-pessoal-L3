@@ -39,6 +39,8 @@ const ITSA4: Position = {
   ceiling_price: null,
   ceiling_gap_pct: null,
   bazin_ceiling: null,
+  recurring_per_share: null,
+  months_held: null,
   class_weight_pct: "100.00",
   target_pct: "100.00",
   target_gap: "80.00",

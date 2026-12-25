@@ -58,6 +58,8 @@ const portfolio = {
       ceiling_price: "15",
       ceiling_gap_pct: "20.00",
       bazin_ceiling: "8.33",
+      recurring_per_share: null,
+      months_held: null,
       class_weight_pct: "100.00",
       target_pct: "100.00",
       target_gap: "0.00",

@@ -53,6 +53,10 @@ export type Position = {
   ceiling_gap_pct: string | null;
   /** Sugestão pelo método Bazin (proventos por ação de 12 meses ÷ 6%). */
   bazin_ceiling: string | null;
+  /** Proventos recorrentes por cota em 12 meses: a base da sugestão, para refazer com outra taxa. */
+  recurring_per_share: string | null;
+  /** Meses seguidos com o ativo, até 12. */
+  months_held: number | null;
   /** % do ativo no valor das posições da classe. */
   class_weight_pct: string;
   /** Meta do ativo dentro da classe. */

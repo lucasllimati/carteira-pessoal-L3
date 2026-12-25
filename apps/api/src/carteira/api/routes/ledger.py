@@ -67,7 +67,7 @@ from carteira.application.asset_groups import income_groups
 from carteira.application.asset_settings import ceilings, load_settings, ticker_targets
 from carteira.application.holdings import list_holdings
 from carteira.application.portfolio_preview import UnsupportedFileTypeError
-from carteira.application.position_metrics import MetricsInput
+from carteira.application.position_metrics import MetricsInput, months_held
 from carteira.domain.errors import DomainError
 from carteira.domain.ledger import normalize_ticker
 from carteira.domain.market import PriceHistoryProvider, QuoteProvider
@@ -274,6 +274,7 @@ def portfolio(
             targets=ticker_targets(settings, overrides, known),
             today=today,
             groups=income_groups(more.groups, user_id, codes),
+            months_held=months_held(result.entries, sorted(result.state.positions), today),
         ),
     )
 
