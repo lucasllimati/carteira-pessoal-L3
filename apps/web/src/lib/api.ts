@@ -2305,6 +2305,24 @@ export type HoldingDetail = {
   vs_cdi: HoldingVsCdi | null;
   /** Premissas da projeção, quando o indexador usa CDI ou IPCA. */
   premises?: CurvePremises | null;
+  /** Curva da taxa desde a aplicação e os valores reais; nula sem indexador. */
+  growth?: HoldingGrowth | null;
+};
+
+export type RealPoint = {
+  day: string;
+  value: string;
+  source: "balance" | "treasury";
+  /** A curva no mesmo dia; nula depois do vencimento. */
+  projected: string | null;
+  gap: string | null;
+  gap_pct: string | null;
+};
+export type HoldingGrowth = {
+  /** Depois deste dia, os pontos são projeção. */
+  today: string;
+  points: { day: string; value: string }[];
+  reals: RealPoint[];
 };
 
 export type HoldingInput = {

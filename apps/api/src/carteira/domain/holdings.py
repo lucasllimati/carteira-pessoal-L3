@@ -279,6 +279,36 @@ def curve_basis(entries: Iterable[HoldingEntry], currency: Currency) -> list[tup
 
 
 @dataclass(frozen=True, slots=True)
+class CurveStart:
+    """O investimento desde a aplicação: o dinheiro que entrou e saiu e os saldos informados."""
+
+    flows: list[tuple[date, Decimal]]
+    balances: list[tuple[date, Decimal]]  # sem o valor de partida, que é a própria aplicação
+
+
+def curve_since_start(entries: Iterable[HoldingEntry], currency: Currency) -> CurveStart | None:
+    """Os fluxos desde o começo, para comparar a curva da taxa combinada com os saldos.
+
+    Diferente de `curve_basis`, o saldo informado no meio não recomeça a conta: ele é o real
+    que se compara. Zerado, recomeça do zero; `None` quando não há nada investido.
+    """
+    flows: list[tuple[date, Decimal]] = []
+    balances: dict[date, Decimal] = {}
+    value = Decimal(0)
+    for step in _steps(entries, currency):
+        day, value = step.entry.entry_date, step.value_after
+        if value == 0:
+            flows, balances = [], {}
+        elif step.entry.kind is HoldingEntryKind.BALANCE and not step.implicit:
+            balances[day] = value
+        elif step.deposited > 0:
+            flows.append((day, step.deposited))
+        else:
+            flows.append((day, -step.withdrawn))
+    return CurveStart(flows, sorted(balances.items())) if value > 0 else None
+
+
+@dataclass(frozen=True, slots=True)
 class HoldingMark:
     """Valor do investimento depois de um movimento e o dinheiro que entrou ou saiu nele."""
 
