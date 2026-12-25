@@ -113,6 +113,25 @@ describe("netWorthBridge", () => {
     expect(bridge?.other).toBe("50.00");
   });
 
+  it("diz quanto é a reserva, que o histórico conta e o investido não", () => {
+    const summary = {
+      currency: "BRL" as const,
+      current_value: "1200.00",
+      total_cost: "1000.00",
+      net_worth: "1300.00",
+    };
+
+    const bridge = netWorthBridge(last, summary, "400.00");
+
+    expect(bridge?.rows).toContainEqual({
+      label: "Reserva de emergência (o investido não conta)",
+      amount: "-400.00",
+    });
+    // 1700 − 200 − 400 + 200 = 1300: nada sobra.
+    expect(bridge?.other).toBe("0.00");
+    expect(netWorthBridge(last, summary, "0.00")?.rows).toHaveLength(2);
+  });
+
   it("só vale em reais", () => {
     expect(
       netWorthBridge(last, {
