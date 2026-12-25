@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.131.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.130.0...v1.131.0) (2026-12-25)
+
+
+### Features
+
+* **portfolio:** deixa o preço teto editável e avisa custo a informar ([7af6003](https://github.com/lucasllimati/carteira-pessoal-L3/commit/7af6003d4c0baf0a2bc633eaa7c24e9545ccb1c2))
+
 ## [1.130.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.129.1...v1.130.0) (2026-12-25)
 
 
