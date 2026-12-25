@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.133.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.132.0...v1.133.0) (2026-12-25)
+
+
+### Features
+
+* **analysis:** distribuição por corretora e em vários gráficos lado a lado ([5dafbea](https://github.com/lucasllimati/carteira-pessoal-L3/commit/5dafbea06a345b26d36438212ac85995be1c1654))
+
 ## [1.132.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.131.0...v1.132.0) (2026-12-25)
 
 
