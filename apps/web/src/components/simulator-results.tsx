@@ -171,7 +171,8 @@ export function SimulatorResults({ input, goal }: { input: SimulatorInput; goal:
           </label>
         </div>
         <p className="text-muted text-sm">
-          Saldo já sem o imposto do resgate{today ? " e sem a inflação do período" : ""}.
+          Saldo já sem o imposto do resgate
+          {today && Number(plan.inflationPct) > 0 ? " e sem a inflação do período" : ""}.
         </p>
         <IndexChart
           ariaLabel="Saldo projetado nos três cenários"

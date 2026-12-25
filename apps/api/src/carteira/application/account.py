@@ -4,7 +4,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
-from typing import Final
+from typing import Final, cast
 
 from carteira.adapters.persistence.models import BrokerageNoteFeeRow
 from carteira.adapters.persistence.passkeys import PasskeyRepository
@@ -107,7 +107,8 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v47: + `corporate_events[].typed_quantity`: o que a pessoa tinha lançado antes de o extrato
 #      confirmar o evento.
 # v48: + `sessions[].last_seen_at` e `sessions[].device`.
-EXPORT_VERSION: Final = 48
+# v51: + `simulator_scenarios` (cenários guardados do simulador: nome e premissas).
+EXPORT_VERSION: Final = 51
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -506,6 +507,10 @@ def _holdings_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonVal
                 "account_id": str(row.account_id) if row.account_id else None,
             }
             for row in data.reserve.objectives(user_id)
+        ],
+        "simulator_scenarios": [
+            {"name": row.name, "inputs": cast("JsonValue", row.inputs)}
+            for row in data.reserve.scenarios(user_id)
         ],
         "reserve_goals": [
             {"currency": row.currency, "monthly_cost": str(row.monthly_cost), "months": row.months}

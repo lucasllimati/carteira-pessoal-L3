@@ -70,6 +70,7 @@ from carteira.adapters.persistence.models import (
     RecoveryCodeRow,
     ReserveGoalRow,
     SessionRow,
+    SimulatorScenarioRow,
     SubscriptionRightRow,
     TaxOpeningLossRow,
     TickerAliasRow,
@@ -3312,6 +3313,28 @@ class ReserveRepository:
             .returning(FinancialGoalRow.kind)
         )
         return found is not None
+
+    def scenarios(self, user_id: uuid.UUID) -> Sequence[SimulatorScenarioRow]:
+        return self._session.scalars(
+            select(SimulatorScenarioRow)
+            .where(SimulatorScenarioRow.user_id == user_id)
+            .order_by(SimulatorScenarioRow.created_at, SimulatorScenarioRow.id)
+        ).all()
+
+    def scenario(self, user_id: uuid.UUID, scenario_id: uuid.UUID) -> SimulatorScenarioRow | None:
+        return self._session.scalar(
+            select(SimulatorScenarioRow).where(
+                SimulatorScenarioRow.user_id == user_id, SimulatorScenarioRow.id == scenario_id
+            )
+        )
+
+    def add_scenario(self, row: SimulatorScenarioRow) -> uuid.UUID:
+        self._session.add(row)
+        self._session.flush()
+        return row.id
+
+    def delete_scenario(self, row: SimulatorScenarioRow) -> None:
+        self._session.delete(row)
 
     def objectives(self, user_id: uuid.UUID) -> Sequence[ObjectiveRow]:
         return self._session.scalars(

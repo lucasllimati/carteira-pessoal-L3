@@ -20,6 +20,7 @@ import {
 } from "@/lib/simulator-form";
 import { whenFree } from "@/lib/when-free";
 
+import { SavedScenarios } from "./saved-scenarios";
 import { SimulatorField } from "./simulator-field";
 import { SimulatorOptions } from "./simulator-options";
 import { SimulatorResults } from "./simulator-results";
@@ -263,6 +264,7 @@ export function SimulatorCard({
         </details>
       </section>
       {errors === null && input && <SimulatorResults input={input} goal={goal} />}
+      <SavedScenarios fields={fields} valid={errors === null} cdi={cdi} onOpen={setEdited} />
     </>
   );
 }

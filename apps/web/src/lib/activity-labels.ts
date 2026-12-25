@@ -69,6 +69,8 @@ export const ACTION_LABEL: Record<string, string> = {
   "holding.entry_deleted": "Movimento excluído",
   "reserve.goal_set": "Meta da reserva definida",
   "reserve.goal_deleted": "Meta da reserva removida",
+  "scenario.saved": "Cenário do simulador salvo",
+  "scenario.deleted": "Cenário do simulador apagado",
   "objective.saved": "Objetivo salvo",
   "objective.deleted": "Objetivo apagado",
   "lending_note.imported": "Notas de aluguel enviadas",

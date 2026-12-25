@@ -1568,6 +1568,19 @@ class ObjectiveRow(_Timestamps, Base):
     account_id: Mapped[uuid.UUID | None] = mapped_column()
 
 
+class SimulatorScenarioRow(_Timestamps, Base):
+    """Cenário guardado do simulador: as premissas digitadas, nunca o resultado. `inputs` é o
+    `Inputs` de `routes/simulator_scenarios.py`, com os valores em reais como texto exato."""
+
+    __tablename__ = "simulator_scenarios"
+    __table_args__ = (Index(None, "user_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(60))
+    inputs: Mapped[dict[str, object]] = mapped_column(JSONB)
+
+
 class IndexRateRow(_Timestamps, Base):
     """Taxa diária de um índice público (CDI e Selic). Referência global: sem `user_id`.
 
