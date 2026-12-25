@@ -39,6 +39,17 @@ function render(events: CorporateEventItem[]): string {
 }
 
 describe("EventsSection", () => {
+  it("mostra a amortização com as cotas e a devolução por cota, sem pedir custo", () => {
+    const html = render([
+      event({ kind: "amortization", ticker: "HGLG11", unit_cost: "8.50", cost_pending: false }),
+    ]);
+
+    expect(html).toContain("Amortização de fundo");
+    expect(html).toContain("166 cotas");
+    expect(html).toMatch(/8,50 por cota/);
+    expect(html).not.toContain("Informar custo");
+  });
+
   it("oferece excluir em todo evento, importado ou lançado à mão", () => {
     const html = render([
       event(),

@@ -14,6 +14,7 @@ Um arquivo por caso: fonte, vigência, entrada, cálculo e resultado esperado. C
 | `acoes-008-vender-no-prejuizo.md` | O que uma venda no prejuízo faz no imposto do mês: abate, fica para depois ou até aumenta |
 | `fii-001-aliquota-20-sem-isencao.md` | Lucro com FII paga 20% em qualquer valor |
 | `fii-002-prejuizo-so-com-fii.md` | Prejuízo de FII só abate lucro de FII |
+| `fii-003-amortizacao-baixa-o-custo.md` | Amortização de fundo: a devolução de capital informada pelo fundo baixa o custo |
 | `etf-001-sem-isencao-fora-do-limite.md` | ETF não tem a isenção e não conta no limite das ações |
 | `bdr-001-tributado-como-operacao-comum.md` | BDR paga 15% sem a isenção das ações |
 | `direitos-001-venda-de-direitos.md` | Venda de direito de subscrição: 15% nas operações comuns, sem isenção e fora do limite das ações; custo zero do recebido |

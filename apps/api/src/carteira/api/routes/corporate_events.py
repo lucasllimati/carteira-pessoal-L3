@@ -1,4 +1,4 @@
-"""Eventos da B3: desdobro, grupamento, bonificação e subscrição.
+"""Eventos da B3: desdobro, grupamento, bonificação, subscrição e amortização.
 
 Sempre do usuário da sessão. Evento de outra pessoa (ou id inválido) = 404. Excluir um
 evento importado deixa a chave lembrada (importar de novo não o traz); editar e informar o
@@ -64,7 +64,7 @@ _NOT_FOUND = "Evento não encontrado."
 class EventIn(BaseModel):
     event_date: date
     ticker: str = Field(min_length=1, max_length=12)
-    kind: Literal["split", "reverse_split", "bonus", "subscription"]
+    kind: Literal["split", "reverse_split", "bonus", "subscription", "amortization"]
     quantity: Decimal = Field(gt=0, max_digits=28, decimal_places=10)
     currency: Literal["BRL", "USD"] = "BRL"
     unit_cost: Decimal | None = Field(default=None, ge=0, max_digits=20, decimal_places=8)

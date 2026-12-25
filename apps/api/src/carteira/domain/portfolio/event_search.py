@@ -120,8 +120,9 @@ def same_event(ex_date: date, recorded: date) -> bool:
 
 def same_direction(first: CorporateEventKind, second: CorporateEventKind) -> bool:
     """Os dois aumentam (desdobro, bonificação) ou os dois reduzem a posição (grupamento);
-    a subscrição só combina com ela mesma: tem dinheiro novo."""
-    if CorporateEventKind.SUBSCRIPTION in {first, second}:
+    a subscrição só combina com ela mesma (tem dinheiro novo), e a amortização também (não
+    muda a quantidade)."""
+    if {CorporateEventKind.SUBSCRIPTION, CorporateEventKind.AMORTIZATION} & {first, second}:
         return first is second
     return grows(first) == grows(second)
 

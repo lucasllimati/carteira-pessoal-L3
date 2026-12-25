@@ -41,6 +41,10 @@ class MonthlyFlow:
     invested: Money
 
 
+# Eventos em que dinheiro sai do bolso (subscrição) ou volta (amortização).
+_CASH_EVENTS = frozenset({CorporateEventKind.SUBSCRIPTION, CorporateEventKind.AMORTIZATION})
+
+
 @dataclass(frozen=True, slots=True)
 class MoneyIn:
     """Dinheiro novo de um lançamento: positivo saiu do bolso, negativo voltou."""
@@ -52,13 +56,14 @@ class MoneyIn:
 
 def money_in(entries: Iterable[LedgerEntry]) -> list[MoneyIn]:
     """A definição única de "dinheiro novo": compras com custos e subscrições menos o
-    líquido das vendas (as mesmas contas de `bought` e `sold` abaixo). Bonificação,
+    líquido das vendas e o capital devolvido em amortizações (as mesmas contas de `bought`
+    e `sold` abaixo). Bonificação,
     desdobro e grupamento não saem do bolso."""
     flows: list[MoneyIn] = []
     for step in replay(entries):
         entry = step.entry
         if isinstance(entry, CorporateEvent):
-            if entry.kind is CorporateEventKind.SUBSCRIPTION and entry.added_cost.amount:
+            if entry.kind in _CASH_EVENTS and entry.added_cost.amount:
                 flows.append(MoneyIn(entry.event_date, entry.ticker, entry.added_cost))
             continue
         if not isinstance(entry, Trade):
@@ -99,6 +104,8 @@ def monthly_history(
             key = (month, event.currency)
             if event.kind is CorporateEventKind.SUBSCRIPTION:
                 bought[key] = bought.get(key, zero) + event.added_cost
+            elif event.kind is CorporateEventKind.AMORTIZATION:
+                sold[key] = sold.get(key, zero) - event.added_cost
             running[event.currency] = running.get(event.currency, zero) + event.added_cost
             invested_at[key] = running[event.currency]
             continue

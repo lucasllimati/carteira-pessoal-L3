@@ -792,7 +792,7 @@ export const clearIssueConfirmations = () =>
   request<void>("/portfolio/issues/confirmations", { method: "DELETE" });
 /** Histórico do ativo: o que a carteira considera, em ordem, com a posição depois de cada passo. */
 export type AssetHistoryKind =
-  "buy" | "sell" | "split" | "reverse_split" | "bonus" | "subscription" | "income";
+  "buy" | "sell" | "split" | "reverse_split" | "bonus" | "subscription" | "amortization" | "income";
 export type AssetHistoryRow = {
   id: string;
   day: string;
@@ -2517,7 +2517,8 @@ export const deleteReserveGoal = (currency: CurrencyCode) =>
 
 // --- Eventos da B3 ---------------------------------------------------------------
 
-export type CorporateEventKind = "split" | "reverse_split" | "bonus" | "subscription";
+export type CorporateEventKind =
+  "split" | "reverse_split" | "bonus" | "subscription" | "amortization";
 
 export type CorporateEventItem = {
   id: string;
@@ -2526,6 +2527,7 @@ export type CorporateEventItem = {
   kind: CorporateEventKind;
   quantity: string;
   currency: CurrencyCode;
+  /** Custo por ação; na amortização, a devolução de capital por cota. */
   unit_cost: string | null;
   cost_pending: boolean;
   manual: boolean;

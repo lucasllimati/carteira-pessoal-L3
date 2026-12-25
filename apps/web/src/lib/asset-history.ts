@@ -8,6 +8,7 @@ const KIND: Record<AssetHistoryRow["kind"], string> = {
   reverse_split: "Grupamento",
   bonus: "Bonificação",
   subscription: "Subscrição",
+  amortization: "Amortização",
   income: "Provento",
 };
 
@@ -69,20 +70,27 @@ export function editKind(row: AssetHistoryRow): EditKind {
   return row.kind === "income" ? "income" : "event";
 }
 
-/** Os botões de filtro do histórico; "event" junta desdobramento, grupamento e bonificação. */
+/** Os botões de filtro do histórico; "event" junta tudo que não é negociação nem provento. */
 export type HistoryFilter = "all" | "buy" | "sell" | "subscription" | "event" | "income";
 export const HISTORY_FILTERS: { value: HistoryFilter; label: string }[] = [
   { value: "all", label: "Tudo" },
   { value: "buy", label: "Compras" },
   { value: "sell", label: "Vendas" },
   { value: "subscription", label: "Subscrições" },
-  { value: "event", label: "Desdobramentos e bonificações" },
+  { value: "event", label: "Outros eventos" },
   { value: "income", label: "Proventos" },
 ];
 
 export function historyGroup(row: AssetHistoryRow): Exclude<HistoryFilter, "all"> {
-  if (row.kind === "split" || row.kind === "reverse_split" || row.kind === "bonus") return "event";
-  return row.kind;
+  switch (row.kind) {
+    case "split":
+    case "reverse_split":
+    case "bonus":
+    case "amortization":
+      return "event";
+    default:
+      return row.kind;
+  }
 }
 
 export function countHistory(rows: AssetHistoryRow[]): Record<HistoryFilter, number> {

@@ -82,6 +82,8 @@ class _Held:
         self.add(broker, -trade.quantity)
 
     def event(self, event: Split | CorporateEvent) -> None:
+        if isinstance(event, CorporateEvent) and event.kind is CorporateEventKind.AMORTIZATION:
+            return  # só o custo muda
         if isinstance(event, Split):
             self._rescale(self.total * event.to_quantity / event.from_quantity)
         elif event.kind is CorporateEventKind.REVERSE_SPLIT:

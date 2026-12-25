@@ -114,7 +114,9 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v54: + `loans` em Finanças (dívidas: o contrato); a v53 está reservada a outra mudança.
 # v55: + taxa de administração ao ano por ativo (`asset_profiles[].annual_fee_pct`).
 # v56: + `rewards` em Finanças (cashback, pontos e milhas).
-EXPORT_VERSION: Final = 56
+# v57: + `amortization` em `corporate_events[].kind` (devolução de capital por cota em
+#      `unit_cost`).
+EXPORT_VERSION: Final = 57
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 

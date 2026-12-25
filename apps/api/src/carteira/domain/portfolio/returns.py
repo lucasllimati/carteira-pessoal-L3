@@ -70,10 +70,23 @@ class MonthReturn:
     pct: Decimal
 
 
+_SATURDAY = 5
+
+
+def _next_weekday(day: date) -> date:
+    day += timedelta(days=1)
+    while day.weekday() >= _SATURDAY:
+        day += timedelta(days=1)
+    return day
+
+
 def cash_flows(
     entries: Iterable[LedgerEntry], currency: Currency, include: Callable[[str], bool]
 ) -> dict[date, Flows]:
-    """Compras e vendas por dia, na moeda, dos ativos escolhidos."""
+    """Compras e vendas por dia, na moeda, dos ativos escolhidos.
+
+    A amortização é dinheiro que volta, no dia útil seguinte à data com: é quando a cota
+    passa a valer menos. Sem isso a devolução pareceria perda."""
     buys: dict[date, Decimal] = {}
     sales: dict[date, Decimal] = {}
     with localcontext(DOMAIN_DECIMAL_CONTEXT):
@@ -98,6 +111,13 @@ def cash_flows(
             ):
                 paid = entry.quantity * entry.unit_cost.amount
                 buys[entry.event_date] = buys.get(entry.event_date, _ZERO) + paid
+            elif (
+                isinstance(entry, CorporateEvent)
+                and entry.kind is CorporateEventKind.AMORTIZATION
+                and entry.currency is currency
+            ):
+                day = _next_weekday(entry.event_date)
+                sales[day] = sales.get(day, _ZERO) - entry.added_cost.amount
     return {
         day: Flows(buys.get(day, _ZERO), sales.get(day, _ZERO)) for day in sorted({*buys, *sales})
     }

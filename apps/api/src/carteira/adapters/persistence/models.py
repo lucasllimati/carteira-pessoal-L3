@@ -299,7 +299,7 @@ _ASSET_CLASSES = (
     "('acoes', 'fiis', 'etfs', 'bdrs', 'stocks', 'etfs_exterior', 'reits', "
     "'renda_fixa', 'tesouro', 'fundos', 'cripto', 'caixa', 'outros')"
 )
-_EVENT_KINDS = "('split', 'reverse_split', 'bonus', 'subscription')"
+_EVENT_KINDS = "('split', 'reverse_split', 'bonus', 'subscription', 'amortization')"
 _HOLDING_ENTRY_KINDS = "('deposit', 'withdrawal', 'balance', 'close')"
 _RIGHTS_MOVE_KINDS = "('received', 'bought', 'sold', 'exercised', 'lapsed', 'receipt', 'converted')"
 _INDEX_SERIES = "('cdi', 'selic')"
@@ -1382,7 +1382,9 @@ class AuditEventRow(_Timestamps, Base):
 
 
 class CorporateEventRow(_Timestamps, Base):
-    """Desdobro, grupamento, bonificação ou subscrição (extrato da B3 ou à mão).
+    """Desdobro, grupamento, bonificação, subscrição ou amortização (extrato ou à mão).
+
+    Na amortização, `unit_cost` é a devolução de capital por cota: sempre informada.
 
     `unit_cost` nulo em bonificação/subscrição = custo pendente (a B3 não informa);
     a pessoa pode completar mesmo em evento importado.
@@ -1408,7 +1410,13 @@ class CorporateEventRow(_Timestamps, Base):
         CheckConstraint("quantity > 0", name="quantity_positive"),
         CheckConstraint("unit_cost IS NULL OR unit_cost >= 0", name="unit_cost_not_negative"),
         CheckConstraint(
-            "unit_cost IS NULL OR kind IN ('bonus', 'subscription')", name="unit_cost_kind"
+            "unit_cost IS NULL OR kind IN ('bonus', 'subscription', 'amortization')",
+            name="unit_cost_kind",
+        ),
+        CheckConstraint(
+            "kind <> 'amortization' OR (unit_cost IS NOT NULL AND unit_cost > 0"
+            " AND currency = 'BRL')",
+            name="amortization_value",
         ),
         CheckConstraint(f"kind IN {_EVENT_KINDS}", name="kind_valid"),
         CheckConstraint(f"currency IN {_CURRENCIES}", name="currency_valid"),
