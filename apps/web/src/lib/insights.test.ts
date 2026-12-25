@@ -4,6 +4,7 @@ import type { FinanceMonthFlow } from "./finance";
 import {
   activeMonths,
   averageExpense,
+  averageIncome,
   closedMonths,
   formatRate,
   gainSteps,
@@ -50,6 +51,23 @@ describe("savingsRate", () => {
   });
   it("is null without income", () => {
     expect(savingsRate([flow("2026-06", "0.00", "50.00")])).toBeNull();
+  });
+});
+
+describe("averageIncome", () => {
+  it("divide pelos meses com movimento, mesmo os que só tiveram gasto", () => {
+    const flows = [
+      flow("2026-07", "0.00", "0.00"),
+      flow("2026-08", "3000.00", "0.00"),
+      flow("2026-09", "0.00", "100.00"),
+    ];
+
+    expect(averageIncome(flows)).toBe("1500.00");
+  });
+
+  it("sem nada que entrou não há média", () => {
+    expect(averageIncome([])).toBeNull();
+    expect(averageIncome([flow("2026-09", "0.00", "100.00")])).toBeNull();
   });
 });
 

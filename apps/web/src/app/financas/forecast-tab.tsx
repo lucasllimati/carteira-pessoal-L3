@@ -20,6 +20,7 @@ import {
 import { formatMoney, formatMonth, formatMonthLong } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
 import { count, pick } from "@/lib/plural";
+import { whenFree } from "@/lib/when-free";
 
 import { RecurringSuggestions } from "./suggestions";
 import { YearChart } from "./year-chart";
@@ -65,7 +66,7 @@ export function ForecastTab({
 }) {
   const load = useCallback(async (): Promise<Loaded> => {
     const [projection, forecasts] = await Promise.all([
-      api.getForecastProjection(month),
+      whenFree(() => api.getForecastProjection(month)),
       api.listForecasts(),
     ]);
     return { projection, forecasts };
