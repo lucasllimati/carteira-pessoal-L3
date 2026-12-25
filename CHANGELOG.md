@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.138.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.137.1...v1.138.0) (2026-12-25)
+
+
+### Features
+
+* administração pela tela, com senha e código, sem dado financeiro ([af484bf](https://github.com/lucasllimati/carteira-pessoal-L3/commit/af484bf47b724a706aff247f52762112c61255ff))
+* administração pela tela, com senha e código, sem dado financeiro ([60d3bfa](https://github.com/lucasllimati/carteira-pessoal-L3/commit/60d3bfa71e95d1d6136812ff6086bad4ca12de4a))
+* **security:** IP real atrás do Tailscale Funnel e roteiro do endereço público ([1cd723f](https://github.com/lucasllimati/carteira-pessoal-L3/commit/1cd723fabd7e8ac35f11e2c91798c5cd3ff46a07))
+* **security:** IP real atrás do Tailscale Funnel e roteiro do endereço público ([dff3922](https://github.com/lucasllimati/carteira-pessoal-L3/commit/dff3922615dc6c806c3f8a5497cbae44125ac907))
+
+
+### Bug Fixes
+
+* **web:** título da Administração para leitor de tela ([750ddbf](https://github.com/lucasllimati/carteira-pessoal-L3/commit/750ddbf009302eb751fc609dc684a262a7b5ce46))
+
 ## [1.137.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.137.0...v1.137.1) (2026-12-25)
 
 
