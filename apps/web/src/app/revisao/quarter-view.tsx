@@ -268,7 +268,7 @@ function TargetsStep(state: StepState) {
     offTarget(classes, currency, points).map((item) => ({ ...item, currency })),
   );
   return (
-    <Step number={3} title="A carteira está perto das metas?" {...state}>
+    <Step number={3} title="Perto das metas?" {...state}>
       {!data ? (
         <p>Sem carteira para comparar.</p>
       ) : !withTarget ? (
