@@ -7,6 +7,7 @@ import { LoadError } from "@/components/load-error";
 import { CARD, CARD_TITLE } from "@/components/ui";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
+import { whenFree } from "@/lib/when-free";
 import type { ForeignIncome, ForeignSale, ForeignTax } from "@/lib/api";
 import { gapUpTo } from "@/lib/cost-gaps";
 import { formatDate, formatMoney, formatQuantity } from "@/lib/format";
@@ -25,7 +26,7 @@ const TD_NUM = "py-2 pr-3 text-right align-top tabular-nums";
 /** Exterior (Lei 14.754/2023): o ano em dólar e em reais, com a PTAX de cada valor. */
 export function ForeignTaxPanel({ hidden }: { hidden: boolean }) {
   const [year, setYear] = useState<number | null>(null);
-  const load = useCallback(() => api.getForeignTax(year), [year]);
+  const load = useCallback(() => whenFree(() => api.getForeignTax(year)), [year]);
   const report = useResource(load);
 
   if (report.state.kind === "loading") {

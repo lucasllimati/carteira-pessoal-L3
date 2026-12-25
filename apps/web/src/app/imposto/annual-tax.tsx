@@ -13,6 +13,7 @@ import { compareDecimal } from "@/lib/analysis";
 import { CLASS_LABEL } from "@/lib/classes";
 import { formatDate, formatMoney, formatQuantity } from "@/lib/format";
 import { monthTitle } from "@/lib/tax";
+import { whenFree } from "@/lib/when-free";
 
 import { AccountantPackage } from "./accountant-package";
 import { AssetsCard } from "./asset-sheet";
@@ -35,7 +36,8 @@ export function AnnualTaxPanel({
   onTab: (tab: "monthly" | "foreign") => void;
 }) {
   const [year, setYear] = useState<number | null>(null);
-  const load = useCallback(() => api.getIrpf(year), [year]);
+  // Aberta direto pelo link, a apuração do mês ainda roda: espera a vez.
+  const load = useCallback(() => whenFree(() => api.getIrpf(year)), [year]);
   const irpf = useResource(load);
 
   if (irpf.state.kind === "loading") {

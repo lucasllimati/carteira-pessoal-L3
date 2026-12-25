@@ -5,6 +5,7 @@ import Link from "next/link";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 
 import * as api from "@/lib/api";
+import { whenFree } from "@/lib/when-free";
 import { formatDate, formatMoney, formatMonthLong } from "@/lib/format";
 import { darfsByStatus, thermometer, type Thermometer } from "@/lib/tax";
 
@@ -53,7 +54,7 @@ export function DarfAttentionProvider({ children }: { children: React.ReactNode 
   const load = useCallback(async () => {
     const request = ++latest.current;
     try {
-      const tax = await api.getMonthlyTax();
+      const tax = await whenFree(api.getMonthlyTax);
       if (request !== latest.current) return;
       setAttention({
         ...darfsByStatus(tax.months, tax.today),

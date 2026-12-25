@@ -9,11 +9,15 @@ import { LoadError } from "@/components/load-error";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
+import { whenFree } from "@/lib/when-free";
 
 import { AnnualTaxPanel } from "./annual-tax";
 import { ForeignTaxPanel } from "./foreign-tax";
 import { LossUseCard } from "./loss-use-card";
 import { MonthlyTaxPanel } from "./monthly-tax";
+
+/** O servidor faz um relatório por pessoa: com outro no ar, espera a vez. */
+const loadMonthly = () => whenFree(api.getMonthlyTax);
 
 type Tab = "monthly" | "annual" | "foreign";
 const TABS: { value: Tab; label: string }[] = [
@@ -26,7 +30,7 @@ const TABS: { value: Tab; label: string }[] = [
 export function TaxView() {
   const { hidden, portfolios } = usePortfolio();
   const main = portfolios.find((item) => item.is_main);
-  const monthly = useResource(api.getMonthlyTax);
+  const monthly = useResource(loadMonthly);
   // ?aba=irpf (link "Ficha do IRPF" da tela do ativo) já abre a declaração.
   const startAnnual = useSearchParams().get("aba") === "irpf";
   const [tab, setTab] = useState<Tab>(startAnnual ? "annual" : "monthly");

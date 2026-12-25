@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { accountantReport } from "@/lib/accountant";
 import * as api from "@/lib/api";
+import { whenFree } from "@/lib/when-free";
 import type { Irpf } from "@/lib/api";
 import { todayIso } from "@/lib/forms";
 import { BTN_PRIMARY, CARD } from "@/components/ui";
@@ -21,8 +22,9 @@ export function AccountantPackage({ irpf, hidden }: { irpf: Irpf; hidden: boolea
     setState({ kind: "busy" });
     try {
       // Um de cada vez: o servidor faz um relatório por pessoa.
-      const monthly = await api.getMonthlyTax();
-      const foreign = irpf.year < FOREIGN_SINCE ? null : await api.getForeignTax(irpf.year);
+      const monthly = await whenFree(api.getMonthlyTax);
+      const foreign =
+        irpf.year < FOREIGN_SINCE ? null : await whenFree(() => api.getForeignTax(irpf.year));
       const html = accountantReport({ irpf, monthly, foreign, generatedOn: todayIso() });
       const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
       const link = document.createElement("a");
