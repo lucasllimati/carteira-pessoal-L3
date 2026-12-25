@@ -1,8 +1,16 @@
 # Stack local. Uso: docker compose up -d db   (API e web rodam via uv/pnpm no dev)
 services:
   db:
-    image: postgres:16-alpine
+    # Fixada por digest; o Dependabot propõe os novos da 16.
+    image: postgres:16-alpine@sha256:81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e
     restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    # Só o que o início da imagem usa: acertar o dono da pasta e trocar para o usuário postgres.
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    mem_limit: 1g
+    pids_limit: 300
+    shm_size: 128m
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-carteira}
       POSTGRES_USER: ${POSTGRES_USER:-carteira}
@@ -21,6 +29,13 @@ services:
       context: .
       dockerfile: apps/api/Dockerfile
     env_file: .env
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 1g
+    pids_limit: 200
     environment:
       POSTGRES_HOST: db
     ports:

@@ -9,9 +9,10 @@ from cryptography.hazmat.primitives.twofactor.totp import TOTP
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 from sqlalchemy import Engine, text
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 
 from carteira.adapters.persistence.repositories import TwoFactorRepository
+from carteira.admin import disable_two_factor
 from carteira.application.two_factor import MAX_FAILED_CODES_PER_HOUR
 from carteira.core.totp import TIME_STEP_SECONDS, secret_bytes
 from conftest import freeze_route_clock
@@ -416,7 +417,7 @@ def test_enable_only_switches_on_the_secret_that_was_checked(engine: Engine) -> 
 
 def test_me_tells_if_the_second_step_is_on(api: TestClient) -> None:
     sign_up(api)
-    assert api.get("/auth/me").json() == {"email": EMAIL, "two_factor": False}
+    assert api.get("/auth/me").json()["two_factor"] is False
 
     pending = api.post("/account/2fa/setup", json={"password": PASSWORD}, headers=WEB)
     assert pending.status_code == 200
@@ -424,3 +425,101 @@ def test_me_tells_if_the_second_step_is_on(api: TestClient) -> None:
 
     turn_on(api)
     assert api.get("/auth/me").json()["two_factor"] is True
+
+
+# --- Segunda etapa obrigatória (fora do uso local) ---
+
+REQUIRED = "two_factor_setup_required"
+
+
+@pytest.fixture
+def strict(api: TestClient) -> TestClient:
+    settings = api.app.state.settings  # type: ignore[attr-defined]
+    api.app.state.settings = settings.model_copy(  # type: ignore[attr-defined]
+        update={"require_two_factor": True}
+    )
+    return api
+
+
+def test_nothing_opens_before_the_second_step(strict: TestClient) -> None:
+    sign_up(strict)
+
+    assert strict.get("/auth/me").json()[REQUIRED] is True
+    for path in ("/portfolio", "/income", "/finance/accounts", "/account/sessions"):
+        response = strict.get(path, headers=WEB)
+        assert (response.status_code, response.json().get("code")) == (403, REQUIRED), path
+
+
+def test_every_signed_in_route_is_closed_by_default(strict: TestClient) -> None:
+    """Rota nova que use a sessão já nasce fechada: percorre todas as do app."""
+    open_ones = {"/auth/me", "/account/2fa", "/health"}
+    anonymous = {
+        path
+        for path, item in strict.app.openapi()["paths"].items()  # type: ignore[attr-defined]
+        if "get" in item and "{" not in path
+        if strict.get(path, headers=WEB).status_code != 401
+    }
+    sign_up(strict)
+
+    reached = [
+        path
+        for path, item in strict.app.openapi()["paths"].items()  # type: ignore[attr-defined]
+        if "get" in item and "{" not in path and path not in anonymous | open_ones
+        if strict.get(path, headers=WEB).status_code != 403
+    ]
+
+    assert reached == []
+
+
+def test_turning_it_on_opens_the_account(strict: TestClient) -> None:
+    sign_up(strict)
+    turn_on(strict)
+
+    assert strict.get("/auth/me").json()[REQUIRED] is False
+    assert strict.get("/portfolio", headers=WEB).status_code == 200
+
+
+def test_local_use_stays_optional(api: TestClient) -> None:
+    sign_up(api)
+
+    assert api.get("/auth/me").json()[REQUIRED] is False
+    assert api.get("/portfolio", headers=WEB).status_code == 200
+
+
+def test_the_admin_can_rescue_who_lost_the_phone(
+    api: TestClient, session_factory: sessionmaker[Session]
+) -> None:
+    sign_up(api)
+    turn_on(api)
+    assert password_step(api)["two_factor_required"] is True
+
+    disable_two_factor(session_factory, EMAIL.upper())
+
+    assert api.get("/auth/me").status_code == 401  # as sessões abertas caíram
+    assert password_step(api)["two_factor_required"] is False
+    actions = [event["action"] for event in api.get("/account/activity", headers=WEB).json()]
+    assert "2fa.disabled_by_admin" in actions
+    with pytest.raises(ValueError, match="não tem"):
+        disable_two_factor(session_factory, EMAIL)
+    with pytest.raises(ValueError, match="Nenhuma conta"):
+        disable_two_factor(session_factory, "outra@example.com")
+
+
+def test_repeated_wrong_passwords_show_up_in_the_activity(api: TestClient) -> None:
+    sign_up(api)
+    body = {"email": EMAIL, "password": "senha errada bem longa"}
+
+    answers = [api.post("/auth/login", json=body, headers=WEB).status_code for _ in range(8)]
+
+    assert answers == [401] * 5 + [429] * 3
+    actions = [event["action"] for event in api.get("/account/activity", headers=WEB).json()]
+    assert actions.count("login.blocked") == 1  # um aviso, não um por tentativa
+
+
+def test_blocked_unknown_email_answers_the_same(api: TestClient) -> None:
+    body = {"email": "ninguem@example.com", "password": "senha errada bem longa"}
+
+    answers = [api.post("/auth/login", json=body, headers=WEB) for _ in range(6)]
+
+    assert answers[-1].status_code == 429
+    assert "Muitas" in answers[-1].json()["detail"]

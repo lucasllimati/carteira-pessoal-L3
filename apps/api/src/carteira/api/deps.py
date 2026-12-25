@@ -29,9 +29,9 @@ from carteira.adapters.persistence.db import (
     SESSION_WRITER_MAX_OVERFLOW,
     SESSION_WRITER_POOL_SIZE,
     SESSION_WRITER_TIMEOUT_SECONDS,
-    database_url,
     make_engine,
     make_session_factory,
+    runtime_database_url,
     transaction,
 )
 from carteira.adapters.persistence.passkeys import PasskeyRepository
@@ -87,6 +87,10 @@ PORTFOLIO_NOT_FOUND = "Carteira não encontrada."
 PORTFOLIO_NOT_FOUND_CODE = "portfolio_not_found"
 
 
+class SecondStepRequiredError(Exception):
+    """Falta ligar a verificação em duas etapas: 403 com `two_factor_setup_required`."""
+
+
 class PortfolioNotFoundError(Exception):
     """A carteira do header não é da pessoa (ou sumiu): 404 com `PORTFOLIO_NOT_FOUND_CODE`."""
 
@@ -94,7 +98,7 @@ class PortfolioNotFoundError(Exception):
 @lru_cache(maxsize=1)
 def get_session_factory() -> sessionmaker[Session]:
     """Uma engine por processo, criada sob demanda (substituída nos testes)."""
-    return make_session_factory(make_engine(database_url(get_settings())))
+    return make_session_factory(make_engine(runtime_database_url(get_settings())))
 
 
 def get_db(
@@ -182,7 +186,31 @@ def _touch_if_stale(
         logger.warning("session touch failed: %s", type(exc).__name__)
 
 
+# O que se alcança com a senha certa e sem a segunda etapa, quando ela é obrigatória: saber
+# quem é e ligar a verificação. O resto é negado por padrão, inclusive rota nova.
+_BEFORE_TWO_FACTOR = frozenset(
+    {
+        ("GET", "/auth/me"),
+        ("GET", "/account/2fa"),
+        ("POST", "/account/2fa/setup"),
+        ("POST", "/account/2fa/enable"),
+    }
+)
+
+
+def _check_second_step(request: Request, db: Session, user_id: uuid.UUID) -> None:
+    settings: Settings = request.app.state.settings
+    if not settings.two_factor_required:
+        return
+    if (request.method, request.url.path) in _BEFORE_TWO_FACTOR:
+        return
+    row = TwoFactorRepository(db).get(user_id)
+    if row is None or row.enabled_at is None:
+        raise SecondStepRequiredError
+
+
 def current_user_id(
+    request: Request,
     db: DbSession,
     factory: Annotated[sessionmaker[Session], Depends(get_session_factory)],
     carteira_session: Annotated[str | None, Cookie()] = None,
@@ -192,6 +220,7 @@ def current_user_id(
         now = datetime.now(UTC)
         found = open_session(SessionRepository(db), carteira_session, now)
         if found is not None:
+            _check_second_step(request, db, found.user_id)
             _touch_if_stale(factory, carteira_session, found, now)
             return found.user_id
     raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Faça login para continuar.")
@@ -201,6 +230,7 @@ CurrentUserId = Annotated[uuid.UUID, Depends(current_user_id)]
 
 
 def logged_in_user_id(
+    request: Request,
     factory: Annotated[sessionmaker[Session], Depends(get_session_factory)],
     carteira_session: Annotated[str | None, Cookie()] = None,
 ) -> uuid.UUID:
@@ -214,6 +244,8 @@ def logged_in_user_id(
         now = datetime.now(UTC)
         with transaction(factory) as session:
             found = open_session(SessionRepository(session), carteira_session, now)
+            if found is not None:
+                _check_second_step(request, session, found.user_id)
         if found is not None:
             _touch_if_stale(factory, carteira_session, found, now)
             return found.user_id

@@ -1,5 +1,6 @@
 import io
 import logging
+from pathlib import Path
 
 import pytest
 
@@ -77,3 +78,19 @@ def test_the_http_library_does_not_log_the_assets_asked() -> None:
 
     assert "ITSA4" not in stream.getvalue()
     assert "aviso da biblioteca" in stream.getvalue()
+
+
+def test_the_file_is_redacted_and_the_terminal_keeps_working(tmp_path: Path) -> None:
+    stream = io.StringIO()
+    target = tmp_path / "logs" / "api.log"
+    configure_logging("INFO", stream=stream, file=str(target))
+
+    logging.getLogger("carteira.tests").info("cpf 12345678909")
+    logging.getLogger("uvicorn.error").info("subiu")
+    configure_logging("INFO", stream=stream)  # fecha o arquivo (o Windows não apaga aberto)
+
+    text = target.read_text(encoding="utf-8")
+    assert "***CPF***" in text
+    assert "12345678909" not in text
+    assert "subiu" in text
+    assert "***CPF***" in stream.getvalue()

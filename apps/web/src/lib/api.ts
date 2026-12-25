@@ -149,8 +149,18 @@ export type Portfolio = {
 
 export type YearCosts = { year: number; currency: CurrencyCode; amount: string };
 
-/** `two_factor` só vem de `/auth/me`; logo depois do login a tela ainda não sabe. */
-export type Account = { email: string; two_factor?: boolean };
+/**
+ * `two_factor` e `two_factor_setup_required` só vêm de `/auth/me`. O segundo diz que este
+ * servidor só abre os dados com a verificação em duas etapas, e a pessoa ainda não a ligou.
+ */
+export type Account = {
+  email: string;
+  two_factor?: boolean;
+  two_factor_setup_required?: boolean;
+};
+
+/** `code` do 403 de quem ainda não ligou a verificação em duas etapas obrigatória. */
+export const TWO_FACTOR_SETUP_CODE = "two_factor_setup_required";
 
 export type ImportSource = "template_csv" | "b3_negociacao" | "b3_movimentacao";
 

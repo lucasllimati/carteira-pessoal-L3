@@ -176,6 +176,15 @@ def migrate(uv: str) -> None:
     if done.returncode != 0:
         say("As migrações falharam (veja acima).")
         raise SystemExit(1)
+    # O papel sem superusuário que a API usa (production.md); sem ele no .env, não faz nada.
+    role = subprocess.run(
+        [uv, "run", "python", "-m", "carteira.admin", "db-role", "--if-configured"],
+        cwd=ROOT,
+        check=False,
+    )
+    if role.returncode != 0:
+        say("Não deu para preparar o papel do banco (veja acima).")
+        raise SystemExit(1)
 
 
 def commands(uv: str, pnpm: str, *, prod: bool) -> Commands:
@@ -193,7 +202,10 @@ def commands(uv: str, pnpm: str, *, prod: bool) -> Commands:
 
 def environment(base: Mapping[str, str], *, prod: bool) -> dict[str, str]:
     """O `APP_ENV` do terminal vence o do `.env`: o modo escolhido é o que vale."""
-    return {**base, "APP_ENV": "prod"} if prod else dict(base)
+    if not prod:
+        return dict(base)
+    # O registro em arquivo tem rotação (R13); quem define APP_LOG_FILE no terminal escolhe outro.
+    return {"APP_LOG_FILE": str(ROOT / "logs" / "api.log"), **base, "APP_ENV": "prod"}
 
 
 def build_web(pnpm: str) -> None:

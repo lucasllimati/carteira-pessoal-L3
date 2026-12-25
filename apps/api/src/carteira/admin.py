@@ -4,6 +4,8 @@
     uv run python -m carteira.admin invite --base-url https://carteira.exemplo.com
     uv run python -m carteira.admin invite-list
     uv run python -m carteira.admin invite-revoke <código>
+    uv run python -m carteira.admin disable-2fa pessoa@exemplo.com --yes
+    uv run python -m carteira.admin db-role
     uv run python -m carteira.admin backup-keygen --out E:/chave-backup.agekey
     uv run python -m carteira.admin backup
     uv run python -m carteira.admin backup-check <arquivo> --identity E:/chave-backup.agekey
@@ -13,6 +15,11 @@
 
 - `reset-link`: link de redefinição de senha de uso único, válido por 30 minutos
   (ADR 0010). Entregue à pessoa por um canal de confiança; ele não é gravado em log.
+- `disable-2fa`: desliga a verificação em duas etapas de quem perdeu o celular e os códigos de
+  recuperação, encerra as sessões e registra na atividade da pessoa. Confira antes, por voz ou
+  pessoalmente, que o pedido é mesmo dela (runbook `password-reset.md`).
+- `db-role`: cria (ou atualiza) o papel de execução da API no banco, só com leitura e gravação
+  de linhas (R5). Usa `POSTGRES_APP_USER` e `POSTGRES_APP_PASSWORD` do `.env`.
 - `invite`: convite de uso único para abrir uma conta, válido por 7 dias. Vale também onde o
   cadastro está fechado. Entregue à pessoa por um canal de confiança; não é gravado em log.
 - `invite-list`: todos os convites (código curto, emitido em, vence em, situação). `invite-revoke`:
@@ -60,12 +67,15 @@ from carteira.adapters.persistence.db import (
     make_session_factory,
     transaction,
 )
+from carteira.adapters.persistence.db_role import ensure_app_role
 from carteira.adapters.persistence.key_rotation import KeyRotationRepository
 from carteira.adapters.persistence.repositories import (
     AuditRepository,
     InviteRepository,
     PasswordResetRepository,
     PriceHistoryRepository,
+    SessionRepository,
+    TwoFactorRepository,
     UserRepository,
 )
 from carteira.application import invites, maintenance, passwords
@@ -113,6 +123,27 @@ def issue_reset_link(
         )
     logger.info("password reset link issued user_id=%s", user_id)
     return f"{base}/redefinir-senha#{token}"
+
+
+def disable_two_factor(factory: sessionmaker[Session], email: str) -> None:
+    """Desliga a segunda etapa e encerra tudo o que estava aberto (sessões e desafios)."""
+    with transaction(factory) as session:
+        user = UserRepository(session).get_by_email(email.strip().lower())
+        if user is None:
+            raise ValueError("Nenhuma conta com esse e-mail.")
+        repo = TwoFactorRepository(session)
+        repo.lock_user(user.id)
+        if repo.get(user.id) is None:
+            raise ValueError("Essa conta não tem a verificação em duas etapas.")
+        repo.remove(user.id)
+        repo.remove_challenges_for(user.id)
+        SessionRepository(session).remove_all(user.id)
+        AuditRepository(session).record(
+            user.id,
+            "2fa.disabled_by_admin",
+            "Verificação em duas etapas desligada pelo administrador",
+        )
+    logger.warning("two factor disabled by admin user_id=%s", user.id)
 
 
 def issue_invite(
@@ -366,6 +397,40 @@ def _reset_link(args: argparse.Namespace) -> str:
     return f"Link de redefinição (uso único, vale 30 minutos). Envie só para a pessoa:\n{url}\n"
 
 
+def _disable_two_factor(args: argparse.Namespace) -> str:
+    if not args.yes:
+        raise ValueError(
+            "Isso tira uma proteção da conta. Confirme com a pessoa (por voz ou pessoalmente) "
+            "e rode de novo com --yes."
+        )
+    engine = make_engine(database_url(get_settings()))
+    try:
+        disable_two_factor(make_session_factory(engine), args.email)
+    finally:
+        engine.dispose()
+    return "Verificação desligada e sessões encerradas. Peça para ligar de novo ao entrar.\n"
+
+
+def _db_role(args: argparse.Namespace) -> str:
+    settings = get_settings()
+    if not settings.postgres_app_user:
+        if args.if_configured:
+            return ""
+        raise ValueError(
+            "Ponha POSTGRES_APP_USER e POSTGRES_APP_PASSWORD no .env (docs/runbooks/production.md)."
+        )
+    engine = make_engine(database_url(settings))
+    try:
+        ensure_app_role(
+            engine,
+            role=settings.postgres_app_user,
+            password=settings.postgres_app_password.get_secret_value(),
+        )
+    finally:
+        engine.dispose()
+    return f"Papel {settings.postgres_app_user} pronto. Reinicie a API para usá-lo.\n"
+
+
 def _invite(args: argparse.Namespace) -> str:
     engine = make_engine(database_url(get_settings()))
     try:
@@ -547,6 +612,15 @@ def _parser() -> argparse.ArgumentParser:
     link.add_argument("email")
     link.add_argument("--base-url", default="http://localhost:3000")
     link.set_defaults(run=_reset_link)
+    second = commands.add_parser("disable-2fa", help="desliga o 2FA de quem perdeu o celular")
+    second.add_argument("email")
+    second.add_argument("--yes", action="store_true", help="confirma que falou com a pessoa")
+    second.set_defaults(run=_disable_two_factor)
+    role = commands.add_parser("db-role", help="papel de execução da API no banco")
+    role.add_argument(
+        "--if-configured", action="store_true", help="sem o papel no .env, não faz nada"
+    )
+    role.set_defaults(run=_db_role)
     invite = commands.add_parser("invite", help="convite de cadastro (uso único, 7 dias)")
     invite.add_argument("--base-url", default="http://localhost:3000")
     invite.set_defaults(run=_invite)

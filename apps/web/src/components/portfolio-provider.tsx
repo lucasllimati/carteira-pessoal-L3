@@ -27,6 +27,8 @@ type Session =
   /** Não deu para saber se há sessão: o servidor não respondeu. */
   | { kind: "unavailable" }
   | { kind: "anonymous" }
+  /** Entrou com a senha, mas este servidor exige ligar as duas etapas antes dos dados. */
+  | { kind: "needs-two-factor"; account: Account }
   | { kind: "signed-in"; account: Account };
 
 type Status =
@@ -159,6 +161,17 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
         signedOut();
         return;
       }
+      if (error instanceof api.ApiError && error.code === api.TWO_FACTOR_SETUP_CODE) {
+        // Passou a ser exigida (ou foi desligada) com a tela aberta.
+        setData(null);
+        setSession((current) =>
+          current.kind === "signed-in"
+            ? { kind: "needs-two-factor", account: current.account }
+            : current,
+        );
+        setStatus({ kind: "idle" });
+        return;
+      }
       setStatus({ kind: "error", message: messageOf(error) });
     },
     [signedOut],
@@ -197,6 +210,11 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
     try {
       const account = await api.me();
       applyOpenPrefs(account.email); // antes da sessão: nenhum valor aparece à mostra
+      if (account.two_factor_setup_required) {
+        setOffline(false);
+        setSession({ kind: "needs-two-factor", account });
+        return;
+      }
       setSession({ kind: "signed-in", account });
       setOffline(false);
       await reload(quotesRef.current);
@@ -286,10 +304,16 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
   }, [offline, session.kind, retry]);
 
   const signedIn = useCallback(
-    async (account: api.Account) => {
-      applyOpenPrefs(account.email);
-      setSession({ kind: "signed-in", account });
+    async (entered: api.Account) => {
+      applyOpenPrefs(entered.email);
       setStatus({ kind: "idle" });
+      // O login não diz se falta ligar as duas etapas; sem resposta, segue e a API decide.
+      const account = await api.me().catch(() => entered);
+      if (account.two_factor_setup_required) {
+        setSession({ kind: "needs-two-factor", account });
+        return;
+      }
+      setSession({ kind: "signed-in", account });
       await reload(quotesRef.current);
     },
     [reload, applyOpenPrefs],

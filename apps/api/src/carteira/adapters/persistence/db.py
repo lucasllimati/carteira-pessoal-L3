@@ -26,6 +26,7 @@ CONNECT_TIMEOUT_SECONDS = 5
 
 
 def database_url(settings: Settings) -> URL:
+    """O dono do banco: migrações e comandos do administrador."""
     # "localhost" pode tentar IPv6 (::1) primeiro e ficar pendurado: o PostgreSQL do
     # docker-compose só escuta em 127.0.0.1. Para conexão local, usamos o IPv4 direto.
     host = "127.0.0.1" if settings.postgres_host == "localhost" else settings.postgres_host
@@ -36,6 +37,17 @@ def database_url(settings: Settings) -> URL:
         host=host,
         port=settings.postgres_port,
         database=settings.postgres_db,
+    )
+
+
+def runtime_database_url(settings: Settings) -> URL:
+    """O que a API usa: o papel de execução, se configurado (R5); senão, o dono."""
+    url = database_url(settings)
+    if not settings.postgres_app_user:
+        return url
+    return url.set(
+        username=settings.postgres_app_user,
+        password=settings.postgres_app_password.get_secret_value(),
     )
 
 

@@ -7,6 +7,7 @@ import { useState } from "react";
 import { currentDestination, isActive, isEntryActive } from "@/lib/navigation";
 
 import { AuthScreen } from "./auth-screen";
+import { SecondStepGate } from "./second-step-gate";
 import { BudgetMenuBadge } from "./budget-attention";
 import { DarfAttentionProvider, DarfMenuBadge } from "./darf-attention";
 import { PriceAlertBadge } from "./price-alert-badge";
@@ -117,6 +118,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
   if (session.kind === "unavailable") return <UnavailableScreen />;
   if (session.kind === "anonymous") return <AuthScreen />;
+  if (session.kind === "needs-two-factor") return <SecondStepGate />;
 
   const email = session.account.email;
   const current = currentDestination(pathname, DESTINATIONS);
