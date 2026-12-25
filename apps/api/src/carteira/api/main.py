@@ -38,6 +38,7 @@ from carteira.api.routes import (
     family,
     finance,
     finance_attachments,
+    finance_planning,
     finance_recurring,
     goals,
     holdings,
@@ -319,6 +320,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         family,
         finance,
         finance_attachments,
+        finance_planning,
         finance_recurring,
         administration,
     ):

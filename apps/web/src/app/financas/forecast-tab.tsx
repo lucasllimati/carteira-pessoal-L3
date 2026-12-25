@@ -23,6 +23,7 @@ import { count, pick } from "@/lib/plural";
 import { whenFree } from "@/lib/when-free";
 
 import { IncompleteMonths } from "./incomplete-months";
+import { PiggyBanks } from "./piggy-banks";
 import { RecurringSuggestions } from "./suggestions";
 import { YearChart } from "./year-chart";
 import { CARD } from "@/components/ui";
@@ -40,7 +41,11 @@ const REPEATS: { value: string; label: string }[] = [
   { value: "once", label: "Só uma vez" },
 ];
 
-type Loaded = { projection: api.ForecastProjection; forecasts: api.Forecast[] };
+type Loaded = {
+  projection: api.ForecastProjection;
+  forecasts: api.Forecast[];
+  piggyBanks: api.PiggyBanks;
+};
 
 /**
  * Previsão de gastos (Finanças F3b): o que está previsto para o mês, com o que já se
@@ -66,11 +71,12 @@ export function ForecastTab({
   onSuggestionsChanged: () => Promise<void>;
 }) {
   const load = useCallback(async (): Promise<Loaded> => {
-    const [projection, forecasts] = await Promise.all([
+    const [projection, forecasts, piggyBanks] = await Promise.all([
       whenFree(() => api.getForecastProjection(month)),
       api.listForecasts(),
+      api.getPiggyBanks(),
     ]);
-    return { projection, forecasts };
+    return { projection, forecasts, piggyBanks };
   }, [month]);
   const data = useResource(load);
   const [editing, setEditing] = useState<string | null>(null);
@@ -91,7 +97,7 @@ export function ForecastTab({
   if (data.state.kind === "error") {
     return <LoadError message={data.state.message} onRetry={data.reload} />;
   }
-  const { projection, forecasts } = data.state.data;
+  const { projection, forecasts, piggyBanks } = data.state.data;
   const label = (id: string | null) =>
     id === null ? "Sem categoria" : (names.get(id) ?? "Categoria");
   const saved = async () => {
@@ -107,6 +113,7 @@ export function ForecastTab({
         label={label}
         hidden={hidden}
       />
+      <PiggyBanks banks={piggyBanks} hidden={hidden} onSaved={data.reload} />
       <YearAhead months={projection.months} balance={projection.balance} hidden={hidden} />
 
       <section aria-labelledby="previsoes-lista" className="flex flex-col gap-3">
