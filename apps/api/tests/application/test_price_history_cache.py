@@ -107,8 +107,10 @@ OPEN = {"ITSA4": (BRL, None)}
 @pytest.fixture(autouse=True)
 def _no_empty_answers() -> Iterator[None]:
     price_history.EMPTY_ANSWERS.clear()
+    price_history.RECENT_ANSWERS.clear()
     yield
     price_history.EMPTY_ANSWERS.clear()
+    price_history.RECENT_ANSWERS.clear()
 
 
 def test_first_visit_asks_the_whole_series_from_a_fixed_date_until_yesterday() -> None:
@@ -245,13 +247,31 @@ def test_an_empty_answer_is_asked_again_the_next_day() -> None:
     assert len(provider.asked) == 2
 
 
-def test_an_empty_recent_tail_is_asked_again() -> None:
-    # Só os dias que o provedor ainda pode publicar: o vazio é atraso, não deslistagem.
+def test_an_empty_recent_tail_is_asked_again_only_after_a_while(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Fim de semana, feriado ou atraso do provedor: o vazio não é deslistagem, mas também
+    # não vale perguntar por todos os ativos a cada tela aberta.
+    clock = [1000.0]
+    monkeypatch.setattr(price_history.time, "monotonic", lambda: clock[0])
     store, provider = MemoryStore(), FakeHistory(empty=True)
     store.covered[("ITSA4", BRL)] = (HISTORY_START, TODAY - timedelta(days=2))
     closes_for(store, provider, OPEN, POINTS, TODAY)
 
     closes_for(store, provider, OPEN, POINTS, TODAY)
+    assert len(provider.asked) == 1
+
+    clock[0] += price_history.RETRY_SECONDS
+    closes_for(store, provider, OPEN, POINTS, TODAY)
+    assert len(provider.asked) == 2
+
+
+def test_a_new_day_is_asked_even_right_after_an_empty_tail() -> None:
+    store, provider = MemoryStore(), FakeHistory(empty=True)
+    store.covered[("ITSA4", BRL)] = (HISTORY_START, TODAY - timedelta(days=2))
+    closes_for(store, provider, OPEN, POINTS, TODAY)
+
+    closes_for(store, provider, OPEN, POINTS, TODAY + timedelta(days=1))
 
     assert len(provider.asked) == 2
 
