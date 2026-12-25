@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.143.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.143.0...v1.143.1) (2026-12-25)
+
+
+### Performance Improvements
+
+* **api:** fim de semana e feriado não pedem os preços a cada tela ([5c56867](https://github.com/lucasllimati/carteira-pessoal-L3/commit/5c56867a4a49e72deb84b17864a6ebfe2d486307))
+* **api:** fim de semana e feriado não pedem os preços a cada tela ([de28cef](https://github.com/lucasllimati/carteira-pessoal-L3/commit/de28cef212486374e2cf0d94d55ee93c506f74cd))
+
 ## [1.143.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.142.0...v1.143.0) (2026-12-25)
 
 
