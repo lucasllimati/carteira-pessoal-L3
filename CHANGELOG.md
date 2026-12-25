@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.142.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.141.0...v1.142.0) (2026-12-25)
+
+
+### Features
+
+* **analysis:** compara a carteira com uma mistura de índices da pessoa ([50b4de7](https://github.com/lucasllimati/carteira-pessoal-L3/commit/50b4de7dfb6671aa762258717b35d613ce57f481))
+* **analysis:** quanto custa a carteira por ano, com a taxa dos fundos ([c265b0a](https://github.com/lucasllimati/carteira-pessoal-L3/commit/c265b0ab30f86261528f1cf4b7e33a8b18c1f5a3))
+* prejuízo que pode ser usado, custo da carteira, mistura de referência, lista do IRPF e revisão do trimestre ([2ec90ff](https://github.com/lucasllimati/carteira-pessoal-L3/commit/2ec90ff2c347c8d4756da715de4b85305b5023dc))
+* **tax:** lista do que falta para declarar e pacote do contador completo ([d4aa840](https://github.com/lucasllimati/carteira-pessoal-L3/commit/d4aa8406d229a758afd4389b5eebcb860c2365f4))
+* **web:** revisão do trimestre em cinco passos ([a016759](https://github.com/lucasllimati/carteira-pessoal-L3/commit/a016759cad285216e2e262b761d2453ec8e69a8f))
+
+
+### Bug Fixes
+
+* **tax:** abrir a declaração pelo link espera a apuração do mês terminar ([818f337](https://github.com/lucasllimati/carteira-pessoal-L3/commit/818f337045ac6854569475d53c61bbacbbb8acaf))
+* **web:** nome da taxa de administração na lista de atividades ([899e51b](https://github.com/lucasllimati/carteira-pessoal-L3/commit/899e51b2e8a88942e2dfbf08f12fe78c68ce6d7d))
+
 ## [1.141.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.140.0...v1.141.0) (2026-12-25)
 
 
