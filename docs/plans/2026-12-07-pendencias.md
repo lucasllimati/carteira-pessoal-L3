@@ -6,6 +6,32 @@ item abaixo, marque-o e registre o PR.
 
 Conferida de novo em 2026-12-18: as decisões D1 a D5 estão tomadas e implementadas; seguem abertos os itens M1 a M9 e as dúvidas fiscais abaixo.
 
+## O que falta, num lugar só (2026-12-25)
+
+O detalhe de cada item está nas tabelas mais abaixo.
+
+**Para continuar o desenvolvimento, nesta ordem (nada depende de você):**
+
+1. Renda fixa apagada fica apagada, mesmo ao reenviar o extrato (ordem 15).
+2. Histórico de preços do Tesouro no gráfico Real × projetado (ordem 17).
+3. Gastos: cofrinho dos gastos do ano (B3), dívidas e financiamentos (B2), inflação pessoal (B5), nota da saúde financeira (C3), gasto fora do padrão (C5), para onde vai a sobra (B10), cashback e milhas (B7), pergunta livre (C7).
+4. Investimentos: prejuízo que pode ser usado (A3), quanto custa a carteira (A4), e se eu não tivesse vendido (A5), carteira de referência (A10), projeção em faixa e chance de bater a meta (C2 e C1).
+5. Fechamento e imposto: lista para o IRPF (D2) e revisão do trimestre (D4).
+6. O que a revisão geral deixou nas prioridades P2 (telas) e P3 (administração e endereço público) do [roadmap](../roadmap.md).
+
+**Só você pode fazer:**
+
+1. Atualizar o banco, com o Docker ligado: `uv run alembic -c apps/api/alembic.ini upgrade head` (entram as migrações 0067, 0068, 0071 e 0072, se ainda não rodou).
+2. Informar a corretora nas compras que aparecem como "Sem corretora" (Lançamentos, preenchimento em lote).
+3. Criar a chave gratuita da Massive e pôr `MASSIVE_API_KEY` no `.env`, para o dia do pagamento dos proventos dos EUA.
+4. Completar o CNPJ do TRXF11 no cadastro: 28.548.288/0001-52.
+5. Conferir no extrato da corretora se o rendimento do SGOV cai inteiro ou com 30% a menos, e responder as dúvidas 23, 33 e 34.
+6. Rever o limite por ativo em Análise → Risco: o peso agora é sobre a carteira inteira.
+7. Corrigir `.claude/rules/pipelines.md`, linha 28: ainda diz que day trade é recusado (o arquivo é editado só por você, ADR 0011).
+8. Mandar ou decidir os itens M1 a M9, a preparação do computador (H1 a H7) e o relatório para a família (D3).
+
+**Esperam fonte oficial:** previdência (A8) e calendário do ano (D1). **Com prazo:** o aviso aceito do Pillow vence em 2027-01-21.
+
 ## Decisões
 
 | # | Pendência | Recomendação | Status |
@@ -84,6 +110,7 @@ A ordem única: os seus pedidos (N1 a N7) e o que falta das [novas ideias](2026-
 | 15 | Renda fixa apagada fica apagada | Lembrar o aporte ou resgate importado que a pessoa apagou, como já acontece com compras, proventos e eventos: hoje ele volta se um extrato sobreposto for enviado (achado da revisão do P2) | na fila |
 | 16 | Real × projetado na renda fixa (A12, pedido do dono) | No detalhe de cada investimento com a taxa cadastrada, o gráfico da curva desde a aplicação, com as taxas de cada época, ao lado dos saldos informados e do preço do Tesouro | neste PR |
 | 17 | Histórico de preços do Tesouro no gráfico | Hoje entra só o preço mais recente do título; o arquivo público tem todos os dias desde 2002 e daria a linha do valor de mercado desde a compra | na fila |
+| 18 | Gráficos por corretora (pedido do dono) | Em Análise → Risco, a distribuição em vários gráficos lado a lado: tipo, corretora, ativo, setor, segmento, nacional × internacional, gestora e administrador, com um filtro de classe para todos | pronto |
 
 ## Novas ideias de 2026-12-24: o que já existe e o que falta
 
@@ -137,7 +164,7 @@ Do relatório do auditor em [`2026-12-23-revisao-geral.md`](2026-12-23-revisao-g
 | H5 | B8: portas só em loopback | Firewall do Windows sem regra de entrada para 3000, 8000 e 5432; nunca `docker run -p 8000:8000` | aberto |
 | H6 | R9 e R11: serviços que sobem sozinhos e servidor separado do desenvolvimento | Serviços do Windows (ou mini PC Linux com `systemd`) para API, web e `cloudflared`; usuário do sistema próprio e `.env` e backups fora do repositório | aberto |
 | H7 | R10: limite de requisições na borda | Regra no Cloudflare para `/api/auth/*` e `/api/auth/passkey/options` | aberto (depende de M6) |
-| H8 | Escolher o caminho de hospedagem (A Cloudflare ou B Tailscale) | Seção 4.2 da revisão | aberto |
+| H8 | Escolher o caminho de hospedagem (A Cloudflare ou B Tailscale) | Seção 4.2 da revisão | decidido em 2026-12-25: Tailscale Funnel (ver o P3 do [roadmap](../roadmap.md)) |
 
 ## Dúvidas fiscais que esperam a sua resposta
 

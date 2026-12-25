@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from decimal import Decimal
 
 from carteira.adapters.connectors.b3_movimentacao.parser import parse_b3_movimentacao
 from carteira.adapters.connectors.b3_negociacao.parser import parse_b3_negociacao
@@ -50,6 +51,8 @@ class PortfolioPreview:
     costs: tuple[YearCosts, ...] = ()
     # Código → corretoras em que ainda há saldo (só na carteira salva).
     brokers: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+    # Código → (corretora ou `None`, %), idem.
+    broker_split: Mapping[str, tuple[tuple[str | None, Decimal], ...]] = field(default_factory=dict)
     # Os lançamentos lidos (só na carteira salva), para não buscar duas vezes.
     entries: Sequence[LedgerEntry] = ()
 
