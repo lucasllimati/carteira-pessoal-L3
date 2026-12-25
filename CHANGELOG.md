@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.141.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.140.0...v1.141.0) (2026-12-25)
+
+
+### Features
+
+* destino da sobra, gasto fora do padrão, vendas comparadas e faixa provável ([39af42c](https://github.com/lucasllimati/carteira-pessoal-L3/commit/39af42c834e7e1711aa3062204939320a57d6f29))
+* **portfolio:** "E se eu não tivesse vendido?" compara cada venda com ter ficado ([5a5a035](https://github.com/lucasllimati/carteira-pessoal-L3/commit/5a5a0359c2ae8965d8b28ac8788a4890e26c88f6))
+* **web:** simulador mostra a faixa provável do patrimônio em cada ano ([819be12](https://github.com/lucasllimati/carteira-pessoal-L3/commit/819be12e8b47de5226ab2800c6bc922c203218c5))
+
+
+### Bug Fixes
+
+* **web:** faixa provável diz que o imposto já está descontado ([e3f26e8](https://github.com/lucasllimati/carteira-pessoal-L3/commit/e3f26e8488f7e7e134139346ace94bd9157e16e3))
+
 ## [1.140.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.139.0...v1.140.0) (2026-12-25)
 
 
