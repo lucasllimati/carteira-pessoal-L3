@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 
-import { DarfAlertCard } from "@/components/darf-attention";
+import { DarfAlertCard, useDarfAttentionCount } from "@/components/darf-attention";
 import { AllocationList } from "@/components/allocation-list";
 import {
   AlertsCard,
@@ -32,7 +32,7 @@ import { StartScreenPicker } from "@/components/start-screen";
 import { useResource, type Resource } from "@/components/use-resource";
 import { EvolutionCard } from "@/components/value-evolution-card";
 import { useConcentrationLimits } from "@/components/use-concentration-limits";
-import { CollapsedIfEmpty, EmptyState, Pulse } from "@/components/card";
+import { EmptyState, PendingLine, Pulse } from "@/components/card";
 import { BackupNotice } from "@/components/backup-notice";
 import { SharedNotice } from "@/components/shared-notice";
 import { AssumptionsReview } from "@/components/assumptions-review";
@@ -85,6 +85,7 @@ export function Overview() {
     [quotes, anyDollars],
   );
   const returns = useResource(loadReturns);
+  const darf = useDarfAttentionCount();
 
   if (!data) {
     if (offline) return <PortfolioUnavailable />;
@@ -142,33 +143,11 @@ export function Overview() {
     hidden,
   });
 
-  // A história dos investimentos (plano 2026-12-11, seção 3): DARF vencido, avisos
-  // recolhidos, o patrimônio investido e quanto rendeu, onde está, oportunidades e
+  // A história dos investimentos: o patrimônio primeiro, as pendências em uma linha,
+  // quanto rendeu, onde está, oportunidades e
   // proventos. Patrimônio líquido e o mês de Finanças ficam nas páginas deles.
   return (
     <div className="flex flex-col gap-6">
-      <DarfAlertCard />
-      <ExemptionCard />
-      <IssuesNotice />
-      <PortfolioFirstSteps classTargets={data.classes.some((c) => c.target_pct !== null)} />
-      {/* Os avisos decidem sozinhos se aparecem; sem nenhum, o recolhido some. */}
-      <CollapsedIfEmpty summary="Avisos da carteira">
-        <BackupNotice />
-        <SharedNotice />
-        <MonthCloseReminder />
-        <AssumptionsReview />
-        <StaleBalances holdings={data.holdings} />
-        <StaleQuotes positions={data.positions} />
-        <GoalMilestones currency={currency} />
-      </CollapsedIfEmpty>
-      {story && (
-        <p className="font-display max-w-4xl text-lg leading-snug text-balance sm:text-xl">
-          {story}
-        </p>
-      )}
-      <Link href="/resumo" className={`${BTN_LINK} self-start`}>
-        Ver o resumo da semana
-      </Link>
       {/* Sem cotações, o convite fica só no "Hoje no mercado" (antes aparecia três vezes). */}
       {quotes && <MarketTape />}
       {/* No celular a ordem é a do dia a dia (revisão 2026-12-14): o número, os próximos 7
@@ -184,6 +163,33 @@ export function Overview() {
               hidden={hidden}
               hasMarket={data.quotes_requested && summary.market_value !== null}
             />
+          </Slot>
+          <Slot className="order-1 xl:order-none">
+            <PendingLine urgent={overdueText(darf)}>
+              <DarfAlertCard />
+              <ExemptionCard />
+              <IssuesNotice />
+              <BackupNotice />
+              <SharedNotice />
+              <MonthCloseReminder />
+              <AssumptionsReview />
+              <StaleBalances holdings={data.holdings} />
+              <StaleQuotes positions={data.positions} />
+              <GoalMilestones currency={currency} />
+            </PendingLine>
+          </Slot>
+          <Slot className="order-1 xl:order-none">
+            <PortfolioFirstSteps classTargets={data.classes.some((c) => c.target_pct !== null)} />
+          </Slot>
+          <Slot className="order-1 xl:order-none">
+            <div className="flex flex-col items-start gap-1">
+              {story && (
+                <p className="font-display max-w-4xl text-lg leading-snug text-balance">{story}</p>
+              )}
+              <Link href="/resumo" className={BTN_LINK}>
+                Ver o resumo da semana
+              </Link>
+            </div>
           </Slot>
           {/* O número e, logo abaixo, como ele chegou até aqui: as colunas ficam com a
               mesma altura e o painel não sobra sozinho ao lado de três cartões. */}
@@ -655,6 +661,11 @@ function IncomeCard({
       )}
     </section>
   );
+}
+
+/** Só o que já venceu entra na linha das pendências; o resto se lê ao abrir. */
+function overdueText(darf: { count: number; overdue: boolean }): string | null {
+  return darf.overdue ? "há DARF vencido sem pagamento" : null;
 }
 
 function OverviewSkeleton({ label }: { label: string }) {
