@@ -121,14 +121,14 @@ export function PositionsView() {
                 </Chip>
               ))}
             </div>
-            <div className="ml-auto flex flex-wrap items-center gap-2">
+            <div className="flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto">
               <input
                 type="search"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Código ou nome"
                 aria-label="Buscar código ou nome"
-                className={`${FIELD} w-40`}
+                className={`${FIELD} min-w-40 flex-1 sm:w-40 sm:flex-none`}
               />
               {view === "balance" && (
                 <select

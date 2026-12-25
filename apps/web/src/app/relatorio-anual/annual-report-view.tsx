@@ -155,7 +155,7 @@ function Report({
           <p className="text-muted text-sm">Sem investimentos na bolsa em {report.year}.</p>
         ) : (
           <>
-            <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <div className={TILE}>
                 <dt className="text-muted text-sm">No início do ano</dt>
                 <dd className="text-xl font-semibold tabular-nums">
@@ -231,7 +231,7 @@ function Report({
         ) : returns === null ? (
           <p className="text-muted text-sm">Sem rentabilidade para {report.year}.</p>
         ) : (
-          <dl className="grid gap-3 sm:grid-cols-2">
+          <dl className="grid grid-cols-2 gap-3">
             <div className={TILE}>
               <dt className="text-muted text-sm">Bolsa no ano</dt>
               <dd className="text-xl font-semibold tabular-nums">
@@ -256,7 +256,7 @@ function Report({
         <h2 id="ano-aportes" className="font-display text-lg font-semibold">
           Compras e vendas
         </h2>
-        <dl className="grid gap-3 sm:grid-cols-2">
+        <dl className="grid grid-cols-2 gap-3">
           <div className={TILE}>
             <dt className="text-muted text-sm">Comprou</dt>
             <dd className="text-xl font-semibold tabular-nums">{money(report.bought)}</dd>
@@ -297,7 +297,7 @@ function Report({
         ) : report.darfMonths === 0 ? (
           <p className="text-muted text-sm">Nenhum DARF da bolsa em {report.year}.</p>
         ) : (
-          <dl className="grid gap-3 sm:grid-cols-2">
+          <dl className="grid grid-cols-2 gap-3">
             <div className={TILE}>
               <dt className="text-muted text-sm">DARF do ano</dt>
               <dd className="text-xl font-semibold tabular-nums">{money(report.darf)}</dd>

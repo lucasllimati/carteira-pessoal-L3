@@ -181,7 +181,7 @@ function Report({ report, reload }: { report: MagicReport; reload: () => Promise
             aria-label="Ordenar por"
             value={sort}
             onChange={(event) => setSort(event.target.value as MagicSort)}
-            className={`${FIELD} ml-auto`}
+            className={`${FIELD} w-full sm:ml-auto sm:w-auto`}
           >
             {(Object.keys(MAGIC_SORT_LABEL) as MagicSort[]).map((key) => (
               <option key={key} value={key}>

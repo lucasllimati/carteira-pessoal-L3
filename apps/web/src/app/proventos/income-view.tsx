@@ -453,6 +453,9 @@ function IncomeDashboard({
             <h2 id="extrato-proventos" className="font-display text-xl font-semibold">
               Extrato de proventos
             </h2>
+            <p className="text-muted -mt-2 text-sm">
+              Quando há valor por cota, o total muda sozinho se você corrigir as compras.
+            </p>
             <ul className="bg-surface divide-line divide-y overflow-hidden rounded-2xl">
               {events.slice(0, limit).map((event) => (
                 <EventRow
@@ -717,8 +720,7 @@ function EventRow({
         {event.per_share && event.quantity && (
           <p className="text-muted text-xs">
             {formatPerUnit(event.per_share, event.currency, hidden)} por cota ×{" "}
-            {formatQuantity(event.quantity, hidden)} na data com. Muda sozinho se você corrigir as
-            compras.
+            {formatQuantity(event.quantity, hidden)} na data com
           </p>
         )}
         {event.source === "auto" && (

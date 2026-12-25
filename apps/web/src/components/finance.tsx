@@ -7,6 +7,9 @@ import { formatMoney, formatPercent, isNegative } from "@/lib/format";
 import { ImportIcon } from "./icons";
 import { BTN_ACCENT, BTN_PANEL, BTN_SECONDARY, CARD } from "./ui";
 
+/** Zero não é ganho nem perda: fica sem cor e sem seta. */
+const ZERO = /^-?0+(\.0+)?$/;
+
 /** Ganho/perda: cor + seta + texto para leitor de tela (nunca só cor). */
 export function SignedMoney({
   amount,
@@ -28,12 +31,12 @@ export function SignedMoney({
   onPanel?: boolean;
 }) {
   const negative = isNegative(amount);
-  const zero = /^-?0+(\.0+)?$/.test(amount);
+  const zero = ZERO.test(amount);
   const gain = onPanel ? "text-gain-on-panel" : "text-gain";
   const loss = onPanel ? "text-loss-on-panel" : "text-loss";
   const tone = hidden || zero ? "" : negative ? loss : gain;
   return (
-    <span className={`font-semibold tabular-nums ${tone} ${className}`}>
+    <span className={`font-semibold whitespace-nowrap tabular-nums ${tone} ${className}`}>
       {!hidden && !zero && <span aria-hidden="true">{negative ? "▼ " : "▲ "}</span>}
       {formatMoney(amount, currency, hidden)}
       {!hidden && !zero && (
@@ -53,8 +56,9 @@ export function SignedPercent({
   hidden?: boolean;
 }) {
   const negative = isNegative(value);
+  const zero = ZERO.test(value);
   return (
-    <span className={`tabular-nums ${hidden ? "" : negative ? "text-loss" : "text-gain"}`}>
+    <span className={`tabular-nums ${hidden || zero ? "" : negative ? "text-loss" : "text-gain"}`}>
       {formatPercent(value, hidden)}
       {suffix ? ` ${suffix}` : ""}
     </span>

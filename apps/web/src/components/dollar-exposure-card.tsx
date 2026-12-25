@@ -90,7 +90,7 @@ export function DollarExposureCard({
           </label>
           {effect !== null && (
             <p className="text-sm">
-              Seu patrimônio em reais ficaria{" "}
+              Seu patrimônio em reais mudaria{" "}
               {hidden ? (
                 formatMoney(effect, "BRL", true)
               ) : (

@@ -109,9 +109,9 @@ export function NetWorthHistoryCard({
           />
           {late.length > 0 && (
             <p className="bg-mist text-muted rounded-xl p-3 text-sm">
-              {late.map((item) => `${item.label} desde ${formatMonthLong(item.month)}`).join("; ")}:
-              esses valores entram no histórico só a partir dessa data, então o salto do mês vem do
-              cadastro, não de rendimento.
+              Informados há pouco:{" "}
+              {late.map((item) => `${item.label} desde ${formatMonthLong(item.month)}`).join("; ")}.
+              O salto daquele mês vem do cadastro, não de rendimento.
             </p>
           )}
           {/* Oculto, a altura das barras entregaria a tendência, o tamanho e o sinal. */}
