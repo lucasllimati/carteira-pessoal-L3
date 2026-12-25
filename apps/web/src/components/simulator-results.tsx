@@ -308,8 +308,8 @@ export function ProbableRange({
           Faixa provável
         </h2>
         <p className="text-muted text-sm">
-          Quanto você pode ter em cada ano, em valores de hoje e sem o imposto do resgate. Em 8 de
-          cada 10 simulações, o valor fica dentro da faixa.
+          Quanto você pode ter em cada ano, em valores de hoje e já com o imposto descontado. Em 8
+          de cada 10 simulações, o valor fica dentro da faixa.
         </p>
       </div>
       <IndexChart
