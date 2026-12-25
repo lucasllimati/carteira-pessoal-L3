@@ -79,7 +79,7 @@ A ordem única: os seus pedidos (N1 a N7) e o que falta das [novas ideias](2026-
 | 10 | N7 Proventos do exterior | Passou na frente a seu pedido. Os proventos em dólar entram já sem os 30% retidos nos EUA, com o bruto ao lado, e a página de cada ativo mostra o que ele já pagou e desdobrou desde 2000. O dia do pagamento vem da Massive, com a chave gratuita que só o dono pode criar. **Sem fonte confirmada:** provento anunciado antes da data-ex | #522 e #525 |
 | 11 | P2 Importar a partir de uma data | Escolher a data de corte ao enviar o arquivo e ver o que ficou de fora | neste PR |
 | 12 | Ideias pequenas de investimentos | A1, A2, A6, A7, A9 e A11 | pronto |
-| 13 | Ideias pequenas de gastos | B1, B6, B8, C4 e C6 prontas; faltam B4 e B9 | em andamento |
+| 13 | Ideias pequenas de gastos | B1, B4, B6, B8, C4 e C6 prontas; falta B9 | em andamento |
 | 14 | Ideias maiores | A3, A4, A5, A10, B2, B3, B5, B7, B10, C1, C2, C3, C5, C7, D2 e D4 | na fila |
 | 15 | Renda fixa apagada fica apagada | Lembrar o aporte ou resgate importado que a pessoa apagou, como já acontece com compras, proventos e eventos: hoje ele volta se um extrato sobreposto for enviado (achado da revisão do P2) | na fila |
 | 16 | Real × projetado na renda fixa (A12, pedido do dono) | No detalhe de cada investimento com a taxa cadastrada, o gráfico da curva desde a aplicação, com as taxas de cada época, ao lado dos saldos informados e do preço do Tesouro | neste PR |
@@ -105,7 +105,7 @@ Cada ideia de [`2026-12-24-novas-ideias.md`](2026-12-24-novas-ideias.md) foi con
 | B1 Quanto gastar por dia | pronto | Em Finanças → Resumo: o valor por dia até o fim do mês, a conta aberta e o aviso de dinheiro em conta que não cobre o que vence | Nada | 13 |
 | B2 Dívidas e financiamentos | falta | Nada | Modelo, migração e ADR | 14 |
 | B3 Cofrinho dos gastos do ano | em parte | Objetivos e previsões a cada N meses | Quanto guardar por mês para cada previsão | 14 |
-| B4 Assinatura mais cara ou repetida | falta | "Gastos que voltam" | Os avisos e a soma de tarifas e IOF do ano | 13 |
+| B4 Assinatura mais cara ou repetida | pronto | Em Finanças → Resumo: "Cobranças para conferir" e a soma de tarifas e IOF do ano | Nada | 13 |
 | B5 Inflação pessoal | falta | Gasto por categoria e o IPCA de 12 meses | A comparação | 14 |
 | B6 Estilo de vida | pronto | Em Finanças → Tendências: renda e gasto contra os mesmos meses do ano anterior, com quanto do aumento virou gasto | Nada | 13 |
 | B7 Cashback e milhas | falta | Nada | Modelo e tela | 14 |

@@ -8,8 +8,6 @@ Os códigos D, T, R e O são da [revisão de 2026-12-23](plans/2026-12-23-revisa
 
 | Item | O que muda |
 | --- | --- |
-| D9 Mês em curso | Sem comparar mês parcial com mês cheio, nem dar taxa de poupança definitiva |
-| D10 Patrimônio | Linha da reserva na ponte e aviso de que o dólar fica fora do histórico |
 | D11 Renda fixa | "Saldo de DD/MM" no total e valor líquido pela curva |
 | D12 Proventos | Projeção em faixa, com as cotas de hoje |
 | D13 Preço teto | Taxa editável, "baseado em N meses" e o CDI ao lado |
@@ -44,6 +42,6 @@ Os códigos D, T, R e O são da [revisão de 2026-12-23](plans/2026-12-23-revisa
 
 ## P4: funcionalidades novas
 
-1. Assinatura que subiu e cobrança repetida (B4) e desafios do mês (B9).
+1. Desafios do mês (B9).
 2. Cofrinho dos gastos do ano, dívidas e financiamentos (SAC e Price), inflação pessoal e nota da saúde financeira (B2, B3, B5 e C3).
 3. As outras ideias, na ordem das [pendências](plans/2026-12-07-pendencias.md).

@@ -22,11 +22,17 @@ import { CARD } from "./ui";
 export function NetWorthHistoryCard({
   hidden,
   summary,
+  reserve,
+  hasDollars = false,
   history,
 }: {
   hidden: boolean;
   /** Resumo da carteira em reais, para ligar o histórico ao investido hoje. */
   summary?: CurrencySummary;
+  /** Reserva em reais hoje: o histórico conta, o investido não. */
+  reserve?: string;
+  /** Há investimento, reserva ou conta em dólar, que o histórico não soma. */
+  hasDollars?: boolean;
   /** Carregado pela página (a meta de patrimônio usa o mesmo): um pedido só por pessoa. */
   history: { state: Resource<api.NetWorthPoint[]>; reload: () => Promise<void> };
 }) {
@@ -35,7 +41,7 @@ export function NetWorthHistoryCard({
   const last = points.at(-1);
   const change = netWorthChange(points);
   const late = lateSources(points);
-  const bridge = last && summary ? netWorthBridge(last, summary) : null;
+  const bridge = last && summary ? netWorthBridge(last, summary, reserve) : null;
   // Cor neutra, sem seta de ganho: com ações pelo custo, a variação é quase toda dinheiro
   // novo (aportes, saldos e cadastros), não rendimento. Pintar de verde parecia ganho.
   const delta = (amount: string) =>
@@ -55,10 +61,10 @@ export function NetWorthHistoryCard({
           Patrimônio mês a mês, pelo custo
         </h2>
         <p className="text-muted max-w-prose text-sm">
-          Investimentos, renda fixa, contas e dívidas de cartão em reais, no fim de cada mês. Ações
-          e fundos entram pelo custo (preço médio), sem a cotação; o que está no exterior fica de
-          fora. Por isso, e por incluir contas arquivadas, pode diferir do patrimônio líquido de
-          hoje.
+          Investimentos, renda fixa, reserva, contas e dívidas de cartão em reais, no fim de cada
+          mês. Ações e fundos entram pelo custo (preço médio), sem a cotação; o que está no exterior
+          fica de fora. Por isso, e por incluir contas arquivadas, pode diferir do patrimônio
+          líquido de hoje.
         </p>
       </div>
       {state.kind === "loading" && (
@@ -74,6 +80,12 @@ export function NetWorthHistoryCard({
       )}
       {last && (
         <>
+          {hasDollars && (
+            <p className="bg-mist rounded-xl p-3 text-sm">
+              O que você tem em dólar fica fora deste histórico. No patrimônio líquido acima ele
+              entra, convertido em reais, quando há cotação.
+            </p>
+          )}
           <StatRow
             stats={[
               {

@@ -77,21 +77,31 @@ export type BridgeRow = { label: string; amount: string };
 
 /**
  * Do total do último mês do histórico até o "Investido hoje", em reais:
- * tira contas e cartões (que o investido não conta), põe a valorização das ações pela
+ * tira contas, cartões e a reserva (que o investido não conta), põe a valorização das ações pela
  * cotação (o histórico usa o custo) e deixa o resto como "outras diferenças".
  */
 export function netWorthBridge(
   last: NetWorthPoint,
   summary: Pick<CurrencySummary, "currency" | "current_value" | "total_cost" | "net_worth">,
+  /** Valor da reserva em reais hoje; sem ela, a diferença cai em "outras". */
+  reserve = "0.00",
 ): { rows: BridgeRow[]; other: string } | null {
   if (summary.currency !== "BRL") return null;
   const finance = toCents(last.accounts) + toCents(last.cards);
   const appreciation = toCents(summary.current_value) - toCents(summary.total_cost);
-  const reached = toCents(last.total) - finance + appreciation;
+  const reached = toCents(last.total) - finance - toCents(reserve) + appreciation;
   const other = toCents(summary.net_worth) - reached;
   return {
     rows: [
       { label: "Contas e cartões (o investido não conta)", amount: fromCents(-finance) },
+      ...(toCents(reserve) === BigInt(0)
+        ? []
+        : [
+            {
+              label: "Reserva de emergência (o investido não conta)",
+              amount: fromCents(-toCents(reserve)),
+            },
+          ]),
       {
         label: "Valorização das ações pela cotação (o histórico usa o custo)",
         amount: fromCents(appreciation),
