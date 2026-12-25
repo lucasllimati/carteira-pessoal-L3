@@ -1,7 +1,7 @@
 """Histórico de um ativo: tudo o que a carteira considera dele, em ordem, para a pessoa
 entender a posição e achar o lançamento errado.
 
-- Compras, vendas e eventos (desdobro, grupamento, bonificação, subscrição) na ordem em
+- Compras, vendas e eventos (desdobro, subscrição, amortização etc.) na ordem em
   que a posição é calculada, cada um com a quantidade e o preço médio logo depois dele; a
   venda traz o resultado.
 - Proventos no dia do pagamento, com a quantidade que o extrato pagou ao lado da que a
@@ -28,6 +28,7 @@ class StepKind(StrEnum):
     REVERSE_SPLIT = "reverse_split"
     BONUS = "bonus"
     SUBSCRIPTION = "subscription"
+    AMORTIZATION = "amortization"
     INCOME = "income"
 
 
@@ -89,6 +90,9 @@ def asset_history(
                 entry.quantity,
                 held,
                 unit_price=entry.unit_cost,
+                amount=entry.unit_cost * entry.quantity
+                if entry.kind is CorporateEventKind.AMORTIZATION and entry.unit_cost is not None
+                else None,
                 average=average,
                 cost_pending=pending,
             )
@@ -103,6 +107,7 @@ _EVENT_KINDS = {
     CorporateEventKind.REVERSE_SPLIT: StepKind.REVERSE_SPLIT,
     CorporateEventKind.BONUS: StepKind.BONUS,
     CorporateEventKind.SUBSCRIPTION: StepKind.SUBSCRIPTION,
+    CorporateEventKind.AMORTIZATION: StepKind.AMORTIZATION,
 }
 
 

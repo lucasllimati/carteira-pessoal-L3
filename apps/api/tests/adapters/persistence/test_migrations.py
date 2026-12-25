@@ -589,6 +589,45 @@ def test_downgrade_forgets_the_excluded_fixed_income_and_keeps_the_rest(
     command.upgrade(migrations, "head")
 
 
+def _event_sql(kind: str, unit_cost: str, currency: str = "BRL") -> str:
+    return (  # valores fixos do próprio teste, nunca de fora
+        "INSERT INTO corporate_events (id, user_id, portfolio_id, event_date, ticker, kind, "  # noqa: S608
+        "quantity, currency, unit_cost, dedupe_key) VALUES (gen_random_uuid(), :u, :p, "
+        f"'2020-06-15', 'HGLG11', '{kind}', 10, '{currency}', {unit_cost}, '{kind}')"
+    )
+
+
+@pytest.mark.parametrize(("unit_cost", "currency"), [("NULL", "BRL"), ("0", "BRL"), ("1", "USD")])
+def test_an_amortization_has_a_value_in_reais(
+    engine: Engine, unit_cost: str, currency: str
+) -> None:
+    with engine.begin() as connection:
+        user_id, main, _ = _two_portfolios(connection, f"amort-{unit_cost}@exemplo.com")
+    with pytest.raises(IntegrityError), engine.begin() as connection:
+        connection.execute(
+            text(_event_sql("amortization", unit_cost, currency)), {"u": user_id, "p": main}
+        )
+
+
+def test_downgrade_forgets_the_amortizations_and_keeps_the_rest(
+    migrations: Config, engine: Engine
+) -> None:
+    """0079: o check antigo não aceita `amortization`; essas linhas saem, as outras ficam."""
+    with engine.begin() as connection:
+        user_id, main, _ = _two_portfolios(connection, "amortizacao-volta@exemplo.com")
+        for kind in ("bonus", "amortization"):
+            connection.execute(text(_event_sql(kind, "8.5")), {"u": user_id, "p": main})
+
+    command.downgrade(migrations, "0075")
+
+    with engine.connect() as connection:
+        kinds = connection.scalars(
+            text("SELECT kind FROM corporate_events WHERE user_id = :u"), {"u": user_id}
+        ).all()
+    assert kinds == ["bonus"]
+    command.upgrade(migrations, "head")
+
+
 def _income_sql(per_share: str, origin: str, ex_date: str, quantity: str, key: str) -> str:
     return (  # valores fixos do próprio teste, nunca de fora
         "INSERT INTO income_events (id, user_id, portfolio_id, ticker, kind, pay_date, "  # noqa: S608

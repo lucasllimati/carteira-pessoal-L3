@@ -34,6 +34,13 @@ EVENTS = [
     {"event_date": "2026-02-02", "ticker": "ITSA4", "kind": "split", "quantity": "100"},
     {"event_date": "2026-03-02", "ticker": "ITSA4", "kind": "reverse_split", "quantity": "10"},
     {"event_date": "2026-04-01", "ticker": "ITSA4", "kind": "bonus", "quantity": "5"},
+    {
+        "event_date": "2026-05-04",
+        "ticker": "ITSA4",
+        "kind": "amortization",
+        "quantity": "10",
+        "unit_cost": "1.50",
+    },
 ]
 
 _CLOCK: list[datetime] = [datetime.now(UTC)]

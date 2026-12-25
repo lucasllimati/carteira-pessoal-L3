@@ -11,8 +11,11 @@ Regras:
   bonificação e subscrição somam ações e o custo informado. Custo ainda não
   informado marca a posição (`cost_pending`) e as vendas feitas com ela, até a
   posição zerar.
+- Amortização: o capital devolvido (cotas x valor por cota) sai do custo total e a
+  quantidade fica igual. Não pode passar das cotas nem do custo que havia: o que passa do
+  custo é ganho, e o app não o calcula (dúvida 35).
 - Ordem: por data; na mesma data, eventos corporativos (data-ex) antes das
-  negociações.
+  negociações. A amortização vem depois delas: vale quem tinha a cota no fim da data com.
 - Day trade (compra e venda do mesmo ticker no mesmo dia): a quantidade casada é a
   menor entre a comprada e a vendida no dia; ela fica fora da posição e do preço médio
   (IN RFB 1.585/2015, art. 65, § 2º: o estoque anterior não entra). O resultado do day
@@ -69,6 +72,7 @@ _EVENT_RANK = {
     CorporateEventKind.SPLIT: 1,
     CorporateEventKind.BONUS: 2,
     CorporateEventKind.SUBSCRIPTION: 3,
+    CorporateEventKind.AMORTIZATION: 20,  # depois das negociações: fim da data com
 }
 _SPLIT_RANK = 1
 _TRADES_AFTER = 10
@@ -707,6 +711,22 @@ def _apply_event(positions: dict[str, Position], event: CorporateEvent) -> None:
                 current.quantity + event.quantity,
                 current.total_cost + event.added_cost,
                 current.cost_pending or event.cost_pending,
+            )
+        case CorporateEventKind.AMORTIZATION:
+            if current is None:
+                raise NoPositionError(event.ticker, event.event_date)
+            if event.quantity > current.quantity:
+                raise InvalidTransactionError(
+                    f"Amortização de {event.ticker} com mais cotas do que havia na data com."
+                )
+            left = current.total_cost + event.added_cost
+            if left.amount < 0:
+                raise InvalidTransactionError(
+                    f"A devolução de capital de {event.ticker} passa do custo das cotas. "
+                    "Lance só até o custo: o que passar pode ter imposto, confira com um contador."
+                )
+            positions[event.ticker] = Position(
+                event.ticker, current.quantity, left, current.cost_pending
             )
         case _:  # pragma: no cover - checagem de exaustividade (mypy)
             assert_never(event.kind)

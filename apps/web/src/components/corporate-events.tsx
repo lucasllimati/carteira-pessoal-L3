@@ -27,6 +27,7 @@ export const EVENT_LABEL: Record<CorporateEventKind, string> = {
   reverse_split: "Grupamento",
   bonus: "Bonificação",
   subscription: "Subscrição",
+  amortization: "Amortização de fundo",
 };
 
 const QUANTITY_HELP: Record<CorporateEventKind, string> = {
@@ -34,10 +35,14 @@ const QUANTITY_HELP: Record<CorporateEventKind, string> = {
   reverse_split: "Quantidade que ficou depois do grupamento.",
   bonus: "Ações recebidas na bonificação.",
   subscription: "Ações ou cotas subscritas.",
+  amortization: "Cotas que você tinha no fim da data com. Ela não muda.",
 };
 
 const COST_HELP =
   "Bonificação: o valor por ação que a empresa informa no aviso aos acionistas. Subscrição: o preço pago por ação ou cota.";
+
+const AMORTIZATION_HELP =
+  "Digite só a parte que o comunicado do fundo chama de amortização ou devolução de capital: ela baixa o seu custo. O que o fundo chama de rendimento entra em Proventos. Confira com um contador; regras podem mudar.";
 
 /** Eventos da B3 em Lançamentos: lista, custo pendente, busca do que falta, cadastro manual e edição. */
 export function EventsSection({
@@ -73,9 +78,9 @@ export function EventsSection({
             Eventos da B3
           </h2>
           <p className="text-muted max-w-prose text-sm">
-            Desdobros, grupamentos, bonificações e subscrições mudam a quantidade. O extrato da B3
-            não traz o custo das bonificações e subscrições: informe aqui para o preço médio ficar
-            certo.
+            Desdobros, grupamentos, bonificações e subscrições mudam a quantidade; a amortização de
+            um fundo baixa o custo. O extrato da B3 não traz o custo das bonificações e subscrições:
+            informe aqui para o preço médio ficar certo.
           </p>
         </div>
         <button type="button" onClick={() => setCreating(true)} className={BTN_SECONDARY}>
@@ -147,6 +152,11 @@ export function EventsSection({
   );
 }
 
+function quantityWord(kind: CorporateEventKind): string {
+  if (kind === "reverse_split") return "no total";
+  return kind === "amortization" ? "cotas" : "recebidas";
+}
+
 function EventList({
   events,
   limit,
@@ -184,7 +194,7 @@ function EventList({
               <span>{EVENT_LABEL[event.kind]}</span>
               <span className="text-muted block text-xs">
                 {formatDate(event.event_date)} · {formatQuantity(event.quantity, hidden)}{" "}
-                {event.kind === "reverse_split" ? "no total" : "recebidas"}
+                {quantityWord(event.kind)}
                 {event.manual ? " · lançado à mão" : " · extrato da B3"}
               </span>
             </span>
@@ -206,6 +216,10 @@ function EventList({
                   {formatMoney(event.unit_cost ?? "0", event.currency, hidden)} por ação
                 </button>
               )
+            ) : event.kind === "amortization" ? (
+              <span className="text-muted text-sm tabular-nums">
+                {formatMoney(event.unit_cost ?? "0", event.currency, hidden)} por cota
+              </span>
             ) : null}
             <button
               type="button"
@@ -328,7 +342,8 @@ export function EventForm({
   const [currency, setCurrency] = useState<CurrencyCode>(event?.currency ?? "BRL");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const withCost = kind === "bonus" || kind === "subscription";
+  const giveBack = kind === "amortization";
+  const withCost = kind === "bonus" || kind === "subscription" || giveBack;
 
   async function submit(formEvent: React.FormEvent) {
     formEvent.preventDefault();
@@ -338,7 +353,9 @@ export function EventForm({
     if (amount === null || /^0(\.0*)?$/.test(amount)) return setError("Quantidade inválida.");
     const unitCost = withCost && cost.trim() !== "" ? parseDecimalInput(cost, 8) : null;
     if (withCost && cost.trim() !== "" && unitCost === null)
-      return setError(`Custo inválido (${DECIMAL_HINT}).`);
+      return setError(`${giveBack ? "Valor" : "Custo"} inválido (${DECIMAL_HINT}).`);
+    if (giveBack && (unitCost === null || /^0(\.0*)?$/.test(unitCost)))
+      return setError("Informe a devolução de capital por cota.");
     setBusy(true);
     setError(null);
     try {
@@ -347,7 +364,7 @@ export function EventForm({
         ticker: code,
         kind,
         quantity: amount,
-        currency,
+        currency: giveBack ? "BRL" : currency,
         unit_cost: unitCost,
       };
       if (event) await api.updateCorporateEvent(event.id, input);
@@ -389,7 +406,7 @@ export function EventForm({
           />
         </label>
         <label className={LABEL}>
-          Data
+          {giveBack ? "Data com" : "Data"}
           <input
             type="date"
             value={date}
@@ -412,7 +429,7 @@ export function EventForm({
         </label>
         {withCost && (
           <label className={LABEL}>
-            Custo por ação (opcional)
+            {giveBack ? "Devolução de capital por cota (R$)" : "Custo por ação (opcional)"}
             <PriceInput
               value={cost}
               onChange={(e) => setCost(e.target.value)}
@@ -421,19 +438,21 @@ export function EventForm({
             />
           </label>
         )}
-        <label className={LABEL}>
-          Moeda
-          <select
-            value={currency}
-            onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
-            className={FIELD}
-          >
-            <option value="BRL">Real (R$)</option>
-            <option value="USD">Dólar (US$)</option>
-          </select>
-        </label>
+        {!giveBack && (
+          <label className={LABEL}>
+            Moeda
+            <select
+              value={currency}
+              onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
+              className={FIELD}
+            >
+              <option value="BRL">Real (R$)</option>
+              <option value="USD">Dólar (US$)</option>
+            </select>
+          </label>
+        )}
       </div>
-      {withCost && <p className="text-muted text-xs">{COST_HELP}</p>}
+      {withCost && <p className="text-muted text-xs">{giveBack ? AMORTIZATION_HELP : COST_HELP}</p>}
       {event && !event.manual && <ImportedNote fileName={event.import_file_name} />}
       <p role="status" className="text-loss text-sm empty:hidden">
         {error}

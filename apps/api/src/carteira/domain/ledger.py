@@ -122,6 +122,7 @@ class CorporateEventKind(StrEnum):
     REVERSE_SPLIT = "reverse_split"  # grupamento
     BONUS = "bonus"  # bonificação em ativos
     SUBSCRIPTION = "subscription"  # subscrição convertida em ações ou cotas
+    AMORTIZATION = "amortization"  # fundo devolve parte do capital; a quantidade não muda
 
 
 # Eventos em que a pessoa paga (ou a companhia atribui) um custo pelas ações novas.
@@ -130,14 +131,18 @@ COST_BEARING_EVENTS = frozenset({CorporateEventKind.BONUS, CorporateEventKind.SU
 
 @dataclass(frozen=True, slots=True)
 class CorporateEvent:
-    """Evento que muda a quantidade (extrato de Movimentação da B3 ou lançado à mão).
+    """Evento que muda a quantidade ou o custo (extrato da B3 ou lançado à mão).
 
     A quantidade segue o que a B3 mostra no extrato:
     - desdobro: ações recebidas; o custo total não muda;
     - grupamento: a nova quantidade total; o custo total não muda;
     - bonificação e subscrição: ações recebidas, ao custo unitário informado. Na
       bonificação é o valor capitalizado que a companhia atribui a cada ação (Lei
-      9.249/1995, art. 10, § 1º); na subscrição, o preço pago.
+      9.249/1995, art. 10, § 1º); na subscrição, o preço pago;
+    - amortização: as cotas que a pessoa tinha no fim da data com e, em `unit_cost`, só a
+      parte que o comunicado do fundo chama de devolução de capital. Ela sai do custo; o
+      resto do pagamento é provento. Só em reais. Nenhuma norma traz a conta para FII, então
+      o valor vem sempre da pessoa (dúvida 35, caso fii-003).
 
     Sem `unit_cost`, o custo fica **pendente**: as ações entram com custo zero e a
     posição fica marcada até a pessoa informar o valor (o extrato não o traz).
@@ -159,9 +164,14 @@ class CorporateEvent:
         except ValueError:
             raise InvalidTransactionError("Tipo de evento ou moeda desconhecido.") from None
         _require_positive_decimal(self.quantity, "Quantidade")
+        if self.kind is CorporateEventKind.AMORTIZATION:
+            if self.unit_cost is None or self.unit_cost.amount <= 0:
+                raise InvalidTransactionError("Informe a devolução de capital por cota.")
+            if self.currency is not Currency.BRL:
+                raise InvalidTransactionError("Amortização só vale para fundos em reais.")
         if self.unit_cost is None:
             return
-        if self.kind not in COST_BEARING_EVENTS:
+        if self.kind not in COST_BEARING_EVENTS | {CorporateEventKind.AMORTIZATION}:
             raise InvalidTransactionError("Só bonificação e subscrição têm custo por ação.")
         if self.unit_cost.amount < 0:
             raise InvalidTransactionError("Custo por ação não pode ser negativo.")
@@ -174,10 +184,14 @@ class CorporateEvent:
 
     @property
     def added_cost(self) -> Money:
-        """Custo que o evento soma à posição (zero no desdobro, grupamento e pendente)."""
+        """Custo que o evento soma à posição (zero no desdobro, grupamento e pendente;
+        negativo na amortização, que devolve capital)."""
         if self.unit_cost is None:
             return Money.zero(self.currency)
-        return self.unit_cost * self.quantity
+        total = self.unit_cost * self.quantity
+        if self.kind is CorporateEventKind.AMORTIZATION:
+            return Money.zero(self.currency) - total
+        return total
 
 
 type LedgerEntry = Trade | Split | CorporateEvent

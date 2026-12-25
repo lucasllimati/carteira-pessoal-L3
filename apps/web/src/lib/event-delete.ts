@@ -1,4 +1,4 @@
-/** Textos da exclusão de um evento (desdobro, grupamento, bonificação ou subscrição). */
+/** Textos da exclusão de um evento (desdobro, bonificação, amortização etc.). */
 import type { CorporateEventItem, CorporateEventKind } from "./api";
 import { formatDate } from "./format";
 
@@ -8,6 +8,7 @@ const WITH_ARTICLE: Record<CorporateEventKind, string> = {
   reverse_split: "o grupamento",
   bonus: "a bonificação",
   subscription: "a subscrição",
+  amortization: "a amortização",
 };
 
 export function eventDeleteQuestion(event: CorporateEventItem): string {

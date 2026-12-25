@@ -1,4 +1,4 @@
-"""Eventos da B3 (desdobro, grupamento, bonificação, subscrição): listar e manter.
+"""Eventos da B3 (desdobro, grupamento, bonificação, subscrição, amortização): listar e manter.
 
 - Importados vêm do extrato de Movimentação; manuais são lançados pela pessoa.
 - O custo por ação de bonificação e subscrição pode ser informado em qualquer evento,
@@ -43,6 +43,7 @@ EVENT_LABEL = {
     CorporateEventKind.REVERSE_SPLIT: "grupamento",
     CorporateEventKind.BONUS: "bonificação",
     CorporateEventKind.SUBSCRIPTION: "subscrição",
+    CorporateEventKind.AMORTIZATION: "amortização",
 }
 
 
