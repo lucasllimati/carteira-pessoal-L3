@@ -12,6 +12,7 @@ import * as api from "@/lib/api";
 
 import { AnnualTaxPanel } from "./annual-tax";
 import { ForeignTaxPanel } from "./foreign-tax";
+import { LossUseCard } from "./loss-use-card";
 import { MonthlyTaxPanel } from "./monthly-tax";
 
 type Tab = "monthly" | "annual" | "foreign";
@@ -114,7 +115,12 @@ export function TaxView() {
           <LoadError message={monthly.state.message} onRetry={monthly.reload} />
         )}
         {monthly.state.kind === "ready" && (
-          <MonthlyTaxPanel data={monthly.state.data} hidden={hidden} onChanged={monthly.reload} />
+          <MonthlyTaxPanel
+            lossUse={<LossUseCard />}
+            data={monthly.state.data}
+            hidden={hidden}
+            onChanged={monthly.reload}
+          />
         )}
 
         {monthly.state.kind === "ready" && (

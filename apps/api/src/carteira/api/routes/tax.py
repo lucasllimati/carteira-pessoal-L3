@@ -16,6 +16,8 @@
 - `POST /tax/simulate-sale`: "e se eu vender?", o resultado e o efeito no imposto do mês
   de uma venda com a data de hoje. Não grava nada. É a única rota daqui que segue a
   carteira em uso: fora da principal, vem só o resultado, com o motivo.
+- `POST /tax/loss-use`: prejuízo que pode ser usado, uma simulação dessas por posição da
+  carteira principal que está no negativo, com as cotações que a tela já tem.
 
 Sempre do usuário da sessão. Valores em string decimal; toda resposta traz o aviso.
 Os GETs também exigem o header anti-CSRF (são caros: reproduzem o ledger inteiro), saem
@@ -63,6 +65,7 @@ from carteira.api.formatting import cents, money_out, plain
 from carteira.api.report_gate import ReportBusyError, ReportGate, get_report_gate
 from carteira.application import darf_payments as darf_cases
 from carteira.application import irpf as irpf_cases
+from carteira.application import loss_use as loss_cases
 from carteira.application import sale_simulation as sale_cases
 from carteira.application import tax as tax_cases
 from carteira.application.high_income import HighIncome
@@ -94,6 +97,7 @@ Gate = Annotated[ReportGate, Depends(get_report_gate)]
 Profiles = Annotated[AssetProfileRepository, Depends(asset_profiles)]
 DISCLAIMER = "Confira com um contador; regras podem mudar."
 _HUNDRED = Decimal(100)
+MAX_LOSS_PRICES = 60  # cada posição no negativo refaz a apuração
 
 
 class PoolOut(BaseModel):
@@ -529,6 +533,75 @@ def simulate_sale(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
         tax_note=result.tax_note,
         disclaimer=DISCLAIMER,
     )
+
+
+class PriceIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    ticker: str = Field(min_length=1, max_length=12)
+    unit_price: Decimal = Field(gt=0, max_digits=20, decimal_places=8)
+
+
+class LossUseIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    prices: list[PriceIn] = Field(min_length=1, max_length=MAX_LOSS_PRICES)
+
+
+class LossUseItemOut(BaseModel):
+    ticker: str
+    pool: str
+    loss: str  # sem sinal
+    cost_pending: bool
+    tax: SaleTaxOut
+
+
+class LossUseOut(BaseModel):
+    items: list[LossUseItemOut]
+    disclaimer: str
+
+
+@router.post("/loss-use", dependencies=[Depends(require_web_client)])
+def loss_use(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
+    body: LossUseIn,
+    user_id: CurrentUserId,
+    repo: Ledger,
+    asset_repo: Assets,
+    tax_repo: Tax,
+    today: Today,
+    gate: Gate,
+    response: Response,
+) -> LossUseOut:
+    """O efeito no imposto de cada posição no negativo, se vendida hoje. Não grava nada."""
+    _no_store(response)
+    prices = {
+        item.ticker.strip().upper(): Money(item.unit_price, Currency.BRL) for item in body.prices
+    }
+    try:
+        with _report_slot(gate, user_id):
+            data = tax_cases.load_tax_data(repo, asset_repo, tax_repo, user_id)
+            found = loss_cases.losing_positions(data, prices, today)
+    except DomainError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
+    except ArithmeticError:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "Valores fora do intervalo aceito."
+        ) from None
+    items = []
+    for result in found:
+        effect = _sale_tax_out(result)
+        if effect is None:
+            continue
+        items.append(
+            LossUseItemOut(
+                ticker=result.trade.ticker,
+                pool=loss_cases.pool_of(data, result.trade.ticker).value,
+                loss=money_out(Money.zero(Currency.BRL) - result.profit),
+                cost_pending=result.cost_pending,
+                tax=effect,
+            )
+        )
+    return LossUseOut(items=items, disclaimer=DISCLAIMER)
 
 
 class DarfPaymentIn(BaseModel):
