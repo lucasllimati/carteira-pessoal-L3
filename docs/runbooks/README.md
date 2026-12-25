@@ -7,5 +7,6 @@
 | `password-reset.md` | Redefinir a senha de alguém sem e-mail: gerar o link de uso único (30 min), entregar por canal de confiança e o que fazer se der errado (ADR 0010). |
 | `price-cache.md` | Aquecer o cache com `warm-prices` (só os códigos digitados) e apagar e rebuscar os fechamentos públicos de um ativo no cache global (`price_history` e `price_coverage`) quando estiverem errados. |
 | `family-invite.md` | Convidar alguém da família: gerar o convite de cadastro de uso único (7 dias), entregar por canal de confiança, listar e revogar (`invite-list`, `invite-revoke`) e a limpeza automática dos vencidos. |
+| `production.md` | Modo de produção neste computador (`pnpm start:prod`), ligar junto com o Windows e abrir para a família pelo Cloudflare Tunnel com Access: o que conferir antes, os passos, os testes e como fechar. |
 
 Cada runbook segue o formato: quando usar, pré-requisitos, passos numerados e como verificar.
