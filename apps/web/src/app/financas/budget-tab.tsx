@@ -15,6 +15,7 @@ import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
 
 import { BudgetGroups } from "./budget-groups";
 import { MonthCards } from "./budget-month-cards";
+import { MonthChallenges } from "./month-challenges";
 
 const ORDER: Record<api.BudgetStatus, number> = { over: 0, warn: 1, ok: 2, none: 3 };
 const BAR: Record<api.BudgetStatus, string> = {
@@ -117,6 +118,14 @@ export function BudgetTab({
           </dd>
         </div>
       </dl>
+
+      <MonthChallenges
+        month={month}
+        lines={data.lines}
+        categories={categories}
+        hidden={hidden}
+        onChanged={saved}
+      />
 
       <section aria-labelledby="orcamento-lista" className="flex flex-col gap-3">
         <h2 id="orcamento-lista" className="font-display text-lg font-semibold">

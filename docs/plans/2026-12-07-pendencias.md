@@ -79,7 +79,7 @@ A ordem única: os seus pedidos (N1 a N7) e o que falta das [novas ideias](2026-
 | 10 | N7 Proventos do exterior | Passou na frente a seu pedido. Os proventos em dólar entram já sem os 30% retidos nos EUA, com o bruto ao lado, e a página de cada ativo mostra o que ele já pagou e desdobrou desde 2000. O dia do pagamento vem da Massive, com a chave gratuita que só o dono pode criar. **Sem fonte confirmada:** provento anunciado antes da data-ex | #522 e #525 |
 | 11 | P2 Importar a partir de uma data | Escolher a data de corte ao enviar o arquivo e ver o que ficou de fora | neste PR |
 | 12 | Ideias pequenas de investimentos | A1, A2, A6, A7, A9 e A11 | pronto |
-| 13 | Ideias pequenas de gastos | B1 e B8 prontas; faltam B4, B6, B9, C4 e C6 | em andamento |
+| 13 | Ideias pequenas de gastos | B1, B8 e B9 prontas; faltam B4, B6, C4 e C6 | em andamento |
 | 14 | Ideias maiores | A3, A4, A5, A10, B2, B3, B5, B7, B10, C1, C2, C3, C5, C7, D2 e D4 | na fila |
 | 15 | Renda fixa apagada fica apagada | Lembrar o aporte ou resgate importado que a pessoa apagou, como já acontece com compras, proventos e eventos: hoje ele volta se um extrato sobreposto for enviado (achado da revisão do P2) | na fila |
 | 16 | Real × projetado na renda fixa (A12, pedido do dono) | No detalhe de cada investimento com a taxa cadastrada, o gráfico da curva desde a aplicação, com as taxas de cada época, ao lado dos saldos informados e do preço do Tesouro | neste PR |
@@ -110,7 +110,7 @@ Cada ideia de [`2026-12-24-novas-ideias.md`](2026-12-24-novas-ideias.md) foi con
 | B6 Estilo de vida | em parte | Receita e gasto no Relatório anual | A comparação de 12 a 24 meses e o aviso | 13 |
 | B7 Cashback e milhas | falta | Nada | Modelo e tela | 14 |
 | B8 Preço em horas de trabalho | pronto | Em Finanças → Resumo, "Gastos do mês": a opção, desligada por padrão, mostra o tempo de trabalho de cada categoria | Nada | 13 |
-| B9 Desafios do mês | em parte | Orçamento por categoria com aviso | O desafio e o resultado no Fechamento | 13 |
+| B9 Desafios do mês | pronto | Em Finanças → Orçamento: gastar menos do que o costume numa categoria; resultado no Fechamento | Nada | 13 |
 | B10 Para onde vai a sobra | em parte | Sobra, reserva, metas e plano de aporte em telas separadas | A ordem sugerida num lugar só | 14 |
 | C1 Chance de bater a meta | falta | Simulador de um número só | A simulação e a faixa de 10% a 90% | 14 |
 | C2 Projeção em faixa | em parte | Simulador com cenários | O gráfico em leque | 14 |
