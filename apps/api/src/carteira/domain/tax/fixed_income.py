@@ -153,3 +153,12 @@ def net_estimate(
             income_tax=tax,
             net=gross - iof - tax,
         )
+
+
+def gross_yield_for_net(net_yield: Decimal, days: int, on: date) -> Decimal:
+    """Rendimento bruto que a tabela regressiva deixaria em `net_yield` (caso rf-002).
+
+    É a conta de `net_estimate` ao contrário, para uma aplicação só, sem arredondar."""
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        kept = (1 - iof_limit(days, on)) * (1 - regressive_rate(days, on))
+        return net_yield / kept

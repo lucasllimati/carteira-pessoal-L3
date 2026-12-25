@@ -310,6 +310,17 @@ def effective_annual_pct(indexer: Indexer, assumptions: Assumptions) -> Decimal 
         return None if premise is None else (premise**YEAR_BUSINESS_DAYS - 1) * _HUNDRED
 
 
+def cdi_share(factor: Decimal, days: int, assumptions: Assumptions) -> Decimal | None:
+    """% do CDI que rende `factor` em `days` dias úteis, pela premissa do CDI."""
+    if days <= 0 or factor <= 0 or not assumptions.cdi_annual_pct:
+        return None
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        cdi_day = (1 + assumptions.cdi_annual_pct / _HUNDRED) ** (
+            Decimal(1) / YEAR_BUSINESS_DAYS
+        ) - 1
+        return (factor ** (Decimal(1) / days) - 1) / cdi_day * _HUNDRED
+
+
 # --- Tesouro Direto (preços públicos do Tesouro Transparente) ----------------------------
 
 

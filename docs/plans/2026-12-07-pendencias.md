@@ -78,7 +78,7 @@ A ordem única: os seus pedidos (N1 a N7) e o que falta das [novas ideias](2026-
 | 9 | N6 Tesouro Selic com taxa | "Selic + 0,116%" como indexador próprio, com a Selic diária do Banco Central | #532 |
 | 10 | N7 Proventos do exterior | Passou na frente a seu pedido. Os proventos em dólar entram já sem os 30% retidos nos EUA, com o bruto ao lado, e a página de cada ativo mostra o que ele já pagou e desdobrou desde 2000. O dia do pagamento vem da Massive, com a chave gratuita que só o dono pode criar. **Sem fonte confirmada:** provento anunciado antes da data-ex | #522 e #525 |
 | 11 | P2 Importar a partir de uma data | Escolher a data de corte ao enviar o arquivo e ver o que ficou de fora | neste PR |
-| 12 | Ideias pequenas de investimentos | A6, A7, A9 e A11 (A1 e A2 prontas) | em andamento |
+| 12 | Ideias pequenas de investimentos | A1, A2, A6, A7, A9 e A11 | pronto |
 | 13 | Ideias pequenas de gastos | B1, B4, B6, B8, B9, C4 e C6 | na fila |
 | 14 | Ideias maiores | A3, A4, A5, A10, B2, B3, B5, B7, B10, C1, C2, C3, C5, C7, D2 e D4 | na fila |
 | 15 | Renda fixa apagada fica apagada | Lembrar o aporte ou resgate importado que a pessoa apagou, como já acontece com compras, proventos e eventos: hoje ele volta se um extrato sobreposto for enviado (achado da revisão do P2) | na fila |
@@ -97,9 +97,9 @@ Cada ideia de [`2026-12-24-novas-ideias.md`](2026-12-24-novas-ideias.md) foi con
 | A4 Quanto custa a carteira | em parte | Corretagem e taxas somadas em Vendas | Custódia, taxa de administração informada, IOF e o % do patrimônio | 14 |
 | A5 E se eu não tivesse vendido | falta | O resultado de cada venda | O valor de hoje das cotas vendidas e os proventos perdidos | 14 |
 | A6 Escada de vencimentos | pronto | Em Renda fixa: colunas por ano e indexador, e a tabela por faixa de prazo (com o que já venceu) | Nada | 12 |
-| A7 Comparador de renda fixa | falta | IR regressivo e isenção já no cálculo (ADR 0027) | A tela que compara pelo prazo | 12 |
+| A7 Comparador de renda fixa | pronto | Aba "Comparador" em Renda fixa: líquido por opção no mesmo prazo, taxa líquida ao ano e CDB equivalente (caso rf-002) | Nada | 12 |
 | A8 Previdência | falta | Nada | Fonte legal com vigência para o limite e as tabelas | espera fonte |
-| A9 Bola de neve | em parte | Aportes e proventos por ano, lado a lado | Quanto do aporte veio de provento, e a curva | 12 |
+| A9 Bola de neve | pronto | Em Análise, abaixo do "Ano a ano": quanto do dinheiro novo de cada ano veio de proventos, e o acumulado | Nada | 12 |
 | A10 Carteira de referência | falta | Comparação com índices | Definir a carteira teórica e comparar | 14 |
 | A11 Lembrete de rebalancear | pronto | Em Análise → Risco: aviso por distância da meta e a cada N meses, na Visão geral, no Resumo da semana e na Agenda | Nada | 12 |
 | B1 Quanto gastar por dia | falta | Recorrentes, faturas e plano de aporte | A conta e o cartão | 13 |

@@ -78,6 +78,8 @@
 | `annual-report.test.ts` | Testes do relatório anual: ponte do ano e ganho com os proventos, somas só do ano e em reais, ano em curso sem provento futuro, primeiro ano do zero, ano sem série e a lista de anos. |
 | `year-by-year.ts` | `yearByYear`: linhas da tabela "Ano a ano" a partir da série de valor (último ponto de cada ano): início + dinheiro novo + resultado (preço + vendas) = fim, proventos do ano (pelo acumulado da série) e ganho = valorização + proventos; o primeiro ano começa do zero. Dinheiro em centavos. |
 | `year-by-year.test.ts` | Testes do "Ano a ano": ponte de cada ano, primeiro ano do zero, ano de hoje até hoje e série vazia. |
+| `income-snowball.ts` | `incomeSnowball`: quanto do dinheiro novo de cada ano os proventos do mesmo ano cobriram (até 100%, sem levar a sobra), a partir de `yearByYear`. |
+| `income-snowball.test.ts` | Divisão por ano, teto de 100%, ano com mais vendas do que compras e carteira sem proventos. |
 | `income-auto.ts` | `AutoSyncResult` e `syncMessage` (resumo da busca de proventos na B3: criados, atualizados, removidos, já existentes, sem posição na data com, data com por vir e códigos que falharam). Conta os proventos do extrato que ganharam a data com (`dated`). |
 | `income-auto.test.ts` | Testes Vitest do resumo (plural, nada novo, mudanças, o que ficou de fora, falhas). |
 | `income-check.ts` | `CHECK_STATUS_LABEL` e `checkSummary` (resumo da conferência com o Yahoo, sem valores: diferenças, ativos conferidos, os que falharam e os de fora). `CHECK_PERIODS`, `missingItems` e `fixableItems` (o que o app pode acertar) e `historyMessage` (o que foi gravado). `paidOnExDate`: o estimado que ficou na data-ex por falta do dia do pagamento. |
@@ -181,6 +183,8 @@
 | `fixed-income.ts` | Indexador e título do Tesouro (ADR 0020): rótulos, `parseIndexer` e `parseTreasury` (mesmas faixas da API; o valor enviado é texto), `describeIndexer` e o rótulo "Estimativa bruta, antes do IR". `TaxRegime`, `TAX_REGIME_LABEL` e `NET_NOTE` (líquido estimado, ADR 0027). |
 | `income-groups.ts` | Proventos agrupados (ADR 0029): `partsText` ("Inclui HGLG13 (R$ 8,40)", só com outro código) e `groupText` (linha do Cadastro). Testes em `income-groups.test.ts`. |
 | `fixed-income.test.ts` | Testes da leitura do indexador e do título e do texto do indexador. |
+| `fixed-income-compare.ts` | Comparador de renda fixa: campos → pedido (`compareInput`), prazos e a lista do maior líquido para o menor (`rankOptions`). |
+| `fixed-income-compare.test.ts` | Tributação por tipo, erros por campo, fim de mês, ordem, empate e opção sem cálculo. |
 | `fgc.ts` | Cobertura do FGC: classifica o produto pelo nome (sem chutar), tira o emissor do formato da B3, soma por banco e aponta o que passa de R$ 250 mil e o teto de R$ 1 milhão; fonte no topo do arquivo. |
 | `fgc.test.ts` | Testes da cobertura do FGC. |
 | `forms.test.ts` | Testes Vitest da leitura de números (inclui frações com ponto e os casos ambíguos) e da data de hoje, inclusive no fuso de São Paulo perto da meia-noite. |
