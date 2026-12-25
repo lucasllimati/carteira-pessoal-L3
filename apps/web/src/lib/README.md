@@ -45,6 +45,8 @@
 | `trade-periods.ts` | Períodos de Compras e vendas: `flowsIn` e `flowColumns` (aportes por mês ou, acima de dois anos, por ano) e `inTradePeriod`/`tradeYears` (filtro do extrato). |
 | `trade-periods.test.ts` | Cortes de período, soma por ano, filtro do extrato e anos. |
 | `returns.test.ts` | Testes Vitest do começo do período (inclusive 29 de fevereiro), do índice em % e da grade ano × mês. |
+| `quarter.ts` | Revisão do trimestre: último trimestre fechado, os % dos meses juntos e o dinheiro do dia a dia dos três meses. |
+| `quarter.test.ts` | Testes Vitest do trimestre, da conta composta e das somas em reais. |
 | `reference-mix.ts` | Carteira de referência: mistura de índices com os pesos da pessoa (`blend`, base 100, sem rebalancear) e a leitura dos pesos guardados no navegador. |
 | `reference-mix.test.ts` | Testes Vitest da mistura, do dia sem dado, dos pesos recusados e do texto. |
 | `treemap.ts` | `squarify`: mapa de blocos "squarified" (Bruls, Huizing e van Wijk): área proporcional ao valor, retângulos o mais quadrados possível, só para desenhar. |
