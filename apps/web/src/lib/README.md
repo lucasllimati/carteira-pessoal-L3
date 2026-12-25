@@ -171,6 +171,8 @@
 | `fixed-income.ts` | Indexador e título do Tesouro (ADR 0020): rótulos, `parseIndexer` e `parseTreasury` (mesmas faixas da API; o valor enviado é texto), `describeIndexer` e o rótulo "Estimativa bruta, antes do IR". `TaxRegime`, `TAX_REGIME_LABEL` e `NET_NOTE` (líquido estimado, ADR 0027). |
 | `income-groups.ts` | Proventos agrupados (ADR 0029): `partsText` ("Inclui HGLG13 (R$ 8,40)", só com outro código) e `groupText` (linha do Cadastro). Testes em `income-groups.test.ts`. |
 | `fixed-income.test.ts` | Testes da leitura do indexador e do título e do texto do indexador. |
+| `fixed-income-compare.ts` | Comparador de renda fixa: campos → pedido (`compareInput`), prazos e a lista do maior líquido para o menor (`rankOptions`). |
+| `fixed-income-compare.test.ts` | Tributação por tipo, erros por campo, fim de mês, ordem, empate e opção sem cálculo. |
 | `fgc.ts` | Cobertura do FGC: classifica o produto pelo nome (sem chutar), tira o emissor do formato da B3, soma por banco e aponta o que passa de R$ 250 mil e o teto de R$ 1 milhão; fonte no topo do arquivo. |
 | `fgc.test.ts` | Testes da cobertura do FGC. |
 | `forms.test.ts` | Testes Vitest da leitura de números (inclui frações com ponto e os casos ambíguos) e da data de hoje, inclusive no fuso de São Paulo perto da meia-noite. |

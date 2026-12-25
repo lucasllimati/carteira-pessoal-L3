@@ -6,6 +6,7 @@
 | `holdings-view.tsx` | A tela de investimentos acompanhados pelo valor, descrita abaixo. Os três números do topo no mesmo tamanho (o primeiro em verde, número principal da tela); grupos sem caixa alta; esqueleto com `role="status"`. No topo, a frase-resumo (`fixedIncomeStory`). |
 | `fgc-card.tsx` | Cobertura do FGC por banco emissor, o que passa do limite, o que fica fora e o que o app não sabe classificar (`lib/fgc.ts`); com os valores ocultos, não diz quem passou nem ordena por valor. Cartão no padrão (`p-5 sm:p-6`). |
 | `maturity-card.tsx` | "Quando o dinheiro volta": colunas por ano de vencimento, empilhadas por indexador, e o saldo por prazo (`lib/maturity-ladder.ts`). |
+| `comparador/page.tsx`, `comparador/comparator-view.tsx` | "Qual rende mais depois do imposto?" (`/renda-fixa/comparador`): valor, data e até seis opções; o resultado vem do maior líquido para o menor, com o imposto, a taxa líquida e o CDB equivalente (caso rf-002). Nada é salvo; escondido com os valores ocultos. |
 
 ## O que a tela mostra
 

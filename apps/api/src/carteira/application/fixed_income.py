@@ -148,11 +148,21 @@ def _flows(view: HoldingView, *, since_start: bool) -> list[tuple[date, Decimal]
     return [] if start is None else start.flows
 
 
-def market_premises(rates_for: RatesFor, ipca: InflationProvider | None, today: date) -> Premises:
+def market_premises(
+    rates_for: RatesFor,
+    ipca: InflationProvider | None,
+    today: date,
+    selic_for: RatesFor | None = None,
+) -> Premises:
     """CDI e IPCA recentes sem depender de investimento cadastrado (ponto de partida do
-    simulador). As mesmas contas e janelas da projeção."""
+    simulador e do comparador, que pede também a Selic). As mesmas contas e janelas da
+    projeção."""
     start = today - DAILY_WINDOW
-    return _premises_for({IndexKind.CDI: start, IndexKind.IPCA: start}, rates_for, ipca, today)
+    found = _premises_for({IndexKind.CDI: start, IndexKind.IPCA: start}, rates_for, ipca, today)
+    if selic_for is None:
+        return found
+    published, annual, days = _daily_premise(selic_for, start, today)
+    return replace(found, selic_annual_pct=annual, selic_days=days, published_selic=published)
 
 
 def _daily_premise(
