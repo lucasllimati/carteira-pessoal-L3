@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.136.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.135.0...v1.136.0) (2026-12-25)
+
+
+### Features
+
+* **web:** simplifica Finanças, Importar e tabelas e dá um nome a cada meta ([8ecbf1c](https://github.com/lucasllimati/carteira-pessoal-L3/commit/8ecbf1c90d977d8fc9b2e27fe5998a2da7eb659e))
+* **web:** simplifica Finanças, Importar e tabelas e dá um nome a cada meta ([5088cf2](https://github.com/lucasllimati/carteira-pessoal-L3/commit/5088cf26e5166991ff5eafdf0f67fa97cd8c8ec2))
+
 ## [1.135.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.134.0...v1.135.0) (2026-12-25)
 
 
