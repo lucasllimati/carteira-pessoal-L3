@@ -12,6 +12,7 @@ import { count } from "@/lib/plural";
 import { offTarget, reminderInput, reviewDue } from "@/lib/rebalance-reminder";
 
 import { LoadError } from "./load-error";
+import { PercentInput } from "./number-input";
 import { usePortfolio } from "./portfolio-provider";
 import { toField } from "./trade-form";
 import { BTN_PRIMARY, BTN_SECONDARY, CARD, CARD_TITLE, FIELD, LABEL, SUBTITLE } from "./ui";
@@ -118,8 +119,7 @@ function ReminderForm({
       <div className="grid gap-3 sm:max-w-xl sm:grid-cols-2">
         <label className={LABEL}>
           Avisar a mais de (pontos da meta)
-          <input
-            inputMode="decimal"
+          <PercentInput
             value={points}
             placeholder="sem aviso"
             onChange={(event) => setPoints(event.target.value)}

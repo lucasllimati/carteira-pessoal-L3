@@ -56,7 +56,7 @@ export function reminderInput(fields: {
   if (fields.points.trim()) {
     const value = parseDecimalInput(fields.points, 2);
     if (value === null || toCents(value) < BigInt(100) || toCents(value) > BigInt(5000))
-      return "Distância da meta: use um número de 1 a 50.";
+      return "Distância da meta: use um número de 1 a 50, com até 2 casas.";
     points = fromCents(toCents(value));
   }
   const months = fields.months ? Number(fields.months) : null;
