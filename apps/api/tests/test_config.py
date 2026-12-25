@@ -116,3 +116,9 @@ def test_second_step_is_required_outside_local_and_can_be_forced() -> None:
 def test_the_app_role_needs_user_and_password(extra: dict[str, str]) -> None:
     with pytest.raises(ValidationError, match="go together"):
         Settings(_env_file=None, **extra)  # type: ignore[arg-type]
+
+
+def test_only_one_tunnel_can_name_the_visitor() -> None:
+    """Com os dois ligados, um header que o outro túnel não limpa seria forjável."""
+    with pytest.raises(ValueError, match="only one"):
+        Settings(_env_file=None, trust_cloudflare_ip=True, trust_tailscale_ip=True)

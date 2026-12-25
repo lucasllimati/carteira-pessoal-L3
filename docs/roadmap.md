@@ -20,7 +20,7 @@ Os códigos D, T, R e O são da [revisão de 2026-12-23](plans/2026-12-23-revisa
 
 ## P3: endereço público
 
-1. **Endereço público grátis:** Tailscale Funnel, com os dados e as chaves no computador do dono, que precisa ficar ligado (decisão de 2026-12-25, H8). Antes: IP real no limitador de tentativas, cópia do backup fora do computador, restauração testada e roteiro no celular. Publicar só com o OK do dono.
+1. **Endereço público grátis:** o app está pronto para o Tailscale Funnel (IP real, trava do modo de desenvolvimento e [roteiro](runbooks/production.md)). Falta o dono seguir o roteiro: cópia do backup fora do computador, restauração testada, publicar e conferir no celular.
 
 ## P4: funcionalidades novas
 

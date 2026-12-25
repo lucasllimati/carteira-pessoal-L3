@@ -70,7 +70,63 @@ Select-String -Path logs\api.log* -Pattern "login (failed|blocked)|second step b
 
 Cada pessoa vê as próprias em Conta, na atividade: "Muitas senhas erradas seguidas no login".
 
-## Abrir para a família (Cloudflare Tunnel)
+## Abrir para a família (Tailscale Funnel, grátis)
+
+O caminho escolhido em 2026-12-25. O endereço é `https://<computador>.<rede>.ts.net`, sem domínio próprio e sem custo. Os dados e as chaves continuam neste computador, que precisa ficar ligado. Diferente da Cloudflare, **não há um login na frente**: quem achar o endereço vê a tela de entrada do app. Quem protege é o app: conta nova só com convite, verificação em duas etapas obrigatória e limite de tentativas por endereço.
+
+### Antes, confira tudo
+
+- [ ] `pnpm start:prod` funciona neste computador.
+- [ ] BitLocker ligado, com a chave de recuperação guardada fora do computador.
+- [ ] Backup com cópia fora da máquina (`BACKUP_COPY_DIR`) e um teste de restauração feito ([backup-restore.md](backup-restore.md)).
+- [ ] Papel do banco sem superusuário criado (acima).
+- [ ] 2FA ligado na sua conta, com os códigos de recuperação guardados.
+- [ ] Firewall do Windows sem regra de entrada para as portas 3000, 8000 e 5432.
+
+### Passos
+
+1. Instale o Tailscale neste computador e entre com a sua conta (o plano pessoal é grátis). Ligue também a verificação em duas etapas dessa conta: quem a controla controla o endereço.
+2. No painel do Tailscale, em **DNS**, ligue **MagicDNS** e **HTTPS Certificates**. O nome do computador aparece num registro público de certificados: use um nome que não diga nada sobre você.
+3. No `.env` (você mesmo edita), com o seu endereço:
+
+   ```dotenv
+   TRUST_TAILSCALE_IP=true
+   WEBAUTHN_RP_ID=computador.rede.ts.net
+   WEBAUTHN_ORIGINS=https://computador.rede.ts.net
+   ```
+
+   Sem a primeira linha, todas as pessoas dividem o mesmo limite de tentativas. As outras duas ligam a passkey nesse endereço e **invalidam** as cadastradas em `localhost`. Deixe `TRUST_CLOUDFLARE_IP` fora: a API recusa as duas juntas.
+
+4. Reinicie o `pnpm start:prod`.
+5. Publique. Na primeira vez, o comando pede para autorizar o Funnel no navegador:
+
+   ```powershell
+   tailscale funnel --bg 3000
+   ```
+
+   **Nunca** aponte para a porta 8000. O endereço novo pode levar alguns minutos para abrir.
+
+6. Convide cada pessoa: [family-invite.md](family-invite.md).
+
+### Conferir, de um celular fora do Wi-Fi
+
+- [ ] O endereço abre a tela de entrada, com o cadeado, e não oferece criar conta sem convite.
+- [ ] `/docs` e `/api/docs` não mostram a documentação da API.
+- [ ] O login pede o código e continua valendo ao recarregar.
+- [ ] Errar a senha 5 vezes no celular e, logo depois, entrar no computador com o **mesmo e-mail** funciona. Se o computador também ficar bloqueado, o IP real não está chegando: feche o endereço e confira o `TRUST_TAILSCALE_IP`.
+- [ ] Instalar o app pelo navegador do celular funciona.
+
+### Fechar o acesso
+
+```powershell
+tailscale funnel reset
+```
+
+Com `--bg`, o endereço **volta sozinho** quando o computador reinicia; só o comando acima o fecha. `tailscale funnel status` mostra o que está aberto. Com o endereço aberto, use só o `pnpm start:prod`: o `pnpm start:all` se recusa a subir, mas não percebe um endereço aberto **depois** dele.
+
+Fontes (lidas em 2026-12-25): [Tailscale Funnel](https://tailscale.com/kb/1223/funnel), [comando `funnel`](https://tailscale.com/kb/1311/tailscale-funnel) e o [código que escreve o `X-Forwarded-For`](https://github.com/tailscale/tailscale/blob/main/ipn/ipnlocal/serve.go).
+
+## Alternativa: Cloudflare Tunnel (precisa de domínio próprio)
 
 ### Antes, confira tudo
 
@@ -122,4 +178,4 @@ Com o túnel ligado, use só o `pnpm start:prod`. O `pnpm start:all` se recusa a
 
 ## O que ainda não foi testado
 
-O túnel de verdade, o repasse do IP por ele e a tarefa agendada. Anote aqui a data da primeira vez que funcionar.
+O endereço público de verdade (Funnel ou túnel), o repasse do IP por ele e a tarefa agendada. Anote aqui a data da primeira vez que funcionar.
