@@ -19,7 +19,7 @@ import { NotAdvice } from "./not-advice";
 import { StaleQuoteNote } from "./stale-quotes";
 import { BTN_LINK, CARD } from "./ui";
 
-export const TOP = 5;
+const TOP = 5;
 /** Dentro do cartão "O que fazer agora": sem moldura, e o título só para leitor de tela. */
 const EMBEDDED = "flex flex-col gap-4";
 
@@ -261,7 +261,7 @@ export function AlertsCard({ alerts, embedded = false }: { alerts: Alert[]; embe
     <section aria-labelledby="painel-avisos" className={embedded ? EMBEDDED : CARD}>
       {embedded ? (
         <h3 id="painel-avisos" className="sr-only">
-          Pendências
+          A fazer
         </h3>
       ) : (
         <h2 id="painel-avisos" className="font-display text-lg font-semibold">

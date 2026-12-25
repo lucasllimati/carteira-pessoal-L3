@@ -23,7 +23,7 @@ describe("ActionsCard", () => {
   it("opens on the pending actions and counts them", () => {
     const html = render([{ kind: "class_targets", count: 1 }]);
 
-    expect(html).toMatch(/aria-pressed="true"[^>]*>Pendências<span[^>]*>1</);
+    expect(html).toMatch(/aria-pressed="true"[^>]*>A fazer<span[^>]*>1</);
     expect(html).toContain("Definir metas");
     expect(html.match(/<h2/g)).toHaveLength(1);
   });

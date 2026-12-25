@@ -198,9 +198,12 @@ export function Overview() {
           <Slot className="order-5 xl:order-none">
             <EvolutionCard currency={currency} assetClass={null} hidden={hidden} quotes={quotes} />
           </Slot>
-          <Slot className="order-6 xl:order-none">
-            <ReturnsSnapshot returns={returns.state} />
-          </Slot>
+          {/* Sem cotações não há rendimento a mostrar, e o convite já está em "Hoje no mercado". */}
+          {quotes && (
+            <Slot className="order-6 xl:order-none">
+              <ReturnsSnapshot returns={returns.state} />
+            </Slot>
+          )}
         </div>
         <div className="contents xl:col-span-4 xl:flex xl:flex-col xl:gap-6">
           <Slot className="order-2 xl:order-none">

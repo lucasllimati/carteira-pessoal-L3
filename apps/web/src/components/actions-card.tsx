@@ -9,7 +9,7 @@ import type { Limits } from "@/lib/concentration";
 import type { CurrencyCode } from "@/lib/format";
 
 import { Card, CardHeader } from "./card";
-import { AlertsCard, TOP, TopOpportunitiesCard, TopRecommendationsCard } from "./dashboard-cards";
+import { AlertsCard, TopOpportunitiesCard, TopRecommendationsCard } from "./dashboard-cards";
 import { Segmented } from "./segmented";
 
 type Tab = "todo" | "buy" | "opportunities";
@@ -38,15 +38,14 @@ export function ActionsCard({
   limits: Limits;
 }) {
   const [chosen, setChosen] = useState<Tab | null>(null);
-  const buy = Math.min(TOP, buyRecommendations(positions, classes, limits).length);
-  const found = quotes
+  const buy = buyRecommendations(positions, classes, limits).length;
+  const opportunities = quotes
     ? homeOpportunities(
         positions,
         watch.filter((w) => w.currency === currency),
         limits,
       ).length
     : 0;
-  const opportunities = Math.min(TOP, found);
   const first: Tab =
     alerts.length > 0 ? "todo" : buy > 0 ? "buy" : opportunities > 0 ? "opportunities" : "todo";
   const tab = chosen ?? first;
@@ -58,9 +57,9 @@ export function ActionsCard({
         value={tab}
         onChange={setChosen}
         options={[
-          { value: "todo", label: "Pendências", count: alerts.length },
-          { value: "buy", label: "Comprar", count: buy },
-          { value: "opportunities", label: "Oportunidades", count: opportunities },
+          { value: "todo", label: "A fazer", count: alerts.length },
+          { value: "buy", label: "Comprar" },
+          { value: "opportunities", label: "Oportunidades" },
         ]}
       />
       {tab === "todo" && <AlertsCard alerts={alerts} embedded />}
