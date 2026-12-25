@@ -65,6 +65,7 @@ from carteira.api.routes import (
     tax_foreign,
     trades,
     two_factor,
+    unsold,
     watchlist,
 )
 from carteira.api.throttle import LoginThrottle
@@ -311,6 +312,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         simulator_scenarios,
         corporate_events,
         subscription_rights,
+        unsold,
         watchlist,
         market,
         tax,

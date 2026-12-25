@@ -79,6 +79,26 @@ export type Sale = {
   day_trade?: boolean;
 };
 
+/** Uma venda contra ter ficado com as ações (`/portfolio/unsold`). */
+export type UnsoldSale = {
+  trade_date: string;
+  ticker: string;
+  currency: CurrencyCode;
+  quantity: string;
+  proceeds: string;
+  /** Com os desdobramentos depois da venda. */
+  quantity_now: string;
+  value_now: string;
+  /** Proventos com data-ex depois da venda, brutos. */
+  income: string;
+  /** Positivo: ter ficado renderia mais. */
+  difference: string;
+};
+export type UnsoldReport = { items: UnsoldSale[]; missing: string[]; left_out: number };
+
+/** Envia só os códigos ao provedor de cotações; chamar só pelo clique. */
+export const getUnsold = () => request<UnsoldReport>("/portfolio/unsold");
+
 export type CurrencySummary = {
   currency: CurrencyCode;
   total_cost: string;

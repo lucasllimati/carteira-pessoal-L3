@@ -32,6 +32,7 @@ import { ClassBoxes } from "./class-boxes";
 import { IssuesCard } from "./issues-card";
 import { RightsSection } from "./rights-section";
 import { SalesSection } from "./sales-section";
+import { UnsoldCard } from "./unsold-card";
 import { BTN_SECONDARY } from "@/components/ui";
 import { Segmented } from "@/components/segmented";
 
@@ -237,6 +238,7 @@ export function PositionsView() {
         hidden={hidden}
       />
       <SalesSection sales={data.realized} costs={data.trading_costs} hidden={hidden} />
+      {data.realized.some((sale) => !sale.day_trade) && <UnsoldCard hidden={hidden} />}
       <RightsSection key={activePortfolio?.id} hidden={hidden} />
       <p className="text-muted max-w-prose text-xs">
         Preço médio inclui os custos informados. Variação considera só a cotação; Rentabilidade soma
