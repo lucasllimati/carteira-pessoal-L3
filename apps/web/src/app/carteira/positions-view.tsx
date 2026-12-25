@@ -5,7 +5,7 @@ import { useState } from "react";
 import { CeilingForm } from "@/components/ceiling-form";
 import { ClassAllocation } from "@/components/class-allocation";
 import { CurrencySwitch } from "@/components/currency-switch";
-import { EmptyPortfolio, SignedMoney } from "@/components/finance";
+import { EmptyScreen, SignedMoney } from "@/components/finance";
 import { Modal } from "@/components/modal";
 import { PendingCostNote } from "@/components/pending-cost-note";
 import { SaleSimulator } from "@/components/sale-simulator";
@@ -55,7 +55,15 @@ export function PositionsView() {
   if (!data && offline) return <PortfolioUnavailable />;
   if (!data && status.kind === "loading") return <PositionsSkeleton />;
   if (!data || (data.positions.length === 0 && data.realized.length === 0)) {
-    return <EmptyPortfolio />;
+    return (
+      <div className="flex flex-col gap-6">
+        <h1 className="sr-only">Posições</h1>
+        <EmptyScreen title="Suas posições aparecem aqui">
+          Cada ativo da bolsa com quantidade, preço médio, valor, proventos e quanto pesa na
+          carteira. Envie o extrato da B3 ou lance a primeira compra.
+        </EmptyScreen>
+      </div>
+    );
   }
 
   const currencies = [...new Set(data.positions.map((p) => p.currency))];

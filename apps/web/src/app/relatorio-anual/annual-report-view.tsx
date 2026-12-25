@@ -33,10 +33,13 @@ export function AnnualReportView() {
   const history = useResource(api.getHistory);
   const income = useResource(api.getIncome);
   const tax = useResource(loadTax);
-  const loadValues = useCallback(() => api.getValueHistory("BRL", null, quotes), [quotes]);
+  const loadValues = useCallback(
+    () => whenFree(() => api.getValueHistory("BRL", null, quotes)),
+    [quotes],
+  );
   const values = useResource(loadValues);
   const loadReturns = useCallback(
-    () => (quotes ? api.getReturns("BRL", true, null) : Promise.resolve(null)),
+    () => (quotes ? whenFree(() => api.getReturns("BRL", true, null)) : Promise.resolve(null)),
     [quotes],
   );
   const returns = useResource(loadReturns);

@@ -179,7 +179,7 @@ function EventList({
       <ul className="bg-surface divide-line divide-y overflow-hidden rounded-2xl">
         {ordered.slice(0, limit).map((event) => (
           <li key={event.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3.5">
-            <span className="min-w-0 flex-1">
+            <span className="min-w-0 basis-full sm:flex-1">
               <span className="font-semibold">{event.ticker}</span>{" "}
               <span>{EVENT_LABEL[event.kind]}</span>
               <span className="text-muted block text-xs">

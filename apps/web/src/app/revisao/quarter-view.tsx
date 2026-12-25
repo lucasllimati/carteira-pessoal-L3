@@ -17,6 +17,7 @@ import { readOwn, writeOwn } from "@/lib/person-store";
 import { closedQuarter, quarterMoney, quarterReturn, shiftQuarter } from "@/lib/quarter";
 import { offTarget } from "@/lib/rebalance-reminder";
 import { todayIso } from "@/lib/forms";
+import { whenFree } from "@/lib/when-free";
 
 const DONE_KEY = "carteira:quarter-review";
 /** Sem lembrete de rebalancear, uma classe a mais de 5 pontos da meta já merece um olhar. */
@@ -165,7 +166,8 @@ function ReturnStep({
   const { quotes, hidden, data } = usePortfolio();
   const dollars = data?.summary.some((item) => item.currency === "USD") ?? false;
   const load = useCallback(
-    () => (quotes ? api.getReturns("BRL", true, null, dollars) : Promise.resolve(null)),
+    () =>
+      quotes ? whenFree(() => api.getReturns("BRL", true, null, dollars)) : Promise.resolve(null),
     [quotes, dollars],
   );
   const returns = useResource(load);

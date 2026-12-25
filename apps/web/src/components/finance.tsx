@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import type { CurrencyCode } from "@/lib/format";
 import { formatMoney, formatPercent, isNegative } from "@/lib/format";
@@ -27,14 +28,15 @@ export function SignedMoney({
   onPanel?: boolean;
 }) {
   const negative = isNegative(amount);
+  const zero = /^-?0+(\.0+)?$/.test(amount);
   const gain = onPanel ? "text-gain-on-panel" : "text-gain";
   const loss = onPanel ? "text-loss-on-panel" : "text-loss";
-  const tone = hidden ? "" : negative ? loss : gain;
+  const tone = hidden || zero ? "" : negative ? loss : gain;
   return (
     <span className={`font-semibold tabular-nums ${tone} ${className}`}>
-      {!hidden && <span aria-hidden="true">{negative ? "▼ " : "▲ "}</span>}
+      {!hidden && !zero && <span aria-hidden="true">{negative ? "▼ " : "▲ "}</span>}
       {formatMoney(amount, currency, hidden)}
-      {!hidden && (
+      {!hidden && !zero && (
         <span className="sr-only">{negative ? ` (${lossLabel})` : ` (${gainLabel})`}</span>
       )}
     </span>
@@ -56,6 +58,27 @@ export function SignedPercent({
       {formatPercent(value, hidden)}
       {suffix ? ` ${suffix}` : ""}
     </span>
+  );
+}
+
+/** O convite de uma tela que ainda não tem o que mostrar: o que vai aparecer nela e como. */
+export function EmptyScreen({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section aria-labelledby="tela-vazia" className={`${CARD} items-start`}>
+      <h2 id="tela-vazia" className="font-display text-xl font-semibold">
+        {title}
+      </h2>
+      <p className="text-muted max-w-prose">{children}</p>
+      <div className="flex flex-wrap gap-3">
+        <Link href="/importar" className={`${BTN_ACCENT} focus-visible:outline-brand!`}>
+          <ImportIcon className="size-4" />
+          Importar da B3
+        </Link>
+        <Link href="/lancamentos" className={BTN_SECONDARY}>
+          Lançar uma compra
+        </Link>
+      </div>
+    </section>
   );
 }
 

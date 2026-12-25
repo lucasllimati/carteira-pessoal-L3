@@ -75,10 +75,10 @@ export function MonthlyTaxPanel({
         <div className="flex flex-col gap-6 lg:col-span-7">
           <ThermometerCard data={data} hidden={hidden} now={now} />
           <LossesCard data={data} hidden={hidden} onChanged={onChanged} />
-          {lossUse}
         </div>
         <DarfCard months={data.months} today={data.today} hidden={hidden} onChanged={onChanged} />
       </div>
+      {lossUse}
       {year === undefined ? (
         <section className={CARD}>
           <h2 className="font-display text-lg font-semibold">Meses com venda</h2>

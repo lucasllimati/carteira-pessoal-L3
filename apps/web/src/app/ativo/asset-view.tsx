@@ -17,6 +17,7 @@ import { BTN_LINK, BTN_SECONDARY, CARD, CARD_TITLE, SUBTITLE } from "@/component
 import { type Resource, useResource } from "@/components/use-resource";
 import { ReturnsCard } from "@/components/returns-card";
 import { EvolutionCard } from "@/components/value-evolution-card";
+import { Pulse } from "@/components/card";
 import * as api from "@/lib/api";
 import type { Position, Sale, TradeItem } from "@/lib/api";
 import { neighbours, readAssetCode, soldSummary } from "@/lib/asset-page";
@@ -101,6 +102,11 @@ function AssetPage({ code }: { code: string }) {
     await Promise.all([refresh(), issues.reload(), trades.reload()]);
   };
   const position = data?.positions.find((p) => p.ticker === code) ?? null;
+  // Sem posição nem venda, pode ter só provento ou evento: quem sabe é o histórico.
+  const doubtful = data !== null && !position && !data.realized.some((s) => s.ticker === code);
+  const known = useResource(
+    useCallback(() => (doubtful ? hasHistory(code) : Promise.resolve(true)), [doubtful, code]),
+  );
   const nav = data
     ? neighbours(
         data.positions.map((p) => p.ticker),
@@ -110,6 +116,12 @@ function AssetPage({ code }: { code: string }) {
   const currency =
     position?.currency ?? data?.realized.find((s) => s.ticker === code)?.currency ?? "BRL";
 
+  if (doubtful && known.state.kind === "loading") {
+    return <Pulse label="Procurando o ativo…" className="bg-surface h-40 rounded-2xl" />;
+  }
+  if (doubtful && known.state.kind === "ready" && !known.state.data) {
+    return <UnknownAsset code={code} currency={currency} quotes={quotes} />;
+  }
   return (
     <div className="flex min-w-0 flex-col gap-6">
       <header className="flex flex-col gap-1">
@@ -253,6 +265,48 @@ function AssetPage({ code }: { code: string }) {
           />
         </Modal>
       )}
+    </div>
+  );
+}
+
+/** `false` quando a carteira nunca teve nada com este código (a API responde 404). */
+async function hasHistory(code: string): Promise<boolean> {
+  try {
+    await api.getAssetHistory(code);
+    return true;
+  } catch (error) {
+    if (error instanceof api.ApiError && error.status === 404) return false;
+    throw error;
+  }
+}
+
+/** Um código que nunca esteve na carteira: um cartão só, em vez de oito vazios. */
+function UnknownAsset({
+  code,
+  currency,
+  quotes,
+}: {
+  code: string;
+  currency: Position["currency"];
+  quotes: boolean;
+}) {
+  return (
+    <div className="flex min-w-0 flex-col gap-6">
+      <section className={`${CARD} min-w-0 items-start`}>
+        <h1 className="font-display text-3xl font-semibold">{code}</h1>
+        <p className="text-muted max-w-prose text-sm">
+          Este ativo não está nesta carteira: não há compra, venda nem provento com esse código.
+        </p>
+        <div className="flex flex-wrap gap-3">
+          <Link href="/lancamentos" className={BTN_SECONDARY}>
+            Lançar uma compra
+          </Link>
+          <Link href="/analise/oportunidades" className={BTN_SECONDARY}>
+            Acompanhar sem comprar
+          </Link>
+        </div>
+      </section>
+      <PublicHistoryCard ticker={code} currency={currency} quotes={quotes} price={null} />
     </div>
   );
 }

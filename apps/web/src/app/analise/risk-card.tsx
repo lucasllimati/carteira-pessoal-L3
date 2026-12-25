@@ -10,6 +10,7 @@ import { formatDate, formatMonth, formatPercent, type CurrencyCode } from "@/lib
 import { riskStats } from "@/lib/risk";
 import { CARD } from "@/components/ui";
 import { count } from "@/lib/plural";
+import { whenFree } from "@/lib/when-free";
 
 const TILE = "flex flex-col gap-0.5";
 
@@ -30,7 +31,7 @@ function duration(days: number): string {
 export function RiskCard({ currency }: { currency: CurrencyCode }) {
   const { quotes, hidden } = usePortfolio();
   const load = useCallback(
-    () => (quotes ? api.getReturns(currency, true, null) : Promise.resolve(null)),
+    () => (quotes ? whenFree(() => api.getReturns(currency, true, null)) : Promise.resolve(null)),
     [currency, quotes],
   );
   const state = useResource(load);

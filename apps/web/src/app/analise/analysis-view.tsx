@@ -4,7 +4,7 @@ import { useCallback, useMemo, useState } from "react";
 
 import { QuotesInvite } from "@/components/quotes-invite";
 import { CurrencySwitch } from "@/components/currency-switch";
-import { EmptyPortfolio, SignedMoney } from "@/components/finance";
+import { EmptyScreen, SignedMoney } from "@/components/finance";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { PortfolioUnavailable } from "@/components/service-status";
 import { useConcentrationLimits } from "@/components/use-concentration-limits";
@@ -98,15 +98,28 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
   const watch = useResource(loadWatch);
   if (!data) {
     if (offline) return <PortfolioUnavailable />;
-    return status.kind === "loading" ? <AnalysisSkeleton /> : <EmptyPortfolio />;
+    return status.kind === "loading" ? <AnalysisSkeleton /> : <EmptyAnalysis tab={tab} />;
   }
   if (data.positions.length === 0 && data.realized.length === 0) {
     // Sem carteira ainda: o convite para importar e a lista de quem só quer acompanhar.
     return (
       <div className="flex flex-col gap-6">
         <h1 className="sr-only">Análise</h1>
-        <EmptyPortfolio />
-        <WatchlistCard state={watch.state} reload={watch.reload} currency="BRL" hidden={hidden} />
+        {tab === "simulador" ? (
+          // Simular não depende da bolsa: parte do que já existe (renda fixa) ou do zero.
+          <>
+            <p className="text-muted max-w-prose text-sm">{INTRO.simulador}</p>
+            <SimulatorCard
+              startingPoint={data.summary.find((s) => s.currency === "BRL")?.net_worth ?? "0.00"}
+              hidden={hidden}
+            />
+          </>
+        ) : (
+          <EmptyAnalysis tab={tab} />
+        )}
+        {tab === "oportunidades" && (
+          <WatchlistCard state={watch.state} reload={watch.reload} currency="BRL" hidden={hidden} />
+        )}
       </div>
     );
   }
@@ -341,6 +354,21 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
         e preço teto). Não é recomendação de investimento de consultor registrado na CVM.
       </p>
     </div>
+  );
+}
+
+const EMPTY_TITLE: Record<AnalysisTab, string> = {
+  desempenho: "Veja se a carteira ganha do CDI",
+  oportunidades: "Veja o que está abaixo do seu preço teto",
+  risco: "Veja onde o dinheiro está concentrado",
+  simulador: "Simule quanto a carteira pode valer",
+};
+
+function EmptyAnalysis({ tab }: { tab: AnalysisTab }) {
+  return (
+    <EmptyScreen title={EMPTY_TITLE[tab]}>
+      {INTRO[tab]} A análise começa com o extrato da B3 ou com a primeira compra lançada.
+    </EmptyScreen>
   );
 }
 

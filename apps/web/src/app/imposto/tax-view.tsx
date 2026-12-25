@@ -50,9 +50,8 @@ export function TaxView() {
       <h1 className="sr-only">Imposto de renda</h1>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <p className="text-muted max-w-prose text-sm">
-          Calculado a partir dos seus lançamentos: vendas de ações, FIIs, ETFs e BDRs negociados no
-          Brasil, com o day trade em grupo próprio. O exterior tem apuração anual, na aba própria. O
-          aluguel de ações também não entra aqui nem no arquivo do contador:{" "}
+          Calculado a partir dos seus lançamentos. O exterior tem a aba própria, e o aluguel de
+          ações fica fora da conta do mês:{" "}
           <Link href="/aluguel" className="text-brand font-medium underline underline-offset-4">
             veja o que foi lido das notas
           </Link>
