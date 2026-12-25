@@ -65,6 +65,7 @@ const watch: WatchItem = {
   ceiling_price: "45.00",
   note: null,
   market_price: "40.00",
+  quote_as_of: null,
   day_change_pct: null,
   ceiling_gap_pct: "11.11",
 };

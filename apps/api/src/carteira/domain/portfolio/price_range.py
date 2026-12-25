@@ -13,6 +13,8 @@
 - Histórico mais curto que a janela (ativo novo, cache incompleto) recusa a janela
   (`short_history`): uma "média de 120 dias" de 25 pregões enganaria. A folga de sete dias
   cobre fim de semana e feriado no começo da janela.
+- Buraco no meio também recusa (`few_sessions`): com menos de 70% dos pregões esperados (dias
+  úteis da janela, feriados nacionais fora), a média e a mínima descreveriam outro período.
 """
 
 from collections.abc import Mapping, Sequence
@@ -22,17 +24,20 @@ from decimal import ROUND_HALF_EVEN, Decimal, localcontext
 from enum import StrEnum
 from itertools import pairwise
 
+from carteira.domain.fixed_income import business_days
 from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT
 
 WINDOWS: tuple[int, ...] = (30, 60, 90, 120)
 SPLIT_JUMP = Decimal("0.30")
 HISTORY_SLACK_DAYS = 7
+MIN_SESSIONS_PCT = 70
 _CENT = Decimal("0.01")
 
 
 class Unavailable(StrEnum):
     NO_DATA = "no_data"
     SHORT_HISTORY = "short_history"
+    FEW_SESSIONS = "few_sessions"
     POSSIBLE_SPLIT = "possible_split"
 
 
@@ -68,6 +73,8 @@ def _window(
         return WindowRange(days, unavailable=Unavailable.NO_DATA)
     if first_known > start + timedelta(days=HISTORY_SLACK_DAYS):
         return WindowRange(days, unavailable=Unavailable.SHORT_HISTORY)
+    if len(inside) * 100 < business_days(start, today) * MIN_SESSIONS_PCT:
+        return WindowRange(days, unavailable=Unavailable.FEW_SESSIONS)
     if has_jump(ordered, start):
         return WindowRange(days, unavailable=Unavailable.POSSIBLE_SPLIT)
     low_date, low = inside[0]

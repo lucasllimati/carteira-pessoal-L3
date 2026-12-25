@@ -45,7 +45,7 @@ export function StaleQuoteNote({ quotedOn }: { quotedOn: string | null }) {
   if (quotedOn === null || !isStaleQuote(quotedOn, todayIso())) return null;
   return (
     <span className="text-warn-ink text-xs font-medium">
-      ⚠ Cotação parada em {formatDate(quotedOn)}: confira o preço antes de decidir.
+      ⚠ Cotação parada em {formatDate(quotedOn.slice(0, 10))}: confira o preço antes de decidir.
     </span>
   );
 }

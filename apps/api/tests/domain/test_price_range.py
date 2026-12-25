@@ -132,6 +132,31 @@ def test_a_week_of_slack_covers_weekends_and_holidays_at_the_start_of_the_window
     assert by_days(price_ranges(flat("10", 22), TODAY))[30].unavailable is Unavailable.SHORT_HISTORY
 
 
+def weekdays(back_to: int, *, skip: range = range(0)) -> dict[date, Decimal]:
+    """Um fechamento por dia de semana, menos os de `skip` (dias atrás)."""
+    return {
+        days_ago(n): Decimal(10)
+        for n in range(1, back_to + 1)
+        if days_ago(n).weekday() < 5 and n not in skip
+    }
+
+
+def test_a_hole_in_the_middle_of_the_window_refuses_it() -> None:
+    # 60 dias: 41 pregões esperados; sem os de 10 a 40 dias atrás sobram menos de 70%
+    ranges = by_days(price_ranges(weekdays(130, skip=range(10, 41)), TODAY))
+
+    assert ranges[30].unavailable is Unavailable.FEW_SESSIONS
+    assert ranges[60].unavailable is Unavailable.FEW_SESSIONS
+    assert ranges[60].average is None
+    assert ranges[120].unavailable is None  # ali o buraco é pequeno perto da janela
+
+
+def test_a_normal_calendar_with_a_few_missing_days_is_enough() -> None:
+    ranges = price_ranges(weekdays(130, skip=range(15, 19)), TODAY)
+
+    assert [r.unavailable for r in ranges] == [None] * 4
+
+
 def test_a_jump_like_a_split_refuses_every_window_that_contains_it() -> None:
     closes = flat("20", 130)
     for n in range(1, 41):  # depois do pregão de 40 dias atrás, o preço caiu à metade

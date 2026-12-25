@@ -23,7 +23,7 @@ Tela para decidir o próximo aporte. Os números vêm de `GET /portfolio`, `GET 
 | `snapshot-card.tsx` | `SnapshotCard` (aba Desempenho, depois de "De onde veio o resultado"): "Como a carteira mudou" pelo `GET /portfolio/snapshot`: 31/12 do ano passado, um ano atrás ou outra data ao lado de hoje, com valor e parte de cada classe e quem entrou, saiu ou mudou de quantidade (5 por grupo e "Ver mais"); só busca depois de escolher a data, e com valores ocultos a ordem é a do nome. Segue a moeda e o filtro de classe; precisa das cotações. `SnapshotComparison` é a parte sem busca. |
 | `snapshot-card.test.tsx` | Classes, total, quem entrou e mudou, valores ocultos e data sem carteira. |
 | `rankings-card.tsx` | Top 5 por critério: mais investidas, maior valor aplicado, maior valor de mercado, maior prejuízo, maiores quedas hoje e mais proventos (`rankings`). |
-| `watchlist-card.tsx` | Lista de acompanhamento: adicionar (código, preço teto opcional, nota sem número de conta), remover, preço e distância até o teto com as cotações. |
+| `watchlist-card.tsx` | Lista de acompanhamento: adicionar (código, preço teto opcional, nota sem número de conta), remover, preço e distância até o teto com as cotações, e o aviso de cotação parada há mais de 7 dias. |
 | `tags.tsx` | Selos "abaixo do que você pagou", "perto do que você pagou" (cinza, neutros: o preço médio é o seu custo, não um sinal de preço bom), "abaixo do teto" e "acima do teto" (com cor, o teto é decisão sua), sempre com texto. |
 
 - Estados de carregando, vazio e erro em cada seção; "Ocultar valores" vale para todo dinheiro.

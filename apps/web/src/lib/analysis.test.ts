@@ -53,6 +53,7 @@ function watch(ticker: string, overrides: Partial<WatchItem> = {}): WatchItem {
     ceiling_price: null,
     note: null,
     market_price: null,
+    quote_as_of: null,
     day_change_pct: null,
     ceiling_gap_pct: null,
     ...overrides,
@@ -170,6 +171,15 @@ describe("opportunities: preço médio e teto", () => {
 
     expect([held?.averageCost, held?.ceilingPrice]).toEqual(["9.50", "11.00"]);
     expect([watched?.averageCost, watched?.ceilingPrice]).toEqual([null, "45.00"]);
+  });
+
+  it("leva o dia da cotação também de quem é só acompanhado", () => {
+    const [row] = opportunities(
+      [],
+      [watch("WEGE3", { market_price: "40.00", quote_as_of: "2026-12-01T18:00:00Z" })],
+    );
+
+    expect(row.quotedOn).toBe("2026-12-01T18:00:00Z");
   });
 
   it("sem teto definido, o teto é null", () => {

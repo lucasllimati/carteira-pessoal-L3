@@ -50,6 +50,7 @@ const watch = (ticker: string, gap: string | null): WatchItem => ({
   ceiling_price: "10",
   note: null,
   market_price: "9",
+  quote_as_of: null,
   day_change_pct: null,
   ceiling_gap_pct: gap,
 });
@@ -93,6 +94,20 @@ describe("portfolioAlerts", () => {
       ["above_ceiling", 1],
       ["watch_below_ceiling", 1],
     ]);
+  });
+
+  it("não avisa da lista abaixo do teto quando a cotação parou", () => {
+    const base = {
+      positions: [position("A", { target_pct: "100.00" })],
+      classes: [slice("100.00")],
+      today: "2026-12-25",
+      currency: "BRL" as const,
+    };
+    const quoted = (quote_as_of: string) =>
+      kinds(portfolioAlerts({ ...base, watch: [{ ...watch("W1", "5.00"), quote_as_of }] }));
+
+    expect(quoted("2026-12-23T18:00:00Z")).toEqual(["watch_below_ceiling"]);
+    expect(quoted("2026-12-01T18:00:00Z")).toEqual([]);
   });
 
   it("só conta a moeda escolhida e ignora da lista quem já está na carteira", () => {
