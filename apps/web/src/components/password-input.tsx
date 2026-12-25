@@ -4,7 +4,9 @@ import { useState } from "react";
 
 import { EyeIcon, EyeOffIcon } from "./icons";
 
-type Props = Omit<React.InputHTMLAttributes<HTMLInputElement>, "type">;
+type Props = Omit<React.InputHTMLAttributes<HTMLInputElement>, "type"> & {
+  ref?: React.Ref<HTMLInputElement>;
+};
 
 /**
  * Campo de senha com o "olho" para mostrar/ocultar o que foi digitado e aviso de Caps

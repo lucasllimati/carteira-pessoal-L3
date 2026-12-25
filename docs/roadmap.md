@@ -116,7 +116,7 @@ Pedido do dono em 2026-12-11, para refinar o número mágico e as metas por ativ
 **Sem depender do dono** (conferido em 2026-12-24): a [revisão de 2026-12-23](plans/2026-12-23-revisao-geral.md) segue aberta. Já saíram E1, E4a, E5 a E10, D1 a D4, D6, B4, R1, R4 e R12. A ordem única, com os pedidos do dono, está nas [pendências](plans/2026-12-07-pendencias.md). Faltam, em ordem sugerida:
 
 1. Números: o resto da lista, até D19 (D5, D7 e D8 já saíram).
-2. Ida para a web: E4b/R3 (sessão que renova e "Aparelhos conectados") e R2, R5 a R14.
+2. Ida para a web: R5 a R14.
 3. Pedido do dono: P2 (importar a partir de uma data).
 4. Telas: T1 a T16. Técnica: O1 a O7.
 5. Ideias novas, em [plans/2026-12-24-novas-ideias.md](plans/2026-12-24-novas-ideias.md): simular uma venda com o IR, quanto cabe na isenção do mês, quanto custa a carteira, quanto posso gastar por dia, dívidas e financiamentos, cofrinho dos gastos do ano, inflação pessoal, chance de bater a meta (Monte Carlo) e outras.

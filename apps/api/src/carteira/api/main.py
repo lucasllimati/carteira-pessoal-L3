@@ -8,6 +8,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from psycopg.errors import QueryCanceled
 from sqlalchemy.exc import DataError, IntegrityError, OperationalError
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
 from carteira import __version__
 from carteira.adapters.connectors.sinacor.pdf import PdfPasswordError
@@ -20,7 +21,7 @@ from carteira.api.deps import (
     PortfolioNotFoundError,
     client_ip,
 )
-from carteira.api.middleware import BodySizeLimitMiddleware
+from carteira.api.middleware import BodySizeLimitMiddleware, HostCookieMiddleware
 from carteira.api.rate_limit import MUTATING_METHODS, MutationLimiter
 from carteira.api.routes import (
     account,
@@ -122,10 +123,13 @@ def _private_responses(app: FastAPI) -> None:
         return response
 
 
-def _add_outer_middlewares(app: FastAPI) -> None:
+def _add_outer_middlewares(app: FastAPI, settings: Settings) -> None:
     """Adicionados por último, envolvem tudo: o 413 e o 429 também saem sem cache."""
     _limit_bodies(app)
     _private_responses(app)
+    if settings.is_protected_env:
+        # O último é o primeiro a ver o pedido: os limitadores já leem o nome curto.
+        app.add_middleware(HostCookieMiddleware)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -197,6 +201,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             content={
                 "detail": "Banco de dados indisponível no momento. "
                 "Verifique se o PostgreSQL está rodando e tente de novo."
+            },
+        )
+
+    @app.exception_handler(PoolTimeoutError)
+    def no_free_connection(_request: Request, _exc: PoolTimeoutError) -> JSONResponse:
+        logger.warning("no free database connection")
+        return JSONResponse(
+            status_code=503,
+            content={
+                "detail": "Muitos pedidos ao mesmo tempo. Aguarde alguns segundos e tente de novo."
             },
         )
 
@@ -289,7 +303,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     if not settings.is_protected_env:
         app.include_router(portfolio.router)
 
-    _add_outer_middlewares(app)
+    _add_outer_middlewares(app, settings)
 
     return app
 

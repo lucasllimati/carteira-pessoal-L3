@@ -6,7 +6,7 @@ describe("activityLabel", () => {
   it("traduz o código de auditoria", () => {
     expect(activityLabel("password.changed")).toBe("Senha alterada");
     expect(activityLabel("finance.transaction_created")).toBe("Transação criada");
-    expect(activityLabel("sessions.revoked")).toBe("Outros dispositivos desconectados");
+    expect(activityLabel("sessions.revoked")).toBe("Aparelhos desconectados");
   });
 
   it("código sem rótulo vira frase genérica, nunca o código cru", () => {

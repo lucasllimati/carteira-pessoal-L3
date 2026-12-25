@@ -162,18 +162,38 @@ class UserRepository:
 
 
 class SessionRepository:
-    def __init__(self, session: Session) -> None:
+    def __init__(self, session: Session, *, device: str | None = None) -> None:
         self._session = session
+        self._device = device  # rótulo do aparelho das sessões que este pedido abrir
 
     def add(self, user_id: uuid.UUID, token_hash: str, expires_at: datetime) -> None:
-        self._session.add(SessionRow(token_hash=token_hash, user_id=user_id, expires_at=expires_at))
+        self._session.add(
+            SessionRow(
+                token_hash=token_hash, user_id=user_id, expires_at=expires_at, device=self._device
+            )
+        )
         self._session.flush()
 
-    def user_for(self, token_hash: str, now: datetime) -> uuid.UUID | None:
+    def find(self, token_hash: str, now: datetime) -> SessionRow | None:
         return self._session.scalar(
-            select(SessionRow.user_id).where(
+            select(SessionRow).where(
                 SessionRow.token_hash == token_hash, SessionRow.expires_at > now
             )
+        )
+
+    def touch(
+        self, token_hash: str, *, now: datetime, unseen_since: datetime, expires_at: datetime
+    ) -> None:
+        """Anota o uso e renova o prazo, só se ninguém anotou depois de `unseen_since`
+        (pedidos simultâneos) e se a sessão ainda vale (uma encerrada nunca volta)."""
+        self._session.execute(
+            update(SessionRow)
+            .where(
+                SessionRow.token_hash == token_hash,
+                SessionRow.last_seen_at <= unseen_since,
+                SessionRow.expires_at > now,
+            )
+            .values(last_seen_at=now, expires_at=expires_at)
         )
 
     def remove(self, token_hash: str) -> None:
@@ -187,8 +207,21 @@ class SessionRepository:
         return self._session.scalars(
             select(SessionRow)
             .where(SessionRow.user_id == user_id, SessionRow.expires_at > now)
-            .order_by(SessionRow.created_at)
+            .order_by(SessionRow.last_seen_at.desc(), SessionRow.id)
         ).all()
+
+    def remove_one(self, user_id: uuid.UUID, session_id: uuid.UUID, *, keep_hash: str) -> bool:
+        """Encerra uma sessão da pessoa, menos a atual. `False`: não existe (ou é de outra)."""
+        removed = self._session.scalar(
+            delete(SessionRow)
+            .where(
+                SessionRow.user_id == user_id,
+                SessionRow.id == session_id,
+                SessionRow.token_hash != keep_hash,
+            )
+            .returning(SessionRow.id)
+        )
+        return removed is not None
 
     def remove_all(self, user_id: uuid.UUID) -> int:
         """Encerra todas as sessões da pessoa (redefinição de senha). Devolve quantas."""

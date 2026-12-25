@@ -4,6 +4,58 @@ from collections.abc import Callable, Mapping
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+HOST_PREFIX = b"__Host-"
+
+
+class HostCookieMiddleware:
+    """Em produção, os cookies do app (`carteira_*`) vão ao navegador como `__Host-carteira_*`.
+
+    Com o prefixo, o navegador só aceita o cookie por https, sem `Domain` e em `/`: outro
+    endereço do mesmo domínio não consegue plantar uma sessão. O resto da API continua com o
+    nome curto; o nome curto que chega de fora é descartado, senão o prefixo não protegeria.
+    """
+
+    def __init__(self, app: ASGIApp, own: bytes = b"carteira_") -> None:
+        self.app = app
+        self.own = own
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        async def prefixed_send(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                headers = [(k, self._outgoing(k, v)) for k, v in message.get("headers", [])]
+                message = {**message, "headers": headers}
+            await send(message)
+
+        headers = [(k, self._incoming(k, v)) for k, v in scope.get("headers") or []]
+        await self.app({**scope, "headers": headers}, receive, prefixed_send)
+
+    def _incoming(self, name: bytes, value: bytes) -> bytes:
+        if name.lower() != b"cookie":
+            return value
+        pairs = (pair.strip(b" \t") for pair in value.split(b";"))
+        return b"; ".join(kept for pair in pairs if (kept := self._one(pair)) is not None)
+
+    def _one(self, pair: bytes) -> bytes | None:
+        """O par como a API deve ver; `None` = descartado."""
+        if pair.startswith(HOST_PREFIX + self.own):
+            return pair.removeprefix(HOST_PREFIX)
+        # O Starlette lê em latin-1 e tira qualquer branco Unicode do nome (`\xa0`, `\x85`):
+        # comparar os bytes crus deixaria passar um nome que depois vira o nosso.
+        name = pair.decode("latin-1").partition("=")[0].strip()
+        bare = name.removeprefix(HOST_PREFIX.decode()).strip()
+        return None if bare.startswith(self.own.decode()) else pair
+
+    def _outgoing(self, name: bytes, value: bytes) -> bytes:
+        if name.lower() != b"set-cookie" or not value.startswith(self.own):
+            return value
+        # Também ao apagar: sem `Secure`, o navegador ignora a ordem e o cookie fica.
+        secure = b"" if b"; secure" in value.lower() else b"; Secure"
+        return HOST_PREFIX + value + secure
+
 
 class BodySizeLimitMiddleware:
     """Recusa com 413 corpos acima do limite **antes** do parse (multipart, JSON).

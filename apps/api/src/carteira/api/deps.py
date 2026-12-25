@@ -1,6 +1,7 @@
 """Dependências compartilhadas: banco, configurações, usuário e carteira atuais, anti-CSRF."""
 
 import ipaddress
+import logging
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -11,6 +12,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import Cookie, Depends, Header, HTTPException, Request, status
 from sqlalchemy import URL
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
 from carteira.adapters.market_data.bcb import (
@@ -23,6 +25,9 @@ from carteira.adapters.market_data.tesouro_transparente import TesouroTransparen
 from carteira.adapters.persistence.db import (
     PRICE_WRITER_MAX_OVERFLOW,
     PRICE_WRITER_POOL_SIZE,
+    SESSION_WRITER_MAX_OVERFLOW,
+    SESSION_WRITER_POOL_SIZE,
+    SESSION_WRITER_TIMEOUT_SECONDS,
     database_url,
     make_engine,
     make_session_factory,
@@ -60,13 +65,16 @@ from carteira.adapters.persistence.repositories import (
     WatchlistRepository,
 )
 from carteira.adapters.persistence.shares import ShareRepository
-from carteira.application.auth import user_for_token
+from carteira.application.auth import OpenSession, open_session, touch
 from carteira.application.imports import Repositories
 from carteira.application.shares import Repositories as ShareCases
 from carteira.core.config import Settings, get_settings
+from carteira.core.devices import describe
 from carteira.domain.benchmark import RateProvider
 from carteira.domain.fixed_income import TreasuryPriceProvider
 from carteira.domain.market import UsdBuyRateProvider, UsdRateProvider
+
+logger = logging.getLogger(__name__)
 
 SESSION_COOKIE = "carteira_session"
 WEB_CLIENT_HEADER_VALUE = "web"
@@ -142,15 +150,48 @@ def require_web_client(
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Requisição não permitida.")
 
 
+@lru_cache(maxsize=4)
+def _session_writer(url: URL) -> sessionmaker[Session]:
+    """Pool mínimo só para anotar o uso da sessão: o pedido já segura uma conexão do pool
+    principal e não pode esperar por outra dele (DE-4)."""
+    return make_session_factory(
+        make_engine(
+            url,
+            pool_size=SESSION_WRITER_POOL_SIZE,
+            max_overflow=SESSION_WRITER_MAX_OVERFLOW,
+            pool_timeout=SESSION_WRITER_TIMEOUT_SECONDS,
+        )
+    )
+
+
+def _touch_if_stale(
+    factory: sessionmaker[Session], token: str, found: OpenSession, now: datetime
+) -> None:
+    """Anota o uso (no máximo uma vez por hora) numa transação própria e curta: na da rota,
+    a linha ficaria presa até o fim de um pedido lento e "desconectar" esperaria por ele.
+
+    Não conseguir anotar não nega o pedido: o próximo tenta de novo."""
+    if not found.needs_touch(now):
+        return
+    try:
+        with transaction(_session_writer(factory.kw["bind"].url)) as session:
+            touch(SessionRepository(session), token, found, now)
+    except SQLAlchemyError as exc:
+        logger.warning("session touch failed: %s", type(exc).__name__)
+
+
 def current_user_id(
     db: DbSession,
+    factory: Annotated[sessionmaker[Session], Depends(get_session_factory)],
     carteira_session: Annotated[str | None, Cookie()] = None,
 ) -> uuid.UUID:
     """`user_id` sempre da sessão, nunca do corpo/URL (regra security.md)."""
     if carteira_session:
-        user_id = user_for_token(SessionRepository(db), carteira_session)
-        if user_id is not None:
-            return user_id
+        now = datetime.now(UTC)
+        found = open_session(SessionRepository(db), carteira_session, now)
+        if found is not None:
+            _touch_if_stale(factory, carteira_session, found, now)
+            return found.user_id
     raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Faça login para continuar.")
 
 
@@ -168,10 +209,12 @@ def logged_in_user_id(
     presa e o Postgres não encerra a transação parada por mais de 1 min.
     """
     if carteira_session:
+        now = datetime.now(UTC)
         with transaction(factory) as session:
-            user_id = user_for_token(SessionRepository(session), carteira_session)
-        if user_id is not None:
-            return user_id
+            found = open_session(SessionRepository(session), carteira_session, now)
+        if found is not None:
+            _touch_if_stale(factory, carteira_session, found, now)
+            return found.user_id
     raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Faça login para continuar.")
 
 
@@ -259,8 +302,8 @@ def invites(db: DbSession) -> InviteRepository:
     return InviteRepository(db)
 
 
-def sessions(db: DbSession) -> SessionRepository:
-    return SessionRepository(db)
+def sessions(db: DbSession, request: Request) -> SessionRepository:
+    return SessionRepository(db, device=describe(request.headers.get("user-agent")))
 
 
 def passkeys(db: DbSession) -> PasskeyRepository:

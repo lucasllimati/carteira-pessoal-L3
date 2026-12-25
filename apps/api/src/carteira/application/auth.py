@@ -4,6 +4,7 @@
 import re
 import unicodedata
 import uuid
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from carteira.adapters.persistence.repositories import SessionRepository, UserRepository
@@ -16,7 +17,11 @@ from carteira.core.security import (
 )
 from carteira.domain.errors import DomainError
 
-SESSION_TTL = timedelta(days=30)
+# A sessão acaba com 14 dias sem uso; usando, ela se renova até 90 dias depois do login.
+SESSION_TTL = timedelta(days=14)
+SESSION_MAX_AGE = timedelta(days=90)
+# Anotar o uso a cada pedido seria uma gravação por clique; uma por hora basta.
+SESSION_TOUCH_EVERY = timedelta(hours=1)
 _EMAIL = re.compile(r"[^@\s]{1,64}@[^@\s]{1,189}\.[^@\s]{2,63}")
 # Hash fixo para gastar o mesmo tempo quando o e-mail não existe (sem enumeração por tempo).
 _DUMMY_HASH = hash_password("dummy-password-for-timing")
@@ -93,8 +98,33 @@ def authenticate(users: UserRepository, raw_email: str, password: str) -> tuple[
     return email, user.id
 
 
-def user_for_token(sessions: SessionRepository, token: str) -> uuid.UUID | None:
-    return sessions.user_for(hash_token(token), datetime.now(UTC))
+def renewed_until(created_at: datetime, now: datetime) -> datetime:
+    """Novo prazo de uma sessão em uso, sem passar do teto contado do login."""
+    return min(now + SESSION_TTL, created_at + SESSION_MAX_AGE)
+
+
+@dataclass(frozen=True, slots=True)
+class OpenSession:
+    user_id: uuid.UUID
+    created_at: datetime
+    last_seen_at: datetime
+
+    def needs_touch(self, now: datetime) -> bool:
+        return now - self.last_seen_at >= SESSION_TOUCH_EVERY
+
+
+def open_session(sessions: SessionRepository, token: str, now: datetime) -> OpenSession | None:
+    row = sessions.find(hash_token(token), now)
+    return None if row is None else OpenSession(row.user_id, row.created_at, row.last_seen_at)
+
+
+def touch(sessions: SessionRepository, token: str, found: OpenSession, now: datetime) -> None:
+    sessions.touch(
+        hash_token(token),
+        now=now,
+        unseen_since=now - SESSION_TOUCH_EVERY,
+        expires_at=renewed_until(found.created_at, now),
+    )
 
 
 def logout(sessions: SessionRepository, token: str) -> None:

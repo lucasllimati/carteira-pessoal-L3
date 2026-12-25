@@ -54,10 +54,18 @@ POOL_TIMEOUT_SECONDS = 10
 # já segura uma conexão do pool principal nunca esperar por outra dele.
 PRICE_WRITER_POOL_SIZE = 2
 PRICE_WRITER_MAX_OVERFLOW = 2
+# Anotar o uso da sessão (ADR 0032): mesmo motivo, e sem esperar quando o pool está cheio.
+SESSION_WRITER_POOL_SIZE = 1
+SESSION_WRITER_MAX_OVERFLOW = 1
+SESSION_WRITER_TIMEOUT_SECONDS = 1
 
 
 def make_engine(
-    url: URL | str, *, pool_size: int = POOL_SIZE, max_overflow: int = POOL_MAX_OVERFLOW
+    url: URL | str,
+    *,
+    pool_size: int = POOL_SIZE,
+    max_overflow: int = POOL_MAX_OVERFLOW,
+    pool_timeout: float = POOL_TIMEOUT_SECONDS,
 ) -> Engine:
     # hide_parameters: valores das queries nunca aparecem em mensagens de erro/log.
     # connect_timeout: banco parado falha em segundos, em vez de travar a requisição.
@@ -66,7 +74,7 @@ def make_engine(
         pool_pre_ping=True,
         pool_size=pool_size,
         max_overflow=max_overflow,
-        pool_timeout=POOL_TIMEOUT_SECONDS,
+        pool_timeout=pool_timeout,
         hide_parameters=True,
         connect_args={
             "connect_timeout": CONNECT_TIMEOUT_SECONDS,

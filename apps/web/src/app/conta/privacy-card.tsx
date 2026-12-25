@@ -82,7 +82,7 @@ function Preferences({ email }: { email: string }) {
         </select>
         <p id={`${id}-idle-hint`} className="text-muted text-xs">
           {idle === 0
-            ? "A sessão continua aberta até você sair ou ela vencer (30 dias)."
+            ? "A sessão continua aberta até você sair ou ela vencer (14 dias sem uso)."
             : "Passado o tempo sem mexer no app, a sessão é encerrada e pede a senha de novo."}
         </p>
       </div>
