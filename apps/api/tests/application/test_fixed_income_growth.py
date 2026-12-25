@@ -184,6 +184,19 @@ def test_past_months_use_the_published_ipca_of_each_month() -> None:
     assert asked == [IPCA_START]  # a data da pessoa não sai
 
 
+def test_the_day_of_the_purchase_is_not_sent_to_the_central_bank() -> None:
+    asked: list[date] = []
+
+    def rates(start: date, _end: date) -> dict[date, Decimal]:
+        asked.append(start)
+        return {}
+
+    cdi = view((date(2023, 5, 17), DEPOSIT, "1000"), indexer=Indexer(IndexKind.CDI, Decimal(100)))
+    premises([cdi], rates, None, TODAY, rates, since_start=True)
+
+    assert asked == [date(2020, 1, 1)]
+
+
 def test_a_month_of_ipca_adds_up_to_the_month() -> None:
     days = ipca_by_day({YearMonth(2026, 2): Decimal("0.7"), YearMonth(2026, 3): Decimal("-0.1")})
     factor = Decimal(1)

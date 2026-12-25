@@ -121,15 +121,23 @@ def premises(
             continue
         kind = view.indexer.kind
         earliest = kinds.setdefault(kind, today - DAILY_WINDOW)
-        if kind in DAILY_KINDS:
-            flows = _flows(view, since_start=since_start)
-            if flows:
-                kinds[kind] = min(earliest, flows[0][0])
+        if kind is IndexKind.PREFIXED:
+            continue
+        flows = _flows(view, since_start=since_start)
+        if flows:
+            # As séries diárias são pedidas por blocos: o dia da aplicação não sai daqui.
+            first = _block_start(flows[0][0]) if kind in DAILY_KINDS else flows[0][0]
+            kinds[kind] = min(earliest, first)
     found = _premises_for(kinds, rates_for, ipca, today)
     if IndexKind.SELIC not in kinds:
         return found
     published, annual, days = _daily_premise(selic_for, kinds[IndexKind.SELIC], today)
     return replace(found, selic_annual_pct=annual, selic_days=days, published_selic=published)
+
+
+def _block_start(day: date) -> date:
+    """1º de janeiro do bloco de 5 anos do dia (2020, 2025...), igual para todos."""
+    return date(day.year - day.year % 5, 1, 1)
 
 
 def _flows(view: HoldingView, *, since_start: bool) -> list[tuple[date, Decimal]]:
@@ -176,7 +184,8 @@ def _premises_for(
         if len(last) == IPCA_MONTHS and last[0] == last[-1].shift(-(IPCA_MONTHS - 1)):
             ipca_pct = accumulated_pct(monthly[month] for month in last)
             ipca_until = last[-1]
-            ipca_daily = ipca_by_day(monthly)
+            first = YearMonth.from_date(kinds[IndexKind.IPCA])
+            ipca_daily = ipca_by_day({m: rate for m, rate in monthly.items() if m >= first})
     return Premises(
         cdi_annual, cdi_days, ipca_pct, ipca_until, published, published_ipca=ipca_daily
     )
