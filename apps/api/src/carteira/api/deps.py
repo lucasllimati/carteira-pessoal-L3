@@ -130,12 +130,21 @@ def client_ip(request: Request) -> str:
     Usa o endereço da conexão: headers como X-Forwarded-For são forjáveis. Com
     `TRUST_CLOUDFLARE_IP=true` (Cloudflare Tunnel), vale o `CF-Connecting-IP`, mas só quando
     a conexão vem do loopback (o túnel na mesma máquina) e o valor é um IP de verdade.
+    Com `TRUST_TAILSCALE_IP=true` (Tailscale Funnel), vale o `X-Forwarded-For`, que ele
+    sobrescreve: a última parte que não é o próprio computador, porque um proxy no caminho
+    só acrescenta à direita.
     """
     peer = request.client.host if request.client else "desconhecido"
     settings: Settings = request.app.state.settings
-    if not settings.trust_cloudflare_ip or peer not in _LOOPBACK:
+    if peer not in _LOOPBACK:
         return peer
-    forwarded = request.headers.get("cf-connecting-ip", "").strip()
+    if settings.trust_cloudflare_ip:
+        forwarded = request.headers.get("cf-connecting-ip", "").strip()
+    elif settings.trust_tailscale_ip:
+        parts = [p.strip() for p in request.headers.get("x-forwarded-for", "").split(",")]
+        forwarded = next((p for p in reversed(parts) if p and p not in _LOOPBACK), "")
+    else:
+        return peer
     try:
         address = ipaddress.ip_address(forwarded)
     except ValueError:

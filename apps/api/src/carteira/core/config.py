@@ -76,6 +76,9 @@ class Settings(BaseSettings):
     # o limite de tentativas usa o `CF-Connecting-IP`, mas só se a conexão for do loopback
     # (quem chega de fora nunca escolhe o próprio IP). Deixe desligada sem o túnel.
     trust_cloudflare_ip: bool = False
+    # O mesmo atrás do Tailscale Funnel, que escreve o IP real no `X-Forwarded-For` por cima
+    # do que o visitante mandar. Só um dos dois: sem o túnel certo, o header seria forjável.
+    trust_tailscale_ip: bool = False
 
     # Comparação com o CDI: busca a série pública do Banco Central (só o código da
     # série e o intervalo de datas; nenhum dado da pessoa). Desligue para não sair
@@ -179,6 +182,12 @@ class Settings(BaseSettings):
             # O navegador só aceita http em localhost; fora dele, a origem é https.
             if rp_id != "localhost" and parsed.scheme != "https":
                 raise ValueError(f"WEBAUTHN_ORIGINS must use https in {self.app_env}")
+        return self
+
+    @model_validator(mode="after")
+    def _one_tunnel_at_a_time(self) -> Self:
+        if self.trust_cloudflare_ip and self.trust_tailscale_ip:
+            raise ValueError("set only one of TRUST_CLOUDFLARE_IP and TRUST_TAILSCALE_IP")
         return self
 
     @model_validator(mode="after")

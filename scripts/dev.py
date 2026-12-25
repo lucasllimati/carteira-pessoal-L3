@@ -16,6 +16,7 @@ no Docker; `docker compose stop db` para parar).
 
 import argparse
 import io
+import json
 import os
 import re
 import shutil
@@ -133,7 +134,41 @@ def service_runs(query: str) -> bool:
     return re.search(r":\s*4\s", query) is not None
 
 
+def funnel_shares(status: str) -> bool:
+    """Pela saída de `tailscale funnel status --json`: há endereço aberto para a internet."""
+    try:
+        found = json.loads(status or "{}")
+    except ValueError:
+        return False
+    allowed = found.get("AllowFunnel") if isinstance(found, dict) else None
+    return isinstance(allowed, dict) and any(allowed.values())
+
+
+def funnel_is_on() -> bool:
+    """O Funnel ligado com `--bg` volta sozinho ao ligar o computador."""
+    tailscale = shutil.which("tailscale")
+    if tailscale is None:
+        return False
+    try:
+        found = subprocess.run(
+            [tailscale, "funnel", "status", "--json"],
+            capture_output=True,
+            text=True,
+            errors="replace",
+            check=False,
+            timeout=10,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return found.returncode == 0 and funnel_shares(found.stdout)
+
+
 def tunnel_is_on() -> bool:
+    """Há um endereço público apontando para cá: Tailscale Funnel ou `cloudflared`."""
+    return funnel_is_on() or cloudflared_is_on()
+
+
+def cloudflared_is_on() -> bool:
     """O `cloudflared` como serviço do Windows volta sozinho ao ligar o computador."""
     sc = shutil.which("sc.exe") if WINDOWS else None
     if sc is None:
@@ -193,7 +228,7 @@ def commands(uv: str, pnpm: str, *, prod: bool) -> Commands:
     if not prod:
         return {"api": [*api, "--reload"], "web": [pnpm, "dev:web"]}
     # Sem confiar no X-Forwarded-For, que qualquer um escreve: atrás do túnel, o IP vem de
-    # `TRUST_CLOUDFLARE_IP` (api/deps.py::client_ip).
+    # `TRUST_CLOUDFLARE_IP` ou `TRUST_TAILSCALE_IP` (api/deps.py::client_ip).
     return {
         "api": [*api, "--no-proxy-headers", "--no-server-header"],
         "web": [pnpm, "--filter", "@carteira/web", "start"],
@@ -306,8 +341,9 @@ def blocked(*, prod: bool) -> str | None:
         return "Há CARTEIRA_DATABASE_URL neste terminal. Remova a variável e rode de novo."
     if not prod and tunnel_is_on():
         return (
-            "O túnel da Cloudflare está ligado e publicaria o modo de desenvolvimento. Use "
-            "`pnpm start:prod` ou pare o túnel (docs/runbooks/production.md)."
+            "O endereço público (Tailscale Funnel ou Cloudflare) está ligado e publicaria o "
+            "modo de desenvolvimento. Use `pnpm start:prod` ou feche o endereço "
+            "(docs/runbooks/production.md)."
         )
     return None
 

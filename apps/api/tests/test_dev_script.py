@@ -116,3 +116,19 @@ def test_a_fallen_service_is_restarted_up_to_the_limit(restarts: int, started: l
 )
 def test_the_tunnel_service_state_is_read_in_any_language(query: str, runs: bool) -> None:
     assert load().service_runs(query) is runs
+
+
+@pytest.mark.parametrize(
+    ("status", "shares"),
+    [
+        ('{"AllowFunnel": {"pc.rede.ts.net:443": true}}', True),
+        ('{"AllowFunnel": {"pc.rede.ts.net:443": false}}', False),
+        ('{"Web": {"pc.rede.ts.net:443": {}}}', False),  # só dentro da rede (serve)
+        ("{}", False),
+        ("null", False),
+        ("", False),
+        ("No serve config", False),
+    ],
+)
+def test_the_funnel_is_only_open_when_tailscale_says_so(status: str, shares: bool) -> None:
+    assert load().funnel_shares(status) is shares

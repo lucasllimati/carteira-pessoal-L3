@@ -331,13 +331,16 @@ def test_the_invite_is_stored_only_as_a_hash(session_factory: object) -> None:
     assert hash_token(token) in stored
 
 
-def _client_with(session_factory: object, *, trust: bool, peer: str = "127.0.0.1") -> TestClient:
+def _client_with(
+    session_factory: object, *, trust: bool, peer: str = "127.0.0.1", funnel: bool = False
+) -> TestClient:
     from carteira.api.deps import get_session_factory  # noqa: PLC0415
     from carteira.api.main import create_app  # noqa: PLC0415
     from conftest import make_settings  # noqa: PLC0415
 
     settings = make_settings()
     settings.trust_cloudflare_ip = trust
+    settings.trust_tailscale_ip = funnel
     app = create_app(settings)
     app.dependency_overrides[get_session_factory] = lambda: session_factory
     return TestClient(app, client=(peer, 50000))
@@ -390,6 +393,41 @@ def test_ipv6_addresses_of_the_same_prefix_share_one_limit(session_factory: obje
     client = _client_with(session_factory, trust=True)
 
     codes = _lockout_after(client, [f"2001:db8:1:2::{n:x}" for n in range(1, 30)])
+
+    assert 429 in codes
+
+
+def _funnel_attempts(client: TestClient, forwarded: list[str]) -> list[int]:
+    wrong = {"email": "ana@example.com", "password": "x" * 20}
+    return [
+        client.post("/auth/login", json=wrong, headers={**WEB, "X-Forwarded-For": ip}).status_code
+        for ip in forwarded
+    ]
+
+
+def test_behind_the_funnel_each_real_ip_has_its_own_limit(session_factory: object) -> None:
+    client = _client_with(session_factory, trust=False, funnel=True)
+
+    codes = _funnel_attempts(client, [f"203.0.113.{n}, 127.0.0.1" for n in range(1, 30)])
+
+    assert 429 not in codes
+
+
+@pytest.mark.parametrize(
+    ("funnel", "peer", "template"),
+    [
+        (False, "127.0.0.1", "203.0.113.{n}"),  # sem o túnel, o header é de quem chama
+        (True, "198.51.100.20", "203.0.113.{n}"),  # não veio do túnel desta máquina
+        (True, "127.0.0.1", "203.0.113.{n}, 198.51.100.7"),  # só a última parte vale
+        (True, "127.0.0.1", "lixo-{n}"),
+    ],
+)
+def test_a_forged_forwarded_for_does_not_escape_the_limit(
+    session_factory: object, *, funnel: bool, peer: str, template: str
+) -> None:
+    client = _client_with(session_factory, trust=False, funnel=funnel, peer=peer)
+
+    codes = _funnel_attempts(client, [template.format(n=n) for n in range(1, 30)])
 
     assert 429 in codes
 

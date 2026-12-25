@@ -24,6 +24,7 @@
 - `benchmarks_enabled` (`BENCHMARKS_ENABLED`, padrão `true`): busca o CDI público do Banco Central para comparar o rendimento (só código da série e datas; ADR 0005). Com `false`, nenhuma requisição sai e a comparação usa só o que já está guardado.
 - `allow_registration` (`ALLOW_REGISTRATION`, padrão `false`): sem ela, só a primeira conta pode ser criada no local; fora do local o cadastro é sempre fechado (só entra quem tem convite: `python -m carteira.admin invite`).
 - `trust_cloudflare_ip` (`TRUST_CLOUDFLARE_IP`, padrão `false`): atrás do Cloudflare Tunnel, o limite de tentativas **e o de alterações por minuto** usam o `CF-Connecting-IP` (sem isso, todos os visitantes dividiriam o balde do túnel), mas só se a conexão vier do loopback e o valor for um IP válido. Sem o túnel, deixe desligada.
+- `trust_tailscale_ip` (`TRUST_TAILSCALE_IP`, padrão `false`): o mesmo atrás do Tailscale Funnel, que escreve o IP real no `X-Forwarded-For` por cima do que o visitante mandar. Só uma das duas pode estar ligada (a configuração recusa as duas).
 - Passkeys (ADR 0022): `webauthn_rp_id` (`WEBAUTHN_RP_ID`, padrão `localhost`; o domínio da web, sem esquema nem porta), `webauthn_rp_name` (`WEBAUTHN_RP_NAME`) e `webauthn_origins` (`WEBAUTHN_ORIGINS`, padrão `http://localhost:3000`; URLs exatas separadas por vírgula). A validação recusa origem fora do domínio do RP ID, origem com caminho, `http` fora de `localhost` e RP ID sem ponto (sufixo público). Trocar o RP ID invalida as passkeys cadastradas.
 
 ## logging.py em detalhe
