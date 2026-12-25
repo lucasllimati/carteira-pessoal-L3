@@ -129,6 +129,8 @@ def test_position_shows_income_result_with_income_day_change_and_bazin(
     assert (itsa["total_return"], itsa["total_return_pct"]) == ("260.00", "26.00")
     assert itsa["day_change"] == "5.97"  # 1.200 x 0,5 / 100,5
     assert itsa["bazin_ceiling"] == "8.33"  # (0,30 + 0,20) / 6%; "outro" fica de fora
+    assert itsa["recurring_per_share"] == "0.5"
+    assert isinstance(itsa["months_held"], int)
     assert positions(api)["MXRF11"]["total_return"] is None  # sem cotação
 
 

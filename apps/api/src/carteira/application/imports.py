@@ -1087,4 +1087,5 @@ def load_portfolio(repo: LedgerRepository, user_id: uuid.UUID) -> PortfolioPrevi
         state=build_portfolio(entries),
         costs=tuple(trading_costs(entries)),
         brokers=brokers_by_ticker(entries),
+        entries=entries,
     )

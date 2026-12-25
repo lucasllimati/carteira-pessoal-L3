@@ -28,6 +28,8 @@ function position(ticker: string, extra: Partial<Position> = {}): Position {
     ceiling_price: null,
     ceiling_gap_pct: null,
     bazin_ceiling: null,
+    recurring_per_share: null,
+    months_held: null,
     class_weight_pct: "50.00",
     target_pct: null,
     target_gap: null,

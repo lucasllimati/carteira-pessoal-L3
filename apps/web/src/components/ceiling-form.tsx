@@ -2,15 +2,19 @@
 
 import { useState } from "react";
 
-import { PriceInput } from "@/components/number-input";
+import { PercentInput, PriceInput } from "@/components/number-input";
+import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import type { Position } from "@/lib/api";
-import { formatMoney } from "@/lib/format";
+import { ceilingFor, DEFAULT_YIELD, shortBasis } from "@/lib/ceiling";
+import { formatMoney, formatShare } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
 
 import { usePortfolio } from "./portfolio-provider";
 import { FIELD, LABEL, PRIMARY, toField } from "./trade-form";
 import { BTN_SECONDARY } from "./ui";
+
+const loadPremises = () => api.getMarketPremises().catch(() => null);
 
 /**
  * Preço teto de um ativo, na moeda dele. A sugestão Bazin só preenche o campo: quem
@@ -76,25 +80,14 @@ export function CeilingForm({
           Cotação agora: {formatMoney(position.market_price, currency, hidden)}
         </p>
       )}
-      {position.bazin_ceiling !== null && (
-        <div className="bg-mist/60 flex flex-wrap items-center justify-between gap-3 rounded-xl p-3 text-sm">
-          <p>
-            Sugestão pelo método Bazin:{" "}
-            <strong className="tabular-nums">
-              {formatMoney(position.bazin_ceiling, currency, hidden)}
-            </strong>
-            <span className="text-muted block text-xs">
-              Proventos por cota dos últimos 12 meses ÷ 6% de retorno desejado.
-            </span>
-          </p>
-          <button
-            type="button"
-            onClick={() => setValue(toField(position.bazin_ceiling ?? ""))}
-            className={BTN_SECONDARY}
-          >
-            Usar sugestão
-          </button>
-        </div>
+      {position.recurring_per_share !== null && position.bazin_ceiling !== null && (
+        <Suggestion
+          perShare={position.recurring_per_share}
+          monthsHeld={position.months_held}
+          currency={currency}
+          hidden={hidden}
+          onUse={(price) => setValue(toField(price))}
+        />
       )}
       {error && (
         <p id="teto-erro" role="alert" className="text-loss text-sm">
@@ -117,5 +110,63 @@ export function CeilingForm({
         )}
       </div>
     </form>
+  );
+}
+
+/** Método Bazin com a taxa editável, de quantos meses são os proventos e o CDI para comparar. */
+function Suggestion({
+  perShare,
+  monthsHeld,
+  currency,
+  hidden,
+  onUse,
+}: {
+  perShare: string;
+  monthsHeld: number | null;
+  currency: Position["currency"];
+  hidden: boolean;
+  onUse: (price: string) => void;
+}) {
+  const [rate, setRate] = useState(DEFAULT_YIELD);
+  const premises = useResource(loadPremises);
+  const cdi =
+    premises.state.kind === "ready" ? (premises.state.data?.cdi_annual_pct ?? null) : null;
+  const price = ceilingFor(perShare, rate);
+  const basis = shortBasis(monthsHeld);
+  return (
+    <div className="bg-mist/60 flex flex-col gap-3 rounded-xl p-3 text-sm">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <label className={`${LABEL} w-40`}>
+          Retorno desejado (% ao ano)
+          <PercentInput
+            value={rate}
+            onChange={(event) => setRate(event.target.value)}
+            className={FIELD}
+          />
+        </label>
+        <button
+          type="button"
+          disabled={price === null}
+          onClick={() => price !== null && onUse(price)}
+          className={BTN_SECONDARY}
+        >
+          Usar sugestão
+        </button>
+      </div>
+      <p aria-live="polite">
+        Sugestão pelo método Bazin:{" "}
+        <strong className="tabular-nums">
+          {price === null ? "—" : formatMoney(price, currency, hidden)}
+        </strong>
+        <span className="text-muted block text-xs">
+          Proventos por cota dos últimos 12 meses ÷ o retorno desejado. O método original usa 6%.
+          {currency === "BRL" && cdi !== null && ` O CDI está em ${formatShare(cdi)} ao ano.`}
+        </span>
+      </p>
+      {basis && <p className="text-warn-ink text-xs font-medium">{basis}</p>}
+      <p className="text-muted text-xs">
+        Um provento extraordinário no período deixa o teto mais alto do que deveria.
+      </p>
+    </div>
   );
 }
