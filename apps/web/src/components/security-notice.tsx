@@ -10,29 +10,31 @@ import { isSnoozed, needsSecurityNotice, readSnooze, saveSnooze } from "@/lib/se
 /**
  * Faixa "Proteja sua conta (2 min)" em qualquer tela, enquanto a verificação em duas etapas
  * está desligada. Leva à segurança em Conta. "Agora não" esconde por alguns dias neste
- * navegador (preferência de tela, por pessoa) e, escondida, nem consulta a API. Falha ao
- * ler: nada.
+ * navegador (preferência de tela, por pessoa) e, escondida, nem consulta a API. `twoFactor`
+ * vem com a sessão: a faixa já nasce no lugar, sem empurrar a tela. Sem ele (logo depois do
+ * login), consulta; falha ao ler: nada.
  */
-export function SecurityNotice({ email }: { email: string }) {
+export function SecurityNotice({ email, twoFactor }: { email: string; twoFactor?: boolean }) {
   // Lido na montagem: o servidor não sabe o que este navegador guardou.
   const [snoozed, setSnoozed] = useState(() => isSnoozed(readSnooze(email), new Date()));
-  if (snoozed) return null;
-  return (
-    <TwoFactorOff
-      onSnooze={() => {
-        saveSnooze(email, new Date());
-        setSnoozed(true);
-        // O botão sumiu com o foco: o teclado e o leitor de tela voltam ao conteúdo.
-        document.getElementById("conteudo")?.focus();
-      }}
-    />
-  );
+  if (snoozed || twoFactor === true) return null;
+  const snooze = () => {
+    saveSnooze(email, new Date());
+    setSnoozed(true);
+    // O botão sumiu com o foco: o teclado e o leitor de tela voltam ao conteúdo.
+    document.getElementById("conteudo")?.focus();
+  };
+  return twoFactor === false ? <Banner onSnooze={snooze} /> : <TwoFactorOff onSnooze={snooze} />;
 }
 
 function TwoFactorOff({ onSnooze }: { onSnooze: () => void }) {
   const twoFactor = useResource(api.getTwoFactor);
   if (twoFactor.state.kind !== "ready") return null;
   if (!needsSecurityNotice({ twoFactor: twoFactor.state.data.enabled })) return null;
+  return <Banner onSnooze={onSnooze} />;
+}
+
+function Banner({ onSnooze }: { onSnooze: () => void }) {
   return (
     <div className="w-full max-w-[1600px] px-4 pt-4 sm:px-6 lg:px-8 lg:pt-6 print:hidden">
       <section
@@ -40,13 +42,14 @@ function TwoFactorOff({ onSnooze }: { onSnooze: () => void }) {
         className="bg-warn-bg text-warn-ink flex flex-col gap-2 rounded-2xl p-4 text-sm"
       >
         <p>
-          <strong id="proteja-conta">Proteja sua conta (2 min).</strong> Hoje só a senha protege os
-          seus dados. Ligue a verificação em duas etapas: assim, quem descobrir a senha ainda não
-          entra. A chave de acesso (digital, rosto ou PIN do aparelho) deixa entrar sem digitar a
-          senha, mas a senha continua valendo; só a verificação em duas etapas fecha essa porta.
+          <strong id="proteja-conta">Proteja sua conta (2 min).</strong> Ligue a verificação em duas
+          etapas: quem descobrir a senha ainda não entra.
         </p>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-          <Link href="/conta#seguranca" className="font-semibold underline underline-offset-2">
+          <Link
+            href="/conta#seguranca"
+            className="inline-flex items-center font-semibold underline underline-offset-2"
+          >
             Proteger agora
           </Link>
           <button

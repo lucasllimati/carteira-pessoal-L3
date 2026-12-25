@@ -432,7 +432,10 @@ def test_delete_account_keeps_other_users_data(api: TestClient) -> None:
     assert delete_account(api) == 204
 
     use_session(api, bia)
-    assert api.get("/auth/me").json() == {"email": "bia@example.com"}
+    assert api.get("/auth/me").json() == {
+        "email": "bia@example.com",
+        "two_factor": False,
+    }
     assert len(api.get("/imports").json()) == 1
 
 

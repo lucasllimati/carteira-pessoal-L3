@@ -134,7 +134,7 @@ export function BoxPositions({
                     type="button"
                     title={COLUMN_HINT[key]}
                     onClick={() => setSort(nextSort(sort, key))}
-                    className={`focus-visible:outline-brand hover:text-ink rounded-sm focus-visible:outline-2 ${
+                    className={`focus-visible:outline-brand hover:text-ink min-h-6 rounded-sm focus-visible:outline-2 ${
                       sort.key === key ? "text-ink font-semibold" : ""
                     }`}
                   >
@@ -356,7 +356,7 @@ function PositionCard({ row, days, showMarket, hidden, onPrice, bookValues }: Ce
   const p = row.position;
   const money = (value: string) => formatMoney(value, p.currency, hidden);
   return (
-    <li className="flex flex-col gap-3 py-4">
+    <li className="flex flex-col gap-2 pt-4 pb-1">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <span className="flex flex-wrap items-center gap-2 font-semibold">
@@ -382,40 +382,46 @@ function PositionCard({ row, days, showMarket, hidden, onPrice, bookValues }: Ce
           <Trend row={row} days={days} />
         </div>
       )}
-      <dl className="grid grid-cols-2 gap-3 text-sm tabular-nums">
-        {showMarket && (
-          <>
-            <Pair label={COLUMN_LABEL.result}>
-              <PercentAndMoney
-                pct={p.unrealized_pct}
-                amount={p.unrealized_profit}
-                currency={p.currency}
-                hidden={hidden}
-              />
-            </Pair>
-            <Pair label={COLUMN_LABEL.total_return}>
-              <PercentAndMoney
-                pct={p.total_return_pct}
-                amount={p.total_return}
-                currency={p.currency}
-                hidden={hidden}
-              />
-            </Pair>
-          </>
-        )}
-        <Pair label={COLUMN_LABEL.cost}>{money(p.total_cost)}</Pair>
-        <Pair label={COLUMN_LABEL.income}>{money(p.income_received)}</Pair>
-        <Pair label={COLUMN_LABEL.class_weight}>
-          {formatShare(p.class_weight_pct, hidden)}
-          {p.target_pct !== null && (
-            <span className="text-muted"> · meta {formatShare(p.target_pct, hidden)}</span>
-          )}
-        </Pair>
-        <Pair label={COLUMN_LABEL.buy}>
-          <Buy row={row} />
-        </Pair>
-        {brokersText(p) !== null && <Pair label={COLUMN_LABEL.broker}>{brokersText(p)}</Pair>}
-      </dl>
+      {/* O essencial fica à vista; o resto abre com um toque, para a lista caber no celular. */}
+      {showMarket && (
+        <dl className="grid grid-cols-2 gap-3 text-sm tabular-nums">
+          <Pair label={COLUMN_LABEL.result}>
+            <PercentAndMoney
+              pct={p.unrealized_pct}
+              amount={p.unrealized_profit}
+              currency={p.currency}
+              hidden={hidden}
+            />
+          </Pair>
+          <Pair label={COLUMN_LABEL.total_return}>
+            <PercentAndMoney
+              pct={p.total_return_pct}
+              amount={p.total_return}
+              currency={p.currency}
+              hidden={hidden}
+            />
+          </Pair>
+        </dl>
+      )}
+      <details>
+        <summary className="text-brand flex min-h-11 cursor-pointer items-center text-sm font-medium">
+          Mais<span className="sr-only"> de {p.ticker}</span>
+        </summary>
+        <dl className="grid grid-cols-2 gap-3 pb-3 text-sm tabular-nums">
+          <Pair label={COLUMN_LABEL.cost}>{money(p.total_cost)}</Pair>
+          <Pair label={COLUMN_LABEL.income}>{money(p.income_received)}</Pair>
+          <Pair label={COLUMN_LABEL.class_weight}>
+            {formatShare(p.class_weight_pct, hidden)}
+            {p.target_pct !== null && (
+              <span className="text-muted"> · meta {formatShare(p.target_pct, hidden)}</span>
+            )}
+          </Pair>
+          <Pair label={COLUMN_LABEL.buy}>
+            <Buy row={row} />
+          </Pair>
+          {brokersText(p) !== null && <Pair label={COLUMN_LABEL.broker}>{brokersText(p)}</Pair>}
+        </dl>
+      </details>
     </li>
   );
 }

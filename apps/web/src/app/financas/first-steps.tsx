@@ -1,13 +1,14 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import { firstSteps } from "@/lib/finance";
 
 import type { TabName } from "./finance-view";
-import { CARD } from "@/components/ui";
+import { StepsCard } from "@/components/steps-card";
+import { BTN_LINK } from "@/components/ui";
 
 const DISMISSED = "carteira:finance-first-steps";
 
@@ -16,6 +17,14 @@ function wasDismissed(): boolean {
     return localStorage.getItem(DISMISSED) === "off";
   } catch {
     return false;
+  }
+}
+
+function dismiss() {
+  try {
+    localStorage.setItem(DISMISSED, "off");
+  } catch {
+    // navegação privada: some só nesta visita
   }
 }
 
@@ -49,54 +58,34 @@ export function FirstSteps({
     };
   }, [month]);
   const extra = useResource(load);
-  if (hidden || extra.state.kind !== "ready") return null;
-  const { rules, ...found } = extra.state.data;
-  // Uma regra criada vale como "já categorizou", mesmo num mês ainda sem lançamentos.
-  const steps = firstSteps({ entries, categorized: categorized || rules, ...found });
-  const next = steps.find((step) => !step.done);
-  if (!next) return null;
-  const done = steps.filter((step) => step.done).length;
+  let steps: ReturnType<typeof firstSteps> | null = null;
+  if (extra.state.kind === "ready") {
+    const { rules, ...found } = extra.state.data;
+    // Uma regra criada vale como "já categorizou", mesmo num mês ainda sem lançamentos.
+    steps = firstSteps({ entries, categorized: categorized || rules, ...found });
+  }
+  const finished = steps !== null && steps.every((step) => step.done);
+  // Tudo feito: guarda, para a próxima visita não reservar a linha à toa.
+  useEffect(() => {
+    if (finished) dismiss();
+  }, [finished]);
+  if (hidden || extra.state.kind === "error") return null;
+  const next = steps?.find((step) => !step.done);
   return (
-    <section aria-labelledby="primeiros-passos" className={CARD}>
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="primeiros-passos" className="font-display text-lg font-semibold">
-          Primeiros passos · {done} de {steps.length}
-        </h2>
-        <button
-          type="button"
-          onClick={() => {
-            try {
-              localStorage.setItem(DISMISSED, "off");
-            } catch {
-              // navegação privada: some só nesta visita
-            }
-            setHidden(true);
-          }}
-          className="text-muted text-sm font-medium hover:underline"
-        >
-          Não mostrar mais
-        </button>
-      </div>
-      <ol className="flex flex-col gap-1 text-sm">
-        {steps.map((step) => (
-          <li key={step.id} className="flex gap-2">
-            <span aria-hidden="true">{step.done ? "✓" : "○"}</span>
-            <span className={step.done ? "text-muted" : ""}>
-              <span className="font-medium">{step.title}</span>
-              <span className="sr-only">{step.done ? " (feito)" : " (falta)"}</span>
-              {step === next && <span className="text-muted"> · {step.hint}</span>}
-            </span>
-          </li>
-        ))}
-      </ol>
-      <button
-        type="button"
-        onClick={() => onOpen(next.tab)}
-        className="text-brand self-start text-sm font-semibold hover:underline"
-      >
-        Ir para: {next.title}
-      </button>
-    </section>
+    <StepsCard
+      steps={steps}
+      onDismiss={() => {
+        dismiss();
+        setHidden(true);
+      }}
+      action={
+        next && (
+          <button type="button" onClick={() => onOpen(next.tab)} className={BTN_LINK}>
+            Ir para: {next.title}
+          </button>
+        )
+      }
+    />
   );
 }
 

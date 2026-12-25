@@ -149,7 +149,8 @@ export type Portfolio = {
 
 export type YearCosts = { year: number; currency: CurrencyCode; amount: string };
 
-export type Account = { email: string };
+/** `two_factor` só vem de `/auth/me`; logo depois do login a tela ainda não sabe. */
+export type Account = { email: string; two_factor?: boolean };
 
 export type ImportSource = "template_csv" | "b3_negociacao" | "b3_movimentacao";
 

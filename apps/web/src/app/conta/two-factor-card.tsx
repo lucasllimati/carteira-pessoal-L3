@@ -180,6 +180,7 @@ export function TwoFactorCard({
                     const { recovery_codes: codes } = await api.enableTwoFactor(code);
                     reset({ kind: "codes", codes }, "Verificação em duas etapas ligada.");
                     await reload();
+                    void retry(); // a moldura relê a conta (faixa "Proteja sua conta")
                   });
                 }}
               >
@@ -266,6 +267,7 @@ export function TwoFactorCard({
                       reset({ kind: "codes", codes }, "Novos códigos de recuperação gerados.");
                     }
                     await reload();
+                    void retry(); // a moldura relê a conta (faixa "Proteja sua conta")
                   });
                 }}
               >
