@@ -149,7 +149,7 @@ export function SimulatorCard({
             </label>
           ))}
         </fieldset>
-        <div className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 items-end gap-3 lg:grid-cols-4">
           <SimulatorField label="Hoje você tem (R$)" error={errors?.start}>
             {(a11y) => (
               <MoneyInput
@@ -196,7 +196,7 @@ export function SimulatorCard({
             )}
           </SimulatorField>
         </div>
-        <fieldset className="grid items-start gap-3 sm:grid-cols-4">
+        <fieldset className="grid grid-cols-2 items-end gap-3 lg:grid-cols-4">
           <legend className="sr-only">Rendimento de cada cenário</legend>
           <label className={LABEL}>
             Rendimento em

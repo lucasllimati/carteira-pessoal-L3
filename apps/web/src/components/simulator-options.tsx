@@ -60,12 +60,12 @@ export function SimulatorOptions({
         Inflação, imposto, retiradas e valores avulsos
       </summary>
       <div className="flex flex-col gap-5 pt-1 pb-4">
-        <div className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 items-end gap-3 lg:grid-cols-4">
           {percent("inflation", "Inflação ao ano (%)")}
           {percent("raise", "Reajuste do aporte ao ano (%)")}
           {percent("fee", "Taxa de administração ao ano (%)")}
           {percent("volatility", "Oscilação ao ano (%)")}
-          <label className={`${LABEL} sm:col-span-2`}>
+          <label className={`${LABEL} col-span-2`}>
             Imposto no resgate
             <select
               value={fields.tax}

@@ -335,3 +335,20 @@ body {
     color-scheme: light;
   }
 }
+
+/* Bloco que abre e fecha: com `flex`, o navegador some com a setinha nativa. Esta
+   aparece em todo `summary` em linha e gira quando o bloco está aberto. */
+summary:is(.flex, .inline-flex)::before {
+  content: "";
+  flex: none;
+  width: 0.4rem;
+  height: 0.4rem;
+  margin-inline: 0.15rem 0.6rem;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+}
+
+details[open] > summary:is(.flex, .inline-flex)::before {
+  transform: rotate(45deg);
+}

@@ -108,7 +108,10 @@ export function IndexChart({
     `${titles[i]}: ${series.map((s) => `${s.name} ${s.texts[i]}`).join(", ")}`;
   const tipOf = (i: number): Tip => ({
     title: titles[i],
-    rows: series.map((s) => ({ name: s.name, value: s.texts[i], color: s.color })),
+    // A série principal vem primeiro: é a linha em destaque da caixinha.
+    rows: [...series]
+      .sort((a, b) => Number(b.main ?? false) - Number(a.main ?? false))
+      .map((s) => ({ name: s.name, value: s.texts[i], color: s.color })),
   });
   const fromPointer = (clientX: number) => {
     const box = area.current?.getBoundingClientRect();
