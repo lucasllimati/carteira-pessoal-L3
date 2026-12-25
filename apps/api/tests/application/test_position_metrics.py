@@ -3,8 +3,14 @@
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
-from carteira.application.position_metrics import MetricsInput, effective_targets, position_metrics
+from carteira.application.position_metrics import (
+    MetricsInput,
+    effective_targets,
+    months_held,
+    position_metrics,
+)
 from carteira.domain.income import IncomeEvent, IncomeKind
+from carteira.domain.ledger import Trade, TradeSide
 from carteira.domain.market import Quote
 from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.classes import AssetClass
@@ -69,6 +75,37 @@ def test_bazin_uses_the_rolling_twelve_months_up_to_today() -> None:
     itsa = position_metrics(valued(), CLASSES, extra)["ITSA4"]
 
     assert itsa.bazin_ceiling == brl("10")  # (0,30 + 0,30) / 6%
+    assert itsa.recurring_per_share == Decimal("0.60")
+
+
+def trade(day: date, quantity: str, side: TradeSide = TradeSide.BUY) -> Trade:
+    return Trade(
+        trade_date=day,
+        ticker="ITSA4",
+        side=side,
+        quantity=Decimal(quantity),
+        unit_price=brl("10"),
+        fees=brl("0"),
+    )
+
+
+def test_months_held_counts_whole_months_and_stops_at_twelve() -> None:
+    recent = [trade(date(2026, 1, 20), "100")]
+    old = [trade(date(2020, 1, 20), "100")]
+
+    assert months_held(recent, ["ITSA4"], TODAY) == {"ITSA4": 2}
+    assert months_held(old, ["ITSA4"], TODAY) == {"ITSA4": 12}
+    assert months_held([trade(TODAY, "100")], ["ITSA4"], TODAY) == {"ITSA4": 0}
+
+
+def test_months_held_starts_again_after_selling_everything() -> None:
+    entries = [
+        trade(date(2020, 1, 20), "100"),
+        trade(date(2025, 10, 10), "100", TradeSide.SELL),
+        trade(date(2026, 1, 20), "50"),
+    ]
+
+    assert months_held(entries, ["ITSA4"], TODAY) == {"ITSA4": 2}
 
 
 def test_without_today_there_is_no_bazin_suggestion() -> None:

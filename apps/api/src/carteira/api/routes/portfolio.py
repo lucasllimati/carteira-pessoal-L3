@@ -103,6 +103,10 @@ class PositionOut(BaseModel):
     # (teto - cotação) / teto x 100: positivo = abaixo do teto.
     ceiling_gap_pct: str | None = None
     bazin_ceiling: str | None = None
+    # Base da sugestão: proventos recorrentes por cota em 12 meses e há quantos meses
+    # seguidos o ativo está na carteira (até 12).
+    recurring_per_share: str | None = None
+    months_held: int | None = None
     # % do ativo na classe e, com meta, quanto falta (+) ou sobra (-) até ela.
     class_weight_pct: str = "0.00"
     target_pct: str | None = None
@@ -475,6 +479,10 @@ def _position_out(
         ceiling_price=None if extra.ceiling is None else _quantity(extra.ceiling.amount),
         ceiling_gap_pct=_optional_pct(extra.ceiling_gap_pct),
         bazin_ceiling=_optional_amount(extra.bazin_ceiling),
+        recurring_per_share=None
+        if extra.recurring_per_share is None
+        else _quantity(round(extra.recurring_per_share, 8)),
+        months_held=extra.months_held,
         class_weight_pct=_optional_pct(extra.class_weight_pct) or "0.00",
         target_pct=_optional_pct(extra.target_pct),
         target_gap=_optional_amount(extra.target_gap),

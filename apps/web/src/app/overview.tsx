@@ -62,6 +62,7 @@ import {
 } from "@/lib/format";
 import { count } from "@/lib/plural";
 import { IssuesNotice } from "@/components/issues-notice";
+import { PendingCostNote } from "@/components/pending-cost-note";
 import { AssetName } from "@/components/asset-name";
 import { BTN_LINK, CARD } from "@/components/ui";
 
@@ -159,6 +160,7 @@ export function Overview() {
           <Slot className="order-1 xl:order-none">
             <Hero
               summary={summary}
+              positions={data.positions}
               currencies={currencies}
               onCurrency={setChosen}
               hidden={hidden}
@@ -282,12 +284,14 @@ function GoToFinances() {
 
 function Hero({
   summary,
+  positions,
   currencies,
   onCurrency,
   hidden,
   hasMarket,
 }: {
   summary: CurrencySummary;
+  positions: Position[];
   currencies: CurrencyCode[];
   onCurrency: (currency: CurrencyCode) => void;
   hidden: boolean;
@@ -345,6 +349,7 @@ function Hero({
           "Na bolsa, valor a preço de custo, sem cotação do dia."
         )}
         {hasHoldings && " A reserva de emergência fica fora deste total."}
+        <PendingCostNote positions={positions} currency={currency} />
       </p>
       <dl
         className={`border-panel-line mt-8 grid grid-cols-2 gap-6 border-t pt-5 ${hasHoldings ? "sm:max-w-3xl sm:grid-cols-4" : "sm:max-w-lg"}`}

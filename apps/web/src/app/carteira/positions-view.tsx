@@ -7,6 +7,7 @@ import { ClassAllocation } from "@/components/class-allocation";
 import { CurrencySwitch } from "@/components/currency-switch";
 import { EmptyPortfolio, SignedMoney } from "@/components/finance";
 import { Modal } from "@/components/modal";
+import { PendingCostNote } from "@/components/pending-cost-note";
 import { SaleSimulator } from "@/components/sale-simulator";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { RegionTargetCard } from "@/components/region-target-card";
@@ -220,7 +221,8 @@ export function PositionsView() {
             <p className="text-muted text-sm">
               Resultado com proventos de toda a carteira em{" "}
               {currency === "BRL" ? "reais" : "dólares"}:{" "}
-              <SignedMoney amount={summary.total_return} currency={currency} hidden={hidden} />
+              <SignedMoney amount={summary.total_return} currency={currency} hidden={hidden} />.
+              <PendingCostNote positions={data.positions} currency={currency} />
             </p>
           )}
         </section>
