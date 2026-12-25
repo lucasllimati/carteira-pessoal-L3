@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.132.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.131.0...v1.132.0) (2026-12-25)
+
+
+### Features
+
+* **finance:** desafios do mês, com o resultado no Fechamento ([0cc12a0](https://github.com/lucasllimati/carteira-pessoal-L3/commit/0cc12a068c1e1179af69b34d6eeb82c66c4fce92))
+
 ## [1.131.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.130.0...v1.131.0) (2026-12-25)
 
 
