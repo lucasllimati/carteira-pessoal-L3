@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState } from "react";
 
+import { MoneyInput, PriceInput, QuantityInput } from "@/components/number-input";
 import * as api from "@/lib/api";
 import { repeatValues } from "@/lib/trade-repeat";
 import type { TradeInput, TradeItem } from "@/lib/api";
@@ -242,8 +243,7 @@ export function TradeForm({
           </label>
           <label className={LABEL}>
             Quantidade
-            <input
-              inputMode="decimal"
+            <QuantityInput
               value={values.quantity}
               onChange={set("quantity")}
               placeholder="100"
@@ -252,8 +252,7 @@ export function TradeForm({
           </label>
           <label className={LABEL}>
             Preço por unidade
-            <input
-              inputMode="decimal"
+            <PriceInput
               value={values.unit_price}
               onChange={set("unit_price")}
               placeholder="10,50"
@@ -270,8 +269,7 @@ export function TradeForm({
           />
           <label className={LABEL}>
             Custos (corretagem e taxas)
-            <input
-              inputMode="decimal"
+            <MoneyInput
               value={values.fees}
               onChange={set("fees")}
               placeholder="0,00"

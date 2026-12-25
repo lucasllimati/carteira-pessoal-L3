@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { MoneyInput } from "@/components/number-input";
 import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
 import * as api from "@/lib/api";
 import type { FinanceAccount, Objective, ObjectiveInput } from "@/lib/api";
@@ -87,12 +88,7 @@ export function ObjectiveForm({
       <div className="grid gap-4 sm:grid-cols-2">
         <label className={LABEL}>
           Quanto quer juntar (R$)
-          <input
-            inputMode="decimal"
-            value={values.target}
-            onChange={set("target")}
-            className={FIELD}
-          />
+          <MoneyInput value={values.target} onChange={set("target")} className={FIELD} />
         </label>
         <label className={LABEL}>
           Até quando (opcional)
@@ -112,12 +108,7 @@ export function ObjectiveForm({
         {values.account === "" && (
           <label className={LABEL}>
             Já guardado (R$)
-            <input
-              inputMode="decimal"
-              value={values.saved}
-              onChange={set("saved")}
-              className={FIELD}
-            />
+            <MoneyInput value={values.saved} onChange={set("saved")} className={FIELD} />
           </label>
         )}
       </div>

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { PriceInput } from "@/components/number-input";
 import { SignedPercent } from "@/components/finance";
 import { LoadError } from "@/components/load-error";
 import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
@@ -181,8 +182,7 @@ function AddForm({ currency, onSaved }: { currency: CurrencyCode; onSaved: () =>
         </label>
         <label className={LABEL}>
           Preço teto ({currency === "BRL" ? "R$" : "US$"})
-          <input
-            inputMode="decimal"
+          <PriceInput
             value={ceiling}
             onChange={(event) => setCeiling(event.target.value)}
             placeholder="opcional"

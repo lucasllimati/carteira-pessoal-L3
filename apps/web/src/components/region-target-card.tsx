@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
 
+import { PercentInput } from "@/components/number-input";
 import * as api from "@/lib/api";
 import type { Holding, Position } from "@/lib/api";
 import { profileMap, regionAmounts } from "@/lib/distribution";
@@ -188,8 +189,7 @@ function RegionTargetForm({
       <div className="flex flex-wrap items-end gap-3">
         <label className={LABEL}>
           Meta no exterior (%)
-          <input
-            inputMode="decimal"
+          <PercentInput
             value={text}
             placeholder="sem meta"
             aria-invalid={parsed === null || undefined}

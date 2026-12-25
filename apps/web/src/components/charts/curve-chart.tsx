@@ -4,6 +4,8 @@ import { useMemo, useRef, useState } from "react";
 
 import { dayNumber, labelIndexes, nearestDay, pointAt } from "@/lib/analysis";
 
+import { CHART_FIGURE, ChartTip, ChartTipStrip, type Tip } from "./chart-tip";
+
 /**
  * Uma curva calculada (linha `--series-1`, tracejada depois de hoje) com os valores reais
  * conhecidos em bolinhas (`--series-2`). O eixo x é de datas e o y não começa no zero, para
@@ -88,6 +90,19 @@ export function CurveChart({
     `${p.title}: ${names.curve} ${p.curveText}` +
     (p.real ? `, ${names.real} ${p.real.text}, ${names.gap} ${p.real.gapText}` : "");
 
+  const tipOf = (p: CurveChartPoint): Tip => ({
+    title: p.title,
+    rows: [
+      { name: names.curve, value: p.curveText, colorClass: "bg-series-1", line: true },
+      ...(p.real
+        ? [
+            { name: names.real, value: p.real.text, colorClass: "bg-series-2" },
+            { name: names.gap, value: p.real.gapText },
+          ]
+        : []),
+    ],
+  });
+
   const fromPointer = (clientX: number) => {
     const box = area.current?.getBoundingClientRect();
     if (!box || box.width === 0) return;
@@ -111,7 +126,7 @@ export function CurveChart({
   };
 
   return (
-    <figure aria-label={ariaLabel} className="flex flex-col gap-3">
+    <figure aria-label={ariaLabel} className={CHART_FIGURE}>
       <ul className="text-muted flex flex-wrap gap-x-5 gap-y-1 text-xs" aria-hidden="true">
         <li className="flex items-center gap-2">
           <span className="bg-series-1 h-0.5 w-4 rounded-full" />
@@ -214,25 +229,7 @@ export function CurveChart({
             onKeyDown={onKey}
             className="focus-visible:outline-brand absolute inset-0 cursor-crosshair touch-pan-y rounded-md focus-visible:outline-2"
           />
-          {current && active !== null && (
-            <div
-              aria-hidden="true"
-              // Do lado livre: a dica não tapa o ponto escolhido.
-              className={`bg-ink text-bg pointer-events-none absolute z-10 min-w-44 -translate-x-1/2 rounded-lg px-3 py-2 text-xs shadow-lg ${
-                y(current.curve ?? current.real?.value ?? 0) < 50 ? "bottom-1" : "top-1"
-              }`}
-              style={{ left: `clamp(5.5rem, ${xs[active]}%, calc(100% - 5.5rem))` }}
-            >
-              <p className="font-semibold">{current.title}</p>
-              <TooltipRow name={names.curve} value={current.curveText} />
-              {current.real && (
-                <>
-                  <TooltipRow name={names.real} value={current.real.text} />
-                  <TooltipRow name={names.gap} value={current.real.gapText} />
-                </>
-              )}
-            </div>
-          )}
+          {current && active !== null && <ChartTip tip={tipOf(current)} x={xs[active]} />}
         </div>
       </div>
       <div aria-hidden="true" className="text-muted relative mr-[4.5rem] h-4 text-xs">
@@ -249,6 +246,7 @@ export function CurveChart({
           </span>
         ))}
       </div>
+      <ChartTipStrip tip={tipOf(current ?? points[start])} />
       <div className="sr-only">
         <table>
           <caption>{ariaLabel}</caption>
@@ -273,14 +271,5 @@ export function CurveChart({
         </table>
       </div>
     </figure>
-  );
-}
-
-function TooltipRow({ name, value }: { name: string; value: string }) {
-  return (
-    <p className="mt-0.5 flex gap-3 tabular-nums">
-      <span className="opacity-80">{name}</span>
-      <span className="ml-auto font-medium">{value}</span>
-    </p>
   );
 }

@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 
 import { squarify } from "@/lib/treemap";
 
+import { CHART_FIGURE, ChartTip, ChartTipStrip, type Tip } from "./chart-tip";
+
 /**
  * Concentração em blocos (skill dataviz: parte do todo com muitas partes). Dois níveis:
  * grupos (classes) e, dentro, os itens (ativos), com área proporcional ao valor. A cor
@@ -53,9 +55,17 @@ export function TreemapChart({ groups, ariaLabel }: { groups: TreemapGroup[]; ar
 
   if (tiles.length === 0) return null;
   const current = tiles.find((t) => t.id === active);
+  const largest = tiles.reduce((a, b) => (b.item.value > a.item.value ? b : a));
+  const tipOf = ({ item, group }: (typeof tiles)[number]): Tip => ({
+    title: group.label,
+    rows: [
+      { name: item.label, value: item.valueText, color: group.color },
+      { name: "Da carteira", value: item.shareText },
+    ],
+  });
 
   return (
-    <figure aria-label={ariaLabel} className="flex flex-col gap-3">
+    <figure aria-label={ariaLabel} className={CHART_FIGURE}>
       <ul className="text-muted flex flex-wrap gap-x-4 gap-y-1 text-xs" aria-hidden="true">
         {groups.map((g) => (
           <li key={g.key} className="flex items-center gap-2">
@@ -67,14 +77,15 @@ export function TreemapChart({ groups, ariaLabel }: { groups: TreemapGroup[]; ar
       <div
         aria-hidden="true"
         className="relative aspect-[20/11] w-full"
-        onMouseLeave={() => setActive(null)}
+        onPointerLeave={() => setActive(null)}
       >
         {tiles.map((t) => {
           const big = t.width >= LABEL_MIN_W && t.height >= LABEL_MIN_H;
           return (
             <div
               key={t.id}
-              onMouseEnter={() => setActive(t.id)}
+              onPointerEnter={() => setActive(t.id)}
+              onPointerDown={() => setActive(t.id)}
               className={`absolute overflow-hidden rounded-[4px] text-xs ${big ? "p-1.5" : ""}`}
               style={{
                 // 1px de cada lado: 2px de espaço entre blocos vizinhos, sem borda.
@@ -95,22 +106,15 @@ export function TreemapChart({ groups, ariaLabel }: { groups: TreemapGroup[]; ar
           );
         })}
         {current && (
-          <div
-            className="bg-ink text-bg pointer-events-none absolute z-10 min-w-40 -translate-x-1/2 -translate-y-full rounded-lg px-3 py-2 text-xs shadow-lg"
-            style={{
-              left: `clamp(5rem, ${current.left + current.width / 2}%, calc(100% - 5rem))`,
-              top: pct(current.top),
-            }}
-          >
-            <p className="font-semibold">
-              {current.item.label} · {current.group.label}
-            </p>
-            <p className="tabular-nums">
-              {current.item.valueText} · {current.item.shareText}
-            </p>
-          </div>
+          <ChartTip
+            tip={tipOf(current)}
+            x={current.left + current.width / 2}
+            gap={current.width / 2}
+            top={Math.min(current.top, 70)}
+          />
         )}
       </div>
+      <ChartTipStrip tip={tipOf(current ?? largest)} />
       <details className="text-sm">
         <summary className="text-brand focus-visible:outline-brand cursor-pointer font-medium focus-visible:outline-2">
           Ver todos os ativos em tabela

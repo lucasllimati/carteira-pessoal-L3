@@ -3,6 +3,9 @@
 import { useMemo, useRef, useState } from "react";
 
 import { dayNumber, labelIndexes, nearestDay, pointAt } from "@/lib/analysis";
+import { formatPercent } from "@/lib/format";
+
+import { CHART_FIGURE, ChartTip, ChartTipStrip, type Tip } from "./chart-tip";
 
 /**
  * Evolução de duas séries no mesmo eixo de dinheiro: valor de mercado (área com linha,
@@ -98,6 +101,20 @@ export function ValueChart({
   const summary = (p: ValueChartPoint) =>
     `${p.title}: ${names.market} ${p.marketText}, ${names.invested} ${p.investedText}`;
 
+  const tipOf = (p: ValueChartPoint): Tip => {
+    const gap = gapText(p);
+    return {
+      title: p.title,
+      rows: [
+        { name: names.market, value: p.marketText, colorClass: "bg-series-1" },
+        { name: names.invested, value: p.investedText, colorClass: "bg-series-2", line: true },
+        ...(gap ? [{ name: "Diferença", value: gap }] : []),
+        ...(extraName && p.extraText ? [{ name: extraName, value: p.extraText }] : []),
+        ...(quantityName && p.quantityText ? [{ name: quantityName, value: p.quantityText }] : []),
+      ],
+    };
+  };
+
   const fromPointer = (clientX: number) => {
     const box = area.current?.getBoundingClientRect();
     if (!box || box.width === 0) return;
@@ -121,7 +138,7 @@ export function ValueChart({
   };
 
   return (
-    <figure aria-label={ariaLabel} className="flex flex-col gap-3">
+    <figure aria-label={ariaLabel} className={CHART_FIGURE}>
       <ul className="text-muted flex flex-wrap gap-x-5 gap-y-1 text-xs" aria-hidden="true">
         <li className="flex items-center gap-2">
           <span className="bg-series-1 h-2.5 w-4 rounded-sm" />
@@ -221,23 +238,7 @@ export function ValueChart({
             onKeyDown={onKey}
             className="focus-visible:outline-brand absolute inset-0 cursor-crosshair touch-pan-y rounded-md focus-visible:outline-2"
           />
-          {current && active !== null && (
-            <div
-              aria-hidden="true"
-              className="bg-ink text-bg pointer-events-none absolute -top-2 z-10 min-w-44 -translate-x-1/2 -translate-y-full rounded-lg px-3 py-2 text-xs shadow-lg"
-              style={{ left: `clamp(5.5rem, ${xs[active]}%, calc(100% - 5.5rem))` }}
-            >
-              <p className="font-semibold">{current.title}</p>
-              <TooltipRow name={names.market} value={current.marketText} />
-              <TooltipRow name={names.invested} value={current.investedText} />
-              {extraName && current.extraText && (
-                <TooltipRow name={extraName} value={current.extraText} />
-              )}
-              {quantityName && current.quantityText && (
-                <TooltipRow name={quantityName} value={current.quantityText} />
-              )}
-            </div>
-          )}
+          {current && active !== null && <ChartTip tip={tipOf(current)} x={xs[active]} />}
         </div>
       </div>
       <div aria-hidden="true" className="text-muted relative mr-[4.5rem] h-4 text-xs">
@@ -254,6 +255,7 @@ export function ValueChart({
           </span>
         ))}
       </div>
+      <ChartTipStrip tip={tipOf(current ?? points[last])} />
       {/* Tabela ignora width: 1px; o div sr-only a recorta (sem rolagem lateral em 360 px). */}
       <div className="sr-only">
         <table>
@@ -289,11 +291,8 @@ export function ValueChart({
   );
 }
 
-function TooltipRow({ name, value }: { name: string; value: string }) {
-  return (
-    <p className="mt-0.5 flex gap-3 tabular-nums">
-      <span className="opacity-80">{name}</span>
-      <span className="ml-auto font-medium">{value}</span>
-    </p>
-  );
+/** Quanto a primeira linha está acima ou abaixo da segunda; nada com os valores ocultos. */
+function gapText(p: ValueChartPoint): string | null {
+  if (p.invested <= 0 || p.marketText.includes("•")) return null;
+  return formatPercent(((p.market / p.invested - 1) * 100).toFixed(2));
 }

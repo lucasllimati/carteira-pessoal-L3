@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { MoneyInput } from "@/components/number-input";
 import { LoadError } from "@/components/load-error";
 import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
 import { useResource } from "@/components/use-resource";
@@ -392,8 +393,7 @@ function RuleForm({
         </label>
         <label className={LABEL}>
           Valor de (opcional)
-          <input
-            inputMode="decimal"
+          <MoneyInput
             value={min}
             onChange={(e) => {
               setMin(e.target.value);
@@ -404,8 +404,7 @@ function RuleForm({
         </label>
         <label className={LABEL}>
           até (opcional)
-          <input
-            inputMode="decimal"
+          <MoneyInput
             value={max}
             onChange={(e) => {
               setMax(e.target.value);

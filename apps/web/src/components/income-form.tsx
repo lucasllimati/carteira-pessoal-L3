@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { MoneyInput, PriceInput, QuantityInput } from "@/components/number-input";
 import * as api from "@/lib/api";
 import type { IncomeInput, IncomeKind } from "@/lib/api";
 import type { CurrencyCode } from "@/lib/format";
@@ -204,8 +205,8 @@ export function IncomeForm({
           <>
             <label className={LABEL}>
               Valor por cota
-              <input
-                inputMode="decimal"
+              <PriceInput
+                perShare
                 value={values.per_share}
                 onChange={set("per_share")}
                 placeholder="1,10"
@@ -225,8 +226,7 @@ export function IncomeForm({
         ) : (
           <label className={LABEL}>
             Valor recebido
-            <input
-              inputMode="decimal"
+            <MoneyInput
               value={values.amount}
               onChange={set("amount")}
               placeholder="12,34"
@@ -266,8 +266,7 @@ export function IncomeForm({
       {!perShare && values.currency === "USD" && (
         <label className={`${LABEL} sm:max-w-[50%]`}>
           Imposto retido lá fora (US$, opcional)
-          <input
-            inputMode="decimal"
+          <MoneyInput
             value={values.withheld}
             onChange={set("withheld")}
             placeholder="3,00"
@@ -288,8 +287,7 @@ export function IncomeForm({
           <div className="mt-3 grid gap-4 sm:grid-cols-2">
             <label className={LABEL}>
               Quantidade que rendeu
-              <input
-                inputMode="decimal"
+              <QuantityInput
                 value={values.quantity}
                 onChange={set("quantity")}
                 placeholder="100"

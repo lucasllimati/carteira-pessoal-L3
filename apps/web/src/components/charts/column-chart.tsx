@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 
+import { CHART_FIGURE, ChartTip, ChartTipStrip, type Tip, topParts } from "./chart-tip";
+
 /**
  * Colunas por mês (skill dataviz): marcas finas com ponta arredondada de 4px ancoradas
  * na linha de base, grade discreta, dica no hover e no foco do teclado, legenda quando
@@ -112,11 +114,53 @@ export function ColumnChart({
   const axis = (top / span) * 100; // % da altura acima do eixo
   const step = Math.ceil(columns.length / maxLabels);
   const current = active === null ? null : columns[active];
-  // Com várias partes, a dica traz valor e % em cada linha: largura fixa que cabe em 360 px.
-  const wide = stacked && series.length > 3;
+  const latest = columns.findLastIndex((c) => c.values.some((value) => value > 0));
+
+  const focusable = active ?? Math.max(latest, 0);
+
+  const tipOf = (column: ChartColumn): Tip => {
+    const parts = series.map((s, i) => ({
+      name: s.name,
+      value: column.texts[i],
+      colorClass: s.colorClass,
+      line: s.kind === "mark",
+      size: s.kind === "mark" ? 1 : (column.values[i] ?? 0),
+    }));
+    const { shown, rest } = stacked ? topParts(parts) : { shown: parts, rest: 0 };
+    const extras = extraNames.map((name, i) => ({ name, value: column.extras?.[i] ?? "—" }));
+    const rows = shown.map(({ name, value, colorClass, line }) => ({
+      name,
+      value,
+      colorClass,
+      line,
+    }));
+    if (rest > 0) rows.push({ name: `e mais ${rest}`, value: "", colorClass: "", line: false });
+    // Pilha: o total vem primeiro, porque é a altura da coluna.
+    return { title: column.title, rows: stacked ? [...extras, ...rows] : [...rows, ...extras] };
+  };
+  /** A coluna debaixo do ponteiro, em qualquer altura: no toque, o alvo é a faixa toda. */
+  const fromPointer = (event: React.PointerEvent<HTMLElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    const at = Math.floor(((event.clientX - box.left) / box.width) * columns.length);
+    setActive(Math.min(columns.length - 1, Math.max(0, at)));
+  };
+  /** Um Tab entra no gráfico; as setas andam pelas colunas. */
+  const onKey = (event: React.KeyboardEvent<HTMLOListElement>) => {
+    const from = active ?? focusable;
+    const moves: Record<string, number> = {
+      ArrowRight: from + 1,
+      ArrowLeft: from - 1,
+      Home: 0,
+      End: columns.length - 1,
+    };
+    if (!(event.key in moves)) return;
+    event.preventDefault();
+    const to = Math.min(columns.length - 1, Math.max(0, moves[event.key]));
+    event.currentTarget.querySelectorAll("button")[to]?.focus();
+  };
 
   return (
-    <figure aria-label={ariaLabel} className="flex flex-col gap-3">
+    <figure aria-label={ariaLabel} className={CHART_FIGURE}>
       {series.length > 1 && (
         <ul className="text-muted flex flex-wrap gap-x-4 gap-y-1 text-sm">
           {series.map((s, i) => (
@@ -135,10 +179,7 @@ export function ColumnChart({
         </ul>
       )}
       {/* Com valores escritos, sobra espaço no alto: o da coluna mais alta não cobre a legenda. */}
-      <div
-        className={`relative ${heightClass} ${valueLabels?.some(Boolean) ? "mt-4" : ""}`}
-        onMouseLeave={() => setActive(null)}
-      >
+      <div className={`relative ${heightClass} ${valueLabels?.some(Boolean) ? "mt-4" : ""}`}>
         {/* Grade: teto, metade e eixo (e o piso, quando diverge). */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
           <GridLine at={0} label={formatTick(top)} />
@@ -147,7 +188,11 @@ export function ColumnChart({
           {bottom > 0 && <GridLine at={100} label={formatTick(bottom)} />}
         </div>
         <ol
-          className="absolute inset-0 grid pr-[4.5rem]"
+          className="absolute inset-y-0 right-[4.5rem] left-0 grid touch-pan-y"
+          onPointerMove={fromPointer}
+          onPointerDown={fromPointer}
+          onPointerLeave={() => setActive(null)}
+          onKeyDown={onKey}
           style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))` }}
         >
           {columns.map((column, index) => {
@@ -165,7 +210,7 @@ export function ColumnChart({
                     `${column.title}: ${column.texts.join(", ")}`,
                     ...extraNames.map((name, i) => `${name} ${column.extras?.[i] ?? "—"}`),
                   ].join(", ")}
-                  onMouseEnter={() => setActive(index)}
+                  tabIndex={index === focusable ? 0 : -1}
                   onFocus={() => setActive(index)}
                   onBlur={() => setActive(null)}
                   className="focus-visible:outline-brand absolute inset-0 rounded-md focus-visible:outline-2"
@@ -227,37 +272,12 @@ export function ColumnChart({
           })}
         </ol>
         {current && active !== null && (
-          <div
-            role="status"
-            className={`bg-ink text-bg pointer-events-none absolute -top-2 z-10 ${wide ? "w-64" : "min-w-36"} -translate-x-1/2 -translate-y-full rounded-lg px-3 py-2 text-xs shadow-lg`}
-            style={{
-              left: `clamp(${wide ? 8 : 5}rem, calc((100% - 4.5rem) * ${(active + 0.5) / columns.length}), calc(100% - ${wide ? 8 : 9}rem))`,
-            }}
-          >
-            <p className="font-semibold">{current.title}</p>
-            {series.map((s, i) => (
-              <p key={i} className="mt-0.5 flex items-center gap-2 tabular-nums">
-                <span
-                  aria-hidden="true"
-                  className={
-                    s.kind === "mark"
-                      ? `h-0.5 w-2 ${s.colorClass}`
-                      : `size-2 shrink-0 rounded-sm ${s.colorClass}`
-                  }
-                />
-                <span className="opacity-80">{s.name}</span>
-                <span className={`ml-auto font-medium ${wide ? "whitespace-nowrap" : ""}`}>
-                  {current.texts[i]}
-                </span>
-              </p>
-            ))}
-            {extraNames.map((name, i) => (
-              <p key={name} className="mt-0.5 flex items-center gap-2 tabular-nums">
-                <span aria-hidden="true" className="size-2" />
-                <span className="opacity-80">{name}</span>
-                <span className="ml-auto font-medium">{current.extras?.[i] ?? "—"}</span>
-              </p>
-            ))}
+          <div className="pointer-events-none absolute inset-y-0 right-[4.5rem] left-0">
+            <ChartTip
+              tip={tipOf(current)}
+              x={((active + 0.5) / columns.length) * 100}
+              gap={50 / columns.length}
+            />
           </div>
         )}
       </div>
@@ -280,6 +300,7 @@ export function ColumnChart({
           );
         })}
       </ol>
+      <ChartTipStrip tip={tipOf(current ?? columns[Math.max(latest, 0)])} />
       {/* Tabela ignora width: 1px; o div sr-only a recorta (sem rolagem lateral em 360 px). */}
       <div className="sr-only">
         <table>

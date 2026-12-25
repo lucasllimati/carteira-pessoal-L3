@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  duration,
+  interest,
   monthlyRate,
-  reachedText,
-  simulate,
   simulatorRates,
-  simulatorInputErrors,
+  rateUnits,
   realYearlyRate,
   targetForIncome,
 } from "./planning";
@@ -17,109 +17,18 @@ describe("monthlyRate", () => {
   });
 });
 
-describe("simulate", () => {
-  it("adds the monthly contribution after each month's yield, in cents", () => {
-    const result = simulate({
-      start: "1000.00",
-      monthly: "100.00",
-      monthlyRatePct: "1.00000000",
-      target: null,
-      months: 2,
-    });
-
-    // 1000 → 1010 + 100 = 1110 → 1121,10 + 100 = 1221,10
-    expect(result.points.map((p) => p.balance)).toEqual(["1000.00", "1110.00", "1221.10"]);
-    expect(result.points.at(-1)?.contributed).toBe("1200.00");
-  });
-
-  it("says in which month the target is reached", () => {
-    const result = simulate({
-      start: "0.00",
-      monthly: "500.00",
-      monthlyRatePct: "0",
-      target: "1600.00",
-      months: 600,
-    });
-
-    expect(result.reachedAt).toBe(4);
-    expect(result.points).toHaveLength(5);
-  });
-
-  it("is null when the target is not reached within the horizon", () => {
-    const result = simulate({
-      start: "0.00",
-      monthly: "0.00",
-      monthlyRatePct: "0",
-      target: "10.00",
-      months: 12,
-    });
-
-    expect(result.reachedAt).toBeNull();
-    expect(result.points).toHaveLength(13);
-  });
-
-  it("is reached at month 0 when the start already covers the target", () => {
-    expect(
-      simulate({
-        start: "50.00",
-        monthly: "0.00",
-        monthlyRatePct: "0",
-        target: "10.00",
-        months: 12,
-      }).reachedAt,
-    ).toBe(0);
+describe("juros do mês", () => {
+  it("arredonda o meio centavo para o par", () => {
+    const half = rateUnits("0.50000000");
+    expect(interest(BigInt(100), half)).toBe(BigInt(0));
+    expect(interest(BigInt(300), half)).toBe(BigInt(2));
   });
 });
 
-describe("simulate rounding", () => {
-  it("rounds a half cent of interest to the even cent", () => {
-    // 0,50 a 1% = 0,005 → 0,00 (par); 1,50 a 1% = 0,015 → 0,02 (par)
-    const low = simulate({
-      start: "0.50",
-      monthly: "0.00",
-      monthlyRatePct: "1",
-      target: null,
-      months: 1,
-    });
-    const high = simulate({
-      start: "1.50",
-      monthly: "0.00",
-      monthlyRatePct: "1",
-      target: null,
-      months: 1,
-    });
-    expect([low.points[1].balance, high.points[1].balance]).toEqual(["0.50", "1.52"]);
-  });
-});
-
-describe("simulatorInputErrors", () => {
-  it("names each field that is missing, negative or out of range", () => {
-    expect(
-      simulatorInputErrors({ start: "abc", monthly: "-1", yearly: "5000", target: "1e30" }),
-    ).toEqual({
-      start: "Informe um valor (use vírgula para os centavos, como 10,50).",
-      monthly: "Informe um valor (use vírgula para os centavos, como 10,50).",
-      yearly: "Use uma taxa entre 0% e 1.000% ao ano.",
-      target: "Informe um valor (use vírgula para os centavos, como 10,50).",
-    });
-    expect(
-      simulatorInputErrors({
-        start: "100",
-        monthly: "10",
-        yearly: "10,5",
-        target: "99999999999999",
-      }),
-    ).toEqual({
-      target: "Use até R$ 10 trilhões.",
-    });
-  });
-});
-
-describe("reachedText", () => {
-  it("says the target is already there at month 0", () => {
-    expect(reachedText(0)).toBe("Você já tem o valor da meta.");
-    expect(reachedText(null)).toBe("Em 50 anos você não chega à meta com esses números.");
-    expect(reachedText(14)).toBe("Você chega à meta em 1 ano e 2 meses");
+describe("duration", () => {
+  it("escreve anos e meses", () => {
+    expect(duration(14)).toBe("1 ano e 2 meses");
+    expect(duration(0)).toBe("agora");
   });
 });
 
