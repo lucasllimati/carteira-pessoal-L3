@@ -1,7 +1,7 @@
 """excluded imported fixed income lines: import_exclusions accepts kind fixed
 
 Revision ID: 0075
-Revises: 0073
+Revises: 0074
 Create Date: 2026-12-25 18:00:00
 
 A fixed income line of the B3 statement (deposit, withdrawal or close) can now be deleted, alone
@@ -16,7 +16,7 @@ from collections.abc import Sequence
 from alembic import op
 
 revision: str = "0075"
-down_revision: str | None = "0073"
+down_revision: str | None = "0074"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

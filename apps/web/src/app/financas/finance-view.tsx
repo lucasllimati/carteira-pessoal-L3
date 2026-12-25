@@ -256,6 +256,7 @@ export function FinanceView() {
                 month={month}
                 categories={categories.state.data}
                 hidden={hidden}
+                onOpen={setTab}
               />
             )}
             {tab === "transactions" && (

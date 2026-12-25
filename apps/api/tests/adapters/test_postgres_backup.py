@@ -205,6 +205,7 @@ def test_restore_into_an_empty_database_is_all_or_nothing(
 
 
 @pytest.mark.integration
+@pytest.mark.usefixtures("session_factory")  # cria as tabelas, mesmo rodando sozinho
 def test_the_check_counts_every_table_of_the_dump(
     postgres_container: PostgresContainer,
 ) -> None:

@@ -3278,6 +3278,49 @@ export const deleteForecast = (id: string) =>
 export const getForecastProjection = (month: string) =>
   request<ForecastProjection>(`/finance/forecast?month=${encodeURIComponent(month)}`);
 
+/** Cofrinho de um gasto previsto que não é mensal, para a próxima vez (`due`). */
+export type PiggyBank = {
+  forecast_id: string;
+  name: string;
+  category_id: string;
+  amount: string;
+  due: string;
+  /** Meses que ainda dá para guardar, contando este (no mínimo 1). */
+  months_left: number;
+  saved: string;
+  missing: string;
+  per_month: string;
+};
+
+export type PiggyBanks = { items: PiggyBank[]; per_month: string; saved: string };
+
+export const getPiggyBanks = () => request<PiggyBanks>("/finance/piggy-banks");
+
+/** Grava o total guardado (não o acréscimo) para o gasto do mês `due`. */
+export const savePiggyBank = (forecastId: string, saved: string, due: string) =>
+  request<void>(`/finance/piggy-banks/${encodeURIComponent(forecastId)}`, {
+    method: "PUT",
+    body: JSON.stringify({ saved, due }),
+    headers: { "Content-Type": "application/json" },
+  });
+
+/** Gasto dos últimos 12 meses fechados contra os 12 anteriores, com o IPCA na mesma conta. */
+export type PersonalInflation = {
+  first: string;
+  last: string;
+  before: string;
+  now: string;
+  pct: string;
+  /** Nulo sem o dado do Banco Central. */
+  ipca_pct: string | null;
+  /** `pct` nulo = sem gasto no ano anterior. */
+  categories: { category_id: string | null; before: string; now: string; pct: string | null }[];
+};
+
+/** Nulo sem gasto em cada um dos 24 meses. */
+export const getPersonalInflation = () =>
+  request<PersonalInflation | null>("/finance/personal-inflation");
+
 // --- Lançamentos recorrentes (Finanças) ----------------------------------------------
 
 /** O modelo que se repete; `amount` com sinal (saída negativa). Nada se lança sozinho. */

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { LifestyleTrend, PeriodComparison, Rhythm } from "@/lib/api";
 import type { FinanceCategory } from "@/lib/finance";
 
-import { LifestyleCard, RhythmCard, YearOverYear } from "./trends-tab";
+import { LifestyleCard, nothingToCompare, NoTrends, RhythmCard, YearOverYear } from "./trends-tab";
 
 const TREND: LifestyleTrend = {
   months: 6,
@@ -119,4 +119,19 @@ it("com os valores ocultos não mostra dinheiro, porcentagem, tom nem a leitura"
 
   expect(text(all)).not.toMatch(/R\$ ?\d|%|a mais|a menos|virou gasto/);
   expect(renderToStaticMarkup(all)).not.toContain("color-mix");
+});
+
+describe("sem nada para comparar", () => {
+  const blank = { ...PERIOD, rows: PERIOD.rows.map((r) => ({ ...r, before: "0.00" })) };
+  const empty = { lifestyle: null, rhythm: null, month: blank, year: blank };
+
+  it("mostra um convite só, em vez de quatro cartões vazios", () => {
+    expect(nothingToCompare(empty, null)).toBe(true);
+    expect(text(<NoTrends onOpen={() => {}} />)).toContain("Importar extratos antigos");
+  });
+
+  it("um só dado já abre a aba inteira", () => {
+    expect(nothingToCompare({ ...empty, rhythm: RHYTHM }, null)).toBe(false);
+    expect(nothingToCompare({ ...empty, year: PERIOD }, null)).toBe(false);
+  });
 });
