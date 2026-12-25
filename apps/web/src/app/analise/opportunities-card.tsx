@@ -5,7 +5,7 @@ import { useCallback, useMemo, useState } from "react";
 import { LoadError } from "@/components/load-error";
 import { NotAdvice } from "@/components/not-advice";
 import { StaleQuoteNote } from "@/components/stale-quotes";
-import { CARD } from "@/components/ui";
+import { CHIP, CARD } from "@/components/ui";
 import { useResource } from "@/components/use-resource";
 import type { Opportunity } from "@/lib/analysis";
 import { opportunities } from "@/lib/analysis";
@@ -32,9 +32,6 @@ import { Tags } from "./tags";
 
 /** Escala das barras: ±40% do preço médio ocupam metade da trilha (passou disso, cheia). */
 const SCALE_PCT = 40;
-
-const CHIP =
-  "border-line hover:border-muted focus-visible:outline-brand aria-pressed:bg-accent aria-pressed:text-on-accent aria-pressed:border-accent min-h-9 rounded-full border px-3 py-1.5 text-sm focus-visible:outline-2";
 
 type RangeStatus = "loading" | "error" | "ready";
 

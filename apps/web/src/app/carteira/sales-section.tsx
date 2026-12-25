@@ -15,6 +15,7 @@ import type { SalesGroup, SalesGrouping, SalesTotal } from "@/lib/sales";
 import { salesByTicker, salesByYear, salesCurrencies, salesTotal } from "@/lib/sales";
 
 import { CostPending, td, th } from "./shared";
+import { Segmented } from "@/components/segmented";
 
 const right = `${th} text-right`;
 const REGION =
@@ -124,25 +125,7 @@ function GroupingSwitch({
   onChange: (grouping: SalesGrouping) => void;
 }) {
   return (
-    <div
-      role="group"
-      aria-label="Agrupar as vendas"
-      className="bg-mist inline-flex rounded-full p-1 text-sm font-medium"
-    >
-      {GROUPINGS.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          aria-pressed={option.value === value}
-          onClick={() => onChange(option.value)}
-          className={`focus-visible:outline-brand rounded-full px-3.5 py-1.5 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 ${
-            option.value === value ? "bg-accent text-on-accent" : "text-muted hover:text-ink"
-          }`}
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
+    <Segmented label="Agrupar as vendas" value={value} onChange={onChange} options={GROUPINGS} />
   );
 }
 

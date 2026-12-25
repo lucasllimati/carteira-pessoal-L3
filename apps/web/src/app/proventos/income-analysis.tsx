@@ -25,7 +25,7 @@ import type { IncomeFilterState, IncomeSplit, PeriodPreset } from "@/lib/income-
 import { analysisQuery, periodRange, toggle } from "@/lib/income-filters";
 import { monthParts, rowsByMonth, splitParts } from "@/lib/income-split";
 import { Pulse } from "@/components/card";
-import { CARD } from "@/components/ui";
+import { CHIP, CARD } from "@/components/ui";
 import { partsText } from "@/lib/income-groups";
 import { codeChoices, hasSubscriptionCodes, originLabel, originSummary } from "@/lib/income-origin";
 import { SubscriptionNote } from "./subscription-note";
@@ -47,8 +47,6 @@ const SPLITS: { value: IncomeSplit | null; label: string; needsSubscription?: bo
   { value: "origin", label: "Normal × subscrição", needsSubscription: true },
   { value: "code", label: "Código", needsSubscription: true },
 ];
-const CHIP =
-  "focus-visible:outline-brand rounded-full border px-3 py-1.5 text-sm focus-visible:outline-2";
 const INPUT =
   "border-line bg-bg focus-visible:outline-brand rounded-xl border px-3 py-2 text-base focus-visible:outline-2 sm:text-sm";
 const TICKERS_SHOWN = 15;
@@ -209,11 +207,7 @@ export function IncomeAnalysisCard({
                 type="button"
                 aria-pressed={preset === option.value}
                 onClick={() => setPreset(option.value)}
-                className={`${CHIP} ${
-                  preset === option.value
-                    ? "border-brand bg-brand text-on-brand font-semibold"
-                    : "border-line hover:bg-mist"
-                }`}
+                className={CHIP}
               >
                 {option.label}
               </button>
@@ -401,11 +395,7 @@ export function IncomeAnalysisCard({
                     type="button"
                     aria-pressed={split === option.value}
                     onClick={() => setSplit(option.value)}
-                    className={`${CHIP} ${
-                      split === option.value
-                        ? "border-brand bg-mist font-semibold"
-                        : "border-line hover:bg-mist"
-                    }`}
+                    className={CHIP}
                   >
                     {option.label}
                   </button>
@@ -585,7 +575,7 @@ function ChipGroup({
               type="button"
               aria-pressed={on}
               onClick={() => onToggle(option)}
-              className={`${CHIP} ${on ? "border-brand bg-mist font-semibold" : "border-line hover:bg-mist"}`}
+              className={CHIP}
             >
               {name(option)}
             </button>

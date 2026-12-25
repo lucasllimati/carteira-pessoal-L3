@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { CheckTag, CostGapNotice } from "./cost-gap-notice";
 import { DarfPaymentSummary, DarfPayButton } from "./darf-payment";
+import { TaxStepsCard } from "./tax-steps-card";
 
 import { MoneyInput } from "@/components/number-input";
 import { CopyButton } from "@/components/copy-button";
@@ -65,11 +66,15 @@ export function MonthlyTaxPanel({
     <div className="flex flex-col gap-6">
       <Story text={taxStory(data.months, data.today, hidden)} />
       <CostGapNotice gaps={data.cost_gaps} />
+      <TaxStepsCard data={data} />
       <div className="grid gap-6 lg:grid-cols-12">
-        <ThermometerCard data={data} hidden={hidden} now={now} />
+        {/* As duas colunas com alturas parecidas: sozinho, o termômetro sobrava vazio. */}
+        <div className="flex flex-col gap-6 lg:col-span-7">
+          <ThermometerCard data={data} hidden={hidden} now={now} />
+          <LossesCard data={data} hidden={hidden} onChanged={onChanged} />
+        </div>
         <DarfCard months={data.months} today={data.today} hidden={hidden} onChanged={onChanged} />
       </div>
-      <LossesCard data={data} hidden={hidden} onChanged={onChanged} />
       {year === undefined ? (
         <section className={CARD}>
           <h2 className="font-display text-lg font-semibold">Meses com venda</h2>
@@ -107,7 +112,7 @@ function ThermometerCard({ data, hidden, now }: { data: MonthlyTax; hidden: bool
   const key = monthKey(now);
   const gauge = thermometer(data.months, key, data.stock_exemption_limit_now);
   return (
-    <section aria-labelledby="termometro" className={`${CARD} lg:col-span-7`}>
+    <section aria-labelledby="termometro" className={CARD}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="termometro" className="font-display text-lg font-semibold">
           Vendas de ações em {formatMonthLong(key)}
@@ -170,7 +175,7 @@ function DarfCard({
   const next = upcoming[0];
   const doubt = next ? doubtText(next) : null;
   return (
-    <section aria-labelledby="darf" className={`${CARD} lg:col-span-5`}>
+    <section aria-labelledby="darf" className={`${CARD} self-start lg:col-span-5`}>
       <h2 id="darf" className="font-display text-lg font-semibold">
         DARF
       </h2>

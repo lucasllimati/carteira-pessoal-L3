@@ -36,6 +36,7 @@ import { ContributionCard } from "./contribution-card";
 import { GoalForm } from "./goal-form";
 import { MonthDetail } from "./month-detail";
 import { BTN_SECONDARY } from "@/components/ui";
+import { Segmented } from "@/components/segmented";
 
 const SECONDARY = BTN_SECONDARY;
 const FIELD =
@@ -121,25 +122,12 @@ function Report({ report, reload }: { report: MagicReport; reload: () => Promise
 
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-3">
-          <div
-            role="group"
-            aria-label="Base do rendimento"
-            className="bg-mist flex flex-wrap rounded-3xl p-1 text-sm font-medium"
-          >
-            {BASES.map((option) => (
-              <button
-                key={option}
-                type="button"
-                aria-pressed={option === basis}
-                onClick={() => setBasis(option)}
-                className={`focus-visible:outline-brand rounded-full px-3.5 py-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 ${
-                  option === basis ? "bg-accent text-on-accent" : "text-muted hover:text-ink"
-                }`}
-              >
-                {BASIS_LABEL[option]}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            label="Base do rendimento"
+            value={basis}
+            onChange={setBasis}
+            options={BASES.map((value) => ({ value, label: BASIS_LABEL[value] }))}
+          />
           <CurrencySwitch
             options={currencies}
             value={currency}

@@ -59,3 +59,7 @@ export const FIELD_BASE =
   "border-line bg-bg focus-visible:outline-brand rounded-xl border px-3.5 py-2.5 text-base focus-visible:outline-2 sm:text-sm";
 export const FIELD = `${FIELD_BASE} w-full`;
 export const LABEL = "flex flex-col gap-1.5 text-sm font-medium";
+
+/** Etiqueta que liga e desliga (filtros): o estado vem do `aria-pressed`. */
+export const CHIP =
+  "border-line hover:border-muted focus-visible:outline-brand aria-pressed:bg-accent aria-pressed:text-on-accent aria-pressed:border-accent min-h-9 rounded-full border px-3 py-1.5 text-sm focus-visible:outline-2";

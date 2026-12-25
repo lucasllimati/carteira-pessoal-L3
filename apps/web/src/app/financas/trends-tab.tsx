@@ -11,6 +11,7 @@ import type { FinanceCategory } from "@/lib/finance";
 import { formatDate, formatMoney, formatMonthLong, isNegative, toChartNumber } from "@/lib/format";
 
 import { dayAmount, heat } from "./history";
+import { Segmented } from "@/components/segmented";
 
 const WEEKDAYS = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"];
 const SHORT_LIST = 8;
@@ -183,26 +184,15 @@ export function YearOverYear({
             primeiro.
           </p>
         </div>
-        <div role="group" aria-label="Período" className="bg-mist flex rounded-full p-1 text-sm">
-          {(
-            [
-              ["month", "Mês"],
-              ["year", "Ano até aqui"],
-            ] as const
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={span === value}
-              onClick={() => setSpan(value)}
-              className={`focus-visible:outline-brand min-h-11 rounded-full px-4 font-medium focus-visible:outline-2 sm:min-h-8 ${
-                span === value ? "bg-accent text-on-accent" : "text-muted hover:text-ink"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label="Período"
+          value={span}
+          onChange={setSpan}
+          options={[
+            { value: "month", label: "Mês" },
+            { value: "year", label: "Ano até aqui" },
+          ]}
+        />
       </div>
       {!hasBefore ? (
         <p className="text-muted text-sm">

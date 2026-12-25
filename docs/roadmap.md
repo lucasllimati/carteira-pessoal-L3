@@ -14,11 +14,9 @@ Os códigos D, T, R e O são da [revisão de 2026-12-23](plans/2026-12-23-revisa
 
 | Tela | O que muda |
 | --- | --- |
-| Menu | Modo "só gastos" (T6) |
-| Imposto, Agenda e Cadastro | Passo a passo do mês, filtro por tipo e edição em lote |
 | Revisão visual final | Todas as telas no computador e no celular, com carteira cheia e com conta nova: proporções, espaços vazios, textos confusos e próximo passo claro (pedido de 2026-12-25) |
-| Todas | Botões, etiquetas e seletores únicos (T13); textos de ajuda com uma frase e "Como é calculado" |
-| Técnica | O1, O2, O3, O4 e O6; medir as consultas pesadas antes de mexer (O5) |
+| Todas | Textos de ajuda com uma frase e "Como é calculado" |
+| Técnica | O1, O2 e O6; medir as consultas pesadas antes de mexer (O5) |
 
 ## P3: administração e endereço público
 

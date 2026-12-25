@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { Pulse } from "@/components/card";
 import { LoadError } from "@/components/load-error";
-import { BTN_LINK } from "@/components/ui";
+import { CHIP, BTN_LINK } from "@/components/ui";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import type { AssetHistoryRow } from "@/lib/api";
@@ -31,8 +31,6 @@ type Filter = HistoryFilter | "flagged";
 /** Linhas à vista antes de "Mostrar as anteriores". */
 const RECENT = 12;
 const rowId = (id: string) => `linha-${id}`;
-const CHIP =
-  "focus-visible:outline-brand min-h-9 rounded-full border px-3 py-1.5 text-sm focus-visible:outline-2";
 
 /**
  * Histórico do ativo: tudo o que a carteira considera dele, do mais antigo ao mais novo,
@@ -124,11 +122,7 @@ export function AssetHistoryTable({
                 type="button"
                 aria-pressed={current === option.value}
                 onClick={() => setFilter(option.value)}
-                className={`${CHIP} ${
-                  current === option.value
-                    ? "border-brand bg-mist font-semibold"
-                    : "border-line hover:bg-mist"
-                }`}
+                className={CHIP}
               >
                 {option.label} ({counts[option.value]})
               </button>

@@ -59,8 +59,10 @@ const html = (data: Partial<MonthlyTax> = {}) =>
   renderToStaticMarkup(
     <MonthlyTaxPanel data={{ ...DATA, ...data }} hidden={false} onChanged={vi.fn()} />,
   );
-const darfCard = (page: string) =>
-  page.slice(page.indexOf('id="darf"'), page.indexOf('id="prejuizo"'));
+const darfCard = (page: string) => {
+  const from = page.indexOf('id="darf"');
+  return page.slice(from, page.indexOf("</section>", from));
+};
 
 describe("imposto do mês com o custo incompleto", () => {
   it("avisa no topo e ao lado do valor que a pessoa copia e paga", () => {

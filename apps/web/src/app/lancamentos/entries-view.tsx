@@ -55,6 +55,7 @@ import { Pulse } from "@/components/card";
 import { IssuesCard } from "../carteira/issues-card";
 import { BrokerBatch } from "./broker-batch";
 import { EditEffect } from "./edit-effect";
+import { Segmented } from "@/components/segmented";
 
 type Side = "all" | "buy" | "sell";
 const PAGE_SIZE = 40;
@@ -252,27 +253,12 @@ function FlowsCard({ flows, hidden }: { flows: MonthFlow[]; hidden: boolean }) {
             onChange={setChosen}
             tone="surface"
           />
-          <div
-            role="group"
-            aria-label="Período das compras e vendas"
-            className="bg-mist inline-flex flex-wrap rounded-2xl p-1 text-sm"
-          >
-            {FLOW_PERIODS.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                aria-pressed={option.value === period}
-                onClick={() => setPeriod(option.value)}
-                className={`focus-visible:outline-brand rounded-full px-3 py-1 focus-visible:outline-2 ${
-                  option.value === period
-                    ? "bg-accent text-on-accent font-semibold"
-                    : "text-muted hover:text-ink"
-                }`}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            label="Período das compras e vendas"
+            value={period}
+            onChange={setPeriod}
+            options={FLOW_PERIODS}
+          />
         </div>
       </div>
       {stats && (
