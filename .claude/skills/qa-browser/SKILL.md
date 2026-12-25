@@ -35,6 +35,8 @@ Para testar à mão com uma carteira grande e antiga (todas as classes, cripto e
 
 ## 2. Roteiro
 
+Para ver todas as telas de uma vez, use `python .claude/skills/qa-browser/scripts/screens.py PASTA` (ou `--only carteira,metas`), com a pessoa de demonstração carregada. Ele fotografa em 1366 e 390 px e mede tempo, salto ao carregar, altura, axe, alvos pequenos e erros em `PASTA/resumo.md`. Respostas 429 vêm de abrir várias telas juntas com a mesma pessoa; confira a tela sozinha antes de tratar como defeito.
+
 Escreva o roteiro na pasta temporária da sessão, **não** no repo, usando `scripts/qa_kit.py`
 (o exemplo de uso está no topo do arquivo). Padrões que já se provaram:
 
