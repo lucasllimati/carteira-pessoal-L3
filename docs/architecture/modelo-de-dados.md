@@ -442,7 +442,7 @@ Objetivo com nome e prazo (desde a 0035), em reais.
 ## Colunas somadas depois
 
 - `holdings.maturity_date` (DATE, nulo, P2) e `holdings.rate_label` (VARCHAR(40), nulo, P2): vencimento e taxa contratada, como texto (desde a 0034).
-- `holdings.index_kind` (VARCHAR(16), nulo, P2; `prefixed`, `cdi` ou `ipca`) e `holdings.index_rate` (NUMERIC(9,4), nulo, P2; 0 a 300, em par com o tipo): indexador para a projeção bruta na curva (desde a 0040, ADR 0020).
+- `holdings.index_kind` (VARCHAR(16), nulo, P2; `prefixed`, `cdi`, `ipca` ou, desde a 0068, `selic`) e `holdings.index_rate` (NUMERIC(9,4), nulo, P2; 0 a 300, em par com o tipo): indexador para a projeção bruta na curva (desde a 0040, ADR 0020).
 - `holdings.treasury_bond` (VARCHAR(24), nulo, P2; tipo do título do Tesouro Direto) e `holdings.treasury_quantity` (NUMERIC(28,10), nulo, P2; > 0, em par com o título, exige `maturity_date`): título ligado para o valor pelo PU de resgate público (desde a 0040, ADR 0020).
 - `holdings.tax_regime` (VARCHAR(16), nulo, P2; `regressive`, `exempt` ou `flat`, checks `tax_regime_valid` e `tax_regime_fixed_income`: só renda fixa e Tesouro em reais): tributação para o líquido estimado da renda fixa; Tesouro só `regressive` (validado na aplicação). Desde a 0054, ADR 0027, caso rf-001.
 - `finance_transactions.tags` (VARCHAR(24)[], P2, em claro) e `finance_transactions.reconciled` (BOOLEAN, P3): etiquetas e "conferido" (desde a 0036).
@@ -974,7 +974,7 @@ Meta da reserva de emergência por moeda: custo mensal × meses.
 
 ## `index_rates`
 
-Taxas diárias de índices públicos para comparar o rendimento (hoje só o CDI, série 12 do SGS do Banco Central). Referência global: **sem `user_id`** (regra sql.md). Só dias já publicados; dado fechado não é buscado de novo (ADR 0005).
+Taxas diárias de índices públicos para comparar o rendimento e projetar a renda fixa (`cdi`, série 12, e `selic`, série 11 do SGS do Banco Central, desde a 0068). Referência global: **sem `user_id`** (regra sql.md). Só dias já publicados; dado fechado não é buscado de novo (ADR 0005).
 
 | Coluna | Tipo | Nulo | PII | Descrição |
 | --- | --- | --- | --- | --- |

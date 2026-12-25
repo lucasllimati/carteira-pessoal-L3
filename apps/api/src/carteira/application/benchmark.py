@@ -16,11 +16,18 @@ from decimal import Decimal, localcontext
 
 from carteira.adapters.persistence.repositories import IndexRateRepository
 from carteira.application.holdings import HoldingView
-from carteira.domain.benchmark import Comparison, RateProvider, compare_periods, holes
+from carteira.domain.benchmark import (
+    Comparison,
+    RateProvider,
+    SelicProvider,
+    compare_periods,
+    holes,
+)
 from carteira.domain.holdings import valuation_periods
 from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency
 
 CDI = "cdi"
+SELIC = "selic"
 YEAR = timedelta(days=365)
 # Folga até o primeiro dia útil guardado / depois do último (fim de semana + feriado).
 _HEAD_SLACK = timedelta(days=4)
@@ -49,16 +56,40 @@ def cdi_rates(
     end: date,
     today: date,
 ) -> Rates:
-    """Taxas de `start` a `end` (só dias antes de hoje), completando o cache."""
+    """CDI de `start` a `end` (só dias antes de hoje), completando o cache."""
+    fetch = None if provider is None else provider.daily_cdi
+    return _daily_rates(repo, CDI, fetch, (start, end), today)
+
+
+def selic_rates(
+    repo: IndexRateRepository,
+    provider: SelicProvider | None,
+    start: date,
+    end: date,
+    today: date,
+) -> Rates:
+    """O mesmo com a Selic diária (projeção de "Selic + taxa", ADR 0020)."""
+    fetch = None if provider is None else provider.daily_selic
+    return _daily_rates(repo, SELIC, fetch, (start, end), today)
+
+
+def _daily_rates(
+    repo: IndexRateRepository,
+    series: str,
+    fetch: RatesFor | None,
+    period: tuple[date, date],
+    today: date,
+) -> Rates:
+    start, end = period
     end = min(end, today - timedelta(days=1))
     if start > end:
         return {}
-    stored = repo.rates(CDI, start, end)
-    if provider is None:
+    stored = repo.rates(series, start, end)
+    if fetch is None:
         return stored
     for low, high in _missing(stored, start, end):
-        fetched = {d: r for d, r in provider.daily_cdi(low, high).items() if low <= d <= high}
-        repo.save(CDI, fetched)
+        fetched = {d: r for d, r in fetch(low, high).items() if low <= d <= high}
+        repo.save(series, fetched)
         stored.update(fetched)
     return stored
 

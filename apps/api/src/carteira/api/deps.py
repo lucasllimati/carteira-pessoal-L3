@@ -20,6 +20,7 @@ from carteira.adapters.market_data.bcb import (
     BcbIpcaProvider,
     BcbPtaxBuyProvider,
     BcbPtaxProvider,
+    BcbSelicProvider,
 )
 from carteira.adapters.market_data.tesouro_transparente import TesouroTransparenteProvider
 from carteira.adapters.persistence.db import (
@@ -70,7 +71,7 @@ from carteira.application.imports import Repositories
 from carteira.application.shares import Repositories as ShareCases
 from carteira.core.config import Settings, get_settings
 from carteira.core.devices import describe
-from carteira.domain.benchmark import RateProvider
+from carteira.domain.benchmark import RateProvider, SelicProvider
 from carteira.domain.fixed_income import TreasuryPriceProvider
 from carteira.domain.market import UsdBuyRateProvider, UsdRateProvider
 
@@ -462,6 +463,17 @@ def get_rate_provider(request: Request) -> RateProvider | None:
     """CDI do Banco Central; `None` com BENCHMARKS_ENABLED=false (nada sai do servidor)."""
     settings: Settings = request.app.state.settings
     return _bcb_cdi() if settings.benchmarks_enabled else None
+
+
+@lru_cache(maxsize=1)
+def _bcb_selic() -> BcbSelicProvider:
+    return BcbSelicProvider()
+
+
+def get_selic_provider(request: Request) -> SelicProvider | None:
+    """Selic do Banco Central; `None` com BENCHMARKS_ENABLED=false."""
+    settings: Settings = request.app.state.settings
+    return _bcb_selic() if settings.benchmarks_enabled else None
 
 
 @lru_cache(maxsize=1)

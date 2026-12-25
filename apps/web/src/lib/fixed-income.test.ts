@@ -10,6 +10,7 @@ describe("parseIndexer", () => {
   it("aceita vírgula e devolve o texto decimal", () => {
     expect(parseIndexer("cdi", "110,5")).toEqual({ kind: "cdi", rate: "110.5" });
     expect(parseIndexer("ipca", "0")).toEqual({ kind: "ipca", rate: "0" });
+    expect(parseIndexer("selic", "0,1160")).toEqual({ kind: "selic", rate: "0.1160" });
   });
 
   it("recusa taxa fora da faixa ou com casas demais", () => {
@@ -17,6 +18,8 @@ describe("parseIndexer", () => {
     expect(typeof parseIndexer("cdi", "301")).toBe("string");
     expect(typeof parseIndexer("prefixed", "100,01")).toBe("string");
     expect(typeof parseIndexer("ipca", "31")).toBe("string");
+    // Taxa cheia do ano no lugar do adicional: "Selic + 14,25%" é engano.
+    expect(typeof parseIndexer("selic", "14,25")).toBe("string");
     expect(typeof parseIndexer("cdi", "100,12345")).toBe("string");
     expect(typeof parseIndexer("cdi", "abc")).toBe("string");
   });
@@ -37,5 +40,6 @@ describe("describeIndexer", () => {
     expect(describeIndexer({ kind: "cdi", rate: "110" })).toBe("110% do CDI");
     expect(describeIndexer({ kind: "prefixed", rate: "12.5" })).toBe("12,5% ao ano");
     expect(describeIndexer({ kind: "ipca", rate: "6" })).toBe("IPCA + 6% ao ano");
+    expect(describeIndexer({ kind: "selic", rate: "0.116" })).toBe("Selic + 0,116% ao ano");
   });
 });

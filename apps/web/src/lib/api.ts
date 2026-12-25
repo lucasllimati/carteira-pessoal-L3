@@ -2248,12 +2248,14 @@ export type TreasuryQuote = {
   base_date: string;
 };
 
-/** Premissas da projeção: CDI médio recente anualizado e IPCA de 12 meses. */
+/** Premissas da projeção: CDI e Selic médios recentes anualizados e IPCA de 12 meses. */
 export type CurvePremises = {
   cdi_annual_pct: string | null;
   cdi_days: number;
   ipca_12m_pct: string | null;
   ipca_until: string | null;
+  selic_annual_pct?: string | null;
+  selic_days?: number;
 };
 
 export type HoldingEntryItem = {

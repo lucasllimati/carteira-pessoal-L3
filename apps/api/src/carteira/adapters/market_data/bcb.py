@@ -1,5 +1,6 @@
 """Séries do SGS (Sistema Gerenciador de Séries) do Banco Central: CDI diário (série 12,
-ADR 0005), IPCA mensal (série 433, ADR 0015) e PTAX de venda do dólar (série 1, ADR 0016).
+ADR 0005), Selic diária (série 11, ADR 0020), IPCA mensal (série 433, ADR 0015)
+e PTAX de venda do dólar (série 1, ADR 0016).
 
 - Só sai o código da série e o intervalo de datas: nenhum dado da pessoa (ADR 0005).
 - `trust_env=False` (proxy e .netrc do ambiente ignorados), sem redirect, User-Agent
@@ -29,6 +30,7 @@ from carteira.domain.calendar import YearMonth
 logger = logging.getLogger(__name__)
 
 SGS_CDI_URL = "https://api.bcb.gov.br/dados/serie/bcdata.sgs.12/dados"
+SGS_SELIC_URL = "https://api.bcb.gov.br/dados/serie/bcdata.sgs.11/dados"
 SGS_IPCA_URL = "https://api.bcb.gov.br/dados/serie/bcdata.sgs.433/dados"
 SGS_PTAX_URL = "https://api.bcb.gov.br/dados/serie/bcdata.sgs.1/dados"
 SGS_PTAX_BUY_URL = "https://api.bcb.gov.br/dados/serie/bcdata.sgs.10813/dados"
@@ -140,6 +142,16 @@ class BcbCdiProvider(_SgsProvider):
     """CDI diário (% ao dia), entre 0 e 1%."""
 
     def daily_cdi(self, start: date, end: date) -> dict[date, Decimal]:
+        return self._series(start, end)
+
+
+class BcbSelicProvider(_SgsProvider):
+    """Selic diária (% ao dia), entre 0 e 1%."""
+
+    _URL = SGS_SELIC_URL
+    _NAME = "selic"
+
+    def daily_selic(self, start: date, end: date) -> dict[date, Decimal]:
         return self._series(start, end)
 
 

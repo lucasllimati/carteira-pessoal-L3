@@ -5,10 +5,11 @@
 - Premissas, devolvidas junto para a tela mostrar:
   - CDI: média das taxas diárias guardadas dos últimos 30 dias (`index_rates`, ADR
     0005), anualizada em 252 dias úteis. Nos dias passados, vale o CDI publicado.
+  - Selic: a mesma conta com a taxa diária da Selic (série própria no mesmo cache).
   - IPCA: acumulado dos 12 últimos meses publicados (provedor do Banco Central, cache
     em memória, ADR 0015). Sem os 12 meses, não há projeção de IPCA.
-- Só busca CDI ou IPCA se algum investimento usa aquele indexador. `market_premises`
-  busca os dois, para o simulador (`GET /market/premises`).
+- Só busca CDI, Selic ou IPCA se algum investimento usa aquele indexador. `market_premises`
+  busca CDI e IPCA, para o simulador (`GET /market/premises`).
 - Líquido estimado (caso rf-001): com a tributação do investimento (no Tesouro, sempre a
   tabela regressiva), o IOF e o IR que seriam retidos num resgate total naquela data,
   cada aplicação pelo seu prazo (`cost_lots`). Sem tributação informada, sem líquido.
@@ -17,7 +18,7 @@
 """
 
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Protocol
@@ -25,6 +26,7 @@ from typing import Protocol
 from carteira.application.holdings import HoldingView, tax_regime_of
 from carteira.domain.calendar import YearMonth
 from carteira.domain.fixed_income import (
+    DAILY_KINDS,
     Assumptions,
     IndexKind,
     TreasuryKey,
@@ -40,7 +42,7 @@ from carteira.domain.money import Currency, Money
 from carteira.domain.tax.fixed_income import NetEstimate, net_estimate
 from carteira.domain.tax.rules import NoRuleInForceError
 
-CDI_WINDOW = timedelta(days=30)
+DAILY_WINDOW = timedelta(days=30)
 IPCA_MONTHS = 12
 _IPCA_LOOKBACK = timedelta(days=430)
 
@@ -60,10 +62,20 @@ class Premises:
     ipca_12m_pct: Decimal | None
     ipca_until: YearMonth | None  # último mês do IPCA usado
     published_cdi: Mapping[date, Decimal]
+    selic_annual_pct: Decimal | None = None
+    selic_days: int = 0
+    published_selic: Mapping[date, Decimal] = field(default_factory=dict)
 
     @property
     def assumptions(self) -> Assumptions:
-        return Assumptions(cdi_annual_pct=self.cdi_annual_pct, ipca_annual_pct=self.ipca_12m_pct)
+        return Assumptions(
+            cdi_annual_pct=self.cdi_annual_pct,
+            ipca_annual_pct=self.ipca_12m_pct,
+            selic_annual_pct=self.selic_annual_pct,
+        )
+
+    def published_for(self, kind: IndexKind) -> Mapping[date, Decimal]:
+        return self.published_selic if kind is IndexKind.SELIC else self.published_cdi
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,43 +95,54 @@ def premises(
     rates_for: RatesFor,
     ipca: InflationProvider | None,
     today: date,
+    selic_for: RatesFor,
 ) -> Premises:
     """Busca só o que os indexadores em uso pedem."""
-    kinds: set[IndexKind] = set()
-    earliest = today - CDI_WINDOW
+    # Cada indexador em uso, com o dia do fluxo mais antigo (só importa nas séries diárias).
+    kinds: dict[IndexKind, date] = {}
     for view in views:
         if view.indexer is None or view.currency is not Currency.BRL:
             continue
-        kinds.add(view.indexer.kind)
-        if view.indexer.kind is IndexKind.CDI:
+        kind = view.indexer.kind
+        earliest = kinds.setdefault(kind, today - DAILY_WINDOW)
+        if kind in DAILY_KINDS:
             flows = curve_basis((e.entry for e in view.entries), view.currency)
             if flows:
-                earliest = min(earliest, flows[0][0])
-    return _premises_for(kinds, earliest, rates_for, ipca, today)
+                kinds[kind] = min(earliest, flows[0][0])
+    found = _premises_for(kinds, rates_for, ipca, today)
+    if IndexKind.SELIC not in kinds:
+        return found
+    published, annual, days = _daily_premise(selic_for, kinds[IndexKind.SELIC], today)
+    return replace(found, selic_annual_pct=annual, selic_days=days, published_selic=published)
 
 
 def market_premises(rates_for: RatesFor, ipca: InflationProvider | None, today: date) -> Premises:
     """CDI e IPCA recentes sem depender de investimento cadastrado (ponto de partida do
     simulador). As mesmas contas e janelas da projeção."""
-    return _premises_for(
-        {IndexKind.CDI, IndexKind.IPCA}, today - CDI_WINDOW, rates_for, ipca, today
-    )
+    start = today - DAILY_WINDOW
+    return _premises_for({IndexKind.CDI: start, IndexKind.IPCA: start}, rates_for, ipca, today)
+
+
+def _daily_premise(
+    rates_for: RatesFor, earliest: date, today: date
+) -> tuple[Mapping[date, Decimal], Decimal | None, int]:
+    """Taxas publicadas, a premissa anual (média da janela recente) e os dias da média."""
+    published = rates_for(earliest, today)
+    recent = [rate for day, rate in published.items() if day >= today - DAILY_WINDOW]
+    return published, annualized_daily_pct(recent), len(recent)
 
 
 def _premises_for(
-    kinds: set[IndexKind],
-    earliest: date,
+    kinds: Mapping[IndexKind, date],
     rates_for: RatesFor,
     ipca: InflationProvider | None,
     today: date,
 ) -> Premises:
-    published: dict[date, Decimal] = {}
+    published: Mapping[date, Decimal] = {}
     cdi_annual: Decimal | None = None
-    recent: list[Decimal] = []
+    cdi_days = 0
     if IndexKind.CDI in kinds:
-        published = rates_for(earliest, today)
-        recent = [rate for day, rate in published.items() if day >= today - CDI_WINDOW]
-        cdi_annual = annualized_daily_pct(recent)
+        published, cdi_annual, cdi_days = _daily_premise(rates_for, kinds[IndexKind.CDI], today)
     ipca_pct: Decimal | None = None
     ipca_until: YearMonth | None = None
     if IndexKind.IPCA in kinds and ipca is not None:
@@ -128,7 +151,7 @@ def _premises_for(
         if len(last) == IPCA_MONTHS and last[0] == last[-1].shift(-(IPCA_MONTHS - 1)):
             ipca_pct = accumulated_pct(monthly[month] for month in last)
             ipca_until = last[-1]
-    return Premises(cdi_annual, len(recent), ipca_pct, ipca_until, published)
+    return Premises(cdi_annual, cdi_days, ipca_pct, ipca_until, published)
 
 
 def projection(view: HoldingView, found: Premises, today: date) -> Projection | None:
@@ -150,9 +173,8 @@ def _projection(
     if view.indexer is None:
         return None
     assumptions = found.assumptions
-    value_today = project(
-        flows, today, view.indexer, assumptions, today, found.published_cdi, view.currency
-    )
+    published = found.published_for(view.indexer.kind)
+    value_today = project(flows, today, view.indexer, assumptions, today, published, view.currency)
     at_maturity = None
     if view.maturity_date is not None and view.maturity_date > today:
         at_maturity = project(
@@ -161,7 +183,7 @@ def _projection(
             view.indexer,
             assumptions,
             today,
-            found.published_cdi,
+            published,
             view.currency,
         )
     annual = effective_annual_pct(view.indexer, assumptions)

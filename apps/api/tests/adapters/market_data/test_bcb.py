@@ -11,6 +11,7 @@ from carteira.adapters.market_data.bcb import (
     BcbIpcaProvider,
     BcbPtaxBuyProvider,
     BcbPtaxProvider,
+    BcbSelicProvider,
 )
 from carteira.domain.calendar import YearMonth
 
@@ -90,6 +91,21 @@ def test_network_failure_is_no_data() -> None:
     cdi, _ = provider(fail)
 
     assert cdi.daily_cdi(date(2026, 1, 5), date(2026, 1, 9)) == {}
+
+
+def test_selic_reads_its_own_series() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return ok([{"data": "05/01/2026", "valor": "0.050788"}])
+
+    selic = BcbSelicProvider(httpx.Client(transport=httpx.MockTransport(handler)))
+
+    rates = selic.daily_selic(date(2026, 1, 5), date(2026, 1, 9))
+
+    assert rates == {date(2026, 1, 5): Decimal("0.050788")}
+    assert [request.url.path for request in seen] == ["/dados/serie/bcdata.sgs.11/dados"]
 
 
 def ipca_provider(handler: object) -> tuple[BcbIpcaProvider, list[httpx.Request]]:
