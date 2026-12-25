@@ -256,10 +256,14 @@
 | `api-rewrites.test.ts` | Toda rota que o cliente da API chama precisa estar na lista de repasse do `next.config.ts`. |
 | `lending.ts` | Frases sobre o que um envio de notas de aluguel gravou e o que não leu. |
 | `lending.test.ts` | Contagens, arquivo recusado e avisos por folha. |
+| `loans.ts` | Dívidas: a soma das que estão em aberto, a taxa e o prazo em palavras e "adiantar ou investir" pela taxa. |
+| `loans.test.ts` | Soma sem as terminadas, textos e a comparação. |
 | `maturity-ladder.ts` | Renda fixa por prazo de vencimento (já venceu, 30, 90, 365 dias, depois, sem data) e por ano e indexador (`maturityYears`, até dez colunas). |
 | `maturity-ladder.test.ts` | Limites de cada prazo, soma por ano e indexador e o que não entra. |
 | `glossary.ts` | Termos do app em palavras simples (patrimônio, valor aplicado, preço médio, resultado, com proventos, reserva, preço teto). Métricas com um nome por conta: ganho, dinheiro novo e rentabilidade (revisão 2026-12-14, item 2). A reserva fica fora do investido hoje e entra no patrimônio líquido (termo próprio no glossário). Também aporte, classe, rebalancear, p.p., taxa de poupança e PTAX, e as siglas das telas (CDI, IPCA, DARF, IRRF, IRPF, JCP, data com, DY, YoC, FII, ETF e BDR; teste garante que estão todas). A lista é `as const`: `GlossaryTerm` (os termos) e `glossaryMeaning` servem ao `TermHint`. |
 | `glossary.test.ts` | Testes Vitest do glossário (sem termo repetido nem explicação vazia). e `glossaryMeaning`. |
+| `health.ts` | Nota da saúde financeira (C3): `RULES` (peso, pior, alvo e texto de cada critério), `healthScore` (pontos em linha reta, só sobre o que foi medido, mínimo de três critérios) e os textos. |
+| `health.test.ts` | Pontos de cada critério, limites, dados parciais e faixas. |
 | `dollar-exposure.ts` | Exposição ao dólar (`dollarExposure`, parte do total) e o efeito em reais de uma variação (`dollarEffect`, `parseVariation` de -90 a 200). |
 | `dollar-exposure.test.ts` | Conversão pela cotação, efeito com sinal, vírgula ou ponto e variações fora do razoável. |
 | `go-to.ts` | `filterDestinations`: filtra as telas pelo nome, sem acento, com o início das palavras antes. |

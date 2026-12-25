@@ -526,6 +526,7 @@ export const TAB_SLUGS = {
   orcamento: "budget",
   previsao: "forecast",
   cartoes: "cards",
+  dividas: "loans",
   regras: "rules",
   contas: "accounts",
   importar: "import",

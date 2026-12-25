@@ -38,6 +38,7 @@ from carteira.adapters.persistence.models import (
     FinanceCategoryRow,
     FinanceForecastRow,
     FinanceImportRow,
+    FinanceLoanRow,
     FinanceRecurringMonthRow,
     FinanceRecurringRow,
     FinanceRuleRow,
@@ -365,6 +366,34 @@ class FinanceRepository:
         return row
 
     def delete_forecast(self, row: FinanceForecastRow) -> None:
+        self._session.delete(row)
+        self._session.flush()
+
+    # --- Dívidas -------------------------------------------------------------------
+
+    def loans(self, user_id: uuid.UUID) -> Sequence[FinanceLoanRow]:
+        return self._session.scalars(
+            select(FinanceLoanRow)
+            .where(FinanceLoanRow.user_id == user_id)
+            .order_by(FinanceLoanRow.created_at, FinanceLoanRow.id)
+        ).all()
+
+    def count_loans(self, user_id: uuid.UUID) -> int:
+        return self._count(FinanceLoanRow, user_id)
+
+    def loan(self, user_id: uuid.UUID, loan_id: uuid.UUID) -> FinanceLoanRow | None:
+        return self._session.scalar(
+            select(FinanceLoanRow).where(
+                FinanceLoanRow.user_id == user_id, FinanceLoanRow.id == loan_id
+            )
+        )
+
+    def add_loan(self, row: FinanceLoanRow) -> FinanceLoanRow:
+        self._session.add(row)
+        self._session.flush()
+        return row
+
+    def delete_loan(self, row: FinanceLoanRow) -> None:
         self._session.delete(row)
         self._session.flush()
 
@@ -1030,6 +1059,7 @@ class FinanceRepository:
         | type[FinanceBudgetRow]
         | type[FinanceBudgetGroupRow]
         | type[FinanceForecastRow]
+        | type[FinanceLoanRow]
         | type[FinanceRecurringRow],
         user_id: uuid.UUID,
     ) -> int:
