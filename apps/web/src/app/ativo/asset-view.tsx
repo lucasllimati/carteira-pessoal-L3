@@ -324,7 +324,7 @@ function PositionCard({ position, hidden }: { position: Position; hidden: boolea
 function SoldCard({ sales, hidden }: { sales: Sale[] | null; hidden: boolean }) {
   if (sales === null) {
     return (
-      <section className={`${CARD} min-w-0`}>
+      <section key="carregando" className={`${CARD} min-h-[21rem] min-w-0 sm:min-h-52`}>
         <p className={SUBTITLE}>Carregando a posição…</p>
       </section>
     );

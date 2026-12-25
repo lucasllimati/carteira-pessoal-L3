@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { Pulse } from "@/components/card";
 import { LoadError } from "@/components/load-error";
+import { BTN_LINK } from "@/components/ui";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import type { AssetHistoryRow } from "@/lib/api";
@@ -27,6 +28,8 @@ const CELL = "px-3 py-2 align-top";
 const NUM = `${CELL} text-right tabular-nums whitespace-nowrap`;
 const NO_COMMENTS: ReadonlyMap<string, string> = new Map();
 type Filter = HistoryFilter | "flagged";
+/** Linhas à vista antes de "Mostrar as anteriores". */
+const RECENT = 12;
 const rowId = (id: string) => `linha-${id}`;
 const CHIP =
   "focus-visible:outline-brand min-h-9 rounded-full border px-3 py-1.5 text-sm focus-visible:outline-2";
@@ -35,6 +38,8 @@ const CHIP =
  * Histórico do ativo: tudo o que a carteira considera dele, do mais antigo ao mais novo,
  * com a posição e o preço médio depois de cada passo; nos proventos, a quantidade paga ao
  * lado da que a carteira tinha. A linha apontada pela central vem destacada.
+ *
+ * Começa pelas linhas mais recentes; as anteriores aparecem com um toque.
  *
  * Os botões de cima filtram por tipo (compras, vendas, subscrições...). Em cada compra ou
  * venda aparecem os custos e o total com eles; na que veio de nota de corretagem, a nota
@@ -63,6 +68,7 @@ export function AssetHistoryTable({
   const load = useCallback(() => api.getAssetHistory(ticker), [ticker]);
   const history = useResource(load);
   const [filter, setFilter] = useState<Filter>("all");
+  const [everything, setEverything] = useState(false);
   const ready = history.state.kind === "ready";
 
   // "Ver no histórico": mostra tudo o que está para conferir e rola até a linha.
@@ -97,6 +103,8 @@ export function AssetHistoryTable({
   const rows =
     current === "flagged" ? all.filter((row) => comments.has(row.id)) : filterHistory(all, current);
   const fees = totalFees(rows);
+  // Do mais antigo ao mais novo: sem pedir tudo, ficam as linhas mais recentes (no fim).
+  const older = everything || current === "flagged" ? 0 : Math.max(0, rows.length - RECENT);
   const currency = all[0]?.currency ?? "BRL";
   const money = (value: string | null, row: AssetHistoryRow) =>
     value === null ? "—" : formatMoney(value, row.currency, hidden);
@@ -151,6 +159,15 @@ export function AssetHistoryTable({
           )}
         </div>
       )}
+      {older > 0 && (
+        <button
+          type="button"
+          onClick={() => setEverything(true)}
+          className={`${BTN_LINK} self-start`}
+        >
+          Mostrar {older === 1 ? "a linha anterior" : `as ${older} linhas anteriores`}
+        </button>
+      )}
       <div
         role="region"
         tabIndex={0}
@@ -196,7 +213,7 @@ export function AssetHistoryTable({
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => {
+            {rows.slice(older).map((row) => {
               const comment = comments.get(row.id);
               const wrong = comment !== undefined;
               const mismatch = incomeMismatch(row);

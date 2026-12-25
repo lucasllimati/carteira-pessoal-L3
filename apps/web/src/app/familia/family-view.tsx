@@ -23,8 +23,13 @@ export function FamilyView() {
 
   if (state.kind === "loading") {
     return (
-      <div role="status" aria-label="Carregando os acessos" className="animate-pulse">
-        <div className="bg-surface h-56 rounded-2xl" />
+      <div
+        key="carregando"
+        role="status"
+        aria-label="Carregando os acessos"
+        className="animate-pulse"
+      >
+        <div className="bg-surface h-dvh rounded-2xl" />
       </div>
     );
   }

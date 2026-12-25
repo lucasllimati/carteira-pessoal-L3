@@ -46,7 +46,10 @@ function Banner({ onSnooze }: { onSnooze: () => void }) {
           etapas: quem descobrir a senha ainda não entra.
         </p>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-          <Link href="/conta#seguranca" className="font-semibold underline underline-offset-2">
+          <Link
+            href="/conta#seguranca"
+            className="inline-flex items-center font-semibold underline underline-offset-2"
+          >
             Proteger agora
           </Link>
           <button
