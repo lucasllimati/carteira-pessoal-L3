@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.134.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.133.0...v1.134.0) (2026-12-25)
+
+
+### Features
+
+* **finance:** marca o mês em que pode faltar extrato ([87807fc](https://github.com/lucasllimati/carteira-pessoal-L3/commit/87807fcd37213f3870f33a0ff06a71ce08656402))
+* **income:** usa as cotas de hoje no rendimento e mostra a projeção em faixa ([9695ce1](https://github.com/lucasllimati/carteira-pessoal-L3/commit/9695ce1031bd4beeb05cdee35bff434432ce4c43))
+
 ## [1.133.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.132.0...v1.133.0) (2026-12-25)
 
 
